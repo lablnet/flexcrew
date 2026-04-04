@@ -187,15 +187,21 @@ class ConsoleUI:
             return "agentbuild"
 
     def _get_history_text(self):
-        if not getattr(self, "conversation_blocks", None):
+        blocks = list(self.conversation_blocks) if getattr(self, "conversation_blocks", None) else []
+        if getattr(self, "_processing", False):
+            status = getattr(self, "_processing_status", "Agent build wokring on your requst...")
+            try:
+                t = Text.from_markup(f"[dim]{status}[/dim]")
+                ansi_status = self._rich_to_ansi(t).rstrip()
+                blocks.append(ansi_status)
+            except Exception:
+                blocks.append(status)
+        if not blocks:
             return ANSI("")
-        return ANSI("\n".join(self.conversation_blocks))
+        return ANSI("\n".join(blocks))
 
     def _get_help_text(self):
-        base = "Enter send  Opt+Enter new line  Ctrl+L load  Ctrl+K help"
-        if getattr(self, "_processing", False):
-            return HTML(f'{base}    <reverse>processing…</reverse>')
-        return base
+        return "Enter send  Opt+Enter new line  Ctrl+L load  Ctrl+K help"
 
     def append_history(self, block: str):
         if block:
@@ -314,13 +320,32 @@ class ConsoleUI:
 
         # Agent turn in background so input stays responsive
         self._processing = True
+        self._processing_status = "Agent build wokring on your requst..."
         self.app.invalidate()
+
+        ui = self
 
         def _bg():
             try:
-                self.agent.invoke(text)
-                assistant = self.agent.get_last_ai_content()
-                tool_lines = self.agent.get_recent_tool_activity()
+                from langchain_core.callbacks import BaseCallbackHandler
+
+                class StatusCallback(BaseCallbackHandler):
+                    def on_llm_start(self, *args, **kwargs):
+                        ui._processing_status = "thinking..."
+                        ui.app.invalidate()
+
+                    def on_llm_end(self, *args, **kwargs):
+                        ui._processing_status = "Agent build wokring on your requst..."
+                        ui.app.invalidate()
+
+                    def on_tool_start(self, *args, **kwargs):
+                        ui._processing_status = "Agent build wokring on your requst..."
+                        ui.app.invalidate()
+
+                cb = StatusCallback()
+                ui.agent.invoke(text, config={"callbacks": [cb]})
+                assistant = ui.agent.get_last_ai_content()
+                tool_lines = ui.agent.get_recent_tool_activity()
 
                 to_append = []
                 if assistant:
@@ -364,14 +389,15 @@ class ConsoleUI:
                         self.append_history(item)
                     self._processing = False
             except Exception as ex:
+                err_msg = str(ex)
                 def _err():
-                    self.append_history(f"[red]Error:[/red] {ex}")
+                    self.append_history(f"[red]Error:[/red] {err_msg}")
                     self._processing = False
                     self.app.invalidate()
                 try:
                     self.app.loop.call_soon_threadsafe(_err)
                 except Exception:
-                    self.append_history(f"Error: {ex}")
+                    self.append_history(f"Error: {err_msg}")
                     self._processing = False
 
         threading.Thread(target=_bg, daemon=True).start()

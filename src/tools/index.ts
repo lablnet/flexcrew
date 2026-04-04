@@ -6,6 +6,7 @@ import { PATCH_TOOLS, setWorkspace as setPatchWorkspace } from './patchTools.js'
 import { SEARCH_TOOLS, setWorkspace as setSearchWorkspace } from './searchTools.js';
 import { SHELL_TOOLS, setWorkspace as setShellWorkspace } from './shellTools.js';
 import { WEB_TOOLS } from './webTools.js';
+import { askMultipleChoiceTool } from './askMultipleChoice.js';
 import { Workspace } from '../core/workspace.js';
 
 export const ALL_TOOLS = [
@@ -17,6 +18,7 @@ export const ALL_TOOLS = [
   ...PATCH_TOOLS,
   ...MEMORY_TOOLS,
   ...SHELL_TOOLS,
+  askMultipleChoiceTool,
 ];
 
 export function configureTools(workspace: Workspace): void {

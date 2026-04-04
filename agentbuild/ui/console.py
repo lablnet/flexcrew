@@ -125,7 +125,9 @@ class ConsoleUI:
     def _build_key_bindings(self) -> KeyBindings:
         kb = KeyBindings()
 
-        @kb.add("enter")
+        is_approving = Condition(lambda: self.pending_approval is not None)
+
+        @kb.add("enter", filter=~is_approving)
         def _(event):
             buf = self.input_buffer
             text = buf.text
@@ -134,17 +136,40 @@ class ConsoleUI:
                 buf.reset()
             event.app.invalidate()
 
-        @kb.add("escape", "enter")
+        @kb.add("left", filter=is_approving)
+        @kb.add("up", filter=is_approving)
+        def _(event):
+            self.approval_selected = "approve"
+            self._update_approval_display()
+
+        @kb.add("right", filter=is_approving)
+        @kb.add("down", filter=is_approving)
+        def _(event):
+            self.approval_selected = "deny"
+            self._update_approval_display()
+
+        @kb.add("enter", filter=is_approving)
+        def _(event):
+            approved = (self.approval_selected == "approve")
+            pa = self.pending_approval
+            if pa:
+                pa["approved"] = approved
+                if pa.get("event"):
+                    pa["event"].set()
+            self.input_buffer.reset()
+            event.app.invalidate()
+
+        @kb.add("escape", "enter", filter=~is_approving)
         def _(event):
             if event.app.layout.current_buffer == self.input_buffer:
                 event.current_buffer.insert_text("\n")
 
-        @kb.add("c-l")
+        @kb.add("c-l", filter=~is_approving)
         def _(event):
             self.input_buffer.insert_text("/load ")
             event.app.invalidate()
 
-        @kb.add("c-k")
+        @kb.add("c-k", filter=~is_approving)
         def _(event):
             self._handle_user_input("/help")
             event.app.invalidate()
@@ -435,10 +460,42 @@ class ConsoleUI:
 
         return self._rich_to_ansi(res_text).rstrip()
 
+    def _get_approval_panel_ansi(self, command: str, selected: str) -> str:
+        if selected == "approve":
+            opt_approve = "[bold green]● Approve[/]"
+            opt_deny = "[dim]○ Deny[/]"
+        else:
+            opt_approve = "[dim]○ Approve[/]"
+            opt_deny = "[bold red]● Deny[/]"
+
+        markup = (
+            f"[bold]Command the agent wants to run:[/bold]\n\n"
+            f"  [cyan]{command}[/cyan]\n\n"
+            f"  {opt_approve}      {opt_deny}\n\n"
+            f"[dim]Use ←/→ (or ↑/↓) arrow keys to select, press Enter to confirm.[/dim]"
+        )
+
+        panel = Panel(
+            Text.from_markup(markup),
+            title="[bold yellow]⚠ Shell Command Approval Required[/]",
+            border_style="yellow",
+            padding=(0, 1),
+        )
+        return self._rich_to_ansi(panel).rstrip()
+
+    def _update_approval_display(self):
+        if self.pending_approval:
+            cmd = self.pending_approval["command"]
+            ansi = self._get_approval_panel_ansi(cmd, self.approval_selected)
+            if self.conversation_blocks:
+                self.conversation_blocks[-1] = ansi
+            if self.app:
+                self.app.invalidate()
+
     def _shell_approval_handler(self, tool_type: str, command: str):
         """Called by the run_shell tool before execution.
 
-        Shows the exact command and waits for the user to approve via the next input.
+        Shows the exact command and waits for the user to approve interactively.
         """
         if getattr(self.config, "auto_approve_shell", False):
             return True, "auto-approved"
@@ -450,28 +507,26 @@ class ConsoleUI:
             "event": event,
             "approved": None,
         }
+        self.approval_selected = "approve"
 
-        try:
-            panel = Panel(
-                f"[bold]Command the agent wants to run:[/bold]\n\n"
-                f"`{command}`\n\n"
-                "Reply with [bold green]y[/] / [bold green]yes[/] to approve, or anything else to deny.",
-                title="[bold yellow]⚠ Shell Command Approval Required[/]",
-                border_style="yellow",
-                padding=(0, 1),
-            )
-            ansi = self._rich_to_ansi(panel)
-            self.append_history(ansi)
-        except Exception:
-            self.append_history(f"⚠ Approve running this command?\n\n`{command}`\n\n(y / yes to approve)")
-
+        ansi = self._get_approval_panel_ansi(command, self.approval_selected)
+        self.append_history(ansi)
         self.app.invalidate()
 
-        # Block the tool execution thread until the user replies in the main input
         event.wait(timeout=300)
 
         pa = self.pending_approval or {}
-        if pa.get("approved"):
+        approved = pa.get("approved", False)
+
+        if self.conversation_blocks:
+            status_text = "[green]Shell command APPROVED[/]" if approved else "[red]Shell command DENIED[/]"
+            t = Text.from_markup(f"◆ {status_text}\n  [dim]{command}[/dim]\n")
+            self.conversation_blocks[-1] = self._rich_to_ansi(t).rstrip()
+
+        self.pending_approval = None
+        self.app.invalidate()
+
+        if approved:
             return True, "approved by user"
         return False, "denied by user"
 
@@ -480,19 +535,7 @@ class ConsoleUI:
         if not text:
             return
 
-        # Handle pending shell (or other) approval first
-        if getattr(self, "pending_approval", None):
-            pa = self.pending_approval
-            approved = text.lower().strip() in ("y", "yes", "approve", "ok", "yep")
-            pa["approved"] = approved
-            if pa.get("event"):
-                pa["event"].set()
-            self.append_history(
-                f"[{'green' if approved else 'red'}]Shell command {'APPROVED' if approved else 'DENIED'}[/]"
-            )
-            self.pending_approval = None
-            self.app.invalidate()
-            return
+
 
         # Commit user input visibly in the scroll area
         try:

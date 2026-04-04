@@ -69,6 +69,15 @@ class ConsoleUI:
         self._setup_input_buffer()
         self.app = self._build_application()
 
+        self.pending_approval = None
+
+        # Register approval handler for shell commands (and potentially others)
+        try:
+            from agentbuild.tools.shell_tools import set_approval_handler
+            set_approval_handler(self._shell_approval_handler)
+        except Exception:
+            pass
+
     def _rich_to_ansi(self, renderable) -> str:
         """Render any Rich object to an ANSI string for the history pane."""
         buf = StringIO()
@@ -426,9 +435,63 @@ class ConsoleUI:
 
         return self._rich_to_ansi(res_text).rstrip()
 
+    def _shell_approval_handler(self, tool_type: str, command: str):
+        """Called by the run_shell tool before execution.
+
+        Shows the exact command and waits for the user to approve via the next input.
+        """
+        if getattr(self.config, "auto_approve_shell", False):
+            return True, "auto-approved"
+
+        event = threading.Event()
+        self.pending_approval = {
+            "type": tool_type,
+            "command": command,
+            "event": event,
+            "approved": None,
+        }
+
+        try:
+            panel = Panel(
+                f"[bold]Command the agent wants to run:[/bold]\n\n"
+                f"`{command}`\n\n"
+                "Reply with [bold green]y[/] / [bold green]yes[/] to approve, or anything else to deny.",
+                title="[bold yellow]⚠ Shell Command Approval Required[/]",
+                border_style="yellow",
+                padding=(0, 1),
+            )
+            ansi = self._rich_to_ansi(panel)
+            self.append_history(ansi)
+        except Exception:
+            self.append_history(f"⚠ Approve running this command?\n\n`{command}`\n\n(y / yes to approve)")
+
+        self.app.invalidate()
+
+        # Block the tool execution thread until the user replies in the main input
+        event.wait(timeout=300)
+
+        pa = self.pending_approval or {}
+        if pa.get("approved"):
+            return True, "approved by user"
+        return False, "denied by user"
+
     def _handle_user_input(self, text: str):
         text = text.strip()
         if not text:
+            return
+
+        # Handle pending shell (or other) approval first
+        if getattr(self, "pending_approval", None):
+            pa = self.pending_approval
+            approved = text.lower().strip() in ("y", "yes", "approve", "ok", "yep")
+            pa["approved"] = approved
+            if pa.get("event"):
+                pa["event"].set()
+            self.append_history(
+                f"[{'green' if approved else 'red'}]Shell command {'APPROVED' if approved else 'DENIED'}[/]"
+            )
+            self.pending_approval = None
+            self.app.invalidate()
             return
 
         # Commit user input visibly in the scroll area

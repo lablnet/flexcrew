@@ -22,12 +22,13 @@ from typing import List, Optional
 
 from prompt_toolkit.application import Application
 from prompt_toolkit.buffer import Buffer
+from prompt_toolkit.filters import Condition
 from prompt_toolkit.formatted_text import ANSI, HTML
 from prompt_toolkit.history import FileHistory, InMemoryHistory
 from prompt_toolkit.key_binding import KeyBindings
 from prompt_toolkit.layout import Dimension, HSplit, Layout, VSplit, Window
 from prompt_toolkit.layout.controls import BufferControl, FormattedTextControl
-from prompt_toolkit.layout.margins import ScrollbarMargin
+from prompt_toolkit.layout.margins import ConditionalMargin, ScrollbarMargin
 from prompt_toolkit.styles import Style
 from rich.console import Console
 from rich.markdown import Markdown
@@ -140,10 +141,15 @@ class ConsoleUI:
 
         # Scrollable conversation (the main scroll area at top)
         hist_ctrl = FormattedTextControl(text=self._get_history_text, focusable=False)
-        history_pane = Window(
+        self.history_pane = Window(
             content=hist_ctrl,
             wrap_lines=True,
-            right_margins=[ScrollbarMargin(display_arrows=False)],
+            right_margins=[
+                ConditionalMargin(
+                    margin=ScrollbarMargin(display_arrows=False),
+                    filter=Condition(self._should_show_scrollbar),
+                )
+            ],
         )
 
         # Separator line
@@ -162,7 +168,7 @@ class ConsoleUI:
 
         root = HSplit([
             status_win,
-            history_pane,
+            self.history_pane,
             separator,
             input_row,
             help_win,
@@ -203,10 +209,26 @@ class ConsoleUI:
     def _get_help_text(self):
         return "Enter send  Opt+Enter new line  Ctrl+L load  Ctrl+K help"
 
+    def _should_show_scrollbar(self) -> bool:
+        if not getattr(self, "history_pane", None):
+            return False
+        ri = self.history_pane.render_info
+        if ri:
+            return ri.ui_content.line_count > ri.window_height
+        return False
+
+    def scroll_history_to_bottom(self):
+        if getattr(self, "history_pane", None):
+            try:
+                self.history_pane.vertical_scroll = 999999
+            except Exception:
+                pass
+
     def append_history(self, block: str):
         if block:
             self.conversation_blocks.append(str(block).rstrip())
             if self.app:
+                self.scroll_history_to_bottom()
                 self.app.invalidate()
 
     def _format_nice_file_change(self, tool_name: str, content: str) -> str:
@@ -332,14 +354,17 @@ class ConsoleUI:
                 class StatusCallback(BaseCallbackHandler):
                     def on_llm_start(self, *args, **kwargs):
                         ui._processing_status = "thinking..."
+                        ui.scroll_history_to_bottom()
                         ui.app.invalidate()
 
                     def on_llm_end(self, *args, **kwargs):
                         ui._processing_status = "Agent build wokring on your requst..."
+                        ui.scroll_history_to_bottom()
                         ui.app.invalidate()
 
                     def on_tool_start(self, *args, **kwargs):
                         ui._processing_status = "Agent build wokring on your requst..."
+                        ui.scroll_history_to_bottom()
                         ui.app.invalidate()
 
                 cb = StatusCallback()

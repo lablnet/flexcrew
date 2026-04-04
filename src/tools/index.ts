@@ -7,6 +7,7 @@ import { SEARCH_TOOLS, setWorkspace as setSearchWorkspace } from './searchTools.
 import { SHELL_TOOLS, setWorkspace as setShellWorkspace } from './shellTools.js';
 import { WEB_TOOLS } from './webTools.js';
 import { askMultipleChoiceTool } from './askMultipleChoice.js';
+import { SUBAGENT_TOOLS, setWorkspace as setSubagentWorkspace } from './subagentTools.js';
 import { Workspace } from '../core/workspace.js';
 
 export const ALL_TOOLS = [
@@ -18,6 +19,7 @@ export const ALL_TOOLS = [
   ...PATCH_TOOLS,
   ...MEMORY_TOOLS,
   ...SHELL_TOOLS,
+  ...SUBAGENT_TOOLS,
   askMultipleChoiceTool,
 ];
 
@@ -29,4 +31,5 @@ export function configureTools(workspace: Workspace): void {
   setPatchWorkspace(workspace);
   setMemoryWorkspace(workspace);
   setShellWorkspace(workspace);
+  setSubagentWorkspace(workspace);
 }

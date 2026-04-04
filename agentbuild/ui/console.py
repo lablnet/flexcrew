@@ -110,6 +110,7 @@ class ConsoleUI:
             key_bindings=kb,
             style=style,
             full_screen=True,
+            mouse_support=True,
         )
 
     def _build_key_bindings(self) -> KeyBindings:
@@ -259,6 +260,19 @@ class ConsoleUI:
                 blocks.append(ansi_status)
             except Exception:
                 blocks.append(status)
+
+        # Schedule scroll to bottom on next loop iteration
+        if getattr(self, "history_pane", None) and getattr(self, "app", None):
+            def _scroll():
+                try:
+                    self.history_pane.vertical_scroll = 999999
+                except Exception:
+                    pass
+            try:
+                self.app.loop.call_soon(_scroll)
+            except Exception:
+                pass
+
         if not blocks:
             return ANSI("")
         return ANSI("\n".join(blocks))
@@ -477,18 +491,10 @@ class ConsoleUI:
                                 _, content = line.split(":", 1)
                             else:
                                 content = line
-                            nice = self._format_nice_file_change("", content)
+                            nice = ui._format_nice_file_change("", content)
                             to_append.append(nice)
-                            continue
                         except Exception:
                             pass
-                    # For non-edit tools, show very minimal (or skip entirely if noisy)
-                    short = str(line)[:120].replace("\n", " ")
-                    try:
-                        t = Text.from_markup(f"[dim]↳ {short}[/dim]")
-                        to_append.append(self._rich_to_ansi(t).rstrip())
-                    except Exception:
-                        to_append.append(f"↳ {short}")
 
                 def _deliver():
                     for item in to_append:
@@ -638,6 +644,11 @@ class ConsoleUI:
         Input box sticks near the bottom with help text below it.
         """
         try:
+            # Clear screen and scrollback buffer at startup
+            import sys
+            sys.stdout.write("\033[3J\033[H\033[2J")
+            sys.stdout.flush()
+
             self.app.run()
         except (KeyboardInterrupt, EOFError):
             pass

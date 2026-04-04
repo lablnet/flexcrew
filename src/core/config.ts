@@ -16,6 +16,9 @@ export interface AgentConfig {
   showTokenUsage: boolean;
   sessionName?: string;
   persistHistory: boolean;
+  headless: boolean;
+  theme: string;
+  mcpConfigPath?: string;
 }
 
 export class ConfigManager {
@@ -57,7 +60,10 @@ export class ConfigManager {
       stream: process.env.AGENTBUILD_STREAM?.toLowerCase() !== 'false',
       showTokenUsage: process.env.AGENTBUILD_SHOW_TOKEN_USAGE?.toLowerCase() !== 'false',
       sessionName: process.env.AGENTBUILD_SESSION_NAME,
-      persistHistory: process.env.AGENTBUILD_PERSIST_HISTORY?.toLowerCase() === 'true',
+      persistHistory: process.env.AGENTBUILD_PERSIST_HISTORY?.toLowerCase() !== 'false', // default to true
+      headless: process.env.AGENTBUILD_HEADLESS?.toLowerCase() === 'true',
+      theme: process.env.AGENTBUILD_THEME || 'classic',
+      mcpConfigPath: process.env.AGENTBUILD_MCP_CONFIG || path.join(resolvedRoot, '.agentbuild', 'mcp.json'),
     };
   }
 }

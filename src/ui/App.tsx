@@ -1,5 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Box, Text } from 'ink';
+import * as fs from 'fs';
+import * as path from 'path';
 import { CodingAgent } from '../core/agent.js';
 import { AgentConfig } from '../core/config.js';
 import { CommandRegistry, CommandContext } from '../commands/base.js';
@@ -38,15 +40,42 @@ export const App: React.FC<AppProps> = ({ config }) => {
 
   // Initialize
   useEffect(() => {
-    // Write welcome panel
+    // Write welcome panel & restore history
     const welcome = 
       `[bold][cyan]AgentBuild[/bold] [dim]•[/dim] LangChain + LangGraph coding agent\n\n` +
       `[bold]Enter[/bold] to send   [dim]•[/dim]   [bold]Option+Enter[/bold] (or Escape+Enter) for new line\n` +
       `[dim]@file.ext[/dim] to attach files   [dim]•[/dim]   [dim]/help[/dim] for commands`;
     
-    setBlocks([
-      welcome + '\n'
-    ]);
+    const initialBlocks = [welcome + '\n'];
+    
+    // Reconstruct visual chat blocks from restored agent history
+    const restoredMsgs = agent.context.state.messages;
+    for (const m of restoredMsgs) {
+      if (m.getType() === 'human') {
+        initialBlocks.push(`[cyan]›[/cyan] ${String(m.content).trim()}`);
+      } else if (m.getType() === 'ai') {
+        const text = String(m.content).trim();
+        if (text) {
+          initialBlocks.push(`\n${text}\n`);
+        }
+      }
+    }
+    
+    setBlocks(initialBlocks);
+
+    // Load prompt input history
+    const inputHistoryPath = path.join(config.projectRoot, '.agentbuild', 'input_history.json');
+    if (fs.existsSync(inputHistoryPath)) {
+      try {
+        const raw = fs.readFileSync(inputHistoryPath, { encoding: 'utf-8' });
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          setHistory(parsed);
+        }
+      } catch (e) {
+        // ignore
+      }
+    }
 
     // Setup global tool approval handler
     setGlobalApprovalHandler(async (toolType, details) => {
@@ -97,7 +126,20 @@ export const App: React.FC<AppProps> = ({ config }) => {
     const processedText = attachMentions(trimmed);
 
     // Add to history
-    setHistory(prev => [...prev, trimmed]);
+    const newHistory = [...history, trimmed];
+    setHistory(newHistory);
+
+    // Save input history to disk
+    const inputHistoryPath = path.join(config.projectRoot, '.agentbuild', 'input_history.json');
+    try {
+      const historyDir = path.dirname(inputHistoryPath);
+      if (!fs.existsSync(historyDir)) {
+        fs.mkdirSync(historyDir, { recursive: true });
+      }
+      fs.writeFileSync(inputHistoryPath, JSON.stringify(newHistory.slice(-100), null, 2), { encoding: 'utf-8' });
+    } catch (e) {
+      // ignore
+    }
 
     // Check slash commands
     const cmdCtx: CommandContext = {
@@ -153,6 +195,9 @@ export const App: React.FC<AppProps> = ({ config }) => {
       for (const item of toAppend) {
         appendHistory(item);
       }
+
+      // Save agent chat history to disk
+      agent.saveHistory();
     } catch (e: any) {
       appendHistory(`[red]Error:[/red] ${e.message || e}`);
     } finally {

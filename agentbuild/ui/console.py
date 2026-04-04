@@ -160,7 +160,7 @@ class ConsoleUI:
         hist_ctrl = FormattedTextControl(text=self._get_history_text, focusable=False)
         self.history_pane = Window(
             content=hist_ctrl,
-            wrap_lines=True,
+            wrap_lines=False,
             right_margins=[
                 ConditionalMargin(
                     margin=ScrollbarMargin(display_arrows=False),
@@ -561,26 +561,30 @@ class ConsoleUI:
 
                 def _deliver():
                     for item in to_append:
-                        self.append_history(item)
-                    self._processing = False
-                    self.app.invalidate()
+                        ui.append_history(item)
+                    ui._processing = False
+                    ui.app.invalidate()
                 try:
-                    self.app.loop.call_soon_threadsafe(_deliver)
+                    ui.app.loop.call_soon_threadsafe(_deliver)
                 except Exception:
                     for item in to_append:
-                        self.append_history(item)
-                    self._processing = False
+                        ui.append_history(item)
+                    ui._processing = False
             except Exception as ex:
                 err_msg = str(ex)
                 def _err():
-                    self.append_history(f"[red]Error:[/red] {err_msg}")
-                    self._processing = False
-                    self.app.invalidate()
+                    try:
+                        t = Text.from_markup(f"[red]Error:[/red] {err_msg}")
+                        ui.append_history(ui._rich_to_ansi(t).rstrip())
+                    except Exception:
+                        ui.append_history(f"Error: {err_msg}")
+                    ui._processing = False
+                    ui.app.invalidate()
                 try:
-                    self.app.loop.call_soon_threadsafe(_err)
+                    ui.app.loop.call_soon_threadsafe(_err)
                 except Exception:
-                    self.append_history(f"Error: {err_msg}")
-                    self._processing = False
+                    ui.append_history(f"Error: {err_msg}")
+                    ui._processing = False
 
         threading.Thread(target=_bg, daemon=True).start()
 

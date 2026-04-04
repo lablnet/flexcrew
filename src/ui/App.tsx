@@ -8,15 +8,16 @@ import { StatusBar } from './components/StatusBar.js';
 import { HistoryPane } from './components/HistoryPane.js';
 import { InputBuffer } from './components/InputBuffer.js';
 import { ApprovalPrompt } from './components/ApprovalPrompt.js';
-import { setApprovalHandler } from '../tools/shellTools.js';
+import { setGlobalApprovalHandler, ApprovalChoice } from '../tools/approval.js';
 
 interface AppProps {
   config: AgentConfig;
 }
 
 interface PendingApproval {
-  command: string;
-  resolve: (res: [boolean, string]) => void;
+  type: string;
+  details: string;
+  resolve: (res: [boolean, string, boolean]) => void;
 }
 
 export const App: React.FC<AppProps> = ({ config }) => {
@@ -47,13 +48,19 @@ export const App: React.FC<AppProps> = ({ config }) => {
       welcome + '\n'
     ]);
 
-    // Setup shell approval handler
-    setApprovalHandler(async (toolType, command) => {
-      if (config.autoApproveShell) {
-        return [true, 'auto-approved'];
+    // Setup global tool approval handler
+    setGlobalApprovalHandler(async (toolType, details) => {
+      if (toolType === 'shell') {
+        if (config.autoApproveShell) {
+          return [true, 'auto-approved', false];
+        }
+      } else {
+        if (config.autoApproveEdits) {
+          return [true, 'auto-approved', false];
+        }
       }
-      return new Promise<[boolean, string]>((resolve) => {
-        setPendingApproval({ command, resolve });
+      return new Promise<[boolean, string, boolean]>((resolve) => {
+        setPendingApproval({ type: toolType, details, resolve });
       });
     });
   }, [config]);
@@ -172,12 +179,34 @@ export const App: React.FC<AppProps> = ({ config }) => {
     return text;
   };
 
-  const handleApprovalConfirm = (approved: boolean) => {
+  const handleApprovalConfirm = (choice: ApprovalChoice) => {
     if (pendingApproval) {
-      const statusText = approved ? '[green]Shell command APPROVED[/green]' : '[red]Shell command DENIED[/red]';
-      appendHistory(`◆ ${statusText}\n  [dim]${pendingApproval.command}[/dim]\n`);
+      const approved = choice !== 'deny';
+      const autoApprove = choice === 'always';
+
+      if (autoApprove) {
+        if (pendingApproval.type === 'shell') {
+          config.autoApproveShell = true;
+        } else {
+          config.autoApproveEdits = true;
+        }
+      }
+
+      const statusText = approved 
+        ? (autoApprove ? '[green]APPROVED & AUTO-APPROVED[/green]' : '[green]APPROVED[/green]') 
+        : '[red]DENIED[/red]';
       
-      pendingApproval.resolve([approved, approved ? 'approved by user' : 'denied by user']);
+      let actionLabel = pendingApproval.type;
+      if (actionLabel === 'file_write') actionLabel = 'Create/Overwrite File';
+      else if (actionLabel === 'file_edit') actionLabel = 'Edit File';
+      else if (actionLabel === 'file_delete') actionLabel = 'Delete File/Folder';
+      else if (actionLabel === 'dir_create') actionLabel = 'Create Directory';
+      else if (actionLabel === 'path_move') actionLabel = 'Move File/Folder';
+      else if (actionLabel === 'shell') actionLabel = 'Shell Command';
+
+      appendHistory(`◆ ${actionLabel} ${statusText}\n  [dim]${pendingApproval.details}[/dim]\n`);
+      
+      pendingApproval.resolve([approved, approved ? 'approved by user' : 'denied by user', autoApprove]);
       setPendingApproval(null);
     }
   };
@@ -311,7 +340,15 @@ export const App: React.FC<AppProps> = ({ config }) => {
       <Box paddingX={1} marginBottom={1}>
         {pendingApproval ? (
           <ApprovalPrompt 
-            command={pendingApproval.command} 
+            command={pendingApproval.details} 
+            type={
+              pendingApproval.type === 'shell' ? 'Shell Command' :
+              pendingApproval.type === 'file_write' ? 'Create/Overwrite File' :
+              pendingApproval.type === 'file_edit' ? 'Edit File' :
+              pendingApproval.type === 'file_delete' ? 'Delete File/Folder' :
+              pendingApproval.type === 'dir_create' ? 'Create Directory' :
+              pendingApproval.type === 'path_move' ? 'Move File/Folder' : 'Action'
+            }
             onConfirm={handleApprovalConfirm} 
           />
         ) : (

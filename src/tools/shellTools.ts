@@ -3,15 +3,12 @@ import { z } from 'zod';
 import { exec } from 'child_process';
 import { Workspace } from '../core/workspace.js';
 
+import { requestApproval } from './approval.js';
+
 let _workspace: Workspace | null = null;
-let _approvalHandler: ((toolType: string, command: string) => Promise<[boolean, string]>) | null = null;
 
 export function setWorkspace(ws: Workspace): void {
   _workspace = ws;
-}
-
-export function setApprovalHandler(handler: (toolType: string, command: string) => Promise<[boolean, string]>): void {
-  _approvalHandler = handler;
 }
 
 function requireWorkspace(): Workspace {
@@ -26,15 +23,9 @@ export const runShellTool = tool(
     const ws = requireWorkspace();
 
     // Check approval
-    if (_approvalHandler) {
-      try {
-        const [approved, message] = await _approvalHandler('shell', command);
-        if (!approved) {
-          return `[DENIED BY USER] ${message || 'Shell command execution was denied.'}`;
-        }
-      } catch (e: any) {
-        return `[APPROVAL CHECK FAILED] ${e.message || e}`;
-      }
+    const [approved, message] = await requestApproval('shell', command);
+    if (!approved) {
+      return `[DENIED BY USER] ${message || 'Shell command execution was denied.'}`;
     }
 
     return new Promise<string>((resolve) => {

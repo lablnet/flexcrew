@@ -1,21 +1,26 @@
 import React, { useState } from 'react';
 import { Box, Text, useInput } from 'ink';
+import { ApprovalChoice } from '../../tools/approval.js';
 
 interface ApprovalPromptProps {
   command: string;
-  onConfirm: (approved: boolean) => void;
+  type?: string;
+  onConfirm: (choice: ApprovalChoice) => void;
 }
 
-export const ApprovalPrompt: React.FC<ApprovalPromptProps> = ({ command, onConfirm }) => {
-  const [selected, setSelected] = useState<'approve' | 'deny'>('approve');
+const CHOICES: ApprovalChoice[] = ['once', 'always', 'deny'];
+
+export const ApprovalPrompt: React.FC<ApprovalPromptProps> = ({ command, type = 'Shell Command', onConfirm }) => {
+  const [selectedIndex, setSelectedIndex] = useState(0);
+  const selected = CHOICES[selectedIndex];
 
   useInput((input, key) => {
     if (key.leftArrow || key.upArrow) {
-      setSelected('approve');
+      setSelectedIndex(prev => (prev - 1 + CHOICES.length) % CHOICES.length);
     } else if (key.rightArrow || key.downArrow) {
-      setSelected('deny');
+      setSelectedIndex(prev => (prev + 1) % CHOICES.length);
     } else if (key.return) {
-      onConfirm(selected === 'approve');
+      onConfirm(selected);
     }
   });
 
@@ -27,9 +32,9 @@ export const ApprovalPrompt: React.FC<ApprovalPromptProps> = ({ command, onConfi
       padding={1}
       width="100%"
     >
-      <Text color="yellow" bold>⚠ Shell Command Approval Required</Text>
+      <Text color="yellow" bold>⚠ {type} Approval Required</Text>
       <Box marginTop={1} marginBottom={1}>
-        <Text>Command the agent wants to run:</Text>
+        <Text>Action requested by agent:</Text>
       </Box>
       <Box paddingLeft={2} marginBottom={1}>
         <Text color="cyan" bold>{command}</Text>
@@ -37,10 +42,18 @@ export const ApprovalPrompt: React.FC<ApprovalPromptProps> = ({ command, onConfi
       <Box flexDirection="row" justifyContent="flex-start" marginBottom={1}>
         <Box marginRight={4}>
           <Text 
-            color={selected === 'approve' ? 'green' : 'gray'} 
-            bold={selected === 'approve'}
+            color={selected === 'once' ? 'green' : 'gray'} 
+            bold={selected === 'once'}
           >
-            {selected === 'approve' ? '● Approve' : '○ Approve'}
+            {selected === 'once' ? '● Approve' : '○ Approve'}
+          </Text>
+        </Box>
+        <Box marginRight={4}>
+          <Text 
+            color={selected === 'always' ? 'green' : 'gray'} 
+            bold={selected === 'always'}
+          >
+            {selected === 'always' ? '● Approve & Don\'t Ask Again' : '○ Approve & Don\'t Ask Again'}
           </Text>
         </Box>
         <Box>

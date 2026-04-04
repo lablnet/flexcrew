@@ -3,6 +3,7 @@ import { z } from 'zod';
 import * as fs from 'fs';
 import * as path from 'path';
 import { Workspace } from '../core/workspace.js';
+import { requestApproval } from './approval.js';
 
 let _workspace: Workspace | null = null;
 
@@ -23,6 +24,10 @@ export const createDirectoryTool = tool(
     const full = ws.resolve(dirPath);
     if (ws.isIgnored(full)) {
       return `[ERROR] Refusing to create directory in ignored path: ${dirPath}`;
+    }
+    const [approved, message] = await requestApproval('dir_create', `Create directory: ${dirPath}`);
+    if (!approved) {
+      return `[DENIED BY USER] Directory creation was denied: ${message || ''}`;
     }
     try {
       fs.mkdirSync(full, { recursive: true });
@@ -49,6 +54,10 @@ export const deletePathTool = tool(
     }
     if (ws.isIgnored(full)) {
       return `[ERROR] Refusing to delete ignored path: ${targetPath}`;
+    }
+    const [approved, message] = await requestApproval('file_delete', `Delete path: ${targetPath}`);
+    if (!approved) {
+      return `[DENIED BY USER] Path deletion was denied: ${message || ''}`;
     }
     try {
       if (fs.statSync(full).isDirectory()) {
@@ -82,6 +91,10 @@ export const movePathTool = tool(
     }
     if (ws.isIgnored(fullSrc) || ws.isIgnored(fullDst)) {
       return '[ERROR] Cannot move to/from ignored paths';
+    }
+    const [approved, message] = await requestApproval('path_move', `Move path: ${src} -> ${dst}`);
+    if (!approved) {
+      return `[DENIED BY USER] Path move was denied: ${message || ''}`;
     }
 
     try {

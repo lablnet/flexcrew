@@ -1,6 +1,7 @@
 import { tool } from '@langchain/core/tools';
 import { z } from 'zod';
 import { Workspace } from '../core/workspace.js';
+import { requestApproval } from './approval.js';
 
 let _workspace: Workspace | null = null;
 
@@ -76,6 +77,10 @@ export const readFileTool = tool(
 export const writeFileTool = tool(
   async ({ path: filePath, content }) => {
     const ws = requireWorkspace();
+    const [approved, message] = await requestApproval('file_write', `Create/overwrite file: ${filePath}`);
+    if (!approved) {
+      return `[DENIED BY USER] Write file was denied: ${message || ''}`;
+    }
     return ws.writeFile(filePath, content);
   },
   {
@@ -91,6 +96,10 @@ export const writeFileTool = tool(
 export const editFileTool = tool(
   async ({ path: filePath, old_string, new_string }) => {
     const ws = requireWorkspace();
+    const [approved, message] = await requestApproval('file_edit', `Edit file: ${filePath}`);
+    if (!approved) {
+      return `[DENIED BY USER] Edit file was denied: ${message || ''}`;
+    }
     return ws.editFile(filePath, old_string, new_string);
   },
   {

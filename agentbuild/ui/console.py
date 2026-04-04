@@ -186,6 +186,7 @@ class ConsoleUI:
         hist_ctrl = FormattedTextControl(
             text=self._get_history_text,
             focusable=False,
+            show_cursor=False,
             get_cursor_position=self._get_history_cursor_position,
         )
         self.history_pane = Window(

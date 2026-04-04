@@ -15,6 +15,65 @@ function exitAltScreen() {
   process.stdout.write('\x1b[?1049l'); // Exit alternate screen
 }
 
+import readline from 'readline';
+import { CodingAgent } from './core/agent.js';
+
+async function runHeadless(config: any, initialQuery?: string) {
+  const agent = new CodingAgent(config);
+  
+  const executeQuery = async (query: string) => {
+    console.log(`› ${query}`);
+    try {
+      await agent.invoke(query, undefined, 25, {
+        callbacks: [
+          {
+            handleToolStart(tool: any) {
+              console.log(`[Executing tool: ${tool.name || 'tool'}...]`);
+            }
+          }
+        ]
+      });
+      const assistant = agent.getLastAiContent();
+      if (assistant) {
+        console.log(`\n${assistant}\n`);
+      }
+      agent.saveHistory();
+    } catch (e: any) {
+      console.error(`Error: ${e.message || e}`);
+    }
+  };
+
+  if (initialQuery) {
+    await executeQuery(initialQuery);
+    process.exit(0);
+  }
+
+  const rl = readline.createInterface({
+    input: process.stdin,
+    output: process.stdout,
+    prompt: '› '
+  });
+
+  rl.prompt();
+
+  rl.on('line', async (line) => {
+    const query = line.trim();
+    if (query === 'exit' || query === 'quit' || query === '/exit' || query === '/quit') {
+      rl.close();
+      return;
+    }
+    if (query) {
+      await executeQuery(query);
+    }
+    rl.prompt();
+  });
+
+  rl.on('close', () => {
+    console.log('\nSession ended.');
+    process.exit(0);
+  });
+}
+
 export function main() {
   const program = new CommanderCommand();
   
@@ -25,10 +84,14 @@ export function main() {
     .option('--project -p <path>', 'Project root directory (defaults to current dir)')
     .option('--no-stream', 'Disable streaming (if supported by provider)')
     .option('--auto-approve-edits', 'Auto-approve file edits (use with caution)')
+    .option('--headless', 'Run in headless non-interactive mode')
+    .option('--yes -y', 'Auto-approve all actions (automatically active in headless mode if passed)')
+    .argument('[query...]', 'Initial query to run (optional)')
     .option('--version', 'Print version and exit');
 
   program.parse(process.argv);
   const options = program.opts();
+  const args = program.args;
 
   if (options.version) {
     console.log('agentbuild 0.1.0 (TS Port)');
@@ -45,8 +108,21 @@ export function main() {
   if (options.noStream) {
     config.stream = false;
   }
-  if (options.autoApproveEdits) {
+  if (options.autoApproveEdits || options.yes) {
     config.autoApproveEdits = true;
+  }
+  if (options.yes) {
+    config.autoApproveShell = true;
+  }
+  if (options.headless) {
+    config.headless = true;
+  }
+
+  // Check if we run in Headless mode
+  if (config.headless || !process.stdout.isTTY) {
+    const initialQuery = args.length > 0 ? args.join(' ') : undefined;
+    runHeadless(config, initialQuery);
+    return;
   }
 
   // Enter alternate buffer

@@ -89,6 +89,7 @@ class CodingAgent:
         user_input: str,
         attached_context: Optional[str] = None,
         max_tool_calls: int = 25,
+        config: Optional[Dict[str, Any]] = None,
     ) -> Dict[str, Any]:
         """Run one turn of the agent.
 
@@ -112,9 +113,11 @@ class CodingAgent:
         messages.append({"role": "user", "content": user_input})
 
         # Invoke the graph
+        run_config = config or {}
+        run_config.setdefault("recursion_limit", max_tool_calls + 10)
         result = self.graph.invoke(
             {"messages": messages},
-            {"recursion_limit": max_tool_calls + 10},
+            run_config,
         )
 
         # Sync messages back into our ContextManager for UI + token tracking

@@ -274,7 +274,10 @@ class ConsoleUI:
         """Main REPL loop with nice colored header at top showing workspace + model + tokens."""
         while self.running:
             # ── Top status bar (left = workspace, right = model + context)
-            self._print_header(compact=True)
+            if getattr(self, "_skip_header_once", False):
+                self._skip_header_once = False
+            else:
+                self._print_header(compact=True)
 
             try:
                 user_input = self.session.prompt() if self.session else input("› ")
@@ -298,12 +301,17 @@ class ConsoleUI:
             # @mentions -> attach files
             processed_input = self._attach_mentions(user_input)
 
-            # Note: the prompt's own submitted line (› your text) remains in the scrollback
-            # as the record of what you asked. We do not reprint a "You" block.
-            # Fire the work in background so the input prompt can return immediately
-            # and stay at the bottom. Results will be emitted above the (new) prompt
-            # using print_formatted_text + ANSI so the layout feels like a dedicated
-            # scrolling conversation region with fixed input.
+            # The prompt's own submitted line is left in the scrollback as the record
+            # of what was sent. We add a lightweight "Thinking…" marker from the main
+            # thread so it is obvious the message was accepted and work has started.
+            try:
+                print_formatted_text(HTML('<style fg="gray">Thinking…</style>'))
+            except Exception:
+                try:
+                    print_formatted_text("Thinking…")
+                except Exception:
+                    pass
+
             self._processing = True
             try:
                 from prompt_toolkit.application import get_app
@@ -354,33 +362,56 @@ class ConsoleUI:
                                     # Use a Rich Text so it goes through the ansi capturer
                                     blocks.append(Text.from_markup(f"[yellow]↳[/] [bold yellow]{nm.strip()}[/]: [dim]{short}[/]"))
 
-                    # Emit blocks (always via ansi capture for safety above prompt)
-                    for b in blocks:
+                    # Schedule emission on the main event loop thread if possible.
+                    # Calling print_formatted_text directly from a worker thread is unreliable.
+                    def _emit_blocks_safely(blks):
+                        for b in blks:
+                            try:
+                                if isinstance(b, str):
+                                    b = Text.from_markup(b)
+                                ansi = self._rich_to_ansi(b)
+                                print_formatted_text(ANSI(ansi.rstrip("\n")))
+                            except Exception:
+                                console.print(b)
                         try:
-                            if isinstance(b, str):
-                                # plain text or containing rich markup? treat as markup
-                                b = Text.from_markup(b)
-                            ansi = self._rich_to_ansi(b)
-                            print_formatted_text(ANSI(ansi.rstrip("\n")))
+                            print_formatted_text("·····························································································································")
                         except Exception:
-                            # Last resort direct
-                            console.print(b)
+                            console.print(Rule(style="dim", characters="·"))
 
-                    # Separator (use simple text to avoid any HTML parse issues)
+                    scheduled = False
                     try:
-                        print_formatted_text("·····························································································································")
+                        app = get_app()
+                        if app and getattr(app, "loop", None):
+                            app.loop.call_soon_threadsafe(lambda bs=blocks: _emit_blocks_safely(bs))
+                            scheduled = True
                     except Exception:
-                        console.print(Rule(style="dim", characters="·"))
+                        pass
+
+                    if not scheduled:
+                        # Fallback (may fight the prompt a bit, but better than silent failure)
+                        _emit_blocks_safely(blocks)
                 except KeyboardInterrupt:
+                    def _emit_int():
+                        try:
+                            print_formatted_text("[yellow]Interrupted by user.[/yellow]")
+                        except Exception:
+                            console.print("[yellow]Interrupted by user.[/yellow]")
                     try:
-                        print_formatted_text("[yellow]Interrupted by user.[/yellow]")
+                        app = get_app()
+                        app.loop.call_soon_threadsafe(_emit_int)
                     except Exception:
-                        pass
+                        _emit_int()
                 except Exception as ex:
+                    def _emit_err(msg):
+                        try:
+                            print_formatted_text(msg)
+                        except Exception:
+                            console.print(msg)
                     try:
-                        print_formatted_text(f"[red]Agent error:[/red] {escape(str(ex))}")
+                        app = get_app()
+                        app.loop.call_soon_threadsafe(lambda m=f"[red]Agent error:[/red] {escape(str(ex))}": _emit_err(m))
                     except Exception:
-                        pass
+                        _emit_err(f"[red]Agent error:[/red] {escape(str(ex))}")
                 finally:
                     self._processing = False
                     try:
@@ -391,8 +422,11 @@ class ConsoleUI:
 
             threading.Thread(target=_bg_work, args=(processed_input,), daemon=True).start()
 
-            # Immediately loop back to header + prompt so the input field stays at the bottom
-            # while the previous request is processed in the background.
+            # Skip re-printing the header immediately so the just-sent message + Thinking… stay
+            # as the most recent thing before the new input prompt.
+            self._skip_header_once = True
+
+            # Immediately loop back → new prompt (input field stays at bottom).
 
         console.print("[dim]Session ended.[/dim]")
 

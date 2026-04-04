@@ -1,0 +1,180 @@
+import React, { useState, useEffect } from 'react';
+import { Box, Text, useInput } from 'ink';
+
+interface InputBufferProps {
+  onSubmit: (text: string) => void;
+  onShortcut: (shortcut: string) => void;
+  history: string[];
+  isDisabled?: boolean;
+}
+
+export const InputBuffer: React.FC<InputBufferProps> = ({
+  onSubmit,
+  onShortcut,
+  history,
+  isDisabled = false
+}) => {
+  const [value, setValue] = useState('');
+  const [cursorPosition, setCursorPosition] = useState(0);
+  const [historyIndex, setHistoryIndex] = useState(-1);
+  const [tempInput, setTempInput] = useState('');
+  const [isEscapePressed, setIsEscapePressed] = useState(false);
+
+  // Reset escape press state after a short delay
+  useEffect(() => {
+    if (isEscapePressed) {
+      const timer = setTimeout(() => setIsEscapePressed(false), 300);
+      return () => clearTimeout(timer);
+    }
+  }, [isEscapePressed]);
+
+  useInput((input, key) => {
+    if (isDisabled) return;
+
+    // Handle Ctrl+C (Interrupt/Exit)
+    if (key.ctrl && input === 'c') {
+      process.exit(0);
+    }
+
+    // Handle Ctrl+L (Attach/Load shortcut)
+    if (key.ctrl && input === 'l') {
+      onShortcut('load');
+      return;
+    }
+
+    // Handle Ctrl+K (Help shortcut)
+    if (key.ctrl && input === 'k') {
+      onShortcut('help');
+      return;
+    }
+
+    // Handle escape key
+    if (key.escape || input === '\u001b') {
+      setIsEscapePressed(true);
+      return;
+    }
+
+    // Handle Enter
+    if (key.return) {
+      // Check for Alt+Enter or Escape+Enter (insert newline)
+      if (key.meta || isEscapePressed) {
+        // Insert newline at cursor
+        const left = value.slice(0, cursorPosition);
+        const right = value.slice(cursorPosition);
+        setValue(left + '\n' + right);
+        setCursorPosition(cursorPosition + 1);
+        setIsEscapePressed(false);
+      } else {
+        // Submit
+        const trimmed = value.trim();
+        if (trimmed) {
+          onSubmit(trimmed);
+          setValue('');
+          setCursorPosition(0);
+          setHistoryIndex(-1);
+          setTempInput('');
+        }
+      }
+      return;
+    }
+
+    // Handle backspace
+    if (key.backspace) {
+      if (cursorPosition > 0) {
+        const left = value.slice(0, cursorPosition - 1);
+        const right = value.slice(cursorPosition);
+        setValue(left + right);
+        setCursorPosition(cursorPosition - 1);
+      }
+      return;
+    }
+
+    // Handle delete
+    if (key.delete) {
+      if (cursorPosition < value.length) {
+        const left = value.slice(0, cursorPosition);
+        const right = value.slice(cursorPosition + 1);
+        setValue(left + right);
+      }
+      return;
+    }
+
+    // Handle left arrow
+    if (key.leftArrow) {
+      setCursorPosition(Math.max(0, cursorPosition - 1));
+      return;
+    }
+
+    // Handle right arrow
+    if (key.rightArrow) {
+      setCursorPosition(Math.min(value.length, cursorPosition + 1));
+      return;
+    }
+
+    // Handle up arrow (history navigation)
+    if (key.upArrow) {
+      if (history.length === 0) return;
+      
+      const newIndex = historyIndex === -1 ? history.length - 1 : Math.max(0, historyIndex - 1);
+      if (historyIndex === -1) {
+        setTempInput(value);
+      }
+      
+      setValue(history[newIndex]);
+      setCursorPosition(history[newIndex].length);
+      setHistoryIndex(newIndex);
+      return;
+    }
+
+    // Handle down arrow (history navigation)
+    if (key.downArrow) {
+      if (historyIndex === -1) return;
+      
+      const newIndex = historyIndex + 1;
+      if (newIndex >= history.length) {
+        setValue(tempInput);
+        setCursorPosition(tempInput.length);
+        setHistoryIndex(-1);
+      } else {
+        setValue(history[newIndex]);
+        setCursorPosition(history[newIndex].length);
+        setHistoryIndex(newIndex);
+      }
+      return;
+    }
+
+    // Handle regular typing (skip escape sequences or other control keys)
+    if (input && input.length === 1 && !key.ctrl && !key.meta && input !== '\r' && input !== '\n' && input !== '\t') {
+      const left = value.slice(0, cursorPosition);
+      const right = value.slice(cursorPosition);
+      setValue(left + input + right);
+      setCursorPosition(cursorPosition + 1);
+    }
+  });
+
+  // Render input string with highlighted cursor
+  const renderInput = () => {
+    if (value.length === 0) {
+      return <Text color="gray"><Text backgroundColor="white" color="black"> </Text> Type a message...</Text>;
+    }
+
+    const left = value.slice(0, cursorPosition);
+    const charAtCursor = value[cursorPosition] || ' ';
+    const right = value.slice(cursorPosition + 1);
+
+    return (
+      <Text color="cyan">
+        {left}
+        <Text color="black" backgroundColor="white">{charAtCursor}</Text>
+        {right}
+      </Text>
+    );
+  };
+
+  return (
+    <Box flexDirection="row" width="100%">
+      <Text color="cyan" bold>› </Text>
+      <Box flexGrow={1}>{renderInput()}</Box>
+    </Box>
+  );
+};

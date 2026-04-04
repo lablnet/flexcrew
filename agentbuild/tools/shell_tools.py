@@ -8,7 +8,7 @@ In production-grade clones of Claude Code, you typically:
 from __future__ import annotations
 
 import subprocess
-from typing import Optional
+from typing import Callable, Optional, Tuple
 
 from langchain_core.tools import tool
 
@@ -16,6 +16,13 @@ from agentbuild.core.workspace import Workspace
 
 
 _workspace: Optional[Workspace] = None
+
+# Optional approval handler: (tool_type: str, command: str) -> (approved: bool, message: str)
+_approval_handler: Optional[Callable[[str, str], Tuple[bool, str]]] = None
+
+def set_approval_handler(handler: Optional[Callable[[str, str], Tuple[bool, str]]]):
+    global _approval_handler
+    _approval_handler = handler
 
 
 def set_workspace(ws: Workspace) -> None:
@@ -33,11 +40,20 @@ def _require_workspace() -> Workspace:
 def run_shell(command: str, timeout: int = 30) -> str:
     """Execute a shell command in the project directory.
 
-    Use with great care. The system may ask the human for confirmation before running.
-    Limit to read-only commands when possible (ls, cat, pytest, etc).
-    Dangerous commands (rm -rf, etc) should be avoided or heavily confirmed.
+    The exact command will be shown to the user.
+    If auto-approval is off, the user will be asked to approve before the command runs.
     """
     ws = _require_workspace()
+
+    # Approval check (if a handler is registered)
+    if _approval_handler is not None:
+        try:
+            approved, message = _approval_handler("shell", command)
+            if not approved:
+                return f"[DENIED BY USER] {message or 'Shell command execution was denied.'}"
+        except Exception as e:
+            return f"[APPROVAL CHECK FAILED] {e}"
+
     try:
         result = subprocess.run(
             command,
@@ -50,8 +66,11 @@ def run_shell(command: str, timeout: int = 30) -> str:
         out = result.stdout or ""
         err = result.stderr or ""
         exit_code = result.returncode
+
+        # Always include the command that was actually executed for transparency
+        header = f"Command: {command}\nExit: {exit_code}\n"
         return (
-            f"Exit: {exit_code}\n"
+            header +
             f"STDOUT:\n{out[:8000]}\n"
             + (f"STDERR:\n{err[:4000]}" if err else "")
         )

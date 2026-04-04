@@ -22,7 +22,7 @@ from agentbuild.tools.git_tools import GIT_TOOLS, git_add, git_commit, git_diff,
 from agentbuild.tools.memory_tools import MEMORY_TOOLS, read_project_memory, write_project_memory, load_project_memory, set_workspace as set_mem_workspace
 from agentbuild.tools.patch_tools import PATCH_TOOLS, apply_proposed_edit, apply_search_replace, propose_edit, set_workspace as set_patch_workspace
 from agentbuild.tools.search_tools import SEARCH_TOOLS, filename_search, glob_find, symbol_search, text_search, set_workspace as set_search_workspace
-from agentbuild.tools.shell_tools import SHELL_TOOLS, run_shell, set_workspace as set_shell_workspace
+from agentbuild.tools.shell_tools import SHELL_TOOLS, run_shell, set_approval_handler, set_workspace as set_shell_workspace
 from agentbuild.tools.web_tools import WEB_TOOLS, web_search, web_search_simple
 
 ALL_TOOLS = (

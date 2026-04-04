@@ -7,11 +7,13 @@ export class Workspace {
   root: string;
   respectGitignore: boolean;
   ignorePatterns: Set<string>;
+  negatePatterns: Set<string>;
 
   constructor(root: string, respectGitignore: boolean = true, extraIgnores?: string[]) {
     this.root = path.resolve(root);
     this.respectGitignore = respectGitignore;
     this.ignorePatterns = new Set(extraIgnores || []);
+    this.negatePatterns = new Set();
 
     // Sensible defaults
     const defaults = [
@@ -38,16 +40,31 @@ export class Workspace {
         for (let line of lines) {
           line = line.trim();
           if (line && !line.startsWith('#')) {
+            const isNegated = line.startsWith('!');
+            const patternLine = isNegated ? line.slice(1) : line;
+
             // If it's a directory pattern like dir/, we should match both dir/ and dir/**
-            if (line.endsWith('/')) {
-              const clean = line.slice(0, -1);
-              this.ignorePatterns.add(clean);
-              this.ignorePatterns.add(clean + '/**');
-              this.ignorePatterns.add('**/' + clean + '/**');
+            if (patternLine.endsWith('/')) {
+              const clean = patternLine.slice(0, -1);
+              if (isNegated) {
+                this.negatePatterns.add(clean);
+                this.negatePatterns.add(clean + '/**');
+                this.negatePatterns.add('**/' + clean + '/**');
+              } else {
+                this.ignorePatterns.add(clean);
+                this.ignorePatterns.add(clean + '/**');
+                this.ignorePatterns.add('**/' + clean + '/**');
+              }
             } else {
-              this.ignorePatterns.add(line);
-              this.ignorePatterns.add('**/' + line);
-              this.ignorePatterns.add(line + '/**');
+              if (isNegated) {
+                this.negatePatterns.add(patternLine);
+                this.negatePatterns.add('**/' + patternLine);
+                this.negatePatterns.add(patternLine + '/**');
+              } else {
+                this.ignorePatterns.add(patternLine);
+                this.ignorePatterns.add('**/' + patternLine);
+                this.ignorePatterns.add(patternLine + '/**');
+              }
             }
           }
         }
@@ -77,6 +94,12 @@ export class Workspace {
     // Normalize slashes to forward slashes for matching
     relStr = relStr.replace(/\\/g, '/');
     const name = path.basename(relStr);
+
+    for (const pattern of this.negatePatterns) {
+      if (minimatch(relStr, pattern, { dot: true }) || minimatch(name, pattern, { dot: true })) {
+        return false;
+      }
+    }
 
     for (const pattern of this.ignorePatterns) {
       // Direct minimatch or name match

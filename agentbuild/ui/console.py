@@ -23,6 +23,7 @@ from typing import List, Optional
 
 from prompt_toolkit.application import Application
 from prompt_toolkit.buffer import Buffer
+from prompt_toolkit.data_structures import Point
 from prompt_toolkit.filters import Condition
 from prompt_toolkit.formatted_text import ANSI, HTML
 from prompt_toolkit.history import FileHistory, InMemoryHistory
@@ -182,7 +183,11 @@ class ConsoleUI:
         status_win = Window(content=status_ctrl, height=1)
 
         # Scrollable conversation (the main scroll area at top)
-        hist_ctrl = FormattedTextControl(text=self._get_history_text, focusable=False)
+        hist_ctrl = FormattedTextControl(
+            text=self._get_history_text,
+            focusable=False,
+            get_cursor_position=self._get_history_cursor_position,
+        )
         self.history_pane = Window(
             content=hist_ctrl,
             wrap_lines=False,
@@ -284,6 +289,13 @@ class ConsoleUI:
         except Exception:
             return HTML(" ⚡ <status-bar.branch>agentbuild</status-bar.branch> ")
 
+    def _get_history_cursor_position(self) -> Point:
+        blocks = list(self.conversation_blocks) if getattr(self, "conversation_blocks", None) else []
+        if getattr(self, "_processing", False):
+            blocks.append("status")
+        total_lines = sum(len(block.split("\n")) for block in blocks)
+        return Point(x=0, y=max(0, total_lines - 1))
+
     def _get_history_text(self):
         blocks = list(self.conversation_blocks) if getattr(self, "conversation_blocks", None) else []
         if getattr(self, "_processing", False):
@@ -294,18 +306,6 @@ class ConsoleUI:
                 blocks.append(ansi_status)
             except Exception:
                 blocks.append(status)
-
-        # Schedule scroll to bottom on next loop iteration
-        if getattr(self, "history_pane", None) and getattr(self, "app", None):
-            def _scroll():
-                try:
-                    self.history_pane.vertical_scroll = 999999
-                except Exception:
-                    pass
-            try:
-                self.app.loop.call_soon(_scroll)
-            except Exception:
-                pass
 
         if not blocks:
             return ANSI("")

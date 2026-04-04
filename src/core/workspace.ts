@@ -233,13 +233,34 @@ export class Workspace {
       return `[ERROR] Refusing to write to ignored path: ${filePath}`;
     }
 
+    const rel = path.relative(this.root, fullPath).replace(/\\/g, '/');
+    let original = '';
+    const exists = fs.existsSync(fullPath);
+    if (exists) {
+      try {
+        original = fs.readFileSync(fullPath, { encoding: 'utf-8' });
+      } catch (e) {
+        // ignore read errors
+      }
+    }
+
     try {
       if (createDirs) {
         fs.mkdirSync(path.dirname(fullPath), { recursive: true });
       }
       fs.writeFileSync(fullPath, content, { encoding: 'utf-8' });
-      const rel = path.relative(this.root, fullPath);
-      return `[OK] Wrote ${rel} (${content.length} chars)`;
+      
+      let diff = unifiedDiff(original, content, exists ? `a/${rel}` : '/dev/null', `b/${rel}`, 3);
+      const diffLines = diff.split('\n');
+      if (diffLines.length > 40) {
+        diff = diffLines.slice(0, 40).join('\n') + '\n... (diff truncated)\n';
+      }
+
+      let result = `[OK] Wrote ${rel} (${content.length} chars)`;
+      if (diff.trim()) {
+        result += `\n\n\`\`\`diff\n${diff}\`\`\`\n`;
+      }
+      return result;
     } catch (e: any) {
       return `[ERROR] Failed to write: ${e.message || e}`;
     }

@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Box, Text } from 'ink';
+import { Box, Text, useInput } from 'ink';
 
 interface HistoryPaneProps {
   blocks: string[];
@@ -7,6 +7,7 @@ interface HistoryPaneProps {
 
 export const HistoryPane: React.FC<HistoryPaneProps> = ({ blocks }) => {
   const [rows, setRows] = useState(process.stdout.rows || 24);
+  const [scrollOffset, setScrollOffset] = useState(0);
 
   useEffect(() => {
     const handleResize = () => {
@@ -27,8 +28,25 @@ export const HistoryPane: React.FC<HistoryPaneProps> = ({ blocks }) => {
   }
 
   // Calculate viewport height (StatusBar: 1, Divider: 1, Input: 1, Help: 1, safety margins)
-  const maxLines = Math.max(5, rows - 5);
-  const visibleLines = allLines.slice(-maxLines);
+  const maxLines = Math.max(5, rows - (scrollOffset > 0 ? 6 : 5));
+
+  // Reset scrollOffset when new blocks are added (we received new output, scroll to bottom)
+  useEffect(() => {
+    setScrollOffset(0);
+  }, [blocks.length]);
+
+  // Handle keyboard inputs for scrolling
+  useInput((input, key) => {
+    const maxScroll = Math.max(0, allLines.length - maxLines);
+    if (key.pageUp || (key.ctrl && key.upArrow)) {
+      setScrollOffset(prev => Math.min(maxScroll, prev + 5));
+    } else if (key.pageDown || (key.ctrl && key.downArrow)) {
+      setScrollOffset(prev => Math.max(0, prev - 5));
+    }
+  });
+
+  const startIdx = allLines.length - maxLines - scrollOffset;
+  const visibleLines = allLines.slice(Math.max(0, startIdx), Math.max(0, startIdx + maxLines));
 
   return (
     <Box flexDirection="column" flexGrow={1} width="100%">
@@ -37,6 +55,13 @@ export const HistoryPane: React.FC<HistoryPaneProps> = ({ blocks }) => {
           {parseMarkup(line)}
         </Box>
       ))}
+      {scrollOffset > 0 && (
+        <Box height={1} backgroundColor="#2d2d00" paddingX={1}>
+          <Text color="yellow" bold>
+            ▲ Scrolled up ({scrollOffset} lines) — use PageDown or Ctrl+Down to return to bottom
+          </Text>
+        </Box>
+      )}
     </Box>
   );
 };

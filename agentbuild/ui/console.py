@@ -18,6 +18,7 @@ import re
 import shutil
 import threading
 from io import StringIO
+from pathlib import Path
 from typing import List, Optional
 
 from prompt_toolkit.application import Application
@@ -68,8 +69,6 @@ class ConsoleUI:
         self._setup_input_buffer()
         self.app = self._build_application()
 
-        self._append_welcome()
-
     def _rich_to_ansi(self, renderable) -> str:
         """Render any Rich object to an ANSI string for the history pane."""
         buf = StringIO()
@@ -97,7 +96,15 @@ class ConsoleUI:
         """Create the full-screen app with scrollable top history + sticky bottom input + help."""
         kb = self._build_key_bindings()
         layout = self._build_layout()
-        style = Style.from_dict({"prompt": "bold cyan"})
+        style = Style.from_dict({
+            "status-bar": "bg:#242424 fg:#a0a0a0",
+            "status-bar.branch": "fg:#3897f0 bold",
+            "status-bar.path": "fg:#a0a0a0",
+            "status-bar.model": "fg:#d8a0e0",
+            "status-bar.tokens": "fg:#50e0c0",
+            "prompt": "bold cyan",
+            "mode-label": "fg:#808080",
+        })
         return Application(
             layout=layout,
             key_bindings=kb,
@@ -160,7 +167,14 @@ class ConsoleUI:
         marker_win = Window(content=marker_ctrl, width=3, dont_extend_width=True)
         input_ctrl = BufferControl(buffer=self.input_buffer)
         input_win = Window(content=input_ctrl, wrap_lines=True, height=Dimension(min=1, max=5))
-        input_row = VSplit([marker_win, input_win])
+
+        # Mode indicator on the right
+        approve_mode = "always-approve" if (self.config.auto_approve_edits and self.config.auto_approve_shell) else "safe-mode"
+        mode_text = f"agentbuild · {approve_mode}"
+        mode_ctrl = FormattedTextControl(text=HTML(f'<mode-label>{mode_text}</mode-label>'))
+        mode_win = Window(content=mode_ctrl, width=len(mode_text) + 2, dont_extend_width=True)
+
+        input_row = VSplit([marker_win, input_win, mode_win])
 
         # Bottom help text (little space from very bottom)
         help_ctrl = FormattedTextControl(text=self._get_help_text)
@@ -175,22 +189,65 @@ class ConsoleUI:
         ])
         return Layout(root, focused_element=input_win)
 
+    def _get_git_branch(self) -> str:
+        try:
+            import subprocess
+            res = subprocess.run(
+                ["git", "branch", "--show-current"],
+                cwd=str(self.workspace.root),
+                capture_output=True,
+                text=True,
+                check=True
+            )
+            return res.stdout.strip()
+        except Exception:
+            return ""
+
     def _get_status_text(self):
         try:
             used, total, pct = self.agent.usage
-            ws = self.workspace.root.name
             model = self.agent.model_name
             if len(model) > 18:
                 model = model[:15] + "…"
-            if pct >= 85:
-                tcol = "red"
-            elif pct >= 55:
-                tcol = "yellow"
-            else:
-                tcol = "green"
-            return HTML(f'<dim>{ws}</dim>  <magenta>{model}</magenta>  <{tcol}>{used:,}/{total:,} ({pct:.1f}%)</{tcol}>')
+
+            cols = shutil.get_terminal_size((100, 24)).columns
+
+            left_parts = []
+            branch = self._get_git_branch()
+            if branch:
+                left_parts.append(f"<status-bar.branch>⎇  {branch}</status-bar.branch>")
+
+            try:
+                path_str = str(self.workspace.root)
+                home = str(Path.home())
+                if path_str.startswith(home):
+                    path_str = "~" + path_str[len(home):]
+            except Exception:
+                path_str = self.workspace.root.name
+            left_parts.append(f"<status-bar.path>{path_str}</status-bar.path>")
+
+            left_text = "  ".join(left_parts)
+            left_raw = f"⚡ {branch}  {path_str}" if branch else f"⚡ {path_str}"
+
+            def _format_tokens(n: int) -> str:
+                if n >= 1_000_000:
+                    return f"{n/1_000_000:.1f}M".replace(".0M", "M")
+                if n >= 1_000:
+                    return f"{n/1000:.1f}K".replace(".0K", "K")
+                return str(n)
+
+            right_text = (
+                f"<status-bar.model>{model}</status-bar.model>  |  "
+                f"<status-bar.tokens>{_format_tokens(used)} / {_format_tokens(total)} ({pct:.1f}%)</status-bar.tokens>"
+            )
+            right_raw = f"{model}  |  {_format_tokens(used)} / {_format_tokens(total)} ({pct:.1f}%)"
+
+            space_len = cols - len(left_raw) - len(right_raw) - 4
+            space = " " * max(1, space_len)
+
+            return HTML(f" ⚡ {left_text}{space}{right_text} ")
         except Exception:
-            return "agentbuild"
+            return HTML(" ⚡ <status-bar.branch>agentbuild</status-bar.branch> ")
 
     def _get_history_text(self):
         blocks = list(self.conversation_blocks) if getattr(self, "conversation_blocks", None) else []
@@ -232,13 +289,7 @@ class ConsoleUI:
                 self.app.invalidate()
 
     def _format_nice_file_change(self, tool_name: str, content: str) -> str:
-        """Produce a clean, semantic diff display without exposing tool names.
-
-        Shows:
-          ADD / EDIT / DELETE   path/to/file.ext
-
-        followed by the relevant added/deleted lines nicely formatted.
-        """
+        """Produce a clean, semantic diff display without exposing tool names."""
         c = content or ""
         path = None
 
@@ -254,8 +305,10 @@ class ConsoleUI:
                 path = m.group(1).strip()
                 break
         if not path:
-            # fallback
             path = "unknown file"
+
+        # Normalize path separators
+        path = path.replace("\\", "/")
 
         # Extract diff body (tolerant of markdown fences)
         diff_body = c
@@ -270,57 +323,94 @@ class ConsoleUI:
                 except Exception:
                     pass
 
-        # Collect +/- lines
-        added = []
-        removed = []
-        context = []
-        for line in diff_body.splitlines():
-            if line.startswith("+++") or line.startswith("---") or line.startswith("@@"):
-                continue
-            if line.startswith("+"):
-                added.append(line[1:].rstrip())
-            elif line.startswith("-"):
-                removed.append(line[1:].rstrip())
-            elif line.strip():
-                context.append(line.rstrip())
+        # Parse unified diff if possible
+        formatted_lines = []
+        old_line_no = 1
+        new_line_no = 1
+        has_diff_structure = False
 
-        # Decide action
+        cols = shutil.get_terminal_size((100, 24)).columns
+
+        for line in diff_body.splitlines():
+            # Hunk header
+            hunk_match = re.match(r"^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@", line)
+            if hunk_match:
+                old_line_no = int(hunk_match.group(1))
+                new_line_no = int(hunk_match.group(2))
+                has_diff_structure = True
+                continue
+
+            if line.startswith("---") or line.startswith("+++"):
+                has_diff_structure = True
+                continue
+
+            if line.startswith("-"):
+                has_diff_structure = True
+                num_str = f"  {old_line_no:<6}  "
+                code_content = line[1:]
+                combined = f"{num_str}{code_content}"
+                padded = combined.ljust(cols - 1)
+                t = Text(padded, style="red on #3f1f1f")
+                formatted_lines.append(t)
+                old_line_no += 1
+            elif line.startswith("+"):
+                has_diff_structure = True
+                num_str = f"  {new_line_no:<6}  "
+                code_content = line[1:]
+                combined = f"{num_str}{code_content}"
+                padded = combined.ljust(cols - 1)
+                t = Text(padded, style="green on #1f3f1f")
+                formatted_lines.append(t)
+                new_line_no += 1
+            else:
+                code_content = line[1:] if line.startswith(" ") else line
+                if has_diff_structure:
+                    num_str = f"  {old_line_no:<6}  "
+                    combined = f"{num_str}{code_content}"
+                    t = Text(combined, style="dim")
+                    formatted_lines.append(t)
+                old_line_no += 1
+                new_line_no += 1
+
+        # Fallback if no diff lines were parsed
+        if not has_diff_structure or not formatted_lines:
+            body = Text(diff_body or "(no content change details)", style="dim")
+            panel = Panel(
+                body,
+                title=Text(f"Edit {path}", style="bold yellow"),
+                border_style="yellow",
+                padding=(0, 1),
+            )
+            return self._rich_to_ansi(panel).rstrip()
+
+        # Build clean output
+        res_text = Text()
+        res_text.append("\n")
+        res_text.append("◆ ", style="dim")
         action = "EDIT"
-        if not removed and added:
+        has_plus = any(line.startswith("+") for line in diff_body.splitlines() if not line.startswith("+++"))
+        has_minus = any(line.startswith("-") for line in diff_body.splitlines() if not line.startswith("---"))
+        if has_plus and not has_minus:
             action = "ADD"
-        elif removed and not added:
+        elif has_minus and not has_plus:
             action = "DELETE"
 
-        # Build nice display using rich
-        title = Text()
         if action == "ADD":
-            title.append("ADD   ", style="bold green")
+            res_text.append("Add ", style="bold green")
         elif action == "DELETE":
-            title.append("DELETE", style="bold red")
+            res_text.append("Delete ", style="bold red")
         else:
-            title.append("EDIT  ", style="bold yellow")
-        title.append(f"  {path}", style="bold")
+            res_text.append("Edit ", style="bold yellow")
 
-        body = Text()
-        if removed:
-            for ln in removed[:8]:  # limit for readability
-                body.append(f"- {ln}\n", style="red")
-            if len(removed) > 8:
-                body.append(f"... ({len(removed)-8} more removed)\n", style="dim red")
-        if added:
-            for ln in added[:8]:
-                body.append(f"+ {ln}\n", style="green")
-            if len(added) > 8:
-                body.append(f"... ({len(added)-8} more added)\n", style="dim green")
-        if not removed and not added and context:
-            for ln in context[:5]:
-                body.append(f"  {ln}\n", style="dim")
+        res_text.append(f"{path}\n\n", style="bold yellow")
 
-        if not body.plain.strip():
-            body.append("(no content change details)", style="dim")
+        for tl in formatted_lines:
+            res_text.append(tl)
+            res_text.append("\n")
 
-        panel = Panel(body, title=title, border_style="green" if action=="ADD" else "red" if action=="DELETE" else "yellow", padding=(0, 1))
-        return self._rich_to_ansi(panel).rstrip()
+        res_text.append("      ▼\n", style="dim")
+
+        return self._rich_to_ansi(res_text).rstrip()
 
     def _handle_user_input(self, text: str):
         text = text.strip()
@@ -375,16 +465,14 @@ class ConsoleUI:
                 to_append = []
                 if assistant:
                     try:
-                        p = Panel(Markdown(assistant), title="[bold green]Assistant[/]", border_style="green", padding=(0, 1))
-                        to_append.append(self._rich_to_ansi(p).rstrip())
+                        m = Markdown(assistant)
+                        to_append.append("\n" + ui._rich_to_ansi(m).rstrip() + "\n")
                     except Exception:
-                        to_append.append(assistant)
+                        to_append.append("\n" + assistant + "\n")
 
                 for line in (tool_lines or []):
-                    # Special nice rendering for file modifications. Do not show raw tool names.
                     if any(k in line for k in ("Edited", "Wrote", "edit_file", "apply_search_replace", "write_file", "```diff")):
                         try:
-                            # line is "toolname: content" or just content
                             if ":" in line:
                                 _, content = line.split(":", 1)
                             else:
@@ -427,12 +515,6 @@ class ConsoleUI:
 
         threading.Thread(target=_bg, daemon=True).start()
 
-    def _append_welcome(self):
-        try:
-            msg = "AgentBuild — conversation scrolls above • input sticks below"
-            self.append_history(msg)
-        except Exception:
-            pass
 
     def _print_header(self, compact: bool = False) -> None:
         """Nice top status: workspace dir on left, model + context on the right."""
@@ -508,9 +590,9 @@ class ConsoleUI:
     def _render_assistant_message(self, content: str) -> None:
         try:
             md = Markdown(content)
-            console.print(Panel(md, title="[bold green]Assistant[/]", border_style="green", padding=(0, 1)))
+            console.print(md)
         except Exception:
-            console.print(Panel(content, title="[bold green]Assistant[/]", border_style="green"))
+            console.print(content)
 
     def _render_tool_result(self, name: str, content: str) -> None:
         """Render a tool result nicely. For file changes use the clean semantic view."""

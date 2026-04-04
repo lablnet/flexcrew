@@ -1,4 +1,4 @@
-import { SystemMessage, BaseMessage } from '@langchain/core/messages';
+import { SystemMessage, BaseMessage, HumanMessage, AIMessage, ToolMessage } from '@langchain/core/messages';
 import { createReactAgent } from '@langchain/langgraph/prebuilt';
 import { Workspace } from './workspace.js';
 import { AgentConfig } from './config.js';
@@ -55,6 +55,9 @@ export class CodingAgent {
 
     // Automatically load memory
     this.loadInitialMemory();
+
+    // Automatically load history
+    this.loadHistory();
   }
 
   private buildSystemPrompt(): string {
@@ -184,5 +187,75 @@ export class CodingAgent {
 
   get usage(): [number, number, number] {
     return this.context.getUsage();
+  }
+
+  saveHistory(): void {
+    const historyDir = path.join(this.config.projectRoot, '.agentbuild');
+    if (!fs.existsSync(historyDir)) {
+      try {
+        fs.mkdirSync(historyDir, { recursive: true });
+      } catch (e) {
+        return;
+      }
+    }
+
+    const historyFile = path.join(historyDir, 'chat_history.json');
+    const serialized = this.context.state.messages.map(m => ({
+      type: m.getType(),
+      content: m.content,
+      name: (m as any).name,
+      tool_calls: (m as any).tool_calls,
+      tool_call_id: (m as any).tool_call_id,
+      additional_kwargs: m.additional_kwargs
+    }));
+
+    try {
+      fs.writeFileSync(historyFile, JSON.stringify(serialized, null, 2), { encoding: 'utf-8' });
+    } catch (e) {
+      // ignore
+    }
+  }
+
+  loadHistory(): void {
+    const historyFile = path.join(this.config.projectRoot, '.agentbuild', 'chat_history.json');
+    if (!fs.existsSync(historyFile)) return;
+
+    try {
+      const raw = fs.readFileSync(historyFile, { encoding: 'utf-8' });
+      const parsed = JSON.parse(raw);
+      if (!Array.isArray(parsed)) return;
+
+      const restored: BaseMessage[] = parsed.map(item => {
+        const fields = {
+          content: item.content,
+          name: item.name,
+          additional_kwargs: item.additional_kwargs
+        };
+
+        switch (item.type) {
+          case 'human':
+            return new HumanMessage(fields);
+          case 'ai':
+            const aiMsg = new AIMessage(fields);
+            if (item.tool_calls) {
+              aiMsg.tool_calls = item.tool_calls;
+            }
+            return aiMsg;
+          case 'tool':
+            return new ToolMessage({
+              ...fields,
+              tool_call_id: item.tool_call_id || ''
+            });
+          case 'system':
+            return new SystemMessage(fields);
+          default:
+            return new SystemMessage(fields);
+        }
+      });
+
+      this.context.state.messages = restored;
+    } catch (e) {
+      // ignore
+    }
   }
 }

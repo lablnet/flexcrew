@@ -18,21 +18,22 @@ import re
 import shutil
 import threading
 from io import StringIO
-from pathlib import Path
 from typing import List, Optional
 
-from prompt_toolkit import print_formatted_text
+from prompt_toolkit.application import Application
+from prompt_toolkit.buffer import Buffer
 from prompt_toolkit.formatted_text import ANSI, HTML
-from prompt_toolkit import PromptSession
 from prompt_toolkit.history import FileHistory, InMemoryHistory
 from prompt_toolkit.key_binding import KeyBindings
+from prompt_toolkit.layout import Dimension, HSplit, Layout, VSplit, Window
+from prompt_toolkit.layout.controls import BufferControl, FormattedTextControl
+from prompt_toolkit.layout.margins import ScrollbarMargin
 from prompt_toolkit.styles import Style
 from rich.console import Console
 from rich.markdown import Markdown
 from rich.markup import escape
 from rich.panel import Panel
 from rich.rule import Rule
-from rich.syntax import Syntax
 from rich.table import Table
 from rich.text import Text
 
@@ -42,7 +43,6 @@ from agentbuild.core.config import AgentConfig
 from agentbuild.core.workspace import Workspace
 
 console = Console()
-
 
 class ConsoleUI:
     """Main interactive console application."""
@@ -59,91 +59,329 @@ class ConsoleUI:
         for cmd in BUILTIN_COMMANDS:
             self.command_registry.register(cmd)
 
-        self.session: Optional[PromptSession] = None
-        self._setup_prompt_session()
-
         self.running = True
-        self._print_welcome()
+        self._processing = False
+        self.conversation_blocks: list[str] = []
+        self.app: Optional[Application] = None
 
-    def _setup_prompt_session(self) -> None:
-        history_file = self.config.project_root / ".agentbuild" / "history.txt"
-        history_file.parent.mkdir(parents=True, exist_ok=True)
+        self._setup_input_buffer()
+        self.app = self._build_application()
 
-        kb = KeyBindings()
-
-        @kb.add("c-l")  # Ctrl+L
-        def _(event):
-            """Load/attach a file quickly."""
-            event.app.exit(result="/load ")
-
-        @kb.add("c-k")  # Ctrl+K
-        def _(event):
-            event.app.exit(result="/help")
-
-        @kb.add("c-c")  # Ctrl+C - let it bubble for interrupt handling in loop
-        def _(event):
-            event.app.exit(result="")
-
-        @kb.add("enter")
-        def _(event):
-            """Plain Enter sends the message."""
-            event.current_buffer.validate_and_handle()
-
-        @kb.add("escape", "enter")  # Alt/Option + Enter (or Esc+Enter) for newline
-        def _(event):
-            event.current_buffer.insert_text("\n")
-
-        style = Style.from_dict(
-            {
-                "prompt": "bold cyan",
-                "bottom-toolbar": "dim",
-            }
-        )
-
-        try:
-            self.session = PromptSession(
-                history=FileHistory(str(history_file)),
-                multiline=True,
-                key_bindings=kb,
-                style=style,
-                message=self._get_input_prompt,
-                bottom_toolbar=self._bottom_toolbar,
-            )
-        except Exception:
-            # Fallback to memory history if file issues
-            self.session = PromptSession(
-                history=InMemoryHistory(),
-                multiline=True,
-                key_bindings=kb,
-                style=style,
-                message=self._get_input_prompt,
-                bottom_toolbar=self._bottom_toolbar,
-            )
-
-    def _get_input_prompt(self):
-        # Use prompt_toolkit HTML for coloring (not Rich markup)
-        return HTML('<ansicyan>›</ansicyan> ')
+        self._append_welcome()
 
     def _rich_to_ansi(self, renderable) -> str:
-        """Render any Rich object to an ANSI string safe for print_formatted_text."""
+        """Render any Rich object to an ANSI string for the history pane."""
         buf = StringIO()
         cols = shutil.get_terminal_size((100, 24)).columns
         c = Console(file=buf, force_terminal=True, width=cols, legacy_windows=False, highlight=False)
         c.print(renderable)
         return buf.getvalue()
 
-    def _bottom_toolbar(self):
-        # Return FormattedText (list of tuples) instead of HTML.
-        # "dim bold" on keys keeps them scannable but subtle.
-        items = [
-            ("dim bold", "Enter"), ("dim", " send  "),
-            ("dim bold", "Opt+Enter"), ("dim", " new line  "),
-            ("dim bold", "Ctrl+L"), ("dim", " load  "),
-            ("dim bold", "Ctrl+K"), ("dim", " help"),
-        ]
+    def _setup_input_buffer(self) -> None:
+        """Setup the input buffer with file history."""
+        history_file = self.config.project_root / ".agentbuild" / "history.txt"
+        history_file.parent.mkdir(parents=True, exist_ok=True)
+
+        try:
+            hist = FileHistory(str(history_file))
+        except Exception:
+            hist = InMemoryHistory()
+
+        self.input_buffer = Buffer(
+            multiline=True,
+            history=hist,
+        )
+
+    def _build_application(self) -> Application:
+        """Create the full-screen app with scrollable top history + sticky bottom input + help."""
+        kb = self._build_key_bindings()
+        layout = self._build_layout()
+        style = Style.from_dict({"prompt": "bold cyan"})
+        return Application(
+            layout=layout,
+            key_bindings=kb,
+            style=style,
+            full_screen=True,
+        )
+
+    def _build_key_bindings(self) -> KeyBindings:
+        kb = KeyBindings()
+
+        @kb.add("enter")
+        def _(event):
+            buf = self.input_buffer
+            text = buf.text
+            if text.strip():
+                self._handle_user_input(text)
+                buf.reset()
+            event.app.invalidate()
+
+        @kb.add("escape", "enter")
+        def _(event):
+            if event.app.layout.current_buffer == self.input_buffer:
+                event.current_buffer.insert_text("\n")
+
+        @kb.add("c-l")
+        def _(event):
+            self.input_buffer.insert_text("/load ")
+            event.app.invalidate()
+
+        @kb.add("c-k")
+        def _(event):
+            self._handle_user_input("/help")
+            event.app.invalidate()
+
+        return kb
+
+    def _build_layout(self):
+        # Top status (live tokens etc)
+        status_ctrl = FormattedTextControl(text=self._get_status_text)
+        status_win = Window(content=status_ctrl, height=1)
+
+        # Scrollable conversation (the main scroll area at top)
+        hist_ctrl = FormattedTextControl(text=self._get_history_text, focusable=False)
+        history_pane = Window(
+            content=hist_ctrl,
+            wrap_lines=True,
+            right_margins=[ScrollbarMargin(display_arrows=False)],
+        )
+
+        # Separator line
+        separator = Window(height=1, char="─", style="dim")
+
+        # Input row with marker on the left
+        marker_ctrl = FormattedTextControl(text=HTML('<ansicyan>›</ansicyan> '))
+        marker_win = Window(content=marker_ctrl, width=3, dont_extend_width=True)
+        input_ctrl = BufferControl(buffer=self.input_buffer)
+        input_win = Window(content=input_ctrl, wrap_lines=True, height=Dimension(min=1, max=5))
+        input_row = VSplit([marker_win, input_win])
+
+        # Bottom help text (little space from very bottom)
+        help_ctrl = FormattedTextControl(text=self._get_help_text)
+        help_win = Window(content=help_ctrl, height=1, style="dim")
+
+        root = HSplit([
+            status_win,
+            history_pane,
+            separator,
+            input_row,
+            help_win,
+        ])
+        return Layout(root, focused_element=input_win)
+
+    def _get_status_text(self):
+        try:
+            used, total, pct = self.agent.usage
+            ws = self.workspace.root.name
+            model = self.agent.model_name
+            if len(model) > 18:
+                model = model[:15] + "…"
+            if pct >= 85:
+                tcol = "red"
+            elif pct >= 55:
+                tcol = "yellow"
+            else:
+                tcol = "green"
+            return HTML(f'<dim>{ws}</dim>  <magenta>{model}</magenta>  <{tcol}>{used:,}/{total:,} ({pct:.1f}%)</{tcol}>')
+        except Exception:
+            return "agentbuild"
+
+    def _get_history_text(self):
+        if not getattr(self, "conversation_blocks", None):
+            return ANSI("")
+        return ANSI("\n".join(self.conversation_blocks))
+
+    def _get_help_text(self):
+        base = "Enter send  Opt+Enter new line  Ctrl+L load  Ctrl+K help"
         if getattr(self, "_processing", False):
-            items.extend([("dim", "   "), ("reverse", " processing… ")])
-        return items
+            return HTML(f'{base}    <reverse>processing…</reverse>')
+        return base
+
+    def append_history(self, block: str):
+        if block:
+            self.conversation_blocks.append(str(block).rstrip())
+            if self.app:
+                self.app.invalidate()
+
+    def _format_nice_file_change(self, tool_name: str, content: str) -> str:
+        """Produce a clean, semantic diff display without exposing tool names.
+
+        Shows:
+          ADD / EDIT / DELETE   path/to/file.ext
+
+        followed by the relevant added/deleted lines nicely formatted.
+        """
+        c = content or ""
+        path = None
+
+        # Try to extract path
+        for pattern in [
+            r"\[OK\] (?:Edited|Wrote) ([^\s(]+)",
+            r"for ([^\s]+):",
+            r"\+\+\+ b/([^\s]+)",
+            r"--- a/([^\s]+)",
+        ]:
+            m = re.search(pattern, c)
+            if m:
+                path = m.group(1).strip()
+                break
+        if not path:
+            # fallback
+            path = "unknown file"
+
+        # Extract diff body (tolerant of markdown fences)
+        diff_body = c
+        for fence in ("```diff", "```"):
+            if fence in diff_body:
+                try:
+                    start = diff_body.find(fence) + len(fence)
+                    end = diff_body.find("```", start)
+                    if end > start:
+                        diff_body = diff_body[start:end].strip()
+                        break
+                except Exception:
+                    pass
+
+        # Collect +/- lines
+        added = []
+        removed = []
+        context = []
+        for line in diff_body.splitlines():
+            if line.startswith("+++") or line.startswith("---") or line.startswith("@@"):
+                continue
+            if line.startswith("+"):
+                added.append(line[1:].rstrip())
+            elif line.startswith("-"):
+                removed.append(line[1:].rstrip())
+            elif line.strip():
+                context.append(line.rstrip())
+
+        # Decide action
+        action = "EDIT"
+        if not removed and added:
+            action = "ADD"
+        elif removed and not added:
+            action = "DELETE"
+
+        # Build nice display using rich
+        title = Text()
+        if action == "ADD":
+            title.append("ADD   ", style="bold green")
+        elif action == "DELETE":
+            title.append("DELETE", style="bold red")
+        else:
+            title.append("EDIT  ", style="bold yellow")
+        title.append(f"  {path}", style="bold")
+
+        body = Text()
+        if removed:
+            for ln in removed[:8]:  # limit for readability
+                body.append(f"- {ln}\n", style="red")
+            if len(removed) > 8:
+                body.append(f"... ({len(removed)-8} more removed)\n", style="dim red")
+        if added:
+            for ln in added[:8]:
+                body.append(f"+ {ln}\n", style="green")
+            if len(added) > 8:
+                body.append(f"... ({len(added)-8} more added)\n", style="dim green")
+        if not removed and not added and context:
+            for ln in context[:5]:
+                body.append(f"  {ln}\n", style="dim")
+
+        if not body.plain.strip():
+            body.append("(no content change details)", style="dim")
+
+        panel = Panel(body, title=title, border_style="green" if action=="ADD" else "red" if action=="DELETE" else "yellow", padding=(0, 1))
+        return self._rich_to_ansi(panel).rstrip()
+
+    def _handle_user_input(self, text: str):
+        text = text.strip()
+        if not text:
+            return
+
+        # Commit user input visibly in the scroll area
+        try:
+            u = Text.from_markup(f"[cyan]›[/] {escape(text)}")
+            self.append_history(self._rich_to_ansi(u).rstrip())
+        except Exception:
+            self.append_history(f"› {text}")
+
+        # Slash commands (note: some may still direct-print via console)
+        cmd_ctx = CommandContext(agent=self.agent, ui=self, args=[], raw_input=text)
+        if self.command_registry.handle(text, cmd_ctx):
+            self.app.invalidate()
+            return
+
+        # Agent turn in background so input stays responsive
+        self._processing = True
+        self.app.invalidate()
+
+        def _bg():
+            try:
+                self.agent.invoke(text)
+                assistant = self.agent.get_last_ai_content()
+                tool_lines = self.agent.get_recent_tool_activity()
+
+                to_append = []
+                if assistant:
+                    try:
+                        p = Panel(Markdown(assistant), title="[bold green]Assistant[/]", border_style="green", padding=(0, 1))
+                        to_append.append(self._rich_to_ansi(p).rstrip())
+                    except Exception:
+                        to_append.append(assistant)
+
+                for line in (tool_lines or []):
+                    # Special nice rendering for file modifications. Do not show raw tool names.
+                    if any(k in line for k in ("Edited", "Wrote", "edit_file", "apply_search_replace", "write_file", "```diff")):
+                        try:
+                            # line is "toolname: content" or just content
+                            if ":" in line:
+                                _, content = line.split(":", 1)
+                            else:
+                                content = line
+                            nice = self._format_nice_file_change("", content)
+                            to_append.append(nice)
+                            continue
+                        except Exception:
+                            pass
+                    # For non-edit tools, show very minimal (or skip entirely if noisy)
+                    short = str(line)[:120].replace("\n", " ")
+                    try:
+                        t = Text.from_markup(f"[dim]↳ {short}[/dim]")
+                        to_append.append(self._rich_to_ansi(t).rstrip())
+                    except Exception:
+                        to_append.append(f"↳ {short}")
+
+                def _deliver():
+                    for item in to_append:
+                        self.append_history(item)
+                    self._processing = False
+                    self.app.invalidate()
+                try:
+                    self.app.loop.call_soon_threadsafe(_deliver)
+                except Exception:
+                    for item in to_append:
+                        self.append_history(item)
+                    self._processing = False
+            except Exception as ex:
+                def _err():
+                    self.append_history(f"[red]Error:[/red] {ex}")
+                    self._processing = False
+                    self.app.invalidate()
+                try:
+                    self.app.loop.call_soon_threadsafe(_err)
+                except Exception:
+                    self.append_history(f"Error: {ex}")
+                    self._processing = False
+
+        threading.Thread(target=_bg, daemon=True).start()
+
+    def _append_welcome(self):
+        try:
+            msg = "AgentBuild — conversation scrolls above • input sticks below"
+            self.append_history(msg)
+        except Exception:
+            pass
 
     def _print_header(self, compact: bool = False) -> None:
         """Nice top status: workspace dir on left, model + context on the right."""
@@ -224,34 +462,25 @@ class ConsoleUI:
             console.print(Panel(content, title="[bold green]Assistant[/]", border_style="green"))
 
     def _render_tool_result(self, name: str, content: str) -> None:
-        """Render a tool result nicely. Special case diffs and edit results."""
+        """Render a tool result nicely. For file changes use the clean semantic view."""
         c = (content or "").strip()
 
-        # Detect diff blocks or edit results that contain diffs
-        if "```diff" in c or c.startswith("--- ") or "\n@@ " in c or "\n--- a/" in c:
-            # Try to extract the diff content
-            diff_text = c
-            if "```diff" in c:
-                try:
-                    start = c.find("```diff") + 7
-                    end = c.find("```", start)
-                    if end > start:
-                        diff_text = c[start:end].strip()
-                except Exception:
-                    pass
-
+        if any(k in c for k in ("Edited", "Wrote", "```diff", "--- a/", "+++ b/")):
             try:
-                syntax = Syntax(diff_text, "diff", theme="monokai", line_numbers=False, word_wrap=True)
-                console.print(Panel(syntax, title=f"[yellow]↳ {name}[/]", border_style="yellow", padding=(0, 1)))
+                nice_ansi = self._format_nice_file_change(name, c)
+                if getattr(self, "app", None):
+                    self.append_history(nice_ansi)
+                else:
+                    console.print(nice_ansi)
                 return
             except Exception:
-                pass  # fall through to plain
+                pass
 
-        # Default compact view for other tools
-        short = c[:300].replace("\n", " ")
-        if len(c) > 300:
+        # Fallback for other tools - keep minimal
+        short = c[:200].replace("\n", " ")
+        if len(c) > 200:
             short += " …"
-        console.print(f"[yellow]↳[/] [bold yellow]{name}[/]: [dim]{escape(short)}[/]")
+        console.print(f"[dim]↳ {name}:[/dim] [dim]{escape(short)}[/dim]")
 
     def _approve_action(self, description: str, auto: bool) -> bool:
         if auto:
@@ -271,166 +500,16 @@ class ConsoleUI:
         pass
 
     def run(self) -> None:
-        """Main REPL loop with nice colored header at top showing workspace + model + tokens."""
-        while self.running:
-            # ── Top status bar (left = workspace, right = model + context)
-            if getattr(self, "_skip_header_once", False):
-                self._skip_header_once = False
-            else:
-                self._print_header(compact=True)
-
-            try:
-                user_input = self.session.prompt() if self.session else input("› ")
-            except (KeyboardInterrupt, EOFError):
-                console.print("\n[dim]Goodbye.[/dim]")
-                break
-
-            user_input = user_input.strip()
-            if not user_input:
-                continue
-
-            # Slash commands
-            cmd_ctx = CommandContext(agent=self.agent, ui=self, args=[], raw_input=user_input)
-            if self.command_registry.handle(user_input, cmd_ctx):
-                continue
-
-            # Handle exit
-            if user_input.lower() in ("/exit", "/quit", "exit", "quit"):
-                break
-
-            # @mentions -> attach files
-            processed_input = self._attach_mentions(user_input)
-
-            # The prompt's own submitted line is left in the scrollback as the record
-            # of what was sent. We add a lightweight "Thinking…" marker from the main
-            # thread so it is obvious the message was accepted and work has started.
-            try:
-                print_formatted_text(HTML('<style fg="gray">Thinking…</style>'))
-            except Exception:
-                try:
-                    print_formatted_text("Thinking…")
-                except Exception:
-                    pass
-
-            self._processing = True
-            try:
-                from prompt_toolkit.application import get_app
-                get_app().invalidate()
-            except Exception:
-                pass
-
-            def _bg_work(text: str):
-                try:
-                    result = self.agent.invoke(text)
-                    assistant = self.agent.get_last_ai_content()
-                    tool_lines = self.agent.get_recent_tool_activity()
-
-                    # Render outputs via capture -> print_formatted_text so they appear
-                    # above the live prompt (input stays pinned at bottom).
-                    blocks = []
-                    if assistant:
-                        try:
-                            md = Markdown(assistant)
-                            blocks.append(Panel(md, title="[bold green]Assistant[/]", border_style="green", padding=(0, 1)))
-                        except Exception:
-                            blocks.append(assistant)
-
-                    if tool_lines:
-                        for line in tool_lines:
-                            if ":" in line:
-                                nm, rst = line.split(":", 1)
-                                # For diff-aware we call the renderer but capture its effect.
-                                # Simpler: build equivalent rich objects here.
-                                c = rst.strip()
-                                if "```diff" in c or c.startswith("--- ") or "\n@@ " in c:
-                                    diff_text = c
-                                    if "```diff" in c:
-                                        try:
-                                            st = c.find("```diff") + 7
-                                            en = c.find("```", st)
-                                            if en > st:
-                                                diff_text = c[st:en].strip()
-                                        except Exception:
-                                            pass
-                                    try:
-                                        blocks.append(Panel(Syntax(diff_text, "diff", theme="monokai", line_numbers=False), title=f"[yellow]↳ {nm.strip()}[/]", border_style="yellow", padding=(0, 1)))
-                                    except Exception:
-                                        blocks.append(f"↳ {nm.strip()}: {c[:200]}")
-                                else:
-                                    short = c[:280].replace("\n", " ")
-                                    if len(c) > 280: short += " …"
-                                    # Use a Rich Text so it goes through the ansi capturer
-                                    blocks.append(Text.from_markup(f"[yellow]↳[/] [bold yellow]{nm.strip()}[/]: [dim]{short}[/]"))
-
-                    # Schedule emission on the main event loop thread if possible.
-                    # Calling print_formatted_text directly from a worker thread is unreliable.
-                    def _emit_blocks_safely(blks):
-                        for b in blks:
-                            try:
-                                if isinstance(b, str):
-                                    b = Text.from_markup(b)
-                                ansi = self._rich_to_ansi(b)
-                                print_formatted_text(ANSI(ansi.rstrip("\n")))
-                            except Exception:
-                                console.print(b)
-                        try:
-                            print_formatted_text("·····························································································································")
-                        except Exception:
-                            console.print(Rule(style="dim", characters="·"))
-
-                    scheduled = False
-                    try:
-                        app = get_app()
-                        if app and getattr(app, "loop", None):
-                            app.loop.call_soon_threadsafe(lambda bs=blocks: _emit_blocks_safely(bs))
-                            scheduled = True
-                    except Exception:
-                        pass
-
-                    if not scheduled:
-                        # Fallback (may fight the prompt a bit, but better than silent failure)
-                        _emit_blocks_safely(blocks)
-                except KeyboardInterrupt:
-                    def _emit_int():
-                        try:
-                            print_formatted_text("[yellow]Interrupted by user.[/yellow]")
-                        except Exception:
-                            console.print("[yellow]Interrupted by user.[/yellow]")
-                    try:
-                        app = get_app()
-                        app.loop.call_soon_threadsafe(_emit_int)
-                    except Exception:
-                        _emit_int()
-                except Exception as ex:
-                    def _emit_err(msg):
-                        try:
-                            print_formatted_text(msg)
-                        except Exception:
-                            console.print(msg)
-                    try:
-                        app = get_app()
-                        app.loop.call_soon_threadsafe(lambda m=f"[red]Agent error:[/red] {escape(str(ex))}": _emit_err(m))
-                    except Exception:
-                        _emit_err(f"[red]Agent error:[/red] {escape(str(ex))}")
-                finally:
-                    self._processing = False
-                    try:
-                        from prompt_toolkit.application import get_app
-                        get_app().invalidate()
-                    except Exception:
-                        pass
-
-            threading.Thread(target=_bg_work, args=(processed_input,), daemon=True).start()
-
-            # Skip re-printing the header immediately so the just-sent message + Thinking… stay
-            # as the most recent thing before the new input prompt.
-            self._skip_header_once = True
-
-            # Immediately loop back → new prompt (input field stays at bottom).
-
-        console.print("[dim]Session ended.[/dim]")
-
-
+        """Run the full TUI.
+        Conversation scrolls at the top.
+        Input box sticks near the bottom with help text below it.
+        """
+        try:
+            self.app.run()
+        except (KeyboardInterrupt, EOFError):
+            pass
+        finally:
+            console.print("[dim]Session ended.[/dim]")
 def run_console(config: Optional[AgentConfig] = None) -> None:
     """Public entry to launch the console UI."""
     ui = ConsoleUI(config)

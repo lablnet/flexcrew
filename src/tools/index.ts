@@ -8,6 +8,7 @@ import { SHELL_TOOLS, setWorkspace as setShellWorkspace } from './shellTools.js'
 import { WEB_TOOLS } from './webTools.js';
 import { askMultipleChoiceTool } from './askMultipleChoice.js';
 import { SUBAGENT_TOOLS, setWorkspace as setSubagentWorkspace } from './subagentTools.js';
+import { TASK_TOOLS, setWorkspace as setTaskWorkspace } from './taskTools.js';
 import { Workspace } from '../core/workspace.js';
 
 export const ALL_TOOLS = [
@@ -20,6 +21,7 @@ export const ALL_TOOLS = [
   ...MEMORY_TOOLS,
   ...SHELL_TOOLS,
   ...SUBAGENT_TOOLS,
+  ...TASK_TOOLS,
   askMultipleChoiceTool,
 ];
 
@@ -32,4 +34,5 @@ export function configureTools(workspace: Workspace): void {
   setMemoryWorkspace(workspace);
   setShellWorkspace(workspace);
   setSubagentWorkspace(workspace);
+  setTaskWorkspace(workspace);
 }

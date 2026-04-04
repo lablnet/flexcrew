@@ -12,7 +12,6 @@ from langchain_core.tools import tool
 from agentbuild.core.workspace import Workspace
 from agentbuild.utils.diff import preview_edit
 
-
 _workspace: Optional[Workspace] = None
 
 
@@ -54,10 +53,12 @@ def apply_proposed_edit(path: str, new_content: str) -> str:
 
 
 @tool("apply_search_replace", return_direct=False)
-def apply_search_replace(path: str, search: str, replace: str) -> str:
-    """Alias to edit_file for clarity when the agent wants to do search-replace."""
+def apply_search_replace(path: str, old_string: str, new_string: str) -> str:
+    """Precise search-and-replace. Same semantics as edit_file.
+    Use this (or edit_file) for small targeted changes. Prefer propose_edit first for large/risky edits.
+    """
     ws = _ws()
-    return ws.edit_file(path, search, replace)
+    return ws.edit_file(path, old_string, new_string)
 
 
 PATCH_TOOLS = [propose_edit, apply_proposed_edit, apply_search_replace]

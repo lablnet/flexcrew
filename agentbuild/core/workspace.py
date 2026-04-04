@@ -8,9 +8,11 @@ from __future__ import annotations
 import fnmatch
 import os
 from pathlib import Path
-from typing import Iterable, List, Optional, Set
+from typing import List, Optional, Set
 
 from rich.console import Console
+
+from agentbuild.utils.diff import unified_diff
 
 console = Console()
 
@@ -192,7 +194,18 @@ class Workspace:
         try:
             full_path.write_text(new_content, encoding="utf-8")
             rel = full_path.relative_to(self.root)
-            return f"[OK] Edited {rel} (1 replacement)"
+
+            # Generate a compact unified diff so user (and agent) can see what changed.
+            diff = unified_diff(original, new_content, fromfile=f"a/{rel}", tofile=f"b/{rel}", n=3)
+            # Keep the result reasonably sized for tool observations.
+            diff_lines = diff.splitlines(keepends=True)
+            if len(diff_lines) > 40:
+                diff = "".join(diff_lines[:40]) + "... (diff truncated)\n"
+
+            result = f"[OK] Edited {rel} (1 replacement)"
+            if diff.strip():
+                result += f"\n\n```diff\n{diff}```\n"
+            return result
         except Exception as e:
             return f"[ERROR] Write after edit failed: {e}"
 

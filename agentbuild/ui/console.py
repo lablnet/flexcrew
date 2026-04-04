@@ -15,11 +15,15 @@ This is the "desktop in the terminal" experience.
 from __future__ import annotations
 
 import re
+import shutil
+import threading
+from io import StringIO
 from pathlib import Path
 from typing import List, Optional
 
+from prompt_toolkit import print_formatted_text
+from prompt_toolkit.formatted_text import ANSI, HTML
 from prompt_toolkit import PromptSession
-from prompt_toolkit.formatted_text import HTML
 from prompt_toolkit.history import FileHistory, InMemoryHistory
 from prompt_toolkit.key_binding import KeyBindings
 from prompt_toolkit.styles import Style
@@ -30,6 +34,7 @@ from rich.panel import Panel
 from rich.rule import Rule
 from rich.syntax import Syntax
 from rich.table import Table
+from rich.text import Text
 
 from agentbuild.commands import BUILTIN_COMMANDS, CommandContext, CommandRegistry
 from agentbuild.core.agent import CodingAgent
@@ -119,16 +124,26 @@ class ConsoleUI:
         # Use prompt_toolkit HTML for coloring (not Rich markup)
         return HTML('<ansicyan>›</ansicyan> ')
 
+    def _rich_to_ansi(self, renderable) -> str:
+        """Render any Rich object to an ANSI string safe for print_formatted_text."""
+        buf = StringIO()
+        cols = shutil.get_terminal_size((100, 24)).columns
+        c = Console(file=buf, force_terminal=True, width=cols, legacy_windows=False, highlight=False)
+        c.print(renderable)
+        return buf.getvalue()
+
     def _bottom_toolbar(self):
         # Return FormattedText (list of tuples) instead of HTML.
-        # HTML goes through strict XML parsing (minidom) and is easy to break.
-        # "dim bold" on keys keeps them scannable but subtle (no bright blue).
-        return [
+        # "dim bold" on keys keeps them scannable but subtle.
+        items = [
             ("dim bold", "Enter"), ("dim", " send  "),
             ("dim bold", "Opt+Enter"), ("dim", " new line  "),
             ("dim bold", "Ctrl+L"), ("dim", " load  "),
             ("dim bold", "Ctrl+K"), ("dim", " help"),
         ]
+        if getattr(self, "_processing", False):
+            items.extend([("dim", "   "), ("reverse", " processing… ")])
+        return items
 
     def _print_header(self, compact: bool = False) -> None:
         """Nice top status: workspace dir on left, model + context on the right."""
@@ -208,6 +223,36 @@ class ConsoleUI:
         except Exception:
             console.print(Panel(content, title="[bold green]Assistant[/]", border_style="green"))
 
+    def _render_tool_result(self, name: str, content: str) -> None:
+        """Render a tool result nicely. Special case diffs and edit results."""
+        c = (content or "").strip()
+
+        # Detect diff blocks or edit results that contain diffs
+        if "```diff" in c or c.startswith("--- ") or "\n@@ " in c or "\n--- a/" in c:
+            # Try to extract the diff content
+            diff_text = c
+            if "```diff" in c:
+                try:
+                    start = c.find("```diff") + 7
+                    end = c.find("```", start)
+                    if end > start:
+                        diff_text = c[start:end].strip()
+                except Exception:
+                    pass
+
+            try:
+                syntax = Syntax(diff_text, "diff", theme="monokai", line_numbers=False, word_wrap=True)
+                console.print(Panel(syntax, title=f"[yellow]↳ {name}[/]", border_style="yellow", padding=(0, 1)))
+                return
+            except Exception:
+                pass  # fall through to plain
+
+        # Default compact view for other tools
+        short = c[:300].replace("\n", " ")
+        if len(c) > 300:
+            short += " …"
+        console.print(f"[yellow]↳[/] [bold yellow]{name}[/]: [dim]{escape(short)}[/]")
+
     def _approve_action(self, description: str, auto: bool) -> bool:
         if auto:
             console.print(f"[yellow]Auto-approved:[/yellow] {description}")
@@ -253,27 +298,101 @@ class ConsoleUI:
             # @mentions -> attach files
             processed_input = self._attach_mentions(user_input)
 
-            # Run the agent with visible thinking indicator.
-            # We intentionally do NOT reprint the user's message in a "You" panel
-            # (the typed line remains in scrollback; repeating it feels redundant).
+            # Note: the prompt's own submitted line (› your text) remains in the scrollback
+            # as the record of what you asked. We do not reprint a "You" block.
+            # Fire the work in background so the input prompt can return immediately
+            # and stay at the bottom. Results will be emitted above the (new) prompt
+            # using print_formatted_text + ANSI so the layout feels like a dedicated
+            # scrolling conversation region with fixed input.
+            self._processing = True
             try:
-                with console.status("[dim]Thinking…[/dim]", spinner="dots"):
-                    result = self.agent.invoke(processed_input)
-                content = self.agent.get_last_ai_content()
-                if content:
-                    self._render_assistant_message(content)
-                tool_lines = self.agent.get_recent_tool_activity()
-                if tool_lines:
-                    for line in tool_lines:
-                        console.print(f"[yellow]↳[/] [bold yellow]{escape(line)}[/]")
-            except KeyboardInterrupt:
-                console.print("[yellow]Interrupted by user.[/yellow]")
-                continue
-            except Exception as e:
-                console.print(f"[red]Agent error:[/red] {escape(str(e))}")
+                from prompt_toolkit.application import get_app
+                get_app().invalidate()
+            except Exception:
+                pass
 
-            # Subtle separator after response
-            console.print(Rule(style="dim", characters="·"))
+            def _bg_work(text: str):
+                try:
+                    result = self.agent.invoke(text)
+                    assistant = self.agent.get_last_ai_content()
+                    tool_lines = self.agent.get_recent_tool_activity()
+
+                    # Render outputs via capture -> print_formatted_text so they appear
+                    # above the live prompt (input stays pinned at bottom).
+                    blocks = []
+                    if assistant:
+                        try:
+                            md = Markdown(assistant)
+                            blocks.append(Panel(md, title="[bold green]Assistant[/]", border_style="green", padding=(0, 1)))
+                        except Exception:
+                            blocks.append(assistant)
+
+                    if tool_lines:
+                        for line in tool_lines:
+                            if ":" in line:
+                                nm, rst = line.split(":", 1)
+                                # For diff-aware we call the renderer but capture its effect.
+                                # Simpler: build equivalent rich objects here.
+                                c = rst.strip()
+                                if "```diff" in c or c.startswith("--- ") or "\n@@ " in c:
+                                    diff_text = c
+                                    if "```diff" in c:
+                                        try:
+                                            st = c.find("```diff") + 7
+                                            en = c.find("```", st)
+                                            if en > st:
+                                                diff_text = c[st:en].strip()
+                                        except Exception:
+                                            pass
+                                    try:
+                                        blocks.append(Panel(Syntax(diff_text, "diff", theme="monokai", line_numbers=False), title=f"[yellow]↳ {nm.strip()}[/]", border_style="yellow", padding=(0, 1)))
+                                    except Exception:
+                                        blocks.append(f"↳ {nm.strip()}: {c[:200]}")
+                                else:
+                                    short = c[:280].replace("\n", " ")
+                                    if len(c) > 280: short += " …"
+                                    # Use a Rich Text so it goes through the ansi capturer
+                                    blocks.append(Text.from_markup(f"[yellow]↳[/] [bold yellow]{nm.strip()}[/]: [dim]{short}[/]"))
+
+                    # Emit blocks (always via ansi capture for safety above prompt)
+                    for b in blocks:
+                        try:
+                            if isinstance(b, str):
+                                # plain text or containing rich markup? treat as markup
+                                b = Text.from_markup(b)
+                            ansi = self._rich_to_ansi(b)
+                            print_formatted_text(ANSI(ansi.rstrip("\n")))
+                        except Exception:
+                            # Last resort direct
+                            console.print(b)
+
+                    # Separator (use simple text to avoid any HTML parse issues)
+                    try:
+                        print_formatted_text("·····························································································································")
+                    except Exception:
+                        console.print(Rule(style="dim", characters="·"))
+                except KeyboardInterrupt:
+                    try:
+                        print_formatted_text("[yellow]Interrupted by user.[/yellow]")
+                    except Exception:
+                        pass
+                except Exception as ex:
+                    try:
+                        print_formatted_text(f"[red]Agent error:[/red] {escape(str(ex))}")
+                    except Exception:
+                        pass
+                finally:
+                    self._processing = False
+                    try:
+                        from prompt_toolkit.application import get_app
+                        get_app().invalidate()
+                    except Exception:
+                        pass
+
+            threading.Thread(target=_bg_work, args=(processed_input,), daemon=True).start()
+
+            # Immediately loop back to header + prompt so the input field stays at the bottom
+            # while the previous request is processed in the background.
 
         console.print("[dim]Session ended.[/dim]")
 

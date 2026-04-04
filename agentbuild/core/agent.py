@@ -145,13 +145,16 @@ class CodingAgent:
                 return str(content) if content else ""
         return ""
 
-    def get_recent_tool_activity(self, limit: int = 3) -> list[str]:
-        """Return compact descriptions of recent tool results."""
+    def get_recent_tool_activity(self, limit: int = 5) -> list[str]:
+        """Return descriptions of recent tool results (full content when reasonable)."""
         out = []
-        for m in self.context.state.messages[-8:]:
+        for m in self.context.state.messages[-10:]:
             if getattr(m, "type", None) == "tool" or "ToolMessage" in str(type(m)):
                 name = getattr(m, "name", getattr(m, "tool", "tool"))
-                content = str(getattr(m, "content", ""))[:160].replace("\n", " ")
+                content = str(getattr(m, "content", ""))
+                # Keep full content for diffs/edits; truncate only very long noise
+                if len(content) > 2000:
+                    content = content[:2000] + "\n... [truncated]"
                 out.append(f"{name}: {content}")
         return out[-limit:]
 

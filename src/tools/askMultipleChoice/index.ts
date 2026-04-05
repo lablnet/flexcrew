@@ -1,6 +1,6 @@
-import { AskMultipleChoiceTool, setQAHandler } from './askMultipleChoice.js';
+import { AskMultipleChoiceTool } from './askMultipleChoice.js';
 
-export { setQAHandler };
+export { setQAHandler } from '../../services/qa.js';
 export type { Question } from '../../types/qa.js';
 
 export const askMultipleChoiceTool = new AskMultipleChoiceTool();

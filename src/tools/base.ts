@@ -1,6 +1,6 @@
 import { StructuredTool } from '@langchain/core/tools';
 import { z } from 'zod';
-import { Workspace } from '../core/workspace.js';
+import { Workspace } from '../workspace/Workspace.js';
 
 export abstract class CoreTool<S extends z.ZodObject<any> = z.ZodObject<any>> extends StructuredTool<S> {
   abstract name: string;

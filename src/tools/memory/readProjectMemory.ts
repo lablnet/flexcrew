@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import * as fs from 'fs';
 import { CoreTool } from '../base.js';
-import { Workspace } from '../../core/workspace.js';
+import { Workspace } from '../../workspace/Workspace.js';
 
 export const MEMORY_FILENAMES = [
   'AGENT.md',

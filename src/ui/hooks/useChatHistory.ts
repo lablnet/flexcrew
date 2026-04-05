@@ -1,0 +1,71 @@
+import { useState, useCallback, useEffect } from 'react';
+import * as fs from 'fs';
+import * as path from 'path';
+import { CodingAgent } from '../../agent/CodingAgent.js';
+import { AgentConfig } from '../../types/core.js';
+import { applyThemeMarkup } from '../theme.js';
+
+export function useChatHistory(config: AgentConfig, agent: CodingAgent) {
+  const [blocks, setBlocks] = useState<string[]>([]);
+  const [history, setHistory] = useState<string[]>([]);
+
+  const appendHistory = useCallback((block: string) => {
+    setBlocks(prev => [...prev, applyThemeMarkup(block.trimEnd(), config.theme)]);
+  }, [config.theme]);
+
+  useEffect(() => {
+    const welcome = applyThemeMarkup(
+      `[bold][primary]AgentBuild[/primary][/bold] [dim]•[/dim] LangChain + LangGraph coding agent\n\n` +
+      `[bold]Enter[/bold] to send   [dim]•[/dim]   [bold]Option+Enter[/bold] (or Escape+Enter) for new line\n` +
+      `[dim]@file.ext[/dim] to attach files   [dim]•[/dim]   [dim]/help[/dim] for commands`,
+      config.theme
+    );
+
+    const initialBlocks = [welcome + '\n'];
+    const restoredMsgs = agent.context.state.messages;
+
+    for (const m of restoredMsgs) {
+      if (m.getType() === 'human') {
+        initialBlocks.push(applyThemeMarkup(`[primary]›[/primary] ${String(m.content).trim()}`, config.theme));
+      } else if (m.getType() === 'ai') {
+        const text = String(m.content).trim();
+        if (text) {
+          initialBlocks.push(applyThemeMarkup(`\n${text}\n`, config.theme));
+        }
+      }
+    }
+
+    setBlocks(initialBlocks);
+
+    const inputHistoryPath = path.join(config.projectRoot, '.agentbuild', 'input_history.json');
+    if (fs.existsSync(inputHistoryPath)) {
+      try {
+        const raw = fs.readFileSync(inputHistoryPath, { encoding: 'utf-8' });
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          setHistory(parsed);
+        }
+      } catch {
+        // ignore
+      }
+    }
+  }, [agent, config]);
+
+  const persistInputHistory = useCallback((trimmed: string) => {
+    const newHistory = [...history, trimmed];
+    setHistory(newHistory);
+
+    const inputHistoryPath = path.join(config.projectRoot, '.agentbuild', 'input_history.json');
+    try {
+      const historyDir = path.dirname(inputHistoryPath);
+      if (!fs.existsSync(historyDir)) {
+        fs.mkdirSync(historyDir, { recursive: true });
+      }
+      fs.writeFileSync(inputHistoryPath, JSON.stringify(newHistory.slice(-100), null, 2), { encoding: 'utf-8' });
+    } catch {
+      // ignore
+    }
+  }, [history, config.projectRoot]);
+
+  return { blocks, history, appendHistory, persistInputHistory };
+}

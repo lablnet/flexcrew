@@ -1,12 +1,6 @@
 import { z } from 'zod';
 import { CoreTool } from '../base.js';
-import { QAResolvers } from '../../types/qa.js';
-
-let _qaHandler: QAResolvers | null = null;
-
-export function setQAHandler(handler: QAResolvers): void {
-  _qaHandler = handler;
-}
+import { getQAHandler } from '../../services/qa.js';
 
 const askMultipleChoiceSchema = z.object({
   questions: z.array(
@@ -24,7 +18,8 @@ export class AskMultipleChoiceTool extends CoreTool<typeof askMultipleChoiceSche
   schema = askMultipleChoiceSchema;
 
   async _call({ questions }: z.infer<typeof askMultipleChoiceSchema>): Promise<string> {
-    if (!_qaHandler) {
+    const qaHandler = getQAHandler();
+    if (!qaHandler) {
       const fallbackAnswers: Record<string, string> = {};
       for (const q of questions) {
         fallbackAnswers[q.id] = q.options[0] || '';
@@ -33,7 +28,7 @@ export class AskMultipleChoiceTool extends CoreTool<typeof askMultipleChoiceSche
     }
 
     try {
-      const answers = await _qaHandler(questions);
+      const answers = await qaHandler(questions);
       return JSON.stringify(answers);
     } catch (e: any) {
       return `[ERROR] Q&A session failed: ${e.message || e}`;

@@ -1,0 +1,79 @@
+import { useCallback } from 'react';
+import { CodingAgent } from '../../agent/CodingAgent.js';
+import { formatNiceFileChange } from '../utils/formatFileChange.js';
+
+export function useAgentTurn(
+  agent: CodingAgent,
+  appendHistory: (block: string) => void,
+  updateProcessing: (proc: boolean, status?: string) => void,
+  setProcessingStatus: (status: string) => void
+) {
+  const attachMentions = useCallback((text: string): string => {
+    const pattern = /@([A-Za-z0-9_./\\-]+?\.[A-Za-z0-9]+)/g;
+    let match;
+    while ((match = pattern.exec(text)) !== null) {
+      const filename = match[1];
+      try {
+        const content = agent.workspace.readFile(filename);
+        if (!content.startsWith('[ERROR]')) {
+          agent.attachFileContent(filename, content.slice(0, 20000));
+          appendHistory(`[yellow]⊕[/yellow] Attached via mention: [bold]${filename}[/bold]`);
+        }
+      } catch {
+        // ignore
+      }
+    }
+    return text;
+  }, [agent, appendHistory]);
+
+  const runAgentTurn = useCallback(async (processedText: string) => {
+    updateProcessing(true, 'thinking...');
+
+    try {
+      const callbacks = [
+        {
+          handleLLMStart() {
+            setProcessingStatus('thinking...');
+          },
+          handleLLMEnd() {
+            setProcessingStatus('Agent is working on your request...');
+          },
+          handleToolStart(tool: any) {
+            setProcessingStatus(`running tool: ${tool.name || 'tool'}...`);
+          }
+        }
+      ];
+
+      await agent.invoke(processedText, undefined, 25, { callbacks });
+
+      const assistant = agent.getLastAiContent();
+      const toolLogs = agent.getRecentToolActivity();
+      const toAppend: string[] = [];
+
+      if (assistant) {
+        toAppend.push(`\n${assistant}\n`);
+      }
+
+      for (const line of toolLogs) {
+        const triggers = ['Edited', 'Wrote', 'edit_file', 'apply_search_replace', 'write_file', 'diff'];
+        if (triggers.some(t => line.includes(t))) {
+          const colonIndex = line.indexOf(':');
+          const content = colonIndex !== -1 ? line.substring(colonIndex + 1) : line;
+          toAppend.push(formatNiceFileChange(content));
+        }
+      }
+
+      for (const item of toAppend) {
+        appendHistory(item);
+      }
+
+      agent.saveHistory();
+    } catch (e: any) {
+      appendHistory(`[red]Error:[/red] ${e.message || e}`);
+    } finally {
+      updateProcessing(false);
+    }
+  }, [agent, appendHistory, updateProcessing, setProcessingStatus]);
+
+  return { attachMentions, runAgentTurn };
+}

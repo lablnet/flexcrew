@@ -9,6 +9,8 @@ import { WEB_TOOLS } from './webTools.js';
 import { askMultipleChoiceTool } from './askMultipleChoice.js';
 import { SUBAGENT_TOOLS, setWorkspace as setSubagentWorkspace } from './subagentTools.js';
 import { TASK_TOOLS, setWorkspace as setTaskWorkspace } from './taskTools.js';
+import { SANDBOX_TOOLS, setWorkspace as setSandboxWorkspace } from './sandboxTools.js';
+import { MCP_TOOLS, setWorkspace as setMcpWorkspace } from './mcpTools.js';
 import { Workspace } from '../core/workspace.js';
 
 export const ALL_TOOLS = [
@@ -22,6 +24,8 @@ export const ALL_TOOLS = [
   ...SHELL_TOOLS,
   ...SUBAGENT_TOOLS,
   ...TASK_TOOLS,
+  ...SANDBOX_TOOLS,
+  ...MCP_TOOLS,
   askMultipleChoiceTool,
 ];
 
@@ -35,4 +39,6 @@ export function configureTools(workspace: Workspace): void {
   setShellWorkspace(workspace);
   setSubagentWorkspace(workspace);
   setTaskWorkspace(workspace);
+  setSandboxWorkspace(workspace);
+  setMcpWorkspace(workspace);
 }

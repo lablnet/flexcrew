@@ -1,3 +1,6 @@
+import * as fs from 'fs';
+import * as path from 'path';
+
 export interface CommandContext {
   agent: any; // CodingAgent
   ui: any;    // ConsoleUI
@@ -43,6 +46,28 @@ export class CommandRegistry {
       }
     }
     return out.sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  async loadDynamicSkills(projectRoot: string): Promise<void> {
+    const skillsDir = path.join(projectRoot, '.agentbuild', 'skills');
+    if (!fs.existsSync(skillsDir)) return;
+
+    try {
+      const files = fs.readdirSync(skillsDir);
+      for (const file of files) {
+        if (file.endsWith('.js')) {
+          const filePath = path.join(skillsDir, file);
+          const module = await import(`file://${filePath}`);
+          if (module.default) {
+            const SkillClass = module.default;
+            const skillInstance = new SkillClass();
+            this.register(skillInstance);
+          }
+        }
+      }
+    } catch (e) {
+      // ignore import errors
+    }
   }
 
   async handle(raw: string, ctx: CommandContext): Promise<boolean> {

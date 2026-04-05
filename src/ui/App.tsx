@@ -11,6 +11,10 @@ import { HistoryPane } from './components/HistoryPane.js';
 import { InputBuffer } from './components/InputBuffer.js';
 import { ApprovalPrompt } from './components/ApprovalPrompt.js';
 import { setGlobalApprovalHandler, ApprovalChoice } from '../tools/approval.js';
+import { PlanReviewPane } from './components/PlanReviewPane.js';
+import { QAPane } from './components/QAPane.js';
+import { setQAHandler, Question } from '../tools/askMultipleChoice.js';
+import { applyThemeMarkup } from './theme.js';
 
 interface AppProps {
   config: AgentConfig;
@@ -20,6 +24,18 @@ interface PendingApproval {
   type: string;
   details: string;
   resolve: (res: [boolean, string, boolean]) => void;
+}
+
+interface PlanState {
+  text: string;
+  onApprove: () => void;
+  onComment: (comment: string) => void;
+  onQuit: () => void;
+}
+
+interface QAState {
+  questions: Question[];
+  resolve: (answers: Record<string, string>) => void;
 }
 
 export const App: React.FC<AppProps> = ({ config }) => {
@@ -32,6 +48,10 @@ export const App: React.FC<AppProps> = ({ config }) => {
     return registry;
   });
 
+  const [mode, setMode] = useState<'chat' | 'plan' | 'qa'>('chat');
+  const [planState, setPlanState] = useState<PlanState | null>(null);
+  const [qaState, setQAState] = useState<QAState | null>(null);
+
   const [blocks, setBlocks] = useState<string[]>([]);
   const [history, setHistory] = useState<string[]>([]);
   const [processing, setProcessing] = useState(false);
@@ -41,10 +61,12 @@ export const App: React.FC<AppProps> = ({ config }) => {
   // Initialize
   useEffect(() => {
     // Write welcome panel & restore history
-    const welcome = 
-      `[bold][cyan]AgentBuild[/bold] [dim]•[/dim] LangChain + LangGraph coding agent\n\n` +
+    const welcome = applyThemeMarkup(
+      `[bold][primary]AgentBuild[/primary][/bold] [dim]•[/dim] LangChain + LangGraph coding agent\n\n` +
       `[bold]Enter[/bold] to send   [dim]•[/dim]   [bold]Option+Enter[/bold] (or Escape+Enter) for new line\n` +
-      `[dim]@file.ext[/dim] to attach files   [dim]•[/dim]   [dim]/help[/dim] for commands`;
+      `[dim]@file.ext[/dim] to attach files   [dim]•[/dim]   [dim]/help[/dim] for commands`,
+      config.theme
+    );
     
     const initialBlocks = [welcome + '\n'];
     
@@ -52,11 +74,11 @@ export const App: React.FC<AppProps> = ({ config }) => {
     const restoredMsgs = agent.context.state.messages;
     for (const m of restoredMsgs) {
       if (m.getType() === 'human') {
-        initialBlocks.push(`[cyan]›[/cyan] ${String(m.content).trim()}`);
+        initialBlocks.push(applyThemeMarkup(`[primary]›[/primary] ${String(m.content).trim()}`, config.theme));
       } else if (m.getType() === 'ai') {
         const text = String(m.content).trim();
         if (text) {
-          initialBlocks.push(`\n${text}\n`);
+          initialBlocks.push(applyThemeMarkup(`\n${text}\n`, config.theme));
         }
       }
     }
@@ -92,11 +114,26 @@ export const App: React.FC<AppProps> = ({ config }) => {
         setPendingApproval({ type: toolType, details, resolve });
       });
     });
+
+    // Setup Q&A handler
+    setQAHandler(async (questions) => {
+      return new Promise<Record<string, string>>((resolve) => {
+        setQAState({
+          questions,
+          resolve: (answers) => {
+            setMode('chat');
+            setQAState(null);
+            resolve(answers);
+          }
+        });
+        setMode('qa');
+      });
+    });
   }, [config]);
 
   // Append history blocks
   const appendHistory = (block: string) => {
-    setBlocks(prev => [...prev, block.trimEnd()]);
+    setBlocks(prev => [...prev, applyThemeMarkup(block.trimEnd(), config.theme)]);
   };
 
   // Set processing state (visible to commands)
@@ -107,8 +144,6 @@ export const App: React.FC<AppProps> = ({ config }) => {
 
   const handleShortcut = (shortcut: string) => {
     if (shortcut === 'load') {
-      // Feed a partial command
-      // We can just append instructions
       appendHistory('[yellow]Shortcuts:[/yellow] Use /load <file> to attach a file.');
     } else if (shortcut === 'help') {
       handleUserInput('/help');
@@ -120,7 +155,7 @@ export const App: React.FC<AppProps> = ({ config }) => {
     if (!trimmed) return;
 
     // Show user query in TUI
-    appendHistory(`[cyan]›[/cyan] ${trimmed}`);
+    appendHistory(`[primary]›[/primary] ${trimmed}`);
 
     // Parse file mentions (@file.ts)
     const processedText = attachMentions(trimmed);
@@ -144,7 +179,30 @@ export const App: React.FC<AppProps> = ({ config }) => {
     // Check slash commands
     const cmdCtx: CommandContext = {
       agent,
-      ui: { appendHistory, commandRegistry, setProcessing: updateProcessing },
+      ui: { 
+        appendHistory, 
+        commandRegistry, 
+        setProcessing: updateProcessing,
+        setPlanMode: (
+          text: string | null,
+          onApprove?: () => void,
+          onComment?: (comment: string) => void,
+          onQuit?: () => void
+        ) => {
+          if (text === null) {
+            setMode('chat');
+            setPlanState(null);
+          } else {
+            setPlanState({
+              text,
+              onApprove: onApprove || (() => {}),
+              onComment: onComment || (() => {}),
+              onQuit: onQuit || (() => {})
+            });
+            setMode('plan');
+          }
+        }
+      },
       args: [],
       rawInput: processedText
     };
@@ -157,7 +215,6 @@ export const App: React.FC<AppProps> = ({ config }) => {
 
     try {
       // We can hook a custom callback in LangChain to update processing status
-      // In JS, we pass callbacks in the runConfig
       const callbacks = [
         {
           handleLLMStart() {
@@ -383,7 +440,19 @@ export const App: React.FC<AppProps> = ({ config }) => {
 
       {/* Bottom interactive pane */}
       <Box paddingX={1} marginBottom={1}>
-        {pendingApproval ? (
+        {mode === 'plan' && planState ? (
+          <PlanReviewPane
+            planText={planState.text}
+            onApprove={planState.onApprove}
+            onComment={planState.onComment}
+            onQuit={planState.onQuit}
+          />
+        ) : mode === 'qa' && qaState ? (
+          <QAPane
+            questions={qaState.questions}
+            onSubmit={qaState.resolve}
+          />
+        ) : pendingApproval ? (
           <ApprovalPrompt 
             command={pendingApproval.details} 
             type={
@@ -408,7 +477,13 @@ export const App: React.FC<AppProps> = ({ config }) => {
 
       {/* Instruction line */}
       <Box paddingX={1} backgroundColor="#242424">
-        <Text dimColor>Enter send   Opt+Enter new line   Ctrl+L load   Ctrl+K help</Text>
+        {mode === 'plan' ? (
+          <Text dimColor>a: approve plan   c: comment/adjust plan   q: quit/abort plan</Text>
+        ) : mode === 'qa' ? (
+          <Text dimColor>Up/Down: navigate options   Left/Right: switch questions   Enter: select/submit</Text>
+        ) : (
+          <Text dimColor>Enter send   Opt+Enter new line   Ctrl+L load   Ctrl+K help</Text>
+        )}
       </Box>
     </Box>
   );

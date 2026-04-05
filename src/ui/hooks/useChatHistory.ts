@@ -5,6 +5,26 @@ import { CodingAgent } from '../../agent/CodingAgent.js';
 import { AgentConfig } from '../../types/core.js';
 import { applyThemeMarkup } from '../theme.js';
 
+export function buildBlocksFromAgent(config: AgentConfig, agent: CodingAgent): string[] {
+  const welcome = applyThemeMarkup(
+    `[bold][primary]AgentBuild[/primary][/bold] [dim]•[/dim] LangChain + LangGraph coding agent\n\n` +
+    `[bold]Enter[/bold] to send   [dim]•[/dim]   [bold]Option+Enter[/bold] (or Escape+Enter) for new line\n` +
+    `[dim]@file.ext[/dim] to attach files   [dim]•[/dim]   [dim]/help[/dim] for commands`,
+    config.theme
+  );
+
+  const blocks = [welcome + '\n'];
+  for (const m of agent.context.state.messages) {
+    if (m.getType() === 'human') {
+      blocks.push(applyThemeMarkup(`[primary]›[/primary] ${String(m.content).trim()}`, config.theme));
+    } else if (m.getType() === 'ai') {
+      const text = String(m.content).trim();
+      if (text) blocks.push(applyThemeMarkup(`\n${text}\n`, config.theme));
+    }
+  }
+  return blocks;
+}
+
 export function useChatHistory(config: AgentConfig, agent: CodingAgent) {
   const [blocks, setBlocks] = useState<string[]>([]);
   const [history, setHistory] = useState<string[]>([]);
@@ -13,29 +33,12 @@ export function useChatHistory(config: AgentConfig, agent: CodingAgent) {
     setBlocks(prev => [...prev, applyThemeMarkup(block.trimEnd(), config.theme)]);
   }, [config.theme]);
 
+  const rebuildHistory = useCallback(() => {
+    setBlocks(buildBlocksFromAgent(config, agent));
+  }, [config, agent]);
+
   useEffect(() => {
-    const welcome = applyThemeMarkup(
-      `[bold][primary]AgentBuild[/primary][/bold] [dim]•[/dim] LangChain + LangGraph coding agent\n\n` +
-      `[bold]Enter[/bold] to send   [dim]•[/dim]   [bold]Option+Enter[/bold] (or Escape+Enter) for new line\n` +
-      `[dim]@file.ext[/dim] to attach files   [dim]•[/dim]   [dim]/help[/dim] for commands`,
-      config.theme
-    );
-
-    const initialBlocks = [welcome + '\n'];
-    const restoredMsgs = agent.context.state.messages;
-
-    for (const m of restoredMsgs) {
-      if (m.getType() === 'human') {
-        initialBlocks.push(applyThemeMarkup(`[primary]›[/primary] ${String(m.content).trim()}`, config.theme));
-      } else if (m.getType() === 'ai') {
-        const text = String(m.content).trim();
-        if (text) {
-          initialBlocks.push(applyThemeMarkup(`\n${text}\n`, config.theme));
-        }
-      }
-    }
-
-    setBlocks(initialBlocks);
+    setBlocks(buildBlocksFromAgent(config, agent));
 
     const inputHistoryPath = path.join(config.projectRoot, '.agentbuild', 'input_history.json');
     if (fs.existsSync(inputHistoryPath)) {
@@ -67,5 +70,5 @@ export function useChatHistory(config: AgentConfig, agent: CodingAgent) {
     }
   }, [history, config.projectRoot]);
 
-  return { blocks, history, appendHistory, persistInputHistory };
+  return { blocks, history, appendHistory, persistInputHistory, rebuildHistory };
 }

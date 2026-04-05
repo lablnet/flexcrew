@@ -1,8 +1,9 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { CodingAgent } from '../../agent/CodingAgent.js';
 import { CommandRegistry } from '../../commands/base.js';
 import { BUILTIN_COMMANDS } from '../../commands/index.js';
 import { AgentConfig } from '../../types/core.js';
+import { setApprovalProjectRoot } from '../../services/approval.js';
 
 export function useAgentBootstrap(config: AgentConfig) {
   const [agent] = useState(() => new CodingAgent(config));
@@ -13,6 +14,11 @@ export function useAgentBootstrap(config: AgentConfig) {
     }
     return registry;
   });
+
+  useEffect(() => {
+    setApprovalProjectRoot(config.projectRoot);
+    void commandRegistry.loadDynamicSkills(config.projectRoot);
+  }, [config.projectRoot, commandRegistry]);
 
   return { agent, commandRegistry };
 }

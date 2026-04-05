@@ -41,6 +41,9 @@ src/
 - Filesystem tools are unified under `src/tools/filesystem/`.
 - Use `text_search` (not the removed `grep` tool) for content search.
 - Adapters live inside their tool folder (e.g. `tools/search/adapters/`), not at the src root.
+- Sessions: `.agentbuild/sessions/`; checkpoints: `.agentbuild/checkpoints/`; permissions: `.agentbuild/permissions.json`.
+- Slash commands include `/compact`, `/resume`, `/init`, `/rewind`, `/permissions`.
+- CLI: `-p/--print`, `-c/--continue`, `-r/--resume <name>`, `-n/--name`, `--output-format json`.
 
 ## Build and Execution
 - Install dependencies: `pnpm install`

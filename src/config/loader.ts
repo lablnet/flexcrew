@@ -1,7 +1,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import dotenv from 'dotenv';
-import { AgentConfig } from '../types/core.js';
+import { AgentConfig, EffortLevel } from '../types/core.js';
+import { effortToTemperature } from './effort.js';
 
 export class ConfigManager {
   static loadFromEnv(projectRoot?: string): AgentConfig {
@@ -20,8 +21,15 @@ export class ConfigManager {
 
     const model = process.env.AGENTBUILD_MODEL || process.env.MODEL || 'anthropic:claude-3-5-sonnet-20241022';
     
+    const effort = (process.env.AGENTBUILD_EFFORT as EffortLevel | undefined);
     const tempStr = process.env.AGENTBUILD_TEMPERATURE || process.env.TEMPERATURE;
-    const temperature = tempStr ? parseFloat(tempStr) : 0.2;
+    const temperature = effortToTemperature(effort) ?? (tempStr ? parseFloat(tempStr) : 0.2);
+
+    const maxTurnsStr = process.env.AGENTBUILD_MAX_TURNS;
+    const maxBudgetStr = process.env.AGENTBUILD_MAX_BUDGET_USD;
+    const extraDirsStr = process.env.AGENTBUILD_EXTRA_DIRS;
+    const allowedStr = process.env.AGENTBUILD_ALLOWED_TOOLS;
+    const disallowedStr = process.env.AGENTBUILD_DISALLOWED_TOOLS;
 
     const ctxStr = process.env.AGENTBUILD_CONTEXT_WINDOW;
     const contextWindow = ctxStr ? parseInt(ctxStr, 10) : 128000;
@@ -46,6 +54,14 @@ export class ConfigManager {
       headless: process.env.AGENTBUILD_HEADLESS?.toLowerCase() === 'true',
       theme: process.env.AGENTBUILD_THEME || 'classic',
       mcpConfigPath: process.env.AGENTBUILD_MCP_CONFIG || path.join(resolvedRoot, '.agentbuild', 'mcp.json'),
+      effort,
+      maxTurns: maxTurnsStr ? parseInt(maxTurnsStr, 10) : undefined,
+      maxBudgetUsd: maxBudgetStr ? parseFloat(maxBudgetStr) : undefined,
+      appendSystemPrompt: process.env.AGENTBUILD_APPEND_SYSTEM_PROMPT,
+      verbose: process.env.AGENTBUILD_VERBOSE?.toLowerCase() === 'true',
+      extraDirs: extraDirsStr ? extraDirsStr.split(',').map(s => s.trim()).filter(Boolean) : undefined,
+      allowedTools: allowedStr ? allowedStr.split(',').map(s => s.trim()).filter(Boolean) : undefined,
+      disallowedTools: disallowedStr ? disallowedStr.split(',').map(s => s.trim()).filter(Boolean) : undefined,
     };
   }
 }

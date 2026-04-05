@@ -43,23 +43,30 @@ export class CommandRegistry {
   }
 
   async loadDynamicSkills(projectRoot: string): Promise<void> {
-    const skillsDir = path.join(projectRoot, '.agentbuild', 'skills');
-    if (!fs.existsSync(skillsDir)) return;
+    await this.loadFromDir(projectRoot, 'skills');
+  }
+
+  async loadPlugins(projectRoot: string): Promise<void> {
+    await this.loadFromDir(projectRoot, 'plugins');
+  }
+
+  private async loadFromDir(projectRoot: string, subdir: string): Promise<void> {
+    const dir = path.join(projectRoot, '.agentbuild', subdir);
+    if (!fs.existsSync(dir)) return;
 
     try {
-      const files = fs.readdirSync(skillsDir);
+      const files = fs.readdirSync(dir);
       for (const file of files) {
         if (file.endsWith('.js')) {
-          const filePath = path.join(skillsDir, file);
+          const filePath = path.join(dir, file);
           const module = await import(`file://${filePath}`);
           if (module.default) {
-            const SkillClass = module.default;
-            const skillInstance = new SkillClass();
-            this.register(skillInstance);
+            const instance = new module.default();
+            this.register(instance);
           }
         }
       }
-    } catch (e) {
+    } catch {
       // ignore import errors
     }
   }

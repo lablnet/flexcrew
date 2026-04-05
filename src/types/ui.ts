@@ -56,6 +56,7 @@ export interface HistoryPaneProps {
 export interface InputBufferProps {
   onSubmit: (text: string) => void;
   onShortcut: (shortcut: string) => void;
+  onInterrupt?: () => void;
   history: string[];
   isDisabled?: boolean;
 }

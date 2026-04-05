@@ -18,6 +18,7 @@ export function useAgentBootstrap(config: AgentConfig) {
   useEffect(() => {
     setApprovalProjectRoot(config.projectRoot);
     void commandRegistry.loadDynamicSkills(config.projectRoot);
+    void commandRegistry.loadPlugins(config.projectRoot);
   }, [config.projectRoot, commandRegistry]);
 
   return { agent, commandRegistry };

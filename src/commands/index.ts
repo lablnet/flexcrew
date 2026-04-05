@@ -13,6 +13,19 @@ import { ResumeCommand } from './resume.js';
 import { InitCommand } from './init.js';
 import { RewindCommand } from './rewind.js';
 import { PermissionsCommand } from './permissions.js';
+import { BtwCommand } from './btw.js';
+import { DiffCommand } from './diff.js';
+import { CodeReviewCommand } from './codeReview.js';
+import { BatchCommand } from './batch.js';
+import { StatusCommand } from './status.js';
+import { ExportCommand } from './export.js';
+import { DoctorCommand } from './doctorCmd.js';
+import { HooksCommand } from './hooks.js';
+import { SkillsCommand } from './skills.js';
+import { ConfigCommand } from './config.js';
+import { ReviewCommand } from './review.js';
+import { PluginsCommand } from './plugins.js';
+import { EffortCommand } from './effort.js';
 
 export const BUILTIN_COMMANDS = [
   new HelpCommand(),
@@ -30,4 +43,17 @@ export const BUILTIN_COMMANDS = [
   new InitCommand(),
   new RewindCommand(),
   new PermissionsCommand(),
+  new BtwCommand(),
+  new DiffCommand(),
+  new CodeReviewCommand(),
+  new BatchCommand(),
+  new StatusCommand(),
+  new ExportCommand(),
+  new DoctorCommand(),
+  new HooksCommand(),
+  new SkillsCommand(),
+  new ConfigCommand(),
+  new ReviewCommand(),
+  new PluginsCommand(),
+  new EffortCommand(),
 ];

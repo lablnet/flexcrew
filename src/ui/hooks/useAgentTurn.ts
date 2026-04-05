@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import { CodingAgent } from '../../agent/CodingAgent.js';
 import { formatNiceFileChange } from '../utils/formatFileChange.js';
+import { abortRun, createRunSignal, clearRunSignal, isRunAborted } from '../../services/interrupt.js';
 
 export function useAgentTurn(
   agent: CodingAgent,
@@ -28,6 +29,7 @@ export function useAgentTurn(
 
   const runAgentTurn = useCallback(async (processedText: string) => {
     updateProcessing(true, 'thinking...');
+    const signal = createRunSignal();
 
     try {
       const callbacks = [
@@ -44,7 +46,7 @@ export function useAgentTurn(
         }
       ];
 
-      await agent.invoke(processedText, undefined, 25, { callbacks });
+      await agent.invoke(processedText, undefined, undefined, { callbacks, signal });
 
       const assistant = agent.getLastAiContent();
       const toolLogs = agent.getRecentToolActivity();
@@ -69,11 +71,21 @@ export function useAgentTurn(
 
       agent.saveHistory();
     } catch (e: any) {
-      appendHistory(`[red]Error:[/red] ${e.message || e}`);
+      if (isRunAborted(signal) || e.message === 'Interrupted') {
+        appendHistory('[yellow]Interrupted[/yellow]');
+      } else {
+        appendHistory(`[red]Error:[/red] ${e.message || e}`);
+      }
     } finally {
+      clearRunSignal();
       updateProcessing(false);
     }
   }, [agent, appendHistory, updateProcessing, setProcessingStatus]);
 
-  return { attachMentions, runAgentTurn };
+  const interruptAgent = useCallback(() => {
+    abortRun();
+    updateProcessing(false);
+  }, [updateProcessing]);
+
+  return { attachMentions, runAgentTurn, interruptAgent };
 }

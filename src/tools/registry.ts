@@ -13,8 +13,9 @@ import { MCP_TOOLS } from './mcp/index.js';
 import { SYSTEM_TOOLS } from './system/index.js';
 import { CoreTool } from './base.js';
 import { Workspace } from '../workspace/Workspace.js';
+import { StructuredTool } from '@langchain/core/tools';
 
-export const ALL_TOOLS = [
+const ALL_TOOLS_RAW = [
   ...FILESYSTEM_TOOLS,
   ...SEARCH_TOOLS,
   ...WEB_TOOLS,
@@ -29,6 +30,32 @@ export const ALL_TOOLS = [
   ...SYSTEM_TOOLS,
   askMultipleChoiceTool,
 ];
+
+export function filterTools(
+  tools: StructuredTool[],
+  allowed?: string[],
+  disallowed?: string[]
+): StructuredTool[] {
+  let filtered = tools;
+
+  if (allowed && allowed.length > 0) {
+    const set = new Set(allowed.map(s => s.toLowerCase()));
+    filtered = filtered.filter(t => set.has(t.name.toLowerCase()));
+  }
+
+  if (disallowed && disallowed.length > 0) {
+    const set = new Set(disallowed.map(s => s.toLowerCase()));
+    filtered = filtered.filter(t => !set.has(t.name.toLowerCase()));
+  }
+
+  return filtered;
+}
+
+export function getAllTools(allowed?: string[], disallowed?: string[]): StructuredTool[] {
+  return filterTools(ALL_TOOLS_RAW, allowed, disallowed);
+}
+
+export const ALL_TOOLS = ALL_TOOLS_RAW;
 
 export function configureTools(workspace: Workspace): void {
   CoreTool.setWorkspace(workspace);

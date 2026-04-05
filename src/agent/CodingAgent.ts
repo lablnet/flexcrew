@@ -5,7 +5,10 @@ import { Workspace } from '../workspace/Workspace.js';
 import { AgentConfig } from '../types/core.js';
 import { ContextManager } from '../context/manager.js';
 import { createChatModel, getModelDisplayName } from '../llm/factory.js';
-import { ALL_TOOLS, configureTools } from '../tools/registry.js';
+import { getAllTools, configureTools } from '../tools/registry.js';
+import { BudgetTracker } from '../services/budget.js';
+import { isRunAborted } from '../services/interrupt.js';
+import { estimateTokens } from '../utils/tokens.js';
 import { loadProjectMemory } from '../tools/memory/index.js';
 import { setParentAgent } from '../tools/subagent/index.js';
 import { HookManager } from './hooks.js';
@@ -27,6 +30,7 @@ export class CodingAgent {
   graph: any;
   private sessionStore: SessionStore;
   private checkpointStore: CheckpointStore;
+  budget: BudgetTracker;
   sessionName: string;
 
   constructor(config?: AgentConfig, workspace?: Workspace) {
@@ -58,6 +62,7 @@ export class CodingAgent {
     this.context = new ContextManager(this.config.contextWindow, this.config.model);
     this.sessionStore = new SessionStore(this.config.projectRoot);
     this.checkpointStore = new CheckpointStore(this.config.projectRoot);
+    this.budget = new BudgetTracker();
     this.sessionName = resolveSessionName(this.config);
 
     // Build the LangGraph agent
@@ -65,7 +70,8 @@ export class CodingAgent {
     this.context.setSystemPrompt(systemPrompt);
 
     const hookManager = new HookManager(this.config.projectRoot);
-    const wrappedTools = ALL_TOOLS.map(originalTool => {
+    const tools = getAllTools(this.config.allowedTools, this.config.disallowedTools);
+    const wrappedTools = tools.map(originalTool => {
       const wrapped = Object.create(originalTool);
       wrapped.invoke = async (args: any, config: any) => {
         if (EDIT_TOOLS.includes(originalTool.name)) {
@@ -113,7 +119,11 @@ export class CodingAgent {
   }
 
   private buildSystemPrompt(): string {
-    return getSystemPrompt();
+    const base = getSystemPrompt();
+    if (this.config.appendSystemPrompt) {
+      return `${base}\n\n${this.config.appendSystemPrompt}`;
+    }
+    return base;
   }
 
   private loadInitialMemory(): void {
@@ -139,12 +149,19 @@ export class CodingAgent {
   async invoke(
     userInput: string,
     attachedContext?: string,
-    maxToolCalls: number = 25,
+    maxToolCalls?: number,
     runConfig?: any
   ): Promise<any> {
-    const messages: any[] = [];
+    if (this.config.maxBudgetUsd && this.budget.isOverBudget(this.config.maxBudgetUsd)) {
+      throw new Error(`Budget limit reached: ${this.budget.summary()}`);
+    }
 
-    // Inject fresh context block
+    const signal = runConfig?.signal as AbortSignal | undefined;
+    if (isRunAborted(signal)) {
+      throw new Error('Interrupted');
+    }
+
+    const messages: any[] = [];
     let contextBlock = this.context.getContextForPrompt();
     if (attachedContext) {
       contextBlock = (contextBlock + '\n\n' + attachedContext).trim();
@@ -154,26 +171,31 @@ export class CodingAgent {
       messages.push(new SystemMessage({ content: `Current project context:\n${contextBlock}` }));
     }
 
-    // Include history
     messages.push(...this.context.state.messages);
-
-    // New user input
     messages.push({ role: 'user', content: userInput });
 
-    // Invoke graph
-    const config = runConfig || {};
-    const recursionLimit = maxToolCalls + 10;
-    
+    const limit = maxToolCalls ?? this.config.maxTurns ?? 25;
+    const recursionLimit = limit + 10;
+
     const result = await this.graph.invoke(
       { messages },
-      { recursionLimit, ...config }
+      { recursionLimit, ...runConfig }
     );
 
-    // Sync messages back to context
     const newMessages = result.messages || [];
     this.context.state.messages = newMessages;
 
+    const inputEst = estimateTokens(userInput, this.config.model);
+    const outputEst = estimateTokens(this.getLastAiContent(), this.config.model);
+    this.budget.addEstimate(inputEst, outputEst, this.config.model);
+
     return result;
+  }
+
+  async askSideQuestion(prompt: string): Promise<string> {
+    const response = await this.llm.invoke([{ role: 'user', content: prompt }]);
+    const content = response.content;
+    return typeof content === 'string' ? content : JSON.stringify(content);
   }
 
   getContextSummary(): string {

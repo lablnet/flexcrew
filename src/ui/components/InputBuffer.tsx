@@ -6,6 +6,7 @@ import { InputBufferProps } from '../../types/ui.js';
 export const InputBuffer: React.FC<InputBufferProps> = ({
   onSubmit,
   onShortcut,
+  onInterrupt,
   history,
   isDisabled = false
 }) => {
@@ -43,7 +44,13 @@ export const InputBuffer: React.FC<InputBufferProps> = ({
       return;
     }
 
-    // Handle escape key
+    // Esc interrupts agent when processing
+    if (isDisabled && (key.escape || input === '\u001b')) {
+      onInterrupt?.();
+      return;
+    }
+
+    // Handle escape key (newline modifier when idle)
     if (key.escape || input === '\u001b') {
       setIsEscapePressed(true);
       return;

@@ -46,7 +46,7 @@ export const App: React.FC<AppProps> = ({ config }) => {
     setPlanMode
   }), [appendHistory, commandRegistry, updateProcessing, rebuildHistory, setPlanMode]);
 
-  const { attachMentions, runAgentTurn } = useAgentTurn(agent, appendHistory, updateProcessing, setProcessingStatus);
+  const { attachMentions, runAgentTurn, interruptAgent } = useAgentTurn(agent, appendHistory, updateProcessing, setProcessingStatus);
   const { handleUserInput, handleShortcut } = useUserInput(
     agent,
     uiApi,
@@ -98,6 +98,7 @@ export const App: React.FC<AppProps> = ({ config }) => {
           <InputBuffer
             onSubmit={handleUserInput}
             onShortcut={handleShortcut}
+            onInterrupt={interruptAgent}
             history={history}
             isDisabled={processing}
           />
@@ -110,7 +111,7 @@ export const App: React.FC<AppProps> = ({ config }) => {
         ) : mode === 'qa' ? (
           <Text dimColor>Up/Down: navigate options   Left/Right: switch questions   Enter: select/submit</Text>
         ) : (
-          <Text dimColor>Enter send   Opt+Enter new line   Ctrl+L load   Ctrl+K help</Text>
+          <Text dimColor>Enter send   Esc interrupt   Opt+Enter new line   Ctrl+L load   Ctrl+K help</Text>
         )}
       </Box>
     </Box>

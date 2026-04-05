@@ -1,3 +1,5 @@
+export type EffortLevel = 'low' | 'medium' | 'high';
+
 export interface AgentConfig {
   model: string;
   temperature: number;
@@ -15,6 +17,15 @@ export interface AgentConfig {
   headless: boolean;
   theme: string;
   mcpConfigPath?: string;
+  effort?: EffortLevel;
+  maxTurns?: number;
+  maxBudgetUsd?: number;
+  appendSystemPrompt?: string;
+  verbose?: boolean;
+  extraDirs?: string[];
+  allowedTools?: string[];
+  disallowedTools?: string[];
+  worktree?: string;
 }
 
 export interface AttachedFile {

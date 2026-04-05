@@ -1,11 +1,6 @@
 import { z } from 'zod';
-import { CoreTool } from './base.js';
-import { CodingAgent } from '../core/agent.js';
-import { Workspace } from '../core/workspace.js';
-
-export function setWorkspace(ws: Workspace): void {
-  CoreTool.setWorkspace(ws);
-}
+import { CoreTool } from '../base.js';
+import { CodingAgent } from '../../core/agent.js';
 
 let _parentAgent: CodingAgent | null = null;
 
@@ -30,10 +25,8 @@ export class SpawnSubagentTool extends CoreTool<typeof spawnSubagentSchema> {
     }
 
     try {
-      // Create a subagent inheriting the parent's configuration
       const subagent = new CodingAgent(_parentAgent.config, ws);
       
-      // Pre-attach files if requested
       for (const f of files) {
         try {
           const content = ws.readFile(f);
@@ -45,7 +38,6 @@ export class SpawnSubagentTool extends CoreTool<typeof spawnSubagentSchema> {
         }
       }
 
-      // Run subagent
       await subagent.invoke(task, undefined, 15);
       const output = subagent.getLastAiContent();
       
@@ -55,7 +47,3 @@ export class SpawnSubagentTool extends CoreTool<typeof spawnSubagentSchema> {
     }
   }
 }
-
-export const spawnSubagentTool = new SpawnSubagentTool();
-
-export const SUBAGENT_TOOLS = [spawnSubagentTool];

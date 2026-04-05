@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { CoreTool } from './base.js';
-import { getDefaultWebSearchAdapter } from './adapters/web/factory.js';
+import { CoreTool } from '../base.js';
+import { getDefaultWebSearchAdapter } from './adapters/factory.js';
 
 const webSearchSchema = z.object({
   query: z.string().describe('Search query for the web'),
@@ -29,7 +29,3 @@ export class WebSearchTool extends CoreTool<typeof webSearchSchema> {
     }
   }
 }
-
-export const webSearchTool = new WebSearchTool();
-
-export const WEB_TOOLS = [webSearchTool];

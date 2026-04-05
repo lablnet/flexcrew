@@ -2,12 +2,7 @@ import { z } from 'zod';
 import { spawn } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
-import { CoreTool } from './base.js';
-import { Workspace } from '../core/workspace.js';
-
-export function setWorkspace(ws: Workspace): void {
-  CoreTool.setWorkspace(ws);
-}
+import { CoreTool } from '../base.js';
 
 interface MCPServerConfig {
   command: string;
@@ -19,9 +14,6 @@ interface MCPConfigFile {
   mcpServers?: Record<string, MCPServerConfig>;
 }
 
-/**
- * Lightweight JSON-RPC 2.0 client for stdio MCP servers
- */
 class StdioMCPClient {
   config: MCPServerConfig;
   name: string;
@@ -47,7 +39,6 @@ class StdioMCPClient {
           outputData += data.toString();
         });
 
-        // Request tool call
         const request = {
           jsonrpc: '2.0',
           method: 'tools/call',
@@ -63,7 +54,6 @@ class StdioMCPClient {
 
         proc.on('close', (code) => {
           try {
-            // Find the JSON response block in outputData (sometimes servers print extra logs)
             const lines = outputData.split('\n');
             for (const line of lines) {
               const trimmed = line.trim();
@@ -103,7 +93,8 @@ export class McpCallTool extends CoreTool<typeof mcpCallSchema> {
   schema = mcpCallSchema;
 
   async _call({ server_name, tool_name, arguments: toolArgs = {} }: z.infer<typeof mcpCallSchema>): Promise<string> {
-    const configPath = path.join(this.workspace.root, '.agentbuild', 'mcp.json');
+    const ws = this.workspace;
+    const configPath = path.join(ws.root, '.agentbuild', 'mcp.json');
     if (!fs.existsSync(configPath)) {
       return `[ERROR] MCP configuration file not found at: ${configPath}`;
     }
@@ -117,7 +108,7 @@ export class McpCallTool extends CoreTool<typeof mcpCallSchema> {
         return `[ERROR] MCP server "${server_name}" is not configured. Configured: ${Object.keys(servers).join(', ')}`;
       }
 
-      const client = new StdioMCPClient(server_name, serverConfig, this.workspace.root);
+      const client = new StdioMCPClient(server_name, serverConfig, ws.root);
       const result = await client.callTool(tool_name, toolArgs);
       return result;
     } catch (e: any) {
@@ -125,7 +116,3 @@ export class McpCallTool extends CoreTool<typeof mcpCallSchema> {
     }
   }
 }
-
-export const mcpCallTool = new McpCallTool();
-
-export const MCP_TOOLS = [mcpCallTool];

@@ -1,12 +1,7 @@
 import { z } from 'zod';
 import { exec } from 'child_process';
-import { CoreTool } from './base.js';
-import { Workspace } from '../core/workspace.js';
-import { requestApproval } from './approval.js';
-
-export function setWorkspace(ws: Workspace): void {
-  CoreTool.setWorkspace(ws);
-}
+import { CoreTool } from '../base.js';
+import { requestApproval } from '../../core/approval.js';
 
 const runShellSchema = z.object({
   command: z.string().describe('Shell command to execute'),
@@ -21,7 +16,6 @@ export class RunShellTool extends CoreTool<typeof runShellSchema> {
   async _call({ command, timeout = 30 }: z.infer<typeof runShellSchema>): Promise<string> {
     const ws = this.workspace;
 
-    // Check approval
     const [approved, message] = await requestApproval('shell', command);
     if (!approved) {
       return `[DENIED BY USER] ${message || 'Shell command execution was denied.'}`;
@@ -55,7 +49,3 @@ export class RunShellTool extends CoreTool<typeof runShellSchema> {
     });
   }
 }
-
-export const runShellTool = new RunShellTool();
-
-export const SHELL_TOOLS = [runShellTool];

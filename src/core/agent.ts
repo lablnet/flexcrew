@@ -7,6 +7,8 @@ import { ContextManager } from './context.js';
 import { createChatModel, getModelDisplayName } from '../llm/factory.js';
 import { ALL_TOOLS, configureTools } from '../tools/index.js';
 import { loadProjectMemory } from '../tools/memoryTools.js';
+import { setParentAgent } from '../tools/subagentTools.js';
+import { HookManager } from './hookManager.js';
 import * as path from 'path';
 import * as fs from 'fs';
 
@@ -31,12 +33,15 @@ export class CodingAgent {
       stream: true,
       showTokenUsage: true,
       persistHistory: false,
+      headless: false,
+      theme: 'classic',
     };
     
     this.workspace = workspace || new Workspace(this.config.projectRoot, this.config.respectGitignore);
 
     // Bind workspace to tools
     configureTools(this.workspace);
+    setParentAgent(this);
 
     this.llm = createChatModel(this.config);
     this.modelName = getModelDisplayName(this.llm);
@@ -47,10 +52,34 @@ export class CodingAgent {
     const systemPrompt = this.buildSystemPrompt();
     this.context.setSystemPrompt(systemPrompt);
 
+    const hookManager = new HookManager(this.config.projectRoot);
+    const wrappedTools = ALL_TOOLS.map(originalTool => {
+      const wrapped = Object.create(originalTool);
+      wrapped.invoke = async (args: any, config: any) => {
+        hookManager.triggerPreTool(originalTool.name, JSON.stringify(args));
+        const res = await (originalTool as any).invoke(args, config);
+        
+        let resStr = '';
+        if (res && typeof res === 'object') {
+          resStr = JSON.stringify(res);
+        } else {
+          resStr = String(res);
+        }
+        hookManager.triggerPostTool(originalTool.name, resStr);
+        
+        if (['write_file', 'edit_file', 'apply_proposed_edit', 'apply_search_replace'].includes(originalTool.name)) {
+          hookManager.triggerPostEdit(args.path || '');
+        }
+        return res;
+      };
+      wrapped.call = wrapped.invoke;
+      return wrapped;
+    });
+
     // createReactAgent expects tools + model + messageModifier (prompt equivalent in JS)
     this.graph = createReactAgent({
       llm: this.llm,
-      tools: ALL_TOOLS,
+      tools: wrappedTools,
       messageModifier: systemPrompt,
     });
 

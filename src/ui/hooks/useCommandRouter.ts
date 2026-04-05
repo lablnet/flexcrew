@@ -1,0 +1,35 @@
+import { useCallback } from 'react';
+import { CodingAgent } from '../../agent/CodingAgent.js';
+import { CommandRegistry } from '../../commands/base.js';
+import { CommandContext } from '../../types/commands.js';
+
+export interface ConsoleUiApi {
+  appendHistory: (block: string) => void;
+  commandRegistry: CommandRegistry;
+  setProcessing: (proc: boolean, status?: string) => void;
+  setPlanMode: (
+    text: string | null,
+    onApprove?: () => void,
+    onComment?: (comment: string) => void,
+    onQuit?: () => void
+  ) => void;
+}
+
+export function useCommandRouter(
+  agent: CodingAgent,
+  commandRegistry: CommandRegistry,
+  uiApi: ConsoleUiApi
+) {
+  const handleCommand = useCallback(async (processedText: string): Promise<boolean> => {
+    const cmdCtx: CommandContext = {
+      agent,
+      ui: uiApi,
+      args: [],
+      rawInput: processedText
+    };
+
+    return commandRegistry.handle(processedText, cmdCtx);
+  }, [agent, commandRegistry, uiApi]);
+
+  return { handleCommand };
+}

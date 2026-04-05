@@ -1,14 +1,14 @@
 import { SystemMessage, BaseMessage, HumanMessage, AIMessage, ToolMessage } from '@langchain/core/messages';
 import { createReactAgent } from '@langchain/langgraph/prebuilt';
 import { getSystemPrompt } from '../prompts/index.js';
-import { Workspace } from './workspace.js';
+import { Workspace } from '../workspace/Workspace.js';
 import { AgentConfig } from '../types/core.js';
-import { ContextManager } from './context.js';
+import { ContextManager } from '../context/manager.js';
 import { createChatModel, getModelDisplayName } from '../llm/factory.js';
-import { ALL_TOOLS, configureTools } from '../tools/index.js';
+import { ALL_TOOLS, configureTools } from '../tools/registry.js';
 import { loadProjectMemory } from '../tools/memory/index.js';
 import { setParentAgent } from '../tools/subagent/index.js';
-import { HookManager } from './hookManager.js';
+import { HookManager } from './hooks.js';
 import * as path from 'path';
 import * as fs from 'fs';
 

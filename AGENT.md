@@ -16,13 +16,34 @@ This is the canonical memory and instruction file (similar to CLAUDE.md).
 - End deep imports or relative local imports with `.js` suffix to satisfy ESM NodeNext requirements.
 
 ## Architecture notes
-- `src/core/` = workspace logic, context window tracking, config loader, and CodingAgent LangGraph wrapper.
-- `src/tools/` = LangChain tools, including pluggable local search and web adapters.
-- `src/ui/` = React components for Ink status bar, console scrollpane history, input prompt, and shell confirmation overlay.
-- `src/commands/` = slash command registry (/help, /context, /files, etc.).
-- `src/utils/` = diff previews and token estimation.
+
+```
+src/
+├── cli/           # Entry routing: main.ts, headless.ts, tui.ts
+├── agent/         # CodingAgent LangGraph wrapper + hook manager
+├── workspace/     # Project root, gitignore, file I/O helpers
+├── context/       # Context window tracking and message history
+├── config/        # ConfigManager / env loading
+├── services/      # Runtime bridges (approval flow, Q&A handler)
+├── tools/         # LangChain tools + registry.ts; adapters nested per domain
+│   ├── search/adapters/   # ripgrep, filename search backends
+│   └── web/adapters/      # DuckDuckGo etc.
+├── commands/      # Slash command registry, one file per command
+├── prompts/       # System and planning prompt templates
+├── types/         # Shared TypeScript type definitions
+├── ui/            # Ink TUI: App.tsx, components/, hooks/, utils/
+├── llm/           # Model factory
+└── utils/         # Diff previews and token estimation
+```
+
+- Import types from `src/types/` (e.g. `../types/core.js`).
+- Register tools in `src/tools/registry.ts`; domain tools live in subfolders.
+- Filesystem tools are unified under `src/tools/filesystem/`.
+- Use `text_search` (not the removed `grep` tool) for content search.
+- Adapters live inside their tool folder (e.g. `tools/search/adapters/`), not at the src root.
 
 ## Build and Execution
 - Install dependencies: `pnpm install`
 - Build project: `pnpm build`
+- Run tests: `pnpm test`
 - Run console: `pnpm start` or `node dist/index.js`

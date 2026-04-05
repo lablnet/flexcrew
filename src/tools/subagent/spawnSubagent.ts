@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { CoreTool } from '../base.js';
-import { CodingAgent } from '../../core/agent.js';
+import { CodingAgent } from '../../agent/CodingAgent.js';
 
 let _parentAgent: CodingAgent | null = null;
 

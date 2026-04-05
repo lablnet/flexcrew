@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import * as fs from 'fs';
 import { CoreTool } from '../base.js';
-import { requestApproval } from '../../core/approval.js';
+import { requestApproval } from '../../services/approval.js';
 
 const createDirectorySchema = z.object({
   path: z.string().describe('Relative path of the directory to create')

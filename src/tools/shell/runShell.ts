@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { exec } from 'child_process';
 import { CoreTool } from '../base.js';
-import { requestApproval } from '../../core/approval.js';
+import { requestApproval } from '../../services/approval.js';
 
 const runShellSchema = z.object({
   command: z.string().describe('Shell command to execute'),

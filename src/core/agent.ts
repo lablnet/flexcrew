@@ -1,6 +1,6 @@
 import { SystemMessage, BaseMessage, HumanMessage, AIMessage, ToolMessage } from '@langchain/core/messages';
 import { createReactAgent } from '@langchain/langgraph/prebuilt';
-import { getSystemPrompt } from '../prompts/systemPrompt.js';
+import { getSystemPrompt } from '../prompts/index.js';
 import { Workspace } from './workspace.js';
 import { AgentConfig } from './config.js';
 import { ContextManager } from './context.js';

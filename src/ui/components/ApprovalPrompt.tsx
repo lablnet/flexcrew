@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Box, Text, useInput } from 'ink';
-import { ApprovalChoice } from '../../tools/approval.js';
+import { ApprovalChoice } from '../../core/approval.js';
 
 interface ApprovalPromptProps {
   command: string;

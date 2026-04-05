@@ -1,16 +1,17 @@
-import { FILE_TOOLS, setWorkspace as setFileWorkspace } from './fileTools.js';
-import { FS_TOOLS, setWorkspace as setFsWorkspace } from './fsTools.js';
-import { GIT_TOOLS, setWorkspace as setGitWorkspace } from './gitTools.js';
-import { MEMORY_TOOLS, setWorkspace as setMemoryWorkspace } from './memoryTools.js';
-import { PATCH_TOOLS, setWorkspace as setPatchWorkspace } from './patchTools.js';
-import { SEARCH_TOOLS, setWorkspace as setSearchWorkspace } from './searchTools.js';
-import { SHELL_TOOLS, setWorkspace as setShellWorkspace } from './shellTools.js';
-import { WEB_TOOLS } from './webTools.js';
-import { askMultipleChoiceTool } from './askMultipleChoice.js';
-import { SUBAGENT_TOOLS, setWorkspace as setSubagentWorkspace } from './subagentTools.js';
-import { TASK_TOOLS, setWorkspace as setTaskWorkspace } from './taskTools.js';
-import { SANDBOX_TOOLS, setWorkspace as setSandboxWorkspace } from './sandboxTools.js';
-import { MCP_TOOLS, setWorkspace as setMcpWorkspace } from './mcpTools.js';
+import { FILE_TOOLS } from './file/index.js';
+import { FS_TOOLS } from './fs/index.js';
+import { GIT_TOOLS } from './git/index.js';
+import { MEMORY_TOOLS } from './memory/index.js';
+import { PATCH_TOOLS } from './patch/index.js';
+import { SEARCH_TOOLS } from './search/index.js';
+import { SHELL_TOOLS } from './shell/index.js';
+import { WEB_TOOLS } from './web/index.js';
+import { askMultipleChoiceTool } from './askMultipleChoice/index.js';
+import { SUBAGENT_TOOLS } from './subagent/index.js';
+import { TASK_TOOLS } from './task/index.js';
+import { SANDBOX_TOOLS } from './sandbox/index.js';
+import { MCP_TOOLS } from './mcp/index.js';
+import { CoreTool } from './base.js';
 import { Workspace } from '../core/workspace.js';
 
 export const ALL_TOOLS = [
@@ -30,15 +31,5 @@ export const ALL_TOOLS = [
 ];
 
 export function configureTools(workspace: Workspace): void {
-  setFileWorkspace(workspace);
-  setSearchWorkspace(workspace);
-  setFsWorkspace(workspace);
-  setGitWorkspace(workspace);
-  setPatchWorkspace(workspace);
-  setMemoryWorkspace(workspace);
-  setShellWorkspace(workspace);
-  setSubagentWorkspace(workspace);
-  setTaskWorkspace(workspace);
-  setSandboxWorkspace(workspace);
-  setMcpWorkspace(workspace);
+  CoreTool.setWorkspace(workspace);
 }

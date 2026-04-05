@@ -10,10 +10,10 @@ import { StatusBar } from './components/StatusBar.js';
 import { HistoryPane } from './components/HistoryPane.js';
 import { InputBuffer } from './components/InputBuffer.js';
 import { ApprovalPrompt } from './components/ApprovalPrompt.js';
-import { setGlobalApprovalHandler, ApprovalChoice } from '../tools/approval.js';
+import { setGlobalApprovalHandler, ApprovalChoice } from '../core/approval.js';
 import { PlanReviewPane } from './components/PlanReviewPane.js';
 import { QAPane } from './components/QAPane.js';
-import { setQAHandler, Question } from '../tools/askMultipleChoice.js';
+import { setQAHandler, Question } from '../tools/askMultipleChoice/index.js';
 import { applyThemeMarkup } from './theme.js';
 
 interface AppProps {

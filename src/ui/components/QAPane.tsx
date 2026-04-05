@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Box, Text, useInput } from 'ink';
-import { Question } from '../../tools/askMultipleChoice.js';
+import { Question } from '../../tools/askMultipleChoice/index.js';
 
 interface QAPaneProps {
   questions: Question[];

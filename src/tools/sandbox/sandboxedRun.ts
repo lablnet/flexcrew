@@ -1,15 +1,7 @@
 import { z } from 'zod';
 import { execSync } from 'child_process';
-import { CoreTool } from './base.js';
-import { Workspace } from '../core/workspace.js';
+import { CoreTool } from '../base.js';
 
-export function setWorkspace(ws: Workspace): void {
-  CoreTool.setWorkspace(ws);
-}
-
-/**
- * Checks if Docker is installed and running
- */
 function isDockerAvailable(): boolean {
   try {
     execSync('docker ps', { stdio: 'ignore' });
@@ -31,15 +23,10 @@ export class SandboxedRunTool extends CoreTool<typeof sandboxedRunSchema> {
 
   async _call({ command, timeout = 30 }: z.infer<typeof sandboxedRunSchema>): Promise<string> {
     const ws = this.workspace;
-    
-    // Check if Docker is available
     const dockerOk = isDockerAvailable();
 
     if (dockerOk) {
       try {
-        // Run in docker container with read-only workspace mount (safe sandbox)
-        // We use alpine or node:alpine, mounting the workspace root
-        // Using random container name to prevent collisions
         const containerName = `agentbuild_sandbox_${Date.now()}`;
         const workspacePathInContainer = '/app';
         const escapedCommand = command.replace(/"/g, '\\"');
@@ -47,7 +34,7 @@ export class SandboxedRunTool extends CoreTool<typeof sandboxedRunSchema> {
         const dockerCmd = `docker run --rm --name ${containerName} ` +
           `-v "${ws.root}":"${workspacePathInContainer}" ` +
           `-w "${workspacePathInContainer}" ` +
-          `--network none ` + // strip internet for untrusted code execution
+          `--network none ` +
           `node:20-alpine sh -c "${escapedCommand}"`;
 
         const output = execSync(dockerCmd, {
@@ -60,13 +47,11 @@ export class SandboxedRunTool extends CoreTool<typeof sandboxedRunSchema> {
         return `[DOCKER SANDBOX ERROR] Execution failed: ${e.stdout || ''}\n${e.message || e}`;
       }
     } else {
-      // Fallback: Path-Restricted local subprocess execution
       try {
-        // Stripped/restricted environment
         const cleanEnv = {
           PATH: process.env.PATH,
           LANG: process.env.LANG,
-          HOME: ws.root // Redirect home to workspace
+          HOME: ws.root
         };
 
         const output = execSync(command, {
@@ -83,7 +68,3 @@ export class SandboxedRunTool extends CoreTool<typeof sandboxedRunSchema> {
     }
   }
 }
-
-export const sandboxedRunTool = new SandboxedRunTool();
-
-export const SANDBOX_TOOLS = [sandboxedRunTool];

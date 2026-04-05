@@ -1,0 +1,35 @@
+import { z } from 'zod';
+import { CoreTool } from '../base.js';
+import { getBestSearchAdapter } from './adapters/grep.js';
+
+const textSearchSchema = z.object({
+  query: z.string().describe('Search query text'),
+  glob: z.string().optional().describe('Optional glob pattern to filter files, defaults to \'*\''),
+  max_results: z.number().optional().describe('Maximum number of results to return, defaults to 50')
+});
+
+export class TextSearchTool extends CoreTool<typeof textSearchSchema> {
+  name = 'text_search';
+  description = 'Search file contents using the best available engine (ripgrep if installed, else NodeJS). This is the primary search tool for finding code, strings, comments, etc.';
+  schema = textSearchSchema;
+
+  async _call({ query, glob = '*', max_results = 50 }: z.infer<typeof textSearchSchema>): Promise<string> {
+    const ws = this.workspace;
+    const textAdapter = await getBestSearchAdapter();
+    const results = await textAdapter.search(
+      query,
+      ws.root,
+      glob,
+      max_results,
+      false
+    );
+
+    if (results.length === 0) {
+      return `No matches for text search: '${query}'`;
+    }
+
+    return results
+      .map(r => `${r.path}:${r.line}: ${r.content}`)
+      .join('\n');
+  }
+}

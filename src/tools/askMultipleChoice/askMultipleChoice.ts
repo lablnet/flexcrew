@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { CoreTool } from './base.js';
+import { CoreTool } from '../base.js';
 
 export interface Question {
   id: string;
@@ -32,8 +32,6 @@ export class AskMultipleChoiceTool extends CoreTool<typeof askMultipleChoiceSche
 
   async _call({ questions }: z.infer<typeof askMultipleChoiceSchema>): Promise<string> {
     if (!_qaHandler) {
-      // Fallback if no TUI handler is registered (e.g. headless)
-      // We just pick the first option for each question
       const fallbackAnswers: Record<string, string> = {};
       for (const q of questions) {
         fallbackAnswers[q.id] = q.options[0] || '';
@@ -49,5 +47,3 @@ export class AskMultipleChoiceTool extends CoreTool<typeof askMultipleChoiceSche
     }
   }
 }
-
-export const askMultipleChoiceTool = new AskMultipleChoiceTool();

@@ -1,9 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Box, Text, useInput } from 'ink';
 
-interface HistoryPaneProps {
-  blocks: string[];
-}
+import { HistoryPaneProps } from '../../types/ui.js';
 
 export const HistoryPane: React.FC<HistoryPaneProps> = ({ blocks }) => {
   const [rows, setRows] = useState(process.stdout.rows || 24);

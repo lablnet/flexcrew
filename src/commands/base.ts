@@ -1,12 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
-
-export interface CommandContext {
-  agent: any; // CodingAgent
-  ui: any;    // ConsoleUI
-  args: string[];
-  rawInput: string;
-}
+import { CommandContext } from '../types/commands.js';
 
 export abstract class Command {
   abstract name: string;

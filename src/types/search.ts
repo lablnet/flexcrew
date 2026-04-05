@@ -1,5 +1,3 @@
-import * as path from 'path';
-
 export interface SearchResult {
   path: string;
   line: number;

@@ -1,11 +1,4 @@
-export type ApprovalType = 'shell' | 'file_write' | 'file_edit' | 'file_delete' | 'dir_create' | 'path_move';
-
-export type ApprovalChoice = 'once' | 'always' | 'deny';
-
-export type ApprovalHandler = (
-  type: ApprovalType,
-  details: string
-) => Promise<[boolean, string, boolean]>; // Returns [approved, message, autoApproveFuture]
+import { ApprovalHandler, ApprovalType } from '../types/core.js';
 
 let _handler: ApprovalHandler | null = null;
 

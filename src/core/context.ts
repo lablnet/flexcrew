@@ -1,12 +1,7 @@
 import * as path from 'path';
 import { BaseMessage, SystemMessage, HumanMessage } from '@langchain/core/messages';
 import { estimateTokens } from '../utils/tokens.js';
-
-export interface AttachedFile {
-  path: string;
-  content: string;
-  tokenEstimate: number;
-}
+import { AttachedFile } from '../types/core.js';
 
 export class ContextState {
   messages: BaseMessage[] = [];

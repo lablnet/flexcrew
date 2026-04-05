@@ -3,11 +3,7 @@ import { Box, Text } from 'ink';
 import { execSync } from 'child_process';
 import * as path from 'path';
 
-interface StatusBarProps {
-  workspaceRoot: string;
-  modelName: string;
-  tokenUsage: [number, number, number]; // [used, total, percent]
-}
+import { StatusBarProps } from '../../types/ui.js';
 
 export const StatusBar: React.FC<StatusBarProps> = ({
   workspaceRoot,

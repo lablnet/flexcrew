@@ -3,7 +3,8 @@ import { spawn } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 import { CoreTool } from '../base.js';
-import { activeTasks, BackgroundTask } from './activeTasks.js';
+import { activeTasks } from './activeTasks.js';
+import { BackgroundTask } from '../../types/task.js';
 
 const startBackgroundTaskSchema = z.object({
   command: z.string().describe('The shell command to execute in the background')

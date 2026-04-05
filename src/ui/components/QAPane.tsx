@@ -1,11 +1,6 @@
 import React, { useState } from 'react';
 import { Box, Text, useInput } from 'ink';
-import { Question } from '../../tools/askMultipleChoice/index.js';
-
-interface QAPaneProps {
-  questions: Question[];
-  onSubmit: (answers: Record<string, string>) => void;
-}
+import { QAPaneProps } from '../../types/ui.js';
 
 export const QAPane: React.FC<QAPaneProps> = ({ questions, onSubmit }) => {
   const [qIdx, setQIdx] = useState(0);

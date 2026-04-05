@@ -1,4 +1,4 @@
-import { WebSearchAdapter } from './base.js';
+import { WebSearchAdapter } from '../../../types/web.js';
 import { DuckDuckGoAdapter } from './duckduckgo.js';
 
 export function getWebSearchAdapter(preferred?: string): WebSearchAdapter {

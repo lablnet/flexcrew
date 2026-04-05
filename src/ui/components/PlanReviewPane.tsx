@@ -1,12 +1,7 @@
 import React, { useState } from 'react';
 import { Box, Text, useInput } from 'ink';
 
-interface PlanReviewPaneProps {
-  planText: string;
-  onApprove: () => void;
-  onComment: (comment: string) => void;
-  onQuit: () => void;
-}
+import { PlanReviewPaneProps } from '../../types/ui.js';
 
 export const PlanReviewPane: React.FC<PlanReviewPaneProps> = ({
   planText,

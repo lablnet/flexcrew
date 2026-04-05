@@ -1,4 +1,5 @@
-import { Command, CommandContext } from './base.js';
+import { Command } from './base.js';
+import { CommandContext } from '../types/commands.js';
 import { PlanCommand } from './plan.js';
 import { SkillifyCommand } from './skillify.js';
 

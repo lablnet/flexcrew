@@ -2,16 +2,9 @@ import { z } from 'zod';
 import * as fs from 'fs';
 import * as path from 'path';
 import { CoreTool } from '../base.js';
+import { ProjectMatch } from '../../types/system.js';
 
 const detectProjectTypeSchema = z.object({});
-
-interface ProjectMatch {
-  file: string;
-  language: string;
-  framework: string;
-  buildCmd: string;
-  testCmd: string;
-}
 
 export class DetectProjectTypeTool extends CoreTool<typeof detectProjectTypeSchema> {
   name = 'detect_project_type';

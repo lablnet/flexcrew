@@ -1,12 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { Box, Text, useInput } from 'ink';
 
-interface InputBufferProps {
-  onSubmit: (text: string) => void;
-  onShortcut: (shortcut: string) => void;
-  history: string[];
-  isDisabled?: boolean;
-}
+import { InputBufferProps } from '../../types/ui.js';
 
 export const InputBuffer: React.FC<InputBufferProps> = ({
   onSubmit,

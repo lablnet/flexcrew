@@ -3,40 +3,20 @@ import { Box, Text } from 'ink';
 import * as fs from 'fs';
 import * as path from 'path';
 import { CodingAgent } from '../core/agent.js';
-import { AgentConfig } from '../core/config.js';
-import { CommandRegistry, CommandContext } from '../commands/base.js';
+import { CommandRegistry } from '../commands/base.js';
+import { ApprovalChoice } from '../types/core.js';
+import { CommandContext } from '../types/commands.js';
 import { BUILTIN_COMMANDS } from '../commands/builtin.js';
 import { StatusBar } from './components/StatusBar.js';
 import { HistoryPane } from './components/HistoryPane.js';
 import { InputBuffer } from './components/InputBuffer.js';
 import { ApprovalPrompt } from './components/ApprovalPrompt.js';
-import { setGlobalApprovalHandler, ApprovalChoice } from '../core/approval.js';
+import { setGlobalApprovalHandler } from '../core/approval.js';
 import { PlanReviewPane } from './components/PlanReviewPane.js';
 import { QAPane } from './components/QAPane.js';
-import { setQAHandler, Question } from '../tools/askMultipleChoice/index.js';
+import { setQAHandler } from '../tools/askMultipleChoice/index.js';
 import { applyThemeMarkup } from './theme.js';
-
-interface AppProps {
-  config: AgentConfig;
-}
-
-interface PendingApproval {
-  type: string;
-  details: string;
-  resolve: (res: [boolean, string, boolean]) => void;
-}
-
-interface PlanState {
-  text: string;
-  onApprove: () => void;
-  onComment: (comment: string) => void;
-  onQuit: () => void;
-}
-
-interface QAState {
-  questions: Question[];
-  resolve: (answers: Record<string, string>) => void;
-}
+import { AppProps, PendingApproval, PlanState, QAState } from '../types/ui.js';
 
 export const App: React.FC<AppProps> = ({ config }) => {
   const [agent] = useState(() => new CodingAgent(config));

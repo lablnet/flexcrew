@@ -11,6 +11,7 @@ import { SUBAGENT_TOOLS } from './subagent/index.js';
 import { TASK_TOOLS } from './task/index.js';
 import { SANDBOX_TOOLS } from './sandbox/index.js';
 import { MCP_TOOLS } from './mcp/index.js';
+import { SYSTEM_TOOLS } from './system/index.js';
 import { CoreTool } from './base.js';
 import { Workspace } from '../core/workspace.js';
 
@@ -27,6 +28,7 @@ export const ALL_TOOLS = [
   ...TASK_TOOLS,
   ...SANDBOX_TOOLS,
   ...MCP_TOOLS,
+  ...SYSTEM_TOOLS,
   askMultipleChoiceTool,
 ];
 

@@ -7,3 +7,6 @@ export * from './web.js';
 export * from './mcp.js';
 export * from './system.js';
 export * from './ui.js';
+export * from './permissions.js';
+export * from './session.js';
+export * from './checkpoint.js';

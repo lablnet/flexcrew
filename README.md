@@ -1,165 +1,202 @@
-# AgentBuild (TS Port)
+# AgentBuild
 
-A powerful, **model-agnostic** terminal coding agent built with **LangChain JS + LangGraph JS** and rendered using **Ink + Yoga** (React for TUI).
+A **model-agnostic** terminal coding agent built with **LangChain JS + LangGraph JS**, rendered with **Ink + React** (TUI).
 
-Inspired by Claude Code (CLI + Desktop) and Grok Build. Designed to feel like a "desktop experience" inside your terminal while supporting **every chat model** in the LangChain ecosystem.
+Inspired by Claude Code and Grok Build — a full-screen agent in your terminal that can read, edit, search, run commands, and plan before it codes. Works with OpenAI, Anthropic, Google Gemini, Ollama, and other LangChain providers.
+
+> **Hands-on guide:** see [example/try.md](example/try.md) for a step-by-step checklist of every feature.
 
 ## Features
 
-- **Ink TUI Dashboard**: Modern full-screen interactive Terminal User Interface (TUI) powered by React Ink and Yoga, supporting alternate screen buffers, key shortcuts, and responsive layouts.
-- **Universal Model Support**: Use `openai:gpt-4o`, `anthropic:claude-3-5-sonnet`, `google_genai:gemini-1.5-pro`, `ollama:...`, or any LangChain provider.
-- **Two Search Systems**:
-  - **Local code search** (multiple adapters: ripgrep, filename, symbol, glob)
-  - **Web search** (DuckDuckGo free HTML scraper)
-- **Rich Tooling** (OOP + pluggable):
-  - Precise `edit_file`, `propose_edit` + diff preview, `write_file`
-  - Full filesystem: mkdir, delete, move, info
-  - Git: status, diff, log, add, commit
-  - Shell execution (with approval UX prompt)
-  - Project memory (AGENT.md, CLAUDE.md, etc.)
-- **Context Awareness**: Live token usage display, attached files, auto-compaction hooks.
-- **Great CLI UX**:
-  - Prompt with multiline input, history, shortcuts
-  - @file.ts mentions to load context
-  - Slash commands (`/context`, `/files`, `/load`, `/summary`, `/clear` ...)
-  - Extensible command system (Command pattern)
-- **Reusable Architecture**: Clean separation of `Workspace`, `ContextManager`, `CodingAgent`, `Command`, tools, and UI.
+### Terminal UI
+- Full-screen Ink TUI with alternate screen buffer
+- Status bar: model, git branch, project path, live token usage
+- Scrollable history, multiline input, input history
+- Interactive approval prompts (once / always / deny) for shell and file operations
+- Plan review mode (approve, comment, or quit before execution)
+- Q&A mode for clarifying questions from the agent
 
-## Quick Start
+### Models
+- Universal provider prefix: `openai:gpt-4o`, `anthropic:claude-3-5-sonnet`, `google_genai:gemini-1.5-pro`, `ollama:llama3`, etc.
+- Config via `.env` or `--model` CLI flag
+- Local Ollama support (no API key required)
 
-### 1. Install
+### Agent tools
+The agent can call tools on your behalf:
+
+| Category | Tools |
+|----------|-------|
+| **Filesystem** | `list_files`, `read_file`, `write_file`, `edit_file`, `project_tree`, `create_directory`, `delete_path`, `move_path`, `file_info` |
+| **Search** | `text_search` (ripgrep + fallback), `filename_search`, `symbol_search`, `glob_find` |
+| **Patch / diff** | `propose_edit`, `apply_proposed_edit`, `apply_search_replace` |
+| **Git** | `git_status`, `git_diff`, `git_diff_staged`, `git_log`, `git_add`, `git_commit`, `git_push`, `git_branch`, `git_checkout` |
+| **Shell** | `run_shell` (with approval) |
+| **Web** | `web_search` (DuckDuckGo), `read_url` |
+| **Memory** | `read_project_memory`, `write_project_memory` |
+| **Tasks** | `start_background_task`, `list_background_tasks`, `get_background_task_output`, `stop_background_task` |
+| **Advanced** | `spawn_subagent`, `sandboxed_run`, `mcp_call`, `detect_project_type`, `system_info`, `ask_multiple_choice` |
+
+### Context & memory
+- Live token usage and attached-file tracking
+- `@file.ts` mentions auto-attach files to context
+- `/load` and `/detach` for persistent file context
+- `/compact` to summarize old messages and free context space
+- Auto-loads `AGENT.md`, `CLAUDE.md`, or `AGENTS.md` on startup
+- `/init` generates a starter `AGENT.md` from your codebase
+
+### Sessions & checkpoints
+- **Named sessions** stored in `.agentbuild/sessions/`
+- Continue last session: `-c` / `--continue`
+- Resume by name: `-r <name>` or `/resume <name>`
+- Name a session: `-n <name>`
+- **Checkpoints** before file edits in `.agentbuild/checkpoints/`
+- `/rewind` restores conversation and file snapshots
+
+### Permission rules
+- Configure allow/deny patterns in `.agentbuild/permissions.json`
+- Auto-approve safe commands, block dangerous ones, or prompt as usual
+- View rules with `/permissions`
+
+### Skills & hooks
+- `/skillify <name>` captures a workflow as a reusable slash command
+- Skills in `.agentbuild/skills/` auto-register on startup
+- Hooks in `.agentbuild/hooks/` (`pre-tool`, `post-tool`, `post-edit`)
+
+### Scripting & headless
+- `-p` / `--print` — one-shot query, print response, exit
+- `--output-format json` — structured output for scripts
+- Pipe stdin: `cat file | agentbuild -p "summarize this"`
+- `--headless` — interactive REPL without TUI
+- `--yes` — auto-approve all actions
+
+### MCP
+- Configure servers in `.agentbuild/mcp.json`
+- Agent calls external tools via `mcp_call`
+
+## Quick start
 
 ```bash
-# Clone the repository and install dependencies
 pnpm install
-
-# Build the TypeScript project
 pnpm build
+cp .env.example .env   # set AGENTBUILD_MODEL and API key
+pnpm start
 ```
 
-### 2. Configure a model
-
-Create `.env` (see `.env.example`):
-
-```bash
-AGENTBUILD_MODEL=anthropic:claude-3-5-sonnet-20241022
-ANTHROPIC_API_KEY=sk-ant-...
-```
-
-Or pass on the command line:
-
-```bash
-node dist/index.js --model openai:gpt-4o
-```
-
-### 3. Configure environment
-
-```bash
-cp .env.example .env
-# Edit .env — at minimum set your model
-```
-
-**Remote** (needs key):
+**Remote model:**
 
 ```env
 AGENTBUILD_MODEL=anthropic:claude-3-5-sonnet-20241022
 ANTHROPIC_API_KEY=sk-ant-...
 ```
 
-**Local Ollama** (no key, great for Apple Silicon / MLX models):
+**Local Ollama:**
 
 ```env
 AGENTBUILD_MODEL=ollama:llama3
 ```
 
-Requirements:
-- `ollama serve` running
-- `ollama pull your-model`
-- `@langchain/ollama` package installed (included in dependencies)
+Requires `ollama serve` and `ollama pull <model>`.
 
-Web search is enabled by default using DuckDuckGo (free, no key required).
+## CLI flags
 
-### 4. Run
+| Flag | Description |
+|------|-------------|
+| `--model -m <model>` | Model string (`provider:model`) |
+| `--project <path>` | Project root directory |
+| `-p, --print` | Print response and exit |
+| `-c, --continue` | Continue the most recent session |
+| `-r, --resume <name>` | Resume a named session |
+| `-n, --name <session>` | Name for this session |
+| `--output-format <fmt>` | `text` or `json` (with `--print`) |
+| `--headless` | Non-interactive mode (no TUI) |
+| `--yes -y` | Auto-approve all actions |
+| `--auto-approve-edits` | Auto-approve file edits |
+| `--no-stream` | Disable streaming |
+| `--version` | Print version |
+
+**Examples:**
 
 ```bash
-pnpm start
-# or directly with Node
-node dist/index.js
+pnpm start -- -p "list files in src/"
+pnpm start -- -c
+pnpm start -- -r my-feature -n my-feature
+cat package.json | pnpm start -- -p "summarize dependencies" --output-format json
 ```
 
-Inside you can use both local tools and web search:
+## Slash commands
+
+| Command | Description |
+|---------|-------------|
+| `/help` | List commands and keyboard shortcuts |
+| `/context` | Token usage, attached files, message count |
+| `/files [tree] [depth]` | List files or show tree |
+| `/load <file>` | Attach file to context |
+| `/detach <file>` | Remove file from context |
+| `/compact` | Summarize older messages to free context |
+| `/summary` | Ask agent for a project summary |
+| `/clear` | Reset conversation and attachments |
+| `/model` | Show current model |
+| `/plan <task>` | Draft a plan with review before coding |
+| `/init` | Generate starter `AGENT.md` |
+| `/resume [name]` | List or resume saved sessions |
+| `/rewind [id\|list]` | Restore checkpoint (undo edits + conversation) |
+| `/permissions` | Show permission allow/deny rules |
+| `/skillify <name>` | Save workflow as a custom skill |
+
+## Keyboard shortcuts
+
+| Shortcut | Action |
+|----------|--------|
+| `Enter` | Send message |
+| `Option+Enter` / `Escape+Enter` | Insert newline |
+| `Ctrl+K` | Show help |
+| `Ctrl+L` | Load file hint |
+| `Up` / `Down` | Input history |
+| `Ctrl+C` | Exit |
+
+## Project layout (`.agentbuild/`)
 
 ```
-› list the files in this project
-› @README.md what does this project do?
-› web_search current version of langgraph
-› latest news about xAI grok
+.agentbuild/
+├── sessions/          # Named conversation sessions
+├── checkpoints/       # Auto-snapshots before file edits
+├── permissions.json   # Allow/deny rules for approvals
+├── skills/            # Custom slash commands (/skillify)
+├── hooks/             # pre-tool, post-tool, post-edit scripts
+├── mcp.json           # MCP server configuration
+├── chat_history.json  # Legacy (auto-migrated to sessions)
+└── input_history.json # Prompt input history
 ```
-
-Type `/exit`, `exit`, or Ctrl+D to quit.
-
-## Slash Commands
-
-| Command       | Description                              |
-|---------------|------------------------------------------|
-| /help         | List commands + shortcuts                |
-| /context      | Show token usage + attached files        |
-| /files        | List files (or `tree`)                   |
-| /load <file>  | Attach file into persistent context      |
-| /detach <file>| Remove from context                      |
-| /summary      | Ask agent for a project summary          |
-| /clear        | Reset conversation + attachments         |
-| /model        | Show current model                       |
-
-## Keyboard Shortcuts (in input)
-
-- `Ctrl+L` — quick load file prompt instruction
-- `Ctrl+K` — show help
-- `Alt+Enter` (or Esc+Enter) — newline in multiline input
-- Up/Down — history
 
 ## Architecture
 
 ```
 src/
-├── index.ts                     # CLI Entrypoint
-├── core/
-│   ├── config.ts                # Configuration loading & validation
-│   ├── workspace.ts             # Filesystem & Gitignore manager
-│   ├── context.ts               # Token estimation & context tracking
-│   └── agent.ts                 # CodingAgent (LangGraph JS wrapper)
-├── llm/
-│   └── factory.ts               # LangChain LLM Factory
-├── tools/
-│   ├── index.ts                 # Tool configurations
-│   ├── fileTools.ts             # Read, write, edit, grep, project_tree
-│   ├── fsTools.ts               # create_directory, delete_path, move_path, file_info
-│   ├── gitTools.ts              # git_status, git_diff, git_log, git_add, git_commit
-│   ├── memoryTools.ts           # read_project_memory, write_project_memory
-│   ├── patchTools.ts            # propose_edit, apply_proposed_edit, apply_search_replace
-│   ├── searchTools.ts           # text_search, filename_search, symbol_search, glob_find
-│   ├── shellTools.ts            # run_shell
-│   ├── webTools.ts              # web_search
-│   └── adapters/
-│       ├── base.ts              # Search adapter definitions
-│       ├── grep.ts              # Ripgrep / Node fallback search
-│       ├── filename.ts          # Filename / Symbol regex search
-│       └── web/
-│           ├── base.ts          # Web search adapter base
-│           └── duckduckgo.ts    # DuckDuckGo search (using custom fetch/ddg scraper library)
-├── commands/
-│   ├── base.ts                  # Slash command structures
-│   └── builtin.ts               # Builtin commands (/help, /context, /files, etc.)
-├── ui/
-│   ├── App.tsx                  # Root Ink component
-│   └── components/
-│       ├── StatusBar.tsx        # Top status bar
-│       ├── HistoryPane.tsx      # Main scrollable message history
-│       ├── InputBuffer.tsx      # Interactive multiline input area
-│       └── ApprovalPrompt.tsx   # Interactive shell approval UI
-└── utils/
-    ├── diff.ts                  # Unified diff generator & previewer
-    └── tokens.ts                # Tiktoken-based token estimator
+├── cli/               # main, headless, tui, print
+├── agent/             # CodingAgent + hooks
+├── workspace/         # Filesystem + gitignore
+├── context/           # Context window + message history
+├── config/            # Env / config loader
+├── services/          # sessions, checkpoints, permissions, approval, QA
+├── tools/             # LangChain tools + registry
+│   ├── filesystem/
+│   ├── search/adapters/
+│   └── web/adapters/
+├── commands/          # One file per slash command
+├── prompts/           # System + planning prompts
+├── types/             # Shared TypeScript types
+├── ui/                # Ink TUI (App, components, hooks)
+├── llm/               # Model factory
+└── utils/             # Diff + token estimation
+```
+
+## Development
+
+```bash
+pnpm build        # Compile TypeScript
+pnpm test         # Run unit tests (vitest)
+pnpm dev          # Run with tsx (no build step)
+pnpm watch        # Watch mode compile
 ```
 
 ## License

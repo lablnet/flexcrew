@@ -1,18 +1,31 @@
 import { ApprovalHandler, ApprovalType } from '../types/core.js';
+import { evaluatePermission, loadPermissionRules } from './permissionRules.js';
 
 let _handler: ApprovalHandler | null = null;
+let _projectRoot: string | null = null;
 
 export function setGlobalApprovalHandler(handler: ApprovalHandler): void {
   _handler = handler;
 }
 
+export function setApprovalProjectRoot(projectRoot: string): void {
+  _projectRoot = projectRoot;
+}
+
 export async function requestApproval(type: ApprovalType, details: string): Promise<[boolean, string]> {
+  if (_projectRoot) {
+    const rules = loadPermissionRules(_projectRoot);
+    const decision = evaluatePermission(type, details, rules);
+    if (decision === 'allow') return [true, 'allowed by permissions.json'];
+    if (decision === 'deny') return [false, 'denied by permissions.json'];
+  }
+
   if (!_handler) {
     return [true, 'auto-approved'];
   }
-  
+
   try {
-    const [approved, message, autoApprove] = await _handler(type, details);
+    const [approved, message] = await _handler(type, details);
     return [approved, message];
   } catch (e: any) {
     return [false, `Approval check error: ${e.message || e}`];

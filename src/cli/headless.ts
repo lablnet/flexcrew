@@ -3,6 +3,7 @@ import { CodingAgent } from '../agent/CodingAgent.js';
 import { AgentConfig } from '../types/core.js';
 
 export async function runHeadless(config: AgentConfig, initialQuery?: string): Promise<void> {
+  config.headless = true;
   const agent = new CodingAgent(config);
 
   const executeQuery = async (query: string) => {

@@ -9,8 +9,14 @@ import { ALL_TOOLS, configureTools } from '../tools/registry.js';
 import { loadProjectMemory } from '../tools/memory/index.js';
 import { setParentAgent } from '../tools/subagent/index.js';
 import { HookManager } from './hooks.js';
+import { SessionStore } from '../services/sessionStore.js';
+import { CheckpointStore } from '../services/checkpointStore.js';
+import { resolveSessionName } from '../services/sessionResolver.js';
+import { deserializeMessages } from '../services/messageSerializer.js';
 import * as path from 'path';
 import * as fs from 'fs';
+
+const EDIT_TOOLS = ['write_file', 'edit_file', 'apply_proposed_edit', 'apply_search_replace'];
 
 export class CodingAgent {
   config: AgentConfig;
@@ -19,6 +25,9 @@ export class CodingAgent {
   modelName: string;
   context: ContextManager;
   graph: any;
+  private sessionStore: SessionStore;
+  private checkpointStore: CheckpointStore;
+  sessionName: string;
 
   constructor(config?: AgentConfig, workspace?: Workspace) {
     this.config = config || {
@@ -47,6 +56,9 @@ export class CodingAgent {
     this.modelName = getModelDisplayName(this.llm);
 
     this.context = new ContextManager(this.config.contextWindow, this.config.model);
+    this.sessionStore = new SessionStore(this.config.projectRoot);
+    this.checkpointStore = new CheckpointStore(this.config.projectRoot);
+    this.sessionName = resolveSessionName(this.config);
 
     // Build the LangGraph agent
     const systemPrompt = this.buildSystemPrompt();
@@ -56,6 +68,16 @@ export class CodingAgent {
     const wrappedTools = ALL_TOOLS.map(originalTool => {
       const wrapped = Object.create(originalTool);
       wrapped.invoke = async (args: any, config: any) => {
+        if (EDIT_TOOLS.includes(originalTool.name)) {
+          const filePath = args.path || '';
+          this.checkpointStore.capture(
+            `${originalTool.name}: ${filePath}`,
+            this.context.state.messages,
+            filePath,
+            this.workspace
+          );
+        }
+
         hookManager.triggerPreTool(originalTool.name, JSON.stringify(args));
         const res = await (originalTool as any).invoke(args, config);
         
@@ -204,73 +226,71 @@ export class CodingAgent {
     return this.context.getUsage();
   }
 
+  compactHistory(): string {
+    return this.context.compactHistory();
+  }
+
+  listSessions() {
+    return this.sessionStore.list();
+  }
+
+  loadSession(name: string): boolean {
+    const messages = this.sessionStore.load(name);
+    if (!messages) return false;
+    this.context.state.messages = messages;
+    this.sessionName = name;
+    this.config.sessionName = name;
+    return true;
+  }
+
+  listCheckpoints() {
+    return this.checkpointStore.list();
+  }
+
+  rewind(checkpointId?: string): string {
+    const checkpoint = checkpointId
+      ? this.checkpointStore.load(checkpointId)
+      : this.checkpointStore.restoreLatest();
+
+    if (!checkpoint) {
+      return 'No checkpoints available. Checkpoints are created before file edits.';
+    }
+
+    this.context.state.messages = this.checkpointStore.applyRestore(checkpoint, this.workspace);
+    this.saveHistory();
+    return `Restored checkpoint [${checkpoint.label}] from ${checkpoint.createdAt}`;
+  }
+
   saveHistory(): void {
-    const historyDir = path.join(this.config.projectRoot, '.agentbuild');
-    if (!fs.existsSync(historyDir)) {
-      try {
-        fs.mkdirSync(historyDir, { recursive: true });
-      } catch (e) {
-        return;
-      }
-    }
-
-    const historyFile = path.join(historyDir, 'chat_history.json');
-    const serialized = this.context.state.messages.map(m => ({
-      type: m.getType(),
-      content: m.content,
-      name: (m as any).name,
-      tool_calls: (m as any).tool_calls,
-      tool_call_id: (m as any).tool_call_id,
-      additional_kwargs: m.additional_kwargs
-    }));
-
-    try {
-      fs.writeFileSync(historyFile, JSON.stringify(serialized, null, 2), { encoding: 'utf-8' });
-    } catch (e) {
-      // ignore
-    }
+    if (!this.config.persistHistory) return;
+    this.sessionStore.save(this.sessionName, this.context.state.messages);
   }
 
   loadHistory(): void {
-    const historyFile = path.join(this.config.projectRoot, '.agentbuild', 'chat_history.json');
-    if (!fs.existsSync(historyFile)) return;
+    if (!this.config.persistHistory) return;
+
+    let messages = this.sessionStore.load(this.sessionName);
+    if (!messages) {
+      messages = this.migrateLegacyHistory();
+    }
+    if (messages) {
+      this.context.state.messages = messages;
+    }
+  }
+
+  private migrateLegacyHistory(): BaseMessage[] | null {
+    const legacyPath = path.join(this.config.projectRoot, '.agentbuild', 'chat_history.json');
+    if (!fs.existsSync(legacyPath)) return null;
 
     try {
-      const raw = fs.readFileSync(historyFile, { encoding: 'utf-8' });
+      const raw = fs.readFileSync(legacyPath, { encoding: 'utf-8' });
       const parsed = JSON.parse(raw);
-      if (!Array.isArray(parsed)) return;
-
-      const restored: BaseMessage[] = parsed.map(item => {
-        const fields = {
-          content: item.content,
-          name: item.name,
-          additional_kwargs: item.additional_kwargs
-        };
-
-        switch (item.type) {
-          case 'human':
-            return new HumanMessage(fields);
-          case 'ai':
-            const aiMsg = new AIMessage(fields);
-            if (item.tool_calls) {
-              aiMsg.tool_calls = item.tool_calls;
-            }
-            return aiMsg;
-          case 'tool':
-            return new ToolMessage({
-              ...fields,
-              tool_call_id: item.tool_call_id || ''
-            });
-          case 'system':
-            return new SystemMessage(fields);
-          default:
-            return new SystemMessage(fields);
-        }
-      });
-
-      this.context.state.messages = restored;
-    } catch (e) {
-      // ignore
+      if (!Array.isArray(parsed)) return null;
+      const messages = deserializeMessages(parsed);
+      this.sessionStore.save(this.sessionName, messages);
+      return messages;
+    } catch {
+      return null;
     }
   }
 }

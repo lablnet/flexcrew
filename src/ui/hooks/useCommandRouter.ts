@@ -7,6 +7,7 @@ export interface ConsoleUiApi {
   appendHistory: (block: string) => void;
   commandRegistry: CommandRegistry;
   setProcessing: (proc: boolean, status?: string) => void;
+  rebuildHistory?: () => void;
   setPlanMode: (
     text: string | null,
     onApprove?: () => void,

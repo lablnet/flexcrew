@@ -1,5 +1,5 @@
 import { Command, CommandContext } from './base.js';
-import { getPlanningPrompt } from '../prompts/systemPrompt.js';
+import { getPlanningPrompt } from '../prompts/index.js';
 
 export class PlanCommand extends Command {
   name = 'plan';

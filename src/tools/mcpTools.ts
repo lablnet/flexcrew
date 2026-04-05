@@ -1,21 +1,12 @@
-import { tool } from '@langchain/core/tools';
 import { z } from 'zod';
 import { spawn } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
+import { CoreTool } from './base.js';
 import { Workspace } from '../core/workspace.js';
 
-let _workspace: Workspace | null = null;
-
 export function setWorkspace(ws: Workspace): void {
-  _workspace = ws;
-}
-
-function requireWorkspace(): Workspace {
-  if (!_workspace) {
-    throw new Error('Workspace not set for MCP tools');
-  }
-  return _workspace;
+  CoreTool.setWorkspace(ws);
 }
 
 interface MCPServerConfig {
@@ -100,10 +91,19 @@ class StdioMCPClient {
   }
 }
 
-export const mcpCallTool = tool(
-  async ({ server_name, tool_name, arguments: toolArgs = {} }) => {
-    const ws = requireWorkspace();
-    const configPath = path.join(ws.root, '.agentbuild', 'mcp.json');
+const mcpCallSchema = z.object({
+  server_name: z.string().describe('The name of the configured MCP server'),
+  tool_name: z.string().describe('The name of the tool to execute on the server'),
+  arguments: z.object({}).passthrough().optional().describe('JSON arguments/parameters to pass to the tool')
+});
+
+export class McpCallTool extends CoreTool<typeof mcpCallSchema> {
+  name = 'mcp_call';
+  description = 'Call a tool on an external MCP (Model Context Protocol) server configured in .agentbuild/mcp.json.';
+  schema = mcpCallSchema;
+
+  async _call({ server_name, tool_name, arguments: toolArgs = {} }: z.infer<typeof mcpCallSchema>): Promise<string> {
+    const configPath = path.join(this.workspace.root, '.agentbuild', 'mcp.json');
     if (!fs.existsSync(configPath)) {
       return `[ERROR] MCP configuration file not found at: ${configPath}`;
     }
@@ -117,22 +117,15 @@ export const mcpCallTool = tool(
         return `[ERROR] MCP server "${server_name}" is not configured. Configured: ${Object.keys(servers).join(', ')}`;
       }
 
-      const client = new StdioMCPClient(server_name, serverConfig, ws.root);
+      const client = new StdioMCPClient(server_name, serverConfig, this.workspace.root);
       const result = await client.callTool(tool_name, toolArgs);
       return result;
     } catch (e: any) {
       return `[ERROR] MCP tool execution failed: ${e.message || e}`;
     }
-  },
-  {
-    name: 'mcp_call',
-    description: 'Call a tool on an external MCP (Model Context Protocol) server configured in .agentbuild/mcp.json.',
-    schema: z.object({
-      server_name: z.string().describe('The name of the configured MCP server'),
-      tool_name: z.string().describe('The name of the tool to execute on the server'),
-      arguments: z.object({}).passthrough().optional().describe('JSON arguments/parameters to pass to the tool')
-    })
   }
-);
+}
+
+export const mcpCallTool = new McpCallTool();
 
 export const MCP_TOOLS = [mcpCallTool];

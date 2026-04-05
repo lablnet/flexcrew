@@ -1,19 +1,10 @@
-import { tool } from '@langchain/core/tools';
 import { z } from 'zod';
 import { execSync } from 'child_process';
+import { CoreTool } from './base.js';
 import { Workspace } from '../core/workspace.js';
 
-let _workspace: Workspace | null = null;
-
 export function setWorkspace(ws: Workspace): void {
-  _workspace = ws;
-}
-
-function requireWorkspace(): Workspace {
-  if (!_workspace) {
-    throw new Error('Workspace not set for sandbox tools');
-  }
-  return _workspace;
+  CoreTool.setWorkspace(ws);
 }
 
 /**
@@ -28,9 +19,18 @@ function isDockerAvailable(): boolean {
   }
 }
 
-export const sandboxedRunTool = tool(
-  async ({ command, timeout = 30 }) => {
-    const ws = requireWorkspace();
+const sandboxedRunSchema = z.object({
+  command: z.string().describe('The shell command to execute in the sandbox'),
+  timeout: z.number().optional().describe('Timeout in seconds, defaults to 30')
+});
+
+export class SandboxedRunTool extends CoreTool<typeof sandboxedRunSchema> {
+  name = 'sandboxed_run';
+  description = 'Execute a shell command inside an isolated container (Docker) or a restricted local subprocess. Ideal for running untrusted code, tests, or scripts safely.';
+  schema = sandboxedRunSchema;
+
+  async _call({ command, timeout = 30 }: z.infer<typeof sandboxedRunSchema>): Promise<string> {
+    const ws = this.workspace;
     
     // Check if Docker is available
     const dockerOk = isDockerAvailable();
@@ -81,15 +81,9 @@ export const sandboxedRunTool = tool(
         return `[LOCAL SANDBOX ERROR] Execution failed: ${e.stdout || ''}\n${e.message || e}`;
       }
     }
-  },
-  {
-    name: 'sandboxed_run',
-    description: 'Execute a shell command inside an isolated container (Docker) or a restricted local subprocess. Ideal for running untrusted code, tests, or scripts safely.',
-    schema: z.object({
-      command: z.string().describe('The shell command to execute in the sandbox'),
-      timeout: z.number().optional().describe('Timeout in seconds, defaults to 30')
-    })
   }
-);
+}
+
+export const sandboxedRunTool = new SandboxedRunTool();
 
 export const SANDBOX_TOOLS = [sandboxedRunTool];

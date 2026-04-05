@@ -1,5 +1,6 @@
 import { Command, CommandContext } from './base.js';
 import { PlanCommand } from './plan.js';
+import { SkillifyCommand } from './skillify.js';
 
 export class HelpCommand extends Command {
   name = 'help';
@@ -166,4 +167,5 @@ export const BUILTIN_COMMANDS = [
   new ClearCommand(),
   new ModelCommand(),
   new PlanCommand(),
+  new SkillifyCommand(),
 ];

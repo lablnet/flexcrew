@@ -133,4 +133,68 @@ export const gitCommitTool = tool(
   }
 );
 
-export const GIT_TOOLS = [gitStatusTool, gitDiffTool, gitDiffStagedTool, gitLogTool, gitAddTool, gitCommitTool];
+export const gitPushTool = tool(
+  async ({ remote = 'origin', branch }) => {
+    const args = ['push', remote];
+    if (branch) {
+      args.push(branch);
+    }
+    return runGit(args);
+  },
+  {
+    name: 'git_push',
+    description: 'Push committed changes to a remote repository.',
+    schema: z.object({
+      remote: z.string().optional().describe('Remote name, defaults to \'origin\''),
+      branch: z.string().optional().describe('Branch name to push')
+    })
+  }
+);
+
+export const gitCheckoutTool = tool(
+  async ({ branch, create = false }) => {
+    const args = ['checkout'];
+    if (create) {
+      args.push('-b');
+    }
+    args.push(branch);
+    return runGit(args);
+  },
+  {
+    name: 'git_checkout',
+    description: 'Switch branches or create a new branch.',
+    schema: z.object({
+      branch: z.string().describe('Branch name to checkout'),
+      create: z.boolean().optional().describe('Whether to create a new branch (-b)')
+    })
+  }
+);
+
+export const gitBranchTool = tool(
+  async ({ name, list = true }) => {
+    if (name) {
+      return runGit(['branch', name]);
+    }
+    return runGit(['branch', '--list']);
+  },
+  {
+    name: 'git_branch',
+    description: 'List local branches or create a new branch.',
+    schema: z.object({
+      name: z.string().optional().describe('If provided, creates a branch with this name'),
+      list: z.boolean().optional().describe('Whether to list local branches, defaults to true')
+    })
+  }
+);
+
+export const GIT_TOOLS = [
+  gitStatusTool, 
+  gitDiffTool, 
+  gitDiffStagedTool, 
+  gitLogTool, 
+  gitAddTool, 
+  gitCommitTool,
+  gitPushTool,
+  gitCheckoutTool,
+  gitBranchTool
+];

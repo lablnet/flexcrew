@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { minimatch } from 'minimatch';
-import { SearchAdapter, SearchResult } from './base.js';
+import { SearchAdapter, SearchResult } from '../../../types/search.js';
 
 export class FilenameSearchAdapter implements SearchAdapter {
   name = 'filename';

@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { execSync, spawnSync } from 'child_process';
 import { minimatch } from 'minimatch';
-import { SearchAdapter, SearchResult } from './base.js';
+import { SearchAdapter, SearchResult } from '../../../types/search.js';
 
 export class BasicGrepAdapter implements SearchAdapter {
   name = 'basic_grep';

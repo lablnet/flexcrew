@@ -2,7 +2,7 @@ import { SystemMessage, BaseMessage, HumanMessage, AIMessage, ToolMessage } from
 import { createReactAgent } from '@langchain/langgraph/prebuilt';
 import { getSystemPrompt } from '../prompts/index.js';
 import { Workspace } from './workspace.js';
-import { AgentConfig } from './config.js';
+import { AgentConfig } from '../types/core.js';
 import { ContextManager } from './context.js';
 import { createChatModel, getModelDisplayName } from '../llm/factory.js';
 import { ALL_TOOLS, configureTools } from '../tools/index.js';

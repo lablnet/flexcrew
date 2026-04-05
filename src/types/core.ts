@@ -1,0 +1,33 @@
+export interface AgentConfig {
+  model: string;
+  temperature: number;
+  maxTokens?: number;
+  projectRoot: string;
+  contextWindow: number;
+  autoApproveEdits: boolean;
+  autoApproveShell: boolean;
+  respectGitignore: boolean;
+  maxFileReadLines: number;
+  stream: boolean;
+  showTokenUsage: boolean;
+  sessionName?: string;
+  persistHistory: boolean;
+  headless: boolean;
+  theme: string;
+  mcpConfigPath?: string;
+}
+
+export interface AttachedFile {
+  path: string;
+  content: string;
+  tokenEstimate: number;
+}
+
+export type ApprovalType = 'shell' | 'file_write' | 'file_edit' | 'file_delete' | 'dir_create' | 'path_move';
+
+export type ApprovalChoice = 'once' | 'always' | 'deny';
+
+export type ApprovalHandler = (
+  type: ApprovalType,
+  details: string
+) => Promise<[boolean, string, boolean]>;

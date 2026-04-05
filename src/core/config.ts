@@ -1,25 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import dotenv from 'dotenv';
-
-export interface AgentConfig {
-  model: string;
-  temperature: number;
-  maxTokens?: number;
-  projectRoot: string;
-  contextWindow: number;
-  autoApproveEdits: boolean;
-  autoApproveShell: boolean;
-  respectGitignore: boolean;
-  maxFileReadLines: number;
-  stream: boolean;
-  showTokenUsage: boolean;
-  sessionName?: string;
-  persistHistory: boolean;
-  headless: boolean;
-  theme: string;
-  mcpConfigPath?: string;
-}
+import { AgentConfig } from '../types/core.js';
 
 export class ConfigManager {
   static loadFromEnv(projectRoot?: string): AgentConfig {

@@ -1,0 +1,6 @@
+export interface CommandContext {
+  agent: any; // CodingAgent
+  ui: any;    // ConsoleUI
+  args: string[];
+  rawInput: string;
+}

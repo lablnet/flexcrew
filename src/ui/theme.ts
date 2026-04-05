@@ -1,11 +1,4 @@
-export interface ThemeColors {
-  primary: string;
-  secondary: string;
-  accent: string;
-  error: string;
-  success: string;
-  warning: string;
-}
+import { ThemeColors } from '../types/ui.js';
 
 export const THEMES: Record<string, ThemeColors> = {
   classic: {

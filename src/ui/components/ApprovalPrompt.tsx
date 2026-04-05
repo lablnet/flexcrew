@@ -1,12 +1,7 @@
 import React, { useState } from 'react';
 import { Box, Text, useInput } from 'ink';
-import { ApprovalChoice } from '../../core/approval.js';
-
-interface ApprovalPromptProps {
-  command: string;
-  type?: string;
-  onConfirm: (choice: ApprovalChoice) => void;
-}
+import { ApprovalChoice } from '../../types/core.js';
+import { ApprovalPromptProps } from '../../types/ui.js';
 
 const CHOICES: ApprovalChoice[] = ['once', 'always', 'deny'];
 

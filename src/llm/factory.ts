@@ -3,7 +3,7 @@ import { ChatOpenAI } from '@langchain/openai';
 import { ChatAnthropic } from '@langchain/anthropic';
 import { ChatGoogleGenerativeAI } from '@langchain/google-genai';
 import { ChatOllama } from '@langchain/ollama';
-import { AgentConfig } from '../core/config.js';
+import { AgentConfig } from '../types/core.js';
 
 export function createChatModel(config: AgentConfig, modelString?: string): BaseChatModel {
   const modelName = modelString || config.model;

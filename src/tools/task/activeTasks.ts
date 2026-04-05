@@ -1,8 +1,3 @@
-export interface BackgroundTask {
-  id: string;
-  command: string;
-  pid?: number;
-  status: 'running' | 'completed' | 'failed' | 'stopped';
-}
+import { BackgroundTask } from '../../types/task.js';
 
 export const activeTasks = new Map<string, BackgroundTask>();

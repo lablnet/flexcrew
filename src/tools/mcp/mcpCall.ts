@@ -3,16 +3,7 @@ import { spawn } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 import { CoreTool } from '../base.js';
-
-interface MCPServerConfig {
-  command: string;
-  args?: string[];
-  env?: Record<string, string>;
-}
-
-interface MCPConfigFile {
-  mcpServers?: Record<string, MCPServerConfig>;
-}
+import { MCPConfigFile, MCPServerConfig } from '../../types/mcp.js';
 
 class StdioMCPClient {
   config: MCPServerConfig;

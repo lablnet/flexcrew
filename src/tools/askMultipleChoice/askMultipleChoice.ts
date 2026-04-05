@@ -1,13 +1,6 @@
 import { z } from 'zod';
 import { CoreTool } from '../base.js';
-
-export interface Question {
-  id: string;
-  question: string;
-  options: string[];
-}
-
-export type QAResolvers = (questions: Question[]) => Promise<Record<string, string>>;
+import { QAResolvers } from '../../types/qa.js';
 
 let _qaHandler: QAResolvers | null = null;
 

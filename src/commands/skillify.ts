@@ -1,4 +1,5 @@
-import { Command, CommandContext } from './base.js';
+import { Command } from './base.js';
+import { CommandContext } from '../types/commands.js';
 import * as fs from 'fs';
 import * as path from 'path';
 

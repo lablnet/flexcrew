@@ -1,9 +1,18 @@
-import { tool } from '@langchain/core/tools';
 import { z } from 'zod';
+import { CoreTool } from './base.js';
 import { getDefaultWebSearchAdapter } from './adapters/web/factory.js';
 
-export const webSearchTool = tool(
-  async ({ query, max_results = 8 }) => {
+const webSearchSchema = z.object({
+  query: z.string().describe('Search query for the web'),
+  max_results: z.number().optional().describe('Maximum results to return, defaults to 8')
+});
+
+export class WebSearchTool extends CoreTool<typeof webSearchSchema> {
+  name = 'web_search';
+  description = 'Perform a web search to fetch external answers, current documentation, or latest release news.';
+  schema = webSearchSchema;
+
+  async _call({ query, max_results = 8 }: z.infer<typeof webSearchSchema>): Promise<string> {
     try {
       const adapter = getDefaultWebSearchAdapter();
       const results = await adapter.search(query, max_results);
@@ -18,15 +27,9 @@ export const webSearchTool = tool(
     } catch (e: any) {
       return `Web search failed: ${e.message || e}`;
     }
-  },
-  {
-    name: 'web_search',
-    description: 'Perform a web search to fetch external answers, current documentation, or latest release news.',
-    schema: z.object({
-      query: z.string().describe('Search query for the web'),
-      max_results: z.number().optional().describe('Maximum results to return, defaults to 8')
-    })
   }
-);
+}
+
+export const webSearchTool = new WebSearchTool();
 
 export const WEB_TOOLS = [webSearchTool];

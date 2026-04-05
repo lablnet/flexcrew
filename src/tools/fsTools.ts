@@ -1,28 +1,26 @@
-import { tool } from '@langchain/core/tools';
 import { z } from 'zod';
 import * as fs from 'fs';
 import * as path from 'path';
+import { CoreTool } from './base.js';
 import { Workspace } from '../core/workspace.js';
 import { requestApproval } from './approval.js';
 
-let _workspace: Workspace | null = null;
-
 export function setWorkspace(ws: Workspace): void {
-  _workspace = ws;
+  CoreTool.setWorkspace(ws);
 }
 
-function requireWorkspace(): Workspace {
-  if (!_workspace) {
-    throw new Error('Workspace required');
-  }
-  return _workspace;
-}
+const createDirectorySchema = z.object({
+  path: z.string().describe('Relative path of the directory to create')
+});
 
-export const createDirectoryTool = tool(
-  async ({ path: dirPath }) => {
-    const ws = requireWorkspace();
-    const full = ws.resolve(dirPath);
-    if (ws.isIgnored(full)) {
+export class CreateDirectoryTool extends CoreTool<typeof createDirectorySchema> {
+  name = 'create_directory';
+  description = 'Create a directory (and parents if needed).';
+  schema = createDirectorySchema;
+
+  async _call({ path: dirPath }: z.infer<typeof createDirectorySchema>): Promise<string> {
+    const full = this.workspace.resolve(dirPath);
+    if (this.workspace.isIgnored(full)) {
       return `[ERROR] Refusing to create directory in ignored path: ${dirPath}`;
     }
     const [approved, message] = await requestApproval('dir_create', `Create directory: ${dirPath}`);
@@ -31,28 +29,29 @@ export const createDirectoryTool = tool(
     }
     try {
       fs.mkdirSync(full, { recursive: true });
-      return `[OK] Created directory: ${ws.relative(full)}`;
+      return `[OK] Created directory: ${this.workspace.relative(full)}`;
     } catch (e: any) {
       return `[ERROR] mkdir failed: ${e.message || e}`;
     }
-  },
-  {
-    name: 'create_directory',
-    description: 'Create a directory (and parents if needed).',
-    schema: z.object({
-      path: z.string().describe('Relative path of the directory to create')
-    })
   }
-);
+}
 
-export const deletePathTool = tool(
-  async ({ path: targetPath, recursive = false }) => {
-    const ws = requireWorkspace();
-    const full = ws.resolve(targetPath);
+const deletePathSchema = z.object({
+  path: z.string().describe('Relative path of the file or directory to delete'),
+  recursive: z.boolean().optional().describe('Whether to recursively delete a directory, defaults to false')
+});
+
+export class DeletePathTool extends CoreTool<typeof deletePathSchema> {
+  name = 'delete_path';
+  description = 'Delete a file or directory. Set recursive=true only for directories you are sure about.';
+  schema = deletePathSchema;
+
+  async _call({ path: targetPath, recursive = false }: z.infer<typeof deletePathSchema>): Promise<string> {
+    const full = this.workspace.resolve(targetPath);
     if (!fs.existsSync(full)) {
       return `[ERROR] Path does not exist: ${targetPath}`;
     }
-    if (ws.isIgnored(full)) {
+    if (this.workspace.isIgnored(full)) {
       return `[ERROR] Refusing to delete ignored path: ${targetPath}`;
     }
     const [approved, message] = await requestApproval('file_delete', `Delete path: ${targetPath}`);
@@ -69,27 +68,27 @@ export const deletePathTool = tool(
     } catch (e: any) {
       return `[ERROR] Delete failed: ${e.message || e}`;
     }
-  },
-  {
-    name: 'delete_path',
-    description: 'Delete a file or directory. Set recursive=true only for directories you are sure about.',
-    schema: z.object({
-      path: z.string().describe('Relative path of the file or directory to delete'),
-      recursive: z.boolean().optional().describe('Whether to recursively delete a directory, defaults to false')
-    })
   }
-);
+}
 
-export const movePathTool = tool(
-  async ({ src, dst }) => {
-    const ws = requireWorkspace();
-    const fullSrc = ws.resolve(src);
-    const fullDst = ws.resolve(dst);
+const movePathSchema = z.object({
+  src: z.string().describe('Relative path of the source file/directory'),
+  dst: z.string().describe('Relative path of the destination')
+});
+
+export class MovePathTool extends CoreTool<typeof movePathSchema> {
+  name = 'move_path';
+  description = 'Move or rename a file or directory.';
+  schema = movePathSchema;
+
+  async _call({ src, dst }: z.infer<typeof movePathSchema>): Promise<string> {
+    const fullSrc = this.workspace.resolve(src);
+    const fullDst = this.workspace.resolve(dst);
 
     if (!fs.existsSync(fullSrc)) {
       return `[ERROR] Source does not exist: ${src}`;
     }
-    if (ws.isIgnored(fullSrc) || ws.isIgnored(fullDst)) {
+    if (this.workspace.isIgnored(fullSrc) || this.workspace.isIgnored(fullDst)) {
       return '[ERROR] Cannot move to/from ignored paths';
     }
     const [approved, message] = await requestApproval('path_move', `Move path: ${src} -> ${dst}`);
@@ -110,21 +109,20 @@ export const movePathTool = tool(
     } catch (e: any) {
       return `[ERROR] Move failed: ${e.message || e}`;
     }
-  },
-  {
-    name: 'move_path',
-    description: 'Move or rename a file or directory.',
-    schema: z.object({
-      src: z.string().describe('Relative path of the source file/directory'),
-      dst: z.string().describe('Relative path of the destination')
-    })
   }
-);
+}
 
-export const fileInfoTool = tool(
-  async ({ path: filePath }) => {
-    const ws = requireWorkspace();
-    const full = ws.resolve(filePath);
+const fileInfoSchema = z.object({
+  path: z.string().describe('Relative path of the file or directory')
+});
+
+export class FileInfoTool extends CoreTool<typeof fileInfoSchema> {
+  name = 'file_info';
+  description = 'Return metadata about a file or directory.';
+  schema = fileInfoSchema;
+
+  async _call({ path: filePath }: z.infer<typeof fileInfoSchema>): Promise<string> {
+    const full = this.workspace.resolve(filePath);
     if (!fs.existsSync(full)) {
       return `[ERROR] Not found: ${filePath}`;
     }
@@ -132,18 +130,16 @@ export const fileInfoTool = tool(
       const st = fs.statSync(full);
       const kind = st.isDirectory() ? 'dir' : 'file';
       const size = st.size;
-      return `${ws.relative(full)} | ${kind} | ${size} bytes | modified: ${st.mtime.toISOString()}`;
+      return `${this.workspace.relative(full)} | ${kind} | ${size} bytes | modified: ${st.mtime.toISOString()}`;
     } catch (e: any) {
       return `[ERROR] ${e.message || e}`;
     }
-  },
-  {
-    name: 'file_info',
-    description: 'Return metadata about a file or directory.',
-    schema: z.object({
-      path: z.string().describe('Relative path of the file or directory')
-    })
   }
-);
+}
+
+export const createDirectoryTool = new CreateDirectoryTool();
+export const deletePathTool = new DeletePathTool();
+export const movePathTool = new MovePathTool();
+export const fileInfoTool = new FileInfoTool();
 
 export const FS_TOOLS = [createDirectoryTool, deletePathTool, movePathTool, fileInfoTool];

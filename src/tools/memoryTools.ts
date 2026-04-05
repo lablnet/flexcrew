@@ -1,10 +1,8 @@
-import { tool } from '@langchain/core/tools';
 import { z } from 'zod';
 import * as fs from 'fs';
 import * as path from 'path';
+import { CoreTool } from './base.js';
 import { Workspace } from '../core/workspace.js';
-
-let _workspace: Workspace | null = null;
 
 export const MEMORY_FILENAMES = [
   'AGENT.md',
@@ -17,18 +15,11 @@ export const MEMORY_FILENAMES = [
 ];
 
 export function setWorkspace(ws: Workspace): void {
-  _workspace = ws;
-}
-
-function requireWorkspace(): Workspace {
-  if (!_workspace) {
-    throw new Error('Workspace required');
-  }
-  return _workspace;
+  CoreTool.setWorkspace(ws);
 }
 
 export function loadProjectMemory(workspace?: Workspace): string {
-  const ws = workspace || requireWorkspace();
+  const ws = workspace || CoreTool.workspace;
   for (const filename of MEMORY_FILENAMES) {
     const fullPath = ws.resolve(filename);
     if (fs.existsSync(fullPath) && fs.statSync(fullPath).isFile()) {
@@ -43,24 +34,34 @@ export function loadProjectMemory(workspace?: Workspace): string {
   return '';
 }
 
-export const readProjectMemoryTool = tool(
-  async () => {
+const readProjectMemorySchema = z.object({});
+
+export class ReadProjectMemoryTool extends CoreTool<typeof readProjectMemorySchema> {
+  name = 'read_project_memory';
+  description = 'Read the project\'s persistent instructions / memory (CLAUDE.md style).';
+  schema = readProjectMemorySchema;
+
+  async _call(): Promise<string> {
     const mem = loadProjectMemory();
     if (!mem) {
       return 'No project memory file found (AGENT.md, CLAUDE.md, etc).';
     }
     return mem;
-  },
-  {
-    name: 'read_project_memory',
-    description: 'Read the project\'s persistent instructions / memory (CLAUDE.md style).',
-    schema: z.object({})
   }
-);
+}
 
-export const writeProjectMemoryTool = tool(
-  async ({ content, filename = 'AGENT.md' }) => {
-    const ws = requireWorkspace();
+const writeProjectMemorySchema = z.object({
+  content: z.string().describe('Full markdown content for the instructions / memory file'),
+  filename: z.string().optional().describe('Instructions filename (e.g. AGENT.md, CLAUDE.md)')
+});
+
+export class WriteProjectMemoryTool extends CoreTool<typeof writeProjectMemorySchema> {
+  name = 'write_project_memory';
+  description = 'Write or update the main project memory file. Use this when the user wants to save long-term project guidelines.';
+  schema = writeProjectMemorySchema;
+
+  async _call({ content, filename = 'AGENT.md' }: z.infer<typeof writeProjectMemorySchema>): Promise<string> {
+    const ws = this.workspace;
     let targetFile = filename;
     
     // Validate target memory filename
@@ -77,15 +78,10 @@ export const writeProjectMemoryTool = tool(
     } catch (e: any) {
       return `[ERROR] Failed to write memory: ${e.message || e}`;
     }
-  },
-  {
-    name: 'write_project_memory',
-    description: 'Write or update the main project memory file. Use this when the user wants to save long-term project guidelines.',
-    schema: z.object({
-      content: z.string().describe('Full markdown content for the instructions / memory file'),
-      filename: z.string().optional().describe('Instructions filename (e.g. AGENT.md, CLAUDE.md)')
-    })
   }
-);
+}
+
+export const readProjectMemoryTool = new ReadProjectMemoryTool();
+export const writeProjectMemoryTool = new WriteProjectMemoryTool();
 
 export const MEMORY_TOOLS = [readProjectMemoryTool, writeProjectMemoryTool];

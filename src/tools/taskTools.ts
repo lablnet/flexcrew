@@ -1,21 +1,12 @@
-import { tool } from '@langchain/core/tools';
 import { z } from 'zod';
 import { spawn } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
+import { CoreTool } from './base.js';
 import { Workspace } from '../core/workspace.js';
 
-let _workspace: Workspace | null = null;
-
 export function setWorkspace(ws: Workspace): void {
-  _workspace = ws;
-}
-
-function requireWorkspace(): Workspace {
-  if (!_workspace) {
-    throw new Error('Workspace not set for task tools');
-  }
-  return _workspace;
+  CoreTool.setWorkspace(ws);
 }
 
 interface BackgroundTask {
@@ -27,9 +18,17 @@ interface BackgroundTask {
 
 const activeTasks = new Map<string, BackgroundTask>();
 
-export const startBackgroundTaskTool = tool(
-  async ({ command }) => {
-    const ws = requireWorkspace();
+const startBackgroundTaskSchema = z.object({
+  command: z.string().describe('The shell command to execute in the background')
+});
+
+export class StartBackgroundTaskTool extends CoreTool<typeof startBackgroundTaskSchema> {
+  name = 'start_background_task';
+  description = 'Run a shell command in the background (detached). Logs output to .agentbuild/tasks/<task_id>.log. Returns the task ID.';
+  schema = startBackgroundTaskSchema;
+
+  async _call({ command }: z.infer<typeof startBackgroundTaskSchema>): Promise<string> {
+    const ws = this.workspace;
     const taskId = `task_${Date.now()}`;
     const logDir = path.join(ws.root, '.agentbuild', 'tasks');
     if (!fs.existsSync(logDir)) {
@@ -70,18 +69,17 @@ export const startBackgroundTaskTool = tool(
     } catch (e: any) {
       return `[ERROR] Failed to start background task: ${e.message || e}`;
     }
-  },
-  {
-    name: 'start_background_task',
-    description: 'Run a shell command in the background (detached). Logs output to .agentbuild/tasks/<task_id>.log. Returns the task ID.',
-    schema: z.object({
-      command: z.string().describe('The shell command to execute in the background')
-    })
   }
-);
+}
 
-export const listBackgroundTasksTool = tool(
-  async () => {
+const listBackgroundTasksSchema = z.object({});
+
+export class ListBackgroundTasksTool extends CoreTool<typeof listBackgroundTasksSchema> {
+  name = 'list_background_tasks';
+  description = 'List all background tasks started in the current session, along with their statuses and commands.';
+  schema = listBackgroundTasksSchema;
+
+  async _call(): Promise<string> {
     if (activeTasks.size === 0) {
       return 'No background tasks running or completed in this session.';
     }
@@ -91,17 +89,21 @@ export const listBackgroundTasksTool = tool(
     });
 
     return `Background Tasks:\n${lines.join('\n')}`;
-  },
-  {
-    name: 'list_background_tasks',
-    description: 'List all background tasks started in the current session, along with their statuses and commands.',
-    schema: z.object({})
   }
-);
+}
 
-export const getBackgroundTaskOutputTool = tool(
-  async ({ task_id, lines_count = 50 }) => {
-    const ws = requireWorkspace();
+const getBackgroundTaskOutputSchema = z.object({
+  task_id: z.string().describe('The unique task ID of the background task'),
+  lines_count: z.number().optional().describe('Number of lines to read from the tail of the log file, defaults to 50')
+});
+
+export class GetBackgroundTaskOutputTool extends CoreTool<typeof getBackgroundTaskOutputSchema> {
+  name = 'get_background_task_output';
+  description = 'Read the recent log output (stdout/stderr) for a running or completed background task by its ID.';
+  schema = getBackgroundTaskOutputSchema;
+
+  async _call({ task_id, lines_count = 50 }: z.infer<typeof getBackgroundTaskOutputSchema>): Promise<string> {
+    const ws = this.workspace;
     const logFile = path.join(ws.root, '.agentbuild', 'tasks', `${task_id}.log`);
     if (!fs.existsSync(logFile)) {
       return `[ERROR] Log file not found for task: ${task_id}`;
@@ -115,19 +117,19 @@ export const getBackgroundTaskOutputTool = tool(
     } catch (e: any) {
       return `[ERROR] Failed to read logs: ${e.message || e}`;
     }
-  },
-  {
-    name: 'get_background_task_output',
-    description: 'Read the recent log output (stdout/stderr) for a running or completed background task by its ID.',
-    schema: z.object({
-      task_id: z.string().describe('The unique task ID of the background task'),
-      lines_count: z.number().optional().describe('Number of lines to read from the tail of the log file, defaults to 50')
-    })
   }
-);
+}
 
-export const stopBackgroundTaskTool = tool(
-  async ({ task_id }) => {
+const stopBackgroundTaskSchema = z.object({
+  task_id: z.string().describe('The unique task ID to terminate')
+});
+
+export class StopBackgroundTaskTool extends CoreTool<typeof stopBackgroundTaskSchema> {
+  name = 'stop_background_task';
+  description = 'Stop (kill) a running background task process by its task ID.';
+  schema = stopBackgroundTaskSchema;
+
+  async _call({ task_id }: z.infer<typeof stopBackgroundTaskSchema>): Promise<string> {
     const task = activeTasks.get(task_id);
     if (!task) {
       return `[ERROR] Task not found: ${task_id}`;
@@ -151,14 +153,17 @@ export const stopBackgroundTaskTool = tool(
         return `[ERROR] Failed to terminate task: ${err.message || err}`;
       }
     }
-  },
-  {
-    name: 'stop_background_task',
-    description: 'Stop (kill) a running background task process by its task ID.',
-    schema: z.object({
-      task_id: z.string().describe('The unique task ID to terminate')
-    })
   }
-);
+}
 
-export const TASK_TOOLS = [startBackgroundTaskTool, listBackgroundTasksTool, getBackgroundTaskOutputTool, stopBackgroundTaskTool];
+export const startBackgroundTaskTool = new StartBackgroundTaskTool();
+export const listBackgroundTasksTool = new ListBackgroundTasksTool();
+export const getBackgroundTaskOutputTool = new GetBackgroundTaskOutputTool();
+export const stopBackgroundTaskTool = new StopBackgroundTaskTool();
+
+export const TASK_TOOLS = [
+  startBackgroundTaskTool,
+  listBackgroundTasksTool,
+  getBackgroundTaskOutputTool,
+  stopBackgroundTaskTool
+];

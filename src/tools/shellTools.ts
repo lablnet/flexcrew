@@ -1,26 +1,25 @@
-import { tool } from '@langchain/core/tools';
 import { z } from 'zod';
 import { exec } from 'child_process';
+import { CoreTool } from './base.js';
 import { Workspace } from '../core/workspace.js';
-
 import { requestApproval } from './approval.js';
 
-let _workspace: Workspace | null = null;
-
 export function setWorkspace(ws: Workspace): void {
-  _workspace = ws;
+  CoreTool.setWorkspace(ws);
 }
 
-function requireWorkspace(): Workspace {
-  if (!_workspace) {
-    throw new Error('Workspace not set for shell tools');
-  }
-  return _workspace;
-}
+const runShellSchema = z.object({
+  command: z.string().describe('Shell command to execute'),
+  timeout: z.number().optional().describe('Command timeout in seconds, defaults to 30')
+});
 
-export const runShellTool = tool(
-  async ({ command, timeout = 30 }) => {
-    const ws = requireWorkspace();
+export class RunShellTool extends CoreTool<typeof runShellSchema> {
+  name = 'run_shell';
+  description = 'Execute a shell command in the project directory. The exact command will be shown to the user. If auto-approval is off, the user will be asked to approve before the command runs.';
+  schema = runShellSchema;
+
+  async _call({ command, timeout = 30 }: z.infer<typeof runShellSchema>): Promise<string> {
+    const ws = this.workspace;
 
     // Check approval
     const [approved, message] = await requestApproval('shell', command);
@@ -54,15 +53,9 @@ export const runShellTool = tool(
         }
       );
     });
-  },
-  {
-    name: 'run_shell',
-    description: 'Execute a shell command in the project directory. The exact command will be shown to the user. If auto-approval is off, the user will be asked to approve before the command runs.',
-    schema: z.object({
-      command: z.string().describe('Shell command to execute'),
-      timeout: z.number().optional().describe('Command timeout in seconds, defaults to 30')
-    })
   }
-);
+}
+
+export const runShellTool = new RunShellTool();
 
 export const SHELL_TOOLS = [runShellTool];

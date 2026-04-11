@@ -2,7 +2,10 @@ import React from 'react';
 import { render } from 'ink';
 import { App } from '../ui/App.js';
 import { AgentConfig } from '../types/core.js';
-import { disableMouseTracking } from '../ui/utils/mouseScroll.js';
+import {
+  disableBracketedPaste,
+  disableMouseTracking,
+} from '../ui/utils/mouseScroll.js';
 
 function enterAltScreen(): void {
   process.stdout.write('\x1b[?1049h');
@@ -11,6 +14,7 @@ function enterAltScreen(): void {
 
 function exitAltScreen(): void {
   disableMouseTracking(process.stdout);
+  disableBracketedPaste(process.stdout);
   process.stdout.write('\x1b[?1049l');
 }
 

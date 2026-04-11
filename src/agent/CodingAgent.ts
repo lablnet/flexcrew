@@ -17,6 +17,7 @@ import { SessionStore } from '../services/sessionStore.js';
 import { EditSnapshotStore } from '../services/editSnapshotStore.js';
 import { FileCheckpointSaver } from '../services/fileCheckpointer.js';
 import { loadSkillPrompt } from '../services/skillLoader.js';
+import { PluginManager } from '../plugins/PluginManager.js';
 import { resolveSessionName } from '../services/sessionResolver.js';
 import { deserializeMessages } from '../services/messageSerializer.js';
 import * as path from 'path';
@@ -38,6 +39,9 @@ export class CodingAgent {
   private sessionStore: SessionStore;
   private editSnapshots: EditSnapshotStore;
   private checkpointer: FileCheckpointSaver;
+  private hookManager: HookManager;
+  private extraTools: StructuredTool[] = [];
+  private pluginSkillPrompt = '';
   budget: BudgetTracker;
   sessionName: string;
 
@@ -93,21 +97,60 @@ export class CodingAgent {
     this.budget = new BudgetTracker();
     this.sessionName = resolveSessionName(this.config);
 
+    // Create hook manager
+    this.hookManager = new HookManager(this.config.projectRoot);
+    this.extraTools = extraTools;
+
     // Build system prompt
     const systemPrompt = this.buildSystemPrompt();
-    
+
     // Set system prompt
     this.context.setSystemPrompt(systemPrompt);
 
-    // Create hook manager
-    const hookManager = new HookManager(this.config.projectRoot);
-    
+    // Create graph
+    this.graph = this.createGraph(systemPrompt);
+
+    // Load initial memory
+    this.loadInitialMemory();
+    // Load history
+    this.loadHistory();
+  }
+
+  /**
+   * Hot-reload plugin tools and skill prompts without restarting the TUI.
+   * Called by PluginHost on startup and via /reload-plugins.
+   *
+   * @since 0.1.0
+   * @author Muhammad Umer Farooq<umer@lablnet.com>
+   * @param manager Plugin manager with freshly loaded extensions
+   */
+  applyExtensions(manager: PluginManager): void {
+    this.pluginSkillPrompt = manager.getSkillPrompt();
+    this.extraTools = manager.getTools();
+
+    // Rebuild system prompt with updated plugin skills
+    const systemPrompt = this.buildSystemPrompt();
+    this.context.setSystemPrompt(systemPrompt);
+
+    // Rebuild graph with updated plugin tools
+    this.graph = this.createGraph(systemPrompt);
+  }
+
+  /**
+   * Create the LangGraph react agent with wrapped tools.
+   *
+   * @since 0.1.0
+   * @author Muhammad Umer Farooq<umer@lablnet.com>
+   * @param systemPrompt System prompt for the agent
+   * @returns Compiled LangGraph agent
+   */
+  private createGraph(systemPrompt: string): any {
     // Get all tools
     const tools = [
       ...getAllTools(this.config.allowedTools, this.config.disallowedTools),
-      ...extraTools,
+      ...this.extraTools,
     ];
-    
+
     // Wrap tools to add additional functionality
     const wrappedTools = tools.map(originalTool => {
       // Create a new object that inherits from the original tool
@@ -130,7 +173,7 @@ export class CodingAgent {
         }
 
         // Trigger pre-tool hook
-        hookManager.triggerPreTool(originalTool.name, JSON.stringify(args));
+        this.hookManager.triggerPreTool(originalTool.name, JSON.stringify(args));
         const res = await (originalTool as any).invoke(args, config);
 
         // Convert response to string
@@ -141,11 +184,11 @@ export class CodingAgent {
           resStr = String(res);
         }
         // Trigger post-tool hook
-        hookManager.triggerPostTool(originalTool.name, resStr);
+        this.hookManager.triggerPostTool(originalTool.name, resStr);
 
         // If the tool is an edit tool, trigger post-edit hook
         if (EDIT_TOOLS.includes(originalTool.name)) {
-          hookManager.triggerPostEdit(args.path || '');
+          this.hookManager.triggerPostEdit(args.path || '');
         }
         return res;
       };
@@ -155,19 +198,13 @@ export class CodingAgent {
     });
 
     // Create graph
-    this.graph = createReactAgent({
+    return createReactAgent({
       llm: this.llm,
       tools: wrappedTools,
       messageModifier: systemPrompt,
       checkpointer: this.checkpointer,
     });
-
-    // Load initial memory
-    this.loadInitialMemory();
-    // Load history
-    this.loadHistory();
   }
-
 
   /**
    * Build system prompt for the agent.
@@ -182,6 +219,8 @@ export class CodingAgent {
     // Load skills
     const skills = loadSkillPrompt(this.config.projectRoot);
     if (skills) parts.push(skills);
+    // Load plugin skills (hot-reloaded via /reload-plugins)
+    if (this.pluginSkillPrompt) parts.push(this.pluginSkillPrompt);
     // Append custom system prompt if provided
     if (this.config.appendSystemPrompt) parts.push(this.config.appendSystemPrompt);
     // Join all parts

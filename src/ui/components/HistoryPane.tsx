@@ -30,8 +30,7 @@ export const HistoryPane: React.FC<HistoryPaneProps> = ({ blocks }) => {
   }, [blocks, markContentVersion]);
 
   const showTopBanner = clampedOffset > 0;
-  const showBottomHint = maxScroll > 0 && clampedOffset === 0;
-  const contentHeight = viewportHeight - (showTopBanner ? 1 : 0) - (showBottomHint ? 1 : 0);
+  const contentHeight = viewportHeight - (showTopBanner ? 1 : 0);
 
   const startIdx = Math.max(0, allLines.length - contentHeight - clampedOffset);
   const visibleLines = allLines.slice(startIdx, startIdx + contentHeight);
@@ -57,14 +56,6 @@ export const HistoryPane: React.FC<HistoryPaneProps> = ({ blocks }) => {
           </Box>
         ))}
       </Box>
-
-      {showBottomHint && (
-        <Box height={1} paddingX={1} overflow="hidden">
-          <Text dimColor wrap="truncate">
-            ↑ {maxScroll} more lines — wheel / ↑↓ / PgUp [ scroll up
-          </Text>
-        </Box>
-      )}
     </Box>
   );
 };

@@ -133,7 +133,7 @@ export const App: React.FC<AppProps> = ({ config }) => {
         ) : mode === 'qa' ? (
           <Text dimColor>Up/Down: navigate options   Left/Right: switch questions   Enter: select/submit</Text>
         ) : (
-          <Text dimColor>Enter send   wheel/↑↓ scroll   PgUp/[ page   Esc interrupt   Ctrl+L load   Ctrl+K help</Text>
+          <Text dimColor>Enter send   drag select · Cmd/Ctrl+C/V copy/paste   wheel scroll   Esc interrupt   Ctrl+K help</Text>
         )}
       </Box>
     </Box>

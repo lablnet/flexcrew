@@ -1,20 +1,40 @@
-import React, { useState, useEffect } from 'react';
-import { Box, Text, useInput } from 'ink';
-
+import React, { useState, useEffect, useCallback } from 'react';
+import { Box, Text, useInput, usePaste } from 'ink';
 import { InputBufferProps } from '../../types/ui.js';
+import { insertTextAtCursor, sanitizePastedText } from '../utils/pasteText.js';
 
 export const InputBuffer: React.FC<InputBufferProps> = ({
   onSubmit,
   onShortcut,
   onInterrupt,
   history,
-  isDisabled = false
+  isDisabled = false,
 }) => {
   const [value, setValue] = useState('');
   const [cursorPosition, setCursorPosition] = useState(0);
   const [historyIndex, setHistoryIndex] = useState(-1);
   const [tempInput, setTempInput] = useState('');
   const [isEscapePressed, setIsEscapePressed] = useState(false);
+
+  const insertText = useCallback(
+    (raw: string) => {
+      const text = sanitizePastedText(raw);
+      if (!text) return;
+      const next = insertTextAtCursor(value, cursorPosition, text);
+      setValue(next.value);
+      setCursorPosition(next.cursorPosition);
+      setHistoryIndex(-1);
+    },
+    [value, cursorPosition]
+  );
+
+  usePaste(
+    (text) => {
+      if (isDisabled) return;
+      insertText(text);
+    },
+    { isActive: !isDisabled }
+  );
 
   // Reset escape press state after a short delay
   useEffect(() => {
@@ -60,14 +80,12 @@ export const InputBuffer: React.FC<InputBufferProps> = ({
     if (key.return) {
       // Check for Alt+Enter or Escape+Enter (insert newline)
       if (key.meta || isEscapePressed) {
-        // Insert newline at cursor
         const left = value.slice(0, cursorPosition);
         const right = value.slice(cursorPosition);
         setValue(left + '\n' + right);
         setCursorPosition(cursorPosition + 1);
         setIsEscapePressed(false);
       } else {
-        // Submit
         const trimmed = value.trim();
         if (trimmed) {
           onSubmit(trimmed);
@@ -121,7 +139,7 @@ export const InputBuffer: React.FC<InputBufferProps> = ({
       if (historyIndex === -1) {
         setTempInput(value);
       }
-      
+
       setValue(history[newIndex]);
       setCursorPosition(history[newIndex].length);
       setHistoryIndex(newIndex);
@@ -132,7 +150,7 @@ export const InputBuffer: React.FC<InputBufferProps> = ({
     if (key.downArrow) {
       if (historyIndex === -1 && value.length === 0) return;
       if (historyIndex === -1) return;
-      
+
       const newIndex = historyIndex + 1;
       if (newIndex >= history.length) {
         setValue(tempInput);
@@ -146,6 +164,22 @@ export const InputBuffer: React.FC<InputBufferProps> = ({
       return;
     }
 
+    // Fallback paste for terminals without bracketed paste (rapid multi-char burst).
+    if (
+      input &&
+      input.length > 1 &&
+      !key.ctrl &&
+      !key.meta &&
+      !key.escape &&
+      !key.return &&
+      !key.tab &&
+      !key.backspace &&
+      !key.delete
+    ) {
+      insertText(input);
+      return;
+    }
+
     // Handle regular typing (skip escape sequences or other control keys)
     if (input && input.length === 1 && !key.ctrl && !key.meta && input !== '\r' && input !== '\n' && input !== '\t') {
       const left = value.slice(0, cursorPosition);
@@ -155,28 +189,50 @@ export const InputBuffer: React.FC<InputBufferProps> = ({
     }
   });
 
-  // Render input string with highlighted cursor
   const renderInput = () => {
     if (value.length === 0) {
-      return <Text color="gray"><Text backgroundColor="white" color="black"> </Text> Type a message...</Text>;
+      return (
+        <Text color="gray">
+          <Text backgroundColor="white" color="black">
+            {' '}
+          </Text>{' '}
+          Type a message...
+        </Text>
+      );
     }
 
-    const left = value.slice(0, cursorPosition);
-    const charAtCursor = value[cursorPosition] || ' ';
-    const right = value.slice(cursorPosition + 1);
+    const lines = value.split('\n');
+    if (lines.length === 1) {
+      const left = value.slice(0, cursorPosition);
+      const charAtCursor = value[cursorPosition] || ' ';
+      const right = value.slice(cursorPosition + 1);
+      return (
+        <Text color="cyan">
+          {left}
+          <Text color="black" backgroundColor="white">
+            {charAtCursor}
+          </Text>
+          {right}
+        </Text>
+      );
+    }
 
     return (
-      <Text color="cyan">
-        {left}
-        <Text color="black" backgroundColor="white">{charAtCursor}</Text>
-        {right}
-      </Text>
+      <Box flexDirection="column">
+        {lines.map((line, lineIndex) => (
+          <Text key={lineIndex} color="cyan">
+            {line}
+          </Text>
+        ))}
+      </Box>
     );
   };
 
   return (
     <Box flexDirection="row" width="100%">
-      <Text color="cyan" bold>› </Text>
+      <Text color="cyan" bold>
+        ›{' '}
+      </Text>
       <Box flexGrow={1}>{renderInput()}</Box>
     </Box>
   );

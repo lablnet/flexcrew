@@ -26,6 +26,8 @@ export interface AgentConfig {
   allowedTools?: string[];
   disallowedTools?: string[];
   worktree?: string;
+  /** Extra plugin roots (like claude --plugin-dir). Loaded at startup and on /reload-plugins. */
+  pluginDirs?: string[];
 }
 
 export interface AttachedFile {

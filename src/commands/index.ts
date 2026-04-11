@@ -26,6 +26,7 @@ import { ReviewCommand } from './review.js';
 import { PluginsCommand } from './plugins.js';
 import { EffortCommand } from './effort.js';
 import { SubagentCommand } from './subagent.js';
+import { ReloadPluginsCommand } from './reloadPlugins.js';
 
 export const BUILTIN_COMMANDS = [
   new HelpCommand(),
@@ -56,4 +57,5 @@ export const BUILTIN_COMMANDS = [
   new PluginsCommand(),
   new EffortCommand(),
   new SubagentCommand(),
+  new ReloadPluginsCommand(),
 ];

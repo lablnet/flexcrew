@@ -11,13 +11,24 @@ export interface PluginManifest {
   name: string;
   version?: string;
   description?: string;
+  author?: { name?: string };
+}
+
+/** On-disk manifest at .agentbuild-plugin/plugin.json (Claude-compatible: .claude-plugin/plugin.json) */
+export interface PluginManifestJson {
+  name: string;
+  description?: string;
+  version?: string;
+  author?: { name?: string };
 }
 
 export interface LoadedPlugin {
   manifest: PluginManifest;
   source: string;
+  rootDir: string;
   commands: Command[];
   tools: StructuredTool[];
+  skills: Array<{ name: string; path: string; description: string }>;
 }
 
 export interface PluginModule {

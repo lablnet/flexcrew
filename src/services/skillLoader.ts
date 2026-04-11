@@ -11,7 +11,7 @@ function skillsDir(projectRoot: string): string {
   return path.join(projectRoot, '.agentbuild', 'skills');
 }
 
-function parseSkillFrontmatter(content: string): { description: string; body: string } {
+export function parseSkillFrontmatter(content: string): { description: string; body: string } {
   const match = content.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/);
   if (!match) {
     return { description: content.split('\n')[0]?.slice(0, 120) || 'Custom skill', body: content };
@@ -59,20 +59,70 @@ export function listSkills(projectRoot: string): SkillMeta[] {
   return out.sort((a, b) => a.name.localeCompare(b.name));
 }
 
+export function readSkillFile(skillPath: string): { description: string; body: string } | null {
+  try {
+    const raw = fs.readFileSync(skillPath, { encoding: 'utf-8' });
+    return parseSkillFrontmatter(raw);
+  } catch {
+    return null;
+  }
+}
+
+export function loadSkillsFromDir(skillsRoot: string, namespace?: string): SkillMeta[] {
+  if (!fs.existsSync(skillsRoot)) return [];
+
+  const out: SkillMeta[] = [];
+  for (const entry of fs.readdirSync(skillsRoot, { withFileTypes: true })) {
+    if (entry.name.startsWith('.')) continue;
+
+    if (entry.isDirectory()) {
+      const skillMd = path.join(skillsRoot, entry.name, 'SKILL.md');
+      if (fs.existsSync(skillMd)) {
+        const skill = readSkillFile(skillMd);
+        if (skill) {
+          out.push({
+            name: namespace ? `${namespace}:${entry.name}` : entry.name,
+            path: skillMd,
+            description: skill.description,
+          });
+        }
+      }
+      continue;
+    }
+
+    if (entry.isFile() && entry.name === 'SKILL.md') {
+      const skillMd = path.join(skillsRoot, entry.name);
+      const skill = readSkillFile(skillMd);
+      const folderName = path.basename(path.dirname(skillsRoot));
+      if (skill) {
+        out.push({
+          name: namespace ? `${namespace}:${folderName}` : folderName,
+          path: skillMd,
+          description: skill.description,
+        });
+      }
+    }
+  }
+
+  return out.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export function loadSkillPromptFromList(skills: SkillMeta[], heading: string): string {
+  if (skills.length === 0) return '';
+
+  const sections: string[] = [heading];
+  for (const skill of skills) {
+    const parsed = readSkillFile(skill.path);
+    if (parsed) {
+      sections.push(`### Skill: ${skill.name}\n${parsed.body}`);
+    }
+  }
+  return sections.join('\n\n');
+}
+
 export function loadSkillPrompt(projectRoot: string): string {
   const skills = listSkills(projectRoot);
   if (skills.length === 0) return '';
 
-  const sections: string[] = ['## Project skills (follow when relevant)'];
-  for (const skill of skills) {
-    try {
-      const raw = fs.readFileSync(skill.path, { encoding: 'utf-8' });
-      const { body } = parseSkillFrontmatter(raw);
-      sections.push(`### Skill: ${skill.name}\n${body}`);
-    } catch {
-      // skip unreadable skill
-    }
-  }
-
-  return sections.join('\n\n');
+  return loadSkillPromptFromList(skills, '## Project skills (follow when relevant)');
 }

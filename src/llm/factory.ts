@@ -5,6 +5,17 @@ import { ChatGoogleGenerativeAI } from '@langchain/google-genai';
 import { ChatOllama } from '@langchain/ollama';
 import { AgentConfig } from '../types/core.js';
 
+
+/**
+ * Create a chat model for the given configuration.
+ * 
+ * @param config Agent configuration
+ * @param modelString Optional model string
+ * 
+ * @since 0.1.0
+ * @author Muhammad Umer Farooq<umer@lablnet.com>
+ * @returns Chat model
+ */
 export function createChatModel(config: AgentConfig, modelString?: string): BaseChatModel {
   const modelName = modelString || config.model;
   
@@ -12,6 +23,7 @@ export function createChatModel(config: AgentConfig, modelString?: string): Base
   let provider = '';
   let name = modelName;
 
+  // If model name contains ':', then parse the provider and model name
   if (modelName.includes(':')) {
     const splitIndex = modelName.indexOf(':');
     provider = modelName.substring(0, splitIndex).toLowerCase();
@@ -32,6 +44,7 @@ export function createChatModel(config: AgentConfig, modelString?: string): Base
     }
   }
 
+  // Common parameters for all models
   const commonParams = {
     temperature: config.temperature,
     maxTokens: config.maxTokens,
@@ -68,6 +81,7 @@ export function createChatModel(config: AgentConfig, modelString?: string): Base
         });
     }
   } catch (e: any) {
+    // Provide hints for debugging
     const hint = `
 To use model '${modelName}', make sure your API key is correctly configured in your .env:
   - For OpenAI: OPENAI_API_KEY
@@ -82,6 +96,15 @@ For local Ollama:
   }
 }
 
+/**
+ * Get the display name of a chat model.
+ * 
+ * @param llm Chat model
+ * 
+ * @since 0.1.0
+ * @author Muhammad Umer Farooq<umer@lablnet.com>
+ * @returns Chat model
+ */
 export function getModelDisplayName(llm: BaseChatModel): string {
   if ('model' in llm && llm.model) {
     return String(llm.model);

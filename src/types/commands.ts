@@ -3,4 +3,5 @@ export interface CommandContext {
   ui: any;    // ConsoleUI
   args: string[];
   rawInput: string;
+  reloadPlugins?: () => Promise<string>;
 }

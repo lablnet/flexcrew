@@ -31,7 +31,7 @@ function approvalTypeLabel(type: string): string {
 }
 
 export const App: React.FC<AppProps> = ({ config }) => {
-  const { agent, commandRegistry, ready } = useAgentBootstrap(config);
+  const { agent, commandRegistry, ready, reloadPlugins } = useAgentBootstrap(config);
   const { blocks, history, appendHistory, persistInputHistory, rebuildHistory } = useChatHistory(config, agent);
   const { processing, processingStatus, updateProcessing, setProcessingStatus } = useProcessing();
   const { pendingApproval, handleApprovalConfirm } = useApprovalFlow(config, appendHistory);
@@ -53,8 +53,9 @@ export const App: React.FC<AppProps> = ({ config }) => {
     commandRegistry: commandRegistry!,
     setProcessing: updateProcessing,
     rebuildHistory,
+    reloadPlugins,
     setPlanMode
-  }), [appendHistory, commandRegistry, updateProcessing, rebuildHistory, setPlanMode]);
+  }), [appendHistory, commandRegistry, updateProcessing, rebuildHistory, reloadPlugins, setPlanMode]);
 
   const { attachMentions, runAgentTurn, interruptAgent } = useAgentTurn(agent, appendHistory, updateProcessing, setProcessingStatus);
   const { handleUserInput, handleShortcut } = useUserInput(

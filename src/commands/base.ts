@@ -1,7 +1,7 @@
 import { CommandContext } from '../types/commands.js';
 
 export abstract class Command {
-  abstract name: string;
+  name = '';
   aliases: string[] = [];
   help: string = 'No help available.';
   usage: string = '';
@@ -16,12 +16,28 @@ export abstract class Command {
 
 export class CommandRegistry {
   private commands: Map<string, Command> = new Map();
+  private pluginCommandNames = new Set<string>();
 
   register(command: Command): void {
     this.commands.set(command.name, command);
     for (const alias of command.aliases) {
       this.commands.set(alias, command);
     }
+  }
+
+  registerPlugin(command: Command): void {
+    this.register(command);
+    this.pluginCommandNames.add(command.name);
+    for (const alias of command.aliases) {
+      this.pluginCommandNames.add(alias);
+    }
+  }
+
+  clearPlugins(): void {
+    for (const name of this.pluginCommandNames) {
+      this.commands.delete(name);
+    }
+    this.pluginCommandNames.clear();
   }
 
   get(name: string): Command | undefined {

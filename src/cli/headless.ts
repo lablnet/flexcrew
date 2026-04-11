@@ -1,10 +1,13 @@
 import readline from 'readline';
 import { CodingAgent } from '../agent/CodingAgent.js';
+import { PluginHost } from '../plugins/PluginHost.js';
 import { AgentConfig } from '../types/core.js';
 
 export async function runHeadless(config: AgentConfig, initialQuery?: string): Promise<void> {
   config.headless = true;
+  const host = new PluginHost(config.projectRoot, config.pluginDirs || []);
   const agent = new CodingAgent(config);
+  await host.initialLoad(agent);
 
   const executeQuery = async (query: string) => {
     console.log(`› ${query}`);

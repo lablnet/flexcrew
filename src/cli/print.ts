@@ -1,4 +1,5 @@
 import { CodingAgent } from '../agent/CodingAgent.js';
+import { PluginHost } from '../plugins/PluginHost.js';
 import { AgentConfig } from '../types/core.js';
 
 export type OutputFormat = 'text' | 'json';
@@ -8,7 +9,9 @@ export async function runPrint(
   query: string,
   format: OutputFormat = 'text'
 ): Promise<void> {
+  const host = new PluginHost(config.projectRoot, config.pluginDirs || []);
   const agent = new CodingAgent(config);
+  await host.initialLoad(agent);
 
   try {
     await agent.invoke(query, undefined, 25);

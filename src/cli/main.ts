@@ -37,6 +37,14 @@ function applyCliOverrides(config: ReturnType<typeof ConfigManager.loadFromEnv>,
   if (options.addDir) {
     config.extraDirs = options.addDir.split(',').map((s: string) => s.trim());
   }
+  if (options.pluginDir) {
+    const dirs = Array.isArray(options.pluginDir) ? options.pluginDir : [options.pluginDir];
+    config.pluginDirs = dirs.map((s: string) => s.trim());
+  }
+}
+
+function collectPluginDir(value: string, previous: string[]): string[] {
+  return previous.concat([value]);
 }
 
 export function main(): void {
@@ -62,6 +70,7 @@ export function main(): void {
     .option('--allowed-tools <list>', 'Comma-separated allowed tool names')
     .option('--disallowed-tools <list>', 'Comma-separated denied tool names')
     .option('--add-dir <paths>', 'Comma-separated extra readable directories')
+    .option('--plugin-dir <path>', 'Load plugin directory at runtime (repeatable, like claude --plugin-dir)', collectPluginDir, [])
     .option('--verbose', 'Verbose agent output')
     .option('--output-format <format>', 'text or json (with --print)', 'text')
     .option('--yes -y', 'Auto-approve all actions')

@@ -18,6 +18,7 @@ import { EditSnapshotStore } from '../services/editSnapshotStore.js';
 import { FileCheckpointSaver } from '../services/fileCheckpointer.js';
 import { loadSkillPrompt } from '../services/skillLoader.js';
 import { PluginManager } from '../plugins/PluginManager.js';
+import { McpManager } from '../services/mcpManager.js';
 import { resolveSessionName } from '../services/sessionResolver.js';
 import { deserializeMessages } from '../services/messageSerializer.js';
 import * as path from 'path';
@@ -41,6 +42,7 @@ export class CodingAgent {
   private checkpointer: FileCheckpointSaver;
   private hookManager: HookManager;
   private extraTools: StructuredTool[] = [];
+  private mcpTools: StructuredTool[] = [];
   private pluginSkillPrompt = '';
   budget: BudgetTracker;
   sessionName: string;
@@ -137,6 +139,21 @@ export class CodingAgent {
   }
 
   /**
+   * Hot-reload MCP tools discovered from configured servers.
+   * Called by McpHost on startup and via /reload-mcp.
+   *
+   * @since 0.1.0
+   * @author Muhammad Umer Farooq<umer@lablnet.com>
+   * @param manager MCP manager with active connections
+   */
+  applyMcpTools(manager: McpManager): void {
+    this.mcpTools = manager.getTools();
+    const systemPrompt = this.buildSystemPrompt();
+    this.context.setSystemPrompt(systemPrompt);
+    this.graph = this.createGraph(systemPrompt);
+  }
+
+  /**
    * Create the LangGraph react agent with wrapped tools.
    *
    * @since 0.1.0
@@ -149,6 +166,7 @@ export class CodingAgent {
     const tools = [
       ...getAllTools(this.config.allowedTools, this.config.disallowedTools),
       ...this.extraTools,
+      ...this.mcpTools,
     ];
 
     // Wrap tools to add additional functionality

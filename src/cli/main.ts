@@ -10,6 +10,7 @@ import { runHeadless } from './headless.js';
 import { runTui } from './tui.js';
 import { runPrint, OutputFormat } from './print.js';
 import { readStdinIfAvailable } from './stdin.js';
+import { registerMcpCommands } from './mcp.js';
 import * as fs from 'fs';
 import * as path from 'path';
 import { fileURLToPath } from 'url';
@@ -101,6 +102,8 @@ export function main(): void {
       console.log(formatAuthStatus(getAuthStatus(config.model)).replace(/\[[^\]]+\]/g, ''));
     });
 
+  registerMcpCommands(program);
+
   program
     .command('update')
     .description('Check for updates')
@@ -125,7 +128,12 @@ export function main(): void {
   }
 
   // Subcommands handled above; if we get here, run the agent
-  if (process.argv[2] === 'doctor' || process.argv[2] === 'auth' || process.argv[2] === 'update') {
+  if (
+    process.argv[2] === 'doctor' ||
+    process.argv[2] === 'auth' ||
+    process.argv[2] === 'update' ||
+    process.argv[2] === 'mcp'
+  ) {
     return;
   }
 

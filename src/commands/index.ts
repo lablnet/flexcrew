@@ -27,6 +27,7 @@ import { PluginsCommand } from './plugins.js';
 import { EffortCommand } from './effort.js';
 import { SubagentCommand } from './subagent.js';
 import { ReloadPluginsCommand } from './reloadPlugins.js';
+import { ReloadMcpCommand } from './reloadMcp.js';
 
 export const BUILTIN_COMMANDS = [
   new HelpCommand(),
@@ -58,4 +59,5 @@ export const BUILTIN_COMMANDS = [
   new EffortCommand(),
   new SubagentCommand(),
   new ReloadPluginsCommand(),
+  new ReloadMcpCommand(),
 ];

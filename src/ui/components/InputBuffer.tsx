@@ -113,10 +113,10 @@ export const InputBuffer: React.FC<InputBufferProps> = ({
       return;
     }
 
-    // Handle up arrow (history navigation)
+    // Handle up arrow (history navigation). When the prompt is empty, leave arrows for history-pane scroll.
     if (key.upArrow) {
-      if (history.length === 0) return;
-      
+      if (history.length === 0 || (historyIndex === -1 && value.length === 0)) return;
+
       const newIndex = historyIndex === -1 ? history.length - 1 : Math.max(0, historyIndex - 1);
       if (historyIndex === -1) {
         setTempInput(value);
@@ -128,8 +128,9 @@ export const InputBuffer: React.FC<InputBufferProps> = ({
       return;
     }
 
-    // Handle down arrow (history navigation)
+    // Handle down arrow (history navigation). When the prompt is empty, leave arrows for history-pane scroll.
     if (key.downArrow) {
+      if (historyIndex === -1 && value.length === 0) return;
       if (historyIndex === -1) return;
       
       const newIndex = historyIndex + 1;

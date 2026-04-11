@@ -91,7 +91,7 @@ export const App: React.FC<AppProps> = ({ config }) => {
         tokenUsage={agent.usage}
       />
 
-      <Box flexGrow={1} padding={1} flexDirection="column">
+      <Box flexGrow={1} paddingX={1} paddingY={0} flexDirection="column" overflow="hidden">
         <HistoryPane blocks={renderedBlocks} />
       </Box>
 
@@ -133,7 +133,7 @@ export const App: React.FC<AppProps> = ({ config }) => {
         ) : mode === 'qa' ? (
           <Text dimColor>Up/Down: navigate options   Left/Right: switch questions   Enter: select/submit</Text>
         ) : (
-          <Text dimColor>Enter send   Esc interrupt   Opt+Enter new line   Ctrl+L load   Ctrl+K help   /subagent spawn child</Text>
+          <Text dimColor>Enter send   wheel/↑↓ scroll   PgUp/[ page   Esc interrupt   Ctrl+L load   Ctrl+K help</Text>
         )}
       </Box>
     </Box>

@@ -24,6 +24,10 @@ import * as fs from 'fs';
 
 const EDIT_TOOLS = ['write_file', 'edit_file', 'apply_proposed_edit', 'apply_search_replace'];
 
+
+/**
+ * Main agent class that handles the lifecycle of an agent.
+ */
 export class CodingAgent {
   config: AgentConfig;
   workspace: Workspace;
@@ -37,6 +41,13 @@ export class CodingAgent {
   budget: BudgetTracker;
   sessionName: string;
 
+  /**
+   * Creates a new CodingAgent.
+   *
+   * @param config Agent configuration. If not provided, uses defaults.
+   * @param workspace Workspace for file operations. If not provided, creates a new one.
+   * @param extraTools Additional tools to register with the agent.
+   */
   constructor(config?: AgentConfig, workspace?: Workspace, extraTools: StructuredTool[] = []) {
     this.config = config || {
       model: 'anthropic:claude-3-5-sonnet-20241022',
@@ -54,35 +65,62 @@ export class CodingAgent {
       theme: 'classic',
     };
 
+    // Use provided workspace or create a new one
     this.workspace = workspace || new Workspace(this.config.projectRoot, this.config.respectGitignore);
 
+    // Configure base tools
     configureTools(this.workspace);
+    
+    // Set parent agent for subagents
     setParentAgent(this);
 
+    // Create chat model
     this.llm = createChatModel(this.config);
+
+    // Get model display name
     this.modelName = getModelDisplayName(this.llm);
 
+    // Create context manager
     this.context = new ContextManager(this.config.contextWindow, this.config.model);
+
+    // Create session store
     this.sessionStore = new SessionStore(this.config.projectRoot);
+
+    // Create edit snapshots store
     this.editSnapshots = new EditSnapshotStore(this.config.projectRoot);
+    
     this.checkpointer = new FileCheckpointSaver(this.config.projectRoot);
     this.budget = new BudgetTracker();
     this.sessionName = resolveSessionName(this.config);
 
+    // Build system prompt
     const systemPrompt = this.buildSystemPrompt();
+    
+    // Set system prompt
     this.context.setSystemPrompt(systemPrompt);
 
+    // Create hook manager
     const hookManager = new HookManager(this.config.projectRoot);
+    
+    // Get all tools
     const tools = [
       ...getAllTools(this.config.allowedTools, this.config.disallowedTools),
       ...extraTools,
     ];
+    
+    // Wrap tools to add additional functionality
     const wrappedTools = tools.map(originalTool => {
+      // Create a new object that inherits from the original tool
       const wrapped = Object.create(originalTool);
+      // Wrap the invoke method
       wrapped.invoke = async (args: any, config: any) => {
+        // If the tool is an edit tool, capture a snapshot before invoking
         if (EDIT_TOOLS.includes(originalTool.name)) {
+          // Get file path from args
           const filePath = args.path || '';
+          // Get current graph checkpoint ID
           const graphCheckpointId = await this.currentGraphCheckpointId();
+          // Capture a snapshot
           this.editSnapshots.capture(
             `${originalTool.name}: ${filePath}`,
             filePath,
@@ -91,26 +129,32 @@ export class CodingAgent {
           );
         }
 
+        // Trigger pre-tool hook
         hookManager.triggerPreTool(originalTool.name, JSON.stringify(args));
         const res = await (originalTool as any).invoke(args, config);
 
+        // Convert response to string
         let resStr = '';
         if (res && typeof res === 'object') {
           resStr = JSON.stringify(res);
         } else {
           resStr = String(res);
         }
+        // Trigger post-tool hook
         hookManager.triggerPostTool(originalTool.name, resStr);
 
+        // If the tool is an edit tool, trigger post-edit hook
         if (EDIT_TOOLS.includes(originalTool.name)) {
           hookManager.triggerPostEdit(args.path || '');
         }
         return res;
       };
+      // Alias the call method to invoke
       wrapped.call = wrapped.invoke;
       return wrapped;
     });
 
+    // Create graph
     this.graph = createReactAgent({
       llm: this.llm,
       tools: wrappedTools,
@@ -118,27 +162,57 @@ export class CodingAgent {
       checkpointer: this.checkpointer,
     });
 
+    // Load initial memory
     this.loadInitialMemory();
+    // Load history
     this.loadHistory();
   }
 
+
+  /**
+   * Build system prompt for the agent.
+   * 
+   * @since 0.1.0
+   * @author Muhammad Umer Farooq<umer@lablnet.com>
+   * @returns Chat model
+   */
   private buildSystemPrompt(): string {
+    // Get base system prompt
     const parts = [getSystemPrompt()];
+    // Load skills
     const skills = loadSkillPrompt(this.config.projectRoot);
     if (skills) parts.push(skills);
+    // Append custom system prompt if provided
     if (this.config.appendSystemPrompt) parts.push(this.config.appendSystemPrompt);
+    // Join all parts
     return parts.join('\n\n');
   }
 
+  /**
+   * Build graph config for the given checkpoint ID.
+   * 
+   * @since 0.1.0
+   * @author Muhammad Umer Farooq<umer@lablnet.com>
+   * @param checkpointId Optional checkpoint ID
+   * @returns Graph config
+   */
   private graphConfig(checkpointId?: string) {
     return {
       configurable: {
         thread_id: this.sessionName,
+        // Add checkpoint ID if provided
         ...(checkpointId ? { checkpoint_id: checkpointId } : {}),
       },
     };
   }
 
+  /**
+   * Get current graph checkpoint ID.
+   * 
+   * @since 0.1.0
+   * @author Muhammad Umer Farooq<umer@lablnet.com>
+   * @returns Current graph checkpoint ID
+   */
   private async currentGraphCheckpointId(): Promise<string | undefined> {
     try {
       const snap = await this.graph.getState(this.graphConfig());
@@ -148,18 +222,29 @@ export class CodingAgent {
     }
   }
 
+  /**
+   * Load initial memory from project.
+   * 
+   * @since 0.1.0
+   * @author Muhammad Umer Farooq<umer@lablnet.com>
+   */
   private loadInitialMemory(): void {
+    // Load project memory
     const mem = loadProjectMemory(this.workspace);
     if (mem) {
+      // Attach memory to context
       this.context.state.extraContext = mem;
+      // Load AGENT.md, CLAUDE.md, AGENTS.md if exists
       for (const name of ['AGENT.md', 'CLAUDE.md', 'AGENTS.md']) {
         const p = this.workspace.resolve(name);
         if (fs.existsSync(p)) {
           try {
+            // Read file content
             const content = fs.readFileSync(p, { encoding: 'utf-8' });
+            // Attach file to context
             this.context.attachFile(name, content.slice(0, 15000));
           } catch {
-            // ignore
+            // Ignore errors
           }
           break;
         }
@@ -167,37 +252,57 @@ export class CodingAgent {
     }
   }
 
+  /**
+   * Invoke the agent with the given input.
+   * 
+   * @since 0.1.0
+   * @author Muhammad Umer Farooq<umer@lablnet.com>
+   * @param userInput Input to the agent
+   * @param attachedContext Optional attached context
+   * @param maxToolCalls Optional maximum number of tool calls
+   * @param runConfig Optional run configuration
+   * @returns Invocation result
+   */
   async invoke(
     userInput: string,
     attachedContext?: string,
     maxToolCalls?: number,
     runConfig?: any
   ): Promise<any> {
+    // Check if budget is over limit
     if (this.config.maxBudgetUsd && this.budget.isOverBudget(this.config.maxBudgetUsd)) {
       throw new Error(`Budget limit reached: ${this.budget.summary()}`);
     }
 
+    // Check if run is aborted
     const signal = runConfig?.signal as AbortSignal | undefined;
     if (isRunAborted(signal)) {
       throw new Error('Interrupted');
     }
 
+    // Build messages
     const messages: any[] = [];
     let contextBlock = this.context.getContextForPrompt();
     if (attachedContext) {
+      // Append attached context to context block
       contextBlock = (contextBlock + '\n\n' + attachedContext).trim();
     }
 
+    // Add context block to messages if provided
     if (contextBlock) {
       messages.push(new SystemMessage({ content: `Current project context:\n${contextBlock}` }));
     }
 
+    // Add previous messages to messages
     messages.push(...this.context.state.messages);
+    // Add user input to messages
     messages.push({ role: 'user', content: userInput });
 
+    // Set recursion limit
     const limit = maxToolCalls ?? this.config.maxTurns ?? 25;
     const recursionLimit = limit + 10;
 
+    // Invoke the graph
     const result = await this.graph.invoke(
       { messages },
       {
@@ -210,6 +315,7 @@ export class CodingAgent {
     const newMessages = result.messages || [];
     this.context.state.messages = newMessages;
 
+    // Estimate tokens usage for this run
     const inputEst = estimateTokens(userInput, this.config.model);
     const outputEst = estimateTokens(this.getLastAiContent(), this.config.model);
     this.budget.addEstimate(inputEst, outputEst, this.config.model);
@@ -217,22 +323,51 @@ export class CodingAgent {
     return result;
   }
 
+  /**
+   * Ask a side question to the agent.
+   * 
+   * @since 0.1.0
+   * @author Muhammad Umer Farooq<umer@lablnet.com>
+   * @param prompt Question to ask
+   * @returns Answer to the question
+   */
   async askSideQuestion(prompt: string): Promise<string> {
     const response = await this.llm.invoke([{ role: 'user', content: prompt }]);
     const content = response.content;
     return typeof content === 'string' ? content : JSON.stringify(content);
   }
 
+  /**
+    * Get context summary.
+   * 
+   * @since 0.1.0
+   * @author Muhammad Umer Farooq<umer@lablnet.com>
+   * @returns Context summary
+   */
   getContextSummary(): string {
     return this.context.summary();
   }
 
+  /**
+   * Reset the agent.
+   * 
+   * @since 0.1.0
+   * @author Muhammad Umer Farooq<umer@lablnet.com>
+   */
   reset(): void {
     this.context.reset();
   }
 
+  /**
+   * Get last AI content.
+   * 
+   * @since 0.1.0
+   * @author Muhammad Umer Farooq<umer@lablnet.com>
+   * @returns Last AI content
+   */
   getLastAiContent(): string {
     const messages = this.context.state.messages;
+    // Loop backwards to find the last AI content
     for (let i = messages.length - 1; i >= 0; i--) {
       const m = messages[i];
       if (m.getType() === 'ai') {
@@ -246,10 +381,21 @@ export class CodingAgent {
     return '';
   }
 
+  /**
+   * Get recent tool activity.
+   * 
+   * @since 0.1.0
+   * @author Muhammad Umer Farooq<umer@lablnet.com>
+   * @param limit Number of recent tool activities to get
+   * @returns Array of recent tool activities
+   */
   getRecentToolActivity(limit: number = 5): string[] {
+    // Initialize output array
     const out: string[] = [];
+    // Get last 10 messages
     const messages = this.context.state.messages;
     const start = Math.max(0, messages.length - 10);
+    // Loop backwards to find the last tool activity
     for (let i = start; i < messages.length; i++) {
       const m = messages[i];
       if (m.getType() === 'tool') {
@@ -264,22 +410,60 @@ export class CodingAgent {
     return out.slice(-limit);
   }
 
+  /**
+   * Attach file content to the context.
+   * 
+   * @since 0.1.0
+   * @author Muhammad Umer Farooq<umer@lablnet.com>
+   * @param relPath Relative path to the file
+   * @param content File content
+   * @returns Token count
+   */
   attachFileContent(relPath: string, content: string): number {
     return this.context.attachFile(relPath, content);
   }
 
+  /**
+   * Get current usage.
+   * 
+   * @since 0.1.0
+   * @author Muhammad Umer Farooq<umer@lablnet.com>
+   * @returns Tuple of [token count, cost, budget remaining]
+   */
   get usage(): [number, number, number] {
     return this.context.getUsage();
   }
 
+  /**
+   * Compact history.
+   * 
+   * @since 0.1.0
+   * @author Muhammad Umer Farooq<umer@lablnet.com>
+   * @returns Compacted history
+   */
   compactHistory(): string {
     return this.context.compactHistory();
   }
 
+  /**
+   * List sessions.
+   * 
+   * @since 0.1.0
+   * @author Muhammad Umer Farooq<umer@lablnet.com>
+   * @returns Array of sessions
+   */
   listSessions() {
     return this.sessionStore.list();
   }
 
+  /**
+   * Load session.
+   * 
+   * @since 0.1.0
+   * @author Muhammad Umer Farooq<umer@lablnet.com>
+   * @param name Session name
+   * @returns Boolean indicating success
+   */
   loadSession(name: string): boolean {
     const messages = this.sessionStore.load(name);
     if (!messages) return false;
@@ -289,11 +473,21 @@ export class CodingAgent {
     return true;
   }
 
+  /**
+   * List checkpoints.
+   * 
+   * @since 0.1.0
+   * @author Muhammad Umer Farooq<umer@lablnet.com>
+   * @returns Array of checkpoints
+   */
   async listCheckpoints() {
+    // Get last 20 graph checkpoints
     const graphPoints = await this.checkpointer.listSnapshots(this.sessionName, 20);
+    // Get last 20 edit checkpoints
     const filePoints = this.editSnapshots.list();
+    // Merge graph and file checkpoints
     const merged = new Map<string, { id: string; label: string; createdAt: string; fileCount: number }>();
-
+    // Add graph checkpoints to merged
     for (const cp of graphPoints) {
       merged.set(cp.id, {
         id: cp.id,
@@ -302,6 +496,7 @@ export class CodingAgent {
         fileCount: 0,
       });
     }
+    // Add file checkpoints to merged
     for (const snap of filePoints) {
       const existing = merged.get(snap.id);
       if (existing) {
@@ -312,14 +507,25 @@ export class CodingAgent {
       }
     }
 
+    // Sort merged checkpoints by creation time
     return [...merged.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
 
+  /**
+   * Rewind to a checkpoint.
+   * 
+   * @since 0.1.0
+   * @author Muhammad Umer Farooq<umer@lablnet.com>
+   * @param checkpointId Checkpoint ID
+   * @returns Message indicating success or failure
+   */
   async rewind(checkpointId?: string): Promise<string> {
     let targetId = checkpointId;
 
+    // Get target checkpoint ID if not provided
     if (!targetId) {
       const history = await this.checkpointer.listSnapshots(this.sessionName, 2);
+      // If no graph checkpoints, try file checkpoints
       if (history.length < 2) {
         const fileOnly = this.editSnapshots.list()[0];
         if (!fileOnly) {
@@ -336,6 +542,7 @@ export class CodingAgent {
     }
 
     try {
+      // Load graph checkpoint
       const snapshot = await this.graph.getState(this.graphConfig(targetId));
       if (snapshot?.values?.messages) {
         this.context.state.messages = snapshot.values.messages;
@@ -348,22 +555,36 @@ export class CodingAgent {
       // fall back to session-only restore below
     }
 
+    // Load file checkpoint
     const fileSnapshot = this.editSnapshots.load(targetId);
     if (fileSnapshot) {
       this.editSnapshots.applyRestore(fileSnapshot, this.workspace);
     }
 
+    // Save history
     this.saveHistory();
     const label = fileSnapshot?.label || targetId;
     const createdAt = fileSnapshot?.createdAt || '';
     return `Restored LangGraph checkpoint [${label}]${createdAt ? ` from ${createdAt}` : ''}`;
   }
 
+  /**
+   * Save history.
+   * 
+   * @since 0.1.0
+   * @author Muhammad Umer Farooq<umer@lablnet.com>
+   */
   saveHistory(): void {
     if (!this.config.persistHistory) return;
     this.sessionStore.save(this.sessionName, this.context.state.messages);
   }
 
+  /**
+   * Load history.
+   * 
+   * @since 0.1.0
+   * @author Muhammad Umer Farooq<umer@lablnet.com>
+   */
   loadHistory(): void {
     if (!this.config.persistHistory) return;
 
@@ -376,11 +597,20 @@ export class CodingAgent {
     }
   }
 
+  /**
+   * Migrate legacy history.
+   * 
+   * @since 0.1.0
+   * @author Muhammad Umer Farooq<umer@lablnet.com>
+   * @returns Array of messages
+   */
   private migrateLegacyHistory(): BaseMessage[] | null {
+    // Check if legacy history exists
     const legacyPath = path.join(this.config.projectRoot, '.agentbuild', 'chat_history.json');
     if (!fs.existsSync(legacyPath)) return null;
 
     try {
+      // Read legacy history
       const raw = fs.readFileSync(legacyPath, { encoding: 'utf-8' });
       const parsed = JSON.parse(raw);
       if (!Array.isArray(parsed)) return null;

@@ -4,7 +4,7 @@ import {
   MCPConfigFile,
   MCPServerConfig,
   normalizeMcpServerConfig,
-} from '../types/mcp.js';
+} from '../../types/mcp.js';
 
 export function getMcpConfigPath(projectRoot: string): string {
   return path.join(projectRoot, '.agentbuild', 'mcp.json');

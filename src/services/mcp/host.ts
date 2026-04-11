@@ -1,5 +1,5 @@
-import { CodingAgent } from '../agent/CodingAgent.js';
-import { McpManager } from '../services/mcpManager.js';
+import { CodingAgent } from '../../agent/CodingAgent.js';
+import { McpManager } from './manager.js';
 
 export class McpHost {
   readonly manager: McpManager;

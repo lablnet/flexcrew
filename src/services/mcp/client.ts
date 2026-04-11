@@ -7,7 +7,7 @@ import {
   isHttpConfig,
   isStdioConfig,
   MCPServerConfig,
-} from '../types/mcp.js';
+} from '../../types/mcp.js';
 
 const CLIENT_INFO = { name: 'agentbuild', version: '0.1.0' };
 

@@ -1,0 +1,78 @@
+import { createReactAgent } from '@langchain/langgraph/prebuilt';
+import { getAllTools } from '../../tools/registry.js';
+import { EDIT_TOOLS } from '../constants.js';
+import { AgentRuntime } from '../types.js';
+import { currentGraphCheckpointId } from './config.js';
+
+/**
+ * Create the LangGraph react agent with wrapped tools.
+ *
+ * @param agent Agent runtime state
+ * @param systemPrompt System prompt for the agent
+ * 
+ * @since 0.1.0
+ * @author Muhammad Umer Farooq<umer@lablnet.com>
+ * @returns Compiled LangGraph agent
+ */
+export function createAgentGraph(agent: AgentRuntime, systemPrompt: string): any {
+  // Get all tools
+  const tools = [
+    ...getAllTools(agent.config.allowedTools, agent.config.disallowedTools),
+    ...agent.extraTools,
+    ...agent.mcpTools,
+  ];
+
+  // Wrap tools to add additional functionality
+  const wrappedTools = tools.map((originalTool) => {
+    // Create a new object that inherits from the original tool
+    const wrapped = Object.create(originalTool);
+    // Wrap the invoke method
+    wrapped.invoke = async (args: any, config: any) => {
+      // If the tool is an edit tool, capture a snapshot before invoking
+      if (EDIT_TOOLS.includes(originalTool.name as (typeof EDIT_TOOLS)[number])) {
+        // Get file path from args
+        const filePath = args.path || '';
+        // Get current graph checkpoint ID
+        const graphCheckpointId = await currentGraphCheckpointId(agent);
+        // Capture a snapshot
+        agent.editSnapshots.capture(
+          `${originalTool.name}: ${filePath}`,
+          filePath,
+          agent.workspace,
+          graphCheckpointId
+        );
+      }
+
+      // Trigger pre-tool hook
+      agent.hookManager.triggerPreTool(originalTool.name, JSON.stringify(args));
+      const res = await (originalTool as any).invoke(args, config);
+
+      // Convert response to string
+      let resStr = '';
+      if (res && typeof res === 'object') {
+        resStr = JSON.stringify(res);
+      } else {
+        resStr = String(res);
+      }
+      // Trigger post-tool hook
+      agent.hookManager.triggerPostTool(originalTool.name, resStr);
+
+      // If the tool is an edit tool, trigger post-edit hook
+      if (EDIT_TOOLS.includes(originalTool.name as (typeof EDIT_TOOLS)[number])) {
+        agent.hookManager.triggerPostEdit(args.path || '');
+      }
+      return res;
+    };
+    // Alias the call method to invoke
+    wrapped.call = wrapped.invoke;
+    return wrapped;
+  });
+
+  // Create graph
+  return createReactAgent({
+    llm: agent.llm,
+    tools: wrappedTools,
+    messageModifier: systemPrompt,
+    checkpointer: agent.checkpointer,
+  });
+}

@@ -1,7 +1,7 @@
-import { CodingAgent } from '../agent/CodingAgent.js';
-import { PluginHost } from '../plugins/PluginHost.js';
-import { McpHost } from '../mcp/McpHost.js';
-import { AgentConfig } from '../types/core.js';
+import { CodingAgent } from '../../agent/CodingAgent.js';
+import { PluginHost } from '../../plugins/PluginHost.js';
+import { McpHost } from '../mcp/host.js';
+import { AgentConfig } from '../../types/core.js';
 
 export interface BootstrappedAgent {
   agent: CodingAgent;

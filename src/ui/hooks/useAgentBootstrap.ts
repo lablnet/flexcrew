@@ -3,8 +3,8 @@ import { CodingAgent } from '../../agent/CodingAgent.js';
 import { AgentConfig } from '../../types/core.js';
 import { setApprovalProjectRoot } from '../../services/approval.js';
 import { PluginHost } from '../../plugins/PluginHost.js';
-import { McpHost } from '../../mcp/McpHost.js';
-import { bootstrapAgent, reloadExtensions } from '../../services/agentBootstrap.js';
+import { McpHost } from '../../services/mcp/host.js';
+import { bootstrapAgent, reloadExtensions } from '../../services/bootstrap/agentBootstrap.js';
 
 export function useAgentBootstrap(config: AgentConfig) {
   const [agent, setAgent] = useState<CodingAgent | null>(null);

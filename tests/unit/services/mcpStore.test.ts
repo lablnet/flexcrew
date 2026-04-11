@@ -9,7 +9,7 @@ import {
   listMcpServers,
   loadMcpConfig,
   removeMcpServer,
-} from '../../../src/services/mcpStore.js';
+} from '../../../src/services/mcp/store.js';
 
 describe('mcpStore', () => {
   it('adds, lists, gets, and removes MCP servers', () => {

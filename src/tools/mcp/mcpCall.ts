@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { CoreTool } from '../base.js';
-import { McpManager } from '../../services/mcpManager.js';
+import { McpManager } from '../../services/mcp/manager.js';
 
 const mcpCallSchema = z.object({
   server_name: z.string().describe('The name of the configured MCP server'),

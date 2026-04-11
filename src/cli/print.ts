@@ -1,5 +1,5 @@
 import { AgentConfig } from '../types/core.js';
-import { bootstrapAgent } from '../services/agentBootstrap.js';
+import { bootstrapAgent } from '../services/bootstrap/agentBootstrap.js';
 
 export type OutputFormat = 'text' | 'json';
 

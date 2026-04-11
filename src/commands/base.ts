@@ -1,5 +1,3 @@
-import * as fs from 'fs';
-import * as path from 'path';
 import { CommandContext } from '../types/commands.js';
 
 export abstract class Command {
@@ -40,35 +38,6 @@ export class CommandRegistry {
       }
     }
     return out.sort((a, b) => a.name.localeCompare(b.name));
-  }
-
-  async loadDynamicSkills(projectRoot: string): Promise<void> {
-    await this.loadFromDir(projectRoot, 'skills');
-  }
-
-  async loadPlugins(projectRoot: string): Promise<void> {
-    await this.loadFromDir(projectRoot, 'plugins');
-  }
-
-  private async loadFromDir(projectRoot: string, subdir: string): Promise<void> {
-    const dir = path.join(projectRoot, '.agentbuild', subdir);
-    if (!fs.existsSync(dir)) return;
-
-    try {
-      const files = fs.readdirSync(dir);
-      for (const file of files) {
-        if (file.endsWith('.js')) {
-          const filePath = path.join(dir, file);
-          const module = await import(`file://${filePath}`);
-          if (module.default) {
-            const instance = new module.default();
-            this.register(instance);
-          }
-        }
-      }
-    } catch {
-      // ignore import errors
-    }
   }
 
   async handle(raw: string, ctx: CommandContext): Promise<boolean> {

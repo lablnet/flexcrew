@@ -4,12 +4,13 @@ import { formatNiceFileChange } from '../utils/formatFileChange.js';
 import { abortRun, createRunSignal, clearRunSignal, isRunAborted } from '../../services/interrupt.js';
 
 export function useAgentTurn(
-  agent: CodingAgent,
+  agent: CodingAgent | null,
   appendHistory: (block: string) => void,
   updateProcessing: (proc: boolean, status?: string) => void,
   setProcessingStatus: (status: string) => void
 ) {
   const attachMentions = useCallback((text: string): string => {
+    if (!agent) return text;
     const pattern = /@([A-Za-z0-9_./\\-]+?\.[A-Za-z0-9]+)/g;
     let match;
     while ((match = pattern.exec(text)) !== null) {
@@ -28,6 +29,7 @@ export function useAgentTurn(
   }, [agent, appendHistory]);
 
   const runAgentTurn = useCallback(async (processedText: string) => {
+    if (!agent) return;
     updateProcessing(true, 'thinking...');
     const signal = createRunSignal();
 

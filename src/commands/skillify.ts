@@ -5,7 +5,7 @@ import * as path from 'path';
 
 export class SkillifyCommand extends Command {
   name = 'skillify';
-  help = 'Capture the current session and save it as a new reusable skill.';
+  help = 'Capture the current session goals as a reusable markdown skill (SKILL.md).';
   usage = '<skill-name>';
 
   async execute(ctx: CommandContext): Promise<string> {
@@ -14,46 +14,43 @@ export class SkillifyCommand extends Command {
     }
 
     const skillName = ctx.args[0].toLowerCase().replace(/[^a-z0-9_-]/g, '');
-    const skillsDir = path.join(ctx.agent.config.projectRoot, '.agentbuild', 'skills');
-    
-    if (!fs.existsSync(skillsDir)) {
-      try {
-        fs.mkdirSync(skillsDir, { recursive: true });
-      } catch (e: any) {
-        return `[ERROR] Failed to create skills directory: ${e.message || e}`;
-      }
-    }
+    const skillDir = path.join(ctx.agent.config.projectRoot, '.agentbuild', 'skills', skillName);
 
-    const fileContent = `// Auto-generated skill class: ${skillName}
-import { Command } from '../../src/commands/base.js';
-
-export default class CustomSkill_${skillName} extends Command {
-  name = '${skillName}';
-  help = 'Captured custom session skill: ${skillName}';
-
-  async execute(ctx) {
-    ctx.ui.appendHistory('[yellow]Running custom skill: ${skillName}...[/yellow]');
-    ctx.ui.setProcessing(true, 'Running skill workflow...');
     try {
-      // Re-runs the last prompt goals in this workflow
-      const result = await ctx.agent.invoke('Run the custom skill workflow: ${skillName}');
-      const assistant = ctx.agent.getLastAiContent();
-      if (assistant) {
-        ctx.ui.appendHistory('\\n' + assistant + '\\n');
-      }
-    } catch (e) {
-      ctx.ui.appendHistory('[red]Skill execution failed:[/red] ' + (e.message || e));
-    } finally {
-      ctx.ui.setProcessing(false);
+      fs.mkdirSync(skillDir, { recursive: true });
+    } catch (e: any) {
+      return `[ERROR] Failed to create skills directory: ${e.message || e}`;
     }
-  }
-}
+
+    const recent = ctx.agent.getRecentToolActivity(8).join('\n');
+    const summary = ctx.agent.getContextSummary();
+    const content = `---
+description: Captured workflow skill "${skillName}"
+---
+
+# ${skillName}
+
+Use this skill when the user asks to run the **${skillName}** workflow.
+
+## Workflow
+
+1. Review the latest session context and attached files.
+2. Re-run the goals from the captured session below.
+3. Report results clearly and verify with tests when applicable.
+
+## Captured session context
+
+${summary}
+
+## Recent tool activity
+
+${recent || '(none)'}
 `;
 
-    const skillFilePath = path.join(skillsDir, `${skillName}.js`);
+    const skillFilePath = path.join(skillDir, 'SKILL.md');
     try {
-      fs.writeFileSync(skillFilePath, fileContent, { encoding: 'utf-8' });
-      return `[green]Success![/green] Session captured as custom skill. Saved to .agentbuild/skills/${skillName}.js`;
+      fs.writeFileSync(skillFilePath, content, { encoding: 'utf-8' });
+      return `[green]Success![/green] Skill saved to .agentbuild/skills/${skillName}/SKILL.md (restart to load into system prompt).`;
     } catch (err: any) {
       return `[ERROR] Failed to write skill file: ${err.message || err}`;
     }

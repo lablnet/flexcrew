@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Box, Text } from 'ink';
 import { StatusBar } from './components/StatusBar.js';
 import { HistoryPane } from './components/HistoryPane.js';
@@ -6,6 +6,7 @@ import { InputBuffer } from './components/InputBuffer.js';
 import { ApprovalPrompt } from './components/ApprovalPrompt.js';
 import { PlanReviewPane } from './components/PlanReviewPane.js';
 import { QAPane } from './components/QAPane.js';
+import { SessionDivider } from './components/SessionDivider.js';
 import { AppProps } from '../types/ui.js';
 import { useAgentBootstrap } from './hooks/useAgentBootstrap.js';
 import { useChatHistory } from './hooks/useChatHistory.js';
@@ -15,6 +16,7 @@ import { usePlanReview, AppMode } from './hooks/usePlanReview.js';
 import { useQASession } from './hooks/useQASession.js';
 import { useAgentTurn } from './hooks/useAgentTurn.js';
 import { useUserInput } from './hooks/useUserInput.js';
+import { formatSubagentStatusLabel } from '../services/subagentStatus.js';
 
 function approvalTypeLabel(type: string): string {
   switch (type) {
@@ -29,7 +31,7 @@ function approvalTypeLabel(type: string): string {
 }
 
 export const App: React.FC<AppProps> = ({ config }) => {
-  const { agent, commandRegistry } = useAgentBootstrap(config);
+  const { agent, commandRegistry, ready } = useAgentBootstrap(config);
   const { blocks, history, appendHistory, persistInputHistory, rebuildHistory } = useChatHistory(config, agent);
   const { processing, processingStatus, updateProcessing, setProcessingStatus } = useProcessing();
   const { pendingApproval, handleApprovalConfirm } = useApprovalFlow(config, appendHistory);
@@ -37,10 +39,18 @@ export const App: React.FC<AppProps> = ({ config }) => {
   const [mode, setMode] = useState<AppMode>('chat');
   const { planState, setPlanMode } = usePlanReview(setMode);
   const { qaState } = useQASession(setMode);
+  const [dividerLabel, setDividerLabel] = useState('ready');
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setDividerLabel(formatSubagentStatusLabel());
+    }, 400);
+    return () => clearInterval(timer);
+  }, []);
 
   const uiApi = useMemo(() => ({
     appendHistory,
-    commandRegistry,
+    commandRegistry: commandRegistry!,
     setProcessing: updateProcessing,
     rebuildHistory,
     setPlanMode
@@ -56,10 +66,20 @@ export const App: React.FC<AppProps> = ({ config }) => {
     runAgentTurn
   );
 
+  if (!ready || !agent || !commandRegistry) {
+    return (
+      <Box flexDirection="column" width="100%" height="100%" padding={1}>
+        <Text dimColor>Loading plugins and skills...</Text>
+      </Box>
+    );
+  }
+
   const renderedBlocks = [...blocks];
   if (processing) {
     renderedBlocks.push(`[dim]${processingStatus}[/dim]`);
   }
+
+  const rightLabel = processing ? processingStatus : dividerLabel;
 
   return (
     <Box flexDirection="column" width="100%" height="100%">
@@ -73,7 +93,7 @@ export const App: React.FC<AppProps> = ({ config }) => {
         <HistoryPane blocks={renderedBlocks} />
       </Box>
 
-      <Text dimColor>────────────────────────────────────────────────────────────────────────────────</Text>
+      <SessionDivider rightLabel={rightLabel} />
 
       <Box paddingX={1} marginBottom={1}>
         {mode === 'plan' && planState ? (
@@ -111,7 +131,7 @@ export const App: React.FC<AppProps> = ({ config }) => {
         ) : mode === 'qa' ? (
           <Text dimColor>Up/Down: navigate options   Left/Right: switch questions   Enter: select/submit</Text>
         ) : (
-          <Text dimColor>Enter send   Esc interrupt   Opt+Enter new line   Ctrl+L load   Ctrl+K help</Text>
+          <Text dimColor>Enter send   Esc interrupt   Opt+Enter new line   Ctrl+L load   Ctrl+K help   /subagent spawn child</Text>
         )}
       </Box>
     </Box>

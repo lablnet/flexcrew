@@ -1,14 +1,23 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { BaseMessage } from '@langchain/core/messages';
-import { Checkpoint, CheckpointMeta } from '../types/checkpoint.js';
-import { serializeMessages } from './messageSerializer.js';
-import { deserializeMessages } from './messageSerializer.js';
+import { CheckpointMeta } from '../types/checkpoint.js';
 import { Workspace } from '../workspace/Workspace.js';
 
-const MAX_CHECKPOINTS = 20;
+const MAX_SNAPSHOTS = 20;
 
-export class CheckpointStore {
+interface EditSnapshot {
+  id: string;
+  graphCheckpointId?: string;
+  label: string;
+  createdAt: string;
+  files: Record<string, string>;
+}
+
+/**
+ * File-content snapshots captured before edits. Conversation state is restored
+ * via LangGraph's checkpointer; this store handles workspace file rollback.
+ */
+export class EditSnapshotStore {
   private dir: string;
 
   constructor(projectRoot: string) {
@@ -21,9 +30,14 @@ export class CheckpointStore {
     }
   }
 
-  capture(label: string, messages: BaseMessage[], filePath: string, workspace: Workspace): string {
+  capture(
+    label: string,
+    filePath: string,
+    workspace: Workspace,
+    graphCheckpointId?: string
+  ): string {
     this.ensureDir();
-    const id = `${Date.now()}`;
+    const id = graphCheckpointId || `${Date.now()}`;
     const files: Record<string, string> = {};
 
     if (filePath) {
@@ -33,20 +47,23 @@ export class CheckpointStore {
           files[filePath] = content;
         }
       } catch {
-        // file may not exist yet (new write)
         files[filePath] = '';
       }
     }
 
-    const checkpoint: Checkpoint = {
+    const snapshot: EditSnapshot = {
       id,
+      graphCheckpointId,
       label,
       createdAt: new Date().toISOString(),
-      messages: serializeMessages(messages),
       files,
     };
 
-    fs.writeFileSync(path.join(this.dir, `${id}.json`), JSON.stringify(checkpoint, null, 2), { encoding: 'utf-8' });
+    fs.writeFileSync(
+      path.join(this.dir, `${id}.json`),
+      JSON.stringify(snapshot, null, 2),
+      { encoding: 'utf-8' }
+    );
     this.pruneOld();
     return id;
   }
@@ -58,12 +75,12 @@ export class CheckpointStore {
       .map(f => {
         try {
           const raw = fs.readFileSync(path.join(this.dir, f), { encoding: 'utf-8' });
-          const cp = JSON.parse(raw) as Checkpoint;
+          const snap = JSON.parse(raw) as EditSnapshot;
           return {
-            id: cp.id,
-            label: cp.label,
-            createdAt: cp.createdAt,
-            fileCount: Object.keys(cp.files || {}).length,
+            id: snap.id,
+            label: snap.label,
+            createdAt: snap.createdAt,
+            fileCount: Object.keys(snap.files || {}).length,
           };
         } catch {
           return null;
@@ -73,24 +90,18 @@ export class CheckpointStore {
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }
 
-  load(id: string): Checkpoint | null {
+  load(id: string): EditSnapshot | null {
     const filePath = path.join(this.dir, `${id}.json`);
     if (!fs.existsSync(filePath)) return null;
     try {
-      return JSON.parse(fs.readFileSync(filePath, { encoding: 'utf-8' })) as Checkpoint;
+      return JSON.parse(fs.readFileSync(filePath, { encoding: 'utf-8' })) as EditSnapshot;
     } catch {
       return null;
     }
   }
 
-  restoreLatest(): Checkpoint | null {
-    const list = this.list();
-    if (list.length === 0) return null;
-    return this.load(list[0].id);
-  }
-
-  applyRestore(checkpoint: Checkpoint, workspace: Workspace): BaseMessage[] {
-    for (const [relPath, content] of Object.entries(checkpoint.files)) {
+  applyRestore(snapshot: EditSnapshot, workspace: Workspace): void {
+    for (const [relPath, content] of Object.entries(snapshot.files)) {
       if (content === '') {
         try {
           const full = workspace.resolve(relPath);
@@ -102,7 +113,6 @@ export class CheckpointStore {
         workspace.writeFile(relPath, content);
       }
     }
-    return deserializeMessages(checkpoint.messages);
   }
 
   private pruneOld(): void {
@@ -111,7 +121,7 @@ export class CheckpointStore {
       .map(f => ({ name: f, mtime: fs.statSync(path.join(this.dir, f)).mtimeMs }))
       .sort((a, b) => b.mtime - a.mtime);
 
-    for (const old of files.slice(MAX_CHECKPOINTS)) {
+    for (const old of files.slice(MAX_SNAPSHOTS)) {
       try {
         fs.unlinkSync(path.join(this.dir, old.name));
       } catch {

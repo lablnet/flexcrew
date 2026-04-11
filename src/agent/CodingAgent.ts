@@ -1,5 +1,6 @@
-import { SystemMessage, BaseMessage, HumanMessage, AIMessage, ToolMessage } from '@langchain/core/messages';
+import { SystemMessage, BaseMessage } from '@langchain/core/messages';
 import { createReactAgent } from '@langchain/langgraph/prebuilt';
+import { StructuredTool } from '@langchain/core/tools';
 import { getSystemPrompt } from '../prompts/index.js';
 import { Workspace } from '../workspace/Workspace.js';
 import { AgentConfig } from '../types/core.js';
@@ -13,7 +14,9 @@ import { loadProjectMemory } from '../tools/memory/index.js';
 import { setParentAgent } from '../tools/subagent/index.js';
 import { HookManager } from './hooks.js';
 import { SessionStore } from '../services/sessionStore.js';
-import { CheckpointStore } from '../services/checkpointStore.js';
+import { EditSnapshotStore } from '../services/editSnapshotStore.js';
+import { FileCheckpointSaver } from '../services/fileCheckpointer.js';
+import { loadSkillPrompt } from '../services/skillLoader.js';
 import { resolveSessionName } from '../services/sessionResolver.js';
 import { deserializeMessages } from '../services/messageSerializer.js';
 import * as path from 'path';
@@ -29,11 +32,12 @@ export class CodingAgent {
   context: ContextManager;
   graph: any;
   private sessionStore: SessionStore;
-  private checkpointStore: CheckpointStore;
+  private editSnapshots: EditSnapshotStore;
+  private checkpointer: FileCheckpointSaver;
   budget: BudgetTracker;
   sessionName: string;
 
-  constructor(config?: AgentConfig, workspace?: Workspace) {
+  constructor(config?: AgentConfig, workspace?: Workspace, extraTools: StructuredTool[] = []) {
     this.config = config || {
       model: 'anthropic:claude-3-5-sonnet-20241022',
       temperature: 0.2,
@@ -49,10 +53,9 @@ export class CodingAgent {
       headless: false,
       theme: 'classic',
     };
-    
+
     this.workspace = workspace || new Workspace(this.config.projectRoot, this.config.respectGitignore);
 
-    // Bind workspace to tools
     configureTools(this.workspace);
     setParentAgent(this);
 
@@ -61,32 +64,36 @@ export class CodingAgent {
 
     this.context = new ContextManager(this.config.contextWindow, this.config.model);
     this.sessionStore = new SessionStore(this.config.projectRoot);
-    this.checkpointStore = new CheckpointStore(this.config.projectRoot);
+    this.editSnapshots = new EditSnapshotStore(this.config.projectRoot);
+    this.checkpointer = new FileCheckpointSaver(this.config.projectRoot);
     this.budget = new BudgetTracker();
     this.sessionName = resolveSessionName(this.config);
 
-    // Build the LangGraph agent
     const systemPrompt = this.buildSystemPrompt();
     this.context.setSystemPrompt(systemPrompt);
 
     const hookManager = new HookManager(this.config.projectRoot);
-    const tools = getAllTools(this.config.allowedTools, this.config.disallowedTools);
+    const tools = [
+      ...getAllTools(this.config.allowedTools, this.config.disallowedTools),
+      ...extraTools,
+    ];
     const wrappedTools = tools.map(originalTool => {
       const wrapped = Object.create(originalTool);
       wrapped.invoke = async (args: any, config: any) => {
         if (EDIT_TOOLS.includes(originalTool.name)) {
           const filePath = args.path || '';
-          this.checkpointStore.capture(
+          const graphCheckpointId = await this.currentGraphCheckpointId();
+          this.editSnapshots.capture(
             `${originalTool.name}: ${filePath}`,
-            this.context.state.messages,
             filePath,
-            this.workspace
+            this.workspace,
+            graphCheckpointId
           );
         }
 
         hookManager.triggerPreTool(originalTool.name, JSON.stringify(args));
         const res = await (originalTool as any).invoke(args, config);
-        
+
         let resStr = '';
         if (res && typeof res === 'object') {
           resStr = JSON.stringify(res);
@@ -94,8 +101,8 @@ export class CodingAgent {
           resStr = String(res);
         }
         hookManager.triggerPostTool(originalTool.name, resStr);
-        
-        if (['write_file', 'edit_file', 'apply_proposed_edit', 'apply_search_replace'].includes(originalTool.name)) {
+
+        if (EDIT_TOOLS.includes(originalTool.name)) {
           hookManager.triggerPostEdit(args.path || '');
         }
         return res;
@@ -104,40 +111,54 @@ export class CodingAgent {
       return wrapped;
     });
 
-    // createReactAgent expects tools + model + messageModifier (prompt equivalent in JS)
     this.graph = createReactAgent({
       llm: this.llm,
       tools: wrappedTools,
       messageModifier: systemPrompt,
+      checkpointer: this.checkpointer,
     });
 
-    // Automatically load memory
     this.loadInitialMemory();
-
-    // Automatically load history
     this.loadHistory();
   }
 
   private buildSystemPrompt(): string {
-    const base = getSystemPrompt();
-    if (this.config.appendSystemPrompt) {
-      return `${base}\n\n${this.config.appendSystemPrompt}`;
+    const parts = [getSystemPrompt()];
+    const skills = loadSkillPrompt(this.config.projectRoot);
+    if (skills) parts.push(skills);
+    if (this.config.appendSystemPrompt) parts.push(this.config.appendSystemPrompt);
+    return parts.join('\n\n');
+  }
+
+  private graphConfig(checkpointId?: string) {
+    return {
+      configurable: {
+        thread_id: this.sessionName,
+        ...(checkpointId ? { checkpoint_id: checkpointId } : {}),
+      },
+    };
+  }
+
+  private async currentGraphCheckpointId(): Promise<string | undefined> {
+    try {
+      const snap = await this.graph.getState(this.graphConfig());
+      return snap.config?.configurable?.checkpoint_id as string | undefined;
+    } catch {
+      return undefined;
     }
-    return base;
   }
 
   private loadInitialMemory(): void {
     const mem = loadProjectMemory(this.workspace);
     if (mem) {
       this.context.state.extraContext = mem;
-      // Search for the memory file and attach it
       for (const name of ['AGENT.md', 'CLAUDE.md', 'AGENTS.md']) {
         const p = this.workspace.resolve(name);
         if (fs.existsSync(p)) {
           try {
             const content = fs.readFileSync(p, { encoding: 'utf-8' });
             this.context.attachFile(name, content.slice(0, 15000));
-          } catch (e) {
+          } catch {
             // ignore
           }
           break;
@@ -179,7 +200,11 @@ export class CodingAgent {
 
     const result = await this.graph.invoke(
       { messages },
-      { recursionLimit, ...runConfig }
+      {
+        recursionLimit,
+        ...this.graphConfig(),
+        ...runConfig,
+      }
     );
 
     const newMessages = result.messages || [];
@@ -224,7 +249,6 @@ export class CodingAgent {
   getRecentToolActivity(limit: number = 5): string[] {
     const out: string[] = [];
     const messages = this.context.state.messages;
-    // Inspect last 10 messages
     const start = Math.max(0, messages.length - 10);
     for (let i = start; i < messages.length; i++) {
       const m = messages[i];
@@ -265,22 +289,74 @@ export class CodingAgent {
     return true;
   }
 
-  listCheckpoints() {
-    return this.checkpointStore.list();
-  }
+  async listCheckpoints() {
+    const graphPoints = await this.checkpointer.listSnapshots(this.sessionName, 20);
+    const filePoints = this.editSnapshots.list();
+    const merged = new Map<string, { id: string; label: string; createdAt: string; fileCount: number }>();
 
-  rewind(checkpointId?: string): string {
-    const checkpoint = checkpointId
-      ? this.checkpointStore.load(checkpointId)
-      : this.checkpointStore.restoreLatest();
-
-    if (!checkpoint) {
-      return 'No checkpoints available. Checkpoints are created before file edits.';
+    for (const cp of graphPoints) {
+      merged.set(cp.id, {
+        id: cp.id,
+        label: cp.label,
+        createdAt: cp.createdAt,
+        fileCount: 0,
+      });
+    }
+    for (const snap of filePoints) {
+      const existing = merged.get(snap.id);
+      if (existing) {
+        existing.fileCount = snap.fileCount;
+        existing.label = snap.label || existing.label;
+      } else {
+        merged.set(snap.id, snap);
+      }
     }
 
-    this.context.state.messages = this.checkpointStore.applyRestore(checkpoint, this.workspace);
+    return [...merged.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  async rewind(checkpointId?: string): Promise<string> {
+    let targetId = checkpointId;
+
+    if (!targetId) {
+      const history = await this.checkpointer.listSnapshots(this.sessionName, 2);
+      if (history.length < 2) {
+        const fileOnly = this.editSnapshots.list()[0];
+        if (!fileOnly) {
+          return 'No checkpoints available. Checkpoints are created during agent steps and before file edits.';
+        }
+        targetId = fileOnly.id;
+      } else {
+        targetId = history[1]?.id;
+      }
+    }
+
+    if (!targetId) {
+      return 'No checkpoints available.';
+    }
+
+    try {
+      const snapshot = await this.graph.getState(this.graphConfig(targetId));
+      if (snapshot?.values?.messages) {
+        this.context.state.messages = snapshot.values.messages;
+        await this.graph.updateState(
+          this.graphConfig(),
+          { messages: snapshot.values.messages }
+        );
+      }
+    } catch {
+      // fall back to session-only restore below
+    }
+
+    const fileSnapshot = this.editSnapshots.load(targetId);
+    if (fileSnapshot) {
+      this.editSnapshots.applyRestore(fileSnapshot, this.workspace);
+    }
+
     this.saveHistory();
-    return `Restored checkpoint [${checkpoint.label}] from ${checkpoint.createdAt}`;
+    const label = fileSnapshot?.label || targetId;
+    const createdAt = fileSnapshot?.createdAt || '';
+    return `Restored LangGraph checkpoint [${label}]${createdAt ? ` from ${createdAt}` : ''}`;
   }
 
   saveHistory(): void {

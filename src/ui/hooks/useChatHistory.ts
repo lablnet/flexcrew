@@ -25,7 +25,7 @@ export function buildBlocksFromAgent(config: AgentConfig, agent: CodingAgent): s
   return blocks;
 }
 
-export function useChatHistory(config: AgentConfig, agent: CodingAgent) {
+export function useChatHistory(config: AgentConfig, agent: CodingAgent | null) {
   const [blocks, setBlocks] = useState<string[]>([]);
   const [history, setHistory] = useState<string[]>([]);
 
@@ -34,10 +34,12 @@ export function useChatHistory(config: AgentConfig, agent: CodingAgent) {
   }, [config.theme]);
 
   const rebuildHistory = useCallback(() => {
+    if (!agent) return;
     setBlocks(buildBlocksFromAgent(config, agent));
   }, [config, agent]);
 
   useEffect(() => {
+    if (!agent) return;
     setBlocks(buildBlocksFromAgent(config, agent));
 
     const inputHistoryPath = path.join(config.projectRoot, '.agentbuild', 'input_history.json');

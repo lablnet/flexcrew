@@ -25,7 +25,6 @@ export async function runPrint(
     }
 
     agent.saveHistory();
-    await mcpHost.shutdown();
   } catch (e: any) {
     if (format === 'json') {
       console.log(JSON.stringify({ error: e.message || String(e) }));
@@ -33,6 +32,8 @@ export async function runPrint(
     }
     console.error(`Error: ${e.message || e}`);
     process.exit(1);
+  } finally {
+    await mcpHost.shutdown();
   }
 
   process.exit(0);

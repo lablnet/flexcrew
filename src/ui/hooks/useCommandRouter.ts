@@ -9,6 +9,8 @@ export interface ConsoleUiApi {
   setProcessing: (proc: boolean, status?: string) => void;
   rebuildHistory?: () => void;
   reloadPlugins?: () => Promise<string>;
+  reloadMcp?: () => Promise<string>;
+  reloadExtensions?: () => Promise<string>;
   setPlanMode: (
     text: string | null,
     onApprove?: () => void,
@@ -30,6 +32,8 @@ export function useCommandRouter(
       args: [],
       rawInput: processedText,
       reloadPlugins: uiApi.reloadPlugins,
+      reloadMcp: uiApi.reloadMcp,
+      reloadExtensions: uiApi.reloadExtensions,
     };
 
     return commandRegistry.handle(processedText, cmdCtx);

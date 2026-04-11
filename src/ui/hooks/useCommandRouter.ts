@@ -17,11 +17,12 @@ export interface ConsoleUiApi {
 }
 
 export function useCommandRouter(
-  agent: CodingAgent,
+  agent: CodingAgent | null,
   commandRegistry: CommandRegistry,
   uiApi: ConsoleUiApi
 ) {
   const handleCommand = useCallback(async (processedText: string): Promise<boolean> => {
+    if (!agent) return false;
     const cmdCtx: CommandContext = {
       agent,
       ui: uiApi,

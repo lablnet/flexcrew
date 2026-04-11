@@ -3,7 +3,7 @@ import { CodingAgent } from '../../agent/CodingAgent.js';
 import { useCommandRouter, ConsoleUiApi } from './useCommandRouter.js';
 
 export function useUserInput(
-  agent: CodingAgent,
+  agent: CodingAgent | null,
   uiApi: ConsoleUiApi,
   appendHistory: (block: string) => void,
   persistInputHistory: (trimmed: string) => void,

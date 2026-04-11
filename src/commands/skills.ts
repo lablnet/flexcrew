@@ -1,32 +1,20 @@
-import * as fs from 'fs';
-import * as path from 'path';
 import { Command } from './base.js';
 import { CommandContext } from '../types/commands.js';
-import { Command as SlashCommand } from './base.js';
+import { listSkills } from '../services/skillLoader.js';
 
 export class SkillsCommand extends Command {
   name = 'skills';
-  help = 'List custom skills in .agentbuild/skills/.';
+  help = 'List markdown skills in .agentbuild/skills/ (injected into the system prompt).';
 
   async execute(ctx: CommandContext): Promise<string> {
-    const skillsDir = path.join(ctx.agent.config.projectRoot, '.agentbuild', 'skills');
-    if (!fs.existsSync(skillsDir)) {
-      return '[dim]No skills yet. Use /skillify <name> to create one.[/dim]';
+    const skills = listSkills(ctx.agent.config.projectRoot);
+    if (skills.length === 0) {
+      return '[dim]No skills yet. Use /skillify <name> to capture a workflow as SKILL.md.[/dim]';
     }
 
-    const files = fs.readdirSync(skillsDir).filter(f => f.endsWith('.js'));
-    if (files.length === 0) {
-      return '[dim]Skills directory exists but is empty.[/dim]';
-    }
-
-    const registered = ctx.ui.commandRegistry.listCommands()
-      .filter((c: SlashCommand) => files.some(f => f.replace('.js', '') === c.name));
-
-    const lines = ['[bold]Skills[/bold]'];
-    for (const f of files) {
-      const name = f.replace('.js', '');
-      const reg = registered.find((c: SlashCommand) => c.name === name);
-      lines.push(`  [yellow]/${name}[/yellow]${reg ? '' : ' [dim](not loaded — restart)[/dim]'}`);
+    const lines = ['[bold]Skills[/bold] (markdown instructions, auto-loaded on startup)'];
+    for (const skill of skills) {
+      lines.push(`  [yellow]${skill.name}[/yellow] — ${skill.description}`);
     }
     return lines.join('\n');
   }

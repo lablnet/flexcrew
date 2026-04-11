@@ -41,7 +41,8 @@ src/
 - Filesystem tools are unified under `src/tools/filesystem/`.
 - Use `text_search` (not the removed `grep` tool) for content search.
 - Adapters live inside their tool folder (e.g. `tools/search/adapters/`), not at the src root.
-- Sessions: `.agentbuild/sessions/`; checkpoints: `.agentbuild/checkpoints/`; permissions: `.agentbuild/permissions.json`.
+- Sessions: `.agentbuild/sessions/`; LangGraph checkpoints: `.agentbuild/langgraph/`; edit snapshots: `.agentbuild/checkpoints/`; permissions: `.agentbuild/permissions.json`.
+- Skills: markdown in `.agentbuild/skills/*/SKILL.md` (system prompt). Plugins: `.agentbuild/plugins/` (commands + tools via `PluginManager`).
 - Slash commands include `/compact`, `/resume`, `/init`, `/rewind`, `/permissions`.
 - CLI: `-p/--print`, `-c/--continue`, `-r/--resume <name>`, `-n/--name`, `--output-format json`.
 

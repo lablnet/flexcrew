@@ -1,23 +1,30 @@
-import * as fs from 'fs';
-import * as path from 'path';
 import { Command } from './base.js';
 import { CommandContext } from '../types/commands.js';
+import { PluginManager } from '../plugins/PluginManager.js';
 
 export class PluginsCommand extends Command {
   name = 'plugins';
-  help = 'List plugins in .agentbuild/plugins/.';
+  help = 'List plugins in .agentbuild/plugins/ (commands + tools).';
 
   async execute(ctx: CommandContext): Promise<string> {
-    const pluginsDir = path.join(ctx.agent.config.projectRoot, '.agentbuild', 'plugins');
-    if (!fs.existsSync(pluginsDir)) {
-      return '[dim]No plugins directory. Add .js plugins to .agentbuild/plugins/[/dim]';
+    const manager = new PluginManager(ctx.agent.config.projectRoot);
+    await manager.loadAll(ctx.agent.workspace);
+    const plugins = manager.loaded;
+
+    if (plugins.length === 0) {
+      return '[dim]No plugins loaded. Add .agentbuild/plugins/<name>/index.js[/dim]';
     }
 
-    const files = fs.readdirSync(pluginsDir).filter(f => f.endsWith('.js'));
-    if (files.length === 0) {
-      return '[dim]Plugins directory exists but is empty.[/dim]';
+    const lines = ['[bold]Plugins[/bold]'];
+    for (const plugin of plugins) {
+      const cmdNames = plugin.commands.map(c => `/${c.name}`).join(', ') || '—';
+      const toolNames = plugin.tools.map(t => t.name).join(', ') || '—';
+      lines.push(
+        `  [yellow]${plugin.manifest.name}[/yellow] — ${plugin.manifest.description || 'no description'}`
+      );
+      lines.push(`    commands: ${cmdNames}`);
+      lines.push(`    tools: ${toolNames}`);
     }
-
-    return `[bold]Plugins[/bold]\n${files.map(f => `  • ${f}`).join('\n')}`;
+    return lines.join('\n');
   }
 }

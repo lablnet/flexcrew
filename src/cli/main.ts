@@ -48,6 +48,62 @@ function collectPluginDir(value: string, previous: string[]): string[] {
   return previous.concat([value]);
 }
 
+async function runAgent(options: Record<string, any>, queryArgs: string[]): Promise<void> {
+  if (options.version) {
+    console.log('agentbuild 0.1.0');
+    process.exit(0);
+  }
+
+  let projectRoot = options.project || process.cwd();
+
+  if (options.worktree) {
+    try {
+      projectRoot = ensureWorktree(projectRoot, options.worktree);
+      if (options.verbose) {
+        console.error(`Using worktree: ${projectRoot}`);
+      }
+    } catch (e: any) {
+      console.error(`Worktree error: ${e.message || e}`);
+      process.exit(1);
+    }
+  }
+
+  const config = ConfigManager.loadFromEnv(projectRoot);
+  applyCliOverrides(config, options);
+
+  config.sessionName = resolveSessionName(config, {
+    continueLast: options.continue,
+    resumeName: options.resume,
+  });
+  if (options.name) config.sessionName = options.name;
+
+  const printMode = options.print === true;
+  if (printMode || options.headless) config.headless = true;
+
+  let query = queryArgs.length > 0 ? queryArgs.join(' ') : '';
+  if (!query) {
+    const stdin = await readStdinIfAvailable();
+    if (stdin) query = stdin;
+  }
+
+  if (printMode) {
+    if (!query) {
+      console.error('Error: --print requires a query or piped stdin.');
+      process.exit(1);
+    }
+    const format = (options.outputFormat === 'json' ? 'json' : 'text') as OutputFormat;
+    await runPrint(config, query, format);
+    return;
+  }
+
+  if (config.headless || !process.stdout.isTTY) {
+    await runHeadless(config, query || undefined);
+    return;
+  }
+
+  runTui(config);
+}
+
 export function main(): void {
   const program = new CommanderCommand();
 
@@ -76,7 +132,10 @@ export function main(): void {
     .option('--output-format <format>', 'text or json (with --print)', 'text')
     .option('--yes -y', 'Auto-approve all actions')
     .argument('[query...]', 'Initial query')
-    .option('--version', 'Print version');
+    .option('--version', 'Print version')
+    .action(async (query: string[]) => {
+      await runAgent(program.opts(), query);
+    });
 
   program
     .command('doctor')
@@ -119,72 +178,4 @@ export function main(): void {
     });
 
   program.parse(process.argv);
-  const options = program.opts();
-  const args = program.args;
-
-  if (options.version) {
-    console.log('agentbuild 0.1.0');
-    process.exit(0);
-  }
-
-  // Subcommands handled above; if we get here, run the agent
-  if (
-    process.argv[2] === 'doctor' ||
-    process.argv[2] === 'auth' ||
-    process.argv[2] === 'update' ||
-    process.argv[2] === 'mcp'
-  ) {
-    return;
-  }
-
-  let projectRoot = options.project || process.cwd();
-
-  if (options.worktree) {
-    try {
-      projectRoot = ensureWorktree(projectRoot, options.worktree);
-      if (options.verbose) {
-        console.error(`Using worktree: ${projectRoot}`);
-      }
-    } catch (e: any) {
-      console.error(`Worktree error: ${e.message || e}`);
-      process.exit(1);
-    }
-  }
-
-  const config = ConfigManager.loadFromEnv(projectRoot);
-  applyCliOverrides(config, options);
-
-  config.sessionName = resolveSessionName(config, {
-    continueLast: options.continue,
-    resumeName: options.resume,
-  });
-  if (options.name) config.sessionName = options.name;
-
-  const printMode = options.print === true;
-  if (printMode || options.headless) config.headless = true;
-
-  void (async () => {
-    let query = args.length > 0 ? args.join(' ') : '';
-    if (!query) {
-      const stdin = await readStdinIfAvailable();
-      if (stdin) query = stdin;
-    }
-
-    if (printMode) {
-      if (!query) {
-        console.error('Error: --print requires a query or piped stdin.');
-        process.exit(1);
-      }
-      const format = (options.outputFormat === 'json' ? 'json' : 'text') as OutputFormat;
-      await runPrint(config, query, format);
-      return;
-    }
-
-    if (config.headless || !process.stdout.isTTY) {
-      await runHeadless(config, query || undefined);
-      return;
-    }
-
-    runTui(config);
-  })();
 }

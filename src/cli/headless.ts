@@ -1,6 +1,6 @@
 import readline from 'readline';
 import { AgentConfig } from '../types/core.js';
-import { bootstrapAgent } from '../services/agentBootstrap.js';
+import { bootstrapAgent } from '../services/bootstrap/agentBootstrap.js';
 
 export async function runHeadless(config: AgentConfig, initialQuery?: string): Promise<void> {
   config.headless = true;

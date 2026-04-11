@@ -1,8 +1,7 @@
 import { StructuredTool } from '@langchain/core/tools';
-import { McpConnection, McpConnectionInfo } from './mcpClient.js';
-import { listMcpServers } from './mcpStore.js';
-import { createMcpLangChainTools } from '../tools/mcp/mcpToolFactory.js';
-import { MCPServerConfig } from '../types/mcp.js';
+import { McpConnection, McpConnectionInfo } from './client.js';
+import { listMcpServers } from './store.js';
+import { createMcpLangChainTools } from '../../tools/mcp/mcpToolFactory.js';
 
 export class McpManager {
   private projectRoot: string;

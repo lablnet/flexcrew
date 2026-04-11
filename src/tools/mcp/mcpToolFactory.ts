@@ -1,7 +1,7 @@
 import { StructuredTool } from '@langchain/core/tools';
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
-import { McpConnection } from '../../services/mcpClient.js';
+import { McpConnection } from '../../services/mcp/client.js';
 import { jsonSchemaToZod } from './jsonSchemaToZod.js';
 
 export function sanitizeMcpToolName(serverName: string, toolName: string): string {

@@ -4,7 +4,7 @@ import {
   getMcpServer,
   listMcpServers,
   removeMcpServer,
-} from '../services/mcpStore.js';
+} from '../services/mcp/store.js';
 import { getMcpTransport, MCPHttpConfig, MCPStdioConfig } from '../types/mcp.js';
 
 function parseEnvPairs(values: string[]): Record<string, string> {

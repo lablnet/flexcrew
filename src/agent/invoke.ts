@@ -1,0 +1,135 @@
+import { SystemMessage } from '@langchain/core/messages';
+import { isRunAborted } from '../services/interrupt.js';
+import { estimateTokens } from '../utils/tokens.js';
+import { AgentRuntime } from './types.js';
+import { graphConfig } from './graph/config.js';
+
+/**
+ * Invoke the agent with the given input.
+ *
+ * @param agent Agent runtime state
+ * @param userInput Input to the agent
+ * @param attachedContext Optional attached context
+ * @param maxToolCalls Optional maximum number of tool calls
+ * @param runConfig Optional run configuration
+ * 
+ * @since 0.1.0
+ * @author Muhammad Umer Farooq<umer@lablnet.com> 
+ * @returns Invocation result
+ */
+export async function invokeAgent(
+  agent: AgentRuntime,
+  userInput: string,
+  attachedContext?: string,
+  maxToolCalls?: number,
+  runConfig?: any
+): Promise<any> {
+  // Check if budget is over limit
+  if (agent.config.maxBudgetUsd && agent.budget.isOverBudget(agent.config.maxBudgetUsd)) {
+    throw new Error(`Budget limit reached: ${agent.budget.summary()}`);
+  }
+
+  // Check if run is aborted
+  const signal = runConfig?.signal as AbortSignal | undefined;
+  if (isRunAborted(signal)) {
+    throw new Error('Interrupted');
+  }
+
+  // Build messages
+  const messages: any[] = [];
+  let contextBlock = agent.context.getContextForPrompt();
+  if (attachedContext) {
+    // Append attached context to context block
+    contextBlock = (contextBlock + '\n\n' + attachedContext).trim();
+  }
+
+  // Add context block to messages if provided
+  if (contextBlock) {
+    messages.push(new SystemMessage({ content: `Current project context:\n${contextBlock}` }));
+  }
+
+  // Add previous messages to messages
+  messages.push(...agent.context.state.messages);
+  // Add user input to messages
+  messages.push({ role: 'user', content: userInput });
+
+  // Set recursion limit
+  const limit = maxToolCalls ?? agent.config.maxTurns ?? 25;
+  const recursionLimit = limit + 10;
+
+  // Invoke the graph
+  const result = await agent.graph.invoke(
+    { messages },
+    {
+      recursionLimit,
+      ...graphConfig(agent),
+      ...runConfig,
+    }
+  );
+
+  const newMessages = result.messages || [];
+  agent.context.state.messages = newMessages;
+
+  // Estimate tokens usage for this run
+  const inputEst = estimateTokens(userInput, agent.config.model);
+  const outputEst = estimateTokens(getLastAiContent(agent), agent.config.model);
+  agent.budget.addEstimate(inputEst, outputEst, agent.config.model);
+
+  return result;
+}
+
+/**
+ * Get last AI content.
+ *
+ * @param agent Agent runtime state
+ * 
+ * @since 0.1.0
+ * @author Muhammad Umer Farooq<umer@lablnet.com>
+ * @returns Last AI content
+ */
+export function getLastAiContent(agent: AgentRuntime): string {
+  const messages = agent.context.state.messages;
+  // Loop backwards to find the last AI content
+  for (let i = messages.length - 1; i >= 0; i--) {
+    const m = messages[i];
+    if (m.getType() === 'ai') {
+      const content = m.content;
+      if (Array.isArray(content)) {
+        return content.map((c) => (typeof c === 'string' ? c : JSON.stringify(c))).join('\n');
+      }
+      return typeof content === 'string' ? content : JSON.stringify(content);
+    }
+  }
+  return '';
+}
+
+/**
+ * Get recent tool activity.
+ *
+ * @param agent Agent runtime state
+ * @param limit Number of recent tool activities to get
+ *
+ * @since 0.1.0
+ * @author Muhammad Umer Farooq<umer@lablnet.com>
+ * @returns Array of recent tool activities
+ */
+export function getRecentToolActivity(agent: AgentRuntime, limit: number = 5): string[] {
+  // Initialize output array
+  const out: string[] = [];
+  // Get last 10 messages
+  const messages = agent.context.state.messages;
+  const start = Math.max(0, messages.length - 10);
+  // Loop backwards to find the last tool activity
+  for (let i = start; i < messages.length; i++) {
+    const m = messages[i];
+    if (m.getType() === 'tool') {
+      const name = (m as any).name || 'tool';
+      let content = String(m.content);
+      if (content.length > 2000) {
+        content = content.slice(0, 2000) + '\n... [truncated]';
+      }
+      out.push(`${name}: ${content}`);
+    }
+  }
+  return out.slice(-limit);
+}

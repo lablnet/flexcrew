@@ -1,0 +1,26 @@
+import { getSystemPrompt } from '../../prompts/index.js';
+import { loadSkillPrompt } from '../../services/skillLoader.js';
+import { AgentRuntime } from '../types.js';
+
+/**
+ * Build system prompt for the agent.
+ *
+ * @param agent Agent runtime state
+ * 
+ * @since 0.1.0
+ * @author Muhammad Umer Farooq<umer@lablnet.com>
+ * @returns Chat model
+ */
+export function buildSystemPrompt(agent: AgentRuntime): string {
+  // Get base system prompt
+  const parts = [getSystemPrompt()];
+  // Load skills
+  const skills = loadSkillPrompt(agent.config.projectRoot);
+  if (skills) parts.push(skills);
+  // Load plugin skills (hot-reloaded via /reload-plugins)
+  if (agent.pluginSkillPrompt) parts.push(agent.pluginSkillPrompt);
+  // Append custom system prompt if provided
+  if (agent.config.appendSystemPrompt) parts.push(agent.config.appendSystemPrompt);
+  // Join all parts
+  return parts.join('\n\n');
+}

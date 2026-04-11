@@ -1,62 +1,67 @@
-import React, { useState, useEffect } from 'react';
-import { Box, Text, useInput } from 'ink';
-
+import React, { useEffect, useMemo } from 'react';
+import { Box, Text, useStdout } from 'ink';
 import { HistoryPaneProps } from '../../types/ui.js';
+import { flattenBlocksToRows } from '../utils/terminalText.js';
+import { useHistoryScroll } from '../hooks/useHistoryScroll.js';
+
+/** Rows used by status bar, divider, input, help, and padding outside the history viewport. */
+export const HISTORY_CHROME_ROWS = 7;
 
 export const HistoryPane: React.FC<HistoryPaneProps> = ({ blocks }) => {
-  const [rows, setRows] = useState(process.stdout.rows || 24);
-  const [scrollOffset, setScrollOffset] = useState(0);
+  const { stdout } = useStdout();
+  const rows = stdout?.rows || process.stdout.rows || 24;
+  const columns = stdout?.columns || process.stdout.columns || 80;
+  const contentWidth = Math.max(20, columns - 2);
 
-  useEffect(() => {
-    const handleResize = () => {
-      setRows(process.stdout.rows || 24);
-    };
-    process.stdout.on('resize', handleResize);
-    return () => {
-      process.stdout.off('resize', handleResize);
-    };
-  }, []);
+  const viewportHeight = Math.max(3, rows - HISTORY_CHROME_ROWS);
 
-  // Split all blocks into single lines
-  const allLines: string[] = [];
-  for (const block of blocks) {
-    // split block by newline
-    const lines = block.split(/\r?\n/);
-    allLines.push(...lines);
-  }
+  const allLines = useMemo(
+    () => flattenBlocksToRows(blocks, contentWidth),
+    [blocks, contentWidth]
+  );
 
-  // Calculate viewport height (StatusBar: 1, Divider: 1, Input: 1, Help: 1, safety margins)
-  const maxLines = Math.max(5, rows - (scrollOffset > 0 ? 6 : 5));
-
-  // Reset scrollOffset when new blocks are added (we received new output, scroll to bottom)
-  useEffect(() => {
-    setScrollOffset(0);
-  }, [blocks.length]);
-
-  // Handle keyboard inputs for scrolling
-  useInput((input, key) => {
-    const maxScroll = Math.max(0, allLines.length - maxLines);
-    if (key.pageUp || (key.ctrl && key.upArrow)) {
-      setScrollOffset(prev => Math.min(maxScroll, prev + 5));
-    } else if (key.pageDown || (key.ctrl && key.downArrow)) {
-      setScrollOffset(prev => Math.max(0, prev - 5));
-    }
+  const { clampedOffset, maxScroll, markContentVersion } = useHistoryScroll({
+    lineCount: allLines.length,
+    viewportHeight,
   });
 
-  const startIdx = allLines.length - maxLines - scrollOffset;
-  const visibleLines = allLines.slice(Math.max(0, startIdx), Math.max(0, startIdx + maxLines));
+  useEffect(() => {
+    markContentVersion(blocks.map((b) => b.length).join(':'));
+  }, [blocks, markContentVersion]);
+
+  const showTopBanner = clampedOffset > 0;
+  const showBottomHint = maxScroll > 0 && clampedOffset === 0;
+  const contentHeight = viewportHeight - (showTopBanner ? 1 : 0) - (showBottomHint ? 1 : 0);
+
+  const startIdx = Math.max(0, allLines.length - contentHeight - clampedOffset);
+  const visibleLines = allLines.slice(startIdx, startIdx + contentHeight);
+  const paddedLines =
+    visibleLines.length < contentHeight
+      ? [...Array(contentHeight - visibleLines.length).fill(''), ...visibleLines]
+      : visibleLines;
 
   return (
-    <Box flexDirection="column" flexGrow={1} width="100%">
-      {visibleLines.map((line, idx) => (
-        <Box key={idx} height={1}>
-          {parseMarkup(line)}
+    <Box flexDirection="column" height={viewportHeight} width="100%" overflow="hidden">
+      {showTopBanner && (
+        <Box height={1} backgroundColor="#2d2d00" paddingX={1} overflow="hidden">
+          <Text color="yellow" bold wrap="truncate">
+            ▲ {clampedOffset} above — wheel / PgDn / ] / Ctrl+↓ for bottom
+          </Text>
         </Box>
-      ))}
-      {scrollOffset > 0 && (
-        <Box height={1} backgroundColor="#2d2d00" paddingX={1}>
-          <Text color="yellow" bold>
-            ▲ Scrolled up ({scrollOffset} lines) — use PageDown or Ctrl+Down to return to bottom
+      )}
+
+      <Box flexDirection="column" height={contentHeight} overflow="hidden">
+        {paddedLines.map((line, idx) => (
+          <Box key={`${startIdx}-${idx}`} height={1} overflow="hidden">
+            {line ? parseMarkup(line) : <Text> </Text>}
+          </Box>
+        ))}
+      </Box>
+
+      {showBottomHint && (
+        <Box height={1} paddingX={1} overflow="hidden">
+          <Text dimColor wrap="truncate">
+            ↑ {maxScroll} more lines — wheel / ↑↓ / PgUp [ scroll up
           </Text>
         </Box>
       )}
@@ -64,20 +69,17 @@ export const HistoryPane: React.FC<HistoryPaneProps> = ({ blocks }) => {
   );
 };
 
-// Simple markup parser to support tags like [bold], [cyan], [red], [green], [yellow], [magenta], [blue], [dim]
 function parseMarkup(text: string): React.ReactNode {
   const tokenRegex = /(\[\/?(?:bold|cyan|red|green|yellow|magenta|blue|dim|inverse)\])/g;
   const parts = text.split(tokenRegex);
-  
+
   if (parts.length === 1) {
-    return <Text>{text}</Text>;
+    return <Text wrap="truncate">{text}</Text>;
   }
 
   const elements: React.ReactNode[] = [];
-  
-  // Style flags
   let bold = false;
-  let color: string | undefined = undefined;
+  let color: string | undefined;
   let dim = false;
   let inverse = false;
 
@@ -109,13 +111,7 @@ function parseMarkup(text: string): React.ReactNode {
       }
     } else if (part) {
       elements.push(
-        <Text
-          key={i}
-          bold={bold}
-          dimColor={dim}
-          inverse={inverse}
-          color={color}
-        >
+        <Text key={i} bold={bold} dimColor={dim} inverse={inverse} color={color} wrap="truncate">
           {part}
         </Text>
       );

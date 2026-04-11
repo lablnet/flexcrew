@@ -4,4 +4,6 @@ export interface CommandContext {
   args: string[];
   rawInput: string;
   reloadPlugins?: () => Promise<string>;
+  reloadMcp?: () => Promise<string>;
+  reloadExtensions?: () => Promise<string>;
 }

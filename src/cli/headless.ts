@@ -1,13 +1,10 @@
 import readline from 'readline';
-import { CodingAgent } from '../agent/CodingAgent.js';
-import { PluginHost } from '../plugins/PluginHost.js';
 import { AgentConfig } from '../types/core.js';
+import { bootstrapAgent } from '../services/agentBootstrap.js';
 
 export async function runHeadless(config: AgentConfig, initialQuery?: string): Promise<void> {
   config.headless = true;
-  const host = new PluginHost(config.projectRoot, config.pluginDirs || []);
-  const agent = new CodingAgent(config);
-  await host.initialLoad(agent);
+  const { agent, mcpHost } = await bootstrapAgent(config);
 
   const executeQuery = async (query: string) => {
     console.log(`› ${query}`);
@@ -33,6 +30,7 @@ export async function runHeadless(config: AgentConfig, initialQuery?: string): P
 
   if (initialQuery) {
     await executeQuery(initialQuery);
+    await mcpHost.shutdown();
     process.exit(0);
   }
 
@@ -57,6 +55,7 @@ export async function runHeadless(config: AgentConfig, initialQuery?: string): P
   });
 
   rl.on('close', () => {
+    void mcpHost.shutdown();
     console.log('\nSession ended.');
     process.exit(0);
   });

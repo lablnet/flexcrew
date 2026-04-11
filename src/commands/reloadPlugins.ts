@@ -4,12 +4,14 @@ import { CommandContext } from '../types/commands.js';
 export class ReloadPluginsCommand extends Command {
   name = 'reload-plugins';
   aliases = ['reload'];
-  help = 'Reload plugins from disk without restarting (picks up new/changed .agentbuild/plugins and --plugin-dir).';
+  help =
+    'Reload plugins and MCP servers from disk without restarting ' +
+    '(picks up .agentbuild/plugins, --plugin-dir, and .agentbuild/mcp.json).';
 
   async execute(ctx: CommandContext): Promise<string> {
-    if (!ctx.reloadPlugins) {
-      return '[red]Plugin reload is only available in the TUI session.[/red]';
+    if (!ctx.reloadExtensions) {
+      return '[red]Extension reload is only available in the TUI session.[/red]';
     }
-    return ctx.reloadPlugins();
+    return ctx.reloadExtensions();
   }
 }

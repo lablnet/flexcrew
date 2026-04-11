@@ -144,5 +144,3 @@ vite.config.ts.timestamp-*
 
 # AgentBuild specific
 .agentbuild/
-
-example/

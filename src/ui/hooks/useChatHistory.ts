@@ -33,6 +33,24 @@ export function useChatHistory(config: AgentConfig, agent: CodingAgent | null) {
     setBlocks(prev => [...prev, applyThemeMarkup(block.trimEnd(), config.theme)]);
   }, [config.theme]);
 
+  const updateLastHistoryBlock = useCallback((block: string) => {
+    setBlocks(prev => {
+      if (prev.length === 0) return [applyThemeMarkup(block.trimEnd(), config.theme)];
+      return [...prev.slice(0, -1), applyThemeMarkup(block.trimEnd(), config.theme)];
+    });
+  }, [config.theme]);
+
+  const collapseOldDiffBlocks = useCallback(() => {
+    setBlocks(prev => prev.map(block => {
+      if (block.includes('◆ [bold]') && block.includes('▼')) {
+        const lines = block.split('\n');
+        const headerLine = lines.find(l => l.includes('◆ [bold]')) || '';
+        return `\n${headerLine} [dim](collapsed)[/dim]\n`;
+      }
+      return block;
+    }));
+  }, []);
+
   const rebuildHistory = useCallback(() => {
     if (!agent) return;
     setBlocks(buildBlocksFromAgent(config, agent));
@@ -72,5 +90,5 @@ export function useChatHistory(config: AgentConfig, agent: CodingAgent | null) {
     }
   }, [history, config.projectRoot]);
 
-  return { blocks, history, appendHistory, persistInputHistory, rebuildHistory };
+  return { blocks, history, appendHistory, updateLastHistoryBlock, collapseOldDiffBlocks, persistInputHistory, rebuildHistory };
 }

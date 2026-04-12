@@ -32,7 +32,7 @@ function approvalTypeLabel(type: string): string {
 
 export const App: React.FC<AppProps> = ({ config }) => {
   const { agent, commandRegistry, ready, reloadExtensions, reloadMcp } = useAgentBootstrap(config);
-  const { blocks, history, appendHistory, persistInputHistory, rebuildHistory } = useChatHistory(config, agent);
+  const { blocks, history, appendHistory, updateLastHistoryBlock, collapseOldDiffBlocks, persistInputHistory, rebuildHistory } = useChatHistory(config, agent);
   const { processing, processingStatus, updateProcessing, setProcessingStatus } = useProcessing();
   const { pendingApproval, handleApprovalConfirm } = useApprovalFlow(config, appendHistory);
 
@@ -55,10 +55,11 @@ export const App: React.FC<AppProps> = ({ config }) => {
     rebuildHistory,
     reloadExtensions,
     reloadMcp,
-    setPlanMode
-  }), [appendHistory, commandRegistry, updateProcessing, rebuildHistory, reloadExtensions, reloadMcp, setPlanMode]);
+    setPlanMode,
+    collapseOldDiffBlocks
+  }), [appendHistory, commandRegistry, updateProcessing, rebuildHistory, reloadExtensions, reloadMcp, setPlanMode, collapseOldDiffBlocks]);
 
-  const { attachMentions, runAgentTurn, interruptAgent } = useAgentTurn(agent, appendHistory, updateProcessing, setProcessingStatus);
+  const { attachMentions, runAgentTurn, interruptAgent } = useAgentTurn(agent, appendHistory, updateLastHistoryBlock, updateProcessing, setProcessingStatus);
   const { handleUserInput, handleShortcut } = useUserInput(
     agent,
     uiApi,

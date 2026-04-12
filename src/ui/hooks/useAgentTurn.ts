@@ -3,9 +3,31 @@ import { CodingAgent } from '../../agent/CodingAgent.js';
 import { formatNiceFileChange } from '../utils/formatFileChange.js';
 import { abortRun, createRunSignal, clearRunSignal, isRunAborted } from '../../services/interrupt.js';
 
+function extractTextMessageContent(content: any): string {
+  if (typeof content === 'string') {
+    return content.trim();
+  }
+  if (Array.isArray(content)) {
+    return content
+      .map(part => {
+        if (part && typeof part === 'object') {
+          if (part.type === 'text' && typeof part.text === 'string') {
+            return part.text;
+          }
+        }
+        return '';
+      })
+      .filter(Boolean)
+      .join('\n')
+      .trim();
+  }
+  return '';
+}
+
 export function useAgentTurn(
   agent: CodingAgent | null,
   appendHistory: (block: string) => void,
+  updateLastHistoryBlock: (block: string) => void,
   updateProcessing: (proc: boolean, status?: string) => void,
   setProcessingStatus: (status: string) => void
 ) {
@@ -32,18 +54,51 @@ export function useAgentTurn(
     if (!agent) return;
     updateProcessing(true, 'thinking...');
     const signal = createRunSignal();
+    const startIndex = agent.context.state.messages.length;
 
     try {
+      let streamingHistoryIdx = -1;
+      let streamedText = '';
+
       const callbacks = [
         {
           handleLLMStart() {
             setProcessingStatus('thinking...');
+            streamedText = '';
+            streamingHistoryIdx = -1;
           },
-          handleLLMEnd() {
+          handleLLMNewToken(token: string) {
+            streamedText += token;
+            const textToAppend = `[dim]${streamedText}[/dim]`;
+            if (streamingHistoryIdx === -1) {
+              appendHistory(textToAppend);
+              streamingHistoryIdx = 1; // set it so we replace/refresh later
+            } else {
+              updateLastHistoryBlock(textToAppend);
+            }
+          },
+          handleLLMEnd(output: any) {
             setProcessingStatus('Agent is working on your request...');
+            if (streamedText) {
+              updateLastHistoryBlock(streamedText);
+              streamedText = '';
+              streamingHistoryIdx = -1;
+            } else {
+              const message = output.generations?.[0]?.[0]?.message;
+              if (message) {
+                const text = extractTextMessageContent(message.content);
+                if (text) {
+                  appendHistory(text);
+                }
+              }
+            }
           },
           handleToolStart(tool: any, input: string) {
             setProcessingStatus(`running tool: ${tool.name || 'tool'}...`);
+            // When tool starts, finalize the streamed text and reset streaming tracker
+            streamingHistoryIdx = -1;
+            streamedText = '';
+            
             let formattedInput = '';
             if (input) {
               try {
@@ -67,20 +122,17 @@ export function useAgentTurn(
 
       await agent.invoke(processedText, undefined, undefined, { callbacks, signal });
 
-      const assistant = agent.getLastAiContent();
-      const toolLogs = agent.getRecentToolActivity();
+      const newMessages = agent.context.state.messages.slice(startIndex);
       const toAppend: string[] = [];
 
-      if (assistant) {
-        toAppend.push(`\n${assistant}\n`);
-      }
-
-      for (const line of toolLogs) {
-        const triggers = ['Edited', 'Wrote', 'edit_file', 'apply_search_replace', 'write_file', 'diff'];
-        if (triggers.some(t => line.includes(t))) {
-          const colonIndex = line.indexOf(':');
-          const content = colonIndex !== -1 ? line.substring(colonIndex + 1) : line;
-          toAppend.push(formatNiceFileChange(content));
+      for (const m of newMessages) {
+        if (m.getType() === 'tool') {
+          const name = (m as any).name || 'tool';
+          const content = String(m.content);
+          const triggers = ['Edited', 'Wrote', 'edit_file', 'apply_search_replace', 'write_file', 'diff'];
+          if (triggers.some(t => content.includes(t) || name.includes(t))) {
+            toAppend.push(formatNiceFileChange(content));
+          }
         }
       }
 

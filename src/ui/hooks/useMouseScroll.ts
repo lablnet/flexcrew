@@ -1,15 +1,10 @@
-import { EventEmitter } from 'node:events';
 import { useEffect, useEffectEvent } from 'react';
-import { useStdin, useStdout } from 'ink';
+import { useStdout } from 'ink';
 import {
   disableMouseTracking,
   enableMouseTracking,
-  parseMouseWheelDirection,
+  parseMouseWheelDelta,
 } from '../utils/mouseScroll.js';
-
-interface InkStdinContext {
-  internal_eventEmitter: EventEmitter;
-}
 
 interface UseMouseScrollOptions {
   isActive?: boolean;
@@ -26,24 +21,25 @@ export function useMouseScroll({
   linesPerTick = 3,
   onScroll,
 }: UseMouseScrollOptions): void {
-  const { internal_eventEmitter } = useStdin() as unknown as InkStdinContext;
   const { stdout } = useStdout();
 
-  const handleWheel = useEffectEvent((data: string) => {
-    const direction = parseMouseWheelDirection(data);
-    if (!direction) return;
-    onScroll(direction === 'up' ? linesPerTick : -linesPerTick);
+  const handleRawData = useEffectEvent((buf: Buffer) => {
+    const data = buf.toString();
+    const delta = parseMouseWheelDelta(data, linesPerTick);
+    if (delta !== 0) {
+      onScroll(delta);
+    }
   });
 
   useEffect(() => {
     if (!isActive || !stdout?.isTTY) return;
 
     enableMouseTracking(stdout);
-    internal_eventEmitter.prependListener('input', handleWheel);
+    process.stdin.on('data', handleRawData);
 
     return () => {
-      internal_eventEmitter.removeListener('input', handleWheel);
+      process.stdin.off('data', handleRawData);
       disableMouseTracking(stdout);
     };
-  }, [isActive, internal_eventEmitter, stdout, handleWheel]);
+  }, [isActive, stdout, handleRawData]);
 }

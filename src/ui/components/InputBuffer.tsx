@@ -48,7 +48,12 @@ export const InputBuffer: React.FC<InputBufferProps> = ({
     if (isDisabled) return;
 
     // Ignore mouse sequences
-    if (input.startsWith('\x1b[<') || input.startsWith('\x1b[M')) {
+    if (
+      input.startsWith('\x1b[<') ||
+      input.startsWith('\x1b[M') ||
+      input.startsWith('[<') ||
+      input.startsWith('[M')
+    ) {
       return;
     }
 

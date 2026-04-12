@@ -9,30 +9,42 @@ export const ENABLE_MOUSE_TRACKING = '\x1b[?1000h\x1b[?1006h';
 /** Disable mouse reporting. */
 export const DISABLE_MOUSE_TRACKING = '\x1b[?1006l\x1b[?1000l';
 
-const SGR_MOUSE_RE = /^\x1b\[<(\d+);(\d+);(\d+)([mM])$/;
+const SGR_MOUSE_RE = /^(?:\x1b)?\[<(\d+);(\d+);(\d+)([mM])$/;
 
 /**
  * Parse terminal mouse-wheel events.
  * Supports SGR mode (`ESC [<64;x;yM`) and legacy `ESC [M` encoding.
  */
-export function parseMouseWheelDirection(data: string): 'up' | 'down' | null {
-  const sgr = data.match(SGR_MOUSE_RE);
-  if (sgr) {
-    const button = Number(sgr[1]);
-    // Ignore clicks/drags — only wheel (64/65, 96/97 hi-res).
-    if (button === 64 || button === 96) return 'up';
-    if (button === 65 || button === 97) return 'down';
-    return null;
+export function parseMouseWheelDelta(data: string, linesPerTick: number = 3): number {
+  let totalDelta = 0;
+  
+  // SGR mode regex (global match)
+  const sgrRegex = /\x1b\[<(\d+);(?:\d+);(?:\d+)([mM])/g;
+  let match;
+  while ((match = sgrRegex.exec(data)) !== null) {
+    const button = Number(match[1]);
+    if (button === 64 || button === 96) {
+      totalDelta += linesPerTick;
+    } else if (button === 65 || button === 97) {
+      totalDelta -= linesPerTick;
+    }
   }
-
-  // Legacy: ESC [ M followed by 3 bytes (button+32, x+32, y+32)
-  if (data.length === 6 && data.startsWith('\x1b[M')) {
-    const button = data.charCodeAt(3) - 32;
-    if (button === 4) return 'up';
-    if (button === 5) return 'down';
+  
+  // Legacy mode check (can be multiple legacy sequences)
+  let index = 0;
+  while ((index = data.indexOf('\x1b[M', index)) !== -1) {
+    if (index + 6 <= data.length) {
+      const button = data.charCodeAt(index + 3) - 32;
+      if (button === 4) {
+        totalDelta += linesPerTick;
+      } else if (button === 5) {
+        totalDelta -= linesPerTick;
+      }
+    }
+    index += 6;
   }
-
-  return null;
+  
+  return totalDelta;
 }
 
 export function enableMouseTracking(stdout: NodeJS.WriteStream): void {

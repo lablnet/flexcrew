@@ -9,6 +9,7 @@ import {
   listMcpServers,
   loadMcpConfig,
   removeMcpServer,
+  upsertMcpServer,
 } from '../../../src/services/mcp/store.js';
 
 describe('mcpStore', () => {
@@ -57,5 +58,31 @@ describe('mcpStore', () => {
     });
 
     expect(() => addMcpServer(root, 'notion', { command: 'echo' })).toThrow(/already exists/);
+  });
+
+  it('upserts existing servers and normalizes legacy configs', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agentbuild-mcp-upsert-'));
+
+    addMcpServer(root, 'remote', { url: 'https://old.example/mcp' });
+    upsertMcpServer(root, 'remote', {
+      transport: 'sse',
+      url: 'https://new.example/sse',
+    });
+
+    const remote = getMcpServer(root, 'remote');
+    expect(remote).toMatchObject({
+      transport: 'sse',
+      url: 'https://new.example/sse',
+    });
+
+    const saved = loadMcpConfig(root);
+    expect(saved.mcpServers?.remote.transport).toBe('sse');
+  });
+
+  it('returns empty config for missing mcp.json', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agentbuild-mcp-empty-'));
+    expect(loadMcpConfig(root)).toEqual({ mcpServers: {} });
+    expect(listMcpServers(root)).toEqual({});
+    expect(getMcpServer(root, 'nope')).toBeUndefined();
   });
 });

@@ -97,7 +97,7 @@ function wrapModelWithSanitizer(model: any, projectRoot: string): any {
       logEntry.error = err.message || String(err);
       throw err;
     } finally {
-      // saveDebugLog(projectRoot, logEntry);
+      saveDebugLog(projectRoot, logEntry);
     }
   };
 

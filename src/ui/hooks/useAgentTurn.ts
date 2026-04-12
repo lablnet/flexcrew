@@ -55,6 +55,7 @@ export function useAgentTurn(
     updateProcessing(true, 'thinking...');
     const signal = createRunSignal();
     const startIndex = agent.context.state.messages.length;
+    const startTime = Date.now();
 
     try {
       let streamingHistoryIdx = -1;
@@ -66,6 +67,7 @@ export function useAgentTurn(
             setProcessingStatus('thinking...');
             streamedText = '';
             streamingHistoryIdx = -1;
+            appendHistory('[dim]◆ Thought[/dim]');
           },
           handleLLMNewToken(token: string) {
             streamedText += token;
@@ -99,23 +101,33 @@ export function useAgentTurn(
             streamingHistoryIdx = -1;
             streamedText = '';
             
-            let formattedInput = '';
-            if (input) {
-              try {
-                const parsed = JSON.parse(input);
-                formattedInput = Object.entries(parsed)
-                  .map(([k, v]) => {
-                    const strVal = typeof v === 'object' ? JSON.stringify(v) : String(v);
-                    const truncated = strVal.length > 60 ? strVal.substring(0, 60) + '...' : strVal;
-                    return `${k}: ${truncated}`;
-                  })
-                  .join(', ');
-              } catch {
-                formattedInput = input.length > 60 ? input.substring(0, 60) + '...' : input;
-              }
+            let action = tool.name || 'Tool';
+            let target = '';
+            
+            try {
+              const parsed = JSON.parse(input);
+              if (parsed.path) target = parsed.path;
+              else if (parsed.command) target = parsed.command;
+              else if (parsed.query) target = parsed.query;
+              else if (parsed.instruction) target = parsed.instruction;
+              else target = Object.values(parsed)[0] as string || '';
+            } catch {
+              target = input;
             }
-            const details = formattedInput ? ` [dim](${formattedInput})[/dim]` : '';
-            appendHistory(`[cyan]⚙ Running ${tool.name || 'tool'}[/cyan]${details}`);
+
+            // Map tool names to nice verbs
+            if (action === 'read_file') action = 'Read';
+            else if (action === 'write_file') action = 'Write';
+            else if (action === 'edit_file' || action === 'apply_search_replace') action = 'Edit';
+            else if (action === 'run_command' || action === 'execute_command') action = 'Run';
+            else if (action === 'web_search') action = 'Search';
+            else {
+              // Title case
+              action = action.replace(/_/g, ' ');
+              action = action.charAt(0).toUpperCase() + action.slice(1);
+            }
+
+            appendHistory(`[bold]◆ ${action}[/bold] [dim]${target}[/dim]`);
           }
         }
       ];
@@ -140,6 +152,8 @@ export function useAgentTurn(
         appendHistory(item);
       }
 
+      const duration = ((Date.now() - startTime) / 1000).toFixed(1);
+      appendHistory(`[dim]✓ Turn completed in ${duration}s.[/dim]`);
       agent.saveHistory();
     } catch (e: any) {
       if (isRunAborted(signal) || e.message === 'Interrupted') {

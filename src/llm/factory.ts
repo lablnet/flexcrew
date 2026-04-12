@@ -3,7 +3,62 @@ import { ChatOpenAI } from '@langchain/openai';
 import { ChatAnthropic } from '@langchain/anthropic';
 import { ChatGoogleGenerativeAI } from '@langchain/google-genai';
 import { ChatOllama } from '@langchain/ollama';
+import { SystemMessage } from '@langchain/core/messages';
 import { AgentConfig } from '../types/core.js';
+
+function sanitizeMessages(messages: any[]): any[] {
+  const systemContents: string[] = [];
+  const otherMessages: any[] = [];
+  
+  for (const msg of messages) {
+    if (!msg) continue;
+    const isSystem = 
+      (typeof msg.getType === 'function' && msg.getType() === 'system') ||
+      msg.type === 'system' ||
+      msg._getType === 'system';
+      
+    if (isSystem) {
+      const content = typeof msg.content === 'string' ? msg.content : JSON.stringify(msg.content);
+      if (content) {
+        systemContents.push(content);
+      }
+    } else {
+      otherMessages.push(msg);
+    }
+  }
+  
+  const result: any[] = [];
+  if (systemContents.length > 0) {
+    result.push(new SystemMessage({ content: systemContents.join('\n\n') }));
+  }
+  result.push(...otherMessages);
+  return result;
+}
+
+function wrapModelWithSanitizer(model: any): any {
+  const originalInvoke = model.invoke.bind(model);
+  model.invoke = async function (input: any, options: any) {
+    if (Array.isArray(input)) {
+      input = sanitizeMessages(input);
+    } else if (input && Array.isArray(input.messages)) {
+      input.messages = sanitizeMessages(input.messages);
+    }
+    return originalInvoke(input, options);
+  };
+
+  const originalStream = model.stream.bind(model);
+  model.stream = async function* (input: any, options: any) {
+    if (Array.isArray(input)) {
+      input = sanitizeMessages(input);
+    } else if (input && Array.isArray(input.messages)) {
+      input.messages = sanitizeMessages(input.messages);
+    }
+    yield* originalStream(input, options);
+  };
+
+  return model;
+}
+
 
 
 /**
@@ -64,10 +119,10 @@ export function createChatModel(config: AgentConfig, modelString?: string): Base
         });
       case 'google':
       case 'google_genai':
-        return new ChatGoogleGenerativeAI({
+        return wrapModelWithSanitizer(new ChatGoogleGenerativeAI({
           model: name,
           ...commonParams,
-        });
+        }));
       case 'ollama':
         return new ChatOllama({
           model: name,

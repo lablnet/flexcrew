@@ -16,6 +16,7 @@ export function useUserInput(
     const trimmed = text.trim();
     if (!trimmed) return;
 
+    uiApi.collapseOldDiffBlocks?.();
     appendHistory(`[primary]›[/primary] ${trimmed}`);
     const processedText = attachMentions(trimmed);
     persistInputHistory(trimmed);

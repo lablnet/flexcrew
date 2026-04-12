@@ -17,6 +17,7 @@ export interface ConsoleUiApi {
     onComment?: (comment: string) => void,
     onQuit?: () => void
   ) => void;
+  collapseOldDiffBlocks?: () => void;
 }
 
 export function useCommandRouter(

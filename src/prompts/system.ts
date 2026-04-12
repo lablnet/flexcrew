@@ -11,7 +11,8 @@ export function getSystemPrompt(): string {
     '6. For searches, choose the right tool:\n' +
     '   - Local codebase: text_search, symbol_search, filename_search, glob_find\n' +
     '   - External knowledge: web_search (uses DuckDuckGo by default)\n' +
-    '7. If a command may be destructive, the UI will confirm — be clear about intent.\n\n' +
+    '7. If a command may be destructive, the UI will confirm — be clear about intent.\n' +
+    '8. CRITICAL: Always explain your reasoning and describe exactly what you are about to do in a short text response BEFORE outputting/invoking any tool. Never output a tool call without a preceding explanation.\n\n' +
     'Available tools include: full file system + git, multiple local search adapters, web search, ' +
     'precise editing, shell execution (foreground and background), sandboxed commands, MCP tools, and project memory (AGENT.md style).\n'
   );

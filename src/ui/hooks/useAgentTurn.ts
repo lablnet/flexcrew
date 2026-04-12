@@ -2,27 +2,7 @@ import { useCallback } from 'react';
 import { CodingAgent } from '../../agent/CodingAgent.js';
 import { formatNiceFileChange } from '../utils/formatFileChange.js';
 import { abortRun, createRunSignal, clearRunSignal, isRunAborted } from '../../services/interrupt.js';
-
-function extractTextMessageContent(content: any): string {
-  if (typeof content === 'string') {
-    return content.trim();
-  }
-  if (Array.isArray(content)) {
-    return content
-      .map(part => {
-        if (part && typeof part === 'object') {
-          if (part.type === 'text' && typeof part.text === 'string') {
-            return part.text;
-          }
-        }
-        return '';
-      })
-      .filter(Boolean)
-      .join('\n')
-      .trim();
-  }
-  return '';
-}
+import { parseMessageContent, extractTextMessageContent } from '../utils/messageContent.js';
 
 export function useAgentTurn(
   agent: CodingAgent | null,
@@ -56,9 +36,7 @@ export function useAgentTurn(
     const signal = createRunSignal();
     const startIndex = agent.context.state.messages.length;
     const startTime = Date.now();
-
     try {
-      let streamingHistoryIdx = -1;
       let streamedText = '';
 
       const callbacks = [
@@ -66,39 +44,31 @@ export function useAgentTurn(
           handleLLMStart() {
             setProcessingStatus('thinking...');
             streamedText = '';
-            streamingHistoryIdx = -1;
             appendHistory('[dim]◆ Thought[/dim]');
           },
           handleLLMNewToken(token: string) {
             streamedText += token;
-            const textToAppend = `[dim]${streamedText}[/dim]`;
-            if (streamingHistoryIdx === -1) {
-              appendHistory(textToAppend);
-              streamingHistoryIdx = 1; // set it so we replace/refresh later
-            } else {
-              updateLastHistoryBlock(textToAppend);
-            }
+            updateLastHistoryBlock(`[dim]◆ Thought[/dim]\n[dim]${streamedText}[/dim]`);
           },
           handleLLMEnd(output: any) {
             setProcessingStatus('Agent is working on your request...');
-            if (streamedText) {
-              updateLastHistoryBlock(streamedText);
-              streamedText = '';
-              streamingHistoryIdx = -1;
-            } else {
-              const message = output.generations?.[0]?.[0]?.message;
-              if (message) {
-                const text = extractTextMessageContent(message.content);
-                if (text) {
-                  appendHistory(text);
-                }
+            const message = output.generations?.[0]?.[0]?.message;
+            if (message) {
+              const { thoughts, text } = parseMessageContent(message.content);
+              if (thoughts && text) {
+                updateLastHistoryBlock(`[dim]◆ Thought[/dim]\n[dim]Thinking: ${thoughts}[/dim]\n\n${text}`);
+              } else if (thoughts) {
+                updateLastHistoryBlock(`[dim]◆ Thought[/dim]\n[dim]Thinking: ${thoughts}[/dim]`);
+              } else if (text) {
+                updateLastHistoryBlock(text);
+              } else {
+                updateLastHistoryBlock('');
               }
             }
+            streamedText = '';
           },
           handleToolStart(tool: any, input: string) {
             setProcessingStatus(`running tool: ${tool.name || 'tool'}...`);
-            // When tool starts, finalize the streamed text and reset streaming tracker
-            streamingHistoryIdx = -1;
             streamedText = '';
             
             let action = tool.name || 'Tool';

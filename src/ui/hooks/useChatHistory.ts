@@ -4,6 +4,7 @@ import * as path from 'path';
 import { CodingAgent } from '../../agent/CodingAgent.js';
 import { AgentConfig } from '../../types/core.js';
 import { applyThemeMarkup } from '../theme.js';
+import { extractTextMessageContent } from '../utils/messageContent.js';
 
 export function buildBlocksFromAgent(config: AgentConfig, agent: CodingAgent): string[] {
   const welcome = applyThemeMarkup(
@@ -18,7 +19,7 @@ export function buildBlocksFromAgent(config: AgentConfig, agent: CodingAgent): s
     if (m.getType() === 'human') {
       blocks.push(applyThemeMarkup(`[primary]›[/primary] ${String(m.content).trim()}`, config.theme));
     } else if (m.getType() === 'ai') {
-      const text = String(m.content).trim();
+      const text = extractTextMessageContent(m.content).trim();
       if (text) blocks.push(applyThemeMarkup(`\n${text}\n`, config.theme));
     }
   }

@@ -179,6 +179,7 @@ export function createChatModel(config: AgentConfig, modelString?: string): Base
   const commonParams = {
     temperature: config.temperature,
     maxTokens: config.maxTokens,
+    streaming: config.stream,
   };
 
   try {
@@ -198,9 +199,18 @@ export function createChatModel(config: AgentConfig, modelString?: string): Base
         break;
       case 'google':
       case 'google_genai':
+        const isThinkingSupported = 
+          name.startsWith('gemini-2') || 
+          name.startsWith('gemini-3') ||
+          name.startsWith('gemma-3');
         model = new ChatGoogleGenerativeAI({
           model: name,
           ...commonParams,
+          ...(isThinkingSupported ? {
+            thinkingConfig: {
+              includeThoughts: true,
+            },
+          } : {}),
         });
         break;
       case 'ollama':

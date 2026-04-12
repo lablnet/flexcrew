@@ -1,5 +1,14 @@
-import { describe, it, expect } from 'vitest';
-import { evaluatePermission } from '../../../src/services/permissionRules.js';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import * as fs from 'fs';
+import * as os from 'os';
+import * as path from 'path';
+import {
+  evaluatePermission,
+  formatPermissionRules,
+  getPermissionsPath,
+  loadPermissionRules,
+  savePermissionRules,
+} from '../../../src/services/permissionRules.js';
 
 describe('evaluatePermission', () => {
   it('denies when deny pattern matches', () => {
@@ -26,5 +35,47 @@ describe('evaluatePermission', () => {
   it('asks when no rule matches', () => {
     const decision = evaluatePermission('shell', 'unknown-command', {});
     expect(decision).toBe('ask');
+  });
+
+  it('deny takes precedence over allow', () => {
+    const decision = evaluatePermission('shell', 'pnpm test', {
+      allow: { shell: true },
+      deny: { shell: ['pnpm test*'] },
+    });
+    expect(decision).toBe('deny');
+  });
+});
+
+describe('permissionRules persistence', () => {
+  let tmpDir: string;
+
+  beforeEach(() => {
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agentbuild-perms-'));
+  });
+
+  afterEach(() => {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  it('returns default rules when file is missing', () => {
+    expect(loadPermissionRules(tmpDir)).toEqual({ allow: {}, deny: {} });
+  });
+
+  it('saves and loads rules from disk', () => {
+    const rules = { allow: { file_edit: true }, deny: { shell: ['rm -rf*'] } };
+    savePermissionRules(tmpDir, rules);
+    expect(getPermissionsPath(tmpDir)).toContain('permissions.json');
+    expect(loadPermissionRules(tmpDir)).toEqual(rules);
+  });
+
+  it('formats rules for display', () => {
+    const formatted = formatPermissionRules({
+      allow: { shell: ['pnpm test*'] },
+      deny: { shell: ['rm -rf*'] },
+    });
+    expect(formatted).toContain('Permission Rules');
+    expect(formatted).toContain('allow:');
+    expect(formatted).toContain('pnpm test*');
+    expect(formatted).toContain('rm -rf*');
   });
 });

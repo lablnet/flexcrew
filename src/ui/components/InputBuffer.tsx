@@ -47,6 +47,11 @@ export const InputBuffer: React.FC<InputBufferProps> = ({
   useInput((input, key) => {
     if (isDisabled) return;
 
+    // Ignore mouse sequences
+    if (input.startsWith('\x1b[<') || input.startsWith('\x1b[M')) {
+      return;
+    }
+
     // Handle Ctrl+C (Interrupt/Exit)
     if (key.ctrl && input === 'c') {
       process.exit(0);

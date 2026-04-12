@@ -42,8 +42,25 @@ export function useAgentTurn(
           handleLLMEnd() {
             setProcessingStatus('Agent is working on your request...');
           },
-          handleToolStart(tool: any) {
+          handleToolStart(tool: any, input: string) {
             setProcessingStatus(`running tool: ${tool.name || 'tool'}...`);
+            let formattedInput = '';
+            if (input) {
+              try {
+                const parsed = JSON.parse(input);
+                formattedInput = Object.entries(parsed)
+                  .map(([k, v]) => {
+                    const strVal = typeof v === 'object' ? JSON.stringify(v) : String(v);
+                    const truncated = strVal.length > 60 ? strVal.substring(0, 60) + '...' : strVal;
+                    return `${k}: ${truncated}`;
+                  })
+                  .join(', ');
+              } catch {
+                formattedInput = input.length > 60 ? input.substring(0, 60) + '...' : input;
+              }
+            }
+            const details = formattedInput ? ` [dim](${formattedInput})[/dim]` : '';
+            appendHistory(`[cyan]⚙ Running ${tool.name || 'tool'}[/cyan]${details}`);
           }
         }
       ];

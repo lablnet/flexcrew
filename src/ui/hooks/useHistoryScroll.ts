@@ -5,14 +5,23 @@ import { useMouseScroll } from './useMouseScroll.js';
 interface UseHistoryScrollOptions {
   lineCount: number;
   viewportHeight: number;
+  blockCount: number;
 }
 
-export function useHistoryScroll({ lineCount, viewportHeight }: UseHistoryScrollOptions) {
+export function useHistoryScroll({ lineCount, viewportHeight, blockCount }: UseHistoryScrollOptions) {
   const [scrollOffset, setScrollOffset] = useState(0);
   const contentVersion = useRef('');
+  const prevBlockCount = useRef(blockCount);
 
   const maxScroll = Math.max(0, lineCount - viewportHeight);
   const clampedOffset = Math.min(scrollOffset, maxScroll);
+
+  useEffect(() => {
+    if (blockCount > prevBlockCount.current) {
+      setScrollOffset(0);
+    }
+    prevBlockCount.current = blockCount;
+  }, [blockCount]);
 
   const applyScrollDelta = useCallback(
     (delta: number) => {
@@ -48,16 +57,6 @@ export function useHistoryScroll({ lineCount, viewportHeight }: UseHistoryScroll
     }
 
     if (key.shift && key.downArrow) {
-      applyScrollDelta(-1);
-      return;
-    }
-
-    if (key.upArrow && !key.ctrl && !key.shift && !key.meta) {
-      applyScrollDelta(1);
-      return;
-    }
-
-    if (key.downArrow && !key.ctrl && !key.shift && !key.meta) {
       applyScrollDelta(-1);
     }
   });

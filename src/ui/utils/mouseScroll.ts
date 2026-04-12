@@ -4,10 +4,10 @@
  * Shift+drag (or normal drag in many terminals) to select/copy history text.
  * Wheel events still arrive as SGR sequences when the terminal supports it.
  */
-export const ENABLE_MOUSE_TRACKING = '\x1b[?1006h';
+export const ENABLE_MOUSE_TRACKING = '\x1b[?1000h\x1b[?1006h';
 
 /** Disable mouse reporting. */
-export const DISABLE_MOUSE_TRACKING = '\x1b[?1006l';
+export const DISABLE_MOUSE_TRACKING = '\x1b[?1006l\x1b[?1000l';
 
 const SGR_MOUSE_RE = /^\x1b\[<(\d+);(\d+);(\d+)([mM])$/;
 

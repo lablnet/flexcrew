@@ -23,6 +23,7 @@ export const HistoryPane: React.FC<HistoryPaneProps> = ({ blocks }) => {
   const { clampedOffset, maxScroll, markContentVersion } = useHistoryScroll({
     lineCount: allLines.length,
     viewportHeight,
+    blockCount: blocks.length,
   });
 
   useEffect(() => {

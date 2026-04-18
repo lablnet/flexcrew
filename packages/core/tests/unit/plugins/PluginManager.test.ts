@@ -3,6 +3,7 @@ import { PluginManager } from '../../../src/plugins/PluginManager.js';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
+import { getPluginsDir } from '../../../src/paths/agentbuildPaths.js';
 
 describe('PluginManager', () => {
   it('loads manifest + skills without compiled JS (Claude-style)', async () => {
@@ -32,7 +33,7 @@ describe('PluginManager', () => {
 
   it('loads object-style plugins with commands and tools', async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agentbuild-plugin-'));
-    const pluginDir = path.join(root, '.agentbuild', 'plugins', 'demo');
+    const pluginDir = path.join(getPluginsDir(root), 'demo');
     fs.mkdirSync(pluginDir, { recursive: true });
 
     fs.writeFileSync(
@@ -44,8 +45,6 @@ describe('PluginManager', () => {
           name: 'demo-cmd',
           aliases: [],
           help: 'demo',
-          usage: '',
-          matches(cmd) { return cmd === 'demo-cmd'; },
           async execute() { return 'ok'; }
         }],
         tools: [{

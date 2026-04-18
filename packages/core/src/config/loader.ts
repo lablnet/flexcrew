@@ -3,6 +3,7 @@ import * as path from 'path';
 import dotenv from 'dotenv';
 import { AgentConfig, EffortLevel } from '../types/core.js';
 import { effortToTemperature } from './effort.js';
+import { getMcpConfigPath } from '../paths/agentbuildPaths.js';
 
 /** Walk up from startDir and return the nearest ancestor `.env` file. */
 export function findNearestEnvFile(startDir: string): string | null {
@@ -88,7 +89,7 @@ export class ConfigManager {
       persistHistory: process.env.AGENTBUILD_PERSIST_HISTORY?.toLowerCase() !== 'false', // default to true
       headless: process.env.AGENTBUILD_HEADLESS?.toLowerCase() === 'true',
       theme: process.env.AGENTBUILD_THEME || 'classic',
-      mcpConfigPath: process.env.AGENTBUILD_MCP_CONFIG || path.join(resolvedRoot, '.agentbuild', 'mcp.json'),
+      mcpConfigPath: process.env.AGENTBUILD_MCP_CONFIG || getMcpConfigPath(resolvedRoot),
       effort,
       maxTurns: maxTurnsStr ? parseInt(maxTurnsStr, 10) : undefined,
       maxBudgetUsd: maxBudgetStr ? parseFloat(maxBudgetStr) : undefined,

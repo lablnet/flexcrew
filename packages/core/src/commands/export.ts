@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import { getExportsDir } from '../paths/agentbuildPaths.js';
 import { Command } from './base.js';
 import { CommandContext } from '../types/commands.js';
 
@@ -12,7 +13,7 @@ export class ExportCommand extends Command {
     const outName = ctx.args[0] || `export-${Date.now()}.txt`;
     const outPath = path.isAbsolute(outName)
       ? outName
-      : path.join(ctx.agent.config.projectRoot, '.agentbuild', outName);
+      : path.join(getExportsDir(ctx.agent.config.projectRoot), outName);
 
     const lines: string[] = [];
     for (const m of ctx.agent.context.state.messages) {

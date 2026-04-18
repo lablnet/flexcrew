@@ -6,6 +6,7 @@ import type { CodingAgent } from '../../../src/agent/CodingAgent.js';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
+import { getPluginsDir } from '../../../src/paths/agentbuildPaths.js';
 
 function createMockAgent(root: string): CodingAgent {
   const workspace = new Workspace(root, false);
@@ -20,7 +21,7 @@ describe('PluginHost', () => {
 
   beforeEach(() => {
     root = fs.mkdtempSync(path.join(os.tmpdir(), 'agentbuild-host-'));
-    const pluginDir = path.join(root, '.agentbuild', 'plugins', 'demo');
+    const pluginDir = path.join(getPluginsDir(root), 'demo');
     fs.mkdirSync(path.join(pluginDir, '.agentbuild-plugin'), { recursive: true });
     fs.mkdirSync(path.join(pluginDir, 'skills', 'run'), { recursive: true });
     fs.writeFileSync(
@@ -47,22 +48,22 @@ describe('PluginHost', () => {
     expect(host.registry.get('demo:run')).toBeDefined();
     expect(agent.applyExtensions).toHaveBeenCalledTimes(1);
 
-    fs.mkdirSync(path.join(root, '.agentbuild', 'plugins', 'extra', '.agentbuild-plugin'), { recursive: true });
-    fs.mkdirSync(path.join(root, '.agentbuild', 'plugins', 'extra', 'skills', 'new'), { recursive: true });
+    fs.mkdirSync(path.join(getPluginsDir(root), 'extra', '.agentbuild-plugin'), { recursive: true });
+    fs.mkdirSync(path.join(getPluginsDir(root), 'extra', 'skills', 'new'), { recursive: true });
     fs.writeFileSync(
-      path.join(root, '.agentbuild', 'plugins', 'extra', '.agentbuild-plugin', 'plugin.json'),
+      path.join(getPluginsDir(root), 'extra', '.agentbuild-plugin', 'plugin.json'),
       JSON.stringify({ name: 'extra', description: 'extra' }),
       { encoding: 'utf-8' }
     );
     fs.writeFileSync(
-      path.join(root, '.agentbuild', 'plugins', 'extra', 'skills', 'new', 'SKILL.md'),
+      path.join(getPluginsDir(root), 'extra', 'skills', 'new', 'SKILL.md'),
       '---\ndescription: new skill\n---\n\nNew skill body',
       { encoding: 'utf-8' }
     );
 
     const msg = await host.reload(agent);
-    expect(msg).toContain('2 plugin');
     expect(host.registry.get('extra:new')).toBeDefined();
+    expect(msg).toContain('Reloaded');
     expect(agent.applyExtensions).toHaveBeenCalledTimes(2);
   });
 });

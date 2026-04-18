@@ -7,6 +7,7 @@ import {
   CheckpointTuple,
 } from '@langchain/langgraph';
 import { RunnableConfig } from '@langchain/core/runnables';
+import { getLanggraphDir } from '../paths/agentbuildPaths.js';
 
 interface PersistedState {
   storage: Record<string, Record<string, Record<string, [string, string, string | undefined]>>>;
@@ -22,17 +23,14 @@ function decodeBinary(data: string): Uint8Array {
 }
 
 /**
- * LangGraph checkpointer with on-disk persistence under .agentbuild/langgraph/.
+ * LangGraph checkpointer with on-disk persistence under ~/.agentbuild/projects/<slug>/langgraph/.
  */
 export class FileCheckpointSaver extends MemorySaver {
   private stateFile: string;
 
   constructor(projectRoot: string) {
     super();
-    const dir = path.join(projectRoot, '.agentbuild', 'langgraph');
-    if (!fs.existsSync(dir)) {
-      fs.mkdirSync(dir, { recursive: true });
-    }
+    const dir = getLanggraphDir(projectRoot);
     this.stateFile = path.join(dir, 'checkpoints.json');
     this.hydrate();
   }

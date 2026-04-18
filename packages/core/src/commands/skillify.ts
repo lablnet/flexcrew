@@ -2,6 +2,7 @@ import { Command } from './base.js';
 import { CommandContext } from '../types/commands.js';
 import * as fs from 'fs';
 import * as path from 'path';
+import { getSkillsDir } from '../paths/agentbuildPaths.js';
 
 export class SkillifyCommand extends Command {
   name = 'skillify';
@@ -14,7 +15,7 @@ export class SkillifyCommand extends Command {
     }
 
     const skillName = ctx.args[0].toLowerCase().replace(/[^a-z0-9_-]/g, '');
-    const skillDir = path.join(ctx.agent.config.projectRoot, '.agentbuild', 'skills', skillName);
+    const skillDir = path.join(getSkillsDir(ctx.agent.config.projectRoot), skillName);
 
     try {
       fs.mkdirSync(skillDir, { recursive: true });

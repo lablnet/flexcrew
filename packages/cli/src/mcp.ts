@@ -5,6 +5,11 @@ import {
   listMcpServers,
   removeMcpServer,
 } from '@agentbuild/core/services/mcp/store.js';
+import {
+  getLocalMcpConfigPath,
+  getMcpConfigPath,
+} from '@agentbuild/core/paths/agentbuildPaths.js';
+import type { McpConfigScope } from '@agentbuild/core/services/mcp/store.js';
 import { getMcpTransport, MCPHttpConfig, MCPStdioConfig } from '@agentbuild/core/types/mcp.js';
 
 function parseEnvPairs(values: string[]): Record<string, string> {
@@ -59,9 +64,11 @@ export function registerMcpCommands(program: Command): void {
     .option('--header <header>', 'HTTP header as "Name: value" (repeatable)', collect, [])
     .option('--env <pair>', 'Environment variable as KEY=value (repeatable)', collect, [])
     .option('--cwd <path>', 'Working directory for stdio transport')
+    .option('--local', 'Save to <project>/.agentbuild/mcp.json instead of the global store')
     .option('--project <path>', 'Project root')
     .action((name: string, target: string[], opts: Record<string, any>) => {
       const projectRoot = opts.project || process.cwd();
+      const scope: McpConfigScope = opts.local ? 'local' : 'global';
       const transport = String(opts.transport || 'stdio').toLowerCase();
 
       try {
@@ -76,8 +83,8 @@ export function registerMcpCommands(program: Command): void {
             url,
             headers: parseHeaderPairs(opts.header || []),
           };
-          addMcpServer(projectRoot, name, config);
-          console.log(`Added MCP server ${formatServer(name, config)}`);
+          addMcpServer(projectRoot, name, config, scope);
+          console.log(`Added MCP server ${formatServer(name, config)} (${scope})`);
           return;
         }
 
@@ -103,8 +110,8 @@ export function registerMcpCommands(program: Command): void {
           env: parseEnvPairs(opts.env || []),
           cwd: opts.cwd,
         };
-        addMcpServer(projectRoot, name, config);
-        console.log(`Added MCP server ${formatServer(name, config)}`);
+        addMcpServer(projectRoot, name, config, scope);
+        console.log(`Added MCP server ${formatServer(name, config)} (${scope})`);
       } catch (e: any) {
         console.error(`Error: ${e.message || e}`);
         process.exit(1);
@@ -121,7 +128,8 @@ export function registerMcpCommands(program: Command): void {
       const names = Object.keys(servers);
       if (names.length === 0) {
         console.log('No MCP servers configured.');
-        console.log(`Config path: ${projectRoot}/.agentbuild/mcp.json`);
+        console.log(`Global config: ${getMcpConfigPath(projectRoot)}`);
+        console.log(`Local config:  ${getLocalMcpConfigPath(projectRoot)}`);
         return;
       }
       for (const name of names.sort()) {
@@ -146,10 +154,12 @@ export function registerMcpCommands(program: Command): void {
   mcp
     .command('remove <name>')
     .description('Remove an MCP server')
+    .option('--local', 'Remove from <project>/.agentbuild/mcp.json (default: auto-detect scope)')
     .option('--project <path>', 'Project root')
     .action((name: string, opts: Record<string, any>) => {
       const projectRoot = opts.project || process.cwd();
-      const removed = removeMcpServer(projectRoot, name);
+      const scope: McpConfigScope | undefined = opts.local ? 'local' : undefined;
+      const removed = removeMcpServer(projectRoot, name, scope);
       if (!removed) {
         console.error(`Error: MCP server "${name}" not found.`);
         process.exit(1);

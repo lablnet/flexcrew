@@ -1,6 +1,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
+import { getSkillsDir } from '../paths/agentbuildPaths.js';
+
 export interface SkillMeta {
   name: string;
   path: string;
@@ -8,7 +10,7 @@ export interface SkillMeta {
 }
 
 function skillsDir(projectRoot: string): string {
-  return path.join(projectRoot, '.agentbuild', 'skills');
+  return getSkillsDir(projectRoot);
 }
 
 export function parseSkillFrontmatter(content: string): { description: string; body: string } {

@@ -3,12 +3,15 @@ import * as path from 'path';
 import { BaseMessage } from '@langchain/core/messages';
 import { SessionMeta } from '../types/session.js';
 import { deserializeMessages, serializeMessages } from './messageSerializer.js';
+import { getProjectStoreDir, getSessionsDir } from '../paths/agentbuildPaths.js';
 
 export class SessionStore {
   private root: string;
+  private projectRoot: string;
 
   constructor(projectRoot: string) {
-    this.root = path.join(projectRoot, '.agentbuild', 'sessions');
+    this.projectRoot = path.resolve(projectRoot);
+    this.root = getSessionsDir(this.projectRoot);
   }
 
   private sessionPath(name: string): string {
@@ -17,7 +20,7 @@ export class SessionStore {
   }
 
   private lastSessionPath(): string {
-    return path.join(path.dirname(this.root), 'last_session.txt');
+    return path.join(getProjectStoreDir(this.projectRoot), 'last_session.txt');
   }
 
   ensureDir(): void {

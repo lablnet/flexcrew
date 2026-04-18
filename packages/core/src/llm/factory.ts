@@ -7,6 +7,7 @@ import { SystemMessage } from '@langchain/core/messages';
 import { AgentConfig } from '../types/core.js';
 import * as fs from 'fs';
 import * as path from 'path';
+import { getLlmDebugLogPath, getProjectStoreDir } from '../paths/agentbuildPaths.js';
 
 function serializeMessagesForLog(messages: any): any {
   if (Array.isArray(messages)) {
@@ -21,11 +22,8 @@ function serializeMessagesForLog(messages: any): any {
 
 function saveDebugLog(projectRoot: string, entry: any) {
   try {
-    const dir = path.join(projectRoot, '.agentbuild');
-    if (!fs.existsSync(dir)) {
-      fs.mkdirSync(dir, { recursive: true });
-    }
-    const logFile = path.join(dir, 'llm_debug.json');
+    getProjectStoreDir(projectRoot);
+    const logFile = getLlmDebugLogPath(projectRoot);
     let logs: any[] = [];
     if (fs.existsSync(logFile)) {
       try {

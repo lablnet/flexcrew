@@ -6,7 +6,7 @@ export class ReloadPluginsCommand extends Command {
   aliases = ['reload'];
   help =
     'Reload plugins and MCP servers from disk without restarting ' +
-    '(picks up .agentbuild/plugins, --plugin-dir, and .agentbuild/mcp.json).';
+    '(picks up .agentbuild/plugins, --plugin-dir, and both global + local mcp.json).';
 
   async execute(ctx: CommandContext): Promise<string> {
     if (!ctx.reloadExtensions) {

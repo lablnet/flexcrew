@@ -8,6 +8,7 @@ import {
   interruptAgent,
   resolveApproval,
   getCurrentState,
+  listSlashCommands,
 } from './agentHost.js';
 
 export function registerIpcHandlers(): void {
@@ -40,6 +41,8 @@ export function registerIpcHandlers(): void {
   });
 
   ipcMain.handle('agent:get-state', () => getCurrentState());
+
+  ipcMain.handle('agent:list-commands', () => listSlashCommands());
 
   ipcMain.handle('dialog:pick-project', async () => {
     const result = await dialog.showOpenDialog({

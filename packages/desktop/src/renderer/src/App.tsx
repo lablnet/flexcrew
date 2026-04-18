@@ -17,6 +17,7 @@ export function App() {
     pendingApproval,
     error,
     ready,
+    commands,
     switchSession,
     newSession,
     sendMessage,
@@ -59,6 +60,7 @@ export function App() {
           />
           <InputBar
             processing={processing}
+            commands={commands}
             onSend={sendMessage}
             onInterrupt={interrupt}
           />

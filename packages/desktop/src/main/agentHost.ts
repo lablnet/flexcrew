@@ -15,7 +15,8 @@ import {
   toolInputLabel,
   shouldShowFileDiff,
 } from '@agentbuild/core/utils/toolResult.js';
-import type { ChatMessage, DesktopAgentState } from '../shared/types.js';
+import type { ChatMessage, DesktopAgentState, SlashCommandInfo } from '../shared/types.js';
+import { buildCommandContext } from './commandBridge.js';
 
 export type { ChatMessage, DesktopAgentState };
 
@@ -195,6 +196,28 @@ function toolActionLabel(name: string): string {
   return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
 }
 
+function commandUiHooks() {
+  return {
+    appendLiveMessage,
+    msgId,
+    setProcessing: (proc: boolean, status?: string) => {
+      processing = proc;
+      emit('agent:processing', { processing: proc, status });
+    },
+    pushState,
+  };
+}
+
+export function listSlashCommands(): SlashCommandInfo[] {
+  if (!boot) return [];
+  return boot.pluginHost.registry.listCommands().map((cmd) => ({
+    name: cmd.name,
+    aliases: cmd.aliases,
+    help: cmd.help,
+    usage: cmd.usage,
+  }));
+}
+
 export async function sendMessage(text: string): Promise<void> {
   if (!boot || !config || processing) return;
   const trimmed = text.trim();
@@ -212,9 +235,34 @@ export async function sendMessage(text: string): Promise<void> {
     timestamp: new Date().toISOString(),
   });
 
+  const startTime = Date.now();
+
+  if (trimmed.startsWith('/')) {
+    try {
+      const ctx = buildCommandContext(
+        boot,
+        boot.pluginHost.registry,
+        commandUiHooks(),
+        trimmed
+      );
+      await boot.pluginHost.registry.handle(trimmed, ctx);
+      boot.agent.saveHistory();
+      const duration = ((Date.now() - startTime) / 1000).toFixed(1);
+      emit('agent:turn-complete', { duration });
+    } catch (e: unknown) {
+      const message = e instanceof Error ? e.message : String(e);
+      emit('agent:error', { message });
+    } finally {
+      processing = false;
+      emit('agent:processing', { processing: false });
+      pushState();
+      emit('agent:turn-end', {});
+    }
+    return;
+  }
+
   const agent = boot.agent;
   const signal = createRunSignal();
-  const startTime = Date.now();
 
   try {
     let streamedText = '';

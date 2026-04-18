@@ -32,7 +32,7 @@ export function normalizeToolInput(input: unknown): Record<string, unknown> {
 
 export function toolInputLabel(input: unknown): string {
   const args = normalizeToolInput(input);
-  const candidates = ['path', 'command', 'query', 'instruction', 'file_path', 'pattern'];
+  const candidates = ['path', 'command', 'task_id', 'query', 'instruction', 'file_path', 'pattern'];
   for (const key of candidates) {
     const val = args[key];
     if (typeof val === 'string' && val.trim()) return val;
@@ -85,9 +85,38 @@ export function isEditToolName(name: string): boolean {
   );
 }
 
+export function isFileChangeResult(content: string): boolean {
+  if (!content || content === '[object Object]') return false;
+  if (/```diff/.test(content)) return true;
+  if (/\[OK\] (?:Edited|Wrote) /.test(content)) return true;
+  if (/^@@ -\d+/m.test(content)) return true;
+  if (/^--- a\//m.test(content) && /^\+{3} b\//m.test(content)) return true;
+  return false;
+}
+
 export function shouldShowFileDiff(toolName: string, content: string): boolean {
   if (!content || content === '[object Object]') return false;
   if (isEditToolName(toolName)) return true;
-  const triggers = ['Edited', 'Wrote', '[OK]', '```diff', 'edit_file', 'write_file', 'diff'];
-  return triggers.some((t) => content.includes(t) || toolName.includes(t));
+  return isFileChangeResult(content);
+}
+
+export function toolActionLabel(name: string): string {
+  if (name === 'read_file') return 'Read';
+  if (name === 'write_file') return 'Write';
+  if (name === 'edit_file' || name === 'apply_search_replace') return 'Edit';
+  if (name === 'run_command' || name === 'execute_command' || name === 'run_shell') return 'Run';
+  if (name === 'web_search') return 'Search';
+  if (name === 'list_files') return 'List files';
+  if (name === 'start_background_task') return 'Start background task';
+  if (name === 'stop_background_task') return 'Stop background task';
+  if (name === 'get_background_task_output') return 'Get task output';
+  if (name === 'list_background_tasks') return 'List background tasks';
+  if (name === 'ask_multiple_choice') return 'Questions for you';
+  const cleaned = name.replace(/_/g, ' ');
+  return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+}
+
+export function shouldShowToolOutput(toolName: string, content: string): boolean {
+  if (!content || content === '[object Object]') return false;
+  return !shouldShowFileDiff(toolName, content);
 }

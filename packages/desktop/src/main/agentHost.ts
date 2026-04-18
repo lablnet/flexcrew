@@ -21,7 +21,9 @@ import {
   normalizeToolName,
   normalizeToolResult,
   toolInputLabel,
+  toolActionLabel,
   shouldShowFileDiff,
+  shouldShowToolOutput,
 } from '@agentbuild/core/utils/toolResult.js';
 import type { ChatMessage, DesktopAgentState, SlashCommandInfo } from '../shared/types.js';
 import { buildCommandContext } from './commandBridge.js';
@@ -73,11 +75,44 @@ function formatAssistantContent(content: unknown): string {
   return text;
 }
 
+function toolCallArgsForResult(
+  messages: Array<{ getType(): string }>,
+  toolIndex: number,
+  toolCallId?: string,
+  toolName?: string,
+): Record<string, unknown> {
+  for (let i = toolIndex - 1; i >= 0; i--) {
+    const m = messages[i];
+    if (m.getType() !== 'ai') continue;
+    const calls = (m as { tool_calls?: Array<{ id?: string; name?: string; args?: unknown }> }).tool_calls;
+    if (!calls?.length) continue;
+    if (toolCallId) {
+      const match = calls.find((c) => c.id === toolCallId);
+      if (match?.args && typeof match.args === 'object' && !Array.isArray(match.args)) {
+        return match.args as Record<string, unknown>;
+      }
+    }
+    const byName = calls.find((c) => c.name === toolName);
+    if (byName?.args && typeof byName.args === 'object' && !Array.isArray(byName.args)) {
+      return byName.args as Record<string, unknown>;
+    }
+  }
+  return {};
+}
+
+function toolActivityLabel(toolName: string, input: unknown): string {
+  const target = toolInputLabel(input);
+  const action = toolActionLabel(toolName);
+  return target ? `${action} · ${target}` : action;
+}
+
 function messagesFromAgent(agent: CodingAgent): ChatMessage[] {
   const out: ChatMessage[] = [];
   let index = 0;
+  const rawMessages = agent.context.state.messages;
 
-  for (const m of agent.context.state.messages) {
+  for (let msgIndex = 0; msgIndex < rawMessages.length; msgIndex++) {
+    const m = rawMessages[msgIndex];
     const type = m.getType();
     if (type === 'human') {
       out.push({
@@ -90,13 +125,15 @@ function messagesFromAgent(agent: CodingAgent): ChatMessage[] {
     } else if (type === 'tool') {
       const toolName = normalizeToolName((m as { name?: string }).name);
       const content = normalizeToolResult(m.content);
+      const toolCallId = (m as { tool_call_id?: string }).tool_call_id;
+      const args = toolCallArgsForResult(rawMessages, msgIndex, toolCallId, toolName);
+      const label = toolActivityLabel(toolName, args);
       if (shouldShowFileDiff(toolName, content)) {
         const parsed = parseFileChange(content);
-        const target = parsed.filePath !== 'unknown file' ? parsed.filePath : '';
         out.push({
           id: `hist-${index++}`,
           role: 'activity',
-          content: target ? `${toolActionLabel(toolName)} · ${target}` : toolActionLabel(toolName),
+          content: label,
           kind: 'text',
           timestamp: new Date().toISOString(),
         });
@@ -106,6 +143,22 @@ function messagesFromAgent(agent: CodingAgent): ChatMessage[] {
           content,
           kind: 'diff',
           meta: parsed.filePath,
+          timestamp: new Date().toISOString(),
+        });
+      } else if (shouldShowToolOutput(toolName, content)) {
+        out.push({
+          id: `hist-${index++}`,
+          role: 'activity',
+          content: label,
+          kind: 'text',
+          timestamp: new Date().toISOString(),
+        });
+        out.push({
+          id: `hist-${index++}`,
+          role: 'tool',
+          content,
+          kind: 'output',
+          meta: label,
           timestamp: new Date().toISOString(),
         });
       }
@@ -252,17 +305,6 @@ export function cancelQA(id: string): void {
   pending.resolve({});
 }
 
-function toolActionLabel(name: string): string {
-  if (name === 'read_file') return 'Read';
-  if (name === 'write_file') return 'Write';
-  if (name === 'edit_file' || name === 'apply_search_replace') return 'Edit';
-  if (name === 'run_command' || name === 'execute_command' || name === 'run_shell') return 'Run';
-  if (name === 'web_search') return 'Search';
-  if (name === 'ask_multiple_choice') return 'Questions for you';
-  const cleaned = name.replace(/_/g, ' ');
-  return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
-}
-
 function commandUiHooks() {
   return {
     appendLiveMessage,
@@ -333,24 +375,26 @@ export async function sendMessage(text: string): Promise<void> {
 
   try {
     let streamedText = '';
+    let lastToolLabel = '';
 
     (agent as any).onToolStart = (name: unknown, input: unknown) => {
       const toolName = normalizeToolName(name);
-      const target = toolInputLabel(input);
-      const action = toolActionLabel(toolName);
+      const label = toolActivityLabel(toolName, input);
+      lastToolLabel = label;
       appendLiveMessage({
         id: msgId(),
         role: 'activity',
-        content: target ? `${action} · ${target}` : action,
+        content: label,
         kind: 'text',
         timestamp: new Date().toISOString(),
       });
-      emit('agent:tool-start', { action, target });
+      const target = toolInputLabel(input);
+      emit('agent:tool-start', { action: toolActionLabel(toolName), target });
     };
 
     (agent as any).onToolEnd = (name: unknown, output: unknown) => {
       const toolName = normalizeToolName(name);
-      const content = typeof output === 'string' ? output : String(output ?? '');
+      const content = normalizeToolResult(output);
       if (shouldShowFileDiff(toolName, content)) {
         const parsed = parseFileChange(content);
         appendLiveMessage({
@@ -359,6 +403,15 @@ export async function sendMessage(text: string): Promise<void> {
           content,
           kind: 'diff',
           meta: parsed.filePath,
+          timestamp: new Date().toISOString(),
+        });
+      } else if (shouldShowToolOutput(toolName, content)) {
+        appendLiveMessage({
+          id: msgId(),
+          role: 'tool',
+          content,
+          kind: 'output',
+          meta: lastToolLabel,
           timestamp: new Date().toISOString(),
         });
       }

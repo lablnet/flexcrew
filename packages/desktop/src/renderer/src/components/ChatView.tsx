@@ -1,6 +1,8 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import type { ChatMessage } from '../../../shared/types.js';
 import { MessageBubble } from './MessageBubble.js';
+import { ToolOutputBlock } from './ToolOutputBlock.js';
+import { groupToolMessages, isToolOutputItem } from '../utils/groupToolMessages.js';
 import { Loader2 } from 'lucide-react';
 
 interface ChatViewProps {
@@ -19,6 +21,10 @@ export function ChatView({
   error,
 }: ChatViewProps) {
   const bottomRef = useRef<HTMLDivElement>(null);
+  const displayItems = useMemo(
+    () => groupToolMessages(messages, { processing }),
+    [messages, processing],
+  );
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -42,9 +48,18 @@ export function ChatView({
       )}
 
       <div className="mx-auto w-full max-w-3xl">
-        {messages.map((msg) => (
-          <MessageBubble key={msg.id} message={msg} />
-        ))}
+        {displayItems.map((item) =>
+          isToolOutputItem(item) ? (
+            <ToolOutputBlock
+              key={item.id}
+              label={item.label}
+              content={item.content}
+              pending={item.pending}
+            />
+          ) : (
+            <MessageBubble key={item.id} message={item} />
+          )
+        )}
 
         {streamText && (
           <MessageBubble

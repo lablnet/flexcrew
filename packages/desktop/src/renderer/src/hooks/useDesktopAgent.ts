@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { SessionMeta } from '@agentbuild/core/types/session.js';
 import type { ApprovalChoice, ChatMessage, DesktopAgentState, SlashCommandInfo } from '../../../shared/types.js';
+import type { PendingQA } from '../components/QAModal.js';
 
 export interface PendingApproval {
   id: string;
@@ -16,6 +17,7 @@ export function useDesktopAgent() {
   const [streamText, setStreamText] = useState('');
   const [liveMessages, setLiveMessages] = useState<ChatMessage[]>([]);
   const [pendingApproval, setPendingApproval] = useState<PendingApproval | null>(null);
+  const [pendingQA, setPendingQA] = useState<PendingQA | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const [commands, setCommands] = useState<SlashCommandInfo[]>([]);
@@ -111,11 +113,24 @@ export function useDesktopAgent() {
       window.agentApi.onStreamToken(({ full }) => setStreamText(full)),
       window.agentApi.onStreamEnd(() => setStreamText('')),
       window.agentApi.onApprovalNeeded((data) => setPendingApproval(data)),
+      window.agentApi.onQANeeded((data) => setPendingQA(data)),
       window.agentApi.onError(({ message }) => setError(message)),
     ];
 
     return () => unsubs.forEach((u) => u());
   }, [init]);
+
+  const submitQA = useCallback((answers: Record<string, string>) => {
+    if (!pendingQA) return;
+    window.agentApi.submitQA(pendingQA.id, answers);
+    setPendingQA(null);
+  }, [pendingQA]);
+
+  const cancelQA = useCallback(() => {
+    if (!pendingQA) return;
+    window.agentApi.cancelQA(pendingQA.id);
+    setPendingQA(null);
+  }, [pendingQA]);
 
   return {
     state,
@@ -125,6 +140,7 @@ export function useDesktopAgent() {
     status,
     streamText,
     pendingApproval,
+    pendingQA,
     error,
     ready,
     commands,
@@ -133,6 +149,8 @@ export function useDesktopAgent() {
     sendMessage,
     interrupt,
     approve,
+    submitQA,
+    cancelQA,
     pickProject,
     refreshSessions,
   };

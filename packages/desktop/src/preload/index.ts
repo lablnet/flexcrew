@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import { electronAPI } from '@electron-toolkit/preload';
 import type { SessionMeta } from '@agentbuild/core/types/session.js';
+import type { Question } from '@agentbuild/core/types/qa.js';
 import type { ApprovalChoice, ChatMessage, DesktopAgentState, SlashCommandInfo } from '../shared/types.js';
 
 export type { ApprovalChoice };
@@ -20,6 +21,10 @@ const agentApi = {
     ipcRenderer.invoke('agent:interrupt'),
   approve: (id: string, choice: ApprovalChoice): void =>
     ipcRenderer.invoke('agent:approve', id, choice),
+  submitQA: (id: string, answers: Record<string, string>): void =>
+    ipcRenderer.invoke('agent:qa-submit', id, answers),
+  cancelQA: (id: string): void =>
+    ipcRenderer.invoke('agent:qa-cancel', id),
   getState: (): Promise<DesktopAgentState | null> =>
     ipcRenderer.invoke('agent:get-state'),
   listCommands: (): Promise<SlashCommandInfo[]> =>
@@ -76,6 +81,11 @@ const agentApi = {
     const sub = (_: unknown, data: { id: string; type: string; details: string }) => cb(data);
     ipcRenderer.on('agent:approval-needed', sub);
     return () => ipcRenderer.removeListener('agent:approval-needed', sub);
+  },
+  onQANeeded: (cb: (data: { id: string; questions: Question[] }) => void) => {
+    const sub = (_: unknown, data: { id: string; questions: Question[] }) => cb(data);
+    ipcRenderer.on('agent:qa-needed', sub);
+    return () => ipcRenderer.removeListener('agent:qa-needed', sub);
   },
   onError: (cb: (data: { message: string }) => void) => {
     const sub = (_: unknown, data: { message: string }) => cb(data);

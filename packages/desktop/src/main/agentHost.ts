@@ -4,6 +4,14 @@ import { ConfigManager } from '@agentbuild/core/config/loader.js';
 import { bootstrapAgent, type BootstrappedAgent } from '@agentbuild/core/services/bootstrap/agentBootstrap.js';
 import { SessionStore } from '@agentbuild/core/services/sessionStore.js';
 import { setApprovalProjectRoot, setGlobalApprovalHandler } from '@agentbuild/core/services/approval.js';
+import {
+  applyApprovalChoice,
+  createApprovalSessionState,
+  shouldAutoApprove,
+  type ApprovalSessionState,
+} from '@agentbuild/core/services/approvalChoice.js';
+import { setQAHandler } from '@agentbuild/core/services/qa.js';
+import type { Question } from '@agentbuild/core/types/qa.js';
 import { parseMessageContent } from '@agentbuild/client/utils/messageContent.js';
 import { parseFileChange } from '@agentbuild/client/utils/formatFileChange.js';
 import { abortRun, createRunSignal, clearRunSignal, isRunAborted } from '@agentbuild/core/services/interrupt.js';
@@ -24,9 +32,16 @@ let boot: BootstrappedAgent | null = null;
 let config: AgentConfig | null = null;
 let sessionStore: SessionStore | null = null;
 let processing = false;
+let approvalSession: ApprovalSessionState = createApprovalSessionState();
 
 const pendingApprovals = new Map<string, {
+  type: ApprovalType;
+  details: string;
   resolve: (value: [boolean, string, boolean]) => void;
+}>();
+
+const pendingQA = new Map<string, {
+  resolve: (answers: Record<string, string>) => void;
 }>();
 
 function getWindow(): BrowserWindow | null {
@@ -157,11 +172,24 @@ export async function initAgent(projectRoot?: string, sessionName?: string): Pro
 
   setApprovalProjectRoot(config.projectRoot);
   sessionStore = new SessionStore(config.projectRoot);
+  approvalSession = createApprovalSessionState();
+
+  setQAHandler(async (questions: Question[]) => {
+    const qaId = msgId();
+    return new Promise<Record<string, string>>((resolve) => {
+      pendingQA.set(qaId, { resolve });
+      emit('agent:qa-needed', { id: qaId, questions });
+    });
+  });
 
   setGlobalApprovalHandler(async (type: ApprovalType, details: string) => {
+    if (config && shouldAutoApprove(type, config, approvalSession)) {
+      return [true, 'auto-approved', false];
+    }
+
     const approvalId = msgId();
     return new Promise<[boolean, string, boolean]>((resolve) => {
-      pendingApprovals.set(approvalId, { resolve });
+      pendingApprovals.set(approvalId, { type, details, resolve });
       emit('agent:approval-needed', { id: approvalId, type, details });
     });
   });
@@ -196,11 +224,32 @@ export async function createSession(name?: string): Promise<DesktopAgentState> {
 
 export function resolveApproval(id: string, choice: 'once' | 'always' | 'deny'): void {
   const pending = pendingApprovals.get(id);
-  if (!pending) return;
+  if (!pending || !config) return;
   pendingApprovals.delete(id);
-  const approved = choice !== 'deny';
-  const always = choice === 'always';
-  pending.resolve([approved, choice, always]);
+
+  const result = applyApprovalChoice(
+    choice,
+    pending.type,
+    pending.details,
+    config,
+    approvalSession,
+    config.projectRoot
+  );
+  pending.resolve(result);
+}
+
+export function resolveQA(id: string, answers: Record<string, string>): void {
+  const pending = pendingQA.get(id);
+  if (!pending) return;
+  pendingQA.delete(id);
+  pending.resolve(answers);
+}
+
+export function cancelQA(id: string): void {
+  const pending = pendingQA.get(id);
+  if (!pending) return;
+  pendingQA.delete(id);
+  pending.resolve({});
 }
 
 function toolActionLabel(name: string): string {
@@ -209,6 +258,7 @@ function toolActionLabel(name: string): string {
   if (name === 'edit_file' || name === 'apply_search_replace') return 'Edit';
   if (name === 'run_command' || name === 'execute_command' || name === 'run_shell') return 'Run';
   if (name === 'web_search') return 'Search';
+  if (name === 'ask_multiple_choice') return 'Questions for you';
   const cleaned = name.replace(/_/g, ' ');
   return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
 }

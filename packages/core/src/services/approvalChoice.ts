@@ -1,0 +1,85 @@
+import { AgentConfig, ApprovalChoice, ApprovalType } from '../types/core.js';
+import { loadPermissionRules, savePermissionRules } from './permissionRules.js';
+
+export interface ApprovalSessionState {
+  autoApproveShell: boolean;
+  autoApproveEdits: boolean;
+}
+
+export function createApprovalSessionState(): ApprovalSessionState {
+  return { autoApproveShell: false, autoApproveEdits: false };
+}
+
+export function shouldAutoApprove(
+  type: ApprovalType,
+  config: AgentConfig,
+  session: ApprovalSessionState
+): boolean {
+  if (type === 'shell') {
+    return Boolean(config.autoApproveShell || session.autoApproveShell);
+  }
+  return Boolean(config.autoApproveEdits || session.autoApproveEdits);
+}
+
+function extractShellPattern(details: string): string | null {
+  const trimmed = details.trim();
+  if (!trimmed) return null;
+  const firstLine = trimmed.split('\n')[0]?.trim();
+  return firstLine || trimmed;
+}
+
+function persistAlwaysAllow(
+  projectRoot: string,
+  type: ApprovalType,
+  details: string
+): void {
+  const rules = loadPermissionRules(projectRoot);
+
+  if (type === 'shell') {
+    const pattern = extractShellPattern(details);
+    const existing = rules.allow?.shell;
+    if (existing === true) return;
+
+    const patterns = Array.isArray(existing) ? [...existing] : [];
+    if (pattern && !patterns.includes(pattern)) {
+      patterns.push(pattern);
+    }
+    rules.allow = { ...rules.allow, shell: patterns.length > 0 ? patterns : true };
+  } else {
+    rules.allow = { ...rules.allow, [type]: true };
+  }
+
+  savePermissionRules(projectRoot, rules);
+}
+
+/**
+ * Apply user approval choice (once / always / deny).
+ * "Always" updates in-memory session flags and persists to permissions.json.
+ */
+export function applyApprovalChoice(
+  choice: ApprovalChoice,
+  type: ApprovalType,
+  details: string,
+  config: AgentConfig,
+  session: ApprovalSessionState,
+  projectRoot?: string
+): [boolean, string, boolean] {
+  const approved = choice !== 'deny';
+  const always = choice === 'always';
+
+  if (approved && always) {
+    if (type === 'shell') {
+      session.autoApproveShell = true;
+      config.autoApproveShell = true;
+    } else {
+      session.autoApproveEdits = true;
+      config.autoApproveEdits = true;
+    }
+    if (projectRoot) {
+      persistAlwaysAllow(projectRoot, type, details);
+    }
+  }
+
+  const message = approved ? 'approved by user' : 'denied by user';
+  return [approved, message, always];
+}

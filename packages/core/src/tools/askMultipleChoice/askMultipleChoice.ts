@@ -20,11 +20,10 @@ export class AskMultipleChoiceTool extends CoreTool<typeof askMultipleChoiceSche
   async _call({ questions }: z.infer<typeof askMultipleChoiceSchema>): Promise<string> {
     const qaHandler = getQAHandler();
     if (!qaHandler) {
-      const fallbackAnswers: Record<string, string> = {};
-      for (const q of questions) {
-        fallbackAnswers[q.id] = q.options[0] || '';
-      }
-      return JSON.stringify(fallbackAnswers);
+      return (
+        '[ERROR] ask_multiple_choice requires an interactive UI (desktop or TUI). ' +
+        'No Q&A handler is registered — ask the user in plain text instead of using this tool.'
+      );
     }
 
     try {

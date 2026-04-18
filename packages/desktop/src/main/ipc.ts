@@ -7,6 +7,8 @@ import {
   sendMessage,
   interruptAgent,
   resolveApproval,
+  resolveQA,
+  cancelQA,
   getCurrentState,
   listSlashCommands,
 } from './agentHost.js';
@@ -38,6 +40,14 @@ export function registerIpcHandlers(): void {
 
   ipcMain.handle('agent:approve', (_e, id: string, choice: 'once' | 'always' | 'deny') => {
     resolveApproval(id, choice);
+  });
+
+  ipcMain.handle('agent:qa-submit', (_e, id: string, answers: Record<string, string>) => {
+    resolveQA(id, answers);
+  });
+
+  ipcMain.handle('agent:qa-cancel', (_e, id: string) => {
+    cancelQA(id);
   });
 
   ipcMain.handle('agent:get-state', () => getCurrentState());

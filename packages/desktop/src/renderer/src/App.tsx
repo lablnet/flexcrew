@@ -4,6 +4,7 @@ import { ChatHeader } from './components/ChatHeader.js';
 import { ChatView } from './components/ChatView.js';
 import { InputBar } from './components/InputBar.js';
 import { ApprovalModal } from './components/ApprovalModal.js';
+import { QAModal } from './components/QAModal.js';
 import { useDesktopAgent } from './hooks/useDesktopAgent.js';
 
 export function App() {
@@ -15,6 +16,7 @@ export function App() {
     status,
     streamText,
     pendingApproval,
+    pendingQA,
     error,
     ready,
     commands,
@@ -23,6 +25,8 @@ export function App() {
     sendMessage,
     interrupt,
     approve,
+    submitQA,
+    cancelQA,
     pickProject,
   } = useDesktopAgent();
 
@@ -73,6 +77,10 @@ export function App() {
 
       {pendingApproval && (
         <ApprovalModal approval={pendingApproval} onApprove={approve} />
+      )}
+
+      {pendingQA && (
+        <QAModal qa={pendingQA} onSubmit={submitQA} onCancel={cancelQA} />
       )}
     </>
   );

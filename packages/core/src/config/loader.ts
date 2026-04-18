@@ -4,6 +4,7 @@ import dotenv from 'dotenv';
 import { AgentConfig, EffortLevel } from '../types/core.js';
 import { effortToTemperature } from './effort.js';
 import { getMcpConfigPath } from '../paths/agentbuildPaths.js';
+import { resolveConfigContextWindow } from './modelContext.js';
 
 /** Walk up from startDir and return the nearest ancestor `.env` file. */
 export function findNearestEnvFile(startDir: string): string | null {
@@ -67,8 +68,12 @@ export class ConfigManager {
     const allowedStr = process.env.AGENTBUILD_ALLOWED_TOOLS;
     const disallowedStr = process.env.AGENTBUILD_DISALLOWED_TOOLS;
 
-    const ctxStr = process.env.AGENTBUILD_CONTEXT_WINDOW;
-    const contextWindow = ctxStr ? parseInt(ctxStr, 10) : 128000;
+    const contextWindow = resolveConfigContextWindow(model, process.env.AGENTBUILD_CONTEXT_WINDOW);
+
+    const autoCompactThresholdStr = process.env.AGENTBUILD_AUTO_COMPACT_THRESHOLD;
+    const autoCompactThreshold = autoCompactThresholdStr
+      ? parseFloat(autoCompactThresholdStr)
+      : 0.85;
 
     const maxTokensStr = process.env.AGENTBUILD_MAX_TOKENS;
     const maxTokens = maxTokensStr ? parseInt(maxTokensStr, 10) : undefined;
@@ -98,6 +103,8 @@ export class ConfigManager {
       extraDirs: extraDirsStr ? extraDirsStr.split(',').map(s => s.trim()).filter(Boolean) : undefined,
       allowedTools: allowedStr ? allowedStr.split(',').map(s => s.trim()).filter(Boolean) : undefined,
       disallowedTools: disallowedStr ? disallowedStr.split(',').map(s => s.trim()).filter(Boolean) : undefined,
+      autoCompact: process.env.AGENTBUILD_AUTO_COMPACT?.toLowerCase() !== 'false',
+      autoCompactThreshold,
     };
   }
 }

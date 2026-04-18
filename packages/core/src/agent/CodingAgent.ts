@@ -1,6 +1,6 @@
 import { StructuredTool } from '@langchain/core/tools';
 import { Workspace } from '../workspace/Workspace.js';
-import { AgentConfig } from '../types/core.js';
+import { AgentConfig, ContextUsage } from '../types/core.js';
 import { ContextManager } from '../context/manager.js';
 import { createChatModel, getModelDisplayName } from '../llm/factory.js';
 import { configureTools } from '../tools/registry.js';
@@ -51,6 +51,8 @@ export class CodingAgent implements AgentRuntime {
   pluginSkillPrompt = '';
   budget: BudgetTracker;
   sessionName: string;
+  /** Set when auto-compact runs at the start of a turn; cleared after the host reads it. */
+  lastAutoCompact?: string;
 
   /**
    * Creates a new CodingAgent.
@@ -266,6 +268,13 @@ export class CodingAgent implements AgentRuntime {
    */
   get usage(): [number, number, number] {
     return this.context.getUsage();
+  }
+
+  /**
+   * Get detailed context window usage (used, total, remaining, percent).
+   */
+  getContextUsage(): ContextUsage {
+    return this.context.getContextUsage();
   }
 
   /**

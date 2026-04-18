@@ -12,6 +12,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
 }) => {
   const [branch, setBranch] = useState('');
   const [used, total, pct] = tokenUsage;
+  const remaining = Math.max(0, total - used);
 
   useEffect(() => {
     try {
@@ -79,7 +80,7 @@ export const StatusBar: React.FC<StatusBarProps> = ({
         <Text color="magenta">{displayModel}</Text>
         <Text color="gray"> │ </Text>
         <Text color={tokenColor}>
-          {formatTokens(used)} / {formatTokens(total)} ({pct.toFixed(1)}%)
+          {formatTokens(used)} / {formatTokens(total)} ({pct.toFixed(1)}%) · {formatTokens(remaining)} left
         </Text>
       </Box>
     </Box>

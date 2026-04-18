@@ -30,7 +30,7 @@ describe('ContextManager', () => {
     expect(prompt).toContain('export function util()');
   });
 
-  it('computes usage percentage', () => {
+  it('computes usage percentage and remaining tokens', () => {
     const mgr = new ContextManager(1000);
     mgr.setSystemPrompt('x'.repeat(500));
     const [used, total, pct] = mgr.getUsage();
@@ -38,6 +38,10 @@ describe('ContextManager', () => {
     expect(used).toBeGreaterThan(0);
     expect(pct).toBeGreaterThan(0);
     expect(pct).toBeLessThanOrEqual(100);
+
+    const detail = mgr.getContextUsage();
+    expect(detail.remaining).toBe(total - used);
+    expect(detail.percent).toBe(pct);
   });
 
   it('detects when compaction threshold is reached', () => {

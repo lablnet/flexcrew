@@ -1,5 +1,12 @@
 export type EffortLevel = 'low' | 'medium' | 'high';
 
+export interface ContextUsage {
+  used: number;
+  total: number;
+  remaining: number;
+  percent: number;
+}
+
 export interface AgentConfig {
   model: string;
   temperature: number;
@@ -28,6 +35,10 @@ export interface AgentConfig {
   worktree?: string;
   /** Extra plugin roots (like claude --plugin-dir). Loaded at startup and on /reload-plugins. */
   pluginDirs?: string[];
+  /** Auto-compact conversation when context usage crosses the threshold (default: true). */
+  autoCompact?: boolean;
+  /** Fraction of context window (0–1) that triggers auto-compact (default: 0.85). */
+  autoCompactThreshold?: number;
 }
 
 export interface AttachedFile {

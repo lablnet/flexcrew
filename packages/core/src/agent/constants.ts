@@ -19,4 +19,6 @@ export const DEFAULT_AGENT_CONFIG = {
   persistHistory: false,
   headless: false,
   theme: 'classic' as const,
+  autoCompact: true,
+  autoCompactThreshold: 0.85,
 };

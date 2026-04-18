@@ -1,0 +1,50 @@
+import { AgentRuntime } from '../types.js';
+
+export interface CompactResult {
+  message: string;
+  summary: string;
+  focus?: string;
+}
+
+/**
+ * Run conversation compaction — shared by `/compact` and auto-compact before invoke.
+ * Uses ContextManager.compactHistory() (AgentBuild logic, not a LangChain API).
+ *
+ * @param agent Agent runtime state
+ * @param focus Optional focus hint from `/compact <focus>`
+ *
+ * @since 0.1.0
+ * @author Muhammad Umer Farooq<umer@lablnet.com>
+ */
+export function runCompact(agent: AgentRuntime, focus?: string): CompactResult {
+  const message = agent.context.compactHistory();
+  const summary = agent.context.summary();
+  return { message, summary, focus: focus?.trim() || undefined };
+}
+
+/**
+ * Auto-compact when context usage crosses the configured threshold.
+ * Delegates to runCompact() — same path as the `/compact` slash command.
+ *
+ * @param agent Agent runtime state
+ * @returns Compaction result message, or null if no compaction ran
+ *
+ * @since 0.1.0
+ * @author Muhammad Umer Farooq<umer@lablnet.com>
+ */
+export function maybeAutoCompact(agent: AgentRuntime): string | null {
+  if (agent.config.autoCompact === false) return null;
+
+  const threshold = agent.config.autoCompactThreshold ?? 0.85;
+  if (!agent.context.shouldCompact(threshold)) return null;
+
+  const { message } = runCompact(agent);
+  if (message === 'Not enough history to compact.') return null;
+  return message;
+}
+
+/** Format compact output for slash-command UI (TUI / desktop). */
+export function formatCompactResult(result: CompactResult): string {
+  const focusNote = result.focus ? `\n[dim]Focus hint: ${result.focus}[/dim]` : '';
+  return `[green]${result.message}[/green]\n\n${result.summary}${focusNote}`;
+}

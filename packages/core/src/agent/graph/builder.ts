@@ -4,6 +4,7 @@ import { EDIT_TOOLS } from '../constants.js';
 import { AgentRuntime } from '../types.js';
 import { currentGraphCheckpointId } from './config.js';
 import { normalizeToolName, normalizeToolInput, normalizeToolResult } from '../../utils/toolResult.js';
+import { estimateToolsTokenOverhead } from '../../utils/toolTokens.js';
 
 /**
  * Create the LangGraph react agent with wrapped tools.
@@ -22,6 +23,10 @@ export function createAgentGraph(agent: AgentRuntime, systemPrompt: string): any
     ...agent.extraTools,
     ...agent.mcpTools,
   ];
+
+  agent.context.setToolsTokenOverhead(
+    estimateToolsTokenOverhead(tools, agent.config.model)
+  );
 
   // Wrap tools to add additional functionality
   const wrappedTools = tools.map((originalTool) => {

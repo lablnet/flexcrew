@@ -107,6 +107,11 @@ export function useAgentTurn(
 
       await agent.invoke(processedText, undefined, undefined, { callbacks, signal });
 
+      if (agent.lastAutoCompact) {
+        appendHistory(`[dim]◇ Auto-compacted context — ${agent.lastAutoCompact}[/dim]`);
+        agent.lastAutoCompact = undefined;
+      }
+
       const duration = ((Date.now() - startTime) / 1000).toFixed(1);
       appendHistory(`[dim]✓ Turn completed in ${duration}s.[/dim]`);
       agent.saveHistory();

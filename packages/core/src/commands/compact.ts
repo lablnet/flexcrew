@@ -1,5 +1,6 @@
 import { Command } from './base.js';
 import { CommandContext } from '../types/commands.js';
+import { formatCompactResult, runCompact } from '../agent/lifecycle/compact.js';
 
 export class CompactCommand extends Command {
   name = 'compact';
@@ -9,9 +10,6 @@ export class CompactCommand extends Command {
 
   async execute(ctx: CommandContext): Promise<string> {
     const focus = ctx.args.join(' ').trim();
-    const result = ctx.agent.compactHistory();
-    const summary = ctx.agent.getContextSummary();
-    const focusNote = focus ? `\n[dim]Focus hint: ${focus}[/dim]` : '';
-    return `[green]${result}[/green]\n\n${summary}${focusNote}`;
+    return formatCompactResult(runCompact(ctx.agent, focus));
   }
 }

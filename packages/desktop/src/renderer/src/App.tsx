@@ -50,7 +50,11 @@ export function App() {
         />
 
         <main className="chat-main flex min-h-0 min-w-0 flex-1 flex-col">
-          <ChatHeader sessionName={state.sessionName} model={state.model} />
+          <ChatHeader
+            sessionName={state.sessionName}
+            model={state.model}
+            contextUsage={state.contextUsage}
+          />
           <ChatView
             messages={displayMessages}
             streamText={streamText}

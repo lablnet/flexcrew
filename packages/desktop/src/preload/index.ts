@@ -1,7 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import { electronAPI } from '@electron-toolkit/preload';
 import type { SessionMeta } from '@agentbuild/core/types/session.js';
-import type { ApprovalChoice, ChatMessage, DesktopAgentState } from '../shared/types.js';
+import type { ApprovalChoice, ChatMessage, DesktopAgentState, SlashCommandInfo } from '../shared/types.js';
 
 export type { ApprovalChoice };
 
@@ -22,6 +22,8 @@ const agentApi = {
     ipcRenderer.invoke('agent:approve', id, choice),
   getState: (): Promise<DesktopAgentState | null> =>
     ipcRenderer.invoke('agent:get-state'),
+  listCommands: (): Promise<SlashCommandInfo[]> =>
+    ipcRenderer.invoke('agent:list-commands'),
   pickProject: (): Promise<string | null> =>
     ipcRenderer.invoke('dialog:pick-project'),
 

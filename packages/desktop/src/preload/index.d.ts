@@ -1,5 +1,5 @@
 import type { SessionMeta } from '@agentbuild/core/types/session.js';
-import type { ApprovalChoice, ChatMessage, DesktopAgentState } from '../shared/types.js';
+import type { ApprovalChoice, ChatMessage, DesktopAgentState, SlashCommandInfo } from '../shared/types.js';
 
 export type { ApprovalChoice };
 
@@ -12,6 +12,7 @@ export interface AgentApi {
   interrupt: () => Promise<DesktopAgentState | null>;
   approve: (id: string, choice: ApprovalChoice) => void;
   getState: () => Promise<DesktopAgentState | null>;
+  listCommands: () => Promise<SlashCommandInfo[]>;
   pickProject: () => Promise<string | null>;
   onState: (cb: (state: DesktopAgentState) => void) => () => void;
   onTurnStart: (cb: () => void) => () => void;

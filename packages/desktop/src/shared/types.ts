@@ -20,3 +20,10 @@ export interface DesktopAgentState {
 }
 
 export type ApprovalChoice = 'once' | 'always' | 'deny';
+
+export interface SlashCommandInfo {
+  name: string;
+  aliases: string[];
+  help: string;
+  usage: string;
+}

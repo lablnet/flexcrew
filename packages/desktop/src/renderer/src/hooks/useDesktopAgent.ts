@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { SessionMeta } from '@agentbuild/core/types/session.js';
-import type { ApprovalChoice, ChatMessage, DesktopAgentState } from '../../../shared/types.js';
+import type { ApprovalChoice, ChatMessage, DesktopAgentState, SlashCommandInfo } from '../../../shared/types.js';
 
 export interface PendingApproval {
   id: string;
@@ -18,6 +18,7 @@ export function useDesktopAgent() {
   const [pendingApproval, setPendingApproval] = useState<PendingApproval | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
+  const [commands, setCommands] = useState<SlashCommandInfo[]>([]);
 
   const displayMessages = useMemo(() => {
     const persisted = state?.messages ?? [];
@@ -30,13 +31,19 @@ export function useDesktopAgent() {
     setSessions(list);
   }, []);
 
+  const refreshCommands = useCallback(async () => {
+    const list = await window.agentApi.listCommands();
+    setCommands(list);
+  }, []);
+
   const init = useCallback(async (projectRoot?: string) => {
     const s = await window.agentApi.init(projectRoot);
     setState(s);
     setLiveMessages([]);
     await refreshSessions();
+    await refreshCommands();
     setReady(true);
-  }, [refreshSessions]);
+  }, [refreshSessions, refreshCommands]);
 
   const switchSession = useCallback(async (name: string) => {
     const s = await window.agentApi.switchSession(name);
@@ -120,6 +127,7 @@ export function useDesktopAgent() {
     pendingApproval,
     error,
     ready,
+    commands,
     switchSession,
     newSession,
     sendMessage,

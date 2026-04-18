@@ -5,6 +5,8 @@ import './index.css';
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <div className="dark h-full">
+      <App />
+    </div>
   </StrictMode>
 );

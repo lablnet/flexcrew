@@ -7,17 +7,24 @@ import { SessionStore } from '../../../src/services/sessionStore.js';
 
 describe('SessionStore', () => {
   let tmpDir: string;
+  let projectRoot: string;
+  const prevHome = process.env.AGENTBUILD_HOME;
 
   beforeEach(() => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agentbuild-session-'));
+    process.env.AGENTBUILD_HOME = tmpDir;
+    projectRoot = path.join(tmpDir, 'project');
+    fs.mkdirSync(projectRoot, { recursive: true });
   });
 
   afterEach(() => {
+    if (prevHome === undefined) delete process.env.AGENTBUILD_HOME;
+    else process.env.AGENTBUILD_HOME = prevHome;
     fs.rmSync(tmpDir, { recursive: true, force: true });
   });
 
   it('saves and loads a session', () => {
-    const store = new SessionStore(tmpDir);
+    const store = new SessionStore(projectRoot);
     const messages = [
       new HumanMessage({ content: 'hello' }),
       new AIMessage({ content: 'hi there' }),
@@ -32,13 +39,13 @@ describe('SessionStore', () => {
   });
 
   it('tracks last session name', () => {
-    const store = new SessionStore(tmpDir);
+    const store = new SessionStore(projectRoot);
     store.save('alpha', [new HumanMessage({ content: 'a' })]);
     expect(store.getLastSessionName()).toBe('alpha');
   });
 
   it('lists sessions with metadata', () => {
-    const store = new SessionStore(tmpDir);
+    const store = new SessionStore(projectRoot);
     store.save('one', [new HumanMessage({ content: 'x' })]);
     store.save('two', [new HumanMessage({ content: 'y' }), new AIMessage({ content: 'z' })]);
 

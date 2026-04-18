@@ -5,7 +5,7 @@ import { formatPermissionRules, getPermissionsPath, loadPermissionRules } from '
 export class PermissionsCommand extends Command {
   name = 'permissions';
   aliases = ['allowed-tools', 'perms'];
-  help = 'Show permission allow/deny rules from .agentbuild/permissions.json.';
+  help = 'Show permission allow/deny rules from ~/.agentbuild/projects/<slug>/permissions.json.';
 
   async execute(ctx: CommandContext): Promise<string> {
     const rules = loadPermissionRules(ctx.agent.config.projectRoot);

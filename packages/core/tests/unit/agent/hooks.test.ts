@@ -4,6 +4,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { spawnSync } from 'child_process';
 import { HookManager } from '../../../src/agent/hooks.js';
+import { getHooksDir } from '../../../src/paths/agentbuildPaths.js';
 
 vi.mock('child_process', () => ({
   spawnSync: vi.fn(),
@@ -17,7 +18,7 @@ describe('HookManager', () => {
 
   beforeEach(() => {
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agentbuild-hooks-'));
-    const hooksDir = path.join(tmpDir, '.agentbuild', 'hooks');
+    const hooksDir = getHooksDir(tmpDir);
     fs.mkdirSync(hooksDir, { recursive: true });
     fs.writeFileSync(
       path.join(hooksDir, 'pre-tool.sh'),

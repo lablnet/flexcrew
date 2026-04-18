@@ -3,6 +3,7 @@ import { spawn } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 import { CoreTool } from '../base.js';
+import { getTasksDir } from '../../paths/agentbuildPaths.js';
 import { activeTasks } from './activeTasks.js';
 import { BackgroundTask } from '../../types/task.js';
 
@@ -12,13 +13,13 @@ const startBackgroundTaskSchema = z.object({
 
 export class StartBackgroundTaskTool extends CoreTool<typeof startBackgroundTaskSchema> {
   name = 'start_background_task';
-  description = 'Run a shell command in the background (detached). Logs output to .agentbuild/tasks/<task_id>.log. Returns the task ID.';
+  description = 'Run a shell command in the background (detached). Logs output to ~/.agentbuild/projects/<project>/tasks/<task_id>.log. Returns the task ID.';
   schema = startBackgroundTaskSchema;
 
   async _call({ command }: z.infer<typeof startBackgroundTaskSchema>): Promise<string> {
     const ws = this.workspace;
     const taskId = `task_${Date.now()}`;
-    const logDir = path.join(ws.root, '.agentbuild', 'tasks');
+    const logDir = getTasksDir(ws.root);
     if (!fs.existsSync(logDir)) {
       fs.mkdirSync(logDir, { recursive: true });
     }
@@ -53,7 +54,7 @@ export class StartBackgroundTaskTool extends CoreTool<typeof startBackgroundTask
         fs.closeSync(logStream);
       });
 
-      return `[OK] Started background task: ${taskId} (PID: ${child.pid}). Logs are stored in .agentbuild/tasks/${taskId}.log`;
+      return `[OK] Started background task: ${taskId} (PID: ${child.pid}). Logs are stored in ~/.agentbuild/projects/.../tasks/${taskId}.log`;
     } catch (e: any) {
       return `[ERROR] Failed to start background task: ${e.message || e}`;
     }

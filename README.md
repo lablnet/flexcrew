@@ -20,7 +20,7 @@ Inspired by Claude Code and Grok Build — an agent that can read, edit, search,
 
 ### Desktop UI
 - Electron app with React + Tailwind
-- Sidebar with conversation history — lists saved sessions from `.agentbuild/sessions/`
+- Sidebar with conversation history — lists saved sessions from `~/.agentbuild/projects/<slug>/sessions/`
 - New chat, switch sessions, pick project folder
 - Streaming responses, tool-activity indicators, approval modal
 - Same agent core, tools, and session files as the CLI
@@ -54,15 +54,15 @@ The agent can call tools on your behalf:
 - `/init` generates a starter `AGENT.md` from your codebase
 
 ### Sessions & checkpoints
-- **Named sessions** stored in `.agentbuild/sessions/`
+- **Named sessions** stored in `~/.agentbuild/projects/<slug>/sessions/`
 - Continue last session: `-c` / `--continue`
 - Resume by name: `-r <name>` or `/resume <name>`
 - Name a session: `-n <name>`
-- **Checkpoints** before file edits in `.agentbuild/checkpoints/`
+- **Checkpoints** before file edits in `~/.agentbuild/projects/<slug>/checkpoints/`
 - `/rewind` restores conversation and file snapshots
 
 ### Permission rules
-- Configure allow/deny patterns in `.agentbuild/permissions.json`
+- Configure allow/deny patterns in `~/.agentbuild/projects/<slug>/permissions.json`
 - Auto-approve safe commands, block dangerous ones, or prompt as usual
 - View rules with `/permissions`
 
@@ -79,7 +79,9 @@ The agent can call tools on your behalf:
 - `--yes` — auto-approve all actions
 
 ### MCP
-- Configure servers in `.agentbuild/mcp.json`
+- **Global** (user-specific): `~/.agentbuild/projects/<slug>/mcp.json`
+- **Local** (project, commit-friendly): `<project>/.agentbuild/mcp.json` — merged at runtime; local overrides global on name conflicts
+- CLI: `agentbuild mcp add <name> ...` (global) or `--local` for project config
 - Agent calls external tools via `mcp_call`
 
 ## Quick start
@@ -176,18 +178,32 @@ cat package.json | pnpm start -- -p "summarize dependencies" --output-format jso
 | `Up` / `Down` | Input history |
 | `Ctrl+C` | Exit |
 
-## Project layout (`.agentbuild/`)
+## Storage layout
+
+**Global runtime store** (`~/.agentbuild/`, override with `AGENTBUILD_HOME`):
+
+```
+~/.agentbuild/projects/<project-slug>/
+├── meta.json            # project root + slug mapping
+├── sessions/            # Named conversation sessions
+├── langgraph/           # LangGraph checkpoints
+├── checkpoints/         # Auto-snapshots before file edits
+├── permissions.json     # Allow/deny rules for approvals
+├── mcp.json             # User/global MCP overrides
+├── tasks/               # Background task logs
+├── exports/             # Session exports
+├── input_history.json   # Prompt input history
+└── llm_debug.json       # LLM debug log
+```
+
+**Project-local config** (`<project>/.agentbuild/` — stays in the repo):
 
 ```
 .agentbuild/
-├── sessions/          # Named conversation sessions
-├── checkpoints/       # Auto-snapshots before file edits
-├── permissions.json   # Allow/deny rules for approvals
-├── skills/            # Custom slash commands (/skillify)
-├── hooks/             # pre-tool, post-tool, post-edit scripts
-├── mcp.json           # MCP server configuration
-├── chat_history.json  # Legacy (auto-migrated to sessions)
-└── input_history.json # Prompt input history
+├── skills/              # Custom skills (/skillify) — injected into system prompt
+├── plugins/             # Plugin packages
+├── hooks/               # pre-tool, post-tool, post-edit scripts
+└── mcp.json             # Project MCP servers (merged with global store)
 ```
 
 ## Architecture
@@ -220,7 +236,7 @@ packages/core/src/
 └── utils/             # Diff + token estimation
 ```
 
-Desktop runs the agent in the Electron **main process**; the renderer talks over IPC. CLI and desktop both read/write `.agentbuild/sessions/`.
+Desktop runs the agent in the Electron **main process**; the renderer talks over IPC. CLI and desktop both read/write `~/.agentbuild/projects/<slug>/sessions/`.
 
 ## Development
 

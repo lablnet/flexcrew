@@ -5,6 +5,7 @@ import { CodingAgent } from '@agentbuild/core/agent/CodingAgent.js';
 import { AgentConfig } from '@agentbuild/core/types/core.js';
 import { applyThemeMarkup } from '../theme.js';
 import { extractTextMessageContent } from '@agentbuild/client/utils/messageContent.js';
+import { getInputHistoryPath } from '@agentbuild/core/paths/agentbuildPaths.js';
 
 export function buildBlocksFromAgent(config: AgentConfig, agent: CodingAgent): string[] {
   const welcome = applyThemeMarkup(
@@ -61,7 +62,7 @@ export function useChatHistory(config: AgentConfig, agent: CodingAgent | null) {
     if (!agent) return;
     setBlocks(buildBlocksFromAgent(config, agent));
 
-    const inputHistoryPath = path.join(config.projectRoot, '.agentbuild', 'input_history.json');
+    const inputHistoryPath = getInputHistoryPath(config.projectRoot);
     if (fs.existsSync(inputHistoryPath)) {
       try {
         const raw = fs.readFileSync(inputHistoryPath, { encoding: 'utf-8' });
@@ -79,7 +80,7 @@ export function useChatHistory(config: AgentConfig, agent: CodingAgent | null) {
     const newHistory = [...history, trimmed];
     setHistory(newHistory);
 
-    const inputHistoryPath = path.join(config.projectRoot, '.agentbuild', 'input_history.json');
+    const inputHistoryPath = getInputHistoryPath(config.projectRoot);
     try {
       const historyDir = path.dirname(inputHistoryPath);
       if (!fs.existsSync(historyDir)) {

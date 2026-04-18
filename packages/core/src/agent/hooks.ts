@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { spawnSync } from 'child_process';
+import { getHooksDir } from '../paths/agentbuildPaths.js';
 
 export class HookManager {
   projectRoot: string;
@@ -10,12 +11,12 @@ export class HookManager {
   }
 
   private getHooksDir(): string {
-    return path.join(this.projectRoot, '.agentbuild', 'hooks');
+    return getHooksDir(this.projectRoot);
   }
 
   /**
    * Run a hook if it exists.
-   * Looks for name.sh or name.js in .agentbuild/hooks/
+   * Looks for name.sh or name.js in <project>/.agentbuild/hooks/
    */
   runHook(hookName: string, envPayload: Record<string, string> = {}): void {
     const hooksDir = this.getHooksDir();

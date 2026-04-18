@@ -2,6 +2,7 @@ import { z } from 'zod';
 import * as fs from 'fs';
 import * as path from 'path';
 import { CoreTool } from '../base.js';
+import { getTasksDir } from '../../paths/agentbuildPaths.js';
 
 const getBackgroundTaskOutputSchema = z.object({
   task_id: z.string().describe('The unique task ID of the background task'),
@@ -15,7 +16,7 @@ export class GetBackgroundTaskOutputTool extends CoreTool<typeof getBackgroundTa
 
   async _call({ task_id, lines_count = 50 }: z.infer<typeof getBackgroundTaskOutputSchema>): Promise<string> {
     const ws = this.workspace;
-    const logFile = path.join(ws.root, '.agentbuild', 'tasks', `${task_id}.log`);
+    const logFile = path.join(getTasksDir(ws.root), `${task_id}.log`);
     if (!fs.existsSync(logFile)) {
       return `[ERROR] Log file not found for task: ${task_id}`;
     }

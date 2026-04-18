@@ -1,14 +1,14 @@
 import * as fs from 'fs';
-import * as path from 'path';
 import { Command } from './base.js';
 import { CommandContext } from '../types/commands.js';
+import { getHooksDir } from '../paths/agentbuildPaths.js';
 
 export class HooksCommand extends Command {
   name = 'hooks';
   help = 'List configured hooks in .agentbuild/hooks/.';
 
   async execute(ctx: CommandContext): Promise<string> {
-    const hooksDir = path.join(ctx.agent.config.projectRoot, '.agentbuild', 'hooks');
+    const hooksDir = getHooksDir(ctx.agent.config.projectRoot);
     if (!fs.existsSync(hooksDir)) {
       return '[dim]No hooks directory. Create .agentbuild/hooks/ with pre-tool.js, post-tool.js, or post-edit.js[/dim]';
     }

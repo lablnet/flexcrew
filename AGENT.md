@@ -33,8 +33,8 @@ packages/
 - Filesystem tools are unified under `src/tools/filesystem/`.
 - Use `text_search` (not the removed `grep` tool) for content search.
 - Adapters live inside their tool folder (e.g. `tools/search/adapters/`), not at the src root.
-- Sessions: `.agentbuild/sessions/`; LangGraph checkpoints: `.agentbuild/langgraph/`; edit snapshots: `.agentbuild/checkpoints/`; permissions: `.agentbuild/permissions.json`.
-- Skills: markdown in `.agentbuild/skills/*/SKILL.md` (system prompt). Plugins: `.agentbuild/plugins/` or `--plugin-dir` (manifest + skills + optional JS tools). `/reload-plugins` hot-reloads without restart.
+- Global store: `~/.agentbuild/` (override with `AGENTBUILD_HOME`). Per-project runtime data: `~/.agentbuild/projects/<project-slug>/` (sessions, langgraph, checkpoints, permissions, global mcp.json, tasks, exports).
+- Project-local: `<project>/.agentbuild/skills/`, `plugins/`, `hooks/`, `mcp.json` (skills in system prompt; local MCP merged with global, local wins on conflicts). `/reload-plugins` hot-reloads without restart.
 - Slash commands include `/compact`, `/resume`, `/init`, `/rewind`, `/permissions`.
 - CLI: `-p/--print`, `-c/--continue`, `-r/--resume <name>`, `-n/--name`, `--output-format json`.
 

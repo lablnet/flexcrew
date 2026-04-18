@@ -11,7 +11,8 @@ const mcpCallSchema = z.object({
 export class McpCallTool extends CoreTool<typeof mcpCallSchema> {
   name = 'mcp_call';
   description =
-    'Call a tool on an external MCP (Model Context Protocol) server configured in .agentbuild/mcp.json. ' +
+    'Call a tool on an external MCP (Model Context Protocol) server configured in mcp.json ' +
+    '(global: ~/.agentbuild/projects/<slug>/mcp.json, local: <project>/.agentbuild/mcp.json). ' +
     'Prefer the native mcp_<server>_<tool> tools when available.';
   schema = mcpCallSchema;
 

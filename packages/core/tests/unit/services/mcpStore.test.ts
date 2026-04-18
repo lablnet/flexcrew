@@ -1,11 +1,13 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 import {
   addMcpServer,
+  getLocalMcpConfigPath,
   getMcpConfigPath,
   getMcpServer,
+  getMcpServerScope,
   listMcpServers,
   loadMcpConfig,
   removeMcpServer,
@@ -13,6 +15,20 @@ import {
 } from '../../../src/services/mcp/store.js';
 
 describe('mcpStore', () => {
+  let tmpHome: string;
+  const prevHome = process.env.AGENTBUILD_HOME;
+
+  beforeEach(() => {
+    tmpHome = fs.mkdtempSync(path.join(os.tmpdir(), 'agentbuild-mcp-home-'));
+    process.env.AGENTBUILD_HOME = tmpHome;
+  });
+
+  afterEach(() => {
+    if (prevHome === undefined) delete process.env.AGENTBUILD_HOME;
+    else process.env.AGENTBUILD_HOME = prevHome;
+    fs.rmSync(tmpHome, { recursive: true, force: true });
+  });
+
   it('adds, lists, gets, and removes MCP servers', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agentbuild-mcp-'));
 
@@ -84,5 +100,27 @@ describe('mcpStore', () => {
     expect(loadMcpConfig(root)).toEqual({ mcpServers: {} });
     expect(listMcpServers(root)).toEqual({});
     expect(getMcpServer(root, 'nope')).toBeUndefined();
+  });
+
+  it('merges global and local configs with local overriding global', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agentbuild-mcp-merge-'));
+
+    addMcpServer(root, 'shared', { command: 'echo', args: ['global'] }, 'global');
+    addMcpServer(root, 'shared', { command: 'echo', args: ['local'] }, 'local');
+    addMcpServer(root, 'local-only', { command: 'echo', args: ['only'] }, 'local');
+
+    const servers = listMcpServers(root);
+    expect(servers.shared).toMatchObject({ command: 'echo', args: ['local'] });
+    expect(servers['local-only']).toBeDefined();
+    expect(getMcpServerScope(root, 'shared')).toBe('local');
+    expect(getMcpServerScope(root, 'local-only')).toBe('local');
+
+    expect(removeMcpServer(root, 'shared')).toBe(true);
+    expect(getMcpServer(root, 'shared')).toMatchObject({ args: ['global'] });
+    expect(getMcpServerScope(root, 'shared')).toBe('global');
+
+    expect(removeMcpServer(root, 'shared', 'global')).toBe(true);
+    expect(getMcpServer(root, 'shared')).toBeUndefined();
+    expect(fs.existsSync(getLocalMcpConfigPath(root))).toBe(true);
   });
 });

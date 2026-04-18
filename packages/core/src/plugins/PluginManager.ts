@@ -13,6 +13,7 @@ import {
 import { Workspace } from '../workspace/Workspace.js';
 import { StructuredTool } from '@langchain/core/tools';
 import { loadSkillPromptFromList, loadSkillsFromDir } from '../services/skillLoader.js';
+import { getPluginsDir } from '../paths/agentbuildPaths.js';
 
 const MANIFEST_DIRS = ['.agentbuild-plugin', '.claude-plugin'];
 
@@ -110,7 +111,7 @@ export class PluginManager {
   private discoverPluginRoots(): string[] {
     const roots = new Set<string>();
 
-    const projectPluginsDir = path.join(this.projectRoot, '.agentbuild', 'plugins');
+    const projectPluginsDir = getPluginsDir(this.projectRoot);
     if (fs.existsSync(projectPluginsDir)) {
       for (const entry of fs.readdirSync(projectPluginsDir, { withFileTypes: true })) {
         if (entry.name.startsWith('.')) continue;

@@ -17,6 +17,11 @@ export class HookManager {
   /**
    * Run a hook if it exists.
    * Looks for name.sh or name.js in <project>/.agentbuild/hooks/
+   *
+   * @param hookName Hook name
+   * @param envPayload Environment variables
+   * @since 0.1.0
+   * @author Muhammad Umer Farooq<umer@lablnet.com>
    */
   runHook(hookName: string, envPayload: Record<string, string> = {}): void {
     const hooksDir = this.getHooksDir();

@@ -63,9 +63,12 @@ export function createAgentGraph(agent: AgentRuntime, systemPrompt: string): any
         }
       }
 
+      // Invoke tool with original args
       const res = await (originalTool as any).invoke(args, config);
+      // Normalize tool result
       const resStr = normalizeToolResult(res);
 
+      // Trigger post-tool hook for all tools
       if ((agent as any).onToolEnd) {
         try {
           (agent as any).onToolEnd(toolName, resStr);

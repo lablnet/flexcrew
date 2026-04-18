@@ -15,6 +15,7 @@ export interface CompactResult {
  *
  * @since 0.1.0
  * @author Muhammad Umer Farooq<umer@lablnet.com>
+ * @returns Compaction result
  */
 export function runCompact(agent: AgentRuntime, focus?: string): CompactResult {
   const message = agent.context.compactHistory();
@@ -27,10 +28,10 @@ export function runCompact(agent: AgentRuntime, focus?: string): CompactResult {
  * Delegates to runCompact() — same path as the `/compact` slash command.
  *
  * @param agent Agent runtime state
- * @returns Compaction result message, or null if no compaction ran
- *
+ * 
  * @since 0.1.0
  * @author Muhammad Umer Farooq<umer@lablnet.com>
+ * @returns Compaction result message, or null if no compaction ran
  */
 export function maybeAutoCompact(agent: AgentRuntime): string | null {
   if (agent.config.autoCompact === false) return null;
@@ -43,7 +44,15 @@ export function maybeAutoCompact(agent: AgentRuntime): string | null {
   return message;
 }
 
-/** Format compact output for slash-command UI (TUI / desktop). */
+/**
+ * Format compact output for slash-command UI (TUI / desktop).
+ *
+ * @param result Compaction result
+ * 
+ * @since 0.1.0
+ * @author Muhammad Umer Farooq<umer@lablnet.com>
+ * @returns Formatted compact result
+ */
 export function formatCompactResult(result: CompactResult): string {
   const focusNote = result.focus ? `\n[dim]Focus hint: ${result.focus}[/dim]` : '';
   return `[green]${result.message}[/green]\n\n${result.summary}${focusNote}`;

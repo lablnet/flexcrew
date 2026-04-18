@@ -1,0 +1,29 @@
+{
+  "name": "agentbuild",
+  "version": "0.1.0",
+  "description": "AgentBuild — A powerful, model-agnostic CLI coding agent",
+  "type": "module",
+  "main": "dist/index.js",
+  "bin": {
+    "agentbuild": "./bin/agentbuild.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsx src/index.ts",
+    "start": "node dist/index.js"
+  },
+  "dependencies": {
+    "@agentbuild/client": "workspace:*",
+    "@agentbuild/core": "workspace:*",
+    "@agentbuild/tui": "workspace:*",
+    "commander": "^15.0.0",
+    "ink": "^7.1.0",
+    "react": "^19.2.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.0.1",
+    "@types/react": "^19.2.17",
+    "tsx": "^4.22.4",
+    "typescript": "^6.0.3"
+  }
+}

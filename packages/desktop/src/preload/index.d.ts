@@ -1,0 +1,30 @@
+import type { SessionMeta } from '@agentbuild/core/types/session.js';
+import type { ApprovalChoice, DesktopAgentState } from '../shared/types.js';
+
+export type { ApprovalChoice };
+
+export interface AgentApi {
+  init: (projectRoot?: string) => Promise<DesktopAgentState>;
+  listSessions: () => Promise<SessionMeta[]>;
+  switchSession: (name: string) => Promise<DesktopAgentState>;
+  newSession: (name?: string) => Promise<DesktopAgentState>;
+  sendMessage: (text: string) => Promise<DesktopAgentState | null>;
+  interrupt: () => Promise<DesktopAgentState | null>;
+  approve: (id: string, choice: ApprovalChoice) => void;
+  getState: () => Promise<DesktopAgentState | null>;
+  pickProject: () => Promise<string | null>;
+  onState: (cb: (state: DesktopAgentState) => void) => () => void;
+  onProcessing: (cb: (data: { processing: boolean; status?: string }) => void) => () => void;
+  onStreamToken: (cb: (data: { token: string; full: string }) => void) => () => void;
+  onStreamStart: (cb: () => void) => () => void;
+  onStreamEnd: (cb: (data: { text: string }) => void) => () => void;
+  onToolStart: (cb: (data: { action: string; target: string }) => void) => () => void;
+  onApprovalNeeded: (cb: (data: { id: string; type: string; details: string }) => void) => () => void;
+  onError: (cb: (data: { message: string }) => void) => () => void;
+}
+
+declare global {
+  interface Window {
+    agentApi: AgentApi;
+  }
+}

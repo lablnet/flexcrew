@@ -2,21 +2,28 @@
 
 # AgentBuild
 
-A **model-agnostic** terminal coding agent built with **LangChain JS + LangGraph JS**, rendered with **Ink + React** (TUI).
+A **model-agnostic** coding agent built with **LangChain JS + LangGraph JS**. Available as a **terminal CLI** (Ink + React TUI) and a **desktop app** (Electron + React + Tailwind).
 
-Inspired by Claude Code and Grok Build — a full-screen agent in your terminal that can read, edit, search, run commands, and plan before it codes. Works with OpenAI, Anthropic, Google Gemini, Ollama, and other LangChain providers.
+Inspired by Claude Code and Grok Build — an agent that can read, edit, search, run commands, and plan before it codes. Works with OpenAI, Anthropic, Google Gemini, Ollama, and other LangChain providers. CLI and desktop share the same core engine and session storage.
 
 > **Hands-on guide:** see [example/try.md](example/try.md) for a step-by-step checklist of every feature.
 
 ## Features
 
-### Terminal UI
+### Terminal UI (CLI)
 - Full-screen Ink TUI with alternate screen buffer
 - Status bar: model, git branch, project path, live token usage
 - Scrollable history, multiline input, input history
 - Interactive approval prompts (once / always / deny) for shell and file operations
 - Plan review mode (approve, comment, or quit before execution)
 - Q&A mode for clarifying questions from the agent
+
+### Desktop UI
+- Electron app with React + Tailwind
+- Sidebar with conversation history — lists saved sessions from `.agentbuild/sessions/`
+- New chat, switch sessions, pick project folder
+- Streaming responses, tool-activity indicators, approval modal
+- Same agent core, tools, and session files as the CLI
 
 ### Models
 - Universal provider prefix: `openai:gpt-4o`, `anthropic:claude-3-5-sonnet`, `google_genai:gemini-1.5-pro`, `ollama:llama3`, etc.
@@ -77,12 +84,25 @@ The agent can call tools on your behalf:
 
 ## Quick start
 
+### CLI
+
 ```bash
 pnpm install
 pnpm build
 cp .env.example .env   # set AGENTBUILD_MODEL and API key
 pnpm start
 ```
+
+### Desktop
+
+```bash
+pnpm install
+pnpm build
+cp .env.example .env   # same env vars as CLI
+pnpm dev:desktop
+```
+
+On first install, if Electron fails to launch, run `pnpm approve-builds` and allow the `electron` build script.
 
 **Remote model:**
 
@@ -172,33 +192,54 @@ cat package.json | pnpm start -- -p "summarize dependencies" --output-format jso
 
 ## Architecture
 
+pnpm workspace monorepo — shared core, separate presentation layers:
+
 ```
-src/
-├── cli/               # main, headless, tui, print
+packages/
+├── core/              # @agentbuild/core — agent, tools, services, types
+├── client/            # @agentbuild/client — shared React hooks
+├── tui/               # @agentbuild/tui — Ink terminal UI
+├── cli/               # agentbuild — commander entry, headless, print, bin
+└── desktop/           # @agentbuild/desktop — Electron main + React renderer
+```
+
+**`@agentbuild/core`** holds the engine (no React, Ink, or Electron):
+
+```
+packages/core/src/
 ├── agent/             # CodingAgent + hooks
 ├── workspace/         # Filesystem + gitignore
 ├── context/           # Context window + message history
 ├── config/            # Env / config loader
 ├── services/          # sessions, checkpoints, permissions, approval, QA
 ├── tools/             # LangChain tools + registry
-│   ├── filesystem/
-│   ├── search/adapters/
-│   └── web/adapters/
 ├── commands/          # One file per slash command
 ├── prompts/           # System + planning prompts
 ├── types/             # Shared TypeScript types
-├── ui/                # Ink TUI (App, components, hooks)
 ├── llm/               # Model factory
 └── utils/             # Diff + token estimation
 ```
 
+Desktop runs the agent in the Electron **main process**; the renderer talks over IPC. CLI and desktop both read/write `.agentbuild/sessions/`.
+
 ## Development
 
 ```bash
-pnpm build        # Compile TypeScript
-pnpm test         # Run unit tests (vitest)
-pnpm dev          # Run with tsx (no build step)
-pnpm watch        # Watch mode compile
+pnpm install          # install all workspace packages
+pnpm build            # build core, client, tui, cli, desktop
+pnpm test             # run vitest in core, client, tui
+
+pnpm start            # CLI TUI (built)
+pnpm dev              # CLI with tsx (no build step)
+pnpm dev:desktop      # Electron dev server
+pnpm start:desktop    # preview built desktop app
+```
+
+Run tests or build a single package:
+
+```bash
+pnpm --filter @agentbuild/core test
+pnpm --filter agentbuild build
 ```
 
 ## License

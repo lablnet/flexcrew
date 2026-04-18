@@ -1,0 +1,52 @@
+import { ipcMain, dialog } from 'electron';
+import {
+  initAgent,
+  listSessions,
+  switchSession,
+  createSession,
+  sendMessage,
+  interruptAgent,
+  resolveApproval,
+  getCurrentState,
+} from './agentHost.js';
+
+export function registerIpcHandlers(): void {
+  ipcMain.handle('agent:init', async (_e, projectRoot?: string) => {
+    return initAgent(projectRoot);
+  });
+
+  ipcMain.handle('agent:list-sessions', () => listSessions());
+
+  ipcMain.handle('agent:switch-session', async (_e, name: string) => {
+    return switchSession(name);
+  });
+
+  ipcMain.handle('agent:new-session', async (_e, name?: string) => {
+    return createSession(name);
+  });
+
+  ipcMain.handle('agent:send-message', async (_e, text: string) => {
+    await sendMessage(text);
+    return getCurrentState();
+  });
+
+  ipcMain.handle('agent:interrupt', () => {
+    interruptAgent();
+    return getCurrentState();
+  });
+
+  ipcMain.handle('agent:approve', (_e, id: string, choice: 'once' | 'always' | 'deny') => {
+    resolveApproval(id, choice);
+  });
+
+  ipcMain.handle('agent:get-state', () => getCurrentState());
+
+  ipcMain.handle('dialog:pick-project', async () => {
+    const result = await dialog.showOpenDialog({
+      properties: ['openDirectory'],
+      title: 'Select project folder',
+    });
+    if (result.canceled || result.filePaths.length === 0) return null;
+    return result.filePaths[0];
+  });
+}

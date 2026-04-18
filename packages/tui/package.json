@@ -1,0 +1,26 @@
+{
+  "name": "@agentbuild/tui",
+  "version": "0.1.0",
+  "description": "Ink terminal UI for AgentBuild",
+  "type": "module",
+  "exports": {
+    "./*": "./dist/*"
+  },
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@agentbuild/client": "workspace:*",
+    "@agentbuild/core": "workspace:*",
+    "ink": "^7.1.0",
+    "react": "^19.2.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.0.1",
+    "@types/react": "^19.2.17",
+    "typescript": "^6.0.3",
+    "vitest": "^4.1.9"
+  }
+}

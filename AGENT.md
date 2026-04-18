@@ -3,9 +3,10 @@
 This is the canonical memory and instruction file (similar to CLAUDE.md).
 
 ## About this project
-- TypeScript CLI coding agent using LangChain JS + LangGraph JS.
-- Interactive Terminal User Interface (TUI) rendered using React Ink + Yoga layout engine.
-- Goal: feel like Claude Desktop / Grok Build inside the terminal.
+- TypeScript coding agent using LangChain JS + LangGraph JS.
+- **Monorepo**: shared core, CLI (Ink TUI), and Electron desktop (React + Tailwind).
+- Terminal UI: React Ink + Yoga. Desktop UI: Electron with session sidebar.
+- Goal: feel like Claude Desktop / Grok Build in terminal and desktop.
 - Supports OpenAI, Anthropic, Google Gemini, and Ollama model integrations.
 
 ## Coding guidelines
@@ -18,26 +19,17 @@ This is the canonical memory and instruction file (similar to CLAUDE.md).
 ## Architecture notes
 
 ```
-src/
-├── cli/           # Entry routing: main.ts, headless.ts, tui.ts
-├── agent/         # CodingAgent LangGraph wrapper + hook manager
-├── workspace/     # Project root, gitignore, file I/O helpers
-├── context/       # Context window tracking and message history
-├── config/        # ConfigManager / env loading
-├── services/      # Runtime bridges (approval flow, Q&A handler)
-├── tools/         # LangChain tools + registry.ts; adapters nested per domain
-│   ├── search/adapters/   # ripgrep, filename search backends
-│   └── web/adapters/      # DuckDuckGo etc.
-├── commands/      # Slash command registry, one file per command
-├── prompts/       # System and planning prompt templates
-├── types/         # Shared TypeScript type definitions
-├── ui/            # Ink TUI: App.tsx, components/, hooks/, utils/
-├── llm/           # Model factory
-└── utils/         # Diff previews and token estimation
+packages/
+├── core/          # @agentbuild/core — agent, tools, services, types (no React/Ink/Electron)
+├── client/        # @agentbuild/client — shared React hooks (useAgentTurn, approval, etc.)
+├── tui/           # @agentbuild/tui — Ink terminal UI components
+├── cli/           # agentbuild — commander entry, headless, print, bin
+└── desktop/       # @agentbuild/desktop — Electron main + React/Tailwind renderer
 ```
 
-- Import types from `src/types/` (e.g. `../types/core.js`).
-- Register tools in `src/tools/registry.ts`; domain tools live in subfolders.
+- Core internal imports stay relative (e.g. `../types/core.js`).
+- Cross-package imports use `@agentbuild/core/...`, `@agentbuild/client/...`, `@agentbuild/tui/...`.
+- Register tools in `packages/core/src/tools/registry.ts`; domain tools live in subfolders.
 - Filesystem tools are unified under `src/tools/filesystem/`.
 - Use `text_search` (not the removed `grep` tool) for content search.
 - Adapters live inside their tool folder (e.g. `tools/search/adapters/`), not at the src root.
@@ -47,7 +39,8 @@ src/
 - CLI: `-p/--print`, `-c/--continue`, `-r/--resume <name>`, `-n/--name`, `--output-format json`.
 
 ## Build and Execution
-- Install dependencies: `pnpm install`
-- Build project: `pnpm build`
+- Install dependencies: `pnpm install` (from repo root)
+- Build all packages: `pnpm build`
 - Run tests: `pnpm test`
-- Run console: `pnpm start` or `node dist/index.js`
+- CLI TUI: `pnpm start` or `pnpm --filter agentbuild start`
+- Desktop dev: `pnpm dev:desktop`

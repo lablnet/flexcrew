@@ -4,6 +4,7 @@ import { Bot, User, Wrench, Sparkles } from 'lucide-react';
 import { MarkdownContent } from './MarkdownContent.js';
 import { DiffBlock } from './DiffBlock.js';
 import { parseFileChange } from '@agentbuild/client/utils/formatFileChange.js';
+import { isFileChangeResult } from '@agentbuild/core/utils/toolResult.js';
 
 interface MessageBubbleProps {
   message: ChatMessage;
@@ -29,17 +30,15 @@ export function MessageBubble({ message, streaming }: MessageBubbleProps) {
   const isActivity = message.role === 'activity';
 
   const body = (() => {
-    if (message.kind === 'diff' || message.role === 'tool') {
+    if (message.kind === 'diff' || (message.role === 'tool' && isFileChangeResult(message.content))) {
       const parsed = parseFileChange(message.content);
-      if (parsed.hasDiffStructure || parsed.diffBody.includes('[OK]') || parsed.diffBody.includes('```')) {
-        return (
-          <DiffBlock
-            filePath={message.meta || parsed.filePath}
-            action={parsed.action}
-            diffBody={parsed.diffBody}
-          />
-        );
-      }
+      return (
+        <DiffBlock
+          filePath={message.meta || parsed.filePath}
+          action={parsed.action}
+          diffBody={parsed.diffBody}
+        />
+      );
     }
 
     if (isUser) {

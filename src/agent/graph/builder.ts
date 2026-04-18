@@ -45,7 +45,24 @@ export function createAgentGraph(agent: AgentRuntime, systemPrompt: string): any
 
       // Trigger pre-tool hook
       agent.hookManager.triggerPreTool(originalTool.name, JSON.stringify(args));
+
+      if ((agent as any).onToolStart) {
+        try {
+          (agent as any).onToolStart(originalTool.name, args);
+        } catch {
+          // ignore
+        }
+      }
+
       const res = await (originalTool as any).invoke(args, config);
+
+      if ((agent as any).onToolEnd) {
+        try {
+          (agent as any).onToolEnd(originalTool.name, res);
+        } catch {
+          // ignore
+        }
+      }
 
       // Convert response to string
       let resStr = '';

@@ -38,21 +38,39 @@ export function useAgentTurn(
     const startTime = Date.now();
     try {
       let streamedText = '';
-      let printedToolMessagesCount = 0;
 
-      const printNewToolMessages = () => {
-        const newMessages = agent.context.state.messages.slice(startIndex);
-        const toolMessages = newMessages.filter(m => m.getType() === 'tool');
+      (agent as any).onToolStart = (name: string, input: any) => {
+        let action = name || 'Tool';
+        let target = '';
+        try {
+          if (input.path) target = input.path;
+          else if (input.command) target = input.command;
+          else if (input.query) target = input.query;
+          else if (input.instruction) target = input.instruction;
+          else target = Object.values(input)[0] as string || '';
+        } catch {
+          target = typeof input === 'string' ? input : JSON.stringify(input);
+        }
 
-        while (printedToolMessagesCount < toolMessages.length) {
-          const m = toolMessages[printedToolMessagesCount];
-          const name = (m as any).name || 'tool';
-          const content = String(m.content);
-          const triggers = ['Edited', 'Wrote', 'edit_file', 'apply_search_replace', 'write_file', 'diff'];
-          if (triggers.some(t => content.includes(t) || name.includes(t))) {
-            appendHistory(formatNiceFileChange(content));
-          }
-          printedToolMessagesCount++;
+        // Map tool names to nice verbs
+        if (action === 'read_file') action = 'Read';
+        else if (action === 'write_file') action = 'Write';
+        else if (action === 'edit_file' || action === 'apply_search_replace') action = 'Edit';
+        else if (action === 'run_command' || action === 'execute_command') action = 'Run';
+        else if (action === 'web_search') action = 'Search';
+        else {
+          action = action.replace(/_/g, ' ');
+          action = action.charAt(0).toUpperCase() + action.slice(1);
+        }
+
+        appendHistory(`[bold]◆ ${action}[/bold] [dim]${target}[/dim]`);
+      };
+
+      (agent as any).onToolEnd = (name: string, output: any) => {
+        const content = String(output);
+        const triggers = ['Edited', 'Wrote', 'edit_file', 'apply_search_replace', 'write_file', 'diff'];
+        if (triggers.some(t => content.includes(t) || name.includes(t))) {
+          appendHistory(formatNiceFileChange(content));
         }
       };
 
@@ -61,7 +79,6 @@ export function useAgentTurn(
           handleLLMStart() {
             setProcessingStatus('thinking...');
             streamedText = '';
-            printNewToolMessages();
             appendHistory('[dim]◆ Thought[/dim]');
           },
           handleLLMNewToken(token: string) {
@@ -84,45 +101,11 @@ export function useAgentTurn(
               }
             }
             streamedText = '';
-          },
-          handleToolStart(tool: any, input: string) {
-            setProcessingStatus(`running tool: ${tool.name || 'tool'}...`);
-            streamedText = '';
-            
-            let action = tool.name || 'Tool';
-            let target = '';
-            
-            try {
-              const parsed = JSON.parse(input);
-              if (parsed.path) target = parsed.path;
-              else if (parsed.command) target = parsed.command;
-              else if (parsed.query) target = parsed.query;
-              else if (parsed.instruction) target = parsed.instruction;
-              else target = Object.values(parsed)[0] as string || '';
-            } catch {
-              target = input;
-            }
-
-            // Map tool names to nice verbs
-            if (action === 'read_file') action = 'Read';
-            else if (action === 'write_file') action = 'Write';
-            else if (action === 'edit_file' || action === 'apply_search_replace') action = 'Edit';
-            else if (action === 'run_command' || action === 'execute_command') action = 'Run';
-            else if (action === 'web_search') action = 'Search';
-            else {
-              // Title case
-              action = action.replace(/_/g, ' ');
-              action = action.charAt(0).toUpperCase() + action.slice(1);
-            }
-
-            appendHistory(`[bold]◆ ${action}[/bold] [dim]${target}[/dim]`);
           }
         }
       ];
 
       await agent.invoke(processedText, undefined, undefined, { callbacks, signal });
-
-      printNewToolMessages();
 
       const duration = ((Date.now() - startTime) / 1000).toFixed(1);
       appendHistory(`[dim]✓ Turn completed in ${duration}s.[/dim]`);
@@ -134,6 +117,8 @@ export function useAgentTurn(
         appendHistory(`[red]Error:[/red] ${e.message || e}`);
       }
     } finally {
+      delete (agent as any).onToolStart;
+      delete (agent as any).onToolEnd;
       clearRunSignal();
       updateProcessing(false);
     }

@@ -1,3 +1,4 @@
+import { SidebarLayout } from '@lablnet/ui';
 import { SessionSidebar } from './components/SessionSidebar.js';
 import { ChatHeader } from './components/ChatHeader.js';
 import { ChatView } from './components/ChatView.js';
@@ -26,45 +27,47 @@ export function App() {
 
   if (!ready || !state) {
     return (
-      <div className="flex h-full items-center justify-center bg-surface-950">
+      <div className="flex h-full items-center justify-center bg-background">
         <div className="flex flex-col items-center gap-3">
-          <div className="h-8 w-8 animate-spin rounded-full border-2 border-accent-500 border-t-transparent" />
-          <p className="text-sm text-muted">Loading AgentBuild…</p>
+          <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+          <p className="text-sm text-muted-foreground">Loading AgentBuild…</p>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="flex h-full bg-surface-950">
-      <SessionSidebar
-        sessions={sessions}
-        activeSession={state.sessionName}
-        projectRoot={state.projectRoot}
-        onSelect={switchSession}
-        onNew={newSession}
-        onPickProject={pickProject}
-      />
+    <>
+      <SidebarLayout className="h-full min-h-0 overflow-hidden">
+        <SessionSidebar
+          sessions={sessions}
+          activeSession={state.sessionName}
+          projectRoot={state.projectRoot}
+          onSelect={switchSession}
+          onNew={newSession}
+          onPickProject={pickProject}
+        />
 
-      <main className="flex min-w-0 flex-1 flex-col">
-        <ChatHeader sessionName={state.sessionName} model={state.model} />
-        <ChatView
-          messages={displayMessages}
-          streamText={streamText}
-          processing={processing}
-          status={status}
-          error={error}
-        />
-        <InputBar
-          processing={processing}
-          onSend={sendMessage}
-          onInterrupt={interrupt}
-        />
-      </main>
+        <main className="chat-main flex min-h-0 min-w-0 flex-1 flex-col">
+          <ChatHeader sessionName={state.sessionName} model={state.model} />
+          <ChatView
+            messages={displayMessages}
+            streamText={streamText}
+            processing={processing}
+            status={status}
+            error={error}
+          />
+          <InputBar
+            processing={processing}
+            onSend={sendMessage}
+            onInterrupt={interrupt}
+          />
+        </main>
+      </SidebarLayout>
 
       {pendingApproval && (
         <ApprovalModal approval={pendingApproval} onApprove={approve} />
       )}
-    </div>
+    </>
   );
 }

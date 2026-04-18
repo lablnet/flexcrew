@@ -1,4 +1,13 @@
-import { Shield, X } from 'lucide-react';
+import { Shield } from 'lucide-react';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+  Button,
+} from '@lablnet/ui';
 import type { PendingApproval } from '../hooks/useDesktopAgent.js';
 
 interface ApprovalModalProps {
@@ -20,55 +29,36 @@ function typeLabel(type: string): string {
 
 export function ApprovalModal({ approval, onApprove }: ApprovalModalProps) {
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
-      <div className="mx-4 w-full max-w-lg rounded-2xl border border-white/[0.1] bg-surface-800 p-6 shadow-2xl">
-        <div className="mb-4 flex items-start justify-between">
+    <Dialog open onOpenChange={(open) => { if (!open) onApprove('deny'); }}>
+      <DialogContent className="max-w-lg">
+        <DialogHeader>
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/20">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500/20">
               <Shield className="h-5 w-5 text-amber-400" />
             </div>
-            <div>
-              <h3 className="font-semibold text-white">Approval required</h3>
-              <p className="text-sm text-muted">{typeLabel(approval.type)}</p>
+            <div className="text-left">
+              <DialogTitle>Approval required</DialogTitle>
+              <DialogDescription>{typeLabel(approval.type)}</DialogDescription>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={() => onApprove('deny')}
-            className="rounded-lg p-1 text-muted hover:bg-white/[0.06] hover:text-white"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+        </DialogHeader>
 
-        <pre className="mb-6 max-h-40 overflow-auto rounded-xl bg-surface-950 p-4 text-xs leading-relaxed text-white/80 ring-1 ring-white/[0.06]">
+        <pre className="max-h-40 overflow-auto rounded-lg border border-border bg-muted p-4 text-xs leading-relaxed text-foreground">
           {approval.details}
         </pre>
 
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={() => onApprove('deny')}
-            className="flex-1 rounded-xl border border-white/[0.08] px-4 py-2.5 text-sm font-medium text-white/80 transition hover:bg-white/[0.04]"
-          >
+        <DialogFooter className="gap-2 sm:gap-2">
+          <Button variant="outline" className="flex-1" onClick={() => onApprove('deny')}>
             Deny
-          </button>
-          <button
-            type="button"
-            onClick={() => onApprove('once')}
-            className="flex-1 rounded-xl bg-accent-500 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-accent-400"
-          >
+          </Button>
+          <Button variant="primary" className="flex-1" onClick={() => onApprove('once')}>
             Allow once
-          </button>
-          <button
-            type="button"
-            onClick={() => onApprove('always')}
-            className="flex-1 rounded-xl bg-white/[0.08] px-4 py-2.5 text-sm font-medium text-white transition hover:bg-white/[0.12]"
-          >
+          </Button>
+          <Button variant="secondary" className="flex-1" onClick={() => onApprove('always')}>
             Always allow
-          </button>
-        </div>
-      </div>
-    </div>
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

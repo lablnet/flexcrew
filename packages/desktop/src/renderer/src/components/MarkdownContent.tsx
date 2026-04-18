@@ -2,9 +2,9 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { oneDark } from 'react-syntax-highlighter/dist/esm/styles/prism';
+import { cn } from '@lablnet/ui';
 import { DiffBlock } from './DiffBlock.js';
 import { parseFileChange } from '@agentbuild/client/utils/formatFileChange.js';
-import { cn } from '../lib/cn.js';
 
 interface MarkdownContentProps {
   content: string;
@@ -13,7 +13,7 @@ interface MarkdownContentProps {
 
 export function MarkdownContent({ content, className }: MarkdownContentProps) {
   return (
-    <div className={cn('chat-markdown text-sm leading-relaxed text-white/90', className)}>
+    <div className={cn('chat-markdown text-sm leading-relaxed', className)}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={{
@@ -25,27 +25,27 @@ export function MarkdownContent({ content, className }: MarkdownContentProps) {
           ol: ({ children }) => <ol className="mb-2 list-decimal space-y-1 pl-5">{children}</ol>,
           li: ({ children }) => <li className="text-white/85">{children}</li>,
           blockquote: ({ children }) => (
-            <blockquote className="my-2 border-l-2 border-accent-500/40 pl-3 text-white/70 italic">
+            <blockquote className="my-2 border-l-2 border-primary/50 pl-3 text-white/70 italic">
               {children}
             </blockquote>
           ),
           a: ({ href, children }) => (
-            <a href={href} className="text-accent-300 underline hover:text-accent-200" target="_blank" rel="noreferrer">
+            <a href={href} className="text-[#a5b4fc] underline hover:text-[#c7d2fe]" target="_blank" rel="noreferrer">
               {children}
             </a>
           ),
           table: ({ children }) => (
-            <div className="my-3 overflow-x-auto rounded-lg ring-1 ring-white/[0.08]">
+            <div className="my-3 overflow-x-auto rounded-lg ring-1 ring-white/10">
               <table className="min-w-full text-left text-xs">{children}</table>
             </div>
           ),
           th: ({ children }) => (
-            <th className="border-b border-white/[0.08] bg-white/[0.04] px-3 py-2 font-medium text-white">{children}</th>
+            <th className="border-b border-white/10 bg-white/[0.04] px-3 py-2 font-medium text-white">{children}</th>
           ),
           td: ({ children }) => (
-            <td className="border-b border-white/[0.04] px-3 py-2 text-white/80">{children}</td>
+            <td className="border-b border-white/[0.05] px-3 py-2 text-white/80">{children}</td>
           ),
-          hr: () => <hr className="my-4 border-white/[0.08]" />,
+          hr: () => <hr className="my-4 border-white/10" />,
           code: ({ className: codeClass, children }) => {
             const text = String(children).replace(/\n$/, '');
             const lang = /language-(\w+)/.exec(codeClass || '')?.[1];
@@ -80,7 +80,7 @@ export function MarkdownContent({ content, className }: MarkdownContentProps) {
             }
 
             return (
-              <code className="rounded bg-white/[0.08] px-1.5 py-0.5 font-mono text-[0.85em] text-accent-200">
+              <code className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[0.85em] text-[#c7d2fe]">
                 {children}
               </code>
             );

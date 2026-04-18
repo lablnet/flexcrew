@@ -1,5 +1,5 @@
 import type { ChatMessage } from '../../../shared/types.js';
-import { cn } from '../lib/cn.js';
+import { cn } from '@lablnet/ui';
 import { Bot, User, Wrench, Sparkles } from 'lucide-react';
 import { MarkdownContent } from './MarkdownContent.js';
 import { DiffBlock } from './DiffBlock.js';
@@ -51,7 +51,7 @@ export function MessageBubble({ message, streaming }: MessageBubbleProps) {
     if (isActivity) {
       return (
         <p className="text-sm text-white/70">
-          <span className="font-medium text-accent-300">◆ </span>
+          <span className="font-medium text-[#a5b4fc]">◆ </span>
           {message.content}
         </p>
       );
@@ -63,7 +63,7 @@ export function MessageBubble({ message, streaming }: MessageBubbleProps) {
   return (
     <div
       className={cn(
-        'flex gap-3 px-6 py-3',
+        'flex gap-3 rounded-xl px-3 py-3',
         isUser ? 'bg-transparent' : 'bg-white/[0.02]',
         streaming && 'animate-pulse-subtle'
       )}
@@ -72,18 +72,18 @@ export function MessageBubble({ message, streaming }: MessageBubbleProps) {
         className={cn(
           'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
           isUser
-            ? 'bg-accent-500/20 text-accent-300'
+            ? 'bg-primary/20 text-[#a5b4fc]'
             : isActivity
-              ? 'bg-white/[0.04] text-muted'
+              ? 'bg-white/[0.04] text-[#8b8b9a]'
               : 'bg-white/[0.06] text-white/70'
         )}
       >
         <RoleIcon message={message} />
       </div>
       <div className="min-w-0 flex-1 pt-0.5">
-        <p className="mb-1 text-xs font-medium text-muted">
+        <p className="mb-1 text-xs font-medium text-[#8b8b9a]">
           {roleLabel(message)}
-          {streaming && <span className="ml-2 text-accent-400">typing…</span>}
+          {streaming && <span className="ml-2 text-[#818cf8]">typing…</span>}
         </p>
         {body}
       </div>

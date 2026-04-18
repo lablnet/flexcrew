@@ -27,11 +27,14 @@ describe('ConfigManager.loadFromEnv', () => {
   it('loads defaults when env vars are unset', () => {
     vi.stubEnv('AGENTBUILD_MODEL', '');
     vi.stubEnv('MODEL', '');
+    vi.stubEnv('AGENTBUILD_CONTEXT_WINDOW', '');
     const config = ConfigManager.loadFromEnv(tmpDir);
     expect(config.projectRoot).toBe(path.resolve(tmpDir));
     expect(config.model).toBe('anthropic:claude-3-5-sonnet-20241022');
     expect(config.temperature).toBe(0.2);
-    expect(config.contextWindow).toBe(128000);
+    expect(config.contextWindow).toBe(200_000);
+    expect(config.autoCompact).toBe(true);
+    expect(config.autoCompactThreshold).toBe(0.85);
     expect(config.respectGitignore).toBe(true);
     expect(config.persistHistory).toBe(true);
   });
@@ -42,6 +45,20 @@ describe('ConfigManager.loadFromEnv', () => {
     const config = ConfigManager.loadFromEnv(tmpDir);
     expect(config.model).toBe('openai:gpt-4o');
     expect(config.temperature).toBe(0.7);
+    expect(config.contextWindow).toBe(128_000);
+  });
+
+  it('honors AGENTBUILD_CONTEXT_WINDOW override', () => {
+    vi.stubEnv('AGENTBUILD_CONTEXT_WINDOW', '64000');
+    const config = ConfigManager.loadFromEnv(tmpDir);
+    expect(config.contextWindow).toBe(64_000);
+  });
+
+  it('ignores legacy 128000 context env when model supports more', () => {
+    vi.stubEnv('AGENTBUILD_MODEL', 'anthropic:claude-sonnet-4-6');
+    vi.stubEnv('AGENTBUILD_CONTEXT_WINDOW', '128000');
+    const config = ConfigManager.loadFromEnv(tmpDir);
+    expect(config.contextWindow).toBe(200_000);
   });
 
   it('maps effort to temperature when set', () => {

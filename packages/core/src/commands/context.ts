@@ -8,7 +8,12 @@ export class ContextCommand extends Command {
 
   async execute(ctx: CommandContext): Promise<string> {
     const summary = ctx.agent.getContextSummary();
-    const [used, total, pct] = ctx.agent.usage;
-    return `[blue]=== Context Window ===[/blue]\n${summary}\n\n[bold]Raw[/bold]: ${used.toLocaleString()} / ${total.toLocaleString()} (${pct.toFixed(1)}%)`;
+    const usage = ctx.agent.context.getContextUsage();
+    return (
+      `[blue]=== Context Window ===[/blue]\n${summary}\n\n` +
+      `[bold]Used[/bold]: ${usage.used.toLocaleString()} | ` +
+      `[bold]Total[/bold]: ${usage.total.toLocaleString()} | ` +
+      `[bold]Remaining[/bold]: ${usage.remaining.toLocaleString()} (${usage.percent.toFixed(1)}%)`
+    );
   }
 }

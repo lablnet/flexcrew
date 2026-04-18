@@ -1,16 +1,19 @@
 import * as path from 'path';
 import { BaseMessage, SystemMessage, HumanMessage } from '@langchain/core/messages';
 import { estimateTokens } from '../utils/tokens.js';
-import { AttachedFile } from '../types/core.js';
+import { AttachedFile, ContextUsage } from '../types/core.js';
 
 export class ContextState {
   messages: BaseMessage[] = [];
   attachedFiles: Map<string, AttachedFile> = new Map();
   systemPrompt: string = '';
   extraContext: string = '';
+  /** Estimated tokens for bound tool schemas (not in message history). */
+  toolsTokenOverhead: number = 0;
 
   totalTokensEstimate(modelHint?: string): number {
-    let total = estimateTokens(this.systemPrompt + this.extraContext, modelHint);
+    let total = this.toolsTokenOverhead;
+    total += estimateTokens(this.systemPrompt + this.extraContext, modelHint);
     for (const f of this.attachedFiles.values()) {
       total += f.tokenEstimate;
     }
@@ -37,6 +40,10 @@ export class ContextManager {
 
   setSystemPrompt(prompt: string): void {
     this.state.systemPrompt = prompt;
+  }
+
+  setToolsTokenOverhead(tokens: number): void {
+    this.state.toolsTokenOverhead = Math.max(0, tokens);
   }
 
   addMessage(message: BaseMessage): void {
@@ -82,11 +89,25 @@ export class ContextManager {
     return parts.join('\n\n').trim();
   }
 
+  setContextWindow(contextWindow: number): void {
+    this.contextWindow = contextWindow;
+  }
+
   getUsage(): [number, number, number] {
+    const detail = this.getContextUsage();
+    return [detail.used, detail.total, detail.percent];
+  }
+
+  getContextUsage(): ContextUsage {
     const used = this.state.totalTokensEstimate(this.modelHint);
     const total = this.contextWindow;
-    const pct = total > 0 ? Math.min(100, (used / total) * 100) : 0;
-    return [used, total, pct];
+    const percent = total > 0 ? Math.min(100, (used / total) * 100) : 0;
+    return {
+      used,
+      total,
+      remaining: Math.max(0, total - used),
+      percent,
+    };
   }
 
   shouldCompact(threshold: number = 0.85): boolean {
@@ -94,6 +115,10 @@ export class ContextManager {
     return pct >= (threshold * 100);
   }
 
+  /**
+   * AgentBuild compaction — not a LangChain API.
+   * Keeps the last 4 messages and replaces older ones with a short summary SystemMessage.
+   */
   compactHistory(summarizer?: (messages: BaseMessage[]) => string): string {
     if (this.state.messages.length < 6) {
       return 'Not enough history to compact.';
@@ -125,13 +150,14 @@ export class ContextManager {
   }
 
   summary(): string {
-    const [used, total, pct] = this.getUsage();
+    const { used, total, remaining, percent } = this.getContextUsage();
     const attached = Array.from(this.state.attachedFiles.keys());
     const msgCount = this.state.messages.length;
     return (
       `Messages: ${msgCount} | ` +
       `Attached files: ${attached.length} | ` +
-      `Context: ${used.toLocaleString()} / ${total.toLocaleString()} tokens (${pct.toFixed(1)}%)` +
+      `Context: ${used.toLocaleString()} / ${total.toLocaleString()} tokens (${percent.toFixed(1)}%) | ` +
+      `Remaining: ${remaining.toLocaleString()}` +
       (attached.length > 0 ? `\n  Attached: ${attached.join(', ')}` : '')
     );
   }

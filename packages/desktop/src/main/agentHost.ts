@@ -7,7 +7,7 @@ import { setApprovalProjectRoot, setGlobalApprovalHandler } from '@agentbuild/co
 import { parseMessageContent } from '@agentbuild/client/utils/messageContent.js';
 import { parseFileChange } from '@agentbuild/client/utils/formatFileChange.js';
 import { abortRun, createRunSignal, clearRunSignal, isRunAborted } from '@agentbuild/core/services/interrupt.js';
-import { AgentConfig, ApprovalType } from '@agentbuild/core/types/core.js';
+import { AgentConfig, ApprovalType, ContextUsage } from '@agentbuild/core/types/core.js';
 import { SessionMeta } from '@agentbuild/core/types/session.js';
 import {
   normalizeToolName,
@@ -110,13 +110,33 @@ function messagesFromAgent(agent: CodingAgent): ChatMessage[] {
   return out;
 }
 
+function getAgentContextUsage(agent: CodingAgent): ContextUsage {
+  if (typeof agent.context.getContextUsage === 'function') {
+    return agent.context.getContextUsage();
+  }
+  const [used, total, percent] = agent.usage;
+  return {
+    used,
+    total,
+    remaining: Math.max(0, total - used),
+    percent,
+  };
+}
+
+function buildAgentState(agent: CodingAgent): Omit<DesktopAgentState, 'processing'> {
+  return {
+    projectRoot: config!.projectRoot,
+    sessionName: config!.sessionName || 'default',
+    model: config!.model,
+    messages: messagesFromAgent(agent),
+    contextUsage: getAgentContextUsage(agent),
+  };
+}
+
 function pushState(): void {
   if (!boot || !config) return;
   emit('agent:state', {
-    projectRoot: config.projectRoot,
-    sessionName: config.sessionName || 'default',
-    model: config.model,
-    messages: messagesFromAgent(boot.agent),
+    ...buildAgentState(boot.agent),
     processing,
   } satisfies DesktopAgentState);
 }
@@ -150,10 +170,7 @@ export async function initAgent(projectRoot?: string, sessionName?: string): Pro
   processing = false;
   pushState();
   return {
-    projectRoot: config.projectRoot,
-    sessionName: config.sessionName,
-    model: config.model,
-    messages: messagesFromAgent(boot.agent),
+    ...buildAgentState(boot.agent),
     processing,
   };
 }
@@ -329,6 +346,18 @@ export async function sendMessage(text: string): Promise<void> {
     ];
 
     await agent.invoke(trimmed, undefined, undefined, { callbacks, signal });
+
+    if (agent.lastAutoCompact) {
+      appendLiveMessage({
+        id: msgId(),
+        role: 'activity',
+        content: `Auto-compacted context — ${agent.lastAutoCompact}`,
+        kind: 'text',
+        timestamp: new Date().toISOString(),
+      });
+      agent.lastAutoCompact = undefined;
+    }
+
     agent.saveHistory();
 
     const duration = ((Date.now() - startTime) / 1000).toFixed(1);
@@ -362,10 +391,7 @@ export function interruptAgent(): void {
 export function getCurrentState(): DesktopAgentState | null {
   if (!boot || !config) return null;
   return {
-    projectRoot: config.projectRoot,
-    sessionName: config.sessionName || 'default',
-    model: config.model,
-    messages: messagesFromAgent(boot.agent),
+    ...buildAgentState(boot.agent),
     processing,
   };
 }

@@ -3,6 +3,7 @@ import { isRunAborted } from '../services/interrupt.js';
 import { estimateTokens } from '../utils/tokens.js';
 import { AgentRuntime } from './types.js';
 import { graphConfig } from './graph/config.js';
+import { maybeAutoCompact } from './lifecycle/compact.js';
 
 /**
  * Invoke the agent with the given input.
@@ -33,6 +34,11 @@ export async function invokeAgent(
   const signal = runConfig?.signal as AbortSignal | undefined;
   if (isRunAborted(signal)) {
     throw new Error('Interrupted');
+  }
+
+  const autoCompactResult = maybeAutoCompact(agent);
+  if (autoCompactResult) {
+    agent.lastAutoCompact = autoCompactResult;
   }
 
   // Build messages

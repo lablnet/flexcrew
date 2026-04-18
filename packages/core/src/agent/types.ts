@@ -22,6 +22,7 @@ export interface AgentRuntime {
   hookManager: HookManager;
   budget: BudgetTracker;
   sessionName: string;
+  lastAutoCompact?: string;
   extraTools: StructuredTool[];
   mcpTools: StructuredTool[];
   pluginSkillPrompt: string;

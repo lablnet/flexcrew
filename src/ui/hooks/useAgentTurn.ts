@@ -38,12 +38,30 @@ export function useAgentTurn(
     const startTime = Date.now();
     try {
       let streamedText = '';
+      let printedToolMessagesCount = 0;
+
+      const printNewToolMessages = () => {
+        const newMessages = agent.context.state.messages.slice(startIndex);
+        const toolMessages = newMessages.filter(m => m.getType() === 'tool');
+
+        while (printedToolMessagesCount < toolMessages.length) {
+          const m = toolMessages[printedToolMessagesCount];
+          const name = (m as any).name || 'tool';
+          const content = String(m.content);
+          const triggers = ['Edited', 'Wrote', 'edit_file', 'apply_search_replace', 'write_file', 'diff'];
+          if (triggers.some(t => content.includes(t) || name.includes(t))) {
+            appendHistory(formatNiceFileChange(content));
+          }
+          printedToolMessagesCount++;
+        }
+      };
 
       const callbacks = [
         {
           handleLLMStart() {
             setProcessingStatus('thinking...');
             streamedText = '';
+            printNewToolMessages();
             appendHistory('[dim]◆ Thought[/dim]');
           },
           handleLLMNewToken(token: string) {
@@ -104,23 +122,7 @@ export function useAgentTurn(
 
       await agent.invoke(processedText, undefined, undefined, { callbacks, signal });
 
-      const newMessages = agent.context.state.messages.slice(startIndex);
-      const toAppend: string[] = [];
-
-      for (const m of newMessages) {
-        if (m.getType() === 'tool') {
-          const name = (m as any).name || 'tool';
-          const content = String(m.content);
-          const triggers = ['Edited', 'Wrote', 'edit_file', 'apply_search_replace', 'write_file', 'diff'];
-          if (triggers.some(t => content.includes(t) || name.includes(t))) {
-            toAppend.push(formatNiceFileChange(content));
-          }
-        }
-      }
-
-      for (const item of toAppend) {
-        appendHistory(item);
-      }
+      printNewToolMessages();
 
       const duration = ((Date.now() - startTime) / 1000).toFixed(1);
       appendHistory(`[dim]✓ Turn completed in ${duration}s.[/dim]`);

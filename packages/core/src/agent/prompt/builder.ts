@@ -9,7 +9,7 @@ import { AgentRuntime } from '../types.js';
  * 
  * @since 0.1.0
  * @author Muhammad Umer Farooq<umer@lablnet.com>
- * @returns Chat model
+ * @returns System prompt
  */
 export function buildSystemPrompt(agent: AgentRuntime): string {
   // Get base system prompt

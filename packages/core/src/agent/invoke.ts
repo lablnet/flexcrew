@@ -36,6 +36,7 @@ export async function invokeAgent(
     throw new Error('Interrupted');
   }
 
+  // Auto-compact when context usage crosses the configured threshold
   const autoCompactResult = maybeAutoCompact(agent);
   if (autoCompactResult) {
     agent.lastAutoCompact = autoCompactResult;

@@ -102,7 +102,7 @@ cp .env.example .env   # same env vars as CLI
 pnpm dev:desktop
 ```
 
-On first install, if Electron fails to launch, run `pnpm approve-builds` and allow the `electron` build script.
+If you see `Error: Electron uninstall`, run `pnpm install` again (the desktop package downloads Electron in `postinstall`), or manually: `pnpm --filter @agentbuild/desktop rebuild:electron`.
 
 **Remote model:**
 

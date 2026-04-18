@@ -1,3 +1,5 @@
+[![Tests](https://github.com/lablnet/agentbuild/actions/workflows/test.yml/badge.svg)](https://github.com/lablnet/agentbuild/actions/workflows/test.yml)
+
 # AgentBuild
 
 A **model-agnostic** terminal coding agent built with **LangChain JS + LangGraph JS**, rendered with **Ink + React** (TUI).

@@ -1,45 +1,22 @@
 {
-  "name": "agentbuild",
+  "name": "agentbuild-monorepo",
   "version": "0.1.0",
-  "description": "AgentBuild - A powerful, model-agnostic CLI coding agent in TypeScript using Ink + LangChain + LangGraph",
-  "type": "module",
-  "main": "dist/index.js",
-  "bin": {
-    "agentbuild": "./bin/agentbuild.js"
-  },
+  "private": true,
+  "description": "AgentBuild monorepo — CLI and desktop coding agent",
   "scripts": {
-    "build": "tsc",
-    "watch": "tsc -w",
-    "dev": "tsx src/index.ts",
-    "start": "node dist/index.js",
-    "test": "vitest run",
-    "test:watch": "vitest",
-    "prepublishOnly": "npm run build"
+    "build": "pnpm -r run build",
+    "test": "pnpm -r run test",
+    "dev": "pnpm --filter agentbuild dev",
+    "dev:desktop": "pnpm --filter @agentbuild/desktop dev",
+    "start": "pnpm --filter agentbuild start",
+    "start:desktop": "pnpm --filter @agentbuild/desktop start"
   },
-  "dependencies": {
-    "@langchain/anthropic": "^1.5.1",
-    "@langchain/community": "^1.1.29",
-    "@langchain/core": "^1.2.1",
-    "@langchain/google-genai": "^2.2.0",
-    "@langchain/langgraph": "^1.4.6",
-    "@langchain/ollama": "^1.3.0",
-    "@langchain/openai": "^1.5.3",
-    "@modelcontextprotocol/sdk": "^1.29.0",
-    "commander": "^15.0.0",
-    "diff": "^9.0.0",
-    "dotenv": "^17.4.2",
-    "ink": "^7.1.0",
-    "js-tiktoken": "^1.0.21",
-    "minimatch": "^10.2.5",
-    "react": "^19.2.7",
-    "zod": "^4.4.3"
+  "engines": {
+    "node": ">=20"
   },
-  "devDependencies": {
-    "@types/diff": "^8.0.0",
-    "@types/node": "^26.0.1",
-    "@types/react": "^19.2.17",
-    "tsx": "^4.22.4",
-    "typescript": "^6.0.3",
-    "vitest": "^4.1.9"
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "electron"
+    ]
   }
 }

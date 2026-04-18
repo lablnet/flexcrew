@@ -1,0 +1,82 @@
+import { contextBridge, ipcRenderer } from 'electron';
+import { electronAPI } from '@electron-toolkit/preload';
+import type { SessionMeta } from '@agentbuild/core/types/session.js';
+import type { ApprovalChoice, DesktopAgentState } from '../shared/types.js';
+
+export type { ApprovalChoice };
+
+const agentApi = {
+  init: (projectRoot?: string): Promise<DesktopAgentState> =>
+    ipcRenderer.invoke('agent:init', projectRoot),
+  listSessions: (): Promise<SessionMeta[]> =>
+    ipcRenderer.invoke('agent:list-sessions'),
+  switchSession: (name: string): Promise<DesktopAgentState> =>
+    ipcRenderer.invoke('agent:switch-session', name),
+  newSession: (name?: string): Promise<DesktopAgentState> =>
+    ipcRenderer.invoke('agent:new-session', name),
+  sendMessage: (text: string): Promise<DesktopAgentState | null> =>
+    ipcRenderer.invoke('agent:send-message', text),
+  interrupt: (): Promise<DesktopAgentState | null> =>
+    ipcRenderer.invoke('agent:interrupt'),
+  approve: (id: string, choice: ApprovalChoice): void =>
+    ipcRenderer.invoke('agent:approve', id, choice),
+  getState: (): Promise<DesktopAgentState | null> =>
+    ipcRenderer.invoke('agent:get-state'),
+  pickProject: (): Promise<string | null> =>
+    ipcRenderer.invoke('dialog:pick-project'),
+
+  onState: (cb: (state: DesktopAgentState) => void) => {
+    const sub = (_: unknown, state: DesktopAgentState) => cb(state);
+    ipcRenderer.on('agent:state', sub);
+    return () => ipcRenderer.removeListener('agent:state', sub);
+  },
+  onProcessing: (cb: (data: { processing: boolean; status?: string }) => void) => {
+    const sub = (_: unknown, data: { processing: boolean; status?: string }) => cb(data);
+    ipcRenderer.on('agent:processing', sub);
+    return () => ipcRenderer.removeListener('agent:processing', sub);
+  },
+  onStreamToken: (cb: (data: { token: string; full: string }) => void) => {
+    const sub = (_: unknown, data: { token: string; full: string }) => cb(data);
+    ipcRenderer.on('agent:stream-token', sub);
+    return () => ipcRenderer.removeListener('agent:stream-token', sub);
+  },
+  onStreamStart: (cb: () => void) => {
+    const sub = () => cb();
+    ipcRenderer.on('agent:stream-start', sub);
+    return () => ipcRenderer.removeListener('agent:stream-start', sub);
+  },
+  onStreamEnd: (cb: (data: { text: string }) => void) => {
+    const sub = (_: unknown, data: { text: string }) => cb(data);
+    ipcRenderer.on('agent:stream-end', sub);
+    return () => ipcRenderer.removeListener('agent:stream-end', sub);
+  },
+  onToolStart: (cb: (data: { action: string; target: string }) => void) => {
+    const sub = (_: unknown, data: { action: string; target: string }) => cb(data);
+    ipcRenderer.on('agent:tool-start', sub);
+    return () => ipcRenderer.removeListener('agent:tool-start', sub);
+  },
+  onApprovalNeeded: (cb: (data: { id: string; type: string; details: string }) => void) => {
+    const sub = (_: unknown, data: { id: string; type: string; details: string }) => cb(data);
+    ipcRenderer.on('agent:approval-needed', sub);
+    return () => ipcRenderer.removeListener('agent:approval-needed', sub);
+  },
+  onError: (cb: (data: { message: string }) => void) => {
+    const sub = (_: unknown, data: { message: string }) => cb(data);
+    ipcRenderer.on('agent:error', sub);
+    return () => ipcRenderer.removeListener('agent:error', sub);
+  },
+};
+
+if (process.contextIsolated) {
+  try {
+    contextBridge.exposeInMainWorld('electron', electronAPI);
+    contextBridge.exposeInMainWorld('agentApi', agentApi);
+  } catch (error) {
+    console.error(error);
+  }
+} else {
+  // @ts-expect-error fallback
+  window.electron = electronAPI;
+  // @ts-expect-error fallback
+  window.agentApi = agentApi;
+}

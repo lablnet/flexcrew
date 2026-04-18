@@ -1,3 +1,4 @@
+import type { Question } from '@agentbuild/core/types/qa.js';
 import type { SessionMeta } from '@agentbuild/core/types/session.js';
 import type { ApprovalChoice, ChatMessage, DesktopAgentState, SlashCommandInfo } from '../shared/types.js';
 
@@ -11,6 +12,8 @@ export interface AgentApi {
   sendMessage: (text: string) => Promise<DesktopAgentState | null>;
   interrupt: () => Promise<DesktopAgentState | null>;
   approve: (id: string, choice: ApprovalChoice) => void;
+  submitQA: (id: string, answers: Record<string, string>) => void;
+  cancelQA: (id: string) => void;
   getState: () => Promise<DesktopAgentState | null>;
   listCommands: () => Promise<SlashCommandInfo[]>;
   pickProject: () => Promise<string | null>;
@@ -24,6 +27,7 @@ export interface AgentApi {
   onStreamEnd: (cb: (data: { text: string }) => void) => () => void;
   onToolStart: (cb: (data: { action: string; target: string }) => void) => () => void;
   onApprovalNeeded: (cb: (data: { id: string; type: string; details: string }) => void) => () => void;
+  onQANeeded: (cb: (data: { id: string; questions: Question[] }) => void) => () => void;
   onError: (cb: (data: { message: string }) => void) => () => void;
 }
 

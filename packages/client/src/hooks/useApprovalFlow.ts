@@ -1,5 +1,10 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { setGlobalApprovalHandler } from '@agentbuild/core/services/approval.js';
+import {
+  applyApprovalChoice,
+  createApprovalSessionState,
+  shouldAutoApprove,
+} from '@agentbuild/core/services/approvalChoice.js';
 import { AgentConfig, ApprovalChoice } from '@agentbuild/core/types/core.js';
 import { PendingApproval } from '../types.js';
 
@@ -8,14 +13,11 @@ export function useApprovalFlow(
   appendHistory: (block: string) => void
 ) {
   const [pendingApproval, setPendingApproval] = useState<PendingApproval | null>(null);
+  const sessionRef = useRef(createApprovalSessionState());
 
   useEffect(() => {
     setGlobalApprovalHandler(async (toolType, details) => {
-      if (toolType === 'shell') {
-        if (config.autoApproveShell) {
-          return [true, 'auto-approved', false];
-        }
-      } else if (config.autoApproveEdits) {
+      if (shouldAutoApprove(toolType, config, sessionRef.current)) {
         return [true, 'auto-approved', false];
       }
 
@@ -28,16 +30,14 @@ export function useApprovalFlow(
   const handleApprovalConfirm = useCallback((choice: ApprovalChoice) => {
     if (!pendingApproval) return;
 
-    const approved = choice !== 'deny';
-    const autoApprove = choice === 'always';
-
-    if (autoApprove) {
-      if (pendingApproval.type === 'shell') {
-        config.autoApproveShell = true;
-      } else {
-        config.autoApproveEdits = true;
-      }
-    }
+    const [approved, , autoApprove] = applyApprovalChoice(
+      choice,
+      pendingApproval.type as import('@agentbuild/core/types/core.js').ApprovalType,
+      pendingApproval.details,
+      config,
+      sessionRef.current,
+      config.projectRoot
+    );
 
     const statusText = approved
       ? (autoApprove ? '[green]APPROVED & AUTO-APPROVED[/green]' : '[green]APPROVED[/green]')

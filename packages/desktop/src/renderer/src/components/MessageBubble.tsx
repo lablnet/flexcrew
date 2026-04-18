@@ -64,7 +64,9 @@ export function MessageBubble({ message, streaming }: MessageBubbleProps) {
     <div
       className={cn(
         'flex gap-3 rounded-xl px-3 py-3',
-        isUser ? 'bg-transparent' : 'bg-white/[0.02]',
+        isUser
+          ? 'bg-[rgba(99,102,241,0.08)] ring-1 ring-[rgba(99,102,241,0.14)]'
+          : 'bg-white/[0.02]',
         streaming && 'animate-pulse-subtle'
       )}
     >
@@ -72,7 +74,7 @@ export function MessageBubble({ message, streaming }: MessageBubbleProps) {
         className={cn(
           'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
           isUser
-            ? 'bg-primary/20 text-[#a5b4fc]'
+            ? 'bg-[#6366f1]/25 text-[#a5b4fc]'
             : isActivity
               ? 'bg-white/[0.04] text-[#8b8b9a]'
               : 'bg-white/[0.06] text-white/70'

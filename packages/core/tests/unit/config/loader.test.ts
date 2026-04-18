@@ -72,4 +72,26 @@ describe('ConfigManager.loadFromEnv', () => {
     const config = ConfigManager.loadFromEnv(tmpDir);
     expect(config.sessionName).toBe('from-dotenv');
   });
+
+  it('walks up parent directories to find .env (desktop / monorepo layout)', () => {
+    const parentDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agentbuild-parent-'));
+    const childDir = path.join(parentDir, 'packages', 'desktop');
+    fs.mkdirSync(childDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(parentDir, '.env'),
+      'AGENTBUILD_MODEL=anthropic:claude-sonnet-4-6\n',
+      { encoding: 'utf-8' }
+    );
+
+    const cwd = process.cwd();
+    try {
+      process.chdir(childDir);
+      const config = ConfigManager.loadFromEnv();
+      expect(config.model).toBe('anthropic:claude-sonnet-4-6');
+      expect(fs.realpathSync(config.projectRoot)).toBe(fs.realpathSync(parentDir));
+    } finally {
+      process.chdir(cwd);
+      fs.rmSync(parentDir, { recursive: true, force: true });
+    }
+  });
 });

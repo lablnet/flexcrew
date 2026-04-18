@@ -4,20 +4,55 @@ import dotenv from 'dotenv';
 import { AgentConfig, EffortLevel } from '../types/core.js';
 import { effortToTemperature } from './effort.js';
 
+/** Walk up from startDir and return the nearest ancestor `.env` file. */
+export function findNearestEnvFile(startDir: string): string | null {
+  let dir = path.resolve(startDir);
+  const root = path.parse(dir).root;
+
+  while (true) {
+    const candidate = path.join(dir, '.env');
+    if (fs.existsSync(candidate)) return candidate;
+    if (dir === root) break;
+    dir = path.dirname(dir);
+  }
+
+  return null;
+}
+
+function loadEnvFiles(startDirs: string[]): string | null {
+  const loaded = new Set<string>();
+  let primary: string | null = null;
+
+  for (const start of startDirs) {
+    const envPath = findNearestEnvFile(start);
+    if (!envPath || loaded.has(envPath)) continue;
+
+    dotenv.config({ path: envPath, override: loaded.size > 0 });
+    loaded.add(envPath);
+    if (!primary) primary = envPath;
+  }
+
+  if (loaded.size === 0) {
+    dotenv.config();
+  }
+
+  return primary;
+}
+
 export class ConfigManager {
   static loadFromEnv(projectRoot?: string): AgentConfig {
-    // Determine project root
-    const resolvedRoot = projectRoot 
-      ? path.resolve(projectRoot) 
-      : process.cwd();
+    const explicitRoot = projectRoot ? path.resolve(projectRoot) : undefined;
+    const cwd = process.cwd();
 
-    // Try to load .env from project root
-    const envPath = path.join(resolvedRoot, '.env');
-    if (fs.existsSync(envPath)) {
-      dotenv.config({ path: envPath });
-    } else {
-      dotenv.config(); // fallback to default dotenv
-    }
+    // Load install/app .env first (API keys), then project-specific .env (overrides).
+    const startDirs = explicitRoot && explicitRoot !== cwd
+      ? [cwd, explicitRoot]
+      : [cwd];
+    const primaryEnv = loadEnvFiles(startDirs);
+
+    // Default project root: explicit pick > directory of discovered .env > cwd
+    const resolvedRoot = explicitRoot
+      ?? (primaryEnv ? path.dirname(primaryEnv) : cwd);
 
     const model = process.env.AGENTBUILD_MODEL || process.env.MODEL || 'anthropic:claude-3-5-sonnet-20241022';
     

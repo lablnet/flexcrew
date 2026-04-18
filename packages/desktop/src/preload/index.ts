@@ -1,7 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import { electronAPI } from '@electron-toolkit/preload';
 import type { SessionMeta } from '@agentbuild/core/types/session.js';
-import type { ApprovalChoice, DesktopAgentState } from '../shared/types.js';
+import type { ApprovalChoice, ChatMessage, DesktopAgentState } from '../shared/types.js';
 
 export type { ApprovalChoice };
 
@@ -29,6 +29,21 @@ const agentApi = {
     const sub = (_: unknown, state: DesktopAgentState) => cb(state);
     ipcRenderer.on('agent:state', sub);
     return () => ipcRenderer.removeListener('agent:state', sub);
+  },
+  onTurnStart: (cb: () => void) => {
+    const sub = () => cb();
+    ipcRenderer.on('agent:turn-start', sub);
+    return () => ipcRenderer.removeListener('agent:turn-start', sub);
+  },
+  onTurnEnd: (cb: () => void) => {
+    const sub = () => cb();
+    ipcRenderer.on('agent:turn-end', sub);
+    return () => ipcRenderer.removeListener('agent:turn-end', sub);
+  },
+  onAppendMessage: (cb: (message: ChatMessage) => void) => {
+    const sub = (_: unknown, message: ChatMessage) => cb(message);
+    ipcRenderer.on('agent:append-message', sub);
+    return () => ipcRenderer.removeListener('agent:append-message', sub);
   },
   onProcessing: (cb: (data: { processing: boolean; status?: string }) => void) => {
     const sub = (_: unknown, data: { processing: boolean; status?: string }) => cb(data);

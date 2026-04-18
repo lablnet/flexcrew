@@ -1,5 +1,5 @@
 import type { SessionMeta } from '@agentbuild/core/types/session.js';
-import type { ApprovalChoice, DesktopAgentState } from '../shared/types.js';
+import type { ApprovalChoice, ChatMessage, DesktopAgentState } from '../shared/types.js';
 
 export type { ApprovalChoice };
 
@@ -14,6 +14,9 @@ export interface AgentApi {
   getState: () => Promise<DesktopAgentState | null>;
   pickProject: () => Promise<string | null>;
   onState: (cb: (state: DesktopAgentState) => void) => () => void;
+  onTurnStart: (cb: () => void) => () => void;
+  onTurnEnd: (cb: () => void) => () => void;
+  onAppendMessage: (cb: (message: ChatMessage) => void) => () => void;
   onProcessing: (cb: (data: { processing: boolean; status?: string }) => void) => () => void;
   onStreamToken: (cb: (data: { token: string; full: string }) => void) => () => void;
   onStreamStart: (cb: () => void) => () => void;

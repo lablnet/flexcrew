@@ -1,4 +1,13 @@
-export function formatNiceFileChange(content: string): string {
+export type FileChangeAction = 'Edit' | 'Add' | 'Delete';
+
+export interface ParsedFileChange {
+  filePath: string;
+  action: FileChangeAction;
+  diffBody: string;
+  hasDiffStructure: boolean;
+}
+
+export function parseFileChange(content: string): ParsedFileChange {
   let filePath = 'unknown file';
 
   for (const pattern of [
@@ -36,38 +45,56 @@ export function formatNiceFileChange(content: string): string {
   }
 
   const lines = diffBody.split(/\r?\n/);
+  const hasDiffStructure = lines.some((line) =>
+    line.startsWith('@@')
+    || (line.startsWith('+') && !line.startsWith('+++'))
+    || (line.startsWith('-') && !line.startsWith('---'))
+  );
+
+  let action: FileChangeAction = 'Edit';
+  const hasPlus = lines.some((l) => l.startsWith('+') && !l.startsWith('+++'));
+  const hasMinus = lines.some((l) => l.startsWith('-') && !l.startsWith('---'));
+  if (hasPlus && !hasMinus) action = 'Add';
+  if (hasMinus && !hasPlus) action = 'Delete';
+
+  return { filePath, action, diffBody, hasDiffStructure };
+}
+
+export function formatNiceFileChange(content: string): string {
+  const { filePath, action, diffBody, hasDiffStructure } = parseFileChange(content);
+  const lines = diffBody.split(/\r?\n/);
   const formattedLines: string[] = [];
   let oldLineNo = 1;
   let newLineNo = 1;
-  let hasDiffStructure = false;
+  let structured = hasDiffStructure;
 
   for (const line of lines) {
     const hunkMatch = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/.exec(line);
     if (hunkMatch) {
       oldLineNo = parseInt(hunkMatch[1], 10);
       newLineNo = parseInt(hunkMatch[2], 10);
-      hasDiffStructure = true;
+      structured = true;
       continue;
     }
 
     if (line.startsWith('---') || line.startsWith('+++')) {
-      hasDiffStructure = true;
+      structured = true;
       continue;
     }
 
     if (line.startsWith('-')) {
-      hasDiffStructure = true;
+      structured = true;
       const numStr = `  ${oldLineNo.toString().padEnd(6)}  `;
       formattedLines.push(`[red]${numStr}${line.slice(1)}[/red]`);
       oldLineNo++;
     } else if (line.startsWith('+')) {
-      hasDiffStructure = true;
+      structured = true;
       const numStr = `  ${newLineNo.toString().padEnd(6)}  `;
       formattedLines.push(`[green]${numStr}${line.slice(1)}[/green]`);
       newLineNo++;
     } else {
       const codeContent = line.startsWith(' ') ? line.slice(1) : line;
-      if (hasDiffStructure) {
+      if (structured) {
         const numStr = `  ${oldLineNo.toString().padEnd(6)}  `;
         formattedLines.push(`[dim]${numStr}${codeContent}[/dim]`);
       } else {
@@ -78,15 +105,9 @@ export function formatNiceFileChange(content: string): string {
     }
   }
 
-  if (!hasDiffStructure || formattedLines.length === 0) {
+  if (!structured || formattedLines.length === 0) {
     return `[yellow]=== Edit ${filePath} ===[/yellow]\n[dim]${diffBody || '(no details)'}[/dim]\n`;
   }
-
-  let action = 'Edit';
-  const hasPlus = lines.some(l => l.startsWith('+') && !l.startsWith('+++'));
-  const hasMinus = lines.some(l => l.startsWith('-') && !l.startsWith('---'));
-  if (hasPlus && !hasMinus) action = 'Add';
-  if (hasMinus && !hasPlus) action = 'Delete';
 
   const actionColor = action === 'Add' ? 'green' : action === 'Delete' ? 'red' : 'yellow';
 

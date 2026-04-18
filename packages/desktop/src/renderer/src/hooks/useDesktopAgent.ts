@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { SessionMeta } from '@agentbuild/core/types/session.js';
-import type { ApprovalChoice, DesktopAgentState } from '../../../shared/types.js';
+import type { ApprovalChoice, ChatMessage, DesktopAgentState } from '../../../shared/types.js';
 
 export interface PendingApproval {
   id: string;
@@ -14,10 +14,16 @@ export function useDesktopAgent() {
   const [processing, setProcessing] = useState(false);
   const [status, setStatus] = useState('');
   const [streamText, setStreamText] = useState('');
-  const [toolActivity, setToolActivity] = useState<string | null>(null);
+  const [liveMessages, setLiveMessages] = useState<ChatMessage[]>([]);
   const [pendingApproval, setPendingApproval] = useState<PendingApproval | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
+
+  const displayMessages = useMemo(() => {
+    const persisted = state?.messages ?? [];
+    if (liveMessages.length === 0) return persisted;
+    return [...persisted, ...liveMessages];
+  }, [state?.messages, liveMessages]);
 
   const refreshSessions = useCallback(async () => {
     const list = await window.agentApi.listSessions();
@@ -27,6 +33,7 @@ export function useDesktopAgent() {
   const init = useCallback(async (projectRoot?: string) => {
     const s = await window.agentApi.init(projectRoot);
     setState(s);
+    setLiveMessages([]);
     await refreshSessions();
     setReady(true);
   }, [refreshSessions]);
@@ -35,7 +42,7 @@ export function useDesktopAgent() {
     const s = await window.agentApi.switchSession(name);
     setState(s);
     setStreamText('');
-    setToolActivity(null);
+    setLiveMessages([]);
     await refreshSessions();
   }, [refreshSessions]);
 
@@ -43,13 +50,14 @@ export function useDesktopAgent() {
     const s = await window.agentApi.newSession();
     setState(s);
     setStreamText('');
-    setToolActivity(null);
+    setLiveMessages([]);
     await refreshSessions();
   }, [refreshSessions]);
 
   const sendMessage = useCallback(async (text: string) => {
     setError(null);
     setStreamText('');
+    setProcessing(true);
     await window.agentApi.sendMessage(text);
     await refreshSessions();
   }, [refreshSessions]);
@@ -73,21 +81,28 @@ export function useDesktopAgent() {
     void init();
 
     const unsubs = [
-      window.agentApi.onState(setState),
+      window.agentApi.onState((next) => {
+        setState(next);
+        if (!next.processing) setLiveMessages([]);
+      }),
+      window.agentApi.onTurnStart(() => {
+        setLiveMessages([]);
+        setStreamText('');
+      }),
+      window.agentApi.onAppendMessage((msg) => {
+        setLiveMessages((prev) => [...prev, msg]);
+      }),
+      window.agentApi.onTurnEnd(() => {
+        setStreamText('');
+      }),
       window.agentApi.onProcessing(({ processing: p, status: s }) => {
         setProcessing(p);
         if (s) setStatus(s);
-        if (!p) {
-          setStreamText('');
-          setToolActivity(null);
-        }
+        if (!p) setStreamText('');
       }),
       window.agentApi.onStreamStart(() => setStreamText('')),
       window.agentApi.onStreamToken(({ full }) => setStreamText(full)),
       window.agentApi.onStreamEnd(() => setStreamText('')),
-      window.agentApi.onToolStart(({ action, target }) => {
-        setToolActivity(`${action}${target ? ` · ${target}` : ''}`);
-      }),
       window.agentApi.onApprovalNeeded((data) => setPendingApproval(data)),
       window.agentApi.onError(({ message }) => setError(message)),
     ];
@@ -98,10 +113,10 @@ export function useDesktopAgent() {
   return {
     state,
     sessions,
+    displayMessages,
     processing,
     status,
     streamText,
-    toolActivity,
     pendingApproval,
     error,
     ready,

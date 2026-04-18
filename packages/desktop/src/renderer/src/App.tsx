@@ -9,10 +9,10 @@ export function App() {
   const {
     state,
     sessions,
+    displayMessages,
     processing,
     status,
     streamText,
-    toolActivity,
     pendingApproval,
     error,
     ready,
@@ -49,11 +49,10 @@ export function App() {
       <main className="flex min-w-0 flex-1 flex-col">
         <ChatHeader sessionName={state.sessionName} model={state.model} />
         <ChatView
-          messages={state.messages}
+          messages={displayMessages}
           streamText={streamText}
           processing={processing}
           status={status}
-          toolActivity={toolActivity}
           error={error}
         />
         <InputBar

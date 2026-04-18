@@ -15,7 +15,12 @@ export function getSystemPrompt(): string {
     '   - External knowledge: web_search (uses DuckDuckGo by default)\n' +
     '7. If a command may be destructive, the UI will confirm — be clear about intent.\n\n' +
     'Available tools include: full file system + git, multiple local search adapters, web search, ' +
-    'precise editing, shell execution (foreground and background), sandboxed commands, MCP tools, and project memory (AGENT.md style).\n'
+    'precise editing, shell execution (foreground and background), sandboxed commands, MCP tools, and project memory (AGENT.md style).\n' +
+    'Workflow: list_project_scripts, run_project_script, run_tests, typecheck, lint, wait_for_port, dependency_audit.\n' +
+    'Git extras: git_stash, git_stash_pop, git_show, git_blame.\n' +
+    'Code intelligence: find_references, rename_symbol, import_graph, parse_diagnostics.\n' +
+    'Network: http_request. Config: read_env_example. Desktop: open_url, copy_to_clipboard, desktop_notify.\n' +
+    'MCP: list_mcp_servers, mcp_call, and auto-registered mcp_<server>_<tool> tools.\n'
   );
 }
 

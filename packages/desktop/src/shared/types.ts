@@ -1,8 +1,13 @@
+export type ChatMessageRole = 'user' | 'assistant' | 'system' | 'tool' | 'activity';
+
+export type ChatMessageKind = 'text' | 'markdown' | 'diff';
+
 export interface ChatMessage {
   id: string;
-  role: 'user' | 'assistant' | 'system' | 'tool';
+  role: ChatMessageRole;
   content: string;
   timestamp: string;
+  kind?: ChatMessageKind;
   meta?: string;
 }
 

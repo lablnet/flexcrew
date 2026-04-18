@@ -4,10 +4,17 @@ import { ConfigManager } from '@agentbuild/core/config/loader.js';
 import { bootstrapAgent, type BootstrappedAgent } from '@agentbuild/core/services/bootstrap/agentBootstrap.js';
 import { SessionStore } from '@agentbuild/core/services/sessionStore.js';
 import { setApprovalProjectRoot, setGlobalApprovalHandler } from '@agentbuild/core/services/approval.js';
-import { extractTextMessageContent } from '@agentbuild/client/utils/messageContent.js';
+import { parseMessageContent } from '@agentbuild/client/utils/messageContent.js';
+import { parseFileChange } from '@agentbuild/client/utils/formatFileChange.js';
 import { abortRun, createRunSignal, clearRunSignal, isRunAborted } from '@agentbuild/core/services/interrupt.js';
 import { AgentConfig, ApprovalType } from '@agentbuild/core/types/core.js';
 import { SessionMeta } from '@agentbuild/core/types/session.js';
+import {
+  normalizeToolName,
+  normalizeToolResult,
+  toolInputLabel,
+  shouldShowFileDiff,
+} from '@agentbuild/core/utils/toolResult.js';
 import type { ChatMessage, DesktopAgentState } from '../shared/types.js';
 
 export type { ChatMessage, DesktopAgentState };
@@ -37,24 +44,63 @@ function msgId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 }
 
+function appendLiveMessage(message: ChatMessage): void {
+  emit('agent:append-message', message);
+}
+
+function formatAssistantContent(content: unknown): string {
+  const { thoughts, text } = parseMessageContent(content);
+  if (thoughts && text) {
+    return `> *Thinking:* ${thoughts}\n\n${text}`;
+  }
+  if (thoughts) return `> *Thinking:* ${thoughts}`;
+  return text;
+}
+
 function messagesFromAgent(agent: CodingAgent): ChatMessage[] {
   const out: ChatMessage[] = [];
+  let index = 0;
+
   for (const m of agent.context.state.messages) {
     const type = m.getType();
     if (type === 'human') {
       out.push({
-        id: msgId(),
+        id: `hist-${index++}`,
         role: 'user',
         content: String(m.content).trim(),
+        kind: 'text',
         timestamp: new Date().toISOString(),
       });
+    } else if (type === 'tool') {
+      const toolName = normalizeToolName((m as { name?: string }).name);
+      const content = normalizeToolResult(m.content);
+      if (shouldShowFileDiff(toolName, content)) {
+        const parsed = parseFileChange(content);
+        const target = parsed.filePath !== 'unknown file' ? parsed.filePath : '';
+        out.push({
+          id: `hist-${index++}`,
+          role: 'activity',
+          content: target ? `${toolActionLabel(toolName)} · ${target}` : toolActionLabel(toolName),
+          kind: 'text',
+          timestamp: new Date().toISOString(),
+        });
+        out.push({
+          id: `hist-${index++}`,
+          role: 'tool',
+          content,
+          kind: 'diff',
+          meta: parsed.filePath,
+          timestamp: new Date().toISOString(),
+        });
+      }
     } else if (type === 'ai') {
-      const text = extractTextMessageContent(m.content).trim();
+      const text = formatAssistantContent(m.content).trim();
       if (text) {
         out.push({
-          id: msgId(),
+          id: `hist-${index++}`,
           role: 'assistant',
           content: text,
+          kind: 'markdown',
           timestamp: new Date().toISOString(),
         });
       }
@@ -139,13 +185,32 @@ export function resolveApproval(id: string, choice: 'once' | 'always' | 'deny'):
   pending.resolve([approved, choice, always]);
 }
 
+function toolActionLabel(name: string): string {
+  if (name === 'read_file') return 'Read';
+  if (name === 'write_file') return 'Write';
+  if (name === 'edit_file' || name === 'apply_search_replace') return 'Edit';
+  if (name === 'run_command' || name === 'execute_command' || name === 'run_shell') return 'Run';
+  if (name === 'web_search') return 'Search';
+  const cleaned = name.replace(/_/g, ' ');
+  return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
+}
+
 export async function sendMessage(text: string): Promise<void> {
   if (!boot || !config || processing) return;
   const trimmed = text.trim();
   if (!trimmed) return;
 
   processing = true;
+  emit('agent:turn-start', {});
   emit('agent:processing', { processing: true, status: 'thinking...' });
+
+  appendLiveMessage({
+    id: msgId(),
+    role: 'user',
+    content: trimmed,
+    kind: 'text',
+    timestamp: new Date().toISOString(),
+  });
 
   const agent = boot.agent;
   const signal = createRunSignal();
@@ -154,19 +219,35 @@ export async function sendMessage(text: string): Promise<void> {
   try {
     let streamedText = '';
 
-    (agent as any).onToolStart = (name: string, input: Record<string, unknown>) => {
-      let action = name || 'Tool';
-      let target = '';
-      if (input.path) target = String(input.path);
-      else if (input.command) target = String(input.command);
-      else if (input.query) target = String(input.query);
-      else target = JSON.stringify(input).slice(0, 120);
-
+    (agent as any).onToolStart = (name: unknown, input: unknown) => {
+      const toolName = normalizeToolName(name);
+      const target = toolInputLabel(input);
+      const action = toolActionLabel(toolName);
+      appendLiveMessage({
+        id: msgId(),
+        role: 'activity',
+        content: target ? `${action} · ${target}` : action,
+        kind: 'text',
+        timestamp: new Date().toISOString(),
+      });
       emit('agent:tool-start', { action, target });
     };
 
-    (agent as any).onToolEnd = (name: string, output: unknown) => {
-      emit('agent:tool-end', { name, output: String(output).slice(0, 500) });
+    (agent as any).onToolEnd = (name: unknown, output: unknown) => {
+      const toolName = normalizeToolName(name);
+      const content = typeof output === 'string' ? output : String(output ?? '');
+      if (shouldShowFileDiff(toolName, content)) {
+        const parsed = parseFileChange(content);
+        appendLiveMessage({
+          id: msgId(),
+          role: 'tool',
+          content,
+          kind: 'diff',
+          meta: parsed.filePath,
+          timestamp: new Date().toISOString(),
+        });
+      }
+      emit('agent:tool-end', { name: toolName, output: content.slice(0, 500) });
     };
 
     const callbacks = [
@@ -179,7 +260,20 @@ export async function sendMessage(text: string): Promise<void> {
           streamedText += token;
           emit('agent:stream-token', { token, full: streamedText });
         },
-        handleLLMEnd() {
+        handleLLMEnd(output: any) {
+          const message = output.generations?.[0]?.[0]?.message;
+          if (message) {
+            const formatted = formatAssistantContent(message.content);
+            if (formatted) {
+              appendLiveMessage({
+                id: msgId(),
+                role: 'assistant',
+                content: formatted,
+                kind: 'markdown',
+                timestamp: new Date().toISOString(),
+              });
+            }
+          }
           emit('agent:stream-end', { text: streamedText });
           streamedText = '';
         },
@@ -205,6 +299,7 @@ export async function sendMessage(text: string): Promise<void> {
     processing = false;
     emit('agent:processing', { processing: false });
     pushState();
+    emit('agent:turn-end', {});
   }
 }
 
@@ -212,6 +307,7 @@ export function interruptAgent(): void {
   abortRun();
   processing = false;
   emit('agent:processing', { processing: false });
+  emit('agent:turn-end', {});
   emit('agent:interrupted', {});
 }
 

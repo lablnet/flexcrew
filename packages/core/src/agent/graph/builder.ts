@@ -3,6 +3,7 @@ import { getAllTools } from '../../tools/registry.js';
 import { EDIT_TOOLS } from '../constants.js';
 import { AgentRuntime } from '../types.js';
 import { currentGraphCheckpointId } from './config.js';
+import { normalizeToolName, normalizeToolInput, normalizeToolResult } from '../../utils/toolResult.js';
 
 /**
  * Create the LangGraph react agent with wrapped tools.
@@ -46,30 +47,26 @@ export function createAgentGraph(agent: AgentRuntime, systemPrompt: string): any
       // Trigger pre-tool hook
       agent.hookManager.triggerPreTool(originalTool.name, JSON.stringify(args));
 
+      const toolName = normalizeToolName(originalTool.name);
+      const toolArgs = normalizeToolInput(args);
+
       if ((agent as any).onToolStart) {
         try {
-          (agent as any).onToolStart(originalTool.name, args);
+          (agent as any).onToolStart(toolName, toolArgs);
         } catch {
           // ignore
         }
       }
 
       const res = await (originalTool as any).invoke(args, config);
+      const resStr = normalizeToolResult(res);
 
       if ((agent as any).onToolEnd) {
         try {
-          (agent as any).onToolEnd(originalTool.name, res);
+          (agent as any).onToolEnd(toolName, resStr);
         } catch {
           // ignore
         }
-      }
-
-      // Convert response to string
-      let resStr = '';
-      if (res && typeof res === 'object') {
-        resStr = JSON.stringify(res);
-      } else {
-        resStr = String(res);
       }
       // Trigger post-tool hook
       agent.hookManager.triggerPostTool(originalTool.name, resStr);

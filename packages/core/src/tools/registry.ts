@@ -11,6 +11,10 @@ import { TASK_TOOLS } from './task/index.js';
 import { SANDBOX_TOOLS } from './sandbox/index.js';
 import { MCP_TOOLS } from './mcp/index.js';
 import { SYSTEM_TOOLS } from './system/index.js';
+import { WORKFLOW_TOOLS } from './workflow/index.js';
+import { NETWORK_TOOLS } from './network/index.js';
+import { CODEINTEL_TOOLS } from './codeintel/index.js';
+import { DESKTOP_TOOLS } from './desktop/index.js';
 import { CoreTool } from './base.js';
 import { Workspace } from '../workspace/Workspace.js';
 import { StructuredTool } from '@langchain/core/tools';
@@ -28,6 +32,10 @@ const ALL_TOOLS_RAW = [
   ...SANDBOX_TOOLS,
   ...MCP_TOOLS,
   ...SYSTEM_TOOLS,
+  ...WORKFLOW_TOOLS,
+  ...NETWORK_TOOLS,
+  ...CODEINTEL_TOOLS,
+  ...DESKTOP_TOOLS,
   askMultipleChoiceTool,
 ];
 

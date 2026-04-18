@@ -32,7 +32,12 @@ export function normalizeToolInput(input: unknown): Record<string, unknown> {
 
 export function toolInputLabel(input: unknown): string {
   const args = normalizeToolInput(input);
-  const candidates = ['path', 'command', 'task_id', 'query', 'instruction', 'file_path', 'pattern'];
+  const candidates = [
+    'path', 'command', 'task_id', 'script', 'url', 'symbol', 'old_name',
+    'module', 'ref', 'query', 'instruction', 'file_path', 'pattern', 'message', 'title',
+  ];
+  const port = args.port;
+  if (typeof port === 'number') return `port ${port}`;
   for (const key of candidates) {
     const val = args[key];
     if (typeof val === 'string' && val.trim()) return val;
@@ -111,6 +116,27 @@ export function toolActionLabel(name: string): string {
   if (name === 'stop_background_task') return 'Stop background task';
   if (name === 'get_background_task_output') return 'Get task output';
   if (name === 'list_background_tasks') return 'List background tasks';
+  if (name === 'wait_for_port') return 'Wait for port';
+  if (name === 'list_project_scripts') return 'List scripts';
+  if (name === 'run_project_script') return 'Run script';
+  if (name === 'run_tests') return 'Run tests';
+  if (name === 'typecheck') return 'Typecheck';
+  if (name === 'lint') return 'Lint';
+  if (name === 'dependency_audit') return 'Dependency audit';
+  if (name === 'git_stash') return 'Git stash';
+  if (name === 'git_stash_pop') return 'Git stash pop';
+  if (name === 'git_show') return 'Git show';
+  if (name === 'git_blame') return 'Git blame';
+  if (name === 'http_request') return 'HTTP request';
+  if (name === 'read_env_example') return 'Read env example';
+  if (name === 'find_references') return 'Find references';
+  if (name === 'rename_symbol') return 'Rename symbol';
+  if (name === 'import_graph') return 'Import graph';
+  if (name === 'parse_diagnostics') return 'Parse diagnostics';
+  if (name === 'open_url') return 'Open URL';
+  if (name === 'copy_to_clipboard') return 'Copy to clipboard';
+  if (name === 'desktop_notify') return 'Notify';
+  if (name === 'list_mcp_servers') return 'List MCP servers';
   if (name === 'ask_multiple_choice') return 'Questions for you';
   const cleaned = name.replace(/_/g, ' ');
   return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);

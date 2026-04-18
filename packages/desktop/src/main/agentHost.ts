@@ -1,4 +1,5 @@
-import { BrowserWindow } from 'electron';
+import { BrowserWindow, shell, clipboard, Notification } from 'electron';
+import { setDesktopBridge } from '@agentbuild/core/services/desktopBridge.js';
 import { CodingAgent } from '@agentbuild/core/agent/CodingAgent.js';
 import { ConfigManager } from '@agentbuild/core/config/loader.js';
 import { bootstrapAgent, type BootstrappedAgent } from '@agentbuild/core/services/bootstrap/agentBootstrap.js';
@@ -218,6 +219,22 @@ async function shutdownBoot(): Promise<void> {
 
 export async function initAgent(projectRoot?: string, sessionName?: string): Promise<DesktopAgentState> {
   await shutdownBoot();
+
+  setDesktopBridge({
+    openUrl: async (url) => {
+      await shell.openExternal(url);
+      return true;
+    },
+    copyToClipboard: async (text) => {
+      clipboard.writeText(text);
+      return true;
+    },
+    notify: async (title, body) => {
+      if (!Notification.isSupported()) return false;
+      new Notification({ title, body }).show();
+      return true;
+    },
+  });
 
   config = ConfigManager.loadFromEnv(projectRoot);
   if (sessionName) config.sessionName = sessionName;

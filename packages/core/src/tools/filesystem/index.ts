@@ -7,6 +7,7 @@ import { CreateDirectoryTool } from './createDirectory.js';
 import { DeletePathTool } from './deletePath.js';
 import { MovePathTool } from './movePath.js';
 import { FileInfoTool } from './fileInfo.js';
+import { ReadEnvExampleTool } from './readEnvExample.js';
 
 export const listFilesTool = new ListFilesTool();
 export const readFileTool = new ReadFileTool();
@@ -17,6 +18,7 @@ export const createDirectoryTool = new CreateDirectoryTool();
 export const deletePathTool = new DeletePathTool();
 export const movePathTool = new MovePathTool();
 export const fileInfoTool = new FileInfoTool();
+export const readEnvExampleTool = new ReadEnvExampleTool();
 
 export const FILESYSTEM_TOOLS = [
   listFilesTool,
@@ -28,4 +30,5 @@ export const FILESYSTEM_TOOLS = [
   deletePathTool,
   movePathTool,
   fileInfoTool,
+  readEnvExampleTool,
 ];

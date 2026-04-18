@@ -7,6 +7,10 @@ import { GitCommitTool } from './gitCommit.js';
 import { GitPushTool } from './gitPush.js';
 import { GitCheckoutTool } from './gitCheckout.js';
 import { GitBranchTool } from './gitBranch.js';
+import { GitStashTool } from './gitStash.js';
+import { GitStashPopTool } from './gitStashPop.js';
+import { GitShowTool } from './gitShow.js';
+import { GitBlameTool } from './gitBlame.js';
 
 export const gitStatusTool = new GitStatusTool();
 export const gitDiffTool = new GitDiffTool();
@@ -17,6 +21,10 @@ export const gitCommitTool = new GitCommitTool();
 export const gitPushTool = new GitPushTool();
 export const gitCheckoutTool = new GitCheckoutTool();
 export const gitBranchTool = new GitBranchTool();
+export const gitStashTool = new GitStashTool();
+export const gitStashPopTool = new GitStashPopTool();
+export const gitShowTool = new GitShowTool();
+export const gitBlameTool = new GitBlameTool();
 
 export const GIT_TOOLS = [
   gitStatusTool,
@@ -27,5 +35,9 @@ export const GIT_TOOLS = [
   gitCommitTool,
   gitPushTool,
   gitCheckoutTool,
-  gitBranchTool
+  gitBranchTool,
+  gitStashTool,
+  gitStashPopTool,
+  gitShowTool,
+  gitBlameTool,
 ];

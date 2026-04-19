@@ -84,3 +84,4 @@ export class CommandRegistry {
     return true;
   }
 }
+

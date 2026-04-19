@@ -1,15 +1,6 @@
-import type { ChatMessage } from '../../../shared/types.js';
+import type { ChatMessage, DisplayChatItem, ToolOutputItem } from '../../../shared/types/chat.js';
 
-export interface ToolOutputItem {
-  type: 'tool-output';
-  id: string;
-  label: string;
-  content: string;
-  timestamp: string;
-  pending?: boolean;
-}
-
-export type DisplayChatItem = ChatMessage | ToolOutputItem;
+export type { ToolOutputItem, DisplayChatItem } from '../../../shared/types/chat.js';
 
 export function isToolOutputItem(item: DisplayChatItem): item is ToolOutputItem {
   return 'type' in item && item.type === 'tool-output';

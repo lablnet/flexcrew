@@ -2,7 +2,7 @@
  * Execute shell commands inside ephemeral Docker containers (network-isolated).
  */
 import { execSync } from 'child_process';
-import { CommandResult, CommandRunOptions } from './types.js';
+import { CommandResult, CommandRunOptions } from '../types/execution.js';
 
 /**
  * Check whether Docker is available and responding.

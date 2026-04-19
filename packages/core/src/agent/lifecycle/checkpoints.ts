@@ -1,4 +1,4 @@
-import { AgentRuntime } from '../types.js';
+import { AgentRuntime } from '../../types/agent_runtime.js';
 import { graphConfig } from '../graph/config.js';
 import { saveHistory } from './history.js';
 

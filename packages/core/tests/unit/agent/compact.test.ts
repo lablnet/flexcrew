@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { HumanMessage, AIMessage } from '@langchain/core/messages';
 import { ContextManager } from '../../../src/context/manager.js';
 import { maybeAutoCompact, runCompact } from '../../../src/agent/lifecycle/compact.js';
-import type { AgentRuntime } from '../../../src/agent/types.js';
+import type { AgentRuntime } from '../../../src/types/agent_runtime.js';
 
 function mockAgent(context: ContextManager, config: Partial<AgentRuntime['config']> = {}): AgentRuntime {
   return {

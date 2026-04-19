@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { AIMessage, HumanMessage, ToolMessage } from '@langchain/core/messages';
 import { getLastAiContent, getRecentToolActivity } from '../../../src/agent/invoke.js';
 import { ContextManager } from '../../../src/context/manager.js';
-import { AgentRuntime } from '../../../src/agent/types.js';
+import { AgentRuntime } from '../../../src/types/agent_runtime.js';
 
 function makeAgent(messages: Parameters<ContextManager['addMessage']>[0][]): AgentRuntime {
   const context = new ContextManager();

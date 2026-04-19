@@ -4,7 +4,7 @@
  * @since 0.1.0
  * @author Muhammad Umer Farooq<umer@lablnet.com>
  */
-import type { SubagentEntry } from '@agentbuild/core/services/subagentRegistry.js';
+import type { SubagentEntry } from '@agentbuild/core/types/subagent.js';
 
 interface SubagentPanelProps {
   subagents: SubagentEntry[];

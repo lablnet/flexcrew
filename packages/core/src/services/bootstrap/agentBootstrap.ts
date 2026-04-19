@@ -1,13 +1,11 @@
-import { createAgent, type AgentInstance } from '../../agent/factory.js';
+import { createAgent } from '../../agent/factory.js';
 import { PluginHost } from '../../plugins/PluginHost.js';
 import { McpHost } from '../mcp/host.js';
 import { AgentConfig } from '../../types/core.js';
+import { AgentInstance } from '../../types/agent_instance.js';
+import { BootstrappedAgent } from '../../types/bootstrap.js';
 
-export interface BootstrappedAgent {
-  agent: AgentInstance;
-  pluginHost: PluginHost;
-  mcpHost: McpHost;
-}
+export type { BootstrappedAgent } from '../../types/bootstrap.js';
 
 export async function bootstrapAgent(config: AgentConfig): Promise<BootstrappedAgent> {
   const pluginHost = new PluginHost(config.projectRoot, config.pluginDirs || []);

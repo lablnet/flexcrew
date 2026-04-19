@@ -1,4 +1,4 @@
-import { AgentRuntime } from '../agent/types.js';
+import { AgentRuntime } from '../types/agent_runtime.js';
 import { CommandRegistry } from '../commands/base.js';
 import { BUILTIN_COMMANDS } from '../commands/index.js';
 import { PluginManager } from './PluginManager.js';

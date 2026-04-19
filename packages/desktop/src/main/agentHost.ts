@@ -1,20 +1,21 @@
 import { BrowserWindow, shell, clipboard, Notification } from 'electron';
 import { setDesktopBridge } from '@agentbuild/core/services/desktopBridge.js';
-import type { AgentInstance } from '@agentbuild/core/agent/factory.js';
+import type { AgentInstance } from '@agentbuild/core/types/agent_instance.js';
 import { getAllSubagentEntries } from '@agentbuild/core/services/subagentRegistry.js';
 import { setVmBridge } from '@agentbuild/core/services/vmBridge.js';
 import { createVmBridge, checkVmReadiness } from './vm/vmService.js';
 import type { AgentMode } from '@agentbuild/core/types/agent.js';
 import { ConfigManager } from '@agentbuild/core/config/loader.js';
-import { bootstrapAgent, type BootstrappedAgent } from '@agentbuild/core/services/bootstrap/agentBootstrap.js';
+import { bootstrapAgent } from '@agentbuild/core/services/bootstrap/agentBootstrap.js';
+import type { BootstrappedAgent } from '@agentbuild/core/types/bootstrap.js';
 import { SessionStore } from '@agentbuild/core/services/sessionStore.js';
 import { setApprovalProjectRoot, setGlobalApprovalHandler } from '@agentbuild/core/services/approval.js';
 import {
   applyApprovalChoice,
   createApprovalSessionState,
   shouldAutoApprove,
-  type ApprovalSessionState,
 } from '@agentbuild/core/services/approvalChoice.js';
+import type { ApprovalSessionState } from '@agentbuild/core/types/approval_session.js';
 import { setQAHandler } from '@agentbuild/core/services/qa.js';
 import type { Question } from '@agentbuild/core/types/qa.js';
 import { parseMessageContent } from '@agentbuild/client/utils/messageContent.js';
@@ -38,7 +39,7 @@ import {
   getCoworkProjectDir,
 } from '@agentbuild/core/services/coworkProjectStore.js';
 import { startScheduleRunner, stopScheduleRunner } from './scheduleRunner.js';
-import type { ScheduledTask } from '@agentbuild/core/services/scheduleStore.js';
+import type { ScheduledTask } from '@agentbuild/core/types/schedule.js';
 import * as fs from 'fs';
 import * as path from 'path';
 

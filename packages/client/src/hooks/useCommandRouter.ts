@@ -2,23 +2,9 @@ import { useCallback } from 'react';
 import { CodingAgent } from '@agentbuild/core/agent/CodingAgent.js';
 import { CommandRegistry } from '@agentbuild/core/commands/base.js';
 import { CommandContext } from '@agentbuild/core/types/commands.js';
+import { ConsoleUiApi } from '../types/ui.js';
 
-export interface ConsoleUiApi {
-  appendHistory: (block: string) => void;
-  commandRegistry: CommandRegistry;
-  setProcessing: (proc: boolean, status?: string) => void;
-  rebuildHistory?: () => void;
-  reloadPlugins?: () => Promise<string>;
-  reloadMcp?: () => Promise<string>;
-  reloadExtensions?: () => Promise<string>;
-  setPlanMode: (
-    text: string | null,
-    onApprove?: () => void,
-    onComment?: (comment: string) => void,
-    onQuit?: () => void
-  ) => void;
-  collapseOldDiffBlocks?: () => void;
-}
+export type { ConsoleUiApi } from '../types/ui.js';
 
 export function useCommandRouter(
   agent: CodingAgent | null,

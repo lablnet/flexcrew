@@ -1,6 +1,7 @@
 import { useCallback } from 'react';
 import { CodingAgent } from '@agentbuild/core/agent/CodingAgent.js';
-import { useCommandRouter, ConsoleUiApi } from '@agentbuild/client/hooks/useCommandRouter.js';
+import { useCommandRouter } from '@agentbuild/client/hooks/useCommandRouter.js';
+import { ConsoleUiApi } from '@agentbuild/client/types/ui.js';
 
 export function useUserInput(
   agent: CodingAgent | null,

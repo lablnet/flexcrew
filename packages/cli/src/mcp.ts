@@ -9,7 +9,7 @@ import {
   getLocalMcpConfigPath,
   getMcpConfigPath,
 } from '@agentbuild/core/paths/agentbuildPaths.js';
-import type { McpConfigScope } from '@agentbuild/core/services/mcp/store.js';
+import type { McpConfigScope } from '@agentbuild/core/types/mcp.js';
 import { getMcpTransport, MCPHttpConfig, MCPStdioConfig } from '@agentbuild/core/types/mcp.js';
 
 function parseEnvPairs(values: string[]): Record<string, string> {

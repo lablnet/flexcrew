@@ -4,19 +4,9 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { getProjectStoreDir } from '../paths/agentbuildPaths.js';
+import { CoworkProject } from '../types/cowork.js';
 
-/**
- * Cowork project metadata stored in the project index.
- *
- * @since 0.1.0
- * @author Muhammad Umer Farooq<umer@lablnet.com>
- */
-export interface CoworkProject {
-  id: string;
-  name: string;
-  instructions?: string;
-  createdAt: string;
-}
+export type { CoworkProject } from '../types/cowork.js';
 
 function coworkRoot(projectRoot: string): string {
   return path.join(getProjectStoreDir(projectRoot), 'cowork');

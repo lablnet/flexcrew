@@ -1,4 +1,4 @@
-import { ThemeColors } from './types.js';
+import { ThemeColors } from './types/index.js';
 
 export const THEMES: Record<string, ThemeColors> = {
   classic: {

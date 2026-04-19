@@ -2,7 +2,7 @@
  * LLM-based supervisor that routes user tasks to the best specialist role.
  */
 import { AgentRole } from '../../types/agent.js';
-import { AgentRuntime } from '../types.js';
+import { AgentRuntime } from '../../types/agent_runtime.js';
 
 const VALID_ROLES: AgentRole[] = ['coding', 'cowork', 'research', 'review', 'test-runner'];
 

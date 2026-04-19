@@ -1,7 +1,6 @@
-export interface ParsedMessageContent {
-  thoughts: string;
-  text: string;
-}
+import { ParsedMessageContent } from '../types/message.js';
+
+export type { ParsedMessageContent } from '../types/message.js';
 
 export function parseMessageContent(content: any): ParsedMessageContent {
   let thoughts = '';

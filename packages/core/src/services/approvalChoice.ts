@@ -1,10 +1,8 @@
 import { AgentConfig, ApprovalChoice, ApprovalType } from '../types/core.js';
+import { ApprovalSessionState } from '../types/approval_session.js';
 import { loadPermissionRules, savePermissionRules } from './permissionRules.js';
 
-export interface ApprovalSessionState {
-  autoApproveShell: boolean;
-  autoApproveEdits: boolean;
-}
+export type { ApprovalSessionState } from '../types/approval_session.js';
 
 export function createApprovalSessionState(): ApprovalSessionState {
   return { autoApproveShell: false, autoApproveEdits: false };

@@ -2,29 +2,9 @@
  * In-memory registry tracking spawned specialist subagents and their lifecycle.
  */
 import { AgentRole } from '../types/agent.js';
+import { SubagentEntry, SubagentPhase } from '../types/subagent.js';
 
-/**
- * Lifecycle phase of a spawned subagent.
- *
- * @since 0.1.0
- * @author Muhammad Umer Farooq<umer@lablnet.com>
- */
-export type SubagentPhase = 'idle' | 'running' | 'done' | 'error';
-
-/**
- * Record for a single subagent execution.
- *
- * @since 0.1.0
- * @author Muhammad Umer Farooq<umer@lablnet.com>
- */
-export interface SubagentEntry {
-  id: string;
-  role: AgentRole;
-  task: string;
-  phase: SubagentPhase;
-  startedAt: string;
-  finishedAt?: string;
-}
+export type { SubagentEntry, SubagentPhase } from '../types/subagent.js';
 
 // Store all subagents
 const entries = new Map<string, SubagentEntry>();

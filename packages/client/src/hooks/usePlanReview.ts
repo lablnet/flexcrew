@@ -1,7 +1,8 @@
 import { useState, useCallback } from 'react';
-import { PlanState } from '../types.js';
+import { PlanState } from '../types/plan.js';
+import { AppMode } from '../types/mode.js';
 
-export type AppMode = 'chat' | 'plan' | 'qa';
+export type { AppMode } from '../types/mode.js';
 
 export function usePlanReview(setMode: (mode: AppMode) => void) {
   const [planState, setPlanState] = useState<PlanState | null>(null);

@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Box, Text, useInput } from 'ink';
 
-import { PlanReviewPaneProps } from '../types.js';
+import { PlanReviewPaneProps } from '../types/index.js';
 
 export const PlanReviewPane: React.FC<PlanReviewPaneProps> = ({
   planText,

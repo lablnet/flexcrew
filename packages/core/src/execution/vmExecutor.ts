@@ -3,7 +3,7 @@
  */
 import { getVmBridge } from '../services/vmBridge.js';
 import { runInNativeVm } from './nativeVmExecutor.js';
-import { CommandResult, CommandRunOptions } from './types.js';
+import { CommandResult, CommandRunOptions } from '../types/execution.js';
 
 /**
  * Run a command in an isolated VM (desktop bridge first, then native fallback).

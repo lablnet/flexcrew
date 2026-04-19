@@ -6,7 +6,7 @@ import {
   shouldAutoApprove,
 } from '@agentbuild/core/services/approvalChoice.js';
 import { AgentConfig, ApprovalChoice } from '@agentbuild/core/types/core.js';
-import { PendingApproval } from '../types.js';
+import { PendingApproval } from '../types/approval.js';
 
 export function useApprovalFlow(
   config: AgentConfig,

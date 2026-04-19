@@ -2,12 +2,9 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { spawnSync } from 'child_process';
 import { getAuthStatus, formatAuthStatus } from './auth.js';
+import { DoctorCheck } from '../types/doctor.js';
 
-export interface DoctorCheck {
-  name: string;
-  ok: boolean;
-  detail: string;
-}
+export type { DoctorCheck } from '../types/doctor.js';
 
 export function runDoctor(projectRoot: string, model: string): DoctorCheck[] {
   const checks: DoctorCheck[] = [];

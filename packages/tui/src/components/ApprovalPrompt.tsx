@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Box, Text, useInput } from 'ink';
 import { ApprovalChoice } from '@agentbuild/core/types/core.js';
-import { ApprovalPromptProps } from '../types.js';
+import { ApprovalPromptProps } from '../types/index.js';
 
 const CHOICES: ApprovalChoice[] = ['once', 'always', 'deny'];
 

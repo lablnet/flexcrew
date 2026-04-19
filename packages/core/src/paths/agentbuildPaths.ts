@@ -2,14 +2,9 @@ import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
+import { ProjectStoreMeta } from '../types/project.js';
 
-export interface ProjectStoreMeta {
-  projectRoot: string;
-  slug: string;
-  displayName: string;
-  createdAt: string;
-  updatedAt: string;
-}
+export type { ProjectStoreMeta } from '../types/project.js';
 
 /** Global AgentBuild home (default: ~/.agentbuild). Override with AGENTBUILD_HOME. */
 export function getAgentbuildHome(): string {

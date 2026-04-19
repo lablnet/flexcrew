@@ -3,16 +3,10 @@
  */
 import { execSync } from 'child_process';
 import * as os from 'os';
-import { CommandResult, CommandRunOptions } from './types.js';
-import { isDockerAvailable, runInDocker } from './dockerExecutor.js';
+import { CommandResult, CommandRunOptions, NativeVmBackend } from '../types/execution.js';
 
-/**
- * Detected native VM backend for the current host platform.
- *
- * @since 0.1.0
- * @author Muhammad Umer Farooq<umer@lablnet.com>
- */
-export type NativeVmBackend = 'lima' | 'wsl2' | 'docker' | 'none';
+export type { NativeVmBackend } from '../types/execution.js';
+import { isDockerAvailable, runInDocker } from './dockerExecutor.js';
 
 /**
  * Detect the best available native VM backend on this machine.

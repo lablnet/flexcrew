@@ -1,4 +1,4 @@
-import type { FileChangeAction } from '@agentbuild/client/utils/formatFileChange.js';
+import type { FileChangeAction } from '@agentbuild/client/types/message.js';
 
 interface DiffLine {
   type: 'add' | 'remove' | 'context' | 'hunk' | 'header';

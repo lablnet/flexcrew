@@ -1,8 +1,6 @@
-export interface DesktopBridge {
-  openUrl(url: string): Promise<boolean>;
-  copyToClipboard(text: string): Promise<boolean>;
-  notify(title: string, body: string): Promise<boolean>;
-}
+import { DesktopBridge } from '../types/bridge.js';
+
+export type { DesktopBridge } from '../types/bridge.js';
 
 let bridge: DesktopBridge | null = null;
 

@@ -1,12 +1,9 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
-export type PackageManager = 'pnpm' | 'yarn' | 'npm' | 'bun';
+import { PackageManager, PackageScripts } from '../types/project_runner.js';
 
-export interface PackageScripts {
-  manager: PackageManager;
-  scripts: Record<string, string>;
-}
+export type { PackageManager, PackageScripts } from '../types/project_runner.js';
 
 export function detectPackageManager(root: string): PackageManager | null {
   if (fs.existsSync(path.join(root, 'pnpm-lock.yaml'))) return 'pnpm';

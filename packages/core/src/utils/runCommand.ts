@@ -1,17 +1,13 @@
 import { spawnSync } from 'child_process';
+import { SyncCommandResult } from '../types/command.js';
 
-export interface CommandResult {
-  exitCode: number;
-  stdout: string;
-  stderr: string;
-  timedOut: boolean;
-}
+export type { SyncCommandResult } from '../types/command.js';
 
 export function runCommand(
   command: string,
   cwd: string,
   timeoutMs: number = 30_000,
-): CommandResult {
+): SyncCommandResult {
   try {
     const proc = spawnSync(command, {
       cwd,
@@ -41,7 +37,7 @@ export function runCommand(
 export function formatCommandOutput(
   label: string,
   command: string,
-  result: CommandResult,
+  result: SyncCommandResult,
   maxStdout = 8000,
   maxStderr = 4000,
 ): string {

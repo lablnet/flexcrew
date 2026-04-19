@@ -7,7 +7,7 @@ import { evaluateCommandPolicy } from './commandPolicy.js';
 import { runInDocker, isDockerAvailable } from './dockerExecutor.js';
 import { runOnHost } from './hostExecutor.js';
 import { runInVm } from './vmExecutor.js';
-import { CommandResult } from './types.js';
+import { CommandResult } from '../types/execution.js';
 
 /**
  * Resolve the execution tier for an agent (explicit override or mode default).

@@ -1,8 +1,6 @@
-export interface AuthStatus {
-  model: string;
-  provider: string;
-  keys: Record<string, boolean>;
-}
+import { AuthStatus } from '../types/auth.js';
+
+export type { AuthStatus } from '../types/auth.js';
 
 const PROVIDER_KEYS: Record<string, string[]> = {
   openai: ['OPENAI_API_KEY'],

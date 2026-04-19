@@ -91,12 +91,32 @@ export function getProjectAgentbuildDir(projectRoot: string): string {
   return dir;
 }
 
+/**
+ * Get sessions directory
+ * 
+ * @param projectRoot - Project root
+ * 
+ * @returns Sessions directory
+ * 
+ * @since 0.1.0
+ * @author Muhammad Umer Farooq<umer@lablnet.com>
+*/
 export function getSessionsDir(projectRoot: string): string {
   const dir = path.join(getProjectStoreDir(projectRoot), 'sessions');
   fs.mkdirSync(dir, { recursive: true });
   return dir;
 }
 
+/**
+ * Get langgraph directory
+ * 
+ * @param projectRoot - Project root
+ * 
+ * @returns Langgraph directory
+ * 
+ * @since 0.1.0
+ * @author Muhammad Umer Farooq<umer@lablnet.com>
+*/
 export function getLanggraphDir(projectRoot: string): string {
   const dir = path.join(getProjectStoreDir(projectRoot), 'langgraph');
   fs.mkdirSync(dir, { recursive: true });

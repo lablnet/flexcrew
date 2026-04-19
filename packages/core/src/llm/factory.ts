@@ -9,6 +9,15 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { getLlmDebugLogPath, getProjectStoreDir } from '../paths/agentbuildPaths.js';
 
+/**
+ * Serialize messages for log.
+ * 
+ * @param messages Messages to serialize
+ * 
+ * @since 0.1.0
+ * @author Muhammad Umer Farooq<umer@lablnet.com>
+ * @returns Serialized messages
+ */
 function serializeMessagesForLog(messages: any): any {
   if (Array.isArray(messages)) {
     return messages.map(m => ({
@@ -20,11 +29,26 @@ function serializeMessagesForLog(messages: any): any {
   return messages;
 }
 
+/**
+ * Save debug log.
+ * 
+ * @param projectRoot Project root
+ * @param entry Entry to save
+ * 
+ * @since 0.1.0
+ * @author Muhammad Umer Farooq<umer@lablnet.com>
+ * @returns void
+ */
 function saveDebugLog(projectRoot: string, entry: any) {
   try {
+    // ensure project store directory exists
     getProjectStoreDir(projectRoot);
+    
+    // get log file path
     const logFile = getLlmDebugLogPath(projectRoot);
     let logs: any[] = [];
+    
+    // check if log file exists
     if (fs.existsSync(logFile)) {
       try {
         const content = fs.readFileSync(logFile, { encoding: 'utf-8' });
@@ -41,23 +65,36 @@ function saveDebugLog(projectRoot: string, entry: any) {
   }
 }
 
+/**
+ * Sanitize messages.
+ * 
+ * @param messages Messages to sanitize
+ * 
+ * @since 0.1.0
+ * @author Muhammad Umer Farooq<umer@lablnet.com>
+ * @returns Sanitized messages
+ */
 function sanitizeMessages(messages: any[]): any[] {
   const systemContents: string[] = [];
   const otherMessages: any[] = [];
   
   for (const msg of messages) {
     if (!msg) continue;
+
+    // Determine if message is system message
     const isSystem = 
       (typeof msg.getType === 'function' && msg.getType() === 'system') ||
       msg.type === 'system' ||
       msg._getType === 'system';
       
     if (isSystem) {
+      // get system message content
       const content = typeof msg.content === 'string' ? msg.content : JSON.stringify(msg.content);
       if (content) {
         systemContents.push(content);
       }
     } else {
+      // other messages
       otherMessages.push(msg);
     }
   }
@@ -70,15 +107,28 @@ function sanitizeMessages(messages: any[]): any[] {
   return result;
 }
 
+/**
+ * Wrap model with sanitizer.
+ * 
+ * @param model Model to wrap
+ * @param projectRoot Project root
+ * 
+ * @since 0.1.0
+ * @author Muhammad Umer Farooq<umer@lablnet.com>
+ * @returns Wrapped model
+ */
 function wrapModelWithSanitizer(model: any, projectRoot: string): any {
+  // wrap invoke method
   const originalInvoke = model.invoke.bind(model);
   model.invoke = async function (input: any, options: any) {
+    // sanitize messages
     if (Array.isArray(input)) {
       input = sanitizeMessages(input);
     } else if (input && Array.isArray(input.messages)) {
       input.messages = sanitizeMessages(input.messages);
     }
 
+    // log entry
     const logEntry = {
       timestamp: new Date().toISOString(),
       type: 'invoke',
@@ -88,25 +138,31 @@ function wrapModelWithSanitizer(model: any, projectRoot: string): any {
     };
 
     try {
+      // call invoke
       const response = await originalInvoke(input, options);
       logEntry.output = response;
       return response;
     } catch (err: any) {
+      // log error
       logEntry.error = err.message || String(err);
       throw err;
     } finally {
+      // save log entry
       saveDebugLog(projectRoot, logEntry);
     }
   };
 
+  // wrap stream method
   const originalStream = model.stream.bind(model);
   model.stream = async function* (input: any, options: any) {
+    // sanitize messages
     if (Array.isArray(input)) {
       input = sanitizeMessages(input);
     } else if (input && Array.isArray(input.messages)) {
       input.messages = sanitizeMessages(input.messages);
     }
 
+    // log entry
     const logEntry = {
       timestamp: new Date().toISOString(),
       type: 'stream',
@@ -116,6 +172,7 @@ function wrapModelWithSanitizer(model: any, projectRoot: string): any {
     };
 
     try {
+      // stream invoke
       for await (const chunk of originalStream(input, options)) {
         if (chunk && chunk.content) {
           logEntry.outputChunks.push(typeof chunk.content === 'string' ? chunk.content : JSON.stringify(chunk.content));

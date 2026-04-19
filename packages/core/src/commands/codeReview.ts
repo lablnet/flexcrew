@@ -1,6 +1,6 @@
 import { Command } from './base.js';
 import { CommandContext } from '../types/commands.js';
-import { getGitDiff } from './utils/gitDiff.js';
+import { getGitDiff } from '../utils/gitDiff.js';
 
 export class CodeReviewCommand extends Command {
   name = 'code-review';

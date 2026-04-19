@@ -3,6 +3,12 @@ import { BaseMessage, SystemMessage, HumanMessage } from '@langchain/core/messag
 import { estimateTokens } from '../utils/tokens.js';
 import { AttachedFile, ContextUsage } from '../types/core.js';
 
+/**
+ * Context state.
+ * 
+ * @since 0.1.0
+ * @author Muhammad Umer Farooq<umer@lablnet.com>
+ */
 export class ContextState {
   messages: BaseMessage[] = [];
   attachedFiles: Map<string, AttachedFile> = new Map();
@@ -11,8 +17,17 @@ export class ContextState {
   /** Estimated tokens for bound tool schemas (not in message history). */
   toolsTokenOverhead: number = 0;
 
+  /**
+   * Total tokens estimate.
+   * 
+   * @param modelHint Model hint
+   * @since 0.1.0
+   * @author Muhammad Umer Farooq<umer@lablnet.com>
+   * @returns Total tokens estimate
+   */
   totalTokensEstimate(modelHint?: string): number {
     let total = this.toolsTokenOverhead;
+    // estimate the token.
     total += estimateTokens(this.systemPrompt + this.extraContext, modelHint);
     for (const f of this.attachedFiles.values()) {
       total += f.tokenEstimate;
@@ -27,6 +42,12 @@ export class ContextState {
   }
 }
 
+/**
+ * Context manager.
+ * 
+ * @since 0.1.0
+ * @author Muhammad Umer Farooq<umer@lablnet.com>
+ */
 export class ContextManager {
   contextWindow: number;
   state: ContextState;
@@ -38,18 +59,55 @@ export class ContextManager {
     this.modelHint = modelHint;
   }
 
+  /**
+   * Set system prompt.
+   * 
+   * @param prompt System prompt
+   * 
+   * @since 0.1.0
+   * @author Muhammad Umer Farooq<umer@lablnet.com>
+   * @returns void
+   */
   setSystemPrompt(prompt: string): void {
     this.state.systemPrompt = prompt;
   }
 
+  /**
+   * Set tools token overhead.
+   * 
+   * @param tokens Token overhead
+   * 
+   * @since 0.1.0
+   * @author Muhammad Umer Farooq<umer@lablnet.com>
+   * @returns void
+   */
   setToolsTokenOverhead(tokens: number): void {
     this.state.toolsTokenOverhead = Math.max(0, tokens);
   }
 
+  /**
+   * Add message.
+   * 
+   * @param message Message
+   * 
+   * @since 0.1.0
+   * @author Muhammad Umer Farooq<umer@lablnet.com>
+   * @returns void
+   */
   addMessage(message: BaseMessage): void {
     this.state.messages.push(message);
   }
 
+  /**
+   * Attach file.
+   * 
+   * @param relPath Relative path
+   * @param content File content
+   * 
+   * @since 0.1.0
+   * @author Muhammad Umer Farooq<umer@lablnet.com>
+   * @returns Token estimate
+   */
   attachFile(relPath: string, content: string): number {
     // Normalize path separators to forward slash
     const normalizedPath = relPath.replace(/\\/g, '/');
@@ -62,22 +120,48 @@ export class ContextManager {
     return est;
   }
 
+  /**
+   * Detach file.
+   * 
+   * @param relPath Relative path
+   * 
+   * @since 0.1.0
+   * @author Muhammad Umer Farooq<umer@lablnet.com>
+   * @returns Boolean indicating if file was detached
+   */
   detachFile(relPath: string): boolean {
     const normalizedPath = relPath.replace(/\\/g, '/');
     return this.state.attachedFiles.delete(normalizedPath);
   }
 
+  /**
+   * Clear attached files.
+   * 
+   * @since 0.1.0
+   * @author Muhammad Umer Farooq<umer@lablnet.com>
+   */
   clearAttached(): void {
     this.state.attachedFiles.clear();
   }
 
+  /**
+   * Get context for prompt.
+   * 
+   * @returns Context for prompt
+   * 
+   * @since 0.1.0
+   * @author Muhammad Umer Farooq<umer@lablnet.com>
+   * @returns Context for prompt
+   */
   getContextForPrompt(): string {
     const parts: string[] = [];
 
+    // include extra context
     if (this.state.extraContext) {
       parts.push(this.state.extraContext);
     }
 
+    // Include attached files
     if (this.state.attachedFiles.size > 0) {
       parts.push('## Attached Files (read-only reference)');
       for (const [rel, af] of this.state.attachedFiles.entries()) {
@@ -89,15 +173,42 @@ export class ContextManager {
     return parts.join('\n\n').trim();
   }
 
+  /**
+   * Set context window.
+   * 
+   * @param contextWindow Context window
+   * 
+   * @since 0.1.0
+   * @author Muhammad Umer Farooq<umer@lablnet.com>
+   * @returns void
+   */
   setContextWindow(contextWindow: number): void {
     this.contextWindow = contextWindow;
   }
 
+  /**
+   * Get context usage.
+   * 
+   * @returns Tuple of (used, total, percent)
+   * 
+   * @since 0.1.0
+   * @author Muhammad Umer Farooq<umer@lablnet.com>
+   * @returns Tuple of (used, total, percent)
+   */
   getUsage(): [number, number, number] {
     const detail = this.getContextUsage();
     return [detail.used, detail.total, detail.percent];
   }
 
+  /**
+   * Get context usage.
+   * 
+   * @returns ContextUsage object
+   * 
+   * @since 0.1.0
+   * @author Muhammad Umer Farooq<umer@lablnet.com>
+   * @returns ContextUsage object
+   */
   getContextUsage(): ContextUsage {
     const used = this.state.totalTokensEstimate(this.modelHint);
     const total = this.contextWindow;
@@ -110,6 +221,15 @@ export class ContextManager {
     };
   }
 
+  /**
+   * Check if context should be compacted.
+   * 
+   * @param threshold Threshold percentage
+   * 
+   * @since 0.1.0
+   * @author Muhammad Umer Farooq<umer@lablnet.com>
+   * @returns Boolean indicating if context should be compacted
+   */
   shouldCompact(threshold: number = 0.85): boolean {
     const [, , pct] = this.getUsage();
     return pct >= (threshold * 100);
@@ -118,6 +238,13 @@ export class ContextManager {
   /**
    * AgentBuild compaction — not a LangChain API.
    * Keeps the last 4 messages and replaces older ones with a short summary SystemMessage.
+   * 
+   * @param summarizer Optional summarizer function
+   * 
+   * @since 0.1.0
+   * @author Muhammad Umer Farooq<umer@lablnet.com>
+   * @returns String indicating if history was compacted
+   * @TODO Call LLM
    */
   compactHistory(summarizer?: (messages: BaseMessage[]) => string): string {
     if (this.state.messages.length < 6) {
@@ -144,11 +271,26 @@ export class ContextManager {
     return 'Compacted older messages into summary.';
   }
 
+  /**
+   * Reset context.
+   * 
+   * @since 0.1.0
+   * @author Muhammad Umer Farooq<umer@lablnet.com>
+   */
   reset(): void {
     this.state = new ContextState();
     this.state.systemPrompt = this.state.systemPrompt;
   }
 
+  /**
+   * Get context summary.
+   * 
+   * @returns Context summary
+   * 
+   * @since 0.1.0
+   * @author Muhammad Umer Farooq<umer@lablnet.com>
+   * @returns Context summary
+   */
   summary(): string {
     const { used, total, remaining, percent } = this.getContextUsage();
     const attached = Array.from(this.state.attachedFiles.keys());

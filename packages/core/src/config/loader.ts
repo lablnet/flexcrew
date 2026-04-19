@@ -6,7 +6,14 @@ import { effortToTemperature } from './effort.js';
 import { getMcpConfigPath } from '../paths/agentbuildPaths.js';
 import { resolveConfigContextWindow } from './modelContext.js';
 
-/** Walk up from startDir and return the nearest ancestor `.env` file. */
+/**
+ * Walk up from startDir and return the nearest ancestor `.env` file.
+ * 
+ * @param startDir Start directory
+ * @since 0.1.0
+ * @author Muhammad Umer Farooq<umer@lablnet.com>
+ * @returns Git diff
+ */
 export function findNearestEnvFile(startDir: string): string | null {
   let dir = path.resolve(startDir);
   const root = path.parse(dir).root;
@@ -21,6 +28,14 @@ export function findNearestEnvFile(startDir: string): string | null {
   return null;
 }
 
+/**
+ * Load env files.
+ * 
+ * @param startDirs Start directories
+ * @since 0.1.0
+ * @author Muhammad Umer Farooq<umer@lablnet.com>
+ * @returns Primary env file
+ */
 function loadEnvFiles(startDirs: string[]): string | null {
   const loaded = new Set<string>();
   let primary: string | null = null;
@@ -42,6 +57,14 @@ function loadEnvFiles(startDirs: string[]): string | null {
 }
 
 export class ConfigManager {
+  /**
+   * Load agent config from environment variables.
+   * 
+   * @param projectRoot Optional project root
+   * @since 0.1.0
+   * @author Muhammad Umer Farooq<umer@lablnet.com>
+   * @returns Agent config
+   */
   static loadFromEnv(projectRoot?: string): AgentConfig {
     const explicitRoot = projectRoot ? path.resolve(projectRoot) : undefined;
     const cwd = process.cwd();

@@ -1,11 +1,6 @@
-export type FileChangeAction = 'Edit' | 'Add' | 'Delete';
+import { FileChangeAction, ParsedFileChange } from '../types/message.js';
 
-export interface ParsedFileChange {
-  filePath: string;
-  action: FileChangeAction;
-  diffBody: string;
-  hasDiffStructure: boolean;
-}
+export type { FileChangeAction, ParsedFileChange } from '../types/message.js';
 
 export function parseFileChange(content: string): ParsedFileChange {
   let filePath = 'unknown file';

@@ -7,9 +7,9 @@ import { CodingAgent } from './CodingAgent.js';
 import { CoworkAgent } from './CoworkAgent.js';
 import { applyRolePolicy, inferRoleFromMode } from './roles.js';
 import { DEFAULT_AGENT_CONFIG } from './constants.js';
+import { AgentInstance } from '../types/agent_instance.js';
 
-/** Union of all instantiable agent classes. */
-export type AgentInstance = BaseAgent | CodingAgent | CoworkAgent;
+export type { AgentInstance } from '../types/agent_instance.js';
 
 /**
  * Create a primary or specialist agent for the given role.

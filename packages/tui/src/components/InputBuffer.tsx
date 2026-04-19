@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { Box, Text, useInput, usePaste } from 'ink';
-import { InputBufferProps } from '../types.js';
+import { InputBufferProps } from '../types/index.js';
 import { insertTextAtCursor, sanitizePastedText } from '../utils/pasteText.js';
 
 export const InputBuffer: React.FC<InputBufferProps> = ({

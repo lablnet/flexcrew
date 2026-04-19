@@ -1,11 +1,8 @@
 import * as path from 'path';
 import { getBestSearchAdapter } from '../tools/search/adapters/grep.js';
+import { DiagnosticEntry, TextMatch } from '../types/code_intel.js';
 
-export interface TextMatch {
-  path: string;
-  line: number;
-  content: string;
-}
+export type { DiagnosticEntry, TextMatch } from '../types/code_intel.js';
 
 export async function searchSymbol(
   root: string,
@@ -53,14 +50,6 @@ export async function findImportReferences(
   }
 
   return results;
-}
-
-export interface DiagnosticEntry {
-  file?: string;
-  line?: number;
-  column?: number;
-  severity: string;
-  message: string;
 }
 
 export function parseTscOutput(output: string): DiagnosticEntry[] {

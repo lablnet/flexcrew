@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import type { AgentInstance } from '@agentbuild/core/agent/factory.js';
+import type { AgentInstance } from '@agentbuild/core/types/agent_instance.js';
 import { AgentConfig } from '@agentbuild/core/types/core.js';
 import { setApprovalProjectRoot } from '@agentbuild/core/services/approval.js';
 import { PluginHost } from '@agentbuild/core/plugins/PluginHost.js';

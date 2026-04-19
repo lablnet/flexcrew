@@ -1,4 +1,4 @@
-import { AgentRuntime } from '../../agent/types.js';
+import { AgentRuntime } from '../../types/agent_runtime.js';
 import { McpManager } from './manager.js';
 
 export class McpHost {

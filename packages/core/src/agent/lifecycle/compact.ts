@@ -1,10 +1,7 @@
-import { AgentRuntime } from '../types.js';
+import { AgentRuntime } from '../../types/agent_runtime.js';
+import { CompactResult } from '../../types/agent_lifecycle.js';
 
-export interface CompactResult {
-  message: string;
-  summary: string;
-  focus?: string;
-}
+export type { CompactResult } from '../../types/agent_lifecycle.js';
 
 /**
  * Run conversation compaction — shared by `/compact` and auto-compact before invoke.

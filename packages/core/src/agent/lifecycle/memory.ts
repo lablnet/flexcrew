@@ -1,6 +1,6 @@
 import * as fs from 'fs';
 import { loadProjectMemory } from '../../tools/memory/index.js';
-import { AgentRuntime } from '../types.js';
+import { AgentRuntime } from '../../types/agent_runtime.js';
 
 /**
  * Load initial memory from project.

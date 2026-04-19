@@ -9,12 +9,9 @@ import {
   DialogFooter,
   Button,
 } from '@lablnet/ui';
-import type { Question } from '@agentbuild/core/types/qa.js';
+import type { PendingQA } from '../../../shared/types/qa.js';
 
-export interface PendingQA {
-  id: string;
-  questions: Question[];
-}
+export type { PendingQA } from '../../../shared/types/qa.js';
 
 interface QAModalProps {
   qa: PendingQA;

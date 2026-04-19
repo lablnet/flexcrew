@@ -1,3 +1,12 @@
+export type McpConfigScope = 'global' | 'local';
+
+export interface McpConnectionInfo {
+  serverName: string;
+  transport: string;
+  toolCount: number;
+  error?: string;
+}
+
 export type MCPTransportType = 'stdio' | 'http' | 'sse';
 
 /** Stdio transport — spawns a local MCP server process. */

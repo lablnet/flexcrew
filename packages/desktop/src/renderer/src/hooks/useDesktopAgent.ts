@@ -1,13 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { SessionMeta } from '@agentbuild/core/types/session.js';
-import type { ApprovalChoice, ChatMessage, DesktopAgentState, SlashCommandInfo } from '../../../shared/types.js';
-import type { PendingQA } from '../components/QAModal.js';
+import type { ApprovalChoice } from '@agentbuild/core/types/core.js';
+import type { ChatMessage, DesktopAgentState, SlashCommandInfo } from '../../../shared/types/index.js';
+import type { PendingApproval } from '../../../shared/types/approval.js';
+import type { PendingQA } from '../../../shared/types/qa.js';
 
-export interface PendingApproval {
-  id: string;
-  type: string;
-  details: string;
-}
+export type { PendingApproval } from '../../../shared/types/approval.js';
 
 export function useDesktopAgent() {
   const [state, setState] = useState<DesktopAgentState | null>(null);

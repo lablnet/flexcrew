@@ -2,7 +2,7 @@
  * Execute shell commands directly on the host filesystem.
  */
 import { exec } from 'child_process';
-import { CommandResult, CommandRunOptions } from './types.js';
+import { CommandResult, CommandRunOptions } from '../types/execution.js';
 
 /**
  * Run a command on the local host using child_process.exec.

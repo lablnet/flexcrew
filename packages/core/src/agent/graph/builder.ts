@@ -1,7 +1,7 @@
 import { createReactAgent } from '@langchain/langgraph/prebuilt';
 import { getAllTools } from '../../tools/registry.js';
 import { EDIT_TOOLS } from '../constants.js';
-import { AgentRuntime } from '../types.js';
+import { AgentRuntime } from '../../types/agent_runtime.js';
 import { currentGraphCheckpointId } from './config.js';
 import { normalizeToolName, normalizeToolInput, normalizeToolResult } from '../../utils/toolResult.js';
 import { estimateToolsTokenOverhead } from '../../utils/toolTokens.js';

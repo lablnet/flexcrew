@@ -7,16 +7,12 @@ import {
   isHttpConfig,
   isStdioConfig,
   MCPServerConfig,
+  McpConnectionInfo,
 } from '../../types/mcp.js';
 
-const CLIENT_INFO = { name: 'agentbuild', version: '0.1.0' };
+export type { McpConnectionInfo } from '../../types/mcp.js';
 
-export interface McpConnectionInfo {
-  serverName: string;
-  transport: string;
-  toolCount: number;
-  error?: string;
-}
+const CLIENT_INFO = { name: 'agentbuild', version: '0.1.0' };
 
 export class McpConnection {
   readonly serverName: string;

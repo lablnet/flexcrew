@@ -15,7 +15,7 @@ import { PluginManager } from '../plugins/PluginManager.js';
 import { McpManager } from '../services/mcp/manager.js';
 import { resolveSessionName } from '../services/sessionResolver.js';
 import { DEFAULT_AGENT_CONFIG } from './constants.js';
-import { AgentRuntime } from './types.js';
+import { AgentRuntime } from '../types/agent_runtime.js';
 import { buildSystemPrompt } from './prompt/builder.js';
 import { createAgentGraph } from './graph/builder.js';
 import { applyExtensions as applyPluginExtensions, applyMcpTools as applyMcpToolSet } from './extensions.js';

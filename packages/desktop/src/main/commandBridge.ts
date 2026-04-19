@@ -1,21 +1,16 @@
 import type { CommandRegistry } from '@agentbuild/core/commands/base.js';
 import type { CommandContext } from '@agentbuild/core/types/commands.js';
 import { reloadExtensions } from '@agentbuild/core/services/bootstrap/agentBootstrap.js';
-import type { BootstrappedAgent } from '@agentbuild/core/services/bootstrap/agentBootstrap.js';
+import type { BootstrappedAgent } from '@agentbuild/core/types/bootstrap.js';
 
 const MARKUP_TAG = /\[\/?(?:bold|cyan|red|green|yellow|magenta|blue|dim|inverse|primary)\]/g;
 
 function stripMarkup(text: string): string {
   return text.replace(MARKUP_TAG, '');
 }
-import type { ChatMessage } from '../shared/types.js';
+import type { ChatMessage, DesktopCommandUiHooks } from '../shared/types/index.js';
 
-export interface DesktopCommandUiHooks {
-  appendLiveMessage: (message: ChatMessage) => void;
-  msgId: () => string;
-  setProcessing: (processing: boolean, status?: string) => void;
-  pushState: () => void;
-}
+export type { DesktopCommandUiHooks } from '../shared/types/index.js';
 
 export function createDesktopCommandUi(
   boot: BootstrappedAgent,

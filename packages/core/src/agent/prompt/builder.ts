@@ -1,6 +1,6 @@
 import { getSystemPrompt } from '../../prompts/index.js';
 import { loadSkillPrompt } from '../../services/skillLoader.js';
-import { AgentRuntime } from '../types.js';
+import { AgentRuntime } from '../../types/agent_runtime.js';
 
 /**
  * Build system prompt for the agent.

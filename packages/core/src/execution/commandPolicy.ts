@@ -20,16 +20,9 @@ const COWORK_BLOCKED = [
   /\bssh\s+/i,
 ];
 
-/**
- * Agent context used when evaluating command policy.
- *
- * @since 0.1.0
- * @author Muhammad Umer Farooq<umer@lablnet.com>
- */
-export interface PolicyContext {
-  agentMode?: string;
-  role?: string;
-}
+import { PolicyContext } from '../types/execution.js';
+
+export type { PolicyContext } from '../types/execution.js';
 
 /**
  * Evaluate whether a shell command is allowed under policy.

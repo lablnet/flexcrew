@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo } from 'react';
 import { Box, Text, useStdout } from 'ink';
-import { HistoryPaneProps } from '../types.js';
+import { HistoryPaneProps } from '../types/index.js';
 import { flattenBlocksToRows } from '../utils/terminalText.js';
 import { useHistoryScroll } from '../hooks/useHistoryScroll.js';
 

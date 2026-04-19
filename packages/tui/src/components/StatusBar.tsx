@@ -3,7 +3,7 @@ import { Box, Text } from 'ink';
 import { execSync } from 'child_process';
 import * as path from 'path';
 
-import { StatusBarProps } from '../types.js';
+import { StatusBarProps } from '../types/index.js';
 
 export const StatusBar: React.FC<StatusBarProps> = ({
   workspaceRoot,

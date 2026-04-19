@@ -1,7 +1,9 @@
 import { AgentConfig } from '@agentbuild/core/types/core.js';
 import { bootstrapAgent } from '@agentbuild/core/services/bootstrap/agentBootstrap.js';
 
-export type OutputFormat = 'text' | 'json';
+import { OutputFormat } from './types/output.js';
+
+export type { OutputFormat } from './types/output.js';
 
 export async function runPrint(
   config: AgentConfig,

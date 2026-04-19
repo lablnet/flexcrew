@@ -1,6 +1,6 @@
 import { Plus, MessageSquare, FolderOpen, Sparkles } from 'lucide-react';
 import type { SessionMeta } from '@agentbuild/core/types/session.js';
-import type { CoworkProject } from '@agentbuild/core/services/coworkProjectStore.js';
+import type { CoworkProject } from '@agentbuild/core/types/cowork.js';
 import {
   Sidebar,
   SidebarGroup,

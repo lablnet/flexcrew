@@ -1,6 +1,6 @@
 import { PluginManager } from '../plugins/PluginManager.js';
 import { McpManager } from '../services/mcp/manager.js';
-import { AgentRuntime } from './types.js';
+import { AgentRuntime } from '../types/agent_runtime.js';
 import { buildSystemPrompt } from './prompt/builder.js';
 import { createAgentGraph } from './graph/builder.js';
 

@@ -11,7 +11,9 @@ import {
   getProjectStoreDir,
 } from '../../paths/agentbuildPaths.js';
 
-export type McpConfigScope = 'global' | 'local';
+import { McpConfigScope } from '../../types/mcp.js';
+
+export type { McpConfigScope } from '../../types/mcp.js';
 
 /** User/global MCP config path (~/.agentbuild/projects/<slug>/mcp.json). */
 export function getMcpConfigPath(projectRoot: string): string {

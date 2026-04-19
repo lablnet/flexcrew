@@ -8,7 +8,7 @@ import {
   DialogFooter,
   Button,
 } from '@lablnet/ui';
-import type { PendingApproval } from '../hooks/useDesktopAgent.js';
+import type { PendingApproval } from '../../../shared/types/approval.js';
 
 interface ApprovalModalProps {
   approval: PendingApproval;

@@ -1,20 +1,9 @@
 /**
  * Module-scoped parent agent context for delegation and subagent spawning.
  */
-import { AgentRuntime } from './types.js';
-import { AgentMode, AgentRole } from '../types/agent.js';
+import { ParentAgentContext } from '../types/parent_context.js';
 
-/**
- * Snapshot of the primary agent used when spawning specialists.
- *
- * @since 0.1.0
- * @author Muhammad Umer Farooq<umer@lablnet.com>
- */
-export interface ParentAgentContext {
-  agent: AgentRuntime;
-  role: AgentRole;
-  agentMode: AgentMode;
-}
+export type { ParentAgentContext } from '../types/parent_context.js';
 
 let parentContext: ParentAgentContext | null = null;
 

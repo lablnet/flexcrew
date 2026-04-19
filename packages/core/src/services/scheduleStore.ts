@@ -4,22 +4,9 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { getProjectStoreDir } from '../paths/agentbuildPaths.js';
+import { ScheduledTask } from '../types/schedule.js';
 
-/**
- * A locally stored scheduled task definition.
- *
- * @since 0.1.0
- * @author Muhammad Umer Farooq<umer@lablnet.com>
- */
-export interface ScheduledTask {
-  id: string;
-  name: string;
-  prompt: string;
-  cron: string;
-  agentMode: 'build' | 'cowork';
-  enabled: boolean;
-  createdAt: string;
-}
+export type { ScheduledTask } from '../types/schedule.js';
 
 function schedulesPath(projectRoot: string): string {
   return path.join(getProjectStoreDir(projectRoot), 'schedules.json');

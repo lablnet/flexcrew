@@ -1,7 +1,7 @@
 /**
  * Desktop VM bridge: exposes native VM execution to @agentbuild/core.
  */
-import type { VmBridge } from '@agentbuild/core/services/vmBridge.js';
+import type { VmBridge } from '@agentbuild/core/types/bridge.js';
 import {
   detectNativeVmBackend,
   nativeVmStatus,

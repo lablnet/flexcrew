@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { Box, Text, useInput } from 'ink';
-import { QAPaneProps } from '../types.js';
+import { QAPaneProps } from '../types/index.js';
 
 export const QAPane: React.FC<QAPaneProps> = ({ questions, onSubmit }) => {
   const [qIdx, setQIdx] = useState(0);

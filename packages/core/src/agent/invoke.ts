@@ -1,7 +1,7 @@
 import { SystemMessage } from '@langchain/core/messages';
 import { isRunAborted } from '../services/interrupt.js';
 import { estimateTokens } from '../utils/tokens.js';
-import { AgentRuntime } from './types.js';
+import { AgentRuntime } from '../types/agent_runtime.js';
 import { graphConfig } from './graph/config.js';
 import { maybeAutoCompact } from './lifecycle/compact.js';
 import { classifyTaskRole } from './graph/supervisorRouter.js';

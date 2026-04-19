@@ -72,6 +72,9 @@ export function App() {
             model={state.model}
             contextUsage={state.contextUsage}
             agentMode={state.agentMode}
+            coworkProjectName={
+              state.coworkProjects.find((p) => p.id === state.coworkProjectId)?.name
+            }
             vmStatus={state.vmStatus}
             onModeChange={setMode}
             onConnectFolders={connectFolders}

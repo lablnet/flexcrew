@@ -37,6 +37,12 @@ import {
   listCoworkProjects,
   saveCoworkProject,
   getCoworkProjectDir,
+  coworkSessionName,
+  isCoworkSessionName,
+  projectIdFromCoworkSession,
+  setLastCoworkProjectId,
+  getLastCoworkProjectId,
+  buildCoworkProjectSystemPrompt,
 } from '@agentbuild/core/services/coworkProjectStore.js';
 import { startScheduleRunner, stopScheduleRunner } from './scheduleRunner.js';
 import type { ScheduledTask } from '@agentbuild/core/types/schedule.js';
@@ -50,6 +56,20 @@ let config: AgentConfig | null = null;
 let sessionStore: SessionStore | null = null;
 let processing = false;
 let approvalSession: ApprovalSessionState = createApprovalSessionState();
+/** Last non-cowork session — restored when switching Build ↔ Cowork. */
+let lastBuildSessionName: string | null = null;
+
+type InitAgentOverrides = Partial<
+  Pick<AgentConfig, 'coworkProjectId' | 'appendSystemPrompt' | 'connectedDirs'>
+>;
+
+function mergeAppendSystemPrompt(
+  base: string | undefined,
+  projectPrompt: string | undefined
+): string | undefined {
+  const merged = [base, projectPrompt].filter(Boolean).join('\n\n');
+  return merged || undefined;
+}
 
 const pendingApprovals = new Map<string, {
   type: ApprovalType;
@@ -258,7 +278,8 @@ async function runScheduledTask(task: ScheduledTask): Promise<void> {
 export async function initAgent(
   projectRoot?: string,
   sessionName?: string,
-  agentMode?: AgentMode
+  agentMode?: AgentMode,
+  overrides?: InitAgentOverrides
 ): Promise<DesktopAgentState> {
   await shutdownBoot();
 
@@ -285,6 +306,22 @@ export async function initAgent(
   if (!config.sessionName) config.sessionName = `session-${Date.now()}`;
   if (agentMode) config.agentMode = agentMode;
   config.role = config.agentMode === 'cowork' ? 'cowork' : 'coding';
+
+  if (overrides) {
+    if (overrides.coworkProjectId !== undefined) config.coworkProjectId = overrides.coworkProjectId;
+    if (overrides.appendSystemPrompt !== undefined) {
+      config.appendSystemPrompt = overrides.appendSystemPrompt;
+    }
+    if (overrides.connectedDirs !== undefined) config.connectedDirs = overrides.connectedDirs;
+  }
+
+  if (
+    config.agentMode !== 'cowork' &&
+    config.sessionName &&
+    !isCoworkSessionName(config.sessionName)
+  ) {
+    lastBuildSessionName = config.sessionName;
+  }
 
   setApprovalProjectRoot(config.projectRoot);
   sessionStore = new SessionStore(config.projectRoot);
@@ -333,7 +370,15 @@ export function listSessions(): SessionMeta[] {
 
 export async function switchSession(name: string): Promise<DesktopAgentState> {
   const root = config?.projectRoot || process.cwd();
-  return initAgent(root, name, config?.agentMode);
+  const projectId = projectIdFromCoworkSession(name);
+  if (projectId && listCoworkProjects(root).some((p) => p.id === projectId)) {
+    return selectCoworkProject(projectId);
+  }
+  const fresh = ConfigManager.loadFromEnv(root);
+  return initAgent(root, name, 'build', {
+    coworkProjectId: undefined,
+    appendSystemPrompt: fresh.appendSystemPrompt,
+  });
 }
 
 export async function createSession(name?: string): Promise<DesktopAgentState> {
@@ -344,8 +389,26 @@ export async function createSession(name?: string): Promise<DesktopAgentState> {
 
 export async function setAgentMode(mode: AgentMode): Promise<DesktopAgentState> {
   const root = config?.projectRoot || process.cwd();
-  const session = config?.sessionName;
-  return initAgent(root, session, mode);
+
+  if (mode === 'cowork') {
+    const lastProject = config?.coworkProjectId ?? getLastCoworkProjectId(root);
+    if (lastProject && listCoworkProjects(root).some((p) => p.id === lastProject)) {
+      return selectCoworkProject(lastProject);
+    }
+    return initAgent(root, `cowork-${Date.now()}`, 'cowork', { coworkProjectId: undefined });
+  }
+
+  const session =
+    lastBuildSessionName && !isCoworkSessionName(lastBuildSessionName)
+      ? lastBuildSessionName
+      : config?.sessionName && !isCoworkSessionName(config.sessionName)
+        ? config.sessionName
+        : `session-${Date.now()}`;
+
+  return initAgent(root, session, 'build', {
+    coworkProjectId: undefined,
+    appendSystemPrompt: ConfigManager.loadFromEnv(root).appendSystemPrompt,
+  });
 }
 
 export async function addConnectedFolders(folders: string[]): Promise<DesktopAgentState> {
@@ -357,19 +420,23 @@ export async function addConnectedFolders(folders: string[]): Promise<DesktopAge
 }
 
 export async function selectCoworkProject(projectId: string): Promise<DesktopAgentState> {
-  if (!config || !boot) throw new Error('Agent not initialized');
-  config.coworkProjectId = projectId;
-  const dir = getCoworkProjectDir(config.projectRoot, projectId);
-  if (fs.existsSync(path.join(dir, 'INSTRUCTIONS.md'))) {
-    const instructions = fs.readFileSync(path.join(dir, 'INSTRUCTIONS.md'), 'utf-8');
-    config.appendSystemPrompt = [
-      config.appendSystemPrompt,
-      `Cowork project instructions:\n${instructions}`,
-    ]
-      .filter(Boolean)
-      .join('\n\n');
-  }
-  return initAgent(config.projectRoot, config.sessionName, 'cowork');
+  const root = config?.projectRoot || process.cwd();
+  const project = listCoworkProjects(root).find((p) => p.id === projectId);
+  if (!project) throw new Error(`Cowork project not found: ${projectId}`);
+
+  setLastCoworkProjectId(root, projectId);
+
+  const envConfig = ConfigManager.loadFromEnv(root);
+  const appendSystemPrompt = mergeAppendSystemPrompt(
+    envConfig.appendSystemPrompt,
+    buildCoworkProjectSystemPrompt(root, project)
+  );
+
+  return initAgent(root, coworkSessionName(projectId), 'cowork', {
+    coworkProjectId: projectId,
+    appendSystemPrompt,
+    connectedDirs: config?.connectedDirs,
+  });
 }
 
 export async function createCoworkProject(name: string): Promise<DesktopAgentState> {

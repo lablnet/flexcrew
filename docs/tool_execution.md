@@ -26,6 +26,24 @@ Tools are configured dynamically inside [createAgentGraph()](../packages/core/sr
 * **Core Tools:** Resolved by calling `getAllTools(allowedTools, disallowedTools)` from the base tools registry.
 * **Extra Tools:** Passed directly during agent instantiation (such as subagent tools).
 * **MCP Tools:** Dynamically retrieved from external Model Context Protocol hosts via the `agent.mcpTools` array.
+* **Orchestration Tools:** `spawn_subagent`, `delegate_to_cowork`, `delegate_to_coding`, `plan_task`.
+* **Cowork Tools:** `organize_folder`, `export_deliverable` (Cowork role).
+
+Per-role allowlists: [roles.ts](../packages/core/src/agent/roles.ts). See [guardrails.md](guardrails.md).
+
+---
+
+## Shell Execution Routing
+
+`run_shell` and `sandboxed_run` route through [ExecutionRouter](../packages/core/src/execution/executionRouter.ts):
+
+| Mode | Backend |
+|------|---------|
+| Build | Host (`hostExecutor.ts`) |
+| Cowork | VM/Docker (`vmExecutor.ts`) |
+| `sandboxed_run` | Docker (`dockerExecutor.ts`) |
+
+Command policy blocks dangerous patterns before execution. See [vm_execution.md](vm_execution.md).
 
 ---
 

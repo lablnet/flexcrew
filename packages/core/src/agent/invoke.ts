@@ -4,6 +4,10 @@ import { estimateTokens } from '../utils/tokens.js';
 import { AgentRuntime } from './types.js';
 import { graphConfig } from './graph/config.js';
 import { maybeAutoCompact } from './lifecycle/compact.js';
+import { classifyTaskRole } from './graph/supervisorRouter.js';
+import { createSubagent } from './factory.js';
+import { HumanMessage, AIMessage } from '@langchain/core/messages';
+import { saveHistory } from './lifecycle/history.js';
 
 /**
  * Invoke the agent with the given input.
@@ -40,6 +44,21 @@ export async function invokeAgent(
   const autoCompactResult = maybeAutoCompact(agent);
   if (autoCompactResult) {
     agent.lastAutoCompact = autoCompactResult;
+  }
+
+  if (agent.config.supervisorEnabled && !agent.config.isSubagent) {
+    const targetRole = await classifyTaskRole(agent, userInput);
+    if (targetRole !== agent.role) {
+      const sub = createSubagent(agent.config, targetRole, agent.workspace);
+      await sub.invoke(userInput, attachedContext, maxToolCalls, runConfig);
+      const report = sub.getLastAiContent();
+      agent.context.state.messages.push(new HumanMessage(userInput));
+      agent.context.state.messages.push(
+        new AIMessage(`[Supervisor delegated to ${targetRole}]\n\n${report}`)
+      );
+      saveHistory(agent);
+      return { messages: agent.context.state.messages };
+    }
   }
 
   // Build messages

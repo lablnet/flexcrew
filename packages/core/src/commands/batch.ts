@@ -1,9 +1,23 @@
 import { Command } from './base.js';
 import { CommandContext } from '../types/commands.js';
+import { createSubagent } from '../agent/factory.js';
+import { AgentRole } from '../types/agent.js';
+import {
+  registerSubagent,
+  markSubagentDone,
+  markSubagentError,
+} from '../services/subagentRegistry.js';
+
+const MAX_PARALLEL = 3;
+
+interface PlanStep {
+  task: string;
+  role: AgentRole;
+}
 
 export class BatchCommand extends Command {
   name = 'batch';
-  help = 'Break a large task into parallel subtasks using subagents.';
+  help = 'Break a large task into parallel subtasks using specialist agents.';
   usage = '<task-description>';
 
   async execute(ctx: CommandContext): Promise<string | void> {
@@ -16,33 +30,52 @@ export class BatchCommand extends Command {
 
     try {
       const planPrompt = [
-        `Break this task into 3-8 independent subtasks suitable for parallel subagents.`,
-        `Return ONLY a JSON array of strings, each a clear subtask prompt.`,
+        'Break this task into 3-8 independent subtasks for parallel specialist agents.',
+        'Return ONLY a JSON array of { "task": string, "role": "coding"|"cowork"|"research"|"review"|"test-runner" }.',
         `Task: ${task}`,
       ].join('\n');
 
       const raw = await ctx.agent.askSideQuestion(planPrompt);
-      let subtasks: string[] = [];
+      let steps: PlanStep[] = [];
       try {
         const match = raw.match(/\[[\s\S]*\]/);
-        subtasks = match ? JSON.parse(match[0]) : [];
+        const parsed = match ? JSON.parse(match[0]) : [];
+        steps = parsed.map((s: any) => ({
+          task: String(s.task ?? s),
+          role: (s.role ?? 'coding') as AgentRole,
+        }));
       } catch {
         return `[red]Could not parse subtasks.[/red]\n${raw}`;
       }
 
-      if (subtasks.length === 0) {
+      if (steps.length === 0) {
         return '[yellow]No subtasks generated. Try a more specific task.[/yellow]';
       }
 
-      ctx.ui.appendHistory(`[bold]Batch:[/bold] ${subtasks.length} subtasks`);
+      ctx.ui.appendHistory(`[bold]Batch:[/bold] ${steps.length} parallel subtasks (max ${MAX_PARALLEL} at a time)`);
 
-      for (let i = 0; i < subtasks.length; i++) {
-        ctx.ui.appendHistory(`[dim]Subtask ${i + 1}/${subtasks.length}...[/dim]`);
-        await ctx.agent.invoke(
-          `Execute batch subtask ${i + 1}: ${subtasks[i]}. Use spawn_subagent if helpful. Report results concisely.`
+      for (let i = 0; i < steps.length; i += MAX_PARALLEL) {
+        const chunk = steps.slice(i, i + MAX_PARALLEL);
+        const results = await Promise.all(
+          chunk.map(async (step, j) => {
+            const subId = `batch-${Date.now()}-${i + j}`;
+            registerSubagent(subId, step.role, step.task);
+            try {
+              const sub = createSubagent(ctx.agent.config, step.role, ctx.agent.workspace);
+              await sub.invoke(step.task, undefined, 15);
+              const output = sub.getLastAiContent();
+              markSubagentDone(subId);
+              return { index: i + j + 1, role: step.role, output: output || '(no output)' };
+            } catch (e: any) {
+              markSubagentError(subId);
+              return { index: i + j + 1, role: step.role, output: `[ERROR] ${e.message || e}` };
+            }
+          })
         );
-        const result = ctx.agent.getLastAiContent();
-        if (result) ctx.ui.appendHistory(`\n${result}\n`);
+
+        for (const r of results) {
+          ctx.ui.appendHistory(`\n[bold]Subtask ${r.index} (${r.role}):[/bold]\n${r.output}\n`);
+        }
       }
 
       ctx.agent.saveHistory();

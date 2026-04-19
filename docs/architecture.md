@@ -21,7 +21,9 @@ graph TD
 1. **[core](../packages/core)**: 
    * The runtime engine of the agent.
    * Built on top of **LangGraph**, it coordinates tool registration, model interaction, system prompt building, history loading, checkpointer persistence, and token budget management.
-   * Core class: [CodingAgent](../packages/core/src/agent/CodingAgent.ts).
+   * [BaseAgent](../packages/core/src/agent/BaseAgent.ts) — core engine.
+   * [CodingAgent](../packages/core/src/agent/CodingAgent.ts) (Build) and [CoworkAgent](../packages/core/src/agent/CoworkAgent.ts) (Cowork) extend BaseAgent.
+   * Factory: [createAgent()](../packages/core/src/agent/factory.ts). See [multi_agent.md](multi_agent.md).
 
 2. **[client](../packages/client)**:
    * React hooks and utilities to interface with the core agent runtime.
@@ -41,7 +43,27 @@ graph TD
 
 5. **[desktop](../packages/desktop)**:
    * Desktop application shell built using Electron-Vite and TailwindCSS.
-   * Renders a premium rich desktop user interface.
+   * **Build** and **Cowork** mode tabs. See [desktop_modes.md](desktop_modes.md).
+
+---
+
+## Multi-Agent & Execution Environments
+
+```mermaid
+flowchart LR
+    User --> Mode["Build / Cowork mode"]
+    Mode --> Primary["Primary Agent"]
+    Primary --> Tools["Tools + guardrails"]
+    Tools --> Host["Host file I/O"]
+    Tools --> VM["VM/Docker shell"]
+    Primary --> Spawn["spawn_subagent / delegate"]
+    Spawn --> Specialist["Specialist agents"]
+```
+
+* **Primary Agent** — one per session; user-facing.
+* **Specialist agents** — spawned children with isolated sessions.
+* **Guardrails** — [guardrails.md](guardrails.md)
+* **VM execution** — [vm_execution.md](vm_execution.md)
 
 ---
 

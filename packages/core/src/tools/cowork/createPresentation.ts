@@ -1,0 +1,50 @@
+/**
+ * Cowork tool: create Markdown slide deck outlines in outputs/.
+ */
+import { z } from 'zod';
+import * as fs from 'fs';
+import * as path from 'path';
+import { CoreTool } from '../base.js';
+import { CREATE_PRESENTATION_TOOL_DESCRIPTION } from '../../prompts/tools/cowork/createPresentation.js';
+
+const schema = z.object({
+  filename: z.string().describe('Output path under outputs/ (e.g. deck.md)'),
+  title: z.string(),
+  slides: z.array(
+    z.object({
+      title: z.string(),
+      bullets: z.array(z.string()).optional(),
+      notes: z.string().optional(),
+    })
+  ),
+});
+
+/**
+ * Writes a slide deck outline as Markdown with bullets and speaker notes.
+ *
+ * @since 0.1.0
+ * @author Muhammad Umer Farooq<umer@lablnet.com>
+ */
+export class CreatePresentationTool extends CoreTool<typeof schema> {
+  name = 'create_presentation';
+  description = CREATE_PRESENTATION_TOOL_DESCRIPTION;
+  schema = schema;
+
+  async _call({ filename, title, slides }: z.infer<typeof schema>): Promise<string> {
+    const outputsDir = path.join(this.workspace.root, 'outputs');
+    if (!fs.existsSync(outputsDir)) fs.mkdirSync(outputsDir, { recursive: true });
+    const outPath = path.join(outputsDir, filename);
+
+    const parts = [`# ${title}`, '', `*${slides.length} slides*`, ''];
+    slides.forEach((slide, i) => {
+      parts.push(`---`, '', `## Slide ${i + 1}: ${slide.title}`, '');
+      if (slide.bullets?.length) {
+        for (const b of slide.bullets) parts.push(`- ${b}`);
+        parts.push('');
+      }
+      if (slide.notes) parts.push(`*Notes:* ${slide.notes}`, '');
+    });
+    fs.writeFileSync(outPath, parts.join('\n'), 'utf-8');
+    return `[OK] Created outputs/${filename} (${slides.length} slides)`;
+  }
+}

@@ -128,6 +128,12 @@ export class ConfigManager {
       disallowedTools: disallowedStr ? disallowedStr.split(',').map(s => s.trim()).filter(Boolean) : undefined,
       autoCompact: process.env.AGENTBUILD_AUTO_COMPACT?.toLowerCase() !== 'false',
       autoCompactThreshold,
+      agentMode: (process.env.AGENTBUILD_MODE === 'cowork' ? 'cowork' : 'build') as 'build' | 'cowork',
+      permissionMode: process.env.AGENTBUILD_PERMISSION_MODE === 'act' ? 'act' : 'ask',
+      supervisorEnabled: process.env.AGENTBUILD_SUPERVISOR === 'true',
+      connectedDirs: process.env.AGENTBUILD_CONNECTED_DIRS
+        ? process.env.AGENTBUILD_CONNECTED_DIRS.split(',').map((s) => s.trim()).filter(Boolean)
+        : undefined,
     };
   }
 }

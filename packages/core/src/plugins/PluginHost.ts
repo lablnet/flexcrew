@@ -1,4 +1,4 @@
-import { CodingAgent } from '../agent/CodingAgent.js';
+import { AgentRuntime } from '../agent/types.js';
 import { CommandRegistry } from '../commands/base.js';
 import { BUILTIN_COMMANDS } from '../commands/index.js';
 import { PluginManager } from './PluginManager.js';
@@ -15,13 +15,13 @@ export class PluginHost {
     }
   }
 
-  async initialLoad(agent: CodingAgent): Promise<void> {
+  async initialLoad(agent: AgentRuntime): Promise<void> {
     await this.manager.loadAll(agent.workspace);
     this.registerPluginCommands();
     agent.applyExtensions(this.manager);
   }
 
-  async reload(agent: CodingAgent): Promise<string> {
+  async reload(agent: AgentRuntime): Promise<string> {
     await this.manager.reload(agent.workspace);
     this.registry.clearPlugins();
     this.registerPluginCommands();

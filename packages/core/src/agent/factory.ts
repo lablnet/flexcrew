@@ -1,0 +1,63 @@
+import { StructuredTool } from '@langchain/core/tools';
+import { Workspace } from '../workspace/Workspace.js';
+import { AgentConfig } from '../types/core.js';
+import { AgentRole } from '../types/agent.js';
+import { BaseAgent } from './BaseAgent.js';
+import { CodingAgent } from './CodingAgent.js';
+import { CoworkAgent } from './CoworkAgent.js';
+import { applyRolePolicy, inferRoleFromMode } from './roles.js';
+import { DEFAULT_AGENT_CONFIG } from './constants.js';
+
+/** Union of all instantiable agent classes. */
+export type AgentInstance = BaseAgent | CodingAgent | CoworkAgent;
+
+/**
+ * Create a primary or specialist agent for the given role.
+ *
+ * @param config Optional agent configuration
+ * @param workspace Optional workspace override
+ * @param extraTools Optional extra tools
+ * @returns CodingAgent, CoworkAgent, or BaseAgent (specialists)
+ *
+ * @since 0.1.0
+ * @author Muhammad Umer Farooq<umer@lablnet.com>
+ */
+export function createAgent(
+  config?: AgentConfig,
+  workspace?: Workspace,
+  extraTools: StructuredTool[] = []
+): AgentInstance {
+  const base: AgentConfig = { ...DEFAULT_AGENT_CONFIG, ...config };
+  const role: AgentRole = base.role ?? inferRoleFromMode(base.agentMode ?? 'build');
+  const merged = applyRolePolicy(role, { ...base, role });
+
+  if (role === 'cowork') return new CoworkAgent(merged, workspace, extraTools);
+  if (role === 'coding') return new CodingAgent(merged, workspace, extraTools);
+  return new BaseAgent(merged, workspace, extraTools);
+}
+
+/**
+ * Spawn an isolated specialist agent (separate session, no parent history).
+ *
+ * @param parent Parent agent configuration
+ * @param role Specialist role
+ * @param workspace Optional workspace override
+ * @returns Specialist agent instance
+ *
+ * @since 0.1.0
+ * @author Muhammad Umer Farooq<umer@lablnet.com>
+ */
+export function createSubagent(
+  parent: AgentConfig,
+  role: AgentRole,
+  workspace?: Workspace
+): AgentInstance {
+  const subConfig = applyRolePolicy(role, {
+    ...parent,
+    sessionName: `sub-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+    isSubagent: true,
+    persistHistory: false,
+    role,
+  });
+  return createAgent(subConfig, workspace);
+}

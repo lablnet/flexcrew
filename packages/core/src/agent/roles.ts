@@ -1,0 +1,146 @@
+/**
+ * Agent role presets: tool allowlists, system prompts, and policy application.
+ */
+import { AgentConfig } from '../types/core.js';
+import { AgentMode, AgentRole } from '../types/agent.js';
+import { RolePolicy } from '../types/role.js';
+import {
+  getCodingRolePrompt,
+  getCoworkRolePrompt,
+  getResearchRolePrompt,
+  getReviewRolePrompt,
+  getTestRunnerRolePrompt,
+} from '../prompts/tools/roles/index.js';
+
+const GIT_TOOLS = [
+  'git_status', 'git_diff', 'git_add', 'git_commit', 'git_push', 'git_branch',
+  'git_checkout', 'git_stash', 'git_stash_pop', 'git_show', 'git_blame', 'git_log', 'git_diff_staged',
+];
+
+const CODE_EDIT_TOOLS = [
+  'edit_file', 'write_file', 'propose_edit', 'apply_proposed_edit', 'apply_search_replace',
+  'delete_path', 'move_path', 'rename_symbol',
+];
+
+const CODE_INTEL_WRITE = ['rename_symbol'];
+
+const COWORK_DISALLOWED = [
+  ...GIT_TOOLS,
+  ...CODE_EDIT_TOOLS,
+  ...CODE_INTEL_WRITE,
+  'run_tests', 'typecheck', 'lint', 'run_project_script',
+];
+
+const RESEARCH_ALLOWED = [
+  'web_search', 'read_url', 'read_file', 'text_search', 'filename_search',
+  'list_files', 'project_tree', 'read_project_memory', 'ask_multiple_choice',
+];
+
+const REVIEW_ALLOWED = [
+  'read_file', 'text_search', 'filename_search', 'symbol_search', 'glob_find',
+  'list_files', 'project_tree', 'git_diff', 'git_status', 'git_log', 'git_show',
+  'parse_diagnostics', 'read_project_memory', 'ask_multiple_choice',
+];
+
+const TEST_RUNNER_ALLOWED = [
+  'run_shell', 'sandboxed_run', 'run_tests', 'typecheck', 'lint',
+  'list_project_scripts', 'run_project_script', 'read_file', 'text_search',
+  'get_background_task_output', 'list_background_tasks',
+];
+
+/**
+ * Default policies for each specialist role.
+ *
+ * @since 0.1.0
+ * @author Muhammad Umer Farooq<umer@lablnet.com>
+ */
+export const ROLE_POLICIES: Record<AgentRole, RolePolicy> = {
+  coding: {
+    role: 'coding',
+    appendSystemPrompt: getCodingRolePrompt(),
+    disallowedTools: ['delegate_to_coding'],
+  },
+  cowork: {
+    role: 'cowork',
+    appendSystemPrompt: getCoworkRolePrompt(),
+    disallowedTools: [...COWORK_DISALLOWED, 'delegate_to_cowork', 'run_shell'],
+  },
+  research: {
+    role: 'research',
+    appendSystemPrompt: getResearchRolePrompt(),
+    allowedTools: RESEARCH_ALLOWED,
+    maxToolCalls: 12,
+  },
+  review: {
+    role: 'review',
+    appendSystemPrompt: getReviewRolePrompt(),
+    allowedTools: REVIEW_ALLOWED,
+    maxToolCalls: 12,
+  },
+  'test-runner': {
+    role: 'test-runner',
+    appendSystemPrompt: getTestRunnerRolePrompt(),
+    allowedTools: TEST_RUNNER_ALLOWED,
+    maxToolCalls: 15,
+  },
+};
+
+/**
+ * Map UI agent mode to the default specialist role.
+ *
+ * @param mode Agent mode (build or cowork)
+ * @returns Corresponding agent role
+ * @since 0.1.0
+ * @author Muhammad Umer Farooq<umer@lablnet.com>
+ */
+export function inferRoleFromMode(mode: AgentMode): AgentRole {
+  return mode === 'cowork' ? 'cowork' : 'coding';
+}
+
+/**
+ * Merge role policy into an agent config (tools, prompts, history flags).
+ *
+ * @param role Specialist role to apply
+ * @param config Base agent configuration
+ * @returns Config with role policy merged
+ * @since 0.1.0
+ * @author Muhammad Umer Farooq<umer@lablnet.com>
+ */
+export function applyRolePolicy(role: AgentRole, config: AgentConfig): AgentConfig {
+  const policy = ROLE_POLICIES[role];
+  const disallowed = new Set([
+    ...(config.disallowedTools ?? []).map((t) => t.toLowerCase()),
+    ...(policy.disallowedTools ?? []).map((t) => t.toLowerCase()),
+  ]);
+
+  const parts = [config.appendSystemPrompt, policy.appendSystemPrompt].filter(Boolean);
+
+  return {
+    ...config,
+    role,
+    allowedTools: policy.allowedTools ?? config.allowedTools,
+    disallowedTools: [...disallowed],
+    appendSystemPrompt: parts.join('\n\n') || undefined,
+    persistHistory: config.isSubagent ? false : config.persistHistory,
+  };
+}
+
+/**
+ * Build an isolated subagent config from a parent config and role.
+ *
+ * @param parent Parent agent configuration
+ * @param role Specialist role for the subagent
+ * @returns Subagent configuration with ephemeral session
+ * @since 0.1.0
+ * @author Muhammad Umer Farooq<umer@lablnet.com>
+ */
+export function createSubagentConfig(parent: AgentConfig, role: AgentRole): AgentConfig {
+  const id = `sub-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+  return applyRolePolicy(role, {
+    ...parent,
+    sessionName: id,
+    isSubagent: true,
+    persistHistory: false,
+    role,
+  });
+}

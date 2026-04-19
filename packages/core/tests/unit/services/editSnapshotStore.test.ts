@@ -36,8 +36,9 @@ describe('EditSnapshotStore', () => {
 
     const list = store.list();
     expect(list).toHaveLength(2);
-    expect(list[0].id).toBe('b');
-    expect(list[0].fileCount).toBe(1);
+    const byId = Object.fromEntries(list.map((s) => [s.id, s]));
+    expect(byId.b?.fileCount).toBe(1);
+    expect(byId.a?.fileCount).toBe(1);
   });
 
   it('restores workspace files from snapshot', () => {

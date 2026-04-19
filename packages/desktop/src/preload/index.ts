@@ -29,6 +29,16 @@ const agentApi = {
     ipcRenderer.invoke('agent:get-state'),
   listCommands: (): Promise<SlashCommandInfo[]> =>
     ipcRenderer.invoke('agent:list-commands'),
+  setMode: (mode: 'build' | 'cowork'): Promise<DesktopAgentState> =>
+    ipcRenderer.invoke('agent:set-mode', mode),
+  addConnectedFolders: (folders: string[]): Promise<DesktopAgentState> =>
+    ipcRenderer.invoke('agent:add-connected-folders', folders),
+  selectCoworkProject: (id: string): Promise<DesktopAgentState> =>
+    ipcRenderer.invoke('agent:select-cowork-project', id),
+  createCoworkProject: (name?: string): Promise<DesktopAgentState> =>
+    ipcRenderer.invoke('agent:create-cowork-project', name),
+  pickConnectedFolders: (): Promise<string[]> =>
+    ipcRenderer.invoke('dialog:pick-connected-folders'),
   pickProject: (): Promise<string | null> =>
     ipcRenderer.invoke('dialog:pick-project'),
 

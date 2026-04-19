@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { CodingAgent } from '@agentbuild/core/agent/CodingAgent.js';
+import type { AgentInstance } from '@agentbuild/core/agent/factory.js';
 import { AgentConfig } from '@agentbuild/core/types/core.js';
 import { setApprovalProjectRoot } from '@agentbuild/core/services/approval.js';
 import { PluginHost } from '@agentbuild/core/plugins/PluginHost.js';
@@ -7,7 +7,7 @@ import { McpHost } from '@agentbuild/core/services/mcp/host.js';
 import { bootstrapAgent, reloadExtensions } from '@agentbuild/core/services/bootstrap/agentBootstrap.js';
 
 export function useAgentBootstrap(config: AgentConfig) {
-  const [agent, setAgent] = useState<CodingAgent | null>(null);
+  const [agent, setAgent] = useState<AgentInstance | null>(null);
   const [pluginHost, setPluginHost] = useState<PluginHost | null>(null);
   const [mcpHost, setMcpHost] = useState<McpHost | null>(null);
   const [ready, setReady] = useState(false);

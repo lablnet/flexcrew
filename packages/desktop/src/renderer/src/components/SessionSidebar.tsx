@@ -1,19 +1,29 @@
 import { Plus, MessageSquare, FolderOpen, Sparkles } from 'lucide-react';
 import type { SessionMeta } from '@agentbuild/core/types/session.js';
+import type { CoworkProject } from '@agentbuild/core/services/coworkProjectStore.js';
 import {
   Sidebar,
   SidebarGroup,
   Button,
   cn,
 } from '@lablnet/ui';
+import { CoworkProjectsPanel } from './CoworkProjectsPanel.js';
+import { DeliverablesTray } from './DeliverablesTray.js';
+import type { DeliverableFile } from '../../../shared/types.js';
 
 interface SessionSidebarProps {
   sessions: SessionMeta[];
   activeSession: string;
   projectRoot: string;
+  agentMode: string;
+  coworkProjects: CoworkProject[];
+  coworkProjectId?: string;
+  deliverables: DeliverableFile[];
   onSelect: (name: string) => void;
   onNew: () => void;
   onPickProject: () => void;
+  onSelectCoworkProject: (id: string) => void;
+  onCreateCoworkProject: () => void;
 }
 
 function formatRelativeTime(iso: string): string {
@@ -39,9 +49,15 @@ export function SessionSidebar({
   sessions,
   activeSession,
   projectRoot,
+  agentMode,
+  coworkProjects,
+  coworkProjectId,
+  deliverables,
   onSelect,
   onNew,
   onPickProject,
+  onSelectCoworkProject,
+  onCreateCoworkProject,
 }: SessionSidebarProps) {
   const projectName = projectRoot.split('/').filter(Boolean).pop() || projectRoot;
 
@@ -82,6 +98,14 @@ export function SessionSidebar({
         New chat
       </Button>
 
+      <CoworkProjectsPanel
+        projects={coworkProjects}
+        activeProjectId={coworkProjectId}
+        agentMode={agentMode}
+        onSelect={onSelectCoworkProject}
+        onCreate={onCreateCoworkProject}
+      />
+
       <SidebarGroup title="Sessions">
         {sessions.length === 0 ? (
           <p className="px-3 py-4 text-center text-xs text-muted-foreground">No saved sessions yet</p>
@@ -115,6 +139,8 @@ export function SessionSidebar({
           })
         )}
       </SidebarGroup>
+
+      <DeliverablesTray files={deliverables} agentMode={agentMode} />
     </Sidebar>
   );
 }

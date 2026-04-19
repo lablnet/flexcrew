@@ -1,11 +1,16 @@
-import { Cpu } from 'lucide-react';
+import { Cpu, Hammer, Briefcase } from 'lucide-react';
 import { TopBar } from '@lablnet/ui';
 import type { ContextUsage } from '@agentbuild/core/types/core.js';
+import type { AgentMode } from '@agentbuild/core/types/agent.js';
 
 interface ChatHeaderProps {
   sessionName: string;
   model: string;
   contextUsage: ContextUsage;
+  agentMode: AgentMode;
+  vmStatus: { ready: boolean; message: string };
+  onModeChange: (mode: AgentMode) => void;
+  onConnectFolders?: () => void;
 }
 
 function formatTokens(n: number): string {
@@ -24,7 +29,15 @@ function usageColor(percent: number): string {
   return 'text-[#4ade80]';
 }
 
-export function ChatHeader({ sessionName, model, contextUsage }: ChatHeaderProps) {
+export function ChatHeader({
+  sessionName,
+  model,
+  contextUsage,
+  agentMode,
+  vmStatus,
+  onModeChange,
+  onConnectFolders,
+}: ChatHeaderProps) {
   const shortModel = model.includes(':') ? model.split(':').slice(1).join(':') : model;
   const { used, total, remaining, percent } = contextUsage;
 
@@ -32,9 +45,57 @@ export function ChatHeader({ sessionName, model, contextUsage }: ChatHeaderProps
     <TopBar
       className="h-auto shrink-0 border-b border-white/[0.06] bg-[#12121a]/50 px-6 py-3.5 backdrop-blur-sm"
       leftContent={(
-        <h2 className="text-sm font-semibold text-white">
-          {sessionName.replace(/-/g, ' ')}
-        </h2>
+        <div className="flex items-center gap-4">
+          <h2 className="text-sm font-semibold text-white">
+            {sessionName.replace(/-/g, ' ')}
+          </h2>
+          <div className="flex rounded-lg bg-white/[0.04] p-0.5 ring-1 ring-white/[0.06]">
+            <button
+              type="button"
+              onClick={() => onModeChange('build')}
+              className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                agentMode === 'build'
+                  ? 'bg-[#818cf8]/20 text-[#a5b4fc]'
+                  : 'text-[#6b6b7b] hover:text-[#8b8b9a]'
+              }`}
+            >
+              <Hammer className="h-3 w-3" />
+              Build
+            </button>
+            <button
+              type="button"
+              onClick={() => onModeChange('cowork')}
+              className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                agentMode === 'cowork'
+                  ? 'bg-[#818cf8]/20 text-[#a5b4fc]'
+                  : 'text-[#6b6b7b] hover:text-[#8b8b9a]'
+              }`}
+            >
+              <Briefcase className="h-3 w-3" />
+              Cowork
+            </button>
+          </div>
+          {agentMode === 'cowork' && (
+            <>
+              <span
+                className={`text-[10px] ${vmStatus.ready ? 'text-[#4ade80]' : 'text-[#fbbf24]'}`}
+                title={vmStatus.message}
+              >
+                VM {vmStatus.ready ? 'ready' : 'unavailable'}
+                {vmStatus.backend ? ` (${vmStatus.backend})` : ''}
+              </span>
+              {onConnectFolders && (
+                <button
+                  type="button"
+                  onClick={onConnectFolders}
+                  className="text-[10px] text-[#818cf8] hover:underline"
+                >
+                  + folders
+                </button>
+              )}
+            </>
+          )}
+        </div>
       )}
       rightContent={(
         <div className="flex items-center gap-3">

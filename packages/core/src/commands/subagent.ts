@@ -1,11 +1,11 @@
 import { Command } from './base.js';
 import { CommandContext } from '../types/commands.js';
 import {
-  resetSubagentStatus,
-  setSubagentDone,
-  setSubagentError,
-  setSubagentRunning,
-} from '../services/subagentStatus.js';
+  clearAllSubagents,
+  registerSubagent,
+  markSubagentDone,
+  markSubagentError,
+} from '../services/subagentRegistry.js';
 
 export class SubagentCommand extends Command {
   name = 'subagent';
@@ -19,8 +19,9 @@ export class SubagentCommand extends Command {
     }
 
     const task = ctx.args.join(' ');
-    resetSubagentStatus();
-    setSubagentRunning(task);
+    const subId = `cmd-${Date.now()}`;
+    clearAllSubagents();
+    registerSubagent(subId, 'coding', task);
     ctx.ui.setProcessing(true, 'Subagent running...');
 
     try {
@@ -30,13 +31,13 @@ export class SubagentCommand extends Command {
         15
       );
       const output = ctx.agent.getLastAiContent();
-      setSubagentDone();
+      markSubagentDone(subId);
       if (output) {
         ctx.ui.appendHistory('\n' + output + '\n');
       }
       return '[green]Subagent finished.[/green]';
     } catch (e: any) {
-      setSubagentError();
+      markSubagentError(subId);
       return `[red]Subagent failed:[/red] ${e.message || e}`;
     } finally {
       ctx.ui.setProcessing(false);

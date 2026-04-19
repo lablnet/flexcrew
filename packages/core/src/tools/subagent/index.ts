@@ -1,6 +1,4 @@
-import { SpawnSubagentTool, setParentAgent } from './spawnSubagent.js';
-
-export { setParentAgent };
+import { SpawnSubagentTool } from './spawnSubagent.js';
 
 export const spawnSubagentTool = new SpawnSubagentTool();
 

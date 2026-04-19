@@ -26,6 +26,9 @@ import { ReviewCommand } from './review.js';
 import { PluginsCommand } from './plugins.js';
 import { EffortCommand } from './effort.js';
 import { SubagentCommand } from './subagent.js';
+import { CoworkCommand } from './cowork.js';
+import { ScheduleCommand } from './schedule.js';
+import { ModeCommand } from './mode.js';
 import { ReloadPluginsCommand } from './reloadPlugins.js';
 import { ReloadMcpCommand } from './reloadMcp.js';
 
@@ -58,6 +61,9 @@ export const BUILTIN_COMMANDS = [
   new PluginsCommand(),
   new EffortCommand(),
   new SubagentCommand(),
+  new CoworkCommand(),
+  new ScheduleCommand(),
+  new ModeCommand(),
   new ReloadPluginsCommand(),
   new ReloadMcpCommand(),
 ];

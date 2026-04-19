@@ -8,6 +8,7 @@ interface ChatHeaderProps {
   model: string;
   contextUsage: ContextUsage;
   agentMode: AgentMode;
+  coworkProjectName?: string;
   vmStatus: { ready: boolean; message: string };
   onModeChange: (mode: AgentMode) => void;
   onConnectFolders?: () => void;
@@ -34,6 +35,7 @@ export function ChatHeader({
   model,
   contextUsage,
   agentMode,
+  coworkProjectName,
   vmStatus,
   onModeChange,
   onConnectFolders,
@@ -46,9 +48,14 @@ export function ChatHeader({
       className="h-auto shrink-0 border-b border-white/[0.06] bg-[#12121a]/50 px-6 py-3.5 backdrop-blur-sm"
       leftContent={(
         <div className="flex items-center gap-4">
-          <h2 className="text-sm font-semibold text-white">
-            {sessionName.replace(/-/g, ' ')}
-          </h2>
+          <div>
+            <h2 className="text-sm font-semibold text-white">
+              {coworkProjectName ?? sessionName.replace(/-/g, ' ')}
+            </h2>
+            {coworkProjectName && (
+              <p className="text-[10px] text-[#8b8b9a]">Cowork project · separate chat</p>
+            )}
+          </div>
           <div className="flex rounded-lg bg-white/[0.04] p-0.5 ring-1 ring-white/[0.06]">
             <button
               type="button"

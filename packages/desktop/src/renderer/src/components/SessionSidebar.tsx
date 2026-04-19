@@ -1,6 +1,7 @@
 import { Plus, MessageSquare, FolderOpen, Sparkles } from 'lucide-react';
 import type { SessionMeta } from '@agentbuild/core/types/session.js';
 import type { CoworkProject } from '@agentbuild/core/types/cowork.js';
+import { projectIdFromCoworkSession } from '@agentbuild/core/types/cowork.js';
 import {
   Sidebar,
   SidebarGroup,
@@ -41,7 +42,12 @@ function formatRelativeTime(iso: string): string {
   return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
-function sessionTitle(name: string): string {
+function sessionTitle(name: string, coworkProjects: CoworkProject[]): string {
+  const projectId = projectIdFromCoworkSession(name);
+  if (projectId) {
+    const project = coworkProjects.find((p) => p.id === projectId);
+    if (project) return project.name;
+  }
   return name.replace(/-/g, ' ').replace(/_/g, ' ');
 }
 
@@ -126,7 +132,9 @@ export function SessionSidebar({
                 >
                   <div className="flex items-center gap-2">
                     <MessageSquare className="h-3.5 w-3.5 shrink-0" />
-                    <span className="truncate text-sm font-medium">{sessionTitle(session.name)}</span>
+                    <span className="truncate text-sm font-medium">
+                      {sessionTitle(session.name, coworkProjects)}
+                    </span>
                   </div>
                   <div className="mt-1 flex items-center gap-2 pl-5.5 text-[11px] opacity-80">
                     <span>{session.messageCount} msg{session.messageCount !== 1 ? 's' : ''}</span>

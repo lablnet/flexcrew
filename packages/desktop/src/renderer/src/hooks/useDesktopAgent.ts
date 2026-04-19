@@ -89,7 +89,8 @@ export function useDesktopAgent() {
     setState(s);
     setStreamText('');
     setLiveMessages([]);
-  }, []);
+    await refreshSessions();
+  }, [refreshSessions]);
 
   const connectFolders = useCallback(async () => {
     const folders = await window.agentApi.pickConnectedFolders();
@@ -102,14 +103,19 @@ export function useDesktopAgent() {
   const selectCoworkProject = useCallback(async (id: string) => {
     const s = await window.agentApi.selectCoworkProject(id);
     setState(s);
+    setStreamText('');
     setLiveMessages([]);
-  }, []);
+    await refreshSessions();
+  }, [refreshSessions]);
 
   const createCoworkProject = useCallback(async () => {
     const name = `Project ${new Date().toISOString().slice(0, 10)}`;
     const s = await window.agentApi.createCoworkProject(name);
     setState(s);
-  }, []);
+    setStreamText('');
+    setLiveMessages([]);
+    await refreshSessions();
+  }, [refreshSessions]);
 
   useEffect(() => {
     void init();

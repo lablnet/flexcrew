@@ -7,6 +7,11 @@ import { getProjectStoreDir } from '../paths/agentbuildPaths.js';
 import { CoworkProject } from '../types/cowork.js';
 
 export type { CoworkProject } from '../types/cowork.js';
+export {
+  coworkSessionName,
+  isCoworkSessionName,
+  projectIdFromCoworkSession,
+} from '../types/cowork.js';
 
 function coworkRoot(projectRoot: string): string {
   return path.join(getProjectStoreDir(projectRoot), 'cowork');
@@ -64,4 +69,49 @@ export function saveCoworkProject(projectRoot: string, project: CoworkProject): 
   if (project.instructions) {
     fs.writeFileSync(path.join(projDir, 'INSTRUCTIONS.md'), project.instructions);
   }
+}
+
+function lastProjectPath(projectRoot: string): string {
+  return path.join(coworkRoot(projectRoot), 'last_project.txt');
+}
+
+/**
+ * Persist the last selected Cowork project for desktop restore.
+ */
+export function setLastCoworkProjectId(projectRoot: string, projectId: string): void {
+  const root = coworkRoot(projectRoot);
+  if (!fs.existsSync(root)) fs.mkdirSync(root, { recursive: true });
+  fs.writeFileSync(lastProjectPath(projectRoot), projectId, 'utf-8');
+}
+
+/**
+ * Read the last selected Cowork project id, if any.
+ */
+export function getLastCoworkProjectId(projectRoot: string): string | null {
+  const file = lastProjectPath(projectRoot);
+  if (!fs.existsSync(file)) return null;
+  try {
+    const id = fs.readFileSync(file, 'utf-8').trim();
+    return id || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Build the system-prompt appendix for a Cowork project (instructions file + metadata).
+ */
+export function buildCoworkProjectSystemPrompt(
+  projectRoot: string,
+  project: CoworkProject
+): string {
+  const parts = [`Cowork project: ${project.name} (id: ${project.id})`];
+  const dir = getCoworkProjectDir(projectRoot, project.id);
+  const instructionsPath = path.join(dir, 'INSTRUCTIONS.md');
+  if (fs.existsSync(instructionsPath)) {
+    parts.push(`Project instructions:\n${fs.readFileSync(instructionsPath, 'utf-8')}`);
+  } else if (project.instructions) {
+    parts.push(`Project instructions:\n${project.instructions}`);
+  }
+  return parts.join('\n\n');
 }

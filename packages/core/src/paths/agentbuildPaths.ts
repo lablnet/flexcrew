@@ -17,7 +17,14 @@ export function getAgentbuildHome(): string {
   return fromEnv ? path.resolve(fromEnv) : path.join(os.homedir(), '.agentbuild');
 }
 
-/** Stable per-project folder name under ~/.agentbuild/projects/<slug>/ */
+/** Stable per-project folder name under ~/.agentbuild/projects/<slug>/
+ * 
+ * @param projectRoot - Project root
+ * 
+ * @returns Stable per-project folder name
+ * @since 0.1.0
+ * @author Muhammad Umer Farooq<umer@lablnet.com>
+*/
 export function getProjectSlug(projectRoot: string): string {
   const resolved = path.resolve(projectRoot);
   const base = path.basename(resolved) || 'project';
@@ -26,6 +33,17 @@ export function getProjectSlug(projectRoot: string): string {
   return `${safe}-${hash}`;
 }
 
+/**
+ * Write project metadata
+ * 
+ * @param storeDir - Store directory
+ * @param projectRoot - Project root
+ * @param slug - Project slug
+ * @returns void
+ * 
+ * @since 0.1.0
+ * @author Muhammad Umer Farooq<umer@lablnet.com>
+*/
 function writeProjectMeta(storeDir: string, projectRoot: string, slug: string): void {
   const metaPath = path.join(storeDir, 'meta.json');
   const resolved = path.resolve(projectRoot);

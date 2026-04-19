@@ -1,13 +1,9 @@
+import { ModelContextRule } from '../types/model_context.js';
+
 /**
  * Known context window sizes (input tokens) by model id.
  * Matched against the full provider:model string and the bare model id.
  */
-
-interface ModelContextRule {
-  pattern: RegExp;
-  contextWindow: number;
-}
-
 const MODEL_CONTEXT_RULES: ModelContextRule[] = [
   // Google Gemini
   { pattern: /gemini-?2\.5-pro|gemini-2\.5-flash/i, contextWindow: 1_048_576 },
@@ -47,6 +43,13 @@ export const DEFAULT_CONTEXT_WINDOW = 128_000;
  * Pick context window for config: model-auto by default.
  * Honors AGENTBUILD_CONTEXT_WINDOW when set to a non-legacy value.
  * Ignores the old default 128000 in .env when the model supports a larger window.
+ * 
+ * @param model Model name
+ * @param envOverride Optional environment override
+ * 
+ * @since 0.1.0
+ * @author Muhammad Umer Farooq<umer@lablnet.com>
+ * @returns Context window
  */
 export function resolveConfigContextWindow(model: string, envOverride?: string): number {
   const fromModel = resolveContextWindow(model);
@@ -63,7 +66,15 @@ export function resolveConfigContextWindow(model: string, envOverride?: string):
   return parsed;
 }
 
-/** Resolve input context window for a provider:model id (or bare model name). */
+/**
+ * Resolve input context window for a provider:model id (or bare model name).
+ * 
+ * @param model Model name
+ * 
+ * @since 0.1.0
+ * @author Muhammad Umer Farooq<umer@lablnet.com>
+ * @returns Context window
+ */
 export function resolveContextWindow(model: string): number {
   const bare = model.includes(':') ? model.split(':').slice(1).join(':') : model;
   const haystack = `${model} ${bare}`;

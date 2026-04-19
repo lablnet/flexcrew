@@ -3,12 +3,12 @@ import { getEncoding } from 'js-tiktoken';
 let cl100kEncoder: any = null;
 let o200kEncoder: any = null;
 
+// Load encoders
 try {
   cl100kEncoder = getEncoding('cl100k_base');
 } catch (e) {
   // Ignore
 }
-
 try {
   // js-tiktoken might support o200k_base in newer versions
   o200kEncoder = getEncoding('o200k_base');
@@ -16,6 +16,17 @@ try {
   // Ignore
 }
 
+
+/**
+ * Estimate tokens for text.
+ * 
+ * @param text Text to estimate
+ * @param modelHint Model hint
+ * 
+ * @since 0.1.0
+ * @author Muhammad Umer Farooq<umer@lablnet.com>
+ * @returns Token estimate
+ */
 export function estimateTokens(text: string | null | undefined, modelHint?: string): number {
   if (!text) {
     return 0;

@@ -14,10 +14,24 @@ export abstract class Command {
   }
 }
 
+/**
+ * Command registry.
+ * 
+ * @since 0.1.0
+ * @author Muhammad Umer Farooq<umer@lablnet.com>
+ */
 export class CommandRegistry {
   private commands: Map<string, Command> = new Map();
   private pluginCommandNames = new Set<string>();
 
+  /**
+   * Register a command.
+   * 
+   * @param command Command to register
+   * 
+   * @since 0.1.0
+   * @author Muhammad Umer Farooq<umer@lablnet.com>
+   */
   register(command: Command): void {
     this.commands.set(command.name, command);
     for (const alias of command.aliases) {
@@ -25,6 +39,14 @@ export class CommandRegistry {
     }
   }
 
+  /**
+   * Register a plugin command.
+   * 
+   * @param command Command to register
+   * 
+   * @since 0.1.0
+   * @author Muhammad Umer Farooq<umer@lablnet.com>
+   */
   registerPlugin(command: Command): void {
     this.register(command);
     this.pluginCommandNames.add(command.name);
@@ -33,6 +55,12 @@ export class CommandRegistry {
     }
   }
 
+  /**
+   * Clear plugin commands.
+   * 
+   * @since 0.1.0
+   * @author Muhammad Umer Farooq<umer@lablnet.com>
+   */
   clearPlugins(): void {
     for (const name of this.pluginCommandNames) {
       this.commands.delete(name);
@@ -40,10 +68,25 @@ export class CommandRegistry {
     this.pluginCommandNames.clear();
   }
 
+  /**
+   * Get a command by name.
+   * 
+   * @param name Command name
+   * @since 0.1.0
+   * @author Muhammad Umer Farooq<umer@lablnet.com>
+   * @returns Command
+   */
   get(name: string): Command | undefined {
     return this.commands.get(name.toLowerCase().replace(/^\//, ''));
   }
 
+  /**
+   * List available commands.
+   * 
+   * @since 0.1.0
+   * @author Muhammad Umer Farooq<umer@lablnet.com>
+   * @returns List of commands
+   */
   listCommands(): Command[] {
     const seen = new Set<string>();
     const out: Command[] = [];
@@ -56,6 +99,15 @@ export class CommandRegistry {
     return out.sort((a, b) => a.name.localeCompare(b.name));
   }
 
+  /**
+   * Handle a command.
+   * 
+   * @param raw Raw command
+   * @param ctx Command context
+   * @since 0.1.0
+   * @author Muhammad Umer Farooq<umer@lablnet.com>
+   * @returns Boolean indicating if command was handled
+   */
   async handle(raw: string, ctx: CommandContext): Promise<boolean> {
     if (!raw.startsWith('/')) {
       return false;
@@ -84,4 +136,3 @@ export class CommandRegistry {
     return true;
   }
 }
-

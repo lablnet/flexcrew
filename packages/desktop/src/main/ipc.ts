@@ -11,7 +11,12 @@ import {
   cancelQA,
   getCurrentState,
   listSlashCommands,
+  setAgentMode,
+  addConnectedFolders,
+  selectCoworkProject,
+  createCoworkProject,
 } from './agentHost.js';
+import type { AgentMode } from '@agentbuild/core/types/agent.js';
 
 export function registerIpcHandlers(): void {
   ipcMain.handle('agent:init', async (_e, projectRoot?: string) => {
@@ -53,6 +58,31 @@ export function registerIpcHandlers(): void {
   ipcMain.handle('agent:get-state', () => getCurrentState());
 
   ipcMain.handle('agent:list-commands', () => listSlashCommands());
+
+  ipcMain.handle('agent:set-mode', async (_e, mode: AgentMode) => {
+    return setAgentMode(mode);
+  });
+
+  ipcMain.handle('agent:add-connected-folders', async (_e, folders: string[]) => {
+    return addConnectedFolders(folders);
+  });
+
+  ipcMain.handle('agent:select-cowork-project', async (_e, id: string) => {
+    return selectCoworkProject(id);
+  });
+
+  ipcMain.handle('agent:create-cowork-project', async (_e, name?: string) => {
+    return createCoworkProject(name ?? '');
+  });
+
+  ipcMain.handle('dialog:pick-connected-folders', async () => {
+    const result = await dialog.showOpenDialog({
+      properties: ['openDirectory', 'multiSelections'],
+      title: 'Select connected folders for Cowork',
+    });
+    if (result.canceled || result.filePaths.length === 0) return [];
+    return result.filePaths;
+  });
 
   ipcMain.handle('dialog:pick-project', async () => {
     const result = await dialog.showOpenDialog({

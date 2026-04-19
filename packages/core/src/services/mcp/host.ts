@@ -1,4 +1,4 @@
-import { CodingAgent } from '../../agent/CodingAgent.js';
+import { AgentRuntime } from '../../agent/types.js';
 import { McpManager } from './manager.js';
 
 export class McpHost {
@@ -8,12 +8,12 @@ export class McpHost {
     this.manager = new McpManager(projectRoot);
   }
 
-  async initialLoad(agent: CodingAgent): Promise<void> {
+  async initialLoad(agent: AgentRuntime): Promise<void> {
     await this.manager.loadAll();
     agent.applyMcpTools(this.manager);
   }
 
-  async reload(agent: CodingAgent): Promise<string> {
+  async reload(agent: AgentRuntime): Promise<string> {
     await this.manager.reload();
     agent.applyMcpTools(this.manager);
     const connected = this.manager.loaded.length;

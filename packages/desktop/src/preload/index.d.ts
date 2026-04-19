@@ -16,6 +16,11 @@ export interface AgentApi {
   cancelQA: (id: string) => void;
   getState: () => Promise<DesktopAgentState | null>;
   listCommands: () => Promise<SlashCommandInfo[]>;
+  setMode: (mode: 'build' | 'cowork') => Promise<DesktopAgentState>;
+  addConnectedFolders: (folders: string[]) => Promise<DesktopAgentState>;
+  selectCoworkProject: (id: string) => Promise<DesktopAgentState>;
+  createCoworkProject: (name?: string) => Promise<DesktopAgentState>;
+  pickConnectedFolders: () => Promise<string[]>;
   pickProject: () => Promise<string | null>;
   onState: (cb: (state: DesktopAgentState) => void) => () => void;
   onTurnStart: (cb: () => void) => () => void;

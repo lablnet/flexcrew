@@ -3,6 +3,9 @@ import { SessionSidebar } from './components/SessionSidebar.js';
 import { ChatHeader } from './components/ChatHeader.js';
 import { ChatView } from './components/ChatView.js';
 import { InputBar } from './components/InputBar.js';
+import { SubagentPanel } from './components/SubagentPanel.js';
+import { CoworkProjectsPanel } from './components/CoworkProjectsPanel.js';
+import { DeliverablesTray } from './components/DeliverablesTray.js';
 import { ApprovalModal } from './components/ApprovalModal.js';
 import { QAModal } from './components/QAModal.js';
 import { useDesktopAgent } from './hooks/useDesktopAgent.js';
@@ -28,6 +31,10 @@ export function App() {
     submitQA,
     cancelQA,
     pickProject,
+    setMode,
+    connectFolders,
+    selectCoworkProject,
+    createCoworkProject,
   } = useDesktopAgent();
 
   if (!ready || !state) {
@@ -51,6 +58,12 @@ export function App() {
           onSelect={switchSession}
           onNew={newSession}
           onPickProject={pickProject}
+          coworkProjects={state.coworkProjects}
+          coworkProjectId={state.coworkProjectId}
+          agentMode={state.agentMode}
+          deliverables={state.deliverables}
+          onSelectCoworkProject={selectCoworkProject}
+          onCreateCoworkProject={createCoworkProject}
         />
 
         <main className="chat-main flex min-h-0 min-w-0 flex-1 flex-col">
@@ -58,7 +71,12 @@ export function App() {
             sessionName={state.sessionName}
             model={state.model}
             contextUsage={state.contextUsage}
+            agentMode={state.agentMode}
+            vmStatus={state.vmStatus}
+            onModeChange={setMode}
+            onConnectFolders={connectFolders}
           />
+          <SubagentPanel subagents={state.subagents} />
           <ChatView
             messages={displayMessages}
             streamText={streamText}

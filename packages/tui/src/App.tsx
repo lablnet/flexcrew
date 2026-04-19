@@ -16,7 +16,7 @@ import { usePlanReview, AppMode } from '@agentbuild/client/hooks/usePlanReview.j
 import { useQASession } from '@agentbuild/client/hooks/useQASession.js';
 import { useAgentTurn } from '@agentbuild/client/hooks/useAgentTurn.js';
 import { useUserInput } from './hooks/useUserInput.js';
-import { formatSubagentStatusLabel } from '@agentbuild/core/services/subagentStatus.js';
+import { formatSubagentStatusLabel } from '@agentbuild/core/services/subagentRegistry.js';
 
 function approvalTypeLabel(type: string): string {
   switch (type) {
@@ -40,6 +40,7 @@ export const App: React.FC<AppProps> = ({ config }) => {
   const { planState, setPlanMode } = usePlanReview(setMode);
   const { qaState } = useQASession(setMode);
   const [dividerLabel, setDividerLabel] = useState('ready');
+  const modeLabel = config.agentMode === 'cowork' ? 'cowork' : 'build';
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -82,7 +83,9 @@ export const App: React.FC<AppProps> = ({ config }) => {
     renderedBlocks.push(`[dim]${processingStatus}[/dim]`);
   }
 
-  const rightLabel = processing ? processingStatus : dividerLabel;
+  const rightLabel = processing
+    ? `${modeLabel} · ${processingStatus}`
+    : `${modeLabel} · ${dividerLabel}`;
 
   return (
     <Box flexDirection="column" width="100%" height="100%">

@@ -15,6 +15,8 @@ import { WORKFLOW_TOOLS } from './workflow/index.js';
 import { NETWORK_TOOLS } from './network/index.js';
 import { CODEINTEL_TOOLS } from './codeintel/index.js';
 import { DESKTOP_TOOLS } from './desktop/index.js';
+import { ORCHESTRATION_TOOLS } from './orchestration/index.js';
+import { COWORK_TOOLS } from './cowork/index.js';
 import { CoreTool } from './base.js';
 import { Workspace } from '../workspace/Workspace.js';
 import { StructuredTool } from '@langchain/core/tools';
@@ -36,6 +38,8 @@ const ALL_TOOLS_RAW = [
   ...NETWORK_TOOLS,
   ...CODEINTEL_TOOLS,
   ...DESKTOP_TOOLS,
+  ...ORCHESTRATION_TOOLS,
+  ...COWORK_TOOLS,
   askMultipleChoiceTool,
 ];
 

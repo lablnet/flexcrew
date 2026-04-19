@@ -1,3 +1,5 @@
+import type { AgentMode, AgentRole, ExecutionTier, PermissionMode } from './agent.js';
+
 export type EffortLevel = 'low' | 'medium' | 'high';
 
 export interface ContextUsage {
@@ -39,6 +41,22 @@ export interface AgentConfig {
   autoCompact?: boolean;
   /** Fraction of context window (0–1) that triggers auto-compact (default: 0.85). */
   autoCompactThreshold?: number;
+  /** Agent role preset (coding, cowork, research, review, test-runner). */
+  role?: AgentRole;
+  /** Desktop/UI mode: build = coding, cowork = knowledge work. */
+  agentMode?: AgentMode;
+  /** True when instantiated as a spawned specialist (isolated session). */
+  isSubagent?: boolean;
+  /** Extra folders the cowork agent may access beyond projectRoot. */
+  connectedDirs?: string[];
+  /** Ask before acting vs act without asking (Cowork-style). */
+  permissionMode?: PermissionMode;
+  /** Override execution tier for shell commands. */
+  executionTier?: ExecutionTier;
+  /** Enable LLM task router before invoke (supervisor). */
+  supervisorEnabled?: boolean;
+  /** Active Cowork project id (desktop). */
+  coworkProjectId?: string;
 }
 
 export interface AttachedFile {

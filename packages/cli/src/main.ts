@@ -42,6 +42,11 @@ function applyCliOverrides(config: ReturnType<typeof ConfigManager.loadFromEnv>,
     const dirs = Array.isArray(options.pluginDir) ? options.pluginDir : [options.pluginDir];
     config.pluginDirs = dirs.map((s: string) => s.trim());
   }
+  if (options.mode === 'cowork' || options.mode === 'build') {
+    config.agentMode = options.mode;
+    config.role = options.mode === 'cowork' ? 'cowork' : 'coding';
+  }
+  if (options.supervisor) config.supervisorEnabled = true;
 }
 
 function collectPluginDir(value: string, previous: string[]): string[] {
@@ -131,6 +136,8 @@ export function main(): void {
     .option('--verbose', 'Verbose agent output')
     .option('--output-format <format>', 'text or json (with --print)', 'text')
     .option('--yes -y', 'Auto-approve all actions')
+    .option('--mode <mode>', 'Agent mode: build or cowork')
+    .option('--supervisor', 'Enable supervisor auto-delegation by task type')
     .argument('[query...]', 'Initial query')
     .option('--version', 'Print version')
     .action(async (query: string[]) => {

@@ -10,3 +10,4 @@ export * from './permissions.js';
 export * from './session.js';
 export * from './checkpoint.js';
 export * from './plugin.js';
+export * from './role.js';

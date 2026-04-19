@@ -8,9 +8,17 @@ export class Workspace {
   respectGitignore: boolean;
   ignorePatterns: Set<string>;
   negatePatterns: Set<string>;
+  /** Extra folders Cowork may access (absolute paths). */
+  connectedDirs: string[];
 
-  constructor(root: string, respectGitignore: boolean = true, extraIgnores?: string[]) {
+  constructor(
+    root: string,
+    respectGitignore: boolean = true,
+    extraIgnores?: string[],
+    connectedDirs?: string[]
+  ) {
     this.root = path.resolve(root);
+    this.connectedDirs = (connectedDirs ?? []).map((d) => path.resolve(d));
     this.respectGitignore = respectGitignore;
     this.ignorePatterns = new Set(extraIgnores || []);
     this.negatePatterns = new Set();
@@ -74,19 +82,53 @@ export class Workspace {
     }
   }
 
+  isInScope(absoluteOrRelativePath: string): boolean {
+    const abs = path.isAbsolute(absoluteOrRelativePath)
+      ? path.resolve(absoluteOrRelativePath)
+      : path.resolve(this.root, absoluteOrRelativePath);
+
+    if (abs.startsWith(this.root + path.sep) || abs === this.root) return true;
+    for (const dir of this.connectedDirs) {
+      if (abs.startsWith(dir + path.sep) || abs === dir) return true;
+    }
+    return false;
+  }
+
+  addConnectedDir(dir: string): void {
+    const resolved = path.resolve(dir);
+    if (!this.connectedDirs.includes(resolved)) {
+      this.connectedDirs.push(resolved);
+    }
+  }
+
   isIgnored(absoluteOrRelativePath: string): boolean {
     let relStr: string;
+    const abs = path.isAbsolute(absoluteOrRelativePath)
+      ? path.resolve(absoluteOrRelativePath)
+      : path.resolve(this.root, absoluteOrRelativePath);
+
+    if (!this.isInScope(abs)) {
+      return true;
+    }
+
     if (path.isAbsolute(absoluteOrRelativePath)) {
       try {
         relStr = path.relative(this.root, absoluteOrRelativePath);
-      } catch (e) {
-        return true; // outside workspace
+        if (relStr.startsWith('..')) {
+          for (const dir of this.connectedDirs) {
+            if (abs.startsWith(dir + path.sep) || abs === dir) {
+              relStr = path.relative(dir, abs);
+              break;
+            }
+          }
+        }
+      } catch {
+        return true;
       }
     } else {
       relStr = absoluteOrRelativePath;
     }
 
-    // If it points outside workspace
     if (relStr.startsWith('..') || path.isAbsolute(relStr)) {
       return true;
     }

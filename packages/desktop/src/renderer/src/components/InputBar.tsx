@@ -1,17 +1,24 @@
 import { useState, useRef, useEffect, useMemo, type KeyboardEvent } from 'react';
 import { Send, Square } from 'lucide-react';
 import { cn } from '@lablnet/ui';
+import type { AgentMode } from '@agentbuild/core/types/agent.js';
 import type { SlashCommandInfo } from '../../../shared/types.js';
 import { SlashCommandMenu } from './SlashCommandMenu.js';
 
+const PLACEHOLDER: Record<AgentMode, string> = {
+  build: 'Ask to code, debug, test, or refactor…  Type / for commands',
+  cowork: 'Ask for reports, spreadsheets, research, or file organization…  Type / for commands',
+};
+
 interface InputBarProps {
+  agentMode: AgentMode;
   processing: boolean;
   commands: SlashCommandInfo[];
   onSend: (text: string) => void;
   onInterrupt: () => void;
 }
 
-export function InputBar({ processing, commands, onSend, onInterrupt }: InputBarProps) {
+export function InputBar({ agentMode, processing, commands, onSend, onInterrupt }: InputBarProps) {
   const [text, setText] = useState('');
   const [selectedIndex, setSelectedIndex] = useState(0);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -116,7 +123,7 @@ export function InputBar({ processing, commands, onSend, onInterrupt }: InputBar
           onChange={(e) => setText(e.target.value)}
           onKeyDown={onKeyDown}
           onInput={onInput}
-          placeholder="Message AgentBuild…  Type / for commands"
+          placeholder={PLACEHOLDER[agentMode]}
           rows={1}
           disabled={processing}
           className="max-h-40 min-h-[24px] flex-1 resize-none bg-transparent text-sm leading-relaxed text-white placeholder:text-[#8b8b9a]/60 focus:outline-none disabled:opacity-50"

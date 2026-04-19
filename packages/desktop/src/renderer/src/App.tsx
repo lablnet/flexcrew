@@ -78,6 +78,7 @@ export function App() {
           />
           <SubagentPanel subagents={state.subagents} />
           <ChatView
+            agentMode={state.agentMode}
             messages={displayMessages}
             streamText={streamText}
             processing={processing}
@@ -85,6 +86,7 @@ export function App() {
             error={error}
           />
           <InputBar
+            agentMode={state.agentMode}
             processing={processing}
             commands={commands}
             onSend={sendMessage}

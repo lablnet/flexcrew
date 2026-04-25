@@ -18,7 +18,7 @@ jobs:
       - name: Checkout @lablnet/ui (workspace sibling)
         run: |
           if [ ! -d "../ui" ]; then
-            git clone --depth 1 --branch v1.0.1 https://github.com/lablnet/ui.git ../ui
+            git clone --depth 1 https://github.com/lablnet/ui.git ../ui
           fi
 
       - name: Install pnpm

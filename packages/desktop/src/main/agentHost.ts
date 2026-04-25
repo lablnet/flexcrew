@@ -1,4 +1,4 @@
-import { BrowserWindow, shell, clipboard, Notification } from 'electron';
+import { BrowserWindow, shell, clipboard, Notification, dialog } from 'electron';
 import { setDesktopBridge } from '@agentbuild/core/services/desktopBridge.js';
 import type { AgentInstance } from '@agentbuild/core/types/agent_instance.js';
 import { getAllSubagentEntries } from '@agentbuild/core/services/subagentRegistry.js';
@@ -55,6 +55,13 @@ import {
   deleteSchedule,
   updateScheduleRun,
 } from '@agentbuild/core/services/scheduleStore.js';
+import {
+  listScheduleRuns,
+  appendScheduleRun,
+  updateScheduleRunRecord,
+  findScheduleRun,
+} from '@agentbuild/core/services/scheduleRunStore.js';
+import type { ScheduleRun } from '@agentbuild/core/types/schedule.js';
 import { frequencyToCron } from '@agentbuild/core/utils/scheduleFrequency.js';
 import type { CoworkProject, CoworkProjectSource } from '@agentbuild/core/types/cowork.js';
 import type { PermissionMode } from '@agentbuild/core/types/agent.js';
@@ -95,6 +102,45 @@ let lastCodeSessionName: string | null = null;
 let lastChatSessionName: string | null = null;
 /** Last cowork session — restored when switching to Cowork tab. */
 let lastCoworkSessionName: string | null = null;
+let viewingScheduleRun: DesktopAgentState['viewingScheduleRun'] = null;
+const activeScheduleRuns = new Set<string>();
+/** runId → live session while a background schedule turn is in progress. */
+const liveScheduleRunSessions = new Map<string, { taskId: string; sessionName: string }>();
+
+interface SessionSnapshot {
+  projectRoot: string;
+  sessionName: string;
+  agentMode: AgentMode;
+  coworkProjectId?: string;
+}
+
+function captureSessionSnapshot(): SessionSnapshot | null {
+  if (!config) return null;
+  return {
+    projectRoot: config.projectRoot,
+    sessionName: config.sessionName || defaultSessionName(config.agentMode ?? 'cowork'),
+    agentMode: config.agentMode ?? 'cowork',
+    coworkProjectId: config.coworkProjectId,
+  };
+}
+
+async function restoreSessionSnapshot(snapshot: SessionSnapshot): Promise<void> {
+  await initAgent(snapshot.projectRoot, snapshot.sessionName, snapshot.agentMode, {
+    coworkProjectId: snapshot.coworkProjectId,
+    connectedDirs: [],
+  });
+}
+
+async function waitForScheduleSession(sessionName: string, timeoutMs: number): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (config?.sessionName === sessionName && boot) return;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  if (config?.sessionName !== sessionName || !boot) {
+    throw new Error('Schedule run is still starting — try again in a moment');
+  }
+}
 
 function sessionStoreRoot(): string {
   return getDesktopAppRoot();
@@ -358,6 +404,7 @@ function buildAgentState(agent: AgentInstance): Omit<DesktopAgentState, 'process
       isDirectory: f.isDirectory,
     })),
     contextFiles: extractContextFiles(messages),
+    viewingScheduleRun,
   };
 }
 
@@ -407,6 +454,25 @@ function findScheduleById(taskId: string): { task: ScheduledTask; storeRoot: str
   return null;
 }
 
+function findScheduleRunById(runId: string): { run: ScheduleRun; storeRoot: string; task: ScheduledTask } | null {
+  for (const root of scheduleStoreRoots()) {
+    for (const task of listSchedules(root)) {
+      const run = findScheduleRun(root, task.id, runId);
+      if (run) return { run, storeRoot: root, task };
+    }
+  }
+  return null;
+}
+
+async function promptWorkspaceFolder(title: string): Promise<string | null> {
+  const result = await dialog.showOpenDialog({
+    properties: ['openDirectory'],
+    title,
+  });
+  if (result.canceled || result.filePaths.length === 0) return null;
+  return result.filePaths[0]!;
+}
+
 function extractLastAssistantSummary(agent: AgentInstance): string {
   const messages = agent.context.state.messages;
   for (let i = messages.length - 1; i >= 0; i--) {
@@ -418,12 +484,27 @@ function extractLastAssistantSummary(agent: AgentInstance): string {
   return 'Completed with no assistant response.';
 }
 
-async function ensureScheduleWorkspace(task: ScheduledTask): Promise<boolean> {
-  const workDir = task.workDir
+async function ensureScheduleWorkspace(
+  task: ScheduledTask,
+  options?: { promptIfMissing?: boolean }
+): Promise<boolean> {
+  let workDir = task.workDir
     ? path.resolve(task.workDir)
     : task.agentMode === 'build'
       ? getCodeWorkspaceFolder()
       : getCoworkWorkspaceFolder();
+
+  if (!workDir && options?.promptIfMissing) {
+    const picked = await promptWorkspaceFolder('Select folder for this scheduled task');
+    if (!picked) return false;
+    if (task.agentMode === 'build') {
+      await setCodeWorkspace(picked);
+      workDir = picked;
+    } else {
+      await setCoworkWorkspace(picked);
+      workDir = getCoworkWorkspaceFolder();
+    }
+  }
 
   if (!workDir) return false;
 
@@ -440,6 +521,120 @@ async function ensureScheduleWorkspace(task: ScheduledTask): Promise<boolean> {
   return !!getCoworkWorkspaceFolder();
 }
 
+function scheduleWorkspace(task: ScheduledTask, mode: AgentMode): string {
+  return task.workDir
+    ? path.resolve(task.workDir)
+    : mode === 'build'
+      ? getCodeWorkspaceFolder()!
+      : getCoworkWorkspaceFolder()!;
+}
+
+function beginScheduleRunRecord(
+  task: ScheduledTask,
+  storeRoot: string,
+  sessionName: string
+): { runId: string; runAt: string; started: number } {
+  const started = Date.now();
+  const runAt = new Date().toISOString();
+  const runId = `run-${Date.now()}`;
+
+  appendScheduleRun(storeRoot, {
+    id: runId,
+    scheduleId: task.id,
+    startedAt: runAt,
+    status: 'running',
+    prompt: task.prompt,
+    sessionName,
+  });
+
+  updateScheduleRun(storeRoot, task.id, {
+    lastRunAt: runAt,
+    lastRunStatus: 'running',
+    lastRunSummary: 'Running…',
+  });
+  emit('agent:schedule-run', { taskId: task.id, runId, name: task.name, status: 'running' });
+  pushState();
+
+  return { runId, runAt, started };
+}
+
+async function executeScheduleAgentTurn(
+  task: ScheduledTask,
+  storeRoot: string,
+  ctx: { runId: string; runAt: string; started: number; sessionName: string },
+  snapshot: SessionSnapshot | null
+): Promise<void> {
+  const { runId, runAt, started, sessionName } = ctx;
+  const mode = task.agentMode === 'build' ? 'build' : 'cowork';
+  const promptText = `[Scheduled: ${task.name}] ${task.prompt}`;
+  const workspace = scheduleWorkspace(task, mode);
+
+  try {
+    if (task.permissionMode) {
+      config!.permissionMode = task.permissionMode;
+      setCoworkPermissionMode(task.permissionMode);
+    }
+
+    await initAgent(workspace, sessionName, mode, {
+      coworkProjectId: task.coworkProjectId,
+      connectedDirs: [],
+    });
+
+    emit('agent:scheduled-run', { name: task.name, taskId: task.id, runId });
+    const sent = await sendMessage(promptText);
+    if (!sent) {
+      throw new Error('Could not start the run. Select a workspace folder and try again.');
+    }
+
+    const summary = extractLastAssistantSummary(boot!.agent);
+    const durationMs = Date.now() - started;
+    const finishedAt = new Date().toISOString();
+
+    updateScheduleRun(storeRoot, task.id, {
+      lastRunAt: runAt,
+      lastRunStatus: 'success',
+      lastRunSummary: summary,
+      lastRunDurationMs: durationMs,
+    });
+    updateScheduleRunRecord(storeRoot, task.id, runId, {
+      status: 'success',
+      output: summary,
+      finishedAt,
+      durationMs,
+      sessionName: config!.sessionName,
+    });
+  } catch (e: unknown) {
+    const message = e instanceof Error ? e.message : String(e);
+    const durationMs = Date.now() - started;
+    updateScheduleRun(storeRoot, task.id, {
+      lastRunAt: runAt,
+      lastRunStatus: 'error',
+      lastRunSummary: message.slice(0, 500),
+      lastRunDurationMs: durationMs,
+    });
+    updateScheduleRunRecord(storeRoot, task.id, runId, {
+      status: 'error',
+      error: message.slice(0, 500),
+      finishedAt: new Date().toISOString(),
+      durationMs,
+      sessionName: config?.sessionName,
+    });
+    emit('agent:error', { message });
+    throw e;
+  } finally {
+    liveScheduleRunSessions.delete(runId);
+    if (snapshot && viewingScheduleRun?.runId !== runId) {
+      try {
+        await restoreSessionSnapshot(snapshot);
+      } catch {
+        // Best-effort restore after background schedule run.
+      }
+    }
+    emit('agent:schedule-run-end', { taskId: task.id, runId });
+    pushState();
+  }
+}
+
 async function executeScheduledTask(
   task: ScheduledTask,
   storeRoot: string,
@@ -450,7 +645,7 @@ async function executeScheduledTask(
     return;
   }
 
-  if (processing) {
+  if (processing || activeScheduleRuns.has(task.id)) {
     const skippedAt = new Date().toISOString();
     updateScheduleRun(storeRoot, task.id, {
       lastRunAt: skippedAt,
@@ -462,7 +657,7 @@ async function executeScheduledTask(
     return;
   }
 
-  const ready = await ensureScheduleWorkspace(task);
+  const ready = await ensureScheduleWorkspace(task, { promptIfMissing: options?.manual });
   if (!ready) {
     const skippedAt = new Date().toISOString();
     updateScheduleRun(storeRoot, task.id, {
@@ -470,48 +665,24 @@ async function executeScheduledTask(
       lastRunStatus: 'skipped',
       lastRunSummary: 'No workspace folder selected for this schedule.',
     });
-    if (options?.manual) throw new Error('Select a workspace folder before running this schedule');
+    if (options?.manual) throw new Error('A workspace folder is required to run this schedule');
     pushState();
     return;
   }
 
-  if (task.permissionMode) {
-    config.permissionMode = task.permissionMode;
-    setCoworkPermissionMode(task.permissionMode);
-  }
+  const sessionName = `sched-${task.id.slice(0, 24)}-${Date.now()}`;
+  const snapshot = captureSessionSnapshot();
+  activeScheduleRuns.add(task.id);
 
-  const started = Date.now();
-  const runAt = new Date().toISOString();
-  updateScheduleRun(storeRoot, task.id, {
-    lastRunAt: runAt,
-    lastRunStatus: 'running',
-    lastRunSummary: 'Running…',
-  });
-  emit('agent:schedule-run', { taskId: task.id, name: task.name, status: 'running' });
-  pushState();
+  const ctx = beginScheduleRunRecord(task, storeRoot, sessionName);
+  liveScheduleRunSessions.set(ctx.runId, { taskId: task.id, sessionName });
 
   try {
-    emit('agent:scheduled-run', { name: task.name, taskId: task.id });
-    await sendMessage(`[Scheduled: ${task.name}] ${task.prompt}`);
-    const summary = extractLastAssistantSummary(boot.agent);
-    updateScheduleRun(storeRoot, task.id, {
-      lastRunAt: runAt,
-      lastRunStatus: 'success',
-      lastRunSummary: summary,
-      lastRunDurationMs: Date.now() - started,
-    });
-  } catch (e: unknown) {
-    const message = e instanceof Error ? e.message : String(e);
-    updateScheduleRun(storeRoot, task.id, {
-      lastRunAt: runAt,
-      lastRunStatus: 'error',
-      lastRunSummary: message.slice(0, 500),
-      lastRunDurationMs: Date.now() - started,
-    });
-    if (options?.manual) throw e;
+    await executeScheduleAgentTurn(task, storeRoot, { ...ctx, sessionName }, snapshot);
+  } catch {
+    // Cron runs record errors in history; no rethrow.
   } finally {
-    emit('agent:schedule-run-end', { taskId: task.id });
-    pushState();
+    activeScheduleRuns.delete(task.id);
   }
 }
 
@@ -528,8 +699,105 @@ export async function runScheduleById(taskId: string): Promise<DesktopAgentState
   const found = findScheduleById(taskId);
   if (!found) throw new Error('Schedule not found');
 
-  await executeScheduledTask(found.task, found.storeRoot, { manual: true });
+  if (activeScheduleRuns.has(taskId)) {
+    throw new Error('This schedule is already running');
+  }
+
+  if (processing) {
+    throw new Error('Agent is busy — wait for the current task to finish');
+  }
+
+  const ready = await ensureScheduleWorkspace(found.task, { promptIfMissing: true });
+  if (!ready) {
+    throw new Error('A workspace folder is required to run this schedule');
+  }
+
+  const sessionName = `sched-${found.task.id.slice(0, 24)}-${Date.now()}`;
+  const snapshot = captureSessionSnapshot();
+  activeScheduleRuns.add(taskId);
+
+  const ctx = beginScheduleRunRecord(found.task, found.storeRoot, sessionName);
+  liveScheduleRunSessions.set(ctx.runId, { taskId: found.task.id, sessionName });
+
+  void executeScheduleAgentTurn(
+    found.task,
+    found.storeRoot,
+    { ...ctx, sessionName },
+    snapshot
+  )
+    .catch(() => {
+      // Errors are persisted on the run record and emitted via agent:error.
+    })
+    .finally(() => {
+      activeScheduleRuns.delete(taskId);
+    });
+
   return { ...buildAgentState(boot.agent), processing };
+}
+
+export function getScheduleRuns(scheduleId: string): ScheduleRun[] {
+  const found = findScheduleById(scheduleId);
+  if (!found) return [];
+  return listScheduleRuns(found.storeRoot, scheduleId);
+}
+
+function scheduleRunWorkspace(task: ScheduledTask, sessionName?: string): string {
+  const mode = task.agentMode === 'build' ? 'build' : 'cowork';
+  if (sessionName) {
+    return task.workDir
+      ? path.resolve(task.workDir)
+      : mode === 'build'
+        ? getCodeWorkspaceFolder() ?? getDesktopAppRoot()
+        : getCoworkWorkspaceFolder() ?? getDesktopAppRoot();
+  }
+  return task.workDir ? path.resolve(task.workDir) : getDesktopAppRoot();
+}
+
+export async function viewScheduleRunById(runId: string): Promise<DesktopAgentState> {
+  if (!config || !boot) throw new Error('Agent not initialized');
+
+  const found = findScheduleRunById(runId);
+  if (!found) throw new Error('Schedule run not found');
+
+  viewingScheduleRun = {
+    runId: found.run.id,
+    scheduleId: found.task.id,
+    scheduleName: found.task.name,
+    startedAt: found.run.startedAt,
+  };
+
+  const mode = found.task.agentMode === 'build' ? 'build' : 'cowork';
+  const live = liveScheduleRunSessions.get(runId);
+  const sessionName = found.run.sessionName ?? live?.sessionName;
+
+  if (found.run.status === 'running' && live && sessionName) {
+    if (config.sessionName !== sessionName && activeScheduleRuns.has(found.task.id)) {
+      await waitForScheduleSession(sessionName, 30_000);
+    }
+    if (config.sessionName === sessionName && boot) {
+      pushState();
+      return { ...buildAgentState(boot.agent), processing };
+    }
+  }
+
+  const workspace = scheduleRunWorkspace(found.task, found.run.sessionName);
+
+  if (found.run.sessionName) {
+    await initAgent(workspace, found.run.sessionName, mode, {
+      coworkProjectId: found.task.coworkProjectId,
+      connectedDirs: [],
+    });
+  } else {
+    await setAgentMode(mode);
+  }
+
+  pushState();
+  return { ...buildAgentState(boot.agent), processing };
+}
+
+export function clearViewingScheduleRun(): void {
+  viewingScheduleRun = null;
+  pushState();
 }
 
 export async function initAgent(
@@ -967,7 +1235,10 @@ export async function saveScheduledTask(input: ScheduleInput): Promise<DesktopAg
 
 export async function removeScheduledTask(taskId: string): Promise<DesktopAgentState> {
   if (!config || !boot) throw new Error('Agent not initialized');
-  deleteSchedule(config.projectRoot, taskId);
+  const found = findScheduleById(taskId);
+  if (found) {
+    deleteSchedule(found.storeRoot, taskId);
+  }
   startScheduleRunner(config.projectRoot, runScheduledTask);
   pushState();
   return { ...buildAgentState(boot.agent), processing };
@@ -1030,15 +1301,15 @@ export function listSlashCommands(): SlashCommandInfo[] {
   }));
 }
 
-export async function sendMessage(text: string): Promise<void> {
-  if (!boot || !config || processing) return;
+export async function sendMessage(text: string): Promise<boolean> {
+  if (!boot || !config || processing) return false;
   const trimmed = text.trim();
-  if (!trimmed) return;
+  if (!trimmed) return false;
 
   const mode = config.agentMode ?? 'build';
   if (!hasWorkspaceFolder(mode)) {
     emit('agent:folder-required', { mode });
-    return;
+    return false;
   }
 
   processing = true;
@@ -1076,7 +1347,7 @@ export async function sendMessage(text: string): Promise<void> {
       pushState();
       emit('agent:turn-end', {});
     }
-    return;
+    return true;
   }
 
   const agent = boot.agent;
@@ -1174,6 +1445,7 @@ export async function sendMessage(text: string): Promise<void> {
 
     const duration = ((Date.now() - startTime) / 1000).toFixed(1);
     emit('agent:turn-complete', { duration });
+    return true;
   } catch (e: unknown) {
     const message = e instanceof Error ? e.message : String(e);
     if (!isRunAborted(signal) && message !== 'Interrupted') {
@@ -1181,6 +1453,7 @@ export async function sendMessage(text: string): Promise<void> {
     } else {
       emit('agent:interrupted', {});
     }
+    return false;
   } finally {
     delete (agent as any).onToolStart;
     delete (agent as any).onToolEnd;

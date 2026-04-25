@@ -25,6 +25,9 @@ import {
   saveScheduledTask,
   removeScheduledTask,
   runScheduleById,
+  getScheduleRuns,
+  viewScheduleRunById,
+  clearViewingScheduleRun,
 } from './agentHost.js';
 import type { CoworkProject } from '@agentbuild/core/types/cowork.js';
 import type { PermissionMode } from '@agentbuild/core/types/agent.js';
@@ -123,6 +126,19 @@ export function registerIpcHandlers(): void {
 
   ipcMain.handle('agent:run-schedule', async (_e, id: string) => {
     return runScheduleById(id);
+  });
+
+  ipcMain.handle('agent:get-schedule-runs', (_e, scheduleId: string) => {
+    return getScheduleRuns(scheduleId);
+  });
+
+  ipcMain.handle('agent:view-schedule-run', async (_e, runId: string) => {
+    return viewScheduleRunById(runId);
+  });
+
+  ipcMain.handle('agent:clear-viewing-schedule-run', () => {
+    clearViewingScheduleRun();
+    return getCurrentState();
   });
 
   ipcMain.handle('dialog:pick-connected-folders', async () => {

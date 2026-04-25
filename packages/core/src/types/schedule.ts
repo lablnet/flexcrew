@@ -35,3 +35,19 @@ export interface ScheduledTask {
   lastRunSummary?: string;
   lastRunDurationMs?: number;
 }
+
+/** A single execution of a scheduled task. */
+export interface ScheduleRun {
+  id: string;
+  scheduleId: string;
+  startedAt: string;
+  finishedAt?: string;
+  status: 'success' | 'error' | 'running' | 'skipped';
+  /** User/agent prompt sent for this run. */
+  prompt: string;
+  output?: string;
+  error?: string;
+  durationMs?: number;
+  /** Cowork session where this run was recorded. */
+  sessionName?: string;
+}

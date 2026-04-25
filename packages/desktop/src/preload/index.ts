@@ -70,6 +70,12 @@ const agentApi = {
     ipcRenderer.invoke('agent:delete-schedule', id),
   runSchedule: (id: string): Promise<DesktopAgentState> =>
     ipcRenderer.invoke('agent:run-schedule', id),
+  getScheduleRuns: (scheduleId: string): Promise<import('@agentbuild/core/types/schedule.js').ScheduleRun[]> =>
+    ipcRenderer.invoke('agent:get-schedule-runs', scheduleId),
+  viewScheduleRun: (runId: string): Promise<DesktopAgentState> =>
+    ipcRenderer.invoke('agent:view-schedule-run', runId),
+  clearViewingScheduleRun: (): Promise<DesktopAgentState | null> =>
+    ipcRenderer.invoke('agent:clear-viewing-schedule-run'),
   pickConnectedFolders: (): Promise<string[]> =>
     ipcRenderer.invoke('dialog:pick-connected-folders'),
   pickCoworkFolder: (): Promise<DesktopAgentState | null> =>
@@ -138,6 +144,16 @@ const agentApi = {
     const sub = (_: unknown, data: { message: string }) => cb(data);
     ipcRenderer.on('agent:error', sub);
     return () => ipcRenderer.removeListener('agent:error', sub);
+  },
+  onScheduleRun: (cb: (data: { taskId: string; runId: string; name: string; status: string }) => void) => {
+    const sub = (_: unknown, data: { taskId: string; runId: string; name: string; status: string }) => cb(data);
+    ipcRenderer.on('agent:schedule-run', sub);
+    return () => ipcRenderer.removeListener('agent:schedule-run', sub);
+  },
+  onScheduleRunEnd: (cb: (data: { taskId: string; runId: string }) => void) => {
+    const sub = (_: unknown, data: { taskId: string; runId: string }) => cb(data);
+    ipcRenderer.on('agent:schedule-run-end', sub);
+    return () => ipcRenderer.removeListener('agent:schedule-run-end', sub);
   },
 };
 

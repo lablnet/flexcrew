@@ -232,6 +232,26 @@ export function useDesktopAgent() {
     }
   }, []);
 
+  const getScheduleRuns = useCallback(async (scheduleId: string) => {
+    return window.agentApi.getScheduleRuns(scheduleId);
+  }, []);
+
+  const viewScheduleRun = useCallback(async (runId: string) => {
+    setError(null);
+    const s = await window.agentApi.viewScheduleRun(runId);
+    setState(s);
+    if (!s.processing) {
+      setStreamText('');
+      setLiveMessages([]);
+    }
+    return s;
+  }, []);
+
+  const clearViewingScheduleRun = useCallback(async () => {
+    const s = await window.agentApi.clearViewingScheduleRun();
+    if (s) setState(s);
+  }, []);
+
   useEffect(() => {
     void init(undefined, 'cowork');
 
@@ -311,6 +331,9 @@ export function useDesktopAgent() {
     saveSchedule,
     deleteSchedule,
     runSchedule,
+    getScheduleRuns,
+    viewScheduleRun,
+    clearViewingScheduleRun,
     refreshSessions,
   };
 }

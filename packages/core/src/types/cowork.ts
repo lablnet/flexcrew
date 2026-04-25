@@ -8,6 +8,8 @@ export interface CoworkProject {
   id: string;
   name: string;
   instructions?: string;
+  /** Extra folders the agent may read (absolute paths); persisted per project. */
+  connectedDirs?: string[];
   createdAt: string;
 }
 

@@ -72,6 +72,8 @@ export function App() {
             model={state.model}
             contextUsage={state.contextUsage}
             agentMode={state.agentMode}
+            projectRoot={state.projectRoot}
+            connectedDirs={state.connectedDirs}
             coworkProjectName={
               state.coworkProjects.find((p) => p.id === state.coworkProjectId)?.name
             }

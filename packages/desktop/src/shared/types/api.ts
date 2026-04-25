@@ -24,7 +24,7 @@ export interface AgentApi {
   selectCoworkProject: (id: string) => Promise<DesktopAgentState>;
   createCoworkProject: (name?: string) => Promise<DesktopAgentState>;
   pickConnectedFolders: () => Promise<string[]>;
-  pickProject: () => Promise<string | null>;
+  pickProject: () => Promise<DesktopAgentState | null>;
   onState: (cb: (state: DesktopAgentState) => void) => () => void;
   onTurnStart: (cb: () => void) => () => void;
   onTurnEnd: (cb: () => void) => () => void;

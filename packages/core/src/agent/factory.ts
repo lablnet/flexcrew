@@ -3,6 +3,7 @@ import { Workspace } from '../workspace/Workspace.js';
 import { AgentConfig } from '../types/core.js';
 import { AgentRole } from '../types/agent.js';
 import { BaseAgent } from './BaseAgent.js';
+import { ChatAgent } from './ChatAgent.js';
 import { CodingAgent } from './CodingAgent.js';
 import { CoworkAgent } from './CoworkAgent.js';
 import { applyRolePolicy, inferRoleFromMode } from './roles.js';
@@ -32,6 +33,7 @@ export function createAgent(
   const merged = applyRolePolicy(role, { ...base, role });
 
   if (role === 'cowork') return new CoworkAgent(merged, workspace, extraTools);
+  if (role === 'chat') return new ChatAgent(merged, workspace, extraTools);
   if (role === 'coding') return new CodingAgent(merged, workspace, extraTools);
   return new BaseAgent(merged, workspace, extraTools);
 }

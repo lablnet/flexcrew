@@ -21,7 +21,7 @@ function typeLabel(type: string): string {
     case 'file_write': return 'Create / overwrite file';
     case 'file_edit': return 'Edit file';
     case 'file_delete': return 'Delete file';
-    case 'dir_create': return 'Create directory';
+    case 'dir_create': return 'Folder access';
     case 'path_move': return 'Move path';
     default: return 'Action';
   }

@@ -5,6 +5,7 @@ import { AgentConfig } from '../types/core.js';
 import { AgentMode, AgentRole } from '../types/agent.js';
 import { RolePolicy } from '../types/role.js';
 import {
+  getChatRolePrompt,
   getCodingRolePrompt,
   getCoworkRolePrompt,
   getResearchRolePrompt,
@@ -29,6 +30,15 @@ const COWORK_DISALLOWED = [
   ...CODE_EDIT_TOOLS,
   ...CODE_INTEL_WRITE,
   'run_tests', 'typecheck', 'lint', 'run_project_script',
+];
+
+const CHAT_ALLOWED = [
+  'web_search', 'read_url', 'read_file', 'text_search', 'filename_search',
+  'symbol_search', 'glob_find', 'list_files', 'project_tree', 'file_info',
+  'read_env_example', 'read_project_memory', 'list_mcp_servers', 'system_info',
+  'detect_project_type', 'list_project_scripts', 'parse_diagnostics',
+  'git_status', 'git_diff', 'git_diff_staged', 'git_log', 'git_show', 'git_blame',
+  'ask_multiple_choice',
 ];
 
 const RESEARCH_ALLOWED = [
@@ -59,6 +69,23 @@ export const ROLE_POLICIES: Record<AgentRole, RolePolicy> = {
     role: 'coding',
     appendSystemPrompt: getCodingRolePrompt(),
     disallowedTools: ['delegate_to_coding'],
+  },
+  chat: {
+    role: 'chat',
+    appendSystemPrompt: getChatRolePrompt(),
+    allowedTools: CHAT_ALLOWED,
+    disallowedTools: [
+      ...GIT_TOOLS.filter((t) => !CHAT_ALLOWED.includes(t)),
+      ...CODE_EDIT_TOOLS,
+      ...CODE_INTEL_WRITE,
+      'run_shell', 'sandboxed_run', 'run_tests', 'typecheck', 'lint',
+      'run_project_script', 'spawn_subagent', 'delegate_to_coding', 'delegate_to_cowork',
+      'write_project_memory', 'organize_folder', 'export_deliverable',
+      'create_spreadsheet', 'create_document', 'create_presentation',
+      'http_request', 'open_url', 'copy_to_clipboard', 'desktop_notify',
+      'mcp_call', 'plan_task',
+    ],
+    maxToolCalls: 15,
   },
   cowork: {
     role: 'cowork',
@@ -94,7 +121,9 @@ export const ROLE_POLICIES: Record<AgentRole, RolePolicy> = {
  * @author Muhammad Umer Farooq<umer@lablnet.com>
  */
 export function inferRoleFromMode(mode: AgentMode): AgentRole {
-  return mode === 'cowork' ? 'cowork' : 'coding';
+  if (mode === 'cowork') return 'cowork';
+  if (mode === 'chat') return 'chat';
+  return 'coding';
 }
 
 /**

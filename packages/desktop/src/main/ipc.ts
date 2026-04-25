@@ -16,6 +16,7 @@ import {
   selectCoworkProject,
   createCoworkProject,
   pickProjectRoot,
+  setCoworkWorkspace,
 } from './agentHost.js';
 import type { AgentMode } from '@agentbuild/core/types/agent.js';
 
@@ -68,6 +69,10 @@ export function registerIpcHandlers(): void {
     return addConnectedFolders(folders);
   });
 
+  ipcMain.handle('agent:set-cowork-workspace', async (_e, folder: string) => {
+    return setCoworkWorkspace(folder);
+  });
+
   ipcMain.handle('agent:select-cowork-project', async (_e, id: string) => {
     return selectCoworkProject(id);
   });
@@ -78,11 +83,20 @@ export function registerIpcHandlers(): void {
 
   ipcMain.handle('dialog:pick-connected-folders', async () => {
     const result = await dialog.showOpenDialog({
-      properties: ['openDirectory', 'multiSelections'],
-      title: 'Select connected folders for Cowork',
+      properties: ['openDirectory'],
+      title: 'Select Cowork workspace folder',
     });
     if (result.canceled || result.filePaths.length === 0) return [];
     return result.filePaths;
+  });
+
+  ipcMain.handle('dialog:pick-cowork-folder', async () => {
+    const result = await dialog.showOpenDialog({
+      properties: ['openDirectory'],
+      title: 'Select Cowork workspace folder',
+    });
+    if (result.canceled || result.filePaths.length === 0) return null;
+    return setCoworkWorkspace(result.filePaths[0]!);
   });
 
   ipcMain.handle('dialog:pick-project', async () => {

@@ -12,8 +12,14 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout code
+      - name: Checkout agentbuild
         uses: actions/checkout@v4
+
+      - name: Checkout @lablnet/ui (workspace sibling)
+        run: |
+          if [ ! -d "../ui" ]; then
+            git clone --depth 1 --branch v1.0.1 https://github.com/lablnet/ui.git ../ui
+          fi
 
       - name: Install pnpm
         uses: pnpm/action-setup@v4
@@ -29,7 +35,7 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
-      - name: Typecheck
+      - name: Build (typecheck)
         run: pnpm build
 
       - name: Run unit tests

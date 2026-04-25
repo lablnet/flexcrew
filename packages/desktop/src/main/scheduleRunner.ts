@@ -35,6 +35,7 @@ export function startScheduleRunner(projectRoot: string, runTask: TaskRunner): v
   const tasks = listSchedules(projectRoot).filter((t) => t.enabled);
 
   for (const task of tasks) {
+    if (!task.cron || task.frequency === 'manual') continue;
     if (!cron.validate(task.cron)) continue;
     const job = cron.schedule(task.cron, () => {
       void runTask(task);

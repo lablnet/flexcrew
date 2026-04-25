@@ -81,7 +81,7 @@ app.whenReady().then(() => {
 
   const logoPath = join(__dirname, '../../../../assets/logo/logo.png');
   
-  if (process.platform === 'darwin') {
+  if (process.platform === 'darwin' && app.dock) {
     app.dock.setIcon(nativeImage.createFromPath(logoPath));
   }
 

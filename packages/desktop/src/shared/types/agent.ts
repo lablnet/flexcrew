@@ -1,8 +1,10 @@
 import type { ContextUsage } from '@agentbuild/core/types/core.js';
-import type { AgentMode } from '@agentbuild/core/types/agent.js';
+import type { AgentMode, PermissionMode } from '@agentbuild/core/types/agent.js';
 import type { SubagentEntry } from '@agentbuild/core/types/subagent.js';
 import type { CoworkProject } from '@agentbuild/core/types/cowork.js';
+import type { ScheduledTask } from '@agentbuild/core/types/schedule.js';
 import type { ChatMessage, DeliverableFile } from './chat.js';
+import type { ContextFile, WorkspaceFile } from './workspace.js';
 
 export interface DesktopAgentState {
   projectRoot: string;
@@ -21,4 +23,8 @@ export interface DesktopAgentState {
   /** Persisted Cowork workspace folder (global desktop preference). */
   coworkWorkspaceFolder: string | null;
   deliverables: DeliverableFile[];
+  schedules: ScheduledTask[];
+  permissionMode: PermissionMode;
+  workspaceFiles: WorkspaceFile[];
+  contextFiles: ContextFile[];
 }

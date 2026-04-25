@@ -20,11 +20,32 @@ function schedulesPath(projectRoot: string): string {
  * @since 0.1.0
  * @author Muhammad Umer Farooq<umer@lablnet.com>
  */
+function normalizeTask(raw: Partial<ScheduledTask>): ScheduledTask {
+  const now = new Date().toISOString();
+  return {
+    id: raw.id ?? `sched-${Date.now()}`,
+    name: raw.name ?? 'Untitled',
+    description: raw.description,
+    prompt: raw.prompt ?? '',
+    frequency: raw.frequency ?? (raw.cron ? 'custom' : 'manual'),
+    cron: raw.cron ?? '',
+    agentMode: raw.agentMode ?? 'cowork',
+    enabled: raw.enabled ?? Boolean(raw.cron),
+    createdAt: raw.createdAt ?? now,
+    updatedAt: raw.updatedAt,
+    coworkProjectId: raw.coworkProjectId,
+    workDir: raw.workDir,
+    permissionMode: raw.permissionMode,
+    createdWith: raw.createdWith,
+  };
+}
+
 export function listSchedules(projectRoot: string): ScheduledTask[] {
   const file = schedulesPath(projectRoot);
   if (!fs.existsSync(file)) return [];
   try {
-    return JSON.parse(fs.readFileSync(file, 'utf-8'));
+    const raw = JSON.parse(fs.readFileSync(file, 'utf-8')) as Partial<ScheduledTask>[];
+    return raw.map(normalizeTask);
   } catch {
     return [];
   }

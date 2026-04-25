@@ -8,7 +8,7 @@ const MARKUP_TAG = /\[\/?(?:bold|cyan|red|green|yellow|magenta|blue|dim|inverse|
 function stripMarkup(text: string): string {
   return text.replace(MARKUP_TAG, '');
 }
-import type { ChatMessage, DesktopCommandUiHooks } from '../shared/types/index.js';
+import type { DesktopCommandUiHooks } from '../shared/types/index.js';
 
 export type { DesktopCommandUiHooks } from '../shared/types/index.js';
 

@@ -19,6 +19,7 @@ import type { CoworkProject } from '@agentbuild/core/types/cowork.js';
 import { projectIdFromCoworkSession } from '@agentbuild/core/types/cowork.js';
 import { cn } from '@lablnet/ui';
 import type { DeliverableFile } from '../../../shared/types.js';
+import type { CoworkNavView } from '../../../shared/types/workspace.js';
 
 interface SessionSidebarProps {
   sessions: SessionMeta[];
@@ -32,9 +33,11 @@ interface SessionSidebarProps {
   onTabChange: (tab: 'chat' | 'cowork' | 'code') => void;
   onSelect: (name: string) => void;
   onNew: () => void;
-  onPickProject: () => void;
+  onNavigateCowork: (view: CoworkNavView) => void;
+  coworkNavView: CoworkNavView;
   onSelectCoworkProject: (id: string) => void;
   onCreateCoworkProject: () => void;
+  schedulesCount?: number;
 }
 
 function formatRelativeTime(iso: string): string {
@@ -73,15 +76,19 @@ export function SessionSidebar({
   onTabChange,
   onSelect,
   onNew,
-  onPickProject,
+  onNavigateCowork,
+  coworkNavView,
   onSelectCoworkProject,
   onCreateCoworkProject,
+  schedulesCount = 0,
 }: SessionSidebarProps) {
   const projectName = projectRoot.split('/').filter(Boolean).pop() || projectRoot;
-
-  // Reference variables to satisfy TypeScript unused variables checks
-  const _unused = { agentMode, coworkProjectId, onSelectCoworkProject, onCreateCoworkProject, projectName, coworkProjects };
-  void _unused;
+  void agentMode;
+  void coworkProjectId;
+  void onSelectCoworkProject;
+  void onCreateCoworkProject;
+  void projectName;
+  void coworkProjects;
 
   return (
     <aside className="w-64 bg-[#141416] border-r border-white/[0.06] flex flex-col h-full overflow-hidden shrink-0 select-none text-[#d1d1d6]">
@@ -166,9 +173,15 @@ export function SessionSidebar({
 
       {/* Quick Navigation Panel */}
       <div className="px-3 py-1 space-y-0.5">
-        <button 
-          onClick={onPickProject}
-          className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-xs font-medium hover:bg-white/[0.04] hover:text-white transition text-[#d1d1d6] bg-transparent border-0 cursor-pointer"
+        <button
+          type="button"
+          onClick={() => onNavigateCowork('projects')}
+          className={cn(
+            'flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-xs font-medium transition border-0 cursor-pointer',
+            coworkNavView === 'projects'
+              ? 'bg-white/[0.08] text-white'
+              : 'text-[#d1d1d6] hover:bg-white/[0.04] hover:text-white bg-transparent'
+          )}
         >
           <Folder className="h-4 w-4 text-muted-foreground" />
           <span className="flex-1 truncate">Projects</span>
@@ -186,11 +199,23 @@ export function SessionSidebar({
           )}
         </button>
 
-        <button 
-          className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-xs font-medium hover:bg-white/[0.04] hover:text-white transition text-[#d1d1d6] bg-transparent border-0 cursor-pointer"
+        <button
+          type="button"
+          onClick={() => onNavigateCowork('schedule')}
+          className={cn(
+            'flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-xs font-medium transition border-0 cursor-pointer',
+            coworkNavView === 'schedule'
+              ? 'bg-white/[0.08] text-white'
+              : 'text-[#d1d1d6] hover:bg-white/[0.04] hover:text-white bg-transparent'
+          )}
         >
           <Clock className="h-4 w-4 text-muted-foreground" />
           <span className="flex-1">Scheduled</span>
+          {schedulesCount > 0 && (
+            <span className="bg-white/[0.08] text-muted-foreground text-[10px] px-1.5 py-0.5 rounded-full font-bold">
+              {schedulesCount}
+            </span>
+          )}
         </button>
 
         <button 

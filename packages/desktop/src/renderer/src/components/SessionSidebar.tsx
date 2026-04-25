@@ -17,9 +17,11 @@ import {
 import type { SessionMeta } from '@agentbuild/core/types/session.js';
 import type { CoworkProject } from '@agentbuild/core/types/cowork.js';
 import { projectIdFromCoworkSession } from '@agentbuild/core/types/cowork.js';
+import { filterSessionsForTab } from '@agentbuild/core/utils/sessionNames.js';
+import { useMemo } from 'react';
 import { cn } from '@lablnet/ui';
 import type { DeliverableFile } from '../../../shared/types.js';
-import type { CoworkNavView } from '../../../shared/types/workspace.js';
+import type { MainView } from '../../../shared/types/workspace.js';
 
 interface SessionSidebarProps {
   sessions: SessionMeta[];
@@ -33,8 +35,8 @@ interface SessionSidebarProps {
   onTabChange: (tab: 'chat' | 'cowork' | 'code') => void;
   onSelect: (name: string) => void;
   onNew: () => void;
-  onNavigateCowork: (view: CoworkNavView) => void;
-  coworkNavView: CoworkNavView;
+  onNavigatePage: (view: 'projects' | 'schedule') => void;
+  mainView: MainView;
   onSelectCoworkProject: (id: string) => void;
   onCreateCoworkProject: () => void;
   schedulesCount?: number;
@@ -76,8 +78,8 @@ export function SessionSidebar({
   onTabChange,
   onSelect,
   onNew,
-  onNavigateCowork,
-  coworkNavView,
+  onNavigatePage,
+  mainView,
   onSelectCoworkProject,
   onCreateCoworkProject,
   schedulesCount = 0,
@@ -89,6 +91,11 @@ export function SessionSidebar({
   void onCreateCoworkProject;
   void projectName;
   void coworkProjects;
+
+  const visibleSessions = useMemo(
+    () => filterSessionsForTab(activeTab, sessions),
+    [activeTab, sessions]
+  );
 
   return (
     <aside className="w-64 bg-[#141416] border-r border-white/[0.06] flex flex-col h-full overflow-hidden shrink-0 select-none text-[#d1d1d6]">
@@ -175,10 +182,10 @@ export function SessionSidebar({
       <div className="px-3 py-1 space-y-0.5">
         <button
           type="button"
-          onClick={() => onNavigateCowork('projects')}
+          onClick={() => onNavigatePage('projects')}
           className={cn(
             'flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-xs font-medium transition border-0 cursor-pointer',
-            coworkNavView === 'projects'
+            mainView === 'projects'
               ? 'bg-white/[0.08] text-white'
               : 'text-[#d1d1d6] hover:bg-white/[0.04] hover:text-white bg-transparent'
           )}
@@ -201,10 +208,10 @@ export function SessionSidebar({
 
         <button
           type="button"
-          onClick={() => onNavigateCowork('schedule')}
+          onClick={() => onNavigatePage('schedule')}
           className={cn(
             'flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-xs font-medium transition border-0 cursor-pointer',
-            coworkNavView === 'schedule'
+            mainView === 'schedule'
               ? 'bg-white/[0.08] text-white'
               : 'text-[#d1d1d6] hover:bg-white/[0.04] hover:text-white bg-transparent'
           )}
@@ -242,10 +249,12 @@ export function SessionSidebar({
         </div>
 
         <ul className="space-y-0.5 p-0 m-0">
-          {sessions.length === 0 ? (
-            <p className="px-3 py-4 text-center text-xs text-muted-foreground/50">No saved sessions yet</p>
+          {visibleSessions.length === 0 ? (
+            <p className="px-3 py-4 text-center text-xs text-muted-foreground/50">
+              No {activeTab} sessions yet
+            </p>
           ) : (
-            sessions.map((session) => {
+            visibleSessions.map((session) => {
               const active = session.name === activeSession;
               return (
                 <li key={session.name} className="list-none">

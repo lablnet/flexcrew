@@ -1,13 +1,14 @@
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@lablnet/ui';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@lablnet/ui';
 import type { CoworkProject } from '@agentbuild/core/types/cowork.js';
 import type { ScheduledTask } from '@agentbuild/core/types/schedule.js';
 import type { PermissionMode } from '@agentbuild/core/types/agent.js';
 import type { ScheduleInput } from '../../../shared/types/workspace.js';
-import { SchedulePanel } from './SchedulePanel.js';
+import { CreateScheduleForm } from './CreateScheduleForm.js';
 
 interface ScheduleDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  schedule?: ScheduledTask | null;
   schedules: ScheduledTask[];
   projects: CoworkProject[];
   activeProjectId?: string;
@@ -24,17 +25,36 @@ interface ScheduleDialogProps {
 export function ScheduleDialog({
   open,
   onOpenChange,
-  ...panelProps
+  schedule,
+  onSave,
+  onCreateWithAgent,
+  ...formProps
 }: ScheduleDialogProps) {
+  const handleSave = (input: ScheduleInput) => {
+    onSave(input);
+    onOpenChange(false);
+  };
+
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-lg p-0 overflow-hidden bg-[#1a1a24] border-white/[0.08] text-white">
-        <DialogHeader className="px-4 pt-4 pb-0">
-          <DialogTitle>New schedule</DialogTitle>
+      <DialogContent className="max-w-md bg-[#1c1c22] border-white/[0.08] text-white max-h-[85vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>{schedule ? 'Edit schedule' : 'New schedule'}</DialogTitle>
+          <DialogDescription className="text-muted-foreground">
+            {schedule
+              ? 'Update when and what the agent should run automatically.'
+              : 'Configure when and what the agent should run automatically.'}
+          </DialogDescription>
         </DialogHeader>
-        <div className="max-h-[70vh] overflow-hidden">
-          <SchedulePanel {...panelProps} />
-        </div>
+        <CreateScheduleForm
+          {...formProps}
+          schedule={schedule}
+          onSave={handleSave}
+          onCreateWithAgent={() => {
+            onOpenChange(false);
+            onCreateWithAgent();
+          }}
+        />
       </DialogContent>
     </Dialog>
   );

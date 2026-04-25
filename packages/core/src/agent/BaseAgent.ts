@@ -99,7 +99,7 @@ export class BaseAgent implements AgentRuntime {
     this.llm = createChatModel(this.config);
     this.modelName = getModelDisplayName(this.llm);
     this.context = new ContextManager(this.config.contextWindow, this.config.model);
-    this.sessionStore = new SessionStore(this.config.projectRoot);
+    this.sessionStore = new SessionStore(this.config.sessionStoreRoot ?? this.config.projectRoot);
     this.editSnapshots = new EditSnapshotStore(this.config.projectRoot);
     this.checkpointer = new FileCheckpointSaver(this.config.projectRoot);
     this.budget = new BudgetTracker();

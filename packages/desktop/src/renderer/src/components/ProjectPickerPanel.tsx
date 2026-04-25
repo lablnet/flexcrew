@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import {
-  Search, Plus, Folder, Import, Sparkles, Pin, PinOff, Pencil, Trash2,
+  Search, Plus, Folder, Sparkles, Pin, PinOff, Pencil, Trash2,
   ArrowUpDown, MoreHorizontal,
 } from 'lucide-react';
 import {
@@ -16,7 +16,6 @@ interface ProjectPickerPanelProps {
   activeProjectId?: string;
   onSelect: (id: string) => void;
   onCreateScratch: (name: string, instructions: string) => void;
-  onImportFromChat: () => void;
   onUseExistingFolder: () => void;
   onUpdate: (project: CoworkProject) => void;
   onDelete: (id: string) => void;
@@ -31,7 +30,6 @@ export function ProjectPickerPanel({
   activeProjectId,
   onSelect,
   onCreateScratch,
-  onImportFromChat,
   onUseExistingFolder,
   onUpdate,
   onDelete,
@@ -93,17 +91,6 @@ export function ProjectPickerPanel({
           <div>
             <p className="text-xs font-medium m-0">Start from scratch</p>
             <p className="text-[10px] text-muted-foreground m-0 mt-0.5">New folder with instructions and files</p>
-          </div>
-        </button>
-        <button
-          type="button"
-          onClick={onImportFromChat}
-          className="flex w-full items-center gap-3 rounded-xl bg-white/[0.03] hover:bg-white/[0.06] border border-white/[0.06] p-3 text-left cursor-pointer transition"
-        >
-          <Import className="h-4 w-4 text-emerald-400 shrink-0" />
-          <div>
-            <p className="text-xs font-medium m-0">Import project</p>
-            <p className="text-[10px] text-muted-foreground m-0 mt-0.5">Bring a project from Chat to Cowork</p>
           </div>
         </button>
         <button

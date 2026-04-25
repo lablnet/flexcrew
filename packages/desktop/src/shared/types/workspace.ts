@@ -34,7 +34,10 @@ export interface ScheduleInput {
   enabled?: boolean;
 }
 
-/** Left-sidebar navigation within Cowork (main content area). */
+/** Main content area view (tabs + dedicated management pages). */
+export type MainView = 'chat' | 'cowork' | 'code' | 'projects' | 'schedule';
+
+/** @deprecated Use MainView */
 export type CoworkNavView = 'chat' | 'projects' | 'schedule';
 
 export type ProjectSort = 'updated' | 'name' | 'created';

@@ -57,6 +57,8 @@ export interface AgentConfig {
   supervisorEnabled?: boolean;
   /** Active Cowork project id (desktop). */
   coworkProjectId?: string;
+  /** Desktop: fixed root for session history (decoupled from workspace folder). */
+  sessionStoreRoot?: string;
 }
 
 export interface AttachedFile {

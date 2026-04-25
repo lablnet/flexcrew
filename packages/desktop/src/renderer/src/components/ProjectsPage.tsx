@@ -98,7 +98,7 @@ export function ProjectsPage({
           <div>
             <h1 className="text-xl font-semibold m-0 tracking-tight">Projects</h1>
             <p className="text-sm text-muted-foreground m-0 mt-1">
-              {projects.length} project{projects.length !== 1 ? 's' : ''} · organize your Cowork workspaces
+              {projects.length} project{projects.length !== 1 ? 's' : ''} · global Cowork projects (link optional folders)
             </p>
           </div>
           <Button variant="primary" size="sm" onClick={() => setCreateOpen(true)}>

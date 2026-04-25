@@ -84,6 +84,11 @@ const agentApi = {
     ipcRenderer.invoke('agent:remove-cowork-folder', folderPath),
   setCoworkPrimaryFolder: (folderPath: string): Promise<DesktopAgentState> =>
     ipcRenderer.invoke('agent:set-cowork-primary-folder', folderPath),
+  listFolderFiles: (
+    rootDir: string,
+    relativePath?: string
+  ): Promise<import('../shared/types/workspace.js').WorkspaceFile[]> =>
+    ipcRenderer.invoke('agent:list-folder-files', rootDir, relativePath),
   pickCodeFolder: (): Promise<DesktopAgentState | null> =>
     ipcRenderer.invoke('dialog:pick-code-folder'),
   pickProject: (): Promise<DesktopAgentState | null> =>

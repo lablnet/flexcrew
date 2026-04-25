@@ -8,6 +8,7 @@ import {
   PLAN_TASK_TOOL_DESCRIPTION,
   getPlanTaskPrompt,
 } from '../../prompts/tools/orchestration/planTask.js';
+import { setSessionTodos, todosFromPlanJson } from '../../services/taskTodoRegistry.js';
 
 const schema = z.object({
   goal: z.string().describe('The outcome to achieve'),
@@ -29,6 +30,8 @@ export class PlanTaskTool extends CoreTool<typeof schema> {
     if (!parent) return '[ERROR] No primary agent context.';
 
     const raw = await parent.agent.askSideQuestion(getPlanTaskPrompt(goal));
+    const todos = todosFromPlanJson(raw);
+    if (todos.length > 0) setSessionTodos(todos);
     return `[PLAN]\n${raw}`;
   }
 }

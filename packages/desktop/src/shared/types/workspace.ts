@@ -7,6 +7,8 @@ export interface WorkspaceFile {
   path: string;
   type: string;
   isDirectory: boolean;
+  /** Absolute root directory this entry belongs to (cowork multi-folder). */
+  rootDir?: string;
 }
 
 export interface ContextFile {

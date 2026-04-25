@@ -1,4 +1,6 @@
-import { Folder, Star, X } from 'lucide-react';
+import { useState } from 'react';
+import { ChevronRight, Folder, Star, X } from 'lucide-react';
+import { FolderFileTree } from './FolderFileTree.js';
 import { cn } from '@lablnet/ui';
 
 interface CoworkFolderListProps {
@@ -28,9 +30,19 @@ export function CoworkFolderList({
   onRemoveFolder,
   onSetPrimaryFolder,
 }: CoworkFolderListProps) {
+  const [expandedDirs, setExpandedDirs] = useState<Set<string>>(() => new Set());
   const all = primary
     ? [primary, ...connectedDirs.filter((d) => !isSameDir(d, primary))]
     : [];
+
+  const toggleDir = (dir: string) => {
+    setExpandedDirs((prev) => {
+      const next = new Set(prev);
+      if (next.has(dir)) next.delete(dir);
+      else next.add(dir);
+      return next;
+    });
+  };
 
   if (all.length === 0) {
     return (
@@ -57,50 +69,66 @@ export function CoworkFolderList({
     <div className="space-y-1.5">
       {all.map((dir) => {
         const isPrimary = isSameDir(dir, primary);
+        const isOpen = expandedDirs.has(dir);
         return (
           <div
             key={dir}
             className={cn(
-              'flex items-center gap-2 rounded-lg border bg-white/[0.03] border-white/[0.08]',
+              'rounded-lg border bg-white/[0.03] border-white/[0.08]',
               compact ? 'px-2 py-1.5' : 'p-2.5'
             )}
             title={dir}
           >
-            <div className="flex h-6 w-6 items-center justify-center rounded bg-[#6366f1]/15 text-[#a5b4fc] shrink-0">
-              <Folder className="h-3 w-3" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-xs font-medium m-0 text-white">{folderName(dir)}</p>
-              {!compact && (
-                <p className="text-[10px] text-muted-foreground m-0 mt-0.5 truncate">
-                  {isPrimary ? 'Primary workspace' : 'Connected folder'}
-                </p>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => toggleDir(dir)}
+                className="flex min-w-0 flex-1 items-center gap-2 text-left bg-transparent border-0 cursor-pointer p-0"
+              >
+                <ChevronRight
+                  className={cn(
+                    'h-3.5 w-3.5 shrink-0 text-muted-foreground transition',
+                    isOpen && 'rotate-90'
+                  )}
+                />
+                <div className="flex h-6 w-6 items-center justify-center rounded bg-[#6366f1]/15 text-[#a5b4fc] shrink-0">
+                  <Folder className="h-3 w-3" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-xs font-medium m-0 text-white">{folderName(dir)}</p>
+                  {!compact && (
+                    <p className="text-[10px] text-muted-foreground m-0 mt-0.5 truncate">
+                      {isPrimary ? 'Primary workspace' : 'Connected folder'}
+                    </p>
+                  )}
+                </div>
+              </button>
+              {!isPrimary && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onSetPrimaryFolder(dir);
+                  }}
+                  className="shrink-0 p-1 rounded-md hover:bg-white/[0.08] text-muted-foreground hover:text-[#a5b4fc] bg-transparent border-0 cursor-pointer"
+                  title="Set as primary"
+                >
+                  <Star className="h-3.5 w-3.5" />
+                </button>
               )}
-            </div>
-            {!isPrimary && (
               <button
                 type="button"
                 onClick={(e) => {
                   e.stopPropagation();
-                  onSetPrimaryFolder(dir);
+                  onRemoveFolder(dir);
                 }}
-                className="shrink-0 p-1 rounded-md hover:bg-white/[0.08] text-muted-foreground hover:text-[#a5b4fc] bg-transparent border-0 cursor-pointer"
-                title="Set as primary"
+                className="shrink-0 p-1 rounded-md hover:bg-red-500/10 text-muted-foreground hover:text-red-400 bg-transparent border-0 cursor-pointer"
+                title="Remove folder"
               >
-                <Star className="h-3.5 w-3.5" />
+                <X className="h-3.5 w-3.5" />
               </button>
-            )}
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                onRemoveFolder(dir);
-              }}
-              className="shrink-0 p-1 rounded-md hover:bg-red-500/10 text-muted-foreground hover:text-red-400 bg-transparent border-0 cursor-pointer"
-              title="Remove folder"
-            >
-              <X className="h-3.5 w-3.5" />
-            </button>
+            </div>
+            {isOpen && <FolderFileTree rootDir={dir} compact={compact} />}
           </div>
         );
       })}

@@ -34,27 +34,18 @@ import {
 import type { ChatMessage, DesktopAgentState, DeliverableFile, SlashCommandInfo } from '../shared/types.js';
 import { buildCommandContext } from './commandBridge.js';
 import {
-  listCoworkProjects,
-  saveCoworkProject,
-  deleteCoworkProject,
   listWorkspaceFiles,
+  listFolderContents,
   coworkSessionName,
   isCoworkSessionName,
   projectIdFromCoworkSession,
-  setLastCoworkProjectId,
-  getLastCoworkProjectId,
   buildCoworkProjectSystemPrompt,
 } from '@agentbuild/core/services/coworkProjectStore.js';
 import {
   getCoworkPermissionMode,
   setCoworkPermissionMode,
 } from '@agentbuild/core/services/coworkPrefsStore.js';
-import {
-  listSchedules,
-  saveSchedule,
-  deleteSchedule,
-  updateScheduleRun,
-} from '@agentbuild/core/services/scheduleStore.js';
+import { updateScheduleRun } from '@agentbuild/core/services/scheduleStore.js';
 import {
   listScheduleRuns,
   appendScheduleRun,
@@ -91,6 +82,20 @@ import {
 import { startScheduleRunner, stopScheduleRunner } from './scheduleRunner.js';
 import type { ScheduledTask } from '@agentbuild/core/types/schedule.js';
 import { getDesktopAppRoot } from './desktopPaths.js';
+import {
+  ensureDesktopGlobalDataMigrated,
+  listGlobalCoworkProjects,
+  saveGlobalCoworkProject,
+  deleteGlobalCoworkProject,
+  setGlobalLastCoworkProjectId,
+  getGlobalLastCoworkProjectId,
+  listGlobalSchedules,
+  saveGlobalSchedule,
+  deleteGlobalSchedule,
+  findGlobalScheduleById,
+  globalScheduleStoreRoot,
+} from './desktopGlobalStore.js';
+import { clearSessionTodos, getSessionTodos } from '@agentbuild/core/services/taskTodoRegistry.js';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -406,31 +411,76 @@ function listDeliverables(projectRoot: string): DeliverableFile[] {
     .map((e) => ({ name: e.name, path: path.join('outputs', e.name) }));
 }
 
-function workspaceFilesForMode(mode: AgentMode): DesktopAgentState['workspaceFiles'] {
-  const mapFiles = (root: string) =>
-    listWorkspaceFiles(root).map((f) => ({
-      name: f.name,
-      path: f.path,
-      type: f.type,
-      isDirectory: f.isDirectory,
-    }));
+function coworkWorkspaceRoots(): string[] {
+  const primary = getCoworkWorkspaceFolder();
+  if (!primary) return [];
+  const connected = getCoworkConnectedDirs().filter(
+    (d) => d.replace(/[/\\]+$/, '') !== primary.replace(/[/\\]+$/, '')
+  );
+  return [primary, ...connected];
+}
 
+function mapWorkspaceFiles(root: string): DesktopAgentState['workspaceFiles'] {
+  return listWorkspaceFiles(root).map((f) => ({
+    name: f.name,
+    path: f.path,
+    type: f.type,
+    isDirectory: f.isDirectory,
+    rootDir: root,
+  }));
+}
+
+function workspaceFilesForMode(mode: AgentMode): DesktopAgentState['workspaceFiles'] {
   if (mode === 'cowork') {
-    const folder = getCoworkWorkspaceFolder();
-    return folder ? mapFiles(folder) : [];
+    return coworkWorkspaceRoots().flatMap((root) => mapWorkspaceFiles(root));
   }
   if (mode === 'build') {
     const folder = getCodeWorkspaceFolder();
-    return folder ? mapFiles(folder) : [];
+    return folder ? mapWorkspaceFiles(folder) : [];
   }
   return [];
+}
+
+function workspaceContextFiles(mode: AgentMode): Array<{ name: string; path: string; type: string }> {
+  if (mode !== 'cowork') return [];
+  const out: Array<{ name: string; path: string; type: string }> = [];
+  for (const root of coworkWorkspaceRoots()) {
+    for (const f of listWorkspaceFiles(root, 25)) {
+      const abs = path.join(root, f.path);
+      out.push({
+        name: f.isDirectory ? `${folderName(root)}/${f.name}` : f.name,
+        path: abs,
+        type: f.isDirectory ? 'folder' : f.type,
+      });
+    }
+  }
+  return out;
+}
+
+function folderName(dirPath: string): string {
+  const parts = dirPath.split(/[/\\]/).filter(Boolean);
+  return parts[parts.length - 1] ?? dirPath;
+}
+
+function mergeContextFiles(
+  fromMessages: Array<{ name: string; path: string; type: string }>,
+  fromWorkspace: Array<{ name: string; path: string; type: string }>
+): Array<{ name: string; path: string; type: string }> {
+  const seen = new Set<string>();
+  const out: Array<{ name: string; path: string; type: string }> = [];
+  for (const item of [...fromMessages, ...fromWorkspace]) {
+    const key = item.path.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(item);
+  }
+  return out.slice(0, 50);
 }
 
 function buildAgentState(agent: AgentInstance): Omit<DesktopAgentState, 'processing'> {
   const messages = messagesFromAgent(agent);
   const workspaceDir = config!.projectRoot;
   const mode = config!.agentMode ?? 'build';
-  const coworkIndexRoot = getCoworkWorkspaceFolder() ?? getDesktopAppRoot();
   return {
     projectRoot: workspaceDir,
     sessionName: config!.sessionName || 'default',
@@ -441,16 +491,17 @@ function buildAgentState(agent: AgentInstance): Omit<DesktopAgentState, 'process
     contextUsage: getAgentContextUsage(agent),
     subagents: getAllSubagentEntries(),
     vmStatus: checkVmReadiness(),
-    coworkProjects: listCoworkProjects(coworkIndexRoot),
+    coworkProjects: listGlobalCoworkProjects(),
     coworkProjectId: config!.coworkProjectId,
     connectedDirs: mode === 'cowork' ? getCoworkConnectedDirs() : (config!.connectedDirs ?? []),
     coworkWorkspaceFolder: getCoworkWorkspaceFolder(),
     codeWorkspaceFolder: getCodeWorkspaceFolder(),
     deliverables: listDeliverables(workspaceDir),
-    schedules: listAllSchedules(),
+    schedules: listGlobalSchedules(),
     permissionMode: config!.permissionMode ?? getCoworkPermissionMode(),
     workspaceFiles: workspaceFilesForMode(mode),
-    contextFiles: extractContextFiles(messages),
+    contextFiles: mergeContextFiles(extractContextFiles(messages), workspaceContextFiles(mode)),
+    todos: getSessionTodos(),
     viewingScheduleRun,
   };
 }
@@ -471,42 +522,17 @@ async function shutdownBoot(): Promise<void> {
   }
 }
 
-function scheduleStoreRoots(): string[] {
-  const roots = new Set<string>([getDesktopAppRoot()]);
-  const cowork = getCoworkWorkspaceFolder();
-  const code = getCodeWorkspaceFolder();
-  if (cowork) roots.add(cowork);
-  if (code) roots.add(code);
-  if (config?.projectRoot) roots.add(path.resolve(config.projectRoot));
-  return [...roots];
-}
-
-function listAllSchedules(): ScheduledTask[] {
-  const byId = new Map<string, ScheduledTask>();
-  for (const root of scheduleStoreRoots()) {
-    for (const task of listSchedules(root)) {
-      byId.set(task.id, task);
-    }
-  }
-  return [...byId.values()].sort((a, b) =>
-    (b.updatedAt || b.createdAt).localeCompare(a.updatedAt || a.createdAt)
-  );
-}
-
 function findScheduleById(taskId: string): { task: ScheduledTask; storeRoot: string } | null {
-  for (const root of scheduleStoreRoots()) {
-    const task = listSchedules(root).find((t) => t.id === taskId);
-    if (task) return { task, storeRoot: root };
-  }
-  return null;
+  const task = findGlobalScheduleById(taskId);
+  if (!task) return null;
+  return { task, storeRoot: globalScheduleStoreRoot() };
 }
 
 function findScheduleRunById(runId: string): { run: ScheduleRun; storeRoot: string; task: ScheduledTask } | null {
-  for (const root of scheduleStoreRoots()) {
-    for (const task of listSchedules(root)) {
-      const run = findScheduleRun(root, task.id, runId);
-      if (run) return { run, storeRoot: root, task };
-    }
+  const storeRoot = globalScheduleStoreRoot();
+  for (const task of listGlobalSchedules()) {
+    const run = findScheduleRun(storeRoot, task.id, runId);
+    if (run) return { run, storeRoot, task };
   }
   return null;
 }
@@ -734,10 +760,7 @@ async function executeScheduledTask(
 }
 
 async function runScheduledTask(task: ScheduledTask): Promise<void> {
-  const storeRoot = task.workDir
-    ? path.resolve(task.workDir)
-    : config?.projectRoot ?? getDesktopAppRoot();
-  await executeScheduledTask(task, storeRoot);
+  await executeScheduledTask(task, globalScheduleStoreRoot());
 }
 
 export async function runScheduleById(taskId: string): Promise<DesktopAgentState> {
@@ -927,8 +950,9 @@ export async function initAgent(
     });
   });
 
+  ensureDesktopGlobalDataMigrated();
   boot = await bootstrapAgent(config);
-  startScheduleRunner(config.projectRoot, runScheduledTask);
+  startScheduleRunner(globalScheduleStoreRoot(), runScheduledTask);
   processing = false;
   pushState();
   return {
@@ -945,9 +969,8 @@ export function listSessions(): SessionMeta[] {
 }
 
 export async function switchSession(name: string): Promise<DesktopAgentState> {
-  const coworkIndexRoot = getCoworkWorkspaceFolder() ?? getDesktopAppRoot();
   const projectId = projectIdFromCoworkSession(name);
-  if (projectId && listCoworkProjects(coworkIndexRoot).some((p) => p.id === projectId)) {
+  if (projectId && listGlobalCoworkProjects().some((p) => p.id === projectId)) {
     return selectCoworkProject(projectId);
   }
   const mode = sessionModeForName(name);
@@ -968,6 +991,7 @@ export async function createSession(modeOverride?: AgentMode, name?: string): Pr
   }
 
   viewingScheduleRun = null;
+  clearSessionTodos();
 
   const mode = modeOverride ?? config.agentMode ?? 'cowork';
 
@@ -1163,8 +1187,8 @@ export async function setCodeWorkspace(folder: string): Promise<DesktopAgentStat
 export async function setAgentMode(mode: AgentMode): Promise<DesktopAgentState> {
   if (mode === 'cowork') {
     const coworkRoot = resolveCoworkRoot();
-    const lastProject = config?.coworkProjectId ?? getLastCoworkProjectId(coworkRoot);
-    if (lastProject && listCoworkProjects(coworkRoot).some((p) => p.id === lastProject)) {
+    const lastProject = config?.coworkProjectId ?? getGlobalLastCoworkProjectId();
+    if (lastProject && listGlobalCoworkProjects().some((p) => p.id === lastProject)) {
       return selectCoworkProject(lastProject);
     }
 
@@ -1216,12 +1240,11 @@ export async function addConnectedFolders(folders: string[]): Promise<DesktopAge
 }
 
 export async function selectCoworkProject(projectId: string): Promise<DesktopAgentState> {
-  const indexRoot = resolveCoworkRoot();
-  const project = listCoworkProjects(indexRoot).find((p) => p.id === projectId);
+  const project = listGlobalCoworkProjects().find((p) => p.id === projectId);
   if (!project) throw new Error(`Cowork project not found: ${projectId}`);
 
-  saveCoworkProject(indexRoot, { ...project, updatedAt: new Date().toISOString() });
-  setLastCoworkProjectId(indexRoot, projectId);
+  saveGlobalCoworkProject({ ...project, updatedAt: new Date().toISOString() });
+  setGlobalLastCoworkProjectId(projectId);
 
   const explicitWorkDir = project.workDir ? path.resolve(project.workDir) : null;
   const workspace = explicitWorkDir ?? getCoworkWorkspaceFolder();
@@ -1282,10 +1305,10 @@ export async function createCoworkProject(
   }
 ): Promise<DesktopAgentState> {
   if (!config) throw new Error('Agent not initialized');
-  const indexRoot = resolveCoworkRoot();
-  const workDir = options?.workDir ? path.resolve(options.workDir) : indexRoot;
+  const defaultWorkDir = getCoworkWorkspaceFolder() ?? getDesktopAppRoot();
+  const workDir = options?.workDir ? path.resolve(options.workDir) : defaultWorkDir;
 
-  if (workDir !== indexRoot) {
+  if (options?.workDir) {
     const allowed = await requestCoworkFolderPermission(workDir);
     if (!allowed) {
       return { ...buildAgentState(boot!.agent), processing };
@@ -1300,17 +1323,16 @@ export async function createCoworkProject(
     workDir,
     source: options?.source ?? 'scratch',
   });
-  saveCoworkProject(indexRoot, project);
+  saveGlobalCoworkProject(project);
   return selectCoworkProject(project.id);
 }
 
 export async function updateCoworkProject(project: CoworkProject): Promise<DesktopAgentState> {
   if (!config) throw new Error('Agent not initialized');
-  const root = resolveCoworkRoot();
-  const existing = listCoworkProjects(root).find((p) => p.id === project.id);
+  const existing = listGlobalCoworkProjects().find((p) => p.id === project.id);
   if (!existing) throw new Error(`Cowork project not found: ${project.id}`);
 
-  saveCoworkProject(root, {
+  saveGlobalCoworkProject({
     ...existing,
     ...project,
     updatedAt: new Date().toISOString(),
@@ -1325,11 +1347,11 @@ export async function updateCoworkProject(project: CoworkProject): Promise<Deskt
 
 export async function deleteCoworkProjectById(projectId: string): Promise<DesktopAgentState> {
   if (!config || !boot) throw new Error('Agent not initialized');
-  const root = resolveCoworkRoot();
-  deleteCoworkProject(root, projectId);
+  deleteGlobalCoworkProject(projectId);
 
   if (config.coworkProjectId === projectId) {
-    return initAgent(root, `cowork-${Date.now()}`, 'cowork', {
+    const workspace = resolveCoworkRoot();
+    return initAgent(workspace, `cowork-${Date.now()}`, 'cowork', {
       coworkProjectId: undefined,
       connectedDirs: [],
     });
@@ -1340,7 +1362,7 @@ export async function deleteCoworkProjectById(projectId: string): Promise<Deskto
 
 export async function importCoworkFromChat(sessionName?: string): Promise<DesktopAgentState> {
   if (!config) throw new Error('Agent not initialized');
-  const root = resolveCoworkRoot();
+  const workDir = getCoworkWorkspaceFolder() ?? getDesktopAppRoot();
   const chatSession = sessionName ?? lastChatSessionName ?? undefined;
 
   let summary = 'Imported from Chat session.';
@@ -1361,7 +1383,7 @@ export async function importCoworkFromChat(sessionName?: string): Promise<Deskto
     description: 'Imported from Chat',
     instructions: summary,
     source: 'import',
-    workDir: root,
+    workDir,
   });
 }
 
@@ -1375,11 +1397,14 @@ export async function setPermissionMode(mode: PermissionMode): Promise<DesktopAg
 
 export async function saveScheduledTask(input: ScheduleInput): Promise<DesktopAgentState> {
   if (!config || !boot) throw new Error('Agent not initialized');
-  const root = input.workDir ? path.resolve(input.workDir) : config.projectRoot;
+  const storeRoot = globalScheduleStoreRoot();
+  const runWorkDir = input.workDir
+    ? path.resolve(input.workDir)
+    : getCoworkWorkspaceFolder() ?? getCodeWorkspaceFolder() ?? getDesktopAppRoot();
   const now = new Date().toISOString();
   const cron = frequencyToCron(input.frequency, input.customCron);
   const enabled = input.enabled ?? (input.frequency !== 'manual' && cron.length > 0);
-  const existing = input.id ? listSchedules(root).find((t) => t.id === input.id) : undefined;
+  const existing = input.id ? findGlobalScheduleById(input.id) ?? undefined : undefined;
 
   const task: ScheduledTask = {
     id: input.id ?? `sched-${Date.now()}`,
@@ -1393,31 +1418,27 @@ export async function saveScheduledTask(input: ScheduleInput): Promise<DesktopAg
     createdAt: existing?.createdAt ?? now,
     updatedAt: now,
     coworkProjectId: input.coworkProjectId ?? config.coworkProjectId,
-    workDir: root,
+    workDir: runWorkDir,
     permissionMode: input.permissionMode ?? config.permissionMode,
     createdWith: input.createdWith ?? existing?.createdWith ?? 'manual',
   };
 
-  saveSchedule(root, task);
-  startScheduleRunner(config.projectRoot, runScheduledTask);
+  saveGlobalSchedule(task);
+  startScheduleRunner(storeRoot, runScheduledTask);
   pushState();
   return { ...buildAgentState(boot.agent), processing };
 }
 
 export async function removeScheduledTask(taskId: string): Promise<DesktopAgentState> {
   if (!config || !boot) throw new Error('Agent not initialized');
-  const found = findScheduleById(taskId);
-  if (found) {
-    deleteSchedule(found.storeRoot, taskId);
-  }
-  startScheduleRunner(config.projectRoot, runScheduledTask);
+  deleteGlobalSchedule(taskId);
+  startScheduleRunner(globalScheduleStoreRoot(), runScheduledTask);
   pushState();
   return { ...buildAgentState(boot.agent), processing };
 }
 
 export function getSchedules(): ScheduledTask[] {
-  if (!config) return [];
-  return listSchedules(config.projectRoot);
+  return listGlobalSchedules();
 }
 
 export function resolveApproval(id: string, choice: 'once' | 'always' | 'deny'): void {
@@ -1567,6 +1588,9 @@ export async function sendMessage(text: string): Promise<boolean> {
         });
       }
       emit('agent:tool-end', { name: toolName, output: content.slice(0, 500) });
+      if (toolName === 'plan_task' || toolName === 'update_todos') {
+        pushState();
+      }
     };
 
     const callbacks = [
@@ -1666,4 +1690,19 @@ export function getCurrentState(): DesktopAgentState | null {
     ...buildAgentState(boot.agent),
     processing,
   };
+}
+
+/** List files inside a cowork/code workspace folder (for sidebar browser). */
+export function listFolderFiles(
+  rootDir: string,
+  relativePath?: string
+): DesktopAgentState['workspaceFiles'] {
+  const root = path.resolve(rootDir);
+  return listFolderContents(root, relativePath ?? '').map((f) => ({
+    name: f.name,
+    path: f.path,
+    type: f.type,
+    isDirectory: f.isDirectory,
+    rootDir: root,
+  }));
 }

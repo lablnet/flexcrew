@@ -1,0 +1,125 @@
+import { Folder, Star, X } from 'lucide-react';
+import { cn } from '@lablnet/ui';
+
+interface CoworkFolderListProps {
+  primary: string | null;
+  connectedDirs: string[];
+  compact?: boolean;
+  onAddFolders: () => void;
+  onRemoveFolder: (path: string) => void;
+  onSetPrimaryFolder: (path: string) => void;
+}
+
+function folderName(dirPath: string): string {
+  const parts = dirPath.split(/[/\\]/).filter(Boolean);
+  return parts[parts.length - 1] ?? dirPath;
+}
+
+function isSameDir(a: string, b: string | null): boolean {
+  if (!b) return false;
+  return a.replace(/[/\\]+$/, '') === b.replace(/[/\\]+$/, '');
+}
+
+export function CoworkFolderList({
+  primary,
+  connectedDirs,
+  compact = false,
+  onAddFolders,
+  onRemoveFolder,
+  onSetPrimaryFolder,
+}: CoworkFolderListProps) {
+  const all = primary
+    ? [primary, ...connectedDirs.filter((d) => !isSameDir(d, primary))]
+    : [];
+
+  if (all.length === 0) {
+    return (
+      <div className={compact ? 'px-1' : ''}>
+        <p className="text-[11px] text-muted-foreground m-0 mb-2">No folders added yet.</p>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onAddFolders();
+          }}
+          className={cn(
+            'w-full rounded-lg border border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.06] font-medium text-[#a5b4fc] cursor-pointer transition border-solid',
+            compact ? 'py-2 text-xs' : 'py-2 text-[11px]'
+          )}
+        >
+          Add folders
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-1.5">
+      {all.map((dir) => {
+        const isPrimary = isSameDir(dir, primary);
+        return (
+          <div
+            key={dir}
+            className={cn(
+              'flex items-center gap-2 rounded-lg border bg-white/[0.03] border-white/[0.08]',
+              compact ? 'px-2 py-1.5' : 'p-2.5'
+            )}
+            title={dir}
+          >
+            <div className="flex h-6 w-6 items-center justify-center rounded bg-[#6366f1]/15 text-[#a5b4fc] shrink-0">
+              <Folder className="h-3 w-3" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-xs font-medium m-0 text-white">{folderName(dir)}</p>
+              {!compact && (
+                <p className="text-[10px] text-muted-foreground m-0 mt-0.5 truncate">
+                  {isPrimary ? 'Primary workspace' : 'Connected folder'}
+                </p>
+              )}
+            </div>
+            {!isPrimary && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onSetPrimaryFolder(dir);
+                }}
+                className="shrink-0 p-1 rounded-md hover:bg-white/[0.08] text-muted-foreground hover:text-[#a5b4fc] bg-transparent border-0 cursor-pointer"
+                title="Set as primary"
+              >
+                <Star className="h-3.5 w-3.5" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onRemoveFolder(dir);
+              }}
+              className="shrink-0 p-1 rounded-md hover:bg-red-500/10 text-muted-foreground hover:text-red-400 bg-transparent border-0 cursor-pointer"
+              title="Remove folder"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        );
+      })}
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          onAddFolders();
+        }}
+        className={cn(
+          'w-full rounded-lg border border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.06] font-medium text-[#a5b4fc] cursor-pointer transition border-solid',
+          compact ? 'py-2 text-xs mt-1' : 'py-2 text-[11px] mt-1'
+        )}
+      >
+        Add more folders
+      </button>
+      <p className="text-[10px] text-muted-foreground m-0 px-0.5">
+        Tip: hold ⌘ or Ctrl in the picker to select multiple at once.
+      </p>
+    </div>
+  );
+}

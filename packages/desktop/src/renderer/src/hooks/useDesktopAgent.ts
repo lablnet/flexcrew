@@ -70,11 +70,16 @@ export function useDesktopAgent() {
     await refreshSessions();
   }, [refreshSessions]);
 
-  const newSession = useCallback(async () => {
-    const s = await window.agentApi.newSession();
+  const newSession = useCallback(async (mode?: 'build' | 'chat' | 'cowork') => {
+    setError(null);
+    setPendingApproval(null);
+    setPendingQA(null);
+    const s = await window.agentApi.newSession(mode);
     setState(s);
     setStreamText('');
     setLiveMessages([]);
+    setProcessing(false);
+    setStatus('');
     await refreshSessions();
   }, [refreshSessions]);
 
@@ -142,7 +147,7 @@ export function useDesktopAgent() {
   }, [refreshSessions]);
 
   const connectFolders = useCallback(async () => {
-    const s = await window.agentApi.pickCoworkFolder();
+    const s = await window.agentApi.pickConnectedFolders();
     if (s) {
       setState(s);
       setLiveMessages([]);
@@ -156,6 +161,32 @@ export function useDesktopAgent() {
       setState(s);
       setLiveMessages([]);
       await refreshSessions();
+    }
+  }, [refreshSessions]);
+
+  const removeCoworkFolder = useCallback(async (folderPath: string) => {
+    try {
+      setError(null);
+      const s = await window.agentApi.removeCoworkFolder(folderPath);
+      setState(s);
+      setLiveMessages([]);
+      await refreshSessions();
+    } catch (e: unknown) {
+      const message = e instanceof Error ? e.message : String(e);
+      setError(message);
+    }
+  }, [refreshSessions]);
+
+  const setCoworkPrimaryFolder = useCallback(async (folderPath: string) => {
+    try {
+      setError(null);
+      const s = await window.agentApi.setCoworkPrimaryFolder(folderPath);
+      setState(s);
+      setLiveMessages([]);
+      await refreshSessions();
+    } catch (e: unknown) {
+      const message = e instanceof Error ? e.message : String(e);
+      setError(message);
     }
   }, [refreshSessions]);
 
@@ -321,6 +352,8 @@ export function useDesktopAgent() {
     setMode,
     connectFolders,
     pickCoworkFolder,
+    removeCoworkFolder,
+    setCoworkPrimaryFolder,
     pickCodeFolder,
     selectCoworkProject,
     createCoworkProject,

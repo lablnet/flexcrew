@@ -15,7 +15,7 @@ export interface AgentApi {
   init: (projectRoot?: string) => Promise<DesktopAgentState>;
   listSessions: () => Promise<SessionMeta[]>;
   switchSession: (name: string) => Promise<DesktopAgentState>;
-  newSession: (name?: string) => Promise<DesktopAgentState>;
+  newSession: (mode?: import('@agentbuild/core/types/agent.js').AgentMode) => Promise<DesktopAgentState>;
   sendMessage: (text: string) => Promise<DesktopAgentState | null>;
   interrupt: () => Promise<DesktopAgentState | null>;
   approve: (id: string, choice: ApprovalChoice) => void;
@@ -45,8 +45,10 @@ export interface AgentApi {
   getScheduleRuns: (scheduleId: string) => Promise<ScheduleRun[]>;
   viewScheduleRun: (runId: string) => Promise<DesktopAgentState>;
   clearViewingScheduleRun: () => Promise<DesktopAgentState | null>;
-  pickConnectedFolders: () => Promise<string[]>;
+  pickConnectedFolders: () => Promise<DesktopAgentState | null>;
   pickCoworkFolder: () => Promise<DesktopAgentState | null>;
+  removeCoworkFolder: (folderPath: string) => Promise<DesktopAgentState>;
+  setCoworkPrimaryFolder: (folderPath: string) => Promise<DesktopAgentState>;
   pickCodeFolder: () => Promise<DesktopAgentState | null>;
   pickProject: () => Promise<DesktopAgentState | null>;
   onState: (cb: (state: DesktopAgentState) => void) => () => void;

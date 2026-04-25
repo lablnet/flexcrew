@@ -48,6 +48,8 @@ export function App() {
     setMode,
     connectFolders,
     pickCoworkFolder,
+    removeCoworkFolder,
+    setCoworkPrimaryFolder,
     selectCoworkProject,
     createCoworkProject,
     updateCoworkProject,
@@ -62,6 +64,7 @@ export function App() {
   } = useDesktopAgent();
 
   const [mainView, setMainView] = useState<MainView>('cowork');
+  const [agentTab, setAgentTab] = useState<AgentTab>('cowork');
   const [scheduleDialogOpen, setScheduleDialogOpen] = useState(false);
   const [selectedScheduleId, setSelectedScheduleId] = useState<string | null>(null);
   const [scheduleRuns, setScheduleRuns] = useState<ScheduleRun[]>([]);
@@ -71,6 +74,7 @@ export function App() {
   mainViewRef.current = mainView;
 
   const handleTabChange = useCallback((tab: AgentTab) => {
+    setAgentTab(tab);
     setMainView(tab);
     if (tab === 'cowork') {
       setMode('cowork');
@@ -144,14 +148,24 @@ export function App() {
   const handleSelectSession = useCallback((name: string) => {
     const mode = sessionModeForName(name);
     const tab: AgentTab = mode === 'build' ? 'code' : mode;
+    setAgentTab(tab);
     setMainView(tab);
     void switchSession(name);
   }, [switchSession]);
 
   const handleNewSession = useCallback(() => {
-    if (mainView === 'projects' || mainView === 'schedule') return;
-    void newSession();
-  }, [mainView, newSession]);
+    const tab: AgentTab = isAgentTab(mainView) ? mainView : agentTab;
+    const mode = tab === 'code' ? 'build' : tab;
+
+    if (mainView === 'projects' || mainView === 'schedule') {
+      setSelectedScheduleId(null);
+      setMainView(tab);
+      setAgentTab(tab);
+    }
+
+    void clearViewingScheduleRun();
+    void newSession(mode);
+  }, [mainView, agentTab, newSession, clearViewingScheduleRun]);
 
   const handleSend = useCallback((text: string) => {
     const tab: AgentTab = isAgentTab(mainView) ? mainView : 'cowork';
@@ -229,7 +243,7 @@ export function App() {
 
   const activeProject = state.coworkProjects.find((p) => p.id === state.coworkProjectId);
   const isDedicatedPage = mainView === 'projects' || mainView === 'schedule';
-  const activeTab: AgentTab = isAgentTab(mainView) ? mainView : 'cowork';
+  const activeTab: AgentTab = isAgentTab(mainView) ? mainView : agentTab;
   const selectedSchedule = selectedScheduleId
     ? state.schedules?.find((s) => s.id === selectedScheduleId)
     : undefined;
@@ -361,6 +375,7 @@ export function App() {
                   agentMode={state.agentMode}
                   activeTab={activeTab}
                   coworkWorkspaceFolder={state.coworkWorkspaceFolder ?? undefined}
+                  coworkConnectedDirs={state.connectedDirs}
                   codeWorkspaceFolder={state.codeWorkspaceFolder ?? undefined}
                   messages={displayMessages}
                   streamText={streamText}
@@ -369,6 +384,8 @@ export function App() {
                   error={error}
                   onSend={handleSend}
                   onPickCoworkFolder={pickCoworkFolder}
+                  onRemoveCoworkFolder={removeCoworkFolder}
+                  onSetCoworkPrimaryFolder={setCoworkPrimaryFolder}
                   onCreateCoworkProject={() => navigateToPage('projects')}
                 />
                 <InputBar
@@ -387,10 +404,14 @@ export function App() {
             <RightSidebar
               activeProject={activeProject}
               schedules={state.schedules ?? []}
-              workspaceFiles={state.workspaceFiles ?? []}
               contextFiles={state.contextFiles ?? []}
+              coworkWorkspaceFolder={state.coworkWorkspaceFolder}
+              connectedDirs={state.connectedDirs}
               onOpenScheduleDialog={() => setScheduleDialogOpen(true)}
               onOpenSchedulePage={() => navigateToPage('schedule')}
+              onAddFolders={pickCoworkFolder}
+              onRemoveFolder={removeCoworkFolder}
+              onSetPrimaryFolder={setCoworkPrimaryFolder}
             />
           )}
         </div>

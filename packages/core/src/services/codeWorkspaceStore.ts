@@ -45,3 +45,7 @@ export function setCodeWorkspaceFolder(folder: string): void {
   const resolved = path.resolve(folder);
   writeState({ folder: resolved, updatedAt: new Date().toISOString() });
 }
+
+export function clearCodeWorkspace(): void {
+  writeState({ folder: null, updatedAt: new Date().toISOString() });
+}

@@ -35,3 +35,11 @@ export function defaultSessionName(mode: AgentMode): string {
   if (mode === 'cowork') return `cowork-${ts}`;
   return `code-${ts}`;
 }
+
+/** Unique session name for an explicit "new task" (never collides within the same minute). */
+export function freshSessionName(mode: AgentMode): string {
+  const ts = Date.now();
+  if (mode === 'chat') return `chat-${ts}`;
+  if (mode === 'cowork') return `cowork-${ts}`;
+  return `code-${ts}`;
+}

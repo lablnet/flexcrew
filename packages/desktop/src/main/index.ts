@@ -1,12 +1,39 @@
-import { app, shell, BrowserWindow } from 'electron';
+import { app, shell, BrowserWindow, Tray, Menu, nativeImage } from 'electron';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { electronApp, optimizer, is } from '@electron-toolkit/utils';
 import { registerIpcHandlers } from './ipc.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
+let tray: Tray | null = null;
 
-function createWindow(): BrowserWindow {
+function createTray(logoPath: string) {
+  const icon = nativeImage.createFromPath(logoPath).resize({ width: 16, height: 16 });
+  tray = new Tray(icon);
+  const contextMenu = Menu.buildFromTemplate([
+    { 
+      label: 'Show App', 
+      click: () => {
+        const windows = BrowserWindow.getAllWindows();
+        if (windows.length > 0) {
+          windows[0].show();
+          windows[0].focus();
+        }
+      }
+    },
+    { type: 'separator' },
+    { 
+      label: 'Quit', 
+      click: () => {
+        app.quit();
+      }
+    }
+  ]);
+  tray.setToolTip('AgentBuild');
+  tray.setContextMenu(contextMenu);
+}
+
+function createWindow(logoPath: string): BrowserWindow {
   const mainWindow = new BrowserWindow({
     width: 1280,
     height: 820,
@@ -16,6 +43,7 @@ function createWindow(): BrowserWindow {
     autoHideMenuBar: true,
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
     backgroundColor: '#0c0c0f',
+    icon: nativeImage.createFromPath(logoPath),
     webPreferences: {
       preload: join(__dirname, '../preload/index.mjs'),
       sandbox: false,
@@ -41,6 +69,8 @@ function createWindow(): BrowserWindow {
   return mainWindow;
 }
 
+app.setName('AgentBuild');
+
 app.whenReady().then(() => {
   electronApp.setAppUserModelId('com.agentbuild.desktop');
   registerIpcHandlers();
@@ -49,10 +79,20 @@ app.whenReady().then(() => {
     optimizer.watchWindowShortcuts(window);
   });
 
-  createWindow();
+  const logoPath = join(__dirname, '../../../../assets/logo/logo.png');
+  
+  if (process.platform === 'darwin') {
+    app.dock.setIcon(nativeImage.createFromPath(logoPath));
+  }
+
+  createWindow(logoPath);
+  createTray(logoPath);
 
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    if (BrowserWindow.getAllWindows().length === 0) {
+      const path = join(__dirname, '../../../../assets/logo/logo.png');
+      createWindow(path);
+    }
   });
 });
 

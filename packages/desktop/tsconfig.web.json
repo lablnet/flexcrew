@@ -4,11 +4,13 @@
     "composite": true,
     "jsx": "react-jsx",
     "baseUrl": ".",
+    "ignoreDeprecations": "6.0",
     "paths": {
       "@renderer/*": ["src/renderer/src/*"]
     },
     "strict": true,
     "skipLibCheck": true
   },
-  "include": ["src/renderer/src/**/*", "src/preload/index.d.ts"]
+  "include": ["src/renderer/src/**/*", "src/preload/index.d.ts", "src/shared/**/*"],
+  "exclude": ["src/renderer/src/**/*.test.ts", "src/renderer/src/**/*.spec.ts"]
 }

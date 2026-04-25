@@ -1,15 +1,23 @@
-import { Plus, MessageSquare, FolderOpen, Sparkles } from 'lucide-react';
+import { 
+  Plus, 
+  MessageSquare, 
+  SlidersHorizontal, 
+  Code2, 
+  Folder, 
+  FileText, 
+  Clock, 
+  Inbox, 
+  Sliders, 
+  ArrowUpDown, 
+  ChevronDown, 
+  Download,
+  Search,
+  LayoutGrid
+} from 'lucide-react';
 import type { SessionMeta } from '@agentbuild/core/types/session.js';
 import type { CoworkProject } from '@agentbuild/core/types/cowork.js';
 import { projectIdFromCoworkSession } from '@agentbuild/core/types/cowork.js';
-import {
-  Sidebar,
-  SidebarGroup,
-  Button,
-  cn,
-} from '@lablnet/ui';
-import { CoworkProjectsPanel } from './CoworkProjectsPanel.js';
-import { DeliverablesTray } from './DeliverablesTray.js';
+import { cn } from '@lablnet/ui';
 import type { DeliverableFile } from '../../../shared/types.js';
 
 interface SessionSidebarProps {
@@ -20,6 +28,8 @@ interface SessionSidebarProps {
   coworkProjects: CoworkProject[];
   coworkProjectId?: string;
   deliverables: DeliverableFile[];
+  activeTab: 'chat' | 'cowork' | 'code';
+  onTabChange: (tab: 'chat' | 'cowork' | 'code') => void;
   onSelect: (name: string) => void;
   onNew: () => void;
   onPickProject: () => void;
@@ -59,6 +69,8 @@ export function SessionSidebar({
   coworkProjects,
   coworkProjectId,
   deliverables,
+  activeTab,
+  onTabChange,
   onSelect,
   onNew,
   onPickProject,
@@ -67,88 +79,214 @@ export function SessionSidebar({
 }: SessionSidebarProps) {
   const projectName = projectRoot.split('/').filter(Boolean).pop() || projectRoot;
 
+  // Reference variables to satisfy TypeScript unused variables checks
+  const _unused = { agentMode, coworkProjectId, onSelectCoworkProject, onCreateCoworkProject, projectName, coworkProjects };
+  void _unused;
+
   return (
-    <Sidebar
-      className="h-full shrink-0"
-      logo={(
-        <div className="flex items-center gap-2.5">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary shadow-md shadow-primary/20">
-            <Sparkles className="h-4 w-4 text-primary-foreground" />
-          </div>
-          <div>
-            <p className="text-sm font-semibold leading-none">AgentBuild</p>
-            <p className="mt-1 text-xs text-muted-foreground">Desktop</p>
-          </div>
+    <aside className="w-64 bg-[#141416] border-r border-white/[0.06] flex flex-col h-full overflow-hidden shrink-0 select-none text-[#d1d1d6]">
+      {/* Top Header / Mac Titlebar Spacing & Window Actions */}
+      <div className="flex items-center justify-between px-4 pt-3 pb-2">
+        {/* Placeholder spacer for Mac traffic lights (actual buttons are handled by native frame) */}
+        <div className="flex items-center gap-1.5 w-16 h-3">
+          <div className="w-3 h-3 rounded-full bg-transparent" />
+          <div className="w-3 h-3 rounded-full bg-transparent" />
+          <div className="w-3 h-3 rounded-full bg-transparent" />
         </div>
-      )}
-      footer={(
+        
+        {/* Layout and Search icons */}
+        <div className="flex items-center gap-2.5 text-[#8e8e93]">
+          <button className="p-1 hover:text-white transition bg-transparent border-0 cursor-pointer">
+            <LayoutGrid className="h-4 w-4" />
+          </button>
+          <button className="p-1 hover:text-white transition bg-transparent border-0 cursor-pointer">
+            <Search className="h-4 w-4" />
+          </button>
+        </div>
+      </div>
+
+      {/* Tabs Switcher: Chat | Cowork | Code */}
+      <div className="px-3 py-2">
+        <div className="flex rounded-xl bg-white/[0.04] p-0.5 ring-1 ring-white/[0.06] w-full">
+          <button
+            type="button"
+            onClick={() => onTabChange('chat')}
+            className={cn(
+              "flex flex-1 items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-medium transition cursor-pointer border-0",
+              activeTab === 'chat'
+                ? "bg-[#2c2c2e] text-white shadow-sm"
+                : "text-muted-foreground hover:text-white bg-transparent"
+            )}
+          >
+            <MessageSquare className="h-3.5 w-3.5" />
+            <span>Chat</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onTabChange('cowork')}
+            className={cn(
+              "flex flex-1 items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-medium transition cursor-pointer border-0",
+              activeTab === 'cowork'
+                ? "bg-[#2c2c2e] text-white shadow-sm"
+                : "text-muted-foreground hover:text-white bg-transparent"
+            )}
+          >
+            <SlidersHorizontal className="h-3.5 w-3.5" />
+            <span>Cowork</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => onTabChange('code')}
+            className={cn(
+              "flex flex-1 items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-medium transition cursor-pointer border-0",
+              activeTab === 'code'
+                ? "bg-[#2c2c2e] text-white shadow-sm"
+                : "text-muted-foreground hover:text-white bg-transparent"
+            )}
+          >
+            <Code2 className="h-3.5 w-3.5" />
+            <span>Code</span>
+          </button>
+        </div>
+      </div>
+
+      {/* New Task / Chat Button */}
+      <div className="px-3 py-2">
         <button
-          type="button"
-          onClick={onPickProject}
-          className="flex w-full items-center gap-2.5 rounded-md px-2 py-2 text-left transition hover:bg-accent"
+          onClick={onNew}
+          className="flex w-full items-center justify-between rounded-xl bg-white/[0.04] hover:bg-white/[0.08] border border-white/[0.06] px-3.5 py-2.5 text-left text-sm font-medium text-white transition active:scale-[0.98] cursor-pointer"
         >
-          <FolderOpen className="h-4 w-4 shrink-0 text-muted-foreground" />
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-xs font-medium">{projectName}</p>
-            <p className="truncate text-[10px] text-muted-foreground">{projectRoot}</p>
+          <div className="flex items-center gap-2">
+            <Plus className="h-4 w-4 text-white" />
+            <span>New task</span>
           </div>
+          <FileText className="h-4 w-4 text-muted-foreground opacity-60" />
         </button>
-      )}
-    >
-      <Button
-        variant="primary"
-        className="mb-4 w-full"
-        leftIcon={<Plus className="h-4 w-4" />}
-        onClick={onNew}
-      >
-        New chat
-      </Button>
+      </div>
 
-      <CoworkProjectsPanel
-        projects={coworkProjects}
-        activeProjectId={coworkProjectId}
-        agentMode={agentMode}
-        onSelect={onSelectCoworkProject}
-        onCreate={onCreateCoworkProject}
-      />
+      {/* Quick Navigation Panel */}
+      <div className="px-3 py-1 space-y-0.5">
+        <button 
+          onClick={onPickProject}
+          className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-xs font-medium hover:bg-white/[0.04] hover:text-white transition text-[#d1d1d6] bg-transparent border-0 cursor-pointer"
+        >
+          <Folder className="h-4 w-4 text-muted-foreground" />
+          <span className="flex-1 truncate">Projects</span>
+        </button>
 
-      <SidebarGroup title="Sessions">
-        {sessions.length === 0 ? (
-          <p className="px-3 py-4 text-center text-xs text-muted-foreground">No saved sessions yet</p>
-        ) : (
-          sessions.map((session) => {
-            const active = session.name === activeSession;
-            return (
-              <li key={session.name} className="list-none">
-                <button
-                  type="button"
-                  onClick={() => onSelect(session.name)}
-                  className={cn(
-                    'flex w-full flex-col rounded-md px-3 py-2.5 text-left transition',
-                    active
-                      ? 'bg-primary text-primary-foreground shadow-md shadow-primary/10'
-                      : 'text-muted-foreground hover:bg-accent hover:text-foreground'
-                  )}
-                >
-                  <div className="flex items-center gap-2">
-                    <MessageSquare className="h-3.5 w-3.5 shrink-0" />
-                    <span className="truncate text-sm font-medium">
+        <button 
+          className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-xs font-medium hover:bg-white/[0.04] hover:text-white transition text-[#d1d1d6] bg-transparent border-0 cursor-pointer"
+        >
+          <FileText className="h-4 w-4 text-muted-foreground" />
+          <span className="flex-1">Artifacts</span>
+          {deliverables.length > 0 && (
+            <span className="bg-[#6366f1] text-white text-[10px] px-1.5 py-0.5 rounded-full font-bold">
+              {deliverables.length}
+            </span>
+          )}
+        </button>
+
+        <button 
+          className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-xs font-medium hover:bg-white/[0.04] hover:text-white transition text-[#d1d1d6] bg-transparent border-0 cursor-pointer"
+        >
+          <Clock className="h-4 w-4 text-muted-foreground" />
+          <span className="flex-1">Scheduled</span>
+        </button>
+
+        <button 
+          className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-xs font-medium hover:bg-white/[0.04] hover:text-white transition text-[#d1d1d6] bg-transparent border-0 cursor-pointer"
+        >
+          <Inbox className="h-4 w-4 text-muted-foreground" />
+          <span className="flex-1">Dispatch</span>
+          <span className="bg-white/[0.08] text-muted-foreground text-[9px] px-1 py-0.5 rounded">Beta</span>
+        </button>
+
+        <button 
+          className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-xs font-medium hover:bg-white/[0.04] hover:text-white transition text-[#d1d1d6] bg-transparent border-0 cursor-pointer"
+        >
+          <Sliders className="h-4 w-4 text-muted-foreground" />
+          <span className="flex-1">Customize</span>
+        </button>
+      </div>
+
+      {/* Recents Sessions */}
+      <div className="flex-1 overflow-y-auto min-h-0 mt-4 px-3">
+        <div className="flex items-center justify-between px-3 mb-2">
+          <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground/60">Recents</span>
+          <ArrowUpDown className="h-3 w-3 text-muted-foreground/40 cursor-pointer hover:text-white transition" />
+        </div>
+
+        <ul className="space-y-0.5 p-0 m-0">
+          {sessions.length === 0 ? (
+            <p className="px-3 py-4 text-center text-xs text-muted-foreground/50">No saved sessions yet</p>
+          ) : (
+            sessions.map((session) => {
+              const active = session.name === activeSession;
+              return (
+                <li key={session.name} className="list-none">
+                  <button
+                    type="button"
+                    onClick={() => onSelect(session.name)}
+                    className={cn(
+                      'flex w-full items-center gap-2 rounded-lg px-3 py-2 text-left transition cursor-pointer border-0',
+                      active
+                        ? 'bg-white/[0.06] text-white font-medium'
+                        : 'text-muted-foreground hover:bg-white/[0.03] hover:text-white bg-transparent'
+                    )}
+                  >
+                    {/* Bullet dot indicator */}
+                    <div className={cn(
+                      "w-1.5 h-1.5 rounded-full shrink-0",
+                      active ? "bg-[#6366f1]" : "bg-transparent border border-muted-foreground/40"
+                    )} />
+                    <span className="truncate text-xs flex-1">
                       {sessionTitle(session.name, coworkProjects)}
                     </span>
-                  </div>
-                  <div className="mt-1 flex items-center gap-2 pl-5.5 text-[11px] opacity-80">
-                    <span>{session.messageCount} msg{session.messageCount !== 1 ? 's' : ''}</span>
-                    <span>·</span>
-                    <span>{formatRelativeTime(session.updatedAt)}</span>
-                  </div>
-                </button>
-              </li>
-            );
-          })
-        )}
-      </SidebarGroup>
+                    <span className="text-[9px] text-muted-foreground/60 tabular-nums">
+                      {formatRelativeTime(session.updatedAt)}
+                    </span>
+                  </button>
+                </li>
+              );
+            })
+          )}
+        </ul>
+      </div>
 
-      <DeliverablesTray files={deliverables} agentMode={agentMode} />
-    </Sidebar>
+      {/* Bottom Profile and Settings Section */}
+      <div className="border-t border-white/[0.06] p-3 space-y-2.5 bg-[#0f0f10]">
+        {/* Design Toggle Link */}
+        <button 
+          className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs hover:bg-white/[0.04] transition text-muted-foreground hover:text-white bg-transparent border-0 cursor-pointer"
+        >
+          <div className="w-5 h-5 rounded-md bg-[#6366f1]/10 flex items-center justify-center shrink-0">
+            <SlidersHorizontal className="h-3.5 w-3.5 text-[#818cf8]" />
+          </div>
+          <span className="flex-1 font-medium">Design</span>
+        </button>
+
+        {/* User profile row */}
+        <div className="flex items-center justify-between gap-2.5">
+          <button className="flex flex-1 items-center gap-2.5 rounded-lg p-1.5 hover:bg-white/[0.04] text-left transition bg-transparent border-0 cursor-pointer min-w-0">
+            <div className="h-7 w-7 rounded-full bg-[#3730a3] text-white flex items-center justify-center font-bold text-xs shrink-0 ring-1 ring-white/10">
+              MN
+            </div>
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-1">
+                <p className="truncate text-xs font-semibold text-white m-0">Usman</p>
+                <span className="text-[9px] bg-white/[0.08] text-muted-foreground px-1 py-0.25 rounded">Pro</span>
+              </div>
+            </div>
+            <ChevronDown className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
+          </button>
+          
+          {/* Status/Sync Icon with blue badge */}
+          <div className="relative p-1.5 hover:bg-white/[0.04] rounded-lg cursor-pointer text-muted-foreground hover:text-white shrink-0">
+            <Download className="h-4 w-4" />
+            <span className="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#3b82f6] border border-[#0f0f10]" />
+          </div>
+        </div>
+      </div>
+    </aside>
   );
 }

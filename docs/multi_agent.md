@@ -75,6 +75,8 @@ Set `AGENTBUILD_SUPERVISOR=true` or `supervisorEnabled: true`. Before invoke, th
 - `packages/core/src/agent/CoworkAgent.ts`
 - `packages/core/src/agent/factory.ts`
 - `packages/core/src/agent/roles.ts`
+- `packages/core/src/execution/toolContext.ts` — shared shell entry for all tools
+- `packages/core/src/execution/executionRouter.ts` — policy + tier routing
 - `packages/core/src/tools/subagent/spawnSubagent.ts`
 - `packages/core/src/tools/orchestration/`
 - `packages/core/src/services/subagentRegistry.ts`

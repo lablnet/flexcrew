@@ -7,14 +7,19 @@ AgentBuild mirrors Claude Cowork's **split execution model**:
 
 ## ExecutionRouter
 
-All shell execution goes through `packages/core/src/execution/executionRouter.ts`:
+All shell execution — including workflow tools (`run_tests`, `lint`, `typecheck`, etc.) — goes through:
+
+1. `packages/core/src/execution/toolContext.ts` — `executeToolCommand()` (resolves agent config from parent context)
+2. `packages/core/src/execution/executionRouter.ts` — `executeCommand()` (policy + tier routing)
 
 ```typescript
 resolveExecutionTier(config):
-  cowork mode → 'vm'
-  build mode  → 'host'
-  sandboxed_run → 'docker'
+  config.executionTier override → use as-is
+  cowork mode / cowork role    → 'vm'
+  build / coding               → 'host'
 ```
+
+`sandboxed_run` passes `executionTier: 'docker'` when unset.
 
 ## Backends
 
@@ -42,8 +47,14 @@ File and web tools continue to work (same as Claude Cowork when VM is down).
 
 ## Tools affected
 
-- `run_shell` — routes via ExecutionRouter; blocked on host for Cowork primary
-- `sandboxed_run` — always prefers Docker
+| Tool | Cowork primary | Build / coding |
+|------|----------------|----------------|
+| `run_shell` | Disallowed (use `sandboxed_run`) | Host |
+| `sandboxed_run` | VM → Lima/WSL2/Docker chain | Docker default |
+| `run_tests`, `lint`, `typecheck`, `run_project_script`, `dependency_audit` | Disallowed | Host |
+| `parse_diagnostics` | Allowed (review subagent) | Host |
+
+All of the above call `executeToolCommand()` → `executeCommand()`.
 
 ## Network
 

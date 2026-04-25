@@ -21,8 +21,8 @@ const agentApi = {
     ipcRenderer.invoke('agent:list-sessions'),
   switchSession: (name: string): Promise<DesktopAgentState> =>
     ipcRenderer.invoke('agent:switch-session', name),
-  newSession: (name?: string): Promise<DesktopAgentState> =>
-    ipcRenderer.invoke('agent:new-session', name),
+  newSession: (mode?: import('@agentbuild/core/types/agent.js').AgentMode): Promise<DesktopAgentState> =>
+    ipcRenderer.invoke('agent:new-session', mode),
   sendMessage: (text: string): Promise<DesktopAgentState | null> =>
     ipcRenderer.invoke('agent:send-message', text),
   interrupt: (): Promise<DesktopAgentState | null> =>
@@ -76,10 +76,14 @@ const agentApi = {
     ipcRenderer.invoke('agent:view-schedule-run', runId),
   clearViewingScheduleRun: (): Promise<DesktopAgentState | null> =>
     ipcRenderer.invoke('agent:clear-viewing-schedule-run'),
-  pickConnectedFolders: (): Promise<string[]> =>
+  pickConnectedFolders: (): Promise<DesktopAgentState | null> =>
     ipcRenderer.invoke('dialog:pick-connected-folders'),
   pickCoworkFolder: (): Promise<DesktopAgentState | null> =>
     ipcRenderer.invoke('dialog:pick-cowork-folder'),
+  removeCoworkFolder: (folderPath: string): Promise<DesktopAgentState> =>
+    ipcRenderer.invoke('agent:remove-cowork-folder', folderPath),
+  setCoworkPrimaryFolder: (folderPath: string): Promise<DesktopAgentState> =>
+    ipcRenderer.invoke('agent:set-cowork-primary-folder', folderPath),
   pickCodeFolder: (): Promise<DesktopAgentState | null> =>
     ipcRenderer.invoke('dialog:pick-code-folder'),
   pickProject: (): Promise<DesktopAgentState | null> =>

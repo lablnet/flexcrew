@@ -13,6 +13,9 @@ import {
   listSlashCommands,
   setAgentMode,
   addConnectedFolders,
+  addCoworkFolders,
+  removeCoworkFolder,
+  setCoworkPrimaryFolder,
   selectCoworkProject,
   createCoworkProject,
   updateCoworkProject,
@@ -45,8 +48,8 @@ export function registerIpcHandlers(): void {
     return switchSession(name);
   });
 
-  ipcMain.handle('agent:new-session', async (_e, name?: string) => {
-    return createSession(name);
+  ipcMain.handle('agent:new-session', async (_e, mode?: AgentMode) => {
+    return createSession(mode);
   });
 
   ipcMain.handle('agent:send-message', async (_e, text: string) => {
@@ -143,20 +146,28 @@ export function registerIpcHandlers(): void {
 
   ipcMain.handle('dialog:pick-connected-folders', async () => {
     const result = await dialog.showOpenDialog({
-      properties: ['openDirectory'],
-      title: 'Select Cowork workspace folder',
+      properties: ['openDirectory', 'multiSelections'],
+      title: 'Add Cowork folders',
     });
-    if (result.canceled || result.filePaths.length === 0) return [];
-    return result.filePaths;
+    if (result.canceled || result.filePaths.length === 0) return null;
+    return addCoworkFolders(result.filePaths);
   });
 
   ipcMain.handle('dialog:pick-cowork-folder', async () => {
     const result = await dialog.showOpenDialog({
-      properties: ['openDirectory'],
-      title: 'Select Cowork workspace folder',
+      properties: ['openDirectory', 'multiSelections'],
+      title: 'Add Cowork folders',
     });
     if (result.canceled || result.filePaths.length === 0) return null;
-    return setCoworkWorkspace(result.filePaths[0]!);
+    return addCoworkFolders(result.filePaths);
+  });
+
+  ipcMain.handle('agent:remove-cowork-folder', async (_e, folderPath: string) => {
+    return removeCoworkFolder(folderPath);
+  });
+
+  ipcMain.handle('agent:set-cowork-primary-folder', async (_e, folderPath: string) => {
+    return setCoworkPrimaryFolder(folderPath);
   });
 
   ipcMain.handle('dialog:pick-code-folder', async () => {

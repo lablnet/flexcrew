@@ -1,17 +1,23 @@
 import { useState } from 'react';
-import { ChevronRight, ChevronDown, FolderOpen, Clock, Plus, Folder } from 'lucide-react';
+import { ChevronDown, FolderOpen, Clock, Plus, Folder } from 'lucide-react';
+import { CoworkFolderList } from './CoworkFolderList.js';
 import { frequencyLabel } from '@agentbuild/core/utils/scheduleFrequency.js';
 import type { CoworkProject } from '@agentbuild/core/types/cowork.js';
 import type { ScheduledTask } from '@agentbuild/core/types/schedule.js';
-import type { ContextFile, WorkspaceFile } from '../../../shared/types/workspace.js';
+import type { ContextFile } from '../../../shared/types/workspace.js';
+import { cn } from '@lablnet/ui';
 
 interface RightSidebarProps {
   activeProject?: CoworkProject;
   schedules: ScheduledTask[];
-  workspaceFiles: WorkspaceFile[];
   contextFiles: ContextFile[];
+  coworkWorkspaceFolder: string | null;
+  connectedDirs: string[];
   onOpenScheduleDialog: () => void;
   onOpenSchedulePage: () => void;
+  onAddFolders: () => void;
+  onRemoveFolder: (path: string) => void;
+  onSetPrimaryFolder: (path: string) => void;
 }
 
 function fileBadge(type: string): string {
@@ -20,57 +26,62 @@ function fileBadge(type: string): string {
   return type.slice(0, 3) || 'file';
 }
 
+function folderName(path: string): string {
+  const parts = path.split(/[/\\]/).filter(Boolean);
+  return parts[parts.length - 1] ?? path;
+}
+
 export function RightSidebar({
   activeProject,
   schedules,
-  workspaceFiles,
   contextFiles,
+  coworkWorkspaceFolder,
+  connectedDirs,
   onOpenScheduleDialog,
   onOpenSchedulePage,
+  onAddFolders,
+  onRemoveFolder,
+  onSetPrimaryFolder,
 }: RightSidebarProps) {
   const [contextOpen, setContextOpen] = useState(true);
   const [scheduleOpen, setScheduleOpen] = useState(true);
-
-  const context = contextFiles.length > 0
-    ? contextFiles
-    : workspaceFiles.slice(0, 6).map((f) => ({
-        name: f.name,
-        path: f.path,
-        type: f.type,
-      }));
+  const [foldersOpen, setFoldersOpen] = useState(true);
 
   return (
     <aside className="w-80 border-l border-white/[0.06] bg-[#1a1a24] flex flex-col h-full overflow-y-auto shrink-0 select-none text-white">
-      {/* Progress Panel */}
-      <div className="p-4 border-b border-white/[0.06]">
-        <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-4">Progress</h3>
-        <div className="flex items-center justify-between px-6 mb-4">
-          <div className="flex items-center w-full relative">
-            <div className="flex items-center justify-center h-8 w-8 rounded-full border-2 border-[#6366f1] bg-[#6366f1]/20 text-[#a5b4fc] z-10 shrink-0 font-medium text-xs">1</div>
-            <div className="h-0.5 bg-[#6366f1] flex-1" />
-            <div className="flex items-center justify-center h-8 w-8 rounded-full border-2 border-[#6366f1] bg-[#6366f1]/20 text-[#a5b4fc] z-10 shrink-0 font-medium text-xs">2</div>
-            <div className="h-0.5 bg-white/[0.08] flex-1" />
-            <div className="flex items-center justify-center h-8 w-8 rounded-full border-2 border-white/[0.12] bg-[#1a1a24] text-muted-foreground z-10 shrink-0 font-medium text-xs">3</div>
-          </div>
-        </div>
-        <p className="text-[11px] text-muted-foreground text-center mt-2 m-0">See task progress for longer tasks.</p>
-      </div>
-
-      {/* Documents Panel */}
-      <div className="border-b border-white/[0.06] hover:bg-white/[0.02] transition">
+      {/* Workspace folders */}
+      <div className="border-b border-white/[0.06]">
         <button
           type="button"
-          className="flex w-full items-center justify-between p-4 text-left font-medium text-sm text-white bg-transparent border-0 cursor-pointer"
+          onClick={() => setFoldersOpen(!foldersOpen)}
+          className="flex w-full items-center justify-between p-4 text-left font-medium text-sm text-white bg-transparent border-0 cursor-pointer hover:bg-white/[0.02] transition w-full"
         >
-          <div className="flex items-center gap-2.5">
-            <FolderOpen className="h-4 w-4 text-muted-foreground" />
-            <span>Documents</span>
+          <div className="flex items-center gap-2.5 min-w-0">
+            <FolderOpen className="h-4 w-4 text-muted-foreground shrink-0" />
+            <span className="truncate">
+              {coworkWorkspaceFolder ? folderName(coworkWorkspaceFolder) : 'Folders'}
+            </span>
+            {connectedDirs.length > 0 && (
+              <span className="text-[10px] text-muted-foreground shrink-0">+{connectedDirs.length}</span>
+            )}
           </div>
-          <ChevronRight className="h-4 w-4 text-muted-foreground" />
+          <ChevronDown className={cn('h-4 w-4 text-muted-foreground shrink-0 transition', !foldersOpen && '-rotate-90')} />
         </button>
+
+        {foldersOpen && (
+          <div className="px-4 pb-4">
+            <CoworkFolderList
+              primary={coworkWorkspaceFolder}
+              connectedDirs={connectedDirs}
+              onAddFolders={onAddFolders}
+              onRemoveFolder={onRemoveFolder}
+              onSetPrimaryFolder={onSetPrimaryFolder}
+            />
+          </div>
+        )}
       </div>
 
-      {/* Context Panel — includes active project */}
+      {/* Context Panel */}
       <div className="p-4 flex-1 flex flex-col min-h-0 border-b border-white/[0.06]">
         <button
           type="button"
@@ -95,12 +106,12 @@ export function RightSidebar({
               </div>
             )}
 
-            {context.length === 0 ? (
+            {contextFiles.length === 0 ? (
               <p className="text-[11px] text-muted-foreground text-center py-4 m-0">
-                Track tools and referenced files used in this task.
+                Files and tools referenced in this task will appear here.
               </p>
             ) : (
-              context.map((item) => (
+              contextFiles.map((item) => (
                 <div
                   key={item.path}
                   className="flex items-center gap-2.5 rounded-lg p-2.5 border bg-white/[0.03] border-white/[0.08] text-white"

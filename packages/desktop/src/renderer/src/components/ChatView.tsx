@@ -14,7 +14,6 @@ import {
   Sun,
   ChevronRight,
   ChevronDown,
-  Search,
   Check
 } from 'lucide-react';
 import type { AgentMode } from '@agentbuild/core/types/agent.js';
@@ -23,11 +22,13 @@ import { MessageBubble } from './MessageBubble.js';
 import { ToolOutputBlock } from './ToolOutputBlock.js';
 import { groupToolMessages, isToolOutputItem } from '../utils/groupToolMessages.js';
 import { cn } from '@lablnet/ui';
+import { CoworkFolderList } from './CoworkFolderList.js';
 
 interface ChatViewProps {
   agentMode: AgentMode;
   activeTab: 'chat' | 'cowork' | 'code';
   coworkWorkspaceFolder?: string;
+  coworkConnectedDirs?: string[];
   codeWorkspaceFolder?: string;
   messages: ChatMessage[];
   streamText: string;
@@ -36,6 +37,8 @@ interface ChatViewProps {
   error: string | null;
   onSend: (text: string) => void;
   onPickCoworkFolder?: () => void;
+  onRemoveCoworkFolder?: (path: string) => void;
+  onSetCoworkPrimaryFolder?: (path: string) => void;
   onCreateCoworkProject?: () => void;
 }
 
@@ -47,16 +50,19 @@ const AgentBuildLogo = () => (
   </svg>
 );
 
-function folderLabel(path: string | undefined): string {
-  if (!path) return 'Work in a project or folder';
+function folderLabel(path: string | undefined, extraCount = 0): string {
+  if (!path) return 'Choose a folder';
   const parts = path.split(/[/\\]/).filter(Boolean);
-  return parts[parts.length - 1] ?? path;
+  const name = parts[parts.length - 1] ?? path;
+  if (extraCount > 0) return `${name} +${extraCount}`;
+  return name;
 }
 
 export function ChatView({
   agentMode,
   activeTab,
   coworkWorkspaceFolder,
+  coworkConnectedDirs = [],
   codeWorkspaceFolder,
   messages,
   streamText,
@@ -65,6 +71,8 @@ export function ChatView({
   error,
   onSend,
   onPickCoworkFolder,
+  onRemoveCoworkFolder,
+  onSetCoworkPrimaryFolder,
   onCreateCoworkProject,
 }: ChatViewProps) {
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -224,43 +232,44 @@ export function ChatView({
                       className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] text-xs font-medium text-[#d1d1d6] border border-white/[0.04] cursor-pointer transition"
                     >
                       <Folder className="h-3.5 w-3.5 text-muted-foreground" />
-                      <span>{folderLabel(coworkWorkspaceFolder)}</span>
+                      <span>{folderLabel(coworkWorkspaceFolder, coworkConnectedDirs.length)}</span>
                       <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
                     </button>
 
                     {/* Popover Projects menu */}
                     {showProjectMenu && (
-                      <div className="absolute top-10 left-0 bg-[#25252d] border border-white/[0.08] rounded-xl shadow-xl p-1.5 w-56 z-30 flex flex-col">
-                        <div className="flex items-center gap-2 px-2.5 py-1.5 mb-1.5 rounded-lg bg-white/[0.04] border border-white/[0.06]">
-                          <Search className="h-3.5 w-3.5 text-muted-foreground" />
-                          <input 
-                            placeholder="Search projects" 
-                            className="bg-transparent border-0 text-xs text-white placeholder:text-muted-foreground/60 w-full focus:outline-none"
-                            onClick={(e) => e.stopPropagation()} 
+                      <div className="absolute top-10 left-0 bg-[#25252d] border border-white/[0.08] rounded-xl shadow-xl p-2 w-72 z-30 flex flex-col max-h-80 overflow-y-auto">
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground px-1 mb-2 m-0">
+                          Workspace folders
+                        </p>
+                        {onPickCoworkFolder && onRemoveCoworkFolder && onSetCoworkPrimaryFolder ? (
+                          <CoworkFolderList
+                            primary={coworkWorkspaceFolder ?? null}
+                            connectedDirs={coworkConnectedDirs}
+                            compact
+                            onAddFolders={() => {
+                              setShowProjectMenu(false);
+                              onPickCoworkFolder();
+                            }}
+                            onRemoveFolder={(p) => {
+                              void onRemoveCoworkFolder?.(p);
+                            }}
+                            onSetPrimaryFolder={(p) => {
+                              void onSetCoworkPrimaryFolder?.(p);
+                            }}
                           />
-                        </div>
-                        <div className="h-[1px] bg-white/[0.06] my-1" />
+                        ) : null}
+                        <div className="h-[1px] bg-white/[0.06] my-2" />
                         <button
                           type="button"
                           onClick={() => {
                             setShowProjectMenu(false);
                             onCreateCoworkProject?.();
                           }}
-                          className="flex items-center gap-2 text-left px-3 py-2 text-xs font-medium text-white hover:bg-white/[0.04] rounded-lg transition bg-transparent border-0 cursor-pointer"
+                          className="flex items-center gap-2 text-left px-2 py-2 text-xs font-medium text-white hover:bg-white/[0.04] rounded-lg transition bg-transparent border-0 cursor-pointer"
                         >
                           <Plus className="h-3.5 w-3.5 text-muted-foreground" />
                           <span>Create new project</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setShowProjectMenu(false);
-                            onPickCoworkFolder?.();
-                          }}
-                          className="flex items-center gap-2 text-left px-3 py-2 text-xs font-medium text-white hover:bg-white/[0.04] rounded-lg transition bg-transparent border-0 cursor-pointer"
-                        >
-                          <Folder className="h-3.5 w-3.5 text-muted-foreground" />
-                          <span>Choose a folder</span>
                         </button>
                       </div>
                     )}

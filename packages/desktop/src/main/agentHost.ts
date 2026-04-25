@@ -68,17 +68,22 @@ import type { PermissionMode } from '@agentbuild/core/types/agent.js';
 import type { ScheduleInput } from '../shared/types/workspace.js';
 import {
   getCoworkWorkspaceFolder,
+  getCoworkConnectedDirs,
+  clearCoworkWorkspace,
   setCoworkWorkspaceFolder,
+  setCoworkWorkspaceFolders,
   isCoworkFolderGranted,
   grantCoworkFolderAccess,
 } from '@agentbuild/core/services/coworkWorkspaceStore.js';
 import { inferRoleFromMode } from '@agentbuild/core/agent/roles.js';
 import {
   getCodeWorkspaceFolder,
+  clearCodeWorkspace,
   setCodeWorkspaceFolder,
 } from '@agentbuild/core/services/codeWorkspaceStore.js';
 import {
   defaultSessionName,
+  freshSessionName,
   isChatSessionName,
   isCodeSessionName,
   sessionModeForName,
@@ -157,9 +162,35 @@ function resolveWorkspaceRoot(mode: AgentMode): string {
 }
 
 function hasWorkspaceFolder(mode: AgentMode): boolean {
-  if (mode === 'cowork') return !!getCoworkWorkspaceFolder();
+  if (mode === 'cowork') return !!effectiveCoworkFolders().primary;
   if (mode === 'build') return !!getCodeWorkspaceFolder();
   return true;
+}
+
+function sameDir(a: string, b: string): boolean {
+  return path.resolve(a) === path.resolve(b);
+}
+
+function listHasDir(dirs: string[], target: string): boolean {
+  const resolved = path.resolve(target);
+  return dirs.some((d) => path.resolve(d) === resolved);
+}
+
+/** Keep persisted store aligned with the active cowork session when needed. */
+function syncCoworkStoreFromConfigIfNeeded(): void {
+  if (getCoworkWorkspaceFolder()) return;
+  if (config?.agentMode !== 'cowork') return;
+  const root = path.resolve(config.projectRoot);
+  const desktopRoot = path.resolve(getDesktopAppRoot());
+  if (root === desktopRoot) return;
+  setCoworkWorkspaceFolders(root, config.connectedDirs ?? []);
+}
+
+function effectiveCoworkFolders(): { primary: string | null; connected: string[] } {
+  syncCoworkStoreFromConfigIfNeeded();
+  const primary = getCoworkWorkspaceFolder();
+  const connected = getCoworkConnectedDirs().filter((d) => !primary || !sameDir(d, primary));
+  return { primary, connected };
 }
 
 function rememberLastSession(mode: AgentMode, name: string): void {
@@ -375,15 +406,36 @@ function listDeliverables(projectRoot: string): DeliverableFile[] {
     .map((e) => ({ name: e.name, path: path.join('outputs', e.name) }));
 }
 
+function workspaceFilesForMode(mode: AgentMode): DesktopAgentState['workspaceFiles'] {
+  const mapFiles = (root: string) =>
+    listWorkspaceFiles(root).map((f) => ({
+      name: f.name,
+      path: f.path,
+      type: f.type,
+      isDirectory: f.isDirectory,
+    }));
+
+  if (mode === 'cowork') {
+    const folder = getCoworkWorkspaceFolder();
+    return folder ? mapFiles(folder) : [];
+  }
+  if (mode === 'build') {
+    const folder = getCodeWorkspaceFolder();
+    return folder ? mapFiles(folder) : [];
+  }
+  return [];
+}
+
 function buildAgentState(agent: AgentInstance): Omit<DesktopAgentState, 'processing'> {
   const messages = messagesFromAgent(agent);
   const workspaceDir = config!.projectRoot;
+  const mode = config!.agentMode ?? 'build';
   const coworkIndexRoot = getCoworkWorkspaceFolder() ?? getDesktopAppRoot();
   return {
     projectRoot: workspaceDir,
     sessionName: config!.sessionName || 'default',
     model: config!.model,
-    agentMode: config!.agentMode ?? 'build',
+    agentMode: mode,
     role: agent.role,
     messages,
     contextUsage: getAgentContextUsage(agent),
@@ -391,18 +443,13 @@ function buildAgentState(agent: AgentInstance): Omit<DesktopAgentState, 'process
     vmStatus: checkVmReadiness(),
     coworkProjects: listCoworkProjects(coworkIndexRoot),
     coworkProjectId: config!.coworkProjectId,
-    connectedDirs: config!.connectedDirs ?? [],
+    connectedDirs: mode === 'cowork' ? getCoworkConnectedDirs() : (config!.connectedDirs ?? []),
     coworkWorkspaceFolder: getCoworkWorkspaceFolder(),
     codeWorkspaceFolder: getCodeWorkspaceFolder(),
     deliverables: listDeliverables(workspaceDir),
     schedules: listAllSchedules(),
     permissionMode: config!.permissionMode ?? getCoworkPermissionMode(),
-    workspaceFiles: listWorkspaceFiles(workspaceDir).map((f) => ({
-      name: f.name,
-      path: f.path,
-      type: f.type,
-      isDirectory: f.isDirectory,
-    })),
+    workspaceFiles: workspaceFilesForMode(mode),
     contextFiles: extractContextFiles(messages),
     viewingScheduleRun,
   };
@@ -913,11 +960,32 @@ export async function switchSession(name: string): Promise<DesktopAgentState> {
   });
 }
 
-export async function createSession(name?: string): Promise<DesktopAgentState> {
-  const mode = config?.agentMode ?? 'cowork';
-  const session = name || defaultSessionName(mode);
-  const workspace = resolveWorkspaceRoot(mode);
-  return initAgent(workspace, session, mode);
+export async function createSession(modeOverride?: AgentMode, name?: string): Promise<DesktopAgentState> {
+  if (!config || !boot) throw new Error('Agent not initialized');
+
+  if (processing) {
+    interruptAgent();
+  }
+
+  viewingScheduleRun = null;
+
+  const mode = modeOverride ?? config.agentMode ?? 'cowork';
+
+  if (mode === 'cowork') {
+    clearCoworkWorkspace();
+  } else if (mode === 'build') {
+    clearCodeWorkspace();
+  }
+
+  const session = name ?? freshSessionName(mode);
+  const workspace = getDesktopAppRoot();
+  const fresh = ConfigManager.loadFromEnv(workspace);
+
+  return initAgent(workspace, session, mode, {
+    coworkProjectId: undefined,
+    appendSystemPrompt: fresh.appendSystemPrompt ?? '',
+    connectedDirs: [],
+  });
 }
 
 function resolveCoworkRoot(): string {
@@ -945,30 +1013,135 @@ async function requestCoworkFolderPermission(folder: string): Promise<boolean> {
   });
 }
 
+export async function setCoworkWorkspaces(
+  folders: string[],
+  options?: { freshSession?: boolean }
+): Promise<DesktopAgentState> {
+  if (folders.length === 0) throw new Error('No folder selected');
+
+  const primary = path.resolve(folders[0]!);
+  const connected = folders
+    .slice(1)
+    .map((f) => path.resolve(f))
+    .filter((f) => f !== primary);
+
+  for (const folder of [primary, ...connected]) {
+    const allowed = await requestCoworkFolderPermission(folder);
+    if (!allowed) {
+      if (!boot || !config) throw new Error('Agent not initialized');
+      return { ...buildAgentState(boot.agent), processing };
+    }
+  }
+
+  setCoworkWorkspaceFolders(primary, connected);
+
+  const freshSession = options?.freshSession ?? true;
+  const session = freshSession
+    ? freshSessionName('cowork')
+    : config?.sessionName && isCoworkSessionName(config.sessionName)
+      ? config.sessionName
+      : freshSessionName('cowork');
+  const fresh = ConfigManager.loadFromEnv(primary);
+  const persistedConnected = getCoworkConnectedDirs();
+
+  return initAgent(primary, session, 'cowork', {
+    coworkProjectId: undefined,
+    appendSystemPrompt: fresh.appendSystemPrompt ?? '',
+    connectedDirs: persistedConnected,
+  });
+}
+
 export async function setCoworkWorkspace(folder: string): Promise<DesktopAgentState> {
-  const resolved = path.resolve(folder);
-  const allowed = await requestCoworkFolderPermission(resolved);
-  if (!allowed) {
-    if (!boot || !config) throw new Error('Agent not initialized');
+  return setCoworkWorkspaces([folder], { freshSession: true });
+}
+
+export async function addCoworkFolders(folders: string[]): Promise<DesktopAgentState> {
+  if (folders.length === 0) throw new Error('No folder selected');
+
+  const incoming = folders.map((f) => path.resolve(f));
+  const { primary, connected } = effectiveCoworkFolders();
+
+  if (!primary) {
+    return setCoworkWorkspaces(incoming, { freshSession: false });
+  }
+
+  const merged: string[] = [];
+  const seen = new Set<string>();
+  for (const dir of [primary, ...connected, ...incoming]) {
+    const resolved = path.resolve(dir);
+    if (seen.has(resolved)) continue;
+    seen.add(resolved);
+    merged.push(resolved);
+  }
+
+  return setCoworkWorkspaces(merged, { freshSession: false });
+}
+
+async function applyCoworkFoldersWithoutSessionReset(
+  primary: string,
+  connected: string[]
+): Promise<DesktopAgentState> {
+  return setCoworkWorkspaces([primary, ...connected], { freshSession: false });
+}
+
+export async function removeCoworkFolder(folderPath: string): Promise<DesktopAgentState> {
+  if (!config || !boot) throw new Error('Agent not initialized');
+
+  const resolved = path.resolve(folderPath);
+  const { primary, connected } = effectiveCoworkFolders();
+
+  if (!primary) {
     return { ...buildAgentState(boot.agent), processing };
   }
 
-  setCoworkWorkspaceFolder(resolved);
-
-  const lastProject = config?.coworkProjectId ?? getLastCoworkProjectId(resolved);
-  if (lastProject && listCoworkProjects(resolved).some((p) => p.id === lastProject)) {
-    return selectCoworkProject(lastProject);
+  if (sameDir(resolved, primary)) {
+    if (connected.length === 0) {
+      clearCoworkWorkspace();
+      const session = config.sessionName && isCoworkSessionName(config.sessionName)
+        ? config.sessionName
+        : freshSessionName('cowork');
+      const fresh = ConfigManager.loadFromEnv(getDesktopAppRoot());
+      return initAgent(getDesktopAppRoot(), session, 'cowork', {
+        coworkProjectId: undefined,
+        appendSystemPrompt: fresh.appendSystemPrompt ?? '',
+        connectedDirs: [],
+      });
+    }
+    const [newPrimary, ...rest] = connected;
+    return applyCoworkFoldersWithoutSessionReset(newPrimary!, rest);
   }
 
-  const session =
-    config?.sessionName && isCoworkSessionName(config.sessionName)
-      ? config.sessionName
-      : lastCoworkSessionName ?? defaultSessionName('cowork');
+  if (!listHasDir(connected, resolved)) {
+    throw new Error('Folder is not in the workspace');
+  }
 
-  return initAgent(resolved, session, 'cowork', {
-    coworkProjectId: undefined,
-    connectedDirs: [],
-  });
+  return applyCoworkFoldersWithoutSessionReset(
+    primary,
+    connected.filter((d) => !sameDir(d, resolved))
+  );
+}
+
+export async function setCoworkPrimaryFolder(folderPath: string): Promise<DesktopAgentState> {
+  if (!config || !boot) throw new Error('Agent not initialized');
+
+  const resolved = path.resolve(folderPath);
+  const { primary, connected } = effectiveCoworkFolders();
+
+  if (!primary) throw new Error('No workspace folder set');
+  if (sameDir(resolved, primary)) {
+    return { ...buildAgentState(boot.agent), processing };
+  }
+
+  const all = [primary, ...connected];
+  if (!listHasDir(all, resolved)) {
+    throw new Error('Folder is not in the workspace');
+  }
+
+  const newConnected = all
+    .filter((d) => !sameDir(d, resolved))
+    .map((d) => path.resolve(d));
+
+  return applyCoworkFoldersWithoutSessionReset(resolved, newConnected);
 }
 
 export async function setCodeWorkspace(folder: string): Promise<DesktopAgentState> {
@@ -1004,7 +1177,7 @@ export async function setAgentMode(mode: AgentMode): Promise<DesktopAgentState> 
 
     return initAgent(coworkRoot, session, 'cowork', {
       coworkProjectId: undefined,
-      connectedDirs: [],
+      connectedDirs: getCoworkConnectedDirs(),
     });
   }
 
@@ -1038,10 +1211,8 @@ export async function setAgentMode(mode: AgentMode): Promise<DesktopAgentState> 
   });
 }
 
-/** @deprecated Use setCoworkWorkspace for single-folder Cowork scope. */
 export async function addConnectedFolders(folders: string[]): Promise<DesktopAgentState> {
-  if (folders.length === 0) throw new Error('No folder selected');
-  return setCoworkWorkspace(folders[0]!);
+  return addCoworkFolders(folders);
 }
 
 export async function selectCoworkProject(projectId: string): Promise<DesktopAgentState> {

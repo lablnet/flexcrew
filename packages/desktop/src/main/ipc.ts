@@ -20,9 +20,11 @@ import {
   importCoworkFromChat,
   pickProjectRoot,
   setCoworkWorkspace,
+  setCodeWorkspace,
   setPermissionMode,
   saveScheduledTask,
   removeScheduledTask,
+  runScheduleById,
 } from './agentHost.js';
 import type { CoworkProject } from '@agentbuild/core/types/cowork.js';
 import type { PermissionMode } from '@agentbuild/core/types/agent.js';
@@ -119,6 +121,10 @@ export function registerIpcHandlers(): void {
     return removeScheduledTask(id);
   });
 
+  ipcMain.handle('agent:run-schedule', async (_e, id: string) => {
+    return runScheduleById(id);
+  });
+
   ipcMain.handle('dialog:pick-connected-folders', async () => {
     const result = await dialog.showOpenDialog({
       properties: ['openDirectory'],
@@ -135,6 +141,15 @@ export function registerIpcHandlers(): void {
     });
     if (result.canceled || result.filePaths.length === 0) return null;
     return setCoworkWorkspace(result.filePaths[0]!);
+  });
+
+  ipcMain.handle('dialog:pick-code-folder', async () => {
+    const result = await dialog.showOpenDialog({
+      properties: ['openDirectory'],
+      title: 'Select code workspace folder',
+    });
+    if (result.canceled || result.filePaths.length === 0) return null;
+    return setCodeWorkspace(result.filePaths[0]!);
   });
 
   ipcMain.handle('dialog:pick-project', async () => {

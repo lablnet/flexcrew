@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { SidebarLayout } from '@lablnet/ui';
 import { SessionSidebar } from './components/SessionSidebar.js';
 import { ChatHeader } from './components/ChatHeader.js';
@@ -12,7 +12,14 @@ import { ProjectsPage } from './components/ProjectsPage.js';
 import { SchedulePage } from './components/SchedulePage.js';
 import { ScheduleDialog } from './components/ScheduleDialog.js';
 import { useDesktopAgent } from './hooks/useDesktopAgent.js';
-import type { CoworkNavView } from '../../shared/types/workspace.js';
+import { sessionModeForName } from '@agentbuild/core/utils/sessionNames.js';
+import type { MainView } from '../../shared/types/workspace.js';
+
+type AgentTab = 'chat' | 'cowork' | 'code';
+
+function isAgentTab(view: MainView): view is AgentTab {
+  return view === 'chat' || view === 'cowork' || view === 'code';
+}
 
 export function App() {
   const {
@@ -41,19 +48,19 @@ export function App() {
     createCoworkProject,
     updateCoworkProject,
     deleteCoworkProject,
-    importCoworkFromChat,
     setPermissionMode,
     saveSchedule,
     deleteSchedule,
+    runSchedule,
   } = useDesktopAgent();
 
-  const [activeTab, setActiveTab] = useState<'chat' | 'cowork' | 'code'>('cowork');
-  const [coworkNavView, setCoworkNavView] = useState<CoworkNavView>('chat');
+  const [mainView, setMainView] = useState<MainView>('cowork');
   const [scheduleDialogOpen, setScheduleDialogOpen] = useState(false);
+  const mainViewRef = useRef(mainView);
+  mainViewRef.current = mainView;
 
-  const handleTabChange = useCallback((tab: 'chat' | 'cowork' | 'code') => {
-    setActiveTab(tab);
-    setCoworkNavView('chat');
+  const handleTabChange = useCallback((tab: AgentTab) => {
+    setMainView(tab);
     if (tab === 'cowork') {
       setMode('cowork');
     } else if (tab === 'chat') {
@@ -65,55 +72,65 @@ export function App() {
 
   useEffect(() => {
     if (!state?.agentMode) return;
-    if (state.agentMode === 'cowork') {
-      setActiveTab('cowork');
-    } else if (state.agentMode === 'chat') {
-      setActiveTab('chat');
-      setCoworkNavView('chat');
-    } else if (state.agentMode === 'build') {
-      setActiveTab('code');
-      setCoworkNavView('chat');
+    const current = mainViewRef.current;
+    if (current === 'projects' || current === 'schedule') return;
+
+    const expected: AgentTab =
+      state.agentMode === 'cowork' ? 'cowork' : state.agentMode === 'chat' ? 'chat' : 'code';
+    if (current !== expected) {
+      setMainView(expected);
     }
   }, [state?.agentMode]);
 
-  const navigateCowork = useCallback((view: CoworkNavView) => {
-    if (activeTab !== 'cowork') {
-      setActiveTab('cowork');
-      void setMode('cowork');
-    }
-    setCoworkNavView(view);
+  const navigateToPage = useCallback((view: 'projects' | 'schedule') => {
+    setMainView(view);
     if (view === 'schedule') {
       setScheduleDialogOpen(false);
     }
-  }, [activeTab, setMode]);
-
-  const goToCoworkChat = useCallback(() => {
-    setCoworkNavView('chat');
   }, []);
 
+  const handleSelectSession = useCallback((name: string) => {
+    const mode = sessionModeForName(name);
+    const tab: AgentTab = mode === 'build' ? 'code' : mode;
+    setMainView(tab);
+    void switchSession(name);
+  }, [switchSession]);
+
   const handleNewSession = useCallback(() => {
-    goToCoworkChat();
+    if (mainView === 'projects' || mainView === 'schedule') return;
     void newSession();
-  }, [goToCoworkChat, newSession]);
+  }, [mainView, newSession]);
+
+  const handleSend = useCallback((text: string) => {
+    const tab: AgentTab = isAgentTab(mainView) ? mainView : 'cowork';
+    void sendMessage(text, tab);
+  }, [sendMessage, mainView]);
 
   const handleCreateScratch = useCallback((name: string, instructions: string) => {
     void createCoworkProject(name, { instructions, source: 'scratch' });
-    goToCoworkChat();
-  }, [createCoworkProject, goToCoworkChat]);
+  }, [createCoworkProject]);
 
   const handleCreateScheduleWithAgent = useCallback(() => {
     const projectName = state?.coworkProjects.find((p) => p.id === state.coworkProjectId)?.name ?? 'this project';
     setScheduleDialogOpen(false);
-    goToCoworkChat();
+    setMainView('cowork');
+    void setMode('cowork');
     void sendMessage(
-      `Help me create a scheduled task for Cowork project "${projectName}". Ask what frequency and instruction I want, then save it.`
+      `Help me create a scheduled task for Cowork project "${projectName}". Ask what frequency and instruction I want, then save it.`,
+      'cowork'
     );
-  }, [sendMessage, state?.coworkProjectId, state?.coworkProjects, goToCoworkChat]);
+  }, [sendMessage, setMode, state?.coworkProjectId, state?.coworkProjects]);
 
   const handleSaveSchedule = useCallback((input: Parameters<typeof saveSchedule>[0]) => {
     void saveSchedule(input);
     setScheduleDialogOpen(false);
   }, [saveSchedule]);
+
+  const handleRunSchedule = useCallback(async (id: string) => {
+    setMainView('cowork');
+    await setMode('cowork');
+    await runSchedule(id);
+  }, [runSchedule, setMode]);
 
   if (!ready) {
     return (
@@ -138,9 +155,10 @@ export function App() {
   }
 
   const activeProject = state.coworkProjects.find((p) => p.id === state.coworkProjectId);
-  const isDedicatedPage = activeTab === 'cowork' && coworkNavView !== 'chat';
+  const isDedicatedPage = mainView === 'projects' || mainView === 'schedule';
+  const activeTab: AgentTab = isAgentTab(mainView) ? mainView : 'cowork';
 
-  const schedulePanelProps = {
+  const scheduleFormProps = {
     schedules: state.schedules ?? [],
     projects: state.coworkProjects,
     activeProjectId: state.coworkProjectId,
@@ -160,100 +178,93 @@ export function App() {
           sessions={sessions}
           activeSession={state.sessionName}
           projectRoot={state.projectRoot}
-          onSelect={(name) => { goToCoworkChat(); void switchSession(name); }}
+          onSelect={handleSelectSession}
           onNew={handleNewSession}
-          onNavigateCowork={navigateCowork}
-          coworkNavView={activeTab === 'cowork' ? coworkNavView : 'chat'}
+          onNavigatePage={navigateToPage}
+          mainView={mainView}
           coworkProjects={state.coworkProjects}
           coworkProjectId={state.coworkProjectId}
           agentMode={state.agentMode}
           deliverables={state.deliverables}
           schedulesCount={state.schedules?.length ?? 0}
           onSelectCoworkProject={selectCoworkProject}
-          onCreateCoworkProject={() => navigateCowork('projects')}
+          onCreateCoworkProject={() => navigateToPage('projects')}
           activeTab={activeTab}
           onTabChange={handleTabChange}
         />
 
         <div className="flex flex-1 min-w-0 min-h-0">
           <main className="chat-main flex min-h-0 min-w-0 flex-1 flex-col">
-            {!isDedicatedPage && (
-              <ChatHeader
-                sessionName={state.sessionName}
-                model={state.model}
-                contextUsage={state.contextUsage}
-                agentMode={state.agentMode}
-                projectRoot={state.projectRoot}
-                connectedDirs={state.connectedDirs}
-                coworkProjectName={activeProject?.name}
-                vmStatus={state.vmStatus}
-                onModeChange={setMode}
-                onConnectFolders={connectFolders}
-              />
-            )}
-
-            {activeTab === 'cowork' && coworkNavView === 'projects' && (
+            {mainView === 'projects' && (
               <ProjectsPage
                 projects={state.coworkProjects}
                 activeProjectId={state.coworkProjectId}
-                onBack={goToCoworkChat}
                 onSelect={selectCoworkProject}
                 onCreateScratch={handleCreateScratch}
-                onImportFromChat={() => { void importCoworkFromChat(); goToCoworkChat(); }}
                 onUseExistingFolder={() => void pickCoworkFolder()}
                 onUpdate={updateCoworkProject}
                 onDelete={deleteCoworkProject}
               />
             )}
 
-            {activeTab === 'cowork' && coworkNavView === 'schedule' && (
+            {mainView === 'schedule' && (
               <SchedulePage
-                {...schedulePanelProps}
-                onBack={goToCoworkChat}
+                {...scheduleFormProps}
                 onSave={handleSaveSchedule}
+                onRun={handleRunSchedule}
               />
             )}
 
             {!isDedicatedPage && (
               <>
-                {activeTab !== 'chat' && <SubagentPanel subagents={state.subagents} />}
+                <ChatHeader
+                  sessionName={state.sessionName}
+                  model={state.model}
+                  contextUsage={state.contextUsage}
+                  agentMode={state.agentMode}
+                  projectRoot={state.projectRoot}
+                  connectedDirs={state.connectedDirs}
+                  coworkProjectName={activeProject?.name}
+                  vmStatus={state.vmStatus}
+                  onModeChange={setMode}
+                  onConnectFolders={connectFolders}
+                />
+
+                {mainView !== 'chat' && <SubagentPanel subagents={state.subagents} />}
                 <ChatView
                   agentMode={state.agentMode}
                   activeTab={activeTab}
-                  coworkWorkspaceFolder={
-                    activeTab === 'cowork'
-                      ? (state.coworkWorkspaceFolder ?? state.projectRoot)
-                      : undefined
-                  }
+                  coworkWorkspaceFolder={state.coworkWorkspaceFolder ?? undefined}
+                  codeWorkspaceFolder={state.codeWorkspaceFolder ?? undefined}
                   messages={displayMessages}
                   streamText={streamText}
                   processing={processing}
                   status={status}
                   error={error}
-                  onSend={sendMessage}
+                  onSend={handleSend}
                   onPickCoworkFolder={pickCoworkFolder}
-                  onCreateCoworkProject={() => navigateCowork('projects')}
+                  onCreateCoworkProject={() => navigateToPage('projects')}
                 />
                 <InputBar
                   agentMode={state.agentMode}
                   activeTab={activeTab}
                   processing={processing}
                   commands={commands}
-                  onSend={sendMessage}
+                  onSend={handleSend}
                   onInterrupt={interrupt}
                 />
               </>
             )}
           </main>
 
-          {activeTab === 'cowork' && (
+          {mainView === 'cowork' && (
             <RightSidebar
               activeProject={activeProject}
               schedules={state.schedules ?? []}
               workspaceFiles={state.workspaceFiles ?? []}
               contextFiles={state.contextFiles ?? []}
               onOpenScheduleDialog={() => setScheduleDialogOpen(true)}
-              onOpenSchedulePage={() => navigateCowork('schedule')}
+              onOpenSchedulePage={() => navigateToPage('schedule')}
             />
           )}
         </div>
@@ -262,7 +273,7 @@ export function App() {
       <ScheduleDialog
         open={scheduleDialogOpen}
         onOpenChange={setScheduleDialogOpen}
-        {...schedulePanelProps}
+        {...scheduleFormProps}
         onSave={handleSaveSchedule}
       />
 

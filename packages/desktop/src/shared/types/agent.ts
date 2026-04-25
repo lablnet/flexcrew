@@ -22,6 +22,8 @@ export interface DesktopAgentState {
   connectedDirs: string[];
   /** Persisted Cowork workspace folder (global desktop preference). */
   coworkWorkspaceFolder: string | null;
+  /** Persisted Code workspace folder (global desktop preference). */
+  codeWorkspaceFolder: string | null;
   deliverables: DeliverableFile[];
   schedules: ScheduledTask[];
   permissionMode: PermissionMode;

@@ -40,8 +40,10 @@ export interface AgentApi {
   setPermissionMode: (mode: PermissionMode) => Promise<DesktopAgentState>;
   saveSchedule: (input: ScheduleInput) => Promise<DesktopAgentState>;
   deleteSchedule: (id: string) => Promise<DesktopAgentState>;
+  runSchedule: (id: string) => Promise<DesktopAgentState>;
   pickConnectedFolders: () => Promise<string[]>;
   pickCoworkFolder: () => Promise<DesktopAgentState | null>;
+  pickCodeFolder: () => Promise<DesktopAgentState | null>;
   pickProject: () => Promise<DesktopAgentState | null>;
   onState: (cb: (state: DesktopAgentState) => void) => () => void;
   onTurnStart: (cb: () => void) => () => void;

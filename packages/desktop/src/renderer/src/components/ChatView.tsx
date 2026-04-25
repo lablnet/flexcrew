@@ -28,6 +28,7 @@ interface ChatViewProps {
   agentMode: AgentMode;
   activeTab: 'chat' | 'cowork' | 'code';
   coworkWorkspaceFolder?: string;
+  codeWorkspaceFolder?: string;
   messages: ChatMessage[];
   streamText: string;
   processing: boolean;
@@ -56,6 +57,7 @@ export function ChatView({
   agentMode,
   activeTab,
   coworkWorkspaceFolder,
+  codeWorkspaceFolder,
   messages,
   streamText,
   processing,
@@ -70,6 +72,7 @@ export function ChatView({
   
   // Reference agentMode to satisfy compiler
   void agentMode;
+  void codeWorkspaceFolder;
   
   // Dropdown UI states
   const [showAddMenu, setShowAddMenu] = useState(false);

@@ -28,4 +28,10 @@ export interface ScheduledTask {
   workDir?: string;
   permissionMode?: PermissionMode;
   createdWith?: ScheduleCreatedWith;
+  /** ISO timestamp of the most recent execution attempt. */
+  lastRunAt?: string;
+  lastRunStatus?: 'success' | 'error' | 'running' | 'skipped';
+  /** Short excerpt of the last assistant response or error message. */
+  lastRunSummary?: string;
+  lastRunDurationMs?: number;
 }

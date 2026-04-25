@@ -37,7 +37,40 @@ function normalizeTask(raw: Partial<ScheduledTask>): ScheduledTask {
     workDir: raw.workDir,
     permissionMode: raw.permissionMode,
     createdWith: raw.createdWith,
+    lastRunAt: raw.lastRunAt,
+    lastRunStatus: raw.lastRunStatus,
+    lastRunSummary: raw.lastRunSummary,
+    lastRunDurationMs: raw.lastRunDurationMs,
   };
+}
+
+export interface ScheduleRunUpdate {
+  lastRunAt: string;
+  lastRunStatus: ScheduledTask['lastRunStatus'];
+  lastRunSummary?: string;
+  lastRunDurationMs?: number;
+}
+
+/**
+ * Patch last-run metadata on a stored schedule.
+ */
+export function updateScheduleRun(
+  projectRoot: string,
+  id: string,
+  run: ScheduleRunUpdate
+): ScheduledTask | null {
+  const all = listSchedules(projectRoot);
+  const idx = all.findIndex((t) => t.id === id);
+  if (idx < 0) return null;
+  const updated: ScheduledTask = {
+    ...all[idx]!,
+    ...run,
+    updatedAt: new Date().toISOString(),
+  };
+  all[idx] = updated;
+  const file = schedulesPath(projectRoot);
+  fs.writeFileSync(file, JSON.stringify(all, null, 2));
+  return updated;
 }
 
 export function listSchedules(projectRoot: string): ScheduledTask[] {

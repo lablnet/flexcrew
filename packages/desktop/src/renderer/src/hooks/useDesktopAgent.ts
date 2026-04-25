@@ -78,13 +78,41 @@ export function useDesktopAgent() {
     await refreshSessions();
   }, [refreshSessions]);
 
-  const sendMessage = useCallback(async (text: string) => {
+  const pickCodeFolder = useCallback(async () => {
+    const s = await window.agentApi.pickCodeFolder();
+    if (s) {
+      setState(s);
+      setLiveMessages([]);
+      await refreshSessions();
+    }
+    return s;
+  }, [refreshSessions]);
+
+  const sendMessage = useCallback(async (
+    text: string,
+    activeTab?: 'chat' | 'cowork' | 'code'
+  ) => {
+    let workspaceState = state;
+
+    if (activeTab === 'cowork' && !workspaceState?.coworkWorkspaceFolder) {
+      const picked = await window.agentApi.pickCoworkFolder();
+      if (!picked?.coworkWorkspaceFolder) return;
+      setState(picked);
+      workspaceState = picked;
+    }
+
+    if (activeTab === 'code' && !workspaceState?.codeWorkspaceFolder) {
+      const picked = await window.agentApi.pickCodeFolder();
+      if (!picked?.codeWorkspaceFolder) return;
+      setState(picked);
+    }
+
     setError(null);
     setStreamText('');
     setProcessing(true);
     await window.agentApi.sendMessage(text);
     await refreshSessions();
-  }, [refreshSessions]);
+  }, [refreshSessions, state]);
 
   const interrupt = useCallback(async () => {
     await window.agentApi.interrupt();
@@ -191,6 +219,19 @@ export function useDesktopAgent() {
     setState(s);
   }, []);
 
+  const runSchedule = useCallback(async (id: string) => {
+    setError(null);
+    try {
+      const s = await window.agentApi.runSchedule(id);
+      setState(s);
+      return s;
+    } catch (e: unknown) {
+      const message = e instanceof Error ? e.message : String(e);
+      setError(message);
+      throw e;
+    }
+  }, []);
+
   useEffect(() => {
     void init(undefined, 'cowork');
 
@@ -260,6 +301,7 @@ export function useDesktopAgent() {
     setMode,
     connectFolders,
     pickCoworkFolder,
+    pickCodeFolder,
     selectCoworkProject,
     createCoworkProject,
     updateCoworkProject,
@@ -268,6 +310,7 @@ export function useDesktopAgent() {
     setPermissionMode,
     saveSchedule,
     deleteSchedule,
+    runSchedule,
     refreshSessions,
   };
 }

@@ -68,10 +68,14 @@ const agentApi = {
     ipcRenderer.invoke('agent:save-schedule', input),
   deleteSchedule: (id: string): Promise<DesktopAgentState> =>
     ipcRenderer.invoke('agent:delete-schedule', id),
+  runSchedule: (id: string): Promise<DesktopAgentState> =>
+    ipcRenderer.invoke('agent:run-schedule', id),
   pickConnectedFolders: (): Promise<string[]> =>
     ipcRenderer.invoke('dialog:pick-connected-folders'),
   pickCoworkFolder: (): Promise<DesktopAgentState | null> =>
     ipcRenderer.invoke('dialog:pick-cowork-folder'),
+  pickCodeFolder: (): Promise<DesktopAgentState | null> =>
+    ipcRenderer.invoke('dialog:pick-code-folder'),
   pickProject: (): Promise<DesktopAgentState | null> =>
     ipcRenderer.invoke('dialog:pick-project'),
 

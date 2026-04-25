@@ -10,7 +10,7 @@ import {
   parseEslintJson,
   parseTscOutput,
 } from '../../utils/codeIntel.js';
-import { runCommand } from '../../utils/runCommand.js';
+import { executeToolCommand } from '../../execution/toolContext.js';
 
 const parseDiagnosticsSchema = z.object({
   source: z.enum(['typecheck', 'lint', 'auto']).optional().describe('Diagnostic source, defaults to auto'),
@@ -57,7 +57,7 @@ export class ParseDiagnosticsTool extends CoreTool<typeof parseDiagnosticsSchema
       return `[DENIED BY USER] ${message || 'Diagnostics run was denied.'}`;
     }
 
-    const result = runCommand(command, root, timeout_seconds * 1000);
+    const result = await executeToolCommand(command, this.workspace, timeout_seconds);
     const combined = `${result.stdout}\n${result.stderr}`;
     const entries = mode === 'eslint'
       ? parseEslintJson(result.stdout) 

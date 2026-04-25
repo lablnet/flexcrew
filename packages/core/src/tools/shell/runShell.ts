@@ -1,10 +1,8 @@
 import { z } from 'zod';
 import { CoreTool } from '../base.js';
 import { requestApproval } from '../../services/approval.js';
-import { getParentAgentContext } from '../../agent/parentContext.js';
-import { DEFAULT_AGENT_CONFIG } from '../../agent/constants.js';
-import { executeCommand, formatCommandResult } from '../../execution/executionRouter.js';
-import { AgentConfig } from '../../types/core.js';
+import { formatCommandResult } from '../../execution/executionRouter.js';
+import { executeToolCommand, resolveToolAgentConfig } from '../../execution/toolContext.js';
 
 const runShellSchema = z.object({
   command: z.string().describe('Shell command to execute'),
@@ -19,11 +17,7 @@ export class RunShellTool extends CoreTool<typeof runShellSchema> {
 
   async _call({ command, timeout = 30 }: z.infer<typeof runShellSchema>): Promise<string> {
     const ws = this.workspace;
-    const parent = getParentAgentContext();
-    const config: AgentConfig = parent?.agent.config ?? {
-      ...DEFAULT_AGENT_CONFIG,
-      projectRoot: ws.root,
-    };
+    const config = resolveToolAgentConfig(ws);
 
     if (config.agentMode !== 'cowork' && config.role !== 'cowork') {
       const [approved, message] = await requestApproval('shell', command);
@@ -32,7 +26,7 @@ export class RunShellTool extends CoreTool<typeof runShellSchema> {
       }
     }
 
-    const result = await executeCommand(command, ws.root, config, timeout);
+    const result = await executeToolCommand(command, ws, timeout);
     if (result.tier === 'vm-unavailable') {
       return result.stderr;
     }

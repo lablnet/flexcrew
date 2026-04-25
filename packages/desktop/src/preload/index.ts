@@ -39,7 +39,7 @@ const agentApi = {
     ipcRenderer.invoke('agent:create-cowork-project', name),
   pickConnectedFolders: (): Promise<string[]> =>
     ipcRenderer.invoke('dialog:pick-connected-folders'),
-  pickProject: (): Promise<string | null> =>
+  pickProject: (): Promise<DesktopAgentState | null> =>
     ipcRenderer.invoke('dialog:pick-project'),
 
   onState: (cb: (state: DesktopAgentState) => void) => {

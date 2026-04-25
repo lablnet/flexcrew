@@ -15,6 +15,7 @@ import {
   addConnectedFolders,
   selectCoworkProject,
   createCoworkProject,
+  pickProjectRoot,
 } from './agentHost.js';
 import type { AgentMode } from '@agentbuild/core/types/agent.js';
 
@@ -90,6 +91,7 @@ export function registerIpcHandlers(): void {
       title: 'Select project folder',
     });
     if (result.canceled || result.filePaths.length === 0) return null;
-    return result.filePaths[0];
+    const folder = result.filePaths[0];
+    return pickProjectRoot(folder);
   });
 }

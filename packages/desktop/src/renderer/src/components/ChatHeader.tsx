@@ -8,6 +8,8 @@ interface ChatHeaderProps {
   model: string;
   contextUsage: ContextUsage;
   agentMode: AgentMode;
+  projectRoot: string;
+  connectedDirs: string[];
   coworkProjectName?: string;
   vmStatus: { ready: boolean; message: string };
   onModeChange: (mode: AgentMode) => void;
@@ -30,11 +32,18 @@ function usageColor(percent: number): string {
   return 'text-[#4ade80]';
 }
 
+function folderLabel(absPath: string): string {
+  const parts = absPath.split('/').filter(Boolean);
+  return parts[parts.length - 1] ?? absPath;
+}
+
 export function ChatHeader({
   sessionName,
   model,
   contextUsage,
   agentMode,
+  projectRoot,
+  connectedDirs,
   coworkProjectName,
   vmStatus,
   onModeChange,
@@ -91,13 +100,25 @@ export function ChatHeader({
                 VM {vmStatus.ready ? 'ready' : 'unavailable'}
                 {vmStatus.backend ? ` (${vmStatus.backend})` : ''}
               </span>
+              <span className="text-[10px] text-[#6b6b7b]" title={projectRoot}>
+                Root: {folderLabel(projectRoot)}
+              </span>
+              {connectedDirs.length > 0 && (
+                <span
+                  className="max-w-[180px] truncate text-[10px] text-[#8b8b9a]"
+                  title={connectedDirs.join('\n')}
+                >
+                  +{connectedDirs.length} folder{connectedDirs.length !== 1 ? 's' : ''}:{' '}
+                  {connectedDirs.map(folderLabel).join(', ')}
+                </span>
+              )}
               {onConnectFolders && (
                 <button
                   type="button"
                   onClick={onConnectFolders}
                   className="text-[10px] text-[#818cf8] hover:underline"
                 >
-                  + folders
+                  + connect folder
                 </button>
               )}
             </>

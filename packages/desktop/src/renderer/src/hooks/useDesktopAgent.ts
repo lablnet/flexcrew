@@ -80,9 +80,13 @@ export function useDesktopAgent() {
   }, [pendingApproval]);
 
   const pickProject = useCallback(async () => {
-    const root = await window.agentApi.pickProject();
-    if (root) await init(root);
-  }, [init]);
+    const next = await window.agentApi.pickProject();
+    if (next) {
+      setState(next);
+      setLiveMessages([]);
+      await refreshSessions();
+    }
+  }, [refreshSessions]);
 
   const setMode = useCallback(async (mode: 'build' | 'cowork') => {
     const s = await window.agentApi.setMode(mode);

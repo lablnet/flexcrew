@@ -106,6 +106,18 @@ export function buildCoworkProjectSystemPrompt(
   project: CoworkProject
 ): string {
   const parts = [`Cowork project: ${project.name} (id: ${project.id})`];
+  parts.push(
+    `Workspace anchor (project root): ${projectRoot}\n` +
+      'Shell commands (`sandboxed_run`) use this directory as cwd. ' +
+      'Deliverables go under `<project-root>/outputs/`.'
+  );
+  const connected = project.connectedDirs ?? [];
+  if (connected.length > 0) {
+    parts.push(
+      'Connected folders (file read/write scope — use absolute paths in tools):\n' +
+        connected.map((d) => `- ${d}`).join('\n')
+    );
+  }
   const dir = getCoworkProjectDir(projectRoot, project.id);
   const instructionsPath = path.join(dir, 'INSTRUCTIONS.md');
   if (fs.existsSync(instructionsPath)) {

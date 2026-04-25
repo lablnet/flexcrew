@@ -17,6 +17,15 @@ The AgentBuild desktop app supports two Primary Agent modes via the header tab s
 - Delegate coding work via `delegate_to_coding`
 - VM status shown in header (ready / unavailable)
 
+### Two different “folder” actions
+
+| UI control | What it sets | Shell cwd | Agent file scope |
+|------------|--------------|-----------|------------------|
+| **Sidebar footer** (folder name) | **Project root** — workspace anchor, sessions store, `~/.agentbuild/projects/<slug>/` | Yes (`sandboxed_run` uses this) | Primary tree |
+| **Header “+ connect folder”** | **Connected folders** — extra absolute paths for file tools | No (shell stays on project root) | Read/write via absolute paths; listed in system prompt |
+
+On first launch without picking a folder, project root defaults to the Electron process `cwd` (often the app/monorepo dir), not your Downloads folder. Use the footer picker to set the anchor, then “+ connect folder” for additional locations.
+
 ## UI components
 
 | Component | Purpose |

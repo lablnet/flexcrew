@@ -1,9 +1,12 @@
 import type { ApprovalChoice } from '@agentbuild/core/types/core.js';
+import type { PermissionMode } from '@agentbuild/core/types/agent.js';
+import type { CoworkProject } from '@agentbuild/core/types/cowork.js';
 import type { Question } from '@agentbuild/core/types/qa.js';
 import type { SessionMeta } from '@agentbuild/core/types/session.js';
 import type { ChatMessage } from './chat.js';
 import type { DesktopAgentState } from './agent.js';
 import type { SlashCommandInfo } from './commands.js';
+import type { ScheduleInput } from './workspace.js';
 
 export type { ApprovalChoice };
 
@@ -22,7 +25,21 @@ export interface AgentApi {
   setMode: (mode: 'build' | 'chat' | 'cowork') => Promise<DesktopAgentState>;
   addConnectedFolders: (folders: string[]) => Promise<DesktopAgentState>;
   selectCoworkProject: (id: string) => Promise<DesktopAgentState>;
-  createCoworkProject: (name?: string) => Promise<DesktopAgentState>;
+  createCoworkProject: (
+    name?: string,
+    options?: {
+      description?: string;
+      instructions?: string;
+      workDir?: string;
+      source?: 'scratch' | 'import' | 'existing';
+    }
+  ) => Promise<DesktopAgentState>;
+  updateCoworkProject: (project: CoworkProject) => Promise<DesktopAgentState>;
+  deleteCoworkProject: (id: string) => Promise<DesktopAgentState>;
+  importCoworkFromChat: (sessionName?: string) => Promise<DesktopAgentState>;
+  setPermissionMode: (mode: PermissionMode) => Promise<DesktopAgentState>;
+  saveSchedule: (input: ScheduleInput) => Promise<DesktopAgentState>;
+  deleteSchedule: (id: string) => Promise<DesktopAgentState>;
   pickConnectedFolders: () => Promise<string[]>;
   pickCoworkFolder: () => Promise<DesktopAgentState | null>;
   pickProject: () => Promise<DesktopAgentState | null>;

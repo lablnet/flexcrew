@@ -1,3 +1,6 @@
+/** How a Cowork project was created. */
+export type CoworkProjectSource = 'scratch' | 'import' | 'existing';
+
 /**
  * Cowork project metadata stored in the project index.
  *
@@ -7,10 +10,14 @@
 export interface CoworkProject {
   id: string;
   name: string;
+  description?: string;
   instructions?: string;
-  /** Extra folders the agent may read (absolute paths); persisted per project. */
-  connectedDirs?: string[];
+  /** Workspace folder for this project (absolute path). */
+  workDir?: string;
+  source?: CoworkProjectSource;
+  pinned?: boolean;
   createdAt: string;
+  updatedAt?: string;
 }
 
 /** Session file name for a Cowork project (one conversation per project). */

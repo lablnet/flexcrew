@@ -2,7 +2,15 @@ import { contextBridge, ipcRenderer } from 'electron';
 import { electronAPI } from '@electron-toolkit/preload';
 import type { SessionMeta } from '@agentbuild/core/types/session.js';
 import type { Question } from '@agentbuild/core/types/qa.js';
-import type { ApprovalChoice, ChatMessage, DesktopAgentState, SlashCommandInfo } from '../shared/types.js';
+import type { CoworkProject } from '@agentbuild/core/types/cowork.js';
+import type { PermissionMode } from '@agentbuild/core/types/agent.js';
+import type {
+  ApprovalChoice,
+  ChatMessage,
+  DesktopAgentState,
+  ScheduleInput,
+  SlashCommandInfo,
+} from '../shared/types.js';
 
 export type { ApprovalChoice };
 
@@ -19,12 +27,15 @@ const agentApi = {
     ipcRenderer.invoke('agent:send-message', text),
   interrupt: (): Promise<DesktopAgentState | null> =>
     ipcRenderer.invoke('agent:interrupt'),
-  approve: (id: string, choice: ApprovalChoice): void =>
-    ipcRenderer.invoke('agent:approve', id, choice),
-  submitQA: (id: string, answers: Record<string, string>): void =>
-    ipcRenderer.invoke('agent:qa-submit', id, answers),
-  cancelQA: (id: string): void =>
-    ipcRenderer.invoke('agent:qa-cancel', id),
+  approve: (id: string, choice: ApprovalChoice): void => {
+    void ipcRenderer.invoke('agent:approve', id, choice);
+  },
+  submitQA: (id: string, answers: Record<string, string>): void => {
+    void ipcRenderer.invoke('agent:qa-submit', id, answers);
+  },
+  cancelQA: (id: string): void => {
+    void ipcRenderer.invoke('agent:qa-cancel', id);
+  },
   getState: (): Promise<DesktopAgentState | null> =>
     ipcRenderer.invoke('agent:get-state'),
   listCommands: (): Promise<SlashCommandInfo[]> =>
@@ -35,8 +46,28 @@ const agentApi = {
     ipcRenderer.invoke('agent:add-connected-folders', folders),
   selectCoworkProject: (id: string): Promise<DesktopAgentState> =>
     ipcRenderer.invoke('agent:select-cowork-project', id),
-  createCoworkProject: (name?: string): Promise<DesktopAgentState> =>
-    ipcRenderer.invoke('agent:create-cowork-project', name),
+  createCoworkProject: (
+    name?: string,
+    options?: {
+      description?: string;
+      instructions?: string;
+      workDir?: string;
+      source?: 'scratch' | 'import' | 'existing';
+    }
+  ): Promise<DesktopAgentState> =>
+    ipcRenderer.invoke('agent:create-cowork-project', name, options),
+  updateCoworkProject: (project: CoworkProject): Promise<DesktopAgentState> =>
+    ipcRenderer.invoke('agent:update-cowork-project', project),
+  deleteCoworkProject: (id: string): Promise<DesktopAgentState> =>
+    ipcRenderer.invoke('agent:delete-cowork-project', id),
+  importCoworkFromChat: (sessionName?: string): Promise<DesktopAgentState> =>
+    ipcRenderer.invoke('agent:import-cowork-from-chat', sessionName),
+  setPermissionMode: (mode: PermissionMode): Promise<DesktopAgentState> =>
+    ipcRenderer.invoke('agent:set-permission-mode', mode),
+  saveSchedule: (input: ScheduleInput): Promise<DesktopAgentState> =>
+    ipcRenderer.invoke('agent:save-schedule', input),
+  deleteSchedule: (id: string): Promise<DesktopAgentState> =>
+    ipcRenderer.invoke('agent:delete-schedule', id),
   pickConnectedFolders: (): Promise<string[]> =>
     ipcRenderer.invoke('dialog:pick-connected-folders'),
   pickCoworkFolder: (): Promise<DesktopAgentState | null> =>
@@ -114,8 +145,6 @@ if (process.contextIsolated) {
     console.error(error);
   }
 } else {
-  // @ts-expect-error fallback
-  window.electron = electronAPI;
-  // @ts-expect-error fallback
-  window.agentApi = agentApi;
+  (window as unknown as { electron: typeof electronAPI; agentApi: typeof agentApi }).electron = electronAPI;
+  (window as unknown as { electron: typeof electronAPI; agentApi: typeof agentApi }).agentApi = agentApi;
 }

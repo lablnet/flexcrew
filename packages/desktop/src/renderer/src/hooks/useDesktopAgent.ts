@@ -1,7 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { SessionMeta } from '@agentbuild/core/types/session.js';
 import type { ApprovalChoice } from '@agentbuild/core/types/core.js';
-import type { ChatMessage, DesktopAgentState, SlashCommandInfo } from '../../../shared/types/index.js';
+import type { CoworkProject } from '@agentbuild/core/types/cowork.js';
+import type { PermissionMode } from '@agentbuild/core/types/agent.js';
+import type {
+  ChatMessage,
+  DesktopAgentState,
+  ScheduleInput,
+  SlashCommandInfo,
+} from '../../../shared/types/index.js';
 import type { PendingApproval } from '../../../shared/types/approval.js';
 import type { PendingQA } from '../../../shared/types/qa.js';
 
@@ -36,13 +43,23 @@ export function useDesktopAgent() {
     setCommands(list);
   }, []);
 
-  const init = useCallback(async (projectRoot?: string) => {
-    const s = await window.agentApi.init(projectRoot);
-    setState(s);
-    setLiveMessages([]);
-    await refreshSessions();
-    await refreshCommands();
-    setReady(true);
+  const init = useCallback(async (projectRoot?: string, initialMode?: 'build' | 'chat' | 'cowork') => {
+    try {
+      let s = await window.agentApi.init(projectRoot);
+      if (initialMode && s.agentMode !== initialMode) {
+        s = await window.agentApi.setMode(initialMode);
+      }
+      setState(s);
+      setLiveMessages([]);
+      setError(null);
+      await refreshSessions();
+      await refreshCommands();
+    } catch (e: unknown) {
+      const message = e instanceof Error ? e.message : String(e);
+      setError(message || 'Failed to start agent');
+    } finally {
+      setReady(true);
+    }
   }, [refreshSessions, refreshCommands]);
 
   const switchSession = useCallback(async (name: string) => {
@@ -122,17 +139,60 @@ export function useDesktopAgent() {
     await refreshSessions();
   }, [refreshSessions]);
 
-  const createCoworkProject = useCallback(async () => {
-    const name = `Project ${new Date().toISOString().slice(0, 10)}`;
-    const s = await window.agentApi.createCoworkProject(name);
+  const createCoworkProject = useCallback(async (
+    name?: string,
+    options?: {
+      description?: string;
+      instructions?: string;
+      workDir?: string;
+      source?: 'scratch' | 'import' | 'existing';
+    }
+  ) => {
+    const projectName = name ?? `Project ${new Date().toISOString().slice(0, 10)}`;
+    const s = await window.agentApi.createCoworkProject(projectName, options);
     setState(s);
     setStreamText('');
     setLiveMessages([]);
     await refreshSessions();
   }, [refreshSessions]);
 
+  const updateCoworkProject = useCallback(async (project: CoworkProject) => {
+    const s = await window.agentApi.updateCoworkProject(project);
+    setState(s);
+    await refreshSessions();
+  }, [refreshSessions]);
+
+  const deleteCoworkProject = useCallback(async (id: string) => {
+    const s = await window.agentApi.deleteCoworkProject(id);
+    setState(s);
+    await refreshSessions();
+  }, [refreshSessions]);
+
+  const importCoworkFromChat = useCallback(async (sessionName?: string) => {
+    const s = await window.agentApi.importCoworkFromChat(sessionName);
+    setState(s);
+    setStreamText('');
+    setLiveMessages([]);
+    await refreshSessions();
+  }, [refreshSessions]);
+
+  const setPermissionMode = useCallback(async (mode: PermissionMode) => {
+    const s = await window.agentApi.setPermissionMode(mode);
+    setState(s);
+  }, []);
+
+  const saveSchedule = useCallback(async (input: ScheduleInput) => {
+    const s = await window.agentApi.saveSchedule(input);
+    setState(s);
+  }, []);
+
+  const deleteSchedule = useCallback(async (id: string) => {
+    const s = await window.agentApi.deleteSchedule(id);
+    setState(s);
+  }, []);
+
   useEffect(() => {
-    void init();
+    void init(undefined, 'cowork');
 
     const unsubs = [
       window.agentApi.onState((next) => {
@@ -202,6 +262,12 @@ export function useDesktopAgent() {
     pickCoworkFolder,
     selectCoworkProject,
     createCoworkProject,
+    updateCoworkProject,
+    deleteCoworkProject,
+    importCoworkFromChat,
+    setPermissionMode,
+    saveSchedule,
+    deleteSchedule,
     refreshSessions,
   };
 }

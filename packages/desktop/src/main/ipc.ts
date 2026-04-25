@@ -15,9 +15,18 @@ import {
   addConnectedFolders,
   selectCoworkProject,
   createCoworkProject,
+  updateCoworkProject,
+  deleteCoworkProjectById,
+  importCoworkFromChat,
   pickProjectRoot,
   setCoworkWorkspace,
+  setPermissionMode,
+  saveScheduledTask,
+  removeScheduledTask,
 } from './agentHost.js';
+import type { CoworkProject } from '@agentbuild/core/types/cowork.js';
+import type { PermissionMode } from '@agentbuild/core/types/agent.js';
+import type { ScheduleInput } from '../shared/types/workspace.js';
 import type { AgentMode } from '@agentbuild/core/types/agent.js';
 
 export function registerIpcHandlers(): void {
@@ -77,8 +86,37 @@ export function registerIpcHandlers(): void {
     return selectCoworkProject(id);
   });
 
-  ipcMain.handle('agent:create-cowork-project', async (_e, name?: string) => {
-    return createCoworkProject(name ?? '');
+  ipcMain.handle('agent:create-cowork-project', async (_e, name?: string, options?: {
+    description?: string;
+    instructions?: string;
+    workDir?: string;
+    source?: 'scratch' | 'import' | 'existing';
+  }) => {
+    return createCoworkProject(name ?? '', options);
+  });
+
+  ipcMain.handle('agent:update-cowork-project', async (_e, project: CoworkProject) => {
+    return updateCoworkProject(project);
+  });
+
+  ipcMain.handle('agent:delete-cowork-project', async (_e, id: string) => {
+    return deleteCoworkProjectById(id);
+  });
+
+  ipcMain.handle('agent:import-cowork-from-chat', async (_e, sessionName?: string) => {
+    return importCoworkFromChat(sessionName);
+  });
+
+  ipcMain.handle('agent:set-permission-mode', async (_e, mode: PermissionMode) => {
+    return setPermissionMode(mode);
+  });
+
+  ipcMain.handle('agent:save-schedule', async (_e, input: ScheduleInput) => {
+    return saveScheduledTask(input);
+  });
+
+  ipcMain.handle('agent:delete-schedule', async (_e, id: string) => {
+    return removeScheduledTask(id);
   });
 
   ipcMain.handle('dialog:pick-connected-folders', async () => {

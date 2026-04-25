@@ -62,13 +62,103 @@ export function saveCoworkProject(projectRoot: string, project: CoworkProject): 
   const projDir = getCoworkProjectDir(projectRoot, project.id);
   if (!fs.existsSync(projDir)) fs.mkdirSync(projDir, { recursive: true });
 
+  const now = new Date().toISOString();
+  const normalized: CoworkProject = {
+    ...project,
+    updatedAt: project.updatedAt || now,
+    createdAt: project.createdAt || now,
+  };
+
   const all = listCoworkProjects(projectRoot).filter((p) => p.id !== project.id);
-  all.push(project);
+  all.push(normalized);
   fs.writeFileSync(path.join(root, 'projects.json'), JSON.stringify(all, null, 2));
 
-  if (project.instructions) {
-    fs.writeFileSync(path.join(projDir, 'INSTRUCTIONS.md'), project.instructions);
+  if (normalized.instructions) {
+    fs.writeFileSync(path.join(projDir, 'INSTRUCTIONS.md'), normalized.instructions);
   }
+}
+
+/**
+ * Delete a Cowork project and its metadata directory.
+ */
+export function deleteCoworkProject(projectRoot: string, projectId: string): boolean {
+  const all = listCoworkProjects(projectRoot);
+  const next = all.filter((p) => p.id !== projectId);
+  if (next.length === all.length) return false;
+
+  const root = coworkRoot(projectRoot);
+  fs.writeFileSync(path.join(root, 'projects.json'), JSON.stringify(next, null, 2));
+
+  const projDir = getCoworkProjectDir(projectRoot, projectId);
+  if (fs.existsSync(projDir)) {
+    fs.rmSync(projDir, { recursive: true, force: true });
+  }
+  return true;
+}
+
+export type { CoworkProjectSort } from '../utils/coworkProjects.js';
+export { sortCoworkProjects } from '../utils/coworkProjects.js';
+
+export interface WorkspaceFileEntry {
+  name: string;
+  path: string;
+  type: string;
+  isDirectory: boolean;
+}
+
+function fileType(name: string, isDirectory: boolean): string {
+  if (isDirectory) return 'folder';
+  const ext = path.extname(name).slice(1).toLowerCase();
+  return ext || 'file';
+}
+
+/**
+ * List files in a workspace folder (shallow + one level of subdirs).
+ */
+export function listWorkspaceFiles(
+  workspaceDir: string,
+  maxEntries = 80
+): WorkspaceFileEntry[] {
+  const resolved = path.resolve(workspaceDir);
+  if (!fs.existsSync(resolved)) return [];
+
+  const out: WorkspaceFileEntry[] = [];
+  const skip = new Set(['node_modules', '.git', '.agentbuild', 'dist', 'out']);
+
+  const addEntry = (name: string, rel: string, isDirectory: boolean) => {
+    if (out.length >= maxEntries) return;
+    out.push({
+      name: isDirectory ? `${name}/` : name,
+      path: rel,
+      type: fileType(name, isDirectory),
+      isDirectory,
+    });
+  };
+
+  try {
+    for (const entry of fs.readdirSync(resolved, { withFileTypes: true })) {
+      if (entry.name.startsWith('.')) continue;
+      if (skip.has(entry.name)) continue;
+      const rel = entry.name;
+      addEntry(entry.name, rel, entry.isDirectory());
+      if (entry.isDirectory() && out.length < maxEntries) {
+        const sub = path.join(resolved, entry.name);
+        try {
+          for (const child of fs.readdirSync(sub, { withFileTypes: true })) {
+            if (child.name.startsWith('.')) continue;
+            addEntry(child.name, path.join(rel, child.name), child.isDirectory());
+            if (out.length >= maxEntries) break;
+          }
+        } catch {
+          // skip unreadable subdir
+        }
+      }
+    }
+  } catch {
+    return [];
+  }
+
+  return out;
 }
 
 function lastProjectPath(projectRoot: string): string {

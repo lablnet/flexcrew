@@ -35,6 +35,7 @@ export class ScheduleCommand extends Command {
         name,
         cron,
         prompt,
+        frequency: 'custom',
         agentMode: ctx.agent.agentMode ?? 'build',
         enabled: true,
         createdAt: new Date().toISOString(),

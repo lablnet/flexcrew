@@ -19,7 +19,7 @@
     "@agentbuild/core": "workspace:*",
     "@electron-toolkit/preload": "^3.0.2",
     "@electron-toolkit/utils": "^4.0.0",
-    "@lablnet/ui": "workspace:*",
+    "@lablnet/ui": "^1.0.1",
     "lucide-react": "^0.562.0",
     "node-cron": "^3.0.3",
     "react": "^19.2.7",

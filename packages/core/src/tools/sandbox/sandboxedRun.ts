@@ -1,9 +1,7 @@
 import { z } from 'zod';
 import { CoreTool } from '../base.js';
-import { getParentAgentContext } from '../../agent/parentContext.js';
-import { DEFAULT_AGENT_CONFIG } from '../../agent/constants.js';
-import { executeCommand, formatCommandResult } from '../../execution/executionRouter.js';
-import { AgentConfig } from '../../types/core.js';
+import { formatCommandResult } from '../../execution/executionRouter.js';
+import { executeToolCommand, resolveToolAgentConfig } from '../../execution/toolContext.js';
 
 const sandboxedRunSchema = z.object({
   command: z.string().describe('The shell command to execute in the sandbox'),
@@ -18,17 +16,11 @@ export class SandboxedRunTool extends CoreTool<typeof sandboxedRunSchema> {
 
   async _call({ command, timeout = 30 }: z.infer<typeof sandboxedRunSchema>): Promise<string> {
     const ws = this.workspace;
-    const parent = getParentAgentContext();
-    const base: AgentConfig = parent?.agent.config ?? {
-      ...DEFAULT_AGENT_CONFIG,
-      projectRoot: ws.root,
-    };
-    const config: AgentConfig = {
-      ...base,
-      executionTier: base.executionTier ?? 'docker',
-    };
+    const base = resolveToolAgentConfig(ws);
 
-    const result = await executeCommand(command, ws.root, config, timeout);
+    const result = await executeToolCommand(command, ws, timeout, {
+      executionTier: base.executionTier ?? 'docker',
+    });
     return formatCommandResult(command, result);
   }
 }

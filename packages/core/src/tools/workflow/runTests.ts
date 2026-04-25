@@ -2,7 +2,10 @@ import { z } from 'zod';
 import { CoreTool } from '../base.js';
 import { requestApproval } from '../../services/approval.js';
 import { defaultTestCommand } from '../../utils/projectRunner.js';
-import { formatCommandOutput, runCommand } from '../../utils/runCommand.js';
+import {
+  executeToolCommand,
+  formatWorkflowCommandResult,
+} from '../../execution/toolContext.js';
 
 const runTestsSchema = z.object({
   timeout_seconds: z.number().optional().describe('Command timeout in seconds, defaults to 300'),
@@ -25,8 +28,8 @@ export class RunTestsTool extends CoreTool<typeof runTestsSchema> {
       return `[DENIED BY USER] ${message || 'Test execution was denied.'}`;
     }
 
-    const result = runCommand(command, this.workspace.root, timeout_seconds * 1000);
+    const result = await executeToolCommand(command, this.workspace, timeout_seconds);
     const summary = result.exitCode === 0 ? 'Tests passed' : 'Tests failed';
-    return formatCommandOutput(summary, command, result);
+    return formatWorkflowCommandResult(summary, command, result);
   }
 }

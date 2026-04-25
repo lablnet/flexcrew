@@ -5,7 +5,10 @@ import {
   buildPackageScriptCommand,
   readPackageScripts,
 } from '../../utils/projectRunner.js';
-import { formatCommandOutput, runCommand } from '../../utils/runCommand.js';
+import {
+  executeToolCommand,
+  formatWorkflowCommandResult,
+} from '../../execution/toolContext.js';
 
 const runProjectScriptSchema = z.object({
   script: z.string().describe('Script name from package.json (e.g. dev, build, test) or Makefile target'),
@@ -40,7 +43,7 @@ export class RunProjectScriptTool extends CoreTool<typeof runProjectScriptSchema
       return `[DENIED BY USER] ${message || 'Command execution was denied.'}`;
     }
 
-    const result = runCommand(command, root, timeout_seconds * 1000);
-    return formatCommandOutput(`Ran script "${script}"`, command, result);
+    const result = await executeToolCommand(command, this.workspace, timeout_seconds);
+    return formatWorkflowCommandResult(`Ran script "${script}"`, command, result);
   }
 }

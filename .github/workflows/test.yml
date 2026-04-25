@@ -12,14 +12,8 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout agentbuild
+      - name: Checkout code
         uses: actions/checkout@v4
-
-      - name: Checkout @lablnet/ui (workspace sibling)
-        run: |
-          if [ ! -d "../ui" ]; then
-            git clone --depth 1 https://github.com/lablnet/ui.git ../ui
-          fi
 
       - name: Install pnpm
         uses: pnpm/action-setup@v4

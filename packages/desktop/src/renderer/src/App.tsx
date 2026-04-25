@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
+import { SidebarLayout } from '@lablnet/ui';
 import { SessionSidebar } from './components/SessionSidebar.js';
 import { ChatHeader } from './components/ChatHeader.js';
 import { ChatView } from './components/ChatView.js';
@@ -154,7 +155,7 @@ export function App() {
 
   return (
     <>
-      <div className="flex h-full min-h-0 overflow-hidden bg-background">
+      <SidebarLayout className="h-full min-h-0 overflow-hidden">
         <SessionSidebar
           sessions={sessions}
           activeSession={state.sessionName}
@@ -256,7 +257,7 @@ export function App() {
             />
           )}
         </div>
-      </div>
+      </SidebarLayout>
 
       <ScheduleDialog
         open={scheduleDialogOpen}

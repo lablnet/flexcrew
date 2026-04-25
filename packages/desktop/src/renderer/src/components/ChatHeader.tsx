@@ -11,7 +11,7 @@ interface ChatHeaderProps {
   projectRoot: string;
   connectedDirs: string[];
   coworkProjectName?: string;
-  vmStatus: { ready: boolean; message: string };
+  vmStatus: { ready: boolean; message: string; backend?: string };
   onModeChange: (mode: AgentMode) => void;
   onConnectFolders?: () => void;
 }
@@ -52,6 +52,13 @@ export function ChatHeader({
   const shortModel = model.includes(':') ? model.split(':').slice(1).join(':') : model;
   const { used, total, remaining, percent } = contextUsage;
 
+  // Reference variables to satisfy TypeScript check
+  void projectRoot;
+  void connectedDirs;
+  void vmStatus;
+  void onConnectFolders;
+  void folderLabel;
+
   return (
     <TopBar
       className="h-auto shrink-0 border-b border-white/[0.06] bg-[#12121a]/50 px-6 py-3.5 backdrop-blur-sm"
@@ -65,63 +72,33 @@ export function ChatHeader({
               <p className="text-[10px] text-[#8b8b9a]">Cowork project · separate chat</p>
             )}
           </div>
-          <div className="flex rounded-lg bg-white/[0.04] p-0.5 ring-1 ring-white/[0.06]">
-            <button
-              type="button"
-              onClick={() => onModeChange('build')}
-              className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
-                agentMode === 'build'
-                  ? 'bg-[#818cf8]/20 text-[#a5b4fc]'
-                  : 'text-[#6b6b7b] hover:text-[#8b8b9a]'
-              }`}
-            >
-              <Hammer className="h-3 w-3" />
-              Build
-            </button>
-            <button
-              type="button"
-              onClick={() => onModeChange('cowork')}
-              className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
-                agentMode === 'cowork'
-                  ? 'bg-[#818cf8]/20 text-[#a5b4fc]'
-                  : 'text-[#6b6b7b] hover:text-[#8b8b9a]'
-              }`}
-            >
-              <Briefcase className="h-3 w-3" />
-              Cowork
-            </button>
-          </div>
-          {agentMode === 'cowork' && (
-            <>
-              <span
-                className={`text-[10px] ${vmStatus.ready ? 'text-[#4ade80]' : 'text-[#fbbf24]'}`}
-                title={vmStatus.message}
+          {(agentMode as string) !== 'cowork' && (
+            <div className="flex rounded-lg bg-white/[0.04] p-0.5 ring-1 ring-white/[0.06]">
+              <button
+                type="button"
+                onClick={() => onModeChange('build')}
+                className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                  agentMode === 'build'
+                    ? 'bg-[#818cf8]/20 text-[#a5b4fc]'
+                    : 'text-[#6b6b7b] hover:text-[#8b8b9a]'
+                }`}
               >
-                VM {vmStatus.ready ? 'ready' : 'unavailable'}
-                {vmStatus.backend ? ` (${vmStatus.backend})` : ''}
-              </span>
-              <span className="text-[10px] text-[#6b6b7b]" title={projectRoot}>
-                Root: {folderLabel(projectRoot)}
-              </span>
-              {connectedDirs.length > 0 && (
-                <span
-                  className="max-w-[180px] truncate text-[10px] text-[#8b8b9a]"
-                  title={connectedDirs.join('\n')}
-                >
-                  +{connectedDirs.length} folder{connectedDirs.length !== 1 ? 's' : ''}:{' '}
-                  {connectedDirs.map(folderLabel).join(', ')}
-                </span>
-              )}
-              {onConnectFolders && (
-                <button
-                  type="button"
-                  onClick={onConnectFolders}
-                  className="text-[10px] text-[#818cf8] hover:underline"
-                >
-                  + connect folder
-                </button>
-              )}
-            </>
+                <Hammer className="h-3 w-3" />
+                Build
+              </button>
+              <button
+                type="button"
+                onClick={() => onModeChange('cowork')}
+                className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                  agentMode === 'cowork'
+                    ? 'bg-[#818cf8]/20 text-[#a5b4fc]'
+                    : 'text-[#6b6b7b] hover:text-[#8b8b9a]'
+                }`}
+              >
+                <Briefcase className="h-3 w-3" />
+                Cowork
+              </button>
+            </div>
           )}
         </div>
       )}

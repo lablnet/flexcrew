@@ -1,13 +1,13 @@
+import { useState, useEffect, useCallback } from 'react';
 import { SidebarLayout } from '@lablnet/ui';
 import { SessionSidebar } from './components/SessionSidebar.js';
 import { ChatHeader } from './components/ChatHeader.js';
 import { ChatView } from './components/ChatView.js';
 import { InputBar } from './components/InputBar.js';
 import { SubagentPanel } from './components/SubagentPanel.js';
-import { CoworkProjectsPanel } from './components/CoworkProjectsPanel.js';
-import { DeliverablesTray } from './components/DeliverablesTray.js';
 import { ApprovalModal } from './components/ApprovalModal.js';
 import { QAModal } from './components/QAModal.js';
+import { RightSidebar } from './components/RightSidebar.js';
 import { useDesktopAgent } from './hooks/useDesktopAgent.js';
 
 export function App() {
@@ -37,6 +37,29 @@ export function App() {
     createCoworkProject,
   } = useDesktopAgent();
 
+  const [activeTab, setActiveTab] = useState<'chat' | 'cowork' | 'code'>('cowork');
+
+  // Handle Tab switches from sidebar
+  const handleTabChange = useCallback((tab: 'chat' | 'cowork' | 'code') => {
+    setActiveTab(tab);
+    if (tab === 'cowork') {
+      setMode('cowork');
+    } else {
+      setMode('build');
+    }
+  }, [setMode]);
+
+  // Keep state sync in case backend mode changes
+  useEffect(() => {
+    if (state?.agentMode) {
+      if (state.agentMode === 'cowork') {
+        setActiveTab('cowork');
+      } else if (activeTab === 'cowork') {
+        setActiveTab('code');
+      }
+    }
+  }, [state?.agentMode]);
+
   if (!ready || !state) {
     return (
       <div className="flex h-full items-center justify-center bg-background">
@@ -64,6 +87,8 @@ export function App() {
           deliverables={state.deliverables}
           onSelectCoworkProject={selectCoworkProject}
           onCreateCoworkProject={createCoworkProject}
+          activeTab={activeTab}
+          onTabChange={handleTabChange}
         />
 
         <main className="chat-main flex min-h-0 min-w-0 flex-1 flex-col">
@@ -81,23 +106,30 @@ export function App() {
             onModeChange={setMode}
             onConnectFolders={connectFolders}
           />
-          <SubagentPanel subagents={state.subagents} />
+          {activeTab !== 'chat' && <SubagentPanel subagents={state.subagents} />}
           <ChatView
             agentMode={state.agentMode}
+            activeTab={activeTab}
             messages={displayMessages}
             streamText={streamText}
             processing={processing}
             status={status}
             error={error}
+            onSend={sendMessage}
           />
           <InputBar
             agentMode={state.agentMode}
+            activeTab={activeTab}
             processing={processing}
             commands={commands}
             onSend={sendMessage}
             onInterrupt={interrupt}
           />
         </main>
+
+        {activeTab === 'cowork' && displayMessages.length > 0 && (
+          <RightSidebar />
+        )}
       </SidebarLayout>
 
       {pendingApproval && (

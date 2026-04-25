@@ -387,59 +387,6 @@ export function ChatView({
       ) : (
         /* Message History Render */
         <div className="flex-1 flex flex-col">
-          {/* Styled file lists display in Cowork mode */}
-          {activeTab === 'cowork' && (
-            <div className="mx-auto w-full max-w-3xl px-4 py-6 text-left">
-              <div className="flex items-center justify-between border-b border-white/[0.06] pb-2 mb-4">
-                <div className="flex items-center gap-1.5">
-                  <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground">Files</span>
-                </div>
-              </div>
-
-              {/* Categorized mock files matching the screenshot */}
-              <div className="space-y-4">
-                {/* PDFs */}
-                <div>
-                  <h4 className="text-xs font-semibold text-muted-foreground mb-2">PDFs</h4>
-                  <div className="flex flex-wrap gap-2">
-                    <span className="bg-red-500/10 text-red-400 border border-red-500/10 text-[11px] px-2 py-1 rounded-md font-medium font-mono">
-                      Student Clearance Form _ NUML.pdf
-                    </span>
-                    <span className="bg-red-500/10 text-red-400 border border-red-500/10 text-[11px] px-2 py-1 rounded-md font-medium font-mono">
-                      artical-organization.pdf
-                    </span>
-                  </div>
-                </div>
-
-                {/* Videos & Images */}
-                <div>
-                  <h4 className="text-xs font-semibold text-muted-foreground mb-2">Videos & Images <span className="font-mono text-[10px] text-muted-foreground/60">(video/)</span></h4>
-                  <div className="flex flex-wrap gap-2">
-                    {['20260607_061312.mp4', '20260607_061909.mp4', '20260607_093011.jpg', 'output.mp4'].map((file) => (
-                      <span key={file} className="bg-pink-500/10 text-pink-400 border border-pink-500/10 text-[11px] px-2 py-1 rounded-md font-medium font-mono">
-                        {file}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-
-                {/* SuperWhisper */}
-                <div>
-                  <h4 className="text-xs font-semibold text-muted-foreground mb-2">SuperWhisper <span className="font-mono text-[10px] text-muted-foreground/60">(superwhisper/)</span></h4>
-                  <div className="flex flex-wrap gap-2">
-                    <span className="bg-indigo-500/10 text-indigo-400 border border-indigo-500/10 text-[11px] px-2 py-1 rounded-md font-medium font-mono">
-                      modes/default.json
-                    </span>
-                    <span className="bg-indigo-500/10 text-indigo-400 border border-indigo-500/10 text-[11px] px-2 py-1 rounded-md font-medium font-mono">
-                      settings/settings.json
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Standard Chat Messages rendering */}
           <div className="mx-auto w-full max-w-3xl flex-1 px-4">
             {displayItems.map((item) =>
               isToolOutputItem(item) ? (

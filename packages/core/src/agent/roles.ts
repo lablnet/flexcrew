@@ -83,7 +83,7 @@ export const ROLE_POLICIES: Record<AgentRole, RolePolicy> = {
       'write_project_memory', 'organize_folder', 'export_deliverable',
       'create_spreadsheet', 'create_document', 'create_presentation',
       'http_request', 'open_url', 'copy_to_clipboard', 'desktop_notify',
-      'mcp_call', 'plan_task',
+      'mcp_call', 'plan_task', 'update_todos',
     ],
     maxToolCalls: 15,
   },

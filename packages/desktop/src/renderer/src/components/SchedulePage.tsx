@@ -121,7 +121,7 @@ export function SchedulePage({
           <div>
             <h1 className="text-xl font-semibold m-0 tracking-tight">Scheduled</h1>
             <p className="text-sm text-muted-foreground m-0 mt-1">
-              {schedules.length} task{schedules.length !== 1 ? 's' : ''} · automate recurring Cowork runs
+              {schedules.length} task{schedules.length !== 1 ? 's' : ''} · global schedules (can link to a project)
             </p>
           </div>
           <Button variant="primary" size="sm" onClick={() => setFormDialog({ mode: 'create' })}>

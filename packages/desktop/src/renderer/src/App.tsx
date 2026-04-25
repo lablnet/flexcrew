@@ -404,6 +404,7 @@ export function App() {
             <RightSidebar
               activeProject={activeProject}
               schedules={state.schedules ?? []}
+              todos={state.todos ?? []}
               contextFiles={state.contextFiles ?? []}
               coworkWorkspaceFolder={state.coworkWorkspaceFolder}
               connectedDirs={state.connectedDirs}

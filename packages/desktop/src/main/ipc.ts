@@ -31,6 +31,7 @@ import {
   getScheduleRuns,
   viewScheduleRunById,
   clearViewingScheduleRun,
+  listFolderFiles,
 } from './agentHost.js';
 import type { CoworkProject } from '@agentbuild/core/types/cowork.js';
 import type { PermissionMode } from '@agentbuild/core/types/agent.js';
@@ -168,6 +169,10 @@ export function registerIpcHandlers(): void {
 
   ipcMain.handle('agent:set-cowork-primary-folder', async (_e, folderPath: string) => {
     return setCoworkPrimaryFolder(folderPath);
+  });
+
+  ipcMain.handle('agent:list-folder-files', (_e, rootDir: string, relativePath?: string) => {
+    return listFolderFiles(rootDir, relativePath);
   });
 
   ipcMain.handle('dialog:pick-code-folder', async () => {

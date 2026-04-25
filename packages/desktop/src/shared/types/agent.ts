@@ -3,6 +3,7 @@ import type { AgentMode, PermissionMode } from '@agentbuild/core/types/agent.js'
 import type { SubagentEntry } from '@agentbuild/core/types/subagent.js';
 import type { CoworkProject } from '@agentbuild/core/types/cowork.js';
 import type { ScheduledTask, ScheduleRun } from '@agentbuild/core/types/schedule.js';
+import type { TaskTodo } from '@agentbuild/core/types/taskTodo.js';
 import type { ChatMessage, DeliverableFile } from './chat.js';
 import type { ContextFile, WorkspaceFile } from './workspace.js';
 
@@ -29,6 +30,8 @@ export interface DesktopAgentState {
   permissionMode: PermissionMode;
   workspaceFiles: WorkspaceFile[];
   contextFiles: ContextFile[];
+  /** Live task steps from plan_task / update_todos; empty when no plan exists. */
+  todos: TaskTodo[];
   /** When viewing a past schedule run in Cowork chat. */
   viewingScheduleRun?: {
     runId: string;

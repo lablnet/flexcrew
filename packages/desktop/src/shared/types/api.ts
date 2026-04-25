@@ -7,7 +7,7 @@ import type { ChatMessage } from './chat.js';
 import type { ScheduleRun } from '@agentbuild/core/types/schedule.js';
 import type { DesktopAgentState } from './agent.js';
 import type { SlashCommandInfo } from './commands.js';
-import type { ScheduleInput } from './workspace.js';
+import type { ScheduleInput, WorkspaceFile } from './workspace.js';
 
 export type { ApprovalChoice };
 
@@ -49,6 +49,7 @@ export interface AgentApi {
   pickCoworkFolder: () => Promise<DesktopAgentState | null>;
   removeCoworkFolder: (folderPath: string) => Promise<DesktopAgentState>;
   setCoworkPrimaryFolder: (folderPath: string) => Promise<DesktopAgentState>;
+  listFolderFiles: (rootDir: string, relativePath?: string) => Promise<WorkspaceFile[]>;
   pickCodeFolder: () => Promise<DesktopAgentState | null>;
   pickProject: () => Promise<DesktopAgentState | null>;
   onState: (cb: (state: DesktopAgentState) => void) => () => void;

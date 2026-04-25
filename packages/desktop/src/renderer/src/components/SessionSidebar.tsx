@@ -307,8 +307,8 @@ export function SessionSidebar({
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-center gap-1">
-                <p className="truncate text-xs font-semibold text-white m-0">Usman</p>
-                <span className="text-[9px] bg-white/[0.08] text-muted-foreground px-1 py-0.25 rounded">Pro</span>
+                <p className="truncate text-xs font-semibold text-white m-0">User</p>
+                {/* <span className="text-[9px] bg-white/[0.08] text-muted-foreground px-1 py-0.25 rounded">Pro</span> */}
               </div>
             </div>
             <ChevronDown className="h-3.5 w-3.5 text-muted-foreground shrink-0" />

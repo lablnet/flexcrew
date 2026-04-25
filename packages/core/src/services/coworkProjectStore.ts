@@ -161,6 +161,45 @@ export function listWorkspaceFiles(
   return out;
 }
 
+/**
+ * List immediate children of a folder within a workspace root.
+ */
+export function listFolderContents(
+  workspaceDir: string,
+  relativePath = '',
+  maxEntries = 100
+): WorkspaceFileEntry[] {
+  const root = path.resolve(workspaceDir);
+  const resolved = relativePath ? path.resolve(root, relativePath) : root;
+  if (resolved !== root && !resolved.startsWith(root + path.sep)) return [];
+  if (!fs.existsSync(resolved)) return [];
+
+  const out: WorkspaceFileEntry[] = [];
+  const skip = new Set(['node_modules', '.git', '.agentbuild', 'dist', 'out']);
+
+  try {
+    for (const entry of fs.readdirSync(resolved, { withFileTypes: true })) {
+      if (out.length >= maxEntries) break;
+      if (entry.name.startsWith('.')) continue;
+      if (skip.has(entry.name)) continue;
+      const rel = relativePath ? path.join(relativePath, entry.name) : entry.name;
+      out.push({
+        name: entry.isDirectory() ? `${entry.name}/` : entry.name,
+        path: rel,
+        type: fileType(entry.name, entry.isDirectory()),
+        isDirectory: entry.isDirectory(),
+      });
+    }
+  } catch {
+    return [];
+  }
+
+  return out.sort((a, b) => {
+    if (a.isDirectory !== b.isDirectory) return a.isDirectory ? -1 : 1;
+    return a.name.localeCompare(b.name);
+  });
+}
+
 function lastProjectPath(projectRoot: string): string {
   return path.join(coworkRoot(projectRoot), 'last_project.txt');
 }

@@ -43,7 +43,7 @@ export interface AgentConfig {
   autoCompactThreshold?: number;
   /** Agent role preset (coding, cowork, research, review, test-runner). */
   role?: AgentRole;
-  /** Desktop/UI mode: build = coding, cowork = knowledge work. */
+  /** Desktop/UI mode: build = coding, chat = read-only, cowork = knowledge work. */
   agentMode?: AgentMode;
   /** True when instantiated as a spawned specialist (isolated session). */
   isSubagent?: boolean;

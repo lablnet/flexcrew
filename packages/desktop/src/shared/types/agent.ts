@@ -18,5 +18,7 @@ export interface DesktopAgentState {
   coworkProjects: CoworkProject[];
   coworkProjectId?: string;
   connectedDirs: string[];
+  /** Persisted Cowork workspace folder (global desktop preference). */
+  coworkWorkspaceFolder: string | null;
   deliverables: DeliverableFile[];
 }

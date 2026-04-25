@@ -33,30 +33,45 @@ export function App() {
     pickProject,
     setMode,
     connectFolders,
+    pickCoworkFolder,
     selectCoworkProject,
     createCoworkProject,
   } = useDesktopAgent();
 
   const [activeTab, setActiveTab] = useState<'chat' | 'cowork' | 'code'>('cowork');
+  const [modeSynced, setModeSynced] = useState(false);
 
   // Handle Tab switches from sidebar
   const handleTabChange = useCallback((tab: 'chat' | 'cowork' | 'code') => {
     setActiveTab(tab);
     if (tab === 'cowork') {
       setMode('cowork');
+    } else if (tab === 'chat') {
+      setMode('chat');
     } else {
       setMode('build');
     }
   }, [setMode]);
 
-  // Keep state sync in case backend mode changes
+  // Sync backend agent mode to initial tab on first load
   useEffect(() => {
-    if (state?.agentMode) {
-      if (state.agentMode === 'cowork') {
-        setActiveTab('cowork');
-      } else if (activeTab === 'cowork') {
-        setActiveTab('code');
-      }
+    if (!ready || modeSynced) return;
+    setModeSynced(true);
+    const target = activeTab === 'cowork' ? 'cowork' : activeTab === 'chat' ? 'chat' : 'build';
+    if (state?.agentMode !== target) {
+      void setMode(target);
+    }
+  }, [ready, modeSynced, activeTab, state?.agentMode, setMode]);
+
+  // Keep tab in sync when backend mode changes externally
+  useEffect(() => {
+    if (!state?.agentMode) return;
+    if (state.agentMode === 'cowork') {
+      setActiveTab('cowork');
+    } else if (state.agentMode === 'chat') {
+      setActiveTab('chat');
+    } else if (state.agentMode === 'build') {
+      setActiveTab('code');
     }
   }, [state?.agentMode]);
 
@@ -110,12 +125,15 @@ export function App() {
           <ChatView
             agentMode={state.agentMode}
             activeTab={activeTab}
+            coworkWorkspaceFolder={state.coworkWorkspaceFolder ?? state.projectRoot}
             messages={displayMessages}
             streamText={streamText}
             processing={processing}
             status={status}
             error={error}
             onSend={sendMessage}
+            onPickCoworkFolder={pickCoworkFolder}
+            onCreateCoworkProject={createCoworkProject}
           />
           <InputBar
             agentMode={state.agentMode}

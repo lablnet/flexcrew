@@ -88,7 +88,7 @@ export function useDesktopAgent() {
     }
   }, [refreshSessions]);
 
-  const setMode = useCallback(async (mode: 'build' | 'cowork') => {
+  const setMode = useCallback(async (mode: 'build' | 'chat' | 'cowork') => {
     const s = await window.agentApi.setMode(mode);
     setState(s);
     setStreamText('');
@@ -97,12 +97,22 @@ export function useDesktopAgent() {
   }, [refreshSessions]);
 
   const connectFolders = useCallback(async () => {
-    const folders = await window.agentApi.pickConnectedFolders();
-    if (folders.length > 0) {
-      const s = await window.agentApi.addConnectedFolders(folders);
+    const s = await window.agentApi.pickCoworkFolder();
+    if (s) {
       setState(s);
+      setLiveMessages([]);
+      await refreshSessions();
     }
-  }, []);
+  }, [refreshSessions]);
+
+  const pickCoworkFolder = useCallback(async () => {
+    const s = await window.agentApi.pickCoworkFolder();
+    if (s) {
+      setState(s);
+      setLiveMessages([]);
+      await refreshSessions();
+    }
+  }, [refreshSessions]);
 
   const selectCoworkProject = useCallback(async (id: string) => {
     const s = await window.agentApi.selectCoworkProject(id);
@@ -189,6 +199,7 @@ export function useDesktopAgent() {
     pickProject,
     setMode,
     connectFolders,
+    pickCoworkFolder,
     selectCoworkProject,
     createCoworkProject,
     refreshSessions,

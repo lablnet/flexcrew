@@ -27,12 +27,15 @@ import { cn } from '@lablnet/ui';
 interface ChatViewProps {
   agentMode: AgentMode;
   activeTab: 'chat' | 'cowork' | 'code';
+  coworkWorkspaceFolder?: string;
   messages: ChatMessage[];
   streamText: string;
   processing: boolean;
   status: string;
   error: string | null;
   onSend: (text: string) => void;
+  onPickCoworkFolder?: () => void;
+  onCreateCoworkProject?: () => void;
 }
 
 const AgentBuildLogo = () => (
@@ -43,15 +46,24 @@ const AgentBuildLogo = () => (
   </svg>
 );
 
+function folderLabel(path: string | undefined): string {
+  if (!path) return 'Work in a project or folder';
+  const parts = path.split(/[/\\]/).filter(Boolean);
+  return parts[parts.length - 1] ?? path;
+}
+
 export function ChatView({
   agentMode,
   activeTab,
+  coworkWorkspaceFolder,
   messages,
   streamText,
   processing,
   status,
   error,
   onSend,
+  onPickCoworkFolder,
+  onCreateCoworkProject,
 }: ChatViewProps) {
   const bottomRef = useRef<HTMLDivElement>(null);
   const [inputText, setInputText] = useState('');
@@ -209,7 +221,7 @@ export function ChatView({
                       className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] text-xs font-medium text-[#d1d1d6] border border-white/[0.04] cursor-pointer transition"
                     >
                       <Folder className="h-3.5 w-3.5 text-muted-foreground" />
-                      <span>Work in a project or folder</span>
+                      <span>{folderLabel(coworkWorkspaceFolder)}</span>
                       <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
                     </button>
 
@@ -225,11 +237,25 @@ export function ChatView({
                           />
                         </div>
                         <div className="h-[1px] bg-white/[0.06] my-1" />
-                        <button className="flex items-center gap-2 text-left px-3 py-2 text-xs font-medium text-white hover:bg-white/[0.04] rounded-lg transition bg-transparent border-0 cursor-pointer">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowProjectMenu(false);
+                            onCreateCoworkProject?.();
+                          }}
+                          className="flex items-center gap-2 text-left px-3 py-2 text-xs font-medium text-white hover:bg-white/[0.04] rounded-lg transition bg-transparent border-0 cursor-pointer"
+                        >
                           <Plus className="h-3.5 w-3.5 text-muted-foreground" />
                           <span>Create new project</span>
                         </button>
-                        <button className="flex items-center gap-2 text-left px-3 py-2 text-xs font-medium text-white hover:bg-white/[0.04] rounded-lg transition bg-transparent border-0 cursor-pointer">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setShowProjectMenu(false);
+                            onPickCoworkFolder?.();
+                          }}
+                          className="flex items-center gap-2 text-left px-3 py-2 text-xs font-medium text-white hover:bg-white/[0.04] rounded-lg transition bg-transparent border-0 cursor-pointer"
+                        >
                           <Folder className="h-3.5 w-3.5 text-muted-foreground" />
                           <span>Choose a folder</span>
                         </button>
@@ -339,7 +365,9 @@ export function ChatView({
                 {activeTab === 'code' ? 'What can I help you build?' : 'What can I help you with?'}
               </h2>
               <p className="mt-2 max-w-md text-sm text-[#8b8b9a]">
-                Ask me to write code, design projects, or answer questions.
+                {activeTab === 'code'
+                  ? 'Ask me to write code, debug issues, run tests, or refactor your project.'
+                  : 'Ask questions, explore ideas, or read files — no writes or shell commands.'}
               </p>
             </>
           )}

@@ -27,7 +27,8 @@ interface SchedulePageProps {
   onSave: (input: ScheduleInput) => void;
   onRun: (id: string) => Promise<void>;
   onDelete: (id: string) => void;
-  runningScheduleId?: string | null;
+  onSelectSchedule: (id: string) => void;
+  runningScheduleIds?: Set<string>;
   onPickFolder: () => void;
   onSetPermissionMode: (mode: PermissionMode) => void;
   onCreateWithAgent: () => void;
@@ -52,7 +53,8 @@ export function SchedulePage({
   onSave,
   onRun,
   onDelete,
-  runningScheduleId = null,
+  onSelectSchedule,
+  runningScheduleIds,
   onPickFolder,
   onSetPermissionMode,
   onCreateWithAgent,
@@ -61,7 +63,12 @@ export function SchedulePage({
   const [deleteId, setDeleteId] = useState<string | null>(null);
   const [localRunningId, setLocalRunningId] = useState<string | null>(null);
 
-  const activeRunningId = runningScheduleId ?? localRunningId;
+  const isScheduleRunning = (id: string) =>
+    runningScheduleIds?.has(id) || localRunningId === id;
+
+  const activeRunningId = localRunningId ?? (runningScheduleIds && runningScheduleIds.size > 0
+    ? [...runningScheduleIds][0] ?? null
+    : null);
 
   const handleRun = async (id: string) => {
     setLocalRunningId(id);
@@ -147,8 +154,8 @@ export function SchedulePage({
                 <div
                   key={s.id}
                   className="group relative rounded-2xl border border-white/[0.06] bg-white/[0.02] p-4 hover:bg-white/[0.04] hover:border-white/[0.1] transition cursor-pointer"
-                  onClick={() => setFormDialog({ mode: 'edit', schedule: s })}
-                  onKeyDown={(e) => e.key === 'Enter' && setFormDialog({ mode: 'edit', schedule: s })}
+                  onClick={() => onSelectSchedule(s.id)}
+                  onKeyDown={(e) => e.key === 'Enter' && onSelectSchedule(s.id)}
                   role="button"
                   tabIndex={0}
                 >
@@ -160,11 +167,11 @@ export function SchedulePage({
                       <button
                         type="button"
                         onClick={(e) => { e.stopPropagation(); void handleRun(s.id); }}
-                        disabled={activeRunningId === s.id}
+                        disabled={isScheduleRunning(s.id)}
                         className="p-1.5 rounded-lg hover:bg-[#6366f1]/15 text-[#a5b4fc] hover:text-[#c7d2fe] bg-transparent border-0 cursor-pointer disabled:opacity-50"
                         title="Run now"
                       >
-                        {activeRunningId === s.id || s.lastRunStatus === 'running'
+                        {isScheduleRunning(s.id) || s.lastRunStatus === 'running'
                           ? <Loader2 className="h-4 w-4 animate-spin" />
                           : <Play className="h-4 w-4" />}
                       </button>
@@ -222,10 +229,10 @@ export function SchedulePage({
                       variant="outline"
                       size="sm"
                       className="w-full mt-3"
-                      disabled={activeRunningId === s.id}
+                      disabled={isScheduleRunning(s.id)}
                       onClick={(e) => { e.stopPropagation(); void handleRun(s.id); }}
                     >
-                      {activeRunningId === s.id
+                      {isScheduleRunning(s.id)
                         ? <><Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" /> Running…</>
                         : <><Play className="h-3.5 w-3.5 mr-1.5" /> Run now</>}
                     </Button>

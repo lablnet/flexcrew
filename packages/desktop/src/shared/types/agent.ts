@@ -2,7 +2,7 @@ import type { ContextUsage } from '@agentbuild/core/types/core.js';
 import type { AgentMode, PermissionMode } from '@agentbuild/core/types/agent.js';
 import type { SubagentEntry } from '@agentbuild/core/types/subagent.js';
 import type { CoworkProject } from '@agentbuild/core/types/cowork.js';
-import type { ScheduledTask } from '@agentbuild/core/types/schedule.js';
+import type { ScheduledTask, ScheduleRun } from '@agentbuild/core/types/schedule.js';
 import type { ChatMessage, DeliverableFile } from './chat.js';
 import type { ContextFile, WorkspaceFile } from './workspace.js';
 
@@ -29,4 +29,13 @@ export interface DesktopAgentState {
   permissionMode: PermissionMode;
   workspaceFiles: WorkspaceFile[];
   contextFiles: ContextFile[];
+  /** When viewing a past schedule run in Cowork chat. */
+  viewingScheduleRun?: {
+    runId: string;
+    scheduleId: string;
+    scheduleName: string;
+    startedAt: string;
+  } | null;
 }
+
+export type { ScheduleRun };

@@ -10,10 +10,14 @@ import { QAModal } from './components/QAModal.js';
 import { RightSidebar } from './components/RightSidebar.js';
 import { ProjectsPage } from './components/ProjectsPage.js';
 import { SchedulePage } from './components/SchedulePage.js';
+import { ScheduleDetailPage } from './components/ScheduleDetailPage.js';
 import { ScheduleDialog } from './components/ScheduleDialog.js';
 import { useDesktopAgent } from './hooks/useDesktopAgent.js';
 import { sessionModeForName } from '@agentbuild/core/utils/sessionNames.js';
 import type { MainView } from '../../shared/types/workspace.js';
+import type { ScheduleRun } from '../../shared/types/agent.js';
+import { Clock, X } from 'lucide-react';
+import { formatHistoryTime } from './components/ScheduleDetailPage.js';
 
 type AgentTab = 'chat' | 'cowork' | 'code';
 
@@ -52,10 +56,17 @@ export function App() {
     saveSchedule,
     deleteSchedule,
     runSchedule,
+    getScheduleRuns,
+    viewScheduleRun,
+    clearViewingScheduleRun,
   } = useDesktopAgent();
 
   const [mainView, setMainView] = useState<MainView>('cowork');
   const [scheduleDialogOpen, setScheduleDialogOpen] = useState(false);
+  const [selectedScheduleId, setSelectedScheduleId] = useState<string | null>(null);
+  const [scheduleRuns, setScheduleRuns] = useState<ScheduleRun[]>([]);
+  const [runsLoading, setRunsLoading] = useState(false);
+  const [runningScheduleIds, setRunningScheduleIds] = useState<Set<string>>(() => new Set());
   const mainViewRef = useRef(mainView);
   mainViewRef.current = mainView;
 
@@ -86,8 +97,49 @@ export function App() {
     setMainView(view);
     if (view === 'schedule') {
       setScheduleDialogOpen(false);
+    } else {
+      setSelectedScheduleId(null);
     }
   }, []);
+
+  const refreshScheduleRuns = useCallback(async (scheduleId: string) => {
+    setRunsLoading(true);
+    try {
+      const runs = await getScheduleRuns(scheduleId);
+      setScheduleRuns(runs);
+    } finally {
+      setRunsLoading(false);
+    }
+  }, [getScheduleRuns]);
+
+  useEffect(() => {
+    if (!selectedScheduleId) {
+      setScheduleRuns([]);
+      return;
+    }
+    void refreshScheduleRuns(selectedScheduleId);
+  }, [selectedScheduleId, refreshScheduleRuns]);
+
+  useEffect(() => {
+    const onStart = ({ taskId }: { taskId: string }) => {
+      setRunningScheduleIds((prev) => new Set(prev).add(taskId));
+      if (selectedScheduleId === taskId) void refreshScheduleRuns(taskId);
+    };
+    const onEnd = ({ taskId }: { taskId: string }) => {
+      setRunningScheduleIds((prev) => {
+        const next = new Set(prev);
+        next.delete(taskId);
+        return next;
+      });
+      if (selectedScheduleId === taskId) void refreshScheduleRuns(taskId);
+    };
+    const unsubStart = window.agentApi.onScheduleRun(onStart);
+    const unsubEnd = window.agentApi.onScheduleRunEnd(onEnd);
+    return () => {
+      unsubStart();
+      unsubEnd();
+    };
+  }, [selectedScheduleId, refreshScheduleRuns]);
 
   const handleSelectSession = useCallback((name: string) => {
     const mode = sessionModeForName(name);
@@ -127,10 +179,31 @@ export function App() {
   }, [saveSchedule]);
 
   const handleRunSchedule = useCallback(async (id: string) => {
-    setMainView('cowork');
-    await setMode('cowork');
-    await runSchedule(id);
-  }, [runSchedule, setMode]);
+    try {
+      await runSchedule(id);
+      await refreshScheduleRuns(id);
+    } catch {
+      // Error is surfaced via agent:error and schedule detail header.
+    }
+  }, [runSchedule, refreshScheduleRuns]);
+
+  const handleViewScheduleRun = useCallback(async (runId: string) => {
+    const s = await viewScheduleRun(runId);
+    const tab: AgentTab =
+      s.agentMode === 'build' ? 'code' : s.agentMode === 'chat' ? 'chat' : 'cowork';
+    setMainView(tab);
+  }, [viewScheduleRun]);
+
+  const handleDeleteSchedule = useCallback(async (id: string) => {
+    await deleteSchedule(id);
+    if (selectedScheduleId === id) {
+      setSelectedScheduleId(null);
+    }
+  }, [deleteSchedule, selectedScheduleId]);
+
+  const handleRefreshSelectedRuns = useCallback(() => {
+    if (selectedScheduleId) void refreshScheduleRuns(selectedScheduleId);
+  }, [selectedScheduleId, refreshScheduleRuns]);
 
   if (!ready) {
     return (
@@ -157,6 +230,9 @@ export function App() {
   const activeProject = state.coworkProjects.find((p) => p.id === state.coworkProjectId);
   const isDedicatedPage = mainView === 'projects' || mainView === 'schedule';
   const activeTab: AgentTab = isAgentTab(mainView) ? mainView : 'cowork';
+  const selectedSchedule = selectedScheduleId
+    ? state.schedules?.find((s) => s.id === selectedScheduleId)
+    : undefined;
 
   const scheduleFormProps = {
     schedules: state.schedules ?? [],
@@ -165,7 +241,7 @@ export function App() {
     projectRoot: state.projectRoot,
     coworkWorkspaceFolder: state.coworkWorkspaceFolder,
     permissionMode: state.permissionMode,
-    onDelete: deleteSchedule,
+    onDelete: handleDeleteSchedule,
     onPickFolder: pickCoworkFolder,
     onSetPermissionMode: setPermissionMode,
     onCreateWithAgent: handleCreateScheduleWithAgent,
@@ -207,11 +283,40 @@ export function App() {
               />
             )}
 
-            {mainView === 'schedule' && (
+            {mainView === 'schedule' && selectedSchedule && (
+              <ScheduleDetailPage
+                schedule={selectedSchedule}
+                runs={scheduleRuns}
+                runsLoading={runsLoading}
+                running={
+                  runningScheduleIds.has(selectedSchedule.id)
+                  || selectedSchedule.lastRunStatus === 'running'
+                }
+                error={error}
+                projects={state.coworkProjects}
+                activeProjectId={state.coworkProjectId}
+                projectRoot={state.projectRoot}
+                coworkWorkspaceFolder={state.coworkWorkspaceFolder}
+                permissionMode={state.permissionMode}
+                onBack={() => setSelectedScheduleId(null)}
+                onRun={() => handleRunSchedule(selectedSchedule.id)}
+                onSave={handleSaveSchedule}
+                onDelete={handleDeleteSchedule}
+                onViewRun={handleViewScheduleRun}
+                onRefreshRuns={handleRefreshSelectedRuns}
+                onPickFolder={pickCoworkFolder}
+                onSetPermissionMode={setPermissionMode}
+                onCreateWithAgent={handleCreateScheduleWithAgent}
+              />
+            )}
+
+            {mainView === 'schedule' && !selectedSchedule && (
               <SchedulePage
                 {...scheduleFormProps}
                 onSave={handleSaveSchedule}
                 onRun={handleRunSchedule}
+                onSelectSchedule={setSelectedScheduleId}
+                runningScheduleIds={runningScheduleIds}
               />
             )}
 
@@ -229,6 +334,27 @@ export function App() {
                   onModeChange={setMode}
                   onConnectFolders={connectFolders}
                 />
+
+                {state.viewingScheduleRun && (
+                  <div className="shrink-0 flex items-center justify-between gap-3 border-b border-[#6366f1]/20 bg-[#6366f1]/10 px-4 py-2">
+                    <div className="flex items-center gap-2 min-w-0 text-xs text-[#c7d2fe]">
+                      <Clock className="h-3.5 w-3.5 shrink-0" />
+                      <span className="truncate">
+                        {processing ? 'Live run' : 'Viewing run'} of{' '}
+                        <strong className="font-medium text-white">{state.viewingScheduleRun.scheduleName}</strong>
+                        {' '}from {formatHistoryTime(state.viewingScheduleRun.startedAt)}
+                      </span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => void clearViewingScheduleRun()}
+                      className="shrink-0 p-1 rounded-md hover:bg-white/[0.08] text-muted-foreground hover:text-white bg-transparent border-0 cursor-pointer"
+                      title="Dismiss"
+                    >
+                      <X className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                )}
 
                 {mainView !== 'chat' && <SubagentPanel subagents={state.subagents} />}
                 <ChatView

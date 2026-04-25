@@ -4,6 +4,7 @@ import type { CoworkProject } from '@agentbuild/core/types/cowork.js';
 import type { Question } from '@agentbuild/core/types/qa.js';
 import type { SessionMeta } from '@agentbuild/core/types/session.js';
 import type { ChatMessage } from './chat.js';
+import type { ScheduleRun } from '@agentbuild/core/types/schedule.js';
 import type { DesktopAgentState } from './agent.js';
 import type { SlashCommandInfo } from './commands.js';
 import type { ScheduleInput } from './workspace.js';
@@ -41,6 +42,9 @@ export interface AgentApi {
   saveSchedule: (input: ScheduleInput) => Promise<DesktopAgentState>;
   deleteSchedule: (id: string) => Promise<DesktopAgentState>;
   runSchedule: (id: string) => Promise<DesktopAgentState>;
+  getScheduleRuns: (scheduleId: string) => Promise<ScheduleRun[]>;
+  viewScheduleRun: (runId: string) => Promise<DesktopAgentState>;
+  clearViewingScheduleRun: () => Promise<DesktopAgentState | null>;
   pickConnectedFolders: () => Promise<string[]>;
   pickCoworkFolder: () => Promise<DesktopAgentState | null>;
   pickCodeFolder: () => Promise<DesktopAgentState | null>;
@@ -57,6 +61,8 @@ export interface AgentApi {
   onApprovalNeeded: (cb: (data: { id: string; type: string; details: string }) => void) => () => void;
   onQANeeded: (cb: (data: { id: string; questions: Question[] }) => void) => () => void;
   onError: (cb: (data: { message: string }) => void) => () => void;
+  onScheduleRun: (cb: (data: { taskId: string; runId: string; name: string; status: string }) => void) => () => void;
+  onScheduleRunEnd: (cb: (data: { taskId: string; runId: string }) => void) => () => void;
 }
 
 declare global {

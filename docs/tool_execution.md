@@ -35,15 +35,49 @@ Per-role allowlists: [roles.ts](../packages/core/src/agent/roles.ts). See [guard
 
 ## Shell Execution Routing
 
-`run_shell` and `sandboxed_run` route through [ExecutionRouter](../packages/core/src/execution/executionRouter.ts):
+**All shell-capable tools** route through a single pipeline in `packages/core/src/execution/`:
 
-| Mode | Backend |
-|------|---------|
-| Build | Host (`hostExecutor.ts`) |
-| Cowork | VM/Docker (`vmExecutor.ts`) |
-| `sandboxed_run` | Docker (`dockerExecutor.ts`) |
+```mermaid
+flowchart TD
+    Tools["Shell tools"] --> CTX["toolContext.executeToolCommand()"]
+    CTX --> EC["executionRouter.executeCommand()"]
+    EC --> POL["commandPolicy.evaluateCommandPolicy()"]
+    EC --> TIER["resolveExecutionTier(config)"]
+    TIER --> HOST["hostExecutor — Build / coding"]
+    TIER --> VM["vmExecutor — Cowork"]
+    TIER --> DOCK["dockerExecutor — sandboxed_run override"]
+```
 
-Command policy blocks dangerous patterns before execution. See [vm_execution.md](vm_execution.md).
+| Tool | Used by | Tier (default) | Approval |
+|------|---------|----------------|----------|
+| `run_shell` | Build, test-runner | **host** (Build) / **vm** (Cowork — blocked for Cowork primary) | Build only |
+| `sandboxed_run` | Cowork, test-runner | **docker** (or VM if configured) | No |
+| `run_tests`, `lint`, `typecheck`, `run_project_script`, `dependency_audit` | Build, test-runner | **host** | Yes |
+| `parse_diagnostics` | Build, review | **host** | Yes |
+
+Entry points:
+- [executionRouter.ts](../packages/core/src/execution/executionRouter.ts) — `executeCommand()`, policy, tier switch
+- [toolContext.ts](../packages/core/src/execution/toolContext.ts) — `resolveToolAgentConfig()`, `executeToolCommand()`, `formatWorkflowCommandResult()`
+
+| Mode / role | Default tier |
+|-------------|--------------|
+| Build / `coding` | `host` |
+| Cowork / `cowork` | `vm` |
+| `sandboxed_run` | `docker` (explicit override) |
+
+Command policy blocks dangerous patterns before execution. See [vm_execution.md](vm_execution.md) and [guardrails.md](guardrails.md).
+
+> **Note:** The legacy `utils/runCommand.ts` direct `spawnSync` path was removed. Workflow tools now use the same router as `run_shell`.
+
+### Out of scope (dev & CI commands)
+
+This routing applies **only when an agent tool runs a shell command** inside an active session. It does **not** hook into:
+
+- `pnpm install`, `pnpm build`, `pnpm test`, or other package scripts you run in a terminal
+- Git, CI workflows, or IDE-integrated task runners
+- Any process started outside the LangGraph tool wrapper
+
+Those use your normal shell environment unchanged.
 
 ---
 

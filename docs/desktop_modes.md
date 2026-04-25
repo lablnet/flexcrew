@@ -32,6 +32,8 @@ The AgentBuild desktop app supports two Primary Agent modes via the header tab s
 
 ## Cowork projects & schedules
 
-- Projects: `~/.agentbuild/projects/<slug>/cowork/<id>/`
+- Each Cowork project gets its own agent session: `cowork-<projectId>` (helpers in `packages/core/src/types/cowork.ts`)
+- Project data: `~/.agentbuild/projects/<slug>/cowork/<id>/`
+- Selecting a project in the sidebar re-bootstraps the agent with that session (IPC: `agent:select-cowork-project`)
 - Schedules: `~/.agentbuild/projects/<slug>/schedules.json`
 - `/schedule` slash command

@@ -54,16 +54,125 @@ flowchart LR
     User --> Mode["Build / Cowork mode"]
     Mode --> Primary["Primary Agent"]
     Primary --> Tools["Tools + guardrails"]
-    Tools --> Host["Host file I/O"]
-    Tools --> VM["VM/Docker shell"]
+    Tools --> Files["Host file I/O + web + MCP"]
+    Tools --> CTX["toolContext.executeToolCommand"]
+    CTX --> Exec["executionRouter.executeCommand"]
+    Exec --> Policy["commandPolicy"]
+    Exec --> HostShell["hostExecutor"]
+    Exec --> VMShell["vmExecutor"]
+    Exec --> DockerShell["dockerExecutor"]
     Primary --> Spawn["spawn_subagent / delegate"]
     Spawn --> Specialist["Specialist agents"]
 ```
+
+All shell-capable tools (`run_shell`, `sandboxed_run`, `run_tests`, `lint`, `typecheck`, `run_project_script`, `dependency_audit`, `parse_diagnostics`) route through `packages/core/src/execution/`. See [tool_execution.md](tool_execution.md) and [vm_execution.md](vm_execution.md).
 
 * **Primary Agent** — one per session; user-facing.
 * **Specialist agents** — spawned children with isolated sessions.
 * **Guardrails** — [guardrails.md](guardrails.md)
 * **VM execution** — [vm_execution.md](vm_execution.md)
+
+### What this does **not** affect
+
+The execution unification is **agent-runtime only**. It changes how the LLM invokes shell tools during a session — not how you develop or build the repo.
+
+| Unaffected | Why |
+|------------|-----|
+| `pnpm install`, `pnpm build`, `pnpm test` | Standard Node/pnpm; no agent tools involved |
+| `git`, IDE terminals, CI scripts | Run outside the agent graph |
+| npm/pnpm scripts the **user** runs manually | Not routed through `executeCommand` |
+| File read/write tools | Still use direct host filesystem APIs |
+
+Only commands triggered by agent tools (e.g. the model calling `run_tests` or `run_shell`) go through policy + tier routing.
+
+---
+
+## Core Package Layout (`packages/core/src/`)
+
+```mermaid
+graph TD
+    subgraph agent["agent/"]
+        Factory[factory.ts]
+        Roles[roles.ts]
+        Graph[graph/builder.ts]
+        Prompt[agent/prompt/builder.ts]
+    end
+    subgraph execution["execution/"]
+        TC[toolContext.ts]
+        ER[executionRouter.ts]
+        CP[commandPolicy.ts]
+        HE[hostExecutor.ts]
+        VE[vmExecutor.ts]
+        DE[dockerExecutor.ts]
+    end
+    subgraph tools["tools/"]
+        Shell[shell/runShell.ts]
+        Sandbox[sandbox/sandboxedRun.ts]
+        Workflow[workflow/*.ts]
+        FS[filesystem/]
+        Orch[orchestration/]
+    end
+    subgraph types["types/"]
+        Core[core.ts, agent.ts]
+        Exec[execution.ts]
+        Cowork[cowork.ts]
+    end
+    subgraph prompts["prompts/"]
+        System[system.ts]
+        RolePrompts[coding, cowork, research, review]
+        ToolPrompts[tools/roles, tools/orchestration, tools/cowork]
+    end
+    Tools --> TC
+    TC --> ER
+    ER --> HE
+    ER --> VE
+    ER --> DE
+    Factory --> Graph
+    Graph --> Tools
+    Prompt --> prompts
+```
+
+| Area | Responsibility |
+|------|----------------|
+| `agent/` | LangGraph graph, roles, lifecycle, parent context for subagents |
+| `execution/` | Single shell pipeline: policy → tier → host / VM / Docker |
+| `tools/` | LangChain tool definitions; shell tools call `executeToolCommand()` |
+| `types/` | Shared TypeScript contracts (`CommandResult`, `AgentConfig`, `CoworkProject`, …) |
+| `prompts/` | Role and tool-description text; `prompts/tools/` holds per-tool prompt fragments |
+| `services/` | Sessions, permissions, MCP, cowork projects, schedules |
+| `workspace/` | Project root resolution and path helpers |
+
+Cross-package types: `packages/client/types/` and `packages/desktop/shared/types/` mirror UI-facing shapes; runtime truth lives in `@agentbuild/core`.
+
+---
+
+## Execution Module (`packages/core/src/execution/`)
+
+| File | Role |
+|------|------|
+| `toolContext.ts` | `resolveToolAgentConfig()`, `executeToolCommand()`, `formatWorkflowCommandResult()` — shared entry for all shell tools |
+| `executionRouter.ts` | `executeCommand()`, `resolveExecutionTier()`, `formatCommandResult()` |
+| `commandPolicy.ts` | Blocks dangerous commands before spawn |
+| `hostExecutor.ts` | `spawn` on project cwd (Build / coding default) |
+| `vmExecutor.ts` | Delegates to desktop `VmBridge` when tier is `vm` |
+| `dockerExecutor.ts` | `docker run --network none` for `sandboxed_run` |
+| `nativeVmExecutor.ts` | Lima → WSL2 → Docker fallback chain (desktop) |
+
+Tier resolution: explicit `config.executionTier` → Cowork mode/role → `vm`; otherwise → `host`. `sandboxed_run` overrides to `docker` when unset.
+
+The legacy `utils/runCommand.ts` direct `spawnSync` path was removed; workflow tools now use the same router as `run_shell`.
+
+---
+
+## Runtime Data Paths
+
+| Scope | Path |
+|-------|------|
+| Global store | `~/.agentbuild/` (override: `AGENTBUILD_HOME`) |
+| Per-project runtime | `~/.agentbuild/projects/<project-slug>/` — sessions, checkpoints, permissions, global MCP merge |
+| Project-local config | `<project>/.agentbuild/skills/`, `plugins/`, `hooks/`, `mcp.json` |
+| Cowork project data | `~/.agentbuild/projects/<slug>/cowork/<id>/` |
+| Cowork sessions | Session name `cowork-<projectId>` (see `types/cowork.ts`) |
 
 ---
 

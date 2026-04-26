@@ -31,7 +31,7 @@ resolveExecutionTier(config):
 
 ### Desktop VM service
 
-`packages/desktop/src/main/vm/vmService.ts` registers a `VmBridge` at agent init. Current chain: **Lima → WSL2 → Docker** via `nativeVmExecutor.ts`.
+`apps/desktop/src/main/vm/vmService.ts` registers a `VmBridge` at agent init. Current chain: **Lima → WSL2 → Docker** via `nativeVmExecutor.ts`.
 
 **Planned:** zero-setup bundled hypervisor VM — see **[TODO-hypervisor-vm.md](TODO-hypervisor-vm.md)**.
 

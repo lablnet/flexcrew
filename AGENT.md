@@ -22,7 +22,9 @@ This is the canonical memory and instruction file (similar to CLAUDE.md).
 packages/
 ├── core/          # @agentbuild/core — agent, tools, services, types (no React/Ink/Electron)
 ├── client/        # @agentbuild/client — shared React hooks (useAgentTurn, approval, etc.)
-├── tui/           # @agentbuild/tui — Ink terminal UI components
+└── tui/           # @agentbuild/tui — Ink terminal UI components
+
+apps/
 ├── cli/           # agentbuild — commander entry, headless, print, bin
 └── desktop/       # @agentbuild/desktop — Electron main + React/Tailwind renderer
 ```

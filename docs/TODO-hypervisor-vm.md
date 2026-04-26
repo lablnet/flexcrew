@@ -67,7 +67,7 @@ flowchart TB
 
 ### Phase H1 — macOS (Virtualization.framework)
 
-- [ ] `packages/desktop/src/main/vm/hypermachine/mac/VmManager.swift` or Node native addon
+- [ ] `apps/desktop/src/main/vm/hypermachine/mac/VmManager.swift` or Node native addon
 - [ ] Ship pinned `.img` / `.iso` in app resources (or download on first Cowork launch)
 - [ ] Start VM on first Cowork shell; idle shutdown after N minutes
 - [ ] Guest agent: receive command + cwd, return stdout/stderr/exit code
@@ -124,9 +124,9 @@ flowchart TB
 | VM bridge API | `packages/core/src/services/vmBridge.ts` |
 | Router | `packages/core/src/execution/vmExecutor.ts` |
 | Native fallback | `packages/core/src/execution/nativeVmExecutor.ts` |
-| Desktop service | `packages/desktop/src/main/vm/hypermachine/` |
-| Desktop bridge | `packages/desktop/src/main/vm/vmService.ts` |
-| Cowork UI status | `packages/desktop/src/renderer/.../ChatHeader.tsx` |
+| Desktop service | `apps/desktop/src/main/vm/hypermachine/` |
+| Desktop bridge | `apps/desktop/src/main/vm/vmService.ts` |
+| Cowork UI status | `apps/desktop/src/renderer/.../ChatHeader.tsx` |
 | Permissions | `packages/core/src/execution/commandPolicy.ts` |
 
 ---

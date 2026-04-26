@@ -1,3 +1,6 @@
 export const EXPORT_DESIGN_TOOL_DESCRIPTION =
-  'Export the current design to a file. Formats: fig (Figma-compatible archive), xd (Adobe XD archive), svg (vector). ' +
-  'Files are saved under outputs/ in the selected design workspace folder.';
+  'Export the current design document to a file. ' +
+  'Formats: fig (Figma-compatible archive with nested frame/group structure), xd (Adobe XD archive), svg (flat vector — frames and groups are resolved to absolute coordinates). ' +
+  'The export preserves the full layer hierarchy including nested frames and groups with parentId relationships. ' +
+  'Files are saved under outputs/exports/ in the selected design workspace folder. ' +
+  'Call this after the design is complete, or when the user asks to export.';

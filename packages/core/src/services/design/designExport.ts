@@ -11,31 +11,61 @@ function escapeXml(text: string): string {
     .replace(/"/g, '&quot;');
 }
 
-function elementToSvg(el: DesignElement): string {
-  const transform = el.rotation ? ` transform="rotate(${el.rotation} ${el.x + el.width / 2} ${el.y + el.height / 2})"` : '';
+/** Resolve absolute x/y of an element by walking up the parent chain. */
+function resolveAbsolute(el: DesignElement, allElements: DesignElement[]): { x: number; y: number } {
+  if (!el.parentId) return { x: el.x, y: el.y };
+  const parent = allElements.find((e) => e.id === el.parentId);
+  if (!parent) return { x: el.x, y: el.y };
+  const parentAbs = resolveAbsolute(parent, allElements);
+  return { x: parentAbs.x + el.x, y: parentAbs.y + el.y };
+}
+
+function elementToSvg(el: DesignElement, allElements: DesignElement[]): string {
+  const abs = resolveAbsolute(el, allElements);
+  const { x, y } = abs;
+  const transform = el.rotation ? ` transform="rotate(${el.rotation} ${x + el.width / 2} ${y + el.height / 2})"` : '';
   const opacity = el.opacity !== undefined ? ` opacity="${el.opacity}"` : '';
+
+  if (el.type === 'frame' || el.type === 'group') {
+    const clip = el.type === 'frame' && el.clipContent !== false;
+    const clipId = clip ? `clip-${el.id}` : null;
+    const children = allElements
+      .filter((c) => c.parentId === el.id)
+      .sort((a, b) => (a.zIndex ?? 0) - (b.zIndex ?? 0))
+      .map((c) => elementToSvg(c, allElements))
+      .join('\n    ');
+    const clipDef = clipId
+      ? `<clipPath id="${clipId}"><rect x="${x}" y="${y}" width="${el.width}" height="${el.height}"/></clipPath>`
+      : '';
+    const clipAttr = clipId ? ` clip-path="url(#${clipId})"` : '';
+    const bg = el.fill ? `<rect x="${x}" y="${y}" width="${el.width}" height="${el.height}" fill="${el.fill}" rx="${el.borderRadius ?? 0}"${opacity}/>` : '';
+    return `${clipDef}\n  <g${clipAttr}${transform}>\n    ${bg}\n    ${children}\n  </g>`;
+  }
 
   switch (el.type) {
     case 'ellipse':
-      return `<ellipse cx="${el.x + el.width / 2}" cy="${el.y + el.height / 2}" rx="${el.width / 2}" ry="${el.height / 2}" fill="${el.fill ?? 'none'}" stroke="${el.stroke ?? 'none'}" stroke-width="${el.strokeWidth ?? 0}"${opacity}${transform}/>`;
+      return `<ellipse cx="${x + el.width / 2}" cy="${y + el.height / 2}" rx="${el.width / 2}" ry="${el.height / 2}" fill="${el.fill ?? 'none'}" stroke="${el.stroke ?? 'none'}" stroke-width="${el.strokeWidth ?? 0}"${opacity}${transform}/>`;
     case 'text':
-      return `<text x="${el.x}" y="${el.y + (el.fontSize ?? 16)}" fill="${el.color ?? '#ffffff'}" font-size="${el.fontSize ?? 16}" font-weight="${el.fontWeight ?? 400}" font-family="${el.fontFamily ?? 'Inter, system-ui, sans-serif'}" text-anchor="${el.textAlign === 'center' ? 'middle' : el.textAlign === 'right' ? 'end' : 'start'}"${opacity}${transform}>${escapeXml(el.text ?? '')}</text>`;
+      return `<text x="${x}" y="${y + (el.fontSize ?? 16)}" fill="${el.color ?? '#ffffff'}" font-size="${el.fontSize ?? 16}" font-weight="${el.fontWeight ?? 400}" font-family="${el.fontFamily ?? 'Inter, system-ui, sans-serif'}" text-anchor="${el.textAlign === 'center' ? 'middle' : el.textAlign === 'right' ? 'end' : 'start'}"${opacity}${transform}>${escapeXml(el.text ?? '')}</text>`;
     case 'line':
     case 'divider':
-      return `<line x1="${el.x}" y1="${el.y}" x2="${el.x + el.width}" y2="${el.y + el.height}" stroke="${el.stroke ?? el.color ?? '#ffffff'}" stroke-width="${el.strokeWidth ?? 1}"${opacity}${transform}/>`;
+      return `<line x1="${x}" y1="${y}" x2="${x + el.width}" y2="${y + el.height}" stroke="${el.stroke ?? el.color ?? '#ffffff'}" stroke-width="${el.strokeWidth ?? 1}"${opacity}${transform}/>`;
     case 'image':
       if (el.imageSrc) {
-        return `<image href="${escapeXml(el.imageSrc)}" x="${el.x}" y="${el.y}" width="${el.width}" height="${el.height}"${opacity}${transform}/>`;
+        return `<image href="${escapeXml(el.imageSrc)}" x="${x}" y="${y}" width="${el.width}" height="${el.height}"${opacity}${transform}/>`;
       }
-      return `<rect x="${el.x}" y="${el.y}" width="${el.width}" height="${el.height}" fill="${el.fill ?? '#1e1e24'}" rx="${el.borderRadius ?? 8}"${opacity}${transform}/>`;
+      return `<rect x="${x}" y="${y}" width="${el.width}" height="${el.height}" fill="${el.fill ?? '#1e1e24'}" rx="${el.borderRadius ?? 8}"${opacity}${transform}/>`;
     default:
-      return `<rect x="${el.x}" y="${el.y}" width="${el.width}" height="${el.height}" fill="${el.fill ?? '#6366f1'}" stroke="${el.stroke ?? 'none'}" stroke-width="${el.strokeWidth ?? 0}" rx="${el.borderRadius ?? 0}"${opacity}${transform}/>`;
+      return `<rect x="${x}" y="${y}" width="${el.width}" height="${el.height}" fill="${el.fill ?? '#6366f1'}" stroke="${el.stroke ?? 'none'}" stroke-width="${el.strokeWidth ?? 0}" rx="${el.borderRadius ?? 0}"${opacity}${transform}/>`;
   }
 }
 
 export function artboardToSvg(artboard: DesignArtboard): string {
-  const sorted = [...artboard.elements].sort((a, b) => (a.zIndex ?? 0) - (b.zIndex ?? 0));
-  const shapes = sorted.map(elementToSvg).join('\n  ');
+  // Only render root elements; frame/group renderers recurse into children
+  const roots = [...artboard.elements]
+    .filter((el) => !el.parentId)
+    .sort((a, b) => (a.zIndex ?? 0) - (b.zIndex ?? 0));
+  const shapes = roots.map((el) => elementToSvg(el, artboard.elements)).join('\n  ');
   return `<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="${artboard.width}" height="${artboard.height}" viewBox="0 0 ${artboard.width} ${artboard.height}">
   <rect width="100%" height="100%" fill="${artboard.background}"/>
@@ -105,12 +135,14 @@ async function exportAsFig(doc: DesignDocument): Promise<Buffer> {
       type: 'FRAME',
       absoluteBoundingBox: { x: 0, y: 0, width: ab.width, height: ab.height },
       backgroundColor: { r: 0.06, g: 0.06, b: 0.07, a: 1 },
-      children: ab.elements.map((el) => ({
+      children: ab.elements.filter((el) => !el.parentId).map((el) => ({
         id: el.id,
         name: el.name ?? el.type,
-        type: el.type === 'text' ? 'TEXT' : el.type === 'ellipse' ? 'ELLIPSE' : 'RECTANGLE',
+        type: el.type === 'frame' ? 'FRAME' : el.type === 'group' ? 'GROUP' : el.type === 'text' ? 'TEXT' : el.type === 'ellipse' ? 'ELLIPSE' : 'RECTANGLE',
         absoluteBoundingBox: { x: el.x, y: el.y, width: el.width, height: el.height },
+        clipsContent: el.clipContent !== false && el.type === 'frame',
         characters: el.text,
+        parentId: el.parentId,
         style: el.type === 'text' ? {
           fontFamily: el.fontFamily ?? 'Inter',
           fontSize: el.fontSize ?? 16,
@@ -119,6 +151,15 @@ async function exportAsFig(doc: DesignDocument): Promise<Buffer> {
         } : undefined,
         fills: el.fill ? [{ type: 'SOLID', color: parseColor(el.fill) }] : [],
         cornerRadius: el.borderRadius ?? 0,
+        children: ab.elements.filter((c) => c.parentId === el.id).map((c) => ({
+          id: c.id,
+          name: c.name ?? c.type,
+          type: c.type === 'text' ? 'TEXT' : c.type === 'ellipse' ? 'ELLIPSE' : 'RECTANGLE',
+          relativeBoundingBox: { x: c.x, y: c.y, width: c.width, height: c.height },
+          characters: c.text,
+          fills: c.fill ? [{ type: 'SOLID', color: parseColor(c.fill) }] : [],
+          cornerRadius: c.borderRadius ?? 0,
+        })),
       })),
       exportSvg: `artboards/artboard-${i}.svg`,
     })),

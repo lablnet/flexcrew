@@ -3,6 +3,8 @@
  */
 
 export type DesignElementType =
+  | 'frame'
+  | 'group'
   | 'rectangle'
   | 'ellipse'
   | 'text'
@@ -41,6 +43,10 @@ export interface DesignElement {
   shadow?: string;
   padding?: number;
   zIndex?: number;
+  /** Parent frame/group id — children are positioned relative to parent top-left. */
+  parentId?: string;
+  /** Frame only: clip children to bounds (default true for frames). */
+  clipContent?: boolean;
   /** Layer visibility — hidden layers are not rendered. */
   visible?: boolean;
   /** Locked layers cannot be moved or edited on canvas. */

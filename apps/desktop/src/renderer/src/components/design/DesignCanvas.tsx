@@ -1,4 +1,4 @@
-import { useMemo, useState, useRef, useCallback, type CSSProperties } from 'react';
+import React, { useMemo, useState, useRef, useCallback, type CSSProperties } from 'react';
 import {
   ZoomIn,
   ZoomOut,
@@ -25,9 +25,34 @@ interface RenderElementProps {
   selected: boolean;
   onSelect: (id: string) => void;
   onDragStart: (id: string, clientX: number, clientY: number) => void;
+  children?: React.ReactNode;
 }
 
-function renderElementContent(el: DesignElement, scale: number, base: CSSProperties) {
+function isContainer(type: DesignElement['type']) {
+  return type === 'frame' || type === 'group';
+}
+
+function renderElementContent(el: DesignElement, scale: number, base: CSSProperties, children?: React.ReactNode) {
+  if (el.type === 'frame' || el.type === 'group') {
+    return (
+      <div
+        style={{
+          ...base,
+          position: 'relative',
+          left: 0,
+          top: 0,
+          background: el.fill ?? (el.type === 'frame' ? '#ffffff' : 'transparent'),
+          border: el.stroke ? `${(el.strokeWidth ?? 1) * scale}px solid ${el.stroke}` : undefined,
+          borderRadius: el.borderRadius ? el.borderRadius * scale : undefined,
+          boxShadow: el.shadow,
+          overflow: el.type === 'frame' && el.clipContent !== false ? 'hidden' : 'visible',
+        }}
+      >
+        {children}
+      </div>
+    );
+  }
+
   if (el.type === 'text') {
     return (
       <div
@@ -116,7 +141,7 @@ function renderElementContent(el: DesignElement, scale: number, base: CSSPropert
   );
 }
 
-function CanvasElement({ el, scale, selected, onSelect, onDragStart }: RenderElementProps) {
+function CanvasElement({ el, scale, selected, onSelect, onDragStart, children }: RenderElementProps) {
   if (el.visible === false) return null;
 
   const base: CSSProperties = {
@@ -136,17 +161,15 @@ function CanvasElement({ el, scale, selected, onSelect, onDragStart }: RenderEle
 
   return (
     <div
-      className={cn(
-        'absolute',
-        !locked && 'cursor-move',
-        selected && 'ring-2 ring-[#6366f1] ring-offset-1 ring-offset-transparent rounded-sm',
-      )}
+      className={cn('absolute', !locked && 'cursor-move')}
       style={{
         left: el.x * scale,
         top: el.y * scale,
         width: el.width * scale,
         height: el.height * scale,
-        zIndex: (el.zIndex ?? 1) + (selected ? 1000 : 0),
+        zIndex: el.zIndex ?? 1,
+        outline: selected ? '2px solid #6366f1' : undefined,
+        outlineOffset: '1px',
       }}
       onPointerDown={(e) => {
         e.stopPropagation();
@@ -154,7 +177,7 @@ function CanvasElement({ el, scale, selected, onSelect, onDragStart }: RenderEle
         if (!locked) onDragStart(el.id, e.clientX, e.clientY);
       }}
     >
-      {renderElementContent(el, scale, { ...base, position: 'relative', left: 0, top: 0 })}
+      {renderElementContent(el, scale, { ...base, position: 'relative', left: 0, top: 0 }, children)}
     </div>
   );
 }
@@ -177,6 +200,31 @@ function ArtboardView({
   const sorted = useMemo(
     () => [...artboard.elements].sort((a, b) => (a.zIndex ?? 0) - (b.zIndex ?? 0)),
     [artboard.elements],
+  );
+
+  const renderElement = useCallback(
+    (el: DesignElement, allElements: DesignElement[]): React.ReactNode => {
+      const childEls = isContainer(el.type)
+        ? allElements
+            .filter((c) => c.parentId === el.id)
+            .sort((a, b) => (a.zIndex ?? 0) - (b.zIndex ?? 0))
+        : [];
+      return (
+        <CanvasElement
+          key={el.id}
+          el={el}
+          scale={scale}
+          selected={el.id === selectedId}
+          onSelect={onSelect}
+          onDragStart={(id, clientX, clientY) => {
+            dragRef.current = { id, startX: clientX, startY: clientY };
+          }}
+        >
+          {childEls.map((child) => renderElement(child, allElements))}
+        </CanvasElement>
+      );
+    },
+    [scale, selectedId, onSelect],
   );
 
   const handlePointerMove = useCallback(
@@ -209,18 +257,7 @@ function ArtboardView({
       onPointerUp={handlePointerUp}
       onPointerLeave={handlePointerUp}
     >
-      {sorted.map((el) => (
-        <CanvasElement
-          key={el.id}
-          el={el}
-          scale={scale}
-          selected={el.id === selectedId}
-          onSelect={onSelect}
-          onDragStart={(id, clientX, clientY) => {
-            dragRef.current = { id, startX: clientX, startY: clientY };
-          }}
-        />
-      ))}
+      {sorted.filter((el) => !el.parentId).map((el) => renderElement(el, sorted))}
       {sorted.length === 0 && (
         <div className="absolute inset-0 flex flex-col items-center justify-center text-muted-foreground/40 gap-2 pointer-events-none">
           <Sparkles className="h-8 w-8" />
@@ -236,7 +273,7 @@ export function DesignCanvas({ document, processing, onExport, onPatch }: Design
   const [scale, setScale] = useState(0.55);
   const [exportOpen, setExportOpen] = useState(false);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [layersPanelOpen, setLayersPanelOpen] = useState(true);
+  const [layersPanelOpen, setLayersPanelOpen] = useState(false);
 
   const artboards = document?.artboards ?? [];
   const activeArtboard = artboards[activeArtboardIndex] ?? artboards[0];
@@ -402,6 +439,7 @@ export function DesignCanvas({ document, processing, onExport, onPatch }: Design
           element={selectedElement}
           artboardId={activeArtboard?.id ?? ''}
           onPatch={handlePatch}
+          onClose={() => setSelectedId(null)}
         />
       </div>
     </div>

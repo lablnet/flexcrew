@@ -1,23 +1,24 @@
-import { useState, useEffect, useMemo, useRef, type KeyboardEvent } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { 
   Briefcase, 
   Hammer, 
   Loader2, 
   Plus, 
-  Mic, 
   Folder, 
   Hand, 
   Zap, 
-  Paperclip,
   Flame,
-  Layout,
   Sun,
-  ChevronRight,
   ChevronDown,
   Check
 } from 'lucide-react';
 import type { AgentMode } from '@agentbuild/core/types/agent.js';
-import type { ChatMessage } from '../../../shared/types.js';
+import type { ChatMessage, MessageAttachment } from '../../../shared/types.js';
+import { useChatInput } from '@agentbuild/client/hooks/useChatInput.js';
+import { useDesktopAttachments } from '../hooks/useDesktopAttachments.js';
+import { AttachmentStrip } from './attachments/AttachmentStrip.js';
+import { AddAttachmentMenu } from './attachments/AddAttachmentMenu.js';
+import { VoiceInputButton } from './attachments/VoiceInputButton.js';
 import { MessageBubble } from './MessageBubble.js';
 import { ToolOutputBlock } from './ToolOutputBlock.js';
 import { groupToolMessages, isToolOutputItem } from '../utils/groupToolMessages.js';
@@ -27,6 +28,7 @@ import { CoworkFolderList } from './CoworkFolderList.js';
 interface ChatViewProps {
   agentMode: AgentMode;
   activeTab: 'chat' | 'cowork' | 'code';
+  sessionName: string;
   coworkWorkspaceFolder?: string;
   coworkConnectedDirs?: string[];
   codeWorkspaceFolder?: string;
@@ -35,7 +37,7 @@ interface ChatViewProps {
   processing: boolean;
   status: string;
   error: string | null;
-  onSend: (text: string) => void;
+  onSend: (text: string, attachments?: MessageAttachment[]) => void;
   onPickCoworkFolder?: () => void;
   onRemoveCoworkFolder?: (path: string) => void;
   onSetCoworkPrimaryFolder?: (path: string) => void;
@@ -61,6 +63,7 @@ function folderLabel(path: string | undefined, extraCount = 0): string {
 export function ChatView({
   agentMode,
   activeTab,
+  sessionName,
   coworkWorkspaceFolder,
   coworkConnectedDirs = [],
   codeWorkspaceFolder,
@@ -76,17 +79,39 @@ export function ChatView({
   onCreateCoworkProject,
 }: ChatViewProps) {
   const bottomRef = useRef<HTMLDivElement>(null);
-  const [inputText, setInputText] = useState('');
   
-  // Reference agentMode to satisfy compiler
   void agentMode;
   void codeWorkspaceFolder;
   
-  // Dropdown UI states
-  const [showAddMenu, setShowAddMenu] = useState(false);
   const [showProjectMenu, setShowProjectMenu] = useState(false);
   const [showAskMenu, setShowAskMenu] = useState(false);
   const [askMode, setAskMode] = useState<'ask' | 'act'>('ask');
+
+  const attachmentAdapter = useDesktopAttachments(sessionName, {
+    allowDirectory: activeTab === 'code',
+  });
+
+  const {
+    text: inputText,
+    setText: setInputText,
+    showAddMenu,
+    setShowAddMenu,
+    pendingAttachments,
+    removeAttachment,
+    pickFiles,
+    onPaste,
+    onKeyDown,
+    submit,
+    listening,
+    voiceSupported,
+    toggleVoice,
+    canSubmit,
+  } = useChatInput({
+    attachmentAdapter,
+    allowDirectory: activeTab === 'code',
+    onSend,
+    processing,
+  });
 
   const displayItems = useMemo(
     () => groupToolMessages(messages, { processing }),
@@ -99,32 +124,16 @@ export function ChatView({
 
   const showEmpty = messages.length === 0 && !processing && !streamText;
 
-  const handleSend = () => {
-    if (!inputText.trim()) return;
-    onSend(inputText.trim());
-    setInputText('');
-  };
-
-  const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      handleSend();
-    }
-  };
+  const inputShellClass = cn(
+    'relative flex flex-col rounded-2xl border border-white/[0.08] bg-[#1a1a24] p-3.5',
+    'shadow-xl shadow-black/20 ring-1 ring-white/[0.04]',
+  );
 
   return (
-    <div 
-      className={cn(
-        "flex-1 overflow-y-auto text-white flex flex-col relative min-h-0",
-        showEmpty && activeTab === 'cowork' 
-          ? "bg-[#161619] bg-[radial-gradient(rgba(255,255,255,0.03)_1px,transparent_1px)] [background-size:18px_18px]" 
-          : "bg-background"
-      )}
-    >
-      {/* Top What's New button in startup view */}
+    <div className="flex-1 overflow-y-auto text-white flex flex-col relative min-h-0 bg-background">
       {showEmpty && (
         <div className="absolute top-4 right-6 z-10">
-          <button className="text-xs bg-transparent border-0 text-[#8e8e93] hover:text-white cursor-pointer transition font-medium">
+          <button className="text-xs bg-transparent border-0 text-[#8b8b9a] hover:text-white cursor-pointer transition font-medium">
             What's new
           </button>
         </div>
@@ -136,85 +145,67 @@ export function ChatView({
             /* Redesigned Cowork Startup Layout */
             <div className="w-full flex flex-col items-stretch">
               
-              {/* Star Logo and Serif Title */}
-              <div className="flex items-center gap-3 justify-center mb-2">
-                <AgentBuildLogo />
-                <h1 className="font-serif text-3xl font-medium tracking-tight text-[#e5e5e7] m-0">
+              <div className="flex flex-col items-center text-center mb-8">
+                <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-[#6366f1]/20 to-violet-600/20 ring-1 ring-white/[0.08]">
+                  <AgentBuildLogo />
+                </div>
+                <p className="mb-1 text-[10px] font-medium uppercase tracking-wider text-[#818cf8] m-0">
+                  Cowork mode
+                </p>
+                <h1 className="text-lg font-semibold text-white m-0">
                   Let's knock something off your list
                 </h1>
+                <p className="mt-2 max-w-md text-sm text-[#8b8b9a] m-0">
+                  Learn how to use Cowork safely.
+                </p>
               </div>
-              
-              <p className="text-center text-xs text-muted-foreground/80 mb-8 m-0">
-                Learn how to use Cowork safely.
-              </p>
 
-              {/* Startup Search/Input container */}
-              <div className="relative rounded-2xl border border-white/[0.08] bg-[#1a1a24] shadow-2xl p-4 flex flex-col mb-6">
+              <div className={cn(inputShellClass, 'mb-6')}>
+                <AttachmentStrip attachments={pendingAttachments} onRemove={removeAttachment} />
+
                 <textarea
                   value={inputText}
                   onChange={(e) => setInputText(e.target.value)}
-                  onKeyDown={handleKeyDown}
+                  onKeyDown={onKeyDown}
+                  onPaste={(e) => void onPaste(e)}
                   placeholder="How can I help you today?"
                   rows={2}
-                  className="w-full resize-none bg-transparent border-0 text-sm text-white placeholder:text-muted-foreground/60 focus:outline-none mb-3"
+                  disabled={processing}
+                  className="w-full resize-none bg-transparent border-0 text-sm text-white placeholder:text-[#8b8b9a]/60 focus:outline-none mb-3"
                 />
 
-                {/* Bottom Row controls inside input box */}
                 <div className="flex items-center justify-between mt-auto">
-                  {/* Left: Plus attachment button */}
-                  <div className="relative">
-                    <button 
-                      onClick={() => setShowAddMenu(!showAddMenu)}
-                      className="h-8 w-8 rounded-full bg-white/[0.04] hover:bg-white/[0.08] flex items-center justify-center border-0 text-[#a5b4fc] cursor-pointer transition"
-                    >
-                      <Plus className="h-4 w-4" />
-                    </button>
+                  <AddAttachmentMenu
+                    open={showAddMenu}
+                    onOpenChange={setShowAddMenu}
+                    onAddFiles={() => void pickFiles()}
+                  />
 
-                    {/* Popover Add Menu */}
-                    {showAddMenu && (
-                      <div className="absolute bottom-10 left-0 bg-[#25252d] border border-white/[0.08] rounded-xl shadow-xl p-1.5 w-52 z-30 flex flex-col">
-                        <button className="flex items-center justify-between text-left px-3 py-2 text-xs font-medium text-white hover:bg-white/[0.04] rounded-lg transition bg-transparent border-0 cursor-pointer">
-                          <div className="flex items-center gap-2">
-                            <Paperclip className="h-3.5 w-3.5 text-muted-foreground" />
-                            <span>Add files or photos</span>
-                          </div>
-                          <span className="text-[10px] text-muted-foreground opacity-60">⌘U</span>
-                        </button>
-
-                        <button className="flex items-center justify-between text-left px-3 py-2 text-xs font-medium text-white hover:bg-white/[0.04] rounded-lg transition bg-transparent border-0 cursor-pointer">
-                          <div className="flex items-center gap-2">
-                            <Briefcase className="h-3.5 w-3.5 text-muted-foreground" />
-                            <span>Skills</span>
-                          </div>
-                          <ChevronRight className="h-3 w-3 text-muted-foreground" />
-                        </button>
-
-                        <button className="flex items-center justify-between text-left px-3 py-2 text-xs font-medium text-white hover:bg-white/[0.04] rounded-lg transition bg-transparent border-0 cursor-pointer">
-                          <div className="flex items-center gap-2">
-                            <Layout className="h-3.5 w-3.5 text-muted-foreground" />
-                            <span>Connectors</span>
-                          </div>
-                          <ChevronRight className="h-3 w-3 text-muted-foreground" />
-                        </button>
-
-                        <button className="flex items-center text-left px-3 py-2 text-xs font-medium text-white hover:bg-white/[0.04] rounded-lg transition bg-transparent border-0 cursor-pointer">
-                          <div className="flex items-center gap-2">
-                            <Flame className="h-3.5 w-3.5 text-muted-foreground" />
-                            <span>Add plugins...</span>
-                          </div>
-                        </button>
-                      </div>
-                    )}
-                  </div>
-
-                  {/* Right: Model selector & Microphone */}
                   <div className="flex items-center gap-2">
-                    <button className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] text-xs font-medium border-0 text-[#d1d1d6] cursor-pointer transition">
+                    <button
+                      type="button"
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.08] text-[11px] font-semibold border-0 text-[#8b8b9a] hover:text-white cursor-pointer transition"
+                    >
                       <span>Sonnet 4.6 Medium</span>
                       <ChevronDown className="h-3 w-3" />
                     </button>
-                    <button className="h-8 w-8 rounded-full bg-white/[0.04] hover:bg-white/[0.08] flex items-center justify-center border-0 text-[#d1d1d6] cursor-pointer transition">
-                      <Mic className="h-4 w-4" />
+                    <VoiceInputButton
+                      listening={listening}
+                      supported={voiceSupported}
+                      onToggle={toggleVoice}
+                    />
+                    <button
+                      type="button"
+                      onClick={submit}
+                      disabled={!canSubmit}
+                      className={cn(
+                        'px-3 py-1.5 rounded-xl text-xs font-semibold border-0 cursor-pointer transition',
+                        canSubmit
+                          ? 'bg-[#6366f1] text-white hover:bg-[#818cf8]'
+                          : 'bg-white/[0.06] text-[#8b8b9a]',
+                      )}
+                    >
+                      Send
                     </button>
                   </div>
                 </div>
@@ -229,17 +220,17 @@ export function ChatView({
                   <div className="relative">
                     <button 
                       onClick={() => setShowProjectMenu(!showProjectMenu)}
-                      className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] text-xs font-medium text-[#d1d1d6] border border-white/[0.04] cursor-pointer transition"
+                      className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.08] text-[11px] font-semibold text-[#8b8b9a] hover:text-white border border-white/[0.04] cursor-pointer transition"
                     >
-                      <Folder className="h-3.5 w-3.5 text-muted-foreground" />
+                      <Folder className="h-3.5 w-3.5 text-[#8b8b9a]" />
                       <span>{folderLabel(coworkWorkspaceFolder, coworkConnectedDirs.length)}</span>
-                      <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
+                      <ChevronDown className="h-3.5 w-3.5 text-[#8b8b9a]" />
                     </button>
 
                     {/* Popover Projects menu */}
                     {showProjectMenu && (
                       <div className="absolute top-10 left-0 bg-[#25252d] border border-white/[0.08] rounded-xl shadow-xl p-2 w-72 z-30 flex flex-col max-h-80 overflow-y-auto">
-                        <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground px-1 mb-2 m-0">
+                        <p className="text-[10px] font-semibold uppercase tracking-wider text-[#8b8b9a] px-1 mb-2 m-0">
                           Workspace folders
                         </p>
                         {onPickCoworkFolder && onRemoveCoworkFolder && onSetCoworkPrimaryFolder ? (
@@ -268,7 +259,7 @@ export function ChatView({
                           }}
                           className="flex items-center gap-2 text-left px-2 py-2 text-xs font-medium text-white hover:bg-white/[0.04] rounded-lg transition bg-transparent border-0 cursor-pointer"
                         >
-                          <Plus className="h-3.5 w-3.5 text-muted-foreground" />
+                          <Plus className="h-3.5 w-3.5 text-[#8b8b9a]" />
                           <span>Create new project</span>
                         </button>
                       </div>
@@ -279,11 +270,11 @@ export function ChatView({
                   <div className="relative">
                     <button 
                       onClick={() => setShowAskMenu(!showAskMenu)}
-                      className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/[0.04] hover:bg-white/[0.08] text-xs font-medium text-[#d1d1d6] border border-white/[0.04] cursor-pointer transition"
+                      className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.08] text-[11px] font-semibold text-[#8b8b9a] hover:text-white border border-white/[0.04] cursor-pointer transition"
                     >
-                      <Hand className="h-3.5 w-3.5 text-muted-foreground" />
+                      <Hand className="h-3.5 w-3.5 text-[#8b8b9a]" />
                       <span>{askMode === 'ask' ? 'Ask' : 'Act'}</span>
-                      <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
+                      <ChevronDown className="h-3.5 w-3.5 text-[#8b8b9a]" />
                     </button>
 
                     {/* Popover Ask Menu */}
@@ -321,7 +312,7 @@ export function ChatView({
                   </div>
 
                   {/* Usage notification */}
-                  <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground/60 ml-auto">
+                  <div className="flex items-center gap-1.5 text-[10px] text-[#8b8b9a]/70 ml-auto">
                     <Zap className="h-3 w-3 text-yellow-500 fill-current" />
                     <span>2× more usage until July 5</span>
                   </div>
@@ -330,34 +321,34 @@ export function ChatView({
 
               {/* Pick a task suggestions section */}
               <div className="text-left">
-                <div className="flex items-center gap-1.5 text-xs font-semibold text-muted-foreground/60 mb-3">
+                <div className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-wider text-[#818cf8] mb-3">
                   <Sun className="h-3.5 w-3.5" />
                   <span>Pick a task, any task</span>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
                   <button 
                     onClick={() => setInputText('Optimize my week')}
-                    className="flex items-center gap-3 rounded-xl bg-white/[0.03] hover:bg-white/[0.06] border border-white/[0.05] p-3 text-left cursor-pointer transition active:scale-[0.98]"
+                    className="flex items-center gap-3 rounded-xl bg-white/[0.02] hover:bg-white/[0.04] ring-1 ring-white/[0.08] p-3 text-left cursor-pointer transition active:scale-[0.98]"
                   >
-                    <div className="h-8 w-8 rounded-lg bg-yellow-500/10 flex items-center justify-center shrink-0">
-                      <Sun className="h-4.5 w-4.5 text-yellow-400" />
+                    <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-[#6366f1]/20 to-violet-600/20 ring-1 ring-white/[0.08] flex items-center justify-center shrink-0">
+                      <Sun className="h-4 w-4 text-[#a5b4fc]" />
                     </div>
                     <div>
                       <p className="text-xs font-medium text-white m-0">Optimize my week</p>
-                      <p className="text-[10px] text-muted-foreground/60 m-0 mt-0.5">Template task</p>
+                      <p className="text-[10px] text-[#8b8b9a] m-0 mt-0.5">Template task</p>
                     </div>
                   </button>
 
                   <button 
                     onClick={() => setInputText('Organize my screenshots')}
-                    className="flex items-center gap-3 rounded-xl bg-white/[0.03] hover:bg-white/[0.06] border border-white/[0.05] p-3 text-left cursor-pointer transition active:scale-[0.98]"
+                    className="flex items-center gap-3 rounded-xl bg-white/[0.02] hover:bg-white/[0.04] ring-1 ring-white/[0.08] p-3 text-left cursor-pointer transition active:scale-[0.98]"
                   >
-                    <div className="h-8 w-8 rounded-lg bg-blue-500/10 flex items-center justify-center shrink-0">
-                      <Folder className="h-4.5 w-4.5 text-blue-400" />
+                    <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-[#6366f1]/20 to-violet-600/20 ring-1 ring-white/[0.08] flex items-center justify-center shrink-0">
+                      <Folder className="h-4 w-4 text-[#a5b4fc]" />
                     </div>
                     <div>
                       <p className="text-xs font-medium text-white m-0">Organize my screenshots</p>
-                      <p className="text-[10px] text-muted-foreground/60 m-0 mt-0.5">Template task</p>
+                      <p className="text-[10px] text-[#8b8b9a] m-0 mt-0.5">Template task</p>
                     </div>
                   </button>
                 </div>

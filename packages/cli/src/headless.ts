@@ -1,10 +1,16 @@
 import readline from 'readline';
 import { AgentConfig } from '@agentbuild/core/types/core.js';
 import { bootstrapAgent } from '@agentbuild/core/services/bootstrap/agentBootstrap.js';
+import { attachFilesToAgent } from './attach.js';
 
-export async function runHeadless(config: AgentConfig, initialQuery?: string): Promise<void> {
+export async function runHeadless(
+  config: AgentConfig,
+  initialQuery?: string,
+  attachPaths: string[] = [],
+): Promise<void> {
   config.headless = true;
   const { agent, mcpHost } = await bootstrapAgent(config);
+  attachFilesToAgent(agent, config, attachPaths);
 
   const executeQuery = async (query: string) => {
     console.log(`› ${query}`);

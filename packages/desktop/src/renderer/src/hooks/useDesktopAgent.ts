@@ -95,7 +95,8 @@ export function useDesktopAgent() {
 
   const sendMessage = useCallback(async (
     text: string,
-    activeTab?: 'chat' | 'cowork' | 'code'
+    activeTab?: 'chat' | 'cowork' | 'code',
+    attachments?: import('../../../shared/types.js').MessageAttachment[],
   ) => {
     let workspaceState = state;
 
@@ -115,7 +116,7 @@ export function useDesktopAgent() {
     setError(null);
     setStreamText('');
     setProcessing(true);
-    await window.agentApi.sendMessage(text);
+    await window.agentApi.sendMessage(text, undefined, attachments);
     await refreshSessions();
   }, [refreshSessions, state]);
 

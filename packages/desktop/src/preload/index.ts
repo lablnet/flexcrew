@@ -8,8 +8,10 @@ import type {
   ApprovalChoice,
   ChatMessage,
   DesktopAgentState,
+  MessageAttachment,
   ScheduleInput,
   SlashCommandInfo,
+  StagedAttachmentInput,
 } from '../shared/types.js';
 
 export type { ApprovalChoice };
@@ -23,8 +25,20 @@ const agentApi = {
     ipcRenderer.invoke('agent:switch-session', name),
   newSession: (mode?: import('@agentbuild/core/types/agent.js').AgentMode): Promise<DesktopAgentState> =>
     ipcRenderer.invoke('agent:new-session', mode),
-  sendMessage: (text: string): Promise<DesktopAgentState | null> =>
-    ipcRenderer.invoke('agent:send-message', text),
+  sendMessage: (
+    text: string,
+    attachmentInputs?: StagedAttachmentInput[],
+    existingAttachments?: MessageAttachment[],
+  ): Promise<DesktopAgentState | null> =>
+    ipcRenderer.invoke('agent:send-message', text, attachmentInputs, existingAttachments),
+  pickAttachmentFiles: (sessionName: string): Promise<MessageAttachment[]> =>
+    ipcRenderer.invoke('attachments:pick-files', sessionName),
+  pickAttachmentDirectory: (sessionName: string): Promise<MessageAttachment | null> =>
+    ipcRenderer.invoke('attachments:pick-directory', sessionName),
+  stageAttachmentBlobs: (sessionName: string, blobs: StagedAttachmentInput[]): Promise<MessageAttachment[]> =>
+    ipcRenderer.invoke('attachments:stage-blobs', sessionName, blobs),
+  readAttachmentPreview: (storedPath: string): Promise<{ dataUrl?: string; text?: string; isImage: boolean }> =>
+    ipcRenderer.invoke('attachments:read-preview', storedPath),
   interrupt: (): Promise<DesktopAgentState | null> =>
     ipcRenderer.invoke('agent:interrupt'),
   approve: (id: string, choice: ApprovalChoice): void => {

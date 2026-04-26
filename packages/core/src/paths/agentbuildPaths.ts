@@ -176,6 +176,13 @@ export function getExportsDir(projectRoot: string): string {
   return dir;
 }
 
+/** User message attachments: ~/.agentbuild/attachments/<store-key>/<session>/ */
+export function getAttachmentsRoot(): string {
+  const dir = path.join(getAgentbuildHome(), 'attachments');
+  fs.mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
 /** List project stores registered under ~/.agentbuild/projects/ */
 export function listProjectStores(): ProjectStoreMeta[] {
   const root = path.join(getAgentbuildHome(), 'projects');

@@ -2,6 +2,7 @@ import type { ChatMessage } from '../../../shared/types.js';
 import { cn } from '@lablnet/ui';
 import { Bot, User, Wrench, Sparkles } from 'lucide-react';
 import { MarkdownContent } from './MarkdownContent.js';
+import { MessageAttachments } from './attachments/MessageAttachments.js';
 import { DiffBlock } from './DiffBlock.js';
 import { parseFileChange } from '@agentbuild/client/utils/formatFileChange.js';
 import { isFileChangeResult } from '@agentbuild/core/utils/toolResult.js';
@@ -43,7 +44,14 @@ export function MessageBubble({ message, streaming }: MessageBubbleProps) {
 
     if (isUser) {
       return (
-        <p className="whitespace-pre-wrap text-sm leading-relaxed text-white/95">{message.content}</p>
+        <>
+          {message.content && message.content !== '(attachments only)' && (
+            <p className="whitespace-pre-wrap text-sm leading-relaxed text-white/95">{message.content}</p>
+          )}
+          {message.attachments?.length ? (
+            <MessageAttachments attachments={message.attachments} />
+          ) : null}
+        </>
       );
     }
 

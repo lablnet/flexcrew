@@ -17,6 +17,7 @@ import { CODEINTEL_TOOLS } from './codeintel/index.js';
 import { DESKTOP_TOOLS } from './desktop/index.js';
 import { ORCHESTRATION_TOOLS } from './orchestration/index.js';
 import { COWORK_TOOLS } from './cowork/index.js';
+import { DESIGN_TOOLS } from './design/index.js';
 import { CoreTool } from './base.js';
 import { Workspace } from '../workspace/Workspace.js';
 import { StructuredTool } from '@langchain/core/tools';
@@ -40,6 +41,7 @@ const ALL_TOOLS_RAW = [
   ...DESKTOP_TOOLS,
   ...ORCHESTRATION_TOOLS,
   ...COWORK_TOOLS,
+  ...DESIGN_TOOLS,
   askMultipleChoiceTool,
 ];
 

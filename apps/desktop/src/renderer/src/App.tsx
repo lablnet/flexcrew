@@ -13,6 +13,8 @@ import { ProjectsPage } from './components/ProjectsPage.js';
 import { SchedulePage } from './components/SchedulePage.js';
 import { ScheduleDetailPage } from './components/ScheduleDetailPage.js';
 import { ScheduleDialog } from './components/ScheduleDialog.js';
+import { DesignPage } from './components/DesignPage.js';
+import type { DesignExportFormat } from '@agentbuild/core/types/design.js';
 import { useDesktopAgent } from './hooks/useDesktopAgent.js';
 import { sessionModeForName } from '@agentbuild/core/utils/sessionNames.js';
 import type { MainView } from '../../shared/types/workspace.js';
@@ -48,8 +50,11 @@ export function App() {
     cancelQA,
     setMode,
     connectFolders,
+    pickWorkspaceForTab,
+    pickingWorkspace,
     pickCoworkFolder,
     pickCodeFolder,
+    pickDesignFolder,
     removeCoworkFolder,
     setCoworkPrimaryFolder,
     selectCoworkProject,
@@ -87,11 +92,26 @@ export function App() {
     }
   }, [setMode]);
 
+  const handleOpenDesign = useCallback(() => {
+    setMainView('design');
+    void setMode('design');
+  }, [setMode]);
+
+  const handleExportDesign = useCallback(async (format: DesignExportFormat) => {
+    await window.agentApi.exportDesign(format);
+  }, []);
+
   useEffect(() => {
     if (!state?.agentMode) return;
     const current = mainViewRef.current;
     if (current === 'projects' || current === 'schedule') return;
 
+    if (state.agentMode === 'design') {
+      if (current !== 'design' && current !== 'projects' && current !== 'schedule') {
+        setMainView('design');
+      }
+      return;
+    }
     const expected: AgentTab =
       state.agentMode === 'cowork' ? 'cowork' : state.agentMode === 'chat' ? 'chat' : 'code';
     if (current !== expected) {
@@ -149,13 +169,23 @@ export function App() {
 
   const handleSelectSession = useCallback((name: string) => {
     const mode = sessionModeForName(name);
-    const tab: AgentTab = mode === 'build' ? 'code' : mode;
-    setAgentTab(tab);
-    setMainView(tab);
+    if (mode === 'design') {
+      setMainView('design');
+    } else {
+      const tab: AgentTab = mode === 'build' ? 'code' : mode as AgentTab;
+      setAgentTab(tab);
+      setMainView(tab);
+    }
     void switchSession(name);
   }, [switchSession]);
 
   const handleNewSession = useCallback(() => {
+    if (mainView === 'design') {
+      void clearViewingScheduleRun();
+      void newSession('design');
+      return;
+    }
+
     const tab: AgentTab = isAgentTab(mainView) ? mainView : agentTab;
     const mode = tab === 'code' ? 'build' : tab;
 
@@ -170,6 +200,10 @@ export function App() {
   }, [mainView, agentTab, newSession, clearViewingScheduleRun]);
 
   const handleSend = useCallback((text: string, attachments?: import('../../shared/types.js').MessageAttachment[]) => {
+    if (mainView === 'design') {
+      void sendMessage(text, 'design', attachments);
+      return;
+    }
     const tab: AgentTab = isAgentTab(mainView) ? mainView : 'cowork';
     void sendMessage(text, tab, attachments);
   }, [sendMessage, mainView]);
@@ -245,7 +279,12 @@ export function App() {
 
   const activeProject = state.coworkProjects.find((p) => p.id === state.coworkProjectId);
   const isDedicatedPage = mainView === 'projects' || mainView === 'schedule';
-  const activeTab: AgentTab = isAgentTab(mainView) ? mainView : agentTab;
+  const isDesignPage = mainView === 'design';
+  const activeTab: 'chat' | 'cowork' | 'code' | 'design' = isDesignPage
+    ? 'design'
+    : isAgentTab(mainView)
+      ? mainView
+      : agentTab;
   const selectedSchedule = selectedScheduleId
     ? state.schedules?.find((s) => s.id === selectedScheduleId)
     : undefined;
@@ -283,6 +322,7 @@ export function App() {
           onCreateCoworkProject={() => navigateToPage('projects')}
           activeTab={activeTab}
           onTabChange={handleTabChange}
+          onOpenDesign={handleOpenDesign}
         />
 
         <div className="flex flex-1 min-w-0 min-h-0">
@@ -336,7 +376,29 @@ export function App() {
               />
             )}
 
-            {!isDedicatedPage && (
+            {isDesignPage && (
+              <DesignPage
+                sessionName={state.sessionName}
+                model={state.model}
+                agentMode={state.agentMode}
+                contextUsage={state.contextUsage}
+                designWorkspaceFolder={state.designWorkspaceFolder}
+                messages={displayMessages}
+                streamText={streamText}
+                processing={processing}
+                status={status}
+                error={error}
+                commands={commands}
+                designDocument={state.designDocument}
+                onSend={handleSend}
+                onInterrupt={interrupt}
+                onExport={(format) => void handleExportDesign(format)}
+                onPickWorkspace={(tab) => void pickWorkspaceForTab(tab)}
+                pickingWorkspace={pickingWorkspace}
+              />
+            )}
+
+            {!isDedicatedPage && !isDesignPage && (
               <>
                 <ChatHeader
                   sessionName={state.sessionName}
@@ -402,8 +464,8 @@ export function App() {
                   commands={commands}
                   onSend={handleSend}
                   onInterrupt={interrupt}
-                  onPickCodeFolder={() => void pickCodeFolder()}
-                  onPickCoworkFolder={() => void pickCoworkFolder()}
+                  onPickWorkspace={(tab) => void pickWorkspaceForTab(tab)}
+                  pickingWorkspace={pickingWorkspace}
                 />
               </>
             )}
@@ -430,7 +492,7 @@ export function App() {
               codeWorkspaceFolder={state.codeWorkspaceFolder}
               contextFiles={state.contextFiles ?? []}
               todos={state.todos ?? []}
-              onPickWorkspace={() => void pickCodeFolder()}
+              onPickWorkspace={() => void pickWorkspaceForTab('code')}
             />
           )}
         </div>

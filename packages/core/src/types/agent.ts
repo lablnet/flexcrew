@@ -8,7 +8,7 @@
  * @since 0.1.0
  * @author Muhammad Umer Farooq<umer@lablnet.com>
  */
-export type AgentRole = 'coding' | 'cowork' | 'chat' | 'research' | 'review' | 'test-runner';
+export type AgentRole = 'coding' | 'cowork' | 'chat' | 'design' | 'research' | 'review' | 'test-runner';
 
 /**
  * Desktop/UI mode: build (coding), chat (read-only), or cowork (knowledge work).
@@ -16,7 +16,7 @@ export type AgentRole = 'coding' | 'cowork' | 'chat' | 'research' | 'review' | '
  * @since 0.1.0
  * @author Muhammad Umer Farooq<umer@lablnet.com>
  */
-export type AgentMode = 'build' | 'chat' | 'cowork';
+export type AgentMode = 'build' | 'chat' | 'cowork' | 'design';
 
 /**
  * Where shell commands execute: host filesystem, VM, or Docker sandbox.

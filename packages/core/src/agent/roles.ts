@@ -8,6 +8,7 @@ import {
   getChatRolePrompt,
   getCodingRolePrompt,
   getCoworkRolePrompt,
+  getDesignRolePrompt,
   getResearchRolePrompt,
   getReviewRolePrompt,
   getTestRunnerRolePrompt,
@@ -30,6 +31,13 @@ const COWORK_DISALLOWED = [
   ...CODE_EDIT_TOOLS,
   ...CODE_INTEL_WRITE,
   'run_tests', 'typecheck', 'lint', 'run_project_script',
+];
+
+const DESIGN_ALLOWED = [
+  'update_design_canvas', 'read_design_canvas', 'export_design', 'place_reference_image',
+  'web_search', 'read_url', 'read_file', 'list_files', 'file_info',
+  'read_project_memory', 'write_project_memory', 'ask_multiple_choice',
+  'plan_task', 'update_todos',
 ];
 
 const CHAT_ALLOWED = [
@@ -92,6 +100,19 @@ export const ROLE_POLICIES: Record<AgentRole, RolePolicy> = {
     appendSystemPrompt: getCoworkRolePrompt(),
     disallowedTools: [...COWORK_DISALLOWED, 'delegate_to_cowork', 'run_shell'],
   },
+  design: {
+    role: 'design',
+    appendSystemPrompt: getDesignRolePrompt(),
+    allowedTools: DESIGN_ALLOWED,
+    disallowedTools: [
+      ...GIT_TOOLS, ...CODE_EDIT_TOOLS, ...CODE_INTEL_WRITE,
+      'run_shell', 'sandboxed_run', 'spawn_subagent',
+      'delegate_to_coding', 'delegate_to_cowork',
+      'organize_folder', 'export_deliverable',
+      'create_spreadsheet', 'create_document', 'create_presentation',
+    ],
+    maxToolCalls: 25,
+  },
   research: {
     role: 'research',
     appendSystemPrompt: getResearchRolePrompt(),
@@ -123,6 +144,7 @@ export const ROLE_POLICIES: Record<AgentRole, RolePolicy> = {
 export function inferRoleFromMode(mode: AgentMode): AgentRole {
   if (mode === 'cowork') return 'cowork';
   if (mode === 'chat') return 'chat';
+  if (mode === 'design') return 'design';
   return 'coding';
 }
 

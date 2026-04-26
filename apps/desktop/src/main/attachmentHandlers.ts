@@ -1,4 +1,5 @@
-import { dialog } from 'electron';
+import type { BrowserWindow } from 'electron';
+import { showOpenDialog } from './dialogUtils.js';
 import * as fs from 'fs';
 import * as path from 'path';
 import {
@@ -15,8 +16,36 @@ function sessionContext(sessionName: string): { storeRoot: string; sessionName: 
   return { storeRoot: getDesktopAppRoot(), sessionName };
 }
 
-export async function pickAttachmentFiles(sessionName: string): Promise<MessageAttachment[]> {
-  const result = await dialog.showOpenDialog({
+/** Shared folder dialog — same code path as attachment directory pick. */
+export async function pickWorkspaceFolderDialog(
+  parent: BrowserWindow | undefined,
+  title: string,
+): Promise<string | null> {
+  const result = await showOpenDialog(parent, {
+    properties: ['openDirectory'],
+    title,
+  });
+  if (result.canceled || result.filePaths.length === 0) return null;
+  return result.filePaths[0]!;
+}
+
+export async function pickWorkspaceFoldersDialog(
+  parent: BrowserWindow | undefined,
+  title: string,
+): Promise<string[]> {
+  const result = await showOpenDialog(parent, {
+    properties: ['openDirectory', 'multiSelections'],
+    title,
+  });
+  if (result.canceled || result.filePaths.length === 0) return [];
+  return result.filePaths;
+}
+
+export async function pickAttachmentFiles(
+  sessionName: string,
+  parent?: BrowserWindow,
+): Promise<MessageAttachment[]> {
+  const result = await showOpenDialog(parent, {
     properties: ['openFile', 'multiSelections'],
     title: 'Add files or photos',
   });
@@ -30,14 +59,12 @@ export async function pickAttachmentFiles(sessionName: string): Promise<MessageA
   return stageAttachments(storeRoot, sessionName, inputs);
 }
 
-export async function pickAttachmentDirectory(sessionName: string): Promise<MessageAttachment | null> {
-  const result = await dialog.showOpenDialog({
-    properties: ['openDirectory'],
-    title: 'Attach directory',
-  });
-  if (result.canceled || result.filePaths.length === 0) return null;
-
-  const dir = result.filePaths[0]!;
+export async function pickAttachmentDirectory(
+  sessionName: string,
+  parent?: BrowserWindow,
+): Promise<MessageAttachment | null> {
+  const dir = await pickWorkspaceFolderDialog(parent, 'Attach directory');
+  if (!dir) return null;
   const { storeRoot } = sessionContext(sessionName);
   return stageAttachment(storeRoot, sessionName, {
     name: path.basename(dir),

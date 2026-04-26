@@ -31,7 +31,7 @@ export interface AgentApi {
   cancelQA: (id: string) => void;
   getState: () => Promise<DesktopAgentState | null>;
   listCommands: () => Promise<SlashCommandInfo[]>;
-  setMode: (mode: 'build' | 'chat' | 'cowork') => Promise<DesktopAgentState>;
+  setMode: (mode: 'build' | 'chat' | 'cowork' | 'design') => Promise<DesktopAgentState>;
   addConnectedFolders: (folders: string[]) => Promise<DesktopAgentState>;
   selectCoworkProject: (id: string) => Promise<DesktopAgentState>;
   createCoworkProject: (
@@ -59,6 +59,15 @@ export interface AgentApi {
   setCoworkPrimaryFolder: (folderPath: string) => Promise<DesktopAgentState>;
   listFolderFiles: (rootDir: string, relativePath?: string) => Promise<WorkspaceFile[]>;
   pickCodeFolder: () => Promise<DesktopAgentState | null>;
+  pickDesignFolder: () => Promise<DesktopAgentState | null>;
+  setCodeWorkspace: (folder: string) => Promise<DesktopAgentState>;
+  setDesignWorkspace: (folder: string) => Promise<DesktopAgentState>;
+  setCoworkWorkspace: (folder: string) => Promise<DesktopAgentState>;
+  applyWorkspaceFolder: (
+    mode: import('@agentbuild/core/types/agent.js').AgentMode,
+    folder: string,
+  ) => Promise<DesktopAgentState>;
+  applyWorkspaceFolders: (folders: string[]) => Promise<DesktopAgentState>;
   pickProject: () => Promise<DesktopAgentState | null>;
   onState: (cb: (state: DesktopAgentState) => void) => () => void;
   onTurnStart: (cb: () => void) => () => void;

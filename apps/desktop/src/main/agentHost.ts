@@ -1,4 +1,4 @@
-import { BrowserWindow, shell, clipboard, Notification, dialog } from 'electron';
+import { BrowserWindow, shell, clipboard, Notification } from 'electron';
 import { setDesktopBridge } from '@agentbuild/core/services/desktopBridge.js';
 import type { AgentInstance } from '@agentbuild/core/types/agent_instance.js';
 import { getAllSubagentEntries } from '@agentbuild/core/services/subagentRegistry.js';
@@ -76,15 +76,24 @@ import {
   setCodeWorkspaceFolder,
 } from '@agentbuild/core/services/codeWorkspaceStore.js';
 import {
+  getDesignWorkspaceFolder,
+  clearDesignWorkspace,
+  setDesignWorkspaceFolder,
+} from '@agentbuild/core/services/designWorkspaceStore.js';
+import {
   defaultSessionName,
   freshSessionName,
   isChatSessionName,
   isCodeSessionName,
+  isDesignSessionName,
   sessionModeForName,
 } from '@agentbuild/core/utils/sessionNames.js';
+import { DesignCanvasStore } from '@agentbuild/core/services/designCanvasStore.js';
+import type { DesignDocument } from '@agentbuild/core/types/design.js';
 import { startScheduleRunner, stopScheduleRunner } from './scheduleRunner.js';
 import type { ScheduledTask } from '@agentbuild/core/types/schedule.js';
 import { getDesktopAppRoot } from './desktopPaths.js';
+import { pickDirectoryWithParent } from './dialogUtils.js';
 import {
   ensureDesktopGlobalDataMigrated,
   listGlobalCoworkProjects,
@@ -115,6 +124,8 @@ let lastCodeSessionName: string | null = null;
 let lastChatSessionName: string | null = null;
 /** Last cowork session — restored when switching to Cowork tab. */
 let lastCoworkSessionName: string | null = null;
+/** Last design session — restored when opening Design canvas. */
+let lastDesignSessionName: string | null = null;
 let viewingScheduleRun: DesktopAgentState['viewingScheduleRun'] = null;
 const activeScheduleRuns = new Set<string>();
 /** runId → live session while a background schedule turn is in progress. */
@@ -166,12 +177,25 @@ function resolveWorkspaceRoot(mode: AgentMode): string {
   if (mode === 'build') {
     return getCodeWorkspaceFolder() ?? getDesktopAppRoot();
   }
+  if (mode === 'design') {
+    return getDesignWorkspaceFolder() ?? getDesktopAppRoot();
+  }
   return getDesktopAppRoot();
+}
+
+function loadDesignDocument(): DesignDocument | null {
+  if (!config?.sessionName) return null;
+  try {
+    return DesignCanvasStore.loadForSession(sessionStoreRoot(), config.sessionName);
+  } catch {
+    return null;
+  }
 }
 
 function hasWorkspaceFolder(mode: AgentMode): boolean {
   if (mode === 'cowork') return !!effectiveCoworkFolders().primary;
   if (mode === 'build') return !!getCodeWorkspaceFolder();
+  if (mode === 'design') return !!getDesignWorkspaceFolder();
   return true;
 }
 
@@ -206,6 +230,10 @@ function rememberLastSession(mode: AgentMode, name: string): void {
     lastCoworkSessionName = name;
     return;
   }
+  if (mode === 'design' && isDesignSessionName(name)) {
+    lastDesignSessionName = name;
+    return;
+  }
   if (mode === 'chat' && isChatSessionName(name)) {
     lastChatSessionName = name;
     return;
@@ -214,6 +242,13 @@ function rememberLastSession(mode: AgentMode, name: string): void {
     lastCodeSessionName = name;
   }
 }
+
+const DESIGN_CANVAS_TOOLS = new Set([
+  'update_design_canvas',
+  'read_design_canvas',
+  'export_design',
+  'place_reference_image',
+]);
 
 type InitAgentOverrides = Partial<
   Pick<AgentConfig, 'coworkProjectId' | 'appendSystemPrompt' | 'connectedDirs'>
@@ -502,12 +537,14 @@ function buildAgentState(agent: AgentInstance): Omit<DesktopAgentState, 'process
     connectedDirs: mode === 'cowork' ? getCoworkConnectedDirs() : (config!.connectedDirs ?? []),
     coworkWorkspaceFolder: getCoworkWorkspaceFolder(),
     codeWorkspaceFolder: getCodeWorkspaceFolder(),
+    designWorkspaceFolder: getDesignWorkspaceFolder(),
     deliverables: listDeliverables(workspaceDir),
     schedules: listGlobalSchedules(),
     permissionMode: config!.permissionMode ?? getCoworkPermissionMode(),
     workspaceFiles: workspaceFilesForMode(mode),
     contextFiles: mergeContextFiles(extractContextFiles(messages), workspaceContextFiles(mode)),
     todos: getSessionTodos(),
+    designDocument: mode === 'design' ? loadDesignDocument() : null,
     viewingScheduleRun,
   };
 }
@@ -544,12 +581,7 @@ function findScheduleRunById(runId: string): { run: ScheduleRun; storeRoot: stri
 }
 
 async function promptWorkspaceFolder(title: string): Promise<string | null> {
-  const result = await dialog.showOpenDialog({
-    properties: ['openDirectory'],
-    title,
-  });
-  if (result.canceled || result.filePaths.length === 0) return null;
-  return result.filePaths[0]!;
+  return pickDirectoryWithParent(getWindow(), title);
 }
 
 function extractLastAssistantSummary(agent: AgentInstance): string {
@@ -929,6 +961,8 @@ export async function initAgent(
     rememberLastSession(config.agentMode ?? 'build', config.sessionName);
   }
 
+  DesignCanvasStore.setContext(sessionStoreRoot(), config.sessionName || 'default');
+
   setApprovalProjectRoot(config.projectRoot);
   sessionStore = new SessionStore(sessionStoreRoot());
   approvalSession = createApprovalSessionState();
@@ -1008,7 +1042,7 @@ export async function createSession(modeOverride?: AgentMode, name?: string): Pr
   }
 
   const session = name ?? freshSessionName(mode);
-  const workspace = getDesktopAppRoot();
+  const workspace = resolveWorkspaceRoot(mode);
   const fresh = ConfigManager.loadFromEnv(workspace);
 
   return initAgent(workspace, session, mode, {
@@ -1082,6 +1116,18 @@ export async function setCoworkWorkspaces(
 }
 
 export async function setCoworkWorkspace(folder: string): Promise<DesktopAgentState> {
+  const resolved = path.resolve(folder);
+
+  if (boot && config && config.agentMode === 'cowork') {
+    const allowed = await requestCoworkFolderPermission(resolved);
+    if (!allowed) {
+      return { ...buildAgentState(boot.agent), processing };
+    }
+    setCoworkWorkspaceFolder(resolved);
+    const fast = applyWorkspaceRootInPlace(resolved, 'cowork');
+    if (fast) return fast;
+  }
+
   return setCoworkWorkspaces([folder], { freshSession: true });
 }
 
@@ -1174,9 +1220,26 @@ export async function setCoworkPrimaryFolder(folderPath: string): Promise<Deskto
   return applyCoworkFoldersWithoutSessionReset(resolved, newConnected);
 }
 
+function applyWorkspaceRootInPlace(resolved: string, mode: AgentMode): DesktopAgentState | null {
+  if (!boot || !config || config.agentMode !== mode) return null;
+  config.projectRoot = resolved;
+  if (boot.agent.workspace) {
+    boot.agent.workspace.root = resolved;
+  }
+  const fresh = ConfigManager.loadFromEnv(resolved);
+  if (fresh.appendSystemPrompt) {
+    config.appendSystemPrompt = fresh.appendSystemPrompt;
+  }
+  pushState();
+  return { ...buildAgentState(boot.agent), processing };
+}
+
 export async function setCodeWorkspace(folder: string): Promise<DesktopAgentState> {
   const resolved = path.resolve(folder);
   setCodeWorkspaceFolder(resolved);
+
+  const fast = applyWorkspaceRootInPlace(resolved, 'build');
+  if (fast) return fast;
 
   const session =
     config?.sessionName && isCodeSessionName(config.sessionName)
@@ -1188,6 +1251,35 @@ export async function setCodeWorkspace(folder: string): Promise<DesktopAgentStat
     appendSystemPrompt: ConfigManager.loadFromEnv(resolved).appendSystemPrompt,
     connectedDirs: [],
   });
+}
+
+export async function setDesignWorkspace(folder: string): Promise<DesktopAgentState> {
+  const resolved = path.resolve(folder);
+  setDesignWorkspaceFolder(resolved);
+
+  const fast = applyWorkspaceRootInPlace(resolved, 'design');
+  if (fast) return fast;
+
+  const session =
+    config?.sessionName && isDesignSessionName(config.sessionName)
+      ? config.sessionName
+      : lastDesignSessionName ?? defaultSessionName('design');
+
+  return initAgent(resolved, session, 'design', {
+    coworkProjectId: undefined,
+    appendSystemPrompt: ConfigManager.loadFromEnv(resolved).appendSystemPrompt,
+    connectedDirs: [],
+  });
+}
+
+export async function applyWorkspaceFolder(
+  mode: AgentMode,
+  folder: string,
+): Promise<DesktopAgentState> {
+  if (mode === 'build') return setCodeWorkspace(folder);
+  if (mode === 'design') return setDesignWorkspace(folder);
+  if (mode === 'cowork') return setCoworkWorkspace(folder);
+  throw new Error(`Unsupported workspace mode: ${mode}`);
 }
 
 export async function setAgentMode(mode: AgentMode): Promise<DesktopAgentState> {
@@ -1222,6 +1314,22 @@ export async function setAgentMode(mode: AgentMode): Promise<DesktopAgentState> 
     return initAgent(getDesktopAppRoot(), session, 'chat', {
       coworkProjectId: undefined,
       appendSystemPrompt: ConfigManager.loadFromEnv(getDesktopAppRoot()).appendSystemPrompt,
+      connectedDirs: [],
+    });
+  }
+
+  if (mode === 'design') {
+    const workspace = resolveWorkspaceRoot('design');
+    const session =
+      lastDesignSessionName && isDesignSessionName(lastDesignSessionName)
+        ? lastDesignSessionName
+        : config?.sessionName && isDesignSessionName(config.sessionName)
+          ? config.sessionName
+          : defaultSessionName('design');
+
+    return initAgent(workspace, session, 'design', {
+      coworkProjectId: undefined,
+      appendSystemPrompt: ConfigManager.loadFromEnv(workspace).appendSystemPrompt,
       connectedDirs: [],
     });
   }
@@ -1614,8 +1722,11 @@ export async function sendMessage(
         });
       }
       emit('agent:tool-end', { name: toolName, output: content.slice(0, 500) });
-      if (toolName === 'plan_task' || toolName === 'update_todos') {
+      if (toolName === 'plan_task' || toolName === 'update_todos' || DESIGN_CANVAS_TOOLS.has(toolName)) {
         pushState();
+        if (DESIGN_CANVAS_TOOLS.has(toolName)) {
+          emit('agent:canvas-updated', { designDocument: loadDesignDocument() });
+        }
       }
     };
 
@@ -1708,6 +1819,10 @@ export async function pickProjectRoot(folder: string): Promise<DesktopAgentState
 
   if (mode === 'build') {
     return setCodeWorkspace(folder);
+  }
+
+  if (mode === 'design') {
+    return setDesignWorkspace(folder);
   }
 
   if (!boot || !config) throw new Error('Agent not initialized');

@@ -11,6 +11,11 @@ import type {
 } from '../../../shared/types/index.js';
 import type { PendingApproval } from '../../../shared/types/approval.js';
 import type { PendingQA } from '../../../shared/types/qa.js';
+import {
+  ensureWorkspaceForTab,
+  pickAndApplyWorkspace,
+  type WorkspaceTab,
+} from '../lib/workspacePicker.js';
 
 export type { PendingApproval } from '../../../shared/types/approval.js';
 
@@ -26,6 +31,7 @@ export function useDesktopAgent() {
   const [error, setError] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const [commands, setCommands] = useState<SlashCommandInfo[]>([]);
+  const [pickingWorkspace, setPickingWorkspace] = useState(false);
 
   const displayMessages = useMemo(() => {
     const persisted = state?.messages ?? [];
@@ -43,7 +49,7 @@ export function useDesktopAgent() {
     setCommands(list);
   }, []);
 
-  const init = useCallback(async (projectRoot?: string, initialMode?: 'build' | 'chat' | 'cowork') => {
+  const init = useCallback(async (projectRoot?: string, initialMode?: 'build' | 'chat' | 'cowork' | 'design') => {
     try {
       let s = await window.agentApi.init(projectRoot);
       if (initialMode && s.agentMode !== initialMode) {
@@ -70,7 +76,7 @@ export function useDesktopAgent() {
     await refreshSessions();
   }, [refreshSessions]);
 
-  const newSession = useCallback(async (mode?: 'build' | 'chat' | 'cowork') => {
+  const newSession = useCallback(async (mode?: 'build' | 'chat' | 'cowork' | 'design') => {
     setError(null);
     setPendingApproval(null);
     setPendingQA(null);
@@ -83,34 +89,39 @@ export function useDesktopAgent() {
     await refreshSessions();
   }, [refreshSessions]);
 
-  const pickCodeFolder = useCallback(async () => {
-    const s = await window.agentApi.pickCodeFolder();
-    if (s) {
-      setState(s);
-      setLiveMessages([]);
-      await refreshSessions();
+  const pickWorkspaceForTab = useCallback(async (tab: WorkspaceTab) => {
+    setError(null);
+    setPickingWorkspace(true);
+    try {
+      const next = await pickAndApplyWorkspace(tab);
+      if (next) {
+        setState(next);
+        setLiveMessages([]);
+        await refreshSessions();
+      }
+      return next;
+    } catch (e: unknown) {
+      const message = e instanceof Error ? e.message : String(e);
+      setError(message || 'Failed to pick workspace folder');
+      return null;
+    } finally {
+      setPickingWorkspace(false);
     }
-    return s;
   }, [refreshSessions]);
+
+  const pickCodeFolder = useCallback(() => pickWorkspaceForTab('code'), [pickWorkspaceForTab]);
+  const pickDesignFolder = useCallback(() => pickWorkspaceForTab('design'), [pickWorkspaceForTab]);
+  const pickCoworkFolder = useCallback(() => pickWorkspaceForTab('cowork'), [pickWorkspaceForTab]);
 
   const sendMessage = useCallback(async (
     text: string,
-    activeTab?: 'chat' | 'cowork' | 'code',
+    activeTab?: 'chat' | 'cowork' | 'code' | 'design',
     attachments?: import('../../../shared/types.js').MessageAttachment[],
   ) => {
-    let workspaceState = state;
-
-    if (activeTab === 'cowork' && !workspaceState?.coworkWorkspaceFolder) {
-      const picked = await window.agentApi.pickCoworkFolder();
-      if (!picked?.coworkWorkspaceFolder) return;
-      setState(picked);
-      workspaceState = picked;
-    }
-
-    if (activeTab === 'code' && !workspaceState?.codeWorkspaceFolder) {
-      const picked = await window.agentApi.pickCodeFolder();
-      if (!picked?.codeWorkspaceFolder) return;
-      setState(picked);
+    if (activeTab && activeTab !== 'chat') {
+      const next = await ensureWorkspaceForTab(state, activeTab);
+      if (!next) return;
+      setState(next);
     }
 
     setError(null);
@@ -139,7 +150,7 @@ export function useDesktopAgent() {
     }
   }, [refreshSessions]);
 
-  const setMode = useCallback(async (mode: 'build' | 'chat' | 'cowork') => {
+  const setMode = useCallback(async (mode: 'build' | 'chat' | 'cowork' | 'design') => {
     const s = await window.agentApi.setMode(mode);
     setState(s);
     setStreamText('');
@@ -148,20 +159,17 @@ export function useDesktopAgent() {
   }, [refreshSessions]);
 
   const connectFolders = useCallback(async () => {
-    const s = await window.agentApi.pickConnectedFolders();
-    if (s) {
-      setState(s);
-      setLiveMessages([]);
-      await refreshSessions();
-    }
-  }, [refreshSessions]);
-
-  const pickCoworkFolder = useCallback(async () => {
-    const s = await window.agentApi.pickCoworkFolder();
-    if (s) {
-      setState(s);
-      setLiveMessages([]);
-      await refreshSessions();
+    setError(null);
+    try {
+      const s = await window.agentApi.pickConnectedFolders();
+      if (s) {
+        setState(s);
+        setLiveMessages([]);
+        await refreshSessions();
+      }
+    } catch (e: unknown) {
+      const message = e instanceof Error ? e.message : String(e);
+      setError(message || 'Failed to add cowork folders');
     }
   }, [refreshSessions]);
 
@@ -313,6 +321,9 @@ export function useDesktopAgent() {
       window.agentApi.onApprovalNeeded((data) => setPendingApproval(data)),
       window.agentApi.onQANeeded((data) => setPendingQA(data)),
       window.agentApi.onError(({ message }) => setError(message)),
+      window.agentApi.onCanvasUpdated(({ designDocument }) => {
+        setState((prev) => (prev ? { ...prev, designDocument: designDocument ?? undefined } : prev));
+      }),
     ];
 
     return () => unsubs.forEach((u) => u());
@@ -352,10 +363,13 @@ export function useDesktopAgent() {
     pickProject,
     setMode,
     connectFolders,
+    pickWorkspaceForTab,
+    pickingWorkspace,
     pickCoworkFolder,
     removeCoworkFolder,
     setCoworkPrimaryFolder,
     pickCodeFolder,
+    pickDesignFolder,
     selectCoworkProject,
     createCoworkProject,
     updateCoworkProject,

@@ -31,8 +31,9 @@ interface SessionSidebarProps {
   coworkProjects: CoworkProject[];
   coworkProjectId?: string;
   deliverables: DeliverableFile[];
-  activeTab: 'chat' | 'cowork' | 'code';
+  activeTab: 'chat' | 'cowork' | 'code' | 'design';
   onTabChange: (tab: 'chat' | 'cowork' | 'code') => void;
+  onOpenDesign?: () => void;
   onSelect: (name: string) => void;
   onNew: () => void;
   onNavigatePage: (view: 'projects' | 'schedule') => void;
@@ -82,6 +83,7 @@ export function SessionSidebar({
   mainView,
   onSelectCoworkProject,
   onCreateCoworkProject,
+  onOpenDesign,
   schedulesCount = 0,
 }: SessionSidebarProps) {
   const projectName = projectRoot.split('/').filter(Boolean).pop() || projectRoot;
@@ -290,8 +292,15 @@ export function SessionSidebar({
       {/* Bottom Profile and Settings Section */}
       <div className="border-t border-white/[0.06] p-3 space-y-2.5 bg-[#0f0f10]">
         {/* Design Toggle Link */}
-        <button 
-          className="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs hover:bg-white/[0.04] transition text-muted-foreground hover:text-white bg-transparent border-0 cursor-pointer"
+        <button
+          type="button"
+          onClick={onOpenDesign}
+          className={cn(
+            'flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs transition border-0 cursor-pointer',
+            mainView === 'design'
+              ? 'bg-[#6366f1]/15 text-[#a5b4fc]'
+              : 'hover:bg-white/[0.04] text-muted-foreground hover:text-white bg-transparent',
+          )}
         >
           <div className="w-5 h-5 rounded-md bg-[#6366f1]/10 flex items-center justify-center shrink-0">
             <SlidersHorizontal className="h-3.5 w-3.5 text-[#818cf8]" />

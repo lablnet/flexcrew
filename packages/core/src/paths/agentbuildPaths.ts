@@ -102,6 +102,13 @@ export function getSessionsDir(projectRoot: string): string {
   return dir;
 }
 
+/** Design canvas documents per session (same store root as sessions). */
+export function getDesignsDir(sessionStoreRoot: string): string {
+  const dir = path.join(getProjectStoreDir(sessionStoreRoot), 'designs');
+  fs.mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
 /**
  * Get langgraph directory
  * 

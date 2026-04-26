@@ -1,4 +1,4 @@
-import { ipcMain, dialog } from 'electron';
+import { ipcMain } from 'electron';
 import {
   initAgent,
   listSessions,
@@ -24,6 +24,8 @@ import {
   pickProjectRoot,
   setCoworkWorkspace,
   setCodeWorkspace,
+  setDesignWorkspace,
+  applyWorkspaceFolder,
   setPermissionMode,
   saveScheduledTask,
   removeScheduledTask,
@@ -36,6 +38,8 @@ import {
 import {
   pickAttachmentFiles,
   pickAttachmentDirectory,
+  pickWorkspaceFolderDialog,
+  pickWorkspaceFoldersDialog,
   stageAttachmentBlobs,
   readAttachmentPreview,
 } from './attachmentHandlers.js';
@@ -44,6 +48,9 @@ import type { CoworkProject } from '@agentbuild/core/types/cowork.js';
 import type { PermissionMode } from '@agentbuild/core/types/agent.js';
 import type { ScheduleInput } from '../shared/types/workspace.js';
 import type { AgentMode } from '@agentbuild/core/types/agent.js';
+import type { DesignExportFormat } from '@agentbuild/core/types/design.js';
+import { exportDesignToFile, getDesignDocument } from './designHandlers.js';
+import { parentFromEvent } from './dialogUtils.js';
 
 export function registerIpcHandlers(): void {
   ipcMain.handle('agent:init', async (_e, projectRoot?: string) => {
@@ -106,6 +113,18 @@ export function registerIpcHandlers(): void {
     return setCoworkWorkspace(folder);
   });
 
+  ipcMain.handle('agent:set-code-workspace', async (_e, folder: string) => {
+    return setCodeWorkspace(folder);
+  });
+
+  ipcMain.handle('agent:set-design-workspace', async (_e, folder: string) => {
+    return setDesignWorkspace(folder);
+  });
+
+  ipcMain.handle('agent:apply-workspace-folder', async (_e, mode: AgentMode, folder: string) => {
+    return applyWorkspaceFolder(mode, folder);
+  });
+
   ipcMain.handle('agent:select-cowork-project', async (_e, id: string) => {
     return selectCoworkProject(id);
   });
@@ -160,22 +179,16 @@ export function registerIpcHandlers(): void {
     return getCurrentState();
   });
 
-  ipcMain.handle('dialog:pick-connected-folders', async () => {
-    const result = await dialog.showOpenDialog({
-      properties: ['openDirectory', 'multiSelections'],
-      title: 'Add Cowork folders',
-    });
-    if (result.canceled || result.filePaths.length === 0) return null;
-    return addCoworkFolders(result.filePaths);
+  ipcMain.handle('dialog:pick-connected-folders', async (event) => {
+    const folders = await pickWorkspaceFoldersDialog(parentFromEvent(event), 'Add Cowork folders');
+    if (folders.length === 0) return null;
+    return addCoworkFolders(folders);
   });
 
-  ipcMain.handle('dialog:pick-cowork-folder', async () => {
-    const result = await dialog.showOpenDialog({
-      properties: ['openDirectory', 'multiSelections'],
-      title: 'Add Cowork folders',
-    });
-    if (result.canceled || result.filePaths.length === 0) return null;
-    return addCoworkFolders(result.filePaths);
+  ipcMain.handle('dialog:pick-cowork-folder', async (event) => {
+    const folders = await pickWorkspaceFoldersDialog(parentFromEvent(event), 'Add Cowork folders');
+    if (folders.length === 0) return null;
+    return addCoworkFolders(folders);
   });
 
   ipcMain.handle('agent:remove-cowork-folder', async (_e, folderPath: string) => {
@@ -190,21 +203,24 @@ export function registerIpcHandlers(): void {
     return listFolderFiles(rootDir, relativePath);
   });
 
-  ipcMain.handle('dialog:pick-code-folder', async () => {
-    const result = await dialog.showOpenDialog({
-      properties: ['openDirectory'],
-      title: 'Select code workspace folder',
-    });
-    if (result.canceled || result.filePaths.length === 0) return null;
-    return setCodeWorkspace(result.filePaths[0]!);
+  ipcMain.handle('dialog:pick-code-folder', async (event) => {
+    const folder = await pickWorkspaceFolderDialog(parentFromEvent(event), 'Select code workspace folder');
+    if (!folder) return null;
+    return setCodeWorkspace(folder);
   });
 
-  ipcMain.handle('attachments:pick-files', async (_e, sessionName: string) => {
-    return pickAttachmentFiles(sessionName);
+  ipcMain.handle('dialog:pick-design-folder', async (event) => {
+    const folder = await pickWorkspaceFolderDialog(parentFromEvent(event), 'Select design project folder');
+    if (!folder) return null;
+    return setDesignWorkspace(folder);
   });
 
-  ipcMain.handle('attachments:pick-directory', async (_e, sessionName: string) => {
-    return pickAttachmentDirectory(sessionName);
+  ipcMain.handle('attachments:pick-files', async (event, sessionName: string) => {
+    return pickAttachmentFiles(sessionName, parentFromEvent(event));
+  });
+
+  ipcMain.handle('attachments:pick-directory', async (event, sessionName: string) => {
+    return pickAttachmentDirectory(sessionName, parentFromEvent(event));
   });
 
   ipcMain.handle(
@@ -218,13 +234,21 @@ export function registerIpcHandlers(): void {
     return readAttachmentPreview(storedPath);
   });
 
-  ipcMain.handle('dialog:pick-project', async () => {
-    const result = await dialog.showOpenDialog({
-      properties: ['openDirectory'],
-      title: 'Select project folder',
-    });
-    if (result.canceled || result.filePaths.length === 0) return null;
-    const folder = result.filePaths[0];
+  ipcMain.handle('dialog:pick-project', async (event) => {
+    const folder = await pickWorkspaceFolderDialog(parentFromEvent(event), 'Select project folder');
+    if (!folder) return null;
     return pickProjectRoot(folder);
+  });
+
+  ipcMain.handle('design:get-document', () => {
+    const state = getCurrentState();
+    if (!state) return null;
+    return getDesignDocument(state.sessionName);
+  });
+
+  ipcMain.handle('design:export', async (_e, format: DesignExportFormat) => {
+    const state = getCurrentState();
+    if (!state) return null;
+    return exportDesignToFile(state.sessionName, format);
   });
 }

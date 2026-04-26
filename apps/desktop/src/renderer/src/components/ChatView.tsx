@@ -27,7 +27,7 @@ import { CoworkFolderList } from './CoworkFolderList.js';
 
 interface ChatViewProps {
   agentMode: AgentMode;
-  activeTab: 'chat' | 'cowork' | 'code';
+  activeTab: 'chat' | 'cowork' | 'code' | 'design';
   sessionName: string;
   coworkWorkspaceFolder?: string;
   coworkConnectedDirs?: string[];
@@ -354,6 +354,22 @@ export function ChatView({
                 </div>
               </div>
 
+            </div>
+          ) : activeTab === 'design' ? (
+            <div className="flex flex-col items-center text-center px-4">
+              <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#6366f1]/30 to-violet-600/20 ring-1 ring-white/[0.08]">
+                <Briefcase className="h-6 w-6 text-[#a5b4fc]" />
+              </div>
+              <p className="mb-1 text-[10px] font-medium uppercase tracking-wider text-[#818cf8]">Design mode</p>
+              <h2 className="text-base font-semibold text-white">Describe your design</h2>
+              <p className="mt-2 text-xs text-[#8b8b9a] leading-relaxed">
+                Attach screenshots or reference images, then ask for a landing page, dashboard, mobile app, or any UI.
+              </p>
+              {error && (
+                <div className="mt-4 w-full rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300 text-left">
+                  {error}
+                </div>
+              )}
             </div>
           ) : (
             /* Original Empty view (Chat / Code modes) */

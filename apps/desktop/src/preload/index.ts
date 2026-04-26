@@ -54,8 +54,12 @@ const agentApi = {
     ipcRenderer.invoke('agent:get-state'),
   listCommands: (): Promise<SlashCommandInfo[]> =>
     ipcRenderer.invoke('agent:list-commands'),
-  setMode: (mode: 'build' | 'chat' | 'cowork'): Promise<DesktopAgentState> =>
+  setMode: (mode: 'build' | 'chat' | 'cowork' | 'design'): Promise<DesktopAgentState> =>
     ipcRenderer.invoke('agent:set-mode', mode),
+  getDesignDocument: (): Promise<import('@agentbuild/core/types/design.js').DesignDocument | null> =>
+    ipcRenderer.invoke('design:get-document'),
+  exportDesign: (format: 'fig' | 'xd' | 'svg'): Promise<string | null> =>
+    ipcRenderer.invoke('design:export', format),
   addConnectedFolders: (folders: string[]): Promise<DesktopAgentState> =>
     ipcRenderer.invoke('agent:add-connected-folders', folders),
   selectCoworkProject: (id: string): Promise<DesktopAgentState> =>
@@ -105,6 +109,21 @@ const agentApi = {
     ipcRenderer.invoke('agent:list-folder-files', rootDir, relativePath),
   pickCodeFolder: (): Promise<DesktopAgentState | null> =>
     ipcRenderer.invoke('dialog:pick-code-folder'),
+  pickDesignFolder: (): Promise<DesktopAgentState | null> =>
+    ipcRenderer.invoke('dialog:pick-design-folder'),
+  setCodeWorkspace: (folder: string): Promise<DesktopAgentState> =>
+    ipcRenderer.invoke('agent:set-code-workspace', folder),
+  setDesignWorkspace: (folder: string): Promise<DesktopAgentState> =>
+    ipcRenderer.invoke('agent:set-design-workspace', folder),
+  setCoworkWorkspace: (folder: string): Promise<DesktopAgentState> =>
+    ipcRenderer.invoke('agent:set-cowork-workspace', folder),
+  applyWorkspaceFolder: (
+    mode: import('@agentbuild/core/types/agent.js').AgentMode,
+    folder: string,
+  ): Promise<DesktopAgentState> =>
+    ipcRenderer.invoke('agent:apply-workspace-folder', mode, folder),
+  applyWorkspaceFolders: (folders: string[]): Promise<DesktopAgentState> =>
+    ipcRenderer.invoke('agent:add-connected-folders', folders),
   pickProject: (): Promise<DesktopAgentState | null> =>
     ipcRenderer.invoke('dialog:pick-project'),
 
@@ -177,6 +196,11 @@ const agentApi = {
     const sub = (_: unknown, data: { taskId: string; runId: string }) => cb(data);
     ipcRenderer.on('agent:schedule-run-end', sub);
     return () => ipcRenderer.removeListener('agent:schedule-run-end', sub);
+  },
+  onCanvasUpdated: (cb: (data: { designDocument: import('@agentbuild/core/types/design.js').DesignDocument | null }) => void) => {
+    const sub = (_: unknown, data: { designDocument: import('@agentbuild/core/types/design.js').DesignDocument | null }) => cb(data);
+    ipcRenderer.on('agent:canvas-updated', sub);
+    return () => ipcRenderer.removeListener('agent:canvas-updated', sub);
   },
 };
 

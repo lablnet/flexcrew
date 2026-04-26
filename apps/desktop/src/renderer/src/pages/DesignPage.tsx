@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Palette, PanelLeftClose, PanelLeftOpen, MessageSquare } from 'lucide-react';
+import { Palette, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { cn } from '@lablnet/ui';
 import type { DesignCanvasPatch, DesignDocument, DesignExportFormat } from '@agentbuild/core/types/design.js';
 import type { AgentMode } from '@agentbuild/core/types/agent.js';
@@ -106,23 +106,16 @@ export function DesignPage({
           />
         </div>
       ) : (
-        <div className="shrink-0 flex flex-col items-center py-3 px-1 border-r border-white/[0.06] bg-[#0f0f12] w-10">
+        <div className="shrink-0 flex flex-col h-full min-h-0 items-center w-10 border-r border-white/[0.06] bg-[#0f0f12]">
+          <div className="flex-1 min-h-0" />
           <button
             type="button"
             onClick={() => setChatOpen(true)}
             title="Show design chat"
             className={cn(
-              'p-1.5 rounded-lg hover:bg-white/[0.06] border-0 cursor-pointer bg-transparent transition',
+              'shrink-0 mb-3 p-1.5 rounded-lg hover:bg-white/[0.06] border-0 cursor-pointer bg-transparent transition',
               processing ? 'text-[#818cf8] animate-pulse' : 'text-muted-foreground hover:text-white',
             )}
-          >
-            <MessageSquare className="h-4 w-4" />
-          </button>
-          <button
-            type="button"
-            onClick={() => setChatOpen(true)}
-            title="Show design chat"
-            className="mt-2 p-1.5 rounded-lg hover:bg-white/[0.06] text-muted-foreground hover:text-white border-0 cursor-pointer bg-transparent"
           >
             <PanelLeftOpen className="h-4 w-4" />
           </button>

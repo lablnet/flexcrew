@@ -60,6 +60,10 @@ const agentApi = {
     ipcRenderer.invoke('design:get-document'),
   exportDesign: (format: 'fig' | 'xd' | 'svg'): Promise<string | null> =>
     ipcRenderer.invoke('design:export', format),
+  patchDesignCanvas: (
+    patch: import('@agentbuild/core/types/design.js').DesignCanvasPatch,
+  ): Promise<import('@agentbuild/core/types/design.js').DesignDocument | null> =>
+    ipcRenderer.invoke('design:patch-canvas', patch),
   addConnectedFolders: (folders: string[]): Promise<DesktopAgentState> =>
     ipcRenderer.invoke('agent:add-connected-folders', folders),
   selectCoworkProject: (id: string): Promise<DesktopAgentState> =>

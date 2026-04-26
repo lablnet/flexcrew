@@ -12,7 +12,8 @@ import {
   ChevronDown, 
   Download,
   Search,
-  LayoutGrid
+  LayoutGrid,
+  PanelLeftClose,
 } from 'lucide-react';
 import type { SessionMeta } from '@agentbuild/core/types/session.js';
 import type { CoworkProject } from '@agentbuild/core/types/cowork.js';
@@ -34,6 +35,7 @@ interface SessionSidebarProps {
   activeTab: 'chat' | 'cowork' | 'code' | 'design';
   onTabChange: (tab: 'chat' | 'cowork' | 'code') => void;
   onOpenDesign?: () => void;
+  onCollapse?: () => void;
   onSelect: (name: string) => void;
   onNew: () => void;
   onNavigatePage: (view: 'projects' | 'schedule') => void;
@@ -84,6 +86,7 @@ export function SessionSidebar({
   onSelectCoworkProject,
   onCreateCoworkProject,
   onOpenDesign,
+  onCollapse,
   schedulesCount = 0,
 }: SessionSidebarProps) {
   const projectName = projectRoot.split('/').filter(Boolean).pop() || projectRoot;
@@ -110,15 +113,6 @@ export function SessionSidebar({
           <div className="w-3 h-3 rounded-full bg-transparent" />
         </div>
         
-        {/* Layout and Search icons */}
-        <div className="flex items-center gap-2.5 text-[#8e8e93]">
-          <button className="p-1 hover:text-white transition bg-transparent border-0 cursor-pointer">
-            <LayoutGrid className="h-4 w-4" />
-          </button>
-          <button className="p-1 hover:text-white transition bg-transparent border-0 cursor-pointer">
-            <Search className="h-4 w-4" />
-          </button>
-        </div>
       </div>
 
       {/* Tabs Switcher: Chat | Cowork | Code */}
@@ -330,6 +324,18 @@ export function SessionSidebar({
           </div>
         </div>
       </div>
+      {onCollapse && (
+        <div className="px-3 py-2 border-t border-white/[0.06] flex justify-end">
+          <button
+            type="button"
+            onClick={onCollapse}
+            title="Hide sidebar"
+            className="p-1 text-[#8e8e93] hover:text-white transition bg-transparent border-0 cursor-pointer"
+          >
+            <PanelLeftClose className="h-4 w-4" />
+          </button>
+        </div>
+      )}
     </aside>
   );
 }

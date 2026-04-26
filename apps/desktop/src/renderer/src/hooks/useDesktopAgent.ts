@@ -341,6 +341,17 @@ export function useDesktopAgent() {
     setPendingQA(null);
   }, [pendingQA]);
 
+  const patchDesignCanvas = useCallback(
+    async (patch: import('@agentbuild/core/types/design.js').DesignCanvasPatch) => {
+      const doc = await window.agentApi.patchDesignCanvas(patch);
+      if (doc) {
+        setState((prev) => (prev ? { ...prev, designDocument: doc } : prev));
+      }
+      return doc;
+    },
+    [],
+  );
+
   return {
     state,
     sessions,
@@ -383,5 +394,6 @@ export function useDesktopAgent() {
     viewScheduleRun,
     clearViewingScheduleRun,
     refreshSessions,
+    patchDesignCanvas,
   };
 }

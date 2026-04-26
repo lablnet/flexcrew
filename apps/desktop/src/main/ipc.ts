@@ -49,7 +49,7 @@ import type { PermissionMode } from '@agentbuild/core/types/agent.js';
 import type { ScheduleInput } from '../shared/types/workspace.js';
 import type { AgentMode } from '@agentbuild/core/types/agent.js';
 import type { DesignExportFormat } from '@agentbuild/core/types/design.js';
-import { exportDesignToFile, getDesignDocument } from './designHandlers.js';
+import { exportDesignToFile, getDesignDocument, patchDesignDocument } from './designHandlers.js';
 import { parentFromEvent } from './dialogUtils.js';
 
 export function registerIpcHandlers(): void {
@@ -250,5 +250,11 @@ export function registerIpcHandlers(): void {
     const state = getCurrentState();
     if (!state) return null;
     return exportDesignToFile(state.sessionName, format);
+  });
+
+  ipcMain.handle('design:patch-canvas', (_e, patch: import('@agentbuild/core/types/design.js').DesignCanvasPatch) => {
+    const state = getCurrentState();
+    if (!state) return null;
+    return patchDesignDocument(state.sessionName, patch);
   });
 }

@@ -30,6 +30,8 @@ const elementSchema = z.object({
   shadow: z.string().optional(),
   padding: z.number().optional(),
   zIndex: z.number().optional(),
+  visible: z.boolean().optional(),
+  locked: z.boolean().optional(),
 });
 
 const schema = z.object({

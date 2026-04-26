@@ -19,7 +19,7 @@ import { useDesktopAgent } from './hooks/useDesktopAgent.js';
 import { sessionModeForName } from '@agentbuild/core/utils/sessionNames.js';
 import type { MainView } from '../../shared/types/workspace.js';
 import type { ScheduleRun } from '../../shared/types/agent.js';
-import { Clock, X } from 'lucide-react';
+import { Clock, X, PanelLeftOpen } from 'lucide-react';
 import { formatHistoryTime } from './components/ScheduleDetailPage.js';
 
 type AgentTab = 'chat' | 'cowork' | 'code';
@@ -53,8 +53,6 @@ export function App() {
     pickWorkspaceForTab,
     pickingWorkspace,
     pickCoworkFolder,
-    pickCodeFolder,
-    pickDesignFolder,
     removeCoworkFolder,
     setCoworkPrimaryFolder,
     selectCoworkProject,
@@ -68,9 +66,11 @@ export function App() {
     getScheduleRuns,
     viewScheduleRun,
     clearViewingScheduleRun,
+    patchDesignCanvas,
   } = useDesktopAgent();
 
   const [mainView, setMainView] = useState<MainView>('cowork');
+  const [sessionSidebarOpen, setSessionSidebarOpen] = useState(true);
   const [agentTab, setAgentTab] = useState<AgentTab>('cowork');
   const [scheduleDialogOpen, setScheduleDialogOpen] = useState(false);
   const [selectedScheduleId, setSelectedScheduleId] = useState<string | null>(null);
@@ -107,7 +107,7 @@ export function App() {
     if (current === 'projects' || current === 'schedule') return;
 
     if (state.agentMode === 'design') {
-      if (current !== 'design' && current !== 'projects' && current !== 'schedule') {
+      if (current !== 'design') {
         setMainView('design');
       }
       return;
@@ -305,27 +305,41 @@ export function App() {
   return (
     <>
       <SidebarLayout className="h-full min-h-0 overflow-hidden">
-        <SessionSidebar
-          sessions={sessions}
-          activeSession={state.sessionName}
-          projectRoot={state.projectRoot}
-          onSelect={handleSelectSession}
-          onNew={handleNewSession}
-          onNavigatePage={navigateToPage}
-          mainView={mainView}
-          coworkProjects={state.coworkProjects}
-          coworkProjectId={state.coworkProjectId}
-          agentMode={state.agentMode}
-          deliverables={state.deliverables}
-          schedulesCount={state.schedules?.length ?? 0}
-          onSelectCoworkProject={selectCoworkProject}
-          onCreateCoworkProject={() => navigateToPage('projects')}
-          activeTab={activeTab}
-          onTabChange={handleTabChange}
-          onOpenDesign={handleOpenDesign}
-        />
+        {sessionSidebarOpen ? (
+          <SessionSidebar
+            sessions={sessions}
+            activeSession={state.sessionName}
+            projectRoot={state.projectRoot}
+            onSelect={handleSelectSession}
+            onNew={handleNewSession}
+            onNavigatePage={navigateToPage}
+            mainView={mainView}
+            coworkProjects={state.coworkProjects}
+            coworkProjectId={state.coworkProjectId}
+            agentMode={state.agentMode}
+            deliverables={state.deliverables}
+            schedulesCount={state.schedules?.length ?? 0}
+            onSelectCoworkProject={selectCoworkProject}
+            onCreateCoworkProject={() => navigateToPage('projects')}
+            activeTab={activeTab}
+            onTabChange={handleTabChange}
+            onOpenDesign={handleOpenDesign}
+            onCollapse={() => setSessionSidebarOpen(false)}
+          />
+        ) : (
+          <div className="shrink-0 flex flex-col items-center justify-end py-3 px-1 border-r border-white/[0.06] bg-[#141416] w-10">
+            <button
+              type="button"
+              onClick={() => setSessionSidebarOpen(true)}
+              title="Show sidebar"
+              className="p-1.5 rounded-lg hover:bg-white/[0.06] text-muted-foreground hover:text-white border-0 cursor-pointer bg-transparent"
+            >
+              <PanelLeftOpen className="h-4 w-4" />
+            </button>
+          </div>
+        )}
 
-        <div className="flex flex-1 min-w-0 min-h-0">
+        <div className="flex flex-1 min-w-0 min-h-0 relative">
           <main className="chat-main flex min-h-0 min-w-0 flex-1 flex-col">
             {mainView === 'projects' && (
               <ProjectsPage
@@ -393,6 +407,7 @@ export function App() {
                 onSend={handleSend}
                 onInterrupt={interrupt}
                 onExport={(format) => void handleExportDesign(format)}
+                onPatchCanvas={(patch) => void patchDesignCanvas(patch)}
                 onPickWorkspace={(tab) => void pickWorkspaceForTab(tab)}
                 pickingWorkspace={pickingWorkspace}
               />

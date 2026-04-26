@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { DesignCanvasStore } from '@agentbuild/core/services/designCanvasStore.js';
 import { exportDesignDocument } from '@agentbuild/core/services/designExport.js';
-import type { DesignExportFormat } from '@agentbuild/core/types/design.js';
+import type { DesignCanvasPatch, DesignDocument, DesignExportFormat } from '@agentbuild/core/types/design.js';
 import { getDesktopAppRoot } from './desktopPaths.js';
 import { getDesignWorkspaceFolder } from '@agentbuild/core/services/designWorkspaceStore.js';
 
@@ -14,6 +14,20 @@ function desktopSessionStoreRoot(): string {
 
 export function getDesignDocument(sessionName: string) {
   return DesignCanvasStore.loadForSession(desktopSessionStoreRoot(), sessionName);
+}
+
+export function patchDesignDocument(sessionName: string, patch: DesignCanvasPatch): DesignDocument {
+  DesignCanvasStore.setContext(desktopSessionStoreRoot(), sessionName);
+  let doc = DesignCanvasStore.load();
+  const artboard = DesignCanvasStore.getArtboard(doc, patch.artboardId);
+  doc = DesignCanvasStore.upsertElements(
+    doc,
+    artboard.id,
+    patch.elements ?? [],
+    patch.removeElementIds ?? [],
+  );
+  DesignCanvasStore.save(doc);
+  return doc;
 }
 
 export async function exportDesignToFile(

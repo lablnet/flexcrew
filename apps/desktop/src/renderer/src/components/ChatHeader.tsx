@@ -1,4 +1,4 @@
-import { Cpu, Hammer, Briefcase } from 'lucide-react';
+import { Cpu} from 'lucide-react';
 import { TopBar } from '@lablnet/ui';
 import type { ContextUsage } from '@agentbuild/core/types/core.js';
 import type { AgentMode } from '@agentbuild/core/types/agent.js';
@@ -41,12 +41,10 @@ export function ChatHeader({
   sessionName,
   model,
   contextUsage,
-  agentMode,
   projectRoot,
   connectedDirs,
   coworkProjectName,
   vmStatus,
-  onModeChange,
   onConnectFolders,
 }: ChatHeaderProps) {
   const shortModel = model.includes(':') ? model.split(':').slice(1).join(':') : model;
@@ -72,34 +70,6 @@ export function ChatHeader({
               <p className="text-[10px] text-[#8b8b9a]">Cowork project · separate chat</p>
             )}
           </div>
-          {(agentMode as string) !== 'cowork' && (
-            <div className="flex rounded-lg bg-white/[0.04] p-0.5 ring-1 ring-white/[0.06]">
-              <button
-                type="button"
-                onClick={() => onModeChange('build')}
-                className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
-                  agentMode === 'build'
-                    ? 'bg-[#818cf8]/20 text-[#a5b4fc]'
-                    : 'text-[#6b6b7b] hover:text-[#8b8b9a]'
-                }`}
-              >
-                <Hammer className="h-3 w-3" />
-                Build
-              </button>
-              <button
-                type="button"
-                onClick={() => onModeChange('cowork')}
-                className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
-                  agentMode === 'cowork'
-                    ? 'bg-[#818cf8]/20 text-[#a5b4fc]'
-                    : 'text-[#6b6b7b] hover:text-[#8b8b9a]'
-                }`}
-              >
-                <Briefcase className="h-3 w-3" />
-                Cowork
-              </button>
-            </div>
-          )}
         </div>
       )}
       rightContent={(

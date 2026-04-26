@@ -5,6 +5,7 @@ import { FolderFileTree } from '../workspace/FolderFileTree.js';
 import { SidebarShell } from '../workspace/sidebar/SidebarShell.js';
 import { CollapsibleSection } from '../workspace/sidebar/CollapsibleSection.js';
 import { ProgressSection } from '../workspace/sidebar/ProgressSection.js';
+import { BackgroundTasksSection } from '../workspace/sidebar/BackgroundTasksSection.js';
 import { ContextFileList } from '../workspace/sidebar/ContextFileList.js';
 import { folderName } from '../workspace/sidebar/sidebarUtils.js';
 
@@ -55,6 +56,8 @@ export function BuildSidebar({
       </CollapsibleSection>
 
       <ProgressSection todos={todos} />
+
+      <BackgroundTasksSection />
 
       <CollapsibleSection title="Session context" flex bordered={false}>
         <ContextFileList

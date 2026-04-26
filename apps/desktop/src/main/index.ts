@@ -3,6 +3,7 @@ import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { electronApp, optimizer, is } from '@electron-toolkit/utils';
 import { registerIpcHandlers } from './ipc.js';
+import { loadPersistedBackgroundTasks } from '@agentbuild/core/tools/task/taskManager.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 let tray: Tray | null = null;
@@ -74,6 +75,8 @@ app.setName('AgentBuild');
 app.whenReady().then(() => {
   electronApp.setAppUserModelId('com.agentbuild.desktop');
   registerIpcHandlers();
+  // Reconcile background tasks from a previous run so still-running ones reappear.
+  loadPersistedBackgroundTasks();
 
   app.on('browser-window-created', (_, window) => {
     optimizer.watchWindowShortcuts(window);

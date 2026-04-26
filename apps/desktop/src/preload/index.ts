@@ -64,6 +64,12 @@ const agentApi = {
     patch: import('@agentbuild/core/types/design.js').DesignCanvasPatch,
   ): Promise<import('@agentbuild/core/types/design.js').DesignDocument | null> =>
     ipcRenderer.invoke('design:patch-canvas', patch),
+  listBackgroundTasks: (): Promise<import('@agentbuild/core/types/task.js').BackgroundTask[]> =>
+    ipcRenderer.invoke('tasks:list'),
+  stopBackgroundTask: (
+    taskId: string,
+  ): Promise<import('@agentbuild/core/types/task.js').BackgroundTask[]> =>
+    ipcRenderer.invoke('tasks:stop', taskId),
   addConnectedFolders: (folders: string[]): Promise<DesktopAgentState> =>
     ipcRenderer.invoke('agent:add-connected-folders', folders),
   selectCoworkProject: (id: string): Promise<DesktopAgentState> =>

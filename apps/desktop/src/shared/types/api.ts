@@ -37,6 +37,10 @@ export interface AgentApi {
   patchDesignCanvas: (
     patch: import('@agentbuild/core/types/design.js').DesignCanvasPatch,
   ) => Promise<import('@agentbuild/core/types/design.js').DesignDocument | null>;
+  listBackgroundTasks: () => Promise<import('@agentbuild/core/types/task.js').BackgroundTask[]>;
+  stopBackgroundTask: (
+    taskId: string,
+  ) => Promise<import('@agentbuild/core/types/task.js').BackgroundTask[]>;
   onCanvasUpdated: (
     cb: (data: { designDocument: import('@agentbuild/core/types/design.js').DesignDocument | null }) => void,
   ) => () => void;

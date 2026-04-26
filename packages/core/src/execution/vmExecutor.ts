@@ -1,7 +1,7 @@
 /**
  * VM-tier command execution via injected bridge or native backends.
  */
-import { getVmBridge } from '../services/vmBridge.js';
+import { getVmBridge } from '../services/bridge/vmBridge.js';
 import { runInNativeVm } from './nativeVmExecutor.js';
 import { CommandResult, CommandRunOptions } from '../types/execution.js';
 

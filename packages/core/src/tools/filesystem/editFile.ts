@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { CoreTool } from '../base.js';
-import { requestApproval } from '../../services/approval.js';
+import { requestApproval } from '../../services/agent/approval.js';
 
 const editFileSchema = z.object({
   path: z.string().describe('Relative path of the file to edit'),

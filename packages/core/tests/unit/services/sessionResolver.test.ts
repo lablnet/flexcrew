@@ -3,8 +3,8 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { HumanMessage } from '@langchain/core/messages';
-import { resolveSessionName } from '../../../src/services/sessionResolver.js';
-import { SessionStore } from '../../../src/services/sessionStore.js';
+import { resolveSessionName } from '../../../src/services/session/sessionResolver.js';
+import { SessionStore } from '../../../src/services/session/sessionStore.js';
 import { AgentConfig } from '../../../src/types/core.js';
 
 describe('resolveSessionName', () => {

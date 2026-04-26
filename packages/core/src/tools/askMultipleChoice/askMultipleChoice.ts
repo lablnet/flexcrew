@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { CoreTool } from '../base.js';
-import { getQAHandler } from '../../services/qa.js';
+import { getQAHandler } from '../../services/agent/qa.js';
 
 const askMultipleChoiceSchema = z.object({
   questions: z.array(

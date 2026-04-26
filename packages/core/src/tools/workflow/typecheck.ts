@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { CoreTool } from '../base.js';
-import { requestApproval } from '../../services/approval.js';
+import { requestApproval } from '../../services/agent/approval.js';
 import { defaultTypecheckCommand } from '../../utils/projectRunner.js';
 import {
   executeToolCommand,

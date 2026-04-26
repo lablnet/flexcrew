@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { CoreTool } from '../base.js';
-import { desktopUnavailable, getDesktopBridge } from '../../services/desktopBridge.js';
+import { desktopUnavailable, getDesktopBridge } from '../../services/bridge/desktopBridge.js';
 
 const openUrlSchema = z.object({
   url: z.string().describe('URL to open in the default browser'),

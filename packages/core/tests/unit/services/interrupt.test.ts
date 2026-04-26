@@ -4,7 +4,7 @@ import {
   abortRun,
   clearRunSignal,
   isRunAborted,
-} from '../../../src/services/interrupt.js';
+} from '../../../src/services/agent/interrupt.js';
 
 describe('interrupt', () => {
   beforeEach(() => {

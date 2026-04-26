@@ -1,8 +1,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { getDesignsDir } from '../paths/agentbuildPaths.js';
-import type { DesignArtboard, DesignDocument, DesignElement } from '../types/design.js';
-import { createEmptyDesignDocument } from '../types/design.js';
+import { getDesignsDir } from '../../paths/agentbuildPaths.js';
+import type { DesignArtboard, DesignDocument, DesignElement } from '../../types/design.js';
+import { createEmptyDesignDocument } from '../../types/design.js';
 
 function designPath(sessionStoreRoot: string, sessionName: string): string {
   const safe = sessionName.replace(/[^a-zA-Z0-9_-]/g, '_');

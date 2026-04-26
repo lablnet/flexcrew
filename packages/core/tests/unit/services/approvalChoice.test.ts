@@ -6,9 +6,9 @@ import {
   applyApprovalChoice,
   createApprovalSessionState,
   shouldAutoApprove,
-} from '../../../src/services/approvalChoice.js';
+} from '../../../src/services/agent/approvalChoice.js';
 import { AgentConfig } from '../../../src/types/core.js';
-import { loadPermissionRules } from '../../../src/services/permissionRules.js';
+import { loadPermissionRules } from '../../../src/services/agent/permissionRules.js';
 
 describe('approvalChoice', () => {
   let tmpHome: string;

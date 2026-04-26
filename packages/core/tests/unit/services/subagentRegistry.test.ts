@@ -7,7 +7,7 @@ import {
   formatSubagentStatusLabel,
   getActiveSubagents,
   getAllSubagentEntries,
-} from '../../../src/services/subagentRegistry.js';
+} from '../../../src/services/agent/subagentRegistry.js';
 
 describe('subagentRegistry', () => {
   beforeEach(() => {

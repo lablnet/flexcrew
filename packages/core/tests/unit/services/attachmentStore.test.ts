@@ -7,7 +7,7 @@ import {
   readAttachmentText,
   buildDirectoryListing,
   isImageAttachment,
-} from '../../../src/services/attachmentStore.js';
+} from '../../../src/services/attachment/attachmentStore.js';
 
 describe('attachmentStore', () => {
   let tmp: string;

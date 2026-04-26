@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { BudgetTracker } from '../../../src/services/budget.js';
+import { BudgetTracker } from '../../../src/services/agent/budget.js';
 
 describe('BudgetTracker', () => {
   it('accumulates token counts and cost estimates', () => {

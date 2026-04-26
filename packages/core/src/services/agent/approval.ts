@@ -1,4 +1,4 @@
-import { ApprovalHandler, ApprovalType } from '../types/core.js';
+import { ApprovalHandler, ApprovalType } from '../../types/core.js';
 import { evaluatePermission, loadPermissionRules } from './permissionRules.js';
 
 let _handler: ApprovalHandler | null = null;

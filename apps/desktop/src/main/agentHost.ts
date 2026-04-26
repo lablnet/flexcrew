@@ -1,26 +1,26 @@
 import { BrowserWindow, shell, clipboard, Notification } from 'electron';
-import { setDesktopBridge } from '@agentbuild/core/services/desktopBridge.js';
+import { setDesktopBridge } from '@agentbuild/core/services/bridge/desktopBridge.js';
 import type { AgentInstance } from '@agentbuild/core/types/agent_instance.js';
-import { getAllSubagentEntries } from '@agentbuild/core/services/subagentRegistry.js';
-import { setVmBridge } from '@agentbuild/core/services/vmBridge.js';
+import { getAllSubagentEntries } from '@agentbuild/core/services/agent/subagentRegistry.js';
+import { setVmBridge } from '@agentbuild/core/services/bridge/vmBridge.js';
 import { createVmBridge, checkVmReadiness } from './vm/vmService.js';
 import type { AgentMode } from '@agentbuild/core/types/agent.js';
 import { ConfigManager } from '@agentbuild/core/config/loader.js';
 import { bootstrapAgent } from '@agentbuild/core/services/bootstrap/agentBootstrap.js';
 import type { BootstrappedAgent } from '@agentbuild/core/types/bootstrap.js';
-import { SessionStore } from '@agentbuild/core/services/sessionStore.js';
-import { setApprovalProjectRoot, setGlobalApprovalHandler } from '@agentbuild/core/services/approval.js';
+import { SessionStore } from '@agentbuild/core/services/session/sessionStore.js';
+import { setApprovalProjectRoot, setGlobalApprovalHandler } from '@agentbuild/core/services/agent/approval.js';
 import {
   applyApprovalChoice,
   createApprovalSessionState,
   shouldAutoApprove,
-} from '@agentbuild/core/services/approvalChoice.js';
+} from '@agentbuild/core/services/agent/approvalChoice.js';
 import type { ApprovalSessionState } from '@agentbuild/core/types/approval_session.js';
-import { setQAHandler } from '@agentbuild/core/services/qa.js';
+import { setQAHandler } from '@agentbuild/core/services/agent/qa.js';
 import type { Question } from '@agentbuild/core/types/qa.js';
 import { parseMessageContent } from '@agentbuild/client/utils/messageContent.js';
 import { parseFileChange } from '@agentbuild/client/utils/formatFileChange.js';
-import { abortRun, createRunSignal, clearRunSignal, isRunAborted } from '@agentbuild/core/services/interrupt.js';
+import { abortRun, createRunSignal, clearRunSignal, isRunAborted } from '@agentbuild/core/services/agent/interrupt.js';
 import { AgentConfig, ApprovalType, ContextUsage } from '@agentbuild/core/types/core.js';
 import { SessionMeta } from '@agentbuild/core/types/session.js';
 import {
@@ -33,8 +33,8 @@ import {
 } from '@agentbuild/core/utils/toolResult.js';
 import type { ChatMessage, DesktopAgentState, DeliverableFile, SlashCommandInfo } from '../shared/types.js';
 import type { MessageAttachment, StagedAttachmentInput } from '@agentbuild/core/types/attachment.js';
-import { stageAttachments } from '@agentbuild/core/services/attachmentStore.js';
-import { ingestAttachmentsForAgent } from '@agentbuild/core/services/ingestAttachments.js';
+import { stageAttachments } from '@agentbuild/core/services/attachment/attachmentStore.js';
+import { ingestAttachmentsForAgent } from '@agentbuild/core/services/attachment/ingestAttachments.js';
 import { buildCommandContext } from './commandBridge.js';
 import {
   listWorkspaceFiles,
@@ -43,18 +43,18 @@ import {
   isCoworkSessionName,
   projectIdFromCoworkSession,
   buildCoworkProjectSystemPrompt,
-} from '@agentbuild/core/services/coworkProjectStore.js';
+} from '@agentbuild/core/services/cowork/coworkProjectStore.js';
 import {
   getCoworkPermissionMode,
   setCoworkPermissionMode,
-} from '@agentbuild/core/services/coworkPrefsStore.js';
-import { updateScheduleRun } from '@agentbuild/core/services/scheduleStore.js';
+} from '@agentbuild/core/services/cowork/coworkPrefsStore.js';
+import { updateScheduleRun } from '@agentbuild/core/services/schedule/scheduleStore.js';
 import {
   listScheduleRuns,
   appendScheduleRun,
   updateScheduleRunRecord,
   findScheduleRun,
-} from '@agentbuild/core/services/scheduleRunStore.js';
+} from '@agentbuild/core/services/schedule/scheduleRunStore.js';
 import type { ScheduleRun } from '@agentbuild/core/types/schedule.js';
 import { frequencyToCron } from '@agentbuild/core/utils/scheduleFrequency.js';
 import type { CoworkProject, CoworkProjectSource } from '@agentbuild/core/types/cowork.js';
@@ -68,18 +68,18 @@ import {
   setCoworkWorkspaceFolders,
   isCoworkFolderGranted,
   grantCoworkFolderAccess,
-} from '@agentbuild/core/services/coworkWorkspaceStore.js';
+} from '@agentbuild/core/services/workspace/coworkWorkspace.js';
 import { inferRoleFromMode } from '@agentbuild/core/agent/roles.js';
 import {
   getCodeWorkspaceFolder,
   clearCodeWorkspace,
   setCodeWorkspaceFolder,
-} from '@agentbuild/core/services/codeWorkspaceStore.js';
+} from '@agentbuild/core/services/workspace/codeWorkspace.js';
 import {
   getDesignWorkspaceFolder,
   clearDesignWorkspace,
   setDesignWorkspaceFolder,
-} from '@agentbuild/core/services/designWorkspaceStore.js';
+} from '@agentbuild/core/services/workspace/designWorkspace.js';
 import {
   defaultSessionName,
   freshSessionName,
@@ -88,7 +88,7 @@ import {
   isDesignSessionName,
   sessionModeForName,
 } from '@agentbuild/core/utils/sessionNames.js';
-import { DesignCanvasStore } from '@agentbuild/core/services/designCanvasStore.js';
+import { DesignCanvasStore } from '@agentbuild/core/services/design/designCanvasStore.js';
 import type { DesignDocument } from '@agentbuild/core/types/design.js';
 import { startScheduleRunner, stopScheduleRunner } from './scheduleRunner.js';
 import type { ScheduledTask } from '@agentbuild/core/types/schedule.js';
@@ -107,7 +107,7 @@ import {
   findGlobalScheduleById,
   globalScheduleStoreRoot,
 } from './desktopGlobalStore.js';
-import { clearSessionTodos, getSessionTodos } from '@agentbuild/core/services/taskTodoRegistry.js';
+import { clearSessionTodos, getSessionTodos } from '@agentbuild/core/services/agent/taskTodoRegistry.js';
 import * as fs from 'fs';
 import * as path from 'path';
 

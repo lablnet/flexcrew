@@ -9,7 +9,7 @@ import {
   registerSubagent,
   markSubagentDone,
   markSubagentError,
-} from '../../services/subagentRegistry.js';
+} from '../../services/agent/subagentRegistry.js';
 import { DELEGATE_TO_COWORK_TOOL_DESCRIPTION } from '../../prompts/tools/orchestration/delegateToCowork.js';
 
 const schema = z.object({

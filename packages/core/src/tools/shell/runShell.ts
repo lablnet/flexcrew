@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { CoreTool } from '../base.js';
-import { requestApproval } from '../../services/approval.js';
+import { requestApproval } from '../../services/agent/approval.js';
 import { formatCommandResult } from '../../execution/executionRouter.js';
 import { executeToolCommand, resolveToolAgentConfig } from '../../execution/toolContext.js';
 

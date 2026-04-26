@@ -3,10 +3,10 @@
  */
 import * as fs from 'fs';
 import * as path from 'path';
-import { getProjectStoreDir } from '../paths/agentbuildPaths.js';
-import { ScheduledTask } from '../types/schedule.js';
+import { getProjectStoreDir } from '../../paths/agentbuildPaths.js';
+import { ScheduledTask } from '../../types/schedule.js';
 
-export type { ScheduledTask } from '../types/schedule.js';
+export type { ScheduledTask } from '../../types/schedule.js';
 
 function schedulesPath(projectRoot: string): string {
   return path.join(getProjectStoreDir(projectRoot), 'schedules.json');

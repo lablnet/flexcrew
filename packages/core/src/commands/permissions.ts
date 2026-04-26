@@ -1,6 +1,6 @@
 import { Command } from './base.js';
 import { CommandContext } from '../types/commands.js';
-import { formatPermissionRules, getPermissionsPath, loadPermissionRules } from '../services/permissionRules.js';
+import { formatPermissionRules, getPermissionsPath, loadPermissionRules } from '../services/agent/permissionRules.js';
 
 export class PermissionsCommand extends Command {
   name = 'permissions';

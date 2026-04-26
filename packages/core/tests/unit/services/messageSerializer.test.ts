@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { HumanMessage, AIMessage, ToolMessage, SystemMessage } from '@langchain/core/messages';
-import { serializeMessages, deserializeMessages } from '../../../src/services/messageSerializer.js';
+import { serializeMessages, deserializeMessages } from '../../../src/services/session/messageSerializer.js';
 
 describe('messageSerializer', () => {
   it('serializes message types and content', () => {

@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { EditSnapshotStore } from '../../../src/services/editSnapshotStore.js';
+import { EditSnapshotStore } from '../../../src/services/agent/editSnapshotStore.js';
 import { Workspace } from '../../../src/workspace/Workspace.js';
 
 describe('EditSnapshotStore', () => {

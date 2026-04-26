@@ -1,7 +1,7 @@
 import { Command as CommanderCommand } from 'commander';
 import { ConfigManager } from '@agentbuild/core/config/loader.js';
 import { effortToTemperature } from '@agentbuild/core/config/effort.js';
-import { resolveSessionName } from '@agentbuild/core/services/sessionResolver.js';
+import { resolveSessionName } from '@agentbuild/core/services/session/sessionResolver.js';
 import { ensureWorktree } from '@agentbuild/core/services/worktree.js';
 import { formatDoctorReport, runDoctor } from '@agentbuild/core/services/doctor.js';
 import { formatAuthStatus, getAuthStatus } from '@agentbuild/core/services/auth.js';

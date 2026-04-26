@@ -1,9 +1,9 @@
 /**
  * Pluggable bridge for VM command execution (desktop injects a native implementation).
  */
-import { VmBridge } from '../types/bridge.js';
+import { VmBridge } from '../../types/bridge.js';
 
-export type { VmBridge } from '../types/bridge.js';
+export type { VmBridge } from '../../types/bridge.js';
 
 let bridge: VmBridge | null = null;
 

@@ -1,4 +1,4 @@
-import { QAResolvers } from '../types/qa.js';
+import { QAResolvers } from '../../types/qa.js';
 
 let _qaHandler: QAResolvers | null = null;
 

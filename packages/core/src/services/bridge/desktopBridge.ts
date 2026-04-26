@@ -1,6 +1,6 @@
-import { DesktopBridge } from '../types/bridge.js';
+import { DesktopBridge } from '../../types/bridge.js';
 
-export type { DesktopBridge } from '../types/bridge.js';
+export type { DesktopBridge } from '../../types/bridge.js';
 
 let bridge: DesktopBridge | null = null;
 

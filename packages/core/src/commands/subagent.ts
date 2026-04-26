@@ -5,7 +5,7 @@ import {
   registerSubagent,
   markSubagentDone,
   markSubagentError,
-} from '../services/subagentRegistry.js';
+} from '../services/agent/subagentRegistry.js';
 
 export class SubagentCommand extends Command {
   name = 'subagent';

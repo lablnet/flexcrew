@@ -9,20 +9,20 @@ import {
   deleteCoworkProject,
   setLastCoworkProjectId,
   getLastCoworkProjectId,
-} from '@agentbuild/core/services/coworkProjectStore.js';
+} from '@agentbuild/core/services/cowork/coworkProjectStore.js';
 import {
   listSchedules,
   saveSchedule,
   deleteSchedule,
-} from '@agentbuild/core/services/scheduleStore.js';
+} from '@agentbuild/core/services/schedule/scheduleStore.js';
 import {
   listScheduleRuns,
   appendScheduleRun,
-} from '@agentbuild/core/services/scheduleRunStore.js';
+} from '@agentbuild/core/services/schedule/scheduleRunStore.js';
 import type { CoworkProject } from '@agentbuild/core/types/cowork.js';
 import type { ScheduledTask } from '@agentbuild/core/types/schedule.js';
-import { getCoworkWorkspaceFolder } from '@agentbuild/core/services/coworkWorkspaceStore.js';
-import { getCodeWorkspaceFolder } from '@agentbuild/core/services/codeWorkspaceStore.js';
+import { getCoworkWorkspaceFolder } from '@agentbuild/core/services/workspace/coworkWorkspace.js';
+import { getCodeWorkspaceFolder } from '@agentbuild/core/services/workspace/codeWorkspace.js';
 import { getDesktopAppRoot } from './desktopPaths.js';
 
 let migrated = false;

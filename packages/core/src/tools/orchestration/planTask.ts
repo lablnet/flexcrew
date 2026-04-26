@@ -8,7 +8,7 @@ import {
   PLAN_TASK_TOOL_DESCRIPTION,
   getPlanTaskPrompt,
 } from '../../prompts/tools/orchestration/planTask.js';
-import { setSessionTodos, todosFromPlanJson } from '../../services/taskTodoRegistry.js';
+import { setSessionTodos, todosFromPlanJson } from '../../services/agent/taskTodoRegistry.js';
 
 const schema = z.object({
   goal: z.string().describe('The outcome to achieve'),

@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { setQAHandler, getQAHandler } from '../../../src/services/qa.js';
+import { setQAHandler, getQAHandler } from '../../../src/services/agent/qa.js';
 
 describe('qa handler registry', () => {
   beforeEach(() => {

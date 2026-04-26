@@ -8,7 +8,7 @@ import {
   readAttachmentBase64,
   readAttachmentText,
   isImageAttachment,
-} from '@agentbuild/core/services/attachmentStore.js';
+} from '@agentbuild/core/services/attachment/attachmentStore.js';
 import type { MessageAttachment, StagedAttachmentInput } from '@agentbuild/core/types/attachment.js';
 import { getDesktopAppRoot } from './desktopPaths.js';
 

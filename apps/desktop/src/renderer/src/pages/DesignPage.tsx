@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { Palette, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { cn } from '@lablnet/ui';
 import type { DesignCanvasPatch, DesignDocument, DesignExportFormat } from '@agentbuild/core/types/design.js';
@@ -54,6 +54,31 @@ export function DesignPage({
   pickingWorkspace,
 }: DesignPageProps) {
   const [chatOpen, setChatOpen] = useState(true);
+  const [fullscreen, setFullscreen] = useState(false);
+
+  useEffect(() => {
+    if (!fullscreen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setFullscreen(false);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [fullscreen]);
+
+  if (fullscreen) {
+    return (
+      <div className="fixed inset-0 z-50 bg-[#0a0a0c]">
+        <DesignCanvas
+          document={designDocument}
+          processing={processing}
+          fullscreen
+          onToggleFullscreen={() => setFullscreen(false)}
+          onExport={onExport}
+          onPatch={onPatchCanvas}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="flex h-full min-h-0 w-full relative">
@@ -126,6 +151,8 @@ export function DesignPage({
         <DesignCanvas
           document={designDocument}
           processing={processing}
+          fullscreen={false}
+          onToggleFullscreen={() => setFullscreen(true)}
           onExport={onExport}
           onPatch={onPatchCanvas}
         />

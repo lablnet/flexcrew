@@ -6,6 +6,8 @@ import {
   Layers,
   Sparkles,
   ChevronDown,
+  Maximize2,
+  Minimize2,
 } from 'lucide-react';
 import { cn } from '@lablnet/ui';
 import type { DesignArtboard, DesignCanvasPatch, DesignDocument, DesignElement, DesignExportFormat } from '@agentbuild/core/types/design.js';
@@ -15,6 +17,8 @@ import { DesignInspector } from './DesignInspector.js';
 interface DesignCanvasProps {
   document: DesignDocument | null | undefined;
   processing?: boolean;
+  fullscreen?: boolean;
+  onToggleFullscreen?: () => void;
   onExport: (format: DesignExportFormat) => void;
   onPatch: (patch: DesignCanvasPatch) => void;
 }
@@ -288,7 +292,7 @@ function ArtboardView({
   );
 }
 
-export function DesignCanvas({ document, processing, onExport, onPatch }: DesignCanvasProps) {
+export function DesignCanvas({ document, processing, fullscreen, onToggleFullscreen, onExport, onPatch }: DesignCanvasProps) {
   const [activeArtboardIndex, setActiveArtboardIndex] = useState(0);
   const [scale, setScale] = useState(0.55);
   const [exportOpen, setExportOpen] = useState(false);
@@ -379,6 +383,17 @@ export function DesignCanvas({ document, processing, onExport, onPatch }: Design
           >
             <ZoomIn className="h-4 w-4" />
           </button>
+
+          {onToggleFullscreen && (
+            <button
+              type="button"
+              onClick={onToggleFullscreen}
+              className="p-1.5 rounded-lg hover:bg-white/[0.06] text-muted-foreground hover:text-white border-0 cursor-pointer bg-transparent ml-1"
+              title={fullscreen ? 'Exit full screen (Esc)' : 'Full screen'}
+            >
+              {fullscreen ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
+            </button>
+          )}
 
           <div className="relative ml-2">
             <button

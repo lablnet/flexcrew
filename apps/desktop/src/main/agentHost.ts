@@ -1663,6 +1663,7 @@ export async function sendMessage(
       const message = e instanceof Error ? e.message : String(e);
       emit('agent:error', { message });
     } finally {
+      boot.agent.saveHistory();
       processing = false;
       emit('agent:processing', { processing: false });
       pushState();
@@ -1791,6 +1792,7 @@ export async function sendMessage(
     }
     return false;
   } finally {
+    agent.saveHistory();
     delete (agent as any).onToolStart;
     delete (agent as any).onToolEnd;
     clearRunSignal();

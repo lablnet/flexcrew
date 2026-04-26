@@ -20,7 +20,7 @@ Inspired by Claude Code and Grok Build — an agent that can read, edit, search,
 
 ### Desktop UI
 - Electron app with React + Tailwind
-- Sidebar with conversation history — lists saved sessions from `~/.agentbuild/projects/<slug>/sessions/`
+- Sidebar with conversation history — lists saved sessions from SQLite (`agentbuild.db`)
 - New chat, switch sessions, pick project folder
 - Streaming responses, tool-activity indicators, approval modal
 - Same agent core, tools, and session files as the CLI
@@ -54,12 +54,13 @@ The agent can call tools on your behalf:
 - `/init` generates a starter `AGENT.md` from your codebase
 
 ### Sessions & checkpoints
-- **Named sessions** stored in `~/.agentbuild/projects/<slug>/sessions/`
+- **Named sessions** stored in SQLite at `~/.agentbuild/projects/<slug>/agentbuild.db` (real-time saves)
 - Continue last session: `-c` / `--continue`
 - Resume by name: `-r <name>` or `/resume <name>`
 - Name a session: `-n <name>`
 - **Checkpoints** before file edits in `~/.agentbuild/projects/<slug>/checkpoints/`
 - `/rewind` restores conversation and file snapshots
+- **Scheduled tasks** (desktop) stored in the same SQLite database
 
 ### Permission rules
 - Configure allow/deny patterns in `~/.agentbuild/projects/<slug>/permissions.json`
@@ -184,8 +185,10 @@ cat package.json | pnpm start -- -p "summarize dependencies" --output-format jso
 
 ```
 ~/.agentbuild/projects/<project-slug>/
+├── agentbuild.db        # SQLite — sessions, messages, schedules, schedule runs, cowork projects
 ├── meta.json            # project root + slug mapping
-├── sessions/            # Named conversation sessions
+├── sessions/            # Legacy session JSON (backup; migrated into agentbuild.db)
+├── designs/             # Design canvas documents (JSON files, one per session)
 ├── langgraph/           # LangGraph checkpoints
 ├── checkpoints/         # Auto-snapshots before file edits
 ├── permissions.json     # Allow/deny rules for approvals
@@ -195,6 +198,31 @@ cat package.json | pnpm start -- -p "summarize dependencies" --output-format jso
 ├── input_history.json   # Prompt input history
 └── llm_debug.json       # LLM debug log
 ```
+
+### Migrating legacy JSON to SQLite
+
+If you have existing data from before SQLite storage, run the one-time migration:
+
+```bash
+pnpm install   # builds better-sqlite3 native module for your Node version
+pnpm --filter @agentbuild/core migrate:sqlite
+```
+
+Force re-import (overwrites existing SQLite rows from legacy JSON):
+
+```bash
+pnpm --filter @agentbuild/core migrate:sqlite -- --force
+```
+
+Migration runs automatically on first app launch when legacy JSON is found. Legacy files are kept as backup.
+
+**Desktop dev:** Electron uses a different Node ABI than the CLI. After `pnpm install` or core changes, rebuild the SQLite native module:
+
+```bash
+pnpm --filter @agentbuild/desktop rebuild:electron
+```
+
+If you see `__filename is not defined` in the desktop app, run the rebuild above — that means `better-sqlite3` was compiled for the wrong Node version.
 
 **Project-local config** (`<project>/.agentbuild/` — stays in the repo):
 
@@ -238,7 +266,7 @@ packages/core/src/
 └── utils/             # Diff + token estimation
 ```
 
-Desktop runs the agent in the Electron **main process**; the renderer talks over IPC. CLI and desktop both read/write `~/.agentbuild/projects/<slug>/sessions/`.
+Desktop runs the agent in the Electron **main process**; the renderer talks over IPC. CLI and desktop both read/write `~/.agentbuild/projects/<slug>/agentbuild.db`.
 
 ## Development
 

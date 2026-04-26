@@ -10,6 +10,8 @@ export class CompactCommand extends Command {
 
   async execute(ctx: CommandContext): Promise<string> {
     const focus = ctx.args.join(' ').trim();
-    return formatCompactResult(runCompact(ctx.agent, focus));
+    const result = formatCompactResult(runCompact(ctx.agent, focus));
+    ctx.agent.saveHistory();
+    return result;
   }
 }

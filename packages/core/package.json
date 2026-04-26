@@ -10,8 +10,10 @@
   },
   "scripts": {
     "build": "tsc",
+    "postinstall": "pnpm rebuild better-sqlite3",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "migrate:sqlite": "tsx scripts/migrate-to-sqlite.ts"
   },
   "dependencies": {
     "@langchain/anthropic": "^1.5.1",
@@ -22,17 +24,20 @@
     "@langchain/ollama": "^1.3.0",
     "@langchain/openai": "^1.5.3",
     "@modelcontextprotocol/sdk": "^1.29.0",
+    "better-sqlite3": "^12.11.1",
     "diff": "^9.0.0",
     "dotenv": "^17.4.2",
     "exceljs": "^4.4.0",
-    "jszip": "^3.10.1",
     "js-tiktoken": "^1.0.21",
+    "jszip": "^3.10.1",
     "minimatch": "^10.2.5",
     "zod": "^4.4.3"
   },
   "devDependencies": {
+    "@types/better-sqlite3": "^7.6.13",
     "@types/diff": "^8.0.0",
     "@types/node": "^26.0.1",
+    "tsx": "^4.22.4",
     "typescript": "^6.0.3",
     "vitest": "^4.1.9"
   }

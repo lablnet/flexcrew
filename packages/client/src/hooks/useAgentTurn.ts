@@ -114,7 +114,6 @@ export function useAgentTurn(
 
       const duration = ((Date.now() - startTime) / 1000).toFixed(1);
       appendHistory(`[dim]✓ Turn completed in ${duration}s.[/dim]`);
-      agent.saveHistory();
     } catch (e: any) {
       if (isRunAborted(signal) || e.message === 'Interrupted') {
         appendHistory('[yellow]Interrupted[/yellow]');
@@ -122,6 +121,7 @@ export function useAgentTurn(
         appendHistory(`[red]Error:[/red] ${e.message || e}`);
       }
     } finally {
+      agent.saveHistory();
       delete (agent as any).onToolStart;
       delete (agent as any).onToolEnd;
       clearRunSignal();

@@ -110,7 +110,17 @@ export function SessionSidebar({
           <div className="w-3 h-3 rounded-full bg-transparent" />
           <div className="w-3 h-3 rounded-full bg-transparent" />
         </div>
-        
+
+        {onCollapse && (
+          <button
+            type="button"
+            onClick={onCollapse}
+            title="Hide sidebar"
+            className="p-1 text-[#8e8e93] hover:text-white transition bg-transparent border-0 cursor-pointer"
+          >
+            <PanelLeftClose className="h-4 w-4" />
+          </button>
+        )}
       </div>
 
       {/* Tabs Switcher: Chat | Cowork | Code */}
@@ -322,18 +332,6 @@ export function SessionSidebar({
           </div>
         </div>
       </div>
-      {onCollapse && (
-        <div className="px-3 py-2 border-t border-white/[0.06] flex justify-end">
-          <button
-            type="button"
-            onClick={onCollapse}
-            title="Hide sidebar"
-            className="p-1 text-[#8e8e93] hover:text-white transition bg-transparent border-0 cursor-pointer"
-          >
-            <PanelLeftClose className="h-4 w-4" />
-          </button>
-        </div>
-      )}
     </aside>
   );
 }

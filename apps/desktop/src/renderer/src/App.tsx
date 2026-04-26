@@ -70,8 +70,6 @@ export function App() {
   return (
     <>
       <AppShell
-        sidebarCollapsed={!navigation.sessionSidebarOpen}
-        onExpandSidebar={navigation.expandSessionSidebar}
         sidebar={
           navigation.sessionSidebarOpen ? (
             <SessionSidebar

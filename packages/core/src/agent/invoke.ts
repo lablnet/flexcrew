@@ -8,6 +8,7 @@ import { classifyTaskRole } from './graph/supervisorRouter.js';
 import { createSubagent } from './factory.js';
 import { HumanMessage, AIMessage } from '@langchain/core/messages';
 import { saveHistory, persistUserTurn } from './lifecycle/history.js';
+import { sanitizeMessageHistory } from '../services/session/sanitizeMessageHistory.js';
 import type { MessageAttachment } from '../types/attachment.js';
 
 /**
@@ -83,6 +84,9 @@ export async function invokeAgent(
   const attachments = invokeOptions?.attachments
     ?? (runConfig?.invokeOptions as InvokeOptions | undefined)?.attachments;
 
+  // Repair any incomplete tool_use/tool_result pairs from prior interrupted turns.
+  agent.context.state.messages = sanitizeMessageHistory(agent.context.state.messages);
+
   // Persist the user message immediately so history survives failures mid-turn.
   persistUserTurn(agent, userInput, attachments);
 
@@ -104,7 +108,7 @@ export async function invokeAgent(
   );
 
   const newMessages = result.messages || [];
-  agent.context.state.messages = newMessages;
+  agent.context.state.messages = sanitizeMessageHistory(newMessages);
   saveHistory(agent);
 
   // Estimate tokens usage for this run

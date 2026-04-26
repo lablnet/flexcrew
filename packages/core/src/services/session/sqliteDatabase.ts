@@ -3,11 +3,18 @@ import * as path from 'path';
 import { INITIAL_SCHEMA_SQL, MIGRATION_V2_SQL, SCHEMA_VERSION } from './sqliteSchema.js';
 import { loadBetterSqlite3, type SqliteDatabase } from './sqliteLoader.js';
 
-let sqliteAvailable = true;
+let sqliteProbe: boolean | null = null;
 
 /** Whether the native SQLite driver loaded successfully. */
 export function isSqliteAvailable(): boolean {
-  return sqliteAvailable;
+  if (sqliteProbe !== null) return sqliteProbe;
+  try {
+    loadBetterSqlite3();
+    sqliteProbe = true;
+  } catch {
+    sqliteProbe = false;
+  }
+  return sqliteProbe;
 }
 
 /**
@@ -27,7 +34,7 @@ export function openAgentbuildDatabase(dbPath: string): SqliteDatabase {
     applyMigrations(db);
     return db;
   } catch (err) {
-    sqliteAvailable = false;
+    sqliteProbe = false;
     throw err;
   }
 }

@@ -5,8 +5,8 @@ import { AgentRuntime } from '../../types/agent_runtime.js';
 import { currentGraphCheckpointId } from './config.js';
 import { normalizeToolName, normalizeToolInput, normalizeToolResult } from '../../utils/toolResult.js';
 import { estimateToolsTokenOverhead } from '../../utils/toolTokens.js';
-import { saveHistory } from '../lifecycle/history.js';
 import { graphConfig } from './config.js';
+import { sanitizeMessageHistory } from '../../services/session/sanitizeMessageHistory.js';
 
 /**
  * Create the LangGraph react agent with wrapped tools.
@@ -81,13 +81,13 @@ export function createAgentGraph(agent: AgentRuntime, systemPrompt: string): any
       // Trigger post-tool hook
       agent.hookManager.triggerPostTool(originalTool.name, resStr);
 
-      // Persist conversation after each tool step (real-time durability).
+      // Persist checkpoint to disk after each tool (do not mutate in-memory context mid-turn).
       if (agent.config.persistHistory) {
         try {
           const state = await agent.graph.getState(graphConfig(agent));
           if (state?.values?.messages) {
-            agent.context.state.messages = state.values.messages;
-            saveHistory(agent);
+            const sanitized = sanitizeMessageHistory(state.values.messages);
+            agent.sessionStore.save(agent.sessionName, sanitized);
           }
         } catch {
           // ignore checkpoint read failures

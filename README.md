@@ -214,7 +214,9 @@ pnpm workspace monorepo — shared core, separate presentation layers:
 packages/
 ├── core/              # @agentbuild/core — agent, tools, services, types
 ├── client/            # @agentbuild/client — shared React hooks
-├── tui/               # @agentbuild/tui — Ink terminal UI
+└── tui/               # @agentbuild/tui — Ink terminal UI
+
+apps/
 ├── cli/               # agentbuild — commander entry, headless, print, bin
 └── desktop/           # @agentbuild/desktop — Electron main + React renderer
 ```

@@ -4,14 +4,14 @@ This document describes the high-level architecture of `agentbuild`, a modular m
 
 ## Monorepo Package Structure
 
-`agentbuild` is organized as a monorepo containing multiple packages under the `packages/` directory:
+`agentbuild` is organized as a monorepo with shared libraries under `packages/` and deployable apps under `apps/`:
 
 ```mermaid
 graph TD
-    CLI[packages/cli] -->|Depends on| CORE[packages/core]
+    CLI[apps/cli] -->|Depends on| CORE[packages/core]
     TUI[packages/tui] -->|Depends on| CLIENT[packages/client]
     TUI -->|Depends on| CORE
-    DESKTOP[packages/desktop] -->|Depends on| CLIENT
+    DESKTOP[apps/desktop] -->|Depends on| CLIENT
     DESKTOP -->|Depends on| CORE
     CLIENT -->|Depends on| CORE
 ```
@@ -31,17 +31,17 @@ graph TD
    * Shared by the TUI and Desktop frontends.
    * Core hook: [useAgentTurn](../packages/client/src/hooks/useAgentTurn.ts).
 
-3. **[cli](../packages/cli)**:
+3. **[cli](../apps/cli)**:
    * The command-line entry point (`bin/agentbuild`).
    * Orchestrates booting up the agent and routing to print/headless mode or full interactive TUI mode.
-   * Main class: [main.ts](../packages/cli/src/main.ts).
+   * Main class: [main.ts](../apps/cli/src/main.ts).
 
 4. **[tui](../packages/tui)**:
    * Interactive Terminal User Interface built using React Ink.
    * Renders the agentic chat interface in alternative terminal screens.
    * Core component: [App.tsx](../packages/tui/src/App.tsx).
 
-5. **[desktop](../packages/desktop)**:
+5. **[desktop](../apps/desktop)**:
    * Desktop application shell built using Electron-Vite and TailwindCSS.
    * **Build** and **Cowork** mode tabs. See [desktop_modes.md](desktop_modes.md).
 
@@ -142,7 +142,7 @@ graph TD
 | `services/` | Sessions, permissions, MCP, cowork projects, schedules |
 | `workspace/` | Project root resolution and path helpers |
 
-Cross-package types: `packages/client/types/` and `packages/desktop/shared/types/` mirror UI-facing shapes; runtime truth lives in `@agentbuild/core`.
+Cross-package types: `packages/client/types/` and `apps/desktop/shared/types/` mirror UI-facing shapes; runtime truth lives in `@agentbuild/core`.
 
 ---
 

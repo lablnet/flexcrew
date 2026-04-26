@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { CoreTool } from '../base.js';
-import { desktopUnavailable, getDesktopBridge } from '../../services/desktopBridge.js';
+import { desktopUnavailable, getDesktopBridge } from '../../services/bridge/desktopBridge.js';
 
 const copyToClipboardSchema = z.object({
   text: z.string().describe('Text to copy to the system clipboard'),

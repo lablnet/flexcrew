@@ -1,4 +1,4 @@
-import type { TaskTodo, TaskTodoStatus } from '../types/taskTodo.js';
+import type { TaskTodo, TaskTodoStatus } from '../../types/taskTodo.js';
 
 let sessionTodos: TaskTodo[] = [];
 

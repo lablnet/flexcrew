@@ -1,9 +1,9 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { minimatch } from 'minimatch';
-import { ApprovalType } from '../types/core.js';
-import { PermissionDecision, PermissionRules } from '../types/permissions.js';
-import { getPermissionsPath as resolvePermissionsPath } from '../paths/agentbuildPaths.js';
+import { ApprovalType } from '../../types/core.js';
+import { PermissionDecision, PermissionRules } from '../../types/permissions.js';
+import { getPermissionsPath as resolvePermissionsPath } from '../../paths/agentbuildPaths.js';
 
 const DEFAULT_RULES: PermissionRules = { allow: {}, deny: {} };
 

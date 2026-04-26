@@ -6,8 +6,8 @@ import {
   requestApproval,
   setApprovalProjectRoot,
   setGlobalApprovalHandler,
-} from '../../../src/services/approval.js';
-import { savePermissionRules } from '../../../src/services/permissionRules.js';
+} from '../../../src/services/agent/approval.js';
+import { savePermissionRules } from '../../../src/services/agent/permissionRules.js';
 
 describe('requestApproval', () => {
   let tmpDir: string;

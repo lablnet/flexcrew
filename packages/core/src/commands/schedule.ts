@@ -3,7 +3,7 @@
  */
 import { Command } from './base.js';
 import { CommandContext } from '../types/commands.js';
-import { listSchedules, saveSchedule } from '../services/scheduleStore.js';
+import { listSchedules, saveSchedule } from '../services/schedule/scheduleStore.js';
 
 /**
  * `/schedule` command — manages scheduled tasks persisted under the project store.

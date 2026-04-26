@@ -1,8 +1,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { CheckpointMeta } from '../types/checkpoint.js';
-import { Workspace } from '../workspace/Workspace.js';
-import { getEditCheckpointsDir } from '../paths/agentbuildPaths.js';
+import { CheckpointMeta } from '../../types/checkpoint.js';
+import { Workspace } from '../../workspace/Workspace.js';
+import { getEditCheckpointsDir } from '../../paths/agentbuildPaths.js';
 
 const MAX_SNAPSHOTS = 20;
 

@@ -1,5 +1,5 @@
 import { BaseMessage, HumanMessage, AIMessage, ToolMessage, SystemMessage } from '@langchain/core/messages';
-import { SerializedMessage } from '../types/session.js';
+import { SerializedMessage } from '../../types/session.js';
 
 export function serializeMessages(messages: BaseMessage[]): SerializedMessage[] {
   return messages.map(m => ({

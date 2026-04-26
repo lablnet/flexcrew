@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import JSZip from 'jszip';
-import type { DesignArtboard, DesignDocument, DesignElement, DesignExportFormat } from '../types/design.js';
+import type { DesignArtboard, DesignDocument, DesignElement, DesignExportFormat } from '../../types/design.js';
 
 function escapeXml(text: string): string {
   return text

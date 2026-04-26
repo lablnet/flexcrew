@@ -1,8 +1,8 @@
 import { z } from 'zod';
 import * as path from 'path';
 import { CoreTool } from '../base.js';
-import { DesignCanvasStore } from '../../services/designCanvasStore.js';
-import { writeDesignExport } from '../../services/designExport.js';
+import { DesignCanvasStore } from '../../services/design/designCanvasStore.js';
+import { writeDesignExport } from '../../services/design/designExport.js';
 import { EXPORT_DESIGN_TOOL_DESCRIPTION } from '../../prompts/tools/design/exportDesign.js';
 
 const schema = z.object({

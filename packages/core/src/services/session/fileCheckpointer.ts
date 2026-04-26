@@ -7,7 +7,7 @@ import {
   CheckpointTuple,
 } from '@langchain/langgraph';
 import { RunnableConfig } from '@langchain/core/runnables';
-import { getLanggraphDir } from '../paths/agentbuildPaths.js';
+import { getLanggraphDir } from '../../paths/agentbuildPaths.js';
 
 interface PersistedState {
   storage: Record<string, Record<string, Record<string, [string, string, string | undefined]>>>;

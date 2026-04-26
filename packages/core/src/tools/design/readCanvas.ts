@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { CoreTool } from '../base.js';
-import { DesignCanvasStore } from '../../services/designCanvasStore.js';
+import { DesignCanvasStore } from '../../services/design/designCanvasStore.js';
 import { READ_DESIGN_CANVAS_TOOL_DESCRIPTION } from '../../prompts/tools/design/readCanvas.js';
 
 const schema = z.object({

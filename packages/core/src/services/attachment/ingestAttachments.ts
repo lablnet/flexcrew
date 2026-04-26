@@ -1,5 +1,5 @@
-import type { AgentInstance } from '../types/agent_instance.js';
-import type { MessageAttachment } from '../types/attachment.js';
+import type { AgentInstance } from '../../types/agent_instance.js';
+import type { MessageAttachment } from '../../types/attachment.js';
 import {
   buildDirectoryListing,
   isImageAttachment,

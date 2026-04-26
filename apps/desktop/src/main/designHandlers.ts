@@ -1,11 +1,11 @@
 import { dialog } from 'electron';
 import * as fs from 'fs';
 import * as path from 'path';
-import { DesignCanvasStore } from '@agentbuild/core/services/designCanvasStore.js';
-import { exportDesignDocument } from '@agentbuild/core/services/designExport.js';
+import { DesignCanvasStore } from '@agentbuild/core/services/design/designCanvasStore.js';
+import { exportDesignDocument } from '@agentbuild/core/services/design/designExport.js';
 import type { DesignCanvasPatch, DesignDocument, DesignExportFormat } from '@agentbuild/core/types/design.js';
 import { getDesktopAppRoot } from './desktopPaths.js';
-import { getDesignWorkspaceFolder } from '@agentbuild/core/services/designWorkspaceStore.js';
+import { getDesignWorkspaceFolder } from '@agentbuild/core/services/workspace/designWorkspace.js';
 
 /** Desktop session store — fixed app data root, not a user-picked workspace folder. */
 function desktopSessionStoreRoot(): string {

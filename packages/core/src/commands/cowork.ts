@@ -3,7 +3,7 @@
  */
 import { Command } from './base.js';
 import { CommandContext } from '../types/commands.js';
-import { registerSubagent, markSubagentDone, markSubagentError } from '../services/subagentRegistry.js';
+import { registerSubagent, markSubagentDone, markSubagentError } from '../services/agent/subagentRegistry.js';
 import { createSubagent } from '../agent/factory.js';
 
 /**

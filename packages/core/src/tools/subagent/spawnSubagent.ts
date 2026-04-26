@@ -11,7 +11,7 @@ import {
   registerSubagent,
   markSubagentDone,
   markSubagentError,
-} from '../../services/subagentRegistry.js';
+} from '../../services/agent/subagentRegistry.js';
 import { SPAWN_SUBAGENT_TOOL_DESCRIPTION } from '../../prompts/tools/orchestration/spawnSubagent.js';
 
 const spawnSubagentSchema = z.object({

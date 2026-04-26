@@ -3,10 +3,10 @@
  */
 import * as fs from 'fs';
 import * as path from 'path';
-import { getProjectStoreDir } from '../paths/agentbuildPaths.js';
-import type { ScheduleRun } from '../types/schedule.js';
+import { getProjectStoreDir } from '../../paths/agentbuildPaths.js';
+import type { ScheduleRun } from '../../types/schedule.js';
 
-export type { ScheduleRun } from '../types/schedule.js';
+export type { ScheduleRun } from '../../types/schedule.js';
 
 function runsDir(projectRoot: string): string {
   const dir = path.join(getProjectStoreDir(projectRoot), 'schedule-runs');

@@ -1,8 +1,8 @@
 import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
-import { getAgentbuildHome } from '../paths/agentbuildPaths.js';
-import type { MessageAttachment, MessageAttachmentKind, StagedAttachmentInput } from '../types/attachment.js';
+import { getAgentbuildHome } from '../../paths/agentbuildPaths.js';
+import type { MessageAttachment, MessageAttachmentKind, StagedAttachmentInput } from '../../types/attachment.js';
 
 const TEXT_READ_LIMIT = 200_000;
 

@@ -1,4 +1,4 @@
-import { AgentConfig } from '../types/core.js';
+import { AgentConfig } from '../../types/core.js';
 import { SessionStore } from './sessionStore.js';
 
 export function resolveSessionName(

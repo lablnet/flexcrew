@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { setQAHandler } from '@agentbuild/core/services/qa.js';
+import { setQAHandler } from '@agentbuild/core/services/agent/qa.js';
 import { QAState } from '../types/qa_state.js';
 import { AppMode } from '../types/mode.js';
 

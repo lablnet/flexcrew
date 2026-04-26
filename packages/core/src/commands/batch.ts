@@ -6,7 +6,7 @@ import {
   registerSubagent,
   markSubagentDone,
   markSubagentError,
-} from '../services/subagentRegistry.js';
+} from '../services/agent/subagentRegistry.js';
 
 const MAX_PARALLEL = 3;
 

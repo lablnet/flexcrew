@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import type { AgentConfig } from '@agentbuild/core/types/core.js';
 import type { CodingAgent } from '@agentbuild/core/agent/CodingAgent.js';
-import { ingestAttachmentPaths } from '@agentbuild/core/services/ingestAttachments.js';
+import { ingestAttachmentPaths } from '@agentbuild/core/services/attachment/ingestAttachments.js';
 import { getProjectStoreDir } from '@agentbuild/core/paths/agentbuildPaths.js';
 
 export function resolveAttachPaths(paths: string[], cwd: string): string[] {

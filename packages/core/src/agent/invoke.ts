@@ -1,5 +1,5 @@
 import { SystemMessage } from '@langchain/core/messages';
-import { isRunAborted } from '../services/interrupt.js';
+import { isRunAborted } from '../services/agent/interrupt.js';
 import { estimateTokens } from '../utils/tokens.js';
 import { AgentRuntime } from '../types/agent_runtime.js';
 import { graphConfig } from './graph/config.js';

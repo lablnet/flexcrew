@@ -8,7 +8,7 @@ import {
   getPermissionsPath,
   loadPermissionRules,
   savePermissionRules,
-} from '../../../src/services/permissionRules.js';
+} from '../../../src/services/agent/permissionRules.js';
 
 describe('evaluatePermission', () => {
   it('denies when deny pattern matches', () => {

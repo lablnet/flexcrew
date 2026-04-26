@@ -3,7 +3,7 @@
  */
 import { z } from 'zod';
 import { CoreTool } from '../base.js';
-import { applyTodoUpdates } from '../../services/taskTodoRegistry.js';
+import { applyTodoUpdates } from '../../services/agent/taskTodoRegistry.js';
 import { UPDATE_TODOS_TOOL_DESCRIPTION } from '../../prompts/tools/orchestration/updateTodos.js';
 
 const todoSchema = z.object({

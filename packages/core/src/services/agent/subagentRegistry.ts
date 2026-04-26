@@ -1,10 +1,10 @@
 /**
  * In-memory registry tracking spawned specialist subagents and their lifecycle.
  */
-import { AgentRole } from '../types/agent.js';
-import { SubagentEntry, SubagentPhase } from '../types/subagent.js';
+import { AgentRole } from '../../types/agent.js';
+import { SubagentEntry, SubagentPhase } from '../../types/subagent.js';
 
-export type { SubagentEntry, SubagentPhase } from '../types/subagent.js';
+export type { SubagentEntry, SubagentPhase } from '../../types/subagent.js';
 
 // Store all subagents
 const entries = new Map<string, SubagentEntry>();

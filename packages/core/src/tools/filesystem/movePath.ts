@@ -2,7 +2,7 @@ import { z } from 'zod';
 import * as fs from 'fs';
 import * as path from 'path';
 import { CoreTool } from '../base.js';
-import { requestApproval } from '../../services/approval.js';
+import { requestApproval } from '../../services/agent/approval.js';
 
 const movePathSchema = z.object({
   src: z.string().describe('Relative path of the source file/directory'),

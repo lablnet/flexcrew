@@ -1,10 +1,10 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
-import { setGlobalApprovalHandler } from '@agentbuild/core/services/approval.js';
+import { setGlobalApprovalHandler } from '@agentbuild/core/services/agent/approval.js';
 import {
   applyApprovalChoice,
   createApprovalSessionState,
   shouldAutoApprove,
-} from '@agentbuild/core/services/approvalChoice.js';
+} from '@agentbuild/core/services/agent/approvalChoice.js';
 import { AgentConfig, ApprovalChoice } from '@agentbuild/core/types/core.js';
 import { PendingApproval } from '../types/approval.js';
 

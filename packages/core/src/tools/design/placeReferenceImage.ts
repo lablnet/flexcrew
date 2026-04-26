@@ -2,8 +2,8 @@ import { z } from 'zod';
 import * as fs from 'fs';
 import * as path from 'path';
 import { CoreTool } from '../base.js';
-import { DesignCanvasStore } from '../../services/designCanvasStore.js';
-import { readAttachmentBase64 } from '../../services/attachmentStore.js';
+import { DesignCanvasStore } from '../../services/design/designCanvasStore.js';
+import { readAttachmentBase64 } from '../../services/attachment/attachmentStore.js';
 import { PLACE_REFERENCE_IMAGE_TOOL_DESCRIPTION } from '../../prompts/tools/design/placeReferenceImage.js';
 import type { DesignElement } from '../../types/design.js';
 

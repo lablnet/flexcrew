@@ -1,9 +1,9 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { BaseMessage } from '@langchain/core/messages';
-import { SessionMeta } from '../types/session.js';
+import { SessionMeta } from '../../types/session.js';
 import { deserializeMessages, serializeMessages } from './messageSerializer.js';
-import { getProjectStoreDir, getSessionsDir } from '../paths/agentbuildPaths.js';
+import { getProjectStoreDir, getSessionsDir } from '../../paths/agentbuildPaths.js';
 
 export class SessionStore {
   private root: string;

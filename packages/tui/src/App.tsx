@@ -17,7 +17,7 @@ import { AppMode } from '@agentbuild/client/types/mode.js';
 import { useQASession } from '@agentbuild/client/hooks/useQASession.js';
 import { useAgentTurn } from '@agentbuild/client/hooks/useAgentTurn.js';
 import { useUserInput } from './hooks/useUserInput.js';
-import { formatSubagentStatusLabel } from '@agentbuild/core/services/subagentRegistry.js';
+import { formatSubagentStatusLabel } from '@agentbuild/core/services/agent/subagentRegistry.js';
 
 function approvalTypeLabel(type: string): string {
   switch (type) {

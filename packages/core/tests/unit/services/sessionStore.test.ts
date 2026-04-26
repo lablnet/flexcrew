@@ -3,7 +3,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { HumanMessage, AIMessage } from '@langchain/core/messages';
-import { SessionStore } from '../../../src/services/sessionStore.js';
+import { SessionStore } from '../../../src/services/session/sessionStore.js';
 
 describe('SessionStore', () => {
   let tmpDir: string;

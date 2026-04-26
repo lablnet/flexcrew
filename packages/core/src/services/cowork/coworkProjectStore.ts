@@ -3,15 +3,15 @@
  */
 import * as fs from 'fs';
 import * as path from 'path';
-import { getProjectStoreDir } from '../paths/agentbuildPaths.js';
-import { CoworkProject } from '../types/cowork.js';
+import { getProjectStoreDir } from '../../paths/agentbuildPaths.js';
+import { CoworkProject } from '../../types/cowork.js';
 
-export type { CoworkProject } from '../types/cowork.js';
+export type { CoworkProject } from '../../types/cowork.js';
 export {
   coworkSessionName,
   isCoworkSessionName,
   projectIdFromCoworkSession,
-} from '../types/cowork.js';
+} from '../../types/cowork.js';
 
 function coworkRoot(projectRoot: string): string {
   return path.join(getProjectStoreDir(projectRoot), 'cowork');
@@ -96,8 +96,8 @@ export function deleteCoworkProject(projectRoot: string, projectId: string): boo
   return true;
 }
 
-export type { CoworkProjectSort } from '../utils/coworkProjects.js';
-export { sortCoworkProjects } from '../utils/coworkProjects.js';
+export type { CoworkProjectSort } from '../../utils/coworkProjects.js';
+export { sortCoworkProjects } from '../../utils/coworkProjects.js';
 
 export interface WorkspaceFileEntry {
   name: string;

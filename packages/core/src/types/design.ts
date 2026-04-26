@@ -41,6 +41,16 @@ export interface DesignElement {
   shadow?: string;
   padding?: number;
   zIndex?: number;
+  /** Layer visibility — hidden layers are not rendered. */
+  visible?: boolean;
+  /** Locked layers cannot be moved or edited on canvas. */
+  locked?: boolean;
+}
+
+export interface DesignCanvasPatch {
+  artboardId?: string;
+  elements?: DesignElement[];
+  removeElementIds?: string[];
 }
 
 export interface DesignArtboard {

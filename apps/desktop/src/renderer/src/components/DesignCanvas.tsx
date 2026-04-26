@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties } from 'react';
+import { useMemo, useState, useRef, useCallback, type CSSProperties } from 'react';
 import {
   ZoomIn,
   ZoomOut,
@@ -8,32 +8,29 @@ import {
   ChevronDown,
 } from 'lucide-react';
 import { cn } from '@lablnet/ui';
-import type { DesignArtboard, DesignDocument, DesignElement, DesignExportFormat } from '@agentbuild/core/types/design.js';
+import type { DesignArtboard, DesignCanvasPatch, DesignDocument, DesignElement, DesignExportFormat } from '@agentbuild/core/types/design.js';
+import { DesignLayersPanel } from './DesignLayersPanel.js';
+import { DesignInspector } from './DesignInspector.js';
 
 interface DesignCanvasProps {
   document: DesignDocument | null | undefined;
   processing?: boolean;
   onExport: (format: DesignExportFormat) => void;
+  onPatch: (patch: DesignCanvasPatch) => void;
 }
 
-function renderElement(el: DesignElement, scale: number) {
-  const base: CSSProperties = {
-    position: 'absolute',
-    left: el.x * scale,
-    top: el.y * scale,
-    width: el.width * scale,
-    height: el.height * scale,
-    opacity: el.opacity ?? 1,
-    transform: el.rotation ? `rotate(${el.rotation}deg)` : undefined,
-    zIndex: el.zIndex ?? 1,
-    boxShadow: el.shadow,
-    borderRadius: el.borderRadius ? el.borderRadius * scale : undefined,
-  };
+interface RenderElementProps {
+  el: DesignElement;
+  scale: number;
+  selected: boolean;
+  onSelect: (id: string) => void;
+  onDragStart: (id: string, clientX: number, clientY: number) => void;
+}
 
+function renderElementContent(el: DesignElement, scale: number, base: CSSProperties) {
   if (el.type === 'text') {
     return (
       <div
-        key={el.id}
         style={{
           ...base,
           color: el.color ?? '#f4f4f5',
@@ -59,7 +56,6 @@ function renderElement(el: DesignElement, scale: number) {
   if (el.type === 'ellipse') {
     return (
       <div
-        key={el.id}
         style={{
           ...base,
           borderRadius: '50%',
@@ -73,7 +69,6 @@ function renderElement(el: DesignElement, scale: number) {
   if (el.type === 'image' && el.imageSrc) {
     return (
       <img
-        key={el.id}
         src={el.imageSrc}
         alt={el.name ?? 'image'}
         style={{
@@ -81,6 +76,7 @@ function renderElement(el: DesignElement, scale: number) {
           objectFit: 'cover',
           borderRadius: (el.borderRadius ?? 8) * scale,
         }}
+        draggable={false}
         onError={(e) => {
           (e.target as HTMLImageElement).style.display = 'none';
         }}
@@ -95,7 +91,6 @@ function renderElement(el: DesignElement, scale: number) {
 
   return (
     <div
-      key={el.id}
       style={{
         ...base,
         background: el.fill ?? (isButton ? '#6366f1' : isCard ? '#1a1a1f' : isNavbar ? '#141416' : isInput ? '#1e1e24' : '#27272a'),
@@ -121,11 +116,85 @@ function renderElement(el: DesignElement, scale: number) {
   );
 }
 
-function ArtboardView({ artboard, scale }: { artboard: DesignArtboard; scale: number }) {
+function CanvasElement({ el, scale, selected, onSelect, onDragStart }: RenderElementProps) {
+  if (el.visible === false) return null;
+
+  const base: CSSProperties = {
+    position: 'absolute',
+    left: el.x * scale,
+    top: el.y * scale,
+    width: el.width * scale,
+    height: el.height * scale,
+    opacity: el.opacity ?? 1,
+    transform: el.rotation ? `rotate(${el.rotation}deg)` : undefined,
+    zIndex: el.zIndex ?? 1,
+    boxShadow: el.shadow,
+    borderRadius: el.borderRadius ? el.borderRadius * scale : undefined,
+  };
+
+  const locked = el.locked === true;
+
+  return (
+    <div
+      className={cn(
+        'absolute',
+        !locked && 'cursor-move',
+        selected && 'ring-2 ring-[#6366f1] ring-offset-1 ring-offset-transparent rounded-sm',
+      )}
+      style={{
+        left: el.x * scale,
+        top: el.y * scale,
+        width: el.width * scale,
+        height: el.height * scale,
+        zIndex: (el.zIndex ?? 1) + (selected ? 1000 : 0),
+      }}
+      onPointerDown={(e) => {
+        e.stopPropagation();
+        onSelect(el.id);
+        if (!locked) onDragStart(el.id, e.clientX, e.clientY);
+      }}
+    >
+      {renderElementContent(el, scale, { ...base, position: 'relative', left: 0, top: 0 })}
+    </div>
+  );
+}
+
+function ArtboardView({
+  artboard,
+  scale,
+  selectedId,
+  onSelect,
+  onDragElement,
+}: {
+  artboard: DesignArtboard;
+  scale: number;
+  selectedId: string | null;
+  onSelect: (id: string | null) => void;
+  onDragElement: (id: string, dx: number, dy: number) => void;
+}) {
+  const dragRef = useRef<{ id: string; startX: number; startY: number } | null>(null);
+
   const sorted = useMemo(
     () => [...artboard.elements].sort((a, b) => (a.zIndex ?? 0) - (b.zIndex ?? 0)),
     [artboard.elements],
   );
+
+  const handlePointerMove = useCallback(
+    (e: React.PointerEvent) => {
+      if (!dragRef.current) return;
+      const dx = (e.clientX - dragRef.current.startX) / scale;
+      const dy = (e.clientY - dragRef.current.startY) / scale;
+      if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
+        onDragElement(dragRef.current.id, dx, dy);
+        dragRef.current = { ...dragRef.current, startX: e.clientX, startY: e.clientY };
+      }
+    },
+    [scale, onDragElement],
+  );
+
+  const handlePointerUp = useCallback(() => {
+    dragRef.current = null;
+  }, []);
 
   return (
     <div
@@ -135,8 +204,23 @@ function ArtboardView({ artboard, scale }: { artboard: DesignArtboard; scale: nu
         height: artboard.height * scale,
         background: artboard.background,
       }}
+      onPointerDown={() => onSelect(null)}
+      onPointerMove={handlePointerMove}
+      onPointerUp={handlePointerUp}
+      onPointerLeave={handlePointerUp}
     >
-      {sorted.map((el) => renderElement(el, scale))}
+      {sorted.map((el) => (
+        <CanvasElement
+          key={el.id}
+          el={el}
+          scale={scale}
+          selected={el.id === selectedId}
+          onSelect={onSelect}
+          onDragStart={(id, clientX, clientY) => {
+            dragRef.current = { id, startX: clientX, startY: clientY };
+          }}
+        />
+      ))}
       {sorted.length === 0 && (
         <div className="absolute inset-0 flex flex-col items-center justify-center text-muted-foreground/40 gap-2 pointer-events-none">
           <Sparkles className="h-8 w-8" />
@@ -147,20 +231,42 @@ function ArtboardView({ artboard, scale }: { artboard: DesignArtboard; scale: nu
   );
 }
 
-export function DesignCanvas({ document, processing, onExport }: DesignCanvasProps) {
+export function DesignCanvas({ document, processing, onExport, onPatch }: DesignCanvasProps) {
   const [activeArtboardIndex, setActiveArtboardIndex] = useState(0);
   const [scale, setScale] = useState(0.55);
   const [exportOpen, setExportOpen] = useState(false);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [layersPanelOpen, setLayersPanelOpen] = useState(true);
 
   const artboards = document?.artboards ?? [];
   const activeArtboard = artboards[activeArtboardIndex] ?? artboards[0];
+  const selectedElement = activeArtboard?.elements.find((e) => e.id === selectedId) ?? null;
 
   const zoomIn = () => setScale((s) => Math.min(1.2, s + 0.1));
   const zoomOut = () => setScale((s) => Math.max(0.25, s - 0.1));
 
+  const handleDragElement = useCallback(
+    (id: string, dx: number, dy: number) => {
+      if (!activeArtboard) return;
+      const el = activeArtboard.elements.find((e) => e.id === id);
+      if (!el || el.locked) return;
+      onPatch({
+        artboardId: activeArtboard.id,
+        elements: [{ ...el, x: Math.round(el.x + dx), y: Math.round(el.y + dy) }],
+      });
+    },
+    [activeArtboard, onPatch],
+  );
+
+  const handlePatch = useCallback(
+    (patch: DesignCanvasPatch) => {
+      onPatch(patch);
+    },
+    [onPatch],
+  );
+
   return (
     <div className="flex flex-col h-full min-h-0 bg-[#0a0a0c]">
-      {/* Toolbar */}
       <div className="shrink-0 flex items-center justify-between gap-3 px-4 py-2.5 border-b border-white/[0.06] bg-[#0f0f12]/80 backdrop-blur-sm">
         <div className="flex items-center gap-2 min-w-0">
           <div className="flex items-center gap-1.5 text-[#818cf8]">
@@ -175,7 +281,10 @@ export function DesignCanvas({ document, processing, onExport }: DesignCanvasPro
                 <button
                   key={ab.id}
                   type="button"
-                  onClick={() => setActiveArtboardIndex(i)}
+                  onClick={() => {
+                    setActiveArtboardIndex(i);
+                    setSelectedId(null);
+                  }}
                   className={cn(
                     'px-2.5 py-1 rounded-lg text-[10px] font-medium border-0 cursor-pointer transition',
                     i === activeArtboardIndex
@@ -251,24 +360,49 @@ export function DesignCanvas({ document, processing, onExport }: DesignCanvasPro
         </div>
       </div>
 
-      {/* Canvas workspace */}
-      <div
-        className="flex-1 overflow-auto min-h-0"
-        style={{
-          backgroundImage: 'radial-gradient(circle, rgba(255,255,255,0.04) 1px, transparent 1px)',
-          backgroundSize: '20px 20px',
-        }}
-      >
-        <div className="flex items-center justify-center min-h-full p-8">
-          {activeArtboard ? (
-            <ArtboardView artboard={activeArtboard} scale={scale} />
-          ) : (
-            <div className="flex flex-col items-center gap-3 text-muted-foreground/50">
-              <Sparkles className="h-10 w-10 text-[#6366f1]/40" />
-              <p className="text-sm">Your canvas is ready</p>
-            </div>
-          )}
+      <div className="flex flex-1 min-h-0">
+        {activeArtboard && (
+          <DesignLayersPanel
+            elements={activeArtboard.elements}
+            artboardId={activeArtboard.id}
+            selectedId={selectedId}
+            collapsed={!layersPanelOpen}
+            onToggleCollapse={() => setLayersPanelOpen((o) => !o)}
+            onSelect={setSelectedId}
+            onPatch={handlePatch}
+          />
+        )}
+
+        <div
+          className="flex-1 overflow-auto min-h-0 min-w-0"
+          style={{
+            backgroundImage: 'radial-gradient(circle, rgba(255,255,255,0.04) 1px, transparent 1px)',
+            backgroundSize: '20px 20px',
+          }}
+        >
+          <div className="flex items-center justify-center min-h-full p-8">
+            {activeArtboard ? (
+              <ArtboardView
+                artboard={activeArtboard}
+                scale={scale}
+                selectedId={selectedId}
+                onSelect={setSelectedId}
+                onDragElement={handleDragElement}
+              />
+            ) : (
+              <div className="flex flex-col items-center gap-3 text-muted-foreground/50">
+                <Sparkles className="h-10 w-10 text-[#6366f1]/40" />
+                <p className="text-sm">Your canvas is ready</p>
+              </div>
+            )}
+          </div>
         </div>
+
+        <DesignInspector
+          element={selectedElement}
+          artboardId={activeArtboard?.id ?? ''}
+          onPatch={handlePatch}
+        />
       </div>
     </div>
   );

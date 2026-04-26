@@ -32,6 +32,14 @@ export interface AgentApi {
   getState: () => Promise<DesktopAgentState | null>;
   listCommands: () => Promise<SlashCommandInfo[]>;
   setMode: (mode: 'build' | 'chat' | 'cowork' | 'design') => Promise<DesktopAgentState>;
+  getDesignDocument: () => Promise<import('@agentbuild/core/types/design.js').DesignDocument | null>;
+  exportDesign: (format: 'fig' | 'xd' | 'svg') => Promise<string | null>;
+  patchDesignCanvas: (
+    patch: import('@agentbuild/core/types/design.js').DesignCanvasPatch,
+  ) => Promise<import('@agentbuild/core/types/design.js').DesignDocument | null>;
+  onCanvasUpdated: (
+    cb: (data: { designDocument: import('@agentbuild/core/types/design.js').DesignDocument | null }) => void,
+  ) => () => void;
   addConnectedFolders: (folders: string[]) => Promise<DesktopAgentState>;
   selectCoworkProject: (id: string) => Promise<DesktopAgentState>;
   createCoworkProject: (

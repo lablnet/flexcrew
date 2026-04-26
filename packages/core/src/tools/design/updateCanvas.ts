@@ -7,7 +7,7 @@ import type { DesignElement } from '../../types/design.js';
 const elementSchema = z.object({
   id: z.string().describe('Unique element id (reuse to update existing)'),
   type: z.enum([
-    'rectangle', 'ellipse', 'text', 'image', 'button', 'card', 'navbar', 'input', 'icon', 'line', 'divider',
+    'frame', 'group', 'rectangle', 'ellipse', 'text', 'image', 'button', 'card', 'navbar', 'input', 'icon', 'line', 'divider',
   ]),
   name: z.string().optional(),
   x: z.number(),
@@ -30,6 +30,8 @@ const elementSchema = z.object({
   shadow: z.string().optional(),
   padding: z.number().optional(),
   zIndex: z.number().optional(),
+  parentId: z.string().optional().describe('Parent frame/group id — positions element relative to parent top-left'),
+  clipContent: z.boolean().optional().describe('Frame only: clip children to frame bounds (default true)'),
   visible: z.boolean().optional(),
   locked: z.boolean().optional(),
 });

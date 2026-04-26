@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useRef, useCallback, type CSSProperties } from 'react';
+import React, { useMemo, useState, useCallback, type CSSProperties } from 'react';
 import {
   ZoomIn,
   ZoomOut,
@@ -19,12 +19,21 @@ interface DesignCanvasProps {
   onPatch: (patch: DesignCanvasPatch) => void;
 }
 
+interface DragState {
+  id: string;
+  startClientX: number;
+  startClientY: number;
+  dx: number;
+  dy: number;
+}
+
 interface RenderElementProps {
   el: DesignElement;
   scale: number;
   selected: boolean;
+  dragOffset?: { dx: number; dy: number };
   onSelect: (id: string) => void;
-  onDragStart: (id: string, clientX: number, clientY: number) => void;
+  onDragStart: (id: string, e: React.PointerEvent) => void;
   children?: React.ReactNode;
 }
 
@@ -141,13 +150,17 @@ function renderElementContent(el: DesignElement, scale: number, base: CSSPropert
   );
 }
 
-function CanvasElement({ el, scale, selected, onSelect, onDragStart, children }: RenderElementProps) {
+function CanvasElement({ el, scale, selected, dragOffset, onSelect, onDragStart, children }: RenderElementProps) {
   if (el.visible === false) return null;
 
+  const locked = el.locked === true;
+  const ox = (dragOffset?.dx ?? 0) * scale;
+  const oy = (dragOffset?.dy ?? 0) * scale;
+
   const base: CSSProperties = {
-    position: 'absolute',
-    left: el.x * scale,
-    top: el.y * scale,
+    position: 'relative',
+    left: 0,
+    top: 0,
     width: el.width * scale,
     height: el.height * scale,
     opacity: el.opacity ?? 1,
@@ -157,14 +170,12 @@ function CanvasElement({ el, scale, selected, onSelect, onDragStart, children }:
     borderRadius: el.borderRadius ? el.borderRadius * scale : undefined,
   };
 
-  const locked = el.locked === true;
-
   return (
     <div
       className={cn('absolute', !locked && 'cursor-move')}
       style={{
-        left: el.x * scale,
-        top: el.y * scale,
+        left: el.x * scale + ox,
+        top: el.y * scale + oy,
         width: el.width * scale,
         height: el.height * scale,
         zIndex: el.zIndex ?? 1,
@@ -174,10 +185,13 @@ function CanvasElement({ el, scale, selected, onSelect, onDragStart, children }:
       onPointerDown={(e) => {
         e.stopPropagation();
         onSelect(el.id);
-        if (!locked) onDragStart(el.id, e.clientX, e.clientY);
+        if (!locked) {
+          e.currentTarget.setPointerCapture(e.pointerId);
+          onDragStart(el.id, e);
+        }
       }}
     >
-      {renderElementContent(el, scale, { ...base, position: 'relative', left: 0, top: 0 }, children)}
+      {renderElementContent(el, scale, base, children)}
     </div>
   );
 }
@@ -195,12 +209,33 @@ function ArtboardView({
   onSelect: (id: string | null) => void;
   onDragElement: (id: string, dx: number, dy: number) => void;
 }) {
-  const dragRef = useRef<{ id: string; startX: number; startY: number } | null>(null);
+  const [drag, setDrag] = React.useState<DragState | null>(null);
 
   const sorted = useMemo(
     () => [...artboard.elements].sort((a, b) => (a.zIndex ?? 0) - (b.zIndex ?? 0)),
     [artboard.elements],
   );
+
+  const handleDragStart = useCallback((id: string, e: React.PointerEvent) => {
+    setDrag({ id, startClientX: e.clientX, startClientY: e.clientY, dx: 0, dy: 0 });
+  }, []);
+
+  const handlePointerMove = useCallback(
+    (e: React.PointerEvent) => {
+      if (!drag) return;
+      const dx = (e.clientX - drag.startClientX) / scale;
+      const dy = (e.clientY - drag.startClientY) / scale;
+      setDrag((d) => d ? { ...d, dx, dy } : null);
+    },
+    [drag, scale],
+  );
+
+  const handlePointerUp = useCallback(() => {
+    if (drag && (Math.abs(drag.dx) > 0.5 || Math.abs(drag.dy) > 0.5)) {
+      onDragElement(drag.id, drag.dx, drag.dy);
+    }
+    setDrag(null);
+  }, [drag, onDragElement]);
 
   const renderElement = useCallback(
     (el: DesignElement, allElements: DesignElement[]): React.ReactNode => {
@@ -209,40 +244,23 @@ function ArtboardView({
             .filter((c) => c.parentId === el.id)
             .sort((a, b) => (a.zIndex ?? 0) - (b.zIndex ?? 0))
         : [];
+      const isDragging = drag?.id === el.id;
       return (
         <CanvasElement
           key={el.id}
           el={el}
           scale={scale}
           selected={el.id === selectedId}
+          dragOffset={isDragging ? { dx: drag.dx, dy: drag.dy } : undefined}
           onSelect={onSelect}
-          onDragStart={(id, clientX, clientY) => {
-            dragRef.current = { id, startX: clientX, startY: clientY };
-          }}
+          onDragStart={handleDragStart}
         >
           {childEls.map((child) => renderElement(child, allElements))}
         </CanvasElement>
       );
     },
-    [scale, selectedId, onSelect],
+    [scale, selectedId, drag, onSelect, handleDragStart],
   );
-
-  const handlePointerMove = useCallback(
-    (e: React.PointerEvent) => {
-      if (!dragRef.current) return;
-      const dx = (e.clientX - dragRef.current.startX) / scale;
-      const dy = (e.clientY - dragRef.current.startY) / scale;
-      if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
-        onDragElement(dragRef.current.id, dx, dy);
-        dragRef.current = { ...dragRef.current, startX: e.clientX, startY: e.clientY };
-      }
-    },
-    [scale, onDragElement],
-  );
-
-  const handlePointerUp = useCallback(() => {
-    dragRef.current = null;
-  }, []);
 
   return (
     <div
@@ -251,8 +269,10 @@ function ArtboardView({
         width: artboard.width * scale,
         height: artboard.height * scale,
         background: artboard.background,
+        userSelect: drag ? 'none' : undefined,
+        cursor: drag ? 'grabbing' : undefined,
       }}
-      onPointerDown={() => onSelect(null)}
+      onPointerDown={(e) => { if (e.target === e.currentTarget) onSelect(null); }}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
       onPointerLeave={handlePointerUp}

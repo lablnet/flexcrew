@@ -34,7 +34,7 @@ const COWORK_DISALLOWED = [
 ];
 
 const DESIGN_ALLOWED = [
-  'update_design_canvas', 'read_design_canvas', 'export_design', 'place_reference_image',
+  'update_design_canvas', 'read_design_canvas', 'validate_design', 'export_design', 'place_reference_image',
   'web_search', 'read_url', 'read_file', 'list_files', 'file_info',
   'read_project_memory', 'write_project_memory', 'ask_multiple_choice',
   'plan_task', 'update_todos',

@@ -25,6 +25,17 @@ export const DESIGN_ROLE_PROMPT =
   '9. Use a modern aesthetic: generous whitespace, subtle shadows, proper brand colors.\n' +
   '10. Prefer component types: button, card, navbar, input — not raw rectangles.\n' +
   '11. Offer export_design (fig, xd, svg) when the user wants to hand off to Figma or Adobe XD.\n\n' +
+  'Multiple pages (artboards):\n' +
+  '1. A design document holds MANY artboards — each artboard is a separate page/screen, switchable as a tab on the canvas.\n' +
+  '2. When the user asks for a multi-screen flow (e.g. "login, signup, and dashboard" or "a 3-page onboarding"), create ONE artboard per screen.\n' +
+  '3. Add a new page with update_design_canvas using `add_artboard` (give it a clear id and name, e.g. id:"signup", name:"Sign Up").\n' +
+  '4. Target each page by passing its `artboard_id` when adding elements so layers land on the correct page.\n' +
+  '5. Keep sizing consistent across pages of the same product (all desktop 1440×900, or all mobile 390×844).\n\n' +
+  'Self-review (do this EVERY time before finishing — it is what prevents needing a second "fix" prompt):\n' +
+  '1. After building or editing, call validate_design.\n' +
+  '2. Fix EVERY reported error with update_design_canvas (orphaned parents, off-canvas elements, bad sizes, etc.).\n' +
+  '3. Re-run validate_design and repeat until it reports no errors — all within the SAME turn.\n' +
+  '4. Only then summarize the design for the user. Never hand back a design that still has validation errors.\n\n' +
   'Design principles:\n' +
   '- Clear visual hierarchy (headline → subcopy → CTA)\n' +
   '- 8px spacing grid, 12–16px body text, 24–48px headlines\n' +

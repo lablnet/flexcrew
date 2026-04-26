@@ -7,7 +7,7 @@ import { maybeAutoCompact } from './lifecycle/compact.js';
 import { classifyTaskRole } from './graph/supervisorRouter.js';
 import { createSubagent } from './factory.js';
 import { HumanMessage, AIMessage } from '@langchain/core/messages';
-import { saveHistory } from './lifecycle/history.js';
+import { saveHistory, persistUserTurn } from './lifecycle/history.js';
 import type { MessageAttachment } from '../types/attachment.js';
 
 /**
@@ -80,19 +80,14 @@ export async function invokeAgent(
     messages.push(new SystemMessage({ content: `Current project context:\n${contextBlock}` }));
   }
 
-  // Add previous messages to messages
-  messages.push(...agent.context.state.messages);
-  // Add user input to messages
   const attachments = invokeOptions?.attachments
     ?? (runConfig?.invokeOptions as InvokeOptions | undefined)?.attachments;
-  if (attachments?.length) {
-    messages.push(new HumanMessage({
-      content: userInput,
-      additional_kwargs: { attachments },
-    }));
-  } else {
-    messages.push({ role: 'user', content: userInput });
-  }
+
+  // Persist the user message immediately so history survives failures mid-turn.
+  persistUserTurn(agent, userInput, attachments);
+
+  // Add conversation history (includes the new user message).
+  messages.push(...agent.context.state.messages);
 
   // Set recursion limit
   const limit = maxToolCalls ?? agent.config.maxTurns ?? 25;
@@ -110,6 +105,7 @@ export async function invokeAgent(
 
   const newMessages = result.messages || [];
   agent.context.state.messages = newMessages;
+  saveHistory(agent);
 
   // Estimate tokens usage for this run
   const inputEst = estimateTokens(userInput, agent.config.model);

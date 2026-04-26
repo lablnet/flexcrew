@@ -1,4 +1,6 @@
+import { HumanMessage } from '@langchain/core/messages';
 import { AgentRuntime } from '../../types/agent_runtime.js';
+import type { MessageAttachment } from '../../types/attachment.js';
 
 /**
  * Save history.
@@ -11,6 +13,25 @@ import { AgentRuntime } from '../../types/agent_runtime.js';
 export function saveHistory(agent: AgentRuntime): void {
   if (!agent.config.persistHistory) return;
   agent.sessionStore.save(agent.sessionName, agent.context.state.messages);
+}
+
+/**
+ * Append the user's message and persist immediately (before the agent runs).
+ * Ensures conversation history survives crashes, interrupts, and errors.
+ */
+export function persistUserTurn(
+  agent: AgentRuntime,
+  userInput: string,
+  attachments?: MessageAttachment[]
+): void {
+  if (!agent.config.persistHistory) return;
+
+  const userMessage = attachments?.length
+    ? new HumanMessage({ content: userInput, additional_kwargs: { attachments } })
+    : new HumanMessage(userInput);
+
+  agent.context.state.messages.push(userMessage);
+  saveHistory(agent);
 }
 
 /**

@@ -1,10 +1,19 @@
 /**
  * Per-schedule execution history (multiple runs per task).
+ * Primary storage: SQLite (agentbuild.db). Falls back to schedule-runs/*.json.
  */
 import * as fs from 'fs';
 import * as path from 'path';
 import { getProjectStoreDir } from '../../paths/agentbuildPaths.js';
 import type { ScheduleRun } from '../../types/schedule.js';
+import { getProjectDatabase } from '../session/projectDatabase.js';
+import { ensureProjectDataMigrated } from '../session/sessionMigrator.js';
+import {
+  appendScheduleRunSqlite,
+  findScheduleRunSqlite,
+  listScheduleRunsSqlite,
+  updateScheduleRunRecordSqlite,
+} from './scheduleSqlite.js';
 
 export type { ScheduleRun } from '../../types/schedule.js';
 
@@ -19,7 +28,7 @@ function runsPath(projectRoot: string, scheduleId: string): string {
   return path.join(runsDir(projectRoot), `${safe}.json`);
 }
 
-export function listScheduleRuns(projectRoot: string, scheduleId: string): ScheduleRun[] {
+function listScheduleRunsLegacy(projectRoot: string, scheduleId: string): ScheduleRun[] {
   const file = runsPath(projectRoot, scheduleId);
   if (!fs.existsSync(file)) return [];
   try {
@@ -30,10 +39,25 @@ export function listScheduleRuns(projectRoot: string, scheduleId: string): Sched
   }
 }
 
+function writeRunsLegacy(projectRoot: string, scheduleId: string, runs: ScheduleRun[]): void {
+  fs.writeFileSync(runsPath(projectRoot, scheduleId), JSON.stringify(runs, null, 2) + '\n', 'utf-8');
+}
+
+export function listScheduleRuns(projectRoot: string, scheduleId: string): ScheduleRun[] {
+  ensureProjectDataMigrated(projectRoot);
+  const db = getProjectDatabase(projectRoot);
+  if (db) return listScheduleRunsSqlite(db, scheduleId);
+  return listScheduleRunsLegacy(projectRoot, scheduleId);
+}
+
 export function appendScheduleRun(projectRoot: string, run: ScheduleRun): ScheduleRun {
-  const all = listScheduleRuns(projectRoot, run.scheduleId);
+  ensureProjectDataMigrated(projectRoot);
+  const db = getProjectDatabase(projectRoot);
+  if (db) return appendScheduleRunSqlite(db, run);
+
+  const all = listScheduleRunsLegacy(projectRoot, run.scheduleId);
   all.unshift(run);
-  fs.writeFileSync(runsPath(projectRoot, run.scheduleId), JSON.stringify(all, null, 2) + '\n', 'utf-8');
+  writeRunsLegacy(projectRoot, run.scheduleId, all);
   return run;
 }
 
@@ -43,12 +67,16 @@ export function updateScheduleRunRecord(
   runId: string,
   patch: Partial<ScheduleRun>
 ): ScheduleRun | null {
-  const all = listScheduleRuns(projectRoot, scheduleId);
+  ensureProjectDataMigrated(projectRoot);
+  const db = getProjectDatabase(projectRoot);
+  if (db) return updateScheduleRunRecordSqlite(db, scheduleId, runId, patch);
+
+  const all = listScheduleRunsLegacy(projectRoot, scheduleId);
   const idx = all.findIndex((r) => r.id === runId);
   if (idx < 0) return null;
   const updated: ScheduleRun = { ...all[idx]!, ...patch };
   all[idx] = updated;
-  fs.writeFileSync(runsPath(projectRoot, scheduleId), JSON.stringify(all, null, 2) + '\n', 'utf-8');
+  writeRunsLegacy(projectRoot, scheduleId, all);
   return updated;
 }
 
@@ -57,5 +85,8 @@ export function findScheduleRun(
   scheduleId: string,
   runId: string
 ): ScheduleRun | null {
-  return listScheduleRuns(projectRoot, scheduleId).find((r) => r.id === runId) ?? null;
+  ensureProjectDataMigrated(projectRoot);
+  const db = getProjectDatabase(projectRoot);
+  if (db) return findScheduleRunSqlite(db, scheduleId, runId);
+  return listScheduleRunsLegacy(projectRoot, scheduleId).find((r) => r.id === runId) ?? null;
 }

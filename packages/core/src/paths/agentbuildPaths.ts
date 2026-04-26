@@ -102,6 +102,11 @@ export function getSessionsDir(projectRoot: string): string {
   return dir;
 }
 
+/** Per-project SQLite database: ~/.agentbuild/projects/<slug>/agentbuild.db */
+export function getAgentbuildDbPath(projectRoot: string): string {
+  return path.join(getProjectStoreDir(projectRoot), 'agentbuild.db');
+}
+
 /** Design canvas documents per session (same store root as sessions). */
 export function getDesignsDir(sessionStoreRoot: string): string {
   const dir = path.join(getProjectStoreDir(sessionStoreRoot), 'designs');

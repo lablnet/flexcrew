@@ -8,6 +8,12 @@ export default defineConfig({
         exclude: ['@agentbuild/core', '@agentbuild/client'],
       }),
     ],
+    build: {
+      rollupOptions: {
+        // Native module — must not be bundled (bindings uses CJS __filename).
+        external: ['better-sqlite3'],
+      },
+    },
   },
   preload: {
     plugins: [externalizeDepsPlugin()],

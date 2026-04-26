@@ -1,5 +1,6 @@
 import { AgentConfig } from '@agentbuild/core/types/core.js';
 import { bootstrapAgent } from '@agentbuild/core/services/bootstrap/agentBootstrap.js';
+import { attachFilesToAgent } from './attach.js';
 
 import { OutputFormat } from './types/output.js';
 
@@ -8,9 +9,11 @@ export type { OutputFormat } from './types/output.js';
 export async function runPrint(
   config: AgentConfig,
   query: string,
-  format: OutputFormat = 'text'
+  format: OutputFormat = 'text',
+  attachPaths: string[] = [],
 ): Promise<void> {
   const { agent, mcpHost } = await bootstrapAgent(config);
+  attachFilesToAgent(agent, config, attachPaths);
 
   try {
     await agent.invoke(query, undefined, 25);

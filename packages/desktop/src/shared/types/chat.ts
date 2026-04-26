@@ -2,6 +2,14 @@ export type ChatMessageRole = 'user' | 'assistant' | 'system' | 'tool' | 'activi
 
 export type ChatMessageKind = 'text' | 'markdown' | 'diff' | 'output';
 
+export type {
+  MessageAttachment,
+  MessageAttachmentKind,
+  StagedAttachmentInput,
+} from '@agentbuild/core/types/attachment.js';
+
+import type { MessageAttachment } from '@agentbuild/core/types/attachment.js';
+
 export interface ChatMessage {
   id: string;
   role: ChatMessageRole;
@@ -9,6 +17,7 @@ export interface ChatMessage {
   timestamp: string;
   kind?: ChatMessageKind;
   meta?: string;
+  attachments?: MessageAttachment[];
 }
 
 export interface DeliverableFile {

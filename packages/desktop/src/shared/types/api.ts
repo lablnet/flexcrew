@@ -3,7 +3,7 @@ import type { PermissionMode } from '@agentbuild/core/types/agent.js';
 import type { CoworkProject } from '@agentbuild/core/types/cowork.js';
 import type { Question } from '@agentbuild/core/types/qa.js';
 import type { SessionMeta } from '@agentbuild/core/types/session.js';
-import type { ChatMessage } from './chat.js';
+import type { ChatMessage, MessageAttachment, StagedAttachmentInput } from './chat.js';
 import type { ScheduleRun } from '@agentbuild/core/types/schedule.js';
 import type { DesktopAgentState } from './agent.js';
 import type { SlashCommandInfo } from './commands.js';
@@ -16,7 +16,15 @@ export interface AgentApi {
   listSessions: () => Promise<SessionMeta[]>;
   switchSession: (name: string) => Promise<DesktopAgentState>;
   newSession: (mode?: import('@agentbuild/core/types/agent.js').AgentMode) => Promise<DesktopAgentState>;
-  sendMessage: (text: string) => Promise<DesktopAgentState | null>;
+  sendMessage: (
+    text: string,
+    attachmentInputs?: StagedAttachmentInput[],
+    existingAttachments?: MessageAttachment[],
+  ) => Promise<DesktopAgentState | null>;
+  pickAttachmentFiles: (sessionName: string) => Promise<MessageAttachment[]>;
+  pickAttachmentDirectory: (sessionName: string) => Promise<MessageAttachment | null>;
+  stageAttachmentBlobs: (sessionName: string, blobs: StagedAttachmentInput[]) => Promise<MessageAttachment[]>;
+  readAttachmentPreview: (storedPath: string) => Promise<{ dataUrl?: string; text?: string; isImage: boolean }>;
   interrupt: () => Promise<DesktopAgentState | null>;
   approve: (id: string, choice: ApprovalChoice) => void;
   submitQA: (id: string, answers: Record<string, string>) => void;

@@ -8,6 +8,7 @@ import { classifyTaskRole } from './graph/supervisorRouter.js';
 import { createSubagent } from './factory.js';
 import { HumanMessage, AIMessage } from '@langchain/core/messages';
 import { saveHistory } from './lifecycle/history.js';
+import type { MessageAttachment } from '../types/attachment.js';
 
 /**
  * Invoke the agent with the given input.
@@ -22,12 +23,17 @@ import { saveHistory } from './lifecycle/history.js';
  * @author Muhammad Umer Farooq<umer@lablnet.com> 
  * @returns Invocation result
  */
+export interface InvokeOptions {
+  attachments?: MessageAttachment[];
+}
+
 export async function invokeAgent(
   agent: AgentRuntime,
   userInput: string,
   attachedContext?: string,
   maxToolCalls?: number,
-  runConfig?: any
+  runConfig?: any,
+  invokeOptions?: InvokeOptions,
 ): Promise<any> {
   // Check if budget is over limit
   if (agent.config.maxBudgetUsd && agent.budget.isOverBudget(agent.config.maxBudgetUsd)) {
@@ -77,7 +83,16 @@ export async function invokeAgent(
   // Add previous messages to messages
   messages.push(...agent.context.state.messages);
   // Add user input to messages
-  messages.push({ role: 'user', content: userInput });
+  const attachments = invokeOptions?.attachments
+    ?? (runConfig?.invokeOptions as InvokeOptions | undefined)?.attachments;
+  if (attachments?.length) {
+    messages.push(new HumanMessage({
+      content: userInput,
+      additional_kwargs: { attachments },
+    }));
+  } else {
+    messages.push({ role: 'user', content: userInput });
+  }
 
   // Set recursion limit
   const limit = maxToolCalls ?? agent.config.maxTurns ?? 25;

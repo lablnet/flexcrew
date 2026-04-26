@@ -32,6 +32,9 @@ import {
   shouldShowToolOutput,
 } from '@agentbuild/core/utils/toolResult.js';
 import type { ChatMessage, DesktopAgentState, DeliverableFile, SlashCommandInfo } from '../shared/types.js';
+import type { MessageAttachment, StagedAttachmentInput } from '@agentbuild/core/types/attachment.js';
+import { stageAttachments } from '@agentbuild/core/services/attachmentStore.js';
+import { ingestAttachmentsForAgent } from '@agentbuild/core/services/ingestAttachments.js';
 import { buildCommandContext } from './commandBridge.js';
 import {
   listWorkspaceFiles,
@@ -303,12 +306,15 @@ function messagesFromAgent(agent: AgentInstance): ChatMessage[] {
     const m = rawMessages[msgIndex];
     const type = m.getType();
     if (type === 'human') {
+      const attachments = (m as { additional_kwargs?: { attachments?: MessageAttachment[] } })
+        .additional_kwargs?.attachments;
       out.push({
         id: `hist-${index++}`,
         role: 'user',
         content: String(m.content).trim(),
         kind: 'text',
         timestamp: new Date().toISOString(),
+        attachments,
       });
     } else if (type === 'tool') {
       const toolName = normalizeToolName((m as { name?: string }).name);
@@ -1493,10 +1499,24 @@ export function listSlashCommands(): SlashCommandInfo[] {
   }));
 }
 
-export async function sendMessage(text: string): Promise<boolean> {
+function resolveMessageAttachments(
+  staged?: StagedAttachmentInput[],
+  existing?: MessageAttachment[],
+): MessageAttachment[] {
+  if (existing?.length) return existing;
+  if (!staged?.length || !config) return [];
+  return stageAttachments(sessionStoreRoot(), config.sessionName || 'default', staged);
+}
+
+export async function sendMessage(
+  text: string,
+  attachmentInputs?: StagedAttachmentInput[],
+  existingAttachments?: MessageAttachment[],
+): Promise<boolean> {
   if (!boot || !config || processing) return false;
   const trimmed = text.trim();
-  if (!trimmed) return false;
+  const savedAttachments = resolveMessageAttachments(attachmentInputs, existingAttachments);
+  if (!trimmed && savedAttachments.length === 0) return false;
 
   const mode = config.agentMode ?? 'build';
   if (!hasWorkspaceFolder(mode)) {
@@ -1511,9 +1531,10 @@ export async function sendMessage(text: string): Promise<boolean> {
   appendLiveMessage({
     id: msgId(),
     role: 'user',
-    content: trimmed,
+    content: trimmed || '(attachments only)',
     kind: 'text',
     timestamp: new Date().toISOString(),
+    attachments: savedAttachments.length > 0 ? savedAttachments : undefined,
   });
 
   const startTime = Date.now();
@@ -1544,6 +1565,11 @@ export async function sendMessage(text: string): Promise<boolean> {
 
   const agent = boot.agent;
   const signal = createRunSignal();
+  let attachedContext: string | undefined;
+
+  if (savedAttachments.length > 0) {
+    attachedContext = ingestAttachmentsForAgent(agent, savedAttachments);
+  }
 
   try {
     let streamedText = '';
@@ -1623,7 +1649,11 @@ export async function sendMessage(text: string): Promise<boolean> {
       },
     ];
 
-    await agent.invoke(trimmed, undefined, undefined, { callbacks, signal });
+    await agent.invoke(trimmed || 'Please review the attached files.', attachedContext, undefined, {
+      callbacks,
+      signal,
+      invokeOptions: savedAttachments.length > 0 ? { attachments: savedAttachments } : undefined,
+    });
 
     if (agent.lastAutoCompact) {
       appendLiveMessage({

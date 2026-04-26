@@ -2,18 +2,22 @@ import { useState, useRef, useEffect, useMemo, type KeyboardEvent } from 'react'
 import { 
   Send, 
   Square, 
-  Plus, 
-  FolderPlus, 
   Hand, 
-  Mic, 
   ChevronDown, 
   Flame,
-  Check
+  Check,
+  Folder,
 } from 'lucide-react';
 import { cn } from '@lablnet/ui';
 import type { AgentMode } from '@agentbuild/core/types/agent.js';
+import type { MessageAttachment } from '../../../shared/types.js';
 import type { SlashCommandInfo } from '../../../shared/types.js';
 import { SlashCommandMenu } from './SlashCommandMenu.js';
+import { useChatInput } from '@agentbuild/client/hooks/useChatInput.js';
+import { useDesktopAttachments } from '../hooks/useDesktopAttachments.js';
+import { AttachmentStrip } from './attachments/AttachmentStrip.js';
+import { AddAttachmentMenu } from './attachments/AddAttachmentMenu.js';
+import { VoiceInputButton } from './attachments/VoiceInputButton.js';
 
 const PLACEHOLDER = {
   chat: 'Send a message to AgentBuild...',
@@ -21,33 +25,76 @@ const PLACEHOLDER = {
   cowork: 'Write a message...',
 };
 
+function workspaceFolderLabel(path: string | undefined, extraCount = 0): string {
+  if (!path) return 'Choose workspace';
+  const parts = path.split(/[/\\]/).filter(Boolean);
+  const name = parts[parts.length - 1] ?? path;
+  if (extraCount > 0) return `${name} +${extraCount}`;
+  return name;
+}
+
 interface InputBarProps {
   agentMode: AgentMode;
   activeTab: 'chat' | 'cowork' | 'code';
+  sessionName: string;
+  codeWorkspaceFolder?: string;
+  coworkWorkspaceFolder?: string;
+  coworkConnectedDirs?: string[];
   processing: boolean;
   commands: SlashCommandInfo[];
-  onSend: (text: string) => void;
+  onSend: (text: string, attachments?: MessageAttachment[]) => void;
   onInterrupt: () => void;
+  onPickCodeFolder?: () => void;
+  onPickCoworkFolder?: () => void;
 }
 
 export function InputBar({ 
   agentMode, 
   activeTab,
+  sessionName,
+  codeWorkspaceFolder,
+  coworkWorkspaceFolder,
+  coworkConnectedDirs = [],
   processing, 
   commands, 
   onSend, 
-  onInterrupt 
+  onInterrupt,
+  onPickCodeFolder,
+  onPickCoworkFolder,
 }: InputBarProps) {
-  const [text, setText] = useState('');
-  
-  // Reference agentMode to satisfy compiler
   void agentMode;
+
   const [selectedIndex, setSelectedIndex] = useState(0);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  
-  // Ask popover state
   const [showAskMenu, setShowAskMenu] = useState(false);
   const [askMode, setAskMode] = useState<'ask' | 'act'>('ask');
+
+  const attachmentAdapter = useDesktopAttachments(sessionName, {
+    allowDirectory: activeTab === 'code',
+  });
+
+  const {
+    text,
+    setText,
+    showAddMenu,
+    setShowAddMenu,
+    pendingAttachments,
+    removeAttachment,
+    pickFiles,
+    pickDirectory,
+    onPaste,
+    onKeyDown: baseKeyDown,
+    submit,
+    listening,
+    voiceSupported,
+    toggleVoice,
+    canSubmit,
+  } = useChatInput({
+    attachmentAdapter,
+    allowDirectory: activeTab === 'code',
+    onSend,
+    processing,
+  });
 
   const showCommandMenu = text.startsWith('/') && !/\s/.test(text.slice(1));
   const commandQuery = showCommandMenu ? text.slice(1) : '';
@@ -78,15 +125,6 @@ export function InputBar({
     textareaRef.current?.focus();
   };
 
-  const submit = () => {
-    const trimmed = text.trim();
-    if (!trimmed || processing) return;
-    onSend(trimmed);
-    setText('');
-    setSelectedIndex(0);
-    if (textareaRef.current) textareaRef.current.style.height = 'auto';
-  };
-
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
     if (showCommandMenu && filteredCommands.length > 0) {
       if (e.key === 'ArrowDown') {
@@ -111,11 +149,7 @@ export function InputBar({
         return;
       }
     }
-
-    if (e.key === 'Enter' && !e.shiftKey) {
-      e.preventDefault();
-      submit();
-    }
+    baseKeyDown(e);
   };
 
   const onInput = () => {
@@ -143,13 +177,15 @@ export function InputBar({
             onHover={setSelectedIndex}
           />
         )}
-        
-        {/* Main Textarea */}
+
+        <AttachmentStrip attachments={pendingAttachments} onRemove={removeAttachment} />
+
         <textarea
           ref={textareaRef}
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={onKeyDown}
+          onPaste={(e) => void onPaste(e)}
           onInput={onInput}
           placeholder={PLACEHOLDER[activeTab]}
           rows={1}
@@ -157,27 +193,30 @@ export function InputBar({
           className="max-h-40 min-h-[24px] w-full resize-none bg-transparent text-sm leading-relaxed text-white placeholder:text-[#8b8b9a]/60 focus:outline-none disabled:opacity-50 mb-3"
         />
 
-        {/* Toolbar Row */}
         <div className="flex items-center justify-between">
-          
-          {/* Left Buttons Group */}
           <div className="flex items-center gap-1.5">
             {activeTab === 'cowork' ? (
               <>
-                <button 
-                  type="button" 
-                  className="h-8 w-8 rounded-full bg-white/[0.03] hover:bg-white/[0.08] flex items-center justify-center border-0 text-[#8b8b9a] hover:text-white cursor-pointer transition"
+                <AddAttachmentMenu
+                  open={showAddMenu}
+                  onOpenChange={setShowAddMenu}
+                  onAddFiles={() => void pickFiles()}
+                  onSetWorkspace={() => onPickCoworkFolder?.()}
+                  showSetWorkspace
+                  setWorkspaceLabel="Add workspace folders"
+                />
+                <button
+                  type="button"
+                  onClick={() => onPickCoworkFolder?.()}
+                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.04] text-[11px] font-semibold text-[#8b8b9a] hover:text-white cursor-pointer transition max-w-[160px]"
+                  title={coworkWorkspaceFolder ?? 'Select cowork workspace'}
                 >
-                  <FolderPlus className="h-4 w-4" />
+                  <Folder className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                  <span className="truncate">
+                    {workspaceFolderLabel(coworkWorkspaceFolder, coworkConnectedDirs.length)}
+                  </span>
                 </button>
-                <button 
-                  type="button" 
-                  className="h-8 w-8 rounded-full bg-white/[0.03] hover:bg-white/[0.08] flex items-center justify-center border-0 text-[#8b8b9a] hover:text-white cursor-pointer transition"
-                >
-                  <Plus className="h-4 w-4" />
-                </button>
-                
-                {/* Ask Permission Button */}
+
                 <div className="relative">
                   <button 
                     type="button"
@@ -189,7 +228,6 @@ export function InputBar({
                     <ChevronDown className="h-3 w-3" />
                   </button>
 
-                  {/* Ask Menu Popover */}
                   {showAskMenu && (
                     <div className="absolute bottom-10 left-0 bg-[#25252d] border border-white/[0.08] rounded-xl shadow-xl p-1.5 w-64 z-30 flex flex-col">
                       <button 
@@ -225,17 +263,36 @@ export function InputBar({
                   )}
                 </div>
               </>
+            ) : activeTab === 'code' ? (
+              <>
+                <AddAttachmentMenu
+                  open={showAddMenu}
+                  onOpenChange={setShowAddMenu}
+                  onAddFiles={() => void pickFiles()}
+                  onSetWorkspace={() => onPickCodeFolder?.()}
+                  onAddDirectory={() => void pickDirectory()}
+                  showSetWorkspace
+                  showDirectory
+                />
+                <button
+                  type="button"
+                  onClick={() => onPickCodeFolder?.()}
+                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.04] text-[11px] font-semibold text-[#8b8b9a] hover:text-white cursor-pointer transition max-w-[160px]"
+                  title={codeWorkspaceFolder ?? 'Select code workspace'}
+                >
+                  <Folder className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                  <span className="truncate">{workspaceFolderLabel(codeWorkspaceFolder)}</span>
+                </button>
+              </>
             ) : (
-              <button 
-                type="button" 
-                className="h-8 w-8 rounded-full bg-white/[0.03] hover:bg-white/[0.08] flex items-center justify-center border-0 text-[#8b8b9a] hover:text-white cursor-pointer transition"
-              >
-                <Plus className="h-4 w-4" />
-              </button>
+              <AddAttachmentMenu
+                open={showAddMenu}
+                onOpenChange={setShowAddMenu}
+                onAddFiles={() => void pickFiles()}
+              />
             )}
           </div>
 
-          {/* Right Buttons Group */}
           <div className="flex items-center gap-2">
             <button 
               type="button"
@@ -245,12 +302,11 @@ export function InputBar({
               <ChevronDown className="h-3 w-3" />
             </button>
             
-            <button 
-              type="button" 
-              className="h-8 w-8 rounded-full bg-white/[0.03] hover:bg-white/[0.08] flex items-center justify-center border-0 text-[#8b8b9a] hover:text-white cursor-pointer transition"
-            >
-              <Mic className="h-4 w-4" />
-            </button>
+            <VoiceInputButton
+              listening={listening}
+              supported={voiceSupported}
+              onToggle={toggleVoice}
+            />
 
             {processing ? (
               <button
@@ -265,10 +321,10 @@ export function InputBar({
               <button
                 type="button"
                 onClick={submit}
-                disabled={!text.trim()}
+                disabled={!canSubmit}
                 className={cn(
                   'flex h-8 w-8 shrink-0 items-center justify-center rounded-xl transition active:scale-95 border-0 cursor-pointer',
-                  text.trim()
+                  canSubmit
                     ? 'bg-[#6366f1] text-white hover:bg-[#818cf8]'
                     : 'bg-white/[0.06] text-[#8b8b9a]'
                 )}
@@ -278,17 +334,20 @@ export function InputBar({
               </button>
             )}
           </div>
-
         </div>
       </div>
       
       {activeTab === 'cowork' ? (
         <p className="mx-auto mt-2.5 max-w-3xl text-center text-[10px] text-[#8b8b9a]/50 m-0">
-          AgentBuild is AI and can make mistakes. Please double-check responses.
+          <span className="font-mono text-[#8b8b9a]/70">+</span> for files & folders · Folder pill shows workspace
+        </p>
+      ) : activeTab === 'code' ? (
+        <p className="mx-auto mt-2.5 max-w-3xl text-center text-[10px] text-[#8b8b9a]/50 m-0">
+          <span className="font-mono text-[#8b8b9a]/70">+</span> menu for files & workspace · Folder pill shows active project
         </p>
       ) : (
         <p className="mx-auto mt-2.5 max-w-3xl text-center text-[10px] text-[#8b8b9a]/50 m-0">
-          Type <span className="font-mono text-[#8b8b9a]/70">/</span> for commands · Tab to autocomplete · Shift+Enter for new line
+          Type <span className="font-mono text-[#8b8b9a]/70">/</span> for commands · Paste or ⌘U to attach · Shift+Enter for new line
         </p>
       )}
     </div>

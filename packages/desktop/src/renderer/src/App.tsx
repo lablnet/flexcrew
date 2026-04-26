@@ -8,6 +8,7 @@ import { SubagentPanel } from './components/SubagentPanel.js';
 import { ApprovalModal } from './components/ApprovalModal.js';
 import { QAModal } from './components/QAModal.js';
 import { RightSidebar } from './components/RightSidebar.js';
+import { BuildSidebar } from './components/BuildSidebar.js';
 import { ProjectsPage } from './components/ProjectsPage.js';
 import { SchedulePage } from './components/SchedulePage.js';
 import { ScheduleDetailPage } from './components/ScheduleDetailPage.js';
@@ -48,6 +49,7 @@ export function App() {
     setMode,
     connectFolders,
     pickCoworkFolder,
+    pickCodeFolder,
     removeCoworkFolder,
     setCoworkPrimaryFolder,
     selectCoworkProject,
@@ -167,9 +169,9 @@ export function App() {
     void newSession(mode);
   }, [mainView, agentTab, newSession, clearViewingScheduleRun]);
 
-  const handleSend = useCallback((text: string) => {
+  const handleSend = useCallback((text: string, attachments?: import('../../shared/types.js').MessageAttachment[]) => {
     const tab: AgentTab = isAgentTab(mainView) ? mainView : 'cowork';
-    void sendMessage(text, tab);
+    void sendMessage(text, tab, attachments);
   }, [sendMessage, mainView]);
 
   const handleCreateScratch = useCallback((name: string, instructions: string) => {
@@ -374,6 +376,7 @@ export function App() {
                 <ChatView
                   agentMode={state.agentMode}
                   activeTab={activeTab}
+                  sessionName={state.sessionName}
                   coworkWorkspaceFolder={state.coworkWorkspaceFolder ?? undefined}
                   coworkConnectedDirs={state.connectedDirs}
                   codeWorkspaceFolder={state.codeWorkspaceFolder ?? undefined}
@@ -391,10 +394,16 @@ export function App() {
                 <InputBar
                   agentMode={state.agentMode}
                   activeTab={activeTab}
+                  sessionName={state.sessionName}
+                  codeWorkspaceFolder={state.codeWorkspaceFolder ?? undefined}
+                  coworkWorkspaceFolder={state.coworkWorkspaceFolder ?? undefined}
+                  coworkConnectedDirs={state.connectedDirs}
                   processing={processing}
                   commands={commands}
                   onSend={handleSend}
                   onInterrupt={interrupt}
+                  onPickCodeFolder={() => void pickCodeFolder()}
+                  onPickCoworkFolder={() => void pickCoworkFolder()}
                 />
               </>
             )}
@@ -413,6 +422,15 @@ export function App() {
               onAddFolders={pickCoworkFolder}
               onRemoveFolder={removeCoworkFolder}
               onSetPrimaryFolder={setCoworkPrimaryFolder}
+            />
+          )}
+
+          {mainView === 'code' && (
+            <BuildSidebar
+              codeWorkspaceFolder={state.codeWorkspaceFolder}
+              contextFiles={state.contextFiles ?? []}
+              todos={state.todos ?? []}
+              onPickWorkspace={() => void pickCodeFolder()}
             />
           )}
         </div>

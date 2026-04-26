@@ -9,7 +9,8 @@ import { EffortLevel } from '@agentbuild/core/types/core.js';
 import { runHeadless } from './headless.js';
 import { runTui } from './tui.js';
 import { runPrint, OutputFormat } from './print.js';
-import { readStdinIfAvailable } from './stdin.js';
+import { readStdinPayload } from './stdin.js';
+import { resolveAttachPaths } from './attach.js';
 import { registerMcpCommands } from './mcp.js';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -85,10 +86,25 @@ async function runAgent(options: Record<string, any>, queryArgs: string[]): Prom
   const printMode = options.print === true;
   if (printMode || options.headless) config.headless = true;
 
+  const explicitAttach = Array.isArray(options.attach)
+    ? options.attach as string[]
+    : options.attach
+      ? [options.attach as string]
+      : [];
+  let attachPaths = resolveAttachPaths(explicitAttach, projectRoot);
+
   let query = queryArgs.length > 0 ? queryArgs.join(' ') : '';
   if (!query) {
-    const stdin = await readStdinIfAvailable();
-    if (stdin) query = stdin;
+    const stdin = await readStdinPayload(projectRoot);
+    if (stdin.attachPaths.length > 0) {
+      attachPaths = [...attachPaths, ...stdin.attachPaths];
+    } else if (stdin.query) {
+      query = stdin.query;
+    }
+  }
+
+  if (!query && attachPaths.length > 0) {
+    query = 'Please review the attached files.';
   }
 
   if (printMode) {
@@ -97,12 +113,12 @@ async function runAgent(options: Record<string, any>, queryArgs: string[]): Prom
       process.exit(1);
     }
     const format = (options.outputFormat === 'json' ? 'json' : 'text') as OutputFormat;
-    await runPrint(config, query, format);
+    await runPrint(config, query, format, attachPaths);
     return;
   }
 
   if (config.headless || !process.stdout.isTTY) {
-    await runHeadless(config, query || undefined);
+    await runHeadless(config, query || undefined, attachPaths);
     return;
   }
 
@@ -138,6 +154,7 @@ export function main(): void {
     .option('--yes -y', 'Auto-approve all actions')
     .option('--mode <mode>', 'Agent mode: build or cowork')
     .option('--supervisor', 'Enable supervisor auto-delegation by task type')
+    .option('--attach <paths...>', 'Attach files or directories to the prompt (repeatable)')
     .argument('[query...]', 'Initial query')
     .option('--version', 'Print version')
     .action(async (query: string[]) => {

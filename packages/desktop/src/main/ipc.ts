@@ -33,6 +33,13 @@ import {
   clearViewingScheduleRun,
   listFolderFiles,
 } from './agentHost.js';
+import {
+  pickAttachmentFiles,
+  pickAttachmentDirectory,
+  stageAttachmentBlobs,
+  readAttachmentPreview,
+} from './attachmentHandlers.js';
+import type { StagedAttachmentInput } from '@agentbuild/core/types/attachment.js';
 import type { CoworkProject } from '@agentbuild/core/types/cowork.js';
 import type { PermissionMode } from '@agentbuild/core/types/agent.js';
 import type { ScheduleInput } from '../shared/types/workspace.js';
@@ -53,10 +60,18 @@ export function registerIpcHandlers(): void {
     return createSession(mode);
   });
 
-  ipcMain.handle('agent:send-message', async (_e, text: string) => {
-    await sendMessage(text);
-    return getCurrentState();
-  });
+  ipcMain.handle(
+    'agent:send-message',
+    async (
+      _e,
+      text: string,
+      attachmentInputs?: StagedAttachmentInput[],
+      existingAttachments?: import('@agentbuild/core/types/attachment.js').MessageAttachment[],
+    ) => {
+      await sendMessage(text, attachmentInputs, existingAttachments);
+      return getCurrentState();
+    },
+  );
 
   ipcMain.handle('agent:interrupt', () => {
     interruptAgent();
@@ -182,6 +197,25 @@ export function registerIpcHandlers(): void {
     });
     if (result.canceled || result.filePaths.length === 0) return null;
     return setCodeWorkspace(result.filePaths[0]!);
+  });
+
+  ipcMain.handle('attachments:pick-files', async (_e, sessionName: string) => {
+    return pickAttachmentFiles(sessionName);
+  });
+
+  ipcMain.handle('attachments:pick-directory', async (_e, sessionName: string) => {
+    return pickAttachmentDirectory(sessionName);
+  });
+
+  ipcMain.handle(
+    'attachments:stage-blobs',
+    (_e, sessionName: string, blobs: StagedAttachmentInput[]) => {
+      return stageAttachmentBlobs(sessionName, blobs);
+    },
+  );
+
+  ipcMain.handle('attachments:read-preview', (_e, storedPath: string) => {
+    return readAttachmentPreview(storedPath);
   });
 
   ipcMain.handle('dialog:pick-project', async () => {

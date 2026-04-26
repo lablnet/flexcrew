@@ -46,4 +46,5 @@ export interface DesktopAgentState {
   } | null;
 }
 
+export type { SubagentEntry } from '@agentbuild/core/types/subagent.js';
 export type { ScheduleRun };

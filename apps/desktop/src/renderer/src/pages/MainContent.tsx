@@ -1,0 +1,267 @@
+import type { DesignCanvasPatch, DesignExportFormat } from '@agentbuild/core/types/design.js';
+import type { AgentMode } from '@agentbuild/core/types/agent.js';
+import type { CoworkProject } from '@agentbuild/core/types/cowork.js';
+import type { ScheduleRun, ScheduledTask } from '@agentbuild/core/types/schedule.js';
+import type { PermissionMode } from '@agentbuild/core/types/agent.js';
+import type { ChatMessage } from '../../../shared/types.js';
+import type { MessageAttachment } from '../../../shared/types.js';
+import type { SlashCommandInfo } from '../../../shared/types.js';
+import type { DesktopAgentState } from '../../../shared/types/agent.js';
+import type { MainView, ScheduleInput } from '../../../shared/types/workspace.js';
+import type { ActiveTab } from '../lib/navigation.js';
+import type { WorkspaceTab } from '../lib/workspacePicker.js';
+import { DesignPage } from './DesignPage.js';
+import { ProjectsPage } from './ProjectsPage.js';
+import { SchedulePage } from './SchedulePage.js';
+import { ScheduleDetailPage } from './ScheduleDetailPage.js';
+import { AgentChatPage } from './AgentChatPage.js';
+import { RightSidebar } from '../components/cowork/RightSidebar.js';
+import { BuildSidebar } from '../components/code/BuildSidebar.js';
+
+export interface ScheduleFormProps {
+  schedules: ScheduledTask[];
+  projects: CoworkProject[];
+  activeProjectId?: string;
+  projectRoot: string;
+  coworkWorkspaceFolder: string | null;
+  permissionMode: PermissionMode;
+  onDelete: (id: string) => void | Promise<void>;
+  onPickFolder: () => void | Promise<unknown>;
+  onSetPermissionMode: (mode: PermissionMode) => void;
+  onCreateWithAgent: () => void;
+}
+
+export interface MainContentProps {
+  mainView: MainView;
+  activeTab: ActiveTab;
+  isDesignPage: boolean;
+  dedicatedPage: boolean;
+  state: DesktopAgentState;
+  displayMessages: ChatMessage[];
+  streamText: string;
+  processing: boolean;
+  status: string;
+  error: string | null;
+  commands: SlashCommandInfo[];
+  scheduleFormProps: ScheduleFormProps;
+  selectedSchedule?: ScheduledTask;
+  scheduleRuns: ScheduleRun[];
+  runsLoading: boolean;
+  runningScheduleIds: Set<string>;
+  onSend: (text: string, attachments?: MessageAttachment[]) => void;
+  onInterrupt: () => void;
+  onExportDesign: (format: DesignExportFormat) => void;
+  onPatchCanvas: (patch: DesignCanvasPatch) => void;
+  onPickWorkspace: (tab: WorkspaceTab) => void;
+  pickingWorkspace: boolean;
+  onNavigateProjects: () => void;
+  onSelectSchedule: (id: string) => void;
+  onBackFromScheduleDetail: () => void;
+  onSaveSchedule: (input: ScheduleInput) => void;
+  onRunSchedule: (id: string) => Promise<void>;
+  onRefreshRuns: () => void;
+  onViewScheduleRun: (runId: string) => Promise<void>;
+  setMode: (mode: AgentMode) => void;
+  connectFolders: () => void;
+  clearViewingScheduleRun: () => void;
+  pickCoworkFolder: () => void | Promise<unknown>;
+  removeCoworkFolder: (path: string) => void;
+  setCoworkPrimaryFolder: (path: string) => void;
+  selectCoworkProject: (id: string) => void;
+  createCoworkProject: (name: string, instructions: string) => void;
+  updateCoworkProject: (project: CoworkProject) => void;
+  deleteCoworkProject: (id: string) => void;
+  openScheduleDialog: () => void;
+  openSchedulePage: () => void;
+}
+
+export function MainContent(props: MainContentProps) {
+  const {
+    mainView,
+    activeTab,
+    isDesignPage,
+    dedicatedPage,
+    state,
+    displayMessages,
+    streamText,
+    processing,
+    status,
+    error,
+    commands,
+    scheduleFormProps,
+    selectedSchedule,
+    scheduleRuns,
+    runsLoading,
+    runningScheduleIds,
+    onSend,
+    onInterrupt,
+    onExportDesign,
+    onPatchCanvas,
+    onPickWorkspace,
+    pickingWorkspace,
+    onNavigateProjects,
+    onSelectSchedule,
+    onBackFromScheduleDetail,
+    onSaveSchedule,
+    onRunSchedule,
+    onRefreshRuns,
+    onViewScheduleRun,
+    setMode,
+    connectFolders,
+    clearViewingScheduleRun,
+    pickCoworkFolder,
+    removeCoworkFolder,
+    setCoworkPrimaryFolder,
+    selectCoworkProject,
+    createCoworkProject,
+    updateCoworkProject,
+    deleteCoworkProject,
+    openScheduleDialog,
+    openSchedulePage,
+  } = props;
+
+  const activeProject = state.coworkProjects.find((p) => p.id === state.coworkProjectId);
+
+  return (
+    <div className="flex flex-1 min-w-0 min-h-0">
+      {mainView === 'projects' && (
+        <main className="chat-main flex min-h-0 min-w-0 flex-1 flex-col">
+          <ProjectsPage
+            projects={state.coworkProjects}
+            activeProjectId={state.coworkProjectId}
+            onSelect={selectCoworkProject}
+            onCreateScratch={createCoworkProject}
+            onUseExistingFolder={() => void pickCoworkFolder()}
+            onUpdate={updateCoworkProject}
+            onDelete={deleteCoworkProject}
+          />
+        </main>
+      )}
+
+      {mainView === 'schedule' && selectedSchedule && (
+        <main className="chat-main flex min-h-0 min-w-0 flex-1 flex-col">
+          <ScheduleDetailPage
+            schedule={selectedSchedule}
+            runs={scheduleRuns}
+            runsLoading={runsLoading}
+            running={
+              runningScheduleIds.has(selectedSchedule.id)
+              || selectedSchedule.lastRunStatus === 'running'
+            }
+            error={error}
+            projects={state.coworkProjects}
+            activeProjectId={state.coworkProjectId}
+            projectRoot={state.projectRoot}
+            coworkWorkspaceFolder={state.coworkWorkspaceFolder}
+            permissionMode={state.permissionMode}
+            onBack={onBackFromScheduleDetail}
+            onRun={() => onRunSchedule(selectedSchedule.id)}
+            onSave={onSaveSchedule}
+            onDelete={scheduleFormProps.onDelete}
+            onViewRun={onViewScheduleRun}
+            onRefreshRuns={onRefreshRuns}
+            onPickFolder={pickCoworkFolder}
+            onSetPermissionMode={scheduleFormProps.onSetPermissionMode}
+            onCreateWithAgent={scheduleFormProps.onCreateWithAgent}
+          />
+        </main>
+      )}
+
+      {mainView === 'schedule' && !selectedSchedule && (
+        <main className="chat-main flex min-h-0 min-w-0 flex-1 flex-col">
+          <SchedulePage
+            {...scheduleFormProps}
+            onSave={onSaveSchedule}
+            onRun={onRunSchedule}
+            onSelectSchedule={onSelectSchedule}
+            runningScheduleIds={runningScheduleIds}
+          />
+        </main>
+      )}
+
+      {isDesignPage && (
+        <DesignPage
+          sessionName={state.sessionName}
+          model={state.model}
+          agentMode={state.agentMode}
+          contextUsage={state.contextUsage}
+          designWorkspaceFolder={state.designWorkspaceFolder}
+          messages={displayMessages}
+          streamText={streamText}
+          processing={processing}
+          status={status}
+          error={error}
+          commands={commands}
+          designDocument={state.designDocument}
+          onSend={onSend}
+          onInterrupt={onInterrupt}
+          onExport={onExportDesign}
+          onPatchCanvas={onPatchCanvas}
+          onPickWorkspace={onPickWorkspace}
+          pickingWorkspace={pickingWorkspace}
+        />
+      )}
+
+      {!dedicatedPage && !isDesignPage && (
+        <AgentChatPage
+          mainView={mainView}
+          activeTab={activeTab}
+          sessionName={state.sessionName}
+          model={state.model}
+          contextUsage={state.contextUsage}
+          agentMode={state.agentMode}
+          projectRoot={state.projectRoot}
+          connectedDirs={state.connectedDirs}
+          coworkProjectName={activeProject?.name}
+          vmStatus={state.vmStatus}
+          coworkWorkspaceFolder={state.coworkWorkspaceFolder}
+          codeWorkspaceFolder={state.codeWorkspaceFolder}
+          messages={displayMessages}
+          streamText={streamText}
+          processing={processing}
+          status={status}
+          error={error}
+          commands={commands}
+          subagents={state.subagents}
+          viewingScheduleRun={state.viewingScheduleRun}
+          onModeChange={setMode}
+          onConnectFolders={connectFolders}
+          onClearViewingScheduleRun={() => void clearViewingScheduleRun()}
+          onSend={onSend}
+          onInterrupt={onInterrupt}
+          onPickCoworkFolder={pickCoworkFolder}
+          onRemoveCoworkFolder={removeCoworkFolder}
+          onSetCoworkPrimaryFolder={setCoworkPrimaryFolder}
+          onOpenProjects={onNavigateProjects}
+          onPickWorkspace={onPickWorkspace}
+          pickingWorkspace={pickingWorkspace}
+        />
+      )}
+
+      {mainView === 'cowork' && (
+        <RightSidebar
+          activeProject={activeProject}
+          schedules={state.schedules ?? []}
+          todos={state.todos ?? []}
+          contextFiles={state.contextFiles ?? []}
+          coworkWorkspaceFolder={state.coworkWorkspaceFolder}
+          connectedDirs={state.connectedDirs}
+          onOpenScheduleDialog={openScheduleDialog}
+          onOpenSchedulePage={openSchedulePage}
+          onAddFolders={pickCoworkFolder}
+          onRemoveFolder={removeCoworkFolder}
+          onSetPrimaryFolder={setCoworkPrimaryFolder}
+        />
+      )}
+
+      {mainView === 'code' && (
+        <BuildSidebar
+          codeWorkspaceFolder={state.codeWorkspaceFolder}
+          contextFiles={state.contextFiles ?? []}
+          todos={state.todos ?? []}
+          onPickWorkspace={() => void onPickWorkspace('code')}
+        />
+      )}
+    </div>
+  );
+}

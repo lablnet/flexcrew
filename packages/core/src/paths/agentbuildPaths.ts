@@ -178,6 +178,11 @@ export function getInputHistoryPath(projectRoot: string): string {
   return path.join(getProjectStoreDir(projectRoot), 'input_history.json');
 }
 
+/** Global index of background tasks, shared across app restarts and workspaces. */
+export function getBackgroundTasksFile(): string {
+  return path.join(getAgentbuildHome(), 'background-tasks.json');
+}
+
 export function getLlmDebugLogPath(projectRoot: string): string {
   return path.join(getProjectStoreDir(projectRoot), 'llm_debug.json');
 }

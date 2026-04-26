@@ -51,6 +51,7 @@ import type { AgentMode } from '@agentbuild/core/types/agent.js';
 import type { DesignExportFormat } from '@agentbuild/core/types/design.js';
 import { exportDesignToFile, getDesignDocument, patchDesignDocument } from './designHandlers.js';
 import { parentFromEvent } from './dialogUtils.js';
+import { listBackgroundTasks, stopBackgroundTaskById } from '@agentbuild/core/tools/task/taskManager.js';
 
 export function registerIpcHandlers(): void {
   ipcMain.handle('agent:init', async (_e, projectRoot?: string) => {
@@ -256,5 +257,12 @@ export function registerIpcHandlers(): void {
     const state = getCurrentState();
     if (!state) return null;
     return patchDesignDocument(state.sessionName, patch);
+  });
+
+  ipcMain.handle('tasks:list', () => listBackgroundTasks());
+
+  ipcMain.handle('tasks:stop', (_e, taskId: string) => {
+    stopBackgroundTaskById(taskId);
+    return listBackgroundTasks();
   });
 }

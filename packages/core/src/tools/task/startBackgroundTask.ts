@@ -5,6 +5,7 @@ import * as path from 'path';
 import { CoreTool } from '../base.js';
 import { getTasksDir } from '../../paths/agentbuildPaths.js';
 import { activeTasks } from './activeTasks.js';
+import { persistBackgroundTasks } from './taskManager.js';
 import { BackgroundTask } from '../../types/task.js';
 
 const startBackgroundTaskSchema = z.object({
@@ -45,12 +46,14 @@ export class StartBackgroundTaskTool extends CoreTool<typeof startBackgroundTask
       };
 
       activeTasks.set(taskId, task);
+      persistBackgroundTasks();
 
       child.on('close', (code) => {
         const t = activeTasks.get(taskId);
         if (t) {
           t.status = code === 0 ? 'completed' : 'failed';
         }
+        persistBackgroundTasks();
         fs.closeSync(logStream);
       });
 

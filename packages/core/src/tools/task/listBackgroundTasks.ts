@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { CoreTool } from '../base.js';
-import { activeTasks } from './activeTasks.js';
+import { listBackgroundTasks } from './taskManager.js';
 
 const listBackgroundTasksSchema = z.object({});
 
@@ -10,11 +10,12 @@ export class ListBackgroundTasksTool extends CoreTool<typeof listBackgroundTasks
   schema = listBackgroundTasksSchema;
 
   async _call(): Promise<string> {
-    if (activeTasks.size === 0) {
+    const tasks = listBackgroundTasks();
+    if (tasks.length === 0) {
       return 'No background tasks running or completed in this session.';
     }
 
-    const lines = Array.from(activeTasks.values()).map(t => {
+    const lines = tasks.map(t => {
       return `ID: ${t.id} | Status: ${t.status} | Command: "${t.command}" (PID: ${t.pid || 'N/A'})`;
     });
 

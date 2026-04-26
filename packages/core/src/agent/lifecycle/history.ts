@@ -1,6 +1,7 @@
 import { HumanMessage } from '@langchain/core/messages';
 import { AgentRuntime } from '../../types/agent_runtime.js';
 import type { MessageAttachment } from '../../types/attachment.js';
+import { sanitizeMessageHistory } from '../../services/session/sanitizeMessageHistory.js';
 
 /**
  * Save history.
@@ -12,7 +13,8 @@ import type { MessageAttachment } from '../../types/attachment.js';
  */
 export function saveHistory(agent: AgentRuntime): void {
   if (!agent.config.persistHistory) return;
-  agent.sessionStore.save(agent.sessionName, agent.context.state.messages);
+  const messages = sanitizeMessageHistory(agent.context.state.messages);
+  agent.sessionStore.save(agent.sessionName, messages);
 }
 
 /**
@@ -47,7 +49,7 @@ export function loadHistory(agent: AgentRuntime): void {
 
   const messages = agent.sessionStore.load(agent.sessionName);
   if (messages) {
-    agent.context.state.messages = messages;
+    agent.context.state.messages = sanitizeMessageHistory(messages);
   }
 }
 
@@ -77,7 +79,7 @@ export function listSessions(agent: AgentRuntime) {
 export function loadSession(agent: AgentRuntime, name: string): boolean {
   const messages = agent.sessionStore.load(name);
   if (!messages) return false;
-  agent.context.state.messages = messages;
+  agent.context.state.messages = sanitizeMessageHistory(messages);
   agent.setSessionName(name);
   agent.config.sessionName = name;
   return true;

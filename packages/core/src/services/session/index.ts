@@ -5,5 +5,6 @@ export * from './fileCheckpointer.js';
 export * from './sessionMigrator.js';
 export * from './sqliteDatabase.js';
 export * from './sqliteLoader.js';
+export * from './sanitizeMessageHistory.js';
 export * from './sqliteSchema.js';
 export * from './projectDatabase.js';

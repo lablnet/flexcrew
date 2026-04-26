@@ -184,6 +184,9 @@ importers:
       js-tiktoken:
         specifier: ^1.0.21
         version: 1.0.21
+      jszip:
+        specifier: ^3.10.1
+        version: 3.10.1
       minimatch:
         specifier: ^10.2.5
         version: 10.2.5

@@ -36,8 +36,8 @@ export function AddAttachmentMenu({
         onOpenChange(false);
       }
     };
-    document.addEventListener('mousedown', onDocClick);
-    return () => document.removeEventListener('mousedown', onDocClick);
+    document.addEventListener('click', onDocClick);
+    return () => document.removeEventListener('click', onDocClick);
   }, [open, onOpenChange]);
 
   useEffect(() => {
@@ -70,9 +70,10 @@ export function AddAttachmentMenu({
         <div className="absolute bottom-10 left-0 bg-[#25252d] border border-white/[0.08] rounded-xl shadow-xl p-1.5 w-56 z-30 flex flex-col">
           <button
             type="button"
+            onMouseDown={(e) => e.preventDefault()}
             onClick={() => {
-              onAddFiles();
               onOpenChange(false);
+              onAddFiles();
             }}
             className="flex items-center justify-between text-left px-3 py-2 text-xs font-medium text-white hover:bg-white/[0.04] rounded-lg transition bg-transparent border-0 cursor-pointer"
           >
@@ -86,9 +87,10 @@ export function AddAttachmentMenu({
           {showSetWorkspace && onSetWorkspace && (
             <button
               type="button"
+              onMouseDown={(e) => e.preventDefault()}
               onClick={() => {
-                onSetWorkspace();
                 onOpenChange(false);
+                onSetWorkspace();
               }}
               className="flex items-center gap-2 text-left px-3 py-2 text-xs font-medium text-white hover:bg-white/[0.04] rounded-lg transition bg-transparent border-0 cursor-pointer"
             >
@@ -100,9 +102,10 @@ export function AddAttachmentMenu({
           {showDirectory && onAddDirectory && (
             <button
               type="button"
+              onMouseDown={(e) => e.preventDefault()}
               onClick={() => {
-                onAddDirectory();
                 onOpenChange(false);
+                onAddDirectory();
               }}
               className="flex items-center gap-2 text-left px-3 py-2 text-xs font-medium text-white hover:bg-white/[0.04] rounded-lg transition bg-transparent border-0 cursor-pointer"
             >

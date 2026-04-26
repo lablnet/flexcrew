@@ -1,0 +1,275 @@
+import { useMemo, useState, type CSSProperties } from 'react';
+import {
+  ZoomIn,
+  ZoomOut,
+  Download,
+  Layers,
+  Sparkles,
+  ChevronDown,
+} from 'lucide-react';
+import { cn } from '@lablnet/ui';
+import type { DesignArtboard, DesignDocument, DesignElement, DesignExportFormat } from '@agentbuild/core/types/design.js';
+
+interface DesignCanvasProps {
+  document: DesignDocument | null | undefined;
+  processing?: boolean;
+  onExport: (format: DesignExportFormat) => void;
+}
+
+function renderElement(el: DesignElement, scale: number) {
+  const base: CSSProperties = {
+    position: 'absolute',
+    left: el.x * scale,
+    top: el.y * scale,
+    width: el.width * scale,
+    height: el.height * scale,
+    opacity: el.opacity ?? 1,
+    transform: el.rotation ? `rotate(${el.rotation}deg)` : undefined,
+    zIndex: el.zIndex ?? 1,
+    boxShadow: el.shadow,
+    borderRadius: el.borderRadius ? el.borderRadius * scale : undefined,
+  };
+
+  if (el.type === 'text') {
+    return (
+      <div
+        key={el.id}
+        style={{
+          ...base,
+          color: el.color ?? '#f4f4f5',
+          fontSize: (el.fontSize ?? 16) * scale,
+          fontWeight: el.fontWeight ?? 400,
+          fontFamily: el.fontFamily ?? 'Inter, system-ui, sans-serif',
+          textAlign: el.textAlign ?? 'left',
+          lineHeight: el.lineHeight ?? 1.4,
+          letterSpacing: el.letterSpacing,
+          display: 'flex',
+          alignItems: 'flex-start',
+          whiteSpace: 'pre-wrap',
+          background: 'transparent',
+          height: 'auto',
+          minHeight: el.height * scale,
+        }}
+      >
+        {el.text}
+      </div>
+    );
+  }
+
+  if (el.type === 'ellipse') {
+    return (
+      <div
+        key={el.id}
+        style={{
+          ...base,
+          borderRadius: '50%',
+          background: el.fill ?? 'transparent',
+          border: el.stroke ? `${(el.strokeWidth ?? 1) * scale}px solid ${el.stroke}` : undefined,
+        }}
+      />
+    );
+  }
+
+  if (el.type === 'image' && el.imageSrc) {
+    return (
+      <img
+        key={el.id}
+        src={el.imageSrc}
+        alt={el.name ?? 'image'}
+        style={{
+          ...base,
+          objectFit: 'cover',
+          borderRadius: (el.borderRadius ?? 8) * scale,
+        }}
+        onError={(e) => {
+          (e.target as HTMLImageElement).style.display = 'none';
+        }}
+      />
+    );
+  }
+
+  const isButton = el.type === 'button';
+  const isCard = el.type === 'card';
+  const isNavbar = el.type === 'navbar';
+  const isInput = el.type === 'input';
+
+  return (
+    <div
+      key={el.id}
+      style={{
+        ...base,
+        background: el.fill ?? (isButton ? '#6366f1' : isCard ? '#1a1a1f' : isNavbar ? '#141416' : isInput ? '#1e1e24' : '#27272a'),
+        border: el.stroke
+          ? `${(el.strokeWidth ?? 1) * scale}px solid ${el.stroke}`
+          : isCard
+            ? `${1 * scale}px solid rgba(255,255,255,0.08)`
+            : undefined,
+        borderRadius: (el.borderRadius ?? (isButton || isInput ? 10 : isCard ? 16 : 0)) * scale,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: isButton ? 'center' : 'flex-start',
+        padding: (el.padding ?? (isCard ? 24 : isButton ? 12 : 16)) * scale,
+        color: el.color ?? (isButton ? '#ffffff' : '#e4e4e7'),
+        fontSize: (el.fontSize ?? (isButton ? 14 : 16)) * scale,
+        fontWeight: isButton ? 600 : 400,
+        fontFamily: el.fontFamily ?? 'Inter, system-ui, sans-serif',
+        boxShadow: el.shadow ?? (isCard ? '0 8px 32px rgba(0,0,0,0.35)' : isButton ? '0 4px 14px rgba(99,102,241,0.35)' : undefined),
+      }}
+    >
+      {el.text}
+    </div>
+  );
+}
+
+function ArtboardView({ artboard, scale }: { artboard: DesignArtboard; scale: number }) {
+  const sorted = useMemo(
+    () => [...artboard.elements].sort((a, b) => (a.zIndex ?? 0) - (b.zIndex ?? 0)),
+    [artboard.elements],
+  );
+
+  return (
+    <div
+      className="relative shrink-0 rounded-xl ring-1 ring-white/10 shadow-2xl shadow-black/50 overflow-hidden"
+      style={{
+        width: artboard.width * scale,
+        height: artboard.height * scale,
+        background: artboard.background,
+      }}
+    >
+      {sorted.map((el) => renderElement(el, scale))}
+      {sorted.length === 0 && (
+        <div className="absolute inset-0 flex flex-col items-center justify-center text-muted-foreground/40 gap-2 pointer-events-none">
+          <Sparkles className="h-8 w-8" />
+          <p className="text-sm">Describe your design in chat to get started</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export function DesignCanvas({ document, processing, onExport }: DesignCanvasProps) {
+  const [activeArtboardIndex, setActiveArtboardIndex] = useState(0);
+  const [scale, setScale] = useState(0.55);
+  const [exportOpen, setExportOpen] = useState(false);
+
+  const artboards = document?.artboards ?? [];
+  const activeArtboard = artboards[activeArtboardIndex] ?? artboards[0];
+
+  const zoomIn = () => setScale((s) => Math.min(1.2, s + 0.1));
+  const zoomOut = () => setScale((s) => Math.max(0.25, s - 0.1));
+
+  return (
+    <div className="flex flex-col h-full min-h-0 bg-[#0a0a0c]">
+      {/* Toolbar */}
+      <div className="shrink-0 flex items-center justify-between gap-3 px-4 py-2.5 border-b border-white/[0.06] bg-[#0f0f12]/80 backdrop-blur-sm">
+        <div className="flex items-center gap-2 min-w-0">
+          <div className="flex items-center gap-1.5 text-[#818cf8]">
+            <Layers className="h-4 w-4" />
+            <span className="text-xs font-semibold text-white truncate max-w-[200px]">
+              {document?.name ?? 'Untitled'}
+            </span>
+          </div>
+          {artboards.length > 1 && (
+            <div className="flex items-center gap-1 ml-2">
+              {artboards.map((ab, i) => (
+                <button
+                  key={ab.id}
+                  type="button"
+                  onClick={() => setActiveArtboardIndex(i)}
+                  className={cn(
+                    'px-2.5 py-1 rounded-lg text-[10px] font-medium border-0 cursor-pointer transition',
+                    i === activeArtboardIndex
+                      ? 'bg-[#6366f1]/20 text-[#a5b4fc]'
+                      : 'bg-transparent text-muted-foreground hover:text-white hover:bg-white/[0.04]',
+                  )}
+                >
+                  {ab.name}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="flex items-center gap-1.5">
+          {processing && (
+            <span className="text-[10px] text-[#818cf8] animate-pulse mr-2">Designing…</span>
+          )}
+          <button
+            type="button"
+            onClick={zoomOut}
+            className="p-1.5 rounded-lg hover:bg-white/[0.06] text-muted-foreground hover:text-white border-0 cursor-pointer bg-transparent"
+            title="Zoom out"
+          >
+            <ZoomOut className="h-4 w-4" />
+          </button>
+          <span className="text-[10px] text-muted-foreground tabular-nums w-10 text-center">
+            {Math.round(scale * 100)}%
+          </span>
+          <button
+            type="button"
+            onClick={zoomIn}
+            className="p-1.5 rounded-lg hover:bg-white/[0.06] text-muted-foreground hover:text-white border-0 cursor-pointer bg-transparent"
+            title="Zoom in"
+          >
+            <ZoomIn className="h-4 w-4" />
+          </button>
+
+          <div className="relative ml-2">
+            <button
+              type="button"
+              onClick={() => setExportOpen((o) => !o)}
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#6366f1] hover:bg-[#5558e3] text-white text-xs font-medium border-0 cursor-pointer transition"
+            >
+              <Download className="h-3.5 w-3.5" />
+              Export
+              <ChevronDown className="h-3 w-3 opacity-70" />
+            </button>
+            {exportOpen && (
+              <>
+                <div className="fixed inset-0 z-40" onClick={() => setExportOpen(false)} />
+                <div className="absolute right-0 top-full mt-1 z-50 min-w-[160px] rounded-xl bg-[#1c1c1f] border border-white/[0.08] shadow-xl py-1">
+                  {(['fig', 'xd', 'svg'] as DesignExportFormat[]).map((fmt) => (
+                    <button
+                      key={fmt}
+                      type="button"
+                      onClick={() => {
+                        setExportOpen(false);
+                        onExport(fmt);
+                      }}
+                      className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-[#d1d1d6] hover:bg-white/[0.06] hover:text-white border-0 cursor-pointer bg-transparent"
+                    >
+                      <span className="uppercase font-bold text-[#818cf8] w-8">{fmt}</span>
+                      <span className="text-muted-foreground">
+                        {fmt === 'fig' ? 'Figma' : fmt === 'xd' ? 'Adobe XD' : 'SVG'}
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Canvas workspace */}
+      <div
+        className="flex-1 overflow-auto min-h-0"
+        style={{
+          backgroundImage: 'radial-gradient(circle, rgba(255,255,255,0.04) 1px, transparent 1px)',
+          backgroundSize: '20px 20px',
+        }}
+      >
+        <div className="flex items-center justify-center min-h-full p-8">
+          {activeArtboard ? (
+            <ArtboardView artboard={activeArtboard} scale={scale} />
+          ) : (
+            <div className="flex flex-col items-center gap-3 text-muted-foreground/50">
+              <Sparkles className="h-10 w-10 text-[#6366f1]/40" />
+              <p className="text-sm">Your canvas is ready</p>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

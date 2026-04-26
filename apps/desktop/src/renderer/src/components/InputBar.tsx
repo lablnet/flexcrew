@@ -18,11 +18,13 @@ import { useDesktopAttachments } from '../hooks/useDesktopAttachments.js';
 import { AttachmentStrip } from './attachments/AttachmentStrip.js';
 import { AddAttachmentMenu } from './attachments/AddAttachmentMenu.js';
 import { VoiceInputButton } from './attachments/VoiceInputButton.js';
+import type { WorkspaceTab } from '../lib/workspacePicker.js';
 
 const PLACEHOLDER = {
   chat: 'Send a message to AgentBuild...',
   code: 'Ask to code, debug, test, or refactor…  Type / for commands',
   cowork: 'Write a message...',
+  design: 'Describe your design or attach a reference image…',
 };
 
 function workspaceFolderLabel(path: string | undefined, extraCount = 0): string {
@@ -35,17 +37,18 @@ function workspaceFolderLabel(path: string | undefined, extraCount = 0): string 
 
 interface InputBarProps {
   agentMode: AgentMode;
-  activeTab: 'chat' | 'cowork' | 'code';
+  activeTab: 'chat' | 'cowork' | 'code' | 'design';
   sessionName: string;
   codeWorkspaceFolder?: string;
   coworkWorkspaceFolder?: string;
+  designWorkspaceFolder?: string;
   coworkConnectedDirs?: string[];
   processing: boolean;
   commands: SlashCommandInfo[];
   onSend: (text: string, attachments?: MessageAttachment[]) => void;
   onInterrupt: () => void;
-  onPickCodeFolder?: () => void;
-  onPickCoworkFolder?: () => void;
+  onPickWorkspace?: (tab: WorkspaceTab) => void;
+  pickingWorkspace?: boolean;
 }
 
 export function InputBar({ 
@@ -59,10 +62,21 @@ export function InputBar({
   commands, 
   onSend, 
   onInterrupt,
-  onPickCodeFolder,
-  onPickCoworkFolder,
+  onPickWorkspace,
+  pickingWorkspace = false,
+  designWorkspaceFolder,
 }: InputBarProps) {
   void agentMode;
+
+  const workspaceTab = useMemo((): WorkspaceTab | null => {
+    if (activeTab === 'code' || activeTab === 'cowork' || activeTab === 'design') return activeTab;
+    return null;
+  }, [activeTab]);
+
+  const pickWorkspaceFolder = () => {
+    if (!workspaceTab || pickingWorkspace) return;
+    onPickWorkspace?.(workspaceTab);
+  };
 
   const [selectedIndex, setSelectedIndex] = useState(0);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -201,19 +215,20 @@ export function InputBar({
                   open={showAddMenu}
                   onOpenChange={setShowAddMenu}
                   onAddFiles={() => void pickFiles()}
-                  onSetWorkspace={() => onPickCoworkFolder?.()}
+                  onSetWorkspace={pickWorkspaceFolder}
                   showSetWorkspace
                   setWorkspaceLabel="Add workspace folders"
                 />
                 <button
                   type="button"
-                  onClick={() => onPickCoworkFolder?.()}
-                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.04] text-[11px] font-semibold text-[#8b8b9a] hover:text-white cursor-pointer transition max-w-[160px]"
+                  onClick={pickWorkspaceFolder}
+                  disabled={pickingWorkspace}
+                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.04] text-[11px] font-semibold text-[#8b8b9a] hover:text-white cursor-pointer transition max-w-[160px] disabled:opacity-50"
                   title={coworkWorkspaceFolder ?? 'Select cowork workspace'}
                 >
                   <Folder className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                   <span className="truncate">
-                    {workspaceFolderLabel(coworkWorkspaceFolder, coworkConnectedDirs.length)}
+                    {pickingWorkspace ? 'Opening…' : workspaceFolderLabel(coworkWorkspaceFolder, coworkConnectedDirs.length)}
                   </span>
                 </button>
 
@@ -269,19 +284,50 @@ export function InputBar({
                   open={showAddMenu}
                   onOpenChange={setShowAddMenu}
                   onAddFiles={() => void pickFiles()}
-                  onSetWorkspace={() => onPickCodeFolder?.()}
+                  onSetWorkspace={pickWorkspaceFolder}
                   onAddDirectory={() => void pickDirectory()}
                   showSetWorkspace
                   showDirectory
                 />
                 <button
                   type="button"
-                  onClick={() => onPickCodeFolder?.()}
-                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.04] text-[11px] font-semibold text-[#8b8b9a] hover:text-white cursor-pointer transition max-w-[160px]"
+                  onClick={pickWorkspaceFolder}
+                  disabled={pickingWorkspace}
+                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.04] text-[11px] font-semibold text-[#8b8b9a] hover:text-white cursor-pointer transition max-w-[160px] disabled:opacity-50"
                   title={codeWorkspaceFolder ?? 'Select code workspace'}
                 >
                   <Folder className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                  <span className="truncate">{workspaceFolderLabel(codeWorkspaceFolder)}</span>
+                  <span className="truncate">
+                    {pickingWorkspace ? 'Opening…' : workspaceFolderLabel(codeWorkspaceFolder)}
+                  </span>
+                </button>
+              </>
+            ) : activeTab === 'design' ? (
+              <>
+                <AddAttachmentMenu
+                  open={showAddMenu}
+                  onOpenChange={setShowAddMenu}
+                  onAddFiles={() => void pickFiles()}
+                  onSetWorkspace={pickWorkspaceFolder}
+                  showSetWorkspace
+                  setWorkspaceLabel="Choose design folder"
+                />
+                <button
+                  type="button"
+                  onClick={pickWorkspaceFolder}
+                  disabled={pickingWorkspace}
+                  className={cn(
+                    'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold cursor-pointer transition max-w-[160px] disabled:opacity-50',
+                    designWorkspaceFolder
+                      ? 'bg-white/[0.03] hover:bg-white/[0.08] border-white/[0.04] text-[#8b8b9a] hover:text-white'
+                      : 'bg-[#6366f1]/15 border-[#6366f1]/30 text-[#a5b4fc] hover:bg-[#6366f1]/25',
+                  )}
+                  title={designWorkspaceFolder ?? 'Select design project folder'}
+                >
+                  <Folder className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">
+                    {pickingWorkspace ? 'Opening…' : workspaceFolderLabel(designWorkspaceFolder)}
+                  </span>
                 </button>
               </>
             ) : (
@@ -336,7 +382,7 @@ export function InputBar({
           </div>
         </div>
       </div>
-      
+
       {activeTab === 'cowork' ? (
         <p className="mx-auto mt-2.5 max-w-3xl text-center text-[10px] text-[#8b8b9a]/50 m-0">
           <span className="font-mono text-[#8b8b9a]/70">+</span> for files & folders · Folder pill shows workspace

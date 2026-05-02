@@ -59,6 +59,21 @@ export function runDoctor(projectRoot: string, model: string): DoctorCheck[] {
     });
   }
 
+  // Check custom OpenAI-compatible base URL
+  const openAIBase = process.env.OPENAI_BASE_URL || process.env.AGENTBUILD_OPENAI_BASE_URL;
+  if (openAIBase && (auth.provider === 'openai' || model.toLowerCase().includes('openai'))) {
+    // Basic reachability: hit /models endpoint (common for OpenAI compat)
+    const url = openAIBase.replace(/\/$/, '') + '/models';
+    const check = spawnSync('curl', ['-sf', url, '-H', 'Authorization: Bearer ' + (process.env.OPENAI_API_KEY || 'dummy')], { encoding: 'utf-8', timeout: 5000 });
+    checks.push({
+      name: 'OpenAI-compatible endpoint',
+      ok: check.status === 0,
+      detail: check.status === 0 
+        ? `reachable at ${openAIBase}` 
+        : `not reachable at ${openAIBase} (or /models not supported)`,
+    });
+  }
+
   return checks;
 }
 

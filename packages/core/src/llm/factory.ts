@@ -259,12 +259,24 @@ export function createChatModel(config: AgentConfig, modelString?: string): Base
           ...(openAIBaseURL ? { configuration: { baseURL: openAIBaseURL } } : {}),
         });
         break;
-      case 'anthropic':
+      case 'anthropic': {
+        const anthropicApiKey = process.env.ANTHROPIC_API_KEY;
+        const anthropicWorkspaceId = process.env.ANTHROPIC_WORKSPACE_ID;
+        const clientOptions: Record<string, any> = {};
+        if (anthropicWorkspaceId) {
+          clientOptions.defaultHeaders = {
+            'anthropic-workspace-id': anthropicWorkspaceId,
+          };
+        }
         model = new ChatAnthropic({
           model: name,
+          apiKey: anthropicApiKey,
+          anthropicApiKey: anthropicApiKey,
           ...commonParams,
+          ...(Object.keys(clientOptions).length > 0 ? { clientOptions } : {}),
         });
         break;
+      }
       case 'google':
       case 'google_genai':
         const isThinkingSupported = 

@@ -27,6 +27,7 @@ Inspired by Claude Code and Grok Build — an agent that can read, edit, search,
 
 ### Models
 - Universal provider prefix: `openai:gpt-4o`, `anthropic:claude-3-5-sonnet`, `google_genai:gemini-1.5-pro`, `ollama:llama3`, etc.
+- OpenAI-compatible endpoints: `openai:your-model` + `OPENAI_BASE_URL=http://host:port/v1` (e.g. vLLM, LM Studio)
 - Config via `.env` or `--model` CLI flag
 - Local Ollama support (no API key required)
 
@@ -121,6 +122,26 @@ AGENTBUILD_MODEL=ollama:llama3
 ```
 
 Requires `ollama serve` and `ollama pull <model>`.
+
+**OpenAI-compatible server (custom base URL):**
+
+```env
+AGENTBUILD_MODEL=gemma26b
+AGENTBUILD_OPENAI_API_KEY=dummy
+AGENTBUILD_OPENAI_BASE_URL=http://192.168.31.6/v1
+```
+
+Or using standard names:
+
+```env
+AGENTBUILD_MODEL=openai:gemma26b
+OPENAI_API_KEY=dummy
+OPENAI_BASE_URL=http://192.168.31.6/v1
+```
+
+You can also pass `--model gemma26b` (or `openai:gemma26b`) on the CLI when the env vars are set.
+
+The API key can be any dummy value for most local OpenAI-compatible servers.
 
 ## CLI flags
 

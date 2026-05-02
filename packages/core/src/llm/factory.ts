@@ -217,11 +217,18 @@ export function createChatModel(config: AgentConfig, modelString?: string): Base
   } else {
     // Infer provider
     const lower = modelName.toLowerCase();
-    if (lower.includes('gpt') || lower.includes('o1')) {
+    const hasOpenAIBase = !!(process.env.OPENAI_BASE_URL || process.env.AGENTBUILD_OPENAI_BASE_URL);
+
+    // Strong priority: if user configured a custom OpenAI-compatible base URL, use openai provider
+    if (hasOpenAIBase) {
+      provider = 'openai';
+    } else if (lower.includes('gpt') || lower.includes('o1')) {
       provider = 'openai';
     } else if (lower.includes('claude-') || lower.includes('sonnet') || lower.includes('haiku')) {
       provider = 'anthropic';
-    } else if (lower.includes('gemini') || lower.includes('gemma')) {
+    } else if (lower.includes('gemini')) {
+      // Only 'gemini' (not loose 'gemma') maps to Google by default.
+      // For local Gemma models served via OpenAI compat, use prefix or set OPENAI_BASE_URL.
       provider = 'google';
     } else if (lower.includes('llama') || lower.includes('mistral') || lower.includes('phi')) {
       provider = 'ollama';
@@ -241,9 +248,15 @@ export function createChatModel(config: AgentConfig, modelString?: string): Base
     let model: any;
     switch (provider) {
       case 'openai':
+        const openAIBaseURL = process.env.OPENAI_BASE_URL || process.env.AGENTBUILD_OPENAI_BASE_URL;
+        // For custom base URLs (local OpenAI-compatible servers), default to 'dummy' if no key provided.
+        const rawOpenAIKey = process.env.OPENAI_API_KEY || process.env.AGENTBUILD_OPENAI_API_KEY;
+        const openAIApiKey = rawOpenAIKey || (openAIBaseURL ? 'dummy' : undefined);
         model = new ChatOpenAI({
           model: name,
+          ...(openAIApiKey ? { apiKey: openAIApiKey } : {}),
           ...commonParams,
+          ...(openAIBaseURL ? { configuration: { baseURL: openAIBaseURL } } : {}),
         });
         break;
       case 'anthropic':
@@ -276,9 +289,13 @@ export function createChatModel(config: AgentConfig, modelString?: string): Base
         break;
       default:
         // Fallback to ChatOpenAI with custom model
+        const fallbackBaseURL = process.env.OPENAI_BASE_URL || process.env.AGENTBUILD_OPENAI_BASE_URL;
+        const fallbackApiKey = process.env.OPENAI_API_KEY || process.env.AGENTBUILD_OPENAI_API_KEY || 'dummy';
         model = new ChatOpenAI({
           model: name,
+          apiKey: fallbackApiKey,
           ...commonParams,
+          ...(fallbackBaseURL ? { configuration: { baseURL: fallbackBaseURL } } : {}),
         });
     }
     return wrapModelWithSanitizer(model, config.projectRoot);
@@ -286,10 +303,15 @@ export function createChatModel(config: AgentConfig, modelString?: string): Base
     // Provide hints for debugging
     const hint = `
 To use model '${modelName}', make sure your API key is correctly configured in your .env:
-  - For OpenAI: OPENAI_API_KEY
+  - For OpenAI: OPENAI_API_KEY (or AGENTBUILD_OPENAI_API_KEY)
   - For Anthropic: ANTHROPIC_API_KEY
   - For Gemini: GOOGLE_API_KEY
-  
+
+For OpenAI-compatible servers (vLLM, LM Studio, local proxies, etc.):
+  AGENTBUILD_MODEL=openai:your-model   (or bare name if OPENAI_BASE_URL set)
+  OPENAI_API_KEY=dummy-or-your-key     # or AGENTBUILD_OPENAI_API_KEY
+  OPENAI_BASE_URL=http://host:port/v1  # or AGENTBUILD_OPENAI_BASE_URL
+
 For local Ollama:
   - Make sure 'ollama serve' is running
   - Run 'ollama pull ${name}' to download the model

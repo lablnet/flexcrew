@@ -18,6 +18,12 @@ describe('parseProvider', () => {
   it('defaults to openai for unknown models', () => {
     expect(parseProvider('unknown-model')).toBe('openai');
   });
+
+  it('treats gemma models as openai when OPENAI_BASE_URL is set', () => {
+    vi.stubEnv('OPENAI_BASE_URL', 'http://192.168.31.6/v1');
+    expect(parseProvider('gemma26b')).toBe('openai');
+    expect(parseProvider('gemma2-9b')).toBe('openai');
+  });
 });
 
 describe('getAuthStatus', () => {
@@ -27,6 +33,8 @@ describe('getAuthStatus', () => {
     vi.stubEnv('ANTHROPIC_API_KEY', '');
     vi.stubEnv('OPENAI_API_KEY', '');
     vi.stubEnv('GOOGLE_API_KEY', '');
+    vi.stubEnv('OPENAI_BASE_URL', '');
+    vi.stubEnv('AGENTBUILD_OPENAI_BASE_URL', '');
   });
 
   afterEach(() => {
@@ -71,5 +79,16 @@ describe('formatAuthStatus', () => {
       keys: {},
     });
     expect(formatted).toContain('not required');
+  });
+
+  it('notes custom base URL for openai compat', () => {
+    vi.stubEnv('OPENAI_BASE_URL', 'http://192.168.31.6/v1');
+    const formatted = formatAuthStatus({
+      model: 'gemma26b',
+      provider: 'openai',
+      keys: { OPENAI_API_KEY: true },
+    });
+    expect(formatted).toContain('custom base URL');
+    expect(formatted).toContain('192.168.31.6');
   });
 });

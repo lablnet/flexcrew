@@ -19,10 +19,13 @@ Inspired by Claude Code and Grok Build — an agent that can read, edit, search,
 - Q&A mode for clarifying questions from the agent
 
 ### Desktop UI
-- Electron app with React + Tailwind
-- Sidebar with conversation history — lists saved sessions from SQLite (`agentbuild.db`)
-- New chat, switch sessions, pick project folder
-- Streaming responses, tool-activity indicators, approval modal
+- Electron app built with React + Tailwind CSS
+- **Modes & Workspaces:** Switch seamlessly between **Build** (host shell coding), **Cowork** (VM-isolated deliverables), **Code** (workspace file explorer & todos), and **Design** (interactive vector canvas)
+- **Sessions Sidebar:** Collapsible sidebar with real-time SQLite history (`agentbuild.db`), session switching, and active project indicator
+- **Interactive Modals:** Dedicated modals for shell/file permission approvals (`ApprovalModal`) and agent clarifying questions (`QAModal`)
+- **Visual Design Canvas:** Integrated canvas supporting agent patches, layer trees, artboards, and exports (`.fig`, `.xd`, `.svg`)
+- **Cowork Projects & Background Scheduler:** Manage isolated project workspaces and configure recurring cron tasks with run output logs
+- **Real-Time Streaming & Activity:** Streaming markdown tokens, live tool badges, diff blocks, and specialist subagent panels
 - Same agent core, tools, and session files as the CLI
 
 ### Models

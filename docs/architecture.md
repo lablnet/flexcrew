@@ -42,8 +42,8 @@ graph TD
    * Core component: [App.tsx](../packages/tui/src/App.tsx).
 
 5. **[desktop](../apps/desktop)**:
-   * Desktop application shell built using Electron-Vite and TailwindCSS.
-   * **Build** and **Cowork** mode tabs. See [desktop_modes.md](desktop_modes.md).
+   * Desktop application shell built using Electron-Vite, React, and TailwindCSS.
+   * Features multi-mode workspaces (**Build**, **Cowork**, **Code**, **Design**), dedicated **Projects** and **Schedule** management views, interactive approval/QA modals, and an integrated vector design canvas. See [desktop_modes.md](desktop_modes.md).
 
 ---
 

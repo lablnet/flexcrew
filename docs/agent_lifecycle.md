@@ -98,3 +98,62 @@ The primary run-turn method resides in [invokeAgent()](../packages/core/src/agen
 State management utilizes LangGraph checkpointers:
 * **Checkpointers:** Graph transitions are automatically saved via the [FileCheckpointSaver](../packages/core/src/services/fileCheckpointer.ts).
 * **Rewinding:** The user can list historical state checkpoints via [listCheckpoints()](../packages/core/src/agent/lifecycle/checkpoints.ts) and roll back the workspace files and prompt history to any checkpoint using [rewind()](../packages/core/src/agent/lifecycle/checkpoints.ts).
+
+---
+
+## 4. UI Layer Lifecycle & IPC Event Bridge
+
+In interactive environments, agent lifecycle events are decoupled from execution via presentation layer bridges:
+
+### A. Terminal UI (TUI) Lifecycle
+* **Client Hook:** Driven by [`useAgentTurn`](../packages/client/src/hooks/useAgentTurn.ts) in `@agentbuild/client`.
+* **Tool Activity:** Hooks into `agent.onToolStart` and `agent.onToolEnd` to append live progress indicators and diff summaries.
+* **Streaming Tokens:** Subscribes to LangChain callbacks (`handleLLMStart`, `handleLLMNewToken`, `handleLLMEnd`) to render real-time thoughts and text streaming in React Ink.
+
+### B. Desktop UI (Electron) Lifecycle
+* **Host Process:** The agent runtime executes in the Electron main process via [`agentHost.ts`](../apps/desktop/src/main/agentHost.ts).
+* **Preload Bridge:** Safe typed IPC interface exposed to renderer via [`preload/index.ts`](../apps/desktop/src/preload/index.ts) (`window.agentApi`).
+* **Renderer Controller:** React frontend managed by [`useDesktopAgent`](../apps/desktop/src/renderer/src/hooks/useDesktopAgent.ts) and [`MainContent`](../apps/desktop/src/renderer/src/pages/MainContent.tsx).
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant UI as Desktop Renderer (React)
+    participant Preload as IPC Bridge (preload)
+    participant Host as Desktop Agent Host (Main)
+    participant Agent as Agent Runtime (Core)
+    participant Graph as LangGraph Execution
+
+    UI->>Preload: agentApi.sendMessage(text, attachments)
+    Preload->>Host: ipcRenderer.invoke('agent:send-message')
+    Host->>UI: emit('agent:turn-start') & ('agent:processing')
+    Host->>Agent: agent.invoke(...)
+    Agent->>Graph: Execute turn
+
+    opt Streaming LLM
+        Graph-->>Host: handleLLMNewToken(token)
+        Host->>UI: emit('agent:stream-token', { token, full })
+    end
+
+    opt Interactive Approval / QA
+        Graph-->>Host: Tool requires approval / QA
+        Host->>UI: emit('agent:approval-needed') or ('agent:qa-needed')
+        UI-->>Host: agentApi.approve(id, choice) / submitQA(id, answers)
+        Host-->>Graph: Resolve blocked execution
+    end
+
+    opt Tool Execution
+        Graph-->>Host: onToolStart / onToolEnd
+        Host->>UI: emit('agent:tool-start') / emit('agent:tool-end')
+    end
+
+    Graph-->>Agent: Turn finished
+    Agent-->>Host: saveHistory()
+    Host->>UI: emit('agent:stream-end'), emit('agent:turn-end'), emit('agent:state')
+    UI->>UI: Reconcile messages, context usage, deliverables & canvas
+```
+
+### C. Interactive Approval & Question-Answering Modals
+* **Approval Flow:** When shell commands or destructive file operations execute, tools trigger an approval hook. In Desktop mode, this emits `agent:approval-needed`, triggering the `ApprovalModal`. The agent suspends execution until the user selects *Once*, *Always*, or *Deny*.
+* **QA Flow:** When the agent needs user clarification (e.g., via `ask_multiple_choice`), it triggers `agent:qa-needed`, rendering the `QAModal` with interactive multi-choice options or open text responses before resuming execution.
+* **Live State Push:** After tool runs that mutate workspace state (such as `plan_task`, `update_todos`, or design canvas tools), `pushState()` broadcasts the updated state to the UI to keep session sidebars, todo checklists, and canvas views in sync.

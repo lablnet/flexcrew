@@ -6,7 +6,7 @@ const root = fileURLToPath(new URL('.', import.meta.url));
 if (process.argv[2] === 'build') {
   await rm(path.join(root, 'dist'), { recursive: true, force: true });
   await mkdir(path.join(root, 'dist'), { recursive: true });
-  for (const file of ['index.html', 'styles.css', 'app.js', 'favicon.ico', 'assets']) await cp(path.join(root, file), path.join(root, 'dist', file), { recursive: true });
+  for (const file of ['index.html', 'old.html', 'styles.css', 'app.js', 'favicon.ico', 'assets']) await cp(path.join(root, file), path.join(root, 'dist', file), { recursive: true });
   console.log('Built marketing site → apps/marketing/dist');
 } else {
   const types = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.ico': 'image/x-icon', '.png': 'image/png', '.svg': 'image/svg+xml' };

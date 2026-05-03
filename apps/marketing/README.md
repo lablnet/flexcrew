@@ -29,4 +29,4 @@ Includes mobile navigation, keyboard-accessible workspace tabs (arrows/Home/End)
 
 ## Coming soon mode
 
-The public `index.html` is currently the FlexCrew coming-soon page. It keeps the brand, tagline, icons, and a working GitHub link; there is no signup form or announced release date. The full product landing page is preserved in `old.html` for launch, alongside its existing CSS and JavaScript. It is included in the production build and available at `/old.html`; the coming-soon page stays at `/`.
+The public `index.html` is currently the FlexCrew coming-soon page. It keeps the brand, tagline, icons, and a responsive preview of current features; there is no signup form or announced release date. The full product landing page is preserved in `old.html` for launch, alongside its existing CSS and JavaScript. It is included in the production build and available at `/old.html`; the coming-soon page stays at `/`.

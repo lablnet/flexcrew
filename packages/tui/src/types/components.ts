@@ -1,5 +1,5 @@
-import { ApprovalChoice } from '@agentbuild/core/types/core.js';
-import { Question } from '@agentbuild/core/types/qa.js';
+import { ApprovalChoice } from '@flexcrew/core/types/core.js';
+import { Question } from '@flexcrew/core/types/qa.js';
 
 export interface QAPaneProps {
   questions: Question[];

@@ -1,28 +1,28 @@
 import { BrowserWindow, shell, clipboard, Notification } from 'electron';
-import { setDesktopBridge } from '@agentbuild/core/services/bridge/desktopBridge.js';
-import type { AgentInstance } from '@agentbuild/core/types/agent_instance.js';
-import { getAllSubagentEntries } from '@agentbuild/core/services/agent/subagentRegistry.js';
-import { setVmBridge } from '@agentbuild/core/services/bridge/vmBridge.js';
+import { setDesktopBridge } from '@flexcrew/core/services/bridge/desktopBridge.js';
+import type { AgentInstance } from '@flexcrew/core/types/agent_instance.js';
+import { getAllSubagentEntries } from '@flexcrew/core/services/agent/subagentRegistry.js';
+import { setVmBridge } from '@flexcrew/core/services/bridge/vmBridge.js';
 import { createVmBridge, checkVmReadiness } from './vm/vmService.js';
-import type { AgentMode } from '@agentbuild/core/types/agent.js';
-import { ConfigManager } from '@agentbuild/core/config/loader.js';
-import { bootstrapAgent } from '@agentbuild/core/services/bootstrap/agentBootstrap.js';
-import type { BootstrappedAgent } from '@agentbuild/core/types/bootstrap.js';
-import { SessionStore } from '@agentbuild/core/services/session/sessionStore.js';
-import { setApprovalProjectRoot, setGlobalApprovalHandler } from '@agentbuild/core/services/agent/approval.js';
+import type { AgentMode } from '@flexcrew/core/types/agent.js';
+import { ConfigManager } from '@flexcrew/core/config/loader.js';
+import { bootstrapAgent } from '@flexcrew/core/services/bootstrap/agentBootstrap.js';
+import type { BootstrappedAgent } from '@flexcrew/core/types/bootstrap.js';
+import { SessionStore } from '@flexcrew/core/services/session/sessionStore.js';
+import { setApprovalProjectRoot, setGlobalApprovalHandler } from '@flexcrew/core/services/agent/approval.js';
 import {
   applyApprovalChoice,
   createApprovalSessionState,
   shouldAutoApprove,
-} from '@agentbuild/core/services/agent/approvalChoice.js';
-import type { ApprovalSessionState } from '@agentbuild/core/types/approval_session.js';
-import { setQAHandler } from '@agentbuild/core/services/agent/qa.js';
-import type { Question } from '@agentbuild/core/types/qa.js';
-import { parseMessageContent } from '@agentbuild/client/utils/messageContent.js';
-import { parseFileChange } from '@agentbuild/client/utils/formatFileChange.js';
-import { abortRun, createRunSignal, clearRunSignal, isRunAborted } from '@agentbuild/core/services/agent/interrupt.js';
-import { AgentConfig, ApprovalType, ContextUsage } from '@agentbuild/core/types/core.js';
-import { SessionMeta } from '@agentbuild/core/types/session.js';
+} from '@flexcrew/core/services/agent/approvalChoice.js';
+import type { ApprovalSessionState } from '@flexcrew/core/types/approval_session.js';
+import { setQAHandler } from '@flexcrew/core/services/agent/qa.js';
+import type { Question } from '@flexcrew/core/types/qa.js';
+import { parseMessageContent } from '@flexcrew/client/utils/messageContent.js';
+import { parseFileChange } from '@flexcrew/client/utils/formatFileChange.js';
+import { abortRun, createRunSignal, clearRunSignal, isRunAborted } from '@flexcrew/core/services/agent/interrupt.js';
+import { AgentConfig, ApprovalType, ContextUsage } from '@flexcrew/core/types/core.js';
+import { SessionMeta } from '@flexcrew/core/types/session.js';
 import {
   normalizeToolName,
   normalizeToolResult,
@@ -30,11 +30,11 @@ import {
   toolActionLabel,
   shouldShowFileDiff,
   shouldShowToolOutput,
-} from '@agentbuild/core/utils/toolResult.js';
+} from '@flexcrew/core/utils/toolResult.js';
 import type { ChatMessage, DesktopAgentState, DeliverableFile, SlashCommandInfo } from '../shared/types.js';
-import type { MessageAttachment, StagedAttachmentInput } from '@agentbuild/core/types/attachment.js';
-import { stageAttachments } from '@agentbuild/core/services/attachment/attachmentStore.js';
-import { ingestAttachmentsForAgent } from '@agentbuild/core/services/attachment/ingestAttachments.js';
+import type { MessageAttachment, StagedAttachmentInput } from '@flexcrew/core/types/attachment.js';
+import { stageAttachments } from '@flexcrew/core/services/attachment/attachmentStore.js';
+import { ingestAttachmentsForAgent } from '@flexcrew/core/services/attachment/ingestAttachments.js';
 import { buildCommandContext } from './commandBridge.js';
 import {
   listWorkspaceFiles,
@@ -43,22 +43,22 @@ import {
   isCoworkSessionName,
   projectIdFromCoworkSession,
   buildCoworkProjectSystemPrompt,
-} from '@agentbuild/core/services/cowork/coworkProjectStore.js';
+} from '@flexcrew/core/services/cowork/coworkProjectStore.js';
 import {
   getCoworkPermissionMode,
   setCoworkPermissionMode,
-} from '@agentbuild/core/services/cowork/coworkPrefsStore.js';
-import { updateScheduleRun } from '@agentbuild/core/services/schedule/scheduleStore.js';
+} from '@flexcrew/core/services/cowork/coworkPrefsStore.js';
+import { updateScheduleRun } from '@flexcrew/core/services/schedule/scheduleStore.js';
 import {
   listScheduleRuns,
   appendScheduleRun,
   updateScheduleRunRecord,
   findScheduleRun,
-} from '@agentbuild/core/services/schedule/scheduleRunStore.js';
-import type { ScheduleRun } from '@agentbuild/core/types/schedule.js';
-import { frequencyToCron } from '@agentbuild/core/utils/scheduleFrequency.js';
-import type { CoworkProject, CoworkProjectSource } from '@agentbuild/core/types/cowork.js';
-import type { PermissionMode } from '@agentbuild/core/types/agent.js';
+} from '@flexcrew/core/services/schedule/scheduleRunStore.js';
+import type { ScheduleRun } from '@flexcrew/core/types/schedule.js';
+import { frequencyToCron } from '@flexcrew/core/utils/scheduleFrequency.js';
+import type { CoworkProject, CoworkProjectSource } from '@flexcrew/core/types/cowork.js';
+import type { PermissionMode } from '@flexcrew/core/types/agent.js';
 import type { ScheduleInput } from '../shared/types/workspace.js';
 import {
   getCoworkWorkspaceFolder,
@@ -68,18 +68,17 @@ import {
   setCoworkWorkspaceFolders,
   isCoworkFolderGranted,
   grantCoworkFolderAccess,
-} from '@agentbuild/core/services/workspace/coworkWorkspace.js';
-import { inferRoleFromMode } from '@agentbuild/core/agent/roles.js';
+} from '@flexcrew/core/services/workspace/coworkWorkspace.js';
+import { inferRoleFromMode } from '@flexcrew/core/agent/roles.js';
 import {
   getCodeWorkspaceFolder,
   clearCodeWorkspace,
   setCodeWorkspaceFolder,
-} from '@agentbuild/core/services/workspace/codeWorkspace.js';
+} from '@flexcrew/core/services/workspace/codeWorkspace.js';
 import {
   getDesignWorkspaceFolder,
-  clearDesignWorkspace,
   setDesignWorkspaceFolder,
-} from '@agentbuild/core/services/workspace/designWorkspace.js';
+} from '@flexcrew/core/services/workspace/designWorkspace.js';
 import {
   defaultSessionName,
   freshSessionName,
@@ -87,11 +86,11 @@ import {
   isCodeSessionName,
   isDesignSessionName,
   sessionModeForName,
-} from '@agentbuild/core/utils/sessionNames.js';
-import { DesignCanvasStore } from '@agentbuild/core/services/design/designCanvasStore.js';
-import type { DesignDocument } from '@agentbuild/core/types/design.js';
+} from '@flexcrew/core/utils/sessionNames.js';
+import { DesignCanvasStore } from '@flexcrew/core/services/design/designCanvasStore.js';
+import type { DesignDocument } from '@flexcrew/core/types/design.js';
 import { startScheduleRunner, stopScheduleRunner } from './scheduleRunner.js';
-import type { ScheduledTask } from '@agentbuild/core/types/schedule.js';
+import type { ScheduledTask } from '@flexcrew/core/types/schedule.js';
 import { getDesktopAppRoot } from './desktopPaths.js';
 import { pickDirectoryWithParent } from './dialogUtils.js';
 import {
@@ -107,7 +106,7 @@ import {
   findGlobalScheduleById,
   globalScheduleStoreRoot,
 } from './desktopGlobalStore.js';
-import { clearSessionTodos, getSessionTodos } from '@agentbuild/core/services/agent/taskTodoRegistry.js';
+import { clearSessionTodos, getSessionTodos } from '@flexcrew/core/services/agent/taskTodoRegistry.js';
 import * as fs from 'fs';
 import * as path from 'path';
 

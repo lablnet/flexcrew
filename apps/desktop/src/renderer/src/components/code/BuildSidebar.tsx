@@ -1,5 +1,5 @@
 import { FolderOpen } from 'lucide-react';
-import type { TaskTodo } from '@agentbuild/core/types/taskTodo.js';
+import type { TaskTodo } from '@flexcrew/core/types/taskTodo.js';
 import type { ContextFile } from '../../../../shared/types/workspace.js';
 import { FolderFileTree } from '../workspace/FolderFileTree.js';
 import { SidebarShell } from '../workspace/sidebar/SidebarShell.js';

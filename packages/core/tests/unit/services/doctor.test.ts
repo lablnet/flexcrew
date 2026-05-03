@@ -15,7 +15,7 @@ describe('doctor', () => {
   let tmpDir: string;
 
   beforeEach(() => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agentbuild-doctor-'));
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'flexcrew-doctor-'));
     mockSpawnSync.mockImplementation((cmd: string) => {
       if (cmd === 'git' || cmd === 'rg' || cmd === 'gh') {
         return { status: 0, stdout: `${cmd} version 1.0.0\n`, stderr: '' } as ReturnType<typeof spawnSync>;
@@ -51,7 +51,7 @@ describe('doctor', () => {
 
   it('formats a readable report', () => {
     const report = formatDoctorReport(tmpDir, 'openai:gpt-4o');
-    expect(report).toContain('AgentBuild Doctor');
+    expect(report).toContain('FlexCrew Doctor');
     expect(report).toContain('Auth Status');
     expect(report).toContain('Node.js');
   });

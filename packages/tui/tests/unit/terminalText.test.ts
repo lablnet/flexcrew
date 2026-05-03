@@ -21,7 +21,7 @@ describe('wrapLineToWidth', () => {
   });
 
   it('wraps long lines to terminal width', () => {
-    const wrapped = wrapLineToWidth('hello world from agentbuild terminal', 10);
+    const wrapped = wrapLineToWidth('hello world from flexcrew terminal', 10);
     expect(wrapped.length).toBeGreaterThan(1);
     expect(wrapped.join(' ')).toContain('hello world');
   });

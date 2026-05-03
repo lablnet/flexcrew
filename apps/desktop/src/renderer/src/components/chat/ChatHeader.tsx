@@ -1,7 +1,7 @@
 import { Cpu} from 'lucide-react';
 import { TopBar } from '@lablnet/ui';
-import type { ContextUsage } from '@agentbuild/core/types/core.js';
-import type { AgentMode } from '@agentbuild/core/types/agent.js';
+import type { ContextUsage } from '@flexcrew/core/types/core.js';
+import type { AgentMode } from '@flexcrew/core/types/agent.js';
 
 interface ChatHeaderProps {
   sessionName: string;

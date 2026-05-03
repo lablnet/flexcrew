@@ -4,12 +4,12 @@ import { BaseMessage } from '@langchain/core/messages';
 import { SessionMeta } from '../../types/session.js';
 import { deserializeMessages, serializeMessages } from './messageSerializer.js';
 import {
-  getAgentbuildDbPath,
+  getFlexCrewDbPath,
   getProjectStoreDir,
   getSessionsDir,
-} from '../../paths/agentbuildPaths.js';
+} from '../../paths/flexcrewPaths.js';
 import { sessionModeForName } from '../../utils/sessionNames.js';
-import { openAgentbuildDatabase, isSqliteAvailable } from './sqliteDatabase.js';
+import { openFlexCrewDatabase, isSqliteAvailable } from './sqliteDatabase.js';
 import type { SqliteDatabase } from './sqliteLoader.js';
 import { ensureProjectDataMigrated } from './sessionMigrator.js';
 
@@ -42,8 +42,8 @@ export class SessionStore {
     }
 
     try {
-      const dbPath = getAgentbuildDbPath(this.projectRoot);
-      this.db = openAgentbuildDatabase(dbPath);
+      const dbPath = getFlexCrewDbPath(this.projectRoot);
+      this.db = openFlexCrewDatabase(dbPath);
       ensureProjectDataMigrated(this.projectRoot);
     } catch {
       this.db = null;

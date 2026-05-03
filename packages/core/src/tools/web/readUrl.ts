@@ -30,7 +30,7 @@ export class ReadUrlTool extends CoreTool<typeof readUrlSchema> {
     try {
       const response = await fetch(url, {
         headers: {
-          'User-Agent': 'Mozilla/5.0 (compatible; AgentBuildBot/1.0;)'
+          'User-Agent': 'Mozilla/5.0 (compatible; FlexCrewBot/1.0;)'
         }
       });
 

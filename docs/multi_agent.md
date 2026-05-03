@@ -1,6 +1,6 @@
 # Multi-Agent Architecture
 
-AgentBuild supports multiple **agent roles** coordinated by a **Primary Agent** per session. There is no separate "master agent" class — orchestration is a behavior of the Primary Agent via tools and policy.
+FlexCrew supports multiple **agent roles** coordinated by a **Primary Agent** per session. There is no separate "master agent" class — orchestration is a behavior of the Primary Agent via tools and policy.
 
 ## Terminology
 
@@ -13,7 +13,7 @@ AgentBuild supports multiple **agent roles** coordinated by a **Primary Agent** 
 
 ## Who decides which agent runs?
 
-1. **User** — Desktop Build/Cowork tabs, `/cowork`, `/subagent`, `AGENTBUILD_MODE=cowork`
+1. **User** — Desktop Build/Cowork tabs, `/cowork`, `/subagent`, `FLEXCREW_MODE=cowork`
 2. **Primary Agent LLM** — Chooses `spawn_subagent`, `delegate_to_cowork`, `delegate_to_coding`, `plan_task`
 3. **Runtime guardrails** — Tool allowlists, command policy, execution tier (see [guardrails.md](guardrails.md))
 
@@ -39,7 +39,7 @@ BaseAgent          — core engine (graph, tools, history, invoke)
 ## Factory
 
 ```typescript
-import { createAgent, createSubagent } from '@agentbuild/core/agent/factory.js';
+import { createAgent, createSubagent } from '@flexcrew/core/agent/factory.js';
 
 const primary = createAgent({ ...config, agentMode: 'build' }); // → CodingAgent
 const cowork = createAgent({ ...config, agentMode: 'cowork' }); // → CoworkAgent
@@ -66,7 +66,7 @@ Specialists get isolated `sessionName` (`sub-<id>`), `persistHistory: false`, an
 
 ## Supervisor
 
-Set `AGENTBUILD_SUPERVISOR=true` or `supervisorEnabled: true`. Before invoke, the supervisor classifies the task and auto-delegates to the right specialist when the role differs from the Primary Agent.
+Set `FLEXCREW_SUPERVISOR=true` or `supervisorEnabled: true`. Before invoke, the supervisor classifies the task and auto-delegates to the right specialist when the role differs from the Primary Agent.
 
 ## Key files
 

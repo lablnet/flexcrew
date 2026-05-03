@@ -1,7 +1,7 @@
 {
-  "name": "@agentbuild/core",
+  "name": "@flexcrew/core",
   "version": "0.1.0",
-  "description": "AgentBuild core agent engine, tools, and services",
+  "description": "FlexCrew core agent engine, tools, and services",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.js",

@@ -1,5 +1,5 @@
 import { X } from 'lucide-react';
-import type { DesignCanvasPatch, DesignElement } from '@agentbuild/core/types/design.js';
+import type { DesignCanvasPatch, DesignElement } from '@flexcrew/core/types/design.js';
 import { layerLabel } from '../../lib/designLayers.js';
 
 interface DesignInspectorProps {

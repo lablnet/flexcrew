@@ -3,17 +3,17 @@ import { PluginManager } from '../../../src/plugins/PluginManager.js';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import { getPluginsDir } from '../../../src/paths/agentbuildPaths.js';
+import { getPluginsDir } from '../../../src/paths/flexcrewPaths.js';
 
 describe('PluginManager', () => {
   it('loads manifest + skills without compiled JS (Claude-style)', async () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agentbuild-plugin-'));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'flexcrew-plugin-'));
     const pluginDir = path.join(root, 'greeting');
-    fs.mkdirSync(path.join(pluginDir, '.agentbuild-plugin'), { recursive: true });
+    fs.mkdirSync(path.join(pluginDir, '.flexcrew-plugin'), { recursive: true });
     fs.mkdirSync(path.join(pluginDir, 'skills', 'hello'), { recursive: true });
 
     fs.writeFileSync(
-      path.join(pluginDir, '.agentbuild-plugin', 'plugin.json'),
+      path.join(pluginDir, '.flexcrew-plugin', 'plugin.json'),
       JSON.stringify({ name: 'greeting', description: 'test plugin' }),
       { encoding: 'utf-8' }
     );
@@ -32,7 +32,7 @@ describe('PluginManager', () => {
   });
 
   it('loads object-style plugins with commands and tools', async () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agentbuild-plugin-'));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'flexcrew-plugin-'));
     const pluginDir = path.join(getPluginsDir(root), 'demo');
     fs.mkdirSync(pluginDir, { recursive: true });
 

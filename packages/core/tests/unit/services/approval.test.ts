@@ -13,7 +13,7 @@ describe('requestApproval', () => {
   let tmpDir: string;
 
   beforeEach(() => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agentbuild-approval-'));
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'flexcrew-approval-'));
     setApprovalProjectRoot(tmpDir);
     setGlobalApprovalHandler(null as any);
   });

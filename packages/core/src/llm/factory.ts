@@ -1,3 +1,4 @@
+import { getFlexCrewEnv } from '../config/env.js';
 import { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import { ChatOpenAI } from '@langchain/openai';
 import { ChatAnthropic } from '@langchain/anthropic';
@@ -7,7 +8,7 @@ import { SystemMessage } from '@langchain/core/messages';
 import { AgentConfig } from '../types/core.js';
 import * as fs from 'fs';
 import * as path from 'path';
-import { getLlmDebugLogPath, getProjectStoreDir } from '../paths/agentbuildPaths.js';
+import { getLlmDebugLogPath, getProjectStoreDir } from '../paths/flexcrewPaths.js';
 
 /**
  * Serialize messages for log.
@@ -217,7 +218,7 @@ export function createChatModel(config: AgentConfig, modelString?: string): Base
   } else {
     // Infer provider
     const lower = modelName.toLowerCase();
-    const hasOpenAIBase = !!(process.env.OPENAI_BASE_URL || process.env.AGENTBUILD_OPENAI_BASE_URL);
+    const hasOpenAIBase = !!(process.env.OPENAI_BASE_URL || getFlexCrewEnv('OPENAI_BASE_URL'));
 
     // Strong priority: if user configured a custom OpenAI-compatible base URL, use openai provider
     if (hasOpenAIBase) {
@@ -248,9 +249,9 @@ export function createChatModel(config: AgentConfig, modelString?: string): Base
     let model: any;
     switch (provider) {
       case 'openai':
-        const openAIBaseURL = process.env.OPENAI_BASE_URL || process.env.AGENTBUILD_OPENAI_BASE_URL;
+        const openAIBaseURL = process.env.OPENAI_BASE_URL || getFlexCrewEnv('OPENAI_BASE_URL');
         // For custom base URLs (local OpenAI-compatible servers), default to 'dummy' if no key provided.
-        const rawOpenAIKey = process.env.OPENAI_API_KEY || process.env.AGENTBUILD_OPENAI_API_KEY;
+        const rawOpenAIKey = process.env.OPENAI_API_KEY || getFlexCrewEnv('OPENAI_API_KEY');
         const openAIApiKey = rawOpenAIKey || (openAIBaseURL ? 'dummy' : undefined);
         model = new ChatOpenAI({
           model: name,
@@ -301,8 +302,8 @@ export function createChatModel(config: AgentConfig, modelString?: string): Base
         break;
       default:
         // Fallback to ChatOpenAI with custom model
-        const fallbackBaseURL = process.env.OPENAI_BASE_URL || process.env.AGENTBUILD_OPENAI_BASE_URL;
-        const fallbackApiKey = process.env.OPENAI_API_KEY || process.env.AGENTBUILD_OPENAI_API_KEY || 'dummy';
+        const fallbackBaseURL = process.env.OPENAI_BASE_URL || getFlexCrewEnv('OPENAI_BASE_URL');
+        const fallbackApiKey = process.env.OPENAI_API_KEY || getFlexCrewEnv('OPENAI_API_KEY') || 'dummy';
         model = new ChatOpenAI({
           model: name,
           apiKey: fallbackApiKey,
@@ -315,14 +316,14 @@ export function createChatModel(config: AgentConfig, modelString?: string): Base
     // Provide hints for debugging
     const hint = `
 To use model '${modelName}', make sure your API key is correctly configured in your .env:
-  - For OpenAI: OPENAI_API_KEY (or AGENTBUILD_OPENAI_API_KEY)
+  - For OpenAI: OPENAI_API_KEY (or FLEXCREW_OPENAI_API_KEY)
   - For Anthropic: ANTHROPIC_API_KEY
   - For Gemini: GOOGLE_API_KEY
 
 For OpenAI-compatible servers (vLLM, LM Studio, local proxies, etc.):
-  AGENTBUILD_MODEL=openai:your-model   (or bare name if OPENAI_BASE_URL set)
-  OPENAI_API_KEY=dummy-or-your-key     # or AGENTBUILD_OPENAI_API_KEY
-  OPENAI_BASE_URL=http://host:port/v1  # or AGENTBUILD_OPENAI_BASE_URL
+  FLEXCREW_MODEL=openai:your-model   (or bare name if OPENAI_BASE_URL set)
+  OPENAI_API_KEY=dummy-or-your-key     # or FLEXCREW_OPENAI_API_KEY
+  OPENAI_BASE_URL=http://host:port/v1  # or FLEXCREW_OPENAI_BASE_URL
 
 For local Ollama:
   - Make sure 'ollama serve' is running

@@ -13,9 +13,9 @@ import {
 import { Workspace } from '../workspace/Workspace.js';
 import { StructuredTool } from '@langchain/core/tools';
 import { loadSkillPromptFromList, loadSkillsFromDir } from '../services/skillLoader.js';
-import { getPluginsDir } from '../paths/agentbuildPaths.js';
+import { getPluginsDir } from '../paths/flexcrewPaths.js';
 
-const MANIFEST_DIRS = ['.agentbuild-plugin', '.claude-plugin'];
+const MANIFEST_DIRS = ['.flexcrew-plugin', '.agentbuild-plugin', '.claude-plugin'];
 
 function isCommandLike(value: unknown): value is Command {
   return (

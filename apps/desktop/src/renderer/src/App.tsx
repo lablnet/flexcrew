@@ -1,5 +1,5 @@
 import { useCallback } from 'react';
-import type { DesignExportFormat } from '@agentbuild/core/types/design.js';
+import type { DesignExportFormat } from '@flexcrew/core/types/design.js';
 import { useDesktopAgent } from './hooks/useDesktopAgent.js';
 import { useAppNavigation } from './hooks/useAppNavigation.js';
 import { useScheduleController } from './hooks/useScheduleController.js';

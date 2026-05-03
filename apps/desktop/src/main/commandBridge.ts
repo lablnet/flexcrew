@@ -1,7 +1,7 @@
-import type { CommandRegistry } from '@agentbuild/core/commands/base.js';
-import type { CommandContext } from '@agentbuild/core/types/commands.js';
-import { reloadExtensions } from '@agentbuild/core/services/bootstrap/agentBootstrap.js';
-import type { BootstrappedAgent } from '@agentbuild/core/types/bootstrap.js';
+import type { CommandRegistry } from '@flexcrew/core/commands/base.js';
+import type { CommandContext } from '@flexcrew/core/types/commands.js';
+import { reloadExtensions } from '@flexcrew/core/services/bootstrap/agentBootstrap.js';
+import type { BootstrappedAgent } from '@flexcrew/core/types/bootstrap.js';
 
 const MARKUP_TAG = /\[\/?(?:bold|cyan|red|green|yellow|magenta|blue|dim|inverse|primary)\]/g;
 

@@ -95,7 +95,7 @@ async function exportAsXd(doc: DesignDocument): Promise<Buffer> {
     children: ['artwork/pasteboard'],
     resources: doc.artboards.map((_, i) => `resources/graphics/artboard-${i}.svg`),
     created: new Date().toISOString(),
-    generator: 'AgentBuild Design',
+    generator: 'FlexCrew Design',
   };
 
   const pasteboard = {
@@ -117,7 +117,7 @@ async function exportAsXd(doc: DesignDocument): Promise<Buffer> {
     zip.file(`resources/graphics/artboard-${i}.svg`, artboardToSvg(doc.artboards[i]));
   }
 
-  zip.file('metadata/creator', JSON.stringify({ name: 'AgentBuild', version: '0.1.0' }));
+  zip.file('metadata/creator', JSON.stringify({ name: 'FlexCrew', version: '0.1.0' }));
 
   return zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
 }
@@ -168,7 +168,7 @@ async function exportAsFig(doc: DesignDocument): Promise<Buffer> {
   zip.file('meta.json', JSON.stringify({
     file_name: doc.name,
     file_key: fileKey,
-    generator: 'AgentBuild Design Export',
+    generator: 'FlexCrew Design Export',
     format: 'fig-compatible',
     note: 'Import SVG artboards into Figma via File > Import if direct open is unsupported.',
   }, null, 2));

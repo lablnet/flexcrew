@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
-import { CodingAgent } from '@agentbuild/core/agent/CodingAgent.js';
+import { CodingAgent } from '@flexcrew/core/agent/CodingAgent.js';
 import { formatNiceFileChange } from '../utils/formatFileChange.js';
-import { abortRun, createRunSignal, clearRunSignal, isRunAborted } from '@agentbuild/core/services/agent/interrupt.js';
+import { abortRun, createRunSignal, clearRunSignal, isRunAborted } from '@flexcrew/core/services/agent/interrupt.js';
 import { parseMessageContent, extractTextMessageContent } from '../utils/messageContent.js';
 
 export function useAgentTurn(

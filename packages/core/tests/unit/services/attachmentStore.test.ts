@@ -17,11 +17,11 @@ describe('attachmentStore', () => {
     tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'ab-att-'));
     storeRoot = path.join(tmp, 'store');
     fs.mkdirSync(storeRoot, { recursive: true });
-    process.env.AGENTBUILD_HOME = path.join(tmp, 'home');
+    process.env.FLEXCREW_HOME = path.join(tmp, 'home');
   });
 
   afterEach(() => {
-    delete process.env.AGENTBUILD_HOME;
+    delete process.env.FLEXCREW_HOME;
     fs.rmSync(tmp, { recursive: true, force: true });
   });
 

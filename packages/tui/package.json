@@ -1,7 +1,7 @@
 {
-  "name": "@agentbuild/tui",
+  "name": "@flexcrew/tui",
   "version": "0.1.0",
-  "description": "Ink terminal UI for AgentBuild",
+  "description": "Ink terminal UI for FlexCrew",
   "type": "module",
   "exports": {
     "./*": "./dist/*"
@@ -12,8 +12,8 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@agentbuild/client": "workspace:*",
-    "@agentbuild/core": "workspace:*",
+    "@flexcrew/client": "workspace:*",
+    "@flexcrew/core": "workspace:*",
     "ink": "^7.1.0",
     "react": "^19.2.7"
   },

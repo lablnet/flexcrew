@@ -1,10 +1,10 @@
 /**
  * Per-schedule execution history (multiple runs per task).
- * Primary storage: SQLite (agentbuild.db). Falls back to schedule-runs/*.json.
+ * Primary storage: SQLite (flexcrew.db). Falls back to schedule-runs/*.json.
  */
 import * as fs from 'fs';
 import * as path from 'path';
-import { getProjectStoreDir } from '../../paths/agentbuildPaths.js';
+import { getProjectStoreDir } from '../../paths/flexcrewPaths.js';
 import type { ScheduleRun } from '../../types/schedule.js';
 import { getProjectDatabase } from '../session/projectDatabase.js';
 import { ensureProjectDataMigrated } from '../session/sessionMigrator.js';

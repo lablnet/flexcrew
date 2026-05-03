@@ -1,6 +1,6 @@
 # Desktop Modes & UI Architecture
 
-The AgentBuild desktop app (built on Electron, React, and Tailwind CSS) provides a multi-mode workspace tailored for development, coworking, visual design, and background automation.
+The FlexCrew desktop app (built on Electron, React, and Tailwind CSS) provides a multi-mode workspace tailored for development, coworking, visual design, and background automation.
 
 ## Primary Agent Modes
 
@@ -40,7 +40,7 @@ The desktop application shell integrates dedicated functional views:
 
 | UI Control | Target Scope | Shell CWD | Agent File Scope |
 |------------|--------------|-----------|------------------|
-| **Sidebar Footer** (folder name) | **Project Root** — workspace anchor, SQLite session store `~/.agentbuild/projects/<slug>/agentbuild.db` | Yes | Primary tree |
+| **Sidebar Footer** (folder name) | **Project Root** — workspace anchor, SQLite session store `~/.flexcrew/projects/<slug>/flexcrew.db` | Yes | Primary tree |
 | **Header “+ connect folder”** | **Connected Folders** — additional absolute folder paths for multi-repo or asset access | No (stays on project root) | Read/write via absolute paths; injected into system prompt |
 | **Cowork / Code Workspace Pickers** | **Mode-specific root folder** | Yes | Scoped to active mode workspace |
 

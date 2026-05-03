@@ -1,4 +1,4 @@
-import { CommandRegistry } from '@agentbuild/core/commands/base.js';
+import { CommandRegistry } from '@flexcrew/core/commands/base.js';
 
 export interface ConsoleUiApi {
   appendHistory: (block: string) => void;

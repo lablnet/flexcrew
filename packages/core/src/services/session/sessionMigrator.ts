@@ -1,11 +1,10 @@
 import * as fs from 'fs';
-import * as os from 'os';
 import * as path from 'path';
 import { SerializedMessage } from '../../types/session.js';
 import type { ScheduledTask, ScheduleRun } from '../../types/schedule.js';
-import { getAgentbuildDbPath, getProjectStoreDir, getSessionsDir } from '../../paths/agentbuildPaths.js';
+import { getFlexCrewDbPath, getFlexCrewHome, getProjectStoreDir, getSessionsDir } from '../../paths/flexcrewPaths.js';
 import { sessionModeForName } from '../../utils/sessionNames.js';
-import { openAgentbuildDatabase } from './sqliteDatabase.js';
+import { openFlexCrewDatabase } from './sqliteDatabase.js';
 import type { SqliteDatabase } from './sqliteLoader.js';
 import { deserializeMessages, serializeMessages } from './messageSerializer.js';
 import { BaseMessage } from '@langchain/core/messages';
@@ -264,7 +263,7 @@ export function migrateProjectDataToSqlite(
   options?: { force?: boolean }
 ): MigrationResult {
   const resolved = path.resolve(projectRoot);
-  const dbPath = getAgentbuildDbPath(resolved);
+  const dbPath = getFlexCrewDbPath(resolved);
   const force = options?.force ?? false;
 
   const result: MigrationResult = {
@@ -285,7 +284,7 @@ export function migrateProjectDataToSqlite(
 
   let db: SqliteDatabase;
   try {
-    db = openAgentbuildDatabase(dbPath);
+    db = openFlexCrewDatabase(dbPath);
   } catch (err) {
     result.error = err instanceof Error ? err.message : String(err);
     return result;
@@ -325,13 +324,12 @@ export function migrateProjectSessionsToSqlite(
   return migrateProjectDataToSqlite(projectRoot, options);
 }
 
-/** Migrate all registered project stores under ~/.agentbuild/projects/. */
+/** Migrate all registered project stores under ~/.flexcrew/projects/. */
 export function migrateAllProjectsToSqlite(options?: {
   force?: boolean;
   home?: string;
 }): MigrationResult[] {
-  const fromEnv = options?.home ?? process.env.AGENTBUILD_HOME?.trim();
-  const root = fromEnv ? path.resolve(fromEnv) : path.join(os.homedir(), '.agentbuild');
+  const root = options?.home ? path.resolve(options.home) : getFlexCrewHome();
   const projectsDir = path.join(root, 'projects');
 
   if (!fs.existsSync(projectsDir)) return [];

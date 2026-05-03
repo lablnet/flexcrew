@@ -8,7 +8,7 @@ export interface MessageAttachment {
   size?: number;
   /** Original path on disk (picker / directory attach). */
   sourcePath?: string;
-  /** Path under ~/.agentbuild/attachments/ (files/images) or directory path. */
+  /** Path under ~/.flexcrew/attachments/ (files/images) or directory path. */
   storedPath: string;
 }
 

@@ -1,6 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { getDesignsDir } from '../../paths/agentbuildPaths.js';
+import { getDesignsDir } from '../../paths/flexcrewPaths.js';
 import type { DesignArtboard, DesignDocument, DesignElement } from '../../types/design.js';
 import { createEmptyDesignDocument } from '../../types/design.js';
 

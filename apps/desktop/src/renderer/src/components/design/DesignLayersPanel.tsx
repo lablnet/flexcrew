@@ -18,7 +18,7 @@ import {
   Group,
 } from 'lucide-react';
 import { cn } from '@lablnet/ui';
-import type { DesignCanvasPatch, DesignElement } from '@agentbuild/core/types/design.js';
+import type { DesignCanvasPatch, DesignElement } from '@flexcrew/core/types/design.js';
 import { layerLabel, moveLayerZIndex, sortLayersTopFirst } from '../../lib/designLayers.js';
 
 interface DesignLayersPanelProps {

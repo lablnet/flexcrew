@@ -4,7 +4,7 @@ import { listSkills } from '../services/skillLoader.js';
 
 export class SkillsCommand extends Command {
   name = 'skills';
-  help = 'List markdown skills in .agentbuild/skills/ (injected into the system prompt).';
+  help = 'List markdown skills in .flexcrew/skills/ (injected into the system prompt).';
 
   async execute(ctx: CommandContext): Promise<string> {
     const skills = listSkills(ctx.agent.config.projectRoot);

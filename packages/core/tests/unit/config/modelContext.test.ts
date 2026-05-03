@@ -31,7 +31,7 @@ describe('resolveContextWindow', () => {
     expect(resolveContextWindow('custom:unknown-model-v9')).toBe(DEFAULT_CONTEXT_WINDOW);
   });
 
-  it('respects explicit AGENTBUILD_CONTEXT_WINDOW via loader integration', () => {
+  it('respects explicit FLEXCREW_CONTEXT_WINDOW via loader integration', () => {
     expect(resolveContextWindow('ollama:llama3')).toBe(32_768);
   });
 });

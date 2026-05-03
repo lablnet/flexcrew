@@ -9,11 +9,11 @@ import {
   Folder,
 } from 'lucide-react';
 import { cn } from '@lablnet/ui';
-import type { AgentMode } from '@agentbuild/core/types/agent.js';
+import type { AgentMode } from '@flexcrew/core/types/agent.js';
 import type { MessageAttachment } from '../../../../shared/types.js';
 import type { SlashCommandInfo } from '../../../../shared/types.js';
 import { SlashCommandMenu } from './SlashCommandMenu.js';
-import { useChatInput } from '@agentbuild/client/hooks/useChatInput.js';
+import { useChatInput } from '@flexcrew/client/hooks/useChatInput.js';
 import { useDesktopAttachments } from '../../hooks/useDesktopAttachments.js';
 import { AttachmentStrip } from './attachments/AttachmentStrip.js';
 import { AddAttachmentMenu } from './attachments/AddAttachmentMenu.js';
@@ -21,7 +21,7 @@ import { VoiceInputButton } from './attachments/VoiceInputButton.js';
 import type { WorkspaceTab } from '../../lib/workspacePicker.js';
 
 const PLACEHOLDER = {
-  chat: 'Send a message to AgentBuild...',
+  chat: 'Send a message to FlexCrew...',
   code: 'Ask to code, debug, test, or refactor…  Type / for commands',
   cowork: 'Write a message...',
   design: 'Describe your design or attach a reference image…',

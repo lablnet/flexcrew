@@ -5,7 +5,7 @@ import cron from 'node-cron';
 import {
   listSchedules,
   type ScheduledTask,
-} from '@agentbuild/core/services/schedule/scheduleStore.js';
+} from '@flexcrew/core/services/schedule/scheduleStore.js';
 
 type TaskRunner = (task: ScheduledTask) => Promise<void>;
 

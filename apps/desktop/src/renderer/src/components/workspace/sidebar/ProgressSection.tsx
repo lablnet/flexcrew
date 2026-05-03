@@ -1,5 +1,5 @@
 import { Circle, CircleCheck, Loader2 } from 'lucide-react';
-import type { TaskTodo } from '@agentbuild/core/types/taskTodo.js';
+import type { TaskTodo } from '@flexcrew/core/types/taskTodo.js';
 import { cn } from '@lablnet/ui';
 import { CollapsibleSection } from './CollapsibleSection.js';
 

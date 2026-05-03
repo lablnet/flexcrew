@@ -1,9 +1,10 @@
 import { app, shell, BrowserWindow, Tray, Menu, nativeImage } from 'electron';
 import { join, dirname } from 'path';
+import { existsSync } from 'fs';
 import { fileURLToPath } from 'url';
 import { electronApp, optimizer, is } from '@electron-toolkit/utils';
 import { registerIpcHandlers } from './ipc.js';
-import { loadPersistedBackgroundTasks } from '@agentbuild/core/tools/task/taskManager.js';
+import { loadPersistedBackgroundTasks } from '@flexcrew/core/tools/task/taskManager.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 let tray: Tray | null = null;
@@ -30,7 +31,7 @@ function createTray(logoPath: string) {
       }
     }
   ]);
-  tray.setToolTip('AgentBuild');
+  tray.setToolTip('FlexCrew');
   tray.setContextMenu(contextMenu);
 }
 
@@ -70,10 +71,16 @@ function createWindow(logoPath: string): BrowserWindow {
   return mainWindow;
 }
 
-app.setName('AgentBuild');
+app.setName('FlexCrew');
+// Reuse browser storage (preferences and local state) from an existing installation.
+const currentUserData = app.getPath('userData');
+const legacyUserData = join(app.getPath('appData'), 'AgentBuild');
+if (!existsSync(currentUserData) && existsSync(legacyUserData)) {
+  app.setPath('userData', legacyUserData);
+}
 
 app.whenReady().then(() => {
-  electronApp.setAppUserModelId('com.agentbuild.desktop');
+  electronApp.setAppUserModelId('com.flexcrew.desktop');
   registerIpcHandlers();
   // Reconcile background tasks from a previous run so still-running ones reappear.
   loadPersistedBackgroundTasks();

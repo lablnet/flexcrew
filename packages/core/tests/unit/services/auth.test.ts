@@ -34,7 +34,7 @@ describe('getAuthStatus', () => {
     vi.stubEnv('OPENAI_API_KEY', '');
     vi.stubEnv('GOOGLE_API_KEY', '');
     vi.stubEnv('OPENAI_BASE_URL', '');
-    vi.stubEnv('AGENTBUILD_OPENAI_BASE_URL', '');
+    vi.stubEnv('FLEXCREW_OPENAI_BASE_URL', '');
   });
 
   afterEach(() => {

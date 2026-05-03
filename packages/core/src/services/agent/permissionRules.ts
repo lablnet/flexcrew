@@ -3,7 +3,7 @@ import * as path from 'path';
 import { minimatch } from 'minimatch';
 import { ApprovalType } from '../../types/core.js';
 import { PermissionDecision, PermissionRules } from '../../types/permissions.js';
-import { getPermissionsPath as resolvePermissionsPath } from '../../paths/agentbuildPaths.js';
+import { getPermissionsPath as resolvePermissionsPath } from '../../paths/flexcrewPaths.js';
 
 const DEFAULT_RULES: PermissionRules = { allow: {}, deny: {} };
 
@@ -63,7 +63,7 @@ export function evaluatePermission(
 }
 
 export function formatPermissionRules(rules: PermissionRules): string {
-  const lines = ['[bold]Permission Rules[/bold] (~/.agentbuild/projects/<project>/permissions.json)\n'];
+  const lines = ['[bold]Permission Rules[/bold] (~/.flexcrew/projects/<project>/permissions.json)\n'];
 
   const formatSection = (title: string, section?: Partial<Record<ApprovalType, boolean | string[]>>) => {
     if (!section || Object.keys(section).length === 0) return;

@@ -50,7 +50,7 @@ describe('permissionRules persistence', () => {
   let tmpDir: string;
 
   beforeEach(() => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agentbuild-perms-'));
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'flexcrew-perms-'));
   });
 
   afterEach(() => {

@@ -7,8 +7,8 @@ import {
   Button, cn, Dialog, DialogContent, DialogHeader, DialogTitle,
   DialogDescription, DialogFooter,
 } from '@lablnet/ui';
-import { sortCoworkProjects } from '@agentbuild/core/utils/coworkProjects.js';
-import type { CoworkProject } from '@agentbuild/core/types/cowork.js';
+import { sortCoworkProjects } from '@flexcrew/core/utils/coworkProjects.js';
+import type { CoworkProject } from '@flexcrew/core/types/cowork.js';
 import type { ProjectSort } from '../../../../shared/types/workspace.js';
 
 interface ProjectPickerPanelProps {

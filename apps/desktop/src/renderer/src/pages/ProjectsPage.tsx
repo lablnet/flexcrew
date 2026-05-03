@@ -20,8 +20,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@lablnet/ui';
-import { sortCoworkProjects } from '@agentbuild/core/utils/coworkProjects.js';
-import type { CoworkProject } from '@agentbuild/core/types/cowork.js';
+import { sortCoworkProjects } from '@flexcrew/core/utils/coworkProjects.js';
+import type { CoworkProject } from '@flexcrew/core/types/cowork.js';
 import type { ProjectSort } from '../../../shared/types/workspace.js';
 import { CreateProjectDialog } from '../components/cowork/CreateProjectDialog.js';
 

@@ -19,7 +19,7 @@ export class ListMcpServersTool extends CoreTool<typeof listMcpServersSchema> {
     if (entries.length === 0) {
       return [
         'No MCP servers configured.',
-        'Add servers to ~/.agentbuild/projects/<slug>/mcp.json or <project>/.agentbuild/mcp.json.',
+        'Add servers to ~/.flexcrew/projects/<slug>/mcp.json or <project>/.flexcrew/mcp.json.',
         'Example: GitHub, Playwright, Postgres, or custom MCP servers.',
       ].join('\n');
     }

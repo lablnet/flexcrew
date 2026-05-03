@@ -18,7 +18,7 @@ flowchart TD
 
 - Desktop **Build** tab → `CodingAgent`, `agentMode: build`
 - Desktop **Cowork** tab → `CoworkAgent`, `agentMode: cowork`
-- CLI defaults to Build (`AGENTBUILD_MODE=build`)
+- CLI defaults to Build (`FLEXCREW_MODE=build`)
 
 ### 2. Tool allowlist
 
@@ -56,6 +56,6 @@ See [vm_execution.md](vm_execution.md).
 ## Configuration
 
 ```bash
-AGENTBUILD_MODE=build|cowork
-AGENTBUILD_PERMISSION_MODE=ask|act
+FLEXCREW_MODE=build|cowork
+FLEXCREW_PERMISSION_MODE=ask|act
 ```

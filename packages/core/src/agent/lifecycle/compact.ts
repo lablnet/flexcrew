@@ -5,7 +5,7 @@ export type { CompactResult } from '../../types/agent_lifecycle.js';
 
 /**
  * Run conversation compaction — shared by `/compact` and auto-compact before invoke.
- * Uses ContextManager.compactHistory() (AgentBuild logic, not a LangChain API).
+ * Uses ContextManager.compactHistory() (FlexCrew logic, not a LangChain API).
  *
  * @param agent Agent runtime state
  * @param focus Optional focus hint from `/compact <focus>`

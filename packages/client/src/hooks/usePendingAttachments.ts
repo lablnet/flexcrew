@@ -1,5 +1,5 @@
 import { useCallback, useState, type ClipboardEvent } from 'react';
-import type { MessageAttachment } from '@agentbuild/core/types/attachment.js';
+import type { MessageAttachment } from '@flexcrew/core/types/attachment.js';
 
 export type PendingAttachment = MessageAttachment & {
   /** Local preview URL (blob) before persisted. */

@@ -6,7 +6,7 @@ import type { CodingAgent } from '../../../src/agent/CodingAgent.js';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import { getPluginsDir } from '../../../src/paths/agentbuildPaths.js';
+import { getPluginsDir } from '../../../src/paths/flexcrewPaths.js';
 
 function createMockAgent(root: string): CodingAgent {
   const workspace = new Workspace(root, false);
@@ -20,12 +20,12 @@ describe('PluginHost', () => {
   let root: string;
 
   beforeEach(() => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'agentbuild-host-'));
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'flexcrew-host-'));
     const pluginDir = path.join(getPluginsDir(root), 'demo');
-    fs.mkdirSync(path.join(pluginDir, '.agentbuild-plugin'), { recursive: true });
+    fs.mkdirSync(path.join(pluginDir, '.flexcrew-plugin'), { recursive: true });
     fs.mkdirSync(path.join(pluginDir, 'skills', 'run'), { recursive: true });
     fs.writeFileSync(
-      path.join(pluginDir, '.agentbuild-plugin', 'plugin.json'),
+      path.join(pluginDir, '.flexcrew-plugin', 'plugin.json'),
       JSON.stringify({ name: 'demo', description: 'demo' }),
       { encoding: 'utf-8' }
     );
@@ -48,10 +48,10 @@ describe('PluginHost', () => {
     expect(host.registry.get('demo:run')).toBeDefined();
     expect(agent.applyExtensions).toHaveBeenCalledTimes(1);
 
-    fs.mkdirSync(path.join(getPluginsDir(root), 'extra', '.agentbuild-plugin'), { recursive: true });
+    fs.mkdirSync(path.join(getPluginsDir(root), 'extra', '.flexcrew-plugin'), { recursive: true });
     fs.mkdirSync(path.join(getPluginsDir(root), 'extra', 'skills', 'new'), { recursive: true });
     fs.writeFileSync(
-      path.join(getPluginsDir(root), 'extra', '.agentbuild-plugin', 'plugin.json'),
+      path.join(getPluginsDir(root), 'extra', '.flexcrew-plugin', 'plugin.json'),
       JSON.stringify({ name: 'extra', description: 'extra' }),
       { encoding: 'utf-8' }
     );

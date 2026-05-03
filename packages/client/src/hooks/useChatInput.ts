@@ -1,5 +1,5 @@
 import { useCallback, useState, type ClipboardEvent, type KeyboardEvent } from 'react';
-import type { MessageAttachment } from '@agentbuild/core/types/attachment.js';
+import type { MessageAttachment } from '@flexcrew/core/types/attachment.js';
 import { usePendingAttachments, type AttachmentAdapter } from './usePendingAttachments.js';
 import { useSpeechInput } from './useSpeechInput.js';
 

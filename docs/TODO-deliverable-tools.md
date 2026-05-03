@@ -42,7 +42,7 @@ flowchart LR
 - Generation runs on **host** (connected folders), not inside VM.
 - Tools stay **Cowork-only** (no git, no `edit_file`).
 - Prompts live in `packages/core/src/prompts/tools/cowork/` (descriptions + usage hints).
-- Optional **template packs** under `<project>/.agentbuild/templates/` (user branding).
+- Optional **template packs** under `<project>/.flexcrew/templates/` (user branding).
 
 ---
 
@@ -88,7 +88,7 @@ flowchart LR
 
 - [ ] Spike `docx` + `pptxgenjs` with one sample deliverable each
 - [ ] Define shared schema: sections/slides map to existing tool args (backward compatible)
-- [ ] Template strategy: built-in themes vs `.agentbuild/templates/`
+- [ ] Template strategy: built-in themes vs `.flexcrew/templates/`
 - [ ] Bundle size impact (desktop Electron)
 - [ ] VM fallback when npm libs insufficient (python-pptx path)
 
@@ -131,7 +131,7 @@ flowchart LR
 
 ### Phase D4 — Templates & branding
 
-- [ ] Load `deck-template.pptx` / `report-template.docx` from `.agentbuild/templates/`
+- [ ] Load `deck-template.pptx` / `report-template.docx` from `.flexcrew/templates/`
 - [ ] Placeholder merge: `{{title}}`, `{{date}}`, section bodies
 - [ ] Desktop: “Templates” picker in Cowork project settings (future)
 

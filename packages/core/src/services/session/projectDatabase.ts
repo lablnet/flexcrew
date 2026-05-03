@@ -1,6 +1,6 @@
 import * as path from 'path';
-import { getAgentbuildDbPath } from '../../paths/agentbuildPaths.js';
-import { isSqliteAvailable, openAgentbuildDatabase } from './sqliteDatabase.js';
+import { getFlexCrewDbPath } from '../../paths/flexcrewPaths.js';
+import { isSqliteAvailable, openFlexCrewDatabase } from './sqliteDatabase.js';
 import type { SqliteDatabase } from './sqliteLoader.js';
 
 const cache = new Map<string, SqliteDatabase>();
@@ -14,7 +14,7 @@ export function getProjectDatabase(projectRoot: string): SqliteDatabase | null {
   if (existing) return existing;
 
   try {
-    const db = openAgentbuildDatabase(getAgentbuildDbPath(key));
+    const db = openFlexCrewDatabase(getFlexCrewDbPath(key));
     cache.set(key, db);
     return db;
   } catch {

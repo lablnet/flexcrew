@@ -1,10 +1,10 @@
-import type { ApprovalChoice } from '@agentbuild/core/types/core.js';
-import type { PermissionMode } from '@agentbuild/core/types/agent.js';
-import type { CoworkProject } from '@agentbuild/core/types/cowork.js';
-import type { Question } from '@agentbuild/core/types/qa.js';
-import type { SessionMeta } from '@agentbuild/core/types/session.js';
+import type { ApprovalChoice } from '@flexcrew/core/types/core.js';
+import type { PermissionMode } from '@flexcrew/core/types/agent.js';
+import type { CoworkProject } from '@flexcrew/core/types/cowork.js';
+import type { Question } from '@flexcrew/core/types/qa.js';
+import type { SessionMeta } from '@flexcrew/core/types/session.js';
 import type { ChatMessage, MessageAttachment, StagedAttachmentInput } from './chat.js';
-import type { ScheduleRun } from '@agentbuild/core/types/schedule.js';
+import type { ScheduleRun } from '@flexcrew/core/types/schedule.js';
 import type { DesktopAgentState } from './agent.js';
 import type { SlashCommandInfo } from './commands.js';
 import type { ScheduleInput, WorkspaceFile } from './workspace.js';
@@ -15,7 +15,7 @@ export interface AgentApi {
   init: (projectRoot?: string) => Promise<DesktopAgentState>;
   listSessions: () => Promise<SessionMeta[]>;
   switchSession: (name: string) => Promise<DesktopAgentState>;
-  newSession: (mode?: import('@agentbuild/core/types/agent.js').AgentMode) => Promise<DesktopAgentState>;
+  newSession: (mode?: import('@flexcrew/core/types/agent.js').AgentMode) => Promise<DesktopAgentState>;
   sendMessage: (
     text: string,
     attachmentInputs?: StagedAttachmentInput[],
@@ -32,17 +32,17 @@ export interface AgentApi {
   getState: () => Promise<DesktopAgentState | null>;
   listCommands: () => Promise<SlashCommandInfo[]>;
   setMode: (mode: 'build' | 'chat' | 'cowork' | 'design') => Promise<DesktopAgentState>;
-  getDesignDocument: () => Promise<import('@agentbuild/core/types/design.js').DesignDocument | null>;
+  getDesignDocument: () => Promise<import('@flexcrew/core/types/design.js').DesignDocument | null>;
   exportDesign: (format: 'fig' | 'xd' | 'svg') => Promise<string | null>;
   patchDesignCanvas: (
-    patch: import('@agentbuild/core/types/design.js').DesignCanvasPatch,
-  ) => Promise<import('@agentbuild/core/types/design.js').DesignDocument | null>;
-  listBackgroundTasks: () => Promise<import('@agentbuild/core/types/task.js').BackgroundTask[]>;
+    patch: import('@flexcrew/core/types/design.js').DesignCanvasPatch,
+  ) => Promise<import('@flexcrew/core/types/design.js').DesignDocument | null>;
+  listBackgroundTasks: () => Promise<import('@flexcrew/core/types/task.js').BackgroundTask[]>;
   stopBackgroundTask: (
     taskId: string,
-  ) => Promise<import('@agentbuild/core/types/task.js').BackgroundTask[]>;
+  ) => Promise<import('@flexcrew/core/types/task.js').BackgroundTask[]>;
   onCanvasUpdated: (
-    cb: (data: { designDocument: import('@agentbuild/core/types/design.js').DesignDocument | null }) => void,
+    cb: (data: { designDocument: import('@flexcrew/core/types/design.js').DesignDocument | null }) => void,
   ) => () => void;
   addConnectedFolders: (folders: string[]) => Promise<DesktopAgentState>;
   selectCoworkProject: (id: string) => Promise<DesktopAgentState>;
@@ -76,7 +76,7 @@ export interface AgentApi {
   setDesignWorkspace: (folder: string) => Promise<DesktopAgentState>;
   setCoworkWorkspace: (folder: string) => Promise<DesktopAgentState>;
   applyWorkspaceFolder: (
-    mode: import('@agentbuild/core/types/agent.js').AgentMode,
+    mode: import('@flexcrew/core/types/agent.js').AgentMode,
     folder: string,
   ) => Promise<DesktopAgentState>;
   applyWorkspaceFolders: (folders: string[]) => Promise<DesktopAgentState>;

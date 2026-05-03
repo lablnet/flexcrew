@@ -1,10 +1,10 @@
-import type { ContextUsage } from '@agentbuild/core/types/core.js';
-import type { AgentMode, PermissionMode } from '@agentbuild/core/types/agent.js';
-import type { SubagentEntry } from '@agentbuild/core/types/subagent.js';
-import type { CoworkProject } from '@agentbuild/core/types/cowork.js';
-import type { ScheduledTask, ScheduleRun } from '@agentbuild/core/types/schedule.js';
-import type { TaskTodo } from '@agentbuild/core/types/taskTodo.js';
-import type { DesignDocument } from '@agentbuild/core/types/design.js';
+import type { ContextUsage } from '@flexcrew/core/types/core.js';
+import type { AgentMode, PermissionMode } from '@flexcrew/core/types/agent.js';
+import type { SubagentEntry } from '@flexcrew/core/types/subagent.js';
+import type { CoworkProject } from '@flexcrew/core/types/cowork.js';
+import type { ScheduledTask, ScheduleRun } from '@flexcrew/core/types/schedule.js';
+import type { TaskTodo } from '@flexcrew/core/types/taskTodo.js';
+import type { DesignDocument } from '@flexcrew/core/types/design.js';
 import type { ChatMessage, DeliverableFile } from './chat.js';
 import type { ContextFile, WorkspaceFile } from './workspace.js';
 
@@ -46,5 +46,5 @@ export interface DesktopAgentState {
   } | null;
 }
 
-export type { SubagentEntry } from '@agentbuild/core/types/subagent.js';
+export type { SubagentEntry } from '@flexcrew/core/types/subagent.js';
 export type { ScheduleRun };

@@ -1,8 +1,8 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import type { ScheduleRun } from '@agentbuild/core/types/schedule.js';
-import type { ScheduledTask } from '@agentbuild/core/types/schedule.js';
-import type { CoworkProject } from '@agentbuild/core/types/cowork.js';
-import type { PermissionMode } from '@agentbuild/core/types/agent.js';
+import type { ScheduleRun } from '@flexcrew/core/types/schedule.js';
+import type { ScheduledTask } from '@flexcrew/core/types/schedule.js';
+import type { CoworkProject } from '@flexcrew/core/types/cowork.js';
+import type { PermissionMode } from '@flexcrew/core/types/agent.js';
 import type { ScheduleInput } from '../../../shared/types/workspace.js';
 import type { MainView } from '../../../shared/types/workspace.js';
 

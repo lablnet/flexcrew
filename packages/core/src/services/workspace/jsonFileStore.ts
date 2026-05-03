@@ -1,12 +1,12 @@
 /**
- * Shared JSON persistence helpers for desktop-global stores (~/.agentbuild/desktop/).
+ * Shared JSON persistence helpers for desktop-global stores (~/.flexcrew/desktop/).
  */
 import * as fs from 'fs';
 import * as path from 'path';
-import { getAgentbuildHome } from '../../paths/agentbuildPaths.js';
+import { getFlexCrewHome } from '../../paths/flexcrewPaths.js';
 
 export function desktopStorePath(filename: string): string {
-  const dir = path.join(getAgentbuildHome(), 'desktop');
+  const dir = path.join(getFlexCrewHome(), 'desktop');
   fs.mkdirSync(dir, { recursive: true });
   return path.join(dir, filename);
 }

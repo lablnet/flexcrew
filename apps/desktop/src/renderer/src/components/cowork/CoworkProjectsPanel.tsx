@@ -6,7 +6,7 @@
  */
 import { FolderKanban, Plus } from 'lucide-react';
 import { Button, cn } from '@lablnet/ui';
-import type { CoworkProject } from '@agentbuild/core/types/cowork.js';
+import type { CoworkProject } from '@flexcrew/core/types/cowork.js';
 
 interface CoworkProjectsPanelProps {
   projects: CoworkProject[];

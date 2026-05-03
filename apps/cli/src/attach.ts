@@ -1,9 +1,9 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import type { AgentConfig } from '@agentbuild/core/types/core.js';
-import type { CodingAgent } from '@agentbuild/core/agent/CodingAgent.js';
-import { ingestAttachmentPaths } from '@agentbuild/core/services/attachment/ingestAttachments.js';
-import { getProjectStoreDir } from '@agentbuild/core/paths/agentbuildPaths.js';
+import type { AgentConfig } from '@flexcrew/core/types/core.js';
+import type { CodingAgent } from '@flexcrew/core/agent/CodingAgent.js';
+import { ingestAttachmentPaths } from '@flexcrew/core/services/attachment/ingestAttachments.js';
+import { getProjectStoreDir } from '@flexcrew/core/paths/flexcrewPaths.js';
 
 export function resolveAttachPaths(paths: string[], cwd: string): string[] {
   const resolved: string[] = [];

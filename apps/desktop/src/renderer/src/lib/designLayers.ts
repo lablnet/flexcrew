@@ -1,4 +1,4 @@
-import type { DesignElement } from '@agentbuild/core/types/design.js';
+import type { DesignElement } from '@flexcrew/core/types/design.js';
 
 export function layerLabel(el: DesignElement): string {
   if (el.name?.trim()) return el.name.trim();

@@ -1,11 +1,11 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
-import { setGlobalApprovalHandler } from '@agentbuild/core/services/agent/approval.js';
+import { setGlobalApprovalHandler } from '@flexcrew/core/services/agent/approval.js';
 import {
   applyApprovalChoice,
   createApprovalSessionState,
   shouldAutoApprove,
-} from '@agentbuild/core/services/agent/approvalChoice.js';
-import { AgentConfig, ApprovalChoice } from '@agentbuild/core/types/core.js';
+} from '@flexcrew/core/services/agent/approvalChoice.js';
+import { AgentConfig, ApprovalChoice } from '@flexcrew/core/types/core.js';
 import { PendingApproval } from '../types/approval.js';
 
 export function useApprovalFlow(
@@ -32,7 +32,7 @@ export function useApprovalFlow(
 
     const [approved, , autoApprove] = applyApprovalChoice(
       choice,
-      pendingApproval.type as import('@agentbuild/core/types/core.js').ApprovalType,
+      pendingApproval.type as import('@flexcrew/core/types/core.js').ApprovalType,
       pendingApproval.details,
       config,
       sessionRef.current,

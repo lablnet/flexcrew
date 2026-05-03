@@ -1,11 +1,11 @@
 {
-  "name": "agentbuild",
+  "name": "flexcrew",
   "version": "0.1.0",
-  "description": "AgentBuild — A powerful, model-agnostic CLI coding agent",
+  "description": "FlexCrew — A powerful, model-agnostic CLI coding agent",
   "type": "module",
   "main": "dist/index.js",
   "bin": {
-    "agentbuild": "./bin/agentbuild.js"
+    "flexcrew": "./bin/flexcrew.js"
   },
   "scripts": {
     "build": "tsc",
@@ -13,9 +13,9 @@
     "start": "node dist/index.js"
   },
   "dependencies": {
-    "@agentbuild/client": "workspace:*",
-    "@agentbuild/core": "workspace:*",
-    "@agentbuild/tui": "workspace:*",
+    "@flexcrew/client": "workspace:*",
+    "@flexcrew/core": "workspace:*",
+    "@flexcrew/tui": "workspace:*",
     "commander": "^15.0.0",
     "ink": "^7.1.0",
     "react": "^19.2.7"

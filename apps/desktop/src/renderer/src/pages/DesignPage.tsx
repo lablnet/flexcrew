@@ -1,13 +1,13 @@
 import { useState, useEffect } from 'react';
 import { Palette, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { cn } from '@lablnet/ui';
-import type { DesignCanvasPatch, DesignDocument, DesignExportFormat } from '@agentbuild/core/types/design.js';
-import type { AgentMode } from '@agentbuild/core/types/agent.js';
+import type { DesignCanvasPatch, DesignDocument, DesignExportFormat } from '@flexcrew/core/types/design.js';
+import type { AgentMode } from '@flexcrew/core/types/agent.js';
 import type { ChatMessage } from '../../../shared/types.js';
 import type { WorkspaceTab } from '../lib/workspacePicker.js';
 import type { SlashCommandInfo } from '../../../shared/types.js';
 import type { MessageAttachment } from '../../../shared/types.js';
-import type { ContextUsage } from '@agentbuild/core/types/core.js';
+import type { ContextUsage } from '@flexcrew/core/types/core.js';
 import { ChatView } from '../components/chat/ChatView.js';
 import { InputBar } from '../components/chat/InputBar.js';
 import { DesignCanvas } from '../components/design/DesignCanvas.js';

@@ -18,7 +18,7 @@ export class WriteProjectMemoryTool extends CoreTool<typeof writeProjectMemorySc
     const ws = this.workspace;
     let targetFile = filename;
     
-    const isOk = MEMORY_FILENAMES.includes(targetFile) || targetFile.startsWith('.agentbuild/');
+    const isOk = MEMORY_FILENAMES.includes(targetFile) || targetFile.startsWith('.flexcrew/');
     if (!isOk) {
       targetFile = 'AGENT.md';
     }

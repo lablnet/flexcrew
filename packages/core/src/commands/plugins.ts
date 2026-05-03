@@ -4,7 +4,7 @@ import type { Command as SlashCommand } from './base.js';
 
 export class PluginsCommand extends Command {
   name = 'plugins';
-  help = 'List loaded plugins (from .agentbuild/plugins/ and --plugin-dir). Use /reload-plugins to refresh.';
+  help = 'List loaded plugins (from .flexcrew/plugins/ and --plugin-dir). Use /reload-plugins to refresh.';
 
   async execute(ctx: CommandContext): Promise<string> {
     const registry = ctx.ui.commandRegistry;
@@ -13,8 +13,8 @@ export class PluginsCommand extends Command {
 
     if (pluginCommands.length === 0) {
       lines.push('[dim]No plugin commands loaded.[/dim]');
-      lines.push('[dim]Add .agentbuild/plugins/<name>/ with .agentbuild-plugin/plugin.json + skills/[/dim]');
-      lines.push('[dim]Or: agentbuild --plugin-dir ./my-plugin[/dim]');
+      lines.push('[dim]Add .flexcrew/plugins/<name>/ with .flexcrew-plugin/plugin.json + skills/[/dim]');
+      lines.push('[dim]Or: flexcrew --plugin-dir ./my-plugin[/dim]');
       return lines.join('\n');
     }
 

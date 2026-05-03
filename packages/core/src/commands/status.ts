@@ -16,7 +16,7 @@ export class StatusCommand extends Command {
     const [used, total, pct] = ctx.agent.usage;
 
     return [
-      '[bold]AgentBuild Status[/bold]',
+      '[bold]FlexCrew Status[/bold]',
       `Version: 0.1.0`,
       `Model: ${ctx.agent.modelName}`,
       `Provider: ${auth.provider}`,

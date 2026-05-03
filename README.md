@@ -1,6 +1,8 @@
 [![Tests](https://github.com/lablnet/agentbuild/actions/workflows/test.yml/badge.svg)](https://github.com/lablnet/agentbuild/actions/workflows/test.yml)
 
-# AgentBuild
+# FlexCrew
+
+**Your models. Your tools. Your crew.**
 
 A **model-agnostic** coding agent built with **LangChain JS + LangGraph JS**. Available as a **terminal CLI** (Ink + React TUI) and a **desktop app** (Electron + React + Tailwind).
 
@@ -21,7 +23,7 @@ Inspired by Claude Code and Grok Build — an agent that can read, edit, search,
 ### Desktop UI
 - Electron app built with React + Tailwind CSS
 - **Modes & Workspaces:** Switch seamlessly between **Build** (host shell coding), **Cowork** (VM-isolated deliverables), **Code** (workspace file explorer & todos), and **Design** (interactive vector canvas)
-- **Sessions Sidebar:** Collapsible sidebar with real-time SQLite history (`agentbuild.db`), session switching, and active project indicator
+- **Sessions Sidebar:** Collapsible sidebar with real-time SQLite history (`flexcrew.db`), session switching, and active project indicator
 - **Interactive Modals:** Dedicated modals for shell/file permission approvals (`ApprovalModal`) and agent clarifying questions (`QAModal`)
 - **Visual Design Canvas:** Integrated canvas supporting agent patches, layer trees, artboards, and exports (`.fig`, `.xd`, `.svg`)
 - **Cowork Projects & Background Scheduler:** Manage isolated project workspaces and configure recurring cron tasks with run output logs
@@ -58,35 +60,35 @@ The agent can call tools on your behalf:
 - `/init` generates a starter `AGENT.md` from your codebase
 
 ### Sessions & checkpoints
-- **Named sessions** stored in SQLite at `~/.agentbuild/projects/<slug>/agentbuild.db` (real-time saves)
+- **Named sessions** stored in SQLite at `~/.flexcrew/projects/<slug>/flexcrew.db` (real-time saves)
 - Continue last session: `-c` / `--continue`
 - Resume by name: `-r <name>` or `/resume <name>`
 - Name a session: `-n <name>`
-- **Checkpoints** before file edits in `~/.agentbuild/projects/<slug>/checkpoints/`
+- **Checkpoints** before file edits in `~/.flexcrew/projects/<slug>/checkpoints/`
 - `/rewind` restores conversation and file snapshots
 - **Scheduled tasks** (desktop) stored in the same SQLite database
 
 ### Permission rules
-- Configure allow/deny patterns in `~/.agentbuild/projects/<slug>/permissions.json`
+- Configure allow/deny patterns in `~/.flexcrew/projects/<slug>/permissions.json`
 - Auto-approve safe commands, block dangerous ones, or prompt as usual
 - View rules with `/permissions`
 
 ### Skills & hooks
 - `/skillify <name>` captures a workflow as a reusable slash command
-- Skills in `.agentbuild/skills/` auto-register on startup
-- Hooks in `.agentbuild/hooks/` (`pre-tool`, `post-tool`, `post-edit`)
+- Skills in `.flexcrew/skills/` auto-register on startup
+- Hooks in `.flexcrew/hooks/` (`pre-tool`, `post-tool`, `post-edit`)
 
 ### Scripting & headless
 - `-p` / `--print` — one-shot query, print response, exit
 - `--output-format json` — structured output for scripts
-- Pipe stdin: `cat file | agentbuild -p "summarize this"`
+- Pipe stdin: `cat file | flexcrew -p "summarize this"`
 - `--headless` — interactive REPL without TUI
 - `--yes` — auto-approve all actions
 
 ### MCP
-- **Global** (user-specific): `~/.agentbuild/projects/<slug>/mcp.json`
-- **Local** (project, commit-friendly): `<project>/.agentbuild/mcp.json` — merged at runtime; local overrides global on name conflicts
-- CLI: `agentbuild mcp add <name> ...` (global) or `--local` for project config
+- **Global** (user-specific): `~/.flexcrew/projects/<slug>/mcp.json`
+- **Local** (project, commit-friendly): `<project>/.flexcrew/mcp.json` — merged at runtime; local overrides global on name conflicts
+- CLI: `flexcrew mcp add <name> ...` (global) or `--local` for project config
 - Agent calls external tools via `mcp_call`
 
 ## Quick start
@@ -96,7 +98,7 @@ The agent can call tools on your behalf:
 ```bash
 pnpm install
 pnpm build
-cp .env.example .env   # set AGENTBUILD_MODEL and API key
+cp .env.example .env   # set FLEXCREW_MODEL and API key
 pnpm start
 ```
 
@@ -109,19 +111,19 @@ cp .env.example .env   # same env vars as CLI
 pnpm dev:desktop
 ```
 
-If you see `Error: Electron uninstall`, run `pnpm install` again (the desktop package downloads Electron in `postinstall`), or manually: `pnpm --filter @agentbuild/desktop rebuild:electron`.
+If you see `Error: Electron uninstall`, run `pnpm install` again (the desktop package downloads Electron in `postinstall`), or manually: `pnpm --filter @flexcrew/desktop rebuild:electron`.
 
 **Remote model:**
 
 ```env
-AGENTBUILD_MODEL=anthropic:claude-3-5-sonnet-20241022
+FLEXCREW_MODEL=anthropic:claude-3-5-sonnet-20241022
 ANTHROPIC_API_KEY=sk-ant-...
 ```
 
 **Local Ollama:**
 
 ```env
-AGENTBUILD_MODEL=ollama:llama3
+FLEXCREW_MODEL=ollama:llama3
 ```
 
 Requires `ollama serve` and `ollama pull <model>`.
@@ -129,15 +131,15 @@ Requires `ollama serve` and `ollama pull <model>`.
 **OpenAI-compatible server (custom base URL):**
 
 ```env
-AGENTBUILD_MODEL=gemma26b
-AGENTBUILD_OPENAI_API_KEY=dummy
-AGENTBUILD_OPENAI_BASE_URL=http://192.168.31.6/v1
+FLEXCREW_MODEL=gemma26b
+FLEXCREW_OPENAI_API_KEY=dummy
+FLEXCREW_OPENAI_BASE_URL=http://192.168.31.6/v1
 ```
 
 Or using standard names:
 
 ```env
-AGENTBUILD_MODEL=openai:gemma26b
+FLEXCREW_MODEL=openai:gemma26b
 OPENAI_API_KEY=dummy
 OPENAI_BASE_URL=http://192.168.31.6/v1
 ```
@@ -205,13 +207,13 @@ cat package.json | pnpm start -- -p "summarize dependencies" --output-format jso
 
 ## Storage layout
 
-**Global runtime store** (`~/.agentbuild/`, override with `AGENTBUILD_HOME`):
+**Global runtime store** (`~/.flexcrew/`, override with `FLEXCREW_HOME`):
 
 ```
-~/.agentbuild/projects/<project-slug>/
-├── agentbuild.db        # SQLite — sessions, messages, schedules, schedule runs, cowork projects
+~/.flexcrew/projects/<project-slug>/
+├── flexcrew.db        # SQLite — sessions, messages, schedules, schedule runs, cowork projects
 ├── meta.json            # project root + slug mapping
-├── sessions/            # Legacy session JSON (backup; migrated into agentbuild.db)
+├── sessions/            # Legacy session JSON (backup; migrated into flexcrew.db)
 ├── designs/             # Design canvas documents (JSON files, one per session)
 ├── langgraph/           # LangGraph checkpoints
 ├── checkpoints/         # Auto-snapshots before file edits
@@ -229,13 +231,13 @@ If you have existing data from before SQLite storage, run the one-time migration
 
 ```bash
 pnpm install   # builds better-sqlite3 native module for your Node version
-pnpm --filter @agentbuild/core migrate:sqlite
+pnpm --filter @flexcrew/core migrate:sqlite
 ```
 
 Force re-import (overwrites existing SQLite rows from legacy JSON):
 
 ```bash
-pnpm --filter @agentbuild/core migrate:sqlite -- --force
+pnpm --filter @flexcrew/core migrate:sqlite -- --force
 ```
 
 Migration runs automatically on first app launch when legacy JSON is found. Legacy files are kept as backup.
@@ -243,15 +245,15 @@ Migration runs automatically on first app launch when legacy JSON is found. Lega
 **Desktop dev:** Electron uses a different Node ABI than the CLI. After `pnpm install` or core changes, rebuild the SQLite native module:
 
 ```bash
-pnpm --filter @agentbuild/desktop rebuild:electron
+pnpm --filter @flexcrew/desktop rebuild:electron
 ```
 
 If you see `__filename is not defined` in the desktop app, run the rebuild above — that means `better-sqlite3` was compiled for the wrong Node version.
 
-**Project-local config** (`<project>/.agentbuild/` — stays in the repo):
+**Project-local config** (`<project>/.flexcrew/` — stays in the repo):
 
 ```
-.agentbuild/
+.flexcrew/
 ├── skills/              # Custom skills (/skillify) — injected into system prompt
 ├── plugins/             # Plugin packages
 ├── hooks/               # pre-tool, post-tool, post-edit scripts
@@ -264,16 +266,16 @@ pnpm workspace monorepo — shared core, separate presentation layers:
 
 ```
 packages/
-├── core/              # @agentbuild/core — agent, tools, services, types
-├── client/            # @agentbuild/client — shared React hooks
-└── tui/               # @agentbuild/tui — Ink terminal UI
+├── core/              # @flexcrew/core — agent, tools, services, types
+├── client/            # @flexcrew/client — shared React hooks
+└── tui/               # @flexcrew/tui — Ink terminal UI
 
 apps/
-├── cli/               # agentbuild — commander entry, headless, print, bin
-└── desktop/           # @agentbuild/desktop — Electron main + React renderer
+├── cli/               # flexcrew — commander entry, headless, print, bin
+└── desktop/           # @flexcrew/desktop — Electron main + React renderer
 ```
 
-**`@agentbuild/core`** holds the engine (no React, Ink, or Electron):
+**`@flexcrew/core`** holds the engine (no React, Ink, or Electron):
 
 ```
 packages/core/src/
@@ -290,7 +292,7 @@ packages/core/src/
 └── utils/             # Diff + token estimation
 ```
 
-Desktop runs the agent in the Electron **main process**; the renderer talks over IPC. CLI and desktop both read/write `~/.agentbuild/projects/<slug>/agentbuild.db`.
+Desktop runs the agent in the Electron **main process**; the renderer talks over IPC. CLI and desktop both read/write `~/.flexcrew/projects/<slug>/flexcrew.db`.
 
 ## Development
 
@@ -308,10 +310,18 @@ pnpm start:desktop    # preview built desktop app
 Run tests or build a single package:
 
 ```bash
-pnpm --filter @agentbuild/core test
-pnpm --filter agentbuild build
+pnpm --filter @flexcrew/core test
+pnpm --filter flexcrew build
 ```
 
 ## License
 
 MIT
+
+## Upgrading from AgentBuild
+
+The CLI is now `flexcrew`, workspace packages use `@flexcrew/*`, and new settings use the `FLEXCREW_` prefix. Existing `AGENTBUILD_` environment variables are accepted as fallbacks; an explicitly set `FLEXCREW_` value wins.
+
+New installations use `~/.flexcrew`, project configuration in `.flexcrew/`, and `flexcrew.db`. If the new location is absent, existing `.agentbuild` directories and `agentbuild.db` databases are reused in place, including SQLite journals. No user data is moved or deleted. Existing `.agentbuild-plugin` manifests and project memory files remain readable. Avoid creating an empty new directory alongside an old installation until you are ready to switch, as the new directory takes precedence.
+
+The source repository remains at its existing GitHub URL until it is renamed separately.

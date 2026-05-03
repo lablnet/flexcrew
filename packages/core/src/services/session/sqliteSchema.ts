@@ -1,7 +1,7 @@
 /** Current SQLite schema version — bump when adding migrations. */
 export const SCHEMA_VERSION = 2;
 
-/** DDL for a fresh AgentBuild project database. */
+/** DDL for a fresh FlexCrew project database. */
 export const INITIAL_SCHEMA_SQL = `
 PRAGMA journal_mode = WAL;
 PRAGMA synchronous = NORMAL;

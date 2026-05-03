@@ -4,7 +4,7 @@ import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { oneDark } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import { cn } from '@lablnet/ui';
 import { DiffBlock } from './DiffBlock.js';
-import { parseFileChange } from '@agentbuild/client/utils/formatFileChange.js';
+import { parseFileChange } from '@flexcrew/client/utils/formatFileChange.js';
 
 interface MarkdownContentProps {
   content: string;

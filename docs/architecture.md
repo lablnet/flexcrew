@@ -1,10 +1,10 @@
 # System Architecture
 
-This document describes the high-level architecture of `agentbuild`, a modular monorepo system for building and executing agentic applications. 
+This document describes the high-level architecture of `flexcrew`, a modular monorepo system for building and executing agentic applications.
 
 ## Monorepo Package Structure
 
-`agentbuild` is organized as a monorepo with shared libraries under `packages/` and deployable apps under `apps/`:
+`flexcrew` is organized as a monorepo with shared libraries under `packages/` and deployable apps under `apps/`:
 
 ```mermaid
 graph TD
@@ -18,7 +18,7 @@ graph TD
 
 ### Packages Overview
 
-1. **[core](../packages/core)**: 
+1. **[core](../packages/core)**:
    * The runtime engine of the agent.
    * Built on top of **LangGraph**, it coordinates tool registration, model interaction, system prompt building, history loading, checkpointer persistence, and token budget management.
    * [BaseAgent](../packages/core/src/agent/BaseAgent.ts) — core engine.
@@ -32,7 +32,7 @@ graph TD
    * Core hook: [useAgentTurn](../packages/client/src/hooks/useAgentTurn.ts).
 
 3. **[cli](../apps/cli)**:
-   * The command-line entry point (`bin/agentbuild`).
+   * The command-line entry point (`bin/flexcrew`).
    * Orchestrates booting up the agent and routing to print/headless mode or full interactive TUI mode.
    * Main class: [main.ts](../apps/cli/src/main.ts).
 
@@ -142,7 +142,7 @@ graph TD
 | `services/` | Sessions, permissions, MCP, cowork projects, schedules |
 | `workspace/` | Project root resolution and path helpers |
 
-Cross-package types: `packages/client/types/` and `apps/desktop/shared/types/` mirror UI-facing shapes; runtime truth lives in `@agentbuild/core`.
+Cross-package types: `packages/client/types/` and `apps/desktop/shared/types/` mirror UI-facing shapes; runtime truth lives in `@flexcrew/core`.
 
 ---
 
@@ -168,10 +168,10 @@ The legacy `utils/runCommand.ts` direct `spawnSync` path was removed; workflow t
 
 | Scope | Path |
 |-------|------|
-| Global store | `~/.agentbuild/` (override: `AGENTBUILD_HOME`) |
-| Per-project runtime | `~/.agentbuild/projects/<project-slug>/` — sessions, checkpoints, permissions, global MCP merge |
-| Project-local config | `<project>/.agentbuild/skills/`, `plugins/`, `hooks/`, `mcp.json` |
-| Cowork project data | `~/.agentbuild/projects/<slug>/cowork/<id>/` |
+| Global store | `~/.flexcrew/` (override: `FLEXCREW_HOME`) |
+| Per-project runtime | `~/.flexcrew/projects/<project-slug>/` — sessions, checkpoints, permissions, global MCP merge |
+| Project-local config | `<project>/.flexcrew/skills/`, `plugins/`, `hooks/`, `mcp.json` |
+| Cowork project data | `~/.flexcrew/projects/<slug>/cowork/<id>/` |
 | Cowork sessions | Session name `cowork-<projectId>` (see `types/cowork.ts`) |
 
 ---
@@ -179,6 +179,6 @@ The legacy `utils/runCommand.ts` direct `spawnSync` path was removed; workflow t
 ## Technical Stack & Design Principles
 
 * **LangGraph + LangChain:** Used as the execution graph to enable flexible cyclic agent runs (React Agent architecture).
-* **Modular Frontends:** TUI (Terminal) and Desktop (GUI) share underlying state hooks implemented in `@agentbuild/client`.
+* **Modular Frontends:** TUI (Terminal) and Desktop (GUI) share underlying state hooks implemented in `@flexcrew/client`.
 * **Budget Tracking:** Enforces real-time cost tracking to prevent uncontrolled token or monetary budget overrun.
 * **Extensible Plugins / MCP:** Leverages the Model Context Protocol (MCP) to seamlessly discover and connect third-party toolkits.

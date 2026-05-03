@@ -14,23 +14,23 @@ import {
   updateScheduleRunRecord,
 } from '../../../src/services/schedule/scheduleRunStore.js';
 import type { ScheduledTask, ScheduleRun } from '../../../src/types/schedule.js';
-import { getAgentbuildDbPath } from '../../../src/paths/agentbuildPaths.js';
+import { getFlexCrewDbPath } from '../../../src/paths/flexcrewPaths.js';
 
 describe('schedule stores (SQLite)', () => {
   let tmpDir: string;
   let projectRoot: string;
-  const prevHome = process.env.AGENTBUILD_HOME;
+  const prevHome = process.env.FLEXCREW_HOME;
 
   beforeEach(() => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agentbuild-schedule-'));
-    process.env.AGENTBUILD_HOME = tmpDir;
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'flexcrew-schedule-'));
+    process.env.FLEXCREW_HOME = tmpDir;
     projectRoot = path.join(tmpDir, 'project');
     fs.mkdirSync(projectRoot, { recursive: true });
   });
 
   afterEach(() => {
-    if (prevHome === undefined) delete process.env.AGENTBUILD_HOME;
-    else process.env.AGENTBUILD_HOME = prevHome;
+    if (prevHome === undefined) delete process.env.FLEXCREW_HOME;
+    else process.env.FLEXCREW_HOME = prevHome;
     fs.rmSync(tmpDir, { recursive: true, force: true });
   });
 
@@ -48,7 +48,7 @@ describe('schedule stores (SQLite)', () => {
 
   it('saves and lists schedules in SQLite', () => {
     saveSchedule(projectRoot, sampleTask());
-    expect(fs.existsSync(getAgentbuildDbPath(projectRoot))).toBe(true);
+    expect(fs.existsSync(getFlexCrewDbPath(projectRoot))).toBe(true);
 
     const list = listSchedules(projectRoot);
     expect(list).toHaveLength(1);

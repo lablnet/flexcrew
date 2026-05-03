@@ -3,21 +3,21 @@
  * One-time migration: import legacy JSON into per-project SQLite databases.
  *
  * Usage:
- *   pnpm --filter @agentbuild/core migrate:sqlite
- *   pnpm --filter @agentbuild/core migrate:sqlite -- --force
+ *   pnpm --filter @flexcrew/core migrate:sqlite
+ *   pnpm --filter @flexcrew/core migrate:sqlite -- --force
  */
 import { migrateAllProjectsToSqlite } from '../src/services/session/sessionMigrator.js';
 
 const force = process.argv.includes('--force');
 
-console.log('AgentBuild — migrate JSON → SQLite');
+console.log('FlexCrew — migrate JSON → SQLite');
 console.log(`Force re-import: ${force ? 'yes' : 'no'}`);
 console.log('');
 
 const results = migrateAllProjectsToSqlite({ force });
 
 if (results.length === 0) {
-  console.log('No project stores found under ~/.agentbuild/projects/');
+  console.log('No project stores found under ~/.flexcrew/projects/');
   process.exit(0);
 }
 
@@ -56,4 +56,4 @@ console.log(
   `Done — ${totalSessions} sessions, ${totalMessages} messages, ${totalCowork} cowork projects, ` +
     `${totalSchedules} schedules, ${totalRuns} schedule runs imported.`
 );
-console.log('Legacy JSON files are kept as backup; SQLite (agentbuild.db) is the source of truth.');
+console.log('Legacy JSON files are kept as backup; SQLite (flexcrew.db) is the source of truth.');

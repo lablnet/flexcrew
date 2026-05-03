@@ -1,3 +1,4 @@
+import { getFlexCrewEnv } from '../config/env.js';
 import * as fs from 'fs';
 import * as path from 'path';
 import { spawnSync } from 'child_process';
@@ -60,7 +61,7 @@ export function runDoctor(projectRoot: string, model: string): DoctorCheck[] {
   }
 
   // Check custom OpenAI-compatible base URL
-  const openAIBase = process.env.OPENAI_BASE_URL || process.env.AGENTBUILD_OPENAI_BASE_URL;
+  const openAIBase = process.env.OPENAI_BASE_URL || getFlexCrewEnv('OPENAI_BASE_URL');
   if (openAIBase && (auth.provider === 'openai' || model.toLowerCase().includes('openai'))) {
     // Basic reachability: hit /models endpoint (common for OpenAI compat)
     const url = openAIBase.replace(/\/$/, '') + '/models';
@@ -88,7 +89,7 @@ function checkCommand(cmd: string, args: string[], label?: string): DoctorCheck 
 
 export function formatDoctorReport(projectRoot: string, model: string): string {
   const checks = runDoctor(projectRoot, model);
-  const lines = ['[bold]AgentBuild Doctor[/bold]\n'];
+  const lines = ['[bold]FlexCrew Doctor[/bold]\n'];
 
   for (const c of checks) {
     const icon = c.ok ? '[green]✓[/green]' : '[yellow]![/yellow]';

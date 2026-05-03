@@ -18,10 +18,10 @@ export function isSqliteAvailable(): boolean {
 }
 
 /**
- * Open (or create) the per-project AgentBuild SQLite database.
- * Location: ~/.agentbuild/projects/<slug>/agentbuild.db
+ * Open (or create) the per-project FlexCrew SQLite database.
+ * Location: ~/.flexcrew/projects/<slug>/flexcrew.db
  */
-export function openAgentbuildDatabase(dbPath: string): SqliteDatabase {
+export function openFlexCrewDatabase(dbPath: string): SqliteDatabase {
   const dir = path.dirname(dbPath);
   fs.mkdirSync(dir, { recursive: true });
 

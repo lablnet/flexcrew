@@ -5,23 +5,23 @@ import * as path from 'path';
 import { HumanMessage, AIMessage } from '@langchain/core/messages';
 import { SessionStore } from '../../../src/services/session/sessionStore.js';
 import { migrateProjectDataToSqlite } from '../../../src/services/session/sessionMigrator.js';
-import { getAgentbuildDbPath, getSessionsDir } from '../../../src/paths/agentbuildPaths.js';
+import { getFlexCrewDbPath, getSessionsDir } from '../../../src/paths/flexcrewPaths.js';
 
 describe('sessionMigrator', () => {
   let tmpDir: string;
   let projectRoot: string;
-  const prevHome = process.env.AGENTBUILD_HOME;
+  const prevHome = process.env.FLEXCREW_HOME;
 
   beforeEach(() => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agentbuild-migrate-'));
-    process.env.AGENTBUILD_HOME = tmpDir;
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'flexcrew-migrate-'));
+    process.env.FLEXCREW_HOME = tmpDir;
     projectRoot = path.join(tmpDir, 'project');
     fs.mkdirSync(projectRoot, { recursive: true });
   });
 
   afterEach(() => {
-    if (prevHome === undefined) delete process.env.AGENTBUILD_HOME;
-    else process.env.AGENTBUILD_HOME = prevHome;
+    if (prevHome === undefined) delete process.env.FLEXCREW_HOME;
+    else process.env.FLEXCREW_HOME = prevHome;
     fs.rmSync(tmpDir, { recursive: true, force: true });
   });
 
@@ -40,7 +40,7 @@ describe('sessionMigrator', () => {
     const result = migrateProjectDataToSqlite(projectRoot);
     expect(result.sessionsImported).toBe(1);
     expect(result.messagesImported).toBe(2);
-    expect(fs.existsSync(getAgentbuildDbPath(projectRoot))).toBe(true);
+    expect(fs.existsSync(getFlexCrewDbPath(projectRoot))).toBe(true);
 
     const store = new SessionStore(projectRoot);
     const loaded = store.load('code-legacy-test');

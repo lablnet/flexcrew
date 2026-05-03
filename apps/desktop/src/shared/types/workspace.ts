@@ -1,6 +1,6 @@
-import type { PermissionMode } from '@agentbuild/core/types/agent.js';
-import type { CoworkProject } from '@agentbuild/core/types/cowork.js';
-import type { ScheduledTask } from '@agentbuild/core/types/schedule.js';
+import type { PermissionMode } from '@flexcrew/core/types/agent.js';
+import type { CoworkProject } from '@flexcrew/core/types/cowork.js';
+import type { ScheduledTask } from '@flexcrew/core/types/schedule.js';
 
 export interface WorkspaceFile {
   name: string;

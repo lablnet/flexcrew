@@ -1,6 +1,6 @@
 import { CheckCircle2, AlertCircle, Loader2, SkipForward, Play } from 'lucide-react';
 import { cn } from '@lablnet/ui';
-import type { ScheduledTask } from '@agentbuild/core/types/schedule.js';
+import type { ScheduledTask } from '@flexcrew/core/types/schedule.js';
 
 interface ScheduleRunOutputProps {
   schedule: ScheduledTask;

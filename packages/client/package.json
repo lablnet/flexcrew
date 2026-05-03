@@ -1,7 +1,7 @@
 {
-  "name": "@agentbuild/client",
+  "name": "@flexcrew/client",
   "version": "0.1.0",
-  "description": "Shared React hooks for AgentBuild UIs",
+  "description": "Shared React hooks for FlexCrew UIs",
   "type": "module",
   "exports": {
     "./*": "./dist/*"
@@ -12,7 +12,7 @@
     "test:watch": "vitest"
   },
   "dependencies": {
-    "@agentbuild/core": "workspace:*"
+    "@flexcrew/core": "workspace:*"
   },
   "peerDependencies": {
     "react": "^19.0.0"

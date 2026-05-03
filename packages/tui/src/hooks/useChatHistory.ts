@@ -1,15 +1,15 @@
 import { useState, useCallback, useEffect } from 'react';
 import * as fs from 'fs';
 import * as path from 'path';
-import { CodingAgent } from '@agentbuild/core/agent/CodingAgent.js';
-import { AgentConfig } from '@agentbuild/core/types/core.js';
+import { CodingAgent } from '@flexcrew/core/agent/CodingAgent.js';
+import { AgentConfig } from '@flexcrew/core/types/core.js';
 import { applyThemeMarkup } from '../theme.js';
-import { extractTextMessageContent } from '@agentbuild/client/utils/messageContent.js';
-import { getInputHistoryPath } from '@agentbuild/core/paths/agentbuildPaths.js';
+import { extractTextMessageContent } from '@flexcrew/client/utils/messageContent.js';
+import { getInputHistoryPath } from '@flexcrew/core/paths/flexcrewPaths.js';
 
 export function buildBlocksFromAgent(config: AgentConfig, agent: CodingAgent): string[] {
   const welcome = applyThemeMarkup(
-    `[bold][primary]AgentBuild[/primary][/bold] [dim]•[/dim] LangChain + LangGraph coding agent\n\n` +
+    `[bold][primary]FlexCrew[/primary][/bold] [dim]•[/dim] LangChain + LangGraph coding agent\n\n` +
     `[bold]Enter[/bold] to send   [dim]•[/dim]   [bold]Option+Enter[/bold] (or Escape+Enter) for new line\n` +
     `[dim]@file.ext[/dim] to attach files   [dim]•[/dim]   [dim]/help[/dim] for commands`,
     config.theme

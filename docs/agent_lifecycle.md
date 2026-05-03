@@ -106,7 +106,7 @@ State management utilizes LangGraph checkpointers:
 In interactive environments, agent lifecycle events are decoupled from execution via presentation layer bridges:
 
 ### A. Terminal UI (TUI) Lifecycle
-* **Client Hook:** Driven by [`useAgentTurn`](../packages/client/src/hooks/useAgentTurn.ts) in `@agentbuild/client`.
+* **Client Hook:** Driven by [`useAgentTurn`](../packages/client/src/hooks/useAgentTurn.ts) in `@flexcrew/client`.
 * **Tool Activity:** Hooks into `agent.onToolStart` and `agent.onToolEnd` to append live progress indicators and diff summaries.
 * **Streaming Tokens:** Subscribes to LangChain callbacks (`handleLLMStart`, `handleLLMNewToken`, `handleLLMEnd`) to render real-time thoughts and text streaming in React Ink.
 

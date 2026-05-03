@@ -1,6 +1,6 @@
-# AgentBuild — Complete Feature Testing Guide
+# FlexCrew — Complete Feature Testing Guide
 
-Hands-on documentation for testing **every** feature in AgentBuild. Work through sections in order, or jump to what you need.
+Hands-on documentation for testing **every** feature in FlexCrew. Work through sections in order, or jump to what you need.
 
 **Quick checklist version:** [try.md](./try.md)
 
@@ -36,7 +36,7 @@ Hands-on documentation for testing **every** feature in AgentBuild. Work through
 
 ## 1. Prerequisites
 
-From the **agentbuild repo root** (not `example/`):
+From the **flexcrew repo root** (not `example/`):
 
 ```bash
 pnpm install
@@ -48,11 +48,11 @@ Edit `.env`:
 
 ```env
 # Remote model (pick one provider)
-AGENTBUILD_MODEL=anthropic:claude-3-5-sonnet-20241022
+FLEXCREW_MODEL=anthropic:claude-3-5-sonnet-20241022
 ANTHROPIC_API_KEY=sk-ant-...
 
 # OR local Ollama (no API key)
-# AGENTBUILD_MODEL=ollama:llama3
+# FLEXCREW_MODEL=ollama:llama3
 ```
 
 Verify install:
@@ -144,7 +144,7 @@ Type each command in the TUI. Use `/help` to see the live list.
 
 | Command | How to test | Expected |
 |---------|-------------|----------|
-| `/resume` | `/resume` | Lists `.agentbuild/sessions/` |
+| `/resume` | `/resume` | Lists `.flexcrew/sessions/` |
 | `/resume <name>` | `/resume my-session` | Loads named session |
 | `/rewind list` | After a file edit | Lists LangGraph + file checkpoints |
 | `/rewind` | After edit | Restores previous conversation + files |
@@ -162,8 +162,8 @@ Type each command in the TUI. Use `/help` to see the live list.
 
 | Command | How to test | Expected |
 |---------|-------------|----------|
-| `/skills` | `/skills` | Lists `.agentbuild/skills/*/SKILL.md` |
-| `/skillify demo` | `/skillify demo` | Creates `.agentbuild/skills/demo/SKILL.md` |
+| `/skills` | `/skills` | Lists `.flexcrew/skills/*/SKILL.md` |
+| `/skillify demo` | `/skillify demo` | Creates `.flexcrew/skills/demo/SKILL.md` |
 | `/plugins` | `/plugins` | Lists loaded plugin commands |
 | `/reload-plugins` | Edit a plugin, then `/reload-plugins` | Hot-reload without restart |
 | `/greeting:hello Alex` | With `--plugin-dir` (see §10) | Plugin skill runs |
@@ -247,7 +247,7 @@ pnpm start -- doctor
 
 ## 5. Sessions
 
-Sessions persist in `.agentbuild/sessions/<name>.json`.
+Sessions persist in `.flexcrew/sessions/<name>.json`.
 
 ### Named session
 
@@ -281,7 +281,7 @@ pnpm start -- -r experiment-1
 **Verify on disk:**
 
 ```bash
-ls .agentbuild/sessions/
+ls .flexcrew/sessions/
 ```
 
 ---
@@ -318,7 +318,7 @@ Type queries at `›` prompt. Exit with `exit` or `Ctrl+C`.
 
 ## 7. Permission rules
 
-Create `.agentbuild/permissions.json` in your **project root**:
+Create `.flexcrew/permissions.json` in your **project root**:
 
 ```json
 {
@@ -332,7 +332,7 @@ Create `.agentbuild/permissions.json` in your **project root**:
 }
 ```
 
-Restart AgentBuild (or `/reload-plugins` does not reload permissions — restart needed).
+Restart FlexCrew (or `/reload-plugins` does not reload permissions — restart needed).
 
 ```
 /permissions
@@ -348,12 +348,12 @@ Restart AgentBuild (or `/reload-plugins` does not reload permissions — restart
 
 ## 8. Checkpoints & rewind (LangGraph)
 
-AgentBuild uses **two layers**:
+FlexCrew uses **two layers**:
 
 | Layer | Storage | What it saves |
 |-------|---------|---------------|
-| LangGraph checkpointer | `.agentbuild/langgraph/` | Conversation graph state per step |
-| Edit snapshots | `.agentbuild/checkpoints/` | File content before edits |
+| LangGraph checkpointer | `.flexcrew/langgraph/` | Conversation graph state per step |
+| Edit snapshots | `.flexcrew/checkpoints/` | File content before edits |
 
 ### Test rewind
 
@@ -380,7 +380,7 @@ AgentBuild uses **two layers**:
 
 ## 9. Skills (markdown)
 
-Skills are **markdown instructions** in `.agentbuild/skills/`, injected into the system prompt.
+Skills are **markdown instructions** in `.flexcrew/skills/`, injected into the system prompt.
 
 ### Create a skill
 
@@ -388,7 +388,7 @@ Skills are **markdown instructions** in `.agentbuild/skills/`, injected into the
 /skillify myworkflow
 ```
 
-**Creates:** `.agentbuild/skills/myworkflow/SKILL.md`
+**Creates:** `.flexcrew/skills/myworkflow/SKILL.md`
 
 ### List skills
 
@@ -398,7 +398,7 @@ Skills are **markdown instructions** in `.agentbuild/skills/`, injected into the
 
 ### Apply skill
 
-Restart AgentBuild (skills load into system prompt at startup), then ask naturally:
+Restart FlexCrew (skills load into system prompt at startup), then ask naturally:
 
 ```
 run the myworkflow skill to check our test setup
@@ -410,13 +410,13 @@ Skills are **not** slash commands — they guide the agent via system prompt. Fo
 
 ## 10. Plugins (runtime reload)
 
-Plugins extend AgentBuild with **namespaced slash commands**, **tools**, and **skills**.
+Plugins extend FlexCrew with **namespaced slash commands**, **tools**, and **skills**.
 
 ### Layout (Claude-compatible)
 
 ```
 my-plugin/
-├── .agentbuild-plugin/plugin.json   # or .claude-plugin/plugin.json
+├── .flexcrew-plugin/plugin.json   # or .claude-plugin/plugin.json
 ├── skills/
 │   └── hello/
 │       └── SKILL.md                 # → /my-plugin:hello
@@ -459,8 +459,8 @@ Requires `example/plugins/hello/index.js` (compiled AgentPlugin). List with `/pl
 Copy plugin into project:
 
 ```bash
-mkdir -p .agentbuild/plugins/greeting
-cp -r example/plugins/greeting/* .agentbuild/plugins/greeting/
+mkdir -p .flexcrew/plugins/greeting
+cp -r example/plugins/greeting/* .flexcrew/plugins/greeting/
 pnpm start
 ```
 
@@ -576,7 +576,7 @@ When the agent needs clarification, the Q&A pane appears with multiple-choice op
 
 ## 13. Project memory (AGENT.md)
 
-On startup, AgentBuild auto-loads the first file found:
+On startup, FlexCrew auto-loads the first file found:
 
 1. `AGENT.md`
 2. `CLAUDE.md`
@@ -590,7 +590,7 @@ On startup, AgentBuild auto-loads the first file found:
 
 **Or** create `AGENT.md` manually in project root with project conventions.
 
-**Test:** restart AgentBuild and ask `what project rules do you follow?` — it should reference AGENT.md content.
+**Test:** restart FlexCrew and ask `what project rules do you follow?` — it should reference AGENT.md content.
 
 ---
 
@@ -634,7 +634,7 @@ File edits skip approval; shell still prompts.
 
 ## 16. Hooks
 
-Add scripts in `.agentbuild/hooks/`:
+Add scripts in `.flexcrew/hooks/`:
 
 | File | When it runs |
 |------|--------------|
@@ -642,21 +642,21 @@ Add scripts in `.agentbuild/hooks/`:
 | `post-tool.js` | After each tool call |
 | `post-edit.js` | After file edits |
 
-**Minimal test hook** (`.agentbuild/hooks/pre-tool.sh`):
+**Minimal test hook** (`.flexcrew/hooks/pre-tool.sh`):
 
 ```bash
 #!/bin/sh
-echo "[hook] pre-tool: $1" >> /tmp/agentbuild-hooks.log
+echo "[hook] pre-tool: $1" >> /tmp/flexcrew-hooks.log
 ```
 
 ```bash
-chmod +x .agentbuild/hooks/pre-tool.sh
+chmod +x .flexcrew/hooks/pre-tool.sh
 ```
 
 Restart, trigger any tool, check:
 
 ```bash
-cat /tmp/agentbuild-hooks.log
+cat /tmp/flexcrew-hooks.log
 ```
 
 ```
@@ -667,7 +667,7 @@ cat /tmp/agentbuild-hooks.log
 
 ## 17. MCP
 
-Create `.agentbuild/mcp.json`:
+Create `.flexcrew/mcp.json`:
 
 ```json
 {
@@ -722,7 +722,7 @@ example/
 ├── try.md                 ← quick checklist
 └── plugins/
     ├── greeting/          ← manifest + SKILL.md only (no build)
-    │   ├── .agentbuild-plugin/plugin.json
+    │   ├── .flexcrew-plugin/plugin.json
     │   └── skills/hello/SKILL.md
     └── hello/               ← JS plugin with tool + command
         └── index.js
@@ -731,7 +731,7 @@ example/
 **Greeting plugin (markdown only):**
 
 ```bash
-cd /path/to/agentbuild
+cd /path/to/flexcrew
 pnpm start -- --plugin-dir ./example/plugins/greeting
 # TUI: /greeting:hello World
 ```
@@ -766,7 +766,7 @@ pnpm test
 
 | Problem | Fix |
 |---------|-----|
-| `Unknown command` for plugin skill | Run with `--plugin-dir` or copy to `.agentbuild/plugins/`, then `/reload-plugins` |
+| `Unknown command` for plugin skill | Run with `--plugin-dir` or copy to `.flexcrew/plugins/`, then `/reload-plugins` |
 | Skill not in system prompt | Restart TUI (skills load at startup) |
 | Plugin JS not loading | Must be `.js` (compile TS first) or use manifest+SKILL.md only |
 | Permission rules ignored | Restart after editing `permissions.json` |
@@ -833,10 +833,10 @@ Copy and tick off as you test:
 
 ---
 
-## What AgentBuild is (and isn't)
+## What FlexCrew is (and isn't)
 
-**AgentBuild is:** a terminal-first, model-agnostic coding agent with TUI, tools, sessions, permissions, LangGraph checkpoints, plugins, and skills.
+**FlexCrew is:** a terminal-first, model-agnostic coding agent with TUI, tools, sessions, permissions, LangGraph checkpoints, plugins, and skills.
 
-**AgentBuild is not:** full Claude Code parity (no IDE extension, marketplace, GitHub PR flow, 60+ Claude-only commands).
+**FlexCrew is not:** full Claude Code parity (no IDE extension, marketplace, GitHub PR flow, 60+ Claude-only commands).
 
 For architecture details see [AGENT.md](../AGENT.md) in the repo root.

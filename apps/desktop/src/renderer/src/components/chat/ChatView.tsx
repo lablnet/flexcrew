@@ -12,9 +12,9 @@ import {
   ChevronDown,
   Check
 } from 'lucide-react';
-import type { AgentMode } from '@agentbuild/core/types/agent.js';
+import type { AgentMode } from '@flexcrew/core/types/agent.js';
 import type { ChatMessage, MessageAttachment } from '../../../../shared/types.js';
-import { useChatInput } from '@agentbuild/client/hooks/useChatInput.js';
+import { useChatInput } from '@flexcrew/client/hooks/useChatInput.js';
 import { useDesktopAttachments } from '../../hooks/useDesktopAttachments.js';
 import { AttachmentStrip } from './attachments/AttachmentStrip.js';
 import { AddAttachmentMenu } from './attachments/AddAttachmentMenu.js';
@@ -44,7 +44,7 @@ interface ChatViewProps {
   onCreateCoworkProject?: () => void;
 }
 
-const AgentBuildLogo = () => (
+const FlexCrewLogo = () => (
   <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" className="text-[#6366f1] shrink-0">
     <path d="M12 2L2 7L12 12L22 7L12 2Z" fill="currentColor" fillOpacity="0.3" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"/>
     <path d="M2 17L12 22L22 17" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
@@ -147,7 +147,7 @@ export function ChatView({
               
               <div className="flex flex-col items-center text-center mb-8">
                 <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-[#6366f1]/20 to-violet-600/20 ring-1 ring-white/[0.08]">
-                  <AgentBuildLogo />
+                  <FlexCrewLogo />
                 </div>
                 <p className="mb-1 text-[10px] font-medium uppercase tracking-wider text-[#818cf8] m-0">
                   Cowork mode

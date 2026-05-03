@@ -1,6 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { getExportsDir } from '../paths/agentbuildPaths.js';
+import { getExportsDir } from '../paths/flexcrewPaths.js';
 import { Command } from './base.js';
 import { CommandContext } from '../types/commands.js';
 

@@ -1,11 +1,11 @@
 import { Command as CommanderCommand } from 'commander';
-import { ConfigManager } from '@agentbuild/core/config/loader.js';
-import { effortToTemperature } from '@agentbuild/core/config/effort.js';
-import { resolveSessionName } from '@agentbuild/core/services/session/sessionResolver.js';
-import { ensureWorktree } from '@agentbuild/core/services/worktree.js';
-import { formatDoctorReport, runDoctor } from '@agentbuild/core/services/doctor.js';
-import { formatAuthStatus, getAuthStatus } from '@agentbuild/core/services/auth.js';
-import { EffortLevel } from '@agentbuild/core/types/core.js';
+import { ConfigManager } from '@flexcrew/core/config/loader.js';
+import { effortToTemperature } from '@flexcrew/core/config/effort.js';
+import { resolveSessionName } from '@flexcrew/core/services/session/sessionResolver.js';
+import { ensureWorktree } from '@flexcrew/core/services/worktree.js';
+import { formatDoctorReport, runDoctor } from '@flexcrew/core/services/doctor.js';
+import { formatAuthStatus, getAuthStatus } from '@flexcrew/core/services/auth.js';
+import { EffortLevel } from '@flexcrew/core/types/core.js';
 import { runHeadless } from './headless.js';
 import { runTui } from './tui.js';
 import { runPrint, OutputFormat } from './print.js';
@@ -56,7 +56,7 @@ function collectPluginDir(value: string, previous: string[]): string[] {
 
 async function runAgent(options: Record<string, any>, queryArgs: string[]): Promise<void> {
   if (options.version) {
-    console.log('agentbuild 0.1.0');
+    console.log('flexcrew 0.1.0');
     process.exit(0);
   }
 
@@ -129,8 +129,8 @@ export function main(): void {
   const program = new CommanderCommand();
 
   program
-    .name('agentbuild')
-    .description('AgentBuild — A model-agnostic coding agent CLI')
+    .name('flexcrew')
+    .description('FlexCrew — Your models. Your tools. Your crew.')
     .option('--model -m <model>', 'Model string (provider:model)')
     .option('--project <path>', 'Project root directory')
     .option('--no-stream', 'Disable streaming')
@@ -194,10 +194,10 @@ export function main(): void {
       const pkgPath = path.join(path.dirname(fileURLToPath(import.meta.url)), '../package.json');
       try {
         const pkg = JSON.parse(fs.readFileSync(pkgPath, { encoding: 'utf-8' }));
-        console.log(`AgentBuild ${pkg.version}`);
+        console.log(`FlexCrew ${pkg.version}`);
         console.log('To update: git pull && pnpm install && pnpm build');
       } catch {
-        console.log('AgentBuild 0.1.0 — run git pull && pnpm install && pnpm build to update');
+        console.log('FlexCrew 0.1.0 — run git pull && pnpm install && pnpm build to update');
       }
     });
 

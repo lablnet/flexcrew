@@ -1,15 +1,15 @@
 {
-  "name": "agentbuild-monorepo",
+  "name": "flexcrew-monorepo",
   "version": "0.1.0",
   "private": true,
-  "description": "AgentBuild monorepo — CLI and desktop coding agent",
+  "description": "FlexCrew monorepo — CLI and desktop coding agent",
   "scripts": {
     "build": "pnpm -r run build",
     "test": "pnpm -r run test",
-    "dev": "pnpm --filter agentbuild dev",
-    "dev:desktop": "pnpm --filter @agentbuild/desktop dev",
-    "start": "pnpm --filter agentbuild start",
-    "start:desktop": "pnpm --filter @agentbuild/desktop start"
+    "dev": "pnpm --filter flexcrew dev",
+    "dev:desktop": "pnpm --filter @flexcrew/desktop dev",
+    "start": "pnpm --filter flexcrew start",
+    "start:desktop": "pnpm --filter @flexcrew/desktop start"
   },
   "engines": {
     "node": ">=20"

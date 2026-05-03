@@ -16,7 +16,7 @@ Today Cowork-mode shell runs through:
 VmBridge (desktop) → nativeVmExecutor → Lima | WSL2 | Docker | unavailable
 ```
 
-That is **not zero-setup**. Anthropic ships a **bundled VM image + OS service** so users never install tooling. This TODO tracks building an `AgentBuildVMService` (working name: **hypermachine**) inside the desktop app.
+That is **not zero-setup**. Anthropic ships a **bundled VM image + OS service** so users never install tooling. This TODO tracks building an `FlexCrewVMService` (working name: **hypermachine**) inside the desktop app.
 
 ---
 
@@ -30,7 +30,7 @@ flowchart TB
         Web["web_search / read_url"]
     end
 
-    subgraph VMService["AgentBuildVMService"]
+    subgraph VMService["FlexCrewVMService"]
         Lifecycle["Start / stop / health"]
         Image["Pinned Linux VM image"]
         Guest["Guest command agent"]
@@ -82,7 +82,7 @@ flowchart TB
 
 ### Phase H2 — Windows (Hyper-V)
 
-- [ ] Windows service: `AgentBuildVMService` (installer registers on MSIX/direct)
+- [ ] Windows service: `FlexCrewVMService` (installer registers on MSIX/direct)
 - [ ] Utility VM or WSL2-backed guest with same guest agent protocol as macOS
 - [ ] Handle `VM service not running` UX (link to reinstall / start service)
 - [ ] Hyper-V vs WSL2 decision doc (Store vs sideload constraints)
@@ -93,8 +93,8 @@ flowchart TB
 
 ### Phase H3 — Packaging & updates
 
-- [ ] First-run “Setting up AgentBuild workspace” progress (image pull/extract)
-- [ ] VM image version in `~/.agentbuild/vm/image-version.json`
+- [ ] First-run “Setting up FlexCrew workspace” progress (image pull/extract)
+- [ ] VM image version in `~/.flexcrew/vm/image-version.json`
 - [ ] Delta or full image update with app releases
 - [ ] Code signing for macOS notarization + Windows service binary
 
@@ -112,7 +112,7 @@ flowchart TB
 
 ### Phase H5 — Deprecate optional deps
 
-- [ ] Make Lima/Docker **opt-in dev fallback** only (`AGENTBUILD_VM_FALLBACK=docker`)
+- [ ] Make Lima/Docker **opt-in dev fallback** only (`FLEXCREW_VM_FALLBACK=docker`)
 - [ ] Update `docs/vm_execution.md` and desktop onboarding copy
 
 ---

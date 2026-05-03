@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import type { AttachmentAdapter } from '@agentbuild/client/hooks/usePendingAttachments.js';
+import type { AttachmentAdapter } from '@flexcrew/client/hooks/usePendingAttachments.js';
 import type { StagedAttachmentInput } from '../../../shared/types.js';
 
 function fileToBase64(file: File): Promise<string> {

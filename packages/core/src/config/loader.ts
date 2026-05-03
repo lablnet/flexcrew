@@ -70,10 +70,23 @@ export class ConfigManager {
     const cwd = process.cwd();
 
     // Load install/app .env first (API keys), then project-specific .env (overrides).
-    const startDirs = explicitRoot && explicitRoot !== cwd
-      ? [cwd, explicitRoot]
-      : [cwd];
-    const primaryEnv = loadEnvFiles(startDirs);
+    const monorepoRoot = path.resolve(__dirname, '../../../../');
+    const isVitest = !!process.env.VITEST;
+    
+    let primaryEnv: string | null = null;
+    if (isVitest) {
+      // In Vitest, only load .env if a temporary test directory specifically created one
+      const targetDir = explicitRoot || cwd;
+      const nearest = findNearestEnvFile(targetDir);
+      if (nearest && !nearest.startsWith(monorepoRoot)) {
+        primaryEnv = loadEnvFiles([targetDir]);
+      }
+    } else {
+      const startDirs = explicitRoot && explicitRoot !== cwd
+        ? [cwd, explicitRoot]
+        : [cwd];
+      primaryEnv = loadEnvFiles(startDirs);
+    }
 
     // Default project root: explicit pick > directory of discovered .env > cwd
     const resolvedRoot = explicitRoot

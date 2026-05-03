@@ -1,9 +1,10 @@
+import { getFlexCrewEnv } from '../config/env.js';
 import { AuthStatus } from '../types/auth.js';
 
 export type { AuthStatus } from '../types/auth.js';
 
 const PROVIDER_KEYS: Record<string, string[]> = {
-  openai: ['OPENAI_API_KEY', 'AGENTBUILD_OPENAI_API_KEY'],
+  openai: ['OPENAI_API_KEY', 'FLEXCREW_OPENAI_API_KEY'],
   anthropic: ['ANTHROPIC_API_KEY'],
   google: ['GOOGLE_API_KEY', 'GOOGLE_GENAI_API_KEY'],
   groq: ['GROQ_API_KEY'],
@@ -13,7 +14,7 @@ const PROVIDER_KEYS: Record<string, string[]> = {
 export function parseProvider(model: string): string {
   if (model.includes(':')) return model.split(':')[0].toLowerCase();
   const lower = model.toLowerCase();
-  const hasOpenAIBase = !!(process.env.OPENAI_BASE_URL || process.env.AGENTBUILD_OPENAI_BASE_URL);
+  const hasOpenAIBase = !!(process.env.OPENAI_BASE_URL || getFlexCrewEnv('OPENAI_BASE_URL'));
 
   if (hasOpenAIBase) return 'openai';
   if (lower.includes('claude')) return 'anthropic';
@@ -42,7 +43,7 @@ export function formatAuthStatus(status: AuthStatus): string {
     `Provider: ${status.provider}`,
   ];
 
-  const openAIBase = process.env.OPENAI_BASE_URL || process.env.AGENTBUILD_OPENAI_BASE_URL;
+  const openAIBase = process.env.OPENAI_BASE_URL || getFlexCrewEnv('OPENAI_BASE_URL');
 
   if (Object.keys(status.keys).length === 0) {
     lines.push('API key: not required (local provider)');
@@ -51,7 +52,7 @@ export function formatAuthStatus(status: AuthStatus): string {
       lines.push(`${key}: ${present ? '[green]set[/green]' : '[red]missing[/red]'}`);
     }
     if (openAIBase && status.provider === 'openai') {
-      lines.push(`[dim]Using custom base URL: ${openAIBase} (OPENAI_API_KEY or AGENTBUILD_OPENAI_API_KEY can be any dummy value)[/dim]`);
+      lines.push(`[dim]Using custom base URL: ${openAIBase} (OPENAI_API_KEY or FLEXCREW_OPENAI_API_KEY can be any dummy value)[/dim]`);
     }
   }
 

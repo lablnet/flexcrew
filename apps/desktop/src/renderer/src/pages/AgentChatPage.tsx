@@ -1,5 +1,5 @@
-import type { AgentMode } from '@agentbuild/core/types/agent.js';
-import type { ContextUsage } from '@agentbuild/core/types/core.js';
+import type { AgentMode } from '@flexcrew/core/types/agent.js';
+import type { ContextUsage } from '@flexcrew/core/types/core.js';
 import type { SubagentEntry } from '../../../shared/types/agent.js';
 import type { ChatMessage } from '../../../shared/types.js';
 import type { MessageAttachment } from '../../../shared/types.js';

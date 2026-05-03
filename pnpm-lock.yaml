@@ -14,13 +14,13 @@ importers:
 
   apps/cli:
     dependencies:
-      '@agentbuild/client':
+      '@flexcrew/client':
         specifier: workspace:*
         version: link:../../packages/client
-      '@agentbuild/core':
+      '@flexcrew/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@agentbuild/tui':
+      '@flexcrew/tui':
         specifier: workspace:*
         version: link:../../packages/tui
       commander:
@@ -48,18 +48,18 @@ importers:
 
   apps/desktop:
     dependencies:
-      '@agentbuild/client':
-        specifier: workspace:*
-        version: link:../../packages/client
-      '@agentbuild/core':
-        specifier: workspace:*
-        version: link:../../packages/core
       '@electron-toolkit/preload':
         specifier: ^3.0.2
         version: 3.0.2(electron@39.8.10)
       '@electron-toolkit/utils':
         specifier: ^4.0.0
         version: 4.0.0(electron@39.8.10)
+      '@flexcrew/client':
+        specifier: workspace:*
+        version: link:../../packages/client
+      '@flexcrew/core':
+        specifier: workspace:*
+        version: link:../../packages/core
       '@lablnet/ui':
         specifier: ^1.0.1
         version: 1.0.1(@types/react-dom@19.2.3(@types/react@19.2.17))(@types/react@19.2.17)(react-dom@19.2.7(react@19.2.7))(react@19.2.7)
@@ -134,9 +134,11 @@ importers:
         specifier: ^7.2.6
         version: 7.3.6(@types/node@26.0.1)(jiti@1.21.7)(lightningcss@1.32.0)(tsx@4.22.4)(yaml@2.9.0)
 
+  apps/marketing: {}
+
   packages/client:
     dependencies:
-      '@agentbuild/core':
+      '@flexcrew/core':
         specifier: workspace:*
         version: link:../core
     devDependencies:
@@ -228,10 +230,10 @@ importers:
 
   packages/tui:
     dependencies:
-      '@agentbuild/client':
+      '@flexcrew/client':
         specifier: workspace:*
         version: link:../client
-      '@agentbuild/core':
+      '@flexcrew/core':
         specifier: workspace:*
         version: link:../core
       ink:

@@ -1,11 +1,11 @@
 import React from 'react';
 import { render } from 'ink';
-import { App } from '@agentbuild/tui/App.js';
-import { AgentConfig } from '@agentbuild/core/types/core.js';
+import { App } from '@flexcrew/tui/App.js';
+import { AgentConfig } from '@flexcrew/core/types/core.js';
 import {
   disableBracketedPaste,
   disableMouseTracking,
-} from '@agentbuild/tui/utils/mouseScroll.js';
+} from '@flexcrew/tui/utils/mouseScroll.js';
 
 function enterAltScreen(): void {
   process.stdout.write('\x1b[?1049h');

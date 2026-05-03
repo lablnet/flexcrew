@@ -1,3 +1,4 @@
+import { getFlexCrewEnv } from '../config/env.js';
 import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as os from 'os';
@@ -6,13 +7,21 @@ import { ProjectStoreMeta } from '../types/project.js';
 
 export type { ProjectStoreMeta } from '../types/project.js';
 
-/** Global AgentBuild home (default: ~/.agentbuild). Override with AGENTBUILD_HOME. */
-export function getAgentbuildHome(): string {
-  const fromEnv = process.env.AGENTBUILD_HOME?.trim();
-  return fromEnv ? path.resolve(fromEnv) : path.join(os.homedir(), '.agentbuild');
+/** Prefer the new directory; keep existing installations in place without moving live data. */
+function preferredDirectory(root: string): string {
+  const current = path.join(root, '.flexcrew');
+  const legacy = path.join(root, '.agentbuild');
+  return !fs.existsSync(current) && fs.existsSync(legacy) ? legacy : current;
 }
 
-/** Stable per-project folder name under ~/.agentbuild/projects/<slug>/
+/** Global FlexCrew home (default: ~/.flexcrew). Override with FLEXCREW_HOME. */
+export function getFlexCrewHome(): string {
+  const fromEnv = getFlexCrewEnv('HOME')?.trim();
+  if (fromEnv) return path.resolve(fromEnv);
+  return preferredDirectory(os.homedir());
+}
+
+/** Stable per-project folder name under ~/.flexcrew/projects/<slug>/
  * 
  * @param projectRoot - Project root
  * 
@@ -65,13 +74,13 @@ function writeProjectMeta(storeDir: string, projectRoot: string, slug: string): 
 }
 
 /**
- * Per-project runtime store: ~/.agentbuild/projects/<slug>/
+ * Per-project runtime store: ~/.flexcrew/projects/<slug>/
  * Sessions, graph checkpoints, edit snapshots, permissions, global MCP overrides, etc.
  */
 export function getProjectStoreDir(projectRoot: string): string {
   const resolved = path.resolve(projectRoot);
   const slug = getProjectSlug(resolved);
-  const storeDir = path.join(getAgentbuildHome(), 'projects', slug);
+  const storeDir = path.join(getFlexCrewHome(), 'projects', slug);
 
   fs.mkdirSync(storeDir, { recursive: true });
   writeProjectMeta(storeDir, resolved, slug);
@@ -79,9 +88,9 @@ export function getProjectStoreDir(projectRoot: string): string {
   return storeDir;
 }
 
-/** Project-local config folder: <project>/.agentbuild/ (skills, plugins, hooks, mcp.json) */
-export function getProjectAgentbuildDir(projectRoot: string): string {
-  const dir = path.join(path.resolve(projectRoot), '.agentbuild');
+/** Project-local config folder: <project>/.flexcrew/ (skills, plugins, hooks, mcp.json) */
+export function getProjectFlexCrewDir(projectRoot: string): string {
+  const dir = preferredDirectory(path.resolve(projectRoot));
   fs.mkdirSync(dir, { recursive: true });
   return dir;
 }
@@ -102,9 +111,12 @@ export function getSessionsDir(projectRoot: string): string {
   return dir;
 }
 
-/** Per-project SQLite database: ~/.agentbuild/projects/<slug>/agentbuild.db */
-export function getAgentbuildDbPath(projectRoot: string): string {
-  return path.join(getProjectStoreDir(projectRoot), 'agentbuild.db');
+/** Per-project SQLite database: ~/.flexcrew/projects/<slug>/flexcrew.db */
+export function getFlexCrewDbPath(projectRoot: string): string {
+  const store = getProjectStoreDir(projectRoot);
+  const current = path.join(store, 'flexcrew.db');
+  const legacy = path.join(store, 'agentbuild.db');
+  return !fs.existsSync(current) && fs.existsSync(legacy) ? legacy : current;
 }
 
 /** Design canvas documents per session (same store root as sessions). */
@@ -140,30 +152,30 @@ export function getPermissionsPath(projectRoot: string): string {
   return path.join(getProjectStoreDir(projectRoot), 'permissions.json');
 }
 
-/** User/global MCP config: ~/.agentbuild/projects/<slug>/mcp.json */
+/** User/global MCP config: ~/.flexcrew/projects/<slug>/mcp.json */
 export function getMcpConfigPath(projectRoot: string): string {
   return path.join(getProjectStoreDir(projectRoot), 'mcp.json');
 }
 
-/** Project-local MCP config: <project>/.agentbuild/mcp.json (commit-friendly, merged with global) */
+/** Project-local MCP config: <project>/.flexcrew/mcp.json (commit-friendly, merged with global) */
 export function getLocalMcpConfigPath(projectRoot: string): string {
-  return path.join(getProjectAgentbuildDir(projectRoot), 'mcp.json');
+  return path.join(getProjectFlexCrewDir(projectRoot), 'mcp.json');
 }
 
 export function getSkillsDir(projectRoot: string): string {
-  const dir = path.join(getProjectAgentbuildDir(projectRoot), 'skills');
+  const dir = path.join(getProjectFlexCrewDir(projectRoot), 'skills');
   fs.mkdirSync(dir, { recursive: true });
   return dir;
 }
 
 export function getHooksDir(projectRoot: string): string {
-  const dir = path.join(getProjectAgentbuildDir(projectRoot), 'hooks');
+  const dir = path.join(getProjectFlexCrewDir(projectRoot), 'hooks');
   fs.mkdirSync(dir, { recursive: true });
   return dir;
 }
 
 export function getPluginsDir(projectRoot: string): string {
-  const dir = path.join(getProjectAgentbuildDir(projectRoot), 'plugins');
+  const dir = path.join(getProjectFlexCrewDir(projectRoot), 'plugins');
   fs.mkdirSync(dir, { recursive: true });
   return dir;
 }
@@ -180,7 +192,7 @@ export function getInputHistoryPath(projectRoot: string): string {
 
 /** Global index of background tasks, shared across app restarts and workspaces. */
 export function getBackgroundTasksFile(): string {
-  return path.join(getAgentbuildHome(), 'background-tasks.json');
+  return path.join(getFlexCrewHome(), 'background-tasks.json');
 }
 
 export function getLlmDebugLogPath(projectRoot: string): string {
@@ -193,16 +205,16 @@ export function getExportsDir(projectRoot: string): string {
   return dir;
 }
 
-/** User message attachments: ~/.agentbuild/attachments/<store-key>/<session>/ */
+/** User message attachments: ~/.flexcrew/attachments/<store-key>/<session>/ */
 export function getAttachmentsRoot(): string {
-  const dir = path.join(getAgentbuildHome(), 'attachments');
+  const dir = path.join(getFlexCrewHome(), 'attachments');
   fs.mkdirSync(dir, { recursive: true });
   return dir;
 }
 
-/** List project stores registered under ~/.agentbuild/projects/ */
+/** List project stores registered under ~/.flexcrew/projects/ */
 export function listProjectStores(): ProjectStoreMeta[] {
-  const root = path.join(getAgentbuildHome(), 'projects');
+  const root = path.join(getFlexCrewHome(), 'projects');
   if (!fs.existsSync(root)) return [];
 
   const out: ProjectStoreMeta[] = [];

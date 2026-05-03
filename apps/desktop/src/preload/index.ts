@@ -1,9 +1,9 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import { electronAPI } from '@electron-toolkit/preload';
-import type { SessionMeta } from '@agentbuild/core/types/session.js';
-import type { Question } from '@agentbuild/core/types/qa.js';
-import type { CoworkProject } from '@agentbuild/core/types/cowork.js';
-import type { PermissionMode } from '@agentbuild/core/types/agent.js';
+import type { SessionMeta } from '@flexcrew/core/types/session.js';
+import type { Question } from '@flexcrew/core/types/qa.js';
+import type { CoworkProject } from '@flexcrew/core/types/cowork.js';
+import type { PermissionMode } from '@flexcrew/core/types/agent.js';
 import type {
   ApprovalChoice,
   ChatMessage,
@@ -23,7 +23,7 @@ const agentApi = {
     ipcRenderer.invoke('agent:list-sessions'),
   switchSession: (name: string): Promise<DesktopAgentState> =>
     ipcRenderer.invoke('agent:switch-session', name),
-  newSession: (mode?: import('@agentbuild/core/types/agent.js').AgentMode): Promise<DesktopAgentState> =>
+  newSession: (mode?: import('@flexcrew/core/types/agent.js').AgentMode): Promise<DesktopAgentState> =>
     ipcRenderer.invoke('agent:new-session', mode),
   sendMessage: (
     text: string,
@@ -56,19 +56,19 @@ const agentApi = {
     ipcRenderer.invoke('agent:list-commands'),
   setMode: (mode: 'build' | 'chat' | 'cowork' | 'design'): Promise<DesktopAgentState> =>
     ipcRenderer.invoke('agent:set-mode', mode),
-  getDesignDocument: (): Promise<import('@agentbuild/core/types/design.js').DesignDocument | null> =>
+  getDesignDocument: (): Promise<import('@flexcrew/core/types/design.js').DesignDocument | null> =>
     ipcRenderer.invoke('design:get-document'),
   exportDesign: (format: 'fig' | 'xd' | 'svg'): Promise<string | null> =>
     ipcRenderer.invoke('design:export', format),
   patchDesignCanvas: (
-    patch: import('@agentbuild/core/types/design.js').DesignCanvasPatch,
-  ): Promise<import('@agentbuild/core/types/design.js').DesignDocument | null> =>
+    patch: import('@flexcrew/core/types/design.js').DesignCanvasPatch,
+  ): Promise<import('@flexcrew/core/types/design.js').DesignDocument | null> =>
     ipcRenderer.invoke('design:patch-canvas', patch),
-  listBackgroundTasks: (): Promise<import('@agentbuild/core/types/task.js').BackgroundTask[]> =>
+  listBackgroundTasks: (): Promise<import('@flexcrew/core/types/task.js').BackgroundTask[]> =>
     ipcRenderer.invoke('tasks:list'),
   stopBackgroundTask: (
     taskId: string,
-  ): Promise<import('@agentbuild/core/types/task.js').BackgroundTask[]> =>
+  ): Promise<import('@flexcrew/core/types/task.js').BackgroundTask[]> =>
     ipcRenderer.invoke('tasks:stop', taskId),
   addConnectedFolders: (folders: string[]): Promise<DesktopAgentState> =>
     ipcRenderer.invoke('agent:add-connected-folders', folders),
@@ -98,7 +98,7 @@ const agentApi = {
     ipcRenderer.invoke('agent:delete-schedule', id),
   runSchedule: (id: string): Promise<DesktopAgentState> =>
     ipcRenderer.invoke('agent:run-schedule', id),
-  getScheduleRuns: (scheduleId: string): Promise<import('@agentbuild/core/types/schedule.js').ScheduleRun[]> =>
+  getScheduleRuns: (scheduleId: string): Promise<import('@flexcrew/core/types/schedule.js').ScheduleRun[]> =>
     ipcRenderer.invoke('agent:get-schedule-runs', scheduleId),
   viewScheduleRun: (runId: string): Promise<DesktopAgentState> =>
     ipcRenderer.invoke('agent:view-schedule-run', runId),
@@ -128,7 +128,7 @@ const agentApi = {
   setCoworkWorkspace: (folder: string): Promise<DesktopAgentState> =>
     ipcRenderer.invoke('agent:set-cowork-workspace', folder),
   applyWorkspaceFolder: (
-    mode: import('@agentbuild/core/types/agent.js').AgentMode,
+    mode: import('@flexcrew/core/types/agent.js').AgentMode,
     folder: string,
   ): Promise<DesktopAgentState> =>
     ipcRenderer.invoke('agent:apply-workspace-folder', mode, folder),
@@ -207,8 +207,8 @@ const agentApi = {
     ipcRenderer.on('agent:schedule-run-end', sub);
     return () => ipcRenderer.removeListener('agent:schedule-run-end', sub);
   },
-  onCanvasUpdated: (cb: (data: { designDocument: import('@agentbuild/core/types/design.js').DesignDocument | null }) => void) => {
-    const sub = (_: unknown, data: { designDocument: import('@agentbuild/core/types/design.js').DesignDocument | null }) => cb(data);
+  onCanvasUpdated: (cb: (data: { designDocument: import('@flexcrew/core/types/design.js').DesignDocument | null }) => void) => {
+    const sub = (_: unknown, data: { designDocument: import('@flexcrew/core/types/design.js').DesignDocument | null }) => cb(data);
     ipcRenderer.on('agent:canvas-updated', sub);
     return () => ipcRenderer.removeListener('agent:canvas-updated', sub);
   },

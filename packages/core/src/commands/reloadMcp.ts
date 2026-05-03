@@ -6,7 +6,7 @@ export class ReloadMcpCommand extends Command {
   aliases = ['mcp-reload'];
   help =
     'Reconnect MCP servers and refresh native MCP tools ' +
-    '(loads ~/.agentbuild/projects/<slug>/mcp.json + <project>/.agentbuild/mcp.json).';
+    '(loads ~/.flexcrew/projects/<slug>/mcp.json + <project>/.flexcrew/mcp.json).';
 
   async execute(ctx: CommandContext): Promise<string> {
     if (!ctx.reloadMcp) {

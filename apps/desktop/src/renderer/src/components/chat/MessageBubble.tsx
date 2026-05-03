@@ -4,8 +4,8 @@ import { Bot, User, Wrench, Sparkles } from 'lucide-react';
 import { MarkdownContent } from './MarkdownContent.js';
 import { MessageAttachments } from './attachments/MessageAttachments.js';
 import { DiffBlock } from './DiffBlock.js';
-import { parseFileChange } from '@agentbuild/client/utils/formatFileChange.js';
-import { isFileChangeResult } from '@agentbuild/core/utils/toolResult.js';
+import { parseFileChange } from '@flexcrew/client/utils/formatFileChange.js';
+import { isFileChangeResult } from '@flexcrew/core/utils/toolResult.js';
 
 interface MessageBubbleProps {
   message: ChatMessage;
@@ -14,9 +14,9 @@ interface MessageBubbleProps {
 
 function roleLabel(message: ChatMessage): string {
   if (message.role === 'user') return 'You';
-  if (message.role === 'activity') return 'AgentBuild';
+  if (message.role === 'activity') return 'FlexCrew';
   if (message.role === 'tool') return 'Change';
-  return 'AgentBuild';
+  return 'FlexCrew';
 }
 
 function RoleIcon({ message }: { message: ChatMessage }) {

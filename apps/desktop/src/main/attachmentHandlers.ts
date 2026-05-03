@@ -8,8 +8,8 @@ import {
   readAttachmentBase64,
   readAttachmentText,
   isImageAttachment,
-} from '@agentbuild/core/services/attachment/attachmentStore.js';
-import type { MessageAttachment, StagedAttachmentInput } from '@agentbuild/core/types/attachment.js';
+} from '@flexcrew/core/services/attachment/attachmentStore.js';
+import type { MessageAttachment, StagedAttachmentInput } from '@flexcrew/core/types/attachment.js';
 import { getDesktopAppRoot } from './desktopPaths.js';
 
 function sessionContext(sessionName: string): { storeRoot: string; sessionName: string } {

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { SessionMeta } from '@agentbuild/core/types/session.js';
-import type { ApprovalChoice } from '@agentbuild/core/types/core.js';
-import type { CoworkProject } from '@agentbuild/core/types/cowork.js';
-import type { PermissionMode } from '@agentbuild/core/types/agent.js';
+import type { SessionMeta } from '@flexcrew/core/types/session.js';
+import type { ApprovalChoice } from '@flexcrew/core/types/core.js';
+import type { CoworkProject } from '@flexcrew/core/types/cowork.js';
+import type { PermissionMode } from '@flexcrew/core/types/agent.js';
 import type {
   ChatMessage,
   DesktopAgentState,
@@ -342,7 +342,7 @@ export function useDesktopAgent() {
   }, [pendingQA]);
 
   const patchDesignCanvas = useCallback(
-    async (patch: import('@agentbuild/core/types/design.js').DesignCanvasPatch) => {
+    async (patch: import('@flexcrew/core/types/design.js').DesignCanvasPatch) => {
       const doc = await window.agentApi.patchDesignCanvas(patch);
       if (doc) {
         setState((prev) => (prev ? { ...prev, designDocument: doc } : prev));

@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
-import { getSkillsDir } from '../paths/agentbuildPaths.js';
+import { getSkillsDir } from '../paths/flexcrewPaths.js';
 import { SkillMeta } from '../types/skill.js';
 
 export type { SkillMeta } from '../types/skill.js';

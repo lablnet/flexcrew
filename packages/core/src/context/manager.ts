@@ -236,7 +236,7 @@ export class ContextManager {
   }
 
   /**
-   * AgentBuild compaction — not a LangChain API.
+   * FlexCrew compaction — not a LangChain API.
    * Keeps the last 4 messages and replaces older ones with a short summary SystemMessage.
    * 
    * @param summarizer Optional summarizer function

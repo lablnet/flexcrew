@@ -8,6 +8,10 @@ export const MEMORY_FILENAMES = [
   'AGENTS.md',
   'CLAUDE.md',
   'CLAUDE.local.md',
+  '.flexcrew/instructions.md',
+  '.flexcrew/memory.md',
+  'FLEXCREW.md',
+  // Compatibility with existing project instructions.
   '.agentbuild/instructions.md',
   '.agentbuild/memory.md',
   'AGENTBUILD.md',

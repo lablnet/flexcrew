@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { FileText, Folder, Image as ImageIcon } from 'lucide-react';
 import type { MessageAttachment } from '../../../../../shared/types.js';
-import { formatAttachmentSize } from '@agentbuild/client/utils/attachments.js';
+import { formatAttachmentSize } from '@flexcrew/client/utils/attachments.js';
 
 interface MessageAttachmentsProps {
   attachments: MessageAttachment[];

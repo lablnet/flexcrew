@@ -16,21 +16,21 @@ import {
 
 describe('mcpStore', () => {
   let tmpHome: string;
-  const prevHome = process.env.AGENTBUILD_HOME;
+  const prevHome = process.env.FLEXCREW_HOME;
 
   beforeEach(() => {
-    tmpHome = fs.mkdtempSync(path.join(os.tmpdir(), 'agentbuild-mcp-home-'));
-    process.env.AGENTBUILD_HOME = tmpHome;
+    tmpHome = fs.mkdtempSync(path.join(os.tmpdir(), 'flexcrew-mcp-home-'));
+    process.env.FLEXCREW_HOME = tmpHome;
   });
 
   afterEach(() => {
-    if (prevHome === undefined) delete process.env.AGENTBUILD_HOME;
-    else process.env.AGENTBUILD_HOME = prevHome;
+    if (prevHome === undefined) delete process.env.FLEXCREW_HOME;
+    else process.env.FLEXCREW_HOME = prevHome;
     fs.rmSync(tmpHome, { recursive: true, force: true });
   });
 
   it('adds, lists, gets, and removes MCP servers', () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agentbuild-mcp-'));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'flexcrew-mcp-'));
 
     addMcpServer(root, 'notion', {
       transport: 'http',
@@ -77,7 +77,7 @@ describe('mcpStore', () => {
   });
 
   it('upserts existing servers and normalizes legacy configs', () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agentbuild-mcp-upsert-'));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'flexcrew-mcp-upsert-'));
 
     addMcpServer(root, 'remote', { url: 'https://old.example/mcp' });
     upsertMcpServer(root, 'remote', {
@@ -96,14 +96,14 @@ describe('mcpStore', () => {
   });
 
   it('returns empty config for missing mcp.json', () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agentbuild-mcp-empty-'));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'flexcrew-mcp-empty-'));
     expect(loadMcpConfig(root)).toEqual({ mcpServers: {} });
     expect(listMcpServers(root)).toEqual({});
     expect(getMcpServer(root, 'nope')).toBeUndefined();
   });
 
   it('merges global and local configs with local overriding global', () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'agentbuild-mcp-merge-'));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'flexcrew-mcp-merge-'));
 
     addMcpServer(root, 'shared', { command: 'echo', args: ['global'] }, 'global');
     addMcpServer(root, 'shared', { command: 'echo', args: ['local'] }, 'local');

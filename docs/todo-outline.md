@@ -1,4 +1,4 @@
-# AgentBuild — Todo
+# FlexCrew — Todo
 
 `[x]` done · `[ ]` planned
 
@@ -59,7 +59,7 @@
 - [x] Orchestration — `spawn_subagent`, `delegate_to_coding`, `delegate_to_cowork`, `plan_task`, `update_todos`
 - [x] Shell pipeline — host / VM / Docker with command policy
 - [x] Guardrails + permission rules
-- [x] MCP — global + project merge, `mcp_call`, CLI `agentbuild mcp`
+- [x] MCP — global + project merge, `mcp_call`, CLI `flexcrew mcp`
 - [x] Skills, plugins, hooks
 - [x] Sessions in SQLite with JSON migration
 - [x] Checkpoints + `/rewind`

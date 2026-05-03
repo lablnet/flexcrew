@@ -1,4 +1,4 @@
-# AgentBuild marketing
+# FlexCrew marketing
 
 Responsive, dependency-free static marketing website. Uses the existing logo from `assets/logo/logo.png`, copied into this app.
 
@@ -7,9 +7,9 @@ Responsive, dependency-free static marketing website. Uses the existing logo fro
 From the repository root:
 
 ```sh
-pnpm --filter @agentbuild/marketing dev
-pnpm --filter @agentbuild/marketing test
-pnpm --filter @agentbuild/marketing build
+pnpm --filter @flexcrew/marketing dev
+pnpm --filter @flexcrew/marketing test
+pnpm --filter @flexcrew/marketing build
 ```
 
 Development serves at http://127.0.0.1:4173 (override with `PORT`). Build output is `apps/marketing/dist`, ready for any static host. No runtime dependencies. Google Fonts have system fallbacks.

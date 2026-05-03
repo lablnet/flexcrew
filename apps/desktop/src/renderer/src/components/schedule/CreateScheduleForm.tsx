@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react';
 import { Bot, Flame, Hand, PenLine } from 'lucide-react';
 import { Button, cn } from '@lablnet/ui';
-import { frequencyLabel } from '@agentbuild/core/utils/scheduleFrequency.js';
-import type { CoworkProject } from '@agentbuild/core/types/cowork.js';
-import type { ScheduledTask, ScheduleFrequency } from '@agentbuild/core/types/schedule.js';
-import type { PermissionMode } from '@agentbuild/core/types/agent.js';
+import { frequencyLabel } from '@flexcrew/core/utils/scheduleFrequency.js';
+import type { CoworkProject } from '@flexcrew/core/types/cowork.js';
+import type { ScheduledTask, ScheduleFrequency } from '@flexcrew/core/types/schedule.js';
+import type { PermissionMode } from '@flexcrew/core/types/agent.js';
 import type { ScheduleInput } from '../../../../shared/types/workspace.js';
 import { ScheduleRunOutput } from './ScheduleRunOutput.js';
 

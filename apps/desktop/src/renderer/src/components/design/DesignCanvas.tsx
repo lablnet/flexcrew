@@ -10,7 +10,7 @@ import {
   Minimize2,
 } from 'lucide-react';
 import { cn } from '@lablnet/ui';
-import type { DesignArtboard, DesignCanvasPatch, DesignDocument, DesignElement, DesignExportFormat } from '@agentbuild/core/types/design.js';
+import type { DesignArtboard, DesignCanvasPatch, DesignDocument, DesignElement, DesignExportFormat } from '@flexcrew/core/types/design.js';
 import { DesignLayersPanel } from './DesignLayersPanel.js';
 import { DesignInspector } from './DesignInspector.js';
 

@@ -23,10 +23,10 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@lablnet/ui';
-import { frequencyLabel } from '@agentbuild/core/utils/scheduleFrequency.js';
-import type { CoworkProject } from '@agentbuild/core/types/cowork.js';
-import type { ScheduledTask, ScheduleRun } from '@agentbuild/core/types/schedule.js';
-import type { PermissionMode } from '@agentbuild/core/types/agent.js';
+import { frequencyLabel } from '@flexcrew/core/utils/scheduleFrequency.js';
+import type { CoworkProject } from '@flexcrew/core/types/cowork.js';
+import type { ScheduledTask, ScheduleRun } from '@flexcrew/core/types/schedule.js';
+import type { PermissionMode } from '@flexcrew/core/types/agent.js';
 import type { ScheduleInput } from '../../../shared/types/workspace.js';
 import { CreateScheduleForm } from '../components/schedule/CreateScheduleForm.js';
 import { formatHistoryTime } from '../lib/scheduleFormat.js';

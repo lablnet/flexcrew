@@ -13,10 +13,10 @@ import {
   Download,
   PanelLeftClose,
 } from 'lucide-react';
-import type { SessionMeta } from '@agentbuild/core/types/session.js';
-import type { CoworkProject } from '@agentbuild/core/types/cowork.js';
-import { projectIdFromCoworkSession } from '@agentbuild/core/types/cowork.js';
-import { filterSessionsForTab } from '@agentbuild/core/utils/sessionNames.js';
+import type { SessionMeta } from '@flexcrew/core/types/session.js';
+import type { CoworkProject } from '@flexcrew/core/types/cowork.js';
+import { projectIdFromCoworkSession } from '@flexcrew/core/types/cowork.js';
+import { filterSessionsForTab } from '@flexcrew/core/utils/sessionNames.js';
 import { useMemo } from 'react';
 import { cn } from '@lablnet/ui';
 import type { DeliverableFile } from '../../../../shared/types.js';

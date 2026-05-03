@@ -1,6 +1,6 @@
 # Documentation Index
 
-Welcome to the `agentbuild` architecture documentation.
+Welcome to the `flexcrew` architecture documentation.
 
 1. **[System Architecture](architecture.md)** — Monorepo packages, stack, design principles
 2. **[Setup & Configuration Guide](setup.md)** — Installation, environment variables, provider configs, running CLI & Desktop

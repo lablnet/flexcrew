@@ -12,7 +12,7 @@ import {
 
 export type { McpConnectionInfo } from '../../types/mcp.js';
 
-const CLIENT_INFO = { name: 'agentbuild', version: '0.1.0' };
+const CLIENT_INFO = { name: 'flexcrew', version: '0.1.0' };
 
 export class McpConnection {
   readonly serverName: string;

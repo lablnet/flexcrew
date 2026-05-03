@@ -1,12 +1,12 @@
 /**
- * Desktop VM bridge: exposes native VM execution to @agentbuild/core.
+ * Desktop VM bridge: exposes native VM execution to @flexcrew/core.
  */
-import type { VmBridge } from '@agentbuild/core/types/bridge.js';
+import type { VmBridge } from '@flexcrew/core/types/bridge.js';
 import {
   detectNativeVmBackend,
   nativeVmStatus,
   runInNativeVm,
-} from '@agentbuild/core/execution/nativeVmExecutor.js';
+} from '@flexcrew/core/execution/nativeVmExecutor.js';
 
 /**
  * Create a VmBridge backed by native Lima/WSL2/Docker executors.

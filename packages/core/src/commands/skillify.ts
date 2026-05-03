@@ -2,7 +2,7 @@ import { Command } from './base.js';
 import { CommandContext } from '../types/commands.js';
 import * as fs from 'fs';
 import * as path from 'path';
-import { getSkillsDir } from '../paths/agentbuildPaths.js';
+import { getSkillsDir } from '../paths/flexcrewPaths.js';
 
 export class SkillifyCommand extends Command {
   name = 'skillify';
@@ -51,7 +51,7 @@ ${recent || '(none)'}
     const skillFilePath = path.join(skillDir, 'SKILL.md');
     try {
       fs.writeFileSync(skillFilePath, content, { encoding: 'utf-8' });
-      return `[green]Success![/green] Skill saved to .agentbuild/skills/${skillName}/SKILL.md (restart to load into system prompt).`;
+      return `[green]Success![/green] Skill saved to .flexcrew/skills/${skillName}/SKILL.md (restart to load into system prompt).`;
     } catch (err: any) {
       return `[ERROR] Failed to write skill file: ${err.message || err}`;
     }

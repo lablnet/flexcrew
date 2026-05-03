@@ -1,8 +1,8 @@
-import type { DesignCanvasPatch, DesignExportFormat } from '@agentbuild/core/types/design.js';
-import type { AgentMode } from '@agentbuild/core/types/agent.js';
-import type { CoworkProject } from '@agentbuild/core/types/cowork.js';
-import type { ScheduleRun, ScheduledTask } from '@agentbuild/core/types/schedule.js';
-import type { PermissionMode } from '@agentbuild/core/types/agent.js';
+import type { DesignCanvasPatch, DesignExportFormat } from '@flexcrew/core/types/design.js';
+import type { AgentMode } from '@flexcrew/core/types/agent.js';
+import type { CoworkProject } from '@flexcrew/core/types/cowork.js';
+import type { ScheduleRun, ScheduledTask } from '@flexcrew/core/types/schedule.js';
+import type { PermissionMode } from '@flexcrew/core/types/agent.js';
 import type { ChatMessage } from '../../../shared/types.js';
 import type { MessageAttachment } from '../../../shared/types.js';
 import type { SlashCommandInfo } from '../../../shared/types.js';

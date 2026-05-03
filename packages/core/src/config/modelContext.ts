@@ -41,7 +41,7 @@ export const DEFAULT_CONTEXT_WINDOW = 128_000;
 
 /**
  * Pick context window for config: model-auto by default.
- * Honors AGENTBUILD_CONTEXT_WINDOW when set to a non-legacy value.
+ * Honors FLEXCREW_CONTEXT_WINDOW when set to a non-legacy value.
  * Ignores the old default 128000 in .env when the model supports a larger window.
  * 
  * @param model Model name

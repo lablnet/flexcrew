@@ -1,10 +1,10 @@
 import { useState, useEffect, useCallback } from 'react';
-import type { AgentInstance } from '@agentbuild/core/types/agent_instance.js';
-import { AgentConfig } from '@agentbuild/core/types/core.js';
-import { setApprovalProjectRoot } from '@agentbuild/core/services/agent/approval.js';
-import { PluginHost } from '@agentbuild/core/plugins/PluginHost.js';
-import { McpHost } from '@agentbuild/core/services/mcp/host.js';
-import { bootstrapAgent, reloadExtensions } from '@agentbuild/core/services/bootstrap/agentBootstrap.js';
+import type { AgentInstance } from '@flexcrew/core/types/agent_instance.js';
+import { AgentConfig } from '@flexcrew/core/types/core.js';
+import { setApprovalProjectRoot } from '@flexcrew/core/services/agent/approval.js';
+import { PluginHost } from '@flexcrew/core/plugins/PluginHost.js';
+import { McpHost } from '@flexcrew/core/services/mcp/host.js';
+import { bootstrapAgent, reloadExtensions } from '@flexcrew/core/services/bootstrap/agentBootstrap.js';
 
 export function useAgentBootstrap(config: AgentConfig) {
   const [agent, setAgent] = useState<AgentInstance | null>(null);

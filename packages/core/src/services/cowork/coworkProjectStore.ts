@@ -3,7 +3,7 @@
  */
 import * as fs from 'fs';
 import * as path from 'path';
-import { getProjectStoreDir } from '../../paths/agentbuildPaths.js';
+import { getProjectStoreDir } from '../../paths/flexcrewPaths.js';
 import { CoworkProject } from '../../types/cowork.js';
 
 export type { CoworkProject } from '../../types/cowork.js';
@@ -123,7 +123,7 @@ export function listWorkspaceFiles(
   if (!fs.existsSync(resolved)) return [];
 
   const out: WorkspaceFileEntry[] = [];
-  const skip = new Set(['node_modules', '.git', '.agentbuild', 'dist', 'out']);
+  const skip = new Set(['node_modules', '.git', '.flexcrew', '.agentbuild', 'dist', 'out']);
 
   const addEntry = (name: string, rel: string, isDirectory: boolean) => {
     if (out.length >= maxEntries) return;
@@ -175,7 +175,7 @@ export function listFolderContents(
   if (!fs.existsSync(resolved)) return [];
 
   const out: WorkspaceFileEntry[] = [];
-  const skip = new Set(['node_modules', '.git', '.agentbuild', 'dist', 'out']);
+  const skip = new Set(['node_modules', '.git', '.flexcrew', '.agentbuild', 'dist', 'out']);
 
   try {
     for (const entry of fs.readdirSync(resolved, { withFileTypes: true })) {

@@ -11,7 +11,7 @@ describe('EditSnapshotStore', () => {
   let store: EditSnapshotStore;
 
   beforeEach(() => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agentbuild-snap-'));
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'flexcrew-snap-'));
     fs.writeFileSync(path.join(tmpDir, 'file.ts'), 'original\n', { encoding: 'utf-8' });
     workspace = new Workspace(tmpDir, false);
     store = new EditSnapshotStore(tmpDir);

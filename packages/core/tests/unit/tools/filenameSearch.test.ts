@@ -9,7 +9,7 @@ describe('FilenameSearchAdapter', () => {
   const adapter = new FilenameSearchAdapter();
 
   beforeEach(() => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agentbuild-fsearch-'));
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'flexcrew-fsearch-'));
     fs.mkdirSync(path.join(tmpDir, 'src'), { recursive: true });
     fs.writeFileSync(path.join(tmpDir, 'src', 'UserService.ts'), 'export class UserService {}');
     fs.writeFileSync(path.join(tmpDir, 'README.md'), '# docs');
@@ -41,7 +41,7 @@ describe('SymbolSearchAdapter', () => {
   const adapter = new SymbolSearchAdapter();
 
   beforeEach(() => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agentbuild-ssearch-'));
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'flexcrew-ssearch-'));
     fs.writeFileSync(
       path.join(tmpDir, 'math.ts'),
       'export function add(a: number, b: number) {\n  return a + b;\n}\n',

@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import { activeTasks } from './activeTasks.js';
 import { BackgroundTask } from '../../types/task.js';
-import { getBackgroundTasksFile } from '../../paths/agentbuildPaths.js';
+import { getBackgroundTasksFile } from '../../paths/flexcrewPaths.js';
 
 /** True if a process with this pid is currently alive. */
 function isPidAlive(pid?: number): boolean {

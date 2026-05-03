@@ -1,7 +1,7 @@
 import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
-import { getAgentbuildHome } from '../../paths/agentbuildPaths.js';
+import { getFlexCrewHome } from '../../paths/flexcrewPaths.js';
 import type { MessageAttachment, MessageAttachmentKind, StagedAttachmentInput } from '../../types/attachment.js';
 
 const TEXT_READ_LIMIT = 200_000;
@@ -27,7 +27,7 @@ export function attachmentKindFor(name: string, mimeType?: string, explicit?: Me
 export function getAttachmentsRoot(sessionStoreRoot: string, sessionName: string): string {
   const safeSession = sessionName.replace(/[^a-zA-Z0-9_-]/g, '_');
   const storeKey = crypto.createHash('sha256').update(path.resolve(sessionStoreRoot)).digest('hex').slice(0, 12);
-  const dir = path.join(getAgentbuildHome(), 'attachments', storeKey, safeSession);
+  const dir = path.join(getFlexCrewHome(), 'attachments', storeKey, safeSession);
   fs.mkdirSync(dir, { recursive: true });
   return dir;
 }

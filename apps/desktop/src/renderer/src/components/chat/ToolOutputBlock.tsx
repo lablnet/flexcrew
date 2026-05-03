@@ -30,7 +30,7 @@ export function ToolOutputBlock({ label, content, pending }: ToolOutputBlockProp
         <Wrench className="h-4 w-4" />
       </div>
       <div className="min-w-0 flex-1 pt-0.5">
-        <p className="mb-1 text-xs font-medium text-[#8b8b9a]">AgentBuild</p>
+        <p className="mb-1 text-xs font-medium text-[#8b8b9a]">FlexCrew</p>
         <div className="tool-output-block">
           <button
             type="button"

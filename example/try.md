@@ -1,4 +1,4 @@
-# AgentBuild — Quick Testing Checklist
+# FlexCrew — Quick Testing Checklist
 
 Full documentation with every command, flag, and expected result:
 **[README.md](./README.md)**
@@ -9,7 +9,7 @@ Full documentation with every command, flag, and expected result:
 
 ```bash
 pnpm install && pnpm build
-cp .env.example .env    # set AGENTBUILD_MODEL + API key
+cp .env.example .env    # set FLEXCREW_MODEL + API key
 pnpm test               # expect 19 pass
 pnpm start -- doctor
 ```
@@ -52,7 +52,7 @@ pnpm start -- -c                 # continue
 pnpm start -- -r test-session    # by name
 ```
 
-- [ ] `.agentbuild/sessions/test-session.json` exists
+- [ ] `.flexcrew/sessions/test-session.json` exists
 
 ---
 
@@ -70,7 +70,7 @@ pnpm start -- auth status
 
 ## 5. Permissions
 
-Create `.agentbuild/permissions.json` (see [README §7](./README.md#7-permission-rules)).
+Create `.flexcrew/permissions.json` (see [README §7](./README.md#7-permission-rules)).
 
 - [ ] `/permissions` shows rules
 - [ ] `pnpm test` auto-approved
@@ -94,7 +94,7 @@ Create `.agentbuild/permissions.json` (see [README §7](./README.md#7-permission
 /skills
 ```
 
-- [ ] `.agentbuild/skills/demo/SKILL.md` created
+- [ ] `.flexcrew/skills/demo/SKILL.md` created
 - [ ] Restart → skill in system prompt
 
 ---

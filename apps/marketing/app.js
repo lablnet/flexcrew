@@ -39,7 +39,7 @@ function selectMode(tab) {
   shot.hidden = true; empty.hidden = false;
   shot.onload = () => { shot.hidden = false; empty.hidden = true; };
   shot.onerror = () => { shot.hidden = true; empty.hidden = false; };
-  shot.alt = `AgentBuild ${name} workspace`;
+  shot.alt = `FlexCrew ${name} workspace`;
   shot.src = `assets/screenshots/${name}.png`;
 }
 tabs.forEach((tab, index) => {

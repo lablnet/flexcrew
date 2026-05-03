@@ -1,6 +1,6 @@
 /**
  * Global desktop store for Cowork projects and schedules.
- * Lives under ~/.agentbuild/desktop/app — independent of the active workspace folder.
+ * Lives under ~/.flexcrew/desktop/app — independent of the active workspace folder.
  */
 import * as path from 'path';
 import {
@@ -9,20 +9,20 @@ import {
   deleteCoworkProject,
   setLastCoworkProjectId,
   getLastCoworkProjectId,
-} from '@agentbuild/core/services/cowork/coworkProjectStore.js';
+} from '@flexcrew/core/services/cowork/coworkProjectStore.js';
 import {
   listSchedules,
   saveSchedule,
   deleteSchedule,
-} from '@agentbuild/core/services/schedule/scheduleStore.js';
+} from '@flexcrew/core/services/schedule/scheduleStore.js';
 import {
   listScheduleRuns,
   appendScheduleRun,
-} from '@agentbuild/core/services/schedule/scheduleRunStore.js';
-import type { CoworkProject } from '@agentbuild/core/types/cowork.js';
-import type { ScheduledTask } from '@agentbuild/core/types/schedule.js';
-import { getCoworkWorkspaceFolder } from '@agentbuild/core/services/workspace/coworkWorkspace.js';
-import { getCodeWorkspaceFolder } from '@agentbuild/core/services/workspace/codeWorkspace.js';
+} from '@flexcrew/core/services/schedule/scheduleRunStore.js';
+import type { CoworkProject } from '@flexcrew/core/types/cowork.js';
+import type { ScheduledTask } from '@flexcrew/core/types/schedule.js';
+import { getCoworkWorkspaceFolder } from '@flexcrew/core/services/workspace/coworkWorkspace.js';
+import { getCodeWorkspaceFolder } from '@flexcrew/core/services/workspace/codeWorkspace.js';
 import { getDesktopAppRoot } from './desktopPaths.js';
 
 let migrated = false;

@@ -13,18 +13,18 @@ import { loadPermissionRules } from '../../../src/services/agent/permissionRules
 describe('approvalChoice', () => {
   let tmpHome: string;
   let projectRoot: string;
-  const prevHome = process.env.AGENTBUILD_HOME;
+  const prevHome = process.env.FLEXCREW_HOME;
 
   beforeEach(() => {
-    tmpHome = fs.mkdtempSync(path.join(os.tmpdir(), 'agentbuild-approval-'));
+    tmpHome = fs.mkdtempSync(path.join(os.tmpdir(), 'flexcrew-approval-'));
     projectRoot = path.join(tmpHome, 'proj');
     fs.mkdirSync(projectRoot, { recursive: true });
-    process.env.AGENTBUILD_HOME = path.join(tmpHome, 'home');
+    process.env.FLEXCREW_HOME = path.join(tmpHome, 'home');
   });
 
   afterEach(() => {
-    if (prevHome === undefined) delete process.env.AGENTBUILD_HOME;
-    else process.env.AGENTBUILD_HOME = prevHome;
+    if (prevHome === undefined) delete process.env.FLEXCREW_HOME;
+    else process.env.FLEXCREW_HOME = prevHome;
     fs.rmSync(tmpHome, { recursive: true, force: true });
   });
 

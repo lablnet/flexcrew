@@ -10,7 +10,7 @@ export class ResumeCommand extends Command {
     if (ctx.args.length === 0) {
       const sessions = ctx.agent.listSessions();
       if (sessions.length === 0) {
-        return '[dim]No saved sessions. Sessions are stored in ~/.agentbuild/projects/<slug>/sessions/[/dim]';
+        return '[dim]No saved sessions. Sessions are stored in ~/.flexcrew/projects/<slug>/sessions/[/dim]';
       }
       const lines = ['[bold]Saved Sessions[/bold]'];
       for (const s of sessions) {

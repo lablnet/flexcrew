@@ -1,9 +1,10 @@
+import { getFlexCrewEnv } from './env.js';
 import * as fs from 'fs';
 import * as path from 'path';
 import dotenv from 'dotenv';
 import { AgentConfig, EffortLevel } from '../types/core.js';
 import { effortToTemperature } from './effort.js';
-import { getMcpConfigPath } from '../paths/agentbuildPaths.js';
+import { getMcpConfigPath } from '../paths/flexcrewPaths.js';
 import { resolveConfigContextWindow } from './modelContext.js';
 
 /**
@@ -92,27 +93,29 @@ export class ConfigManager {
     const resolvedRoot = explicitRoot
       ?? (primaryEnv ? path.dirname(primaryEnv) : cwd);
 
-    const model = process.env.AGENTBUILD_MODEL || process.env.MODEL || 'anthropic:claude-3-5-sonnet-20241022';
+    const model = getFlexCrewEnv('MODEL') || process.env.MODEL || 'anthropic:claude-3-5-sonnet-20241022';
     
-    const effort = (process.env.AGENTBUILD_EFFORT as EffortLevel | undefined);
-    const tempStr = process.env.AGENTBUILD_TEMPERATURE || process.env.TEMPERATURE;
+    const effort = (getFlexCrewEnv('EFFORT') as EffortLevel | undefined);
+    const tempStr = getFlexCrewEnv('TEMPERATURE') || process.env.TEMPERATURE;
     const temperature = effortToTemperature(effort) ?? (tempStr ? parseFloat(tempStr) : 0.2);
 
-    const maxTurnsStr = process.env.AGENTBUILD_MAX_TURNS;
-    const maxBudgetStr = process.env.AGENTBUILD_MAX_BUDGET_USD;
-    const extraDirsStr = process.env.AGENTBUILD_EXTRA_DIRS;
-    const allowedStr = process.env.AGENTBUILD_ALLOWED_TOOLS;
-    const disallowedStr = process.env.AGENTBUILD_DISALLOWED_TOOLS;
+    const maxTurnsStr = getFlexCrewEnv('MAX_TURNS');
+    const maxBudgetStr = getFlexCrewEnv('MAX_BUDGET_USD');
+    const extraDirsStr = getFlexCrewEnv('EXTRA_DIRS');
+    const allowedStr = getFlexCrewEnv('ALLOWED_TOOLS');
+    const disallowedStr = getFlexCrewEnv('DISALLOWED_TOOLS');
 
-    const contextWindow = resolveConfigContextWindow(model, process.env.AGENTBUILD_CONTEXT_WINDOW);
+    const contextWindow = resolveConfigContextWindow(model, getFlexCrewEnv('CONTEXT_WINDOW'));
 
-    const autoCompactThresholdStr = process.env.AGENTBUILD_AUTO_COMPACT_THRESHOLD;
+    const autoCompactThresholdStr = getFlexCrewEnv('AUTO_COMPACT_THRESHOLD');
     const autoCompactThreshold = autoCompactThresholdStr
       ? parseFloat(autoCompactThresholdStr)
       : 0.85;
 
-    const maxTokensStr = process.env.AGENTBUILD_MAX_TOKENS;
+    const maxTokensStr = getFlexCrewEnv('MAX_TOKENS');
     const maxTokens = maxTokensStr ? parseInt(maxTokensStr, 10) : undefined;
+
+    const connectedDirsStr = getFlexCrewEnv('CONNECTED_DIRS');
 
     return {
       model,
@@ -120,32 +123,32 @@ export class ConfigManager {
       maxTokens,
       projectRoot: resolvedRoot,
       contextWindow,
-      autoApproveEdits: process.env.AGENTBUILD_AUTO_APPROVE_EDITS?.toLowerCase() === 'true',
-      autoApproveShell: process.env.AGENTBUILD_AUTO_APPROVE_SHELL?.toLowerCase() === 'true',
-      respectGitignore: process.env.AGENTBUILD_RESPECT_GITIGNORE?.toLowerCase() !== 'false',
+      autoApproveEdits: getFlexCrewEnv('AUTO_APPROVE_EDITS')?.toLowerCase() === 'true',
+      autoApproveShell: getFlexCrewEnv('AUTO_APPROVE_SHELL')?.toLowerCase() === 'true',
+      respectGitignore: getFlexCrewEnv('RESPECT_GITIGNORE')?.toLowerCase() !== 'false',
       maxFileReadLines: 2000,
-      stream: process.env.AGENTBUILD_STREAM?.toLowerCase() !== 'false',
-      showTokenUsage: process.env.AGENTBUILD_SHOW_TOKEN_USAGE?.toLowerCase() !== 'false',
-      sessionName: process.env.AGENTBUILD_SESSION_NAME,
-      persistHistory: process.env.AGENTBUILD_PERSIST_HISTORY?.toLowerCase() !== 'false', // default to true
-      headless: process.env.AGENTBUILD_HEADLESS?.toLowerCase() === 'true',
-      theme: process.env.AGENTBUILD_THEME || 'classic',
-      mcpConfigPath: process.env.AGENTBUILD_MCP_CONFIG || getMcpConfigPath(resolvedRoot),
+      stream: getFlexCrewEnv('STREAM')?.toLowerCase() !== 'false',
+      showTokenUsage: getFlexCrewEnv('SHOW_TOKEN_USAGE')?.toLowerCase() !== 'false',
+      sessionName: getFlexCrewEnv('SESSION_NAME'),
+      persistHistory: getFlexCrewEnv('PERSIST_HISTORY')?.toLowerCase() !== 'false', // default to true
+      headless: getFlexCrewEnv('HEADLESS')?.toLowerCase() === 'true',
+      theme: getFlexCrewEnv('THEME') || 'classic',
+      mcpConfigPath: getFlexCrewEnv('MCP_CONFIG') || getMcpConfigPath(resolvedRoot),
       effort,
       maxTurns: maxTurnsStr ? parseInt(maxTurnsStr, 10) : undefined,
       maxBudgetUsd: maxBudgetStr ? parseFloat(maxBudgetStr) : undefined,
-      appendSystemPrompt: process.env.AGENTBUILD_APPEND_SYSTEM_PROMPT,
-      verbose: process.env.AGENTBUILD_VERBOSE?.toLowerCase() === 'true',
+      appendSystemPrompt: getFlexCrewEnv('APPEND_SYSTEM_PROMPT'),
+      verbose: getFlexCrewEnv('VERBOSE')?.toLowerCase() === 'true',
       extraDirs: extraDirsStr ? extraDirsStr.split(',').map(s => s.trim()).filter(Boolean) : undefined,
       allowedTools: allowedStr ? allowedStr.split(',').map(s => s.trim()).filter(Boolean) : undefined,
       disallowedTools: disallowedStr ? disallowedStr.split(',').map(s => s.trim()).filter(Boolean) : undefined,
-      autoCompact: process.env.AGENTBUILD_AUTO_COMPACT?.toLowerCase() !== 'false',
+      autoCompact: getFlexCrewEnv('AUTO_COMPACT')?.toLowerCase() !== 'false',
       autoCompactThreshold,
-      agentMode: (process.env.AGENTBUILD_MODE === 'cowork' ? 'cowork' : 'build') as 'build' | 'cowork',
-      permissionMode: process.env.AGENTBUILD_PERMISSION_MODE === 'act' ? 'act' : 'ask',
-      supervisorEnabled: process.env.AGENTBUILD_SUPERVISOR === 'true',
-      connectedDirs: process.env.AGENTBUILD_CONNECTED_DIRS
-        ? process.env.AGENTBUILD_CONNECTED_DIRS.split(',').map((s) => s.trim()).filter(Boolean)
+      agentMode: (getFlexCrewEnv('MODE') === 'cowork' ? 'cowork' : 'build') as 'build' | 'cowork',
+      permissionMode: getFlexCrewEnv('PERMISSION_MODE') === 'act' ? 'act' : 'ask',
+      supervisorEnabled: getFlexCrewEnv('SUPERVISOR') === 'true',
+      connectedDirs: connectedDirsStr
+        ? connectedDirsStr.split(',').map((s) => s.trim()).filter(Boolean)
         : undefined,
     };
   }

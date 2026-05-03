@@ -10,7 +10,7 @@ import {
 import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
-import { getSkillsDir } from '../../../src/paths/agentbuildPaths.js';
+import { getSkillsDir } from '../../../src/paths/flexcrewPaths.js';
 
 describe('parseSkillFrontmatter', () => {
   it('extracts description and body from frontmatter', () => {
@@ -34,7 +34,7 @@ describe('skillLoader', () => {
   let root: string;
 
   beforeEach(() => {
-    root = fs.mkdtempSync(path.join(os.tmpdir(), 'agentbuild-skill-'));
+    root = fs.mkdtempSync(path.join(os.tmpdir(), 'flexcrew-skill-'));
   });
 
   afterEach(() => {

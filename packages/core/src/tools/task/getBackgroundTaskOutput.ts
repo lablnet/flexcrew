@@ -2,7 +2,7 @@ import { z } from 'zod';
 import * as fs from 'fs';
 import * as path from 'path';
 import { CoreTool } from '../base.js';
-import { getTasksDir } from '../../paths/agentbuildPaths.js';
+import { getTasksDir } from '../../paths/flexcrewPaths.js';
 
 const getBackgroundTaskOutputSchema = z.object({
   task_id: z.string().describe('The unique task ID of the background task'),

@@ -8,7 +8,7 @@ describe('Workspace', () => {
   let tmpDir: string;
 
   beforeEach(() => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agentbuild-test-'));
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'flexcrew-test-'));
     fs.writeFileSync(path.join(tmpDir, 'hello.ts'), 'export const x = 1;\n', { encoding: 'utf-8' });
     fs.mkdirSync(path.join(tmpDir, 'node_modules'));
     fs.writeFileSync(path.join(tmpDir, 'node_modules', 'pkg.js'), 'module.exports = {};\n', { encoding: 'utf-8' });

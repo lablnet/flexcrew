@@ -1,7 +1,7 @@
 import { useCallback } from 'react';
-import { CodingAgent } from '@agentbuild/core/agent/CodingAgent.js';
-import { CommandRegistry } from '@agentbuild/core/commands/base.js';
-import { CommandContext } from '@agentbuild/core/types/commands.js';
+import { CodingAgent } from '@flexcrew/core/agent/CodingAgent.js';
+import { CommandRegistry } from '@flexcrew/core/commands/base.js';
+import { CommandContext } from '@flexcrew/core/types/commands.js';
 import { ConsoleUiApi } from '../types/ui.js';
 
 export type { ConsoleUiApi } from '../types/ui.js';

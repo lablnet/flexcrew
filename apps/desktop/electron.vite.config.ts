@@ -5,7 +5,7 @@ export default defineConfig({
   main: {
     plugins: [
       externalizeDepsPlugin({
-        exclude: ['@agentbuild/core', '@agentbuild/client'],
+        exclude: ['@flexcrew/core', '@flexcrew/client'],
       }),
     ],
     build: {

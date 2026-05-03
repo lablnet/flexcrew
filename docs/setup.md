@@ -1,6 +1,6 @@
 # Setup & Configuration Guide
 
-This guide details how to configure, set up, and run `agentbuild` across both the **Terminal CLI (TUI)** and the **Desktop UI (Electron)** using environment variables and configuration files.
+This guide details how to configure, set up, and run `flexcrew` across both the **Terminal CLI (TUI)** and the **Desktop UI (Electron)** using environment variables and configuration files.
 
 ---
 
@@ -29,14 +29,14 @@ pnpm build
 > **Desktop / Electron Native Modules:**
 > If running the Desktop app or SQLite checkpointers, `better-sqlite3` must match Electron's Node ABI. If you encounter native module errors or run Electron for the first time, run:
 > ```bash
-> pnpm --filter @agentbuild/desktop rebuild:electron
+> pnpm --filter @flexcrew/desktop rebuild:electron
 > ```
 
 ---
 
 ## 3. Environment Configuration (`.env`)
 
-AgentBuild loads its configuration from `.env` in the root of the project or your working directory (via `dotenv`).
+FlexCrew loads its configuration from `.env` in the root of the project or your working directory (via `dotenv`).
 
 Copy the example configuration:
 
@@ -50,10 +50,10 @@ cp .env.example .env
 # ==============================================================================
 # Model Selection (Unified format: <provider>:<model-name>)
 # ==============================================================================
-AGENTBUILD_MODEL=anthropic:claude-3-5-sonnet-20241022
+FLEXCREW_MODEL=anthropic:claude-3-5-sonnet-20241022
 
 # Temperature (0.0 to 1.0, default 0.2)
-AGENTBUILD_TEMPERATURE=0.2
+FLEXCREW_TEMPERATURE=0.2
 
 # ==============================================================================
 # API Keys (Provide keys matching your provider)
@@ -77,13 +77,13 @@ ANTHROPIC_API_KEY=sk-ant-...
    ```
 2. Configure `.env`:
    ```env
-   AGENTBUILD_MODEL=ollama:llama3.2
+   FLEXCREW_MODEL=ollama:llama3.2
    ```
 
 ### B. Anthropic Claude
 
 ```env
-AGENTBUILD_MODEL=anthropic:claude-3-5-sonnet-20241022
+FLEXCREW_MODEL=anthropic:claude-3-5-sonnet-20241022
 ANTHROPIC_API_KEY=sk-ant-api03-...
 ```
 
@@ -91,22 +91,22 @@ ANTHROPIC_API_KEY=sk-ant-api03-...
 
 For standard OpenAI:
 ```env
-AGENTBUILD_MODEL=openai:gpt-4o
+FLEXCREW_MODEL=openai:gpt-4o
 OPENAI_API_KEY=sk-proj-...
 ```
 
 For custom local/hosted servers (e.g. LM Studio, vLLM, text-generation-webui):
 ```env
-AGENTBUILD_MODEL=openai:your-model-name
+FLEXCREW_MODEL=openai:your-model-name
 OPENAI_BASE_URL=http://127.0.0.1:1234/v1
 OPENAI_API_KEY=dummy
 ```
-*(Or use namespaced variables `AGENTBUILD_OPENAI_BASE_URL` and `AGENTBUILD_OPENAI_API_KEY`)*.
+*(Or use namespaced variables `FLEXCREW_OPENAI_BASE_URL` and `FLEXCREW_OPENAI_API_KEY`)*.
 
 ### D. Google Gemini
 
 ```env
-AGENTBUILD_MODEL=google_genai:gemini-1.5-pro
+FLEXCREW_MODEL=google_genai:gemini-1.5-pro
 GOOGLE_API_KEY=AIzaSy...
 ```
 
@@ -118,13 +118,13 @@ You can customize execution behavior and limits in `.env`:
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `AGENTBUILD_HOME` | `~/.agentbuild` | Base path for global sessions SQLite DB, checkpoints, and permissions |
-| `AGENTBUILD_AUTO_APPROVE_SHELL` | `false` | When `true`, automatically executes shell commands without prompting |
-| `AGENTBUILD_AUTO_APPROVE_EDITS` | `false` | When `true`, automatically writes file edits without approval |
-| `AGENTBUILD_STREAM` | `true` | Enable real-time token streaming |
-| `AGENTBUILD_AUTO_COMPACT` | `true` | Automatically summarize history when token threshold is reached |
-| `AGENTBUILD_AUTO_COMPACT_THRESHOLD`| `0.85` | Trigger auto-compaction when context window reaches 85% capacity |
-| `AGENTBUILD_SUPERVISOR` | `false` | Enable supervisor to automatically delegate tasks to specialist subagents |
+| `FLEXCREW_HOME` | `~/.flexcrew` | Base path for global sessions SQLite DB, checkpoints, and permissions |
+| `FLEXCREW_AUTO_APPROVE_SHELL` | `false` | When `true`, automatically executes shell commands without prompting |
+| `FLEXCREW_AUTO_APPROVE_EDITS` | `false` | When `true`, automatically writes file edits without approval |
+| `FLEXCREW_STREAM` | `true` | Enable real-time token streaming |
+| `FLEXCREW_AUTO_COMPACT` | `true` | Automatically summarize history when token threshold is reached |
+| `FLEXCREW_AUTO_COMPACT_THRESHOLD`| `0.85` | Trigger auto-compaction when context window reaches 85% capacity |
+| `FLEXCREW_SUPERVISOR` | `false` | Enable supervisor to automatically delegate tasks to specialist subagents |
 
 ---
 
@@ -170,9 +170,9 @@ pnpm start:desktop
 - **`better-sqlite3` Native Module mismatch**:
   If you see `Error: The module was compiled against a different Node.js version`, run:
   ```bash
-  pnpm --filter @agentbuild/desktop rebuild:electron
+  pnpm --filter @flexcrew/desktop rebuild:electron
   ```
 - **Permission errors on tools**:
-  Inspect or reset permission policies in `~/.agentbuild/projects/<slug>/permissions.json` or use `/permissions` inside the agent.
+  Inspect or reset permission policies in `~/.flexcrew/projects/<slug>/permissions.json` or use `/permissions` inside the agent.
 - **Model not recognized**:
   Ensure the prefix format is exact: `provider:model` (e.g. `anthropic:...`, `openai:...`, `ollama:...`, `google_genai:...`).

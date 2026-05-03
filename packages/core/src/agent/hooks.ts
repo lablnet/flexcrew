@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { spawnSync } from 'child_process';
-import { getHooksDir } from '../paths/agentbuildPaths.js';
+import { getHooksDir } from '../paths/flexcrewPaths.js';
 
 export class HookManager {
   projectRoot: string;
@@ -16,7 +16,7 @@ export class HookManager {
 
   /**
    * Run a hook if it exists.
-   * Looks for name.sh or name.js in <project>/.agentbuild/hooks/
+   * Looks for name.sh or name.js in <project>/.flexcrew/hooks/
    *
    * @param hookName Hook name
    * @param envPayload Environment variables
@@ -34,7 +34,7 @@ export class HookManager {
     const customEnv = {
       ...process.env,
       ...envPayload,
-      AGENTBUILD_PROJECT_ROOT: this.projectRoot
+      FLEXCREW_PROJECT_ROOT: this.projectRoot
     };
 
     if (fs.existsSync(jsHook)) {
@@ -64,21 +64,21 @@ export class HookManager {
 
   triggerPreTool(toolName: string, args: string): void {
     this.runHook('pre-tool', {
-      AGENTBUILD_HOOK_TOOL_NAME: toolName,
-      AGENTBUILD_HOOK_TOOL_ARGS: args
+      FLEXCREW_HOOK_TOOL_NAME: toolName,
+      FLEXCREW_HOOK_TOOL_ARGS: args
     });
   }
 
   triggerPostTool(toolName: string, result: string): void {
     this.runHook('post-tool', {
-      AGENTBUILD_HOOK_TOOL_NAME: toolName,
-      AGENTBUILD_HOOK_TOOL_RESULT: result.slice(0, 1000)
+      FLEXCREW_HOOK_TOOL_NAME: toolName,
+      FLEXCREW_HOOK_TOOL_RESULT: result.slice(0, 1000)
     });
   }
 
   triggerPostEdit(filePath: string): void {
     this.runHook('post-edit', {
-      AGENTBUILD_HOOK_FILE_PATH: filePath
+      FLEXCREW_HOOK_FILE_PATH: filePath
     });
   }
 }

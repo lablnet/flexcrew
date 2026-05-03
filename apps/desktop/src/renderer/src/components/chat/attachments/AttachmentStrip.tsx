@@ -1,7 +1,7 @@
 import { X, FileText, Image as ImageIcon, Folder } from 'lucide-react';
 import { cn } from '@lablnet/ui';
-import type { PendingAttachment } from '@agentbuild/client/hooks/usePendingAttachments.js';
-import { formatAttachmentSize } from '@agentbuild/client/utils/attachments.js';
+import type { PendingAttachment } from '@flexcrew/client/hooks/usePendingAttachments.js';
+import { formatAttachmentSize } from '@flexcrew/client/utils/attachments.js';
 
 interface AttachmentStripProps {
   attachments: PendingAttachment[];

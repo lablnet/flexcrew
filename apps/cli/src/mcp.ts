@@ -4,13 +4,13 @@ import {
   getMcpServer,
   listMcpServers,
   removeMcpServer,
-} from '@agentbuild/core/services/mcp/store.js';
+} from '@flexcrew/core/services/mcp/store.js';
 import {
   getLocalMcpConfigPath,
   getMcpConfigPath,
-} from '@agentbuild/core/paths/agentbuildPaths.js';
-import type { McpConfigScope } from '@agentbuild/core/types/mcp.js';
-import { getMcpTransport, MCPHttpConfig, MCPStdioConfig } from '@agentbuild/core/types/mcp.js';
+} from '@flexcrew/core/paths/flexcrewPaths.js';
+import type { McpConfigScope } from '@flexcrew/core/types/mcp.js';
+import { getMcpTransport, MCPHttpConfig, MCPStdioConfig } from '@flexcrew/core/types/mcp.js';
 
 function parseEnvPairs(values: string[]): Record<string, string> {
   const env: Record<string, string> = {};
@@ -41,7 +41,7 @@ function parseHeaderPairs(values: string[]): Record<string, string> {
   return headers;
 }
 
-function formatServer(name: string, config: MCPStdioConfig | import('@agentbuild/core/types/mcp.js').MCPHttpConfig): string {
+function formatServer(name: string, config: MCPStdioConfig | import('@flexcrew/core/types/mcp.js').MCPHttpConfig): string {
   const transport = getMcpTransport(config);
   if ('url' in config) {
     const headerKeys = Object.keys(config.headers || {});
@@ -64,7 +64,7 @@ export function registerMcpCommands(program: Command): void {
     .option('--header <header>', 'HTTP header as "Name: value" (repeatable)', collect, [])
     .option('--env <pair>', 'Environment variable as KEY=value (repeatable)', collect, [])
     .option('--cwd <path>', 'Working directory for stdio transport')
-    .option('--local', 'Save to <project>/.agentbuild/mcp.json instead of the global store')
+    .option('--local', 'Save to <project>/.flexcrew/mcp.json instead of the global store')
     .option('--project <path>', 'Project root')
     .action((name: string, target: string[], opts: Record<string, any>) => {
       const projectRoot = opts.project || process.cwd();
@@ -98,7 +98,7 @@ export function registerMcpCommands(program: Command): void {
         if (!command) {
           console.error(
             'Error: stdio transport requires a command.\n' +
-              'Example: agentbuild mcp add airtable --transport stdio -- npx -y airtable-mcp-server'
+              'Example: flexcrew mcp add airtable --transport stdio -- npx -y airtable-mcp-server'
           );
           process.exit(1);
         }
@@ -154,7 +154,7 @@ export function registerMcpCommands(program: Command): void {
   mcp
     .command('remove <name>')
     .description('Remove an MCP server')
-    .option('--local', 'Remove from <project>/.agentbuild/mcp.json (default: auto-detect scope)')
+    .option('--local', 'Remove from <project>/.flexcrew/mcp.json (default: auto-detect scope)')
     .option('--project <path>', 'Project root')
     .action((name: string, opts: Record<string, any>) => {
       const projectRoot = opts.project || process.cwd();

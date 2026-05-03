@@ -12,7 +12,7 @@ export function ensureWorktree(projectRoot: string, name: string): string {
 
   fs.mkdirSync(worktreesDir, { recursive: true });
 
-  const branch = `agentbuild/${name}`;
+  const branch = `flexcrew/${name}`;
   const proc = spawnSync('git', ['worktree', 'add', wtPath, '-b', branch], {
     cwd: projectRoot,
     encoding: 'utf-8',

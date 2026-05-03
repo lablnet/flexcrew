@@ -1,8 +1,8 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
-import { sessionModeForName } from '@agentbuild/core/utils/sessionNames.js';
+import { sessionModeForName } from '@flexcrew/core/utils/sessionNames.js';
 import type { MainView } from '../../../shared/types/workspace.js';
 import type { MessageAttachment } from '../../../shared/types.js';
-import type { AgentMode } from '@agentbuild/core/types/agent.js';
+import type { AgentMode } from '@flexcrew/core/types/agent.js';
 import {
   type AgentTab,
   isAgentTab,

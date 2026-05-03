@@ -1,6 +1,6 @@
 # VM Execution
 
-AgentBuild mirrors Claude Cowork's **split execution model**:
+FlexCrew mirrors Claude Cowork's **split execution model**:
 
 - **Agent loop (native)** — file I/O, web tools, MCP on the host
 - **Shell/code (isolated)** — routed through VM/Docker in Cowork mode

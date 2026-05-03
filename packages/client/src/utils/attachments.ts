@@ -1,4 +1,4 @@
-import type { MessageAttachment } from '@agentbuild/core/types/attachment.js';
+import type { MessageAttachment } from '@flexcrew/core/types/attachment.js';
 
 export function formatAttachmentSize(bytes?: number): string {
   if (!bytes || bytes <= 0) return '';

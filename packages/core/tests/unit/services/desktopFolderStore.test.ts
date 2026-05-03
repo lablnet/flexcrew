@@ -9,14 +9,14 @@ describe('createDesktopFolderStore', () => {
   let prevHome: string | undefined;
 
   beforeEach(() => {
-    tmpHome = fs.mkdtempSync(path.join(os.tmpdir(), 'agentbuild-test-'));
-    prevHome = process.env.AGENTBUILD_HOME;
-    process.env.AGENTBUILD_HOME = tmpHome;
+    tmpHome = fs.mkdtempSync(path.join(os.tmpdir(), 'flexcrew-test-'));
+    prevHome = process.env.FLEXCREW_HOME;
+    process.env.FLEXCREW_HOME = tmpHome;
   });
 
   afterEach(() => {
-    if (prevHome === undefined) delete process.env.AGENTBUILD_HOME;
-    else process.env.AGENTBUILD_HOME = prevHome;
+    if (prevHome === undefined) delete process.env.FLEXCREW_HOME;
+    else process.env.FLEXCREW_HOME = prevHome;
     fs.rmSync(tmpHome, { recursive: true, force: true });
   });
 

@@ -5,23 +5,23 @@ import * as path from 'path';
 import { migrateProjectDataToSqlite } from '../../../src/services/session/sessionMigrator.js';
 import { listSchedules } from '../../../src/services/schedule/scheduleStore.js';
 import { listScheduleRuns } from '../../../src/services/schedule/scheduleRunStore.js';
-import { getProjectStoreDir } from '../../../src/paths/agentbuildPaths.js';
+import { getProjectStoreDir } from '../../../src/paths/flexcrewPaths.js';
 
 describe('schedule migration', () => {
   let tmpDir: string;
   let projectRoot: string;
-  const prevHome = process.env.AGENTBUILD_HOME;
+  const prevHome = process.env.FLEXCREW_HOME;
 
   beforeEach(() => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agentbuild-sched-migrate-'));
-    process.env.AGENTBUILD_HOME = tmpDir;
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'flexcrew-sched-migrate-'));
+    process.env.FLEXCREW_HOME = tmpDir;
     projectRoot = path.join(tmpDir, 'project');
     fs.mkdirSync(projectRoot, { recursive: true });
   });
 
   afterEach(() => {
-    if (prevHome === undefined) delete process.env.AGENTBUILD_HOME;
-    else process.env.AGENTBUILD_HOME = prevHome;
+    if (prevHome === undefined) delete process.env.FLEXCREW_HOME;
+    else process.env.FLEXCREW_HOME = prevHome;
     fs.rmSync(tmpDir, { recursive: true, force: true });
   });
 

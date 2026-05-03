@@ -8,18 +8,18 @@ import { SessionStore } from '../../../src/services/session/sessionStore.js';
 describe('SessionStore', () => {
   let tmpDir: string;
   let projectRoot: string;
-  const prevHome = process.env.AGENTBUILD_HOME;
+  const prevHome = process.env.FLEXCREW_HOME;
 
   beforeEach(() => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agentbuild-session-'));
-    process.env.AGENTBUILD_HOME = tmpDir;
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'flexcrew-session-'));
+    process.env.FLEXCREW_HOME = tmpDir;
     projectRoot = path.join(tmpDir, 'project');
     fs.mkdirSync(projectRoot, { recursive: true });
   });
 
   afterEach(() => {
-    if (prevHome === undefined) delete process.env.AGENTBUILD_HOME;
-    else process.env.AGENTBUILD_HOME = prevHome;
+    if (prevHome === undefined) delete process.env.FLEXCREW_HOME;
+    else process.env.FLEXCREW_HOME = prevHome;
     fs.rmSync(tmpDir, { recursive: true, force: true });
   });
 

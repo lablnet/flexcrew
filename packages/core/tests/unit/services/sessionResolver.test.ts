@@ -15,7 +15,7 @@ describe('resolveSessionName', () => {
   };
 
   beforeEach(() => {
-    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'agentbuild-resolver-'));
+    tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'flexcrew-resolver-'));
     baseConfig.projectRoot = tmpDir;
   });
 

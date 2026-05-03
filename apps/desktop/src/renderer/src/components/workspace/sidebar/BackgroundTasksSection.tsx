@@ -1,6 +1,6 @@
 import { useEffect, useState, useCallback } from 'react';
 import { Square, CircleDot, CircleCheck, CircleX, Loader2 } from 'lucide-react';
-import type { BackgroundTask } from '@agentbuild/core/types/task.js';
+import type { BackgroundTask } from '@flexcrew/core/types/task.js';
 import { cn } from '@lablnet/ui';
 import { CollapsibleSection } from './CollapsibleSection.js';
 

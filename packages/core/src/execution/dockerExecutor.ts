@@ -31,7 +31,7 @@ export function isDockerAvailable(): boolean {
  * @returns Command result with exit code and captured output
  */
 export function runInDocker(command: string, opts: CommandRunOptions): CommandResult {
-  const containerName = `agentbuild_sandbox_${Date.now()}`;
+  const containerName = `flexcrew_sandbox_${Date.now()}`;
   const workspacePathInContainer = '/app';
   const escapedCommand = command.replace(/"/g, '\\"');
 

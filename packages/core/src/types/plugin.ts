@@ -14,7 +14,7 @@ export interface PluginManifest {
   author?: { name?: string };
 }
 
-/** On-disk manifest at .agentbuild-plugin/plugin.json (Claude-compatible: .claude-plugin/plugin.json) */
+/** On-disk manifest at .flexcrew-plugin/plugin.json (Claude-compatible: .claude-plugin/plugin.json) */
 export interface PluginManifestJson {
   name: string;
   description?: string;

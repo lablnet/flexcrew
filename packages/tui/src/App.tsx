@@ -8,16 +8,16 @@ import { PlanReviewPane } from './components/PlanReviewPane.js';
 import { QAPane } from './components/QAPane.js';
 import { SessionDivider } from './components/SessionDivider.js';
 import { AppProps } from './types/index.js';
-import { useAgentBootstrap } from '@agentbuild/client/hooks/useAgentBootstrap.js';
+import { useAgentBootstrap } from '@flexcrew/client/hooks/useAgentBootstrap.js';
 import { useChatHistory } from './hooks/useChatHistory.js';
-import { useProcessing } from '@agentbuild/client/hooks/useProcessing.js';
-import { useApprovalFlow } from '@agentbuild/client/hooks/useApprovalFlow.js';
-import { usePlanReview } from '@agentbuild/client/hooks/usePlanReview.js';
-import { AppMode } from '@agentbuild/client/types/mode.js';
-import { useQASession } from '@agentbuild/client/hooks/useQASession.js';
-import { useAgentTurn } from '@agentbuild/client/hooks/useAgentTurn.js';
+import { useProcessing } from '@flexcrew/client/hooks/useProcessing.js';
+import { useApprovalFlow } from '@flexcrew/client/hooks/useApprovalFlow.js';
+import { usePlanReview } from '@flexcrew/client/hooks/usePlanReview.js';
+import { AppMode } from '@flexcrew/client/types/mode.js';
+import { useQASession } from '@flexcrew/client/hooks/useQASession.js';
+import { useAgentTurn } from '@flexcrew/client/hooks/useAgentTurn.js';
 import { useUserInput } from './hooks/useUserInput.js';
-import { formatSubagentStatusLabel } from '@agentbuild/core/services/agent/subagentRegistry.js';
+import { formatSubagentStatusLabel } from '@flexcrew/core/services/agent/subagentRegistry.js';
 
 function approvalTypeLabel(type: string): string {
   switch (type) {

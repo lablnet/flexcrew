@@ -6,9 +6,9 @@ export type {
   MessageAttachment,
   MessageAttachmentKind,
   StagedAttachmentInput,
-} from '@agentbuild/core/types/attachment.js';
+} from '@flexcrew/core/types/attachment.js';
 
-import type { MessageAttachment } from '@agentbuild/core/types/attachment.js';
+import type { MessageAttachment } from '@flexcrew/core/types/attachment.js';
 
 export interface ChatMessage {
   id: string;

@@ -109,7 +109,7 @@ During tool execution, the wrapped wrapper triggers multiple hook managers:
 
 ### A. Pre-Execution Hooks
 1. **File Edit Snapshots:** If the tool is a registered edit tool (listed in `EDIT_TOOLS` in [constants.ts](../packages/core/src/agent/constants.ts)), a file snapshot is saved using `agent.editSnapshots.capture()`. This allows reversing specific edits.
-2. **Hook Manager Pre-Tool:** Fires `agent.hookManager.triggerPreTool(name, args)` which runs custom script/binary hooks located in `.agentbuild/hooks/`.
+2. **Hook Manager Pre-Tool:** Fires `agent.hookManager.triggerPreTool(name, args)` which runs custom script/binary hooks located in `.flexcrew/hooks/`.
 3. **Host Callbacks:** Fires `agent.onToolStart(name, args)` to notify the active client frontend (TUI or Desktop) to show tool-processing status.
 
 ### B. Post-Execution Hooks

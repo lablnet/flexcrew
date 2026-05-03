@@ -1,4 +1,4 @@
-import { Question } from '@agentbuild/core/types/qa.js';
+import { Question } from '@flexcrew/core/types/qa.js';
 
 export interface QAState {
   questions: Question[];

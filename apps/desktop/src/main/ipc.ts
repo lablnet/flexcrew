@@ -43,15 +43,15 @@ import {
   stageAttachmentBlobs,
   readAttachmentPreview,
 } from './attachmentHandlers.js';
-import type { StagedAttachmentInput } from '@agentbuild/core/types/attachment.js';
-import type { CoworkProject } from '@agentbuild/core/types/cowork.js';
-import type { PermissionMode } from '@agentbuild/core/types/agent.js';
+import type { StagedAttachmentInput } from '@flexcrew/core/types/attachment.js';
+import type { CoworkProject } from '@flexcrew/core/types/cowork.js';
+import type { PermissionMode } from '@flexcrew/core/types/agent.js';
 import type { ScheduleInput } from '../shared/types/workspace.js';
-import type { AgentMode } from '@agentbuild/core/types/agent.js';
-import type { DesignExportFormat } from '@agentbuild/core/types/design.js';
+import type { AgentMode } from '@flexcrew/core/types/agent.js';
+import type { DesignExportFormat } from '@flexcrew/core/types/design.js';
 import { exportDesignToFile, getDesignDocument, patchDesignDocument } from './designHandlers.js';
 import { parentFromEvent } from './dialogUtils.js';
-import { listBackgroundTasks, stopBackgroundTaskById } from '@agentbuild/core/tools/task/taskManager.js';
+import { listBackgroundTasks, stopBackgroundTaskById } from '@flexcrew/core/tools/task/taskManager.js';
 
 export function registerIpcHandlers(): void {
   ipcMain.handle('agent:init', async (_e, projectRoot?: string) => {
@@ -74,7 +74,7 @@ export function registerIpcHandlers(): void {
       _e,
       text: string,
       attachmentInputs?: StagedAttachmentInput[],
-      existingAttachments?: import('@agentbuild/core/types/attachment.js').MessageAttachment[],
+      existingAttachments?: import('@flexcrew/core/types/attachment.js').MessageAttachment[],
     ) => {
       await sendMessage(text, attachmentInputs, existingAttachments);
       return getCurrentState();
@@ -253,7 +253,7 @@ export function registerIpcHandlers(): void {
     return exportDesignToFile(state.sessionName, format);
   });
 
-  ipcMain.handle('design:patch-canvas', (_e, patch: import('@agentbuild/core/types/design.js').DesignCanvasPatch) => {
+  ipcMain.handle('design:patch-canvas', (_e, patch: import('@flexcrew/core/types/design.js').DesignCanvasPatch) => {
     const state = getCurrentState();
     if (!state) return null;
     return patchDesignDocument(state.sessionName, patch);

@@ -7,25 +7,25 @@ import {
 import {
   getLocalMcpConfigPath,
   getMcpConfigPath as resolveGlobalMcpConfigPath,
-  getProjectAgentbuildDir,
+  getProjectFlexCrewDir,
   getProjectStoreDir,
-} from '../../paths/agentbuildPaths.js';
+} from '../../paths/flexcrewPaths.js';
 
 import { McpConfigScope } from '../../types/mcp.js';
 
 export type { McpConfigScope } from '../../types/mcp.js';
 
-/** User/global MCP config path (~/.agentbuild/projects/<slug>/mcp.json). */
+/** User/global MCP config path (~/.flexcrew/projects/<slug>/mcp.json). */
 export function getMcpConfigPath(projectRoot: string): string {
   return resolveGlobalMcpConfigPath(projectRoot);
 }
 
-/** Project-local MCP config path (<project>/.agentbuild/mcp.json). */
+/** Project-local MCP config path (<project>/.flexcrew/mcp.json). */
 export { getLocalMcpConfigPath };
 
 export function ensureMcpDir(projectRoot: string, scope: McpConfigScope = 'global'): void {
   if (scope === 'local') {
-    getProjectAgentbuildDir(projectRoot);
+    getProjectFlexCrewDir(projectRoot);
   } else {
     getProjectStoreDir(projectRoot);
   }

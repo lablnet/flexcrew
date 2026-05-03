@@ -13,5 +13,5 @@ export function getDesktopBridge(): DesktopBridge | null {
 }
 
 export function desktopUnavailable(tool: string): string {
-  return `[INFO] ${tool} is only available in the AgentBuild desktop app. Use the desktop client or run the action manually.`;
+  return `[INFO] ${tool} is only available in the FlexCrew desktop app. Use the desktop client or run the action manually.`;
 }

@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { ChevronDown, FolderOpen, Clock, Plus, Folder } from 'lucide-react';
-import { frequencyLabel } from '@agentbuild/core/utils/scheduleFrequency.js';
-import type { CoworkProject } from '@agentbuild/core/types/cowork.js';
-import type { ScheduledTask } from '@agentbuild/core/types/schedule.js';
+import { frequencyLabel } from '@flexcrew/core/utils/scheduleFrequency.js';
+import type { CoworkProject } from '@flexcrew/core/types/cowork.js';
+import type { ScheduledTask } from '@flexcrew/core/types/schedule.js';
 import type { ContextFile } from '../../../../shared/types/workspace.js';
-import type { TaskTodo } from '@agentbuild/core/types/taskTodo.js';
+import type { TaskTodo } from '@flexcrew/core/types/taskTodo.js';
 import { CoworkFolderList } from './CoworkFolderList.js';
 import { SidebarShell } from '../workspace/sidebar/SidebarShell.js';
 import { CollapsibleSection } from '../workspace/sidebar/CollapsibleSection.js';

@@ -34,18 +34,12 @@ export function ingestAttachmentsForAgent(
     }
 
     if (isImageAttachment(att.name, att.mimeType) || att.kind === 'image') {
-      const b64 = readAttachmentBase64(att.storedPath);
       const header = `Image: ${att.name}\nPath: ${att.storedPath}`;
-      if (b64) {
-        const snippet = `[Image attachment — base64 preview truncated]\ndata:${att.mimeType ?? 'image/png'};base64,${b64.slice(0, 200)}...`;
-        agent.attachFileContent(`attached:${att.name}`, `${header}\n\n${snippet}`);
-      } else {
-        agent.attachFileContent(
-          `attached:${att.name}`,
-          `${header}\n(Large image — use filesystem tools to read ${att.storedPath} if needed.)`,
-        );
-      }
-      notes.push(`- [image] ${att.name} → ${att.storedPath}`);
+      agent.attachFileContent(
+        `attached:${att.name}`,
+        `${header}\n(Attached as a multimodal visual input block directly to the user message for visual inspection).`,
+      );
+      notes.push(`- [image] ${att.name} → ${att.storedPath} (visible via multimodal image input)`);
       continue;
     }
 

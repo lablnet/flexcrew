@@ -15,7 +15,7 @@ export function serializeMessages(messages: BaseMessage[]): SerializedMessage[] 
 export function deserializeMessages(items: SerializedMessage[]): BaseMessage[] {
   return items.map(item => {
     const fields = {
-      content: item.content as string,
+      content: item.content as any,
       name: item.name,
       additional_kwargs: item.additional_kwargs,
     };

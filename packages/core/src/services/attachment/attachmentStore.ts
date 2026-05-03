@@ -132,7 +132,7 @@ export function readAttachmentText(storedPath: string, maxBytes = TEXT_READ_LIMI
   }
 }
 
-export function readAttachmentBase64(storedPath: string, maxBytes = 500_000): string | null {
+export function readAttachmentBase64(storedPath: string, maxBytes = 10_000_000): string | null {
   try {
     const resolved = path.resolve(storedPath);
     if (!fs.existsSync(resolved) || !fs.statSync(resolved).isFile()) return null;

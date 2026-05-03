@@ -130,20 +130,22 @@ export function AgentChatPage({
         onCreateCoworkProject={onOpenProjects}
       />
 
-      <InputBar
-        agentMode={agentMode}
-        activeTab={activeTab}
-        sessionName={sessionName}
-        codeWorkspaceFolder={codeWorkspaceFolder ?? undefined}
-        coworkWorkspaceFolder={coworkWorkspaceFolder ?? undefined}
-        coworkConnectedDirs={connectedDirs}
-        processing={processing}
-        commands={commands}
-        onSend={onSend}
-        onInterrupt={onInterrupt}
-        onPickWorkspace={onPickWorkspace}
-        pickingWorkspace={pickingWorkspace}
-      />
+      {!(activeTab === 'cowork' && messages.length === 0 && !processing && !streamText) && (
+        <InputBar
+          agentMode={agentMode}
+          activeTab={activeTab}
+          sessionName={sessionName}
+          codeWorkspaceFolder={codeWorkspaceFolder ?? undefined}
+          coworkWorkspaceFolder={coworkWorkspaceFolder ?? undefined}
+          coworkConnectedDirs={connectedDirs}
+          processing={processing}
+          commands={commands}
+          onSend={onSend}
+          onInterrupt={onInterrupt}
+          onPickWorkspace={onPickWorkspace}
+          pickingWorkspace={pickingWorkspace}
+        />
+      )}
     </main>
   );
 }

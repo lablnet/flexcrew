@@ -1,0 +1,7 @@
+{
+  "name": "@agentbuild/marketing",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": { "dev": "node scripts.mjs serve", "start": "node scripts.mjs serve", "build": "node scripts.mjs build", "test": "node --check app.js && node --check scripts.mjs" }
+}

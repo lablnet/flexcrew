@@ -1,4 +1,4 @@
-[![Tests](https://github.com/lablnet/agentbuild/actions/workflows/test.yml/badge.svg)](https://github.com/lablnet/agentbuild/actions/workflows/test.yml)
+[![Tests](https://github.com/lablnet/flexcrew/actions/workflows/test.yml/badge.svg)](https://github.com/lablnet/flexcrew/actions/workflows/test.yml)
 
 # FlexCrew
 

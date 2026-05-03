@@ -26,3 +26,7 @@ The hero is a labeled illustrative preview. Each workspace tab has a 16:10 scree
 Screenshots appear automatically; missing files retain the designed placeholder. Edit tab content in `app.js`, page copy in `index.html`, and styles in `styles.css`.
 
 Includes mobile navigation, keyboard-accessible workspace tabs (arrows/Home/End), native FAQ disclosures, setup command copying, and reduced-motion support. Product claims are grounded in the repository README; no invented customer metrics or testimonials.
+
+## Coming soon mode
+
+The public `index.html` is currently the FlexCrew coming-soon page. It keeps the brand, tagline, icons, and a working GitHub link; there is no signup form or announced release date. The full product landing page is preserved in `product-preview.html` for launch, alongside its existing CSS and JavaScript. That preview file is intentionally excluded from the production build.

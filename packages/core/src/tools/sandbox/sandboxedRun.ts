@@ -19,7 +19,7 @@ export class SandboxedRunTool extends CoreTool<typeof sandboxedRunSchema> {
     const base = resolveToolAgentConfig(ws);
 
     const result = await executeToolCommand(command, ws, timeout, {
-      executionTier: base.executionTier ?? 'docker',
+      executionTier: base.executionTier ?? 'vm',
     });
     return formatCommandResult(command, result);
   }

@@ -25,3 +25,38 @@
 .soon-feature-note{display:block;font-size:8px;letter-spacing:1px;color:#657754;margin-top:20px;line-height:1.6}
 @media(max-width:760px){.soon-features{margin-top:46px;padding-top:28px}.soon-features-heading h2{font-size:29px}.soon-feature{padding:24px 20px;gap:14px}.soon-feature h3{font-size:16px}.soon-feature-icon{width:34px;height:34px}.soon-feature-icon svg{width:21px;height:21px}}
 @media(max-width:600px){.soon-feature-grid{grid-template-columns:minmax(0,1fr)}.soon-feature:nth-child(2n){border-left:0}.soon-feature+.soon-feature{border-top:1px solid var(--line)}.soon-feature{padding:25px 21px}.soon-feature p{max-width:none}.soon-features-heading h2{max-width:320px}.soon-feature-note{margin-top:15px}}
+
+/* Planned capabilities are presented separately from the current feature set. */
+.soon-roadmap{width:100%;max-width:960px;text-align:left;margin-top:72px;padding-top:36px;border-top:1px solid var(--line)}
+.roadmap-heading{display:flex;justify-content:space-between;align-items:flex-end;gap:35px;margin-bottom:30px}
+.roadmap-heading>p{max-width:290px;margin:0;font-size:13px;line-height:1.85}
+.datahub-preview{display:grid;grid-template-columns:1fr 1fr;gap:35px;padding:32px;background:#252f25;color:#edf1e5;border-radius:12px;border:1px solid #46543e}
+.roadmap-topline{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.roadmap-category{font-size:8px;letter-spacing:1.3px;color:#637257;line-height:1.6}
+.roadmap-status{display:inline-block;padding:4px 9px;border:1px solid #d4d7c9;border-radius:99px;color:#68705c;background:#f1f1e9;font-size:9px;line-height:1.3;white-space:nowrap}
+.datahub-preview .roadmap-category{color:#b4c4a4}
+.datahub-preview .roadmap-status{border-color:#58664e;color:#c4d3b6;background:#34402d}
+.datahub-copy h3{font-size:40px;letter-spacing:-1.5px;margin-top:25px;line-height:1.1}
+.datahub-copy .datahub-lead{font-family:Manrope,sans-serif;font-size:21px;line-height:1.4;color:#eef0e6;margin-top:16px;letter-spacing:-.5px}
+.datahub-copy>p{font-size:12px;line-height:1.9;color:#b7c2ac;margin-top:17px}
+.roadmap-formats{display:flex;flex-wrap:wrap;gap:7px;margin-top:24px}
+.roadmap-formats>span{font-size:9px;padding:6px 9px;border-radius:4px;border:1px solid #536148;color:#c7d5b8}
+.datahub-example{align-self:center;padding:24px;background:#1e271c;border:1px solid #435139;border-radius:8px;min-width:0}
+.example-label{display:flex;align-items:center;gap:7px;font-size:7px;letter-spacing:1px;color:#a7b99a;line-height:1.6}
+.example-label .status-dot{background:#a9bd8c;width:5px;height:5px}
+.datahub-example blockquote{font-size:16px;line-height:1.7;font-weight:400;margin:20px 0 25px;color:#e2e9d7}
+.datahub-steps{list-style:none;padding:0;margin:0;border-top:1px solid #3c4b32}
+.datahub-steps li{display:flex;gap:13px;padding-top:19px}
+.datahub-step-number{font:10px monospace;color:#dcad8d;margin-top:3px}
+.datahub-steps strong{font-size:11px;font-weight:500;color:#dce6ce}
+.datahub-steps p{font-size:10px;line-height:1.8;color:#a3b294;margin-top:5px}
+.datahub-example-note{display:block;border-top:1px solid #3c4b32;font-size:8px;color:#9bab8e;margin-top:23px;padding-top:15px}
+.roadmap-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:18px}
+.roadmap-card{min-width:0;padding:27px;background:#faf9f4;border:1px solid var(--line);border-radius:9px}
+.roadmap-card h3{font-size:19px;line-height:1.4;letter-spacing:-.6px;margin-top:22px}
+.roadmap-card>p{font-size:12px;line-height:1.9;color:#6a7161;margin-top:12px}
+.roadmap-card-tags{display:flex;flex-wrap:wrap;gap:7px 13px;margin-top:20px}
+.roadmap-card-tags span{font-size:9px;color:#657754;line-height:1.7}
+.roadmap-footnote{font-size:10px;line-height:1.8;color:var(--muted);margin-top:23px;max-width:540px}
+@media(max-width:760px){.soon-roadmap{margin-top:48px;padding-top:28px}.roadmap-heading{display:block}.roadmap-heading>p{max-width:420px;margin-top:16px}.datahub-preview{padding:24px;gap:28px;grid-template-columns:minmax(0,1fr)}.datahub-copy h3{font-size:35px}.datahub-copy .datahub-lead{font-size:22px}.datahub-copy>p{font-size:13px}.datahub-example{padding:22px}.roadmap-card{padding:23px}.roadmap-card h3{font-size:18px}}
+@media(max-width:600px){.roadmap-grid{grid-template-columns:minmax(0,1fr);gap:13px}.datahub-preview{padding:23px 20px}.datahub-example{padding:20px 17px}.datahub-example blockquote{font-size:15px}.datahub-steps strong{font-size:12px}.datahub-steps p{font-size:11px}.roadmap-card>p{font-size:13px}.roadmap-category{font-size:8px}.roadmap-card h3{font-size:20px}.roadmap-footnote{font-size:10px}}

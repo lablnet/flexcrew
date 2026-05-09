@@ -212,6 +212,16 @@ export function getAttachmentsRoot(): string {
   return dir;
 }
 
+/** VM storage paths shared across CLI and Desktop: ~/.flexcrew/vm/ */
+export function getVmStoragePaths(): { root: string; bin: string; images: string } {
+  const root = path.join(getFlexCrewHome(), 'vm');
+  const bin = path.join(root, 'bin');
+  const images = path.join(root, 'images');
+  fs.mkdirSync(bin, { recursive: true });
+  fs.mkdirSync(images, { recursive: true });
+  return { root, bin, images };
+}
+
 /** List project stores registered under ~/.flexcrew/projects/ */
 export function listProjectStores(): ProjectStoreMeta[] {
   const root = path.join(getFlexCrewHome(), 'projects');

@@ -188,16 +188,26 @@ export function main(): void {
   registerMcpCommands(program);
 
   program
-    .command('update')
-    .description('Check for updates')
-    .action(() => {
-      const pkgPath = path.join(path.dirname(fileURLToPath(import.meta.url)), '../package.json');
-      try {
-        const pkg = JSON.parse(fs.readFileSync(pkgPath, { encoding: 'utf-8' }));
-        console.log(`FlexCrew ${pkg.version}`);
-        console.log('To update: git pull && pnpm install && pnpm build');
-      } catch {
-        console.log('FlexCrew 0.1.0 — run git pull && pnpm install && pnpm build to update');
+    .command('vm')
+    .description('Manage native hypervisor microVM (Hypermachine)')
+    .option('--status', 'Check native VM status and detected backend')
+    .option('--start', 'Ensure native VM is booted')
+    .action(async (opts) => {
+      const { getHypermachine } = await import('@flexcrew/core/execution/hypermachine/HypermachineManager.js');
+      const { nativeVmStatus } = await import('@flexcrew/core/execution/nativeVmExecutor.js');
+      const status = nativeVmStatus();
+      console.log(`Native VM Backend: ${status.backend}`);
+      console.log(`Readiness: ${status.ready ? 'Ready' : 'Not ready'} (${status.message})`);
+
+      if (opts.start) {
+        const vm = getHypermachine();
+        console.log('Booting native microVM...');
+        try {
+          await vm.ensureStarted();
+          console.log(`Native microVM running successfully with ${vm.getBackendName()}!`);
+        } catch (e: any) {
+          console.error(`Error starting VM: ${e.message}`);
+        }
       }
     });
 

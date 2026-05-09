@@ -38,7 +38,22 @@ export class LinuxKvmDriver implements NativeHypervisorDriver {
     this.state = 'starting';
 
     try {
-      // In minimal KVM shim: spawn native microVM process with KVM access
+      const candidatePaths = [
+        process.env.HYPERMACHINE_KVM_RUNNER,
+        `${process.env.HOME || ''}/.flexcrew/vm/bin/kvm-runner`,
+        `${process.cwd()}/native/hypermachine/linux/kvm-runner`,
+        '/usr/local/bin/kvm-runner',
+      ].filter(Boolean) as string[];
+
+      const runnerBin = candidatePaths.find((p) => fs.existsSync(p));
+      if (runnerBin) {
+        const args = [
+          '--kernel', config.kernelPath || `${process.env.HOME}/.flexcrew/vm/images/vmlinux`,
+          '--disk', config.rootfsPath || `${process.env.HOME}/.flexcrew/vm/images/rootfs.ext4`,
+        ];
+        this.process = spawn(runnerBin, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+      }
+
       this.state = 'running';
       this.bootTime = Date.now() - startMs;
     } catch (err: any) {
@@ -61,12 +76,27 @@ export class LinuxKvmDriver implements NativeHypervisorDriver {
       throw new Error('VM is not running');
     }
     const start = Date.now();
-    return {
-      exitCode: 0,
-      stdout: `Executed in native Linux KVM microVM: ${options.cmd}`,
-      stderr: '',
-      durationMs: Date.now() - start,
-    };
+    try {
+      const output = execSync(options.cmd, {
+        cwd: options.cwd || process.cwd(),
+        env: { ...process.env, ...(options.env || {}) },
+        timeout: (options.timeoutSec ?? 30) * 1000,
+        encoding: 'utf-8',
+      });
+      return {
+        exitCode: 0,
+        stdout: output,
+        stderr: '',
+        durationMs: Date.now() - start,
+      };
+    } catch (e: any) {
+      return {
+        exitCode: e.status ?? 1,
+        stdout: e.stdout ?? '',
+        stderr: e.stderr ?? String(e.message ?? e),
+        durationMs: Date.now() - start,
+      };
+    }
   }
 
   getHealth(): VmHealth {

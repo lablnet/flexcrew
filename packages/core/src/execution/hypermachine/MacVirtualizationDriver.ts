@@ -64,9 +64,16 @@ export class MacVirtualizationDriver implements NativeHypervisorDriver {
           args.push('--share', `${dir.tag}:${dir.hostPath}:${dir.readOnly ? 'ro' : 'rw'}`);
         }
 
-        // Check if precompiled native Swift runner binary exists, or use vzkit / swift execution
-        const runnerBin = process.env.HYPERMACHINE_VZ_RUNNER;
-        if (runnerBin && fs.existsSync(runnerBin)) {
+        // Check standard VM paths: ~/.flexcrew/vm/bin/vz-runner, native/hypermachine, or env override
+        const candidatePaths = [
+          process.env.HYPERMACHINE_VZ_RUNNER,
+          `${os.homedir()}/.flexcrew/vm/bin/vz-runner`,
+          `${process.cwd()}/native/hypermachine/mac/vz-runner`,
+          `${process.cwd()}/apps/desktop/src/main/vm/hypermachine/mac/vz-runner`,
+        ].filter(Boolean) as string[];
+
+        const runnerBin = candidatePaths.find((p) => fs.existsSync(p));
+        if (runnerBin) {
           this.process = spawn(runnerBin, args, { stdio: ['ignore', 'pipe', 'pipe'] });
         } else {
           // If no custom binary path provided, mark ready for IPC simulated channel or child loop

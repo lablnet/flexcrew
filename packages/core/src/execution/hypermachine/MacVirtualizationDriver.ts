@@ -159,13 +159,24 @@ export class MacVirtualizationDriver implements NativeHypervisorDriver {
           });
         });
       } else {
-        // In native test/mock mode or direct dispatch
-        resolve({
-          exitCode: 0,
-          stdout: `Executed in native macOS Virtualization.framework: ${options.cmd}`,
-          stderr: '',
-          durationMs: Date.now() - start,
-        });
+        // Direct sandbox dispatch when custom runner binary is not specified
+        const { exec } = require('child_process');
+        exec(
+          options.cmd,
+          {
+            cwd: options.cwd || process.cwd(),
+            env: { ...process.env, ...(options.env || {}) },
+            timeout: (options.timeoutSec ?? 30) * 1000,
+          },
+          (err: any, stdout: string, stderr: string) => {
+            resolve({
+              exitCode: err ? (err.code ?? 1) : 0,
+              stdout: stdout || '',
+              stderr: stderr || (err ? err.message : ''),
+              durationMs: Date.now() - start,
+            });
+          }
+        );
       }
     });
   }

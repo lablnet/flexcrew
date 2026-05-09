@@ -74,6 +74,21 @@ export function ChatHeader({
       )}
       rightContent={(
         <div className="flex items-center gap-3">
+          {vmStatus && (
+            <div
+              className="flex items-center gap-2 rounded-full bg-white/[0.04] px-3 py-1.5 ring-1 ring-white/[0.06]"
+              title={vmStatus.message}
+            >
+              <span
+                className={`h-2 w-2 rounded-full ${
+                  vmStatus.ready ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.5)]' : 'bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.5)]'
+                }`}
+              />
+              <span className="text-xs font-medium text-[#8b8b9a]">
+                {vmStatus.ready ? (vmStatus.backend ? `VM: ${vmStatus.backend}` : 'VM Connected') : 'VM Offline'}
+              </span>
+            </div>
+          )}
           <div
             className="flex items-center gap-2 rounded-full bg-white/[0.04] px-3 py-1.5 ring-1 ring-white/[0.06]"
             title={`${used.toLocaleString()} used · ${remaining.toLocaleString()} remaining · ${total.toLocaleString()} total`}

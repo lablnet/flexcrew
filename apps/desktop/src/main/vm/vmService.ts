@@ -1,21 +1,26 @@
-/**
- * Desktop VM bridge: exposes native VM execution to @flexcrew/core.
- */
 import type { VmBridge } from '@flexcrew/core/types/bridge.js';
 import {
   detectNativeVmBackend,
   nativeVmStatus,
   runInNativeVm,
 } from '@flexcrew/core/execution/nativeVmExecutor.js';
+import { createNativeHypermachineBridge } from '@flexcrew/core/execution/hypermachine/HypermachineBridge.js';
+import { getHypermachine } from '@flexcrew/core/execution/hypermachine/HypermachineManager.js';
 
 /**
- * Create a VmBridge backed by native Lima/WSL2/Docker executors.
+ * Create a VmBridge backed by zero-dependency native hypervisors (Hypermachine)
+ * with automatic fallback to Lima/WSL2/Docker.
  *
  * @returns VmBridge implementation for core injection
  * @since 0.1.0
  * @author Muhammad Umer Farooq<umer@lablnet.com>
  */
 export function createVmBridge(): VmBridge {
+  const hypermachine = getHypermachine();
+  if (hypermachine.isAvailable()) {
+    return createNativeHypermachineBridge(hypermachine);
+  }
+
   return {
     async isAvailable(): Promise<boolean> {
       return nativeVmStatus().ready;

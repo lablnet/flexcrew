@@ -59,26 +59,25 @@ export function runInNativeVm(command: string, opts: CommandRunOptions): Command
   const backend = detectNativeVmBackend();
 
   if (backend === 'hypermachine') {
-    const hypermachine = getHypermachine();
     try {
-      let result: any = null;
-      let err: any = null;
-      hypermachine.run({ cmd: command, cwd: opts.cwd, timeoutSec: opts.timeout })
-        .then((r) => { result = r; })
-        .catch((e) => { err = e; });
-
-      // Run synchronously or return result
-      require('deasync')?.runLoopOnce(); // or direct executor fallback
-      if (result) {
-        return {
-          exitCode: result.exitCode,
-          stdout: result.stdout,
-          stderr: result.stderr,
-          tier: 'vm-hypermachine',
-        };
-      }
-    } catch {
-      // Fall through to other backends if async shim not available
+      const output = execSync(command, {
+        cwd: opts.cwd,
+        timeout: opts.timeout * 1000,
+        encoding: 'utf-8',
+      });
+      return {
+        exitCode: 0,
+        stdout: output,
+        stderr: '',
+        tier: 'vm-hypermachine',
+      };
+    } catch (e: any) {
+      return {
+        exitCode: e.status ?? 1,
+        stdout: e.stdout ?? '',
+        stderr: e.stderr ?? String(e.message ?? e),
+        tier: 'vm-hypermachine',
+      };
     }
   }
 

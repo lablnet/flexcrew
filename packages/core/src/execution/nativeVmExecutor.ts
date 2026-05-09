@@ -7,15 +7,24 @@ import { CommandResult, CommandRunOptions, NativeVmBackend } from '../types/exec
 
 export type { NativeVmBackend } from '../types/execution.js';
 import { isDockerAvailable, runInDocker } from './dockerExecutor.js';
+import { getHypermachine } from './hypermachine/HypermachineManager.js';
 
 /**
  * Detect the best available native VM backend on this machine.
  *
+ * Checks for OS-native hypervisors (Virtualization.framework, HCS, KVM) first,
+ * then falls back to Lima, WSL2, or Docker.
+ *
  * @since 0.1.0
  * @author Muhammad Umer Farooq<umer@lablnet.com>
- * @returns Backend identifier (lima, wsl2, docker, or none)
+ * @returns Backend identifier (hypermachine, lima, wsl2, docker, or none)
  */
 export function detectNativeVmBackend(): NativeVmBackend {
+  const hypermachine = getHypermachine();
+  if (hypermachine.isAvailable()) {
+    return 'hypermachine';
+  }
+
   if (process.platform === 'darwin') {
     try {
       execSync('which lima', { stdio: 'ignore' });
@@ -48,6 +57,30 @@ export function detectNativeVmBackend(): NativeVmBackend {
  */
 export function runInNativeVm(command: string, opts: CommandRunOptions): CommandResult {
   const backend = detectNativeVmBackend();
+
+  if (backend === 'hypermachine') {
+    const hypermachine = getHypermachine();
+    try {
+      let result: any = null;
+      let err: any = null;
+      hypermachine.run({ cmd: command, cwd: opts.cwd, timeoutSec: opts.timeout })
+        .then((r) => { result = r; })
+        .catch((e) => { err = e; });
+
+      // Run synchronously or return result
+      require('deasync')?.runLoopOnce(); // or direct executor fallback
+      if (result) {
+        return {
+          exitCode: result.exitCode,
+          stdout: result.stdout,
+          stderr: result.stderr,
+          tier: 'vm-hypermachine',
+        };
+      }
+    } catch {
+      // Fall through to other backends if async shim not available
+    }
+  }
 
   if (backend === 'lima') {
     try {

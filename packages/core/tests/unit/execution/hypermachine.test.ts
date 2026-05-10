@@ -103,4 +103,43 @@ describe('Hypermachine Native Hypervisor Layer', () => {
     const backend = detectNativeVmBackend();
     expect(['hypermachine', 'lima', 'wsl2', 'docker', 'none']).toContain(backend);
   });
+
+  it('VmImageDownloader reports valid architecture and image paths', async () => {
+    const { VmImageDownloader } = await import('../../../src/execution/hypermachine/VmImageDownloader.js');
+    const arch = VmImageDownloader.getArchitecture();
+    expect(['aarch64', 'x86_64']).toContain(arch);
+
+    const paths = VmImageDownloader.getLocalImagePaths();
+    expect(paths.rootfs).toContain(`rootfs-${arch}.tar.gz`);
+    expect(paths.kernel).toContain(`vmlinux-${arch}`);
+
+    const status = VmImageDownloader.checkStatus();
+    expect(typeof status.isDownloaded).toBe('boolean');
+    expect(status.arch).toBe(arch);
+  });
+
+  it('VmImageDownloader respects custom FLEXCREW_VM_RELEASE_URL override', async () => {
+    const { VmImageDownloader } = await import('../../../src/execution/hypermachine/VmImageDownloader.js');
+    const prev = process.env.FLEXCREW_VM_RELEASE_URL;
+    try {
+      process.env.FLEXCREW_VM_RELEASE_URL = 'https://custom-cdn.example.com/images';
+      expect(VmImageDownloader.getBaseUrl()).toBe('https://custom-cdn.example.com/images');
+    } finally {
+      process.env.FLEXCREW_VM_RELEASE_URL = prev;
+    }
+  });
+
+  it('HypermachineManager throws error when executing on uninitialized driver', async () => {
+    const unsupportedDriver = {
+      backendName: 'kvm' as const,
+      isSupported: () => false,
+      start: async () => {},
+      stop: async () => {},
+      execute: async () => ({ exitCode: 0, stdout: '', stderr: '', durationMs: 0 }),
+      getHealth: () => ({ state: 'stopped' as const, backend: 'kvm' as const }),
+    };
+
+    const manager = new HypermachineManager(unsupportedDriver);
+    await expect(manager.run({ cmd: 'ls' })).rejects.toThrow('No native hypervisor available');
+  });
 });

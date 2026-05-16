@@ -30,7 +30,7 @@
     "exceljs": "^4.4.0",
     "js-tiktoken": "^1.0.21",
     "jszip": "^3.10.1",
-    "minimatch": "^10.2.5",
+    "minimatch": "^11.0.1",
     "zod": "^4.4.3"
   },
   "devDependencies": {

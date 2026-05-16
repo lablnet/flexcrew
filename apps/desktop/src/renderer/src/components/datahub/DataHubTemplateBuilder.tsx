@@ -202,6 +202,55 @@ export function DataHubTemplateBuilder({
                 </select>
               </label>
             </div>
+            <div className="space-y-2 rounded-lg border border-white/10 bg-[#16181d] p-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-medium text-indigo-300">Multi-page pagination</span>
+                <span className="text-[9px] text-[#858595]">Collect records across pages</span>
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <label className="space-y-1 text-[10px] text-[#9b9baa]">
+                  Pagination type
+                  <select
+                    aria-label="Pagination strategy"
+                    className={builderInput}
+                    value={editor.paginationStrategy}
+                    onChange={(e) => editor.setPaginationStrategy(e.target.value as any)}
+                  >
+                    <option value="none">None (single page)</option>
+                    <option value="next">Next page button</option>
+                    <option value="scroll">Infinite scroll</option>
+                  </select>
+                </label>
+                {editor.paginationStrategy !== 'none' && (
+                  <label className="space-y-1 text-[10px] text-[#9b9baa]">
+                    Max pages
+                    <input
+                      aria-label="Max pages"
+                      type="number"
+                      min={1}
+                      max={20}
+                      className={builderInput}
+                      value={editor.maxPages}
+                      onChange={(e) =>
+                        editor.setMaxPages(Math.max(1, Math.min(20, Number(e.target.value) || 1)))
+                      }
+                    />
+                  </label>
+                )}
+              </div>
+              {editor.paginationStrategy === 'next' && (
+                <label className="block space-y-1 text-[10px] text-[#9b9baa]">
+                  Next page button selector (CSS)
+                  <input
+                    aria-label="Next button selector"
+                    className={builderInput}
+                    placeholder="e.g. a.next, [rel=next], button[aria-label=Next]"
+                    value={editor.nextButtonSelector}
+                    onChange={(e) => editor.setNextButtonSelector(e.target.value)}
+                  />
+                </label>
+              )}
+            </div>
             {!!state?.recordedTemplates.length && (
               <label className="flex items-center gap-2 text-[10px] text-[#9b9baa]">
                 <input

@@ -1,5 +1,6 @@
 import { dataHubErrorMessage } from '../lib/datahubErrors.js';
 import { useEffect, useRef, useState } from 'react';
+import type { PaginationConfig } from '@flexcrew/core/types/datahub.js';
 import type { DataHubBrowserState } from '@flexcrew/core/types/datahubBrowser.js';
 import type { BuilderAction, BuilderPreview } from '@flexcrew/core/types/datahubBuilder.js';
 
@@ -14,6 +15,9 @@ export function useDataHubTemplateBuilder(
   const [name, setName] = useState('Selected page data');
   const [scope, setScope] = useState<'single' | 'repeated'>('repeated');
   const [includeRecorded, setIncludeRecorded] = useState(false);
+  const [paginationStrategy, setPaginationStrategy] = useState<'none' | 'next' | 'scroll'>('none');
+  const [nextButtonSelector, setNextButtonSelector] = useState('');
+  const [maxPages, setMaxPages] = useState(3);
   const [preview, setPreview] = useState<BuilderPreview | null>(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -41,7 +45,7 @@ export function useDataHubTemplateBuilder(
   useEffect(() => {
     setPreview(null);
     setNotice('');
-  }, [fingerprint, scope, includeRecorded]);
+  }, [fingerprint, scope, includeRecorded, paginationStrategy, nextButtonSelector, maxPages]);
   /** Keep late async feedback from updating a closed editor. */
   const perform = async (operation: () => Promise<void>) => {
     setBusy(true);
@@ -69,10 +73,36 @@ export function useDataHubTemplateBuilder(
       await window.agentApi.dataHubBuilderAction(sessionName, input);
       if (alive.current && ['open-link', 'return-source'].includes(input.action)) setTab('fields');
     });
-  const request = { name, scope: repeated ? scope : ('single' as const), includeRecorded };
+  const pagination: PaginationConfig | undefined =
+    paginationStrategy === 'none'
+      ? { strategy: 'none', maxPages: 1 }
+      : paginationStrategy === 'next'
+        ? {
+            strategy: 'next',
+            nextButton: {
+              object_type: 'css',
+              object: nextButtonSelector.trim(),
+              wait: 500,
+            },
+            maxPages,
+          }
+        : {
+            strategy: 'scroll',
+            scroll: { offset: 700, delay: 500 },
+            maxPages,
+          };
+  const request = {
+    name,
+    scope: repeated ? scope : ('single' as const),
+    includeRecorded,
+    pagination,
+  };
   /** Preview a fresh execution without creating a template or dataset. */
   const previewRows = () =>
     perform(async () => {
+      if (paginationStrategy === 'next' && !nextButtonSelector.trim()) {
+        throw new Error('Enter a CSS selector for the next-page button (e.g. a.next).');
+      }
       const result = await window.agentApi.previewDataHubBuilder(sessionName, request);
       if (alive.current) {
         setPreview(result);
@@ -82,6 +112,9 @@ export function useDataHubTemplateBuilder(
   /** Explicitly validate again before persisting the human-authored definition. */
   const save = () =>
     perform(async () => {
+      if (paginationStrategy === 'next' && !nextButtonSelector.trim()) {
+        throw new Error('Enter a CSS selector for the next-page button (e.g. a.next).');
+      }
       const result = await window.agentApi.saveDataHubBuilder(sessionName, request);
       if (alive.current)
         setNotice(
@@ -98,6 +131,12 @@ export function useDataHubTemplateBuilder(
     setScope,
     includeRecorded,
     setIncludeRecorded,
+    paginationStrategy,
+    setPaginationStrategy,
+    nextButtonSelector,
+    setNextButtonSelector,
+    maxPages,
+    setMaxPages,
     preview,
     error,
     notice,

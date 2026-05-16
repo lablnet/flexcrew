@@ -84,6 +84,27 @@ describe('Native Electron template adapter', () => {
     expect(rows).toHaveLength(4);
     expect(adapter.click).toHaveBeenCalledTimes(1);
   });
+  it('stops next pagination when a subsequent page is empty', async () => {
+    const adapter1 = page();
+    adapter1.extract = vi
+      .fn()
+      .mockResolvedValueOnce(['Item1', 'Item2'])
+      .mockResolvedValueOnce([]);
+    const rows1 = await executeNativeTemplates(
+      [
+        flow({
+          pagination: {
+            strategy: 'next',
+            nextButton: { object_type: 'css', object: '#next' },
+            maxPages: 5,
+          },
+        }),
+      ],
+      adapter1
+    );
+    expect(rows1).toHaveLength(2);
+    expect(adapter1.click).toHaveBeenCalledTimes(1);
+  });
   it('supports the local StepWright scroll config and legacy steps', async () => {
     const adapter = page();
     const template = TabTemplateSchema.parse({

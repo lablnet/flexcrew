@@ -105,4 +105,49 @@ describe('Human selected template compilation', () => {
     ]);
     expect(page.navigate).toHaveBeenCalledWith('https://example.com');
   });
+  it('compiles and validates custom pagination strategies', () => {
+    const nextPagination = {
+      strategy: 'next' as const,
+      nextButton: { object_type: 'css' as const, object: 'a.next-page', wait: 800 },
+      maxPages: 5,
+    };
+    const template = buildSelectedTemplate(
+      'https://example.com',
+      fields,
+      'single',
+      [],
+      nextPagination
+    )[0];
+    expect(template.pagination).toEqual(nextPagination);
+
+    const scrollPagination = {
+      strategy: 'scroll' as const,
+      scroll: { offset: 800, delay: 300 },
+      maxPages: 4,
+    };
+    const scrollTemplate = buildSelectedTemplate(
+      'https://example.com',
+      fields,
+      'single',
+      [],
+      scrollPagination
+    )[0];
+    expect(scrollTemplate.pagination).toEqual(scrollPagination);
+
+    expect(() =>
+      buildSelectedTemplate('https://example.com', fields, 'single', [], {
+        strategy: 'next' as const,
+        nextButton: { object_type: 'css' as const, object: ' ' },
+        maxPages: 3,
+      })
+    ).toThrow('Next-page pagination requires a button selector');
+
+    expect(() =>
+      buildSelectedTemplate('https://example.com', fields, 'single', [], {
+        strategy: 'next' as const,
+        nextButton: { object_type: 'css' as const, object: 'a.next' },
+        maxPages: 0,
+      })
+    ).toThrow('maxPages must be between 1 and 100');
+  });
 });

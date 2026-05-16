@@ -173,7 +173,8 @@ export class BrowserTemplateBuilder {
         this.draft.sourceUrl,
         this.draft.fields,
         input.scope,
-        input.includeRecorded ? this.entry.steps : []
+        input.includeRecorded ? this.entry.steps : [],
+        input.pagination
       ),
     };
   }

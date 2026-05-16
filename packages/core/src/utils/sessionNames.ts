@@ -10,38 +10,53 @@ export function isDesignSessionName(name: string): boolean {
   return name.startsWith('design-');
 }
 
+/** Identify DataHub chats without matching code, cowork, or design session namespaces. */
+export function isDatahubSessionName(name: string): boolean {
+  return name.startsWith('datahub-');
+}
+
 /** Code / build mode sessions (legacy `session-*` included). */
 export function isCodeSessionName(name: string): boolean {
-  if (isCoworkSessionName(name) || isChatSessionName(name) || isDesignSessionName(name)) return false;
+  if (
+    isCoworkSessionName(name) ||
+    isChatSessionName(name) ||
+    isDesignSessionName(name) ||
+    /** Identify DataHub chats without matching code, cowork, or design session namespaces. */
+    isDatahubSessionName(name)
+  )
+    return false;
   return name.startsWith('code-') || name.startsWith('session-');
 }
 
+/** Recover the agent mode from a persisted session name, preserving legacy code names. */
 export function sessionModeForName(name: string): AgentMode {
   if (isCoworkSessionName(name)) return 'cowork';
   if (isChatSessionName(name)) return 'chat';
   if (isDesignSessionName(name)) return 'design';
+  if (isDatahubSessionName(name)) return 'datahub';
   return 'build';
 }
 
-export type SessionTab = 'chat' | 'cowork' | 'code' | 'design';
+export type SessionTab = 'chat' | 'cowork' | 'code' | 'design' | 'datahub';
 
-export function filterSessionsForTab(
-  tab: SessionTab,
-  sessions: SessionMeta[]
-): SessionMeta[] {
+/** Filter recents by their persisted session namespace rather than the current UI mode. */
+export function filterSessionsForTab(tab: SessionTab, sessions: SessionMeta[]): SessionMeta[] {
   return sessions.filter((s) => {
     if (tab === 'chat') return isChatSessionName(s.name);
     if (tab === 'cowork') return isCoworkSessionName(s.name);
     if (tab === 'design') return isDesignSessionName(s.name);
+    if (tab === 'datahub') return isDatahubSessionName(s.name);
     return isCodeSessionName(s.name);
   });
 }
 
+/** Generate the mode-specific default name used when no explicit chat identity was supplied. */
 export function defaultSessionName(mode: AgentMode): string {
   const ts = new Date().toISOString().slice(0, 16).replace(/[T:]/g, '-');
   if (mode === 'chat') return `chat-${ts}`;
   if (mode === 'cowork') return `cowork-${ts}`;
   if (mode === 'design') return `design-${ts}`;
+  if (mode === 'datahub') return `datahub-${ts}`;
   return `code-${ts}`;
 }
 
@@ -51,5 +66,6 @@ export function freshSessionName(mode: AgentMode): string {
   if (mode === 'chat') return `chat-${ts}`;
   if (mode === 'cowork') return `cowork-${ts}`;
   if (mode === 'design') return `design-${ts}`;
+  if (mode === 'datahub') return `datahub-${ts}`;
   return `code-${ts}`;
 }

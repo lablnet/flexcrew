@@ -1,8 +1,8 @@
+import { executeGraphTurn } from './lifecycle/executeGraph.js';
 import { SystemMessage } from '@langchain/core/messages';
 import { isRunAborted } from '../services/agent/interrupt.js';
 import { estimateTokens } from '../utils/tokens.js';
 import { AgentRuntime } from '../types/agent_runtime.js';
-import { graphConfig } from './graph/config.js';
 import { maybeAutoCompact } from './lifecycle/compact.js';
 import { classifyTaskRole } from './graph/supervisorRouter.js';
 import { createSubagent } from './factory.js';
@@ -19,9 +19,9 @@ import type { MessageAttachment } from '../types/attachment.js';
  * @param attachedContext Optional attached context
  * @param maxToolCalls Optional maximum number of tool calls
  * @param runConfig Optional run configuration
- * 
+ *
  * @since 0.1.0
- * @author Muhammad Umer Farooq<umer@lablnet.com> 
+ * @author Muhammad Umer Farooq<umer@lablnet.com>
  * @returns Invocation result
  */
 export interface InvokeOptions {
@@ -34,7 +34,7 @@ export async function invokeAgent(
   attachedContext?: string,
   maxToolCalls?: number,
   runConfig?: any,
-  invokeOptions?: InvokeOptions,
+  invokeOptions?: InvokeOptions
 ): Promise<any> {
   // Check if budget is over limit
   if (agent.config.maxBudgetUsd && agent.budget.isOverBudget(agent.config.maxBudgetUsd)) {
@@ -81,8 +81,9 @@ export async function invokeAgent(
     messages.push(new SystemMessage({ content: `Current project context:\n${contextBlock}` }));
   }
 
-  const attachments = invokeOptions?.attachments
-    ?? (runConfig?.invokeOptions as InvokeOptions | undefined)?.attachments;
+  const attachments =
+    invokeOptions?.attachments ??
+    (runConfig?.invokeOptions as InvokeOptions | undefined)?.attachments;
 
   // Repair any incomplete tool_use/tool_result pairs from prior interrupted turns.
   agent.context.state.messages = sanitizeMessageHistory(agent.context.state.messages);
@@ -93,19 +94,7 @@ export async function invokeAgent(
   // Add conversation history (includes the new user message).
   messages.push(...agent.context.state.messages);
 
-  // Set recursion limit
-  const limit = maxToolCalls ?? agent.config.maxTurns ?? 25;
-  const recursionLimit = limit + 10;
-
-  // Invoke the graph
-  const result = await agent.graph.invoke(
-    { messages },
-    {
-      recursionLimit,
-      ...graphConfig(agent),
-      ...runConfig,
-    }
-  );
+  const result = await executeGraphTurn(agent, messages, maxToolCalls, runConfig);
 
   const newMessages = result.messages || [];
   agent.context.state.messages = sanitizeMessageHistory(newMessages);
@@ -123,7 +112,7 @@ export async function invokeAgent(
  * Get last AI content.
  *
  * @param agent Agent runtime state
- * 
+ *
  * @since 0.1.0
  * @author Muhammad Umer Farooq<umer@lablnet.com>
  * @returns Last AI content

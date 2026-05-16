@@ -1,0 +1,30 @@
+import type { BrowserTemplateBuilder } from './browserTemplateBuilder.js';
+import type { BrowserRun } from './browserRun.js';
+import type { BrowserHandoff } from './browserHandoff.js';
+import type { BrowserInputCapture } from './browserInput.js';
+import type { WebContentsView } from 'electron';
+import type { DataHubBrowserState } from '@flexcrew/core/types/datahubBrowser.js';
+import type { StepWrightStep } from '@flexcrew/core/types/datahub.js';
+
+/** Per-chat state owned and disposed by DataHubBrowserService. */
+export interface BrowserSession {
+  tabId: string;
+  view: WebContentsView;
+  networkReady: Promise<void>;
+  proxyError?: Error;
+  state: DataHubBrowserState;
+  steps: StepWrightStep[];
+  epoch: number;
+  interactionEpoch: number;
+  queue: Promise<unknown>;
+  polling: boolean;
+  driving: boolean;
+  running: boolean;
+  run?: BrowserRun;
+  handoff?: BrowserHandoff;
+  builder?: BrowserTemplateBuilder;
+  builderNavigation?: boolean;
+  capture?: BrowserInputCapture;
+  expectedInput?: { type: string; x?: number; y?: number; key?: string; expires: number };
+  timer?: ReturnType<typeof setInterval>;
+}

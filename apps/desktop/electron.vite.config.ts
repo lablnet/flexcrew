@@ -1,8 +1,17 @@
 import { resolve } from 'path';
 import { defineConfig, externalizeDepsPlugin } from 'electron-vite';
 import react from '@vitejs/plugin-react';
+// Resolve workspace sources so dev reloads include core schema changes, rather than stale dist files.
+const coreAliases = [
+  {
+    find: /^@flexcrew\/core\/(.+)\.js$/,
+    replacement: resolve('../../packages/core/src') + '/$1.ts',
+  },
+  { find: /^@flexcrew\/core$/, replacement: resolve('../../packages/core/src/index.ts') },
+];
 export default defineConfig({
   main: {
+    resolve: { alias: coreAliases },
     plugins: [
       externalizeDepsPlugin({
         exclude: ['@flexcrew/core', '@flexcrew/client'],
@@ -10,19 +19,29 @@ export default defineConfig({
     ],
     build: {
       rollupOptions: {
+        input: {
+          index: resolve('src/main/index.ts'),
+          comparisonWorker: resolve('src/main/datahub/comparisonWorker.ts'),
+        },
         // Native module — must not be bundled (bindings uses CJS __filename).
         external: ['better-sqlite3'],
       },
     },
   },
   preload: {
+    build: {
+      rollupOptions: {
+        input: {
+          index: resolve('src/preload/index.ts'),
+          datahubMonitor: resolve('src/preload/datahubMonitor.ts'),
+        },
+      },
+    },
     plugins: [externalizeDepsPlugin()],
   },
   renderer: {
     resolve: {
-      alias: {
-        '@renderer': resolve('src/renderer/src'),
-      },
+      alias: [...coreAliases, { find: '@renderer', replacement: resolve('src/renderer/src') }],
     },
     plugins: [react()],
   },

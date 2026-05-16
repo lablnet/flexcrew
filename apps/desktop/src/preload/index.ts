@@ -17,30 +17,152 @@ import type {
 export type { ApprovalChoice };
 
 const agentApi = {
+  getDataHubQualitySettings: (id: string) => ipcRenderer.invoke('datahub:quality-settings', id),
+  saveDataHubQualitySettings: (
+    name: string,
+    id: string,
+    rules: import('@flexcrew/core/types/datahubQuality.js').QualityRules,
+    revision: string
+  ) => ipcRenderer.invoke('datahub:quality-save', name, id, rules, revision),
+  getDataHubTransformSettings: (id: string) =>
+    ipcRenderer.invoke('datahub:transform-settings', id),
+  saveDataHubTransformSettings: (
+    name: string,
+    id: string,
+    transforms: import('@flexcrew/core/types/datahubTransforms.js').TemplateTransforms,
+    revision: string
+  ) => ipcRenderer.invoke('datahub:transform-save', name, id, transforms, revision),
+  compareDataHubRuns: (
+    input: import('@flexcrew/core/types/datahubComparison.js').RunComparisonInput,
+    requestId: string
+  ) => ipcRenderer.invoke('datahub:compare-runs', input, requestId),
+  cancelDataHubComparison: (id: string) => ipcRenderer.invoke('datahub:cancel-comparison', id),
+  onDataHubComparisonProgress: (
+    callback: (
+      progress: import('@flexcrew/core/types/datahubComparison.js').ComparisonProgress & {
+        requestId: string;
+      }
+    ) => void
+  ) => {
+    const listener = (
+      _event: unknown,
+      progress: import('@flexcrew/core/types/datahubComparison.js').ComparisonProgress & {
+        requestId: string;
+      }
+    ) => callback(progress);
+    ipcRenderer.on('datahub:comparison-progress', listener);
+    return () => ipcRenderer.removeListener('datahub:comparison-progress', listener);
+  },
+  dataHubScheduleState: () => ipcRenderer.invoke('datahub:schedule-state'),
+  dataHubScheduleFields: (id: string) => ipcRenderer.invoke('datahub:schedule-fields', id),
+  saveDataHubSchedule: (
+    name: string,
+    input: import('@flexcrew/core/types/datahubSchedule.js').DataHubScheduleInput
+  ) => ipcRenderer.invoke('datahub:schedule-save', name, input),
+  deleteDataHubSchedule: (name: string, id: string) =>
+    ipcRenderer.invoke('datahub:schedule-delete', name, id),
+  runDataHubSchedule: (name: string, id: string) =>
+    ipcRenderer.invoke('datahub:schedule-run', name, id),
+  cancelDataHubSchedule: (name: string, id: string) =>
+    ipcRenderer.invoke('datahub:schedule-cancel', name, id),
+  openDataHubScheduleBrowser: (name: string, id: string) =>
+    ipcRenderer.invoke('datahub:schedule-browser', name, id),
+  readDataHubAlert: (id?: string) => ipcRenderer.invoke('datahub:alert-read', id),
+  dataHubAlertChanges: (id: string) => ipcRenderer.invoke('datahub:alert-changes', id),
+  onDataHubSchedulesChanged: (callback: () => void) => {
+    const listener = () => callback();
+    ipcRenderer.on('datahub:schedules-changed', listener);
+    return () => ipcRenderer.removeListener('datahub:schedules-changed', listener);
+  },
+
+  dataHubBrowserTab: (
+    name: string,
+    input: import('@flexcrew/core/types/datahubBrowser.js').BrowserTabAction
+  ) => ipcRenderer.invoke('datahub:browser-tab', name, input),
+  dataHubBuilderAction: (
+    name: string,
+    input: import('@flexcrew/core/types/datahubBuilder.js').BuilderAction
+  ) => ipcRenderer.invoke('datahub:builder-action', name, input),
+  previewDataHubBuilder: (
+    name: string,
+    input: import('@flexcrew/core/types/datahubBuilder.js').BuilderTemplateRequest
+  ) => ipcRenderer.invoke('datahub:builder-preview', name, input),
+  saveDataHubBuilder: (
+    name: string,
+    input: import('@flexcrew/core/types/datahubBuilder.js').BuilderTemplateRequest
+  ) => ipcRenderer.invoke('datahub:builder-save', name, input),
+
+  getDataHubTemplateHistory: (id: string) => ipcRenderer.invoke('datahub:template-history', id),
+  reviewDataHubTemplate: (name: string, reviewId: string, decision: 'approve' | 'reject') =>
+    ipcRenderer.invoke('datahub:review-template', name, reviewId, decision),
+  deleteDataHubTemplate: (sessionName: string, id: string) =>
+    ipcRenderer.invoke('datahub:delete-template', sessionName, id),
+  deleteDataHubDataset: (sessionName: string, id: string) =>
+    ipcRenderer.invoke('datahub:delete-dataset', sessionName, id),
+  getDataHubTemplate: (id: string) => ipcRenderer.invoke('datahub:get-template', id),
+  getDataHubDataset: (
+    id: string,
+    runId?: string,
+    offset = 0,
+    limit = 100,
+    search?: string
+  ) => ipcRenderer.invoke('datahub:get-dataset', id, runId, offset, limit, search),
+  dataHubBrowserBounds: (
+    name: string,
+    bounds: import('@flexcrew/core/types/datahubBrowser.js').BrowserBounds | null
+  ) => ipcRenderer.invoke('datahub:browser-bounds', name, bounds),
+  dataHubBrowserState: (name: string) => ipcRenderer.invoke('datahub:browser-state', name),
+  dataHubBrowserOpen: (name: string, url: string) =>
+    ipcRenderer.invoke('datahub:browser-open', name, url),
+  dataHubBrowserControl: (
+    name: string,
+    action: import('@flexcrew/core/types/datahubBrowser.js').BrowserControl
+  ) => ipcRenderer.invoke('datahub:browser-control', name, action),
+  runDataHubTemplate: (
+    name: string,
+    id: string
+  ): Promise<import('@flexcrew/core/types/datahub.js').DataHubRunResult> =>
+    ipcRenderer.invoke('datahub:run-template', name, id),
+  saveDataHubRecording: (name: string, title: string): Promise<string> =>
+    ipcRenderer.invoke('datahub:save-recording', name, title),
+  onDataHubBrowserState: (
+    cb: (state: import('@flexcrew/core/types/datahubBrowser.js').DataHubBrowserState) => void
+  ) => {
+    const sub = (
+      _: unknown,
+      state: import('@flexcrew/core/types/datahubBrowser.js').DataHubBrowserState
+    ) => cb(state);
+    ipcRenderer.on('datahub:browser-state', sub);
+    return () => ipcRenderer.removeListener('datahub:browser-state', sub);
+  },
   init: (projectRoot?: string): Promise<DesktopAgentState> =>
     ipcRenderer.invoke('agent:init', projectRoot),
-  listSessions: (): Promise<SessionMeta[]> =>
-    ipcRenderer.invoke('agent:list-sessions'),
+  listSessions: (): Promise<SessionMeta[]> => ipcRenderer.invoke('agent:list-sessions'),
   switchSession: (name: string): Promise<DesktopAgentState> =>
     ipcRenderer.invoke('agent:switch-session', name),
-  newSession: (mode?: import('@flexcrew/core/types/agent.js').AgentMode): Promise<DesktopAgentState> =>
-    ipcRenderer.invoke('agent:new-session', mode),
+  newSession: (
+    mode?: import('@flexcrew/core/types/agent.js').AgentMode
+  ): Promise<DesktopAgentState> => ipcRenderer.invoke('agent:new-session', mode),
   sendMessage: (
     text: string,
     attachmentInputs?: StagedAttachmentInput[],
-    existingAttachments?: MessageAttachment[],
+    existingAttachments?: MessageAttachment[]
   ): Promise<DesktopAgentState | null> =>
     ipcRenderer.invoke('agent:send-message', text, attachmentInputs, existingAttachments),
   pickAttachmentFiles: (sessionName: string): Promise<MessageAttachment[]> =>
     ipcRenderer.invoke('attachments:pick-files', sessionName),
   pickAttachmentDirectory: (sessionName: string): Promise<MessageAttachment | null> =>
     ipcRenderer.invoke('attachments:pick-directory', sessionName),
-  stageAttachmentBlobs: (sessionName: string, blobs: StagedAttachmentInput[]): Promise<MessageAttachment[]> =>
+  stageAttachmentBlobs: (
+    sessionName: string,
+    blobs: StagedAttachmentInput[]
+  ): Promise<MessageAttachment[]> =>
     ipcRenderer.invoke('attachments:stage-blobs', sessionName, blobs),
-  readAttachmentPreview: (storedPath: string): Promise<{ dataUrl?: string; text?: string; isImage: boolean }> =>
+  readAttachmentPreview: (
+    storedPath: string
+  ): Promise<{ dataUrl?: string; text?: string; isImage: boolean }> =>
     ipcRenderer.invoke('attachments:read-preview', storedPath),
-  interrupt: (): Promise<DesktopAgentState | null> =>
-    ipcRenderer.invoke('agent:interrupt'),
+  interrupt: (): Promise<DesktopAgentState | null> => ipcRenderer.invoke('agent:interrupt'),
   approve: (id: string, choice: ApprovalChoice): void => {
     void ipcRenderer.invoke('agent:approve', id, choice);
   },
@@ -50,24 +172,34 @@ const agentApi = {
   cancelQA: (id: string): void => {
     void ipcRenderer.invoke('agent:qa-cancel', id);
   },
-  getState: (): Promise<DesktopAgentState | null> =>
-    ipcRenderer.invoke('agent:get-state'),
-  listCommands: (): Promise<SlashCommandInfo[]> =>
-    ipcRenderer.invoke('agent:list-commands'),
-  setMode: (mode: 'build' | 'chat' | 'cowork' | 'design'): Promise<DesktopAgentState> =>
+  getState: (): Promise<DesktopAgentState | null> => ipcRenderer.invoke('agent:get-state'),
+  listCommands: (): Promise<SlashCommandInfo[]> => ipcRenderer.invoke('agent:list-commands'),
+  setMode: (mode: 'build' | 'chat' | 'cowork' | 'design' | 'datahub'): Promise<DesktopAgentState> =>
     ipcRenderer.invoke('agent:set-mode', mode),
+  listDatasets: (): Promise<import('@flexcrew/core/types/datahub.js').Dataset[]> =>
+    ipcRenderer.invoke('datahub:list-datasets'),
+  listExtractionTemplates: (): Promise<
+    import('@flexcrew/core/types/datahub.js').ExtractionTemplate[]
+  > => ipcRenderer.invoke('datahub:list-templates'),
+  exportDataset: (
+    datasetId: string,
+    format: import('@flexcrew/core/types/datahub.js').ExportFormat
+  ): Promise<string> => ipcRenderer.invoke('datahub:export-dataset', datasetId, format),
+  exportComparison: (
+    options: import('@flexcrew/core/types/datahubComparison.js').ExportComparisonOptions
+  ): Promise<string> => ipcRenderer.invoke('datahub:export-comparison', options),
   getDesignDocument: (): Promise<import('@flexcrew/core/types/design.js').DesignDocument | null> =>
     ipcRenderer.invoke('design:get-document'),
   exportDesign: (format: 'fig' | 'xd' | 'svg'): Promise<string | null> =>
     ipcRenderer.invoke('design:export', format),
   patchDesignCanvas: (
-    patch: import('@flexcrew/core/types/design.js').DesignCanvasPatch,
+    patch: import('@flexcrew/core/types/design.js').DesignCanvasPatch
   ): Promise<import('@flexcrew/core/types/design.js').DesignDocument | null> =>
     ipcRenderer.invoke('design:patch-canvas', patch),
   listBackgroundTasks: (): Promise<import('@flexcrew/core/types/task.js').BackgroundTask[]> =>
     ipcRenderer.invoke('tasks:list'),
   stopBackgroundTask: (
-    taskId: string,
+    taskId: string
   ): Promise<import('@flexcrew/core/types/task.js').BackgroundTask[]> =>
     ipcRenderer.invoke('tasks:stop', taskId),
   addConnectedFolders: (folders: string[]): Promise<DesktopAgentState> =>
@@ -82,8 +214,7 @@ const agentApi = {
       workDir?: string;
       source?: 'scratch' | 'import' | 'existing';
     }
-  ): Promise<DesktopAgentState> =>
-    ipcRenderer.invoke('agent:create-cowork-project', name, options),
+  ): Promise<DesktopAgentState> => ipcRenderer.invoke('agent:create-cowork-project', name, options),
   updateCoworkProject: (project: CoworkProject): Promise<DesktopAgentState> =>
     ipcRenderer.invoke('agent:update-cowork-project', project),
   deleteCoworkProject: (id: string): Promise<DesktopAgentState> =>
@@ -98,7 +229,9 @@ const agentApi = {
     ipcRenderer.invoke('agent:delete-schedule', id),
   runSchedule: (id: string): Promise<DesktopAgentState> =>
     ipcRenderer.invoke('agent:run-schedule', id),
-  getScheduleRuns: (scheduleId: string): Promise<import('@flexcrew/core/types/schedule.js').ScheduleRun[]> =>
+  getScheduleRuns: (
+    scheduleId: string
+  ): Promise<import('@flexcrew/core/types/schedule.js').ScheduleRun[]> =>
     ipcRenderer.invoke('agent:get-schedule-runs', scheduleId),
   viewScheduleRun: (runId: string): Promise<DesktopAgentState> =>
     ipcRenderer.invoke('agent:view-schedule-run', runId),
@@ -129,13 +262,11 @@ const agentApi = {
     ipcRenderer.invoke('agent:set-cowork-workspace', folder),
   applyWorkspaceFolder: (
     mode: import('@flexcrew/core/types/agent.js').AgentMode,
-    folder: string,
-  ): Promise<DesktopAgentState> =>
-    ipcRenderer.invoke('agent:apply-workspace-folder', mode, folder),
+    folder: string
+  ): Promise<DesktopAgentState> => ipcRenderer.invoke('agent:apply-workspace-folder', mode, folder),
   applyWorkspaceFolders: (folders: string[]): Promise<DesktopAgentState> =>
     ipcRenderer.invoke('agent:add-connected-folders', folders),
-  pickProject: (): Promise<DesktopAgentState | null> =>
-    ipcRenderer.invoke('dialog:pick-project'),
+  pickProject: (): Promise<DesktopAgentState | null> => ipcRenderer.invoke('dialog:pick-project'),
 
   onState: (cb: (state: DesktopAgentState) => void) => {
     const sub = (_: unknown, state: DesktopAgentState) => cb(state);
@@ -197,8 +328,13 @@ const agentApi = {
     ipcRenderer.on('agent:error', sub);
     return () => ipcRenderer.removeListener('agent:error', sub);
   },
-  onScheduleRun: (cb: (data: { taskId: string; runId: string; name: string; status: string }) => void) => {
-    const sub = (_: unknown, data: { taskId: string; runId: string; name: string; status: string }) => cb(data);
+  onScheduleRun: (
+    cb: (data: { taskId: string; runId: string; name: string; status: string }) => void
+  ) => {
+    const sub = (
+      _: unknown,
+      data: { taskId: string; runId: string; name: string; status: string }
+    ) => cb(data);
     ipcRenderer.on('agent:schedule-run', sub);
     return () => ipcRenderer.removeListener('agent:schedule-run', sub);
   },
@@ -207,8 +343,15 @@ const agentApi = {
     ipcRenderer.on('agent:schedule-run-end', sub);
     return () => ipcRenderer.removeListener('agent:schedule-run-end', sub);
   },
-  onCanvasUpdated: (cb: (data: { designDocument: import('@flexcrew/core/types/design.js').DesignDocument | null }) => void) => {
-    const sub = (_: unknown, data: { designDocument: import('@flexcrew/core/types/design.js').DesignDocument | null }) => cb(data);
+  onCanvasUpdated: (
+    cb: (data: {
+      designDocument: import('@flexcrew/core/types/design.js').DesignDocument | null;
+    }) => void
+  ) => {
+    const sub = (
+      _: unknown,
+      data: { designDocument: import('@flexcrew/core/types/design.js').DesignDocument | null }
+    ) => cb(data);
     ipcRenderer.on('agent:canvas-updated', sub);
     return () => ipcRenderer.removeListener('agent:canvas-updated', sub);
   },
@@ -222,6 +365,8 @@ if (process.contextIsolated) {
     console.error(error);
   }
 } else {
-  (window as unknown as { electron: typeof electronAPI; agentApi: typeof agentApi }).electron = electronAPI;
-  (window as unknown as { electron: typeof electronAPI; agentApi: typeof agentApi }).agentApi = agentApi;
+  (window as unknown as { electron: typeof electronAPI; agentApi: typeof agentApi }).electron =
+    electronAPI;
+  (window as unknown as { electron: typeof electronAPI; agentApi: typeof agentApi }).agentApi =
+    agentApi;
 }

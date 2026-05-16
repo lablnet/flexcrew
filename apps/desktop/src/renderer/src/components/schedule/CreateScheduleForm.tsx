@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Bot, Flame, Hand, PenLine } from 'lucide-react';
 import { Button, cn } from '@lablnet/ui';
 import { frequencyLabel } from '@flexcrew/core/utils/scheduleFrequency.js';
@@ -15,7 +15,7 @@ interface CreateScheduleFormProps {
   coworkWorkspaceFolder: string | null;
   permissionMode: PermissionMode;
   schedule?: ScheduledTask | null;
-  onSave: (input: ScheduleInput) => void;
+  onSave: (input: ScheduleInput) => void | Promise<unknown>;
   onPickFolder: () => void;
   onSetPermissionMode: (mode: PermissionMode) => void;
   onCreateWithAgent: () => void;
@@ -23,7 +23,14 @@ interface CreateScheduleFormProps {
   runningScheduleId?: string | null;
 }
 
-const FREQUENCIES: ScheduleFrequency[] = ['manual', 'hourly', 'daily', 'weekdays', 'weekly', 'custom'];
+const FREQUENCIES: ScheduleFrequency[] = [
+  'manual',
+  'hourly',
+  'daily',
+  'weekdays',
+  'weekly',
+  'custom',
+];
 
 function emptyFormState(
   activeProjectId: string | undefined,
@@ -57,6 +64,9 @@ export function CreateScheduleForm({
   runningScheduleId = null,
 }: CreateScheduleFormProps) {
   const isEditing = !!schedule;
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState('');
+  const saveInFlight = useRef(false);
   const [mode, setMode] = useState<'agent' | 'manual'>('manual');
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
@@ -96,31 +106,41 @@ export function CreateScheduleForm({
     setFormPermission(permissionMode);
   }, [schedule, activeProjectId, coworkWorkspaceFolder, projectRoot, permissionMode]);
 
-  const handleSave = () => {
-    if (!name.trim() || !instruction.trim()) return;
-    onSave({
-      id: schedule?.id,
-      name: name.trim(),
-      description: description.trim() || undefined,
-      prompt: instruction.trim(),
-      frequency,
-      customCron: frequency === 'custom' ? customCron : undefined,
-      coworkProjectId: selectedProjectId || activeProjectId,
-      workDir,
-      permissionMode: formPermission,
-      createdWith: schedule?.createdWith ?? 'manual',
-      enabled,
-    });
-    if (!isEditing) {
-      const empty = emptyFormState(activeProjectId, coworkWorkspaceFolder, projectRoot);
-      setName(empty.name);
-      setDescription(empty.description);
-      setInstruction(empty.instruction);
-      setFrequency(empty.frequency);
-      setCustomCron(empty.customCron);
-      setSelectedProjectId(empty.selectedProjectId);
-      setWorkDir(empty.workDir);
-      setEnabled(empty.enabled);
+  const handleSave = async () => {
+    if (saveInFlight.current || !name.trim() || !instruction.trim()) return;
+    saveInFlight.current = true;
+    setSaving(true);
+    setSaveError('');
+    try {
+      await onSave({
+        id: schedule?.id,
+        name: name.trim(),
+        description: description.trim() || undefined,
+        prompt: instruction.trim(),
+        frequency,
+        customCron: frequency === 'custom' ? customCron : undefined,
+        coworkProjectId: selectedProjectId || activeProjectId,
+        workDir,
+        permissionMode: formPermission,
+        createdWith: schedule?.createdWith ?? 'manual',
+        enabled,
+      });
+      if (!isEditing) {
+        const empty = emptyFormState(activeProjectId, coworkWorkspaceFolder, projectRoot);
+        setName(empty.name);
+        setDescription(empty.description);
+        setInstruction(empty.instruction);
+        setFrequency(empty.frequency);
+        setCustomCron(empty.customCron);
+        setSelectedProjectId(empty.selectedProjectId);
+        setWorkDir(empty.workDir);
+        setEnabled(empty.enabled);
+      }
+    } catch (cause) {
+      setSaveError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      saveInFlight.current = false;
+      setSaving(false);
     }
   };
 
@@ -130,20 +150,26 @@ export function CreateScheduleForm({
         <div className="flex gap-1 p-1 rounded-xl bg-white/[0.04] border border-white/[0.06]">
           <button
             type="button"
+            disabled={saving}
             onClick={() => setMode('manual')}
             className={cn(
               'flex flex-1 items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-medium border-0 cursor-pointer transition',
-              mode === 'manual' ? 'bg-[#6366f1]/20 text-[#a5b4fc]' : 'text-muted-foreground hover:text-white'
+              mode === 'manual'
+                ? 'bg-[#6366f1]/20 text-[#a5b4fc]'
+                : 'text-muted-foreground hover:text-white'
             )}
           >
             <PenLine className="h-3.5 w-3.5" /> Manual
           </button>
           <button
             type="button"
+            disabled={saving}
             onClick={() => setMode('agent')}
             className={cn(
               'flex flex-1 items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-medium border-0 cursor-pointer transition',
-              mode === 'agent' ? 'bg-[#6366f1]/20 text-[#a5b4fc]' : 'text-muted-foreground hover:text-white'
+              mode === 'agent'
+                ? 'bg-[#6366f1]/20 text-[#a5b4fc]'
+                : 'text-muted-foreground hover:text-white'
             )}
           >
             <Bot className="h-3.5 w-3.5" /> With Agent
@@ -164,7 +190,11 @@ export function CreateScheduleForm({
           </Button>
         </div>
       ) : (
-        <div className={cn('space-y-3', !isEditing && 'mt-4')}>
+        <fieldset
+          disabled={saving}
+          aria-busy={saving}
+          className={cn('space-y-3 border-0 p-0 m-0 min-w-0', !isEditing && 'mt-4')}
+        >
           <div>
             <label className="text-xs font-medium text-muted-foreground">Name</label>
             <input
@@ -175,7 +205,9 @@ export function CreateScheduleForm({
             />
           </div>
           <div>
-            <label className="text-xs font-medium text-muted-foreground">Description (optional)</label>
+            <label className="text-xs font-medium text-muted-foreground">
+              Description (optional)
+            </label>
             <input
               value={description}
               onChange={(e) => setDescription(e.target.value)}
@@ -202,7 +234,9 @@ export function CreateScheduleForm({
               className="mt-1.5 w-full rounded-lg border border-white/[0.08] bg-white/[0.04] px-3 py-2.5 text-sm text-white focus:outline-none"
             >
               {FREQUENCIES.map((f) => (
-                <option key={f} value={f}>{frequencyLabel(f)}</option>
+                <option key={f} value={f}>
+                  {frequencyLabel(f)}
+                </option>
               ))}
             </select>
           </div>
@@ -228,12 +262,17 @@ export function CreateScheduleForm({
             >
               <option value="">Current project / folder</option>
               {projects.map((p) => (
-                <option key={p.id} value={p.id}>{p.name}</option>
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
               ))}
             </select>
             <button
               type="button"
-              onClick={() => { onPickFolder(); setWorkDir(coworkWorkspaceFolder ?? projectRoot); }}
+              onClick={() => {
+                onPickFolder();
+                setWorkDir(coworkWorkspaceFolder ?? projectRoot);
+              }}
               className="mt-2 text-xs text-[#818cf8] hover:underline bg-transparent border-0 cursor-pointer p-0"
             >
               Choose different folder
@@ -246,20 +285,30 @@ export function CreateScheduleForm({
             <div className="mt-1.5 flex gap-2">
               <button
                 type="button"
-                onClick={() => { setFormPermission('ask'); onSetPermissionMode('ask'); }}
+                onClick={() => {
+                  setFormPermission('ask');
+                  onSetPermissionMode('ask');
+                }}
                 className={cn(
                   'flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-2.5 text-xs border border-white/[0.06] cursor-pointer transition',
-                  formPermission === 'ask' ? 'bg-white/[0.08] text-white' : 'bg-white/[0.02] text-muted-foreground hover:text-white'
+                  formPermission === 'ask'
+                    ? 'bg-white/[0.08] text-white'
+                    : 'bg-white/[0.02] text-muted-foreground hover:text-white'
                 )}
               >
                 <Hand className="h-3.5 w-3.5" /> Ask first
               </button>
               <button
                 type="button"
-                onClick={() => { setFormPermission('act'); onSetPermissionMode('act'); }}
+                onClick={() => {
+                  setFormPermission('act');
+                  onSetPermissionMode('act');
+                }}
                 className={cn(
                   'flex flex-1 items-center justify-center gap-1.5 rounded-lg px-3 py-2.5 text-xs border border-white/[0.06] cursor-pointer transition',
-                  formPermission === 'act' ? 'bg-white/[0.08] text-white' : 'bg-white/[0.02] text-muted-foreground hover:text-white'
+                  formPermission === 'act'
+                    ? 'bg-white/[0.08] text-white'
+                    : 'bg-white/[0.02] text-muted-foreground hover:text-white'
                 )}
               >
                 <Flame className="h-3.5 w-3.5" /> Act freely
@@ -276,7 +325,9 @@ export function CreateScheduleForm({
                   variant="outline"
                   size="sm"
                   className="w-full"
-                  disabled={runningScheduleId === schedule.id || schedule.lastRunStatus === 'running'}
+                  disabled={
+                    runningScheduleId === schedule.id || schedule.lastRunStatus === 'running'
+                  }
                   onClick={() => onRun(schedule.id)}
                 >
                   Run now
@@ -292,19 +343,26 @@ export function CreateScheduleForm({
               onChange={(e) => setEnabled(e.target.checked)}
               className="rounded border-white/[0.2] bg-white/[0.04] text-[#6366f1] focus:ring-[#6366f1]/50"
             />
-            <span className="text-xs text-muted-foreground">Enabled — run on schedule when not manual</span>
+            <span className="text-xs text-muted-foreground">
+              Enabled — run on schedule when not manual
+            </span>
           </label>
 
+          {saveError && (
+            <p role="alert" className="text-xs text-red-300 break-words">
+              {saveError}
+            </p>
+          )}
           <Button
             variant="primary"
             className="w-full mt-2"
             size="sm"
-            onClick={handleSave}
+            onClick={() => void handleSave()}
             disabled={!name.trim() || !instruction.trim()}
           >
-            {isEditing ? 'Save changes' : 'Save schedule'}
+            {saving ? 'Saving…' : isEditing ? 'Save changes' : 'Save schedule'}
           </Button>
-        </div>
+        </fieldset>
       )}
     </div>
   );

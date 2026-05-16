@@ -1,3 +1,4 @@
+import { registerDataHubCommand } from './commands/datahub.js';
 import { Command as CommanderCommand } from 'commander';
 import { ConfigManager } from '@flexcrew/core/config/loader.js';
 import { effortToTemperature } from '@flexcrew/core/config/effort.js';
@@ -16,7 +17,10 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { fileURLToPath } from 'url';
 
-function applyCliOverrides(config: ReturnType<typeof ConfigManager.loadFromEnv>, options: Record<string, any>): void {
+function applyCliOverrides(
+  config: ReturnType<typeof ConfigManager.loadFromEnv>,
+  options: Record<string, any>
+): void {
   if (options.model) config.model = options.model;
   if (options.noStream) config.stream = false;
   if (options.autoApproveEdits || options.yes) config.autoApproveEdits = true;
@@ -87,7 +91,7 @@ async function runAgent(options: Record<string, any>, queryArgs: string[]): Prom
   if (printMode || options.headless) config.headless = true;
 
   const explicitAttach = Array.isArray(options.attach)
-    ? options.attach as string[]
+    ? (options.attach as string[])
     : options.attach
       ? [options.attach as string]
       : [];
@@ -148,7 +152,12 @@ export function main(): void {
     .option('--allowed-tools <list>', 'Comma-separated allowed tool names')
     .option('--disallowed-tools <list>', 'Comma-separated denied tool names')
     .option('--add-dir <paths>', 'Comma-separated extra readable directories')
-    .option('--plugin-dir <path>', 'Load plugin directory at runtime (repeatable, like claude --plugin-dir)', collectPluginDir, [])
+    .option(
+      '--plugin-dir <path>',
+      'Load plugin directory at runtime (repeatable, like claude --plugin-dir)',
+      collectPluginDir,
+      []
+    )
     .option('--verbose', 'Verbose agent output')
     .option('--output-format <format>', 'text or json (with --print)', 'text')
     .option('--yes -y', 'Auto-approve all actions')
@@ -169,9 +178,11 @@ export function main(): void {
       const root = opts.project || process.cwd();
       const config = ConfigManager.loadFromEnv(root);
       const report = formatDoctorReport(root, config.model);
-      console.log(report.replace(/\[(bold|green|yellow|red|dim|cyan)\]/g, '').replace(/\[\/\w+\]/g, ''));
+      console.log(
+        report.replace(/\[(bold|green|yellow|red|dim|cyan)\]/g, '').replace(/\[\/\w+\]/g, '')
+      );
       const checks = runDoctor(root, config.model);
-      process.exit(checks.every(c => c.ok || c.name.includes('optional')) ? 0 : 1);
+      process.exit(checks.every((c) => c.ok || c.name.includes('optional')) ? 0 : 1);
     });
 
   program
@@ -194,16 +205,22 @@ export function main(): void {
     .option('--start', 'Ensure native VM is booted')
     .option('--download', 'Download or verify the minimal Alpine VM rootfs')
     .action(async (opts) => {
-      const { getHypermachine } = await import('@flexcrew/core/execution/hypermachine/HypermachineManager.js');
+      const { getHypermachine } = await import(
+        '@flexcrew/core/execution/hypermachine/HypermachineManager.js'
+      );
       const { nativeVmStatus } = await import('@flexcrew/core/execution/nativeVmExecutor.js');
-      const { VmImageDownloader } = await import('@flexcrew/core/execution/hypermachine/VmImageDownloader.js');
-      
+      const { VmImageDownloader } = await import(
+        '@flexcrew/core/execution/hypermachine/VmImageDownloader.js'
+      );
+
       const status = nativeVmStatus();
       const imageStatus = VmImageDownloader.checkStatus();
 
       console.log(`Native VM Backend: ${status.backend}`);
       console.log(`Readiness: ${status.ready ? 'Ready' : 'Not ready'} (${status.message})`);
-      console.log(`VM Image Cached: ${imageStatus.isDownloaded ? 'Yes' : 'No'} (${imageStatus.arch})`);
+      console.log(
+        `VM Image Cached: ${imageStatus.isDownloaded ? 'Yes' : 'No'} (${imageStatus.arch})`
+      );
       if (imageStatus.imagePath) {
         console.log(`Image Path: ${imageStatus.imagePath}`);
       }
@@ -214,7 +231,9 @@ export function main(): void {
           const path = await VmImageDownloader.ensureImage((downloaded, total) => {
             if (total > 0) {
               const pct = Math.round((downloaded / total) * 100);
-              process.stdout.write(`\rDownloading image: ${pct}% (${Math.round(downloaded / 1024 / 1024)}MB / ${Math.round(total / 1024 / 1024)}MB)`);
+              process.stdout.write(
+                `\rDownloading image: ${pct}% (${Math.round(downloaded / 1024 / 1024)}MB / ${Math.round(total / 1024 / 1024)}MB)`
+              );
             }
           });
           console.log(`\nVM image cached at: ${path}`);
@@ -234,6 +253,8 @@ export function main(): void {
         }
       }
     });
+
+  registerDataHubCommand(program);
 
   program.parse(process.argv);
 }

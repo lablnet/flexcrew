@@ -90,6 +90,7 @@ export function App() {
               activeTab={navigation.activeTab}
               onTabChange={navigation.changeTab}
               onOpenDesign={navigation.openDesign}
+              onOpenDatahub={navigation.openDatahub}
               onCollapse={navigation.collapseSessionSidebar}
             />
           ) : (
@@ -101,6 +102,8 @@ export function App() {
           mainView={navigation.mainView}
           activeTab={navigation.activeTab}
           isDesignPage={navigation.isDesignPage}
+          isDatahubPage={navigation.isDatahubPage}
+          browserCovered={!!agent.pendingApproval || !!agent.pendingQA || schedule.dialogOpen}
           dedicatedPage={navigation.dedicatedPage}
           state={agent.state}
           displayMessages={agent.displayMessages}

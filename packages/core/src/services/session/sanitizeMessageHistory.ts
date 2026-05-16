@@ -16,6 +16,13 @@ export function sanitizeMessageHistory(messages: BaseMessage[]): BaseMessage[] {
   while (i < messages.length) {
     const msg = messages[i]!;
 
+    // Results are only valid directly after the AI call that requested them.
+    // Unmatched results can survive interrupted/restored conversations.
+    if (msg.getType() === 'tool') {
+      i++;
+      continue;
+    }
+
     if (msg.getType() !== 'ai') {
       out.push(msg);
       i++;
@@ -47,7 +54,10 @@ export function sanitizeMessageHistory(messages: BaseMessage[]): BaseMessage[] {
     const missing = requiredIds.filter((id) => !foundIds.has(id));
 
     out.push(msg);
+    const emitted = new Set<string>();
     for (const tm of toolMsgs) {
+      if (!requiredIds.includes(tm.tool_call_id) || emitted.has(tm.tool_call_id)) continue;
+      emitted.add(tm.tool_call_id);
       out.push(tm);
     }
 

@@ -9,6 +9,7 @@ import {
   getCodingRolePrompt,
   getCoworkRolePrompt,
   getDesignRolePrompt,
+  getDatahubRolePrompt,
   getResearchRolePrompt,
   getReviewRolePrompt,
   getTestRunnerRolePrompt,
@@ -131,12 +132,25 @@ export const ROLE_POLICIES: Record<AgentRole, RolePolicy> = {
     allowedTools: TEST_RUNNER_ALLOWED,
     maxToolCalls: 15,
   },
+  datahub: {
+    role: 'datahub',
+    appendSystemPrompt: getDatahubRolePrompt(),
+    allowedTools: [
+      'validate_template', 'datahub_browser', 'discover_and_extract', 'save_template', 'get_template', 'run_template', 'list_datasets', 'diff_datasets', 'export_dataset',
+      'web_search', 'read_url', 'ask_multiple_choice',
+    ],
+    disallowedTools: [
+      ...GIT_TOOLS, ...CODE_EDIT_TOOLS, ...CODE_INTEL_WRITE,
+      'run_shell', 'sandboxed_run',
+    ],
+    maxToolCalls: 25,
+  },
 };
 
 /**
  * Map UI agent mode to the default specialist role.
  *
- * @param mode Agent mode (build or cowork)
+ * @param mode Agent mode (build, cowork, chat, design, or datahub)
  * @returns Corresponding agent role
  * @since 0.1.0
  * @author Muhammad Umer Farooq<umer@lablnet.com>
@@ -145,6 +159,7 @@ export function inferRoleFromMode(mode: AgentMode): AgentRole {
   if (mode === 'cowork') return 'cowork';
   if (mode === 'chat') return 'chat';
   if (mode === 'design') return 'design';
+  if (mode === 'datahub') return 'datahub';
   return 'coding';
 }
 

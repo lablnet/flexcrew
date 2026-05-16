@@ -839,4 +839,4 @@ Copy and tick off as you test:
 
 **FlexCrew is not:** full Claude Code parity (no IDE extension, marketplace, GitHub PR flow, 60+ Claude-only commands).
 
-For architecture details see [AGENT.md](../AGENT.md) in the repo root.
+For architecture details see [AGENTS.md](../AGENTS.md) in the repo root.

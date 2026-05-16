@@ -66,3 +66,25 @@ export function formatRelativeTime(value: DateValue, now = new Date()): string {
   if (days < 7) return `${days}d ago`;
   return formatDate(date, { includeYear: date.getFullYear() !== now.getFullYear() });
 }
+
+/**
+ * Normalizes input date strings (ISO YYYY-MM-DD, or DD/MM/YYYY, or MM/DD/YYYY) to standard ISO YYYY-MM-DD.
+ */
+export function parseFormattedDate(
+  value: string,
+  format: 'iso' | 'day-first' | 'month-first' = 'iso'
+): string {
+  const trimmed = value.trim();
+  if (format === 'iso') {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+      throw new Error('Use a valid YYYY-MM-DD date.');
+    }
+    return trimmed;
+  }
+
+  const match = /^(\d{1,2})[/-](\d{1,2})[/-](\d{4})$/.exec(trimmed);
+  if (!match) throw new Error('Date must match the selected date format.');
+  const [, first, second, year] = match;
+  const [day, month] = format === 'day-first' ? [first, second] : [second, first];
+  return `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
+}

@@ -154,7 +154,7 @@ export function useDesktopAgent() {
     }
   }, [refreshSessions]);
 
-  const setMode = useCallback(async (mode: 'build' | 'chat' | 'cowork' | 'design' | 'datahub') => {
+  const setMode = useCallback(async (mode: import('@flexcrew/core/types/agent.js').AgentMode) => {
     const s = await window.agentApi.setMode(mode);
     setState(s);
     setStreamText('');
@@ -307,12 +307,14 @@ export function useDesktopAgent() {
       window.agentApi.onTurnStart(() => {
         setLiveMessages([]);
         setStreamText('');
+        setError(null);
       }),
       window.agentApi.onAppendMessage((msg) => {
         setLiveMessages((prev) => [...prev, msg]);
       }),
       window.agentApi.onTurnEnd(() => {
         setStreamText('');
+        void refreshSessions();
       }),
       window.agentApi.onProcessing(({ processing: p, status: s }) => {
         setProcessing(p);

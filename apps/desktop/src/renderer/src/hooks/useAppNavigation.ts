@@ -48,8 +48,9 @@ export function useAppNavigation({
   useEffect(() => {
     if (!agentMode) return;
     const current = mainViewRef.current;
-    if (current === 'projects' || current === 'schedule') return;
+    if (current === 'projects' || current === 'schedule' || current === 'finance') return;
 
+    if (agentMode === 'finance') { setMainView('finance'); return; }
     if (agentMode === 'design') {
       if (current !== 'design') setMainView('design');
       return;
@@ -84,6 +85,11 @@ export function useAppNavigation({
     void setMode('datahub');
   }, [setMode]);
 
+  const openFinance = useCallback(() => {
+    setMainView('finance');
+    void setMode('finance');
+  }, [setMode]);
+
   const navigateToPage = useCallback((view: 'projects' | 'schedule') => {
     setMainView(view);
   }, []);
@@ -91,7 +97,9 @@ export function useAppNavigation({
   const selectSession = useCallback(
     (name: string) => {
       const mode = sessionModeForName(name);
-      if (mode === 'design') {
+      if (mode === 'finance') {
+        setMainView('finance');
+      } else if (mode === 'design') {
         setMainView('design');
       } else if (mode === 'datahub') {
         setMainView('datahub');
@@ -106,6 +114,7 @@ export function useAppNavigation({
   );
 
   const createSession = useCallback(() => {
+    if (mainView === 'finance') { void newSession('finance'); return; }
     if (mainView === 'design') {
       void newSession('design');
       return;
@@ -159,6 +168,7 @@ export function useAppNavigation({
     changeTab,
     openDesign,
     openDatahub,
+    openFinance,
     navigateToPage,
     selectSession,
     createSession,

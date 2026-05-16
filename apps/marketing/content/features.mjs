@@ -1,6 +1,17 @@
 import {datahub} from './datahub.mjs';
 
-/** Keep feature copy and screenshot definitions separate from page rendering and deployment. */
+/**
+ * Keep feature copy separate from page rendering and deployment.
+ * @param {string} slug
+ * @param {string} title
+ * @param {string} category
+ * @param {string} headline
+ * @param {string} summary
+ * @param {import('../src/components/FeatureDirectory.js').FeatureSection[]} sections
+ * @param {string[]} workflow
+ * @param {Partial<import('../src/components/FeatureDirectory.js').Feature>} options
+ * @returns {import('../src/components/FeatureDirectory.js').Feature}
+ */
 function feature(slug,title,category,headline,summary,sections,workflow,options={}) {
   return {slug,title,category,headline,summary,status:'current',intro:[summary],highlights:sections.map(section=>section.title),sections,workflow,image:{id:'overview',title:`${title}, in the workspace`,description:`Add a product screenshot showing ${title.toLowerCase()} in a real example workflow.`},related:['build','models','datahub'],...options};
 }

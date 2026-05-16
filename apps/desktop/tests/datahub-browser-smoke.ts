@@ -1,3 +1,4 @@
+import { verifyComparisonWorker } from './comparison-worker-smoke.js';
 import { verifyScheduledRuns } from './datahub-schedules-smoke.js';
 import { verifyTabLifecycle } from './datahub-browser-tabs-smoke.js';
 import { currentBuilderFixture } from './datahub-browser-builder-smoke.js';
@@ -106,6 +107,10 @@ async function main() {
     browser.attachWindow(window);
     window.showInactive();
     browser.setBounds('chat-a', { x: 500, y: 100, width: 550, height: 600 });
+    if (process.env.FLEXCREW_COMPARISON_ONLY) {
+      await verifyComparisonWorker(window);
+      return;
+    }
     if (process.env.FLEXCREW_SCHEDULE_ONLY) {
       await verifyScheduledRuns(window, browser);
       return;

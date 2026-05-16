@@ -461,3 +461,27 @@ The CLI is now `flexcrew`, workspace packages use `@flexcrew/*`, and new setting
 New installations use `~/.flexcrew`, project configuration in `.flexcrew/`, and `flexcrew.db`. If the new location is absent, existing `.agentbuild` directories and `agentbuild.db` databases are reused in place, including SQLite journals. No user data is moved or deleted. Existing `.agentbuild-plugin` manifests and project memory files remain readable. Avoid creating an empty new directory alongside an old installation until you are ready to switch, as the new directory takes precedence.
 
 The source repository remains at its existing GitHub URL until it is renamed separately.
+
+## Compare saved DataHub runs
+
+Open a dataset's **Open records** view and choose **Compare runs**. Select any two completed runs
+from that dataset and choose a stable, unique identity field. Before and After define the direction
+of additions/removals; changing an identity value counts as a removal and an addition. Missing or
+duplicate identities produce a visible error. Failed and in-progress runs cannot be compared.
+
+The view shows total counts for added, removed, and changed records. Changed records show their
+fields side by side with differences highlighted, including fields introduced or removed between runs.
+Comparisons use all saved records, ignoring row order and nested object key order, with 50 changes
+per page. Switch back to **Records** to inspect the original run. Comparison does not modify data.
+
+Comparison performance: the desktop computes new comparisons in a dedicated worker thread. Records
+are read in batches into a disk-backed identity index; full source runs are not sent to the renderer
+or held in JavaScript maps. A completed comparison persists in SQLite, keyed by dataset, run pair,
+identity field, direction, and algorithm version. Category switches and paging read indexed cached
+differences rather than recomputing them, including after app restart.
+
+The comparison view shows progress and **Cancel comparison**; changing selections or closing the view
+also cancels its unfinished request. Cancellation and failures never publish a partial ready comparison.
+Source changes invalidate cached pairs, and source dataset/run deletion removes dependent cached data.
+Expired results are recomputed after 30 days; new computations prune expired entries and retain at most
+100 comparisons. Comparisons run one at a time with a five-minute deadline and a bounded queue.

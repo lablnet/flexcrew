@@ -17,3 +17,7 @@ export function loadBetterSqlite3(): typeof BetterSqlite3 {
 }
 
 export type SqliteDatabase = BetterSqlite3.Database;
+/** Resolve the exact native package so worker threads use the same SQLite library as the host. */
+export function resolveBetterSqlite3(): string {
+  return require.resolve('better-sqlite3');
+}

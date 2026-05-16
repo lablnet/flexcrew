@@ -4,10 +4,28 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "node scripts.mjs serve",
-    "start": "node scripts.mjs serve",
-    "build": "node scripts.mjs build",
+    "dev": "ASTRO_TELEMETRY_DISABLED=1 astro dev",
+    "start": "ASTRO_TELEMETRY_DISABLED=1 astro dev",
+    "build": "ASTRO_TELEMETRY_DISABLED=1 astro build",
+    "preview": "ASTRO_TELEMETRY_DISABLED=1 astro preview",
+    "check": "ASTRO_TELEMETRY_DISABLED=1 astro check",
     "test": "node --check app.js && node --check features.js && node --check scripts.mjs && node --test tests/*.test.mjs",
-    "test:browser": "node tests/run-browser.mjs"
+    "test:browser": "pnpm build && node tests/run-browser.mjs"
+  },
+  "dependencies": {
+    "@astrojs/react": "^7.1.4",
+    "@astrojs/sitemap": "^3.7.4",
+    "astro": "^7.4.7",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@astrojs/check": "0.9.9",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "typescript": "~5.9.3"
+  },
+  "engines": {
+    "node": ">=22.23.4"
   }
 }

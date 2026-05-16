@@ -1,0 +1,210 @@
+---
+import type { InferGetStaticPropsType } from 'astro';
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import ImageSlot from '../../components/ImageSlot.astro';
+import { features } from '../../../content/features.mjs';
+
+export function getStaticPaths() {
+  return features.map((feature) => ({
+    params: { slug: feature.slug },
+    props: { feature },
+  }));
+}
+
+const { feature } = Astro.props as InferGetStaticPropsType<typeof getStaticPaths>;
+
+const related = feature.related
+  .map((slug: string) => features.find((item) => item.slug === slug))
+  .filter((item): item is NonNullable<typeof item> => Boolean(item && item.slug !== feature.slug))
+  .slice(0, 3);
+---
+
+<BaseLayout
+  title={feature.title}
+  description={feature.summary}
+  type="article"
+  bodyClass="feature-site"
+>
+  <header class="feature-header">
+    <div class="wrap">
+      <a class="brand" href="/" aria-label="FlexCrew home">
+        <img src="/assets/logo.png" width="36" height="36" alt="" />
+        FlexCrew<span class="brand-dot">.</span>
+      </a>
+      <nav aria-label="Main navigation">
+        <a href="/">Home</a>
+        <a href="/features/">Features</a>
+        <a href="https://github.com/lablnet/flexcrew" target="_blank" rel="noopener noreferrer">
+          Explore the project <span aria-hidden="true">↗</span>
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="feature-detail-hero wrap">
+      <a class="feature-back" href="/features/">← All features</a>
+      <div class="feature-detail-meta">
+        <span class="eyebrow">{feature.category}</span>
+        <span class={`feature-status ${feature.status === 'planned' ? 'feature-status--planned' : ''}`}>
+          {feature.status === 'planned' ? 'Planned direction' : 'Implemented in the project'}
+        </span>
+      </div>
+      <h1>{feature.title}<span class="orange">.</span></h1>
+      <p class="feature-detail-headline">{feature.headline}</p>
+      <p class="feature-detail-summary">{feature.summary}</p>
+      <div class="feature-tags">
+        {feature.highlights.map((text: string) => (
+          <span>{text}</span>
+        ))}
+      </div>
+    </section>
+
+    <div class="feature-reading wrap">
+      <aside class="feature-toc" aria-label="On this page">
+        <strong>ON THIS PAGE</strong>
+        <a href="#overview">Overview</a>
+        {feature.sections.map((section) => (
+          <a href={`#${section.id}`}>{section.title}</a>
+        ))}
+        <a href="#workflow">The workflow</a>
+        {feature.notes?.length && <a href="#good-to-know">Good to know</a>}
+      </aside>
+
+      <details class="feature-toc-mobile">
+        <summary>On this page <span aria-hidden="true">+</span></summary>
+        <nav aria-label="Article sections">
+          <a href="#overview">Overview</a>
+          {feature.sections.map((section) => (
+            <a href={`#${section.id}`}>{section.title}</a>
+          ))}
+          <a href="#workflow">The workflow</a>
+          {feature.notes?.length && <a href="#good-to-know">Good to know</a>}
+        </nav>
+      </details>
+
+      <article class="feature-article">
+        <section id="overview" class="feature-copy">
+          <span class="eyebrow">{feature.eyebrow || 'A CLOSER LOOK'}</span>
+          <h2>{feature.status === 'planned' ? 'An idea taking shape.' : 'A workflow, explained.'}</h2>
+          {feature.intro.map((paragraph: string) => (
+            <p>{paragraph}</p>
+          ))}
+          {feature.status === 'planned' && (
+            <div class="feature-callout">
+              <strong>On the roadmap</strong>
+              <p>This capability is planned. The details describe a direction, not a feature available to use today.</p>
+            </div>
+          )}
+        </section>
+
+        <ImageSlot
+          title={feature.title}
+          sub={feature.image.id}
+          imageSrc={`/assets/features/placeholders/${feature.slug}-${feature.image.id}.svg`}
+          screenshotSrc={`/assets/features/${feature.slug}/${feature.image.id}.png`}
+          alt={feature.image.description}
+        />
+
+        {feature.sections.map((section, index) => (
+          <>
+            <section id={section.id} class="feature-copy">
+              <span class="feature-section-number">{String(index + 1).padStart(2, '0')}</span>
+              <h2>{section.title}</h2>
+              {section.paragraphs.map((paragraph: string) => (
+                <p>{paragraph}</p>
+              ))}
+              {section.example && (
+                <div class="feature-example">
+                  <span>{feature.slug === 'terminal' ? 'EXAMPLE COMMAND' : 'AN EXAMPLE REQUEST'}</span>
+                  <blockquote>{section.example}</blockquote>
+                </div>
+              )}
+            </section>
+            {section.image && (
+              <ImageSlot
+                title={feature.title}
+                sub={section.image.id}
+                imageSrc={`/assets/features/placeholders/${feature.slug}-${section.image.id}.svg`}
+                screenshotSrc={`/assets/features/${feature.slug}/${section.image.id}.png`}
+                alt={section.image.description}
+              />
+            )}
+          </>
+        ))}
+
+        <section id="workflow" class="feature-copy">
+          <span class="eyebrow">PUTTING IT TOGETHER</span>
+          <h2>{feature.status === 'planned' ? 'Following the direction' : 'From the first step to the result'}</h2>
+          <ol class="feature-workflow">
+            {feature.workflow.map((step: string) => (
+              <li>{step}</li>
+            ))}
+          </ol>
+        </section>
+
+        {feature.notes?.length && (
+          <section id="good-to-know" class="feature-copy feature-callout">
+            <h2>Good to know</h2>
+            <ul>
+              {feature.notes.map((note: string) => (
+                <li>{note}</li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        <div class="feature-detail-end">
+          <p>Your models. Your tools. Your crew.</p>
+          <a class="button" href="/features/">Find your next workflow <span aria-hidden="true">↗</span></a>
+        </div>
+      </article>
+    </div>
+
+    <section class="wrap feature-related">
+      <div class="feature-directory-heading">
+        <h2>Works well <span class="serif">with.</span></h2>
+        <a href="/features/">See all features ↗</a>
+      </div>
+      <div class="feature-grid">
+        {related.map((rel, index) => (
+          <a
+            class="feature-card"
+            href={`/features/${rel.slug}/`}
+            data-feature-card
+            data-status={rel.status}
+            data-category={rel.category}
+          >
+            <div class="feature-card-top">
+              <span>{String(index + 1).padStart(2, '0')} / {rel.category}</span>
+              <span class={`feature-status ${rel.status === 'planned' ? 'feature-status--planned' : ''}`}>
+                {rel.status === 'planned' ? 'Planned' : 'In the project'}
+              </span>
+            </div>
+            <h3>{rel.title}</h3>
+            <p>{rel.summary}</p>
+            <ul>
+              {rel.highlights.slice(0, 3).map((text: string) => (
+                <li>{text}</li>
+              ))}
+            </ul>
+            <span class="feature-card-link">
+              Explore {rel.title.toLowerCase()} <span aria-hidden="true">↗</span>
+            </span>
+          </a>
+        ))}
+      </div>
+    </section>
+  </main>
+
+  <footer class="feature-footer wrap">
+    <a class="brand" href="/">FlexCrew<span class="brand-dot">.</span></a>
+    <p>Your models. Your tools. Your crew.</p>
+    <div>
+      <a href="/features/">All features</a>
+      <a href="https://github.com/lablnet/flexcrew" target="_blank" rel="noopener noreferrer">Project on GitHub ↗</a>
+    </div>
+    <small>Public release coming soon. Implemented features describe the current project; planned capabilities may evolve.</small>
+  </footer>
+</BaseLayout>
+

@@ -11,6 +11,7 @@ export function templateRevision(template: ExtractionTemplate): string {
     sourceUrl: template.sourceUrl,
     templates: template.templates,
     schema: template.schema,
+    ...(template.qualityRules ? { qualityRules: template.qualityRules } : {}),
   };
   return createHash('sha256').update(JSON.stringify(definition)).digest('hex');
 }

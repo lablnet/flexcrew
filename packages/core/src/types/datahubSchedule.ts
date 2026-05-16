@@ -51,6 +51,7 @@ export interface DataHubSchedule {
   lastStatus: DataHubScheduleStatus;
   lastMessage?: string;
   lastErrorHash?: string;
+  lastQualityHash?: string;
   activeToken?: string;
   lastSlot?: string;
   createdAt: string;
@@ -66,7 +67,7 @@ export interface DataHubScheduleAlert {
   scheduleId: string;
   templateId: string;
   name: string;
-  kind: 'changes' | 'error' | 'attention';
+  kind: 'changes' | 'error' | 'attention' | 'quality';
   message: string;
   datasetId?: string;
   runId?: string;

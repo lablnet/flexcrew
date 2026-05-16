@@ -17,6 +17,13 @@ import type {
 export type { ApprovalChoice };
 
 const agentApi = {
+  getDataHubQualitySettings: (id: string) => ipcRenderer.invoke('datahub:quality-settings', id),
+  saveDataHubQualitySettings: (
+    name: string,
+    id: string,
+    rules: import('@flexcrew/core/types/datahubQuality.js').QualityRules,
+    revision: string
+  ) => ipcRenderer.invoke('datahub:quality-save', name, id, rules, revision),
   compareDataHubRuns: (
     input: import('@flexcrew/core/types/datahubComparison.js').RunComparisonInput,
     requestId: string

@@ -1,3 +1,4 @@
+import { registerQualityHandlers } from './qualityHandlers.js';
 import { registerComparisonHandlers } from './comparisonHandlers.js';
 import { StepWrightRunner } from '@flexcrew/core/services/datahub/stepwrightRunner.js';
 import { assertExtractionRows } from '@flexcrew/core/services/datahub/templateValidation.js';
@@ -108,6 +109,7 @@ export function registerDataHubHandlers(
     return resolveTemplateReview(reviewId, decision);
   });
   registerComparisonHandlers(handle);
+  registerQualityHandlers(handle, requireActive, onCatalogMutation);
   handle('datahub:get-template', (_event, id: string) => getDatasetStore().getTemplate(id));
   handle('datahub:get-dataset', (_event, id: string, runId?: string, offset = 0) => {
     if (!Number.isInteger(offset) || offset < 0) throw new Error('Invalid row offset.');

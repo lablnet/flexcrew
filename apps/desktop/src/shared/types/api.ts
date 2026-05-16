@@ -12,6 +12,19 @@ import type { ScheduleInput, WorkspaceFile } from './workspace.js';
 export type { ApprovalChoice };
 
 export interface AgentApi {
+  getDataHubQualitySettings(
+    id: string
+  ): Promise<
+    ReturnType<
+      typeof import('@flexcrew/core/services/datahub/quality/settings.js').getQualitySettings
+    >
+  >;
+  saveDataHubQualitySettings(
+    name: string,
+    id: string,
+    rules: import('@flexcrew/core/types/datahubQuality.js').QualityRules,
+    revision: string
+  ): Promise<import('@flexcrew/core/types/datahub.js').ExtractionTemplate>;
   compareDataHubRuns(
     input: import('@flexcrew/core/types/datahubComparison.js').RunComparisonInput,
     requestId: string

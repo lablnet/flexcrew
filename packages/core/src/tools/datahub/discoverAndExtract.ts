@@ -1,3 +1,5 @@
+import { QualityRulesSchema } from '../../types/datahubQuality.js';
+import { checkFieldQuality, assertFieldQuality } from '../../services/datahub/quality/checks.js';
 import { assertExtractionRows } from '../../services/datahub/templateValidation.js';
 import { withSourceNavigation } from '../../services/datahub/templatePreparation.js';
 import { inferDatasetSchema } from '../../services/datahub/schema.js';
@@ -9,6 +11,9 @@ import { StepWrightRunner } from '../../services/datahub/stepwrightRunner.js';
 import { TabTemplateSchema, TabTemplate } from '../../types/datahub.js';
 
 const schema = z.object({
+  quality_rules: QualityRulesSchema.optional().describe(
+    'Optional quality rules requested by the user; checks all records before persistence.'
+  ),
   url: z.string().url().describe('Target web page URL to inspect and extract'),
   instruction: z
     .string()
@@ -45,6 +50,7 @@ export class DiscoverAndExtractTool extends CoreTool<typeof schema> {
     instruction,
     dataset_name,
     templates,
+    quality_rules,
   }: z.infer<typeof schema>): Promise<string> {
     const store = getDatasetStore();
     const dsName = dataset_name || `Data from ${new URL(url).hostname}`;
@@ -58,6 +64,10 @@ export class DiscoverAndExtractTool extends CoreTool<typeof schema> {
       return '[ERROR] Supply explicit StepWright templates matching the requested fields. Navigate to the URL with datahub_browser, snapshot the DOM, construct selectors and call validate_template first.';
     }
     const rows = await StepWrightRunner.runTemplates(withSourceNavigation(activeTemplates, url));
+    const qualityReport = quality_rules?.enabled
+      ? checkFieldQuality(rows, quality_rules, url)
+      : undefined;
+    assertFieldQuality(qualityReport);
     assertExtractionRows(rows);
     const now = new Date().toISOString();
     const fields = inferDatasetSchema(rows, activeTemplates);
@@ -75,6 +85,7 @@ export class DiscoverAndExtractTool extends CoreTool<typeof schema> {
         id: runId,
         datasetId: id,
         status: 'completed',
+        qualityReport,
         rowCount: rows.length,
         summary: `Extracted ${rows.length} records from ${url}`,
         createdAt: now,
@@ -89,7 +100,13 @@ export class DiscoverAndExtractTool extends CoreTool<typeof schema> {
           createdAt: now,
         }))
       );
-      return JSON.stringify({ status: 'completed', datasetId: id, runId, rowCount: rows.length });
+      return JSON.stringify({
+        status: 'completed',
+        qualityReport,
+        datasetId: id,
+        runId,
+        rowCount: rows.length,
+      });
     });
   }
 }

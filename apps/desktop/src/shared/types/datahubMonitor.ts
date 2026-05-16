@@ -2,6 +2,7 @@
 export interface DataHubMonitorCompletion {
   status: 'success' | 'error' | 'cancelled';
   message: string;
+  qualityWarning?: boolean;
   rowCount?: number;
   durationMs?: number;
   counts?: { added: number; removed: number; updated: number };

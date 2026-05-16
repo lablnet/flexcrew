@@ -1,3 +1,4 @@
+import { verifyQualityUi } from './datahub-quality-smoke.js';
 import { verifyScheduleUi } from './datahub-schedules-ui.js';
 import { registerDataHubScheduleHandlers } from '../src/main/ipc/datahubScheduleHandlers.js';
 import { DataHubScheduleRunner } from '../src/main/datahub/scheduleRunner.js';
@@ -331,6 +332,9 @@ export async function verifyDataHubUi({
   );
   await pause(200);
   await verifyScheduleUi(window, view, (active) => {
+    uiActive = active;
+  });
+  await verifyQualityUi(window, view, 'ui-template', (active) => {
     uiActive = active;
   });
   await verifyMaintenanceUi(window, view, browser, url, saved.id, dir);

@@ -1,4 +1,5 @@
 import { QualityRulesSchema } from '../../types/datahubQuality.js';
+import { TemplateTransformsSchema } from '../../types/datahubTransforms.js';
 import { saveVerifiedTemplate } from '../../services/datahub/templateService.js';
 import { z } from 'zod';
 import { CoreTool } from '../base.js';
@@ -17,6 +18,9 @@ const schema = z.object({
   templates: z.array(TabTemplateSchema).min(1),
   quality_rules: QualityRulesSchema.optional().describe(
     'Optional user-requested quality rules for a new template. Existing template rules are preserved.'
+  ),
+  transforms: TemplateTransformsSchema.optional().describe(
+    'Optional field cleaning and normalization rules applied immediately after extraction.'
   ),
 });
 

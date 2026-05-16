@@ -1,4 +1,5 @@
 import type { QualityRules, QualityReport } from './datahubQuality.js';
+import type { TemplateTransforms } from './datahubTransforms.js';
 import { z } from 'zod';
 
 /**
@@ -80,6 +81,7 @@ export type TabTemplate = z.infer<typeof TabTemplateSchema>;
  */
 export interface ExtractionTemplate {
   qualityRules?: QualityRules;
+  transforms?: TemplateTransforms;
   pendingReviewCount?: number;
   id: string;
   name: string;

@@ -25,6 +25,19 @@ export interface AgentApi {
     rules: import('@flexcrew/core/types/datahubQuality.js').QualityRules,
     revision: string
   ): Promise<import('@flexcrew/core/types/datahub.js').ExtractionTemplate>;
+  getDataHubTransformSettings(
+    id: string
+  ): Promise<
+    ReturnType<
+      typeof import('@flexcrew/core/services/datahub/transforms/settings.js').getTransformSettings
+    >
+  >;
+  saveDataHubTransformSettings(
+    name: string,
+    id: string,
+    transforms: import('@flexcrew/core/types/datahubTransforms.js').TemplateTransforms,
+    revision: string
+  ): Promise<import('@flexcrew/core/types/datahub.js').ExtractionTemplate>;
   compareDataHubRuns(
     input: import('@flexcrew/core/types/datahubComparison.js').RunComparisonInput,
     requestId: string

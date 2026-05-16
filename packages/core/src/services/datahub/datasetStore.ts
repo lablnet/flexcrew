@@ -99,8 +99,8 @@ export class DatasetStore {
       if (previous) this.templateHistory.record(previous, 'Baseline before update');
       const stmt = this.db.prepare(`
       INSERT OR REPLACE INTO datahub_templates 
-      (id, name, description, source_url, templates_json, schema_json, created_at, updated_at, quality_json)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      (id, name, description, source_url, templates_json, schema_json, created_at, updated_at, quality_json, transforms_json)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
       stmt.run(
         template.id,
@@ -111,7 +111,8 @@ export class DatasetStore {
         JSON.stringify(template.schema),
         template.createdAt,
         template.updatedAt,
-        template.qualityRules ? JSON.stringify(template.qualityRules) : null
+        template.qualityRules ? JSON.stringify(template.qualityRules) : null,
+        template.transforms ? JSON.stringify(template.transforms) : null
       );
       this.templateHistory.record(template, previous ? 'Approved update' : 'Initial version');
       return template;

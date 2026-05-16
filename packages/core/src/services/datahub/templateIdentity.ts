@@ -18,5 +18,6 @@ export function templateFingerprint(template: ExtractionTemplate): string {
     new URL(template.sourceUrl).href,
     canonical(template.templates),
     ...(template.qualityRules ? [canonical(template.qualityRules)] : []),
+    ...(template.transforms ? [canonical(template.transforms)] : []),
   ]);
 }

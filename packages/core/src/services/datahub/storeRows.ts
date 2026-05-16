@@ -9,6 +9,7 @@ export function mapTemplateRow(row: Record<string, any>): ExtractionTemplate {
     sourceUrl: row.source_url,
     templates: JSON.parse(row.templates_json),
     ...(row.quality_json ? { qualityRules: JSON.parse(row.quality_json) } : {}),
+    ...(row.transforms_json ? { transforms: JSON.parse(row.transforms_json) } : {}),
     schema: JSON.parse(row.schema_json),
     createdAt: row.created_at,
     updatedAt: row.updated_at,

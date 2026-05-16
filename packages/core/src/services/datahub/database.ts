@@ -151,6 +151,8 @@ export function initializeDataHubSchema(database: DataHubDatabase): void {
   const templateColumns = database.prepare('PRAGMA table_info(datahub_templates)').all();
   if (!templateColumns.some((column) => column.name === 'quality_json'))
     database.exec('ALTER TABLE datahub_templates ADD COLUMN quality_json TEXT');
+  if (!templateColumns.some((column) => column.name === 'transforms_json'))
+    database.exec('ALTER TABLE datahub_templates ADD COLUMN transforms_json TEXT');
   if (!columns.some((column) => column.name === 'quality_report_json'))
     database.exec('ALTER TABLE datahub_runs ADD COLUMN quality_report_json TEXT');
   initializeComparisonSchema(database);

@@ -1,4 +1,5 @@
 import { checkFieldQuality, assertFieldQuality, qualitySummary } from './quality/checks.js';
+import { applyFieldTransforms } from './transforms/transforms.js';
 import type { QualityReport } from '../../types/datahubQuality.js';
 import { runFailureStatus } from './operationErrors.js';
 import { randomUUID } from 'node:crypto';
@@ -58,10 +59,13 @@ export async function runSavedTemplate(
   });
   let qualityReport: QualityReport | undefined;
   try {
-    const rows = await StepWrightRunner.runTemplates(
+    let rows = await StepWrightRunner.runTemplates(
       withSourceNavigation(template.templates, template.sourceUrl),
       { schema: template.schema }
     );
+    if (template.transforms?.enabled) {
+      rows = applyFieldTransforms(rows, template.transforms);
+    }
     if (template.qualityRules?.enabled)
       qualityReport = checkFieldQuality(rows, template.qualityRules, template.sourceUrl);
     assertFieldQuality(qualityReport);

@@ -24,6 +24,14 @@ const agentApi = {
     rules: import('@flexcrew/core/types/datahubQuality.js').QualityRules,
     revision: string
   ) => ipcRenderer.invoke('datahub:quality-save', name, id, rules, revision),
+  getDataHubTransformSettings: (id: string) =>
+    ipcRenderer.invoke('datahub:transform-settings', id),
+  saveDataHubTransformSettings: (
+    name: string,
+    id: string,
+    transforms: import('@flexcrew/core/types/datahubTransforms.js').TemplateTransforms,
+    revision: string
+  ) => ipcRenderer.invoke('datahub:transform-save', name, id, transforms, revision),
   compareDataHubRuns: (
     input: import('@flexcrew/core/types/datahubComparison.js').RunComparisonInput,
     requestId: string

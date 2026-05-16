@@ -12,6 +12,7 @@ export function templateRevision(template: ExtractionTemplate): string {
     templates: template.templates,
     schema: template.schema,
     ...(template.qualityRules ? { qualityRules: template.qualityRules } : {}),
+    ...(template.transforms ? { transforms: template.transforms } : {}),
   };
   return createHash('sha256').update(JSON.stringify(definition)).digest('hex');
 }

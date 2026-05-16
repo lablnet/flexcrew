@@ -1,3 +1,4 @@
+import { registerComparisonHandlers } from './comparisonHandlers.js';
 import { StepWrightRunner } from '@flexcrew/core/services/datahub/stepwrightRunner.js';
 import { assertExtractionRows } from '@flexcrew/core/services/datahub/templateValidation.js';
 import {
@@ -106,6 +107,7 @@ export function registerDataHubHandlers(
       throw new Error('Invalid review decision.');
     return resolveTemplateReview(reviewId, decision);
   });
+  registerComparisonHandlers(handle);
   handle('datahub:get-template', (_event, id: string) => getDatasetStore().getTemplate(id));
   handle('datahub:get-dataset', (_event, id: string, runId?: string, offset = 0) => {
     if (!Number.isInteger(offset) || offset < 0) throw new Error('Invalid row offset.');

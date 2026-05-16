@@ -17,6 +17,27 @@ import type {
 export type { ApprovalChoice };
 
 const agentApi = {
+  compareDataHubRuns: (
+    input: import('@flexcrew/core/types/datahubComparison.js').RunComparisonInput,
+    requestId: string
+  ) => ipcRenderer.invoke('datahub:compare-runs', input, requestId),
+  cancelDataHubComparison: (id: string) => ipcRenderer.invoke('datahub:cancel-comparison', id),
+  onDataHubComparisonProgress: (
+    callback: (
+      progress: import('@flexcrew/core/types/datahubComparison.js').ComparisonProgress & {
+        requestId: string;
+      }
+    ) => void
+  ) => {
+    const listener = (
+      _event: unknown,
+      progress: import('@flexcrew/core/types/datahubComparison.js').ComparisonProgress & {
+        requestId: string;
+      }
+    ) => callback(progress);
+    ipcRenderer.on('datahub:comparison-progress', listener);
+    return () => ipcRenderer.removeListener('datahub:comparison-progress', listener);
+  },
   dataHubScheduleState: () => ipcRenderer.invoke('datahub:schedule-state'),
   dataHubScheduleFields: (id: string) => ipcRenderer.invoke('datahub:schedule-fields', id),
   saveDataHubSchedule: (

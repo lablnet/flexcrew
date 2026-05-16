@@ -302,6 +302,25 @@ export async function verifyDataHubUi({
     /Beta/
   );
   writeFileSync(join(dir, 'dataset-view.png'), (await window.capturePage()).toPNG());
+  await window.webContents.executeJavaScript(
+    `[...document.querySelectorAll('button')].find(button=>button.textContent==='Compare runs').click()`
+  );
+  await pause(100);
+  await window.webContents.executeJavaScript(
+    `(()=>{const select=document.querySelector('[aria-label="Compare identity field"]');Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value').set.call(select,'name');select.dispatchEvent(new Event('change',{bubbles:true}));})()`
+  );
+  await pause(200);
+  assert.match(
+    await window.webContents.executeJavaScript(
+      `document.querySelector('[aria-label="Run comparison"]').innerText`
+    ),
+    /Changed \(0\)/
+  );
+  await window.webContents.executeJavaScript(
+    `[...document.querySelectorAll('button')].find(button=>button.textContent==='Records').click()`
+  );
+  await pause(100);
+
   const viewData = await window.webContents.executeJavaScript(
     `window.agentApi.getDataHubDataset('${saved.id}')`
   );

@@ -50,6 +50,12 @@ export class DatasetStore {
     return this.db.transaction(operation)();
   }
 
+  /** Return the owning catalog path to trusted host workers; never accept a renderer-supplied database path. */
+  get databasePath(): string {
+    this.requireDatabase();
+    return this.dbPath;
+  }
+
   /** Release the connection; subsequent reads/writes reject instead of silently succeeding. */
   close(): void {
     this.connection?.close();

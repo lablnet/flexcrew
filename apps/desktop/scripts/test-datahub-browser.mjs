@@ -32,6 +32,14 @@ await esbuild.build({
   format: 'cjs',
   external: ['electron'],
 });
+await esbuild.build({
+  entryPoints: [resolve(root, 'src/main/datahub/comparisonWorker.ts')],
+  outfile: resolve(root, 'out/tests/comparisonWorker.js'),
+  bundle: true,
+  platform: 'node',
+  format: 'esm',
+  packages: 'external',
+});
 const assets = resolve(root, 'out/renderer/assets');
 const css = readdirSync(assets).find((file) => file.endsWith('.css'));
 writeFileSync(

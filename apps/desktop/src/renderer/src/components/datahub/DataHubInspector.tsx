@@ -1,3 +1,4 @@
+import { DataHubRunComparison } from './DataHubRunComparison.js';
 import { formatDateTime } from '@flexcrew/core/utils/dateTime.js';
 import { DataHubTemplateHistory } from './DataHubTemplateHistory.js';
 import { DataHubRecordsTable } from './DataHubRecordsTable.js';
@@ -23,6 +24,7 @@ export function DataHubInspector({
   const [runId, setRunId] = useState<string>();
   const [offset, setOffset] = useState(0);
   const [error, setError] = useState('');
+  const [comparing, setComparing] = useState(false);
   const [loading, setLoading] = useState(false);
   useEffect(() => {
     let cancelled = false;
@@ -95,6 +97,17 @@ export function DataHubInspector({
         />
       )}
       {data && (
+        <div className="px-4 py-2 flex gap-4 text-xs">
+          <button aria-pressed={!comparing} onClick={() => setComparing(false)}>
+            Records
+          </button>
+          <button aria-pressed={comparing} onClick={() => setComparing(true)}>
+            Compare runs
+          </button>
+        </div>
+      )}
+      {data && comparing && <DataHubRunComparison data={data} />}
+      {data && !comparing && (
         <>
           <div className="px-4 py-3 text-xs shrink-0 flex flex-wrap items-center gap-3">
             <label>

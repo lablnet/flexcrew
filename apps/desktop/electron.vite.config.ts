@@ -19,6 +19,10 @@ export default defineConfig({
     ],
     build: {
       rollupOptions: {
+        input: {
+          index: resolve('src/main/index.ts'),
+          comparisonWorker: resolve('src/main/datahub/comparisonWorker.ts'),
+        },
         // Native module — must not be bundled (bindings uses CJS __filename).
         external: ['better-sqlite3'],
       },

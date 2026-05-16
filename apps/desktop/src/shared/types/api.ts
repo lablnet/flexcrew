@@ -12,6 +12,18 @@ import type { ScheduleInput, WorkspaceFile } from './workspace.js';
 export type { ApprovalChoice };
 
 export interface AgentApi {
+  compareDataHubRuns(
+    input: import('@flexcrew/core/types/datahubComparison.js').RunComparisonInput,
+    requestId: string
+  ): Promise<import('@flexcrew/core/types/datahubComparison.js').RunComparisonResult>;
+  cancelDataHubComparison(id: string): Promise<void>;
+  onDataHubComparisonProgress(
+    callback: (
+      progress: import('@flexcrew/core/types/datahubComparison.js').ComparisonProgress & {
+        requestId: string;
+      }
+    ) => void
+  ): () => void;
   dataHubScheduleState(): Promise<{
     schedules: import('@flexcrew/core/types/datahubSchedule.js').DataHubSchedule[];
     alerts: import('@flexcrew/core/types/datahubSchedule.js').DataHubScheduleAlert[];

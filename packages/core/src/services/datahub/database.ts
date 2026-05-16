@@ -1,5 +1,6 @@
+import { initializeComparisonSchema } from './comparison/schema.js';
 import { createRequire } from 'node:module';
-import { loadBetterSqlite3 } from '../session/sqliteLoader.js';
+import { loadBetterSqlite3, resolveBetterSqlite3 } from '../session/sqliteLoader.js';
 
 /** Minimal synchronous SQL port shared by both supported SQLite runtimes. */
 export interface DataHubDatabase {
@@ -13,12 +14,35 @@ export interface DataHubDatabase {
   close(): void;
 }
 
-/** Open better-sqlite3, falling back to built-in SQLite only for addon/ABI errors. */
-export function openDataHubDatabase(dbPath: string): DataHubDatabase {
+/** Serialize the chosen SQLite runtime without passing a live connection across threads. */
+export type DataHubDatabaseRuntime = { builtin: true } | { builtin: false; modulePath: string };
+/** Use the exact same SQLite implementation in the host and workers; mixing native libraries can corrupt WAL locks. */
+export function dataHubDatabaseRuntime(): DataHubDatabaseRuntime {
   try {
     const Database = loadBetterSqlite3();
+    const probe = new Database(':memory:');
+    probe.close();
+    return { builtin: false, modulePath: resolveBetterSqlite3() };
+  } catch (error: any) {
+    if (!['ERR_DLOPEN_FAILED', 'MODULE_NOT_FOUND'].includes(error.code)) throw error;
+    return { builtin: true };
+  }
+}
+/** Open the selected SQLite runtime; automatic fallback is limited to addon availability/ABI failures. */
+export function openDataHubDatabase(
+  dbPath: string,
+  runtime?: DataHubDatabaseRuntime
+): DataHubDatabase {
+  try {
+    if (runtime?.builtin)
+      throw Object.assign(new Error('Use builtin SQLite'), { code: 'ERR_DLOPEN_FAILED' });
+    const Database =
+      runtime && !runtime.builtin
+        ? createRequire(import.meta.url)(runtime.modulePath)
+        : loadBetterSqlite3();
     return new Database(dbPath);
   } catch (nativeError: any) {
+    if (runtime && !runtime.builtin) throw nativeError;
     // pnpm can share a Node-built addon with Electron, whose ABI differs.
     // Node 22 / Electron 39 provide SQLite without an external native addon.
     if (!['ERR_DLOPEN_FAILED', 'MODULE_NOT_FOUND'].includes(nativeError.code)) throw nativeError;
@@ -52,6 +76,7 @@ export function openDataHubDatabase(dbPath: string): DataHubDatabase {
 
 /** Create the persistent DataHub tables without changing existing rows. */
 export function initializeDataHubSchema(database: DataHubDatabase): void {
+  database.exec('PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL;');
   // Initialize tables
   database.exec(`
         CREATE TABLE IF NOT EXISTS datahub_schedules (
@@ -123,4 +148,5 @@ export function initializeDataHubSchema(database: DataHubDatabase): void {
   const columns = database.prepare('PRAGMA table_info(datahub_runs)').all();
   if (!columns.some((column) => column.name === 'template_version'))
     database.exec('ALTER TABLE datahub_runs ADD COLUMN template_version INTEGER');
+  initializeComparisonSchema(database);
 }

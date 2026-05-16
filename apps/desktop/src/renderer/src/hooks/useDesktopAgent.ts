@@ -76,17 +76,21 @@ export function useDesktopAgent() {
     await refreshSessions();
   }, [refreshSessions]);
 
-  const newSession = useCallback(async (mode?: 'build' | 'chat' | 'cowork' | 'design') => {
+  const newSession = useCallback(async (mode?: import('@flexcrew/core/types/agent.js').AgentMode) => {
     setError(null);
     setPendingApproval(null);
     setPendingQA(null);
-    const s = await window.agentApi.newSession(mode);
-    setState(s);
-    setStreamText('');
-    setLiveMessages([]);
-    setProcessing(false);
-    setStatus('');
-    await refreshSessions();
+    try {
+      const s = await window.agentApi.newSession(mode);
+      setState(s);
+      setStreamText('');
+      setLiveMessages([]);
+      setProcessing(false);
+      setStatus('');
+      await refreshSessions();
+    } catch (error) {
+      setError(error instanceof Error ? error.message : 'Failed to create a new task');
+    }
   }, [refreshSessions]);
 
   const pickWorkspaceForTab = useCallback(async (tab: WorkspaceTab) => {
@@ -115,10 +119,10 @@ export function useDesktopAgent() {
 
   const sendMessage = useCallback(async (
     text: string,
-    activeTab?: 'chat' | 'cowork' | 'code' | 'design',
+    activeTab?: 'chat' | 'cowork' | 'code' | 'design' | 'datahub',
     attachments?: import('../../../shared/types.js').MessageAttachment[],
   ) => {
-    if (activeTab && activeTab !== 'chat') {
+    if (activeTab && activeTab !== 'chat' && activeTab !== 'datahub') {
       const next = await ensureWorkspaceForTab(state, activeTab);
       if (!next) return;
       setState(next);
@@ -150,7 +154,7 @@ export function useDesktopAgent() {
     }
   }, [refreshSessions]);
 
-  const setMode = useCallback(async (mode: 'build' | 'chat' | 'cowork' | 'design') => {
+  const setMode = useCallback(async (mode: 'build' | 'chat' | 'cowork' | 'design' | 'datahub') => {
     const s = await window.agentApi.setMode(mode);
     setState(s);
     setStreamText('');

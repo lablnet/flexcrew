@@ -1,8 +1,15 @@
-import { BaseMessage, HumanMessage, AIMessage, ToolMessage, SystemMessage } from '@langchain/core/messages';
+import {
+  BaseMessage,
+  HumanMessage,
+  AIMessage,
+  ToolMessage,
+  SystemMessage,
+} from '@langchain/core/messages';
 import { SerializedMessage } from '../../types/session.js';
 
+/** Store message content and structured tool-call metadata without provider-specific re-parsing. */
 export function serializeMessages(messages: BaseMessage[]): SerializedMessage[] {
-  return messages.map(m => ({
+  return messages.map((m) => ({
     type: m.getType(),
     content: m.content,
     name: (m as any).name,
@@ -12,8 +19,9 @@ export function serializeMessages(messages: BaseMessage[]): SerializedMessage[] 
   }));
 }
 
+/** Restore typed messages, passing structured calls at construction to preserve tool-result pairing. */
 export function deserializeMessages(items: SerializedMessage[]): BaseMessage[] {
-  return items.map(item => {
+  return items.map((item) => {
     const fields = {
       content: item.content as any,
       name: item.name,
@@ -24,11 +32,9 @@ export function deserializeMessages(items: SerializedMessage[]): BaseMessage[] {
       case 'human':
         return new HumanMessage(fields);
       case 'ai': {
-        const aiMsg = new AIMessage(fields);
-        if (item.tool_calls) {
-          aiMsg.tool_calls = item.tool_calls as any;
-        }
-        return aiMsg;
+        // Supply structured tool calls at construction; assigning them afterwards
+        // makes LangChain misidentify modern saved messages as legacy provider output.
+        return new AIMessage({ ...fields, tool_calls: item.tool_calls as any });
       }
       case 'tool':
         return new ToolMessage({ ...fields, tool_call_id: item.tool_call_id || '' });

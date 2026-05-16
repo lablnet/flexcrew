@@ -19,7 +19,7 @@ interface UseScheduleControllerOptions {
   runSchedule: (id: string) => Promise<unknown>;
   viewScheduleRun: (runId: string) => Promise<{ agentMode: string }>;
   sendMessage: (text: string, tab: 'cowork') => Promise<unknown>;
-  setMode: (mode: 'cowork') => Promise<unknown>;
+  setMode: (mode: import('@flexcrew/core/types/agent.js').AgentMode) => Promise<unknown>;
   pickCoworkFolder: () => Promise<unknown>;
   setPermissionMode: (mode: PermissionMode) => Promise<unknown>;
   setMainView: (view: MainView) => void;

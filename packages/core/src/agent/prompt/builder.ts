@@ -12,6 +12,9 @@ import { AgentRuntime } from '../../types/agent_runtime.js';
  * @returns System prompt
  */
 export function buildSystemPrompt(agent: AgentRuntime): string {
+  if (agent.role === 'datahub' || agent.agentMode === 'datahub') {
+    return agent.config.appendSystemPrompt || 'You are DataHub, a structured web data assistant.';
+  }
   // Get base system prompt
   const parts = [getSystemPrompt()];
   // Load skills

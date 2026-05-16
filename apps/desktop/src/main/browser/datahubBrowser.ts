@@ -1,0 +1,648 @@
+import { BrowserTabs, emptyBrowserState } from './browserTabs.js';
+import { resolveBrowserAddress } from '@flexcrew/core/services/datahub/browserLinks.js';
+import { BrowserTabActionSchema } from '@flexcrew/core/types/datahubBrowser.js';
+import { BrowserTemplateBuilder } from './browserTemplateBuilder.js';
+import {
+  BuilderActionSchema,
+  BuilderTemplateRequestSchema,
+} from '@flexcrew/core/types/datahubBuilder.js';
+import { queueBrowserOperation } from './browserQueue.js';
+import { assertExtractionRows } from '@flexcrew/core/services/datahub/templateValidation.js';
+import { BrowserHandoff } from './browserHandoff.js';
+import {
+  DataHubOperationError,
+  runFailureStatus,
+} from '@flexcrew/core/services/datahub/operationErrors.js';
+import { configureDataHubProxy, readDataHubProxyConfig } from './browserProxy.js';
+import { executeBrowserInput } from './browserInput.js';
+import { BrowserCommandSchema } from '@flexcrew/core/types/datahubBrowser.js';
+import { registerBrowserSessionEvents } from './datahubBrowserEvents.js';
+import { navigateToDocument } from './browserNavigation.js';
+import { BrowserWindow, WebContentsView } from 'electron';
+import { randomUUID, createHash } from 'node:crypto';
+import {
+  executeNativeTemplates,
+  validateBrowserUrl,
+} from '@flexcrew/core/services/datahub/nativeTemplateExecutor.js';
+import type {
+  BrowserBounds,
+  BrowserCommand,
+  BrowserControl,
+  DataHubBrowserBridge,
+  DataHubBrowserState,
+} from '@flexcrew/core/types/datahubBrowser.js';
+import type { StepWrightStep, TabTemplate } from '@flexcrew/core/types/datahub.js';
+import { runBrowserDom } from './datahubDocument.js';
+import { createBrowserPage } from './datahubPage.js';
+import { captureBrowserInput } from './datahubScreenshot.js';
+import type { BrowserSession } from './datahubBrowserSession.js';
+
+/** Owns browser lifetime; extraction never creates or closes a second browser. */
+export class DataHubBrowserService implements DataHubBrowserBridge {
+  private readonly tabs = new BrowserTabs();
+  private entries = new Map<string, BrowserSession>();
+  private active: string | null = null;
+  private closed = new Set<string>();
+  private window: BrowserWindow | null = null;
+  private bounds: BrowserBounds | null = null;
+
+  /** Attach browser views to one application window and dispose them when it closes. */
+  attachWindow(window: BrowserWindow): void {
+    this.window = window;
+    window.on('closed', () => {
+      this.dispose();
+      this.window = null;
+    });
+  }
+
+  /** Read a detached state snapshot, including current URL, history, and bounded recording steps. */
+  state(name: string): DataHubBrowserState {
+    const entry = this.entries.get(name);
+    if (!entry) return emptyBrowserState(name);
+    const wc = entry.view.webContents;
+    entry.state.url = wc.getURL() === 'about:blank' ? '' : wc.getURL();
+    entry.state.title = wc.getTitle();
+    entry.state.loading = wc.isLoading();
+    entry.state.canGoBack = wc.navigationHistory.canGoBack();
+    entry.state.canGoForward = wc.navigationHistory.canGoForward();
+    entry.state.recordedTemplates = entry.steps.length
+      ? [{ tab: 'main', initSteps: [...entry.steps], perPageSteps: [] }]
+      : [];
+    return {
+      ...entry.state,
+      protocolVersion: 2,
+      activeTabId: entry.tabId,
+      tabs: this.tabs.metadata(name),
+    };
+  }
+
+  /** Send the current chat browser state only to the trusted application window. */
+  private publish(name: string): void {
+    if (this.window && !this.window.isDestroyed())
+      this.window.webContents.send('datahub:browser-state', this.state(name));
+  }
+
+  /** Create a sandboxed, per-chat browser and register its lifecycle/manual-takeover events. */
+  private create(name: string): BrowserSession {
+    if (this.closed.has(name))
+      throw new Error('The browser was closed. Reopen a URL in the pane to enable agent control.');
+    if (!this.window || this.window.isDestroyed())
+      throw new Error('Desktop window is unavailable.');
+    const proxy = readDataHubProxyConfig();
+    // Retain a bounded number of isolated chat browser sessions.
+    if (this.entries.size >= 4 && !this.entries.has(name)) {
+      const oldest = [...this.entries.keys()].find((key) => key !== this.active);
+      if (oldest) this.close(oldest);
+    }
+    const view = new WebContentsView({
+      webPreferences: {
+        partition: `datahub-${createHash('sha256').update(name).digest('hex').slice(0, 24)}`,
+        nodeIntegration: false,
+        contextIsolation: true,
+        sandbox: true,
+        webSecurity: true,
+        navigateOnDragDrop: false,
+        safeDialogs: true,
+      },
+    });
+    const state = emptyBrowserState(name);
+    const entry: BrowserSession = {
+      tabId: randomUUID(),
+      view,
+      networkReady: configureDataHubProxy(view.webContents, proxy, (error) => {
+        entry.proxyError = error;
+        this.failure(name, error);
+      }),
+      state: { ...state, open: true },
+      steps: [],
+      epoch: 0,
+      interactionEpoch: 0,
+      queue: Promise.resolve(),
+      polling: false,
+      driving: false,
+      running: false,
+    };
+    // Surface setup failures without leaving an unhandled rejected promise before the first request.
+    void entry.networkReady.catch((error: unknown) => this.failure(name, error));
+    entry.handoff = new BrowserHandoff(entry, () => this.publish(name));
+    entry.builder = new BrowserTemplateBuilder(entry, () => this.publish(name));
+    this.entries.set(name, entry);
+    this.tabs.add(name, entry);
+    if (this.bounds && this.active === name) this.setBounds(name, this.bounds);
+    registerBrowserSessionEvents(entry, {
+      isActive: () => this.active === name && this.entries.get(name) === entry,
+      pick: (x, y) => entry.builder!.pick(x, y),
+      stopPicking: () => entry.builder!.stop(),
+      navigated: () => entry.builder!.navigated(),
+      pause: (reason) => {
+        if (this.entries.get(name) === entry) this.pause(name, reason);
+      },
+      load: (url) =>
+        this.entries.get(name) === entry
+          ? this.load(entry, url)
+          : Promise.reject(new Error('Select this tab before navigating.')),
+      failure: (error) => {
+        if (this.entries.get(name) === entry) this.failure(name, error);
+      },
+      drain: () => this.drain(entry),
+      publish: () => this.publish(name),
+      record: (step) => this.record(entry, step),
+    });
+    return entry;
+  }
+
+  /** Publish an operation error without presenting a deliberate pause as a network failure. */
+  private failure(name: string, error: unknown): void {
+    const entry = this.entries.get(name);
+    if (entry) {
+      entry.state.error =
+        entry.state.paused && !(error instanceof DataHubOperationError)
+          ? 'Browser control paused. Click Resume to continue; the page remains open.'
+          : error instanceof Error
+            ? error.message
+            : String(error);
+      this.publish(name);
+    }
+  }
+
+  /** Append a bounded recording step, coalescing consecutive edits to the same input. */
+  private record(entry: BrowserSession, step: Omit<StepWrightStep, 'id'>): void {
+    if (
+      !entry.state.recording ||
+      entry.state.handoff ||
+      entry.state.builder?.picking ||
+      entry.builderNavigation ||
+      entry.steps.length >= 200
+    )
+      return;
+    const previous = entry.steps.at(-1);
+    if (
+      step.action === 'input' &&
+      previous?.action === 'input' &&
+      previous.object === step.object
+    ) {
+      previous.value = step.value;
+      return;
+    }
+    entry.steps.push({ id: `recorded-${randomUUID()}`, ...step });
+  }
+
+  /** Consume trusted user interactions and pause automation before recording eligible actions. */
+  private async drain(entry: BrowserSession): Promise<void> {
+    if (!entry.view.webContents.getURL()) return;
+    const events = (await runBrowserDom(entry.view.webContents, 'drain')) as Array<
+      { manual?: boolean } & Partial<StepWrightStep>
+    >;
+    if (events.some((event) => event.manual) && this.entries.get(entry.state.sessionName) === entry)
+      this.pause(entry.state.sessionName);
+    for (const event of events) {
+      if (event.action === 'click' || event.action === 'input')
+        this.record(entry, {
+          action: event.action,
+          object_type: 'css',
+          object: event.object,
+          value: event.value,
+          wait: event.wait,
+        });
+    }
+    if (events.length) this.publish(entry.state.sessionName);
+  }
+
+  /** Attach/resize the active view and resume only pauses caused by hiding the pane. */
+  setBounds(name: string, bounds: BrowserBounds | null): DataHubBrowserState {
+    if (!bounds) {
+      if (this.active === name) this.hide();
+      return this.state(name);
+    }
+    // Renderer measurements can arrive after window teardown; they must not revive a session.
+    if (!this.window || this.window.isDestroyed()) return this.state(name);
+    if (this.active !== name) this.hide();
+    this.active = name;
+    this.bounds = bounds;
+    const entry = this.entries.get(name);
+    if (entry) {
+      const [width, height] = this.window.getContentSize();
+      const x = Math.max(0, Math.min(width, Math.round(bounds.x)));
+      const y = Math.max(0, Math.min(height, Math.round(bounds.y)));
+      entry.view.setBounds({
+        x,
+        y,
+        width: Math.max(0, Math.min(width - x, Math.round(bounds.width))),
+        height: Math.max(0, Math.min(height - y, Math.round(bounds.height))),
+      });
+      if (!this.window.contentView.children.includes(entry.view))
+        this.window.contentView.addChildView(entry.view);
+      entry.view.setVisible(true);
+      if (entry.state.paused && entry.state.pauseReason === 'hidden') {
+        entry.epoch++;
+        entry.state.paused = false;
+        entry.state.pauseReason = undefined;
+        entry.state.error = undefined;
+        this.publish(name);
+      }
+    }
+    return this.state(name);
+  }
+
+  /** Detach the visible view while retaining its page and any explicit manual pause. */
+  hide(): void {
+    if (!this.active) return;
+    const name = this.active;
+    const entry = this.entries.get(name);
+    if (entry) {
+      void entry.builder?.stop();
+      if (!entry.state.paused || entry.state.handoff) this.pause(name, 'hidden');
+      entry.view.setVisible(false);
+      this.window?.contentView.removeChildView(entry.view);
+    }
+    this.active = null;
+  }
+
+  /** Invalidate pending/running actions and stop navigation on manual takeover or interruption. */
+  pause(name: string, reason: DataHubBrowserState['pauseReason'] = 'manual'): void {
+    const entry = this.entries.get(name);
+    if (!entry) return;
+    // Human input is expected during a login handoff; retain the waiting workflow.
+    if (entry.state.handoff && reason === 'manual') return;
+    if (entry.running) entry.run?.cancel();
+    if (reason !== 'manual') void entry.builder?.stop();
+    entry.epoch++;
+    entry.capture = undefined;
+    if (reason !== 'hidden') entry.interactionEpoch++;
+    entry.state.paused = true;
+    entry.state.pauseReason = reason;
+    if (entry.state.execution?.status === 'running')
+      entry.state.execution = {
+        status: 'failed',
+        message:
+          'Extraction stopped because browser control was paused. Click Resume, then retry extraction.',
+      };
+    if (entry.running && !entry.view.webContents.isDestroyed()) entry.view.webContents.stop();
+    this.publish(name);
+  }
+
+  /** Dispose one native tab, including timers, pending operations, and its isolated-world selection. */
+  private destroyTab(name: string, entry: BrowserSession): void {
+    entry.run?.cancel();
+    entry.epoch++;
+    void entry.builder?.stop();
+    clearInterval(entry.timer);
+    if (this.window?.contentView.children.includes(entry.view))
+      this.window.contentView.removeChildView(entry.view);
+    this.tabs.remove(name, entry.tabId);
+    if (!entry.view.webContents.isDestroyed()) entry.view.webContents.close();
+  }
+
+  /** Close every retained tab in a chat and require explicit reopening before agent control. */
+  close(name: string): void {
+    if (!this.entries.has(name)) return;
+    this.pause(name, 'closed');
+    const entries = this.tabs.list(name);
+    this.entries.delete(name);
+    for (const entry of entries) this.destroyTab(name, entry);
+    this.closed.add(name);
+    this.publish(name);
+  }
+
+  /** Open, select, or close a native tab without transferring an in-flight operation to another page. */
+  async tabAction(name: string, input: unknown): Promise<DataHubBrowserState> {
+    if (this.active !== name) throw new Error('Show the DataHub browser before changing tabs.');
+    const action = BrowserTabActionSchema.parse(input);
+    const current = this.entries.get(name);
+    if (current?.running || current?.state.handoff)
+      throw new Error('Finish or cancel the current run or sign-in before changing tabs.');
+    const previousBounds = this.bounds;
+    if (action.action === 'new') {
+      if (this.tabs.list(name).length >= 6)
+        throw new Error('You can open up to 6 tabs per DataHub chat. Close a tab first.');
+      const url = action.url
+        ? resolveBrowserAddress(action.url, current?.view.webContents.getURL())
+        : undefined;
+      this.hide();
+      this.active = name;
+      this.closed.delete(name);
+      const entry = this.create(name);
+      if (previousBounds) this.setBounds(name, previousBounds);
+      await entry.networkReady;
+      if (this.entries.get(name) !== entry || this.active !== name)
+        throw new Error('The browser tab changed while it was opening. Select it and try again.');
+      if (url) await this.open(name, url);
+      else await entry.view.webContents.loadURL('about:blank');
+    } else {
+      const target = this.tabs.get(name, action.tabId);
+      if (!target) throw new Error('This browser tab was already closed.');
+      if (action.action === 'select' && target === current) return this.state(name);
+      if (target === current || action.action === 'select') {
+        this.hide();
+        this.active = name;
+        const next =
+          action.action === 'select'
+            ? target
+            : this.tabs.list(name).find((entry) => entry !== target);
+        if (next) this.entries.set(name, next);
+        else {
+          this.entries.delete(name);
+          this.closed.add(name);
+        }
+        if (action.action === 'close') this.destroyTab(name, target);
+        if (previousBounds) this.setBounds(name, previousBounds);
+      } else this.destroyTab(name, target);
+    }
+    this.publish(name);
+    return this.state(name);
+  }
+
+  /** Release all browser views and polling timers owned by this service. */
+  dispose(): void {
+    for (const name of [...this.entries.keys()]) this.close(name);
+    this.active = null;
+  }
+
+  /** Navigate from the address bar after canceling queued automation and entering manual control. */
+  async open(name: string, url: string): Promise<DataHubBrowserState> {
+    url = resolveBrowserAddress(url, this.entries.get(name)?.view.webContents.getURL());
+    if (this.active !== name) throw new Error('Open the DataHub browser pane first.');
+    this.closed.delete(name);
+    const entry = this.entries.get(name) || this.create(name);
+    await entry.builder?.stop();
+    this.pause(name);
+    if (!entry.state.handoff) await entry.queue.catch(() => {});
+    await this.load(entry, url);
+    return this.state(name);
+  }
+
+  /** Apply an explicit browser UI action; Resume acknowledges user handoff to automation. */
+  async control(name: string, action: BrowserControl): Promise<DataHubBrowserState> {
+    if (action === 'close') {
+      this.close(name);
+      return this.state(name);
+    }
+    let entry = this.entries.get(name);
+    if (!entry && action === 'resume' && this.active === name) {
+      // An explicit user Run may reopen a closed/blank browser; navigation stays inside the supervised run.
+      this.closed.delete(name);
+      entry = this.create(name);
+    }
+    if (!entry) throw new Error('Open a page first.');
+    if (action === 'cancel-run') {
+      entry.run?.cancel();
+      this.publish(name);
+      return this.state(name);
+    }
+    if (action === 'resume' && entry.state.handoff) {
+      if (this.active !== name) throw new Error('Show the browser before continuing sign-in.');
+      await entry.handoff!.complete();
+      this.publish(name);
+      return this.state(name);
+    }
+    await entry.networkReady;
+    if (action === 'resume') {
+      await entry.builder?.stop();
+      await entry.queue.catch(() => {});
+      await this.drain(entry);
+      entry.epoch++;
+      entry.state.paused = false;
+      entry.state.pauseReason = undefined;
+      entry.state.error = undefined;
+      if (entry.view.webContents.getURL())
+        await runBrowserDom(entry.view.webContents, 'snapshot', { id: randomUUID() });
+    } else if (action === 'record') {
+      await this.drain(entry);
+      entry.steps = [];
+      entry.state.recording = true;
+      if (entry.state.url) this.record(entry, { action: 'navigate', value: entry.state.url });
+      await runBrowserDom(entry.view.webContents, 'record', { enabled: true });
+    } else if (action === 'stop-recording') {
+      await this.drain(entry);
+      entry.state.recording = false;
+      await runBrowserDom(entry.view.webContents, 'record', { enabled: false });
+    } else {
+      this.pause(name);
+      entry.view.webContents.stop();
+      await entry.queue.catch(() => {});
+      const wc = entry.view.webContents;
+      if (action === 'back' && wc.navigationHistory.canGoBack()) wc.navigationHistory.goBack();
+      if (action === 'forward' && wc.navigationHistory.canGoForward())
+        wc.navigationHistory.goForward();
+      if (action === 'reload') wc.reload();
+    }
+    this.publish(name);
+    return this.state(name);
+  }
+
+  /** Apply a human-authored builder operation only to the active visible browser. */
+  async builderAction(name: string, input: unknown) {
+    if (this.active !== name) throw new Error('Show the DataHub browser before selecting fields.');
+    const entry = this.entries.get(name);
+    if (!entry) throw new Error('Open a page before building a template.');
+    const parsed = BuilderActionSchema.safeParse(input);
+    if (!parsed.success)
+      throw new Error(
+        'This builder action is not supported. Restart the desktop app after updating, then try again.'
+      );
+    const action = parsed.data;
+    if (action.action === 'open-link' || action.action === 'return-source') {
+      if (entry.running || entry.state.handoff)
+        throw new Error('Finish the current workflow before opening a builder page.');
+      const target =
+        action.action === 'open-link' ? entry.builder!.linkTarget(action.fieldId) : undefined;
+      const url = target?.url ?? entry.state.builder?.sourceUrl;
+      if (!url) throw new Error('Select a source-page field first.');
+      await entry.builder!.stop();
+      // Inspecting the sample is editor activity, not source-page setup to replay for every record.
+      entry.builderNavigation = true;
+      try {
+        await this.control(name, 'resume');
+        await this.command(name, { action: 'navigate', url });
+        entry.builder!.editDetail(
+          target ? { ...target, url: entry.view.webContents.getURL() } : undefined
+        );
+        return this.state(name);
+      } finally {
+        entry.builderNavigation = false;
+      }
+    }
+    if (action.action === 'start') {
+      if (entry.running || entry.state.handoff)
+        throw new Error('Finish or cancel the current workflow before selecting fields.');
+      this.pause(name);
+    }
+    await entry.builder!.action(action);
+    return this.state(name);
+  }
+
+  /** Validate the requested draft and leave the browser ready for explicit preview/save execution. */
+  async builderTemplate(name: string, input: unknown) {
+    if (this.active !== name)
+      throw new Error('Show the DataHub browser before validating the draft.');
+    const entry = this.entries.get(name);
+    if (!entry || entry.running || entry.state.handoff)
+      throw new Error('Finish the current operation before validating a builder draft.');
+    const request = BuilderTemplateRequestSchema.parse(input);
+    const compiled = entry.builder!.compile(request);
+    await entry.builder!.stop();
+    await this.control(name, 'resume');
+    entry.builder!.editDetail();
+    return { ...compiled, name: request.name };
+  }
+
+  /** Navigate until DOM readiness and reinstall recording hooks without waiting for every resource. */
+  private async load(
+    entry: BrowserSession,
+    url: string,
+    check: () => void = () => {}
+  ): Promise<void> {
+    await entry.networkReady;
+    check();
+    entry.proxyError = undefined;
+    entry.state.error = undefined;
+    /** Reject proxy authentication error pages instead of treating their DOM as the destination. */
+    const guard = () => {
+      check();
+      if (entry.proxyError) throw entry.proxyError;
+    };
+    await navigateToDocument(entry.view.webContents, validateBrowserUrl(url), guard);
+    guard();
+    await runBrowserDom(entry.view.webContents, 'record', { enabled: entry.state.recording });
+    this.publish(entry.state.sessionName);
+  }
+
+  /** Serialize one chat operation and reject stale ownership, manual takeover, or aborted turns. */
+  private async enqueue<T>(
+    name: string,
+    signal: AbortSignal | undefined,
+    operation: (entry: BrowserSession, check: () => void) => Promise<T>
+  ): Promise<T> {
+    if (this.active !== name)
+      throw new Error('The DataHub browser must be visible before agent control.');
+    const entry = this.entries.get(name) || this.create(name);
+    return queueBrowserOperation(entry, signal, operation, {
+      isCurrent: () => this.entries.get(name) === entry,
+      isActive: () => this.active === name,
+      drain: () => this.drain(entry),
+      pause: (reason) => this.pause(name, reason),
+      publish: () => this.publish(name),
+      failure: (error) => this.failure(name, error),
+    });
+  }
+
+  /** Build the template-page port for the currently serialized browser operation. */
+  private page(entry: BrowserSession, check: () => void) {
+    return createBrowserPage(entry, check, {
+      drain: () => this.drain(entry),
+      handoff: () => entry.handoff!.inspect(),
+      load: (url, guard) => this.load(entry, url, guard),
+      record: (step) => this.record(entry, step),
+      publish: () => this.publish(entry.state.sessionName),
+    });
+  }
+
+  /** Execute one supported discovery action and return a fresh DOM snapshot or screenshot. */
+  async command(name: string, command: BrowserCommand, signal?: AbortSignal): Promise<unknown> {
+    command = BrowserCommandSchema.parse(command);
+    return this.enqueue(name, signal, async (entry, check) => {
+      if (command.action === 'screenshot') {
+        return captureBrowserInput(entry, check, this.page(entry, check).wait);
+      }
+      const page = this.page(entry, check);
+      if (entry.view.webContents.getURL() && command.action !== 'navigate')
+        await entry.handoff!.inspect();
+      const locator = command.ref
+        ? { ref: command.ref, snapshot_id: command.snapshot_id }
+        : { type: 'css', value: command.selector };
+      if (!command.action.startsWith('mouse_') && command.action !== 'snapshot')
+        entry.capture = undefined;
+      switch (command.action) {
+        case 'mouse_move':
+        case 'mouse_click':
+        case 'mouse_drag':
+        case 'mouse_scroll':
+        case 'press_key':
+        case 'type_text':
+          // Electron native mouse delivery requires its owning window and page to have focus.
+          this.window?.focus();
+          await page.wait(50);
+          await executeBrowserInput(entry, command, check, page.wait);
+          await entry.handoff!.inspect();
+          // Return fresh visual evidence automatically; a successful dispatch is not task success.
+          return {
+            kind: 'visual_result',
+            snapshot: await runBrowserDom(entry.view.webContents, 'snapshot', { id: randomUUID() }),
+            screenshot: await captureBrowserInput(entry, check, page.wait),
+          };
+        case 'navigate':
+          await page.navigate(command.url || '');
+          break;
+        case 'click':
+        case 'fill':
+          await page.interact(command.action, locator, command.value || '', 300);
+          break;
+        case 'scroll':
+          await page.scroll(command.pixels ?? 700);
+          break;
+        case 'wait':
+          await page.wait(command.milliseconds ?? 500);
+          break;
+        case 'back':
+          if (entry.view.webContents.navigationHistory.canGoBack())
+            entry.view.webContents.navigationHistory.goBack();
+          await page.wait(300);
+          break;
+      }
+
+      check();
+      return {
+        ...(await runBrowserDom(entry.view.webContents, 'snapshot', { id: randomUUID() })),
+        recorded_steps: [...entry.steps],
+      };
+    });
+  }
+
+  /** Replay declarative templates and publish progress, record previews, and a terminal outcome. */
+  async execute(
+    name: string,
+    templates: TabTemplate[],
+    signal?: AbortSignal
+  ): Promise<Array<Record<string, unknown>>> {
+    try {
+      return await this.enqueue(name, signal, async (entry, check) => {
+        entry.capture = undefined;
+        entry.state.preview = [];
+        entry.state.execution = {
+          ...entry.run!.timing(),
+          status: 'running',
+          message: 'Starting template…',
+          step: 0,
+          page: 1,
+          rowCount: 0,
+        };
+        this.publish(name);
+        const rows = await executeNativeTemplates(templates, this.page(entry, check));
+
+        check();
+        assertExtractionRows(rows);
+        entry.state.preview = rows.slice(0, 20);
+        entry.state.execution = {
+          ...entry.state.execution,
+          status: 'completed',
+          message: `Extracted ${rows.length} rows`,
+          rowCount: rows.length,
+        };
+        return rows;
+      });
+    } catch (error) {
+      const entry = this.entries.get(name);
+      if (entry) {
+        entry.state.execution = {
+          ...entry.state.execution,
+          status: runFailureStatus(error),
+          message: error instanceof Error ? error.message : String(error),
+        };
+        this.publish(name);
+      }
+      throw error;
+    }
+  }
+}
+
+export const dataHubBrowser = new DataHubBrowserService();

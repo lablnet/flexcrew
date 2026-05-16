@@ -3,8 +3,14 @@ import { join, dirname } from 'path';
 import { existsSync } from 'fs';
 import { fileURLToPath } from 'url';
 import { electronApp, optimizer, is } from '@electron-toolkit/utils';
+import { configureBrowserNetwork } from './browser/browserNetwork.js';
+import { dataHubBrowser } from './browser/datahubBrowser.js';
+import { trustApplicationContents } from './ipcSecurity.js';
+import { setDataHubBrowserBridge } from '@flexcrew/core/services/datahub/browserBridge.js';
 import { registerIpcHandlers } from './ipc.js';
 import { loadPersistedBackgroundTasks } from '@flexcrew/core/tools/task/taskManager.js';
+
+configureBrowserNetwork(app);
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 let tray: Tray | null = null;
@@ -52,6 +58,10 @@ function createWindow(logoPath: string): BrowserWindow {
       contextIsolation: true,
     },
   });
+
+  trustApplicationContents(mainWindow.webContents);
+  dataHubBrowser.attachWindow(mainWindow);
+  setDataHubBrowserBridge(dataHubBrowser);
 
   mainWindow.on('ready-to-show', () => {
     mainWindow.show();

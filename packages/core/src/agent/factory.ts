@@ -7,6 +7,7 @@ import { ChatAgent } from './ChatAgent.js';
 import { CodingAgent } from './CodingAgent.js';
 import { CoworkAgent } from './CoworkAgent.js';
 import { DesignAgent } from './DesignAgent.js';
+import { DatahubAgent } from './DatahubAgent.js';
 import { applyRolePolicy, inferRoleFromMode } from './roles.js';
 import { DEFAULT_AGENT_CONFIG } from './constants.js';
 import { AgentInstance } from '../types/agent_instance.js';
@@ -19,7 +20,7 @@ export type { AgentInstance } from '../types/agent_instance.js';
  * @param config Optional agent configuration
  * @param workspace Optional workspace override
  * @param extraTools Optional extra tools
- * @returns CodingAgent, CoworkAgent, or BaseAgent (specialists)
+ * @returns CodingAgent, CoworkAgent, DatahubAgent, or BaseAgent
  *
  * @since 0.1.0
  * @author Muhammad Umer Farooq<umer@lablnet.com>
@@ -36,6 +37,7 @@ export function createAgent(
   if (role === 'cowork') return new CoworkAgent(merged, workspace, extraTools);
   if (role === 'chat') return new ChatAgent(merged, workspace, extraTools);
   if (role === 'design') return new DesignAgent(merged, workspace, extraTools);
+  if (role === 'datahub') return new DatahubAgent(merged, workspace, extraTools);
   if (role === 'coding') return new CodingAgent(merged, workspace, extraTools);
   return new BaseAgent(merged, workspace, extraTools);
 }

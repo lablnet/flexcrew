@@ -1,3 +1,4 @@
+import { dataHubBrowser } from './browser/datahubBrowser.js';
 import { BrowserWindow, shell, clipboard, Notification } from 'electron';
 import { setDesktopBridge } from '@flexcrew/core/services/bridge/desktopBridge.js';
 import type { AgentInstance } from '@flexcrew/core/types/agent_instance.js';
@@ -85,6 +86,7 @@ import {
   isChatSessionName,
   isCodeSessionName,
   isDesignSessionName,
+  isDatahubSessionName,
   sessionModeForName,
 } from '@flexcrew/core/utils/sessionNames.js';
 import { DesignCanvasStore } from '@flexcrew/core/services/design/designCanvasStore.js';
@@ -125,6 +127,8 @@ let lastChatSessionName: string | null = null;
 let lastCoworkSessionName: string | null = null;
 /** Last design session — restored when opening Design canvas. */
 let lastDesignSessionName: string | null = null;
+/** Last datahub session — restored when opening DataHub. */
+let lastDatahubSessionName: string | null = null;
 let viewingScheduleRun: DesktopAgentState['viewingScheduleRun'] = null;
 const activeScheduleRuns = new Set<string>();
 /** runId → live session while a background schedule turn is in progress. */
@@ -231,6 +235,10 @@ function rememberLastSession(mode: AgentMode, name: string): void {
   }
   if (mode === 'design' && isDesignSessionName(name)) {
     lastDesignSessionName = name;
+    return;
+  }
+  if (mode === 'datahub' && isDatahubSessionName(name)) {
+    lastDatahubSessionName = name;
     return;
   }
   if (mode === 'chat' && isChatSessionName(name)) {
@@ -557,6 +565,7 @@ function pushState(): void {
 }
 
 async function shutdownBoot(): Promise<void> {
+  dataHubBrowser.hide();
   stopScheduleRunner();
   if (boot) {
     await boot.mcpHost.shutdown();
@@ -1333,6 +1342,22 @@ export async function setAgentMode(mode: AgentMode): Promise<DesktopAgentState> 
     });
   }
 
+  if (mode === 'datahub') {
+    const workspace = resolveWorkspaceRoot('build');
+    const session =
+      lastDatahubSessionName && isDatahubSessionName(lastDatahubSessionName)
+        ? lastDatahubSessionName
+        : config?.sessionName && isDatahubSessionName(config.sessionName)
+          ? config.sessionName
+          : defaultSessionName('datahub');
+
+    return initAgent(workspace, session, 'datahub', {
+      coworkProjectId: undefined,
+      appendSystemPrompt: ConfigManager.loadFromEnv(workspace).appendSystemPrompt,
+      connectedDirs: [],
+    });
+  }
+
   const workspace = resolveWorkspaceRoot('build');
   const session =
     lastCodeSessionName && isCodeSessionName(lastCodeSessionName)
@@ -1803,6 +1828,7 @@ export async function sendMessage(
 }
 
 export function interruptAgent(): void {
+  if (config?.sessionName) dataHubBrowser.pause(config.sessionName,'interrupted');
   abortRun();
   processing = false;
   emit('agent:processing', { processing: false });

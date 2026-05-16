@@ -1,0 +1,234 @@
+import { DataHubSidebar } from '../components/datahub/DataHubSidebar.js';
+import { DataHubCatalog } from '../components/datahub/DataHubCatalog.js';
+import {
+  DataHubDeleteDialog,
+  type DataHubDeleteTarget,
+} from '../components/datahub/DataHubDeleteDialog.js';
+import { useDataHubCatalog } from '../hooks/useDataHubCatalog.js';
+import { useDataHubWorkflow } from '../hooks/useDataHubWorkflow.js';
+import { templateRepairPrompt } from '../lib/datahubPrompts.js';
+import { useState, useRef } from 'react';
+import { Database } from 'lucide-react';
+import type { ChatMessage, SlashCommandInfo, MessageAttachment } from '../../../shared/types.js';
+import type { ContextUsage } from '@flexcrew/core/types/core.js';
+import type { AgentMode } from '@flexcrew/core/types/agent.js';
+import { ChatView } from '../components/chat/ChatView.js';
+import { DataHubInspector, type DataHubSelection } from '../components/datahub/DataHubInspector.js';
+import { type DataHubBrowserHandle } from '../components/datahub/DataHubBrowserPane.js';
+import { InputBar } from '../components/chat/InputBar.js';
+
+interface DataHubPageProps {
+  browserCovered?: boolean;
+  sessionName: string;
+  model: string;
+  agentMode: AgentMode;
+  contextUsage: ContextUsage;
+  messages: ChatMessage[];
+  streamText: string;
+  processing: boolean;
+  status: string;
+  error: string | null;
+  commands: SlashCommandInfo[];
+  onSend: (text: string, attachments?: MessageAttachment[]) => void;
+  onInterrupt: () => void;
+}
+
+/** Compose chat, workflow controls, and catalog/browser panels for one DataHub session. */
+export function DataHubPage({
+  browserCovered,
+  sessionName,
+  model,
+  agentMode,
+  contextUsage,
+  messages,
+  streamText,
+  processing,
+  status,
+  error,
+  commands,
+  onSend,
+  onInterrupt,
+}: DataHubPageProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const browserRef = useRef<DataHubBrowserHandle>(null);
+  const catalog = useDataHubCatalog(processing);
+  const workflow = useDataHubWorkflow({
+    sessionName,
+    processing,
+    browserRef,
+    onSend,
+    loadData: catalog.loadData,
+    setCatalogError: catalog.setCatalogError,
+  });
+  const [selection, setSelection] = useState<DataHubSelection | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<DataHubDeleteTarget | null>(null);
+
+  /** Route Stop to the active saved run or the agent turn, reporting rejected stale-session actions. */
+  const interrupt = () => {
+    if (workflow.running)
+      void window.agentApi
+        .dataHubBrowserControl(sessionName, 'cancel-run')
+        .catch((cause) => catalog.setCatalogError(String(cause)));
+    else onInterrupt();
+  };
+
+  /** Close deleted inspectors/results only after the confirmed deletion succeeds. */
+  const onDeleted = (target: DataHubDeleteTarget) => {
+    if (selection?.id === target.id) setSelection(null);
+    if (target.kind === 'dataset' && workflow.runResult?.datasetId === target.id)
+      workflow.setRunResult(null);
+    setDeleteTarget(null);
+    void catalog.loadData();
+  };
+
+  return (
+    <div ref={containerRef} className="flex h-full min-h-0 w-full relative">
+      {/* Left Chat Area (Specialized in StepWright & Data Extraction) */}
+      <div className="flex flex-1 min-w-0 flex-col bg-[#141416]">
+        {/* Header */}
+        <div className="shrink-0 flex items-center justify-between border-b border-white/[0.06] px-5 py-3.5 bg-[#0f0f10]">
+          <div className="flex items-center gap-3">
+            <div className="w-8 h-8 rounded-lg bg-emerald-500/10 flex items-center justify-center ring-1 ring-emerald-500/20 shadow-sm">
+              <Database className="h-4 w-4 text-emerald-400" />
+            </div>
+            <div>
+              <div className="flex items-center gap-2">
+                <h1 className="text-sm font-semibold text-white m-0">DataHub Studio</h1>
+                <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[9px] font-semibold text-emerald-400">
+                  StepWright Automation
+                </span>
+              </div>
+              <p className="text-[10px] text-[#8b8b9a] m-0">
+                Intelligent DOM pruning · Zero-token recurring execution · Excel & CSV exports
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2 text-xs text-[#8b8b9a]">
+            <span className="tabular-nums">{Math.round(contextUsage.percent)}% tokens</span>
+            <span className="text-[#3a3a40]">|</span>
+            <span className="truncate max-w-[150px]">{model}</span>
+          </div>
+        </div>
+
+        {/* Chat / Messages View */}
+        <ChatView
+          activeTab="datahub"
+          sessionName={sessionName}
+          agentMode={agentMode}
+          messages={messages}
+          streamText={streamText}
+          processing={processing || !!workflow.running}
+          status={workflow.running ? 'Running saved template…' : status}
+          error={error}
+          onSend={(text, attachments) => void workflow.sendWithBrowser(text, attachments)}
+          onInterrupt={interrupt}
+        />
+
+        {/* Input Bar */}
+        <InputBar
+          onSend={(text, attachments) => void workflow.sendWithBrowser(text, attachments)}
+          onInterrupt={interrupt}
+          processing={processing || !!workflow.running}
+          commands={commands}
+          activeTab="datahub"
+          sessionName={sessionName}
+          agentMode={agentMode}
+        />
+      </div>
+
+      <DataHubSidebar
+        containerRef={containerRef}
+        browserRef={browserRef}
+        sessionName={sessionName}
+        covered={!!browserCovered || !!selection || !!deleteTarget}
+        onCatalogChange={() => void catalog.loadData()}
+        catalog={
+          <DataHubCatalog
+            {...catalog}
+            reload={catalog.loadData}
+            processing={processing}
+            running={workflow.running}
+            browserCovered={browserCovered}
+            onSelect={setSelection}
+            onDelete={setDeleteTarget}
+            onExport={(id, format) => void catalog.handleExport(id, format)}
+            onRun={(template) => void workflow.handleRunTemplate(template)}
+          />
+        }
+        status={
+          <>
+            {catalog.exportPath && (
+              <p role="status" className="px-3 py-2 text-xs text-emerald-300">
+                Exported to {catalog.exportPath}
+              </p>
+            )}
+            {workflow.running && (
+              <p role="status" className="px-3 py-2 text-xs text-emerald-300">
+                Running template… progress appears in the browser below.
+              </p>
+            )}
+            {workflow.runResult && (
+              <div role="status" className="px-3 py-2 text-xs text-emerald-300">
+                {workflow.runResult.summary} ({(workflow.runResult.durationMs / 1000).toFixed(1)}s){' '}
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSelection({ kind: 'dataset', id: workflow.runResult!.datasetId })
+                  }
+                  className="ml-2 text-emerald-200 underline bg-transparent border-0 cursor-pointer"
+                >
+                  Open results
+                </button>
+              </div>
+            )}
+            {workflow.runError && (
+              <div role="alert" className="px-3 py-2 text-xs text-red-300">
+                {workflow.runError}
+                {workflow.failedTemplate && (
+                  <button
+                    type="button"
+                    disabled={processing || !!workflow.running}
+                    onClick={() => void workflow.handleRunTemplate(workflow.failedTemplate!)}
+                    className="ml-2 rounded bg-white/10 text-white px-2 py-1 border-0 cursor-pointer"
+                  >
+                    Retry run
+                  </button>
+                )}
+                {workflow.failedTemplate && (
+                  <button
+                    type="button"
+                    disabled={processing}
+                    onClick={() =>
+                      void workflow.sendWithBrowser(templateRepairPrompt(workflow.failedTemplate!))
+                    }
+                    className="ml-2 rounded bg-emerald-500/20 text-emerald-300 px-2 py-1 border-0 cursor-pointer"
+                  >
+                    Propose repair with agent
+                  </button>
+                )}
+              </div>
+            )}
+          </>
+        }
+      />
+      {deleteTarget && (
+        <DataHubDeleteDialog
+          target={deleteTarget}
+          sessionName={sessionName}
+          onClose={() => setDeleteTarget(null)}
+          onDeleted={onDeleted}
+        />
+      )}
+      {selection && (
+        <DataHubInspector
+          key={selection.kind + selection.id}
+          selection={selection}
+          sessionName={sessionName}
+          onCatalogChange={() => void catalog.loadData()}
+          onClose={() => setSelection(null)}
+        />
+      )}
+    </div>
+  );
+}

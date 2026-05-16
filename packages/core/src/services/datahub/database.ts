@@ -1,0 +1,117 @@
+import { createRequire } from 'node:module';
+import { loadBetterSqlite3 } from '../session/sqliteLoader.js';
+
+/** Minimal synchronous SQL port shared by both supported SQLite runtimes. */
+export interface DataHubDatabase {
+  exec(sql: string): unknown;
+  prepare(sql: string): {
+    get(...parameters: any[]): any;
+    all(...parameters: any[]): any[];
+    run(...parameters: any[]): unknown;
+  };
+  transaction<T, A extends unknown[]>(operation: (...args: A) => T): (...args: A) => T;
+  close(): void;
+}
+
+/** Open better-sqlite3, falling back to built-in SQLite only for addon/ABI errors. */
+export function openDataHubDatabase(dbPath: string): DataHubDatabase {
+  try {
+    const Database = loadBetterSqlite3();
+    return new Database(dbPath);
+  } catch (nativeError: any) {
+    // pnpm can share a Node-built addon with Electron, whose ABI differs.
+    // Node 22 / Electron 39 provide SQLite without an external native addon.
+    if (!['ERR_DLOPEN_FAILED', 'MODULE_NOT_FOUND'].includes(nativeError.code)) throw nativeError;
+    const { DatabaseSync } = createRequire(import.meta.url)(
+      'node:sqlite'
+    ) as typeof import('node:sqlite');
+    const sqlite = new DatabaseSync(dbPath);
+    let transactionId = 0;
+    return {
+      exec: (sql: string) => sqlite.exec(sql),
+      prepare: (sql: string) => sqlite.prepare(sql),
+      close: () => sqlite.close(),
+      transaction:
+        (operation: (...args: any[]) => any) =>
+        (...args: any[]) => {
+          const savepoint = `datahub_${++transactionId}`;
+          sqlite.exec(`SAVEPOINT ${savepoint}`);
+          try {
+            const result = operation(...args);
+            sqlite.exec(`RELEASE SAVEPOINT ${savepoint}`);
+            return result;
+          } catch (error) {
+            sqlite.exec(`ROLLBACK TO SAVEPOINT ${savepoint}`);
+            sqlite.exec(`RELEASE SAVEPOINT ${savepoint}`);
+            throw error;
+          }
+        },
+    };
+  }
+}
+
+/** Create the persistent DataHub tables without changing existing rows. */
+export function initializeDataHubSchema(database: DataHubDatabase): void {
+  // Initialize tables
+  database.exec(`
+        CREATE TABLE IF NOT EXISTS datahub_templates (
+          id TEXT PRIMARY KEY,
+          name TEXT NOT NULL,
+          description TEXT,
+          source_url TEXT NOT NULL,
+          templates_json TEXT NOT NULL,
+          schema_json TEXT NOT NULL,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS datahub_template_versions (
+          id TEXT PRIMARY KEY, template_id TEXT NOT NULL, version INTEGER NOT NULL,
+          snapshot_json TEXT NOT NULL, created_at TEXT NOT NULL, reason TEXT NOT NULL,
+          UNIQUE(template_id, version)
+        );
+        CREATE TABLE IF NOT EXISTS datahub_template_reviews (
+          id TEXT PRIMARY KEY, template_id TEXT NOT NULL, base_revision TEXT NOT NULL,
+          candidate_json TEXT NOT NULL, records_json TEXT NOT NULL, row_count INTEGER NOT NULL,
+          created_at TEXT NOT NULL, status TEXT NOT NULL, resolved_at TEXT
+        );
+        CREATE INDEX IF NOT EXISTS idx_datahub_template_reviews ON datahub_template_reviews(template_id);
+        CREATE TABLE IF NOT EXISTS datahub_datasets (
+          id TEXT PRIMARY KEY,
+          name TEXT NOT NULL,
+          description TEXT,
+          template_id TEXT,
+          source_url TEXT,
+          schema_json TEXT NOT NULL,
+          created_at TEXT NOT NULL,
+          updated_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS datahub_runs (
+          id TEXT PRIMARY KEY,
+          dataset_id TEXT NOT NULL,
+          template_id TEXT,
+          status TEXT NOT NULL,
+          row_count INTEGER DEFAULT 0,
+          duration_ms INTEGER,
+          summary TEXT,
+          error TEXT,
+          created_at TEXT NOT NULL,
+          completed_at TEXT
+        );
+
+        CREATE TABLE IF NOT EXISTS datahub_items (
+          id TEXT PRIMARY KEY,
+          dataset_id TEXT NOT NULL,
+          run_id TEXT NOT NULL,
+          data_json TEXT NOT NULL,
+          created_at TEXT NOT NULL
+        );
+
+        CREATE INDEX IF NOT EXISTS idx_datahub_items_dataset ON datahub_items(dataset_id);
+        CREATE INDEX IF NOT EXISTS idx_datahub_items_run ON datahub_items(run_id);
+      `);
+  const columns = database.prepare('PRAGMA table_info(datahub_runs)').all();
+  if (!columns.some((column) => column.name === 'template_version'))
+    database.exec('ALTER TABLE datahub_runs ADD COLUMN template_version INTEGER');
+}

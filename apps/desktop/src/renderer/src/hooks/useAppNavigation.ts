@@ -16,7 +16,7 @@ interface UseAppNavigationOptions {
   newSession: (mode?: AgentMode) => Promise<unknown>;
   sendMessage: (
     text: string,
-    tab?: 'chat' | 'cowork' | 'code' | 'design',
+    tab?: 'chat' | 'cowork' | 'code' | 'design' | 'datahub',
     attachments?: MessageAttachment[],
   ) => Promise<unknown>;
   setMode: (mode: AgentMode) => Promise<unknown>;
@@ -29,7 +29,6 @@ export function useAppNavigation({
   newSession,
   sendMessage,
   setMode,
-  clearViewingScheduleRun,
 }: UseAppNavigationOptions) {
   const [mainView, setMainView] = useState<MainView>('cowork');
   const [agentTab, setAgentTab] = useState<AgentTab>('cowork');
@@ -43,6 +42,7 @@ export function useAppNavigation({
   );
 
   const isDesignPage = mainView === 'design';
+  const isDatahubPage = mainView === 'datahub' && agentMode === 'datahub';
   const dedicatedPage = isDedicatedPage(mainView);
 
   useEffect(() => {
@@ -52,6 +52,10 @@ export function useAppNavigation({
 
     if (agentMode === 'design') {
       if (current !== 'design') setMainView('design');
+      return;
+    }
+    if (agentMode === 'datahub') {
+      if (current !== 'datahub') setMainView('datahub');
       return;
     }
     const expected: AgentTab =
@@ -75,6 +79,11 @@ export function useAppNavigation({
     void setMode('design');
   }, [setMode]);
 
+  const openDatahub = useCallback(() => {
+    setMainView('datahub');
+    void setMode('datahub');
+  }, [setMode]);
+
   const navigateToPage = useCallback((view: 'projects' | 'schedule') => {
     setMainView(view);
   }, []);
@@ -84,6 +93,8 @@ export function useAppNavigation({
       const mode = sessionModeForName(name);
       if (mode === 'design') {
         setMainView('design');
+      } else if (mode === 'datahub') {
+        setMainView('datahub');
       } else {
         const tab: AgentTab = mode === 'build' ? 'code' : (mode as AgentTab);
         setAgentTab(tab);
@@ -96,8 +107,11 @@ export function useAppNavigation({
 
   const createSession = useCallback(() => {
     if (mainView === 'design') {
-      void clearViewingScheduleRun();
       void newSession('design');
+      return;
+    }
+    if (mainView === 'datahub') {
+      void newSession('datahub');
       return;
     }
 
@@ -109,14 +123,17 @@ export function useAppNavigation({
       setAgentTab(tab);
     }
 
-    void clearViewingScheduleRun();
     void newSession(mode);
-  }, [mainView, agentTab, newSession, clearViewingScheduleRun]);
+  }, [mainView, agentTab, newSession]);
 
   const send = useCallback(
     (text: string, attachments?: MessageAttachment[]) => {
       if (mainView === 'design') {
         void sendMessage(text, 'design', attachments);
+        return;
+      }
+      if (mainView === 'datahub') {
+        void sendMessage(text, 'datahub', attachments);
         return;
       }
       const tab: AgentTab = isAgentTab(mainView) ? mainView : 'cowork';
@@ -134,12 +151,14 @@ export function useAppNavigation({
     agentTab,
     activeTab,
     isDesignPage,
+    isDatahubPage,
     dedicatedPage,
     sessionSidebarOpen,
     collapseSessionSidebar,
     expandSessionSidebar,
     changeTab,
     openDesign,
+    openDatahub,
     navigateToPage,
     selectSession,
     createSession,

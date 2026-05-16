@@ -1,5 +1,6 @@
+import { withDataHubBrowserContext } from '../../services/datahub/browserBridge.js';
 import { createReactAgent } from '@langchain/langgraph/prebuilt';
-import { getAllTools } from '../../tools/registry.js';
+import { DATAHUB_TOOLS, filterTools, getAllTools } from '../../tools/registry.js';
 import { EDIT_TOOLS } from '../constants.js';
 import { AgentRuntime } from '../../types/agent_runtime.js';
 import { currentGraphCheckpointId } from './config.js';
@@ -20,11 +21,7 @@ import { sanitizeMessageHistory } from '../../services/session/sanitizeMessageHi
  */
 export function createAgentGraph(agent: AgentRuntime, systemPrompt: string): any {
   // Get all tools
-  const tools = [
-    ...getAllTools(agent.config.allowedTools, agent.config.disallowedTools),
-    ...agent.extraTools,
-    ...agent.mcpTools,
-  ];
+  const tools = getAgentTools(agent);
 
   agent.context.setToolsTokenOverhead(
     estimateToolsTokenOverhead(tools, agent.config.model)
@@ -66,7 +63,9 @@ export function createAgentGraph(agent: AgentRuntime, systemPrompt: string): any
       }
 
       // Invoke tool with original args
-      const res = await (originalTool as any).invoke(args, config);
+      const res = await (agent.agentMode === 'datahub' || agent.role === 'datahub'
+        ? withDataHubBrowserContext(agent.sessionName, config?.signal, () => (originalTool as any).invoke(args, config))
+        : (originalTool as any).invoke(args, config));
       // Normalize tool result
       const resStr = normalizeToolResult(res);
 
@@ -112,4 +111,18 @@ export function createAgentGraph(agent: AgentRuntime, systemPrompt: string): any
     messageModifier: systemPrompt,
     checkpointer: agent.checkpointer,
   });
+}
+
+/** DataHub receives only built-in capabilities, including after extension reloads. */
+export function getAgentTools(agent: AgentRuntime) {
+  return agent.role === 'datahub' || agent.agentMode === 'datahub'
+    ? filterTools(
+        [...DATAHUB_TOOLS, ...getAllTools(['web_search', 'read_url', 'ask_multiple_choice'])],
+        agent.config.allowedTools, agent.config.disallowedTools
+      )
+    : [
+    ...getAllTools(agent.config.allowedTools, agent.config.disallowedTools),
+    ...agent.extraTools,
+    ...agent.mcpTools,
+  ];
 }

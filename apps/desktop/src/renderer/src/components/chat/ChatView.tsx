@@ -1,16 +1,17 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
-import { 
-  Briefcase, 
-  Hammer, 
-  Loader2, 
-  Plus, 
-  Folder, 
-  Hand, 
-  Zap, 
+import {
+  Briefcase,
+  Hammer,
+  Loader2,
+  Plus,
+  Folder,
+  Hand,
+  Zap,
   Flame,
   Sun,
   ChevronDown,
-  Check
+  Check,
+  Database,
 } from 'lucide-react';
 import type { AgentMode } from '@flexcrew/core/types/agent.js';
 import type { ChatMessage, MessageAttachment } from '../../../../shared/types.js';
@@ -26,8 +27,8 @@ import { cn } from '@lablnet/ui';
 import { CoworkFolderList } from '../cowork/CoworkFolderList.js';
 
 interface ChatViewProps {
-  agentMode: AgentMode;
-  activeTab: 'chat' | 'cowork' | 'code' | 'design';
+  agentMode?: AgentMode;
+  activeTab: 'chat' | 'cowork' | 'code' | 'design' | 'datahub';
   sessionName: string;
   coworkWorkspaceFolder?: string;
   coworkConnectedDirs?: string[];
@@ -38,6 +39,7 @@ interface ChatViewProps {
   status: string;
   error: string | null;
   onSend: (text: string, attachments?: MessageAttachment[]) => void;
+  onInterrupt?: () => void;
   onPickCoworkFolder?: () => void;
   onRemoveCoworkFolder?: (path: string) => void;
   onSetCoworkPrimaryFolder?: (path: string) => void;
@@ -46,9 +48,9 @@ interface ChatViewProps {
 
 const FlexCrewLogo = () => (
   <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" className="text-[#6366f1] shrink-0">
-    <path d="M12 2L2 7L12 12L22 7L12 2Z" fill="currentColor" fillOpacity="0.3" stroke="currentColor" strokeWidth="2" strokeLinejoin="round"/>
-    <path d="M2 17L12 22L22 17" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
-    <path d="M2 12L12 17L22 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"/>
+    <path d="M12 2L2 7L12 12L22 7L12 2Z" fill="currentColor" fillOpacity="0.3" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
+    <path d="M2 17L12 22L22 17" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+    <path d="M2 12L12 17L22 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
   </svg>
 );
 
@@ -79,10 +81,10 @@ export function ChatView({
   onCreateCoworkProject,
 }: ChatViewProps) {
   const bottomRef = useRef<HTMLDivElement>(null);
-  
+
   void agentMode;
   void codeWorkspaceFolder;
-  
+
   const [showProjectMenu, setShowProjectMenu] = useState(false);
   const [showAskMenu, setShowAskMenu] = useState(false);
   const [askMode, setAskMode] = useState<'ask' | 'act'>('ask');
@@ -144,7 +146,7 @@ export function ChatView({
           {activeTab === 'cowork' ? (
             /* Redesigned Cowork Startup Layout */
             <div className="w-full flex flex-col items-stretch">
-              
+
               <div className="flex flex-col items-center text-center mb-8">
                 <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-[#6366f1]/20 to-violet-600/20 ring-1 ring-white/[0.08]">
                   <FlexCrewLogo />
@@ -215,10 +217,10 @@ export function ChatView({
 
                 {/* Sub-toolbar inside box */}
                 <div className="flex items-center gap-2.5">
-                  
+
                   {/* Project Selector */}
                   <div className="relative">
-                    <button 
+                    <button
                       onClick={() => setShowProjectMenu(!showProjectMenu)}
                       className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.08] text-[11px] font-semibold text-[#8b8b9a] hover:text-white border border-white/[0.04] cursor-pointer transition"
                     >
@@ -268,7 +270,7 @@ export function ChatView({
 
                   {/* Ask Permission Selector */}
                   <div className="relative">
-                    <button 
+                    <button
                       onClick={() => setShowAskMenu(!showAskMenu)}
                       className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.08] text-[11px] font-semibold text-[#8b8b9a] hover:text-white border border-white/[0.04] cursor-pointer transition"
                     >
@@ -280,7 +282,7 @@ export function ChatView({
                     {/* Popover Ask Menu */}
                     {showAskMenu && (
                       <div className="absolute top-10 left-0 bg-[#25252d] border border-white/[0.08] rounded-xl shadow-xl p-1.5 w-64 z-30 flex flex-col">
-                        <button 
+                        <button
                           onClick={() => { setAskMode('ask'); setShowAskMenu(false); }}
                           className="flex items-start gap-2.5 text-left px-3 py-2.5 hover:bg-white/[0.04] rounded-lg transition bg-transparent border-0 cursor-pointer"
                         >
@@ -294,7 +296,7 @@ export function ChatView({
                           </div>
                         </button>
 
-                        <button 
+                        <button
                           onClick={() => { setAskMode('act'); setShowAskMenu(false); }}
                           className="flex items-start gap-2.5 text-left px-3 py-2.5 hover:bg-white/[0.04] rounded-lg transition bg-transparent border-0 cursor-pointer"
                         >
@@ -326,7 +328,7 @@ export function ChatView({
                   <span>Pick a task, any task</span>
                 </div>
                 <div className="grid grid-cols-2 gap-3">
-                  <button 
+                  <button
                     onClick={() => setInputText('Optimize my week')}
                     className="flex items-center gap-3 rounded-xl bg-white/[0.02] hover:bg-white/[0.04] ring-1 ring-white/[0.08] p-3 text-left cursor-pointer transition active:scale-[0.98]"
                   >
@@ -339,7 +341,7 @@ export function ChatView({
                     </div>
                   </button>
 
-                  <button 
+                  <button
                     onClick={() => setInputText('Organize my screenshots')}
                     className="flex items-center gap-3 rounded-xl bg-white/[0.02] hover:bg-white/[0.04] ring-1 ring-white/[0.08] p-3 text-left cursor-pointer transition active:scale-[0.98]"
                   >
@@ -365,6 +367,46 @@ export function ChatView({
               <p className="mt-2 text-xs text-[#8b8b9a] leading-relaxed">
                 Attach screenshots or reference images, then ask for a landing page, dashboard, mobile app, or any UI.
               </p>
+              {error && (
+                <div className="mt-4 w-full rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300 text-left">
+                  {error}
+                </div>
+              )}
+            </div>
+          ) : activeTab === 'datahub' ? (
+            <div className="flex flex-col items-center text-center px-4">
+              <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500/20 to-teal-600/20 ring-1 ring-white/[0.08]">
+                <Database className="h-7 w-7 text-emerald-400" />
+              </div>
+              <p className="mb-1 text-[10px] font-medium uppercase tracking-wider text-emerald-400">
+                DataHub Mode · StepWright
+              </p>
+              <h2 className="text-lg font-semibold text-white">
+                What data do you want to extract?
+              </h2>
+              <p className="mt-2 max-w-md text-sm text-[#8b8b9a]">
+                Give me a URL and describe what fields you need. I'll discover the site structure, build an authentic StepWright template, and extract structured datasets.
+              </p>
+
+              <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full max-w-lg text-left">
+                <button
+                  type="button"
+                  onClick={() => onSend('Extract companies with name, website, and description from https://lablnet.com')}
+                  className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3 hover:bg-white/[0.05] transition cursor-pointer text-xs"
+                >
+                  <p className="font-medium text-white mb-0.5">⚡ Web Extraction</p>
+                  <p className="text-[11px] text-[#8b8b9a] m-0">"Extract companies with name, url from..."</p>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onSend('List all saved datasets and their latest row counts')}
+                  className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3 hover:bg-white/[0.05] transition cursor-pointer text-xs"
+                >
+                  <p className="font-medium text-white mb-0.5">📊 List Datasets</p>
+                  <p className="text-[11px] text-[#8b8b9a] m-0">"List all saved datasets and runs"</p>
+                </button>
+              </div>
+
               {error && (
                 <div className="mt-4 w-full rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300 text-left">
                   {error}

@@ -15,5 +15,5 @@ export function resolveActiveTab(mainView: MainView, agentTab: AgentTab): Active
 }
 
 export function isDedicatedPage(mainView: MainView): boolean {
-  return mainView === 'projects' || mainView === 'schedule';
+  return mainView === 'projects' || mainView === 'schedule' || mainView === 'finance';
 }

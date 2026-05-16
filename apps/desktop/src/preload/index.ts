@@ -17,6 +17,12 @@ import type {
 export type { ApprovalChoice };
 
 const agentApi = {
+  listFinanceWorkspaces: () => ipcRenderer.invoke('finance:list'),
+  loadFinanceWorkspace: (id: string) => ipcRenderer.invoke('finance:load', id),
+  saveFinanceWorkspace: (input: import('@flexcrew/core/types/finance.js').FinanceWorkspaceInput) => ipcRenderer.invoke('finance:save', input),
+  pickFinanceImport: () => ipcRenderer.invoke('finance:pick-import'),
+  selectFinanceWorkspace: (id: string) => ipcRenderer.invoke('finance:select', id),
+  askFinance: (id: string, revision: number, question: string) => ipcRenderer.invoke('finance:ask', id, revision, question),
   getDataHubQualitySettings: (id: string) => ipcRenderer.invoke('datahub:quality-settings', id),
   saveDataHubQualitySettings: (
     name: string,
@@ -174,7 +180,7 @@ const agentApi = {
   },
   getState: (): Promise<DesktopAgentState | null> => ipcRenderer.invoke('agent:get-state'),
   listCommands: (): Promise<SlashCommandInfo[]> => ipcRenderer.invoke('agent:list-commands'),
-  setMode: (mode: 'build' | 'chat' | 'cowork' | 'design' | 'datahub'): Promise<DesktopAgentState> =>
+  setMode: (mode: import('@flexcrew/core/types/agent.js').AgentMode): Promise<DesktopAgentState> =>
     ipcRenderer.invoke('agent:set-mode', mode),
   listDatasets: (): Promise<import('@flexcrew/core/types/datahub.js').Dataset[]> =>
     ipcRenderer.invoke('datahub:list-datasets'),

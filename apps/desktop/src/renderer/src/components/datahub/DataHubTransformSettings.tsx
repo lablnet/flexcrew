@@ -79,7 +79,7 @@ export function DataHubTransformSettings({
 
   if (!settings || !transforms) {
     return (
-      <div className="p-4 text-xs text-[#9696a5]">
+      <div className="p-4 text-xs text-subtle-muted">
         {error ? <p className="text-red-300">{error}</p> : 'Loading cleaning rules…'}
       </div>
     );
@@ -172,7 +172,7 @@ export function DataHubTransformSettings({
       <div className="flex items-center justify-between border-b border-white/10 pb-3">
         <div>
           <h3 className="font-semibold text-white">Post-Extraction Normalization</h3>
-          <p className="text-[#9696a5] text-[11px] mt-0.5">
+          <p className="text-subtle-muted text-micro mt-0.5">
             Clean and normalize messy web text automatically before storage and quality checks.
           </p>
         </div>
@@ -195,14 +195,14 @@ export function DataHubTransformSettings({
         {transforms.rules.map((rule, ruleIdx) => (
           <div
             key={rule.field}
-            className="border border-white/10 rounded bg-[#202028] p-3 space-y-3"
+            className="border border-white/10 rounded bg-surface-panel p-3 space-y-3"
           >
             <div className="flex items-center justify-between">
               <span className="font-mono text-blue-300 font-semibold">{rule.field}</span>
               <button
                 type="button"
                 onClick={() => removeRule(rule.field)}
-                className="text-red-400 hover:text-red-300 text-[11px]"
+                className="text-red-400 hover:text-red-300 text-micro"
               >
                 Remove Field
               </button>
@@ -213,15 +213,15 @@ export function DataHubTransformSettings({
               {rule.transforms.map((op, opIdx) => (
                 <div
                   key={opIdx}
-                  className="flex items-center gap-2 bg-[#2a2a36] p-2 rounded text-[11px] flex-wrap"
+                  className="flex items-center gap-2 bg-surface-hover p-2 rounded text-micro flex-wrap"
                 >
-                  <span className="text-[#9696a5] font-mono text-[10px] w-4">{opIdx + 1}.</span>
+                  <span className="text-subtle-muted font-mono text-2xs w-4">{opIdx + 1}.</span>
                   <select
                     value={op.op}
                     onChange={(e) =>
                       updateOpInRule(ruleIdx, opIdx, { op: e.target.value as TransformOpType })
                     }
-                    className="bg-[#1b1b22] border border-white/10 rounded px-2 py-1 text-white"
+                    className="bg-surface-panel border border-white/10 rounded px-2 py-1 text-white"
                   >
                     <option value="strip_whitespace">Strip Whitespace</option>
                     <option value="parse_number">Parse Number</option>
@@ -234,7 +234,7 @@ export function DataHubTransformSettings({
 
                   {/* Op specific parameters */}
                   {op.op === 'parse_number' && (
-                    <label className="flex items-center gap-1.5 text-[#9696a5]">
+                    <label className="flex items-center gap-1.5 text-subtle-muted">
                       Decimal:
                       <select
                         value={op.decimalSeparator ?? '.'}
@@ -243,7 +243,7 @@ export function DataHubTransformSettings({
                             decimalSeparator: e.target.value as '.' | ',',
                           })
                         }
-                        className="bg-[#1b1b22] border border-white/10 rounded px-1.5 py-0.5 text-white"
+                        className="bg-surface-panel border border-white/10 rounded px-1.5 py-0.5 text-white"
                       >
                         <option value=".">Dot (.)</option>
                         <option value=",">Comma (,)</option>
@@ -260,9 +260,9 @@ export function DataHubTransformSettings({
                         onChange={(e) =>
                           updateOpInRule(ruleIdx, opIdx, { pattern: e.target.value })
                         }
-                        className="bg-[#1b1b22] border border-white/10 rounded px-2 py-1 text-white flex-1 min-w-[120px]"
+                        className="bg-surface-panel border border-white/10 rounded px-2 py-1 text-white flex-1 min-w-[120px]"
                       />
-                      <label className="flex items-center gap-1 text-[#9696a5]">
+                      <label className="flex items-center gap-1 text-subtle-muted">
                         Group:
                         <input
                           type="number"
@@ -274,7 +274,7 @@ export function DataHubTransformSettings({
                               group: parseInt(e.target.value, 10) || 0,
                             })
                           }
-                          className="w-12 bg-[#1b1b22] border border-white/10 rounded px-1.5 py-0.5 text-white"
+                          className="w-12 bg-surface-panel border border-white/10 rounded px-1.5 py-0.5 text-white"
                         />
                       </label>
                     </>
@@ -289,7 +289,7 @@ export function DataHubTransformSettings({
                         onChange={(e) =>
                           updateOpInRule(ruleIdx, opIdx, { pattern: e.target.value })
                         }
-                        className="bg-[#1b1b22] border border-white/10 rounded px-2 py-1 text-white flex-1 min-w-[80px]"
+                        className="bg-surface-panel border border-white/10 rounded px-2 py-1 text-white flex-1 min-w-[80px]"
                       />
                       <input
                         type="text"
@@ -298,9 +298,9 @@ export function DataHubTransformSettings({
                         onChange={(e) =>
                           updateOpInRule(ruleIdx, opIdx, { replacement: e.target.value })
                         }
-                        className="bg-[#1b1b22] border border-white/10 rounded px-2 py-1 text-white flex-1 min-w-[80px]"
+                        className="bg-surface-panel border border-white/10 rounded px-2 py-1 text-white flex-1 min-w-[80px]"
                       />
-                      <label className="flex items-center gap-1 text-[#9696a5]">
+                      <label className="flex items-center gap-1 text-subtle-muted">
                         <input
                           type="checkbox"
                           checked={op.isRegex ?? false}
@@ -321,14 +321,14 @@ export function DataHubTransformSettings({
                       onChange={(e) =>
                         updateOpInRule(ruleIdx, opIdx, { fallback: e.target.value })
                       }
-                      className="bg-[#1b1b22] border border-white/10 rounded px-2 py-1 text-white flex-1 min-w-[100px]"
+                      className="bg-surface-panel border border-white/10 rounded px-2 py-1 text-white flex-1 min-w-[100px]"
                     />
                   )}
 
                   <button
                     type="button"
                     onClick={() => removeOpFromRule(ruleIdx, opIdx)}
-                    className="ml-auto text-[#9696a5] hover:text-white"
+                    className="ml-auto text-subtle-muted hover:text-white"
                     title="Remove step"
                   >
                     ×
@@ -341,7 +341,7 @@ export function DataHubTransformSettings({
               <button
                 type="button"
                 onClick={() => addOpToRule(ruleIdx, 'strip_whitespace')}
-                className="text-[11px] text-blue-400 hover:text-blue-300"
+                className="text-micro text-blue-400 hover:text-blue-300"
               >
                 + Add Step
               </button>
@@ -362,7 +362,7 @@ export function DataHubTransformSettings({
                 e.target.value = '';
               }
             }}
-            className="bg-[#202028] border border-white/10 rounded px-3 py-1.5 text-white text-xs"
+            className="bg-surface-panel border border-white/10 rounded px-3 py-1.5 text-white text-xs"
           >
             <option value="" disabled>
               + Add Cleaning Rule for Field…
@@ -377,19 +377,19 @@ export function DataHubTransformSettings({
       )}
 
       {/* Interactive Live Playground */}
-      <div className="border border-white/10 rounded bg-[#1c1c24] p-3 space-y-2 mt-4">
+      <div className="border border-white/10 rounded bg-surface-panel p-3 space-y-2 mt-4">
         <h4 className="font-semibold text-white text-xs">Live Transformer Playground</h4>
-        <p className="text-[#9696a5] text-[11px]">
+        <p className="text-subtle-muted text-micro">
           Test your pipeline on sample values to ensure your expressions produce clean output.
         </p>
         <div className="grid grid-cols-2 gap-3 pt-1">
           <div>
-            <label className="block text-[11px] text-[#9696a5] mb-1">
+            <label className="block text-micro text-subtle-muted mb-1">
               Test with field:
               <select
                 value={testField}
                 onChange={(e) => setTestField(e.target.value)}
-                className="block mt-1 w-full bg-[#252530] border border-white/10 rounded p-1.5 text-white"
+                className="block mt-1 w-full bg-surface-hover border border-white/10 rounded p-1.5 text-white"
               >
                 {settings.fields.map((f) => (
                   <option key={f} value={f}>
@@ -398,21 +398,21 @@ export function DataHubTransformSettings({
                 ))}
               </select>
             </label>
-            <label className="block text-[11px] text-[#9696a5] mt-2">
+            <label className="block text-micro text-subtle-muted mt-2">
               Raw Sample Input:
               <input
                 type="text"
                 value={testInput}
                 onChange={(e) => setTestInput(e.target.value)}
-                className="block mt-1 w-full bg-[#252530] border border-white/10 rounded p-1.5 text-white"
+                className="block mt-1 w-full bg-surface-hover border border-white/10 rounded p-1.5 text-white"
               />
             </label>
           </div>
           <div>
-            <span className="block text-[11px] text-[#9696a5] mb-1">Normalized Output:</span>
-            <div className="mt-1 p-2.5 rounded bg-[#15151b] border border-white/10 font-mono text-emerald-300 min-h-[64px] flex items-center break-all">
+            <span className="block text-micro text-subtle-muted mb-1">Normalized Output:</span>
+            <div className="mt-1 p-2.5 rounded bg-surface-sidebar border border-white/10 font-mono text-emerald-300 min-h-[64px] flex items-center break-all">
               {liveOutput === null ? (
-                <span className="text-[#9696a5] italic">null</span>
+                <span className="text-subtle-muted italic">null</span>
               ) : (
                 JSON.stringify(liveOutput)
               )}

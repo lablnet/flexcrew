@@ -44,30 +44,30 @@ export function DataHubDatasetCard({
         >
           <Trash2 className="h-4 w-4" />
         </button>
-        <span className="text-[10px] text-[#8b8b9a] bg-white/[0.05] px-1.5 py-0.5 rounded">
+        <span className="text-2xs text-subtle bg-white/[0.05] px-1.5 py-0.5 rounded">
           {Object.keys(dataset.schema || {}).length} fields
         </span>
       </div>
-      <p className="text-[10px] text-[#a5a5b5] my-1">
+      <p className="text-2xs text-subtle-muted my-1">
         {dataset.latestRun
           ? `${dataset.latestRun.status} · ${dataset.latestRun.rowCount} rows`
           : 'No runs yet'}
       </p>
       {dataset.latestRun?.qualityReport && (
         <p
-          className={`text-[10px] my-1 ${dataset.latestRun.qualityReport.status === 'passed' ? 'text-emerald-300' : 'text-amber-300'}`}
+          className={`text-2xs my-1 ${dataset.latestRun.qualityReport.status === 'passed' ? 'text-emerald-300' : 'text-amber-300'}`}
         >
           Quality {dataset.latestRun.qualityReport.status} ·{' '}
           {dataset.latestRun.qualityReport.totalIssues} issues · Open records for details
         </p>
       )}
       {dataset.latestRun && dataset.latestRun.status !== 'completed' && (
-        <p className="text-[10px] text-[#a5a5b5]">
+        <p className="text-2xs text-subtle-muted">
           Exports use the latest successful run. Previous runs remain in record history.
         </p>
       )}
       {dataset.sourceUrl && (
-        <p className="text-[10px] text-[#8b8b9a] truncate mb-2 flex items-center gap-1">
+        <p className="text-2xs text-subtle truncate mb-2 flex items-center gap-1">
           <ExternalLink className="h-2.5 w-2.5 shrink-0" />
           {dataset.sourceUrl}
         </p>
@@ -76,7 +76,7 @@ export function DataHubDatasetCard({
         <button
           type="button"
           onClick={() => onSelect({ kind: 'dataset', id: dataset.id })}
-          className="rounded bg-indigo-500/20 text-indigo-300 text-[10px] px-2 py-1 border-0 cursor-pointer"
+          className="rounded bg-indigo-500/20 text-indigo-300 text-2xs px-2 py-1 border-0 cursor-pointer"
         >
           Open records
         </button>
@@ -84,7 +84,7 @@ export function DataHubDatasetCard({
           type="button"
           disabled={exporting === dataset.id}
           onClick={() => onExport(dataset.id, 'xlsx')}
-          className="flex items-center gap-1 rounded bg-white/[0.06] hover:bg-white/[0.1] text-[10px] font-medium text-indigo-300 px-2 py-1 transition border-0 cursor-pointer"
+          className="flex items-center gap-1 rounded bg-white/[0.06] hover:bg-white/[0.1] text-2xs font-medium text-indigo-300 px-2 py-1 transition border-0 cursor-pointer"
         >
           <FileSpreadsheet className="h-3 w-3" />
           Excel (XLSX)
@@ -93,7 +93,7 @@ export function DataHubDatasetCard({
           type="button"
           disabled={exporting === dataset.id}
           onClick={() => onExport(dataset.id, 'csv')}
-          className="rounded bg-white/[0.06] hover:bg-white/[0.1] text-[10px] font-medium text-[#d1d1d6] px-2 py-1 transition border-0 cursor-pointer"
+          className="rounded bg-white/[0.06] hover:bg-white/[0.1] text-2xs font-medium text-subtle-light px-2 py-1 transition border-0 cursor-pointer"
         >
           CSV
         </button>

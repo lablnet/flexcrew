@@ -65,7 +65,7 @@ function runStatusIcon(status: ScheduleRun['status']) {
     case 'error':
       return { icon: AlertCircle, className: 'text-red-400' };
     case 'running':
-      return { icon: Loader2, className: 'text-[#a5b4fc] animate-spin' };
+      return { icon: Loader2, className: 'text-brand-lighter animate-spin' };
     case 'skipped':
       return { icon: SkipForward, className: 'text-amber-400' };
     default:
@@ -150,7 +150,7 @@ export function ScheduleDetailPage({
   };
 
   return (
-    <div className="flex flex-1 flex-col min-h-0 bg-[#121214] text-white">
+    <div className="flex flex-1 flex-col min-h-0 bg-surface-sidebar text-white">
       <header className="shrink-0 border-b border-white/[0.06] px-8 py-6">
         <button
           type="button"
@@ -167,7 +167,7 @@ export function ScheduleDetailPage({
               <h1 className="text-xl font-semibold m-0 tracking-tight truncate">{schedule.name}</h1>
               <span
                 className={cn(
-                  'inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-medium',
+                  'inline-flex items-center rounded-full px-2.5 py-0.5 text-2xs font-medium',
                   schedule.enabled
                     ? 'bg-emerald-500/15 text-emerald-400'
                     : 'bg-white/[0.06] text-muted-foreground'
@@ -246,7 +246,7 @@ export function ScheduleDetailPage({
                       className={cn(
                         'w-full flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left border-0 transition',
                         isRunning &&
-                          'bg-[#6366f1]/10 border border-[#6366f1]/20 hover:bg-[#6366f1]/15 cursor-pointer',
+                          'bg-brand/10 border border-brand/20 hover:bg-brand/15 cursor-pointer',
                         clickable &&
                           !isRunning &&
                           'bg-transparent hover:bg-white/[0.04] cursor-pointer',
@@ -257,14 +257,14 @@ export function ScheduleDetailPage({
                         <Icon className={cn('h-4 w-4 shrink-0', meta.className)} />
                         <span>{formatHistoryTime(run.startedAt)}</span>
                         {isRunning && (
-                          <span className="text-[10px] text-[#a5b4fc] font-medium">View live</span>
+                          <span className="text-2xs text-brand-lighter font-medium">View live</span>
                         )}
                       </span>
                       {viewingRunId === run.id && (
                         <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground shrink-0" />
                       )}
                       {run.status === 'error' && run.error && (
-                        <span className="text-[10px] text-red-400 truncate max-w-[40%]">
+                        <span className="text-2xs text-red-400 truncate max-w-[40%]">
                           {run.error}
                         </span>
                       )}
@@ -281,7 +281,7 @@ export function ScheduleDetailPage({
             Instructions
           </h2>
           <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] px-4 py-3">
-            <p className="text-sm text-[#d1d1d6] m-0 whitespace-pre-wrap leading-relaxed">
+            <p className="text-sm text-subtle-light m-0 whitespace-pre-wrap leading-relaxed">
               {schedule.prompt}
             </p>
           </div>
@@ -291,7 +291,7 @@ export function ScheduleDetailPage({
           <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground m-0 mb-3">
             Folders
           </h2>
-          <div className="flex items-center gap-2 text-sm text-[#d1d1d6]">
+          <div className="flex items-center gap-2 text-sm text-subtle-light">
             <Folder className="h-4 w-4 text-muted-foreground shrink-0" />
             <span>{folderDisplay(schedule.workDir, project)}</span>
             {schedule.workDir && (
@@ -304,7 +304,7 @@ export function ScheduleDetailPage({
           <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground m-0 mb-3">
             Repeats
           </h2>
-          <div className="flex items-center gap-2 text-sm text-[#d1d1d6]">
+          <div className="flex items-center gap-2 text-sm text-subtle-light">
             <Clock className="h-4 w-4 text-muted-foreground shrink-0" />
             <span>{frequencyLabel(schedule.frequency)}</span>
             {schedule.frequency === 'custom' && schedule.cron && (
@@ -317,7 +317,7 @@ export function ScheduleDetailPage({
           <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground m-0 mb-3">
             Permissions
           </h2>
-          <div className="flex items-center gap-2 text-sm text-[#d1d1d6]">
+          <div className="flex items-center gap-2 text-sm text-subtle-light">
             {schedule.permissionMode === 'act' ? (
               <Flame className="h-4 w-4 text-amber-400 shrink-0" />
             ) : (
@@ -329,7 +329,7 @@ export function ScheduleDetailPage({
       </div>
 
       <Dialog open={editOpen} onOpenChange={setEditOpen}>
-        <DialogContent className="max-w-md bg-[#1c1c22] border-white/[0.08] text-white max-h-[85vh] overflow-y-auto">
+        <DialogContent className="max-w-md bg-surface-panel border-white/[0.08] text-white max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>Edit schedule</DialogTitle>
             <DialogDescription className="text-muted-foreground">
@@ -350,7 +350,7 @@ export function ScheduleDetailPage({
       </Dialog>
 
       <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
-        <DialogContent className="max-w-sm bg-[#1c1c22] border-white/[0.08] text-white">
+        <DialogContent className="max-w-sm bg-surface-panel border-white/[0.08] text-white">
           <DialogHeader>
             <DialogTitle>Delete schedule?</DialogTitle>
             <DialogDescription className="text-muted-foreground">

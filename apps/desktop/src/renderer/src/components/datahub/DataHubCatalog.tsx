@@ -53,7 +53,7 @@ export function DataHubCatalog({
             className={`px-2.5 py-1 text-xs font-medium rounded-lg transition cursor-pointer border-0 ${
               activeTab === 'datasets'
                 ? 'bg-indigo-500/20 text-indigo-400'
-                : 'text-[#8b8b9a] hover:text-white bg-transparent'
+                : 'text-subtle hover:text-white bg-transparent'
             }`}
           >
             Datasets ({datasets.length})
@@ -64,7 +64,7 @@ export function DataHubCatalog({
             className={`px-2.5 py-1 text-xs font-medium rounded-lg transition cursor-pointer border-0 ${
               activeTab === 'templates'
                 ? 'bg-indigo-500/20 text-indigo-400'
-                : 'text-[#8b8b9a] hover:text-white bg-transparent'
+                : 'text-subtle hover:text-white bg-transparent'
             }`}
           >
             Templates ({templates.length})
@@ -75,7 +75,7 @@ export function DataHubCatalog({
           type="button"
           onClick={() => void reload()}
           title="Refresh Catalog"
-          className="p-1 rounded-md text-[#8b8b9a] hover:text-white hover:bg-white/[0.05] transition cursor-pointer border-0 bg-transparent"
+          className="p-1 rounded-md text-subtle hover:text-white hover:bg-white/[0.05] transition cursor-pointer border-0 bg-transparent"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin text-indigo-400' : ''}`} />
         </button>
@@ -89,10 +89,10 @@ export function DataHubCatalog({
       <div className="flex-1 min-h-0 overflow-y-auto p-3 space-y-2">
         {activeTab === 'datasets' ? (
           datasets.length === 0 ? (
-            <div className="text-center py-10 px-4 text-xs text-[#8b8b9a]">
-              <Layers className="h-8 w-8 mx-auto mb-2 text-[#4a4a55] opacity-50" />
+            <div className="text-center py-10 px-4 text-xs text-subtle">
+              <Layers className="h-8 w-8 mx-auto mb-2 text-subtle-dim opacity-50" />
               <p className="font-medium text-white mb-1">No datasets yet</p>
-              <p className="text-[11px] leading-relaxed">
+              <p className="text-micro leading-relaxed">
                 Start an extraction prompt in chat to populate structured datasets.
               </p>
             </div>
@@ -110,10 +110,10 @@ export function DataHubCatalog({
             ))
           )
         ) : templates.length === 0 ? (
-          <div className="text-center py-10 px-4 text-xs text-[#8b8b9a]">
-            <Code className="h-8 w-8 mx-auto mb-2 text-[#4a4a55] opacity-50" />
+          <div className="text-center py-10 px-4 text-xs text-subtle">
+            <Code className="h-8 w-8 mx-auto mb-2 text-subtle-dim opacity-50" />
             <p className="font-medium text-white mb-1">No templates yet</p>
-            <p className="text-[11px] leading-relaxed">
+            <p className="text-micro leading-relaxed">
               Ask the agent to validate and save a template for reusable runs.
             </p>
           </div>

@@ -15,8 +15,8 @@ export function ScheduleRunBanner({
   onDismiss,
 }: ScheduleRunBannerProps) {
   return (
-    <div className="shrink-0 flex items-center justify-between gap-3 border-b border-[#6366f1]/20 bg-[#6366f1]/10 px-4 py-2">
-      <div className="flex items-center gap-2 min-w-0 text-xs text-[#c7d2fe]">
+    <div className="shrink-0 flex items-center justify-between gap-3 border-b border-brand/20 bg-brand/10 px-4 py-2">
+      <div className="flex items-center gap-2 min-w-0 text-xs text-brand-lightest">
         <Clock className="h-3.5 w-3.5 shrink-0" />
         <span className="truncate">
           {processing ? 'Live run' : 'Viewing run'} of{' '}

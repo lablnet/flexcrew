@@ -155,7 +155,7 @@ export function CreateScheduleForm({
             className={cn(
               'flex flex-1 items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-medium border-0 cursor-pointer transition',
               mode === 'manual'
-                ? 'bg-[#6366f1]/20 text-[#a5b4fc]'
+                ? 'bg-brand/20 text-brand-lighter'
                 : 'text-muted-foreground hover:text-white'
             )}
           >
@@ -168,7 +168,7 @@ export function CreateScheduleForm({
             className={cn(
               'flex flex-1 items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-medium border-0 cursor-pointer transition',
               mode === 'agent'
-                ? 'bg-[#6366f1]/20 text-[#a5b4fc]'
+                ? 'bg-brand/20 text-brand-lighter'
                 : 'text-muted-foreground hover:text-white'
             )}
           >
@@ -179,8 +179,8 @@ export function CreateScheduleForm({
 
       {mode === 'agent' && !isEditing ? (
         <div className="text-center py-8 space-y-3">
-          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#6366f1]/15 mx-auto">
-            <Bot className="h-6 w-6 text-[#818cf8]" />
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand/15 mx-auto">
+            <Bot className="h-6 w-6 text-brand-light" />
           </div>
           <p className="text-sm text-muted-foreground m-0 max-w-xs mx-auto">
             Describe the schedule in chat and the agent will set it up for you.
@@ -201,7 +201,7 @@ export function CreateScheduleForm({
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="e.g. Weekly status report"
-              className="mt-1.5 w-full rounded-lg border border-white/[0.08] bg-white/[0.04] px-3 py-2.5 text-sm text-white placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-[#6366f1]/50"
+              className="mt-1.5 w-full rounded-lg border border-white/[0.08] bg-white/[0.04] px-3 py-2.5 text-sm text-white placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-brand/50"
             />
           </div>
           <div>
@@ -222,7 +222,7 @@ export function CreateScheduleForm({
               onChange={(e) => setInstruction(e.target.value)}
               placeholder="What should the agent do when this runs?"
               rows={3}
-              className="mt-1.5 w-full rounded-lg border border-white/[0.08] bg-white/[0.04] px-3 py-2.5 text-sm text-white placeholder:text-muted-foreground/50 resize-none focus:outline-none focus:ring-1 focus:ring-[#6366f1]/50"
+              className="mt-1.5 w-full rounded-lg border border-white/[0.08] bg-white/[0.04] px-3 py-2.5 text-sm text-white placeholder:text-muted-foreground/50 resize-none focus:outline-none focus:ring-1 focus:ring-brand/50"
             />
           </div>
 
@@ -273,11 +273,11 @@ export function CreateScheduleForm({
                 onPickFolder();
                 setWorkDir(coworkWorkspaceFolder ?? projectRoot);
               }}
-              className="mt-2 text-xs text-[#818cf8] hover:underline bg-transparent border-0 cursor-pointer p-0"
+              className="mt-2 text-xs text-brand-light hover:underline bg-transparent border-0 cursor-pointer p-0"
             >
               Choose different folder
             </button>
-            <p className="text-[10px] text-muted-foreground mt-1 m-0 truncate">{workDir}</p>
+            <p className="text-2xs text-muted-foreground mt-1 m-0 truncate">{workDir}</p>
           </div>
 
           <div>
@@ -341,7 +341,7 @@ export function CreateScheduleForm({
               type="checkbox"
               checked={enabled}
               onChange={(e) => setEnabled(e.target.checked)}
-              className="rounded border-white/[0.2] bg-white/[0.04] text-[#6366f1] focus:ring-[#6366f1]/50"
+              className="rounded border-white/[0.2] bg-white/[0.04] text-brand focus:ring-brand/50"
             />
             <span className="text-xs text-muted-foreground">
               Enabled — run on schedule when not manual

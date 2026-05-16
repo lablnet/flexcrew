@@ -58,7 +58,7 @@ export function AddAttachmentMenu({
         type="button"
         onClick={() => onOpenChange(!open)}
         className={cn(
-          'h-8 w-8 rounded-full bg-white/[0.03] hover:bg-white/[0.08] flex items-center justify-center border-0 text-[#8b8b9a] hover:text-white cursor-pointer transition',
+          'h-8 w-8 rounded-full bg-white/[0.03] hover:bg-white/[0.08] flex items-center justify-center border-0 text-subtle hover:text-white cursor-pointer transition',
           buttonClassName,
         )}
         title="Add attachment"
@@ -67,7 +67,7 @@ export function AddAttachmentMenu({
       </button>
 
       {open && (
-        <div className="absolute bottom-10 left-0 bg-[#25252d] border border-white/[0.08] rounded-xl shadow-xl p-1.5 w-56 z-30 flex flex-col">
+        <div className="absolute bottom-10 left-0 bg-surface-menu border border-white/[0.08] rounded-xl shadow-xl p-1.5 w-56 z-30 flex flex-col">
           <button
             type="button"
             onMouseDown={(e) => e.preventDefault()}
@@ -81,7 +81,7 @@ export function AddAttachmentMenu({
               <Paperclip className="h-3.5 w-3.5 text-muted-foreground" />
               <span>Add files or photos</span>
             </div>
-            <span className="text-[10px] text-muted-foreground opacity-60">⌘U</span>
+            <span className="text-2xs text-muted-foreground opacity-60">⌘U</span>
           </button>
 
           {showSetWorkspace && onSetWorkspace && (

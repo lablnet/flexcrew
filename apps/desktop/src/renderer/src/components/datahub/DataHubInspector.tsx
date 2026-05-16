@@ -65,14 +65,14 @@ export function DataHubInspector({
       role="dialog"
       aria-modal="true"
       aria-label={selection.kind === 'dataset' ? 'Dataset records' : 'Template JSON'}
-      className="absolute inset-0 z-30 flex flex-col bg-[#101014] text-white"
+      className="absolute inset-0 z-30 flex flex-col bg-surface-sidebar text-white"
     >
       <div className="flex items-center gap-3 p-4 border-b border-white/10 shrink-0">
         <div className="min-w-0 flex-1">
           <h2 className="text-sm font-semibold m-0 break-words">
             {data?.dataset.name || template?.name || 'Loading…'}
           </h2>
-          <p className="text-xs text-[#9696a5] break-all m-0 mt-1">{selection.id}</p>
+          <p className="text-xs text-subtle-muted break-all m-0 mt-1">{selection.id}</p>
         </div>
         <button
           type="button"
@@ -89,7 +89,7 @@ export function DataHubInspector({
         </p>
       )}
       {loading && (
-        <p role="status" className="px-4 text-xs text-[#9696a5]">
+        <p role="status" className="px-4 text-xs text-subtle-muted">
           Loading…
         </p>
       )}
@@ -98,21 +98,21 @@ export function DataHubInspector({
           <button
             aria-pressed={activePanel === 'history'}
             onClick={() => setActivePanel('history')}
-            className={activePanel === 'history' ? 'text-blue-300 font-semibold' : 'text-[#9696a5]'}
+            className={activePanel === 'history' ? 'text-blue-300 font-semibold' : 'text-subtle-muted'}
           >
             Template JSON / history
           </button>
           <button
             aria-pressed={activePanel === 'quality'}
             onClick={() => setActivePanel('quality')}
-            className={activePanel === 'quality' ? 'text-blue-300 font-semibold' : 'text-[#9696a5]'}
+            className={activePanel === 'quality' ? 'text-blue-300 font-semibold' : 'text-subtle-muted'}
           >
             Quality checks
           </button>
           <button
             aria-pressed={activePanel === 'cleaning'}
             onClick={() => setActivePanel('cleaning')}
-            className={activePanel === 'cleaning' ? 'text-blue-300 font-semibold' : 'text-[#9696a5]'}
+            className={activePanel === 'cleaning' ? 'text-blue-300 font-semibold' : 'text-subtle-muted'}
           >
             Field cleaning
           </button>
@@ -172,7 +172,7 @@ export function DataHubInspector({
                   setRunId(event.target.value);
                   setOffset(0);
                 }}
-                className="ml-2 bg-[#252530] text-white border border-white/10 rounded p-1 max-w-[380px]"
+                className="ml-2 bg-surface-hover text-white border border-white/10 rounded p-1 max-w-[380px]"
               >
                 {data.runs.map((run) => (
                   <option key={run.id} value={run.id}>
@@ -214,7 +214,7 @@ export function DataHubInspector({
                 }}
               />
             ) : (
-              <p className="text-sm text-[#9696a5]">
+              <p className="text-sm text-subtle-muted">
                 No rows in this run.{' '}
                 {selected?.status === 'failed'
                   ? 'See the error above.'

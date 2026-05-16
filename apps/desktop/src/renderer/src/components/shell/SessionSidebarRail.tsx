@@ -6,7 +6,7 @@ interface SessionSidebarRailProps {
 
 export function SessionSidebarRail({ onExpand }: SessionSidebarRailProps) {
   return (
-    <div className="shrink-0 flex flex-col h-full min-h-0 items-center w-10 border-r border-white/[0.06] bg-[#141416]">
+    <div className="shrink-0 flex flex-col h-full min-h-0 items-center w-10 border-r border-white/[0.06] bg-surface-sidebar">
       <div className="flex-1 min-h-0" />
       <button
         type="button"

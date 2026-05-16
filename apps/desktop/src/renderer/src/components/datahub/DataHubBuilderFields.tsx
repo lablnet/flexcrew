@@ -8,9 +8,9 @@ import type {
 } from '@flexcrew/core/types/datahubBuilder.js';
 
 export const builderButton =
-  'inline-flex items-center justify-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-[11px] text-[#d4d4df] hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer';
+  'inline-flex items-center justify-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-micro text-subtle-light hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer';
 export const builderInput =
-  'w-full min-w-0 rounded-lg border border-white/10 bg-[#202027] px-2.5 py-2 text-xs text-white outline-none focus:border-indigo-500/60';
+  'w-full min-w-0 rounded-lg border border-white/10 bg-surface-panel px-2.5 py-2 text-xs text-white outline-none focus:border-indigo-500/60';
 
 /** Label one inspected node with a typed value, keeping the form separate from the editor workflow. */
 export function DataHubBuilderSelection({
@@ -39,7 +39,7 @@ export function DataHubBuilderSelection({
           void action({ action: 'add', selectionId: selection.id, name: label, dataType: type });
       }}
     >
-      <p className="m-0 truncate text-[11px] text-indigo-200" title={selection.text}>
+      <p className="m-0 truncate text-micro text-indigo-200" title={selection.text}>
         Selected {selection.tag}:{' '}
         {selection.text || selection.href || selection.src || '(empty content)'}
       </p>
@@ -71,7 +71,7 @@ export function DataHubBuilderSelection({
         </button>
       </div>
       {selection.group && (
-        <p className="m-0 text-[10px] text-[#9bafa5]">
+        <p className="m-0 text-2xs text-subtle-muted">
           {selection.group.count} similar records detected
         </p>
       )}
@@ -114,7 +114,7 @@ export function DataHubBuilderFieldList({
               <strong className="min-w-0 flex-1 truncate font-medium text-white">
                 {field.name}
               </strong>
-              <span className="rounded bg-white/5 px-1.5 py-0.5 text-[9px] uppercase text-[#9696a6]">
+              <span className="rounded bg-white/5 px-1.5 py-0.5 text-3xs uppercase text-subtle-muted">
                 {field.dataType === 'href' ? 'URL' : field.dataType}
               </span>
               <button
@@ -123,13 +123,13 @@ export function DataHubBuilderFieldList({
                 title={`Remove field ${field.name}`}
                 disabled={locked}
                 onClick={() => void action({ action: 'remove', fieldId: field.id })}
-                className="rounded p-1 text-[#858595] hover:bg-red-400/10 hover:text-red-300 bg-transparent border-0 cursor-pointer disabled:opacity-40"
+                className="rounded p-1 text-subtle-muted hover:bg-red-400/10 hover:text-red-300 bg-transparent border-0 cursor-pointer disabled:opacity-40"
               >
                 <Trash2 size={12} />
               </button>
             </div>
             <div className="mt-1 flex items-center justify-between gap-2">
-              <span className="truncate text-[10px] text-[#858595]" title={field.sample}>
+              <span className="truncate text-2xs text-subtle-muted" title={field.sample}>
                 {field.sample || 'Empty sample'}
               </span>
               {field.dataType === 'href' && !field.parentId && (
@@ -138,7 +138,7 @@ export function DataHubBuilderFieldList({
                   disabled={locked || !!linkError}
                   title={destination || linkError}
                   onClick={() => void action({ action: 'open-link', fieldId: field.id })}
-                  className="inline-flex shrink-0 items-center gap-1 text-[10px] text-indigo-300 bg-transparent border-0 cursor-pointer hover:underline disabled:opacity-40"
+                  className="inline-flex shrink-0 items-center gap-1 text-2xs text-indigo-300 bg-transparent border-0 cursor-pointer hover:underline disabled:opacity-40"
                 >
                   <ArrowUpRight size={12} />
                   Open link & add fields
@@ -148,8 +148,8 @@ export function DataHubBuilderFieldList({
             {field.dataType === 'href' && (
               <p
                 className={
-                  'm-0 mt-1 truncate text-[9px] ' +
-                  (linkError ? 'text-amber-300' : 'text-[#858595]')
+                  'm-0 mt-1 truncate text-3xs ' +
+                  (linkError ? 'text-amber-300' : 'text-subtle-muted')
                 }
                 title={destination || linkError}
               >
@@ -157,7 +157,7 @@ export function DataHubBuilderFieldList({
               </p>
             )}
             {!!children.length && (
-              <p className="m-0 mt-2 inline-flex items-center gap-1 text-[10px] text-indigo-200/70">
+              <p className="m-0 mt-2 inline-flex items-center gap-1 text-2xs text-indigo-200/70">
                 <CornerDownRight size={11} />
                 {children.map((child) => child.name).join(' · ')}
               </p>

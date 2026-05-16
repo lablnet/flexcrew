@@ -89,7 +89,7 @@ export function ProjectPickerPanel({
         <h3 className="text-sm font-semibold m-0">
           {projects.length} project{projects.length !== 1 ? 's' : ''}
         </h3>
-        <p className="text-[11px] text-muted-foreground mt-1 m-0">
+        <p className="text-micro text-muted-foreground mt-1 m-0">
           Choose or create a Cowork project
         </p>
       </div>
@@ -100,10 +100,10 @@ export function ProjectPickerPanel({
           onClick={() => setShowScratch(true)}
           className="flex w-full items-center gap-3 rounded-xl bg-white/[0.03] hover:bg-white/[0.06] border border-white/[0.06] p-3 text-left cursor-pointer transition"
         >
-          <Sparkles className="h-4 w-4 text-[#a5b4fc] shrink-0" />
+          <Sparkles className="h-4 w-4 text-brand-lighter shrink-0" />
           <div>
             <p className="text-xs font-medium m-0">Start from scratch</p>
-            <p className="text-[10px] text-muted-foreground m-0 mt-0.5">
+            <p className="text-2xs text-muted-foreground m-0 mt-0.5">
               New folder with instructions and files
             </p>
           </div>
@@ -116,7 +116,7 @@ export function ProjectPickerPanel({
           <Folder className="h-4 w-4 text-amber-400 shrink-0" />
           <div>
             <p className="text-xs font-medium m-0">Use existing folder</p>
-            <p className="text-[10px] text-muted-foreground m-0 mt-0.5">
+            <p className="text-2xs text-muted-foreground m-0 mt-0.5">
               Point Cowork at a folder on disk
             </p>
           </div>
@@ -159,14 +159,14 @@ export function ProjectPickerPanel({
                 className={cn(
                   'flex w-full items-center gap-2 rounded-lg px-3 py-2.5 text-left transition border-0 cursor-pointer',
                   activeProjectId === p.id
-                    ? 'bg-[#6366f1]/15 text-white'
-                    : 'bg-transparent hover:bg-white/[0.04] text-[#d1d1d6]'
+                    ? 'bg-brand/15 text-white'
+                    : 'bg-transparent hover:bg-white/[0.04] text-subtle-light'
                 )}
               >
                 {p.pinned && <Pin className="h-3 w-3 text-amber-400 shrink-0" />}
                 <div className="min-w-0 flex-1">
                   <p className="text-xs font-medium truncate m-0">{p.name}</p>
-                  <p className="text-[10px] text-muted-foreground m-0 mt-0.5">
+                  <p className="text-2xs text-muted-foreground m-0 mt-0.5">
                     {formatDate(p.updatedAt || p.createdAt, { includeYear: false })}
                     {p.source ? ` · ${p.source}` : ''}
                   </p>
@@ -183,7 +183,7 @@ export function ProjectPickerPanel({
                 </button>
               </button>
               {menuId === p.id && (
-                <div className="absolute right-2 top-10 z-20 bg-[#25252d] border border-white/[0.08] rounded-lg shadow-xl p-1 flex flex-col min-w-[120px]">
+                <div className="absolute right-2 top-10 z-20 bg-surface-menu border border-white/[0.08] rounded-lg shadow-xl p-1 flex flex-col min-w-[120px]">
                   <button
                     type="button"
                     onClick={() => {

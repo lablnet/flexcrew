@@ -71,7 +71,7 @@ export function DataHubTemplateHistory({
               aria-label="Template version"
               value={version}
               onChange={(event) => setVersion(event.target.value)}
-              className="rounded bg-[#252530] text-white p-1 border border-white/10"
+              className="rounded bg-surface-hover text-white p-1 border border-white/10"
             >
               <option value="current">Current · v{history.versions[0]?.version ?? 1}</option>
               {history.versions.map((item) => (
@@ -83,12 +83,12 @@ export function DataHubTemplateHistory({
             </select>
           </label>
           <p className="text-xs break-all">{selected?.sourceUrl}</p>
-          <pre className="overflow-auto p-3 text-xs bg-[#181820] max-h-80">
+          <pre className="overflow-auto p-3 text-xs bg-surface-card max-h-80">
             {JSON.stringify(selected?.templates, null, 2)}
           </pre>
           <h3 className="text-sm">Repair review ({pending.length})</h3>
           {!pending.length && (
-            <p className="text-xs text-[#aaaaba]">
+            <p className="text-xs text-subtle-muted">
               No pending repairs. Saved versions remain available above.
             </p>
           )}
@@ -109,7 +109,7 @@ export function DataHubTemplateHistory({
               <div className="grid grid-cols-2 gap-2 text-xs">
                 <div>
                   <strong>Current definition</strong>
-                  <pre className="overflow-auto max-h-72 bg-[#181820] p-2">
+                  <pre className="overflow-auto max-h-72 bg-surface-card p-2">
                     {JSON.stringify(
                       { templates: history.current.templates, schema: history.current.schema },
                       null,
@@ -119,7 +119,7 @@ export function DataHubTemplateHistory({
                 </div>
                 <div>
                   <strong>Proposed definition</strong>
-                  <pre className="overflow-auto max-h-72 bg-[#181820] p-2">
+                  <pre className="overflow-auto max-h-72 bg-surface-card p-2">
                     {JSON.stringify(
                       { templates: review.candidate.templates, schema: review.candidate.schema },
                       null,

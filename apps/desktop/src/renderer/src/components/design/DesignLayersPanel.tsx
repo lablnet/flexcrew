@@ -33,8 +33,8 @@ interface DesignLayersPanelProps {
 
 function layerIcon(type: DesignElement['type']) {
   switch (type) {
-    case 'frame': return <Frame className="h-3 w-3 text-[#818cf8]" />;
-    case 'group': return <Group className="h-3 w-3 text-[#a78bfa]" />;
+    case 'frame': return <Frame className="h-3 w-3 text-brand-light" />;
+    case 'group': return <Group className="h-3 w-3 text-brand-muted" />;
     case 'text': return <Type className="h-3 w-3" />;
     case 'ellipse': return <Circle className="h-3 w-3" />;
     case 'image': return <Image className="h-3 w-3" />;
@@ -88,7 +88,7 @@ function LayerRow({
         <div
           className={cn(
             'group flex items-center gap-1 rounded-lg py-1 transition',
-            selected ? 'bg-[#6366f1]/20 ring-1 ring-[#6366f1]/40' : 'hover:bg-white/[0.04]',
+            selected ? 'bg-brand/20 ring-1 ring-brand/40' : 'hover:bg-white/[0.04]',
             hidden && 'opacity-50',
           )}
           style={{ paddingLeft: `${6 + depth * 12}px` }}
@@ -122,11 +122,11 @@ function LayerRow({
                   if (e.key === 'Escape') onCommitRename(el.id);
                 }}
                 onClick={(e) => e.stopPropagation()}
-                className="flex-1 min-w-0 bg-[#1c1c1f] border border-[#6366f1]/50 rounded px-1 py-0.5 text-[10px] text-white outline-none"
+                className="flex-1 min-w-0 bg-surface-input border border-brand/50 rounded px-1 py-0.5 text-2xs text-white outline-none"
               />
             ) : (
               <span
-                className="flex-1 truncate text-[10px] text-[#d1d1d6]"
+                className="flex-1 truncate text-2xs text-subtle-light"
                 onDoubleClick={(e) => { e.stopPropagation(); onStartRename(el); }}
               >
                 {layerLabel(el)}
@@ -231,7 +231,7 @@ export function DesignLayersPanel({
 
   if (collapsed) {
     return (
-      <div className="shrink-0 flex flex-col items-center py-3 px-1 border-r border-white/[0.06] bg-[#0f0f12] w-10">
+      <div className="shrink-0 flex flex-col items-center py-3 px-1 border-r border-white/[0.06] bg-surface-sidebar w-10">
         <button
           type="button"
           onClick={onToggleCollapse}
@@ -245,22 +245,22 @@ export function DesignLayersPanel({
   }
 
   return (
-    <div className="shrink-0 flex flex-col w-52 min-h-0 border-r border-white/[0.06] bg-[#0f0f12]">
+    <div className="shrink-0 flex flex-col w-52 min-h-0 border-r border-white/[0.06] bg-surface-sidebar">
       <div className="shrink-0 flex items-center justify-between px-3 py-2 border-b border-white/[0.06]">
         <button
           type="button"
           onClick={onToggleCollapse}
-          className="flex items-center gap-1.5 text-xs font-semibold text-white border-0 cursor-pointer bg-transparent p-0 hover:text-[#a5b4fc] transition"
+          className="flex items-center gap-1.5 text-xs font-semibold text-white border-0 cursor-pointer bg-transparent p-0 hover:text-brand-lighter transition"
         >
           <ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
           Layers
         </button>
-        <span className="text-[10px] text-muted-foreground tabular-nums">{layers.length}</span>
+        <span className="text-2xs text-muted-foreground tabular-nums">{layers.length}</span>
       </div>
 
       <div className="flex-1 overflow-y-auto min-h-0 py-1">
         {layers.length === 0 ? (
-          <p className="px-3 py-6 text-center text-[10px] text-muted-foreground/50">
+          <p className="px-3 py-6 text-center text-2xs text-muted-foreground/50">
             No layers yet
           </p>
         ) : (
@@ -287,7 +287,7 @@ export function DesignLayersPanel({
         )}
       </div>
 
-      <div className="shrink-0 px-3 py-2 border-t border-white/[0.06] text-[9px] text-muted-foreground/60 flex items-center gap-1">
+      <div className="shrink-0 px-3 py-2 border-t border-white/[0.06] text-3xs text-muted-foreground/60 flex items-center gap-1">
         <MousePointer2 className="h-3 w-3" />
         Double-click to rename
       </div>

@@ -152,11 +152,11 @@ export async function executeNativeTemplates(
         page: index + 1,
         rowCount: output.length,
       });
-      output.push(
-        ...(await steps(
-          template.perPageSteps.length ? template.perPageSteps : template.steps || []
-        ))
+      const pageRows = await steps(
+        template.perPageSteps.length ? template.perPageSteps : template.steps || []
       );
+      if (index > 0 && pageRows.length === 0) break;
+      output.push(...pageRows);
       page.progress?.(`Extracted ${output.length} rows so far`, { rowCount: output.length });
       if (output.length > 10000) throw new Error('Extraction exceeds 10000 rows.');
       if (index + 1 >= maxPages) break;

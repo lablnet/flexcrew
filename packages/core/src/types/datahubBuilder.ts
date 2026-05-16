@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { TabTemplate } from './datahub.js';
+import { type TabTemplate, PaginationConfigSchema } from './datahub.js';
 
 export interface BuilderRecordGroup {
   selector: string;
@@ -49,6 +49,7 @@ export const BuilderTemplateRequestSchema = z.object({
   name: z.string().trim().min(1).max(120),
   scope: z.enum(['single', 'repeated']),
   includeRecorded: z.boolean().default(false),
+  pagination: PaginationConfigSchema.optional(),
 });
 export type BuilderTemplateRequest = z.infer<typeof BuilderTemplateRequestSchema>;
 export interface BuilderPreview {

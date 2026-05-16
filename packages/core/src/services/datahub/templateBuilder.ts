@@ -1,5 +1,5 @@
 import type { BuilderField } from '../../types/datahubBuilder.js';
-import type { StepWrightStep, TabTemplate } from '../../types/datahub.js';
+import type { PaginationConfig, StepWrightStep, TabTemplate } from '../../types/datahub.js';
 import { validateBrowserUrl } from './nativeTemplateValidation.js';
 
 /** Turn human labels into bounded, unambiguous dataset column names. */
@@ -21,9 +21,19 @@ export function buildSelectedTemplate(
   sourceUrl: string,
   allFields: BuilderField[],
   scope: 'single' | 'repeated',
-  setup: StepWrightStep[] = []
+  setup: StepWrightStep[] = [],
+  pagination?: PaginationConfig
 ): TabTemplate[] {
   validateBrowserUrl(sourceUrl);
+  if (pagination) {
+    if (pagination.strategy === 'next' && !pagination.nextButton?.object?.trim())
+      throw new Error('Next-page pagination requires a button selector.');
+    if (
+      pagination.maxPages !== undefined &&
+      (!Number.isInteger(pagination.maxPages) || pagination.maxPages < 1 || pagination.maxPages > 100)
+    )
+      throw new Error('maxPages must be between 1 and 100.');
+  }
   const fields = allFields.filter((field) => !field.parentId);
   if (!fields.length || allFields.length > 30) throw new Error('Select between 1 and 30 fields.');
   const allNames = allFields.map((field) => builderFieldName(field.name));
@@ -100,7 +110,7 @@ export function buildSelectedTemplate(
       tab: 'selected-records',
       initSteps,
       perPageSteps,
-      pagination: { strategy: 'none', maxPages: 1 },
+      pagination: pagination ?? { strategy: 'none', maxPages: 1 },
     },
   ];
 }

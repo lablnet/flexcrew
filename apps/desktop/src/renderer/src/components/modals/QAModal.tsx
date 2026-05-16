@@ -76,7 +76,7 @@ export function QAModal({ qa, onSubmit, onCancel }: QAModalProps) {
                 className={`rounded-lg border px-4 py-3 text-left text-sm transition-colors ${
                   selected
                     ? 'border-indigo-500/50 bg-indigo-500/10 text-white'
-                    : 'border-white/10 bg-white/[0.03] text-[#c4c4d4] hover:border-white/20 hover:bg-white/[0.06]'
+                    : 'border-white/10 bg-white/[0.03] text-subtle-light hover:border-white/20 hover:bg-white/[0.06]'
                 }`}
               >
                 {opt}

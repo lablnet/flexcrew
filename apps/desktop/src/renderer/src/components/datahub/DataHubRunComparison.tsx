@@ -34,7 +34,7 @@ export function DataHubRunComparison({ data }: { data: DataHubDatasetView }) {
     set(value);
     setOffset(0);
   };
-  const selectClass = 'block mt-1 bg-[#252530] border border-white/10 rounded p-2 max-w-full';
+  const selectClass = 'block mt-1 bg-surface-hover border border-white/10 rounded p-2 max-w-full';
   const runOptions = runs.map((run) => (
     <option key={run.id} value={run.id}>
       {formatDateTime(run.createdAt, { showTimeZone: true })} · {run.rowCount} rows ·{' '}
@@ -107,7 +107,7 @@ export function DataHubRunComparison({ data }: { data: DataHubDatasetView }) {
           </select>
         </label>
       </div>
-      <p className="text-[#9696a5] mb-3">
+      <p className="text-subtle-muted mb-3">
         Choose a stable, unique ID or URL. Row ordering is ignored. Changing the identity value
         counts as a removal and an addition. Only completed runs can be compared.
       </p>
@@ -165,7 +165,7 @@ export function DataHubRunComparison({ data }: { data: DataHubDatasetView }) {
                 disabled={exporting || result.counts[kind] === 0}
                 onClick={() => handleExport('csv', kind)}
                 title={`Export current ${kind === 'updated' ? 'changed' : kind} records to CSV`}
-                className="rounded px-3 py-1.5 bg-white/10 hover:bg-white/20 border border-white/10 text-[#d4d4dc] disabled:opacity-30 transition"
+                className="rounded px-3 py-1.5 bg-white/10 hover:bg-white/20 border border-white/10 text-subtle-light disabled:opacity-30 transition"
               >
                 Export {kind === 'updated' ? 'Changed' : kind === 'added' ? 'Added' : 'Removed'} (.csv)
               </button>
@@ -207,7 +207,7 @@ export function DataHubRunComparison({ data }: { data: DataHubDatasetView }) {
                             className={
                               item.changedFields.includes(field)
                                 ? 'bg-amber-500/10'
-                                : 'text-[#9696a5]'
+                                : 'text-subtle-muted'
                             }
                           >
                             <th className="p-2 align-top">

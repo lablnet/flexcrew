@@ -174,12 +174,12 @@ export function InputBar({
   };
 
   return (
-    <div className="shrink-0 border-t border-white/[0.06] bg-[#12121a]/80 px-6 py-4 backdrop-blur-sm">
+    <div className="shrink-0 border-t border-white/[0.06] bg-surface-elevated/80 px-6 py-4 backdrop-blur-sm">
       <div
         className={cn(
-          'relative mx-auto flex max-w-3xl flex-col rounded-2xl border border-white/[0.08] bg-[#1a1a24] p-3.5',
+          'relative mx-auto flex max-w-3xl flex-col rounded-2xl border border-white/[0.08] bg-surface-elevated p-3.5',
           'shadow-xl shadow-black/20 ring-1 ring-white/[0.04]',
-          'transition-shadow focus-within:border-[#6366f1]/40 focus-within:ring-[#6366f1]/20'
+          'transition-shadow focus-within:border-brand/40 focus-within:ring-brand/20'
         )}
       >
         {showCommandMenu && (
@@ -204,7 +204,7 @@ export function InputBar({
           placeholder={PLACEHOLDER[activeTab]}
           rows={1}
           disabled={processing}
-          className="max-h-40 min-h-[24px] w-full resize-none bg-transparent text-sm leading-relaxed text-white placeholder:text-[#8b8b9a]/60 focus:outline-none disabled:opacity-50 mb-3"
+          className="max-h-40 min-h-[24px] w-full resize-none bg-transparent text-sm leading-relaxed text-white placeholder:text-subtle/60 focus:outline-none disabled:opacity-50 mb-3"
         />
 
         <div className="flex items-center justify-between">
@@ -223,7 +223,7 @@ export function InputBar({
                   type="button"
                   onClick={pickWorkspaceFolder}
                   disabled={pickingWorkspace}
-                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.04] text-[11px] font-semibold text-[#8b8b9a] hover:text-white cursor-pointer transition max-w-[160px] disabled:opacity-50"
+                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.04] text-micro font-semibold text-subtle hover:text-white cursor-pointer transition max-w-[160px] disabled:opacity-50"
                   title={coworkWorkspaceFolder ?? 'Select cowork workspace'}
                 >
                   <Folder className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
@@ -236,7 +236,7 @@ export function InputBar({
                   <button 
                     type="button"
                     onClick={() => setShowAskMenu(!showAskMenu)}
-                    className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.04] text-[11px] font-semibold text-[#8b8b9a] hover:text-white cursor-pointer transition"
+                    className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.04] text-micro font-semibold text-subtle hover:text-white cursor-pointer transition"
                   >
                     <Hand className="h-3.5 w-3.5 text-muted-foreground" />
                     <span>{askMode === 'ask' ? 'Ask' : 'Act'}</span>
@@ -244,7 +244,7 @@ export function InputBar({
                   </button>
 
                   {showAskMenu && (
-                    <div className="absolute bottom-10 left-0 bg-[#25252d] border border-white/[0.08] rounded-xl shadow-xl p-1.5 w-64 z-30 flex flex-col">
+                    <div className="absolute bottom-10 left-0 bg-surface-menu border border-white/[0.08] rounded-xl shadow-xl p-1.5 w-64 z-30 flex flex-col">
                       <button 
                         type="button"
                         onClick={() => { setAskMode('ask'); setShowAskMenu(false); }}
@@ -254,9 +254,9 @@ export function InputBar({
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center justify-between">
                             <span className="text-xs font-semibold text-white">Ask before acting</span>
-                            {askMode === 'ask' && <Check className="h-3.5 w-3.5 text-[#3b82f6]" />}
+                            {askMode === 'ask' && <Check className="h-3.5 w-3.5 text-blue-500" />}
                           </div>
-                          <p className="text-[10px] text-muted-foreground mt-0.5 m-0">Claude pauses so you can approve each action.</p>
+                          <p className="text-2xs text-muted-foreground mt-0.5 m-0">Claude pauses so you can approve each action.</p>
                         </div>
                       </button>
 
@@ -269,9 +269,9 @@ export function InputBar({
                         <div className="flex-1 min-w-0">
                           <div className="flex items-center justify-between">
                             <span className="text-xs font-semibold text-white">Act without asking</span>
-                            {askMode === 'act' && <Check className="h-3.5 w-3.5 text-[#3b82f6]" />}
+                            {askMode === 'act' && <Check className="h-3.5 w-3.5 text-blue-500" />}
                           </div>
-                          <p className="text-[10px] text-muted-foreground mt-0.5 m-0">Claude works without pausing for approval.</p>
+                          <p className="text-2xs text-muted-foreground mt-0.5 m-0">Claude works without pausing for approval.</p>
                         </div>
                       </button>
                     </div>
@@ -293,7 +293,7 @@ export function InputBar({
                   type="button"
                   onClick={pickWorkspaceFolder}
                   disabled={pickingWorkspace}
-                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.04] text-[11px] font-semibold text-[#8b8b9a] hover:text-white cursor-pointer transition max-w-[160px] disabled:opacity-50"
+                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.04] text-micro font-semibold text-subtle hover:text-white cursor-pointer transition max-w-[160px] disabled:opacity-50"
                   title={codeWorkspaceFolder ?? 'Select code workspace'}
                 >
                   <Folder className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
@@ -317,10 +317,10 @@ export function InputBar({
                   onClick={pickWorkspaceFolder}
                   disabled={pickingWorkspace}
                   className={cn(
-                    'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[11px] font-semibold cursor-pointer transition max-w-[160px] disabled:opacity-50',
+                    'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-micro font-semibold cursor-pointer transition max-w-[160px] disabled:opacity-50',
                     designWorkspaceFolder
-                      ? 'bg-white/[0.03] hover:bg-white/[0.08] border-white/[0.04] text-[#8b8b9a] hover:text-white'
-                      : 'bg-[#6366f1]/15 border-[#6366f1]/30 text-[#a5b4fc] hover:bg-[#6366f1]/25',
+                      ? 'bg-white/[0.03] hover:bg-white/[0.08] border-white/[0.04] text-subtle hover:text-white'
+                      : 'bg-brand/15 border-brand/30 text-brand-lighter hover:bg-brand/25',
                   )}
                   title={designWorkspaceFolder ?? 'Select design project folder'}
                 >
@@ -342,7 +342,7 @@ export function InputBar({
           <div className="flex items-center gap-2">
             <button 
               type="button"
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.08] text-[11px] font-semibold border-0 text-[#8b8b9a] hover:text-white cursor-pointer transition"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.08] text-micro font-semibold border-0 text-subtle hover:text-white cursor-pointer transition"
             >
               <span>Sonnet 4.6</span>
               <ChevronDown className="h-3 w-3" />
@@ -371,8 +371,8 @@ export function InputBar({
                 className={cn(
                   'flex h-8 w-8 shrink-0 items-center justify-center rounded-xl transition active:scale-95 border-0 cursor-pointer',
                   canSubmit
-                    ? 'bg-[#6366f1] text-white hover:bg-[#818cf8]'
-                    : 'bg-white/[0.06] text-[#8b8b9a]'
+                    ? 'bg-brand text-white hover:bg-brand-light'
+                    : 'bg-white/[0.06] text-subtle'
                 )}
                 title="Send"
               >
@@ -384,16 +384,16 @@ export function InputBar({
       </div>
 
       {activeTab === 'cowork' ? (
-        <p className="mx-auto mt-2.5 max-w-3xl text-center text-[10px] text-[#8b8b9a]/50 m-0">
-          <span className="font-mono text-[#8b8b9a]/70">+</span> for files & folders · Folder pill shows workspace
+        <p className="mx-auto mt-2.5 max-w-3xl text-center text-2xs text-subtle/50 m-0">
+          <span className="font-mono text-subtle/70">+</span> for files & folders · Folder pill shows workspace
         </p>
       ) : activeTab === 'code' ? (
-        <p className="mx-auto mt-2.5 max-w-3xl text-center text-[10px] text-[#8b8b9a]/50 m-0">
-          <span className="font-mono text-[#8b8b9a]/70">+</span> menu for files & workspace · Folder pill shows active project
+        <p className="mx-auto mt-2.5 max-w-3xl text-center text-2xs text-subtle/50 m-0">
+          <span className="font-mono text-subtle/70">+</span> menu for files & workspace · Folder pill shows active project
         </p>
       ) : (
-        <p className="mx-auto mt-2.5 max-w-3xl text-center text-[10px] text-[#8b8b9a]/50 m-0">
-          Type <span className="font-mono text-[#8b8b9a]/70">/</span> for commands · Paste or ⌘U to attach · Shift+Enter for new line
+        <p className="mx-auto mt-2.5 max-w-3xl text-center text-2xs text-subtle/50 m-0">
+          Type <span className="font-mono text-subtle/70">/</span> for commands · Paste or ⌘U to attach · Shift+Enter for new line
         </p>
       )}
     </div>

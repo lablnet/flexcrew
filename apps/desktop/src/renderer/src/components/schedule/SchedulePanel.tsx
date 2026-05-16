@@ -69,7 +69,7 @@ export function SchedulePanel({
     <div className="flex flex-col h-full min-h-0 text-white">
       <div className="p-4 border-b border-white/[0.06]">
         <h3 className="text-sm font-semibold m-0">Scheduled tasks</h3>
-        <p className="text-[11px] text-muted-foreground mt-1 m-0">{schedules.length} saved</p>
+        <p className="text-micro text-muted-foreground mt-1 m-0">{schedules.length} saved</p>
       </div>
 
       <div className="p-3 flex gap-1 border-b border-white/[0.06]">
@@ -78,7 +78,7 @@ export function SchedulePanel({
           onClick={() => setMode('agent')}
           className={cn(
             'flex flex-1 items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-medium border-0 cursor-pointer transition',
-            mode === 'agent' ? 'bg-[#6366f1]/20 text-[#a5b4fc]' : 'bg-white/[0.03] text-muted-foreground hover:text-white'
+            mode === 'agent' ? 'bg-brand/20 text-brand-lighter' : 'bg-white/[0.03] text-muted-foreground hover:text-white'
           )}
         >
           <Bot className="h-3.5 w-3.5" /> Create with Agent
@@ -88,7 +88,7 @@ export function SchedulePanel({
           onClick={() => setMode('manual')}
           className={cn(
             'flex flex-1 items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-medium border-0 cursor-pointer transition',
-            mode === 'manual' ? 'bg-[#6366f1]/20 text-[#a5b4fc]' : 'bg-white/[0.03] text-muted-foreground hover:text-white'
+            mode === 'manual' ? 'bg-brand/20 text-brand-lighter' : 'bg-white/[0.03] text-muted-foreground hover:text-white'
           )}
         >
           <PenLine className="h-3.5 w-3.5" /> Manually
@@ -98,7 +98,7 @@ export function SchedulePanel({
       <div className="flex-1 overflow-y-auto min-h-0 p-3 space-y-3">
         {mode === 'agent' ? (
           <div className="text-center py-8 space-y-3">
-            <Bot className="h-8 w-8 text-[#818cf8] mx-auto" />
+            <Bot className="h-8 w-8 text-brand-light mx-auto" />
             <p className="text-xs text-muted-foreground m-0">
               Describe the schedule in chat and the agent will set it up for you.
             </p>
@@ -129,7 +129,7 @@ export function SchedulePanel({
             />
 
             <div>
-              <label className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Frequency</label>
+              <label className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">Frequency</label>
               <select
                 value={frequency}
                 onChange={(e) => setFrequency(e.target.value as ScheduleFrequency)}
@@ -151,7 +151,7 @@ export function SchedulePanel({
             )}
 
             <div>
-              <label className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Work in project</label>
+              <label className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">Work in project</label>
               <select
                 value={selectedProjectId}
                 onChange={(e) => setSelectedProjectId(e.target.value)}
@@ -165,21 +165,21 @@ export function SchedulePanel({
               <button
                 type="button"
                 onClick={() => { onPickFolder(); setWorkDir(coworkWorkspaceFolder ?? projectRoot); }}
-                className="mt-1.5 text-[10px] text-[#818cf8] hover:underline bg-transparent border-0 cursor-pointer p-0"
+                className="mt-1.5 text-2xs text-brand-light hover:underline bg-transparent border-0 cursor-pointer p-0"
               >
                 Choose different folder
               </button>
-              <p className="text-[10px] text-muted-foreground mt-1 m-0 truncate">{workDir}</p>
+              <p className="text-2xs text-muted-foreground mt-1 m-0 truncate">{workDir}</p>
             </div>
 
             <div>
-              <label className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">Permissions</label>
+              <label className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground">Permissions</label>
               <div className="mt-1.5 flex gap-2">
                 <button
                   type="button"
                   onClick={() => onSetPermissionMode('ask')}
                   className={cn(
-                    'flex flex-1 items-center gap-1.5 rounded-lg px-2.5 py-2 text-[10px] border-0 cursor-pointer transition',
+                    'flex flex-1 items-center gap-1.5 rounded-lg px-2.5 py-2 text-2xs border-0 cursor-pointer transition',
                     permissionMode === 'ask' ? 'bg-white/[0.08] text-white' : 'bg-white/[0.03] text-muted-foreground'
                   )}
                 >
@@ -189,7 +189,7 @@ export function SchedulePanel({
                   type="button"
                   onClick={() => onSetPermissionMode('act')}
                   className={cn(
-                    'flex flex-1 items-center gap-1.5 rounded-lg px-2.5 py-2 text-[10px] border-0 cursor-pointer transition',
+                    'flex flex-1 items-center gap-1.5 rounded-lg px-2.5 py-2 text-2xs border-0 cursor-pointer transition',
                     permissionMode === 'act' ? 'bg-white/[0.08] text-white' : 'bg-white/[0.03] text-muted-foreground'
                   )}
                 >
@@ -206,13 +206,13 @@ export function SchedulePanel({
 
         {schedules.length > 0 && (
           <div className="pt-2 border-t border-white/[0.06] space-y-1">
-            <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground mb-2">Saved</p>
+            <p className="text-2xs font-semibold uppercase tracking-wider text-muted-foreground mb-2">Saved</p>
             {schedules.map((s) => (
               <div key={s.id} className="flex items-center gap-2 rounded-lg bg-white/[0.03] px-3 py-2">
                 <Clock className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
                 <div className="min-w-0 flex-1">
                   <p className="text-xs font-medium truncate m-0">{s.name}</p>
-                  <p className="text-[10px] text-muted-foreground m-0">{frequencyLabel(s.frequency)}</p>
+                  <p className="text-2xs text-muted-foreground m-0">{frequencyLabel(s.frequency)}</p>
                 </div>
                 <button
                   type="button"

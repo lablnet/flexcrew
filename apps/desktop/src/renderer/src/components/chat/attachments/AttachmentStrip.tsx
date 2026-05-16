@@ -23,7 +23,7 @@ export function AttachmentStrip({ attachments, onRemove, className }: Attachment
       {attachments.map((att) => (
         <div
           key={att.id}
-          className="group relative flex items-center gap-2 rounded-lg border border-white/[0.08] bg-white/[0.04] px-2 py-1.5 text-xs text-[#d1d1d6] max-w-[200px]"
+          className="group relative flex items-center gap-2 rounded-lg border border-white/[0.08] bg-white/[0.04] px-2 py-1.5 text-xs text-subtle-light max-w-[200px]"
         >
           {att.previewUrl && att.kind === 'image' ? (
             <img
@@ -32,20 +32,20 @@ export function AttachmentStrip({ attachments, onRemove, className }: Attachment
               className="h-8 w-8 rounded object-cover shrink-0"
             />
           ) : (
-            <div className="h-8 w-8 rounded bg-white/[0.06] flex items-center justify-center shrink-0 text-[#8b8b9a]">
+            <div className="h-8 w-8 rounded bg-white/[0.06] flex items-center justify-center shrink-0 text-subtle">
               <AttachmentIcon att={att} />
             </div>
           )}
           <div className="min-w-0 flex-1">
             <p className="truncate font-medium text-white m-0">{att.name}</p>
             {att.size ? (
-              <p className="text-[10px] text-muted-foreground m-0">{formatAttachmentSize(att.size)}</p>
+              <p className="text-2xs text-muted-foreground m-0">{formatAttachmentSize(att.size)}</p>
             ) : null}
           </div>
           <button
             type="button"
             onClick={() => onRemove(att.id)}
-            className="shrink-0 h-5 w-5 rounded-full flex items-center justify-center bg-white/[0.06] hover:bg-red-500/20 hover:text-red-400 border-0 cursor-pointer text-[#8b8b9a] transition"
+            className="shrink-0 h-5 w-5 rounded-full flex items-center justify-center bg-white/[0.06] hover:bg-red-500/20 hover:text-red-400 border-0 cursor-pointer text-subtle transition"
             title="Remove attachment"
           >
             <X className="h-3 w-3" />

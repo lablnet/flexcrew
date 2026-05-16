@@ -67,7 +67,7 @@ export function DesignPage({
 
   if (fullscreen) {
     return (
-      <div className="fixed inset-0 z-50 bg-[#0a0a0c]">
+      <div className="fixed inset-0 z-50 bg-surface-canvas">
         <DesignCanvas
           document={designDocument}
           processing={processing}
@@ -83,16 +83,16 @@ export function DesignPage({
   return (
     <div className="flex h-full min-h-0 w-full relative">
       {chatOpen ? (
-        <div className="flex w-[380px] shrink-0 flex-col min-h-0 border-r border-white/[0.06] bg-[#0f0f12]">
+        <div className="flex w-[380px] shrink-0 flex-col min-h-0 border-r border-white/[0.06] bg-surface-sidebar">
           <div className="shrink-0 flex items-center gap-2.5 px-4 py-3 border-b border-white/[0.06]">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-[#6366f1] to-[#8b5cf6] flex items-center justify-center shadow-lg shadow-indigo-500/20">
+            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-brand to-violet-500 flex items-center justify-center shadow-lg shadow-indigo-500/20">
               <Palette className="h-4 w-4 text-white" />
             </div>
             <div className="min-w-0 flex-1">
               <h2 className="text-sm font-semibold text-white m-0 truncate">Design</h2>
-              <p className="text-[10px] text-muted-foreground m-0 truncate">{model}</p>
+              <p className="text-2xs text-muted-foreground m-0 truncate">{model}</p>
             </div>
-            <div className="text-[10px] text-muted-foreground tabular-nums">
+            <div className="text-2xs text-muted-foreground tabular-nums">
               {Math.round(contextUsage.percent)}%
             </div>
             <button
@@ -131,7 +131,7 @@ export function DesignPage({
           />
         </div>
       ) : (
-        <div className="shrink-0 flex flex-col h-full min-h-0 items-center w-10 border-r border-white/[0.06] bg-[#0f0f12]">
+        <div className="shrink-0 flex flex-col h-full min-h-0 items-center w-10 border-r border-white/[0.06] bg-surface-sidebar">
           <div className="flex-1 min-h-0" />
           <button
             type="button"
@@ -139,7 +139,7 @@ export function DesignPage({
             title="Show design chat"
             className={cn(
               'shrink-0 mb-3 p-1.5 rounded-lg hover:bg-white/[0.06] border-0 cursor-pointer bg-transparent transition',
-              processing ? 'text-[#818cf8] animate-pulse' : 'text-muted-foreground hover:text-white',
+              processing ? 'text-brand-light animate-pulse' : 'text-muted-foreground hover:text-white',
             )}
           >
             <PanelLeftOpen className="h-4 w-4" />

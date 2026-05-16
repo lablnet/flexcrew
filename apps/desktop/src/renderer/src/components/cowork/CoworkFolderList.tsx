@@ -47,7 +47,7 @@ export function CoworkFolderList({
   if (all.length === 0) {
     return (
       <div className={compact ? 'px-1' : ''}>
-        <p className="text-[11px] text-muted-foreground m-0 mb-2">No folders added yet.</p>
+        <p className="text-micro text-muted-foreground m-0 mb-2">No folders added yet.</p>
         <button
           type="button"
           onClick={(e) => {
@@ -55,8 +55,8 @@ export function CoworkFolderList({
             onAddFolders();
           }}
           className={cn(
-            'w-full rounded-lg border border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.06] font-medium text-[#a5b4fc] cursor-pointer transition border-solid',
-            compact ? 'py-2 text-xs' : 'py-2 text-[11px]'
+            'w-full rounded-lg border border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.06] font-medium text-brand-lighter cursor-pointer transition border-solid',
+            compact ? 'py-2 text-xs' : 'py-2 text-micro'
           )}
         >
           Add folders
@@ -91,13 +91,13 @@ export function CoworkFolderList({
                     isOpen && 'rotate-90'
                   )}
                 />
-                <div className="flex h-6 w-6 items-center justify-center rounded bg-[#6366f1]/15 text-[#a5b4fc] shrink-0">
+                <div className="flex h-6 w-6 items-center justify-center rounded bg-brand/15 text-brand-lighter shrink-0">
                   <Folder className="h-3 w-3" />
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-xs font-medium m-0 text-white">{folderName(dir)}</p>
                   {!compact && (
-                    <p className="text-[10px] text-muted-foreground m-0 mt-0.5 truncate">
+                    <p className="text-2xs text-muted-foreground m-0 mt-0.5 truncate">
                       {isPrimary ? 'Primary workspace' : 'Connected folder'}
                     </p>
                   )}
@@ -110,7 +110,7 @@ export function CoworkFolderList({
                     e.stopPropagation();
                     onSetPrimaryFolder(dir);
                   }}
-                  className="shrink-0 p-1 rounded-md hover:bg-white/[0.08] text-muted-foreground hover:text-[#a5b4fc] bg-transparent border-0 cursor-pointer"
+                  className="shrink-0 p-1 rounded-md hover:bg-white/[0.08] text-muted-foreground hover:text-brand-lighter bg-transparent border-0 cursor-pointer"
                   title="Set as primary"
                 >
                   <Star className="h-3.5 w-3.5" />
@@ -139,13 +139,13 @@ export function CoworkFolderList({
           onAddFolders();
         }}
         className={cn(
-          'w-full rounded-lg border border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.06] font-medium text-[#a5b4fc] cursor-pointer transition border-solid',
-          compact ? 'py-2 text-xs mt-1' : 'py-2 text-[11px] mt-1'
+          'w-full rounded-lg border border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.06] font-medium text-brand-lighter cursor-pointer transition border-solid',
+          compact ? 'py-2 text-xs mt-1' : 'py-2 text-micro mt-1'
         )}
       >
         Add more folders
       </button>
-      <p className="text-[10px] text-muted-foreground m-0 px-0.5">
+      <p className="text-2xs text-muted-foreground m-0 px-0.5">
         Tip: hold ⌘ or Ctrl in the picker to select multiple at once.
       </p>
     </div>

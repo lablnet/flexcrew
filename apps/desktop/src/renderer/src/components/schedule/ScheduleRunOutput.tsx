@@ -15,7 +15,7 @@ function statusMeta(status?: ScheduledTask['lastRunStatus']) {
     case 'error':
       return { label: 'Failed', icon: AlertCircle, className: 'text-red-400' };
     case 'running':
-      return { label: 'Running', icon: Loader2, className: 'text-[#a5b4fc] animate-spin' };
+      return { label: 'Running', icon: Loader2, className: 'text-brand-lighter animate-spin' };
     case 'skipped':
       return { label: 'Skipped', icon: SkipForward, className: 'text-amber-400' };
     default:
@@ -28,7 +28,7 @@ export function ScheduleRunOutput({ schedule, compact = false }: ScheduleRunOutp
 
   if (!schedule.lastRunAt && compact) {
     return (
-      <p className="text-[10px] text-muted-foreground/70 m-0 mt-2 italic">
+      <p className="text-2xs text-muted-foreground/70 m-0 mt-2 italic">
         Not run yet — use Run to execute manually
       </p>
     );
@@ -49,7 +49,7 @@ export function ScheduleRunOutput({ schedule, compact = false }: ScheduleRunOutp
   if (compact) {
     return (
       <div className="mt-2 space-y-1">
-        <div className={cn('flex items-center gap-1.5 text-[10px] font-medium', meta.className)}>
+        <div className={cn('flex items-center gap-1.5 text-2xs font-medium', meta.className)}>
           <meta.icon className="h-3 w-3 shrink-0" />
           <span>{meta.label}</span>
           <span className="text-muted-foreground font-normal">
@@ -57,7 +57,7 @@ export function ScheduleRunOutput({ schedule, compact = false }: ScheduleRunOutp
           </span>
         </div>
         {schedule.lastRunSummary && schedule.lastRunStatus !== 'running' && (
-          <p className="text-[10px] text-muted-foreground m-0 line-clamp-2">
+          <p className="text-2xs text-muted-foreground m-0 line-clamp-2">
             {schedule.lastRunSummary}
           </p>
         )}
@@ -77,7 +77,7 @@ export function ScheduleRunOutput({ schedule, compact = false }: ScheduleRunOutp
           />
           <span>{meta.label}</span>
         </div>
-        <span className="text-[10px] text-muted-foreground shrink-0">
+        <span className="text-2xs text-muted-foreground shrink-0">
           {formatDateTime(schedule.lastRunAt, { includeYear: false, showTimeZone: true })}
           {schedule.lastRunDurationMs != null && schedule.lastRunStatus !== 'running' && (
             <> · {(schedule.lastRunDurationMs / 1000).toFixed(1)}s</>
@@ -86,7 +86,7 @@ export function ScheduleRunOutput({ schedule, compact = false }: ScheduleRunOutp
       </div>
       {schedule.lastRunSummary && (
         <div className="rounded-lg bg-black/20 border border-white/[0.04] px-3 py-2 max-h-40 overflow-y-auto">
-          <p className="text-xs text-[#d1d1d6] m-0 whitespace-pre-wrap break-words leading-relaxed">
+          <p className="text-xs text-subtle-light m-0 whitespace-pre-wrap break-words leading-relaxed">
             {schedule.lastRunSummary}
           </p>
         </div>

@@ -58,7 +58,7 @@ export function MessageBubble({ message, streaming }: MessageBubbleProps) {
     if (isActivity) {
       return (
         <p className="text-sm text-white/70">
-          <span className="font-medium text-[#a5b4fc]">◆ </span>
+          <span className="font-medium text-brand-lighter">◆ </span>
           {message.content}
         </p>
       );
@@ -72,7 +72,7 @@ export function MessageBubble({ message, streaming }: MessageBubbleProps) {
       className={cn(
         'flex gap-3 rounded-xl px-3 py-3',
         isUser
-          ? 'bg-[rgba(99,102,241,0.08)] ring-1 ring-[rgba(99,102,241,0.14)]'
+          ? 'bg-brand/10 ring-1 ring-brand/15'
           : 'bg-white/[0.02]',
         streaming && 'animate-pulse-subtle'
       )}
@@ -81,18 +81,18 @@ export function MessageBubble({ message, streaming }: MessageBubbleProps) {
         className={cn(
           'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
           isUser
-            ? 'bg-[#6366f1]/25 text-[#a5b4fc]'
+            ? 'bg-brand/25 text-brand-lighter'
             : isActivity
-              ? 'bg-white/[0.04] text-[#8b8b9a]'
+              ? 'bg-white/[0.04] text-subtle'
               : 'bg-white/[0.06] text-white/70'
         )}
       >
         <RoleIcon message={message} />
       </div>
       <div className="min-w-0 flex-1 pt-0.5">
-        <p className="mb-1 text-xs font-medium text-[#8b8b9a]">
+        <p className="mb-1 text-xs font-medium text-subtle">
           {roleLabel(message)}
-          {streaming && <span className="ml-2 text-[#818cf8]">typing…</span>}
+          {streaming && <span className="ml-2 text-brand-light">typing…</span>}
         </p>
         {body}
       </div>

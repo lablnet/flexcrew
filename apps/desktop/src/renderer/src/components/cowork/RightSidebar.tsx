@@ -49,7 +49,7 @@ export function RightSidebar({
           <>
             {coworkWorkspaceFolder ? folderName(coworkWorkspaceFolder) : 'Folders'}
             {connectedDirs.length > 0 && (
-              <span className="text-[10px] text-muted-foreground shrink-0 ml-1">
+              <span className="text-2xs text-muted-foreground shrink-0 ml-1">
                 +{connectedDirs.length}
               </span>
             )}
@@ -75,12 +75,12 @@ export function RightSidebar({
           header={
             activeProject ? (
               <div className="flex items-center gap-2.5 rounded-lg p-2.5 border bg-white/[0.03] border-white/[0.08] text-white mb-2">
-                <div className="flex h-7 w-7 items-center justify-center rounded bg-[#6366f1]/15 text-[#a5b4fc] shrink-0">
+                <div className="flex h-7 w-7 items-center justify-center rounded bg-brand/15 text-brand-lighter shrink-0">
                   <Folder className="h-3.5 w-3.5" />
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-xs font-medium m-0">{activeProject.name}</p>
-                  <p className="text-[10px] text-muted-foreground m-0 mt-0.5">Active project</p>
+                  <p className="text-2xs text-muted-foreground m-0 mt-0.5">Active project</p>
                 </div>
               </div>
             ) : undefined
@@ -101,7 +101,7 @@ export function RightSidebar({
         {scheduleOpen && (
           <div className="space-y-2">
             {schedules.length === 0 ? (
-              <p className="text-[11px] text-muted-foreground m-0">No scheduled tasks yet.</p>
+              <p className="text-micro text-muted-foreground m-0">No scheduled tasks yet.</p>
             ) : (
               schedules.slice(0, 4).map((s) => (
                 <button
@@ -113,7 +113,7 @@ export function RightSidebar({
                   <Clock className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
                   <div className="min-w-0 flex-1">
                     <p className="text-xs font-medium truncate m-0 text-white">{s.name}</p>
-                    <p className="text-[10px] text-muted-foreground m-0">{frequencyLabel(s.frequency)}</p>
+                    <p className="text-2xs text-muted-foreground m-0">{frequencyLabel(s.frequency)}</p>
                   </div>
                 </button>
               ))
@@ -121,7 +121,7 @@ export function RightSidebar({
             <button
               type="button"
               onClick={onOpenScheduleDialog}
-              className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.06] py-2 text-xs font-medium text-[#a5b4fc] cursor-pointer transition"
+              className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.06] py-2 text-xs font-medium text-brand-lighter cursor-pointer transition"
             >
               <Plus className="h-3.5 w-3.5" />
               New schedule

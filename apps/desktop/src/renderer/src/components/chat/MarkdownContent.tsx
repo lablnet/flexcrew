@@ -30,7 +30,7 @@ export function MarkdownContent({ content, className }: MarkdownContentProps) {
             </blockquote>
           ),
           a: ({ href, children }) => (
-            <a href={href} className="text-[#a5b4fc] underline hover:text-[#c7d2fe]" target="_blank" rel="noreferrer">
+            <a href={href} className="text-brand-lighter underline hover:text-brand-lightest" target="_blank" rel="noreferrer">
               {children}
             </a>
           ),
@@ -80,7 +80,7 @@ export function MarkdownContent({ content, className }: MarkdownContentProps) {
             }
 
             return (
-              <code className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[0.85em] text-[#c7d2fe]">
+              <code className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[0.85em] text-brand-lightest">
                 {children}
               </code>
             );

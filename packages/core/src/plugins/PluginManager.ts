@@ -1,5 +1,6 @@
 import * as fs from 'fs';
 import * as path from 'path';
+import { pathToFileURL } from 'url';
 import { Command } from '../commands/base.js';
 import { AgentPlugin } from './AgentPlugin.js';
 import { PluginSkillCommand } from './PluginSkillCommand.js';
@@ -223,7 +224,8 @@ export class PluginManager {
     ctx: PluginContext
   ): Promise<Pick<LoadedPlugin, 'manifest' | 'commands' | 'tools'> | null> {
     try {
-      const mod = await import(`file://${filePath}?reload=${this.reloadGeneration}`);
+      const fileUrl = pathToFileURL(path.resolve(filePath)).href;
+      const mod = await import(`${fileUrl}?reload=${this.reloadGeneration}`);
       const normalized = this.normalizeModule(mod, fallbackName, filePath, ctx);
       if (!normalized) return null;
       return {

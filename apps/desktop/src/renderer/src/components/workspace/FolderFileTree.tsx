@@ -60,7 +60,7 @@ export function FolderFileTree({ rootDir, compact = false }: FolderFileTreeProps
     if (files === undefined) {
       if (loading.has(relativePath)) {
         return (
-          <p className="text-[10px] text-muted-foreground m-0 py-1 pl-2">Loading…</p>
+          <p className="text-2xs text-muted-foreground m-0 py-1 pl-2">Loading…</p>
         );
       }
       return null;
@@ -68,7 +68,7 @@ export function FolderFileTree({ rootDir, compact = false }: FolderFileTreeProps
     if (files.length === 0) {
       return (
         <p
-          className="text-[10px] text-muted-foreground m-0 py-1"
+          className="text-2xs text-muted-foreground m-0 py-1"
           style={{ paddingLeft: `${depth * 12 + 8}px` }}
         >
           Empty folder
@@ -91,7 +91,7 @@ export function FolderFileTree({ rootDir, compact = false }: FolderFileTreeProps
             }}
             className={cn(
               'flex w-full items-center gap-1 rounded-md text-left border-0 cursor-pointer transition',
-              compact ? 'py-0.5 text-[10px]' : 'py-1 text-[11px]',
+              compact ? 'py-0.5 text-2xs' : 'py-1 text-micro',
               isDir
                 ? 'bg-transparent hover:bg-white/[0.06] text-white/90'
                 : 'bg-transparent hover:bg-white/[0.04] text-muted-foreground cursor-default'
@@ -110,7 +110,7 @@ export function FolderFileTree({ rootDir, compact = false }: FolderFileTreeProps
               <span className="w-3 shrink-0" />
             )}
             {isDir ? (
-              <Folder className="h-3 w-3 shrink-0 text-[#a5b4fc]" />
+              <Folder className="h-3 w-3 shrink-0 text-brand-lighter" />
             ) : (
               <File className="h-3 w-3 shrink-0 text-muted-foreground/70" />
             )}

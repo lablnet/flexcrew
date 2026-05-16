@@ -7,6 +7,11 @@ export default {
   },
   theme: {
     extend: {
+      fontSize: {
+        '2xs': ['10px', { lineHeight: '14px' }],
+        '3xs': ['9px', { lineHeight: '12px' }],
+        micro: ['11px', { lineHeight: '15px' }],
+      },
       colors: {
         border: 'hsl(var(--border))',
         input: 'hsl(var(--input))',
@@ -40,6 +45,31 @@ export default {
         card: {
           DEFAULT: 'hsl(var(--card))',
           foreground: 'hsl(var(--card-foreground))',
+        },
+        // Unified UI tokens for desktop panels, design canvas, and chrome
+        surface: {
+          canvas: '#0a0a0c',
+          sidebar: '#0f0f12',
+          card: '#181820',
+          elevated: '#1a1a24',
+          input: '#1c1c1f',
+          panel: '#1c1c22',
+          hover: '#252530',
+          menu: '#25252d',
+        },
+        brand: {
+          DEFAULT: '#6366f1',
+          hover: '#5558e3',
+          light: '#818cf8',
+          lighter: '#a5b4fc',
+          lightest: '#c7d2fe',
+          muted: '#a78bfa',
+        },
+        subtle: {
+          DEFAULT: '#8b8b9a',
+          light: '#d1d1d6',
+          muted: '#9696a5',
+          dim: '#6b6b7b',
         },
       },
       borderRadius: {

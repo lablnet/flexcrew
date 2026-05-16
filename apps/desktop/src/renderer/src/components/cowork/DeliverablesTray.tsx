@@ -17,7 +17,7 @@ export function DeliverablesTray({ files, agentMode }: DeliverablesTrayProps) {
 
   return (
     <div className="border-t border-white/[0.06] px-3 py-3">
-      <span className="mb-2 flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+      <span className="mb-2 flex items-center gap-1.5 text-2xs font-medium uppercase tracking-wider text-muted-foreground">
         <FileOutput className="h-3 w-3" />
         Deliverables
       </span>

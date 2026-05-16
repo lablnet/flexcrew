@@ -83,12 +83,12 @@ export function DataHubRecordsTable({
               onChange={(e) => setSearchQuery(e.target.value)}
               onKeyDown={handleKeyDown}
               placeholder="Filter records (e.g. 'keyword', '> 100', '= active')…"
-              className="bg-[#1e1e26] border border-white/10 rounded px-3 py-1.5 text-white placeholder-[#71717a] text-xs flex-1 focus:outline-none focus:border-blue-500/50"
+              className="bg-surface-panel border border-white/10 rounded px-3 py-1.5 text-white placeholder-[#71717a] text-xs flex-1 focus:outline-none focus:border-blue-500/50"
             />
             <select
               value={selectedColumn}
               onChange={(e) => setSelectedColumn(e.target.value)}
-              className="bg-[#1e1e26] border border-white/10 rounded px-2.5 py-1.5 text-white text-xs"
+              className="bg-surface-panel border border-white/10 rounded px-2.5 py-1.5 text-white text-xs"
             >
               <option value="">All Columns</option>
               {columns.map((col) => (
@@ -108,7 +108,7 @@ export function DataHubRecordsTable({
             )}
           </div>
 
-          <div className="flex items-center gap-2 text-[#9696a5] text-[11px] shrink-0">
+          <div className="flex items-center gap-2 text-subtle-muted text-micro shrink-0">
             <span>
               Showing {filteredRows.length} of {totalCount ?? rows.length} rows
             </span>
@@ -126,7 +126,7 @@ export function DataHubRecordsTable({
       )}
 
       {filteredRows.length === 0 && rows.length > 0 ? (
-        <div className="p-6 text-center text-xs text-[#9696a5] bg-[#1a1a22] rounded border border-white/5 my-2">
+        <div className="p-6 text-center text-xs text-subtle-muted bg-surface-elevated rounded border border-white/5 my-2">
           <p>No records matching filter &ldquo;{searchQuery}&rdquo;</p>
           <button
             type="button"
@@ -139,7 +139,7 @@ export function DataHubRecordsTable({
       ) : (
         <div className="flex-1 overflow-auto">
           <table className="border-collapse text-xs w-full">
-            <thead className="sticky top-0 bg-[#202029] z-10">
+            <thead className="sticky top-0 bg-surface-panel z-10">
               <tr>
                 {columns.map((column) => {
                   const isSorted = sort?.column === column;
@@ -155,7 +155,7 @@ export function DataHubRecordsTable({
                       <div className="flex items-center gap-1.5">
                         <span>{column}</span>
                         {isSorted && (
-                          <span className="text-blue-400 text-[10px]">
+                          <span className="text-blue-400 text-2xs">
                             {sort.direction === 'asc' ? '▲' : '▼'}
                           </span>
                         )}

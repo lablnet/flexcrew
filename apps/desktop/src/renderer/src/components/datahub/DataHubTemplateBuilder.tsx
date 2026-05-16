@@ -37,7 +37,7 @@ export function DataHubTemplateBuilder({
   return (
     <section
       aria-label="Point-and-click template builder"
-      className="flex shrink-0 min-h-0 flex-col border-y border-indigo-400/20 bg-[#111316] text-xs text-white"
+      className="flex shrink-0 min-h-0 flex-col border-y border-indigo-400/20 bg-surface-sidebar text-xs text-white"
       style={{ height: '46%', minHeight: 180, maxHeight: 420 }}
     >
       <div className="flex shrink-0 items-center gap-2 px-3 pt-2.5 pb-2">
@@ -45,12 +45,12 @@ export function DataHubTemplateBuilder({
           <MousePointer2 size={13} />
         </span>
         <strong className="flex-1 font-medium">Template builder</strong>
-        <span className="text-[10px] text-[#858595]">{fields.length} fields</span>
+        <span className="text-2xs text-subtle-muted">{fields.length} fields</span>
         <button
           type="button"
           title="Close builder"
           aria-label="Close builder"
-          className="border-0 bg-transparent p-1 text-[#858595] hover:text-white cursor-pointer"
+          className="border-0 bg-transparent p-1 text-subtle-muted hover:text-white cursor-pointer"
           onClick={() =>
             void editor.perform(async () => {
               await window.agentApi.dataHubBuilderAction(sessionName, { action: 'stop' });
@@ -75,10 +75,10 @@ export function DataHubTemplateBuilder({
             key={tab}
             onClick={() => editor.setTab(tab)}
             className={
-              'border-0 border-b-2 bg-transparent px-0 py-2 text-[11px] cursor-pointer ' +
+              'border-0 border-b-2 bg-transparent px-0 py-2 text-micro cursor-pointer ' +
               (editor.tab === tab
                 ? 'border-indigo-400 text-indigo-300'
-                : 'border-transparent text-[#858595] hover:text-white')
+                : 'border-transparent text-subtle-muted hover:text-white')
             }
           >
             {tab === 'fields' ? 'Fields' : 'Preview & save'}
@@ -89,7 +89,7 @@ export function DataHubTemplateBuilder({
         {(editor.error || draft?.error) && (
           <p
             role="alert"
-            className="m-0 rounded-lg bg-red-400/10 px-2.5 py-2 text-[11px] text-red-300"
+            className="m-0 rounded-lg bg-red-400/10 px-2.5 py-2 text-micro text-red-300"
           >
             {editor.error || draft?.error}
           </p>
@@ -107,11 +107,11 @@ export function DataHubTemplateBuilder({
           <>
             <div className="flex items-center justify-between gap-2">
               <div className="min-w-0">
-                <p className="m-0 text-[10px] uppercase tracking-wider text-[#858595]">
+                <p className="m-0 text-2xs uppercase tracking-wider text-subtle-muted">
                   {parent ? 'Detail page' : 'Source page'}
                 </p>
                 <p
-                  className="m-0 mt-1 truncate text-[11px] text-[#c4c4ce]"
+                  className="m-0 mt-1 truncate text-micro text-subtle-light"
                   title={draft?.detail?.url ?? draft?.sourceUrl}
                 >
                   {parent ? `Source → ${parent.name}` : 'Select the columns you need'}
@@ -139,15 +139,15 @@ export function DataHubTemplateBuilder({
             {draft?.picking && (
               <p
                 role="status"
-                className="m-0 rounded-xl border border-dashed border-indigo-400/30 p-3 text-[11px] text-indigo-200"
+                className="m-0 rounded-xl border border-dashed border-indigo-400/30 p-3 text-micro text-indigo-200"
               >
                 Click page content below to select it. Links won’t open. Press Escape to cancel.
               </p>
             )}
             {!visible.length && !draft?.selection && !draft?.picking && (
               <div className="rounded-xl border border-dashed border-white/10 px-4 py-5 text-center">
-                <Layers size={18} className="mx-auto mb-2 text-[#636373]" />
-                <p className="m-0 text-[11px] text-[#9b9baa]">
+                <Layers size={18} className="mx-auto mb-2 text-subtle-dim" />
+                <p className="m-0 text-micro text-subtle-muted">
                   {parent
                     ? 'Pick fields on this detail page. They’ll be extracted from each linked record.'
                     : 'Pick a name, website, image, or any page text to create your first column.'}
@@ -165,7 +165,7 @@ export function DataHubTemplateBuilder({
               <button
                 type="button"
                 disabled={locked}
-                className="border-0 bg-transparent p-0 text-[10px] text-[#858595] hover:text-red-300 cursor-pointer"
+                className="border-0 bg-transparent p-0 text-2xs text-subtle-muted hover:text-red-300 cursor-pointer"
                 onClick={() => void action({ action: 'clear' })}
               >
                 Clear draft
@@ -175,7 +175,7 @@ export function DataHubTemplateBuilder({
         ) : (
           <>
             <div className="grid grid-cols-2 gap-2">
-              <label className="space-y-1 text-[10px] text-[#9b9baa]">
+              <label className="space-y-1 text-2xs text-subtle-muted">
                 Template name
                 <input
                   aria-label="Builder template name"
@@ -185,7 +185,7 @@ export function DataHubTemplateBuilder({
                   onChange={(event) => editor.setName(event.target.value)}
                 />
               </label>
-              <label className="space-y-1 text-[10px] text-[#9b9baa]">
+              <label className="space-y-1 text-2xs text-subtle-muted">
                 Records
                 <select
                   aria-label="Builder record scope"
@@ -202,13 +202,13 @@ export function DataHubTemplateBuilder({
                 </select>
               </label>
             </div>
-            <div className="space-y-2 rounded-lg border border-white/10 bg-[#16181d] p-2.5">
+            <div className="space-y-2 rounded-lg border border-white/10 bg-surface-sidebar p-2.5">
               <div className="flex items-center justify-between">
-                <span className="text-[10px] font-medium text-indigo-300">Multi-page pagination</span>
-                <span className="text-[9px] text-[#858595]">Collect records across pages</span>
+                <span className="text-2xs font-medium text-indigo-300">Multi-page pagination</span>
+                <span className="text-3xs text-subtle-muted">Collect records across pages</span>
               </div>
               <div className="grid grid-cols-2 gap-2">
-                <label className="space-y-1 text-[10px] text-[#9b9baa]">
+                <label className="space-y-1 text-2xs text-subtle-muted">
                   Pagination type
                   <select
                     aria-label="Pagination strategy"
@@ -222,7 +222,7 @@ export function DataHubTemplateBuilder({
                   </select>
                 </label>
                 {editor.paginationStrategy !== 'none' && (
-                  <label className="space-y-1 text-[10px] text-[#9b9baa]">
+                  <label className="space-y-1 text-2xs text-subtle-muted">
                     Max pages
                     <input
                       aria-label="Max pages"
@@ -239,7 +239,7 @@ export function DataHubTemplateBuilder({
                 )}
               </div>
               {editor.paginationStrategy === 'next' && (
-                <label className="block space-y-1 text-[10px] text-[#9b9baa]">
+                <label className="block space-y-1 text-2xs text-subtle-muted">
                   Next page button selector (CSS)
                   <input
                     aria-label="Next button selector"
@@ -252,7 +252,7 @@ export function DataHubTemplateBuilder({
               )}
             </div>
             {!!state?.recordedTemplates.length && (
-              <label className="flex items-center gap-2 text-[10px] text-[#9b9baa]">
+              <label className="flex items-center gap-2 text-2xs text-subtle-muted">
                 <input
                   type="checkbox"
                   checked={editor.includeRecorded}
@@ -262,7 +262,7 @@ export function DataHubTemplateBuilder({
               </label>
             )}
             {fields.some((field) => field.parentId) && (
-              <p className="m-0 rounded-lg bg-indigo-500/5 p-2 text-[10px] text-indigo-200">
+              <p className="m-0 rounded-lg bg-indigo-500/5 p-2 text-2xs text-indigo-200">
                 List → detail page · Opens each link in this browser and joins its fields to the
                 source record. Missing links stay empty. Up to 100 linked pages per run.
               </p>
@@ -275,7 +275,7 @@ export function DataHubTemplateBuilder({
                 <div className="max-h-40 overflow-auto rounded-lg border border-white/10">
                   <DataHubRecordsTable rows={editor.preview.rows} compact />
                 </div>
-                <details className="mt-2 text-[10px] text-[#858595]">
+                <details className="mt-2 text-2xs text-subtle-muted">
                   <summary className="cursor-pointer">Generated template JSON</summary>
                   <pre className="max-h-40 overflow-auto">
                     {JSON.stringify(editor.preview.templates, null, 2)}
@@ -283,7 +283,7 @@ export function DataHubTemplateBuilder({
                 </details>
               </div>
             ) : (
-              <p className="m-0 py-3 text-[11px] text-[#858595]">
+              <p className="m-0 py-3 text-micro text-subtle-muted">
                 Preview reopens the source URL and extracts actual records. Nothing is saved until
                 you choose Save.
               </p>
@@ -296,7 +296,7 @@ export function DataHubTemplateBuilder({
           <>
             <span
               role="status"
-              className="inline-flex items-center gap-2 text-[11px] text-[#9b9baa]"
+              className="inline-flex items-center gap-2 text-micro text-subtle-muted"
             >
               <Loader2 size={13} className="animate-spin" />
               Working…

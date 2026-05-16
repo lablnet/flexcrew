@@ -156,6 +156,9 @@ export interface AgentApi {
     datasetId: string,
     format: import('@flexcrew/core/types/datahub.js').ExportFormat
   ) => Promise<string>;
+  exportComparison: (
+    options: import('@flexcrew/core/types/datahubComparison.js').ExportComparisonOptions
+  ) => Promise<string>;
   getDesignDocument: () => Promise<import('@flexcrew/core/types/design.js').DesignDocument | null>;
   exportDesign: (format: 'fig' | 'xd' | 'svg') => Promise<string | null>;
   patchDesignCanvas: (

@@ -172,6 +172,9 @@ const agentApi = {
     datasetId: string,
     format: import('@flexcrew/core/types/datahub.js').ExportFormat
   ): Promise<string> => ipcRenderer.invoke('datahub:export-dataset', datasetId, format),
+  exportComparison: (
+    options: import('@flexcrew/core/types/datahubComparison.js').ExportComparisonOptions
+  ): Promise<string> => ipcRenderer.invoke('datahub:export-comparison', options),
   getDesignDocument: (): Promise<import('@flexcrew/core/types/design.js').DesignDocument | null> =>
     ipcRenderer.invoke('design:get-document'),
   exportDesign: (format: 'fig' | 'xd' | 'svg'): Promise<string | null> =>

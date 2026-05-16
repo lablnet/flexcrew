@@ -119,7 +119,7 @@ export async function exportDatasetToFile(
 }
 
 /** Escape delimiters, quotes, and either newline convention in headers and values. */
-function escapeDelimitedValue(value: unknown, delimiter: string): string {
+export function escapeDelimitedValue(value: unknown, delimiter: string): string {
   const text = value === null || value === undefined ? '' : String(value);
   return text.includes(delimiter) || /["\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }

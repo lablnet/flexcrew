@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import type { DataHubDatabase } from '../database.js';
-import type { RunComparisonResult, ComparisonKind } from '../../../types/datahubComparison.js';
+import type { RunComparisonResult, ComparisonKind, ChangedRecord } from '../../../types/datahubComparison.js';
 export const COMPARISON_PAGE_SIZE = 50;
 export const COMPARISON_VERSION = 1;
 export const RunComparisonSchema = z.object({
@@ -84,4 +84,47 @@ export function pruneComparisons(db: DataHubDatabase, now = Date.now()): void {
   db.exec(
     'DELETE FROM datahub_comparisons WHERE id IN (SELECT id FROM datahub_comparisons ORDER BY created_at DESC,rowid DESC LIMIT -1 OFFSET 100)'
   );
+}
+/** Fetch all indexed changes for export; returns all categories unless kind is specified. */
+export function readAllComparisonChanges(
+  db: DataHubDatabase,
+  id: string,
+  filterKind?: ComparisonKind
+): {
+  metadata: ComparisonMetadata | null;
+  added: Array<Record<string, unknown>>;
+  removed: Array<Record<string, unknown>>;
+  updated: ChangedRecord[];
+} {
+  const row = db
+    .prepare('SELECT metadata_json FROM datahub_comparisons WHERE id=?')
+    .get(id);
+  if (!row) {
+    return {
+      metadata: null,
+      added: [],
+      removed: [],
+      updated: [],
+    };
+  }
+  const metadata = JSON.parse(row.metadata_json) as ComparisonMetadata;
+  const kinds: ComparisonKind[] = filterKind ? [filterKind] : ['added', 'removed', 'updated'];
+  const query = db.prepare(
+    'SELECT kind, data_json FROM datahub_comparison_changes WHERE comparison_id=? AND kind=? ORDER BY position'
+  );
+  const added: Array<Record<string, unknown>> = [];
+  const removed: Array<Record<string, unknown>> = [];
+  const updated: ChangedRecord[] = [];
+
+  for (const kind of kinds) {
+    const rows = query.all(id, kind);
+    for (const r of rows) {
+      const data = JSON.parse(r.data_json);
+      if (kind === 'added') added.push(data);
+      else if (kind === 'removed') removed.push(data);
+      else if (kind === 'updated') updated.push(data);
+    }
+  }
+
+  return { metadata, added, removed, updated };
 }

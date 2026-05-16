@@ -31,3 +31,12 @@ export interface ComparisonProgress {
   processed: number;
   total: number;
 }
+export interface ExportComparisonOptions {
+  datasetId: string;
+  beforeRunId: string;
+  afterRunId: string;
+  keyField: string;
+  format: 'xlsx' | 'csv' | 'tsv' | 'json';
+  kind?: ComparisonKind | 'all';
+  outputDir?: string;
+}

@@ -368,7 +368,7 @@ For repeated cards or table rows, select fields from the same record group and c
 records** in the preview tab. Optional fields remain empty on their own rows. **Preview rows** reopens
 the source URL and displays actual results without saving. Review the results and generated JSON,
 then choose **Validate & save template**. Saving reruns extraction and rejects errors or empty results.
-Use **Run StepWright** on the saved template to persist a dataset.
+Use **Run template** on the saved template to persist a dataset.
 
 For list-to-detail extraction, select a link as **Link URL**, then choose **Open link & add fields**
 on its field card. The same Electron browser opens that sample page. Select and label its fields,

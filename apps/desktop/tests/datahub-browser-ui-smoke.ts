@@ -188,7 +188,7 @@ export async function verifyDataHubUi({
   await pause(100);
   const clickRun = () =>
     window.webContents.executeJavaScript(
-      `[...document.querySelectorAll('button')].find(button=>button.textContent.trim()==='Run StepWright').click()`
+      `[...document.querySelectorAll('button')].find(button=>button.textContent.trim()==='Run template').click()`
     );
   const waitForRuns = async (count: number) => {
     const end = Date.now() + 5000;

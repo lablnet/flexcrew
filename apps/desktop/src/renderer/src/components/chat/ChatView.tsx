@@ -379,13 +379,13 @@ export function ChatView({
                 <Database className="h-7 w-7 text-emerald-400" />
               </div>
               <p className="mb-1 text-[10px] font-medium uppercase tracking-wider text-emerald-400">
-                DataHub Mode · StepWright
+                DataHub · Web research & extraction
               </p>
               <h2 className="text-lg font-semibold text-white">
                 What data do you want to extract?
               </h2>
               <p className="mt-2 max-w-md text-sm text-[#8b8b9a]">
-                Give me a URL and describe what fields you need. I'll discover the site structure, build an authentic StepWright template, and extract structured datasets.
+                Give me a URL and describe what fields you need. I'll discover the site structure, build a reusable extraction template, and extract structured datasets.
               </p>
 
               <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full max-w-lg text-left">

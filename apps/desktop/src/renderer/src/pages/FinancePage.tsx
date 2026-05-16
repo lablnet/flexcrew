@@ -142,7 +142,7 @@ export function FinancePage(props: FinancePageProps) {
 
   return (
     <main aria-label="Finance workspace" className="flex h-full min-h-0 min-w-0 flex-col text-zinc-100 relative overflow-hidden">
-      <header className="flex min-h-16 shrink-0 flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] px-4 py-3 bg-[#101014]">
+      <header className="flex min-h-16 shrink-0 flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] px-4 py-3 bg-surface-sidebar">
         <div className="flex items-center gap-3 min-w-0">
           <button
             type="button"
@@ -186,7 +186,7 @@ export function FinancePage(props: FinancePageProps) {
             {workspaceMenuOpen && (
               <div
                 role="menu"
-                className="absolute left-0 top-full z-50 mt-1.5 w-72 rounded-xl border border-white/10 bg-[#141418] p-1.5 shadow-2xl backdrop-blur-md"
+                className="absolute left-0 top-full z-50 mt-1.5 w-72 rounded-xl border border-white/10 bg-surface-menu p-1.5 shadow-2xl backdrop-blur-md"
               >
                 <div className="px-2.5 py-2 border-b border-white/[0.06]">
                   <p className="m-0 text-[10px] font-semibold uppercase tracking-wider text-zinc-500">
@@ -305,7 +305,7 @@ export function FinancePage(props: FinancePageProps) {
             }}
             onImport={() => void pickImport()}
             onClose={() => setWorkspaceRailOpen(false)}
-            className="flex w-56 shrink-0 flex-col border-r border-white/[0.06] bg-[#111114]"
+            className="flex w-56 shrink-0 flex-col border-r border-white/[0.06] bg-surface-sidebar"
           />
         )}
         <AskFinance
@@ -325,7 +325,7 @@ export function FinancePage(props: FinancePageProps) {
           onNewChat={newChat}
           onShowEvidence={() => { setTab('workspace'); setContextOpen(true); }}
         />
-        <FinanceContextPanel key={workspace?.id ?? workspace?.source ?? 'empty'} workspace={workspace} tab={tab} month={selectedMonth} disabled={locked} dirty={dirty} followAgent={followAgent} sourceRows={evidence?.sourceRows ?? []} onTab={setTab} onMonth={setMonth} onFollowAgent={() => setFollowAgent(!followAgent)} onUpdate={store.update} onClose={() => setContextOpen(false)} onDiscard={() => void store.discard()} className={`${contextOpen ? 'flex' : 'hidden'} absolute inset-y-0 right-0 z-30 w-[min(100%,420px)] shrink-0 flex-col border-l border-white/[0.06] bg-[#101014] shadow-2xl xl:static xl:z-auto xl:w-[420px] xl:shadow-none`} />
+        <FinanceContextPanel key={workspace?.id ?? workspace?.source ?? 'empty'} workspace={workspace} tab={tab} month={selectedMonth} disabled={locked} dirty={dirty} followAgent={followAgent} sourceRows={evidence?.sourceRows ?? []} onTab={setTab} onMonth={setMonth} onFollowAgent={() => setFollowAgent(!followAgent)} onUpdate={store.update} onClose={() => setContextOpen(false)} onDiscard={() => void store.discard()} className={`${contextOpen ? 'flex' : 'hidden'} absolute inset-y-0 right-0 z-30 w-[min(100%,420px)] shrink-0 flex-col border-l border-white/[0.06] bg-surface-sidebar shadow-2xl xl:static xl:z-auto xl:w-[420px] xl:shadow-none`} />
       </div>
 
       {preview && <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/70 p-4" onKeyDown={(event) => {
@@ -337,7 +337,7 @@ export function FinancePage(props: FinancePageProps) {
           else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
         }
       }}>
-        <div ref={dialog} role="dialog" aria-modal="true" aria-label="Import Finance data" className="max-h-[90%] w-full max-w-4xl overflow-y-auto rounded-2xl border border-white/10 bg-[#141418] shadow-2xl">
+        <div ref={dialog} role="dialog" aria-modal="true" aria-label="Import Finance data" className="max-h-[90%] w-full max-w-4xl overflow-y-auto rounded-2xl border border-white/10 bg-surface-panel shadow-2xl">
           <FinanceImportMapper preview={preview} onCancel={() => setPreview(null)} onImport={(data, source) => { store.importData(data, source); setPreview(null); setTab('workspace'); setContextOpen(true); }} />
           <div className="px-5 pb-5"><button type="button" className="flex items-center gap-2 text-xs text-zinc-400 hover:text-indigo-300" onClick={() => downloadCsv('finance-template.csv', FINANCE_SAMPLE.split('\n')[0] + '\n')}><Download size={13} />Download a CSV template</button></div>
         </div>

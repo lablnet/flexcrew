@@ -113,10 +113,13 @@ export function registerDataHubHandlers(
   registerQualityHandlers(handle, requireActive, onCatalogMutation);
   registerTransformHandlers(handle, requireActive, onCatalogMutation);
   handle('datahub:get-template', (_event, id: string) => getDatasetStore().getTemplate(id));
-  handle('datahub:get-dataset', (_event, id: string, runId?: string, offset = 0) => {
-    if (!Number.isInteger(offset) || offset < 0) throw new Error('Invalid row offset.');
-    return getDatasetView(id, runId, offset, 100);
-  });
+  handle(
+    'datahub:get-dataset',
+    (_event, id: string, runId?: string, offset = 0, limit = 100, search?: string) => {
+      if (!Number.isInteger(offset) || offset < 0) throw new Error('Invalid row offset.');
+      return getDatasetView(id, runId, offset, limit, search);
+    }
+  );
   handle('datahub:browser-bounds', (event, name: string, bounds: unknown) => {
     const parsed = BrowserBoundsSchema.parse(bounds);
     if (parsed && !active(name)) return null;

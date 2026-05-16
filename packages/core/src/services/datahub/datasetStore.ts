@@ -309,16 +309,29 @@ export class DatasetStore {
   }
 
   /** Build a paginated run view and reject run IDs belonging to another dataset. */
-  getDatasetView(id: string, runId?: string, offset = 0, limit = 100) {
+  getDatasetView(id: string, runId?: string, offset = 0, limit = 100, search?: string) {
     const dataset = this.getDataset(id);
     if (!dataset) throw new Error(`Dataset not found: ${id}`);
     const runs = this.getRuns(id);
     const selected = runId ? runs.find((run) => run.id === runId) : runs[0];
     if (runId && !selected) throw new Error('Run does not belong to this dataset.');
     const items = selected
-      ? this.getItems(id, selected.id, limit, offset)
-      : this.getItems(id, undefined, limit, offset);
+      ? this.getItems(id, selected.id, limit, offset, search)
+      : this.getItems(id, undefined, limit, offset, search);
     const rows = items.map((item) => item.data);
+    let total = selected?.rowCount ?? rows.length;
+    if (search && search.trim()) {
+      let countQuery = 'SELECT COUNT(*) as count FROM datahub_items WHERE dataset_id = ?';
+      const countParams: any[] = [id];
+      if (selected) {
+        countQuery += ' AND run_id = ?';
+        countParams.push(selected.id);
+      }
+      countQuery += ' AND data_json LIKE ?';
+      countParams.push(`%${search.trim()}%`);
+      const res = this.db.prepare(countQuery).get(...countParams) as { count: number } | undefined;
+      total = res?.count ?? rows.length;
+    }
     return {
       dataset: { ...dataset, schema: { ...dataset.schema, ...inferDatasetSchema(rows) } },
       runs,
@@ -326,7 +339,7 @@ export class DatasetStore {
       rows,
       offset,
       limit,
-      total: selected?.rowCount ?? rows.length,
+      total,
     };
   }
 
@@ -356,7 +369,7 @@ export class DatasetStore {
   }
 
   /** Read a page from a specific run or the latest successful run, preserving legacy record reads. */
-  getItems(datasetId: string, runId?: string, limit = 500, offset = 0): DatasetItem[] {
+  getItems(datasetId: string, runId?: string, limit = 500, offset = 0, search?: string): DatasetItem[] {
     this.requireDatabase();
     if (!runId) {
       const runs = this.getRuns(datasetId);
@@ -369,6 +382,10 @@ export class DatasetStore {
     if (runId) {
       query += ' AND run_id = ?';
       params.push(runId);
+    }
+    if (search && search.trim()) {
+      query += ' AND data_json LIKE ?';
+      params.push(`%${search.trim()}%`);
     }
     query += ' ORDER BY created_at ASC, rowid ASC LIMIT ? OFFSET ?';
     params.push(limit, offset);
@@ -418,6 +435,6 @@ export function listExtractionTemplates(): ExtractionTemplate[] {
 }
 
 /** Build a paginated run view and reject run IDs belonging to another dataset. */
-export function getDatasetView(id: string, runId?: string, offset = 0, limit = 100) {
-  return getDatasetStore().getDatasetView(id, runId, offset, limit);
+export function getDatasetView(id: string, runId?: string, offset = 0, limit = 100, search?: string) {
+  return getDatasetStore().getDatasetView(id, runId, offset, limit, search);
 }

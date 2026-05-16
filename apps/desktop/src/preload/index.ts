@@ -100,8 +100,13 @@ const agentApi = {
   deleteDataHubDataset: (sessionName: string, id: string) =>
     ipcRenderer.invoke('datahub:delete-dataset', sessionName, id),
   getDataHubTemplate: (id: string) => ipcRenderer.invoke('datahub:get-template', id),
-  getDataHubDataset: (id: string, runId?: string, offset = 0) =>
-    ipcRenderer.invoke('datahub:get-dataset', id, runId, offset),
+  getDataHubDataset: (
+    id: string,
+    runId?: string,
+    offset = 0,
+    limit = 100,
+    search?: string
+  ) => ipcRenderer.invoke('datahub:get-dataset', id, runId, offset, limit, search),
   dataHubBrowserBounds: (
     name: string,
     bounds: import('@flexcrew/core/types/datahubBrowser.js').BrowserBounds | null

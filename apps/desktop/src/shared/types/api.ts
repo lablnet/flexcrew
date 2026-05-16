@@ -109,7 +109,9 @@ export interface AgentApi {
   getDataHubDataset: (
     id: string,
     runId?: string,
-    offset?: number
+    offset?: number,
+    limit?: number,
+    search?: string
   ) => Promise<import('@flexcrew/core/types/datahub.js').DataHubDatasetView>;
   dataHubBrowserBounds: (
     name: string,

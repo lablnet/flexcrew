@@ -83,7 +83,7 @@ export function DataHubPage({
 
   return (
     <div ref={containerRef} className="flex h-full min-h-0 w-full relative">
-      {/* Left Chat Area (Specialized in StepWright & Data Extraction) */}
+      {/* Left Chat Area (Specialized in web research and data extraction) */}
       <div className="flex flex-1 min-w-0 flex-col bg-[#141416]">
         {/* Header */}
         <div className="shrink-0 flex items-center justify-between border-b border-white/[0.06] px-5 py-3.5 bg-[#0f0f10]">
@@ -94,12 +94,10 @@ export function DataHubPage({
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="text-sm font-semibold text-white m-0">DataHub Studio</h1>
-                <span className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[9px] font-semibold text-emerald-400">
-                  StepWright Automation
-                </span>
+
               </div>
               <p className="text-[10px] text-[#8b8b9a] m-0">
-                Intelligent DOM pruning · Zero-token recurring execution · Excel & CSV exports
+                Web research · Reusable templates · Excel & CSV exports
               </p>
             </div>
           </div>

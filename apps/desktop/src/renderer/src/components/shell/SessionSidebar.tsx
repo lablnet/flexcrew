@@ -328,9 +328,7 @@ export function SessionSidebar({
             <Database className="h-3.5 w-3.5 text-emerald-400" />
           </div>
           <span className="flex-1 font-medium">DataHub</span>
-          <span className="rounded bg-emerald-500/20 px-1 py-0.5 text-[9px] font-semibold text-emerald-400">
-            StepWright
-          </span>
+
         </button>
 
         {/* User profile row */}

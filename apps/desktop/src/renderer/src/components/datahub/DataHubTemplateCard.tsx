@@ -67,7 +67,7 @@ export function DataHubTemplateCard({
         className="flex w-full items-center justify-center gap-1.5 rounded bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 text-xs font-medium py-1.5 transition border-0 cursor-pointer"
       >
         <Play className="h-3 w-3" />
-        {running === template.id ? 'Running…' : 'Run StepWright'}
+        {running === template.id ? 'Running…' : 'Run template'}
       </button>
     </div>
   );

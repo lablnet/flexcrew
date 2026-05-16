@@ -88,7 +88,7 @@ export async function verifyMaintenanceUi(
     `document.querySelector('[title="Refresh Catalog"]').click()`
   );
   await new Promise((resolve) => setTimeout(resolve, 100));
-  await click('Run StepWright');
+  await click('Run template');
   await until(() => browser.state('chat-a').execution?.status === 'running', 'UI run progress');
   assert.match(
     await window.webContents.executeJavaScript(

@@ -29,11 +29,13 @@ resolveExecutionTier(config):
 | `docker` | `dockerExecutor.ts` — `docker run --network none` |
 | `vm` | `vmExecutor.ts` → desktop `VmBridge` → Docker (v1) |
 
-### Desktop VM service
+### Desktop & CLI VM service
 
-`apps/desktop/src/main/vm/vmService.ts` registers a `VmBridge` at agent init. Current chain: **Lima → WSL2 → Docker** via `nativeVmExecutor.ts`.
-
-**Planned:** zero-setup bundled hypervisor VM — see **[TODO-hypervisor-vm.md](TODO-hypervisor-vm.md)**.
+`HypermachineManager` and `VmBridge` provide zero-setup OS-native hypervisors:
+1. **macOS**: Apple `Virtualization.framework` (`native/hypermachine/mac/vz-runner`)
+2. **Windows**: Native Hyper-V / distroless WSL2 (`wsl.exe --import`)
+3. **Linux**: Direct `/dev/kvm` (`native/hypermachine/linux/kvm-runner`)
+4. **Fallback**: Lima → WSL2 → Docker via `nativeVmExecutor.ts`.
 
 ### VM unavailable
 

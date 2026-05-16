@@ -191,7 +191,7 @@ Optional dev: `adm-zip` for OOXML validation in tests.
 
 - [Desktop Modes](desktop_modes.md) — Cowork tab, deliverables tray
 - [Multi-Agent Architecture](multi_agent.md) — Cowork specialist role
-- [TODO: Hypervisor VM](TODO-hypervisor-vm.md) — VM path for LibreOffice PDF conversion
+- [VM Execution](vm_execution.md) — VM path for LibreOffice PDF conversion
 
 ---
 

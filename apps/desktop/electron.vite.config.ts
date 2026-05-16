@@ -1,17 +1,22 @@
 import { resolve } from 'path';
 import { defineConfig, externalizeDepsPlugin } from 'electron-vite';
 import react from '@vitejs/plugin-react';
-// Resolve workspace sources so dev reloads include core schema changes, rather than stale dist files.
-const coreAliases = [
+// Resolve workspace sources so dev reloads include core & client changes, rather than stale dist files.
+const workspaceAliases = [
   {
     find: /^@flexcrew\/core\/(.+)\.js$/,
     replacement: resolve('../../packages/core/src') + '/$1.ts',
   },
   { find: /^@flexcrew\/core$/, replacement: resolve('../../packages/core/src/index.ts') },
+  {
+    find: /^@flexcrew\/client\/(.+)\.js$/,
+    replacement: resolve('../../packages/client/src') + '/$1.ts',
+  },
+  { find: /^@flexcrew\/client$/, replacement: resolve('../../packages/client/src/index.ts') },
 ];
 export default defineConfig({
   main: {
-    resolve: { alias: coreAliases },
+    resolve: { alias: workspaceAliases },
     plugins: [
       externalizeDepsPlugin({
         exclude: ['@flexcrew/core', '@flexcrew/client'],
@@ -41,7 +46,7 @@ export default defineConfig({
   },
   renderer: {
     resolve: {
-      alias: [...coreAliases, { find: '@renderer', replacement: resolve('src/renderer/src') }],
+      alias: [...workspaceAliases, { find: '@renderer', replacement: resolve('src/renderer/src') }],
     },
     plugins: [react()],
   },

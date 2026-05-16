@@ -17,6 +17,23 @@ describe('sanitizeMessageHistory', () => {
     expect(out[2]!.getType()).toBe('tool');
   });
 
+  it('removes orphan results from restored or interrupted conversations', () => {
+    const human = new HumanMessage('Recreate the template');
+    const ai = new AIMessage('Previous response');
+    const out = sanitizeMessageHistory([ai, new ToolMessage({content:'orphan',tool_call_id:'toolu_missing'}),human]);
+    expect(out).toEqual([ai,human]);
+  });
+
+  it('keeps only matching results once and repairs missing results', () => {
+    const ai = new AIMessage({content:'',tool_calls:[{id:'a',name:'validate_template',args:{}},{id:'b',name:'read_url',args:{}}]});
+    const result = new ToolMessage({content:'records',tool_call_id:'a'});
+    const out = sanitizeMessageHistory([ai,result,result,new ToolMessage({content:'unexpected',tool_call_id:'old'})]);
+    expect(out).toHaveLength(3);
+    expect(out[1]).toBe(result);
+    expect((out[2] as ToolMessage).tool_call_id).toBe('b');
+    expect(sanitizeMessageHistory(out)).toEqual(out);
+  });
+
   it('inserts stub tool results for missing tool_call_ids', () => {
     const messages = [
       new AIMessage({

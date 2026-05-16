@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { HumanMessage, AIMessage, ToolMessage, SystemMessage } from '@langchain/core/messages';
 import { serializeMessages, deserializeMessages } from '../../../src/services/session/messageSerializer.js';
 
@@ -46,4 +46,17 @@ describe('messageSerializer', () => {
     expect((restored as AIMessage).tool_calls).toHaveLength(1);
     expect((restored as AIMessage).tool_calls![0].name).toBe('write_file');
   });
+  it('restores structured calls without the misleading package-upgrade warning', () => {
+    const warn=vi.spyOn(console,'warn').mockImplementation(()=>{});
+    try {
+      const [restored]=deserializeMessages([{
+        type:'ai',content:'',
+        tool_calls:[{id:'tc-1',name:'datahub_browser',args:{action:'snapshot'}}],
+        additional_kwargs:{tool_calls:[{id:'tc-1',type:'function',function:{name:'datahub_browser',arguments:'{"action":"snapshot"}'}}]},
+      }]);
+      expect((restored as AIMessage).tool_calls?.[0].name).toBe('datahub_browser');
+      expect(warn).not.toHaveBeenCalled();
+    } finally {warn.mockRestore();}
+  });
+
 });

@@ -1,17 +1,19 @@
-import { 
-  Plus, 
-  MessageSquare, 
-  SlidersHorizontal, 
-  Code2, 
-  Folder, 
-  FileText, 
-  Clock, 
-  Inbox, 
-  Sliders, 
-  ArrowUpDown, 
-  ChevronDown, 
+import { formatRelativeTime } from '@flexcrew/core/utils/dateTime.js';
+import {
+  Plus,
+  MessageSquare,
+  SlidersHorizontal,
+  Code2,
+  Folder,
+  FileText,
+  Clock,
+  Inbox,
+  Sliders,
+  ArrowUpDown,
+  ChevronDown,
   Download,
   PanelLeftClose,
+  Database,
 } from 'lucide-react';
 import type { SessionMeta } from '@flexcrew/core/types/session.js';
 import type { CoworkProject } from '@flexcrew/core/types/cowork.js';
@@ -30,9 +32,10 @@ interface SessionSidebarProps {
   coworkProjects: CoworkProject[];
   coworkProjectId?: string;
   deliverables: DeliverableFile[];
-  activeTab: 'chat' | 'cowork' | 'code' | 'design';
+  activeTab: 'chat' | 'cowork' | 'code' | 'design' | 'datahub';
   onTabChange: (tab: 'chat' | 'cowork' | 'code') => void;
   onOpenDesign?: () => void;
+  onOpenDatahub?: () => void;
   onCollapse?: () => void;
   onSelect: (name: string) => void;
   onNew: () => void;
@@ -41,21 +44,6 @@ interface SessionSidebarProps {
   onSelectCoworkProject: (id: string) => void;
   onCreateCoworkProject: () => void;
   schedulesCount?: number;
-}
-
-function formatRelativeTime(iso: string): string {
-  if (!iso) return '';
-  const date = new Date(iso);
-  const now = new Date();
-  const diffMs = now.getTime() - date.getTime();
-  const mins = Math.floor(diffMs / 60000);
-  if (mins < 1) return 'Just now';
-  if (mins < 60) return `${mins}m ago`;
-  const hours = Math.floor(mins / 60);
-  if (hours < 24) return `${hours}h ago`;
-  const days = Math.floor(hours / 24);
-  if (days < 7) return `${days}d ago`;
-  return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
 function sessionTitle(name: string, coworkProjects: CoworkProject[]): string {
@@ -84,6 +72,7 @@ export function SessionSidebar({
   onSelectCoworkProject,
   onCreateCoworkProject,
   onOpenDesign,
+  onOpenDatahub,
   onCollapse,
   schedulesCount = 0,
 }: SessionSidebarProps) {
@@ -130,10 +119,10 @@ export function SessionSidebar({
             type="button"
             onClick={() => onTabChange('chat')}
             className={cn(
-              "flex flex-1 items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-medium transition cursor-pointer border-0",
+              'flex flex-1 items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-medium transition cursor-pointer border-0',
               activeTab === 'chat'
-                ? "bg-[#2c2c2e] text-white shadow-sm"
-                : "text-muted-foreground hover:text-white bg-transparent"
+                ? 'bg-[#2c2c2e] text-white shadow-sm'
+                : 'text-muted-foreground hover:text-white bg-transparent'
             )}
           >
             <MessageSquare className="h-3.5 w-3.5" />
@@ -143,10 +132,10 @@ export function SessionSidebar({
             type="button"
             onClick={() => onTabChange('cowork')}
             className={cn(
-              "flex flex-1 items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-medium transition cursor-pointer border-0",
+              'flex flex-1 items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-medium transition cursor-pointer border-0',
               activeTab === 'cowork'
-                ? "bg-[#2c2c2e] text-white shadow-sm"
-                : "text-muted-foreground hover:text-white bg-transparent"
+                ? 'bg-[#2c2c2e] text-white shadow-sm'
+                : 'text-muted-foreground hover:text-white bg-transparent'
             )}
           >
             <SlidersHorizontal className="h-3.5 w-3.5" />
@@ -156,10 +145,10 @@ export function SessionSidebar({
             type="button"
             onClick={() => onTabChange('code')}
             className={cn(
-              "flex flex-1 items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-medium transition cursor-pointer border-0",
+              'flex flex-1 items-center justify-center gap-1.5 rounded-lg py-1.5 text-xs font-medium transition cursor-pointer border-0',
               activeTab === 'code'
-                ? "bg-[#2c2c2e] text-white shadow-sm"
-                : "text-muted-foreground hover:text-white bg-transparent"
+                ? 'bg-[#2c2c2e] text-white shadow-sm'
+                : 'text-muted-foreground hover:text-white bg-transparent'
             )}
           >
             <Code2 className="h-3.5 w-3.5" />
@@ -198,9 +187,7 @@ export function SessionSidebar({
           <span className="flex-1 truncate">Projects</span>
         </button>
 
-        <button 
-          className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-xs font-medium hover:bg-white/[0.04] hover:text-white transition text-[#d1d1d6] bg-transparent border-0 cursor-pointer"
-        >
+        <button className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-xs font-medium hover:bg-white/[0.04] hover:text-white transition text-[#d1d1d6] bg-transparent border-0 cursor-pointer">
           <FileText className="h-4 w-4 text-muted-foreground" />
           <span className="flex-1">Artifacts</span>
           {deliverables.length > 0 && (
@@ -229,17 +216,15 @@ export function SessionSidebar({
           )}
         </button>
 
-        <button 
-          className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-xs font-medium hover:bg-white/[0.04] hover:text-white transition text-[#d1d1d6] bg-transparent border-0 cursor-pointer"
-        >
+        <button className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-xs font-medium hover:bg-white/[0.04] hover:text-white transition text-[#d1d1d6] bg-transparent border-0 cursor-pointer">
           <Inbox className="h-4 w-4 text-muted-foreground" />
           <span className="flex-1">Dispatch</span>
-          <span className="bg-white/[0.08] text-muted-foreground text-[9px] px-1 py-0.5 rounded">Beta</span>
+          <span className="bg-white/[0.08] text-muted-foreground text-[9px] px-1 py-0.5 rounded">
+            Beta
+          </span>
         </button>
 
-        <button 
-          className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-xs font-medium hover:bg-white/[0.04] hover:text-white transition text-[#d1d1d6] bg-transparent border-0 cursor-pointer"
-        >
+        <button className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-xs font-medium hover:bg-white/[0.04] hover:text-white transition text-[#d1d1d6] bg-transparent border-0 cursor-pointer">
           <Sliders className="h-4 w-4 text-muted-foreground" />
           <span className="flex-1">Customize</span>
         </button>
@@ -248,7 +233,9 @@ export function SessionSidebar({
       {/* Recents Sessions */}
       <div className="flex-1 overflow-y-auto min-h-0 mt-4 px-3">
         <div className="flex items-center justify-between px-3 mb-2">
-          <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground/60">Recents</span>
+          <span className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground/60">
+            Recents
+          </span>
           <ArrowUpDown className="h-3 w-3 text-muted-foreground/40 cursor-pointer hover:text-white transition" />
         </div>
 
@@ -273,10 +260,12 @@ export function SessionSidebar({
                     )}
                   >
                     {/* Bullet dot indicator */}
-                    <div className={cn(
-                      "w-1.5 h-1.5 rounded-full shrink-0",
-                      active ? "bg-[#6366f1]" : "bg-transparent border border-muted-foreground/40"
-                    )} />
+                    <div
+                      className={cn(
+                        'w-1.5 h-1.5 rounded-full shrink-0',
+                        active ? 'bg-[#6366f1]' : 'bg-transparent border border-muted-foreground/40'
+                      )}
+                    />
                     <span className="truncate text-xs flex-1">
                       {sessionTitle(session.name, coworkProjects)}
                     </span>
@@ -301,13 +290,30 @@ export function SessionSidebar({
             'flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs transition border-0 cursor-pointer',
             mainView === 'design'
               ? 'bg-[#6366f1]/15 text-[#a5b4fc]'
-              : 'hover:bg-white/[0.04] text-muted-foreground hover:text-white bg-transparent',
+              : 'hover:bg-white/[0.04] text-muted-foreground hover:text-white bg-transparent'
           )}
         >
           <div className="w-5 h-5 rounded-md bg-[#6366f1]/10 flex items-center justify-center shrink-0">
             <SlidersHorizontal className="h-3.5 w-3.5 text-[#818cf8]" />
           </div>
           <span className="flex-1 font-medium">Design</span>
+        </button>
+
+        {/* DataHub Toggle Link */}
+        <button
+          type="button"
+          onClick={onOpenDatahub}
+          className={cn(
+            'flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs transition border-0 cursor-pointer',
+            mainView === 'datahub'
+              ? 'bg-indigo-500/15 text-indigo-300'
+              : 'hover:bg-white/[0.04] text-muted-foreground hover:text-white bg-transparent'
+          )}
+        >
+          <div className="w-5 h-5 rounded-md bg-indigo-500/10 flex items-center justify-center shrink-0">
+            <Database className="h-3.5 w-3.5 text-indigo-400" />
+          </div>
+          <span className="flex-1 font-medium">DataHub</span>
         </button>
 
         {/* User profile row */}
@@ -324,7 +330,7 @@ export function SessionSidebar({
             </div>
             <ChevronDown className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
           </button>
-          
+
           {/* Status/Sync Icon with blue badge */}
           <div className="relative p-1.5 hover:bg-white/[0.04] rounded-lg cursor-pointer text-muted-foreground hover:text-white shrink-0">
             <Download className="h-4 w-4" />

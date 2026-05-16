@@ -1,0 +1,48 @@
+import type { MessageContent } from '@langchain/core/messages';
+import { CoreTool } from '../base.js';
+import {
+  BrowserCommandSchema,
+  type BrowserCommand,
+  type DataHubScreenshot,
+} from '../../types/datahubBrowser.js';
+import {
+  getDataHubBrowserBridge,
+  getDataHubBrowserContext,
+} from '../../services/datahub/browserBridge.js';
+
+export class DataHubBrowserTool extends CoreTool<typeof BrowserCommandSchema> {
+  name = 'datahub_browser';
+  description =
+    'Control the visible DataHub browser: navigate, snapshot, screenshot, click, fill, scroll, wait, back; native mouse_move, mouse_click, mouse_drag, mouse_scroll, press_key and type_text. Mouse actions require screenshot_id and x/y in screenshot image pixels (drag also end_x/end_y). mouse_scroll scrolls the nearest scrollable container under x/y. press_key accepts key plus Control/Alt/Shift/Meta modifiers; type_text inserts value into a focused editable field. Native actions return a fresh screenshot and DOM snapshot automatically; inspect them to verify the outcome. Coordinate gestures are not reusable StepWright steps; use DOM targets for templates. Screenshot returns an actual PNG image of the current page viewport for visual inspection; snapshot returns structured DOM information. Snapshot returns observed CSS selectors and node refs. Use snapshot_id with refs. Manual takeover pauses automation; ask the user to Resume. No JavaScript execution is available.';
+  schema = BrowserCommandSchema;
+  /** Execute only the supported browser action and expose screenshots as multimodal image blocks. */
+  async _call(input: BrowserCommand): Promise<MessageContent> {
+    const bridge = getDataHubBrowserBridge();
+    const context = getDataHubBrowserContext();
+    if (!bridge || !context)
+      throw new Error(
+        'Visible DataHub browser is available only in an active desktop DataHub chat.'
+      );
+    const result = await bridge.command(context.sessionName, input, context.signal);
+    const visual = result as { kind?: string; screenshot?: DataHubScreenshot; snapshot?: unknown };
+    if (input.action === 'screenshot' || visual?.kind === 'visual_result') {
+      const screenshot = (
+        input.action === 'screenshot' ? result : visual.screenshot
+      ) as DataHubScreenshot;
+      if (
+        screenshot?.kind !== 'screenshot' ||
+        !screenshot.dataUrl?.startsWith('data:image/png;base64,')
+      ) {
+        throw new Error('Browser did not return a valid PNG screenshot.');
+      }
+      return [
+        {
+          type: 'text',
+          text: `Screenshot of the current browser viewport: ${screenshot.url} (${screenshot.width}×${screenshot.height}). screenshot_id=${screenshot.screenshot_id}; viewport CSS size ${screenshot.viewportWidth}×${screenshot.viewportHeight}. For mouse actions use this screenshot_id and x/y in the displayed image pixels. Use snapshot for element refs and selectors.${visual?.kind === 'visual_result' ? '\nAction dispatched; verify the outcome in this image and snapshot: ' + JSON.stringify(visual.snapshot) : ''}`,
+        },
+        { type: 'image_url', image_url: { url: screenshot.dataUrl } },
+      ];
+    }
+    return JSON.stringify(result);
+  }
+}

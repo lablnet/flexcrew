@@ -44,7 +44,7 @@ interface ScheduleDetailPageProps {
   permissionMode: PermissionMode;
   onBack: () => void;
   onRun: () => Promise<void>;
-  onSave: (input: ScheduleInput) => void;
+  onSave: (input: ScheduleInput) => void | Promise<unknown>;
   onDelete: (id: string) => void | Promise<void>;
   onViewRun: (runId: string) => Promise<void>;
   onRefreshRuns: () => void;
@@ -52,8 +52,6 @@ interface ScheduleDetailPageProps {
   onSetPermissionMode: (mode: PermissionMode) => void;
   onCreateWithAgent: () => void;
 }
-
-
 
 function permissionLabel(mode?: PermissionMode): string {
   if (mode === 'act') return 'Always allowed';
@@ -184,15 +182,16 @@ export function ScheduleDetailPage({
           </div>
 
           <div className="flex items-center gap-2 shrink-0">
-            <Button
-              variant="primary"
-              size="sm"
-              disabled={running}
-              onClick={() => void handleRun()}
-            >
-              {running
-                ? <><Loader2 className="h-4 w-4 mr-1.5 animate-spin" /> Running…</>
-                : <><Play className="h-4 w-4 mr-1.5" /> Run</>}
+            <Button variant="primary" size="sm" disabled={running} onClick={() => void handleRun()}>
+              {running ? (
+                <>
+                  <Loader2 className="h-4 w-4 mr-1.5 animate-spin" /> Running…
+                </>
+              ) : (
+                <>
+                  <Play className="h-4 w-4 mr-1.5" /> Run
+                </>
+              )}
             </Button>
             <Button variant="outline" size="sm" onClick={() => setEditOpen(true)}>
               <Pencil className="h-4 w-4 mr-1.5" />
@@ -228,7 +227,8 @@ export function ScheduleDetailPage({
             </div>
           ) : runs.length === 0 ? (
             <p className="text-sm text-muted-foreground m-0 py-2">
-              No runs yet. Click <strong className="text-white font-medium">Run</strong> to execute this schedule.
+              No runs yet. Click <strong className="text-white font-medium">Run</strong> to execute
+              this schedule.
             </p>
           ) : (
             <ul className="m-0 p-0 list-none space-y-1">
@@ -245,8 +245,11 @@ export function ScheduleDetailPage({
                       onClick={() => void handleViewRun(run.id)}
                       className={cn(
                         'w-full flex items-center justify-between gap-3 rounded-xl px-3 py-2.5 text-left border-0 transition',
-                        isRunning && 'bg-[#6366f1]/10 border border-[#6366f1]/20 hover:bg-[#6366f1]/15 cursor-pointer',
-                        clickable && !isRunning && 'bg-transparent hover:bg-white/[0.04] cursor-pointer',
+                        isRunning &&
+                          'bg-[#6366f1]/10 border border-[#6366f1]/20 hover:bg-[#6366f1]/15 cursor-pointer',
+                        clickable &&
+                          !isRunning &&
+                          'bg-transparent hover:bg-white/[0.04] cursor-pointer',
                         !clickable && 'bg-transparent cursor-default opacity-70'
                       )}
                     >
@@ -261,7 +264,9 @@ export function ScheduleDetailPage({
                         <Loader2 className="h-3.5 w-3.5 animate-spin text-muted-foreground shrink-0" />
                       )}
                       {run.status === 'error' && run.error && (
-                        <span className="text-[10px] text-red-400 truncate max-w-[40%]">{run.error}</span>
+                        <span className="text-[10px] text-red-400 truncate max-w-[40%]">
+                          {run.error}
+                        </span>
                       )}
                     </button>
                   </li>
@@ -313,9 +318,11 @@ export function ScheduleDetailPage({
             Permissions
           </h2>
           <div className="flex items-center gap-2 text-sm text-[#d1d1d6]">
-            {schedule.permissionMode === 'act'
-              ? <Flame className="h-4 w-4 text-amber-400 shrink-0" />
-              : <Hand className="h-4 w-4 text-muted-foreground shrink-0" />}
+            {schedule.permissionMode === 'act' ? (
+              <Flame className="h-4 w-4 text-amber-400 shrink-0" />
+            ) : (
+              <Hand className="h-4 w-4 text-muted-foreground shrink-0" />
+            )}
             <span>{permissionLabel(schedule.permissionMode)}</span>
           </div>
         </section>
@@ -332,8 +339,8 @@ export function ScheduleDetailPage({
           <CreateScheduleForm
             {...formProps}
             schedule={schedule}
-            onSave={(input) => {
-              onSave(input);
+            onSave={async (input) => {
+              await onSave(input);
               setEditOpen(false);
             }}
             onRun={() => void handleRun()}
@@ -347,12 +354,19 @@ export function ScheduleDetailPage({
           <DialogHeader>
             <DialogTitle>Delete schedule?</DialogTitle>
             <DialogDescription className="text-muted-foreground">
-              This permanently removes &ldquo;{schedule.name}&rdquo;. It will no longer run automatically.
+              This permanently removes &ldquo;{schedule.name}&rdquo;. It will no longer run
+              automatically.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setDeleteOpen(false)}>Cancel</Button>
-            <Button variant="primary" className="bg-red-600 hover:bg-red-700" onClick={handleDeleteConfirm}>
+            <Button variant="outline" onClick={() => setDeleteOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              className="bg-red-600 hover:bg-red-700"
+              onClick={handleDeleteConfirm}
+            >
               Delete
             </Button>
           </DialogFooter>

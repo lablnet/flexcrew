@@ -36,8 +36,8 @@ function workspaceFolderLabel(path: string | undefined, extraCount = 0): string 
 }
 
 interface InputBarProps {
-  agentMode: AgentMode;
-  activeTab: 'chat' | 'cowork' | 'code' | 'design';
+  agentMode?: AgentMode;
+  activeTab: 'chat' | 'cowork' | 'code' | 'design' | 'datahub';
   sessionName: string;
   codeWorkspaceFolder?: string;
   coworkWorkspaceFolder?: string;

@@ -11,6 +11,7 @@ import type { MainView, ScheduleInput } from '../../../shared/types/workspace.js
 import type { ActiveTab } from '../lib/navigation.js';
 import type { WorkspaceTab } from '../lib/workspacePicker.js';
 import { DesignPage } from './DesignPage.js';
+import { DataHubPage } from './DataHubPage.js';
 import { ProjectsPage } from './ProjectsPage.js';
 import { SchedulePage } from './SchedulePage.js';
 import { ScheduleDetailPage } from './ScheduleDetailPage.js';
@@ -35,6 +36,8 @@ export interface MainContentProps {
   mainView: MainView;
   activeTab: ActiveTab;
   isDesignPage: boolean;
+  isDatahubPage: boolean;
+  browserCovered?: boolean;
   dedicatedPage: boolean;
   state: DesktopAgentState;
   displayMessages: ChatMessage[];
@@ -57,7 +60,7 @@ export interface MainContentProps {
   onNavigateProjects: () => void;
   onSelectSchedule: (id: string) => void;
   onBackFromScheduleDetail: () => void;
-  onSaveSchedule: (input: ScheduleInput) => void;
+  onSaveSchedule: (input: ScheduleInput) => void | Promise<unknown>;
   onRunSchedule: (id: string) => Promise<void>;
   onRefreshRuns: () => void;
   onViewScheduleRun: (runId: string) => Promise<void>;
@@ -80,6 +83,7 @@ export function MainContent(props: MainContentProps) {
     mainView,
     activeTab,
     isDesignPage,
+    isDatahubPage,
     dedicatedPage,
     state,
     displayMessages,
@@ -202,7 +206,29 @@ export function MainContent(props: MainContentProps) {
         />
       )}
 
-      {!dedicatedPage && !isDesignPage && (
+      {mainView === 'datahub' && state.agentMode !== 'datahub' && (
+        <div role="status" className="flex flex-1 items-center justify-center text-sm text-[#8b8b9a]">Opening DataHub…</div>
+      )}
+
+      {isDatahubPage && state.agentMode === 'datahub' && (
+        <DataHubPage
+          browserCovered={props.browserCovered}
+          sessionName={state.sessionName}
+          model={state.model}
+          agentMode={state.agentMode}
+          contextUsage={state.contextUsage}
+          messages={displayMessages}
+          streamText={streamText}
+          processing={processing}
+          status={status}
+          error={error}
+          commands={commands}
+          onSend={onSend}
+          onInterrupt={onInterrupt}
+        />
+      )}
+
+      {!dedicatedPage && !isDesignPage && mainView !== 'datahub' && (
         <AgentChatPage
           mainView={mainView}
           activeTab={activeTab}

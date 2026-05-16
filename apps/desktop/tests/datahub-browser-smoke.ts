@@ -1,3 +1,4 @@
+import { verifyScheduledRuns } from './datahub-schedules-smoke.js';
 import { verifyTabLifecycle } from './datahub-browser-tabs-smoke.js';
 import { currentBuilderFixture } from './datahub-browser-builder-smoke.js';
 import { verifyFreshRunCancellation } from './datahub-browser-fresh-run.js';
@@ -105,6 +106,10 @@ async function main() {
     browser.attachWindow(window);
     window.showInactive();
     browser.setBounds('chat-a', { x: 500, y: 100, width: 550, height: 600 });
+    if (process.env.FLEXCREW_SCHEDULE_ONLY) {
+      await verifyScheduledRuns(window, browser);
+      return;
+    }
     if (process.env.FLEXCREW_BROWSER_PROXY_ONLY) {
       await verifyDataHubProxy(window);
       return;

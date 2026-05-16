@@ -1,3 +1,4 @@
+import { getDataHubScheduleRunner, type DataHubScheduleRunner } from './datahub/scheduleRunner.js';
 import { app, shell, BrowserWindow, Tray, Menu, nativeImage } from 'electron';
 import { join, dirname } from 'path';
 import { existsSync } from 'fs';
@@ -14,28 +15,35 @@ configureBrowserNetwork(app);
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 let tray: Tray | null = null;
+let primaryWindow: BrowserWindow | null = null;
+let scheduleRuntime: DataHubScheduleRunner | undefined;
+const ownsInstance = app.requestSingleInstanceLock();
+if (!ownsInstance) app.quit();
+app.on('second-instance', () => {
+  primaryWindow?.show();
+  primaryWindow?.focus();
+});
 
 function createTray(logoPath: string) {
   const icon = nativeImage.createFromPath(logoPath).resize({ width: 16, height: 16 });
   tray = new Tray(icon);
   const contextMenu = Menu.buildFromTemplate([
-    { 
-      label: 'Show App', 
+    {
+      label: 'Show App',
       click: () => {
-        const windows = BrowserWindow.getAllWindows();
-        if (windows.length > 0) {
-          windows[0].show();
-          windows[0].focus();
-        }
-      }
+        const window =
+          primaryWindow && !primaryWindow.isDestroyed() ? primaryWindow : createWindow(logoPath);
+        window.show();
+        window.focus();
+      },
     },
     { type: 'separator' },
-    { 
-      label: 'Quit', 
+    {
+      label: 'Quit',
       click: () => {
         app.quit();
-      }
-    }
+      },
+    },
   ]);
   tray.setToolTip('FlexCrew');
   tray.setContextMenu(contextMenu);
@@ -59,6 +67,10 @@ function createWindow(logoPath: string): BrowserWindow {
     },
   });
 
+  primaryWindow = mainWindow;
+  mainWindow.on('closed', () => {
+    if (primaryWindow === mainWindow) primaryWindow = null;
+  });
   trustApplicationContents(mainWindow.webContents);
   dataHubBrowser.attachWindow(mainWindow);
   setDataHubBrowserBridge(dataHubBrowser);
@@ -90,6 +102,7 @@ if (!existsSync(currentUserData) && existsSync(legacyUserData)) {
 }
 
 app.whenReady().then(() => {
+  if (!ownsInstance) return;
   electronApp.setAppUserModelId('com.flexcrew.desktop');
   registerIpcHandlers();
   // Reconcile background tasks from a previous run so still-running ones reappear.
@@ -100,16 +113,22 @@ app.whenReady().then(() => {
   });
 
   const logoPath = join(__dirname, '../../../../assets/logo/logo.png');
-  
+
   if (process.platform === 'darwin' && app.dock) {
     app.dock.setIcon(nativeImage.createFromPath(logoPath));
   }
 
   createWindow(logoPath);
   createTray(logoPath);
+  try {
+    scheduleRuntime = getDataHubScheduleRunner();
+    scheduleRuntime.start();
+  } catch (error) {
+    console.error('DataHub schedules could not start:', error);
+  }
 
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) {
+    if (!primaryWindow || primaryWindow.isDestroyed()) {
       const path = join(__dirname, '../../../../assets/logo/logo.png');
       createWindow(path);
     }
@@ -118,4 +137,7 @@ app.whenReady().then(() => {
 
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
+});
+app.on('before-quit', () => {
+  scheduleRuntime?.stop();
 });

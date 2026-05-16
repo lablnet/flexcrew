@@ -1,3 +1,4 @@
+import type { DataHubSchedule } from '@flexcrew/core/types/datahubSchedule.js';
 import { useState } from 'react';
 import { RefreshCw, Layers, Code } from 'lucide-react';
 import type { Dataset, ExtractionTemplate, ExportFormat } from '@flexcrew/core/types/datahub.js';
@@ -7,6 +8,8 @@ import { DataHubDatasetCard } from './DataHubDatasetCard.js';
 import { DataHubTemplateCard } from './DataHubTemplateCard.js';
 
 interface CatalogProps {
+  schedules?: DataHubSchedule[];
+  onSchedule?(template: ExtractionTemplate): void;
   datasets: Dataset[];
   templates: ExtractionTemplate[];
   loading: boolean;
@@ -23,6 +26,8 @@ interface CatalogProps {
 }
 /** Render catalog tabs and cards; persistence and execution are supplied as actions. */
 export function DataHubCatalog({
+  schedules,
+  onSchedule,
   datasets,
   templates,
   loading,
@@ -117,6 +122,8 @@ export function DataHubCatalog({
             <DataHubTemplateCard
               key={t.id}
               template={t}
+              schedule={schedules?.find((s) => s.templateId === t.id)}
+              onSchedule={onSchedule}
               disabled={processing || !!running}
               covered={browserCovered}
               running={running}

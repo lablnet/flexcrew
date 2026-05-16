@@ -339,6 +339,49 @@ or **Reject repair**. Approvals are transactional and reject stale competing rep
 remain available in the version selector, and runs retain the version they used. Existing templates are
 imported as their first available version; edits made before version history existed cannot be reconstructed.
 
+## DataHub scheduled runs and change alerts
+
+Open **Templates → Schedule runs** on a saved template. Choose **Daily**, **Weekdays**, or **Weekly**,
+a local time, an IANA timezone (for example `Asia/Karachi`), and a **Unique record identity** column.
+Use a stable URL or ID that is present and unique on every record. Save the schedule to enable it;
+**Edit schedule** lets you disable it, run it now, cancel queued/running work, or remove it with confirmation.
+Removing a schedule keeps its template and extracted datasets. DataHub definitions also appear on the
+main **Scheduled** page, labelled **DataHub · Template**. Both entry points open the same editor and
+manage the same stored definition and job; editing there preserves the original browser login session.
+Run and monitor controls work independently of the active chat. **Open monitor** can open an idle window
+before the first run, and does not start extraction; choose **Run now** to execute the template.
+The button is labelled **Open browser monitor**. Idle windows offer Run now; sign-in and cancellation
+controls appear only while relevant. Completed runs show record count, duration, change counts, and
+**View results** for the exact saved run (up to 100 records in the monitor preview). Failed runs show
+a clear error and **Retry**. Manual runs keep their window visible. Successful automatic runs hide
+their monitor unless you explicitly opened it during the run; errors and sign-in requests keep it open.
+
+Schedules run locally while the desktop process is open, without an LLM turn. They do not wake a sleeping
+computer or catch up missed runs after shutdown. The selected timezone controls daylight-saving changes;
+a repeated wall-clock minute is deduplicated. Definitions, last outcomes, comparison baselines, and alerts
+persist in the DataHub SQLite catalog. Interrupted runs are reported on the next startup.
+
+The latest successful extraction becomes the initial baseline when available. Otherwise, the first
+successful scheduled run establishes it quietly. Later runs compare added, removed, and updated records,
+ignoring row order and nested object property order. Missing/duplicate identities and empty extractions
+fail clearly; failed or cancelled runs preserve the previous comparison baseline. Successful runs reuse
+the template's dataset and retain run history, so its records can be viewed and exported normally.
+
+Each schedule uses a dedicated native browser monitor, without navigating your interactive tab. It reuses
+the source chat's login session within the current app process; **Use this chat's browser login session**
+explicitly rebinds it when editing from another chat. Login cookies are not persisted across app restarts.
+When a supported login/CAPTCHA gate is detected, an attention alert asks you to open the monitor, finish
+signing in yourself, then choose **Continue after sign-in**. An unsuccessful continuation keeps the controls
+available. Closing the monitor or cancelling a run stops its extraction. Run and handoff timeout settings
+also apply to scheduled work. At most four completed monitors are retained.
+
+**Alerts** in the DataHub header shows the durable inbox, including events missed by system notifications.
+Data changes produce counts and **View changes** shows retained before/after records (up to 100 per change
+type). Unchanged runs and baseline creation send no notification. Errors and required human sign-in also
+notify; repeated identical failures remain quiet until a successful run resets them. OS delivery depends
+on system notification permissions; alerts remain available inside the app regardless. Deleting a dataset
+disables its schedule and clears its baseline; deleting a template removes its associated schedule/alerts.
+
 ## DataHub browser tabs and links
 
 Use **+ (New browser tab)** in the DataHub browser strip to open a blank tab. Enter a full URL or

@@ -54,6 +54,15 @@ export function openDataHubDatabase(dbPath: string): DataHubDatabase {
 export function initializeDataHubSchema(database: DataHubDatabase): void {
   // Initialize tables
   database.exec(`
+        CREATE TABLE IF NOT EXISTS datahub_schedules (
+          id TEXT PRIMARY KEY, template_id TEXT NOT NULL UNIQUE, data_json TEXT NOT NULL,
+          active_token TEXT, last_slot TEXT
+        );
+        CREATE TABLE IF NOT EXISTS datahub_schedule_alerts (
+          id TEXT PRIMARY KEY, schedule_id TEXT NOT NULL, data_json TEXT NOT NULL,
+          created_at TEXT NOT NULL, read_at TEXT, dedupe_key TEXT NOT NULL UNIQUE
+        );
+        CREATE INDEX IF NOT EXISTS idx_datahub_schedule_alerts_schedule ON datahub_schedule_alerts(schedule_id);
         CREATE TABLE IF NOT EXISTS datahub_templates (
           id TEXT PRIMARY KEY,
           name TEXT NOT NULL,

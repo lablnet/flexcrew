@@ -1,3 +1,4 @@
+import { formatDateTime } from '@flexcrew/core/utils/dateTime.js';
 import { CheckCircle2, AlertCircle, Loader2, SkipForward, Play } from 'lucide-react';
 import { cn } from '@lablnet/ui';
 import type { ScheduledTask } from '@flexcrew/core/types/schedule.js';
@@ -5,15 +6,6 @@ import type { ScheduledTask } from '@flexcrew/core/types/schedule.js';
 interface ScheduleRunOutputProps {
   schedule: ScheduledTask;
   compact?: boolean;
-}
-
-function formatRunTime(iso: string): string {
-  return new Date(iso).toLocaleString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
 }
 
 function statusMeta(status?: ScheduledTask['lastRunStatus']) {
@@ -46,7 +38,9 @@ export function ScheduleRunOutput({ schedule, compact = false }: ScheduleRunOutp
     return (
       <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3">
         <p className="text-xs text-muted-foreground m-0">
-          This schedule has not been run yet. Click <strong className="text-white font-medium">Run now</strong> to execute it and see output here.
+          This schedule has not been run yet. Click{' '}
+          <strong className="text-white font-medium">Run now</strong> to execute it and see output
+          here.
         </p>
       </div>
     );
@@ -58,10 +52,14 @@ export function ScheduleRunOutput({ schedule, compact = false }: ScheduleRunOutp
         <div className={cn('flex items-center gap-1.5 text-[10px] font-medium', meta.className)}>
           <meta.icon className="h-3 w-3 shrink-0" />
           <span>{meta.label}</span>
-          <span className="text-muted-foreground font-normal">· {formatRunTime(schedule.lastRunAt)}</span>
+          <span className="text-muted-foreground font-normal">
+            · {formatDateTime(schedule.lastRunAt, { includeYear: false, showTimeZone: true })}
+          </span>
         </div>
         {schedule.lastRunSummary && schedule.lastRunStatus !== 'running' && (
-          <p className="text-[10px] text-muted-foreground m-0 line-clamp-2">{schedule.lastRunSummary}</p>
+          <p className="text-[10px] text-muted-foreground m-0 line-clamp-2">
+            {schedule.lastRunSummary}
+          </p>
         )}
       </div>
     );
@@ -71,11 +69,16 @@ export function ScheduleRunOutput({ schedule, compact = false }: ScheduleRunOutp
     <div className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3 space-y-2">
       <div className="flex items-center justify-between gap-2">
         <div className={cn('flex items-center gap-1.5 text-xs font-medium', meta.className)}>
-          <meta.icon className={cn('h-3.5 w-3.5 shrink-0', schedule.lastRunStatus === 'running' && 'animate-spin')} />
+          <meta.icon
+            className={cn(
+              'h-3.5 w-3.5 shrink-0',
+              schedule.lastRunStatus === 'running' && 'animate-spin'
+            )}
+          />
           <span>{meta.label}</span>
         </div>
         <span className="text-[10px] text-muted-foreground shrink-0">
-          {formatRunTime(schedule.lastRunAt)}
+          {formatDateTime(schedule.lastRunAt, { includeYear: false, showTimeZone: true })}
           {schedule.lastRunDurationMs != null && schedule.lastRunStatus !== 'running' && (
             <> · {(schedule.lastRunDurationMs / 1000).toFixed(1)}s</>
           )}

@@ -15,7 +15,7 @@ interface ScheduleDialogProps {
   projectRoot: string;
   coworkWorkspaceFolder: string | null;
   permissionMode: PermissionMode;
-  onSave: (input: ScheduleInput) => void;
+  onSave: (input: ScheduleInput) => void | Promise<unknown>;
   onDelete: (id: string) => void;
   onPickFolder: () => void;
   onSetPermissionMode: (mode: PermissionMode) => void;
@@ -30,8 +30,8 @@ export function ScheduleDialog({
   onCreateWithAgent,
   ...formProps
 }: ScheduleDialogProps) {
-  const handleSave = (input: ScheduleInput) => {
-    onSave(input);
+  const handleSave = async (input: ScheduleInput) => {
+    await onSave(input);
     onOpenChange(false);
   };
 

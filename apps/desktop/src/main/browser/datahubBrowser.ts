@@ -39,6 +39,13 @@ import type { BrowserSession } from './datahubBrowserSession.js';
 
 /** Owns browser lifetime; extraction never creates or closes a second browser. */
 export class DataHubBrowserService implements DataHubBrowserBridge {
+  private readonly observers = new Set<(state: DataHubBrowserState) => void>();
+  /** Observe browser state without granting a page access to the application IPC bridge. */
+  subscribe(observer: (state: DataHubBrowserState) => void): () => void {
+    this.observers.add(observer);
+    return () => this.observers.delete(observer);
+  }
+
   private readonly tabs = new BrowserTabs();
   private entries = new Map<string, BrowserSession>();
   private active: string | null = null;
@@ -78,8 +85,14 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
 
   /** Send the current chat browser state only to the trusted application window. */
   private publish(name: string): void {
+    const state = this.state(name);
     if (this.window && !this.window.isDestroyed())
-      this.window.webContents.send('datahub:browser-state', this.state(name));
+      this.window.webContents.send('datahub:browser-state', state);
+    for (const observer of this.observers) {
+      try {
+        observer(state);
+      } catch {}
+    }
   }
 
   /** Create a sandboxed, per-chat browser and register its lifecycle/manual-takeover events. */

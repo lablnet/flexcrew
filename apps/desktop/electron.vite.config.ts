@@ -25,6 +25,14 @@ export default defineConfig({
     },
   },
   preload: {
+    build: {
+      rollupOptions: {
+        input: {
+          index: resolve('src/preload/index.ts'),
+          datahubMonitor: resolve('src/preload/datahubMonitor.ts'),
+        },
+      },
+    },
     plugins: [externalizeDepsPlugin()],
   },
   renderer: {

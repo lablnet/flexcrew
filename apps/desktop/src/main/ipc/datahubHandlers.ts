@@ -28,7 +28,8 @@ type ActiveChat = { agentMode: string; sessionName: string } | null;
 export function registerDataHubHandlers(
   handle: Handle,
   getState: () => ActiveChat,
-  browser: BrowserHost = dataHubBrowser
+  browser: BrowserHost = dataHubBrowser,
+  onCatalogMutation?: () => void
 ): void {
   const running = new Map<string, AbortController>();
   /** Check that a browser request belongs to the currently active DataHub chat. */
@@ -91,10 +92,12 @@ export function registerDataHubHandlers(
   handle('datahub:delete-template', (_event, name: string, id: string) => {
     requireActive(name);
     getDatasetStore().deleteTemplate(id);
+    onCatalogMutation?.();
   });
   handle('datahub:delete-dataset', (_event, name: string, id: string) => {
     requireActive(name);
     getDatasetStore().deleteDataset(id);
+    onCatalogMutation?.();
   });
   handle('datahub:template-history', (_event, id: string) => getTemplateHistory(id));
   handle('datahub:review-template', (_event, name: string, reviewId: string, decision: unknown) => {

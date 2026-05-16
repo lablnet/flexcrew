@@ -1,3 +1,4 @@
+import { formatDateTime } from '@flexcrew/core/utils/dateTime.js';
 import { DataHubTemplateHistory } from './DataHubTemplateHistory.js';
 import { DataHubRecordsTable } from './DataHubRecordsTable.js';
 import { useEffect, useState } from 'react';
@@ -109,7 +110,8 @@ export function DataHubInspector({
               >
                 {data.runs.map((run) => (
                   <option key={run.id} value={run.id}>
-                    {new Date(run.createdAt).toLocaleString()} · {run.status} · {run.rowCount} rows
+                    {formatDateTime(run.createdAt, { showTimeZone: true })} · {run.status} ·{' '}
+                    {run.rowCount} rows
                   </option>
                 ))}
               </select>

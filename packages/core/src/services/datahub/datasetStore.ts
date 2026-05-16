@@ -1,3 +1,4 @@
+import { DataHubScheduleStore } from './schedules/store.js';
 import { mapTemplateRow, mapDatasetRow } from './storeRows.js';
 import { inferDatasetSchema } from './schema.js';
 import * as fs from 'fs';
@@ -69,6 +70,11 @@ export class DatasetStore {
   /** Share immutable version/proposal storage while preserving the store's closed-connection guard. */
   get templateHistory(): TemplateHistoryStore {
     return new TemplateHistoryStore(this.db);
+  }
+
+  /** Share scheduled-run storage with the catalog transaction and closed-connection guard. */
+  get schedules(): DataHubScheduleStore {
+    return new DataHubScheduleStore(this.db);
   }
 
   // --- Template Methods ---
@@ -148,6 +154,8 @@ export class DatasetStore {
             templateFingerprint(this.getTemplate(candidate)!) === templateFingerprint(template)
         );
       for (const candidate of ids) {
+        if (this.schedules.forTemplate(candidate)?.activeToken)
+          throw new Error('Cancel the scheduled run before deleting this template.');
         if (
           this.db
             .prepare("SELECT id FROM datahub_runs WHERE template_id = ? AND status = 'running'")
@@ -162,6 +170,8 @@ export class DatasetStore {
         this.db
           .prepare('UPDATE datahub_runs SET template_id = NULL WHERE template_id = ?')
           .run(candidate);
+        const schedule = this.schedules.forTemplate(candidate);
+        if (schedule) this.schedules.delete(schedule.id);
         this.templateHistory.delete(candidate);
         this.db.prepare('DELETE FROM datahub_templates WHERE id = ?').run(candidate);
       }
@@ -172,8 +182,13 @@ export class DatasetStore {
   deleteDataset(id: string): void {
     this.transaction(() => {
       if (!this.getDataset(id)) throw new Error('Dataset not found.');
+      if (
+        this.schedules.list().some((schedule) => schedule.datasetId === id && schedule.activeToken)
+      )
+        throw new Error('Cancel the scheduled run before deleting this dataset.');
       if (this.getRuns(id).some((run) => run.status === 'running'))
         throw new Error('Wait for the dataset run to finish before deleting.');
+      this.schedules.datasetDeleted(id);
       this.db.prepare('DELETE FROM datahub_items WHERE dataset_id = ?').run(id);
       this.db.prepare('DELETE FROM datahub_runs WHERE dataset_id = ?').run(id);
       this.db.prepare('DELETE FROM datahub_datasets WHERE id = ?').run(id);
@@ -386,12 +401,10 @@ export function listDatasets(): Dataset[] {
 /** Expose the canonical saved-workflow catalog to host integrations. */
 export function listExtractionTemplates(): ExtractionTemplate[] {
   const store = getDatasetStore();
-  return store
-    .listTemplates()
-    .map((template) => ({
-      ...template,
-      pendingReviewCount: store.templateHistory.pendingCount(template.id),
-    }));
+  return store.listTemplates().map((template) => ({
+    ...template,
+    pendingReviewCount: store.templateHistory.pendingCount(template.id),
+  }));
 }
 
 /** Build a paginated run view and reject run IDs belonging to another dataset. */

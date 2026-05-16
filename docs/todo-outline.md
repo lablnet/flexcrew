@@ -173,7 +173,7 @@
 ## Improvements (planned)
 
 - [ ] Real `.pptx` / `.docx` deliverables (today Markdown/CSV stubs)
-- [ ] Zero-setup bundled hypervisor VM (hypermachine)
+- [x] Zero-setup bundled hypervisor VM (hypermachine)
 - [ ] LLM-powered `/compact` summarization
 - [ ] Desktop model picker (today hardcoded label)
 - [ ] Wire Cowork Ask/Act UI to `permissionMode`

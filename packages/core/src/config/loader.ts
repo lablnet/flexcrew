@@ -7,6 +7,8 @@ import { effortToTemperature } from './effort.js';
 import { getMcpConfigPath } from '../paths/flexcrewPaths.js';
 import { resolveConfigContextWindow } from './modelContext.js';
 
+import { fileURLToPath } from 'url';
+
 /**
  * Walk up from startDir and return the nearest ancestor `.env` file.
  * 
@@ -71,7 +73,10 @@ export class ConfigManager {
     const cwd = process.cwd();
 
     // Load install/app .env first (API keys), then project-specific .env (overrides).
-    const monorepoRoot = path.resolve(__dirname, '../../../../');
+    const currentDir = typeof __dirname !== 'undefined'
+      ? __dirname
+      : path.dirname(fileURLToPath(import.meta.url));
+    const monorepoRoot = path.resolve(currentDir, '../../../../');
     const isVitest = !!process.env.VITEST;
     
     let primaryEnv: string | null = null;

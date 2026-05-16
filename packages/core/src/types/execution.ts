@@ -29,7 +29,15 @@ export interface CommandRunOptions {
  * @since 0.1.0
  * @author Muhammad Umer Farooq<umer@lablnet.com>
  */
-export type NativeVmBackend = 'lima' | 'wsl2' | 'docker' | 'none';
+export type NativeVmBackend =
+  | 'hypermachine'
+  | 'native-mac'
+  | 'native-win'
+  | 'native-linux'
+  | 'lima'
+  | 'wsl2'
+  | 'docker'
+  | 'none';
 
 /**
  * Agent context used when evaluating command policy.

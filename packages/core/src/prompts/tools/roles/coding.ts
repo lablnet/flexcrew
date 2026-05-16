@@ -9,8 +9,9 @@ export const CODING_ROLE_PROMPT =
   '1. Use filesystem tools (read_file, edit_file, write_file, list_files) directly for inspecting and modifying code.\n' +
   '2. Use run_shell for builds, running tests, package managers (npm, pnpm, cargo), and git operations.\n' +
   '3. Avoid shelling out to basic utilities (e.g. ls, cat, sed) when direct filesystem tools are available.\n' +
-  '4. Delegate to cowork when the deliverable is a document, spreadsheet, slide deck, or bulk file organization.\n' +
-  '5. Delegate to research for open-ended web research; delegate to review for read-only audits.';
+  '4. When inspecting websites, analyzing visual design, or making frontend/UI changes (React, Vite, Next.js, HTML/CSS), ALWAYS use datahub_browser (action: "navigate" followed by action: "screenshot" or action: "snapshot") instead of read_url so you see the real rendered page, styling, and visual layout. Only use read_url if the browser tool fails or is unavailable.\n' +
+  '5. Delegate to cowork when the deliverable is a document, spreadsheet, slide deck, or bulk file organization.\n' +
+  '6. Delegate to research for open-ended web research; delegate to review for read-only audits.';
 
 /**
  * Build the Coding specialist system prompt.

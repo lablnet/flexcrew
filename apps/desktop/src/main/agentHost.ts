@@ -34,7 +34,7 @@ import {
 } from '@flexcrew/core/utils/toolResult.js';
 import type { ChatMessage, DesktopAgentState, DeliverableFile, SlashCommandInfo } from '../shared/types.js';
 import type { MessageAttachment, StagedAttachmentInput } from '@flexcrew/core/types/attachment.js';
-import { stageAttachments } from '@flexcrew/core/services/attachment/attachmentStore.js';
+import { stageAttachment, stageAttachments } from '@flexcrew/core/services/attachment/attachmentStore.js';
 import { ingestAttachmentsForAgent } from '@flexcrew/core/services/attachment/ingestAttachments.js';
 import { buildCommandContext } from './commandBridge.js';
 import {
@@ -339,6 +339,59 @@ function toolActivityLabel(toolName: string, input: unknown): string {
   return target ? `${action} · ${target}` : action;
 }
 
+function extractScreenshotAttachments(
+  sessionRoot: string,
+  sessionName: string,
+  rawOutput: unknown
+): MessageAttachment[] {
+  const attachments: MessageAttachment[] = [];
+  const findDataUrls = (val: unknown): string[] => {
+    const urls: string[] = [];
+    if (!val) return urls;
+    if (typeof val === 'string') {
+      const matches = val.match(/data:image\/png;base64,[A-Za-z0-9+/=]+/g);
+      if (matches) urls.push(...matches);
+    } else if (Array.isArray(val)) {
+      for (const item of val) urls.push(...findDataUrls(item));
+    } else if (typeof val === 'object') {
+      const obj = val as Record<string, unknown>;
+      if (typeof obj.dataUrl === 'string' && obj.dataUrl.startsWith('data:image/png;base64,')) {
+        urls.push(obj.dataUrl);
+      }
+      if (obj.image_url && typeof obj.image_url === 'object') {
+        const u = (obj.image_url as { url?: string }).url;
+        if (typeof u === 'string' && u.startsWith('data:image/png;base64,')) {
+          urls.push(u);
+        }
+      }
+      for (const k of Object.keys(obj)) {
+        if (k !== 'dataUrl' && k !== 'image_url') {
+          urls.push(...findDataUrls(obj[k]));
+        }
+      }
+    }
+    return urls;
+  };
+
+  const dataUrls = findDataUrls(rawOutput);
+  for (let i = 0; i < dataUrls.length; i++) {
+    const dataUrl = dataUrls[i];
+    const base64Data = dataUrl.replace(/^data:image\/png;base64,/, '');
+    try {
+      const attachment = stageAttachment(sessionRoot, sessionName, {
+        name: `screenshot-${Date.now()}-${i + 1}.png`,
+        mimeType: 'image/png',
+        kind: 'image',
+        data: base64Data,
+      });
+      attachments.push(attachment);
+    } catch {
+      // Ignore attachment staging errors
+    }
+  }
+  return attachments;
+}
+
 function messagesFromAgent(agent: AgentInstance): ChatMessage[] {
   const out: ChatMessage[] = [];
   let index = 0;
@@ -382,6 +435,12 @@ function messagesFromAgent(agent: AgentInstance): ChatMessage[] {
           timestamp: new Date().toISOString(),
         });
       } else if (shouldShowToolOutput(toolName, content)) {
+        const rawContent = (m as { content?: unknown }).content;
+        const attachments = extractScreenshotAttachments(
+          sessionStoreRoot(),
+          agent.config.sessionName || 'default',
+          rawContent
+        );
         out.push({
           id: `hist-${index++}`,
           role: 'activity',
@@ -396,6 +455,7 @@ function messagesFromAgent(agent: AgentInstance): ChatMessage[] {
           kind: 'output',
           meta: label,
           timestamp: new Date().toISOString(),
+          attachments: attachments.length > 0 ? attachments : undefined,
         });
       }
     } else if (type === 'ai') {
@@ -1709,6 +1769,10 @@ export async function sendMessage(
     let lastToolLabel = '';
 
     (agent as any).onToolStart = (name: unknown, input: unknown) => {
+      // Clear any partial streamed tokens from before the tool call so stale text doesn't linger
+      streamedText = '';
+      emit('agent:stream-end', { text: '' });
+
       const toolName = normalizeToolName(name);
       const label = toolActivityLabel(toolName, input);
       lastToolLabel = label;
@@ -1721,6 +1785,9 @@ export async function sendMessage(
       });
       const target = toolInputLabel(input);
       emit('agent:tool-start', { action: toolActionLabel(toolName), target });
+      if (toolName === 'datahub_browser') {
+        emit('agent:browser-opened', { sessionName: config?.sessionName });
+      }
     };
 
     (agent as any).onToolEnd = (name: unknown, output: unknown) => {
@@ -1737,6 +1804,11 @@ export async function sendMessage(
           timestamp: new Date().toISOString(),
         });
       } else if (shouldShowToolOutput(toolName, content)) {
+        const attachments = extractScreenshotAttachments(
+          sessionStoreRoot(),
+          config?.sessionName || 'default',
+          output
+        );
         appendLiveMessage({
           id: msgId(),
           role: 'tool',
@@ -1744,6 +1816,7 @@ export async function sendMessage(
           kind: 'output',
           meta: lastToolLabel,
           timestamp: new Date().toISOString(),
+          attachments: attachments.length > 0 ? attachments : undefined,
         });
       }
       emit('agent:tool-end', { name: toolName, output: content.slice(0, 500) });

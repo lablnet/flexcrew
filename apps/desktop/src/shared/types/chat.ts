@@ -32,6 +32,7 @@ export interface ToolOutputItem {
   content: string;
   timestamp: string;
   pending?: boolean;
+  attachments?: MessageAttachment[];
 }
 
 export type DisplayChatItem = ChatMessage | ToolOutputItem;

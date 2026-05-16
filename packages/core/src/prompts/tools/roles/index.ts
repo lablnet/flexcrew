@@ -6,3 +6,5 @@ export * from './research.js';
 export * from './review.js';
 export * from './testRunner.js';
 export * from './datahub.js';
+
+export * from './finance.js';

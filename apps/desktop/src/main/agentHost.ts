@@ -1,3 +1,5 @@
+import { bindFinanceWorkspace, clearFinanceWorkspace } from '@flexcrew/core/services/finance/context.js';
+import { getFinanceStore } from '@flexcrew/core/services/finance/store.js';
 import { dataHubBrowser } from './browser/datahubBrowser.js';
 import { BrowserWindow, shell, clipboard, Notification } from 'electron';
 import { setDesktopBridge } from '@flexcrew/core/services/bridge/desktopBridge.js';
@@ -129,6 +131,7 @@ let lastCoworkSessionName: string | null = null;
 let lastDesignSessionName: string | null = null;
 /** Last datahub session — restored when opening DataHub. */
 let lastDatahubSessionName: string | null = null;
+let lastFinanceSessionName: string | null = null;
 let viewingScheduleRun: DesktopAgentState['viewingScheduleRun'] = null;
 const activeScheduleRuns = new Set<string>();
 /** runId → live session while a background schedule turn is in progress. */
@@ -229,6 +232,7 @@ function effectiveCoworkFolders(): { primary: string | null; connected: string[]
 }
 
 function rememberLastSession(mode: AgentMode, name: string): void {
+  if (mode === 'finance' && name.startsWith('finance-')) { lastFinanceSessionName = name; return; }
   if (isCoworkSessionName(name)) {
     lastCoworkSessionName = name;
     return;
@@ -565,6 +569,7 @@ function pushState(): void {
 }
 
 async function shutdownBoot(): Promise<void> {
+  if (config?.sessionName) clearFinanceWorkspace(config.sessionName);
   dataHubBrowser.hide();
   stopScheduleRunner();
   if (boot) {
@@ -1291,6 +1296,11 @@ export async function applyWorkspaceFolder(
 }
 
 export async function setAgentMode(mode: AgentMode): Promise<DesktopAgentState> {
+  if (mode === 'finance') {
+    if (processing) throw new Error('Stop the current agent turn before opening Finance.');
+    const latest = getFinanceStore().list()[0];
+    return initAgent(getDesktopAppRoot(), lastFinanceSessionName ?? (latest ? `finance-${latest.id}` : defaultSessionName('finance')), 'finance', { coworkProjectId: undefined, appendSystemPrompt: '', connectedDirs: [] });
+  }
   if (mode === 'cowork') {
     const coworkRoot = resolveCoworkRoot();
     const lastProject = config?.coworkProjectId ?? getGlobalLastCoworkProjectId();
@@ -1371,6 +1381,25 @@ export async function setAgentMode(mode: AgentMode): Promise<DesktopAgentState> 
     appendSystemPrompt: ConfigManager.loadFromEnv(workspace).appendSystemPrompt,
     connectedDirs: [],
   });
+}
+
+/** Select a workspace-specific Finance conversation without mixing its evidence with another business. */
+export async function selectFinanceWorkspace(id: string): Promise<DesktopAgentState> {
+  if (processing) throw new Error('Wait for the current turn before switching Finance workspaces.');
+  getFinanceStore().load(id);
+  return initAgent(getDesktopAppRoot(), `finance-${id}`, 'finance', { coworkProjectId: undefined, appendSystemPrompt: '', connectedDirs: [] });
+}
+
+/** Capture the exact saved revision for the entire question, including all subsequent tool calls. */
+export async function askFinance(id: string, revision: number, question: string): Promise<DesktopAgentState | null> {
+  if (!boot || !config?.sessionName || config.agentMode !== 'finance') throw new Error('Open the Finance agent first.');
+  if (processing) throw new Error('A turn is already running.');
+  if (typeof question !== 'string' || !question.trim() || question.length > 20000) throw new Error('Enter a question up to 20,000 characters.');
+  const workspace = getFinanceStore().load(id);
+  if (workspace.revision !== revision) throw new Error('Workspace changed. Reload before asking Finance.');
+  bindFinanceWorkspace(config.sessionName, workspace);
+  await sendMessage(`[Finance workspace ${workspace.name}; ID ${workspace.id}; revision ${workspace.revision}]\n${question}`);
+  return getCurrentState();
 }
 
 export async function addConnectedFolders(folders: string[]): Promise<DesktopAgentState> {

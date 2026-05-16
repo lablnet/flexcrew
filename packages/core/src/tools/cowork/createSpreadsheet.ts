@@ -5,6 +5,7 @@ import { z } from 'zod';
 import * as fs from 'fs';
 import * as path from 'path';
 import { CoreTool } from '../base.js';
+import { writeSpreadsheetFile } from '../../utils/spreadsheet.js';
 import { CREATE_SPREADSHEET_TOOL_DESCRIPTION } from '../../prompts/tools/cowork/createSpreadsheet.js';
 
 const schema = z.object({
@@ -31,33 +32,10 @@ export class CreateSpreadsheetTool extends CoreTool<typeof schema> {
     if (!fs.existsSync(outputsDir)) fs.mkdirSync(outputsDir, { recursive: true });
     const outPath = path.join(outputsDir, filename);
 
-    if (filename.endsWith('.csv')) {
-      const lines = [
-        headers.map((h) => `"${h.replace(/"/g, '""')}"`).join(','),
-        ...rows.map((r) =>
-          r.map((c) => `"${String(c).replace(/"/g, '""')}"`).join(',')
-        ),
-      ];
-      fs.writeFileSync(outPath, lines.join('\n'), 'utf-8');
-      return `[OK] Created outputs/${filename} (${rows.length} rows)`;
+    const result = await writeSpreadsheetFile(outPath, { sheetName: sheet_name, headers, rows });
+    if (result.fallbackToCsv) {
+      return `[OK] exceljs unavailable — created ${path.basename(result.path)} instead`;
     }
-
-    try {
-      const ExcelJS = await import('exceljs');
-      const workbook = new ExcelJS.Workbook();
-      const sheet = workbook.addWorksheet(sheet_name);
-      sheet.addRow(headers);
-      for (const row of rows) sheet.addRow(row);
-      await workbook.xlsx.writeFile(outPath);
-      return `[OK] Created outputs/${filename} (${rows.length} rows, xlsx)`;
-    } catch {
-      const csvPath = outPath.replace(/\.xlsx?$/i, '.csv');
-      const lines = [
-        headers.join(','),
-        ...rows.map((r) => r.map(String).join(',')),
-      ];
-      fs.writeFileSync(csvPath, lines.join('\n'), 'utf-8');
-      return `[OK] exceljs unavailable — created ${path.basename(csvPath)} instead`;
-    }
+    return `[OK] Created outputs/${path.basename(result.path)} (${result.rowCount} rows${result.format === 'xlsx' ? ', xlsx' : ''})`;
   }
 }

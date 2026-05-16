@@ -50,6 +50,9 @@ export function normalizeToolResult(output: unknown): string {
 
   if (typeof output === 'string') return output;
 
+  // Multimodal tool results may arrive as bare content blocks. Keep image bytes out of logs.
+  if (Array.isArray(output)) return normalizeToolResult({ content: output });
+
   if (typeof output === 'object') {
     const obj = output as Record<string, unknown>;
 

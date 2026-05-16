@@ -12,6 +12,7 @@ import {
   ChevronDown, 
   Download,
   PanelLeftClose,
+  Database,
 } from 'lucide-react';
 import type { SessionMeta } from '@flexcrew/core/types/session.js';
 import type { CoworkProject } from '@flexcrew/core/types/cowork.js';
@@ -30,9 +31,10 @@ interface SessionSidebarProps {
   coworkProjects: CoworkProject[];
   coworkProjectId?: string;
   deliverables: DeliverableFile[];
-  activeTab: 'chat' | 'cowork' | 'code' | 'design';
+  activeTab: 'chat' | 'cowork' | 'code' | 'design' | 'datahub';
   onTabChange: (tab: 'chat' | 'cowork' | 'code') => void;
   onOpenDesign?: () => void;
+  onOpenDatahub?: () => void;
   onCollapse?: () => void;
   onSelect: (name: string) => void;
   onNew: () => void;
@@ -84,6 +86,7 @@ export function SessionSidebar({
   onSelectCoworkProject,
   onCreateCoworkProject,
   onOpenDesign,
+  onOpenDatahub,
   onCollapse,
   schedulesCount = 0,
 }: SessionSidebarProps) {
@@ -308,6 +311,26 @@ export function SessionSidebar({
             <SlidersHorizontal className="h-3.5 w-3.5 text-[#818cf8]" />
           </div>
           <span className="flex-1 font-medium">Design</span>
+        </button>
+
+        {/* DataHub Toggle Link */}
+        <button
+          type="button"
+          onClick={onOpenDatahub}
+          className={cn(
+            'flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs transition border-0 cursor-pointer',
+            mainView === 'datahub'
+              ? 'bg-emerald-500/15 text-emerald-300'
+              : 'hover:bg-white/[0.04] text-muted-foreground hover:text-white bg-transparent',
+          )}
+        >
+          <div className="w-5 h-5 rounded-md bg-emerald-500/10 flex items-center justify-center shrink-0">
+            <Database className="h-3.5 w-3.5 text-emerald-400" />
+          </div>
+          <span className="flex-1 font-medium">DataHub</span>
+          <span className="rounded bg-emerald-500/20 px-1 py-0.5 text-[9px] font-semibold text-emerald-400">
+            StepWright
+          </span>
         </button>
 
         {/* User profile row */}

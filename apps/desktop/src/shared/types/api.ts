@@ -12,37 +12,117 @@ import type { ScheduleInput, WorkspaceFile } from './workspace.js';
 export type { ApprovalChoice };
 
 export interface AgentApi {
+  dataHubBrowserTab(
+    name: string,
+    input: import('@flexcrew/core/types/datahubBrowser.js').BrowserTabAction
+  ): Promise<import('@flexcrew/core/types/datahubBrowser.js').DataHubBrowserState>;
+  dataHubBuilderAction: (
+    name: string,
+    input: import('@flexcrew/core/types/datahubBuilder.js').BuilderAction
+  ) => Promise<import('@flexcrew/core/types/datahubBrowser.js').DataHubBrowserState>;
+  previewDataHubBuilder: (
+    name: string,
+    input: import('@flexcrew/core/types/datahubBuilder.js').BuilderTemplateRequest
+  ) => Promise<import('@flexcrew/core/types/datahubBuilder.js').BuilderPreview>;
+  saveDataHubBuilder: (
+    name: string,
+    input: import('@flexcrew/core/types/datahubBuilder.js').BuilderTemplateRequest
+  ) => Promise<{
+    status: string;
+    verified: boolean;
+    rowCount: number;
+    template: import('@flexcrew/core/types/datahub.js').ExtractionTemplate;
+  }>;
+
+  getDataHubTemplateHistory: (
+    id: string
+  ) => Promise<import('@flexcrew/core/types/datahub.js').TemplateHistory>;
+  reviewDataHubTemplate: (
+    sessionName: string,
+    reviewId: string,
+    decision: 'approve' | 'reject'
+  ) => Promise<import('@flexcrew/core/types/datahub.js').ExtractionTemplate>;
+  deleteDataHubTemplate: (sessionName: string, id: string) => Promise<void>;
+  deleteDataHubDataset: (sessionName: string, id: string) => Promise<void>;
+  getDataHubTemplate: (
+    id: string
+  ) => Promise<import('@flexcrew/core/types/datahub.js').ExtractionTemplate | null>;
+  getDataHubDataset: (
+    id: string,
+    runId?: string,
+    offset?: number
+  ) => Promise<import('@flexcrew/core/types/datahub.js').DataHubDatasetView>;
+  dataHubBrowserBounds: (
+    name: string,
+    bounds: import('@flexcrew/core/types/datahubBrowser.js').BrowserBounds | null
+  ) => Promise<import('@flexcrew/core/types/datahubBrowser.js').DataHubBrowserState | null>;
+  dataHubBrowserState: (
+    name: string
+  ) => Promise<import('@flexcrew/core/types/datahubBrowser.js').DataHubBrowserState | null>;
+  dataHubBrowserOpen: (
+    name: string,
+    url: string
+  ) => Promise<import('@flexcrew/core/types/datahubBrowser.js').DataHubBrowserState>;
+  dataHubBrowserControl: (
+    name: string,
+    action: import('@flexcrew/core/types/datahubBrowser.js').BrowserControl
+  ) => Promise<import('@flexcrew/core/types/datahubBrowser.js').DataHubBrowserState>;
+  runDataHubTemplate: (
+    name: string,
+    id: string
+  ) => Promise<import('@flexcrew/core/types/datahub.js').DataHubRunResult>;
+  saveDataHubRecording: (name: string, title: string) => Promise<string>;
+  onDataHubBrowserState: (
+    cb: (state: import('@flexcrew/core/types/datahubBrowser.js').DataHubBrowserState) => void
+  ) => () => void;
   init: (projectRoot?: string) => Promise<DesktopAgentState>;
   listSessions: () => Promise<SessionMeta[]>;
   switchSession: (name: string) => Promise<DesktopAgentState>;
-  newSession: (mode?: import('@flexcrew/core/types/agent.js').AgentMode) => Promise<DesktopAgentState>;
+  newSession: (
+    mode?: import('@flexcrew/core/types/agent.js').AgentMode
+  ) => Promise<DesktopAgentState>;
   sendMessage: (
     text: string,
     attachmentInputs?: StagedAttachmentInput[],
-    existingAttachments?: MessageAttachment[],
+    existingAttachments?: MessageAttachment[]
   ) => Promise<DesktopAgentState | null>;
   pickAttachmentFiles: (sessionName: string) => Promise<MessageAttachment[]>;
   pickAttachmentDirectory: (sessionName: string) => Promise<MessageAttachment | null>;
-  stageAttachmentBlobs: (sessionName: string, blobs: StagedAttachmentInput[]) => Promise<MessageAttachment[]>;
-  readAttachmentPreview: (storedPath: string) => Promise<{ dataUrl?: string; text?: string; isImage: boolean }>;
+  stageAttachmentBlobs: (
+    sessionName: string,
+    blobs: StagedAttachmentInput[]
+  ) => Promise<MessageAttachment[]>;
+  readAttachmentPreview: (
+    storedPath: string
+  ) => Promise<{ dataUrl?: string; text?: string; isImage: boolean }>;
   interrupt: () => Promise<DesktopAgentState | null>;
   approve: (id: string, choice: ApprovalChoice) => void;
   submitQA: (id: string, answers: Record<string, string>) => void;
   cancelQA: (id: string) => void;
   getState: () => Promise<DesktopAgentState | null>;
   listCommands: () => Promise<SlashCommandInfo[]>;
-  setMode: (mode: 'build' | 'chat' | 'cowork' | 'design') => Promise<DesktopAgentState>;
+  setMode: (mode: 'build' | 'chat' | 'cowork' | 'design' | 'datahub') => Promise<DesktopAgentState>;
+  listDatasets: () => Promise<import('@flexcrew/core/types/datahub.js').Dataset[]>;
+  listExtractionTemplates: () => Promise<
+    import('@flexcrew/core/types/datahub.js').ExtractionTemplate[]
+  >;
+  exportDataset: (
+    datasetId: string,
+    format: import('@flexcrew/core/types/datahub.js').ExportFormat
+  ) => Promise<string>;
   getDesignDocument: () => Promise<import('@flexcrew/core/types/design.js').DesignDocument | null>;
   exportDesign: (format: 'fig' | 'xd' | 'svg') => Promise<string | null>;
   patchDesignCanvas: (
-    patch: import('@flexcrew/core/types/design.js').DesignCanvasPatch,
+    patch: import('@flexcrew/core/types/design.js').DesignCanvasPatch
   ) => Promise<import('@flexcrew/core/types/design.js').DesignDocument | null>;
   listBackgroundTasks: () => Promise<import('@flexcrew/core/types/task.js').BackgroundTask[]>;
   stopBackgroundTask: (
-    taskId: string,
+    taskId: string
   ) => Promise<import('@flexcrew/core/types/task.js').BackgroundTask[]>;
   onCanvasUpdated: (
-    cb: (data: { designDocument: import('@flexcrew/core/types/design.js').DesignDocument | null }) => void,
+    cb: (data: {
+      designDocument: import('@flexcrew/core/types/design.js').DesignDocument | null;
+    }) => void
   ) => () => void;
   addConnectedFolders: (folders: string[]) => Promise<DesktopAgentState>;
   selectCoworkProject: (id: string) => Promise<DesktopAgentState>;
@@ -77,7 +157,7 @@ export interface AgentApi {
   setCoworkWorkspace: (folder: string) => Promise<DesktopAgentState>;
   applyWorkspaceFolder: (
     mode: import('@flexcrew/core/types/agent.js').AgentMode,
-    folder: string,
+    folder: string
   ) => Promise<DesktopAgentState>;
   applyWorkspaceFolders: (folders: string[]) => Promise<DesktopAgentState>;
   pickProject: () => Promise<DesktopAgentState | null>;
@@ -90,10 +170,14 @@ export interface AgentApi {
   onStreamStart: (cb: () => void) => () => void;
   onStreamEnd: (cb: (data: { text: string }) => void) => () => void;
   onToolStart: (cb: (data: { action: string; target: string }) => void) => () => void;
-  onApprovalNeeded: (cb: (data: { id: string; type: string; details: string }) => void) => () => void;
+  onApprovalNeeded: (
+    cb: (data: { id: string; type: string; details: string }) => void
+  ) => () => void;
   onQANeeded: (cb: (data: { id: string; questions: Question[] }) => void) => () => void;
   onError: (cb: (data: { message: string }) => void) => () => void;
-  onScheduleRun: (cb: (data: { taskId: string; runId: string; name: string; status: string }) => void) => () => void;
+  onScheduleRun: (
+    cb: (data: { taskId: string; runId: string; name: string; status: string }) => void
+  ) => () => void;
   onScheduleRunEnd: (cb: (data: { taskId: string; runId: string }) => void) => () => void;
 }
 

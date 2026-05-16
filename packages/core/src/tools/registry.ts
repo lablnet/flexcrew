@@ -18,9 +18,32 @@ import { DESKTOP_TOOLS } from './desktop/index.js';
 import { ORCHESTRATION_TOOLS } from './orchestration/index.js';
 import { COWORK_TOOLS } from './cowork/index.js';
 import { DESIGN_TOOLS } from './design/index.js';
+import {
+  DataHubBrowserTool,
+  SaveTemplateTool,
+  ValidateTemplateTool,
+  GetTemplateTool,
+  DiscoverAndExtractTool,
+  RunTemplateTool,
+  ListDatasetsTool,
+  ExportDatasetTool,
+  DiffDatasetsTool,
+} from './datahub/index.js';
 import { CoreTool } from './base.js';
 import { Workspace } from '../workspace/Workspace.js';
 import { StructuredTool } from '@langchain/core/tools';
+
+export const DATAHUB_TOOLS = [
+  new DataHubBrowserTool(),
+  new SaveTemplateTool(),
+  new ValidateTemplateTool(),
+  new GetTemplateTool(),
+  new DiscoverAndExtractTool(),
+  new RunTemplateTool(),
+  new ListDatasetsTool(),
+  new ExportDatasetTool(),
+  new DiffDatasetsTool(),
+];
 
 const ALL_TOOLS_RAW = [
   ...FILESYSTEM_TOOLS,
@@ -42,6 +65,7 @@ const ALL_TOOLS_RAW = [
   ...ORCHESTRATION_TOOLS,
   ...COWORK_TOOLS,
   ...DESIGN_TOOLS,
+  ...DATAHUB_TOOLS,
   askMultipleChoiceTool,
 ];
 

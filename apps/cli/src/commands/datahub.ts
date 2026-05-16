@@ -1,0 +1,67 @@
+import type { Command } from 'commander';
+
+/** Register DataHub CLI actions without coupling them to the main program bootstrap. */
+export function registerDataHubCommand(program: Command): void {
+  program
+    .command('datahub')
+    .description('Manage DataHub datasets, runs, and StepWright extractions')
+    .argument('[action]', 'list, run, or export', 'list')
+    .option('--id <id>', 'Dataset or template ID')
+    .option('--format <format>', 'Export format (xlsx, csv, tsv, json)', 'xlsx')
+    .action(async (action, opts) => {
+      const { getDatasetStore } = await import('@flexcrew/core/services/datahub/datasetStore.js');
+      const store = getDatasetStore();
+
+      if (action === 'list') {
+        const datasets = store.listDatasets();
+        const templates = store.listTemplates();
+        console.log(`\n=== DataHub Datasets (${datasets.length}) ===`);
+        for (const ds of datasets) {
+          const runs = store.getRuns(ds.id);
+          console.log(`* ${ds.name} (ID: ${ds.id}) — ${runs.length} runs`);
+        }
+        console.log(`\n=== Saved StepWright Templates (${templates.length}) ===`);
+        for (const tpl of templates) {
+          console.log(`* ${tpl.name} (ID: ${tpl.id}) — URL: ${tpl.sourceUrl}`);
+        }
+      } else if (action === 'run') {
+        if (!opts.id) {
+          console.error('Error: specify --id <template-id> to run');
+          process.exit(1);
+        }
+        const { StepWrightRunner } = await import(
+          '@flexcrew/core/services/datahub/stepwrightRunner.js'
+        );
+        const tpl = store.getTemplate(opts.id);
+        if (!tpl) {
+          console.error(`Template not found: ${opts.id}`);
+          process.exit(1);
+        }
+        console.log(`Running StepWright template: ${tpl.name} (zero LLM tokens)...`);
+        const rows = await StepWrightRunner.runTemplates(tpl.templates);
+        console.log(`Extracted ${rows.length} rows successfully.`);
+      } else if (action === 'export') {
+        if (!opts.id) {
+          console.error('Error: specify --id <dataset-id> to export');
+          process.exit(1);
+        }
+        const { DataHubExportService } = await import(
+          '@flexcrew/core/services/datahub/exportService.js'
+        );
+        const ds = store.getDataset(opts.id);
+        if (!ds) {
+          console.error(`Dataset not found: ${opts.id}`);
+          process.exit(1);
+        }
+        const items = store.getItems(ds.id);
+        const outPath = `outputs/${ds.name.toLowerCase().replace(/[^a-z0-9]+/g, '_')}.${opts.format}`;
+        await DataHubExportService.exportDataset(
+          opts.format,
+          outPath,
+          ds.name,
+          items.map((i) => i.data)
+        );
+        console.log(`Exported dataset to: ${outPath}`);
+      }
+    });
+}

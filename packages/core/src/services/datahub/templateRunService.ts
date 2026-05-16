@@ -1,3 +1,5 @@
+import { checkFieldQuality, assertFieldQuality, qualitySummary } from './quality/checks.js';
+import type { QualityReport } from '../../types/datahubQuality.js';
 import { runFailureStatus } from './operationErrors.js';
 import { randomUUID } from 'node:crypto';
 import { getDatasetStore } from './datasetStore.js';
@@ -54,15 +56,21 @@ export async function runSavedTemplate(
     // The owning schedule records its run ID in this transaction so crash recovery cannot lose the association.
     options.onStarted?.(id, runId);
   });
+  let qualityReport: QualityReport | undefined;
   try {
     const rows = await StepWrightRunner.runTemplates(
       withSourceNavigation(template.templates, template.sourceUrl),
       { schema: template.schema }
     );
+    if (template.qualityRules?.enabled)
+      qualityReport = checkFieldQuality(rows, template.qualityRules, template.sourceUrl);
+    assertFieldQuality(qualityReport);
     assertExtractionRows(rows);
     const completedAt = new Date().toISOString();
     const durationMs = Date.now() - started;
-    const summary = `Completed: ${rows.length} rows extracted.`;
+    const summary =
+      `Completed: ${rows.length} rows extracted.` +
+      (qualityReport ? ` ${qualitySummary(qualityReport)}` : '');
     store.transaction(() => {
       store.saveDataset({
         ...store.getDataset(id)!,
@@ -81,6 +89,7 @@ export async function runSavedTemplate(
       store.saveRun({
         ...run,
         status: 'completed',
+        qualityReport,
         rowCount: rows.length,
         durationMs,
         summary,
@@ -89,6 +98,7 @@ export async function runSavedTemplate(
     });
     return {
       status: 'completed',
+      qualityReport,
       datasetId: id,
       runId,
       templateId: template.id,
@@ -100,6 +110,7 @@ export async function runSavedTemplate(
     store.saveRun({
       ...run,
       status: runFailureStatus(error),
+      qualityReport,
       durationMs: Date.now() - started,
       error: error instanceof Error ? error.message : String(error),
       completedAt: new Date().toISOString(),

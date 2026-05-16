@@ -1,3 +1,5 @@
+import { DataHubQualitySettings } from './DataHubQualitySettings.js';
+import { DataHubQualityReport } from './DataHubQualityReport.js';
 import { DataHubRunComparison } from './DataHubRunComparison.js';
 import { formatDateTime } from '@flexcrew/core/utils/dateTime.js';
 import { DataHubTemplateHistory } from './DataHubTemplateHistory.js';
@@ -6,7 +8,7 @@ import { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import type { DataHubDatasetView, ExtractionTemplate } from '@flexcrew/core/types/datahub.js';
 
-export type DataHubSelection = { kind: 'dataset' | 'template'; id: string };
+export type DataHubSelection = { kind: 'dataset' | 'template'; id: string; panel?: 'quality' };
 /** Inspect exact template JSON or paginated records/run history while ignoring stale async responses. */
 export function DataHubInspector({
   selection,
@@ -24,6 +26,7 @@ export function DataHubInspector({
   const [runId, setRunId] = useState<string>();
   const [offset, setOffset] = useState(0);
   const [error, setError] = useState('');
+  const [qualityOpen, setQualityOpen] = useState(selection.panel === 'quality');
   const [comparing, setComparing] = useState(false);
   const [loading, setLoading] = useState(false);
   useEffect(() => {
@@ -87,7 +90,28 @@ export function DataHubInspector({
         </p>
       )}
       {template && (
+        <div className="flex gap-4 px-4 py-2 text-xs">
+          <button aria-pressed={!qualityOpen} onClick={() => setQualityOpen(false)}>
+            Template JSON / history
+          </button>
+          <button aria-pressed={qualityOpen} onClick={() => setQualityOpen(true)}>
+            Quality checks
+          </button>
+        </div>
+      )}
+      {template && qualityOpen && (
+        <DataHubQualitySettings
+          id={template.id}
+          sessionName={sessionName}
+          onSaved={(next) => {
+            setTemplate(next);
+            onCatalogChange();
+          }}
+        />
+      )}
+      {template && !qualityOpen && (
         <DataHubTemplateHistory
+          key={template.updatedAt}
           id={selection.id}
           sessionName={sessionName}
           onChange={(next) => {
@@ -135,6 +159,16 @@ export function DataHubInspector({
               {data.total} rows · {Object.keys(data.dataset.schema).length} fields
             </span>
           </div>
+          {selected?.qualityReport && (
+            <DataHubQualityReport
+              report={selected.qualityReport}
+              onShowRow={
+                selected.status === 'completed'
+                  ? (row) => setOffset(Math.floor((row - 1) / 100) * 100)
+                  : undefined
+              }
+            />
+          )}
           {selected?.error && (
             <p role="alert" className="px-4 text-xs text-red-300">
               {selected.error}

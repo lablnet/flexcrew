@@ -108,8 +108,9 @@ export class DataHubScheduledBrowser {
     if (!monitor || monitor.window.isDestroyed()) return;
     monitor.completion = result;
     monitor.window.webContents.send('datahub:monitor-complete', result);
-    if (automatic && result.status === 'success' && !monitor.userOpened) monitor.window.hide();
-    else if (result.status === 'error') monitor.window.showInactive();
+    if (automatic && result.status === 'success' && !result.qualityWarning && !monitor.userOpened)
+      monitor.window.hide();
+    else if (result.status === 'error' || result.qualityWarning) monitor.window.showInactive();
   }
   /** Keep completed monitors bounded, disposing embedded pages before the parent window teardown. */
   private createMonitor(schedule: DataHubSchedule): MonitorWindow {

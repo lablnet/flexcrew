@@ -99,8 +99,8 @@ export class DatasetStore {
       if (previous) this.templateHistory.record(previous, 'Baseline before update');
       const stmt = this.db.prepare(`
       INSERT OR REPLACE INTO datahub_templates 
-      (id, name, description, source_url, templates_json, schema_json, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      (id, name, description, source_url, templates_json, schema_json, created_at, updated_at, quality_json)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
       stmt.run(
         template.id,
@@ -110,7 +110,8 @@ export class DatasetStore {
         JSON.stringify(template.templates),
         JSON.stringify(template.schema),
         template.createdAt,
-        template.updatedAt
+        template.updatedAt,
+        template.qualityRules ? JSON.stringify(template.qualityRules) : null
       );
       this.templateHistory.record(template, previous ? 'Approved update' : 'Initial version');
       return template;
@@ -263,8 +264,8 @@ export class DatasetStore {
     this.requireDatabase();
     const stmt = this.db.prepare(`
       INSERT OR REPLACE INTO datahub_runs 
-      (id, dataset_id, template_id, status, row_count, duration_ms, summary, error, created_at, completed_at, template_version)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      (id, dataset_id, template_id, status, row_count, duration_ms, summary, error, created_at, completed_at, template_version, quality_report_json)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `);
     stmt.run(
       run.id,
@@ -277,7 +278,8 @@ export class DatasetStore {
       run.error || null,
       run.createdAt,
       run.completedAt || null,
-      run.templateVersion ?? null
+      run.templateVersion ?? null,
+      run.qualityReport ? JSON.stringify(run.qualityReport) : null
     );
   }
 
@@ -294,6 +296,7 @@ export class DatasetStore {
       datasetId: row.dataset_id,
       templateId: row.template_id,
       templateVersion: row.template_version ?? undefined,
+      ...(row.quality_report_json ? { qualityReport: JSON.parse(row.quality_report_json) } : {}),
       status: row.status,
       rowCount: row.row_count,
       durationMs: row.duration_ms,

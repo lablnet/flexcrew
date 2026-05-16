@@ -48,7 +48,7 @@ ipcRenderer.on('datahub:browser-state', (_event, state: DataHubBrowserState) => 
 });
 ipcRenderer.on('datahub:monitor-complete', (_event, result: DataHubMonitorCompletion) => {
   phase = 'finished';
-  document.body.dataset.phase = result.status;
+  document.body.dataset.phase = result.qualityWarning ? 'warning' : result.status;
   label(
     'status',
     result.status === 'success'

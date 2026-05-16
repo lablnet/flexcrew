@@ -1,3 +1,4 @@
+import type { QualityRules, QualityReport } from './datahubQuality.js';
 import { z } from 'zod';
 
 /**
@@ -78,6 +79,7 @@ export type TabTemplate = z.infer<typeof TabTemplateSchema>;
  * DataHub Extraction Template definition stored in SQLite/Postgres.
  */
 export interface ExtractionTemplate {
+  qualityRules?: QualityRules;
   pendingReviewCount?: number;
   id: string;
   name: string;
@@ -105,6 +107,7 @@ export interface Dataset {
 }
 
 export interface DatasetRun {
+  qualityReport?: QualityReport;
   id: string;
   datasetId: string;
   templateId?: string;
@@ -147,6 +150,7 @@ export interface DatasetDiffResult {
 export type ExportFormat = 'xlsx' | 'csv' | 'tsv' | 'json';
 
 export interface DataHubRunResult {
+  qualityReport?: QualityReport;
   status: 'completed';
   datasetId: string;
   runId: string;

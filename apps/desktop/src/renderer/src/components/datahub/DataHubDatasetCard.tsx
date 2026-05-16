@@ -53,6 +53,14 @@ export function DataHubDatasetCard({
           ? `${dataset.latestRun.status} · ${dataset.latestRun.rowCount} rows`
           : 'No runs yet'}
       </p>
+      {dataset.latestRun?.qualityReport && (
+        <p
+          className={`text-[10px] my-1 ${dataset.latestRun.qualityReport.status === 'passed' ? 'text-emerald-300' : 'text-amber-300'}`}
+        >
+          Quality {dataset.latestRun.qualityReport.status} ·{' '}
+          {dataset.latestRun.qualityReport.totalIssues} issues · Open records for details
+        </p>
+      )}
       {dataset.latestRun && dataset.latestRun.status !== 'completed' && (
         <p className="text-[10px] text-[#a5a5b5]">
           Exports use the latest successful run. Previous runs remain in record history.

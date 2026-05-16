@@ -14,5 +14,9 @@ export function templateFingerprint(template: ExtractionTemplate): string {
               .map((key) => [key, canonical(value[key])])
           )
         : value;
-  return JSON.stringify([new URL(template.sourceUrl).href, canonical(template.templates)]);
+  return JSON.stringify([
+    new URL(template.sourceUrl).href,
+    canonical(template.templates),
+    ...(template.qualityRules ? [canonical(template.qualityRules)] : []),
+  ]);
 }

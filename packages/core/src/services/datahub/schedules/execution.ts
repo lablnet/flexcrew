@@ -1,3 +1,4 @@
+import { qualitySummary } from '../quality/checks.js';
 import { createHash, randomUUID } from 'node:crypto';
 import type { DataHubSchedule, DataHubScheduleAlert } from '../../../types/datahubSchedule.js';
 import type { DataHubRunResult } from '../../../types/datahub.js';
@@ -122,11 +123,23 @@ export class DataHubScheduledExecution {
           )
         : null;
       const changed = !!changes && Object.values(changes.counts).some(Boolean);
-      const message = !previous
+      const comparisonMessage = !previous
         ? `Baseline established: ${rows.length} records.`
         : changed
           ? `${changes!.counts.added} added · ${changes!.counts.removed} removed · ${changes!.counts.updated} updated`
           : `No changes: ${rows.length} records checked.`;
+      const qualityWarning =
+        run.qualityReport?.status === 'warning' ? run.qualityReport : undefined;
+      const qualityHash = qualityWarning
+        ? createHash('sha256')
+            .update(
+              JSON.stringify([qualityWarning.rules, qualityWarning.counts, qualityWarning.issues])
+            )
+            .digest('hex')
+        : undefined;
+      const message =
+        comparisonMessage + (qualityWarning ? ' ' + qualitySummary(qualityWarning) : '');
+      let qualityAlert: DataHubScheduleAlert | undefined;
       let changeAlert: DataHubScheduleAlert | undefined;
       this.store.transaction(() => {
         const next = this.store.schedules.finish(id, token, {
@@ -136,7 +149,16 @@ export class DataHubScheduledExecution {
           lastStatus: !previous ? 'baseline' : changed ? 'changed' : 'unchanged',
           lastMessage: message,
           lastErrorHash: undefined,
+          lastQualityHash: qualityHash,
         });
+        if (next && qualityWarning && qualityHash !== current.lastQualityHash) {
+          const alert = scheduleAlert(next, 'quality', qualitySummary(qualityWarning), {
+            datasetId: result.datasetId,
+            runId: result.runId,
+          });
+          if (this.store.schedules.addAlert(alert, id + ':quality:' + result.runId))
+            qualityAlert = alert;
+        }
         if (next && changed) {
           const alert = scheduleAlert(next, 'changes', message, {
             datasetId: result.datasetId,
@@ -150,6 +172,7 @@ export class DataHubScheduledExecution {
         }
       });
       this.publish(changeAlert);
+      if (qualityAlert) this.publish(qualityAlert);
       return {
         result,
         status: !previous ? 'baseline' : changed ? 'changed' : 'unchanged',

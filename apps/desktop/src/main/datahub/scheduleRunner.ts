@@ -62,7 +62,7 @@ export class DataHubScheduleRunner {
     const notification = new Notification({
       title: `DataHub · ${alert.name}`,
       body:
-        alert.kind === 'changes'
+        alert.kind === 'changes' || alert.kind === 'quality'
           ? alert.message
           : alert.kind === 'attention'
             ? 'Sign-in is needed. Open the scheduled browser to continue.'
@@ -148,11 +148,13 @@ export class DataHubScheduleRunner {
             ? {
                 status: 'success',
                 message:
-                  outcome.status === 'baseline'
+                  (result.qualityReport?.status === 'warning' ? result.summary + ' ' : '') +
+                  (outcome.status === 'baseline'
                     ? 'Baseline established. Future runs will check for changes.'
                     : outcome.status === 'unchanged'
                       ? 'No changes found. Records saved successfully.'
-                      : 'Changes found. Records saved successfully.',
+                      : 'Changes found. Records saved successfully.'),
+                qualityWarning: result.qualityReport?.status === 'warning',
                 rowCount: result.rowCount,
                 durationMs: result.durationMs,
                 datasetId: result.datasetId,

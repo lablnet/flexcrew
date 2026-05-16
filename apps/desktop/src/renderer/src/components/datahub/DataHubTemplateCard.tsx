@@ -83,6 +83,13 @@ export function DataHubTemplateCard({
       </button>
       <button
         type="button"
+        onClick={() => onSelect({ kind: 'template', id: template.id, panel: 'quality' })}
+        className="block mb-2 text-[10px] text-indigo-300"
+      >
+        Quality checks{template.qualityRules?.enabled ? ' · Enabled' : ''}
+      </button>
+      <button
+        type="button"
         disabled={disabled || covered}
         onClick={() => void onRun(template)}
         className="flex w-full items-center justify-center gap-1.5 rounded bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 text-xs font-medium py-1.5 transition border-0 cursor-pointer"

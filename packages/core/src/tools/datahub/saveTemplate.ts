@@ -1,3 +1,4 @@
+import { QualityRulesSchema } from '../../types/datahubQuality.js';
 import { saveVerifiedTemplate } from '../../services/datahub/templateService.js';
 import { z } from 'zod';
 import { CoreTool } from '../base.js';
@@ -14,6 +15,9 @@ const schema = z.object({
   url: z.string().url(),
   description: z.string().optional(),
   templates: z.array(TabTemplateSchema).min(1),
+  quality_rules: QualityRulesSchema.optional().describe(
+    'Optional user-requested quality rules for a new template. Existing template rules are preserved.'
+  ),
 });
 
 export class SaveTemplateTool extends CoreTool<typeof schema> {

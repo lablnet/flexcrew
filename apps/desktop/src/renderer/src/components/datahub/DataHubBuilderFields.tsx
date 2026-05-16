@@ -10,7 +10,7 @@ import type {
 export const builderButton =
   'inline-flex items-center justify-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1.5 text-[11px] text-[#d4d4df] hover:bg-white/10 disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer';
 export const builderInput =
-  'w-full min-w-0 rounded-lg border border-white/10 bg-[#202027] px-2.5 py-2 text-xs text-white outline-none focus:border-emerald-500/60';
+  'w-full min-w-0 rounded-lg border border-white/10 bg-[#202027] px-2.5 py-2 text-xs text-white outline-none focus:border-indigo-500/60';
 
 /** Label one inspected node with a typed value, keeping the form separate from the editor workflow. */
 export function DataHubBuilderSelection({
@@ -32,14 +32,14 @@ export function DataHubBuilderSelection({
   }, [selection.id]);
   return (
     <form
-      className="rounded-xl border border-emerald-400/25 bg-emerald-400/5 p-3 space-y-2"
+      className="rounded-xl border border-indigo-400/25 bg-indigo-400/5 p-3 space-y-2"
       onSubmit={(event) => {
         event.preventDefault();
         if (!locked && label.trim())
           void action({ action: 'add', selectionId: selection.id, name: label, dataType: type });
       }}
     >
-      <p className="m-0 truncate text-[11px] text-emerald-200" title={selection.text}>
+      <p className="m-0 truncate text-[11px] text-indigo-200" title={selection.text}>
         Selected {selection.tag}:{' '}
         {selection.text || selection.href || selection.src || '(empty content)'}
       </p>
@@ -64,7 +64,7 @@ export function DataHubBuilderSelection({
           {selection.src !== undefined && <option value="src">Image URL</option>}
         </select>
         <button
-          className={builderButton + ' !bg-emerald-500/20 !text-emerald-200 shrink-0'}
+          className={builderButton + ' !bg-indigo-500/20 !text-indigo-200 shrink-0'}
           disabled={locked || !label.trim()}
         >
           Add field
@@ -110,7 +110,7 @@ export function DataHubBuilderFieldList({
         return (
           <li key={field.id} className="rounded-xl border border-white/10 bg-white/[0.025] p-2.5">
             <div className="flex items-center gap-2">
-              <Icon size={13} className="shrink-0 text-emerald-300/80" />
+              <Icon size={13} className="shrink-0 text-indigo-300/80" />
               <strong className="min-w-0 flex-1 truncate font-medium text-white">
                 {field.name}
               </strong>
@@ -138,7 +138,7 @@ export function DataHubBuilderFieldList({
                   disabled={locked || !!linkError}
                   title={destination || linkError}
                   onClick={() => void action({ action: 'open-link', fieldId: field.id })}
-                  className="inline-flex shrink-0 items-center gap-1 text-[10px] text-emerald-300 bg-transparent border-0 cursor-pointer hover:underline disabled:opacity-40"
+                  className="inline-flex shrink-0 items-center gap-1 text-[10px] text-indigo-300 bg-transparent border-0 cursor-pointer hover:underline disabled:opacity-40"
                 >
                   <ArrowUpRight size={12} />
                   Open link & add fields
@@ -157,7 +157,7 @@ export function DataHubBuilderFieldList({
               </p>
             )}
             {!!children.length && (
-              <p className="m-0 mt-2 inline-flex items-center gap-1 text-[10px] text-emerald-200/70">
+              <p className="m-0 mt-2 inline-flex items-center gap-1 text-[10px] text-indigo-200/70">
                 <CornerDownRight size={11} />
                 {children.map((child) => child.name).join(' · ')}
               </p>

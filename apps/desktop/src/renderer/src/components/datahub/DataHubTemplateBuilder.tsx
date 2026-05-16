@@ -37,11 +37,11 @@ export function DataHubTemplateBuilder({
   return (
     <section
       aria-label="Point-and-click template builder"
-      className="flex shrink-0 min-h-0 flex-col border-y border-emerald-400/20 bg-[#111316] text-xs text-white"
+      className="flex shrink-0 min-h-0 flex-col border-y border-indigo-400/20 bg-[#111316] text-xs text-white"
       style={{ height: '46%', minHeight: 180, maxHeight: 420 }}
     >
       <div className="flex shrink-0 items-center gap-2 px-3 pt-2.5 pb-2">
-        <span className="rounded-lg bg-emerald-500/10 p-1.5 text-emerald-300">
+        <span className="rounded-lg bg-indigo-500/10 p-1.5 text-indigo-300">
           <MousePointer2 size={13} />
         </span>
         <strong className="flex-1 font-medium">Template builder</strong>
@@ -77,7 +77,7 @@ export function DataHubTemplateBuilder({
             className={
               'border-0 border-b-2 bg-transparent px-0 py-2 text-[11px] cursor-pointer ' +
               (editor.tab === tab
-                ? 'border-emerald-400 text-emerald-300'
+                ? 'border-indigo-400 text-indigo-300'
                 : 'border-transparent text-[#858595] hover:text-white')
             }
           >
@@ -97,7 +97,7 @@ export function DataHubTemplateBuilder({
         {editor.notice && (
           <p
             role="status"
-            className="m-0 flex gap-1.5 rounded-lg bg-emerald-400/10 p-2 text-emerald-200"
+            className="m-0 flex gap-1.5 rounded-lg bg-indigo-400/10 p-2 text-indigo-200"
           >
             <Check size={13} />
             {editor.notice}
@@ -139,7 +139,7 @@ export function DataHubTemplateBuilder({
             {draft?.picking && (
               <p
                 role="status"
-                className="m-0 rounded-xl border border-dashed border-emerald-400/30 p-3 text-[11px] text-emerald-200"
+                className="m-0 rounded-xl border border-dashed border-indigo-400/30 p-3 text-[11px] text-indigo-200"
               >
                 Click page content below to select it. Links won’t open. Press Escape to cancel.
               </p>
@@ -213,14 +213,14 @@ export function DataHubTemplateBuilder({
               </label>
             )}
             {fields.some((field) => field.parentId) && (
-              <p className="m-0 rounded-lg bg-emerald-500/5 p-2 text-[10px] text-emerald-200">
+              <p className="m-0 rounded-lg bg-indigo-500/5 p-2 text-[10px] text-indigo-200">
                 List → detail page · Opens each link in this browser and joins its fields to the
                 source record. Missing links stay empty. Up to 100 linked pages per run.
               </p>
             )}
             {editor.preview ? (
               <div ref={result}>
-                <p className="m-0 mb-2 text-emerald-200">
+                <p className="m-0 mb-2 text-indigo-200">
                   Preview: {editor.preview.rowCount} rows ({editor.preview.rows.length} shown)
                 </p>
                 <div className="max-h-40 overflow-auto rounded-lg border border-white/10">
@@ -264,7 +264,7 @@ export function DataHubTemplateBuilder({
           <>
             <button
               type="button"
-              className={builderButton + ' !bg-emerald-500/15 !text-emerald-200'}
+              className={builderButton + ' !bg-indigo-500/15 !text-indigo-200'}
               disabled={locked || !state?.open || !!state.handoff}
               onClick={() => void action({ action: draft?.picking ? 'stop' : 'start' })}
             >
@@ -294,7 +294,7 @@ export function DataHubTemplateBuilder({
             </button>
             <button
               type="button"
-              className={builderButton + ' !bg-emerald-500/20 !text-emerald-200'}
+              className={builderButton + ' !bg-indigo-500/20 !text-indigo-200'}
               disabled={
                 locked || !editor.preview?.rowCount || !editor.name.trim() || !!draft?.selection
               }

@@ -95,8 +95,8 @@ export function DataHubPage({
         {/* Header */}
         <div className="shrink-0 flex items-center justify-between border-b border-white/[0.06] px-5 py-3.5 bg-[#0f0f10]">
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-emerald-500/10 flex items-center justify-center ring-1 ring-emerald-500/20 shadow-sm">
-              <Database className="h-4 w-4 text-emerald-400" />
+            <div className="w-8 h-8 rounded-lg bg-indigo-500/10 flex items-center justify-center ring-1 ring-indigo-500/20 shadow-sm">
+              <Database className="h-4 w-4 text-indigo-400" />
             </div>
             <div>
               <div className="flex items-center gap-2">
@@ -109,7 +109,7 @@ export function DataHubPage({
           </div>
 
           <div className="flex items-center gap-2 text-xs text-[#8b8b9a]">
-            <button type="button" onClick={() => setAlertsOpen(true)} className="text-emerald-300">
+            <button type="button" onClick={() => setAlertsOpen(true)} className="text-indigo-300">
               Alerts ({schedules.unreadCount})
             </button>
             <span className="tabular-nums">{Math.round(contextUsage.percent)}% tokens</span>
@@ -170,24 +170,24 @@ export function DataHubPage({
         status={
           <>
             {catalog.exportPath && (
-              <p role="status" className="px-3 py-2 text-xs text-emerald-300">
+              <p role="status" className="px-3 py-2 text-xs text-indigo-300">
                 Exported to {catalog.exportPath}
               </p>
             )}
             {workflow.running && (
-              <p role="status" className="px-3 py-2 text-xs text-emerald-300">
+              <p role="status" className="px-3 py-2 text-xs text-indigo-300">
                 Running template… progress appears in the browser below.
               </p>
             )}
             {workflow.runResult && (
-              <div role="status" className="px-3 py-2 text-xs text-emerald-300">
+              <div role="status" className="px-3 py-2 text-xs text-indigo-300">
                 {workflow.runResult.summary} ({(workflow.runResult.durationMs / 1000).toFixed(1)}s){' '}
                 <button
                   type="button"
                   onClick={() =>
                     setSelection({ kind: 'dataset', id: workflow.runResult!.datasetId })
                   }
-                  className="ml-2 text-emerald-200 underline bg-transparent border-0 cursor-pointer"
+                  className="ml-2 text-indigo-200 underline bg-transparent border-0 cursor-pointer"
                 >
                   Open results
                 </button>
@@ -213,7 +213,7 @@ export function DataHubPage({
                     onClick={() =>
                       void workflow.sendWithBrowser(templateRepairPrompt(workflow.failedTemplate!))
                     }
-                    className="ml-2 rounded bg-emerald-500/20 text-emerald-300 px-2 py-1 border-0 cursor-pointer"
+                    className="ml-2 rounded bg-indigo-500/20 text-indigo-300 px-2 py-1 border-0 cursor-pointer"
                   >
                     Propose repair with agent
                   </button>

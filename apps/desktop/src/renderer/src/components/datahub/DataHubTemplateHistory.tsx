@@ -137,7 +137,7 @@ export function DataHubTemplateHistory({
                   type="button"
                   disabled={busy}
                   onClick={() => void decide(review.id, 'approve')}
-                  className="rounded bg-emerald-500/20 text-emerald-200 border-0 px-3 py-2 text-xs cursor-pointer disabled:opacity-40"
+                  className="rounded bg-indigo-500/20 text-indigo-200 border-0 px-3 py-2 text-xs cursor-pointer disabled:opacity-40"
                 >
                   Approve replacement
                 </button>

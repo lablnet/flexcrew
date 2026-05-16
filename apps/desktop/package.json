@@ -11,6 +11,7 @@
     "build": "electron-vite build",
     "start": "electron-vite preview",
     "test:datahub-browser": "pnpm --filter @flexcrew/core build && pnpm build && node scripts/test-datahub-browser.mjs",
+    "test:finance": "pnpm --filter @flexcrew/core build && pnpm build && node scripts/test-finance-workspace.mjs",
     "typecheck:node": "tsc --noEmit -p tsconfig.node.json",
     "typecheck:web": "tsc --noEmit -p tsconfig.web.json",
     "typecheck": "npm run typecheck:node && npm run typecheck:web"

@@ -87,10 +87,11 @@ export function App() {
               schedulesCount={agent.state.schedules?.length ?? 0}
               onSelectCoworkProject={agent.selectCoworkProject}
               onCreateCoworkProject={() => navigateToPage('projects')}
-              activeTab={navigation.activeTab}
+              activeTab={navigation.mainView === 'finance' ? 'finance' : navigation.activeTab}
               onTabChange={navigation.changeTab}
               onOpenDesign={navigation.openDesign}
               onOpenDatahub={navigation.openDatahub}
+              onOpenFinance={navigation.openFinance}
               onCollapse={navigation.collapseSessionSidebar}
             />
           ) : (

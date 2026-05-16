@@ -17,6 +17,8 @@ import { CODEINTEL_TOOLS } from './codeintel/index.js';
 import { DESKTOP_TOOLS } from './desktop/index.js';
 import { ORCHESTRATION_TOOLS } from './orchestration/index.js';
 import { COWORK_TOOLS } from './cowork/index.js';
+import { FinanceAnalyzeTool } from './finance/analyze.js';
+import { FinanceProposeEditTool } from './finance/proposeEdit.js';
 import { DESIGN_TOOLS } from './design/index.js';
 import {
   DataHubBrowserTool,
@@ -32,6 +34,8 @@ import {
 import { CoreTool } from './base.js';
 import { Workspace } from '../workspace/Workspace.js';
 import { StructuredTool } from '@langchain/core/tools';
+
+export const FINANCE_TOOLS = [new FinanceAnalyzeTool(), new FinanceProposeEditTool()];
 
 export const DATAHUB_TOOLS = [
   new DataHubBrowserTool(),
@@ -66,6 +70,7 @@ const ALL_TOOLS_RAW = [
   ...COWORK_TOOLS,
   ...DESIGN_TOOLS,
   ...DATAHUB_TOOLS,
+  ...FINANCE_TOOLS,
   askMultipleChoiceTool,
 ];
 

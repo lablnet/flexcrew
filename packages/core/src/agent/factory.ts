@@ -7,6 +7,7 @@ import { ChatAgent } from './ChatAgent.js';
 import { CodingAgent } from './CodingAgent.js';
 import { CoworkAgent } from './CoworkAgent.js';
 import { DesignAgent } from './DesignAgent.js';
+import { FinanceAgent } from './FinanceAgent.js';
 import { DatahubAgent } from './DatahubAgent.js';
 import { applyRolePolicy, inferRoleFromMode } from './roles.js';
 import { DEFAULT_AGENT_CONFIG } from './constants.js';
@@ -38,6 +39,7 @@ export function createAgent(
   if (role === 'chat') return new ChatAgent(merged, workspace, extraTools);
   if (role === 'design') return new DesignAgent(merged, workspace, extraTools);
   if (role === 'datahub') return new DatahubAgent(merged, workspace, extraTools);
+  if (role === 'finance') return new FinanceAgent(merged, workspace);
   if (role === 'coding') return new CodingAgent(merged, workspace, extraTools);
   return new BaseAgent(merged, workspace, extraTools);
 }

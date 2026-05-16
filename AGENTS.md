@@ -49,6 +49,14 @@ apps/
 - CLI TUI: `pnpm start` or `pnpm --filter flexcrew start`
 - Desktop dev: `pnpm dev:desktop`
 
+## Finance architecture
+
+- Finance is a dedicated `finance` mode with `finance-*` sessions. Its built-in tools are limited to `finance_analyze` and multiple-choice questions; injected MCP/plugin tools and general filesystem/shell tools are excluded.
+- Core cash calculations, import mapping, budgets, scenarios, and persistence live in `packages/core/src/services/finance/`. Use integer minor units, explicit currency/date/direction mappings, and deterministic calculation services. Cash movement is not accounting profit.
+- Saved workspaces persist as atomic, revision-checked documents under `$FLEXCREW_HOME/finance/workspaces/`. Importing starts a new draft; budgets and scenarios require an explicit workspace save. Failed imports/saves must preserve prior saved data.
+- Finance agent turns bind an immutable saved workspace snapshot through `services/finance/context.ts`; scope it per session and cite source filenames/sheets, row IDs, periods, revisions, and calculations. Agent tools are read-only; editing and saving remain user actions.
+- CSV/XLSX decoding runs in the host through `main/ipc/financeHandlers.ts`; XLSX formulas are rejected, not evaluated. Keep `FinancePage` as a composition root, catalog I/O in `useFinanceWorkspace`, and analysis/planning/conversation in separate components. Match the existing DataHub indigo styling.
+
 ## DataHub architecture
 
 - DataHub is a dedicated agent mode. Its tools are limited to the built-in DataHub tools, web search, URL reading, and multiple-choice questions; Git, shell, general filesystem, delegation, and injected MCP/plugin tools are excluded.

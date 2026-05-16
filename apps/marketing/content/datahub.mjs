@@ -1,4 +1,5 @@
 /** Product-grounded DataHub guide, shared by development and static page generation. */
+/** @type {import('../src/components/FeatureDirectory.js').Feature} */
 export const datahub = {
   slug: 'datahub', title: 'DataHub', category: 'Research & data', status: 'current',
   eyebrow: 'YOUR RESEARCH. READY TO REUSE.',

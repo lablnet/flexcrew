@@ -1,0 +1,77 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import ImageSlot from '../../components/ImageSlot.astro';
+import { FeatureDirectory } from '../../components/FeatureDirectory.js';
+import { features } from '../../../content/features.mjs';
+
+const current = features.filter((f) => f.status === 'current');
+const planned = features.filter((f) => f.status === 'planned');
+const featured = features[0];
+---
+
+<BaseLayout
+  title="Features"
+  description="Explore FlexCrew’s coding, research, automation, and control features, with detailed workflows and a clearly marked roadmap."
+  bodyClass="feature-site"
+>
+  <header class="feature-header">
+    <div class="wrap">
+      <a class="brand" href="/" aria-label="FlexCrew home">
+        <img src="/assets/logo.png" width="36" height="36" alt="" />
+        FlexCrew<span class="brand-dot">.</span>
+      </a>
+      <nav aria-label="Main navigation">
+        <a href="/">Home</a>
+        <a href="/features/" aria-current="page">Features</a>
+        <a href="https://github.com/lablnet/flexcrew" target="_blank" rel="noopener noreferrer">
+          Explore the project <span aria-hidden="true">↗</span>
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="feature-hero wrap">
+      <span class="eyebrow">THE FLEXCREW FIELD GUIDE</span>
+      <h1>Many ways to work.<br />One <span class="serif">crew.</span><span class="orange">*</span></h1>
+      <div class="feature-hero-bottom">
+        <p>Explore what’s in the project, see how each workflow fits together, and take a closer look at what’s coming next.</p>
+        <div class="feature-counts">
+          <span><strong>{current.length}</strong> implemented areas</span>
+          <span><strong>{planned.length}</strong> roadmap directions</span>
+        </div>
+      </div>
+    </section>
+
+    <section class="feature-spotlight wrap" aria-labelledby="spotlight-title">
+      <div>
+        <span class="eyebrow">A CLOSER LOOK / DATA & RESEARCH</span>
+        <h2 id="spotlight-title">Meet your next<br /><span class="serif">research workflow.</span></h2>
+        <p>Browse together. Pick the fields. Follow the details. Save the verified workflow and take your data with you.</p>
+        <a class="button" href="/features/datahub/">Explore DataHub <span aria-hidden="true">↗</span></a>
+        <span class="feature-spotlight-note">A detailed guide to the implemented desktop workspace.</span>
+      </div>
+      <ImageSlot
+        title={featured.title}
+        sub={featured.image.id}
+        imageSrc={`/assets/features/placeholders/${featured.slug}-${featured.image.id}.svg`}
+        screenshotSrc={`/assets/features/${featured.slug}/${featured.image.id}.png`}
+        alt={featured.image.description}
+        compact={true}
+      />
+    </section>
+
+    <!-- Interactive React component for instant filter/search -->
+    <FeatureDirectory client:load initialFeatures={features} />
+  </main>
+
+  <footer class="feature-footer wrap">
+    <a class="brand" href="/">FlexCrew<span class="brand-dot">.</span></a>
+    <p>Your models. Your tools. Your crew.</p>
+    <div>
+      <a href="/features/">All features</a>
+      <a href="https://github.com/lablnet/flexcrew" target="_blank" rel="noopener noreferrer">Project on GitHub ↗</a>
+    </div>
+    <small>Public release coming soon. Implemented features describe the current project; planned capabilities may evolve.</small>
+  </footer>
+</BaseLayout>

@@ -1,0 +1,80 @@
+---
+
+interface Props {
+  title: string;
+  sub: string;
+  imageSrc: string;
+  screenshotSrc: string;
+  alt: string;
+  compact?: boolean;
+}
+
+const {
+  title,
+  sub,
+  imageSrc,
+  screenshotSrc,
+  alt,
+  compact = false
+} = Astro.props;
+---
+
+<figure class={`feature-shot ${compact ? 'feature-shot--compact' : ''}`}>
+  <div class="feature-shot-bar">
+    <span>{title} / {sub.replaceAll('-', ' ')}</span>
+    <span class="slot-badge">IMAGE SLOT</span>
+  </div>
+  <img
+    src={imageSrc}
+    data-screenshot={screenshotSrc}
+    alt={alt}
+    width="1600"
+    height="1000"
+    loading="lazy"
+  />
+  <figcaption>
+    {alt}
+    <code>{screenshotSrc.replace(/^\//, '')}</code>
+  </figcaption>
+</figure>
+
+<script>
+  // Progressive hydration for screenshot replacement if present
+  function initScreenshots() {
+    const images = document.querySelectorAll<HTMLImageElement>('img[data-screenshot]');
+    const load = (img: HTMLImageElement) => {
+      const src = img.dataset.screenshot;
+      if (!src) return;
+      const screenshot = new Image();
+      screenshot.onload = () => {
+        img.src = screenshot.src;
+        const figure = img.closest('figure');
+        if (figure) {
+          figure.classList.add('has-screenshot');
+          const badge = figure.querySelector('.slot-badge');
+          if (badge) badge.textContent = 'PRODUCT CAPTURE';
+        }
+      };
+      screenshot.src = src;
+    };
+
+    if (!('IntersectionObserver' in window)) {
+      images.forEach(load);
+      return;
+    }
+
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          load(entry.target as HTMLImageElement);
+          observer.unobserve(entry.target);
+        }
+      }
+    }, { rootMargin: '200px' });
+
+    images.forEach(img => observer.observe(img));
+  }
+
+  initScreenshots();
+</script>
+

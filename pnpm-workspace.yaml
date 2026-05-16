@@ -8,12 +8,11 @@ overrides:
   tar: ">=7.5.16"
   uuid: ">=11.1.1"
 
-onlyBuiltDependencies:
-  - better-sqlite3
-  - electron
-  - esbuild
-
 allowBuilds:
   better-sqlite3: true
   electron: true
   esbuild: true
+
+permissions:
+  dotenv:
+    skills: true

@@ -132,13 +132,18 @@
 
 ## Agents (planned)
 
-### Datahub
+### Datahub (desktop implemented)
 
-- [ ] Datahub agent — acquire, store, and refresh user datasets
-- [ ] Save Stepwright templates per data source (scrape, extract, paginate, parallel flows)
-- [ ] Run template on demand when user or LLM needs fresh data
-- [ ] Dataset catalog, run history, scheduled re-fetch
-- [ ] Tools — `list_datasets`, `run_template`, `save_template`, `query_dataset`
+- [x] Datahub agent — acquire, store, and refresh user datasets
+- [x] Save Stepwright templates per data source (scrape, extract, paginate, parallel flows)
+- [x] Run template on demand when user or LLM needs fresh data
+- [x] Dataset catalog, run history, scheduled re-fetch
+- [x] Tools — `list_datasets`, `run_template`, `save_template`, `validate_template`, `discover_and_extract`
+- [x] Point-and-click template builder with multi-page pagination & detail link extraction
+- [x] Deterministic field quality rules & versioned policies
+- [x] Post-extraction field cleaning & normalization transformers (`parse_number`, `strip_whitespace`, `regex_extract`)
+- [x] Visual run comparisons with worker caching & "Export Changes Only" (Excel, CSV, JSON)
+- [ ] Webhook Dispatch for Scheduled Changes — optionally provide an HTTP POST Webhook URL in Schedule settings. When a run finishes with changes or quality failures, dispatches a compact JSON payload with run metrics and added/removed/updated item summaries to Slack, Discord, Zapier, or n8n.
 
 ### Finance
 

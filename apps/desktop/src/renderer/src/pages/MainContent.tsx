@@ -18,6 +18,7 @@ import { ScheduleDetailPage } from './ScheduleDetailPage.js';
 import { AgentChatPage } from './AgentChatPage.js';
 import { RightSidebar } from '../components/cowork/RightSidebar.js';
 import { BuildSidebar } from '../components/code/BuildSidebar.js';
+import { useState, useEffect } from 'react';
 
 export interface ScheduleFormProps {
   schedules: ScheduledTask[];
@@ -125,6 +126,16 @@ export function MainContent(props: MainContentProps) {
   } = props;
 
   const activeProject = state.coworkProjects.find((p) => p.id === state.coworkProjectId);
+  const [browserOpen, setBrowserOpen] = useState(false);
+
+  useEffect(() => {
+    const unsub = window.agentApi.onBrowserOpened?.((data) => {
+      if (!data.sessionName || data.sessionName === state.sessionName) {
+        setBrowserOpen(true);
+      }
+    });
+    return () => unsub?.();
+  }, [state.sessionName]);
 
   return (
     <div className="flex flex-1 min-w-0 min-h-0">
@@ -277,6 +288,10 @@ export function MainContent(props: MainContentProps) {
           onAddFolders={pickCoworkFolder}
           onRemoveFolder={removeCoworkFolder}
           onSetPrimaryFolder={setCoworkPrimaryFolder}
+          sessionName={state.sessionName}
+          browserOpen={browserOpen}
+          onToggleBrowser={() => setBrowserOpen((v) => !v)}
+          browserCovered={props.browserCovered}
         />
       )}
 
@@ -286,6 +301,10 @@ export function MainContent(props: MainContentProps) {
           contextFiles={state.contextFiles ?? []}
           todos={state.todos ?? []}
           onPickWorkspace={() => void onPickWorkspace('code')}
+          sessionName={state.sessionName}
+          browserOpen={browserOpen}
+          onToggleBrowser={() => setBrowserOpen((v) => !v)}
+          browserCovered={props.browserCovered}
         />
       )}
     </div>

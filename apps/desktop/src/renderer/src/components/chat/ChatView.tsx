@@ -444,6 +444,7 @@ export function ChatView({
                   label={item.label}
                   content={item.content}
                   pending={item.pending}
+                  attachments={item.attachments}
                 />
               ) : (
                 <MessageBubble key={item.id} message={item} />

@@ -64,7 +64,14 @@ export function MessageBubble({ message, streaming }: MessageBubbleProps) {
       );
     }
 
-    return <MarkdownContent content={message.content} />;
+    return (
+      <>
+        <MarkdownContent content={message.content} />
+        {message.attachments?.length ? (
+          <MessageAttachments attachments={message.attachments} />
+        ) : null}
+      </>
+    );
   })();
 
   return (

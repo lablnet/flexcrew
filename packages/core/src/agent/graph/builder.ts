@@ -62,17 +62,23 @@ export function createAgentGraph(agent: AgentRuntime, systemPrompt: string): any
         }
       }
 
-      // Invoke tool with original args
-      const res = await (agent.agentMode === 'datahub' || agent.role === 'datahub'
+      // Invoke tool with original args, wrapping with browser context whenever available or when running browser tools
+      const isBrowserEligible =
+        agent.agentMode === 'datahub' ||
+        agent.role === 'datahub' ||
+        agent.agentMode === 'build' ||
+        agent.agentMode === 'cowork' ||
+        toolName === 'datahub_browser';
+      const res = await (isBrowserEligible
         ? withDataHubBrowserContext(agent.sessionName, config?.signal, () => (originalTool as any).invoke(args, config))
         : (originalTool as any).invoke(args, config));
       // Normalize tool result
       const resStr = normalizeToolResult(res);
 
-      // Trigger post-tool hook for all tools
+      // Trigger post-tool hook for all tools with raw result so attachments can be extracted
       if ((agent as any).onToolEnd) {
         try {
-          (agent as any).onToolEnd(toolName, resStr);
+          (agent as any).onToolEnd(toolName, res);
         } catch {
           // ignore
         }

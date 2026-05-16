@@ -234,6 +234,7 @@ export interface AgentApi {
   onStreamStart: (cb: () => void) => () => void;
   onStreamEnd: (cb: (data: { text: string }) => void) => () => void;
   onToolStart: (cb: (data: { action: string; target: string }) => void) => () => void;
+  onBrowserOpened: (cb: (data: { sessionName?: string }) => void) => () => void;
   onApprovalNeeded: (
     cb: (data: { id: string; type: string; details: string }) => void
   ) => () => void;

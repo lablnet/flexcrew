@@ -1,4 +1,4 @@
-import { Cpu} from 'lucide-react';
+import { Cpu, PanelRight } from 'lucide-react';
 import { TopBar } from '@lablnet/ui';
 import type { ContextUsage } from '@flexcrew/core/types/core.js';
 import type { AgentMode } from '@flexcrew/core/types/agent.js';
@@ -14,6 +14,8 @@ interface ChatHeaderProps {
   vmStatus: { ready: boolean; message: string; backend?: string };
   onModeChange: (mode: AgentMode) => void;
   onConnectFolders?: () => void;
+  sidebarOpen?: boolean;
+  onToggleSidebar?: () => void;
 }
 
 function formatTokens(n: number): string {
@@ -46,6 +48,8 @@ export function ChatHeader({
   coworkProjectName,
   vmStatus,
   onConnectFolders,
+  sidebarOpen = true,
+  onToggleSidebar,
 }: ChatHeaderProps) {
   const shortModel = model.includes(':') ? model.split(':').slice(1).join(':') : model;
   const { used, total, remaining, percent } = contextUsage;
@@ -102,6 +106,21 @@ export function ChatHeader({
             <Cpu className="h-3.5 w-3.5 text-brand-light" />
             <span className="max-w-[200px] truncate text-xs text-subtle">{shortModel}</span>
           </div>
+          {onToggleSidebar && (
+            <button
+              type="button"
+              onClick={onToggleSidebar}
+              aria-pressed={sidebarOpen}
+              title={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
+              className={`p-1.5 rounded-lg transition cursor-pointer border-0 ${
+                sidebarOpen
+                  ? 'bg-white/[0.08] text-white'
+                  : 'bg-transparent text-subtle hover:bg-white/[0.06] hover:text-white'
+              }`}
+            >
+              <PanelRight className="h-4 w-4" />
+            </button>
+          )}
         </div>
       )}
     />

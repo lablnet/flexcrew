@@ -1,3 +1,5 @@
+import { getDataHubScheduleRunner } from './datahub/scheduleRunner.js';
+import { registerDataHubScheduleHandlers } from './ipc/datahubScheduleHandlers.js';
 import { ipcMain, type IpcMainInvokeEvent } from 'electron';
 import { assertApplicationSender } from './ipcSecurity.js';
 import { registerDataHubHandlers } from './ipc/datahubHandlers.js';
@@ -64,7 +66,8 @@ export function registerIpcHandlers(): void {
   const handle = (channel: string, handler: (event:IpcMainInvokeEvent,...args:any[])=>any) => {
     ipcMain.handle(channel,(event,...args)=>{assertApplicationSender(event);return handler(event,...args);});
   };
-  registerDataHubHandlers(handle,getCurrentState);
+  registerDataHubHandlers(handle,getCurrentState,undefined,()=>getDataHubScheduleRunner().refresh());
+  registerDataHubScheduleHandlers(handle,getCurrentState);
   handle('agent:init', async (_e, projectRoot?: string) => {
     return initAgent(projectRoot);
   });

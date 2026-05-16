@@ -1,3 +1,4 @@
+import { formatDate } from '@flexcrew/core/utils/dateTime.js';
 import { useMemo, useState } from 'react';
 import {
   ArrowUpDown,
@@ -35,10 +36,6 @@ interface ProjectsPageProps {
   onDelete: (id: string) => void;
 }
 
-function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
-}
-
 function sourceLabel(source?: CoworkProject['source']): string {
   if (source === 'scratch') return 'From scratch';
   if (source === 'import') return 'Imported';
@@ -67,9 +64,7 @@ export function ProjectsPage({
     const sorted = sortCoworkProjects(projects, sortBy);
     if (!q) return sorted;
     return sorted.filter(
-      (p) =>
-        p.name.toLowerCase().includes(q) ||
-        p.description?.toLowerCase().includes(q)
+      (p) => p.name.toLowerCase().includes(q) || p.description?.toLowerCase().includes(q)
     );
   }, [projects, search, sortBy]);
 
@@ -98,7 +93,8 @@ export function ProjectsPage({
           <div>
             <h1 className="text-xl font-semibold m-0 tracking-tight">Projects</h1>
             <p className="text-sm text-muted-foreground m-0 mt-1">
-              {projects.length} project{projects.length !== 1 ? 's' : ''} · global Cowork projects (link optional folders)
+              {projects.length} project{projects.length !== 1 ? 's' : ''} · global Cowork projects
+              (link optional folders)
             </p>
           </div>
           <Button variant="primary" size="sm" onClick={() => setCreateOpen(true)}>
@@ -144,7 +140,12 @@ export function ProjectsPage({
                 : 'Create a project to give Cowork a dedicated workspace with instructions and context.'}
             </p>
             {!search.trim() && (
-              <Button variant="primary" size="sm" className="mt-5" onClick={() => setCreateOpen(true)}>
+              <Button
+                variant="primary"
+                size="sm"
+                className="mt-5"
+                onClick={() => setCreateOpen(true)}
+              >
                 <Plus className="h-4 w-4 mr-1.5" />
                 New project
               </Button>
@@ -172,7 +173,10 @@ export function ProjectsPage({
                   </div>
                   <button
                     type="button"
-                    onClick={(e) => { e.stopPropagation(); setMenuId(menuId === p.id ? null : p.id); }}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setMenuId(menuId === p.id ? null : p.id);
+                    }}
                     className="opacity-0 group-hover:opacity-100 p-1.5 rounded-lg hover:bg-white/[0.08] bg-transparent border-0 cursor-pointer text-muted-foreground transition"
                   >
                     <MoreHorizontal className="h-4 w-4" />
@@ -185,9 +189,13 @@ export function ProjectsPage({
                     <h3 className="text-sm font-semibold truncate m-0">{p.name}</h3>
                   </div>
                   {p.description ? (
-                    <p className="text-xs text-muted-foreground m-0 mt-1 line-clamp-2">{p.description}</p>
+                    <p className="text-xs text-muted-foreground m-0 mt-1 line-clamp-2">
+                      {p.description}
+                    </p>
                   ) : (
-                    <p className="text-xs text-muted-foreground/60 m-0 mt-1 italic">No description</p>
+                    <p className="text-xs text-muted-foreground/60 m-0 mt-1 italic">
+                      No description
+                    </p>
                   )}
                 </div>
 
@@ -209,22 +217,35 @@ export function ProjectsPage({
                   >
                     <button
                       type="button"
-                      onClick={() => { onUpdate({ ...p, pinned: !p.pinned }); setMenuId(null); }}
+                      onClick={() => {
+                        onUpdate({ ...p, pinned: !p.pinned });
+                        setMenuId(null);
+                      }}
                       className="flex items-center gap-2 px-3 py-2 text-xs hover:bg-white/[0.06] rounded-lg bg-transparent border-0 cursor-pointer text-left text-white"
                     >
-                      {p.pinned ? <PinOff className="h-3.5 w-3.5" /> : <Pin className="h-3.5 w-3.5" />}
+                      {p.pinned ? (
+                        <PinOff className="h-3.5 w-3.5" />
+                      ) : (
+                        <Pin className="h-3.5 w-3.5" />
+                      )}
                       {p.pinned ? 'Unpin' : 'Pin to top'}
                     </button>
                     <button
                       type="button"
-                      onClick={() => { setEditProject(p); setMenuId(null); }}
+                      onClick={() => {
+                        setEditProject(p);
+                        setMenuId(null);
+                      }}
                       className="flex items-center gap-2 px-3 py-2 text-xs hover:bg-white/[0.06] rounded-lg bg-transparent border-0 cursor-pointer text-left text-white"
                     >
                       <Pencil className="h-3.5 w-3.5" /> Edit
                     </button>
                     <button
                       type="button"
-                      onClick={() => { setDeleteId(p.id); setMenuId(null); }}
+                      onClick={() => {
+                        setDeleteId(p.id);
+                        setMenuId(null);
+                      }}
                       className="flex items-center gap-2 px-3 py-2 text-xs hover:bg-red-500/10 rounded-lg bg-transparent border-0 cursor-pointer text-left text-red-400"
                     >
                       <Trash2 className="h-3.5 w-3.5" /> Delete
@@ -282,8 +303,12 @@ export function ProjectsPage({
             </div>
           )}
           <DialogFooter>
-            <Button variant="outline" onClick={() => setEditProject(null)}>Cancel</Button>
-            <Button variant="primary" onClick={handleEditSave}>Save changes</Button>
+            <Button variant="outline" onClick={() => setEditProject(null)}>
+              Cancel
+            </Button>
+            <Button variant="primary" onClick={handleEditSave}>
+              Save changes
+            </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
@@ -293,12 +318,19 @@ export function ProjectsPage({
           <DialogHeader>
             <DialogTitle>Delete project?</DialogTitle>
             <DialogDescription className="text-muted-foreground">
-              This removes the project and its instructions. Chat history for this project stays on disk until you delete the session.
+              This removes the project and its instructions. Chat history for this project stays on
+              disk until you delete the session.
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setDeleteId(null)}>Cancel</Button>
-            <Button variant="primary" className="bg-red-600 hover:bg-red-700" onClick={handleDeleteConfirm}>
+            <Button variant="outline" onClick={() => setDeleteId(null)}>
+              Cancel
+            </Button>
+            <Button
+              variant="primary"
+              className="bg-red-600 hover:bg-red-700"
+              onClick={handleDeleteConfirm}
+            >
               Delete
             </Button>
           </DialogFooter>

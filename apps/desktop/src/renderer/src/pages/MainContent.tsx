@@ -60,7 +60,7 @@ export interface MainContentProps {
   onNavigateProjects: () => void;
   onSelectSchedule: (id: string) => void;
   onBackFromScheduleDetail: () => void;
-  onSaveSchedule: (input: ScheduleInput) => void;
+  onSaveSchedule: (input: ScheduleInput) => void | Promise<unknown>;
   onRunSchedule: (id: string) => Promise<void>;
   onRefreshRuns: () => void;
   onViewScheduleRun: (runId: string) => Promise<void>;

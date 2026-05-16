@@ -1,7 +1,11 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { DataHubBrowserBridge } from '../../types/datahubBrowser.js';
 
-const context = new AsyncLocalStorage<{ sessionName: string; signal?: AbortSignal }>();
+const context = new AsyncLocalStorage<{
+  sessionName: string;
+  signal?: AbortSignal;
+  bridge?: DataHubBrowserBridge;
+}>();
 let bridge: DataHubBrowserBridge | null = null;
 /** Install or remove the host-owned browser adapter without coupling core to Electron. */
 export function setDataHubBrowserBridge(next: DataHubBrowserBridge | null): void {
@@ -19,7 +23,8 @@ export function getDataHubBrowserContext() {
 export function withDataHubBrowserContext<T>(
   sessionName: string,
   signal: AbortSignal | undefined,
-  operation: () => T
+  operation: () => T,
+  scopedBridge?: DataHubBrowserBridge
 ): T {
-  return context.run({ sessionName, signal }, operation);
+  return context.run({ sessionName, signal, bridge: scopedBridge }, operation);
 }

@@ -51,7 +51,7 @@ export function useScheduleController({
 
   const selected = useMemo(
     () => (selectedId ? schedules?.find((s) => s.id === selectedId) : undefined),
-    [selectedId, schedules],
+    [selectedId, schedules]
   );
 
   const refreshRuns = useCallback(
@@ -63,7 +63,7 @@ export function useScheduleController({
         setRunsLoading(false);
       }
     },
-    [getScheduleRuns],
+    [getScheduleRuns]
   );
 
   useEffect(() => {
@@ -108,11 +108,11 @@ export function useScheduleController({
   }, []);
 
   const save = useCallback(
-    (input: ScheduleInput) => {
-      void saveSchedule(input);
+    async (input: ScheduleInput) => {
+      await saveSchedule(input);
       setDialogOpen(false);
     },
-    [saveSchedule],
+    [saveSchedule]
   );
 
   const run = useCallback(
@@ -124,7 +124,7 @@ export function useScheduleController({
         // Error surfaced via agent:error and schedule detail header.
       }
     },
-    [runSchedule, refreshRuns],
+    [runSchedule, refreshRuns]
   );
 
   const viewRun = useCallback(
@@ -134,7 +134,7 @@ export function useScheduleController({
         s.agentMode === 'build' ? 'code' : s.agentMode === 'chat' ? 'chat' : 'cowork';
       setMainView(tab);
     },
-    [viewScheduleRun, setMainView],
+    [viewScheduleRun, setMainView]
   );
 
   const remove = useCallback(
@@ -142,7 +142,7 @@ export function useScheduleController({
       await deleteSchedule(id);
       if (selectedId === id) setSelectedId(null);
     },
-    [deleteSchedule, selectedId],
+    [deleteSchedule, selectedId]
   );
 
   const createWithAgent = useCallback(() => {
@@ -153,7 +153,7 @@ export function useScheduleController({
     void setMode('cowork');
     void sendMessage(
       `Help me create a scheduled task for Cowork project "${projectName}". Ask what frequency and instruction I want, then save it.`,
-      'cowork',
+      'cowork'
     );
   }, [coworkProjects, coworkProjectId, sendMessage, setMode, setMainView]);
 
@@ -181,7 +181,7 @@ export function useScheduleController({
       pickCoworkFolder,
       setPermissionMode,
       createWithAgent,
-    ],
+    ]
   );
 
   return {

@@ -13,8 +13,8 @@ export class StepWrightRunner {
       schema?: Record<string, 'string' | 'number' | 'boolean' | 'date'>;
     } = {}
   ): Promise<Array<Record<string, unknown>>> {
-    const bridge = getDataHubBrowserBridge();
     const context = getDataHubBrowserContext();
+    const bridge = context?.bridge ?? getDataHubBrowserBridge();
     if (bridge && context) {
       const rows = await bridge.execute(context.sessionName, templates, context.signal);
       return DataHubPostProcessor.normalizeRows(rows, options.schema);

@@ -1,3 +1,4 @@
+import { formatDateTime } from '@flexcrew/core/utils/dateTime.js';
 import { useEffect, useState } from 'react';
 import type { ExtractionTemplate, TemplateHistory } from '@flexcrew/core/types/datahub.js';
 import { DataHubRecordsTable } from './DataHubRecordsTable.js';
@@ -75,7 +76,8 @@ export function DataHubTemplateHistory({
               <option value="current">Current · v{history.versions[0]?.version ?? 1}</option>
               {history.versions.map((item) => (
                 <option key={item.id} value={item.id}>
-                  v{item.version} · {new Date(item.createdAt).toLocaleString()} · {item.reason}
+                  v{item.version} · {formatDateTime(item.createdAt, { showTimeZone: true })} ·{' '}
+                  {item.reason}
                 </option>
               ))}
             </select>
@@ -98,7 +100,8 @@ export function DataHubTemplateHistory({
             >
               <p className="text-xs text-amber-200">
                 Verified proposal · {review.rowCount} rows ·{' '}
-                {new Date(review.createdAt).toLocaleString()}. The active template is unchanged.
+                {formatDateTime(review.createdAt, { showTimeZone: true })}. The active template is
+                unchanged.
               </p>
               <p className="text-xs break-all">
                 Proposed name: {review.candidate.name} · Source: {review.candidate.sourceUrl}

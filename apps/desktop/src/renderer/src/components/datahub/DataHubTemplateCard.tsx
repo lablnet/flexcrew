@@ -1,9 +1,12 @@
+import type { DataHubSchedule } from '@flexcrew/core/types/datahubSchedule.js';
 import { Play, Trash2 } from 'lucide-react';
 import type { ExtractionTemplate } from '@flexcrew/core/types/datahub.js';
 import type { DataHubSelection } from './DataHubInspector.js';
 import type { DataHubDeleteTarget } from './DataHubDeleteDialog.js';
 
 interface TemplateCardProps {
+  schedule?: DataHubSchedule;
+  onSchedule?(template: ExtractionTemplate): void;
   template: ExtractionTemplate;
   disabled: boolean;
   covered?: boolean;
@@ -14,6 +17,8 @@ interface TemplateCardProps {
 }
 /** Present one persisted workflow without coupling its actions to browser state management. */
 export function DataHubTemplateCard({
+  schedule,
+  onSchedule,
   template,
   disabled,
   covered,
@@ -50,6 +55,22 @@ export function DataHubTemplateCard({
           Zero-Token
         </span>
       </div>
+      {onSchedule && (
+        <button
+          type="button"
+          onClick={() => onSchedule(template)}
+          className="my-2 text-xs text-emerald-300"
+        >
+          {schedule
+            ? `Edit schedule · ${schedule.enabled ? schedule.frequency + ' at ' + schedule.time : 'Disabled'}`
+            : 'Schedule runs'}
+        </button>
+      )}
+      {schedule && (
+        <p className="text-xs text-gray-400">
+          {schedule.timezone} · {schedule.lastStatus} · {schedule.lastMessage}
+        </p>
+      )}
       <p className="text-[10px] text-[#8b8b9a] truncate mb-2">{template.sourceUrl}</p>
       <button
         type="button"

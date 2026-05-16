@@ -1,3 +1,6 @@
+import { verifyScheduleUi } from './datahub-schedules-ui.js';
+import { registerDataHubScheduleHandlers } from '../src/main/ipc/datahubScheduleHandlers.js';
+import { DataHubScheduleRunner } from '../src/main/datahub/scheduleRunner.js';
 import { verifyBrowserTabs } from './datahub-browser-tabs-smoke.js';
 import { verifyTemplateBuilder } from './datahub-browser-builder-smoke.js';
 import { verifyMaintenanceUi } from './datahub-browser-ui-maintenance.js';
@@ -49,6 +52,24 @@ export async function verifyDataHubUi({
         ? { agentMode: 'datahub', sessionName: 'chat-a' }
         : { agentMode: 'cowork', sessionName: 'old-chat' },
     browser
+  );
+  const scheduleRunner = new DataHubScheduleRunner(getDatasetStore(), {
+    port: {
+      run: async () => {
+        throw new Error('No scheduled replay in UI settings tests');
+      },
+      alert: () => {},
+      changed: () => {},
+    },
+  });
+  registerDataHubScheduleHandlers(
+    (channel, handler) =>
+      ipcMain.handle(channel, (event, ...args) => {
+        assertApplicationSender(event);
+        return handler(event, ...args);
+      }),
+    () => (uiActive ? { agentMode: 'datahub', sessionName: 'chat-a' } : null),
+    () => scheduleRunner
   );
   ipcMain.handle('datahub:export-dataset', (_event, id: string, format: any) =>
     exportDatasetToFile(id, format, dir)
@@ -290,6 +311,9 @@ export async function verifyDataHubUi({
     `document.querySelector('[title="Close details"]').click()`
   );
   await pause(200);
+  await verifyScheduleUi(window, view, (active) => {
+    uiActive = active;
+  });
   await verifyMaintenanceUi(window, view, browser, url, saved.id, dir);
   const uiPath = join(dir, 'datahub-ui.png');
   writeFileSync(uiPath, (await window.capturePage()).toPNG());

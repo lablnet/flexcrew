@@ -12,6 +12,27 @@ import type { ScheduleInput, WorkspaceFile } from './workspace.js';
 export type { ApprovalChoice };
 
 export interface AgentApi {
+  dataHubScheduleState(): Promise<{
+    schedules: import('@flexcrew/core/types/datahubSchedule.js').DataHubSchedule[];
+    alerts: import('@flexcrew/core/types/datahubSchedule.js').DataHubScheduleAlert[];
+    unreadCount: number;
+    pendingIds: string[];
+  }>;
+  dataHubScheduleFields(id: string): Promise<string[]>;
+  saveDataHubSchedule(
+    name: string,
+    input: import('@flexcrew/core/types/datahubSchedule.js').DataHubScheduleInput
+  ): Promise<import('@flexcrew/core/types/datahubSchedule.js').DataHubSchedule>;
+  deleteDataHubSchedule(name: string, id: string): Promise<void>;
+  runDataHubSchedule(name: string, id: string): Promise<unknown>;
+  cancelDataHubSchedule(name: string, id: string): Promise<void>;
+  openDataHubScheduleBrowser(name: string, id: string): Promise<void>;
+  readDataHubAlert(id?: string): Promise<void>;
+  dataHubAlertChanges(
+    id: string
+  ): Promise<import('@flexcrew/core/types/datahubSchedule.js').DataHubRecordChanges>;
+  onDataHubSchedulesChanged(callback: () => void): () => void;
+
   dataHubBrowserTab(
     name: string,
     input: import('@flexcrew/core/types/datahubBrowser.js').BrowserTabAction

@@ -59,8 +59,8 @@ export function DataHubDeleteDialog({
         <p className="my-3 text-sm break-words">{target.name}</p>
         <p id="datahub-delete-description" className="text-xs text-[#a5a5b5]">
           {target.kind === 'dataset'
-            ? 'This permanently deletes the dataset, all its records, and run history. Saved templates are kept.'
-            : 'This permanently deletes the template and equivalent duplicate saves. Extracted datasets and records are kept.'}
+            ? 'This permanently deletes the dataset, all its records, and run history. Saved templates are kept. Associated schedules are disabled.'
+            : 'This permanently deletes the template, equivalent duplicate saves, and associated schedules and alerts. Extracted datasets and records are kept.'}
         </p>
         {error && (
           <p role="alert" className="mt-3 text-xs text-red-300">

@@ -12,10 +12,12 @@ import type { DataHubRunResult } from '../../types/datahub.js';
  * Running/failed runs are retained without replacing the last successful records.
  * @param templateId Persisted workflow ID.
  * @param datasetId Optional explicit destination dataset.
+ * @param options Optional synchronous observer committed atomically with the initial run metadata.
  */
 export async function runSavedTemplate(
   templateId: string,
-  datasetId?: string
+  datasetId?: string,
+  options: { onStarted?(datasetId: string, runId: string): void } = {}
 ): Promise<DataHubRunResult> {
   const store = getDatasetStore();
   const template = store.getTemplate(templateId);
@@ -49,6 +51,8 @@ export async function runSavedTemplate(
       updatedAt: now,
     });
     store.saveRun(run);
+    // The owning schedule records its run ID in this transaction so crash recovery cannot lose the association.
+    options.onStarted?.(id, runId);
   });
   try {
     const rows = await StepWrightRunner.runTemplates(

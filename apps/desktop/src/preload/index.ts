@@ -17,6 +17,28 @@ import type {
 export type { ApprovalChoice };
 
 const agentApi = {
+  dataHubScheduleState: () => ipcRenderer.invoke('datahub:schedule-state'),
+  dataHubScheduleFields: (id: string) => ipcRenderer.invoke('datahub:schedule-fields', id),
+  saveDataHubSchedule: (
+    name: string,
+    input: import('@flexcrew/core/types/datahubSchedule.js').DataHubScheduleInput
+  ) => ipcRenderer.invoke('datahub:schedule-save', name, input),
+  deleteDataHubSchedule: (name: string, id: string) =>
+    ipcRenderer.invoke('datahub:schedule-delete', name, id),
+  runDataHubSchedule: (name: string, id: string) =>
+    ipcRenderer.invoke('datahub:schedule-run', name, id),
+  cancelDataHubSchedule: (name: string, id: string) =>
+    ipcRenderer.invoke('datahub:schedule-cancel', name, id),
+  openDataHubScheduleBrowser: (name: string, id: string) =>
+    ipcRenderer.invoke('datahub:schedule-browser', name, id),
+  readDataHubAlert: (id?: string) => ipcRenderer.invoke('datahub:alert-read', id),
+  dataHubAlertChanges: (id: string) => ipcRenderer.invoke('datahub:alert-changes', id),
+  onDataHubSchedulesChanged: (callback: () => void) => {
+    const listener = () => callback();
+    ipcRenderer.on('datahub:schedules-changed', listener);
+    return () => ipcRenderer.removeListener('datahub:schedules-changed', listener);
+  },
+
   dataHubBrowserTab: (
     name: string,
     input: import('@flexcrew/core/types/datahubBrowser.js').BrowserTabAction

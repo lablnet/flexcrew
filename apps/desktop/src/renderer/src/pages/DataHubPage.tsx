@@ -1,3 +1,7 @@
+import { useDataHubSchedules } from '../hooks/useDataHubSchedules.js';
+import { DataHubScheduleDialog } from '../components/datahub/DataHubScheduleDialog.js';
+import { DataHubAlertsDialog } from '../components/datahub/DataHubAlertsDialog.js';
+import type { ExtractionTemplate } from '@flexcrew/core/types/datahub.js';
 import { DataHubSidebar } from '../components/datahub/DataHubSidebar.js';
 import { DataHubCatalog } from '../components/datahub/DataHubCatalog.js';
 import {
@@ -52,6 +56,9 @@ export function DataHubPage({
   const containerRef = useRef<HTMLDivElement>(null);
   const browserRef = useRef<DataHubBrowserHandle>(null);
   const catalog = useDataHubCatalog(processing);
+  const schedules = useDataHubSchedules();
+  const [scheduleTarget, setScheduleTarget] = useState<ExtractionTemplate | null>(null);
+  const [alertsOpen, setAlertsOpen] = useState(false);
   const workflow = useDataHubWorkflow({
     sessionName,
     processing,
@@ -94,7 +101,6 @@ export function DataHubPage({
             <div>
               <div className="flex items-center gap-2">
                 <h1 className="text-sm font-semibold text-white m-0">DataHub Studio</h1>
-
               </div>
               <p className="text-[10px] text-[#8b8b9a] m-0">
                 Web research · Reusable templates · Excel & CSV exports
@@ -103,6 +109,9 @@ export function DataHubPage({
           </div>
 
           <div className="flex items-center gap-2 text-xs text-[#8b8b9a]">
+            <button type="button" onClick={() => setAlertsOpen(true)} className="text-emerald-300">
+              Alerts ({schedules.unreadCount})
+            </button>
             <span className="tabular-nums">{Math.round(contextUsage.percent)}% tokens</span>
             <span className="text-[#3a3a40]">|</span>
             <span className="truncate max-w-[150px]">{model}</span>
@@ -139,7 +148,9 @@ export function DataHubPage({
         containerRef={containerRef}
         browserRef={browserRef}
         sessionName={sessionName}
-        covered={!!browserCovered || !!selection || !!deleteTarget}
+        covered={
+          !!browserCovered || !!selection || !!deleteTarget || !!scheduleTarget || alertsOpen
+        }
         onCatalogChange={() => void catalog.loadData()}
         catalog={
           <DataHubCatalog
@@ -148,6 +159,8 @@ export function DataHubPage({
             processing={processing}
             running={workflow.running}
             browserCovered={browserCovered}
+            onSchedule={setScheduleTarget}
+            schedules={schedules.schedules}
             onSelect={setSelection}
             onDelete={setDeleteTarget}
             onExport={(id, format) => void catalog.handleExport(id, format)}
@@ -210,6 +223,26 @@ export function DataHubPage({
           </>
         }
       />
+      {scheduleTarget && (
+        <DataHubScheduleDialog
+          key={scheduleTarget.id}
+          template={scheduleTarget}
+          schedule={schedules.schedules.find((s) => s.templateId === scheduleTarget.id)}
+          pending={schedules.pendingIds.some(
+            (id) => schedules.schedules.find((s) => s.id === id)?.templateId === scheduleTarget.id
+          )}
+          sessionName={sessionName}
+          onClose={() => setScheduleTarget(null)}
+        />
+      )}
+      {alertsOpen && (
+        <DataHubAlertsDialog
+          alerts={schedules.alerts}
+          error={schedules.error}
+          sessionName={sessionName}
+          onClose={() => setAlertsOpen(false)}
+        />
+      )}
       {deleteTarget && (
         <DataHubDeleteDialog
           target={deleteTarget}

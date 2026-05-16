@@ -207,7 +207,7 @@ export function MainContent(props: MainContentProps) {
       )}
 
       {mainView === 'datahub' && state.agentMode !== 'datahub' && (
-        <div role="status" className="flex flex-1 items-center justify-center text-sm text-[#8b8b9a]">Opening DataHub…</div>
+        <div role="status" className="flex flex-1 items-center justify-center text-sm text-subtle">Opening DataHub…</div>
       )}
 
       {isDatahubPage && state.agentMode === 'datahub' && (

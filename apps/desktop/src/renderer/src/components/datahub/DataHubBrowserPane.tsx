@@ -120,7 +120,7 @@ export function DataHubBrowserPane({
   const control = (action: BrowserControl) =>
     void perform(() => window.agentApi.dataHubBrowserControl(sessionName, action));
   const iconButton =
-    'p-1.5 rounded hover:bg-white/10 disabled:opacity-30 text-[#b8b8c8] bg-transparent border-0 cursor-pointer';
+    'p-1.5 rounded hover:bg-white/10 disabled:opacity-30 text-subtle-muted bg-transparent border-0 cursor-pointer';
 
   return (
     <section
@@ -259,7 +259,7 @@ export function DataHubBrowserPane({
         </button>
       </form>
       {state?.open && (
-        <p className="text-[10px] text-[#9b9baa] m-0 px-3 pb-2 shrink-0">
+        <p className="text-2xs text-subtle-muted m-0 px-3 pb-2 shrink-0">
           {state.handoff
             ? 'Waiting for you · Run timeout is paused during sign-in'
             : state.paused
@@ -301,13 +301,13 @@ export function DataHubBrowserPane({
             : `Preview extracted rows (${state.preview.length} shown)`}
         </button>
       )}
-      <div ref={placeholder} className="relative flex-1 min-h-0 bg-[#151519]">
+      <div ref={placeholder} className="relative flex-1 min-h-0 bg-surface-sidebar">
         {showPreview ? (
           <div className="absolute inset-0 overflow-auto p-2">
             <DataHubRecordsTable rows={state?.preview ?? []} compact />
           </div>
         ) : !state?.open ? (
-          <div className="flex h-full items-center justify-center text-center px-5 text-xs text-[#8b8b9a]">
+          <div className="flex h-full items-center justify-center text-center px-5 text-xs text-subtle">
             Open a URL here or ask the agent to browse. The page stays open between turns.
           </div>
         ) : null}

@@ -87,7 +87,7 @@ export function ProjectsPage({
   };
 
   return (
-    <div className="flex flex-1 flex-col min-h-0 bg-[#121214] text-white">
+    <div className="flex flex-1 flex-col min-h-0 bg-surface-sidebar text-white">
       <header className="shrink-0 border-b border-white/[0.06] px-8 py-6">
         <div className="flex items-start justify-between gap-4">
           <div>
@@ -159,7 +159,7 @@ export function ProjectsPage({
                 className={cn(
                   'group relative rounded-2xl border p-4 transition cursor-pointer',
                   activeProjectId === p.id
-                    ? 'border-[#6366f1]/40 bg-[#6366f1]/8'
+                    ? 'border-brand/40 bg-brand/8'
                     : 'border-white/[0.06] bg-white/[0.02] hover:bg-white/[0.04] hover:border-white/[0.1]'
                 )}
                 onClick={() => onSelect(p.id)}
@@ -168,8 +168,8 @@ export function ProjectsPage({
                 tabIndex={0}
               >
                 <div className="flex items-start justify-between gap-2">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#6366f1]/15 shrink-0">
-                    <Folder className="h-5 w-5 text-[#a5b4fc]" />
+                  <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand/15 shrink-0">
+                    <Folder className="h-5 w-5 text-brand-lighter" />
                   </div>
                   <button
                     type="button"
@@ -199,20 +199,20 @@ export function ProjectsPage({
                   )}
                 </div>
 
-                <div className="mt-4 flex items-center justify-between text-[10px] text-muted-foreground">
+                <div className="mt-4 flex items-center justify-between text-2xs text-muted-foreground">
                   <span>{sourceLabel(p.source)}</span>
                   <span>{formatDate(p.updatedAt || p.createdAt)}</span>
                 </div>
 
                 {activeProjectId === p.id && (
-                  <span className="absolute top-3 right-3 text-[9px] font-semibold uppercase tracking-wider text-[#a5b4fc] bg-[#6366f1]/20 px-1.5 py-0.5 rounded">
+                  <span className="absolute top-3 right-3 text-3xs font-semibold uppercase tracking-wider text-brand-lighter bg-brand/20 px-1.5 py-0.5 rounded">
                     Active
                   </span>
                 )}
 
                 {menuId === p.id && (
                   <div
-                    className="absolute right-3 top-12 z-20 bg-[#25252d] border border-white/[0.08] rounded-xl shadow-2xl p-1 flex flex-col min-w-[140px]"
+                    className="absolute right-3 top-12 z-20 bg-surface-menu border border-white/[0.08] rounded-xl shadow-2xl p-1 flex flex-col min-w-[140px]"
                     onClick={(e) => e.stopPropagation()}
                   >
                     <button
@@ -266,7 +266,7 @@ export function ProjectsPage({
       />
 
       <Dialog open={!!editProject} onOpenChange={(o) => !o && setEditProject(null)}>
-        <DialogContent className="max-w-md bg-[#1c1c22] border-white/[0.08] text-white">
+        <DialogContent className="max-w-md bg-surface-panel border-white/[0.08] text-white">
           <DialogHeader>
             <DialogTitle>Edit project</DialogTitle>
           </DialogHeader>
@@ -314,7 +314,7 @@ export function ProjectsPage({
       </Dialog>
 
       <Dialog open={!!deleteId} onOpenChange={(o) => !o && setDeleteId(null)}>
-        <DialogContent className="max-w-sm bg-[#1c1c22] border-white/[0.08] text-white">
+        <DialogContent className="max-w-sm bg-surface-panel border-white/[0.08] text-white">
           <DialogHeader>
             <DialogTitle>Delete project?</DialogTitle>
             <DialogDescription className="text-muted-foreground">

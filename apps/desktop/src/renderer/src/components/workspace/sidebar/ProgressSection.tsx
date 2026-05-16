@@ -8,7 +8,7 @@ function TodoStatusIcon({ status }: { status: TaskTodo['status'] }) {
     return <CircleCheck className="h-3.5 w-3.5 shrink-0 text-emerald-400" />;
   }
   if (status === 'in_progress') {
-    return <Loader2 className="h-3.5 w-3.5 shrink-0 text-[#a5b4fc] animate-spin" />;
+    return <Loader2 className="h-3.5 w-3.5 shrink-0 text-brand-lighter animate-spin" />;
   }
   if (status === 'cancelled') {
     return <Circle className="h-3.5 w-3.5 shrink-0 text-muted-foreground/40 line-through" />;
@@ -29,7 +29,7 @@ export function ProgressSection({ todos }: ProgressSectionProps) {
     >
       <div className="max-h-56 overflow-y-auto space-y-1.5 pr-0.5">
         {todos.length === 0 ? (
-          <p className="text-[11px] text-muted-foreground text-center py-2 m-0">
+          <p className="text-micro text-muted-foreground text-center py-2 m-0">
             No active plan. Steps appear here when the agent creates a todo list.
           </p>
         ) : (
@@ -45,7 +45,7 @@ export function ProgressSection({ todos }: ProgressSectionProps) {
               <TodoStatusIcon status={todo.status} />
               <p
                 className={cn(
-                  'min-w-0 flex-1 text-[11px] m-0 leading-snug break-words',
+                  'min-w-0 flex-1 text-micro m-0 leading-snug break-words',
                   todo.status === 'completed' && 'text-muted-foreground line-through',
                   todo.status === 'cancelled' && 'text-muted-foreground line-through',
                   todo.status === 'in_progress' && 'text-white',

@@ -37,7 +37,7 @@ export function ScheduleDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md bg-[#1c1c22] border-white/[0.08] text-white max-h-[85vh] overflow-y-auto">
+      <DialogContent className="max-w-md bg-surface-panel border-white/[0.08] text-white max-h-[85vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{schedule ? 'Edit schedule' : 'New schedule'}</DialogTitle>
           <DialogDescription className="text-muted-foreground">

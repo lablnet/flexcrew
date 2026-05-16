@@ -31,7 +31,7 @@ function AttachmentThumb({ att }: { att: MessageAttachment }) {
 
   const Icon = att.kind === 'directory' ? Folder : att.kind === 'image' ? ImageIcon : FileText;
   return (
-    <div className="h-20 w-20 rounded-lg bg-white/[0.04] border border-white/[0.08] flex items-center justify-center text-[#8b8b9a]">
+    <div className="h-20 w-20 rounded-lg bg-white/[0.04] border border-white/[0.08] flex items-center justify-center text-subtle">
       <Icon className="h-6 w-6" />
     </div>
   );
@@ -48,11 +48,11 @@ export function MessageAttachments({ attachments }: MessageAttachmentsProps) {
           className="flex flex-col gap-1 rounded-lg border border-white/[0.08] bg-white/[0.03] p-2 max-w-[140px]"
         >
           <AttachmentThumb att={att} />
-          <p className="text-[10px] font-medium text-white truncate m-0" title={att.name}>
+          <p className="text-2xs font-medium text-white truncate m-0" title={att.name}>
             {att.name}
           </p>
           {att.size ? (
-            <p className="text-[9px] text-muted-foreground m-0">{formatAttachmentSize(att.size)}</p>
+            <p className="text-3xs text-muted-foreground m-0">{formatAttachmentSize(att.size)}</p>
           ) : null}
         </div>
       ))}

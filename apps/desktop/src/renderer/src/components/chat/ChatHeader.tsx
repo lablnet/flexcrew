@@ -27,9 +27,9 @@ function formatTokens(n: number): string {
 }
 
 function usageColor(percent: number): string {
-  if (percent >= 85) return 'text-[#f87171]';
-  if (percent >= 55) return 'text-[#fbbf24]';
-  return 'text-[#4ade80]';
+  if (percent >= 85) return 'text-red-400';
+  if (percent >= 55) return 'text-amber-400';
+  return 'text-green-400';
 }
 
 function folderLabel(absPath: string): string {
@@ -59,7 +59,7 @@ export function ChatHeader({
 
   return (
     <TopBar
-      className="h-auto shrink-0 border-b border-white/[0.06] bg-[#12121a]/50 px-6 py-3.5 backdrop-blur-sm"
+      className="h-auto shrink-0 border-b border-white/[0.06] bg-surface-elevated/50 px-6 py-3.5 backdrop-blur-sm"
       leftContent={(
         <div className="flex items-center gap-4">
           <div>
@@ -67,7 +67,7 @@ export function ChatHeader({
               {coworkProjectName ?? sessionName.replace(/-/g, ' ')}
             </h2>
             {coworkProjectName && (
-              <p className="text-[10px] text-[#8b8b9a]">Cowork project · separate chat</p>
+              <p className="text-2xs text-subtle">Cowork project · separate chat</p>
             )}
           </div>
         </div>
@@ -84,7 +84,7 @@ export function ChatHeader({
                   vmStatus.ready ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.5)]' : 'bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.5)]'
                 }`}
               />
-              <span className="text-xs font-medium text-[#8b8b9a]">
+              <span className="text-xs font-medium text-subtle">
                 {vmStatus.ready ? (vmStatus.backend ? `VM: ${vmStatus.backend}` : 'VM Connected') : 'VM Offline'}
               </span>
             </div>
@@ -96,11 +96,11 @@ export function ChatHeader({
             <span className={`text-xs font-medium tabular-nums ${usageColor(percent)}`}>
               {formatTokens(used)} / {formatTokens(total)}
             </span>
-            <span className="text-[10px] text-[#6b6b7b]">({percent.toFixed(0)}%)</span>
+            <span className="text-2xs text-subtle-dim">({percent.toFixed(0)}%)</span>
           </div>
           <div className="flex items-center gap-2 rounded-full bg-white/[0.04] px-3 py-1.5 ring-1 ring-white/[0.06]">
-            <Cpu className="h-3.5 w-3.5 text-[#818cf8]" />
-            <span className="max-w-[200px] truncate text-xs text-[#8b8b9a]">{shortModel}</span>
+            <Cpu className="h-3.5 w-3.5 text-brand-light" />
+            <span className="max-w-[200px] truncate text-xs text-subtle">{shortModel}</span>
           </div>
         </div>
       )}

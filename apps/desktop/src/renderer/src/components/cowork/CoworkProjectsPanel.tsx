@@ -29,7 +29,7 @@ export function CoworkProjectsPanel({
     <div className="border-t border-white/[0.06] px-3 py-3">
       <div className="mb-2 flex items-center justify-between">
         <span
-          className="flex items-center gap-1.5 text-[10px] font-medium uppercase tracking-wider text-muted-foreground"
+          className="flex items-center gap-1.5 text-2xs font-medium uppercase tracking-wider text-muted-foreground"
           title="Each project has its own chat history"
         >
           <FolderKanban className="h-3 w-3" />
@@ -39,7 +39,7 @@ export function CoworkProjectsPanel({
           <Plus className="h-3 w-3" />
         </Button>
       </div>
-      <p className="mb-2 text-[10px] text-muted-foreground/80">Each project keeps a separate conversation.</p>
+      <p className="mb-2 text-2xs text-muted-foreground/80">Each project keeps a separate conversation.</p>
       {projects.length === 0 ? (
         <p className="text-xs text-muted-foreground">No projects yet</p>
       ) : (

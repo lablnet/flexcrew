@@ -42,7 +42,7 @@ export function DataHubBrowserTabs({
               disabled={locked}
               title={tab.url || 'New tab'}
               onClick={() => onAction({ action: 'select', tabId: tab.id })}
-              className="min-w-0 truncate border-0 bg-transparent px-2 py-1.5 text-[10px] text-[#b8b8c8] cursor-pointer disabled:opacity-40"
+              className="min-w-0 truncate border-0 bg-transparent px-2 py-1.5 text-2xs text-subtle-muted cursor-pointer disabled:opacity-40"
             >
               {tab.title || 'New tab'}
             </button>
@@ -52,7 +52,7 @@ export function DataHubBrowserTabs({
               title="Close tab"
               disabled={locked}
               onClick={() => onAction({ action: 'close', tabId: tab.id })}
-              className="shrink-0 border-0 bg-transparent p-1 text-[#858595] hover:text-white cursor-pointer disabled:opacity-40"
+              className="shrink-0 border-0 bg-transparent p-1 text-subtle-muted hover:text-white cursor-pointer disabled:opacity-40"
             >
               <X size={10} />
             </button>
@@ -65,7 +65,7 @@ export function DataHubBrowserTabs({
         aria-label="New browser tab"
         disabled={locked}
         onClick={() => onAction({ action: 'new' })}
-        className="shrink-0 rounded border-0 bg-transparent p-1.5 text-[#b8b8c8] hover:bg-white/10 cursor-pointer disabled:opacity-40"
+        className="shrink-0 rounded border-0 bg-transparent p-1.5 text-subtle-muted hover:bg-white/10 cursor-pointer disabled:opacity-40"
       >
         <Plus size={13} />
       </button>

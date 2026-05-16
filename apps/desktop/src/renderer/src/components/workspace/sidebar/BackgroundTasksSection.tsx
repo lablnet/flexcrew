@@ -9,7 +9,7 @@ function StatusIcon({ status }: { status: BackgroundTask['status'] }) {
     case 'running':
       return <CircleDot className="h-3.5 w-3.5 shrink-0 text-emerald-400" />;
     case 'completed':
-      return <CircleCheck className="h-3.5 w-3.5 shrink-0 text-[#a5b4fc]" />;
+      return <CircleCheck className="h-3.5 w-3.5 shrink-0 text-brand-lighter" />;
     case 'failed':
       return <CircleX className="h-3.5 w-3.5 shrink-0 text-red-400" />;
     case 'stopped':
@@ -67,10 +67,10 @@ export function BackgroundTasksSection() {
             >
               <StatusIcon status={task.status} />
               <div className="min-w-0 flex-1">
-                <p className="text-[11px] text-white m-0 truncate font-mono" title={task.command}>
+                <p className="text-micro text-white m-0 truncate font-mono" title={task.command}>
                   {task.command}
                 </p>
-                <p className="text-[9px] text-muted-foreground m-0 capitalize">
+                <p className="text-3xs text-muted-foreground m-0 capitalize">
                   {task.status}{task.pid ? ` · PID ${task.pid}` : ''}
                 </p>
               </div>
@@ -80,7 +80,7 @@ export function BackgroundTasksSection() {
                   onClick={() => void handleStop(task.id)}
                   disabled={stopping === task.id}
                   title="Stop task"
-                  className="shrink-0 flex items-center gap-1 rounded-md px-2 py-1 text-[10px] font-medium border-0 cursor-pointer bg-red-500/15 text-red-300 hover:bg-red-500/25 transition disabled:opacity-50"
+                  className="shrink-0 flex items-center gap-1 rounded-md px-2 py-1 text-2xs font-medium border-0 cursor-pointer bg-red-500/15 text-red-300 hover:bg-red-500/25 transition disabled:opacity-50"
                 >
                   {stopping === task.id ? (
                     <Loader2 className="h-3 w-3 animate-spin" />

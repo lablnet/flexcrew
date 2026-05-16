@@ -128,7 +128,7 @@ export function DataHubSidebar({
           minWidth: collapsed ? 40 : 280,
           maxWidth: collapsed ? 40 : 'calc(100% - 260px)',
         }}
-        className="shrink-0 border-l border-white/[0.06] bg-[#0f0f12] flex flex-col min-h-0"
+        className="shrink-0 border-l border-white/[0.06] bg-surface-sidebar flex flex-col min-h-0"
       >
         <div className="shrink-0 flex items-center gap-1 px-2 py-2 border-b border-white/[0.06]">
           <button
@@ -136,7 +136,7 @@ export function DataHubSidebar({
             aria-label={collapsed ? 'Expand DataHub sidebar' : 'Collapse DataHub sidebar'}
             title={collapsed ? 'Expand DataHub sidebar' : 'Collapse DataHub sidebar'}
             onClick={() => setCollapsed((value) => !value)}
-            className="p-1 text-[#a5a5b5] hover:text-white bg-transparent border-0 cursor-pointer"
+            className="p-1 text-subtle-muted hover:text-white bg-transparent border-0 cursor-pointer"
           >
             {collapsed ? <ChevronLeft size={16} /> : <ChevronRight size={16} />}
           </button>
@@ -147,7 +147,7 @@ export function DataHubSidebar({
                 type="button"
                 aria-pressed={layout === option}
                 onClick={() => setLayout(option)}
-                className={`rounded px-2 py-1 text-[11px] border-0 cursor-pointer ${layout === option ? 'bg-indigo-500/20 text-indigo-300' : 'bg-transparent text-[#a5a5b5] hover:text-white'}`}
+                className={`rounded px-2 py-1 text-micro border-0 cursor-pointer ${layout === option ? 'bg-indigo-500/20 text-indigo-300' : 'bg-transparent text-subtle-muted hover:text-white'}`}
               >
                 {option === 'both'
                   ? 'Both'

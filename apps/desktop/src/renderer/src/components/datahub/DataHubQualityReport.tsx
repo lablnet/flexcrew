@@ -22,7 +22,7 @@ export function DataHubQualityReport({
       <summary className={`cursor-pointer ${color}`}>
         Quality {report.status} · {report.rowCount} rows checked · {report.totalIssues} issues
       </summary>
-      <p className="my-2 text-[#9696a5]">
+      <p className="my-2 text-subtle-muted">
         {report.rules.onFailure === 'block' ? 'Blocking policy' : 'Warning policy'} ·{' '}
         {report.counts.missing_required} missing required · {report.counts.duplicate_row} duplicate
         rows · {report.counts.invalid_url} invalid URLs · {report.counts.row_count} row-count
@@ -34,7 +34,7 @@ export function DataHubQualityReport({
         </p>
       )}
       {report.truncated && (
-        <p className="mb-2 text-[#9696a5]">
+        <p className="mb-2 text-subtle-muted">
           Showing the first {report.issues.length} issues. Counts include all records.
         </p>
       )}

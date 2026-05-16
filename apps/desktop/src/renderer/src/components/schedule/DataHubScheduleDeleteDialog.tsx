@@ -43,7 +43,7 @@ export function DataHubScheduleDeleteDialog({
         if (!open && !busy) onClose();
       }}
     >
-      <DialogContent className="max-w-sm bg-[#1c1c22] border-white/[0.08] text-white">
+      <DialogContent className="max-w-sm bg-surface-panel border-white/[0.08] text-white">
         <DialogHeader>
           <DialogTitle>Delete schedule?</DialogTitle>
           <DialogDescription className="text-muted-foreground">

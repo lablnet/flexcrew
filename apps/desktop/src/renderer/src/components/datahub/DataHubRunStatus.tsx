@@ -54,7 +54,7 @@ export function DataHubRunStatus({
         >
           <span className="capitalize">{execution.status.replace('_', ' ')} · </span>
           {state?.handoff ? 'Waiting for your continuation.' : execution.message}
-          <div className="mt-1 flex flex-wrap gap-2 text-[10px] text-[#b0b0c0]">
+          <div className="mt-1 flex flex-wrap gap-2 text-2xs text-subtle-muted">
             {execution.step !== undefined && <span>Step {execution.step}</span>}
             {execution.page !== undefined && <span>Page {execution.page}</span>}
             {execution.rowCount !== undefined && <span>{execution.rowCount} rows</span>}

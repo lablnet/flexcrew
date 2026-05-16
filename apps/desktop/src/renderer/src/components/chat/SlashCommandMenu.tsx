@@ -41,8 +41,8 @@ export function SlashCommandMenu({
 
   if (filtered.length === 0) {
     return (
-      <div className="slash-command-menu absolute bottom-full left-0 right-0 z-20 mb-2 overflow-hidden rounded-xl border border-white/10 bg-[#1a1a24] shadow-xl ring-1 ring-white/5">
-        <p className="px-4 py-3 text-xs text-[#8b8b9a]">No matching commands</p>
+      <div className="slash-command-menu absolute bottom-full left-0 right-0 z-20 mb-2 overflow-hidden rounded-xl border border-white/10 bg-surface-elevated shadow-xl ring-1 ring-white/5">
+        <p className="px-4 py-3 text-xs text-subtle">No matching commands</p>
       </div>
     );
   }
@@ -50,10 +50,10 @@ export function SlashCommandMenu({
   return (
     <div
       ref={listRef}
-      className="slash-command-menu absolute bottom-full left-0 right-0 z-20 mb-2 max-h-64 overflow-y-auto rounded-xl border border-white/10 bg-[#1a1a24] shadow-xl ring-1 ring-white/5"
+      className="slash-command-menu absolute bottom-full left-0 right-0 z-20 mb-2 max-h-64 overflow-y-auto rounded-xl border border-white/10 bg-surface-elevated shadow-xl ring-1 ring-white/5"
     >
       <div className="border-b border-white/[0.06] px-3 py-2">
-        <p className="text-[10px] font-semibold uppercase tracking-wider text-[#8b8b9a]">
+        <p className="text-2xs font-semibold uppercase tracking-wider text-subtle">
           Slash commands
         </p>
       </div>
@@ -68,7 +68,7 @@ export function SlashCommandMenu({
                 data-selected={selected}
                 className={cn(
                   'flex w-full items-start gap-3 px-3 py-2.5 text-left transition',
-                  selected ? 'bg-[#6366f1]/15' : 'hover:bg-white/[0.04]'
+                  selected ? 'bg-brand/15' : 'hover:bg-white/[0.04]'
                 )}
                 onMouseEnter={() => onHover(index)}
                 onMouseDown={(e) => {
@@ -76,7 +76,7 @@ export function SlashCommandMenu({
                   onSelect(cmd);
                 }}
               >
-                <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[#6366f1]/20 text-[#a5b4fc]">
+                <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-brand/20 text-brand-lighter">
                   <Terminal className="h-3.5 w-3.5" />
                 </span>
                 <span className="min-w-0 flex-1">
@@ -84,16 +84,16 @@ export function SlashCommandMenu({
                     <span className="font-mono text-sm font-medium text-white">
                       /{cmd.name}
                       {usage && (
-                        <span className="font-normal text-[#8b8b9a]">{usage}</span>
+                        <span className="font-normal text-subtle">{usage}</span>
                       )}
                     </span>
                     {cmd.aliases.length > 0 && (
-                      <span className="text-[10px] text-[#8b8b9a]">
+                      <span className="text-2xs text-subtle">
                         {cmd.aliases.map((a) => `/${a}`).join(' · ')}
                       </span>
                     )}
                   </span>
-                  <span className="mt-0.5 block text-xs leading-snug text-[#8b8b9a]">
+                  <span className="mt-0.5 block text-xs leading-snug text-subtle">
                     {cmd.help}
                   </span>
                 </span>

@@ -53,7 +53,7 @@ export function CreateProjectDialog({
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
-      <DialogContent className="max-w-md bg-[#1c1c22] border-white/[0.08] text-white">
+      <DialogContent className="max-w-md bg-surface-panel border-white/[0.08] text-white">
         {step === 'choose' ? (
           <>
             <DialogHeader>
@@ -68,8 +68,8 @@ export function CreateProjectDialog({
                 onClick={() => setStep('scratch')}
                 className="flex w-full items-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.03] p-3.5 text-left transition hover:bg-white/[0.06] cursor-pointer"
               >
-                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-[#6366f1]/15 shrink-0">
-                  <Sparkles className="h-4 w-4 text-[#a5b4fc]" />
+                <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand/15 shrink-0">
+                  <Sparkles className="h-4 w-4 text-brand-lighter" />
                 </div>
                 <div>
                   <p className="text-sm font-medium m-0">Start from scratch</p>
@@ -111,7 +111,7 @@ export function CreateProjectDialog({
                   onChange={(e) => setName(e.target.value)}
                   placeholder="e.g. Q1 Marketing Plan"
                   autoFocus
-                  className="mt-1.5 w-full rounded-lg border border-white/[0.08] bg-white/[0.04] px-3 py-2.5 text-sm text-white placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-[#6366f1]/50"
+                  className="mt-1.5 w-full rounded-lg border border-white/[0.08] bg-white/[0.04] px-3 py-2.5 text-sm text-white placeholder:text-muted-foreground/50 focus:outline-none focus:ring-1 focus:ring-brand/50"
                 />
               </div>
               <div>
@@ -121,7 +121,7 @@ export function CreateProjectDialog({
                   onChange={(e) => setInstructions(e.target.value)}
                   placeholder="What should the agent know about this project?"
                   rows={4}
-                  className="mt-1.5 w-full rounded-lg border border-white/[0.08] bg-white/[0.04] px-3 py-2.5 text-sm text-white placeholder:text-muted-foreground/50 resize-none focus:outline-none focus:ring-1 focus:ring-[#6366f1]/50"
+                  className="mt-1.5 w-full rounded-lg border border-white/[0.08] bg-white/[0.04] px-3 py-2.5 text-sm text-white placeholder:text-muted-foreground/50 resize-none focus:outline-none focus:ring-1 focus:ring-brand/50"
                 />
               </div>
             </div>

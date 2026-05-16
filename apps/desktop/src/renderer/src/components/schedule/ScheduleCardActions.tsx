@@ -28,7 +28,7 @@ export function ScheduleCardActions({
           event.stopPropagation();
           onRun();
         }}
-        className="p-1.5 rounded-lg hover:bg-[#6366f1]/15 text-[#a5b4fc] hover:text-[#c7d2fe] bg-transparent border-0 cursor-pointer disabled:opacity-50"
+        className="p-1.5 rounded-lg hover:bg-brand/15 text-brand-lighter hover:text-brand-lightest bg-transparent border-0 cursor-pointer disabled:opacity-50"
       >
         {running ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
       </button>

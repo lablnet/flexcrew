@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://flexcrew.dev/sitemap-index.xml
+

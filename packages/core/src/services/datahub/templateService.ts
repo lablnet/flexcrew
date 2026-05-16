@@ -1,5 +1,7 @@
 import { checkFieldQuality, assertFieldQuality } from './quality/checks.js';
+import { applyFieldTransforms } from './transforms/transforms.js';
 import type { QualityRules } from '../../types/datahubQuality.js';
+import type { TemplateTransforms } from '../../types/datahubTransforms.js';
 import { templateRevision } from './templateHistory.js';
 import { randomUUID } from 'node:crypto';
 import type { TabTemplate } from '../../types/datahub.js';
@@ -12,6 +14,7 @@ import { withSourceNavigation } from './templatePreparation.js';
 export interface SaveVerifiedTemplateInput {
   template_id?: string;
   quality_rules?: QualityRules;
+  transforms?: TemplateTransforms;
   name: string;
   url: string;
   description?: string;
@@ -29,7 +32,11 @@ export async function saveVerifiedTemplate(input: SaveVerifiedTemplateInput) {
   const existing = input.template_id ? store.getTemplate(input.template_id) : null;
   if (input.template_id && !existing) throw new Error('Template to update was not found.');
   const templates = withSourceNavigation(input.templates, input.url);
-  const rows = await StepWrightRunner.runTemplates(templates);
+  let rows = await StepWrightRunner.runTemplates(templates);
+  const transforms = existing ? existing.transforms : input.transforms;
+  if (transforms?.enabled) {
+    rows = applyFieldTransforms(rows, transforms);
+  }
   const qualityRules = existing ? existing.qualityRules : input.quality_rules;
   const qualityReport = qualityRules?.enabled
     ? checkFieldQuality(rows, qualityRules, input.url)
@@ -44,6 +51,7 @@ export async function saveVerifiedTemplate(input: SaveVerifiedTemplateInput) {
     description: input.description,
     templates,
     ...(qualityRules ? { qualityRules } : {}),
+    ...(transforms ? { transforms } : {}),
     schema: inferDatasetSchema(rows, templates),
     createdAt: existing?.createdAt ?? now,
     updatedAt: now,

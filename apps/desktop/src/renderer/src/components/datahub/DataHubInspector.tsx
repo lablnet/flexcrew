@@ -1,4 +1,5 @@
 import { DataHubQualitySettings } from './DataHubQualitySettings.js';
+import { DataHubTransformSettings } from './DataHubTransformSettings.js';
 import { DataHubQualityReport } from './DataHubQualityReport.js';
 import { DataHubRunComparison } from './DataHubRunComparison.js';
 import { formatDateTime } from '@flexcrew/core/utils/dateTime.js';
@@ -26,7 +27,9 @@ export function DataHubInspector({
   const [runId, setRunId] = useState<string>();
   const [offset, setOffset] = useState(0);
   const [error, setError] = useState('');
-  const [qualityOpen, setQualityOpen] = useState(selection.panel === 'quality');
+  const [activePanel, setActivePanel] = useState<'history' | 'quality' | 'cleaning'>(
+    selection.panel === 'quality' ? 'quality' : 'history'
+  );
   const [comparing, setComparing] = useState(false);
   const [loading, setLoading] = useState(false);
   useEffect(() => {
@@ -90,16 +93,31 @@ export function DataHubInspector({
         </p>
       )}
       {template && (
-        <div className="flex gap-4 px-4 py-2 text-xs">
-          <button aria-pressed={!qualityOpen} onClick={() => setQualityOpen(false)}>
+        <div className="flex gap-4 px-4 py-2 text-xs border-b border-white/5">
+          <button
+            aria-pressed={activePanel === 'history'}
+            onClick={() => setActivePanel('history')}
+            className={activePanel === 'history' ? 'text-blue-300 font-semibold' : 'text-[#9696a5]'}
+          >
             Template JSON / history
           </button>
-          <button aria-pressed={qualityOpen} onClick={() => setQualityOpen(true)}>
+          <button
+            aria-pressed={activePanel === 'quality'}
+            onClick={() => setActivePanel('quality')}
+            className={activePanel === 'quality' ? 'text-blue-300 font-semibold' : 'text-[#9696a5]'}
+          >
             Quality checks
+          </button>
+          <button
+            aria-pressed={activePanel === 'cleaning'}
+            onClick={() => setActivePanel('cleaning')}
+            className={activePanel === 'cleaning' ? 'text-blue-300 font-semibold' : 'text-[#9696a5]'}
+          >
+            Field cleaning
           </button>
         </div>
       )}
-      {template && qualityOpen && (
+      {template && activePanel === 'quality' && (
         <DataHubQualitySettings
           id={template.id}
           sessionName={sessionName}
@@ -109,7 +127,17 @@ export function DataHubInspector({
           }}
         />
       )}
-      {template && !qualityOpen && (
+      {template && activePanel === 'cleaning' && (
+        <DataHubTransformSettings
+          id={template.id}
+          sessionName={sessionName}
+          onSaved={(next) => {
+            setTemplate(next);
+            onCatalogChange();
+          }}
+        />
+      )}
+      {template && activePanel === 'history' && (
         <DataHubTemplateHistory
           key={template.updatedAt}
           id={selection.id}

@@ -8,7 +8,20 @@ export const datahub = {
     'DataHub brings browsing, structured extraction, reusable templates, and saved datasets into one desktop workspace. Start with a URL and the information you need. The agent inspects the page you can see, works through the site, and returns records you can review instead of leaving you with a table buried in a conversation.',
     'You can work conversationally or build a template yourself by clicking page elements. Both paths meet at the same practical checkpoint: run the extraction, inspect actual records, and explicitly save a verified template when you want to use it again. The browser stays available throughout the process so you can follow along, navigate, or take over.',
   ],
-  highlights: ['Shared, visible browser', 'Point-and-click field selection', 'List-to-detail extraction', 'Deterministic field quality checks', 'Scheduled runs & quiet change alerts', 'Visual run comparison', 'Verified reusable templates', 'Persistent datasets & exports', 'Human sign-in handoff'],
+  highlights: [
+    'Shared, visible browser',
+    'Point-and-click field selection',
+    'Multi-page pagination & collection',
+    'List-to-detail extraction',
+    'Post-extraction field cleaning & normalization',
+    'Deterministic field quality checks',
+    'Scheduled runs & quiet change alerts',
+    'Visual run comparison',
+    'Export changes only to Excel & CSV',
+    'Verified reusable templates',
+    'Persistent datasets & exports',
+    'Human sign-in handoff',
+  ],
   image: {id:'overview',title:'The whole research workflow, in one view',description:'Add a full desktop capture showing chat, the browser, and a dataset preview side by side.'},
   sections: [
     {id:'start-with-a-question',title:'Start with a question, not a scraper project', paragraphs:[
@@ -25,9 +38,10 @@ export const datahub = {
       'Selection mode intercepts the click before the page activates it. Picking a link for its URL does not unexpectedly leave the page or trigger a button. Escape cancels selection. Editable controls and sensitive input values are excluded, and selections are checked again before being added so a replaced or missing element is not silently accepted.',
       'The Fields tab keeps the draft focused on your columns. Preview & save holds the template name, record scope, extraction preview, and explicit save action. You can remove a field, clear the draft, or inspect the generated template definition. The picker currently supports ordinary elements in the main document; iframe and shadow-DOM selection are not supported.',
     ], image:{id:'field-picker',title:'A field becomes a column',description:'Add a capture showing a highlighted company name, its field label, and the field value selector.'}},
-    {id:'repeat-records',title:'Extract repeated records without mixing their values', paragraphs:[
-      'Lists, cards, and table rows often contain the same kind of information repeated for different records. When the selected fields belong to the same observed group, the builder can extract all similar records instead of only the item you clicked. Enable multi-page pagination with a Next page button selector or infinite scroll to accumulate records across pages up to your chosen limit.',
-      'Optional values stay associated with their original record. If the middle company has no website, its website cell stays empty instead of inheriting the next company’s URL. This relationship matters more than simply collecting every matching name and every matching link independently. The preview lets you check both the values and the row alignment before trusting a template.',
+    {id:'repeat-records',title:'Extract repeated records with multi-page pagination', paragraphs:[
+      'Lists, cards, and table rows often contain the same kind of information repeated across multiple pages. When building your template, enable multi-page pagination using a Next page button selector or smooth infinite scroll with configurable maximum page boundaries.',
+      'Empty page detection automatically halts pagination when no new items appear, avoiding infinite navigation loops. Optional values stay associated with their original record: if a company has no website, its website cell stays empty instead of inheriting the next company’s URL.',
+      'The extraction preview lets you verify row counts and data alignment across page transitions before trusting a template.',
     ]},
     {id:'linked-pages',title:'Open a record’s link and extract its details', paragraphs:[
       'A listing page may only show a name and a short link. Save that link as a Link URL field, then choose Open link & add fields on its card. DataHub opens the sample destination in the same browser. Select and label the description, address, role, or other fields on that detail page, then choose Return to source.',
@@ -44,6 +58,11 @@ export const datahub = {
       'Extraction templates can be configured with deterministic field quality checks before data is saved. Mark specific columns as required to reject null values, blank whitespace, and empty collections while preserving legitimate numeric zero and boolean false. Enable HTTP(S) URL syntax validation to flag malformed links without sending network requests, with an option to permit relative URLs resolved against the source page.',
       'Duplicate-row detection uses canonical hashing across entire records independent of object property order, catching duplicate records and identifying the first row they repeat. You can also specify minimum and maximum row-count expectations. Zero-record extractions are always treated as failures regardless of configured boundaries.',
       'Choose between a strict blocking policy (which rejects corrupted extractions and safeguards prior successful datasets) and a non-destructive warning policy (which saves all rows while highlighting issues). Every run stores a structured quality report, visible in the desktop records inspector with full counts and jump-to-row pagination.',
+    ]},
+    {id:'field-cleaning-transformers',title:'Post-extraction field cleaning and normalization', paragraphs:[
+      'Scraped web text is notoriously messy: prices formatted like “$ 1,299.00 / mo”, phone numbers with irregular punctuation, or complex IDs embedded within paragraphs. DataHub includes deterministic field transformers configured directly in your template settings.',
+      'Normalize numbers into clean floats and integers with parse_number (handling currency symbols, commas, units, and European comma-decimals). Clean strings with strip_whitespace, lowercase, uppercase, and text replacement. Extract SKUs or identifiers with regex_extract, or set default fallback values for missing records.',
+      'Transformers are applied immediately after extraction before quality rules and storage. Records land in your SQLite dataset cleanly typed, and the interactive template inspector includes a live testing playground to preview your pipeline on sample values before saving.',
     ]},
     {id:'record-setup',title:'Keep the clicks that make the content reachable', paragraphs:[
       'Some pages require opening a menu, revealing a section, or moving through navigation before their records appear. Interaction recording captures supported navigation and page actions as reusable setup. You can include recorded navigation/setup when building the extraction, so the next run has the steps needed to reach the content.',
@@ -66,6 +85,11 @@ export const datahub = {
       'Open Compare runs from any dataset to inspect differences between any two completed executions. Choose a unique identity field (such as an item ID, URL, or name) to track records across runs. DataHub computes added, removed, and updated records with clear inline diffs highlighting exactly which field values changed.',
       'Comparisons execute in a dedicated background worker thread with disk-backed SQLite caching. Large datasets can be compared without blocking the desktop application or freezing the interface, and computed comparisons are indexed for instant pagination and reuse across app restarts.',
     ]},
+    {id:'export-changes-only',title:'Export changes only directly to Excel, CSV, or JSON', paragraphs:[
+      'Comparing multi-thousand-row datasets no longer requires exporting full spreadsheets and manually diffing them in Excel. DataHub allows you to export only the observed differences between any two completed snapshots.',
+      'Generate multi-sheet Excel (.xlsx) workbooks organized into dedicated Summary & Insights, Added Records, Removed Records, and Changed Records sheets—complete with item keys and exact before-and-after values for every modified field.',
+      'Export category-filtered CSVs for instant piping into other systems, or full JSON diff payloads. Runs stay fast, file sizes stay minimal, and changes are immediately actionable.',
+    ]},
     {id:'scheduled-runs',title:'Scheduled extraction and quiet change alerts', paragraphs:[
       'Put saved templates on a recurring schedule with timezone-aware daily or weekly executions. Scheduled runs execute through an isolated background browser monitor, establishing a baseline and checking for changes over time without manual intervention.',
       'Scheduled extraction stays quiet when data has not changed: native desktop notifications fire only when record additions, removals, or updates are detected, or when a quality warning or human sign-in handoff requires attention. An active queue prevents duplicate or overlapping executions.',
@@ -79,7 +103,14 @@ export const datahub = {
       'Environment-based proxy configuration is available for the embedded browser, including proxy authentication and bypass rules supported by the configured transport. Configure the environment and restart the desktop app to apply it. Proxy setup is not currently a settings-page workflow, and a proxy does not remove a website’s authentication requirements or guarantee access.',
     ]},
   ],
-  workflow: ['Open the source URL and describe the records you need.', 'Inspect the live page or pick and label your own fields.', 'Add source-page setup or detail-page fields where needed.', 'Configure field quality rules for required values, URLs, and row counts.', 'Preview actual rows and verify the values and row alignment.', 'Explicitly save the verified template, then run it or schedule it.', 'Inspect datasets, compare runs visually, export to Excel/CSV, and review repairs when the source changes.'],
+  workflow: [
+    'Open the source URL and describe the records you need.',
+    'Inspect the live page or pick and label your own fields with multi-page pagination.',
+    'Configure field cleaning transformers and deterministic quality rules.',
+    'Preview actual rows and verify normalized values and row alignment.',
+    'Explicitly save the verified template, then run it or schedule it.',
+    'Inspect datasets, compare runs visually, export changes or full datasets to Excel/CSV/JSON, and review repairs when the source changes.',
+  ],
   notes: ['DataHub is implemented in the desktop project; the public product remains in its coming-soon stage.', 'Website structure, access controls, dynamic content, and supported template steps affect extraction reliability.', 'Browser tabs are retained while the app runs; the dataset catalog and saved templates persist across sessions.'],
   related: ['models','schedules','permissions','sessions'],
 };

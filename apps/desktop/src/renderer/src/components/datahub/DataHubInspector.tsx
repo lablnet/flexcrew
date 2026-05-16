@@ -26,6 +26,7 @@ export function DataHubInspector({
   const [template, setTemplate] = useState<ExtractionTemplate | null>(null);
   const [runId, setRunId] = useState<string>();
   const [offset, setOffset] = useState(0);
+  const [serverSearch, setServerSearch] = useState('');
   const [error, setError] = useState('');
   const [activePanel, setActivePanel] = useState<'history' | 'quality' | 'cleaning'>(
     selection.panel === 'quality' ? 'quality' : 'history'
@@ -38,7 +39,7 @@ export function DataHubInspector({
     setError('');
     const request =
       selection.kind === 'dataset'
-        ? window.agentApi.getDataHubDataset(selection.id, runId, offset)
+        ? window.agentApi.getDataHubDataset(selection.id, runId, offset, 100, serverSearch)
         : window.agentApi.getDataHubTemplate(selection.id);
     void request
       .then((result) => {
@@ -56,7 +57,7 @@ export function DataHubInspector({
     return () => {
       cancelled = true;
     };
-  }, [selection.id, selection.kind, runId, offset]);
+  }, [selection.id, selection.kind, runId, offset, serverSearch]);
   const selected = data?.runs.find((run) => run.id === data.runId);
 
   return (
@@ -204,7 +205,14 @@ export function DataHubInspector({
           )}
           <div className="flex-1 min-h-0 overflow-auto px-4">
             {data.rows.length ? (
-              <DataHubRecordsTable rows={data.rows} />
+              <DataHubRecordsTable
+                rows={data.rows}
+                totalCount={data.total}
+                onServerSearch={(query) => {
+                  setServerSearch(query);
+                  setOffset(0);
+                }}
+              />
             ) : (
               <p className="text-sm text-[#9696a5]">
                 No rows in this run.{' '}

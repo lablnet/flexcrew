@@ -1,5 +1,6 @@
 import type { Workbook, Worksheet } from 'exceljs';
 import type { DatasetDiffResult } from '../../types/datahub.js';
+import type { ChangedRecord } from '../../types/datahubComparison.js';
 import { getRecordColumns } from './recordColumns.js';
 
 /** Apply the same readable header font/fill to every export worksheet. */
@@ -46,9 +47,14 @@ export function addSummarySheet(
 }
 
 /** Export every observed field, including columns absent from the first row. */
-export function addDatasetSheet(workbook: Workbook, rows: Array<Record<string, unknown>>): void {
-  // --- Sheet 2: Current Dataset ---
-  const dataSheet = workbook.addWorksheet('Dataset', {
+export function addDatasetSheet(
+  workbook: Workbook,
+  rows: Array<Record<string, unknown>>,
+  sheetName = 'Dataset',
+  headerColor = 'FF0F766E'
+): void {
+  // --- Sheet: Dataset ---
+  const dataSheet = workbook.addWorksheet(sheetName, {
     views: [{ showGridLines: true }],
   });
 
@@ -64,8 +70,67 @@ export function addDatasetSheet(workbook: Workbook, rows: Array<Record<string, u
       dataSheet.addRow(row);
     }
 
-    styleHeader(dataSheet, 'FF0F766E');
+    styleHeader(dataSheet, headerColor);
   }
+}
+
+/** Add record counts and comparison metadata without owning file output. */
+export function addComparisonSummarySheet(
+  workbook: Workbook,
+  datasetName: string,
+  keyField: string,
+  beforeRunId: string,
+  afterRunId: string,
+  counts: { added: number; removed: number; updated: number }
+): void {
+  const summarySheet = workbook.addWorksheet('Summary & Insights', {
+    views: [{ showGridLines: true }],
+  });
+
+  summarySheet.columns = [
+    { header: 'Metric', key: 'metric', width: 25 },
+    { header: 'Value', key: 'value', width: 50 },
+  ];
+
+  summarySheet.addRow({ metric: 'Dataset Name', value: datasetName });
+  summarySheet.addRow({ metric: 'Unique Identity Field', value: keyField });
+  summarySheet.addRow({ metric: 'Before Run ID', value: beforeRunId });
+  summarySheet.addRow({ metric: 'After Run ID', value: afterRunId });
+  summarySheet.addRow({ metric: 'Exported Date', value: new Date().toISOString() });
+  summarySheet.addRow({ metric: '', value: '' });
+  summarySheet.addRow({ metric: 'New Items Added', value: counts.added });
+  summarySheet.addRow({ metric: 'Items Removed', value: counts.removed });
+  summarySheet.addRow({ metric: 'Items Modified', value: counts.updated });
+
+  styleHeader(summarySheet, 'FF1E293B');
+}
+
+/** Add field-level changes for modified records between two runs. */
+export function addDetailedChangesSheet(workbook: Workbook, changes: ChangedRecord[]): void {
+  if (changes.length === 0) return;
+  const diffSheet = workbook.addWorksheet('Changes & Diffs', {
+    views: [{ showGridLines: true }],
+  });
+
+  diffSheet.columns = [
+    { header: 'Item Key', key: 'key', width: 25 },
+    { header: 'Field Changed', key: 'field', width: 20 },
+    { header: 'Previous Value', key: 'from', width: 25 },
+    { header: 'New Value', key: 'to', width: 25 },
+  ];
+
+  for (const mod of changes) {
+    for (const field of mod.changedFields) {
+      diffSheet.addRow({
+        key: mod.key,
+        field,
+        from: mod.before[field] !== undefined ? String(mod.before[field]) : '(missing)',
+        to: mod.after[field] !== undefined ? String(mod.after[field]) : '(missing)',
+      });
+    }
+  }
+
+  styleHeader(diffSheet, 'FFB45309');
 }
 
 /** Add field-level changes only when there are modified records to report. */

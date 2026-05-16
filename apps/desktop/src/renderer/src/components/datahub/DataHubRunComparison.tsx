@@ -12,6 +12,9 @@ export function DataHubRunComparison({ data }: { data: DataHubDatasetView }) {
   const [key, setKey] = useState('');
   const [kind, setKind] = useState<'added' | 'removed' | 'updated'>('updated');
   const [offset, setOffset] = useState(0);
+  const [exporting, setExporting] = useState(false);
+  const [exportStatus, setExportStatus] = useState<string | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
   const { result, error, loading, progress, cancel, retry } = useRunComparison({
     datasetId: data.dataset.id,
     beforeRunId: before,
@@ -39,6 +42,31 @@ export function DataHubRunComparison({ data }: { data: DataHubDatasetView }) {
       {run.templateVersion ? ` · v${run.templateVersion}` : ''}
     </option>
   ));
+  const handleExport = async (
+    format: 'xlsx' | 'csv' | 'json',
+    exportKind: 'all' | 'added' | 'removed' | 'updated'
+  ) => {
+    if (!window.agentApi?.exportComparison || exporting) return;
+    setExporting(true);
+    setExportStatus(null);
+    setExportError(null);
+    try {
+      const filePath = await window.agentApi.exportComparison({
+        datasetId: data.dataset.id,
+        beforeRunId: before,
+        afterRunId: after,
+        keyField: key,
+        format,
+        kind: exportKind,
+      });
+      setExportStatus(`Exported changes to ${filePath}`);
+    } catch (err) {
+      setExportError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setExporting(false);
+    }
+  };
+
   return (
     <section aria-label="Run comparison" className="flex-1 min-h-0 flex flex-col px-4 pb-4 text-xs">
       <div className="flex flex-wrap gap-4 py-3">
@@ -104,23 +132,55 @@ export function DataHubRunComparison({ data }: { data: DataHubDatasetView }) {
           <p className="mb-3">
             {result.beforeCount} records before → {result.afterCount} records after
           </p>
-          <div className="flex gap-2 mb-3" role="group" aria-label="Change categories">
-            {(['added', 'removed', 'updated'] as const).map((category) => (
+          <div className="flex items-center justify-between gap-3 mb-3 flex-wrap">
+            <div className="flex gap-2" role="group" aria-label="Change categories">
+              {(['added', 'removed', 'updated'] as const).map((category) => (
+                <button
+                  type="button"
+                  key={category}
+                  aria-pressed={category === kind}
+                  onClick={() => {
+                    setKind(category);
+                    setOffset(0);
+                  }}
+                  className={`rounded px-3 py-2 ${category === kind ? 'bg-indigo-500/30 text-indigo-200' : 'bg-white/10'}`}
+                >
+                  {category === 'updated' ? 'Changed' : category === 'added' ? 'Added' : 'Removed'} (
+                  {result.counts[category]})
+                </button>
+              ))}
+            </div>
+            <div className="flex items-center gap-2">
               <button
                 type="button"
-                key={category}
-                aria-pressed={category === kind}
-                onClick={() => {
-                  setKind(category);
-                  setOffset(0);
-                }}
-                className={`rounded px-3 py-2 ${category === kind ? 'bg-indigo-500/30 text-indigo-200' : 'bg-white/10'}`}
+                disabled={exporting}
+                onClick={() => handleExport('xlsx', 'all')}
+                title="Export all changes (Summary, Added, Removed, Changed) to Excel"
+                className="rounded px-3 py-1.5 bg-blue-600/30 text-blue-200 hover:bg-blue-600/40 border border-blue-500/30 disabled:opacity-50 transition"
               >
-                {category === 'updated' ? 'Changed' : category === 'added' ? 'Added' : 'Removed'} (
-                {result.counts[category]})
+                {exporting ? 'Exporting…' : 'Export Excel (.xlsx)'}
               </button>
-            ))}
+              <button
+                type="button"
+                disabled={exporting || result.counts[kind] === 0}
+                onClick={() => handleExport('csv', kind)}
+                title={`Export current ${kind === 'updated' ? 'changed' : kind} records to CSV`}
+                className="rounded px-3 py-1.5 bg-white/10 hover:bg-white/20 border border-white/10 text-[#d4d4dc] disabled:opacity-30 transition"
+              >
+                Export {kind === 'updated' ? 'Changed' : kind === 'added' ? 'Added' : 'Removed'} (.csv)
+              </button>
+            </div>
           </div>
+          {exportStatus && (
+            <p role="status" className="text-emerald-300 py-1 mb-2">
+              {exportStatus}
+            </p>
+          )}
+          {exportError && (
+            <p role="alert" className="text-red-300 py-1 mb-2">
+              {exportError}
+            </p>
+          )}
           <div className="flex-1 min-h-0 overflow-auto">
             {!result.counts[kind] ? (
               <p>No {kind === 'updated' ? 'changed' : kind} records.</p>

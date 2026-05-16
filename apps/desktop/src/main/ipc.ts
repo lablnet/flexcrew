@@ -44,6 +44,7 @@ import {
   listExtractionTemplates,
 } from '@flexcrew/core/services/datahub/datasetStore.js';
 import { exportDatasetToFile } from '@flexcrew/core/services/datahub/exportService.js';
+import { exportComparisonToFile } from '@flexcrew/core/services/datahub/exportComparisonService.js';
 import {
   pickAttachmentFiles,
   pickAttachmentDirectory,
@@ -287,6 +288,18 @@ export function registerIpcHandlers(): void {
       const state = getCurrentState();
       const exportDir = state?.projectRoot || process.cwd();
       return exportDatasetToFile(datasetId, format, exportDir);
+    },
+  );
+
+  handle(
+    'datahub:export-comparison',
+    async (
+      _e,
+      options: import('@flexcrew/core/types/datahubComparison.js').ExportComparisonOptions
+    ) => {
+      const state = getCurrentState();
+      const exportDir = options.outputDir || state?.projectRoot || process.cwd();
+      return exportComparisonToFile({ ...options, outputDir: exportDir });
     },
   );
 

@@ -74,7 +74,7 @@ export function DataHubScheduleDialog({
         role="dialog"
         aria-modal="true"
         aria-labelledby="schedule-title"
-        className="w-full max-w-lg max-h-full overflow-y-auto rounded-xl border border-white/10 bg-[#19191d] p-5 text-sm text-white"
+        className="w-full max-w-lg max-h-full overflow-y-auto rounded-xl border border-white/10 bg-surface-panel p-5 text-sm text-white"
       >
         <h2 id="schedule-title" className="text-lg font-semibold">
           Schedule template runs

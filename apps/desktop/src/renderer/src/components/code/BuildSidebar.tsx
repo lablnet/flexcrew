@@ -34,20 +34,20 @@ export function BuildSidebar({
             <button
               type="button"
               onClick={onPickWorkspace}
-              className="w-full rounded-lg border border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.06] py-2 text-[11px] font-medium text-[#a5b4fc] cursor-pointer transition border-solid"
+              className="w-full rounded-lg border border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.06] py-2 text-micro font-medium text-brand-lighter cursor-pointer transition border-solid"
             >
               Change workspace
             </button>
           </div>
         ) : (
           <div>
-            <p className="text-[11px] text-muted-foreground m-0 mb-2">
+            <p className="text-micro text-muted-foreground m-0 mb-2">
               Choose a project folder to browse files and run the agent.
             </p>
             <button
               type="button"
               onClick={onPickWorkspace}
-              className="w-full rounded-lg border border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.06] py-2 text-[11px] font-medium text-[#a5b4fc] cursor-pointer transition border-solid"
+              className="w-full rounded-lg border border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.06] py-2 text-micro font-medium text-brand-lighter cursor-pointer transition border-solid"
             >
               Choose workspace
             </button>

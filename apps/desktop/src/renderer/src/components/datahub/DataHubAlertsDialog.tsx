@@ -40,7 +40,7 @@ export function DataHubAlertsDialog({ alerts, sessionName, error: loadError, onC
         role="dialog"
         aria-modal="true"
         aria-labelledby="alerts-title"
-        className="w-full max-w-3xl max-h-full overflow-y-auto rounded-xl border border-white/10 bg-[#19191d] p-5 text-sm text-white"
+        className="w-full max-w-3xl max-h-full overflow-y-auto rounded-xl border border-white/10 bg-surface-panel p-5 text-sm text-white"
       >
         <div className="flex justify-between">
           <h2 id="alerts-title" className="text-lg font-semibold">

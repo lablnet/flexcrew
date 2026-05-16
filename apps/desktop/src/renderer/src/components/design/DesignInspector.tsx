@@ -12,12 +12,12 @@ interface DesignInspectorProps {
 function numField(label: string, value: number, onChange: (v: number) => void) {
   return (
     <label className="flex flex-col gap-0.5">
-      <span className="text-[9px] uppercase tracking-wider text-muted-foreground/70">{label}</span>
+      <span className="text-3xs uppercase tracking-wider text-muted-foreground/70">{label}</span>
       <input
         type="number"
         value={Math.round(value)}
         onChange={(e) => onChange(Number(e.target.value))}
-        className="w-full bg-[#1c1c1f] border border-white/[0.08] rounded-md px-2 py-1 text-[11px] text-white outline-none focus:border-[#6366f1]/50"
+        className="w-full bg-surface-input border border-white/[0.08] rounded-md px-2 py-1 text-micro text-white outline-none focus:border-brand/50"
       />
     </label>
   );
@@ -26,12 +26,12 @@ function numField(label: string, value: number, onChange: (v: number) => void) {
 function textField(label: string, value: string, onChange: (v: string) => void) {
   return (
     <label className="flex flex-col gap-0.5">
-      <span className="text-[9px] uppercase tracking-wider text-muted-foreground/70">{label}</span>
+      <span className="text-3xs uppercase tracking-wider text-muted-foreground/70">{label}</span>
       <input
         type="text"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="w-full bg-[#1c1c1f] border border-white/[0.08] rounded-md px-2 py-1 text-[11px] text-white outline-none focus:border-[#6366f1]/50"
+        className="w-full bg-surface-input border border-white/[0.08] rounded-md px-2 py-1 text-micro text-white outline-none focus:border-brand/50"
       />
     </label>
   );
@@ -49,11 +49,11 @@ export function DesignInspector({ element, artboardId, onPatch, onClose }: Desig
   const isTextLike = element.type === 'text' || element.text != null;
 
   return (
-    <div className="shrink-0 w-56 min-h-0 flex flex-col border-l border-white/[0.06] bg-[#0f0f12]">
+    <div className="shrink-0 w-56 min-h-0 flex flex-col border-l border-white/[0.06] bg-surface-sidebar">
       <div className="shrink-0 flex items-start justify-between gap-2 px-3 py-2.5 border-b border-white/[0.06]">
         <div className="min-w-0">
           <p className="text-xs font-semibold text-white m-0 truncate">{layerLabel(element)}</p>
-          <p className="text-[10px] text-muted-foreground m-0 mt-0.5 capitalize">{element.type}</p>
+          <p className="text-2xs text-muted-foreground m-0 mt-0.5 capitalize">{element.type}</p>
         </div>
         <button
           type="button"

@@ -115,7 +115,7 @@ export function SchedulePage({
   const editingSchedule = formDialog?.mode === 'edit' ? formDialog.schedule : null;
 
   return (
-    <div className="relative flex flex-1 flex-col min-h-0 bg-[#121214] text-white">
+    <div className="relative flex flex-1 flex-col min-h-0 bg-surface-sidebar text-white">
       <header className="shrink-0 border-b border-white/[0.06] px-8 py-6">
         <div className="flex items-start justify-between gap-4">
           <div>
@@ -174,8 +174,8 @@ export function SchedulePage({
                   tabIndex={0}
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#6366f1]/15 shrink-0">
-                      <Clock className="h-5 w-5 text-[#a5b4fc]" />
+                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand/15 shrink-0">
+                      <Clock className="h-5 w-5 text-brand-lighter" />
                     </div>
                     <ScheduleCardActions
                       name={s.name}
@@ -194,18 +194,18 @@ export function SchedulePage({
                   )}
 
                   <div className="mt-4 flex flex-wrap items-center gap-2">
-                    <span className="inline-flex items-center gap-1 rounded-md bg-white/[0.06] px-2 py-0.5 text-[10px] font-medium text-[#a5b4fc]">
+                    <span className="inline-flex items-center gap-1 rounded-md bg-white/[0.06] px-2 py-0.5 text-2xs font-medium text-brand-lighter">
                       <Clock className="h-3 w-3" />
                       {frequencyLabel(s.frequency)}
                     </span>
                     {s.createdWith === 'agent' && (
-                      <span className="inline-flex items-center gap-1 rounded-md bg-white/[0.06] px-2 py-0.5 text-[10px] text-muted-foreground">
+                      <span className="inline-flex items-center gap-1 rounded-md bg-white/[0.06] px-2 py-0.5 text-2xs text-muted-foreground">
                         <Bot className="h-3 w-3" />
                         Agent
                       </span>
                     )}
                     {!s.enabled && (
-                      <span className="rounded-md bg-white/[0.06] px-2 py-0.5 text-[10px] text-muted-foreground">
+                      <span className="rounded-md bg-white/[0.06] px-2 py-0.5 text-2xs text-muted-foreground">
                         Paused
                       </span>
                     )}
@@ -213,7 +213,7 @@ export function SchedulePage({
 
                   <ScheduleRunOutput schedule={s} compact />
 
-                  <div className="mt-3 flex items-center justify-between text-[10px] text-muted-foreground">
+                  <div className="mt-3 flex items-center justify-between text-2xs text-muted-foreground">
                     <span className="truncate">{project?.name ?? 'Default folder'}</span>
                     <span>{formatDate(s.updatedAt || s.createdAt)}</span>
                   </div>
@@ -248,7 +248,7 @@ export function SchedulePage({
       </div>
 
       <Dialog open={formDialog !== null} onOpenChange={(o) => !o && setFormDialog(null)}>
-        <DialogContent className="max-w-md bg-[#1c1c22] border-white/[0.08] text-white max-h-[85vh] overflow-y-auto">
+        <DialogContent className="max-w-md bg-surface-panel border-white/[0.08] text-white max-h-[85vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
               {formDialog?.mode === 'edit' ? 'Edit schedule' : 'New schedule'}
@@ -272,7 +272,7 @@ export function SchedulePage({
       </Dialog>
 
       <Dialog open={!!deleteId} onOpenChange={(o) => !o && setDeleteId(null)}>
-        <DialogContent className="max-w-sm bg-[#1c1c22] border-white/[0.08] text-white">
+        <DialogContent className="max-w-sm bg-surface-panel border-white/[0.08] text-white">
           <DialogHeader>
             <DialogTitle>Delete schedule?</DialogTitle>
             <DialogDescription className="text-muted-foreground">

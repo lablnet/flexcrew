@@ -327,10 +327,10 @@ export function DesignCanvas({ document, processing, fullscreen, onToggleFullscr
   );
 
   return (
-    <div className="flex flex-col h-full min-h-0 bg-[#0a0a0c]">
-      <div className="shrink-0 flex items-center justify-between gap-3 px-4 py-2.5 border-b border-white/[0.06] bg-[#0f0f12]/80 backdrop-blur-sm">
+    <div className="flex flex-col h-full min-h-0 bg-surface-canvas">
+      <div className="shrink-0 flex items-center justify-between gap-3 px-4 py-2.5 border-b border-white/[0.06] bg-surface-sidebar/80 backdrop-blur-sm">
         <div className="flex items-center gap-2 min-w-0">
-          <div className="flex items-center gap-1.5 text-[#818cf8]">
+          <div className="flex items-center gap-1.5 text-brand-light">
             <Layers className="h-4 w-4" />
             <span className="text-xs font-semibold text-white truncate max-w-[200px]">
               {document?.name ?? 'Untitled'}
@@ -347,9 +347,9 @@ export function DesignCanvas({ document, processing, fullscreen, onToggleFullscr
                     setSelectedId(null);
                   }}
                   className={cn(
-                    'px-2.5 py-1 rounded-lg text-[10px] font-medium border-0 cursor-pointer transition',
+                    'px-2.5 py-1 rounded-lg text-2xs font-medium border-0 cursor-pointer transition',
                     i === activeArtboardIndex
-                      ? 'bg-[#6366f1]/20 text-[#a5b4fc]'
+                      ? 'bg-brand/20 text-brand-lighter'
                       : 'bg-transparent text-muted-foreground hover:text-white hover:bg-white/[0.04]',
                   )}
                 >
@@ -362,7 +362,7 @@ export function DesignCanvas({ document, processing, fullscreen, onToggleFullscr
 
         <div className="flex items-center gap-1.5">
           {processing && (
-            <span className="text-[10px] text-[#818cf8] animate-pulse mr-2">Designing…</span>
+            <span className="text-2xs text-brand-light animate-pulse mr-2">Designing…</span>
           )}
           <button
             type="button"
@@ -372,7 +372,7 @@ export function DesignCanvas({ document, processing, fullscreen, onToggleFullscr
           >
             <ZoomOut className="h-4 w-4" />
           </button>
-          <span className="text-[10px] text-muted-foreground tabular-nums w-10 text-center">
+          <span className="text-2xs text-muted-foreground tabular-nums w-10 text-center">
             {Math.round(scale * 100)}%
           </span>
           <button
@@ -399,7 +399,7 @@ export function DesignCanvas({ document, processing, fullscreen, onToggleFullscr
             <button
               type="button"
               onClick={() => setExportOpen((o) => !o)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#6366f1] hover:bg-[#5558e3] text-white text-xs font-medium border-0 cursor-pointer transition"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand hover:bg-brand-hover text-white text-xs font-medium border-0 cursor-pointer transition"
             >
               <Download className="h-3.5 w-3.5" />
               Export
@@ -408,7 +408,7 @@ export function DesignCanvas({ document, processing, fullscreen, onToggleFullscr
             {exportOpen && (
               <>
                 <div className="fixed inset-0 z-40" onClick={() => setExportOpen(false)} />
-                <div className="absolute right-0 top-full mt-1 z-50 min-w-[160px] rounded-xl bg-[#1c1c1f] border border-white/[0.08] shadow-xl py-1">
+                <div className="absolute right-0 top-full mt-1 z-50 min-w-[160px] rounded-xl bg-surface-input border border-white/[0.08] shadow-xl py-1">
                   {(['fig', 'xd', 'svg'] as DesignExportFormat[]).map((fmt) => (
                     <button
                       key={fmt}
@@ -417,9 +417,9 @@ export function DesignCanvas({ document, processing, fullscreen, onToggleFullscr
                         setExportOpen(false);
                         onExport(fmt);
                       }}
-                      className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-[#d1d1d6] hover:bg-white/[0.06] hover:text-white border-0 cursor-pointer bg-transparent"
+                      className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-subtle-light hover:bg-white/[0.06] hover:text-white border-0 cursor-pointer bg-transparent"
                     >
-                      <span className="uppercase font-bold text-[#818cf8] w-8">{fmt}</span>
+                      <span className="uppercase font-bold text-brand-light w-8">{fmt}</span>
                       <span className="text-muted-foreground">
                         {fmt === 'fig' ? 'Figma' : fmt === 'xd' ? 'Adobe XD' : 'SVG'}
                       </span>
@@ -463,7 +463,7 @@ export function DesignCanvas({ document, processing, fullscreen, onToggleFullscr
               />
             ) : (
               <div className="flex flex-col items-center gap-3 text-muted-foreground/50">
-                <Sparkles className="h-10 w-10 text-[#6366f1]/40" />
+                <Sparkles className="h-10 w-10 text-brand/40" />
                 <p className="text-sm">Your canvas is ready</p>
               </div>
             )}

@@ -19,7 +19,7 @@ export function VoiceInputButton({ listening, supported, onToggle, className }: 
         'h-8 w-8 rounded-full flex items-center justify-center border-0 cursor-pointer transition',
         listening
           ? 'bg-red-500/20 text-red-400 hover:bg-red-500/30 animate-pulse'
-          : 'bg-white/[0.03] hover:bg-white/[0.08] text-[#8b8b9a] hover:text-white',
+          : 'bg-white/[0.03] hover:bg-white/[0.08] text-subtle hover:text-white',
         className,
       )}
       title={listening ? 'Stop dictation' : 'Speak to type'}

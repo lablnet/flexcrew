@@ -51,7 +51,7 @@ export function DataHubTemplateCard({
         >
           <Trash2 className="h-4 w-4" />
         </button>
-        <span className="text-[9px] bg-indigo-500/15 text-indigo-400 font-medium px-1.5 py-0.5 rounded">
+        <span className="text-3xs bg-indigo-500/15 text-indigo-400 font-medium px-1.5 py-0.5 rounded">
           Zero-Token
         </span>
       </div>
@@ -71,11 +71,11 @@ export function DataHubTemplateCard({
           {schedule.timezone} · {schedule.lastStatus} · {schedule.lastMessage}
         </p>
       )}
-      <p className="text-[10px] text-[#8b8b9a] truncate mb-2">{template.sourceUrl}</p>
+      <p className="text-2xs text-subtle truncate mb-2">{template.sourceUrl}</p>
       <button
         type="button"
         onClick={() => onSelect({ kind: 'template', id: template.id })}
-        className="text-[10px] text-indigo-300 bg-transparent border-0 cursor-pointer mb-2"
+        className="text-2xs text-indigo-300 bg-transparent border-0 cursor-pointer mb-2"
       >
         {template.pendingReviewCount
           ? `Review repairs (${template.pendingReviewCount})`
@@ -84,7 +84,7 @@ export function DataHubTemplateCard({
       <button
         type="button"
         onClick={() => onSelect({ kind: 'template', id: template.id, panel: 'quality' })}
-        className="block mb-2 text-[10px] text-indigo-300"
+        className="block mb-2 text-2xs text-indigo-300"
       >
         Quality checks{template.qualityRules?.enabled ? ' · Enabled' : ''}
       </button>

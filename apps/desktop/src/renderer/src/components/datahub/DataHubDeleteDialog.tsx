@@ -51,13 +51,13 @@ export function DataHubDeleteDialog({
         aria-modal="true"
         aria-labelledby="datahub-delete-title"
         aria-describedby="datahub-delete-description"
-        className="w-full max-w-md rounded-xl border border-white/10 bg-[#19191d] p-5 text-white shadow-xl"
+        className="w-full max-w-md rounded-xl border border-white/10 bg-surface-panel p-5 text-white shadow-xl"
       >
         <h2 id="datahub-delete-title" className="text-base font-semibold">
           Delete {target.kind}?
         </h2>
         <p className="my-3 text-sm break-words">{target.name}</p>
-        <p id="datahub-delete-description" className="text-xs text-[#a5a5b5]">
+        <p id="datahub-delete-description" className="text-xs text-subtle-muted">
           {target.kind === 'dataset'
             ? 'This permanently deletes the dataset, all its records, and run history. Saved templates are kept. Associated schedules are disabled.'
             : 'This permanently deletes the template, equivalent duplicate saves, and associated schedules and alerts. Extracted datasets and records are kept.'}

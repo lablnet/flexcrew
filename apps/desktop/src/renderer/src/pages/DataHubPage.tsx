@@ -91,9 +91,9 @@ export function DataHubPage({
   return (
     <div ref={containerRef} className="flex h-full min-h-0 w-full relative">
       {/* Left Chat Area (Specialized in web research and data extraction) */}
-      <div className="flex flex-1 min-w-0 flex-col bg-[#141416]">
+      <div className="flex flex-1 min-w-0 flex-col bg-surface-sidebar">
         {/* Header */}
-        <div className="shrink-0 flex items-center justify-between border-b border-white/[0.06] px-5 py-3.5 bg-[#0f0f10]">
+        <div className="shrink-0 flex items-center justify-between border-b border-white/[0.06] px-5 py-3.5 bg-surface-sidebar">
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded-lg bg-indigo-500/10 flex items-center justify-center ring-1 ring-indigo-500/20 shadow-sm">
               <Database className="h-4 w-4 text-indigo-400" />
@@ -102,18 +102,18 @@ export function DataHubPage({
               <div className="flex items-center gap-2">
                 <h1 className="text-sm font-semibold text-white m-0">DataHub Studio</h1>
               </div>
-              <p className="text-[10px] text-[#8b8b9a] m-0">
+              <p className="text-2xs text-subtle m-0">
                 Web research · Reusable templates · Excel & CSV exports
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 text-xs text-[#8b8b9a]">
+          <div className="flex items-center gap-2 text-xs text-subtle">
             <button type="button" onClick={() => setAlertsOpen(true)} className="text-indigo-300">
               Alerts ({schedules.unreadCount})
             </button>
             <span className="tabular-nums">{Math.round(contextUsage.percent)}% tokens</span>
-            <span className="text-[#3a3a40]">|</span>
+            <span className="text-subtle-dim">|</span>
             <span className="truncate max-w-[150px]">{model}</span>
           </div>
         </div>

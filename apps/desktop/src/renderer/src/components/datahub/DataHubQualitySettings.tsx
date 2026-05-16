@@ -78,7 +78,7 @@ export function DataHubQualitySettings({
       className="flex-1 min-h-0 overflow-auto p-4 space-y-4 text-xs"
     >
       <h3 className="text-sm font-semibold">Field quality checks</h3>
-      <p className="text-[#9696a5]">
+      <p className="text-subtle-muted">
         Rules apply to future template validation and manual/scheduled runs. Existing run reports
         retain the rules used at execution. Records are never silently removed or rewritten.
       </p>
@@ -113,7 +113,7 @@ export function DataHubQualitySettings({
               When a check fails
               <select
                 aria-label="Quality failure behavior"
-                className="block mt-1 rounded border border-white/10 bg-[#252530] p-2"
+                className="block mt-1 rounded border border-white/10 bg-surface-hover p-2"
                 value={rules.onFailure}
                 onChange={(event) =>
                   setRules({ ...rules, onFailure: event.target.value as 'warn' | 'block' })
@@ -123,7 +123,7 @@ export function DataHubQualitySettings({
                 <option value="warn">Save all rows with warnings</option>
               </select>
             </label>
-            <p className="text-[#9696a5]">
+            <p className="text-subtle-muted">
               Required fields reject nulls, blank text, and empty containers. Zero and false are
               valid. URL checks validate syntax without contacting the website. Optional empty URL
               fields are skipped; mark them required to reject blanks.
@@ -187,7 +187,7 @@ export function DataHubQualitySettings({
                     min={0}
                     step={1}
                     max={2147483647}
-                    className="block mt-1 rounded border border-white/10 bg-[#252530] p-2"
+                    className="block mt-1 rounded border border-white/10 bg-surface-hover p-2"
                     placeholder="No limit"
                     value={rules[key] ?? ''}
                     onChange={(e) =>
@@ -201,7 +201,7 @@ export function DataHubQualitySettings({
               ))}
             </div>
           </fieldset>
-          <p className="text-[#9696a5]">
+          <p className="text-subtle-muted">
             Empty extractions remain failures even if minimum rows is zero. Scheduled identity
             checks still require non-empty, unique identities.
           </p>

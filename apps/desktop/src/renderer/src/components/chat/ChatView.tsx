@@ -375,10 +375,10 @@ export function ChatView({
             </div>
           ) : activeTab === 'datahub' ? (
             <div className="flex flex-col items-center text-center px-4">
-              <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-emerald-500/20 to-teal-600/20 ring-1 ring-white/[0.08]">
-                <Database className="h-7 w-7 text-emerald-400" />
+              <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500/20 to-indigo-600/20 ring-1 ring-white/[0.08]">
+                <Database className="h-7 w-7 text-indigo-400" />
               </div>
-              <p className="mb-1 text-[10px] font-medium uppercase tracking-wider text-emerald-400">
+              <p className="mb-1 text-[10px] font-medium uppercase tracking-wider text-indigo-400">
                 DataHub · Web research & extraction
               </p>
               <h2 className="text-lg font-semibold text-white">

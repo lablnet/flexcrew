@@ -35,7 +35,7 @@ export function DataHubRunStatus({
             type="button"
             disabled={busy}
             onClick={() => control('resume')}
-            className="rounded bg-emerald-500/30 px-3 py-1.5 text-emerald-100 border-0 cursor-pointer disabled:opacity-40"
+            className="rounded bg-indigo-500/30 px-3 py-1.5 text-indigo-100 border-0 cursor-pointer disabled:opacity-40"
           >
             {state.handoff.kind === 'login'
               ? 'I’m signed in — Continue'
@@ -49,7 +49,7 @@ export function DataHubRunStatus({
           className={
             execution.status === 'failed' || execution.status === 'timed_out'
               ? 'text-red-300'
-              : 'text-emerald-300'
+              : 'text-indigo-300'
           }
         >
           <span className="capitalize">{execution.status.replace('_', ' ')} · </span>

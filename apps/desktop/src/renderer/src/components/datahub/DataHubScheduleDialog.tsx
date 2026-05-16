@@ -8,7 +8,7 @@ import type {
   DataHubScheduleInput,
 } from '@flexcrew/core/types/datahubSchedule.js';
 
-const fieldClass = 'w-full rounded bg-white/10 border border-white/15 px-3 py-2 text-white';
+const fieldClass = 'w-full rounded bg-white/10 border border-white/15 px-3 py-2 text-white focus:outline-none focus:ring-1 focus:ring-indigo-500/50 focus:border-indigo-500/60';
 interface Props {
   template: ExtractionTemplate;
   schedule?: DataHubSchedule;
@@ -79,7 +79,7 @@ export function DataHubScheduleDialog({
         <h2 id="schedule-title" className="text-lg font-semibold">
           Schedule template runs
         </h2>
-        <p className="mt-1 text-emerald-300">{template.name}</p>
+        <p className="mt-1 text-indigo-300">{template.name}</p>
         <p className="my-3 text-xs text-gray-400">
           Runs while this desktop app is open. Missed runs are skipped. Unchanged records stay
           quiet; changes, errors, or sign-in requirements appear in Alerts.
@@ -167,6 +167,7 @@ export function DataHubScheduleDialog({
           <label className="flex gap-2">
             <input
               type="checkbox"
+              className="accent-indigo-500"
               checked={form.enabled}
               onChange={(e) => setForm({ ...form, enabled: e.target.checked })}
             />
@@ -176,6 +177,7 @@ export function DataHubScheduleDialog({
             <label className="flex gap-2">
               <input
                 type="checkbox"
+              className="accent-indigo-500"
                 checked={form.useCurrentSession}
                 onChange={(e) => setForm({ ...form, useCurrentSession: e.target.checked })}
               />
@@ -211,7 +213,7 @@ export function DataHubScheduleDialog({
             </button>
             <button
               type="submit"
-              className="rounded bg-emerald-700 px-3 py-2"
+              className="rounded bg-indigo-500 hover:bg-indigo-600 px-3 py-2 transition-colors"
               disabled={busy || pending}
             >
               {busy ? 'Saving…' : 'Save schedule'}

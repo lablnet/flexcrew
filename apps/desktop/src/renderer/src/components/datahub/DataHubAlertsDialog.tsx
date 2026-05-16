@@ -73,7 +73,7 @@ export function DataHubAlertsDialog({ alerts, sessionName, error: loadError, onC
               {formatDateTime(alert.createdAt, { showTimeZone: true })}
             </p>
             <p className="break-words">{alert.message}</p>
-            <div className="mt-3 flex gap-4 text-emerald-300">
+            <div className="mt-3 flex gap-4 text-indigo-300">
               {!alert.readAt && (
                 <button disabled={busy} onClick={() => void act(alert, async () => {})}>
                   Mark read

@@ -306,12 +306,12 @@ export function SessionSidebar({
           className={cn(
             'flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs transition border-0 cursor-pointer',
             mainView === 'datahub'
-              ? 'bg-emerald-500/15 text-emerald-300'
+              ? 'bg-indigo-500/15 text-indigo-300'
               : 'hover:bg-white/[0.04] text-muted-foreground hover:text-white bg-transparent'
           )}
         >
-          <div className="w-5 h-5 rounded-md bg-emerald-500/10 flex items-center justify-center shrink-0">
-            <Database className="h-3.5 w-3.5 text-emerald-400" />
+          <div className="w-5 h-5 rounded-md bg-indigo-500/10 flex items-center justify-center shrink-0">
+            <Database className="h-3.5 w-3.5 text-indigo-400" />
           </div>
           <span className="flex-1 font-medium">DataHub</span>
         </button>

@@ -30,7 +30,7 @@ export function DataHubDatasetCard({
           type="button"
           title={dataset.name}
           onClick={() => onSelect({ kind: 'dataset', id: dataset.id })}
-          className="text-left text-xs font-semibold text-white bg-transparent border-0 cursor-pointer hover:text-emerald-300"
+          className="text-left text-xs font-semibold text-white bg-transparent border-0 cursor-pointer hover:text-indigo-300"
         >
           {dataset.name}
         </button>
@@ -68,7 +68,7 @@ export function DataHubDatasetCard({
         <button
           type="button"
           onClick={() => onSelect({ kind: 'dataset', id: dataset.id })}
-          className="rounded bg-emerald-500/20 text-emerald-300 text-[10px] px-2 py-1 border-0 cursor-pointer"
+          className="rounded bg-indigo-500/20 text-indigo-300 text-[10px] px-2 py-1 border-0 cursor-pointer"
         >
           Open records
         </button>
@@ -76,7 +76,7 @@ export function DataHubDatasetCard({
           type="button"
           disabled={exporting === dataset.id}
           onClick={() => onExport(dataset.id, 'xlsx')}
-          className="flex items-center gap-1 rounded bg-white/[0.06] hover:bg-white/[0.1] text-[10px] font-medium text-emerald-300 px-2 py-1 transition border-0 cursor-pointer"
+          className="flex items-center gap-1 rounded bg-white/[0.06] hover:bg-white/[0.1] text-[10px] font-medium text-indigo-300 px-2 py-1 transition border-0 cursor-pointer"
         >
           <FileSpreadsheet className="h-3 w-3" />
           Excel (XLSX)

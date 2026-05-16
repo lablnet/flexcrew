@@ -118,7 +118,7 @@ export function DataHubSidebar({
               );
             }
           }}
-          className="w-1.5 shrink-0 cursor-col-resize touch-none bg-white/5 hover:bg-emerald-500/40 focus:bg-emerald-500/40"
+          className="w-1.5 shrink-0 cursor-col-resize touch-none bg-white/5 hover:bg-indigo-500/40 focus:bg-indigo-500/40"
         />
       )}
       <div
@@ -147,7 +147,7 @@ export function DataHubSidebar({
                 type="button"
                 aria-pressed={layout === option}
                 onClick={() => setLayout(option)}
-                className={`rounded px-2 py-1 text-[11px] border-0 cursor-pointer ${layout === option ? 'bg-emerald-500/20 text-emerald-300' : 'bg-transparent text-[#a5a5b5] hover:text-white'}`}
+                className={`rounded px-2 py-1 text-[11px] border-0 cursor-pointer ${layout === option ? 'bg-indigo-500/20 text-indigo-300' : 'bg-transparent text-[#a5a5b5] hover:text-white'}`}
               >
                 {option === 'both'
                   ? 'Both'
@@ -191,7 +191,7 @@ export function DataHubSidebar({
                 );
               }
             }}
-            className="h-1.5 shrink-0 cursor-row-resize touch-none bg-white/5 hover:bg-emerald-500/40 focus:bg-emerald-500/40"
+            className="h-1.5 shrink-0 cursor-row-resize touch-none bg-white/5 hover:bg-indigo-500/40 focus:bg-indigo-500/40"
           />
         )}
         <div

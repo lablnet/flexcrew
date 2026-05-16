@@ -37,7 +37,7 @@ export function DataHubTemplateCard({
           type="button"
           title={template.name}
           onClick={() => onSelect({ kind: 'template', id: template.id })}
-          className="text-left text-xs font-semibold text-white bg-transparent border-0 cursor-pointer hover:text-emerald-300"
+          className="text-left text-xs font-semibold text-white bg-transparent border-0 cursor-pointer hover:text-indigo-300"
         >
           {template.name}
         </button>
@@ -51,7 +51,7 @@ export function DataHubTemplateCard({
         >
           <Trash2 className="h-4 w-4" />
         </button>
-        <span className="text-[9px] bg-emerald-500/15 text-emerald-400 font-medium px-1.5 py-0.5 rounded">
+        <span className="text-[9px] bg-indigo-500/15 text-indigo-400 font-medium px-1.5 py-0.5 rounded">
           Zero-Token
         </span>
       </div>
@@ -59,7 +59,7 @@ export function DataHubTemplateCard({
         <button
           type="button"
           onClick={() => onSchedule(template)}
-          className="my-2 text-xs text-emerald-300"
+          className="my-2 text-xs text-indigo-300"
         >
           {schedule
             ? `Edit schedule · ${schedule.enabled ? schedule.frequency + ' at ' + schedule.time : 'Disabled'}`
@@ -75,7 +75,7 @@ export function DataHubTemplateCard({
       <button
         type="button"
         onClick={() => onSelect({ kind: 'template', id: template.id })}
-        className="text-[10px] text-emerald-300 bg-transparent border-0 cursor-pointer mb-2"
+        className="text-[10px] text-indigo-300 bg-transparent border-0 cursor-pointer mb-2"
       >
         {template.pendingReviewCount
           ? `Review repairs (${template.pendingReviewCount})`
@@ -85,7 +85,7 @@ export function DataHubTemplateCard({
         type="button"
         disabled={disabled || covered}
         onClick={() => void onRun(template)}
-        className="flex w-full items-center justify-center gap-1.5 rounded bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 text-xs font-medium py-1.5 transition border-0 cursor-pointer"
+        className="flex w-full items-center justify-center gap-1.5 rounded bg-indigo-500/20 hover:bg-indigo-500/30 text-indigo-300 text-xs font-medium py-1.5 transition border-0 cursor-pointer"
       >
         <Play className="h-3 w-3" />
         {running === template.id ? 'Running…' : 'Run template'}

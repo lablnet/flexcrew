@@ -128,7 +128,7 @@ export function DataHubBrowserPane({
       aria-label="DataHub browser"
     >
       <div className="flex items-center gap-1 px-2 py-2 shrink-0">
-        <Globe className="w-3.5 h-3.5 text-emerald-400" />
+        <Globe className="w-3.5 h-3.5 text-indigo-400" />
         <span className="text-xs font-medium text-white flex-1">Browser</span>
         {state?.open && (
           <>
@@ -190,7 +190,7 @@ export function DataHubBrowserPane({
                 setBuilderOpen(true);
               }}
             >
-              <MousePointer2 size={14} className={builderOpen ? 'text-emerald-300' : ''} />
+              <MousePointer2 size={14} className={builderOpen ? 'text-indigo-300' : ''} />
             </button>
             <button className={iconButton} title="Close browser" onClick={() => control('close')}>
               <X size={14} />
@@ -246,13 +246,13 @@ export function DataHubBrowserPane({
         </button>
         <input
           aria-label="Browser URL"
-          className="min-w-0 flex-1 rounded border border-white/10 bg-white/5 px-2 py-1.5 text-xs text-white outline-none focus:border-emerald-500"
+          className="min-w-0 flex-1 rounded border border-white/10 bg-white/5 px-2 py-1.5 text-xs text-white outline-none focus:border-indigo-500"
           value={url}
           onChange={(e) => setUrl(e.target.value)}
           placeholder="https://example.com"
         />
         <button
-          className="rounded bg-emerald-500/20 text-emerald-300 border-0 px-2 py-1.5 text-xs cursor-pointer"
+          className="rounded bg-indigo-500/20 text-indigo-300 border-0 px-2 py-1.5 text-xs cursor-pointer"
           disabled={busy || !url.trim()}
         >
           Go
@@ -293,7 +293,7 @@ export function DataHubBrowserPane({
       )}
       {!!state?.preview.length && !state.handoff && !builderOpen && (
         <button
-          className="text-left border-0 bg-emerald-500/10 text-emerald-300 px-3 py-1.5 text-xs cursor-pointer shrink-0"
+          className="text-left border-0 bg-indigo-500/10 text-indigo-300 px-3 py-1.5 text-xs cursor-pointer shrink-0"
           onClick={() => setShowPreview(!showPreview)}
         >
           {showPreview

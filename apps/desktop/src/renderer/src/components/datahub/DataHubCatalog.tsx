@@ -52,7 +52,7 @@ export function DataHubCatalog({
             onClick={() => setActiveTab('datasets')}
             className={`px-2.5 py-1 text-xs font-medium rounded-lg transition cursor-pointer border-0 ${
               activeTab === 'datasets'
-                ? 'bg-emerald-500/20 text-emerald-400'
+                ? 'bg-indigo-500/20 text-indigo-400'
                 : 'text-[#8b8b9a] hover:text-white bg-transparent'
             }`}
           >
@@ -63,7 +63,7 @@ export function DataHubCatalog({
             onClick={() => setActiveTab('templates')}
             className={`px-2.5 py-1 text-xs font-medium rounded-lg transition cursor-pointer border-0 ${
               activeTab === 'templates'
-                ? 'bg-emerald-500/20 text-emerald-400'
+                ? 'bg-indigo-500/20 text-indigo-400'
                 : 'text-[#8b8b9a] hover:text-white bg-transparent'
             }`}
           >
@@ -77,7 +77,7 @@ export function DataHubCatalog({
           title="Refresh Catalog"
           className="p-1 rounded-md text-[#8b8b9a] hover:text-white hover:bg-white/[0.05] transition cursor-pointer border-0 bg-transparent"
         >
-          <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin text-emerald-400' : ''}`} />
+          <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin text-indigo-400' : ''}`} />
         </button>
       </div>
 

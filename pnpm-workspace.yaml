@@ -5,6 +5,8 @@ packages:
 minimumReleaseAge: 0
 
 overrides:
+  # Astro tooling requires the matching stable emnapi ABI, not the 2.0 beta.
+  "@emnapi/runtime": "1.11.3"
   tar: ">=7.5.16"
   uuid: ">=11.1.1"
 

@@ -15,6 +15,7 @@
     "test:settings": "pnpm --filter @flexcrew/core build && pnpm build && node scripts/test-settings.mjs",
     "test:general-settings": "pnpm --filter @flexcrew/core build && pnpm build && node scripts/test-general-settings.mjs",
     "test:settings-startup": "pnpm --filter @flexcrew/core build && pnpm build && node scripts/test-settings-startup.mjs",
+    "test:local-agents": "pnpm --filter @flexcrew/core build && pnpm build && node scripts/test-local-agents.mjs",
     "test:ollama": "pnpm --filter @flexcrew/core build && pnpm --filter @flexcrew/core exec node --import tsx ../../apps/desktop/scripts/test-ollama.mjs",
     "typecheck:node": "tsc --noEmit -p tsconfig.node.json",
     "typecheck:web": "tsc --noEmit -p tsconfig.web.json",

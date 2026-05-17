@@ -1,10 +1,12 @@
-interface ModelOutput { generations?: Array<Array<{ message?: { content: unknown } }>> }
+import type { MessageAttachment } from '@flexcrew/core/types/attachment.js';
+
+interface ModelOutput { generations?: Array<Array<{ message?: { content: unknown; additional_kwargs?: { attachments?: MessageAttachment[] } } }>> }
 
 /** Apply the streaming preference at the host boundary, while always publishing completed answers. */
 export function createDesktopModelCallbacks(
   streaming: boolean,
   emit: (channel: string, payload: unknown) => void,
-  complete: (content: unknown) => void,
+  complete: (content: unknown, attachments?: MessageAttachment[]) => void,
 ) {
   let text = '';
   return {
@@ -19,7 +21,9 @@ export function createDesktopModelCallbacks(
     },
     handleLLMEnd(output: ModelOutput) {
       const message = output.generations?.[0]?.[0]?.message;
-      if (message) complete(message.content);
+      const attachments = message?.additional_kwargs?.attachments;
+      if (message && attachments?.length) complete(message.content, attachments);
+      else if (message) complete(message.content);
       if (streaming) emit('agent:stream-end', { text });
       text = '';
     },

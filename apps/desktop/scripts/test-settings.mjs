@@ -36,6 +36,7 @@ ipcMain.handle('agent:set-mode', (_e, mode) => { state.agentMode = mode; return 
 ipcMain.handle('agent:list-sessions', () => []);
 ipcMain.handle('agent:list-commands', () => []);
 ipcMain.handle('settings:get', () => settings);
+ipcMain.handle('settings:local-agents', () => ({ platform: process.platform, apps: [], agents: [] }));
 ipcMain.handle('settings:models', (_e, id) => ({ models: id === 'anthropic' ? [{ id: 'claude-a', name: 'Claude A' }, { id: 'claude-b', name: 'Claude B' }] : [{ id: 'chat-a', name: 'Chat A' }, { id: 'chat-b', name: 'Chat B' }], fetchedAt: new Date().toISOString(), cached: false }));
 let ollamaRunning = false;
 ipcMain.handle('settings:ollama', () => ({ platform: 'darwin', endpoint: 'http://127.0.0.1:11434', state: ollamaRunning ? 'running' : 'installed', models: ollamaRunning ? [{ id: 'local:latest', name: 'Local model' }] : [], instructions: 'Choose an installed model.', downloadUrl: 'https://ollama.com/download' }));

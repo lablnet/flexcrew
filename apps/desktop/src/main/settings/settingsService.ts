@@ -1,5 +1,5 @@
 import { SettingsStore } from '@flexcrew/core/services/settings/store.js';
-import { providerCatalog, providerSettingsSchema, type ProviderId, type ProviderInput, type SettingsSnapshot, type ModelDiscovery, type AppSettings } from '@flexcrew/core/services/settings/types.js';
+import { allProviderCatalog, isLocalAgent, providerNeedsKey, providerSettingsSchema, type ProviderId, type ProviderInput, type SettingsSnapshot, type ModelDiscovery, type AppSettings } from '@flexcrew/core/services/settings/types.js';
 import { preferencesSchema, type PreferencesInput } from '@flexcrew/core/services/settings/preferences.js';
 import { desktopAgentConfig } from '@flexcrew/core/services/settings/agentConfig.js';
 import { CredentialStore } from './credentialStore.js';
@@ -53,14 +53,14 @@ export class DesktopSettingsService {
     const saved = this.read().providers.find(p => p.id === id);
     return {
       apiKey: this.sessionCredentials.get(id) ?? this.credentials.get(saved?.credentialId),
-      baseURL: saved?.endpoint ?? providerCatalog.find(p => p.id === id)!.endpoint,
+      baseURL: saved?.endpoint ?? allProviderCatalog.find(p => p.id === id)!.endpoint,
       workspaceId: saved?.workspaceId,
     };
   }
 
   snapshot(): SettingsSnapshot {
     const settings = this.store.read();
-    const providers = providerCatalog.flatMap<SettingsSnapshot['providers'][number]>(p => {
+    const providers = allProviderCatalog.flatMap<SettingsSnapshot['providers'][number]>(p => {
       const saved = settings.providers.find(s => s.id === p.id);
       const session = this.sessionCredentials.has(p.id);
       if (saved) { const { credentialId: _credentialId, ...publicProvider } = saved; return [{ ...publicProvider,
@@ -73,7 +73,7 @@ export class DesktopSettingsService {
     const { proxyPasswordId, ...preferences } = settings.preferences;
     return { revision: settings.revision, defaultProvider, providers, preferences,
       hasProxyPassword: this.credentials.has(proxyPasswordId),
-      needsSetup: !selected?.model || (selected.enabledModels !== undefined && !selected.enabledModels.includes(selected.model)) || (selected.id !== 'ollama' && selected.id !== 'compatible' && !selected.hasKey),
+      needsSetup: !selected?.model || (selected.enabledModels !== undefined && !selected.enabledModels.includes(selected.model)) || (providerNeedsKey(selected.id) && !selected.hasKey),
       secureStorage: this.credentials.available(), storagePath: this.store.directory };
   }
 
@@ -87,7 +87,13 @@ export class DesktopSettingsService {
       modelContextWindows: input.modelContextWindows ?? (input.endpoint === previous?.endpoint ? previous?.modelContextWindows : undefined),
       workspaceId: input.workspaceId ?? previous?.workspaceId,
     });
-    parsed.endpoint = validateEndpoint(parsed.id, parsed.endpoint);
+    if (isLocalAgent(parsed.id)) {
+      if (parsed.endpoint !== `local://${parsed.id}` || input.apiKey || parsed.model !== 'default') {
+        throw new Error('Connect a detected local agent from Settings.');
+      }
+    } else {
+      parsed.endpoint = validateEndpoint(parsed.id, parsed.endpoint);
+    }
     if (parsed.enabledModels?.length && !parsed.enabledModels.includes(parsed.model)) throw new Error('Choose an enabled model as the default.');
     const secret = input.apiKey?.trim();
     if (secret && (secret.length > 16384 || /[\r\n]/.test(secret))) throw new Error('Invalid API key.');
@@ -96,7 +102,7 @@ export class DesktopSettingsService {
     const key = input.removeKey ? undefined : secret ??
       (input.sessionOnly === false ? this.sessionCredentials.get(parsed.id) : undefined) ??
       (sessionOnly && previous?.credentialId ? this.credentials.get(previous.credentialId) : undefined);
-    if (!input.removeKey && parsed.id !== 'ollama' && parsed.id !== 'compatible' &&
+    if (!input.removeKey && providerNeedsKey(parsed.id) &&
         !key && !credentialId && !this.sessionCredentials.has(parsed.id)) throw new Error('Enter an API key before saving this provider.');
     let newId: string | undefined;
     if (key && sessionOnly) credentialId = undefined;
@@ -121,9 +127,10 @@ export class DesktopSettingsService {
   }
 
   async models(id: ProviderId, endpoint?: string, apiKey?: string, refresh = false): Promise<ModelDiscovery> {
-    if (!providerCatalog.some(p => p.id === id)) throw new Error('Unsupported provider.');
+    if (!allProviderCatalog.some(p => p.id === id)) throw new Error('Unsupported provider.');
+    if (isLocalAgent(id)) return { models: [{ id: 'default', name: 'CLI default' }], fetchedAt: new Date().toISOString(), cached: false };
     const resolved = apiKey?.trim() ? {
-      baseURL: this.store.read().providers.find(p => p.id === id)?.endpoint ?? providerCatalog.find(p => p.id === id)!.endpoint,
+      baseURL: this.store.read().providers.find(p => p.id === id)?.endpoint ?? allProviderCatalog.find(p => p.id === id)!.endpoint,
       apiKey: undefined,
     } : this.resolve(id);
     const target = validateEndpoint(id, endpoint ?? resolved.baseURL);

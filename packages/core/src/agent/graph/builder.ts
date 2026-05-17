@@ -28,90 +28,7 @@ export function createAgentGraph(agent: AgentRuntime, systemPrompt: string): Age
     estimateToolsTokenOverhead(tools, agent.config.model)
   );
 
-  // Wrap tools to add additional functionality
-  const wrappedTools = tools.map((originalTool) => {
-    // Create a new object that inherits from the original tool
-    const wrapped = Object.create(originalTool);
-    // Wrap the invoke method
-    wrapped.invoke = async (args: any, config: any) => {
-      // If the tool is an edit tool, capture a snapshot before invoking
-      if (EDIT_TOOLS.includes(originalTool.name as (typeof EDIT_TOOLS)[number])) {
-        // Get file path from args
-        const filePath = args.path || '';
-        // Get current graph checkpoint ID
-        const graphCheckpointId = await currentGraphCheckpointId(agent);
-        // Capture a snapshot
-        agent.editSnapshots.capture(
-          `${originalTool.name}: ${filePath}`,
-          filePath,
-          agent.workspace,
-          graphCheckpointId
-        );
-      }
-
-      // Trigger pre-tool hook
-      agent.hookManager.triggerPreTool(originalTool.name, JSON.stringify(args));
-
-      const toolName = normalizeToolName(originalTool.name);
-      const toolArgs = normalizeToolInput(args);
-
-      if (agent.onToolStart) {
-        try {
-          agent.onToolStart(toolName, toolArgs);
-        } catch {
-          // ignore
-        }
-      }
-
-      // Invoke tool with original args, wrapping with browser context whenever available or when running browser tools
-      const isBrowserEligible =
-        agent.agentMode === 'datahub' ||
-        agent.role === 'datahub' ||
-        agent.agentMode === 'build' ||
-        agent.agentMode === 'cowork' ||
-        toolName === 'datahub_browser';
-      const res = await (isBrowserEligible
-        ? withDataHubBrowserContext(agent.sessionName, config?.signal, () => (originalTool as any).invoke(args, config))
-        : agent.agentMode === 'finance' || agent.role === 'finance'
-          ? withFinanceContext(agent.sessionName, () => (originalTool as any).invoke(args, config))
-          : (originalTool as any).invoke(args, config));
-      // Normalize tool result
-      const resStr = normalizeToolResult(res);
-
-      // Trigger post-tool hook for all tools with raw result so attachments can be extracted
-      if (agent.onToolEnd) {
-        try {
-          agent.onToolEnd(toolName, res);
-        } catch {
-          // ignore
-        }
-      }
-      // Trigger post-tool hook
-      agent.hookManager.triggerPostTool(originalTool.name, resStr);
-
-      // Persist checkpoint to disk after each tool (do not mutate in-memory context mid-turn).
-      if (agent.config.persistHistory) {
-        try {
-          const state = await agent.graph.getState(graphConfig(agent));
-          if (state?.values?.messages) {
-            const sanitized = sanitizeMessageHistory(state.values.messages);
-            agent.sessionStore.save(agent.sessionName, sanitized);
-          }
-        } catch {
-          // ignore checkpoint read failures
-        }
-      }
-
-      // If the tool is an edit tool, trigger post-edit hook
-      if (EDIT_TOOLS.includes(originalTool.name as (typeof EDIT_TOOLS)[number])) {
-        agent.hookManager.triggerPostEdit(args.path || '');
-      }
-      return res;
-    };
-    // Alias the call method to invoke
-    wrapped.call = wrapped.invoke;
-    return wrapped;
-  });
+  const wrappedTools = tools.map(tool => wrapAgentTool(agent, tool));
 
   // Create graph
   return createReactAgent({
@@ -120,6 +37,91 @@ export function createAgentGraph(agent: AgentRuntime, systemPrompt: string): Age
     messageModifier: systemPrompt,
     checkpointer: agent.checkpointer,
   });
+}
+
+/** Share tool lifecycle hooks and scoped domain context with non-graph callers. */
+export function wrapAgentTool(agent: AgentRuntime, originalTool: ReturnType<typeof getAllTools>[number]) {
+  // Create a new object that inherits from the original tool
+  const wrapped = Object.create(originalTool);
+  // Wrap the invoke method
+  wrapped.invoke = async (args: any, config: any) => {
+    // If the tool is an edit tool, capture a snapshot before invoking
+    if (EDIT_TOOLS.includes(originalTool.name as (typeof EDIT_TOOLS)[number])) {
+      // Get file path from args
+      const filePath = args.path || '';
+      // Get current graph checkpoint ID
+      const graphCheckpointId = await currentGraphCheckpointId(agent);
+      // Capture a snapshot
+      agent.editSnapshots.capture(
+        `${originalTool.name}: ${filePath}`,
+        filePath,
+        agent.workspace,
+        graphCheckpointId
+      );
+    }
+
+    // Trigger pre-tool hook
+    agent.hookManager.triggerPreTool(originalTool.name, JSON.stringify(args));
+
+    const toolName = normalizeToolName(originalTool.name);
+    const toolArgs = normalizeToolInput(args);
+
+    if (agent.onToolStart) {
+      try {
+        agent.onToolStart(toolName, toolArgs);
+      } catch {
+        // ignore
+      }
+    }
+
+    // Invoke tool with original args, wrapping with browser context whenever available or when running browser tools
+    const isBrowserEligible =
+      agent.agentMode === 'datahub' ||
+      agent.role === 'datahub' ||
+      agent.agentMode === 'build' ||
+      agent.agentMode === 'cowork' ||
+      toolName === 'datahub_browser';
+    const res = await (isBrowserEligible
+      ? withDataHubBrowserContext(agent.sessionName, config?.signal, () => originalTool.invoke(args, config))
+      : agent.agentMode === 'finance' || agent.role === 'finance'
+        ? withFinanceContext(agent.sessionName, () => originalTool.invoke(args, config))
+        : originalTool.invoke(args, config));
+    // Normalize tool result
+    const resStr = normalizeToolResult(res);
+
+    // Trigger post-tool hook for all tools with raw result so attachments can be extracted
+    if (agent.onToolEnd) {
+      try {
+        agent.onToolEnd(toolName, res);
+      } catch {
+        // ignore
+      }
+    }
+    // Trigger post-tool hook
+    agent.hookManager.triggerPostTool(originalTool.name, resStr);
+
+    // Persist checkpoint to disk after each tool (do not mutate in-memory context mid-turn).
+    if (agent.config.persistHistory) {
+      try {
+        const state = await agent.graph.getState(graphConfig(agent));
+        if (state?.values?.messages) {
+          const sanitized = sanitizeMessageHistory(state.values.messages);
+          agent.sessionStore.save(agent.sessionName, sanitized);
+        }
+      } catch {
+        // ignore checkpoint read failures
+      }
+    }
+
+    // If the tool is an edit tool, trigger post-edit hook
+    if (EDIT_TOOLS.includes(originalTool.name as (typeof EDIT_TOOLS)[number])) {
+      agent.hookManager.triggerPostEdit(args.path || '');
+    }
+    return res;
+  };
+  // Alias the call method to invoke
+  wrapped.call = wrapped.invoke;
+  return wrapped;
 }
 
 /** DataHub receives only built-in capabilities, including after extension reloads. */

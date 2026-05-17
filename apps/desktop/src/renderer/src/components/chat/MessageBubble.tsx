@@ -1,3 +1,4 @@
+import { localAgentCatalog } from '@flexcrew/core/services/settings/types.js';
 import type { ChatMessage } from '../../../../shared/types.js';
 import { cn } from '@lablnet/ui';
 import { Bot, User, Wrench, Sparkles } from 'lucide-react';
@@ -101,7 +102,7 @@ export function MessageBubble({ message, streaming }: MessageBubbleProps) {
           {roleLabel(message)}
           {message.role === 'assistant' && message.model && (
             <span aria-label="Reply model" className="ml-2 font-normal text-subtle-dim" title={message.model}>
-              · {message.model.slice(message.model.indexOf(':') + 1)}
+              · {localAgentCatalog.find(agent => message.model?.startsWith(agent.id + ':'))?.name ?? message.model.slice(message.model.indexOf(':') + 1)}
             </span>
           )}
           {streaming && <span className="ml-2 text-brand-light">typing…</span>}

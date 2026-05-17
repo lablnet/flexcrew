@@ -19,3 +19,9 @@ export interface OllamaDetection {
   endpoint: string;
   diagnostic?: string;
 }
+
+export interface LocalAgentDetection {
+  platform: string;
+  apps: Array<{ name: string; installed: boolean }>;
+  agents: Array<{ id: import('@flexcrew/core/services/settings/types.js').LocalAgentId; path?: string }>;
+}

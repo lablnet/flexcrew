@@ -1,3 +1,15 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
+
+const toolSignal = new AsyncLocalStorage<AbortSignal>();
+
+export function withToolCancellation<T>(signal: AbortSignal, action: () => T): T {
+  return toolSignal.run(signal, action);
+}
+
+export function currentToolSignal(): AbortSignal | undefined {
+  return toolSignal.getStore();
+}
+
 let currentController: AbortController | null = null;
 
 export function createRunSignal(): AbortSignal {

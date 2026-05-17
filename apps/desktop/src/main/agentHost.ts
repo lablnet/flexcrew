@@ -4,7 +4,7 @@ import { createDesktopTurns } from './agentHost/turns.js';
 import { createDesktopSchedules } from './agentHost/schedules.js';
 import { buildAgentState as projectAgentState } from './agentHost/state.js';
 import { applyRolePolicy } from '@flexcrew/core/agent/roles.js';
-import { bindFinanceWorkspace } from '@flexcrew/core/services/finance/context.js';
+import { bindFinanceWorkspace, clearFinanceWorkspace } from '@flexcrew/core/services/finance/context.js';
 import { desktopSettings } from './settings/settingsService.js';
 import { getFinanceStore } from '@flexcrew/core/services/finance/store.js';
 import { BrowserWindow } from 'electron';
@@ -55,6 +55,7 @@ export type { ChatMessage, DesktopAgentState };
 const agentSession = createDesktopSession({
   readState, pushState,
   isProcessing: () => turns.processing,
+  isLocalToolTurn: () => turns.localToolTurn,
   isReloadingSettings: () => settingsReloading,
   setIdle: () => turns.setIdle(),
   interruptAgent: () => turns.interruptAgent(),
@@ -72,6 +73,9 @@ const turns = createDesktopTurns({
 const { sendMessage, requestCoworkFolderPermission } = turns;
 const workspaces = createDesktopWorkspaces({
   agentSession, initAgent, requestCoworkFolderPermission, readState, pushState,
+  assertWorkspaceIdle: () => {
+    if (turns.localToolTurn) throw new Error('Wait for the current CLI turn to finish before changing its workspace.');
+  },
 });
 export const {
   setCoworkWorkspaces, setCoworkWorkspace, addCoworkFolders, removeCoworkFolder, setCoworkPrimaryFolder,
@@ -134,8 +138,14 @@ export async function askFinance(id: string, revision: number, question: string)
   if (typeof question !== 'string' || !question.trim() || question.length > 20000) throw new Error('Enter a question up to 20,000 characters.');
   const workspace = getFinanceStore().load(id);
   if (workspace.revision !== revision) throw new Error('Workspace changed. Reload before asking Finance.');
-  bindFinanceWorkspace(agentSession.config.sessionName, workspace);
-  await sendMessage(`[Finance workspace ${workspace.name}; ID ${workspace.id}; revision ${workspace.revision}]\n${question}`);
+  const sessionName = agentSession.config.sessionName;
+  if (sessionName !== `finance-${id}`) throw new Error('Select this saved workspace before asking Finance.');
+  bindFinanceWorkspace(sessionName, workspace);
+  try {
+    await sendMessage(`[Finance workspace ${workspace.name}; ID ${workspace.id}; revision ${workspace.revision}]\n${question}`);
+  } finally {
+    clearFinanceWorkspace(sessionName);
+  }
   return getCurrentState();
 }
 

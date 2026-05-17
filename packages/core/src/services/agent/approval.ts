@@ -1,5 +1,6 @@
 import { ApprovalHandler, ApprovalType } from '../../types/core.js';
 import { evaluatePermission, loadPermissionRules } from './permissionRules.js';
+import { currentToolSignal } from './interrupt.js';
 
 let _handler: ApprovalHandler | null = null;
 let _projectRoot: string | null = null;
@@ -13,6 +14,8 @@ export function setApprovalProjectRoot(projectRoot: string): void {
 }
 
 export async function requestApproval(type: ApprovalType, details: string): Promise<[boolean, string]> {
+  const signal = currentToolSignal();
+  if (signal?.aborted) return [false, 'interrupted'];
   if (_projectRoot) {
     const rules = loadPermissionRules(_projectRoot);
     const decision = evaluatePermission(type, details, rules);
@@ -26,6 +29,7 @@ export async function requestApproval(type: ApprovalType, details: string): Prom
 
   try {
     const [approved, message] = await _handler(type, details);
+    if (signal?.aborted) return [false, 'interrupted'];
     return [approved, message];
   } catch (e: any) {
     return [false, `Approval check error: ${e.message || e}`];

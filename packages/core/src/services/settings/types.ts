@@ -1,7 +1,15 @@
 import { z } from 'zod';
 import { preferencesSchema, type DesktopPreferences } from './preferences.js';
 
-export const providerIds = ['openai', 'anthropic', 'google', 'ollama', 'compatible'] as const;
+export const localAgentIds = ['codex-cli', 'claude-cli', 'cursor-cli', 'antigravity-cli'] as const;
+export type LocalAgentId = typeof localAgentIds[number];
+export function isLocalAgent(id: string): id is LocalAgentId {
+  return localAgentIds.some(value => value === id);
+}
+export function localAgentSupportsTools(id: string): boolean {
+  return id === 'codex-cli' || id === 'claude-cli';
+}
+export const providerIds = ['openai', 'anthropic', 'google', 'ollama', 'compatible', ...localAgentIds] as const;
 export type ProviderId = typeof providerIds[number];
 
 export const providerCatalog = [
@@ -11,6 +19,17 @@ export const providerCatalog = [
   { id: 'ollama', name: 'Ollama', endpoint: 'http://localhost:11434' },
   { id: 'compatible', name: 'OpenAI-compatible', endpoint: 'http://localhost:1234/v1' },
 ] as const;
+
+export const localAgentCatalog = [
+  { id: 'codex-cli', name: 'Codex CLI', endpoint: 'local://codex-cli', command: 'codex', images: true },
+  { id: 'claude-cli', name: 'Claude Code', endpoint: 'local://claude-cli', command: 'claude', images: true },
+  { id: 'cursor-cli', name: 'Cursor Agent', endpoint: 'local://cursor-cli', command: 'agent', images: false },
+  { id: 'antigravity-cli', name: 'Antigravity CLI', endpoint: 'local://antigravity-cli', command: 'agy', images: false },
+] as const;
+export const allProviderCatalog = [...providerCatalog, ...localAgentCatalog];
+export function providerNeedsKey(id: ProviderId): boolean {
+  return id !== 'ollama' && id !== 'compatible' && !isLocalAgent(id);
+}
 
 /** Credentials are opaque references; secret values never enter the settings document. */
 export const providerSettingsSchema = z.object({

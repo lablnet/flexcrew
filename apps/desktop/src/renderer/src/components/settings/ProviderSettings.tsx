@@ -72,8 +72,9 @@ function ProviderForm({ snapshot, onSaved, onDirty, onboarding, disabled, provid
 
 /** Keep each visited provider form mounted so credentials and model selections survive tab switches. */
 export const ProviderSettings = forwardRef<ProviderSettingsHandle, Props>(function ProviderSettings({ snapshot, onSaved, onDirty, onboarding, disabled }, ref) {
-  const [provider, setProvider] = useState<ProviderId>(snapshot.defaultProvider ?? 'openai');
-  const [visited, setVisited] = useState<ProviderId[]>([snapshot.defaultProvider ?? 'openai']);
+  const initialProvider = providerCatalog.find(provider => provider.id === snapshot.defaultProvider)?.id ?? 'openai';
+  const [provider, setProvider] = useState<ProviderId>(initialProvider);
+  const [visited, setVisited] = useState<ProviderId[]>([initialProvider]);
   const [drafts, setDrafts] = useState<ProviderId[]>([]);
   const [saving, setSaving] = useState(false);
   const saves = useRef(new Map<ProviderId, SaveProvider>());

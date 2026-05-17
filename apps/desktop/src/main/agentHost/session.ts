@@ -1,3 +1,5 @@
+import { setLocalAgentRunner } from '@flexcrew/core/llm/localAgent.js';
+import { runLocalAgent } from '../localAgents/runner.js';
 import { clearFinanceWorkspace } from '@flexcrew/core/services/finance/context.js';
 import { desktopSettings } from '../settings/settingsService.js';
 import { setProviderCredentialResolver } from '@flexcrew/core/llm/credentials.js';
@@ -69,6 +71,7 @@ interface SessionDependencies {
   readState(): DesktopAgentState;
   pushState(): void;
   isProcessing(): boolean;
+  isLocalToolTurn(): boolean;
   isReloadingSettings(): boolean;
   setIdle(): void;
   interruptAgent(): void;
@@ -80,13 +83,14 @@ interface SessionDependencies {
 }
 
 export function createDesktopSession(deps: SessionDependencies) {
-  const { readState, pushState, isProcessing, isReloadingSettings, setIdle,
+  const { readState, pushState, isProcessing, isLocalToolTurn, isReloadingSettings, setIdle,
     interruptAgent, resetInteractions, resetScheduleView, startSchedules, stopSchedules,
     selectCoworkProject } = deps;
   const state: DesktopSessionState = { boot: null, config: null, store: null, lastSessions: {} };
   const sessionStoreRoot = getDesktopAppRoot;
 
   function installSettingsCredentials(): void {
+    setLocalAgentRunner(runLocalAgent);
     setFlexCrewSettingsResolver(key => desktopSettings.runtimeValue(key));
     desktopSettings.installMcpCredentials();
     setProviderCredentialResolver(provider => {
@@ -155,6 +159,7 @@ export function createDesktopSession(deps: SessionDependencies) {
     overrides?: InitAgentOverrides
   ): Promise<DesktopAgentState> {
     if (isReloadingSettings()) throw new Error('Wait for the settings update to finish.');
+    if (isLocalToolTurn()) throw new Error('Wait for the current CLI turn to finish before switching workspaces or chats.');
     await shutdownBoot();
 
     setVmBridge(createVmBridge());

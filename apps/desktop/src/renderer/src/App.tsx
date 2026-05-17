@@ -5,6 +5,7 @@ import type { DesignExportFormat } from '@flexcrew/core/types/design.js';
 import { useDesktopAgent } from './hooks/useDesktopAgent.js';
 import { useAppNavigation } from './hooks/useAppNavigation.js';
 import { useScheduleController } from './hooks/useScheduleController.js';
+import { useDataHubSchedules } from './hooks/useDataHubSchedules.js';
 import { AppShell } from './layouts/AppShell.js';
 import { MainContent } from './pages/MainContent.js';
 import { SessionSidebar } from './components/shell/SessionSidebar.js';
@@ -17,6 +18,7 @@ import { ScheduleDialog } from './components/schedule/ScheduleDialog.js';
 
 export function App() {
   const agent = useDesktopAgent();
+  const dataHub = useDataHubSchedules();
   const settings = useSettings();
   const settingsDialog = settings.open ? <SettingsDialog open onboarding={settings.onboarding} snapshot={settings.snapshot}
     error={settings.error} processing={agent.processing} onClose={() => settings.setOpen(false)}
@@ -90,7 +92,7 @@ export function App() {
               coworkProjectId={agent.state.coworkProjectId}
               agentMode={agent.state.agentMode}
               deliverables={agent.state.deliverables}
-              schedulesCount={agent.state.schedules?.length ?? 0}
+              schedulesCount={(agent.state.schedules?.length ?? 0) + dataHub.schedules.length}
               onSelectCoworkProject={agent.selectCoworkProject}
               onCreateCoworkProject={() => navigateToPage('projects')}
               activeTab={navigation.mainView === 'finance' ? 'finance' : navigation.activeTab}

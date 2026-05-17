@@ -28,10 +28,16 @@ const CODE_EDIT_TOOLS = [
 
 const CODE_INTEL_WRITE = ['rename_symbol'];
 
+const DATAHUB_TEMPLATE_TOOLS = [
+  'validate_template', 'discover_and_extract', 'save_template', 'get_template', 'run_template',
+  'list_datasets', 'diff_datasets', 'export_dataset',
+];
+
 const COWORK_DISALLOWED = [
   ...GIT_TOOLS,
   ...CODE_EDIT_TOOLS,
   ...CODE_INTEL_WRITE,
+  ...DATAHUB_TEMPLATE_TOOLS,
   'run_tests', 'typecheck', 'lint', 'run_project_script',
 ];
 
@@ -78,7 +84,7 @@ export const ROLE_POLICIES: Record<AgentRole, RolePolicy> = {
   coding: {
     role: 'coding',
     appendSystemPrompt: getCodingRolePrompt(),
-    disallowedTools: ['delegate_to_coding'],
+    disallowedTools: ['delegate_to_coding', ...DATAHUB_TEMPLATE_TOOLS],
   },
   chat: {
     role: 'chat',

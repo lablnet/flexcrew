@@ -3,7 +3,7 @@ import { withDataHubBrowserContext } from '../../services/datahub/browserBridge.
 import { createReactAgent } from '@langchain/langgraph/prebuilt';
 import { FINANCE_TOOLS, DATAHUB_TOOLS, filterTools, getAllTools } from '../../tools/registry.js';
 import { EDIT_TOOLS } from '../constants.js';
-import { AgentRuntime } from '../../types/agent_runtime.js';
+import type { AgentGraph, AgentRuntime } from '../../types/agent_runtime.js';
 import { currentGraphCheckpointId } from './config.js';
 import { normalizeToolName, normalizeToolInput, normalizeToolResult } from '../../utils/toolResult.js';
 import { estimateToolsTokenOverhead } from '../../utils/toolTokens.js';
@@ -20,7 +20,7 @@ import { sanitizeMessageHistory } from '../../services/session/sanitizeMessageHi
  * @author Muhammad Umer Farooq<umer@lablnet.com>
  * @returns Compiled LangGraph agent
  */
-export function createAgentGraph(agent: AgentRuntime, systemPrompt: string): any {
+export function createAgentGraph(agent: AgentRuntime, systemPrompt: string): AgentGraph {
   // Get all tools
   const tools = getAgentTools(agent);
 
@@ -55,9 +55,9 @@ export function createAgentGraph(agent: AgentRuntime, systemPrompt: string): any
       const toolName = normalizeToolName(originalTool.name);
       const toolArgs = normalizeToolInput(args);
 
-      if ((agent as any).onToolStart) {
+      if (agent.onToolStart) {
         try {
-          (agent as any).onToolStart(toolName, toolArgs);
+          agent.onToolStart(toolName, toolArgs);
         } catch {
           // ignore
         }
@@ -79,9 +79,9 @@ export function createAgentGraph(agent: AgentRuntime, systemPrompt: string): any
       const resStr = normalizeToolResult(res);
 
       // Trigger post-tool hook for all tools with raw result so attachments can be extracted
-      if ((agent as any).onToolEnd) {
+      if (agent.onToolEnd) {
         try {
-          (agent as any).onToolEnd(toolName, res);
+          agent.onToolEnd(toolName, res);
         } catch {
           // ignore
         }

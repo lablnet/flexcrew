@@ -26,6 +26,7 @@ await app.whenReady();
 const core = (file) => import(pathToFileURL(resolve(desktop, '../../packages/core/dist', file)).href);
 const { FinanceStore } = await core('services/finance/store.js');
 const { parseFinanceFile } = await core('services/finance/importFile.js');
+const { preferencesSchema } = await core('services/settings/preferences.js');
 const store = new FinanceStore();
 const state = {
   sessionName: 'cowork-smoke', agentMode: 'cowork', model: 'offline-smoke',
@@ -42,8 +43,13 @@ const win = new BrowserWindow({ width: 1440, height: 1000, show: false,
 win.webContents.on('console-message', (event) => { if (event.level === 'error') console.error(event.message); });
 const update = () => { win.webContents.send('agent:state', state); return state; };
 ipcMain.handle('agent:init', () => state);
+ipcMain.handle('agent:get-state', () => state);
 ipcMain.handle('agent:list-sessions', () => []);
 ipcMain.handle('agent:list-commands', () => []);
+ipcMain.handle('settings:get', () => ({
+  revision: 0, providers: [], preferences: preferencesSchema.parse({}), needsSetup: false,
+  secureStorage: true, storagePath: process.env.FLEXCREW_HOME, hasProxyPassword: false,
+}));
 ipcMain.handle('agent:set-mode', (_event, mode) => { state.agentMode = mode; state.sessionName = `${mode}-smoke`; return update(); });
 ipcMain.handle('finance:list', () => store.list());
 ipcMain.handle('finance:load', (_event, id) => store.load(id));
@@ -62,8 +68,10 @@ async function waitFor(code, message) {
   throw new Error(message);
 }
 async function click(text) {
-  await waitFor(`Array.from(document.querySelectorAll('button')).some(b => b.textContent.trim() === ${JSON.stringify(text)} && !b.disabled)`, `Button unavailable: ${text}`);
-  await evaluate(`Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim() === ${JSON.stringify(text)} && !b.disabled).click()`);
+  const name = JSON.stringify(text);
+  const button = `Array.from(document.querySelectorAll('button')).find(b => (b.getAttribute('aria-label') === ${name} || b.textContent.trim() === ${name}) && !b.disabled)`;
+  await waitFor(`!!(${button})`, `Button unavailable: ${text}`);
+  await evaluate(`(${button}).click()`);
 }
 async function input(label, value) {
   await waitFor(`(() => { const label = Array.from(document.querySelectorAll('label')).find(l => l.querySelector('span')?.textContent.trim() === ${JSON.stringify(label)}); return label && !label.querySelector('input,textarea')?.disabled; })()`, `Input unavailable: ${label}`);
@@ -86,6 +94,7 @@ try {
   const saved = store.list()[0];
   if (store.load(saved.id).budgets.length !== 1 || store.load(saved.id).scenarios.length !== 1) throw new Error('Planning data missing');
   await click('Why did spending change in the latest month?');
+  await waitFor(`Array.from(document.querySelectorAll('button')).some(b => b.getAttribute('aria-label') === 'Why did spending change in the latest month?' && !b.disabled)`, 'Finance question did not finish');
   if (!asked) throw new Error('Ask Finance did not invoke the agent endpoint');
   await win.reload();
   await click('Finance');

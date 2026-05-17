@@ -1,37 +1,35 @@
-import { BrowserTabs, emptyBrowserState } from './browserTabs.js';
+import { recordBrowserStep,drainBrowserRecording } from './browserRecording.js';
+import { applyBuilderAction,prepareBuilderTemplate } from './browserBuilderActions.js';
+import { BrowserTabs,emptyBrowserState } from './browserTabs.js';
 import { resolveBrowserAddress } from '@flexcrew/core/services/datahub/browserLinks.js';
 import { BrowserTabActionSchema } from '@flexcrew/core/types/datahubBrowser.js';
 import { BrowserTemplateBuilder } from './browserTemplateBuilder.js';
-import {
-  BuilderActionSchema,
-  BuilderTemplateRequestSchema,
-} from '@flexcrew/core/types/datahubBuilder.js';
 import { queueBrowserOperation } from './browserQueue.js';
 import { assertExtractionRows } from '@flexcrew/core/services/datahub/templateValidation.js';
 import { BrowserHandoff } from './browserHandoff.js';
 import {
-  DataHubOperationError,
-  runFailureStatus,
+DataHubOperationError,
+runFailureStatus,
 } from '@flexcrew/core/services/datahub/operationErrors.js';
-import { configureDataHubProxy, readDataHubProxyConfig } from './browserProxy.js';
+import { configureDataHubProxy,readDataHubProxyConfig } from './browserProxy.js';
 import { executeBrowserInput } from './browserInput.js';
 import { BrowserCommandSchema } from '@flexcrew/core/types/datahubBrowser.js';
 import { registerBrowserSessionEvents } from './datahubBrowserEvents.js';
 import { navigateToDocument } from './browserNavigation.js';
-import { BrowserWindow, WebContentsView } from 'electron';
-import { randomUUID, createHash } from 'node:crypto';
+import { BrowserWindow,WebContentsView } from 'electron';
+import { randomUUID,createHash } from 'node:crypto';
 import {
-  executeNativeTemplates,
-  validateBrowserUrl,
+executeNativeTemplates,
+validateBrowserUrl,
 } from '@flexcrew/core/services/datahub/nativeTemplateExecutor.js';
 import type {
-  BrowserBounds,
-  BrowserCommand,
-  BrowserControl,
-  DataHubBrowserBridge,
-  DataHubBrowserState,
+BrowserBounds,
+BrowserCommand,
+BrowserControl,
+DataHubBrowserBridge,
+DataHubBrowserState,
 } from '@flexcrew/core/types/datahubBrowser.js';
-import type { StepWrightStep, TabTemplate } from '@flexcrew/core/types/datahub.js';
+import type { TabTemplate } from '@flexcrew/core/types/datahub.js';
 import { runBrowserDom } from './datahubDocument.js';
 import { createBrowserPage } from './datahubPage.js';
 import { captureBrowserInput } from './datahubScreenshot.js';
@@ -159,7 +157,7 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
       },
       drain: () => this.drain(entry),
       publish: () => this.publish(name),
-      record: (step) => this.record(entry, step),
+      record: (step) => recordBrowserStep(entry, step),
     });
     return entry;
   }
@@ -178,47 +176,11 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
     }
   }
 
-  /** Append a bounded recording step, coalescing consecutive edits to the same input. */
-  private record(entry: BrowserSession, step: Omit<StepWrightStep, 'id'>): void {
-    if (
-      !entry.state.recording ||
-      entry.state.handoff ||
-      entry.state.builder?.picking ||
-      entry.builderNavigation ||
-      entry.steps.length >= 200
-    )
-      return;
-    const previous = entry.steps.at(-1);
-    if (
-      step.action === 'input' &&
-      previous?.action === 'input' &&
-      previous.object === step.object
-    ) {
-      previous.value = step.value;
-      return;
-    }
-    entry.steps.push({ id: `recorded-${randomUUID()}`, ...step });
-  }
-
-  /** Consume trusted user interactions and pause automation before recording eligible actions. */
-  private async drain(entry: BrowserSession): Promise<void> {
-    if (!entry.view.webContents.getURL()) return;
-    const events = (await runBrowserDom(entry.view.webContents, 'drain')) as Array<
-      { manual?: boolean } & Partial<StepWrightStep>
-    >;
-    if (events.some((event) => event.manual) && this.entries.get(entry.state.sessionName) === entry)
-      this.pause(entry.state.sessionName);
-    for (const event of events) {
-      if (event.action === 'click' || event.action === 'input')
-        this.record(entry, {
-          action: event.action,
-          object_type: 'css',
-          object: event.object,
-          value: event.value,
-          wait: event.wait,
-        });
-    }
-    if (events.length) this.publish(entry.state.sessionName);
+  private drain(entry: BrowserSession): Promise<void> {
+    const name = entry.state.sessionName;
+    return drainBrowserRecording(entry, () => {
+      if (this.entries.get(name) === entry) this.pause(name);
+    }, () => this.publish(name));
   }
 
   /** Attach/resize the active view and resume only pauses caused by hiding the pane. */
@@ -423,7 +385,7 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
       await this.drain(entry);
       entry.steps = [];
       entry.state.recording = true;
-      if (entry.state.url) this.record(entry, { action: 'navigate', value: entry.state.url });
+      if (entry.state.url) recordBrowserStep(entry, { action: 'navigate', value: entry.state.url });
       await runBrowserDom(entry.view.webContents, 'record', { enabled: true });
     } else if (action === 'stop-recording') {
       await this.drain(entry);
@@ -448,39 +410,11 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
     if (this.active !== name) throw new Error('Show the DataHub browser before selecting fields.');
     const entry = this.entries.get(name);
     if (!entry) throw new Error('Open a page before building a template.');
-    const parsed = BuilderActionSchema.safeParse(input);
-    if (!parsed.success)
-      throw new Error(
-        'This builder action is not supported. Restart the desktop app after updating, then try again.'
-      );
-    const action = parsed.data;
-    if (action.action === 'open-link' || action.action === 'return-source') {
-      if (entry.running || entry.state.handoff)
-        throw new Error('Finish the current workflow before opening a builder page.');
-      const target =
-        action.action === 'open-link' ? entry.builder!.linkTarget(action.fieldId) : undefined;
-      const url = target?.url ?? entry.state.builder?.sourceUrl;
-      if (!url) throw new Error('Select a source-page field first.');
-      await entry.builder!.stop();
-      // Inspecting the sample is editor activity, not source-page setup to replay for every record.
-      entry.builderNavigation = true;
-      try {
-        await this.control(name, 'resume');
-        await this.command(name, { action: 'navigate', url });
-        entry.builder!.editDetail(
-          target ? { ...target, url: entry.view.webContents.getURL() } : undefined
-        );
-        return this.state(name);
-      } finally {
-        entry.builderNavigation = false;
-      }
-    }
-    if (action.action === 'start') {
-      if (entry.running || entry.state.handoff)
-        throw new Error('Finish or cancel the current workflow before selecting fields.');
-      this.pause(name);
-    }
-    await entry.builder!.action(action);
+    await applyBuilderAction(entry, input, {
+      pause: () => this.pause(name),
+      resume: () => this.control(name, 'resume'),
+      navigate: url => this.command(name, { action: 'navigate', url }),
+    });
     return this.state(name);
   }
 
@@ -491,12 +425,7 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
     const entry = this.entries.get(name);
     if (!entry || entry.running || entry.state.handoff)
       throw new Error('Finish the current operation before validating a builder draft.');
-    const request = BuilderTemplateRequestSchema.parse(input);
-    const compiled = entry.builder!.compile(request);
-    await entry.builder!.stop();
-    await this.control(name, 'resume');
-    entry.builder!.editDetail();
-    return { ...compiled, name: request.name };
+    return prepareBuilderTemplate(entry, input, () => this.control(name, 'resume'));
   }
 
   /** Navigate until DOM readiness and reinstall recording hooks without waiting for every resource. */
@@ -554,7 +483,7 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
       drain: () => this.drain(entry),
       handoff: () => entry.handoff!.inspect(),
       load: (url, guard) => this.load(entry, url, guard),
-      record: (step) => this.record(entry, step),
+      record: (step) => recordBrowserStep(entry, step),
       publish: () => this.publish(entry.state.sessionName),
     });
   }

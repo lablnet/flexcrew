@@ -3,16 +3,12 @@ import { BaseCallbackHandler } from '@langchain/core/callbacks/base';
 import { CallbackManager } from '@langchain/core/callbacks/manager';
 import { StreamingHistory } from '../../services/session/streamingHistory.js';
 import { sanitizeMessageHistory } from '../../services/session/sanitizeMessageHistory.js';
-import type { AgentRuntime } from '../../types/agent_runtime.js';
+import type { AgentGraphResult, AgentRuntime } from '../../types/agent_runtime.js';
 import type { BaseMessage } from '@langchain/core/messages';
 import { graphConfig } from '../graph/config.js';
 import { saveHistory } from './history.js';
 import { recordModelDiagnostic } from '../../services/agent/diagnostics.js';
 
-interface GraphTurnResult {
-  messages?: BaseMessage[];
-  [key: string]: unknown;
-}
 type GraphTurnOptions = RunnableConfig & { invokeOptions?: unknown };
 
 /**
@@ -26,7 +22,7 @@ export async function executeGraphTurn(
   messages: BaseMessage[],
   maxToolCalls?: number,
   runConfig?: GraphTurnOptions
-): Promise<GraphTurnResult> {
+): Promise<AgentGraphResult> {
   const signal = runConfig?.signal as AbortSignal | undefined;
   // Set recursion limit
   const configuredTurns = agent.config.maxTurns ?? 25;
@@ -71,7 +67,7 @@ export async function executeGraphTurn(
   }
 
   // Invoke the graph
-  let result: GraphTurnResult;
+  let result: AgentGraphResult;
   try {
     result = await agent.graph.invoke(
       { messages },
@@ -87,8 +83,9 @@ export async function executeGraphTurn(
     let recovered = agent.context.state.messages;
     try {
       const checkpoint = await agent.graph.getState(graphConfig(agent));
-      if (checkpoint?.values?.messages?.length >= agent.context.state.messages.length)
-        recovered = checkpoint.values.messages;
+      const checkpointMessages = checkpoint?.values?.messages;
+      if (checkpointMessages && checkpointMessages.length >= agent.context.state.messages.length)
+        recovered = checkpointMessages;
     } catch {
       /* Streaming history remains available if the graph cannot be read. */
     }

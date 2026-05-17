@@ -17,16 +17,44 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { fileURLToPath } from 'url';
 
+interface CliOptions {
+  model?: string;
+  project?: string;
+  noStream?: boolean;
+  autoApproveEdits?: boolean;
+  headless?: boolean;
+  print?: boolean;
+  continue?: boolean;
+  resume?: string;
+  name?: string;
+  worktree?: string;
+  effort?: EffortLevel;
+  maxTurns?: string;
+  maxBudgetUsd?: string;
+  appendSystemPrompt?: string;
+  allowedTools?: string;
+  disallowedTools?: string;
+  addDir?: string;
+  pluginDir?: string | string[];
+  verbose?: boolean;
+  outputFormat?: string;
+  yes?: boolean;
+  mode?: string;
+  supervisor?: boolean;
+  attach?: string | string[];
+  version?: boolean;
+}
+
 function applyCliOverrides(
   config: ReturnType<typeof ConfigManager.loadFromEnv>,
-  options: Record<string, any>
+  options: CliOptions
 ): void {
   if (options.model) config.model = options.model;
   if (options.noStream) config.stream = false;
   if (options.autoApproveEdits || options.yes) config.autoApproveEdits = true;
   if (options.yes) config.autoApproveShell = true;
   if (options.effort) {
-    config.effort = options.effort as EffortLevel;
+    config.effort = options.effort;
     const temp = effortToTemperature(config.effort);
     if (temp !== undefined) config.temperature = temp;
   }
@@ -58,7 +86,7 @@ function collectPluginDir(value: string, previous: string[]): string[] {
   return previous.concat([value]);
 }
 
-async function runAgent(options: Record<string, any>, queryArgs: string[]): Promise<void> {
+async function runAgent(options: CliOptions, queryArgs: string[]): Promise<void> {
   if (options.version) {
     console.log('flexcrew 0.1.0');
     process.exit(0);
@@ -91,9 +119,9 @@ async function runAgent(options: Record<string, any>, queryArgs: string[]): Prom
   if (printMode || options.headless) config.headless = true;
 
   const explicitAttach = Array.isArray(options.attach)
-    ? (options.attach as string[])
+    ? options.attach
     : options.attach
-      ? [options.attach as string]
+      ? [options.attach]
       : [];
   let attachPaths = resolveAttachPaths(explicitAttach, projectRoot);
 
@@ -167,7 +195,7 @@ export function main(): void {
     .argument('[query...]', 'Initial query')
     .option('--version', 'Print version')
     .action(async (query: string[]) => {
-      await runAgent(program.opts(), query);
+      await runAgent(program.opts<CliOptions>(), query);
     });
 
   program

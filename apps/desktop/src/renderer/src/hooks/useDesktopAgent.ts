@@ -315,6 +315,8 @@ export function useDesktopAgent() {
       }),
       window.agentApi.onTurnEnd(() => {
         setStreamText('');
+        setPendingApproval(null);
+        setPendingQA(null);
         void refreshSessions();
       }),
       window.agentApi.onProcessing(({ processing: p, status: s }) => {

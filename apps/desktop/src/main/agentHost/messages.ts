@@ -1,0 +1,186 @@
+import type { AgentInstance } from '@flexcrew/core/types/agent_instance.js';
+import type { MessageAttachment } from '@flexcrew/core/types/attachment.js';
+import { stageAttachment } from '@flexcrew/core/services/attachment/attachmentStore.js';
+import { normalizeToolName,normalizeToolResult,toolInputLabel,toolActionLabel,shouldShowFileDiff,shouldShowToolOutput } from '@flexcrew/core/utils/toolResult.js';
+import { parseMessageContent } from '@flexcrew/client/utils/messageContent.js';
+import { parseFileChange } from '@flexcrew/client/utils/formatFileChange.js';
+import type { ChatMessage } from '../../shared/types.js';
+
+export function formatAssistantContent(content: unknown): string {
+  const { thoughts, text } = parseMessageContent(content);
+  if (thoughts && text) {
+    return `> *Thinking:* ${thoughts}\n\n${text}`;
+  }
+  if (thoughts) return `> *Thinking:* ${thoughts}`;
+  return text;
+}
+
+function toolCallArgsForResult(
+  messages: Array<{ getType(): string }>,
+  toolIndex: number,
+  toolCallId?: string,
+  toolName?: string,
+): Record<string, unknown> {
+  for (let i = toolIndex - 1; i >= 0; i--) {
+    const m = messages[i];
+    if (m.getType() !== 'ai') continue;
+    const calls = (m as { tool_calls?: Array<{ id?: string; name?: string; args?: unknown }> }).tool_calls;
+    if (!calls?.length) continue;
+    if (toolCallId) {
+      const match = calls.find((c) => c.id === toolCallId);
+      if (match?.args && typeof match.args === 'object' && !Array.isArray(match.args)) {
+        return match.args as Record<string, unknown>;
+      }
+    }
+    const byName = calls.find((c) => c.name === toolName);
+    if (byName?.args && typeof byName.args === 'object' && !Array.isArray(byName.args)) {
+      return byName.args as Record<string, unknown>;
+    }
+  }
+  return {};
+}
+
+export function toolActivityLabel(toolName: string, input: unknown): string {
+  const target = toolInputLabel(input);
+  const action = toolActionLabel(toolName);
+  return target ? `${action} · ${target}` : action;
+}
+
+function extractScreenshotAttachments(
+  sessionRoot: string,
+  sessionName: string,
+  rawOutput: unknown
+): MessageAttachment[] {
+  const attachments: MessageAttachment[] = [];
+  const findDataUrls = (val: unknown): string[] => {
+    const urls: string[] = [];
+    if (!val) return urls;
+    if (typeof val === 'string') {
+      const matches = val.match(/data:image\/png;base64,[A-Za-z0-9+/=]+/g);
+      if (matches) urls.push(...matches);
+    } else if (Array.isArray(val)) {
+      for (const item of val) urls.push(...findDataUrls(item));
+    } else if (typeof val === 'object') {
+      const obj = val as Record<string, unknown>;
+      if (typeof obj.dataUrl === 'string' && obj.dataUrl.startsWith('data:image/png;base64,')) {
+        urls.push(obj.dataUrl);
+      }
+      if (obj.image_url && typeof obj.image_url === 'object') {
+        const u = (obj.image_url as { url?: string }).url;
+        if (typeof u === 'string' && u.startsWith('data:image/png;base64,')) {
+          urls.push(u);
+        }
+      }
+      for (const k of Object.keys(obj)) {
+        if (k !== 'dataUrl' && k !== 'image_url') {
+          urls.push(...findDataUrls(obj[k]));
+        }
+      }
+    }
+    return urls;
+  };
+
+  const dataUrls = findDataUrls(rawOutput);
+  for (let i = 0; i < dataUrls.length; i++) {
+    const dataUrl = dataUrls[i];
+    const base64Data = dataUrl.replace(/^data:image\/png;base64,/, '');
+    try {
+      const attachment = stageAttachment(sessionRoot, sessionName, {
+        name: `screenshot-${Date.now()}-${i + 1}.png`,
+        mimeType: 'image/png',
+        kind: 'image',
+        data: base64Data,
+      });
+      attachments.push(attachment);
+    } catch {
+      // Ignore attachment staging errors
+    }
+  }
+  return attachments;
+}
+
+interface ToolResultProjection {
+  toolName: string;
+  content: string;
+  rawOutput: unknown;
+  label: string;
+  sessionRoot: string;
+  sessionName: string;
+}
+
+/** Use the same display rules for a live tool result and restored history. */
+export function projectToolResult({
+  toolName, content, rawOutput, label, sessionRoot, sessionName,
+}: ToolResultProjection): Omit<ChatMessage, 'id' | 'timestamp'> | undefined {
+  if (shouldShowFileDiff(toolName, content)) {
+    return { role: 'tool', kind: 'diff', content, meta: parseFileChange(content).filePath };
+  }
+  if (shouldShowToolOutput(toolName, content)) {
+    const attachments = extractScreenshotAttachments(sessionRoot, sessionName, rawOutput);
+    return {
+      role: 'tool',
+      kind: 'output',
+      content,
+      meta: label,
+      attachments: attachments.length ? attachments : undefined,
+    };
+  }
+  return undefined;
+}
+
+export function messagesFromAgent(agent: AgentInstance, sessionRoot: string): ChatMessage[] {
+  const out: ChatMessage[] = [];
+  let index = 0;
+  const rawMessages = agent.context.state.messages;
+
+  for (let msgIndex = 0; msgIndex < rawMessages.length; msgIndex++) {
+    const m = rawMessages[msgIndex];
+    const type = m.getType();
+    if (type === 'human') {
+      const attachments = (m as { additional_kwargs?: { attachments?: MessageAttachment[] } })
+        .additional_kwargs?.attachments;
+      out.push({
+        id: `hist-${index++}`,
+        role: 'user',
+        content: String(m.content).trim(),
+        kind: 'text',
+        timestamp: new Date().toISOString(),
+        attachments,
+      });
+    } else if (type === 'tool') {
+      const toolName = normalizeToolName((m as { name?: string }).name);
+      const content = normalizeToolResult(m.content);
+      const toolCallId = (m as { tool_call_id?: string }).tool_call_id;
+      const args = toolCallArgsForResult(rawMessages, msgIndex, toolCallId, toolName);
+      const label = toolActivityLabel(toolName, args);
+      const result = projectToolResult({
+        toolName, content, rawOutput: m.content, label, sessionRoot,
+        sessionName: agent.config.sessionName || 'default',
+      });
+      if (result) {
+        out.push({
+          id: `hist-${index++}`,
+          role: 'activity',
+          content: label,
+          kind: 'text',
+          timestamp: new Date().toISOString(),
+        });
+        out.push({ ...result, id: `hist-${index++}`, timestamp: new Date().toISOString() });
+      }
+    } else if (type === 'ai') {
+      const text = formatAssistantContent(m.content).trim();
+      if (text) {
+        out.push({
+          id: `hist-${index++}`,
+          role: 'assistant',
+          content: text,
+          model: typeof m.additional_kwargs?.flexcrew_model === 'string' ? m.additional_kwargs.flexcrew_model : undefined,
+          kind: 'markdown',
+          timestamp: new Date().toISOString(),
+        });
+      }
+    }
+  }
+  return out;
+}
+

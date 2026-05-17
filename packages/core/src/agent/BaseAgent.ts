@@ -15,7 +15,7 @@ import { PluginManager } from '../plugins/PluginManager.js';
 import { McpManager } from '../services/mcp/manager.js';
 import { resolveSessionName } from '../services/session/sessionResolver.js';
 import { DEFAULT_AGENT_CONFIG } from './constants.js';
-import { AgentRuntime } from '../types/agent_runtime.js';
+import type { AgentGraph, AgentRuntime } from '../types/agent_runtime.js';
 import { buildSystemPrompt } from './prompt/builder.js';
 import { createAgentGraph } from './graph/builder.js';
 import { applyExtensions as applyPluginExtensions, applyMcpTools as applyMcpToolSet } from './extensions.js';
@@ -43,10 +43,10 @@ import {
 export class BaseAgent implements AgentRuntime {
   config: AgentConfig;
   workspace: Workspace;
-  llm: any;
+  llm: AgentRuntime['llm'];
   modelName: string;
   context: ContextManager;
-  graph: any;
+  graph: AgentGraph;
   sessionStore: SessionStore;
   editSnapshots: EditSnapshotStore;
   checkpointer: FileCheckpointSaver;
@@ -60,6 +60,8 @@ export class BaseAgent implements AgentRuntime {
   agentMode: AgentMode;
   /** Set when auto-compact runs at the start of a turn; cleared after the host reads it. */
   lastAutoCompact?: string;
+  onToolStart?: AgentRuntime['onToolStart'];
+  onToolEnd?: AgentRuntime['onToolEnd'];
 
   /**
    * Creates a new BaseAgent with the given configuration.
@@ -123,7 +125,7 @@ export class BaseAgent implements AgentRuntime {
    * @since 0.1.0
    * @author Muhammad Umer Farooq<umer@lablnet.com>
    */
-  setGraph(graph: any): void {
+  setGraph(graph: AgentGraph): void {
     this.graph = graph;
   }
 

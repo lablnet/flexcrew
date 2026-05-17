@@ -1,0 +1,170 @@
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import type { AgentInstance } from '@flexcrew/core/types/agent_instance.js';
+import type { AgentConfig,ContextUsage } from '@flexcrew/core/types/core.js';
+import type { AgentMode } from '@flexcrew/core/types/agent.js';
+import type { DesignDocument } from '@flexcrew/core/types/design.js';
+import { getAllSubagentEntries } from '@flexcrew/core/services/agent/subagentRegistry.js';
+import { getSessionTodos } from '@flexcrew/core/services/agent/taskTodoRegistry.js';
+import { listWorkspaceFiles } from '@flexcrew/core/services/cowork/coworkProjectStore.js';
+import { getCoworkPermissionMode } from '@flexcrew/core/services/cowork/coworkPrefsStore.js';
+import { getCoworkWorkspaceFolder,getCoworkConnectedDirs } from '@flexcrew/core/services/workspace/coworkWorkspace.js';
+import { getCodeWorkspaceFolder } from '@flexcrew/core/services/workspace/codeWorkspace.js';
+import { getDesignWorkspaceFolder } from '@flexcrew/core/services/workspace/designWorkspace.js';
+import { DesignCanvasStore } from '@flexcrew/core/services/design/designCanvasStore.js';
+import type { ChatMessage,DesktopAgentState,DeliverableFile } from '../../shared/types.js';
+import { checkVmReadiness } from '../vm/vmService.js';
+import { listGlobalCoworkProjects,listGlobalSchedules } from '../desktopGlobalStore.js';
+import { messagesFromAgent } from './messages.js';
+
+export function loadDesignDocument(config: AgentConfig | null, sessionRoot: string): DesignDocument | null {
+  if (!config?.sessionName) return null;
+  try {
+    return DesignCanvasStore.loadForSession(sessionRoot, config.sessionName);
+  } catch {
+    return null;
+  }
+}
+
+function getAgentContextUsage(agent: AgentInstance): ContextUsage {
+  if (typeof agent.context.getContextUsage === 'function') {
+    return { ...agent.context.getContextUsage(), contextWindowSource: agent.config.contextWindowSource };
+  }
+  const [used, total, percent] = agent.usage;
+  return {
+    used,
+    total,
+    remaining: Math.max(0, total - used),
+    percent,
+  };
+}
+
+function extractContextFiles(messages: ChatMessage[]): Array<{ name: string; path: string; type: string }> {
+  const seen = new Set<string>();
+  const out: Array<{ name: string; path: string; type: string }> = [];
+
+  const add = (filePath: string) => {
+    const normalized = filePath.trim();
+    if (!normalized || seen.has(normalized)) return;
+    seen.add(normalized);
+    const name = path.basename(normalized);
+    const ext = path.extname(name).slice(1).toLowerCase() || 'file';
+    out.push({ name, path: normalized, type: ext });
+  };
+
+  for (const msg of messages) {
+    if (msg.meta) add(msg.meta);
+    const matches = msg.content.match(/(?:^|\s)([\w./-]+\.\w{1,8})(?:\s|$|:)/g);
+    if (matches) {
+      for (const m of matches) add(m.trim());
+    }
+  }
+  return out.slice(0, 30);
+}
+
+function listDeliverables(projectRoot: string): DeliverableFile[] {
+  const dir = path.join(projectRoot, 'outputs');
+  if (!fs.existsSync(dir)) return [];
+  return fs
+    .readdirSync(dir, { withFileTypes: true })
+    .filter((e) => e.isFile())
+    .map((e) => ({ name: e.name, path: path.join('outputs', e.name) }));
+}
+
+function coworkWorkspaceRoots(): string[] {
+  const primary = getCoworkWorkspaceFolder();
+  if (!primary) return [];
+  const connected = getCoworkConnectedDirs().filter(
+    (d) => d.replace(/[/\\]+$/, '') !== primary.replace(/[/\\]+$/, '')
+  );
+  return [primary, ...connected];
+}
+
+function mapWorkspaceFiles(root: string): DesktopAgentState['workspaceFiles'] {
+  return listWorkspaceFiles(root).map((f) => ({
+    name: f.name,
+    path: f.path,
+    type: f.type,
+    isDirectory: f.isDirectory,
+    rootDir: root,
+  }));
+}
+
+function workspaceFilesForMode(mode: AgentMode): DesktopAgentState['workspaceFiles'] {
+  if (mode === 'cowork') {
+    return coworkWorkspaceRoots().flatMap((root) => mapWorkspaceFiles(root));
+  }
+  if (mode === 'build') {
+    const folder = getCodeWorkspaceFolder();
+    return folder ? mapWorkspaceFiles(folder) : [];
+  }
+  return [];
+}
+
+function workspaceContextFiles(mode: AgentMode): Array<{ name: string; path: string; type: string }> {
+  if (mode !== 'cowork') return [];
+  const out: Array<{ name: string; path: string; type: string }> = [];
+  for (const root of coworkWorkspaceRoots()) {
+    for (const f of listWorkspaceFiles(root, 25)) {
+      const abs = path.join(root, f.path);
+      out.push({
+        name: f.isDirectory ? `${folderName(root)}/${f.name}` : f.name,
+        path: abs,
+        type: f.isDirectory ? 'folder' : f.type,
+      });
+    }
+  }
+  return out;
+}
+
+function folderName(dirPath: string): string {
+  const parts = dirPath.split(/[/\\]/).filter(Boolean);
+  return parts[parts.length - 1] ?? dirPath;
+}
+
+function mergeContextFiles(
+  fromMessages: Array<{ name: string; path: string; type: string }>,
+  fromWorkspace: Array<{ name: string; path: string; type: string }>
+): Array<{ name: string; path: string; type: string }> {
+  const seen = new Set<string>();
+  const out: Array<{ name: string; path: string; type: string }> = [];
+  for (const item of [...fromMessages, ...fromWorkspace]) {
+    const key = item.path.toLowerCase();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(item);
+  }
+  return out.slice(0, 50);
+}
+
+export function buildAgentState(agent: AgentInstance, config: AgentConfig, sessionRoot: string, viewingScheduleRun: DesktopAgentState['viewingScheduleRun']): Omit<DesktopAgentState, 'processing'> {
+  const messages = messagesFromAgent(agent, sessionRoot);
+  const workspaceDir = config.projectRoot;
+  const mode = config.agentMode ?? 'build';
+  return {
+    projectRoot: workspaceDir,
+    sessionName: config.sessionName || 'default',
+    model: config.model,
+    agentMode: mode,
+    role: agent.role,
+    messages,
+    contextUsage: getAgentContextUsage(agent),
+    subagents: getAllSubagentEntries(),
+    vmStatus: checkVmReadiness(),
+    coworkProjects: listGlobalCoworkProjects(),
+    coworkProjectId: config.coworkProjectId,
+    connectedDirs: mode === 'cowork' ? getCoworkConnectedDirs() : (config.connectedDirs ?? []),
+    coworkWorkspaceFolder: getCoworkWorkspaceFolder(),
+    codeWorkspaceFolder: getCodeWorkspaceFolder(),
+    designWorkspaceFolder: getDesignWorkspaceFolder(),
+    deliverables: listDeliverables(workspaceDir),
+    schedules: listGlobalSchedules(),
+    permissionMode: config.permissionMode ?? getCoworkPermissionMode(),
+    workspaceFiles: workspaceFilesForMode(mode),
+    contextFiles: mergeContextFiles(extractContextFiles(messages), workspaceContextFiles(mode)),
+    todos: getSessionTodos(),
+    designDocument: mode === 'design' ? loadDesignDocument(config, sessionRoot) : null,
+    viewingScheduleRun,
+  };
+}
+

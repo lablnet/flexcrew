@@ -1,0 +1,359 @@
+import { clearFinanceWorkspace } from '@flexcrew/core/services/finance/context.js';
+import { desktopSettings } from '../settings/settingsService.js';
+import { setProviderCredentialResolver } from '@flexcrew/core/llm/credentials.js';
+import { providerCatalog,type ProviderId } from '@flexcrew/core/services/settings/types.js';
+import { setFlexCrewSettingsResolver } from '@flexcrew/core/config/env.js';
+import { getFinanceStore } from '@flexcrew/core/services/finance/store.js';
+import { dataHubBrowser } from '../browser/datahubBrowser.js';
+import { shell,clipboard,Notification } from 'electron';
+import { setDesktopBridge } from '@flexcrew/core/services/bridge/desktopBridge.js';
+import { setVmBridge } from '@flexcrew/core/services/bridge/vmBridge.js';
+import { createVmBridge } from '../vm/vmService.js';
+import type { AgentMode } from '@flexcrew/core/types/agent.js';
+import { bootstrapAgent } from '@flexcrew/core/services/bootstrap/agentBootstrap.js';
+import type { BootstrappedAgent } from '@flexcrew/core/types/bootstrap.js';
+import { SessionStore } from '@flexcrew/core/services/session/sessionStore.js';
+import { AgentConfig } from '@flexcrew/core/types/core.js';
+import { SessionMeta } from '@flexcrew/core/types/session.js';
+import type { DesktopAgentState } from '../../shared/types.js';
+import {
+isCoworkSessionName,
+projectIdFromCoworkSession
+} from '@flexcrew/core/services/cowork/coworkProjectStore.js';
+import {
+getCoworkPermissionMode
+} from '@flexcrew/core/services/cowork/coworkPrefsStore.js';
+import {
+getCoworkWorkspaceFolder,
+getCoworkConnectedDirs,
+clearCoworkWorkspace
+} from '@flexcrew/core/services/workspace/coworkWorkspace.js';
+import { inferRoleFromMode } from '@flexcrew/core/agent/roles.js';
+import {
+getCodeWorkspaceFolder,
+clearCodeWorkspace
+} from '@flexcrew/core/services/workspace/codeWorkspace.js';
+import {
+getDesignWorkspaceFolder
+} from '@flexcrew/core/services/workspace/designWorkspace.js';
+import {
+defaultSessionName,
+freshSessionName,
+isChatSessionName,
+isCodeSessionName,
+isDesignSessionName,
+isDatahubSessionName,
+sessionModeForName,
+} from '@flexcrew/core/utils/sessionNames.js';
+import { DesignCanvasStore } from '@flexcrew/core/services/design/designCanvasStore.js';
+import { getDesktopAppRoot } from '../desktopPaths.js';
+import {
+ensureDesktopGlobalDataMigrated,
+listGlobalCoworkProjects,getGlobalLastCoworkProjectId
+} from '../desktopGlobalStore.js';
+import { clearSessionTodos } from '@flexcrew/core/services/agent/taskTodoRegistry.js';
+import * as path from 'path';
+
+export type InitAgentOverrides = Partial<
+  Pick<AgentConfig, 'coworkProjectId' | 'appendSystemPrompt' | 'connectedDirs'>
+>;
+
+export interface DesktopSessionState {
+  boot: BootstrappedAgent | null;
+  config: AgentConfig | null;
+  store: SessionStore | null;
+  lastSessions: Partial<Record<AgentMode, string>>;
+}
+
+interface SessionDependencies {
+  readState(): DesktopAgentState;
+  pushState(): void;
+  isProcessing(): boolean;
+  isReloadingSettings(): boolean;
+  setIdle(): void;
+  interruptAgent(): void;
+  resetInteractions(projectRoot: string): void;
+  resetScheduleView(): void;
+  startSchedules(): void;
+  stopSchedules(): void;
+  selectCoworkProject(id: string): Promise<DesktopAgentState>;
+}
+
+export function createDesktopSession(deps: SessionDependencies) {
+  const { readState, pushState, isProcessing, isReloadingSettings, setIdle,
+    interruptAgent, resetInteractions, resetScheduleView, startSchedules, stopSchedules,
+    selectCoworkProject } = deps;
+  const state: DesktopSessionState = { boot: null, config: null, store: null, lastSessions: {} };
+  const sessionStoreRoot = getDesktopAppRoot;
+
+  function installSettingsCredentials(): void {
+    setFlexCrewSettingsResolver(key => desktopSettings.runtimeValue(key));
+    desktopSettings.installMcpCredentials();
+    setProviderCredentialResolver(provider => {
+      const id = provider === 'google_genai' ? 'google' : provider;
+      if (!providerCatalog.some(p => p.id === id)) throw new Error('Configure this provider in Settings before using it.');
+      const value = desktopSettings.resolve(id as ProviderId);
+      // Allows the workspace to open before setup. sendMessage blocks unconfigured turns.
+      return { ...value, configured: !!value.apiKey || id === 'ollama' || id === 'compatible', apiKey: value.apiKey || 'flexcrew-not-configured' };
+    });
+  }
+
+  function resolveWorkspaceRoot(mode: AgentMode): string {
+    if (mode === 'cowork') {
+      return getCoworkWorkspaceFolder() ?? getDesktopAppRoot();
+    }
+    if (mode === 'build') {
+      return getCodeWorkspaceFolder() ?? getDesktopAppRoot();
+    }
+    if (mode === 'design') {
+      return getDesignWorkspaceFolder() ?? getDesktopAppRoot();
+    }
+    return getDesktopAppRoot();
+  }
+
+  function rememberLastSession(mode: AgentMode, name: string): void {
+    if (mode === 'finance' && name.startsWith('finance-')) { state.lastSessions.finance = name; return; }
+    if (isCoworkSessionName(name)) {
+      state.lastSessions.cowork = name;
+      return;
+    }
+    if (mode === 'design' && isDesignSessionName(name)) {
+      state.lastSessions.design = name;
+      return;
+    }
+    if (mode === 'datahub' && isDatahubSessionName(name)) {
+      state.lastSessions.datahub = name;
+      return;
+    }
+    if (mode === 'chat' && isChatSessionName(name)) {
+      state.lastSessions.chat = name;
+      return;
+    }
+    if (mode === 'build' && isCodeSessionName(name)) {
+      state.lastSessions.build = name;
+    }
+  }
+
+  function resolveCoworkRoot(): string {
+    return getCoworkWorkspaceFolder() ?? getDesktopAppRoot();
+  }
+
+  async function shutdownBoot(): Promise<void> {
+    if (state.config?.sessionName) clearFinanceWorkspace(state.config.sessionName);
+    dataHubBrowser.hide();
+    stopSchedules();
+    if (state.boot) {
+      await state.boot.mcpHost.shutdown();
+      state.boot = null;
+    }
+  }
+
+  async function initAgent(
+    projectRoot?: string,
+    sessionName?: string,
+    agentMode?: AgentMode,
+    overrides?: InitAgentOverrides
+  ): Promise<DesktopAgentState> {
+    if (isReloadingSettings()) throw new Error('Wait for the settings update to finish.');
+    await shutdownBoot();
+
+    setVmBridge(createVmBridge());
+
+    setDesktopBridge({
+      openUrl: async (url) => {
+        await shell.openExternal(url);
+        return true;
+      },
+      copyToClipboard: async (text) => {
+        clipboard.writeText(text);
+        return true;
+      },
+      notify: async (title, body) => {
+        if (!Notification.isSupported()) return false;
+        new Notification({ title, body }).show();
+        return true;
+      },
+    });
+
+    const mode = agentMode ?? state.config?.agentMode ?? desktopSettings.store.read().preferences.defaultMode;
+    const workspaceRoot = projectRoot
+      ? path.resolve(projectRoot)
+      : resolveWorkspaceRoot(mode);
+
+    installSettingsCredentials();
+    state.config = desktopSettings.agentConfig(workspaceRoot);
+    state.config.sessionStoreRoot = sessionStoreRoot();
+    if (sessionName) state.config.sessionName = sessionName;
+    if (!state.config.sessionName) state.config.sessionName = defaultSessionName(mode);
+    state.config.agentMode = mode;
+    state.config.role = inferRoleFromMode(state.config.agentMode ?? 'build');
+    if (state.config.agentMode === 'cowork' && !state.config.permissionMode) {
+      state.config.permissionMode = getCoworkPermissionMode();
+    }
+
+    if (overrides) {
+      if (overrides.coworkProjectId !== undefined) state.config.coworkProjectId = overrides.coworkProjectId;
+      if (overrides.appendSystemPrompt !== undefined) {
+        state.config.appendSystemPrompt = overrides.appendSystemPrompt;
+      }
+      if (overrides.connectedDirs !== undefined) state.config.connectedDirs = overrides.connectedDirs;
+    }
+
+    if (state.config.sessionName) {
+      rememberLastSession(state.config.agentMode ?? 'build', state.config.sessionName);
+    }
+
+    DesignCanvasStore.setContext(sessionStoreRoot(), state.config.sessionName || 'default');
+
+    resetInteractions(state.config.projectRoot);
+    state.store = new SessionStore(sessionStoreRoot());
+
+    ensureDesktopGlobalDataMigrated();
+    state.boot = await bootstrapAgent(state.config);
+    startSchedules();
+    setIdle();
+    pushState();
+    return readState();
+  }
+
+  function listSessions(): SessionMeta[] {
+    if (!state.store) {
+      state.store = new SessionStore(sessionStoreRoot());
+    }
+    return state.store.list();
+  }
+
+  async function switchSession(name: string): Promise<DesktopAgentState> {
+    const projectId = projectIdFromCoworkSession(name);
+    if (projectId && listGlobalCoworkProjects().some((p) => p.id === projectId)) {
+      return selectCoworkProject(projectId);
+    }
+    const mode = sessionModeForName(name);
+    const workspace = resolveWorkspaceRoot(mode);
+    const fresh = desktopSettings.agentConfig(workspace);
+    return initAgent(workspace, name, mode, {
+      coworkProjectId: undefined,
+      appendSystemPrompt: fresh.appendSystemPrompt,
+      connectedDirs: [],
+    });
+  }
+
+  async function createSession(modeOverride?: AgentMode, name?: string): Promise<DesktopAgentState> {
+    if (!state.config || !state.boot) throw new Error('Agent not initialized');
+
+    if (isProcessing()) {
+      interruptAgent();
+    }
+
+    resetScheduleView();
+    clearSessionTodos();
+
+    const mode = modeOverride ?? state.config.agentMode ?? 'cowork';
+
+    if (mode === 'cowork') {
+      clearCoworkWorkspace();
+    } else if (mode === 'build') {
+      clearCodeWorkspace();
+    }
+
+    const session = name ?? freshSessionName(mode);
+    const workspace = resolveWorkspaceRoot(mode);
+    const fresh = desktopSettings.agentConfig(workspace);
+
+    return initAgent(workspace, session, mode, {
+      coworkProjectId: undefined,
+      appendSystemPrompt: fresh.appendSystemPrompt ?? '',
+      connectedDirs: [],
+    });
+  }
+
+  async function setAgentMode(mode: AgentMode): Promise<DesktopAgentState> {
+    if (mode === 'finance') {
+      if (isProcessing()) throw new Error('Stop the current agent turn before opening Finance.');
+      const latest = getFinanceStore().list()[0];
+      return initAgent(getDesktopAppRoot(), state.lastSessions.finance ?? (latest ? `finance-${latest.id}` : defaultSessionName('finance')), 'finance', { coworkProjectId: undefined, appendSystemPrompt: '', connectedDirs: [] });
+    }
+    if (mode === 'cowork') {
+      const coworkRoot = resolveCoworkRoot();
+      const lastProject = state.config?.coworkProjectId ?? getGlobalLastCoworkProjectId();
+      if (lastProject && listGlobalCoworkProjects().some((p) => p.id === lastProject)) {
+        return selectCoworkProject(lastProject);
+      }
+
+      const session =
+        state.lastSessions.cowork && isCoworkSessionName(state.lastSessions.cowork)
+          ? state.lastSessions.cowork
+          : state.config?.sessionName && isCoworkSessionName(state.config.sessionName)
+            ? state.config.sessionName
+            : defaultSessionName('cowork');
+
+      return initAgent(coworkRoot, session, 'cowork', {
+        coworkProjectId: undefined,
+        connectedDirs: getCoworkConnectedDirs(),
+      });
+    }
+
+    if (mode === 'chat') {
+      const session =
+        state.lastSessions.chat && isChatSessionName(state.lastSessions.chat)
+          ? state.lastSessions.chat
+          : state.config?.sessionName && isChatSessionName(state.config.sessionName)
+            ? state.config.sessionName
+            : defaultSessionName('chat');
+
+      return initAgent(getDesktopAppRoot(), session, 'chat', {
+        coworkProjectId: undefined,
+        appendSystemPrompt: desktopSettings.agentConfig(getDesktopAppRoot()).appendSystemPrompt,
+        connectedDirs: [],
+      });
+    }
+
+    if (mode === 'design') {
+      const workspace = resolveWorkspaceRoot('design');
+      const session =
+        state.lastSessions.design && isDesignSessionName(state.lastSessions.design)
+          ? state.lastSessions.design
+          : state.config?.sessionName && isDesignSessionName(state.config.sessionName)
+            ? state.config.sessionName
+            : defaultSessionName('design');
+
+      return initAgent(workspace, session, 'design', {
+        coworkProjectId: undefined,
+        appendSystemPrompt: desktopSettings.agentConfig(workspace).appendSystemPrompt,
+        connectedDirs: [],
+      });
+    }
+
+    if (mode === 'datahub') {
+      const workspace = resolveWorkspaceRoot('build');
+      const session =
+        state.lastSessions.datahub && isDatahubSessionName(state.lastSessions.datahub)
+          ? state.lastSessions.datahub
+          : state.config?.sessionName && isDatahubSessionName(state.config.sessionName)
+            ? state.config.sessionName
+            : defaultSessionName('datahub');
+
+      return initAgent(workspace, session, 'datahub', {
+        coworkProjectId: undefined,
+        appendSystemPrompt: desktopSettings.agentConfig(workspace).appendSystemPrompt,
+        connectedDirs: [],
+      });
+    }
+
+    const workspace = resolveWorkspaceRoot('build');
+    const session =
+      state.lastSessions.build && isCodeSessionName(state.lastSessions.build)
+        ? state.lastSessions.build
+        : state.config?.sessionName && isCodeSessionName(state.config.sessionName)
+          ? state.config.sessionName
+          : defaultSessionName('build');
+
+    return initAgent(workspace, session, 'build', {
+      coworkProjectId: undefined,
+      appendSystemPrompt: desktopSettings.agentConfig(workspace).appendSystemPrompt,
+      connectedDirs: [],
+    });
+  }
+
+  return Object.assign(state, { initAgent, listSessions, switchSession, createSession, setAgentMode, resolveWorkspaceRoot });
+}

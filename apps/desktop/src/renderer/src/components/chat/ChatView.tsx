@@ -1,29 +1,21 @@
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { ChatTranscript } from './ChatTranscript.js';
+import { PermissionModeMenu } from './PermissionModeMenu.js';
+import { workspaceFolderLabel } from './workspaceFolderLabel.js';
+import { useState,useEffect,useRef } from 'react';
 import { ModelPicker } from '../settings/ModelPicker.js';
 import {
-  Briefcase,
-  Hammer,
-  Loader2,
-  Plus,
-  Folder,
-  Hand,
-  Flame,
-  Sun,
-  ChevronDown,
-  Check,
-  Database,
+Briefcase,
+Hammer,Plus,
+Folder,Sun,
+ChevronDown,Database
 } from 'lucide-react';
 import type { AgentMode } from '@flexcrew/core/types/agent.js';
-import type { ChatMessage, MessageAttachment } from '../../../../shared/types.js';
+import type { ChatMessage,MessageAttachment } from '../../../../shared/types.js';
 import { useChatInput } from '@flexcrew/client/hooks/useChatInput.js';
 import { useDesktopAttachments } from '../../hooks/useDesktopAttachments.js';
 import { AttachmentStrip } from './attachments/AttachmentStrip.js';
 import { AddAttachmentMenu } from './attachments/AddAttachmentMenu.js';
 import { VoiceInputButton } from './attachments/VoiceInputButton.js';
-import { MessageBubble } from './MessageBubble.js';
-import { ToolOutputBlock } from './ToolOutputBlock.js';
-import { groupToolMessages, isToolOutputItem } from '../../utils/groupToolMessages.js';
-import { FinanceProposalCard } from '../finance/FinanceProposalCard.js';
 import type { FinanceProposal } from '@flexcrew/core/types/finance.js';
 import { cn } from '@lablnet/ui';
 import { CoworkFolderList } from '../cowork/CoworkFolderList.js';
@@ -59,25 +51,6 @@ const FlexCrewLogo = () => (
   </svg>
 );
 
-function folderLabel(path: string | undefined, extraCount = 0): string {
-  if (!path) return 'Choose a folder';
-  const parts = path.split(/[/\\]/).filter(Boolean);
-  const name = parts[parts.length - 1] ?? path;
-  if (extraCount > 0) return `${name} +${extraCount}`;
-  return name;
-}
-
-function tryParseFinanceProposal(content: string): FinanceProposal | null {
-  if (!content || !content.includes('requiresApproval')) return null;
-  try {
-    const data = JSON.parse(content);
-    if (data?.requiresApproval && data?.proposal) {
-      return data.proposal as FinanceProposal;
-    }
-  } catch {}
-  return null;
-}
-
 export function ChatView({
   model,
   agentMode,
@@ -107,15 +80,6 @@ export function ChatView({
   const [showProjectMenu, setShowProjectMenu] = useState(false);
   const [showAskMenu, setShowAskMenu] = useState(false);
   const [askMode, setAskMode] = useState<'ask' | 'act'>('ask');
-  const [proposalStatuses, setProposalStatuses] = useState<Record<string, 'approved' | 'rejected'>>(() => {
-    try {
-      const stored = localStorage.getItem('flexcrew_finance_proposals');
-      return stored ? JSON.parse(stored) : {};
-    } catch {
-      return {};
-    }
-  });
-
   const attachmentAdapter = useDesktopAttachments(sessionName, {
     allowDirectory: activeTab === 'code',
   });
@@ -141,11 +105,6 @@ export function ChatView({
     onSend,
     processing,
   });
-
-  const displayItems = useMemo(
-    () => groupToolMessages(messages, { processing }),
-    [messages, processing],
-  );
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -246,7 +205,7 @@ export function ChatView({
                       className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.08] text-micro font-semibold text-subtle hover:text-white border border-white/[0.04] cursor-pointer transition"
                     >
                       <Folder className="h-3.5 w-3.5 text-subtle" />
-                      <span>{folderLabel(coworkWorkspaceFolder, coworkConnectedDirs.length)}</span>
+                      <span>{workspaceFolderLabel(coworkWorkspaceFolder, coworkConnectedDirs.length, 'Choose a folder')}</span>
                       <ChevronDown className="h-3.5 w-3.5 text-subtle" />
                     </button>
 
@@ -289,51 +248,7 @@ export function ChatView({
                     )}
                   </div>
 
-                  {/* Ask Permission Selector */}
-                  <div className="relative">
-                    <button
-                      onClick={() => setShowAskMenu(!showAskMenu)}
-                      className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.08] text-micro font-semibold text-subtle hover:text-white border border-white/[0.04] cursor-pointer transition"
-                    >
-                      <Hand className="h-3.5 w-3.5 text-subtle" />
-                      <span>{askMode === 'ask' ? 'Ask' : 'Act'}</span>
-                      <ChevronDown className="h-3.5 w-3.5 text-subtle" />
-                    </button>
-
-                    {/* Popover Ask Menu */}
-                    {showAskMenu && (
-                      <div className="absolute top-10 left-0 bg-surface-menu border border-white/[0.08] rounded-xl shadow-xl p-1.5 w-64 z-30 flex flex-col">
-                        <button
-                          onClick={() => { setAskMode('ask'); setShowAskMenu(false); }}
-                          className="flex items-start gap-2.5 text-left px-3 py-2.5 hover:bg-white/[0.04] rounded-lg transition bg-transparent border-0 cursor-pointer"
-                        >
-                          <Hand className="h-4 w-4 text-white shrink-0 mt-0.5" />
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center justify-between">
-                              <span className="text-xs font-semibold text-white">Ask before acting</span>
-                              {askMode === 'ask' && <Check className="h-3.5 w-3.5 text-blue-500" />}
-                            </div>
-                            <p className="text-2xs text-muted-foreground mt-0.5 m-0">Claude pauses so you can approve each action.</p>
-                          </div>
-                        </button>
-
-                        <button
-                          onClick={() => { setAskMode('act'); setShowAskMenu(false); }}
-                          className="flex items-start gap-2.5 text-left px-3 py-2.5 hover:bg-white/[0.04] rounded-lg transition bg-transparent border-0 cursor-pointer"
-                        >
-                          <Flame className="h-4 w-4 text-white shrink-0 mt-0.5" />
-                          <div className="flex-1 min-w-0">
-                            <div className="flex items-center justify-between">
-                              <span className="text-xs font-semibold text-white">Act without asking</span>
-                              {askMode === 'act' && <Check className="h-3.5 w-3.5 text-blue-500" />}
-                            </div>
-                            <p className="text-2xs text-muted-foreground mt-0.5 m-0">Claude works without pausing for approval.</p>
-                          </div>
-                        </button>
-                      </div>
-                    )}
-                  </div>
-
+                  <PermissionModeMenu askMode={askMode} setAskMode={setAskMode} showAskMenu={showAskMenu} setShowAskMenu={setShowAskMenu} below />
                 </div>
               </div>
 
@@ -450,79 +365,11 @@ export function ChatView({
           )}
         </div>
       ) : (
-        /* Message History Render */
-        <div className="flex-1 flex flex-col">
-          <div className="mx-auto w-full max-w-3xl flex-1 px-4">
-            {displayItems.map((item) => {
-              if (isToolOutputItem(item)) {
-                const proposal = tryParseFinanceProposal(item.content);
-                if (proposal) {
-                  return (
-                    <FinanceProposalCard
-                      key={item.id}
-                      proposal={proposal}
-                      currency={financeCurrency}
-                      disabled={processing}
-                      statusOverride={proposalStatuses[proposal.id]}
-                      onApprove={(p) => {
-                        setProposalStatuses((prev) => {
-                          const next = { ...prev, [p.id]: 'approved' as const };
-                          try { localStorage.setItem('flexcrew_finance_proposals', JSON.stringify(next)); } catch {}
-                          return next;
-                        });
-                        onApplyFinanceProposal?.(p);
-                      }}
-                      onReject={(p) => {
-                        setProposalStatuses((prev) => {
-                          const next = { ...prev, [p.id]: 'rejected' as const };
-                          try { localStorage.setItem('flexcrew_finance_proposals', JSON.stringify(next)); } catch {}
-                          return next;
-                        });
-                      }}
-                    />
-                  );
-                }
-                return (
-                  <ToolOutputBlock
-                    key={item.id}
-                    label={item.label}
-                    content={item.content}
-                    pending={item.pending}
-                    attachments={item.attachments}
-                  />
-                );
-              }
-              return <MessageBubble key={item.id} message={item} />;
-            })}
-
-            {streamText && (
-              <MessageBubble
-                streaming
-                message={{
-                  id: 'streaming',
-                  model,
-                  role: 'assistant',
-                  content: streamText,
-                  kind: 'markdown',
-                  timestamp: new Date().toISOString(),
-                }}
-              />
-            )}
-
-            {processing && !streamText && (
-              <div className="flex items-center gap-2 px-2 py-3 text-xs text-subtle">
-                <Loader2 className="h-3.5 w-3.5 animate-spin text-brand-light" />
-                <span>{status || 'Working...'}</span>
-              </div>
-            )}
-
-            {error && (
-              <div className="my-3 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300 text-left">
-                {error}
-              </div>
-            )}
-          </div>
-        </div>
+        <ChatTranscript
+          model={model} messages={messages} streamText={streamText} processing={processing}
+          status={status} error={error} onApplyFinanceProposal={onApplyFinanceProposal}
+          financeCurrency={financeCurrency}
+        />
       )}
 
       <div ref={bottomRef} />

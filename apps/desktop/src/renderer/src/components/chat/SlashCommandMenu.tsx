@@ -1,45 +1,29 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { Terminal } from 'lucide-react';
 import { cn } from '@lablnet/ui';
 import type { SlashCommandInfo } from '../../../../shared/types.js';
 
 interface SlashCommandMenuProps {
   commands: SlashCommandInfo[];
-  query: string;
   selectedIndex: number;
   onSelect: (command: SlashCommandInfo) => void;
   onHover: (index: number) => void;
 }
 
-function matchesCommand(cmd: SlashCommandInfo, query: string): boolean {
-  if (!query) return true;
-  const q = query.toLowerCase();
-  if (cmd.name.startsWith(q)) return true;
-  if (cmd.aliases.some((a) => a.startsWith(q))) return true;
-  if (cmd.help.toLowerCase().includes(q)) return true;
-  return false;
-}
-
 export function SlashCommandMenu({
   commands,
-  query,
   selectedIndex,
   onSelect,
   onHover,
 }: SlashCommandMenuProps) {
   const listRef = useRef<HTMLDivElement>(null);
 
-  const filtered = useMemo(
-    () => commands.filter((cmd) => matchesCommand(cmd, query)),
-    [commands, query]
-  );
-
   useEffect(() => {
     const el = listRef.current?.querySelector('[data-selected="true"]');
     el?.scrollIntoView({ block: 'nearest' });
-  }, [selectedIndex, filtered.length]);
+  }, [selectedIndex, commands.length]);
 
-  if (filtered.length === 0) {
+  if (commands.length === 0) {
     return (
       <div className="slash-command-menu absolute bottom-full left-0 right-0 z-20 mb-2 overflow-hidden rounded-xl border border-white/10 bg-surface-elevated shadow-xl ring-1 ring-white/5">
         <p className="px-4 py-3 text-xs text-subtle">No matching commands</p>
@@ -58,7 +42,7 @@ export function SlashCommandMenu({
         </p>
       </div>
       <ul className="py-1">
-        {filtered.map((cmd, index) => {
+        {commands.map((cmd, index) => {
           const selected = index === selectedIndex;
           const usage = cmd.usage ? ` ${cmd.usage}` : '';
           return (

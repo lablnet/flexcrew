@@ -7,6 +7,7 @@ import { ChatGoogleGenerativeAI } from '@langchain/google-genai';
 import { ChatOllama } from '@langchain/ollama';
 import type { AgentConfig } from '../types/core.js';
 import { wrapModelRequests } from './modelRequests.js';
+import { resolveModelIdentifier } from './modelIdentifier.js';
 
 /**
  * Create a chat model for the given configuration.
@@ -21,37 +22,8 @@ import { wrapModelRequests } from './modelRequests.js';
 export function createChatModel(config: AgentConfig, modelString?: string): BaseChatModel {
   const modelName = modelString || config.model;
   
-  // Parse provider prefix, e.g. "openai:gpt-4o"
-  let provider = '';
-  let name = modelName;
-
-  // If model name contains ':', then parse the provider and model name
-  if (modelName.includes(':')) {
-    const splitIndex = modelName.indexOf(':');
-    provider = modelName.substring(0, splitIndex).toLowerCase();
-    name = modelName.substring(splitIndex + 1);
-  } else {
-    // Infer provider
-    const lower = modelName.toLowerCase();
-    const hasOpenAIBase = !!(process.env.OPENAI_BASE_URL || getFlexCrewEnv('OPENAI_BASE_URL'));
-
-    // Strong priority: if user configured a custom OpenAI-compatible base URL, use openai provider
-    if (hasOpenAIBase) {
-      provider = 'openai';
-    } else if (lower.includes('gpt') || lower.includes('o1')) {
-      provider = 'openai';
-    } else if (lower.includes('claude-') || lower.includes('sonnet') || lower.includes('haiku')) {
-      provider = 'anthropic';
-    } else if (lower.includes('gemini')) {
-      // Only 'gemini' (not loose 'gemma') maps to Google by default.
-      // For local Gemma models served via OpenAI compat, use prefix or set OPENAI_BASE_URL.
-      provider = 'google';
-    } else if (lower.includes('llama') || lower.includes('mistral') || lower.includes('phi')) {
-      provider = 'ollama';
-    } else {
-      provider = 'openai'; // fallback default
-    }
-  }
+  const preferOpenAI = !modelName.includes(':') && Boolean(process.env.OPENAI_BASE_URL || getFlexCrewEnv('OPENAI_BASE_URL'));
+  const { provider, name } = resolveModelIdentifier(modelName, preferOpenAI);
 
   // Common parameters for all models
   const commonParams = {

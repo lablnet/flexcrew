@@ -1,3 +1,6 @@
+import type { BaseChatModel } from '@langchain/core/language_models/chat_models';
+import type { BaseMessage } from '@langchain/core/messages';
+import type { RunnableConfig } from '@langchain/core/runnables';
 import { StructuredTool } from '@langchain/core/tools';
 import { ContextManager } from '../context/manager.js';
 import { HookManager } from '../agent/hooks.js';
@@ -11,14 +14,26 @@ import { Workspace } from '../workspace/Workspace.js';
 import { AgentConfig } from './core.js';
 import { AgentMode, AgentRole } from './agent.js';
 
+export interface AgentGraphResult {
+  messages?: BaseMessage[];
+  [key: string]: unknown;
+}
+
+/** Operations the agent uses from its compiled conversation graph. */
+export interface AgentGraph {
+  invoke(input: { messages: BaseMessage[] }, config?: RunnableConfig): Promise<AgentGraphResult>;
+  getState(config: RunnableConfig): Promise<{ values: { messages?: BaseMessage[] }; config?: RunnableConfig }>;
+  updateState(config: RunnableConfig, values: { messages: BaseMessage[] }): Promise<unknown>;
+}
+
 /** Shared agent internals passed to extracted modules. */
 export interface AgentRuntime {
   config: AgentConfig;
   workspace: Workspace;
-  llm: any;
+  llm: BaseChatModel;
   modelName: string;
   context: ContextManager;
-  graph: any;
+  graph: AgentGraph;
   sessionStore: SessionStore;
   editSnapshots: EditSnapshotStore;
   checkpointer: FileCheckpointSaver;
@@ -26,6 +41,8 @@ export interface AgentRuntime {
   budget: BudgetTracker;
   sessionName: string;
   lastAutoCompact?: string;
+  onToolStart?: (name: string, input: unknown) => void;
+  onToolEnd?: (name: string, output: unknown) => void;
   extraTools: StructuredTool[];
   mcpTools: StructuredTool[];
   pluginSkillPrompt: string;
@@ -34,6 +51,6 @@ export interface AgentRuntime {
   applyExtensions(manager: PluginManager): void;
   applyMcpTools(manager: McpManager): void;
   askSideQuestion(prompt: string): Promise<string>;
-  setGraph(graph: any): void;
+  setGraph(graph: AgentGraph): void;
   setSessionName(name: string): void;
 }

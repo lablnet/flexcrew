@@ -2,6 +2,7 @@ import { addSummarySheet, addDatasetSheet, addChangesSheet } from './excelWorkbo
 import { getRecordColumns } from './recordColumns.js';
 import * as fs from 'fs';
 import * as path from 'path';
+import { escapeCsvField, formatCsvRecords } from '../../utils/csv.js';
 import { DatasetDiffResult, ExportFormat } from '../../types/datahub.js';
 
 /**
@@ -53,17 +54,8 @@ export class DataHubExportService {
     }
 
     const headers = getRecordColumns(rows);
-    const lines = [
-      headers.map((header) => escapeDelimitedValue(header, delimiter)).join(delimiter),
-    ];
-    for (const row of rows) {
-      lines.push(
-        headers.map((header) => escapeDelimitedValue(row[header], delimiter)).join(delimiter)
-      );
-    }
-
-    fs.mkdirSync(path.dirname(outputPath), { recursive: true });
-    fs.writeFileSync(outputPath, lines.join('\n'), 'utf-8');
+    const content = formatCsvRecords(rows, delimiter, headers);
+    fs.writeFileSync(outputPath, content, 'utf-8');
     return outputPath;
   }
 
@@ -118,8 +110,5 @@ export async function exportDatasetToFile(
   return DataHubExportService.exportDataset(format, outPath, dataset.name, rows);
 }
 
-/** Escape delimiters, quotes, and either newline convention in headers and values. */
-export function escapeDelimitedValue(value: unknown, delimiter: string): string {
-  const text = value === null || value === undefined ? '' : String(value);
-  return text.includes(delimiter) || /["\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-}
+/** Re-export unified CSV field escaper for backward compatibility. */
+export const escapeDelimitedValue = (value: unknown, delimiter: string): string => escapeCsvField(value, delimiter);

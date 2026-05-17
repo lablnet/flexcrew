@@ -1,0 +1,123 @@
+import { useMemo, useRef, useState } from 'react';
+import { ArrowUp, ChartNoAxesCombined, ListChecks, MessageSquarePlus, Sparkles, Square, Wallet } from 'lucide-react';
+import type { ChatMessage } from '../../../../shared/types.js';
+import type { FinanceProposal } from '@flexcrew/core/types/finance.js';
+import { ChatView } from '../chat/ChatView.js';
+import { financeConversationMessages } from '../../lib/financePresentation.js';
+import { financeButton } from './styles.js';
+
+export interface AskFinanceProps {
+  workspaceId?: string;
+  workspaceName?: string;
+  revision?: number;
+  sessionName: string;
+  model?: string;
+  currency?: string;
+  agentReady: boolean;
+  dirty: boolean;
+  messages: ChatMessage[];
+  streamText: string;
+  processing: boolean;
+  error: string | null;
+  status: string;
+  onInterrupt: () => void;
+  onApplyProposal?: (proposal: FinanceProposal) => void;
+}
+
+interface FinanceConversationProps extends AskFinanceProps {
+  busy: boolean;
+  onExploreSample: () => void;
+  onImport: () => void;
+  onNewChat: () => Promise<void>;
+  onShowEvidence: () => void;
+}
+
+const suggestions = [
+  { title: 'Understand a change', text: 'Why did spending change in the latest month?', icon: ChartNoAxesCombined },
+  { title: 'Review my budget', text: 'Which categories exceed their budgets?', icon: ListChecks },
+  { title: 'Explore a decision', text: 'Compare my saved scenarios and explain their runway.', icon: Sparkles },
+];
+
+/** Full-height conversation with the same message/tool renderer as the other agent workspaces. */
+export function AskFinance(props: FinanceConversationProps) {
+  const [question, setQuestion] = useState('');
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
+  const composer = useRef<HTMLTextAreaElement>(null);
+  const working = pending || props.processing;
+  const hasSavedWorkspace = !!props.workspaceId && !!props.revision;
+  const canAsk = props.agentReady && hasSavedWorkspace && !props.dirty && !props.busy && !working;
+  const messages = useMemo(() => financeConversationMessages(props.messages), [props.messages]);
+  const empty = !messages.length && !props.streamText && !working;
+
+  const ask = async (text: string) => {
+    const submitted = text.trim();
+    if (!canAsk || !submitted) return;
+    setPending(true);
+    setError('');
+    setQuestion('');
+    try { await window.agentApi.askFinance(props.workspaceId!, props.revision!, submitted); }
+    catch (failure) { setError((failure as Error).message); setQuestion(submitted); }
+    finally { setPending(false); composer.current?.focus(); }
+  };
+
+  return (
+    <section aria-label="Finance conversation" className="flex flex-1 flex-col min-h-0 min-w-0 bg-background">
+      <div className="flex items-center justify-between gap-3 border-b border-white/[0.06] px-5 py-3 shrink-0">
+        <div className="min-w-0">
+          <h2 className="m-0 text-sm font-medium text-zinc-100 truncate">{props.workspaceName || 'Ask Finance'}</h2>
+          <p className="mt-1 mb-0 text-[11px] text-zinc-500 truncate">Finance agent{props.model ? ` · ${props.model}` : ''} · calculations with source evidence</p>
+        </div>
+        <button type="button" className="shrink-0 rounded-lg p-2 text-zinc-400 hover:bg-white/5 hover:text-indigo-300 disabled:opacity-40" aria-label="New Finance conversation" title="New conversation" disabled={!canAsk} onClick={() => void props.onNewChat().catch((failure) => setError((failure as Error).message))}><MessageSquarePlus size={17} /></button>
+      </div>
+
+      {empty ? (
+        <div className="flex-1 min-h-0 overflow-y-auto px-5 py-8 flex flex-col">
+          <div className="m-auto w-full max-w-xl py-6">
+            <div className="mx-auto mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-500/15 ring-1 ring-indigo-400/20"><Wallet size={26} className="text-indigo-300" /></div>
+            <p className="m-0 text-center text-[10px] uppercase tracking-widest font-medium text-indigo-300">Your Finance agent</p>
+            <h3 className="mt-3 mb-3 text-center text-2xl font-semibold text-white">Let’s make sense of your numbers</h3>
+            <p className="mx-auto max-w-md text-center text-sm leading-relaxed text-zinc-400">Ask what changed, check your budget, or explore your next business decision. I’ll show the calculations and the records behind the answer.</p>
+            <div className="mt-7 grid gap-2">
+              {suggestions.map(({ title, text, icon: Icon }) => (
+                <button type="button" key={title} aria-label={text} disabled={!canAsk} onClick={() => void ask(text)} className="flex items-center gap-3 rounded-xl border border-white/[0.07] bg-white/[0.02] p-3 text-left transition hover:border-indigo-400/30 hover:bg-indigo-500/5 disabled:opacity-50">
+                  <Icon size={18} className="shrink-0 text-indigo-400" />
+                  <span><span className="block text-xs font-medium text-zinc-200">{title}</span><span className="mt-1 block text-xs text-zinc-500">{text}</span></span>
+                </button>
+              ))}
+            </div>
+            {!props.workspaceName && <div className="mt-6 flex flex-wrap justify-center gap-2"><button type="button" className={financeButton} disabled={props.busy || working} onClick={props.onExploreSample}>Explore sample business</button><button type="button" className={financeButton} disabled={props.busy || working} onClick={props.onImport}>Import CSV / XLSX</button></div>}
+          </div>
+        </div>
+      ) : (
+        <ChatView
+          activeTab="chat"
+          agentMode="finance"
+          sessionName={props.sessionName}
+          messages={messages}
+          streamText={props.streamText}
+          processing={working}
+          status={props.status}
+          error={null}
+          onSend={(text) => void ask(text)}
+          onApplyFinanceProposal={props.onApplyProposal}
+          financeCurrency={props.currency}
+        />
+      )}
+
+      <div className="shrink-0 px-4 pb-4 pt-2 sm:px-6">
+        <div className="mx-auto max-w-3xl">
+          {(error || props.error) && <p role="alert" className="mb-3 rounded-lg border border-amber-400/20 bg-amber-400/5 p-3 text-xs text-amber-300">{error || props.error}</p>}
+          <form aria-label="Finance message composer" className="rounded-2xl border border-white/[0.08] bg-surface-elevated p-3.5 shadow-xl shadow-black/10 ring-1 ring-white/[0.03]" onSubmit={(event) => { event.preventDefault(); void ask(question); }}>
+            <label className="block"><span className="sr-only">Your question</span><textarea ref={composer} rows={2} maxLength={20000} value={question} disabled={!canAsk} onChange={(event) => setQuestion(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void ask(question); } }} placeholder={!props.workspaceName ? 'Import data to start your Finance conversation…' : props.dirty ? 'Save your workspace changes to continue…' : 'Ask about your cash, budgets, or next decision…'} className="w-full max-h-40 resize-y bg-transparent border-0 text-sm leading-relaxed text-white placeholder:text-zinc-500 focus:outline-none disabled:cursor-not-allowed" /></label>
+            <div className="mt-3 flex items-center justify-between gap-3">
+              <button type="button" onClick={props.onShowEvidence} className="text-[11px] text-zinc-400 hover:text-indigo-300">{props.dirty ? 'Unsaved workspace changes' : hasSavedWorkspace ? `Saved workspace · revision ${props.revision}` : 'Connect your financial data'}</button>
+              {working ? <button type="button" aria-label="Stop Finance response" onClick={props.onInterrupt} className="rounded-lg bg-indigo-500/20 p-2 text-indigo-200 hover:bg-indigo-500/30"><Square size={16} /></button> : <button type="submit" aria-label="Send Finance message" title="Send message" disabled={!canAsk || !question.trim()} className="rounded-lg bg-indigo-500 p-2 text-white hover:bg-indigo-400 disabled:bg-white/5 disabled:text-zinc-600"><ArrowUp size={17} /></button>}
+            </div>
+          </form>
+          <p className="mb-0 mt-2 text-center text-[10px] text-zinc-600">{props.dirty ? 'Save or discard your draft before asking. ' : ''}Review the evidence and assumptions. Cash movement is not accounting profit.</p>
+        </div>
+      </div>
+    </section>
+  );
+}

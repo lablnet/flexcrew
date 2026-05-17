@@ -12,6 +12,7 @@ import type { ActiveTab } from '../lib/navigation.js';
 import type { WorkspaceTab } from '../lib/workspacePicker.js';
 import { DesignPage } from './DesignPage.js';
 import { DataHubPage } from './DataHubPage.js';
+import { FinancePage } from './FinancePage.js';
 import { ProjectsPage } from './ProjectsPage.js';
 import { SchedulePage } from './SchedulePage.js';
 import { ScheduleDetailPage } from './ScheduleDetailPage.js';
@@ -139,6 +140,20 @@ export function MainContent(props: MainContentProps) {
 
   return (
     <div className="flex flex-1 min-w-0 min-h-0">
+      <div hidden={mainView !== 'finance'} className={mainView === 'finance' ? 'flex-1 min-w-0 min-h-0' : 'hidden'}>
+        <FinancePage
+          active={mainView === 'finance'}
+          agentReady={mainView === 'finance' && state.agentMode === 'finance'}
+          sessionName={state.sessionName}
+          model={state.model}
+          messages={displayMessages}
+          streamText={streamText}
+          processing={processing}
+          status={status}
+          error={error}
+          onInterrupt={onInterrupt}
+        />
+      </div>
       {mainView === 'projects' && (
         <main className="chat-main flex min-h-0 min-w-0 flex-1 flex-col">
           <ProjectsPage

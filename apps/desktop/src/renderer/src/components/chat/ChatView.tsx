@@ -23,6 +23,8 @@ import { VoiceInputButton } from './attachments/VoiceInputButton.js';
 import { MessageBubble } from './MessageBubble.js';
 import { ToolOutputBlock } from './ToolOutputBlock.js';
 import { groupToolMessages, isToolOutputItem } from '../../utils/groupToolMessages.js';
+import { FinanceProposalCard } from '../finance/FinanceProposalCard.js';
+import type { FinanceProposal } from '@flexcrew/core/types/finance.js';
 import { cn } from '@lablnet/ui';
 import { CoworkFolderList } from '../cowork/CoworkFolderList.js';
 
@@ -44,6 +46,8 @@ interface ChatViewProps {
   onRemoveCoworkFolder?: (path: string) => void;
   onSetCoworkPrimaryFolder?: (path: string) => void;
   onCreateCoworkProject?: () => void;
+  onApplyFinanceProposal?: (proposal: FinanceProposal) => void;
+  financeCurrency?: string;
 }
 
 const FlexCrewLogo = () => (
@@ -60,6 +64,17 @@ function folderLabel(path: string | undefined, extraCount = 0): string {
   const name = parts[parts.length - 1] ?? path;
   if (extraCount > 0) return `${name} +${extraCount}`;
   return name;
+}
+
+function tryParseFinanceProposal(content: string): FinanceProposal | null {
+  if (!content || !content.includes('requiresApproval')) return null;
+  try {
+    const data = JSON.parse(content);
+    if (data?.requiresApproval && data?.proposal) {
+      return data.proposal as FinanceProposal;
+    }
+  } catch {}
+  return null;
 }
 
 export function ChatView({
@@ -79,6 +94,8 @@ export function ChatView({
   onRemoveCoworkFolder,
   onSetCoworkPrimaryFolder,
   onCreateCoworkProject,
+  onApplyFinanceProposal,
+  financeCurrency,
 }: ChatViewProps) {
   const bottomRef = useRef<HTMLDivElement>(null);
 
@@ -88,6 +105,14 @@ export function ChatView({
   const [showProjectMenu, setShowProjectMenu] = useState(false);
   const [showAskMenu, setShowAskMenu] = useState(false);
   const [askMode, setAskMode] = useState<'ask' | 'act'>('ask');
+  const [proposalStatuses, setProposalStatuses] = useState<Record<string, 'approved' | 'rejected'>>(() => {
+    try {
+      const stored = localStorage.getItem('flexcrew_finance_proposals');
+      return stored ? JSON.parse(stored) : {};
+    } catch {
+      return {};
+    }
+  });
 
   const attachmentAdapter = useDesktopAttachments(sessionName, {
     allowDirectory: activeTab === 'code',
@@ -437,19 +462,47 @@ export function ChatView({
         /* Message History Render */
         <div className="flex-1 flex flex-col">
           <div className="mx-auto w-full max-w-3xl flex-1 px-4">
-            {displayItems.map((item) =>
-              isToolOutputItem(item) ? (
-                <ToolOutputBlock
-                  key={item.id}
-                  label={item.label}
-                  content={item.content}
-                  pending={item.pending}
-                  attachments={item.attachments}
-                />
-              ) : (
-                <MessageBubble key={item.id} message={item} />
-              )
-            )}
+            {displayItems.map((item) => {
+              if (isToolOutputItem(item)) {
+                const proposal = tryParseFinanceProposal(item.content);
+                if (proposal) {
+                  return (
+                    <FinanceProposalCard
+                      key={item.id}
+                      proposal={proposal}
+                      currency={financeCurrency}
+                      disabled={processing}
+                      statusOverride={proposalStatuses[proposal.id]}
+                      onApprove={(p) => {
+                        setProposalStatuses((prev) => {
+                          const next = { ...prev, [p.id]: 'approved' as const };
+                          try { localStorage.setItem('flexcrew_finance_proposals', JSON.stringify(next)); } catch {}
+                          return next;
+                        });
+                        onApplyFinanceProposal?.(p);
+                      }}
+                      onReject={(p) => {
+                        setProposalStatuses((prev) => {
+                          const next = { ...prev, [p.id]: 'rejected' as const };
+                          try { localStorage.setItem('flexcrew_finance_proposals', JSON.stringify(next)); } catch {}
+                          return next;
+                        });
+                      }}
+                    />
+                  );
+                }
+                return (
+                  <ToolOutputBlock
+                    key={item.id}
+                    label={item.label}
+                    content={item.content}
+                    pending={item.pending}
+                    attachments={item.attachments}
+                  />
+                );
+              }
+              return <MessageBubble key={item.id} message={item} />;
+            })}
 
             {streamText && (
               <MessageBubble

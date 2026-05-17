@@ -10,6 +10,7 @@ import {
   getCoworkRolePrompt,
   getDesignRolePrompt,
   getDatahubRolePrompt,
+  getFinanceRolePrompt,
   getResearchRolePrompt,
   getReviewRolePrompt,
   getTestRunnerRolePrompt,
@@ -138,6 +139,12 @@ export const ROLE_POLICIES: Record<AgentRole, RolePolicy> = {
     allowedTools: TEST_RUNNER_ALLOWED,
     maxToolCalls: 15,
   },
+  finance: {
+    role: 'finance',
+    appendSystemPrompt: getFinanceRolePrompt(),
+    allowedTools: ['finance_analyze', 'finance_propose_edit', 'ask_multiple_choice'],
+    maxToolCalls: 25,
+  },
   datahub: {
     role: 'datahub',
     appendSystemPrompt: getDatahubRolePrompt(),
@@ -166,6 +173,7 @@ export function inferRoleFromMode(mode: AgentMode): AgentRole {
   if (mode === 'chat') return 'chat';
   if (mode === 'design') return 'design';
   if (mode === 'datahub') return 'datahub';
+  if (mode === 'finance') return 'finance';
   return 'coding';
 }
 

@@ -68,8 +68,6 @@ export function persistUserTurn(
   userInput: string,
   attachments?: MessageAttachment[]
 ): void {
-  if (!agent.config.persistHistory) return;
-
   const content = buildUserMessageContent(userInput, attachments);
   const userMessage = attachments?.length
     ? new HumanMessage({ content: content as any, additional_kwargs: { attachments } })

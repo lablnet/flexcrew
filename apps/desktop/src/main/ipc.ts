@@ -1,4 +1,5 @@
 import { registerFinanceHandlers } from './ipc/financeHandlers.js';
+import { registerSettingsHandlers } from './ipc/settingsHandlers.js';
 import { getDataHubScheduleRunner } from './datahub/scheduleRunner.js';
 import { registerDataHubScheduleHandlers } from './ipc/datahubScheduleHandlers.js';
 import { ipcMain, type IpcMainInvokeEvent } from 'electron';
@@ -73,6 +74,7 @@ export function registerIpcHandlers(): void {
   registerDataHubHandlers(handle,getCurrentState,undefined,()=>getDataHubScheduleRunner().refresh());
   registerDataHubScheduleHandlers(handle,getCurrentState);
   registerFinanceHandlers(handle, () => !!getCurrentState()?.processing);
+  registerSettingsHandlers(handle);
   handle('finance:select', (_event, id: string) => selectFinanceWorkspace(id));
   handle('finance:ask', (_event, id: string, revision: number, question: string) => askFinance(id, revision, question));
   handle('agent:init', async (_e, projectRoot?: string) => {

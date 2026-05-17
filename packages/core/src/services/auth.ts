@@ -1,4 +1,5 @@
 import { getFlexCrewEnv } from '../config/env.js';
+import { resolveProviderCredentials } from '../llm/credentials.js';
 import { AuthStatus } from '../types/auth.js';
 
 export type { AuthStatus } from '../types/auth.js';
@@ -26,24 +27,26 @@ export function parseProvider(model: string): string {
 
 export function getAuthStatus(model: string): AuthStatus {
   const provider = parseProvider(model);
+  const credentials = resolveProviderCredentials(provider);
   const keysToCheck = PROVIDER_KEYS[provider] || ['OPENAI_API_KEY'];
   const keys: Record<string, boolean> = {};
 
   for (const k of keysToCheck) {
-    keys[k] = Boolean(process.env[k]?.trim());
+    keys[k] = credentials ? credentials.configured ?? !!credentials.apiKey : Boolean(process.env[k]?.trim());
   }
 
   return { model, provider, keys };
 }
 
 export function formatAuthStatus(status: AuthStatus): string {
+  const credentials = resolveProviderCredentials(status.provider);
   const lines = [
     `[bold]Auth Status[/bold]`,
     `Model: ${status.model}`,
     `Provider: ${status.provider}`,
   ];
 
-  const openAIBase = process.env.OPENAI_BASE_URL || getFlexCrewEnv('OPENAI_BASE_URL');
+  const openAIBase = credentials ? credentials.baseURL : process.env.OPENAI_BASE_URL || getFlexCrewEnv('OPENAI_BASE_URL');
 
   if (Object.keys(status.keys).length === 0) {
     lines.push('API key: not required (local provider)');
@@ -51,11 +54,13 @@ export function formatAuthStatus(status: AuthStatus): string {
     for (const [key, present] of Object.entries(status.keys)) {
       lines.push(`${key}: ${present ? '[green]set[/green]' : '[red]missing[/red]'}`);
     }
-    if (openAIBase && status.provider === 'openai') {
+    if (!credentials && openAIBase && status.provider === 'openai') {
       lines.push(`[dim]Using custom base URL: ${openAIBase} (OPENAI_API_KEY or FLEXCREW_OPENAI_API_KEY can be any dummy value)[/dim]`);
     }
   }
 
-  lines.push('\n[dim]Configure keys in .env at your project root.[/dim]');
+  lines.push(credentials
+    ? '\n[dim]Manage providers and credentials in Settings → Models & providers.[/dim]'
+    : '\n[dim]Configure keys in .env at your project root.[/dim]');
   return lines.join('\n');
 }

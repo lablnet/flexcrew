@@ -1,10 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { getFlexCrewEnv } from '@flexcrew/core/config/env.js';
+import { desktopSettings } from '../settings/settingsService.js';
 import { DataHubOperationError } from '@flexcrew/core/services/datahub/operationErrors.js';
 
 /** Read a bounded duration; reject invalid configuration instead of accidentally disabling timeouts. */
 export function browserDuration(key: string, fallback: number): number {
-  const value = getFlexCrewEnv(key);
+  const value = desktopSettings.runtimeValue(key);
   if (value === undefined || value === '') return fallback;
   const milliseconds = Number(value);
   if (!Number.isInteger(milliseconds) || milliseconds < 100 || milliseconds > 3_600_000)

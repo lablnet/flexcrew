@@ -26,17 +26,27 @@ function decodeBinary(data: string): Uint8Array {
  * LangGraph checkpointer with on-disk persistence under ~/.flexcrew/projects/<slug>/langgraph/.
  */
 export class FileCheckpointSaver extends MemorySaver {
-  private stateFile: string;
+  private stateFile?: string;
 
-  constructor(projectRoot: string) {
+  constructor(private readonly projectRoot: string, persistToDisk = true) {
     super();
-    const dir = getLanggraphDir(projectRoot);
-    this.stateFile = path.join(dir, 'checkpoints.json');
-    this.hydrate();
+    this.setPersistence(persistToDisk);
+    if (persistToDisk) this.hydrate();
+  }
+
+  /** Keep checkpoints in memory when history is off, including after changing the setting. */
+  setPersistence(enabled: boolean): void {
+    this.preparePersistence(enabled)();
+  }
+
+  /** Resolve the checkpoint path before committing a settings change. */
+  preparePersistence(enabled: boolean): () => void {
+    const stateFile = enabled ? path.join(getLanggraphDir(this.projectRoot), 'checkpoints.json') : undefined;
+    return () => { this.stateFile = stateFile; };
   }
 
   private hydrate(): void {
-    if (!fs.existsSync(this.stateFile)) return;
+    if (!this.stateFile || !fs.existsSync(this.stateFile)) return;
     try {
       const raw = fs.readFileSync(this.stateFile, { encoding: 'utf-8' });
       const parsed = JSON.parse(raw) as PersistedState;
@@ -69,6 +79,7 @@ export class FileCheckpointSaver extends MemorySaver {
   }
 
   private persist(): void {
+    if (!this.stateFile) return;
     const storage: PersistedState['storage'] = {};
     for (const [threadId, nsMap] of Object.entries(this.storage)) {
       storage[threadId] = {};

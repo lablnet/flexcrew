@@ -1,0 +1,146 @@
+import type { ModelDiscovery, ModelOption, ProviderId } from '@flexcrew/core/services/settings/types.js';
+import { providerCatalog } from '@flexcrew/core/services/settings/types.js';
+import * as http from 'node:http';
+import * as https from 'node:https';
+
+export function validateEndpoint(id: ProviderId, value: string): string {
+  const url = new URL(value);
+  const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+  if (url.username || url.password || url.search || url.hash ||
+      (url.protocol !== 'https:' && !(url.protocol === 'http:' && local))) {
+    throw new Error('Use HTTPS, or HTTP for a local server. Do not put credentials in the URL.');
+  }
+  if (id !== 'compatible' && id !== 'ollama' &&
+      url.href.replace(/\/$/, '') !== providerCatalog.find(p => p.id === id)?.endpoint) {
+    throw new Error('Use the provider’s official endpoint, or choose OpenAI-compatible for a custom server.');
+  }
+  return url.href.replace(/\/$/, '');
+}
+
+interface ModelPage {
+  data?: Array<{ id: string; display_name?: string; context_length?: number; max_input_tokens?: number }>;
+  models?: Array<{ name: string; displayName?: string; supportedGenerationMethods?: string[]; inputTokenLimit?: number }>;
+  has_more?: boolean; last_id?: string; nextPageToken?: string;
+}
+
+/** Map structured API diagnostics to safe guidance; never echo response messages or credentials. */
+export async function modelDiscoveryError(response: Response, id: ProviderId): Promise<Error> {
+  let reason = '';
+  try {
+    const body = await response.json() as { error?: { status?: string; details?: Array<{ reason?: string }> } };
+    const explanations: Record<string, string> = {
+      API_KEY_INVALID: 'The API key is invalid. Replace it with a Gemini Developer API key from Google AI Studio.',
+      API_KEY_EXPIRED: 'The API key has expired. Create a replacement key in Google AI Studio.',
+      API_KEY_SERVICE_BLOCKED: 'This key’s API restrictions block the Generative Language API. Update its allowed APIs in Google Cloud.',
+      API_KEY_HTTP_REFERRER_BLOCKED: 'This key only permits specific websites. Use a key whose restrictions allow a desktop application.',
+      API_KEY_IP_ADDRESS_BLOCKED: 'This key does not allow this computer’s public IP address. Check its IP restrictions.',
+      SERVICE_DISABLED: 'Enable the Generative Language API in the Google Cloud project that owns this key.',
+      BILLING_DISABLED: 'Google requires billing to be enabled for this project.',
+      CONSUMER_INVALID: 'Google rejected the project associated with this API key. Check the project in Google AI Studio.',
+    };
+    for (const detail of body.error?.details ?? []) {
+      if (detail.reason && explanations[detail.reason]) { reason = `${explanations[detail.reason]} (${detail.reason})`; break; }
+    }
+    if (!reason && body.error?.status === 'FAILED_PRECONDITION') reason = 'Google reports that a project prerequisite is not met. Check API availability for your region and whether this project requires billing. (FAILED_PRECONDITION)';
+  } catch { /* Malformed error responses still get a bounded, redacted fallback. */ }
+  if (id === 'google') return new Error(`Gemini model discovery failed (HTTP ${response.status}). ${reason || (response.status === 400
+    ? 'Google rejected the request. Check that you entered a Gemini Developer API key from Google AI Studio, without quotes or a Bearer prefix, and that its restrictions permit this app.'
+    : response.status === 429 ? 'The project’s request quota is exhausted. Check Google AI Studio usage and retry later.'
+    : 'Check the key’s project, API access and application restrictions in Google AI Studio.')}`);
+  return new Error(response.status === 401 || response.status === 403
+    ? 'The provider rejected these credentials or account permissions.'
+    : `Model discovery failed (HTTP ${response.status}). Check provider configuration and account access.`);
+}
+
+/** Direct host HTTP bypasses proxy settings and bounds the entire response time. */
+function readOllamaJson(endpoint: string, path: string, timeoutMs: number): Promise<unknown> {
+  return new Promise((resolve, reject) => {
+    const url = new URL(`${validateEndpoint('ollama', endpoint).replace(/\/(?:api(?:\/tags)?|v1)$/, '')}${path}`);
+    const request = (url.protocol === 'https:' ? https : http).get(url, { agent: false }, response => {
+      if (response.statusCode !== 200) { response.resume(); reject(new Error(`Ollama returned HTTP ${response.statusCode}.`)); return; }
+      let body = '';
+      response.setEncoding('utf8');
+      response.on('data', chunk => { body += chunk; if (body.length > 16 * 1024 * 1024) request.destroy(new Error('Ollama model list is too large.')); });
+      response.on('error', reject);
+      response.on('end', () => {
+        try {
+          resolve(JSON.parse(body));
+        } catch { reject(new Error('The endpoint responded, but it is not an Ollama model API.')); }
+      });
+    });
+    const timer = setTimeout(() => request.destroy(new Error('Ollama connection timed out.')), timeoutMs);
+    request.once('close', () => clearTimeout(timer));
+    request.on('error', error => reject(new Error(error.message.includes('timed out') ? 'Ollama connection timed out.' : 'Ollama server is not reachable at this address.')));
+  });
+}
+
+/** Only running-model context lengths describe Ollama's allocated window, not its theoretical maximum. */
+export async function readOllamaModels(endpoint: string, timeoutMs = 2500): Promise<ModelDiscovery> {
+  const parsed = await readOllamaJson(endpoint, '/api/tags', timeoutMs) as { models?: Array<{ name: string }> };
+  if (!Array.isArray(parsed?.models) || parsed.models.some(model => typeof model?.name !== 'string')) throw new Error('The endpoint responded, but it is not an Ollama model API.');
+  const windows = new Map<string, number>();
+  try {
+    const running = await readOllamaJson(endpoint, '/api/ps', timeoutMs) as { models?: Array<{ name: string; context_length?: number }> };
+    for (const model of running.models ?? []) {
+      const limit = validContextWindow(model.context_length);
+      if (limit) windows.set(model.name, limit);
+    }
+  } catch { /* Older servers may not report allocations; leave these models explicitly estimated. */ }
+  return { models: parsed.models.map(model => {
+    const contextWindow = windows.get(model.name);
+    return { id: model.name, name: model.name, ...(contextWindow ? { contextWindow } : {}) };
+  }), fetchedAt: new Date().toISOString(), cached: false };
+}
+
+function validContextWindow(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0 && value <= 100_000_000 ? value : undefined;
+}
+
+/** Fetch every page using provider APIs. Never return provider response bodies in errors. */
+export async function discoverModels(id: ProviderId, endpoint: string, apiKey?: string): Promise<ModelDiscovery> {
+  endpoint = validateEndpoint(id, endpoint);
+  if (id === 'ollama') return readOllamaModels(endpoint);
+  if (id !== 'compatible' && !apiKey) throw new Error('Enter an API key first.');
+  const headers: Record<string, string> = {};
+  if (id === 'anthropic') {
+    headers['x-api-key'] = apiKey!;
+    headers['anthropic-version'] = '2023-06-01';
+  } else if (id === 'google') headers['x-goog-api-key'] = apiKey!;
+  else if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
+  const models = new Map<string, ModelOption>();
+  let cursor = '';
+  const seen = new Set<string>();
+  const signal = AbortSignal.timeout(20000);
+  for (let page = 0; page < 100; page++) {
+    const url = new URL(`${endpoint}/models`);
+    if (id === 'anthropic') { url.searchParams.set('limit', '1000'); if (cursor) url.searchParams.set('after_id', cursor); }
+    if (id === 'google') { url.searchParams.set('pageSize', '100'); if (cursor) url.searchParams.set('pageToken', cursor); }
+    let response: Response;
+    try {
+      response = await fetch(url, { headers, redirect: 'error', signal });
+    } catch { throw new Error('Could not reach the provider. Check the endpoint, network, and whether the local server is running.'); }
+    if (!response.ok) throw await modelDiscoveryError(response, id);
+    const body = await response.json() as ModelPage;
+    if (!Array.isArray(body.data ?? body.models)) throw new Error('The endpoint did not return a model list.');
+    if (id === 'google') {
+      for (const model of body.models ?? []) {
+        if (!model.supportedGenerationMethods?.includes('generateContent')) continue;
+        const modelId = model.name.replace(/^models\//, '');
+        const contextWindow = validContextWindow(model.inputTokenLimit);
+        models.set(modelId, { id: modelId, name: model.displayName ?? modelId, ...(contextWindow ? { contextWindow } : {}) });
+      }
+    } else {
+      for (const model of body.data ?? []) {
+        // Provider lists also contain embeddings, speech, image and realtime-only models.
+        if (/(embedding|whisper|tts|dall-e|moderation|transcribe|realtime|^gpt-image|^sora|^text-|^davinci|^babbage)/i.test(model.id)) continue;
+        const contextWindow = validContextWindow(id === 'anthropic' ? model.max_input_tokens : model.context_length);
+        models.set(model.id, { id: model.id, name: model.display_name ?? model.id, ...(contextWindow ? { contextWindow } : {}) });
+      }
+    }
+    const next = id === 'google' ? body.nextPageToken : body.has_more ? body.last_id : undefined;
+    if (!next) return { models: [...models.values()].sort((a,b) => a.id.localeCompare(b.id)), fetchedAt: new Date().toISOString(), cached: false };
+    if (seen.has(next)) throw new Error('The provider returned a repeated model page.');
+    seen.add(next); cursor = next;
+  }
+  throw new Error('The provider returned too many model pages.');
+}

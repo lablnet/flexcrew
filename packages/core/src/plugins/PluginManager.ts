@@ -1,4 +1,5 @@
 import * as fs from 'fs';
+import { SettingsStore } from '../services/settings/store.js';
 import * as path from 'path';
 import { pathToFileURL } from 'url';
 import { Command } from '../commands/base.js';
@@ -75,6 +76,9 @@ export class PluginManager {
     return [...this.plugins];
   }
 
+  /** Change host-configured plugin locations before an explicit reload. */
+  setExtraDirs(dirs: string[]): void { this.extraDirs = [...dirs]; }
+
   getCommands(): Command[] {
     return this.plugins.flatMap(p => p.commands);
   }
@@ -99,7 +103,8 @@ export class PluginManager {
       workspace: workspace || new Workspace(this.projectRoot, true),
     };
 
-    const roots = this.discoverPluginRoots();
+    const disabled = new Set(new SettingsStore().read().disabledPlugins);
+    const roots = this.discoverPluginRoots().filter(root => !disabled.has(root));
     for (const root of roots) {
       await this.loadPluginRoot(root, ctx);
     }

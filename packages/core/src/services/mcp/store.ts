@@ -1,4 +1,5 @@
 import * as fs from 'fs';
+import { writePrivateFile } from '../settings/store.js';
 import {
   MCPConfigFile,
   MCPServerConfig,
@@ -50,10 +51,9 @@ function writeMcpConfigFile(configPath: string, servers: Record<string, MCPServe
   for (const [name, cfg] of Object.entries(servers)) {
     normalized[name] = normalizeMcpServerConfig(cfg);
   }
-  fs.writeFileSync(
+  writePrivateFile(
     configPath,
-    JSON.stringify({ mcpServers: normalized }, null, 2) + '\n',
-    { encoding: 'utf-8' }
+    JSON.stringify({ mcpServers: normalized }, null, 2) + '\n'
   );
 }
 

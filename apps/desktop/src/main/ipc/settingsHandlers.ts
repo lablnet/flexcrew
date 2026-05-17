@@ -1,0 +1,55 @@
+import { shell, type IpcMainInvokeEvent } from 'electron';
+import { pickWorkspaceFolderDialog } from '../attachmentHandlers.js';
+import { parentFromEvent } from '../dialogUtils.js';
+import { desktopSettings } from '../settings/settingsService.js';
+import { detectOllama } from '../settings/ollamaDetection.js';
+import { IntegrationSettingsService } from '../settings/integrationSettings.js';
+import { assertSettingsIdle, prepareProviderSettings, publishSettingsState, getIntegrationRuntime, getCurrentState, reloadSettingsIntegrations } from '../agentHost.js';
+import type { ProviderId, ProviderInput } from '@flexcrew/core/services/settings/types.js';
+import type { McpSettingsInput } from '../../shared/types/settings.js';
+
+/** Every route goes through the application's existing sender validation. */
+export function registerSettingsHandlers(handle: (channel: string, handler: (event: IpcMainInvokeEvent, ...args: any[]) => any) => void): void {
+  const integrations = new IntegrationSettingsService(getIntegrationRuntime, () => getCurrentState()?.projectRoot ?? process.cwd());
+  handle('settings:get', () => {
+    return desktopSettings.snapshot();
+  });
+  handle('settings:save-preferences', (event, input: import('@flexcrew/core/services/settings/preferences.js').PreferencesInput) => {
+    assertSettingsIdle();
+    const result = desktopSettings.savePreferences(input, prepareProviderSettings);
+    publishSettingsState();
+    event.sender.send('settings:changed');
+    return result;
+  });
+  handle('settings:save-provider', (event, input: ProviderInput) => {
+    assertSettingsIdle();
+    const result = desktopSettings.save(input, prepareProviderSettings);
+    publishSettingsState();
+    event.sender.send('settings:changed');
+    return result;
+  });
+  handle('settings:models', (_e, id: ProviderId, endpoint?: string, apiKey?: string, refresh?: boolean) => desktopSettings.models(id, endpoint, apiKey, refresh));
+  handle('settings:ollama', (_e, endpoint?: string) => detectOllama(endpoint));
+  handle('settings:integrations', () => integrations.snapshot());
+  handle('settings:save-mcp', async (_e, input: McpSettingsInput) => {
+    assertSettingsIdle(); integrations.saveServer(input); await reloadSettingsIntegrations(); return integrations.snapshot();
+  });
+  handle('settings:remove-mcp', async (_e, name: string, scope: 'global' | 'local', revision: string) => {
+    assertSettingsIdle(); integrations.removeServer(name, scope, revision); await reloadSettingsIntegrations(); return integrations.snapshot();
+  });
+  handle('settings:toggle-plugin', async (_e, root: string, enabled: boolean, revision: string) => {
+    assertSettingsIdle(); integrations.togglePlugin(root, enabled, revision); await reloadSettingsIntegrations(); return integrations.snapshot();
+  });
+  handle('settings:reload-integrations', async () => { await reloadSettingsIntegrations(); return integrations.snapshot(); });
+  handle('settings:add-plugin-directory', async event => {
+    assertSettingsIdle();
+    const directory = await pickWorkspaceFolderDialog(parentFromEvent(event), 'Select a trusted plugin folder');
+    if (!directory) return integrations.snapshot();
+    assertSettingsIdle();
+    const settings = desktopSettings.store.read();
+    desktopSettings.store.save({ ...settings, pluginDirs: [...new Set([...settings.pluginDirs, directory])] }, settings.revision);
+    await reloadSettingsIntegrations();
+    return integrations.snapshot();
+  });
+  handle('settings:ollama-download', () => shell.openExternal('https://ollama.com/download'));
+}

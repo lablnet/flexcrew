@@ -1,0 +1,156 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { desktopAgentConfig } from '../../src/services/settings/agentConfig.js';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import * as os from 'node:os';
+import { SettingsStore } from '../../src/services/settings/store.js';
+
+const encryption = { available: true, backend: 'gnome_libsecret' };
+const backend = {
+  isEncryptionAvailable: () => encryption.available,
+  getSelectedStorageBackend: () => encryption.backend,
+  // Verify the storage boundary without invoking the user's keychain.
+  encryptString: (value: string) => Buffer.from(value.split('').reverse().join('')),
+  decryptString: (value: Buffer) => value.toString().split('').reverse().join(''),
+};
+import { CredentialStore } from '../../../../apps/desktop/src/main/settings/credentialStore.js';
+import { DesktopSettingsService } from '../../../../apps/desktop/src/main/settings/settingsService.js';
+
+const homes: string[] = [];
+afterEach(() => { homes.splice(0).forEach(home => fs.rmSync(home, { recursive: true, force: true })); encryption.available = true; encryption.backend = 'gnome_libsecret'; vi.unstubAllEnvs(); });
+const makeService = () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'flexcrew-credentials-')); homes.push(home);
+  return new DesktopSettingsService(new SettingsStore(home), new CredentialStore(home, backend));
+};
+const input = { id: 'openai' as const, model: 'test-chat', endpoint: 'https://api.openai.com/v1', apiKey: 'secret-test-key', makeDefault: true, revision: 0 };
+
+describe('Desktop credentials', () => {
+  it('preserves the saved provider and key when the proposed model cannot be prepared', () => {
+    const service = makeService();
+    service.save(input);
+    const before = service.store.read();
+    const credentials = path.join(service.store.directory, 'credentials.enc');
+    const oldKeys = fs.readFileSync(credentials, 'utf8');
+    expect(() => service.save({ ...input, model: 'new-model', apiKey: 'new-key', revision: 1 }, () => {
+      expect(service.agentConfig('/workspace').model).toBe('openai:new-model');
+      expect(service.resolve('openai').apiKey).toBe('new-key');
+      expect(service.store.read()).toEqual(before);
+      throw new Error('Runtime preparation failed');
+    })).toThrow('Runtime preparation failed');
+    expect(service.store.read()).toEqual(before);
+    expect(service.resolve('openai').apiKey).toBe(input.apiKey);
+    expect(fs.readFileSync(credentials, 'utf8')).toBe(oldKeys);
+  });
+
+  it('does not activate a prepared model if writing settings fails, and restores its session key', () => {
+    const service = makeService();
+    service.save({ ...input, sessionOnly: true });
+    const activate = vi.fn();
+    vi.spyOn(service.store, 'save').mockImplementationOnce(() => { throw new Error('Write failed'); });
+    expect(() => service.save({ ...input, model: 'new-model', apiKey: 'new-key', revision: 1 }, () => {
+      expect(service.resolve('openai').apiKey).toBe('new-key');
+      return activate;
+    })).toThrow('Write failed');
+    expect(activate).not.toHaveBeenCalled();
+    expect(service.defaultModel()).toBe('openai:test-chat');
+    expect(service.resolve('openai').apiKey).toBe(input.apiKey);
+  });
+
+  it('commits preferences before activating and preserves them when preparation fails', () => {
+    const service = makeService();
+    const preferences = service.snapshot().preferences;
+    expect(() => service.savePreferences({ ...preferences, temperature: 0.7, revision: 0 }, () => {
+      expect(service.agentConfig('/workspace').temperature).toBe(0.7);
+      throw new Error('Cannot prepare preferences');
+    })).toThrow('Cannot prepare preferences');
+    expect(service.store.read().revision).toBe(0);
+    const activate = vi.fn(() => expect(service.store.read().preferences.temperature).toBe(0.7));
+    service.savePreferences({ ...preferences, temperature: 0.7, revision: 0 }, () => activate);
+    expect(activate).toHaveBeenCalledOnce();
+  });
+  it('persists only encrypted credentials, restores on restart and returns no secret to the UI', () => {
+    const service = makeService();
+    const snapshot = service.save(input);
+    const config = fs.readFileSync(path.join(service.store.directory, 'config.json'), 'utf8');
+    const encrypted = fs.readFileSync(path.join(service.store.directory, 'credentials.enc'), 'utf8');
+    expect(config).not.toContain(input.apiKey); expect(encrypted).not.toContain(input.apiKey);
+    expect(JSON.stringify(snapshot)).not.toContain(input.apiKey);
+    const restored = new DesktopSettingsService(service.store, new CredentialStore(service.store.directory, backend));
+    expect(restored.resolve('openai').apiKey).toBe(input.apiKey);
+    expect(restored.defaultModel()).toBe('openai:test-chat');
+    expect(() => restored.save({ ...input, apiKey: 'new-key' })).toThrow('Settings changed');
+    expect(restored.resolve('openai').apiKey).toBe(input.apiKey);
+  });
+  it('supports session-only keys without putting them on disk', () => {
+    const service = makeService(); encryption.available = false;
+    expect(() => service.save(input)).toThrow('Secure storage');
+    expect(service.store.read().revision).toBe(0);
+    expect(service.save({ ...input, sessionOnly: true }).providers[0].source).toBe('session');
+    expect(service.resolve('openai').apiKey).toBe(input.apiKey);
+    expect(fs.existsSync(path.join(service.store.directory, 'credentials.enc'))).toBe(false);
+    expect(new DesktopSettingsService(service.store, new CredentialStore(service.store.directory, backend)).snapshot().needsSetup).toBe(true);
+  });
+  it('removes a saved credential and requires setup again', () => {
+    const service = makeService(); service.save(input);
+    const next = service.save({ ...input, apiKey: undefined, removeKey: true, revision: 1 });
+    expect(next.needsSetup).toBe(true);
+    expect(service.resolve('openai').apiKey).toBeUndefined();
+    expect(fs.readFileSync(path.join(service.store.directory, 'credentials.enc'), 'utf8')).not.toContain(input.apiKey.split('').reverse().join(''));
+  });
+  it('keeps model changes session-only but persists the key when temporary storage is explicitly unchecked', () => {
+    const service = makeService(); service.save({ ...input, sessionOnly: true });
+    service.save({ ...input, apiKey: undefined, model: 'second-chat', revision: 1 });
+    expect(fs.existsSync(path.join(service.store.directory, 'credentials.enc'))).toBe(false);
+    const saved = service.save({ ...input, apiKey: undefined, sessionOnly: false, revision: 2 });
+    expect(saved.providers[0].source).toBe('saved');
+    const restored = new DesktopSettingsService(service.store, new CredentialStore(service.store.directory, backend));
+    expect(restored.resolve('openai').apiKey).toBe(input.apiKey);
+  });
+  it('refuses the Linux basic_text backend even if encryption reports available', () => {
+    encryption.backend = 'basic_text';
+    const service = makeService();
+    expect(new CredentialStore(service.store.directory, backend, 'linux').available()).toBe(false);
+  });
+  it('ignores existing environment credentials, models and approval settings on first launch', () => {
+    vi.stubEnv('OPENAI_API_KEY', 'ignored-environment-key');
+    vi.stubEnv('FLEXCREW_MODEL', 'openai:ignored-model');
+    vi.stubEnv('FLEXCREW_AUTO_APPROVE_SHELL', 'true');
+    const service = makeService();
+    expect(service.snapshot().needsSetup).toBe(true);
+    expect(service.snapshot().providers).toEqual([]);
+    expect(service.resolve('openai').apiKey).toBeUndefined();
+    expect(service.agentConfig('/workspace').model).toBe('openai:setup-required');
+    expect(service.agentConfig('/workspace').autoApproveShell).toBe(false);
+    expect(() => service.save({ ...input, apiKey: undefined })).toThrow('Enter an API key');
+  });
+  it('persists multiple enabled models and preserves them when changing the default model', () => {
+    const service = makeService();
+    service.save({ ...input, enabledModels: ['test-chat','second-chat'], modelNames: { 'second-chat': 'Second model' } });
+    const next = service.save({ ...input, apiKey: undefined, model: 'second-chat', revision: 1 });
+    expect(next.providers[0].enabledModels).toEqual(['test-chat','second-chat']);
+    expect(next.providers[0].modelNames?.['second-chat']).toBe('Second model');
+    expect(service.defaultModel()).toBe('openai:second-chat');
+    expect(() => service.save({ ...input, apiKey: undefined, model: 'hidden-model', revision: 2 })).toThrow('enabled model');
+  });
+  it('persists discovered windows across restarts and model switches, with override precedence', () => {
+    const service = makeService();
+    service.save({ ...input, enabledModels: ['test-chat', 'second-chat'], modelContextWindows: { 'test-chat': 8192, 'second-chat': 65536 } });
+    expect(service.agentConfig('/workspace').contextWindow).toBe(8192);
+    service.save({ ...input, apiKey: undefined, model: 'second-chat', revision: 1 });
+    const restored = new DesktopSettingsService(service.store, new CredentialStore(service.store.directory, backend));
+    expect(restored.agentConfig('/workspace').contextWindow).toBe(65536);
+    expect(restored.agentConfig('/workspace').contextWindowSource).toBe('provider');
+    restored.savePreferences({ ...restored.snapshot().preferences, contextWindow: 32000, revision: 2 });
+    expect(restored.agentConfig('/workspace').contextWindow).toBe(32000);
+    expect(restored.agentConfig('/workspace').contextWindowSource).toBe('override');
+  });
+  it('saves generation and permission preferences without importing environment values', () => {
+    const service = makeService(); const preferences = service.snapshot().preferences;
+    const saved = service.savePreferences({ ...preferences, temperature: 0.7, maxTokens: 8000, permissionMode: 'ask', maxBudgetUsd: 3, revision: 0 });
+    expect(saved.preferences.maxTokens).toBe(8000);
+    const config = desktopAgentConfig(service.store.read(), '/workspace');
+    expect(config.temperature).toBe(0.7); expect(config.maxBudgetUsd).toBe(3);
+    expect(config.permissionMode).toBe('ask'); expect(config).not.toHaveProperty('proxyPasswordId');
+    expect(() => service.savePreferences({ ...preferences, datahubRunTimeoutMs: -1, revision: 1 })).toThrow();
+  });
+});

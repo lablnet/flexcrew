@@ -99,6 +99,11 @@ export function MessageBubble({ message, streaming }: MessageBubbleProps) {
       <div className="min-w-0 flex-1 pt-0.5">
         <p className="mb-1 text-xs font-medium text-subtle">
           {roleLabel(message)}
+          {message.role === 'assistant' && message.model && (
+            <span aria-label="Reply model" className="ml-2 font-normal text-subtle-dim" title={message.model}>
+              · {message.model.slice(message.model.indexOf(':') + 1)}
+            </span>
+          )}
           {streaming && <span className="ml-2 text-brand-light">typing…</span>}
         </p>
         {body}

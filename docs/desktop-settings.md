@@ -1,0 +1,137 @@
+# Desktop settings
+
+Open the user avatar menu at the bottom of the sidebar and choose **Settings**.
+The collapsed sidebar also has a Settings button. First launch opens provider setup
+when there is no configured default provider/model. Setup can be skipped; starting
+a conversation without a configured provider opens it again.
+
+Provider cards retain their own in-memory drafts while the Settings dialog remains open.
+Switching cards does not discard entered keys, discovered models, or enabled selections.
+Save an individual provider without closing setup, or use **Save all & finish setup**
+to save every edited provider before leaving. The first saved provider becomes the default
+unless another provider is explicitly selected as the default.
+
+The temporary-key checkbox is off by default when secure storage is available. Leaving it
+off saves the key encrypted across app restarts; turning it on keeps the key only until
+the app closes. Unchecking it later and saving persists an existing temporary key securely.
+
+## Storage
+
+Settings live in `$FLEXCREW_HOME/settings/` (normally `~/.flexcrew/settings/`):
+
+- `config.json`: versioned settings, default provider/model, endpoints, plugin preferences, opaque credential IDs.
+- `credentials.enc`: encrypted credential values, protected by Electron `safeStorage`.
+
+macOS uses Keychain-backed protection; Windows uses DPAPI; Linux requires a supported
+system secret store. The insecure Linux `basic_text` backend is rejected. When secure
+storage is unavailable, provider keys can be kept for the current app session only.
+Session keys are lost when the app exits. Saved keys are never returned to the renderer.
+Encrypted credentials are machine/user dependent; copying the files to another machine
+does not constitute a portable credentials backup.
+
+Files are replaced atomically with private permissions. Provider saves check a revision;
+stale changes must be reloaded. The desktop never loads `.env` files or imports environment credentials, models, or
+preferences. Configure everything in Settings. The CLI retains its separate environment
+configuration. `FLEXCREW_HOME` remains an optional launch-time data-location override;
+normal OS variables such as PATH are used only for operating-system integration.
+
+## Providers and models
+
+OpenAI, Anthropic, Google Gemini, Ollama, and custom OpenAI-compatible endpoints reuse
+the existing LangChain adapters. Provider APIs supply the model lists, with pagination,
+connection timeouts, manual model IDs, refresh and an app-session cache. The model library
+supports individual on/off switches, enable/disable all, saved model names, and a default
+model per provider. Chat pickers show enabled models only. Lists exclude
+known non-chat models; availability and advanced capabilities still depend on the provider.
+Model discovery verifies authentication/listing, not inference permission or tool support.
+
+Manual model IDs are a separate optional input and do not change the default model while
+typing. They add an existing provider model by exact ID; they do not create or download a
+model. IDs missing from the discovered list are labelled unverified. Forgetting a saved
+key removes the local credential after explicit saving, not the provider account's API key.
+Replacement keys can be saved directly without first forgetting the previous key.
+
+Gemini errors use allowlisted structured reason codes to explain invalid keys, API/service
+restrictions, and project prerequisites without logging raw provider messages or secrets.
+
+Provider and model selectors appear in the chat composer. Switching rebuilds the
+agent graph while retaining conversation/context and session identity. Changes are refused
+while a task, schedule run, or integration reload is active.
+Provider and preference saves prepare the replacement runtime before committing to disk.
+Preparation or write failures leave the previous runtime, settings revision, and credentials intact.
+The composer offers separate searchable provider and model dropdowns. Choosing a provider
+applies its saved default (or first enabled model), then opens that provider's model list.
+Search matches display names and model IDs. Arrow keys, Enter and Escape are supported;
+disabled models are excluded and both controls are disabled during an active turn.
+
+Assistant replies show their captured model ID beside FlexCrew, including during streaming.
+The provider-qualified ID is available on hover. Model provenance is stored in assistant
+message metadata and survives session restore and later model changes. Older messages without
+recorded provenance remain unlabelled rather than inheriting the current model.
+
+Model inputs use a separate history copy: foreign or untracked reasoning blocks and
+provider-specific reasoning signatures are excluded when switching models. Same-model
+signed thinking and tool-call/result pairing are retained. Saved replies are never rewritten
+by this request preparation, and incomplete unsigned Claude thinking is not sent back.
+
+The context badge estimates tokens in the conversation, system instructions and tool schemas;
+it is not billing usage. Its limit follows the selected model: a Settings override takes priority,
+then saved provider metadata (Anthropic max_input_tokens, Gemini inputTokenLimit, compatible context_length, or Ollama's
+running allocation from /api/ps), then built-in model defaults. Unknown/local limits are explicitly
+marked as estimates. Refresh models and save the provider to update discovered limits. Switching
+models recalculates the percentage without clearing the conversation. The tooltip identifies
+the active model and limit source. For reported or overridden Ollama windows, numCtx is passed
+to the adapter to keep generation and context budgeting aligned.
+
+Ollama detection probes IPv4 and IPv6 using direct host HTTP, then checks the executable
+and common installation locations on Windows, macOS, and Linux. Installation and server
+reachability are distinct states. Pasted `/api/tags`, `/api`, and `/v1` addresses are normalized. Missing installations show official installation
+instructions. Installed models come from `/api/tags`. FlexCrew never silently installs Ollama
+or downloads models. HTTP is supported for loopback endpoints; remote endpoints require HTTPS.
+The visible Ollama form refreshes its status every five seconds, so starting the server
+does not leave an old unreachable result on screen. Hidden forms do not poll.
+
+## Preferences
+
+General, Agent & generation, Permissions & workspace, Browser & network, and Advanced
+sections expose saved configuration for generation limits, context compaction, instruction
+prompts, tool allow/block lists, workspace access, browser timeouts, encrypted proxy
+authentication, and native VM paths. Generation changes apply between turns. Workspace
+access changes apply to newly opened chats; proxy changes apply to newly opened tabs.
+
+General controls are exercised by `test:general-settings` against actual Electron startup
+and model turns using an isolated local API fixture. Start in applies on the next launch.
+Streaming controls incremental renderer events while complete answers still appear when
+disabled. Token usage visibility updates after saving across chat headers. History-off
+stops both transcript and graph-checkpoint writes, retaining the current conversation in
+memory. Re-enabling history applies to a new chat and never saves earlier private turns
+retroactively. Existing saved chats are not deleted. Detailed diagnostics writes bounded,
+opt-in model timing/outcome metadata to `runtime-diagnostics.jsonl` in the project's global
+store, excluding prompts, answers, credentials, tool arguments, and raw errors.
+
+## Integrations
+
+Plugins reuse `PluginManager` and its reload lifecycle. Add a trusted plugin folder, reload,
+and enable/disable installed plugins. Disabling removes its registered commands/tools on reload.
+Plugin preference scope is app-wide; plugin discovery still uses the current workspace.
+
+Connectors are the remote-service view of MCP configuration, not a separate duplicate store
+or an OAuth catalog. HTTP, SSE, and local executable servers use the existing MCP services.
+User configuration remains scoped per project under the global home; project-local MCP
+entries override it. Editing an existing server preserves its scope. Newly entered headers
+and environment values are encrypted and referenced from MCP configuration. Existing
+plaintext MCP credentials are preserved until explicitly replaced.
+
+MCP references require the desktop credential resolver; the CLI fails clearly on such
+references rather than treating an opaque ID as a credential. Reload executes explicitly
+configured local server commands. No marketplace or automatic plugin installation is added.
+
+## Validation
+
+- `pnpm --filter @flexcrew/desktop typecheck`
+- `pnpm --filter @flexcrew/desktop test:settings` (offline Electron UI smoke test)
+- Core tests cover settings persistence, secret storage boundaries, discovery, and live model switching.
+
+Cloud discovery tests use mocked responses; UI smoke tests use isolated temporary storage
+and mocked IPC. Native credential protection and Ollama installation detection should also
+be exercised on release builds for each operating system.

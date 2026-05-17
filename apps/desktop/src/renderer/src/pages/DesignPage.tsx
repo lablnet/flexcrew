@@ -106,6 +106,7 @@ export function DesignPage({
           </div>
 
           <ChatView
+            model={model}
             agentMode={agentMode}
             activeTab="design"
             sessionName={sessionName}

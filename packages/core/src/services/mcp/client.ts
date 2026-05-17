@@ -1,4 +1,6 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { SSEClientTransport } from '@modelcontextprotocol/sdk/client/sse.js';
+import { resolveMcpValues } from './credentials.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
@@ -18,7 +20,7 @@ export class McpConnection {
   readonly serverName: string;
   readonly config: MCPServerConfig;
   private client: Client | null = null;
-  private transport: StdioClientTransport | StreamableHTTPClientTransport | null = null;
+  private transport: StdioClientTransport | StreamableHTTPClientTransport | SSEClientTransport | null = null;
   private tools: Tool[] = [];
   private connected = false;
   lastError?: string;
@@ -105,9 +107,10 @@ export class McpConnection {
     };
   }
 
-  private createTransport(): StdioClientTransport | StreamableHTTPClientTransport {
+  private createTransport(): StdioClientTransport | StreamableHTTPClientTransport | SSEClientTransport {
     if (isHttpConfig(this.config)) {
-      const headers = this.config.headers || {};
+      const headers = resolveMcpValues(this.config.headers);
+      if (this.config.transport === 'sse') return new SSEClientTransport(new URL(this.config.url), { requestInit: { headers } });
       return new StreamableHTTPClientTransport(new URL(this.config.url), {
         requestInit: { headers },
       });
@@ -117,7 +120,7 @@ export class McpConnection {
       return new StdioClientTransport({
         command: this.config.command,
         args: this.config.args,
-        env: this.config.env,
+        env: resolveMcpValues(this.config.env),
         cwd: this.config.cwd,
       });
     }

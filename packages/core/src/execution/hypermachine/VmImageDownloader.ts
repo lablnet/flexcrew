@@ -1,4 +1,5 @@
 import * as fs from 'fs';
+import { getHostSetting } from '../../config/env.js';
 import * as path from 'path';
 import * as os from 'os';
 import * as https from 'https';
@@ -22,7 +23,7 @@ export class VmImageDownloader {
   private static readonly DEFAULT_BASE_URL = 'https://github.com/lablnet/flexcrew/releases/download/vm-latest';
 
   static getBaseUrl(): string {
-    return process.env.FLEXCREW_VM_RELEASE_URL || this.DEFAULT_BASE_URL;
+    return getHostSetting('VM_RELEASE_URL', 'FLEXCREW_VM_RELEASE_URL') || this.DEFAULT_BASE_URL;
   }
 
   static getArchitecture(): 'aarch64' | 'x86_64' {

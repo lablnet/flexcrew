@@ -1,7 +1,8 @@
 import { ModelContextRule } from '../types/model_context.js';
+import type { ContextWindowSource } from '../types/core.js';
 
 /**
- * Known context window sizes (input tokens) by model id.
+ * Built-in context budgets by model id, used when discovery does not report a limit.
  * Matched against the full provider:model string and the bare model id.
  */
 const MODEL_CONTEXT_RULES: ModelContextRule[] = [
@@ -20,7 +21,8 @@ const MODEL_CONTEXT_RULES: ModelContextRule[] = [
   { pattern: /claude/i, contextWindow: 200_000 },
 
   // OpenAI
-  { pattern: /gpt-4\.1|gpt-5/i, contextWindow: 1_047_576 },
+  { pattern: /gpt-4\.1/i, contextWindow: 1_047_576 },
+  { pattern: /gpt-5(?:-mini|-nano)?(?:-\d{4}-\d{2}-\d{2})?$/i, contextWindow: 400_000 },
   { pattern: /\bo[134](?:-mini)?\b/i, contextWindow: 200_000 },
   { pattern: /gpt-4o-mini/i, contextWindow: 128_000 },
   { pattern: /gpt-4o/i, contextWindow: 128_000 },
@@ -38,6 +40,19 @@ const MODEL_CONTEXT_RULES: ModelContextRule[] = [
 ];
 
 export const DEFAULT_CONTEXT_WINDOW = 128_000;
+
+/** Prefer discovered limits; custom endpoints and local models must not inherit cloud-name guesses. */
+export function resolveModelContext(model: string, reported?: number, override?: number | null): {
+  contextWindow: number; contextWindowSource: ContextWindowSource;
+} {
+  const valid = (value: unknown): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value > 0 && value <= 100_000_000;
+  if (valid(override)) return { contextWindow: override, contextWindowSource: 'override' };
+  if (valid(reported)) return { contextWindow: reported, contextWindowSource: 'provider' };
+  if (model.startsWith('ollama:')) return { contextWindow: 32_768, contextWindowSource: 'fallback' };
+  const rule = !model.startsWith('compatible:') && MODEL_CONTEXT_RULES.find(item => item.pattern.test(model));
+  return rule ? { contextWindow: rule.contextWindow, contextWindowSource: 'model-default' }
+    : { contextWindow: DEFAULT_CONTEXT_WINDOW, contextWindowSource: 'fallback' };
+}
 
 /**
  * Pick context window for config: model-auto by default.

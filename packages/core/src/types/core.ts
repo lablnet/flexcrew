@@ -1,12 +1,14 @@
 import type { AgentMode, AgentRole, ExecutionTier, PermissionMode } from './agent.js';
 
 export type EffortLevel = 'low' | 'medium' | 'high';
+export type ContextWindowSource = 'provider' | 'model-default' | 'fallback' | 'override';
 
 export interface ContextUsage {
   used: number;
   total: number;
   remaining: number;
   percent: number;
+  contextWindowSource?: ContextWindowSource;
 }
 
 export interface AgentConfig {
@@ -15,6 +17,7 @@ export interface AgentConfig {
   maxTokens?: number;
   projectRoot: string;
   contextWindow: number;
+  contextWindowSource?: ContextWindowSource;
   autoApproveEdits: boolean;
   autoApproveShell: boolean;
   respectGitignore: boolean;

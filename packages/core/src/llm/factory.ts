@@ -1,197 +1,12 @@
 import { getFlexCrewEnv } from '../config/env.js';
+import { resolveProviderCredentials } from './credentials.js';
 import { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import { ChatOpenAI } from '@langchain/openai';
 import { ChatAnthropic } from '@langchain/anthropic';
 import { ChatGoogleGenerativeAI } from '@langchain/google-genai';
 import { ChatOllama } from '@langchain/ollama';
-import { SystemMessage } from '@langchain/core/messages';
-import { AgentConfig } from '../types/core.js';
-import * as fs from 'fs';
-import * as path from 'path';
-import { getLlmDebugLogPath, getProjectStoreDir } from '../paths/flexcrewPaths.js';
-
-/**
- * Serialize messages for log.
- * 
- * @param messages Messages to serialize
- * 
- * @since 0.1.0
- * @author Muhammad Umer Farooq<umer@lablnet.com>
- * @returns Serialized messages
- */
-function serializeMessagesForLog(messages: any): any {
-  if (Array.isArray(messages)) {
-    return messages.map(m => ({
-      role: typeof m.getType === 'function' ? m.getType() : (m.role || m.type),
-      content: m.content,
-      additional_kwargs: m.additional_kwargs,
-    }));
-  }
-  return messages;
-}
-
-/**
- * Save debug log.
- * 
- * @param projectRoot Project root
- * @param entry Entry to save
- * 
- * @since 0.1.0
- * @author Muhammad Umer Farooq<umer@lablnet.com>
- * @returns void
- */
-function saveDebugLog(projectRoot: string, entry: any) {
-  try {
-    // ensure project store directory exists
-    getProjectStoreDir(projectRoot);
-    
-    // get log file path
-    const logFile = getLlmDebugLogPath(projectRoot);
-    let logs: any[] = [];
-    
-    // check if log file exists
-    if (fs.existsSync(logFile)) {
-      try {
-        const content = fs.readFileSync(logFile, { encoding: 'utf-8' });
-        logs = JSON.parse(content);
-      } catch {
-        // ignore
-      }
-    }
-    entry.input = serializeMessagesForLog(entry.input);
-    logs.push(entry);
-    fs.writeFileSync(logFile, JSON.stringify(logs, null, 2), { encoding: 'utf-8' });
-  } catch {
-    // ignore
-  }
-}
-
-/**
- * Sanitize messages.
- * 
- * @param messages Messages to sanitize
- * 
- * @since 0.1.0
- * @author Muhammad Umer Farooq<umer@lablnet.com>
- * @returns Sanitized messages
- */
-function sanitizeMessages(messages: any[]): any[] {
-  const systemContents: string[] = [];
-  const otherMessages: any[] = [];
-  
-  for (const msg of messages) {
-    if (!msg) continue;
-
-    // Determine if message is system message
-    const isSystem = 
-      (typeof msg.getType === 'function' && msg.getType() === 'system') ||
-      msg.type === 'system' ||
-      msg._getType === 'system';
-      
-    if (isSystem) {
-      // get system message content
-      const content = typeof msg.content === 'string' ? msg.content : JSON.stringify(msg.content);
-      if (content) {
-        systemContents.push(content);
-      }
-    } else {
-      // other messages
-      otherMessages.push(msg);
-    }
-  }
-  
-  const result: any[] = [];
-  if (systemContents.length > 0) {
-    result.push(new SystemMessage({ content: systemContents.join('\n\n') }));
-  }
-  result.push(...otherMessages);
-  return result;
-}
-
-/**
- * Wrap model with sanitizer.
- * 
- * @param model Model to wrap
- * @param projectRoot Project root
- * 
- * @since 0.1.0
- * @author Muhammad Umer Farooq<umer@lablnet.com>
- * @returns Wrapped model
- */
-function wrapModelWithSanitizer(model: any, projectRoot: string): any {
-  // wrap invoke method
-  const originalInvoke = model.invoke.bind(model);
-  model.invoke = async function (input: any, options: any) {
-    // sanitize messages
-    if (Array.isArray(input)) {
-      input = sanitizeMessages(input);
-    } else if (input && Array.isArray(input.messages)) {
-      input.messages = sanitizeMessages(input.messages);
-    }
-
-    // log entry
-    const logEntry = {
-      timestamp: new Date().toISOString(),
-      type: 'invoke',
-      input: input,
-      output: null as any,
-      error: null as any
-    };
-
-    try {
-      // call invoke
-      const response = await originalInvoke(input, options);
-      logEntry.output = response;
-      return response;
-    } catch (err: any) {
-      // log error
-      logEntry.error = err.message || String(err);
-      throw err;
-    } finally {
-      // save log entry
-      saveDebugLog(projectRoot, logEntry);
-    }
-  };
-
-  // wrap stream method
-  const originalStream = model.stream.bind(model);
-  model.stream = async function* (input: any, options: any) {
-    // sanitize messages
-    if (Array.isArray(input)) {
-      input = sanitizeMessages(input);
-    } else if (input && Array.isArray(input.messages)) {
-      input.messages = sanitizeMessages(input.messages);
-    }
-
-    // log entry
-    const logEntry = {
-      timestamp: new Date().toISOString(),
-      type: 'stream',
-      input: input,
-      outputChunks: [] as string[],
-      error: null as any
-    };
-
-    try {
-      // stream invoke
-      for await (const chunk of originalStream(input, options)) {
-        if (chunk && chunk.content) {
-          logEntry.outputChunks.push(typeof chunk.content === 'string' ? chunk.content : JSON.stringify(chunk.content));
-        }
-        yield chunk;
-      }
-    } catch (err: any) {
-      logEntry.error = err.message || String(err);
-      throw err;
-    } finally {
-      // saveDebugLog(projectRoot, logEntry);
-    }
-  };
-
-  return model;
-}
-
-
+import type { AgentConfig } from '../types/core.js';
+import { wrapModelRequests } from './modelRequests.js';
 
 /**
  * Create a chat model for the given configuration.
@@ -246,12 +61,14 @@ export function createChatModel(config: AgentConfig, modelString?: string): Base
   };
 
   try {
-    let model: any;
+    const credentials = resolveProviderCredentials(provider);
+    let model: BaseChatModel;
     switch (provider) {
+      case 'compatible':
       case 'openai':
-        const openAIBaseURL = process.env.OPENAI_BASE_URL || getFlexCrewEnv('OPENAI_BASE_URL');
+        const openAIBaseURL = credentials?.baseURL ?? process.env.OPENAI_BASE_URL ?? getFlexCrewEnv('OPENAI_BASE_URL');
         // For custom base URLs (local OpenAI-compatible servers), default to 'dummy' if no key provided.
-        const rawOpenAIKey = process.env.OPENAI_API_KEY || getFlexCrewEnv('OPENAI_API_KEY');
+        const rawOpenAIKey = credentials ? credentials.apiKey : process.env.OPENAI_API_KEY || getFlexCrewEnv('OPENAI_API_KEY');
         const openAIApiKey = rawOpenAIKey || (openAIBaseURL ? 'dummy' : undefined);
         model = new ChatOpenAI({
           model: name,
@@ -261,14 +78,15 @@ export function createChatModel(config: AgentConfig, modelString?: string): Base
         });
         break;
       case 'anthropic': {
-        const anthropicApiKey = process.env.ANTHROPIC_API_KEY;
-        const anthropicWorkspaceId = process.env.ANTHROPIC_WORKSPACE_ID;
-        const clientOptions: Record<string, any> = {};
+        const anthropicApiKey = credentials ? credentials.apiKey : process.env.ANTHROPIC_API_KEY;
+        const anthropicWorkspaceId = credentials ? credentials.workspaceId : process.env.ANTHROPIC_WORKSPACE_ID;
+        const clientOptions: NonNullable<ConstructorParameters<typeof ChatAnthropic>[0]>['clientOptions'] = {};
         if (anthropicWorkspaceId) {
           clientOptions.defaultHeaders = {
             'anthropic-workspace-id': anthropicWorkspaceId,
           };
         }
+        if (credentials?.baseURL) clientOptions.baseURL = credentials.baseURL.replace(/\/v1\/?$/, '');
         model = new ChatAnthropic({
           model: name,
           apiKey: anthropicApiKey,
@@ -286,6 +104,7 @@ export function createChatModel(config: AgentConfig, modelString?: string): Base
           name.startsWith('gemma-3');
         model = new ChatGoogleGenerativeAI({
           model: name,
+          ...(credentials ? { apiKey: credentials.apiKey } : {}),
           ...commonParams,
           ...(isThinkingSupported ? {
             thinkingConfig: {
@@ -298,6 +117,9 @@ export function createChatModel(config: AgentConfig, modelString?: string): Base
         model = new ChatOllama({
           model: name,
           temperature: config.temperature,
+          // Keep the allocated window aligned with the budget when its size is known or explicitly chosen.
+          ...(['provider', 'override'].includes(config.contextWindowSource ?? '') ? { numCtx: config.contextWindow } : {}),
+          ...(credentials?.baseURL ? { baseUrl: credentials.baseURL } : {}),
         });
         break;
       default:
@@ -311,8 +133,9 @@ export function createChatModel(config: AgentConfig, modelString?: string): Base
           ...(fallbackBaseURL ? { configuration: { baseURL: fallbackBaseURL } } : {}),
         });
     }
-    return wrapModelWithSanitizer(model, config.projectRoot);
-  } catch (e: any) {
+    wrapModelRequests(model, modelName.includes(':') ? modelName : `${provider}:${name}`);
+    return model;
+  } catch (e: unknown) {
     // Provide hints for debugging
     const hint = `
 To use model '${modelName}', make sure your API key is correctly configured in your .env:
@@ -329,7 +152,7 @@ For local Ollama:
   - Make sure 'ollama serve' is running
   - Run 'ollama pull ${name}' to download the model
 `;
-    throw new Error(`Failed to initialize model '${modelName}': ${e.message || e}\n${hint}`);
+    throw new Error(`Failed to initialize model '${modelName}': ${e instanceof Error ? e.message : String(e)}\n${hint}`);
   }
 }
 

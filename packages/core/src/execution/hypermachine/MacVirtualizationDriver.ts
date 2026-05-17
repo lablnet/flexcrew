@@ -66,7 +66,7 @@ export class MacVirtualizationDriver implements NativeHypervisorDriver {
 
         // Check standard VM paths: ~/.flexcrew/vm/bin/vz-runner, native/hypermachine, or env override
         const candidatePaths = [
-          process.env.HYPERMACHINE_VZ_RUNNER,
+          getHostSetting('VM_VZ_RUNNER', 'HYPERMACHINE_VZ_RUNNER'),
           `${os.homedir()}/.flexcrew/vm/bin/vz-runner`,
           `${process.cwd()}/native/hypermachine/mac/vz-runner`,
           `${process.cwd()}/apps/desktop/src/main/vm/hypermachine/mac/vz-runner`,
@@ -198,3 +198,4 @@ export class MacVirtualizationDriver implements NativeHypervisorDriver {
     };
   }
 }
+import { getHostSetting } from '../../config/env.js';

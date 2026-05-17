@@ -1,4 +1,5 @@
-import { Cpu, PanelRight } from 'lucide-react';
+import { PanelRight } from 'lucide-react';
+import { useTokenUsageVisibility } from '../../hooks/useTokenUsageVisibility.js';
 import { TopBar } from '@lablnet/ui';
 import type { ContextUsage } from '@flexcrew/core/types/core.js';
 import type { AgentMode } from '@flexcrew/core/types/agent.js';
@@ -51,8 +52,13 @@ export function ChatHeader({
   sidebarOpen = true,
   onToggleSidebar,
 }: ChatHeaderProps) {
-  const shortModel = model.includes(':') ? model.split(':').slice(1).join(':') : model;
   const { used, total, remaining, percent } = contextUsage;
+  const showTokenUsage = useTokenUsageVisibility();
+  const windowSource = contextUsage.contextWindowSource;
+  const sourceDescription = windowSource === 'provider' ? 'Provider-reported context limit'
+    : windowSource === 'override' ? 'Context limit from Settings override'
+    : windowSource === 'model-default' ? 'Estimated limit from built-in model defaults'
+    : 'Model limit unavailable; using an estimated fallback. Set a context window override in Settings if needed.';
 
   // Reference variables to satisfy TypeScript check
   void projectRoot;
@@ -93,19 +99,16 @@ export function ChatHeader({
               </span>
             </div>
           )}
-          <div
+          {showTokenUsage && <div
+            aria-label="Token usage"
             className="flex items-center gap-2 rounded-full bg-white/[0.04] px-3 py-1.5 ring-1 ring-white/[0.06]"
-            title={`${used.toLocaleString()} used · ${remaining.toLocaleString()} remaining · ${total.toLocaleString()} total`}
+            title={`${model}\nEstimated context usage: ${used.toLocaleString()} used · ${remaining.toLocaleString()} remaining · ${total.toLocaleString()} total\n${sourceDescription}\nIncludes conversation, system instructions and tool definitions. This is not billing usage.`}
           >
             <span className={`text-xs font-medium tabular-nums ${usageColor(percent)}`}>
-              {formatTokens(used)} / {formatTokens(total)}
+              ~{formatTokens(used)} / {windowSource !== 'provider' && windowSource !== 'override' ? '~' : ''}{formatTokens(total)}
             </span>
             <span className="text-2xs text-subtle-dim">({percent.toFixed(0)}%)</span>
-          </div>
-          <div className="flex items-center gap-2 rounded-full bg-white/[0.04] px-3 py-1.5 ring-1 ring-white/[0.06]">
-            <Cpu className="h-3.5 w-3.5 text-brand-light" />
-            <span className="max-w-[200px] truncate text-xs text-subtle">{shortModel}</span>
-          </div>
+          </div>}
           {onToggleSidebar && (
             <button
               type="button"

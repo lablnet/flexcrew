@@ -2,18 +2,21 @@ import type { LocalAgentId } from '@flexcrew/core/services/settings/types.js';
 
 export interface ImageInput { path: string; mime: string; data: string }
 
-export function cliInvocation(id: LocalAgentId, prompt: string, images: ImageInput[]): { args: string[]; stdin: string } {
+export function cliInvocation(id: LocalAgentId, prompt: string, images: ImageInput[], toolUrl?: string): { args: string[]; stdin: string } {
   switch (id) {
     case 'codex-cli':
       return {
-        args: ['-a', 'never', 'exec', '--json', '--sandbox', 'read-only', '--ephemeral', '--skip-git-repo-check',
+        args: ['-a', 'never', ...(toolUrl ? ['-c', `mcp_servers={flexcrew={url=${JSON.stringify(toolUrl)},required=true,tool_timeout_sec=180}}`] : []),
+          'exec', '--json', '--sandbox', 'read-only', '--ephemeral', '--skip-git-repo-check',
           ...images.flatMap(image => ['--image', image.path]), '--', '-'],
         stdin: prompt,
       };
     case 'claude-cli':
       return {
         args: ['--print', '--verbose', '--input-format', 'stream-json', '--output-format', 'stream-json',
-          '--include-partial-messages', '--tools', '', '--strict-mcp-config', '--mcp-config', '{"mcpServers":{}}',
+          '--include-partial-messages', '--tools', '', '--strict-mcp-config', '--mcp-config',
+          JSON.stringify({ mcpServers: toolUrl ? { flexcrew: { type: 'http', url: toolUrl } } : {} }),
+          ...(toolUrl ? ['--allowedTools', 'mcp__flexcrew__*'] : []),
           '--setting-sources', '', '--no-session-persistence', '--disable-slash-commands'],
         stdin: JSON.stringify({
           type: 'user', parent_tool_use_id: null, session_id: '',

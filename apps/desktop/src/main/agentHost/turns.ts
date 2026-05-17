@@ -1,3 +1,4 @@
+import { isLocalAgent } from '@flexcrew/core/services/settings/types.js';
 import { loadDesignDocument } from './state.js';
 import { formatAssistantContent,toolActivityLabel,projectToolResult } from './messages.js';
 import { createDesktopModelCallbacks } from '../agentStreamCallbacks.js';
@@ -173,7 +174,12 @@ export function createDesktopTurns({ session, emit, pushState, hasWorkspaceFolde
     if (!trimmed && savedAttachments.length === 0) return false;
 
     const mode = session.config.agentMode ?? 'build';
-    if (!hasWorkspaceFolder(mode)) {
+    const localAgent = isLocalAgent(session.config.model.split(':', 1)[0]);
+    if (localAgent && (mode === 'datahub' || mode === 'finance')) {
+      emit('agent:error', { message: 'Select an API provider or Ollama for Finance and DataHub.' });
+      return false;
+    }
+    if (!localAgent && !hasWorkspaceFolder(mode)) {
       emit('agent:folder-required', { mode });
       return false;
     }
@@ -268,9 +274,10 @@ export function createDesktopTurns({ session, emit, pushState, hasWorkspaceFolde
         }
       };
 
-      const callbacks = [createDesktopModelCallbacks(agent.config.stream, emit, content => {
+      const callbacks = [createDesktopModelCallbacks(agent.config.stream, emit, (content, outputAttachments) => {
         const formatted = formatAssistantContent(content);
-        if (formatted) appendLiveMessage({ id: msgId(), role: 'assistant', content: formatted,
+        const attachments = localAgent ? outputAttachments : undefined;
+        if (formatted || attachments?.length) appendLiveMessage({ id: msgId(), role: 'assistant', content: formatted, attachments,
           model: agent.config.model, kind: 'markdown', timestamp: new Date().toISOString() });
       })];
 

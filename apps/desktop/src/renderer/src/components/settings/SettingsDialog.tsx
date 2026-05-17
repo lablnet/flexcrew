@@ -1,3 +1,4 @@
+import { LocalAgentsPanel } from './LocalAgentsPanel.js';
 import { useRef, useState } from 'react';
 import { Dialog, DialogContent, DialogTitle, DialogDescription, Button } from '@lablnet/ui';
 import { Cpu, Plug, Blocks, Cable, Settings2, Sparkles, ShieldCheck, Globe, SlidersHorizontal } from 'lucide-react';
@@ -40,7 +41,7 @@ export function SettingsDialog({ open, onboarding, snapshot, error, processing, 
   const discard = () => !dirty || window.confirm('Discard unsaved settings changes?');
   return <Dialog open={open} onOpenChange={value => { if (!value && !saving && discard()) onClose(); }}>
     <DialogContent className="!max-w-5xl w-[94vw] h-[85vh] !p-0 overflow-hidden flex flex-col gap-0 bg-surface-elevated border-white/10">
-      <div className="px-6 py-5 border-b border-white/10 bg-gradient-to-r from-indigo-500/[0.08] to-transparent"><DialogTitle>{onboarding ? 'Let’s set up FlexCrew' : 'Settings'}</DialogTitle><DialogDescription>{onboarding ? 'Your workspace starts here. Connect a provider and build your model library.' : 'Your workspace, your models, your preferences.'}</DialogDescription></div>
+      <div className="px-6 py-5 border-b border-white/10 bg-gradient-to-r from-indigo-500/[0.08] to-transparent"><DialogTitle>{onboarding ? 'Let’s set up FlexCrew' : 'Settings'}</DialogTitle><DialogDescription>{onboarding ? 'Choose an installed agent, connect an API provider, or use Ollama.' : 'Your workspace, your models, your preferences.'}</DialogDescription></div>
       <div className="flex flex-1 min-h-0 flex-col sm:flex-row">
         {!onboarding && <nav aria-label="Settings sections" className="sm:w-56 shrink-0 min-h-0 overflow-y-auto border-b sm:border-b-0 sm:border-r border-white/10 bg-surface-sidebar p-3 space-y-2">
           <input aria-label="Search settings" className={settingsInputClass} value={search} onChange={e => setSearch(e.target.value)} placeholder="Search settings" />
@@ -50,8 +51,13 @@ export function SettingsDialog({ open, onboarding, snapshot, error, processing, 
           {processing && <p className="mb-4 text-sm text-amber-300" role="status">A task is running. You can browse settings; changes are available when it finishes.</p>}
           {error && <div role="alert" className="space-y-3 text-sm text-rose-300"><p>{error}</p><Button variant="outline" onClick={onReload}>Retry loading settings</Button></div>}
           {!snapshot && !error && <p className="text-muted-foreground">Loading settings…</p>}
-          {snapshot && (onboarding || section === 'providers' ? <ProviderSettings ref={providers} snapshot={snapshot} onboarding={onboarding} disabled={processing || saving} onDirty={setDirty} onSaved={onSaved} />
-            : section === 'plugins' || section === 'connectors' || section === 'mcp' ? <IntegrationSettings key={section} section={section} disabled={processing} onDirty={setDirty} />
+          {snapshot && (onboarding || section === 'providers' ? <>
+              <LocalAgentsPanel snapshot={snapshot} disabled={processing || saving || dirty} onConnect={next => {
+                onSaved(next);
+                if (onboarding) onClose();
+              }} />
+              <ProviderSettings ref={providers} snapshot={snapshot} onboarding={onboarding} disabled={processing || saving} onDirty={setDirty} onSaved={onSaved} />
+            </> : section === 'plugins' || section === 'connectors' || section === 'mcp' ? <IntegrationSettings key={section} section={section} disabled={processing} onDirty={setDirty} />
             : <PreferenceSettings key={section} section={section} snapshot={snapshot} disabled={processing} onSaved={onSaved} onDirty={setDirty} />)}
         </main>
       </div>

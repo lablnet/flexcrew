@@ -17,6 +17,9 @@ export interface AgentApi {
   savePreferences(input: import('@flexcrew/core/services/settings/preferences.js').PreferencesInput): Promise<import('@flexcrew/core/services/settings/types.js').SettingsSnapshot>;
   saveProvider(input: import('@flexcrew/core/services/settings/types.js').ProviderInput): Promise<import('@flexcrew/core/services/settings/types.js').SettingsSnapshot>;
   discoverModels(id: import('@flexcrew/core/services/settings/types.js').ProviderId, endpoint?: string, apiKey?: string, refresh?: boolean): Promise<import('@flexcrew/core/services/settings/types.js').ModelDiscovery>;
+  detectLocalAgents(): Promise<import('./settings.js').LocalAgentDetection>;
+  connectLocalAgent(id: import('@flexcrew/core/services/settings/types.js').LocalAgentId): Promise<import('@flexcrew/core/services/settings/types.js').SettingsSnapshot>;
+  openLocalAgentHelp(id: import('@flexcrew/core/services/settings/types.js').LocalAgentId): Promise<void>;
   detectOllama(endpoint?: string): Promise<import('./settings.js').OllamaDetection>;
   getIntegrations(): Promise<import('./settings.js').IntegrationSnapshot>;
   saveMcpServer(input: import('./settings.js').McpSettingsInput): Promise<import('./settings.js').IntegrationSnapshot>;

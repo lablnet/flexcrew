@@ -1,4 +1,5 @@
 import type { AgentInstance } from '@flexcrew/core/types/agent_instance.js';
+import { isLocalAgent } from '@flexcrew/core/services/settings/types.js';
 import type { MessageAttachment } from '@flexcrew/core/types/attachment.js';
 import { stageAttachment } from '@flexcrew/core/services/attachment/attachmentStore.js';
 import { normalizeToolName,normalizeToolResult,toolInputLabel,toolActionLabel,shouldShowFileDiff,shouldShowToolOutput } from '@flexcrew/core/utils/toolResult.js';
@@ -169,12 +170,17 @@ export function messagesFromAgent(agent: AgentInstance, sessionRoot: string): Ch
       }
     } else if (type === 'ai') {
       const text = formatAssistantContent(m.content).trim();
-      if (text) {
+      const model = typeof m.additional_kwargs?.flexcrew_model === 'string' ? m.additional_kwargs.flexcrew_model : undefined;
+      const attachments = model && isLocalAgent(model.split(':', 1)[0]) && Array.isArray(m.additional_kwargs?.attachments)
+        ? m.additional_kwargs.attachments as MessageAttachment[]
+        : undefined;
+      if (text || attachments?.length) {
         out.push({
+          attachments,
           id: `hist-${index++}`,
           role: 'assistant',
           content: text,
-          model: typeof m.additional_kwargs?.flexcrew_model === 'string' ? m.additional_kwargs.flexcrew_model : undefined,
+          model,
           kind: 'markdown',
           timestamp: new Date().toISOString(),
         });

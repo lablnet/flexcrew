@@ -2,7 +2,7 @@ import type { AgentConfig } from '../../types/core.js';
 import { DEFAULT_AGENT_CONFIG } from '../../agent/constants.js';
 import { effortToTemperature } from '../../config/effort.js';
 import { resolveModelContext } from '../../config/modelContext.js';
-import type { AppSettings } from './types.js';
+import { isLocalAgent, type AppSettings } from './types.js';
 
 /** Desktop configuration is exclusively saved settings. CLI env loading remains independent. */
 export function desktopAgentConfig(settings: AppSettings, projectRoot: string): AgentConfig {
@@ -14,7 +14,7 @@ export function desktopAgentConfig(settings: AppSettings, projectRoot: string): 
     stream: p.stream, showTokenUsage: p.showTokenUsage, persistHistory: p.persistHistory,
     verbose: p.verbose, respectGitignore: p.respectGitignore, permissionMode: p.permissionMode,
     autoApproveEdits: p.autoApproveEdits, autoApproveShell: p.autoApproveShell,
-    supervisorEnabled: p.supervisorEnabled, autoCompact: p.autoCompact,
+    supervisorEnabled: p.supervisorEnabled && !(provider && isLocalAgent(provider.id)), autoCompact: p.autoCompact,
     autoCompactThreshold: p.autoCompactThreshold, extraDirs: p.extraDirs,
     connectedDirs: p.connectedDirs,
     temperature: effortToTemperature(p.effort ?? undefined) ?? p.temperature,

@@ -1,3 +1,5 @@
+import { LocalAgentModel } from './localAgent.js';
+import { isLocalAgent } from '../services/settings/types.js';
 import { getFlexCrewEnv } from '../config/env.js';
 import { resolveProviderCredentials } from './credentials.js';
 import { BaseChatModel } from '@langchain/core/language_models/chat_models';
@@ -24,6 +26,12 @@ export function createChatModel(config: AgentConfig, modelString?: string): Base
   
   const preferOpenAI = !modelName.includes(':') && Boolean(process.env.OPENAI_BASE_URL || getFlexCrewEnv('OPENAI_BASE_URL'));
   const { provider, name } = resolveModelIdentifier(modelName, preferOpenAI);
+
+  if (isLocalAgent(provider)) {
+    const model = new LocalAgentModel(config, modelName);
+    wrapModelRequests(model, modelName);
+    return model;
+  }
 
   // Common parameters for all models
   const commonParams = {

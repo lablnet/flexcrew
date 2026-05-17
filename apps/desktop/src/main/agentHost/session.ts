@@ -1,3 +1,5 @@
+import { setLocalAgentRunner } from '@flexcrew/core/llm/localAgent.js';
+import { runLocalAgent } from '../localAgents/runner.js';
 import { clearFinanceWorkspace } from '@flexcrew/core/services/finance/context.js';
 import { desktopSettings } from '../settings/settingsService.js';
 import { setProviderCredentialResolver } from '@flexcrew/core/llm/credentials.js';
@@ -87,6 +89,7 @@ export function createDesktopSession(deps: SessionDependencies) {
   const sessionStoreRoot = getDesktopAppRoot;
 
   function installSettingsCredentials(): void {
+    setLocalAgentRunner(runLocalAgent);
     setFlexCrewSettingsResolver(key => desktopSettings.runtimeValue(key));
     desktopSettings.installMcpCredentials();
     setProviderCredentialResolver(provider => {

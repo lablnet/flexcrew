@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { ProviderId } from '@flexcrew/core/services/settings/types.js';
-import { providerCatalog } from '@flexcrew/core/services/settings/types.js';
+import { allProviderCatalog, providerNeedsKey } from '@flexcrew/core/services/settings/types.js';
 import { useSettingsSnapshot, setSettingsSnapshot } from '../../hooks/useSettingsSnapshot.js';
 import { SearchableSelect } from './SearchableSelect.js';
 
@@ -25,7 +25,7 @@ export function ModelPicker({ model, disabled }: { model?: string; disabled?: bo
     if (!settings) return;
     const snapshot = settings;
     void (async () => {
-      const results = await Promise.all(snapshot.providers.filter(p => p.hasKey || p.id === 'ollama' || p.id === 'compatible').map(async provider => {
+      const results = await Promise.all(snapshot.providers.filter(p => p.hasKey || !providerNeedsKey(p.id)).map(async provider => {
         const configured = provider.enabledModels;
         if (configured !== undefined) return { id: provider.id, models: configured.map(id => ({ id, name: provider.modelNames?.[id] ?? id })) };
         try { return { id: provider.id, models: (await window.agentApi.discoverModels(provider.id)).models }; }
@@ -55,7 +55,7 @@ export function ModelPicker({ model, disabled }: { model?: string; disabled?: bo
   return <div className="relative flex min-w-0 items-center gap-1.5">
     <SearchableSelect label="Provider" placeholder={settings?.providers.length ? 'Choose provider' : 'Set up provider'} value={providerId}
       disabled={blocked || !groups.length} loading={busy}
-      options={groups.map(item => ({ value: item.id, label: providerCatalog.find(p => p.id === item.id)!.name,
+      options={groups.map(item => ({ value: item.id, label: allProviderCatalog.find(p => p.id === item.id)!.name,
         description: `${item.models.length} enabled model${item.models.length === 1 ? '' : 's'}`, disabled: !item.models.length }))}
       onSelect={async value => {
         const id = value as ProviderId;

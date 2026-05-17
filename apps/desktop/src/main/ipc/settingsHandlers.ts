@@ -1,3 +1,6 @@
+import { detectLocalAgents, installLinks } from '../localAgents/detection.js';
+import { verifyLocalAgent } from '../localAgents/runner.js';
+import { isLocalAgent, localAgentCatalog } from '@flexcrew/core/services/settings/types.js';
 import { shell, type IpcMainInvokeEvent } from 'electron';
 import { pickWorkspaceFolderDialog } from '../attachmentHandlers.js';
 import { parentFromEvent } from '../dialogUtils.js';
@@ -24,6 +27,26 @@ export function registerSettingsHandlers(handle: (channel: string, handler: (eve
   handle('settings:save-provider', (event, input: ProviderInput) => {
     assertSettingsIdle();
     const result = desktopSettings.save(input, prepareProviderSettings);
+    publishSettingsState();
+    event.sender.send('settings:changed');
+    return result;
+  });
+  handle('settings:local-agents', () => detectLocalAgents());
+  handle('settings:local-agent-help', (_event, id: string) => {
+    if (!isLocalAgent(id)) throw new Error('Unknown local agent.');
+    return shell.openExternal(installLinks[id]);
+  });
+  handle('settings:connect-local-agent', async (event, id: string) => {
+    if (!isLocalAgent(id)) throw new Error('Unknown local agent.');
+    assertSettingsIdle();
+    await verifyLocalAgent(id);
+    assertSettingsIdle();
+    const provider = localAgentCatalog.find(item => item.id === id)!;
+    const result = desktopSettings.save({
+      id, endpoint: provider.endpoint, model: 'default', enabledModels: ['default'],
+      modelNames: { default: 'CLI default' }, makeDefault: true,
+      revision: desktopSettings.store.read().revision,
+    }, prepareProviderSettings);
     publishSettingsState();
     event.sender.send('settings:changed');
     return result;

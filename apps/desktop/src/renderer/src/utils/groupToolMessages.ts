@@ -25,6 +25,7 @@ export function groupToolMessages(
           label: msg.content,
           content: next.content,
           timestamp: next.timestamp,
+          attachments: next.attachments,
         });
         i++;
         continue;
@@ -38,6 +39,7 @@ export function groupToolMessages(
         content: '',
         timestamp: msg.timestamp,
         pending: processing && isLast,
+        attachments: msg.attachments,
       });
       continue;
     }
@@ -49,6 +51,7 @@ export function groupToolMessages(
         label: msg.meta || 'Output',
         content: msg.content,
         timestamp: msg.timestamp,
+        attachments: msg.attachments,
       });
       continue;
     }

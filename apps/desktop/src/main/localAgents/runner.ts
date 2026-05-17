@@ -1,5 +1,6 @@
 import { constants } from 'node:fs';
-import { execFile, spawn, type ChildProcess } from 'node:child_process';
+import { AsyncLocalStorage } from 'node:async_hooks';
+import { execFile, spawn } from 'node:child_process';
 import { lstat, mkdir, mkdtemp, open, readdir, realpath, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -9,11 +10,14 @@ import { isLocalAgent, localAgentCatalog, type LocalAgentId } from '@flexcrew/co
 import { findLocalAgent } from './detection.js';
 import { cliInvocation, parseCliLine, type ImageInput } from './protocol.js';
 import { stageAttachment } from '@flexcrew/core/services/attachment/attachmentStore.js';
+import { stopProcessTree } from '@flexcrew/core/utils/processTree.js';
 import { getDesktopAppRoot } from '../desktopPaths.js';
 
 const MAX_OUTPUT = 8 * 1024 * 1024;
 const MAX_PROMPT = 240_000;
 const TIMEOUT = 180_000;
+
+export const localAgentToolEndpoint = new AsyncLocalStorage<string>();
 
 export async function verifyLocalAgent(id: LocalAgentId): Promise<void> {
   const binary = findLocalAgent(id);
@@ -46,19 +50,6 @@ async function prepareImages(images: string[], directory: string): Promise<Image
   return inputs;
 }
 
-function stopProcess(child: ChildProcess): void {
-  if (!child.pid) return;
-  if (process.platform === 'win32' && (child.exitCode !== null || child.signalCode !== null)) return;
-  try {
-    if (process.platform !== 'win32') {
-      process.kill(-child.pid, 'SIGKILL');
-    } else {
-      const taskkill = join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'taskkill.exe');
-      const killer = spawn(taskkill, ['/pid', String(child.pid), '/t', '/f'], { stdio: 'ignore', windowsHide: true });
-      killer.on('error', () => child.kill());
-    }
-  } catch { child.kill(); }
-}
 
 async function* generatedImages(directory: string, sessionName: string): AsyncGenerator<LocalAgentOutput> {
   const output = join(directory, 'outputs');
@@ -89,8 +80,9 @@ async function* generatedImages(directory: string, sessionName: string): AsyncGe
 export async function* runLocalAgent(request: LocalAgentRequest): AsyncGenerator<LocalAgentOutput> {
   const id = request.model.split(':', 1)[0];
   if (!isLocalAgent(id)) throw new Error('Unknown local agent.');
-  if (request.mode === 'finance' || request.mode === 'datahub') {
-    throw new Error('Choose an API provider or Ollama for Finance and DataHub. These modes require FlexCrew tools.');
+  const toolUrl = localAgentToolEndpoint.getStore();
+  if (!toolUrl && (request.mode === 'finance' || request.mode === 'datahub')) {
+    throw new Error('Choose a provider with FlexCrew tools for Finance and DataHub.');
   }
   const agent = localAgentCatalog.find(item => item.id === id)!;
   const binary = findLocalAgent(id);
@@ -107,8 +99,11 @@ export async function* runLocalAgent(request: LocalAgentRequest): AsyncGenerator
     const images = await prepareImages(request.images, directory);
     request.signal?.throwIfAborted();
     await mkdir(join(directory, 'outputs'), { mode: 0o700 });
-    const prompt = request.prompt + '\n\nIf you generate a PNG artifact, save it inside the outputs folder in the current working directory.';
-    const invocation = cliInvocation(id, prompt, images);
+    const tools = toolUrl
+      ? '\n\nUse the FlexCrew MCP tools for workspace and mode actions. Their paths resolve in the FlexCrew workspace. Ask one tool at a time and respect declined actions.'
+      : '';
+    const prompt = request.prompt + tools + '\n\nIf you generate a PNG artifact, save it inside the outputs folder in the current working directory.';
+    const invocation = cliInvocation(id, prompt, images, toolUrl);
     const env = { ...process.env };
     for (const key of ['OPENAI_API_KEY', 'CODEX_API_KEY', 'ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN',
       'CURSOR_API_KEY', 'GEMINI_API_KEY', 'GOOGLE_API_KEY', 'GOOGLE_GENAI_API_KEY']) delete env[key];
@@ -128,7 +123,7 @@ export async function* runLocalAgent(request: LocalAgentRequest): AsyncGenerator
     });
     child.stdin.on('error', () => { /* Early exit is reported through the process status. */ });
     child.stdin.end(invocation.stdin);
-    const abort = () => { if (!closed) stopProcess(child); };
+    const abort = () => { if (!closed) stopProcessTree(child); };
     request.signal?.addEventListener('abort', abort, { once: true });
     if (request.signal?.aborted) abort();
     let timedOut = false;

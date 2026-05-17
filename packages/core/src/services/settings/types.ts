@@ -6,6 +6,9 @@ export type LocalAgentId = typeof localAgentIds[number];
 export function isLocalAgent(id: string): id is LocalAgentId {
   return localAgentIds.some(value => value === id);
 }
+export function localAgentSupportsTools(id: string): boolean {
+  return id === 'codex-cli' || id === 'claude-cli';
+}
 export const providerIds = ['openai', 'anthropic', 'google', 'ollama', 'compatible', ...localAgentIds] as const;
 export type ProviderId = typeof providerIds[number];
 

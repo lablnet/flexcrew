@@ -44,10 +44,11 @@ interface WorkspaceDependencies {
   requestCoworkFolderPermission(folder: string): Promise<boolean>;
   readState(): DesktopAgentState;
   pushState(): void;
+  assertWorkspaceIdle(): void;
 }
 
 export function createDesktopWorkspaces({
-  agentSession, initAgent, requestCoworkFolderPermission, readState, pushState,
+  agentSession, initAgent, requestCoworkFolderPermission, readState, pushState, assertWorkspaceIdle,
 }: WorkspaceDependencies) {
   function hasWorkspaceFolder(mode: AgentMode): boolean {
     if (mode === 'cowork') return !!effectiveCoworkFolders().primary;
@@ -94,6 +95,7 @@ export function createDesktopWorkspaces({
     folders: string[],
     options?: { freshSession?: boolean }
   ): Promise<DesktopAgentState> {
+    assertWorkspaceIdle();
     if (folders.length === 0) throw new Error('No folder selected');
 
     const primary = path.resolve(folders[0]!);
@@ -110,6 +112,7 @@ export function createDesktopWorkspaces({
       }
     }
 
+    assertWorkspaceIdle();
     setCoworkWorkspaceFolders(primary, connected);
 
     const freshSession = options?.freshSession ?? true;
@@ -129,6 +132,7 @@ export function createDesktopWorkspaces({
   }
 
   async function setCoworkWorkspace(folder: string): Promise<DesktopAgentState> {
+    assertWorkspaceIdle();
     const resolved = path.resolve(folder);
 
     if (agentSession.boot && agentSession.config && agentSession.config.agentMode === 'cowork') {
@@ -136,6 +140,7 @@ export function createDesktopWorkspaces({
       if (!allowed) {
         return readState();
       }
+      assertWorkspaceIdle();
       setCoworkWorkspaceFolder(resolved);
       const fast = applyWorkspaceRootInPlace(resolved, 'cowork');
       if (fast) return fast;
@@ -174,6 +179,7 @@ export function createDesktopWorkspaces({
   }
 
   async function removeCoworkFolder(folderPath: string): Promise<DesktopAgentState> {
+    assertWorkspaceIdle();
     if (!agentSession.config || !agentSession.boot) throw new Error('Agent not initialized');
 
     const resolved = path.resolve(folderPath);
@@ -248,6 +254,7 @@ export function createDesktopWorkspaces({
   }
 
   async function setCodeWorkspace(folder: string): Promise<DesktopAgentState> {
+    assertWorkspaceIdle();
     const resolved = path.resolve(folder);
     setCodeWorkspaceFolder(resolved);
 
@@ -267,6 +274,7 @@ export function createDesktopWorkspaces({
   }
 
   async function setDesignWorkspace(folder: string): Promise<DesktopAgentState> {
+    assertWorkspaceIdle();
     const resolved = path.resolve(folder);
     setDesignWorkspaceFolder(resolved);
 

@@ -50,7 +50,7 @@ export function LocalAgentsPanel({ snapshot, disabled, onConnect }: LocalAgentsP
       </summary>
       <p className="my-3 text-sm text-muted-foreground">
         Use an existing CLI sign-in. FlexCrew sends the conversation to that agent and displays its reply.
-        The CLI runs in a temporary folder and applies its own tool permissions and history settings.
+        The CLI runs in a temporary folder. FlexCrew enforces workspace access and approvals for the tools it provides.
       </p>
       {detection && <div className="mb-3 flex flex-wrap gap-1.5" aria-label="Desktop app detection">
         {detection.apps.map(app => <span key={app.name} className="rounded-full border border-white/10 px-2 py-1 text-xs text-muted-foreground">
@@ -84,7 +84,7 @@ export function LocalAgentsPanel({ snapshot, disabled, onConnect }: LocalAgentsP
           ? 'If a CLI is missing, add the folder containing its executable to your user Path in Windows Environment Variables, then restart FlexCrew.'
           : 'If a CLI is missing, install it into ~/.local/bin or add its bin directory to PATH in ~/.zshrc or ~/.bashrc. If you launch FlexCrew from the app launcher, use ~/.local/bin or launch it from your updated terminal.'}
       </p>
-      <p className="mt-2 text-xs text-muted-foreground">Use an API provider or Ollama for Finance and DataHub, which need FlexCrew’s own tools.</p>
+      <p className="mt-2 text-xs text-muted-foreground">Codex CLI and Claude Code can call FlexCrew tools in every mode. Cursor and Antigravity connections send chat only.</p>
       {error && <p className="mt-2 text-xs text-rose-300" role="alert">{error}</p>}
       <Button className="mt-3" variant="outline" disabled={scanning || !!connecting} onClick={() => void scan()}>
         <RefreshCw className="mr-2 h-3 w-3" />{scanning ? 'Scanning…' : 'Scan again'}

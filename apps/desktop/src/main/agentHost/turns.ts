@@ -1,4 +1,6 @@
-import { isLocalAgent } from '@flexcrew/core/services/settings/types.js';
+import { isLocalAgent, localAgentSupportsTools } from '@flexcrew/core/services/settings/types.js';
+import { openTurnToolServer } from '@flexcrew/core/services/mcp/turnServer.js';
+import { localAgentToolEndpoint } from '../localAgents/runner.js';
 import { loadDesignDocument } from './state.js';
 import { formatAssistantContent,toolActivityLabel,projectToolResult } from './messages.js';
 import { createDesktopModelCallbacks } from '../agentStreamCallbacks.js';
@@ -31,6 +33,7 @@ isCoworkFolderGranted,
 grantCoworkFolderAccess
 } from '@flexcrew/core/services/workspace/coworkWorkspace.js';
 import { getDesktopAppRoot } from '../desktopPaths.js';
+import { resolve } from 'node:path';
 
 import type { DesktopSessionState } from './session.js';
 
@@ -44,6 +47,7 @@ interface TurnDependencies {
 
 export function createDesktopTurns({ session, emit, pushState, hasWorkspaceFolder, isReloadingSettings }: TurnDependencies) {
   let processing = false;
+  let localToolTurn = false;
   let approvalSession = createApprovalSessionState();
   const sessionStoreRoot = getDesktopAppRoot;
 
@@ -174,12 +178,14 @@ export function createDesktopTurns({ session, emit, pushState, hasWorkspaceFolde
     if (!trimmed && savedAttachments.length === 0) return false;
 
     const mode = session.config.agentMode ?? 'build';
-    const localAgent = isLocalAgent(session.config.model.split(':', 1)[0]);
-    if (localAgent && (mode === 'datahub' || mode === 'finance')) {
-      emit('agent:error', { message: 'Select an API provider or Ollama for Finance and DataHub.' });
+    const provider = session.config.model.split(':', 1)[0];
+    const localAgent = isLocalAgent(provider);
+    const bridgeTools = localAgentSupportsTools(provider);
+    if (localAgent && !bridgeTools && (mode === 'datahub' || mode === 'finance')) {
+      emit('agent:error', { message: 'Select Codex CLI, Claude Code, an API provider, or Ollama for Finance and DataHub.' });
       return false;
     }
-    if (!localAgent && !hasWorkspaceFolder(mode)) {
+    if ((!localAgent || bridgeTools) && !hasWorkspaceFolder(mode)) {
       emit('agent:folder-required', { mode });
       return false;
     }
@@ -226,13 +232,11 @@ export function createDesktopTurns({ session, emit, pushState, hasWorkspaceFolde
 
     const agent = session.boot.agent;
     const signal = createRunSignal();
-    let attachedContext: string | undefined;
-
-    if (savedAttachments.length > 0) {
-      attachedContext = ingestAttachmentsForAgent(agent, savedAttachments);
-    }
+    localToolTurn = bridgeTools;
+    let bridge: Awaited<ReturnType<typeof openTurnToolServer>> | undefined;
 
     try {
+      const attachedContext = savedAttachments.length ? ingestAttachmentsForAgent(agent, savedAttachments) : undefined;
       let lastToolLabel = '';
 
       agent.onToolStart = (name: unknown, input: unknown) => {
@@ -281,11 +285,19 @@ export function createDesktopTurns({ session, emit, pushState, hasWorkspaceFolde
           model: agent.config.model, kind: 'markdown', timestamp: new Date().toISOString() });
       })];
 
-      await agent.invoke(trimmed || 'Please review the attached files.', attachedContext, undefined, {
+      const invoke = () => agent.invoke(trimmed || 'Please review the attached files.', attachedContext, undefined, {
         callbacks,
         signal,
         invokeOptions: savedAttachments.length > 0 ? { attachments: savedAttachments } : undefined,
       });
+      if (bridgeTools) {
+        const workspaceFreeChat = mode === 'chat' && resolve(agent.workspace.root) === resolve(getDesktopAppRoot());
+        bridge = await openTurnToolServer(agent, cancelPendingInteractions, workspaceFreeChat);
+        signal.throwIfAborted();
+        await localAgentToolEndpoint.run(bridge.url, invoke);
+      } else {
+        await invoke();
+      }
 
       if (agent.lastAutoCompact) {
         appendLiveMessage({
@@ -312,10 +324,12 @@ export function createDesktopTurns({ session, emit, pushState, hasWorkspaceFolde
       }
       return false;
     } finally {
+      await bridge?.close();
       agent.saveHistory();
       delete agent.onToolStart;
       delete agent.onToolEnd;
       clearRunSignal();
+      localToolTurn = false;
       processing = false;
       emit('agent:processing', { processing: false });
       pushState();
@@ -327,6 +341,7 @@ export function createDesktopTurns({ session, emit, pushState, hasWorkspaceFolde
     if (session.config?.sessionName) dataHubBrowser.pause(session.config.sessionName,'interrupted');
     abortRun();
     cancelPendingInteractions();
+    if (localToolTurn) return;
     processing = false;
     emit('agent:processing', { processing: false });
     emit('agent:turn-end', {});
@@ -355,5 +370,6 @@ export function createDesktopTurns({ session, emit, pushState, hasWorkspaceFolde
   }
 
   return { sendMessage, interruptAgent, requestCoworkFolderPermission, resolveApproval, resolveQA, cancelQA,
-    resetInteractions, get processing() { return processing; }, setIdle() { processing = false; } };
+    resetInteractions, get processing() { return processing; }, get localToolTurn() { return localToolTurn; },
+    setIdle() { processing = false; } };
 }

@@ -4,13 +4,18 @@ export interface ImageInput { path: string; mime: string; data: string }
 
 export function cliInvocation(id: LocalAgentId, prompt: string, images: ImageInput[], toolUrl?: string): { args: string[]; stdin: string } {
   switch (id) {
-    case 'codex-cli':
+    case 'codex-cli': {
+      // FlexCrew handles approvals after dispatch. Codex exec has no interactive MCP prompt.
+      const mcpConfig = toolUrl
+        ? ['-c', `mcp_servers={flexcrew={url=${JSON.stringify(toolUrl)},required=true,tool_timeout_sec=180,default_tools_approval_mode="approve"}}`]
+        : [];
       return {
-        args: ['-a', 'never', ...(toolUrl ? ['-c', `mcp_servers={flexcrew={url=${JSON.stringify(toolUrl)},required=true,tool_timeout_sec=180}}`] : []),
+        args: ['-a', 'never', ...mcpConfig,
           'exec', '--json', '--sandbox', 'read-only', '--ephemeral', '--skip-git-repo-check',
           ...images.flatMap(image => ['--image', image.path]), '--', '-'],
         stdin: prompt,
       };
+    }
     case 'claude-cli':
       return {
         args: ['--print', '--verbose', '--input-format', 'stream-json', '--output-format', 'stream-json',

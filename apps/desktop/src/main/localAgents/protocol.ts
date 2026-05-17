@@ -1,4 +1,5 @@
 import type { LocalAgentId } from '@flexcrew/core/services/settings/types.js';
+import { CLI_TOOL_TIMEOUT_MS } from './deadline.js';
 
 export interface ImageInput { path: string; mime: string; data: string }
 
@@ -7,7 +8,7 @@ export function cliInvocation(id: LocalAgentId, prompt: string, images: ImageInp
     case 'codex-cli': {
       // FlexCrew handles approvals after dispatch. Codex exec has no interactive MCP prompt.
       const mcpConfig = toolUrl
-        ? ['-c', `mcp_servers={flexcrew={url=${JSON.stringify(toolUrl)},required=true,tool_timeout_sec=180,default_tools_approval_mode="approve"}}`]
+        ? ['-c', `mcp_servers={flexcrew={url=${JSON.stringify(toolUrl)},required=true,tool_timeout_sec=${CLI_TOOL_TIMEOUT_MS / 1000},default_tools_approval_mode="approve"}}`]
         : [];
       return {
         args: ['-a', 'never', ...mcpConfig,

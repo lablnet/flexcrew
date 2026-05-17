@@ -47,6 +47,15 @@ export function toolActivityLabel(toolName: string, input: unknown): string {
   return target ? `${action} · ${target}` : action;
 }
 
+const LOCAL_TOOL_ACTIVITY = 'flexcrew_local_tool_activity';
+
+/** MCP calls run inside the CLI turn, so store their UI entries with the user's message. */
+export function saveLocalToolActivity(agent: AgentInstance, activity: ChatMessage[]): void {
+  if (!activity.length) return;
+  const user = agent.context.state.messages.findLast(message => message.getType() === 'human');
+  if (user) user.additional_kwargs[LOCAL_TOOL_ACTIVITY] = activity;
+}
+
 function extractScreenshotAttachments(
   sessionRoot: string,
   sessionName: string,
@@ -113,6 +122,15 @@ interface ToolResultProjection {
 export function projectToolResult({
   toolName, content, rawOutput, label, sessionRoot, sessionName,
 }: ToolResultProjection): Omit<ChatMessage, 'id' | 'timestamp'> | undefined {
+  if (/^\[(?:DENIED BY USER|ERROR)\]/.test(content)) {
+    const interrupted = content.startsWith('[DENIED BY USER]') && content.trimEnd().endsWith(': interrupted');
+    return {
+      role: 'tool',
+      kind: 'output',
+      content: interrupted ? 'Tool interrupted before it could run.' : content,
+      meta: label,
+    };
+  }
   if (shouldShowFileDiff(toolName, content)) {
     return { role: 'tool', kind: 'diff', content, meta: parseFileChange(content).filePath };
   }
@@ -148,6 +166,8 @@ export function messagesFromAgent(agent: AgentInstance, sessionRoot: string): Ch
         timestamp: new Date().toISOString(),
         attachments,
       });
+      const activity = m.additional_kwargs?.[LOCAL_TOOL_ACTIVITY];
+      if (Array.isArray(activity)) out.push(...activity as ChatMessage[]);
     } else if (type === 'tool') {
       const toolName = normalizeToolName((m as { name?: string }).name);
       const content = normalizeToolResult(m.content);

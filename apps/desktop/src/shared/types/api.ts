@@ -12,6 +12,12 @@ import type { ScheduleInput, WorkspaceFile } from './workspace.js';
 export type { ApprovalChoice };
 
 export interface AgentApi {
+  listFinanceWorkspaces(): Promise<import('@flexcrew/core/types/finance.js').FinanceWorkspaceSummary[]>;
+  loadFinanceWorkspace(id: string): Promise<import('@flexcrew/core/types/finance.js').FinanceWorkspace>;
+  saveFinanceWorkspace(input: import('@flexcrew/core/types/finance.js').FinanceWorkspaceInput): Promise<import('@flexcrew/core/types/finance.js').FinanceWorkspace>;
+  pickFinanceImport(): Promise<import('@flexcrew/core/types/finance.js').FinanceImportPreview | null>;
+  selectFinanceWorkspace(id: string): Promise<DesktopAgentState>;
+  askFinance(id: string, revision: number, question: string): Promise<DesktopAgentState | null>;
   getDataHubQualitySettings(
     id: string
   ): Promise<
@@ -162,7 +168,7 @@ export interface AgentApi {
   cancelQA: (id: string) => void;
   getState: () => Promise<DesktopAgentState | null>;
   listCommands: () => Promise<SlashCommandInfo[]>;
-  setMode: (mode: 'build' | 'chat' | 'cowork' | 'design' | 'datahub') => Promise<DesktopAgentState>;
+  setMode: (mode: import('@flexcrew/core/types/agent.js').AgentMode) => Promise<DesktopAgentState>;
   listDatasets: () => Promise<import('@flexcrew/core/types/datahub.js').Dataset[]>;
   listExtractionTemplates: () => Promise<
     import('@flexcrew/core/types/datahub.js').ExtractionTemplate[]

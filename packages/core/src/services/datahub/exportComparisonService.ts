@@ -14,7 +14,7 @@ import {
   addDatasetSheet,
   addDetailedChangesSheet,
 } from './excelWorkbook.js';
-import { escapeDelimitedValue } from './exportService.js';
+import { formatCsvRecords } from '../../utils/csv.js';
 import { getRecordColumns } from './recordColumns.js';
 import type {
   ExportComparisonOptions,
@@ -143,16 +143,8 @@ export class DataHubComparisonExportService {
     }
 
     const headers = getRecordColumns(rows);
-    const lines = [
-      headers.map((header) => escapeDelimitedValue(header, delimiter)).join(delimiter),
-    ];
-    for (const row of rows) {
-      lines.push(
-        headers.map((header) => escapeDelimitedValue(row[header], delimiter)).join(delimiter)
-      );
-    }
-
-    fs.writeFileSync(outputPath, lines.join('\n'), 'utf-8');
+    const content = formatCsvRecords(rows, delimiter, headers);
+    fs.writeFileSync(outputPath, content, 'utf-8');
     return outputPath;
   }
 

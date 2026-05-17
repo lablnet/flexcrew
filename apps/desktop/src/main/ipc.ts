@@ -1,3 +1,4 @@
+import { registerFinanceHandlers } from './ipc/financeHandlers.js';
 import { getDataHubScheduleRunner } from './datahub/scheduleRunner.js';
 import { registerDataHubScheduleHandlers } from './ipc/datahubScheduleHandlers.js';
 import { ipcMain, type IpcMainInvokeEvent } from 'electron';
@@ -5,6 +6,8 @@ import { assertApplicationSender } from './ipcSecurity.js';
 import { registerDataHubHandlers } from './ipc/datahubHandlers.js';
 import {
   initAgent,
+  askFinance,
+  selectFinanceWorkspace,
   listSessions,
   switchSession,
   createSession,
@@ -69,6 +72,9 @@ export function registerIpcHandlers(): void {
   };
   registerDataHubHandlers(handle,getCurrentState,undefined,()=>getDataHubScheduleRunner().refresh());
   registerDataHubScheduleHandlers(handle,getCurrentState);
+  registerFinanceHandlers(handle, () => !!getCurrentState()?.processing);
+  handle('finance:select', (_event, id: string) => selectFinanceWorkspace(id));
+  handle('finance:ask', (_event, id: string, revision: number, question: string) => askFinance(id, revision, question));
   handle('agent:init', async (_e, projectRoot?: string) => {
     return initAgent(projectRoot);
   });

@@ -1,4 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
+import { ModelPicker } from '../settings/ModelPicker.js';
 import {
   Briefcase,
   Hammer,
@@ -6,7 +7,6 @@ import {
   Plus,
   Folder,
   Hand,
-  Zap,
   Flame,
   Sun,
   ChevronDown,
@@ -29,6 +29,7 @@ import { cn } from '@lablnet/ui';
 import { CoworkFolderList } from '../cowork/CoworkFolderList.js';
 
 interface ChatViewProps {
+  model?: string;
   agentMode?: AgentMode;
   activeTab: 'chat' | 'cowork' | 'code' | 'design' | 'datahub';
   sessionName: string;
@@ -78,6 +79,7 @@ function tryParseFinanceProposal(content: string): FinanceProposal | null {
 }
 
 export function ChatView({
+  model,
   agentMode,
   activeTab,
   sessionName,
@@ -209,13 +211,7 @@ export function ChatView({
                   />
 
                   <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.08] text-micro font-semibold border-0 text-subtle hover:text-white cursor-pointer transition"
-                    >
-                      <span>Sonnet 4.6 Medium</span>
-                      <ChevronDown className="h-3 w-3" />
-                    </button>
+                    <ModelPicker disabled={processing} />
                     <VoiceInputButton
                       listening={listening}
                       supported={voiceSupported}
@@ -338,11 +334,6 @@ export function ChatView({
                     )}
                   </div>
 
-                  {/* Usage notification */}
-                  <div className="flex items-center gap-1.5 text-2xs text-subtle/70 ml-auto">
-                    <Zap className="h-3 w-3 text-yellow-500 fill-current" />
-                    <span>2× more usage until July 5</span>
-                  </div>
                 </div>
               </div>
 
@@ -508,6 +499,7 @@ export function ChatView({
                 streaming
                 message={{
                   id: 'streaming',
+                  model,
                   role: 'assistant',
                   content: streamText,
                   kind: 'markdown',

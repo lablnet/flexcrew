@@ -39,7 +39,7 @@ export class LinuxKvmDriver implements NativeHypervisorDriver {
 
     try {
       const candidatePaths = [
-        process.env.HYPERMACHINE_KVM_RUNNER,
+        getHostSetting('VM_KVM_RUNNER', 'HYPERMACHINE_KVM_RUNNER'),
         `${process.env.HOME || ''}/.flexcrew/vm/bin/kvm-runner`,
         `${process.cwd()}/native/hypermachine/linux/kvm-runner`,
         '/usr/local/bin/kvm-runner',
@@ -108,3 +108,4 @@ export class LinuxKvmDriver implements NativeHypervisorDriver {
     };
   }
 }
+import { getHostSetting } from '../../config/env.js';

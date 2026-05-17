@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useMemo, type KeyboardEvent } from 'react';
+import { ModelPicker } from '../settings/ModelPicker.js';
 import { 
   Send, 
   Square, 
@@ -340,13 +341,7 @@ export function InputBar({
           </div>
 
           <div className="flex items-center gap-2">
-            <button 
-              type="button"
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.08] text-micro font-semibold border-0 text-subtle hover:text-white cursor-pointer transition"
-            >
-              <span>Sonnet 4.6</span>
-              <ChevronDown className="h-3 w-3" />
-            </button>
+            <ModelPicker disabled={processing} />
             
             <VoiceInputButton
               listening={listening}

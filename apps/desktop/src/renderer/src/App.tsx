@@ -1,4 +1,6 @@
 import { useCallback } from 'react';
+import { useSettings } from './hooks/useSettings.js';
+import { SettingsDialog } from './components/settings/SettingsDialog.js';
 import type { DesignExportFormat } from '@flexcrew/core/types/design.js';
 import { useDesktopAgent } from './hooks/useDesktopAgent.js';
 import { useAppNavigation } from './hooks/useAppNavigation.js';
@@ -15,6 +17,10 @@ import { ScheduleDialog } from './components/schedule/ScheduleDialog.js';
 
 export function App() {
   const agent = useDesktopAgent();
+  const settings = useSettings();
+  const settingsDialog = settings.open ? <SettingsDialog open onboarding={settings.onboarding} snapshot={settings.snapshot}
+    error={settings.error} processing={agent.processing} onClose={() => settings.setOpen(false)}
+    onSaved={next => { settings.setSnapshot(next); if (!agent.state) void agent.retryInit(); }} onReload={() => void settings.refresh()} /> : null;
 
   const navigation = useAppNavigation({
     agentMode: agent.state?.agentMode,
@@ -64,8 +70,8 @@ export function App() {
     [agent],
   );
 
-  if (!agent.ready) return <AppLoadingScreen />;
-  if (!agent.state) return <AppErrorScreen message={agent.error ?? 'Agent did not initialize.'} />;
+  if (!agent.ready) return <><AppLoadingScreen />{settingsDialog}</>;
+  if (!agent.state) return <><AppErrorScreen message={agent.error ?? 'Agent did not initialize.'} /><button onClick={settings.show} className="fixed bottom-6 right-6 rounded-lg bg-indigo-600 px-4 py-2 text-white">Open settings</button>{settingsDialog}</>;
 
   return (
     <>
@@ -93,9 +99,10 @@ export function App() {
               onOpenDatahub={navigation.openDatahub}
               onOpenFinance={navigation.openFinance}
               onCollapse={navigation.collapseSessionSidebar}
+              onOpenSettings={settings.show}
             />
           ) : (
-            <SessionSidebarRail onExpand={navigation.expandSessionSidebar} />
+            <SessionSidebarRail onExpand={navigation.expandSessionSidebar} onOpenSettings={settings.show} />
           )
         }
       >
@@ -104,7 +111,7 @@ export function App() {
           activeTab={navigation.activeTab}
           isDesignPage={navigation.isDesignPage}
           isDatahubPage={navigation.isDatahubPage}
-          browserCovered={!!agent.pendingApproval || !!agent.pendingQA || schedule.dialogOpen}
+          browserCovered={!!agent.pendingApproval || !!agent.pendingQA || schedule.dialogOpen || settings.open}
           dedicatedPage={navigation.dedicatedPage}
           state={agent.state}
           displayMessages={agent.displayMessages}
@@ -147,6 +154,7 @@ export function App() {
           openSchedulePage={() => navigateToPage('schedule')}
         />
       </AppShell>
+      {settingsDialog}
 
       <ScheduleDialog
         open={schedule.dialogOpen}

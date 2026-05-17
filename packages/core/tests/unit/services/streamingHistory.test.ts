@@ -9,7 +9,7 @@ describe('streaming history persistence', () => {
     const writes = vi.fn((messages: BaseMessage[]) => {
       saved = messages;
     });
-    const journal = new StreamingHistory(() => saved, writes, 1);
+    const journal = new StreamingHistory(() => saved, writes, 1, 'openai:original-model');
     return {
       journal,
       writes,
@@ -24,6 +24,7 @@ describe('streaming history persistence', () => {
     f.journal.callbacks.handleLLMNewToken('Hello', {}, 'run-a');
     vi.advanceTimersByTime(200);
     expect(f.saved[1].content).toBe('Hello');
+    expect(f.saved[1].additional_kwargs.flexcrew_model).toBe('openai:original-model');
     f.journal.callbacks.handleLLMNewToken(' world', {}, 'run-a');
     f.journal.callbacks.handleLLMEnd(
       { generations: [[{ message: new AIMessage('Hello world') }]] },
@@ -32,6 +33,7 @@ describe('streaming history persistence', () => {
     expect(f.saved).toHaveLength(2);
     expect(f.saved[1].content).toBe('Hello world');
     expect(f.saved[1].additional_kwargs.stream_partial).toBeUndefined();
+    expect(f.saved[1].additional_kwargs.flexcrew_model).toBe('openai:original-model');
     f.journal.close();
   });
   it('flushes partial text on stop and cancels subsequent timer writes', () => {

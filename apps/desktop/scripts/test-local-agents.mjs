@@ -82,6 +82,10 @@ if (!process.versions.electron) {
         if (marker === 'stop') fs.writeFileSync(process.env.FLEXCREW_HOME + '/stop-url', url);
         const text = await call(tool, args);
         assert(text.includes(expected), text);
+        if (marker === 'build') {
+          const file = await call('read_file', { path: 'fixture.txt' });
+          assert(file.includes('full tool output ends here'), file);
+        }
         return 'MCP ' + marker + ' verified';
       }
     `;
@@ -89,12 +93,16 @@ if (!process.versions.electron) {
       const prompt = fs.readFileSync(0, 'utf8');
       const config = process.argv[process.argv.indexOf('-c') + 1];
       assert(config.includes('default_tools_approval_mode="approve"'));
+      assert(config.includes('tool_timeout_sec=900'));
       assert.equal(process.argv[process.argv.indexOf('--sandbox') + 1], 'read-only');
       assert(!process.argv.includes('--dangerously-bypass-approvals-and-sandbox'));
       const url = config.match(/url="([^"]+)"/)[1];
       ${mcpClient}
       const exercised = await exercise(prompt);
       if (exercised) {
+        if (exercised === 'MCP build verified') {
+          emit({ type: 'item.completed', item: { type: 'agent_message', text: 'Build notes retained' } });
+        }
         emit({ type: 'item.completed', item: { type: 'agent_message', text: exercised } });
         return;
       }
@@ -110,6 +118,7 @@ if (!process.versions.electron) {
       const blocks = input.message.content;
       const config = JSON.parse(process.argv[process.argv.indexOf('--mcp-config') + 1]);
       const url = config.mcpServers.flexcrew.url;
+      assert.equal(process.env.MCP_TOOL_TIMEOUT, '900000');
       ${mcpClient}
       const exercised = await exercise(blocks[0].text);
       if (exercised) {
@@ -176,7 +185,7 @@ if (!process.versions.electron) {
     assert.equal((await evaluate('window.agentApi.getSettings()')).needsSetup, false);
     const workspace = join(process.env.FLEXCREW_HOME, 'workspace');
     mkdirSync(workspace);
-    writeFileSync(join(workspace, 'fixture.txt'), 'workspace evidence');
+    writeFileSync(join(workspace, 'fixture.txt'), 'workspace evidence\n' + 'x'.repeat(800) + '\nfull tool output ends here');
     await evaluate('window.agentApi.setMode("chat")');
     const image = JSON.stringify([{ name: 'test.png', mimeType: 'image/png', kind: 'image', data: png }]);
     const turn = async (prompt, expected, attachments = '[]') => {
@@ -211,8 +220,30 @@ if (!process.versions.electron) {
     await turn('Test MCP cowork', 'MCP cowork verified');
     await evaluate(`window.agentApi.setCodeWorkspace(${JSON.stringify(workspace)})`);
     await evaluate('window.agentApi.setPermissionMode("ask")');
-    await turn('Test MCP build', 'MCP build verified');
+    await turn('Test MCP build', 'Build notes retained\n\nMCP build verified');
     assert.equal(readFileSync(join(workspace, 'created.txt'), 'utf8'), 'approved write');
+    function checkBuildHistory(state) {
+      const start = state.messages.findIndex(message => message.content === 'Test MCP build');
+      assert(start >= 0);
+      const [write, diff, read, output, reply] = state.messages.slice(start + 1);
+      assert.equal(write.role, 'activity', JSON.stringify(state.messages.map(({ role, content }) => [role, content.slice(0, 75)])));
+      assert.match(write.content, /created\.txt/);
+      assert.equal(diff.kind, 'diff');
+      assert.equal(read.role, 'activity');
+      assert.match(read.content, /fixture\.txt/);
+      assert.equal(output.kind, 'output');
+      assert.match(output.content, /full tool output ends here/);
+      assert.equal(reply.content, 'Build notes retained\n\nMCP build verified');
+    }
+    checkBuildHistory(await evaluate('window.agentApi.getState()'));
+    checkBuildHistory(await evaluate('window.agentApi.getState().then(state => window.agentApi.switchSession(state.sessionName))'));
+    const readOutputButton = `[...document.querySelectorAll('.tool-output-header')].find(button => button.textContent.includes('fixture.txt'))`;
+    while (!await evaluate(`!!(${readOutputButton})`)) {
+      assert(Date.now() < deadline, 'The restored tool output did not appear in chat');
+      await new Promise(resolve => setTimeout(resolve, 50));
+    }
+    await evaluate(`if ((${readOutputButton}).getAttribute('aria-expanded') === 'false') (${readOutputButton}).click()`);
+    assert(await evaluate(`[...document.querySelectorAll('.tool-output-body')].some(body => body.textContent.includes('full tool output ends here'))`));
     const pending = evaluate('window.agentApi.sendMessage("Test MCP stop")');
     while (!await evaluate('window.lastApproval?.details.includes("interrupted.txt")')) {
       await Promise.race([pending.then(() => { throw new Error('Turn ended before tool approval'); }), new Promise(resolve => setTimeout(resolve, 50))]);
@@ -220,9 +251,14 @@ if (!process.versions.electron) {
     await assert.rejects(evaluate('window.agentApi.setMode("design")'), /CLI turn/);
     const url = readFileSync(join(process.env.FLEXCREW_HOME, 'stop-url'), 'utf8');
     await evaluate('window.agentApi.interrupt()');
-    await pending;
+    const interrupted = await pending;
+    const stopIndex = interrupted.messages.findIndex(message => message.content === 'Test MCP stop');
+    assert(stopIndex >= 0);
+    assert(interrupted.messages.slice(stopIndex + 1).some(message =>
+      message.kind === 'output' && message.content === 'Tool interrupted before it could run.'));
     assert(!existsSync(join(workspace, 'interrupted.txt')));
     await assert.rejects(fetch(url));
+    checkBuildHistory(await evaluate('window.agentApi.getState()'));
     const shell = evaluate('window.agentApi.sendMessage("Test MCP shell")');
     while (!existsSync(join(workspace, 'active-shell.txt'))) {
       await Promise.race([shell.then(() => { throw new Error('The approved shell command did not start'); }), new Promise(resolve => setTimeout(resolve, 50))]);
@@ -244,15 +280,16 @@ if (!process.versions.electron) {
     await evaluate('window.agentApi.setMode("datahub")');
     const site = createServer((_req, res) => res.writeHead(200, { 'Content-Type': 'text/html' }).end('<h1>DataHub CLI fixture</h1>'));
     await new Promise(resolve => site.listen(0, '127.0.0.1', resolve));
+    const session = JSON.stringify((await evaluate('window.agentApi.getState()')).sessionName);
     try {
-      const state = await evaluate('window.agentApi.getState()');
-      const session = JSON.stringify(state.sessionName);
       await evaluate(`window.agentApi.dataHubBrowserBounds(${session}, { x: 30, y: 30, width: 480, height: 320 })`);
       await evaluate(`window.agentApi.dataHubBrowserOpen(${session}, "http://127.0.0.1:${site.address().port}")`);
       await evaluate(`window.agentApi.dataHubBrowserControl(${session}, "resume")`);
       await turn('Test MCP datahub', 'MCP datahub verified');
     } finally {
+      await evaluate(`window.agentApi.dataHubBrowserControl(${session}, "close")`);
       site.close();
+      site.closeAllConnections();
     }
     console.log('Local agent smoke passed: four CLI protocols, images and MCP tool calls in all six modes, including approval and Stop.');
     app.exit(0);

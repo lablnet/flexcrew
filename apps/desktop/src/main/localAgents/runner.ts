@@ -12,12 +12,14 @@ import { cliInvocation, parseCliLine, type ImageInput } from './protocol.js';
 import { stageAttachment } from '@flexcrew/core/services/attachment/attachmentStore.js';
 import { stopProcessTree } from '@flexcrew/core/utils/processTree.js';
 import { getDesktopAppRoot } from '../desktopPaths.js';
+import { CLI_TOOL_TIMEOUT_MS, startCliDeadline } from './deadline.js';
 
 const MAX_OUTPUT = 8 * 1024 * 1024;
 const MAX_PROMPT = 240_000;
-const TIMEOUT = 180_000;
-
-export const localAgentToolEndpoint = new AsyncLocalStorage<string>();
+export const localAgentToolEndpoint = new AsyncLocalStorage<{
+  url: string;
+  watchInteractions(listener: (waiting: boolean) => void): () => void;
+}>();
 
 export async function verifyLocalAgent(id: LocalAgentId): Promise<void> {
   const binary = findLocalAgent(id);
@@ -80,7 +82,8 @@ async function* generatedImages(directory: string, sessionName: string): AsyncGe
 export async function* runLocalAgent(request: LocalAgentRequest): AsyncGenerator<LocalAgentOutput> {
   const id = request.model.split(':', 1)[0];
   if (!isLocalAgent(id)) throw new Error('Unknown local agent.');
-  const toolUrl = localAgentToolEndpoint.getStore();
+  const toolEndpoint = localAgentToolEndpoint.getStore();
+  const toolUrl = toolEndpoint?.url;
   if (!toolUrl && (request.mode === 'finance' || request.mode === 'datahub')) {
     throw new Error('Choose a provider with FlexCrew tools for Finance and DataHub.');
   }
@@ -107,6 +110,10 @@ export async function* runLocalAgent(request: LocalAgentRequest): AsyncGenerator
     const env = { ...process.env };
     for (const key of ['OPENAI_API_KEY', 'CODEX_API_KEY', 'ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN',
       'CURSOR_API_KEY', 'GEMINI_API_KEY', 'GOOGLE_API_KEY', 'GOOGLE_GENAI_API_KEY']) delete env[key];
+    if (id === 'claude-cli' && toolUrl) {
+      env.MCP_TOOL_TIMEOUT = String(CLI_TOOL_TIMEOUT_MS);
+      env.CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT = String(CLI_TOOL_TIMEOUT_MS);
+    }
     const child = spawn(binary.command, [...binary.prefix, ...invocation.args], {
       cwd: directory, env, windowsHide: true, detached: process.platform !== 'win32',
       stdio: ['pipe', 'pipe', 'pipe'],
@@ -126,8 +133,15 @@ export async function* runLocalAgent(request: LocalAgentRequest): AsyncGenerator
     const abort = () => { if (!closed) stopProcessTree(child); };
     request.signal?.addEventListener('abort', abort, { once: true });
     if (request.signal?.aborted) abort();
-    let timedOut = false;
-    const timer = setTimeout(() => { timedOut = true; abort(); }, TIMEOUT);
+    let timeoutMessage: string | undefined;
+    const deadline = startCliDeadline(reason => {
+      if (closed) return;
+      timeoutMessage = reason === 'waiting'
+        ? 'The turn ended after waiting ten minutes for your response.'
+        : `${agent.name} did not finish within three minutes of active work.`;
+      abort();
+    });
+    const unwatch = toolEndpoint?.watchInteractions(deadline.setWaiting);
     try {
       let total = 0;
       let buffer = '';
@@ -137,7 +151,10 @@ export async function* runLocalAgent(request: LocalAgentRequest): AsyncGenerator
       const receive = (line: string): string | undefined => {
         const event = parseCliLine(id, line);
         failed ||= !!event.failed;
-        if (event.final !== undefined) final = event.final;
+        if (event.final !== undefined) {
+          // Codex can complete multiple visible assistant messages within one turn.
+          final = id === 'codex-cli' && final ? final + '\n\n' + event.final : event.final;
+        }
         if (event.delta) streamed += event.delta;
         return event.delta;
       };
@@ -156,7 +173,7 @@ export async function* runLocalAgent(request: LocalAgentRequest): AsyncGenerator
       if (delta) yield { text: delta };
       const status = await exited;
       request.signal?.throwIfAborted();
-      if (timedOut) throw new Error(`${agent.name} did not finish within three minutes.`);
+      if (timeoutMessage) throw new Error(timeoutMessage);
       if (launchFailed) throw new Error(`Could not launch ${agent.name}. Check the executable and PATH.`);
       if (status !== 0 || failed) {
         if (/not logged in|sign in|authenticat|unauthorized|login required/i.test(stderr)) {
@@ -179,7 +196,8 @@ export async function* runLocalAgent(request: LocalAgentRequest): AsyncGenerator
       } catch { /* File artifacts are optional and should not discard a completed reply. */ }
       if (!hasImage && !final?.trim() && !streamed.trim()) throw new Error(`${agent.name} returned no reply.`);
     } finally {
-      clearTimeout(timer);
+      unwatch?.();
+      deadline.dispose();
       request.signal?.removeEventListener('abort', abort);
       abort();
       await exited;

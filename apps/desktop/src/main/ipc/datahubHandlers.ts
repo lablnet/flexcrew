@@ -35,10 +35,16 @@ export function registerDataHubHandlers(
   onCatalogMutation?: () => void
 ): void {
   const running = new Map<string, AbortController>();
-  /** Check that a browser request belongs to the currently active DataHub chat. */
+  /** Check that a browser request belongs to the currently active session. */
   const active = (name: string) => {
     const state = getState();
-    return state?.agentMode === 'datahub' && state.sessionName === name;
+    return (
+      (state?.agentMode === 'datahub' ||
+        state?.agentMode === 'coding' ||
+        state?.agentMode === 'build' ||
+        state?.agentMode === 'cowork') &&
+      state.sessionName === name
+    );
   };
   /** Reject mutations/actions from a stale chat after mode or session switching. */
   const requireActive = (name: string) => {

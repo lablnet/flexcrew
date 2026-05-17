@@ -488,6 +488,7 @@ export function ChatView({
                     label={item.label}
                     content={item.content}
                     pending={item.pending}
+                    attachments={item.attachments}
                   />
                 );
               }

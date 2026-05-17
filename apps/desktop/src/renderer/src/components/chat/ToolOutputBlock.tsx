@@ -2,11 +2,14 @@ import { useState } from 'react';
 import { cn } from '@lablnet/ui';
 import { ChevronDown, Loader2, Wrench } from 'lucide-react';
 import { MarkdownContent } from './MarkdownContent.js';
+import { MessageAttachments } from './attachments/MessageAttachments.js';
+import type { MessageAttachment } from '../../../../shared/types.js';
 
 interface ToolOutputBlockProps {
   label: string;
   content: string;
   pending?: boolean;
+  attachments?: MessageAttachment[];
 }
 
 function outputLineCount(content: string): number {
@@ -18,7 +21,7 @@ function usesMarkdown(content: string): boolean {
   return /```/.test(content);
 }
 
-export function ToolOutputBlock({ label, content, pending }: ToolOutputBlockProps) {
+export function ToolOutputBlock({ label, content, pending, attachments }: ToolOutputBlockProps) {
   const [expanded, setExpanded] = useState(false);
   const hasContent = content.trim().length > 0;
   const expandable = hasContent && !pending;
@@ -70,6 +73,11 @@ export function ToolOutputBlock({ label, content, pending }: ToolOutputBlockProp
               )}
             </div>
           )}
+          {attachments?.length ? (
+            <div className="mt-2">
+              <MessageAttachments attachments={attachments} />
+            </div>
+          ) : null}
         </div>
       </div>
     </div>

@@ -21,7 +21,7 @@ export class DataHubBrowserTool extends CoreTool<typeof BrowserCommandSchema> {
     const context = getDataHubBrowserContext();
     if (!bridge || !context)
       throw new Error(
-        'Visible DataHub browser is available only in an active desktop DataHub chat.'
+        'Visible browser is available only in an active desktop session.'
       );
     const result = await bridge.command(context.sessionName, input, context.signal);
     const visual = result as { kind?: string; screenshot?: DataHubScreenshot; snapshot?: unknown };

@@ -340,6 +340,11 @@ const agentApi = {
     ipcRenderer.on('agent:tool-start', sub);
     return () => ipcRenderer.removeListener('agent:tool-start', sub);
   },
+  onBrowserOpened: (cb: (data: { sessionName?: string }) => void) => {
+    const sub = (_: unknown, data: { sessionName?: string }) => cb(data);
+    ipcRenderer.on('agent:browser-opened', sub);
+    return () => ipcRenderer.removeListener('agent:browser-opened', sub);
+  },
   onApprovalNeeded: (cb: (data: { id: string; type: string; details: string }) => void) => {
     const sub = (_: unknown, data: { id: string; type: string; details: string }) => cb(data);
     ipcRenderer.on('agent:approval-needed', sub);

@@ -526,8 +526,17 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
     signal: AbortSignal | undefined,
     operation: (entry: BrowserSession, check: () => void) => Promise<T>
   ): Promise<T> {
-    if (this.active !== name)
-      throw new Error('The DataHub browser must be visible before agent control.');
+    if (this.active !== name) {
+      // If the browser was just requested or mounted, wait up to 2 seconds for layout bounds to sync
+      const start = Date.now();
+      while (this.active !== name && Date.now() - start < 2000) {
+        if (signal?.aborted) throw new Error('Operation aborted');
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      if (this.active !== name) {
+        throw new Error('The DataHub browser must be visible before agent control.');
+      }
+    }
     const entry = this.entries.get(name) || this.create(name);
     return queueBrowserOperation(entry, signal, operation, {
       isCurrent: () => this.entries.get(name) === entry,

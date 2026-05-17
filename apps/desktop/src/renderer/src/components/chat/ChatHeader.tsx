@@ -1,3 +1,4 @@
+import { PanelRight } from 'lucide-react';
 import { useTokenUsageVisibility } from '../../hooks/useTokenUsageVisibility.js';
 import { TopBar } from '@lablnet/ui';
 import type { ContextUsage } from '@flexcrew/core/types/core.js';
@@ -14,6 +15,8 @@ interface ChatHeaderProps {
   vmStatus: { ready: boolean; message: string; backend?: string };
   onModeChange: (mode: AgentMode) => void;
   onConnectFolders?: () => void;
+  sidebarOpen?: boolean;
+  onToggleSidebar?: () => void;
 }
 
 function formatTokens(n: number): string {
@@ -46,6 +49,8 @@ export function ChatHeader({
   coworkProjectName,
   vmStatus,
   onConnectFolders,
+  sidebarOpen = true,
+  onToggleSidebar,
 }: ChatHeaderProps) {
   const { used, total, remaining, percent } = contextUsage;
   const showTokenUsage = useTokenUsageVisibility();
@@ -104,6 +109,21 @@ export function ChatHeader({
             </span>
             <span className="text-2xs text-subtle-dim">({percent.toFixed(0)}%)</span>
           </div>}
+          {onToggleSidebar && (
+            <button
+              type="button"
+              onClick={onToggleSidebar}
+              aria-pressed={sidebarOpen}
+              title={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
+              className={`p-1.5 rounded-lg transition cursor-pointer border-0 ${
+                sidebarOpen
+                  ? 'bg-white/[0.08] text-white'
+                  : 'bg-transparent text-subtle hover:bg-white/[0.06] hover:text-white'
+              }`}
+            >
+              <PanelRight className="h-4 w-4" />
+            </button>
+          )}
         </div>
       )}
     />

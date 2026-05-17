@@ -1,4 +1,7 @@
 import { getDataHubScheduleRunner, type DataHubScheduleRunner } from './datahub/scheduleRunner.js';
+import { setFlexCrewSettingsResolver } from '@flexcrew/core/config/env.js';
+import { desktopSettings } from './settings/settingsService.js';
+setFlexCrewSettingsResolver(key => desktopSettings.runtimeValue(key));
 import { app, shell, BrowserWindow, Tray, Menu, nativeImage } from 'electron';
 import { join, dirname } from 'path';
 import { existsSync } from 'fs';

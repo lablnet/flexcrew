@@ -120,6 +120,7 @@ export function DataHubPage({
 
         {/* Chat / Messages View */}
         <ChatView
+          model={model}
           activeTab="datahub"
           sessionName={sessionName}
           agentMode={agentMode}

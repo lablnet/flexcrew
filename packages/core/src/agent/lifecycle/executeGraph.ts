@@ -7,6 +7,7 @@ import type { AgentRuntime } from '../../types/agent_runtime.js';
 import type { BaseMessage } from '@langchain/core/messages';
 import { graphConfig } from '../graph/config.js';
 import { saveHistory } from './history.js';
+import { recordModelDiagnostic } from '../../services/agent/diagnostics.js';
 
 interface GraphTurnResult {
   messages?: BaseMessage[];
@@ -41,16 +42,31 @@ export async function executeGraphTurn(
     ? new StreamingHistory(
         () => agent.sessionStore.load(agent.sessionName) ?? agent.context.state.messages,
         (snapshot) => agent.sessionStore.save(agent.sessionName, snapshot),
-        agent.context.state.messages.length
+        agent.context.state.messages.length,
+        agent.config.model,
       )
     : undefined;
   /** Persist the latest streamed text immediately before cancellation unwinds the graph. */
   const flushOnAbort = () => streaming?.flush();
   signal?.addEventListener('abort', flushOnAbort, { once: true });
   let callbacks = runConfig?.callbacks;
-  if (streaming) {
+  if (streaming || agent.config.verbose) {
     const manager = CallbackManager.configure(runConfig?.callbacks) ?? new CallbackManager();
-    manager.addHandler(BaseCallbackHandler.fromMethods(streaming.callbacks), true);
+    if (streaming) manager.addHandler(BaseCallbackHandler.fromMethods(streaming.callbacks), true);
+    if (agent.config.verbose) {
+      const starts = new Map<string, number>();
+      const finish = (event: 'model:complete' | 'model:error', runId: string) => {
+        recordModelDiagnostic(agent.config, { event, stream: agent.config.stream, durationMs: Date.now() - (starts.get(runId) ?? Date.now()) });
+        starts.delete(runId);
+      };
+      manager.addHandler(BaseCallbackHandler.fromMethods({
+        handleLLMStart(_model: unknown, _prompts: unknown, runId: string) {
+          starts.set(runId, Date.now()); recordModelDiagnostic(agent.config, { event: 'model:start', stream: agent.config.stream });
+        },
+        handleLLMEnd(_output: unknown, runId: string) { finish('model:complete', runId); },
+        handleLLMError(_error: unknown, runId: string) { finish('model:error', runId); },
+      }), true);
+    }
     callbacks = manager;
   }
 

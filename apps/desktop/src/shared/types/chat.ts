@@ -17,6 +17,8 @@ export interface ChatMessage {
   timestamp: string;
   kind?: ChatMessageKind;
   meta?: string;
+  /** Provider:model captured for this reply, independent of the currently selected model. */
+  model?: string;
   attachments?: MessageAttachment[];
 }
 

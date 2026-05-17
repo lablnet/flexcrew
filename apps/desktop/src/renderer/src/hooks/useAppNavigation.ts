@@ -61,6 +61,7 @@ export function useAppNavigation({
     }
     const expected: AgentTab =
       agentMode === 'cowork' ? 'cowork' : agentMode === 'chat' ? 'chat' : 'code';
+    setAgentTab(expected);
     if (current !== expected) setMainView(expected);
   }, [agentMode]);
 

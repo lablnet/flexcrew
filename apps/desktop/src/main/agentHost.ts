@@ -1,4 +1,56 @@
+import { createDesktopModelCallbacks } from './agentStreamCallbacks.js';
+import { applyRolePolicy } from '@flexcrew/core/agent/roles.js';
 import { bindFinanceWorkspace, clearFinanceWorkspace } from '@flexcrew/core/services/finance/context.js';
+import { desktopSettings } from './settings/settingsService.js';
+import { setProviderCredentialResolver } from '@flexcrew/core/llm/credentials.js';
+import { providerCatalog, type ProviderId } from '@flexcrew/core/services/settings/types.js';
+import { setFlexCrewSettingsResolver } from '@flexcrew/core/config/env.js';
+
+function installSettingsCredentials(): void {
+  setFlexCrewSettingsResolver(key => desktopSettings.runtimeValue(key));
+  desktopSettings.installMcpCredentials();
+  setProviderCredentialResolver(provider => {
+    const id = provider === 'google_genai' ? 'google' : provider;
+    if (!providerCatalog.some(p => p.id === id)) throw new Error('Configure this provider in Settings before using it.');
+    const value = desktopSettings.resolve(id as ProviderId);
+    // Allows the workspace to open before setup. sendMessage blocks unconfigured turns.
+    return { ...value, configured: !!value.apiKey || id === 'ollama' || id === 'compatible', apiKey: value.apiKey || 'flexcrew-not-configured' };
+  });
+}
+
+export function assertSettingsIdle(): void {
+  if (processing || activeScheduleRuns.size || settingsReloading) throw new Error('Wait for the current task or settings update to finish before changing settings.');
+}
+
+export function prepareProviderSettings(): (() => void) | undefined {
+  assertSettingsIdle();
+  if (!boot || !config) return;
+  const { model, contextWindow, agentMode: _defaultMode, ...options } = desktopSettings.agentConfig(config.projectRoot);
+  // A private chat stays private: enabling history must not save earlier private turns retroactively.
+  if (!config.persistHistory) options.persistHistory = false;
+  const effective = applyRolePolicy(boot.agent.role, { ...config, ...options, model, contextWindow });
+  if (config.coworkProjectId) effective.appendSystemPrompt = config.appendSystemPrompt;
+  const activate = boot.agent.prepareModelUpdate(effective);
+  return () => { activate(); config = effective; };
+}
+
+export function publishSettingsState(): void { pushState(); }
+
+export function getIntegrationRuntime() {
+  return boot;
+}
+
+export async function reloadSettingsIntegrations(): Promise<void> {
+  assertSettingsIdle();
+  if (!boot) return;
+  settingsReloading = true;
+  try {
+    boot.pluginHost.manager.setExtraDirs(desktopSettings.store.read().pluginDirs);
+    await boot.pluginHost.reload(boot.agent);
+    await boot.mcpHost.reload(boot.agent);
+    pushState();
+  } finally { settingsReloading = false; }
+}
 import { getFinanceStore } from '@flexcrew/core/services/finance/store.js';
 import { dataHubBrowser } from './browser/datahubBrowser.js';
 import { BrowserWindow, shell, clipboard, Notification } from 'electron';
@@ -8,7 +60,6 @@ import { getAllSubagentEntries } from '@flexcrew/core/services/agent/subagentReg
 import { setVmBridge } from '@flexcrew/core/services/bridge/vmBridge.js';
 import { createVmBridge, checkVmReadiness } from './vm/vmService.js';
 import type { AgentMode } from '@flexcrew/core/types/agent.js';
-import { ConfigManager } from '@flexcrew/core/config/loader.js';
 import { bootstrapAgent } from '@flexcrew/core/services/bootstrap/agentBootstrap.js';
 import type { BootstrappedAgent } from '@flexcrew/core/types/bootstrap.js';
 import { SessionStore } from '@flexcrew/core/services/session/sessionStore.js';
@@ -120,6 +171,7 @@ let boot: BootstrappedAgent | null = null;
 let config: AgentConfig | null = null;
 let sessionStore: SessionStore | null = null;
 let processing = false;
+let settingsReloading = false;
 let approvalSession: ApprovalSessionState = createApprovalSessionState();
 /** Last code session — restored when switching to Code tab. */
 let lastCodeSessionName: string | null = null;
@@ -409,6 +461,7 @@ function messagesFromAgent(agent: AgentInstance): ChatMessage[] {
           id: `hist-${index++}`,
           role: 'assistant',
           content: text,
+          model: typeof m.additional_kwargs?.flexcrew_model === 'string' ? m.additional_kwargs.flexcrew_model : undefined,
           kind: 'markdown',
           timestamp: new Date().toISOString(),
         });
@@ -420,7 +473,7 @@ function messagesFromAgent(agent: AgentInstance): ChatMessage[] {
 
 function getAgentContextUsage(agent: AgentInstance): ContextUsage {
   if (typeof agent.context.getContextUsage === 'function') {
-    return agent.context.getContextUsage();
+    return { ...agent.context.getContextUsage(), contextWindowSource: agent.config.contextWindowSource };
   }
   const [used, total, percent] = agent.usage;
   return {
@@ -927,6 +980,7 @@ export async function initAgent(
   agentMode?: AgentMode,
   overrides?: InitAgentOverrides
 ): Promise<DesktopAgentState> {
+  if (settingsReloading) throw new Error('Wait for the settings update to finish.');
   await shutdownBoot();
 
   setVmBridge(createVmBridge());
@@ -947,12 +1001,13 @@ export async function initAgent(
     },
   });
 
-  const mode = agentMode ?? config?.agentMode ?? 'cowork';
+  const mode = agentMode ?? config?.agentMode ?? desktopSettings.store.read().preferences.defaultMode;
   const workspaceRoot = projectRoot
     ? path.resolve(projectRoot)
     : resolveWorkspaceRoot(mode);
 
-  config = ConfigManager.loadFromEnv(workspaceRoot);
+  installSettingsCredentials();
+  config = desktopSettings.agentConfig(workspaceRoot);
   config.sessionStoreRoot = sessionStoreRoot();
   if (sessionName) config.sessionName = sessionName;
   if (!config.sessionName) config.sessionName = defaultSessionName(mode);
@@ -1028,7 +1083,7 @@ export async function switchSession(name: string): Promise<DesktopAgentState> {
   }
   const mode = sessionModeForName(name);
   const workspace = resolveWorkspaceRoot(mode);
-  const fresh = ConfigManager.loadFromEnv(workspace);
+  const fresh = desktopSettings.agentConfig(workspace);
   return initAgent(workspace, name, mode, {
     coworkProjectId: undefined,
     appendSystemPrompt: fresh.appendSystemPrompt,
@@ -1056,7 +1111,7 @@ export async function createSession(modeOverride?: AgentMode, name?: string): Pr
 
   const session = name ?? freshSessionName(mode);
   const workspace = resolveWorkspaceRoot(mode);
-  const fresh = ConfigManager.loadFromEnv(workspace);
+  const fresh = desktopSettings.agentConfig(workspace);
 
   return initAgent(workspace, session, mode, {
     coworkProjectId: undefined,
@@ -1118,7 +1173,7 @@ export async function setCoworkWorkspaces(
     : config?.sessionName && isCoworkSessionName(config.sessionName)
       ? config.sessionName
       : freshSessionName('cowork');
-  const fresh = ConfigManager.loadFromEnv(primary);
+  const fresh = desktopSettings.agentConfig(primary);
   const persistedConnected = getCoworkConnectedDirs();
 
   return initAgent(primary, session, 'cowork', {
@@ -1189,7 +1244,7 @@ export async function removeCoworkFolder(folderPath: string): Promise<DesktopAge
       const session = config.sessionName && isCoworkSessionName(config.sessionName)
         ? config.sessionName
         : freshSessionName('cowork');
-      const fresh = ConfigManager.loadFromEnv(getDesktopAppRoot());
+      const fresh = desktopSettings.agentConfig(getDesktopAppRoot());
       return initAgent(getDesktopAppRoot(), session, 'cowork', {
         coworkProjectId: undefined,
         appendSystemPrompt: fresh.appendSystemPrompt ?? '',
@@ -1239,7 +1294,7 @@ function applyWorkspaceRootInPlace(resolved: string, mode: AgentMode): DesktopAg
   if (boot.agent.workspace) {
     boot.agent.workspace.root = resolved;
   }
-  const fresh = ConfigManager.loadFromEnv(resolved);
+  const fresh = desktopSettings.agentConfig(resolved);
   if (fresh.appendSystemPrompt) {
     config.appendSystemPrompt = fresh.appendSystemPrompt;
   }
@@ -1261,7 +1316,7 @@ export async function setCodeWorkspace(folder: string): Promise<DesktopAgentStat
 
   return initAgent(resolved, session, 'build', {
     coworkProjectId: undefined,
-    appendSystemPrompt: ConfigManager.loadFromEnv(resolved).appendSystemPrompt,
+    appendSystemPrompt: desktopSettings.agentConfig(resolved).appendSystemPrompt,
     connectedDirs: [],
   });
 }
@@ -1280,7 +1335,7 @@ export async function setDesignWorkspace(folder: string): Promise<DesktopAgentSt
 
   return initAgent(resolved, session, 'design', {
     coworkProjectId: undefined,
-    appendSystemPrompt: ConfigManager.loadFromEnv(resolved).appendSystemPrompt,
+    appendSystemPrompt: desktopSettings.agentConfig(resolved).appendSystemPrompt,
     connectedDirs: [],
   });
 }
@@ -1331,7 +1386,7 @@ export async function setAgentMode(mode: AgentMode): Promise<DesktopAgentState> 
 
     return initAgent(getDesktopAppRoot(), session, 'chat', {
       coworkProjectId: undefined,
-      appendSystemPrompt: ConfigManager.loadFromEnv(getDesktopAppRoot()).appendSystemPrompt,
+      appendSystemPrompt: desktopSettings.agentConfig(getDesktopAppRoot()).appendSystemPrompt,
       connectedDirs: [],
     });
   }
@@ -1347,7 +1402,7 @@ export async function setAgentMode(mode: AgentMode): Promise<DesktopAgentState> 
 
     return initAgent(workspace, session, 'design', {
       coworkProjectId: undefined,
-      appendSystemPrompt: ConfigManager.loadFromEnv(workspace).appendSystemPrompt,
+      appendSystemPrompt: desktopSettings.agentConfig(workspace).appendSystemPrompt,
       connectedDirs: [],
     });
   }
@@ -1363,7 +1418,7 @@ export async function setAgentMode(mode: AgentMode): Promise<DesktopAgentState> 
 
     return initAgent(workspace, session, 'datahub', {
       coworkProjectId: undefined,
-      appendSystemPrompt: ConfigManager.loadFromEnv(workspace).appendSystemPrompt,
+      appendSystemPrompt: desktopSettings.agentConfig(workspace).appendSystemPrompt,
       connectedDirs: [],
     });
   }
@@ -1378,7 +1433,7 @@ export async function setAgentMode(mode: AgentMode): Promise<DesktopAgentState> 
 
   return initAgent(workspace, session, 'build', {
     coworkProjectId: undefined,
-    appendSystemPrompt: ConfigManager.loadFromEnv(workspace).appendSystemPrompt,
+    appendSystemPrompt: desktopSettings.agentConfig(workspace).appendSystemPrompt,
     connectedDirs: [],
   });
 }
@@ -1431,7 +1486,7 @@ export async function selectCoworkProject(projectId: string): Promise<DesktopAge
     setCoworkWorkspaceFolder(explicitWorkDir);
   }
 
-  const envConfig = ConfigManager.loadFromEnv(workspace);
+  const envConfig = desktopSettings.agentConfig(workspace);
   const appendSystemPrompt = mergeAppendSystemPrompt(
     envConfig.appendSystemPrompt,
     buildCoworkProjectSystemPrompt(workspace, project)
@@ -1674,7 +1729,11 @@ export async function sendMessage(
   attachmentInputs?: StagedAttachmentInput[],
   existingAttachments?: MessageAttachment[],
 ): Promise<boolean> {
-  if (!boot || !config || processing) return false;
+  if (!boot || !config || processing || settingsReloading) return false;
+  if (desktopSettings.snapshot().needsSetup) {
+    emit('agent:setup-required', {});
+    return false;
+  }
   const trimmed = text.trim();
   const savedAttachments = resolveMessageAttachments(attachmentInputs, existingAttachments);
   if (!trimmed && savedAttachments.length === 0) return false;
@@ -1734,7 +1793,6 @@ export async function sendMessage(
   }
 
   try {
-    let streamedText = '';
     let lastToolLabel = '';
 
     (agent as any).onToolStart = (name: unknown, input: unknown) => {
@@ -1784,35 +1842,11 @@ export async function sendMessage(
       }
     };
 
-    const callbacks = [
-      {
-        handleLLMStart() {
-          streamedText = '';
-          emit('agent:stream-start', {});
-        },
-        handleLLMNewToken(token: string) {
-          streamedText += token;
-          emit('agent:stream-token', { token, full: streamedText });
-        },
-        handleLLMEnd(output: any) {
-          const message = output.generations?.[0]?.[0]?.message;
-          if (message) {
-            const formatted = formatAssistantContent(message.content);
-            if (formatted) {
-              appendLiveMessage({
-                id: msgId(),
-                role: 'assistant',
-                content: formatted,
-                kind: 'markdown',
-                timestamp: new Date().toISOString(),
-              });
-            }
-          }
-          emit('agent:stream-end', { text: streamedText });
-          streamedText = '';
-        },
-      },
-    ];
+    const callbacks = [createDesktopModelCallbacks(agent.config.stream, emit, content => {
+      const formatted = formatAssistantContent(content);
+      if (formatted) appendLiveMessage({ id: msgId(), role: 'assistant', content: formatted,
+        model: agent.config.model, kind: 'markdown', timestamp: new Date().toISOString() });
+    })];
 
     await agent.invoke(trimmed || 'Please review the attached files.', attachedContext, undefined, {
       callbacks,

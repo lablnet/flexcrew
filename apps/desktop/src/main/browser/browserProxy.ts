@@ -1,5 +1,5 @@
 import type { ProxyConfig, WebContents } from 'electron';
-import { getFlexCrewEnv } from '@flexcrew/core/config/env.js';
+import { desktopSettings } from '../settings/settingsService.js';
 
 interface ProxySettings {
   url?: string;
@@ -16,17 +16,12 @@ export interface DataHubProxyConfig {
 
 /** Parse explicit settings or environment defaults without exposing credentials in errors/rules. */
 export function readDataHubProxyConfig(
-  settings: ProxySettings = {
-    url: getFlexCrewEnv('DATAHUB_PROXY_URL'),
-    username: getFlexCrewEnv('DATAHUB_PROXY_USERNAME'),
-    password: getFlexCrewEnv('DATAHUB_PROXY_PASSWORD'),
-    bypass: getFlexCrewEnv('DATAHUB_PROXY_BYPASS'),
-  }
+  settings: ProxySettings = desktopSettings.proxySettings()
 ): DataHubProxyConfig | undefined {
   if (!settings.url?.trim()) {
     if (settings.username || settings.password || settings.bypass?.trim())
       throw new Error(
-        'FLEXCREW_DATAHUB_PROXY_URL is required when proxy credentials or bypass rules are configured.'
+        'A proxy URL is required when proxy credentials or bypass rules are configured.'
       );
     return;
   }

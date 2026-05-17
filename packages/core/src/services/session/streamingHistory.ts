@@ -13,7 +13,8 @@ export class StreamingHistory {
   constructor(
     private readonly read: () => BaseMessage[],
     private readonly write: (messages: BaseMessage[]) => void,
-    private readonly historyLength: number
+    private readonly historyLength: number,
+    private readonly model?: string,
   ) {}
 
   readonly callbacks = {
@@ -26,7 +27,7 @@ export class StreamingHistory {
         runId,
         new AIMessage({
           content: text,
-          additional_kwargs: { stream_id: runId, stream_partial: true },
+          additional_kwargs: { stream_id: runId, stream_partial: true, ...(this.model ? { flexcrew_model: this.model } : {}) },
         })
       );
       if (!this.timer)
@@ -47,7 +48,7 @@ export class StreamingHistory {
           new AIMessage({
             content: message.content,
             tool_calls: message.tool_calls ?? [],
-            additional_kwargs: { ...message.additional_kwargs, stream_id: runId },
+            additional_kwargs: { ...(this.model ? { flexcrew_model: this.model } : {}), ...message.additional_kwargs, stream_id: runId },
           })
         );
       this.flush();

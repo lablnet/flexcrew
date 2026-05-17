@@ -12,6 +12,20 @@ import type { ScheduleInput, WorkspaceFile } from './workspace.js';
 export type { ApprovalChoice };
 
 export interface AgentApi {
+  getSettings(): Promise<import('@flexcrew/core/services/settings/types.js').SettingsSnapshot>;
+  onSettingsChanged(callback: () => void): () => void;
+  savePreferences(input: import('@flexcrew/core/services/settings/preferences.js').PreferencesInput): Promise<import('@flexcrew/core/services/settings/types.js').SettingsSnapshot>;
+  saveProvider(input: import('@flexcrew/core/services/settings/types.js').ProviderInput): Promise<import('@flexcrew/core/services/settings/types.js').SettingsSnapshot>;
+  discoverModels(id: import('@flexcrew/core/services/settings/types.js').ProviderId, endpoint?: string, apiKey?: string, refresh?: boolean): Promise<import('@flexcrew/core/services/settings/types.js').ModelDiscovery>;
+  detectOllama(endpoint?: string): Promise<import('./settings.js').OllamaDetection>;
+  getIntegrations(): Promise<import('./settings.js').IntegrationSnapshot>;
+  saveMcpServer(input: import('./settings.js').McpSettingsInput): Promise<import('./settings.js').IntegrationSnapshot>;
+  removeMcpServer(name: string, scope: 'global' | 'local', revision: string): Promise<import('./settings.js').IntegrationSnapshot>;
+  togglePlugin(root: string, enabled: boolean, revision: string): Promise<import('./settings.js').IntegrationSnapshot>;
+  reloadIntegrations(): Promise<import('./settings.js').IntegrationSnapshot>;
+  addPluginDirectory(): Promise<import('./settings.js').IntegrationSnapshot>;
+  openOllamaDownload(): Promise<void>;
+  onSetupRequired(callback: () => void): () => void;
   listFinanceWorkspaces(): Promise<import('@flexcrew/core/types/finance.js').FinanceWorkspaceSummary[]>;
   loadFinanceWorkspace(id: string): Promise<import('@flexcrew/core/types/finance.js').FinanceWorkspace>;
   saveFinanceWorkspace(input: import('@flexcrew/core/types/finance.js').FinanceWorkspaceInput): Promise<import('@flexcrew/core/types/finance.js').FinanceWorkspace>;

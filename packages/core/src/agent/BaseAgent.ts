@@ -101,7 +101,7 @@ export class BaseAgent implements AgentRuntime {
     this.context = new ContextManager(this.config.contextWindow, this.config.model);
     this.sessionStore = new SessionStore(this.config.sessionStoreRoot ?? this.config.projectRoot);
     this.editSnapshots = new EditSnapshotStore(this.config.projectRoot);
-    this.checkpointer = new FileCheckpointSaver(this.config.projectRoot);
+    this.checkpointer = new FileCheckpointSaver(this.config.projectRoot, this.config.persistHistory);
     this.budget = new BudgetTracker();
     this.sessionName = resolveSessionName(this.config);
     this.hookManager = new HookManager(this.config.projectRoot);
@@ -125,6 +125,36 @@ export class BaseAgent implements AgentRuntime {
    */
   setGraph(graph: any): void {
     this.graph = graph;
+  }
+
+  /** Build the replacement runtime before committing settings; activation only assigns prepared state. */
+  prepareModelUpdate(nextConfig: AgentConfig): () => void {
+    const nextLlm = createChatModel(nextConfig);
+    const previous = { config: this.config, llm: this.llm, modelName: this.modelName };
+    const previousOverhead = this.context.state.toolsTokenOverhead;
+    try {
+      this.config = nextConfig;
+      this.llm = nextLlm;
+      const modelName = this.modelName = getModelDisplayName(nextLlm);
+      const prompt = buildSystemPrompt(this);
+      const graph = createAgentGraph(this, prompt);
+      const overhead = this.context.state.toolsTokenOverhead;
+      const applyPersistence = this.checkpointer.preparePersistence(nextConfig.persistHistory);
+      return () => {
+        this.config = nextConfig;
+        this.llm = nextLlm;
+        this.modelName = modelName;
+        this.graph = graph;
+        applyPersistence();
+        this.context.contextWindow = nextConfig.contextWindow;
+        this.context.modelHint = nextConfig.model;
+        this.context.setToolsTokenOverhead(overhead);
+        this.context.setSystemPrompt(prompt);
+      };
+    } finally {
+      Object.assign(this, previous);
+      this.context.setToolsTokenOverhead(previousOverhead);
+    }
   }
 
   /**

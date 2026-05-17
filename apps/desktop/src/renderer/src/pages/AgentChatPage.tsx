@@ -112,6 +112,7 @@ export function AgentChatPage({
       {mainView !== 'chat' && <SubagentPanel subagents={subagents} />}
 
       <ChatView
+        model={model}
         agentMode={agentMode}
         activeTab={activeTab}
         sessionName={sessionName}

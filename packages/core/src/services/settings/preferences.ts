@@ -1,0 +1,83 @@
+import { z } from 'zod';
+
+const optionalCount = z.number().int().positive().nullable();
+export const preferencesSchema = z.object({
+  defaultMode: z.enum(['chat', 'cowork', 'build']).default('cowork'),
+  temperature: z.number().min(0).max(2).default(0.2),
+  effort: z.enum(['low', 'medium', 'high']).nullable().default(null),
+  maxTokens: optionalCount.default(null),
+  contextWindow: optionalCount.default(null),
+  maxTurns: optionalCount.default(null),
+  maxBudgetUsd: z.number().positive().nullable().default(null),
+  autoCompact: z.boolean().default(true),
+  autoCompactThreshold: z.number().min(0.1).max(1).default(0.85),
+  stream: z.boolean().default(true),
+  showTokenUsage: z.boolean().default(true),
+  persistHistory: z.boolean().default(true),
+  verbose: z.boolean().default(false),
+  respectGitignore: z.boolean().default(true),
+  permissionMode: z.enum(['ask', 'act']).default('ask'),
+  autoApproveEdits: z.boolean().default(false),
+  autoApproveShell: z.boolean().default(false),
+  supervisorEnabled: z.boolean().default(false),
+  appendSystemPrompt: z.string().max(50000).default(''),
+  extraDirs: z.array(z.string()).transform(values => values.map(value => value.trim()).filter(Boolean)).default([]),
+  connectedDirs: z.array(z.string()).transform(values => values.map(value => value.trim()).filter(Boolean)).default([]),
+  allowedTools: z.array(z.string()).transform(values => values.map(value => value.trim()).filter(Boolean)).default([]),
+  disallowedTools: z.array(z.string()).transform(values => values.map(value => value.trim()).filter(Boolean)).default([]),
+  datahubRunTimeoutMs: z.number().int().min(100).max(3600000).default(180000),
+  datahubHandoffTimeoutMs: z.number().int().min(100).max(3600000).default(600000),
+  proxyUrl: z.string().default(''),
+  proxyUsername: z.string().default(''),
+  proxyBypass: z.string().default(''),
+  proxyPasswordId: z.string().uuid().optional(),
+  vmKvmRunner: z.string().default(''),
+  vmVzRunner: z.string().default(''),
+  vmReleaseUrl: z.string().default(''),
+});
+export type DesktopPreferences = z.infer<typeof preferencesSchema>;
+export type PreferencesInput = Omit<DesktopPreferences, 'proxyPasswordId'> & { proxyPassword?: string; removeProxyPassword?: boolean; revision: number };
+
+export const preferenceGroups = [
+  { id: 'general', title: 'General', description: 'Make FlexCrew work the way you do.', fields: [
+    { key: 'defaultMode', label: 'Start in', description: 'Choose the opening mode for the next app launch.', kind: 'select', choices: ['chat','cowork','build'] },
+    { key: 'stream', label: 'Stream responses', description: 'Show answers as they are generated.', kind: 'switch' },
+    { key: 'showTokenUsage', label: 'Show token usage', description: 'Display conversation context usage.', kind: 'switch' },
+    { key: 'persistHistory', label: 'Save conversation history', description: 'Turning off stops saving immediately. Turning on applies to new chats, so private messages are not saved retroactively. Previously saved chats remain.', kind: 'switch' },
+    { key: 'verbose', label: 'Detailed diagnostics', description: 'Write model timings and outcomes to this project’s runtime-diagnostics.jsonl. Message text and API keys are excluded.', kind: 'switch' },
+  ] },
+  { id: 'agent', title: 'Agent & generation', description: 'Control response generation, context, and task limits.', fields: [
+    { key: 'temperature', label: 'Temperature', description: 'Lower values produce more consistent responses.', kind: 'number', min: 0, max: 2, step: 0.1 },
+    { key: 'effort', label: 'Effort preset', kind: 'select', choices: ['automatic','low','medium','high'] },
+    { key: 'maxTokens', label: 'Maximum output tokens', kind: 'number', min: 1 },
+    { key: 'contextWindow', label: 'Context window override', description: 'Leave empty to use model defaults.', kind: 'number', min: 1 },
+    { key: 'maxTurns', label: 'Maximum task turns', kind: 'number', min: 1 },
+    { key: 'maxBudgetUsd', label: 'Task budget (USD)', kind: 'number', min: 0.01, step: 0.01 },
+    { key: 'autoCompact', label: 'Automatically compact context', kind: 'switch' },
+    { key: 'autoCompactThreshold', label: 'Compact at context fraction', kind: 'number', min: 0.1, max: 1, step: 0.05 },
+    { key: 'supervisorEnabled', label: 'Task supervisor', description: 'Run the existing task router before agent execution.', kind: 'switch' },
+    { key: 'appendSystemPrompt', label: 'Additional instructions', kind: 'textarea' },
+  ] },
+  { id: 'permissions', title: 'Permissions & workspace', description: 'Choose approval defaults and workspace access.', fields: [
+    { key: 'permissionMode', label: 'Default approval mode', kind: 'select', choices: ['ask','act'] },
+    { key: 'autoApproveEdits', label: 'Automatically approve file edits', kind: 'switch' },
+    { key: 'autoApproveShell', label: 'Automatically approve shell commands', kind: 'switch' },
+    { key: 'respectGitignore', label: 'Respect .gitignore', description: 'Keep ignored files out of workspace tools.', kind: 'switch' },
+    { key: 'extraDirs', label: 'Additional allowed directories', description: 'One absolute directory per line.', kind: 'lines' },
+    { key: 'connectedDirs', label: 'Default connected folders', description: 'Used when opening a workspace without its own folder selection.', kind: 'lines' },
+    { key: 'allowedTools', label: 'Allowed tools', description: 'One tool name per line. Empty uses the mode defaults.', kind: 'lines' },
+    { key: 'disallowedTools', label: 'Blocked tools', kind: 'lines' },
+  ] },
+  { id: 'network', title: 'Browser & network', description: 'Browser deadlines and DataHub proxy settings.', fields: [
+    { key: 'datahubRunTimeoutMs', label: 'Browser run timeout (milliseconds)', kind: 'number', min: 100, max: 3600000 },
+    { key: 'datahubHandoffTimeoutMs', label: 'Sign-in handoff timeout (milliseconds)', kind: 'number', min: 100, max: 3600000 },
+    { key: 'proxyUrl', label: 'DataHub proxy URL', description: 'HTTP, HTTPS, or SOCKS5 host and port. Applies to newly opened browser tabs.', kind: 'text' },
+    { key: 'proxyUsername', label: 'Proxy username', kind: 'text' },
+    { key: 'proxyBypass', label: 'Proxy bypass rules', kind: 'text' },
+  ] },
+  { id: 'advanced', title: 'Advanced', description: 'Optional native VM paths and image source. Applies to the next VM start.', fields: [
+    { key: 'vmKvmRunner', label: 'Linux KVM runner', kind: 'text' },
+    { key: 'vmVzRunner', label: 'macOS Virtualization runner', kind: 'text' },
+    { key: 'vmReleaseUrl', label: 'VM image release URL', kind: 'text' },
+  ] },
+] satisfies Array<{ id: string; title: string; description: string; fields: Array<{ key: keyof DesktopPreferences; label: string; description?: string; kind: 'switch'|'select'|'number'|'text'|'textarea'|'lines'; choices?: string[]; min?: number; max?: number; step?: number }> }>;

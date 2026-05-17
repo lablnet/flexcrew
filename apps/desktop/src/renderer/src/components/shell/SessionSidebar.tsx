@@ -15,6 +15,7 @@ import {
   PanelLeftClose,
   Database,
   Wallet,
+  Settings,
 } from 'lucide-react';
 import type { SessionMeta } from '@flexcrew/core/types/session.js';
 import type { CoworkProject } from '@flexcrew/core/types/cowork.js';
@@ -39,6 +40,7 @@ interface SessionSidebarProps {
   onOpenDatahub?: () => void;
   onOpenFinance?: () => void;
   onCollapse?: () => void;
+  onOpenSettings?: () => void;
   onSelect: (name: string) => void;
   onNew: () => void;
   onNavigatePage: (view: 'projects' | 'schedule') => void;
@@ -77,6 +79,7 @@ export function SessionSidebar({
   onOpenDatahub,
   onOpenFinance,
   onCollapse,
+  onOpenSettings,
   schedulesCount = 0,
 }: SessionSidebarProps) {
   const projectName = projectRoot.split('/').filter(Boolean).pop() || projectRoot;
@@ -336,7 +339,8 @@ export function SessionSidebar({
 
         {/* User profile row */}
         <div className="flex items-center justify-between gap-2.5">
-          <button className="flex flex-1 items-center gap-2.5 rounded-lg p-1.5 hover:bg-white/[0.04] text-left transition bg-transparent border-0 cursor-pointer min-w-0">
+          <details className="relative flex-1 min-w-0">
+          <summary className="flex items-center gap-2.5 rounded-lg p-1.5 hover:bg-white/[0.04] text-left transition cursor-pointer list-none" aria-label="User menu">
             <div className="h-7 w-7 rounded-full bg-indigo-900 text-white flex items-center justify-center font-bold text-xs shrink-0 ring-1 ring-white/10">
               MN
             </div>
@@ -347,7 +351,11 @@ export function SessionSidebar({
               </div>
             </div>
             <ChevronDown className="h-3.5 w-3.5 text-muted-foreground shrink-0" />
-          </button>
+          </summary>
+          <div className="absolute bottom-full left-0 right-0 mb-2 rounded-xl border border-white/10 bg-surface-elevated p-1 shadow-xl">
+            <button type="button" onClick={event => { event.currentTarget.closest('details')?.removeAttribute('open'); onOpenSettings?.(); }} className="flex w-full items-center gap-2 rounded-lg px-3 py-2 text-sm text-white hover:bg-white/5"><Settings className="h-4 w-4" />Settings</button>
+          </div>
+          </details>
 
           {/* Status/Sync Icon with blue badge */}
           <div className="relative p-1.5 hover:bg-white/[0.04] rounded-lg cursor-pointer text-muted-foreground hover:text-white shrink-0">

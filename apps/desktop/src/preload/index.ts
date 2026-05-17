@@ -17,6 +17,27 @@ import type {
 export type { ApprovalChoice };
 
 const agentApi = {
+  getSettings: () => ipcRenderer.invoke('settings:get'),
+  onSettingsChanged: (callback: () => void) => {
+    const listener = () => callback(); ipcRenderer.on('settings:changed', listener);
+    return () => ipcRenderer.removeListener('settings:changed', listener);
+  },
+  savePreferences: (input: import('@flexcrew/core/services/settings/preferences.js').PreferencesInput) => ipcRenderer.invoke('settings:save-preferences', input),
+  saveProvider: (input: import('@flexcrew/core/services/settings/types.js').ProviderInput) => ipcRenderer.invoke('settings:save-provider', input),
+  discoverModels: (id: import('@flexcrew/core/services/settings/types.js').ProviderId, endpoint?: string, apiKey?: string, refresh?: boolean) => ipcRenderer.invoke('settings:models', id, endpoint, apiKey, refresh),
+  detectOllama: (endpoint?: string) => ipcRenderer.invoke('settings:ollama', endpoint),
+  getIntegrations: () => ipcRenderer.invoke('settings:integrations'),
+  saveMcpServer: (input: import('../shared/types/settings.js').McpSettingsInput) => ipcRenderer.invoke('settings:save-mcp', input),
+  removeMcpServer: (name: string, scope: 'global' | 'local', revision: string) => ipcRenderer.invoke('settings:remove-mcp', name, scope, revision),
+  togglePlugin: (root: string, enabled: boolean, revision: string) => ipcRenderer.invoke('settings:toggle-plugin', root, enabled, revision),
+  reloadIntegrations: () => ipcRenderer.invoke('settings:reload-integrations'),
+  addPluginDirectory: () => ipcRenderer.invoke('settings:add-plugin-directory'),
+  openOllamaDownload: () => ipcRenderer.invoke('settings:ollama-download'),
+  onSetupRequired: (callback: () => void) => {
+    const listener = () => callback();
+    ipcRenderer.on('agent:setup-required', listener);
+    return () => ipcRenderer.removeListener('agent:setup-required', listener);
+  },
   listFinanceWorkspaces: () => ipcRenderer.invoke('finance:list'),
   loadFinanceWorkspace: (id: string) => ipcRenderer.invoke('finance:load', id),
   saveFinanceWorkspace: (input: import('@flexcrew/core/types/finance.js').FinanceWorkspaceInput) => ipcRenderer.invoke('finance:save', input),

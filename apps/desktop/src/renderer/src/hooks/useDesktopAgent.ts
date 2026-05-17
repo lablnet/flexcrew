@@ -131,7 +131,8 @@ export function useDesktopAgent() {
     setError(null);
     setStreamText('');
     setProcessing(true);
-    await window.agentApi.sendMessage(text, undefined, attachments);
+    const next = await window.agentApi.sendMessage(text, undefined, attachments);
+    if (next) { setState(next); if (!next.processing) setProcessing(false); }
     await refreshSessions();
   }, [refreshSessions, state]);
 
@@ -297,7 +298,7 @@ export function useDesktopAgent() {
   }, []);
 
   useEffect(() => {
-    void init(undefined, 'cowork');
+    void init();
 
     const unsubs = [
       window.agentApi.onState((next) => {
@@ -369,6 +370,7 @@ export function useDesktopAgent() {
     pendingQA,
     error,
     ready,
+    retryInit: init,
     commands,
     switchSession,
     newSession,

@@ -74,11 +74,10 @@ if (!process.versions.electron) {
         if (marker === 'finance') assert.deepEqual(names.sort(), ['ask_multiple_choice', 'finance_analyze', 'finance_propose_edit']);
         if (marker === 'datahub') {
           assert(names.includes('datahub_browser'));
-          const screenshot = await rpc('tools/call', { name: 'datahub_browser', arguments: { action: 'screenshot' } });
-          assert(!screenshot.isError, JSON.stringify(screenshot.content));
-          const image = screenshot.content.find(block => block.type === 'image');
-          assert.equal(image?.mimeType, 'image/png');
-          assert.equal(Buffer.from(image.data, 'base64').subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
+          // Exercise native browser access without depending on a visible compositor in the test environment.
+          const snapshot = await rpc('tools/call', { name: 'datahub_browser', arguments: { action: 'snapshot' } });
+          assert(!snapshot.isError, JSON.stringify(snapshot.content));
+          assert(snapshot.content[0].text.includes('DataHub CLI fixture'), snapshot.content[0].text);
         }
         if (marker === 'stop') fs.writeFileSync(process.env.FLEXCREW_HOME + '/stop-url', url);
         const text = await call(tool, args);
@@ -89,6 +88,9 @@ if (!process.versions.electron) {
     fixture('codex', `
       const prompt = fs.readFileSync(0, 'utf8');
       const config = process.argv[process.argv.indexOf('-c') + 1];
+      assert(config.includes('default_tools_approval_mode="approve"'));
+      assert.equal(process.argv[process.argv.indexOf('--sandbox') + 1], 'read-only');
+      assert(!process.argv.includes('--dangerously-bypass-approvals-and-sandbox'));
       const url = config.match(/url="([^"]+)"/)[1];
       ${mcpClient}
       const exercised = await exercise(prompt);

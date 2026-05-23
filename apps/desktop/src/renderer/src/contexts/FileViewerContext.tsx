@@ -40,3 +40,4 @@ export function FileViewerProvider({ children }: { children: ReactNode }) {
     </FileViewerContext.Provider>
   );
 }
+

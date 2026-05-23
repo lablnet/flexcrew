@@ -8,7 +8,7 @@ import type { createDesktopTurns } from './turns.js';
 
 /** One temporary branch of the active desktop conversation. */
 export function createSideChat(session: DesktopSessionState, turns: ReturnType<typeof createDesktopTurns>) {
-  let draft: { id: string; owner: number; parent: BaseAgent; agent: BaseAgent } | undefined;
+  const drafts = new Map<string, { id: string; owner: number; parent: BaseAgent; agent: BaseAgent }>();
   let generation = 0;
   let running: Promise<boolean> | undefined;
 
@@ -27,7 +27,8 @@ export function createSideChat(session: DesktopSessionState, turns: ReturnType<t
       throw new Error('Enter a message up to 20,000 characters.');
     }
 
-    const previous = draft?.parent === parent && draft.id === request.id && draft.owner === owner ? draft.agent : undefined;
+    const existing = drafts.get(request.id);
+    const previous = existing?.parent === parent && existing.owner === owner ? existing.agent : undefined;
     const agent = parent.forkConversation(previous?.sessionName ?? `side-${randomUUID()}`, previous);
     let input: string | undefined;
     if (parent.agentMode === 'finance') {
@@ -37,7 +38,7 @@ export function createSideChat(session: DesktopSessionState, turns: ReturnType<t
       input = `[Finance workspace ${workspace.name}; ID ${workspace.id}; revision ${workspace.revision}]\n${request.text.trim()}`;
     }
 
-    draft = { id: request.id, owner, parent, agent };
+    drafts.set(request.id, { id: request.id, owner, parent, agent });
     try {
       running = turns.sendSideMessage(request.text, {
         agent,
@@ -52,12 +53,13 @@ export function createSideChat(session: DesktopSessionState, turns: ReturnType<t
   }
 
   function ownsDraft(owner: number, id: string): boolean {
-    return draft?.owner === owner && draft.id === id;
+    const draft = drafts.get(id);
+    return draft?.owner === owner;
   }
 
   function clear() {
-    if (draft) generation++;
-    draft = undefined;
+    if (drafts.size > 0) generation++;
+    drafts.clear();
   }
 
   return {
@@ -67,17 +69,22 @@ export function createSideChat(session: DesktopSessionState, turns: ReturnType<t
       if (ownsDraft(owner, id)) turns.interruptAgent(true);
     },
     discard(owner: number, id: string) {
-      if (!turns.sideTurnActive && ownsDraft(owner, id)) draft = undefined;
+      if (!turns.sideTurnActive && ownsDraft(owner, id)) drafts.delete(id);
     },
     clear,
     async detach(owner?: number) {
-      if (!draft || (owner !== undefined && draft.owner !== owner)) return;
-      const current = draft;
+      if (owner !== undefined) {
+        for (const [id, draft] of drafts.entries()) {
+          if (draft.owner === owner) drafts.delete(id);
+        }
+      } else {
+        drafts.clear();
+      }
       if (running) {
         turns.interruptAgent(true);
         await running.catch(() => {});
       }
-      if (draft === current) clear();
+      generation++;
     },
   };
 }

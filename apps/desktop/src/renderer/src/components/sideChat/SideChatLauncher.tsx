@@ -4,11 +4,13 @@ import { MessagesSquare } from 'lucide-react';
 export const SideChatLauncherContext = createContext<{
   open: boolean;
   busy: boolean;
+  anyBusy?: boolean;
   toggle(): void;
 } | null>(null);
 
 export function useSideChatBusy(): boolean {
-  return useContext(SideChatLauncherContext)?.busy ?? false;
+  const chat = useContext(SideChatLauncherContext);
+  return chat?.anyBusy ?? chat?.busy ?? false;
 }
 
 /** A consistent entry point in each workspace's own toolbar. */

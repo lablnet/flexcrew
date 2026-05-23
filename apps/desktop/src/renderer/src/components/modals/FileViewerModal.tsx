@@ -122,7 +122,7 @@ export function FileViewerModal({ filePath, onClose }: FileViewerModalProps) {
 
   return (
     <Dialog open={!!filePath} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="!max-w-5xl w-[94vw] h-[86vh] !p-0 overflow-hidden flex flex-col gap-0 bg-surface-sidebar border-white/10 text-white shadow-2xl">
+      <DialogContent className="!max-w-5xl w-[94vw] h-[86vh] !p-0 overflow-hidden flex flex-col gap-0 bg-surface-sidebar border-white/10 text-white shadow-2xl [&>button[aria-label=Close]]:hidden [&>button:last-child]:hidden">
         {/* Header */}
         <div className="flex h-14 shrink-0 items-center justify-between border-b border-white/[0.08] bg-surface-elevated px-4">
           <div className="flex min-w-0 items-center gap-2.5">

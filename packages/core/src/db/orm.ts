@@ -1,0 +1,138 @@
+import type { DatabaseConnection } from './migrator.js';
+
+export type WhereCondition = {
+  [column: string]: any;
+};
+
+export interface QueryOptions {
+  where?: WhereCondition;
+  orderBy?: string;
+  limit?: number;
+  offset?: number;
+}
+
+export class TableRepository<T extends Record<string, any>> {
+  constructor(
+    protected readonly db: DatabaseConnection,
+    public readonly tableName: string
+  ) {}
+
+  private buildWhere(where?: WhereCondition): { sql: string; params: any[] } {
+    if (!where || Object.keys(where).length === 0) {
+      return { sql: '', params: [] };
+    }
+    const clauses: string[] = [];
+    const params: any[] = [];
+    for (const [col, val] of Object.entries(where)) {
+      if (val === null) {
+        clauses.push(`"${col}" IS NULL`);
+      } else {
+        clauses.push(`"${col}" = ?`);
+        params.push(val);
+      }
+    }
+    return { sql: ` WHERE ${clauses.join(' AND ')}`, params };
+  }
+
+  find(options: QueryOptions = {}): T[] {
+    const { sql: whereSql, params } = this.buildWhere(options.where);
+    let query = `SELECT * FROM "${this.tableName}"${whereSql}`;
+    if (options.orderBy) {
+      query += ` ORDER BY ${options.orderBy}`;
+    }
+    if (options.limit !== undefined) {
+      query += ` LIMIT ${Number(options.limit)}`;
+    }
+    if (options.offset !== undefined) {
+      query += ` OFFSET ${Number(options.offset)}`;
+    }
+    return this.db.prepare(query).all(...params) as T[];
+  }
+
+  findOne(where: WhereCondition): T | null {
+    const rows = this.find({ where, limit: 1 });
+    return rows.length > 0 ? rows[0] : null;
+  }
+
+  findById(id: any, idColumn: string = 'id'): T | null {
+    return this.findOne({ [idColumn]: id });
+  }
+
+  count(where?: WhereCondition): number {
+    const { sql: whereSql, params } = this.buildWhere(where);
+    const row = this.db.prepare(`SELECT COUNT(*) AS count FROM "${this.tableName}"${whereSql}`).get(...params) as { count: number };
+    return row?.count ?? 0;
+  }
+
+  insert(data: Partial<T>): { lastInsertRowid: number | bigint; changes: number } {
+    const keys = Object.keys(data);
+    if (keys.length === 0) {
+      throw new Error(`Cannot insert empty record into ${this.tableName}`);
+    }
+    const cols = keys.map((k) => `"${k}"`).join(', ');
+    const placeholders = keys.map(() => '?').join(', ');
+    const params = keys.map((k) => data[k]);
+
+    return this.db.prepare(`INSERT INTO "${this.tableName}" (${cols}) VALUES (${placeholders})`).run(...params);
+  }
+
+  insertMany(records: Partial<T>[]): void {
+    if (records.length === 0) return;
+    const tx = this.db.transaction(() => {
+      for (const rec of records) {
+        this.insert(rec);
+      }
+    });
+    tx();
+  }
+
+  upsert(
+    data: Partial<T>,
+    conflictColumn: string | string[],
+    updateColumns?: string[]
+  ): { lastInsertRowid: number | bigint; changes: number } {
+    const keys = Object.keys(data);
+    const cols = keys.map((k) => `"${k}"`).join(', ');
+    const placeholders = keys.map(() => '?').join(', ');
+    const params = keys.map((k) => data[k]);
+
+    const conflictCols = Array.isArray(conflictColumn) ? conflictColumn : [conflictColumn];
+    const conflictTarget = conflictCols.map((c) => `"${c}"`).join(', ');
+
+    const updates = (updateColumns ?? keys.filter((k) => !conflictCols.includes(k)))
+      .map((k) => `"${k}" = excluded."${k}"`)
+      .join(', ');
+
+    const sql = `INSERT INTO "${this.tableName}" (${cols}) VALUES (${placeholders}) ON CONFLICT(${conflictTarget}) DO UPDATE SET ${updates}`;
+    return this.db.prepare(sql).run(...params);
+  }
+
+  update(where: WhereCondition, data: Partial<T>): number {
+    const updateKeys = Object.keys(data);
+    if (updateKeys.length === 0) return 0;
+
+    const setClauses = updateKeys.map((k) => `"${k}" = ?`).join(', ');
+    const setParams = updateKeys.map((k) => data[k]);
+
+    const { sql: whereSql, params: whereParams } = this.buildWhere(where);
+    if (!whereSql) {
+      throw new Error(`Update requires where condition on ${this.tableName}`);
+    }
+
+    const res = this.db.prepare(`UPDATE "${this.tableName}" SET ${setClauses}${whereSql}`).run(...setParams, ...whereParams);
+    return res.changes;
+  }
+
+  delete(where: WhereCondition): number {
+    const { sql: whereSql, params } = this.buildWhere(where);
+    if (!whereSql) {
+      throw new Error(`Delete requires where condition on ${this.tableName}`);
+    }
+    const res = this.db.prepare(`DELETE FROM "${this.tableName}"${whereSql}`).run(...params);
+    return res.changes;
+  }
+
+  deleteById(id: any, idColumn: string = 'id'): boolean {
+    return this.delete({ [idColumn]: id }) > 0;
+  }
+}

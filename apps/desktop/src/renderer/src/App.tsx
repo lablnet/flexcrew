@@ -18,6 +18,7 @@ import { ScheduleDialog } from './components/schedule/ScheduleDialog.js';
 import { useSideChat } from './hooks/useSideChat.js';
 import { SideChatLauncherContext } from './components/sideChat/SideChatLauncher.js';
 import { SideChatPanel } from './components/sideChat/SideChatPanel.js';
+import { FileViewerProvider } from './contexts/FileViewerContext.js';
 
 const sideChatModes = {
   cowork: { agent: 'cowork', label: 'Cowork' },
@@ -108,6 +109,7 @@ export function App() {
 
   return (
     <SideChatLauncherContext.Provider value={anchor ? sideChat : null}>
+      <FileViewerProvider>
       <AppShell
         sidebarDisabled={sideChat.anyBusy}
         sidebar={
@@ -209,6 +211,7 @@ export function App() {
       {agent.pendingQA && (
         <QAModal qa={agent.pendingQA} onSubmit={agent.submitQA} onCancel={agent.cancelQA} />
       )}
+      </FileViewerProvider>
     </SideChatLauncherContext.Provider>
   );
 }

@@ -62,7 +62,6 @@ export function SideChatPanel({ chat, mode, model, mainBusy }: SideChatPanelProp
           <p className="m-0 mt-0.5 truncate text-[11px] text-subtle">{mode} · Temporary</p>
         </div>
         <button type="button" aria-label="New side chat tab" title="New side chat tab" className={iconButton}
-          disabled={chat.busy}
           onClick={chat.addTab}><Plus size={17} /></button>
         <button type="button" aria-label="Close side chat" title="Close side chat" className={iconButton}
           onClick={close}><X size={17} /></button>
@@ -118,7 +117,6 @@ export function SideChatPanel({ chat, mode, model, mainBusy }: SideChatPanelProp
             type="button"
             aria-label="New tab"
             title="New tab"
-            disabled={chat.busy}
             onClick={chat.addTab}
             className="grid size-6 shrink-0 place-items-center rounded text-subtle hover:bg-white/[0.07] hover:text-white disabled:opacity-35 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-400"
           >

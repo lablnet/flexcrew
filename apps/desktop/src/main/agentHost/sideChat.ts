@@ -10,6 +10,7 @@ import type { createDesktopTurns } from './turns.js';
 export function createSideChat(session: DesktopSessionState, turns: ReturnType<typeof createDesktopTurns>) {
   const drafts = new Map<string, { id: string; owner: number; parent: BaseAgent; agent: BaseAgent }>();
   let generation = 0;
+  let runningId: string | undefined;
   let running: Promise<boolean> | undefined;
 
   async function send(owner: number, request: SideChatRequest, publish: (event: SideChatEvent) => void): Promise<void> {
@@ -39,6 +40,7 @@ export function createSideChat(session: DesktopSessionState, turns: ReturnType<t
     }
 
     drafts.set(request.id, { id: request.id, owner, parent, agent });
+    runningId = request.id;
     try {
       running = turns.sendSideMessage(request.text, {
         agent,
@@ -47,6 +49,7 @@ export function createSideChat(session: DesktopSessionState, turns: ReturnType<t
       });
       await running;
     } finally {
+      runningId = undefined;
       running = undefined;
       if (input) clearFinanceWorkspace(agent.sessionName);
     }
@@ -66,7 +69,7 @@ export function createSideChat(session: DesktopSessionState, turns: ReturnType<t
     send,
     get generation() { return generation; },
     stop(owner: number, id: string) {
-      if (ownsDraft(owner, id)) turns.interruptAgent(true);
+      if (ownsDraft(owner, id) && runningId === id) turns.interruptAgent(true);
     },
     discard(owner: number, id: string) {
       if (!turns.sideTurnActive && ownsDraft(owner, id)) drafts.delete(id);

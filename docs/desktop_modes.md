@@ -33,6 +33,7 @@ The desktop application shell integrates dedicated functional views:
 | **Design Canvas** | [`DesignPage`](../apps/desktop/src/renderer/src/pages/DesignPage.tsx) | Interactive visual design canvas with layers panel, inspector, and Figma/XD/SVG export |
 | **Cowork Projects** | [`ProjectsPage`](../apps/desktop/src/renderer/src/pages/ProjectsPage.tsx) | Dedicated dashboard to create, switch, and manage isolated Cowork project workspaces |
 | **Schedules** | [`SchedulePage`](../apps/desktop/src/renderer/src/pages/SchedulePage.tsx) & [`ScheduleDetailPage`](../apps/desktop/src/renderer/src/pages/ScheduleDetailPage.tsx) | Cron and recurring background schedule configuration, run history, and live output inspection |
+| **Side Chat Panel** | [`SideChatPanel`](../apps/desktop/src/renderer/src/components/sideChat/SideChatPanel.tsx) | Multi-tab scratchpad and conversational branch for quick questions without polluting the main history |
 
 ---
 
@@ -56,6 +57,8 @@ The desktop application shell integrates dedicated functional views:
 | `ApprovalModal` | `ApprovalModal.tsx` | Permission confirmation prompt (*Once*, *Always*, *Deny*) for shell and file modifications |
 | `QAModal` | `QAModal.tsx` | Clarification modal for agent multi-choice questions and user input |
 | `SubagentPanel` | `SubagentPanel.tsx` | Real-time status cards for spawned specialist subagents |
+| `SideChatPanel` | `SideChatPanel.tsx` | Multi-tab parallel branch panel available across Build, Cowork, Design, DataHub, and Finance |
+| `SideChatLauncher` | `SideChatLauncher.tsx` | Consistent launcher in workspace headers with live activity pulse indicator |
 | `DesignCanvas` | `DesignCanvas.tsx` | Vector canvas renderer supporting agent patches, layer tree, and artboards |
 
 ---
@@ -66,6 +69,7 @@ The Desktop UI communicates with the Node.js agent host via typed Electron IPC b
 
 - **Mode Switching:** `agent:set-mode` (`build` | `cowork` | `chat` | `design`)
 - **Messaging:** `agent:send-message`, `agent:interrupt`
+- **Side Chat:** `side-chat:send`, `side-chat:stop`, `side-chat:discard`, `side-chat:update`
 - **Streaming & Events:** `agent:stream-token`, `agent:tool-start`, `agent:tool-end`, `agent:state`
 - **Permissions & QA:** `agent:approval-needed`, `agent:approve`, `agent:qa-needed`, `agent:qa-submit`
 - **Design Canvas:** `design:get-document`, `design:patch-canvas`, `design:export`

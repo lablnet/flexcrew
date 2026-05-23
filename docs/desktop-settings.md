@@ -91,6 +91,21 @@ or downloads models. HTTP is supported for loopback endpoints; remote endpoints 
 The visible Ollama form refreshes its status every five seconds, so starting the server
 does not leave an old unreachable result on screen. Hidden forms do not poll.
 
+## Local CLI agents
+
+FlexCrew can detect and connect existing command-line coding agents installed on your machine:
+
+- **Claude Code (`claude-cli`)**: Uses the `claude` CLI binary with full tool bridging and image input support.
+- **Cursor Agent (`cursor-cli`)**: Uses `agent` or `cursor-agent` CLI binary.
+- **Antigravity CLI (`antigravity-cli`)**: Uses the `agy` CLI binary.
+- **Codex CLI (`codex-cli`)**: Uses the `codex` CLI binary with full tool bridging and image input support.
+
+### Discovery & Environment
+The desktop settings service scans standard paths across macOS, Windows, and Linux (including `/usr/local/bin`, `/opt/homebrew/bin`, `~/.local/bin`, `AppData`, and application resource bundles). When installed, local agents can be connected with a single click in **Settings > Local Agents** or configured as the active provider.
+
+### Ephemeral Turn-Level MCP Tool Bridge
+For CLI agents supporting tools (such as Claude Code and Codex), FlexCrew spins up a lightweight ephemeral loopback MCP server (`TurnServer`) scoped strictly per turn. This exposes FlexCrew's active workspace tools (file read/write/edit, text search, diffs, terminal execution) to the local CLI subprocess, with process-tree cleanup and session deadlines ensuring clean termination on stop or timeout.
+
 ## Preferences
 
 General, Agent & generation, Permissions & workspace, Browser & network, and Advanced

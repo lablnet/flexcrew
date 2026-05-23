@@ -19,8 +19,10 @@ export function SideChatPanel({ chat, mode, model, mainBusy }: SideChatPanelProp
   const follow = useRef(true);
 
   useEffect(() => {
+    setText('');
+    follow.current = true;
     if (chat.open) input.current?.focus();
-  }, [chat.open]);
+  }, [chat.activeTabId, chat.open]);
 
   useEffect(() => {
     const view = scroller.current;
@@ -59,12 +61,71 @@ export function SideChatPanel({ chat, mode, model, mainBusy }: SideChatPanelProp
           <h2 id="side-chat-title" className="m-0 text-sm font-semibold">Side Chat</h2>
           <p className="m-0 mt-0.5 truncate text-[11px] text-subtle">{mode} · Temporary</p>
         </div>
-        <button type="button" aria-label="New side chat" title="New side chat" className={iconButton}
-          disabled={chat.busy || (!chat.messages.length && !chat.error)}
-          onClick={chat.reset}><Plus size={17} /></button>
+        <button type="button" aria-label="New side chat tab" title="New side chat tab" className={iconButton}
+          disabled={chat.busy}
+          onClick={chat.addTab}><Plus size={17} /></button>
         <button type="button" aria-label="Close side chat" title="Close side chat" className={iconButton}
           onClick={close}><X size={17} /></button>
       </header>
+
+      {chat.tabs.length > 0 && (
+        <div
+          role="tablist"
+          aria-label="Side chat tabs"
+          className="flex shrink-0 items-center gap-1 border-b border-white/[0.07] bg-white/[0.015] px-2.5 py-1.5 overflow-x-auto"
+        >
+          {chat.tabs.map((tab) => {
+            const isActive = tab.id === chat.activeTabId;
+            return (
+              <div
+                key={tab.id}
+                className={`group flex min-w-0 max-w-[130px] shrink-0 items-center rounded-lg border text-xs transition ${
+                  isActive
+                    ? 'border-white/[0.12] bg-white/[0.08] text-white font-medium shadow-xs'
+                    : 'border-transparent text-subtle hover:bg-white/[0.04] hover:text-white'
+                }`}
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  title={tab.title}
+                  onClick={() => chat.selectTab(tab.id)}
+                  className="flex min-w-0 flex-1 items-center gap-1.5 truncate border-0 bg-transparent py-1 pl-2 pr-1 text-left text-xs cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-400"
+                >
+                  {tab.busy && (
+                    <span className="size-1.5 shrink-0 rounded-full bg-indigo-400 animate-pulse" />
+                  )}
+                  <span className="truncate">{tab.title}</span>
+                </button>
+                <button
+                  type="button"
+                  aria-label={`Close ${tab.title}`}
+                  title="Close tab"
+                  disabled={tab.busy}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    chat.closeTab(tab.id);
+                  }}
+                  className="mr-1 grid size-5 shrink-0 place-items-center rounded text-subtle opacity-60 hover:bg-white/10 hover:text-white hover:opacity-100 disabled:opacity-20 cursor-pointer"
+                >
+                  <X size={11} />
+                </button>
+              </div>
+            );
+          })}
+          <button
+            type="button"
+            aria-label="New tab"
+            title="New tab"
+            disabled={chat.busy}
+            onClick={chat.addTab}
+            className="grid size-6 shrink-0 place-items-center rounded text-subtle hover:bg-white/[0.07] hover:text-white disabled:opacity-35 cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-400"
+          >
+            <Plus size={13} />
+          </button>
+        </div>
+      )}
 
       <div ref={scroller} role="log" aria-label="Side Chat messages" aria-live="off"
         className="min-h-0 flex-1 overflow-y-auto break-words py-3"

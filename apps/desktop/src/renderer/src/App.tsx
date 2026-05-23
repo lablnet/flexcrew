@@ -84,12 +84,12 @@ export function App() {
 
   const navigateToPage = useCallback(
     (view: 'projects' | 'schedule') => {
-      if (sideChat.busy) return;
+      if (sideChat.anyBusy) return;
       navigation.setMainView(view);
       if (view === 'schedule') schedule.navigateToSchedule();
       else schedule.navigateToProjects();
     },
-    [navigation, schedule, sideChat.busy],
+    [navigation, schedule, sideChat.anyBusy],
   );
 
   const exportDesign = useCallback(async (format: DesignExportFormat) => {
@@ -109,7 +109,7 @@ export function App() {
   return (
     <SideChatLauncherContext.Provider value={anchor ? sideChat : null}>
       <AppShell
-        sidebarDisabled={sideChat.busy}
+        sidebarDisabled={sideChat.anyBusy}
         sidebar={
           navigation.sessionSidebarOpen && !compactDock ? (
             <SessionSidebar
@@ -188,8 +188,8 @@ export function App() {
           openScheduleDialog={schedule.openDialog}
           openSchedulePage={() => navigateToPage('schedule')}
         />
-        {mode && sideChat.id && (
-          <SideChatPanel key={sideChat.id} chat={sideChat} mode={mode.label} model={agent.state.model}
+        {mode && sideChat.open && (
+          <SideChatPanel chat={sideChat} mode={mode.label} model={agent.state.model}
             mainBusy={agent.processing || (!!agent.state.processing && !sideChat.busy)} />
         )}
       </AppShell>

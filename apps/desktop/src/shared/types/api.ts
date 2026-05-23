@@ -8,10 +8,15 @@ import type { ScheduleRun } from '@flexcrew/core/types/schedule.js';
 import type { DesktopAgentState } from './agent.js';
 import type { SlashCommandInfo } from './commands.js';
 import type { ScheduleInput, WorkspaceFile } from './workspace.js';
+import type { SideChatEvent, SideChatRequest } from './sideChat.js';
 
 export type { ApprovalChoice };
 
 export interface AgentApi {
+  sendSideChat(request: SideChatRequest): Promise<void>;
+  stopSideChat(id: string): Promise<void>;
+  discardSideChat(id: string): Promise<void>;
+  onSideChatUpdate(callback: (event: SideChatEvent) => void): () => void;
   getSettings(): Promise<import('@flexcrew/core/services/settings/types.js').SettingsSnapshot>;
   onSettingsChanged(callback: () => void): () => void;
   savePreferences(input: import('@flexcrew/core/services/settings/preferences.js').PreferencesInput): Promise<import('@flexcrew/core/services/settings/types.js').SettingsSnapshot>;

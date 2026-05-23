@@ -15,9 +15,10 @@ import { PluginManager } from '../plugins/PluginManager.js';
 import { McpManager } from '../services/mcp/manager.js';
 import { resolveSessionName } from '../services/session/sessionResolver.js';
 import { DEFAULT_AGENT_CONFIG } from './constants.js';
-import type { AgentGraph, AgentRuntime } from '../types/agent_runtime.js';
+import type { AgentGraph, AgentRuntime, ConversationBranch } from '../types/agent_runtime.js';
 import { buildSystemPrompt } from './prompt/builder.js';
 import { createAgentGraph } from './graph/builder.js';
+import { mapStoredMessagesToChatMessages } from '@langchain/core/messages';
 import { applyExtensions as applyPluginExtensions, applyMcpTools as applyMcpToolSet } from './extensions.js';
 import { loadInitialMemory } from './lifecycle/memory.js';
 import {
@@ -60,6 +61,7 @@ export class BaseAgent implements AgentRuntime {
   agentMode: AgentMode;
   /** Set when auto-compact runs at the start of a turn; cleared after the host reads it. */
   lastAutoCompact?: string;
+  conversationBranch?: ConversationBranch;
   onToolStart?: AgentRuntime['onToolStart'];
   onToolEnd?: AgentRuntime['onToolEnd'];
 
@@ -73,7 +75,7 @@ export class BaseAgent implements AgentRuntime {
    * @since 0.1.0
    * @author Muhammad Umer Farooq<umer@lablnet.com>
    */
-  constructor(config: AgentConfig, workspace?: Workspace, extraTools: StructuredTool[] = []) {
+  constructor(config: AgentConfig, workspace?: Workspace, extraTools: StructuredTool[] = [], branch?: { parent: BaseAgent; previous?: BaseAgent }) {
     this.config = config;
 
     this.workspace =
@@ -85,12 +87,12 @@ export class BaseAgent implements AgentRuntime {
         this.config.connectedDirs
       );
 
-    configureTools(this.workspace);
+    if (!branch) configureTools(this.workspace);
 
     this.role = this.config.role ?? 'coding';
     this.agentMode = this.config.agentMode ?? 'build';
 
-    if (!this.config.isSubagent) {
+    if (!branch && !this.config.isSubagent) {
       setParentAgentContext({
         agent: this,
         role: this.role,
@@ -101,20 +103,49 @@ export class BaseAgent implements AgentRuntime {
     this.llm = createChatModel(this.config);
     this.modelName = getModelDisplayName(this.llm);
     this.context = new ContextManager(this.config.contextWindow, this.config.model);
-    this.sessionStore = new SessionStore(this.config.sessionStoreRoot ?? this.config.projectRoot);
-    this.editSnapshots = new EditSnapshotStore(this.config.projectRoot);
+    this.sessionStore = branch?.parent.sessionStore ?? new SessionStore(this.config.sessionStoreRoot ?? this.config.projectRoot);
+    this.editSnapshots = branch?.parent.editSnapshots ?? new EditSnapshotStore(this.config.projectRoot);
     this.checkpointer = new FileCheckpointSaver(this.config.projectRoot, this.config.persistHistory);
     this.budget = new BudgetTracker();
     this.sessionName = resolveSessionName(this.config);
-    this.hookManager = new HookManager(this.config.projectRoot);
+    this.hookManager = branch?.parent.hookManager ?? new HookManager(this.config.projectRoot);
     this.extraTools = extraTools;
+
+    if (branch) {
+      const { parent, previous } = branch;
+      this.conversationBranch = {
+        parentSessionName: parent.sessionName,
+        todos: previous?.conversationBranch?.todos ?? [],
+        subagents: new Map(),
+      };
+      this.mcpTools = parent.mcpTools;
+      this.pluginSkillPrompt = parent.pluginSkillPrompt;
+      this.budget = previous?.budget ?? this.budget;
+      this.context.state.messages = previous ? [...previous.context.state.messages] : mapStoredMessagesToChatMessages(
+        structuredClone(parent.context.state.messages.map(message => message.toDict()))
+      );
+      this.context.state.attachedFiles = new Map(parent.context.state.attachedFiles);
+      this.context.state.extraContext = parent.context.state.extraContext;
+    }
 
     const systemPrompt = buildSystemPrompt(this);
     this.context.setSystemPrompt(systemPrompt);
     this.graph = createAgentGraph(this, systemPrompt);
 
-    loadInitialMemory(this);
-    loadHistory(this);
+    if (!branch) {
+      loadInitialMemory(this);
+      loadHistory(this);
+    }
+  }
+
+  /** Fork a chat with its own messages and checkpoints, while using the active workspace and integrations. */
+  forkConversation(sessionName: string, previous?: BaseAgent): BaseAgent {
+    return new BaseAgent(
+      { ...this.config, sessionName, persistHistory: false },
+      this.workspace,
+      this.extraTools,
+      { parent: this, previous },
+    );
   }
 
   /**

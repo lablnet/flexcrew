@@ -18,6 +18,7 @@ import { AttachmentStrip } from './attachments/AttachmentStrip.js';
 import { AddAttachmentMenu } from './attachments/AddAttachmentMenu.js';
 import { VoiceInputButton } from './attachments/VoiceInputButton.js';
 import type { WorkspaceTab } from '../../lib/workspacePicker.js';
+import { useSideChatBusy } from '../sideChat/SideChatLauncher.js';
 
 const PLACEHOLDER = {
   chat: 'Send a message to FlexCrew...',
@@ -58,6 +59,7 @@ export function InputBar({
   designWorkspaceFolder,
 }: InputBarProps) {
   void agentMode;
+  const sideBusy = useSideChatBusy();
 
   const workspaceTab = useMemo((): WorkspaceTab | null => {
     if (activeTab === 'code' || activeTab === 'cowork' || activeTab === 'design') return activeTab;
@@ -97,7 +99,7 @@ export function InputBar({
     attachmentAdapter,
     allowDirectory: activeTab === 'code',
     onSend,
-    processing,
+    processing: processing || sideBusy,
   });
 
   useEffect(() => {
@@ -148,7 +150,7 @@ export function InputBar({
           className="max-h-40 min-h-[24px] w-full resize-none bg-transparent text-sm leading-relaxed text-white placeholder:text-subtle/60 focus:outline-none disabled:opacity-50 mb-3"
         />
 
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-1.5">
             {activeTab === 'cowork' ? (
               <>
@@ -236,7 +238,7 @@ export function InputBar({
             )}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
             <ModelPicker disabled={processing} />
             
             <VoiceInputButton

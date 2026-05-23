@@ -1,6 +1,7 @@
 import { createDesktopWorkspaces } from './agentHost/workspaces.js';
 import { createDesktopSession } from './agentHost/session.js';
 import { createDesktopTurns } from './agentHost/turns.js';
+import { createSideChat } from './agentHost/sideChat.js';
 import { createDesktopSchedules } from './agentHost/schedules.js';
 import { buildAgentState as projectAgentState } from './agentHost/state.js';
 import { applyRolePolicy } from '@flexcrew/core/agent/roles.js';
@@ -56,6 +57,8 @@ const agentSession = createDesktopSession({
   readState, pushState,
   isProcessing: () => turns.processing,
   isLocalToolTurn: () => turns.localToolTurn,
+  isSideTurnActive: () => turns.sideTurnActive,
+  clearSideChat: () => sideChat.clear(),
   isReloadingSettings: () => settingsReloading,
   setIdle: () => turns.setIdle(),
   interruptAgent: () => turns.interruptAgent(),
@@ -71,9 +74,11 @@ const turns = createDesktopTurns({
   isReloadingSettings: () => settingsReloading,
 });
 const { sendMessage, requestCoworkFolderPermission } = turns;
+export const sideChat = createSideChat(agentSession, turns);
 const workspaces = createDesktopWorkspaces({
   agentSession, initAgent, requestCoworkFolderPermission, readState, pushState,
   assertWorkspaceIdle: () => {
+    if (turns.sideTurnActive) throw new Error('Stop Side Chat before changing workspaces.');
     if (turns.localToolTurn) throw new Error('Wait for the current CLI turn to finish before changing its workspace.');
   },
 });
@@ -172,5 +177,6 @@ export function getCurrentState(): DesktopAgentState | null {
   return {
     ...projectAgentState(agentSession.boot.agent, agentSession.config, sessionStoreRoot(), schedules.viewingScheduleRun),
     processing: turns.processing,
+    sideChatGeneration: sideChat.generation,
   };
 }

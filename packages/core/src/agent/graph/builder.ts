@@ -9,6 +9,7 @@ import { normalizeToolName, normalizeToolInput, normalizeToolResult } from '../.
 import { estimateToolsTokenOverhead } from '../../utils/toolTokens.js';
 import { graphConfig } from './config.js';
 import { sanitizeMessageHistory } from '../../services/session/sanitizeMessageHistory.js';
+import { withParentAgentContext } from '../parentContext.js';
 
 /**
  * Create the LangGraph react agent with wrapped tools.
@@ -46,7 +47,7 @@ export function wrapAgentTool(agent: AgentRuntime, originalTool: ReturnType<type
   // Wrap the invoke method
   wrapped.invoke = async (args: any, config: any) => {
     // If the tool is an edit tool, capture a snapshot before invoking
-    if (EDIT_TOOLS.includes(originalTool.name as (typeof EDIT_TOOLS)[number])) {
+    if (!agent.conversationBranch && EDIT_TOOLS.includes(originalTool.name as (typeof EDIT_TOOLS)[number])) {
       // Get file path from args
       const filePath = args.path || '';
       // Get current graph checkpoint ID
@@ -81,11 +82,14 @@ export function wrapAgentTool(agent: AgentRuntime, originalTool: ReturnType<type
       agent.agentMode === 'build' ||
       agent.agentMode === 'cowork' ||
       toolName === 'datahub_browser';
+    const invoke = () => agent.conversationBranch
+      ? withParentAgentContext({ agent, role: agent.role, agentMode: agent.agentMode }, () => originalTool.invoke(args, config))
+      : originalTool.invoke(args, config);
     const res = await (isBrowserEligible
-      ? withDataHubBrowserContext(agent.sessionName, config?.signal, () => originalTool.invoke(args, config))
+      ? withDataHubBrowserContext(agent.conversationBranch?.parentSessionName ?? agent.sessionName, config?.signal, invoke)
       : agent.agentMode === 'finance' || agent.role === 'finance'
-        ? withFinanceContext(agent.sessionName, () => originalTool.invoke(args, config))
-        : originalTool.invoke(args, config));
+        ? withFinanceContext(agent.sessionName, invoke)
+        : invoke());
     // Normalize tool result
     const resStr = normalizeToolResult(res);
 

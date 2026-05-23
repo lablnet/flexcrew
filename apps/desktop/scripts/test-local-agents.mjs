@@ -98,6 +98,18 @@ if (!process.versions.electron) {
       assert(!process.argv.includes('--dangerously-bypass-approvals-and-sandbox'));
       const url = config.match(/url="([^"]+)"/)[1];
       ${mcpClient}
+      if (prompt.includes('Side question about cowork')) {
+        assert(prompt.includes('MCP cowork verified'), 'Main conversation context was missing');
+        assert(names.includes('read_file') && !names.includes('write_file'));
+        assert((await call('read_file', { path: 'fixture.txt' })).includes('workspace evidence'));
+        if (prompt.includes('Second side question')) {
+          assert(prompt.includes('Side workspace reply'), 'Side conversation context was missing');
+        } else {
+          fs.writeFileSync('outputs/side-preview.png', Buffer.from(${JSON.stringify(png)}, 'base64'));
+        }
+        emit({ type: 'item.completed', item: { type: 'agent_message', text: 'Side workspace reply' } });
+        return;
+      }
       const exercised = await exercise(prompt);
       if (exercised) {
         if (exercised === 'MCP build verified') {
@@ -166,6 +178,13 @@ if (!process.versions.electron) {
     }
     assert(window, 'The desktop did not initialize');
     const evaluate = source => window.webContents.executeJavaScript(source);
+    async function waitFor(source, message) {
+      const until = Date.now() + 8000;
+      while (!await evaluate(source)) {
+        assert(Date.now() < until, message);
+        await new Promise(resolve => setTimeout(resolve, 30));
+      }
+    }
     assert(await evaluate('document.body.innerText.includes("Use an installed agent")'));
     const scan = await evaluate('window.agentApi.detectLocalAgents()');
     assert.equal(scan.agents.filter(item => item.path).length, 4);
@@ -218,9 +237,61 @@ if (!process.versions.electron) {
     }); true`);
     await evaluate(`window.agentApi.setCoworkWorkspace(${JSON.stringify(workspace)})`);
     await turn('Test MCP cowork', 'MCP cowork verified');
+    const launcher = 'document.querySelector(\'button[aria-label="Side Chat"]\')';
+    const sidePanel = 'document.querySelector("#side-chat-panel")';
+    await waitFor(`!!(${launcher})`, 'Cowork is missing the Side Chat launcher');
+    await evaluate(`(${launcher}).click()`);
+    await waitFor(`!!(${sidePanel}) && (${sidePanel}).offsetWidth > 0`, 'Side Chat did not open');
+    const askFromPanel = async (text, count) => {
+      await evaluate(`(() => {
+        const input = document.querySelector('#side-chat-panel textarea');
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(input, ${JSON.stringify(text)});
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+      })()`);
+      await waitFor('!!document.querySelector("#side-chat-panel button[type=submit]:enabled")', 'Side composer did not enable Send');
+      await evaluate('document.querySelector("#side-chat-panel button[type=submit]").click()');
+      await waitFor(`(${sidePanel}).innerText.split('Side workspace reply').length === ${count + 1} &&
+        !document.querySelector('#side-chat-panel [aria-label="Stop side chat reply"]')`, 'Side reply did not finish');
+    };
+    await askFromPanel('Side question about cowork', 1);
+    assert(await evaluate(`!!(${sidePanel}).querySelector('img[src^="data:image/png;base64,"]')`));
+    await evaluate('document.querySelector(\'[aria-label="Close side chat"]\').click()');
+    await evaluate(`(${launcher}).click()`);
+    await askFromPanel('Second side question', 2);
+    const primary = await evaluate('window.agentApi.getState()');
+    assert(!primary.messages.some(message => /side question|Side workspace reply/i.test(message.content)));
+    assert(!(await evaluate('window.agentApi.listSessions()')).some(entry => entry.name.startsWith('side-')));
+    await evaluate('document.querySelector(\'[aria-label="New side chat"]\').click()');
+    await waitFor(`(${sidePanel}).innerText.includes('Follow a thought')`, 'New side chat did not clear the draft');
+    await evaluate('document.querySelector(\'[aria-label="Close side chat"]\').click()');
+    const restoredPrimary = await evaluate(`window.agentApi.switchSession(${JSON.stringify(primary.sessionName)})`);
+    assert(!restoredPrimary.messages.some(message => /side question|Side workspace reply/i.test(message.content)));
+
+    const checkSideTurn = async (prompt, expected) => {
+      await waitFor(`!!(${launcher}) && (${launcher}).offsetWidth > 0`, 'Workspace is missing the Side Chat launcher');
+      const before = await evaluate('window.agentApi.getState()');
+      const events = await evaluate(`(async () => {
+        const id = crypto.randomUUID();
+        const events = [];
+        const unsubscribe = window.agentApi.onSideChatUpdate(event => {
+          if (event.id === id) events.push(event);
+        });
+        try {
+          await window.agentApi.sendSideChat({ id, sessionName: ${JSON.stringify(before.sessionName)},
+            projectRoot: ${JSON.stringify(before.projectRoot)}, text: ${JSON.stringify(prompt)} });
+          return events;
+        } finally { unsubscribe(); await window.agentApi.discardSideChat(id); }
+      })()`);
+      assert(events.some(event => event.type === 'message' && event.message.role === 'assistant' &&
+        event.message.content.includes(expected)), JSON.stringify(events));
+      const after = await evaluate('window.agentApi.getState()');
+      assert.deepEqual(after.messages.map(({ role, content }) => [role, content]),
+        before.messages.map(({ role, content }) => [role, content]));
+    };
     await evaluate(`window.agentApi.setCodeWorkspace(${JSON.stringify(workspace)})`);
     await evaluate('window.agentApi.setPermissionMode("ask")');
     await turn('Test MCP build', 'Build notes retained\n\nMCP build verified');
+    await checkSideTurn('Test MCP build', 'MCP build verified');
     assert.equal(readFileSync(join(workspace, 'created.txt'), 'utf8'), 'approved write');
     function checkBuildHistory(state) {
       const start = state.messages.findIndex(message => message.content === 'Test MCP build');
@@ -244,6 +315,20 @@ if (!process.versions.electron) {
     }
     await evaluate(`if ((${readOutputButton}).getAttribute('aria-expanded') === 'false') (${readOutputButton}).click()`);
     assert(await evaluate(`[...document.querySelectorAll('.tool-output-body')].some(body => body.textContent.includes('full tool output ends here'))`));
+    const sideStopId = 'side-stop-fixture';
+    const sidePending = evaluate(`(async () => {
+      window.lastApproval = undefined;
+      const { sessionName, projectRoot } = await window.agentApi.getState();
+      await window.agentApi.sendSideChat({ id: ${JSON.stringify(sideStopId)}, sessionName, projectRoot, text: 'Test MCP stop' });
+    })()`);
+    await waitFor('window.lastApproval?.details.includes("interrupted.txt")', 'Side Chat did not request tool approval');
+    await assert.rejects(evaluate('window.agentApi.setMode("design")'), /Stop Side Chat/);
+    assert.equal((await evaluate('window.agentApi.interrupt()')).processing, true);
+    await evaluate(`window.agentApi.stopSideChat(${JSON.stringify(sideStopId)})`);
+    await sidePending;
+    assert(!existsSync(join(workspace, 'interrupted.txt')));
+    assert(!(await evaluate('window.agentApi.getState()')).messages.some(message => message.content === 'Test MCP stop'));
+    await evaluate('window.lastApproval = undefined; true');
     const pending = evaluate('window.agentApi.sendMessage("Test MCP stop")');
     while (!await evaluate('window.lastApproval?.details.includes("interrupted.txt")')) {
       await Promise.race([pending.then(() => { throw new Error('Turn ended before tool approval'); }), new Promise(resolve => setTimeout(resolve, 50))]);
@@ -269,6 +354,7 @@ if (!process.versions.electron) {
     await evaluate('window.agentApi.connectLocalAgent("claude-cli")');
     await evaluate(`window.agentApi.setDesignWorkspace(${JSON.stringify(workspace)})`);
     await turn('Test MCP design', 'MCP design verified');
+    await checkSideTurn('Test MCP design', 'MCP design verified');
     const saved = await evaluate(`window.agentApi.saveFinanceWorkspace({
       name: 'Test workspace', source: 'fixture.csv', data: { currency: 'USD',
         records: [{sourceRow: 2, date: '2026-01-01', description: 'Test sale', category: 'Sales', type: 'income', amount: 10000}],
@@ -277,7 +363,9 @@ if (!process.versions.electron) {
     await evaluate(`window.agentApi.selectFinanceWorkspace(${JSON.stringify(saved.id)})`);
     const finance = await evaluate(`window.agentApi.askFinance(${JSON.stringify(saved.id)}, ${saved.revision}, 'Test MCP finance')`);
     assert.equal(finance.messages.filter(message => message.role === 'assistant').at(-1)?.content, 'MCP finance verified');
-    await evaluate('window.agentApi.setMode("datahub")');
+    await checkSideTurn('Test MCP finance', 'MCP finance verified');
+    await evaluate(`[...document.querySelectorAll('button')].find(button => button.textContent.trim() === 'DataHub').click()`);
+    await waitFor('window.agentApi.getState().then(state => state.agentMode === "datahub")', 'DataHub did not open');
     const site = createServer((_req, res) => res.writeHead(200, { 'Content-Type': 'text/html' }).end('<h1>DataHub CLI fixture</h1>'));
     await new Promise(resolve => site.listen(0, '127.0.0.1', resolve));
     const session = JSON.stringify((await evaluate('window.agentApi.getState()')).sessionName);
@@ -286,12 +374,13 @@ if (!process.versions.electron) {
       await evaluate(`window.agentApi.dataHubBrowserOpen(${session}, "http://127.0.0.1:${site.address().port}")`);
       await evaluate(`window.agentApi.dataHubBrowserControl(${session}, "resume")`);
       await turn('Test MCP datahub', 'MCP datahub verified');
+      await checkSideTurn('Test MCP datahub', 'MCP datahub verified');
     } finally {
       await evaluate(`window.agentApi.dataHubBrowserControl(${session}, "close")`);
       site.close();
       site.closeAllConnections();
     }
-    console.log('Local agent smoke passed: four CLI protocols, images and MCP tool calls in all six modes, including approval and Stop.');
+    console.log('Local agent smoke passed: four CLI protocols, mode tools, approvals, Stop, and isolated Side Chat context and previews.');
     app.exit(0);
   } catch (error) {
     console.error(error);

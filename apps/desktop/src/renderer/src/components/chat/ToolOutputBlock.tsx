@@ -10,6 +10,7 @@ interface ToolOutputBlockProps {
   content: string;
   pending?: boolean;
   attachments?: MessageAttachment[];
+  compact?: boolean;
 }
 
 function outputLineCount(content: string): number {
@@ -21,19 +22,19 @@ function usesMarkdown(content: string): boolean {
   return /```/.test(content);
 }
 
-export function ToolOutputBlock({ label, content, pending, attachments }: ToolOutputBlockProps) {
+export function ToolOutputBlock({ label, content, pending, attachments, compact = false }: ToolOutputBlockProps) {
   const [expanded, setExpanded] = useState(false);
   const hasContent = content.trim().length > 0;
   const expandable = hasContent && !pending;
   const lines = outputLineCount(content);
 
   return (
-    <div className="flex gap-3 rounded-xl bg-white/[0.02] px-3 py-3">
-      <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/[0.04] text-subtle">
+    <div className={cn('flex gap-3 rounded-xl', compact ? 'px-1' : 'bg-white/[0.02] px-3 py-3')}>
+      {!compact && <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/[0.04] text-subtle">
         <Wrench className="h-4 w-4" />
-      </div>
+      </div>}
       <div className="min-w-0 flex-1 pt-0.5">
-        <p className="mb-1 text-xs font-medium text-subtle">FlexCrew</p>
+        {!compact && <p className="mb-1 text-xs font-medium text-subtle">FlexCrew</p>}
         <div className="tool-output-block">
           <button
             type="button"
@@ -44,6 +45,7 @@ export function ToolOutputBlock({ label, content, pending, attachments }: ToolOu
             onClick={() => expandable && setExpanded((v) => !v)}
             disabled={!expandable}
             aria-expanded={expandable ? expanded : undefined}
+            title={label}
           >
             <span className="font-medium text-brand-lighter">◆</span>
             <span className="min-w-0 flex-1 truncate text-sm text-white/70">{label}</span>

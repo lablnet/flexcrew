@@ -13,12 +13,14 @@ import { stageAttachment } from '@flexcrew/core/services/attachment/attachmentSt
 import { stopProcessTree } from '@flexcrew/core/utils/processTree.js';
 import { getDesktopAppRoot } from '../desktopPaths.js';
 import { CLI_TOOL_TIMEOUT_MS, startCliDeadline } from './deadline.js';
+import { transientPngAttachment } from '../transientAttachment.js';
 
 const MAX_OUTPUT = 8 * 1024 * 1024;
 const MAX_PROMPT = 240_000;
 export const localAgentToolEndpoint = new AsyncLocalStorage<{
-  url: string;
-  watchInteractions(listener: (waiting: boolean) => void): () => void;
+  url?: string;
+  transient?: boolean;
+  watchInteractions?(listener: (waiting: boolean) => void): () => void;
 }>();
 
 export async function verifyLocalAgent(id: LocalAgentId): Promise<void> {
@@ -53,7 +55,7 @@ async function prepareImages(images: string[], directory: string): Promise<Image
 }
 
 
-async function* generatedImages(directory: string, sessionName: string): AsyncGenerator<LocalAgentOutput> {
+async function* generatedImages(directory: string, sessionName: string, transient?: boolean): AsyncGenerator<LocalAgentOutput> {
   const output = join(directory, 'outputs');
   // A vendor tool can create files in its run folder. Only import regular PNGs from this one directory.
   if ((await lstat(output)).isSymbolicLink() || await realpath(output) !== join(await realpath(directory), 'outputs')) return;
@@ -70,9 +72,11 @@ async function* generatedImages(directory: string, sessionName: string): AsyncGe
       const data = Buffer.alloc(stat.size);
       const { bytesRead } = await handle.read(data, 0, data.length, 0);
       if (bytesRead !== stat.size || data.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a') continue;
-      yield { attachment: stageAttachment(getDesktopAppRoot(), sessionName, {
-        name: entry.name, mimeType: 'image/png', kind: 'image', data: data.toString('base64'),
-      }) };
+      const base64 = data.toString('base64');
+      yield { attachment: transient ? transientPngAttachment(entry.name, base64) :
+        stageAttachment(getDesktopAppRoot(), sessionName, {
+          name: entry.name, mimeType: 'image/png', kind: 'image', data: base64,
+        }) };
       if (++count === 4) return;
     } finally { await handle.close(); }
   }
@@ -141,7 +145,7 @@ export async function* runLocalAgent(request: LocalAgentRequest): AsyncGenerator
         : `${agent.name} did not finish within three minutes of active work.`;
       abort();
     });
-    const unwatch = toolEndpoint?.watchInteractions(deadline.setWaiting);
+    const unwatch = toolEndpoint?.watchInteractions?.(deadline.setWaiting);
     try {
       let total = 0;
       let buffer = '';
@@ -189,7 +193,7 @@ export async function* runLocalAgent(request: LocalAgentRequest): AsyncGenerator
       }
       let hasImage = false;
       try {
-        for await (const image of generatedImages(directory, request.sessionName ?? 'default')) {
+        for await (const image of generatedImages(directory, request.sessionName ?? 'default', toolEndpoint?.transient)) {
           hasImage = true;
           yield image;
         }

@@ -78,12 +78,16 @@ export class TableRepository<T extends Record<string, any>> {
 
   insertMany(records: Partial<T>[]): void {
     if (records.length === 0) return;
-    const tx = this.db.transaction(() => {
+    const run = () => {
       for (const rec of records) {
         this.insert(rec);
       }
-    });
-    tx();
+    };
+    if (typeof this.db.transaction === 'function') {
+      this.db.transaction(run)();
+    } else {
+      run();
+    }
   }
 
   upsert(
@@ -99,11 +103,13 @@ export class TableRepository<T extends Record<string, any>> {
     const conflictCols = Array.isArray(conflictColumn) ? conflictColumn : [conflictColumn];
     const conflictTarget = conflictCols.map((c) => `"${c}"`).join(', ');
 
-    const updates = (updateColumns ?? keys.filter((k) => !conflictCols.includes(k)))
-      .map((k) => `"${k}" = excluded."${k}"`)
-      .join(', ');
+    const updatesList = (updateColumns ?? keys.filter((k) => !conflictCols.includes(k)))
+      .map((k) => `"${k}" = excluded."${k}"`);
 
-    const sql = `INSERT INTO "${this.tableName}" (${cols}) VALUES (${placeholders}) ON CONFLICT(${conflictTarget}) DO UPDATE SET ${updates}`;
+    const sql = updatesList.length > 0
+      ? `INSERT INTO "${this.tableName}" (${cols}) VALUES (${placeholders}) ON CONFLICT(${conflictTarget}) DO UPDATE SET ${updatesList.join(', ')}`
+      : `INSERT INTO "${this.tableName}" (${cols}) VALUES (${placeholders}) ON CONFLICT(${conflictTarget}) DO NOTHING`;
+
     return this.db.prepare(sql).run(...params);
   }
 

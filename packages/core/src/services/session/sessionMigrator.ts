@@ -13,6 +13,7 @@ import {
   normalizeTask,
   saveScheduleSqlite,
 } from '../schedule/scheduleSqlite.js';
+import { TableRepository } from '../../db/orm.js';
 
 export interface MigrationResult {
   projectRoot: string;
@@ -52,41 +53,41 @@ function upsertSessionMessages(
   const now = updatedAt || new Date().toISOString();
   const mode = sessionModeForName(name);
 
-  const upsertSession = db.prepare(`
-    INSERT INTO sessions (name, mode, created_at, updated_at, message_count)
-    VALUES (?, ?, ?, ?, ?)
-    ON CONFLICT(name) DO UPDATE SET
-      mode = excluded.mode,
-      updated_at = excluded.updated_at,
-      message_count = excluded.message_count
-  `);
-
-  const deleteMessages = db.prepare('DELETE FROM messages WHERE session_id = ?');
-  const insertMessage = db.prepare(`
-    INSERT INTO messages (
-      session_id, seq, type, content_json, name, tool_calls_json,
-      tool_call_id, additional_kwargs_json, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-  `);
+  const sessionsRepo = new TableRepository<any>(db as any, 'sessions');
+  const messagesRepo = new TableRepository<any>(db as any, 'messages');
 
   const tx = db.transaction(() => {
-    upsertSession.run(name, mode, now, now, serialized.length);
-    const row = db.prepare('SELECT id FROM sessions WHERE name = ?').get(name) as { id: number };
-    deleteMessages.run(row.id);
+    sessionsRepo.upsert(
+      {
+        name,
+        mode,
+        created_at: now,
+        updated_at: now,
+        message_count: serialized.length,
+      },
+      'name',
+      ['mode', 'updated_at', 'message_count']
+    );
 
-    serialized.forEach((msg, seq) => {
-      insertMessage.run(
-        row.id,
+    const row = sessionsRepo.findOne({ name });
+    if (!row) return;
+
+    messagesRepo.delete({ session_id: row.id });
+
+    for (let seq = 0; seq < serialized.length; seq++) {
+      const msg = serialized[seq];
+      messagesRepo.insert({
+        session_id: row.id,
         seq,
-        msg.type,
-        JSON.stringify(msg.content),
-        msg.name ?? null,
-        msg.tool_calls ? JSON.stringify(msg.tool_calls) : null,
-        msg.tool_call_id ?? null,
-        msg.additional_kwargs ? JSON.stringify(msg.additional_kwargs) : null,
-        now
-      );
-    });
+        type: msg.type,
+        content_json: JSON.stringify(msg.content),
+        name: msg.name ?? null,
+        tool_calls_json: msg.tool_calls ? JSON.stringify(msg.tool_calls) : null,
+        tool_call_id: msg.tool_call_id ?? null,
+        additional_kwargs_json: msg.additional_kwargs ? JSON.stringify(msg.additional_kwargs) : null,
+        created_at: now,
+      });
+    }
   });
 
   tx();
@@ -105,9 +106,7 @@ function migrateSessions(
   const jsonFiles = fs.readdirSync(sessionsDir).filter((f) => f.endsWith('.json'));
   if (jsonFiles.length === 0) return;
 
-  const existingCount = (
-    db.prepare('SELECT COUNT(*) AS count FROM sessions').get() as { count: number }
-  ).count;
+  const existingCount = new TableRepository<any>(db as any, 'sessions').count();
   if (existingCount > 0 && !force) return;
 
   for (const file of jsonFiles) {
@@ -126,9 +125,11 @@ function migrateSessions(
     try {
       const last = fs.readFileSync(lastSessionPath, { encoding: 'utf-8' }).trim();
       if (last) {
-        db.prepare(
-          'INSERT INTO store_meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value'
-        ).run('last_session', last);
+        new TableRepository<any>(db as any, 'store_meta').upsert(
+          { key: 'last_session', value: last },
+          'key',
+          ['value']
+        );
       }
     } catch {
       // ignore
@@ -145,9 +146,8 @@ function migrateCoworkProjects(
   const indexPath = path.join(getProjectStoreDir(projectRoot), 'cowork', 'projects.json');
   if (!fs.existsSync(indexPath)) return;
 
-  const existingCount = (
-    db.prepare('SELECT COUNT(*) AS count FROM cowork_projects').get() as { count: number }
-  ).count;
+  const coworkRepo = new TableRepository<any>(db as any, 'cowork_projects');
+  const existingCount = coworkRepo.count();
   if (existingCount > 0 && !force) return;
 
   try {
@@ -160,27 +160,19 @@ function migrateCoworkProjects(
       updatedAt?: string;
     }>;
 
-    const upsert = db.prepare(`
-      INSERT INTO cowork_projects (id, name, workspace_path, instructions, created_at, updated_at, data_json)
-      VALUES (?, ?, ?, ?, ?, ?, ?)
-      ON CONFLICT(id) DO UPDATE SET
-        name = excluded.name,
-        workspace_path = excluded.workspace_path,
-        instructions = excluded.instructions,
-        updated_at = excluded.updated_at,
-        data_json = excluded.data_json
-    `);
-
     const now = new Date().toISOString();
     for (const project of projects) {
-      upsert.run(
-        project.id,
-        project.name,
-        project.workspacePath ?? null,
-        project.instructions ?? null,
-        project.createdAt || now,
-        project.updatedAt || now,
-        JSON.stringify(project)
+      coworkRepo.upsert(
+        {
+          id: project.id,
+          name: project.name,
+          workspace_path: project.workspacePath ?? null,
+          instructions: project.instructions ?? null,
+          created_at: project.createdAt || now,
+          updated_at: project.updatedAt || now,
+          data_json: JSON.stringify(project),
+        },
+        'id'
       );
       result.coworkProjectsImported += 1;
     }
@@ -198,9 +190,7 @@ function migrateSchedules(
   const schedulesFile = path.join(getProjectStoreDir(projectRoot), 'schedules.json');
   if (!fs.existsSync(schedulesFile)) return;
 
-  const existingCount = (
-    db.prepare('SELECT COUNT(*) AS count FROM schedules').get() as { count: number }
-  ).count;
+  const existingCount = new TableRepository<any>(db as any, 'schedules').count();
   if (existingCount > 0 && !force) return;
 
   try {
@@ -223,9 +213,7 @@ function migrateScheduleRuns(
   const runsRoot = path.join(getProjectStoreDir(projectRoot), 'schedule-runs');
   if (!fs.existsSync(runsRoot)) return;
 
-  const existingCount = (
-    db.prepare('SELECT COUNT(*) AS count FROM schedule_runs').get() as { count: number }
-  ).count;
+  const existingCount = new TableRepository<any>(db as any, 'schedule_runs').count();
   if (existingCount > 0 && !force) return;
 
   const files = fs.readdirSync(runsRoot).filter((f) => f.endsWith('.json'));

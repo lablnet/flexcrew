@@ -10,6 +10,8 @@ export interface MessageAttachment {
   sourcePath?: string;
   /** Path under ~/.flexcrew/attachments/ (files/images) or directory path. */
   storedPath: string;
+  /** Runtime-only preview for an image that was never staged on disk. */
+  previewDataUrl?: string;
 }
 
 export interface StagedAttachmentInput {

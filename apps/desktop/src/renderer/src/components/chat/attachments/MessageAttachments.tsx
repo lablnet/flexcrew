@@ -14,16 +14,17 @@ function AttachmentThumb({
   att: MessageAttachment;
   onImageClick?: (url: string, name: string) => void;
 }) {
-  const [preview, setPreview] = useState<string | null>(null);
+  const [storedPreview, setPreview] = useState<string | null>(null);
+  const preview = att.previewDataUrl ?? storedPreview;
 
   useEffect(() => {
-    if (att.kind !== 'image') return;
+    if (att.kind !== 'image' || !att.storedPath || att.previewDataUrl) return;
     let cancelled = false;
     void window.agentApi.readAttachmentPreview(att.storedPath).then((result) => {
       if (!cancelled && result.dataUrl) setPreview(result.dataUrl);
     });
     return () => { cancelled = true; };
-  }, [att.storedPath, att.kind]);
+  }, [att.storedPath, att.kind, att.previewDataUrl]);
 
   if (preview) {
     return (

@@ -1,17 +1,24 @@
 import type { TaskTodo, TaskTodoStatus } from '../../types/taskTodo.js';
+import { getParentAgentContext } from '../../agent/parentContext.js';
 
 let sessionTodos: TaskTodo[] = [];
 
+function currentTodos(): TaskTodo[] {
+  return getParentAgentContext()?.agent.conversationBranch?.todos ?? sessionTodos;
+}
+
 export function getSessionTodos(): TaskTodo[] {
-  return [...sessionTodos];
+  return [...currentTodos()];
 }
 
 export function clearSessionTodos(): void {
-  sessionTodos = [];
+  setSessionTodos([]);
 }
 
 export function setSessionTodos(todos: TaskTodo[]): void {
-  sessionTodos = todos;
+  const branch = getParentAgentContext()?.agent.conversationBranch;
+  if (branch) branch.todos = todos;
+  else sessionTodos = todos;
 }
 
 function stripCodeFence(raw: string): string {
@@ -51,24 +58,25 @@ export interface TodoUpdateInput {
 /** Apply todo updates from the update_todos tool (merge by id or content). */
 export function applyTodoUpdates(updates: TodoUpdateInput[], merge = true): TaskTodo[] {
   if (!merge) {
-    sessionTodos = updates.map((u, i) => ({
+    setSessionTodos(updates.map((u, i) => ({
       id: u.id ?? `todo-${i + 1}`,
       content: u.content,
       status: u.status,
-    }));
+    })));
     return getSessionTodos();
   }
 
+  const todos = currentTodos();
   for (const u of updates) {
     const existing = u.id
-      ? sessionTodos.find((t) => t.id === u.id)
-      : sessionTodos.find((t) => t.content === u.content);
+      ? todos.find((t) => t.id === u.id)
+      : todos.find((t) => t.content === u.content);
     if (existing) {
       existing.status = u.status;
       if (u.content) existing.content = u.content;
     } else {
-      sessionTodos.push({
-        id: u.id ?? `todo-${sessionTodos.length + 1}`,
+      todos.push({
+        id: u.id ?? `todo-${todos.length + 1}`,
         content: u.content,
         status: u.status,
       });

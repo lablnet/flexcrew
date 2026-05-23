@@ -1,4 +1,4 @@
-import { useCallback } from 'react';
+import { useCallback, useSyncExternalStore } from 'react';
 import { useSettings } from './hooks/useSettings.js';
 import { SettingsDialog } from './components/settings/SettingsDialog.js';
 import type { DesignExportFormat } from '@flexcrew/core/types/design.js';
@@ -15,6 +15,25 @@ import { AppErrorScreen } from './components/shell/AppErrorScreen.js';
 import { ApprovalModal } from './components/modals/ApprovalModal.js';
 import { QAModal } from './components/modals/QAModal.js';
 import { ScheduleDialog } from './components/schedule/ScheduleDialog.js';
+import { useSideChat } from './hooks/useSideChat.js';
+import { SideChatLauncherContext } from './components/sideChat/SideChatLauncher.js';
+import { SideChatPanel } from './components/sideChat/SideChatPanel.js';
+
+const sideChatModes = {
+  cowork: { agent: 'cowork', label: 'Cowork' },
+  code: { agent: 'build', label: 'Code' },
+  finance: { agent: 'finance', label: 'Finance' },
+  datahub: { agent: 'datahub', label: 'DataHub' },
+  design: { agent: 'design', label: 'Design' },
+} as const;
+
+const compactWindow = '(max-width: 1399px)';
+function subscribeToWindowSize(onChange: () => void) {
+  const media = window.matchMedia(compactWindow);
+  media.addEventListener('change', onChange);
+  return () => media.removeEventListener('change', onChange);
+}
+const isCompactWindow = () => window.matchMedia(compactWindow).matches;
 
 export function App() {
   const agent = useDesktopAgent();
@@ -32,6 +51,17 @@ export function App() {
     setMode: agent.setMode,
     clearViewingScheduleRun: agent.clearViewingScheduleRun,
   });
+  const mode = navigation.mainView in sideChatModes
+    ? sideChatModes[navigation.mainView as keyof typeof sideChatModes]
+    : undefined;
+  const state = agent.state;
+  const anchor = mode && state?.agentMode === mode.agent && !state.viewingScheduleRun
+    ? { scope: JSON.stringify([mode.agent, state.sessionName, state.projectRoot, state.sideChatGeneration]),
+        sessionName: state.sessionName, projectRoot: state.projectRoot }
+    : null;
+  const sideChat = useSideChat(anchor);
+  const compact = useSyncExternalStore(subscribeToWindowSize, isCompactWindow);
+  const compactDock = sideChat.open && compact;
 
   const schedule = useScheduleController({
     schedules: agent.state?.schedules,
@@ -54,11 +84,12 @@ export function App() {
 
   const navigateToPage = useCallback(
     (view: 'projects' | 'schedule') => {
+      if (sideChat.anyBusy) return;
       navigation.setMainView(view);
       if (view === 'schedule') schedule.navigateToSchedule();
       else schedule.navigateToProjects();
     },
-    [navigation, schedule],
+    [navigation, schedule, sideChat.anyBusy],
   );
 
   const exportDesign = useCallback(async (format: DesignExportFormat) => {
@@ -76,10 +107,11 @@ export function App() {
   if (!agent.state) return <><AppErrorScreen message={agent.error ?? 'Agent did not initialize.'} /><button onClick={settings.show} className="fixed bottom-6 right-6 rounded-lg bg-indigo-600 px-4 py-2 text-white">Open settings</button>{settingsDialog}</>;
 
   return (
-    <>
+    <SideChatLauncherContext.Provider value={anchor ? sideChat : null}>
       <AppShell
+        sidebarDisabled={sideChat.anyBusy}
         sidebar={
-          navigation.sessionSidebarOpen ? (
+          navigation.sessionSidebarOpen && !compactDock ? (
             <SessionSidebar
               sessions={agent.sessions}
               activeSession={agent.state.sessionName}
@@ -104,7 +136,7 @@ export function App() {
               onOpenSettings={settings.show}
             />
           ) : (
-            <SessionSidebarRail onExpand={navigation.expandSessionSidebar} onOpenSettings={settings.show} />
+            <SessionSidebarRail onExpand={compactDock ? sideChat.close : navigation.expandSessionSidebar} onOpenSettings={settings.show} />
           )
         }
       >
@@ -114,6 +146,7 @@ export function App() {
           isDesignPage={navigation.isDesignPage}
           isDatahubPage={navigation.isDatahubPage}
           browserCovered={!!agent.pendingApproval || !!agent.pendingQA || schedule.dialogOpen || settings.open}
+          compactDock={compactDock}
           dedicatedPage={navigation.dedicatedPage}
           state={agent.state}
           displayMessages={agent.displayMessages}
@@ -155,6 +188,10 @@ export function App() {
           openScheduleDialog={schedule.openDialog}
           openSchedulePage={() => navigateToPage('schedule')}
         />
+        {mode && sideChat.open && (
+          <SideChatPanel chat={sideChat} mode={mode.label} model={agent.state.model}
+            mainBusy={agent.processing || (!!agent.state.processing && !sideChat.busy)} />
+        )}
       </AppShell>
       {settingsDialog}
 
@@ -172,6 +209,6 @@ export function App() {
       {agent.pendingQA && (
         <QAModal qa={agent.pendingQA} onSubmit={agent.submitQA} onCancel={agent.cancelQA} />
       )}
-    </>
+    </SideChatLauncherContext.Provider>
   );
 }

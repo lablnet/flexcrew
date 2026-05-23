@@ -11,7 +11,7 @@ import {
 import { useDataHubCatalog } from '../hooks/useDataHubCatalog.js';
 import { useDataHubWorkflow } from '../hooks/useDataHubWorkflow.js';
 import { templateRepairPrompt } from '../lib/datahubPrompts.js';
-import { useState, useRef } from 'react';
+import { useEffect, useState, useRef } from 'react';
 import { Database } from 'lucide-react';
 import type { ChatMessage, SlashCommandInfo, MessageAttachment } from '../../../shared/types.js';
 import type { ContextUsage } from '@flexcrew/core/types/core.js';
@@ -20,6 +20,7 @@ import { ChatView } from '../components/chat/ChatView.js';
 import { DataHubInspector, type DataHubSelection } from '../components/datahub/DataHubInspector.js';
 import { type DataHubBrowserHandle } from '../components/datahub/DataHubBrowserPane.js';
 import { InputBar } from '../components/chat/InputBar.js';
+import { SideChatLauncher, useSideChatBusy } from '../components/sideChat/SideChatLauncher.js';
 
 interface DataHubPageProps {
   browserCovered?: boolean;
@@ -55,18 +56,23 @@ export function DataHubPage({
 }: DataHubPageProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   const browserRef = useRef<DataHubBrowserHandle>(null);
-  const catalog = useDataHubCatalog(processing);
+  const sideBusy = useSideChatBusy();
+  const catalog = useDataHubCatalog(processing || sideBusy);
   const schedules = useDataHubSchedules();
   const [scheduleTarget, setScheduleTarget] = useState<ExtractionTemplate | null>(null);
   const [alertsOpen, setAlertsOpen] = useState(false);
   const workflow = useDataHubWorkflow({
     sessionName,
-    processing,
+    processing: processing || sideBusy,
     browserRef,
     onSend,
     loadData: catalog.loadData,
     setCatalogError: catalog.setCatalogError,
   });
+  const { prepareBrowser } = workflow;
+  useEffect(() => {
+    if (sideBusy) void prepareBrowser().catch(error => catalog.setCatalogError(String(error)));
+  }, [sideBusy, prepareBrowser, catalog.setCatalogError]);
   const [selection, setSelection] = useState<DataHubSelection | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<DataHubDeleteTarget | null>(null);
 
@@ -93,7 +99,7 @@ export function DataHubPage({
       {/* Left Chat Area (Specialized in web research and data extraction) */}
       <div className="flex flex-1 min-w-0 flex-col bg-surface-sidebar">
         {/* Header */}
-        <div className="shrink-0 flex items-center justify-between border-b border-white/[0.06] px-5 py-3.5 bg-surface-sidebar">
+        <div className="shrink-0 flex flex-wrap items-center justify-between gap-2 border-b border-white/[0.06] px-5 py-3.5 bg-surface-sidebar">
           <div className="flex items-center gap-3">
             <div className="w-8 h-8 rounded-lg bg-indigo-500/10 flex items-center justify-center ring-1 ring-indigo-500/20 shadow-sm">
               <Database className="h-4 w-4 text-indigo-400" />
@@ -109,6 +115,7 @@ export function DataHubPage({
           </div>
 
           <div className="flex items-center gap-2 text-xs text-subtle">
+            <SideChatLauncher />
             <button type="button" onClick={() => setAlertsOpen(true)} className="text-indigo-300">
               Alerts ({schedules.unreadCount})
             </button>

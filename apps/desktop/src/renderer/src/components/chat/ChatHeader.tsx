@@ -1,4 +1,6 @@
 import { PanelRight } from 'lucide-react';
+import { useContext } from 'react';
+import { SideChatLauncher, SideChatLauncherContext } from '../sideChat/SideChatLauncher.js';
 import { useTokenUsageVisibility } from '../../hooks/useTokenUsageVisibility.js';
 import { TopBar } from '@lablnet/ui';
 import type { ContextUsage } from '@flexcrew/core/types/core.js';
@@ -54,6 +56,7 @@ export function ChatHeader({
 }: ChatHeaderProps) {
   const { used, total, remaining, percent } = contextUsage;
   const showTokenUsage = useTokenUsageVisibility();
+  const sideOpen = useContext(SideChatLauncherContext)?.open ?? false;
   const windowSource = contextUsage.contextWindowSource;
   const sourceDescription = windowSource === 'provider' ? 'Provider-reported context limit'
     : windowSource === 'override' ? 'Context limit from Settings override'
@@ -84,6 +87,7 @@ export function ChatHeader({
       )}
       rightContent={(
         <div className="flex items-center gap-3">
+          <SideChatLauncher />
           {vmStatus && (
             <div
               className="flex items-center gap-2 rounded-full bg-white/[0.04] px-3 py-1.5 ring-1 ring-white/[0.06]"
@@ -94,14 +98,14 @@ export function ChatHeader({
                   vmStatus.ready ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.5)]' : 'bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.5)]'
                 }`}
               />
-              <span className="text-xs font-medium text-subtle">
+              <span className={`whitespace-nowrap text-xs font-medium text-subtle ${sideOpen ? 'hidden xl:inline' : ''}`}>
                 {vmStatus.ready ? (vmStatus.backend ? `VM: ${vmStatus.backend}` : 'VM Connected') : 'VM Offline'}
               </span>
             </div>
           )}
           {showTokenUsage && <div
             aria-label="Token usage"
-            className="flex items-center gap-2 rounded-full bg-white/[0.04] px-3 py-1.5 ring-1 ring-white/[0.06]"
+            className={`items-center gap-2 rounded-full bg-white/[0.04] px-3 py-1.5 ring-1 ring-white/[0.06] ${sideOpen ? 'hidden xl:flex' : 'flex'}`}
             title={`${model}\nEstimated context usage: ${used.toLocaleString()} used · ${remaining.toLocaleString()} remaining · ${total.toLocaleString()} total\n${sourceDescription}\nIncludes conversation, system instructions and tool definitions. This is not billing usage.`}
           >
             <span className={`text-xs font-medium tabular-nums ${usageColor(percent)}`}>

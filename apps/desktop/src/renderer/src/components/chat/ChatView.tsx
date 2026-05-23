@@ -19,6 +19,7 @@ import { VoiceInputButton } from './attachments/VoiceInputButton.js';
 import type { FinanceProposal } from '@flexcrew/core/types/finance.js';
 import { cn } from '@lablnet/ui';
 import { CoworkFolderList } from '../cowork/CoworkFolderList.js';
+import { useSideChatBusy } from '../sideChat/SideChatLauncher.js';
 
 interface ChatViewProps {
   model?: string;
@@ -73,6 +74,7 @@ export function ChatView({
   financeCurrency,
 }: ChatViewProps) {
   const bottomRef = useRef<HTMLDivElement>(null);
+  const sideBusy = useSideChatBusy();
 
   void agentMode;
   void codeWorkspaceFolder;
@@ -103,7 +105,7 @@ export function ChatView({
     attachmentAdapter,
     allowDirectory: activeTab === 'code',
     onSend,
-    processing,
+    processing: processing || sideBusy,
   });
 
   useEffect(() => {
@@ -162,14 +164,14 @@ export function ChatView({
                   className="w-full resize-none bg-transparent border-0 text-sm text-white placeholder:text-subtle/60 focus:outline-none mb-3"
                 />
 
-                <div className="flex items-center justify-between mt-auto">
+                <div className="mt-auto flex flex-wrap items-center justify-between gap-2">
                   <AddAttachmentMenu
                     open={showAddMenu}
                     onOpenChange={setShowAddMenu}
                     onAddFiles={() => void pickFiles()}
                   />
 
-                  <div className="flex items-center gap-2">
+                  <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
                     <ModelPicker disabled={processing} />
                     <VoiceInputButton
                       listening={listening}

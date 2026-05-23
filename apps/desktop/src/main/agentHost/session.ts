@@ -65,6 +65,7 @@ export interface DesktopSessionState {
   config: AgentConfig | null;
   store: SessionStore | null;
   lastSessions: Partial<Record<AgentMode, string>>;
+  readonly initializing: boolean;
 }
 
 interface SessionDependencies {
@@ -72,6 +73,8 @@ interface SessionDependencies {
   pushState(): void;
   isProcessing(): boolean;
   isLocalToolTurn(): boolean;
+  isSideTurnActive(): boolean;
+  clearSideChat(): void;
   isReloadingSettings(): boolean;
   setIdle(): void;
   interruptAgent(): void;
@@ -86,7 +89,11 @@ export function createDesktopSession(deps: SessionDependencies) {
   const { readState, pushState, isProcessing, isLocalToolTurn, isReloadingSettings, setIdle,
     interruptAgent, resetInteractions, resetScheduleView, startSchedules, stopSchedules,
     selectCoworkProject } = deps;
-  const state: DesktopSessionState = { boot: null, config: null, store: null, lastSessions: {} };
+  let initializations = 0;
+  const state: DesktopSessionState = {
+    boot: null, config: null, store: null, lastSessions: {},
+    get initializing() { return initializations > 0; },
+  };
   const sessionStoreRoot = getDesktopAppRoot;
 
   function installSettingsCredentials(): void {
@@ -159,7 +166,23 @@ export function createDesktopSession(deps: SessionDependencies) {
     overrides?: InitAgentOverrides
   ): Promise<DesktopAgentState> {
     if (isReloadingSettings()) throw new Error('Wait for the settings update to finish.');
+    if (deps.isSideTurnActive()) throw new Error('Stop Side Chat before switching conversations.');
     if (isLocalToolTurn()) throw new Error('Wait for the current CLI turn to finish before switching workspaces or chats.');
+    deps.clearSideChat();
+    initializations++;
+    try {
+      return await initializeAgent(projectRoot, sessionName, agentMode, overrides);
+    } finally {
+      initializations--;
+    }
+  }
+
+  async function initializeAgent(
+    projectRoot?: string,
+    sessionName?: string,
+    agentMode?: AgentMode,
+    overrides?: InitAgentOverrides,
+  ): Promise<DesktopAgentState> {
     await shutdownBoot();
 
     setVmBridge(createVmBridge());
@@ -245,6 +268,7 @@ export function createDesktopSession(deps: SessionDependencies) {
 
   async function createSession(modeOverride?: AgentMode, name?: string): Promise<DesktopAgentState> {
     if (!state.config || !state.boot) throw new Error('Agent not initialized');
+    if (deps.isSideTurnActive()) throw new Error('Stop Side Chat before starting a new conversation.');
 
     if (isProcessing()) {
       interruptAgent();

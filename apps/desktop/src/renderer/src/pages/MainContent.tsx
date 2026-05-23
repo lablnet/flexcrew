@@ -40,6 +40,7 @@ export interface MainContentProps {
   isDesignPage: boolean;
   isDatahubPage: boolean;
   browserCovered?: boolean;
+  compactDock?: boolean;
   dedicatedPage: boolean;
   state: DesktopAgentState;
   displayMessages: ChatMessage[];
@@ -290,7 +291,7 @@ export function MainContent(props: MainContentProps) {
         />
       )}
 
-      {mainView === 'cowork' && (
+      {mainView === 'cowork' && (!props.compactDock || browserOpen) && (
         <RightSidebar
           activeProject={activeProject}
           schedules={state.schedules ?? []}
@@ -310,7 +311,7 @@ export function MainContent(props: MainContentProps) {
         />
       )}
 
-      {mainView === 'code' && (
+      {mainView === 'code' && (!props.compactDock || browserOpen) && (
         <BuildSidebar
           codeWorkspaceFolder={state.codeWorkspaceFolder}
           contextFiles={state.contextFiles ?? []}

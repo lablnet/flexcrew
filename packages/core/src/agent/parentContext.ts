@@ -2,10 +2,17 @@
  * Module-scoped parent agent context for delegation and subagent spawning.
  */
 import { ParentAgentContext } from '../types/parent_context.js';
+import { AsyncLocalStorage } from 'node:async_hooks';
 
 export type { ParentAgentContext } from '../types/parent_context.js';
 
 let parentContext: ParentAgentContext | null = null;
+const scopedParent = new AsyncLocalStorage<ParentAgentContext>();
+
+/** Keep specialist calls within the conversation that started the tool. */
+export function withParentAgentContext<T>(context: ParentAgentContext, operation: () => T): T {
+  return scopedParent.run(context, operation);
+}
 
 /**
  * Set the active parent agent context (or clear it).
@@ -26,5 +33,5 @@ export function setParentAgentContext(ctx: ParentAgentContext | null): void {
  * @author Muhammad Umer Farooq<umer@lablnet.com>
  */
 export function getParentAgentContext(): ParentAgentContext | null {
-  return parentContext;
+  return scopedParent.getStore() ?? parentContext;
 }

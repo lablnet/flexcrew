@@ -13,6 +13,7 @@ import { cn } from '@lablnet/ui';
 import type { DesignArtboard, DesignCanvasPatch, DesignDocument, DesignElement, DesignExportFormat } from '@flexcrew/core/types/design.js';
 import { DesignLayersPanel } from './DesignLayersPanel.js';
 import { DesignInspector } from './DesignInspector.js';
+import { SideChatLauncher } from '../sideChat/SideChatLauncher.js';
 
 interface DesignCanvasProps {
   document: DesignDocument | null | undefined;
@@ -361,6 +362,7 @@ export function DesignCanvas({ document, processing, fullscreen, onToggleFullscr
         </div>
 
         <div className="flex items-center gap-1.5">
+          {!fullscreen && <SideChatLauncher />}
           {processing && (
             <span className="text-2xs text-brand-light animate-pulse mr-2">Designing…</span>
           )}

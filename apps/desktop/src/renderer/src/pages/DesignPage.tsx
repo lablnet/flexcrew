@@ -83,7 +83,7 @@ export function DesignPage({
   return (
     <div className="flex h-full min-h-0 w-full relative">
       {chatOpen ? (
-        <div className="flex w-[380px] shrink-0 flex-col min-h-0 border-r border-white/[0.06] bg-surface-sidebar">
+        <div className="flex w-[min(380px,45%)] shrink-0 flex-col min-h-0 border-r border-white/[0.06] bg-surface-sidebar">
           <div className="shrink-0 flex items-center gap-2.5 px-4 py-3 border-b border-white/[0.06]">
             <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-brand to-violet-500 flex items-center justify-center shadow-lg shadow-indigo-500/20">
               <Palette className="h-4 w-4 text-white" />

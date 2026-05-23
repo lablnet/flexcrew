@@ -14,6 +14,7 @@ interface ChatTranscriptProps {
   processing: boolean;
   status: string;
   error: string | null;
+  compact?: boolean;
   onApplyFinanceProposal?: (proposal: FinanceProposal) => void;
   financeCurrency?: string;
 }
@@ -30,7 +31,7 @@ function tryParseFinanceProposal(content: string): FinanceProposal | null {
 }
 
 export function ChatTranscript({
-  model, messages, streamText, processing, status, error, onApplyFinanceProposal, financeCurrency,
+  model, messages, streamText, processing, status, error, compact = false, onApplyFinanceProposal, financeCurrency,
 }: ChatTranscriptProps) {
   const [proposalStatuses, setProposalStatuses] = useState<Record<string, 'approved' | 'rejected'>>(() => {
     try {
@@ -56,10 +57,10 @@ export function ChatTranscript({
 
   return (
     <div className="flex-1 flex flex-col">
-      <div className="mx-auto w-full max-w-3xl flex-1 px-4">
+      <div className={`mx-auto w-full max-w-3xl flex-1 px-4 ${compact ? 'space-y-2' : ''}`}>
         {displayItems.map((item) => {
           if (isToolOutputItem(item)) {
-            const proposal = tryParseFinanceProposal(item.content);
+            const proposal = onApplyFinanceProposal ? tryParseFinanceProposal(item.content) : null;
             if (proposal) {
               return (
                 <FinanceProposalCard
@@ -85,15 +86,17 @@ export function ChatTranscript({
                 content={item.content}
                 pending={item.pending}
                 attachments={item.attachments}
+                compact={compact}
               />
             );
           }
-          return <MessageBubble key={item.id} message={item} />;
+          return <MessageBubble key={item.id} message={item} compact={compact} />;
         })}
 
         {streamText && (
           <MessageBubble
             streaming
+            compact={compact}
             message={{
               id: 'streaming',
               model,

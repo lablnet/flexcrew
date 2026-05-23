@@ -13,6 +13,14 @@ import { BudgetTracker } from '../services/agent/budget.js';
 import { Workspace } from '../workspace/Workspace.js';
 import { AgentConfig } from './core.js';
 import { AgentMode, AgentRole } from './agent.js';
+import type { TaskTodo } from './taskTodo.js';
+import type { SubagentEntry } from './subagent.js';
+
+export interface ConversationBranch {
+  parentSessionName: string;
+  todos: TaskTodo[];
+  subagents: Map<string, SubagentEntry>;
+}
 
 export interface AgentGraphResult {
   messages?: BaseMessage[];
@@ -40,6 +48,7 @@ export interface AgentRuntime {
   hookManager: HookManager;
   budget: BudgetTracker;
   sessionName: string;
+  conversationBranch?: ConversationBranch;
   lastAutoCompact?: string;
   onToolStart?: (name: string, input: unknown) => void;
   onToolEnd?: (name: string, output: unknown) => void;

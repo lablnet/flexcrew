@@ -6,6 +6,7 @@ import { normalizeToolName,normalizeToolResult,toolInputLabel,toolActionLabel,sh
 import { parseMessageContent } from '@flexcrew/client/utils/messageContent.js';
 import { parseFileChange } from '@flexcrew/client/utils/formatFileChange.js';
 import type { ChatMessage } from '../../shared/types.js';
+import { transientPngAttachment } from '../transientAttachment.js';
 
 export function formatAssistantContent(content: unknown): string {
   const { thoughts, text } = parseMessageContent(content);
@@ -59,7 +60,8 @@ export function saveLocalToolActivity(agent: AgentInstance, activity: ChatMessag
 function extractScreenshotAttachments(
   sessionRoot: string,
   sessionName: string,
-  rawOutput: unknown
+  rawOutput: unknown,
+  transient: boolean,
 ): MessageAttachment[] {
   const attachments: MessageAttachment[] = [];
   const findDataUrls = (val: unknown): string[] => {
@@ -94,9 +96,14 @@ function extractScreenshotAttachments(
   for (let i = 0; i < dataUrls.length; i++) {
     const dataUrl = dataUrls[i];
     const base64Data = dataUrl.replace(/^data:image\/png;base64,/, '');
+    const name = `screenshot-${Date.now()}-${i + 1}.png`;
+    if (transient) {
+      attachments.push(transientPngAttachment(name, base64Data));
+      continue;
+    }
     try {
       const attachment = stageAttachment(sessionRoot, sessionName, {
-        name: `screenshot-${Date.now()}-${i + 1}.png`,
+        name,
         mimeType: 'image/png',
         kind: 'image',
         data: base64Data,
@@ -116,11 +123,12 @@ interface ToolResultProjection {
   label: string;
   sessionRoot: string;
   sessionName: string;
+  transient?: boolean;
 }
 
 /** Use the same display rules for a live tool result and restored history. */
 export function projectToolResult({
-  toolName, content, rawOutput, label, sessionRoot, sessionName,
+  toolName, content, rawOutput, label, sessionRoot, sessionName, transient = false,
 }: ToolResultProjection): Omit<ChatMessage, 'id' | 'timestamp'> | undefined {
   if (/^\[(?:DENIED BY USER|ERROR)\]/.test(content)) {
     const interrupted = content.startsWith('[DENIED BY USER]') && content.trimEnd().endsWith(': interrupted');
@@ -135,7 +143,7 @@ export function projectToolResult({
     return { role: 'tool', kind: 'diff', content, meta: parseFileChange(content).filePath };
   }
   if (shouldShowToolOutput(toolName, content)) {
-    const attachments = extractScreenshotAttachments(sessionRoot, sessionName, rawOutput);
+    const attachments = extractScreenshotAttachments(sessionRoot, sessionName, rawOutput, transient);
     return {
       role: 'tool',
       kind: 'output',

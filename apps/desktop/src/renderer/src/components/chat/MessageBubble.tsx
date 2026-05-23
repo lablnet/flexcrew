@@ -11,6 +11,7 @@ import { isFileChangeResult } from '@flexcrew/core/utils/toolResult.js';
 interface MessageBubbleProps {
   message: ChatMessage;
   streaming?: boolean;
+  compact?: boolean;
 }
 
 function roleLabel(message: ChatMessage): string {
@@ -27,7 +28,7 @@ function RoleIcon({ message }: { message: ChatMessage }) {
   return <Bot className="h-4 w-4" />;
 }
 
-export function MessageBubble({ message, streaming }: MessageBubbleProps) {
+export function MessageBubble({ message, streaming, compact = false }: MessageBubbleProps) {
   const isUser = message.role === 'user';
   const isActivity = message.role === 'activity';
 
@@ -78,14 +79,15 @@ export function MessageBubble({ message, streaming }: MessageBubbleProps) {
   return (
     <div
       className={cn(
-        'flex gap-3 rounded-xl px-3 py-3',
-        isUser
-          ? 'bg-brand/10 ring-1 ring-brand/15'
-          : 'bg-white/[0.02]',
+        'flex gap-3 rounded-xl',
+        compact ? 'px-2 py-2' : 'px-3 py-3',
+        isUser && compact && 'ml-auto w-fit max-w-[90%] bg-white/[0.08] px-3',
+        isUser && !compact && 'bg-brand/10 ring-1 ring-brand/15',
+        !isUser && !compact && 'bg-white/[0.02]',
         streaming && 'animate-pulse-subtle'
       )}
     >
-      <div
+      {!compact && <div
         className={cn(
           'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
           isUser
@@ -96,9 +98,9 @@ export function MessageBubble({ message, streaming }: MessageBubbleProps) {
         )}
       >
         <RoleIcon message={message} />
-      </div>
+      </div>}
       <div className="min-w-0 flex-1 pt-0.5">
-        <p className="mb-1 text-xs font-medium text-subtle">
+        <p className={compact && isUser ? 'sr-only' : 'mb-1 text-xs font-medium text-subtle'}>
           {roleLabel(message)}
           {message.role === 'assistant' && message.model && (
             <span aria-label="Reply model" className="ml-2 font-normal text-subtle-dim" title={message.model}>

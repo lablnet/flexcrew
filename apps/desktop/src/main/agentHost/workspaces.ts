@@ -308,6 +308,7 @@ export function createDesktopWorkspaces({
   }
 
   async function selectCoworkProject(projectId: string): Promise<DesktopAgentState> {
+    assertWorkspaceIdle();
     const project = listGlobalCoworkProjects().find((p) => p.id === projectId);
     if (!project) throw new Error(`Cowork project not found: ${projectId}`);
 

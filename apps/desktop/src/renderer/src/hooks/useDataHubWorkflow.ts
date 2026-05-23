@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import type { ExtractionTemplate, DataHubRunResult } from '@flexcrew/core/types/datahub.js';
 import type { MessageAttachment } from '../../../shared/types.js';
 import type { DataHubBrowserHandle } from '../components/datahub/DataHubBrowserPane.js';
@@ -37,14 +37,18 @@ export function useDataHubWorkflow({
   const [runError, setRunError] = useState<string | null>(null);
   const [failedTemplate, setFailedTemplate] = useState<ExtractionTemplate | null>(null);
   const [running, setRunning] = useState<string | null>(null);
+  const prepareBrowser = useCallback(async () => {
+    await browserRef.current?.prepareRun();
+    const state = await window.agentApi.dataHubBrowserState(sessionName);
+    if (state?.open && state.paused && !state.handoff)
+      await window.agentApi.dataHubBrowserControl(sessionName, 'resume');
+  }, [browserRef, sessionName]);
+
   /** Restore the shared browser before handing a new user request to the agent. */
   const sendWithBrowser = async (text: string, attachments?: MessageAttachment[]) => {
     if (processing || runningRef.current) return;
     try {
-      await browserRef.current?.prepareRun();
-      const state = await window.agentApi.dataHubBrowserState(sessionName);
-      if (state?.open && state.paused)
-        await window.agentApi.dataHubBrowserControl(sessionName, 'resume');
+      await prepareBrowser();
       onSend(text, attachments);
     } catch (error) {
       setCatalogError(error instanceof Error ? error.message : String(error));
@@ -86,6 +90,7 @@ export function useDataHubWorkflow({
     runError,
     failedTemplate,
     running,
+    prepareBrowser,
     sendWithBrowser,
     handleRunTemplate,
   };

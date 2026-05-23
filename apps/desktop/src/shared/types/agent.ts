@@ -16,6 +16,7 @@ export interface DesktopAgentState {
   role: string;
   messages: ChatMessage[];
   processing: boolean;
+  sideChatGeneration?: number;
   contextUsage: ContextUsage;
   subagents: SubagentEntry[];
   vmStatus: { ready: boolean; message: string; backend?: string };

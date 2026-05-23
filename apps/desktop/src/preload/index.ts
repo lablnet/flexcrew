@@ -4,6 +4,7 @@ import type { SessionMeta } from '@flexcrew/core/types/session.js';
 import type { Question } from '@flexcrew/core/types/qa.js';
 import type { CoworkProject } from '@flexcrew/core/types/cowork.js';
 import type { PermissionMode } from '@flexcrew/core/types/agent.js';
+import type { SideChatEvent, SideChatRequest } from '../shared/types/sideChat.js';
 import type {
   ApprovalChoice,
   ChatMessage,
@@ -17,6 +18,14 @@ import type {
 export type { ApprovalChoice };
 
 const agentApi = {
+  sendSideChat: (request: SideChatRequest) => ipcRenderer.invoke('side-chat:send', request),
+  stopSideChat: (id: string) => ipcRenderer.invoke('side-chat:stop', id),
+  discardSideChat: (id: string) => ipcRenderer.invoke('side-chat:discard', id),
+  onSideChatUpdate: (callback: (event: SideChatEvent) => void) => {
+    const listener = (_event: unknown, update: SideChatEvent) => callback(update);
+    ipcRenderer.on('side-chat:update', listener);
+    return () => ipcRenderer.removeListener('side-chat:update', listener);
+  },
   getSettings: () => ipcRenderer.invoke('settings:get'),
   onSettingsChanged: (callback: () => void) => {
     const listener = () => callback(); ipcRenderer.on('settings:changed', listener);

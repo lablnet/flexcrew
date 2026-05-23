@@ -3,11 +3,15 @@
  */
 import { AgentRole } from '../../types/agent.js';
 import { SubagentEntry, SubagentPhase } from '../../types/subagent.js';
+import { getParentAgentContext } from '../../agent/parentContext.js';
 
 export type { SubagentEntry, SubagentPhase } from '../../types/subagent.js';
 
 // Store all subagents
-const entries = new Map<string, SubagentEntry>();
+const mainEntries = new Map<string, SubagentEntry>();
+function entries() {
+  return getParentAgentContext()?.agent.conversationBranch?.subagents ?? mainEntries;
+}
 
 /**
  * Register a new subagent as running.
@@ -19,7 +23,7 @@ const entries = new Map<string, SubagentEntry>();
  * @author Muhammad Umer Farooq<umer@lablnet.com>
  */
 export function registerSubagent(id: string, role: AgentRole, task: string): void {
-  entries.set(id, {
+  entries().set(id, {
     id,
     role,
     task: task.slice(0, 120),
@@ -36,9 +40,9 @@ export function registerSubagent(id: string, role: AgentRole, task: string): voi
  * @author Muhammad Umer Farooq<umer@lablnet.com>
  */
 export function markSubagentDone(id: string): void {
-  const e = entries.get(id);
+  const e = entries().get(id);
   if (e) {
-    entries.set(id, { ...e, phase: 'done', finishedAt: new Date().toISOString() });
+    entries().set(id, { ...e, phase: 'done', finishedAt: new Date().toISOString() });
   }
 }
 
@@ -50,9 +54,9 @@ export function markSubagentDone(id: string): void {
  * @author Muhammad Umer Farooq<umer@lablnet.com>
  */
 export function markSubagentError(id: string): void {
-  const e = entries.get(id);
+  const e = entries().get(id);
   if (e) {
-    entries.set(id, { ...e, phase: 'error', finishedAt: new Date().toISOString() });
+    entries().set(id, { ...e, phase: 'error', finishedAt: new Date().toISOString() });
   }
 }
 
@@ -64,7 +68,7 @@ export function markSubagentError(id: string): void {
  * @author Muhammad Umer Farooq<umer@lablnet.com>
  */
 export function getActiveSubagents(): SubagentEntry[] {
-  return [...entries.values()].filter((e) => e.phase === 'running');
+  return [...entries().values()].filter((e) => e.phase === 'running');
 }
 
 /**
@@ -75,7 +79,7 @@ export function getActiveSubagents(): SubagentEntry[] {
  * @author Muhammad Umer Farooq<umer@lablnet.com>
  */
 export function getAllSubagentEntries(): SubagentEntry[] {
-  return [...entries.values()];
+  return [...entries().values()];
 }
 
 /**
@@ -85,8 +89,9 @@ export function getAllSubagentEntries(): SubagentEntry[] {
  * @author Muhammad Umer Farooq<umer@lablnet.com>
  */
 export function clearFinishedSubagents(): void {
-  for (const [id, e] of entries) {
-    if (e.phase === 'done' || e.phase === 'error') entries.delete(id);
+  const current = entries();
+  for (const [id, e] of current) {
+    if (e.phase === 'done' || e.phase === 'error') current.delete(id);
   }
 }
 
@@ -97,7 +102,7 @@ export function clearFinishedSubagents(): void {
  * @author Muhammad Umer Farooq<umer@lablnet.com>
  */
 export function clearAllSubagents(): void {
-  entries.clear();
+  entries().clear();
 }
 
 /**

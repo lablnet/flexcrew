@@ -1,4 +1,5 @@
 import { FinanceWorkspaceHeader } from '../components/finance/FinanceWorkspaceHeader.js';
+import { useSideChatBusy } from '../components/sideChat/SideChatLauncher.js';
 import { FinanceImportDialog } from '../components/finance/FinanceImportDialog.js';
 import { useEffect,useMemo,useRef,useState } from 'react';
 import { importCashCsv,summarizeCash } from '@flexcrew/core/services/finance/analysis.js';
@@ -29,7 +30,8 @@ export function FinancePage(props: FinancePageProps) {
   const importButton = useRef<HTMLButtonElement>(null);
   const months = useMemo(() => summarizeCash(workspace?.data.records ?? []), [workspace?.data]);
   const selectedMonth = month || months.at(-1)?.month || '';
-  const locked = busy || importing || props.processing;
+  const sideBusy = useSideChatBusy();
+  const locked = busy || importing || props.processing || sideBusy;
   const evidence = useMemo(() => latestFinanceEvidence(props.messages, workspace?.id, workspace?.revision), [props.messages, workspace?.id, workspace?.revision]);
 
   useEffect(() => {
@@ -113,6 +115,7 @@ export function FinancePage(props: FinancePageProps) {
   return (
     <main aria-label="Finance workspace" className="flex h-full min-h-0 min-w-0 flex-col text-zinc-100 relative overflow-hidden">
       <FinanceWorkspaceHeader
+        active={props.active}
         store={store}
         locked={locked}
         importing={importing}
@@ -155,7 +158,7 @@ export function FinancePage(props: FinancePageProps) {
           revision={workspace?.revision}
           currency={workspace?.data.currency ?? 'USD'}
           dirty={dirty || !!preview}
-          busy={busy || importing}
+          busy={busy || importing || sideBusy}
           messages={props.agentReady ? props.messages : []}
           streamText={props.agentReady ? props.streamText : ''}
           onApplyProposal={handleApplyProposal}

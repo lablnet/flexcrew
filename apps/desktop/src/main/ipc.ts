@@ -8,6 +8,7 @@ import { registerDataHubHandlers } from './ipc/datahubHandlers.js';
 import {
   initAgent,
   askFinance,
+  sideChat,
   selectFinanceWorkspace,
   listSessions,
   switchSession,
@@ -66,8 +67,10 @@ import type { DesignExportFormat } from '@flexcrew/core/types/design.js';
 import { exportDesignToFile, getDesignDocument, patchDesignDocument } from './designHandlers.js';
 import { parentFromEvent } from './dialogUtils.js';
 import { listBackgroundTasks, stopBackgroundTaskById } from '@flexcrew/core/tools/task/taskManager.js';
+import type { SideChatRequest } from '../shared/types/sideChat.js';
 
 export function registerIpcHandlers(): void {
+  const watchedSideChatOwners = new WeakSet<IpcMainInvokeEvent['sender']>();
   const handle = (channel: string, handler: (event:IpcMainInvokeEvent,...args:any[])=>any) => {
     ipcMain.handle(channel,(event,...args)=>{assertApplicationSender(event);return handler(event,...args);});
   };
@@ -75,9 +78,23 @@ export function registerIpcHandlers(): void {
   registerDataHubScheduleHandlers(handle,getCurrentState);
   registerFinanceHandlers(handle, () => !!getCurrentState()?.processing);
   registerSettingsHandlers(handle);
+  handle('side-chat:send', (event, request: SideChatRequest) =>
+    sideChat.send(event.sender.id, request, update => {
+      if (!event.sender.isDestroyed()) event.sender.send('side-chat:update', update);
+    }));
+  handle('side-chat:stop', (event, id: string) => sideChat.stop(event.sender.id, id));
+  handle('side-chat:discard', (event, id: string) => sideChat.discard(event.sender.id, id));
   handle('finance:select', (_event, id: string) => selectFinanceWorkspace(id));
   handle('finance:ask', (_event, id: string, revision: number, question: string) => askFinance(id, revision, question));
-  handle('agent:init', async (_e, projectRoot?: string) => {
+  handle('agent:init', async (event, projectRoot?: string) => {
+    // Reinitializing the renderer also ends any branch owned by its previous page.
+    const { sender } = event;
+    if (!watchedSideChatOwners.has(sender)) {
+      const owner = sender.id;
+      watchedSideChatOwners.add(sender);
+      sender.once('destroyed', () => void sideChat.detach(owner));
+    }
+    await sideChat.detach();
     return initAgent(projectRoot);
   });
 

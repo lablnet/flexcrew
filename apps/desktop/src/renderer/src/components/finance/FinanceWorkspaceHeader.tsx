@@ -2,8 +2,10 @@ import { useEffect,useRef,useState,type RefObject } from 'react';
 import { Check,ChevronDown,Database,PanelLeft,PanelRight,Save,Upload,Wallet } from 'lucide-react';
 import type { useFinanceWorkspace } from '../../hooks/useFinanceWorkspace.js';
 import { financeButton } from './styles.js';
+import { SideChatLauncher } from '../sideChat/SideChatLauncher.js';
 
 interface FinanceWorkspaceHeaderProps {
+  active: boolean;
   store: Pick<ReturnType<typeof useFinanceWorkspace>, 'workspace' | 'catalog' | 'dirty' | 'select' | 'save'>;
   locked: boolean;
   importing: boolean;
@@ -18,7 +20,7 @@ interface FinanceWorkspaceHeaderProps {
 }
 
 export function FinanceWorkspaceHeader({
-  store, locked, importing, importOpen, importButton, workspaceRailOpen, contextOpen,
+  active, store, locked, importing, importOpen, importButton, workspaceRailOpen, contextOpen,
   onToggleWorkspaceRail, onToggleContext, onImport, onShowWorkspace,
 }: FinanceWorkspaceHeaderProps) {
   const { workspace, dirty } = store;
@@ -182,6 +184,7 @@ export function FinanceWorkspaceHeader({
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2">
+        {active && <SideChatLauncher />}
         {workspace && <button type="button" className={`${financeButton} ${dirty ? 'border-indigo-500/30 text-indigo-200 bg-indigo-500/10' : ''}`} disabled={locked || !dirty || !workspace.name.trim()} onClick={() => void store.save()}><Save size={14} />Save workspace</button>}
         <button type="button" ref={importButton} className={financeButton} disabled={locked || dirty || importOpen} onClick={() => onImport()}><Upload size={14} />{importing ? 'Reading file…' : 'Import CSV / XLSX'}</button>
         <button type="button" aria-label="Toggle Finance evidence" aria-expanded={contextOpen} onClick={() => { onToggleContext(); }} className={`rounded-lg p-2 transition ${contextOpen ? 'bg-indigo-500/15 text-indigo-300' : 'text-zinc-400 hover:text-white'}`} title="Evidence & plans"><PanelRight size={17} /></button>

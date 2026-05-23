@@ -1,5 +1,6 @@
 import type { ScheduledTask, ScheduleRun } from '../../types/schedule.js';
 import type { SqliteDatabase } from '../session/sqliteLoader.js';
+import { TableRepository } from '../../db/orm.js';
 
 type ScheduleRow = {
   id: string;
@@ -34,6 +35,14 @@ type ScheduleRunRow = {
   duration_ms: number | null;
   session_name: string | null;
 };
+
+function getScheduleRepo(db: SqliteDatabase) {
+  return new TableRepository<ScheduleRow>(db as any, 'schedules');
+}
+
+function getScheduleRunRepo(db: SqliteDatabase) {
+  return new TableRepository<ScheduleRunRow>(db as any, 'schedule_runs');
+}
 
 export function normalizeTask(raw: Partial<ScheduledTask>): ScheduledTask {
   const now = new Date().toISOString();
@@ -125,38 +134,43 @@ const UPSERT_SCHEDULE = `
 `;
 
 export function listSchedulesSqlite(db: SqliteDatabase): ScheduledTask[] {
-  const rows = db.prepare('SELECT * FROM schedules ORDER BY updated_at DESC, created_at DESC').all() as ScheduleRow[];
+  const repo = getScheduleRepo(db);
+  const rows = repo.find({ orderBy: 'updated_at DESC, created_at DESC' });
   return rows.map(rowToTask);
 }
 
 export function saveScheduleSqlite(db: SqliteDatabase, task: ScheduledTask): void {
   const normalized = normalizeTask(task);
   const now = new Date().toISOString();
-  db.prepare(UPSERT_SCHEDULE).run(
-    normalized.id,
-    normalized.name,
-    normalized.description ?? null,
-    normalized.prompt,
-    normalized.frequency,
-    normalized.cron,
-    normalized.agentMode,
-    normalized.enabled ? 1 : 0,
-    normalized.coworkProjectId ?? null,
-    normalized.workDir ?? null,
-    normalized.permissionMode ?? null,
-    normalized.createdWith ?? null,
-    normalized.createdAt,
-    normalized.updatedAt ?? now,
-    normalized.lastRunAt ?? null,
-    normalized.lastRunStatus ?? null,
-    normalized.lastRunSummary ?? null,
-    normalized.lastRunDurationMs ?? null
+  const repo = getScheduleRepo(db);
+  repo.upsert(
+    {
+      id: normalized.id,
+      name: normalized.name,
+      description: normalized.description ?? null,
+      prompt: normalized.prompt,
+      frequency: normalized.frequency,
+      cron: normalized.cron,
+      agent_mode: normalized.agentMode,
+      enabled: normalized.enabled ? 1 : 0,
+      cowork_project_id: normalized.coworkProjectId ?? null,
+      work_dir: normalized.workDir ?? null,
+      permission_mode: normalized.permissionMode ?? null,
+      created_with: normalized.createdWith ?? null,
+      created_at: normalized.createdAt,
+      updated_at: normalized.updatedAt ?? now,
+      last_run_at: normalized.lastRunAt ?? null,
+      last_run_status: normalized.lastRunStatus ?? null,
+      last_run_summary: normalized.lastRunSummary ?? null,
+      last_run_duration_ms: normalized.lastRunDurationMs ?? null,
+    },
+    'id'
   );
 }
 
 export function deleteScheduleSqlite(db: SqliteDatabase, id: string): boolean {
-  const result = db.prepare('DELETE FROM schedules WHERE id = ?').run(id);
-  return result.changes > 0;
+  const repo = getScheduleRepo(db);
+  return repo.deleteById(id);
 }
 
 export function updateScheduleRunMetaSqlite(
@@ -169,61 +183,47 @@ export function updateScheduleRunMetaSqlite(
     lastRunDurationMs?: number;
   }
 ): ScheduledTask | null {
-  const existing = db.prepare('SELECT id FROM schedules WHERE id = ?').get(id);
+  const repo = getScheduleRepo(db);
+  const existing = repo.findById(id);
   if (!existing) return null;
 
-  db.prepare(`
-    UPDATE schedules SET
-      last_run_at = ?,
-      last_run_status = ?,
-      last_run_summary = ?,
-      last_run_duration_ms = ?,
-      updated_at = ?
-    WHERE id = ?
-  `).run(
-    run.lastRunAt,
-    run.lastRunStatus ?? null,
-    run.lastRunSummary ?? null,
-    run.lastRunDurationMs ?? null,
-    new Date().toISOString(),
-    id
+  repo.update(
+    { id },
+    {
+      last_run_at: run.lastRunAt,
+      last_run_status: run.lastRunStatus ?? null,
+      last_run_summary: run.lastRunSummary ?? null,
+      last_run_duration_ms: run.lastRunDurationMs ?? null,
+      updated_at: new Date().toISOString(),
+    }
   );
 
-  const row = db.prepare('SELECT * FROM schedules WHERE id = ?').get(id) as ScheduleRow;
+  const row = repo.findById(id);
   return row ? rowToTask(row) : null;
 }
 
 export function listScheduleRunsSqlite(db: SqliteDatabase, scheduleId: string): ScheduleRun[] {
-  const rows = db
-    .prepare('SELECT * FROM schedule_runs WHERE schedule_id = ? ORDER BY started_at DESC')
-    .all(scheduleId) as ScheduleRunRow[];
+  const repo = getScheduleRunRepo(db);
+  const rows = repo.find({ where: { schedule_id: scheduleId }, orderBy: 'started_at DESC' });
   return rows.map(rowToRun);
 }
 
 export function appendScheduleRunSqlite(db: SqliteDatabase, run: ScheduleRun): ScheduleRun {
-  db.prepare(`
-    INSERT INTO schedule_runs (
-      id, schedule_id, started_at, finished_at, status, prompt,
-      output, error, duration_ms, session_name
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    ON CONFLICT(id) DO UPDATE SET
-      finished_at = excluded.finished_at,
-      status = excluded.status,
-      output = excluded.output,
-      error = excluded.error,
-      duration_ms = excluded.duration_ms,
-      session_name = excluded.session_name
-  `).run(
-    run.id,
-    run.scheduleId,
-    run.startedAt,
-    run.finishedAt ?? null,
-    run.status,
-    run.prompt,
-    run.output ?? null,
-    run.error ?? null,
-    run.durationMs ?? null,
-    run.sessionName ?? null
+  const repo = getScheduleRunRepo(db);
+  repo.upsert(
+    {
+      id: run.id,
+      schedule_id: run.scheduleId,
+      started_at: run.startedAt,
+      finished_at: run.finishedAt ?? null,
+      status: run.status,
+      prompt: run.prompt,
+      output: run.output ?? null,
+      error: run.error ?? null,
+      duration_ms: run.durationMs ?? null,
+      session_name: run.sessionName ?? null,
+    },
+    'id'
   );
   return run;
 }
@@ -234,9 +234,8 @@ export function updateScheduleRunRecordSqlite(
   runId: string,
   patch: Partial<ScheduleRun>
 ): ScheduleRun | null {
-  const existing = db
-    .prepare('SELECT * FROM schedule_runs WHERE id = ? AND schedule_id = ?')
-    .get(runId, scheduleId) as ScheduleRunRow | undefined;
+  const repo = getScheduleRunRepo(db);
+  const existing = repo.findOne({ id: runId, schedule_id: scheduleId });
   if (!existing) return null;
 
   const updated: ScheduleRun = {
@@ -246,24 +245,16 @@ export function updateScheduleRunRecordSqlite(
     scheduleId,
   };
 
-  db.prepare(`
-    UPDATE schedule_runs SET
-      finished_at = ?,
-      status = ?,
-      output = ?,
-      error = ?,
-      duration_ms = ?,
-      session_name = ?
-    WHERE id = ? AND schedule_id = ?
-  `).run(
-    updated.finishedAt ?? null,
-    updated.status,
-    updated.output ?? null,
-    updated.error ?? null,
-    updated.durationMs ?? null,
-    updated.sessionName ?? null,
-    runId,
-    scheduleId
+  repo.update(
+    { id: runId, schedule_id: scheduleId },
+    {
+      finished_at: updated.finishedAt ?? null,
+      status: updated.status,
+      output: updated.output ?? null,
+      error: updated.error ?? null,
+      duration_ms: updated.durationMs ?? null,
+      session_name: updated.sessionName ?? null,
+    }
   );
 
   return updated;
@@ -274,8 +265,7 @@ export function findScheduleRunSqlite(
   scheduleId: string,
   runId: string
 ): ScheduleRun | null {
-  const row = db
-    .prepare('SELECT * FROM schedule_runs WHERE id = ? AND schedule_id = ?')
-    .get(runId, scheduleId) as ScheduleRunRow | undefined;
+  const repo = getScheduleRunRepo(db);
+  const row = repo.findOne({ id: runId, schedule_id: scheduleId });
   return row ? rowToRun(row) : null;
 }

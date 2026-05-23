@@ -1,6 +1,8 @@
 import { initializeComparisonSchema } from './comparison/schema.js';
 import { createRequire } from 'node:module';
 import { loadBetterSqlite3, resolveBetterSqlite3 } from '../session/sqliteLoader.js';
+import { applyMigrations as runMigrations } from '../../db/migrator.js';
+import { datahubMigrations } from '../../db/migrations/datahub.js';
 
 /** Minimal synchronous SQL port shared by both supported SQLite runtimes. */
 export interface DataHubDatabase {
@@ -77,83 +79,13 @@ export function openDataHubDatabase(
 /** Create the persistent DataHub tables without changing existing rows. */
 export function initializeDataHubSchema(database: DataHubDatabase): void {
   database.exec('PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL;');
-  // Initialize tables
-  database.exec(`
-        CREATE TABLE IF NOT EXISTS datahub_schedules (
-          id TEXT PRIMARY KEY, template_id TEXT NOT NULL UNIQUE, data_json TEXT NOT NULL,
-          active_token TEXT, last_slot TEXT
-        );
-        CREATE TABLE IF NOT EXISTS datahub_schedule_alerts (
-          id TEXT PRIMARY KEY, schedule_id TEXT NOT NULL, data_json TEXT NOT NULL,
-          created_at TEXT NOT NULL, read_at TEXT, dedupe_key TEXT NOT NULL UNIQUE
-        );
-        CREATE INDEX IF NOT EXISTS idx_datahub_schedule_alerts_schedule ON datahub_schedule_alerts(schedule_id);
-        CREATE TABLE IF NOT EXISTS datahub_templates (
-          id TEXT PRIMARY KEY,
-          name TEXT NOT NULL,
-          description TEXT,
-          source_url TEXT NOT NULL,
-          templates_json TEXT NOT NULL,
-          schema_json TEXT NOT NULL,
-          created_at TEXT NOT NULL,
-          updated_at TEXT NOT NULL
-        );
 
-        CREATE TABLE IF NOT EXISTS datahub_template_versions (
-          id TEXT PRIMARY KEY, template_id TEXT NOT NULL, version INTEGER NOT NULL,
-          snapshot_json TEXT NOT NULL, created_at TEXT NOT NULL, reason TEXT NOT NULL,
-          UNIQUE(template_id, version)
-        );
-        CREATE TABLE IF NOT EXISTS datahub_template_reviews (
-          id TEXT PRIMARY KEY, template_id TEXT NOT NULL, base_revision TEXT NOT NULL,
-          candidate_json TEXT NOT NULL, records_json TEXT NOT NULL, row_count INTEGER NOT NULL,
-          created_at TEXT NOT NULL, status TEXT NOT NULL, resolved_at TEXT
-        );
-        CREATE INDEX IF NOT EXISTS idx_datahub_template_reviews ON datahub_template_reviews(template_id);
-        CREATE TABLE IF NOT EXISTS datahub_datasets (
-          id TEXT PRIMARY KEY,
-          name TEXT NOT NULL,
-          description TEXT,
-          template_id TEXT,
-          source_url TEXT,
-          schema_json TEXT NOT NULL,
-          created_at TEXT NOT NULL,
-          updated_at TEXT NOT NULL
-        );
+  // If datahub_template_versions was dropped manually (e.g. legacy test), ensure version 1 runs
+  const tables = database.prepare("SELECT name FROM sqlite_master WHERE type='table'").all() as { name: string }[];
+  const tableNames = new Set(tables.map((t) => t.name));
+  if (!tableNames.has('datahub_template_versions') && tableNames.has('datahub_schema_migrations')) {
+    database.prepare('DELETE FROM datahub_schema_migrations WHERE version = 1').run();
+  }
 
-        CREATE TABLE IF NOT EXISTS datahub_runs (
-          id TEXT PRIMARY KEY,
-          dataset_id TEXT NOT NULL,
-          template_id TEXT,
-          status TEXT NOT NULL,
-          row_count INTEGER DEFAULT 0,
-          duration_ms INTEGER,
-          summary TEXT,
-          error TEXT,
-          created_at TEXT NOT NULL,
-          completed_at TEXT
-        );
-
-        CREATE TABLE IF NOT EXISTS datahub_items (
-          id TEXT PRIMARY KEY,
-          dataset_id TEXT NOT NULL,
-          run_id TEXT NOT NULL,
-          data_json TEXT NOT NULL,
-          created_at TEXT NOT NULL
-        );
-
-        CREATE INDEX IF NOT EXISTS idx_datahub_items_dataset ON datahub_items(dataset_id);
-        CREATE INDEX IF NOT EXISTS idx_datahub_items_run ON datahub_items(run_id);
-      `);
-  const columns = database.prepare('PRAGMA table_info(datahub_runs)').all();
-  if (!columns.some((column) => column.name === 'template_version'))
-    database.exec('ALTER TABLE datahub_runs ADD COLUMN template_version INTEGER');
-  const templateColumns = database.prepare('PRAGMA table_info(datahub_templates)').all();
-  if (!templateColumns.some((column) => column.name === 'quality_json'))
-    database.exec('ALTER TABLE datahub_templates ADD COLUMN quality_json TEXT');
-  if (!templateColumns.some((column) => column.name === 'transforms_json'))
-    database.exec('ALTER TABLE datahub_templates ADD COLUMN transforms_json TEXT');
-  if (!columns.some((column) => column.name === 'quality_report_json'))
-    database.exec('ALTER TABLE datahub_runs ADD COLUMN quality_report_json TEXT');
-  initializeComparisonSchema(database);
+  runMigrations(database as any, datahubMigrations, 'datahub_schema_migrations');
 }

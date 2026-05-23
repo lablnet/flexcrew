@@ -242,6 +242,8 @@ export interface AgentApi {
   removeCoworkFolder: (folderPath: string) => Promise<DesktopAgentState>;
   setCoworkPrimaryFolder: (folderPath: string) => Promise<DesktopAgentState>;
   listFolderFiles: (rootDir: string, relativePath?: string) => Promise<WorkspaceFile[]>;
+  readWorkspaceFile: (filePath: string) => Promise<{ content: string; fullPath: string }>;
+  openPathExternal: (fullPath: string) => Promise<string>;
   pickCodeFolder: () => Promise<DesktopAgentState | null>;
   pickDesignFolder: () => Promise<DesktopAgentState | null>;
   setCodeWorkspace: (folder: string) => Promise<DesktopAgentState>;

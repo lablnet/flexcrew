@@ -43,7 +43,9 @@ import {
   viewScheduleRunById,
   clearViewingScheduleRun,
   listFolderFiles,
+  readWorkspaceFile,
 } from './agentHost.js';
+import { shell } from 'electron';
 import {
   listDatasets,
   listExtractionTemplates,
@@ -242,6 +244,14 @@ export function registerIpcHandlers(): void {
 
   handle('agent:list-folder-files', (_e, rootDir: string, relativePath?: string) => {
     return listFolderFiles(rootDir, relativePath);
+  });
+
+  handle('agent:read-workspace-file', (_e, filePath: string) => {
+    return readWorkspaceFile(filePath);
+  });
+
+  handle('agent:open-path-external', async (_e, fullPath: string) => {
+    return shell.openPath(fullPath);
   });
 
   handle('dialog:pick-code-folder', async (event) => {

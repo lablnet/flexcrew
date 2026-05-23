@@ -45,3 +45,4 @@ export const v2SchedulesAndRuns: Migration = {
     `);
   },
 };
+

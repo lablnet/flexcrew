@@ -78,3 +78,4 @@ export const v2DatahubComparisonsAndTriggers: Migration = {
     }
   },
 };
+

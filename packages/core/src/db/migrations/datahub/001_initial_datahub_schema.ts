@@ -119,3 +119,4 @@ export const v1InitialDatahubSchema: Migration = {
     }
   },
 };
+

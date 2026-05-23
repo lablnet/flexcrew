@@ -35,6 +35,7 @@ deleteGlobalCoworkProject,
 setGlobalLastCoworkProjectId
 } from '../desktopGlobalStore.js';
 import * as path from 'path';
+import * as fs from 'fs';
 
 import type { DesktopSessionState,InitAgentOverrides } from './session.js';
 
@@ -491,10 +492,43 @@ export function createDesktopWorkspaces({
     }));
   }
 
+  /** Read a workspace file safely for viewing in the editor. */
+  async function readWorkspaceFile(filePath: string): Promise<{ content: string; fullPath: string }> {
+    let resolved = path.resolve(filePath);
+    if (!fs.existsSync(resolved)) {
+      const candidates = [
+        agentSession.config?.projectRoot,
+        getCodeWorkspaceFolder(),
+        getCoworkWorkspaceFolder(),
+        getDesignWorkspaceFolder(),
+      ].filter(Boolean) as string[];
+      for (const candidate of candidates) {
+        const attempt = path.resolve(candidate, filePath);
+        if (fs.existsSync(attempt)) {
+          resolved = attempt;
+          break;
+        }
+      }
+    }
+    if (!fs.existsSync(resolved)) {
+      throw new Error(`File not found: ${filePath}`);
+    }
+    const stat = await fs.promises.stat(resolved);
+    if (stat.isDirectory()) {
+      throw new Error(`Cannot open directory as file: ${filePath}`);
+    }
+    if (stat.size > 5 * 1024 * 1024) {
+      throw new Error(`File is too large to preview (>5MB): ${filePath}`);
+    }
+    const content = await fs.promises.readFile(resolved, 'utf-8');
+    return { content, fullPath: resolved };
+  }
+
   return {
     hasWorkspaceFolder, setCoworkWorkspaces, setCoworkWorkspace, addCoworkFolders, removeCoworkFolder,
     setCoworkPrimaryFolder, setCodeWorkspace, setDesignWorkspace, applyWorkspaceFolder,
     addConnectedFolders, selectCoworkProject, createCoworkProject, updateCoworkProject,
     deleteCoworkProjectById, importCoworkFromChat, pickProjectRoot, listFolderFiles,
+    readWorkspaceFile,
   };
 }

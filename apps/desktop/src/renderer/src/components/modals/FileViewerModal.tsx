@@ -216,3 +216,4 @@ export function FileViewerModal({ filePath, onClose }: FileViewerModalProps) {
     </Dialog>
   );
 }
+

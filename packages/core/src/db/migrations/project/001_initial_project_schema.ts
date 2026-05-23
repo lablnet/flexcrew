@@ -53,3 +53,4 @@ export const v1InitialProjectSchema: Migration = {
     `);
   },
 };
+

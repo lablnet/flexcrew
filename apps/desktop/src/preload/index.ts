@@ -289,6 +289,14 @@ const agentApi = {
     relativePath?: string
   ): Promise<import('../shared/types/workspace.js').WorkspaceFile[]> =>
     ipcRenderer.invoke('agent:list-folder-files', rootDir, relativePath),
+  readWorkspaceFile: (
+    filePath: string
+  ): Promise<{ content: string; fullPath: string }> =>
+    ipcRenderer.invoke('agent:read-workspace-file', filePath),
+  openPathExternal: (
+    fullPath: string
+  ): Promise<string> =>
+    ipcRenderer.invoke('agent:open-path-external', fullPath),
   pickCodeFolder: (): Promise<DesktopAgentState | null> =>
     ipcRenderer.invoke('dialog:pick-code-folder'),
   pickDesignFolder: (): Promise<DesktopAgentState | null> =>

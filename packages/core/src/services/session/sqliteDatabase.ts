@@ -1,6 +1,5 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { SCHEMA_VERSION } from './sqliteSchema.js';
 import { loadBetterSqlite3, type SqliteDatabase } from './sqliteLoader.js';
 import { applyMigrations as runMigrations } from '../../db/migrator.js';
 import { projectMigrations } from '../../db/migrations/project.js';

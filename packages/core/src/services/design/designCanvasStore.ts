@@ -3,6 +3,7 @@ import * as path from 'path';
 import { getDesignsDir } from '../../paths/flexcrewPaths.js';
 import type { DesignArtboard, DesignDocument, DesignElement } from '../../types/design.js';
 import { createEmptyDesignDocument } from '../../types/design.js';
+import { readJsonFile, writeJsonFile } from '../workspace/jsonFileStore.js';
 
 function designPath(sessionStoreRoot: string, sessionName: string): string {
   const safe = sessionName.replace(/[^a-zA-Z0-9_-]/g, '_');
@@ -44,21 +45,15 @@ export class DesignCanvasStore {
   static load(): DesignDocument {
     const { sessionStoreRoot, sessionName } = DesignCanvasStore.requireContext();
     const file = designPath(sessionStoreRoot, sessionName);
-    if (!fs.existsSync(file)) {
+    const parsed = readJsonFile<DesignDocument | null>(file, null);
+    if (!parsed || !parsed.artboards?.length) {
       const doc = createEmptyDesignDocument(sessionName);
-      DesignCanvasStore.save(doc);
+      if (!parsed) {
+        DesignCanvasStore.save(doc);
+      }
       return doc;
     }
-    try {
-      const raw = fs.readFileSync(file, 'utf-8');
-      const parsed = JSON.parse(raw) as DesignDocument;
-      if (!parsed.artboards?.length) {
-        return createEmptyDesignDocument(sessionName);
-      }
-      return parsed;
-    } catch {
-      return createEmptyDesignDocument(sessionName);
-    }
+    return parsed;
   }
 
   static save(doc: DesignDocument): void {
@@ -67,7 +62,7 @@ export class DesignCanvasStore {
       ...doc,
       updatedAt: new Date().toISOString(),
     };
-    fs.writeFileSync(designPath(sessionStoreRoot, sessionName), JSON.stringify(payload, null, 2), 'utf-8');
+    writeJsonFile(designPath(sessionStoreRoot, sessionName), payload);
   }
 
   static loadForSession(sessionStoreRoot: string, sessionName: string): DesignDocument {

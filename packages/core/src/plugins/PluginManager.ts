@@ -16,6 +16,7 @@ import { Workspace } from '../workspace/Workspace.js';
 import { StructuredTool } from '@langchain/core/tools';
 import { loadSkillPromptFromList, loadSkillsFromDir } from '../services/skillLoader.js';
 import { getPluginsDir } from '../paths/flexcrewPaths.js';
+import { readJsonFile } from '../services/workspace/jsonFileStore.js';
 
 const MANIFEST_DIRS = ['.flexcrew-plugin', '.agentbuild-plugin', '.claude-plugin'];
 
@@ -32,12 +33,8 @@ function isCommandLike(value: unknown): value is Command {
 function readManifest(pluginRoot: string): PluginManifestJson | null {
   for (const dir of MANIFEST_DIRS) {
     const manifestPath = path.join(pluginRoot, dir, 'plugin.json');
-    if (!fs.existsSync(manifestPath)) continue;
-    try {
-      return JSON.parse(fs.readFileSync(manifestPath, { encoding: 'utf-8' })) as PluginManifestJson;
-    } catch {
-      return null;
-    }
+    const manifest = readJsonFile<PluginManifestJson | null>(manifestPath, null);
+    if (manifest) return manifest;
   }
   return null;
 }

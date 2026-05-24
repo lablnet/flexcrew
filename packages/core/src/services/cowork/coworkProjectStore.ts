@@ -5,6 +5,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { getProjectStoreDir } from '../../paths/flexcrewPaths.js';
 import { CoworkProject } from '../../types/cowork.js';
+import { readJsonFile, writeJsonFile } from '../workspace/jsonFileStore.js';
 
 export type { CoworkProject } from '../../types/cowork.js';
 export {
@@ -27,12 +28,7 @@ function coworkRoot(projectRoot: string): string {
  */
 export function listCoworkProjects(projectRoot: string): CoworkProject[] {
   const index = path.join(coworkRoot(projectRoot), 'projects.json');
-  if (!fs.existsSync(index)) return [];
-  try {
-    return JSON.parse(fs.readFileSync(index, 'utf-8'));
-  } catch {
-    return [];
-  }
+  return readJsonFile<CoworkProject[]>(index, []);
 }
 
 /**
@@ -71,7 +67,7 @@ export function saveCoworkProject(projectRoot: string, project: CoworkProject): 
 
   const all = listCoworkProjects(projectRoot).filter((p) => p.id !== project.id);
   all.push(normalized);
-  fs.writeFileSync(path.join(root, 'projects.json'), JSON.stringify(all, null, 2));
+  writeJsonFile(path.join(root, 'projects.json'), all);
 
   if (normalized.instructions) {
     fs.writeFileSync(path.join(projDir, 'INSTRUCTIONS.md'), normalized.instructions);
@@ -87,7 +83,7 @@ export function deleteCoworkProject(projectRoot: string, projectId: string): boo
   if (next.length === all.length) return false;
 
   const root = coworkRoot(projectRoot);
-  fs.writeFileSync(path.join(root, 'projects.json'), JSON.stringify(next, null, 2));
+  writeJsonFile(path.join(root, 'projects.json'), next);
 
   const projDir = getCoworkProjectDir(projectRoot, projectId);
   if (fs.existsSync(projDir)) {

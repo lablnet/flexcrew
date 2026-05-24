@@ -1,9 +1,8 @@
-import * as fs from 'fs';
-import * as path from 'path';
 import { minimatch } from 'minimatch';
 import { ApprovalType } from '../../types/core.js';
 import { PermissionDecision, PermissionRules } from '../../types/permissions.js';
 import { getPermissionsPath as resolvePermissionsPath } from '../../paths/flexcrewPaths.js';
+import { readJsonFile, writeJsonFile } from '../workspace/jsonFileStore.js';
 
 const DEFAULT_RULES: PermissionRules = { allow: {}, deny: {} };
 
@@ -13,24 +12,16 @@ export function getPermissionsPath(projectRoot: string): string {
 
 export function loadPermissionRules(projectRoot: string): PermissionRules {
   const filePath = getPermissionsPath(projectRoot);
-  if (!fs.existsSync(filePath)) return { ...DEFAULT_RULES };
-
-  try {
-    const parsed = JSON.parse(fs.readFileSync(filePath, { encoding: 'utf-8' }));
-    return {
-      allow: parsed.allow || {},
-      deny: parsed.deny || {},
-    };
-  } catch {
-    return { ...DEFAULT_RULES };
-  }
+  const parsed = readJsonFile<Partial<PermissionRules>>(filePath, DEFAULT_RULES);
+  return {
+    allow: parsed.allow || {},
+    deny: parsed.deny || {},
+  };
 }
 
 export function savePermissionRules(projectRoot: string, rules: PermissionRules): void {
   const filePath = getPermissionsPath(projectRoot);
-  const dir = path.dirname(filePath);
-  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(filePath, JSON.stringify(rules, null, 2), { encoding: 'utf-8' });
+  writeJsonFile(filePath, rules, { mode: 0o600 });
 }
 
 function matchesAnyPattern(value: string, patterns: string[]): boolean {

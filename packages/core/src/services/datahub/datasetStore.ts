@@ -96,7 +96,7 @@ export class DatasetStore {
       this.connection = openDataHubDatabase(this.dbPath);
       initializeDataHubSchema(this.db);
       this.transaction(() => {
-        for (const row of this.db.prepare('SELECT * FROM datahub_templates').all())
+        for (const row of this.templatesRepo.find())
           this.templateHistory.record(mapTemplateRow(row), 'Imported existing template');
       });
     } catch (err: any) {
@@ -367,16 +367,14 @@ export class DatasetStore {
     const rows = items.map((item) => item.data);
     let total = selected?.rowCount ?? rows.length;
     if (search && search.trim()) {
-      let countQuery = 'SELECT COUNT(*) as count FROM datahub_items WHERE dataset_id = ?';
-      const countParams: any[] = [id];
+      const where: Record<string, any> = {
+        dataset_id: id,
+        data_json: { $like: `%${search.trim()}%` },
+      };
       if (selected) {
-        countQuery += ' AND run_id = ?';
-        countParams.push(selected.id);
+        where.run_id = selected.id;
       }
-      countQuery += ' AND data_json LIKE ?';
-      countParams.push(`%${search.trim()}%`);
-      const res = this.db.prepare(countQuery).get(...countParams) as { count: number } | undefined;
-      total = res?.count ?? rows.length;
+      total = this.itemsRepo.count(where);
     }
     return {
       dataset: { ...dataset, schema: { ...dataset.schema, ...inferDatasetSchema(rows) } },
@@ -418,21 +416,20 @@ export class DatasetStore {
       runId = runs.find((run) => run.status === 'completed')?.id;
       if (runs.length && !runId) return [];
     }
-    let query = 'SELECT * FROM datahub_items WHERE dataset_id = ?';
-    const params: any[] = [datasetId];
-
+    const where: Record<string, any> = { dataset_id: datasetId };
     if (runId) {
-      query += ' AND run_id = ?';
-      params.push(runId);
+      where.run_id = runId;
     }
     if (search && search.trim()) {
-      query += ' AND data_json LIKE ?';
-      params.push(`%${search.trim()}%`);
+      where.data_json = { $like: `%${search.trim()}%` };
     }
-    query += ' ORDER BY created_at ASC, rowid ASC LIMIT ? OFFSET ?';
-    params.push(limit, offset);
 
-    const rows = this.db.prepare(query).all(...params);
+    const rows = this.itemsRepo.find({
+      where,
+      orderBy: 'created_at ASC, rowid ASC',
+      limit,
+      offset,
+    });
     return rows.map((row: any) => ({
       id: row.id,
       datasetId: row.dataset_id,

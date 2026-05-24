@@ -7,6 +7,7 @@ import {
   comparisonId,
   sourceRevisions,
   readAllComparisonChanges,
+  getComparisonRepo,
 } from './comparison/cache.js';
 import { computeComparison } from './comparison/compute.js';
 import {
@@ -210,7 +211,7 @@ export async function exportComparisonToFile(
     const id = comparisonId(settings);
     const cached = db.transaction(() => {
       sourceRevisions(db, settings);
-      return db.prepare('SELECT 1 FROM datahub_comparisons WHERE id=?').get(id);
+      return getComparisonRepo(db).findById(id);
     })();
 
     if (!cached) {

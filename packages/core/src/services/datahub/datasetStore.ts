@@ -8,6 +8,54 @@ import { Dataset, DatasetItem, DatasetRun, ExtractionTemplate } from '../../type
 import { openDataHubDatabase, initializeDataHubSchema, type DataHubDatabase } from './database.js';
 import { TemplateHistoryStore } from './templateHistory.js';
 import { templateFingerprint } from './templateIdentity.js';
+import { TableRepository } from '../../db/orm.js';
+
+type TemplateRow = {
+  id: string;
+  name: string;
+  description: string | null;
+  source_url: string;
+  templates_json: string;
+  schema_json: string;
+  created_at: string;
+  updated_at: string;
+  quality_json: string | null;
+  transforms_json: string | null;
+};
+
+type DatasetRow = {
+  id: string;
+  name: string;
+  description: string | null;
+  template_id: string | null;
+  source_url: string | null;
+  schema_json: string;
+  created_at: string;
+  updated_at: string;
+};
+
+type RunRow = {
+  id: string;
+  dataset_id: string;
+  template_id: string | null;
+  status: string;
+  row_count: number;
+  duration_ms: number | null;
+  summary: string | null;
+  error: string | null;
+  created_at: string;
+  completed_at: string | null;
+  template_version: number | null;
+  quality_report_json: string | null;
+};
+
+type ItemRow = {
+  id: string;
+  dataset_id: string;
+  run_id: string;
+  data_json: string;
+  created_at: string;
+};
 
 /**
  * SQLite Persistent Store for DataHub templates, datasets, runs, and items.
@@ -18,6 +66,22 @@ import { templateFingerprint } from './templateIdentity.js';
 export class DatasetStore {
   private connection: DataHubDatabase | null = null;
   private dbPath: string;
+
+  private get templatesRepo(): TableRepository<TemplateRow> {
+    return new TableRepository<TemplateRow>(this.db as any, 'datahub_templates');
+  }
+
+  private get datasetsRepo(): TableRepository<DatasetRow> {
+    return new TableRepository<DatasetRow>(this.db as any, 'datahub_datasets');
+  }
+
+  private get runsRepo(): TableRepository<RunRow> {
+    return new TableRepository<RunRow>(this.db as any, 'datahub_runs');
+  }
+
+  private get itemsRepo(): TableRepository<ItemRow> {
+    return new TableRepository<ItemRow>(this.db as any, 'datahub_items');
+  }
 
   /** Open the persistent catalog at an optional test/custom path and initialize its schema. */
   constructor(customPath?: string) {
@@ -97,22 +161,20 @@ export class DatasetStore {
     return this.transaction(() => {
       const previous = this.getTemplate(template.id);
       if (previous) this.templateHistory.record(previous, 'Baseline before update');
-      const stmt = this.db.prepare(`
-      INSERT OR REPLACE INTO datahub_templates 
-      (id, name, description, source_url, templates_json, schema_json, created_at, updated_at, quality_json, transforms_json)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `);
-      stmt.run(
-        template.id,
-        template.name,
-        template.description || null,
-        template.sourceUrl,
-        JSON.stringify(template.templates),
-        JSON.stringify(template.schema),
-        template.createdAt,
-        template.updatedAt,
-        template.qualityRules ? JSON.stringify(template.qualityRules) : null,
-        template.transforms ? JSON.stringify(template.transforms) : null
+      this.templatesRepo.upsert(
+        {
+          id: template.id,
+          name: template.name,
+          description: template.description || null,
+          source_url: template.sourceUrl,
+          templates_json: JSON.stringify(template.templates),
+          schema_json: JSON.stringify(template.schema),
+          created_at: template.createdAt,
+          updated_at: template.updatedAt,
+          quality_json: template.qualityRules ? JSON.stringify(template.qualityRules) : null,
+          transforms_json: template.transforms ? JSON.stringify(template.transforms) : null,
+        },
+        'id'
       );
       this.templateHistory.record(template, previous ? 'Approved update' : 'Initial version');
       return template;
@@ -122,7 +184,7 @@ export class DatasetStore {
   /** Read one exact persisted workflow, including historical duplicate IDs. */
   getTemplate(id: string): ExtractionTemplate | null {
     this.requireDatabase();
-    const row = this.db.prepare('SELECT * FROM datahub_templates WHERE id = ?').get(id);
+    const row = this.templatesRepo.findById(id);
     if (!row) return null;
     return mapTemplateRow(row);
   }
@@ -130,9 +192,7 @@ export class DatasetStore {
   /** List canonical workflows newest-first while preserving hidden historical IDs for reads. */
   listTemplates(): ExtractionTemplate[] {
     this.requireDatabase();
-    const rows = this.db
-      .prepare('SELECT * FROM datahub_templates ORDER BY created_at DESC, rowid DESC')
-      .all();
+    const rows = this.templatesRepo.find({ orderBy: 'created_at DESC, rowid DESC' });
     const templates: ExtractionTemplate[] = rows.map(mapTemplateRow);
     // Keep existing IDs readable, but collapse identical historical saves in the catalog.
     const seen = new Set<string>();
@@ -153,10 +213,9 @@ export class DatasetStore {
       const template = this.getTemplate(id);
       if (!template) throw new Error('Template not found.');
       // The catalog groups equivalent historical saves; remove the whole group.
-      const ids = this.db
-        .prepare('SELECT id FROM datahub_templates')
-        .all()
-        .map((row: any) => row.id as string)
+      const ids = this.templatesRepo
+        .find()
+        .map((row) => row.id)
         .filter(
           (candidate: string) =>
             templateFingerprint(this.getTemplate(candidate)!) === templateFingerprint(template)
@@ -165,23 +224,17 @@ export class DatasetStore {
         if (this.schedules.forTemplate(candidate)?.activeToken)
           throw new Error('Cancel the scheduled run before deleting this template.');
         if (
-          this.db
-            .prepare("SELECT id FROM datahub_runs WHERE template_id = ? AND status = 'running'")
-            .get(candidate)
+          this.runsRepo.findOne({ template_id: candidate, status: 'running' })
         )
           throw new Error('Wait for the template run to finish before deleting.');
       }
       for (const candidate of ids) {
-        this.db
-          .prepare('UPDATE datahub_datasets SET template_id = NULL WHERE template_id = ?')
-          .run(candidate);
-        this.db
-          .prepare('UPDATE datahub_runs SET template_id = NULL WHERE template_id = ?')
-          .run(candidate);
+        this.datasetsRepo.update({ template_id: candidate }, { template_id: null });
+        this.runsRepo.update({ template_id: candidate }, { template_id: null });
         const schedule = this.schedules.forTemplate(candidate);
         if (schedule) this.schedules.delete(schedule.id);
         this.templateHistory.delete(candidate);
-        this.db.prepare('DELETE FROM datahub_templates WHERE id = ?').run(candidate);
+        this.templatesRepo.deleteById(candidate);
       }
     });
   }
@@ -197,9 +250,9 @@ export class DatasetStore {
       if (this.getRuns(id).some((run) => run.status === 'running'))
         throw new Error('Wait for the dataset run to finish before deleting.');
       this.schedules.datasetDeleted(id);
-      this.db.prepare('DELETE FROM datahub_items WHERE dataset_id = ?').run(id);
-      this.db.prepare('DELETE FROM datahub_runs WHERE dataset_id = ?').run(id);
-      this.db.prepare('DELETE FROM datahub_datasets WHERE id = ?').run(id);
+      this.itemsRepo.delete({ dataset_id: id });
+      this.runsRepo.delete({ dataset_id: id });
+      this.datasetsRepo.deleteById(id);
     });
   }
 
@@ -208,27 +261,25 @@ export class DatasetStore {
   /** Insert/update dataset metadata without changing its run or record history. */
   saveDataset(dataset: Dataset): void {
     this.requireDatabase();
-    const stmt = this.db.prepare(`
-      INSERT OR REPLACE INTO datahub_datasets 
-      (id, name, description, template_id, source_url, schema_json, created_at, updated_at)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    `);
-    stmt.run(
-      dataset.id,
-      dataset.name,
-      dataset.description || null,
-      dataset.templateId || null,
-      dataset.sourceUrl || null,
-      JSON.stringify(dataset.schema),
-      dataset.createdAt,
-      dataset.updatedAt
+    this.datasetsRepo.upsert(
+      {
+        id: dataset.id,
+        name: dataset.name,
+        description: dataset.description || null,
+        template_id: dataset.templateId || null,
+        source_url: dataset.sourceUrl || null,
+        schema_json: JSON.stringify(dataset.schema),
+        created_at: dataset.createdAt,
+        updated_at: dataset.updatedAt,
+      },
+      'id'
     );
   }
 
   /** Read dataset metadata independently of its current/previous run records. */
   getDataset(id: string): Dataset | null {
     this.requireDatabase();
-    const row = this.db.prepare('SELECT * FROM datahub_datasets WHERE id = ?').get(id);
+    const row = this.datasetsRepo.findById(id);
     if (!row) return null;
     return mapDatasetRow(row);
   }
@@ -236,9 +287,7 @@ export class DatasetStore {
   /** List persisted datasets newest-first; enrich summaries separately for catalog consumers. */
   listDatasets(): Dataset[] {
     this.requireDatabase();
-    const rows = this.db
-      .prepare('SELECT * FROM datahub_datasets ORDER BY created_at DESC, rowid DESC')
-      .all();
+    const rows = this.datasetsRepo.find({ orderBy: 'created_at DESC, rowid DESC' });
     return rows.map(mapDatasetRow);
   }
 
@@ -263,35 +312,32 @@ export class DatasetStore {
   /** Insert/update a run status while retaining previous successful extraction records. */
   saveRun(run: DatasetRun): void {
     this.requireDatabase();
-    const stmt = this.db.prepare(`
-      INSERT OR REPLACE INTO datahub_runs 
-      (id, dataset_id, template_id, status, row_count, duration_ms, summary, error, created_at, completed_at, template_version, quality_report_json)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `);
-    stmt.run(
-      run.id,
-      run.datasetId,
-      run.templateId || null,
-      run.status,
-      run.rowCount,
-      run.durationMs || null,
-      run.summary || null,
-      run.error || null,
-      run.createdAt,
-      run.completedAt || null,
-      run.templateVersion ?? null,
-      run.qualityReport ? JSON.stringify(run.qualityReport) : null
+    this.runsRepo.upsert(
+      {
+        id: run.id,
+        dataset_id: run.datasetId,
+        template_id: run.templateId || null,
+        status: run.status,
+        row_count: run.rowCount,
+        duration_ms: run.durationMs || null,
+        summary: run.summary || null,
+        error: run.error || null,
+        created_at: run.createdAt,
+        completed_at: run.completedAt || null,
+        template_version: run.templateVersion ?? null,
+        quality_report_json: run.qualityReport ? JSON.stringify(run.qualityReport) : null,
+      },
+      'id'
     );
   }
 
   /** Read newest-first run history with insertion order as a stable timestamp tie-breaker. */
   getRuns(datasetId: string): DatasetRun[] {
     this.requireDatabase();
-    const rows = this.db
-      .prepare(
-        'SELECT * FROM datahub_runs WHERE dataset_id = ? ORDER BY created_at DESC, rowid DESC'
-      )
-      .all(datasetId);
+    const rows = this.runsRepo.find({
+      where: { dataset_id: datasetId },
+      orderBy: 'created_at DESC, rowid DESC',
+    });
     return rows.map((row: any) => ({
       id: row.id,
       datasetId: row.dataset_id,
@@ -349,18 +395,14 @@ export class DatasetStore {
   saveItems(items: DatasetItem[]): void {
     this.requireDatabase();
     if (items.length === 0) return;
-    const insert = this.db.prepare(`
-      INSERT INTO datahub_items (id, dataset_id, run_id, data_json, created_at)
-      VALUES (?, ?, ?, ?, ?)
-    `);
-    /** Commit related synchronous repository writes atomically, including nested operations. */
-    const transaction = this.db.transaction((records: DatasetItem[]) => {
-      for (const item of records) {
-        insert.run(item.id, item.datasetId, item.runId, JSON.stringify(item.data), item.createdAt);
-      }
-    });
-
-    transaction(items);
+    const records: ItemRow[] = items.map((item) => ({
+      id: item.id,
+      dataset_id: item.datasetId,
+      run_id: item.runId,
+      data_json: JSON.stringify(item.data),
+      created_at: item.createdAt,
+    }));
+    this.itemsRepo.insertMany(records);
   }
 
   /** Read an entire run for exports/diffs; interactive views continue to use paginated getItems. */

@@ -1,6 +1,28 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { ExtractionTemplate, TemplateVersion, TemplateReview } from '../../types/datahub.js';
 import type { DataHubDatabase } from './database.js';
+import { TableRepository } from '../../db/orm.js';
+
+type VersionRow = {
+  id: string;
+  template_id: string;
+  version: number;
+  snapshot_json: string;
+  created_at: string;
+  reason: string;
+};
+
+type ReviewRow = {
+  id: string;
+  template_id: string;
+  base_revision: string;
+  candidate_json: string;
+  records_json: string;
+  row_count: number;
+  created_at: string;
+  status: string;
+  resolved_at: string | null;
+};
 
 /** Hash the reviewed definition independently of timestamps so concurrent repairs cannot overwrite each other. */
 export function templateRevision(template: ExtractionTemplate): string {
@@ -19,8 +41,14 @@ export function templateRevision(template: ExtractionTemplate): string {
 
 /** Own immutable template snapshots and proposed repairs; the active catalog is changed separately. */
 export class TemplateHistoryStore {
+  private readonly versionsRepo: TableRepository<VersionRow>;
+  private readonly reviewsRepo: TableRepository<ReviewRow>;
+
   /** Use the owning catalog connection so history writes share its transactions. */
-  constructor(private readonly db: DataHubDatabase) {}
+  constructor(private readonly db: DataHubDatabase) {
+    this.versionsRepo = new TableRepository<VersionRow>(this.db as any, 'datahub_template_versions');
+    this.reviewsRepo = new TableRepository<ReviewRow>(this.db as any, 'datahub_template_reviews');
+  }
 
   /** Preserve a definition exactly once per revision, including legacy catalog baselines. */
   record(template: ExtractionTemplate, reason = 'Saved template'): TemplateVersion {
@@ -34,18 +62,14 @@ export class TemplateHistoryStore {
       createdAt: template.updatedAt,
       reason,
     };
-    this.db
-      .prepare(
-        'INSERT INTO datahub_template_versions (id, template_id, version, snapshot_json, created_at, reason) VALUES (?, ?, ?, ?, ?, ?)'
-      )
-      .run(
-        version.id,
-        template.id,
-        version.version,
-        JSON.stringify(template),
-        version.createdAt,
-        reason
-      );
+    this.versionsRepo.insert({
+      id: version.id,
+      template_id: template.id,
+      version: version.version,
+      snapshot_json: JSON.stringify(template),
+      created_at: version.createdAt,
+      reason,
+    });
     return version;
   }
 
@@ -63,33 +87,32 @@ export class TemplateHistoryStore {
 
   /** Read only the latest version for provenance and duplicate-snapshot checks. */
   latest(templateId: string): TemplateVersion | null {
-    const row = this.db
-      .prepare(
-        'SELECT * FROM datahub_template_versions WHERE template_id = ? ORDER BY version DESC LIMIT 1'
-      )
-      .get(templateId);
-    return row ? this.decodeVersion(row) : null;
+    const row = this.versionsRepo.findOne({ template_id: templateId });
+    if (!row) return null;
+    const latestRow = this.versionsRepo.find({
+      where: { template_id: templateId },
+      orderBy: 'version DESC',
+      limit: 1,
+    })[0];
+    return latestRow ? this.decodeVersion(latestRow) : null;
   }
 
   /** Return immutable definitions newest first for the version selector. */
   versions(templateId: string): TemplateVersion[] {
-    return this.db
-      .prepare(
-        'SELECT * FROM datahub_template_versions WHERE template_id = ? ORDER BY version DESC'
-      )
-      .all(templateId)
+    return this.versionsRepo
+      .find({
+        where: { template_id: templateId },
+        orderBy: 'version DESC',
+      })
       .map((row) => this.decodeVersion(row));
   }
 
   /** Count pending reviews without loading their record previews into every catalog refresh. */
   pendingCount(templateId: string): number {
-    return Number(
-      this.db
-        .prepare(
-          "SELECT COUNT(*) AS count FROM datahub_template_reviews WHERE template_id = ? AND status = 'pending'"
-        )
-        .get(templateId).count
-    );
+    return this.reviewsRepo.count({
+      template_id: templateId,
+      status: 'pending',
+    });
   }
 
   /** Decode one stored proposal without interpreting any page-provided content. */
@@ -109,17 +132,17 @@ export class TemplateHistoryStore {
 
   /** Read proposals newest first; a proposal never changes the active template. */
   reviews(templateId: string): TemplateReview[] {
-    return this.db
-      .prepare(
-        'SELECT * FROM datahub_template_reviews WHERE template_id = ? ORDER BY created_at DESC, rowid DESC'
-      )
-      .all(templateId)
+    return this.reviewsRepo
+      .find({
+        where: { template_id: templateId },
+        orderBy: 'created_at DESC, rowid DESC',
+      })
       .map((row) => this.decode(row));
   }
 
   /** Read the exact verified candidate associated with a user's approval action. */
   getReview(id: string): TemplateReview | null {
-    const row = this.db.prepare('SELECT * FROM datahub_template_reviews WHERE id = ?').get(id);
+    const row = this.reviewsRepo.findById(id);
     return row ? this.decode(row) : null;
   }
 
@@ -143,17 +166,14 @@ export class TemplateHistoryStore {
         rowCount: rows.length,
         createdAt: new Date().toISOString(),
       };
-      this.db
-        .prepare(
-          'UPDATE datahub_template_reviews SET records_json = ?, row_count = ?, created_at = ? WHERE id = ? AND status = ?'
-        )
-        .run(
-          JSON.stringify(refreshed.records),
-          refreshed.rowCount,
-          refreshed.createdAt,
-          existing.id,
-          'pending'
-        );
+      this.reviewsRepo.update(
+        { id: existing.id, status: 'pending' },
+        {
+          records_json: JSON.stringify(refreshed.records),
+          row_count: refreshed.rowCount,
+          created_at: refreshed.createdAt,
+        }
+      );
       return refreshed;
     }
     const review: TemplateReview = {
@@ -166,35 +186,33 @@ export class TemplateHistoryStore {
       status: 'pending',
       createdAt: new Date().toISOString(),
     };
-    this.db
-      .prepare(
-        'INSERT INTO datahub_template_reviews (id, template_id, base_revision, candidate_json, records_json, row_count, created_at, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)'
-      )
-      .run(
-        review.id,
-        review.templateId,
-        baseRevision,
-        JSON.stringify(candidate),
-        JSON.stringify(review.records),
-        review.rowCount,
-        review.createdAt,
-        review.status
-      );
+    this.reviewsRepo.insert({
+      id: review.id,
+      template_id: review.templateId,
+      base_revision: baseRevision,
+      candidate_json: JSON.stringify(candidate),
+      records_json: JSON.stringify(review.records),
+      row_count: review.rowCount,
+      created_at: review.createdAt,
+      status: review.status,
+    });
     return review;
   }
 
   /** Resolve a proposal within the same transaction as approval or rejection. */
   resolve(id: string, status: 'approved' | 'rejected'): void {
-    this.db
-      .prepare(
-        'UPDATE datahub_template_reviews SET status = ?, resolved_at = ? WHERE id = ? AND status = ?'
-      )
-      .run(status, new Date().toISOString(), id, 'pending');
+    this.reviewsRepo.update(
+      { id, status: 'pending' },
+      {
+        status,
+        resolved_at: new Date().toISOString(),
+      }
+    );
   }
 
   /** Remove only the history belonging to an explicitly deleted template. */
   delete(templateId: string): void {
-    this.db.prepare('DELETE FROM datahub_template_reviews WHERE template_id = ?').run(templateId);
-    this.db.prepare('DELETE FROM datahub_template_versions WHERE template_id = ?').run(templateId);
+    this.reviewsRepo.delete({ template_id: templateId });
+    this.versionsRepo.delete({ template_id: templateId });
   }
 }

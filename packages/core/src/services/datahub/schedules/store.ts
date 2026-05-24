@@ -1,9 +1,34 @@
 import type { DataHubDatabase } from '../database.js';
 import type { DataHubSchedule, DataHubScheduleAlert } from '../../../types/datahubSchedule.js';
+import { TableRepository } from '../../../db/orm.js';
+
+type ScheduleRow = {
+  id: string;
+  template_id: string;
+  data_json: string;
+  active_token: string | null;
+  last_slot: string | null;
+};
+
+type AlertRow = {
+  id: string;
+  schedule_id: string;
+  data_json: string;
+  created_at: string;
+  read_at: string | null;
+  dedupe_key: string;
+};
 
 /** Persist schedule configuration, execution leases, and alert acknowledgement on the owning catalog connection. */
 export class DataHubScheduleStore {
-  constructor(private readonly db: DataHubDatabase) {}
+  private readonly schedulesRepo: TableRepository<ScheduleRow>;
+  private readonly alertsRepo: TableRepository<AlertRow>;
+
+  constructor(private readonly db: DataHubDatabase) {
+    this.schedulesRepo = new TableRepository<ScheduleRow>(this.db as any, 'datahub_schedules');
+    this.alertsRepo = new TableRepository<AlertRow>(this.db as any, 'datahub_schedule_alerts');
+  }
+
   /** Decode atomic lease columns independently of the serialized configuration. */
   private decode(row: any): DataHubSchedule | null {
     return row
@@ -16,29 +41,30 @@ export class DataHubScheduleStore {
   }
   /** Read a schedule by its stable ID. */
   get(id: string): DataHubSchedule | null {
-    return this.decode(this.db.prepare('SELECT * FROM datahub_schedules WHERE id=?').get(id));
+    return this.decode(this.schedulesRepo.findById(id));
   }
   /** Read the single schedule attached to a saved template. */
   forTemplate(id: string): DataHubSchedule | null {
-    return this.decode(
-      this.db.prepare('SELECT * FROM datahub_schedules WHERE template_id=?').get(id)
-    );
+    return this.decode(this.schedulesRepo.findOne({ template_id: id }));
   }
   /** List schedules, including disabled definitions and their last outcomes. */
   list(): DataHubSchedule[] {
-    return this.db
-      .prepare('SELECT * FROM datahub_schedules ORDER BY rowid DESC')
-      .all()
+    return this.schedulesRepo
+      .find({ orderBy: 'rowid DESC' })
       .map((row) => this.decode(row)!);
   }
   /** Update JSON state without changing the separately owned execution lease or due-minute marker. */
   put(schedule: DataHubSchedule): void {
     const { activeToken, lastSlot, ...data } = schedule;
-    this.db
-      .prepare(
-        'INSERT INTO datahub_schedules(id,template_id,data_json) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET data_json=excluded.data_json'
-      )
-      .run(schedule.id, schedule.templateId, JSON.stringify(data));
+    this.schedulesRepo.upsert(
+      {
+        id: schedule.id,
+        template_id: schedule.templateId,
+        data_json: JSON.stringify(data),
+      },
+      'id',
+      ['data_json']
+    );
   }
   /** Atomically acquire one execution, rejecting a repeated due minute or stale queued configuration. */
   claim(id: string, token: string, slot?: string, revision?: string): DataHubSchedule | null {
@@ -75,61 +101,54 @@ export class DataHubScheduleStore {
       if (!current || current.activeToken !== token) return null;
       const next = { ...current, ...patch };
       this.put(next);
-      this.db
-        .prepare('UPDATE datahub_schedules SET active_token=NULL WHERE id=? AND active_token=?')
-        .run(id, token);
+      this.schedulesRepo.update({ id, active_token: token }, { active_token: null });
       return this.get(id);
     })();
   }
   /** Persist a notification exactly once and report whether it is newly created. */
   addAlert(alert: DataHubScheduleAlert, dedupe: string): boolean {
-    this.db
-      .prepare(
-        'INSERT INTO datahub_schedule_alerts(id,schedule_id,data_json,created_at,dedupe_key) VALUES(?,?,?,?,?) ON CONFLICT(dedupe_key) DO NOTHING'
-      )
-      .run(alert.id, alert.scheduleId, JSON.stringify(alert), alert.createdAt, dedupe);
-    return !!this.db.prepare('SELECT id FROM datahub_schedule_alerts WHERE id=?').get(alert.id);
+    this.alertsRepo.upsert(
+      {
+        id: alert.id,
+        schedule_id: alert.scheduleId,
+        data_json: JSON.stringify(alert),
+        created_at: alert.createdAt,
+        dedupe_key: dedupe,
+      },
+      'dedupe_key',
+      []
+    );
+    return !!this.alertsRepo.findById(alert.id);
   }
   /** Read recent retained alerts; unread alerts survive restarts and OS notification suppression. */
   alerts(limit = 100): DataHubScheduleAlert[] {
-    return this.db
-      .prepare(
-        'SELECT data_json,read_at FROM datahub_schedule_alerts ORDER BY created_at DESC,rowid DESC LIMIT ?'
-      )
-      .all(limit)
+    return this.alertsRepo
+      .find({ orderBy: 'created_at DESC, rowid DESC', limit })
       .map((row) => ({ ...JSON.parse(row.data_json), readAt: row.read_at ?? undefined }));
   }
   /** Count all unread entries independently of the inbox preview limit. */
   unreadCount(): number {
-    return this.db
-      .prepare('SELECT COUNT(*) AS count FROM datahub_schedule_alerts WHERE read_at IS NULL')
-      .get().count;
+    return this.alertsRepo.count({ read_at: null });
   }
   /** Read one alert for comparison or acknowledgement without relying on a truncated inbox. */
   alert(id: string): DataHubScheduleAlert | null {
-    const row = this.db
-      .prepare('SELECT data_json,read_at FROM datahub_schedule_alerts WHERE id=?')
-      .get(id);
+    const row = this.alertsRepo.findById(id);
     return row ? { ...JSON.parse(row.data_json), readAt: row.read_at ?? undefined } : null;
   }
   /** Mark an alert as read without deleting its comparison history. */
   acknowledge(id: string): void {
-    this.db
-      .prepare('UPDATE datahub_schedule_alerts SET read_at=? WHERE id=?')
-      .run(new Date().toISOString(), id);
+    this.alertsRepo.update({ id }, { read_at: new Date().toISOString() });
   }
   /** Acknowledge the full inbox explicitly, including older entries outside the bounded preview. */
   acknowledgeAll(): void {
-    this.db
-      .prepare('UPDATE datahub_schedule_alerts SET read_at=? WHERE read_at IS NULL')
-      .run(new Date().toISOString());
+    this.alertsRepo.update({ read_at: null }, { read_at: new Date().toISOString() });
   }
   /** Remove a definition and its alerts only after its active execution has ended. */
   delete(id: string): void {
     if (this.get(id)?.activeToken)
       throw new Error('Cancel the active scheduled run before removing this schedule.');
-    this.db.prepare('DELETE FROM datahub_schedule_alerts WHERE schedule_id=?').run(id);
-    this.db.prepare('DELETE FROM datahub_schedules WHERE id=?').run(id);
+    this.alertsRepo.delete({ schedule_id: id });
+    this.schedulesRepo.deleteById(id);
   }
   /** Stop schedules whose dataset was intentionally removed; do not silently recreate deleted data. */
   datasetDeleted(id: string): void {

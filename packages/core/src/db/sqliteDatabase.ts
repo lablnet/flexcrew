@@ -1,7 +1,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { INITIAL_SCHEMA_SQL, MIGRATION_V2_SQL, SCHEMA_VERSION } from './sqliteSchema.js';
 import { loadBetterSqlite3, type SqliteDatabase } from './sqliteLoader.js';
+import { applyMigrations as runMigrations } from './migrator.js';
+import { projectMigrations } from './migrations/project.js';
 
 let sqliteProbe: boolean | null = null;
 
@@ -40,24 +41,5 @@ export function openFlexCrewDatabase(dbPath: string): SqliteDatabase {
 }
 
 function applyMigrations(db: SqliteDatabase): void {
-  db.exec(INITIAL_SCHEMA_SQL);
-
-  const row = db
-    .prepare('SELECT MAX(version) AS version FROM schema_migrations')
-    .get() as { version: number | null } | undefined;
-
-  const current = row?.version ?? 0;
-  if (current >= SCHEMA_VERSION) return;
-
-  const now = new Date().toISOString();
-  const insert = db.prepare(
-    'INSERT OR IGNORE INTO schema_migrations (version, applied_at) VALUES (?, ?)'
-  );
-
-  for (let v = current + 1; v <= SCHEMA_VERSION; v++) {
-    if (v === 2) {
-      db.exec(MIGRATION_V2_SQL);
-    }
-    insert.run(v, now);
-  }
+  runMigrations(db as any, projectMigrations, 'schema_migrations');
 }

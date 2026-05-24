@@ -1,5 +1,4 @@
-import * as fs from 'fs';
-import { writePrivateFile } from '../settings/store.js';
+import { readJsonFile, writeJsonFile } from '../workspace/jsonFileStore.js';
 import {
   MCPConfigFile,
   MCPServerConfig,
@@ -33,11 +32,7 @@ export function ensureMcpDir(projectRoot: string, scope: McpConfigScope = 'globa
 }
 
 function readMcpConfigFile(configPath: string): Record<string, MCPServerConfig> {
-  if (!fs.existsSync(configPath)) {
-    return {};
-  }
-  const raw = fs.readFileSync(configPath, { encoding: 'utf-8' });
-  const parsed = JSON.parse(raw) as MCPConfigFile;
+  const parsed = readJsonFile<MCPConfigFile>(configPath, { mcpServers: {} });
   const servers = parsed.mcpServers || {};
   const normalized: Record<string, MCPServerConfig> = {};
   for (const [name, cfg] of Object.entries(servers)) {
@@ -51,10 +46,7 @@ function writeMcpConfigFile(configPath: string, servers: Record<string, MCPServe
   for (const [name, cfg] of Object.entries(servers)) {
     normalized[name] = normalizeMcpServerConfig(cfg);
   }
-  writePrivateFile(
-    configPath,
-    JSON.stringify({ mcpServers: normalized }, null, 2) + '\n'
-  );
+  writeJsonFile(configPath, { mcpServers: normalized }, { mode: 0o600 });
 }
 
 function configPathForScope(projectRoot: string, scope: McpConfigScope): string {

@@ -4,6 +4,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { ProjectStoreMeta } from '../types/project.js';
+import { readJsonFile, writeJsonFile } from '../services/workspace/jsonFileStore.js';
 
 export type { ProjectStoreMeta } from '../types/project.js';
 
@@ -52,15 +53,7 @@ function writeProjectMeta(storeDir: string, projectRoot: string, slug: string): 
   const metaPath = path.join(storeDir, 'meta.json');
   const resolved = path.resolve(projectRoot);
   const now = new Date().toISOString();
-  let existing: Partial<ProjectStoreMeta> = {};
-
-  if (fs.existsSync(metaPath)) {
-    try {
-      existing = JSON.parse(fs.readFileSync(metaPath, { encoding: 'utf-8' }));
-    } catch {
-      existing = {};
-    }
-  }
+  const existing = readJsonFile<Partial<ProjectStoreMeta>>(metaPath, {});
 
   const meta: ProjectStoreMeta = {
     projectRoot: resolved,
@@ -70,7 +63,7 @@ function writeProjectMeta(storeDir: string, projectRoot: string, slug: string): 
     updatedAt: now,
   };
 
-  fs.writeFileSync(metaPath, JSON.stringify(meta, null, 2) + '\n', { encoding: 'utf-8' });
+  writeJsonFile(metaPath, meta);
 }
 
 /**
@@ -231,11 +224,9 @@ export function listProjectStores(): ProjectStoreMeta[] {
   for (const entry of fs.readdirSync(root, { withFileTypes: true })) {
     if (!entry.isDirectory()) continue;
     const metaPath = path.join(root, entry.name, 'meta.json');
-    if (!fs.existsSync(metaPath)) continue;
-    try {
-      out.push(JSON.parse(fs.readFileSync(metaPath, { encoding: 'utf-8' })) as ProjectStoreMeta);
-    } catch {
-      // skip corrupt meta
+    const meta = readJsonFile<ProjectStoreMeta | null>(metaPath, null);
+    if (meta) {
+      out.push(meta);
     }
   }
   return out.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));

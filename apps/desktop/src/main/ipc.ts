@@ -16,9 +16,9 @@ import {
 import {
   listDatasets,
   listExtractionTemplates,
-} from '@flexcrew/core/services/datahub/datasetStore.js';
-import { exportDatasetToFile } from '@flexcrew/core/services/datahub/exportService.js';
-import { exportComparisonToFile } from '@flexcrew/core/services/datahub/exportComparisonService.js';
+  exportDatasetToFile,
+  exportComparisonToFile,
+} from '@flexcrew/core';
 import {
   pickAttachmentFiles,
   pickAttachmentDirectory,

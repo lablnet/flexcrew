@@ -1,7 +1,18 @@
 import type { DatabaseConnection } from './migrator.js';
 
+export type WhereOperator = {
+  $like?: string;
+  $gt?: any;
+  $gte?: any;
+  $lt?: any;
+  $lte?: any;
+  $ne?: any;
+};
+
+export type WhereValue = any | WhereOperator;
+
 export type WhereCondition = {
-  [column: string]: any;
+  [column: string]: WhereValue;
 };
 
 export interface QueryOptions {
@@ -26,6 +37,35 @@ export class TableRepository<T extends Record<string, any>> {
     for (const [col, val] of Object.entries(where)) {
       if (val === null) {
         clauses.push(`"${col}" IS NULL`);
+      } else if (val !== null && typeof val === 'object' && !Array.isArray(val)) {
+        if ('$like' in val && val.$like !== undefined) {
+          clauses.push(`"${col}" LIKE ?`);
+          params.push(val.$like);
+        }
+        if ('$gte' in val && val.$gte !== undefined) {
+          clauses.push(`"${col}" >= ?`);
+          params.push(val.$gte);
+        }
+        if ('$gt' in val && val.$gt !== undefined) {
+          clauses.push(`"${col}" > ?`);
+          params.push(val.$gt);
+        }
+        if ('$lte' in val && val.$lte !== undefined) {
+          clauses.push(`"${col}" <= ?`);
+          params.push(val.$lte);
+        }
+        if ('$lt' in val && val.$lt !== undefined) {
+          clauses.push(`"${col}" < ?`);
+          params.push(val.$lt);
+        }
+        if ('$ne' in val && val.$ne !== undefined) {
+          if (val.$ne === null) {
+            clauses.push(`"${col}" IS NOT NULL`);
+          } else {
+            clauses.push(`"${col}" != ?`);
+            params.push(val.$ne);
+          }
+        }
       } else {
         clauses.push(`"${col}" = ?`);
         params.push(val);
@@ -73,7 +113,11 @@ export class TableRepository<T extends Record<string, any>> {
     const placeholders = keys.map(() => '?').join(', ');
     const params = keys.map((k) => data[k]);
 
-    return this.db.prepare(`INSERT INTO "${this.tableName}" (${cols}) VALUES (${placeholders})`).run(...params);
+    const res = this.db.prepare(`INSERT INTO "${this.tableName}" (${cols}) VALUES (${placeholders})`).run(...params);
+    return {
+      lastInsertRowid: res.lastInsertRowid,
+      changes: Number(res.changes),
+    };
   }
 
   insertMany(records: Partial<T>[]): void {
@@ -110,7 +154,11 @@ export class TableRepository<T extends Record<string, any>> {
       ? `INSERT INTO "${this.tableName}" (${cols}) VALUES (${placeholders}) ON CONFLICT(${conflictTarget}) DO UPDATE SET ${updatesList.join(', ')}`
       : `INSERT INTO "${this.tableName}" (${cols}) VALUES (${placeholders}) ON CONFLICT(${conflictTarget}) DO NOTHING`;
 
-    return this.db.prepare(sql).run(...params);
+    const res = this.db.prepare(sql).run(...params);
+    return {
+      lastInsertRowid: res.lastInsertRowid,
+      changes: Number(res.changes),
+    };
   }
 
   update(where: WhereCondition, data: Partial<T>): number {
@@ -126,7 +174,7 @@ export class TableRepository<T extends Record<string, any>> {
     }
 
     const res = this.db.prepare(`UPDATE "${this.tableName}" SET ${setClauses}${whereSql}`).run(...setParams, ...whereParams);
-    return res.changes;
+    return Number(res.changes);
   }
 
   delete(where: WhereCondition): number {
@@ -135,7 +183,7 @@ export class TableRepository<T extends Record<string, any>> {
       throw new Error(`Delete requires where condition on ${this.tableName}`);
     }
     const res = this.db.prepare(`DELETE FROM "${this.tableName}"${whereSql}`).run(...params);
-    return res.changes;
+    return Number(res.changes);
   }
 
   deleteById(id: any, idColumn: string = 'id'): boolean {

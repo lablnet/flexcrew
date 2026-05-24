@@ -9,19 +9,26 @@ import {
   getSessionsDir,
 } from '../../paths/flexcrewPaths.js';
 import { sessionModeForName } from '../../utils/sessionNames.js';
-import { openFlexCrewDatabase, isSqliteAvailable } from './sqliteDatabase.js';
-import type { SqliteDatabase } from './sqliteLoader.js';
+import { openFlexCrewDatabase, isSqliteAvailable } from '../../db/sqliteDatabase.js';
+import type { SqliteDatabase } from '../../db/sqliteLoader.js';
 import { ensureProjectDataMigrated } from './sessionMigrator.js';
 
-type SessionRow = { id: number; name: string; updated_at: string; message_count: number };
+import { TableRepository } from '../../db/orm.js';
+
+type SessionRow = { id: number; name: string; mode: string; created_at: string; updated_at: string; message_count: number };
 type MessageRow = {
+  id?: number;
+  session_id: number;
+  seq: number;
   type: string;
   content_json: string;
   name: string | null;
   tool_calls_json: string | null;
   tool_call_id: string | null;
   additional_kwargs_json: string | null;
+  created_at: string;
 };
+type StoreMetaRow = { key: string; value: string };
 
 export class SessionStore {
   private projectRoot: string;
@@ -76,54 +83,59 @@ export class SessionStore {
     this.saveLegacy(name, messages);
   }
 
+  private get sessionsRepo(): TableRepository<SessionRow> {
+    return new TableRepository<SessionRow>(this.db as any, 'sessions');
+  }
+
+  private get messagesRepo(): TableRepository<MessageRow> {
+    return new TableRepository<MessageRow>(this.db as any, 'messages');
+  }
+
+  private get metaRepo(): TableRepository<StoreMetaRow> {
+    return new TableRepository<StoreMetaRow>(this.db as any, 'store_meta');
+  }
+
   private saveSqlite(name: string, messages: BaseMessage[]): void {
     const db = this.db!;
     const serialized = serializeMessages(messages);
     const now = new Date().toISOString();
     const mode = sessionModeForName(name);
 
-    const upsertSession = db.prepare(`
-      INSERT INTO sessions (name, mode, created_at, updated_at, message_count)
-      VALUES (?, ?, ?, ?, ?)
-      ON CONFLICT(name) DO UPDATE SET
-        mode = excluded.mode,
-        updated_at = excluded.updated_at,
-        message_count = excluded.message_count
-    `);
-
-    const deleteMessages = db.prepare('DELETE FROM messages WHERE session_id = ?');
-    const insertMessage = db.prepare(`
-      INSERT INTO messages (
-        session_id, seq, type, content_json, name, tool_calls_json,
-        tool_call_id, additional_kwargs_json, created_at
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-    `);
-
-    const setMeta = db.prepare(`
-      INSERT INTO store_meta (key, value) VALUES (?, ?)
-      ON CONFLICT(key) DO UPDATE SET value = excluded.value
-    `);
-
     const tx = db.transaction(() => {
-      upsertSession.run(name, mode, now, now, serialized.length);
-      const row = db.prepare('SELECT id FROM sessions WHERE name = ?').get(name) as { id: number };
-      deleteMessages.run(row.id);
+      this.sessionsRepo.upsert(
+        {
+          name,
+          mode,
+          created_at: now,
+          updated_at: now,
+          message_count: serialized.length,
+        },
+        'name',
+        ['mode', 'updated_at', 'message_count']
+      );
 
-      serialized.forEach((msg, seq) => {
-        insertMessage.run(
-          row.id,
-          seq,
-          msg.type,
-          JSON.stringify(msg.content),
-          msg.name ?? null,
-          msg.tool_calls ? JSON.stringify(msg.tool_calls) : null,
-          msg.tool_call_id ?? null,
-          msg.additional_kwargs ? JSON.stringify(msg.additional_kwargs) : null,
-          now
-        );
-      });
+      const session = this.sessionsRepo.findOne({ name });
+      if (!session) return;
 
-      setMeta.run('last_session', name);
+      this.messagesRepo.delete({ session_id: session.id });
+
+      const messageRecords: MessageRow[] = serialized.map((msg, seq) => ({
+        session_id: session.id,
+        seq,
+        type: msg.type,
+        content_json: JSON.stringify(msg.content),
+        name: msg.name ?? null,
+        tool_calls_json: msg.tool_calls ? JSON.stringify(msg.tool_calls) : null,
+        tool_call_id: msg.tool_call_id ?? null,
+        additional_kwargs_json: msg.additional_kwargs ? JSON.stringify(msg.additional_kwargs) : null,
+        created_at: now,
+      }));
+
+      for (const rec of messageRecords) {
+        this.messagesRepo.insert(rec);
+      }
+
+      this.metaRepo.upsert({ key: 'last_session', value: name }, 'key', ['value']);
     });
 
     tx();
@@ -148,18 +160,13 @@ export class SessionStore {
   }
 
   private loadSqlite(name: string): BaseMessage[] | null {
-    const db = this.db!;
-    const session = db
-      .prepare('SELECT id FROM sessions WHERE name = ?')
-      .get(name) as { id: number } | undefined;
+    const session = this.sessionsRepo.findOne({ name });
     if (!session) return null;
 
-    const rows = db
-      .prepare(
-        `SELECT type, content_json, name, tool_calls_json, tool_call_id, additional_kwargs_json
-         FROM messages WHERE session_id = ? ORDER BY seq ASC`
-      )
-      .all(session.id) as MessageRow[];
+    const rows = this.messagesRepo.find({
+      where: { session_id: session.id },
+      orderBy: 'seq ASC',
+    });
 
     if (rows.length === 0) return [];
 
@@ -193,11 +200,7 @@ export class SessionStore {
 
   list(): SessionMeta[] {
     if (this.useSqlite && this.db) {
-      const rows = this.db
-        .prepare(
-          `SELECT name, updated_at, message_count FROM sessions ORDER BY updated_at DESC`
-        )
-        .all() as SessionRow[];
+      const rows = this.sessionsRepo.find({ orderBy: 'updated_at DESC' });
 
       return rows.map((row) => ({
         name: row.name,
@@ -232,9 +235,7 @@ export class SessionStore {
 
   getLastSessionName(): string | null {
     if (this.useSqlite && this.db) {
-      const row = this.db
-        .prepare('SELECT value FROM store_meta WHERE key = ?')
-        .get('last_session') as { value: string } | undefined;
+      const row = this.metaRepo.findOne({ key: 'last_session' });
       return row?.value?.trim() || null;
     }
 

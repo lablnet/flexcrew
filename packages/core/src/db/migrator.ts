@@ -9,7 +9,7 @@ export interface DatabaseConnection {
   prepare(sql: string): {
     get(...parameters: any[]): any;
     all(...parameters: any[]): any[];
-    run(...parameters: any[]): { changes: number; lastInsertRowid: number | bigint };
+    run(...parameters: any[]): { changes: number | bigint; lastInsertRowid: number | bigint };
   };
   transaction?<T, A extends unknown[]>(operation: (...args: A) => T): (...args: A) => T;
   close?(): void;

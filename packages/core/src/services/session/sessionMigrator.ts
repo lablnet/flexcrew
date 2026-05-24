@@ -4,8 +4,8 @@ import { SerializedMessage } from '../../types/session.js';
 import type { ScheduledTask, ScheduleRun } from '../../types/schedule.js';
 import { getFlexCrewDbPath, getFlexCrewHome, getProjectStoreDir, getSessionsDir } from '../../paths/flexcrewPaths.js';
 import { sessionModeForName } from '../../utils/sessionNames.js';
-import { openFlexCrewDatabase } from './sqliteDatabase.js';
-import type { SqliteDatabase } from './sqliteLoader.js';
+import { openFlexCrewDatabase } from '../../db/sqliteDatabase.js';
+import type { SqliteDatabase } from '../../db/sqliteLoader.js';
 import { deserializeMessages, serializeMessages } from './messageSerializer.js';
 import { BaseMessage } from '@langchain/core/messages';
 import {

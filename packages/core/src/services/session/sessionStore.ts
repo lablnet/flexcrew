@@ -9,8 +9,8 @@ import {
   getSessionsDir,
 } from '../../paths/flexcrewPaths.js';
 import { sessionModeForName } from '../../utils/sessionNames.js';
-import { openFlexCrewDatabase, isSqliteAvailable } from './sqliteDatabase.js';
-import type { SqliteDatabase } from './sqliteLoader.js';
+import { openFlexCrewDatabase, isSqliteAvailable } from '../../db/sqliteDatabase.js';
+import type { SqliteDatabase } from '../../db/sqliteLoader.js';
 import { ensureProjectDataMigrated } from './sessionMigrator.js';
 
 import { TableRepository } from '../../db/orm.js';

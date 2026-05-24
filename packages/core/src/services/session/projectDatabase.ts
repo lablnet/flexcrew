@@ -1,7 +1,7 @@
 import * as path from 'path';
 import { getFlexCrewDbPath } from '../../paths/flexcrewPaths.js';
-import { isSqliteAvailable, openFlexCrewDatabase } from './sqliteDatabase.js';
-import type { SqliteDatabase } from './sqliteLoader.js';
+import { isSqliteAvailable, openFlexCrewDatabase } from '../../db/sqliteDatabase.js';
+import type { SqliteDatabase } from '../../db/sqliteLoader.js';
 
 const cache = new Map<string, SqliteDatabase>();
 

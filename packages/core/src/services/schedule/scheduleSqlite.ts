@@ -1,5 +1,5 @@
 import type { ScheduledTask, ScheduleRun } from '../../types/schedule.js';
-import type { SqliteDatabase } from '../session/sqliteLoader.js';
+import type { SqliteDatabase } from '../../db/sqliteLoader.js';
 import { TableRepository } from '../../db/orm.js';
 
 type ScheduleRow = {

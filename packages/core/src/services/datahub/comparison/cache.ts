@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import type { DataHubDatabase } from '../database.js';
 import type { RunComparisonResult, ComparisonKind, ChangedRecord } from '../../../types/datahubComparison.js';
+import { TableRepository } from '../../../db/orm.js';
 export const COMPARISON_PAGE_SIZE = 50;
 export const COMPARISON_VERSION = 1;
 export const RunComparisonSchema = z.object({
@@ -18,6 +19,30 @@ export type ComparisonMetadata = {
   beforeCount: number;
   afterCount: number;
 };
+
+export interface DatahubComparisonRow {
+  id: string;
+  dataset_id: string;
+  before_run_id: string;
+  after_run_id: string;
+  metadata_json: string;
+  created_at: number;
+}
+
+export interface DatahubComparisonChangeRow {
+  comparison_id: string;
+  kind: ComparisonKind;
+  position: number;
+  data_json: string;
+}
+
+export function getComparisonRepo(db: DataHubDatabase): TableRepository<DatahubComparisonRow> {
+  return new TableRepository<DatahubComparisonRow>(db, 'datahub_comparisons');
+}
+
+export function getComparisonChangeRepo(db: DataHubDatabase): TableRepository<DatahubComparisonChangeRow> {
+  return new TableRepository<DatahubComparisonChangeRow>(db, 'datahub_comparison_changes');
+}
 /** Direction, identity, dataset and algorithm version all define the reusable comparison. */
 export function comparisonId(input: ComparisonSettings): string {
   return createHash('sha256')
@@ -35,7 +60,8 @@ export function comparisonId(input: ComparisonSettings): string {
 /** Verify run ownership/status on every request, including cached reads. */
 export function sourceRevisions(db: DataHubDatabase, input: ComparisonSettings): number[] {
   if (input.beforeRunId === input.afterRunId) throw new Error('Choose two different runs.');
-  if (!db.prepare('SELECT id FROM datahub_datasets WHERE id=?').get(input.datasetId))
+  const datasetRepo = new TableRepository<{ id: string }>(db, 'datahub_datasets');
+  if (!datasetRepo.findById(input.datasetId))
     throw new Error('Dataset not found.');
   return [input.beforeRunId, input.afterRunId].map((id) => {
     const row = db
@@ -55,11 +81,10 @@ export function readComparisonPage(
   cacheHit: boolean
 ): RunComparisonResult | null {
   const id = comparisonId(input);
-  const row = db
-    .prepare('SELECT metadata_json FROM datahub_comparisons WHERE id=? AND created_at>=?')
-    .get(id, Date.now() - 30 * 86400000);
-  if (!row) return null;
-  const metadata = JSON.parse(row.metadata_json) as ComparisonMetadata;
+  const comparisonRepo = getComparisonRepo(db);
+  const comparison = comparisonRepo.findById(id);
+  if (!comparison || comparison.created_at < Date.now() - 30 * 86400000) return null;
+  const metadata = JSON.parse(comparison.metadata_json) as ComparisonMetadata;
   const records = db
     .prepare(
       'SELECT data_json FROM datahub_comparison_changes WHERE comparison_id=? AND kind=? AND position>=? ORDER BY position LIMIT ?'
@@ -96,9 +121,8 @@ export function readAllComparisonChanges(
   removed: Array<Record<string, unknown>>;
   updated: ChangedRecord[];
 } {
-  const row = db
-    .prepare('SELECT metadata_json FROM datahub_comparisons WHERE id=?')
-    .get(id);
+  const comparisonRepo = getComparisonRepo(db);
+  const row = comparisonRepo.findById(id);
   if (!row) {
     return {
       metadata: null,
@@ -108,16 +132,17 @@ export function readAllComparisonChanges(
     };
   }
   const metadata = JSON.parse(row.metadata_json) as ComparisonMetadata;
-  const kinds: ComparisonKind[] = filterKind ? [filterKind] : ['added', 'removed', 'updated'];
-  const query = db.prepare(
-    'SELECT kind, data_json FROM datahub_comparison_changes WHERE comparison_id=? AND kind=? ORDER BY position'
-  );
+  const changeRepo = getComparisonChangeRepo(db);
   const added: Array<Record<string, unknown>> = [];
   const removed: Array<Record<string, unknown>> = [];
   const updated: ChangedRecord[] = [];
 
+  const kinds: ComparisonKind[] = filterKind ? [filterKind] : ['added', 'removed', 'updated'];
   for (const kind of kinds) {
-    const rows = query.all(id, kind);
+    const rows = changeRepo.find({
+      where: { comparison_id: id, kind },
+      orderBy: 'position',
+    });
     for (const r of rows) {
       const data = JSON.parse(r.data_json);
       if (kind === 'added') added.push(data);

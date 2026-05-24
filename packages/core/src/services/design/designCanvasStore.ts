@@ -13,71 +13,75 @@ function designPath(sessionStoreRoot: string, sessionName: string): string {
 /**
  * Session-scoped design canvas persistence.
  * Uses `sessionStoreRoot` (desktop app store or CLI project store) — not a user-picked workspace folder.
+ * Supports both instance-based usage (stateless, concurrency-safe) and backwards-compatible static delegation.
  */
 export class DesignCanvasStore {
-  private static sessionStoreRoot: string | null = null;
-  private static sessionName: string | null = null;
+  readonly sessionStoreRoot: string;
+  readonly sessionName: string;
 
-  static setContext(sessionStoreRoot: string, sessionName: string): void {
-    DesignCanvasStore.sessionStoreRoot = path.resolve(sessionStoreRoot);
-    DesignCanvasStore.sessionName = sessionName;
+  constructor(sessionStoreRoot: string, sessionName: string) {
+    this.sessionStoreRoot = path.resolve(sessionStoreRoot);
+    this.sessionName = sessionName;
   }
 
-  static clearContext(): void {
-    DesignCanvasStore.sessionStoreRoot = null;
-    DesignCanvasStore.sessionName = null;
+  getFilePath(): string {
+    return designPath(this.sessionStoreRoot, this.sessionName);
   }
 
-  static getSessionStoreRoot(): string {
-    return DesignCanvasStore.requireContext().sessionStoreRoot;
-  }
-
-  private static requireContext(): { sessionStoreRoot: string; sessionName: string } {
-    if (!DesignCanvasStore.sessionStoreRoot || !DesignCanvasStore.sessionName) {
-      throw new Error('Design canvas context not configured. Call DesignCanvasStore.setContext() first.');
-    }
-    return {
-      sessionStoreRoot: DesignCanvasStore.sessionStoreRoot,
-      sessionName: DesignCanvasStore.sessionName,
-    };
-  }
-
-  static load(): DesignDocument {
-    const { sessionStoreRoot, sessionName } = DesignCanvasStore.requireContext();
-    const file = designPath(sessionStoreRoot, sessionName);
+  load(): DesignDocument {
+    const file = this.getFilePath();
     const parsed = readJsonFile<DesignDocument | null>(file, null);
     if (!parsed || !parsed.artboards?.length) {
-      const doc = createEmptyDesignDocument(sessionName);
+      const doc = createEmptyDesignDocument(this.sessionName);
       if (!parsed) {
-        DesignCanvasStore.save(doc);
+        this.save(doc);
       }
       return doc;
     }
     return parsed;
   }
 
-  static save(doc: DesignDocument): void {
-    const { sessionStoreRoot, sessionName } = DesignCanvasStore.requireContext();
+  save(doc: DesignDocument): void {
     const payload: DesignDocument = {
       ...doc,
       updatedAt: new Date().toISOString(),
     };
-    writeJsonFile(designPath(sessionStoreRoot, sessionName), payload);
+    writeJsonFile(this.getFilePath(), payload);
+  }
+
+  // --- Static Context Delegation for Backwards Compatibility ---
+  private static defaultContext: DesignCanvasStore | null = null;
+
+  static setContext(sessionStoreRoot: string, sessionName: string): void {
+    DesignCanvasStore.defaultContext = new DesignCanvasStore(sessionStoreRoot, sessionName);
+  }
+
+  static clearContext(): void {
+    DesignCanvasStore.defaultContext = null;
+  }
+
+  static getSessionStoreRoot(): string {
+    return DesignCanvasStore.requireContext().sessionStoreRoot;
+  }
+
+  private static requireContext(): DesignCanvasStore {
+    if (!DesignCanvasStore.defaultContext) {
+      throw new Error('Design canvas context not configured. Call DesignCanvasStore.setContext() first.');
+    }
+    return DesignCanvasStore.defaultContext;
+  }
+
+  static load(): DesignDocument {
+    return DesignCanvasStore.requireContext().load();
+  }
+
+  static save(doc: DesignDocument): void {
+    DesignCanvasStore.requireContext().save(doc);
   }
 
   static loadForSession(sessionStoreRoot: string, sessionName: string): DesignDocument {
-    const prevRoot = DesignCanvasStore.sessionStoreRoot;
-    const prevSession = DesignCanvasStore.sessionName;
-    DesignCanvasStore.setContext(sessionStoreRoot, sessionName);
-    try {
-      return DesignCanvasStore.load();
-    } finally {
-      if (prevRoot && prevSession) {
-        DesignCanvasStore.setContext(prevRoot, prevSession);
-      } else {
-        DesignCanvasStore.clearContext();
-      }
-    }
+    const store = new DesignCanvasStore(sessionStoreRoot, sessionName);
+    return store.load();
   }
 
   static getArtboard(doc: DesignDocument, artboardId?: string): DesignArtboard {

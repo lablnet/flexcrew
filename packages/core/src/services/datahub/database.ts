@@ -1,5 +1,5 @@
 import { createRequire } from 'node:module';
-import { loadBetterSqlite3, resolveBetterSqlite3 } from '../session/sqliteLoader.js';
+import { loadBetterSqlite3, resolveBetterSqlite3 } from '../../db/sqliteLoader.js';
 import { applyMigrations as runMigrations } from '../../db/migrator.js';
 import { datahubMigrations } from '../../db/migrations/datahub.js';
 

@@ -3,6 +3,7 @@ import * as path from 'path';
 import { CheckpointMeta } from '../../types/checkpoint.js';
 import { Workspace } from '../../workspace/Workspace.js';
 import { getEditCheckpointsDir } from '../../paths/flexcrewPaths.js';
+import { readJsonFile, writeJsonFile } from '../workspace/jsonFileStore.js';
 
 const MAX_SNAPSHOTS = 20;
 
@@ -60,11 +61,7 @@ export class EditSnapshotStore {
       files,
     };
 
-    fs.writeFileSync(
-      path.join(this.dir, `${id}.json`),
-      JSON.stringify(snapshot, null, 2),
-      { encoding: 'utf-8' }
-    );
+    writeJsonFile(path.join(this.dir, `${id}.json`), snapshot);
     this.pruneOld();
     return id;
   }
@@ -74,18 +71,14 @@ export class EditSnapshotStore {
     return fs.readdirSync(this.dir)
       .filter(f => f.endsWith('.json'))
       .map(f => {
-        try {
-          const raw = fs.readFileSync(path.join(this.dir, f), { encoding: 'utf-8' });
-          const snap = JSON.parse(raw) as EditSnapshot;
-          return {
-            id: snap.id,
-            label: snap.label,
-            createdAt: snap.createdAt,
-            fileCount: Object.keys(snap.files || {}).length,
-          };
-        } catch {
-          return null;
-        }
+        const snap = readJsonFile<EditSnapshot | null>(path.join(this.dir, f), null);
+        if (!snap) return null;
+        return {
+          id: snap.id,
+          label: snap.label,
+          createdAt: snap.createdAt,
+          fileCount: Object.keys(snap.files || {}).length,
+        };
       })
       .filter((m): m is CheckpointMeta => m !== null)
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
@@ -93,12 +86,7 @@ export class EditSnapshotStore {
 
   load(id: string): EditSnapshot | null {
     const filePath = path.join(this.dir, `${id}.json`);
-    if (!fs.existsSync(filePath)) return null;
-    try {
-      return JSON.parse(fs.readFileSync(filePath, { encoding: 'utf-8' })) as EditSnapshot;
-    } catch {
-      return null;
-    }
+    return readJsonFile<EditSnapshot | null>(filePath, null);
   }
 
   applyRestore(snapshot: EditSnapshot, workspace: Workspace): void {

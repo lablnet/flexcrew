@@ -113,7 +113,11 @@ export class TableRepository<T extends Record<string, any>> {
     const placeholders = keys.map(() => '?').join(', ');
     const params = keys.map((k) => data[k]);
 
-    return this.db.prepare(`INSERT INTO "${this.tableName}" (${cols}) VALUES (${placeholders})`).run(...params);
+    const res = this.db.prepare(`INSERT INTO "${this.tableName}" (${cols}) VALUES (${placeholders})`).run(...params);
+    return {
+      lastInsertRowid: res.lastInsertRowid,
+      changes: Number(res.changes),
+    };
   }
 
   insertMany(records: Partial<T>[]): void {
@@ -150,7 +154,11 @@ export class TableRepository<T extends Record<string, any>> {
       ? `INSERT INTO "${this.tableName}" (${cols}) VALUES (${placeholders}) ON CONFLICT(${conflictTarget}) DO UPDATE SET ${updatesList.join(', ')}`
       : `INSERT INTO "${this.tableName}" (${cols}) VALUES (${placeholders}) ON CONFLICT(${conflictTarget}) DO NOTHING`;
 
-    return this.db.prepare(sql).run(...params);
+    const res = this.db.prepare(sql).run(...params);
+    return {
+      lastInsertRowid: res.lastInsertRowid,
+      changes: Number(res.changes),
+    };
   }
 
   update(where: WhereCondition, data: Partial<T>): number {
@@ -166,7 +174,7 @@ export class TableRepository<T extends Record<string, any>> {
     }
 
     const res = this.db.prepare(`UPDATE "${this.tableName}" SET ${setClauses}${whereSql}`).run(...setParams, ...whereParams);
-    return res.changes;
+    return Number(res.changes);
   }
 
   delete(where: WhereCondition): number {
@@ -175,7 +183,7 @@ export class TableRepository<T extends Record<string, any>> {
       throw new Error(`Delete requires where condition on ${this.tableName}`);
     }
     const res = this.db.prepare(`DELETE FROM "${this.tableName}"${whereSql}`).run(...params);
-    return res.changes;
+    return Number(res.changes);
   }
 
   deleteById(id: any, idColumn: string = 'id'): boolean {

@@ -10,6 +10,8 @@ import {
   sourceRevisions,
   pruneComparisons,
   readComparisonPage,
+  getComparisonRepo,
+  getComparisonChangeRepo,
   type ComparisonSettings,
   type ComparisonMetadata,
 } from './cache.js';
@@ -84,7 +86,8 @@ export function computeComparison(
       if (now.some((value, i) => value !== revisions[i]))
         throw new Error('Source records changed during comparison. Please retry.');
       check();
-      db.prepare('DELETE FROM datahub_comparisons WHERE id=?').run(id);
+      const comparisonRepo = getComparisonRepo(db);
+      comparisonRepo.deleteById(id);
       const write = db.prepare(
         'INSERT INTO datahub_comparison_changes(comparison_id,kind,position,data_json) VALUES(?,?,?,?)'
       );
@@ -131,16 +134,14 @@ export function computeComparison(
         }
       }
       check();
-      db.prepare(
-        'INSERT INTO datahub_comparisons(id,dataset_id,before_run_id,after_run_id,metadata_json,created_at) VALUES(?,?,?,?,?,?)'
-      ).run(
+      comparisonRepo.insert({
         id,
-        input.datasetId,
-        input.beforeRunId,
-        input.afterRunId,
-        JSON.stringify(metadata),
-        Date.now()
-      );
+        dataset_id: input.datasetId,
+        before_run_id: input.beforeRunId,
+        after_run_id: input.afterRunId,
+        metadata_json: JSON.stringify(metadata),
+        created_at: Date.now(),
+      });
       pruneComparisons(db);
       check();
     })();

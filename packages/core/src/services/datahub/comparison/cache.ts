@@ -85,11 +85,17 @@ export function readComparisonPage(
   const comparison = comparisonRepo.findById(id);
   if (!comparison || comparison.created_at < Date.now() - 30 * 86400000) return null;
   const metadata = JSON.parse(comparison.metadata_json) as ComparisonMetadata;
-  const records = db
-    .prepare(
-      'SELECT data_json FROM datahub_comparison_changes WHERE comparison_id=? AND kind=? AND position>=? ORDER BY position LIMIT ?'
-    )
-    .all(id, input.kind, input.offset, COMPARISON_PAGE_SIZE)
+  const changeRepo = getComparisonChangeRepo(db);
+  const records = changeRepo
+    .find({
+      where: {
+        comparison_id: id,
+        kind: input.kind,
+        position: { $gte: input.offset },
+      },
+      orderBy: 'position',
+      limit: COMPARISON_PAGE_SIZE,
+    })
     .map((row) => JSON.parse(row.data_json));
   return {
     ...metadata,

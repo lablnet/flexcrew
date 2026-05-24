@@ -106,33 +106,6 @@ function rowToRun(row: ScheduleRunRow): ScheduleRun {
   };
 }
 
-const UPSERT_SCHEDULE = `
-  INSERT INTO schedules (
-    id, name, description, prompt, frequency, cron, agent_mode, enabled,
-    cowork_project_id, work_dir, permission_mode, created_with,
-    created_at, updated_at, last_run_at, last_run_status, last_run_summary, last_run_duration_ms
-  ) VALUES (
-    ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
-  )
-  ON CONFLICT(id) DO UPDATE SET
-    name = excluded.name,
-    description = excluded.description,
-    prompt = excluded.prompt,
-    frequency = excluded.frequency,
-    cron = excluded.cron,
-    agent_mode = excluded.agent_mode,
-    enabled = excluded.enabled,
-    cowork_project_id = excluded.cowork_project_id,
-    work_dir = excluded.work_dir,
-    permission_mode = excluded.permission_mode,
-    created_with = excluded.created_with,
-    updated_at = excluded.updated_at,
-    last_run_at = excluded.last_run_at,
-    last_run_status = excluded.last_run_status,
-    last_run_summary = excluded.last_run_summary,
-    last_run_duration_ms = excluded.last_run_duration_ms
-`;
-
 export function listSchedulesSqlite(db: SqliteDatabase): ScheduledTask[] {
   const repo = getScheduleRepo(db);
   const rows = repo.find({ orderBy: 'updated_at DESC, created_at DESC' });

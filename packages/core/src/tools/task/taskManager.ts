@@ -1,7 +1,7 @@
-import * as fs from 'fs';
 import { activeTasks } from './activeTasks.js';
 import { BackgroundTask } from '../../types/task.js';
 import { getBackgroundTasksFile } from '../../paths/flexcrewPaths.js';
+import { readJsonFile, writeJsonFile } from '../../services/workspace/jsonFileStore.js';
 
 /** True if a process with this pid is currently alive. */
 function isPidAlive(pid?: number): boolean {
@@ -18,8 +18,7 @@ function isPidAlive(pid?: number): boolean {
 /** Write the current task index to disk so it survives app restarts. */
 export function persistBackgroundTasks(): void {
   try {
-    const data = JSON.stringify(Array.from(activeTasks.values()), null, 2);
-    fs.writeFileSync(getBackgroundTasksFile(), data, 'utf-8');
+    writeJsonFile(getBackgroundTasksFile(), Array.from(activeTasks.values()));
   } catch {
     /* persistence is best-effort */
   }
@@ -30,14 +29,7 @@ export function persistBackgroundTasks(): void {
  * Call once on app/process startup so still-running detached tasks reappear.
  */
 export function loadPersistedBackgroundTasks(): void {
-  let parsed: BackgroundTask[];
-  try {
-    const file = getBackgroundTasksFile();
-    if (!fs.existsSync(file)) return;
-    parsed = JSON.parse(fs.readFileSync(file, 'utf-8')) as BackgroundTask[];
-  } catch {
-    return;
-  }
+  const parsed = readJsonFile<BackgroundTask[]>(getBackgroundTasksFile(), []);
   if (!Array.isArray(parsed)) return;
 
   for (const task of parsed) {

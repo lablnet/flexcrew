@@ -2,10 +2,14 @@ import { registerDataHubCommand } from './commands/datahub.js';
 import { Command as CommanderCommand } from 'commander';
 import { ConfigManager } from '@flexcrew/core/config/loader.js';
 import { effortToTemperature } from '@flexcrew/core/config/effort.js';
-import { resolveSessionName } from '@flexcrew/core/services/session/sessionResolver.js';
-import { ensureWorktree } from '@flexcrew/core/services/worktree.js';
-import { formatDoctorReport, runDoctor } from '@flexcrew/core/services/doctor.js';
-import { formatAuthStatus, getAuthStatus } from '@flexcrew/core/services/auth.js';
+import {
+  resolveSessionName,
+  ensureWorktree,
+  formatDoctorReport,
+  runDoctor,
+  formatAuthStatus,
+  getAuthStatus,
+} from '@flexcrew/core';
 import { EffortLevel } from '@flexcrew/core/types/core.js';
 import { runHeadless } from './headless.js';
 import { runTui } from './tui.js';

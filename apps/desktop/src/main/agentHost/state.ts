@@ -4,14 +4,17 @@ import type { AgentInstance } from '@flexcrew/core/types/agent_instance.js';
 import type { AgentConfig,ContextUsage } from '@flexcrew/core/types/core.js';
 import type { AgentMode } from '@flexcrew/core/types/agent.js';
 import type { DesignDocument } from '@flexcrew/core/types/design.js';
-import { getAllSubagentEntries } from '@flexcrew/core/services/agent/subagentRegistry.js';
-import { getSessionTodos } from '@flexcrew/core/services/agent/taskTodoRegistry.js';
-import { listWorkspaceFiles } from '@flexcrew/core/services/cowork/coworkProjectStore.js';
-import { getCoworkPermissionMode } from '@flexcrew/core/services/cowork/coworkPrefsStore.js';
-import { getCoworkWorkspaceFolder,getCoworkConnectedDirs } from '@flexcrew/core/services/workspace/coworkWorkspace.js';
-import { getCodeWorkspaceFolder } from '@flexcrew/core/services/workspace/codeWorkspace.js';
-import { getDesignWorkspaceFolder } from '@flexcrew/core/services/workspace/designWorkspace.js';
-import { DesignCanvasStore } from '@flexcrew/core/services/design/designCanvasStore.js';
+import {
+  getAllSubagentEntries,
+  getSessionTodos,
+  listWorkspaceFiles,
+  getCoworkPermissionMode,
+  getCoworkWorkspaceFolder,
+  getCoworkConnectedDirs,
+  getCodeWorkspaceFolder,
+  getDesignWorkspaceFolder,
+  DesignCanvasStore,
+} from '@flexcrew/core';
 import type { ChatMessage,DesktopAgentState,DeliverableFile } from '../../shared/types.js';
 import { checkVmReadiness } from '../vm/vmService.js';
 import { listGlobalCoworkProjects,listGlobalSchedules } from '../desktopGlobalStore.js';

@@ -1,5 +1,22 @@
-import { isLocalAgent, localAgentSupportsTools } from '@flexcrew/core/services/settings/types.js';
-import { openTurnToolServer } from '@flexcrew/core/services/mcp/turnServer.js';
+import {
+  isLocalAgent,
+  localAgentSupportsTools,
+  openTurnToolServer,
+  setApprovalProjectRoot,
+  setGlobalApprovalHandler,
+  applyApprovalChoice,
+  createApprovalSessionState,
+  shouldAutoApprove,
+  setQAHandler,
+  abortRun,
+  createRunSignal,
+  clearRunSignal,
+  isRunAborted,
+  stageAttachments,
+  ingestAttachmentsForAgent,
+  isCoworkFolderGranted,
+  grantCoworkFolderAccess,
+} from '@flexcrew/core';
 import { localAgentToolEndpoint } from '../localAgents/runner.js';
 import { loadDesignDocument } from './state.js';
 import { formatAssistantContent,toolActivityLabel,projectToolResult,saveLocalToolActivity } from './messages.js';
@@ -7,15 +24,7 @@ import { createDesktopModelCallbacks } from '../agentStreamCallbacks.js';
 import { desktopSettings } from '../settings/settingsService.js';
 import { dataHubBrowser } from '../browser/datahubBrowser.js';
 import type { AgentMode } from '@flexcrew/core/types/agent.js';
-import { setApprovalProjectRoot,setGlobalApprovalHandler } from '@flexcrew/core/services/agent/approval.js';
-import {
-applyApprovalChoice,
-createApprovalSessionState,
-shouldAutoApprove,
-} from '@flexcrew/core/services/agent/approvalChoice.js';
-import { setQAHandler } from '@flexcrew/core/services/agent/qa.js';
 import type { Question } from '@flexcrew/core/types/qa.js';
-import { abortRun,createRunSignal,clearRunSignal,isRunAborted } from '@flexcrew/core/services/agent/interrupt.js';
 import { ApprovalType } from '@flexcrew/core/types/core.js';
 import {
 normalizeToolName,
@@ -25,13 +34,7 @@ toolActionLabel
 } from '@flexcrew/core/utils/toolResult.js';
 import type { ChatMessage } from '../../shared/types.js';
 import type { MessageAttachment,StagedAttachmentInput } from '@flexcrew/core/types/attachment.js';
-import { stageAttachments } from '@flexcrew/core/services/attachment/attachmentStore.js';
-import { ingestAttachmentsForAgent } from '@flexcrew/core/services/attachment/ingestAttachments.js';
 import { buildCommandContext } from '../commandBridge.js';
-import {
-isCoworkFolderGranted,
-grantCoworkFolderAccess
-} from '@flexcrew/core/services/workspace/coworkWorkspace.js';
 import { getDesktopAppRoot } from '../desktopPaths.js';
 import { resolve } from 'node:path';
 

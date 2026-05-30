@@ -1,59 +1,53 @@
 import { setLocalAgentRunner } from '@flexcrew/core/llm/localAgent.js';
 import { runLocalAgent } from '../localAgents/runner.js';
-import { clearFinanceWorkspace } from '@flexcrew/core/services/finance/context.js';
 import { desktopSettings } from '../settings/settingsService.js';
 import { setProviderCredentialResolver } from '@flexcrew/core/llm/credentials.js';
-import { providerCatalog,type ProviderId } from '@flexcrew/core/services/settings/types.js';
 import { setFlexCrewSettingsResolver } from '@flexcrew/core/config/env.js';
-import { getFinanceStore } from '@flexcrew/core/services/finance/store.js';
 import { dataHubBrowser } from '../browser/datahubBrowser.js';
 import { shell,clipboard,Notification } from 'electron';
-import { setDesktopBridge } from '@flexcrew/core/services/bridge/desktopBridge.js';
-import { setVmBridge } from '@flexcrew/core/services/bridge/vmBridge.js';
+import {
+  clearFinanceWorkspace,
+  providerCatalog,
+  type ProviderId,
+  getFinanceStore,
+  setDesktopBridge,
+  setVmBridge,
+  bootstrapAgent,
+  SessionStore,
+  isCoworkSessionName,
+  projectIdFromCoworkSession,
+  getCoworkPermissionMode,
+  getCoworkWorkspaceFolder,
+  getCoworkConnectedDirs,
+  clearCoworkWorkspace,
+  getCodeWorkspaceFolder,
+  clearCodeWorkspace,
+  getDesignWorkspaceFolder,
+  DesignCanvasStore,
+  clearSessionTodos,
+} from '@flexcrew/core';
 import { createVmBridge } from '../vm/vmService.js';
 import type { AgentMode } from '@flexcrew/core/types/agent.js';
-import { bootstrapAgent } from '@flexcrew/core/services/bootstrap/agentBootstrap.js';
 import type { BootstrappedAgent } from '@flexcrew/core/types/bootstrap.js';
-import { SessionStore } from '@flexcrew/core/services/session/sessionStore.js';
 import { AgentConfig } from '@flexcrew/core/types/core.js';
 import { SessionMeta } from '@flexcrew/core/types/session.js';
 import type { DesktopAgentState } from '../../shared/types.js';
-import {
-isCoworkSessionName,
-projectIdFromCoworkSession
-} from '@flexcrew/core/services/cowork/coworkProjectStore.js';
-import {
-getCoworkPermissionMode
-} from '@flexcrew/core/services/cowork/coworkPrefsStore.js';
-import {
-getCoworkWorkspaceFolder,
-getCoworkConnectedDirs,
-clearCoworkWorkspace
-} from '@flexcrew/core/services/workspace/coworkWorkspace.js';
 import { inferRoleFromMode } from '@flexcrew/core/agent/roles.js';
 import {
-getCodeWorkspaceFolder,
-clearCodeWorkspace
-} from '@flexcrew/core/services/workspace/codeWorkspace.js';
-import {
-getDesignWorkspaceFolder
-} from '@flexcrew/core/services/workspace/designWorkspace.js';
-import {
-defaultSessionName,
-freshSessionName,
-isChatSessionName,
-isCodeSessionName,
-isDesignSessionName,
-isDatahubSessionName,
-sessionModeForName,
+  defaultSessionName,
+  freshSessionName,
+  isChatSessionName,
+  isCodeSessionName,
+  isDesignSessionName,
+  isDatahubSessionName,
+  sessionModeForName,
 } from '@flexcrew/core/utils/sessionNames.js';
-import { DesignCanvasStore } from '@flexcrew/core/services/design/designCanvasStore.js';
 import { getDesktopAppRoot } from '../desktopPaths.js';
 import {
-ensureDesktopGlobalDataMigrated,
-listGlobalCoworkProjects,getGlobalLastCoworkProjectId
+  ensureDesktopGlobalDataMigrated,
+  listGlobalCoworkProjects,
+  getGlobalLastCoworkProjectId,
 } from '../desktopGlobalStore.js';
-import { clearSessionTodos } from '@flexcrew/core/services/agent/taskTodoRegistry.js';
 import * as path from 'path';
 
 export type InitAgentOverrides = Partial<

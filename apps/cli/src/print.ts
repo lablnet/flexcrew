@@ -1,5 +1,5 @@
 import { AgentConfig } from '@flexcrew/core/types/core.js';
-import { bootstrapAgent } from '@flexcrew/core/services/bootstrap/agentBootstrap.js';
+import { bootstrapAgent } from '@flexcrew/core';
 import { attachFilesToAgent } from './attach.js';
 
 import { OutputFormat } from './types/output.js';

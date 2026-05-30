@@ -33,6 +33,7 @@ import {
   getLastAiContent,
   getRecentToolActivity,
 } from './invoke.js';
+import { extractTextContent } from '../utils/messageContent.js';
 
 /**
  * Core agent engine — shared lifecycle, LangGraph, tools, and persistence.
@@ -258,8 +259,7 @@ export class BaseAgent implements AgentRuntime {
    */
   async askSideQuestion(prompt: string): Promise<string> {
     const response = await this.llm.invoke([{ role: 'user', content: prompt }]);
-    const content = response.content;
-    return typeof content === 'string' ? content : JSON.stringify(content);
+    return extractTextContent(response.content);
   }
 
   /**

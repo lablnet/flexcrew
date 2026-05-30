@@ -6,8 +6,13 @@ import { AIMessage } from '@flexcrew/core';
 
 const MARKUP_TAG = /\[\/?(?:bold|cyan|red|green|yellow|magenta|blue|dim|inverse|primary)\]/g;
 
-function stripMarkup(text: string): string {
-  return text.replace(MARKUP_TAG, '');
+function formatCommandOutput(text: string): string {
+  return text
+    .replace(/\[bold\]([\s\S]*?)\[\/bold\]/g, '**$1**')
+    .replace(/\[dim\]([\s\S]*?)\[\/dim\]/g, '*$1*')
+    .replace(/\[(?:cyan|primary)\]([\s\S]*?)\[\/(?:cyan|primary)\]/g, '`$1`')
+    .replace(/\[(?:green|yellow|red|magenta|blue)\]([\s\S]*?)\[\/(?:green|yellow|red|magenta|blue)\]/g, '**$1**')
+    .replace(MARKUP_TAG, '');
 }
 import type { DesktopCommandUiHooks } from '../shared/types/index.js';
 
@@ -23,7 +28,7 @@ export function createDesktopCommandUi(
   const ui = {
     commandRegistry: registry,
     appendHistory(block: string) {
-      const content = stripMarkup(block.trim());
+      const content = formatCommandOutput(block.trim());
       if (!content) return;
       const timestamp = new Date().toISOString();
       boot.agent.context.state.messages.push(

@@ -52,5 +52,8 @@ export function maybeAutoCompact(agent: AgentRuntime): string | null {
  */
 export function formatCompactResult(result: CompactResult): string {
   const focusNote = result.focus ? `\n[dim]Focus hint: ${result.focus}[/dim]` : '';
-  return `[green]${result.message}[/green]\n\n${result.summary}${focusNote}`;
+  const isMinimal = result.message === 'Not enough history to compact.';
+  const color = isMinimal ? 'yellow' : 'green';
+  const detail = isMinimal ? ' (requires at least 6 messages in conversation)' : '';
+  return `[${color}]${result.message}${detail}[/${color}]\n\n${result.summary}${focusNote}`;
 }

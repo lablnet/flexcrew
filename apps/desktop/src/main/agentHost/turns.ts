@@ -16,6 +16,7 @@ import {
   ingestAttachmentsForAgent,
   isCoworkFolderGranted,
   grantCoworkFolderAccess,
+  HumanMessage,
 } from '@flexcrew/core';
 import { localAgentToolEndpoint } from '../localAgents/runner.js';
 import { loadDesignDocument } from './state.js';
@@ -240,6 +241,17 @@ export function createDesktopTurns({ session, emit, pushState, hasWorkspaceFolde
     const startTime = Date.now();
 
     if (!side && trimmed.startsWith('/')) {
+      const userTimestamp = new Date().toISOString();
+      session.boot.agent.context.state.messages.push(
+        new HumanMessage({
+          content: trimmed,
+          additional_kwargs: {
+            attachments: savedAttachments.length > 0 ? savedAttachments : undefined,
+            timestamp: userTimestamp,
+          },
+        })
+      );
+
       try {
         const ctx = buildCommandContext(
           session.boot,

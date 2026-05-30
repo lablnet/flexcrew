@@ -70,6 +70,7 @@ export * from './services/worktree.js';
 // Agent & Tools
 export * from './agent/BaseAgent.js';
 export * from './agent/lifecycle/executeGraph.js';
+export { HumanMessage, AIMessage, SystemMessage } from '@langchain/core/messages';
 export * from './tools/registry.js';
 export * from './tools/task/taskManager.js';
 export * from './config/loader.js';

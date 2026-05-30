@@ -14,13 +14,18 @@ export * from './services/workspace/jsonFileStore.js';
 export * from './paths/flexcrewPaths.js';
 
 // Domain Services
+export * from './services/session/sessionStore.js';
+export * from './services/session/sessionResolver.js';
+export * from './services/session/fileCheckpointer.js';
 export * from './services/datahub/datasetStore.js';
 export * from './services/datahub/exportService.js';
 export * from './services/datahub/exportComparisonService.js';
 export * from './services/finance/store.js';
 export * from './services/finance/analysis.js';
 export * from './services/finance/planning.js';
+export * from './services/finance/context.js';
 export * from './services/design/designCanvasStore.js';
+export * from './services/design/designExport.js';
 export * from './services/workspace/coworkWorkspace.js';
 export * from './services/workspace/codeWorkspace.js';
 export * from './services/workspace/designWorkspace.js';
@@ -29,6 +34,8 @@ export * from './services/cowork/coworkPrefsStore.js';
 export * from './services/settings/store.js';
 export * from './services/settings/types.js';
 export * from './services/schedule/scheduleSqlite.js';
+export * from './services/schedule/scheduleStore.js';
+export * from './services/schedule/scheduleRunStore.js';
 export * from './services/agent/editSnapshotStore.js';
 export {
   loadPermissionRules,
@@ -37,6 +44,28 @@ export {
 } from './services/agent/permissionRules.js';
 export * from './services/agent/taskTodoRegistry.js';
 export * from './services/agent/subagentRegistry.js';
+export * from './services/agent/approval.js';
+export * from './services/agent/approvalChoice.js';
+export * from './services/agent/qa.js';
+export * from './services/agent/interrupt.js';
+export {
+  isImageAttachment,
+  attachmentKindFor,
+  getAttachmentsRoot as getSessionAttachmentsRoot,
+  stageAttachments,
+  stageAttachment,
+  readAttachmentText,
+  readAttachmentBase64,
+  buildDirectoryListing,
+} from './services/attachment/attachmentStore.js';
+export * from './services/attachment/ingestAttachments.js';
+export * from './services/bootstrap/agentBootstrap.js';
+export * from './services/bridge/desktopBridge.js';
+export * from './services/bridge/vmBridge.js';
+export * from './services/mcp/turnServer.js';
+export * from './services/doctor.js';
+export * from './services/auth.js';
+export * from './services/worktree.js';
 
 // Agent & Tools
 export * from './agent/BaseAgent.js';

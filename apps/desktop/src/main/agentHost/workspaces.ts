@@ -1,27 +1,23 @@
 import { desktopSettings } from '../settings/settingsService.js';
 import type { AgentMode } from '@flexcrew/core/types/agent.js';
-import { SessionStore } from '@flexcrew/core/services/session/sessionStore.js';
+import {
+  SessionStore,
+  listFolderContents,
+  coworkSessionName,
+  isCoworkSessionName,
+  buildCoworkProjectSystemPrompt,
+  getCoworkWorkspaceFolder,
+  getCoworkConnectedDirs,
+  clearCoworkWorkspace,
+  setCoworkWorkspaceFolder,
+  setCoworkWorkspaceFolders,
+  getCodeWorkspaceFolder,
+  setCodeWorkspaceFolder,
+  getDesignWorkspaceFolder,
+  setDesignWorkspaceFolder,
+} from '@flexcrew/core';
 import type { DesktopAgentState } from '../../shared/types.js';
-import {
-listFolderContents,
-coworkSessionName,
-isCoworkSessionName,buildCoworkProjectSystemPrompt
-} from '@flexcrew/core/services/cowork/coworkProjectStore.js';
-import type { CoworkProject,CoworkProjectSource } from '@flexcrew/core/types/cowork.js';
-import {
-getCoworkWorkspaceFolder,
-getCoworkConnectedDirs,
-clearCoworkWorkspace,
-setCoworkWorkspaceFolder,
-setCoworkWorkspaceFolders
-} from '@flexcrew/core/services/workspace/coworkWorkspace.js';
-import {
-getCodeWorkspaceFolder,setCodeWorkspaceFolder
-} from '@flexcrew/core/services/workspace/codeWorkspace.js';
-import {
-getDesignWorkspaceFolder,
-setDesignWorkspaceFolder,
-} from '@flexcrew/core/services/workspace/designWorkspace.js';
+import type { CoworkProject, CoworkProjectSource } from '@flexcrew/core/types/cowork.js';
 import {
 defaultSessionName,
 freshSessionName,isCodeSessionName,

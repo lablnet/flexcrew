@@ -2,6 +2,7 @@ import type { CommandRegistry } from '@flexcrew/core/commands/base.js';
 import type { CommandContext } from '@flexcrew/core/types/commands.js';
 import { reloadExtensions } from '@flexcrew/core/services/bootstrap/agentBootstrap.js';
 import type { BootstrappedAgent } from '@flexcrew/core/types/bootstrap.js';
+import { AIMessage } from '@flexcrew/core';
 
 const MARKUP_TAG = /\[\/?(?:bold|cyan|red|green|yellow|magenta|blue|dim|inverse|primary)\]/g;
 
@@ -24,12 +25,19 @@ export function createDesktopCommandUi(
     appendHistory(block: string) {
       const content = stripMarkup(block.trim());
       if (!content) return;
+      const timestamp = new Date().toISOString();
+      boot.agent.context.state.messages.push(
+        new AIMessage({
+          content,
+          additional_kwargs: { timestamp },
+        })
+      );
       appendLiveMessage({
         id: msgId(),
         role: 'assistant',
         content,
         kind: 'text',
-        timestamp: new Date().toISOString(),
+        timestamp,
       });
     },
     setProcessing(proc: boolean, status?: string) {
@@ -48,12 +56,20 @@ export function createDesktopCommandUi(
       _onQuit?: () => void
     ) {
       if (text) {
+        const content = `${text}\n\n---\n*Plan mode:* Reply **approve** to run this plan, or send feedback to revise it.`;
+        const timestamp = new Date().toISOString();
+        boot.agent.context.state.messages.push(
+          new AIMessage({
+            content,
+            additional_kwargs: { timestamp },
+          })
+        );
         appendLiveMessage({
           id: msgId(),
           role: 'assistant',
-          content: `${text}\n\n---\n*Plan mode:* Reply **approve** to run this plan, or send feedback to revise it.`,
+          content,
           kind: 'markdown',
-          timestamp: new Date().toISOString(),
+          timestamp,
         });
         if (onApprove) {
           // Store for simple approve-via-chat could be future work; plan is visible in chat.

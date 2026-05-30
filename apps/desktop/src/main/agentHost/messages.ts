@@ -162,6 +162,9 @@ export function messagesFromAgent(agent: AgentInstance, sessionRoot: string): Ch
   for (let msgIndex = 0; msgIndex < rawMessages.length; msgIndex++) {
     const m = rawMessages[msgIndex];
     const type = m.getType();
+    const timestamp =
+      (m as { additional_kwargs?: { timestamp?: string } }).additional_kwargs?.timestamp ||
+      new Date().toISOString();
     if (type === 'human') {
       const attachments = (m as { additional_kwargs?: { attachments?: MessageAttachment[] } })
         .additional_kwargs?.attachments;
@@ -170,7 +173,7 @@ export function messagesFromAgent(agent: AgentInstance, sessionRoot: string): Ch
         role: 'user',
         content: String(m.content).trim(),
         kind: 'text',
-        timestamp: new Date().toISOString(),
+        timestamp,
         attachments,
       });
       const activity = m.additional_kwargs?.[LOCAL_TOOL_ACTIVITY];
@@ -191,9 +194,9 @@ export function messagesFromAgent(agent: AgentInstance, sessionRoot: string): Ch
           role: 'activity',
           content: label,
           kind: 'text',
-          timestamp: new Date().toISOString(),
+          timestamp,
         });
-        out.push({ ...result, id: `hist-${index++}`, timestamp: new Date().toISOString() });
+        out.push({ ...result, id: `hist-${index++}`, timestamp });
       }
     } else if (type === 'ai') {
       const text = formatAssistantContent(m.content).trim();
@@ -209,7 +212,18 @@ export function messagesFromAgent(agent: AgentInstance, sessionRoot: string): Ch
           content: text,
           model,
           kind: 'markdown',
-          timestamp: new Date().toISOString(),
+          timestamp,
+        });
+      }
+    } else if (type === 'system') {
+      const content = String(m.content).trim();
+      if (content) {
+        out.push({
+          id: `hist-${index++}`,
+          role: 'system',
+          content,
+          kind: 'markdown',
+          timestamp,
         });
       }
     }

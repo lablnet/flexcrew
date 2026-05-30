@@ -18,6 +18,7 @@ function roleLabel(message: ChatMessage): string {
   if (message.role === 'user') return 'You';
   if (message.role === 'activity') return 'FlexCrew';
   if (message.role === 'tool') return 'Change';
+  if (message.role === 'system') return 'System';
   return 'FlexCrew';
 }
 
@@ -25,6 +26,7 @@ function RoleIcon({ message }: { message: ChatMessage }) {
   if (message.role === 'user') return <User className="h-4 w-4" />;
   if (message.role === 'activity') return <Wrench className="h-4 w-4" />;
   if (message.role === 'tool') return <Sparkles className="h-4 w-4" />;
+  if (message.role === 'system') return <Sparkles className="h-4 w-4 text-brand-lighter" />;
   return <Bot className="h-4 w-4" />;
 }
 
@@ -83,7 +85,7 @@ export function MessageBubble({ message, streaming, compact = false }: MessageBu
         compact ? 'px-2 py-2' : 'px-3 py-3',
         isUser && compact && 'ml-auto w-fit max-w-[90%] bg-white/[0.08] px-3',
         isUser && !compact && 'bg-brand/10 ring-1 ring-brand/15',
-        !isUser && !compact && 'bg-white/[0.02]',
+        !isUser && !compact && (message.role === 'system' ? 'bg-brand/5 ring-1 ring-brand/15' : 'bg-white/[0.02]'),
         streaming && 'animate-pulse-subtle'
       )}
     >
@@ -94,7 +96,9 @@ export function MessageBubble({ message, streaming, compact = false }: MessageBu
             ? 'bg-brand/25 text-brand-lighter'
             : isActivity
               ? 'bg-white/[0.04] text-subtle'
-              : 'bg-white/[0.06] text-white/70'
+              : message.role === 'system'
+                ? 'bg-brand/15 text-brand-lighter'
+                : 'bg-white/[0.06] text-white/70'
         )}
       >
         <RoleIcon message={message} />

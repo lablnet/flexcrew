@@ -3,29 +3,22 @@ import type { AgentInstance } from '@flexcrew/core/types/agent_instance.js';
 import type { AgentMode } from '@flexcrew/core/types/agent.js';
 import type { DesktopAgentState } from '../../shared/types.js';
 import {
-setCoworkPermissionMode
-} from '@flexcrew/core/services/cowork/coworkPrefsStore.js';
-import { updateScheduleRun } from '@flexcrew/core/services/schedule/scheduleStore.js';
-import {
-listScheduleRuns,
-appendScheduleRun,
-updateScheduleRunRecord,
-findScheduleRun,
-} from '@flexcrew/core/services/schedule/scheduleRunStore.js';
-import type { ScheduleRun } from '@flexcrew/core/types/schedule.js';
+  setCoworkPermissionMode,
+  updateScheduleRun,
+  listScheduleRuns,
+  appendScheduleRun,
+  updateScheduleRunRecord,
+  findScheduleRun,
+  getCoworkWorkspaceFolder,
+  getCodeWorkspaceFolder,
+} from '@flexcrew/core';
+import type { ScheduleRun, ScheduledTask } from '@flexcrew/core/types/schedule.js';
 import { frequencyToCron } from '@flexcrew/core/utils/scheduleFrequency.js';
 import type { ScheduleInput } from '../../shared/types/workspace.js';
-import {
-getCoworkWorkspaceFolder
-} from '@flexcrew/core/services/workspace/coworkWorkspace.js';
-import {
-getCodeWorkspaceFolder
-} from '@flexcrew/core/services/workspace/codeWorkspace.js';
 import {
 defaultSessionName
 } from '@flexcrew/core/utils/sessionNames.js';
 import { startScheduleRunner,stopScheduleRunner } from '../scheduleRunner.js';
-import type { ScheduledTask } from '@flexcrew/core/types/schedule.js';
 import { getDesktopAppRoot } from '../desktopPaths.js';
 import {
 listGlobalSchedules,

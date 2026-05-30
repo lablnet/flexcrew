@@ -1,7 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import type { BaseAgent } from '@flexcrew/core/agent/BaseAgent.js';
-import { bindFinanceWorkspace, clearFinanceWorkspace } from '@flexcrew/core/services/finance/context.js';
-import { getFinanceStore } from '@flexcrew/core/services/finance/store.js';
+import { bindFinanceWorkspace, clearFinanceWorkspace, getFinanceStore } from '@flexcrew/core';
 import type { SideChatEvent, SideChatRequest } from '../../shared/types/sideChat.js';
 import type { DesktopSessionState } from './session.js';
 import type { createDesktopTurns } from './turns.js';

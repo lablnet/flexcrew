@@ -20,10 +20,10 @@ export function MarkdownContent({ content, className }: MarkdownContentProps) {
           h1: ({ children }) => <h1 className="mb-2 mt-4 text-lg font-semibold text-white">{children}</h1>,
           h2: ({ children }) => <h2 className="mb-2 mt-3 text-base font-semibold text-white">{children}</h2>,
           h3: ({ children }) => <h3 className="mb-1 mt-2 text-sm font-semibold text-white">{children}</h3>,
-          p: ({ children }) => <p className="mb-2 last:mb-0">{children}</p>,
+          p: ({ children }) => <p className="mb-2 last:mb-0 whitespace-pre-wrap">{children}</p>,
           ul: ({ children }) => <ul className="mb-2 list-disc space-y-1 pl-5">{children}</ul>,
           ol: ({ children }) => <ol className="mb-2 list-decimal space-y-1 pl-5">{children}</ol>,
-          li: ({ children }) => <li className="text-white/85">{children}</li>,
+          li: ({ children }) => <li className="text-white/85 whitespace-pre-wrap">{children}</li>,
           blockquote: ({ children }) => (
             <blockquote className="my-2 border-l-2 border-primary/50 pl-3 text-white/70 italic">
               {children}

@@ -25,8 +25,6 @@ export class CodeReviewCommand extends Command {
 
       if (fix) {
         await ctx.agent.invoke(prompt);
-        const assistant = ctx.agent.getLastAiContent();
-        ctx.ui.appendHistory(assistant ? `\n${assistant}\n` : '[dim]Review complete.[/dim]');
         ctx.agent.saveHistory();
         return;
       }

@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { Command } from './base.js';
 import { CommandContext } from '../types/commands.js';
+import { extractTextContent } from '../utils/messageContent.js';
 
 const MEMORY_CANDIDATES = ['AGENT.md', 'CLAUDE.md', 'AGENTS.md'];
 
@@ -37,9 +38,7 @@ export class InitCommand extends Command {
       ].join('\n');
 
       const response = await ctx.agent.llm.invoke([{ role: 'user', content: prompt }]);
-      const content = typeof response.content === 'string'
-        ? response.content
-        : JSON.stringify(response.content);
+      const content = extractTextContent(response.content);
 
       const cleaned = content.replace(/^```markdown\n?/i, '').replace(/^```\n?/, '').replace(/\n?```$/,'').trim();
       const target = path.join(root, 'AGENT.md');

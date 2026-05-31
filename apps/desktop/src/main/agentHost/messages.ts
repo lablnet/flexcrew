@@ -204,6 +204,10 @@ export function messagesFromAgent(agent: AgentInstance, sessionRoot: string): Ch
       const attachments = model && isLocalAgent(model.split(':', 1)[0]) && Array.isArray(m.additional_kwargs?.attachments)
         ? m.additional_kwargs.attachments as MessageAttachment[]
         : undefined;
+      const meta = typeof m.additional_kwargs?.flexcrew_output_meta === 'string'
+        ? m.additional_kwargs.flexcrew_output_meta
+        : undefined;
+      const kind = m.additional_kwargs?.flexcrew_kind === 'output' ? 'output' : 'markdown';
       if (text || attachments?.length) {
         out.push({
           attachments,
@@ -211,7 +215,8 @@ export function messagesFromAgent(agent: AgentInstance, sessionRoot: string): Ch
           role: 'assistant',
           content: text,
           model,
-          kind: 'markdown',
+          kind,
+          meta,
           timestamp,
         });
       }

@@ -45,6 +45,29 @@ export function createDesktopCommandUi(
         timestamp,
       });
     },
+    appendOutput(label: string, content: string) {
+      const trimmed = formatCommandOutput(content.trim());
+      if (!trimmed) return;
+      const timestamp = new Date().toISOString();
+      boot.agent.context.state.messages.push(
+        new AIMessage({
+          content: trimmed,
+          additional_kwargs: {
+            timestamp,
+            flexcrew_output_meta: label,
+            flexcrew_kind: 'output',
+          },
+        })
+      );
+      appendLiveMessage({
+        id: msgId(),
+        role: 'assistant',
+        content: trimmed,
+        meta: label,
+        kind: 'output',
+        timestamp,
+      });
+    },
     setProcessing(proc: boolean, status?: string) {
       setProcessing(proc, status);
     },

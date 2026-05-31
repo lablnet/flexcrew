@@ -252,6 +252,7 @@ export function createDesktopTurns({ session, emit, pushState, hasWorkspaceFolde
         })
       );
 
+      const signal = createRunSignal();
       try {
         const ctx = buildCommandContext(
           session.boot,
@@ -265,9 +266,14 @@ export function createDesktopTurns({ session, emit, pushState, hasWorkspaceFolde
         emit('agent:turn-complete', { duration });
       } catch (e: unknown) {
         const message = e instanceof Error ? e.message : String(e);
-        emit('agent:error', { message });
+        if (!isRunAborted(signal) && message !== 'Interrupted') {
+          emit('agent:error', { message });
+        } else {
+          emit('agent:interrupted', {});
+        }
       } finally {
         session.boot.agent.saveHistory();
+        clearRunSignal();
         processing = false;
         emit('agent:processing', { processing: false });
         pushState();

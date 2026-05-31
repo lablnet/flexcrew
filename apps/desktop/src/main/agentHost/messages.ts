@@ -1,11 +1,13 @@
 import type { AgentInstance } from '@flexcrew/core/types/agent_instance.js';
 import { isLocalAgent, stageAttachment } from '@flexcrew/core';
 import type { MessageAttachment } from '@flexcrew/core/types/attachment.js';
-import { normalizeToolName,normalizeToolResult,toolInputLabel,toolActionLabel,shouldShowFileDiff,shouldShowToolOutput } from '@flexcrew/core/utils/toolResult.js';
+import { normalizeToolName,normalizeToolResult,toolActivityLabel,shouldShowFileDiff,shouldShowToolOutput } from '@flexcrew/core/utils/toolResult.js';
 import { parseMessageContent } from '@flexcrew/client/utils/messageContent.js';
 import { parseFileChange } from '@flexcrew/client/utils/formatFileChange.js';
 import type { ChatMessage } from '../../shared/types.js';
 import { transientPngAttachment } from '../transientAttachment.js';
+
+export { toolActivityLabel };
 
 export function formatAssistantContent(content: unknown): string {
   const { thoughts, text } = parseMessageContent(content);
@@ -39,12 +41,6 @@ function toolCallArgsForResult(
     }
   }
   return {};
-}
-
-export function toolActivityLabel(toolName: string, input: unknown): string {
-  const target = toolInputLabel(input);
-  const action = toolActionLabel(toolName);
-  return target ? `${action} · ${target}` : action;
 }
 
 const LOCAL_TOOL_ACTIVITY = 'flexcrew_local_tool_activity';

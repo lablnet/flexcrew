@@ -10,21 +10,9 @@ import {
   clearFinishedSubagents,
 } from '../services/agent/subagentRegistry.js';
 import { isRunAborted } from '../services/agent/interrupt.js';
+import { toolActivityLabel } from '../utils/toolResult.js';
 
 const MAX_PARALLEL = 3;
-
-function formatSubagentToolAction(name: string, input: unknown): string {
-  const norm = name.replace(/^(?:flexcrew_|tool_)/, '').toLowerCase();
-  if (typeof input === 'object' && input !== null) {
-    const record = input as Record<string, unknown>;
-    const target = record.filePath || record.path || record.command || record.query || record.url || record.name;
-    if (target) {
-      const targetStr = String(target).split('/').pop() || String(target);
-      return `${norm}: ${targetStr.slice(0, 35)}`;
-    }
-  }
-  return norm;
-}
 
 interface PlanStep {
   task: string;
@@ -92,7 +80,7 @@ export class BatchCommand extends Command {
 
               // Stream subagent tool execution to the subagent registry & live status
               sub.onToolStart = (name: unknown, input: unknown) => {
-                const action = formatSubagentToolAction(String(name), input);
+                const action = toolActivityLabel(String(name), input);
                 updateSubagentTool(subId, action);
                 ctx.ui.rebuildHistory?.();
               };

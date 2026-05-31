@@ -21,4 +21,6 @@ export interface SubagentEntry {
   phase: SubagentPhase;
   startedAt: string;
   finishedAt?: string;
+  currentTool?: string;
+  toolCount?: number;
 }

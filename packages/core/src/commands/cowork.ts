@@ -3,7 +3,13 @@
  */
 import { Command } from './base.js';
 import { CommandContext } from '../types/commands.js';
-import { registerSubagent, markSubagentDone, markSubagentError } from '../services/agent/subagentRegistry.js';
+import {
+  registerSubagent,
+  markSubagentDone,
+  markSubagentError,
+  updateSubagentTool,
+} from '../services/agent/subagentRegistry.js';
+import { toolActivityLabel } from '../utils/toolResult.js';
 import { createSubagent } from '../agent/factory.js';
 
 /**
@@ -34,6 +40,15 @@ export class CoworkCommand extends Command {
         'cowork',
         ctx.agent.workspace
       );
+
+      sub.onToolStart = (name: unknown, input: unknown) => {
+        const action = toolActivityLabel(String(name), input);
+        updateSubagentTool(subId, action);
+      };
+
+      sub.onToolEnd = () => {
+        updateSubagentTool(subId, undefined);
+      };
 
       await sub.invoke(task, undefined, 20);
       const output = sub.getLastAiContent();

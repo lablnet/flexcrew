@@ -8,6 +8,7 @@ import { applyRolePolicy } from '@flexcrew/core/agent/roles.js';
 import { bindFinanceWorkspace, clearFinanceWorkspace } from '@flexcrew/core/services/finance/context.js';
 import { desktopSettings } from './settings/settingsService.js';
 import { getFinanceStore } from '@flexcrew/core/services/finance/store.js';
+import { subscribeSubagentChanges } from '@flexcrew/core/services/agent/subagentRegistry.js';
 import { BrowserWindow } from 'electron';
 import type { ChatMessage,DesktopAgentState,SlashCommandInfo } from '../shared/types.js';
 import {
@@ -128,6 +129,11 @@ function pushState(): void {
   const state = getCurrentState();
   if (state) emit('agent:state', state);
 }
+
+// Automatically sync state whenever any subagent is registered, invokes a tool, or finishes
+subscribeSubagentChanges(() => {
+  pushState();
+});
 
 /** Select a workspace-specific Finance conversation without mixing its evidence with another business. */
 export async function selectFinanceWorkspace(id: string): Promise<DesktopAgentState> {

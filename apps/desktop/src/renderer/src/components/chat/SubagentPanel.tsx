@@ -1,25 +1,28 @@
 /**
- * Desktop panel showing active specialist (sub-)agents and their roles.
+ * Desktop panel showing active specialist (sub-)agents, their current tools, and roles.
  *
  * @since 0.1.0
  * @author Muhammad Umer Farooq<umer@lablnet.com>
  */
 import type { SubagentEntry } from '@flexcrew/core/types/subagent.js';
+import { Loader2, Wrench } from 'lucide-react';
 
 interface SubagentPanelProps {
   subagents: SubagentEntry[];
 }
 
-function phaseColor(phase: SubagentEntry['phase']): string {
-  switch (phase) {
-    case 'running':
-      return 'text-brand-light';
-    case 'done':
-      return 'text-green-400';
-    case 'error':
-      return 'text-red-400';
+function phaseBadge(role: SubagentEntry['role']): { bg: string; text: string } {
+  switch (role) {
+    case 'coding':
+      return { bg: 'bg-emerald-500/10 border-emerald-500/20 text-emerald-400', text: 'coding' };
+    case 'research':
+      return { bg: 'bg-sky-500/10 border-sky-500/20 text-sky-400', text: 'research' };
+    case 'review':
+      return { bg: 'bg-purple-500/10 border-purple-500/20 text-purple-400', text: 'review' };
+    case 'test-runner':
+      return { bg: 'bg-amber-500/10 border-amber-500/20 text-amber-400', text: 'test' };
     default:
-      return 'text-subtle-dim';
+      return { bg: 'bg-brand/10 border-brand/20 text-brand-light', text: role };
   }
 }
 
@@ -28,17 +31,45 @@ export function SubagentPanel({ subagents }: SubagentPanelProps) {
   if (active.length === 0) return null;
 
   return (
-    <div className="border-b border-white/[0.06] bg-surface-elevated/80 px-6 py-2">
-      <p className="mb-1.5 text-2xs font-medium uppercase tracking-wider text-subtle-dim">
-        Specialists ({active.length})
-      </p>
-      <ul className="flex flex-col gap-1">
-        {active.map((s) => (
-          <li key={s.id} className="flex items-center gap-2 text-xs">
-            <span className={`font-medium ${phaseColor(s.phase)}`}>{s.role}</span>
-            <span className="truncate text-subtle">{s.task}</span>
-          </li>
-        ))}
+    <div className="border-b border-white/[0.06] bg-surface-elevated/90 px-6 py-2.5 backdrop-blur-md">
+      <div className="mb-2 flex items-center justify-between">
+        <p className="flex items-center gap-1.5 text-2xs font-semibold uppercase tracking-wider text-subtle">
+          <Loader2 className="h-3 w-3 animate-spin text-brand-light" />
+          Active Specialists ({active.length})
+        </p>
+        <span className="text-2xs text-subtle-dim">Working in parallel</span>
+      </div>
+      <ul className="flex flex-col gap-1.5">
+        {active.map((s) => {
+          const badge = phaseBadge(s.role);
+          return (
+            <li
+              key={s.id}
+              className="flex items-center justify-between gap-3 rounded-lg border border-white/[0.04] bg-white/[0.02] px-3 py-1.5 text-xs transition hover:bg-white/[0.04]"
+            >
+              <div className="flex min-w-0 flex-1 items-center gap-2">
+                <span className={`inline-flex shrink-0 items-center rounded-md border px-1.5 py-0.5 text-2xs font-medium uppercase tracking-wider ${badge.bg}`}>
+                  {badge.text}
+                </span>
+                <span className="truncate text-white/85" title={s.task}>
+                  {s.task}
+                </span>
+              </div>
+
+              {s.currentTool ? (
+                <div className="flex shrink-0 items-center gap-1.5 rounded-full bg-brand/10 px-2 py-0.5 text-2xs text-brand-light ring-1 ring-brand/20">
+                  <Wrench className="h-2.5 w-2.5" />
+                  <span className="max-w-[180px] truncate">{s.currentTool}</span>
+                </div>
+              ) : (
+                <div className="flex shrink-0 items-center gap-1 text-2xs text-subtle-dim">
+                  <Loader2 className="h-2.5 w-2.5 animate-spin" />
+                  <span>thinking...</span>
+                </div>
+              )}
+            </li>
+          );
+        })}
       </ul>
     </div>
   );

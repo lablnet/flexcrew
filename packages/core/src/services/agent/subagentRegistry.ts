@@ -42,7 +42,21 @@ export function registerSubagent(id: string, role: AgentRole, task: string): voi
 export function markSubagentDone(id: string): void {
   const e = entries().get(id);
   if (e) {
-    entries().set(id, { ...e, phase: 'done', finishedAt: new Date().toISOString() });
+    entries().set(id, { ...e, phase: 'done', finishedAt: new Date().toISOString(), currentTool: undefined });
+  }
+}
+
+/**
+ * Update the active tool/action being performed by a subagent.
+ *
+ * @param id Subagent identifier
+ * @param toolDescription Brief human-readable description of the tool/action
+ */
+export function updateSubagentTool(id: string, toolDescription?: string): void {
+  const e = entries().get(id);
+  if (e) {
+    const toolCount = (e.toolCount ?? 0) + (toolDescription ? 1 : 0);
+    entries().set(id, { ...e, currentTool: toolDescription, toolCount });
   }
 }
 

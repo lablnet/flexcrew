@@ -27,5 +27,5 @@ export function clearRunSignal(): void {
 }
 
 export function isRunAborted(signal?: AbortSignal): boolean {
-  return signal?.aborted === true;
+  return signal?.aborted === true || currentController?.signal.aborted === true;
 }

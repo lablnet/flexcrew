@@ -433,6 +433,8 @@ export function createDesktopTurns({ session, emit, pushState, hasWorkspaceFolde
     if (session.config?.sessionName) dataHubBrowser.pause(session.config.sessionName,'interrupted');
     abortRun();
     cancelPendingInteractions();
+    session.boot?.agent.saveHistory();
+    pushState();
     if (localToolTurn || sideTurnActive) return;
     processing = false;
     emit('agent:processing', { processing: false });

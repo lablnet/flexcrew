@@ -145,6 +145,15 @@ export function toolActionLabel(name: string): string {
   return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
 }
 
+export function toolActivityLabel(toolName: string, input: unknown): string {
+  const normName = normalizeToolName(toolName);
+  const target = toolInputLabel(input);
+  const action = toolActionLabel(normName);
+  if (!target) return action;
+  const basename = target.split('/').pop() || target;
+  return `${action} · ${basename.slice(0, 40)}`;
+}
+
 export function shouldShowToolOutput(toolName: string, content: string): boolean {
   if (!content || content === '[object Object]') return false;
   return !shouldShowFileDiff(toolName, content);

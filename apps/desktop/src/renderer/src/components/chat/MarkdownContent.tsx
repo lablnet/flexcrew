@@ -20,10 +20,10 @@ export function MarkdownContent({ content, className }: MarkdownContentProps) {
           h1: ({ children }) => <h1 className="mb-2 mt-4 text-lg font-semibold text-white">{children}</h1>,
           h2: ({ children }) => <h2 className="mb-2 mt-3 text-base font-semibold text-white">{children}</h2>,
           h3: ({ children }) => <h3 className="mb-1 mt-2 text-sm font-semibold text-white">{children}</h3>,
-          p: ({ children }) => <p className="mb-2 last:mb-0">{children}</p>,
+          p: ({ children }) => <p className="mb-2 last:mb-0 whitespace-pre-wrap">{children}</p>,
           ul: ({ children }) => <ul className="mb-2 list-disc space-y-1 pl-5">{children}</ul>,
           ol: ({ children }) => <ol className="mb-2 list-decimal space-y-1 pl-5">{children}</ol>,
-          li: ({ children }) => <li className="text-white/85">{children}</li>,
+          li: ({ children }) => <li className="text-white/85 whitespace-pre-wrap">{children}</li>,
           blockquote: ({ children }) => (
             <blockquote className="my-2 border-l-2 border-primary/50 pl-3 text-white/70 italic">
               {children}
@@ -46,6 +46,16 @@ export function MarkdownContent({ content, className }: MarkdownContentProps) {
             <td className="border-b border-white/[0.05] px-3 py-2 text-white/80">{children}</td>
           ),
           hr: () => <hr className="my-4 border-white/10" />,
+          details: ({ children }) => (
+            <details className="my-2 rounded-xl border border-white/10 bg-white/[0.02] p-3 text-xs transition open:bg-white/[0.04]">
+              {children}
+            </details>
+          ),
+          summary: ({ children }) => (
+            <summary className="cursor-pointer font-medium text-brand-light outline-none hover:text-brand-lighter">
+              {children}
+            </summary>
+          ),
           code: ({ className: codeClass, children }) => {
             const text = String(children).replace(/\n$/, '');
             const lang = /language-(\w+)/.exec(codeClass || '')?.[1];

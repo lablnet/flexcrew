@@ -46,6 +46,16 @@ export function MarkdownContent({ content, className }: MarkdownContentProps) {
             <td className="border-b border-white/[0.05] px-3 py-2 text-white/80">{children}</td>
           ),
           hr: () => <hr className="my-4 border-white/10" />,
+          details: ({ children }) => (
+            <details className="my-2 rounded-xl border border-white/10 bg-white/[0.02] p-3 text-xs transition open:bg-white/[0.04]">
+              {children}
+            </details>
+          ),
+          summary: ({ children }) => (
+            <summary className="cursor-pointer font-medium text-brand-light outline-none hover:text-brand-lighter">
+              {children}
+            </summary>
+          ),
           code: ({ className: codeClass, children }) => {
             const text = String(children).replace(/\n$/, '');
             const lang = /language-(\w+)/.exec(codeClass || '')?.[1];

@@ -2,6 +2,7 @@ import { executeGraphTurn } from './lifecycle/executeGraph.js';
 import { SystemMessage } from '@langchain/core/messages';
 import { isRunAborted } from '../services/agent/interrupt.js';
 import { estimateTokens } from '../utils/tokens.js';
+import { extractTextContent } from '../utils/messageContent.js';
 import { AgentRuntime } from '../types/agent_runtime.js';
 import { maybeAutoCompact } from './lifecycle/compact.js';
 import { classifyTaskRole } from './graph/supervisorRouter.js';
@@ -123,11 +124,7 @@ export function getLastAiContent(agent: AgentRuntime): string {
   for (let i = messages.length - 1; i >= 0; i--) {
     const m = messages[i];
     if (m.getType() === 'ai') {
-      const content = m.content;
-      if (Array.isArray(content)) {
-        return content.map((c) => (typeof c === 'string' ? c : JSON.stringify(c))).join('\n');
-      }
-      return typeof content === 'string' ? content : JSON.stringify(content);
+      return extractTextContent(m.content);
     }
   }
   return '';

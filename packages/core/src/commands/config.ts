@@ -19,20 +19,20 @@ export class ConfigCommand extends Command {
 
     const c = ctx.agent.config;
     return [
-      '[bold]Configuration[/bold]',
-      `model: ${c.model}`,
-      `temperature: ${c.temperature}`,
-      `effort: ${c.effort || '(default)'}`,
-      `maxTurns: ${c.maxTurns ?? 25}`,
-      `maxBudgetUsd: ${c.maxBudgetUsd ?? '(none)'}`,
-      `theme: ${c.theme}`,
-      `session: ${ctx.agent.sessionName}`,
-      `projectRoot: ${c.projectRoot}`,
-      `autoApproveEdits: ${c.autoApproveEdits}`,
-      `autoApproveShell: ${c.autoApproveShell}`,
-      `verbose: ${c.verbose ?? false}`,
-      `allowedTools: ${c.allowedTools?.join(', ') || '(all)'}`,
-      `disallowedTools: ${c.disallowedTools?.join(', ') || '(none)'}`,
+      '[bold]Configuration[/bold]\n',
+      `• [bold]model:[/bold] ${c.model}`,
+      `• [bold]temperature:[/bold] ${c.temperature}`,
+      `• [bold]effort:[/bold] ${c.effort || '(default)'}`,
+      `• [bold]maxTurns:[/bold] ${c.maxTurns ?? 25}`,
+      `• [bold]maxBudgetUsd:[/bold] ${c.maxBudgetUsd ?? '(none)'}`,
+      `• [bold]theme:[/bold] ${c.theme}`,
+      `• [bold]session:[/bold] ${ctx.agent.sessionName}`,
+      `• [bold]projectRoot:[/bold] ${c.projectRoot}`,
+      `• [bold]autoApproveEdits:[/bold] ${c.autoApproveEdits}`,
+      `• [bold]autoApproveShell:[/bold] ${c.autoApproveShell}`,
+      `• [bold]verbose:[/bold] ${c.verbose ?? false}`,
+      `• [bold]allowedTools:[/bold] ${c.allowedTools?.join(', ') || '(all)'}`,
+      `• [bold]disallowedTools:[/bold] ${c.disallowedTools?.join(', ') || '(none)'}`,
     ].join('\n');
   }
 }

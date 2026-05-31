@@ -7,7 +7,7 @@ export function withToolCancellation<T>(signal: AbortSignal, action: () => T): T
 }
 
 export function currentToolSignal(): AbortSignal | undefined {
-  return toolSignal.getStore();
+  return toolSignal.getStore() ?? currentController?.signal;
 }
 
 let currentController: AbortController | null = null;
@@ -27,5 +27,5 @@ export function clearRunSignal(): void {
 }
 
 export function isRunAborted(signal?: AbortSignal): boolean {
-  return signal?.aborted === true;
+  return signal?.aborted === true || currentController?.signal.aborted === true;
 }

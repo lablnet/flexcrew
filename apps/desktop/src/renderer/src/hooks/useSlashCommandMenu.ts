@@ -49,7 +49,7 @@ export function useSlashCommandMenu({ text, setText, commands, focus, baseKeyDow
         setSelectedIndex((i) => (i - 1 + filteredCommands.length) % filteredCommands.length);
         return;
       }
-      if (e.key === 'Tab') {
+      if (e.key === 'Tab' || (e.key === 'Enter' && !e.shiftKey)) {
         e.preventDefault();
         const cmd = filteredCommands[selectedIndex] ?? filteredCommands[0];
         if (cmd) applyCommand(cmd);

@@ -16,15 +16,15 @@ export class StatusCommand extends Command {
     const [used, total, pct] = ctx.agent.usage;
 
     return [
-      '[bold]FlexCrew Status[/bold]',
-      `Version: 0.1.0`,
-      `Model: ${ctx.agent.modelName}`,
-      `Provider: ${auth.provider}`,
-      `Session: ${ctx.agent.sessionName}`,
-      `Auth: ${keyStatus}`,
-      `Context: ${used.toLocaleString()} / ${total.toLocaleString()} (${pct.toFixed(1)}%)`,
-      `Budget: ${ctx.agent.budget.summary()}${ctx.agent.config.maxBudgetUsd ? ` / $${ctx.agent.config.maxBudgetUsd} limit` : ''}`,
-      `Project: ${ctx.agent.config.projectRoot}`,
+      '[bold]FlexCrew Status[/bold]\n',
+      `• [bold]Version:[/bold] 0.1.0`,
+      `• [bold]Model:[/bold] ${ctx.agent.modelName}`,
+      `• [bold]Provider:[/bold] ${auth.provider}`,
+      `• [bold]Session:[/bold] ${ctx.agent.sessionName}`,
+      `• [bold]Auth:[/bold] ${keyStatus}`,
+      `• [bold]Context:[/bold] ${used.toLocaleString()} / ${total.toLocaleString()} (${pct.toFixed(1)}%)`,
+      `• [bold]Budget:[/bold] ${ctx.agent.budget.summary()}${ctx.agent.config.maxBudgetUsd ? ` / $${ctx.agent.config.maxBudgetUsd} limit` : ''}`,
+      `• [bold]Project:[/bold] ${ctx.agent.config.projectRoot}`,
     ].join('\n');
   }
 }

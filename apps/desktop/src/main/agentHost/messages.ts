@@ -1,11 +1,13 @@
 import type { AgentInstance } from '@flexcrew/core/types/agent_instance.js';
 import { isLocalAgent, stageAttachment } from '@flexcrew/core';
 import type { MessageAttachment } from '@flexcrew/core/types/attachment.js';
-import { normalizeToolName,normalizeToolResult,toolInputLabel,toolActionLabel,shouldShowFileDiff,shouldShowToolOutput } from '@flexcrew/core/utils/toolResult.js';
+import { normalizeToolName,normalizeToolResult,toolActivityLabel,shouldShowFileDiff,shouldShowToolOutput } from '@flexcrew/core/utils/toolResult.js';
 import { parseMessageContent } from '@flexcrew/client/utils/messageContent.js';
 import { parseFileChange } from '@flexcrew/client/utils/formatFileChange.js';
 import type { ChatMessage } from '../../shared/types.js';
 import { transientPngAttachment } from '../transientAttachment.js';
+
+export { toolActivityLabel };
 
 export function formatAssistantContent(content: unknown): string {
   const { thoughts, text } = parseMessageContent(content);
@@ -39,12 +41,6 @@ function toolCallArgsForResult(
     }
   }
   return {};
-}
-
-export function toolActivityLabel(toolName: string, input: unknown): string {
-  const target = toolInputLabel(input);
-  const action = toolActionLabel(toolName);
-  return target ? `${action} · ${target}` : action;
 }
 
 const LOCAL_TOOL_ACTIVITY = 'flexcrew_local_tool_activity';
@@ -162,6 +158,9 @@ export function messagesFromAgent(agent: AgentInstance, sessionRoot: string): Ch
   for (let msgIndex = 0; msgIndex < rawMessages.length; msgIndex++) {
     const m = rawMessages[msgIndex];
     const type = m.getType();
+    const timestamp =
+      (m as { additional_kwargs?: { timestamp?: string } }).additional_kwargs?.timestamp ||
+      new Date().toISOString();
     if (type === 'human') {
       const attachments = (m as { additional_kwargs?: { attachments?: MessageAttachment[] } })
         .additional_kwargs?.attachments;
@@ -170,7 +169,7 @@ export function messagesFromAgent(agent: AgentInstance, sessionRoot: string): Ch
         role: 'user',
         content: String(m.content).trim(),
         kind: 'text',
-        timestamp: new Date().toISOString(),
+        timestamp,
         attachments,
       });
       const activity = m.additional_kwargs?.[LOCAL_TOOL_ACTIVITY];
@@ -191,9 +190,9 @@ export function messagesFromAgent(agent: AgentInstance, sessionRoot: string): Ch
           role: 'activity',
           content: label,
           kind: 'text',
-          timestamp: new Date().toISOString(),
+          timestamp,
         });
-        out.push({ ...result, id: `hist-${index++}`, timestamp: new Date().toISOString() });
+        out.push({ ...result, id: `hist-${index++}`, timestamp });
       }
     } else if (type === 'ai') {
       const text = formatAssistantContent(m.content).trim();
@@ -201,6 +200,10 @@ export function messagesFromAgent(agent: AgentInstance, sessionRoot: string): Ch
       const attachments = model && isLocalAgent(model.split(':', 1)[0]) && Array.isArray(m.additional_kwargs?.attachments)
         ? m.additional_kwargs.attachments as MessageAttachment[]
         : undefined;
+      const meta = typeof m.additional_kwargs?.flexcrew_output_meta === 'string'
+        ? m.additional_kwargs.flexcrew_output_meta
+        : undefined;
+      const kind = m.additional_kwargs?.flexcrew_kind === 'output' ? 'output' : 'markdown';
       if (text || attachments?.length) {
         out.push({
           attachments,
@@ -208,8 +211,20 @@ export function messagesFromAgent(agent: AgentInstance, sessionRoot: string): Ch
           role: 'assistant',
           content: text,
           model,
+          kind,
+          meta,
+          timestamp,
+        });
+      }
+    } else if (type === 'system') {
+      const content = String(m.content).trim();
+      if (content) {
+        out.push({
+          id: `hist-${index++}`,
+          role: 'system',
+          content,
           kind: 'markdown',
-          timestamp: new Date().toISOString(),
+          timestamp,
         });
       }
     }

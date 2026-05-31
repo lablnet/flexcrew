@@ -13,10 +13,6 @@ export class SummaryCommand extends Command {
     ctx.ui.setProcessing(true, 'Generating project summary...');
     try {
       await ctx.agent.invoke(prompt);
-      const assistant = ctx.agent.getLastAiContent();
-      if (assistant) {
-        ctx.ui.appendHistory(`\n[green]=== Project Summary ===[/green]\n${assistant}\n`);
-      }
     } catch (e: any) {
       ctx.ui.appendHistory(`[red]Summary generation failed:[/red] ${e.message || e}`);
     } finally {

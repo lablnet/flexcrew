@@ -16,6 +16,7 @@ import {
   ingestAttachmentsForAgent,
   isCoworkFolderGranted,
   grantCoworkFolderAccess,
+  HumanMessage,
 } from '@flexcrew/core';
 import { localAgentToolEndpoint } from '../localAgents/runner.js';
 import { loadDesignDocument } from './state.js';
@@ -240,6 +241,18 @@ export function createDesktopTurns({ session, emit, pushState, hasWorkspaceFolde
     const startTime = Date.now();
 
     if (!side && trimmed.startsWith('/')) {
+      const userTimestamp = new Date().toISOString();
+      session.boot.agent.context.state.messages.push(
+        new HumanMessage({
+          content: trimmed,
+          additional_kwargs: {
+            attachments: savedAttachments.length > 0 ? savedAttachments : undefined,
+            timestamp: userTimestamp,
+          },
+        })
+      );
+
+      const signal = createRunSignal();
       try {
         const ctx = buildCommandContext(
           session.boot,
@@ -253,9 +266,14 @@ export function createDesktopTurns({ session, emit, pushState, hasWorkspaceFolde
         emit('agent:turn-complete', { duration });
       } catch (e: unknown) {
         const message = e instanceof Error ? e.message : String(e);
-        emit('agent:error', { message });
+        if (!isRunAborted(signal) && message !== 'Interrupted') {
+          emit('agent:error', { message });
+        } else {
+          emit('agent:interrupted', {});
+        }
       } finally {
         session.boot.agent.saveHistory();
+        clearRunSignal();
         processing = false;
         emit('agent:processing', { processing: false });
         pushState();
@@ -421,6 +439,8 @@ export function createDesktopTurns({ session, emit, pushState, hasWorkspaceFolde
     if (session.config?.sessionName) dataHubBrowser.pause(session.config.sessionName,'interrupted');
     abortRun();
     cancelPendingInteractions();
+    session.boot?.agent.saveHistory();
+    pushState();
     if (localToolTurn || sideTurnActive) return;
     processing = false;
     emit('agent:processing', { processing: false });

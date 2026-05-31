@@ -1,6 +1,7 @@
 import { Command } from './base.js';
 import { CommandContext } from '../types/commands.js';
 import { getPlanningPrompt } from '../prompts/index.js';
+import { extractTextContent } from '../utils/messageContent.js';
 
 export class PlanCommand extends Command {
   name = 'plan';
@@ -18,7 +19,7 @@ export class PlanCommand extends Command {
     try {
       const prompt = getPlanningPrompt(task);
       const response = await ctx.agent.llm.invoke([{ role: 'user', content: prompt }]);
-      const planText = typeof response.content === 'string' ? response.content : JSON.stringify(response.content);
+      const planText = extractTextContent(response.content);
 
       ctx.ui.setProcessing(false);
 
@@ -53,7 +54,7 @@ export class PlanCommand extends Command {
               { role: 'user', content: `Adjust the plan according to this feedback: "${comment}". Output only the updated plan.` }
             ]).then((updatedRes: any) => {
               ctx.ui.setProcessing(false);
-              const updatedPlan = String(updatedRes.content);
+              const updatedPlan = extractTextContent(updatedRes.content);
               setupPlanMode(updatedPlan);
             }).catch((e: any) => {
               ctx.ui.setProcessing(false);

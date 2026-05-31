@@ -13,6 +13,9 @@ export function shouldAutoApprove(
   config: AgentConfig,
   session: ApprovalSessionState
 ): boolean {
+  if (config.isSubagent) {
+    return true;
+  }
   if (type === 'shell') {
     return Boolean(config.autoApproveShell || session.autoApproveShell);
   }

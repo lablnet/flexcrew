@@ -82,9 +82,11 @@ export function wrapAgentTool(agent: AgentRuntime, originalTool: ReturnType<type
       agent.agentMode === 'build' ||
       agent.agentMode === 'cowork' ||
       toolName === 'datahub_browser';
-    const invoke = () => agent.conversationBranch
-      ? withParentAgentContext({ agent, role: agent.role, agentMode: agent.agentMode }, () => originalTool.invoke(args, config))
-      : originalTool.invoke(args, config);
+    const invoke = () =>
+      withParentAgentContext(
+        { agent, role: agent.role, agentMode: agent.agentMode },
+        () => originalTool.invoke(args, config)
+      );
     const res = await (isBrowserEligible
       ? withDataHubBrowserContext(agent.conversationBranch?.parentSessionName ?? agent.sessionName, config?.signal, invoke)
       : agent.agentMode === 'finance' || agent.role === 'finance'

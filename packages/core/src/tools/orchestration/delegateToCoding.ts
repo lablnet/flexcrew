@@ -9,7 +9,9 @@ import {
   registerSubagent,
   markSubagentDone,
   markSubagentError,
+  updateSubagentTool,
 } from '../../services/agent/subagentRegistry.js';
+import { toolActivityLabel } from '../../utils/toolResult.js';
 import { DELEGATE_TO_CODING_TOOL_DESCRIPTION } from '../../prompts/tools/orchestration/delegateToCoding.js';
 
 const schema = z.object({
@@ -40,6 +42,15 @@ export class DelegateToCodingTool extends CoreTool<typeof schema> {
         const content = this.workspace.readFile(f);
         if (!content.startsWith('[ERROR]')) sub.attachFileContent(f, content);
       }
+      sub.onToolStart = (name: unknown, input: unknown) => {
+        const action = toolActivityLabel(String(name), input);
+        updateSubagentTool(subId, action);
+      };
+
+      sub.onToolEnd = () => {
+        updateSubagentTool(subId, undefined);
+      };
+
       await sub.invoke(task, undefined, 20);
       const output = sub.getLastAiContent();
       markSubagentDone(subId);

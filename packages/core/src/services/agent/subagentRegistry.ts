@@ -13,6 +13,24 @@ function entries() {
   return getParentAgentContext()?.agent.conversationBranch?.subagents ?? mainEntries;
 }
 
+type SubagentChangeListener = () => void;
+const listeners = new Set<SubagentChangeListener>();
+
+export function subscribeSubagentChanges(listener: SubagentChangeListener): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+function notifySubagentChange(): void {
+  for (const listener of listeners) {
+    try {
+      listener();
+    } catch {
+      // ignore listener error
+    }
+  }
+}
+
 /**
  * Register a new subagent as running.
  *
@@ -30,6 +48,7 @@ export function registerSubagent(id: string, role: AgentRole, task: string): voi
     phase: 'running',
     startedAt: new Date().toISOString(),
   });
+  notifySubagentChange();
 }
 
 /**
@@ -43,6 +62,7 @@ export function markSubagentDone(id: string): void {
   const e = entries().get(id);
   if (e) {
     entries().set(id, { ...e, phase: 'done', finishedAt: new Date().toISOString(), currentTool: undefined });
+    notifySubagentChange();
   }
 }
 
@@ -62,6 +82,7 @@ export function updateSubagentTool(id: string, toolDescription?: string): void {
       if (recentTools.length > 8) recentTools = recentTools.slice(-8);
     }
     entries().set(id, { ...e, currentTool: toolDescription, toolCount, recentTools });
+    notifySubagentChange();
   }
 }
 
@@ -76,6 +97,7 @@ export function markSubagentError(id: string): void {
   const e = entries().get(id);
   if (e) {
     entries().set(id, { ...e, phase: 'error', finishedAt: new Date().toISOString() });
+    notifySubagentChange();
   }
 }
 
@@ -112,6 +134,7 @@ export function clearFinishedSubagents(): void {
   for (const [id, e] of current) {
     if (e.phase === 'done' || e.phase === 'error') current.delete(id);
   }
+  notifySubagentChange();
 }
 
 /**
@@ -122,6 +145,7 @@ export function clearFinishedSubagents(): void {
  */
 export function clearAllSubagents(): void {
   entries().clear();
+  notifySubagentChange();
 }
 
 /**

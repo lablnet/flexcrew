@@ -11,7 +11,9 @@ import {
   registerSubagent,
   markSubagentDone,
   markSubagentError,
+  updateSubagentTool,
 } from '../../services/agent/subagentRegistry.js';
+import { toolActivityLabel } from '../../utils/toolResult.js';
 import { SPAWN_SUBAGENT_TOOL_DESCRIPTION } from '../../prompts/tools/orchestration/spawnSubagent.js';
 
 const spawnSubagentSchema = z.object({
@@ -70,6 +72,16 @@ export class SpawnSubagentTool extends CoreTool<typeof spawnSubagentSchema> {
       }
 
       const maxCalls = ROLE_POLICIES[resolvedRole].maxToolCalls ?? 15;
+
+      subagent.onToolStart = (name: unknown, input: unknown) => {
+        const action = toolActivityLabel(String(name), input);
+        updateSubagentTool(subId, action);
+      };
+
+      subagent.onToolEnd = () => {
+        updateSubagentTool(subId, undefined);
+      };
+
       await subagent.invoke(task, undefined, maxCalls);
       const output = subagent.getLastAiContent();
       markSubagentDone(subId);

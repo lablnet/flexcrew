@@ -23,4 +23,5 @@ export interface SubagentEntry {
   finishedAt?: string;
   currentTool?: string;
   toolCount?: number;
+  recentTools?: string[];
 }

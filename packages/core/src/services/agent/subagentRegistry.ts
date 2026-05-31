@@ -56,7 +56,12 @@ export function updateSubagentTool(id: string, toolDescription?: string): void {
   const e = entries().get(id);
   if (e) {
     const toolCount = (e.toolCount ?? 0) + (toolDescription ? 1 : 0);
-    entries().set(id, { ...e, currentTool: toolDescription, toolCount });
+    let recentTools = e.recentTools ? [...e.recentTools] : [];
+    if (toolDescription && !recentTools.includes(toolDescription)) {
+      recentTools.push(toolDescription);
+      if (recentTools.length > 8) recentTools = recentTools.slice(-8);
+    }
+    entries().set(id, { ...e, currentTool: toolDescription, toolCount, recentTools });
   }
 }
 

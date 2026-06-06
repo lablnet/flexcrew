@@ -15,7 +15,7 @@ import {
 import { Workspace } from '../workspace/Workspace.js';
 import { StructuredTool } from '@langchain/core/tools';
 import { loadSkillPromptFromList, loadSkillsFromDir } from '../services/skillLoader.js';
-import { getPluginsDir } from '../paths/flexcrewPaths.js';
+import { getPluginsDir, getGlobalPluginsDir } from '../paths/flexcrewPaths.js';
 import { readJsonFile } from '../services/workspace/jsonFileStore.js';
 
 const MANIFEST_DIRS = ['.flexcrew-plugin', '.agentbuild-plugin', '.claude-plugin'];
@@ -114,19 +114,34 @@ export class PluginManager {
   private discoverPluginRoots(): string[] {
     const roots = new Set<string>();
 
-    const projectPluginsDir = getPluginsDir(this.projectRoot);
-    if (fs.existsSync(projectPluginsDir)) {
-      for (const entry of fs.readdirSync(projectPluginsDir, { withFileTypes: true })) {
+    const scanDirectory = (dir: string) => {
+      if (!fs.existsSync(dir)) return;
+      for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
         if (entry.name.startsWith('.')) continue;
-        const full = path.join(projectPluginsDir, entry.name);
+        const full = path.join(dir, entry.name);
         if (entry.isDirectory()) {
           roots.add(full);
         } else if (entry.isFile() && entry.name.endsWith('.js')) {
           roots.add(full);
         }
       }
+    };
+
+    // 1. Global plugins: ~/.flexcrew/plugins/
+    try {
+      scanDirectory(getGlobalPluginsDir());
+    } catch {
+      // ignore permissions or non-existent global dir
     }
 
+    // 2. Project-local plugins: <project>/.flexcrew/plugins/
+    try {
+      scanDirectory(getPluginsDir(this.projectRoot));
+    } catch {
+      // ignore errors
+    }
+
+    // 3. Extra configured directories
     for (const dir of this.extraDirs) {
       const resolved = path.resolve(dir);
       if (!fs.existsSync(resolved)) continue;

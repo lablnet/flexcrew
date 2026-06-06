@@ -1,4 +1,5 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import * as process from 'node:process';
 import { PluginManager } from '../../../src/plugins/PluginManager.js';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -6,6 +7,21 @@ import * as os from 'os';
 import { getPluginsDir } from '../../../src/paths/flexcrewPaths.js';
 
 describe('PluginManager', () => {
+  let prevHome: string | undefined;
+
+  beforeEach(() => {
+    prevHome = process.env.FLEXCREW_HOME;
+    process.env.FLEXCREW_HOME = fs.mkdtempSync(path.join(os.tmpdir(), 'flexcrew-home-'));
+  });
+
+  afterEach(() => {
+    if (prevHome !== undefined) {
+      process.env.FLEXCREW_HOME = prevHome;
+    } else {
+      delete process.env.FLEXCREW_HOME;
+    }
+  });
+
   it('loads manifest + skills without compiled JS (Claude-style)', async () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'flexcrew-plugin-'));
     const pluginDir = path.join(root, 'greeting');
@@ -65,5 +81,41 @@ describe('PluginManager', () => {
     expect(manager.getCommands()).toHaveLength(1);
     expect(manager.getTools()).toHaveLength(1);
     expect(manager.getTools()[0].name).toBe('demo_tool');
+  });
+
+  it('loads global plugins from ~/.flexcrew/plugins', async () => {
+    const fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'flexcrew-home-'));
+    process.env.FLEXCREW_HOME = fakeHome;
+
+    try {
+      const globalPluginsDir = path.join(fakeHome, 'plugins');
+      const pluginDir = path.join(globalPluginsDir, 'global-demo');
+      fs.mkdirSync(pluginDir, { recursive: true });
+
+      fs.writeFileSync(
+        path.join(pluginDir, 'index.js'),
+        `export default {
+          name: 'global-demo',
+          description: 'global plugin',
+          commands: [{
+            name: 'global-cmd',
+            aliases: [],
+            help: 'global test',
+            async execute() { return 'from global'; }
+          }],
+          tools: []
+        };`,
+        { encoding: 'utf-8' }
+      );
+
+      const root = fs.mkdtempSync(path.join(os.tmpdir(), 'flexcrew-proj-'));
+      const manager = new PluginManager(root);
+      await manager.loadAll();
+
+      const globalCmd = manager.getCommands().find(c => c.name === 'global-cmd');
+      expect(globalCmd).toBeDefined();
+    } finally {
+      delete process.env.FLEXCREW_HOME;
+    }
   });
 });

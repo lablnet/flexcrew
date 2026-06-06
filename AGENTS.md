@@ -18,6 +18,60 @@ This is the canonical project memory and instruction file. Keep project context 
 - When editing files, prefer precise search-and-replace (`editFile`) or unified patch previews (`proposeEdit`).
 - End deep imports or relative local imports with `.js` suffix to satisfy ESM NodeNext requirements.
 
+### Core Software Engineering & Code Quality Principles
+All code written, reviewed, or modified by agents must strictly adhere to each of the following 50 principles:
+
+1. **SOLID Principles**: Adhere to all foundational object-oriented design principles collectively to ensure clean, maintainable, and adaptable architectures.
+2. **DRY (Don't Repeat Yourself)**: Eliminate duplicate logic and ensure every piece of business knowledge has a single, unambiguous representation across the codebase.
+3. **KISS (Keep It Simple, Stupid)**: Favor simple, clear, and straightforward designs over clever or unnecessarily complex abstractions.
+4. **YAGNI (You Aren't Gonna Need It)**: Implement only what is currently required by specifications; avoid building speculative or unused features.
+5. **Separation of Concerns (SoC)**: Isolate distinct features, responsibilities, and application layers into cleanly decoupled modules and boundaries.
+6. **Single Responsibility Principle (SRP)**: Each class, module, or function must have one, and only one, reason to change.
+7. **Open/Closed Principle (OCP)**: Software entities should be open for extension but closed for modification.
+8. **Liskov Substitution Principle (LSP)**: Subtypes must be completely substitutable for their base types without altering program correctness.
+9. **Interface Segregation Principle (ISP)**: Favor small, fine-grained, client-specific interfaces over bloated, general-purpose ones.
+10. **Dependency Inversion Principle (DIP)**: High-level modules must depend on abstractions/interfaces rather than concrete implementations.
+11. **Dependency Injection (DI)**: Explicitly inject external dependencies and collaborators rather than instantiating them internally or relying on ambient globals.
+12. **Don't Repeat Abstraction (DRA)**: Avoid redundant abstraction layers that mirror existing interfaces without providing new domain or operational value.
+13. **Composition Over Inheritance**: Assemble complex behaviors through object composition rather than deep, rigid class inheritance hierarchies.
+14. **Encapsulation**: Hide internal implementation details and state representations behind clear, cohesive public boundaries.
+15. **Abstraction**: Expose only essential domain concepts and hide underlying infrastructural and algorithmic complexity.
+16. **High Cohesion**: Keep related behaviors and responsibilities tightly focused together within the same module or class.
+17. **Low Coupling**: Minimize inter-module dependencies to allow modules to be tested, modified, and replaced independently.
+18. **Principle of Least Knowledge (Law of Demeter)**: Modules should only communicate with immediate collaborators and avoid traversal anti-patterns (`a.b.c()`).
+19. **Principle of Least Astonishment (POLA)**: Interfaces, naming, and behaviors must be predictable, intuitive, and never surprise callers.
+20. **Convention Over Configuration**: Adopt established repository and framework conventions to eliminate unnecessary configuration and boilerplate.
+21. **Fail Fast Principle**: Detect and report failures immediately at the source; fail predictably when unexpected conditions arise without masking errors.
+22. **Defensive Programming**: Validate inputs, sanitize boundaries, assert preconditions, and handle edge cases gracefully to safeguard execution.
+23. **Clean Code Principles**: Write clear, expressive code with self-documenting naming, disciplined formatting, small functions, and clear developer intent.
+24. **Clean Architecture**: Organize code into concentric layers with a strict inward dependency rule protecting core business policies from external tools.
+25. **Hexagonal Architecture (Ports and Adapters)**: Decouple application core logic from transport mechanisms, external services, databases, and UI via explicit ports and adapters.
+26. **Domain-Driven Design (DDD)**: Model software around core domain entities, value objects, aggregates, repositories, and ubiquitous domain language.
+27. **Test-Driven Development (TDD)**: Design components for verifiable behavior, writing focused tests that validate expectations and guard against regression.
+28. **Design by Contract (DbC)**: Explicitly define, document, and enforce preconditions, postconditions, and invariant guarantees for methods and classes.
+29. **Command Query Separation (CQS)**: Methods that change state must not return data, and methods that return data must produce no side effects.
+30. **Command Query Responsibility Segregation (CQRS)**: Separate read and write data models and operations when distinct domain requirements demand optimized paths.
+31. **Immutability**: Favor immutable data structures and state transitions to prevent accidental mutation, simplify reasoning, and avoid concurrency bugs.
+32. **Idempotency**: Ensure state-altering operations can be safely invoked multiple times with identical parameters without unintended side effects.
+33. **Stateless Design**: Prefer stateless services and functional transformations where feasible to simplify testing, horizontal scaling, and concurrency.
+34. **Modularity**: Partition system capabilities into discrete, cohesive, and loosely coupled modules with well-defined APIs.
+35. **Reusability**: Construct utility logic, algorithms, and UI components so they can be reused across multiple contexts without modification.
+36. **Extensibility**: Design architectures with plugin points, strategy patterns, and lifecycle hooks so new capabilities can be introduced with zero regression risk.
+37. **Scalability**: Design modules and data flows to handle growing data volume, throughput, and operational demands efficiently without architectural bottlenecks.
+38. **Maintainability**: Ensure code is easily readable, cleanly structured, modular, and thoroughly documented for long-term evolvability.
+39. **Readability**: Prioritize code clarity over brevity or cleverness; code is read far more often than it is written.
+40. **Testability**: Structure classes, functions, and modules with clear dependencies and observable outputs to facilitate effortless unit and integration testing.
+41. **Robustness**: Build system components that cope gracefully with unexpected errors, invalid inputs, and varying operational environments.
+42. **Fault Tolerance**: Isolate failures in subsystem boundaries so partial failures do not cascade into system-wide crashes.
+43. **Graceful Degradation**: When a component or downstream dependency fails, maintain core operations with reduced capability rather than abruptly halting.
+44. **Secure by Design**: Integrate security into every architectural decision from the ground up, rather than retrofitting it as an afterthought.
+45. **Principle of Least Privilege (PoLP)**: Grant modules, tools, services, and users only the minimal access scopes and permissions necessary to execute their role.
+46. **Defense in Depth**: Employ multiple independent layers of security and validation so the failure of one check does not compromise the system.
+47. **Don't Trust User Input**: Never trust external or untrusted data; rigorously sanitize, validate, and constrain all user and foreign inputs at system entry points.
+48. **Explicit Over Implicit**: Make dependencies, contracts, parameters, data transformations, and configuration choices transparent and explicit.
+49. **Avoid Premature Optimization**: Prioritize correctness, clarity, and robust design first; optimize performance only when guided by profiling and actual metrics.
+50. **Boy Scout Rule**: Always leave the codebase, files, and functions cleaner, safer, and better documented than you found them.
+
 ## Architecture notes
 
 ```

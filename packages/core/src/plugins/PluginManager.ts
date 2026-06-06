@@ -15,6 +15,7 @@ import {
 import { Workspace } from '../workspace/Workspace.js';
 import { StructuredTool } from '@langchain/core/tools';
 import { loadSkillPromptFromList, loadSkillsFromDir } from '../services/skillLoader.js';
+import type { SkillMeta } from '../types/skill.js';
 import { getPluginsDir, getGlobalPluginsDir } from '../paths/flexcrewPaths.js';
 import { readJsonFile } from '../services/workspace/jsonFileStore.js';
 
@@ -82,6 +83,13 @@ export class PluginManager {
 
   getTools(): StructuredTool[] {
     return this.plugins.flatMap(p => p.tools);
+  }
+
+  /** Plugin skill metadata for the on-demand skill catalog. */
+  getSkills(): SkillMeta[] {
+    return this.plugins.flatMap(p =>
+      p.skills.map(s => ({ name: s.name, path: s.path, description: s.description }))
+    );
   }
 
   getSkillPrompt(): string {

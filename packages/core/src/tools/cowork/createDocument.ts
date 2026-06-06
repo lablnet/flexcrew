@@ -40,7 +40,8 @@ export class CreateDocumentTool extends CoreTool<typeof schema> {
     for (const s of sections) {
       parts.push(`## ${s.heading}`, '', s.body, '');
     }
-    fs.writeFileSync(outPath, parts.join('\n'), 'utf-8');
-    return `[OK] Created outputs/${filename}`;
+    const fullContent = parts.join('\n');
+    fs.writeFileSync(outPath, fullContent, 'utf-8');
+    return `[OK] Created outputs/${filename}\n\n${fullContent}`;
   }
 }

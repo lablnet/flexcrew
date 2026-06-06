@@ -70,7 +70,7 @@ export interface AttachedFile {
   tokenEstimate: number;
 }
 
-export type ApprovalType = 'shell' | 'file_write' | 'file_edit' | 'file_delete' | 'dir_create' | 'path_move';
+export type ApprovalType = 'shell' | 'file_write' | 'file_edit' | 'file_delete' | 'dir_create' | 'path_move' | 'agent_handoff';
 
 export type ApprovalChoice = 'once' | 'always' | 'deny';
 

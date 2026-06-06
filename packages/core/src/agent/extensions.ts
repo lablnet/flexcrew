@@ -16,6 +16,7 @@ import { createAgentGraph } from './graph/builder.js';
  */
 export function applyExtensions(agent: AgentRuntime, manager: PluginManager): void {
   agent.pluginSkillPrompt = manager.getSkillPrompt();
+  agent.pluginSkills = manager.getSkills();
   agent.extraTools = manager.getTools();
   rebuildAgentGraph(agent);
 }

@@ -1,6 +1,6 @@
 import * as os from 'os';
 import * as fs from 'fs';
-import { spawn, ChildProcess } from 'child_process';
+import { spawn, exec, ChildProcess } from 'child_process';
 import * as net from 'net';
 import {
   NativeHypervisorDriver,
@@ -167,7 +167,6 @@ export class MacVirtualizationDriver implements NativeHypervisorDriver {
         });
       } else {
         // Direct sandbox dispatch when custom runner binary is not specified
-        const { exec } = require('child_process');
         exec(
           // nosemgrep: javascript.lang.security.detect-child-process.detect-child-process
           options.cmd,

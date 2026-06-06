@@ -3,9 +3,7 @@
  */
 import { Command } from './base.js';
 import { CommandContext } from '../types/commands.js';
-import { applyRolePolicy, inferRoleFromMode } from '../agent/roles.js';
-import { buildSystemPrompt } from '../agent/prompt/builder.js';
-import { createAgentGraph } from '../agent/graph/builder.js';
+import { switchAgentMode } from '../agent/modeSwitch.js';
 import type { AgentMode } from '../types/agent.js';
 
 /**
@@ -31,20 +29,7 @@ export class ModeCommand extends Command {
     }
 
     const mode = raw as AgentMode;
-    const role = inferRoleFromMode(mode);
-    const merged = applyRolePolicy(role, {
-      ...ctx.agent.config,
-      agentMode: mode,
-      role,
-    });
-
-    Object.assign(ctx.agent.config, merged);
-    ctx.agent.role = role;
-    ctx.agent.agentMode = mode;
-
-    const systemPrompt = buildSystemPrompt(ctx.agent);
-    ctx.agent.context.setSystemPrompt(systemPrompt);
-    ctx.agent.setGraph(createAgentGraph(ctx.agent, systemPrompt));
+    const role = switchAgentMode(ctx.agent, mode);
 
     return `[green]Switched to ${mode} mode (${role}). Tools and prompt updated.[/green]`;
   }

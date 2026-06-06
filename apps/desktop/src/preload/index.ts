@@ -303,6 +303,10 @@ const agentApi = {
     fullPath: string
   ): Promise<string> =>
     ipcRenderer.invoke('agent:open-path-external', fullPath),
+  showItemInFolder: (
+    fullPath: string
+  ): Promise<void> =>
+    ipcRenderer.invoke('agent:show-item-in-folder', fullPath),
   pickCodeFolder: (): Promise<DesktopAgentState | null> =>
     ipcRenderer.invoke('dialog:pick-code-folder'),
   pickDesignFolder: (): Promise<DesktopAgentState | null> =>

@@ -276,6 +276,7 @@ export function MainContent(props: MainContentProps) {
           error={error}
           commands={commands}
           subagents={state.subagents}
+          deliverables={state.deliverables}
           viewingScheduleRun={state.viewingScheduleRun}
           onModeChange={setMode}
           onConnectFolders={connectFolders}

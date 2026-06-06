@@ -174,14 +174,14 @@ export class SkillRegistry {
  * @param disabled Skill names switched off by the user
  */
 export function createSkillRegistry(
-  projectRoot: string,
+  projectRoot?: string,
   pluginSkills: SkillMeta[] = [],
   disabled: Iterable<string> = [],
 ): SkillRegistry {
   return new SkillRegistry({
     builtinDir: defaultBuiltinSkillsDir(),
     userDir: path.join(getFlexCrewHome(), 'skills'),
-    projectDir: path.join(getProjectFlexCrewDir(projectRoot), 'skills'),
+    projectDir: projectRoot ? path.join(getProjectFlexCrewDir(projectRoot), 'skills') : undefined,
     pluginSkills,
     disabled,
   });

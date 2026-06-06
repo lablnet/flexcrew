@@ -180,7 +180,7 @@ export function listSlashCommands(): SlashCommandInfo[] {
 }
 
 export function listSkills(): SkillInfo[] {
-  const root = agentSession.config?.projectRoot;
+  const root = agentSession.config?.projectRoot ?? getDesktopAppRoot();
   const registry = createSkillRegistry(root);
   return registry.listAll().map((s) => ({
     name: s.name,

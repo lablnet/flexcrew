@@ -2,9 +2,7 @@ import { useEffect, useRef } from 'react';
 import type { AgentMode } from '@flexcrew/core/types/agent.js';
 import type { ContextUsage } from '@flexcrew/core/types/core.js';
 import type { SubagentEntry } from '../../../shared/types/agent.js';
-import type { ChatMessage } from '../../../shared/types.js';
-import type { MessageAttachment } from '../../../shared/types.js';
-import type { SlashCommandInfo } from '../../../shared/types.js';
+import type { ChatMessage, MessageAttachment, SkillInfo, SlashCommandInfo } from '../../../shared/types.js';
 import type { ActiveTab } from '../lib/navigation.js';
 import type { MainView } from '../../../shared/types/workspace.js';
 import type { DeliverableFile } from '../../../shared/types/chat.js';
@@ -41,6 +39,7 @@ interface AgentChatPageProps {
   status: string;
   error: string | null;
   commands: SlashCommandInfo[];
+  skills?: SkillInfo[];
   subagents: SubagentEntry[];
   deliverables?: DeliverableFile[];
   viewingScheduleRun?: ViewingScheduleRun | null;
@@ -75,6 +74,7 @@ export function AgentChatPage({
   status,
   error,
   commands,
+  skills,
   subagents,
   viewingScheduleRun,
   onModeChange,
@@ -161,6 +161,7 @@ export function AgentChatPage({
               coworkConnectedDirs={connectedDirs}
               processing={processing}
               commands={commands}
+              skills={skills}
               onSend={onSend}
               onInterrupt={onInterrupt}
               onPickWorkspace={onPickWorkspace}

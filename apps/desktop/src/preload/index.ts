@@ -11,6 +11,7 @@ import type {
   DesktopAgentState,
   MessageAttachment,
   ScheduleInput,
+  SkillInfo,
   SlashCommandInfo,
   StagedAttachmentInput,
 } from '../shared/types.js';
@@ -219,6 +220,7 @@ const agentApi = {
   },
   getState: (): Promise<DesktopAgentState | null> => ipcRenderer.invoke('agent:get-state'),
   listCommands: (): Promise<SlashCommandInfo[]> => ipcRenderer.invoke('agent:list-commands'),
+  listSkills: (): Promise<SkillInfo[]> => ipcRenderer.invoke('agent:list-skills'),
   setMode: (mode: import('@flexcrew/core/types/agent.js').AgentMode): Promise<DesktopAgentState> =>
     ipcRenderer.invoke('agent:set-mode', mode),
   listDatasets: (): Promise<import('@flexcrew/core/types/datahub.js').Dataset[]> =>

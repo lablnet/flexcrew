@@ -17,6 +17,8 @@ import {
   isCoworkFolderGranted,
   grantCoworkFolderAccess,
   HumanMessage,
+  createSkillRegistry,
+  withSkillPreamble,
 } from '@flexcrew/core';
 import { localAgentToolEndpoint } from '../localAgents/runner.js';
 import { loadDesignDocument } from './state.js';
@@ -55,6 +57,29 @@ interface TurnDependencies {
   pushState(): void;
   hasWorkspaceFolder(mode: AgentMode): boolean;
   isReloadingSettings(): boolean;
+}
+
+function resolveSkillPrompt(input: string, projectRoot?: string): string {
+  if (!input) return input;
+  const matches = [...input.matchAll(/@([a-zA-Z0-9_-]+)/g)];
+  if (matches.length === 0) return input;
+  try {
+    const reg = createSkillRegistry(projectRoot);
+    const available = new Set(reg.listAll().map((s) => s.name.toLowerCase()));
+    const requestedSkills: string[] = [];
+    for (const m of matches) {
+      const name = m[1].toLowerCase();
+      if (available.has(name) && !requestedSkills.includes(name)) {
+        requestedSkills.push(name);
+      }
+    }
+    if (requestedSkills.length > 0) {
+      return withSkillPreamble(input, requestedSkills);
+    }
+  } catch {
+    // If resolution fails, keep raw input
+  }
+  return input;
 }
 
 export function createDesktopTurns({ session, emit, pushState, hasWorkspaceFolder, isReloadingSettings }: TurnDependencies) {
@@ -357,7 +382,9 @@ export function createDesktopTurns({ session, emit, pushState, hasWorkspaceFolde
         }
       })];
 
-      const invoke = () => agent.invoke((side?.input ?? trimmed) || 'Please review the attached files.', attachedContext, undefined, {
+      const rawInput = (side?.input ?? trimmed) || 'Please review the attached files.';
+      const effectiveInput = resolveSkillPrompt(rawInput, session.config?.projectRoot);
+      const invoke = () => agent.invoke(effectiveInput, attachedContext, undefined, {
         callbacks,
         signal,
         invokeOptions: savedAttachments.length > 0 ? { attachments: savedAttachments } : undefined,

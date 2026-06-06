@@ -157,6 +157,7 @@ export function App() {
           status={agent.status}
           error={agent.error}
           commands={agent.commands}
+          skills={agent.skills}
           scheduleFormProps={schedule.formProps}
           selectedSchedule={schedule.selected}
           scheduleRuns={schedule.runs}

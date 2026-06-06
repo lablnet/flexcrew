@@ -46,6 +46,9 @@ export * from './services/agent/taskTodoRegistry.js';
 export * from './services/agent/subagentRegistry.js';
 export * from './services/agent/approval.js';
 export * from './services/agent/approvalChoice.js';
+export * from './services/agent/delegation.js';
+export * from './services/skills/SkillRegistry.js';
+export * from './services/skills/agentSkills.js';
 export * from './services/agent/qa.js';
 export * from './services/agent/interrupt.js';
 export {

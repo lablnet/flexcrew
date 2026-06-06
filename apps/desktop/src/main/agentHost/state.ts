@@ -14,8 +14,9 @@ import {
   getCodeWorkspaceFolder,
   getDesignWorkspaceFolder,
   DesignCanvasStore,
+  createSkillRegistry,
 } from '@flexcrew/core';
-import type { ChatMessage,DesktopAgentState,DeliverableFile } from '../../shared/types.js';
+import type { ChatMessage,DesktopAgentState,DeliverableFile,SkillInfo } from '../../shared/types.js';
 import { checkVmReadiness } from '../vm/vmService.js';
 import { listGlobalCoworkProjects,listGlobalSchedules } from '../desktopGlobalStore.js';
 import { messagesFromAgent } from './messages.js';
@@ -140,6 +141,19 @@ function mergeContextFiles(
   return out.slice(0, 50);
 }
 
+function listSkillsForState(workspaceDir: string): SkillInfo[] {
+  try {
+    const reg = createSkillRegistry(workspaceDir);
+    return reg.listAll().map((s) => ({
+      name: s.name,
+      description: s.description,
+      source: s.source,
+    }));
+  } catch {
+    return [];
+  }
+}
+
 export function buildAgentState(agent: AgentInstance, config: AgentConfig, sessionRoot: string, viewingScheduleRun: DesktopAgentState['viewingScheduleRun']): Omit<DesktopAgentState, 'processing'> {
   const messages = messagesFromAgent(agent, sessionRoot);
   const workspaceDir = config.projectRoot;
@@ -166,6 +180,7 @@ export function buildAgentState(agent: AgentInstance, config: AgentConfig, sessi
     workspaceFiles: workspaceFilesForMode(mode),
     contextFiles: mergeContextFiles(extractContextFiles(messages), workspaceContextFiles(mode)),
     todos: getSessionTodos(),
+    skills: listSkillsForState(workspaceDir),
     designDocument: mode === 'design' ? loadDesignDocument(config, sessionRoot) : null,
     viewingScheduleRun,
   };

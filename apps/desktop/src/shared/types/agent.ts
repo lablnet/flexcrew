@@ -8,6 +8,12 @@ import type { DesignDocument } from '@flexcrew/core/types/design.js';
 import type { ChatMessage, DeliverableFile } from './chat.js';
 import type { ContextFile, WorkspaceFile } from './workspace.js';
 
+export interface SkillInfo {
+  name: string;
+  description: string;
+  source?: string;
+}
+
 export interface DesktopAgentState {
   projectRoot: string;
   sessionName: string;
@@ -36,6 +42,8 @@ export interface DesktopAgentState {
   contextFiles: ContextFile[];
   /** Live task steps from plan_task / update_todos; empty when no plan exists. */
   todos: TaskTodo[];
+  /** Available skills for quick mention and loading via @mentions. */
+  skills?: SkillInfo[];
   /** Live design canvas for the active design session. */
   designDocument?: DesignDocument | null;
   /** When viewing a past schedule run in Cowork chat. */

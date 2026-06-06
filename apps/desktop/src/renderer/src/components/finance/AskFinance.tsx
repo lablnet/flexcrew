@@ -1,8 +1,10 @@
 import { useMemo, useRef, useState } from 'react';
 import { ArrowUp, ChartNoAxesCombined, ListChecks, MessageSquarePlus, Sparkles, Square, Wallet } from 'lucide-react';
-import type { ChatMessage } from '../../../../shared/types.js';
+import type { ChatMessage, SkillInfo } from '../../../../shared/types.js';
 import type { FinanceProposal } from '@flexcrew/core/types/finance.js';
 import { ChatView } from '../chat/ChatView.js';
+import { useSkillMentionMenu } from '../../hooks/useSkillMentionMenu.js';
+import { SkillMentionMenu } from '../chat/SkillMentionMenu.js';
 import { financeConversationMessages } from '../../lib/financePresentation.js';
 import { financeButton } from './styles.js';
 
@@ -20,6 +22,7 @@ export interface AskFinanceProps {
   processing: boolean;
   error: string | null;
   status: string;
+  skills?: SkillInfo[];
   onInterrupt: () => void;
   onApplyProposal?: (proposal: FinanceProposal) => void;
 }
@@ -60,6 +63,29 @@ export function AskFinance(props: FinanceConversationProps) {
     catch (failure) { setError((failure as Error).message); setQuestion(submitted); }
     finally { setPending(false); composer.current?.focus(); }
   };
+
+  const baseKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
+    if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+      event.preventDefault();
+      void ask(question);
+    }
+  };
+
+  const {
+    showSkillMenu,
+    skillQuery,
+    filteredSkills,
+    selectedIndex: skillSelectedIndex,
+    setSelectedIndex: setSkillSelectedIndex,
+    applySkill,
+    onKeyDown,
+  } = useSkillMentionMenu({
+    text: question,
+    setText: setQuestion,
+    skills: props.skills ?? [],
+    textareaRef: composer,
+    baseKeyDown,
+  });
 
   return (
     <section aria-label="Finance conversation" className="flex flex-1 flex-col min-h-0 min-w-0 bg-background">
@@ -108,8 +134,17 @@ export function AskFinance(props: FinanceConversationProps) {
       <div className="shrink-0 px-4 pb-4 pt-2 sm:px-6">
         <div className="mx-auto max-w-3xl">
           {(error || props.error) && <p role="alert" className="mb-3 rounded-lg border border-amber-400/20 bg-amber-400/5 p-3 text-xs text-amber-300">{error || props.error}</p>}
-          <form aria-label="Finance message composer" className="rounded-2xl border border-white/[0.08] bg-surface-elevated p-3.5 shadow-xl shadow-black/10 ring-1 ring-white/[0.03]" onSubmit={(event) => { event.preventDefault(); void ask(question); }}>
-            <label className="block"><span className="sr-only">Your question</span><textarea ref={composer} rows={2} maxLength={20000} value={question} disabled={!canAsk} onChange={(event) => setQuestion(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void ask(question); } }} placeholder={!props.workspaceName ? 'Import data to start your Finance conversation…' : props.dirty ? 'Save your workspace changes to continue…' : 'Ask about your cash, budgets, or next decision…'} className="w-full max-h-40 resize-y bg-transparent border-0 text-sm leading-relaxed text-white placeholder:text-zinc-500 focus:outline-none disabled:cursor-not-allowed" /></label>
+          <form aria-label="Finance message composer" className="relative rounded-2xl border border-white/[0.08] bg-surface-elevated p-3.5 shadow-xl shadow-black/10 ring-1 ring-white/[0.03]" onSubmit={(event) => { event.preventDefault(); void ask(question); }}>
+            {showSkillMenu && (
+              <SkillMentionMenu
+                skills={filteredSkills}
+                query={skillQuery}
+                selectedIndex={skillSelectedIndex}
+                onSelect={applySkill}
+                onHover={setSkillSelectedIndex}
+              />
+            )}
+            <label className="block"><span className="sr-only">Your question</span><textarea ref={composer} rows={2} maxLength={20000} value={question} disabled={!canAsk} onChange={(event) => setQuestion(event.target.value)} onKeyDown={onKeyDown} placeholder={!props.workspaceName ? 'Import data to start your Finance conversation…' : props.dirty ? 'Save your workspace changes to continue…' : 'Ask about your cash, budgets, or next decision… Type @ for skills'} className="w-full max-h-40 resize-y bg-transparent border-0 text-sm leading-relaxed text-white placeholder:text-zinc-500 focus:outline-none disabled:cursor-not-allowed" /></label>
             <div className="mt-3 flex items-center justify-between gap-3">
               <button type="button" onClick={props.onShowEvidence} className="text-[11px] text-zinc-400 hover:text-indigo-300">{props.dirty ? 'Unsaved workspace changes' : hasSavedWorkspace ? `Saved workspace · revision ${props.revision}` : 'Connect your financial data'}</button>
               {working ? <button type="button" aria-label="Stop Finance response" onClick={props.onInterrupt} className="rounded-lg bg-indigo-500/20 p-2 text-indigo-200 hover:bg-indigo-500/30"><Square size={16} /></button> : <button type="submit" aria-label="Send Finance message" title="Send message" disabled={!canAsk || !question.trim()} className="rounded-lg bg-indigo-500 p-2 text-white hover:bg-indigo-400 disabled:bg-white/5 disabled:text-zinc-600"><ArrowUp size={17} /></button>}

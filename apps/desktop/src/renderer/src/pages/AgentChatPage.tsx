@@ -144,6 +144,8 @@ export function AgentChatPage({
             processing={processing}
             status={status}
             error={error}
+            commands={commands}
+            skills={skills}
             onSend={onSend}
             onPickCoworkFolder={onPickCoworkFolder}
             onRemoveCoworkFolder={onRemoveCoworkFolder}

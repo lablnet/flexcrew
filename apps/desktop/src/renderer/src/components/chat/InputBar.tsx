@@ -1,4 +1,5 @@
 import { useSlashCommandMenu } from '../../hooks/useSlashCommandMenu.js';
+import { useSkillMentionMenu } from '../../hooks/useSkillMentionMenu.js';
 import { PermissionModeMenu } from './PermissionModeMenu.js';
 import { workspaceFolderLabel } from './workspaceFolderLabel.js';
 import { useState,useRef,useEffect,useMemo } from 'react';
@@ -9,9 +10,9 @@ Square,Folder
 } from 'lucide-react';
 import { cn } from '@lablnet/ui';
 import type { AgentMode } from '@flexcrew/core/types/agent.js';
-import type { MessageAttachment } from '../../../../shared/types.js';
-import type { SlashCommandInfo } from '../../../../shared/types.js';
+import type { MessageAttachment, SkillInfo, SlashCommandInfo } from '../../../../shared/types.js';
 import { SlashCommandMenu } from './SlashCommandMenu.js';
+import { SkillMentionMenu } from './SkillMentionMenu.js';
 import { useChatInput } from '@flexcrew/client/hooks/useChatInput.js';
 import { useDesktopAttachments } from '../../hooks/useDesktopAttachments.js';
 import { AttachmentStrip } from './attachments/AttachmentStrip.js';
@@ -21,9 +22,9 @@ import type { WorkspaceTab } from '../../lib/workspacePicker.js';
 import { useSideChatBusy } from '../sideChat/SideChatLauncher.js';
 
 const PLACEHOLDER = {
-  chat: 'Send a message to FlexCrew...',
-  code: 'Ask to code, debug, test, or refactor…  Type / for commands',
-  cowork: 'Write a message...',
+  chat: 'Send a message to FlexCrew… Type @ for skills',
+  code: 'Ask to code, debug, test, or refactor…  Type / for commands, @ for skills',
+  cowork: 'Write a message… Type @ for skills',
   design: 'Describe your design or attach a reference image…',
 };
 
@@ -37,6 +38,7 @@ interface InputBarProps {
   coworkConnectedDirs?: string[];
   processing: boolean;
   commands: SlashCommandInfo[];
+  skills?: SkillInfo[];
   onSend: (text: string, attachments?: MessageAttachment[]) => void;
   onInterrupt: () => void;
   onPickWorkspace?: (tab: WorkspaceTab) => void;
@@ -52,6 +54,7 @@ export function InputBar({
   coworkConnectedDirs = [],
   processing, 
   commands, 
+  skills = [],
   onSend, 
   onInterrupt,
   onPickWorkspace,
@@ -106,8 +109,35 @@ export function InputBar({
     if (!processing) textareaRef.current?.focus();
   }, [processing]);
 
-  const { showCommandMenu, filteredCommands, selectedIndex, setSelectedIndex, applyCommand, onKeyDown } = useSlashCommandMenu({
-    text, setText, commands, focus: () => textareaRef.current?.focus(), baseKeyDown,
+  const {
+    showCommandMenu,
+    filteredCommands,
+    selectedIndex: slashSelectedIndex,
+    setSelectedIndex: setSlashSelectedIndex,
+    applyCommand,
+    onKeyDown: onSlashKeyDown,
+  } = useSlashCommandMenu({
+    text,
+    setText,
+    commands,
+    focus: () => textareaRef.current?.focus(),
+    baseKeyDown,
+  });
+
+  const {
+    showSkillMenu,
+    skillQuery,
+    filteredSkills,
+    selectedIndex: skillSelectedIndex,
+    setSelectedIndex: setSkillSelectedIndex,
+    applySkill,
+    onKeyDown,
+  } = useSkillMentionMenu({
+    text,
+    setText,
+    skills,
+    textareaRef,
+    baseKeyDown: onSlashKeyDown,
   });
 
   const onInput = () => {
@@ -129,9 +159,19 @@ export function InputBar({
         {showCommandMenu && (
           <SlashCommandMenu
             commands={filteredCommands}
-            selectedIndex={selectedIndex}
+            selectedIndex={slashSelectedIndex}
             onSelect={applyCommand}
-            onHover={setSelectedIndex}
+            onHover={setSlashSelectedIndex}
+          />
+        )}
+
+        {showSkillMenu && (
+          <SkillMentionMenu
+            skills={filteredSkills}
+            query={skillQuery}
+            selectedIndex={skillSelectedIndex}
+            onSelect={applySkill}
+            onHover={setSkillSelectedIndex}
           />
         )}
 
@@ -278,15 +318,15 @@ export function InputBar({
 
       {activeTab === 'cowork' ? (
         <p className="mx-auto mt-2.5 max-w-3xl text-center text-2xs text-subtle/50 m-0">
-          <span className="font-mono text-subtle/70">+</span> for files & folders · Folder pill shows workspace
+          Type <span className="font-mono text-subtle/70">@</span> for skills · <span className="font-mono text-subtle/70">+</span> for files & folders · Folder pill shows workspace
         </p>
       ) : activeTab === 'code' ? (
         <p className="mx-auto mt-2.5 max-w-3xl text-center text-2xs text-subtle/50 m-0">
-          <span className="font-mono text-subtle/70">+</span> menu for files & workspace · Folder pill shows active project
+          Type <span className="font-mono text-subtle/70">/</span> for commands, <span className="font-mono text-subtle/70">@</span> for skills · Folder pill shows active project
         </p>
       ) : (
         <p className="mx-auto mt-2.5 max-w-3xl text-center text-2xs text-subtle/50 m-0">
-          Type <span className="font-mono text-subtle/70">/</span> for commands · Paste or ⌘U to attach · Shift+Enter for new line
+          Type <span className="font-mono text-subtle/70">/</span> for commands, <span className="font-mono text-subtle/70">@</span> for skills · Paste or ⌘U to attach · Shift+Enter for new line
         </p>
       )}
     </div>

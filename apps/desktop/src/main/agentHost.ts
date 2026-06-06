@@ -10,7 +10,8 @@ import { desktopSettings } from './settings/settingsService.js';
 import { getFinanceStore } from '@flexcrew/core/services/finance/store.js';
 import { subscribeSubagentChanges } from '@flexcrew/core/services/agent/subagentRegistry.js';
 import { BrowserWindow } from 'electron';
-import type { ChatMessage,DesktopAgentState,SlashCommandInfo } from '../shared/types.js';
+import type { ChatMessage,DesktopAgentState,SkillInfo,SlashCommandInfo } from '../shared/types.js';
+import { createSkillRegistry } from '@flexcrew/core';
 import {
 setCoworkPermissionMode
 } from '@flexcrew/core/services/cowork/coworkPrefsStore.js';
@@ -175,6 +176,16 @@ export function listSlashCommands(): SlashCommandInfo[] {
     aliases: cmd.aliases,
     help: cmd.help,
     usage: cmd.usage,
+  }));
+}
+
+export function listSkills(): SkillInfo[] {
+  const root = agentSession.config?.projectRoot;
+  const registry = createSkillRegistry(root);
+  return registry.listAll().map((s) => ({
+    name: s.name,
+    description: s.description,
+    source: s.source,
   }));
 }
 

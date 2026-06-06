@@ -5,7 +5,7 @@ import type { Question } from '@flexcrew/core/types/qa.js';
 import type { SessionMeta } from '@flexcrew/core/types/session.js';
 import type { ChatMessage, MessageAttachment, StagedAttachmentInput } from './chat.js';
 import type { ScheduleRun } from '@flexcrew/core/types/schedule.js';
-import type { DesktopAgentState } from './agent.js';
+import type { DesktopAgentState, SkillInfo } from './agent.js';
 import type { SlashCommandInfo } from './commands.js';
 import type { ScheduleInput, WorkspaceFile } from './workspace.js';
 import type { SideChatEvent, SideChatRequest } from './sideChat.js';
@@ -196,6 +196,7 @@ export interface AgentApi {
   cancelQA: (id: string) => void;
   getState: () => Promise<DesktopAgentState | null>;
   listCommands: () => Promise<SlashCommandInfo[]>;
+  listSkills: () => Promise<SkillInfo[]>;
   setMode: (mode: import('@flexcrew/core/types/agent.js').AgentMode) => Promise<DesktopAgentState>;
   listDatasets: () => Promise<import('@flexcrew/core/types/datahub.js').Dataset[]>;
   listExtractionTemplates: () => Promise<

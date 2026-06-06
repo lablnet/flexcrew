@@ -7,6 +7,7 @@ import type {
   ChatMessage,
   DesktopAgentState,
   ScheduleInput,
+  SkillInfo,
   SlashCommandInfo,
 } from '../../../shared/types/index.js';
 import type { PendingApproval } from '../../../shared/types/approval.js';
@@ -31,6 +32,7 @@ export function useDesktopAgent() {
   const [error, setError] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const [commands, setCommands] = useState<SlashCommandInfo[]>([]);
+  const [skills, setSkills] = useState<SkillInfo[]>([]);
   const [pickingWorkspace, setPickingWorkspace] = useState(false);
 
   const displayMessages = useMemo(() => {
@@ -49,6 +51,17 @@ export function useDesktopAgent() {
     setCommands(list);
   }, []);
 
+  const refreshSkills = useCallback(async () => {
+    const list = await window.agentApi.listSkills();
+    setSkills(list);
+  }, []);
+
+  useEffect(() => {
+    if (state?.skills?.length) {
+      setSkills(state.skills);
+    }
+  }, [state?.skills]);
+
   const init = useCallback(async (projectRoot?: string, initialMode?: 'build' | 'chat' | 'cowork' | 'design') => {
     try {
       let s = await window.agentApi.init(projectRoot);
@@ -60,13 +73,14 @@ export function useDesktopAgent() {
       setError(null);
       await refreshSessions();
       await refreshCommands();
+      await refreshSkills();
     } catch (e: unknown) {
       const message = e instanceof Error ? e.message : String(e);
       setError(message || 'Failed to start agent');
     } finally {
       setReady(true);
     }
-  }, [refreshSessions, refreshCommands]);
+  }, [refreshSessions, refreshCommands, refreshSkills]);
 
   const switchSession = useCallback(async (name: string) => {
     const s = await window.agentApi.switchSession(name);
@@ -374,6 +388,8 @@ export function useDesktopAgent() {
     ready,
     retryInit: init,
     commands,
+    skills,
+    refreshSkills,
     switchSession,
     newSession,
     sendMessage,

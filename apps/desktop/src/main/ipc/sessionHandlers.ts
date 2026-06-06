@@ -11,6 +11,7 @@ import {
   cancelQA,
   getCurrentState,
   listSlashCommands,
+  listSkills,
   setAgentMode,
   setPermissionMode,
   sideChat,
@@ -87,6 +88,8 @@ export function registerSessionIpcHandlers(
   handle('agent:get-state', () => getCurrentState());
 
   handle('agent:list-commands', () => listSlashCommands());
+
+  handle('agent:list-skills', () => listSkills());
 
   handle('agent:set-mode', async (_e, mode: AgentMode) => {
     return setAgentMode(mode);

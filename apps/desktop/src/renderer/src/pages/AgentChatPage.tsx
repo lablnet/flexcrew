@@ -1,4 +1,4 @@
-import type { AgentMode } from '@flexcrew/core/types/agent.js';
+import type { AgentMode, PermissionMode } from '@flexcrew/core/types/agent.js';
 import type { ContextUsage } from '@flexcrew/core/types/core.js';
 import type { SubagentEntry } from '../../../shared/types/agent.js';
 import type { ChatMessage } from '../../../shared/types.js';
@@ -38,6 +38,8 @@ interface AgentChatPageProps {
   error: string | null;
   commands: SlashCommandInfo[];
   subagents: SubagentEntry[];
+  permissionMode?: PermissionMode;
+  onSetPermissionMode?: (mode: PermissionMode) => void;
   viewingScheduleRun?: ViewingScheduleRun | null;
   onModeChange: (mode: AgentMode) => void;
   onConnectFolders: () => void;
@@ -72,6 +74,8 @@ export function AgentChatPage({
   error,
   commands,
   subagents,
+  permissionMode,
+  onSetPermissionMode,
   viewingScheduleRun,
   onModeChange,
   onConnectFolders,
@@ -124,6 +128,8 @@ export function AgentChatPage({
         processing={processing}
         status={status}
         error={error}
+        permissionMode={permissionMode}
+        onSetPermissionMode={onSetPermissionMode}
         onSend={onSend}
         onPickCoworkFolder={onPickCoworkFolder}
         onRemoveCoworkFolder={onRemoveCoworkFolder}
@@ -141,6 +147,8 @@ export function AgentChatPage({
           coworkConnectedDirs={connectedDirs}
           processing={processing}
           commands={commands}
+          permissionMode={permissionMode}
+          onSetPermissionMode={onSetPermissionMode}
           onSend={onSend}
           onInterrupt={onInterrupt}
           onPickWorkspace={onPickWorkspace}

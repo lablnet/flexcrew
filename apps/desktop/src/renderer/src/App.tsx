@@ -151,6 +151,8 @@ export function App() {
           compactDock={compactDock}
           dedicatedPage={navigation.dedicatedPage}
           state={agent.state}
+          permissionMode={agent.state.permissionMode}
+          onSetPermissionMode={agent.setPermissionMode}
           displayMessages={agent.displayMessages}
           streamText={agent.streamText}
           processing={agent.processing}

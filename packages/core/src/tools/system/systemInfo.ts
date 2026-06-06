@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { execSync } from 'child_process';
+import { spawnSync } from 'child_process';
 import * as os from 'os';
 import { CoreTool } from '../base.js';
 
@@ -7,8 +7,9 @@ const systemInfoSchema = z.object({});
 
 function isCommandAvailable(cmd: string): boolean {
   try {
-    execSync(`which ${cmd}`, { stdio: 'ignore' });
-    return true;
+    const whichCmd = process.platform === 'win32' ? 'where' : 'which';
+    const result = spawnSync(whichCmd, [cmd], { stdio: 'ignore' });
+    return result.status === 0;
   } catch (e) {
     return false;
   }

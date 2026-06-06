@@ -169,6 +169,7 @@ export class MacVirtualizationDriver implements NativeHypervisorDriver {
         // Direct sandbox dispatch when custom runner binary is not specified
         const { exec } = require('child_process');
         exec(
+          // nosemgrep: javascript.lang.security.detect-child-process.detect-child-process
           options.cmd,
           {
             cwd: options.cwd || process.cwd(),

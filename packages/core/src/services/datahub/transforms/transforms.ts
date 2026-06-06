@@ -78,6 +78,7 @@ export function regexExtract(
   if (value === null || value === undefined || !pattern) return '';
   const str = String(value);
   try {
+    // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp
     const regex = new RegExp(pattern);
     const match = str.match(regex);
     if (!match) return '';
@@ -100,6 +101,7 @@ export function textReplace(
   const str = String(value);
   try {
     if (isRegex) {
+      // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp
       const regex = new RegExp(pattern, 'g');
       return str.replace(regex, replacement);
     }

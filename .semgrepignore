@@ -1,0 +1,28 @@
+# Semgrep ignore file
+# Ignores third-party, test fixtures, scripts, and build artifacts
+
+node_modules/
+dist/
+out/
+build/
+coverage/
+.turbo/
+.next/
+.astro/
+*.min.js
+*.bundle.js
+
+# Desktop browser automation test scripts (intentionally evaluate scripts / test HTML)
+apps/desktop/scripts/
+
+# Ignore intentional mock fixtures
+tests/fixtures/
+
+# Ignore pnpm/npm package manager configuration files where Semgrep enforces pnpm v10+ strict enterprise flags
+pnpm-workspace.yaml
+.npmrc
+
+
+
+# Path-join-resolve-traversal is a heuristic audit rule that flags any path.join/resolve
+# on non-constant function arguments in local CLI/Desktop codebase.

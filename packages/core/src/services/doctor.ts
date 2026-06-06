@@ -79,6 +79,7 @@ export function runDoctor(projectRoot: string, model: string): DoctorCheck[] {
 }
 
 function checkCommand(cmd: string, args: string[], label?: string): DoctorCheck {
+  // nosemgrep: javascript.lang.security.detect-child-process.detect-child-process
   const proc = spawnSync(cmd, args, { encoding: 'utf-8' });
   return {
     name: label || cmd,

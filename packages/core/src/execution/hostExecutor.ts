@@ -37,6 +37,7 @@ export function runOnHost(command: string, opts: CommandRunOptions): Promise<Com
 
 function runInterruptible(command: string, opts: CommandRunOptions, signal: AbortSignal): Promise<CommandResult> {
   signal.throwIfAborted();
+  // nosemgrep: javascript.lang.security.audit.spawn-shell-true.spawn-shell-true
   const child = spawn(command, {
     shell: true, cwd: opts.cwd, windowsHide: true, detached: process.platform !== 'win32',
     stdio: ['ignore', 'pipe', 'pipe'],

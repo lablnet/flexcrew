@@ -79,6 +79,8 @@ export interface MainContentProps {
   deleteCoworkProject: (id: string) => void;
   openScheduleDialog: () => void;
   openSchedulePage: () => void;
+  permissionMode?: PermissionMode;
+  onSetPermissionMode?: (mode: PermissionMode) => void;
 }
 
 export function MainContent(props: MainContentProps) {
@@ -276,6 +278,8 @@ export function MainContent(props: MainContentProps) {
           error={error}
           commands={commands}
           subagents={state.subagents}
+          permissionMode={props.permissionMode ?? state.permissionMode}
+          onSetPermissionMode={props.onSetPermissionMode}
           viewingScheduleRun={state.viewingScheduleRun}
           onModeChange={setMode}
           onConnectFolders={connectFolders}

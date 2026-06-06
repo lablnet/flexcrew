@@ -25,7 +25,6 @@ import {
   ExternalLink,
   Minimize2,
 } from 'lucide-react';
-import type { BrowserDeviceMode } from '@flexcrew/core/types/datahubBrowser.js';
 
 export type { DataHubBrowserHandle } from '../../hooks/useDataHubBrowserViewport.js';
 

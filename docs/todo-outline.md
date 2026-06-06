@@ -37,7 +37,7 @@
 - [x] Cowork agent — delegate to Code (`delegate_to_coding`)
 - [x] Cowork — scheduled tasks (create, run, history)
 - [x] Cowork — projects page (CRUD)
-- [x] Cowork — Ask/Act permission UI in input bar (UI only, not wired yet)
+- [x] Cowork — Ask/Act permission UI in input bar (wired to `permissionMode`)
 
 ### Design
 
@@ -181,7 +181,7 @@
 - [x] Zero-setup bundled hypervisor VM (hypermachine)
 - [ ] LLM-powered `/compact` summarization
 - [ ] Desktop model picker (today hardcoded label)
-- [ ] Wire Cowork Ask/Act UI to `permissionMode`
+- [x] Wire Cowork & Code Ask/Act UI to `permissionMode`
 - [ ] Update docs for four desktop tabs (Chat, Cowork, Code, Design)
 - [ ] Design export — true binary `.fig` / `.xd` (today JSON/SVG interchange)
 - [ ] Supervisor auto-delegate — better desktop surfacing

@@ -18,7 +18,7 @@ export class ReadSkillResourceTool extends CoreTool<typeof schema> {
 
   async _call({ name, path }: z.infer<typeof schema>): Promise<string> {
     const { registry, role } = resolveSkillContext(this.workspace.root);
-    const skill = registry.listForRole(role).find((s) => s.name.toLowerCase() === name.trim().toLowerCase());
+    const skill = registry.find(name.trim()) ?? registry.listForRole(role).find((s) => s.name.toLowerCase() === name.trim().toLowerCase());
     if (!skill) return describeMissingSkill(registry, name, role);
 
     const result = readSkillResource(skill, path);

@@ -2,6 +2,31 @@ import { z } from 'zod';
 import type { DataHubBuilderState } from './datahubBuilder.js';
 import type { TabTemplate } from './datahub.js';
 
+export type BrowserDeviceMode = 'desktop' | 'tablet' | 'mobile';
+
+export const BrowserDevicePresetDimensions: Record<BrowserDeviceMode, { width: number; height: number; userAgent?: string; isMobile: boolean; hasTouch: boolean }> = {
+  desktop: {
+    width: 1280,
+    height: 800,
+    isMobile: false,
+    hasTouch: false,
+  },
+  tablet: {
+    width: 768,
+    height: 1024,
+    userAgent: 'Mozilla/5.0 (iPad; CPU OS 16_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Mobile/15E148 Safari/604.1',
+    isMobile: true,
+    hasTouch: true,
+  },
+  mobile: {
+    width: 375,
+    height: 812,
+    userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 16_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.6 Mobile/15E148 Safari/604.1',
+    isMobile: true,
+    hasTouch: true,
+  },
+};
+
 export const BrowserCommandSchema = z.object({
   action: z.enum([
     'navigate',
@@ -18,7 +43,13 @@ export const BrowserCommandSchema = z.object({
     'mouse_scroll',
     'press_key',
     'type_text',
+    'resize',
+    'popout',
   ]),
+  device: z.enum(['desktop', 'tablet', 'mobile']).optional().describe('Emulate a device preset: desktop (1280x800), tablet (768x1024), or mobile (375x812)'),
+  width: z.number().int().min(200).max(10000).optional().describe('Custom viewport width in CSS pixels (for resize action)'),
+  height: z.number().int().min(200).max(10000).optional().describe('Custom viewport height in CSS pixels (for resize action)'),
+  poppedOut: z.boolean().optional().describe('Whether the browser window should be popped out into a detached window or docked'),
   url: z.string().url().optional(),
   screenshot_id: z
     .string()
@@ -80,6 +111,8 @@ export const BrowserControlSchema = z.enum([
   'close',
   'record',
   'stop-recording',
+  'popout',
+  'dock',
 ]);
 export type BrowserBounds = { x: number; y: number; width: number; height: number };
 export type BrowserControl =
@@ -92,7 +125,9 @@ export type BrowserControl =
   | 'resume'
   | 'close'
   | 'record'
-  | 'stop-recording';
+  | 'stop-recording'
+  | 'popout'
+  | 'dock';
 export const BrowserTabActionSchema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('new'), url: z.string().max(10000).optional() }),
   z.object({ action: z.literal('select'), tabId: z.string().min(1).max(100) }),
@@ -105,6 +140,10 @@ export interface DataHubBrowserState {
   tabs?: Array<{ id: string; title: string; url: string }>;
   sessionName: string;
   open: boolean;
+  device?: BrowserDeviceMode;
+  emulatedWidth?: number;
+  emulatedHeight?: number;
+  poppedOut?: boolean;
   url: string;
   title: string;
   loading: boolean;

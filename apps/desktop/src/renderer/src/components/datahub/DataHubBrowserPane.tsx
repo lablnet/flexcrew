@@ -8,18 +8,24 @@ import { DataHubRunStatus } from './DataHubRunStatus.js';
 import { DataHubRecordsTable } from './DataHubRecordsTable.js';
 import { type Ref } from 'react';
 import {
-ArrowLeft,
-ArrowRight,
-RotateCw,
-Pause,
-Play,
-X,
-Square,
-Circle,
-Save,
-Globe,
-MousePointer2,
+  ArrowLeft,
+  ArrowRight,
+  RotateCw,
+  Pause,
+  Play,
+  X,
+  Square,
+  Circle,
+  Save,
+  Globe,
+  MousePointer2,
+  Monitor,
+  Tablet,
+  Smartphone,
+  ExternalLink,
+  Minimize2,
 } from 'lucide-react';
+import type { BrowserDeviceMode } from '@flexcrew/core/types/datahubBrowser.js';
 
 export type { DataHubBrowserHandle } from '../../hooks/useDataHubBrowserViewport.js';
 
@@ -113,6 +119,46 @@ export function DataHubBrowserPane({
               }}
             >
               <MousePointer2 size={14} className={builderOpen ? 'text-indigo-300' : ''} />
+            </button>
+            <div className="h-3 w-px bg-white/10 mx-0.5" />
+            <div className="flex items-center gap-0.5 bg-white/[0.04] rounded p-0.5" title="Switch device preview">
+              <button
+                type="button"
+                className={`p-1 rounded border-0 cursor-pointer text-xs ${
+                  (!state.device || state.device === 'desktop') ? 'bg-indigo-500/30 text-indigo-200' : 'text-subtle-muted bg-transparent hover:text-white'
+                }`}
+                title="Desktop viewport (1280×800)"
+                onClick={() => void window.agentApi.dataHubBrowserDevice?.(sessionName, 'desktop')}
+              >
+                <Monitor size={13} />
+              </button>
+              <button
+                type="button"
+                className={`p-1 rounded border-0 cursor-pointer text-xs ${
+                  state.device === 'tablet' ? 'bg-indigo-500/30 text-indigo-200' : 'text-subtle-muted bg-transparent hover:text-white'
+                }`}
+                title="Tablet viewport (768×1024)"
+                onClick={() => void window.agentApi.dataHubBrowserDevice?.(sessionName, 'tablet')}
+              >
+                <Tablet size={13} />
+              </button>
+              <button
+                type="button"
+                className={`p-1 rounded border-0 cursor-pointer text-xs ${
+                  state.device === 'mobile' ? 'bg-indigo-500/30 text-indigo-200' : 'text-subtle-muted bg-transparent hover:text-white'
+                }`}
+                title="Mobile viewport (375×812)"
+                onClick={() => void window.agentApi.dataHubBrowserDevice?.(sessionName, 'mobile')}
+              >
+                <Smartphone size={13} />
+              </button>
+            </div>
+            <button
+              className={iconButton}
+              title={state.poppedOut ? 'Re-dock browser into panel' : 'Pop out browser to separate window'}
+              onClick={() => control(state.poppedOut ? 'dock' : 'popout')}
+            >
+              {state.poppedOut ? <Minimize2 size={13} /> : <ExternalLink size={13} />}
             </button>
             <button className={iconButton} title="Close browser" onClick={() => control('close')}>
               <X size={14} />

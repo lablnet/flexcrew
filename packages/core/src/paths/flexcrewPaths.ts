@@ -173,6 +173,13 @@ export function getPluginsDir(projectRoot: string): string {
   return dir;
 }
 
+/** Global user plugins directory: ~/.flexcrew/plugins/ */
+export function getGlobalPluginsDir(): string {
+  const dir = path.join(getFlexCrewHome(), 'plugins');
+  fs.mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
 export function getTasksDir(projectRoot: string): string {
   const dir = path.join(getProjectStoreDir(projectRoot), 'tasks');
   fs.mkdirSync(dir, { recursive: true });

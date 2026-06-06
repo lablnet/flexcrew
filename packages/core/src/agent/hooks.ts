@@ -1,7 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { spawnSync } from 'child_process';
-import { getHooksDir } from '../paths/flexcrewPaths.js';
+import { getHooksDir, getGlobalHooksDir } from '../paths/flexcrewPaths.js';
 
 export class HookManager {
   projectRoot: string;
@@ -10,13 +10,36 @@ export class HookManager {
     this.projectRoot = path.resolve(projectRoot);
   }
 
-  private getHooksDir(): string {
-    return getHooksDir(this.projectRoot);
+  private getHooksDirs(): string[] {
+    const dirs: string[] = [];
+
+    // 1. Global hooks: ~/.flexcrew/hooks/
+    try {
+      const globalDir = getGlobalHooksDir();
+      if (fs.existsSync(globalDir)) {
+        dirs.push(globalDir);
+      }
+    } catch {
+      // ignore permissions or non-existent global dir
+    }
+
+    // 2. Project-local hooks: <project>/.flexcrew/hooks/
+    try {
+      const projectDir = getHooksDir(this.projectRoot);
+      if (fs.existsSync(projectDir)) {
+        dirs.push(projectDir);
+      }
+    } catch {
+      // ignore
+    }
+
+    return dirs;
   }
 
   /**
    * Run a hook if it exists.
-   * Looks for name.sh or name.js in <project>/.flexcrew/hooks/
+   * Looks for name.sh or name.js in ~/.flexcrew/hooks/ and <project>/.flexcrew/hooks/
+   * Both global and project hooks are executed (global first, then project-local).
    *
    * @param hookName Hook name
    * @param envPayload Environment variables
@@ -24,42 +47,44 @@ export class HookManager {
    * @author Muhammad Umer Farooq<umer@lablnet.com>
    */
   runHook(hookName: string, envPayload: Record<string, string> = {}): void {
-    const hooksDir = this.getHooksDir();
-    if (!fs.existsSync(hooksDir)) return;
+    const dirs = this.getHooksDirs();
+    if (dirs.length === 0) return;
 
-    // Check JS hook first, then Shell hook
     const safeHookName = path.basename(hookName).replace(/[^a-zA-Z0-9_-]/g, '');
-    const jsHook = path.join(hooksDir, `${safeHookName}.js`);
-    const shHook = path.join(hooksDir, `${safeHookName}.sh`);
-
     const customEnv = {
       ...process.env,
       ...envPayload,
       FLEXCREW_PROJECT_ROOT: this.projectRoot
     };
 
-    if (fs.existsSync(jsHook)) {
-      try {
-        spawnSync('node', [jsHook], {
-          cwd: this.projectRoot,
-          env: customEnv,
-          encoding: 'utf-8',
-          timeout: 10000
-        });
-      } catch (e) {
-        // ignore hook errors
-      }
-    } else if (fs.existsSync(shHook)) {
-      try {
-        // nosemgrep: javascript.lang.security.audit.dangerous-spawn-shell.dangerous-spawn-shell
-        spawnSync('bash', [shHook], {
-          cwd: this.projectRoot,
-          env: customEnv,
-          encoding: 'utf-8',
-          timeout: 10000
-        });
-      } catch (e) {
-        // ignore hook errors
+    for (const hooksDir of dirs) {
+      // Check JS hook first, then Shell hook
+      const jsHook = path.join(hooksDir, `${safeHookName}.js`);
+      const shHook = path.join(hooksDir, `${safeHookName}.sh`);
+
+      if (fs.existsSync(jsHook)) {
+        try {
+          spawnSync('node', [jsHook], {
+            cwd: this.projectRoot,
+            env: customEnv,
+            encoding: 'utf-8',
+            timeout: 10000
+          });
+        } catch {
+          // ignore hook errors
+        }
+      } else if (fs.existsSync(shHook)) {
+        try {
+          // nosemgrep: javascript.lang.security.audit.dangerous-spawn-shell.dangerous-spawn-shell
+          spawnSync('bash', [shHook], {
+            cwd: this.projectRoot,
+            env: customEnv,
+            encoding: 'utf-8',
+            timeout: 10000
+          });
+        } catch {
+          // ignore hook errors
+        }
       }
     }
   }

@@ -17,6 +17,11 @@ This is the canonical project memory and instruction file. Keep project context 
 - Always respect `.gitignore` in workspace tools.
 - When editing files, prefer precise search-and-replace (`editFile`) or unified patch previews (`proposeEdit`).
 - End deep imports or relative local imports with `.js` suffix to satisfy ESM NodeNext requirements.
+- **Desktop/React Component Separation (Thin UI / Headless Architecture)**:
+  - React pages and UI components must be purely presentational (JSX markup, UI layout, and styling).
+  - Components and pages must **not** contain raw business logic, algorithmic data processing, inline mathematical/analytical transformations, or heavy TS/JS logical operations.
+  - All state management, side effects, data fetching, computations, and domain workflows must be delegated to custom hooks (`hooks/`), dedicated utility functions (`utils/`), external libraries, or core services.
+  - Components should only consume data and action dispatchers exposed by hooks/utilities and bind them to markup and UI events.
 
 ### Core Software Engineering & Code Quality Principles
 All code written, reviewed, or modified by agents must strictly adhere to each of the following 50 principles:

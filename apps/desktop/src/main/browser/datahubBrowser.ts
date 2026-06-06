@@ -22,10 +22,12 @@ import {
 executeNativeTemplates,
 validateBrowserUrl,
 } from '@flexcrew/core/services/datahub/nativeTemplateExecutor.js';
-import type {
+import {
 BrowserBounds,
 BrowserCommand,
 BrowserControl,
+BrowserDeviceMode,
+BrowserDevicePresetDimensions,
 DataHubBrowserBridge,
 DataHubBrowserState,
 } from '@flexcrew/core/types/datahubBrowser.js';
@@ -73,6 +75,10 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
     entry.state.recordedTemplates = entry.steps.length
       ? [{ tab: 'main', initSteps: [...entry.steps], perPageSteps: [] }]
       : [];
+    entry.state.device = entry.emulatedDevice || 'desktop';
+    entry.state.emulatedWidth = entry.emulatedWidth;
+    entry.state.emulatedHeight = entry.emulatedHeight;
+    entry.state.poppedOut = !!entry.detachedWindow && !entry.detachedWindow.isDestroyed();
     return {
       ...entry.state,
       protocolVersion: 2,
@@ -196,6 +202,10 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
     this.bounds = bounds;
     const entry = this.entries.get(name);
     if (entry) {
+      if (entry.detachedWindow && !entry.detachedWindow.isDestroyed()) {
+        // If window is detached / popped out, bounds apply inside the detached window
+        return this.state(name);
+      }
       const [width, height] = this.window.getContentSize();
       const x = Math.max(0, Math.min(width, Math.round(bounds.x)));
       const y = Math.max(0, Math.min(height, Math.round(bounds.y)));
@@ -216,6 +226,126 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
         this.publish(name);
       }
     }
+    return this.state(name);
+  }
+
+  /** Pop out the active browser session into an independent detached window. */
+  popout(name: string): DataHubBrowserState {
+    const entry = this.entries.get(name);
+    if (!entry) throw new Error('Open a browser tab first.');
+    if (entry.detachedWindow && !entry.detachedWindow.isDestroyed()) {
+      entry.detachedWindow.focus();
+      return this.state(name);
+    }
+
+    // Remove view from main parent window
+    if (this.window?.contentView.children.includes(entry.view)) {
+      this.window.contentView.removeChildView(entry.view);
+    }
+
+    const initialWidth = entry.emulatedWidth || 1024;
+    const initialHeight = entry.emulatedHeight || 768;
+
+    const win = new BrowserWindow({
+      width: Math.min(1600, Math.max(400, initialWidth + 20)),
+      height: Math.min(1200, Math.max(400, initialHeight + 60)),
+      title: `${entry.view.webContents.getTitle() || 'Browser'} — FlexCrew Popout`,
+      backgroundColor: '#0f0f12',
+      webPreferences: {
+        nodeIntegration: false,
+        contextIsolation: true,
+      },
+    });
+
+    win.contentView.addChildView(entry.view);
+    const syncPopoutBounds = () => {
+      if (win.isDestroyed()) return;
+      const [w, h] = win.getContentSize();
+      entry.view.setBounds({ x: 0, y: 0, width: w, height: h });
+    };
+    syncPopoutBounds();
+    win.on('resize', syncPopoutBounds);
+
+    win.on('closed', () => {
+      entry.detachedWindow = null;
+      // Re-dock view back into main window if main window exists and bounds exist
+      if (this.window && !this.window.isDestroyed() && this.bounds && this.active === name) {
+        this.setBounds(name, this.bounds);
+      }
+      this.publish(name);
+    });
+
+    entry.detachedWindow = win;
+    entry.view.setVisible(true);
+    win.show();
+    this.publish(name);
+    return this.state(name);
+  }
+
+  /** Re-dock the browser view back into the main application window. */
+  dock(name: string): DataHubBrowserState {
+    const entry = this.entries.get(name);
+    if (!entry) return this.state(name);
+    if (entry.detachedWindow && !entry.detachedWindow.isDestroyed()) {
+      const win = entry.detachedWindow;
+      entry.detachedWindow = null;
+      if (win.contentView.children.includes(entry.view)) {
+        win.contentView.removeChildView(entry.view);
+      }
+      win.close();
+    }
+    if (this.bounds && this.active === name) {
+      this.setBounds(name, this.bounds);
+    }
+    this.publish(name);
+    return this.state(name);
+  }
+
+  /** Emulate a device preset or custom viewport dimensions with optional touch / User-Agent. */
+  setDevice(
+    name: string,
+    device: BrowserDeviceMode,
+    customWidth?: number,
+    customHeight?: number
+  ): DataHubBrowserState {
+    const entry = this.entries.get(name);
+    if (!entry) throw new Error('Open a browser tab first.');
+    const preset = BrowserDevicePresetDimensions[device] || BrowserDevicePresetDimensions.desktop;
+    const width = customWidth || preset.width;
+    const height = customHeight || preset.height;
+
+    entry.emulatedDevice = device;
+    entry.emulatedWidth = width;
+    entry.emulatedHeight = height;
+
+    const wc = entry.view.webContents;
+    try {
+      if (device === 'desktop' && !customWidth && !customHeight) {
+        wc.disableDeviceEmulation();
+        wc.setUserAgent('');
+      } else {
+        wc.enableDeviceEmulation({
+          screenPosition: preset.isMobile ? 'mobile' : 'desktop',
+          screenSize: { width, height },
+          viewSize: { width, height },
+          viewPosition: { x: 0, y: 0 },
+          deviceScaleFactor: preset.isMobile ? 2 : 1,
+          scale: 1,
+        });
+        if (preset.userAgent) {
+          wc.setUserAgent(preset.userAgent);
+        } else {
+          wc.setUserAgent('');
+        }
+      }
+    } catch {
+      // In tests or headless environments where emulation might not be supported
+    }
+
+    if (entry.detachedWindow && !entry.detachedWindow.isDestroyed()) {
+      entry.detachedWindow.setContentSize(width, height);
+    }
+    this.publish(name);
     return this.state(name);
   }
 
@@ -262,6 +392,11 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
     entry.epoch++;
     void entry.builder?.stop();
     clearInterval(entry.timer);
+    if (entry.detachedWindow && !entry.detachedWindow.isDestroyed()) {
+      entry.detachedWindow.removeAllListeners();
+      entry.detachedWindow.close();
+    }
+    entry.detachedWindow = null;
     if (this.window?.contentView.children.includes(entry.view))
       this.window.contentView.removeChildView(entry.view);
     this.tabs.remove(name, entry.tabId);
@@ -391,6 +526,10 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
       await this.drain(entry);
       entry.state.recording = false;
       await runBrowserDom(entry.view.webContents, 'record', { enabled: false });
+    } else if (action === 'popout') {
+      return this.popout(name);
+    } else if (action === 'dock') {
+      return this.dock(name);
     } else {
       this.pause(name);
       entry.view.webContents.stop();
@@ -521,6 +660,29 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
             snapshot: await runBrowserDom(entry.view.webContents, 'snapshot', { id: randomUUID() }),
             screenshot: await captureBrowserInput(entry, check, page.wait),
           };
+        case 'resize': {
+          const device = command.device || 'desktop';
+          this.setDevice(name, device, command.width, command.height);
+          await page.wait(150);
+          return {
+            kind: 'visual_result',
+            snapshot: await runBrowserDom(entry.view.webContents, 'snapshot', { id: randomUUID() }),
+            screenshot: await captureBrowserInput(entry, check, page.wait),
+          };
+        }
+        case 'popout': {
+          if (command.poppedOut === false) {
+            this.dock(name);
+          } else {
+            this.popout(name);
+          }
+          await page.wait(150);
+          return {
+            kind: 'visual_result',
+            snapshot: await runBrowserDom(entry.view.webContents, 'snapshot', { id: randomUUID() }),
+            screenshot: await captureBrowserInput(entry, check, page.wait),
+          };
+        }
         case 'navigate':
           await page.navigate(command.url || '');
           break;

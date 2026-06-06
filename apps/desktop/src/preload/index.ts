@@ -157,6 +157,12 @@ const agentApi = {
     name: string,
     action: import('@flexcrew/core/types/datahubBrowser.js').BrowserControl
   ) => ipcRenderer.invoke('datahub:browser-control', name, action),
+  dataHubBrowserDevice: (
+    name: string,
+    device: import('@flexcrew/core/types/datahubBrowser.js').BrowserDeviceMode,
+    width?: number,
+    height?: number
+  ) => ipcRenderer.invoke('datahub:browser-device', name, device, width, height),
   runDataHubTemplate: (
     name: string,
     id: string

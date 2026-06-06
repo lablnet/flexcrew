@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronDown, ChevronUp, FolderOpen, Clock, Plus, Folder, Globe, X } from 'lucide-react';
+import { ChevronDown, FolderOpen, Clock, Plus, Folder, Globe } from 'lucide-react';
 import { frequencyLabel } from '@flexcrew/core/utils/scheduleFrequency.js';
 import type { CoworkProject } from '@flexcrew/core/types/cowork.js';
 import type { ScheduledTask } from '@flexcrew/core/types/schedule.js';
@@ -11,7 +11,7 @@ import { CollapsibleSection } from '../workspace/sidebar/CollapsibleSection.js';
 import { ProgressSection } from '../workspace/sidebar/ProgressSection.js';
 import { ContextFileList } from '../workspace/sidebar/ContextFileList.js';
 import { folderName } from '../workspace/sidebar/sidebarUtils.js';
-import { DataHubBrowserPane } from '../datahub/DataHubBrowserPane.js';
+import { SidebarBrowserSection } from '../workspace/sidebar/SidebarBrowserSection.js';
 import { cn } from '@lablnet/ui';
 
 interface RightSidebarProps {
@@ -50,7 +50,6 @@ export function RightSidebar({
   browserCovered = false,
 }: RightSidebarProps) {
   const [scheduleOpen, setScheduleOpen] = useState(true);
-  const [browserCollapsed, setBrowserCollapsed] = useState(false);
   const currentTitle = activeProject?.name || (coworkWorkspaceFolder ? folderName(coworkWorkspaceFolder) : 'Folders');
 
   const headerActions = (
@@ -59,11 +58,10 @@ export function RightSidebar({
       onClick={onToggleBrowser}
       title={browserOpen ? 'Hide browser' : 'Open browser'}
       aria-label={browserOpen ? 'Hide browser' : 'Open browser'}
-      className={`p-1 rounded-md transition cursor-pointer border-0 ${
-        browserOpen
-          ? 'bg-brand/20 text-brand-light'
-          : 'text-subtle hover:text-white hover:bg-white/[0.06] bg-transparent'
-      }`}
+      className={`p-1 rounded-md transition cursor-pointer border-0 ${browserOpen
+        ? 'bg-brand/20 text-brand-light'
+        : 'text-subtle hover:text-white hover:bg-white/[0.06] bg-transparent'
+        }`}
     >
       <Globe className="h-4 w-4" />
     </button>
@@ -71,53 +69,13 @@ export function RightSidebar({
 
   return (
     <SidebarShell title={currentTitle} headerActions={headerActions}>
-      {browserOpen && sessionName && (
-        <div className="shrink-0 border-b border-white/[0.08] bg-surface-sidebar flex flex-col">
-          <div className="flex items-center justify-between px-3 py-2 bg-white/[0.02] border-b border-white/[0.06]">
-            <div className="flex items-center gap-2">
-              <Globe className="h-3.5 w-3.5 text-brand-light" />
-              <span className="text-xs font-medium text-white">Browser</span>
-            </div>
-            <div className="flex items-center gap-1">
-              <button
-                type="button"
-                onClick={() => setBrowserCollapsed((v) => !v)}
-                title={browserCollapsed ? 'Expand browser view' : 'Collapse browser view'}
-                className="p-1 rounded text-subtle hover:text-white hover:bg-white/[0.06] transition cursor-pointer border-0 bg-transparent"
-              >
-                {browserCollapsed ? (
-                  <ChevronDown className="h-3.5 w-3.5" />
-                ) : (
-                  <ChevronUp className="h-3.5 w-3.5" />
-                )}
-              </button>
-              {onToggleBrowser && (
-                <button
-                  type="button"
-                  onClick={onToggleBrowser}
-                  title="Close browser"
-                  className="p-1 rounded text-subtle hover:text-white hover:bg-white/[0.06] transition cursor-pointer border-0 bg-transparent"
-                >
-                  <X className="h-3.5 w-3.5" />
-                </button>
-              )}
-            </div>
-          </div>
-          <div
-            className="w-full transition-all duration-150 overflow-hidden"
-            style={{
-              height: browserCollapsed ? 0 : 360,
-              display: browserCollapsed ? 'none' : 'flex',
-              flexDirection: 'column',
-            }}
-          >
-            <DataHubBrowserPane
-              sessionName={sessionName}
-              covered={browserCovered || browserCollapsed}
-              onCatalogChange={() => {}}
-            />
-          </div>
-        </div>
+      {sessionName && (
+        <SidebarBrowserSection
+          sessionName={sessionName}
+          browserOpen={browserOpen}
+          browserCovered={browserCovered}
+          onToggleBrowser={onToggleBrowser}
+        />
       )}
 
       <CollapsibleSection

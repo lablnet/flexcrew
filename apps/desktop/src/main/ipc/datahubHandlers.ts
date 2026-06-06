@@ -18,7 +18,7 @@ import { dataHubBrowser, type DataHubBrowserService } from '../browser/datahubBr
 /** Narrow IPC's dependency to the browser operations it actually needs. */
 type BrowserHost = Pick<
   DataHubBrowserService,
-  'state' | 'setBounds' | 'open' | 'control' | 'builderAction' | 'builderTemplate' | 'tabAction'
+  'state' | 'setBounds' | 'open' | 'control' | 'builderAction' | 'builderTemplate' | 'tabAction' | 'setDevice' | 'popout' | 'dock'
 >;
 
 type Handle = (
@@ -154,6 +154,10 @@ export function registerDataHubHandlers(
     const parsed = BrowserControlSchema.parse(action);
     if (parsed === 'cancel-run') running.get(name)?.abort();
     return browser.control(name, parsed);
+  });
+  handle('datahub:browser-device', async (_event, name: string, device: any, width?: number, height?: number) => {
+    requireActive(name);
+    return browser.setDevice(name, device, width, height);
   });
   handle('datahub:run-template', (_event, name: string, id: string) =>
     withWorkflow(name, async (signal) => {

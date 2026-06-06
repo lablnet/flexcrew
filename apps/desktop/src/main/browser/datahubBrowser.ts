@@ -692,7 +692,12 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
           break;
         case 'scroll':
           await page.scroll(command.pixels ?? 700);
-          break;
+          await page.wait(200);
+          return {
+            kind: 'visual_result',
+            snapshot: await runBrowserDom(entry.view.webContents, 'snapshot', { id: randomUUID() }),
+            screenshot: await captureBrowserInput(entry, check, page.wait),
+          };
         case 'wait':
           await page.wait(command.milliseconds ?? 500);
           break;

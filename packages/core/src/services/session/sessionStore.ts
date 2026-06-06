@@ -233,6 +233,30 @@ export class SessionStore {
     return out.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
   }
 
+  delete(name: string): boolean {
+    if (this.useSqlite && this.db) {
+      const session = this.sessionsRepo.findOne({ name });
+      if (!session) return false;
+      this.messagesRepo.delete({ session_id: session.id });
+      this.sessionsRepo.delete({ id: session.id });
+      return true;
+    }
+    const filePath = this.sessionPath(name);
+    if (fs.existsSync(filePath)) {
+      try {
+        fs.unlinkSync(filePath);
+        return true;
+      } catch {
+        return false;
+      }
+    }
+    return false;
+  }
+
+  getLastSession(): string | null {
+    return this.getLastSessionName();
+  }
+
   getLastSessionName(): string | null {
     if (this.useSqlite && this.db) {
       const row = this.metaRepo.findOne({ key: 'last_session' });

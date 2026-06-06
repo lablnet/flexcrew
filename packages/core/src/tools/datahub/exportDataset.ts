@@ -2,7 +2,7 @@ import { getFlexCrewHome } from '../../paths/flexcrewPaths.js';
 import { z } from 'zod';
 import * as path from 'path';
 import { CoreTool } from '../base.js';
-import { getDatasetStore } from '../../services/datahub/datasetStore.js';
+import { getStorageProvider } from '../../services/storage/factory.js';
 import { DatasetDiffEngine } from '../../services/datahub/diffEngine.js';
 import { DataHubExportService } from '../../services/datahub/exportService.js';
 import { ExportFormat } from '../../types/datahub.js';
@@ -39,19 +39,20 @@ export class ExportDatasetTool extends CoreTool<typeof schema> {
     filename,
     compare_with_previous,
   }: z.infer<typeof schema>): Promise<string> {
-    const store = getDatasetStore();
-    const dataset = store.getDataset(dataset_id);
+    const datahub = getStorageProvider().datahub;
+    const dataset = await datahub.getDataset(dataset_id);
     if (!dataset) {
       return `[ERROR] Dataset not found: ${dataset_id}`;
     }
 
-    const runs = store.getRuns(dataset_id).filter((run) => run.status === 'completed');
+    const allRuns = await datahub.listRuns(dataset_id);
+    const runs = allRuns.filter((run) => run.status === 'completed');
     if (runs.length === 0) {
       return `[ERROR] No runs found for dataset: ${dataset_id}`;
     }
 
     const latestRun = runs[0];
-    const items = store.getAllItems(dataset_id, latestRun.id);
+    const items = await datahub.getItems(dataset_id, latestRun.id);
     const rows = items.map((it) => it.data);
 
     if (!rows.length)
@@ -62,7 +63,7 @@ export class ExportDatasetTool extends CoreTool<typeof schema> {
     let diffResult: any = undefined;
     if (compare_with_previous && runs.length > 1) {
       const prevRun = runs[1];
-      const prevItems = store.getAllItems(dataset_id, prevRun.id);
+      const prevItems = await datahub.getItems(dataset_id, prevRun.id);
       diffResult = DatasetDiffEngine.compareRuns(
         dataset_id,
         prevRun.id,

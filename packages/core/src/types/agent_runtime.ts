@@ -15,6 +15,7 @@ import { AgentConfig } from './core.js';
 import { AgentMode, AgentRole } from './agent.js';
 import type { TaskTodo } from './taskTodo.js';
 import type { SubagentEntry } from './subagent.js';
+import type { SessionStorageProvider, StorageProvider } from '../services/storage/types.js';
 
 export interface ConversationBranch {
   parentSessionName: string;
@@ -42,7 +43,8 @@ export interface AgentRuntime {
   modelName: string;
   context: ContextManager;
   graph: AgentGraph;
-  sessionStore: SessionStore;
+  sessionStore: SessionStorageProvider | SessionStore;
+  storageProvider: StorageProvider;
   editSnapshots: EditSnapshotStore;
   checkpointer: FileCheckpointSaver;
   hookManager: HookManager;

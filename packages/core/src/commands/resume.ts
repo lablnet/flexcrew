@@ -22,7 +22,8 @@ export class ResumeCommand extends Command {
     }
 
     const name = ctx.args[0];
-    if (!ctx.agent.loadSession(name)) {
+    const loaded = await ctx.agent.loadSession(name);
+    if (!loaded) {
       return `[red]Session not found:[/red] ${name}`;
     }
 

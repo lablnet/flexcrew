@@ -11,6 +11,7 @@ export * from './db/sqliteDatabase.js';
 
 // Storage Utilities
 export * from './services/workspace/jsonFileStore.js';
+export * from './services/storage/index.js';
 export * from './paths/flexcrewPaths.js';
 
 // Domain Services

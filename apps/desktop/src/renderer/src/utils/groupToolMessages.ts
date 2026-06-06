@@ -17,17 +17,32 @@ export function groupToolMessages(
     const msg = messages[i];
 
     if (msg.role === 'activity') {
-      const next = messages[i + 1];
-      if (next?.kind === 'output' && next.meta === msg.content) {
+      // Find the corresponding tool output (immediate next or within following 3 messages)
+      let outputMsg: ChatMessage | undefined;
+      let outputIdx = -1;
+
+      for (let j = i + 1; j < Math.min(messages.length, i + 4); j++) {
+        const candidate = messages[j];
+        if (candidate.role === 'tool' || candidate.kind === 'output' || candidate.kind === 'diff') {
+          if (!candidate.meta || candidate.meta === msg.content || j === i + 1) {
+            outputMsg = candidate;
+            outputIdx = j;
+            break;
+          }
+        }
+        if (candidate.role === 'activity') break;
+      }
+
+      if (outputMsg) {
         result.push({
           type: 'tool-output',
-          id: next.id,
+          id: outputMsg.id,
           label: msg.content,
-          content: next.content,
-          timestamp: next.timestamp,
-          attachments: next.attachments,
+          content: outputMsg.content || '',
+          timestamp: outputMsg.timestamp,
+          attachments: outputMsg.attachments,
         });
-        i++;
+        if (outputIdx === i + 1) i++;
         continue;
       }
 

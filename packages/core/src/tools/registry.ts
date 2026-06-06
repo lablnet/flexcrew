@@ -20,6 +20,7 @@ import { COWORK_TOOLS } from './cowork/index.js';
 import { FinanceAnalyzeTool } from './finance/analyze.js';
 import { FinanceProposeEditTool } from './finance/proposeEdit.js';
 import { DESIGN_TOOLS } from './design/index.js';
+import { SKILL_TOOLS } from './skills/index.js';
 import {
   DataHubBrowserTool,
   SaveTemplateTool,
@@ -71,6 +72,7 @@ const ALL_TOOLS_RAW = [
   ...DESIGN_TOOLS,
   ...DATAHUB_TOOLS,
   ...FINANCE_TOOLS,
+  ...SKILL_TOOLS,
   askMultipleChoiceTool,
 ];
 

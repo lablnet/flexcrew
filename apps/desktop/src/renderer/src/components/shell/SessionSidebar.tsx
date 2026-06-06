@@ -23,6 +23,7 @@ import { projectIdFromCoworkSession } from '@flexcrew/core/types/cowork.js';
 import { filterSessionsForTab } from '@flexcrew/core/utils/sessionNames.js';
 import { useMemo } from 'react';
 import { cn } from '@lablnet/ui';
+import { useFileViewer } from '../../contexts/FileViewerContext.js';
 import type { DeliverableFile } from '../../../../shared/types.js';
 import type { MainView } from '../../../../shared/types/workspace.js';
 
@@ -34,6 +35,7 @@ interface SessionSidebarProps {
   coworkProjects: CoworkProject[];
   coworkProjectId?: string;
   deliverables: DeliverableFile[];
+  onOpenArtifacts?: () => void;
   activeTab: 'chat' | 'cowork' | 'code' | 'design' | 'datahub' | 'finance';
   onTabChange: (tab: 'chat' | 'cowork' | 'code') => void;
   onOpenDesign?: () => void;
@@ -67,6 +69,7 @@ export function SessionSidebar({
   coworkProjects,
   coworkProjectId,
   deliverables,
+  onOpenArtifacts,
   activeTab,
   onTabChange,
   onSelect,
@@ -82,6 +85,7 @@ export function SessionSidebar({
   onOpenSettings,
   schedulesCount = 0,
 }: SessionSidebarProps) {
+  const { openFile } = useFileViewer();
   const projectName = projectRoot.split('/').filter(Boolean).pop() || projectRoot;
   void agentMode;
   void coworkProjectId;
@@ -193,7 +197,16 @@ export function SessionSidebar({
           <span className="flex-1 truncate">Projects</span>
         </button>
 
-        <button className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-xs font-medium hover:bg-white/[0.04] hover:text-white transition text-subtle-light bg-transparent border-0 cursor-pointer">
+        <button
+          type="button"
+          onClick={() => {
+            if (deliverables.length > 0) {
+              openFile(deliverables[deliverables.length - 1].path);
+            }
+            onOpenArtifacts?.();
+          }}
+          className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-xs font-medium hover:bg-white/[0.04] hover:text-white transition text-subtle-light bg-transparent border-0 cursor-pointer"
+        >
           <FileText className="h-4 w-4 text-muted-foreground" />
           <span className="flex-1">Artifacts</span>
           {deliverables.length > 0 && (
@@ -230,7 +243,11 @@ export function SessionSidebar({
           </span>
         </button>
 
-        <button className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-xs font-medium hover:bg-white/[0.04] hover:text-white transition text-subtle-light bg-transparent border-0 cursor-pointer">
+        <button
+          type="button"
+          onClick={onOpenSettings}
+          className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-left text-xs font-medium hover:bg-white/[0.04] hover:text-white transition text-subtle-light bg-transparent border-0 cursor-pointer"
+        >
           <Sliders className="h-4 w-4 text-muted-foreground" />
           <span className="flex-1">Customize</span>
         </button>

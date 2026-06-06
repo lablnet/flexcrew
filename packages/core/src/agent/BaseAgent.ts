@@ -7,6 +7,7 @@ import { configureTools } from '../tools/registry.js';
 import { BudgetTracker } from '../services/agent/budget.js';
 import { setParentAgentContext } from './parentContext.js';
 import { AgentMode, AgentRole } from '../types/agent.js';
+import type { SkillMeta } from '../types/skill.js';
 import { HookManager } from './hooks.js';
 import { SessionStore } from '../services/session/sessionStore.js';
 import { EditSnapshotStore } from '../services/agent/editSnapshotStore.js';
@@ -56,6 +57,7 @@ export class BaseAgent implements AgentRuntime {
   extraTools: StructuredTool[] = [];
   mcpTools: StructuredTool[] = [];
   pluginSkillPrompt = '';
+  pluginSkills: SkillMeta[] = [];
   budget: BudgetTracker;
   sessionName: string;
   role: AgentRole;
@@ -121,6 +123,7 @@ export class BaseAgent implements AgentRuntime {
       };
       this.mcpTools = parent.mcpTools;
       this.pluginSkillPrompt = parent.pluginSkillPrompt;
+      this.pluginSkills = parent.pluginSkills;
       this.budget = previous?.budget ?? this.budget;
       this.context.state.messages = previous ? [...previous.context.state.messages] : mapStoredMessagesToChatMessages(
         structuredClone(parent.context.state.messages.map(message => message.toDict()))

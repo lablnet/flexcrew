@@ -15,6 +15,7 @@ import { AgentConfig } from './core.js';
 import { AgentMode, AgentRole } from './agent.js';
 import type { TaskTodo } from './taskTodo.js';
 import type { SubagentEntry } from './subagent.js';
+import type { SkillMeta } from './skill.js';
 
 export interface ConversationBranch {
   parentSessionName: string;
@@ -55,6 +56,8 @@ export interface AgentRuntime {
   extraTools: StructuredTool[];
   mcpTools: StructuredTool[];
   pluginSkillPrompt: string;
+  /** Skills contributed by plugins; surfaced through the skill catalog, not inlined. */
+  pluginSkills: SkillMeta[];
   role: AgentRole;
   agentMode: AgentMode;
   applyExtensions(manager: PluginManager): void;

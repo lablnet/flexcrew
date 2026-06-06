@@ -100,6 +100,10 @@ export function registerWorkspaceIpcHandlers(
     return shell.openPath(fullPath);
   });
 
+  handle('agent:show-item-in-folder', async (_e, fullPath: string) => {
+    shell.showItemInFolder(fullPath);
+  });
+
   // Cowork project operations
   handle('agent:select-cowork-project', async (_e, id: string) => {
     return selectCoworkProject(id);

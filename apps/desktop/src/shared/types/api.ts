@@ -250,6 +250,7 @@ export interface AgentApi {
   listFolderFiles: (rootDir: string, relativePath?: string) => Promise<WorkspaceFile[]>;
   readWorkspaceFile: (filePath: string) => Promise<{ content: string; fullPath: string }>;
   openPathExternal: (fullPath: string) => Promise<string>;
+  showItemInFolder?: (fullPath: string) => Promise<void>;
   pickCodeFolder: () => Promise<DesktopAgentState | null>;
   pickDesignFolder: () => Promise<DesktopAgentState | null>;
   setCodeWorkspace: (folder: string) => Promise<DesktopAgentState>;

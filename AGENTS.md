@@ -108,6 +108,12 @@ apps/
 - CLI TUI: `pnpm start` or `pnpm --filter flexcrew start`
 - Desktop dev: `pnpm dev:desktop`
 
+## Skills architecture
+
+- Skills follow the open `SKILL.md` standard with progressive disclosure: the prompt carries only the generated `flexcrew` guide (`services/skills/GlobalSkillBuilder.ts`) plus a name/description catalog filtered by agent role; bodies load via `use_skill`, bundled files via `read_skill_resource`, discovery via `search_skills`.
+- Tiers (low → high precedence): built-in (`packages/core/skills/`), plugin, user (`~/.flexcrew/skills/`), project (`<project>/.flexcrew/skills/`). Discovery lives in `services/skills/SkillRegistry.ts`; skill tools in `tools/skills/`.
+- Skill scripts run only through the VM bridge (no Docker, no host fallback); VM network is off by default and needs user approval. Finance/DataHub get no skill tools unless explicitly allowed.
+
 ## Finance architecture
 
 - Finance is a dedicated `finance` mode with `finance-*` sessions. Its built-in tools are limited to `finance_analyze` and multiple-choice questions; injected MCP/plugin tools and general filesystem/shell tools are excluded.

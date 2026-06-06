@@ -4,6 +4,7 @@
 import { AgentConfig } from '../types/core.js';
 import { AgentMode, AgentRole } from '../types/agent.js';
 import { RolePolicy } from '../types/role.js';
+import { SKILL_READ_TOOL_NAMES } from '../tools/skills/index.js';
 import {
   getChatRolePrompt,
   getCodingRolePrompt,
@@ -45,7 +46,7 @@ const DESIGN_ALLOWED = [
   'update_design_canvas', 'read_design_canvas', 'validate_design', 'export_design', 'place_reference_image',
   'web_search', 'read_url', 'read_file', 'list_files', 'file_info',
   'read_project_memory', 'write_project_memory', 'ask_multiple_choice',
-  'plan_task', 'update_todos',
+  'plan_task', 'update_todos', ...SKILL_READ_TOOL_NAMES,
 ];
 
 const CHAT_ALLOWED = [
@@ -54,12 +55,12 @@ const CHAT_ALLOWED = [
   'read_env_example', 'read_project_memory', 'list_mcp_servers', 'system_info',
   'detect_project_type', 'list_project_scripts', 'parse_diagnostics',
   'git_status', 'git_diff', 'git_diff_staged', 'git_log', 'git_show', 'git_blame',
-  'ask_multiple_choice',
+  'ask_multiple_choice', 'delegate_to_agent', ...SKILL_READ_TOOL_NAMES,
 ];
 
 const RESEARCH_ALLOWED = [
   'web_search', 'read_url', 'read_file', 'text_search', 'filename_search',
-  'list_files', 'project_tree', 'read_project_memory', 'ask_multiple_choice',
+  'list_files', 'project_tree', 'read_project_memory', 'ask_multiple_choice', ...SKILL_READ_TOOL_NAMES,
 ];
 
 const REVIEW_ALLOWED = [
@@ -73,6 +74,24 @@ const TEST_RUNNER_ALLOWED = [
   'list_project_scripts', 'run_project_script', 'read_file', 'text_search',
   'get_background_task_output', 'list_background_tasks',
 ];
+
+/**
+ * Relative capability of each role (higher = more powerful). Handing work to a
+ * higher-privilege role than the caller's needs explicit user approval.
+ *
+ * @since 0.1.0
+ */
+export const ROLE_PRIVILEGE: Record<AgentRole, number> = {
+  chat: 1,
+  research: 1,
+  review: 1,
+  finance: 1,
+  datahub: 2,
+  design: 2,
+  'test-runner': 2,
+  cowork: 3,
+  coding: 4,
+};
 
 /**
  * Default policies for each specialist role.

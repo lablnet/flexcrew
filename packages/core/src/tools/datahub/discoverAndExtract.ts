@@ -6,7 +6,7 @@ import { inferDatasetSchema } from '../../services/datahub/schema.js';
 import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { CoreTool } from '../base.js';
-import { getDatasetStore } from '../../services/datahub/datasetStore.js';
+import { getStorageProvider } from '../../services/storage/factory.js';
 import { StepWrightRunner } from '../../services/datahub/stepwrightRunner.js';
 import { TabTemplateSchema, TabTemplate } from '../../types/datahub.js';
 
@@ -52,7 +52,7 @@ export class DiscoverAndExtractTool extends CoreTool<typeof schema> {
     templates,
     quality_rules,
   }: z.infer<typeof schema>): Promise<string> {
-    const store = getDatasetStore();
+    const datahub = getStorageProvider().datahub;
     const dsName = dataset_name || `Data from ${new URL(url).hostname}`;
     const datasetId = `ds-${randomUUID()}`;
     const runId = `run-${randomUUID()}`;
@@ -71,42 +71,41 @@ export class DiscoverAndExtractTool extends CoreTool<typeof schema> {
     assertExtractionRows(rows);
     const now = new Date().toISOString();
     const fields = inferDatasetSchema(rows, activeTemplates);
-    return store.transaction(() => {
-      const id = datasetId;
-      store.saveDataset({
-        id,
-        name: dsName,
-        sourceUrl: url,
-        schema: fields,
-        createdAt: now,
-        updatedAt: now,
-      });
-      store.saveRun({
-        id: runId,
-        datasetId: id,
-        status: 'completed',
-        qualityReport,
-        rowCount: rows.length,
-        summary: `Extracted ${rows.length} records from ${url}`,
-        createdAt: now,
-        completedAt: now,
-      });
-      store.saveItems(
-        rows.map((data) => ({
-          id: `item-${randomUUID()}`,
-          datasetId: id,
-          runId,
-          data,
-          createdAt: now,
-        }))
-      );
-      return JSON.stringify({
-        status: 'completed',
-        qualityReport,
+    const id = datasetId;
+
+    await datahub.saveDataset({
+      id,
+      name: dsName,
+      sourceUrl: url,
+      schema: fields,
+      createdAt: now,
+      updatedAt: now,
+    });
+    await datahub.saveRun({
+      id: runId,
+      datasetId: id,
+      status: 'completed',
+      qualityReport,
+      rowCount: rows.length,
+      summary: `Extracted ${rows.length} records from ${url}`,
+      createdAt: now,
+      completedAt: now,
+    });
+    await datahub.insertItems(
+      rows.map((data) => ({
+        id: `item-${randomUUID()}`,
         datasetId: id,
         runId,
-        rowCount: rows.length,
-      });
+        data,
+        createdAt: now,
+      }))
+    );
+    return JSON.stringify({
+      status: 'completed',
+      qualityReport,
+      datasetId: id,
+      runId,
+      rowCount: rows.length,
     });
   }
 }

@@ -36,8 +36,20 @@ export async function executeGraphTurn(
 
   const streaming = agent.config.persistHistory
     ? new StreamingHistory(
-        () => agent.sessionStore.load(agent.sessionName) ?? agent.context.state.messages,
-        (snapshot) => agent.sessionStore.save(agent.sessionName, snapshot),
+        () => {
+          const stored = agent.storageProvider?.sessions.load(agent.sessionName);
+          if (Array.isArray(stored)) return stored;
+          const fallback = (agent.sessionStore as any).load(agent.sessionName);
+          if (Array.isArray(fallback)) return fallback;
+          return agent.context.state.messages;
+        },
+        (snapshot) => {
+          if (agent.storageProvider?.sessions) {
+            agent.storageProvider.sessions.save(agent.sessionName, snapshot);
+          } else {
+            agent.sessionStore.save(agent.sessionName, snapshot);
+          }
+        },
         agent.context.state.messages.length,
         agent.config.model,
       )

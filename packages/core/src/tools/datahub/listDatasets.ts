@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { CoreTool } from '../base.js';
-import { getDatasetStore } from '../../services/datahub/datasetStore.js';
+import { getStorageProvider } from '../../services/storage/factory.js';
 
 const schema = z.object({});
 
@@ -18,9 +18,9 @@ export class ListDatasetsTool extends CoreTool<typeof schema> {
 
   /** Describe saved datasets, recent run counts, and reusable workflows from persistent storage. */
   async _call(): Promise<string> {
-    const store = getDatasetStore();
-    const datasets = store.listDatasets();
-    const templates = store.listTemplates();
+    const datahub = getStorageProvider().datahub;
+    const datasets = await datahub.listDatasets();
+    const templates = await datahub.listTemplates();
 
     if (datasets.length === 0 && templates.length === 0) {
       return 'No datasets or templates found in DataHub yet.';
@@ -31,7 +31,7 @@ export class ListDatasetsTool extends CoreTool<typeof schema> {
     if (datasets.length > 0) {
       lines.push('**Datasets:**');
       for (const ds of datasets) {
-        const runs = store.getRuns(ds.id);
+        const runs = await datahub.listRuns(ds.id);
         const lastRun = runs[0];
         lines.push(
           `- **${ds.name}** (ID: \`${ds.id}\`) — ${lastRun ? `${lastRun.rowCount} records (Run: ${lastRun.id})` : 'No runs'}`

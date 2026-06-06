@@ -88,11 +88,11 @@
 
 ### Storage providers
 
-- [ ] Storage provider interface — sessions, messages, schedules, projects, checkpoints, datasets
-- [ ] Storage provider factory — select backend by deployment (desktop local vs hosted web)
-- [ ] SQLite provider — desktop/local (extract current stores from core)
-- [ ] Postgres provider — hosted web, multi-tenant
-- [ ] Move session, schedule, cowork, datahub stores out of core behind provider
+- [x] Storage provider interface — sessions, messages, schedules, projects, checkpoints, datasets
+- [x] Storage provider factory — select backend by deployment (desktop local vs hosted web)
+- [x] SQLite provider — desktop/local (extract current stores from core)
+- [x] Postgres provider — hosted web, multi-tenant
+- [x] Move session, schedule, cowork, datahub stores out of core behind provider
 
 ### Connectors
 

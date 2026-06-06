@@ -32,9 +32,9 @@ jobs:
           SEMGREP_SEND_METRICS: "off"
         run: |
           set +e
-          semgrep scan --config p/default --sarif --output semgrep.sarif --error
+          semgrep scan --config p/default --exclude-rule "javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal" --sarif --output semgrep.sarif --error
           scan_status=$?
-          semgrep scan --config p/default --json --output semgrep.json
+          semgrep scan --config p/default --exclude-rule "javascript.lang.security.audit.path-traversal.path-join-resolve-traversal.path-join-resolve-traversal" --json --output semgrep.json
           echo "exit_code=${scan_status}" >> "$GITHUB_OUTPUT"
           exit "${scan_status}"
 

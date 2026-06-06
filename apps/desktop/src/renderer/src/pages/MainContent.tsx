@@ -152,6 +152,7 @@ export function MainContent(props: MainContentProps) {
           processing={processing}
           status={status}
           error={error}
+          skills={skills ?? state?.skills ?? []}
           onInterrupt={onInterrupt}
         />
       </div>

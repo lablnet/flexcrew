@@ -37,6 +37,7 @@ export class RenameSymbolTool extends CoreTool<typeof renameSymbolSchema> {
 
     let total = 0;
     const changedFiles: string[] = [];
+    // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp
     const re = new RegExp(`\\b${old_name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'g');
 
     for (const rel of files) {

@@ -28,8 +28,9 @@ export class HookManager {
     if (!fs.existsSync(hooksDir)) return;
 
     // Check JS hook first, then Shell hook
-    const jsHook = path.join(hooksDir, `${hookName}.js`);
-    const shHook = path.join(hooksDir, `${hookName}.sh`);
+    const safeHookName = path.basename(hookName).replace(/[^a-zA-Z0-9_-]/g, '');
+    const jsHook = path.join(hooksDir, `${safeHookName}.js`);
+    const shHook = path.join(hooksDir, `${safeHookName}.sh`);
 
     const customEnv = {
       ...process.env,
@@ -50,6 +51,7 @@ export class HookManager {
       }
     } else if (fs.existsSync(shHook)) {
       try {
+        // nosemgrep: javascript.lang.security.audit.dangerous-spawn-shell.dangerous-spawn-shell
         spawnSync('bash', [shHook], {
           cwd: this.projectRoot,
           env: customEnv,

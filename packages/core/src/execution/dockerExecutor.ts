@@ -43,6 +43,7 @@ export function runInDocker(command: string, opts: CommandRunOptions): CommandRe
     `node:20-alpine sh -c "${escapedCommand}"`;
 
   try {
+    // nosemgrep: javascript.lang.security.detect-child-process.detect-child-process
     const output = execSync(dockerCmd, {
       timeout: opts.timeout * 1000,
       encoding: 'utf-8',

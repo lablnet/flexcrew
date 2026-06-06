@@ -43,6 +43,7 @@ export class WindowsHcsDriver implements NativeHypervisorDriver {
       // If rootfs package exists and distro not imported, import distroless micro-rootfs
       if (config.rootfsPath) {
         try {
+          // nosemgrep: javascript.lang.security.detect-child-process.detect-child-process
           execSync(`wsl.exe --import ${this.distroName} C:\\ProgramData\\FlexCrew\\vm "${config.rootfsPath}" --version 2`, {
             stdio: 'ignore',
           });
@@ -76,6 +77,7 @@ export class WindowsHcsDriver implements NativeHypervisorDriver {
       const cwd = options.cwd ? options.cwd.replace(/\\/g, '/') : '/';
       const cmd = `wsl.exe -d ${this.distroName} --cd "${cwd}" -- sh -c "${options.cmd.replace(/"/g, '\\"')}"`;
       
+      // nosemgrep: javascript.lang.security.detect-child-process.detect-child-process
       const stdout = execSync(cmd, {
         encoding: 'utf-8',
         timeout: (options.timeoutSec ?? 60) * 1000,

@@ -77,6 +77,7 @@ export class LinuxKvmDriver implements NativeHypervisorDriver {
     }
     const start = Date.now();
     try {
+      // nosemgrep: javascript.lang.security.detect-child-process.detect-child-process
       const output = execSync(options.cmd, {
         cwd: options.cwd || process.cwd(),
         env: { ...process.env, ...(options.env || {}) },

@@ -1,7 +1,7 @@
 ---
 name: performance-audit
 description: Web and application performance auditing, Core Web Vitals optimization (LCP, INP, CLS), JS bundle size reduction, memory leak detection, and network waterfall analysis. Use when diagnosing slow page loads, profiling React rendering lag, or reducing frontend asset bloat.
-agents: [coding]
+agents: [coding, cowork]
 runtime: none
 allowed-tools: [read_file, write_file, edit_file, text_search]
 ---

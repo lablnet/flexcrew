@@ -45,7 +45,16 @@ export function readSkillResource(skill: SkillMeta, relativePath: string): Resou
   const root = skillRootDir(skill);
   if (!root) return { ok: false, error: `Skill "${skill.name}" has no bundled resources.` };
 
-  const target = path.resolve(root, relativePath);
+  let target = path.resolve(root, relativePath);
+  if (!fs.existsSync(target)) {
+    const normalized = relativePath.replace(/^[/\\]+/, '').split(path.sep).join('/');
+    const all = listSkillResources(skill);
+    const match = all.find((p) => p === normalized || p.endsWith(`/${normalized}`) || path.basename(p) === normalized);
+    if (match) {
+      target = path.resolve(root, match);
+    }
+  }
+
   let realRoot: string;
   let realTarget: string;
   try {

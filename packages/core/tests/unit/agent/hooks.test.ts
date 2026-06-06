@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import * as process from 'node:process';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -14,9 +15,15 @@ const mockSpawnSync = vi.mocked(spawnSync);
 
 describe('HookManager', () => {
   let tmpDir: string;
+  let fakeHome: string;
+  let prevHome: string | undefined;
   let manager: HookManager;
 
   beforeEach(() => {
+    prevHome = process.env.FLEXCREW_HOME;
+    fakeHome = fs.mkdtempSync(path.join(os.tmpdir(), 'flexcrew-home-'));
+    process.env.FLEXCREW_HOME = fakeHome;
+
     tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'flexcrew-hooks-'));
     const hooksDir = getHooksDir(tmpDir);
     fs.mkdirSync(hooksDir, { recursive: true });
@@ -31,6 +38,12 @@ describe('HookManager', () => {
 
   afterEach(() => {
     fs.rmSync(tmpDir, { recursive: true, force: true });
+    fs.rmSync(fakeHome, { recursive: true, force: true });
+    if (prevHome !== undefined) {
+      process.env.FLEXCREW_HOME = prevHome;
+    } else {
+      delete process.env.FLEXCREW_HOME;
+    }
     vi.clearAllMocks();
   });
 
@@ -54,11 +67,38 @@ describe('HookManager', () => {
   it('no-ops when hooks directory is missing', () => {
     const emptyRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'flexcrew-no-hooks-'));
     try {
+      const emptyHome = fs.mkdtempSync(path.join(os.tmpdir(), 'flexcrew-no-home-'));
+      process.env.FLEXCREW_HOME = emptyHome;
       const mgr = new HookManager(emptyRoot);
       mgr.triggerPostEdit('src/a.ts');
       expect(mockSpawnSync).not.toHaveBeenCalled();
     } finally {
+      process.env.FLEXCREW_HOME = fakeHome;
       fs.rmSync(emptyRoot, { recursive: true, force: true });
     }
+  });
+
+  it('invokes global hooks when present', () => {
+    const globalHooksDir = path.join(fakeHome, 'hooks');
+    fs.mkdirSync(globalHooksDir, { recursive: true });
+    fs.writeFileSync(
+      path.join(globalHooksDir, 'post-edit.sh'),
+      '#!/usr/bin/env bash\necho global-edit\n',
+      { encoding: 'utf-8', mode: 0o755 }
+    );
+
+    manager.triggerPostEdit('src/index.ts');
+
+    expect(mockSpawnSync).toHaveBeenCalledWith(
+      'bash',
+      [path.join(globalHooksDir, 'post-edit.sh')],
+      expect.objectContaining({
+        cwd: tmpDir,
+        env: expect.objectContaining({
+          FLEXCREW_HOOK_FILE_PATH: 'src/index.ts',
+          FLEXCREW_PROJECT_ROOT: tmpDir,
+        }),
+      })
+    );
   });
 });

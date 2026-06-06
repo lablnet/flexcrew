@@ -167,6 +167,13 @@ export function getHooksDir(projectRoot: string): string {
   return dir;
 }
 
+/** Global user hooks directory: ~/.flexcrew/hooks/ */
+export function getGlobalHooksDir(): string {
+  const dir = path.join(getFlexCrewHome(), 'hooks');
+  fs.mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
 export function getPluginsDir(projectRoot: string): string {
   const dir = path.join(getProjectFlexCrewDir(projectRoot), 'plugins');
   fs.mkdirSync(dir, { recursive: true });

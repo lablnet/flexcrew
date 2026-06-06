@@ -156,6 +156,12 @@ export interface AgentApi {
     name: string,
     action: import('@flexcrew/core/types/datahubBrowser.js').BrowserControl
   ) => Promise<import('@flexcrew/core/types/datahubBrowser.js').DataHubBrowserState>;
+  dataHubBrowserDevice: (
+    name: string,
+    device: import('@flexcrew/core/types/datahubBrowser.js').BrowserDeviceMode,
+    width?: number,
+    height?: number
+  ) => Promise<import('@flexcrew/core/types/datahubBrowser.js').DataHubBrowserState>;
   runDataHubTemplate: (
     name: string,
     id: string

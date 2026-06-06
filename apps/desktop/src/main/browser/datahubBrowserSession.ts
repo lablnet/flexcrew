@@ -2,14 +2,18 @@ import type { BrowserTemplateBuilder } from './browserTemplateBuilder.js';
 import type { BrowserRun } from './browserRun.js';
 import type { BrowserHandoff } from './browserHandoff.js';
 import type { BrowserInputCapture } from './browserInput.js';
-import type { WebContentsView } from 'electron';
-import type { DataHubBrowserState } from '@flexcrew/core/types/datahubBrowser.js';
+import type { BrowserWindow, WebContentsView } from 'electron';
+import type { BrowserDeviceMode, DataHubBrowserState } from '@flexcrew/core/types/datahubBrowser.js';
 import type { StepWrightStep } from '@flexcrew/core/types/datahub.js';
 
 /** Per-chat state owned and disposed by DataHubBrowserService. */
 export interface BrowserSession {
   tabId: string;
   view: WebContentsView;
+  detachedWindow?: BrowserWindow | null;
+  emulatedDevice?: BrowserDeviceMode;
+  emulatedWidth?: number;
+  emulatedHeight?: number;
   networkReady: Promise<void>;
   proxyError?: Error;
   state: DataHubBrowserState;

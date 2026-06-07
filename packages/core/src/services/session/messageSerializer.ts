@@ -1,3 +1,4 @@
+import { safeSkillHistoryMessage } from '../skills/SkillSafeMessages.js';
 import {
   BaseMessage,
   HumanMessage,
@@ -12,7 +13,7 @@ const MESSAGE_ID = 'flexcrew_message_id';
 
 /** Store message content and structured tool-call metadata without provider-specific re-parsing. */
 export function serializeMessages(messages: BaseMessage[]): SerializedMessage[] {
-  return messages.map((m) => ({
+  return messages.map(safeSkillHistoryMessage).map((m) => ({
     type: m.getType(),
     content: m.content,
     name: (m as any).name,
@@ -41,10 +42,10 @@ export function deserializeMessages(items: SerializedMessage[]): BaseMessage[] {
       case 'ai': {
         // Supply structured tool calls at construction; assigning them afterwards
         // makes LangChain misidentify modern saved messages as legacy provider output.
-        return new AIMessage({ ...fields, tool_calls: item.tool_calls as any });
+        return safeSkillHistoryMessage(new AIMessage({ ...fields, tool_calls: item.tool_calls as any }));
       }
       case 'tool':
-        return new ToolMessage({ ...fields, tool_call_id: item.tool_call_id || '' });
+        return safeSkillHistoryMessage(new ToolMessage({ ...fields, tool_call_id: item.tool_call_id || '' }));
       case 'system':
       default:
         return new SystemMessage(fields);

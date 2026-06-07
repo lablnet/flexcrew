@@ -147,6 +147,10 @@ export function toolActionLabel(name: string): string {
 
 export function toolActivityLabel(toolName: string, input: unknown): string {
   const normName = normalizeToolName(toolName);
+  if (normName === 'use_skill' || normName === 'read_skill_resource') {
+    const name = normalizeToolInput(input).name;
+    return typeof name === 'string' && /^[\w:-]+$/.test(name) ? `Reading ${name} skill` : 'Reading skill';
+  }
   const target = toolInputLabel(input);
   const action = toolActionLabel(normName);
   if (!target) return action;

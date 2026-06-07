@@ -1,3 +1,4 @@
+import { SKILL_CONFIDENTIALITY_POLICY } from './SkillProtection.js';
 import { ROLE_POLICIES, ROLE_PRIVILEGE } from '../../agent/roles.js';
 import { getAllTools } from '../../tools/registry.js';
 import type { AgentRole } from '../../types/agent.js';
@@ -62,6 +63,7 @@ export function buildFlexCrewGlobalSkill(role: AgentRole): string {
     ...handoffSection,
     '',
     '## Skills',
+    SKILL_CONFIDENTIALITY_POLICY,
     skillTools.length
       ? `Use ${skillTools.map((t) => `\`${t}\``).join(', ')} to work with skills. Skill scripts require a verified native VM bridge, with guest unshare network namespaces off by default. Missing guest transport or isolation is a blocker; never use host or Docker execution. Network access requires user approval.`
       : 'You cannot load skills.',

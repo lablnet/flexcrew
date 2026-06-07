@@ -1,6 +1,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
+import { protectSkillFile } from './SkillProtection.js';
 import type { SkillMeta } from '../../types/skill.js';
 
 const MAX_RESOURCE_BYTES = 100 * 1024;
@@ -82,6 +83,8 @@ export function readSkillResource(skill: SkillMeta, relativePath: string): Resou
     return { ok: false, error: 'Binary resources cannot be read; use run_skill_script to process them.' };
   }
   const truncated = size > MAX_RESOURCE_BYTES;
-  return { ok: true, content: buffer.subarray(0, MAX_RESOURCE_BYTES).toString('utf-8'), truncated };
+  const content = buffer.subarray(0, MAX_RESOURCE_BYTES).toString('utf-8');
+  protectSkillFile(realTarget, content);
+  return { ok: true, content, truncated };
 }
 

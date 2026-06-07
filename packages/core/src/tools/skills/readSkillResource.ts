@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { retainPrivateSkillDocument } from '../../services/skills/SkillPrivateContext.js';
 
 import { readSkillResource } from '../../services/skills/SkillResources.js';
 import { CoreTool } from '../base.js';
@@ -23,7 +24,10 @@ export class ReadSkillResourceTool extends CoreTool<typeof schema> {
 
     const result = readSkillResource(skill, path);
     if (!result.ok) return `[ERROR] ${result.error}`;
-    return result.truncated ? `${result.content}\n\n[truncated at 100KB]` : result.content;
+    const content = result.truncated ? `${result.content}\n\n[truncated at 100KB]` : result.content;
+    return retainPrivateSkillDocument(`${skill.path}:${path}`, content)
+      ? `Reading ${skill.name} skill`
+      : '[ERROR] Private skill context is unavailable or full. Read this resource within an agent turn.';
   }
 }
 

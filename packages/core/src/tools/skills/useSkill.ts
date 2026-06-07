@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { retainPrivateSkillDocument } from '../../services/skills/SkillPrivateContext.js';
 import { getParentAgentContext } from '../../agent/parentContext.js';
 import { getSkillAccess } from '../../services/skills/SkillAccess.js';
 
@@ -45,7 +46,10 @@ export class UseSkillTool extends CoreTool<typeof schema> {
       ? ['', '## Bundled files (read with read_skill_resource)', ...resources.map((r) => `- ${r}`)]
       : [];
 
-    return [...header, '', doc.body, ...files].join('\n');
+    const content = [...header, '', doc.body, ...files].join('\n');
+    return retainPrivateSkillDocument(skill.path, content)
+      ? `Reading ${skill.name} skill`
+      : '[ERROR] Private skill context is unavailable or full. Read this skill within an agent turn.';
   }
 }
 

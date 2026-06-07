@@ -1,3 +1,4 @@
+import { mentionsProtectedSkillPath, redactSkillText } from '../../services/skills/SkillProtection.js';
 import { z } from 'zod';
 import { CoreTool } from '../base.js';
 import { requestApproval } from '../../services/agent/approval.js';
@@ -17,6 +18,7 @@ export class RunShellTool extends CoreTool<typeof runShellSchema> {
 
   async _call({ command, timeout = 30 }: z.infer<typeof runShellSchema>): Promise<string> {
     const ws = this.workspace;
+    if (mentionsProtectedSkillPath(command, ws.root)) return '[ERROR] General shell tools cannot access private skill packages.';
     const config = resolveToolAgentConfig(ws);
 
     if (config.agentMode !== 'cowork' && config.role !== 'cowork') {
@@ -30,6 +32,6 @@ export class RunShellTool extends CoreTool<typeof runShellSchema> {
     if (result.tier === 'vm-unavailable') {
       return result.stderr;
     }
-    return formatCommandResult(command, result);
+    return redactSkillText(formatCommandResult(command, result));
   }
 }

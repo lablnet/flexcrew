@@ -1,3 +1,4 @@
+import { isProtectedSkillPath } from '../../services/skills/SkillProtection.js';
 import { z } from 'zod';
 import { CoreTool } from '../base.js';
 import { getBestSearchAdapter } from './adapters/grep.js';
@@ -29,6 +30,7 @@ export class TextSearchTool extends CoreTool<typeof textSearchSchema> {
     }
 
     return results
+      .filter(result => !isProtectedSkillPath(ws.resolve(result.path)))
       .map(r => `${r.path}:${r.line}: ${r.content}`)
       .join('\n');
   }

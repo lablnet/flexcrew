@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { CoreTool } from '../base.js';
-import { getDatasetStore } from '../../services/datahub/datasetStore.js';
+import { getStorageProvider } from '../../services/storage/factory.js';
 import { DatasetDiffEngine } from '../../services/datahub/diffEngine.js';
 
 const schema = z.object({
@@ -32,11 +32,11 @@ export class DiffDatasetsTool extends CoreTool<typeof schema> {
     run_b_id,
     key_field,
   }: z.infer<typeof schema>): Promise<string> {
-    const store = getDatasetStore();
-    const dataset = store.getDataset(dataset_id);
+    const datahub = getStorageProvider().datahub;
+    const dataset = await datahub.getDataset(dataset_id);
     if (!dataset) return `[ERROR] Dataset not found: ${dataset_id}`;
 
-    const runs = store.getRuns(dataset_id);
+    const runs = await datahub.listRuns(dataset_id);
     if (runs.length < 2 && (!run_a_id || !run_b_id)) {
       return `[NOTE] Dataset '${dataset.name}' only has ${runs.length} run. Need at least 2 runs to compare deltas.`;
     }
@@ -44,8 +44,8 @@ export class DiffDatasetsTool extends CoreTool<typeof schema> {
     const bId = run_b_id || runs[0].id;
     const aId = run_a_id || runs[1].id;
 
-    const itemsA = store.getAllItems(dataset_id, aId);
-    const itemsB = store.getAllItems(dataset_id, bId);
+    const itemsA = await datahub.getItems(dataset_id, aId);
+    const itemsB = await datahub.getItems(dataset_id, bId);
 
     const diff = DatasetDiffEngine.compareRuns(dataset_id, aId, itemsA, bId, itemsB, key_field);
 

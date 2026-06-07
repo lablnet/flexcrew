@@ -5,7 +5,8 @@ import type { TemplateTransforms } from '../../types/datahubTransforms.js';
 import { templateRevision } from './templateHistory.js';
 import { randomUUID } from 'node:crypto';
 import type { TabTemplate } from '../../types/datahub.js';
-import { getDatasetStore } from './datasetStore.js';
+import { getStorageProvider } from '../storage/factory.js';
+import type { DatasetStore } from './datasetStore.js';
 import { StepWrightRunner } from './stepwrightRunner.js';
 import { inferDatasetSchema } from './schema.js';
 import { assertExtractionRows } from './templateValidation.js';
@@ -27,8 +28,11 @@ export interface SaveVerifiedTemplateInput {
  * @param input Template metadata and the exact steps to validate and save.
  * @returns The active template, verification preview, and a pending review for an existing definition.
  */
-export async function saveVerifiedTemplate(input: SaveVerifiedTemplateInput) {
-  const store = getDatasetStore();
+export async function saveVerifiedTemplate(
+  input: SaveVerifiedTemplateInput,
+  providedStore?: DatasetStore
+) {
+  const store = providedStore ?? getStorageProvider().datahub.getRawStore!();
   const existing = input.template_id ? store.getTemplate(input.template_id) : null;
   if (input.template_id && !existing) throw new Error('Template to update was not found.');
   const templates = withSourceNavigation(input.templates, input.url);

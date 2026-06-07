@@ -191,7 +191,7 @@ export async function exportComparisonToFile(
   options: ExportComparisonOptions,
   providedStore?: DatasetStore
 ): Promise<string> {
-  const store = providedStore ?? (await import('./datasetStore.js')).getDatasetStore();
+  const store = providedStore ?? (await import('../storage/factory.js')).getStorageProvider().datahub.getRawStore!();
   const dataset = store.getDataset(options.datasetId);
   if (!dataset) {
     throw new Error(`Dataset with id ${options.datasetId} not found.`);

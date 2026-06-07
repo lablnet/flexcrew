@@ -1,7 +1,7 @@
 import type { IpcMainInvokeEvent } from 'electron';
 import { ComparisonWorkerClient } from '@flexcrew/core/services/datahub/comparison/workerClient.js';
 import { RunComparisonSchema } from '@flexcrew/core/services/datahub/runComparison.js';
-import { getDatasetStore } from '@flexcrew/core/services/datahub/datasetStore.js';
+import { getStorageProvider } from '@flexcrew/core/services/storage/factory.js';
 
 type Handle = (
   channel: string,
@@ -30,7 +30,7 @@ export function registerComparisonHandlers(
     event.sender.once('destroyed', destroyed);
     try {
       return await client.compare(
-        getDatasetStore().databasePath,
+        getStorageProvider().datahub.databasePath!,
         settings,
         controller.signal,
         (progress) => {

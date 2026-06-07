@@ -62,6 +62,8 @@ export interface AgentConfig {
   coworkProjectId?: string;
   /** Desktop: fixed root for session history (decoupled from workspace folder). */
   sessionStoreRoot?: string;
+  /** Active storage provider instance (decoupled persistence backend). */
+  storageProvider?: any;
 }
 
 export interface AttachedFile {

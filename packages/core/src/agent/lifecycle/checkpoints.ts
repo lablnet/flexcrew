@@ -13,7 +13,9 @@ import { saveHistory } from './history.js';
  */
 export async function listCheckpoints(agent: AgentRuntime) {
   // Get last 20 graph checkpoints
-  const graphPoints = await agent.checkpointer.listSnapshots(agent.sessionName, 20);
+  const graphPoints = agent.storageProvider?.checkpoints
+    ? await agent.storageProvider.checkpoints.listSnapshots(agent.sessionName, 20)
+    : await agent.checkpointer.listSnapshots(agent.sessionName, 20);
   // Get last 20 edit checkpoints
   const filePoints = agent.editSnapshots.list();
   // Merge graph and file checkpoints
@@ -57,7 +59,9 @@ export async function rewind(agent: AgentRuntime, checkpointId?: string): Promis
 
   // Get target checkpoint ID if not provided
   if (!targetId) {
-    const history = await agent.checkpointer.listSnapshots(agent.sessionName, 2);
+    const history = agent.storageProvider?.checkpoints
+      ? await agent.storageProvider.checkpoints.listSnapshots(agent.sessionName, 2)
+      : await agent.checkpointer.listSnapshots(agent.sessionName, 2);
     // If no graph checkpoints, try file checkpoints
     if (history.length < 2) {
       const fileOnly = agent.editSnapshots.list()[0];

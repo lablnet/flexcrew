@@ -2,10 +2,8 @@
  * Desktop cron runner: executes enabled scheduled tasks from the project store.
  */
 import cron from 'node-cron';
-import {
-  listSchedules,
-  type ScheduledTask,
-} from '@flexcrew/core/services/schedule/scheduleStore.js';
+import type { ScheduledTask } from '@flexcrew/core/types/schedule.js';
+import { getStorageProvider } from '@flexcrew/core/services/storage/factory.js';
 
 type TaskRunner = (task: ScheduledTask) => Promise<void>;
 
@@ -32,7 +30,9 @@ export function stopScheduleRunner(): void {
  */
 export function startScheduleRunner(projectRoot: string, runTask: TaskRunner): void {
   stopScheduleRunner();
-  const tasks = listSchedules(projectRoot).filter((t) => t.enabled);
+  const provider = getStorageProvider(projectRoot);
+  const raw = provider.schedules.listSchedules(projectRoot);
+  const tasks = (Array.isArray(raw) ? raw : []).filter((t) => t.enabled);
 
   for (const task of tasks) {
     if (!task.cron || task.frequency === 'manual') continue;

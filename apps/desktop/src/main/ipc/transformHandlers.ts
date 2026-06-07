@@ -1,9 +1,13 @@
 import type { IpcMainInvokeEvent } from 'electron';
-import { getDatasetStore } from '@flexcrew/core/services/datahub/datasetStore.js';
+import { getStorageProvider } from '@flexcrew/core/services/storage/factory.js';
 import {
   getTransformSettings,
   saveTransformSettings,
 } from '@flexcrew/core/services/datahub/transforms/settings.js';
+
+function getDataHubStore() {
+  return getStorageProvider().datahub.getRawStore!();
+}
 
 /** Keep field cleaning configuration a trusted user action with revision protection. */
 export function registerTransformHandlers(
@@ -12,13 +16,13 @@ export function registerTransformHandlers(
   onChange?: () => void
 ): void {
   handle('datahub:transform-settings', (_event, id: string) =>
-    getTransformSettings(getDatasetStore(), id)
+    getTransformSettings(getDataHubStore(), id)
   );
   handle(
     'datahub:transform-save',
     (_event, name: string, id: string, transforms: unknown, revision: string) => {
       requireActive(name);
-      const template = saveTransformSettings(getDatasetStore(), id, transforms, revision);
+      const template = saveTransformSettings(getDataHubStore(), id, transforms, revision);
       onChange?.();
       return template;
     }

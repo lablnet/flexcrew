@@ -4,13 +4,14 @@
  * @since 0.1.0
  * @author Muhammad Umer Farooq<umer@lablnet.com>
  */
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 
 export type ArtifactKind = 'markdown' | 'pdf' | 'image' | 'docx' | 'xlsx' | 'generic';
 
 export interface UseArtifactViewerReturn {
   fileName: string;
   fullPath: string;
+  fileUrl: string;
   content: string;
   loading: boolean;
   error: string | null;
@@ -37,6 +38,8 @@ export function useArtifactViewer(artifactPath: string | null): UseArtifactViewe
   const [loading, setLoading] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState<boolean>(false);
+  const copyTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (copyTimer.current) clearTimeout(copyTimer.current); }, []);
 
   const kind = artifactPath ? detectArtifactKind(artifactPath) : 'generic';
   const fileName = artifactPath ? (artifactPath.split(/[/\\]/).pop() || artifactPath) : '';
@@ -54,38 +57,25 @@ export function useArtifactViewer(artifactPath: string | null): UseArtifactViewe
     setLoading(true);
     setError(null);
 
-    // If it's a binary file like docx/xlsx, we only resolve path without reading full text
-    if (kind === 'docx' || kind === 'xlsx' || kind === 'pdf' || kind === 'image') {
-      window.agentApi
-        ?.readWorkspaceFile(artifactPath)
-        .then((res) => {
-          if (!isMounted) return;
-          setFullPath(res.fullPath || artifactPath);
-          setLoading(false);
-        })
-        .catch(() => {
-          if (!isMounted) return;
-          setFullPath(artifactPath);
-          setLoading(false);
-        });
-      return () => {
-        isMounted = false;
-      };
+    setContent('');
+    setFullPath('');
+    setCopied(false);
+    const api = window.agentApi;
+    if (!api) {
+      setError('Desktop file access is unavailable.');
+      setLoading(false);
+      return;
     }
-
-    // For markdown or text files, read file contents
-    window.agentApi
-      ?.readWorkspaceFile(artifactPath)
+    api.readWorkspaceFile(artifactPath, kind !== 'markdown')
       .then((res) => {
         if (!isMounted) return;
         setContent(res.content || '');
-        setFullPath(res.fullPath || artifactPath);
+        setFullPath(res.fullPath);
         setLoading(false);
       })
       .catch((err) => {
         if (!isMounted) return;
-        const msg = err instanceof Error ? err.message : String(err);
-        setError(msg.replace(/^Error invoking remote method '[^']+': (?:Error: )?/, ''));
+        setError(err instanceof Error ? err.message : String(err));
         setLoading(false);
       });
 
@@ -99,7 +89,8 @@ export function useArtifactViewer(artifactPath: string | null): UseArtifactViewe
     try {
       await navigator.clipboard.writeText(content);
       setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
+      if (copyTimer.current) clearTimeout(copyTimer.current);
+      copyTimer.current = setTimeout(() => setCopied(false), 2000);
     } catch {
       // ignore clipboard error
     }
@@ -126,6 +117,7 @@ export function useArtifactViewer(artifactPath: string | null): UseArtifactViewe
   return {
     fileName,
     fullPath,
+    fileUrl: fullPath ? `file://${fullPath.split('/').map(part => encodeURIComponent(part)).join('/')}` : '',
     content,
     loading,
     error,

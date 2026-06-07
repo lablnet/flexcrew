@@ -1,0 +1,11 @@
+{
+  "currency": "PKR",
+  "period": "Example month (replace)",
+  "categories": [
+    {
+      "name": "Example category (replace)",
+      "budget": 100,
+      "actual": 80
+    }
+  ]
+}

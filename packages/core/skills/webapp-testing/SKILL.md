@@ -26,7 +26,7 @@ flowchart LR
 
 1. **Phase 1: Reconnaissance**:
    - Navigate to target URL (`page.goto(url)`).
-   - Wait for network idle (`page.wait_for_load_state("networkidle")`).
+   - Wait for a relevant visible application-ready element using a web-first assertion.
    - Query interactive accessibility tree: discover elements via `page.get_by_role()`, `page.get_by_label()`, and `page.get_by_text()`. Never rely on fragile generated CSS classes (e.g. `.css-19v8x0`).
 2. **Phase 2: Action Execution**:
    - Perform user interactions with auto-waiting.
@@ -42,3 +42,7 @@ flowchart LR
 ## 2. Package Structure
 - `tasks/e2e_recon_act.md`: In-depth testing loop with resilience patterns.
 - `references/locator_strategies.md`: Hierarchy of locator robustness (Roles > Labels > Text > TestIDs > CSS).
+
+## Scope and routing
+
+Use this skill to verify user-visible behavior with assertions, console/network evidence, and screenshots. Use `playwright` for reusable scripting patterns. Wait for an observed application-ready element rather than assuming network idle (streaming/polling apps may never become idle).

@@ -1,34 +1,45 @@
 #!/usr/bin/env python3
-"""
-recalc_sheets.py - Trigger LibreOffice calculation engine to refresh cached formula results in .xlsx.
-"""
-import os
-import sys
-import subprocess
+"""Recalculate an XLSX, validate cached results, and publish a new workbook."""
 import argparse
+import os
+from pathlib import Path
+import shutil
+import sys
+import tempfile
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "_shared"))
+from rendering import office_convert
+from audit_sheets import audit_workbook
+
 
 def main():
-    parser = argparse.ArgumentParser(description="Recalculate Excel formulas using headless LibreOffice.")
-    parser.add_argument("input", help="Path to input .xlsx")
-    parser.add_argument("--out_dir", default=os.environ.get("FLEXCREW_OUTPUT_DIR", "."), help="Output directory")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("input")
+    parser.add_argument("--out_dir", "--out-dir", default=os.environ.get("FLEXCREW_OUTPUT_DIR", "."))
     args = parser.parse_args()
-
-    input_file = os.path.abspath(args.input)
-    if not os.path.isfile(input_file):
-        sys.stderr.write(f"Error: file not found: {args.input}\n")
-        sys.exit(1)
-
-    os.makedirs(args.out_dir, exist_ok=True)
-    # Convert to PDF and back, or convert to HTML to force evaluation
-    cmd = ["libreoffice", "--headless", "--convert-to", "pdf", "--outdir", args.out_dir, input_file]
     try:
-        res = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=60)
-        if res.returncode == 0:
-            print(f"[SUCCESS] Recalculated and exported verification PDF in {args.out_dir}")
-        else:
-            print(f"[WARN] LibreOffice returned non-zero code: {res.stderr.decode()}")
-    except Exception as e:
-        print(f"[FAIL] Could not run LibreOffice: {e}")
+        source = Path(args.input).resolve(strict=True)
+        if source.suffix.lower() != ".xlsx":
+            raise ValueError("Only .xlsx workbooks are supported; macro workbooks are not converted.")
+        destination = Path(args.out_dir).resolve()
+        destination.mkdir(parents=True, exist_ok=True)
+        target = destination / f"{source.stem}-recalculated.xlsx"
+        if target == source:
+            raise ValueError("Output must differ from the source workbook.")
+        with tempfile.TemporaryDirectory(prefix=".recalc-", dir=destination) as temporary:
+            workbook = office_convert(source, Path(temporary), "xlsx:Calc MS Excel 2007 XML")
+            errors = audit_workbook(workbook, require_cache=True)
+            if errors:
+                raise ValueError("Recalculated workbook failed validation: " + "; ".join(errors[:20]))
+            staged = Path(temporary) / target.name
+            shutil.copyfile(workbook, staged)
+            os.replace(staged, target)
+        print(f"[OK] Saved recalculated workbook: {target}")
+    except Exception as error:
+        print(f"[ERROR] {error}", file=sys.stderr)
+        return 1
+    return 0
+
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

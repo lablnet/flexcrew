@@ -1,13 +1,5 @@
-# Web Artifact Iframe Sandbox Security
+# Isolation requirements for an embedded HTML viewer
 
-- Sandbox attributes: `sandbox="allow-scripts"` (strictly omit `allow-same-origin` to prevent credential access).
-- Network access: Disallowed by default inside artifact preview frames.
+Use `sandbox="allow-scripts"` without `allow-same-origin`, popups, forms, or top navigation. Sandboxing does not disable network requests: independently enforce a CSP blocking external resources and connections. Do not expose Node, preload, IPC, or workspace credentials to artifact content.
 
-## Iframe Sandbox Security Standards
-- Use `sandbox="allow-scripts"` to prevent parent window access.
-- Strictly omit `allow-same-origin` to isolate cookies and local storage.
-
-### Sandbox Flags
-- `sandbox="allow-scripts"`: Permits JavaScript execution.
-- Strictly omit `allow-same-origin` to isolate cookies and local storage.
-- Never grant `allow-top-navigation` or `allow-popups` without explicit user consent.
+These are implementation requirements for a future viewer. The current artifact pane does not embed interactive HTML; do not describe external opening as isolated execution.

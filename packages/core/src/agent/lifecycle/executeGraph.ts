@@ -21,7 +21,7 @@ export async function executeGraphTurn(
   agent: AgentRuntime,
   messages: BaseMessage[],
   maxToolCalls?: number,
-  runConfig?: GraphTurnOptions
+  runConfig?: GraphTurnOptions,
 ): Promise<AgentGraphResult> {
   const signal = runConfig?.signal as AbortSignal | undefined;
   // Set recursion limit
@@ -75,6 +75,10 @@ export async function executeGraphTurn(
         recursionLimit,
         ...graphConfig(agent),
         ...runConfig,
+        configurable: {
+          ...graphConfig(agent).configurable,
+          ...runConfig?.configurable,
+        },
         callbacks,
       }
     );

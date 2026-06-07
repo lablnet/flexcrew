@@ -98,3 +98,9 @@ CREATE INDEX idx_ledger_account_time ON account_ledger_entries (account_id, crea
 - **Security**: Zero Trust mTLS between internal microservices. AES-256 GCM encryption at rest; TLS 1.3 in transit.
 - **Metrics & Tracing**: OpenTelemetry traces propagated via W3C headers to Jaeger/Datadog. Key alerts on p99 latency spikes and dead-letter queue growth.
 ```
+
+## Template contract
+
+This package is an authoring blueprint and sample brief, not a pre-rendered Office file. Read `references/blueprint.md` and `examples/sample_brief.md`, then load the target format skill before generation. Treat sample content as illustrative; never present it as user data.
+
+Use the user's facts, preserve missing values as clearly marked placeholders, and verify all financial units, dates, formulas, and citations. Render and inspect final Office/PDF output; a text outline is insufficient. Deliver the final requested file separately from QA previews.

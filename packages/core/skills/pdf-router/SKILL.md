@@ -27,5 +27,5 @@ flowchart TD
 ---
 
 ## 2. Handoff Protocol
-- If generating a PDF report, invoke `pdf` with `tasks/generate_reportlab.md`.
-- If parsing an invoice or receipt, route to `invoice-extractor` or `pdf` with `tasks/extract_text_tables.md`.
+- If generating a PDF report, load `pdf`, then call `read_skill_resource` with name="pdf" and path="tasks/generate_reportlab.md".
+- If parsing an invoice or receipt, route to `invoice-extractor` or `pdf`, then call `read_skill_resource` with name="pdf" and path="tasks/extract_text_tables.md".

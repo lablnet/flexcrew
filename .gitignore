@@ -156,3 +156,7 @@ native/hypermachine/linux/kvm-runner
 native/hypermachine/images/
 *.ext4
 rootfs.tar.gz
+
+# Python skill execution caches
+__pycache__/
+*.py[cod]

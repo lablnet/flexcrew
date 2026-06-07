@@ -5,17 +5,27 @@
  * @author Muhammad Umer Farooq<umer@lablnet.com>
  */
 
+export interface VmSharedDirectory {
+  tag: string;
+  hostPath: string;
+  readOnly: boolean;
+  /** Absolute POSIX path where the guest agent mounts this share. */
+  guestPath?: string;
+}
+
+export interface VmDriverReadiness {
+  ready: boolean;
+  message: string;
+  sharedDirectories: boolean;
+}
+
 export interface VmConfig {
   cpuCount: number;
   memoryMb: number;
   kernelPath?: string;
   initrdPath?: string;
   rootfsPath?: string;
-  sharedDirectories: Array<{
-    tag: string;
-    hostPath: string;
-    readOnly: boolean;
-  }>;
+  sharedDirectories: VmSharedDirectory[];
   vsockPort: number;
 }
 
@@ -33,6 +43,7 @@ export interface VmExecOptions {
   cwd?: string;
   env?: Record<string, string>;
   timeoutSec?: number;
+  mounts?: Array<{ tag: string; guestPath: string; readOnly: boolean }>;
 }
 
 export interface VmExecResult {
@@ -45,6 +56,8 @@ export interface VmExecResult {
 export interface NativeHypervisorDriver {
   readonly backendName: 'virtualization.framework' | 'hcs' | 'kvm';
   isSupported(): boolean;
+  /** Runtime transport capability, separate from OS/hardware support. */
+  getReadiness(): VmDriverReadiness;
   start(config: VmConfig): Promise<void>;
   stop(): Promise<void>;
   execute(options: VmExecOptions): Promise<VmExecResult>;

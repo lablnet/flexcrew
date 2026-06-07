@@ -54,7 +54,7 @@ describe('SkillRunner', () => {
     expect(execute.mock.calls[0][1]).toBe(workspace());
     if (result.ok) {
       expect(result.artifacts).toEqual([
-        { path: '.flexcrew/skill-runs/run1/page-1.png', bytes: 3, mime: 'image/png' },
+        { path: '.flexcrew/skill-runs/run1/page-1.png', bytes: 3, mime: 'image/png', purpose: 'final' },
       ]);
     }
   });

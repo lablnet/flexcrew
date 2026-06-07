@@ -1,6 +1,6 @@
 ---
 name: markdown-export
-description: Professional methodology and automated tools for Markdown to Word/PDF/HTML Conversion with Themes. Use when handling markdown-export tasks.
+description: Convert supplied Markdown into DOCX, PDF, or portable HTML while preserving headings, tables, links, and code blocks.
 agents: [cowork]
 runtime: none
 allowed-tools: [read_file, write_file, edit_file]
@@ -8,12 +8,12 @@ allowed-tools: [read_file, write_file, edit_file]
 
 # Markdown to Word/PDF/HTML Conversion with Themes Skill
 
-Governs the systematic execution, quality assurance, and deliverable standards for Markdown to Word/PDF/HTML Conversion with Themes.
 
----
+## Workflow
 
-## 1. Core Operating Methodology
-Detailed workflows, execution checklists, and standards are maintained in the accompanying package playbooks.
+1. Inspect source Markdown and choose the requested output format. Load docx/pdf or web-artifacts-builder as appropriate.
+2. Read tasks/docx_conversion.md. Use an actually installed converter in the VM; report unsupported syntax and preserve the source.
+3. Render and inspect the converted output; validate links and tables before returning the final file.
 
 ## 2. Package Structure
 - `tasks/docx_conversion.md`: Primary step-by-step task playbook.

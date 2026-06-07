@@ -1,6 +1,6 @@
 ---
 name: output-accessibility-check
-description: Professional methodology and automated tools for Document Deliverable Accessibility & Screen Reader Audit. Use when handling output-accessibility-check tasks.
+description: Audit document and slide deliverables for heading order, table structure, reading order, alt text, contrast, and keyboard or screen-reader usability.
 agents: [coding]
 runtime: none
 allowed-tools: [read_file, write_file, edit_file]
@@ -8,12 +8,12 @@ allowed-tools: [read_file, write_file, edit_file]
 
 # Document Deliverable Accessibility & Screen Reader Audit Skill
 
-Governs the systematic execution, quality assurance, and deliverable standards for Document Deliverable Accessibility & Screen Reader Audit.
 
----
+## Workflow
 
-## 1. Core Operating Methodology
-Detailed workflows, execution checklists, and standards are maintained in the accompanying package playbooks.
+1. Read tasks/deliverable_audit.md and load the relevant file-format skill.
+2. Inspect semantic structure as well as rendered pages; identify inaccessible tables, missing alt text, and unclear links.
+3. Report concrete findings and verified fixes. Automated structural checks do not establish full accessibility conformance.
 
 ## 2. Package Structure
 - `tasks/deliverable_audit.md`: Primary step-by-step task playbook.

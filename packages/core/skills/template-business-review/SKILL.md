@@ -64,3 +64,9 @@ Slide 10: Decision Gate & Executive Q&A
 - **16:9 Widescreen Aspect Ratio**: Always enforce 16:9 widescreen layout (`13.333 in x 7.5 in`).
 - **Typography**: Single dominant modern sans font (Calibri / Arial), headers 32pt bold, body 14pt-16pt.
 - **Data Callouts**: Use bold visual metric cards (`$4.2M ARR` in 44pt text) rather than burying numbers in paragraphs.
+
+## Template contract
+
+This package is an authoring blueprint and sample brief, not a pre-rendered Office file. Read `references/blueprint.md` and `examples/sample_brief.md`, then load the target format skill before generation. Treat sample content as illustrative; never present it as user data.
+
+Use the user's facts, preserve missing values as clearly marked placeholders, and verify all financial units, dates, formulas, and citations. Render and inspect final Office/PDF output; a text outline is insufficient. Deliver the final requested file separately from QA previews.

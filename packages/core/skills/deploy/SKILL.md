@@ -37,3 +37,7 @@ This skill governs preflight verification, rollout execution, and rollback strat
 ## 2. Package Structure
 - `tasks/preflight_checklist.md`: Step-by-step pre-deployment checklist.
 - `references/rollback_runbook.md`: Instant rollback runbook and incident response actions.
+
+## Scope and routing
+
+Use this skill for an explicitly requested deployment workflow. Use `deployment-checklist` for a read-only readiness assessment. Inspect the actual provider and project commands first; rollout thresholds are examples to adapt to the service SLO. Do not claim an automated rollback or deployment exists merely because this guide describes one.

@@ -12,6 +12,7 @@ export interface SkillInfo {
   name: string;
   description: string;
   source?: string;
+  accessLabel?: string;
 }
 
 export interface DesktopAgentState {

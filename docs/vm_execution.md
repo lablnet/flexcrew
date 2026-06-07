@@ -27,15 +27,33 @@ resolveExecutionTier(config):
 |------|----------------|
 | `host` | `hostExecutor.ts` — project cwd |
 | `docker` | `dockerExecutor.ts` — `docker run --network none` |
-| `vm` | `vmExecutor.ts` → desktop `VmBridge` → Docker (v1) |
+| `vm` | `vmExecutor.ts` → injected desktop `VmBridge`, otherwise the native fallback chain |
 
 ### Desktop & CLI VM service
 
-`HypermachineManager` and `VmBridge` provide zero-setup OS-native hypervisors:
+`HypermachineManager` distinguishes OS support from an installed command transport. OS support alone does not make a backend ready:
 1. **macOS**: Apple `Virtualization.framework` (`native/hypermachine/mac/vz-runner`)
 2. **Windows**: Native Hyper-V / distroless WSL2 (`wsl.exe --import`)
 3. **Linux**: Direct `/dev/kvm` (`native/hypermachine/linux/kvm-runner`)
 4. **Fallback**: Lima → WSL2 → Docker via `nativeVmExecutor.ts`.
+
+The bundled KVM runner has no guest command channel and is unavailable for execution. A macOS runner must provide a guest command/mount transport; the prototype Swift runner alone is insufficient. Host execution is never substituted for a missing native transport.
+
+### Skill execution and workspace shares
+
+`run_skill_script` uses the stricter `SkillVmExecutor` contract, not the general VM/Docker fallback chain. A bridge must declare `isolation: 'native-vm'` and implement `withSkillWorkspace`. The native bridge holds a serialized lease across dependency probing and script execution, with these shares:
+
+| Host directory | Guest directory | Access |
+|---|---|---|
+| Selected workspace | `/mnt/flexcrew/workspace` | Read/write |
+| Selected skill directory | `/mnt/flexcrew/skills/<skill-folder>` | Read-only |
+| Bundle `_shared` helper directory, when present | `/mnt/flexcrew/skills/_shared` | Read-only |
+
+Scripts, output directories, working directories, and absolute workspace/skill arguments use guest paths. Artifact collection uses the original host workspace. The lease stops the guest on completion or failure to revoke its shares before another workspace runs.
+
+A compatible macOS runner ships a `<runner-path>.capabilities.json` descriptor containing `protocolVersion: 1`, `commandTransport: true`, and `sharedDirectories: true`. These fields describe an implemented transport; adding the descriptor does not implement one. The runner must consume the `--share` configuration, create the Unix relay passed with `--socket`, and emit `HYPERMACHINE_VM_READY` only when the guest command channel is ready. Startup is bounded to 30 seconds.
+
+Commands cross the relay as newline-delimited JSON with `cmd`, `cwd`, `env`, `timeoutSec`, and `mounts` (tag, guest path, read-only flag). The guest transport must mount the configured tags at those guest paths before executing. Responses carry `stdout`, `stderr`, and an integer `exitCode`. Split packets are supported; closed connections, malformed responses, and timeouts fail explicitly. Legacy bridges without explicit mount support cannot execute skill scripts.
 
 ### VM unavailable
 
@@ -60,4 +78,4 @@ All of the above call `executeToolCommand()` → `executeCommand()`.
 
 ## Network
 
-Docker/VM containers run with `--network none` by default.
+Docker uses `--network none` by default. Skill commands run in a fresh guest network namespace using `unshare --net` unless network access was explicitly approved; unavailable namespace isolation is a failure. No host or Docker fallback is permitted for skill scripts.

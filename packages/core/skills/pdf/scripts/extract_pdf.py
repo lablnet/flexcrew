@@ -32,6 +32,9 @@ def main():
                 })
             print(json.dumps({"total_pages": len(pdf.pages), "pages": pages}, indent=2))
     except ImportError:
+        if args.tables:
+            sys.stderr.write("Table extraction requires pdfplumber in the VM.\n")
+            sys.exit(1)
         # Fallback to pypdf
         try:
             from pypdf import PdfReader

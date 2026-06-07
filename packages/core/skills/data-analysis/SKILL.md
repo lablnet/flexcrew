@@ -28,3 +28,7 @@ Provides an institutional workflow for ingesting structured data, computing robu
 ## 2. Package Structure
 - `tasks/exploratory_data_analysis.md`: Detailed EDA playbook.
 - `scripts/analyze_dataset.py`: Automated profiling script outputting JSON summaries and distribution plots.
+
+## Scope and routing
+
+Use this skill for descriptive profiling, summaries, correlations, and charts. Use `data-cleaning` for a dedicated cleaning deliverable. Use `data-science` for statistical inference, experiments, predictive models, or forecasting. Do not fit a model for a descriptive question.

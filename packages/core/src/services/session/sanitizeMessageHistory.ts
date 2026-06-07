@@ -1,4 +1,5 @@
 import { AIMessage, BaseMessage, ToolMessage } from '@langchain/core/messages';
+import { isLegacySkillPrompt } from './transientMessages.js';
 
 const STUB_TOOL_RESULT =
   '[Tool execution incomplete — result was not recorded. The agent may retry if needed.]';
@@ -10,11 +11,12 @@ const STUB_TOOL_RESULT =
  * This repairs histories corrupted by mid-turn saves, interrupts, or parallel tool execution.
  */
 export function sanitizeMessageHistory(messages: BaseMessage[]): BaseMessage[] {
+  const source = messages.filter(message => !isLegacySkillPrompt(message));
   const out: BaseMessage[] = [];
   let i = 0;
 
-  while (i < messages.length) {
-    const msg = messages[i]!;
+  while (i < source.length) {
+    const msg = source[i]!;
 
     // Results are only valid directly after the AI call that requested them.
     // Unmatched results can survive interrupted/restored conversations.
@@ -43,8 +45,8 @@ export function sanitizeMessageHistory(messages: BaseMessage[]): BaseMessage[] {
 
     const toolMsgs: ToolMessage[] = [];
     let j = i + 1;
-    while (j < messages.length && messages[j]!.getType() === 'tool') {
-      toolMsgs.push(messages[j] as ToolMessage);
+    while (j < source.length && source[j]!.getType() === 'tool') {
+      toolMsgs.push(source[j] as ToolMessage);
       j++;
     }
 

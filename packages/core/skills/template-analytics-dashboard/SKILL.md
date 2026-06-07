@@ -30,3 +30,9 @@ Use this skill when constructing a metrics workbook, business intelligence score
    - Columns: Month 0, Month 1, Month 2 ... Month 12.
    - Formatting: 3-color conditional formatting gradient (dark green 100% -> light green 50% -> pale grey 0%).
 3. **Data Integrity**: Never hardcode summary numbers; link directly to raw data using `SUMIFS`, `COUNTIFS`, or `XLOOKUP`.
+
+## Template contract
+
+This package is an authoring blueprint and sample brief, not a pre-rendered Office file. Read `references/blueprint.md` and `examples/sample_brief.md`, then load the target format skill before generation. Treat sample content as illustrative; never present it as user data.
+
+Use the user's facts, preserve missing values as clearly marked placeholders, and verify all financial units, dates, formulas, and citations. Render and inspect final Office/PDF output; a text outline is insufficient. Deliver the final requested file separately from QA previews.

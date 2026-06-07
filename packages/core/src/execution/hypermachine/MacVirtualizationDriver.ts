@@ -1,7 +1,8 @@
 import * as os from 'os';
 import * as fs from 'fs';
-import { spawn, exec, ChildProcess } from 'child_process';
-import * as net from 'net';
+import { spawn, ChildProcess } from 'child_process';
+import { sendGuestCommand } from './GuestSocketClient.js';
+import { getFlexCrewHome } from '../../paths/flexcrewPaths.js';
 import {
   NativeHypervisorDriver,
   VmConfig,
@@ -26,6 +27,34 @@ export class MacVirtualizationDriver implements NativeHypervisorDriver {
   private lastError?: string;
   private vsockSocketPath?: string;
 
+  constructor(private readonly runnerPath?: string) {}
+
+  private findRunner(): string | undefined {
+    if (this.runnerPath) return fs.existsSync(this.runnerPath) ? this.runnerPath : undefined;
+    return [
+      getHostSetting('VM_VZ_RUNNER', 'HYPERMACHINE_VZ_RUNNER'),
+      `${getFlexCrewHome()}/vm/bin/vz-runner`,
+      `${process.cwd()}/native/hypermachine/mac/vz-runner`,
+      `${process.cwd()}/apps/desktop/src/main/vm/hypermachine/mac/vz-runner`,
+    ].find((candidate): candidate is string => !!candidate && fs.existsSync(candidate));
+  }
+
+  getReadiness() {
+    const binary = this.findRunner();
+    if (!this.isSupported() || !binary) return { ready: false, sharedDirectories: false, message: 'Install a native VM runner with guest command transport and workspace mount protocol v1.' };
+    const manifest = `${binary}.capabilities.json`;
+    if (!fs.existsSync(manifest)) return { ready: false, sharedDirectories: false, message: 'Native runner is missing its guest command/workspace mount capability descriptor.' };
+    try {
+      fs.accessSync(binary, fs.constants.X_OK);
+      if (fs.statSync(manifest).size > 8192) throw new Error('Capability descriptor is too large.');
+      const capabilities = JSON.parse(fs.readFileSync(manifest, 'utf8'));
+      const ready = capabilities.protocolVersion === 1 && capabilities.commandTransport === true && capabilities.sharedDirectories === true;
+      return { ready, sharedDirectories: ready, message: ready ? 'Native command transport and workspace mounts available.' : 'Native runner lacks guest command/workspace mount protocol v1.' };
+    } catch {
+      return { ready: false, sharedDirectories: false, message: 'Native runner does not implement guest command/workspace mount protocol v1.' };
+    }
+  }
+
   isSupported(): boolean {
     if (process.platform !== 'darwin') return false;
     const release = os.release().split('.');
@@ -38,71 +67,62 @@ export class MacVirtualizationDriver implements NativeHypervisorDriver {
     if (!this.isSupported()) {
       throw new Error('Apple Virtualization.framework requires macOS 12+ (Darwin 21+)');
     }
+    const readiness = this.getReadiness();
+    if (!readiness.ready) throw new Error(readiness.message);
     if (this.state === 'running') return;
 
-    this.state = 'starting';
     const startMs = Date.now();
 
     // Socket path for vsock relay communication
     const tempDir = os.tmpdir();
     this.vsockSocketPath = `${tempDir}/hypermachine-vz-${Date.now()}.sock`;
 
-    return new Promise<void>((resolve, reject) => {
-      try {
-        // Build arguments to invoke the native Swift VZ helper
-        const args: string[] = [
-          '--cpus', String(config.cpuCount),
-          '--memory-mb', String(config.memoryMb),
-          '--socket', this.vsockSocketPath!,
-        ];
-
-        if (config.kernelPath) args.push('--kernel', config.kernelPath);
-        if (config.initrdPath) args.push('--initrd', config.initrdPath);
-        if (config.rootfsPath) args.push('--disk', config.rootfsPath);
-
-        for (const dir of config.sharedDirectories) {
-          args.push('--share', `${dir.tag}:${dir.hostPath}:${dir.readOnly ? 'ro' : 'rw'}`);
-        }
-
-        // Check standard VM paths: ~/.flexcrew/vm/bin/vz-runner, native/hypermachine, or env override
-        const candidatePaths = [
-          getHostSetting('VM_VZ_RUNNER', 'HYPERMACHINE_VZ_RUNNER'),
-          `${os.homedir()}/.flexcrew/vm/bin/vz-runner`,
-          `${process.cwd()}/native/hypermachine/mac/vz-runner`,
-          `${process.cwd()}/apps/desktop/src/main/vm/hypermachine/mac/vz-runner`,
-        ].filter(Boolean) as string[];
-
-        const runnerBin = candidatePaths.find((p) => fs.existsSync(p));
-        if (runnerBin) {
-          this.process = spawn(runnerBin, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+    const args = ['--cpus', String(config.cpuCount), '--memory-mb', String(config.memoryMb), '--socket', this.vsockSocketPath];
+    if (config.kernelPath) args.push('--kernel', config.kernelPath);
+    if (config.initrdPath) args.push('--initrd', config.initrdPath);
+    if (config.rootfsPath) args.push('--disk', config.rootfsPath);
+    for (const dir of config.sharedDirectories) {
+      if (dir.hostPath.includes(':')) throw new Error('Native runner share paths cannot contain colons.');
+      args.push('--share', `${dir.tag}:${dir.hostPath}:${dir.readOnly ? 'ro' : 'rw'}`);
+    }
+    const binary = this.findRunner();
+    if (!binary) throw new Error('Native VM runner is unavailable; host execution is disabled.');
+    this.state = 'starting';
+    await new Promise<void>((resolve, reject) => {
+      const child = spawn(binary, args, { stdio: ['ignore', 'pipe', 'pipe'] });
+      this.process = child;
+      let settled = false;
+      let banner = '';
+      let errors = '';
+      const finish = (error?: Error) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timeout);
+        clearInterval(poll);
+        if (error) {
+          this.state = 'error';
+          this.lastError = error.message;
+          child.kill('SIGTERM');
+          reject(error);
         } else {
-          // If no custom binary path provided, mark ready for IPC simulated channel or child loop
           this.state = 'running';
           this.bootTime = Date.now() - startMs;
+          this.lastError = undefined;
           resolve();
-          return;
         }
-
-        this.process.on('error', (err) => {
-          this.state = 'error';
-          this.lastError = err.message;
-          reject(err);
-        });
-
-        this.process.on('exit', (code) => {
-          this.state = 'stopped';
-          this.process = null;
-        });
-
-        // Ready
-        this.state = 'running';
-        this.bootTime = Date.now() - startMs;
-        resolve();
-      } catch (err: any) {
-        this.state = 'error';
-        this.lastError = err.message;
-        reject(err);
-      }
+      };
+      const timeout = setTimeout(() => finish(new Error(`Native VM guest transport did not become ready. ${errors}`)), 30_000);
+      const poll = setInterval(() => {
+        if (banner.includes('HYPERMACHINE_VM_READY') && this.vsockSocketPath && fs.existsSync(this.vsockSocketPath)) finish();
+      }, 50);
+      child.stdout.on('data', data => { banner = (banner + data.toString()).slice(-8192); });
+      child.stderr.on('data', data => { errors = (errors + data.toString()).slice(-8192); });
+      child.on('error', error => finish(error));
+      child.on('exit', code => {
+        if (!settled) finish(new Error(`Native VM runner exited before transport readiness (${code}). ${errors}`));
+        if (this.process === child) this.process = null;
+        if (this.state !== 'error') this.state = 'stopped';
+      });
     });
   }
 
@@ -122,70 +142,10 @@ export class MacVirtualizationDriver implements NativeHypervisorDriver {
       throw new Error('VM is not running');
     }
 
-    const start = Date.now();
-    // Dispatch execution command across vsock / IPC socket to guest agent
-    return new Promise((resolve) => {
-      if (this.vsockSocketPath && fs.existsSync(this.vsockSocketPath)) {
-        const client = net.createConnection({ path: this.vsockSocketPath }, () => {
-          const payload = JSON.stringify({
-            cmd: options.cmd,
-            cwd: options.cwd ?? '/workspace',
-            env: options.env ?? {},
-          });
-          client.write(payload + '\n');
-        });
-
-        let stdout = '';
-        let stderr = '';
-
-        client.on('data', (data) => {
-          try {
-            const res = JSON.parse(data.toString());
-            if (res.stdout) stdout += res.stdout;
-            if (res.stderr) stderr += res.stderr;
-            if (res.exitCode !== undefined) {
-              client.end();
-              resolve({
-                exitCode: res.exitCode,
-                stdout,
-                stderr,
-                durationMs: Date.now() - start,
-              });
-            }
-          } catch {
-            stdout += data.toString();
-          }
-        });
-
-        client.on('error', (err) => {
-          resolve({
-            exitCode: 1,
-            stdout,
-            stderr: err.message,
-            durationMs: Date.now() - start,
-          });
-        });
-      } else {
-        // Direct sandbox dispatch when custom runner binary is not specified
-        exec(
-          // nosemgrep: javascript.lang.security.detect-child-process.detect-child-process
-          options.cmd,
-          {
-            cwd: options.cwd || process.cwd(),
-            env: { ...process.env, ...(options.env || {}) },
-            timeout: (options.timeoutSec ?? 30) * 1000,
-          },
-          (err: any, stdout: string, stderr: string) => {
-            resolve({
-              exitCode: err ? (err.code ?? 1) : 0,
-              stdout: stdout || '',
-              stderr: stderr || (err ? err.message : ''),
-              durationMs: Date.now() - start,
-            });
-          }
-        );
-      }
-    });
+    if (!this.vsockSocketPath || !fs.existsSync(this.vsockSocketPath)) {
+      return { exitCode: 1, stdout: '', stderr: 'VM guest transport is unavailable; host execution is disabled.', durationMs: 0 };
+    }
+    return sendGuestCommand(this.vsockSocketPath, options);
   }
 
   getHealth(): VmHealth {

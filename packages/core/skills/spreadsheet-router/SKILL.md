@@ -28,4 +28,6 @@ Directs tabular modeling and financial calculation requests to the appropriate s
 
 ## 2. Handoff Protocol
 1. Select the template skill to establish the formula map and sheet structure.
-2. Delegate workbook generation to `xlsx` with LibreOffice formula recalculation and error scanning (`scripts/audit_sheets.py`).
+2. Delegate workbook generation to `xlsx` with LibreOffice formula recalculation and error scanning (load `xlsx`, then read its scripts/audit_sheets.py resource).
+
+Finance mode must use its dedicated analysis tools and saved snapshot; request Cowork/Build for workbook creation rather than executing scripts in Finance.

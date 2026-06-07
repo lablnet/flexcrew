@@ -35,3 +35,9 @@ BEGINNING CASH BALANCE
 [!] MINIMUM CASH BUFFER TARGET ($100,000)
 [!] SURPLUS / (DEFICIT) vs. BUFFER
 ```
+
+## Template contract
+
+This package is an authoring blueprint and sample brief, not a pre-rendered Office file. Read `references/blueprint.md` and `examples/sample_brief.md`, then load the target format skill before generation. Treat sample content as illustrative; never present it as user data.
+
+Use the user's facts, preserve missing values as clearly marked placeholders, and verify all financial units, dates, formulas, and citations. Render and inspect final Office/PDF output; a text outline is insufficient. Deliver the final requested file separately from QA previews.

@@ -2,6 +2,7 @@ import { getSystemPrompt } from '../../prompts/index.js';
 import { buildFlexCrewGlobalSkill } from '../../services/skills/GlobalSkillBuilder.js';
 import { buildSkillCatalogPrompt } from '../../services/skills/SkillCatalogPrompt.js';
 import { getAgentSkillRegistry } from '../../services/skills/agentSkills.js';
+import { rankSkills } from '../../services/skills/SkillRanking.js';
 import { AgentRuntime } from '../../types/agent_runtime.js';
 
 /**
@@ -24,7 +25,7 @@ export function buildSystemPrompt(agent: AgentRuntime): string {
   // Get base system prompt
   const parts = [getSystemPrompt(), buildFlexCrewGlobalSkill(agent.role)];
   // Skill catalog: names + descriptions only, filtered to this agent's role
-  const catalog = buildSkillCatalogPrompt(getAgentSkillRegistry(agent).listForRole(agent.role));
+  const catalog = buildSkillCatalogPrompt(rankSkills(getAgentSkillRegistry(agent).listForRole(agent.role), agent.role));
   if (catalog) parts.push(catalog);
   // Append custom system prompt if provided
   if (agent.config.appendSystemPrompt) parts.push(agent.config.appendSystemPrompt);

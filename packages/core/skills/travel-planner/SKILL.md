@@ -1,6 +1,6 @@
 ---
 name: travel-planner
-description: Professional methodology and automated tools for Travel Itinerary Optimization & Logistics. Use when handling travel-planner tasks.
+description: Plan a practical itinerary with route order, travel time, opening-hour checks, budget assumptions, and return-time constraints.
 agents: [cowork]
 runtime: none
 allowed-tools: [read_file, write_file, edit_file]
@@ -8,12 +8,12 @@ allowed-tools: [read_file, write_file, edit_file]
 
 # Travel Itinerary Optimization & Logistics Skill
 
-Governs the systematic execution, quality assurance, and deliverable standards for Travel Itinerary Optimization & Logistics.
 
----
+## Workflow
 
-## 1. Core Operating Methodology
-Detailed workflows, execution checklists, and standards are maintained in the accompanying package playbooks.
+1. Establish dates, starting point, transport, interests, and hard return-time constraints.
+2. Read tasks/itinerary_optimization.md; verify time-sensitive access, opening hours, travel conditions, and prices with available sources.
+3. Include travel buffers and fallback stops. Mark estimates and unverified details; planning does not book or pay for anything.
 
 ## 2. Package Structure
 - `tasks/itinerary_optimization.md`: Primary step-by-step task playbook.

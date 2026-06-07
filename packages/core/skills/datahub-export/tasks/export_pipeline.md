@@ -1,13 +1,7 @@
-# DataHub Dataset Export Playbook
+# Export sequence
 
-Standard procedure for exporting scraped web datasets and recurring monitor records from the DataHub SQLite database (`$FLEXCREW_HOME/datahub/datahub.sqlite`).
-
----
-
-## 1. Export Sequence
-1. **Query Database**: Connect to `datahub.sqlite` using read-only connection. Query `records` joined with `runs` and `templates` by target `template_id` or `run_id`.
-2. **Metadata Enrichment**: Ensure each row carries `_source_url`, `_extracted_at`, and `_run_id` for provenance tracking.
-3. **Format Serialization**:
-   - CSV: Export with `utf-8-sig` encoding and RFC-4180 quote escaping.
-   - Excel (XLSX): Apply indigo header styling (`#4F46E5`), auto-fit column widths, and freeze top header row.
-   - JSON / NDJSON: Format as array of objects with strict null representation.
+1. Identify the dataset/run through the supported DataHub catalog.
+2. Use the built-in export operation with its supported format; do not query internal storage directly.
+3. Preserve exact fields and metadata. Keep missing values distinct from zero; do not guess currency or units.
+4. Reconcile exported row counts against the selected source scope. Verify first/last records and special characters.
+5. Use the XLSX skill in Cowork/Build for a separately requested styled workbook. DataHub retains its restricted toolset.

@@ -26,7 +26,7 @@ export function useSkillMentionMenu({
     const cursorPos = el?.selectionStart ?? text.length;
     const textBeforeCursor = text.slice(0, cursorPos);
     // Match @query preceded by start of string or whitespace
-    const match = textBeforeCursor.match(/(?:^|\s)@([a-zA-Z0-9_-]*)$/);
+    const match = textBeforeCursor.match(/(?:^|\s)@([a-zA-Z0-9_:.-]*)$/);
     if (!match) return null;
     const query = match[1] ?? '';
     // Calculate index where '@' begins
@@ -92,6 +92,12 @@ export function useSkillMentionMenu({
   };
 
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.nativeEvent.isComposing) return;
+    if (showSkillMenu && e.key === 'Escape') {
+      e.preventDefault();
+      setDismissed(true);
+      return;
+    }
     if (showSkillMenu && filteredSkills.length > 0) {
       if (e.key === 'ArrowDown') {
         e.preventDefault();

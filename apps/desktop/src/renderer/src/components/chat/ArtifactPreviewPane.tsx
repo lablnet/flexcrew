@@ -71,6 +71,7 @@ export function ArtifactPreviewPane({
   const {
     fileName,
     fullPath,
+    fileUrl,
     content,
     loading,
     error,
@@ -107,7 +108,7 @@ export function ArtifactPreviewPane({
               <FileText className="w-12 h-12 text-slate-600 mb-2" />
               <p className="text-sm font-medium">No Artifacts Yet</p>
               <p className="text-xs text-slate-500 mt-1">
-                Outputs generated in <code>outputs/</code> (DOCX, PDF, PNG, XLSX, Markdown) will appear here.
+                Generated deliverables and verified skill previews will appear here.
               </p>
             </div>
           ) : (
@@ -128,7 +129,7 @@ export function ArtifactPreviewPane({
                       {getFileIcon(itemKind)}
                       <div className="truncate">
                         <p className="text-xs font-medium text-slate-200 truncate group-hover:text-white">
-                          {item.name}
+                          {item.name}{item.purpose === 'preview' ? ' · QA preview' : ''}
                         </p>
                         <p className="text-2xs text-slate-500 font-mono truncate">{item.path}</p>
                       </div>
@@ -268,14 +269,14 @@ export function ArtifactPreviewPane({
         ) : kind === 'image' ? (
           <div className="flex items-center justify-center h-full">
             <img
-              src={`file://${fullPath || artifactUrl}`}
+              src={fileUrl}
               alt="Rendered Preview"
               className="max-w-full max-h-full object-contain rounded border border-slate-800 shadow"
             />
           </div>
         ) : kind === 'pdf' ? (
           <iframe
-            src={`file://${fullPath || artifactUrl}`}
+            src={fileUrl}
             title="PDF Preview"
             className="w-full h-full border-0 rounded"
           />

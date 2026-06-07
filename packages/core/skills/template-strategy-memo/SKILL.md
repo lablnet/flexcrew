@@ -80,3 +80,9 @@ Compare at least 3 distinct options (including the Status Quo):
 ## Formatting & Delivery Instructions
 - If the output is a standalone Markdown document, preserve clear table formatting and bold callouts.
 - If the user requested a Word document (`.docx`), trigger `use_skill name="docx"`, apply standard executive margins (1-inch), Arial/Calibri typography, and verify layout with `render_docx.py`.
+
+## Template contract
+
+This package is an authoring blueprint and sample brief, not a pre-rendered Office file. Read `references/blueprint.md` and `examples/sample_brief.md`, then load the target format skill before generation. Treat sample content as illustrative; never present it as user data.
+
+Use the user's facts, preserve missing values as clearly marked placeholders, and verify all financial units, dates, formulas, and citations. Render and inspect final Office/PDF output; a text outline is insufficient. Deliver the final requested file separately from QA previews.

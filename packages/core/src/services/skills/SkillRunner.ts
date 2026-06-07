@@ -5,6 +5,13 @@ import { randomUUID } from 'crypto';
 import type { CommandResult } from '../../types/execution.js';
 import type { SkillMeta } from '../../types/skill.js';
 import { skillRootDir } from './SkillResources.js';
+import { dependencyProbe, readScriptDependencies } from './SkillDependencies.js';
+import { collectSkillArtifacts, saveArtifactManifest, type ArtifactPurpose, type SkillArtifact } from './SkillArtifacts.js';
+import { shellQuote } from '../../utils/shellQuote.js';
+import type { SkillWorkspaceScope } from '../../types/bridge.js';
+import { mapSkillArgument } from './SkillPaths.js';
+export { shellQuote } from '../../utils/shellQuote.js';
+export type { SkillArtifact } from './SkillArtifacts.js';
 
 /** Runs a shell command inside the VM. Injected so tests and hosts control execution. */
 export type VmCommandExecutor = (command: string, cwd: string, timeoutSec: number) => Promise<CommandResult>;
@@ -20,13 +27,8 @@ export interface SkillScriptRequest {
   /** Directory the script runs in (the workspace root); input files are resolved against it. */
   workspaceRoot: string;
   timeoutSec?: number;
-}
-
-export interface SkillArtifact {
-  /** Path relative to the workspace root. */
-  path: string;
-  bytes: number;
-  mime: string;
+  /** QA images are discoverable but kept distinct from final deliverables. */
+  purpose?: ArtifactPurpose;
 }
 
 export type SkillScriptResult =
@@ -34,47 +36,12 @@ export type SkillScriptResult =
   | { ok: false; error: string };
 
 const INTERPRETERS: Record<string, string> = { '.py': 'python3', '.js': 'node', '.mjs': 'node', '.sh': 'sh' };
-const MIME: Record<string, string> = {
-  '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.svg': 'image/svg+xml',
-  '.pdf': 'application/pdf', '.html': 'text/html', '.md': 'text/markdown', '.txt': 'text/plain',
-  '.json': 'application/json', '.csv': 'text/csv',
-  '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-};
 const DEFAULT_TIMEOUT_SEC = 120;
 const MAX_TIMEOUT_SEC = 900;
-const MAX_ARTIFACTS = 100;
-
-/** POSIX single-quote escaping so arguments can never alter the command structure. */
-export function shellQuote(value: string): string {
-  return `'${value.replace(/'/g, `'\\''`)}'`;
-}
 
 /** Output directory for one run, kept under the workspace so the VM and host both see it. */
 export function skillRunDir(workspaceRoot: string, runId: string): string {
   return path.join(workspaceRoot, '.flexcrew', 'skill-runs', runId);
-}
-
-function collectArtifacts(dir: string, workspaceRoot: string): SkillArtifact[] {
-  const out: SkillArtifact[] = [];
-  const walk = (current: string): void => {
-    if (!fs.existsSync(current)) return;
-    for (const entry of fs.readdirSync(current, { withFileTypes: true })) {
-      if (out.length >= MAX_ARTIFACTS) return;
-      const full = path.join(current, entry.name);
-      if (entry.isDirectory()) walk(full);
-      else if (entry.isFile()) {
-        out.push({
-          path: path.relative(workspaceRoot, full).split(path.sep).join('/'),
-          bytes: fs.statSync(full).size,
-          mime: MIME[path.extname(entry.name).toLowerCase()] ?? 'application/octet-stream',
-        });
-      }
-    }
-  };
-  walk(dir);
-  return out;
 }
 
 /**
@@ -89,6 +56,7 @@ export class SkillRunner {
     private readonly execute: VmCommandExecutor,
     private readonly approveNetwork: NetworkApprover,
     private readonly newRunId: () => string = () => randomUUID().slice(0, 8),
+    private readonly withWorkspace: SkillWorkspaceScope = async (workspaceRoot, skillRoot, action) => action({ workspaceRoot, skillRoot }),
   ) {}
 
   async run(request: SkillScriptRequest): Promise<SkillScriptResult> {
@@ -122,34 +90,67 @@ export class SkillRunner {
       if (!allowed) return { ok: false, error: `Network access for skill "${skill.name}" was not approved.` };
     }
 
-    const runId = this.newRunId();
-    const outputDir = skillRunDir(workspaceRoot, runId);
-    fs.mkdirSync(outputDir, { recursive: true });
-
-    const env = [
-      `FLEXCREW_SKILL_DIR=${shellQuote(realRoot)}`,
-      `FLEXCREW_OUTPUT_DIR=${shellQuote(outputDir)}`,
-      `FLEXCREW_NETWORK=${skill.network ? 'approved' : 'off'}`,
-      'PYTHONDONTWRITEBYTECODE=1',
-    ].join(' ');
-    const args = (request.args ?? []).map(shellQuote).join(' ');
-    const command = `env ${env} ${interpreter} ${shellQuote(realScript)}${args ? ` ${args}` : ''}`;
-
-    const timeout = Math.min(Math.max(request.timeoutSec ?? DEFAULT_TIMEOUT_SEC, 1), MAX_TIMEOUT_SEC);
-    const result = await this.execute(command, workspaceRoot, timeout);
-
-    if (result.tier === 'vm-unavailable' || result.tier === 'blocked') {
-      return { ok: false, error: result.stderr || 'The VM is unavailable; skill scripts never run on the host.' };
+    let probe: string | null;
+    try {
+      probe = dependencyProbe(readScriptDependencies(realRoot, rel.split(path.sep).join('/')));
+    } catch (error) {
+      return { ok: false, error: `Invalid script dependencies: ${error instanceof Error ? error.message : String(error)}` };
     }
-    return {
-      ok: true,
-      exitCode: result.exitCode,
-      stdout: result.stdout,
-      stderr: result.stderr,
-      tier: result.tier,
-      outputDir: path.relative(workspaceRoot, outputDir).split(path.sep).join('/'),
-      artifacts: collectArtifacts(outputDir, workspaceRoot),
-    };
+    const runId = this.newRunId();
+    if (!/^[A-Za-z0-9_-]+$/.test(runId)) return { ok: false, error: 'Invalid skill run identifier.' };
+    const outputDir = skillRunDir(workspaceRoot, runId);
+    try {
+      // Check before mkdir so even directory creation cannot follow an escaping symlink.
+      for (const dir of [path.join(workspaceRoot, '.flexcrew'), path.dirname(outputDir)]) {
+        if (fs.existsSync(dir) && fs.lstatSync(dir).isSymbolicLink()) throw new Error('Skill runtime directory cannot be a symlink.');
+        fs.mkdirSync(dir, { recursive: true });
+      }
+      fs.mkdirSync(outputDir);
+    } catch (error) {
+      return { ok: false, error: `Cannot create isolated skill output: ${error instanceof Error ? error.message : String(error)}` };
+    }
+
+    try {
+      return await this.withWorkspace(workspaceRoot, realRoot, async paths => {
+        if (probe) {
+          const checked = await this.execute(`python3 -c ${shellQuote(probe)}`, paths.workspaceRoot, 30);
+          if (checked.exitCode !== 0 || checked.tier !== 'vm') return { ok: false, error: checked.stderr || 'Dependency preflight requires an available VM.' };
+        }
+        const guestOutput = path.posix.join(paths.workspaceRoot, path.relative(workspaceRoot, outputDir).split(path.sep).join('/'));
+        const guestScript = path.posix.join(paths.skillRoot, rel.split(path.sep).join('/'));
+        const host = { workspaceRoot, skillRoot: realRoot };
+        const env = [
+          `FLEXCREW_SKILL_DIR=${shellQuote(paths.skillRoot)}`,
+          `FLEXCREW_OUTPUT_DIR=${shellQuote(guestOutput)}`,
+          `FLEXCREW_NETWORK=${skill.network ? 'approved' : 'off'}`,
+          'PYTHONDONTWRITEBYTECODE=1',
+        ].join(' ');
+        const args = (request.args ?? []).map(argument => shellQuote(mapSkillArgument(argument, host, paths))).join(' ');
+        const command = `env ${env} ${interpreter} ${shellQuote(guestScript)}${args ? ` ${args}` : ''}`;
+
+        const timeout = Math.min(Math.max(request.timeoutSec ?? DEFAULT_TIMEOUT_SEC, 1), MAX_TIMEOUT_SEC);
+        const result = await this.execute(command, paths.workspaceRoot, timeout);
+
+        if (result.tier !== 'vm') {
+          return { ok: false, error: result.stderr || 'The VM is unavailable; skill scripts never run on the host.' };
+        }
+        if (result.exitCode !== 0) return { ok: false, error: `Script exited with ${result.exitCode}: ${result.stderr || result.stdout}` };
+        const purpose = request.purpose ?? (path.basename(script).startsWith('render_') ? 'preview' : 'final');
+        const artifacts = collectSkillArtifacts(outputDir, workspaceRoot, purpose);
+        saveArtifactManifest(outputDir, artifacts);
+        return {
+          ok: true,
+          exitCode: result.exitCode,
+          stdout: result.stdout,
+          stderr: result.stderr,
+          tier: result.tier,
+          outputDir: path.relative(workspaceRoot, outputDir).split(path.sep).join('/'),
+          artifacts,
+        };
+      });
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) };
+    }
   }
 }
 

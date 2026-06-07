@@ -1,6 +1,6 @@
 ---
 name: slack-gif-creator
-description: Professional methodology and automated tools for Lightweight Animated GIF Optimization for Slack. Use when handling slack-gif-creator tasks.
+description: Plan and optimize a short looping GIF for Slack, checking frame count, dimensions, palette, and output size with available media tooling.
 agents: [design]
 runtime: none
 allowed-tools: [read_file, write_file, edit_file]
@@ -8,12 +8,12 @@ allowed-tools: [read_file, write_file, edit_file]
 
 # Lightweight Animated GIF Optimization for Slack Skill
 
-Governs the systematic execution, quality assurance, and deliverable standards for Lightweight Animated GIF Optimization for Slack.
 
----
+## Workflow
 
-## 1. Core Operating Methodology
-Detailed workflows, execution checklists, and standards are maintained in the accompanying package playbooks.
+1. Read tasks/gif_optimization.md and establish the animation, dimensions, and target size.
+2. Use installed media tooling only when permitted by the active role; otherwise request Cowork or Build for encoding.
+3. Inspect the loop and actual file size. This guide does not supply an animation engine or send anything to Slack.
 
 ## 2. Package Structure
 - `tasks/gif_optimization.md`: Primary step-by-step task playbook.

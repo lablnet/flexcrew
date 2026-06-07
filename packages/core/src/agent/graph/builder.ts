@@ -10,6 +10,7 @@ import { estimateToolsTokenOverhead } from '../../utils/toolTokens.js';
 import { graphConfig } from './config.js';
 import { sanitizeMessageHistory } from '../../services/session/sanitizeMessageHistory.js';
 import { withParentAgentContext } from '../parentContext.js';
+import { buildTurnModelMessages, getTurnSkillPrompt } from '../prompt/turn.js';
 
 /**
  * Create the LangGraph react agent with wrapped tools.
@@ -35,7 +36,7 @@ export function createAgentGraph(agent: AgentRuntime, systemPrompt: string): Age
   return createReactAgent({
     llm: agent.llm,
     tools: wrappedTools,
-    messageModifier: systemPrompt,
+    prompt: state => buildTurnModelMessages(systemPrompt, state.messages, getTurnSkillPrompt()),
     checkpointer: agent.checkpointer,
   });
 }

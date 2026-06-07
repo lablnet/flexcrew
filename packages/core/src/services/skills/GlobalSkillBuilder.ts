@@ -63,7 +63,7 @@ export function buildFlexCrewGlobalSkill(role: AgentRole): string {
     '',
     '## Skills',
     skillTools.length
-      ? `Use ${skillTools.map((t) => `\`${t}\``).join(', ')} to work with skills. Skill scripts run only in the VM, with network access off unless the user approves it.`
+      ? `Use ${skillTools.map((t) => `\`${t}\``).join(', ')} to work with skills. Skill scripts require a verified native VM bridge, with guest unshare network namespaces off by default. Missing guest transport or isolation is a blocker; never use host or Docker execution. Network access requires user approval.`
       : 'You cannot load skills.',
   ].join('\n');
 }

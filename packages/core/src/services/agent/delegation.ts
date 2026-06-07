@@ -58,6 +58,11 @@ export async function runDelegation(request: DelegationRequest): Promise<string>
   if (!parent) return '[ERROR] No primary agent context.';
 
   const { role, task, workspace } = request;
+  // Enforce handoff policy here so legacy role-specific tools cannot bypass it.
+  if (parent.agent.config.isSubagent) return '[ERROR] Subagents cannot delegate further.';
+  if (role === parent.role) return `[ERROR] You already are the ${role} agent; do the task yourself.`;
+  const refusal = await approveHandoff(parent.role, role, task.slice(0, 200));
+  if (refusal) return refusal;
   const subId = `${role}-${Date.now()}`;
   try {
     registerSubagent(subId, role, task);

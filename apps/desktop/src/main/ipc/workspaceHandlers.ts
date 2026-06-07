@@ -92,8 +92,8 @@ export function registerWorkspaceIpcHandlers(
     return listFolderFiles(rootDir, relativePath);
   });
 
-  handle('agent:read-workspace-file', (_e, filePath: string) => {
-    return readWorkspaceFile(filePath);
+  handle('agent:read-workspace-file', (_e, filePath: string, metadataOnly = false) => {
+    return readWorkspaceFile(filePath, metadataOnly === true);
   });
 
   handle('agent:open-path-external', async (_e, fullPath: string) => {

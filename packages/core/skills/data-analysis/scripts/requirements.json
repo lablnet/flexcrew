@@ -1,0 +1,9 @@
+{
+  "scripts/analyze_dataset.py": {
+    "python": [
+      "matplotlib",
+      "pandas"
+    ],
+    "binaries": []
+  }
+}

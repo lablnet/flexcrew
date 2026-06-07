@@ -298,9 +298,9 @@ const agentApi = {
   ): Promise<import('../shared/types/workspace.js').WorkspaceFile[]> =>
     ipcRenderer.invoke('agent:list-folder-files', rootDir, relativePath),
   readWorkspaceFile: (
-    filePath: string
+    filePath: string, metadataOnly?: boolean
   ): Promise<{ content: string; fullPath: string }> =>
-    ipcRenderer.invoke('agent:read-workspace-file', filePath),
+    ipcRenderer.invoke('agent:read-workspace-file', filePath, metadataOnly),
   openPathExternal: (
     fullPath: string
   ): Promise<string> =>

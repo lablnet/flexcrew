@@ -1,0 +1,28 @@
+{
+  "scripts/extract_slides.py": {
+    "python": [
+      "python-pptx"
+    ],
+    "binaries": []
+  },
+  "scripts/render_pptx.py": {
+    "python": [],
+    "binaries": [
+      "libreoffice|soffice"
+    ],
+    "anyOf": [
+      {
+        "python": [],
+        "binaries": [
+          "pdftoppm"
+        ]
+      },
+      {
+        "python": [
+          "PyMuPDF"
+        ],
+        "binaries": []
+      }
+    ]
+  }
+}

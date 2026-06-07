@@ -1,8 +1,7 @@
 import { z } from 'zod';
 
 import { DELEGABLE_ROLES } from '../../agent/delegableRoles.js';
-import { getParentAgentContext } from '../../agent/parentContext.js';
-import { approveHandoff, runDelegation } from '../../services/agent/delegation.js';
+import { runDelegation } from '../../services/agent/delegation.js';
 import { CoreTool } from '../base.js';
 
 const schema = z.object({
@@ -23,18 +22,6 @@ export class DelegateToAgentTool extends CoreTool<typeof schema> {
   schema = schema;
 
   async _call({ agent, task, files, skills }: z.infer<typeof schema>): Promise<string> {
-    const parent = getParentAgentContext();
-    if (!parent) return '[ERROR] No primary agent context.';
-    if (parent.agent.config.isSubagent) {
-      return '[ERROR] Subagents cannot delegate further. Finish the task or report back.';
-    }
-    if (agent === parent.role) {
-      return `[ERROR] You already are the ${agent} agent; do the task yourself.`;
-    }
-
-    const refusal = await approveHandoff(parent.role, agent, task.slice(0, 200));
-    if (refusal) return refusal;
-
     return runDelegation({ role: agent, task, files, skills, workspace: this.workspace });
   }
 }

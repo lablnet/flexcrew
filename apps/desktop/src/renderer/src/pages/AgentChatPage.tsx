@@ -1,4 +1,3 @@
-import { useEffect, useRef } from 'react';
 import type { AgentMode } from '@flexcrew/core/types/agent.js';
 import type { ContextUsage } from '@flexcrew/core/types/core.js';
 import type { SubagentEntry } from '../../../shared/types/agent.js';
@@ -90,16 +89,7 @@ export function AgentChatPage({
   pickingWorkspace,
   deliverables = [],
 }: AgentChatPageProps) {
-  const { showPreview, togglePreview, activeArtifactUrl, setActiveArtifactUrl } = useChatLayout();
-
-  // Auto-select newly generated deliverable only when new files arrive
-  const prevCountRef = useRef(deliverables.length);
-  useEffect(() => {
-    if (deliverables.length > prevCountRef.current) {
-      setActiveArtifactUrl(deliverables[deliverables.length - 1].path);
-    }
-    prevCountRef.current = deliverables.length;
-  }, [deliverables, setActiveArtifactUrl]);
+  const { showPreview, togglePreview, activeArtifactUrl, setActiveArtifactUrl } = useChatLayout(deliverables, `${projectRoot}:${sessionName}`);
 
   return (
     <main className="chat-main flex min-h-0 min-w-0 flex-1 flex-col">

@@ -49,9 +49,10 @@ export function readSkillResource(skill: SkillMeta, relativePath: string): Resou
   if (!fs.existsSync(target)) {
     const normalized = relativePath.replace(/^[/\\]+/, '').split(path.sep).join('/');
     const all = listSkillResources(skill);
-    const match = all.find((p) => p === normalized || p.endsWith(`/${normalized}`) || path.basename(p) === normalized);
-    if (match) {
-      target = path.resolve(root, match);
+    const matches = all.filter((p) => p === normalized || p.endsWith(`/${normalized}`) || path.basename(p) === normalized);
+    if (matches.length > 1) return { ok: false, error: `Ambiguous resource: ${relativePath}. Use one of: ${matches.join(', ')}` };
+    if (matches[0]) {
+      target = path.resolve(root, matches[0]);
     }
   }
 
@@ -72,11 +73,15 @@ export function readSkillResource(skill: SkillMeta, relativePath: string): Resou
     return { ok: false, error: `Not a file: ${relativePath}` };
   }
 
-  const buffer = fs.readFileSync(realTarget);
+  const size = fs.statSync(realTarget).size;
+  const buffer = Buffer.alloc(Math.min(size, MAX_RESOURCE_BYTES));
+  const descriptor = fs.openSync(realTarget, 'r');
+  try { fs.readSync(descriptor, buffer, 0, buffer.length, 0); }
+  finally { fs.closeSync(descriptor); }
   if (buffer.subarray(0, 8000).includes(0)) {
     return { ok: false, error: 'Binary resources cannot be read; use run_skill_script to process them.' };
   }
-  const truncated = buffer.length > MAX_RESOURCE_BYTES;
+  const truncated = size > MAX_RESOURCE_BYTES;
   return { ok: true, content: buffer.subarray(0, MAX_RESOURCE_BYTES).toString('utf-8'), truncated };
 }
 

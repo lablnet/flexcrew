@@ -1,12 +1,13 @@
 /**
  * Native VM backends (Lima, WSL2, Docker fallback) for isolated shell execution.
  */
-import { execSync } from 'child_process';
+import { execFileSync, execSync } from 'child_process';
 import * as os from 'os';
 import { CommandResult, CommandRunOptions, NativeVmBackend } from '../types/execution.js';
 
 export type { NativeVmBackend } from '../types/execution.js';
 import { isDockerAvailable, runInDocker } from './dockerExecutor.js';
+import { shellQuote } from '../utils/shellQuote.js';
 import { getHypermachine } from './hypermachine/HypermachineManager.js';
 
 /**
@@ -59,35 +60,13 @@ export function runInNativeVm(command: string, opts: CommandRunOptions): Command
   const backend = detectNativeVmBackend();
 
   if (backend === 'hypermachine') {
-    try {
-      // nosemgrep: javascript.lang.security.detect-child-process.detect-child-process
-      const output = execSync(command, {
-        cwd: opts.cwd,
-        timeout: opts.timeout * 1000,
-        encoding: 'utf-8',
-      });
-      return {
-        exitCode: 0,
-        stdout: output,
-        stderr: '',
-        tier: 'vm-hypermachine',
-      };
-    } catch (e: any) {
-      return {
-        exitCode: e.status ?? 1,
-        stdout: e.stdout ?? '',
-        stderr: e.stderr ?? String(e.message ?? e),
-        tier: 'vm-hypermachine',
-      };
-    }
+    // The native manager is asynchronous; synchronous execution must not masquerade as a VM.
+    return { exitCode: 1, stdout: '', stderr: 'Native hypervisor execution requires the asynchronous VM bridge.', tier: 'vm-unavailable' };
   }
 
   if (backend === 'lima') {
     try {
-      const escaped = command.replace(/"/g, '\\"');
-      const limaCmd = `lima sh -c "cd ${opts.cwd} && ${escaped}"`;
-      // nosemgrep: javascript.lang.security.detect-child-process.detect-child-process
-      const output = execSync(limaCmd, {
+      const output = execFileSync('lima', ['sh', '-c', `cd ${shellQuote(opts.cwd)} && ${command}`], {
         timeout: opts.timeout * 1000,
         encoding: 'utf-8',
       });
@@ -104,10 +83,7 @@ export function runInNativeVm(command: string, opts: CommandRunOptions): Command
 
   if (backend === 'wsl2') {
     try {
-      const winPath = opts.cwd.replace(/\\/g, '/');
-      const wslCmd = `wsl sh -c "cd '${winPath}' && ${command.replace(/'/g, "'\\''")}"`;
-      // nosemgrep: javascript.lang.security.detect-child-process.detect-child-process
-      const output = execSync(wslCmd, {
+      const output = execFileSync('wsl', ['--cd', opts.cwd, '--', 'sh', '-c', command], {
         timeout: opts.timeout * 1000,
         encoding: 'utf-8',
       });

@@ -26,3 +26,7 @@ Construct prompts using the 5-layer visual hierarchy:
 ## 2. Package Structure
 - `tasks/prompt_engineering.md`: Step-by-step prompt formulation.
 - `references/aspect_ratios_styles.md`: Aspect ratio tokens and style keywords.
+
+## Scope and routing
+
+This package is a prompt-writing guide, not an image generation engine. Use a connected image-generation capability only when actually available. Otherwise deliver the prompt and explain that no image was generated; never substitute a filename or placeholder for an image.

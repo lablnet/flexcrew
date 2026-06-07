@@ -27,7 +27,9 @@ This skill guides the scaffolding, engineering, validation, and packaging of pro
 
 ---
 
-## 2. Exemplar TypeScript MCP Tool Server
+## 2. Illustrative TypeScript MCP Tool Server
+
+This excerpt requires a real database adapter and input validation; it is not a complete runnable server. Verify APIs against the installed SDK before implementation.
 
 ```typescript
 import { Server } from "@modelcontextprotocol/sdk/server/index.js";
@@ -79,4 +81,4 @@ await server.connect(transport);
 ## 3. Package Structure
 - `tasks/server_scaffolding.md`: Step-by-step setup and packaging guide.
 - `scripts/init_mcp_server.py`: CLI scaffold generator for new MCP projects.
-- `references/json_rpc_spec.md`: Complete JSON-RPC 2.0 protocol schemas.
+- Inspect the installed MCP SDK types and official protocol documentation when choosing transports or validating protocol details; this package does not bundle the protocol specification.

@@ -1,4 +1,5 @@
-import * as fs from 'node:fs';
+import { listWorkspaceArtifacts } from '@flexcrew/core/services/skills/SkillArtifacts.js';
+import { skillInfoForRole } from '@flexcrew/core/services/skills/SkillAccess.js';
 import * as path from 'node:path';
 import type { AgentInstance } from '@flexcrew/core/types/agent_instance.js';
 import type { AgentConfig,ContextUsage } from '@flexcrew/core/types/core.js';
@@ -67,12 +68,9 @@ function extractContextFiles(messages: ChatMessage[]): Array<{ name: string; pat
 }
 
 function listDeliverables(projectRoot: string): DeliverableFile[] {
-  const dir = path.join(projectRoot, 'outputs');
-  if (!fs.existsSync(dir)) return [];
-  return fs
-    .readdirSync(dir, { withFileTypes: true })
-    .filter((e) => e.isFile())
-    .map((e) => ({ name: e.name, path: path.join('outputs', e.name) }));
+  return listWorkspaceArtifacts(projectRoot).map(artifact => ({
+    name: path.basename(artifact.path), path: artifact.path, purpose: artifact.purpose,
+  }));
 }
 
 function coworkWorkspaceRoots(): string[] {
@@ -141,14 +139,10 @@ function mergeContextFiles(
   return out.slice(0, 50);
 }
 
-function listSkillsForState(workspaceDir: string): SkillInfo[] {
+function listSkillsForState(workspaceDir: string, config: AgentConfig, agent: AgentInstance): SkillInfo[] {
   try {
-    const reg = createSkillRegistry(workspaceDir);
-    return reg.listAll().map((s) => ({
-      name: s.name,
-      description: s.description,
-      source: s.source,
-    }));
+    const reg = createSkillRegistry(workspaceDir, agent.pluginSkills);
+    return skillInfoForRole(reg.listAll(), agent.role, config);
   } catch {
     return [];
   }
@@ -180,7 +174,7 @@ export function buildAgentState(agent: AgentInstance, config: AgentConfig, sessi
     workspaceFiles: workspaceFilesForMode(mode),
     contextFiles: mergeContextFiles(extractContextFiles(messages), workspaceContextFiles(mode)),
     todos: getSessionTodos(),
-    skills: listSkillsForState(workspaceDir),
+    skills: listSkillsForState(workspaceDir, config, agent),
     designDocument: mode === 'design' ? loadDesignDocument(config, sessionRoot) : null,
     viewingScheduleRun,
   };

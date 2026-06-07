@@ -1,3 +1,5 @@
+import { mentionedSkillNames } from '@flexcrew/core/services/skills/SkillMentions.js';
+import { skillInfoForRole } from '@flexcrew/core/services/skills/SkillAccess.js';
 import {
   isLocalAgent,
   localAgentSupportsTools,
@@ -59,27 +61,11 @@ interface TurnDependencies {
   isReloadingSettings(): boolean;
 }
 
-function resolveSkillPrompt(input: string, projectRoot?: string): string {
-  if (!input) return input;
-  const matches = [...input.matchAll(/@([a-zA-Z0-9_-]+)/g)];
-  if (matches.length === 0) return input;
-  try {
-    const reg = createSkillRegistry(projectRoot);
-    const available = new Set(reg.listAll().map((s) => s.name.toLowerCase()));
-    const requestedSkills: string[] = [];
-    for (const m of matches) {
-      const name = m[1].toLowerCase();
-      if (available.has(name) && !requestedSkills.includes(name)) {
-        requestedSkills.push(name);
-      }
-    }
-    if (requestedSkills.length > 0) {
-      return withSkillPreamble(input, requestedSkills);
-    }
-  } catch {
-    // If resolution fails, keep raw input
-  }
-  return input;
+function resolveSkillPrompt(input: string, agent: AgentInstance): string {
+  const registry = createSkillRegistry(agent.config.projectRoot, agent.pluginSkills);
+  const available = skillInfoForRole(registry.listAll(), agent.role, agent.config);
+  const names = mentionedSkillNames(input, available);
+  return names.length ? withSkillPreamble(input, names) : input;
 }
 
 export function createDesktopTurns({ session, emit, pushState, hasWorkspaceFolder, isReloadingSettings }: TurnDependencies) {
@@ -383,7 +369,7 @@ export function createDesktopTurns({ session, emit, pushState, hasWorkspaceFolde
       })];
 
       const rawInput = (side?.input ?? trimmed) || 'Please review the attached files.';
-      const effectiveInput = resolveSkillPrompt(rawInput, session.config?.projectRoot);
+      const effectiveInput = resolveSkillPrompt(rawInput, agent);
       const invoke = () => agent.invoke(effectiveInput, attachedContext, undefined, {
         callbacks,
         signal,

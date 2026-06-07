@@ -1,3 +1,4 @@
+import { skillInfoForRole } from '@flexcrew/core/services/skills/SkillAccess.js';
 import { createDesktopWorkspaces } from './agentHost/workspaces.js';
 import { createDesktopSession } from './agentHost/session.js';
 import { createDesktopTurns } from './agentHost/turns.js';
@@ -181,12 +182,8 @@ export function listSlashCommands(): SlashCommandInfo[] {
 
 export function listSkills(): SkillInfo[] {
   const root = agentSession.config?.projectRoot ?? getDesktopAppRoot();
-  const registry = createSkillRegistry(root);
-  return registry.listAll().map((s) => ({
-    name: s.name,
-    description: s.description,
-    source: s.source,
-  }));
+  const registry = createSkillRegistry(root, agentSession.boot?.agent.pluginSkills);
+  return skillInfoForRole(registry.listAll(), agentSession.boot?.agent.role ?? 'chat', agentSession.config ?? undefined);
 }
 
 export function getCurrentState(): DesktopAgentState | null {

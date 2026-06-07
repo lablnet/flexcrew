@@ -83,6 +83,9 @@ export function SkillMentionMenu({
                       </span>
                     )}
                   </span>
+                  {skill.accessLabel && skill.accessLabel !== 'Available' && (
+                    <span className="mt-1 block text-2xs text-amber-300">{skill.accessLabel}</span>
+                  )}
                   {skill.description && (
                     <span className="mt-0.5 block line-clamp-2 text-xs leading-snug text-subtle">
                       {skill.description}

@@ -12,10 +12,11 @@ def profile_csv(path, out_dir):
         import pandas as pd
         import matplotlib.pyplot as plt
     except ImportError:
-        print("[WARN] pandas / matplotlib not available in VM environment.")
-        return
+        raise RuntimeError("pandas and matplotlib are required in the VM")
 
-    df = pd.read_csv(path)
+    df = pd.read_parquet(path) if path.lower().endswith(".parquet") else pd.read_csv(path)
+    if df.empty:
+        raise ValueError("Dataset contains no records")
     summary = {
         "filename": os.path.basename(path),
         "rows": int(df.shape[0]),
@@ -51,7 +52,12 @@ def main():
     parser.add_argument("input", help="Path to CSV")
     parser.add_argument("--out_dir", default=os.environ.get("FLEXCREW_OUTPUT_DIR", "."), help="Output directory")
     args = parser.parse_args()
-    profile_csv(args.input, args.out_dir)
+    try:
+        profile_csv(args.input, args.out_dir)
+    except Exception as error:
+        print(f"[ERROR] {error}", file=sys.stderr)
+        return 1
+    return 0
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

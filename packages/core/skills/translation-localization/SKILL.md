@@ -1,6 +1,6 @@
 ---
 name: translation-localization
-description: Professional methodology and automated tools for Software Localization & i18n Translation. Use when handling translation-localization tasks.
+description: Translate application strings and localize i18n resources while preserving interpolation tokens, plural rules, keys, and locale conventions.
 agents: [coding]
 runtime: none
 allowed-tools: [read_file, write_file, edit_file]
@@ -8,12 +8,12 @@ allowed-tools: [read_file, write_file, edit_file]
 
 # Software Localization & i18n Translation Skill
 
-Governs the systematic execution, quality assurance, and deliverable standards for Software Localization & i18n Translation.
 
----
+## Workflow
 
-## 1. Core Operating Methodology
-Detailed workflows, execution checklists, and standards are maintained in the accompanying package playbooks.
+1. Identify source/target locales and tone; read tasks/localization_workflow.md.
+2. Preserve message keys, placeholders, markup, and ICU plural syntax. Translate meaning in context rather than changing program structure.
+3. Check missing/extra keys, formatting, text expansion, and right-to-left layout where applicable. Label untranslated terms explicitly.
 
 ## 2. Package Structure
 - `tasks/localization_workflow.md`: Primary step-by-step task playbook.

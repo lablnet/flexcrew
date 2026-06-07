@@ -13,12 +13,12 @@ export interface SkillMeta {
   description: string;
   /** Discovery tier. Optional for backward compatibility with plugin/legacy callers. */
   source?: SkillSource;
-  /** Agent roles allowed to use the skill; empty/undefined means every agent. */
+  /** Agent roles for discovery and script execution; instructions remain readable to skill-enabled roles. */
   agents?: string[];
   runtime?: SkillRuntime;
   /** Packages/binaries the VM must provide before scripts run. */
   requires?: string[];
-  /** Tools the skill expects; intersected with the active role policy. */
+  /** Advisory tools the skill expects. Never grants capabilities beyond the active role policy. */
   allowedTools?: string[];
   /** True when the skill needs VM network access (always needs user approval). */
   network?: boolean;

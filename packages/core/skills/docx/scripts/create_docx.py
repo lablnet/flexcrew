@@ -440,7 +440,9 @@ def main():
     args = parser.parse_args()
 
     content = ""
-    if args.input and os.path.exists(args.input):
+    if args.input and not os.path.isfile(args.input):
+        parser.error(f"Input file not found: {args.input}")
+    if args.input:
         with open(args.input, "r", encoding="utf-8") as f:
             content = f.read()
     elif args.content:

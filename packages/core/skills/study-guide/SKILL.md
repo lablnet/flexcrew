@@ -1,6 +1,6 @@
 ---
 name: study-guide
-description: Professional methodology and automated tools for Curriculum Design & Spaced Repetition Study Guides. Use when handling study-guide tasks.
+description: Create study plans, worked examples, practice questions, and spaced-repetition schedules from an identified topic or source material.
 agents: [cowork]
 runtime: none
 allowed-tools: [read_file, write_file, edit_file]
@@ -8,12 +8,12 @@ allowed-tools: [read_file, write_file, edit_file]
 
 # Curriculum Design & Spaced Repetition Study Guides Skill
 
-Governs the systematic execution, quality assurance, and deliverable standards for Curriculum Design & Spaced Repetition Study Guides.
 
----
+## Workflow
 
-## 1. Core Operating Methodology
-Detailed workflows, execution checklists, and standards are maintained in the accompanying package playbooks.
+1. Establish the learner level, topic, weekly time budget, and concrete learning objective.
+2. Read tasks/curriculum_design.md; sequence prerequisites, worked examples, independent exercises, and retrieval practice.
+3. Include answer checks and review intervals. A written schedule does not create reminders or scheduled automation.
 
 ## 2. Package Structure
 - `tasks/curriculum_design.md`: Primary step-by-step task playbook.

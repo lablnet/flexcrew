@@ -34,3 +34,12 @@ Provides an institutional-grade toolkit for extracting tabular data, filling Acr
 - `troubleshooting/corrupted_pdf.md`: Stream recovery and encryption workarounds.
 - `scripts/extract_pdf.py`: CLI extraction tool for text and tables.
 - `scripts/render_pdf.py`: PDF page preview image renderer.
+
+## Execution and verification contract
+
+- These instructions do not grant tools. In Chat/Design, read instructions and request a supported specialist for file generation. Finance and DataHub retain their dedicated tools.
+- Run bundled scripts through `run_skill_script`. Per-script Python packages and system binaries are declared in `scripts/requirements.json` and checked inside the VM before execution.
+- Office rendering requires LibreOffice (`libreoffice` or `soffice`); page rasterization requires either Poppler (`pdftoppm`) or the PyMuPDF Python package. Install these in the VM image, never silently on the host.
+- `render_pdf.py` writes `page-<N>.png`; Office renderers accept `--emit_pdf` to retain the source-named converted PDF. A text outline is not visual verification.
+- Generated files written to `$FLEXCREW_OUTPUT_DIR` are published in the successful run's artifact manifest. Rendering runs are labelled QA previews; final files must be distinguished from these intermediates.
+- A missing dependency, failed conversion, or missing expected file is a failure. Report the blocker and never claim successful visual verification without inspecting the PNGs.

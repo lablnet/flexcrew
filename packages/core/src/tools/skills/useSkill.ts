@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { getParentAgentContext } from '../../agent/parentContext.js';
+import { getSkillAccess } from '../../services/skills/SkillAccess.js';
 
 import { listSkillResources } from '../../services/skills/SkillResources.js';
 import { CoreTool } from '../base.js';
@@ -27,16 +29,13 @@ export class UseSkillTool extends CoreTool<typeof schema> {
     if (!doc) return `[ERROR] Skill "${skill.name}" could not be read.`;
 
     const resources = listSkillResources(skill);
-    const normalizedRole = role?.toLowerCase();
-    const isSpecialistOnly =
-      skill.agents?.length && normalizedRole && !skill.agents.includes(normalizedRole);
-
+    const access = getSkillAccess(skill, role, getParentAgentContext()?.agent.config);
     const header = [
       `# Skill: ${skill.name}`,
       `Source: ${skill.source ?? 'unknown'}`,
-      isSpecialistOnly
-        ? `[NOTE: This skill is designated for ${skill.agents!.join(', ')}. Delegate or switch agents to run its automated scripts.]`
-        : '',
+      `Access: ${access.label}`,
+      !access.canExecute ? 'Use only tools permitted in your current mode. Request a supported specialist to create files or execute scripts.' : '',
+      'Per-script VM dependencies are listed in scripts/requirements.json when bundled.',
       skill.runtime && skill.runtime !== 'none' ? `Runtime: ${skill.runtime} (scripts run in the VM)` : '',
       skill.requires?.length ? `Requires: ${skill.requires.join(', ')}` : '',
       skill.network ? 'Needs network access: user approval required.' : '',

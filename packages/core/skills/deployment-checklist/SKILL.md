@@ -34,3 +34,7 @@ Provides an exhaustive, institutional audit gate verifying that a software syste
 ## 2. Package Structure
 - `tasks/production_readiness.md`: Complete audit questionnaire and gate sign-off sheet.
 - `references/readiness_gates.md`: Gate 1 (Code/Security), Gate 2 (Scale/Perf), Gate 3 (Operations/SRE).
+
+## Scope and routing
+
+Use this skill to assess readiness and return evidence, gaps, and prioritized actions. Use `deploy` when the user requests rollout execution. Scale recommendations to the actual service: multi-AZ, autoscaling, and circuit breakers are context-dependent, not universal requirements.

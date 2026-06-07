@@ -22,6 +22,7 @@ export function createVmBridge(): VmBridge {
   }
 
   return {
+    isolation: ['lima', 'wsl2'].includes(detectNativeVmBackend()) ? 'native-vm' : 'container',
     async isAvailable(): Promise<boolean> {
       return nativeVmStatus().ready;
     },

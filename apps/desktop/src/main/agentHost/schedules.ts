@@ -4,14 +4,10 @@ import type { AgentMode } from '@flexcrew/core/types/agent.js';
 import type { DesktopAgentState } from '../../shared/types.js';
 import {
   setCoworkPermissionMode,
-  updateScheduleRun,
-  listScheduleRuns,
-  appendScheduleRun,
-  updateScheduleRunRecord,
-  findScheduleRun,
   getCoworkWorkspaceFolder,
   getCodeWorkspaceFolder,
 } from '@flexcrew/core';
+import { getStorageProvider } from '@flexcrew/core/services/storage/factory.js';
 import type { ScheduleRun, ScheduledTask } from '@flexcrew/core/types/schedule.js';
 import { frequencyToCron } from '@flexcrew/core/utils/scheduleFrequency.js';
 import type { ScheduleInput } from '../../shared/types/workspace.js';
@@ -95,8 +91,11 @@ export function createDesktopSchedules(deps: ScheduleDependencies) {
 
   function findScheduleRunById(runId: string): { run: ScheduleRun; storeRoot: string; task: ScheduledTask } | null {
     const storeRoot = globalScheduleStoreRoot();
+    const provider = getStorageProvider(storeRoot);
     for (const task of listGlobalSchedules()) {
-      const run = findScheduleRun(storeRoot, task.id, runId);
+      const runs = provider.schedules.listRuns(task.id, storeRoot);
+      const list = Array.isArray(runs) ? runs : [];
+      const run = list.find((r) => r.id === runId);
       if (run) return { run, storeRoot, task };
     }
     return null;
@@ -170,21 +169,22 @@ export function createDesktopSchedules(deps: ScheduleDependencies) {
     const started = Date.now();
     const runAt = new Date().toISOString();
     const runId = `run-${Date.now()}`;
+    const provider = getStorageProvider(storeRoot);
 
-    appendScheduleRun(storeRoot, {
+    provider.schedules.appendRun({
       id: runId,
       scheduleId: task.id,
       startedAt: runAt,
       status: 'running',
       prompt: task.prompt,
       sessionName,
-    });
+    }, storeRoot);
 
-    updateScheduleRun(storeRoot, task.id, {
+    provider.schedules.updateScheduleRunMeta(task.id, {
       lastRunAt: runAt,
       lastRunStatus: 'running',
       lastRunSummary: 'Running…',
-    });
+    }, storeRoot);
     emit('agent:schedule-run', { taskId: task.id, runId, name: task.name, status: 'running' });
     pushState();
 
@@ -222,36 +222,38 @@ export function createDesktopSchedules(deps: ScheduleDependencies) {
       const summary = extractLastAssistantSummary(session.boot!.agent);
       const durationMs = Date.now() - started;
       const finishedAt = new Date().toISOString();
+      const provider = getStorageProvider(storeRoot);
 
-      updateScheduleRun(storeRoot, task.id, {
+      provider.schedules.updateScheduleRunMeta(task.id, {
         lastRunAt: runAt,
         lastRunStatus: 'success',
         lastRunSummary: summary,
         lastRunDurationMs: durationMs,
-      });
-      updateScheduleRunRecord(storeRoot, task.id, runId, {
+      }, storeRoot);
+      provider.schedules.updateRun(task.id, runId, {
         status: 'success',
         output: summary,
         finishedAt,
         durationMs,
         sessionName: session.config!.sessionName,
-      });
+      }, storeRoot);
     } catch (e: unknown) {
       const message = e instanceof Error ? e.message : String(e);
       const durationMs = Date.now() - started;
-      updateScheduleRun(storeRoot, task.id, {
+      const provider = getStorageProvider(storeRoot);
+      provider.schedules.updateScheduleRunMeta(task.id, {
         lastRunAt: runAt,
         lastRunStatus: 'error',
         lastRunSummary: message.slice(0, 500),
         lastRunDurationMs: durationMs,
-      });
-      updateScheduleRunRecord(storeRoot, task.id, runId, {
+      }, storeRoot);
+      provider.schedules.updateRun(task.id, runId, {
         status: 'error',
         error: message.slice(0, 500),
         finishedAt: new Date().toISOString(),
         durationMs,
         sessionName: session.config?.sessionName,
-      });
+      }, storeRoot);
       emit('agent:error', { message });
       throw e;
     } finally {
@@ -299,11 +301,11 @@ export function createDesktopSchedules(deps: ScheduleDependencies) {
 
     if (isProcessing() || activeScheduleRuns.has(task.id)) {
       const skippedAt = new Date().toISOString();
-      updateScheduleRun(storeRoot, task.id, {
+      getStorageProvider(storeRoot).schedules.updateScheduleRunMeta(task.id, {
         lastRunAt: skippedAt,
         lastRunStatus: 'skipped',
         lastRunSummary: 'Agent is busy with another task.',
-      });
+      }, storeRoot);
       if (options?.manual) throw new Error('Agent is busy — wait for the current task to finish');
       pushState();
       return;
@@ -312,11 +314,11 @@ export function createDesktopSchedules(deps: ScheduleDependencies) {
     const ready = await ensureScheduleWorkspace(task, { promptIfMissing: options?.manual });
     if (!ready) {
       const skippedAt = new Date().toISOString();
-      updateScheduleRun(storeRoot, task.id, {
+      getStorageProvider(storeRoot).schedules.updateScheduleRunMeta(task.id, {
         lastRunAt: skippedAt,
         lastRunStatus: 'skipped',
         lastRunSummary: 'No workspace folder selected for this schedule.',
-      });
+      }, storeRoot);
       if (options?.manual) throw new Error('A workspace folder is required to run this schedule');
       pushState();
       return;
@@ -374,7 +376,8 @@ export function createDesktopSchedules(deps: ScheduleDependencies) {
   function getScheduleRuns(scheduleId: string): ScheduleRun[] {
     const found = findScheduleById(scheduleId);
     if (!found) return [];
-    return listScheduleRuns(found.storeRoot, scheduleId);
+    const runs = getStorageProvider(found.storeRoot).schedules.listRuns(scheduleId, found.storeRoot);
+    return Array.isArray(runs) ? runs : [];
   }
 
   async function viewScheduleRunById(runId: string): Promise<DesktopAgentState> {

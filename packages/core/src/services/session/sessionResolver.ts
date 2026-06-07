@@ -1,5 +1,5 @@
 import { AgentConfig } from '../../types/core.js';
-import { SessionStore } from './sessionStore.js';
+import { getStorageProvider } from '../storage/factory.js';
 
 export function resolveSessionName(
   config: AgentConfig,
@@ -7,8 +7,9 @@ export function resolveSessionName(
 ): string {
   if (options.resumeName) return options.resumeName;
   if (options.continueLast) {
-    const store = new SessionStore(config.projectRoot);
-    return store.getLastSessionName() || config.sessionName || 'default';
+    const provider = config.storageProvider ?? getStorageProvider(config.projectRoot);
+    const lastFromProvider = provider?.sessions?.getLastSession?.();
+    if (typeof lastFromProvider === 'string' && lastFromProvider) return lastFromProvider;
   }
   return config.sessionName || 'default';
 }

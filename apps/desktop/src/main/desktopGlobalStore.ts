@@ -3,22 +3,7 @@
  * Lives under ~/.flexcrew/desktop/app — independent of the active workspace folder.
  */
 import * as path from 'path';
-import {
-  listCoworkProjects,
-  saveCoworkProject,
-  deleteCoworkProject,
-  setLastCoworkProjectId,
-  getLastCoworkProjectId,
-} from '@flexcrew/core/services/cowork/coworkProjectStore.js';
-import {
-  listSchedules,
-  saveSchedule,
-  deleteSchedule,
-} from '@flexcrew/core/services/schedule/scheduleStore.js';
-import {
-  listScheduleRuns,
-  appendScheduleRun,
-} from '@flexcrew/core/services/schedule/scheduleRunStore.js';
+import { getStorageProvider } from '@flexcrew/core/services/storage/factory.js';
 import type { CoworkProject } from '@flexcrew/core/types/cowork.js';
 import type { ScheduledTask } from '@flexcrew/core/types/schedule.js';
 import { getCoworkWorkspaceFolder } from '@flexcrew/core/services/workspace/coworkWorkspace.js';
@@ -43,13 +28,17 @@ function legacyDataRoots(): string[] {
 }
 
 function migrateScheduleRuns(fromRoot: string, scheduleId: string, globalRoot: string): void {
-  const legacyRuns = listScheduleRuns(fromRoot, scheduleId);
+  const fromProvider = getStorageProvider(fromRoot);
+  const globalProvider = getStorageProvider(globalRoot);
+  const legacyRunsList = fromProvider.schedules.listRuns(scheduleId, fromRoot);
+  const legacyRuns = Array.isArray(legacyRunsList) ? legacyRunsList : [];
   if (legacyRuns.length === 0) return;
-  const globalRuns = listScheduleRuns(globalRoot, scheduleId);
+  const globalRunsList = globalProvider.schedules.listRuns(scheduleId, globalRoot);
+  const globalRuns = Array.isArray(globalRunsList) ? globalRunsList : [];
   const seen = new Set(globalRuns.map((r) => r.id));
   for (const run of legacyRuns) {
     if (!seen.has(run.id)) {
-      appendScheduleRun(globalRoot, run);
+      globalProvider.schedules.appendRun(run, globalRoot);
       seen.add(run.id);
     }
   }
@@ -63,20 +52,26 @@ export function ensureDesktopGlobalDataMigrated(): void {
   migrated = true;
 
   const globalRoot = getDesktopGlobalRoot();
-  const projectIds = new Set(listCoworkProjects(globalRoot).map((p) => p.id));
-  const scheduleIds = new Set(listSchedules(globalRoot).map((s) => s.id));
+  const globalProvider = getStorageProvider(globalRoot);
+  const projects = globalProvider.projects.listProjects(globalRoot);
+  const projectIds = new Set((Array.isArray(projects) ? projects : []).map((p) => p.id));
+  const schedules = globalProvider.schedules.listSchedules(globalRoot);
+  const scheduleIds = new Set((Array.isArray(schedules) ? schedules : []).map((s) => s.id));
 
   for (const root of legacyDataRoots()) {
-    for (const project of listCoworkProjects(root)) {
+    const rootProvider = getStorageProvider(root);
+    const rootProjects = rootProvider.projects.listProjects(root);
+    for (const project of (Array.isArray(rootProjects) ? rootProjects : [])) {
       if (!projectIds.has(project.id)) {
-        saveCoworkProject(globalRoot, project);
+        globalProvider.projects.saveProject(project, globalRoot);
         projectIds.add(project.id);
       }
     }
 
-    for (const task of listSchedules(root)) {
+    const rootSchedules = rootProvider.schedules.listSchedules(root);
+    for (const task of (Array.isArray(rootSchedules) ? rootSchedules : [])) {
       if (!scheduleIds.has(task.id)) {
-        saveSchedule(globalRoot, task);
+        globalProvider.schedules.saveSchedule(task, globalRoot);
         scheduleIds.add(task.id);
         migrateScheduleRuns(root, task.id, globalRoot);
       }
@@ -86,48 +81,64 @@ export function ensureDesktopGlobalDataMigrated(): void {
 
 export function listGlobalCoworkProjects(): CoworkProject[] {
   ensureDesktopGlobalDataMigrated();
-  return listCoworkProjects(getDesktopGlobalRoot());
+  const provider = getStorageProvider(getDesktopGlobalRoot());
+  const res = provider.projects.listProjects(getDesktopGlobalRoot());
+  return Array.isArray(res) ? res : [];
 }
 
 export function saveGlobalCoworkProject(project: CoworkProject): void {
   ensureDesktopGlobalDataMigrated();
-  saveCoworkProject(getDesktopGlobalRoot(), project);
+  const provider = getStorageProvider(getDesktopGlobalRoot());
+  provider.projects.saveProject(project, getDesktopGlobalRoot());
 }
 
 export function deleteGlobalCoworkProject(projectId: string): boolean {
   ensureDesktopGlobalDataMigrated();
-  return deleteCoworkProject(getDesktopGlobalRoot(), projectId);
+  const provider = getStorageProvider(getDesktopGlobalRoot());
+  return Boolean(provider.projects.deleteProject(projectId, getDesktopGlobalRoot()));
 }
 
 export function setGlobalLastCoworkProjectId(projectId: string): void {
-  setLastCoworkProjectId(getDesktopGlobalRoot(), projectId);
+  const provider = getStorageProvider(getDesktopGlobalRoot());
+  provider.projects.setLastProjectId?.(projectId, getDesktopGlobalRoot());
 }
 
 export function getGlobalLastCoworkProjectId(): string | null {
   ensureDesktopGlobalDataMigrated();
-  return getLastCoworkProjectId(getDesktopGlobalRoot());
+  const provider = getStorageProvider(getDesktopGlobalRoot());
+  const res = provider.projects.getLastProjectId?.(getDesktopGlobalRoot());
+  return typeof res === 'string' ? res : null;
 }
 
 export function listGlobalSchedules(): ScheduledTask[] {
   ensureDesktopGlobalDataMigrated();
-  return listSchedules(getDesktopGlobalRoot()).sort((a, b) =>
+  const provider = getStorageProvider(getDesktopGlobalRoot());
+  const list = provider.schedules.listSchedules(getDesktopGlobalRoot());
+  const items = Array.isArray(list) ? list : [];
+  return items.sort((a, b) =>
     (b.updatedAt || b.createdAt).localeCompare(a.updatedAt || a.createdAt)
   );
 }
 
 export function saveGlobalSchedule(task: ScheduledTask): void {
   ensureDesktopGlobalDataMigrated();
-  saveSchedule(getDesktopGlobalRoot(), task);
+  const provider = getStorageProvider(getDesktopGlobalRoot());
+  provider.schedules.saveSchedule(task, getDesktopGlobalRoot());
 }
 
 export function deleteGlobalSchedule(taskId: string): boolean {
   ensureDesktopGlobalDataMigrated();
-  return deleteSchedule(getDesktopGlobalRoot(), taskId);
+  const provider = getStorageProvider(getDesktopGlobalRoot());
+  return Boolean(provider.schedules.deleteSchedule(taskId, getDesktopGlobalRoot()));
 }
 
 export function findGlobalScheduleById(taskId: string): ScheduledTask | null {
   ensureDesktopGlobalDataMigrated();
-  return listSchedules(getDesktopGlobalRoot()).find((t) => t.id === taskId) ?? null;
+  const provider = getStorageProvider(getDesktopGlobalRoot());
+  const item = provider.schedules.getSchedule(taskId, getDesktopGlobalRoot());
+  if (item && !(item instanceof Promise)) return item;
+  const list = provider.schedules.listSchedules(getDesktopGlobalRoot());
+  return (Array.isArray(list) ? list : []).find((t) => t.id === taskId) ?? null;
 }
 
 export function globalScheduleStoreRoot(): string {

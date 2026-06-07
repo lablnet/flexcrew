@@ -1,7 +1,7 @@
 import { desktopSettings } from '../settings/settingsService.js';
 import type { AgentMode } from '@flexcrew/core/types/agent.js';
 import {
-  SessionStore,
+  getStorageProvider,
   listFolderContents,
   coworkSessionName,
   isCoworkSessionName,
@@ -433,8 +433,8 @@ export function createDesktopWorkspaces({
 
     let summary = 'Imported from Chat session.';
     if (chatSession) {
-      const store = new SessionStore(getDesktopAppRoot());
-      const loaded = store.load(chatSession);
+      const store = getStorageProvider(getDesktopAppRoot()).sessions;
+      const loaded = await store.load(chatSession);
       if (loaded?.length) {
         const lines = loaded
           .filter((m) => m.getType() === 'human' || m.getType() === 'ai')

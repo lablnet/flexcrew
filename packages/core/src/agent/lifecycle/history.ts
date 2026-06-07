@@ -1,4 +1,4 @@
-import { HumanMessage } from '@langchain/core/messages';
+import { HumanMessage, type BaseMessage } from '@langchain/core/messages';
 import { AgentRuntime } from '../../types/agent_runtime.js';
 import type { MessageAttachment } from '../../types/attachment.js';
 import { sanitizeMessageHistory } from '../../services/session/sanitizeMessageHistory.js';
@@ -15,7 +15,11 @@ import { isImageAttachment, readAttachmentBase64 } from '../../services/attachme
 export function saveHistory(agent: AgentRuntime): void {
   if (!agent.config.persistHistory) return;
   const messages = sanitizeMessageHistory(agent.context.state.messages);
-  agent.sessionStore.save(agent.sessionName, messages);
+  if (agent.storageProvider?.sessions) {
+    agent.storageProvider.sessions.save(agent.sessionName, messages);
+  } else {
+    agent.sessionStore.save(agent.sessionName, messages);
+  }
 }
 
 /**
@@ -85,13 +89,22 @@ export function persistUserTurn(
  * @since 0.1.0
  * @author Muhammad Umer Farooq<umer@lablnet.com>
  */
-export function loadHistory(agent: AgentRuntime): void {
+export function loadHistory(agent: AgentRuntime): void | Promise<void> {
   if (!agent.config.persistHistory) return;
 
-  const messages = agent.sessionStore.load(agent.sessionName);
-  if (messages) {
+  const messages = agent.storageProvider?.sessions.load(agent.sessionName) ?? agent.sessionStore.load(agent.sessionName);
+  if (!messages) return;
+
+  if (Array.isArray(messages)) {
     agent.context.state.messages = sanitizeMessageHistory(messages);
+    return;
   }
+
+  return (messages as Promise<BaseMessage[] | null>).then((resolved) => {
+    if (resolved) {
+      agent.context.state.messages = sanitizeMessageHistory(resolved);
+    }
+  });
 }
 
 /**
@@ -104,6 +117,9 @@ export function loadHistory(agent: AgentRuntime): void {
  * @returns Array of sessions
  */
 export function listSessions(agent: AgentRuntime) {
+  if (agent.storageProvider?.sessions) {
+    return agent.storageProvider.sessions.list();
+  }
   return agent.sessionStore.list();
 }
 
@@ -117,11 +133,22 @@ export function listSessions(agent: AgentRuntime) {
  * @author Muhammad Umer Farooq<umer@lablnet.com>
  * @returns Boolean indicating success
  */
-export function loadSession(agent: AgentRuntime, name: string): boolean {
-  const messages = agent.sessionStore.load(name);
+export function loadSession(agent: AgentRuntime, name: string): boolean | Promise<boolean> {
+  const messages = agent.storageProvider?.sessions.load(name) ?? agent.sessionStore.load(name);
   if (!messages) return false;
-  agent.context.state.messages = sanitizeMessageHistory(messages);
-  agent.setSessionName(name);
-  agent.config.sessionName = name;
-  return true;
+
+  if (Array.isArray(messages)) {
+    agent.context.state.messages = sanitizeMessageHistory(messages);
+    agent.setSessionName(name);
+    agent.config.sessionName = name;
+    return true;
+  }
+
+  return (messages as Promise<BaseMessage[] | null>).then((resolved) => {
+    if (!resolved) return false;
+    agent.context.state.messages = sanitizeMessageHistory(resolved);
+    agent.setSessionName(name);
+    agent.config.sessionName = name;
+    return true;
+  });
 }

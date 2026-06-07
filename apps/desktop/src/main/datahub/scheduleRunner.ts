@@ -2,10 +2,8 @@ import cron from 'node-cron';
 import { BrowserWindow, Notification } from 'electron';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import {
-  getDatasetStore,
-  type DatasetStore,
-} from '@flexcrew/core/services/datahub/datasetStore.js';
+import { getStorageProvider } from '@flexcrew/core/services/storage/factory.js';
+import type { DatasetStore } from '@flexcrew/core/services/datahub/datasetStore.js';
 import {
   DataHubScheduledExecution,
   type ScheduledExtractionPort,
@@ -28,7 +26,7 @@ export class DataHubScheduleRunner {
   private stopped = false;
   private started = false;
   constructor(
-    private readonly store: DatasetStore = getDatasetStore(),
+    private readonly store: DatasetStore = getStorageProvider().datahub.getRawStore!(),
     options: {
       preloadPath?: string;
       port?: ScheduledExtractionPort;

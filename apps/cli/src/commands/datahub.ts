@@ -9,15 +9,15 @@ export function registerDataHubCommand(program: Command): void {
     .option('--id <id>', 'Dataset or template ID')
     .option('--format <format>', 'Export format (xlsx, csv, tsv, json)', 'xlsx')
     .action(async (action, opts) => {
-      const { getDatasetStore } = await import('@flexcrew/core/services/datahub/datasetStore.js');
-      const store = getDatasetStore();
+      const { getStorageProvider } = await import('@flexcrew/core/services/storage/factory.js');
+      const datahub = getStorageProvider().datahub;
 
       if (action === 'list') {
-        const datasets = store.listDatasets();
-        const templates = store.listTemplates();
+        const datasets = await datahub.listDatasets();
+        const templates = await datahub.listTemplates();
         console.log(`\n=== DataHub Datasets (${datasets.length}) ===`);
         for (const ds of datasets) {
-          const runs = store.getRuns(ds.id);
+          const runs = await datahub.listRuns(ds.id);
           console.log(`* ${ds.name} (ID: ${ds.id}) — ${runs.length} runs`);
         }
         console.log(`\n=== Saved StepWright Templates (${templates.length}) ===`);
@@ -32,7 +32,7 @@ export function registerDataHubCommand(program: Command): void {
         const { StepWrightRunner } = await import(
           '@flexcrew/core/services/datahub/stepwrightRunner.js'
         );
-        const tpl = store.getTemplate(opts.id);
+        const tpl = await datahub.getTemplate(opts.id);
         if (!tpl) {
           console.error(`Template not found: ${opts.id}`);
           process.exit(1);
@@ -48,12 +48,12 @@ export function registerDataHubCommand(program: Command): void {
         const { DataHubExportService } = await import(
           '@flexcrew/core/services/datahub/exportService.js'
         );
-        const ds = store.getDataset(opts.id);
+        const ds = await datahub.getDataset(opts.id);
         if (!ds) {
           console.error(`Dataset not found: ${opts.id}`);
           process.exit(1);
         }
-        const items = store.getItems(ds.id);
+        const items = await datahub.getItems(ds.id);
         const outPath = `outputs/${ds.name.toLowerCase().replace(/[^a-z0-9]+/g, '_')}.${opts.format}`;
         await DataHubExportService.exportDataset(
           opts.format,

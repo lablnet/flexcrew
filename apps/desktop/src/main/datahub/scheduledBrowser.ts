@@ -4,7 +4,7 @@ import { BrowserWindow, ipcMain, type IpcMainEvent } from 'electron';
 import type { DataHubSchedule } from '@flexcrew/core/types/datahubSchedule.js';
 import { withDataHubBrowserContext } from '@flexcrew/core/services/datahub/browserBridge.js';
 import { runSavedTemplate } from '@flexcrew/core/services/datahub/templateRunService.js';
-import { getDatasetStore } from '@flexcrew/core/services/datahub/datasetStore.js';
+import { getStorageProvider } from '@flexcrew/core/services/storage/factory.js';
 import { DataHubBrowserService } from '../browser/datahubBrowser.js';
 
 interface MonitorWindow {
@@ -85,7 +85,7 @@ export class DataHubScheduledBrowser {
       const result = monitor.completion;
       if (monitor.running || !result?.datasetId || !result.runId)
         throw new Error('No completed run is available.');
-      const view = getDatasetStore().getDatasetView(result.datasetId, result.runId, 0, 100);
+      const view = getStorageProvider().datahub.getDatasetView!(result.datasetId, result.runId, 0, 100);
       monitor.results = true;
       this.fit(monitor);
       monitor.window.webContents.send('datahub:monitor-records', {
@@ -217,7 +217,7 @@ export class DataHubScheduledBrowser {
         () =>
           runSavedTemplate(schedule.templateId, schedule.datasetId, {
             onStarted: (datasetId, runId) => {
-              const repo = getDatasetStore().schedules;
+              const repo = getStorageProvider().datahub.schedules;
               const current = repo.get(schedule.id);
               if (current && current.activeToken === schedule.activeToken)
                 repo.put({ ...current, datasetId, lastRunId: runId });

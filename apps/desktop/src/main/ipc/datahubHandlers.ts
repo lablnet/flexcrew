@@ -9,7 +9,7 @@ import {
 } from '@flexcrew/core/services/datahub/templateReviewService.js';
 import type { IpcMainInvokeEvent } from 'electron';
 import { BrowserBoundsSchema, BrowserControlSchema } from '@flexcrew/core/types/datahubBrowser.js';
-import { getDatasetStore, getDatasetView } from '@flexcrew/core/services/datahub/datasetStore.js';
+import { getStorageProvider } from '@flexcrew/core/services/storage/factory.js';
 import { runSavedTemplate } from '@flexcrew/core/services/datahub/templateRunService.js';
 import { saveVerifiedTemplate } from '@flexcrew/core/services/datahub/templateService.js';
 import { withDataHubBrowserContext } from '@flexcrew/core/services/datahub/browserBridge.js';
@@ -98,14 +98,14 @@ export function registerDataHubHandlers(
       );
     })
   );
-  handle('datahub:delete-template', (_event, name: string, id: string) => {
+  handle('datahub:delete-template', async (_event, name: string, id: string) => {
     requireActive(name);
-    getDatasetStore().deleteTemplate(id);
+    await getStorageProvider().datahub.deleteTemplate(id);
     onCatalogMutation?.();
   });
-  handle('datahub:delete-dataset', (_event, name: string, id: string) => {
+  handle('datahub:delete-dataset', async (_event, name: string, id: string) => {
     requireActive(name);
-    getDatasetStore().deleteDataset(id);
+    await getStorageProvider().datahub.deleteDataset(id);
     onCatalogMutation?.();
   });
   handle('datahub:template-history', (_event, id: string) => getTemplateHistory(id));
@@ -118,12 +118,12 @@ export function registerDataHubHandlers(
   registerComparisonHandlers(handle);
   registerQualityHandlers(handle, requireActive, onCatalogMutation);
   registerTransformHandlers(handle, requireActive, onCatalogMutation);
-  handle('datahub:get-template', (_event, id: string) => getDatasetStore().getTemplate(id));
+  handle('datahub:get-template', async (_event, id: string) => getStorageProvider().datahub.getTemplate(id));
   handle(
     'datahub:get-dataset',
     (_event, id: string, runId?: string, offset = 0, limit = 100, search?: string) => {
       if (!Number.isInteger(offset) || offset < 0) throw new Error('Invalid row offset.');
-      return getDatasetView(id, runId, offset, limit, search);
+      return getStorageProvider().datahub.getDatasetView!(id, runId, offset, limit, search);
     }
   );
   handle('datahub:browser-bounds', (event, name: string, bounds: unknown) => {
@@ -161,7 +161,7 @@ export function registerDataHubHandlers(
   });
   handle('datahub:run-template', (_event, name: string, id: string) =>
     withWorkflow(name, async (signal) => {
-      const template = getDatasetStore().getTemplate(id);
+      const template = await getStorageProvider().datahub.getTemplate(id);
       if (!template) throw new Error(`StepWright template not found: ${id}`);
       // Explicit user Run resumes control; agent tool calls continue to respect manual pauses.
       await browser.control(name, 'resume');

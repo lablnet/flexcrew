@@ -13,7 +13,8 @@ import {
   setDesktopBridge,
   setVmBridge,
   bootstrapAgent,
-  SessionStore,
+  getStorageProvider,
+  type SessionStorageProvider,
   isCoworkSessionName,
   projectIdFromCoworkSession,
   getCoworkPermissionMode,
@@ -57,7 +58,7 @@ export type InitAgentOverrides = Partial<
 export interface DesktopSessionState {
   boot: BootstrappedAgent | null;
   config: AgentConfig | null;
-  store: SessionStore | null;
+  store: SessionStorageProvider | null;
   lastSessions: Partial<Record<AgentMode, string>>;
   readonly initializing: boolean;
 }
@@ -228,7 +229,7 @@ export function createDesktopSession(deps: SessionDependencies) {
     DesignCanvasStore.setContext(sessionStoreRoot(), state.config.sessionName || 'default');
 
     resetInteractions(state.config.projectRoot);
-    state.store = new SessionStore(sessionStoreRoot());
+    state.store = getStorageProvider(sessionStoreRoot()).sessions;
 
     ensureDesktopGlobalDataMigrated();
     state.boot = await bootstrapAgent(state.config);
@@ -238,9 +239,9 @@ export function createDesktopSession(deps: SessionDependencies) {
     return readState();
   }
 
-  function listSessions(): SessionMeta[] {
+  async function listSessions(): Promise<SessionMeta[]> {
     if (!state.store) {
-      state.store = new SessionStore(sessionStoreRoot());
+      state.store = getStorageProvider(sessionStoreRoot()).sessions;
     }
     return state.store.list();
   }

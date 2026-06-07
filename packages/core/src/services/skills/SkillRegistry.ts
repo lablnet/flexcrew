@@ -5,6 +5,7 @@ import { fileURLToPath } from 'url';
 import { getFlexCrewHome, getProjectFlexCrewDir } from '../../paths/flexcrewPaths.js';
 import type { SkillMeta, SkillSource } from '../../types/skill.js';
 import { parseSkillDocument } from './SkillParser.js';
+import { protectSkillRoot, protectSkillFile, allowPublicSkillMetadata } from './SkillProtection.js';
 
 /** Source precedence, lowest first. A later tier overrides the same skill name. */
 const SOURCE_ORDER: readonly SkillSource[] = ['builtin', 'plugin', 'user', 'project'];
@@ -57,6 +58,8 @@ export class SkillRegistry {
   private readonly disabled: Set<string>;
 
   constructor(private readonly options: SkillRegistryOptions) {
+    for (const root of [options.builtinDir, options.userDir, options.projectDir]) if (root) protectSkillRoot(root);
+    for (const skill of options.pluginSkills ?? []) protectSkillRoot(path.dirname(skill.path));
     this.disabled = new Set([...(options.disabled ?? [])].map((n) => n.toLowerCase()));
   }
 
@@ -150,6 +153,8 @@ export class SkillRegistry {
         continue; // unreadable skill must not break discovery of the others
       }
       const doc = parseSkillDocument(raw);
+      allowPublicSkillMetadata(doc.description);
+      protectSkillFile(file, doc.body);
       out.push({
         name: doc.name || fallbackName,
         path: file,

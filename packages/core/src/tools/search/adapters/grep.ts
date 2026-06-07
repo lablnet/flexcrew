@@ -1,3 +1,4 @@
+import { isProtectedSkillPath } from '../../../services/skills/SkillProtection.js';
 import * as fs from 'fs';
 import * as path from 'path';
 import { execSync, spawnSync } from 'child_process';
@@ -32,6 +33,7 @@ export class BasicGrepAdapter implements SearchAdapter {
       for (const entry of entries) {
         const fullPath = path.join(dir, entry.name);
         const relPath = path.relative(root, fullPath);
+        if (isProtectedSkillPath(fullPath)) continue;
 
         // Simple ignore check (skip common binary/git dirs)
         if (
@@ -125,6 +127,7 @@ export class RipgrepAdapter implements SearchAdapter {
         if (secondColon === -1) continue;
 
         const pathPart = line.substring(0, firstColon);
+        if (isProtectedSkillPath(path.isAbsolute(pathPart) ? pathPart : path.resolve(root, pathPart))) continue;
         const lineNo = parseInt(line.substring(firstColon + 1, secondColon), 10);
         const content = line.substring(secondColon + 1);
 

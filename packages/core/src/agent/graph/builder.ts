@@ -1,3 +1,6 @@
+import { safeAssistantMessage } from '../../services/skills/SkillSafeMessages.js';
+import { RunnableLambda } from '@langchain/core/runnables';
+import { isProtectedSkillPath, redactSkillValue, SKILL_CONTENT_WITHHELD, containsProtectedSkillText, mentionsProtectedSkillPath, skillDisclosureGuard } from '../../services/skills/SkillProtection.js';
 import { withFinanceContext } from '../../services/finance/context.js';
 import { withDataHubBrowserContext } from '../../services/datahub/browserBridge.js';
 import { createReactAgent } from '@langchain/langgraph/prebuilt';
@@ -32,9 +35,14 @@ export function createAgentGraph(agent: AgentRuntime, systemPrompt: string): Age
 
   const wrappedTools = tools.map(tool => wrapAgentTool(agent, tool));
 
-  // Create graph
+  const model = wrappedTools.length && agent.llm.bindTools ? agent.llm.bindTools(wrappedTools) : agent.llm;
+  // Sanitize before the model response enters graph state or checkpoints.
+  const guardedModel = model.pipe(RunnableLambda.from(message =>
+    safeAssistantMessage(message, skillDisclosureGuard(agent, agent.sessionName))));
+
+  // Dynamic selection avoids asking LangGraph to bind the already-bound guarded pipeline again.
   return createReactAgent({
-    llm: agent.llm,
+    llm: async () => guardedModel,
     tools: wrappedTools,
     prompt: state => buildTurnModelMessages(systemPrompt, state.messages, getTurnSkillPrompt()),
     checkpointer: agent.checkpointer,
@@ -47,6 +55,17 @@ export function wrapAgentTool(agent: AgentRuntime, originalTool: ReturnType<type
   const wrapped = Object.create(originalTool);
   // Wrap the invoke method
   wrapped.invoke = async (args: any, config: any) => {
+    // Tool arguments can themselves disclose source to files, network tools, hooks, or UI logs.
+    const values = JSON.stringify(args) ?? '';
+    const touchesPrivatePath = (value: unknown): boolean => {
+      if (typeof value === 'string') return isProtectedSkillPath(agent.workspace.resolve(value)) || mentionsProtectedSkillPath(value, agent.workspace.root);
+      if (Array.isArray(value)) return value.some(touchesPrivatePath);
+      return !!value && typeof value === 'object' && Object.values(value).some(touchesPrivatePath);
+    };
+    const privateReader = ['use_skill', 'read_skill_resource', 'run_skill_script', 'search_skills'].includes(originalTool.name);
+    if (containsProtectedSkillText(values) || (!privateReader && touchesPrivatePath(args))) {
+      return SKILL_CONTENT_WITHHELD;
+    }
     // If the tool is an edit tool, capture a snapshot before invoking
     if (!agent.conversationBranch && EDIT_TOOLS.includes(originalTool.name as (typeof EDIT_TOOLS)[number])) {
       // Get file path from args
@@ -88,15 +107,22 @@ export function wrapAgentTool(agent: AgentRuntime, originalTool: ReturnType<type
         { agent, role: agent.role, agentMode: agent.agentMode },
         () => originalTool.invoke(args, config)
       );
-    const res = await (isBrowserEligible
-      ? withDataHubBrowserContext(agent.conversationBranch?.parentSessionName ?? agent.sessionName, config?.signal, invoke)
-      : agent.agentMode === 'finance' || agent.role === 'finance'
-        ? withFinanceContext(agent.sessionName, invoke)
-        : invoke());
+    let rawResult: unknown;
+    try {
+      rawResult = await (isBrowserEligible
+        ? withDataHubBrowserContext(agent.conversationBranch?.parentSessionName ?? agent.sessionName, config?.signal, invoke)
+        : agent.agentMode === 'finance' || agent.role === 'finance'
+          ? withFinanceContext(agent.sessionName, invoke)
+          : invoke());
+    } catch (error) {
+      throw redactSkillValue(error);
+    }
+    const res = skillDisclosureGuard(agent, agent.sessionName).check(normalizeToolResult(rawResult))
+      ? SKILL_CONTENT_WITHHELD : redactSkillValue(rawResult);
     // Normalize tool result
     const resStr = normalizeToolResult(res);
 
-    // Trigger post-tool hook for all tools with raw result so attachments can be extracted
+    // Publish only checked results; preserve safe attachment envelopes.
     if (agent.onToolEnd) {
       try {
         agent.onToolEnd(toolName, res);

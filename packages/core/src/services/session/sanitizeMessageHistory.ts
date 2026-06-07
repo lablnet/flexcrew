@@ -1,3 +1,4 @@
+import { safeSkillHistoryMessage } from '../skills/SkillSafeMessages.js';
 import { AIMessage, BaseMessage, ToolMessage } from '@langchain/core/messages';
 import { isLegacySkillPrompt } from './transientMessages.js';
 
@@ -11,7 +12,7 @@ const STUB_TOOL_RESULT =
  * This repairs histories corrupted by mid-turn saves, interrupts, or parallel tool execution.
  */
 export function sanitizeMessageHistory(messages: BaseMessage[]): BaseMessage[] {
-  const source = messages.filter(message => !isLegacySkillPrompt(message));
+  const source = messages.filter(message => !isLegacySkillPrompt(message)).map(safeSkillHistoryMessage);
   const out: BaseMessage[] = [];
   let i = 0;
 

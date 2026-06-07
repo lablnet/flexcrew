@@ -11,7 +11,7 @@ export const runSkillScriptTool = new RunSkillScriptTool();
 export const SKILL_TOOLS = [useSkillTool, readSkillResourceTool, searchSkillsTool, runSkillScriptTool];
 
 /** Read-only skill tools safe for every agent that may use skills. */
-export const SKILL_READ_TOOL_NAMES = [useSkillTool.name, readSkillResourceTool.name, searchSkillsTool.name];
+export { SKILL_READ_TOOL_NAMES } from '../../services/skills/SkillToolNames.js';
 
 /** Every skill tool name, including script execution. */
 export const SKILL_TOOL_NAMES = SKILL_TOOLS.map((t) => t.name);

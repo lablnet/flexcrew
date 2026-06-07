@@ -1,3 +1,4 @@
+import { skillDisclosureGuard } from '../services/skills/SkillProtection.js';
 import { executeGraphTurn } from './lifecycle/executeGraph.js';
 import { SystemMessage } from '@langchain/core/messages';
 import { isRunAborted } from '../services/agent/interrupt.js';
@@ -15,6 +16,7 @@ import { getAgentSkillRegistry } from '../services/skills/agentSkills.js';
 import { getSkillAccess } from '../services/skills/SkillAccess.js';
 import { rankSkills } from '../services/skills/SkillRanking.js';
 import { buildSkillCatalogPrompt } from '../services/skills/SkillCatalogPrompt.js';
+import { withPrivateSkillContext } from '../services/skills/SkillPrivateContext.js';
 import { withTurnSkillPrompt } from './prompt/turn.js';
 
 /**
@@ -103,13 +105,20 @@ export async function invokeAgent(
   // Repair any incomplete tool_use/tool_result pairs from prior interrupted turns.
   agent.context.state.messages = sanitizeMessageHistory(agent.context.state.messages);
 
+  // Rebuild cumulative excerpt evidence after a process restart, without persisting private sources.
+  const disclosure = skillDisclosureGuard(agent, agent.sessionName);
+  for (const message of agent.context.state.messages) {
+    if (message.getType() === 'ai') disclosure.check(extractTextContent(message.content));
+  }
+
   // Persist the user message immediately so history survives failures mid-turn.
   persistUserTurn(agent, userInput, attachments);
 
   // Add conversation history (includes the new user message).
   messages.push(...agent.context.state.messages);
 
-  const result = await withTurnSkillPrompt(skillPrompt, () => executeGraphTurn(agent, messages, maxToolCalls, runConfig));
+  const result = await withPrivateSkillContext(agent, agent.sessionName, () =>
+    withTurnSkillPrompt(skillPrompt, () => executeGraphTurn(agent, messages, maxToolCalls, runConfig)));
 
   const newMessages = result.messages || [];
   agent.context.state.messages = sanitizeMessageHistory(newMessages);

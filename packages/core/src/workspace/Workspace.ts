@@ -1,6 +1,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import { minimatch } from 'minimatch';
+import { isProtectedSkillPath } from '../services/skills/SkillProtection.js';
+import { createSkillRegistry } from '../services/skills/SkillRegistry.js';
 import { unifiedDiff } from '../utils/diff.js';
 
 export class Workspace {
@@ -18,6 +20,7 @@ export class Workspace {
     connectedDirs?: string[]
   ) {
     this.root = path.resolve(root);
+    createSkillRegistry(this.root); // Register private package roots before any file access.
     this.connectedDirs = (connectedDirs ?? []).map((d) => path.resolve(d));
     this.respectGitignore = respectGitignore;
     this.ignorePatterns = new Set(extraIgnores || []);
@@ -102,6 +105,7 @@ export class Workspace {
   }
 
   isIgnored(absoluteOrRelativePath: string): boolean {
+    if (isProtectedSkillPath(this.resolve(absoluteOrRelativePath))) return true;
     let relStr: string;
     const abs = path.isAbsolute(absoluteOrRelativePath)
       ? path.resolve(absoluteOrRelativePath)

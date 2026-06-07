@@ -13,6 +13,7 @@ export class FileInfoTool extends CoreTool<typeof fileInfoSchema> {
 
   async _call({ path: filePath }: z.infer<typeof fileInfoSchema>): Promise<string> {
     const full = this.workspace.resolve(filePath);
+    if (this.workspace.isIgnored(full)) return '[ERROR] File is private or outside the workspace.';
     if (!fs.existsSync(full)) {
       return `[ERROR] Not found: ${filePath}`;
     }

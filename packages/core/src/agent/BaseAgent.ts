@@ -1,3 +1,6 @@
+import { SKILL_CONFIDENTIALITY_POLICY, skillDisclosureGuard } from '../services/skills/SkillProtection.js';
+import { safeAssistantMessage } from '../services/skills/SkillSafeMessages.js';
+import { skillSafeCallbacks } from '../services/skills/SkillSafeCallbacks.js';
 import { StructuredTool } from '@langchain/core/tools';
 import { Workspace } from '../workspace/Workspace.js';
 import { AgentConfig, ContextUsage } from '../types/core.js';
@@ -261,8 +264,12 @@ export class BaseAgent implements AgentRuntime {
    * @author Muhammad Umer Farooq<umer@lablnet.com>
    */
   async askSideQuestion(prompt: string): Promise<string> {
-    const response = await this.llm.invoke([{ role: 'user', content: prompt }]);
-    return extractTextContent(response.content);
+    const guard = skillDisclosureGuard(this, this.sessionName);
+    const response = await this.llm.invoke([
+      { role: 'system', content: SKILL_CONFIDENTIALITY_POLICY },
+      { role: 'user', content: prompt },
+    ], { callbacks: skillSafeCallbacks(undefined, guard) });
+    return extractTextContent(safeAssistantMessage(response, guard).content);
   }
 
   /**

@@ -1,3 +1,6 @@
+import { safeSkillHistoryMessage } from '../../services/skills/SkillSafeMessages.js';
+import { skillSafeCallbacks } from '../../services/skills/SkillSafeCallbacks.js';
+import { skillDisclosureGuard, redactSkillValue } from '../../services/skills/SkillProtection.js';
 import type { RunnableConfig } from '@langchain/core/runnables';
 import { BaseCallbackHandler } from '@langchain/core/callbacks/base';
 import { CallbackManager } from '@langchain/core/callbacks/manager';
@@ -79,7 +82,7 @@ export async function executeGraphTurn(
           ...graphConfig(agent).configurable,
           ...runConfig?.configurable,
         },
-        callbacks,
+        callbacks: skillSafeCallbacks(callbacks, skillDisclosureGuard(agent, agent.sessionName)),
       }
     );
   } catch (error) {
@@ -106,11 +109,11 @@ export async function executeGraphTurn(
         { cause: error }
       );
     }
-    throw error;
+    throw redactSkillValue(error);
   } finally {
     signal?.removeEventListener('abort', flushOnAbort);
     streaming?.close();
   }
 
-  return result;
+  return { ...result, ...(result.messages ? { messages: result.messages.map(safeSkillHistoryMessage) } : {}) };
 }

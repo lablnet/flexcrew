@@ -4,7 +4,7 @@
 import { AgentConfig } from '../types/core.js';
 import { AgentMode, AgentRole } from '../types/agent.js';
 import { RolePolicy } from '../types/role.js';
-import { SKILL_READ_TOOL_NAMES } from '../tools/skills/index.js';
+import { SKILL_READ_TOOL_NAMES } from '../services/skills/SkillToolNames.js';
 import {
   getChatRolePrompt,
   getCodingRolePrompt,

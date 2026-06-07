@@ -1,3 +1,4 @@
+import { SKILL_CONFIDENTIALITY_POLICY } from '../../services/skills/SkillProtection.js';
 import { getSystemPrompt } from '../../prompts/index.js';
 import { buildFlexCrewGlobalSkill } from '../../services/skills/GlobalSkillBuilder.js';
 import { buildSkillCatalogPrompt } from '../../services/skills/SkillCatalogPrompt.js';
@@ -19,9 +20,9 @@ import { AgentRuntime } from '../../types/agent_runtime.js';
  */
 export function buildSystemPrompt(agent: AgentRuntime): string {
   if (agent.role === 'datahub' || agent.agentMode === 'datahub') {
-    return agent.config.appendSystemPrompt || 'You are DataHub, a structured web data assistant.';
+    return `${agent.config.appendSystemPrompt || 'You are DataHub, a structured web data assistant.'}\n\n${SKILL_CONFIDENTIALITY_POLICY}`;
   }
-  if (agent.role === 'finance' || agent.agentMode === 'finance') return agent.config.appendSystemPrompt || 'You are Finance, a cash analysis assistant.';
+  if (agent.role === 'finance' || agent.agentMode === 'finance') return `${agent.config.appendSystemPrompt || 'You are Finance, a cash analysis assistant.'}\n\n${SKILL_CONFIDENTIALITY_POLICY}`;
   // Get base system prompt
   const parts = [getSystemPrompt(), buildFlexCrewGlobalSkill(agent.role)];
   // Skill catalog: names + descriptions only, filtered to this agent's role

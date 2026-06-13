@@ -1,5 +1,9 @@
 import mermaid from 'mermaid';
-import { computeSvgExportBounds, type SvgBox } from '@flexcrew/core/services/diagram/svgExportUtils.js';
+import {
+  buildMermaidInitConfig,
+  computeSvgExportBounds,
+  type SvgBox,
+} from '@flexcrew/core/services/diagram/svgExportUtils.js';
 import type { DiagramDirection, DiagramLook, DiagramTheme } from '@flexcrew/core/types/diagram.js';
 
 let renderQueue: Promise<unknown> = Promise.resolve();
@@ -15,22 +19,6 @@ export interface ClickedDiagramNode {
   label: string;
   line?: number;
 }
-
-const DARK_THEME_VARIABLES = {
-  primaryColor: '#312e81',
-  primaryTextColor: '#f4f4f5',
-  primaryBorderColor: '#6366f1',
-  lineColor: '#818cf8',
-  secondaryColor: '#1e1b4b',
-  tertiaryColor: '#18181b',
-  background: '#0f1016',
-  mainBkg: '#181825',
-  nodeBorder: '#6366f1',
-  clusterBkg: '#13131d',
-  clusterBorder: '#3f3f5a',
-  titleColor: '#f4f4f5',
-  edgeLabelBackground: '#181825',
-};
 
 function runSerialized<T>(fn: () => Promise<T>): Promise<T> {
   const next = renderQueue.then(fn, fn);
@@ -77,17 +65,7 @@ export function renderMermaidSvg(
   look: DiagramLook = 'classic',
 ): Promise<{ svg: string }> {
   return runSerialized(async () => {
-    mermaid.initialize({
-      startOnLoad: false,
-      securityLevel: 'strict',
-      suppressErrorRendering: true,
-      theme,
-      look,
-      ...(theme === 'dark' ? { themeVariables: DARK_THEME_VARIABLES } : {}),
-      flowchart: { useMaxWidth: false, htmlLabels: true, curve: 'basis' },
-      sequence: { useMaxWidth: false },
-      er: { useMaxWidth: false },
-    });
+    mermaid.initialize(buildMermaidInitConfig(theme, look, true));
 
     await mermaid.parse(source);
     const id = `flexcrew-mermaid-${++renderSeq}`;

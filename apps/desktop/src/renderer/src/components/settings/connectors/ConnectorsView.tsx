@@ -76,6 +76,7 @@ export function ConnectorsView({
 
       {isModalOpen && snapshot && (
         <ConnectorSetupModal
+          key={editingServer?.name ?? selectedPreset?.id ?? 'custom'}
           preset={selectedPreset}
           server={editingServer ?? undefined}
           revision={snapshot.revision}

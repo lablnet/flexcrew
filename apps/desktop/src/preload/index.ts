@@ -221,6 +221,9 @@ const agentApi = {
   getState: (): Promise<DesktopAgentState | null> => ipcRenderer.invoke('agent:get-state'),
   listCommands: (): Promise<SlashCommandInfo[]> => ipcRenderer.invoke('agent:list-commands'),
   listSkills: (): Promise<SkillInfo[]> => ipcRenderer.invoke('agent:list-skills'),
+  skillDiagnosticCatalog: () => ipcRenderer.invoke('skills:catalog'),
+  inspectSkill: (name: string) => ipcRenderer.invoke('skills:inspect', name),
+  checkSkill: (name: string) => ipcRenderer.invoke('skills:check', name),
   setMode: (mode: import('@flexcrew/core/types/agent.js').AgentMode): Promise<DesktopAgentState> =>
     ipcRenderer.invoke('agent:set-mode', mode),
   listDatasets: (): Promise<import('@flexcrew/core/types/datahub.js').Dataset[]> =>

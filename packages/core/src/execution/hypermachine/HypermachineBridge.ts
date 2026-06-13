@@ -34,6 +34,20 @@ export function createNativeHypermachineBridge(customManager?: HypermachineManag
       };
     },
 
+    async withSkillDiagnostics(action) {
+      if (!hypermachine.getReadiness().sharedDirectories) throw new Error('This VM transport does not support verified skill mounts.');
+      return hypermachine.withConfiguration({ sharedDirectories: [] }, () => action('/tmp'), { releaseAfter: true });
+    },
+
+    async getSkillStatus() {
+      const readiness = hypermachine.getReadiness();
+      if (!readiness.ready) return { ready: false, message: readiness.message };
+      if (!readiness.sharedDirectories) return { ready: false, message: 'The native VM supports commands but cannot provide verified skill workspace mounts.' };
+      const health = hypermachine.getStatus();
+      const ready = health.state === 'running' || health.state === 'stopped';
+      return { ready, message: ready ? `Native skill VM ready (${health.backend})` : health.error ?? `Native VM is ${health.state}.` };
+    },
+
     async withSkillWorkspace(workspaceRoot, skillRoot, action) {
       if (!hypermachine.getReadiness().sharedDirectories) throw new Error('This VM transport does not support verified workspace mounts.');
       const workspace = fs.realpathSync(workspaceRoot);

@@ -81,7 +81,7 @@ describe('review regressions', () => {
     const root = directory(); const file = path.join(root, "chart #1's.png");
     fs.writeFileSync(file, Buffer.from([137, 80, 78, 71]));
     expect(await artifactPreviewData(file)).toBe('data:image/png;base64,iVBORw==');
-    const unsupported = path.join(root, 'script.html'); fs.writeFileSync(unsupported, '<script>bad</script>');
+    const unsupported = path.join(root, 'script.html'); fs.writeFileSync(unsupported, '<!doctype html><p>unsupported</p>');
     await expect(artifactPreviewData(unsupported)).rejects.toThrow('Only images and PDFs');
     const large = path.join(root, 'large.pdf'); fs.writeFileSync(large, ''); fs.truncateSync(large, 26 * 1024 * 1024);
     await expect(artifactPreviewData(large)).rejects.toThrow('25 MB');

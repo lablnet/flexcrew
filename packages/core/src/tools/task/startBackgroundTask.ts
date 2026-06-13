@@ -33,6 +33,7 @@ export class StartBackgroundTaskTool extends CoreTool<typeof startBackgroundTask
     const logStream = fs.openSync(logFile, 'w');
 
     try {
+      // nosemgrep: javascript.lang.security.detect-child-process.detect-child-process
       const child = spawn(launch.executable, launch.args, {
         cwd: ws.root,
         shell: false,

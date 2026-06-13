@@ -30,6 +30,7 @@
     "@monaco-editor/react": "^4.7.0",
     "better-sqlite3": "^12.11.1",
     "lucide-react": "^0.562.0",
+    "mermaid": "^12.3.0",
     "monaco-editor": "^0.57.0",
     "node-cron": "^3.0.3",
     "react": "^19.2.7",

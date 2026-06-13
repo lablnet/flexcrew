@@ -1,6 +1,6 @@
 import type { DesktopAgentState } from '../../../shared/types/index.js';
 
-export type WorkspaceTab = 'cowork' | 'code' | 'design';
+export type WorkspaceTab = 'cowork' | 'code' | 'design' | 'diagram';
 
 export function hasWorkspaceForTab(
   state: DesktopAgentState | null | undefined,
@@ -9,6 +9,7 @@ export function hasWorkspaceForTab(
   if (!state) return false;
   if (tab === 'cowork') return !!state.coworkWorkspaceFolder;
   if (tab === 'code') return !!state.codeWorkspaceFolder;
+  if (tab === 'diagram') return !!state.diagramWorkspaceFolder;
   return !!state.designWorkspaceFolder;
 }
 
@@ -23,6 +24,8 @@ export async function pickAndApplyWorkspace(
       return window.agentApi.pickCodeFolder();
     case 'design':
       return window.agentApi.pickDesignFolder();
+    case 'diagram':
+      return window.agentApi.pickDiagramFolder();
   }
 }
 

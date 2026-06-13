@@ -14,6 +14,7 @@ import {
   Download,
   PanelLeftClose,
   Database,
+  GitBranch,
   Wallet,
   Settings,
 } from 'lucide-react';
@@ -34,9 +35,10 @@ interface SessionSidebarProps {
   coworkProjects: CoworkProject[];
   coworkProjectId?: string;
   deliverables: DeliverableFile[];
-  activeTab: 'chat' | 'cowork' | 'code' | 'design' | 'datahub' | 'finance';
+  activeTab: 'chat' | 'cowork' | 'code' | 'design' | 'diagram' | 'datahub' | 'finance';
   onTabChange: (tab: 'chat' | 'cowork' | 'code') => void;
   onOpenDesign?: () => void;
+  onOpenDiagram?: () => void;
   onOpenDatahub?: () => void;
   onOpenFinance?: () => void;
   onCollapse?: () => void;
@@ -76,6 +78,7 @@ export function SessionSidebar({
   onSelectCoworkProject,
   onCreateCoworkProject,
   onOpenDesign,
+  onOpenDiagram,
   onOpenDatahub,
   onOpenFinance,
   onCollapse,
@@ -303,6 +306,24 @@ export function SessionSidebar({
             <SlidersHorizontal className="h-3.5 w-3.5 text-brand-light" />
           </div>
           <span className="flex-1 font-medium">Design</span>
+        </button>
+
+        {/* Diagram Toggle Link */}
+        <button
+          type="button"
+          onClick={onOpenDiagram}
+          aria-current={mainView === 'diagram' ? 'page' : undefined}
+          className={cn(
+            'flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-left text-xs transition border-0 cursor-pointer',
+            mainView === 'diagram'
+              ? 'bg-indigo-500/15 text-indigo-300'
+              : 'hover:bg-white/[0.04] text-muted-foreground hover:text-white bg-transparent',
+          )}
+        >
+          <div className="w-5 h-5 rounded-md bg-indigo-500/10 flex items-center justify-center shrink-0">
+            <GitBranch className="h-3.5 w-3.5 text-indigo-400" />
+          </div>
+          <span className="flex-1 font-medium">Diagram</span>
         </button>
 
         {/* DataHub Toggle Link */}

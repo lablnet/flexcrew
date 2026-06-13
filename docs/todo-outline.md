@@ -153,10 +153,10 @@
 
 ### Diagram
 
-- [ ] Diagram agent — create and edit diagrams from Mermaid source
-- [ ] Tools — `read_diagram`, `update_diagram`, `validate_mermaid`, `export_diagram`
-- [ ] LLM generates/edits Mermaid (flowchart, sequence, ER, architecture)
-- [ ] Export PNG, SVG, PDF from Mermaid
+- [x] Diagram agent — create and edit diagrams from Mermaid source
+- [x] Tools — `read_diagram`, `update_diagram`, `validate_mermaid`, `export_diagram`
+- [x] LLM generates/edits Mermaid (flowchart, sequence, ER, architecture)
+- [x] Export PNG, SVG, PDF from Mermaid
 
 ### Integration
 

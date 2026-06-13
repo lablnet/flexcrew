@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   DiagramStore,
+  buildMermaidInitConfig,
   computeRasterExportPlan,
   detectDiagramDirection,
   detectDiagramType,
@@ -368,5 +369,17 @@ describe('svgExportUtils normalization and raster scaling', () => {
     expect(clampedFallback.captureWidth).toBeLessThanOrEqual(1440);
     expect(clampedFallback.captureHeight).toBeLessThanOrEqual(900);
     expect(clampedFallback.canvasWidth).toBeLessThanOrEqual(4096);
+  });
+
+  it('builds shared Mermaid init configs for dark preview and offscreen vector export', () => {
+    const offscreen = buildMermaidInitConfig('dark', 'handDrawn', false);
+    expect(offscreen.theme).toBe('dark');
+    expect(offscreen.look).toBe('handDrawn');
+    expect(offscreen.flowchart.htmlLabels).toBe(false);
+    expect(offscreen.themeVariables?.background).toBe('#0f1016');
+
+    const live = buildMermaidInitConfig('default', 'classic', true);
+    expect(live.flowchart.htmlLabels).toBe(true);
+    expect(live.themeVariables).toBeUndefined();
   });
 });

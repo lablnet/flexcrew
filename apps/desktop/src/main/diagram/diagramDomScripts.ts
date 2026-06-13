@@ -1,0 +1,154 @@
+/** Self-contained HTML and DOM script builders executed inside the sandboxed offscreen BrowserWindow. */
+
+export function buildOffscreenHtml(background: string): string {
+  return `<!doctype html>
+<html>
+<head>
+<meta charset="utf-8" />
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: ${background};
+    overflow: hidden;
+    font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  }
+  #root {
+    display: inline-block;
+    padding: 0;
+    margin: 0;
+    transform-origin: top left;
+  }
+  #root svg {
+    display: block;
+    max-width: none !important;
+  }
+</style>
+</head>
+<body><div id="root"></div></body>
+</html>`;
+}
+
+export function buildRenderAndMeasureScript(params: {
+  source: string;
+  fallbackSvg: string;
+  initConfig: unknown;
+}): string {
+  return `
+    (async () => {
+      const root = document.getElementById('root');
+      const source = ${JSON.stringify(params.source)};
+      const fallbackSvg = ${JSON.stringify(params.fallbackSvg)};
+      let rawSvg = '';
+      if (source.trim()) {
+        try {
+          mermaid.initialize(${JSON.stringify(params.initConfig)});
+          const id = 'diagram-' + Date.now();
+          const result = await mermaid.render(id, source);
+          rawSvg = result.svg;
+        } catch (err) {
+          if (!fallbackSvg) throw err;
+          rawSvg = fallbackSvg;
+        }
+      } else {
+        rawSvg = fallbackSvg;
+      }
+      root.innerHTML = rawSvg;
+      const svgEl = root.querySelector('svg');
+      let bbox = null;
+      let contentRect = null;
+      if (svgEl) {
+        svgEl.removeAttribute('style');
+        const vb = svgEl.getAttribute('viewBox');
+        if (vb) {
+          const parts = vb.trim().split(/[\\s,]+/).map(Number);
+          if (parts.length === 4 && parts[2] > 0 && parts[3] > 0) {
+            svgEl.setAttribute('width', String(Math.ceil(parts[2])));
+            svgEl.setAttribute('height', String(Math.ceil(parts[3])));
+          }
+        }
+        try {
+          const b = svgEl.getBBox();
+          if (b && Number.isFinite(b.width) && Number.isFinite(b.height) && b.width > 0 && b.height > 0) {
+            bbox = { x: b.x, y: b.y, width: b.width, height: b.height };
+          }
+        } catch {}
+        const svgRect = svgEl.getBoundingClientRect();
+        if (svgRect && svgRect.width > 0 && svgRect.height > 0) {
+          let minLeft = 0;
+          let minTop = 0;
+          let maxRight = svgRect.width;
+          let maxBottom = svgRect.height;
+          const nodes = svgEl.querySelectorAll('.node, .cluster, .edgeLabel, foreignObject, text');
+          for (const el of nodes) {
+            const r = el.getBoundingClientRect();
+            if (r.width > 0 && r.height > 0) {
+              minLeft = Math.min(minLeft, r.left - svgRect.left);
+              minTop = Math.min(minTop, r.top - svgRect.top);
+              maxRight = Math.max(maxRight, r.right - svgRect.left);
+              maxBottom = Math.max(maxBottom, r.bottom - svgRect.top);
+            }
+          }
+          contentRect = {
+            width: Math.ceil(maxRight - minLeft),
+            height: Math.ceil(maxBottom - minTop),
+          };
+        }
+      }
+      return { svg: root.innerHTML, bbox, contentRect };
+    })()
+  `;
+}
+
+export function buildCanvasRasterScript(params: {
+  svgMarkup: string;
+  width: number;
+  height: number;
+  background: string;
+}): string {
+  const fillSnippet =
+    params.background !== 'transparent'
+      ? `ctx.fillStyle = ${JSON.stringify(params.background)};
+      ctx.fillRect(0, 0, canvas.width, canvas.height);`
+      : '';
+
+  return `
+    (async () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = ${params.width};
+      canvas.height = ${params.height};
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return null;
+      ${fillSnippet}
+      const img = new Image();
+      const loaded = await new Promise((resolve) => {
+        img.onload = () => resolve(true);
+        img.onerror = () => resolve(false);
+        img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(${JSON.stringify(params.svgMarkup)});
+      });
+      if (!loaded) return null;
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+      return canvas.toDataURL('image/png');
+    })()
+  `;
+}
+
+export function buildMountSvgScript(svgMarkup: string, scale?: number): string {
+  const transform = scale && scale !== 1 ? `scale(${scale})` : '';
+  return `
+    (() => {
+      const root = document.getElementById('root');
+      root.innerHTML = ${JSON.stringify(svgMarkup)};
+      root.style.transform = ${JSON.stringify(transform)};
+      return new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve())));
+    })()
+  `;
+}
+
+export function buildMeasureViewportScript(): string {
+  return `
+    (() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => {
+      resolve({ width: window.innerWidth, height: window.innerHeight });
+    }))))()
+  `;
+}

@@ -1,4 +1,51 @@
-import type { DiagramTheme } from '../../types/diagram.js';
+import type { DiagramLook, DiagramTheme } from '../../types/diagram.js';
+
+export const DARK_MERMAID_THEME_VARIABLES = {
+  primaryColor: '#312e81',
+  primaryTextColor: '#f4f4f5',
+  primaryBorderColor: '#6366f1',
+  lineColor: '#818cf8',
+  secondaryColor: '#1e1b4b',
+  tertiaryColor: '#18181b',
+  background: '#0f1016',
+  mainBkg: '#181825',
+  nodeBorder: '#6366f1',
+  clusterBkg: '#13131d',
+  clusterBorder: '#3f3f5a',
+  titleColor: '#f4f4f5',
+  edgeLabelBackground: '#181825',
+} as const;
+
+export interface MermaidInitConfig {
+  startOnLoad: boolean;
+  securityLevel: 'strict';
+  suppressErrorRendering: boolean;
+  theme: DiagramTheme;
+  look: DiagramLook;
+  themeVariables?: Record<string, string>;
+  flowchart: { useMaxWidth: boolean; htmlLabels: boolean; curve: 'basis' };
+  sequence: { useMaxWidth: boolean };
+  er: { useMaxWidth: boolean };
+}
+
+/** Build shared Mermaid initialization config for both Studio preview and offscreen export. */
+export function buildMermaidInitConfig(
+  theme: DiagramTheme = 'dark',
+  look: DiagramLook = 'classic',
+  htmlLabels = false,
+): MermaidInitConfig {
+  return {
+    startOnLoad: false,
+    securityLevel: 'strict',
+    suppressErrorRendering: true,
+    theme,
+    look,
+    ...(theme === 'dark' ? { themeVariables: { ...DARK_MERMAID_THEME_VARIABLES } } : {}),
+    flowchart: { useMaxWidth: false, htmlLabels, curve: 'basis' },
+    sequence: { useMaxWidth: false },
+    er: { useMaxWidth: false },
+  };
+}
 
 export interface SvgBox {
   x: number;

@@ -79,3 +79,17 @@ All of the above call `executeToolCommand()` → `executeCommand()`.
 ## Network
 
 Docker uses `--network none` by default. Skill commands run in a fresh guest network namespace using `unshare --net` unless network access was explicitly approved; unavailable namespace isolation is a failure. No host or Docker fallback is permitted for skill scripts.
+
+## Protected general commands
+
+Agent shell commands and background tasks must hide registered skill directories independently
+of command text or output encoding. Host execution uses sandbox-exec on macOS and bubblewrap
+on Linux; missing protection fails closed. There is currently no Windows host adapter. Docker
+uses private subtree masks, dropped capabilities and no-new-privileges. General native VM
+commands require `runProtectedCommand`, a fresh mount/PID namespace and capability dropping
+through guest `unshare`, `mount`, and `setpriv`. Legacy bridge/fallback transports without this
+contract cannot execute general commands. Skill script execution keeps its separate, approved
+read-only skill mounts.
+
+Skill network access uses a separate one-time human approval. Shell allow rules, Act mode,
+subagent defaults and missing approval handlers cannot grant it.

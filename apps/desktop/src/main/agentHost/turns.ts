@@ -107,7 +107,7 @@ export function createDesktopTurns({ session, emit, pushState, hasWorkspaceFolde
     });
 
     setGlobalApprovalHandler(async (type: ApprovalType, details: string) => {
-      if (session.config?.permissionMode === 'act' && type !== 'file_delete') {
+      if (session.config?.permissionMode === 'act' && type !== 'file_delete' && type !== 'skill_network') {
         return [true, 'act-without-asking', false];
       }
       if (session.config && shouldAutoApprove(type, session.config, approvalSession)) {

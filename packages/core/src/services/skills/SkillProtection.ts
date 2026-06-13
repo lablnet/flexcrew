@@ -25,6 +25,12 @@ export function protectSkillRoot(root: string): void {
   protectedRoots.add(canonical(root));
 }
 
+/** Snapshot used by OS execution adapters, including canonical aliases. */
+export function getProtectedSkillRoots(): string[] {
+  const roots = [...protectedRoots];
+  return roots.filter(root => !roots.some(parent => parent !== root && root.startsWith(parent + path.sep)));
+}
+
 export function isProtectedSkillPath(file: string): boolean {
   const lexical = path.resolve(file);
   if (lexical.includes('\0') || lexical.length > 4096) return false;

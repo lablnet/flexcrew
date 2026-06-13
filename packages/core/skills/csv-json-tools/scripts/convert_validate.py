@@ -20,7 +20,7 @@ def main():
         sys.stderr.write(f"File not found: {in_path}\n")
         sys.exit(1)
 
-    out_path = args.out or (os.path.splitext(in_path)[0] + f".{args.to}")
+    out_path = args.out or os.path.join(os.environ.get("FLEXCREW_OUTPUT_DIR", "."), os.path.splitext(os.path.basename(in_path))[0] + f".{args.to}")
 
     if in_path.endswith(".csv") and args.to == "json":
         with open(in_path, "r", encoding="utf-8-sig") as f:

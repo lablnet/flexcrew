@@ -21,6 +21,7 @@ import { formatSubagentStatusLabel } from '@flexcrew/core/services/agent/subagen
 
 function approvalTypeLabel(type: string): string {
   switch (type) {
+    case 'skill_network': return 'Skill Network Access';
     case 'shell': return 'Shell Command';
     case 'file_write': return 'Create/Overwrite File';
     case 'file_edit': return 'Edit File';
@@ -117,6 +118,7 @@ export const App: React.FC<AppProps> = ({ config }) => {
           />
         ) : pendingApproval ? (
           <ApprovalPrompt
+            allowAlways={pendingApproval.type !== 'skill_network'}
             command={pendingApproval.details}
             type={approvalTypeLabel(pendingApproval.type)}
             onConfirm={handleApprovalConfirm}

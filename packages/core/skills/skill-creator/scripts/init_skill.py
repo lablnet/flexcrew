@@ -32,7 +32,7 @@ def main():
     parser = argparse.ArgumentParser(description="Scaffold a new FlexCrew skill.")
     parser.add_argument("name", help="Slug name of skill")
     parser.add_argument("--desc", default="Skill description for progressive discovery", help="Short description")
-    parser.add_argument("--base", default="packages/core/skills", help="Skills base directory")
+    parser.add_argument("--base", default=os.environ.get("FLEXCREW_OUTPUT_DIR", "packages/core/skills"), help="Skills base directory")
     args = parser.parse_args()
 
     skill_dir = os.path.join(args.base, args.name)

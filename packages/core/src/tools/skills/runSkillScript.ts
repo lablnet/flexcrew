@@ -39,7 +39,7 @@ export class RunSkillScriptTool extends CoreTool<typeof schema> {
       async (details) => {
         // Subagents are auto-approved by requestApproval; network access must always be a human decision.
         if (getParentAgentContext()?.agent.config.isSubagent) return false;
-        const [approved] = await requestApproval('shell', `[network] ${details}`);
+        const [approved] = await requestApproval('skill_network', details);
         return approved;
       },
       undefined,

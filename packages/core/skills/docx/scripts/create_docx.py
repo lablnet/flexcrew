@@ -430,7 +430,7 @@ def build_docx_with_library(title: str, subtitle: str, content: str, out_path: s
 
 def main():
     parser = argparse.ArgumentParser(description="Create styled Word (.docx) document")
-    parser.add_argument("--out", "-o", default="output.docx", help="Output file path")
+    parser.add_argument("--out", "-o", default=os.path.join(os.environ.get("FLEXCREW_OUTPUT_DIR", "."), "output.docx"), help="Output file path")
     parser.add_argument("--title", "-t", default="Document", help="Document title")
     parser.add_argument("--subtitle", "-s", default="", help="Document subtitle")
     parser.add_argument("--author", "-a", default="FlexCrew Cowork", help="Author name")

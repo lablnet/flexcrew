@@ -1,13 +1,14 @@
+import { protectedCommand, type CommandLaunch } from './protectedCommand.js';
 /**
  * Execute shell commands directly on the host filesystem.
  */
-import { exec, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { CommandResult, CommandRunOptions } from '../types/execution.js';
 import { currentToolSignal } from '../services/agent/interrupt.js';
 import { stopProcessTree } from '../utils/processTree.js';
 
 /**
- * Run a command on the local host using child_process.exec.
+ * Run a command on the local host inside an inherited OS protection boundary.
  *
  * @param command Shell command to execute
  * @param opts Working directory, timeout, and tier label
@@ -17,34 +18,21 @@ import { stopProcessTree } from '../utils/processTree.js';
  * @returns Command result with exit code and streams
  */
 export function runOnHost(command: string, opts: CommandRunOptions): Promise<CommandResult> {
-  const signal = currentToolSignal();
-  if (signal) return runInterruptible(command, opts, signal);
-  return new Promise((resolve) => {
-    exec(
-      command,
-      { cwd: opts.cwd, timeout: opts.timeout * 1000 },
-      (error, stdout, stderr) => {
-        resolve({
-          exitCode: error ? (error.code as number) ?? 1 : 0,
-          stdout: stdout || '',
-          stderr: stderr || '',
-          tier: opts.tier,
-        });
-      }
-    );
-  });
+  let launch: CommandLaunch;
+  try { launch = protectedCommand(command, { cwd: opts.cwd }); }
+  catch (error) { return Promise.resolve({ exitCode: 1, stdout: '', stderr: error instanceof Error ? error.message : String(error), tier: 'blocked' }); }
+  return runInterruptible(launch, opts, currentToolSignal());
 }
 
-function runInterruptible(command: string, opts: CommandRunOptions, signal: AbortSignal): Promise<CommandResult> {
-  signal.throwIfAborted();
-  // nosemgrep: javascript.lang.security.audit.spawn-shell-true.spawn-shell-true
-  const child = spawn(command, {
-    shell: true, cwd: opts.cwd, windowsHide: true, detached: process.platform !== 'win32',
+function runInterruptible(launch: CommandLaunch, opts: CommandRunOptions, signal?: AbortSignal): Promise<CommandResult> {
+  signal?.throwIfAborted();
+  const child = spawn(launch.executable, launch.args, {
+    shell: false, cwd: opts.cwd, windowsHide: true, detached: process.platform !== 'win32',
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   const stop = () => stopProcessTree(child);
   const timer = setTimeout(stop, opts.timeout * 1000);
-  signal.addEventListener('abort', stop, { once: true });
+  signal?.addEventListener('abort', stop, { once: true });
   return new Promise(resolve => {
     let stdout = '';
     let stderr = '';
@@ -60,7 +48,7 @@ function runInterruptible(command: string, opts: CommandRunOptions, signal: Abor
     child.once('error', error => { stderr = error.message; });
     child.once('close', status => {
       clearTimeout(timer);
-      signal.removeEventListener('abort', stop);
+      signal?.removeEventListener('abort', stop);
       resolve({ exitCode: status ?? 1, stdout, stderr, tier: opts.tier });
     });
   });

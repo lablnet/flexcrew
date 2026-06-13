@@ -33,6 +33,7 @@ export function detectArtifactKind(filePath: string): ArtifactKind {
 }
 
 export function useArtifactViewer(artifactPath: string | null): UseArtifactViewerReturn {
+  const [fileUrl, setFileUrl] = useState('');
   const [content, setContent] = useState<string>('');
   const [fullPath, setFullPath] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(false);
@@ -46,6 +47,7 @@ export function useArtifactViewer(artifactPath: string | null): UseArtifactViewe
 
   useEffect(() => {
     if (!artifactPath) {
+      setFileUrl('');
       setContent('');
       setFullPath('');
       setLoading(false);
@@ -57,6 +59,7 @@ export function useArtifactViewer(artifactPath: string | null): UseArtifactViewe
     setLoading(true);
     setError(null);
 
+    setFileUrl('');
     setContent('');
     setFullPath('');
     setCopied(false);
@@ -67,8 +70,10 @@ export function useArtifactViewer(artifactPath: string | null): UseArtifactViewe
       return;
     }
     api.readWorkspaceFile(artifactPath, kind !== 'markdown')
-      .then((res) => {
+      .then(async (res) => {
+        const preview = kind === 'image' || kind === 'pdf' ? await api.artifactPreview(res.fullPath) : '';
         if (!isMounted) return;
+        setFileUrl(preview);
         setContent(res.content || '');
         setFullPath(res.fullPath);
         setLoading(false);
@@ -97,14 +102,14 @@ export function useArtifactViewer(artifactPath: string | null): UseArtifactViewe
   }, [content]);
 
   const openExternal = useCallback(async () => {
-    const target = fullPath || artifactPath;
+    const target = fullPath;
     if (target && window.agentApi?.openPathExternal) {
       await window.agentApi.openPathExternal(target);
     }
   }, [fullPath, artifactPath]);
 
   const revealInFinder = useCallback(async () => {
-    const target = fullPath || artifactPath;
+    const target = fullPath;
     if (!target) return;
     if (window.agentApi?.showItemInFolder) {
       await window.agentApi.showItemInFolder(target);
@@ -117,7 +122,7 @@ export function useArtifactViewer(artifactPath: string | null): UseArtifactViewe
   return {
     fileName,
     fullPath,
-    fileUrl: fullPath ? `file://${fullPath.split('/').map(part => encodeURIComponent(part)).join('/')}` : '',
+    fileUrl,
     content,
     loading,
     error,

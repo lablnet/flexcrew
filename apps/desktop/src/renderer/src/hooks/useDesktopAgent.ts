@@ -35,6 +35,7 @@ export function useDesktopAgent() {
   const startupAttempt = useRef(0);
   const [commands, setCommands] = useState<SlashCommandInfo[]>([]);
   const [skills, setSkills] = useState<SkillInfo[]>([]);
+  const skillRequest = useRef(0);
   const [pickingWorkspace, setPickingWorkspace] = useState(false);
 
   const displayMessages = useMemo(() => {
@@ -54,14 +55,14 @@ export function useDesktopAgent() {
   }, []);
 
   const refreshSkills = useCallback(async () => {
+    const request = ++skillRequest.current;
     const list = await window.agentApi.listSkills();
-    setSkills(list);
+    if (request === skillRequest.current) setSkills(list);
   }, []);
 
   useEffect(() => {
-    if (state?.skills?.length) {
-      setSkills(state.skills);
-    }
+    skillRequest.current++;
+    setSkills(state?.skills ?? []);
   }, [state?.skills]);
 
   const init = useCallback(async (projectRoot?: string, initialMode?: 'build' | 'chat' | 'cowork' | 'design') => {
@@ -118,6 +119,8 @@ export function useDesktopAgent() {
     try {
       const next = await pickAndApplyWorkspace(tab);
       if (next) {
+        skillRequest.current++;
+        setSkills(next.skills ?? []);
         setState(next);
         setLiveMessages([]);
         await refreshSessions();
@@ -321,6 +324,8 @@ export function useDesktopAgent() {
 
     const unsubs = [
       window.agentApi.onState((next) => {
+        skillRequest.current++;
+        setSkills(next.skills ?? []);
         setState(next);
         setReady(true);
         if (!next.processing) setLiveMessages([]);

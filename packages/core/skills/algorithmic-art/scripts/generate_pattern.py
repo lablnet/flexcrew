@@ -4,6 +4,7 @@ generate_pattern.py - Procedural SVG Art & Geometric Pattern Generator.
 """
 
 import sys
+import os
 import math
 import random
 import argparse
@@ -69,7 +70,7 @@ def main():
     parser = argparse.ArgumentParser(description="Generate procedural SVG art.")
     parser.add_argument("--type", choices=["flow", "spiral"], default="flow", help="Pattern archetype")
     parser.add_argument("--seed", type=int, default=42, help="RNG seed")
-    parser.add_argument("--out", default="art.svg", help="Output SVG filepath")
+    parser.add_argument("--out", default=os.path.join(os.environ.get("FLEXCREW_OUTPUT_DIR", "."), "art.svg"), help="Output SVG filepath")
     args = parser.parse_args()
 
     if args.type == "flow":

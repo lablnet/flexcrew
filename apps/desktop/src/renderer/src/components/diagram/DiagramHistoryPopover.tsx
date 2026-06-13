@@ -17,8 +17,6 @@ export function DiagramHistoryPopover({
 }: DiagramHistoryPopoverProps) {
   if (!open) return null;
 
-  const items = [...revisions].reverse();
-
   return (
     <>
       <div className="fixed inset-0 z-40" onClick={onClose} />
@@ -28,16 +26,16 @@ export function DiagramHistoryPopover({
             <History className="h-3.5 w-3.5 text-indigo-400" />
             <span>Revision History</span>
           </div>
-          <span className="text-3xs text-subtle tabular-nums">{items.length} saved</span>
+          <span className="text-3xs text-subtle tabular-nums">{revisions.length} saved</span>
         </div>
 
         <div className="max-h-72 overflow-y-auto p-1.5 space-y-1">
-          {items.length === 0 ? (
+          {revisions.length === 0 ? (
             <p className="px-3 py-4 text-center text-xs text-subtle m-0">
               No saved revisions on this page yet.
             </p>
           ) : (
-            items.map((rev, idx) => (
+            revisions.map((rev, idx) => (
               <div
                 key={rev.id}
                 className="flex items-start justify-between gap-2 rounded-lg px-2.5 py-2 hover:bg-white/[0.04] transition"

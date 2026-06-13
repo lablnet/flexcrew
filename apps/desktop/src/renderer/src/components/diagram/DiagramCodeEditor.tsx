@@ -1,14 +1,9 @@
-import { useEffect, useRef } from 'react';
 import Editor from '@monaco-editor/react';
-import type * as monaco from 'monaco-editor';
-import { Code2, AlertTriangle } from 'lucide-react';
+import { AlertTriangle, Code2 } from 'lucide-react';
 import type { DiagramValidationIssue } from '@flexcrew/core/services/diagram/mermaidValidator.js';
 import type { DiagramType } from '@flexcrew/core/types/diagram.js';
 import type { MermaidRenderErrorInfo } from '../../lib/mermaidRender.js';
-import {
-  applyMermaidEditorMarkers,
-  ensureMermaidMonacoLanguage,
-} from '../../lib/mermaidMonaco.js';
+import { useMermaidCodeEditor } from '../../hooks/useMermaidCodeEditor.js';
 
 interface DiagramCodeEditorProps {
   source: string;
@@ -27,24 +22,12 @@ export function DiagramCodeEditor({
   focusLine,
   onChange,
 }: DiagramCodeEditorProps) {
-  const editorRef = useRef<monaco.editor.IStandaloneCodeEditor | null>(null);
-  const lineCount = source ? source.split(/\r?\n/).length : 0;
-  const errorCount = validationIssues.filter((i) => i.severity === 'error').length + (renderError ? 1 : 0);
-
-  useEffect(() => {
-    ensureMermaidMonacoLanguage();
-  }, []);
-
-  useEffect(() => {
-    if (!editorRef.current) return;
-    applyMermaidEditorMarkers(editorRef.current, validationIssues, renderError);
-  }, [validationIssues, renderError, source]);
-
-  useEffect(() => {
-    if (!editorRef.current || !focusLine) return;
-    editorRef.current.revealLineInCenter(focusLine);
-    editorRef.current.setPosition({ lineNumber: focusLine, column: 1 });
-  }, [focusLine]);
+  const { lineCount, errorCount, onMount } = useMermaidCodeEditor({
+    source,
+    validationIssues,
+    renderError,
+    focusLine,
+  });
 
   return (
     <div className="flex flex-col h-full min-h-0 bg-[#1e1e1e]">
@@ -74,11 +57,7 @@ export function DiagramCodeEditor({
           language="mermaid"
           value={source}
           onChange={(val) => onChange(val ?? '')}
-          onMount={(editor) => {
-            editorRef.current = editor;
-            ensureMermaidMonacoLanguage();
-            applyMermaidEditorMarkers(editor, validationIssues, renderError);
-          }}
+          onMount={onMount}
           options={{
             fontSize: 12.5,
             fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',

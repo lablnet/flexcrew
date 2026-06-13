@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react';
 import {
   GitBranch,
   PanelLeftClose,
@@ -18,7 +17,8 @@ import type { WorkspaceTab } from '../lib/workspacePicker.js';
 import { ChatView } from '../components/chat/ChatView.js';
 import { InputBar } from '../components/chat/InputBar.js';
 import { DiagramStudio } from '../components/diagram/DiagramStudio.js';
-import { useSplitPaneResize } from '../hooks/useSplitPaneResize.js';
+import { SplitResizeHandle } from '../components/diagram/SplitResizeHandle.js';
+import { useDiagramPageLayout } from '../hooks/useDiagramPageLayout.js';
 
 interface DiagramPageProps {
   sessionName: string;
@@ -66,40 +66,18 @@ export function DiagramPage({
   onPickWorkspace,
   pickingWorkspace,
 }: DiagramPageProps) {
-  const [chatOpen, setChatOpen] = useState(true);
-  const [studioOpen, setStudioOpen] = useState(true);
-  const [fullscreen, setFullscreen] = useState(false);
-  const chatSplit = useSplitPaneResize({ initialWidth: 380, minWidth: 280, maxWidth: 640 });
+  const layout = useDiagramPageLayout();
 
-  useEffect(() => {
-    if (!fullscreen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setFullscreen(false);
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [fullscreen]);
-
-  const hideChat = () => {
-    setChatOpen(false);
-    setStudioOpen(true);
-  };
-
-  const hideStudio = () => {
-    setStudioOpen(false);
-    setChatOpen(true);
-  };
-
-  if (fullscreen) {
+  if (layout.fullscreen) {
     return (
       <div className="fixed inset-0 z-50 bg-surface-canvas">
         <DiagramStudio
           document={diagramDocument}
           processing={processing}
           fullscreen
-          chatOpen={chatOpen}
+          chatOpen={layout.chatOpen}
           hasWorkspaceFolder={!!diagramWorkspaceFolder}
-          onToggleFullscreen={() => setFullscreen(false)}
+          onToggleFullscreen={layout.closeFullscreen}
           onPatch={onPatchDiagram}
           onRestoreRevision={onRestoreRevision}
           onExport={onExport}
@@ -111,12 +89,12 @@ export function DiagramPage({
 
   return (
     <div className="flex h-full min-h-0 w-full relative">
-      {chatOpen && (
+      {layout.chatOpen && (
         <div
-          style={studioOpen ? { width: chatSplit.width } : undefined}
+          style={layout.studioOpen ? { width: layout.chatSplit.width } : undefined}
           className={cn(
             'flex flex-col min-h-0 bg-surface-sidebar',
-            studioOpen
+            layout.studioOpen
               ? 'shrink-0 max-w-[55%]'
               : 'flex-1 min-w-0',
           )}
@@ -132,11 +110,11 @@ export function DiagramPage({
             <div className="text-2xs text-muted-foreground tabular-nums">
               {Math.round(contextUsage.percent)}%
             </div>
-            {studioOpen ? (
+            {layout.studioOpen ? (
               <>
                 <button
                   type="button"
-                  onClick={hideChat}
+                  onClick={layout.hideChat}
                   title="Hide chat (expand Diagram Studio)"
                   className="p-1.5 rounded-lg hover:bg-white/[0.06] text-muted-foreground hover:text-white border-0 cursor-pointer bg-transparent"
                 >
@@ -144,7 +122,7 @@ export function DiagramPage({
                 </button>
                 <button
                   type="button"
-                  onClick={hideStudio}
+                  onClick={layout.hideStudio}
                   title="Hide Diagram Studio (expand chat)"
                   className="p-1.5 rounded-lg hover:bg-white/[0.06] text-muted-foreground hover:text-white border-0 cursor-pointer bg-transparent"
                 >
@@ -154,7 +132,7 @@ export function DiagramPage({
             ) : (
               <button
                 type="button"
-                onClick={() => setStudioOpen(true)}
+                onClick={layout.showStudio}
                 title="Show Diagram Studio"
                 className="flex items-center gap-1.5 rounded-lg bg-indigo-500/15 hover:bg-indigo-500/25 px-2.5 py-1.5 text-xs font-medium text-indigo-200 border border-indigo-400/25 cursor-pointer transition"
               >
@@ -192,34 +170,26 @@ export function DiagramPage({
         </div>
       )}
 
-      {chatOpen && studioOpen && (
-        <div
-          role="separator"
-          aria-orientation="vertical"
-          aria-label="Resize diagram chat and studio"
-          title="Drag to resize, double-click to reset"
-          onPointerDown={chatSplit.onPointerDown}
-          onDoubleClick={chatSplit.onDoubleClick}
-          className={cn(
-            'group relative z-20 w-1.5 shrink-0 cursor-col-resize select-none bg-white/[0.04] hover:bg-indigo-500/40 transition-colors',
-            chatSplit.isResizing && 'bg-indigo-500/60',
-          )}
-        >
-          <div className="absolute inset-y-0 left-1/2 -translate-x-1/2 w-[1px] bg-white/[0.08] group-hover:bg-indigo-300/70" />
-        </div>
+      {layout.chatOpen && layout.studioOpen && (
+        <SplitResizeHandle
+          ariaLabel="Resize diagram chat and studio"
+          isResizing={layout.chatSplit.isResizing}
+          onPointerDown={layout.chatSplit.onPointerDown}
+          onDoubleClick={layout.chatSplit.onDoubleClick}
+        />
       )}
 
-      {studioOpen && (
+      {layout.studioOpen && (
         <div className="flex-1 min-w-0 min-h-0">
           <DiagramStudio
             document={diagramDocument}
             processing={processing}
             fullscreen={false}
-            chatOpen={chatOpen}
+            chatOpen={layout.chatOpen}
             hasWorkspaceFolder={!!diagramWorkspaceFolder}
-            onToggleChat={() => setChatOpen((o) => !o)}
-            onHideStudio={hideStudio}
-            onToggleFullscreen={() => setFullscreen(true)}
+            onToggleChat={layout.toggleChat}
+            onHideStudio={layout.hideStudio}
+            onToggleFullscreen={layout.openFullscreen}
             onPatch={onPatchDiagram}
             onRestoreRevision={onRestoreRevision}
             onExport={onExport}

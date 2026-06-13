@@ -10,6 +10,7 @@ import { DiagramCodeEditor } from './DiagramCodeEditor.js';
 import { DiagramPageTabs } from './DiagramPageTabs.js';
 import { DiagramToolbar } from './DiagramToolbar.js';
 import { DiagramViewport } from './DiagramViewport.js';
+import { SplitResizeHandle } from './SplitResizeHandle.js';
 
 interface DiagramStudioProps {
   document: DiagramDocument | null | undefined;
@@ -81,7 +82,7 @@ export function DiagramStudio({
         historyOpen={studio.historyOpen}
         onToggleHistory={() => studio.setHistoryOpen(!studio.historyOpen)}
         onCloseHistory={() => studio.setHistoryOpen(false)}
-        revisions={studio.activePage?.revisions ?? []}
+        revisions={studio.orderedRevisions}
         onRestoreRevision={studio.restoreRevision}
         bgStyle={studio.bgStyle}
         onCycleBgStyle={studio.cycleBgStyle}
@@ -139,20 +140,12 @@ export function DiagramStudio({
         )}
 
         {studio.viewMode === 'split' && (
-          <div
-            role="separator"
-            aria-orientation="vertical"
-            aria-label="Resize code editor and diagram canvas"
-            title="Drag to resize, double-click to reset"
+          <SplitResizeHandle
+            ariaLabel="Resize code editor and diagram canvas"
+            isResizing={studio.codeSplit.isResizing}
             onPointerDown={studio.codeSplit.onPointerDown}
             onDoubleClick={studio.codeSplit.onDoubleClick}
-            className={cn(
-              'group relative z-20 w-1.5 shrink-0 cursor-col-resize select-none bg-white/[0.04] hover:bg-indigo-500/40 transition-colors',
-              studio.codeSplit.isResizing && 'bg-indigo-500/60',
-            )}
-          >
-            <div className="absolute inset-y-0 left-1/2 -translate-x-1/2 w-[1px] bg-white/[0.08] group-hover:bg-indigo-300/70" />
-          </div>
+          />
         )}
 
         {studio.viewMode !== 'code' && (

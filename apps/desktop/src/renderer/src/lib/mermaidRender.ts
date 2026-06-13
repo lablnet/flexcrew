@@ -1,4 +1,5 @@
 import mermaid from 'mermaid';
+import { computeSvgExportBounds, type SvgBox } from '@flexcrew/core/services/diagram/svgExportUtils.js';
 import type { DiagramDirection, DiagramLook, DiagramTheme } from '@flexcrew/core/types/diagram.js';
 
 let renderQueue: Promise<unknown> = Promise.resolve();
@@ -37,6 +38,39 @@ function runSerialized<T>(fn: () => Promise<T>): Promise<T> {
   return next;
 }
 
+function normalizeLiveSvgBounds(svgMarkup: string): string {
+  if (typeof document === 'undefined' || !document.body) return svgMarkup;
+  const host = document.createElement('div');
+  host.style.cssText = 'position:fixed;left:-99999px;top:-99999px;visibility:hidden;pointer-events:none;';
+  host.innerHTML = svgMarkup;
+  document.body.appendChild(host);
+  try {
+    const svgEl = host.querySelector('svg');
+    if (!svgEl) return svgMarkup;
+    let bbox: SvgBox | null = null;
+    try {
+      const b = svgEl.getBBox();
+      if (b && Number.isFinite(b.width) && Number.isFinite(b.height) && b.width > 0 && b.height > 0) {
+        bbox = { x: b.x, y: b.y, width: b.width, height: b.height };
+      }
+    } catch {}
+    const bounds = computeSvgExportBounds({
+      viewBox: svgEl.getAttribute('viewBox'),
+      widthAttr: svgEl.getAttribute('width'),
+      heightAttr: svgEl.getAttribute('height'),
+      bbox,
+      padding: 16,
+    });
+    svgEl.removeAttribute('style');
+    svgEl.setAttribute('viewBox', bounds.viewBox);
+    svgEl.setAttribute('width', String(bounds.width));
+    svgEl.setAttribute('height', String(bounds.height));
+    return host.innerHTML;
+  } finally {
+    host.remove();
+  }
+}
+
 export function renderMermaidSvg(
   source: string,
   theme: DiagramTheme = 'dark',
@@ -58,7 +92,7 @@ export function renderMermaidSvg(
     await mermaid.parse(source);
     const id = `flexcrew-mermaid-${++renderSeq}`;
     const result = await mermaid.render(id, source);
-    return { svg: result.svg };
+    return { svg: normalizeLiveSvgBounds(result.svg) };
   });
 }
 

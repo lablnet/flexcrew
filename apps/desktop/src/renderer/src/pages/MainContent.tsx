@@ -63,7 +63,7 @@ export interface MainContentProps {
   onPatchCanvas: (patch: DesignCanvasPatch) => void;
   onExportDiagram: (
     format: DiagramExportFormat,
-    options?: { pageId?: string; svgMarkup?: string; background?: string; scale?: number },
+    options?: { pageId?: string; svgMarkup?: string; pngDataUrl?: string; background?: string; scale?: number },
   ) => Promise<string | null>;
   onPatchDiagram: (patch: DiagramCanvasPatch) => void;
   onRestoreDiagramRevision: (pageId: string | undefined, revisionId: string) => void;

@@ -1,8 +1,10 @@
 import mermaid from 'mermaid';
 import {
   buildMermaidInitConfig,
-  computeSvgExportBounds,
+  computeRasterExportPlan,
+  prepareStandaloneSvg,
   type SvgBox,
+  type SvgExportBounds,
 } from '@flexcrew/core/services/diagram/svgExportUtils.js';
 import type { DiagramDirection, DiagramLook, DiagramTheme } from '@flexcrew/core/types/diagram.js';
 
@@ -26,15 +28,58 @@ function runSerialized<T>(fn: () => Promise<T>): Promise<T> {
   return next;
 }
 
-function normalizeLiveSvgBounds(svgMarkup: string): string {
-  if (typeof document === 'undefined' || !document.body) return svgMarkup;
+function convertForeignObjectsToSvgText(svgEl: SVGSVGElement): void {
+  const foreignObjects = Array.from(svgEl.querySelectorAll('foreignObject'));
+  for (const fo of foreignObjects) {
+    const rawText = (fo.textContent ?? '').replace(/\s+/g, ' ').trim();
+    const x = Number.parseFloat(fo.getAttribute('x') || '0') || 0;
+    const y = Number.parseFloat(fo.getAttribute('y') || '0') || 0;
+    const width = Number.parseFloat(fo.getAttribute('width') || '120') || 120;
+    const height = Number.parseFloat(fo.getAttribute('height') || '24') || 24;
+    const labelTarget = fo.querySelector('span, p, div') ?? fo;
+    const color =
+      (typeof window !== 'undefined' ? window.getComputedStyle(labelTarget).color : '') ||
+      '#f4f4f5';
+
+    const textEl = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+    textEl.setAttribute('x', String(x + width / 2));
+    textEl.setAttribute('y', String(y + height / 2));
+    textEl.setAttribute('text-anchor', 'middle');
+    textEl.setAttribute('dominant-baseline', 'central');
+    textEl.setAttribute('fill', color);
+    textEl.setAttribute('font-size', '14px');
+    textEl.setAttribute('font-family', 'Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif');
+    textEl.textContent = rawText;
+    fo.parentNode?.replaceChild(textEl, fo);
+  }
+}
+
+function measureRenderedSvg(svgMarkup: string): {
+  svg: string;
+  bbox: SvgBox | null;
+  contentRect: { width: number; height: number } | null;
+} {
+  if (typeof document === 'undefined' || !document.body) {
+    return { svg: svgMarkup, bbox: null, contentRect: null };
+  }
   const host = document.createElement('div');
-  host.style.cssText = 'position:fixed;left:-99999px;top:-99999px;visibility:hidden;pointer-events:none;';
+  host.style.cssText =
+    'position:fixed;left:-99999px;top:-99999px;width:4096px;height:4096px;visibility:hidden;pointer-events:none;overflow:visible;';
   host.innerHTML = svgMarkup;
   document.body.appendChild(host);
   try {
     const svgEl = host.querySelector('svg');
-    if (!svgEl) return svgMarkup;
+    if (!svgEl) return { svg: svgMarkup, bbox: null, contentRect: null };
+    convertForeignObjectsToSvgText(svgEl);
+    svgEl.removeAttribute('style');
+    const vb = svgEl.getAttribute('viewBox');
+    if (vb) {
+      const parts = vb.trim().split(/[\s,]+/).map(Number);
+      if (parts.length === 4 && parts[2] > 0 && parts[3] > 0) {
+        svgEl.setAttribute('width', String(Math.ceil(parts[2])));
+        svgEl.setAttribute('height', String(Math.ceil(parts[3])));
+      }
+    }
     let bbox: SvgBox | null = null;
     try {
       const b = svgEl.getBBox();
@@ -42,18 +87,29 @@ function normalizeLiveSvgBounds(svgMarkup: string): string {
         bbox = { x: b.x, y: b.y, width: b.width, height: b.height };
       }
     } catch {}
-    const bounds = computeSvgExportBounds({
-      viewBox: svgEl.getAttribute('viewBox'),
-      widthAttr: svgEl.getAttribute('width'),
-      heightAttr: svgEl.getAttribute('height'),
-      bbox,
-      padding: 16,
-    });
-    svgEl.removeAttribute('style');
-    svgEl.setAttribute('viewBox', bounds.viewBox);
-    svgEl.setAttribute('width', String(bounds.width));
-    svgEl.setAttribute('height', String(bounds.height));
-    return host.innerHTML;
+    let contentRect: { width: number; height: number } | null = null;
+    const svgRect = svgEl.getBoundingClientRect();
+    if (svgRect && svgRect.width > 0 && svgRect.height > 0) {
+      let minLeft = 0;
+      let minTop = 0;
+      let maxRight = svgRect.width;
+      let maxBottom = svgRect.height;
+      const nodes = svgEl.querySelectorAll('.node, .cluster, .edgeLabel, foreignObject, text');
+      for (const el of nodes) {
+        const r = el.getBoundingClientRect();
+        if (r.width > 0 && r.height > 0) {
+          minLeft = Math.min(minLeft, r.left - svgRect.left);
+          minTop = Math.min(minTop, r.top - svgRect.top);
+          maxRight = Math.max(maxRight, r.right - svgRect.left);
+          maxBottom = Math.max(maxBottom, r.bottom - svgRect.top);
+        }
+      }
+      contentRect = {
+        width: Math.ceil(maxRight - minLeft),
+        height: Math.ceil(maxBottom - minTop),
+      };
+    }
+    return { svg: host.innerHTML, bbox, contentRect };
   } finally {
     host.remove();
   }
@@ -70,8 +126,71 @@ export function renderMermaidSvg(
     await mermaid.parse(source);
     const id = `flexcrew-mermaid-${++renderSeq}`;
     const result = await mermaid.render(id, source);
-    return { svg: normalizeLiveSvgBounds(result.svg) };
+    return { svg: result.svg };
   });
+}
+
+export function exportStandaloneSvg(
+  source: string,
+  theme: DiagramTheme = 'dark',
+  look: DiagramLook = 'classic',
+  background?: string,
+): Promise<{ svg: string; bounds: SvgExportBounds; background: string }> {
+  return runSerialized(async () => {
+    mermaid.initialize(buildMermaidInitConfig(theme, look, false));
+    await mermaid.parse(source);
+    const id = `flexcrew-mermaid-export-${++renderSeq}`;
+    const result = await mermaid.render(id, source);
+    const measured = measureRenderedSvg(result.svg);
+    return prepareStandaloneSvg(measured.svg, {
+      theme,
+      background,
+      format: 'svg',
+      bbox: measured.bbox,
+      contentRect: measured.contentRect,
+      padding: 28,
+    });
+  });
+}
+
+export async function exportDiagramPngInRenderer(
+  source: string,
+  theme: DiagramTheme = 'dark',
+  look: DiagramLook = 'classic',
+  scale = 2,
+  background?: string,
+): Promise<{ dataUrl: string; blob: Blob; svg: string }> {
+  const standalone = await exportStandaloneSvg(source, theme, look, background);
+  const plan = computeRasterExportPlan(standalone.bounds, scale, 4096);
+  const canvas = document.createElement('canvas');
+  canvas.width = plan.canvasWidth;
+  canvas.height = plan.canvasHeight;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) {
+    throw new Error('Could not initialize 2D canvas context for PNG export.');
+  }
+  if (standalone.background !== 'transparent') {
+    ctx.fillStyle = standalone.background;
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
+
+  const img = new Image();
+  await new Promise<void>((resolve, reject) => {
+    img.onload = () => resolve();
+    img.onerror = () => reject(new Error('Failed to load Mermaid SVG into image rasterizer.'));
+    img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(standalone.svg)}`;
+  });
+
+  ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+  const dataUrl = canvas.toDataURL('image/png');
+  const blob = await new Promise<Blob>((resolve, reject) => {
+    canvas.toBlob((result) => {
+      if (result) resolve(result);
+      else reject(new Error('Canvas failed to encode PNG blob.'));
+    }, 'image/png');
+  });
+
+  return { dataUrl, blob, svg: standalone.svg };
 }
 
 export function parseMermaidError(error: unknown): MermaidRenderErrorInfo {

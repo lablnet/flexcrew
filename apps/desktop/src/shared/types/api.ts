@@ -197,6 +197,9 @@ export interface AgentApi {
   getState: () => Promise<DesktopAgentState | null>;
   listCommands: () => Promise<SlashCommandInfo[]>;
   listSkills: () => Promise<SkillInfo[]>;
+  skillDiagnosticCatalog(): Promise<import('@flexcrew/core/types/skillDiagnostics.js').SkillDiagnosticCatalog>;
+  inspectSkill(name: string): Promise<{ scope: string; report: import('@flexcrew/core/types/skillDiagnostics.js').SkillDiagnosticReport }>;
+  checkSkill(name: string): Promise<{ scope: string; report: import('@flexcrew/core/types/skillDiagnostics.js').SkillDiagnosticReport }>;
   setMode: (mode: import('@flexcrew/core/types/agent.js').AgentMode) => Promise<DesktopAgentState>;
   listDatasets: () => Promise<import('@flexcrew/core/types/datahub.js').Dataset[]>;
   listExtractionTemplates: () => Promise<

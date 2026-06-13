@@ -24,6 +24,14 @@ export function assertSettingsIdle(): void {
   if (turns.processing || schedules.hasActiveRuns || settingsReloading) throw new Error('Wait for the current task or settings update to finish before changing settings.');
 }
 
+/** Keep VM probes from racing active turns, scheduled jobs, or provider/workspace changes. */
+export async function withSettingsRuntimeCheck<T>(action: () => Promise<T>): Promise<T> {
+  assertSettingsIdle();
+  settingsReloading = true;
+  try { return await action(); }
+  finally { settingsReloading = false; }
+}
+
 export function prepareProviderSettings(): (() => void) | undefined {
   assertSettingsIdle();
   if (!agentSession.boot || !agentSession.config) return;
@@ -94,7 +102,7 @@ export const {
 const schedules = createDesktopSchedules({
   session: agentSession, initAgent, setAgentMode, setCodeWorkspace, setCoworkWorkspace, sendMessage,
   pickWorkspace: title => pickDirectoryWithParent(getWindow(), title),
-  readState, pushState, emit, isProcessing: () => turns.processing,
+  readState, pushState, emit, isProcessing: () => turns.processing || settingsReloading,
 });
 
 export const { listSessions, switchSession, createSession } = agentSession;

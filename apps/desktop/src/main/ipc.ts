@@ -4,6 +4,7 @@ import { registerDataHubHandlers } from './ipc/datahubHandlers.js';
 import { registerDataHubScheduleHandlers } from './ipc/datahubScheduleHandlers.js';
 import { registerFinanceHandlers } from './ipc/financeHandlers.js';
 import { registerSettingsHandlers } from './ipc/settingsHandlers.js';
+import { registerSkillHandlers } from './ipc/skillHandlers.js';
 import { registerSessionIpcHandlers } from './ipc/sessionHandlers.js';
 import { registerWorkspaceIpcHandlers } from './ipc/workspaceHandlers.js';
 import { registerTaskAndScheduleHandlers } from './ipc/taskHandlers.js';
@@ -43,6 +44,7 @@ export function registerIpcHandlers(): void {
   registerDataHubScheduleHandlers(handle, getCurrentState);
   registerFinanceHandlers(handle, () => !!getCurrentState()?.processing);
   registerSettingsHandlers(handle);
+  registerSkillHandlers(handle);
   registerSessionIpcHandlers(handle);
   registerWorkspaceIpcHandlers(handle);
   registerTaskAndScheduleHandlers(handle);

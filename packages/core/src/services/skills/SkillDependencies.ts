@@ -9,6 +9,7 @@ const requirements = dependencyGroup.extend({
   anyOf: z.array(dependencyGroup).min(1).optional(),
 });
 const manifest = z.record(z.string(), requirements);
+export type ScriptDependencies = z.infer<typeof requirements>;
 
 /** Per-script dependencies avoid requiring LibreOffice just to author or inspect a file. */
 export function readScriptDependencies(root: string, script: string): z.infer<typeof requirements> {

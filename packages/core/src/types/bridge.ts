@@ -21,8 +21,12 @@ export interface VmBridge {
     timeoutSec: number
   ): Promise<{ exitCode: number; stdout: string; stderr: string }>;
   getStatus(): Promise<{ ready: boolean; message: string }>;
+  /** Skill execution additionally requires verified directory sharing, beyond basic guest commands. */
+  getSkillStatus?(): Promise<{ ready: boolean; message: string }>;
   /** Hold a serialized VM lease with the workspace RW and skill bundle RO for the whole run. */
   withSkillWorkspace?: SkillWorkspaceScope;
+  /** Same guest image as skill execution, with no host directories shared. */
+  withSkillDiagnostics?: <T>(action: (cwd: string) => Promise<T>) => Promise<T>;
 }
 
 export interface DesktopBridge {

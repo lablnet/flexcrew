@@ -6,6 +6,25 @@ import type { SkillWorkspaceScope, VmBridge } from '../../types/bridge.js';
 
 const activeBridge = new AsyncLocalStorage<VmBridge>();
 
+/** Probe installed dependencies without sharing the workspace or protected skill files. */
+export async function withSkillVmDiagnostics<T>(action: (cwd: string) => Promise<T>): Promise<T> {
+  const bridge = getVmBridge();
+  if (bridge?.isolation !== 'native-vm' || !bridge.withSkillDiagnostics || !bridge.withSkillWorkspace) {
+    throw new Error('Skill diagnostics require a native VM bridge with verified skill execution support.');
+  }
+  const status = await (bridge.getSkillStatus?.() ?? bridge.getStatus());
+  if (!status.ready) throw new Error(status.message);
+  return bridge.withSkillDiagnostics(cwd => activeBridge.run(bridge, () => action(cwd)));
+}
+
+export async function getSkillVmDiagnosticStatus(): Promise<{ ready: boolean; message: string }> {
+  const bridge = getVmBridge();
+  if (bridge?.isolation !== 'native-vm' || !bridge.withSkillWorkspace || !bridge.withSkillDiagnostics) {
+    return { ready: false, message: 'A native VM bridge with verified skill execution support is required.' };
+  }
+  return bridge.getSkillStatus?.() ?? bridge.getStatus();
+}
+
 /** Require mounts and hold the same bridge/VM lease across dependency probing and execution. */
 export const withSkillVmWorkspace: SkillWorkspaceScope = async (workspaceRoot, skillRoot, action) => {
   const bridge = getVmBridge();

@@ -7,7 +7,7 @@ import { createNativeHypermachineBridge } from '../../../src/execution/hypermach
 import { LinuxKvmDriver } from '../../../src/execution/hypermachine/LinuxKvmDriver.js';
 import { MacVirtualizationDriver } from '../../../src/execution/hypermachine/MacVirtualizationDriver.js';
 import { SkillRunner } from '../../../src/services/skills/SkillRunner.js';
-import { runSkillInVm, withSkillVmWorkspace } from '../../../src/services/skills/SkillVmExecutor.js';
+import { runSkillInVm, withSkillVmWorkspace, withSkillVmDiagnostics } from '../../../src/services/skills/SkillVmExecutor.js';
 import { setVmBridge } from '../../../src/services/bridge/vmBridge.js';
 import { mapSkillArgument } from '../../../src/services/skills/SkillPaths.js';
 import type { NativeHypervisorDriver, VmConfig, VmExecOptions, VmHealth } from '../../../src/types/hypermachine.js';
@@ -56,6 +56,22 @@ describe('native skill workspace integration', () => {
       { tag: 'flexcrew-workspace', guestPath: '/mnt/flexcrew/workspace', readOnly: false },
       { tag: 'flexcrew-skill', guestPath: '/mnt/flexcrew/skills/docx', readOnly: true },
     ] }));
+  });
+
+  it('runs diagnostics with no host shares, no network, and releases the VM after probing', async () => {
+    const { driver, manager } = transport();
+    setVmBridge(createNativeHypermachineBridge(manager));
+    await withSkillVmDiagnostics(cwd => runSkillInVm('metadata-only-probe', cwd, 15));
+    expect(driver.start).toHaveBeenCalledWith(expect.objectContaining({ sharedDirectories: [] }));
+    expect(driver.execute).toHaveBeenCalledWith(expect.objectContaining({ cwd: '/tmp', mounts: [], cmd: expect.stringContaining('unshare --net') }));
+    expect(driver.stop).toHaveBeenCalledOnce();
+  });
+
+  it('releases a diagnostic lease even if probing fails', async () => {
+    const { driver, manager } = transport();
+    setVmBridge(createNativeHypermachineBridge(manager));
+    await expect(withSkillVmDiagnostics(async () => { throw new Error('probe failed'); })).rejects.toThrow('probe failed');
+    expect(driver.stop).toHaveBeenCalledOnce();
   });
 
   it('shares only the selected skill and its helper directory, not unrelated sibling skills', async () => {

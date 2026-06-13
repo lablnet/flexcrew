@@ -3,17 +3,18 @@ import { Box, Text, useInput } from 'ink';
 import { ApprovalChoice } from '@flexcrew/core/types/core.js';
 import { ApprovalPromptProps } from '../types/index.js';
 
-const CHOICES: ApprovalChoice[] = ['once', 'always', 'deny'];
 
-export const ApprovalPrompt: React.FC<ApprovalPromptProps> = ({ command, type = 'Shell Command', onConfirm }) => {
+
+export const ApprovalPrompt: React.FC<ApprovalPromptProps> = ({ command, type = 'Shell Command', allowAlways = true, onConfirm }) => {
+  const choices: ApprovalChoice[] = allowAlways ? ['once', 'always', 'deny'] : ['once', 'deny'];
   const [selectedIndex, setSelectedIndex] = useState(0);
-  const selected = CHOICES[selectedIndex];
+  const selected = choices[selectedIndex] ?? choices[0];
 
   useInput((input, key) => {
     if (key.leftArrow || key.upArrow) {
-      setSelectedIndex(prev => (prev - 1 + CHOICES.length) % CHOICES.length);
+      setSelectedIndex(prev => (prev - 1 + choices.length) % choices.length);
     } else if (key.rightArrow || key.downArrow) {
-      setSelectedIndex(prev => (prev + 1) % CHOICES.length);
+      setSelectedIndex(prev => (prev + 1) % choices.length);
     } else if (key.return) {
       onConfirm(selected);
     }
@@ -43,14 +44,14 @@ export const ApprovalPrompt: React.FC<ApprovalPromptProps> = ({ command, type = 
             {selected === 'once' ? '● Approve' : '○ Approve'}
           </Text>
         </Box>
-        <Box marginRight={4}>
+        {allowAlways && <Box marginRight={4}>
           <Text 
             color={selected === 'always' ? 'green' : 'gray'} 
             bold={selected === 'always'}
           >
             {selected === 'always' ? '● Approve & Don\'t Ask Again' : '○ Approve & Don\'t Ask Again'}
           </Text>
-        </Box>
+        </Box>}
         <Box>
           <Text 
             color={selected === 'deny' ? 'red' : 'gray'} 

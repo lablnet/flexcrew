@@ -1,3 +1,4 @@
+import { skillInfoForRole } from '@flexcrew/core/services/skills/SkillAccess.js';
 import { createDesktopWorkspaces } from './agentHost/workspaces.js';
 import { createDesktopSession } from './agentHost/session.js';
 import { createDesktopTurns } from './agentHost/turns.js';
@@ -10,7 +11,8 @@ import { desktopSettings } from './settings/settingsService.js';
 import { getFinanceStore } from '@flexcrew/core/services/finance/store.js';
 import { subscribeSubagentChanges } from '@flexcrew/core/services/agent/subagentRegistry.js';
 import { BrowserWindow } from 'electron';
-import type { ChatMessage,DesktopAgentState,SlashCommandInfo } from '../shared/types.js';
+import type { ChatMessage,DesktopAgentState,SkillInfo,SlashCommandInfo } from '../shared/types.js';
+import { createSkillRegistry } from '@flexcrew/core';
 import {
 setCoworkPermissionMode
 } from '@flexcrew/core/services/cowork/coworkPrefsStore.js';
@@ -20,6 +22,14 @@ import { pickDirectoryWithParent } from './dialogUtils.js';
 
 export function assertSettingsIdle(): void {
   if (turns.processing || schedules.hasActiveRuns || settingsReloading) throw new Error('Wait for the current task or settings update to finish before changing settings.');
+}
+
+/** Keep VM probes from racing active turns, scheduled jobs, or provider/workspace changes. */
+export async function withSettingsRuntimeCheck<T>(action: () => Promise<T>): Promise<T> {
+  assertSettingsIdle();
+  settingsReloading = true;
+  try { return await action(); }
+  finally { settingsReloading = false; }
 }
 
 export function prepareProviderSettings(): (() => void) | undefined {
@@ -47,7 +57,8 @@ export async function reloadSettingsIntegrations(): Promise<void> {
   try {
     agentSession.boot.pluginHost.manager.setExtraDirs(desktopSettings.store.read().pluginDirs);
     await agentSession.boot.pluginHost.reload(agentSession.boot.agent);
-    await agentSession.boot.mcpHost.reload(agentSession.boot.agent);
+    agentSession.boot.mcpHost.startBackground();
+    agentSession.boot.mcpHost.applyAvailableTools(agentSession.boot.agent);
     pushState();
   } finally { settingsReloading = false; }
 }
@@ -92,7 +103,7 @@ export const {
 const schedules = createDesktopSchedules({
   session: agentSession, initAgent, setAgentMode, setCodeWorkspace, setCoworkWorkspace, sendMessage,
   pickWorkspace: title => pickDirectoryWithParent(getWindow(), title),
-  readState, pushState, emit, isProcessing: () => turns.processing,
+  readState, pushState, emit, isProcessing: () => turns.processing || settingsReloading,
 });
 
 export const { listSessions, switchSession, createSession } = agentSession;
@@ -176,6 +187,17 @@ export function listSlashCommands(): SlashCommandInfo[] {
     help: cmd.help,
     usage: cmd.usage,
   }));
+}
+
+export function listSkills(): SkillInfo[] {
+  const root = agentSession.config?.projectRoot ?? getDesktopAppRoot();
+  const registry = createSkillRegistry(root, agentSession.boot?.agent.pluginSkills);
+  return skillInfoForRole(registry.listAll(), agentSession.boot?.agent.role ?? 'chat', agentSession.config ?? undefined);
+}
+
+/** Resolve recovery settings against the workspace being initialized, even before a boot is published. */
+export function getCurrentWorkspaceRoot(): string {
+  return agentSession.config?.projectRoot ?? getDesktopAppRoot();
 }
 
 export function getCurrentState(): DesktopAgentState | null {

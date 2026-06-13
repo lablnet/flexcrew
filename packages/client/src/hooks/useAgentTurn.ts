@@ -1,3 +1,4 @@
+import { toolActivityLabel } from '@flexcrew/core/utils/toolResult.js';
 import { useCallback } from 'react';
 import { CodingAgent } from '@flexcrew/core/agent/CodingAgent.js';
 import { formatNiceFileChange } from '../utils/formatFileChange.js';
@@ -40,6 +41,10 @@ export function useAgentTurn(
       let streamedText = '';
 
       (agent as any).onToolStart = (name: string, input: any) => {
+        if (name === 'use_skill' || name === 'read_skill_resource') {
+          appendHistory(`[bold]◆ ${toolActivityLabel(name, input)}[/bold]`);
+          return;
+        }
         let action = name || 'Tool';
         let target = '';
         try {

@@ -9,6 +9,7 @@ export type {
 } from '@flexcrew/core/types/attachment.js';
 
 import type { MessageAttachment } from '@flexcrew/core/types/attachment.js';
+import type { ArtifactPurpose } from '@flexcrew/core/services/skills/SkillArtifacts.js';
 
 export interface ChatMessage {
   id: string;
@@ -23,6 +24,7 @@ export interface ChatMessage {
 }
 
 export interface DeliverableFile {
+  purpose?: ArtifactPurpose;
   name: string;
   path: string;
 }

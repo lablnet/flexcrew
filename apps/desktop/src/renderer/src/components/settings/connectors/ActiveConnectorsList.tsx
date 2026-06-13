@@ -25,6 +25,10 @@ export function ActiveConnectorsList({
         </Button>
       </div>
 
+      <p className="text-xs text-muted-foreground">
+        Connections load in the background, up to five at a time. Newly connected tools are available on the next turn.
+      </p>
+
       {!servers.length && (
         <div className="rounded-2xl border border-dashed border-white/10 p-6 text-sm text-muted-foreground text-center">
           No connections yet. Select a connector from the catalog below or add a custom server.
@@ -53,6 +57,8 @@ export function ActiveConnectorsList({
                 ? `Connected · ${s.tools} tools`
                 : s.failed
                 ? 'Connection failed · check configuration'
+                : s.status === 'queued' ? 'Queued'
+                : s.status === 'connecting' ? 'Connecting…'
                 : 'Disconnected'}
             </span>
           </div>

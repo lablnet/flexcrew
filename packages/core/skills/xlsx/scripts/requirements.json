@@ -1,0 +1,36 @@
+{
+  "scripts/audit_sheets.py": {
+    "python": [
+      "openpyxl"
+    ],
+    "binaries": []
+  },
+  "scripts/recalc_sheets.py": {
+    "python": [
+      "openpyxl"
+    ],
+    "binaries": [
+      "libreoffice|soffice"
+    ]
+  },
+  "scripts/render_xlsx.py": {
+    "python": [],
+    "binaries": [
+      "libreoffice|soffice"
+    ],
+    "anyOf": [
+      {
+        "python": [],
+        "binaries": [
+          "pdftoppm"
+        ]
+      },
+      {
+        "python": [
+          "PyMuPDF"
+        ],
+        "binaries": []
+      }
+    ]
+  }
+}

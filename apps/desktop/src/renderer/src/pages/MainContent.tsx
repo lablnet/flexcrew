@@ -3,9 +3,7 @@ import type { AgentMode } from '@flexcrew/core/types/agent.js';
 import type { CoworkProject } from '@flexcrew/core/types/cowork.js';
 import type { ScheduleRun, ScheduledTask } from '@flexcrew/core/types/schedule.js';
 import type { PermissionMode } from '@flexcrew/core/types/agent.js';
-import type { ChatMessage } from '../../../shared/types.js';
-import type { MessageAttachment } from '../../../shared/types.js';
-import type { SlashCommandInfo } from '../../../shared/types.js';
+import type { ChatMessage, MessageAttachment, SkillInfo, SlashCommandInfo } from '../../../shared/types.js';
 import type { DesktopAgentState } from '../../../shared/types/agent.js';
 import type { MainView, ScheduleInput } from '../../../shared/types/workspace.js';
 import type { ActiveTab } from '../lib/navigation.js';
@@ -49,6 +47,7 @@ export interface MainContentProps {
   status: string;
   error: string | null;
   commands: SlashCommandInfo[];
+  skills?: SkillInfo[];
   scheduleFormProps: ScheduleFormProps;
   selectedSchedule?: ScheduledTask;
   scheduleRuns: ScheduleRun[];
@@ -97,6 +96,7 @@ export function MainContent(props: MainContentProps) {
     status,
     error,
     commands,
+    skills,
     scheduleFormProps,
     selectedSchedule,
     scheduleRuns,
@@ -154,6 +154,7 @@ export function MainContent(props: MainContentProps) {
           processing={processing}
           status={status}
           error={error}
+          skills={skills ?? state?.skills ?? []}
           onInterrupt={onInterrupt}
         />
       </div>
@@ -225,6 +226,7 @@ export function MainContent(props: MainContentProps) {
           status={status}
           error={error}
           commands={commands}
+          skills={skills ?? state?.skills ?? []}
           designDocument={state.designDocument}
           onSend={onSend}
           onInterrupt={onInterrupt}
@@ -252,6 +254,7 @@ export function MainContent(props: MainContentProps) {
           status={status}
           error={error}
           commands={commands}
+          skills={skills ?? state?.skills ?? []}
           onSend={onSend}
           onInterrupt={onInterrupt}
         />
@@ -277,7 +280,9 @@ export function MainContent(props: MainContentProps) {
           status={status}
           error={error}
           commands={commands}
+          skills={skills ?? state?.skills ?? []}
           subagents={state.subagents}
+          deliverables={state.deliverables}
           permissionMode={props.permissionMode ?? state.permissionMode}
           onSetPermissionMode={props.onSetPermissionMode}
           viewingScheduleRun={state.viewingScheduleRun}

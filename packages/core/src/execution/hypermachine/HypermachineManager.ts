@@ -1,9 +1,11 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import {
   NativeHypervisorDriver,
   VmConfig,
   VmExecOptions,
   VmExecResult,
   VmHealth,
+  VmDriverReadiness,
 } from '../../types/hypermachine.js';
 import { MacVirtualizationDriver } from './MacVirtualizationDriver.js';
 import { WindowsHcsDriver } from './WindowsHcsDriver.js';
@@ -18,7 +20,10 @@ import { LinuxKvmDriver } from './LinuxKvmDriver.js';
  */
 export class HypermachineManager {
   private driver: NativeHypervisorDriver | null = null;
-  private isInitialized = false;
+  private configuration?: VmConfig;
+  private queue: Promise<void> = Promise.resolve();
+  private readonly lease = new AsyncLocalStorage<symbol>();
+  private activeLease?: symbol;
 
   constructor(customDriver?: NativeHypervisorDriver) {
     if (customDriver) {
@@ -46,7 +51,16 @@ export class HypermachineManager {
   }
 
   isAvailable(): boolean {
-    return this.driver !== null && this.driver.isSupported();
+    return this.getReadiness().ready;
+  }
+
+  getReadiness(): VmDriverReadiness {
+    try {
+      if (!this.driver?.isSupported()) return { ready: false, message: 'No supported native hypervisor transport.', sharedDirectories: false };
+      return this.driver.getReadiness?.() ?? { ready: false, message: 'Native driver has no command transport readiness contract.', sharedDirectories: false };
+    } catch (error) {
+      return { ready: false, sharedDirectories: false, message: error instanceof Error ? error.message : String(error) };
+    }
   }
 
   getBackendName(): string {
@@ -54,39 +68,72 @@ export class HypermachineManager {
   }
 
   async ensureStarted(config?: Partial<VmConfig>): Promise<void> {
-    if (!this.driver || !this.driver.isSupported()) {
-      throw new Error(`No native hypervisor available on platform ${process.platform}`);
-    }
+    await this.withConfiguration(config, async () => {});
+  }
+
+  /** Serialize mounts and commands; commands inside the same lease do not deadlock. */
+  async withConfiguration<T>(config: Partial<VmConfig> | undefined, action: () => Promise<T>, options: { releaseAfter?: boolean } = {}): Promise<T> {
+    return this.withLease(async () => {
+      try {
+        await this.startConfigured(config);
+        return await action();
+      } finally {
+        if (options.releaseAfter) await this.stop();
+      }
+    });
+  }
+
+  private async withLease<T>(execute: () => Promise<T>): Promise<T> {
+    if (this.activeLease && this.lease.getStore() === this.activeLease) return execute();
+    const previous = this.queue;
+    let release!: () => void;
+    this.queue = new Promise<void>(resolve => { release = resolve; });
+    await previous;
+    const token = Symbol('vm-lease');
+    this.activeLease = token;
+    try { return await this.lease.run(token, execute); }
+    finally { this.activeLease = undefined; release(); }
+  }
+
+  private async startConfigured(config?: Partial<VmConfig>): Promise<void> {
+    if (!this.driver || !this.isAvailable()) throw new Error(`No native hypervisor available: ${this.getReadiness().message}`);
+    if (config?.sharedDirectories?.length && !this.getReadiness().sharedDirectories) throw new Error('Native transport does not support workspace sharing.');
 
     const health = this.driver.getHealth();
-    if (health.state === 'running') return;
+    if (health.state === 'running' && !config) return;
 
     const fullConfig: VmConfig = {
-      cpuCount: config?.cpuCount ?? 2,
-      memoryMb: config?.memoryMb ?? 2048,
-      kernelPath: config?.kernelPath,
-      initrdPath: config?.initrdPath,
-      rootfsPath: config?.rootfsPath,
-      sharedDirectories: config?.sharedDirectories ?? [],
-      vsockPort: config?.vsockPort ?? 52,
+      cpuCount: config?.cpuCount ?? this.configuration?.cpuCount ?? 2,
+      memoryMb: config?.memoryMb ?? this.configuration?.memoryMb ?? 2048,
+      kernelPath: config?.kernelPath ?? this.configuration?.kernelPath,
+      initrdPath: config?.initrdPath ?? this.configuration?.initrdPath,
+      rootfsPath: config?.rootfsPath ?? this.configuration?.rootfsPath,
+      sharedDirectories: config?.sharedDirectories ?? this.configuration?.sharedDirectories ?? [],
+      vsockPort: config?.vsockPort ?? this.configuration?.vsockPort ?? 52,
     };
 
+    if (health.state === 'running' && JSON.stringify(this.configuration) === JSON.stringify(fullConfig)) return;
+    if (health.state === 'running') await this.driver.stop();
     await this.driver.start(fullConfig);
-    this.isInitialized = true;
+    this.configuration = fullConfig;
   }
 
   async run(options: VmExecOptions): Promise<VmExecResult> {
     if (!this.driver) {
       throw new Error('Native hypervisor is not initialized');
     }
-    await this.ensureStarted();
-    return this.driver.execute(options);
+    return this.withConfiguration(undefined, () => this.driver!.execute({
+      ...options,
+      mounts: this.configuration?.sharedDirectories.flatMap(share => share.guestPath
+        ? [{ tag: share.tag, guestPath: share.guestPath, readOnly: share.readOnly }] : []) ?? [],
+    }));
   }
 
   async stop(): Promise<void> {
-    if (this.driver) {
-      await this.driver.stop();
-    }
+    await this.withLease(async () => {
+      await this.driver?.stop();
+      this.configuration = undefined;
+    });
   }
 
   getStatus(): VmHealth {

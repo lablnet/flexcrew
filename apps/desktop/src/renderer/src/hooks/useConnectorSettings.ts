@@ -1,3 +1,4 @@
+import { useIntegrationRefresh } from './useIntegrationRefresh.js';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { IntegrationSnapshot, McpSettingsInput } from '../../../shared/types/settings.js';
 import type { ConnectorCategory, ConnectorPreset, ConnectorTestResult } from '@flexcrew/core/types/connectors.js';
@@ -16,6 +17,7 @@ export function useConnectorSettings(onDirty: (dirty: boolean) => void) {
   const [testing, setTesting] = useState(false);
   const [testResult, setTestResult] = useState<ConnectorTestResult | null>(null);
   const [error, setError] = useState('');
+  useIntegrationRefresh(busy, setSnapshot);
 
   const loadData = useCallback(async () => {
     setBusy(true);

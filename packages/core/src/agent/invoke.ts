@@ -1,3 +1,4 @@
+import { skillDisclosureGuard } from '../services/skills/SkillProtection.js';
 import { executeGraphTurn } from './lifecycle/executeGraph.js';
 import { SystemMessage } from '@langchain/core/messages';
 import { isRunAborted } from '../services/agent/interrupt.js';
@@ -11,6 +12,12 @@ import { HumanMessage, AIMessage } from '@langchain/core/messages';
 import { saveHistory, persistUserTurn } from './lifecycle/history.js';
 import { sanitizeMessageHistory } from '../services/session/sanitizeMessageHistory.js';
 import type { MessageAttachment } from '../types/attachment.js';
+import { getAgentSkillRegistry } from '../services/skills/agentSkills.js';
+import { getSkillAccess } from '../services/skills/SkillAccess.js';
+import { rankSkills } from '../services/skills/SkillRanking.js';
+import { buildSkillCatalogPrompt } from '../services/skills/SkillCatalogPrompt.js';
+import { withPrivateSkillContext } from '../services/skills/SkillPrivateContext.js';
+import { withTurnSkillPrompt } from './prompt/turn.js';
 
 /**
  * Invoke the agent with the given input.
@@ -71,6 +78,15 @@ export async function invokeAgent(
 
   // Build messages
   const messages: any[] = [];
+  let skillPrompt = '';
+  // Surface relevant entries even when the startup catalog exceeded its budget.
+  // Dedicated Finance/DataHub modes remain outside the general skill system.
+  if (agent.role !== 'finance' && agent.role !== 'datahub' &&
+      getSkillAccess({ name: '', path: '', description: '' }, agent.role, agent.config).canLoad) {
+    const skills = getAgentSkillRegistry(agent).listForRole(agent.role);
+    const relevant = buildSkillCatalogPrompt(rankSkills(skills, agent.role, userInput).slice(0, 6), 1800);
+    if (relevant) skillPrompt = `Task-relevant skill suggestions:\n${relevant}`;
+  }
   let contextBlock = agent.context.getContextForPrompt();
   if (attachedContext) {
     // Append attached context to context block
@@ -89,13 +105,20 @@ export async function invokeAgent(
   // Repair any incomplete tool_use/tool_result pairs from prior interrupted turns.
   agent.context.state.messages = sanitizeMessageHistory(agent.context.state.messages);
 
+  // Rebuild cumulative excerpt evidence after a process restart, without persisting private sources.
+  const disclosure = skillDisclosureGuard(agent, agent.sessionName);
+  for (const message of agent.context.state.messages) {
+    if (message.getType() === 'ai') disclosure.check(extractTextContent(message.content));
+  }
+
   // Persist the user message immediately so history survives failures mid-turn.
   persistUserTurn(agent, userInput, attachments);
 
   // Add conversation history (includes the new user message).
   messages.push(...agent.context.state.messages);
 
-  const result = await executeGraphTurn(agent, messages, maxToolCalls, runConfig);
+  const result = await withPrivateSkillContext(agent, agent.sessionName, () =>
+    withTurnSkillPrompt(skillPrompt, () => executeGraphTurn(agent, messages, maxToolCalls, runConfig)));
 
   const newMessages = result.messages || [];
   agent.context.state.messages = sanitizeMessageHistory(newMessages);

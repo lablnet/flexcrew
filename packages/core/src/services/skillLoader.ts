@@ -2,7 +2,8 @@ import * as fs from 'fs';
 import * as path from 'path';
 
 import { getSkillsDir } from '../paths/flexcrewPaths.js';
-import { SkillMeta } from '../types/skill.js';
+import type { SkillMeta, SkillDocument } from '../types/skill.js';
+import { parseSkillDocument } from './skills/SkillParser.js';
 
 export type { SkillMeta } from '../types/skill.js';
 
@@ -11,18 +12,7 @@ function skillsDir(projectRoot: string): string {
 }
 
 export function parseSkillFrontmatter(content: string): { description: string; body: string } {
-  const match = content.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n([\s\S]*)$/);
-  if (!match) {
-    return { description: content.split('\n')[0]?.slice(0, 120) || 'Custom skill', body: content };
-  }
-
-  const frontmatter = match[1];
-  const body = match[2].trim();
-  const descLine = frontmatter.split('\n').find(l => l.startsWith('description:'));
-  const description = descLine
-    ? descLine.replace(/^description:\s*/, '').replace(/^["']|["']$/g, '')
-    : body.split('\n')[0]?.slice(0, 120) || 'Custom skill';
-
+  const { description, body } = parseSkillDocument(content);
   return { description, body };
 }
 
@@ -58,10 +48,10 @@ export function listSkills(projectRoot: string): SkillMeta[] {
   return out.sort((a, b) => a.name.localeCompare(b.name));
 }
 
-export function readSkillFile(skillPath: string): { description: string; body: string } | null {
+export function readSkillFile(skillPath: string): SkillDocument | null {
   try {
     const raw = fs.readFileSync(skillPath, { encoding: 'utf-8' });
-    return parseSkillFrontmatter(raw);
+    return parseSkillDocument(raw);
   } catch {
     return null;
   }
@@ -83,6 +73,8 @@ export function loadSkillsFromDir(skillsRoot: string, namespace?: string): Skill
             name: namespace ? `${namespace}:${entry.name}` : entry.name,
             path: skillMd,
             description: skill.description,
+            agents: skill.agents, runtime: skill.runtime, requires: skill.requires,
+            allowedTools: skill.allowedTools, network: skill.network,
           });
         }
       }
@@ -98,6 +90,8 @@ export function loadSkillsFromDir(skillsRoot: string, namespace?: string): Skill
           name: namespace ? `${namespace}:${folderName}` : folderName,
           path: skillMd,
           description: skill.description,
+          agents: skill.agents, runtime: skill.runtime, requires: skill.requires,
+          allowedTools: skill.allowedTools, network: skill.network,
         });
       }
     }

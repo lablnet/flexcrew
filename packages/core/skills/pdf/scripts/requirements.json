@@ -1,0 +1,26 @@
+{
+  "scripts/extract_pdf.py": {
+    "python": [
+      "pdfplumber"
+    ],
+    "binaries": []
+  },
+  "scripts/render_pdf.py": {
+    "python": [],
+    "binaries": [],
+    "anyOf": [
+      {
+        "python": [],
+        "binaries": [
+          "pdftoppm"
+        ]
+      },
+      {
+        "python": [
+          "PyMuPDF"
+        ],
+        "binaries": []
+      }
+    ]
+  }
+}

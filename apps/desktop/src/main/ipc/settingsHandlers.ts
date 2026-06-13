@@ -8,13 +8,13 @@ import { parentFromEvent } from '../dialogUtils.js';
 import { desktopSettings } from '../settings/settingsService.js';
 import { detectOllama } from '../settings/ollamaDetection.js';
 import { IntegrationSettingsService } from '../settings/integrationSettings.js';
-import { assertSettingsIdle, prepareProviderSettings, publishSettingsState, getIntegrationRuntime, getCurrentState, reloadSettingsIntegrations } from '../agentHost.js';
+import { assertSettingsIdle, prepareProviderSettings, publishSettingsState, getIntegrationRuntime, getCurrentWorkspaceRoot, reloadSettingsIntegrations } from '../agentHost.js';
 import type { ProviderId, ProviderInput } from '@flexcrew/core/services/settings/types.js';
 import type { McpSettingsInput } from '../../shared/types/settings.js';
 
 /** Every route goes through the application's existing sender validation. */
 export function registerSettingsHandlers(handle: (channel: string, handler: (event: IpcMainInvokeEvent, ...args: any[]) => any) => void): void {
-  const integrations = new IntegrationSettingsService(getIntegrationRuntime, () => getCurrentState()?.projectRoot ?? process.cwd());
+  const integrations = new IntegrationSettingsService(getIntegrationRuntime, getCurrentWorkspaceRoot);
   handle('settings:get', () => {
     return desktopSettings.snapshot();
   });

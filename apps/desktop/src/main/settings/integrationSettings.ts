@@ -33,6 +33,7 @@ export class IntegrationSettingsService {
         return { name, presetId: preset?.id, scope: getMcpServerScope(root, name)!, transport: getMcpTransport(config),
           ...('url' in config ? { url: config.url } : { command: config.command, args: config.args, cwd: config.cwd }),
           secretNames: Object.keys('url' in config ? config.headers ?? {} : config.env ?? {}),
+          status: runtime?.mcpHost.manager.getConnectionStatus(name) ?? 'disconnected',
           connected: !!connection?.isConnected, tools: connection?.getTools().length ?? 0, failed: !!connection?.lastError,
         };
       }),

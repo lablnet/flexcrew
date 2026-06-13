@@ -9,6 +9,7 @@ export interface QAPaneProps {
 export interface ApprovalPromptProps {
   command: string;
   type?: string;
+  allowAlways?: boolean;
   onConfirm: (choice: ApprovalChoice) => void;
 }
 

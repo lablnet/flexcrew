@@ -18,6 +18,7 @@ import type { WorkspaceTab } from '../lib/workspacePicker.js';
 import { ChatView } from '../components/chat/ChatView.js';
 import { InputBar } from '../components/chat/InputBar.js';
 import { DiagramStudio } from '../components/diagram/DiagramStudio.js';
+import { useSplitPaneResize } from '../hooks/useSplitPaneResize.js';
 
 interface DiagramPageProps {
   sessionName: string;
@@ -68,6 +69,7 @@ export function DiagramPage({
   const [chatOpen, setChatOpen] = useState(true);
   const [studioOpen, setStudioOpen] = useState(true);
   const [fullscreen, setFullscreen] = useState(false);
+  const chatSplit = useSplitPaneResize({ initialWidth: 380, minWidth: 280, maxWidth: 640 });
 
   useEffect(() => {
     if (!fullscreen) return;
@@ -111,10 +113,11 @@ export function DiagramPage({
     <div className="flex h-full min-h-0 w-full relative">
       {chatOpen && (
         <div
+          style={studioOpen ? { width: chatSplit.width } : undefined}
           className={cn(
             'flex flex-col min-h-0 bg-surface-sidebar',
             studioOpen
-              ? 'w-[min(380px,42%)] shrink-0 border-r border-white/[0.06]'
+              ? 'shrink-0 max-w-[55%]'
               : 'flex-1 min-w-0',
           )}
         >
@@ -186,6 +189,23 @@ export function DiagramPage({
             onPickWorkspace={onPickWorkspace}
             pickingWorkspace={pickingWorkspace}
           />
+        </div>
+      )}
+
+      {chatOpen && studioOpen && (
+        <div
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Resize diagram chat and studio"
+          title="Drag to resize, double-click to reset"
+          onPointerDown={chatSplit.onPointerDown}
+          onDoubleClick={chatSplit.onDoubleClick}
+          className={cn(
+            'group relative z-20 w-1.5 shrink-0 cursor-col-resize select-none bg-white/[0.04] hover:bg-indigo-500/40 transition-colors',
+            chatSplit.isResizing && 'bg-indigo-500/60',
+          )}
+        >
+          <div className="absolute inset-y-0 left-1/2 -translate-x-1/2 w-[1px] bg-white/[0.08] group-hover:bg-indigo-300/70" />
         </div>
       )}
 

@@ -21,6 +21,7 @@ import {
   type MermaidRenderErrorInfo,
 } from '../lib/mermaidRender.js';
 import type { DiagramBlueprint } from '../lib/diagramTemplates.js';
+import { useSplitPaneResize } from './useSplitPaneResize.js';
 
 export type DiagramViewMode = 'canvas' | 'split' | 'code';
 export type DiagramBackgroundStyle = 'dots' | 'grid' | 'solid';
@@ -71,6 +72,7 @@ export function useDiagramStudio({
   const [renamingPageId, setRenamingPageId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const [viewportEl, setViewportEl] = useState<HTMLDivElement | null>(null);
+  const codeSplit = useSplitPaneResize({ initialWidth: 380, minWidth: 220, maxWidth: 820 });
 
   const dragStartRef = useRef<{
     clientX: number;
@@ -215,8 +217,7 @@ export function useDiagramStudio({
     [activePage],
   );
 
-  // Flush any pending debounced code edit on unmount so tab/mode switches never drop work.
-  useEffect(() => () => {
+  const flushPendingPatch = useCallback(() => {
     if (patchTimerRef.current) {
       clearTimeout(patchTimerRef.current);
       patchTimerRef.current = null;
@@ -235,16 +236,23 @@ export function useDiagramStudio({
     }
   }, []);
 
+  // Flush any pending debounced code edit on unmount so tab/mode switches never drop work.
+  useEffect(() => () => {
+    flushPendingPatch();
+  }, [flushPendingPatch]);
+
   const selectPage = useCallback(
     (pageId: string) => {
+      flushPendingPatch();
       setSelectedNode(null);
       setHistoryOpen(false);
       void onPatch({ activePageId: pageId });
     },
-    [onPatch],
+    [flushPendingPatch, onPatch],
   );
 
   const addPage = useCallback(() => {
+    flushPendingPatch();
     const nextNum = pages.length + 1;
     void onPatch({
       addPage: {
@@ -256,23 +264,25 @@ export function useDiagramStudio({
       author: 'user',
       summary: 'Added new page',
     });
-  }, [pages.length, activePage?.theme, activePage?.look, onPatch]);
+  }, [flushPendingPatch, pages.length, activePage?.theme, activePage?.look, onPatch]);
 
   const duplicatePage = useCallback(() => {
     if (!activePage) return;
+    flushPendingPatch();
     void onPatch({
       duplicatePageId: activePage.id,
       author: 'user',
       summary: `Duplicated ${activePage.name}`,
     });
-  }, [activePage, onPatch]);
+  }, [flushPendingPatch, activePage, onPatch]);
 
   const removePage = useCallback(
     (pageId: string) => {
       if (pages.length <= 1) return;
+      flushPendingPatch();
       void onPatch({ removePageIds: [pageId], author: 'user' });
     },
-    [pages.length, onPatch],
+    [flushPendingPatch, pages.length, onPatch],
   );
 
   const startRenamePage = useCallback((page: DiagramPage) => {
@@ -412,8 +422,13 @@ export function useDiagramStudio({
 
   const copyPng = useCallback(async () => {
     if (!activePage || !draftSource.trim()) return;
+    flushPendingPatch();
     try {
-      const ok = await window.agentApi.copyDiagramPng({ pageId: activePage.id, scale: 2 });
+      const ok = await window.agentApi.copyDiagramPng({
+        pageId: activePage.id,
+        svgMarkup: !renderError ? (renderedSvg || lastValidSvg) : undefined,
+        scale: 2,
+      });
       if (ok) {
         setCopiedKind('png');
         setTimeout(() => setCopiedKind((c) => (c === 'png' ? null : c)), 1800);
@@ -424,12 +439,13 @@ export function useDiagramStudio({
         error: err instanceof Error ? err.message : 'Failed to copy PNG to clipboard',
       });
     }
-  }, [activePage, draftSource]);
+  }, [flushPendingPatch, activePage, draftSource, renderError, renderedSvg, lastValidSvg]);
 
   const exportAs = useCallback(
     async (format: DiagramExportFormat) => {
       setExportOpen(false);
       if (!activePage || exportingFormat) return;
+      flushPendingPatch();
       setExportingFormat(format);
       try {
         const savedPath = await onExport(format, {
@@ -453,7 +469,7 @@ export function useDiagramStudio({
         setExportingFormat(null);
       }
     },
-    [activePage, exportingFormat, onExport, renderError, renderedSvg, lastValidSvg],
+    [flushPendingPatch, activePage, exportingFormat, onExport, renderError, renderedSvg, lastValidSvg],
   );
 
   const openExportedFile = useCallback(() => {
@@ -577,5 +593,6 @@ export function useDiagramStudio({
     applyBlueprint,
     fixWithAi,
     askAboutNode,
+    codeSplit,
   };
 }

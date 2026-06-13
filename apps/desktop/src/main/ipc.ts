@@ -121,7 +121,7 @@ export function registerIpcHandlers(): void {
     return exportDiagramToFile(state.sessionName, format, options);
   });
 
-  handle('diagram:copy-png', async (_e, options?: { pageId?: string; background?: string; scale?: number }) => {
+  handle('diagram:copy-png', async (_e, options?: { pageId?: string; svgMarkup?: string; background?: string; scale?: number }) => {
     const state = getCurrentState();
     if (!state) return false;
     return copyDiagramPngToClipboard(state.sessionName, options);

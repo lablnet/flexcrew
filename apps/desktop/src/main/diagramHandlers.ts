@@ -80,6 +80,16 @@ function runSerialized<T>(task: () => Promise<T>): Promise<T> {
   return next;
 }
 
+function withRenderTimeout<T>(promise: Promise<T>, ms = 15_000): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => reject(new Error('Diagram export timed out after 15s.')), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => {
+    if (timer) clearTimeout(timer);
+  });
+}
+
 export interface OffscreenDiagramRenderRequest extends DiagramRenderRequest {
   svgMarkup?: string;
 }
@@ -108,7 +118,7 @@ export async function renderMermaidOffscreen(req: OffscreenDiagramRenderRequest)
 
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
 
-    try {
+    const performRender = async (): Promise<Buffer> => {
       const html = `<!doctype html>
 <html>
 <head>
@@ -214,6 +224,10 @@ export async function renderMermaidOffscreen(req: OffscreenDiagramRenderRequest)
         pageSize: { width: widthInches, height: heightInches },
       });
       return Buffer.from(pdf);
+    };
+
+    try {
+      return await withRenderTimeout(performRender());
     } finally {
       if (!win.isDestroyed()) {
         win.destroy();
@@ -304,14 +318,25 @@ export async function exportDiagramToFile(
 
 export async function copyDiagramPngToClipboard(
   sessionName: string,
-  options?: { pageId?: string; background?: string; scale?: number },
+  options?: { pageId?: string; svgMarkup?: string; background?: string; scale?: number },
 ): Promise<boolean> {
   const doc = DiagramStore.loadForSession(desktopSessionStoreRoot(), sessionName);
   const page = DiagramStore.getPage(doc, options?.pageId);
-  const buffer = await exportDiagramPage(page, 'png', {
-    background: options?.background,
-    scale: options?.scale ?? 2,
-  });
+  const scale = options?.scale ?? 2;
+  const buffer = options?.svgMarkup
+    ? await renderMermaidOffscreen({
+        source: page.source,
+        format: 'png',
+        theme: page.theme,
+        look: page.look,
+        background: options.background,
+        scale,
+        svgMarkup: options.svgMarkup,
+      })
+    : await exportDiagramPage(page, 'png', {
+        background: options?.background,
+        scale,
+      });
   const image = nativeImage.createFromBuffer(buffer);
   if (image.isEmpty()) return false;
   clipboard.writeImage(image);

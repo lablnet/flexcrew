@@ -108,6 +108,7 @@ export class SkillDiagnostics {
       : `Instructions are available; script execution is not permitted for ${context.role} under the current tool permissions.`;
     const report: SkillDiagnosticReport = {
       name: skill.name, description: skill.description, source: skill.source, role: context.role,
+      supportedAgents: [...(skill.agents ?? [])],
       status: 'not-checked', canCheck: false, checkedAt: null, scripts: [],
       checks: [
         { id: 'instructions', label: 'Skill instructions', status: readable ? 'passed' : 'error', detail: readable ? 'Instruction file is readable; its contents remain private.' : 'Instruction file could not be read.', ...(!readable ? { nextStep: 'Repair or reinstall this skill package.' } : {}) },

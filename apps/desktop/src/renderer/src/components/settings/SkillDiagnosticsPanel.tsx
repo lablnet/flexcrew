@@ -1,7 +1,7 @@
 import { Button } from '@lablnet/ui';
 import { Loader2, RefreshCw, ShieldCheck } from 'lucide-react';
 import type { SkillDiagnosticCheck, SkillDiagnosticReport, SkillDiagnosticStatus } from '@flexcrew/core/types/skillDiagnostics.js';
-import { checkStatusPresentation, skillCheckTimestamp, skillStatusPresentation } from '../../utils/skillDiagnostics.js';
+import { checkStatusPresentation, skillAgentLabel, skillCheckTimestamp, skillStatusPresentation, supportedSkillAgentsLabel } from '../../utils/skillDiagnostics.js';
 
 export function SkillStatusBadge({ status }: { status: SkillDiagnosticStatus }) {
   const presentation = skillStatusPresentation[status];
@@ -25,7 +25,8 @@ export function SkillDiagnosticsPanel({ report, checking, checksDisabled, onRunC
     <header>
       <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="break-all text-base font-semibold text-white">{report.name}</h3><SkillStatusBadge status={report.status} /></div>
       <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{report.description}</p>
-      <p className="mt-2 text-2xs text-muted-foreground">{report.source} · Agent: {report.role}</p>
+      <p className="mt-2 text-2xs text-muted-foreground">{report.source} · Checking for: {skillAgentLabel(report.role)}</p>
+      <p className="mt-1 text-2xs text-muted-foreground">Supported agents: {supportedSkillAgentsLabel(report.supportedAgents)}</p>
     </header>
     <div className="rounded-xl border border-white/10 bg-white/[0.02] p-4"><ul className="divide-y divide-white/5">{report.checks.map(check => <DiagnosticCheck key={check.id} check={check} />)}</ul></div>
     {report.scripts.length > 0 ? <div className="space-y-3">

@@ -19,3 +19,11 @@ export const checkStatusPresentation: Record<SkillCheckStatus, { label: string; 
 export function skillCheckTimestamp(checkedAt: string | null): string {
   return checkedAt ? `Last checked ${new Date(checkedAt).toLocaleString()}. Recheck after changing the VM or its packages.` : 'Guest dependencies have not been verified.';
 }
+
+export function skillAgentLabel(role: string): string {
+  return `${role.charAt(0).toUpperCase()}${role.slice(1)} agent`;
+}
+
+export function supportedSkillAgentsLabel(roles?: string[]): string {
+  return roles?.length ? roles.map(skillAgentLabel).join(', ') : 'All skill-enabled agents';
+}

@@ -1,3 +1,4 @@
+import { isProtectedSkillPath } from '../../services/skills/SkillProtection.js';
 import { z } from 'zod';
 import { CoreTool } from '../base.js';
 import { SymbolSearchAdapter } from './adapters/filename.js';
@@ -20,6 +21,6 @@ export class SymbolSearchTool extends CoreTool<typeof symbolSearchSchema> {
     if (results.length === 0) {
       return `No symbols found for '${query}'`;
     }
-    return results.map(r => `${r.path}:${r.line}: ${r.content}`).join('\n');
+    return results.filter(result => !isProtectedSkillPath(ws.resolve(result.path))).map(r => `${r.path}:${r.line}: ${r.content}`).join('\n');
   }
 }

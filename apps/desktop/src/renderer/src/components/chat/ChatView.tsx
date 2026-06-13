@@ -10,9 +10,13 @@ Folder,Sun,
 ChevronDown,Database
 } from 'lucide-react';
 import type { AgentMode, PermissionMode } from '@flexcrew/core/types/agent.js';
-import type { ChatMessage,MessageAttachment } from '../../../../shared/types.js';
+import type { ChatMessage, MessageAttachment, SkillInfo, SlashCommandInfo } from '../../../../shared/types.js';
 import { useChatInput } from '@flexcrew/client/hooks/useChatInput.js';
 import { useDesktopAttachments } from '../../hooks/useDesktopAttachments.js';
+import { useSlashCommandMenu } from '../../hooks/useSlashCommandMenu.js';
+import { useSkillMentionMenu } from '../../hooks/useSkillMentionMenu.js';
+import { SlashCommandMenu } from './SlashCommandMenu.js';
+import { SkillMentionMenu } from './SkillMentionMenu.js';
 import { AttachmentStrip } from './attachments/AttachmentStrip.js';
 import { AddAttachmentMenu } from './attachments/AddAttachmentMenu.js';
 import { VoiceInputButton } from './attachments/VoiceInputButton.js';
@@ -34,6 +38,8 @@ interface ChatViewProps {
   processing: boolean;
   status: string;
   error: string | null;
+  commands?: SlashCommandInfo[];
+  skills?: SkillInfo[];
   permissionMode?: PermissionMode;
   onSetPermissionMode?: (mode: PermissionMode) => void;
   onSend: (text: string, attachments?: MessageAttachment[]) => void;
@@ -67,6 +73,8 @@ export function ChatView({
   processing,
   status,
   error,
+  commands = [],
+  skills = [],
   permissionMode,
   onSetPermissionMode,
   onSend,
@@ -78,6 +86,7 @@ export function ChatView({
   financeCurrency,
 }: ChatViewProps) {
   const bottomRef = useRef<HTMLDivElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const sideBusy = useSideChatBusy();
 
   void agentMode;
@@ -102,7 +111,7 @@ export function ChatView({
     removeAttachment,
     pickFiles,
     onPaste,
-    onKeyDown,
+    onKeyDown: baseKeyDown,
     submit,
     listening,
     voiceSupported,
@@ -113,6 +122,37 @@ export function ChatView({
     allowDirectory: activeTab === 'code',
     onSend,
     processing: processing || sideBusy,
+  });
+
+  const {
+    showCommandMenu,
+    filteredCommands,
+    selectedIndex: slashSelectedIndex,
+    setSelectedIndex: setSlashSelectedIndex,
+    applyCommand,
+    onKeyDown: onSlashKeyDown,
+  } = useSlashCommandMenu({
+    text: inputText,
+    setText: setInputText,
+    commands,
+    focus: () => textareaRef.current?.focus(),
+    baseKeyDown,
+  });
+
+  const {
+    showSkillMenu,
+    skillQuery,
+    filteredSkills,
+    selectedIndex: skillSelectedIndex,
+    setSelectedIndex: setSkillSelectedIndex,
+    applySkill,
+    onKeyDown,
+  } = useSkillMentionMenu({
+    text: inputText,
+    setText: setInputText,
+    skills,
+    textareaRef,
+    baseKeyDown: onSlashKeyDown,
   });
 
   useEffect(() => {
@@ -157,15 +197,35 @@ export function ChatView({
                 </p>
               </div>
 
-              <div className={cn(inputShellClass, 'mb-6')}>
+              <div className={cn(inputShellClass, 'mb-6 relative')}>
+                {showCommandMenu && (
+                  <SlashCommandMenu
+                    commands={filteredCommands}
+                    selectedIndex={slashSelectedIndex}
+                    onSelect={applyCommand}
+                    onHover={setSlashSelectedIndex}
+                  />
+                )}
+
+                {showSkillMenu && (
+                  <SkillMentionMenu
+                    skills={filteredSkills}
+                    query={skillQuery}
+                    selectedIndex={skillSelectedIndex}
+                    onSelect={applySkill}
+                    onHover={setSkillSelectedIndex}
+                  />
+                )}
+
                 <AttachmentStrip attachments={pendingAttachments} onRemove={removeAttachment} />
 
                 <textarea
+                  ref={textareaRef}
                   value={inputText}
                   onChange={(e) => setInputText(e.target.value)}
                   onKeyDown={onKeyDown}
                   onPaste={(e) => void onPaste(e)}
-                  placeholder="How can I help you today?"
+                  placeholder="How can I help you today? Type @ for skills"
                   rows={2}
                   disabled={processing}
                   className="w-full resize-none bg-transparent border-0 text-sm text-white placeholder:text-subtle/60 focus:outline-none mb-3"

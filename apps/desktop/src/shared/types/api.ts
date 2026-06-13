@@ -5,7 +5,7 @@ import type { Question } from '@flexcrew/core/types/qa.js';
 import type { SessionMeta } from '@flexcrew/core/types/session.js';
 import type { ChatMessage, MessageAttachment, StagedAttachmentInput } from './chat.js';
 import type { ScheduleRun } from '@flexcrew/core/types/schedule.js';
-import type { DesktopAgentState } from './agent.js';
+import type { DesktopAgentState, SkillInfo } from './agent.js';
 import type { SlashCommandInfo } from './commands.js';
 import type { ScheduleInput, WorkspaceFile } from './workspace.js';
 import type { SideChatEvent, SideChatRequest } from './sideChat.js';
@@ -198,6 +198,10 @@ export interface AgentApi {
   cancelQA: (id: string) => void;
   getState: () => Promise<DesktopAgentState | null>;
   listCommands: () => Promise<SlashCommandInfo[]>;
+  listSkills: () => Promise<SkillInfo[]>;
+  skillDiagnosticCatalog(): Promise<import('@flexcrew/core/types/skillDiagnostics.js').SkillDiagnosticCatalog>;
+  inspectSkill(name: string): Promise<{ scope: string; report: import('@flexcrew/core/types/skillDiagnostics.js').SkillDiagnosticReport }>;
+  checkSkill(name: string): Promise<{ scope: string; report: import('@flexcrew/core/types/skillDiagnostics.js').SkillDiagnosticReport }>;
   setMode: (mode: import('@flexcrew/core/types/agent.js').AgentMode) => Promise<DesktopAgentState>;
   listDatasets: () => Promise<import('@flexcrew/core/types/datahub.js').Dataset[]>;
   listExtractionTemplates: () => Promise<
@@ -250,8 +254,10 @@ export interface AgentApi {
   removeCoworkFolder: (folderPath: string) => Promise<DesktopAgentState>;
   setCoworkPrimaryFolder: (folderPath: string) => Promise<DesktopAgentState>;
   listFolderFiles: (rootDir: string, relativePath?: string) => Promise<WorkspaceFile[]>;
-  readWorkspaceFile: (filePath: string) => Promise<{ content: string; fullPath: string }>;
+  readWorkspaceFile: (filePath: string, metadataOnly?: boolean) => Promise<{ content: string; fullPath: string }>;
+  artifactPreview: (filePath: string) => Promise<string>;
   openPathExternal: (fullPath: string) => Promise<string>;
+  showItemInFolder?: (fullPath: string) => Promise<void>;
   pickCodeFolder: () => Promise<DesktopAgentState | null>;
   pickDesignFolder: () => Promise<DesktopAgentState | null>;
   setCodeWorkspace: (folder: string) => Promise<DesktopAgentState>;

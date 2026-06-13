@@ -1,4 +1,4 @@
-import { PanelRight } from 'lucide-react';
+import { PanelRight, Split } from 'lucide-react';
 import { useContext } from 'react';
 import { SideChatLauncher, SideChatLauncherContext } from '../sideChat/SideChatLauncher.js';
 import { useTokenUsageVisibility } from '../../hooks/useTokenUsageVisibility.js';
@@ -19,6 +19,8 @@ interface ChatHeaderProps {
   onConnectFolders?: () => void;
   sidebarOpen?: boolean;
   onToggleSidebar?: () => void;
+  previewOpen?: boolean;
+  onTogglePreview?: () => void;
 }
 
 function formatTokens(n: number): string {
@@ -53,6 +55,8 @@ export function ChatHeader({
   onConnectFolders,
   sidebarOpen = true,
   onToggleSidebar,
+  previewOpen = false,
+  onTogglePreview,
 }: ChatHeaderProps) {
   const { used, total, remaining, percent } = contextUsage;
   const showTokenUsage = useTokenUsageVisibility();
@@ -113,6 +117,21 @@ export function ChatHeader({
             </span>
             <span className="text-2xs text-subtle-dim">({percent.toFixed(0)}%)</span>
           </div>}
+          {onTogglePreview && (
+            <button
+              type="button"
+              onClick={onTogglePreview}
+              aria-pressed={previewOpen}
+              title={previewOpen ? 'Hide Artifact Preview' : 'Show Artifact Preview'}
+              className={`p-1.5 rounded-lg transition cursor-pointer border-0 ${
+                previewOpen
+                  ? 'bg-brand/20 text-brand-lighter ring-1 ring-brand/30'
+                  : 'bg-transparent text-subtle hover:bg-white/[0.06] hover:text-white'
+              }`}
+            >
+              <Split className="h-4 w-4" />
+            </button>
+          )}
           {onToggleSidebar && (
             <button
               type="button"

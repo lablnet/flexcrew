@@ -1,12 +1,12 @@
 /**
- * VM-tier command execution via injected bridge or native backends.
+ * VM-tier general command execution through a protected workspace adapter.
  */
 import { getVmBridge } from '../services/bridge/vmBridge.js';
-import { runInNativeVm } from './nativeVmExecutor.js';
+
 import { CommandResult, CommandRunOptions } from '../types/execution.js';
 
 /**
- * Run a command in an isolated VM (desktop bridge first, then native fallback).
+ * Run a command only when the VM adapter enforces private workspace masks.
  *
  * @param command Shell command to execute
  * @param opts Working directory, timeout, and tier label
@@ -17,23 +17,12 @@ import { CommandResult, CommandRunOptions } from '../types/execution.js';
  */
 export async function runInVm(command: string, opts: CommandRunOptions): Promise<CommandResult> {
   const bridge = getVmBridge();
-  if (bridge) {
-    const available = await bridge.isAvailable();
-    if (available) {
-      const result = await bridge.runCommand(command, opts.cwd, opts.timeout);
-      return { ...result, tier: 'vm' };
-    }
+  if (bridge?.runProtectedCommand && await bridge.isAvailable()) {
+    return { ...await bridge.runProtectedCommand(command, opts.cwd, opts.timeout), tier: 'vm' };
   }
-
-  const native = runInNativeVm(command, opts);
-  if (native.tier !== 'vm-unavailable') {
-    return native;
-  }
-
   return {
-    exitCode: 1,
-    stdout: '',
-    stderr: '[VM UNAVAILABLE] Cowork shell requires VM or Docker. Start Docker or use Build mode.',
+    exitCode: 1, stdout: '',
+    stderr: '[VM UNAVAILABLE] General commands require a VM adapter with protected workspace mounts. Unverified VM fallbacks are disabled.',
     tier: 'vm-unavailable',
   };
 }

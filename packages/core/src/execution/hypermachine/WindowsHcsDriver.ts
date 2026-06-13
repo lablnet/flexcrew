@@ -1,4 +1,4 @@
-import { execSync, spawn, ChildProcess } from 'child_process';
+import { execFileSync } from 'child_process';
 import {
   NativeHypervisorDriver,
   VmConfig,
@@ -25,10 +25,20 @@ export class WindowsHcsDriver implements NativeHypervisorDriver {
   isSupported(): boolean {
     if (process.platform !== 'win32') return false;
     try {
-      const out = execSync('wsl.exe -l -q', { encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'] });
+      execFileSync('wsl.exe', ['-l', '-q'], { encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'] });
       return true;
     } catch {
       return false;
+    }
+  }
+
+  getReadiness() {
+    if (!this.isSupported()) return { ready: false, sharedDirectories: false, message: 'WSL2 is unavailable.' };
+    try {
+      execFileSync('wsl.exe', ['-d', this.distroName, '--', 'sh', '-c', 'true'], { timeout: 3000, stdio: 'ignore' });
+      return { ready: true, sharedDirectories: false, message: 'WSL command transport available; explicit skill workspace mounts are unsupported.' };
+    } catch {
+      return { ready: false, sharedDirectories: false, message: `Install the ${this.distroName} WSL2 distribution.` };
     }
   }
 
@@ -43,10 +53,7 @@ export class WindowsHcsDriver implements NativeHypervisorDriver {
       // If rootfs package exists and distro not imported, import distroless micro-rootfs
       if (config.rootfsPath) {
         try {
-          // nosemgrep: javascript.lang.security.detect-child-process.detect-child-process
-          execSync(`wsl.exe --import ${this.distroName} C:\\ProgramData\\FlexCrew\\vm "${config.rootfsPath}" --version 2`, {
-            stdio: 'ignore',
-          });
+          execFileSync('wsl.exe', ['--import', this.distroName, 'C:\\ProgramData\\FlexCrew\\vm', config.rootfsPath, '--version', '2'], { stdio: 'ignore' });
         } catch {
           // If already exists, continue
         }
@@ -62,7 +69,7 @@ export class WindowsHcsDriver implements NativeHypervisorDriver {
 
   async stop(): Promise<void> {
     try {
-      execSync(`wsl.exe --terminate ${this.distroName}`, { stdio: 'ignore' });
+      execFileSync('wsl.exe', ['--terminate', this.distroName], { stdio: 'ignore' });
     } catch {}
     this.state = 'stopped';
   }
@@ -74,13 +81,9 @@ export class WindowsHcsDriver implements NativeHypervisorDriver {
 
     const start = Date.now();
     try {
-      const cwd = options.cwd ? options.cwd.replace(/\\/g, '/') : '/';
-      const cmd = `wsl.exe -d ${this.distroName} --cd "${cwd}" -- sh -c "${options.cmd.replace(/"/g, '\\"')}"`;
-      
-      // nosemgrep: javascript.lang.security.detect-child-process.detect-child-process
-      const stdout = execSync(cmd, {
-        encoding: 'utf-8',
-        timeout: (options.timeoutSec ?? 60) * 1000,
+      const stdout = execFileSync('wsl.exe', ['-d', this.distroName, '--cd', options.cwd ?? '/', '--', 'sh', '-c', options.cmd], {
+        encoding: 'utf-8', timeout: (options.timeoutSec ?? 60) * 1000,
+        env: { ...process.env, ...(options.env ?? {}) },
       });
 
       return {

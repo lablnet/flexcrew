@@ -48,6 +48,7 @@ export class DesktopSettingsService {
   }
 
   storeIntegrationSecret(value: string): string { return this.credentials.put(value, false); }
+  getIntegrationSecret(id: string): string | undefined { return this.credentials.get(id); }
 
   resolve(id: ProviderId): { apiKey?: string; baseURL: string; workspaceId?: string } {
     const saved = this.read().providers.find(p => p.id === id);

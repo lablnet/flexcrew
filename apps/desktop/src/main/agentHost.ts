@@ -57,7 +57,8 @@ export async function reloadSettingsIntegrations(): Promise<void> {
   try {
     agentSession.boot.pluginHost.manager.setExtraDirs(desktopSettings.store.read().pluginDirs);
     await agentSession.boot.pluginHost.reload(agentSession.boot.agent);
-    await agentSession.boot.mcpHost.reload(agentSession.boot.agent);
+    agentSession.boot.mcpHost.startBackground();
+    agentSession.boot.mcpHost.applyAvailableTools(agentSession.boot.agent);
     pushState();
   } finally { settingsReloading = false; }
 }
@@ -192,6 +193,11 @@ export function listSkills(): SkillInfo[] {
   const root = agentSession.config?.projectRoot ?? getDesktopAppRoot();
   const registry = createSkillRegistry(root, agentSession.boot?.agent.pluginSkills);
   return skillInfoForRole(registry.listAll(), agentSession.boot?.agent.role ?? 'chat', agentSession.config ?? undefined);
+}
+
+/** Resolve recovery settings against the workspace being initialized, even before a boot is published. */
+export function getCurrentWorkspaceRoot(): string {
+  return agentSession.config?.projectRoot ?? getDesktopAppRoot();
 }
 
 export function getCurrentState(): DesktopAgentState | null {

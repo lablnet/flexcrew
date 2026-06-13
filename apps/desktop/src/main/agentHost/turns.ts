@@ -228,6 +228,7 @@ export function createDesktopTurns({ session, emit, pushState, hasWorkspaceFolde
       return false;
     }
 
+    session.boot.mcpHost.applyAvailableTools(side?.agent ?? session.boot.agent);
     processing = true;
     sideTurnActive = !!side;
     if (!side) {

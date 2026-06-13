@@ -13,7 +13,7 @@ import { CommandResult, CommandRunOptions } from '../types/execution.js';
  */
 export function isDockerAvailable(): boolean {
   try {
-    execSync('docker ps', { stdio: 'ignore' });
+    execSync('docker ps', { stdio: 'ignore', timeout: 1500 });
     return true;
   } catch {
     return false;

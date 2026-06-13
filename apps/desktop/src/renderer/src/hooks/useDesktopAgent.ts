@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { requestDesktopStartup, withStartupDeadline } from '../lib/startup.js';
 import type { SessionMeta } from '@flexcrew/core/types/session.js';
 import type { ApprovalChoice } from '@flexcrew/core/types/core.js';
 import type { CoworkProject } from '@flexcrew/core/types/cowork.js';
@@ -31,6 +32,7 @@ export function useDesktopAgent() {
   const [pendingQA, setPendingQA] = useState<PendingQA | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
+  const startupAttempt = useRef(0);
   const [commands, setCommands] = useState<SlashCommandInfo[]>([]);
   const [skills, setSkills] = useState<SkillInfo[]>([]);
   const [pickingWorkspace, setPickingWorkspace] = useState(false);
@@ -63,22 +65,25 @@ export function useDesktopAgent() {
   }, [state?.skills]);
 
   const init = useCallback(async (projectRoot?: string, initialMode?: 'build' | 'chat' | 'cowork' | 'design') => {
+    const attempt = ++startupAttempt.current;
+    setReady(false); setError(null);
     try {
-      let s = await window.agentApi.init(projectRoot);
+      let s = await requestDesktopStartup(projectRoot);
       if (initialMode && s.agentMode !== initialMode) {
-        s = await window.agentApi.setMode(initialMode);
+        s = await withStartupDeadline(window.agentApi.setMode(initialMode));
       }
+      if (startupAttempt.current !== attempt) return;
       setState(s);
       setLiveMessages([]);
       setError(null);
-      await refreshSessions();
-      await refreshCommands();
-      await refreshSkills();
+      setReady(true);
+      // Catalog refreshes are optional UI data; they must not hold the whole window on its splash screen.
+      void Promise.allSettled([refreshSessions(), refreshCommands(), refreshSkills()]);
     } catch (e: unknown) {
       const message = e instanceof Error ? e.message : String(e);
-      setError(message || 'Failed to start agent');
+      if (startupAttempt.current === attempt) setError(message || 'Failed to start agent');
     } finally {
-      setReady(true);
+      if (startupAttempt.current === attempt) setReady(true);
     }
   }, [refreshSessions, refreshCommands, refreshSkills]);
 
@@ -317,6 +322,7 @@ export function useDesktopAgent() {
     const unsubs = [
       window.agentApi.onState((next) => {
         setState(next);
+        setReady(true);
         if (!next.processing) setLiveMessages([]);
       }),
       window.agentApi.onTurnStart(() => {

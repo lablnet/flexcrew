@@ -15,6 +15,7 @@ import {
 export type { McpConnectionInfo } from '../../types/mcp.js';
 
 const CLIENT_INFO = { name: 'flexcrew', version: '0.1.0' };
+const CONNECT_TIMEOUT_MS = 10_000;
 
 export class McpConnection {
   readonly serverName: string;
@@ -23,6 +24,8 @@ export class McpConnection {
   private transport: StdioClientTransport | StreamableHTTPClientTransport | SSEClientTransport | null = null;
   private tools: Tool[] = [];
   private connected = false;
+  private connecting?: Promise<void>;
+  private connectionController?: AbortController;
   lastError?: string;
 
   constructor(serverName: string, config: MCPServerConfig) {
@@ -40,15 +43,42 @@ export class McpConnection {
 
   async connect(): Promise<void> {
     if (this.connected) return;
+    if (this.connecting) return this.connecting;
+    const request = this.connectOnce();
+    this.connecting = request;
+    try { await request; }
+    finally { if (this.connecting === request) this.connecting = undefined; }
+  }
 
+  private async connectOnce(): Promise<void> {
+    let transport: ReturnType<McpConnection['createTransport']>;
+    try { transport = this.createTransport(); }
+    catch (error) {
+      this.lastError = error instanceof Error ? error.message : String(error);
+      throw new Error(`Failed to configure MCP server "${this.serverName}": ${this.lastError}`);
+    }
+    const controller = new AbortController();
+    this.connectionController = controller;
     const client = new Client(CLIENT_INFO);
-    const transport = this.createTransport();
     this.transport = transport;
     this.client = client;
-
+    const timer = setTimeout(() => controller.abort(new Error('MCP startup timed out after 10 seconds. Check the server command or connection and retry in Settings.')), CONNECT_TIMEOUT_MS);
+    let onAbort!: () => void;
+    const aborted = new Promise<never>((_resolve, reject) => {
+      onAbort = () => reject(controller.signal.reason);
+      controller.signal.addEventListener('abort', onAbort, { once: true });
+    });
     try {
-      await client.connect(transport);
-      const result = await client.listTools();
+      const result = await Promise.race([
+        (async () => {
+          const options = { signal: controller.signal, timeout: CONNECT_TIMEOUT_MS };
+          await client.connect(transport, options);
+          controller.signal.throwIfAborted();
+          return client.listTools(undefined, options);
+        })(),
+        aborted,
+      ]);
+      if (controller.signal.aborted || this.client !== client) throw new Error('MCP connection was closed.');
       this.tools = result.tools || [];
       this.connected = true;
       this.lastError = undefined;
@@ -56,6 +86,10 @@ export class McpConnection {
       this.lastError = err?.message || String(err);
       await this.disconnect();
       throw new Error(`Failed to connect MCP server "${this.serverName}": ${this.lastError}`);
+    } finally {
+      clearTimeout(timer);
+      controller.signal.removeEventListener('abort', onAbort);
+      if (this.connectionController === controller) this.connectionController = undefined;
     }
   }
 
@@ -76,26 +110,22 @@ export class McpConnection {
   }
 
   async disconnect(): Promise<void> {
+    this.connectionController?.abort(new Error('MCP connection was closed.'));
+    this.connectionController = undefined;
     this.connected = false;
     this.tools = [];
-
-    if (this.client) {
-      try {
-        await this.client.close();
-      } catch {
-        // ignore close errors
-      }
-      this.client = null;
-    }
-
-    if (this.transport) {
-      try {
-        await this.transport.close();
-      } catch {
-        // ignore close errors
-      }
-      this.transport = null;
-    }
+    const client = this.client;
+    const transport = this.transport;
+    this.client = null;
+    this.transport = null;
+    // SDK stdio cleanup may wait for child termination. Never let it hold desktop startup indefinitely.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    try {
+      await Promise.race([
+        Promise.allSettled([client?.close(), transport?.close()]),
+        new Promise<void>(resolve => { timer = setTimeout(resolve, 4500); }),
+      ]);
+    } finally { clearTimeout(timer); }
   }
 
   getInfo(): McpConnectionInfo {

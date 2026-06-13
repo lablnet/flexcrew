@@ -149,8 +149,9 @@ export function createDesktopSession(deps: SessionDependencies) {
     dataHubBrowser.hide();
     stopSchedules();
     if (state.boot) {
-      await state.boot.mcpHost.shutdown();
+      const previous = state.boot;
       state.boot = null;
+      await previous.mcpHost.shutdown();
     }
   }
 
@@ -232,7 +233,7 @@ export function createDesktopSession(deps: SessionDependencies) {
     state.store = getStorageProvider(sessionStoreRoot()).sessions;
 
     ensureDesktopGlobalDataMigrated();
-    state.boot = await bootstrapAgent(state.config);
+    state.boot = await bootstrapAgent(state.config, { backgroundMcp: true });
     startSchedules();
     setIdle();
     pushState();

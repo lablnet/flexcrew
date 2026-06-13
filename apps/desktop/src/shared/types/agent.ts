@@ -5,6 +5,7 @@ import type { CoworkProject } from '@flexcrew/core/types/cowork.js';
 import type { ScheduledTask, ScheduleRun } from '@flexcrew/core/types/schedule.js';
 import type { TaskTodo } from '@flexcrew/core/types/taskTodo.js';
 import type { DesignDocument } from '@flexcrew/core/types/design.js';
+import type { DiagramDocument } from '@flexcrew/core/types/diagram.js';
 import type { ChatMessage, DeliverableFile } from './chat.js';
 import type { ContextFile, WorkspaceFile } from './workspace.js';
 
@@ -29,6 +30,8 @@ export interface DesktopAgentState {
   codeWorkspaceFolder: string | null;
   /** Persisted Design workspace folder (global desktop preference). */
   designWorkspaceFolder: string | null;
+  /** Persisted Diagram workspace folder (global desktop preference). */
+  diagramWorkspaceFolder: string | null;
   deliverables: DeliverableFile[];
   schedules: ScheduledTask[];
   permissionMode: PermissionMode;
@@ -38,6 +41,8 @@ export interface DesktopAgentState {
   todos: TaskTodo[];
   /** Live design canvas for the active design session. */
   designDocument?: DesignDocument | null;
+  /** Live diagram workbook for the active diagram session. */
+  diagramDocument?: DiagramDocument | null;
   /** When viewing a past schedule run in Cowork chat. */
   viewingScheduleRun?: {
     runId: string;

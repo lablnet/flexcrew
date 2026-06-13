@@ -25,15 +25,18 @@ const PLACEHOLDER = {
   code: 'Ask to code, debug, test, or refactor…  Type / for commands',
   cowork: 'Write a message...',
   design: 'Describe your design or attach a reference image…',
+  diagram: 'Describe a flowchart, sequence, ER, or architecture diagram…',
+  datahub: 'Describe what data to extract…',
 };
 
 interface InputBarProps {
   agentMode?: AgentMode;
-  activeTab: 'chat' | 'cowork' | 'code' | 'design' | 'datahub';
+  activeTab: 'chat' | 'cowork' | 'code' | 'design' | 'diagram' | 'datahub';
   sessionName: string;
   codeWorkspaceFolder?: string;
   coworkWorkspaceFolder?: string;
   designWorkspaceFolder?: string;
+  diagramWorkspaceFolder?: string;
   coworkConnectedDirs?: string[];
   processing: boolean;
   commands: SlashCommandInfo[];
@@ -61,12 +64,13 @@ export function InputBar({
   onPickWorkspace,
   pickingWorkspace = false,
   designWorkspaceFolder,
+  diagramWorkspaceFolder,
 }: InputBarProps) {
   void agentMode;
   const sideBusy = useSideChatBusy();
 
   const workspaceTab = useMemo((): WorkspaceTab | null => {
-    if (activeTab === 'code' || activeTab === 'cowork' || activeTab === 'design') return activeTab;
+    if (activeTab === 'code' || activeTab === 'cowork' || activeTab === 'design' || activeTab === 'diagram') return activeTab;
     return null;
   }, [activeTab]);
 
@@ -235,6 +239,34 @@ export function InputBar({
                   <Folder className="h-3.5 w-3.5 shrink-0" />
                   <span className="truncate">
                     {pickingWorkspace ? 'Opening…' : workspaceFolderLabel(designWorkspaceFolder)}
+                  </span>
+                </button>
+              </>
+            ) : activeTab === 'diagram' ? (
+              <>
+                <AddAttachmentMenu
+                  open={showAddMenu}
+                  onOpenChange={setShowAddMenu}
+                  onAddFiles={() => void pickFiles()}
+                  onSetWorkspace={pickWorkspaceFolder}
+                  showSetWorkspace
+                  setWorkspaceLabel="Attach codebase folder"
+                />
+                <button
+                  type="button"
+                  onClick={pickWorkspaceFolder}
+                  disabled={pickingWorkspace}
+                  className={cn(
+                    'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-micro font-semibold cursor-pointer transition max-w-[160px] disabled:opacity-50',
+                    diagramWorkspaceFolder
+                      ? 'bg-white/[0.03] hover:bg-white/[0.08] border-white/[0.04] text-subtle hover:text-white'
+                      : 'bg-indigo-500/10 border-indigo-400/25 text-indigo-300 hover:bg-indigo-500/20',
+                  )}
+                  title={diagramWorkspaceFolder ?? 'Optional: attach workspace folder to diagram codebase'}
+                >
+                  <Folder className="h-3.5 w-3.5 shrink-0" />
+                  <span className="truncate">
+                    {pickingWorkspace ? 'Opening…' : workspaceFolderLabel(diagramWorkspaceFolder, 0, 'Attach repo')}
                   </span>
                 </button>
               </>

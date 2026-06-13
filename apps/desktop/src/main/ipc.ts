@@ -28,7 +28,15 @@ import {
 import { parentFromEvent } from './dialogUtils.js';
 import type { StagedAttachmentInput } from '@flexcrew/core/types/attachment.js';
 import type { DesignExportFormat } from '@flexcrew/core/types/design.js';
+import type { DiagramCanvasPatch, DiagramExportFormat } from '@flexcrew/core/types/diagram.js';
 import { exportDesignToFile, getDesignDocument, patchDesignDocument } from './designHandlers.js';
+import {
+  copyDiagramPngToClipboard,
+  exportDiagramToFile,
+  getDiagramDocument,
+  patchDiagramDocument,
+  restoreDiagramRevision,
+} from './diagramHandlers.js';
 
 export function registerIpcHandlers(): void {
   const handle = (channel: string, handler: (event: IpcMainInvokeEvent, ...args: any[]) => any) => {
@@ -85,6 +93,38 @@ export function registerIpcHandlers(): void {
     const state = getCurrentState();
     if (!state) return null;
     return patchDesignDocument(state.sessionName, patch);
+  });
+
+  // Diagram Studio operations
+  handle('diagram:get-document', () => {
+    const state = getCurrentState();
+    if (!state) return null;
+    return getDiagramDocument(state.sessionName);
+  });
+
+  handle('diagram:patch-document', (_e, patch: DiagramCanvasPatch) => {
+    const state = getCurrentState();
+    const targetSession = patch.targetSessionName?.trim() || state?.sessionName;
+    if (!targetSession) return null;
+    return patchDiagramDocument(targetSession, patch);
+  });
+
+  handle('diagram:restore-revision', (_e, pageId: string | undefined, revisionId: string) => {
+    const state = getCurrentState();
+    if (!state) return null;
+    return restoreDiagramRevision(state.sessionName, pageId, revisionId);
+  });
+
+  handle('diagram:export', async (_e, format: DiagramExportFormat, options?: { pageId?: string; svgMarkup?: string; background?: string; scale?: number }) => {
+    const state = getCurrentState();
+    if (!state) return null;
+    return exportDiagramToFile(state.sessionName, format, options);
+  });
+
+  handle('diagram:copy-png', async (_e, options?: { pageId?: string; background?: string; scale?: number }) => {
+    const state = getCurrentState();
+    if (!state) return false;
+    return copyDiagramPngToClipboard(state.sessionName, options);
   });
 
   // DataHub dataset/comparison exports

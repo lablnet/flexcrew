@@ -10,6 +10,10 @@ export function isDesignSessionName(name: string): boolean {
   return name.startsWith('design-');
 }
 
+export function isDiagramSessionName(name: string): boolean {
+  return name.startsWith('diagram-');
+}
+
 /** Identify DataHub chats without matching code, cowork, or design session namespaces. */
 export function isDatahubSessionName(name: string): boolean {
   return name.startsWith('datahub-');
@@ -21,6 +25,7 @@ export function isCodeSessionName(name: string): boolean {
     isCoworkSessionName(name) ||
     isChatSessionName(name) ||
     isDesignSessionName(name) ||
+    isDiagramSessionName(name) ||
     /** Identify DataHub chats without matching code, cowork, or design session namespaces. */
     isDatahubSessionName(name) || isFinanceSessionName(name)
   )
@@ -33,6 +38,7 @@ export function sessionModeForName(name: string): AgentMode {
   if (isCoworkSessionName(name)) return 'cowork';
   if (isChatSessionName(name)) return 'chat';
   if (isDesignSessionName(name)) return 'design';
+  if (isDiagramSessionName(name)) return 'diagram';
   if (isDatahubSessionName(name)) return 'datahub';
   if (isFinanceSessionName(name)) return 'finance';
   return 'build';
@@ -40,7 +46,7 @@ export function sessionModeForName(name: string): AgentMode {
 
 export function isFinanceSessionName(name: string): boolean { return name.startsWith('finance-'); }
 
-export type SessionTab = 'chat' | 'cowork' | 'code' | 'design' | 'datahub' | 'finance';
+export type SessionTab = 'chat' | 'cowork' | 'code' | 'design' | 'diagram' | 'datahub' | 'finance';
 
 /** Filter recents by their persisted session namespace rather than the current UI mode. */
 export function filterSessionsForTab(tab: SessionTab, sessions: SessionMeta[]): SessionMeta[] {
@@ -48,6 +54,7 @@ export function filterSessionsForTab(tab: SessionTab, sessions: SessionMeta[]): 
     if (tab === 'chat') return isChatSessionName(s.name);
     if (tab === 'cowork') return isCoworkSessionName(s.name);
     if (tab === 'design') return isDesignSessionName(s.name);
+    if (tab === 'diagram') return isDiagramSessionName(s.name);
     if (tab === 'finance') return isFinanceSessionName(s.name);
     if (tab === 'datahub') return isDatahubSessionName(s.name);
     return isCodeSessionName(s.name);
@@ -60,6 +67,7 @@ export function defaultSessionName(mode: AgentMode): string {
   if (mode === 'chat') return `chat-${ts}`;
   if (mode === 'cowork') return `cowork-${ts}`;
   if (mode === 'design') return `design-${ts}`;
+  if (mode === 'diagram') return `diagram-${ts}`;
   if (mode === 'datahub') return `datahub-${ts}`;
   if (mode === 'finance') return `finance-${ts}`;
   return `code-${ts}`;
@@ -71,6 +79,7 @@ export function freshSessionName(mode: AgentMode): string {
   if (mode === 'chat') return `chat-${ts}`;
   if (mode === 'cowork') return `cowork-${ts}`;
   if (mode === 'design') return `design-${ts}`;
+  if (mode === 'diagram') return `diagram-${ts}`;
   if (mode === 'datahub') return `datahub-${ts}`;
   if (mode === 'finance') return `finance-${ts}`;
   return `code-${ts}`;

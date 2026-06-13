@@ -16,7 +16,7 @@ interface UseAppNavigationOptions {
   newSession: (mode?: AgentMode) => Promise<unknown>;
   sendMessage: (
     text: string,
-    tab?: 'chat' | 'cowork' | 'code' | 'design' | 'datahub',
+    tab?: 'chat' | 'cowork' | 'code' | 'design' | 'diagram' | 'datahub',
     attachments?: MessageAttachment[],
   ) => Promise<unknown>;
   setMode: (mode: AgentMode) => Promise<unknown>;
@@ -42,6 +42,7 @@ export function useAppNavigation({
   );
 
   const isDesignPage = mainView === 'design';
+  const isDiagramPage = mainView === 'diagram';
   const isDatahubPage = mainView === 'datahub' && agentMode === 'datahub';
   const dedicatedPage = isDedicatedPage(mainView);
 
@@ -53,6 +54,10 @@ export function useAppNavigation({
     if (agentMode === 'finance') { setMainView('finance'); return; }
     if (agentMode === 'design') {
       if (current !== 'design') setMainView('design');
+      return;
+    }
+    if (agentMode === 'diagram') {
+      if (current !== 'diagram') setMainView('diagram');
       return;
     }
     if (agentMode === 'datahub') {
@@ -81,6 +86,11 @@ export function useAppNavigation({
     void setMode('design');
   }, [setMode]);
 
+  const openDiagram = useCallback(() => {
+    setMainView('diagram');
+    void setMode('diagram');
+  }, [setMode]);
+
   const openDatahub = useCallback(() => {
     setMainView('datahub');
     void setMode('datahub');
@@ -102,6 +112,8 @@ export function useAppNavigation({
         setMainView('finance');
       } else if (mode === 'design') {
         setMainView('design');
+      } else if (mode === 'diagram') {
+        setMainView('diagram');
       } else if (mode === 'datahub') {
         setMainView('datahub');
       } else {
@@ -118,6 +130,10 @@ export function useAppNavigation({
     if (mainView === 'finance') { void newSession('finance'); return; }
     if (mainView === 'design') {
       void newSession('design');
+      return;
+    }
+    if (mainView === 'diagram') {
+      void newSession('diagram');
       return;
     }
     if (mainView === 'datahub') {
@@ -142,6 +158,10 @@ export function useAppNavigation({
         void sendMessage(text, 'design', attachments);
         return;
       }
+      if (mainView === 'diagram') {
+        void sendMessage(text, 'diagram', attachments);
+        return;
+      }
       if (mainView === 'datahub') {
         void sendMessage(text, 'datahub', attachments);
         return;
@@ -161,6 +181,7 @@ export function useAppNavigation({
     agentTab,
     activeTab,
     isDesignPage,
+    isDiagramPage,
     isDatahubPage,
     dedicatedPage,
     sessionSidebarOpen,
@@ -168,6 +189,7 @@ export function useAppNavigation({
     expandSessionSidebar,
     changeTab,
     openDesign,
+    openDiagram,
     openDatahub,
     openFinance,
     navigateToPage,

@@ -228,7 +228,7 @@ export interface AgentApi {
     options?: { pageId?: string; svgMarkup?: string; pngDataUrl?: string; background?: string; scale?: number }
   ) => Promise<string | null>;
   copyDiagramPng: (
-    options?: { pageId?: string; svgMarkup?: string; background?: string; scale?: number }
+    options?: { pageId?: string; svgMarkup?: string; pngDataUrl?: string; background?: string; scale?: number }
   ) => Promise<boolean>;
   onDiagramUpdated: (
     cb: (data: {

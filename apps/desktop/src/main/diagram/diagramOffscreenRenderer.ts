@@ -114,27 +114,23 @@ export async function renderMermaidOffscreen(req: OffscreenDiagramRenderRequest)
 
       if (req.format === 'png') {
         const plan = computeRasterExportPlan(standalone.bounds, scale, 4096);
-        const hasForeignObject = /<foreignObject\b/i.test(standalone.svg);
+        const dataUrl = (await win.webContents.executeJavaScript(
+          buildCanvasRasterScript({
+            svgMarkup: standalone.svg,
+            width: plan.canvasWidth,
+            height: plan.canvasHeight,
+            background: standalone.background,
+          }),
+        )) as string | null;
 
-        if (!hasForeignObject) {
-          const dataUrl = (await win.webContents.executeJavaScript(
-            buildCanvasRasterScript({
-              svgMarkup: standalone.svg,
-              width: plan.canvasWidth,
-              height: plan.canvasHeight,
-              background: standalone.background,
-            }),
-          )) as string | null;
-
-          if (dataUrl && dataUrl.startsWith('data:image/png;base64,')) {
-            const buf = Buffer.from(dataUrl.slice('data:image/png;base64,'.length), 'base64');
-            if (!nativeImage.createFromBuffer(buf).isEmpty()) {
-              return buf;
-            }
+        if (dataUrl && dataUrl.startsWith('data:image/png;base64,')) {
+          const buf = Buffer.from(dataUrl.slice('data:image/png;base64,'.length), 'base64');
+          if (!nativeImage.createFromBuffer(buf).isEmpty()) {
+            return buf;
           }
         }
 
-        // Fallback path (e.g. foreignObject diagrams): fit whole SVG inside actual OS viewport before capturePage.
+        // Fallback path if Canvas 2D encoding is unavailable: fit whole SVG inside OS viewport before capturePage.
         await win.webContents.executeJavaScript(buildMountSvgScript(standalone.svg));
         win.setContentSize(standalone.bounds.width, standalone.bounds.height);
         const actualViewport = (await win.webContents.executeJavaScript(

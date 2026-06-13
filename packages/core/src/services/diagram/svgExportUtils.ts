@@ -20,12 +20,15 @@ export interface MermaidInitConfig {
   startOnLoad: boolean;
   securityLevel: 'strict';
   suppressErrorRendering: boolean;
+  htmlLabels: boolean;
   theme: DiagramTheme;
   look: DiagramLook;
   themeVariables?: Record<string, string>;
   flowchart: { useMaxWidth: boolean; htmlLabels: boolean; curve: 'basis' };
   sequence: { useMaxWidth: boolean };
   er: { useMaxWidth: boolean };
+  class: { useMaxWidth: boolean; htmlLabels: boolean };
+  state: { useMaxWidth: boolean };
 }
 
 /** Build shared Mermaid initialization config for both Studio preview and offscreen export. */
@@ -38,12 +41,15 @@ export function buildMermaidInitConfig(
     startOnLoad: false,
     securityLevel: 'strict',
     suppressErrorRendering: true,
+    htmlLabels,
     theme,
     look,
     ...(theme === 'dark' ? { themeVariables: { ...DARK_MERMAID_THEME_VARIABLES } } : {}),
     flowchart: { useMaxWidth: false, htmlLabels, curve: 'basis' },
     sequence: { useMaxWidth: false },
     er: { useMaxWidth: false },
+    class: { useMaxWidth: false, htmlLabels },
+    state: { useMaxWidth: false },
   };
 }
 

@@ -1,7 +1,12 @@
 import { clipboard, dialog, nativeImage } from 'electron';
 import * as fs from 'fs';
 import * as path from 'path';
-import { DiagramStore, exportDiagramPage, setDiagramRenderBridge } from '@flexcrew/core';
+import {
+  DiagramStore,
+  exportDiagramPage,
+  prepareStandaloneSvg,
+  setDiagramRenderBridge,
+} from '@flexcrew/core';
 import type {
   DiagramCanvasPatch,
   DiagramDocument,
@@ -45,26 +50,63 @@ export function restoreDiagramRevision(
   return next;
 }
 
+function decodePngDataUrl(dataUrl?: string): Buffer | null {
+  const prefix = 'data:image/png;base64,';
+  if (!dataUrl || !dataUrl.startsWith(prefix)) return null;
+  try {
+    const buf = Buffer.from(dataUrl.slice(prefix.length), 'base64');
+    return buf.length > 0 && !nativeImage.createFromBuffer(buf).isEmpty() ? buf : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function exportDiagramToFile(
   sessionName: string,
   format: DiagramExportFormat,
-  options?: { pageId?: string; svgMarkup?: string; background?: string; scale?: number },
+  options?: { pageId?: string; svgMarkup?: string; pngDataUrl?: string; background?: string; scale?: number },
 ): Promise<string | null> {
   const doc = DiagramStore.loadForSession(desktopSessionStoreRoot(), sessionName);
   const page = DiagramStore.getPage(doc, options?.pageId);
 
-  const buffer =
-    format === 'mmd'
-      ? await exportDiagramPage(page, 'mmd')
-      : await renderMermaidOffscreen({
-          source: page.source,
-          format,
+  let buffer: Buffer;
+  if (format === 'mmd') {
+    buffer = await exportDiagramPage(page, 'mmd');
+  } else if (format === 'png') {
+    const decoded = decodePngDataUrl(options?.pngDataUrl);
+    buffer =
+      decoded ??
+      (await renderMermaidOffscreen({
+        source: page.source,
+        format: 'png',
+        theme: page.theme,
+        look: page.look,
+        background: options?.background,
+        scale: options?.scale,
+        svgMarkup: options?.svgMarkup,
+      }));
+  } else if (format === 'svg' && options?.svgMarkup) {
+    const normalized = options.svgMarkup.includes('data-diagram-bg="true"')
+      ? options.svgMarkup
+      : prepareStandaloneSvg(options.svgMarkup, {
           theme: page.theme,
-          look: page.look,
-          background: options?.background,
-          scale: options?.scale,
-          svgMarkup: options?.svgMarkup,
-        });
+          background: options.background,
+          format: 'svg',
+          padding: 28,
+        }).svg;
+    const xmlPrefix = normalized.startsWith('<?xml') ? '' : '<?xml version="1.0" encoding="UTF-8"?>\n';
+    buffer = Buffer.from(`${xmlPrefix}${normalized}`, 'utf-8');
+  } else {
+    buffer = await renderMermaidOffscreen({
+      source: page.source,
+      format,
+      theme: page.theme,
+      look: page.look,
+      background: options?.background,
+      scale: options?.scale,
+      svgMarkup: options?.svgMarkup,
+    });
+  }
 
   const safeBase =
     `${doc.name}-${page.name}`
@@ -90,19 +132,21 @@ export async function exportDiagramToFile(
 
 export async function copyDiagramPngToClipboard(
   sessionName: string,
-  options?: { pageId?: string; svgMarkup?: string; background?: string; scale?: number },
+  options?: { pageId?: string; svgMarkup?: string; pngDataUrl?: string; background?: string; scale?: number },
 ): Promise<boolean> {
   const doc = DiagramStore.loadForSession(desktopSessionStoreRoot(), sessionName);
   const page = DiagramStore.getPage(doc, options?.pageId);
-  const buffer = await renderMermaidOffscreen({
-    source: page.source,
-    format: 'png',
-    theme: page.theme,
-    look: page.look,
-    background: options?.background,
-    scale: options?.scale ?? 2,
-    svgMarkup: options?.svgMarkup,
-  });
+  const buffer =
+    decodePngDataUrl(options?.pngDataUrl) ??
+    (await renderMermaidOffscreen({
+      source: page.source,
+      format: 'png',
+      theme: page.theme,
+      look: page.look,
+      background: options?.background,
+      scale: options?.scale ?? 2,
+      svgMarkup: options?.svgMarkup,
+    }));
   const image = nativeImage.createFromBuffer(buffer);
   if (image.isEmpty()) return false;
   clipboard.writeImage(image);

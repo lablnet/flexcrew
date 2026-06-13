@@ -115,13 +115,13 @@ export function registerIpcHandlers(): void {
     return restoreDiagramRevision(state.sessionName, pageId, revisionId);
   });
 
-  handle('diagram:export', async (_e, format: DiagramExportFormat, options?: { pageId?: string; svgMarkup?: string; background?: string; scale?: number }) => {
+  handle('diagram:export', async (_e, format: DiagramExportFormat, options?: { pageId?: string; svgMarkup?: string; pngDataUrl?: string; background?: string; scale?: number }) => {
     const state = getCurrentState();
     if (!state) return null;
     return exportDiagramToFile(state.sessionName, format, options);
   });
 
-  handle('diagram:copy-png', async (_e, options?: { pageId?: string; svgMarkup?: string; background?: string; scale?: number }) => {
+  handle('diagram:copy-png', async (_e, options?: { pageId?: string; svgMarkup?: string; pngDataUrl?: string; background?: string; scale?: number }) => {
     const state = getCurrentState();
     if (!state) return false;
     return copyDiagramPngToClipboard(state.sessionName, options);

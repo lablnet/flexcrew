@@ -37,7 +37,7 @@ interface DiagramPageProps {
   onInterrupt: () => void;
   onExport: (
     format: DiagramExportFormat,
-    options?: { pageId?: string; svgMarkup?: string; background?: string; scale?: number },
+    options?: { pageId?: string; svgMarkup?: string; pngDataUrl?: string; background?: string; scale?: number },
   ) => Promise<string | null>;
   onPatchDiagram: (patch: DiagramCanvasPatch) => void | Promise<unknown>;
   onRestoreRevision: (pageId: string | undefined, revisionId: string) => void | Promise<unknown>;

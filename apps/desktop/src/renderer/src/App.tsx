@@ -102,7 +102,7 @@ export function App() {
   const exportDiagram = useCallback(
     async (
       format: DiagramExportFormat,
-      options?: { pageId?: string; svgMarkup?: string; background?: string; scale?: number },
+      options?: { pageId?: string; svgMarkup?: string; pngDataUrl?: string; background?: string; scale?: number },
     ): Promise<string | null> => {
       return window.agentApi.exportDiagram(format, options);
     },

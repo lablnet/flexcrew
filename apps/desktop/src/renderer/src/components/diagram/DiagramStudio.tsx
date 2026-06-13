@@ -25,7 +25,7 @@ interface DiagramStudioProps {
   onRestoreRevision: (pageId: string | undefined, revisionId: string) => void | Promise<unknown>;
   onExport: (
     format: DiagramExportFormat,
-    options?: { pageId?: string; svgMarkup?: string; background?: string; scale?: number },
+    options?: { pageId?: string; svgMarkup?: string; pngDataUrl?: string; background?: string; scale?: number },
   ) => Promise<string | null>;
   onSendPrompt?: (text: string) => void;
 }

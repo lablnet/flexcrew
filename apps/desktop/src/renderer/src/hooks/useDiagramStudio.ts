@@ -13,6 +13,8 @@ import type {
   DiagramTheme,
 } from '@flexcrew/core/types/diagram.js';
 import {
+  exportDiagramPngInRenderer,
+  exportStandaloneSvg,
   extractClickedNodeInfo,
   flipMermaidDirection,
   parseMermaidError,
@@ -40,7 +42,7 @@ interface UseDiagramStudioOptions {
   onRestoreRevision: (pageId: string | undefined, revisionId: string) => void | Promise<unknown>;
   onExport: (
     format: DiagramExportFormat,
-    options?: { pageId?: string; svgMarkup?: string; background?: string; scale?: number },
+    options?: { pageId?: string; svgMarkup?: string; pngDataUrl?: string; background?: string; scale?: number },
   ) => Promise<string | null>;
   onSendPrompt?: (text: string) => void;
 }
@@ -424,22 +426,34 @@ export function useDiagramStudio({
     if (!activePage || !draftSource.trim()) return;
     flushPendingPatch();
     try {
-      const ok = await window.agentApi.copyDiagramPng({
-        pageId: activePage.id,
-        svgMarkup: !renderError ? (renderedSvg || lastValidSvg) : undefined,
-        scale: 2,
-      });
-      if (ok) {
-        setCopiedKind('png');
-        setTimeout(() => setCopiedKind((c) => (c === 'png' ? null : c)), 1800);
+      const { dataUrl, blob, svg } = await exportDiagramPngInRenderer(
+        draftSource,
+        activePage.theme,
+        activePage.look,
+        2,
+      );
+      try {
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+      } catch {
+        const ok = await window.agentApi.copyDiagramPng({
+          pageId: activePage.id,
+          pngDataUrl: dataUrl,
+          svgMarkup: svg,
+          scale: 2,
+        });
+        if (!ok) {
+          throw new Error('Failed to copy PNG to clipboard.');
+        }
       }
+      setCopiedKind('png');
+      setTimeout(() => setCopiedKind((c) => (c === 'png' ? null : c)), 1800);
     } catch (err) {
       setExportNotice({
         format: 'PNG',
         error: err instanceof Error ? err.message : 'Failed to copy PNG to clipboard',
       });
     }
-  }, [flushPendingPatch, activePage, draftSource, renderError, renderedSvg, lastValidSvg]);
+  }, [flushPendingPatch, activePage, draftSource]);
 
   const exportAs = useCallback(
     async (format: DiagramExportFormat) => {
@@ -448,11 +462,42 @@ export function useDiagramStudio({
       flushPendingPatch();
       setExportingFormat(format);
       try {
-        const savedPath = await onExport(format, {
+        let exportOptions: {
+          pageId?: string;
+          svgMarkup?: string;
+          pngDataUrl?: string;
+          background?: string;
+          scale?: number;
+        } = {
           pageId: activePage.id,
-          svgMarkup: format !== 'mmd' && !renderError ? (renderedSvg || lastValidSvg) : undefined,
           scale: 2,
-        });
+        };
+
+        if (format === 'svg' && !renderError) {
+          const standalone = await exportStandaloneSvg(
+            draftSource,
+            activePage.theme,
+            activePage.look,
+          );
+          exportOptions = { ...exportOptions, svgMarkup: standalone.svg };
+        } else if (format === 'png' && !renderError) {
+          const png = await exportDiagramPngInRenderer(
+            draftSource,
+            activePage.theme,
+            activePage.look,
+            2,
+          );
+          exportOptions = { ...exportOptions, pngDataUrl: png.dataUrl, svgMarkup: png.svg };
+        } else if (format === 'pdf' && !renderError) {
+          const standalone = await exportStandaloneSvg(
+            draftSource,
+            activePage.theme,
+            activePage.look,
+          );
+          exportOptions = { ...exportOptions, svgMarkup: standalone.svg };
+        }
+
+        const savedPath = await onExport(format, exportOptions);
         if (!savedPath) return;
         const fileName = savedPath.split(/[/\\]/).pop() || savedPath;
         setExportNotice({
@@ -469,7 +514,7 @@ export function useDiagramStudio({
         setExportingFormat(null);
       }
     },
-    [flushPendingPatch, activePage, exportingFormat, onExport, renderError, renderedSvg, lastValidSvg],
+    [flushPendingPatch, activePage, draftSource, exportingFormat, onExport, renderError],
   );
 
   const openExportedFile = useCallback(() => {

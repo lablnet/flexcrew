@@ -141,6 +141,14 @@ MCP references require the desktop credential resolver; the CLI fails clearly on
 references rather than treating an opaque ID as a credential. Reload executes explicitly
 configured local server commands. No marketplace or automatic plugin installation is added.
 
+Desktop startup does not wait for MCP discovery. Connections initialize in the background
+with at most five handshakes in progress. Settings refreshes their queued, connecting,
+connected, failed, or disconnected status once per second while open. Each handshake and
+tool discovery share a ten-second deadline. Available tools are activated at the next turn
+boundary, keeping an active conversation's tool graph stable. Reloading integrations or
+switching workspaces cancels the old queue and discards late results. CLI bootstrap keeps
+waiting for discovery so its first prompt includes the available MCP tools.
+
 ## Validation
 
 - `pnpm --filter @flexcrew/desktop typecheck`

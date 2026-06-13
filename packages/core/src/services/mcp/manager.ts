@@ -8,6 +8,15 @@ export class McpManager {
   private connections: McpConnection[] = [];
   private tools: StructuredTool[] = [];
   private loadErrors: string[] = [];
+  private generation = 0;
+  private revision = 0;
+  private statuses = new Map<string, 'queued' | 'connecting' | 'connected' | 'failed'>();
+
+  get toolRevision(): number { return this.revision; }
+
+  getConnectionStatus(name: string) {
+    return this.statuses.get(name) ?? 'disconnected';
+  }
 
   constructor(projectRoot: string) {
     this.projectRoot = projectRoot;
@@ -30,8 +39,15 @@ export class McpManager {
   }
 
   async loadAll(): Promise<void> {
-    await this.disconnectAll();
+    const generation = ++this.generation;
+    const previous = this.connections;
+    this.connections = [];
+    this.tools = [];
     this.loadErrors = [];
+    this.statuses.clear();
+    this.revision++;
+    await Promise.all(previous.map(connection => connection.disconnect()));
+    if (generation !== this.generation) return;
 
     const servers = listMcpServers(this.projectRoot);
     const entries = Object.entries(servers);
@@ -40,22 +56,33 @@ export class McpManager {
       return;
     }
 
-    const connections: McpConnection[] = [];
-    const tools: StructuredTool[] = [];
-
-    for (const [name, config] of entries) {
-      const connection = new McpConnection(name, config);
-      connections.push(connection);
-      try {
-        await connection.connect();
-        tools.push(...createMcpLangChainTools(connection, connection.getTools()));
-      } catch (err: any) {
-        this.loadErrors.push(err?.message || String(err));
+    const connections = entries.map(([name, config]) => new McpConnection(name, config));
+    this.connections = connections; // Shutdown must also be able to cancel pending handshakes.
+    for (const connection of connections) this.statuses.set(connection.serverName, 'queued');
+    const results = connections.map(() => ({ tools: [] as StructuredTool[], error: '' }));
+    let next = 0;
+    const worker = async () => {
+      while (generation === this.generation && next < connections.length) {
+        const index = next++;
+        const connection = connections[index];
+        this.statuses.set(connection.serverName, 'connecting');
+        try {
+          await connection.connect();
+          if (generation !== this.generation) return;
+          results[index].tools = createMcpLangChainTools(connection, connection.getTools());
+          this.statuses.set(connection.serverName, 'connected');
+        } catch (err: unknown) {
+          if (generation !== this.generation) return;
+          results[index].error = err instanceof Error ? err.message : String(err);
+          this.statuses.set(connection.serverName, 'failed');
+        }
+        // Publish complete snapshots in configuration order as each server finishes.
+        this.tools = results.flatMap(result => result.tools);
+        this.loadErrors = results.flatMap(result => result.error ? [result.error] : []);
+        this.revision++;
       }
-    }
-
-    this.connections = connections;
-    this.tools = tools;
+    };
+    await Promise.all(Array.from({ length: Math.min(5, connections.length) }, worker));
   }
 
   async reload(): Promise<void> {
@@ -77,9 +104,11 @@ export class McpManager {
           `MCP server "${serverName}" is not configured. Configured: ${Object.keys(servers).join(', ') || '(none)'}`
         );
       }
-      connection = new McpConnection(serverName, config);
+      if (!connection) {
+        connection = new McpConnection(serverName, config);
+        this.connections.push(connection);
+      }
       await connection.connect();
-      this.connections.push(connection);
     }
 
     return connection.callTool(toolName, args);
@@ -90,8 +119,12 @@ export class McpManager {
   }
 
   async disconnectAll(): Promise<void> {
-    await Promise.all(this.connections.map((c) => c.disconnect()));
+    this.generation++;
+    this.revision++;
+    this.statuses.clear();
+    const previous = this.connections;
     this.connections = [];
     this.tools = [];
+    await Promise.all(previous.map(connection => connection.disconnect()));
   }
 }

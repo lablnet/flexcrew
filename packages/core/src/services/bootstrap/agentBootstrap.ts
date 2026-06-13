@@ -7,12 +7,13 @@ import { BootstrappedAgent } from '../../types/bootstrap.js';
 
 export type { BootstrappedAgent } from '../../types/bootstrap.js';
 
-export async function bootstrapAgent(config: AgentConfig): Promise<BootstrappedAgent> {
+export async function bootstrapAgent(config: AgentConfig, options: { backgroundMcp?: boolean } = {}): Promise<BootstrappedAgent> {
   const pluginHost = new PluginHost(config.projectRoot, config.pluginDirs || []);
   const mcpHost = new McpHost(config.projectRoot);
   const agent = createAgent(config);
   await pluginHost.initialLoad(agent);
-  await mcpHost.initialLoad(agent);
+  if (options.backgroundMcp) mcpHost.startBackground();
+  else await mcpHost.initialLoad(agent);
   return { agent, pluginHost, mcpHost };
 }
 

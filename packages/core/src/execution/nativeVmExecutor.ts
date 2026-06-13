@@ -28,7 +28,7 @@ export function detectNativeVmBackend(): NativeVmBackend {
 
   if (process.platform === 'darwin') {
     try {
-      execSync('which lima', { stdio: 'ignore' });
+      execSync('which lima', { stdio: 'ignore', timeout: 1500 });
       return 'lima';
     } catch {
       // fall through
@@ -36,7 +36,7 @@ export function detectNativeVmBackend(): NativeVmBackend {
   }
   if (process.platform === 'win32') {
     try {
-      const out = execSync('wsl -l -q', { encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'] });
+      const out = execSync('wsl -l -q', { encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 1500 });
       if (out.trim()) return 'wsl2';
     } catch {
       // fall through

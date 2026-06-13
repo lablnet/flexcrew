@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useToolOutput } from '../../hooks/useToolOutput.js';
 import { cn } from '@lablnet/ui';
 import { ChevronDown, Loader2, Wrench } from 'lucide-react';
 import { MarkdownContent } from './MarkdownContent.js';
@@ -13,34 +13,8 @@ interface ToolOutputBlockProps {
   compact?: boolean;
 }
 
-function outputLineCount(content: string): number {
-  if (!content) return 0;
-  return content.split(/\r?\n/).length;
-}
-
-function usesMarkdown(content: string): boolean {
-  return /```/.test(content);
-}
-
 export function ToolOutputBlock({ label, content, pending, attachments, compact = false }: ToolOutputBlockProps) {
-  const isError =
-    /^\[ERROR\]/i.test(content) ||
-    /Exit:\s*[1-9]/i.test(content) ||
-    /\[FAIL\]/i.test(content) ||
-    /command not found/i.test(content) ||
-    /No such file or directory/i.test(content) ||
-    /\[DENIED BY USER\]/i.test(content);
-  const isSuccess = !pending && content.trim().length > 0 && !isError;
-  const [userToggled, setUserToggled] = useState(false);
-  const [expanded, setExpanded] = useState(isError);
-
-  useEffect(() => {
-    if (!userToggled && isError) {
-      setExpanded(true);
-    }
-  }, [isError, userToggled]);
-  const hasContent = content.trim().length > 0;
-  const lines = outputLineCount(content);
+  const { isError, isSuccess, hasContent, expanded, lines, markdown, toggle } = useToolOutput(content, pending);
 
   return (
     <div className={cn('flex gap-3 rounded-xl', compact ? 'px-1' : 'bg-white/[0.02] px-3 py-3')}>
@@ -60,10 +34,7 @@ export function ToolOutputBlock({ label, content, pending, attachments, compact 
           <button
             type="button"
             className="tool-output-header tool-output-header-expandable cursor-pointer select-none"
-            onClick={() => {
-              setUserToggled(true);
-              setExpanded((v) => !v);
-            }}
+            onClick={toggle}
             aria-expanded={expanded}
             title={label}
           >
@@ -107,7 +78,7 @@ export function ToolOutputBlock({ label, content, pending, attachments, compact 
           {expanded && (
             <div className="tool-output-body">
               {hasContent ? (
-                usesMarkdown(content) ? (
+                markdown ? (
                   <MarkdownContent content={content} className="text-xs" />
                 ) : (
                   <pre className={cn("tool-output-pre", isError && "text-red-300 bg-red-950/20 border-red-900/40")}>

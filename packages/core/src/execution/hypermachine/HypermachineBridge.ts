@@ -1,3 +1,4 @@
+import { protectedGuestCommand } from '../protectedGuestCommand.js';
 import { VmBridge } from '../../types/bridge.js';
 import { getHypermachine, HypermachineManager } from '../hypermachine/HypermachineManager.js';
 import * as fs from 'node:fs';
@@ -67,6 +68,18 @@ export function createNativeHypermachineBridge(customManager?: HypermachineManag
         { tag: 'flexcrew-skill', hostPath: skill, guestPath: `/mnt/flexcrew/skills/${path.basename(skill)}`, readOnly: true },
         ...helperShares,
       ] }, () => action({ workspaceRoot: '/mnt/flexcrew/workspace', skillRoot: `/mnt/flexcrew/skills/${path.basename(skill)}` }), { releaseAfter: true });
+    },
+
+    async runProtectedCommand(command, cwd, timeoutSec) {
+      if (!hypermachine.getReadiness().sharedDirectories) throw new Error('Protected workspace mounts are unavailable.');
+      const workspace = fs.realpathSync(cwd);
+      if (workspace === path.parse(workspace).root) throw new Error('Sharing the host filesystem root is not permitted.');
+      return hypermachine.withConfiguration({ sharedDirectories: [
+        { tag: 'flexcrew-workspace', hostPath: workspace, guestPath: workspace, readOnly: false },
+      ] }, async () => {
+        const result = await hypermachine.run({ cmd: protectedGuestCommand(command, workspace), cwd: workspace, timeoutSec });
+        return { exitCode: result.exitCode, stdout: result.stdout, stderr: result.stderr };
+      }, { releaseAfter: true });
     },
 
     async runCommand(command: string, cwd: string, timeoutSec: number): Promise<{ exitCode: number; stdout: string; stderr: string }> {

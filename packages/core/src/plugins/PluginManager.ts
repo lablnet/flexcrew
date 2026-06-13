@@ -88,13 +88,13 @@ export class PluginManager {
   /** Plugin skill metadata for the on-demand skill catalog. */
   getSkills(): SkillMeta[] {
     return this.plugins.flatMap(p =>
-      p.skills.map(s => ({ name: s.name, path: s.path, description: s.description }))
+      p.skills.map(s => ({ ...s }))
     );
   }
 
   getSkillPrompt(): string {
     const allSkills = this.plugins.flatMap(p =>
-      p.skills.map(s => ({ name: s.name, path: s.path, description: s.description }))
+      p.skills.map(s => ({ ...s }))
     );
     return loadSkillPromptFromList(allSkills, '## Plugin skills (follow when relevant)');
   }

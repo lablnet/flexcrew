@@ -1,3 +1,4 @@
+import { isProtectedSkillPath } from '@flexcrew/core/services/skills/SkillProtection.js';
 import { desktopSettings } from '../settings/settingsService.js';
 import type { AgentMode } from '@flexcrew/core/types/agent.js';
 import {
@@ -490,6 +491,7 @@ export function createDesktopWorkspaces({
 
   /** Read a workspace file safely for viewing in the editor. */
   async function readWorkspaceFile(filePath: string, metadataOnly = false): Promise<{ content: string; fullPath: string }> {
+    if (typeof filePath !== 'string' || !filePath || filePath.length > 4096) throw new Error('Enter a valid workspace file path.');
     const roots = [agentSession.config?.projectRoot, ...(agentSession.config?.connectedDirs ?? []),
       getCodeWorkspaceFolder(), getCoworkWorkspaceFolder(), ...getCoworkConnectedDirs(), getDesignWorkspaceFolder()]
       .filter((root): root is string => !!root && fs.existsSync(root)).map(root => fs.realpathSync(root));
@@ -500,6 +502,7 @@ export function createDesktopWorkspaces({
         return relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
       }));
     if (!resolved) throw new Error(`File is missing or outside the connected workspace: ${filePath}`);
+    if (isProtectedSkillPath(resolved)) throw new Error('Protected skill files cannot be opened through the general file viewer.');
     const stat = await fs.promises.stat(resolved);
     if (stat.isDirectory()) {
       throw new Error(`Cannot open directory as file: ${filePath}`);

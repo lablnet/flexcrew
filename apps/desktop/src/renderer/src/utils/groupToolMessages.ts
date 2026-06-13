@@ -11,9 +11,11 @@ export function groupToolMessages(
   options?: { processing?: boolean },
 ): DisplayChatItem[] {
   const result: DisplayChatItem[] = [];
+  const consumed = new Set<number>();
   const processing = options?.processing ?? false;
 
   for (let i = 0; i < messages.length; i++) {
+    if (consumed.has(i)) continue;
     const msg = messages[i];
 
     if (msg.role === 'activity') {
@@ -22,9 +24,10 @@ export function groupToolMessages(
       let outputIdx = -1;
 
       for (let j = i + 1; j < Math.min(messages.length, i + 4); j++) {
+        if (consumed.has(j)) continue;
         const candidate = messages[j];
         if (candidate.role === 'tool' || candidate.kind === 'output' || candidate.kind === 'diff') {
-          if (!candidate.meta || candidate.meta === msg.content || j === i + 1) {
+          if (!candidate.meta || candidate.meta === msg.content) {
             outputMsg = candidate;
             outputIdx = j;
             break;
@@ -42,7 +45,7 @@ export function groupToolMessages(
           timestamp: outputMsg.timestamp,
           attachments: outputMsg.attachments,
         });
-        if (outputIdx === i + 1) i++;
+        consumed.add(outputIdx);
         continue;
       }
 

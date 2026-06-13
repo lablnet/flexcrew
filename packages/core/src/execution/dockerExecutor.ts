@@ -1,7 +1,10 @@
+import * as path from 'node:path';
+import * as fs from 'node:fs';
+import { getProtectedSkillRoots, isProtectedSkillPath } from '../services/skills/SkillProtection.js';
 /**
  * Execute shell commands inside ephemeral Docker containers (network-isolated).
  */
-import { execSync } from 'child_process';
+import { execFileSync, execSync } from 'child_process';
 import { CommandResult, CommandRunOptions } from '../types/execution.js';
 
 /**
@@ -31,20 +34,20 @@ export function isDockerAvailable(): boolean {
  * @returns Command result with exit code and captured output
  */
 export function runInDocker(command: string, opts: CommandRunOptions): CommandResult {
-  const containerName = `flexcrew_sandbox_${Date.now()}`;
-  const workspacePathInContainer = '/app';
-  const escapedCommand = command.replace(/"/g, '\\"');
-
-  const dockerCmd =
-    `docker run --rm --name ${containerName} ` +
-    `-v "${opts.cwd}":"${workspacePathInContainer}" ` +
-    `-w "${workspacePathInContainer}" ` +
-    `--network none ` +
-    `node:20-alpine sh -c "${escapedCommand}"`;
+  if (isProtectedSkillPath(opts.cwd)) return { exitCode: 1, stdout: '', stderr: 'Protected skill directories cannot be command workspaces.', tier: 'blocked' };
+  const workspace = fs.realpathSync(opts.cwd);
+  const masks = getProtectedSkillRoots().filter(root => fs.existsSync(root)).flatMap(root => {
+    const relative = path.relative(workspace, root);
+    return !relative || relative === '..' || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)
+      ? [] : ['--tmpfs', `/app/${relative.split(path.sep).join('/')}:ro,noexec,nosuid,nodev,size=64k`];
+  });
+  const args = ['run', '--rm', '--cap-drop=ALL', '--security-opt=no-new-privileges',
+    '--mount', `type=bind,src=${workspace},dst=/app`, '-w', '/app', '--network', 'none',
+    ...masks, 'node:20-alpine', 'sh', '-c', command];
 
   try {
     // nosemgrep: javascript.lang.security.detect-child-process.detect-child-process
-    const output = execSync(dockerCmd, {
+    const output = execFileSync('docker', args, {
       timeout: opts.timeout * 1000,
       encoding: 'utf-8',
     });

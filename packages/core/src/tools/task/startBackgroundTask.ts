@@ -1,3 +1,4 @@
+import { protectedCommand, type CommandLaunch } from '../../execution/protectedCommand.js';
 import { z } from 'zod';
 import { spawn } from 'child_process';
 import * as fs from 'fs';
@@ -19,6 +20,9 @@ export class StartBackgroundTaskTool extends CoreTool<typeof startBackgroundTask
 
   async _call({ command }: z.infer<typeof startBackgroundTaskSchema>): Promise<string> {
     const ws = this.workspace;
+    let launch: CommandLaunch;
+    try { launch = protectedCommand(command, { cwd: ws.root }); }
+    catch (error) { return `[ERROR] ${error instanceof Error ? error.message : String(error)}`; }
     const taskId = `task_${Date.now()}`;
     const logDir = getTasksDir(ws.root);
     if (!fs.existsSync(logDir)) {
@@ -29,14 +33,14 @@ export class StartBackgroundTaskTool extends CoreTool<typeof startBackgroundTask
     const logStream = fs.openSync(logFile, 'w');
 
     try {
-      // nosemgrep: javascript.lang.security.audit.spawn-shell-true.spawn-shell-true, javascript.lang.security.detect-child-process.detect-child-process
-      const child = spawn(command, [], {
+      const child = spawn(launch.executable, launch.args, {
         cwd: ws.root,
-        shell: true,
+        shell: false,
         detached: true,
         stdio: ['ignore', logStream, logStream]
       });
 
+      await new Promise<void>((resolve, reject) => { child.once('spawn', resolve); child.once('error', reject); });
       child.unref();
 
       const task: BackgroundTask = {
@@ -60,6 +64,7 @@ export class StartBackgroundTaskTool extends CoreTool<typeof startBackgroundTask
 
       return `[OK] Started background task: ${taskId} (PID: ${child.pid}). Logs are stored in ~/.flexcrew/projects/.../tasks/${taskId}.log`;
     } catch (e: any) {
+      fs.closeSync(logStream);
       return `[ERROR] Failed to start background task: ${e.message || e}`;
     }
   }

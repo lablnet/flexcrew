@@ -13,6 +13,7 @@ export function shouldAutoApprove(
   config: AgentConfig,
   session: ApprovalSessionState
 ): boolean {
+  if (type === 'skill_network') return false;
   if (config.isSubagent) {
     return true;
   }
@@ -66,7 +67,7 @@ export function applyApprovalChoice(
   projectRoot?: string
 ): [boolean, string, boolean] {
   const approved = choice !== 'deny';
-  const always = choice === 'always';
+  const always = choice === 'always' && type !== 'skill_network';
 
   if (approved && always) {
     if (type === 'shell') {

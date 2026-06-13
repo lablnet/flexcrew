@@ -306,6 +306,7 @@ const agentApi = {
     filePath: string, metadataOnly?: boolean
   ): Promise<{ content: string; fullPath: string }> =>
     ipcRenderer.invoke('agent:read-workspace-file', filePath, metadataOnly),
+  artifactPreview: (filePath: string): Promise<string> => ipcRenderer.invoke('agent:artifact-preview', filePath),
   openPathExternal: (
     fullPath: string
   ): Promise<string> =>

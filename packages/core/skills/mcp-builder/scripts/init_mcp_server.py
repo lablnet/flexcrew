@@ -9,7 +9,7 @@ import argparse
 def main():
     parser = argparse.ArgumentParser(description="Scaffold MCP server.")
     parser.add_argument("name", help="Server name")
-    parser.add_argument("--out_dir", default=".", help="Target directory")
+    parser.add_argument("--out_dir", default=os.environ.get("FLEXCREW_OUTPUT_DIR", "."), help="Target directory")
     args = parser.parse_args()
 
     target = os.path.join(args.out_dir, f"mcp-{args.name}")

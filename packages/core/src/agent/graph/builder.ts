@@ -139,7 +139,11 @@ export function wrapAgentTool(agent: AgentRuntime, originalTool: ReturnType<type
         const state = await agent.graph.getState(graphConfig(agent));
         if (state?.values?.messages) {
           const sanitized = sanitizeMessageHistory(state.values.messages);
-          agent.sessionStore.save(agent.sessionName, sanitized);
+          if (agent.storageProvider?.sessions) {
+            await agent.storageProvider.sessions.save(agent.sessionName, sanitized);
+          } else {
+            agent.sessionStore.save(agent.sessionName, sanitized);
+          }
         }
       } catch {
         // ignore checkpoint read failures

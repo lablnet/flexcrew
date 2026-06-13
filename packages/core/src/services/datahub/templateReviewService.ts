@@ -1,9 +1,13 @@
-import { getDatasetStore } from './datasetStore.js';
+import { getStorageProvider } from '../storage/factory.js';
 import { templateRevision } from './templateHistory.js';
+
+function getDataHubStore() {
+  return getStorageProvider().datahub.getRawStore!();
+}
 
 /** Load the active definition together with its immutable versions and verified repair proposals. */
 export function getTemplateHistory(templateId: string) {
-  const store = getDatasetStore();
+  const store = getDataHubStore();
   const current = store.getTemplate(templateId);
   if (!current) throw new Error('Template not found.');
   return {
@@ -15,7 +19,7 @@ export function getTemplateHistory(templateId: string) {
 
 /** Apply exactly the reviewed definition, atomically rejecting stale or already-resolved proposals. */
 export function resolveTemplateReview(reviewId: string, decision: 'approve' | 'reject') {
-  const store = getDatasetStore();
+  const store = getDataHubStore();
   return store.transaction(() => {
     const review = store.templateHistory.getReview(reviewId);
     if (!review || review.status !== 'pending')

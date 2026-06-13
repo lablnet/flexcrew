@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { getMcpServerScope, listMcpServers, upsertMcpServer, removeMcpServer } from '@flexcrew/core/services/mcp/store.js';
 import { getMcpTransport, type MCPServerConfig } from '@flexcrew/core/types/mcp.js';
 import { credentialPrefix } from '@flexcrew/core/services/mcp/credentials.js';
+import { ConnectorService, getConnectorPreset, testConnectorConnection } from '@flexcrew/core';
 import { desktopSettings } from './settingsService.js';
 import { validateEndpoint } from './providerDiscovery.js';
 import type { IntegrationSnapshot, McpSettingsInput } from '../../shared/types/settings.js';
@@ -28,7 +29,8 @@ export class IntegrationSettingsService {
       plugins: [...roots].map(root => ({ ...(this.plugins.get(root) ?? { name: path.basename(root), root, tools: 0, skills: 0 }), enabled: !settings.disabledPlugins.includes(root) })),
       servers: Object.entries(servers).map(([name, config]) => {
         const connection = runtime?.mcpHost.manager.getConnection(name);
-        return { name, scope: getMcpServerScope(root, name)!, transport: getMcpTransport(config),
+        const preset = ConnectorService.detectPreset(name, config);
+        return { name, presetId: preset?.id, scope: getMcpServerScope(root, name)!, transport: getMcpTransport(config),
           ...('url' in config ? { url: config.url } : { command: config.command, args: config.args, cwd: config.cwd }),
           secretNames: Object.keys('url' in config ? config.headers ?? {} : config.env ?? {}),
           connected: !!connection?.isConnected, tools: connection?.getTools().length ?? 0, failed: !!connection?.lastError,
@@ -57,12 +59,55 @@ export class IntegrationSettingsService {
         return [key, `${credentialPrefix}${desktopSettings.storeIntegrationSecret(value)}`];
       }));
     }
+    const preset = input.presetId ? getConnectorPreset(input.presetId) : undefined;
     let config: MCPServerConfig;
     if (input.transport === 'stdio') {
-      if (!input.command?.trim() || input.command.length > 2048 || input.args && (!Array.isArray(input.args) || input.args.some(a => typeof a !== 'string'))) throw new Error('Enter an executable and an array of arguments.');
-      config = { transport: 'stdio', command: input.command.trim(), args: input.args ?? [], cwd: input.cwd?.trim() || undefined, env: secrets };
-    } else config = { transport: input.transport, url: validateEndpoint('compatible', input.url ?? ''), headers: secrets };
+      const command = (input.command || preset?.command)?.trim();
+      if (!command || command.length > 2048 || (input.args && (!Array.isArray(input.args) || input.args.some(a => typeof a !== 'string')))) throw new Error('Enter an executable and an array of arguments.');
+      const args = input.args ?? preset?.defaultArgs ?? [];
+      config = { transport: 'stdio', command, args, cwd: input.cwd?.trim() || undefined, env: secrets };
+    } else {
+      const rawUrl = (input.url || preset?.defaultUrl)?.trim() ?? '';
+      config = { transport: input.transport, url: validateEndpoint('compatible', rawUrl), headers: secrets };
+    }
     upsertMcpServer(this.root(), input.name, config, input.scope);
+  }
+
+  async testServer(input: McpSettingsInput): Promise<import('@flexcrew/core').ConnectorTestResult> {
+    const previous = listMcpServers(this.root())[input.name];
+    const resolvedSecrets: Record<string, string> = {};
+    if (previous) {
+      const prevSecrets = 'url' in previous ? previous.headers ?? {} : previous.env ?? {};
+      for (const [k, v] of Object.entries(prevSecrets)) {
+        if (typeof v === 'string' && v.startsWith(credentialPrefix)) {
+          const secretVal = desktopSettings.getIntegrationSecret(v.slice(credentialPrefix.length));
+          if (secretVal) resolvedSecrets[k] = secretVal;
+        } else if (typeof v === 'string') {
+          resolvedSecrets[k] = v;
+        }
+      }
+    }
+    if (input.secrets) {
+      for (const [k, v] of Object.entries(input.secrets)) {
+        if (typeof v === 'string' && v.trim()) {
+          resolvedSecrets[k] = v;
+        }
+      }
+    }
+    const preset = input.presetId ? getConnectorPreset(input.presetId) : undefined;
+    const transport = input.transport || preset?.transport || 'stdio';
+    let config: MCPServerConfig;
+    if (transport === 'stdio') {
+      const command = (input.command || preset?.command)?.trim();
+      if (!command) throw new Error('Executable command is required.');
+      const args = input.args ?? preset?.defaultArgs ?? [];
+      config = { transport: 'stdio', command, args, cwd: input.cwd?.trim() || undefined, env: resolvedSecrets };
+    } else {
+      const rawUrl = (input.url || preset?.defaultUrl)?.trim();
+      if (!rawUrl) throw new Error('Server URL is required.');
+      config = { transport: transport === 'sse' ? 'sse' : 'http', url: rawUrl, headers: resolvedSecrets };
+    }
+    return testConnectorConnection(input.name, config, 10000);
   }
 
   removeServer(name: string, scope: 'global' | 'local', revision: string): void {

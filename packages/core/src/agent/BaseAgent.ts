@@ -38,6 +38,8 @@ import {
   getRecentToolActivity,
 } from './invoke.js';
 import { extractTextContent } from '../utils/messageContent.js';
+import { getStorageProvider } from '../services/storage/factory.js';
+import type { SessionStorageProvider, StorageProvider } from '../services/storage/types.js';
 
 /**
  * Core agent engine — shared lifecycle, LangGraph, tools, and persistence.
@@ -53,7 +55,8 @@ export class BaseAgent implements AgentRuntime {
   modelName: string;
   context: ContextManager;
   graph: AgentGraph;
-  sessionStore: SessionStore;
+  sessionStore: SessionStorageProvider | SessionStore;
+  storageProvider: StorageProvider;
   editSnapshots: EditSnapshotStore;
   checkpointer: FileCheckpointSaver;
   hookManager: HookManager;
@@ -109,9 +112,14 @@ export class BaseAgent implements AgentRuntime {
     this.llm = createChatModel(this.config);
     this.modelName = getModelDisplayName(this.llm);
     this.context = new ContextManager(this.config.contextWindow, this.config.model);
-    this.sessionStore = branch?.parent.sessionStore ?? new SessionStore(this.config.sessionStoreRoot ?? this.config.projectRoot);
+    this.storageProvider = this.config.storageProvider ?? branch?.parent.storageProvider ?? getStorageProvider(this.config.sessionStoreRoot ?? this.config.projectRoot);
+    this.sessionStore = branch?.parent.sessionStore ?? (this.storageProvider.sessions as any);
     this.editSnapshots = branch?.parent.editSnapshots ?? new EditSnapshotStore(this.config.projectRoot);
-    this.checkpointer = new FileCheckpointSaver(this.config.projectRoot, this.config.persistHistory);
+    const checkpointSaver = (this.storageProvider?.checkpoints as any)?.getCheckpointer?.(this.config.projectRoot);
+    if (checkpointSaver && this.config.persistHistory !== undefined) {
+      checkpointSaver.preparePersistence(this.config.persistHistory);
+    }
+    this.checkpointer = checkpointSaver ?? new FileCheckpointSaver(this.config.projectRoot, this.config.persistHistory);
     this.budget = new BudgetTracker();
     this.sessionName = resolveSessionName(this.config);
     this.hookManager = branch?.parent.hookManager ?? new HookManager(this.config.projectRoot);
@@ -390,7 +398,7 @@ export class BaseAgent implements AgentRuntime {
    * @since 0.1.0
    * @author Muhammad Umer Farooq<umer@lablnet.com>
    */
-  loadSession(name: string): boolean {
+  loadSession(name: string): boolean | Promise<boolean> {
     return loadSession(this, name);
   }
 

@@ -37,7 +37,7 @@
 - [x] Cowork agent — delegate to Code (`delegate_to_coding`)
 - [x] Cowork — scheduled tasks (create, run, history)
 - [x] Cowork — projects page (CRUD)
-- [x] Cowork — Ask/Act permission UI in input bar (UI only, not wired yet)
+- [x] Cowork — Ask/Act permission UI in input bar (wired to `permissionMode`)
 
 ### Design
 
@@ -88,22 +88,22 @@
 
 ### Storage providers
 
-- [ ] Storage provider interface — sessions, messages, schedules, projects, checkpoints, datasets
-- [ ] Storage provider factory — select backend by deployment (desktop local vs hosted web)
-- [ ] SQLite provider — desktop/local (extract current stores from core)
-- [ ] Postgres provider — hosted web, multi-tenant
-- [ ] Move session, schedule, cowork, datahub stores out of core behind provider
+- [x] Storage provider interface — sessions, messages, schedules, projects, checkpoints, datasets
+- [x] Storage provider factory — select backend by deployment (desktop local vs hosted web)
+- [x] SQLite provider — desktop/local (extract current stores from core)
+- [x] Postgres provider — hosted web, multi-tenant
+- [x] Move session, schedule, cowork, datahub stores out of core behind provider
 
 ### Connectors
 
-- [ ] Connector interface — auth, capabilities, expose tools to agents
-- [ ] Connector registry + per-user / per-workspace connection store
-- [ ] Connector tool factory — generate agent tools from active connectors (first-party, parallel to MCP)
-- [ ] GitHub connector — repo read/write
-- [ ] GitLab connector — repo read/write
-- [ ] Google connector — Gmail, Calendar, Meet
-- [ ] Zoom connector — meetings
-- [ ] Cowork connectors — Drive, Notion, Slack, Dropbox (docs & files via API)
+- [x] Connector interface — auth, capabilities, expose tools to agents (unified with MCP standard)
+- [x] Connector registry + per-user / per-workspace connection store & catalog presets
+- [x] Connector tool factory — generate agent tools from active connectors via McpToolFactory
+- [x] GitHub connector — repo read/write & pull request triage (@modelcontextprotocol/server-github)
+- [x] GitLab connector — repo read/write, pipelines & merge requests (@modelcontextprotocol/server-gitlab)
+- [x] Google connector — Gmail, Calendar, Meet & Drive (Google Workspace / Drive MCP presets)
+- [x] Zoom connector — meetings, transcripts & AI summaries
+- [x] Cowork connectors — Drive, Notion, Slack, Dropbox (docs & files via MCP presets)
 
 ### Data runner
 
@@ -181,7 +181,7 @@
 - [x] Zero-setup bundled hypervisor VM (hypermachine)
 - [ ] LLM-powered `/compact` summarization
 - [ ] Desktop model picker (today hardcoded label)
-- [ ] Wire Cowork Ask/Act UI to `permissionMode`
+- [x] Wire Cowork & Code Ask/Act UI to `permissionMode`
 - [ ] Update docs for four desktop tabs (Chat, Cowork, Code, Design)
 - [ ] Design export — true binary `.fig` / `.xd` (today JSON/SVG interchange)
 - [ ] Supervisor auto-delegate — better desktop surfacing

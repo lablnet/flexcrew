@@ -3,7 +3,8 @@ import { applyFieldTransforms } from './transforms/transforms.js';
 import type { QualityReport } from '../../types/datahubQuality.js';
 import { runFailureStatus } from './operationErrors.js';
 import { randomUUID } from 'node:crypto';
-import { getDatasetStore } from './datasetStore.js';
+import { getStorageProvider } from '../storage/factory.js';
+import type { DatasetStore } from './datasetStore.js';
 import { StepWrightRunner } from './stepwrightRunner.js';
 import { inferDatasetSchema } from './schema.js';
 import { assertExtractionRows } from './templateValidation.js';
@@ -20,9 +21,9 @@ import type { DataHubRunResult } from '../../types/datahub.js';
 export async function runSavedTemplate(
   templateId: string,
   datasetId?: string,
-  options: { onStarted?(datasetId: string, runId: string): void } = {}
+  options: { onStarted?(datasetId: string, runId: string): void; store?: DatasetStore } = {}
 ): Promise<DataHubRunResult> {
-  const store = getDatasetStore();
+  const store = options.store ?? getStorageProvider().datahub.getRawStore!();
   const template = store.getTemplate(templateId);
   if (!template) throw new Error(`StepWright template not found: ${templateId}`);
   const existing = datasetId

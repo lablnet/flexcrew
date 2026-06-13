@@ -2,14 +2,14 @@ import { useSlashCommandMenu } from '../../hooks/useSlashCommandMenu.js';
 import { useSkillMentionMenu } from '../../hooks/useSkillMentionMenu.js';
 import { PermissionModeMenu } from './PermissionModeMenu.js';
 import { workspaceFolderLabel } from './workspaceFolderLabel.js';
-import { useState,useRef,useEffect,useMemo } from 'react';
+import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { ModelPicker } from '../settings/ModelPicker.js';
 import {
 Send,
 Square,Folder
 } from 'lucide-react';
 import { cn } from '@lablnet/ui';
-import type { AgentMode } from '@flexcrew/core/types/agent.js';
+import type { AgentMode, PermissionMode } from '@flexcrew/core/types/agent.js';
 import type { MessageAttachment, SkillInfo, SlashCommandInfo } from '../../../../shared/types.js';
 import { SlashCommandMenu } from './SlashCommandMenu.js';
 import { SkillMentionMenu } from './SkillMentionMenu.js';
@@ -39,6 +39,8 @@ interface InputBarProps {
   processing: boolean;
   commands: SlashCommandInfo[];
   skills?: SkillInfo[];
+  permissionMode?: PermissionMode;
+  onSetPermissionMode?: (mode: PermissionMode) => void;
   onSend: (text: string, attachments?: MessageAttachment[]) => void;
   onInterrupt: () => void;
   onPickWorkspace?: (tab: WorkspaceTab) => void;
@@ -55,6 +57,8 @@ export function InputBar({
   processing, 
   commands, 
   skills = [],
+  permissionMode,
+  onSetPermissionMode,
   onSend, 
   onInterrupt,
   onPickWorkspace,
@@ -76,7 +80,10 @@ export function InputBar({
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [showAskMenu, setShowAskMenu] = useState(false);
-  const [askMode, setAskMode] = useState<'ask' | 'act'>('ask');
+  const askMode = permissionMode ?? 'ask';
+  const handleSetAskMode = useCallback((mode: PermissionMode) => {
+    onSetPermissionMode?.(mode);
+  }, [onSetPermissionMode]);
 
   const attachmentAdapter = useDesktopAttachments(sessionName, {
     allowDirectory: activeTab === 'code',
@@ -215,7 +222,7 @@ export function InputBar({
                   </span>
                 </button>
 
-                <PermissionModeMenu askMode={askMode} setAskMode={setAskMode} showAskMenu={showAskMenu} setShowAskMenu={setShowAskMenu} />
+                <PermissionModeMenu askMode={askMode} setAskMode={handleSetAskMode} showAskMenu={showAskMenu} setShowAskMenu={setShowAskMenu} />
               </>
             ) : activeTab === 'code' ? (
               <>
@@ -240,6 +247,8 @@ export function InputBar({
                     {pickingWorkspace ? 'Opening…' : workspaceFolderLabel(codeWorkspaceFolder)}
                   </span>
                 </button>
+
+                <PermissionModeMenu askMode={askMode} setAskMode={handleSetAskMode} showAskMenu={showAskMenu} setShowAskMenu={setShowAskMenu} />
               </>
             ) : activeTab === 'design' ? (
               <>

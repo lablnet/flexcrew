@@ -11,7 +11,7 @@ if (!process.versions.electron) {
   const home = mkdtempSync(join(tmpdir(), 'settings-renderer-'));
   const entry = join(home, 'entry.cjs');
   writeFileSync(entry, `const {app}=require('electron');app.setPath('userData',${JSON.stringify(join(home, 'electron'))});app.whenReady().then(()=>import(${JSON.stringify(import.meta.url)})).catch(e=>{console.error(e);app.exit(1)});`);
-  const result = spawnSync(binary, [entry], { env: { ...process.env, FLEXCREW_HOME: home }, stdio: 'inherit', timeout: 60000 });
+  const result = spawnSync(binary, [entry], { cwd: desktop, env: { ...process.env, FLEXCREW_HOME: home }, stdio: 'inherit', timeout: 60000 });
   if (result.error || result.signal) console.error(result.error ?? result.signal);
   rmSync(home, { recursive: true, force: true });
   process.exit(result.status ?? 1);
@@ -53,6 +53,8 @@ ipcMain.handle('settings:save-provider', (_e, input) => {
 ipcMain.handle('settings:integrations', () => integrations);
 ipcMain.handle('settings:reload-integrations', () => integrations);
 ipcMain.handle('settings:toggle-plugin', (_e, root, enabled) => { integrations.plugins[0].enabled = enabled; return integrations; });
+ipcMain.handle('settings:connector-catalog', () => []);
+ipcMain.handle('settings:test-connector', () => ({ ok: true, toolCount: 3, toolNames: ['tool1', 'tool2', 'tool3'] }));
 ipcMain.handle('settings:save-mcp', (_e, input) => { integrations = { ...integrations, revision: '1', servers: [{ ...input, secretNames: [], connected: true, tools: 3, failed: false }] }; return integrations; });
 ipcMain.handle('settings:remove-mcp', () => { integrations.servers = []; return integrations; });
 const evaluate = code => win.webContents.executeJavaScript(code).catch(() => { throw new Error(`Renderer evaluation failed: ${code.slice(0, 180)}`); });

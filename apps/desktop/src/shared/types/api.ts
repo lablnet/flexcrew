@@ -27,6 +27,8 @@ export interface AgentApi {
   openLocalAgentHelp(id: import('@flexcrew/core/services/settings/types.js').LocalAgentId): Promise<void>;
   detectOllama(endpoint?: string): Promise<import('./settings.js').OllamaDetection>;
   getIntegrations(): Promise<import('./settings.js').IntegrationSnapshot>;
+  getConnectorCatalog(): Promise<import('@flexcrew/core/types/connectors.js').ConnectorPreset[]>;
+  testConnector(input: import('./settings.js').McpSettingsInput): Promise<import('@flexcrew/core/types/connectors.js').ConnectorTestResult>;
   saveMcpServer(input: import('./settings.js').McpSettingsInput): Promise<import('./settings.js').IntegrationSnapshot>;
   removeMcpServer(name: string, scope: 'global' | 'local', revision: string): Promise<import('./settings.js').IntegrationSnapshot>;
   togglePlugin(root: string, enabled: boolean, revision: string): Promise<import('./settings.js').IntegrationSnapshot>;

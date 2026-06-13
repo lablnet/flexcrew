@@ -1,7 +1,7 @@
 import { ChatTranscript } from './ChatTranscript.js';
 import { PermissionModeMenu } from './PermissionModeMenu.js';
 import { workspaceFolderLabel } from './workspaceFolderLabel.js';
-import { useState,useEffect,useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { ModelPicker } from '../settings/ModelPicker.js';
 import {
 Briefcase,
@@ -9,7 +9,7 @@ Hammer,Plus,
 Folder,Sun,
 ChevronDown,Database
 } from 'lucide-react';
-import type { AgentMode } from '@flexcrew/core/types/agent.js';
+import type { AgentMode, PermissionMode } from '@flexcrew/core/types/agent.js';
 import type { ChatMessage, MessageAttachment, SkillInfo, SlashCommandInfo } from '../../../../shared/types.js';
 import { useChatInput } from '@flexcrew/client/hooks/useChatInput.js';
 import { useDesktopAttachments } from '../../hooks/useDesktopAttachments.js';
@@ -40,6 +40,8 @@ interface ChatViewProps {
   error: string | null;
   commands?: SlashCommandInfo[];
   skills?: SkillInfo[];
+  permissionMode?: PermissionMode;
+  onSetPermissionMode?: (mode: PermissionMode) => void;
   onSend: (text: string, attachments?: MessageAttachment[]) => void;
   onInterrupt?: () => void;
   onPickCoworkFolder?: () => void;
@@ -73,6 +75,8 @@ export function ChatView({
   error,
   commands = [],
   skills = [],
+  permissionMode,
+  onSetPermissionMode,
   onSend,
   onPickCoworkFolder,
   onRemoveCoworkFolder,
@@ -90,7 +94,10 @@ export function ChatView({
 
   const [showProjectMenu, setShowProjectMenu] = useState(false);
   const [showAskMenu, setShowAskMenu] = useState(false);
-  const [askMode, setAskMode] = useState<'ask' | 'act'>('ask');
+  const askMode = permissionMode ?? 'ask';
+  const handleSetAskMode = useCallback((mode: PermissionMode) => {
+    onSetPermissionMode?.(mode);
+  }, [onSetPermissionMode]);
   const attachmentAdapter = useDesktopAttachments(sessionName, {
     allowDirectory: activeTab === 'code',
   });
@@ -310,7 +317,7 @@ export function ChatView({
                     )}
                   </div>
 
-                  <PermissionModeMenu askMode={askMode} setAskMode={setAskMode} showAskMenu={showAskMenu} setShowAskMenu={setShowAskMenu} below />
+                  <PermissionModeMenu askMode={askMode} setAskMode={handleSetAskMode} showAskMenu={showAskMenu} setShowAskMenu={setShowAskMenu} below />
                 </div>
               </div>
 

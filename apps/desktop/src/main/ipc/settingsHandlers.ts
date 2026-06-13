@@ -1,6 +1,7 @@
 import { detectLocalAgents, installLinks } from '../localAgents/detection.js';
 import { verifyLocalAgent } from '../localAgents/runner.js';
 import { isLocalAgent, localAgentCatalog } from '@flexcrew/core/services/settings/types.js';
+import { getConnectorCatalog } from '@flexcrew/core';
 import { shell, type IpcMainInvokeEvent } from 'electron';
 import { pickWorkspaceFolderDialog } from '../attachmentHandlers.js';
 import { parentFromEvent } from '../dialogUtils.js';
@@ -54,6 +55,10 @@ export function registerSettingsHandlers(handle: (channel: string, handler: (eve
   handle('settings:models', (_e, id: ProviderId, endpoint?: string, apiKey?: string, refresh?: boolean) => desktopSettings.models(id, endpoint, apiKey, refresh));
   handle('settings:ollama', (_e, endpoint?: string) => detectOllama(endpoint));
   handle('settings:integrations', () => integrations.snapshot());
+  handle('settings:connector-catalog', () => getConnectorCatalog());
+  handle('settings:test-connector', async (_e, input: McpSettingsInput) => {
+    return integrations.testServer(input);
+  });
   handle('settings:save-mcp', async (_e, input: McpSettingsInput) => {
     assertSettingsIdle(); integrations.saveServer(input); await reloadSettingsIntegrations(); return integrations.snapshot();
   });

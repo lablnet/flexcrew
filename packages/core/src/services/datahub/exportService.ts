@@ -91,14 +91,14 @@ export async function exportDatasetToFile(
   format: ExportFormat,
   outputDir: string
 ): Promise<string> {
-  const { getDatasetStore } = await import('./datasetStore.js');
-  const store = getDatasetStore();
-  const dataset = store.getDataset(datasetId);
+  const { getStorageProvider } = await import('../storage/factory.js');
+  const provider = getStorageProvider();
+  const dataset = await provider.datahub.getDataset(datasetId);
   if (!dataset) {
     throw new Error(`Dataset with id ${datasetId} not found.`);
   }
 
-  const items = store.getAllItems(datasetId);
+  const items = await provider.datahub.getItems(datasetId);
   if (!items.length)
     throw new Error(
       'This dataset has no extracted records to export. Fix and rerun the template first.'

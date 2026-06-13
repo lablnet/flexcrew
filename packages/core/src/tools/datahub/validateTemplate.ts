@@ -4,7 +4,7 @@ import {
   assertFieldQuality,
   FieldQualityError,
 } from '../../services/datahub/quality/checks.js';
-import { getDatasetStore } from '../../services/datahub/datasetStore.js';
+import { getStorageProvider } from '../../services/storage/factory.js';
 import { z } from 'zod';
 import { CoreTool } from '../base.js';
 import { TabTemplateSchema } from '../../types/datahub.js';
@@ -31,7 +31,7 @@ export class ValidateTemplateTool extends CoreTool<typeof validateSchema> {
     quality_rules,
   }: z.infer<typeof validateSchema>): Promise<string> {
     try {
-      const existing = template_id ? getDatasetStore().getTemplate(template_id) : null;
+      const existing = template_id ? await getStorageProvider().datahub.getTemplate(template_id) : null;
       if (template_id && !existing) throw new Error('Saved template not found.');
       const policy = existing ? existing.qualityRules : quality_rules;
       const sourceUrl = url ?? existing?.sourceUrl;

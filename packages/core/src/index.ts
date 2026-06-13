@@ -11,6 +11,7 @@ export * from './db/sqliteDatabase.js';
 
 // Storage Utilities
 export * from './services/workspace/jsonFileStore.js';
+export * from './services/storage/index.js';
 export * from './paths/flexcrewPaths.js';
 
 // Domain Services
@@ -66,6 +67,7 @@ export * from './services/bootstrap/agentBootstrap.js';
 export * from './services/bridge/desktopBridge.js';
 export * from './services/bridge/vmBridge.js';
 export * from './services/mcp/turnServer.js';
+export * from './services/connectors/index.js';
 export * from './services/doctor.js';
 export * from './services/auth.js';
 export * from './services/worktree.js';

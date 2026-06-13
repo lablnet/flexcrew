@@ -259,7 +259,7 @@ const agentApi = {
     options?: { pageId?: string; svgMarkup?: string; pngDataUrl?: string; background?: string; scale?: number }
   ): Promise<string | null> => ipcRenderer.invoke('diagram:export', format, options),
   copyDiagramPng: (
-    options?: { pageId?: string; background?: string; scale?: number }
+    options?: { pageId?: string; svgMarkup?: string; background?: string; scale?: number }
   ): Promise<boolean> => ipcRenderer.invoke('diagram:copy-png', options),
   listBackgroundTasks: (): Promise<import('@flexcrew/core/types/task.js').BackgroundTask[]> =>
     ipcRenderer.invoke('tasks:list'),

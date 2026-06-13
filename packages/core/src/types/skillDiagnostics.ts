@@ -21,6 +21,8 @@ export interface SkillDiagnosticEntry {
 
 export interface SkillDiagnosticReport extends SkillDiagnosticEntry {
   role: string;
+  /** Declared discovery/script roles. Empty means all skill-enabled agents. */
+  supportedAgents?: string[];
   canCheck: boolean;
   checkedAt: string | null;
   checks: SkillDiagnosticCheck[];

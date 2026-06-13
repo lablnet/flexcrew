@@ -17,6 +17,7 @@ import { runPrint, OutputFormat } from './print.js';
 import { readStdinPayload } from './stdin.js';
 import { resolveAttachPaths } from './attach.js';
 import { registerMcpCommands } from './mcp.js';
+import { registerConnectorCommands } from './connectors.js';
 import * as fs from 'fs';
 import * as path from 'path';
 import { fileURLToPath } from 'url';
@@ -228,6 +229,7 @@ export function main(): void {
       console.log(formatAuthStatus(getAuthStatus(config.model)).replace(/\[[^\]]+\]/g, ''));
     });
 
+  registerConnectorCommands(program);
   registerMcpCommands(program);
 
   program

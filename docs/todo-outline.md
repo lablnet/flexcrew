@@ -96,14 +96,14 @@
 
 ### Connectors
 
-- [ ] Connector interface — auth, capabilities, expose tools to agents
-- [ ] Connector registry + per-user / per-workspace connection store
-- [ ] Connector tool factory — generate agent tools from active connectors (first-party, parallel to MCP)
-- [ ] GitHub connector — repo read/write
-- [ ] GitLab connector — repo read/write
-- [ ] Google connector — Gmail, Calendar, Meet
-- [ ] Zoom connector — meetings
-- [ ] Cowork connectors — Drive, Notion, Slack, Dropbox (docs & files via API)
+- [x] Connector interface — auth, capabilities, expose tools to agents (unified with MCP standard)
+- [x] Connector registry + per-user / per-workspace connection store & catalog presets
+- [x] Connector tool factory — generate agent tools from active connectors via McpToolFactory
+- [x] GitHub connector — repo read/write & pull request triage (@modelcontextprotocol/server-github)
+- [x] GitLab connector — repo read/write, pipelines & merge requests (@modelcontextprotocol/server-gitlab)
+- [x] Google connector — Gmail, Calendar, Meet & Drive (Google Workspace / Drive MCP presets)
+- [x] Zoom connector — meetings, transcripts & AI summaries
+- [x] Cowork connectors — Drive, Notion, Slack, Dropbox (docs & files via MCP presets)
 
 ### Data runner
 

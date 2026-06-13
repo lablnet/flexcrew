@@ -4,10 +4,10 @@ export interface IntegrationSnapshot {
   revision: string;
   projectRoot: string;
   plugins: Array<{ name: string; description?: string; version?: string; root: string; enabled: boolean; tools: number; skills: number }>;
-  servers: Array<{ name: string; scope: McpConfigScope; transport: MCPTransportType; command?: string; args?: string[]; cwd?: string; url?: string; secretNames: string[]; connected: boolean; tools: number; failed: boolean }>;
+  servers: Array<{ name: string; presetId?: string; scope: McpConfigScope; transport: MCPTransportType; command?: string; args?: string[]; cwd?: string; url?: string; secretNames: string[]; connected: boolean; tools: number; failed: boolean }>;
 }
 export interface McpSettingsInput {
-  name: string; scope: McpConfigScope; transport: MCPTransportType;
+  name: string; presetId?: string; scope: McpConfigScope; transport: MCPTransportType;
   command?: string; args?: string[]; cwd?: string; url?: string;
   secrets?: Record<string, string>; revision: string;
 }

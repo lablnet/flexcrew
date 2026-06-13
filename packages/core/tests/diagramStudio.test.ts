@@ -4,9 +4,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
   DiagramStore,
+  computeRasterExportPlan,
   detectDiagramDirection,
   detectDiagramType,
   formatDiagramIssues,
+  prepareStandaloneSvg,
+  resolveDiagramExportBackground,
   setDiagramRenderBridge,
   validateMermaidSource,
 } from '../src/services/diagram/index.js';
@@ -303,5 +306,67 @@ describe('DiagramAgent role policy and session routing', () => {
     expect(agent).toBeInstanceOf(DiagramAgent);
     expect(agent.role).toBe('diagram');
     expect(agent.agentMode).toBe('diagram');
+  });
+});
+
+describe('svgExportUtils normalization and raster scaling', () => {
+  it('normalizes Mermaid responsive SVGs with explicit pixel size, padded viewBox, and theme background rect', () => {
+    const rawSvg = '<svg id="m1" width="100%" style="max-width: 800px; background-color: transparent;" viewBox="0 0 800 600"><g><rect width="100" height="40"/></g></svg>';
+    const prepared = prepareStandaloneSvg(rawSvg, {
+      theme: 'dark',
+      format: 'svg',
+      padding: 28,
+    });
+
+    expect(prepared.background).toBe('#0f1016');
+    expect(prepared.bounds).toEqual({
+      x: -28,
+      y: -28,
+      width: 856,
+      height: 656,
+      viewBox: '-28 -28 856 656',
+    });
+    expect(prepared.svg).toContain('width="856" height="656" viewBox="-28 -28 856 656"');
+    expect(prepared.svg).not.toContain('width="100%"');
+    expect(prepared.svg).toContain('<rect data-diagram-bg="true" x="-28" y="-28" width="856" height="656" fill="#0f1016"/>');
+    expect(resolveDiagramExportBackground('default', undefined, 'png')).toBe('#ffffff');
+    expect(resolveDiagramExportBackground('dark', 'transparent', 'png')).toBe('transparent');
+  });
+
+  it('expands viewBox by unioning negative and overflowing getBBox coordinates', () => {
+    const rawSvg = '<svg id="m2" viewBox="0 0 400 200"><g/></svg>';
+    const prepared = prepareStandaloneSvg(rawSvg, {
+      theme: 'default',
+      format: 'png',
+      bbox: { x: -40, y: -15, width: 520, height: 260 },
+      padding: 20,
+    });
+
+    expect(prepared.bounds).toEqual({
+      x: -60,
+      y: -35,
+      width: 560,
+      height: 300,
+      viewBox: '-60 -35 560 300',
+    });
+  });
+
+  it('computes full 2x canvas sizes and viewport-fit downscaling when OS clamps BrowserWindow bounds', () => {
+    const fullPlan = computeRasterExportPlan({ width: 1400, height: 900 }, 2, 4096);
+    expect(fullPlan.pixelScale).toBe(2);
+    expect(fullPlan.canvasWidth).toBe(2800);
+    expect(fullPlan.canvasHeight).toBe(1800);
+    expect(fullPlan.cssScale).toBe(1);
+
+    const clampedFallback = computeRasterExportPlan(
+      { width: 2200, height: 1400 },
+      2,
+      4096,
+      { width: 1440, height: 900 },
+    );
+    expect(clampedFallback.cssScale).toBeCloseTo(900 / 1400, 5);
+    expect(clampedFallback.captureWidth).toBeLessThanOrEqual(1440);
+    expect(clampedFallback.captureHeight).toBeLessThanOrEqual(900);
+    expect(clampedFallback.canvasWidth).toBeLessThanOrEqual(4096);
   });
 });

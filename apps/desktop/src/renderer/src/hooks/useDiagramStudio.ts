@@ -533,10 +533,15 @@ export function useDiagramStudio({
   const svgToShow = renderedSvg || lastValidSvg;
   const showingStaleFallback = Boolean(renderError && lastValidSvg);
   const canFlipDirection = activePage?.diagramType === 'flowchart' || /^\s*(?:flowchart|graph)\b/im.test(draftSource);
+  const orderedRevisions = useMemo(
+    () => (activePage?.revisions ? [...activePage.revisions].reverse() : []),
+    [activePage?.revisions],
+  );
 
   return {
     pages,
     activePage,
+    orderedRevisions,
     viewMode,
     setViewMode,
     scale,

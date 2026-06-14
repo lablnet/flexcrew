@@ -107,8 +107,8 @@
 
 ### Data runner
 
-- [ ] Template runner service — execute saved automation templates on demand (user or LLM triggered)
-- [ ] Stepwright integration — declarative Playwright scrape/extract flows as reusable templates (`library/stepwright`)
+- [x] Template runner service — execute saved automation templates on demand (user or LLM triggered)
+- [x] Stepwright integration — declarative Playwright scrape/extract flows as reusable templates (`library/stepwright`)
 
 ### Hosted platform
 

@@ -5,6 +5,7 @@ import type { AgentInstance } from '@flexcrew/core/types/agent_instance.js';
 import type { AgentConfig,ContextUsage } from '@flexcrew/core/types/core.js';
 import type { AgentMode } from '@flexcrew/core/types/agent.js';
 import type { DesignDocument } from '@flexcrew/core/types/design.js';
+import type { DiagramDocument } from '@flexcrew/core/types/diagram.js';
 import {
   getAllSubagentEntries,
   getSessionTodos,
@@ -14,7 +15,9 @@ import {
   getCoworkConnectedDirs,
   getCodeWorkspaceFolder,
   getDesignWorkspaceFolder,
+  getDiagramWorkspaceFolder,
   DesignCanvasStore,
+  DiagramStore,
   createSkillRegistry,
 } from '@flexcrew/core';
 import type { ChatMessage,DesktopAgentState,DeliverableFile,SkillInfo } from '../../shared/types.js';
@@ -26,6 +29,15 @@ export function loadDesignDocument(config: AgentConfig | null, sessionRoot: stri
   if (!config?.sessionName) return null;
   try {
     return DesignCanvasStore.loadForSession(sessionRoot, config.sessionName);
+  } catch {
+    return null;
+  }
+}
+
+export function loadDiagramDocument(config: AgentConfig | null, sessionRoot: string): DiagramDocument | null {
+  if (!config?.sessionName) return null;
+  try {
+    return DiagramStore.loadForSession(sessionRoot, config.sessionName);
   } catch {
     return null;
   }
@@ -168,6 +180,7 @@ export function buildAgentState(agent: AgentInstance, config: AgentConfig, sessi
     coworkWorkspaceFolder: getCoworkWorkspaceFolder(),
     codeWorkspaceFolder: getCodeWorkspaceFolder(),
     designWorkspaceFolder: getDesignWorkspaceFolder(),
+    diagramWorkspaceFolder: getDiagramWorkspaceFolder(),
     deliverables: listDeliverables(workspaceDir),
     schedules: listGlobalSchedules(),
     permissionMode: config.permissionMode ?? getCoworkPermissionMode(),
@@ -176,6 +189,7 @@ export function buildAgentState(agent: AgentInstance, config: AgentConfig, sessi
     todos: getSessionTodos(),
     skills: listSkillsForState(workspaceDir, config, agent),
     designDocument: mode === 'design' ? loadDesignDocument(config, sessionRoot) : null,
+    diagramDocument: mode === 'diagram' ? loadDiagramDocument(config, sessionRoot) : null,
     viewingScheduleRun,
   };
 }

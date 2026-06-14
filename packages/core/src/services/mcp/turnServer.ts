@@ -39,6 +39,7 @@ export async function openTurnToolServer(agent: AgentRuntime, onCancel: () => vo
     if (RECURSIVE_TOOLS.has(tool.name) || entries.has(tool.name)) continue;
     if (workspaceFreeChat && !WORKSPACE_FREE_CHAT_TOOLS.has(tool.name)) continue;
     if (agent.agentMode !== 'finance' && tool.name.startsWith('finance_')) continue;
+    if (agent.agentMode !== 'diagram' && ['read_diagram', 'update_diagram', 'validate_mermaid', 'export_diagram'].includes(tool.name)) continue;
     const schema = toJsonSchema(tool.schema);
     if (!('type' in schema) || schema.type !== 'object') continue;
     const inputSchema = { ...schema, type: 'object' as const } as Tool['inputSchema'];

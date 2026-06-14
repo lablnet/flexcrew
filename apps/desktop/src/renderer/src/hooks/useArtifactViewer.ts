@@ -5,14 +5,16 @@
  * @author Muhammad Umer Farooq<umer@lablnet.com>
  */
 import { useState, useEffect, useCallback, useRef } from 'react';
+import type { PptxSlide } from '@flexcrew/core/utils/officeXml.js';
 
-export type ArtifactKind = 'markdown' | 'pdf' | 'image' | 'docx' | 'xlsx' | 'generic';
+export type ArtifactKind = 'markdown' | 'pdf' | 'image' | 'docx' | 'pptx' | 'xlsx' | 'generic';
 
 export interface UseArtifactViewerReturn {
   fileName: string;
   fullPath: string;
   fileUrl: string;
   content: string;
+  pptxSlides: PptxSlide[];
   loading: boolean;
   error: string | null;
   copied: boolean;
@@ -28,8 +30,18 @@ export function detectArtifactKind(filePath: string): ArtifactKind {
   if (ext === 'pdf') return 'pdf';
   if (['png', 'jpg', 'jpeg', 'gif', 'svg', 'webp'].includes(ext)) return 'image';
   if (['doc', 'docx'].includes(ext)) return 'docx';
+  if (['ppt', 'pptx'].includes(ext)) return 'pptx';
   if (['xls', 'xlsx', 'csv'].includes(ext)) return 'xlsx';
   return 'generic';
+}
+
+function parsePptxSlides(raw: string): PptxSlide[] {
+  try {
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as PptxSlide[]) : [];
+  } catch {
+    return [];
+  }
 }
 
 export function useArtifactViewer(artifactPath: string | null): UseArtifactViewerReturn {
@@ -71,10 +83,21 @@ export function useArtifactViewer(artifactPath: string | null): UseArtifactViewe
     }
     api.readWorkspaceFile(artifactPath, kind !== 'markdown')
       .then(async (res) => {
-        const preview = kind === 'image' || kind === 'pdf' ? await api.artifactPreview(res.fullPath) : '';
-        if (!isMounted) return;
-        setFileUrl(preview);
-        setContent(res.content || '');
+        if (kind === 'image' || kind === 'pdf') {
+          const preview = await api.artifactPreview(res.fullPath);
+          if (!isMounted) return;
+          setFileUrl(preview);
+          setContent('');
+        } else if (kind === 'docx' || kind === 'pptx') {
+          const preview = await api.artifactPreview(res.fullPath);
+          if (!isMounted) return;
+          setFileUrl('');
+          setContent(preview);
+        } else {
+          if (!isMounted) return;
+          setFileUrl('');
+          setContent(res.content || '');
+        }
         setFullPath(res.fullPath);
         setLoading(false);
       })
@@ -119,11 +142,14 @@ export function useArtifactViewer(artifactPath: string | null): UseArtifactViewe
     }
   }, [fullPath, artifactPath]);
 
+  const pptxSlides = kind === 'pptx' ? parsePptxSlides(content) : [];
+
   return {
     fileName,
     fullPath,
     fileUrl,
     content,
+    pptxSlides,
     loading,
     error,
     copied,

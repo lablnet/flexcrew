@@ -236,15 +236,34 @@ export class ContextManager {
   }
 
   /**
+   * Build a deterministic fallback summary from human requests when no LLM summarizer is used.
+   */
+  private buildFallbackSummary(messages: BaseMessage[]): string {
+    const humanTurns = messages
+      .filter(m => m.getType() === 'human')
+      .map(m => String(m.content))
+      .slice(0, 3);
+    return 'Key user requests: ' + humanTurns.map(t => t.slice(0, 120)).join('; ');
+  }
+
+  /**
+   * Replace older messages with a summary SystemMessage while keeping the most recent messages.
+   */
+  private applyCompaction(summaryBody: string, keep: BaseMessage[]): string {
+    const summaryText = `Previous conversation summary (auto-compacted):\n${summaryBody}`;
+    this.state.messages = [new SystemMessage({ content: summaryText }), ...keep];
+    return 'Compacted older messages into summary.';
+  }
+
+  /**
    * FlexCrew compaction — not a LangChain API.
    * Keeps the last 4 messages and replaces older ones with a short summary SystemMessage.
    * 
-   * @param summarizer Optional summarizer function
+   * @param summarizer Optional synchronous summarizer function
    * 
    * @since 0.1.0
    * @author Muhammad Umer Farooq<umer@lablnet.com>
    * @returns String indicating if history was compacted
-   * @TODO Call LLM
    */
   compactHistory(summarizer?: (messages: BaseMessage[]) => string): string {
     if (this.state.messages.length < 6) {
@@ -254,21 +273,40 @@ export class ContextManager {
     // Keep last 4 messages, summarize the rest
     const toSummarize = this.state.messages.slice(0, -4);
     const keep = this.state.messages.slice(-4);
+    const summaryBody = summarizer
+      ? summarizer(toSummarize)
+      : this.buildFallbackSummary(toSummarize);
 
-    let summaryText = 'Previous conversation summary (auto-compacted):\n';
-    if (summarizer) {
-      summaryText += summarizer(toSummarize);
-    } else {
-      // Extract human queries
-      const humanTurns = toSummarize
-        .filter(m => m.getType() === 'human')
-        .map(m => String(m.content))
-        .slice(0, 3);
-      summaryText += 'Key user requests: ' + humanTurns.map(t => t.slice(0, 120)).join('; ');
+    return this.applyCompaction(summaryBody, keep);
+  }
+
+  /**
+   * Async variant of compactHistory supporting LLM-based summarization.
+   * Falls back to deterministic summary if the summarizer returns empty text.
+   *
+   * @param summarizer Optional async or sync summarizer function
+   * @returns String indicating if history was compacted
+   */
+  async compactHistoryAsync(
+    summarizer?: (messages: BaseMessage[]) => Promise<string> | string
+  ): Promise<string> {
+    if (this.state.messages.length < 6) {
+      return 'Not enough history to compact.';
     }
 
-    this.state.messages = [new SystemMessage({ content: summaryText }), ...keep];
-    return 'Compacted older messages into summary.';
+    // Keep last 4 messages, summarize the rest
+    const toSummarize = this.state.messages.slice(0, -4);
+    const keep = this.state.messages.slice(-4);
+
+    let summaryBody = '';
+    if (summarizer) {
+      summaryBody = (await summarizer(toSummarize)).trim();
+    }
+    if (!summaryBody) {
+      summaryBody = this.buildFallbackSummary(toSummarize);
+    }
+
+    return this.applyCompaction(summaryBody, keep);
   }
 
   /**

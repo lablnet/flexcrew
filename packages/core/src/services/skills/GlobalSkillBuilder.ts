@@ -15,6 +15,7 @@ const ROLE_PURPOSE: Record<AgentRole, string> = {
     'Knowledge work: documents, files, research, and connected email/calendar/meeting/CRM workflows; no code edits or git.',
   chat: 'Read-only conversation and research over the workspace; cannot write files or run commands.',
   design: 'Design canvas, layout and visual assets.',
+  diagram: 'Mermaid diagram studio: architecture, flowcharts, sequence, ER, and state diagrams.',
   research: 'Read-only web/file research subagent.',
   review: 'Read-only code-review subagent (diffs, history, diagnostics).',
   'test-runner': 'Runs tests, lint and typecheck; cannot edit files.',

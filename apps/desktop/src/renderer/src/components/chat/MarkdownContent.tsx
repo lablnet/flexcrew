@@ -4,6 +4,7 @@ import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { oneDark } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import { cn } from '@lablnet/ui';
 import { DiffBlock } from './DiffBlock.js';
+import { InlineMermaidBlock } from '../diagram/InlineMermaidBlock.js';
 import { parseFileChange } from '@flexcrew/client/utils/formatFileChange.js';
 
 interface MarkdownContentProps {
@@ -59,6 +60,10 @@ export function MarkdownContent({ content, className }: MarkdownContentProps) {
           code: ({ className: codeClass, children }) => {
             const text = String(children).replace(/\n$/, '');
             const lang = /language-(\w+)/.exec(codeClass || '')?.[1];
+
+            if (lang === 'mermaid') {
+              return <InlineMermaidBlock source={text} />;
+            }
 
             if (lang === 'diff') {
               const parsed = parseFileChange(`\`\`\`diff\n${text}\n\`\`\``);

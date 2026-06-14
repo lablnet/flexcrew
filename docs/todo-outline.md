@@ -107,8 +107,8 @@
 
 ### Data runner
 
-- [ ] Template runner service — execute saved automation templates on demand (user or LLM triggered)
-- [ ] Stepwright integration — declarative Playwright scrape/extract flows as reusable templates (`library/stepwright`)
+- [x] Template runner service — execute saved automation templates on demand (user or LLM triggered)
+- [x] Stepwright integration — declarative Playwright scrape/extract flows as reusable templates (`library/stepwright`)
 
 ### Hosted platform
 
@@ -153,10 +153,10 @@
 
 ### Diagram
 
-- [ ] Diagram agent — create and edit diagrams from Mermaid source
-- [ ] Tools — `read_diagram`, `update_diagram`, `validate_mermaid`, `export_diagram`
-- [ ] LLM generates/edits Mermaid (flowchart, sequence, ER, architecture)
-- [ ] Export PNG, SVG, PDF from Mermaid
+- [x] Diagram agent — create and edit diagrams from Mermaid source
+- [x] Tools — `read_diagram`, `update_diagram`, `validate_mermaid`, `export_diagram`
+- [x] LLM generates/edits Mermaid (flowchart, sequence, ER, architecture)
+- [x] Export PNG, SVG, PDF from Mermaid
 
 ### Cowork connected apps
 
@@ -180,14 +180,14 @@
 
 ## Improvements (planned)
 
-- [ ] Real `.pptx` / `.docx` deliverables (today Markdown/CSV stubs)
+- [x] Real `.pptx` / `.docx` deliverables (OOXML `.docx`/`.pptx` + `.xlsx` + Markdown/CSV)
 - [x] Zero-setup bundled hypervisor VM (hypermachine)
-- [ ] LLM-powered `/compact` summarization
-- [ ] Desktop model picker (today hardcoded label)
+- [x] LLM-powered `/compact` summarization
+- [x] Desktop model picker (today hardcoded label)
 - [x] Wire Cowork & Code Ask/Act UI to `permissionMode`
-- [ ] Update docs for four desktop tabs (Chat, Cowork, Code, Design)
-- [ ] Design export — true binary `.fig` / `.xd` (today JSON/SVG interchange)
-- [ ] Supervisor auto-delegate — better desktop surfacing
+- [x] Update docs for four desktop tabs (Chat, Cowork, Code, Design)
+- [x] Design export — true binary `.fig` / `.xd` (`.fig` `fig-kiwi` `canvas.fig` + `.xd` DCX/UCF `graphicContent.agc`)
+- [x] Supervisor auto-delegate — better desktop surfacing
 
 ---
 

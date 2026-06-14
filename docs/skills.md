@@ -6,7 +6,7 @@ Use a skill when you want a consistent process for research, code review, data a
 
 ## Start with a skill
 
-1. Open a supported desktop conversation. Use Build or Cowork when the task needs their capabilities.
+1. Open a supported desktop conversation. Use **Code** or **Cowork** when the task needs their capabilities.
 2. Type **@**, search by skill name or task, and select an entry.
 3. Describe the result you want. Supply the files, audience, constraints, and any validation you expect.
 4. Follow the agent’s activity and review the result. For tasks that create files, inspect the actual deliverable before sharing it.
@@ -119,7 +119,7 @@ Names, descriptions, readiness metadata, and original task deliverables can be d
 
 | Symptom | What to check |
 | --- | --- |
-| Every skill says Chat agent | That is the selected diagnostic context. Choose Build or Cowork when the task needs their tools. |
+| Every skill says Chat agent | That is the selected diagnostic context. Choose **Code** or **Cowork** when the task needs their tools. |
 | A skill is instruction-only | Check its bundled operations and the current role’s permissions; this can be normal. |
 | The VM is offline | Read the runtime’s blocker. Native VM completion is separate work; adding a descriptor alone does not implement it. |
 | Creation works but rendering is blocked | Inspect dependencies for that individual operation, such as LibreOffice or a PDF rasterizer. |

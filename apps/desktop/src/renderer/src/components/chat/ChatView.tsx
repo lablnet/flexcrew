@@ -3,7 +3,16 @@ import { PermissionModeMenu } from './PermissionModeMenu.js';
 import { workspaceFolderLabel } from './workspaceFolderLabel.js';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { ModelPicker } from '../settings/ModelPicker.js';
-import { Briefcase, Hammer, Plus, Folder, Sun, ChevronDown, Database } from 'lucide-react';
+import {
+  Briefcase,
+  GitBranch,
+  Hammer,
+  Plus,
+  Folder,
+  Sun,
+  ChevronDown,
+  Database,
+} from 'lucide-react';
 import type { AgentMode, PermissionMode } from '@flexcrew/core/types/agent.js';
 import type {
   ChatMessage,
@@ -28,7 +37,7 @@ import { useSideChatBusy } from '../sideChat/SideChatLauncher.js';
 interface ChatViewProps {
   model?: string;
   agentMode?: AgentMode;
-  activeTab: 'chat' | 'cowork' | 'code' | 'design' | 'datahub';
+  activeTab: 'chat' | 'cowork' | 'code' | 'design' | 'diagram' | 'datahub';
   sessionName: string;
   coworkWorkspaceFolder?: string;
   coworkConnectedDirs?: string[];
@@ -408,6 +417,22 @@ export function ChatView({
               <p className="mt-2 text-xs text-subtle leading-relaxed">
                 Attach screenshots or reference images, then ask for a landing page, dashboard,
                 mobile app, or any UI.
+              </p>
+              {error && (
+                <div className="mt-4 w-full rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300 text-left">
+                  {error}
+                </div>
+              )}
+            </div>
+          ) : activeTab === 'diagram' ? (
+            <div className="flex flex-col items-center text-center px-4">
+              <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500/30 to-violet-600/20 ring-1 ring-indigo-400/20">
+                <GitBranch className="h-6 w-6 text-indigo-300" />
+              </div>
+              <p className="mb-1 text-2xs font-medium uppercase tracking-wider text-indigo-300">Diagram mode</p>
+              <h2 className="text-base font-semibold text-white">Describe your diagram</h2>
+              <p className="mt-2 text-xs text-subtle leading-relaxed">
+                Ask for flowcharts, sequence flows, database ER schemas, or system architecture. Attach a workspace folder to generate diagrams directly from code.
               </p>
               {error && (
                 <div className="mt-4 w-full rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300 text-left">

@@ -153,7 +153,7 @@ pnpm start -- -p "Summarize src/index.ts"
 
 ### 2. Desktop UI (Electron App)
 
-Launch the full desktop app (Build, Cowork, Code, and Design workspaces):
+Launch the full desktop app (Chat, Cowork, Code, and Design workspaces):
 
 ```bash
 # Start Electron in development mode (with Vite HMR)

@@ -150,15 +150,16 @@ export function useDesktopAgent() {
 
   const pickCodeFolder = useCallback(() => pickWorkspaceForTab('code'), [pickWorkspaceForTab]);
   const pickDesignFolder = useCallback(() => pickWorkspaceForTab('design'), [pickWorkspaceForTab]);
+  const pickDiagramFolder = useCallback(() => pickWorkspaceForTab('diagram'), [pickWorkspaceForTab]);
   const pickCoworkFolder = useCallback(() => pickWorkspaceForTab('cowork'), [pickWorkspaceForTab]);
 
   const sendMessage = useCallback(
     async (
       text: string,
-      activeTab?: 'chat' | 'cowork' | 'code' | 'design' | 'datahub',
+      activeTab?: 'chat' | 'cowork' | 'code' | 'design' | 'diagram' | 'datahub',
       attachments?: import('../../../shared/types.js').MessageAttachment[]
     ) => {
-      if (activeTab && activeTab !== 'chat' && activeTab !== 'datahub') {
+      if (activeTab && activeTab !== 'chat' && activeTab !== 'datahub' && activeTab !== 'diagram') {
         const next = await ensureWorkspaceForTab(state, activeTab);
         if (!next) return;
         setState(next);
@@ -406,10 +407,30 @@ export function useDesktopAgent() {
           prev ? { ...prev, designDocument: designDocument ?? undefined } : prev
         );
       }),
+      window.agentApi.onDiagramUpdated(({ diagramDocument }) => {
+        setState((prev) => (prev ? { ...prev, diagramDocument: diagramDocument ?? undefined } : prev));
+      }),
     ];
 
     return () => unsubs.forEach((u) => u());
   }, [init]);
+
+  // Hydrate missing diagram workbook defensively if Diagram mode became active without one.
+  useEffect(() => {
+    if (state?.agentMode !== 'diagram' || state.diagramDocument) return;
+    let cancelled = false;
+    void window.agentApi.getDiagramDocument().then((doc) => {
+      if (cancelled || !doc) return;
+      setState((prev) =>
+        prev && prev.agentMode === 'diagram' && (!doc.sessionName || prev.sessionName === doc.sessionName)
+          ? { ...prev, diagramDocument: doc }
+          : prev
+      );
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [state?.agentMode, state?.sessionName, state?.diagramDocument]);
 
   const submitQA = useCallback(
     (answers: Record<string, string>) => {
@@ -435,6 +456,36 @@ export function useDesktopAgent() {
       return doc;
     },
     []
+  );
+
+  const patchDiagramDocument = useCallback(
+    async (patch: import('@flexcrew/core/types/diagram.js').DiagramCanvasPatch) => {
+      const doc = await window.agentApi.patchDiagramDocument(patch);
+      if (doc) {
+        setState((prev) =>
+          prev && (!doc.sessionName || prev.sessionName === doc.sessionName)
+            ? { ...prev, diagramDocument: doc }
+            : prev,
+        );
+      }
+      return doc;
+    },
+    [],
+  );
+
+  const restoreDiagramRevision = useCallback(
+    async (pageId: string | undefined, revisionId: string) => {
+      const doc = await window.agentApi.restoreDiagramRevision(pageId, revisionId);
+      if (doc) {
+        setState((prev) =>
+          prev && (!doc.sessionName || prev.sessionName === doc.sessionName)
+            ? { ...prev, diagramDocument: doc }
+            : prev,
+        );
+      }
+      return doc;
+    },
+    [],
   );
 
   return {
@@ -469,6 +520,7 @@ export function useDesktopAgent() {
     setCoworkPrimaryFolder,
     pickCodeFolder,
     pickDesignFolder,
+    pickDiagramFolder,
     selectCoworkProject,
     createCoworkProject,
     updateCoworkProject,
@@ -483,5 +535,7 @@ export function useDesktopAgent() {
     clearViewingScheduleRun,
     refreshSessions,
     patchDesignCanvas,
+    patchDiagramDocument,
+    restoreDiagramRevision,
   };
 }

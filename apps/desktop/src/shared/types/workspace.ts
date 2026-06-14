@@ -38,7 +38,15 @@ export interface ScheduleInput {
 
 /** Main content area view (tabs + dedicated management pages). */
 export type MainView =
-  'chat' | 'cowork' | 'code' | 'design' | 'datahub' | 'finance' | 'projects' | 'schedule';
+  | 'chat'
+  | 'cowork'
+  | 'code'
+  | 'design'
+  | 'diagram'
+  | 'datahub'
+  | 'finance'
+  | 'projects'
+  | 'schedule';
 
 /** @deprecated Use MainView */
 export type CoworkNavView = 'chat' | 'projects' | 'schedule';

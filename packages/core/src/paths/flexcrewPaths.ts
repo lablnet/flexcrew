@@ -119,6 +119,13 @@ export function getDesignsDir(sessionStoreRoot: string): string {
   return dir;
 }
 
+/** Diagram workbooks per session (same store root as sessions). */
+export function getDiagramsDir(sessionStoreRoot: string): string {
+  const dir = path.join(getProjectStoreDir(sessionStoreRoot), 'diagrams');
+  fs.mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
 /**
  * Get langgraph directory
  * 

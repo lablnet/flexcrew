@@ -22,6 +22,7 @@ The hero is a labeled illustrative preview. Each workspace tab has a 16:10 scree
 - `assets/screenshots/cowork.png`
 - `assets/screenshots/code.png`
 - `assets/screenshots/design.png`
+- `assets/screenshots/diagram.png`
 
 Screenshots appear automatically; missing files retain the designed placeholder. Edit the Astro homepage in `src/pages/index.astro` and shared feature copy in `content/`. The legacy `index.html`, `app.js`, and root styles remain inputs for the dependency-free static generator.
 
@@ -31,7 +32,7 @@ Includes mobile navigation, keyboard-accessible workspace tabs (arrows/Home/End)
 
 The public homepage is currently the FlexCrew coming-soon page, authored in `src/pages/index.astro` for Astro and `index.html` for the legacy generator. It keeps the brand, tagline, icons, and a responsive preview of current features; there is no signup form or announced release date. The full product landing page is preserved in `old.html` for launch, alongside its existing CSS and JavaScript. It is included in the production build and available at `/old.html`; the coming-soon page stays at `/`.
 
-The coming-soon page links to the feature directory and highlights the implemented DataHub workspace. The feature directory distinguishes implemented workspaces and the skills foundation from planned native document/presentation authoring, diagrams, first-party connectors, and the hosted web workspace. VM-backed skill execution remains dependent on the separate native runtime work. DataHub exports and isolated execution are documented as current project capabilities.
+The coming-soon page links to the feature directory and highlights the implemented DataHub, Finance, and Diagram Studio workspaces. The feature directory distinguishes implemented workspaces and the skills foundation from planned native document/presentation authoring, first-party connectors, and the hosted web workspace. VM-backed skill execution remains dependent on the separate native runtime work. DataHub exports, Diagram Studio exports, and isolated execution are documented as current project capabilities.
 
 ## Cloudflare Pages deployment and caching
 
@@ -51,6 +52,7 @@ capabilities and planned directions are labeled separately; the public homepage 
 
 - Edit the feature catalog and general feature copy in `content/features.mjs`.
 - Edit the extensive DataHub walkthrough in `content/datahub.mjs`.
+- Edit the Diagram Studio guide in `content/diagrams.mjs` and the Finance Workspace guide in `content/finance.mjs`.
 - Edit the agent skills walkthrough in `content/skills.mjs`; it is shared by Astro and the static generator. Keep native VM availability explicit. The user guide lives at `docs/skills.md` in the repository root.
 - Edit shared page structure in `feature-pages.mjs`, styling in `features.css`, and progressive
   enhancements in `features.js`.

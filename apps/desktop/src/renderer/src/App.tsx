@@ -2,6 +2,7 @@ import { useCallback, useSyncExternalStore } from 'react';
 import { useSettings } from './hooks/useSettings.js';
 import { SettingsDialog } from './components/settings/SettingsDialog.js';
 import type { DesignExportFormat } from '@flexcrew/core/types/design.js';
+import type { DiagramExportFormat } from '@flexcrew/core/types/diagram.js';
 import { useDesktopAgent } from './hooks/useDesktopAgent.js';
 import { useAppNavigation } from './hooks/useAppNavigation.js';
 import { useScheduleController } from './hooks/useScheduleController.js';
@@ -26,6 +27,7 @@ const sideChatModes = {
   finance: { agent: 'finance', label: 'Finance' },
   datahub: { agent: 'datahub', label: 'DataHub' },
   design: { agent: 'design', label: 'Design' },
+  diagram: { agent: 'diagram', label: 'Diagram' },
 } as const;
 
 const compactWindow = '(max-width: 1399px)';
@@ -97,6 +99,16 @@ export function App() {
     await window.agentApi.exportDesign(format);
   }, []);
 
+  const exportDiagram = useCallback(
+    async (
+      format: DiagramExportFormat,
+      options?: { pageId?: string; svgMarkup?: string; pngDataUrl?: string; background?: string; scale?: number },
+    ): Promise<string | null> => {
+      return window.agentApi.exportDiagram(format, options);
+    },
+    [],
+  );
+
   const createCoworkProject = useCallback(
     (name: string, instructions: string) => {
       void agent.createCoworkProject(name, { instructions, source: 'scratch' });
@@ -132,6 +144,7 @@ export function App() {
               activeTab={navigation.mainView === 'finance' ? 'finance' : navigation.activeTab}
               onTabChange={navigation.changeTab}
               onOpenDesign={navigation.openDesign}
+              onOpenDiagram={navigation.openDiagram}
               onOpenDatahub={navigation.openDatahub}
               onOpenFinance={navigation.openFinance}
               onCollapse={navigation.collapseSessionSidebar}
@@ -146,6 +159,7 @@ export function App() {
           mainView={navigation.mainView}
           activeTab={navigation.activeTab}
           isDesignPage={navigation.isDesignPage}
+          isDiagramPage={navigation.isDiagramPage}
           isDatahubPage={navigation.isDatahubPage}
           browserCovered={!!agent.pendingApproval || !!agent.pendingQA || schedule.dialogOpen || settings.open}
           compactDock={compactDock}
@@ -169,6 +183,9 @@ export function App() {
           onInterrupt={agent.interrupt}
           onExportDesign={(format) => void exportDesign(format)}
           onPatchCanvas={(patch) => void agent.patchDesignCanvas(patch)}
+          onExportDiagram={(format, options) => exportDiagram(format, options)}
+          onPatchDiagram={(patch) => void agent.patchDiagramDocument(patch)}
+          onRestoreDiagramRevision={(pageId, revisionId) => void agent.restoreDiagramRevision(pageId, revisionId)}
           onPickWorkspace={(tab) => void agent.pickWorkspaceForTab(tab)}
           pickingWorkspace={agent.pickingWorkspace}
           onNavigateProjects={() => navigateToPage('projects')}

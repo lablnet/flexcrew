@@ -19,7 +19,7 @@ export function createSideChat(session: DesktopSessionState, turns: ReturnType<t
     if (!parent || !config || request?.sessionName !== parent.sessionName || request.projectRoot !== config.projectRoot) {
       throw new Error('The active conversation changed. Open Side Chat again.');
     }
-    if (!['build', 'cowork', 'design', 'datahub', 'finance'].includes(parent.agentMode)) {
+    if (!['build', 'cowork', 'design', 'diagram', 'datahub', 'finance'].includes(parent.agentMode)) {
       throw new Error('Side Chat is unavailable in this view.');
     }
     if (typeof request.id !== 'string' || !request.id || request.id.length > 64 ||

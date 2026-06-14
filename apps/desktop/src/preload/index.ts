@@ -248,6 +248,24 @@ const agentApi = {
     patch: import('@flexcrew/core/types/design.js').DesignCanvasPatch
   ): Promise<import('@flexcrew/core/types/design.js').DesignDocument | null> =>
     ipcRenderer.invoke('design:patch-canvas', patch),
+  getDiagramDocument: (): Promise<import('@flexcrew/core/types/diagram.js').DiagramDocument | null> =>
+    ipcRenderer.invoke('diagram:get-document'),
+  patchDiagramDocument: (
+    patch: import('@flexcrew/core/types/diagram.js').DiagramCanvasPatch
+  ): Promise<import('@flexcrew/core/types/diagram.js').DiagramDocument | null> =>
+    ipcRenderer.invoke('diagram:patch-document', patch),
+  restoreDiagramRevision: (
+    pageId: string | undefined,
+    revisionId: string
+  ): Promise<import('@flexcrew/core/types/diagram.js').DiagramDocument | null> =>
+    ipcRenderer.invoke('diagram:restore-revision', pageId, revisionId),
+  exportDiagram: (
+    format: import('@flexcrew/core/types/diagram.js').DiagramExportFormat,
+    options?: { pageId?: string; svgMarkup?: string; pngDataUrl?: string; background?: string; scale?: number }
+  ): Promise<string | null> => ipcRenderer.invoke('diagram:export', format, options),
+  copyDiagramPng: (
+    options?: { pageId?: string; svgMarkup?: string; pngDataUrl?: string; background?: string; scale?: number }
+  ): Promise<boolean> => ipcRenderer.invoke('diagram:copy-png', options),
   listBackgroundTasks: (): Promise<import('@flexcrew/core/types/task.js').BackgroundTask[]> =>
     ipcRenderer.invoke('tasks:list'),
   stopBackgroundTask: (
@@ -313,16 +331,20 @@ const agentApi = {
     ipcRenderer.invoke('agent:open-path-external', fullPath),
   showItemInFolder: (
     fullPath: string
-  ): Promise<void> =>
+  ): Promise<boolean> =>
     ipcRenderer.invoke('agent:show-item-in-folder', fullPath),
   pickCodeFolder: (): Promise<DesktopAgentState | null> =>
     ipcRenderer.invoke('dialog:pick-code-folder'),
   pickDesignFolder: (): Promise<DesktopAgentState | null> =>
     ipcRenderer.invoke('dialog:pick-design-folder'),
+  pickDiagramFolder: (): Promise<DesktopAgentState | null> =>
+    ipcRenderer.invoke('dialog:pick-diagram-folder'),
   setCodeWorkspace: (folder: string): Promise<DesktopAgentState> =>
     ipcRenderer.invoke('agent:set-code-workspace', folder),
   setDesignWorkspace: (folder: string): Promise<DesktopAgentState> =>
     ipcRenderer.invoke('agent:set-design-workspace', folder),
+  setDiagramWorkspace: (folder: string): Promise<DesktopAgentState> =>
+    ipcRenderer.invoke('agent:set-diagram-workspace', folder),
   setCoworkWorkspace: (folder: string): Promise<DesktopAgentState> =>
     ipcRenderer.invoke('agent:set-cowork-workspace', folder),
   applyWorkspaceFolder: (
@@ -424,6 +446,18 @@ const agentApi = {
     ) => cb(data);
     ipcRenderer.on('agent:canvas-updated', sub);
     return () => ipcRenderer.removeListener('agent:canvas-updated', sub);
+  },
+  onDiagramUpdated: (
+    cb: (data: {
+      diagramDocument: import('@flexcrew/core/types/diagram.js').DiagramDocument | null;
+    }) => void
+  ) => {
+    const sub = (
+      _: unknown,
+      data: { diagramDocument: import('@flexcrew/core/types/diagram.js').DiagramDocument | null }
+    ) => cb(data);
+    ipcRenderer.on('agent:diagram-updated', sub);
+    return () => ipcRenderer.removeListener('agent:diagram-updated', sub);
   },
 };
 

@@ -35,6 +35,7 @@ export function toolInputLabel(input: unknown): string {
   const candidates = [
     'path', 'command', 'task_id', 'script', 'url', 'symbol', 'old_name',
     'module', 'ref', 'query', 'instruction', 'file_path', 'pattern', 'message', 'title',
+    'page_name', 'document_name', 'page_id', 'format',
   ];
   const port = args.port;
   if (typeof port === 'number') return `port ${port}`;
@@ -141,6 +142,10 @@ export function toolActionLabel(name: string): string {
   if (name === 'desktop_notify') return 'Notify';
   if (name === 'list_mcp_servers') return 'List MCP servers';
   if (name === 'ask_multiple_choice') return 'Questions for you';
+  if (name === 'read_diagram') return 'Read diagram';
+  if (name === 'update_diagram') return 'Update diagram';
+  if (name === 'validate_mermaid') return 'Validate Mermaid';
+  if (name === 'export_diagram') return 'Export diagram';
   const cleaned = name.replace(/_/g, ' ');
   return cleaned.charAt(0).toUpperCase() + cleaned.slice(1);
 }

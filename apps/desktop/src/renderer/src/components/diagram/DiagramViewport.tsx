@@ -5,6 +5,7 @@ import type { DiagramBackgroundStyle } from '../../hooks/useDiagramStudio.js';
 import type { ClickedDiagramNode, MermaidRenderErrorInfo } from '../../lib/mermaidRender.js';
 import type { DiagramBlueprint } from '../../lib/diagramTemplates.js';
 import { DiagramEmptyState } from './DiagramEmptyState.js';
+import { MermaidSvg } from './MermaidSvg.js';
 
 interface DiagramViewportProps {
   source: string;
@@ -134,9 +135,9 @@ export function DiagramViewport({
             }}
           >
             {svg ? (
-              <div
+              <MermaidSvg
+                svg={svg}
                 className="pointer-events-auto [&_svg]:max-w-none [&_svg]:h-auto [&_svg]:select-none [&_g.node]:cursor-pointer [&_g.actor]:cursor-pointer [&_g.cluster-label]:cursor-pointer [&_g.er]:cursor-pointer [&_g.classGroup]:cursor-pointer"
-                dangerouslySetInnerHTML={{ __html: svg }}
               />
             ) : (
               <div className="flex flex-col items-center gap-2 text-subtle">

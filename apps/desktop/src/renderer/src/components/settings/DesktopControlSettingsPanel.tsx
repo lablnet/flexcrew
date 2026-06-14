@@ -1,4 +1,4 @@
-import { Monitor, ShieldAlert, CheckCircle2, XCircle, Trash2 } from 'lucide-react';
+import { Monitor, ShieldAlert, CheckCircle2, XCircle, Trash2, Info } from 'lucide-react';
 import { Button } from '@lablnet/ui';
 import { useDesktopControlStatus } from '../../hooks/useDesktopControlStatus.js';
 
@@ -99,6 +99,26 @@ export function DesktopControlSettingsPanel() {
           </ul>
         </div>
       )}
+
+      <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-5 space-y-2.5 text-xs text-muted-foreground">
+        <div className="flex items-center gap-2 text-sm font-medium text-white">
+          <Info className="h-4 w-4 text-indigo-300" />
+          <h3>How tool adapters &amp; safety work</h3>
+        </div>
+        <p>
+          <strong className="text-white">Auto / Unified:</strong> Gives every model FlexCrew’s 3 standard tools (
+          <code className="text-white/80">Observe desktop</code>, <code className="text-white/80">Inspect UI tree</code>, and{' '}
+          <code className="text-white/80">Control desktop</code>).
+        </p>
+        <p>
+          <strong className="text-white">Native:</strong> Never switches your model—it only attaches Anthropic’s or OpenAI’s built-in{' '}
+          <code className="text-white/80">computer_use</code> schema when using a supported Claude or OpenAI computer-use model, and falls back to Unified for all other models.
+        </p>
+        <p>
+          <strong className="text-white">Local guardrails:</strong> All actions run locally through FlexCrew’s helper with per-app approvals, sensitive-app blocks, the floating HUD, mouse-move takeover pause, and{' '}
+          <code className="text-white/80">Cmd+Shift+Esc</code> / <code className="text-white/80">Ctrl+Alt+Shift+Esc</code> emergency stop.
+        </p>
+      </div>
     </div>
   );
 }

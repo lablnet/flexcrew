@@ -326,6 +326,17 @@ export function createDesktopTurns({ session, emit, pushState, hasWorkspaceFolde
       const attachedContext = savedAttachments.length ? ingestAttachmentsForAgent(agent, savedAttachments) : undefined;
       let lastToolLabel = '';
 
+      agent.onSupervisorDelegate = ({ fromRole, toRole }) => {
+        appendToolMessage({
+          id: msgId(),
+          role: 'activity',
+          content: `Supervisor routed task from ${fromRole} to ${toRole}`,
+          kind: 'text',
+          timestamp: new Date().toISOString(),
+        });
+        publishTurn('agent:tool-start', { action: 'Supervisor', target: `delegating to ${toRole}` });
+      };
+
       agent.onToolStart = (name: unknown, input: unknown) => {
         // Clear any partial streamed tokens from before the tool call so stale text doesn't linger
         publishTurn('agent:stream-end', { text: '' });
@@ -447,6 +458,7 @@ export function createDesktopTurns({ session, emit, pushState, hasWorkspaceFolde
       agent.saveHistory();
       delete agent.onToolStart;
       delete agent.onToolEnd;
+      delete agent.onSupervisorDelegate;
       clearRunSignal();
       localToolTurn = false;
       processing = false;

@@ -7,6 +7,7 @@ import { MessageAttachments } from './attachments/MessageAttachments.js';
 import { DiffBlock } from './DiffBlock.js';
 import { parseFileChange } from '@flexcrew/client/utils/formatFileChange.js';
 import { isFileChangeResult } from '@flexcrew/core/utils/toolResult.js';
+import { parseSupervisorDelegation } from '../../utils/supervisorMessage.js';
 
 interface MessageBubbleProps {
   message: ChatMessage;
@@ -33,6 +34,8 @@ function RoleIcon({ message }: { message: ChatMessage }) {
 export function MessageBubble({ message, streaming, compact = false }: MessageBubbleProps) {
   const isUser = message.role === 'user';
   const isActivity = message.role === 'activity';
+  const supervisor = !isUser && !isActivity ? parseSupervisorDelegation(message.content) : null;
+  const displayContent = supervisor ? supervisor.body : message.content;
 
   const body = (() => {
     if (message.kind === 'diff' || (message.role === 'tool' && isFileChangeResult(message.content))) {
@@ -70,7 +73,7 @@ export function MessageBubble({ message, streaming, compact = false }: MessageBu
 
     return (
       <>
-        <MarkdownContent content={message.content} />
+        <MarkdownContent content={displayContent} />
         {message.attachments?.length ? (
           <MessageAttachments attachments={message.attachments} />
         ) : null}
@@ -109,6 +112,11 @@ export function MessageBubble({ message, streaming, compact = false }: MessageBu
           {message.role === 'assistant' && message.model && (
             <span aria-label="Reply model" className="ml-2 font-normal text-subtle-dim" title={message.model}>
               · {localAgentCatalog.find(agent => message.model?.startsWith(agent.id + ':'))?.name ?? message.model.slice(message.model.indexOf(':') + 1)}
+            </span>
+          )}
+          {supervisor && (
+            <span className="ml-2 inline-flex items-center rounded-md bg-brand/15 px-1.5 py-0.5 text-[10px] font-medium text-brand-lighter ring-1 ring-brand/25">
+              Supervisor → {supervisor.role}
             </span>
           )}
           {streaming && <span className="ml-2 text-brand-light">typing…</span>}

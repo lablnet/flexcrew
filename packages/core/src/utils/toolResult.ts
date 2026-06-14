@@ -140,6 +140,9 @@ export function toolActionLabel(name: string): string {
   if (name === 'open_url') return 'Open URL';
   if (name === 'copy_to_clipboard') return 'Copy to clipboard';
   if (name === 'desktop_notify') return 'Notify';
+  if (name === 'desktop_observe') return 'Observe desktop';
+  if (name === 'desktop_accessibility') return 'Inspect UI tree';
+  if (name === 'desktop_act') return 'Control desktop';
   if (name === 'list_mcp_servers') return 'List MCP servers';
   if (name === 'ask_multiple_choice') return 'Questions for you';
   if (name === 'read_diagram') return 'Read diagram';

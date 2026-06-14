@@ -67,7 +67,13 @@ export {
 export * from './services/attachment/ingestAttachments.js';
 export * from './services/bootstrap/agentBootstrap.js';
 export * from './services/bridge/desktopBridge.js';
+export * from './services/bridge/desktopControlBridge.js';
 export * from './services/bridge/vmBridge.js';
+export * from './services/desktopControl/appPermissionsStore.js';
+export * from './services/desktopControl/appPolicy.js';
+export * from './services/desktopControl/coordinates.js';
+export * from './services/desktopControl/nativeActionTranslator.js';
+export * from './llm/computerUseAdapter.js';
 export * from './services/mcp/turnServer.js';
 export * from './services/connectors/index.js';
 export * from './services/doctor.js';

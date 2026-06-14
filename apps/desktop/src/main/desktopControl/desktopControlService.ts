@@ -13,23 +13,17 @@ import type {
   DesktopPermissionStatus,
   DesktopWindowInfo,
 } from '@flexcrew/core/types/desktopControl.js';
-import { imagePixelToLogicalPoint, sameWindowGeometry } from './coordinates.js';
+import { executeDesktopAct, type ResolvedTargetApp } from './actionExecutor.js';
+import { CaptureRegistry } from './captureRegistry.js';
 import { DesktopControlHud } from './desktopControlHud.js';
 import { EmergencyStopController } from './emergencyStop.js';
 import { NativeHelperClient } from './nativeHelperClient.js';
-
-interface CaptureRecord {
-  capture: DesktopCaptureResult;
-  capturedAt: number;
-}
-
-const CAPTURE_TTL_MS = 60_000;
 
 export class DesktopControlService implements DesktopControlBridge {
   private readonly helper = new NativeHelperClient();
   private readonly hud: DesktopControlHud;
   private readonly emergencyStop = new EmergencyStopController();
-  private readonly captures = new Map<string, CaptureRecord>();
+  private readonly captures = new CaptureRegistry();
   private readonly queues = new Map<string, Promise<unknown>>();
   private readonly observers = new Set<(state: DesktopControlState) => void>();
 
@@ -182,11 +176,7 @@ export class DesktopControlService implements DesktopControlBridge {
       capturedAt: Date.now(),
     };
 
-    this.captures.set(capture.screenshot_id, { capture, capturedAt: Date.now() });
-    if (this.captures.size > 20) {
-      const oldest = this.captures.keys().next().value;
-      if (oldest) this.captures.delete(oldest);
-    }
+    this.captures.record(capture);
     return capture;
   }
 
@@ -243,9 +233,9 @@ export class DesktopControlService implements DesktopControlBridge {
     windowId?: string;
     appName?: string;
     screenshot_id?: string;
-  }): Promise<{ pid: number; appName: string; appId: string; title?: string } | null> {
+  }): Promise<ResolvedTargetApp | null> {
     if (req.screenshot_id) {
-      const cap = this.captures.get(req.screenshot_id)?.capture;
+      const cap = this.captures.getCapture(req.screenshot_id);
       if (cap?.window) {
         return {
           pid: cap.window.pid,
@@ -256,24 +246,19 @@ export class DesktopControlService implements DesktopControlBridge {
       }
     }
     const windows = await this.helper.call<DesktopWindowInfo[]>('list_windows', { includeMinimized: true });
-    if (req.windowId) {
-      const found = windows.find((w) => w.windowId === req.windowId);
-      if (found) return { pid: found.pid, appName: found.appName, appId: found.appId, title: found.title };
-    }
-    if (req.pid) {
-      const found = windows.find((w) => w.pid === req.pid);
-      if (found) return { pid: found.pid, appName: found.appName, appId: found.appId, title: found.title };
-    }
-    if (req.appName) {
-      const lower = req.appName.toLowerCase();
-      const found = windows.find(
-        (w) => w.appName.toLowerCase().includes(lower) || w.appId.toLowerCase().includes(lower)
-      );
-      if (found) return { pid: found.pid, appName: found.appName, appId: found.appId, title: found.title };
-    }
-    const focused = windows.find((w) => w.isFocused) ?? windows[0];
-    return focused
-      ? { pid: focused.pid, appName: focused.appName, appId: focused.appId, title: focused.title }
+    const match =
+      (req.windowId && windows.find((w) => w.windowId === req.windowId)) ||
+      (req.pid && windows.find((w) => w.pid === req.pid)) ||
+      (req.appName &&
+        windows.find((w) => {
+          const lower = req.appName!.toLowerCase();
+          return w.appName.toLowerCase().includes(lower) || w.appId.toLowerCase().includes(lower);
+        })) ||
+      windows.find((w) => w.isFocused) ||
+      windows[0];
+
+    return match
+      ? { pid: match.pid, appName: match.appName, appId: match.appId, title: match.title }
       : null;
   }
 
@@ -287,7 +272,11 @@ export class DesktopControlService implements DesktopControlBridge {
 
       if (req.action === 'wait') {
         await new Promise((r) => setTimeout(r, Math.min(10000, req.duration_ms ?? 1000)));
-        const screenshot = await this.captureInternal({ action: 'capture', windowId: req.windowId, appName: req.appName });
+        const screenshot = await this.captureInternal({
+          action: 'capture',
+          windowId: req.windowId,
+          appName: req.appName,
+        });
         return {
           kind: 'desktop_action_result',
           ok: true,
@@ -322,145 +311,26 @@ export class DesktopControlService implements DesktopControlBridge {
         req.focusMode === 'background' && process.platform === 'darwin' && Boolean(target?.pid);
 
       try {
-        if (req.action === 'focus_app') {
-          await this.helper.call('focus_app', {
-            pid: target?.pid ?? req.pid,
-            appName: req.appName ?? target?.appName,
-            windowId: req.windowId,
-          });
-          const screenshot = await this.captureInternal({
-            action: 'capture',
-            windowId: req.windowId,
-            appName: req.appName ?? target?.appName,
-          });
-          return {
-            kind: 'desktop_action_result',
-            ok: true,
-            appliedMode: 'foreground',
-            message: `Focused ${appLabel}.`,
-            targetApp: target ? { ...target, windowId: req.windowId } : undefined,
-            screenshot,
-          };
-        }
-
-        const isMouse = [
-          'click',
-          'double_click',
-          'triple_click',
-          'right_click',
-          'middle_click',
-          'mouse_move',
-          'mouse_down',
-          'mouse_up',
-          'mouse_drag',
-          'scroll',
-        ].includes(req.action);
-
-        if (isMouse) {
-          if (!req.screenshot_id) {
-            throw new Error('Mouse actions require screenshot_id from desktop_observe.');
-          }
-          const rec = this.captures.get(req.screenshot_id);
-          if (!rec || Date.now() - rec.capturedAt > CAPTURE_TTL_MS) {
-            throw new Error('screenshot_id is missing or expired. Take a fresh screenshot first.');
-          }
-          if (rec.capture.window) {
-            const windows = await this.helper.call<DesktopWindowInfo[]>('list_windows', { includeMinimized: true });
-            const liveWin = windows.find((w) => w.windowId === rec.capture.window?.windowId);
-            if (liveWin && !sameWindowGeometry(liveWin.bounds, rec.capture.window.bounds)) {
-              throw new Error('Target window moved or resized since capture. Take a fresh screenshot.');
-            }
-          }
-          if (req.x === undefined || req.y === undefined) {
-            throw new Error('Mouse action requires x and y coordinates.');
-          }
-          const start = imagePixelToLogicalPoint(
-            req.x,
-            req.y,
-            rec.capture.imageWidth,
-            rec.capture.imageHeight,
-            rec.capture.logicalBounds
-          );
-          const end =
-            req.action === 'mouse_drag'
-              ? imagePixelToLogicalPoint(
-                  req.end_x ?? req.x,
-                  req.end_y ?? req.y,
-                  rec.capture.imageWidth,
-                  rec.capture.imageHeight,
-                  rec.capture.logicalBounds
-                )
-              : start;
-
-          if (!useBackground && target?.pid) {
-            await this.helper.call('focus_app', { pid: target.pid, windowId: req.windowId }).catch(() => {});
-            await new Promise((r) => setTimeout(r, 180));
-          }
-
-          const mouseRes = await this.helper.call<{ ok: boolean; error?: string }>('mouse_action', {
-            type: req.action.replace('mouse_', ''),
-            x: start.x,
-            y: start.y,
-            endX: end.x,
-            endY: end.y,
-            deltaX: req.delta_x,
-            deltaY: req.delta_y,
-            pid: target?.pid,
-            targetMode: useBackground ? 'background' : 'foreground',
-          });
-          if (!mouseRes.ok && mouseRes.error) {
-            throw new Error(mouseRes.error);
-          }
-        } else {
-          if (!useBackground && target?.pid) {
-            await this.helper.call('focus_app', { pid: target.pid, windowId: req.windowId }).catch(() => {});
-            await new Promise((r) => setTimeout(r, 180));
-          }
-          const kbRes = await this.helper.call<{ ok: boolean; blockedSecureField?: boolean; error?: string }>(
-            'keyboard_action',
-            {
-              type: req.action,
-              text: req.text,
-              key: req.key,
-              modifiers: req.modifiers,
-              pid: target?.pid,
-              targetMode: useBackground ? 'background' : 'foreground',
-            }
-          );
-          if (kbRes.blockedSecureField) {
-            await this.pause(sessionName, 'secure_field');
-            throw new Error(
-              '[PAUSED] Focused input is a secure password field. Ask the user to enter credentials manually.'
-            );
-          }
-          if (!kbRes.ok && kbRes.error) {
-            throw new Error(kbRes.error);
-          }
-        }
-
-        await new Promise((r) => setTimeout(r, 150));
-        this.assertRunnable(sessionName, signal);
-
-        const screenshot = await this.captureInternal({
-          action: 'capture',
-          windowId: req.windowId,
-          appName: target?.appName ?? req.appName,
+        return await executeDesktopAct({
+          helper: this.helper,
+          captures: this.captures,
+          req,
+          target,
+          appLabel,
+          useBackground,
+          capturePostAction: () =>
+            this.captureInternal({
+              action: 'capture',
+              windowId: req.windowId,
+              appName: target?.appName ?? req.appName,
+            }),
+          assertRunnable: () => this.assertRunnable(sessionName, signal),
+          onSecureFieldBlocked: () => this.pause(sessionName, 'secure_field'),
         });
-        return {
-          kind: 'desktop_action_result',
-          ok: true,
-          appliedMode: useBackground ? 'background' : 'foreground',
-          message: `Completed ${req.action} on ${appLabel}.`,
-          targetApp: target ? { ...target, windowId: req.windowId } : undefined,
-          screenshot,
-        };
       } finally {
         await this.helper.call('set_takeover_watch', { enabled: false }).catch(() => {});
-        if (req.action === 'mouse_down') {
-          // Leave explicit mouse_down held only if not aborted
-          if (signal?.aborted || this.state.paused) {
-            await this.helper.call('mouse_action', { type: 'up', x: 0, y: 0 }).catch(() => {});
-          }
+        if (req.action === 'mouse_down' && (signal?.aborted || this.state.paused)) {
+          await this.helper.call('mouse_action', { type: 'up', x: 0, y: 0 }).catch(() => {});
         }
       }
     });

@@ -1,6 +1,13 @@
 # Documentation Index
 
-Welcome to the `flexcrew` architecture documentation.
+Documentation for using and extending FlexCrew.
+
+Start with **[Agent skills: getting started](skills.md)** for the built-in library, @ mentions, custom workflows, readiness diagnostics, and artifact previews.
+
+- [Skill diagnostics](skill-diagnostics.md) — status meanings, dependency probes, and runtime blockers.
+- [Skill source confidentiality](skill-confidentiality.md) — private instructions, display boundaries, and protection limits.
+
+## Architecture and setup
 
 1. **[System Architecture](architecture.md)** — Monorepo packages, stack, design principles
 2. **[Setup & Configuration Guide](setup.md)** — Installation, environment variables, provider configs, running CLI & Desktop

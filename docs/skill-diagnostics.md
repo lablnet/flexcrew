@@ -1,5 +1,7 @@
 # Skill diagnostics
 
+New to skills? Start with the [skills user guide](skills.md).
+
 Open **Customize → Skills** in desktop Settings, search for a skill, then select it. The report is scoped to the current agent, model and workspace. The catalog includes installed skills even when the current role cannot execute them, so the reason remains visible.
 
 Opening the catalog or selecting a skill does not boot the VM. **Run checks** starts a bounded, network-isolated dependency probe in the same native guest used by skill execution. It shares no host directories, runs no bundled skill scripts and installs nothing. Checks are serialized against active tasks and settings changes. Successful reports show when dependencies were last verified; refresh or recheck after updating packages or changing the runtime.

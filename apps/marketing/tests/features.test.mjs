@@ -70,3 +70,35 @@ test('development serves feature pages, canonical redirects, placeholders, and g
     assert.equal((await fetch(base+'/assets/features/datahub/overview.png')).status,404);
   } finally {server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
 });
+
+test('skills guide covers discovery, diagnostics, artifacts, and the separate VM runtime',()=>{
+  const skill=features.find(feature=>feature.slug==='skills');
+  assert(skill);
+  assert.equal(skill.status,'current');
+  assert.match(skill.summary,/100\+/);
+  const page=createFeaturePages().get('features/skills/index.html');
+  for(const anchor of ['getting-started','diagnostics','artifacts','custom-workflows','runtime']) assert(page.includes(`id="${anchor}"`));
+  const text=skill.sections.flatMap(section=>section.paragraphs).join(' ');
+  assert.match(text,/Supported agents/);
+  assert.match(text,/Settings → Skills/);
+  assert.match(text,/separate follow-up work/);
+  assert.match(text,/do not fall back to your host or Docker/);
+  assert.match(text,/Ready means the declared checks passed, not that a script was executed/);
+  assert(!skill.sections.some(section=>section.image?.description.includes('example of its instruction file')));
+});
+
+test('both homepage sources link to skills and the repository has a discoverable user guide',async()=>{
+  for(const source of ['index.html','src/pages/index.astro']) {
+    const page=await readFile(new URL(`../${source}`,import.meta.url),'utf8');
+    assert(page.includes('href="/features/skills/"'),source);
+    assert(page.includes('href="/features/skills/#getting-started"'),source);
+  }
+  const guide=await readFile(new URL('../../../docs/skills.md',import.meta.url),'utf8');
+  assert.match(guide,/completing the bundled native VM runtime is separate follow-up work/);
+  for(const [,file] of guide.matchAll(/\]\(([^)#]+\.md)(?:#[^)]*)?\)/g)) {
+    await access(new URL(`../../../docs/${file}`,import.meta.url));
+  }
+  for(const [source,link] of [['../../../README.md','docs/skills.md'],['../../../docs/README.md','skills.md']]) {
+    assert((await readFile(new URL(source,import.meta.url),'utf8')).includes(`](${link})`));
+  }
+});

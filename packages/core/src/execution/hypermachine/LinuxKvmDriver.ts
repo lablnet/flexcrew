@@ -1,5 +1,5 @@
 import * as fs from 'fs';
-import { execSync, spawn, ChildProcess } from 'child_process';
+import { spawn, ChildProcess } from 'child_process';
 import {
   NativeHypervisorDriver,
   VmConfig,
@@ -30,6 +30,10 @@ export class LinuxKvmDriver implements NativeHypervisorDriver {
     }
   }
 
+  getReadiness() {
+    return { ready: false, message: 'KVM guest command transport is not implemented.', sharedDirectories: false };
+  }
+
   async start(config: VmConfig): Promise<void> {
     if (!this.isSupported()) {
       throw new Error('/dev/kvm is not accessible on this Linux host');
@@ -46,6 +50,7 @@ export class LinuxKvmDriver implements NativeHypervisorDriver {
       ].filter(Boolean) as string[];
 
       const runnerBin = candidatePaths.find((p) => fs.existsSync(p));
+      if (!runnerBin) throw new Error('Native KVM runner is unavailable; host execution is disabled.');
       if (runnerBin) {
         const args = [
           '--kernel', config.kernelPath || `${process.env.HOME}/.flexcrew/vm/images/vmlinux`,
@@ -71,33 +76,12 @@ export class LinuxKvmDriver implements NativeHypervisorDriver {
     this.state = 'stopped';
   }
 
-  async execute(options: VmExecOptions): Promise<VmExecResult> {
+  async execute(_options: VmExecOptions): Promise<VmExecResult> {
     if (this.state !== 'running') {
       throw new Error('VM is not running');
     }
-    const start = Date.now();
-    try {
-      // nosemgrep: javascript.lang.security.detect-child-process.detect-child-process
-      const output = execSync(options.cmd, {
-        cwd: options.cwd || process.cwd(),
-        env: { ...process.env, ...(options.env || {}) },
-        timeout: (options.timeoutSec ?? 30) * 1000,
-        encoding: 'utf-8',
-      });
-      return {
-        exitCode: 0,
-        stdout: output,
-        stderr: '',
-        durationMs: Date.now() - start,
-      };
-    } catch (e: any) {
-      return {
-        exitCode: e.status ?? 1,
-        stdout: e.stdout ?? '',
-        stderr: e.stderr ?? String(e.message ?? e),
-        durationMs: Date.now() - start,
-      };
-    }
+    // Until a guest RPC channel exists, never substitute host shell execution.
+    throw new Error('KVM guest command transport is not implemented; host execution is disabled.');
   }
 
   getHealth(): VmHealth {

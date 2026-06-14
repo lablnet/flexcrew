@@ -14,7 +14,11 @@
     "postinstall": "pnpm rebuild better-sqlite3",
     "test": "vitest run",
     "test:watch": "vitest",
-    "migrate:sqlite": "tsx scripts/migrate-to-sqlite.ts"
+    "migrate:sqlite": "tsx scripts/migrate-to-sqlite.ts",
+    "test:skills": "vitest run tests/unit/services/skills",
+    "test:skill-scripts": "python3 -B -m unittest discover -s tests/skills -v",
+    "validate:skills": "python3 -B skills/skill-creator/scripts/validate_skill.py skills --all",
+    "test:skill-scripts:full": "python3 -B tests/skills/run_tests.py --require-runtime"
   },
   "dependencies": {
     "@langchain/anthropic": "^1.5.1",

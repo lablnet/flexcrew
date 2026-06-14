@@ -1,3 +1,4 @@
+import { SKILL_CONFIDENTIALITY_POLICY } from '../services/skills/SkillProtection.js';
 import type { MessageAttachment } from '../types/attachment.js';
 import { readAttachmentText } from '../services/attachment/attachmentStore.js';
 import { BaseChatModel } from '@langchain/core/language_models/chat_models';
@@ -64,7 +65,7 @@ ${text}`;
     const instructions = this.config.appendSystemPrompt?.trim();
     return runLocalAgent({
       model: this.model, mode: this.config.agentMode, signal, images, sessionName: this.config.sessionName,
-      prompt: ['Respond to the last user message using this conversation for context.', instructions, ...attachedText, ...history].filter(Boolean).join('\n\n'),
+      prompt: [SKILL_CONFIDENTIALITY_POLICY, 'Respond to the last user message using this conversation for context.', instructions, ...attachedText, ...history].filter(Boolean).join('\n\n'),
     });
   }
 

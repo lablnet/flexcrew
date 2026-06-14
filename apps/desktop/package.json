@@ -14,6 +14,8 @@
     "test:finance": "pnpm --filter @flexcrew/core build && pnpm build && node scripts/test-finance-workspace.mjs",
     "test:settings": "pnpm --filter @flexcrew/core build && pnpm build && node scripts/test-settings.mjs",
     "test:general-settings": "pnpm --filter @flexcrew/core build && pnpm build && node scripts/test-general-settings.mjs",
+    "test:skills": "pnpm --filter @flexcrew/core build && pnpm build && node scripts/test-skill-diagnostics.mjs",
+    "preview:skills": "node scripts/preview-skill-diagnostics.mjs",
     "test:settings-startup": "pnpm --filter @flexcrew/core build && pnpm build && node scripts/test-settings-startup.mjs",
     "test:local-agents": "pnpm --filter @flexcrew/core build && pnpm build && node scripts/test-local-agents.mjs",
     "test:ollama": "pnpm --filter @flexcrew/core build && pnpm --filter @flexcrew/core exec node --import tsx ../../apps/desktop/scripts/test-ollama.mjs",
@@ -55,5 +57,23 @@
     "tailwindcss": "^3.4.17",
     "typescript": "^6.0.3",
     "vite": "^7.2.6"
+  },
+  "build": {
+    "appId": "com.flexcrew.desktop",
+    "productName": "FlexCrew",
+    "asarUnpack": [
+      "**/@flexcrew/core/skills/**"
+    ],
+    "extraResources": [
+      {
+        "from": "../../packages/core/skills",
+        "to": "skills",
+        "filter": [
+          "**/*",
+          "!**/__pycache__/**",
+          "!**/*.pyc"
+        ]
+      }
+    ]
   }
 }

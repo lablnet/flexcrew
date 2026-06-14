@@ -3,6 +3,27 @@ import { McpManager } from './manager.js';
 
 export class McpHost {
   readonly manager: McpManager;
+  private applied = new WeakMap<AgentRuntime, number>();
+  private backgroundGeneration = 0;
+  private backgroundError: string | undefined;
+
+  /** Call only at a turn boundary; connections never mutate an active graph. */
+  applyAvailableTools(agent: AgentRuntime): void {
+    if (this.applied.get(agent) === this.manager.toolRevision) return;
+    agent.applyMcpTools(this.manager);
+    this.applied.set(agent, this.manager.toolRevision);
+  }
+
+  startBackground(): void {
+    const generation = ++this.backgroundGeneration;
+    this.backgroundError = undefined;
+    void this.manager.loadAll().catch((error: unknown) => {
+      if (generation !== this.backgroundGeneration) return;
+      this.backgroundError = error instanceof Error ? error.message : String(error);
+    });
+  }
+
+  getStartupError(): string | undefined { return this.backgroundError; }
 
   constructor(projectRoot: string) {
     this.manager = new McpManager(projectRoot);
@@ -10,12 +31,12 @@ export class McpHost {
 
   async initialLoad(agent: AgentRuntime): Promise<void> {
     await this.manager.loadAll();
-    agent.applyMcpTools(this.manager);
+    this.applyAvailableTools(agent);
   }
 
   async reload(agent: AgentRuntime): Promise<string> {
     await this.manager.reload();
-    agent.applyMcpTools(this.manager);
+    this.applyAvailableTools(agent);
     const connected = this.manager.loaded.length;
     const toolCount = this.manager.getTools().length;
     const errors = this.manager.getErrors();
@@ -27,6 +48,7 @@ export class McpHost {
   }
 
   async shutdown(): Promise<void> {
+    this.backgroundGeneration++;
     await this.manager.disconnectAll();
   }
 }

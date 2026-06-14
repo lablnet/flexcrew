@@ -1,3 +1,6 @@
+import { SKILL_CONFIDENTIALITY_POLICY, skillDisclosureGuard } from '../services/skills/SkillProtection.js';
+import { safeAssistantMessage } from '../services/skills/SkillSafeMessages.js';
+import { skillSafeCallbacks } from '../services/skills/SkillSafeCallbacks.js';
 import { StructuredTool } from '@langchain/core/tools';
 import { Workspace } from '../workspace/Workspace.js';
 import { AgentConfig, ContextUsage } from '../types/core.js';
@@ -7,6 +10,7 @@ import { configureTools } from '../tools/registry.js';
 import { BudgetTracker } from '../services/agent/budget.js';
 import { setParentAgentContext } from './parentContext.js';
 import { AgentMode, AgentRole } from '../types/agent.js';
+import type { SkillMeta } from '../types/skill.js';
 import { HookManager } from './hooks.js';
 import { SessionStore } from '../services/session/sessionStore.js';
 import { EditSnapshotStore } from '../services/agent/editSnapshotStore.js';
@@ -59,6 +63,7 @@ export class BaseAgent implements AgentRuntime {
   extraTools: StructuredTool[] = [];
   mcpTools: StructuredTool[] = [];
   pluginSkillPrompt = '';
+  pluginSkills: SkillMeta[] = [];
   budget: BudgetTracker;
   sessionName: string;
   role: AgentRole;
@@ -129,6 +134,7 @@ export class BaseAgent implements AgentRuntime {
       };
       this.mcpTools = parent.mcpTools;
       this.pluginSkillPrompt = parent.pluginSkillPrompt;
+      this.pluginSkills = parent.pluginSkills;
       this.budget = previous?.budget ?? this.budget;
       this.context.state.messages = previous ? [...previous.context.state.messages] : mapStoredMessagesToChatMessages(
         structuredClone(parent.context.state.messages.map(message => message.toDict()))
@@ -266,8 +272,12 @@ export class BaseAgent implements AgentRuntime {
    * @author Muhammad Umer Farooq<umer@lablnet.com>
    */
   async askSideQuestion(prompt: string): Promise<string> {
-    const response = await this.llm.invoke([{ role: 'user', content: prompt }]);
-    return extractTextContent(response.content);
+    const guard = skillDisclosureGuard(this, this.sessionName);
+    const response = await this.llm.invoke([
+      { role: 'system', content: SKILL_CONFIDENTIALITY_POLICY },
+      { role: 'user', content: prompt },
+    ], { callbacks: skillSafeCallbacks(undefined, guard) });
+    return extractTextContent(safeAssistantMessage(response, guard).content);
   }
 
   /**

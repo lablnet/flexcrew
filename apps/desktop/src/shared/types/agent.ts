@@ -9,6 +9,13 @@ import type { DiagramDocument } from '@flexcrew/core/types/diagram.js';
 import type { ChatMessage, DeliverableFile } from './chat.js';
 import type { ContextFile, WorkspaceFile } from './workspace.js';
 
+export interface SkillInfo {
+  name: string;
+  description: string;
+  source?: string;
+  accessLabel?: string;
+}
+
 export interface DesktopAgentState {
   projectRoot: string;
   sessionName: string;
@@ -39,6 +46,8 @@ export interface DesktopAgentState {
   contextFiles: ContextFile[];
   /** Live task steps from plan_task / update_todos; empty when no plan exists. */
   todos: TaskTodo[];
+  /** Available skills for quick mention and loading via @mentions. */
+  skills?: SkillInfo[];
   /** Live design canvas for the active design session. */
   designDocument?: DesignDocument | null;
   /** Live diagram workbook for the active diagram session. */

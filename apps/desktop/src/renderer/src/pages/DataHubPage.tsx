@@ -13,7 +13,7 @@ import { useDataHubWorkflow } from '../hooks/useDataHubWorkflow.js';
 import { templateRepairPrompt } from '../lib/datahubPrompts.js';
 import { useEffect, useState, useRef } from 'react';
 import { Database } from 'lucide-react';
-import type { ChatMessage, SlashCommandInfo, MessageAttachment } from '../../../shared/types.js';
+import type { ChatMessage, MessageAttachment, SkillInfo, SlashCommandInfo } from '../../../shared/types.js';
 import type { ContextUsage } from '@flexcrew/core/types/core.js';
 import type { AgentMode } from '@flexcrew/core/types/agent.js';
 import { ChatView } from '../components/chat/ChatView.js';
@@ -34,6 +34,7 @@ interface DataHubPageProps {
   status: string;
   error: string | null;
   commands: SlashCommandInfo[];
+  skills?: SkillInfo[];
   onSend: (text: string, attachments?: MessageAttachment[]) => void;
   onInterrupt: () => void;
 }
@@ -51,6 +52,7 @@ export function DataHubPage({
   status,
   error,
   commands,
+  skills,
   onSend,
   onInterrupt,
 }: DataHubPageProps) {
@@ -146,6 +148,7 @@ export function DataHubPage({
           onInterrupt={interrupt}
           processing={processing || !!workflow.running}
           commands={commands}
+          skills={skills}
           activeTab="datahub"
           sessionName={sessionName}
           agentMode={agentMode}

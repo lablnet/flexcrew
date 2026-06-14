@@ -1,0 +1,15 @@
+{
+  "tasks": [
+    {
+      "id": "EXAMPLE-1",
+      "task": "Replace with a real milestone",
+      "owner": "",
+      "status": "Not Started",
+      "start_date": "2026-01-01",
+      "due_date": "2026-01-07",
+      "progress": 0,
+      "risk": "",
+      "dependencies": ""
+    }
+  ]
+}

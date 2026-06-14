@@ -1,0 +1,42 @@
+{
+  "scripts/a11y_audit.py": {
+    "python": [],
+    "binaries": []
+  },
+  "scripts/accept_tracked_changes.py": {
+    "python": [],
+    "binaries": []
+  },
+  "scripts/comments_strip.py": {
+    "python": [],
+    "binaries": []
+  },
+  "scripts/create_docx.py": {
+    "python": [],
+    "binaries": []
+  },
+  "scripts/redact_docx.py": {
+    "python": [],
+    "binaries": []
+  },
+  "scripts/render_docx.py": {
+    "python": [],
+    "binaries": [
+      "libreoffice|soffice"
+    ],
+    "anyOf": [
+      {
+        "python": [],
+        "binaries": [
+          "pdftoppm"
+        ]
+      },
+      {
+        "python": [
+          "PyMuPDF"
+        ],
+        "binaries": []
+      }
+    ]
+  }
+}

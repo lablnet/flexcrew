@@ -1,14 +1,15 @@
 /**
- * Cowork tool: create formatted Markdown documents in outputs/.
+ * Cowork tool: create formatted DOCX or Markdown documents in outputs/.
  */
 import { z } from 'zod';
 import * as fs from 'fs';
 import * as path from 'path';
 import { CoreTool } from '../base.js';
+import { buildDocxBuffer } from '../../utils/officeXml.js';
 import { CREATE_DOCUMENT_TOOL_DESCRIPTION } from '../../prompts/tools/cowork/createDocument.js';
 
 const schema = z.object({
-  filename: z.string().describe('Output path under outputs/ (e.g. report.md)'),
+  filename: z.string().describe('Output path under outputs/ (e.g. report.docx or report.md)'),
   title: z.string().describe('Document title'),
   sections: z
     .array(
@@ -35,6 +36,12 @@ export class CreateDocumentTool extends CoreTool<typeof schema> {
     const outputsDir = path.join(this.workspace.root, 'outputs');
     if (!fs.existsSync(outputsDir)) fs.mkdirSync(outputsDir, { recursive: true });
     const outPath = path.join(outputsDir, filename);
+
+    if (filename.toLowerCase().endsWith('.docx')) {
+      const buffer = await buildDocxBuffer({ title, sections });
+      fs.writeFileSync(outPath, buffer);
+      return `[OK] Created outputs/${filename} (${sections.length} sections, docx)`;
+    }
 
     const parts = [`# ${title}`, ''];
     for (const s of sections) {

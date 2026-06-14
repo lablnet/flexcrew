@@ -6,8 +6,10 @@ import { AIMessage, HumanMessage, ToolMessage } from '@langchain/core/messages';
 import {
   denormalizeGeminiCoordinate,
   imagePixelToLogicalPoint,
+} from '../../../src/services/desktopControl/coordinates.js';
+import { executeNativeComputerAction } from '../../../src/services/desktopControl/nativeActionTranslator.js';
+import {
   detectNativeComputerUseProvider,
-  executeNativeComputerAction,
   createScopedNativeComputerUseTool,
 } from '../../../src/llm/computerUseAdapter.js';
 import { prepareModelHistory } from '../../../src/llm/modelHistory.js';

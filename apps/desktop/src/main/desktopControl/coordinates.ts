@@ -1,5 +1,5 @@
 import type { DesktopBounds } from '@flexcrew/core/types/desktopControl.js';
-import { imagePixelToLogicalPoint as convertPixelToLogical } from '@flexcrew/core/llm/computerUseAdapter.js';
+import { imagePixelToLogicalPoint as convertPixelToLogical } from '@flexcrew/core/services/desktopControl/coordinates.js';
 
 export function imagePixelToLogicalPoint(
   imgX: number,

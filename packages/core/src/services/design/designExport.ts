@@ -2,6 +2,8 @@ import * as fs from 'fs';
 import * as path from 'path';
 import JSZip from 'jszip';
 import type { DesignArtboard, DesignDocument, DesignElement, DesignExportFormat } from '../../types/design.js';
+import { encodeCanvasFig } from './figKiwi.js';
+import { buildXdArchive } from './xdExport.js';
 
 function escapeXml(text: string): string {
   return text
@@ -84,42 +86,7 @@ async function exportAsSvg(doc: DesignDocument): Promise<Buffer> {
 }
 
 async function exportAsXd(doc: DesignDocument): Promise<Buffer> {
-  const zip = new JSZip();
-  const fileId = uuid();
-  const artboardIds = doc.artboards.map(() => uuid());
-
-  const manifest = {
-    version: '40.1.0',
-    id: fileId,
-    name: doc.name,
-    children: ['artwork/pasteboard'],
-    resources: doc.artboards.map((_, i) => `resources/graphics/artboard-${i}.svg`),
-    created: new Date().toISOString(),
-    generator: 'FlexCrew Design',
-  };
-
-  const pasteboard = {
-    version: '40.1.0',
-    artboards: doc.artboards.map((ab, i) => ({
-      id: artboardIds[i],
-      name: ab.name,
-      width: ab.width,
-      height: ab.height,
-      background: ab.background,
-      graphic: `resources/graphics/artboard-${i}.svg`,
-    })),
-  };
-
-  zip.file('manifest', JSON.stringify(manifest, null, 2));
-  zip.file('artwork/pasteboard', JSON.stringify(pasteboard, null, 2));
-
-  for (let i = 0; i < doc.artboards.length; i++) {
-    zip.file(`resources/graphics/artboard-${i}.svg`, artboardToSvg(doc.artboards[i]));
-  }
-
-  zip.file('metadata/creator', JSON.stringify({ name: 'FlexCrew', version: '0.1.0' }));
-
-  return zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE' });
+  return buildXdArchive(doc, artboardToSvg, uuid());
 }
 
 async function exportAsFig(doc: DesignDocument): Promise<Buffer> {
@@ -165,12 +132,14 @@ async function exportAsFig(doc: DesignDocument): Promise<Buffer> {
     })),
   };
 
+  zip.file('canvas.fig', encodeCanvasFig(doc));
+
   zip.file('meta.json', JSON.stringify({
     file_name: doc.name,
     file_key: fileKey,
     generator: 'FlexCrew Design Export',
-    format: 'fig-compatible',
-    note: 'Import SVG artboards into Figma via File > Import if direct open is unsupported.',
+    format: 'fig-kiwi',
+    version: 22,
   }, null, 2));
 
   zip.file('document.json', JSON.stringify(figDocument, null, 2));

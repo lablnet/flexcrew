@@ -32,6 +32,15 @@ pnpm build
 > pnpm --filter @flexcrew/desktop rebuild:electron
 > ```
 
+> [!IMPORTANT]
+> **Desktop Computer Use Native Helper (Release & Local Builds):**
+> `pnpm build` only compiles TypeScript/Vite bundles—it does **not** automatically compile the OS-specific Desktop Computer Use helper binary (`native/desktop-control/bin/<platform>/flexcrew-desktop-helper`), which is gitignored.
+> When packaging Electron for release with `electron-builder` (or after editing `native/desktop-control/`), build the helper for your current OS first so `extraResources` bundles it into `resources/native-bin/`:
+> ```bash
+> pnpm --filter @flexcrew/desktop build:native-helper
+> ```
+> (Platform-specific scripts: `build:native-helper:mac` via `swiftc`, `build:native-helper:win` via `dotnet`, and `build:native-helper:linux` via `cargo`.)
+
 ---
 
 ## 3. Environment Configuration (`.env`)

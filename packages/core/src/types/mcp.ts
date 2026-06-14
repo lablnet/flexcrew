@@ -23,6 +23,16 @@ export interface MCPHttpConfig {
   transport: 'http' | 'sse';
   url: string;
   headers?: Record<string, string>;
+  /** Public native OAuth client. Endpoints are explicitly configured, never taken from tool output. */
+  oauth?: ConnectorOAuthConfig;
+}
+
+export interface ConnectorOAuthConfig {
+  clientId: string;
+  authorizationUrl: string;
+  tokenUrl: string;
+  revocationUrl?: string;
+  scopes?: string[];
 }
 
 export type MCPServerConfig = MCPStdioConfig | MCPHttpConfig;

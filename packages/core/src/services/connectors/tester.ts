@@ -5,9 +5,10 @@ import type { ConnectorTestResult } from '../../types/connectors.js';
 export async function testConnectorConnection(
   name: string,
   config: MCPServerConfig,
-  timeoutMs = 10000
+  timeoutMs = 10000,
+  projectRoot?: string
 ): Promise<ConnectorTestResult> {
-  const connection = new McpConnection(name || 'test-connector', config);
+  const connection = new McpConnection(name || 'test-connector', config, projectRoot);
   let timer: NodeJS.Timeout | undefined;
 
   try {
@@ -20,7 +21,7 @@ export async function testConnectorConnection(
     await Promise.race([connection.connect(), timeoutPromise]);
 
     const tools = connection.getTools();
-    const toolNames = tools.map(t => t.name);
+    const toolNames = tools.map((t) => t.name);
 
     return {
       ok: true,
@@ -43,4 +44,3 @@ export async function testConnectorConnection(
     }
   }
 }
-

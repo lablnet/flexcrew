@@ -24,7 +24,12 @@ import {
 } from '@flexcrew/core';
 import { localAgentToolEndpoint } from '../localAgents/runner.js';
 import { loadDesignDocument } from './state.js';
-import { formatAssistantContent,toolActivityLabel,projectToolResult,saveLocalToolActivity } from './messages.js';
+import {
+  formatAssistantContent,
+  toolActivityLabel,
+  projectToolResult,
+  saveLocalToolActivity,
+} from './messages.js';
 import { createDesktopModelCallbacks } from '../agentStreamCallbacks.js';
 import { desktopSettings } from '../settings/settingsService.js';
 import { dataHubBrowser } from '../browser/datahubBrowser.js';
@@ -32,13 +37,13 @@ import type { AgentMode } from '@flexcrew/core/types/agent.js';
 import type { Question } from '@flexcrew/core/types/qa.js';
 import { ApprovalType } from '@flexcrew/core/types/core.js';
 import {
-normalizeToolName,
-normalizeToolResult,
-toolInputLabel,
-toolActionLabel
+  normalizeToolName,
+  normalizeToolResult,
+  toolInputLabel,
+  toolActionLabel,
 } from '@flexcrew/core/utils/toolResult.js';
 import type { ChatMessage } from '../../shared/types.js';
-import type { MessageAttachment,StagedAttachmentInput } from '@flexcrew/core/types/attachment.js';
+import type { MessageAttachment, StagedAttachmentInput } from '@flexcrew/core/types/attachment.js';
 import { buildCommandContext } from '../commandBridge.js';
 import { getDesktopAppRoot } from '../desktopPaths.js';
 import { resolve } from 'node:path';
@@ -68,7 +73,13 @@ function resolveSkillPrompt(input: string, agent: AgentInstance): string {
   return names.length ? withSkillPreamble(input, names) : input;
 }
 
-export function createDesktopTurns({ session, emit, pushState, hasWorkspaceFolder, isReloadingSettings }: TurnDependencies) {
+export function createDesktopTurns({
+  session,
+  emit,
+  pushState,
+  hasWorkspaceFolder,
+  isReloadingSettings,
+}: TurnDependencies) {
   let processing = false;
   let localToolTurn = false;
   let sideTurnActive = false;
@@ -107,7 +118,10 @@ export function createDesktopTurns({ session, emit, pushState, hasWorkspaceFolde
     });
 
     setGlobalApprovalHandler(async (type: ApprovalType, details: string) => {
-      if (session.config?.permissionMode === 'act' && type !== 'file_delete' && type !== 'skill_network') {
+      if (
+        session.config?.permissionMode === 'act' &&
+        !['file_delete', 'skill_network', 'integration_action', 'filesystem_access'].includes(type)
+      ) {
         return [true, 'act-without-asking', false];
       }
       if (session.config && shouldAutoApprove(type, session.config, approvalSession)) {
@@ -123,15 +137,21 @@ export function createDesktopTurns({ session, emit, pushState, hasWorkspaceFolde
     });
   }
 
-  const pendingApprovals = new Map<string, {
-    type: ApprovalType;
-    details: string;
-    resolve: (value: [boolean, string, boolean]) => void;
-  }>();
+  const pendingApprovals = new Map<
+    string,
+    {
+      type: ApprovalType;
+      details: string;
+      resolve: (value: [boolean, string, boolean]) => void;
+    }
+  >();
 
-  const pendingQA = new Map<string, {
-    resolve: (answers: Record<string, string>) => void;
-  }>();
+  const pendingQA = new Map<
+    string,
+    {
+      resolve: (answers: Record<string, string>) => void;
+    }
+  >();
 
   function notifyInteractionChange(): void {
     interactionListener?.(pendingApprovals.size > 0 || pendingQA.size > 0);
@@ -139,7 +159,7 @@ export function createDesktopTurns({ session, emit, pushState, hasWorkspaceFolde
 
   function resolveMessageAttachments(
     staged?: StagedAttachmentInput[],
-    existing?: MessageAttachment[],
+    existing?: MessageAttachment[]
   ): MessageAttachment[] {
     if (existing?.length) return existing;
     if (!staged?.length || !session.config) return [];
@@ -198,7 +218,7 @@ export function createDesktopTurns({ session, emit, pushState, hasWorkspaceFolde
     text: string,
     attachmentInputs?: StagedAttachmentInput[],
     existingAttachments?: MessageAttachment[],
-    side?: SideTurn,
+    side?: SideTurn
   ): Promise<boolean> {
     if (!session.boot || !session.config || processing || isReloadingSettings()) {
       if (side) throw new Error('Wait for the current turn or settings update to finish.');
@@ -219,7 +239,10 @@ export function createDesktopTurns({ session, emit, pushState, hasWorkspaceFolde
     const bridgeTools = localAgentSupportsTools(provider);
     if (localAgent && !bridgeTools && (mode === 'datahub' || mode === 'finance')) {
       if (side) throw new Error('Choose a model with FlexCrew tools for this workspace.');
-      emit('agent:error', { message: 'Select Codex CLI, Claude Code, an API provider, or Ollama for Finance and DataHub.' });
+      emit('agent:error', {
+        message:
+          'Select Codex CLI, Claude Code, an API provider, or Ollama for Finance and DataHub.',
+      });
       return false;
     }
     if ((!localAgent || bridgeTools) && !hasWorkspaceFolder(mode)) {
@@ -316,7 +339,9 @@ export function createDesktopTurns({ session, emit, pushState, hasWorkspaceFolde
     };
 
     try {
-      const attachedContext = savedAttachments.length ? ingestAttachmentsForAgent(agent, savedAttachments) : undefined;
+      const attachedContext = savedAttachments.length
+        ? ingestAttachmentsForAgent(agent, savedAttachments)
+        : undefined;
       let lastToolLabel = '';
 
       agent.onToolStart = (name: unknown, input: unknown) => {
@@ -344,51 +369,81 @@ export function createDesktopTurns({ session, emit, pushState, hasWorkspaceFolde
         const toolName = normalizeToolName(name);
         const content = normalizeToolResult(output);
         const result = projectToolResult({
-          toolName, content, rawOutput: output, label: lastToolLabel,
+          toolName,
+          content,
+          rawOutput: output,
+          label: lastToolLabel,
           sessionRoot: sessionStoreRoot(),
           sessionName: session.config?.sessionName || 'default',
           transient: !!side,
         });
-        if (result) appendToolMessage({ ...result, id: msgId(), timestamp: new Date().toISOString() });
+        if (result)
+          appendToolMessage({ ...result, id: msgId(), timestamp: new Date().toISOString() });
         publishTurn('agent:tool-end', { name: toolName, output: content.slice(0, 500) });
-        if ((!side && (toolName === 'plan_task' || toolName === 'update_todos')) || DESIGN_CANVAS_TOOLS.has(toolName)) {
+        if (
+          (!side && (toolName === 'plan_task' || toolName === 'update_todos')) ||
+          DESIGN_CANVAS_TOOLS.has(toolName)
+        ) {
           if (!side) pushState();
           if (DESIGN_CANVAS_TOOLS.has(toolName)) {
-            emit('agent:canvas-updated', { designDocument: loadDesignDocument(session.config, sessionStoreRoot()) });
+            emit('agent:canvas-updated', {
+              designDocument: loadDesignDocument(session.config, sessionStoreRoot()),
+            });
           }
         }
       };
 
-      const callbacks = [createDesktopModelCallbacks(agent.config.stream, publishTurn, (content, outputAttachments) => {
-        const formatted = formatAssistantContent(content);
-        const attachments = localAgent ? outputAttachments : undefined;
-        if (formatted || attachments?.length) {
-          publishedAnswer = true;
-          append({ id: msgId(), role: 'assistant', content: formatted, attachments,
-            model: agent.config.model, kind: 'markdown', timestamp: new Date().toISOString() });
-        }
-      })];
+      const callbacks = [
+        createDesktopModelCallbacks(
+          agent.config.stream,
+          publishTurn,
+          (content, outputAttachments) => {
+            const formatted = formatAssistantContent(content);
+            const attachments = localAgent ? outputAttachments : undefined;
+            if (formatted || attachments?.length) {
+              publishedAnswer = true;
+              append({
+                id: msgId(),
+                role: 'assistant',
+                content: formatted,
+                attachments,
+                model: agent.config.model,
+                kind: 'markdown',
+                timestamp: new Date().toISOString(),
+              });
+            }
+          }
+        ),
+      ];
 
       const rawInput = (side?.input ?? trimmed) || 'Please review the attached files.';
       const effectiveInput = resolveSkillPrompt(rawInput, agent);
-      const invoke = () => agent.invoke(effectiveInput, attachedContext, undefined, {
-        callbacks,
-        signal,
-        invokeOptions: savedAttachments.length > 0 ? { attachments: savedAttachments } : undefined,
-      });
+      const invoke = () =>
+        agent.invoke(effectiveInput, attachedContext, undefined, {
+          callbacks,
+          signal,
+          invokeOptions:
+            savedAttachments.length > 0 ? { attachments: savedAttachments } : undefined,
+        });
       if (bridgeTools) {
-        const workspaceFreeChat = mode === 'chat' && resolve(agent.workspace.root) === resolve(getDesktopAppRoot());
+        const workspaceFreeChat =
+          mode === 'chat' && resolve(agent.workspace.root) === resolve(getDesktopAppRoot());
         bridge = await openTurnToolServer(agent, cancelPendingInteractions, workspaceFreeChat);
         signal.throwIfAborted();
-        await localAgentToolEndpoint.run({
-          url: bridge.url,
-          transient: !!side,
-          watchInteractions(listener) {
-            interactionListener = listener;
-            notifyInteractionChange();
-            return () => { if (interactionListener === listener) interactionListener = undefined; };
+        await localAgentToolEndpoint.run(
+          {
+            url: bridge.url,
+            transient: !!side,
+            watchInteractions(listener) {
+              interactionListener = listener;
+              notifyInteractionChange();
+              return () => {
+                if (interactionListener === listener) interactionListener = undefined;
+              };
+            },
           },
-        }, invoke);
+          invoke
+        );
       } else if (localAgent && side) {
         await localAgentToolEndpoint.run({ transient: true }, invoke);
       } else {
@@ -398,8 +453,14 @@ export function createDesktopTurns({ session, emit, pushState, hasWorkspaceFolde
       if (side && !publishedAnswer) {
         const answer = agent.getLastAiContent();
         if (answer && answer !== previousAnswer) {
-          append({ id: msgId(), role: 'assistant', content: answer,
-            model: agent.config.model, kind: 'markdown', timestamp: new Date().toISOString() });
+          append({
+            id: msgId(),
+            role: 'assistant',
+            content: answer,
+            model: agent.config.model,
+            kind: 'markdown',
+            timestamp: new Date().toISOString(),
+          });
         }
       }
       if (agent.lastAutoCompact) {
@@ -421,8 +482,14 @@ export function createDesktopTurns({ session, emit, pushState, hasWorkspaceFolde
     } catch (e: unknown) {
       const message = e instanceof Error ? e.message : String(e);
       if (side && partial) {
-        append({ id: msgId(), role: 'assistant', content: partial,
-          model: agent.config.model, kind: 'markdown', timestamp: new Date().toISOString() });
+        append({
+          id: msgId(),
+          role: 'assistant',
+          content: partial,
+          model: agent.config.model,
+          kind: 'markdown',
+          timestamp: new Date().toISOString(),
+        });
       }
       if (!isRunAborted(signal) && message !== 'Interrupted') {
         if (side) throw e;
@@ -450,7 +517,8 @@ export function createDesktopTurns({ session, emit, pushState, hasWorkspaceFolde
 
   function interruptAgent(side = false): void {
     if (side !== sideTurnActive) return;
-    if (session.config?.sessionName) dataHubBrowser.pause(session.config.sessionName,'interrupted');
+    if (session.config?.sessionName)
+      dataHubBrowser.pause(session.config.sessionName, 'interrupted');
     abortRun();
     cancelPendingInteractions();
     session.boot?.agent.saveHistory();
@@ -485,11 +553,29 @@ export function createDesktopTurns({ session, emit, pushState, hasWorkspaceFolde
   }
 
   return {
-    sendMessage: (text: string, staged?: StagedAttachmentInput[], attachments?: MessageAttachment[]) =>
-      runTurn(text, staged, attachments),
+    sendMessage: (
+      text: string,
+      staged?: StagedAttachmentInput[],
+      attachments?: MessageAttachment[]
+    ) => runTurn(text, staged, attachments),
     sendSideMessage: (text: string, side: SideTurn) => runTurn(text, undefined, undefined, side),
-    interruptAgent, requestCoworkFolderPermission, resolveApproval, resolveQA, cancelQA,
-    resetInteractions, get processing() { return processing; }, get localToolTurn() { return localToolTurn; },
-    get sideTurnActive() { return sideTurnActive; },
-    setIdle() { processing = false; } };
+    interruptAgent,
+    requestCoworkFolderPermission,
+    resolveApproval,
+    resolveQA,
+    cancelQA,
+    resetInteractions,
+    get processing() {
+      return processing;
+    },
+    get localToolTurn() {
+      return localToolTurn;
+    },
+    get sideTurnActive() {
+      return sideTurnActive;
+    },
+    setIdle() {
+      processing = false;
+    },
+  };
 }

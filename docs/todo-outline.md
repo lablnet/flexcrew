@@ -158,12 +158,15 @@
 - [ ] LLM generates/edits Mermaid (flowchart, sequence, ER, architecture)
 - [ ] Export PNG, SVG, PDF from Mermaid
 
-### Integration
+### Cowork connected apps
 
-- [ ] Integration agent — third-party SaaS via connectors (Gmail, GMeet, Zoom, calendars, CRMs)
-- [ ] Connector-defined tools only; no shell or repo access
-- [ ] OAuth/API credentials stored per user workspace
-- [ ] Connector specialists — spawn domain helpers (email, calendar, meetings, CRM) via `spawn_subagent`
+- [x] Connected-app workflows inside Cowork using existing SaaS connectors (Gmail, GMeet, Zoom, calendars, CRMs)
+- [x] Cowork document/skill/VM tools plus scoped connector/file access; explicit approval for connector actions and additional paths; existing Cowork execution policy retained
+- [x] Workspace-scoped API credential references and OAuth tokens; public native HTTP OAuth supports PKCE sign-in, refresh, and disconnect
+- [x] Cowork connector specialists — email, calendar, meetings, CRM via `spawn_subagent`, inheriting parent access limits without recursive delegation
+- [x] Regression tests and [Cowork connector documentation](integration.md)
+- [x] Cowork consolidation verification — monorepo build, desktop type checks, focused connector/approval tests, and legacy-history checks
+- [ ] Full-suite follow-up — four storage migration/schedule assertions failed in the broader regression run
 
 ### Server
 

@@ -1,12 +1,7 @@
 import type { MCPTransportType, McpConfigScope } from './mcp.js';
 
 export type ConnectorCategory =
-  | 'development'
-  | 'workspace'
-  | 'communication'
-  | 'knowledge'
-  | 'database'
-  | 'custom';
+  'development' | 'workspace' | 'communication' | 'knowledge' | 'database' | 'custom';
 
 export interface ConnectorCredentialField {
   key: string;
@@ -76,6 +71,7 @@ export interface ConnectorInstallInput {
   cwd?: string;
   url?: string;
   secrets?: Record<string, string>;
+  oauth?: import('./mcp.js').ConnectorOAuthConfig;
   revision?: string;
 }
 
@@ -85,4 +81,3 @@ export interface ConnectorTestResult {
   toolNames: string[];
   error?: string;
 }
-

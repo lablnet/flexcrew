@@ -19,27 +19,68 @@ export interface AgentApi {
   onSideChatUpdate(callback: (event: SideChatEvent) => void): () => void;
   getSettings(): Promise<import('@flexcrew/core/services/settings/types.js').SettingsSnapshot>;
   onSettingsChanged(callback: () => void): () => void;
-  savePreferences(input: import('@flexcrew/core/services/settings/preferences.js').PreferencesInput): Promise<import('@flexcrew/core/services/settings/types.js').SettingsSnapshot>;
-  saveProvider(input: import('@flexcrew/core/services/settings/types.js').ProviderInput): Promise<import('@flexcrew/core/services/settings/types.js').SettingsSnapshot>;
-  discoverModels(id: import('@flexcrew/core/services/settings/types.js').ProviderId, endpoint?: string, apiKey?: string, refresh?: boolean): Promise<import('@flexcrew/core/services/settings/types.js').ModelDiscovery>;
+  savePreferences(
+    input: import('@flexcrew/core/services/settings/preferences.js').PreferencesInput
+  ): Promise<import('@flexcrew/core/services/settings/types.js').SettingsSnapshot>;
+  saveProvider(
+    input: import('@flexcrew/core/services/settings/types.js').ProviderInput
+  ): Promise<import('@flexcrew/core/services/settings/types.js').SettingsSnapshot>;
+  discoverModels(
+    id: import('@flexcrew/core/services/settings/types.js').ProviderId,
+    endpoint?: string,
+    apiKey?: string,
+    refresh?: boolean
+  ): Promise<import('@flexcrew/core/services/settings/types.js').ModelDiscovery>;
   detectLocalAgents(): Promise<import('./settings.js').LocalAgentDetection>;
-  connectLocalAgent(id: import('@flexcrew/core/services/settings/types.js').LocalAgentId): Promise<import('@flexcrew/core/services/settings/types.js').SettingsSnapshot>;
-  openLocalAgentHelp(id: import('@flexcrew/core/services/settings/types.js').LocalAgentId): Promise<void>;
+  connectLocalAgent(
+    id: import('@flexcrew/core/services/settings/types.js').LocalAgentId
+  ): Promise<import('@flexcrew/core/services/settings/types.js').SettingsSnapshot>;
+  openLocalAgentHelp(
+    id: import('@flexcrew/core/services/settings/types.js').LocalAgentId
+  ): Promise<void>;
   detectOllama(endpoint?: string): Promise<import('./settings.js').OllamaDetection>;
   getIntegrations(): Promise<import('./settings.js').IntegrationSnapshot>;
+  authorizeConnector(
+    name: string,
+    revision: string
+  ): Promise<import('./settings.js').IntegrationSnapshot>;
+  disconnectConnector(
+    name: string,
+    revision: string
+  ): Promise<import('./settings.js').IntegrationSnapshot>;
   getConnectorCatalog(): Promise<import('@flexcrew/core/types/connectors.js').ConnectorPreset[]>;
-  testConnector(input: import('./settings.js').McpSettingsInput): Promise<import('@flexcrew/core/types/connectors.js').ConnectorTestResult>;
-  saveMcpServer(input: import('./settings.js').McpSettingsInput): Promise<import('./settings.js').IntegrationSnapshot>;
-  removeMcpServer(name: string, scope: 'global' | 'local', revision: string): Promise<import('./settings.js').IntegrationSnapshot>;
-  togglePlugin(root: string, enabled: boolean, revision: string): Promise<import('./settings.js').IntegrationSnapshot>;
+  testConnector(
+    input: import('./settings.js').McpSettingsInput
+  ): Promise<import('@flexcrew/core/types/connectors.js').ConnectorTestResult>;
+  saveMcpServer(
+    input: import('./settings.js').McpSettingsInput
+  ): Promise<import('./settings.js').IntegrationSnapshot>;
+  removeMcpServer(
+    name: string,
+    scope: 'global' | 'local',
+    revision: string
+  ): Promise<import('./settings.js').IntegrationSnapshot>;
+  togglePlugin(
+    root: string,
+    enabled: boolean,
+    revision: string
+  ): Promise<import('./settings.js').IntegrationSnapshot>;
   reloadIntegrations(): Promise<import('./settings.js').IntegrationSnapshot>;
   addPluginDirectory(): Promise<import('./settings.js').IntegrationSnapshot>;
   openOllamaDownload(): Promise<void>;
   onSetupRequired(callback: () => void): () => void;
-  listFinanceWorkspaces(): Promise<import('@flexcrew/core/types/finance.js').FinanceWorkspaceSummary[]>;
-  loadFinanceWorkspace(id: string): Promise<import('@flexcrew/core/types/finance.js').FinanceWorkspace>;
-  saveFinanceWorkspace(input: import('@flexcrew/core/types/finance.js').FinanceWorkspaceInput): Promise<import('@flexcrew/core/types/finance.js').FinanceWorkspace>;
-  pickFinanceImport(): Promise<import('@flexcrew/core/types/finance.js').FinanceImportPreview | null>;
+  listFinanceWorkspaces(): Promise<
+    import('@flexcrew/core/types/finance.js').FinanceWorkspaceSummary[]
+  >;
+  loadFinanceWorkspace(
+    id: string
+  ): Promise<import('@flexcrew/core/types/finance.js').FinanceWorkspace>;
+  saveFinanceWorkspace(
+    input: import('@flexcrew/core/types/finance.js').FinanceWorkspaceInput
+  ): Promise<import('@flexcrew/core/types/finance.js').FinanceWorkspace>;
+  pickFinanceImport(): Promise<
+    import('@flexcrew/core/types/finance.js').FinanceImportPreview | null
+  >;
   selectFinanceWorkspace(id: string): Promise<DesktopAgentState>;
   askFinance(id: string, revision: number, question: string): Promise<DesktopAgentState | null>;
   getDataHubQualitySettings(
@@ -199,9 +240,17 @@ export interface AgentApi {
   getState: () => Promise<DesktopAgentState | null>;
   listCommands: () => Promise<SlashCommandInfo[]>;
   listSkills: () => Promise<SkillInfo[]>;
-  skillDiagnosticCatalog(): Promise<import('@flexcrew/core/types/skillDiagnostics.js').SkillDiagnosticCatalog>;
-  inspectSkill(name: string): Promise<{ scope: string; report: import('@flexcrew/core/types/skillDiagnostics.js').SkillDiagnosticReport }>;
-  checkSkill(name: string): Promise<{ scope: string; report: import('@flexcrew/core/types/skillDiagnostics.js').SkillDiagnosticReport }>;
+  skillDiagnosticCatalog(): Promise<
+    import('@flexcrew/core/types/skillDiagnostics.js').SkillDiagnosticCatalog
+  >;
+  inspectSkill(name: string): Promise<{
+    scope: string;
+    report: import('@flexcrew/core/types/skillDiagnostics.js').SkillDiagnosticReport;
+  }>;
+  checkSkill(name: string): Promise<{
+    scope: string;
+    report: import('@flexcrew/core/types/skillDiagnostics.js').SkillDiagnosticReport;
+  }>;
   setMode: (mode: import('@flexcrew/core/types/agent.js').AgentMode) => Promise<DesktopAgentState>;
   listDatasets: () => Promise<import('@flexcrew/core/types/datahub.js').Dataset[]>;
   listExtractionTemplates: () => Promise<
@@ -254,7 +303,10 @@ export interface AgentApi {
   removeCoworkFolder: (folderPath: string) => Promise<DesktopAgentState>;
   setCoworkPrimaryFolder: (folderPath: string) => Promise<DesktopAgentState>;
   listFolderFiles: (rootDir: string, relativePath?: string) => Promise<WorkspaceFile[]>;
-  readWorkspaceFile: (filePath: string, metadataOnly?: boolean) => Promise<{ content: string; fullPath: string }>;
+  readWorkspaceFile: (
+    filePath: string,
+    metadataOnly?: boolean
+  ) => Promise<{ content: string; fullPath: string }>;
   artifactPreview: (filePath: string) => Promise<string>;
   openPathExternal: (fullPath: string) => Promise<string>;
   showItemInFolder?: (fullPath: string) => Promise<void>;

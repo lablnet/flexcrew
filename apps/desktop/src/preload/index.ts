@@ -29,22 +29,45 @@ const agentApi = {
   },
   getSettings: () => ipcRenderer.invoke('settings:get'),
   onSettingsChanged: (callback: () => void) => {
-    const listener = () => callback(); ipcRenderer.on('settings:changed', listener);
+    const listener = () => callback();
+    ipcRenderer.on('settings:changed', listener);
     return () => ipcRenderer.removeListener('settings:changed', listener);
   },
-  savePreferences: (input: import('@flexcrew/core/services/settings/preferences.js').PreferencesInput) => ipcRenderer.invoke('settings:save-preferences', input),
-  saveProvider: (input: import('@flexcrew/core/services/settings/types.js').ProviderInput) => ipcRenderer.invoke('settings:save-provider', input),
-  discoverModels: (id: import('@flexcrew/core/services/settings/types.js').ProviderId, endpoint?: string, apiKey?: string, refresh?: boolean) => ipcRenderer.invoke('settings:models', id, endpoint, apiKey, refresh),
+  savePreferences: (
+    input: import('@flexcrew/core/services/settings/preferences.js').PreferencesInput
+  ) => ipcRenderer.invoke('settings:save-preferences', input),
+  saveProvider: (input: import('@flexcrew/core/services/settings/types.js').ProviderInput) =>
+    ipcRenderer.invoke('settings:save-provider', input),
+  discoverModels: (
+    id: import('@flexcrew/core/services/settings/types.js').ProviderId,
+    endpoint?: string,
+    apiKey?: string,
+    refresh?: boolean
+  ) => ipcRenderer.invoke('settings:models', id, endpoint, apiKey, refresh),
   detectLocalAgents: () => ipcRenderer.invoke('settings:local-agents'),
   connectLocalAgent: (id: string) => ipcRenderer.invoke('settings:connect-local-agent', id),
   openLocalAgentHelp: (id: string) => ipcRenderer.invoke('settings:local-agent-help', id),
   detectOllama: (endpoint?: string) => ipcRenderer.invoke('settings:ollama', endpoint),
+  authorizeConnector: (
+    name: string,
+    revision: string
+  ): Promise<import('../shared/types/settings.js').IntegrationSnapshot> =>
+    ipcRenderer.invoke('settings:authorize-connector', name, revision),
+  disconnectConnector: (
+    name: string,
+    revision: string
+  ): Promise<import('../shared/types/settings.js').IntegrationSnapshot> =>
+    ipcRenderer.invoke('settings:disconnect-connector', name, revision),
   getIntegrations: () => ipcRenderer.invoke('settings:integrations'),
   getConnectorCatalog: () => ipcRenderer.invoke('settings:connector-catalog'),
-  testConnector: (input: import('../shared/types/settings.js').McpSettingsInput) => ipcRenderer.invoke('settings:test-connector', input),
-  saveMcpServer: (input: import('../shared/types/settings.js').McpSettingsInput) => ipcRenderer.invoke('settings:save-mcp', input),
-  removeMcpServer: (name: string, scope: 'global' | 'local', revision: string) => ipcRenderer.invoke('settings:remove-mcp', name, scope, revision),
-  togglePlugin: (root: string, enabled: boolean, revision: string) => ipcRenderer.invoke('settings:toggle-plugin', root, enabled, revision),
+  testConnector: (input: import('../shared/types/settings.js').McpSettingsInput) =>
+    ipcRenderer.invoke('settings:test-connector', input),
+  saveMcpServer: (input: import('../shared/types/settings.js').McpSettingsInput) =>
+    ipcRenderer.invoke('settings:save-mcp', input),
+  removeMcpServer: (name: string, scope: 'global' | 'local', revision: string) =>
+    ipcRenderer.invoke('settings:remove-mcp', name, scope, revision),
+  togglePlugin: (root: string, enabled: boolean, revision: string) =>
+    ipcRenderer.invoke('settings:toggle-plugin', root, enabled, revision),
   reloadIntegrations: () => ipcRenderer.invoke('settings:reload-integrations'),
   addPluginDirectory: () => ipcRenderer.invoke('settings:add-plugin-directory'),
   openOllamaDownload: () => ipcRenderer.invoke('settings:ollama-download'),
@@ -55,10 +78,12 @@ const agentApi = {
   },
   listFinanceWorkspaces: () => ipcRenderer.invoke('finance:list'),
   loadFinanceWorkspace: (id: string) => ipcRenderer.invoke('finance:load', id),
-  saveFinanceWorkspace: (input: import('@flexcrew/core/types/finance.js').FinanceWorkspaceInput) => ipcRenderer.invoke('finance:save', input),
+  saveFinanceWorkspace: (input: import('@flexcrew/core/types/finance.js').FinanceWorkspaceInput) =>
+    ipcRenderer.invoke('finance:save', input),
   pickFinanceImport: () => ipcRenderer.invoke('finance:pick-import'),
   selectFinanceWorkspace: (id: string) => ipcRenderer.invoke('finance:select', id),
-  askFinance: (id: string, revision: number, question: string) => ipcRenderer.invoke('finance:ask', id, revision, question),
+  askFinance: (id: string, revision: number, question: string) =>
+    ipcRenderer.invoke('finance:ask', id, revision, question),
   getDataHubQualitySettings: (id: string) => ipcRenderer.invoke('datahub:quality-settings', id),
   saveDataHubQualitySettings: (
     name: string,
@@ -66,8 +91,7 @@ const agentApi = {
     rules: import('@flexcrew/core/types/datahubQuality.js').QualityRules,
     revision: string
   ) => ipcRenderer.invoke('datahub:quality-save', name, id, rules, revision),
-  getDataHubTransformSettings: (id: string) =>
-    ipcRenderer.invoke('datahub:transform-settings', id),
+  getDataHubTransformSettings: (id: string) => ipcRenderer.invoke('datahub:transform-settings', id),
   saveDataHubTransformSettings: (
     name: string,
     id: string,
@@ -142,13 +166,8 @@ const agentApi = {
   deleteDataHubDataset: (sessionName: string, id: string) =>
     ipcRenderer.invoke('datahub:delete-dataset', sessionName, id),
   getDataHubTemplate: (id: string) => ipcRenderer.invoke('datahub:get-template', id),
-  getDataHubDataset: (
-    id: string,
-    runId?: string,
-    offset = 0,
-    limit = 100,
-    search?: string
-  ) => ipcRenderer.invoke('datahub:get-dataset', id, runId, offset, limit, search),
+  getDataHubDataset: (id: string, runId?: string, offset = 0, limit = 100, search?: string) =>
+    ipcRenderer.invoke('datahub:get-dataset', id, runId, offset, limit, search),
   dataHubBrowserBounds: (
     name: string,
     bounds: import('@flexcrew/core/types/datahubBrowser.js').BrowserBounds | null
@@ -303,17 +322,15 @@ const agentApi = {
   ): Promise<import('../shared/types/workspace.js').WorkspaceFile[]> =>
     ipcRenderer.invoke('agent:list-folder-files', rootDir, relativePath),
   readWorkspaceFile: (
-    filePath: string, metadataOnly?: boolean
+    filePath: string,
+    metadataOnly?: boolean
   ): Promise<{ content: string; fullPath: string }> =>
     ipcRenderer.invoke('agent:read-workspace-file', filePath, metadataOnly),
-  artifactPreview: (filePath: string): Promise<string> => ipcRenderer.invoke('agent:artifact-preview', filePath),
-  openPathExternal: (
-    fullPath: string
-  ): Promise<string> =>
+  artifactPreview: (filePath: string): Promise<string> =>
+    ipcRenderer.invoke('agent:artifact-preview', filePath),
+  openPathExternal: (fullPath: string): Promise<string> =>
     ipcRenderer.invoke('agent:open-path-external', fullPath),
-  showItemInFolder: (
-    fullPath: string
-  ): Promise<void> =>
+  showItemInFolder: (fullPath: string): Promise<void> =>
     ipcRenderer.invoke('agent:show-item-in-folder', fullPath),
   pickCodeFolder: (): Promise<DesktopAgentState | null> =>
     ipcRenderer.invoke('dialog:pick-code-folder'),

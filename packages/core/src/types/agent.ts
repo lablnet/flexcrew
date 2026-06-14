@@ -8,7 +8,21 @@
  * @since 0.1.0
  * @author Muhammad Umer Farooq<umer@lablnet.com>
  */
-export type AgentRole = 'coding' | 'cowork' | 'chat' | 'design' | 'research' | 'review' | 'test-runner' | 'datahub' | 'finance';
+export type AgentRole =
+  | 'coding'
+  | 'cowork'
+  | 'chat'
+  | 'design'
+  | 'research'
+  | 'review'
+  | 'test-runner'
+  | 'datahub'
+  | 'finance'
+  | 'integration'
+  | 'email'
+  | 'calendar'
+  | 'meetings'
+  | 'crm';
 
 /**
  * Desktop/UI mode: build (coding), chat (read-only), cowork (knowledge work), design, or datahub.

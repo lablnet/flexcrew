@@ -1,7 +1,7 @@
 /**
  * Module-scoped parent agent context for delegation and subagent spawning.
  */
-import { ParentAgentContext } from '../types/parent_context.js';
+import type { ParentAgentContext } from '../types/parent_context.js';
 import { AsyncLocalStorage } from 'node:async_hooks';
 
 export type { ParentAgentContext } from '../types/parent_context.js';
@@ -12,6 +12,11 @@ const scopedParent = new AsyncLocalStorage<ParentAgentContext>();
 /** Keep specialist calls within the conversation that started the tool. */
 export function withParentAgentContext<T>(context: ParentAgentContext, operation: () => T): T {
   return scopedParent.run(context, operation);
+}
+
+/** Tool workspaces use only call-scoped context; direct host calls retain their configured workspace. */
+export function getScopedParentAgentContext(): ParentAgentContext | null {
+  return scopedParent.getStore() ?? null;
 }
 
 /**

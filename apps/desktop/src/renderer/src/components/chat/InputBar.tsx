@@ -4,10 +4,7 @@ import { PermissionModeMenu } from './PermissionModeMenu.js';
 import { workspaceFolderLabel } from './workspaceFolderLabel.js';
 import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { ModelPicker } from '../settings/ModelPicker.js';
-import {
-Send,
-Square,Folder
-} from 'lucide-react';
+import { Send, Square, Folder } from 'lucide-react';
 import { cn } from '@lablnet/ui';
 import type { AgentMode, PermissionMode } from '@flexcrew/core/types/agent.js';
 import type { MessageAttachment, SkillInfo, SlashCommandInfo } from '../../../../shared/types.js';
@@ -22,6 +19,7 @@ import type { WorkspaceTab } from '../../lib/workspacePicker.js';
 import { useSideChatBusy } from '../sideChat/SideChatLauncher.js';
 
 const PLACEHOLDER = {
+  datahub: 'Ask about your web data workflows…',
   chat: 'Send a message to FlexCrew… Type @ for skills',
   code: 'Ask to code, debug, test, or refactor…  Type / for commands, @ for skills',
   cowork: 'Write a message… Type @ for skills',
@@ -47,19 +45,19 @@ interface InputBarProps {
   pickingWorkspace?: boolean;
 }
 
-export function InputBar({ 
-  agentMode, 
+export function InputBar({
+  agentMode,
   activeTab,
   sessionName,
   codeWorkspaceFolder,
   coworkWorkspaceFolder,
   coworkConnectedDirs = [],
-  processing, 
-  commands, 
+  processing,
+  commands,
   skills = [],
   permissionMode,
   onSetPermissionMode,
-  onSend, 
+  onSend,
   onInterrupt,
   onPickWorkspace,
   pickingWorkspace = false,
@@ -81,9 +79,12 @@ export function InputBar({
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const [showAskMenu, setShowAskMenu] = useState(false);
   const askMode = permissionMode ?? 'ask';
-  const handleSetAskMode = useCallback((mode: PermissionMode) => {
-    onSetPermissionMode?.(mode);
-  }, [onSetPermissionMode]);
+  const handleSetAskMode = useCallback(
+    (mode: PermissionMode) => {
+      onSetPermissionMode?.(mode);
+    },
+    [onSetPermissionMode]
+  );
 
   const attachmentAdapter = useDesktopAttachments(sessionName, {
     allowDirectory: activeTab === 'code',
@@ -218,11 +219,18 @@ export function InputBar({
                 >
                   <Folder className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                   <span className="truncate">
-                    {pickingWorkspace ? 'Opening…' : workspaceFolderLabel(coworkWorkspaceFolder, coworkConnectedDirs.length)}
+                    {pickingWorkspace
+                      ? 'Opening…'
+                      : workspaceFolderLabel(coworkWorkspaceFolder, coworkConnectedDirs.length)}
                   </span>
                 </button>
 
-                <PermissionModeMenu askMode={askMode} setAskMode={handleSetAskMode} showAskMenu={showAskMenu} setShowAskMenu={setShowAskMenu} />
+                <PermissionModeMenu
+                  askMode={askMode}
+                  setAskMode={handleSetAskMode}
+                  showAskMenu={showAskMenu}
+                  setShowAskMenu={setShowAskMenu}
+                />
               </>
             ) : activeTab === 'code' ? (
               <>
@@ -248,7 +256,12 @@ export function InputBar({
                   </span>
                 </button>
 
-                <PermissionModeMenu askMode={askMode} setAskMode={handleSetAskMode} showAskMenu={showAskMenu} setShowAskMenu={setShowAskMenu} />
+                <PermissionModeMenu
+                  askMode={askMode}
+                  setAskMode={handleSetAskMode}
+                  showAskMenu={showAskMenu}
+                  setShowAskMenu={setShowAskMenu}
+                />
               </>
             ) : activeTab === 'design' ? (
               <>
@@ -268,7 +281,7 @@ export function InputBar({
                     'flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-micro font-semibold cursor-pointer transition max-w-[160px] disabled:opacity-50',
                     designWorkspaceFolder
                       ? 'bg-white/[0.03] hover:bg-white/[0.08] border-white/[0.04] text-subtle hover:text-white'
-                      : 'bg-brand/15 border-brand/30 text-brand-lighter hover:bg-brand/25',
+                      : 'bg-brand/15 border-brand/30 text-brand-lighter hover:bg-brand/25'
                   )}
                   title={designWorkspaceFolder ?? 'Select design project folder'}
                 >
@@ -289,7 +302,7 @@ export function InputBar({
 
           <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
             <ModelPicker disabled={processing} />
-            
+
             <VoiceInputButton
               listening={listening}
               supported={voiceSupported}
@@ -327,15 +340,21 @@ export function InputBar({
 
       {activeTab === 'cowork' ? (
         <p className="mx-auto mt-2.5 max-w-3xl text-center text-2xs text-subtle/50 m-0">
-          Type <span className="font-mono text-subtle/70">@</span> for skills · <span className="font-mono text-subtle/70">+</span> for files & folders · Folder pill shows workspace
+          Type <span className="font-mono text-subtle/70">@</span> for skills ·{' '}
+          <span className="font-mono text-subtle/70">+</span> for files & folders · Folder pill
+          shows workspace
         </p>
       ) : activeTab === 'code' ? (
         <p className="mx-auto mt-2.5 max-w-3xl text-center text-2xs text-subtle/50 m-0">
-          Type <span className="font-mono text-subtle/70">/</span> for commands, <span className="font-mono text-subtle/70">@</span> for skills · Folder pill shows active project
+          Type <span className="font-mono text-subtle/70">/</span> for commands,{' '}
+          <span className="font-mono text-subtle/70">@</span> for skills · Folder pill shows active
+          project
         </p>
       ) : (
         <p className="mx-auto mt-2.5 max-w-3xl text-center text-2xs text-subtle/50 m-0">
-          Type <span className="font-mono text-subtle/70">/</span> for commands, <span className="font-mono text-subtle/70">@</span> for skills · Paste or ⌘U to attach · Shift+Enter for new line
+          Type <span className="font-mono text-subtle/70">/</span> for commands,{' '}
+          <span className="font-mono text-subtle/70">@</span> for skills · Paste or ⌘U to attach ·
+          Shift+Enter for new line
         </p>
       )}
     </div>

@@ -15,11 +15,16 @@ import {
 } from '../../services/agent/subagentRegistry.js';
 import { toolActivityLabel } from '../../utils/toolResult.js';
 import { SPAWN_SUBAGENT_TOOL_DESCRIPTION } from '../../prompts/tools/orchestration/spawnSubagent.js';
+import { INTEGRATION_ROLES, isIntegrationConfig } from '../../services/connectors/agentPolicy.js';
+import { createAgentGraph, getAgentTools } from '../../agent/graph/builder.js';
+import { buildSystemPrompt } from '../../agent/prompt/builder.js';
+import { currentToolSignal } from '../../services/agent/interrupt.js';
+import { DELEGABLE_ROLES } from '../../agent/delegableRoles.js';
 
 const spawnSubagentSchema = z.object({
   task: z.string().describe('The detailed subtask description for the child agent'),
   role: z
-    .enum(['coding', 'cowork', 'research', 'review', 'test-runner'])
+    .enum(DELEGABLE_ROLES)
     .optional()
     .describe('Specialist role. Defaults to coding in Build mode, cowork in Cowork mode.'),
   files: z
@@ -39,11 +44,7 @@ export class SpawnSubagentTool extends CoreTool<typeof spawnSubagentSchema> {
   description = SPAWN_SUBAGENT_TOOL_DESCRIPTION;
   schema = spawnSubagentSchema;
 
-  async _call({
-    task,
-    role,
-    files = [],
-  }: z.infer<typeof spawnSubagentSchema>): Promise<string> {
+  async _call({ task, role, files = [] }: z.infer<typeof spawnSubagentSchema>): Promise<string> {
     const ws = this.workspace;
     const parent = getParentAgentContext();
     if (!parent) {
@@ -52,13 +53,29 @@ export class SpawnSubagentTool extends CoreTool<typeof spawnSubagentSchema> {
 
     const resolvedRole: AgentRole =
       role ??
-      (parent.agentMode === 'cowork' ? 'cowork' : 'coding');
+      (isIntegrationConfig(parent.agent.config)
+        ? 'integration'
+        : parent.agentMode === 'cowork'
+          ? 'cowork'
+          : 'coding');
+
+    if (
+      isIntegrationConfig(parent.agent.config) &&
+      (parent.agent.config.isSubagent || !INTEGRATION_ROLES.includes(resolvedRole))
+    ) {
+      return '[DENIED] Connector helpers cannot hand off to broader roles or delegate recursively.';
+    }
 
     const subId = `sub-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 
     try {
       registerSubagent(subId, resolvedRole, task);
       const subagent = createSubagent(parent.agent.config, resolvedRole, ws);
+      if (isIntegrationConfig(subagent.config)) {
+        const permitted = new Set(getAgentTools(parent.agent).map((tool) => tool.name));
+        subagent.mcpTools = parent.agent.mcpTools.filter((tool) => permitted.has(tool.name));
+        subagent.setGraph(createAgentGraph(subagent, buildSystemPrompt(subagent)));
+      }
 
       for (const f of files) {
         try {
@@ -82,7 +99,7 @@ export class SpawnSubagentTool extends CoreTool<typeof spawnSubagentSchema> {
         updateSubagentTool(subId, undefined);
       };
 
-      await subagent.invoke(task, undefined, maxCalls);
+      await subagent.invoke(task, undefined, maxCalls, { signal: currentToolSignal() });
       const output = subagent.getLastAiContent();
       markSubagentDone(subId);
 

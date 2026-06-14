@@ -3,14 +3,14 @@ import { PermissionModeMenu } from './PermissionModeMenu.js';
 import { workspaceFolderLabel } from './workspaceFolderLabel.js';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { ModelPicker } from '../settings/ModelPicker.js';
-import {
-Briefcase,
-Hammer,Plus,
-Folder,Sun,
-ChevronDown,Database
-} from 'lucide-react';
+import { Briefcase, Hammer, Plus, Folder, Sun, ChevronDown, Database } from 'lucide-react';
 import type { AgentMode, PermissionMode } from '@flexcrew/core/types/agent.js';
-import type { ChatMessage, MessageAttachment, SkillInfo, SlashCommandInfo } from '../../../../shared/types.js';
+import type {
+  ChatMessage,
+  MessageAttachment,
+  SkillInfo,
+  SlashCommandInfo,
+} from '../../../../shared/types.js';
 import { useChatInput } from '@flexcrew/client/hooks/useChatInput.js';
 import { useDesktopAttachments } from '../../hooks/useDesktopAttachments.js';
 import { useSlashCommandMenu } from '../../hooks/useSlashCommandMenu.js';
@@ -53,10 +53,36 @@ interface ChatViewProps {
 }
 
 const FlexCrewLogo = () => (
-  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" className="text-brand shrink-0">
-    <path d="M12 2L2 7L12 12L22 7L12 2Z" fill="currentColor" fillOpacity="0.3" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" />
-    <path d="M2 17L12 22L22 17" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-    <path d="M2 12L12 17L22 12" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
+  <svg
+    width="24"
+    height="24"
+    viewBox="0 0 24 24"
+    fill="none"
+    xmlns="http://www.w3.org/2000/svg"
+    className="text-brand shrink-0"
+  >
+    <path
+      d="M12 2L2 7L12 12L22 7L12 2Z"
+      fill="currentColor"
+      fillOpacity="0.3"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinejoin="round"
+    />
+    <path
+      d="M2 17L12 22L22 17"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
+    <path
+      d="M2 12L12 17L22 12"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    />
   </svg>
 );
 
@@ -95,9 +121,12 @@ export function ChatView({
   const [showProjectMenu, setShowProjectMenu] = useState(false);
   const [showAskMenu, setShowAskMenu] = useState(false);
   const askMode = permissionMode ?? 'ask';
-  const handleSetAskMode = useCallback((mode: PermissionMode) => {
-    onSetPermissionMode?.(mode);
-  }, [onSetPermissionMode]);
+  const handleSetAskMode = useCallback(
+    (mode: PermissionMode) => {
+      onSetPermissionMode?.(mode);
+    },
+    [onSetPermissionMode]
+  );
   const attachmentAdapter = useDesktopAttachments(sessionName, {
     allowDirectory: activeTab === 'code',
   });
@@ -163,7 +192,7 @@ export function ChatView({
 
   const inputShellClass = cn(
     'relative flex flex-col rounded-2xl border border-white/[0.08] bg-surface-elevated p-3.5',
-    'shadow-xl shadow-black/20 ring-1 ring-white/[0.04]',
+    'shadow-xl shadow-black/20 ring-1 ring-white/[0.04]'
   );
 
   return (
@@ -181,7 +210,6 @@ export function ChatView({
           {activeTab === 'cowork' ? (
             /* Redesigned Cowork Startup Layout */
             <div className="w-full flex flex-col items-stretch">
-
               <div className="flex flex-col items-center text-center mb-8">
                 <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-brand/20 to-violet-600/20 ring-1 ring-white/[0.08]">
                   <FlexCrewLogo />
@@ -193,7 +221,8 @@ export function ChatView({
                   Let's knock something off your list
                 </h1>
                 <p className="mt-2 max-w-md text-sm text-subtle m-0">
-                  Learn how to use Cowork safely.
+                  Work with documents, files, email, calendars, meetings, and your CRM. Connect apps
+                  in Settings → Connectors.
                 </p>
               </div>
 
@@ -253,7 +282,7 @@ export function ChatView({
                         'px-3 py-1.5 rounded-xl text-xs font-semibold border-0 cursor-pointer transition',
                         canSubmit
                           ? 'bg-brand text-white hover:bg-brand-light'
-                          : 'bg-white/[0.06] text-subtle',
+                          : 'bg-white/[0.06] text-subtle'
                       )}
                     >
                       Send
@@ -266,7 +295,6 @@ export function ChatView({
 
                 {/* Sub-toolbar inside box */}
                 <div className="flex items-center gap-2.5">
-
                   {/* Project Selector */}
                   <div className="relative">
                     <button
@@ -274,7 +302,13 @@ export function ChatView({
                       className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.08] text-micro font-semibold text-subtle hover:text-white border border-white/[0.04] cursor-pointer transition"
                     >
                       <Folder className="h-3.5 w-3.5 text-subtle" />
-                      <span>{workspaceFolderLabel(coworkWorkspaceFolder, coworkConnectedDirs.length, 'Choose a folder')}</span>
+                      <span>
+                        {workspaceFolderLabel(
+                          coworkWorkspaceFolder,
+                          coworkConnectedDirs.length,
+                          'Choose a folder'
+                        )}
+                      </span>
                       <ChevronDown className="h-3.5 w-3.5 text-subtle" />
                     </button>
 
@@ -317,7 +351,13 @@ export function ChatView({
                     )}
                   </div>
 
-                  <PermissionModeMenu askMode={askMode} setAskMode={handleSetAskMode} showAskMenu={showAskMenu} setShowAskMenu={setShowAskMenu} below />
+                  <PermissionModeMenu
+                    askMode={askMode}
+                    setAskMode={handleSetAskMode}
+                    showAskMenu={showAskMenu}
+                    setShowAskMenu={setShowAskMenu}
+                    below
+                  />
                 </div>
               </div>
 
@@ -355,17 +395,19 @@ export function ChatView({
                   </button>
                 </div>
               </div>
-
             </div>
           ) : activeTab === 'design' ? (
             <div className="flex flex-col items-center text-center px-4">
               <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-brand/30 to-violet-600/20 ring-1 ring-white/[0.08]">
                 <Briefcase className="h-6 w-6 text-brand-lighter" />
               </div>
-              <p className="mb-1 text-2xs font-medium uppercase tracking-wider text-brand-light">Design mode</p>
+              <p className="mb-1 text-2xs font-medium uppercase tracking-wider text-brand-light">
+                Design mode
+              </p>
               <h2 className="text-base font-semibold text-white">Describe your design</h2>
               <p className="mt-2 text-xs text-subtle leading-relaxed">
-                Attach screenshots or reference images, then ask for a landing page, dashboard, mobile app, or any UI.
+                Attach screenshots or reference images, then ask for a landing page, dashboard,
+                mobile app, or any UI.
               </p>
               {error && (
                 <div className="mt-4 w-full rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300 text-left">
@@ -385,17 +427,24 @@ export function ChatView({
                 What data do you want to extract?
               </h2>
               <p className="mt-2 max-w-md text-sm text-subtle">
-                Give me a URL and describe what fields you need. I'll discover the site structure, build a reusable extraction template, and extract structured datasets.
+                Give me a URL and describe what fields you need. I'll discover the site structure,
+                build a reusable extraction template, and extract structured datasets.
               </p>
 
               <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full max-w-lg text-left">
                 <button
                   type="button"
-                  onClick={() => onSend('Extract companies with name, website, and description from https://lablnet.com')}
+                  onClick={() =>
+                    onSend(
+                      'Extract companies with name, website, and description from https://lablnet.com'
+                    )
+                  }
                   className="rounded-xl border border-white/[0.06] bg-white/[0.02] p-3 hover:bg-white/[0.05] transition cursor-pointer text-xs"
                 >
                   <p className="font-medium text-white mb-0.5">⚡ Web Extraction</p>
-                  <p className="text-micro text-subtle m-0">"Extract companies with name, url from..."</p>
+                  <p className="text-micro text-subtle m-0">
+                    "Extract companies with name, url from..."
+                  </p>
                 </button>
                 <button
                   type="button"
@@ -417,7 +466,11 @@ export function ChatView({
             /* Original Empty view (Chat / Code modes) */
             <>
               <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-brand/20 to-violet-600/20 ring-1 ring-white/[0.08]">
-                {activeTab === 'code' ? <Hammer className="h-7 w-7 text-brand-lighter" /> : <Briefcase className="h-7 w-7 text-brand-lighter" />}
+                {activeTab === 'code' ? (
+                  <Hammer className="h-7 w-7 text-brand-lighter" />
+                ) : (
+                  <Briefcase className="h-7 w-7 text-brand-lighter" />
+                )}
               </div>
               <p className="mb-1 text-2xs font-medium uppercase tracking-wider text-brand-light">
                 {activeTab === 'code' ? 'Code mode' : 'Chat mode'}
@@ -435,8 +488,13 @@ export function ChatView({
         </div>
       ) : (
         <ChatTranscript
-          model={model} messages={messages} streamText={streamText} processing={processing}
-          status={status} error={error} onApplyFinanceProposal={onApplyFinanceProposal}
+          model={model}
+          messages={messages}
+          streamText={streamText}
+          processing={processing}
+          status={status}
+          error={error}
+          onApplyFinanceProposal={onApplyFinanceProposal}
           financeCurrency={financeCurrency}
         />
       )}

@@ -114,6 +114,18 @@ apps/
 - Tiers (low → high precedence): built-in (`packages/core/skills/`), plugin, user (`~/.flexcrew/skills/`), project (`<project>/.flexcrew/skills/`). Discovery lives in `services/skills/SkillRegistry.ts`; skill tools in `tools/skills/`.
 - Skill scripts run only through the VM bridge (no Docker, no host fallback); VM network is off by default and needs user approval. Finance/DataHub get no skill tools unless explicitly allowed.
 
+## Cowork connector architecture
+
+- Connected-app workflows live in Cowork alongside documents, skills, research, and VM tools. There is no separate Integration desktop/CLI mode. Earlier `integration-*` histories reopen under Cowork without renaming saved messages; the legacy CLI/env mode name aliases Cowork.
+- Reuse the existing MCP catalog, Settings → Connectors and workspace-scoped credential/OAuth services. Select the same Cowork workspace to reuse its connector configuration; never copy credentials across workspace boundaries.
+- `services/connectors/agentPolicy.ts` defines connector-helper capabilities and Cowork guidance; `agentAccess.ts` checks discovered connector actions and scoped file paths. Explicit connector and additional-path approvals cannot be bypassed by Act mode, automatic-approval flags, or subagents. Normal Cowork file-write approvals and VM policy remain unchanged.
+- Cowork retains its document/skill/VM/plugin capabilities. Apply configured tool restrictions to discovered tools after reload. Exclude raw `mcp_call` so discovered connector tools remain the checked entry point.
+- Domain helpers (`email`, `calendar`, `meetings`, `crm`, plus the internal general connector role `integration`) inherit the Cowork workspace and only connector tools the parent can use. Helpers cannot regain blocked tools, use host shell/Git prohibited by Cowork, or delegate recursively. Their role policies remain stricter than the primary Cowork agent.
+- Canonical workspace/symlink boundaries and ignored paths apply to file access. Additional paths need explicit conversation-scoped approval. Manage runtime configuration and credentials through Settings.
+- `services/connectors/oauth.ts` owns public native OAuth authorization-code/PKCE, bounded callbacks, refresh, and revocation. HTTP/SSE attaches tokens only to the configured origin and does not replay failed SaaS actions. Stdio connectors own their authentication.
+- `tokenStore.ts` keys token persistence by user home, workspace, connector, resource, and OAuth config; desktop supplies OS encryption and CLI uses private files. Credential generations protect disconnect from late refresh/sign-in.
+- Run `pnpm --filter @flexcrew/core test:integration` and `pnpm --filter @flexcrew/core test:integration:native` (Node 22.18+ for native tests). Manual desktop/provider round-trip verification remains a separate release check.
+
 ## Finance architecture
 
 - Finance is a dedicated `finance` mode with `finance-*` sessions. Its built-in tools are limited to `finance_analyze` and multiple-choice questions; injected MCP/plugin tools and general filesystem/shell tools are excluded.

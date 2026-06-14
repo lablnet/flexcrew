@@ -65,108 +65,130 @@ export function useDesktopAgent() {
     setSkills(state?.skills ?? []);
   }, [state?.skills]);
 
-  const init = useCallback(async (projectRoot?: string, initialMode?: 'build' | 'chat' | 'cowork' | 'design') => {
-    const attempt = ++startupAttempt.current;
-    setReady(false); setError(null);
-    try {
-      let s = await requestDesktopStartup(projectRoot);
-      if (initialMode && s.agentMode !== initialMode) {
-        s = await withStartupDeadline(window.agentApi.setMode(initialMode));
-      }
-      if (startupAttempt.current !== attempt) return;
-      setState(s);
-      setLiveMessages([]);
+  const init = useCallback(
+    async (projectRoot?: string, initialMode?: 'build' | 'chat' | 'cowork' | 'design') => {
+      const attempt = ++startupAttempt.current;
+      setReady(false);
       setError(null);
-      setReady(true);
-      // Catalog refreshes are optional UI data; they must not hold the whole window on its splash screen.
-      void Promise.allSettled([refreshSessions(), refreshCommands(), refreshSkills()]);
-    } catch (e: unknown) {
-      const message = e instanceof Error ? e.message : String(e);
-      if (startupAttempt.current === attempt) setError(message || 'Failed to start agent');
-    } finally {
-      if (startupAttempt.current === attempt) setReady(true);
-    }
-  }, [refreshSessions, refreshCommands, refreshSkills]);
+      try {
+        let s = await requestDesktopStartup(projectRoot);
+        if (initialMode && s.agentMode !== initialMode) {
+          s = await withStartupDeadline(window.agentApi.setMode(initialMode));
+        }
+        if (startupAttempt.current !== attempt) return;
+        setState(s);
+        setLiveMessages([]);
+        setError(null);
+        setReady(true);
+        // Catalog refreshes are optional UI data; they must not hold the whole window on its splash screen.
+        void Promise.allSettled([refreshSessions(), refreshCommands(), refreshSkills()]);
+      } catch (e: unknown) {
+        const message = e instanceof Error ? e.message : String(e);
+        if (startupAttempt.current === attempt) setError(message || 'Failed to start agent');
+      } finally {
+        if (startupAttempt.current === attempt) setReady(true);
+      }
+    },
+    [refreshSessions, refreshCommands, refreshSkills]
+  );
 
-  const switchSession = useCallback(async (name: string) => {
-    const s = await window.agentApi.switchSession(name);
-    setState(s);
-    setStreamText('');
-    setLiveMessages([]);
-    await refreshSessions();
-  }, [refreshSessions]);
-
-  const newSession = useCallback(async (mode?: import('@flexcrew/core/types/agent.js').AgentMode) => {
-    setError(null);
-    setPendingApproval(null);
-    setPendingQA(null);
-    try {
-      const s = await window.agentApi.newSession(mode);
+  const switchSession = useCallback(
+    async (name: string) => {
+      const s = await window.agentApi.switchSession(name);
       setState(s);
       setStreamText('');
       setLiveMessages([]);
-      setProcessing(false);
-      setStatus('');
       await refreshSessions();
-    } catch (error) {
-      setError(error instanceof Error ? error.message : 'Failed to create a new task');
-    }
-  }, [refreshSessions]);
+    },
+    [refreshSessions]
+  );
 
-  const pickWorkspaceForTab = useCallback(async (tab: WorkspaceTab) => {
-    setError(null);
-    setPickingWorkspace(true);
-    try {
-      const next = await pickAndApplyWorkspace(tab);
-      if (next) {
-        skillRequest.current++;
-        setSkills(next.skills ?? []);
-        setState(next);
+  const newSession = useCallback(
+    async (mode?: import('@flexcrew/core/types/agent.js').AgentMode) => {
+      setError(null);
+      setPendingApproval(null);
+      setPendingQA(null);
+      try {
+        const s = await window.agentApi.newSession(mode);
+        setState(s);
+        setStreamText('');
         setLiveMessages([]);
+        setProcessing(false);
+        setStatus('');
         await refreshSessions();
+      } catch (error) {
+        setError(error instanceof Error ? error.message : 'Failed to create a new task');
       }
-      return next;
-    } catch (e: unknown) {
-      const message = e instanceof Error ? e.message : String(e);
-      setError(message || 'Failed to pick workspace folder');
-      return null;
-    } finally {
-      setPickingWorkspace(false);
-    }
-  }, [refreshSessions]);
+    },
+    [refreshSessions]
+  );
+
+  const pickWorkspaceForTab = useCallback(
+    async (tab: WorkspaceTab) => {
+      setError(null);
+      setPickingWorkspace(true);
+      try {
+        const next = await pickAndApplyWorkspace(tab);
+        if (next) {
+          skillRequest.current++;
+          setSkills(next.skills ?? []);
+          setState(next);
+          setLiveMessages([]);
+          await refreshSessions();
+        }
+        return next;
+      } catch (e: unknown) {
+        const message = e instanceof Error ? e.message : String(e);
+        setError(message || 'Failed to pick workspace folder');
+        return null;
+      } finally {
+        setPickingWorkspace(false);
+      }
+    },
+    [refreshSessions]
+  );
 
   const pickCodeFolder = useCallback(() => pickWorkspaceForTab('code'), [pickWorkspaceForTab]);
   const pickDesignFolder = useCallback(() => pickWorkspaceForTab('design'), [pickWorkspaceForTab]);
   const pickCoworkFolder = useCallback(() => pickWorkspaceForTab('cowork'), [pickWorkspaceForTab]);
 
-  const sendMessage = useCallback(async (
-    text: string,
-    activeTab?: 'chat' | 'cowork' | 'code' | 'design' | 'datahub',
-    attachments?: import('../../../shared/types.js').MessageAttachment[],
-  ) => {
-    if (activeTab && activeTab !== 'chat' && activeTab !== 'datahub') {
-      const next = await ensureWorkspaceForTab(state, activeTab);
-      if (!next) return;
-      setState(next);
-    }
+  const sendMessage = useCallback(
+    async (
+      text: string,
+      activeTab?: 'chat' | 'cowork' | 'code' | 'design' | 'datahub',
+      attachments?: import('../../../shared/types.js').MessageAttachment[]
+    ) => {
+      if (activeTab && activeTab !== 'chat' && activeTab !== 'datahub') {
+        const next = await ensureWorkspaceForTab(state, activeTab);
+        if (!next) return;
+        setState(next);
+      }
 
-    setError(null);
-    setStreamText('');
-    setProcessing(true);
-    const next = await window.agentApi.sendMessage(text, undefined, attachments);
-    if (next) { setState(next); if (!next.processing) setProcessing(false); }
-    await refreshSessions();
-  }, [refreshSessions, state]);
+      setError(null);
+      setStreamText('');
+      setProcessing(true);
+      const next = await window.agentApi.sendMessage(text, undefined, attachments);
+      if (next) {
+        setState(next);
+        if (!next.processing) setProcessing(false);
+      }
+      await refreshSessions();
+    },
+    [refreshSessions, state]
+  );
 
   const interrupt = useCallback(async () => {
     await window.agentApi.interrupt();
   }, []);
 
-  const approve = useCallback((choice: ApprovalChoice) => {
-    if (!pendingApproval) return;
-    window.agentApi.approve(pendingApproval.id, choice);
-    setPendingApproval(null);
-  }, [pendingApproval]);
+  const approve = useCallback(
+    (choice: ApprovalChoice) => {
+      if (!pendingApproval) return;
+      window.agentApi.approve(pendingApproval.id, choice);
+      setPendingApproval(null);
+    },
+    [pendingApproval]
+  );
 
   const pickProject = useCallback(async () => {
     const next = await window.agentApi.pickProject();
@@ -177,13 +199,16 @@ export function useDesktopAgent() {
     }
   }, [refreshSessions]);
 
-  const setMode = useCallback(async (mode: import('@flexcrew/core/types/agent.js').AgentMode) => {
-    const s = await window.agentApi.setMode(mode);
-    setState(s);
-    setStreamText('');
-    setLiveMessages([]);
-    await refreshSessions();
-  }, [refreshSessions]);
+  const setMode = useCallback(
+    async (mode: import('@flexcrew/core/types/agent.js').AgentMode) => {
+      const s = await window.agentApi.setMode(mode);
+      setState(s);
+      setStreamText('');
+      setLiveMessages([]);
+      await refreshSessions();
+    },
+    [refreshSessions]
+  );
 
   const connectFolders = useCallback(async () => {
     setError(null);
@@ -200,76 +225,97 @@ export function useDesktopAgent() {
     }
   }, [refreshSessions]);
 
-  const removeCoworkFolder = useCallback(async (folderPath: string) => {
-    try {
-      setError(null);
-      const s = await window.agentApi.removeCoworkFolder(folderPath);
+  const removeCoworkFolder = useCallback(
+    async (folderPath: string) => {
+      try {
+        setError(null);
+        const s = await window.agentApi.removeCoworkFolder(folderPath);
+        setState(s);
+        setLiveMessages([]);
+        await refreshSessions();
+      } catch (e: unknown) {
+        const message = e instanceof Error ? e.message : String(e);
+        setError(message);
+      }
+    },
+    [refreshSessions]
+  );
+
+  const setCoworkPrimaryFolder = useCallback(
+    async (folderPath: string) => {
+      try {
+        setError(null);
+        const s = await window.agentApi.setCoworkPrimaryFolder(folderPath);
+        setState(s);
+        setLiveMessages([]);
+        await refreshSessions();
+      } catch (e: unknown) {
+        const message = e instanceof Error ? e.message : String(e);
+        setError(message);
+      }
+    },
+    [refreshSessions]
+  );
+
+  const selectCoworkProject = useCallback(
+    async (id: string) => {
+      const s = await window.agentApi.selectCoworkProject(id);
       setState(s);
+      setStreamText('');
       setLiveMessages([]);
       await refreshSessions();
-    } catch (e: unknown) {
-      const message = e instanceof Error ? e.message : String(e);
-      setError(message);
-    }
-  }, [refreshSessions]);
+    },
+    [refreshSessions]
+  );
 
-  const setCoworkPrimaryFolder = useCallback(async (folderPath: string) => {
-    try {
-      setError(null);
-      const s = await window.agentApi.setCoworkPrimaryFolder(folderPath);
+  const createCoworkProject = useCallback(
+    async (
+      name?: string,
+      options?: {
+        description?: string;
+        instructions?: string;
+        workDir?: string;
+        source?: 'scratch' | 'import' | 'existing';
+      }
+    ) => {
+      const projectName = name ?? `Project ${new Date().toISOString().slice(0, 10)}`;
+      const s = await window.agentApi.createCoworkProject(projectName, options);
       setState(s);
+      setStreamText('');
       setLiveMessages([]);
       await refreshSessions();
-    } catch (e: unknown) {
-      const message = e instanceof Error ? e.message : String(e);
-      setError(message);
-    }
-  }, [refreshSessions]);
+    },
+    [refreshSessions]
+  );
 
-  const selectCoworkProject = useCallback(async (id: string) => {
-    const s = await window.agentApi.selectCoworkProject(id);
-    setState(s);
-    setStreamText('');
-    setLiveMessages([]);
-    await refreshSessions();
-  }, [refreshSessions]);
+  const updateCoworkProject = useCallback(
+    async (project: CoworkProject) => {
+      const s = await window.agentApi.updateCoworkProject(project);
+      setState(s);
+      await refreshSessions();
+    },
+    [refreshSessions]
+  );
 
-  const createCoworkProject = useCallback(async (
-    name?: string,
-    options?: {
-      description?: string;
-      instructions?: string;
-      workDir?: string;
-      source?: 'scratch' | 'import' | 'existing';
-    }
-  ) => {
-    const projectName = name ?? `Project ${new Date().toISOString().slice(0, 10)}`;
-    const s = await window.agentApi.createCoworkProject(projectName, options);
-    setState(s);
-    setStreamText('');
-    setLiveMessages([]);
-    await refreshSessions();
-  }, [refreshSessions]);
+  const deleteCoworkProject = useCallback(
+    async (id: string) => {
+      const s = await window.agentApi.deleteCoworkProject(id);
+      setState(s);
+      await refreshSessions();
+    },
+    [refreshSessions]
+  );
 
-  const updateCoworkProject = useCallback(async (project: CoworkProject) => {
-    const s = await window.agentApi.updateCoworkProject(project);
-    setState(s);
-    await refreshSessions();
-  }, [refreshSessions]);
-
-  const deleteCoworkProject = useCallback(async (id: string) => {
-    const s = await window.agentApi.deleteCoworkProject(id);
-    setState(s);
-    await refreshSessions();
-  }, [refreshSessions]);
-
-  const importCoworkFromChat = useCallback(async (sessionName?: string) => {
-    const s = await window.agentApi.importCoworkFromChat(sessionName);
-    setState(s);
-    setStreamText('');
-    setLiveMessages([]);
-    await refreshSessions();
-  }, [refreshSessions]);
+  const importCoworkFromChat = useCallback(
+    async (sessionName?: string) => {
+      const s = await window.agentApi.importCoworkFromChat(sessionName);
+      setState(s);
+      setStreamText('');
+      setLiveMessages([]);
+      await refreshSessions();
+    },
+    [refreshSessions]
+  );
 
   const setPermissionMode = useCallback(async (mode: PermissionMode) => {
     const s = await window.agentApi.setPermissionMode(mode);
@@ -356,18 +402,23 @@ export function useDesktopAgent() {
       window.agentApi.onQANeeded((data) => setPendingQA(data)),
       window.agentApi.onError(({ message }) => setError(message)),
       window.agentApi.onCanvasUpdated(({ designDocument }) => {
-        setState((prev) => (prev ? { ...prev, designDocument: designDocument ?? undefined } : prev));
+        setState((prev) =>
+          prev ? { ...prev, designDocument: designDocument ?? undefined } : prev
+        );
       }),
     ];
 
     return () => unsubs.forEach((u) => u());
   }, [init]);
 
-  const submitQA = useCallback((answers: Record<string, string>) => {
-    if (!pendingQA) return;
-    window.agentApi.submitQA(pendingQA.id, answers);
-    setPendingQA(null);
-  }, [pendingQA]);
+  const submitQA = useCallback(
+    (answers: Record<string, string>) => {
+      if (!pendingQA) return;
+      window.agentApi.submitQA(pendingQA.id, answers);
+      setPendingQA(null);
+    },
+    [pendingQA]
+  );
 
   const cancelQA = useCallback(() => {
     if (!pendingQA) return;
@@ -383,7 +434,7 @@ export function useDesktopAgent() {
       }
       return doc;
     },
-    [],
+    []
   );
 
   return {

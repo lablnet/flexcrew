@@ -17,21 +17,39 @@ interface ApprovalModalProps {
 
 function typeLabel(type: string): string {
   switch (type) {
-    case 'agent_handoff': return 'Agent delegation / handoff';
-    case 'skill_network': return 'Skill network access';
-    case 'shell': return 'Shell command';
-    case 'file_write': return 'Create / overwrite file';
-    case 'file_edit': return 'Edit file';
-    case 'file_delete': return 'Delete file';
-    case 'dir_create': return 'Folder access';
-    case 'path_move': return 'Move path';
-    default: return 'Action';
+    case 'agent_handoff':
+      return 'Agent delegation / handoff';
+    case 'skill_network':
+      return 'Skill network access';
+    case 'integration_action':
+      return 'Connected app action';
+    case 'filesystem_access':
+      return 'Additional file access';
+    case 'shell':
+      return 'Shell command';
+    case 'file_write':
+      return 'Create / overwrite file';
+    case 'file_edit':
+      return 'Edit file';
+    case 'file_delete':
+      return 'Delete file';
+    case 'dir_create':
+      return 'Folder access';
+    case 'path_move':
+      return 'Move path';
+    default:
+      return 'Action';
   }
 }
 
 export function ApprovalModal({ approval, onApprove }: ApprovalModalProps) {
   return (
-    <Dialog open onOpenChange={(open) => { if (!open) onApprove('deny'); }}>
+    <Dialog
+      open
+      onOpenChange={(open) => {
+        if (!open) onApprove('deny');
+      }}
+    >
       <DialogContent className="max-w-lg">
         <DialogHeader>
           <div className="flex items-center gap-3">
@@ -56,9 +74,13 @@ export function ApprovalModal({ approval, onApprove }: ApprovalModalProps) {
           <Button variant="primary" className="flex-1" onClick={() => onApprove('once')}>
             Allow once
           </Button>
-          {approval.type !== 'skill_network' && <Button variant="secondary" className="flex-1" onClick={() => onApprove('always')}>
-            Always allow
-          </Button>}
+          {!['skill_network', 'integration_action', 'filesystem_access'].includes(
+            approval.type
+          ) && (
+            <Button variant="secondary" className="flex-1" onClick={() => onApprove('always')}>
+              Always allow
+            </Button>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>

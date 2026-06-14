@@ -6,7 +6,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import type { LocalAgentOutput, LocalAgentRequest } from '@flexcrew/core/llm/localAgent.js';
-import { isLocalAgent, localAgentCatalog, type LocalAgentId } from '@flexcrew/core/services/settings/types.js';
+import {
+  isLocalAgent,
+  localAgentCatalog,
+  type LocalAgentId,
+} from '@flexcrew/core/services/settings/types.js';
 import { findLocalAgent } from './detection.js';
 import { cliInvocation, parseCliLine, type ImageInput } from './protocol.js';
 import { stageAttachment } from '@flexcrew/core/services/attachment/attachmentStore.js';
@@ -27,13 +31,17 @@ export async function verifyLocalAgent(id: LocalAgentId): Promise<void> {
   const binary = findLocalAgent(id);
   if (!binary) throw new Error('Install the CLI or add it to PATH, then scan again.');
   try {
-    const { stdout } = await promisify(execFile)(binary.command,
+    const { stdout } = await promisify(execFile)(
+      binary.command,
       [...binary.prefix, ...(id === 'codex-cli' ? ['exec', '--help'] : ['--help'])],
-      { cwd: tmpdir(), timeout: 5_000, maxBuffer: 256 * 1024, windowsHide: true });
+      { cwd: tmpdir(), timeout: 5_000, maxBuffer: 256 * 1024, windowsHide: true }
+    );
     const flag = id === 'codex-cli' ? '--json' : '--output-format';
     if (!stdout.includes(flag)) throw new Error('Missing headless output support');
   } catch {
-    throw new Error('The detected executable did not respond as a supported agent CLI. Check your PATH or update the CLI.');
+    throw new Error(
+      'The detected executable did not respond as a supported agent CLI. Check your PATH or update the CLI.'
+    );
   }
 }
 
@@ -46,7 +54,8 @@ async function prepareImages(images: string[], directory: string): Promise<Image
     if (!match) throw new Error('Attach an image file in PNG, JPEG, GIF, or WebP format.');
     const content = Buffer.from(match[3], 'base64');
     totalBytes += content.length;
-    if (totalBytes > 24 * 1024 * 1024) throw new Error('Images are too large for a local agent turn.');
+    if (totalBytes > 24 * 1024 * 1024)
+      throw new Error('Images are too large for a local agent turn.');
     const path = join(directory, `image-${index + 1}.${match[2]}`);
     await writeFile(path, content, { mode: 0o600 });
     inputs.push({ path, mime: match[1], data: match[3] });
@@ -54,31 +63,50 @@ async function prepareImages(images: string[], directory: string): Promise<Image
   return inputs;
 }
 
-
-async function* generatedImages(directory: string, sessionName: string, transient?: boolean): AsyncGenerator<LocalAgentOutput> {
+async function* generatedImages(
+  directory: string,
+  sessionName: string,
+  transient?: boolean
+): AsyncGenerator<LocalAgentOutput> {
   const output = join(directory, 'outputs');
   // A vendor tool can create files in its run folder. Only import regular PNGs from this one directory.
-  if ((await lstat(output)).isSymbolicLink() || await realpath(output) !== join(await realpath(directory), 'outputs')) return;
+  if (
+    (await lstat(output)).isSymbolicLink() ||
+    (await realpath(output)) !== join(await realpath(directory), 'outputs')
+  )
+    return;
   let count = 0;
   for (const entry of await readdir(output, { withFileTypes: true })) {
     if (!entry.isFile() || !entry.name.toLowerCase().endsWith('.png')) continue;
     const file = join(output, entry.name);
-    if (await realpath(file) !== join(await realpath(output), entry.name)) continue;
-    const flags = constants.O_RDONLY | (process.platform === 'win32' ? 0 : constants.O_NOFOLLOW | constants.O_NONBLOCK);
+    if ((await realpath(file)) !== join(await realpath(output), entry.name)) continue;
+    const flags =
+      constants.O_RDONLY |
+      (process.platform === 'win32' ? 0 : constants.O_NOFOLLOW | constants.O_NONBLOCK);
     const handle = await open(file, flags);
     try {
       const stat = await handle.stat();
-      if (!stat.isFile() || stat.nlink !== 1 || stat.size < 8 || stat.size > 5 * 1024 * 1024) continue;
+      if (!stat.isFile() || stat.nlink !== 1 || stat.size < 8 || stat.size > 5 * 1024 * 1024)
+        continue;
       const data = Buffer.alloc(stat.size);
       const { bytesRead } = await handle.read(data, 0, data.length, 0);
-      if (bytesRead !== stat.size || data.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a') continue;
+      if (bytesRead !== stat.size || data.subarray(0, 8).toString('hex') !== '89504e470d0a1a0a')
+        continue;
       const base64 = data.toString('base64');
-      yield { attachment: transient ? transientPngAttachment(entry.name, base64) :
-        stageAttachment(getDesktopAppRoot(), sessionName, {
-          name: entry.name, mimeType: 'image/png', kind: 'image', data: base64,
-        }) };
+      yield {
+        attachment: transient
+          ? transientPngAttachment(entry.name, base64)
+          : stageAttachment(getDesktopAppRoot(), sessionName, {
+              name: entry.name,
+              mimeType: 'image/png',
+              kind: 'image',
+              data: base64,
+            }),
+      };
       if (++count === 4) return;
-    } finally { await handle.close(); }
+    } finally {
+      await handle.close();
+    }
   }
 }
 
@@ -91,14 +119,23 @@ export async function* runLocalAgent(request: LocalAgentRequest): AsyncGenerator
   if (!toolUrl && (request.mode === 'finance' || request.mode === 'datahub')) {
     throw new Error('Choose a provider with FlexCrew tools for Finance and DataHub.');
   }
-  const agent = localAgentCatalog.find(item => item.id === id)!;
+  const agent = localAgentCatalog.find((item) => item.id === id)!;
   const binary = findLocalAgent(id);
-  if (!binary) throw new Error(`${agent.name} was not found. Open Settings to check installation and PATH.`);
+  if (!binary)
+    throw new Error(`${agent.name} was not found. Open Settings to check installation and PATH.`);
   if (request.images.length && !agent.images) {
-    throw new Error(`${agent.name} does not accept images through this connection. Choose Codex, Claude Code, or an image-capable API model.`);
+    throw new Error(
+      `${agent.name} does not accept images through this connection. Choose Codex, Claude Code, or an image-capable API model.`
+    );
   }
-  if (request.prompt.length > MAX_PROMPT || (id === 'cursor-cli' && Buffer.byteLength(request.prompt) > (process.platform === 'win32' ? 20_000 : 100_000))) {
-    throw new Error('This conversation is too long for the local CLI. Start a new chat or compact the conversation.');
+  if (
+    request.prompt.length > MAX_PROMPT ||
+    (id === 'cursor-cli' &&
+      Buffer.byteLength(request.prompt) > (process.platform === 'win32' ? 20_000 : 100_000))
+  ) {
+    throw new Error(
+      'This conversation is too long for the local CLI. Start a new chat or compact the conversation.'
+    );
   }
   request.signal?.throwIfAborted();
   const directory = await mkdtemp(join(tmpdir(), 'flexcrew-local-agent-'));
@@ -109,40 +146,65 @@ export async function* runLocalAgent(request: LocalAgentRequest): AsyncGenerator
     const tools = toolUrl
       ? '\n\nUse the FlexCrew MCP tools for workspace and mode actions. Their paths resolve in the FlexCrew workspace. Ask one tool at a time and respect declined actions.'
       : '';
-    const prompt = request.prompt + tools + '\n\nIf you generate a PNG artifact, save it inside the outputs folder in the current working directory.';
+    const prompt =
+      request.prompt +
+      tools +
+      '\n\nIf you generate a PNG artifact, save it inside the outputs folder in the current working directory.';
     const invocation = cliInvocation(id, prompt, images, toolUrl);
     const env = { ...process.env };
-    for (const key of ['OPENAI_API_KEY', 'CODEX_API_KEY', 'ANTHROPIC_API_KEY', 'ANTHROPIC_AUTH_TOKEN',
-      'CURSOR_API_KEY', 'GEMINI_API_KEY', 'GOOGLE_API_KEY', 'GOOGLE_GENAI_API_KEY']) delete env[key];
+    for (const key of [
+      'OPENAI_API_KEY',
+      'CODEX_API_KEY',
+      'ANTHROPIC_API_KEY',
+      'ANTHROPIC_AUTH_TOKEN',
+      'CURSOR_API_KEY',
+      'GEMINI_API_KEY',
+      'GOOGLE_API_KEY',
+      'GOOGLE_GENAI_API_KEY',
+    ])
+      delete env[key];
     if (id === 'claude-cli' && toolUrl) {
       env.MCP_TOOL_TIMEOUT = String(CLI_TOOL_TIMEOUT_MS);
       env.CLAUDE_CODE_MCP_TOOL_IDLE_TIMEOUT = String(CLI_TOOL_TIMEOUT_MS);
     }
     const child = spawn(binary.command, [...binary.prefix, ...invocation.args], {
-      cwd: directory, env, windowsHide: true, detached: process.platform !== 'win32',
+      cwd: directory,
+      env,
+      windowsHide: true,
+      detached: process.platform !== 'win32',
       stdio: ['pipe', 'pipe', 'pipe'],
     });
     let launchFailed = false;
     let closed = false;
-    const exited = new Promise<number | null>(resolve => {
-      child.once('error', () => { launchFailed = true; });
-      child.once('close', status => { closed = true; resolve(status); });
+    const exited = new Promise<number | null>((resolve) => {
+      child.once('error', () => {
+        launchFailed = true;
+      });
+      child.once('close', (status) => {
+        closed = true;
+        resolve(status);
+      });
     });
     let stderr = '';
     child.stderr.setEncoding('utf8').on('data', (text: string) => {
       stderr = (stderr + text).slice(-8192);
     });
-    child.stdin.on('error', () => { /* Early exit is reported through the process status. */ });
+    child.stdin.on('error', () => {
+      /* Early exit is reported through the process status. */
+    });
     child.stdin.end(invocation.stdin);
-    const abort = () => { if (!closed) stopProcessTree(child); };
+    const abort = () => {
+      if (!closed) stopProcessTree(child);
+    };
     request.signal?.addEventListener('abort', abort, { once: true });
     if (request.signal?.aborted) abort();
     let timeoutMessage: string | undefined;
-    const deadline = startCliDeadline(reason => {
+    const deadline = startCliDeadline((reason) => {
       if (closed) return;
-      timeoutMessage = reason === 'waiting'
-        ? 'The turn ended after waiting ten minutes for your response.'
-        : `${agent.name} did not finish within three minutes of active work.`;
+      timeoutMessage =
+        reason === 'waiting'
+          ? 'The turn ended after waiting ten minutes for your response.'
+          : `${agent.name} did not finish within three minutes of active work.`;
       abort();
     });
     const unwatch = toolEndpoint?.watchInteractions?.(deadline.setWaiting);
@@ -178,12 +240,15 @@ export async function* runLocalAgent(request: LocalAgentRequest): AsyncGenerator
       const status = await exited;
       request.signal?.throwIfAborted();
       if (timeoutMessage) throw new Error(timeoutMessage);
-      if (launchFailed) throw new Error(`Could not launch ${agent.name}. Check the executable and PATH.`);
+      if (launchFailed)
+        throw new Error(`Could not launch ${agent.name}. Check the executable and PATH.`);
       if (status !== 0 || failed) {
         if (/not logged in|sign in|authenticat|unauthorized|login required/i.test(stderr)) {
           throw new Error(`Sign in to ${agent.name} in a terminal, then retry in FlexCrew.`);
         }
-        throw new Error(`${agent.name} did not return a successful reply. Check its sign-in and version in a terminal.`);
+        throw new Error(
+          `${agent.name} did not return a successful reply. Check its sign-in and version in a terminal.`
+        );
       }
       if (final && final.startsWith(streamed)) {
         const tail = final.slice(streamed.length);
@@ -193,12 +258,19 @@ export async function* runLocalAgent(request: LocalAgentRequest): AsyncGenerator
       }
       let hasImage = false;
       try {
-        for await (const image of generatedImages(directory, request.sessionName ?? 'default', toolEndpoint?.transient)) {
+        for await (const image of generatedImages(
+          directory,
+          request.sessionName ?? 'default',
+          toolEndpoint?.transient
+        )) {
           hasImage = true;
           yield image;
         }
-      } catch { /* File artifacts are optional and should not discard a completed reply. */ }
-      if (!hasImage && !final?.trim() && !streamed.trim()) throw new Error(`${agent.name} returned no reply.`);
+      } catch {
+        /* File artifacts are optional and should not discard a completed reply. */
+      }
+      if (!hasImage && !final?.trim() && !streamed.trim())
+        throw new Error(`${agent.name} returned no reply.`);
     } finally {
       unwatch?.();
       deadline.dispose();

@@ -1,8 +1,11 @@
 import { StructuredTool } from '@langchain/core/tools';
 import { z } from 'zod';
 import { Workspace } from '../workspace/Workspace.js';
+import { getScopedParentAgentContext } from '../agent/parentContext.js';
 
-export abstract class CoreTool<S extends z.ZodObject<any> = z.ZodObject<any>> extends StructuredTool<S> {
+export abstract class CoreTool<
+  S extends z.ZodObject<any> = z.ZodObject<any>,
+> extends StructuredTool<S> {
   abstract name: string;
   abstract description: string;
   abstract schema: S;
@@ -21,7 +24,7 @@ export abstract class CoreTool<S extends z.ZodObject<any> = z.ZodObject<any>> ex
   }
 
   protected get workspace(): Workspace {
-    return CoreTool.workspace;
+    return getScopedParentAgentContext()?.agent.workspace ?? CoreTool.workspace;
   }
 
   constructor() {

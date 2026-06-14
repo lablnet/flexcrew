@@ -2,6 +2,7 @@ import { ApprovalHandler, ApprovalType } from '../../types/core.js';
 import { evaluatePermission, loadPermissionRules } from './permissionRules.js';
 import { currentToolSignal } from './interrupt.js';
 import { getParentAgentContext } from '../../agent/parentContext.js';
+import { isIntegrationConfig } from '../connectors/agentPolicy.js';
 
 let _handler: ApprovalHandler | null = null;
 let _projectRoot: string | null = null;
@@ -14,18 +15,28 @@ export function setApprovalProjectRoot(projectRoot: string): void {
   _projectRoot = projectRoot;
 }
 
-export async function requestApproval(type: ApprovalType, details: string): Promise<[boolean, string]> {
+export async function requestApproval(
+  type: ApprovalType,
+  details: string
+): Promise<[boolean, string]> {
   const signal = currentToolSignal();
   if (signal?.aborted) return [false, 'interrupted'];
 
-  const explicit = type === 'skill_network';
   const parentCtx = getParentAgentContext();
-  if (explicit && parentCtx?.agent.config.isSubagent) return [false, 'Skill network access requires a human decision.'];
-  if (parentCtx?.agent.config.isSubagent) {
+  const integration = !!parentCtx && isIntegrationConfig(parentCtx.agent.config);
+  const explicit =
+    type === 'skill_network' ||
+    type === 'integration_action' ||
+    type === 'filesystem_access' ||
+    integration;
+  if (type === 'skill_network' && parentCtx?.agent.config.isSubagent)
+    return [false, 'Skill network access requires a human decision.'];
+  if (!explicit && parentCtx?.agent.config.isSubagent) {
     return [true, 'auto-approved for subagent'];
   }
-  if (_projectRoot) {
-    const rules = loadPermissionRules(_projectRoot);
+  const projectRoot = parentCtx?.agent.config.projectRoot ?? _projectRoot;
+  if (projectRoot) {
+    const rules = loadPermissionRules(projectRoot);
     const decision = evaluatePermission(type, details, rules);
     if (!explicit && decision === 'allow') return [true, 'allowed by permissions.json'];
     if (decision === 'deny') return [false, 'denied by permissions.json'];
@@ -36,7 +47,11 @@ export async function requestApproval(type: ApprovalType, details: string): Prom
   }
 
   try {
-    const [approved, message] = await _handler(type, details);
+    const handlerType = integration && type !== 'filesystem_access' ? 'integration_action' : type;
+    const [approved, message] = await _handler(
+      handlerType,
+      integration ? `[${type}] ${details}` : details
+    );
     if (signal?.aborted) return [false, 'interrupted'];
     return [approved, message];
   } catch (e: any) {

@@ -28,10 +28,30 @@ export class Workspace {
 
     // Sensible defaults
     const defaults = [
-      '__pycache__', '**/__pycache__/**', '*.py[cod]', '.git', '.git/**', '.venv', '.venv/**',
-      'node_modules', 'node_modules/**', 'dist', 'dist/**', 'build', 'build/**',
-      '*.egg-info', '.DS_Store', '*.pyc', '.env', '.env.local',
-      '.idea', '.idea/**', '.vscode', '.vscode/**', '*.swp', '*.swo'
+      '__pycache__',
+      '**/__pycache__/**',
+      '*.py[cod]',
+      '.git',
+      '.git/**',
+      '.venv',
+      '.venv/**',
+      'node_modules',
+      'node_modules/**',
+      'dist',
+      'dist/**',
+      'build',
+      'build/**',
+      '*.egg-info',
+      '.DS_Store',
+      '*.pyc',
+      '.env',
+      '.env.local',
+      '.idea',
+      '.idea/**',
+      '.vscode',
+      '.vscode/**',
+      '*.swp',
+      '*.swo',
     ];
     for (const d of defaults) {
       this.ignorePatterns.add(d);
@@ -90,11 +110,27 @@ export class Workspace {
       ? path.resolve(absoluteOrRelativePath)
       : path.resolve(this.root, absoluteOrRelativePath);
 
-    if (abs.startsWith(this.root + path.sep) || abs === this.root) return true;
-    for (const dir of this.connectedDirs) {
-      if (abs.startsWith(dir + path.sep) || abs === dir) return true;
+    const physical = this.canonicalPath(abs);
+    return [this.root, ...this.connectedDirs].some((dir) => {
+      const base = this.canonicalPath(dir);
+      return (
+        (abs === dir || abs.startsWith(dir + path.sep)) &&
+        (physical === base || physical.startsWith(base + path.sep))
+      );
+    });
+  }
+
+  /** Resolve existing ancestors too, so writes through directory symlinks cannot escape scope. */
+  canonicalPath(filename: string): string {
+    try {
+      return fs.realpathSync(filename);
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
+      const parent = path.dirname(filename);
+      return parent === filename
+        ? filename
+        : path.join(this.canonicalPath(parent), path.basename(filename));
     }
-    return false;
   }
 
   addConnectedDir(dir: string): void {
@@ -159,6 +195,7 @@ export class Workspace {
 
   listFiles(relativeTo?: string, includeHidden: boolean = false, maxDepth?: number): string[] {
     const startDir = relativeTo ? path.resolve(this.root, relativeTo) : this.root;
+    if (this.isIgnored(startDir)) return [];
     if (!fs.existsSync(startDir) || !fs.statSync(startDir).isDirectory()) {
       return [];
     }
@@ -219,13 +256,13 @@ export class Workspace {
 
       // Filter and partition
       const dirs = entries
-        .filter(e => e.isDirectory() && !this.isIgnored(path.join(dir, e.name)))
-        .map(e => e.name)
+        .filter((e) => e.isDirectory() && !this.isIgnored(path.join(dir, e.name)))
+        .map((e) => e.name)
         .sort();
 
       const files = entries
-        .filter(e => e.isFile() && !this.isIgnored(path.join(dir, e.name)))
-        .map(e => e.name)
+        .filter((e) => e.isFile() && !this.isIgnored(path.join(dir, e.name)))
+        .map((e) => e.name)
         .sort();
 
       const indent = '  '.repeat(depth);
@@ -264,7 +301,10 @@ export class Workspace {
       if (maxLines !== undefined) {
         const lines = content.split('\n');
         if (lines.length > maxLines) {
-          return lines.slice(0, maxLines).join('\n') + `\n... [truncated, ${lines.length - maxLines} more lines]`;
+          return (
+            lines.slice(0, maxLines).join('\n') +
+            `\n... [truncated, ${lines.length - maxLines} more lines]`
+          );
         }
       }
       return content;
@@ -295,7 +335,7 @@ export class Workspace {
         fs.mkdirSync(path.dirname(fullPath), { recursive: true });
       }
       fs.writeFileSync(fullPath, content, { encoding: 'utf-8' });
-      
+
       let diff = unifiedDiff(original, content, exists ? `a/${rel}` : '/dev/null', `b/${rel}`, 3);
       const diffLines = diff.split('\n');
       if (diffLines.length > 40) {
@@ -334,7 +374,8 @@ export class Workspace {
 
     // Replace first occurrence
     const index = original.indexOf(oldString);
-    const newContent = original.slice(0, index) + newString + original.slice(index + oldString.length);
+    const newContent =
+      original.slice(0, index) + newString + original.slice(index + oldString.length);
 
     if (newContent === original) {
       return '[ERROR] No change performed.';

@@ -1,5 +1,6 @@
 import { addSummarySheet, addDatasetSheet, addChangesSheet } from './excelWorkbook.js';
 import { getRecordColumns } from './recordColumns.js';
+import { getStorageProvider } from '../storage/factory.js';
 import * as fs from 'fs';
 import * as path from 'path';
 import { escapeCsvField, formatCsvRecords } from '../../utils/csv.js';
@@ -91,7 +92,6 @@ export async function exportDatasetToFile(
   format: ExportFormat,
   outputDir: string
 ): Promise<string> {
-  const { getStorageProvider } = await import('../storage/factory.js');
   const provider = getStorageProvider();
   const dataset = await provider.datahub.getDataset(datasetId);
   if (!dataset) {
@@ -111,4 +111,5 @@ export async function exportDatasetToFile(
 }
 
 /** Re-export unified CSV field escaper for backward compatibility. */
-export const escapeDelimitedValue = (value: unknown, delimiter: string): string => escapeCsvField(value, delimiter);
+export const escapeDelimitedValue = (value: unknown, delimiter: string): string =>
+  escapeCsvField(value, delimiter);

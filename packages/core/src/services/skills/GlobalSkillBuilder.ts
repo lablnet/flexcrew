@@ -5,8 +5,14 @@ import type { AgentRole } from '../../types/agent.js';
 
 /** One-line purpose of each agent. `Record<AgentRole, …>` forces an entry for every new role. */
 const ROLE_PURPOSE: Record<AgentRole, string> = {
+  integration: 'Cowork helper for SaaS connector workflows with inherited access limits.',
+  email: 'Cowork connector helper for email workflows; inherits the parent access limits.',
+  calendar: 'Cowork connector helper for calendar workflows; inherits the parent access limits.',
+  meetings: 'Cowork connector helper for meeting workflows; inherits the parent access limits.',
+  crm: 'Cowork connector helper for CRM workflows; inherits the parent access limits.',
   coding: 'Full software engineering: edit code, run git/tests/shell, delegate.',
-  cowork: 'Knowledge work: documents, spreadsheets, presentations, files; no code edits or git.',
+  cowork:
+    'Knowledge work: documents, files, research, and connected email/calendar/meeting/CRM workflows; no code edits or git.',
   chat: 'Read-only conversation and research over the workspace; cannot write files or run commands.',
   design: 'Design canvas, layout and visual assets.',
   research: 'Read-only web/file research subagent.',
@@ -16,7 +22,13 @@ const ROLE_PURPOSE: Record<AgentRole, string> = {
   finance: 'Read-only cash analysis over the saved finance workspace snapshot.',
 };
 
-const HANDOFF_TOOLS = ['delegate_to_agent', 'switch_agent', 'delegate_to_coding', 'delegate_to_cowork', 'spawn_subagent'];
+const HANDOFF_TOOLS = [
+  'delegate_to_agent',
+  'switch_agent',
+  'delegate_to_coding',
+  'delegate_to_cowork',
+  'spawn_subagent',
+];
 const SKILL_TOOLS = ['use_skill', 'read_skill_resource', 'search_skills', 'run_skill_script'];
 
 /**
@@ -30,11 +42,14 @@ const SKILL_TOOLS = ['use_skill', 'read_skill_resource', 'search_skills', 'run_s
  */
 export function buildFlexCrewGlobalSkill(role: AgentRole): string {
   const policy = ROLE_POLICIES[role];
-  const tools = getAllTools(policy.allowedTools, policy.disallowedTools).map((t) => t.name).sort();
+  const tools = getAllTools(policy.allowedTools, policy.disallowedTools)
+    .map((t) => t.name)
+    .sort();
   const has = (name: string) => tools.includes(name);
 
   const agentLines = (Object.keys(ROLE_PURPOSE) as AgentRole[]).map(
-    (r) => `- ${r}${r === role ? ' (you)' : ''} [privilege ${ROLE_PRIVILEGE[r]}]: ${ROLE_PURPOSE[r]}`,
+    (r) =>
+      `- ${r}${r === role ? ' (you)' : ''} [privilege ${ROLE_PRIVILEGE[r]}]: ${ROLE_PURPOSE[r]}`
   );
 
   const handoffs = HANDOFF_TOOLS.filter(has);
@@ -45,7 +60,10 @@ export function buildFlexCrewGlobalSkill(role: AgentRole): string {
         'Delegate when a sub-task needs tools you lack or benefits from an isolated context.',
         'Handing work to a higher-privilege agent may require user approval.',
       ]
-    : ['### Handing work to another agent', 'You have no handoff tools; tell the user which agent could do the work.'];
+    : [
+        '### Handing work to another agent',
+        'You have no handoff tools; tell the user which agent could do the work.',
+      ];
 
   const skillTools = SKILL_TOOLS.filter(has);
 
@@ -69,4 +87,3 @@ export function buildFlexCrewGlobalSkill(role: AgentRole): string {
       : 'You cannot load skills.',
   ].join('\n');
 }
-

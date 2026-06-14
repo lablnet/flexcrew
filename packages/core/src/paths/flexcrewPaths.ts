@@ -3,7 +3,7 @@ import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { ProjectStoreMeta } from '../types/project.js';
+import type { ProjectStoreMeta } from '../types/project.js';
 import { readJsonFile, writeJsonFile } from '../services/workspace/jsonFileStore.js';
 
 export type { ProjectStoreMeta } from '../types/project.js';
@@ -23,13 +23,13 @@ export function getFlexCrewHome(): string {
 }
 
 /** Stable per-project folder name under ~/.flexcrew/projects/<slug>/
- * 
+ *
  * @param projectRoot - Project root
- * 
+ *
  * @returns Stable per-project folder name
  * @since 0.1.0
  * @author Muhammad Umer Farooq<umer@lablnet.com>
-*/
+ */
 export function getProjectSlug(projectRoot: string): string {
   const resolved = path.resolve(projectRoot);
   const base = path.basename(resolved) || 'project';
@@ -40,15 +40,15 @@ export function getProjectSlug(projectRoot: string): string {
 
 /**
  * Write project metadata
- * 
+ *
  * @param storeDir - Store directory
  * @param projectRoot - Project root
  * @param slug - Project slug
  * @returns void
- * 
+ *
  * @since 0.1.0
  * @author Muhammad Umer Farooq<umer@lablnet.com>
-*/
+ */
 function writeProjectMeta(storeDir: string, projectRoot: string, slug: string): void {
   const metaPath = path.join(storeDir, 'meta.json');
   const resolved = path.resolve(projectRoot);
@@ -90,14 +90,14 @@ export function getProjectFlexCrewDir(projectRoot: string): string {
 
 /**
  * Get sessions directory
- * 
+ *
  * @param projectRoot - Project root
- * 
+ *
  * @returns Sessions directory
- * 
+ *
  * @since 0.1.0
  * @author Muhammad Umer Farooq<umer@lablnet.com>
-*/
+ */
 export function getSessionsDir(projectRoot: string): string {
   const dir = path.join(getProjectStoreDir(projectRoot), 'sessions');
   fs.mkdirSync(dir, { recursive: true });
@@ -121,14 +121,14 @@ export function getDesignsDir(sessionStoreRoot: string): string {
 
 /**
  * Get langgraph directory
- * 
+ *
  * @param projectRoot - Project root
- * 
+ *
  * @returns Langgraph directory
- * 
+ *
  * @since 0.1.0
  * @author Muhammad Umer Farooq<umer@lablnet.com>
-*/
+ */
 export function getLanggraphDir(projectRoot: string): string {
   const dir = path.join(getProjectStoreDir(projectRoot), 'langgraph');
   fs.mkdirSync(dir, { recursive: true });
@@ -145,9 +145,9 @@ export function getPermissionsPath(projectRoot: string): string {
   return path.join(getProjectStoreDir(projectRoot), 'permissions.json');
 }
 
-/** User/global MCP config: ~/.flexcrew/projects/<slug>/mcp.json */
-export function getMcpConfigPath(projectRoot: string): string {
-  return path.join(getProjectStoreDir(projectRoot), 'mcp.json');
+/** User/global MCP config: ~/.flexcrew/mcp.json */
+export function getMcpConfigPath(_projectRoot?: string): string {
+  return path.join(getFlexCrewHome(), 'mcp.json');
 }
 
 /** Project-local MCP config: <project>/.flexcrew/mcp.json (commit-friendly, merged with global) */

@@ -114,8 +114,7 @@ describe('flexcrewPaths', () => {
     const globalPath = getMcpConfigPath(projectRoot);
     const localPath = getLocalMcpConfigPath(projectRoot);
 
-    expect(globalPath).toContain(path.join('projects'));
-    expect(globalPath.endsWith('mcp.json')).toBe(true);
+    expect(globalPath).toBe(path.join(getFlexCrewHome(), 'mcp.json'));
     expect(localPath).toBe(path.join(getProjectFlexCrewDir(projectRoot), 'mcp.json'));
     expect(localPath.startsWith(projectRoot)).toBe(true);
   });

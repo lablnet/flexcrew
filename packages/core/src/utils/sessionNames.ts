@@ -22,7 +22,9 @@ export function isCodeSessionName(name: string): boolean {
     isChatSessionName(name) ||
     isDesignSessionName(name) ||
     /** Identify DataHub chats without matching code, cowork, or design session namespaces. */
-    isDatahubSessionName(name) || isFinanceSessionName(name)
+    isDatahubSessionName(name) ||
+    isFinanceSessionName(name) ||
+    name.startsWith('integration-')
   )
     return false;
   return name.startsWith('code-') || name.startsWith('session-');
@@ -35,10 +37,14 @@ export function sessionModeForName(name: string): AgentMode {
   if (isDesignSessionName(name)) return 'design';
   if (isDatahubSessionName(name)) return 'datahub';
   if (isFinanceSessionName(name)) return 'finance';
+  // Preserve earlier connector conversations without renaming their persisted history.
+  if (name.startsWith('integration-')) return 'cowork';
   return 'build';
 }
 
-export function isFinanceSessionName(name: string): boolean { return name.startsWith('finance-'); }
+export function isFinanceSessionName(name: string): boolean {
+  return name.startsWith('finance-');
+}
 
 export type SessionTab = 'chat' | 'cowork' | 'code' | 'design' | 'datahub' | 'finance';
 
@@ -46,7 +52,7 @@ export type SessionTab = 'chat' | 'cowork' | 'code' | 'design' | 'datahub' | 'fi
 export function filterSessionsForTab(tab: SessionTab, sessions: SessionMeta[]): SessionMeta[] {
   return sessions.filter((s) => {
     if (tab === 'chat') return isChatSessionName(s.name);
-    if (tab === 'cowork') return isCoworkSessionName(s.name);
+    if (tab === 'cowork') return isCoworkSessionName(s.name) || s.name.startsWith('integration-');
     if (tab === 'design') return isDesignSessionName(s.name);
     if (tab === 'finance') return isFinanceSessionName(s.name);
     if (tab === 'datahub') return isDatahubSessionName(s.name);

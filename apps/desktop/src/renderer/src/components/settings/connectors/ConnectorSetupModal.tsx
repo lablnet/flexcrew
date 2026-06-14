@@ -1,7 +1,10 @@
-import { useState, useRef, useEffect } from 'react';
+import { useConnectorSetup } from '../../../hooks/useConnectorSetup.js';
 import { Button } from '@lablnet/ui';
 import { settingsInputClass } from '../ProviderSettings.js';
-import type { IntegrationSnapshot, McpSettingsInput } from '../../../../../shared/types/settings.js';
+import type {
+  IntegrationSnapshot,
+  McpSettingsInput,
+} from '../../../../../shared/types/settings.js';
 import type { ConnectorPreset, ConnectorTestResult } from '@flexcrew/core/types/connectors.js';
 import { ExternalLink, CheckCircle2, AlertCircle, Loader2 } from 'lucide-react';
 
@@ -30,96 +33,32 @@ export function ConnectorSetupModal({
   onCancel: () => void;
   onDirty: (dirty: boolean) => void;
 }) {
-  const formRef = useRef<HTMLFieldSetElement>(null);
-
-  useEffect(() => {
-    requestAnimationFrame(() => {
-      formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    });
-  }, [preset?.id, server?.name]);
-
-  const [name, setName] = useState(server?.name ?? preset?.id ?? '');
-  const [scope, setScope] = useState<'global' | 'local'>(server?.scope ?? 'global');
-  const [transport, setTransport] = useState<'stdio' | 'http' | 'sse'>(
-    server?.transport ?? preset?.transport ?? 'http'
-  );
-  const [command, setCommand] = useState(server?.command ?? preset?.command ?? '');
-  const [args, setArgs] = useState(
-    JSON.stringify(server?.args ?? preset?.defaultArgs ?? (transport === 'stdio' ? [] : []))
-  );
-  const [cwd, setCwd] = useState(server?.cwd ?? '');
-  const [url, setUrl] = useState(server?.url ?? preset?.defaultUrl ?? '');
-  const [fieldValues, setFieldValues] = useState<Record<string, string>>({});
-  const [rawSecrets, setRawSecrets] = useState('');
-  const [error, setError] = useState('');
-
-  const buildPayload = (): McpSettingsInput => {
-    let parsedArgs: string[] = [];
-    if (transport === 'stdio') {
-      try {
-        parsedArgs = JSON.parse(args);
-        if (!Array.isArray(parsedArgs) || parsedArgs.some(a => typeof a !== 'string')) {
-          throw new Error('Arguments must be a JSON array of strings.');
-        }
-      } catch (e: any) {
-        throw new Error(e.message || 'Invalid arguments JSON.');
-      }
-    }
-
-    let secretsObj: Record<string, string> | undefined;
-    if (preset && preset.fields.length > 0) {
-      const activeFields: Record<string, string> = {};
-      for (const [k, v] of Object.entries(fieldValues)) {
-        if (v.trim()) activeFields[k] = v.trim();
-      }
-      if (Object.keys(activeFields).length > 0) {
-        secretsObj = activeFields;
-      }
-    } else if (rawSecrets.trim()) {
-      try {
-        const parsed = JSON.parse(rawSecrets);
-        if (typeof parsed !== 'object' || Array.isArray(parsed) || Object.values(parsed).some(v => typeof v !== 'string')) {
-          throw new Error('Credentials must be a JSON object with string values.');
-        }
-        secretsObj = parsed;
-      } catch (e: any) {
-        throw new Error(e.message || 'Invalid credentials JSON.');
-      }
-    }
-
-    return {
-      name: name.trim(),
-      presetId: preset?.id,
-      scope,
-      transport,
-      command: command.trim() || undefined,
-      args: parsedArgs,
-      cwd: cwd.trim() || undefined,
-      url: url.trim() || undefined,
-      secrets: secretsObj,
-      revision,
-    };
-  };
-
-  const handleTest = async () => {
-    setError('');
-    try {
-      const payload = buildPayload();
-      await onTest(payload);
-    } catch (e: any) {
-      setError(e.message || 'Validation failed before testing.');
-    }
-  };
-
-  const handleSubmit = () => {
-    setError('');
-    try {
-      const payload = buildPayload();
-      onSave(payload);
-    } catch (e: any) {
-      setError(e.message || 'Invalid configuration.');
-    }
-  };
+  const {
+    formRef,
+    name,
+    setName,
+    scope,
+    setScope,
+    transport,
+    setTransport,
+    command,
+    setCommand,
+    args,
+    setArgs,
+    cwd,
+    setCwd,
+    url,
+    setUrl,
+    fieldValues,
+    setFieldValues,
+    rawSecrets,
+    setRawSecrets,
+    error,
+    oauthJson,
+    setOauthJson,
+    handleTest,
+    handleSubmit,
+  } = useConnectorSetup({ preset, server, revision, onTest, onSave });
 
   return (
     <fieldset
@@ -140,7 +79,7 @@ export function ConnectorSetupModal({
           </div>
           <p className="text-muted-foreground">{preset.setupGuide.overview}</p>
           <div className="space-y-2 pt-1 border-t border-indigo-500/10">
-            {preset.setupGuide.steps.map(step => (
+            {preset.setupGuide.steps.map((step) => (
               <div key={step.step} className="flex items-start gap-2">
                 <span className="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-indigo-500/20 text-[10px] font-bold text-indigo-300">
                   {step.step}
@@ -171,7 +110,7 @@ export function ConnectorSetupModal({
           {preset.fields.length > 0 ? (
             <div className="space-y-3 pt-2">
               <h4 className="text-xs font-semibold text-white/90">Credentials & Access</h4>
-              {preset.fields.map(field => (
+              {preset.fields.map((field) => (
                 <div key={field.key} className="space-y-1">
                   <div className="flex items-center justify-between text-xs">
                     <span className="font-medium text-muted-foreground">
@@ -194,8 +133,8 @@ export function ConnectorSetupModal({
                     className={settingsInputClass}
                     placeholder={field.placeholder}
                     value={fieldValues[field.key] ?? ''}
-                    onChange={e =>
-                      setFieldValues(prev => ({ ...prev, [field.key]: e.target.value }))
+                    onChange={(e) =>
+                      setFieldValues((prev) => ({ ...prev, [field.key]: e.target.value }))
                     }
                   />
                   <p className="text-[11px] text-muted-foreground">{field.helpText}</p>
@@ -219,7 +158,7 @@ export function ConnectorSetupModal({
                   className={settingsInputClass}
                   value={name}
                   disabled={!!server}
-                  onChange={e => setName(e.target.value)}
+                  onChange={(e) => setName(e.target.value)}
                   placeholder={preset.id}
                 />
               </label>
@@ -230,9 +169,9 @@ export function ConnectorSetupModal({
                     className={settingsInputClass}
                     value={scope}
                     disabled={!!server}
-                    onChange={e => setScope(e.target.value as typeof scope)}
+                    onChange={(e) => setScope(e.target.value as typeof scope)}
                   >
-                    <option value="global">User configuration for this project</option>
+                    <option value="global">Global (all workspaces)</option>
                     <option value="local">Project-local override</option>
                   </select>
                 </label>
@@ -241,7 +180,7 @@ export function ConnectorSetupModal({
                   <select
                     className={settingsInputClass}
                     value={transport}
-                    onChange={e => setTransport(e.target.value as typeof transport)}
+                    onChange={(e) => setTransport(e.target.value as typeof transport)}
                   >
                     <option value="stdio">Local executable</option>
                     <option value="http">HTTP</option>
@@ -257,7 +196,7 @@ export function ConnectorSetupModal({
                     <input
                       className={settingsInputClass}
                       value={command}
-                      onChange={e => setCommand(e.target.value)}
+                      onChange={(e) => setCommand(e.target.value)}
                       placeholder="npx"
                     />
                   </label>
@@ -266,7 +205,7 @@ export function ConnectorSetupModal({
                     <input
                       className={settingsInputClass}
                       value={args}
-                      onChange={e => setArgs(e.target.value)}
+                      onChange={(e) => setArgs(e.target.value)}
                     />
                   </label>
                   <label className="block space-y-1 text-xs text-muted-foreground">
@@ -274,7 +213,7 @@ export function ConnectorSetupModal({
                     <input
                       className={settingsInputClass}
                       value={cwd}
-                      onChange={e => setCwd(e.target.value)}
+                      onChange={(e) => setCwd(e.target.value)}
                     />
                   </label>
                 </>
@@ -284,7 +223,7 @@ export function ConnectorSetupModal({
                   <input
                     className={settingsInputClass}
                     value={url}
-                    onChange={e => setUrl(e.target.value)}
+                    onChange={(e) => setUrl(e.target.value)}
                     placeholder="https://service.example/mcp"
                   />
                 </label>
@@ -300,7 +239,7 @@ export function ConnectorSetupModal({
               className={settingsInputClass}
               value={name}
               disabled={!!server}
-              onChange={e => setName(e.target.value)}
+              onChange={(e) => setName(e.target.value)}
               placeholder="my-connector"
             />
           </label>
@@ -312,9 +251,9 @@ export function ConnectorSetupModal({
                 className={settingsInputClass}
                 value={scope}
                 disabled={!!server}
-                onChange={e => setScope(e.target.value as typeof scope)}
+                onChange={(e) => setScope(e.target.value as typeof scope)}
               >
-                <option value="global">User configuration for this project</option>
+                <option value="global">Global (all workspaces)</option>
                 <option value="local">Project-local override</option>
               </select>
             </label>
@@ -323,7 +262,7 @@ export function ConnectorSetupModal({
               <select
                 className={settingsInputClass}
                 value={transport}
-                onChange={e => setTransport(e.target.value as typeof transport)}
+                onChange={(e) => setTransport(e.target.value as typeof transport)}
               >
                 <option value="http">HTTP</option>
                 <option value="sse">SSE</option>
@@ -339,7 +278,7 @@ export function ConnectorSetupModal({
                 <input
                   className={settingsInputClass}
                   value={command}
-                  onChange={e => setCommand(e.target.value)}
+                  onChange={(e) => setCommand(e.target.value)}
                   placeholder="npx"
                 />
               </label>
@@ -348,7 +287,7 @@ export function ConnectorSetupModal({
                 <input
                   className={settingsInputClass}
                   value={args}
-                  onChange={e => setArgs(e.target.value)}
+                  onChange={(e) => setArgs(e.target.value)}
                 />
               </label>
               <label className="block space-y-2 text-sm text-muted-foreground">
@@ -356,7 +295,7 @@ export function ConnectorSetupModal({
                 <input
                   className={settingsInputClass}
                   value={cwd}
-                  onChange={e => setCwd(e.target.value)}
+                  onChange={(e) => setCwd(e.target.value)}
                 />
               </label>
               <p className="text-xs text-amber-300">
@@ -369,7 +308,7 @@ export function ConnectorSetupModal({
               <input
                 className={settingsInputClass}
                 value={url}
-                onChange={e => setUrl(e.target.value)}
+                onChange={(e) => setUrl(e.target.value)}
                 placeholder="https://service.example/mcp"
               />
             </label>
@@ -381,7 +320,8 @@ export function ConnectorSetupModal({
             </summary>
             <p className="my-2 text-xs text-muted-foreground">
               {server?.secretNames.length ? `Saved fields: ${server.secretNames.join(', ')}. ` : ''}
-              Leave blank to preserve existing values. Enter a JSON object to replace all fields, or {'{}'} to clear them. Values are encrypted.
+              Leave blank to preserve existing values. Enter a JSON object to replace all fields, or{' '}
+              {'{}'} to clear them. Values are encrypted.
             </p>
             <textarea
               aria-label="Connection credentials"
@@ -389,11 +329,30 @@ export function ConnectorSetupModal({
               spellCheck={false}
               className={settingsInputClass}
               value={rawSecrets}
-              onChange={e => setRawSecrets(e.target.value)}
+              onChange={(e) => setRawSecrets(e.target.value)}
               placeholder={'{"Authorization":"Bearer your-token"}'}
             />
           </details>
         </>
+      )}
+
+      {transport !== 'stdio' && (
+        <label className="block space-y-2 text-xs text-muted-foreground">
+          OAuth public native client (optional JSON)
+          <textarea
+            aria-label="OAuth configuration"
+            className={settingsInputClass}
+            value={oauthJson}
+            onChange={(e) => setOauthJson(e.target.value)}
+            placeholder={
+              '{"clientId":"...","authorizationUrl":"https://provider/authorize","tokenUrl":"https://provider/token","scopes":["read"]}'
+            }
+          />
+          <span>
+            Use a public native client with PKCE and a loopback redirect. Save, then sign in from
+            Active Connections. Leave empty for API credentials.
+          </span>
+        </label>
       )}
 
       {testResult && (
@@ -413,7 +372,7 @@ export function ConnectorSetupModal({
               </div>
               {testResult.toolNames.length > 0 && (
                 <div className="flex flex-wrap gap-1 pt-1">
-                  {testResult.toolNames.slice(0, 10).map(t => (
+                  {testResult.toolNames.slice(0, 10).map((t) => (
                     <span
                       key={t}
                       className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] text-emerald-200 font-mono"

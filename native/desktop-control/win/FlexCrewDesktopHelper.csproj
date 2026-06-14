@@ -2,7 +2,7 @@
   <PropertyGroup>
     <OutputType>Exe</OutputType>
     <TargetFramework>net8.0-windows10.0.22621.0</TargetFramework>
-    <UseWPF>false</UseWPF>
+    <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <PublishAot>false</PublishAot>
     <PublishSingleFile>true</PublishSingleFile>

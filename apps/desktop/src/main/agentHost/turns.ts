@@ -33,6 +33,7 @@ import {
 import { createDesktopModelCallbacks } from '../agentStreamCallbacks.js';
 import { desktopSettings } from '../settings/settingsService.js';
 import { dataHubBrowser } from '../browser/datahubBrowser.js';
+import { desktopControlService } from '../desktopControl/desktopControlService.js';
 import type { AgentMode } from '@flexcrew/core/types/agent.js';
 import type { Question } from '@flexcrew/core/types/qa.js';
 import { ApprovalType } from '@flexcrew/core/types/core.js';
@@ -120,7 +121,7 @@ export function createDesktopTurns({
     setGlobalApprovalHandler(async (type: ApprovalType, details: string) => {
       if (
         session.config?.permissionMode === 'act' &&
-        !['file_delete', 'skill_network', 'integration_action', 'filesystem_access'].includes(type)
+        !['file_delete', 'skill_network', 'integration_action', 'filesystem_access', 'desktop_control'].includes(type)
       ) {
         return [true, 'act-without-asking', false];
       }
@@ -531,6 +532,9 @@ export function createDesktopTurns({
       localToolTurn = false;
       processing = false;
       sideTurnActive = false;
+      if (session.config?.sessionName) {
+        void desktopControlService.stop(session.config.sessionName);
+      }
       pushState();
       if (side) side.publish({ type: 'stream', text: '' });
       else emit('agent:processing', { processing: false });
@@ -540,8 +544,10 @@ export function createDesktopTurns({
 
   function interruptAgent(side = false): void {
     if (side !== sideTurnActive) return;
-    if (session.config?.sessionName)
+    if (session.config?.sessionName) {
       dataHubBrowser.pause(session.config.sessionName, 'interrupted');
+      void desktopControlService.pause(session.config.sessionName, 'interrupted');
+    }
     abortRun();
     cancelPendingInteractions();
     session.boot?.agent.saveHistory();

@@ -4,6 +4,7 @@ import { desktopSettings } from '../settings/settingsService.js';
 import { setProviderCredentialResolver } from '@flexcrew/core/llm/credentials.js';
 import { setFlexCrewSettingsResolver } from '@flexcrew/core/config/env.js';
 import { dataHubBrowser } from '../browser/datahubBrowser.js';
+import { desktopControlService } from '../desktopControl/desktopControlService.js';
 import { shell, clipboard, Notification } from 'electron';
 import {
   clearFinanceWorkspace,
@@ -11,6 +12,7 @@ import {
   type ProviderId,
   getFinanceStore,
   setDesktopBridge,
+  setDesktopControlBridge,
   setVmBridge,
   bootstrapAgent,
   getStorageProvider,
@@ -220,6 +222,7 @@ export function createDesktopSession(deps: SessionDependencies) {
     await shutdownBoot();
 
     setVmBridge(createVmBridge());
+    setDesktopControlBridge(desktopControlService);
 
     setDesktopBridge({
       openUrl: async (url) => {

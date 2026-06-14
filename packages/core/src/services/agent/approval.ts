@@ -28,6 +28,7 @@ export async function requestApproval(
     type === 'skill_network' ||
     type === 'integration_action' ||
     type === 'filesystem_access' ||
+    type === 'desktop_control' ||
     integration;
   if (type === 'skill_network' && parentCtx?.agent.config.isSubagent)
     return [false, 'Skill network access requires a human decision.'];

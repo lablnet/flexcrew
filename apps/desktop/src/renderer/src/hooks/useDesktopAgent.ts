@@ -41,6 +41,25 @@ export function useDesktopAgent() {
   const displayMessages = useMemo(() => {
     const persisted = state?.messages ?? [];
     if (liveMessages.length === 0) return persisted;
+
+    const firstLiveUserIdx = liveMessages.findIndex((m) => m.role === 'user');
+    if (firstLiveUserIdx !== -1) {
+      const liveUser = liveMessages[firstLiveUserIdx]!;
+      const lastPersistedUserIdx = persisted.findLastIndex(
+        (m) => m.role === 'user' && m.content === liveUser.content
+      );
+      if (lastPersistedUserIdx !== -1) {
+        const persistedTail = persisted.slice(lastPersistedUserIdx);
+        const seen = new Set(
+          persistedTail.map((m) => `${m.role}|${m.kind}|${m.meta ?? ''}|${m.content}`)
+        );
+        const unseenLive = liveMessages
+          .slice(firstLiveUserIdx + 1)
+          .filter((m) => !seen.has(`${m.role}|${m.kind}|${m.meta ?? ''}|${m.content}`));
+        return [...persisted, ...unseenLive];
+      }
+    }
+
     return [...persisted, ...liveMessages];
   }, [state?.messages, liveMessages]);
 
@@ -386,6 +405,7 @@ export function useDesktopAgent() {
         setLiveMessages((prev) => [...prev, msg]);
       }),
       window.agentApi.onTurnEnd(() => {
+        setLiveMessages([]);
         setStreamText('');
         setPendingApproval(null);
         setPendingQA(null);

@@ -81,6 +81,7 @@
 - [x] Sidebar tabs — Chat, Cowork, Code, Design
 - [x] Streaming chat, tool blocks, diffs, specialist panel
 - [x] Approval modal, voice input, attachments, context meter
+- [x] Desktop Computer Use — `desktop_observe`, `desktop_accessibility`, `desktop_act`, per-app allowlist, live HUD & emergency stop, native helpers (macOS/Windows/Linux)
 
 ---
 

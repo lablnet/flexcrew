@@ -34,6 +34,10 @@ export const preferencesSchema = z.object({
   vmKvmRunner: z.string().default(''),
   vmVzRunner: z.string().default(''),
   vmReleaseUrl: z.string().default(''),
+  desktopControlEnabled: z.boolean().default(false),
+  desktopControlFocusMode: z.enum(['auto', 'background', 'foreground']).default('auto'),
+  desktopControlAllowAnyApp: z.boolean().default(false),
+  desktopControlAdapter: z.enum(['auto', 'unified', 'native']).default('auto'),
 });
 export type DesktopPreferences = z.infer<typeof preferencesSchema>;
 export type PreferencesInput = Omit<DesktopPreferences, 'proxyPasswordId'> & { proxyPassword?: string; removeProxyPassword?: boolean; revision: number };
@@ -79,5 +83,11 @@ export const preferenceGroups = [
     { key: 'vmKvmRunner', label: 'Linux KVM runner', kind: 'text' },
     { key: 'vmVzRunner', label: 'macOS Virtualization runner', kind: 'text' },
     { key: 'vmReleaseUrl', label: 'VM image release URL', kind: 'text' },
+  ] },
+  { id: 'desktopControl', title: 'Desktop Computer Use', description: 'Allow Code and Cowork agents to inspect and control desktop apps.', fields: [
+    { key: 'desktopControlEnabled', label: 'Enable Desktop Computer Use', description: 'Exposes desktop_observe, desktop_accessibility, and desktop_act in Code and Cowork modes.', kind: 'switch' },
+    { key: 'desktopControlFocusMode', label: 'Window focus strategy', description: 'Auto tries zero-cursor Accessibility/background events first and focuses foreground for GPU/custom canvases.', kind: 'select', choices: ['auto', 'background', 'foreground'] },
+    { key: 'desktopControlAllowAnyApp', label: 'Allow any non-blocked app without prompting', description: 'Skips first-use per-app prompts while keeping credential and security apps blocked.', kind: 'switch' },
+    { key: 'desktopControlAdapter', label: 'Model tool adapter', description: 'Use unified cross-model tools or provider-native computer_use schemas when supported.', kind: 'select', choices: ['auto', 'unified', 'native'] },
   ] },
 ] satisfies Array<{ id: string; title: string; description: string; fields: Array<{ key: keyof DesktopPreferences; label: string; description?: string; kind: 'switch'|'select'|'number'|'text'|'textarea'|'lines'; choices?: string[]; min?: number; max?: number; step?: number }> }>;

@@ -8,6 +8,7 @@ import { registerSkillHandlers } from './ipc/skillHandlers.js';
 import { registerSessionIpcHandlers } from './ipc/sessionHandlers.js';
 import { registerWorkspaceIpcHandlers } from './ipc/workspaceHandlers.js';
 import { registerTaskAndScheduleHandlers } from './ipc/taskHandlers.js';
+import { registerDesktopControlHandlers } from './ipc/desktopControlHandlers.js';
 import { getDataHubScheduleRunner } from './datahub/scheduleRunner.js';
 import {
   askFinance,
@@ -56,6 +57,7 @@ export function registerIpcHandlers(): void {
   registerSessionIpcHandlers(handle);
   registerWorkspaceIpcHandlers(handle);
   registerTaskAndScheduleHandlers(handle);
+  registerDesktopControlHandlers(handle, () => getCurrentState()?.sessionName || 'default');
 
   // Finance context actions
   handle('finance:select', (_event, id: string) => selectFinanceWorkspace(id));

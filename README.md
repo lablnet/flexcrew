@@ -22,10 +22,11 @@ Inspired by Claude Code and Grok Build — an agent that can read, edit, search,
 
 ### Desktop UI
 - Electron app built with React + Tailwind CSS
-- **Modes & Workspaces:** Switch seamlessly between **Build** (host shell coding), **Cowork** (VM-isolated deliverables), **Code** (workspace file explorer & todos), and **Design** (interactive vector canvas)
+- **Modes & Workspaces:** Switch seamlessly between **Build** (host shell coding), **Cowork** (VM-isolated deliverables), **Code** (workspace file explorer & todos), **Design** (interactive vector canvas), **Diagram** (Mermaid diagram studio), **DataHub** (structured web extraction), and **Finance** (deterministic cash analysis)
 - **Sessions Sidebar:** Collapsible sidebar with real-time SQLite history (`flexcrew.db`), session switching, and active project indicator
 - **Interactive Modals:** Dedicated modals for shell/file permission approvals (`ApprovalModal`) and agent clarifying questions (`QAModal`)
 - **Visual Design Canvas:** Integrated canvas supporting agent patches, layer trees, artboards, and exports (`.fig`, `.xd`, `.svg`)
+- **Mermaid Diagram Studio:** Multi-page diagram workbooks (flowchart, sequence, ER, state, class, architecture, C4, gantt, mindmap, timeline, gitgraph, pie) with a codebase-aware Diagram Agent, split/canvas/code views with draggable resizers, Monaco syntax validation, Rough.js hand-drawn sketch mode, 5 themes, 50-snapshot history undo/restore, inline chat Mermaid blocks, and full-bounds exports (`.svg`, `.png` at 1x/2x/3x, `.pdf`, `.mmd`)
 - **Cowork Projects & Background Scheduler:** Manage isolated project workspaces and configure recurring cron tasks with run output logs
 - **Real-Time Streaming & Activity:** Streaming markdown tokens, live tool badges, diff blocks, and specialist subagent panels
 - Same agent core, tools, and session files as the CLI
@@ -49,6 +50,7 @@ The agent can call tools on your behalf:
 | **Web** | `web_search` (DuckDuckGo), `read_url` |
 | **Memory** | `read_project_memory`, `write_project_memory` |
 | **Tasks** | `start_background_task`, `list_background_tasks`, `get_background_task_output`, `stop_background_task` |
+| **Diagram** | `read_diagram`, `update_diagram`, `validate_mermaid`, `export_diagram` |
 | **Advanced** | `spawn_subagent`, `sandboxed_run`, `mcp_call`, `detect_project_type`, `system_info`, `ask_multiple_choice` |
 
 ### Context & memory
@@ -221,6 +223,7 @@ cat package.json | pnpm start -- -p "summarize dependencies" --output-format jso
 ├── meta.json            # project root + slug mapping
 ├── sessions/            # Legacy session JSON (backup; migrated into flexcrew.db)
 ├── designs/             # Design canvas documents (JSON files, one per session)
+├── diagrams/            # Diagram workbook documents (JSON files, one per session)
 ├── langgraph/           # LangGraph checkpoints
 ├── checkpoints/         # Auto-snapshots before file edits
 ├── permissions.json     # Allow/deny rules for approvals
@@ -319,6 +322,16 @@ Run tests or build a single package:
 pnpm --filter @flexcrew/core test
 pnpm --filter flexcrew build
 ```
+
+## Diagram Agent & Mermaid Studio
+
+FlexCrew Desktop includes a dedicated **Diagram** mode (`diagram-*` sessions) powered by `DiagramAgent`. The agent combines specialized diagram tools (`read_diagram`, `update_diagram`, `validate_mermaid`, `export_diagram`) with read-only codebase exploration and search tools (`read_file`, `list_files`, `project_tree`, `text_search`, `symbol_search`, `glob_find`) so it can generate accurate architecture, sequence, ER, state, and flowchart diagrams directly from project source code without modifying application files.
+
+Multi-page diagram workbooks persist atomically at `~/.flexcrew/projects/<slug>/diagrams/<session>.json` alongside up to 50 versioned history snapshots for instant undo and point-in-time restoration. Every Mermaid edit is syntax-checked before it reaches the workbook across 12 supported diagram families: `flowchart`, `sequence`, `er`, `state`, `class`, `architecture`, `c4`, `gantt`, `mindmap`, `timeline`, `gitgraph`, and `pie`.
+
+In the studio workspace, you can switch between **Canvas**, **Split**, and **Code** layouts, resize panes with draggable split handles (**Chat ↔ Studio** and **Code ↔ Canvas**), edit Mermaid source in **Monaco Editor** with live diagnostics, toggle **Rough.js** hand-drawn **Sketch** mode, choose from 5 color themes (`dark-indigo`, `light-clean`, `blueprint`, `emerald`, `monochrome`), pan/zoom/fit to screen, and export full-bounds deliverables (**PNG 1x/2x/3x**, **SVG**, **PDF**, **MMD**, plus one-click **Copy PNG** and **Copy MMD**).
+
+Mermaid code fences rendered in any chat transcript include interactive **Inline Mermaid** previews with **Preview / Code** switching, **Copy**, zoom **Modal**, and **Open in Diagram Studio** promotion.
 
 ## DataHub handoffs, runs, and template repairs
 

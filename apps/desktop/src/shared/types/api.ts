@@ -219,6 +219,26 @@ export interface AgentApi {
   patchDesignCanvas: (
     patch: import('@flexcrew/core/types/design.js').DesignCanvasPatch
   ) => Promise<import('@flexcrew/core/types/design.js').DesignDocument | null>;
+  getDiagramDocument: () => Promise<import('@flexcrew/core/types/diagram.js').DiagramDocument | null>;
+  patchDiagramDocument: (
+    patch: import('@flexcrew/core/types/diagram.js').DiagramCanvasPatch
+  ) => Promise<import('@flexcrew/core/types/diagram.js').DiagramDocument | null>;
+  restoreDiagramRevision: (
+    pageId: string | undefined,
+    revisionId: string
+  ) => Promise<import('@flexcrew/core/types/diagram.js').DiagramDocument | null>;
+  exportDiagram: (
+    format: import('@flexcrew/core/types/diagram.js').DiagramExportFormat,
+    options?: { pageId?: string; svgMarkup?: string; pngDataUrl?: string; background?: string; scale?: number }
+  ) => Promise<string | null>;
+  copyDiagramPng: (
+    options?: { pageId?: string; svgMarkup?: string; pngDataUrl?: string; background?: string; scale?: number }
+  ) => Promise<boolean>;
+  onDiagramUpdated: (
+    cb: (data: {
+      diagramDocument: import('@flexcrew/core/types/diagram.js').DiagramDocument | null;
+    }) => void
+  ) => () => void;
   listBackgroundTasks: () => Promise<import('@flexcrew/core/types/task.js').BackgroundTask[]>;
   stopBackgroundTask: (
     taskId: string
@@ -257,11 +277,13 @@ export interface AgentApi {
   readWorkspaceFile: (filePath: string, metadataOnly?: boolean) => Promise<{ content: string; fullPath: string }>;
   artifactPreview: (filePath: string) => Promise<string>;
   openPathExternal: (fullPath: string) => Promise<string>;
-  showItemInFolder?: (fullPath: string) => Promise<void>;
+  showItemInFolder: (fullPath: string) => Promise<boolean>;
   pickCodeFolder: () => Promise<DesktopAgentState | null>;
   pickDesignFolder: () => Promise<DesktopAgentState | null>;
+  pickDiagramFolder: () => Promise<DesktopAgentState | null>;
   setCodeWorkspace: (folder: string) => Promise<DesktopAgentState>;
   setDesignWorkspace: (folder: string) => Promise<DesktopAgentState>;
+  setDiagramWorkspace: (folder: string) => Promise<DesktopAgentState>;
   setCoworkWorkspace: (folder: string) => Promise<DesktopAgentState>;
   applyWorkspaceFolder: (
     mode: import('@flexcrew/core/types/agent.js').AgentMode,

@@ -23,7 +23,7 @@ import {
   withSkillPreamble,
 } from '@flexcrew/core';
 import { localAgentToolEndpoint } from '../localAgents/runner.js';
-import { loadDesignDocument } from './state.js';
+import { loadDesignDocument, loadDiagramDocument } from './state.js';
 import { formatAssistantContent,toolActivityLabel,projectToolResult,saveLocalToolActivity } from './messages.js';
 import { createDesktopModelCallbacks } from '../agentStreamCallbacks.js';
 import { desktopSettings } from '../settings/settingsService.js';
@@ -163,6 +163,13 @@ export function createDesktopTurns({ session, emit, pushState, hasWorkspaceFolde
     'read_design_canvas',
     'export_design',
     'place_reference_image',
+  ]);
+
+  const DIAGRAM_CANVAS_TOOLS = new Set([
+    'update_diagram',
+    'read_diagram',
+    'validate_mermaid',
+    'export_diagram',
   ]);
 
   function resolveApproval(id: string, choice: 'once' | 'always' | 'deny'): void {
@@ -351,10 +358,13 @@ export function createDesktopTurns({ session, emit, pushState, hasWorkspaceFolde
         });
         if (result) appendToolMessage({ ...result, id: msgId(), timestamp: new Date().toISOString() });
         publishTurn('agent:tool-end', { name: toolName, output: content.slice(0, 500) });
-        if ((!side && (toolName === 'plan_task' || toolName === 'update_todos')) || DESIGN_CANVAS_TOOLS.has(toolName)) {
+        if ((!side && (toolName === 'plan_task' || toolName === 'update_todos')) || DESIGN_CANVAS_TOOLS.has(toolName) || DIAGRAM_CANVAS_TOOLS.has(toolName)) {
           if (!side) pushState();
           if (DESIGN_CANVAS_TOOLS.has(toolName)) {
             emit('agent:canvas-updated', { designDocument: loadDesignDocument(session.config, sessionStoreRoot()) });
+          }
+          if (DIAGRAM_CANVAS_TOOLS.has(toolName)) {
+            emit('agent:diagram-updated', { diagramDocument: loadDiagramDocument(session.config, sessionStoreRoot()) });
           }
         }
       };

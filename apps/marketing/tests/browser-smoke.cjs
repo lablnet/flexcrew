@@ -48,7 +48,7 @@ async function until(check,label) {const end=Date.now()+6000;while(!await check(
     assert.equal(await window.webContents.executeJavaScript('document.documentElement.scrollWidth<=innerWidth'),true,'mobile directory overflow');
     await until(async()=>await window.webContents.executeJavaScript('!document.querySelector("astro-island[ssr]")'),'mobile directory hydration');
     await window.webContents.executeJavaScript(`document.querySelector('[data-status-filter="planned"]').click()`);
-    await until(async()=>await window.webContents.executeJavaScript('document.querySelectorAll("[data-feature-card]").length===5'),'React status');
+    await until(async()=>await window.webContents.executeJavaScript('document.querySelectorAll("[data-feature-card]").length===3'),'React status');
     await window.webContents.executeJavaScript(`(()=>{const input=document.querySelector('[aria-label="Search features"]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'no-such-feature-123');input.dispatchEvent(new Event('input',{bubbles:true}));})()`);
     await until(async()=>await window.webContents.executeJavaScript('Boolean(document.querySelector(".feature-empty"))'),'empty search');
     await window.webContents.executeJavaScript(`(()=>{const input=document.querySelector('[aria-label="Search features"]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'');input.dispatchEvent(new Event('input',{bubbles:true}));document.querySelector('[data-status-filter="all"]').click();})()`);

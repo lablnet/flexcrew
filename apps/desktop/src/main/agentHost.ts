@@ -96,7 +96,7 @@ const workspaces = createDesktopWorkspaces({
 });
 export const {
   setCoworkWorkspaces, setCoworkWorkspace, addCoworkFolders, removeCoworkFolder, setCoworkPrimaryFolder,
-  setCodeWorkspace, setDesignWorkspace, applyWorkspaceFolder, addConnectedFolders, selectCoworkProject,
+  setCodeWorkspace, setDesignWorkspace, setDiagramWorkspace, applyWorkspaceFolder, addConnectedFolders, selectCoworkProject,
   createCoworkProject, updateCoworkProject, deleteCoworkProjectById, importCoworkFromChat, pickProjectRoot,
   listFolderFiles, readWorkspaceFile,
 } = workspaces;

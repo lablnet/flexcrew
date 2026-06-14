@@ -9,6 +9,7 @@ const ROLE_PURPOSE: Record<AgentRole, string> = {
   cowork: 'Knowledge work: documents, spreadsheets, presentations, files; no code edits or git.',
   chat: 'Read-only conversation and research over the workspace; cannot write files or run commands.',
   design: 'Design canvas, layout and visual assets.',
+  diagram: 'Mermaid diagram studio: architecture, flowcharts, sequence, ER, and state diagrams.',
   research: 'Read-only web/file research subagent.',
   review: 'Read-only code-review subagent (diffs, history, diagnostics).',
   'test-runner': 'Runs tests, lint and typecheck; cannot edit files.',

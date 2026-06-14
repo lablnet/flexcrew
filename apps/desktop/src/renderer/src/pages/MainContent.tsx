@@ -1,4 +1,5 @@
 import type { DesignCanvasPatch, DesignExportFormat } from '@flexcrew/core/types/design.js';
+import type { DiagramCanvasPatch, DiagramExportFormat } from '@flexcrew/core/types/diagram.js';
 import type { AgentMode } from '@flexcrew/core/types/agent.js';
 import type { CoworkProject } from '@flexcrew/core/types/cowork.js';
 import type { ScheduleRun, ScheduledTask } from '@flexcrew/core/types/schedule.js';
@@ -9,6 +10,7 @@ import type { MainView, ScheduleInput } from '../../../shared/types/workspace.js
 import type { ActiveTab } from '../lib/navigation.js';
 import type { WorkspaceTab } from '../lib/workspacePicker.js';
 import { DesignPage } from './DesignPage.js';
+import { DiagramPage } from './DiagramPage.js';
 import { DataHubPage } from './DataHubPage.js';
 import { FinancePage } from './FinancePage.js';
 import { ProjectsPage } from './ProjectsPage.js';
@@ -36,6 +38,7 @@ export interface MainContentProps {
   mainView: MainView;
   activeTab: ActiveTab;
   isDesignPage: boolean;
+  isDiagramPage: boolean;
   isDatahubPage: boolean;
   browserCovered?: boolean;
   compactDock?: boolean;
@@ -57,6 +60,12 @@ export interface MainContentProps {
   onInterrupt: () => void;
   onExportDesign: (format: DesignExportFormat) => void;
   onPatchCanvas: (patch: DesignCanvasPatch) => void;
+  onExportDiagram: (
+    format: DiagramExportFormat,
+    options?: { pageId?: string; svgMarkup?: string; pngDataUrl?: string; background?: string; scale?: number },
+  ) => Promise<string | null>;
+  onPatchDiagram: (patch: DiagramCanvasPatch) => void;
+  onRestoreDiagramRevision: (pageId: string | undefined, revisionId: string) => void;
   onPickWorkspace: (tab: WorkspaceTab) => void;
   pickingWorkspace: boolean;
   onNavigateProjects: () => void;
@@ -87,6 +96,7 @@ export function MainContent(props: MainContentProps) {
     mainView,
     activeTab,
     isDesignPage,
+    isDiagramPage,
     isDatahubPage,
     dedicatedPage,
     state,
@@ -106,6 +116,9 @@ export function MainContent(props: MainContentProps) {
     onInterrupt,
     onExportDesign,
     onPatchCanvas,
+    onExportDiagram,
+    onPatchDiagram,
+    onRestoreDiagramRevision,
     onPickWorkspace,
     pickingWorkspace,
     onNavigateProjects,
@@ -237,6 +250,34 @@ export function MainContent(props: MainContentProps) {
         />
       )}
 
+      {mainView === 'diagram' && state.agentMode !== 'diagram' && (
+        <div role="status" className="flex flex-1 items-center justify-center text-sm text-subtle">Opening Diagram…</div>
+      )}
+
+      {isDiagramPage && state.agentMode === 'diagram' && (
+        <DiagramPage
+          sessionName={state.sessionName}
+          model={state.model}
+          agentMode={state.agentMode}
+          contextUsage={state.contextUsage}
+          diagramWorkspaceFolder={state.diagramWorkspaceFolder}
+          messages={displayMessages}
+          streamText={streamText}
+          processing={processing}
+          status={status}
+          error={error}
+          commands={commands}
+          diagramDocument={state.diagramDocument}
+          onSend={onSend}
+          onInterrupt={onInterrupt}
+          onExport={onExportDiagram}
+          onPatchDiagram={onPatchDiagram}
+          onRestoreRevision={onRestoreDiagramRevision}
+          onPickWorkspace={onPickWorkspace}
+          pickingWorkspace={pickingWorkspace}
+        />
+      )}
+
       {mainView === 'datahub' && state.agentMode !== 'datahub' && (
         <div role="status" className="flex flex-1 items-center justify-center text-sm text-subtle">Opening DataHub…</div>
       )}
@@ -260,7 +301,7 @@ export function MainContent(props: MainContentProps) {
         />
       )}
 
-      {!dedicatedPage && !isDesignPage && mainView !== 'datahub' && (
+      {!dedicatedPage && !isDesignPage && !isDiagramPage && mainView !== 'datahub' && (
         <AgentChatPage
           mainView={mainView}
           activeTab={activeTab}

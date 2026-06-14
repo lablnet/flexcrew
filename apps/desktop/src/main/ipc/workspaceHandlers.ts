@@ -19,6 +19,7 @@ import {
   setCoworkWorkspace,
   setCodeWorkspace,
   setDesignWorkspace,
+  setDiagramWorkspace,
   applyWorkspaceFolder,
   listFolderFiles,
   readWorkspaceFile,
@@ -60,6 +61,12 @@ export function registerWorkspaceIpcHandlers(
     return setDesignWorkspace(folder);
   });
 
+  handle('dialog:pick-diagram-folder', async (event) => {
+    const folder = await pickWorkspaceFolderDialog(parentFromEvent(event), 'Select workspace folder for diagrams');
+    if (!folder) return null;
+    return setDiagramWorkspace(folder);
+  });
+
   // Workspace configuration
   handle('agent:add-connected-folders', async (_e, folders: string[]) => {
     return addConnectedFolders(folders);
@@ -75,6 +82,10 @@ export function registerWorkspaceIpcHandlers(
 
   handle('agent:set-design-workspace', async (_e, folder: string) => {
     return setDesignWorkspace(folder);
+  });
+
+  handle('agent:set-diagram-workspace', async (_e, folder: string) => {
+    return setDiagramWorkspace(folder);
   });
 
   handle('agent:apply-workspace-folder', async (_e, mode: AgentMode, folder: string) => {
@@ -108,6 +119,7 @@ export function registerWorkspaceIpcHandlers(
 
   handle('agent:show-item-in-folder', async (_e, fullPath: string) => {
     shell.showItemInFolder(fullPath);
+    return true;
   });
 
   // Cowork project operations

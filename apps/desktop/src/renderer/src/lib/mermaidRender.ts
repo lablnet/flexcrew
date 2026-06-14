@@ -244,14 +244,28 @@ function cleanNodeId(rawId: string): string {
   return rawId;
 }
 
+const IDENT_CHAR_RE = /[a-zA-Z0-9_]/;
+
+function hasExactTokenMatch(line: string, needle: string): boolean {
+  let start = 0;
+  while (start <= line.length - needle.length) {
+    const idx = line.indexOf(needle, start);
+    if (idx === -1) return false;
+    const beforeOk = idx === 0 || !IDENT_CHAR_RE.test(line[idx - 1]);
+    const afterIdx = idx + needle.length;
+    const afterOk = afterIdx === line.length || !IDENT_CHAR_RE.test(line[afterIdx]);
+    if (beforeOk && afterOk) return true;
+    start = idx + 1;
+  }
+  return false;
+}
+
 function findNodeLine(source: string, id: string, label: string): number | undefined {
   const lines = source.split(/\r?\n/);
   const needles = [id, label].filter((s) => s && s.length >= 2);
   for (const needle of needles) {
-    const escaped = needle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    const exactId = new RegExp(`(?:^|[^a-zA-Z0-9_])${escaped}(?:$|[^a-zA-Z0-9_])`);
     for (let i = 0; i < lines.length; i++) {
-      if (exactId.test(lines[i])) return i + 1;
+      if (hasExactTokenMatch(lines[i], needle)) return i + 1;
     }
   }
   return undefined;

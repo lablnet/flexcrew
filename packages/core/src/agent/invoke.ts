@@ -64,7 +64,10 @@ export async function invokeAgent(
   if (agent.config.supervisorEnabled && !agent.config.isSubagent) {
     const targetRole = await classifyTaskRole(agent, userInput);
     if (targetRole !== agent.role) {
+      agent.onSupervisorDelegate?.({ fromRole: agent.role, toRole: targetRole });
       const sub = createSubagent(agent.config, targetRole, agent.workspace);
+      sub.onToolStart = agent.onToolStart;
+      sub.onToolEnd = agent.onToolEnd;
       await sub.invoke(userInput, attachedContext, maxToolCalls, runConfig);
       const report = sub.getLastAiContent();
       agent.context.state.messages.push(new HumanMessage(userInput));

@@ -15,6 +15,7 @@ import { WORKFLOW_TOOLS } from './workflow/index.js';
 import { NETWORK_TOOLS } from './network/index.js';
 import { CODEINTEL_TOOLS } from './codeintel/index.js';
 import { DESKTOP_TOOLS } from './desktop/index.js';
+import { DESKTOP_CONTROL_TOOLS } from './desktopControl/index.js';
 import { ORCHESTRATION_TOOLS } from './orchestration/index.js';
 import { COWORK_TOOLS } from './cowork/index.js';
 import { FinanceAnalyzeTool } from './finance/analyze.js';
@@ -69,6 +70,7 @@ const ALL_TOOLS_RAW = [
   ...NETWORK_TOOLS,
   ...CODEINTEL_TOOLS,
   ...DESKTOP_TOOLS,
+  ...DESKTOP_CONTROL_TOOLS,
   ...ORCHESTRATION_TOOLS,
   ...COWORK_TOOLS,
   ...DESIGN_TOOLS,

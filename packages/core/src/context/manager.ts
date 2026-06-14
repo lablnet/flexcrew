@@ -33,10 +33,21 @@ export class ContextState {
       total += f.tokenEstimate;
     }
     for (const m of this.messages) {
-      const contentStr = typeof m.content === 'string' 
-        ? m.content 
-        : JSON.stringify(m.content);
-      total += estimateTokens(contentStr, modelHint);
+      if (typeof m.content === 'string') {
+        total += estimateTokens(m.content, modelHint);
+        continue;
+      }
+      if (Array.isArray(m.content)) {
+        for (const part of m.content as Array<Record<string, unknown>>) {
+          if (part && typeof part === 'object' && (part.type === 'image_url' || part.type === 'image')) {
+            total += 1200;
+          } else {
+            total += estimateTokens(JSON.stringify(part), modelHint);
+          }
+        }
+        continue;
+      }
+      total += estimateTokens(JSON.stringify(m.content), modelHint);
     }
     return total;
   }

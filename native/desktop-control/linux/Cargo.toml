@@ -1,0 +1,13 @@
+[package]
+name = "flexcrew-desktop-helper"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Production Wayland + X11 + AT-SPI2 crates:
+# ashpd = "0.9"       # XDG Desktop Portal ScreenCast + RemoteDesktop
+# reis = "0.3"        # libei client for Wayland emulated input
+# x11rb = { version = "0.13", features = ["xtest", "shm"] }
+# zbus = "4"          # AT-SPI2 D-Bus accessibility inspection

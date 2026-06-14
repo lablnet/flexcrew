@@ -362,6 +362,22 @@ export interface AgentApi {
     cb: (data: { taskId: string; runId: string; name: string; status: string }) => void
   ) => () => void;
   onScheduleRunEnd: (cb: (data: { taskId: string; runId: string }) => void) => () => void;
+  getDesktopControlStatus: () => Promise<{
+    available: boolean;
+    permissions: import('@flexcrew/core/types/desktopControl.js').DesktopPermissionStatus;
+    state: import('@flexcrew/core/types/desktopControl.js').DesktopControlState;
+    appPermissions: { version: 1; alwaysAllowedApps: string[]; blockedApps: string[] };
+  }>;
+  requestDesktopControlPermissions: (
+    kinds: Array<'screen' | 'accessibility'>
+  ) => Promise<import('@flexcrew/core/types/desktopControl.js').DesktopPermissionStatus>;
+  allowDesktopApp: (appIdOrName: string) => Promise<{ version: 1; alwaysAllowedApps: string[]; blockedApps: string[] }>;
+  revokeDesktopApp: (appIdOrName: string) => Promise<{ version: 1; alwaysAllowedApps: string[]; blockedApps: string[] }>;
+  blockDesktopApp: (appIdOrName: string) => Promise<{ version: 1; alwaysAllowedApps: string[]; blockedApps: string[] }>;
+  unblockDesktopApp: (appIdOrName: string) => Promise<{ version: 1; alwaysAllowedApps: string[]; blockedApps: string[] }>;
+  pauseDesktopControl: () => Promise<void>;
+  resumeDesktopControl: () => Promise<void>;
+  stopDesktopControl: () => Promise<void>;
 }
 
 declare global {

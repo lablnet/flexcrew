@@ -1,18 +1,20 @@
 import { LocalAgentsPanel } from './LocalAgentsPanel.js';
 import { useRef, useState } from 'react';
 import { Dialog, DialogContent, DialogTitle, DialogDescription, Button } from '@lablnet/ui';
-import { Cpu, Plug, Blocks, Settings2, Sparkles, ShieldCheck, Globe, SlidersHorizontal } from 'lucide-react';
+import { Cpu, Plug, Blocks, Settings2, Sparkles, ShieldCheck, Globe, SlidersHorizontal, Monitor } from 'lucide-react';
 import type { SettingsSnapshot } from '@flexcrew/core/services/settings/types.js';
 import { ProviderSettings, settingsInputClass, type ProviderSettingsHandle } from './ProviderSettings.js';
 import { IntegrationSettings } from './IntegrationSettings.js';
 import { PreferenceSettings } from './PreferenceSettings.js';
 import { SkillsSettings } from './SkillsSettings.js';
+import { DesktopControlSettingsPanel } from './DesktopControlSettingsPanel.js';
 
 const sections = [
   { id: 'general', name: 'General', icon: Settings2 },
   { id: 'providers', name: 'Models & providers', icon: Cpu },
   { id: 'agent', name: 'Agent & generation', icon: Sparkles },
   { id: 'permissions', name: 'Permissions & workspace', icon: ShieldCheck },
+  { id: 'desktopControl', name: 'Desktop control', icon: Monitor },
   { id: 'network', name: 'Browser & network', icon: Globe },
   { id: 'plugins', name: 'Plugins', icon: Blocks },
   { id: 'skills', name: 'Skills', icon: Sparkles },
@@ -62,7 +64,10 @@ export function SettingsDialog({ open, onboarding, snapshot, error, processing, 
               <ProviderSettings ref={providers} snapshot={snapshot} onboarding={onboarding} disabled={processing || saving} onDirty={setDirty} onSaved={onSaved} />
             </> : section === 'plugins' || section === 'connectors' ? <IntegrationSettings key={section} section={section} disabled={processing} onDirty={setDirty} />
             : section === 'skills' ? <SkillsSettings disabled={processing} onCheckingChange={setSkillChecksBusy} />
-            : <PreferenceSettings key={section} section={section} snapshot={snapshot} disabled={processing} onSaved={onSaved} onDirty={setDirty} />)}
+            : <>
+                <PreferenceSettings key={section} section={section} snapshot={snapshot} disabled={processing} onSaved={onSaved} onDirty={setDirty} />
+                {section === 'desktopControl' && <DesktopControlSettingsPanel />}
+              </>)}
         </main>
       </div>
       {saveError && <p role="alert" className="px-6 pb-2 text-sm text-rose-300">{saveError}</p>}

@@ -37,6 +37,8 @@ function typeLabel(type: string): string {
       return 'Folder access';
     case 'path_move':
       return 'Move path';
+    case 'desktop_control':
+      return 'Desktop App Control';
     default:
       return 'Action';
   }
@@ -78,7 +80,7 @@ export function ApprovalModal({ approval, onApprove }: ApprovalModalProps) {
             approval.type
           ) && (
             <Button variant="secondary" className="flex-1" onClick={() => onApprove('always')}>
-              Always allow
+              {approval.type === 'desktop_control' ? 'Always allow app' : 'Always allow'}
             </Button>
           )}
         </DialogFooter>

@@ -64,6 +64,11 @@ export interface AgentConfig {
   sessionStoreRoot?: string;
   /** Active storage provider instance (decoupled persistence backend). */
   storageProvider?: any;
+  /** Desktop Computer Use feature toggle and runtime policy options. */
+  desktopControlEnabled?: boolean;
+  desktopControlFocusMode?: 'auto' | 'background' | 'foreground';
+  desktopControlAllowAnyApp?: boolean;
+  desktopControlAdapter?: 'auto' | 'unified' | 'native';
 }
 
 export interface AttachedFile {
@@ -82,7 +87,8 @@ export type ApprovalType =
   | 'agent_handoff'
   | 'skill_network'
   | 'integration_action'
-  | 'filesystem_access';
+  | 'filesystem_access'
+  | 'desktop_control';
 
 export type ApprovalChoice = 'once' | 'always' | 'deny';
 

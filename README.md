@@ -73,10 +73,16 @@ The agent can call tools on your behalf:
 - Auto-approve safe commands, block dangerous ones, or prompt as usual
 - View rules with `/permissions`
 
-### Skills & hooks
-- `/skillify <name>` captures a workflow as a reusable slash command
-- Skills in `.flexcrew/skills/` auto-register on startup
-- Hooks in `.flexcrew/hooks/` (`pre-tool`, `post-tool`, `post-edit`)
+### Agent skills & reusable workflows
+- **100+ built-in skills** for research, software engineering, documents, data analysis/data science, and reusable templates
+- Type **@** in supported desktop chat to select a skill, or let the agent discover one for your task
+- **Settings → Skills** shows the current agent, declared supported agents, operation-level dependencies, and readiness/blockers
+- Add personal or project `SKILL.md` workflows; instructions load on demand rather than filling every prompt
+- Inspect available deliverables and labeled QA previews in the desktop artifact pane
+- VM-backed skill scripts require a verified native runtime; bundled VM completion is separate follow-up work and stock installations may remain blocked
+- Hooks in `.flexcrew/hooks/` remain available for supported `pre-tool`, `post-tool`, and `post-edit` events
+
+See the **[Skills getting-started guide](docs/skills.md)** for examples, custom packages, status meanings, and runtime limitations.
 
 ### Scripting & headless
 - `-p` / `--print` — one-shot query, print response, exit
@@ -254,7 +260,7 @@ If you see `__filename is not defined` in the desktop app, run the rebuild above
 
 ```
 .flexcrew/
-├── skills/              # Custom skills (/skillify) — injected into system prompt
+├── skills/              # Project skills — metadata catalog; instructions load on demand
 ├── plugins/             # Plugin packages
 ├── hooks/               # pre-tool, post-tool, post-edit scripts
 └── mcp.json             # Project MCP servers (merged with global store)

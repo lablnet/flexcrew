@@ -16,6 +16,7 @@ import {
   FileCode,
   Loader2,
   FolderOpen,
+  Presentation,
 } from 'lucide-react';
 import type { DeliverableFile } from '../../../../shared/types/chat.js';
 import { useArtifactViewer, detectArtifactKind } from '../../hooks/useArtifactViewer.js';
@@ -32,6 +33,8 @@ function getBadgeColor(kind: string): string {
   switch (kind) {
     case 'docx':
       return 'bg-blue-500/20 text-blue-400 border-blue-500/30';
+    case 'pptx':
+      return 'bg-amber-500/20 text-amber-400 border-amber-500/30';
     case 'xlsx':
       return 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30';
     case 'pdf':
@@ -49,6 +52,8 @@ function getFileIcon(kind: string) {
   switch (kind) {
     case 'docx':
       return <FileText className="w-4 h-4 text-blue-400 shrink-0" />;
+    case 'pptx':
+      return <Presentation className="w-4 h-4 text-amber-400 shrink-0" />;
     case 'xlsx':
       return <FileSpreadsheet className="w-4 h-4 text-emerald-400 shrink-0" />;
     case 'pdf':
@@ -73,6 +78,7 @@ export function ArtifactPreviewPane({
     fullPath,
     fileUrl,
     content,
+    pptxSlides,
     loading,
     error,
     copied,
@@ -202,7 +208,7 @@ export function ArtifactPreviewPane({
         </div>
 
         <div className="flex items-center space-x-1 shrink-0">
-          {kind === 'markdown' && content && (
+          {(kind === 'markdown' || kind === 'docx') && content && (
             <button
               type="button"
               onClick={copyContent}
@@ -262,9 +268,37 @@ export function ArtifactPreviewPane({
               Open file externally
             </button>
           </div>
-        ) : kind === 'markdown' ? (
+        ) : (kind === 'markdown' || kind === 'docx') && content ? (
           <div className="text-xs text-slate-200 leading-relaxed font-sans space-y-3">
             <MarkdownContent content={content} />
+          </div>
+        ) : kind === 'pptx' && pptxSlides.length > 0 ? (
+          <div className="space-y-3">
+            {pptxSlides.map((slide, idx) => (
+              <div
+                key={idx}
+                className="rounded-xl border border-slate-800 bg-slate-900/80 p-4 shadow-sm space-y-2"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-3xs uppercase tracking-wider font-semibold text-amber-400">
+                    Slide {idx + 1}
+                  </span>
+                </div>
+                <h3 className="text-sm font-semibold text-white">{slide.title}</h3>
+                {slide.bullets && slide.bullets.length > 0 && (
+                  <ul className="list-disc pl-4 space-y-1 text-xs text-slate-300">
+                    {slide.bullets.map((bullet, bIdx) => (
+                      <li key={bIdx}>{bullet}</li>
+                    ))}
+                  </ul>
+                )}
+                {slide.notes && (
+                  <p className="pt-2 border-t border-slate-800/80 text-2xs text-slate-400 italic">
+                    Notes: {slide.notes}
+                  </p>
+                )}
+              </div>
+            ))}
           </div>
         ) : kind === 'image' ? (
           <div className="flex items-center justify-center h-full">

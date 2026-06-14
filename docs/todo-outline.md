@@ -177,7 +177,7 @@
 
 ## Improvements (planned)
 
-- [ ] Real `.pptx` / `.docx` deliverables (today Markdown/CSV stubs)
+- [x] Real `.pptx` / `.docx` deliverables (OOXML `.docx`/`.pptx` + `.xlsx` + Markdown/CSV)
 - [x] Zero-setup bundled hypervisor VM (hypermachine)
 - [x] LLM-powered `/compact` summarization
 - [x] Desktop model picker (today hardcoded label)

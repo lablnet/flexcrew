@@ -1,5 +1,5 @@
 import { existsSync } from 'node:fs';
-import { chromium, type Browser, type Locator, type Page } from 'playwright-core';
+import type { Browser, Locator, Page } from 'playwright-core';
 import type { TabTemplate } from '../../types/datahub.js';
 import { DataHubPostProcessor } from './postProcessor.js';
 import {
@@ -57,6 +57,7 @@ function findBrowserExecutable(): string | undefined {
 
 /** Launch a headless (or headed) Chromium browser using Playwright or a local Chrome binary. */
 export async function launchPlaywrightBrowser(headless = true): Promise<Browser> {
+  const { chromium } = await import('playwright-core');
   const executablePath = findBrowserExecutable();
   try {
     if (executablePath) {

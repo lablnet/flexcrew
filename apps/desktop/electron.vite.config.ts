@@ -28,8 +28,8 @@ export default defineConfig({
           index: resolve('src/main/index.ts'),
           comparisonWorker: resolve('src/main/datahub/comparisonWorker.ts'),
         },
-        // Native module — must not be bundled (bindings uses CJS __filename).
-        external: ['better-sqlite3'],
+        // Native / CJS-only modules — must not be bundled into ESM main output.
+        external: ['better-sqlite3', 'playwright-core', 'kerberos'],
       },
     },
   },

@@ -1,6 +1,6 @@
 # FlexCrew marketing
 
-Responsive, dependency-free static marketing website. Uses the existing logo from `assets/logo/logo.png`, copied into this app.
+Astro marketing website with static output and shared feature content. Uses the existing FlexCrew logo. The legacy static generator remains covered by tests alongside the Astro pages.
 
 ## Develop and build
 
@@ -12,7 +12,7 @@ pnpm --filter @flexcrew/marketing test
 pnpm --filter @flexcrew/marketing build
 ```
 
-Development serves at http://127.0.0.1:4173 (override with `PORT`). Build output is `apps/marketing/dist`, ready for any static host. No runtime dependencies. Google Fonts have system fallbacks.
+Astro prints the development URL when it starts. Build output is `apps/marketing/dist`, ready for any static host. No runtime server is required for the built site. Google Fonts have system fallbacks.
 
 ## Screenshot slots
 
@@ -23,15 +23,15 @@ The hero is a labeled illustrative preview. Each workspace tab has a 16:10 scree
 - `assets/screenshots/code.png`
 - `assets/screenshots/design.png`
 
-Screenshots appear automatically; missing files retain the designed placeholder. Edit tab content in `app.js`, page copy in `index.html`, and styles in `styles.css`.
+Screenshots appear automatically; missing files retain the designed placeholder. Edit the Astro homepage in `src/pages/index.astro` and shared feature copy in `content/`. The legacy `index.html`, `app.js`, and root styles remain inputs for the dependency-free static generator.
 
 Includes mobile navigation, keyboard-accessible workspace tabs (arrows/Home/End), native FAQ disclosures, setup command copying, and reduced-motion support. Product claims are grounded in the repository README; no invented customer metrics or testimonials.
 
 ## Coming soon mode
 
-The public `index.html` is currently the FlexCrew coming-soon page. It keeps the brand, tagline, icons, and a responsive preview of current features; there is no signup form or announced release date. The full product landing page is preserved in `old.html` for launch, alongside its existing CSS and JavaScript. It is included in the production build and available at `/old.html`; the coming-soon page stays at `/`.
+The public homepage is currently the FlexCrew coming-soon page, authored in `src/pages/index.astro` for Astro and `index.html` for the legacy generator. It keeps the brand, tagline, icons, and a responsive preview of current features; there is no signup form or announced release date. The full product landing page is preserved in `old.html` for launch, alongside its existing CSS and JavaScript. It is included in the production build and available at `/old.html`; the coming-soon page stays at `/`.
 
-The coming-soon page links to the feature directory and highlights the implemented DataHub workspace. Finance, native document/presentation authoring, diagrams, first-party connectors, and the hosted web workspace remain explicitly planned directions. DataHub exports and isolated execution are documented as current project capabilities.
+The coming-soon page links to the feature directory and highlights the implemented DataHub workspace. The feature directory distinguishes implemented workspaces and the skills foundation from planned native document/presentation authoring, diagrams, first-party connectors, and the hosted web workspace. VM-backed skill execution remains dependent on the separate native runtime work. DataHub exports and isolated execution are documented as current project capabilities.
 
 ## Cloudflare Pages deployment and caching
 
@@ -51,6 +51,7 @@ capabilities and planned directions are labeled separately; the public homepage 
 
 - Edit the feature catalog and general feature copy in `content/features.mjs`.
 - Edit the extensive DataHub walkthrough in `content/datahub.mjs`.
+- Edit the agent skills walkthrough in `content/skills.mjs`; it is shared by Astro and the static generator. Keep native VM availability explicit. The user guide lives at `docs/skills.md` in the repository root.
 - Edit shared page structure in `feature-pages.mjs`, styling in `features.css`, and progressive
   enhancements in `features.js`.
 - `scripts.mjs` uses the same page generator for local development and the static production build.
@@ -91,3 +92,11 @@ Run these from the repository root. The browser smoke test reuses the desktop wo
 installation; it needs no additional browser package. It checks real navigation, filters, image
 fallbacks, and desktop/mobile overflow, then writes screenshots to a temporary directory. The static
 checks verify all feature routes, local links, asset hashing, and development-server behavior.
+
+## Skills feature coverage
+
+The homepage links to `/features/skills/`, including a getting-started section at
+`/features/skills/#getting-started`. It covers the built-in library, @ mentions,
+custom workflows, diagnostics, and artifact previews. Do not advertise bundled
+VM-backed script execution as ready: completing that runtime is a separate change.
+Screenshot slots use public metadata and activity receipts, never private skill bodies.

@@ -88,6 +88,6 @@ export const preferenceGroups = [
     { key: 'desktopControlEnabled', label: 'Enable Desktop Computer Use', description: 'Exposes desktop_observe, desktop_accessibility, and desktop_act in Code and Cowork modes.', kind: 'switch' },
     { key: 'desktopControlFocusMode', label: 'Window focus strategy', description: 'Auto tries zero-cursor Accessibility/background events first and focuses foreground for GPU/custom canvases.', kind: 'select', choices: ['auto', 'background', 'foreground'] },
     { key: 'desktopControlAllowAnyApp', label: 'Allow any non-blocked app without prompting', description: 'Skips first-use per-app prompts while keeping credential and security apps blocked.', kind: 'switch' },
-    { key: 'desktopControlAdapter', label: 'Model tool adapter', description: 'Use unified cross-model tools or provider-native computer_use schemas when supported.', kind: 'select', choices: ['auto', 'unified', 'native'] },
+    { key: 'desktopControlAdapter', label: 'Model tool adapter', description: 'Auto/Unified use FlexCrew’s 3 standard tools across any model. Native keeps your selected model and also attaches Anthropic/OpenAI computer_use schemas when supported.', kind: 'select', choices: ['auto', 'unified', 'native'] },
   ] },
 ] satisfies Array<{ id: string; title: string; description: string; fields: Array<{ key: keyof DesktopPreferences; label: string; description?: string; kind: 'switch'|'select'|'number'|'text'|'textarea'|'lines'; choices?: string[]; min?: number; max?: number; step?: number }> }>;

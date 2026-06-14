@@ -11,18 +11,34 @@ import { SerializedMessage } from '../../types/session.js';
 // Keep graph message identity in the existing metadata column for both storage formats.
 const MESSAGE_ID = 'flexcrew_message_id';
 
+function sanitizePersistedToolContent(type: string, content: unknown): unknown {
+  if (type !== 'tool' || !Array.isArray(content)) return content;
+  return content.map((part) => {
+    if (part && typeof part === 'object') {
+      const obj = part as Record<string, unknown>;
+      if (obj.type === 'image_url' || obj.type === 'image') {
+        return { type: 'text', text: '[Screenshot omitted from persisted history]' };
+      }
+    }
+    return part;
+  });
+}
+
 /** Store message content and structured tool-call metadata without provider-specific re-parsing. */
 export function serializeMessages(messages: BaseMessage[]): SerializedMessage[] {
-  return messages.map(safeSkillHistoryMessage).map((m) => ({
-    type: m.getType(),
-    content: m.content,
-    name: (m as any).name,
-    tool_calls: (m as any).tool_calls,
-    tool_call_id: (m as any).tool_call_id,
-    additional_kwargs: m.id
-      ? { ...m.additional_kwargs, [MESSAGE_ID]: m.id }
-      : m.additional_kwargs,
-  }));
+  return messages.map(safeSkillHistoryMessage).map((m) => {
+    const type = m.getType();
+    return {
+      type,
+      content: sanitizePersistedToolContent(type, m.content),
+      name: (m as any).name,
+      tool_calls: (m as any).tool_calls,
+      tool_call_id: (m as any).tool_call_id,
+      additional_kwargs: m.id
+        ? { ...m.additional_kwargs, [MESSAGE_ID]: m.id }
+        : m.additional_kwargs,
+    };
+  });
 }
 
 /** Restore typed messages, passing structured calls at construction to preserve tool-result pairing. */

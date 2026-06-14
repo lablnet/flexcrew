@@ -25,5 +25,9 @@ export function desktopAgentConfig(settings: AppSettings, projectRoot: string): 
     allowedTools: p.allowedTools.length ? p.allowedTools : undefined,
     disallowedTools: p.disallowedTools.length ? p.disallowedTools : undefined,
     agentMode: p.defaultMode, pluginDirs: settings.pluginDirs,
+    desktopControlEnabled: p.desktopControlEnabled,
+    desktopControlFocusMode: p.desktopControlFocusMode,
+    desktopControlAllowAnyApp: p.desktopControlAllowAnyApp,
+    desktopControlAdapter: p.desktopControlAdapter,
   };
 }

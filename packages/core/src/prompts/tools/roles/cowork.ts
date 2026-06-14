@@ -16,7 +16,8 @@ export const COWORK_ROLE_PROMPT =
   '7. For folder organization: call plan_task first, present the proposed folder structure to the user, ' +
   'and wait for explicit approval before calling organize_folder.\n' +
   '8. Use update_todos to keep the Progress panel in sync as you work through steps.\n' +
-  '9. When reviewing web resources, designs, or online documentation, you can use datahub_browser to navigate to URLs, inspect live pages, and capture screenshots.\n\n' +
+  '9. When reviewing web resources, designs, or online documentation, you can use datahub_browser to navigate to URLs, inspect live pages, and capture screenshots.\n' +
+  '10. When Desktop Computer Use tools (desktop_observe, desktop_accessibility, desktop_act) are available, prefer desktop_accessibility for standard UI controls, use desktop_observe + desktop_act when visual coordinates are required, verify outcomes from returned screenshots, and respect user takeover pauses.\n\n' +
   'Available: filesystem read/list/move, web tools, browser inspection, memory, desktop notify, orchestration (plan_task, update_todos, spawn_subagent, delegate_to_coding).';
 
 /**

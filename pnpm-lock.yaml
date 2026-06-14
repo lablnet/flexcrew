@@ -204,7 +204,7 @@ importers:
         version: 1.5.1(@langchain/core@1.2.1(openai@6.45.0(ws@8.21.0)(zod@4.4.3))(ws@8.21.0))
       '@langchain/community':
         specifier: ^1.1.29
-        version: 1.1.29(@browserbasehq/sdk@2.14.1(encoding@0.1.13))(@browserbasehq/stagehand@1.14.0(@playwright/test@1.61.1)(deepmerge@4.3.1)(dotenv@17.4.2)(encoding@0.1.13)(openai@6.45.0(ws@8.21.0)(zod@4.4.3))(zod@4.4.3))(@ibm-cloud/watsonx-ai@1.7.14(supports-color@7.2.0))(@langchain/core@1.2.1(openai@6.45.0(ws@8.21.0)(zod@4.4.3))(ws@8.21.0))(better-sqlite3@12.11.1)(ibm-cloud-sdk-core@5.5.0(supports-color@7.2.0))(jsonwebtoken@9.0.3)(lodash@4.18.1)(openai@6.45.0(ws@8.21.0)(zod@4.4.3))(playwright@1.61.1)(ws@8.21.0)
+        version: 1.1.29(@browserbasehq/sdk@2.14.1(encoding@0.1.13))(@browserbasehq/stagehand@1.14.0(@playwright/test@1.61.1)(deepmerge@4.3.1)(dotenv@17.4.2)(encoding@0.1.13)(openai@6.45.0(ws@8.21.0)(zod@4.4.3))(zod@4.4.3))(@ibm-cloud/watsonx-ai@1.7.14(supports-color@7.2.0))(@langchain/core@1.2.1(openai@6.45.0(ws@8.21.0)(zod@4.4.3))(ws@8.21.0))(better-sqlite3@12.11.1)(d3-dsv@3.0.2)(ibm-cloud-sdk-core@5.5.0(supports-color@7.2.0))(jsonwebtoken@9.0.3)(lodash@4.18.1)(openai@6.45.0(ws@8.21.0)(zod@4.4.3))(playwright@1.61.1)(ws@8.21.0)
       '@langchain/core':
         specifier: ^1.2.1
         version: 1.2.1(openai@6.45.0(ws@8.21.0)(zod@4.4.3))(ws@8.21.0)
@@ -244,6 +244,9 @@ importers:
       minimatch:
         specifier: ^11.0.1
         version: 11.0.5
+      playwright-core:
+        specifier: ^1.65.1
+        version: 1.65.1
       zod:
         specifier: ^4.4.3
         version: 4.4.3
@@ -5405,6 +5408,11 @@ packages:
     engines: {node: '>=18'}
     hasBin: true
 
+  playwright-core@1.65.1:
+    resolution: {integrity: sha512-hqPpz7blSMPxWVdoeE1yiBSzXsKiVOd2k+kjCvmUywD2GPO2Dd9HfcWnq9NN0GHbNZDFgZ9JfBFr+X5/BLo0qw==}
+    engines: {node: '>=20'}
+    hasBin: true
+
   playwright@1.61.1:
     resolution: {integrity: sha512-DWnY5o3YbLWK4GovuAVwpqL+1VwGNdUGrRr++8j8PtQQzvAVZUIMjKQ90fY689sEJZJBbZVw1rXaOKSTitkzPQ==}
     engines: {node: '>=18'}
@@ -7686,7 +7694,7 @@ snapshots:
       - openai
       - ws
 
-  '@langchain/community@1.1.29(@browserbasehq/sdk@2.14.1(encoding@0.1.13))(@browserbasehq/stagehand@1.14.0(@playwright/test@1.61.1)(deepmerge@4.3.1)(dotenv@17.4.2)(encoding@0.1.13)(openai@6.45.0(ws@8.21.0)(zod@4.4.3))(zod@4.4.3))(@ibm-cloud/watsonx-ai@1.7.14(supports-color@7.2.0))(@langchain/core@1.2.1(openai@6.45.0(ws@8.21.0)(zod@4.4.3))(ws@8.21.0))(better-sqlite3@12.11.1)(ibm-cloud-sdk-core@5.5.0(supports-color@7.2.0))(jsonwebtoken@9.0.3)(lodash@4.18.1)(openai@6.45.0(ws@8.21.0)(zod@4.4.3))(playwright@1.61.1)(ws@8.21.0)':
+  '@langchain/community@1.1.29(@browserbasehq/sdk@2.14.1(encoding@0.1.13))(@browserbasehq/stagehand@1.14.0(@playwright/test@1.61.1)(deepmerge@4.3.1)(dotenv@17.4.2)(encoding@0.1.13)(openai@6.45.0(ws@8.21.0)(zod@4.4.3))(zod@4.4.3))(@ibm-cloud/watsonx-ai@1.7.14(supports-color@7.2.0))(@langchain/core@1.2.1(openai@6.45.0(ws@8.21.0)(zod@4.4.3))(ws@8.21.0))(better-sqlite3@12.11.1)(d3-dsv@3.0.2)(ibm-cloud-sdk-core@5.5.0(supports-color@7.2.0))(jsonwebtoken@9.0.3)(lodash@4.18.1)(openai@6.45.0(ws@8.21.0)(zod@4.4.3))(playwright@1.61.1)(ws@8.21.0)':
     dependencies:
       '@browserbasehq/stagehand': 1.14.0(@playwright/test@1.61.1)(deepmerge@4.3.1)(dotenv@17.4.2)(encoding@0.1.13)(openai@6.45.0(ws@8.21.0)(zod@4.4.3))(zod@4.4.3)
       '@ibm-cloud/watsonx-ai': 1.7.14(supports-color@7.2.0)
@@ -7705,6 +7713,7 @@ snapshots:
     optionalDependencies:
       '@browserbasehq/sdk': 2.14.1(encoding@0.1.13)
       better-sqlite3: 12.11.1
+      d3-dsv: 3.0.2
       jsonwebtoken: 9.0.3
       lodash: 4.18.1
       playwright: 1.61.1
@@ -11779,6 +11788,8 @@ snapshots:
   pkce-challenge@5.0.1: {}
 
   playwright-core@1.61.1: {}
+
+  playwright-core@1.65.1: {}
 
   playwright@1.61.1:
     dependencies:

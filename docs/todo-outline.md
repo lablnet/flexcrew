@@ -183,7 +183,7 @@
 - [x] Desktop model picker (today hardcoded label)
 - [x] Wire Cowork & Code Ask/Act UI to `permissionMode`
 - [x] Update docs for four desktop tabs (Chat, Cowork, Code, Design)
-- [ ] Design export — true binary `.fig` / `.xd` (today JSON/SVG interchange)
+- [x] Design export — true binary `.fig` / `.xd` (`.fig` `fig-kiwi` `canvas.fig` + `.xd` DCX/UCF `graphicContent.agc`)
 - [ ] Supervisor auto-delegate — better desktop surfacing
 
 ---

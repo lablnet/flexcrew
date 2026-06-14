@@ -2,10 +2,11 @@ import { requiresNativeLinks } from './nativeLinkExtraction.js';
 import { getDataHubBrowserBridge, getDataHubBrowserContext } from './browserBridge.js';
 import { TabTemplate } from '../../types/datahub.js';
 import { DataHubPostProcessor } from './postProcessor.js';
+import { runPlaywrightTemplates } from './playwrightRunner.js';
 
 /** Execute real StepWright extraction; never substitute simulated records. */
 export class StepWrightRunner {
-  /** Execute through the host browser when present; otherwise require the real StepWright runtime. */
+  /** Execute through the host browser when present; otherwise run via standalone Playwright. */
   static async runTemplates(
     templates: TabTemplate[],
     options: {
@@ -23,18 +24,10 @@ export class StepWrightRunner {
       throw new Error(
         'Linked-page follow steps require the DataHub desktop native adapter; the external StepWright runtime does not support this extension.'
       );
-    const modName = 'stepwright';
-    const stepwright = await import(modName).catch((cause: unknown) => {
-      throw new Error(
-        'StepWright runtime is unavailable. Extraction and template validation have not run.',
-        { cause }
-      );
+    return runPlaywrightTemplates(templates, {
+      headless: options.headless,
+      schema: options.schema,
+      signal: context?.signal,
     });
-    if (typeof stepwright.runScraper !== 'function') {
-      throw new Error('StepWright runtime does not expose runScraper; extraction has not run.');
-    }
-    const rows = await stepwright.runScraper(templates, { headless: options.headless ?? true });
-    if (!Array.isArray(rows)) throw new Error('StepWright returned an unsupported result format.');
-    return DataHubPostProcessor.normalizeRows(rows, options.schema);
   }
 }

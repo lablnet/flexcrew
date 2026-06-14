@@ -20,6 +20,7 @@ import { COWORK_TOOLS } from './cowork/index.js';
 import { FinanceAnalyzeTool } from './finance/analyze.js';
 import { FinanceProposeEditTool } from './finance/proposeEdit.js';
 import { DESIGN_TOOLS } from './design/index.js';
+import { DIAGRAM_TOOLS } from './diagram/index.js';
 import { SKILL_TOOLS } from './skills/index.js';
 import {
   DataHubBrowserTool,
@@ -36,6 +37,7 @@ import { CoreTool } from './base.js';
 import { Workspace } from '../workspace/Workspace.js';
 import { StructuredTool } from '@langchain/core/tools';
 
+export { DIAGRAM_TOOLS };
 export const FINANCE_TOOLS = [new FinanceAnalyzeTool(), new FinanceProposeEditTool()];
 
 export const DATAHUB_TOOLS = [
@@ -70,6 +72,7 @@ const ALL_TOOLS_RAW = [
   ...ORCHESTRATION_TOOLS,
   ...COWORK_TOOLS,
   ...DESIGN_TOOLS,
+  ...DIAGRAM_TOOLS,
   ...DATAHUB_TOOLS,
   ...FINANCE_TOOLS,
   ...SKILL_TOOLS,

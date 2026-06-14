@@ -29,8 +29,8 @@ export function registerDataHubCommand(program: Command): void {
           console.error('Error: specify --id <template-id> to run');
           process.exit(1);
         }
-        const { StepWrightRunner } = await import(
-          '@flexcrew/core/services/datahub/stepwrightRunner.js'
+        const { runSavedTemplate } = await import(
+          '@flexcrew/core/services/datahub/templateRunService.js'
         );
         const tpl = await datahub.getTemplate(opts.id);
         if (!tpl) {
@@ -38,8 +38,10 @@ export function registerDataHubCommand(program: Command): void {
           process.exit(1);
         }
         console.log(`Running StepWright template: ${tpl.name} (zero LLM tokens)...`);
-        const rows = await StepWrightRunner.runTemplates(tpl.templates);
-        console.log(`Extracted ${rows.length} rows successfully.`);
+        const result = await runSavedTemplate(tpl.id);
+        console.log(
+          `Extracted ${result.rowCount} rows into dataset ${result.datasetId} (run ${result.runId}).`
+        );
       } else if (action === 'export') {
         if (!opts.id) {
           console.error('Error: specify --id <dataset-id> to export');

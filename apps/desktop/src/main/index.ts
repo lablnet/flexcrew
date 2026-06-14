@@ -12,6 +12,7 @@ import { dataHubBrowser } from './browser/datahubBrowser.js';
 import { trustApplicationContents } from './ipcSecurity.js';
 import { setDataHubBrowserBridge } from '@flexcrew/core/services/datahub/browserBridge.js';
 import { registerIpcHandlers } from './ipc.js';
+import { registerDiagramRenderBridge } from './diagramHandlers.js';
 import { loadPersistedBackgroundTasks } from '@flexcrew/core/tools/task/taskManager.js';
 
 configureBrowserNetwork(app);
@@ -107,6 +108,7 @@ if (!existsSync(currentUserData) && existsSync(legacyUserData)) {
 app.whenReady().then(() => {
   if (!ownsInstance) return;
   electronApp.setAppUserModelId('com.flexcrew.desktop');
+  registerDiagramRenderBridge();
   registerIpcHandlers();
   // Reconcile background tasks from a previous run so still-running ones reappear.
   loadPersistedBackgroundTasks();

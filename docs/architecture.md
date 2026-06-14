@@ -22,7 +22,7 @@ graph TD
    * The runtime engine of the agent.
    * Built on top of **LangGraph**, it coordinates tool registration, model interaction, system prompt building, history loading, checkpointer persistence, and token budget management.
    * [BaseAgent](../packages/core/src/agent/BaseAgent.ts) — core engine.
-   * [CodingAgent](../packages/core/src/agent/CodingAgent.ts) (Build) and [CoworkAgent](../packages/core/src/agent/CoworkAgent.ts) (Cowork) extend BaseAgent.
+   * [CodingAgent](../packages/core/src/agent/CodingAgent.ts) (Code / `build`) and [CoworkAgent](../packages/core/src/agent/CoworkAgent.ts) (Cowork) extend BaseAgent.
    * Factory: [createAgent()](../packages/core/src/agent/factory.ts). See [multi_agent.md](multi_agent.md).
 
 2. **[client](../packages/client)**:
@@ -43,7 +43,7 @@ graph TD
 
 5. **[desktop](../apps/desktop)**:
    * Desktop application shell built using Electron-Vite, React, and TailwindCSS.
-   * Features multi-mode workspaces (**Build**, **Cowork**, **Code**, **Design**), dedicated **Projects** and **Schedule** management views, interactive approval/QA modals, and an integrated vector design canvas. See [desktop_modes.md](desktop_modes.md).
+   * Features four primary desktop tabs (**Chat**, **Cowork**, **Code**, **Design**), plus dedicated **Projects**, **Schedule**, **Diagram**, **DataHub**, and **Finance** views, interactive approval/QA modals, and an integrated vector design canvas. See [desktop_modes.md](desktop_modes.md).
 
 ---
 
@@ -51,7 +51,7 @@ graph TD
 
 ```mermaid
 flowchart LR
-    User --> Mode["Build / Cowork mode"]
+    User --> Mode["Chat / Cowork / Code / Design"]
     Mode --> Primary["Primary Agent"]
     Primary --> Tools["Tools + guardrails"]
     Tools --> Files["Host file I/O + web + MCP"]

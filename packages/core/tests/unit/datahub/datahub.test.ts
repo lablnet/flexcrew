@@ -228,9 +228,17 @@ describe('DataHub & StepWright Core Pipeline', () => {
     });
 
     it('reports a missing runtime instead of inventing sample records', async () => {
-      await expect(StepWrightRunner.runTemplates([])).rejects.toThrow(
-        'StepWright runtime is unavailable'
-      );
+      const { chromium } = await import('playwright-core');
+      const launchSpy = vi
+        .spyOn(chromium, 'launch')
+        .mockRejectedValue(new Error('Browser binary missing'));
+      try {
+        await expect(StepWrightRunner.runTemplates([])).rejects.toThrow(
+          'StepWright runtime is unavailable'
+        );
+      } finally {
+        launchSpy.mockRestore();
+      }
     });
   });
 

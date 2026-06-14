@@ -24,7 +24,9 @@ import {
   getCodeWorkspaceFolder,
   clearCodeWorkspace,
   getDesignWorkspaceFolder,
+  getDiagramWorkspaceFolder,
   DesignCanvasStore,
+  DiagramStore,
   clearSessionTodos,
 } from '@flexcrew/core';
 import { createVmBridge } from '../vm/vmService.js';
@@ -41,6 +43,7 @@ import {
   isChatSessionName,
   isCodeSessionName,
   isDesignSessionName,
+  isDiagramSessionName,
   isDatahubSessionName,
   sessionModeForName,
 } from '@flexcrew/core/utils/sessionNames.js';
@@ -136,6 +139,9 @@ export function createDesktopSession(deps: SessionDependencies) {
     if (mode === 'design') {
       return getDesignWorkspaceFolder() ?? getDesktopAppRoot();
     }
+    if (mode === 'diagram') {
+      return getDiagramWorkspaceFolder() ?? getDesktopAppRoot();
+    }
     return getDesktopAppRoot();
   }
 
@@ -150,6 +156,10 @@ export function createDesktopSession(deps: SessionDependencies) {
     }
     if (mode === 'design' && isDesignSessionName(name)) {
       state.lastSessions.design = name;
+      return;
+    }
+    if (mode === 'diagram' && isDiagramSessionName(name)) {
+      state.lastSessions.diagram = name;
       return;
     }
     if (mode === 'datahub' && isDatahubSessionName(name)) {
@@ -227,16 +237,23 @@ export function createDesktopSession(deps: SessionDependencies) {
       },
     });
 
+    const prevConfig = state.config;
     const mode = normalizeAgentMode(
-      agentMode ?? state.config?.agentMode ?? desktopSettings.store.read().preferences.defaultMode
+      agentMode ?? prevConfig?.agentMode ?? desktopSettings.store.read().preferences.defaultMode
     );
     const workspaceRoot = projectRoot ? path.resolve(projectRoot) : resolveWorkspaceRoot(mode);
 
     installSettingsCredentials();
     state.config = desktopSettings.agentConfig(workspaceRoot);
     state.config.sessionStoreRoot = sessionStoreRoot();
-    if (sessionName) state.config.sessionName = sessionName;
-    if (!state.config.sessionName) state.config.sessionName = defaultSessionName(mode);
+    const preservedSession =
+      !sessionName && prevConfig?.agentMode === mode && prevConfig.sessionName
+        ? prevConfig.sessionName
+        : !sessionName
+          ? (state.lastSessions[mode]
+              ?? (mode === 'diagram' ? (DiagramStore.latestSessionName(sessionStoreRoot()) ?? undefined) : undefined))
+          : undefined;
+    state.config.sessionName = sessionName || preservedSession || defaultSessionName(mode);
     state.config.agentMode = mode;
     state.config.role = inferRoleFromMode(state.config.agentMode ?? 'build');
     if (state.config.agentMode === 'cowork' && !state.config.permissionMode) {
@@ -258,6 +275,7 @@ export function createDesktopSession(deps: SessionDependencies) {
     }
 
     DesignCanvasStore.setContext(sessionStoreRoot(), state.config.sessionName || 'default');
+    DiagramStore.setContext(sessionStoreRoot(), state.config.sessionName || 'default');
 
     resetInteractions(state.config.projectRoot);
     state.store = getStorageProvider(sessionStoreRoot()).sessions;
@@ -384,6 +402,22 @@ export function createDesktopSession(deps: SessionDependencies) {
             : defaultSessionName('design');
 
       return initAgent(workspace, session, 'design', {
+        coworkProjectId: undefined,
+        appendSystemPrompt: desktopSettings.agentConfig(workspace).appendSystemPrompt,
+        connectedDirs: [],
+      });
+    }
+
+    if (mode === 'diagram') {
+      const workspace = resolveWorkspaceRoot('diagram');
+      const session =
+        state.lastSessions.diagram && isDiagramSessionName(state.lastSessions.diagram)
+          ? state.lastSessions.diagram
+          : state.config?.sessionName && isDiagramSessionName(state.config.sessionName)
+            ? state.config.sessionName
+            : (DiagramStore.latestSessionName(sessionStoreRoot()) ?? defaultSessionName('diagram'));
+
+      return initAgent(workspace, session, 'diagram', {
         coworkProjectId: undefined,
         appendSystemPrompt: desktopSettings.agentConfig(workspace).appendSystemPrompt,
         connectedDirs: [],

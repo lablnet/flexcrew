@@ -55,6 +55,7 @@ export interface AgentRuntime {
   lastAutoCompact?: string;
   onToolStart?: (name: string, input: unknown) => void;
   onToolEnd?: (name: string, output: unknown) => void;
+  onSupervisorDelegate?: (event: { fromRole: AgentRole; toRole: AgentRole }) => void;
   extraTools: StructuredTool[];
   mcpTools: StructuredTool[];
   pluginSkillPrompt: string;

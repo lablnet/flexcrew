@@ -72,6 +72,28 @@ describe('ContextManager', () => {
     expect(String(mgr.state.messages[0].content)).toContain('summarized 4 messages');
   });
 
+  it('compacts older messages asynchronously and falls back on empty summary', async () => {
+    const mgr = new ContextManager();
+    for (let i = 0; i < 8; i++) {
+      mgr.addMessage(i % 2 === 0
+        ? new HumanMessage({ content: `human ${i}` })
+        : new AIMessage({ content: `ai ${i}` }));
+    }
+
+    const result = await mgr.compactHistoryAsync(async (msgs) => `llm summarized ${msgs.length}`);
+    expect(result).toContain('Compacted');
+    expect(mgr.state.messages.length).toBe(5);
+    expect(String(mgr.state.messages[0].content)).toContain('llm summarized 4');
+
+    // Re-populate and test empty summarizer fallback
+    const mgr2 = new ContextManager();
+    for (let i = 0; i < 6; i++) {
+      mgr2.addMessage(new HumanMessage({ content: `request ${i}` }));
+    }
+    await mgr2.compactHistoryAsync(async () => '   ');
+    expect(String(mgr2.state.messages[0].content)).toContain('Key user requests:');
+  });
+
   it('formats summary with message and attachment counts', () => {
     const mgr = new ContextManager(128000);
     mgr.addMessage(new HumanMessage({ content: 'hi' }));

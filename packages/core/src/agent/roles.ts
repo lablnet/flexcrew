@@ -16,6 +16,7 @@ import {
   getCodingRolePrompt,
   getCoworkRolePrompt,
   getDesignRolePrompt,
+  getDiagramRolePrompt,
   getDatahubRolePrompt,
   getFinanceRolePrompt,
   getResearchRolePrompt,
@@ -63,12 +64,22 @@ const DATAHUB_TEMPLATE_TOOLS = [
   'export_dataset',
 ];
 
+const DIAGRAM_STUDIO_TOOLS = [
+  'read_diagram', 'update_diagram', 'validate_mermaid', 'export_diagram',
+];
+
+const DESIGN_STUDIO_TOOLS = [
+  'update_design_canvas', 'read_design_canvas', 'validate_design', 'export_design', 'place_reference_image',
+];
+
 const COWORK_DISALLOWED = [
   'mcp_call',
   ...GIT_TOOLS,
   ...CODE_EDIT_TOOLS,
   ...CODE_INTEL_WRITE,
   ...DATAHUB_TEMPLATE_TOOLS,
+  ...DIAGRAM_STUDIO_TOOLS,
+  ...DESIGN_STUDIO_TOOLS,
   'run_tests',
   'typecheck',
   'lint',
@@ -76,11 +87,7 @@ const COWORK_DISALLOWED = [
 ];
 
 const DESIGN_ALLOWED = [
-  'update_design_canvas',
-  'read_design_canvas',
-  'validate_design',
-  'export_design',
-  'place_reference_image',
+  ...DESIGN_STUDIO_TOOLS,
   'web_search',
   'read_url',
   'read_file',
@@ -92,6 +99,14 @@ const DESIGN_ALLOWED = [
   'plan_task',
   'update_todos',
   ...SKILL_READ_TOOL_NAMES,
+];
+
+const DIAGRAM_ALLOWED = [
+  ...DIAGRAM_STUDIO_TOOLS,
+  'web_search', 'read_url', 'read_file', 'list_files', 'project_tree', 'file_info',
+  'text_search', 'filename_search', 'symbol_search', 'glob_find',
+  'read_project_memory', 'write_project_memory', 'ask_multiple_choice',
+  'plan_task', 'update_todos', ...SKILL_READ_TOOL_NAMES,
 ];
 
 const CHAT_ALLOWED = [
@@ -185,6 +200,7 @@ export const ROLE_PRIVILEGE: Record<AgentRole, number> = {
   finance: 1,
   datahub: 2,
   design: 2,
+  diagram: 2,
   'test-runner': 2,
   cowork: 3,
   coding: 4,
@@ -211,7 +227,7 @@ export const ROLE_POLICIES: Record<AgentRole, RolePolicy> = {
   coding: {
     role: 'coding',
     appendSystemPrompt: getCodingRolePrompt(),
-    disallowedTools: ['delegate_to_coding', ...DATAHUB_TEMPLATE_TOOLS],
+    disallowedTools: ['delegate_to_coding', ...DATAHUB_TEMPLATE_TOOLS, ...DIAGRAM_STUDIO_TOOLS, ...DESIGN_STUDIO_TOOLS],
   },
   chat: {
     role: 'chat',
@@ -259,6 +275,29 @@ export const ROLE_POLICIES: Record<AgentRole, RolePolicy> = {
       ...GIT_TOOLS,
       ...CODE_EDIT_TOOLS,
       ...CODE_INTEL_WRITE,
+      ...DIAGRAM_STUDIO_TOOLS,
+      'run_shell',
+      'sandboxed_run',
+      'spawn_subagent',
+      'delegate_to_coding',
+      'delegate_to_cowork',
+      'organize_folder',
+      'export_deliverable',
+      'create_spreadsheet',
+      'create_document',
+      'create_presentation',
+    ],
+    maxToolCalls: 25,
+  },
+  diagram: {
+    role: 'diagram',
+    appendSystemPrompt: getDiagramRolePrompt(),
+    allowedTools: DIAGRAM_ALLOWED,
+    disallowedTools: [
+      ...GIT_TOOLS,
+      ...CODE_EDIT_TOOLS,
+      ...CODE_INTEL_WRITE,
+      ...DESIGN_STUDIO_TOOLS,
       'run_shell',
       'sandboxed_run',
       'spawn_subagent',
@@ -336,6 +375,7 @@ export function inferRoleFromMode(mode: AgentMode): AgentRole {
   if (mode === 'cowork') return 'cowork';
   if (mode === 'chat') return 'chat';
   if (mode === 'design') return 'design';
+  if (mode === 'diagram') return 'diagram';
   if (mode === 'datahub') return 'datahub';
   if (mode === 'finance') return 'finance';
   return 'coding';

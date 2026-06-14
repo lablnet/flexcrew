@@ -31,3 +31,4 @@ export * from './skill.js';
 export * from './project.js';
 export * from './code_intel.js';
 export * from './project_runner.js';
+export * from './diagram.js';

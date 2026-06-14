@@ -16,13 +16,16 @@ import {
   setCodeWorkspaceFolder,
   getDesignWorkspaceFolder,
   setDesignWorkspaceFolder,
+  getDiagramWorkspaceFolder,
+  setDiagramWorkspaceFolder,
 } from '@flexcrew/core';
 import type { DesktopAgentState } from '../../shared/types.js';
 import type { CoworkProject, CoworkProjectSource } from '@flexcrew/core/types/cowork.js';
 import {
 defaultSessionName,
 freshSessionName,isCodeSessionName,
-isDesignSessionName
+isDesignSessionName,
+isDiagramSessionName,
 } from '@flexcrew/core/utils/sessionNames.js';
 import { getDesktopAppRoot } from '../desktopPaths.js';
 import {
@@ -291,12 +294,33 @@ export function createDesktopWorkspaces({
     });
   }
 
+  async function setDiagramWorkspace(folder: string): Promise<DesktopAgentState> {
+    assertWorkspaceIdle();
+    const resolved = path.resolve(folder);
+    setDiagramWorkspaceFolder(resolved);
+
+    const fast = applyWorkspaceRootInPlace(resolved, 'diagram');
+    if (fast) return fast;
+
+    const session =
+      agentSession.config?.sessionName && isDiagramSessionName(agentSession.config.sessionName)
+        ? agentSession.config.sessionName
+        : agentSession.lastSessions.diagram ?? defaultSessionName('diagram');
+
+    return initAgent(resolved, session, 'diagram', {
+      coworkProjectId: undefined,
+      appendSystemPrompt: desktopSettings.agentConfig(resolved).appendSystemPrompt,
+      connectedDirs: [],
+    });
+  }
+
   async function applyWorkspaceFolder(
     mode: AgentMode,
     folder: string,
   ): Promise<DesktopAgentState> {
     if (mode === 'build') return setCodeWorkspace(folder);
     if (mode === 'design') return setDesignWorkspace(folder);
+    if (mode === 'diagram') return setDiagramWorkspace(folder);
     if (mode === 'cowork') return setCoworkWorkspace(folder);
     throw new Error(`Unsupported workspace mode: ${mode}`);
   }
@@ -470,6 +494,10 @@ export function createDesktopWorkspaces({
       return setDesignWorkspace(folder);
     }
 
+    if (mode === 'diagram') {
+      return setDiagramWorkspace(folder);
+    }
+
     if (!agentSession.boot || !agentSession.config) throw new Error('Agent not initialized');
     return readState();
   }
@@ -493,7 +521,7 @@ export function createDesktopWorkspaces({
   async function readWorkspaceFile(filePath: string, metadataOnly = false): Promise<{ content: string; fullPath: string }> {
     if (typeof filePath !== 'string' || !filePath || filePath.length > 4096) throw new Error('Enter a valid workspace file path.');
     const roots = [agentSession.config?.projectRoot, ...(agentSession.config?.connectedDirs ?? []),
-      getCodeWorkspaceFolder(), getCoworkWorkspaceFolder(), ...getCoworkConnectedDirs(), getDesignWorkspaceFolder()]
+      getCodeWorkspaceFolder(), getCoworkWorkspaceFolder(), ...getCoworkConnectedDirs(), getDesignWorkspaceFolder(), getDiagramWorkspaceFolder()]
       .filter((root): root is string => !!root && fs.existsSync(root)).map(root => fs.realpathSync(root));
     const candidates = path.isAbsolute(filePath) ? [filePath] : roots.map(root => path.resolve(root, filePath));
     const resolved = candidates.filter(candidate => fs.existsSync(candidate)).map(candidate => fs.realpathSync(candidate))
@@ -517,7 +545,7 @@ export function createDesktopWorkspaces({
 
   return {
     hasWorkspaceFolder, setCoworkWorkspaces, setCoworkWorkspace, addCoworkFolders, removeCoworkFolder,
-    setCoworkPrimaryFolder, setCodeWorkspace, setDesignWorkspace, applyWorkspaceFolder,
+    setCoworkPrimaryFolder, setCodeWorkspace, setDesignWorkspace, setDiagramWorkspace, applyWorkspaceFolder,
     addConnectedFolders, selectCoworkProject, createCoworkProject, updateCoworkProject,
     deleteCoworkProjectById, importCoworkFromChat, pickProjectRoot, listFolderFiles,
     readWorkspaceFile,

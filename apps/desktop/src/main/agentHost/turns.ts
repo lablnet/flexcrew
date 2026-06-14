@@ -23,7 +23,7 @@ import {
   withSkillPreamble,
 } from '@flexcrew/core';
 import { localAgentToolEndpoint } from '../localAgents/runner.js';
-import { loadDesignDocument } from './state.js';
+import { loadDesignDocument, loadDiagramDocument } from './state.js';
 import {
   formatAssistantContent,
   toolActivityLabel,
@@ -185,6 +185,13 @@ export function createDesktopTurns({
     'place_reference_image',
   ]);
 
+  const DIAGRAM_CANVAS_TOOLS = new Set([
+    'update_diagram',
+    'read_diagram',
+    'validate_mermaid',
+    'export_diagram',
+  ]);
+
   function resolveApproval(id: string, choice: 'once' | 'always' | 'deny'): void {
     const pending = pendingApprovals.get(id);
     if (!pending || !session.config) return;
@@ -344,6 +351,17 @@ export function createDesktopTurns({
         : undefined;
       let lastToolLabel = '';
 
+      agent.onSupervisorDelegate = ({ fromRole, toRole }) => {
+        appendToolMessage({
+          id: msgId(),
+          role: 'activity',
+          content: `Supervisor routed task from ${fromRole} to ${toRole}`,
+          kind: 'text',
+          timestamp: new Date().toISOString(),
+        });
+        publishTurn('agent:tool-start', { action: 'Supervisor', target: `delegating to ${toRole}` });
+      };
+
       agent.onToolStart = (name: unknown, input: unknown) => {
         // Clear any partial streamed tokens from before the tool call so stale text doesn't linger
         publishTurn('agent:stream-end', { text: '' });
@@ -382,13 +400,17 @@ export function createDesktopTurns({
         publishTurn('agent:tool-end', { name: toolName, output: content.slice(0, 500) });
         if (
           (!side && (toolName === 'plan_task' || toolName === 'update_todos')) ||
-          DESIGN_CANVAS_TOOLS.has(toolName)
+          DESIGN_CANVAS_TOOLS.has(toolName) ||
+          DIAGRAM_CANVAS_TOOLS.has(toolName)
         ) {
           if (!side) pushState();
           if (DESIGN_CANVAS_TOOLS.has(toolName)) {
             emit('agent:canvas-updated', {
               designDocument: loadDesignDocument(session.config, sessionStoreRoot()),
             });
+          }
+          if (DIAGRAM_CANVAS_TOOLS.has(toolName)) {
+            emit('agent:diagram-updated', { diagramDocument: loadDiagramDocument(session.config, sessionStoreRoot()) });
           }
         }
       };
@@ -504,6 +526,7 @@ export function createDesktopTurns({
       agent.saveHistory();
       delete agent.onToolStart;
       delete agent.onToolEnd;
+      delete agent.onSupervisorDelegate;
       clearRunSignal();
       localToolTurn = false;
       processing = false;

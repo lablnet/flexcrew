@@ -22,7 +22,7 @@ Inspired by Claude Code and Grok Build — an agent that can read, edit, search,
 
 ### Desktop UI
 - Electron app built with React + Tailwind CSS
-- **Modes & Workspaces:** Switch seamlessly between **Build** (host shell coding), **Cowork** (VM-isolated deliverables), **Code** (workspace file explorer & todos), **Design** (interactive vector canvas), **Diagram** (Mermaid diagram studio), **DataHub** (structured web extraction), and **Finance** (deterministic cash analysis)
+- **Modes & Workspaces:** Switch seamlessly between **Chat** (lightweight conversation), **Cowork** (VM-isolated deliverables), **Code** (host shell coding, workspace file explorer & todos), **Design** (interactive vector canvas), **Diagram** (Mermaid diagram studio), **DataHub** (structured web extraction), and **Finance** (deterministic cash analysis)
 - **Sessions Sidebar:** Collapsible sidebar with real-time SQLite history (`flexcrew.db`), session switching, and active project indicator
 - **Interactive Modals:** Dedicated modals for shell/file permission approvals (`ApprovalModal`) and agent clarifying questions (`QAModal`)
 - **Visual Design Canvas:** Integrated canvas supporting agent patches, layer trees, artboards, and exports (`.fig`, `.xd`, `.svg`)

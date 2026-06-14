@@ -2,22 +2,34 @@
 
 The FlexCrew desktop app (built on Electron, React, and Tailwind CSS) provides a multi-mode workspace tailored for development, coworking, visual design, and background automation.
 
-## Primary Agent Modes
+## Primary Desktop Tabs & Modes
 
-The header tab selector toggles between two core runtime profiles:
+The sidebar tab switcher and workspace navigation provide four primary desktop modes (plus dedicated **Diagram**, **DataHub**, and **Finance** workspaces):
 
-### 1. Build Mode
-- **Primary Agent:** `CodingAgent`
-- **Shell Execution:** Host environment (guarded with approval policies)
-- **Tool Capabilities:** Filesystem, ripgrep text search, git operations, testing, linting, and diff patches
-- **Primary Purpose:** Software engineering, debugging, code refactoring, and test execution
+### 1. Chat Tab (`chat`)
+- **Primary Agent:** `ChatAgent`
+- **Shell Execution:** None (lightweight conversational assistant)
+- **Tool Capabilities:** Web search/fetch, conversation Q&A, and read-only general assistance
+- **Primary Purpose:** Quick questions, brainstorming, and general conversation without modifying workspace files
 
-### 2. Cowork Mode
+### 2. Cowork Tab (`cowork`)
 - **Primary Agent:** `CoworkAgent`
 - **Shell Execution:** VM / Docker container isolation
 - **Tool Capabilities:** `organize_folder`, `export_deliverable`, deliverable generation, and `delegate_to_coding`
 - **VM Status:** Live virtualization status indicator in header (`ready` / `unavailable`)
 - **Primary Purpose:** Document generation, research synthesis, file organization, and project deliverables
+
+### 3. Code Tab (`build`)
+- **Primary Agent:** `CodingAgent`
+- **Shell Execution:** Host environment (guarded with approval policies)
+- **Tool Capabilities:** Filesystem, ripgrep text search, git operations, testing, linting, diff patches, and `delegate_to_cowork`
+- **Primary Purpose:** Software engineering, debugging, code refactoring, and test execution
+
+### 4. Design Tab (`design`)
+- **Primary Agent:** `DesignAgent`
+- **Shell Execution:** None (canvas & asset workspace)
+- **Tool Capabilities:** `update_design_canvas`, `read_design_canvas`, `validate_design`, `export_design`, `place_reference_image`
+- **Primary Purpose:** Interactive visual design canvas with layers, inspector, and SVG/Figma/XD interchange export
 
 ---
 
@@ -52,13 +64,13 @@ The desktop application shell integrates dedicated functional views:
 
 | Component | File | Purpose |
 |-----------|------|---------|
-| `ChatHeader` | `ChatHeader.tsx` | Mode switcher (Build ↔ Cowork), model display, context token progress, connected folder manager |
+| `ChatHeader` | `ChatHeader.tsx` | Active mode header, model picker, context token progress, connected folder manager |
 | `ChatView` | `ChatView.tsx` | Virtualized/scrollable message stream, streaming tokens, live tool badges, diff views |
 | `InputBar` | `InputBar.tsx` | Multiline prompt input, file attachment picker, slash command autocomplete (`/`) |
 | `ApprovalModal` | `ApprovalModal.tsx` | Permission confirmation prompt (*Once*, *Always*, *Deny*) for shell and file modifications |
 | `QAModal` | `QAModal.tsx` | Clarification modal for agent multi-choice questions and user input |
 | `SubagentPanel` | `SubagentPanel.tsx` | Real-time status cards for spawned specialist subagents |
-| `SideChatPanel` | `SideChatPanel.tsx` | Multi-tab parallel branch panel available across Build, Cowork, Design, Diagram, DataHub, and Finance |
+| `SideChatPanel` | `SideChatPanel.tsx` | Multi-tab parallel branch panel available across Cowork, Code, Design, Diagram, DataHub, and Finance |
 | `SideChatLauncher` | `SideChatLauncher.tsx` | Consistent launcher in workspace headers with live activity pulse indicator |
 | `DesignCanvas` | `DesignCanvas.tsx` | Vector canvas renderer supporting agent patches, layer tree, and artboards |
 | `DiagramStudio` | `DiagramStudio.tsx` | Mermaid workbench with Canvas/Split/Code views, Monaco editor, pan/zoom canvas, Rough.js sketch styling, 50-snapshot history, and full-bounds exports |

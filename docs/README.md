@@ -16,5 +16,5 @@ Start with **[Agent skills: getting started](skills.md)** for the built-in libra
 5. **[Multi-Agent Architecture](multi_agent.md)** — Primary vs specialist agents, roles, orchestration
 6. **[Guardrails](guardrails.md)** — Six policy layers, permissions, command blocks
 7. **[VM Execution](vm_execution.md)** — Host vs VM vs Docker shell isolation and native Hypermachine
-8. **[Desktop Modes & UI Architecture](desktop_modes.md)** — Build, Cowork, Code, Design workspaces, IPC bridge, and UI components
+8. **[Desktop Modes & UI Architecture](desktop_modes.md)** — Chat, Cowork, Code, Design workspaces, IPC bridge, and UI components
 9. **[TODO: Deliverable Tools](TODO-deliverable-tools.md)** — Real `.pptx`, `.docx`, PDF exports (future work)

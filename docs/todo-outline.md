@@ -180,9 +180,9 @@
 - [ ] Real `.pptx` / `.docx` deliverables (today Markdown/CSV stubs)
 - [x] Zero-setup bundled hypervisor VM (hypermachine)
 - [x] LLM-powered `/compact` summarization
-- [ ] Desktop model picker (today hardcoded label)
+- [x] Desktop model picker (today hardcoded label)
 - [x] Wire Cowork & Code Ask/Act UI to `permissionMode`
-- [ ] Update docs for four desktop tabs (Chat, Cowork, Code, Design)
+- [x] Update docs for four desktop tabs (Chat, Cowork, Code, Design)
 - [ ] Design export — true binary `.fig` / `.xd` (today JSON/SVG interchange)
 - [ ] Supervisor auto-delegate — better desktop surfacing
 

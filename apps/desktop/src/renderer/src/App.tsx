@@ -117,7 +117,7 @@ export function App() {
   );
 
   if (!agent.ready) return <><AppLoadingScreen />{settingsDialog}</>;
-  if (!agent.state) return <><AppErrorScreen message={agent.error ?? 'Agent did not initialize.'} /><button onClick={settings.show} className="fixed bottom-6 right-6 rounded-lg bg-indigo-600 px-4 py-2 text-white">Open settings</button>{settingsDialog}</>;
+  if (!agent.state) return <><AppErrorScreen message={agent.error ?? 'Agent did not initialize.'} onRetry={() => void agent.retryInit()} onOpenSettings={settings.show} />{settingsDialog}</>;
 
   return (
     <SideChatLauncherContext.Provider value={anchor ? sideChat : null}>
@@ -173,6 +173,7 @@ export function App() {
           status={agent.status}
           error={agent.error}
           commands={agent.commands}
+          skills={agent.skills}
           scheduleFormProps={schedule.formProps}
           selectedSchedule={schedule.selected}
           scheduleRuns={schedule.runs}

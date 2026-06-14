@@ -1,0 +1,10 @@
+{
+  "scripts/init_skill.py": {
+    "python": [],
+    "binaries": []
+  },
+  "scripts/validate_skill.py": {
+    "python": [],
+    "binaries": []
+  }
+}

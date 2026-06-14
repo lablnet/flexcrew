@@ -21,6 +21,7 @@ import { FinanceAnalyzeTool } from './finance/analyze.js';
 import { FinanceProposeEditTool } from './finance/proposeEdit.js';
 import { DESIGN_TOOLS } from './design/index.js';
 import { DIAGRAM_TOOLS } from './diagram/index.js';
+import { SKILL_TOOLS } from './skills/index.js';
 import {
   DataHubBrowserTool,
   SaveTemplateTool,
@@ -74,6 +75,7 @@ const ALL_TOOLS_RAW = [
   ...DIAGRAM_TOOLS,
   ...DATAHUB_TOOLS,
   ...FINANCE_TOOLS,
+  ...SKILL_TOOLS,
   askMultipleChoiceTool,
 ];
 

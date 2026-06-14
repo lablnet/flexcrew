@@ -1,0 +1,17 @@
+{
+  "number": "EXAMPLE-001",
+  "seller": "Example seller (replace)",
+  "buyer": "Example buyer (replace)",
+  "currency": "PKR",
+  "issue_date": "2026-01-01",
+  "due_date": "2026-01-31",
+  "items": [
+    {
+      "description": "Illustrative service",
+      "quantity": 1,
+      "unit_price": "100.00",
+      "tax_rate": "0"
+    }
+  ],
+  "payment_details": "Replace with verified payment instructions"
+}

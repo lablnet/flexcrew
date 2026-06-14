@@ -1,0 +1,8 @@
+{
+  "scripts/create_template.py": {
+    "python": [
+      "python-docx"
+    ],
+    "binaries": []
+  }
+}

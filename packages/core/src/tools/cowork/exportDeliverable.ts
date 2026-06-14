@@ -29,6 +29,7 @@ export class ExportDeliverableTool extends CoreTool<typeof schema> {
   async _call({ source_path, destination }: z.infer<typeof schema>): Promise<string> {
     const ws = this.workspace;
     const src = path.join(ws.root, source_path);
+    if (ws.isIgnored(src)) return '[ERROR] Source is private or outside the workspace.';
     if (!fs.existsSync(src)) return `[ERROR] Source not found: ${source_path}`;
 
     const outputsDir = path.join(ws.root, 'outputs');

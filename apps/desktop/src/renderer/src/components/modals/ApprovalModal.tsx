@@ -17,6 +17,8 @@ interface ApprovalModalProps {
 
 function typeLabel(type: string): string {
   switch (type) {
+    case 'agent_handoff': return 'Agent delegation / handoff';
+    case 'skill_network': return 'Skill network access';
     case 'shell': return 'Shell command';
     case 'file_write': return 'Create / overwrite file';
     case 'file_edit': return 'Edit file';
@@ -43,7 +45,7 @@ export function ApprovalModal({ approval, onApprove }: ApprovalModalProps) {
           </div>
         </DialogHeader>
 
-        <pre className="max-h-40 overflow-auto rounded-lg border border-border bg-muted p-4 text-xs leading-relaxed text-foreground">
+        <pre className="max-h-60 overflow-y-auto whitespace-pre-wrap break-words rounded-lg border border-border bg-muted p-4 text-xs leading-relaxed text-foreground select-text font-mono">
           {approval.details}
         </pre>
 
@@ -54,9 +56,9 @@ export function ApprovalModal({ approval, onApprove }: ApprovalModalProps) {
           <Button variant="primary" className="flex-1" onClick={() => onApprove('once')}>
             Allow once
           </Button>
-          <Button variant="secondary" className="flex-1" onClick={() => onApprove('always')}>
+          {approval.type !== 'skill_network' && <Button variant="secondary" className="flex-1" onClick={() => onApprove('always')}>
             Always allow
-          </Button>
+          </Button>}
         </DialogFooter>
       </DialogContent>
     </Dialog>

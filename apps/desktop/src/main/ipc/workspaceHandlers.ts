@@ -1,3 +1,4 @@
+import { artifactPreviewData } from '../artifacts/artifactPreview.js';
 import { shell, type IpcMainInvokeEvent } from 'electron';
 import { parentFromEvent } from '../dialogUtils.js';
 import {
@@ -103,15 +104,20 @@ export function registerWorkspaceIpcHandlers(
     return listFolderFiles(rootDir, relativePath);
   });
 
-  handle('agent:read-workspace-file', (_e, filePath: string) => {
-    return readWorkspaceFile(filePath);
+  handle('agent:read-workspace-file', (_e, filePath: string, metadataOnly = false) => {
+    return readWorkspaceFile(filePath, metadataOnly === true);
+  });
+
+  handle('agent:artifact-preview', async (_e, filePath: string) => {
+    const file = await readWorkspaceFile(filePath, true);
+    return artifactPreviewData(file.fullPath);
   });
 
   handle('agent:open-path-external', async (_e, fullPath: string) => {
     return shell.openPath(fullPath);
   });
 
-  handle('agent:show-item-in-folder', (_e, fullPath: string) => {
+  handle('agent:show-item-in-folder', async (_e, fullPath: string) => {
     shell.showItemInFolder(fullPath);
     return true;
   });

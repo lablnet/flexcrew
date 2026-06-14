@@ -1,3 +1,5 @@
+import { mentionedSkillNames } from '@flexcrew/core/services/skills/SkillMentions.js';
+import { skillInfoForRole } from '@flexcrew/core/services/skills/SkillAccess.js';
 import {
   isLocalAgent,
   localAgentSupportsTools,
@@ -17,6 +19,8 @@ import {
   isCoworkFolderGranted,
   grantCoworkFolderAccess,
   HumanMessage,
+  createSkillRegistry,
+  withSkillPreamble,
 } from '@flexcrew/core';
 import { localAgentToolEndpoint } from '../localAgents/runner.js';
 import { loadDesignDocument, loadDiagramDocument } from './state.js';
@@ -55,6 +59,13 @@ interface TurnDependencies {
   pushState(): void;
   hasWorkspaceFolder(mode: AgentMode): boolean;
   isReloadingSettings(): boolean;
+}
+
+function resolveSkillPrompt(input: string, agent: AgentInstance): string {
+  const registry = createSkillRegistry(agent.config.projectRoot, agent.pluginSkills);
+  const available = skillInfoForRole(registry.listAll(), agent.role, agent.config);
+  const names = mentionedSkillNames(input, available);
+  return names.length ? withSkillPreamble(input, names) : input;
 }
 
 export function createDesktopTurns({ session, emit, pushState, hasWorkspaceFolder, isReloadingSettings }: TurnDependencies) {
@@ -96,7 +107,7 @@ export function createDesktopTurns({ session, emit, pushState, hasWorkspaceFolde
     });
 
     setGlobalApprovalHandler(async (type: ApprovalType, details: string) => {
-      if (session.config?.permissionMode === 'act' && type !== 'file_delete') {
+      if (session.config?.permissionMode === 'act' && type !== 'file_delete' && type !== 'skill_network') {
         return [true, 'act-without-asking', false];
       }
       if (session.config && shouldAutoApprove(type, session.config, approvalSession)) {
@@ -224,6 +235,7 @@ export function createDesktopTurns({ session, emit, pushState, hasWorkspaceFolde
       return false;
     }
 
+    session.boot.mcpHost.applyAvailableTools(side?.agent ?? session.boot.agent);
     processing = true;
     sideTurnActive = !!side;
     if (!side) {
@@ -367,7 +379,9 @@ export function createDesktopTurns({ session, emit, pushState, hasWorkspaceFolde
         }
       })];
 
-      const invoke = () => agent.invoke((side?.input ?? trimmed) || 'Please review the attached files.', attachedContext, undefined, {
+      const rawInput = (side?.input ?? trimmed) || 'Please review the attached files.';
+      const effectiveInput = resolveSkillPrompt(rawInput, agent);
+      const invoke = () => agent.invoke(effectiveInput, attachedContext, undefined, {
         callbacks,
         signal,
         invokeOptions: savedAttachments.length > 0 ? { attachments: savedAttachments } : undefined,

@@ -7,6 +7,20 @@ import { createNativeHypermachineBridge } from '../../../src/execution/hypermach
 import { detectNativeVmBackend } from '../../../src/execution/nativeVmExecutor.js';
 
 describe('Hypermachine Native Hypervisor Layer', () => {
+  it('never executes a host command when a Mac guest socket is missing', async () => {
+    const driver = new MacVirtualizationDriver();
+    Object.assign(driver, { state: 'running' });
+    const result = await driver.execute({ cmd: 'echo must-not-run-on-host' });
+    expect(result.exitCode).toBe(1);
+    expect(result.stdout).toBe('');
+    expect(result.stderr).toContain('host execution is disabled');
+  });
+
+  it('rejects Linux command execution until a guest transport is implemented', async () => {
+    const driver = new LinuxKvmDriver();
+    Object.assign(driver, { state: 'running' });
+    await expect(driver.execute({ cmd: 'echo must-not-run-on-host' })).rejects.toThrow('host execution is disabled');
+  });
   it('instantiates MacVirtualizationDriver with correct backend metadata', () => {
     const macDriver = new MacVirtualizationDriver();
     expect(macDriver.backendName).toBe('virtualization.framework');
@@ -38,6 +52,7 @@ describe('Hypermachine Native Hypervisor Layer', () => {
     const mockDriver = {
       backendName: 'virtualization.framework' as const,
       isSupported: () => true,
+      getReadiness: () => ({ ready: true, sharedDirectories: false, message: 'Test command transport' }),
       start: async () => {},
       stop: async () => {},
       execute: async (opts: any) => ({
@@ -72,6 +87,7 @@ describe('Hypermachine Native Hypervisor Layer', () => {
     const mockDriver = {
       backendName: 'virtualization.framework' as const,
       isSupported: () => true,
+      getReadiness: () => ({ ready: true, sharedDirectories: false, message: 'Test command transport' }),
       start: async () => {},
       stop: async () => {},
       execute: async (opts: any) => ({
@@ -133,6 +149,7 @@ describe('Hypermachine Native Hypervisor Layer', () => {
     const unsupportedDriver = {
       backendName: 'kvm' as const,
       isSupported: () => false,
+      getReadiness: () => ({ ready: false, sharedDirectories: false, message: 'Unsupported' }),
       start: async () => {},
       stop: async () => {},
       execute: async () => ({ exitCode: 0, stdout: '', stderr: '', durationMs: 0 }),

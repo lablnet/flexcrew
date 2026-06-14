@@ -9,11 +9,11 @@ FlexCrew supports multiple **agent roles** coordinated by a **Primary Agent** pe
 | **Primary Agent** | Session-facing agent the user talks to (`CodingAgent` or `CoworkAgent`) |
 | **Specialist Agent** | Short-lived child spawned via `spawn_subagent` or delegate tools |
 | **Agent Role** | Preset: prompt + tool allowlist (`coding`, `cowork`, `research`, `review`, `test-runner`) |
-| **Agent Mode** | UI surface: `build` (CLI + desktop) or `cowork` (desktop-first) |
+| **Agent Mode** | UI surface: `chat`, `cowork`, `build` (Code), `design` (desktop) or `build` / `cowork` (CLI) |
 
 ## Who decides which agent runs?
 
-1. **User** — Desktop Build/Cowork tabs, `/cowork`, `/subagent`, `FLEXCREW_MODE=cowork`
+1. **User** — Desktop Chat/Cowork/Code/Design tabs, `/cowork`, `/subagent`, `FLEXCREW_MODE=cowork`
 2. **Primary Agent LLM** — Chooses `spawn_subagent`, `delegate_to_cowork`, `delegate_to_coding`, `plan_task`
 3. **Runtime guardrails** — Tool allowlists, command policy, execution tier (see [guardrails.md](guardrails.md))
 

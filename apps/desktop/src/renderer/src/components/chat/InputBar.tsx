@@ -19,7 +19,6 @@ import type { WorkspaceTab } from '../../lib/workspacePicker.js';
 import { useSideChatBusy } from '../sideChat/SideChatLauncher.js';
 
 const PLACEHOLDER = {
-  datahub: 'Ask about your web data workflows…',
   chat: 'Send a message to FlexCrew… Type @ for skills',
   code: 'Ask to code, debug, test, or refactor…  Type / for commands, @ for skills',
   cowork: 'Write a message… Type @ for skills',

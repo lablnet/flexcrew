@@ -12,6 +12,7 @@ import type {
   ConnectorPreset,
 } from '../../types/connectors.js';
 import { connectorCatalog, getConnectorPreset } from './catalog.js';
+import { validateConnectorOAuth } from './oauth.js';
 
 export class ConnectorService {
   /**
@@ -46,7 +47,7 @@ export class ConnectorService {
   ): ConnectorInstance {
     const transport = getMcpTransport(config);
     const preset = this.detectPreset(name, config);
-    const secretNames = Object.keys('url' in config ? config.headers ?? {} : config.env ?? {});
+    const secretNames = Object.keys('url' in config ? (config.headers ?? {}) : (config.env ?? {}));
 
     return {
       name,
@@ -69,7 +70,9 @@ export class ConnectorService {
    */
   static install(projectRoot: string, input: ConnectorInstallInput): MCPServerConfig {
     if (!input.name || !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}$/.test(input.name)) {
-      throw new Error('Connector name must contain 1-100 alphanumeric characters, dots, hyphens, or underscores.');
+      throw new Error(
+        'Connector name must contain 1-100 alphanumeric characters, dots, hyphens, or underscores.'
+      );
     }
     if (!['global', 'local'].includes(input.scope)) {
       throw new Error('Scope must be either "global" or "local".');
@@ -121,6 +124,7 @@ export class ConnectorService {
       transport: transport === 'sse' ? 'sse' : 'http',
       url: url.trim(),
       headers: input.secrets ?? {},
+      oauth: input.oauth ? validateConnectorOAuth(input.oauth) : undefined,
     };
   }
 
@@ -135,7 +139,7 @@ export class ConnectorService {
       const argsStr = config.args.join(' ');
       for (const preset of connectorCatalog) {
         if (preset.id === 'custom') continue;
-        const mainPackage = preset.defaultArgs?.find(arg => !arg.startsWith('-'));
+        const mainPackage = preset.defaultArgs?.find((arg) => !arg.startsWith('-'));
         if (mainPackage && argsStr.includes(mainPackage)) {
           return preset;
         }

@@ -123,4 +123,14 @@ describe('mcpStore', () => {
     expect(getMcpServer(root, 'shared')).toBeUndefined();
     expect(fs.existsSync(getLocalMcpConfigPath(root))).toBe(true);
   });
+
+  it('shares global servers across different project workspaces', () => {
+    const rootA = fs.mkdtempSync(path.join(os.tmpdir(), 'flexcrew-mcp-a-'));
+    const rootB = fs.mkdtempSync(path.join(os.tmpdir(), 'flexcrew-mcp-b-'));
+
+    addMcpServer(rootA, 'github', { command: 'npx', args: ['-y', '@modelcontextprotocol/server-github'] }, 'global');
+
+    expect(listMcpServers(rootB).github).toBeDefined();
+    expect(getMcpServerScope(rootB, 'github')).toBe('global');
+  });
 });

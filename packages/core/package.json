@@ -18,7 +18,9 @@
     "test:skills": "vitest run tests/unit/services/skills",
     "test:skill-scripts": "python3 -B -m unittest discover -s tests/skills -v",
     "validate:skills": "python3 -B skills/skill-creator/scripts/validate_skill.py skills --all",
-    "test:skill-scripts:full": "python3 -B tests/skills/run_tests.py --require-runtime"
+    "test:skill-scripts:full": "python3 -B tests/skills/run_tests.py --require-runtime",
+    "test:integration": "vitest run tests/unit/integration",
+    "test:integration:native": "node --test tests/native/integration.node.mjs"
   },
   "dependencies": {
     "@langchain/anthropic": "^1.5.1",

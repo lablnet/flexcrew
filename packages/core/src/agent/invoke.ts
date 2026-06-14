@@ -18,6 +18,7 @@ import { rankSkills } from '../services/skills/SkillRanking.js';
 import { buildSkillCatalogPrompt } from '../services/skills/SkillCatalogPrompt.js';
 import { withPrivateSkillContext } from '../services/skills/SkillPrivateContext.js';
 import { withTurnSkillPrompt } from './prompt/turn.js';
+import { isIntegrationConfig } from '../services/connectors/agentPolicy.js';
 
 /**
  * Invoke the agent with the given input.
@@ -61,7 +62,11 @@ export async function invokeAgent(
     agent.lastAutoCompact = autoCompactResult;
   }
 
-  if (agent.config.supervisorEnabled && !agent.config.isSubagent) {
+  if (
+    agent.config.supervisorEnabled &&
+    !agent.config.isSubagent &&
+    !isIntegrationConfig(agent.config)
+  ) {
     const targetRole = await classifyTaskRole(agent, userInput);
     if (targetRole !== agent.role) {
       const sub = createSubagent(agent.config, targetRole, agent.workspace);
@@ -81,10 +86,16 @@ export async function invokeAgent(
   let skillPrompt = '';
   // Surface relevant entries even when the startup catalog exceeded its budget.
   // Dedicated Finance/DataHub modes remain outside the general skill system.
-  if (agent.role !== 'finance' && agent.role !== 'datahub' &&
-      getSkillAccess({ name: '', path: '', description: '' }, agent.role, agent.config).canLoad) {
+  if (
+    agent.role !== 'finance' &&
+    agent.role !== 'datahub' &&
+    getSkillAccess({ name: '', path: '', description: '' }, agent.role, agent.config).canLoad
+  ) {
     const skills = getAgentSkillRegistry(agent).listForRole(agent.role);
-    const relevant = buildSkillCatalogPrompt(rankSkills(skills, agent.role, userInput).slice(0, 6), 1800);
+    const relevant = buildSkillCatalogPrompt(
+      rankSkills(skills, agent.role, userInput).slice(0, 6),
+      1800
+    );
     if (relevant) skillPrompt = `Task-relevant skill suggestions:\n${relevant}`;
   }
   let contextBlock = agent.context.getContextForPrompt();
@@ -118,7 +129,10 @@ export async function invokeAgent(
   messages.push(...agent.context.state.messages);
 
   const result = await withPrivateSkillContext(agent, agent.sessionName, () =>
-    withTurnSkillPrompt(skillPrompt, () => executeGraphTurn(agent, messages, maxToolCalls, runConfig)));
+    withTurnSkillPrompt(skillPrompt, () =>
+      executeGraphTurn(agent, messages, maxToolCalls, runConfig)
+    )
+  );
 
   const newMessages = result.messages || [];
   agent.context.state.messages = sanitizeMessageHistory(newMessages);

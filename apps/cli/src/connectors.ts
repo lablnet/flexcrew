@@ -1,14 +1,15 @@
 import { Command } from 'commander';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { ConnectorOAuth } from '@flexcrew/core/services/connectors/oauth.js';
+import { getMcpServer, getMcpServerScope } from '@flexcrew/core/services/mcp/store.js';
 import {
   ConnectorService,
   getConnectorCatalog,
   getConnectorPreset,
   testConnectorConnection,
 } from '@flexcrew/core';
-import {
-  getLocalMcpConfigPath,
-  getMcpConfigPath,
-} from '@flexcrew/core/paths/flexcrewPaths.js';
+import { getLocalMcpConfigPath, getMcpConfigPath } from '@flexcrew/core/paths/flexcrewPaths.js';
 import type { McpConfigScope } from '@flexcrew/core/types/mcp.js';
 import type { ConnectorCategory, ConnectorInstallInput } from '@flexcrew/core/types/connectors.js';
 
@@ -53,11 +54,14 @@ export function registerConnectorCommands(program: Command, commandName = 'conne
   connector
     .command('catalog')
     .description('List available predefined connectors (presets)')
-    .option('--category <category>', 'Filter by category (development, workspace, communication, knowledge, database)')
+    .option(
+      '--category <category>',
+      'Filter by category (development, workspace, communication, knowledge, database)'
+    )
     .action((opts: { category?: string }) => {
       const catalog = getConnectorCatalog();
       const filtered = opts.category
-        ? catalog.filter(p => p.category === opts.category?.toLowerCase())
+        ? catalog.filter((p) => p.category === opts.category?.toLowerCase())
         : catalog;
 
       console.log('\nAvailable Connectors:\n');
@@ -65,7 +69,10 @@ export function registerConnectorCommands(program: Command, commandName = 'conne
         console.log(`  • ${preset.name.padEnd(20)} [${preset.id}] (${preset.category})`);
         console.log(`    ${preset.description}`);
         if (preset.fields.length > 0) {
-          const reqFields = preset.fields.filter(f => f.required).map(f => f.key).join(', ');
+          const reqFields = preset.fields
+            .filter((f) => f.required)
+            .map((f) => f.key)
+            .join(', ');
           if (reqFields) {
             console.log(`    Required auth: ${reqFields}`);
           }
@@ -81,7 +88,9 @@ export function registerConnectorCommands(program: Command, commandName = 'conne
     .action((id: string) => {
       const preset = getConnectorPreset(id.toLowerCase());
       if (!preset) {
-        console.error(`Error: Unknown connector preset "${id}". Run "flexcrew connector catalog" to see available presets.`);
+        console.error(
+          `Error: Unknown connector preset "${id}". Run "flexcrew connector catalog" to see available presets.`
+        );
         process.exit(1);
       }
 
@@ -133,12 +142,17 @@ export function registerConnectorCommands(program: Command, commandName = 'conne
     .option('--header <header>', 'HTTP header as "Name: value" (repeatable)', collect, [])
     .option('--env <pair>', 'Environment variable as KEY=value (repeatable)', collect, [])
     .option('--cwd <path>', 'Working directory for stdio transport')
+    .option(
+      '--oauth <json>',
+      'Public native OAuth client: clientId, authorizationUrl, tokenUrl, scopes'
+    )
     .option('--local', 'Save to <project>/.flexcrew/mcp.json instead of the global store')
     .option('--project <path>', 'Project root')
     .action(async (name: string, target: string[], opts: Record<string, any>) => {
       const projectRoot = opts.project || process.cwd();
       const scope: McpConfigScope = opts.local ? 'local' : 'global';
-      const presetId = (opts.preset || (getConnectorPreset(name.toLowerCase()) ? name.toLowerCase() : undefined));
+      const presetId =
+        opts.preset || (getConnectorPreset(name.toLowerCase()) ? name.toLowerCase() : undefined);
       const preset = presetId ? getConnectorPreset(presetId) : undefined;
 
       try {
@@ -148,13 +162,15 @@ export function registerConnectorCommands(program: Command, commandName = 'conne
         };
 
         if (opts.token && preset) {
-          const primaryField = preset.fields.find(f => f.type === 'secret' && f.required) || preset.fields[0];
+          const primaryField =
+            preset.fields.find((f) => f.type === 'secret' && f.required) || preset.fields[0];
           if (primaryField) {
             secrets[primaryField.key] = opts.token;
           }
         }
 
-        const transport = (opts.transport || preset?.transport || 'stdio').toLowerCase() as 'stdio' | 'http' | 'sse';
+        const transport = (opts.transport || preset?.transport || 'stdio').toLowerCase() as
+          'stdio' | 'http' | 'sse';
 
         let command: string | undefined = preset?.command;
         let args: string[] | undefined = preset?.defaultArgs;
@@ -195,10 +211,13 @@ export function registerConnectorCommands(program: Command, commandName = 'conne
           cwd: opts.cwd,
           url,
           secrets,
+          oauth: opts.oauth ? JSON.parse(opts.oauth) : undefined,
         };
 
         const config = ConnectorService.install(projectRoot, input);
-        console.log(`\n✓ Added connector "${name}" [preset: ${preset?.name ?? 'custom'}] (${scope})`);
+        console.log(
+          `\n✓ Added connector "${name}" [preset: ${preset?.name ?? 'custom'}] (${scope})`
+        );
         if ('command' in config) {
           console.log(`  Executable: ${config.command} ${(config.args || []).join(' ')}`);
         } else if ('url' in config) {
@@ -235,7 +254,9 @@ export function registerConnectorCommands(program: Command, commandName = 'conne
         const presetLabel = c.presetId && c.presetId !== 'custom' ? `[${c.presetId}]` : '[custom]';
         const target = c.url || `${c.command || ''} ${(c.args || []).join(' ')}`.trim();
         const secrets = c.secretNames.length ? ` (auth: ${c.secretNames.join(', ')})` : '';
-        console.log(`  • ${c.name.padEnd(20)} ${presetLabel.padEnd(12)} (${c.transport.toUpperCase()}, ${c.scope})`);
+        console.log(
+          `  • ${c.name.padEnd(20)} ${presetLabel.padEnd(12)} (${c.transport.toUpperCase()}, ${c.scope})`
+        );
         console.log(`    Target: ${target}${secrets}`);
       }
       console.log();
@@ -253,21 +274,10 @@ export function registerConnectorCommands(program: Command, commandName = 'conne
         process.exit(1);
       }
 
-      const input: ConnectorInstallInput = {
-        name: instance.name,
-        presetId: instance.presetId,
-        scope: instance.scope,
-        transport: instance.transport,
-        command: instance.command,
-        args: instance.args,
-        cwd: instance.cwd,
-        url: instance.url,
-      };
-
-      const config = ConnectorService.buildConfig(input);
+      const config = getMcpServer(projectRoot, name)!;
       console.log(`Testing connection to "${name}"...`);
 
-      const result = await testConnectorConnection(name, config, 10000);
+      const result = await testConnectorConnection(name, config, 10000, projectRoot);
       if (result.ok) {
         console.log(`\n✓ Connection successful! (${result.toolCount} tools discovered)\n`);
         for (const tool of result.toolNames) {
@@ -280,15 +290,52 @@ export function registerConnectorCommands(program: Command, commandName = 'conne
       }
     });
 
+  for (const action of ['sign-in', 'sign-out'] as const) {
+    connector
+      .command(`${action} <name>`)
+      .description(
+        action === 'sign-in' ? 'Sign in to an HTTP OAuth connector' : 'Disconnect an OAuth account'
+      )
+      .option('--project <path>', 'Project root')
+      .action(async (name: string, opts: { project?: string }) => {
+        const root = opts.project || process.cwd();
+        const config = getMcpServer(root, name);
+        if (!config || !('url' in config) || !config.oauth)
+          throw new Error('Configure a public native OAuth client first.');
+        const oauth = new ConnectorOAuth(root, name, config);
+        if (action === 'sign-out') await oauth.signOut();
+        else
+          await oauth.signIn(async (url) => {
+            const command =
+              process.platform === 'darwin'
+                ? 'open'
+                : process.platform === 'win32'
+                  ? 'rundll32'
+                  : 'xdg-open';
+            const args =
+              process.platform === 'win32' ? ['url.dll,FileProtocolHandler', url] : [url];
+            await promisify(execFile)(command, args);
+          });
+        console.log(
+          action === 'sign-in' ? 'Connector account connected.' : 'Connector account disconnected.'
+        );
+      });
+  }
+
   connector
     .command('remove <name>')
     .description('Remove a configured connector')
     .option('--local', 'Remove from <project>/.flexcrew/mcp.json (default: auto-detect scope)')
     .option('--project <path>', 'Project root')
-    .action((name: string, opts: Record<string, any>) => {
+    .action(async (name: string, opts: Record<string, any>) => {
       const projectRoot = opts.project || process.cwd();
-      const scope: McpConfigScope | undefined = opts.local ? 'local' : undefined;
-      const removed = ConnectorService.remove(projectRoot, name, scope ?? 'global');
+      const scope = opts.local ? 'local' : getMcpServerScope(projectRoot, name);
+      const previous = getMcpServer(projectRoot, name);
+      if (!scope || getMcpServerScope(projectRoot, name) !== scope)
+        throw new Error('Connector was not found in the requested scope.');
+      if (previous && 'url' in previous && previous.oauth)
+        await new ConnectorOAuth(projectRoot, name, previous).signOut();
+      const removed = ConnectorService.remove(projectRoot, name, scope);
       if (!removed) {
         console.error(`Error: Connector "${name}" not found.`);
         process.exit(1);
@@ -296,4 +343,3 @@ export function registerConnectorCommands(program: Command, commandName = 'conne
       console.log(`Removed connector "${name}".`);
     });
 }
-

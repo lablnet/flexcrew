@@ -33,6 +33,7 @@ export function ConnectorsView({
     testConnection,
     saveConnection,
     removeConnection,
+    authenticate,
     reload,
   } = useConnectorSettings(onDirty);
 
@@ -57,9 +58,7 @@ export function ConnectorsView({
       </div>
 
       {snapshot && (
-        <p className="break-all text-xs text-muted-foreground">
-          Workspace: {snapshot.projectRoot}
-        </p>
+        <p className="break-all text-xs text-muted-foreground">Workspace: {snapshot.projectRoot}</p>
       )}
 
       <div className="flex gap-2">
@@ -93,6 +92,7 @@ export function ConnectorsView({
       <ActiveConnectorsList
         servers={snapshot?.servers ?? []}
         blocked={!!blocked}
+        onAuthenticate={authenticate}
         onEdit={openEdit}
         onRemove={removeConnection}
         onAddConnector={openCustom}

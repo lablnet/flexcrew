@@ -12,7 +12,9 @@ export class McpManager {
   private revision = 0;
   private statuses = new Map<string, 'queued' | 'connecting' | 'connected' | 'failed'>();
 
-  get toolRevision(): number { return this.revision; }
+  get toolRevision(): number {
+    return this.revision;
+  }
 
   getConnectionStatus(name: string) {
     return this.statuses.get(name) ?? 'disconnected';
@@ -46,7 +48,7 @@ export class McpManager {
     this.loadErrors = [];
     this.statuses.clear();
     this.revision++;
-    await Promise.all(previous.map(connection => connection.disconnect()));
+    await Promise.all(previous.map((connection) => connection.disconnect()));
     if (generation !== this.generation) return;
 
     const servers = listMcpServers(this.projectRoot);
@@ -56,7 +58,9 @@ export class McpManager {
       return;
     }
 
-    const connections = entries.map(([name, config]) => new McpConnection(name, config));
+    const connections = entries.map(
+      ([name, config]) => new McpConnection(name, config, this.projectRoot)
+    );
     this.connections = connections; // Shutdown must also be able to cancel pending handshakes.
     for (const connection of connections) this.statuses.set(connection.serverName, 'queued');
     const results = connections.map(() => ({ tools: [] as StructuredTool[], error: '' }));
@@ -77,8 +81,8 @@ export class McpManager {
           this.statuses.set(connection.serverName, 'failed');
         }
         // Publish complete snapshots in configuration order as each server finishes.
-        this.tools = results.flatMap(result => result.tools);
-        this.loadErrors = results.flatMap(result => result.error ? [result.error] : []);
+        this.tools = results.flatMap((result) => result.tools);
+        this.loadErrors = results.flatMap((result) => (result.error ? [result.error] : []));
         this.revision++;
       }
     };
@@ -105,7 +109,7 @@ export class McpManager {
         );
       }
       if (!connection) {
-        connection = new McpConnection(serverName, config);
+        connection = new McpConnection(serverName, config, this.projectRoot);
         this.connections.push(connection);
       }
       await connection.connect();
@@ -125,6 +129,6 @@ export class McpManager {
     const previous = this.connections;
     this.connections = [];
     this.tools = [];
-    await Promise.all(previous.map(connection => connection.disconnect()));
+    await Promise.all(previous.map((connection) => connection.disconnect()));
   }
 }

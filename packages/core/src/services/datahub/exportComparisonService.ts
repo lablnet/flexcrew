@@ -1,5 +1,6 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { getStorageProvider } from '../storage/factory.js';
 import type { DatasetStore } from './datasetStore.js';
 import { openDataHubDatabase } from './database.js';
 import {
@@ -191,7 +192,7 @@ export async function exportComparisonToFile(
   options: ExportComparisonOptions,
   providedStore?: DatasetStore
 ): Promise<string> {
-  const store = providedStore ?? (await import('../storage/factory.js')).getStorageProvider().datahub.getRawStore!();
+  const store = providedStore ?? getStorageProvider().datahub.getRawStore!();
   const dataset = store.getDataset(options.datasetId);
   if (!dataset) {
     throw new Error(`Dataset with id ${options.datasetId} not found.`);
@@ -251,7 +252,11 @@ export async function exportComparisonToFile(
     const outputPath = path.join(outputDir, filename);
 
     if (options.format === 'xlsx') {
-      return await DataHubComparisonExportService.exportToXlsx(outputPath, exportData, options.kind);
+      return await DataHubComparisonExportService.exportToXlsx(
+        outputPath,
+        exportData,
+        options.kind
+      );
     }
     if (options.format === 'tsv') {
       return DataHubComparisonExportService.exportToDelimited(
@@ -276,4 +281,3 @@ export async function exportComparisonToFile(
     db.close();
   }
 }
-

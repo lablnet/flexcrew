@@ -72,7 +72,17 @@ export interface AttachedFile {
   tokenEstimate: number;
 }
 
-export type ApprovalType = 'shell' | 'file_write' | 'file_edit' | 'file_delete' | 'dir_create' | 'path_move' | 'agent_handoff' | 'skill_network';
+export type ApprovalType =
+  | 'shell'
+  | 'file_write'
+  | 'file_edit'
+  | 'file_delete'
+  | 'dir_create'
+  | 'path_move'
+  | 'agent_handoff'
+  | 'skill_network'
+  | 'integration_action'
+  | 'filesystem_access';
 
 export type ApprovalChoice = 'once' | 'always' | 'deny';
 

@@ -11,7 +11,7 @@ import { fileURLToPath } from 'url';
 
 /**
  * Walk up from startDir and return the nearest ancestor `.env` file.
- * 
+ *
  * @param startDir Start directory
  * @since 0.1.0
  * @author Muhammad Umer Farooq<umer@lablnet.com>
@@ -33,7 +33,7 @@ export function findNearestEnvFile(startDir: string): string | null {
 
 /**
  * Load env files.
- * 
+ *
  * @param startDirs Start directories
  * @since 0.1.0
  * @author Muhammad Umer Farooq<umer@lablnet.com>
@@ -62,7 +62,7 @@ function loadEnvFiles(startDirs: string[]): string | null {
 export class ConfigManager {
   /**
    * Load agent config from environment variables.
-   * 
+   *
    * @param projectRoot Optional project root
    * @since 0.1.0
    * @author Muhammad Umer Farooq<umer@lablnet.com>
@@ -73,12 +73,11 @@ export class ConfigManager {
     const cwd = process.cwd();
 
     // Load install/app .env first (API keys), then project-specific .env (overrides).
-    const currentDir = typeof __dirname !== 'undefined'
-      ? __dirname
-      : path.dirname(fileURLToPath(import.meta.url));
+    const currentDir =
+      typeof __dirname !== 'undefined' ? __dirname : path.dirname(fileURLToPath(import.meta.url));
     const monorepoRoot = path.resolve(currentDir, '../../../../');
     const isVitest = !!process.env.VITEST;
-    
+
     let primaryEnv: string | null = null;
     if (isVitest) {
       // In Vitest, only load .env if a temporary test directory specifically created one
@@ -88,19 +87,17 @@ export class ConfigManager {
         primaryEnv = loadEnvFiles([targetDir]);
       }
     } else {
-      const startDirs = explicitRoot && explicitRoot !== cwd
-        ? [cwd, explicitRoot]
-        : [cwd];
+      const startDirs = explicitRoot && explicitRoot !== cwd ? [cwd, explicitRoot] : [cwd];
       primaryEnv = loadEnvFiles(startDirs);
     }
 
     // Default project root: explicit pick > directory of discovered .env > cwd
-    const resolvedRoot = explicitRoot
-      ?? (primaryEnv ? path.dirname(primaryEnv) : cwd);
+    const resolvedRoot = explicitRoot ?? (primaryEnv ? path.dirname(primaryEnv) : cwd);
 
-    const model = getFlexCrewEnv('MODEL') || process.env.MODEL || 'anthropic:claude-3-5-sonnet-20241022';
-    
-    const effort = (getFlexCrewEnv('EFFORT') as EffortLevel | undefined);
+    const model =
+      getFlexCrewEnv('MODEL') || process.env.MODEL || 'anthropic:claude-3-5-sonnet-20241022';
+
+    const effort = getFlexCrewEnv('EFFORT') as EffortLevel | undefined;
     const tempStr = getFlexCrewEnv('TEMPERATURE') || process.env.TEMPERATURE;
     const temperature = effortToTemperature(effort) ?? (tempStr ? parseFloat(tempStr) : 0.2);
 
@@ -144,16 +141,36 @@ export class ConfigManager {
       maxBudgetUsd: maxBudgetStr ? parseFloat(maxBudgetStr) : undefined,
       appendSystemPrompt: getFlexCrewEnv('APPEND_SYSTEM_PROMPT'),
       verbose: getFlexCrewEnv('VERBOSE')?.toLowerCase() === 'true',
-      extraDirs: extraDirsStr ? extraDirsStr.split(',').map(s => s.trim()).filter(Boolean) : undefined,
-      allowedTools: allowedStr ? allowedStr.split(',').map(s => s.trim()).filter(Boolean) : undefined,
-      disallowedTools: disallowedStr ? disallowedStr.split(',').map(s => s.trim()).filter(Boolean) : undefined,
+      extraDirs: extraDirsStr
+        ? extraDirsStr
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean)
+        : undefined,
+      allowedTools: allowedStr
+        ? allowedStr
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean)
+        : undefined,
+      disallowedTools: disallowedStr
+        ? disallowedStr
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean)
+        : undefined,
       autoCompact: getFlexCrewEnv('AUTO_COMPACT')?.toLowerCase() !== 'false',
       autoCompactThreshold,
-      agentMode: (getFlexCrewEnv('MODE') === 'cowork' ? 'cowork' : 'build') as 'build' | 'cowork',
+      agentMode: ['cowork', 'integration'].includes(getFlexCrewEnv('MODE') ?? '')
+        ? 'cowork'
+        : 'build',
       permissionMode: getFlexCrewEnv('PERMISSION_MODE') === 'act' ? 'act' : 'ask',
       supervisorEnabled: getFlexCrewEnv('SUPERVISOR') === 'true',
       connectedDirs: connectedDirsStr
-        ? connectedDirsStr.split(',').map((s) => s.trim()).filter(Boolean)
+        ? connectedDirsStr
+            .split(',')
+            .map((s) => s.trim())
+            .filter(Boolean)
         : undefined,
     };
   }

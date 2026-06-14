@@ -73,6 +73,14 @@ The agent can call tools on your behalf:
 - Auto-approve safe commands, block dangerous ones, or prompt as usual
 - View rules with `/permissions`
 
+### Connected apps in Cowork
+- Use existing SaaS connectors directly in **Cowork**, alongside documents, files, and research; CLI: `--mode cowork`
+- Workspace files plus explicitly approved additional paths; connector actions require approval and Cowork keeps its existing VM and coding-handoff policies
+- Email, calendar, meetings, and CRM helpers inherit the parent access limits
+- HTTP/SSE public native OAuth clients support PKCE sign-in, token refresh, and account disconnect
+
+See [Cowork connector setup and permissions](docs/integration.md) for configuration and verification steps.
+
 ### Agent skills & reusable workflows
 - **100+ built-in skills** for research, software engineering, documents, data analysis/data science, and reusable templates
 - Type **@** in supported desktop chat to select a skill, or let the agent discover one for your task
@@ -491,3 +499,16 @@ also cancels its unfinished request. Cancellation and failures never publish a p
 Source changes invalidate cached pairs, and source dataset/run deletion removes dependent cached data.
 Expired results are recomputed after 30 days; new computations prune expired entries and retain at most
 100 comparisons. Comparisons run one at a time with a five-minute deadline and a bounded queue.
+
+### Repairing the desktop runtime
+
+`pnpm dev:desktop` verifies the Electron executable before compiling the app. If the runtime is missing or partially extracted, startup runs Electron's checksum-verified installer. It also checks SQLite under Electron and rebuilds an incompatible native binding. Failed native rebuilds preserve the previous binding. A normal launch does not repeat the download.
+
+To repair the runtime and native modules explicitly:
+
+```sh
+pnpm --filter @flexcrew/desktop rebuild:electron
+pnpm dev:desktop
+```
+
+The repair needs network access to GitHub and free disk space. `ELECTRON_SKIP_BINARY_DOWNLOAD` is respected for build-only installation; unset it before launching desktop. A failed download stops startup with a repair message rather than the generic `Electron uninstall` error.

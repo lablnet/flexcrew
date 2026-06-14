@@ -80,9 +80,10 @@ function applyCliOverrides(
     const dirs = Array.isArray(options.pluginDir) ? options.pluginDir : [options.pluginDir];
     config.pluginDirs = dirs.map((s: string) => s.trim());
   }
-  if (options.mode === 'cowork' || options.mode === 'build') {
-    config.agentMode = options.mode;
-    config.role = options.mode === 'cowork' ? 'cowork' : 'coding';
+  if (options.mode === 'cowork' || options.mode === 'build' || options.mode === 'integration') {
+    // Keep earlier CLI invocations working while consolidating connected-app work in Cowork.
+    config.agentMode = options.mode === 'integration' ? 'cowork' : options.mode;
+    config.role = config.agentMode === 'cowork' ? 'cowork' : 'coding';
   }
   if (options.supervisor) config.supervisorEnabled = true;
 }
@@ -239,13 +240,11 @@ export function main(): void {
     .option('--start', 'Ensure native VM is booted')
     .option('--download', 'Download or verify the minimal Alpine VM rootfs')
     .action(async (opts) => {
-      const { getHypermachine } = await import(
-        '@flexcrew/core/execution/hypermachine/HypermachineManager.js'
-      );
+      const { getHypermachine } =
+        await import('@flexcrew/core/execution/hypermachine/HypermachineManager.js');
       const { nativeVmStatus } = await import('@flexcrew/core/execution/nativeVmExecutor.js');
-      const { VmImageDownloader } = await import(
-        '@flexcrew/core/execution/hypermachine/VmImageDownloader.js'
-      );
+      const { VmImageDownloader } =
+        await import('@flexcrew/core/execution/hypermachine/VmImageDownloader.js');
 
       const status = nativeVmStatus();
       const imageStatus = VmImageDownloader.checkStatus();

@@ -4,7 +4,7 @@ import { desktopSettings } from '../settings/settingsService.js';
 import { setProviderCredentialResolver } from '@flexcrew/core/llm/credentials.js';
 import { setFlexCrewSettingsResolver } from '@flexcrew/core/config/env.js';
 import { dataHubBrowser } from '../browser/datahubBrowser.js';
-import { shell,clipboard,Notification } from 'electron';
+import { shell, clipboard, Notification } from 'electron';
 import {
   clearFinanceWorkspace,
   providerCatalog,
@@ -34,6 +34,7 @@ import { AgentConfig } from '@flexcrew/core/types/core.js';
 import { SessionMeta } from '@flexcrew/core/types/session.js';
 import type { DesktopAgentState } from '../../shared/types.js';
 import { inferRoleFromMode } from '@flexcrew/core/agent/roles.js';
+import { normalizeAgentMode } from '@flexcrew/core/utils/agentModes.js';
 import {
   defaultSessionName,
   freshSessionName,
@@ -81,26 +82,47 @@ interface SessionDependencies {
 }
 
 export function createDesktopSession(deps: SessionDependencies) {
-  const { readState, pushState, isProcessing, isLocalToolTurn, isReloadingSettings, setIdle,
-    interruptAgent, resetInteractions, resetScheduleView, startSchedules, stopSchedules,
-    selectCoworkProject } = deps;
+  const {
+    readState,
+    pushState,
+    isProcessing,
+    isLocalToolTurn,
+    isReloadingSettings,
+    setIdle,
+    interruptAgent,
+    resetInteractions,
+    resetScheduleView,
+    startSchedules,
+    stopSchedules,
+    selectCoworkProject,
+  } = deps;
   let initializations = 0;
   const state: DesktopSessionState = {
-    boot: null, config: null, store: null, lastSessions: {},
-    get initializing() { return initializations > 0; },
+    boot: null,
+    config: null,
+    store: null,
+    lastSessions: {},
+    get initializing() {
+      return initializations > 0;
+    },
   };
   const sessionStoreRoot = getDesktopAppRoot;
 
   function installSettingsCredentials(): void {
     setLocalAgentRunner(runLocalAgent);
-    setFlexCrewSettingsResolver(key => desktopSettings.runtimeValue(key));
+    setFlexCrewSettingsResolver((key) => desktopSettings.runtimeValue(key));
     desktopSettings.installMcpCredentials();
-    setProviderCredentialResolver(provider => {
+    setProviderCredentialResolver((provider) => {
       const id = provider === 'google_genai' ? 'google' : provider;
-      if (!providerCatalog.some(p => p.id === id)) throw new Error('Configure this provider in Settings before using it.');
+      if (!providerCatalog.some((p) => p.id === id))
+        throw new Error('Configure this provider in Settings before using it.');
       const value = desktopSettings.resolve(id as ProviderId);
       // Allows the workspace to open before setup. sendMessage blocks unconfigured turns.
-      return { ...value, configured: !!value.apiKey || id === 'ollama' || id === 'compatible', apiKey: value.apiKey || 'flexcrew-not-configured' };
+      return {
+        ...value,
+        configured: !!value.apiKey || id === 'ollama' || id === 'compatible',
+        apiKey: value.apiKey || 'flexcrew-not-configured',
+      };
     });
   }
 
@@ -118,8 +140,11 @@ export function createDesktopSession(deps: SessionDependencies) {
   }
 
   function rememberLastSession(mode: AgentMode, name: string): void {
-    if (mode === 'finance' && name.startsWith('finance-')) { state.lastSessions.finance = name; return; }
-    if (isCoworkSessionName(name)) {
+    if (mode === 'finance' && name.startsWith('finance-')) {
+      state.lastSessions.finance = name;
+      return;
+    }
+    if (sessionModeForName(name) === 'cowork') {
       state.lastSessions.cowork = name;
       return;
     }
@@ -163,7 +188,10 @@ export function createDesktopSession(deps: SessionDependencies) {
   ): Promise<DesktopAgentState> {
     if (isReloadingSettings()) throw new Error('Wait for the settings update to finish.');
     if (deps.isSideTurnActive()) throw new Error('Stop Side Chat before switching conversations.');
-    if (isLocalToolTurn()) throw new Error('Wait for the current CLI turn to finish before switching workspaces or chats.');
+    if (isLocalToolTurn())
+      throw new Error(
+        'Wait for the current CLI turn to finish before switching workspaces or chats.'
+      );
     deps.clearSideChat();
     initializations++;
     try {
@@ -177,7 +205,7 @@ export function createDesktopSession(deps: SessionDependencies) {
     projectRoot?: string,
     sessionName?: string,
     agentMode?: AgentMode,
-    overrides?: InitAgentOverrides,
+    overrides?: InitAgentOverrides
   ): Promise<DesktopAgentState> {
     await shutdownBoot();
 
@@ -199,10 +227,10 @@ export function createDesktopSession(deps: SessionDependencies) {
       },
     });
 
-    const mode = agentMode ?? state.config?.agentMode ?? desktopSettings.store.read().preferences.defaultMode;
-    const workspaceRoot = projectRoot
-      ? path.resolve(projectRoot)
-      : resolveWorkspaceRoot(mode);
+    const mode = normalizeAgentMode(
+      agentMode ?? state.config?.agentMode ?? desktopSettings.store.read().preferences.defaultMode
+    );
+    const workspaceRoot = projectRoot ? path.resolve(projectRoot) : resolveWorkspaceRoot(mode);
 
     installSettingsCredentials();
     state.config = desktopSettings.agentConfig(workspaceRoot);
@@ -216,11 +244,13 @@ export function createDesktopSession(deps: SessionDependencies) {
     }
 
     if (overrides) {
-      if (overrides.coworkProjectId !== undefined) state.config.coworkProjectId = overrides.coworkProjectId;
+      if (overrides.coworkProjectId !== undefined)
+        state.config.coworkProjectId = overrides.coworkProjectId;
       if (overrides.appendSystemPrompt !== undefined) {
         state.config.appendSystemPrompt = overrides.appendSystemPrompt;
       }
-      if (overrides.connectedDirs !== undefined) state.config.connectedDirs = overrides.connectedDirs;
+      if (overrides.connectedDirs !== undefined)
+        state.config.connectedDirs = overrides.connectedDirs;
     }
 
     if (state.config.sessionName) {
@@ -262,9 +292,13 @@ export function createDesktopSession(deps: SessionDependencies) {
     });
   }
 
-  async function createSession(modeOverride?: AgentMode, name?: string): Promise<DesktopAgentState> {
+  async function createSession(
+    modeOverride?: AgentMode,
+    name?: string
+  ): Promise<DesktopAgentState> {
     if (!state.config || !state.boot) throw new Error('Agent not initialized');
-    if (deps.isSideTurnActive()) throw new Error('Stop Side Chat before starting a new conversation.');
+    if (deps.isSideTurnActive())
+      throw new Error('Stop Side Chat before starting a new conversation.');
 
     if (isProcessing()) {
       interruptAgent();
@@ -273,7 +307,7 @@ export function createDesktopSession(deps: SessionDependencies) {
     resetScheduleView();
     clearSessionTodos();
 
-    const mode = modeOverride ?? state.config.agentMode ?? 'cowork';
+    const mode = normalizeAgentMode(modeOverride ?? state.config.agentMode ?? 'cowork');
 
     if (mode === 'cowork') {
       clearCoworkWorkspace();
@@ -293,10 +327,17 @@ export function createDesktopSession(deps: SessionDependencies) {
   }
 
   async function setAgentMode(mode: AgentMode): Promise<DesktopAgentState> {
+    mode = normalizeAgentMode(mode);
     if (mode === 'finance') {
       if (isProcessing()) throw new Error('Stop the current agent turn before opening Finance.');
       const latest = getFinanceStore().list()[0];
-      return initAgent(getDesktopAppRoot(), state.lastSessions.finance ?? (latest ? `finance-${latest.id}` : defaultSessionName('finance')), 'finance', { coworkProjectId: undefined, appendSystemPrompt: '', connectedDirs: [] });
+      return initAgent(
+        getDesktopAppRoot(),
+        state.lastSessions.finance ??
+          (latest ? `finance-${latest.id}` : defaultSessionName('finance')),
+        'finance',
+        { coworkProjectId: undefined, appendSystemPrompt: '', connectedDirs: [] }
+      );
     }
     if (mode === 'cowork') {
       const coworkRoot = resolveCoworkRoot();
@@ -306,7 +347,7 @@ export function createDesktopSession(deps: SessionDependencies) {
       }
 
       const session =
-        state.lastSessions.cowork && isCoworkSessionName(state.lastSessions.cowork)
+        state.lastSessions.cowork && sessionModeForName(state.lastSessions.cowork) === 'cowork'
           ? state.lastSessions.cowork
           : state.config?.sessionName && isCoworkSessionName(state.config.sessionName)
             ? state.config.sessionName
@@ -380,5 +421,12 @@ export function createDesktopSession(deps: SessionDependencies) {
     });
   }
 
-  return Object.assign(state, { initAgent, listSessions, switchSession, createSession, setAgentMode, resolveWorkspaceRoot });
+  return Object.assign(state, {
+    initAgent,
+    listSessions,
+    switchSession,
+    createSession,
+    setAgentMode,
+    resolveWorkspaceRoot,
+  });
 }

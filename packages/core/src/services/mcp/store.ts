@@ -1,3 +1,4 @@
+import * as fs from 'fs';
 import { readJsonFile, writeJsonFile } from '../workspace/jsonFileStore.js';
 import {
   MCPConfigFile,
@@ -5,18 +6,18 @@ import {
   normalizeMcpServerConfig,
 } from '../../types/mcp.js';
 import {
+  getFlexCrewHome,
   getLocalMcpConfigPath,
   getMcpConfigPath as resolveGlobalMcpConfigPath,
   getProjectFlexCrewDir,
-  getProjectStoreDir,
 } from '../../paths/flexcrewPaths.js';
 
 import { McpConfigScope } from '../../types/mcp.js';
 
 export type { McpConfigScope } from '../../types/mcp.js';
 
-/** User/global MCP config path (~/.flexcrew/projects/<slug>/mcp.json). */
-export function getMcpConfigPath(projectRoot: string): string {
+/** User/global MCP config path (~/.flexcrew/mcp.json). */
+export function getMcpConfigPath(projectRoot?: string): string {
   return resolveGlobalMcpConfigPath(projectRoot);
 }
 
@@ -27,7 +28,7 @@ export function ensureMcpDir(projectRoot: string, scope: McpConfigScope = 'globa
   if (scope === 'local') {
     getProjectFlexCrewDir(projectRoot);
   } else {
-    getProjectStoreDir(projectRoot);
+    fs.mkdirSync(getFlexCrewHome(), { recursive: true });
   }
 }
 

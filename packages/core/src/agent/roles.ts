@@ -6,6 +6,12 @@ import { AgentMode, AgentRole } from '../types/agent.js';
 import { RolePolicy } from '../types/role.js';
 import { SKILL_READ_TOOL_NAMES } from '../services/skills/SkillToolNames.js';
 import {
+  INTEGRATION_ROLES,
+  INTEGRATION_TOOLS,
+  integrationPrompt,
+  coworkConnectorPrompt,
+} from '../services/connectors/agentPolicy.js';
+import {
   getChatRolePrompt,
   getCodingRolePrompt,
   getCoworkRolePrompt,
@@ -18,61 +24,147 @@ import {
 } from '../prompts/tools/roles/index.js';
 
 const GIT_TOOLS = [
-  'git_status', 'git_diff', 'git_add', 'git_commit', 'git_push', 'git_branch',
-  'git_checkout', 'git_stash', 'git_stash_pop', 'git_show', 'git_blame', 'git_log', 'git_diff_staged',
+  'git_status',
+  'git_diff',
+  'git_add',
+  'git_commit',
+  'git_push',
+  'git_branch',
+  'git_checkout',
+  'git_stash',
+  'git_stash_pop',
+  'git_show',
+  'git_blame',
+  'git_log',
+  'git_diff_staged',
 ];
 
 const CODE_EDIT_TOOLS = [
-  'edit_file', 'write_file', 'propose_edit', 'apply_proposed_edit', 'apply_search_replace',
-  'delete_path', 'move_path', 'rename_symbol',
+  'edit_file',
+  'write_file',
+  'propose_edit',
+  'apply_proposed_edit',
+  'apply_search_replace',
+  'delete_path',
+  'move_path',
+  'rename_symbol',
 ];
 
 const CODE_INTEL_WRITE = ['rename_symbol'];
 
 const DATAHUB_TEMPLATE_TOOLS = [
-  'validate_template', 'discover_and_extract', 'save_template', 'get_template', 'run_template',
-  'list_datasets', 'diff_datasets', 'export_dataset',
+  'validate_template',
+  'discover_and_extract',
+  'save_template',
+  'get_template',
+  'run_template',
+  'list_datasets',
+  'diff_datasets',
+  'export_dataset',
 ];
 
 const COWORK_DISALLOWED = [
+  'mcp_call',
   ...GIT_TOOLS,
   ...CODE_EDIT_TOOLS,
   ...CODE_INTEL_WRITE,
   ...DATAHUB_TEMPLATE_TOOLS,
-  'run_tests', 'typecheck', 'lint', 'run_project_script',
+  'run_tests',
+  'typecheck',
+  'lint',
+  'run_project_script',
 ];
 
 const DESIGN_ALLOWED = [
-  'update_design_canvas', 'read_design_canvas', 'validate_design', 'export_design', 'place_reference_image',
-  'web_search', 'read_url', 'read_file', 'list_files', 'file_info',
-  'read_project_memory', 'write_project_memory', 'ask_multiple_choice',
-  'plan_task', 'update_todos', ...SKILL_READ_TOOL_NAMES,
+  'update_design_canvas',
+  'read_design_canvas',
+  'validate_design',
+  'export_design',
+  'place_reference_image',
+  'web_search',
+  'read_url',
+  'read_file',
+  'list_files',
+  'file_info',
+  'read_project_memory',
+  'write_project_memory',
+  'ask_multiple_choice',
+  'plan_task',
+  'update_todos',
+  ...SKILL_READ_TOOL_NAMES,
 ];
 
 const CHAT_ALLOWED = [
-  'web_search', 'read_url', 'read_file', 'text_search', 'filename_search',
-  'symbol_search', 'glob_find', 'list_files', 'project_tree', 'file_info',
-  'read_env_example', 'read_project_memory', 'list_mcp_servers', 'system_info',
-  'detect_project_type', 'list_project_scripts', 'parse_diagnostics',
-  'git_status', 'git_diff', 'git_diff_staged', 'git_log', 'git_show', 'git_blame',
-  'ask_multiple_choice', 'delegate_to_agent', ...SKILL_READ_TOOL_NAMES,
+  'web_search',
+  'read_url',
+  'read_file',
+  'text_search',
+  'filename_search',
+  'symbol_search',
+  'glob_find',
+  'list_files',
+  'project_tree',
+  'file_info',
+  'read_env_example',
+  'read_project_memory',
+  'list_mcp_servers',
+  'system_info',
+  'detect_project_type',
+  'list_project_scripts',
+  'parse_diagnostics',
+  'git_status',
+  'git_diff',
+  'git_diff_staged',
+  'git_log',
+  'git_show',
+  'git_blame',
+  'ask_multiple_choice',
+  'delegate_to_agent',
+  ...SKILL_READ_TOOL_NAMES,
 ];
 
 const RESEARCH_ALLOWED = [
-  'web_search', 'read_url', 'read_file', 'text_search', 'filename_search',
-  'list_files', 'project_tree', 'read_project_memory', 'ask_multiple_choice', ...SKILL_READ_TOOL_NAMES,
+  'web_search',
+  'read_url',
+  'read_file',
+  'text_search',
+  'filename_search',
+  'list_files',
+  'project_tree',
+  'read_project_memory',
+  'ask_multiple_choice',
+  ...SKILL_READ_TOOL_NAMES,
 ];
 
 const REVIEW_ALLOWED = [
-  'read_file', 'text_search', 'filename_search', 'symbol_search', 'glob_find',
-  'list_files', 'project_tree', 'git_diff', 'git_status', 'git_log', 'git_show',
-  'parse_diagnostics', 'read_project_memory', 'ask_multiple_choice',
+  'read_file',
+  'text_search',
+  'filename_search',
+  'symbol_search',
+  'glob_find',
+  'list_files',
+  'project_tree',
+  'git_diff',
+  'git_status',
+  'git_log',
+  'git_show',
+  'parse_diagnostics',
+  'read_project_memory',
+  'ask_multiple_choice',
 ];
 
 const TEST_RUNNER_ALLOWED = [
-  'run_shell', 'sandboxed_run', 'run_tests', 'typecheck', 'lint',
-  'list_project_scripts', 'run_project_script', 'read_file', 'text_search',
-  'get_background_task_output', 'list_background_tasks',
+  'run_shell',
+  'sandboxed_run',
+  'run_tests',
+  'typecheck',
+  'lint',
+  'list_project_scripts',
+  'run_project_script',
+  'read_file',
+  'text_search',
+  'get_background_task_output',
+  'list_background_tasks',
 ];
 
 /**
@@ -82,6 +174,11 @@ const TEST_RUNNER_ALLOWED = [
  * @since 0.1.0
  */
 export const ROLE_PRIVILEGE: Record<AgentRole, number> = {
+  integration: 2,
+  email: 2,
+  calendar: 2,
+  meetings: 2,
+  crm: 2,
   chat: 1,
   research: 1,
   review: 1,
@@ -100,6 +197,17 @@ export const ROLE_PRIVILEGE: Record<AgentRole, number> = {
  * @author Muhammad Umer Farooq<umer@lablnet.com>
  */
 export const ROLE_POLICIES: Record<AgentRole, RolePolicy> = {
+  ...(Object.fromEntries(
+    INTEGRATION_ROLES.map((role) => [
+      role,
+      {
+        role,
+        allowedTools: INTEGRATION_TOOLS,
+        appendSystemPrompt: integrationPrompt(role),
+        maxToolCalls: 20,
+      },
+    ])
+  ) as Record<'integration' | 'email' | 'calendar' | 'meetings' | 'crm', RolePolicy>),
   coding: {
     role: 'coding',
     appendSystemPrompt: getCodingRolePrompt(),
@@ -113,18 +221,34 @@ export const ROLE_POLICIES: Record<AgentRole, RolePolicy> = {
       ...GIT_TOOLS.filter((t) => !CHAT_ALLOWED.includes(t)),
       ...CODE_EDIT_TOOLS,
       ...CODE_INTEL_WRITE,
-      'run_shell', 'sandboxed_run', 'run_tests', 'typecheck', 'lint',
-      'run_project_script', 'spawn_subagent', 'delegate_to_coding', 'delegate_to_cowork',
-      'write_project_memory', 'organize_folder', 'export_deliverable',
-      'create_spreadsheet', 'create_document', 'create_presentation',
-      'http_request', 'open_url', 'copy_to_clipboard', 'desktop_notify',
-      'mcp_call', 'plan_task', 'update_todos',
+      'run_shell',
+      'sandboxed_run',
+      'run_tests',
+      'typecheck',
+      'lint',
+      'run_project_script',
+      'spawn_subagent',
+      'delegate_to_coding',
+      'delegate_to_cowork',
+      'write_project_memory',
+      'organize_folder',
+      'export_deliverable',
+      'create_spreadsheet',
+      'create_document',
+      'create_presentation',
+      'http_request',
+      'open_url',
+      'copy_to_clipboard',
+      'desktop_notify',
+      'mcp_call',
+      'plan_task',
+      'update_todos',
     ],
     maxToolCalls: 15,
   },
   cowork: {
     role: 'cowork',
-    appendSystemPrompt: getCoworkRolePrompt(),
+    appendSystemPrompt: [getCoworkRolePrompt(), coworkConnectorPrompt()].join('\n\n'),
     disallowedTools: [...COWORK_DISALLOWED, 'delegate_to_cowork', 'run_shell'],
   },
   design: {
@@ -132,11 +256,19 @@ export const ROLE_POLICIES: Record<AgentRole, RolePolicy> = {
     appendSystemPrompt: getDesignRolePrompt(),
     allowedTools: DESIGN_ALLOWED,
     disallowedTools: [
-      ...GIT_TOOLS, ...CODE_EDIT_TOOLS, ...CODE_INTEL_WRITE,
-      'run_shell', 'sandboxed_run', 'spawn_subagent',
-      'delegate_to_coding', 'delegate_to_cowork',
-      'organize_folder', 'export_deliverable',
-      'create_spreadsheet', 'create_document', 'create_presentation',
+      ...GIT_TOOLS,
+      ...CODE_EDIT_TOOLS,
+      ...CODE_INTEL_WRITE,
+      'run_shell',
+      'sandboxed_run',
+      'spawn_subagent',
+      'delegate_to_coding',
+      'delegate_to_cowork',
+      'organize_folder',
+      'export_deliverable',
+      'create_spreadsheet',
+      'create_document',
+      'create_presentation',
     ],
     maxToolCalls: 25,
   },
@@ -168,12 +300,25 @@ export const ROLE_POLICIES: Record<AgentRole, RolePolicy> = {
     role: 'datahub',
     appendSystemPrompt: getDatahubRolePrompt(),
     allowedTools: [
-      'validate_template', 'datahub_browser', 'discover_and_extract', 'save_template', 'get_template', 'run_template', 'list_datasets', 'diff_datasets', 'export_dataset',
-      'web_search', 'read_url', 'ask_multiple_choice',
+      'validate_template',
+      'datahub_browser',
+      'discover_and_extract',
+      'save_template',
+      'get_template',
+      'run_template',
+      'list_datasets',
+      'diff_datasets',
+      'export_dataset',
+      'web_search',
+      'read_url',
+      'ask_multiple_choice',
     ],
     disallowedTools: [
-      ...GIT_TOOLS, ...CODE_EDIT_TOOLS, ...CODE_INTEL_WRITE,
-      'run_shell', 'sandboxed_run',
+      ...GIT_TOOLS,
+      ...CODE_EDIT_TOOLS,
+      ...CODE_INTEL_WRITE,
+      'run_shell',
+      'sandboxed_run',
     ],
     maxToolCalls: 25,
   },
@@ -217,7 +362,10 @@ export function applyRolePolicy(role: AgentRole, config: AgentConfig): AgentConf
   return {
     ...config,
     role,
-    allowedTools: policy.allowedTools ?? config.allowedTools,
+    // Connector names are discovered dynamically. Retain user limits separately from the host baseline.
+    allowedTools: INTEGRATION_ROLES.includes(role)
+      ? config.allowedTools
+      : (policy.allowedTools ?? config.allowedTools),
     disallowedTools: [...disallowed],
     appendSystemPrompt: parts.join('\n\n') || undefined,
     persistHistory: config.isSubagent ? false : config.persistHistory,

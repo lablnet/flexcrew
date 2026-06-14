@@ -1,3 +1,4 @@
+import { isIntegrationConfig } from '../connectors/agentPolicy.js';
 import { AgentConfig, ApprovalChoice, ApprovalType } from '../../types/core.js';
 import { ApprovalSessionState } from '../../types/approval_session.js';
 import { loadPermissionRules, savePermissionRules } from './permissionRules.js';
@@ -13,7 +14,11 @@ export function shouldAutoApprove(
   config: AgentConfig,
   session: ApprovalSessionState
 ): boolean {
-  if (type === 'skill_network') return false;
+  if (
+    ['skill_network', 'integration_action', 'filesystem_access'].includes(type) ||
+    isIntegrationConfig(config)
+  )
+    return false;
   if (config.isSubagent) {
     return true;
   }
@@ -30,11 +35,7 @@ function extractShellPattern(details: string): string | null {
   return firstLine || trimmed;
 }
 
-function persistAlwaysAllow(
-  projectRoot: string,
-  type: ApprovalType,
-  details: string
-): void {
+function persistAlwaysAllow(projectRoot: string, type: ApprovalType, details: string): void {
   const rules = loadPermissionRules(projectRoot);
 
   if (type === 'shell') {
@@ -67,7 +68,10 @@ export function applyApprovalChoice(
   projectRoot?: string
 ): [boolean, string, boolean] {
   const approved = choice !== 'deny';
-  const always = choice === 'always' && type !== 'skill_network';
+  const always =
+    choice === 'always' &&
+    !['skill_network', 'integration_action', 'filesystem_access'].includes(type) &&
+    !isIntegrationConfig(config);
 
   if (approved && always) {
     if (type === 'shell') {

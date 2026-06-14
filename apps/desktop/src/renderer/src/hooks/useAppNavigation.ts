@@ -3,12 +3,7 @@ import { sessionModeForName } from '@flexcrew/core/utils/sessionNames.js';
 import type { MainView } from '../../../shared/types/workspace.js';
 import type { MessageAttachment } from '../../../shared/types.js';
 import type { AgentMode } from '@flexcrew/core/types/agent.js';
-import {
-  type AgentTab,
-  isAgentTab,
-  isDedicatedPage,
-  resolveActiveTab,
-} from '../lib/navigation.js';
+import { type AgentTab, isAgentTab, isDedicatedPage, resolveActiveTab } from '../lib/navigation.js';
 
 interface UseAppNavigationOptions {
   agentMode?: AgentMode;
@@ -17,7 +12,7 @@ interface UseAppNavigationOptions {
   sendMessage: (
     text: string,
     tab?: 'chat' | 'cowork' | 'code' | 'design' | 'datahub',
-    attachments?: MessageAttachment[],
+    attachments?: MessageAttachment[]
   ) => Promise<unknown>;
   setMode: (mode: AgentMode) => Promise<unknown>;
   clearViewingScheduleRun: () => Promise<unknown>;
@@ -36,10 +31,7 @@ export function useAppNavigation({
   const mainViewRef = useRef(mainView);
   mainViewRef.current = mainView;
 
-  const activeTab = useMemo(
-    () => resolveActiveTab(mainView, agentTab),
-    [mainView, agentTab],
-  );
+  const activeTab = useMemo(() => resolveActiveTab(mainView, agentTab), [mainView, agentTab]);
 
   const isDesignPage = mainView === 'design';
   const isDatahubPage = mainView === 'datahub' && agentMode === 'datahub';
@@ -50,7 +42,10 @@ export function useAppNavigation({
     const current = mainViewRef.current;
     if (current === 'projects' || current === 'schedule' || current === 'finance') return;
 
-    if (agentMode === 'finance') { setMainView('finance'); return; }
+    if (agentMode === 'finance') {
+      setMainView('finance');
+      return;
+    }
     if (agentMode === 'design') {
       if (current !== 'design') setMainView('design');
       return;
@@ -73,7 +68,7 @@ export function useAppNavigation({
       else if (tab === 'chat') void setMode('chat');
       else void setMode('build');
     },
-    [setMode],
+    [setMode]
   );
 
   const openDesign = useCallback(() => {
@@ -111,11 +106,14 @@ export function useAppNavigation({
       }
       void switchSession(name);
     },
-    [switchSession],
+    [switchSession]
   );
 
   const createSession = useCallback(() => {
-    if (mainView === 'finance') { void newSession('finance'); return; }
+    if (mainView === 'finance') {
+      void newSession('finance');
+      return;
+    }
     if (mainView === 'design') {
       void newSession('design');
       return;
@@ -149,7 +147,7 @@ export function useAppNavigation({
       const tab: AgentTab = isAgentTab(mainView) ? mainView : 'cowork';
       void sendMessage(text, tab, attachments);
     },
-    [sendMessage, mainView],
+    [sendMessage, mainView]
   );
 
   const collapseSessionSidebar = useCallback(() => setSessionSidebarOpen(false), []);

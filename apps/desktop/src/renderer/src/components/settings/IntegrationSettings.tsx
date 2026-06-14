@@ -7,14 +7,14 @@ export function IntegrationSettings({
   disabled,
   onDirty,
 }: {
-  section: 'plugins' | 'connectors' | 'mcp';
+  section: 'plugins' | 'connectors';
   disabled?: boolean;
   onDirty: (dirty: boolean) => void;
 }) {
   const { snapshot, busy, error, run } = useIntegrationSettings();
   const blocked = busy || disabled;
 
-  if (section === 'connectors' || section === 'mcp') {
+  if (section === 'connectors') {
     return <ConnectorsView disabled={disabled} onDirty={onDirty} />;
   }
 

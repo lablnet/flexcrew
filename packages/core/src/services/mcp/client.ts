@@ -4,6 +4,7 @@ import { resolveMcpValues } from './credentials.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import type { Tool } from '@modelcontextprotocol/sdk/types.js';
+import { ConnectorOAuth } from '../connectors/oauth.js';
 import {
   getMcpTransport,
   isHttpConfig,
@@ -21,14 +22,19 @@ export class McpConnection {
   readonly serverName: string;
   readonly config: MCPServerConfig;
   private client: Client | null = null;
-  private transport: StdioClientTransport | StreamableHTTPClientTransport | SSEClientTransport | null = null;
+  private transport:
+    StdioClientTransport | StreamableHTTPClientTransport | SSEClientTransport | null = null;
   private tools: Tool[] = [];
   private connected = false;
   private connecting?: Promise<void>;
   private connectionController?: AbortController;
   lastError?: string;
 
-  constructor(serverName: string, config: MCPServerConfig) {
+  constructor(
+    serverName: string,
+    config: MCPServerConfig,
+    private readonly projectRoot?: string
+  ) {
     this.serverName = serverName;
     this.config = config;
   }
@@ -46,14 +52,18 @@ export class McpConnection {
     if (this.connecting) return this.connecting;
     const request = this.connectOnce();
     this.connecting = request;
-    try { await request; }
-    finally { if (this.connecting === request) this.connecting = undefined; }
+    try {
+      await request;
+    } finally {
+      if (this.connecting === request) this.connecting = undefined;
+    }
   }
 
   private async connectOnce(): Promise<void> {
     let transport: ReturnType<McpConnection['createTransport']>;
-    try { transport = this.createTransport(); }
-    catch (error) {
+    try {
+      transport = this.createTransport();
+    } catch (error) {
       this.lastError = error instanceof Error ? error.message : String(error);
       throw new Error(`Failed to configure MCP server "${this.serverName}": ${this.lastError}`);
     }
@@ -62,7 +72,15 @@ export class McpConnection {
     const client = new Client(CLIENT_INFO);
     this.transport = transport;
     this.client = client;
-    const timer = setTimeout(() => controller.abort(new Error('MCP startup timed out after 10 seconds. Check the server command or connection and retry in Settings.')), CONNECT_TIMEOUT_MS);
+    const timer = setTimeout(
+      () =>
+        controller.abort(
+          new Error(
+            'MCP startup timed out after 10 seconds. Check the server command or connection and retry in Settings.'
+          )
+        ),
+      CONNECT_TIMEOUT_MS
+    );
     let onAbort!: () => void;
     const aborted = new Promise<never>((_resolve, reject) => {
       onAbort = () => reject(controller.signal.reason);
@@ -78,7 +96,8 @@ export class McpConnection {
         })(),
         aborted,
       ]);
-      if (controller.signal.aborted || this.client !== client) throw new Error('MCP connection was closed.');
+      if (controller.signal.aborted || this.client !== client)
+        throw new Error('MCP connection was closed.');
       this.tools = result.tools || [];
       this.connected = true;
       this.lastError = undefined;
@@ -123,9 +142,13 @@ export class McpConnection {
     try {
       await Promise.race([
         Promise.allSettled([client?.close(), transport?.close()]),
-        new Promise<void>(resolve => { timer = setTimeout(resolve, 4500); }),
+        new Promise<void>((resolve) => {
+          timer = setTimeout(resolve, 4500);
+        }),
       ]);
-    } finally { clearTimeout(timer); }
+    } finally {
+      clearTimeout(timer);
+    }
   }
 
   getInfo(): McpConnectionInfo {
@@ -137,12 +160,38 @@ export class McpConnection {
     };
   }
 
-  private createTransport(): StdioClientTransport | StreamableHTTPClientTransport | SSEClientTransport {
+  private createTransport():
+    StdioClientTransport | StreamableHTTPClientTransport | SSEClientTransport {
     if (isHttpConfig(this.config)) {
-      const headers = resolveMcpValues(this.config.headers);
-      if (this.config.transport === 'sse') return new SSEClientTransport(new URL(this.config.url), { requestInit: { headers } });
+      const headers = resolveMcpValues(this.config.headers, this.projectRoot);
+      const oauth =
+        this.config.oauth && this.projectRoot
+          ? new ConnectorOAuth(this.projectRoot, this.serverName, this.config)
+          : undefined;
+      if (this.config.oauth && !oauth) throw new Error('OAuth connections require a workspace.');
+      const authenticatedFetch: typeof fetch | undefined = oauth
+        ? async (input, init) => {
+            const target = new URL(
+              typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+            );
+            if (
+              target.origin !==
+              new URL((this.config as import('../../types/mcp.js').MCPHttpConfig).url).origin
+            )
+              throw new Error('Connector authentication cannot be sent to another origin.');
+            const requestHeaders = new Headers(init?.headers ?? headers);
+            requestHeaders.set('Authorization', `Bearer ${await oauth.accessToken()}`);
+            return fetch(input, { ...init, headers: requestHeaders, redirect: 'error' });
+          }
+        : undefined;
+      if (this.config.transport === 'sse')
+        return new SSEClientTransport(new URL(this.config.url), {
+          requestInit: { headers },
+          fetch: authenticatedFetch,
+        });
       return new StreamableHTTPClientTransport(new URL(this.config.url), {
         requestInit: { headers },
+        fetch: authenticatedFetch,
       });
     }
 
@@ -150,7 +199,7 @@ export class McpConnection {
       return new StdioClientTransport({
         command: this.config.command,
         args: this.config.args,
-        env: resolveMcpValues(this.config.env),
+        env: resolveMcpValues(this.config.env, this.projectRoot),
         cwd: this.config.cwd,
       });
     }

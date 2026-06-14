@@ -1,6 +1,21 @@
+import * as path from 'node:path';
+import { setConnectorSecretCodec } from '@flexcrew/core/services/connectors/tokenStore.js';
 import { SettingsStore } from '@flexcrew/core/services/settings/store.js';
-import { allProviderCatalog, isLocalAgent, providerNeedsKey, providerSettingsSchema, type ProviderId, type ProviderInput, type SettingsSnapshot, type ModelDiscovery, type AppSettings } from '@flexcrew/core/services/settings/types.js';
-import { preferencesSchema, type PreferencesInput } from '@flexcrew/core/services/settings/preferences.js';
+import {
+  allProviderCatalog,
+  isLocalAgent,
+  providerNeedsKey,
+  providerSettingsSchema,
+  type ProviderId,
+  type ProviderInput,
+  type SettingsSnapshot,
+  type ModelDiscovery,
+  type AppSettings,
+} from '@flexcrew/core/services/settings/types.js';
+import {
+  preferencesSchema,
+  type PreferencesInput,
+} from '@flexcrew/core/services/settings/preferences.js';
 import { desktopAgentConfig } from '@flexcrew/core/services/settings/agentConfig.js';
 import { CredentialStore } from './credentialStore.js';
 import { discoverModels, validateEndpoint } from './providerDiscovery.js';
@@ -15,96 +30,179 @@ export class DesktopSettingsService {
   private readonly sessionCredentials = new Map<ProviderId, string>();
   private readonly cache = new Map<string, ModelDiscovery>();
 
-  constructor(private readonly suppliedStore?: SettingsStore, credentials?: CredentialStore) {
+  constructor(
+    private readonly suppliedStore?: SettingsStore,
+    credentials?: CredentialStore
+  ) {
     this.credentialStore = credentials;
   }
 
   // FLEXCREW_HOME is an optional launch-time data location, never loaded from a .env file.
-  get store(): SettingsStore { return this.suppliedStore ?? (this.resolvedStore ??= new SettingsStore()); }
+  get store(): SettingsStore {
+    return this.suppliedStore ?? (this.resolvedStore ??= new SettingsStore());
+  }
   private get credentials(): CredentialStore {
-    return this.credentialStore ??= new CredentialStore(this.store.directory);
+    return (this.credentialStore ??= new CredentialStore(this.store.directory));
   }
 
-  private read(): AppSettings { return this.draft ?? this.store.read(); }
+  private read(): AppSettings {
+    return this.draft ?? this.store.read();
+  }
 
   /** Give synchronous runtime preparation access to proposed settings without publishing them. */
   private commit(next: AppSettings, prepare?: PrepareActivation): void {
     let activate: (() => void) | undefined;
     this.draft = next;
-    try { activate = prepare?.(); }
-    finally { this.draft = undefined; }
+    try {
+      activate = prepare?.();
+    } finally {
+      this.draft = undefined;
+    }
     this.store.save(next, next.revision);
     activate?.();
   }
 
   private removeCredential(id?: string): void {
     if (id) {
-      try { this.credentials.remove(id); } catch { /* A cleanup failure must not mask the operation result. */ }
+      try {
+        this.credentials.remove(id);
+      } catch {
+        /* A cleanup failure must not mask the operation result. */
+      }
     }
   }
 
   installMcpCredentials(): void {
-    setMcpCredentialResolver(id => this.credentials.get(id));
+    setMcpCredentialResolver((id, root) => this.getIntegrationSecret(id, root));
+    setConnectorSecretCodec({
+      encode: (value) => this.credentials.encrypt(value),
+      decode: (value) => this.credentials.decrypt(value),
+    });
   }
 
-  storeIntegrationSecret(value: string): string { return this.credentials.put(value, false); }
-  getIntegrationSecret(id: string): string | undefined { return this.credentials.get(id); }
+  storeIntegrationSecret(value: string, root?: string): string {
+    return this.credentials.put(
+      root ? 'flexcrew-workspace:' + JSON.stringify({ root: path.resolve(root), value }) : value,
+      false
+    );
+  }
+  getIntegrationSecret(id: string, root?: string): string | undefined {
+    const value = this.credentials.get(id);
+    if (!value?.startsWith('flexcrew-workspace:')) {
+      if (value && root)
+        this.credentials.replace(
+          id,
+          'flexcrew-workspace:' + JSON.stringify({ root: path.resolve(root), value })
+        );
+      return value;
+    }
+    const saved = JSON.parse(value.slice('flexcrew-workspace:'.length)) as {
+      root: string;
+      value: string;
+    };
+    if (!root || path.resolve(root) !== saved.root)
+      throw new Error('This connector credential belongs to another workspace.');
+    return saved.value;
+  }
+  removeIntegrationSecret(id: string): void {
+    this.credentials.remove(id);
+  }
 
   resolve(id: ProviderId): { apiKey?: string; baseURL: string; workspaceId?: string } {
-    const saved = this.read().providers.find(p => p.id === id);
+    const saved = this.read().providers.find((p) => p.id === id);
     return {
       apiKey: this.sessionCredentials.get(id) ?? this.credentials.get(saved?.credentialId),
-      baseURL: saved?.endpoint ?? allProviderCatalog.find(p => p.id === id)!.endpoint,
+      baseURL: saved?.endpoint ?? allProviderCatalog.find((p) => p.id === id)!.endpoint,
       workspaceId: saved?.workspaceId,
     };
   }
 
   snapshot(): SettingsSnapshot {
     const settings = this.store.read();
-    const providers = allProviderCatalog.flatMap<SettingsSnapshot['providers'][number]>(p => {
-      const saved = settings.providers.find(s => s.id === p.id);
+    const providers = allProviderCatalog.flatMap<SettingsSnapshot['providers'][number]>((p) => {
+      const saved = settings.providers.find((s) => s.id === p.id);
       const session = this.sessionCredentials.has(p.id);
-      if (saved) { const { credentialId: _credentialId, ...publicProvider } = saved; return [{ ...publicProvider,
-        hasKey: session || this.credentials.has(saved.credentialId), source: session ? 'session' as const : 'saved' as const }];
+      if (saved) {
+        const { credentialId: _credentialId, ...publicProvider } = saved;
+        return [
+          {
+            ...publicProvider,
+            hasKey: session || this.credentials.has(saved.credentialId),
+            source: session ? ('session' as const) : ('saved' as const),
+          },
+        ];
       }
       return [];
     });
     const defaultProvider = settings.defaultProvider;
-    const selected = providers.find(p => p.id === defaultProvider);
+    const selected = providers.find((p) => p.id === defaultProvider);
     const { proxyPasswordId, ...preferences } = settings.preferences;
-    return { revision: settings.revision, defaultProvider, providers, preferences,
+    return {
+      revision: settings.revision,
+      defaultProvider,
+      providers,
+      preferences,
       hasProxyPassword: this.credentials.has(proxyPasswordId),
-      needsSetup: !selected?.model || (selected.enabledModels !== undefined && !selected.enabledModels.includes(selected.model)) || (providerNeedsKey(selected.id) && !selected.hasKey),
-      secureStorage: this.credentials.available(), storagePath: this.store.directory };
+      needsSetup:
+        !selected?.model ||
+        (selected.enabledModels !== undefined &&
+          !selected.enabledModels.includes(selected.model)) ||
+        (providerNeedsKey(selected.id) && !selected.hasKey),
+      secureStorage: this.credentials.available(),
+      storagePath: this.store.directory,
+    };
   }
 
   save(input: ProviderInput, prepare?: PrepareActivation): SettingsSnapshot {
     const current = this.store.read();
-    if (current.revision !== input.revision) throw new Error('Settings changed. Reload before saving.');
-    const previous = current.providers.find(p => p.id === input.id);
-    const parsed = providerSettingsSchema.parse({ ...previous, id: input.id, model: input.model, endpoint: input.endpoint,
+    if (current.revision !== input.revision)
+      throw new Error('Settings changed. Reload before saving.');
+    const previous = current.providers.find((p) => p.id === input.id);
+    const parsed = providerSettingsSchema.parse({
+      ...previous,
+      id: input.id,
+      model: input.model,
+      endpoint: input.endpoint,
       enabledModels: input.enabledModels ?? previous?.enabledModels,
       modelNames: input.modelNames ?? previous?.modelNames,
-      modelContextWindows: input.modelContextWindows ?? (input.endpoint === previous?.endpoint ? previous?.modelContextWindows : undefined),
+      modelContextWindows:
+        input.modelContextWindows ??
+        (input.endpoint === previous?.endpoint ? previous?.modelContextWindows : undefined),
       workspaceId: input.workspaceId ?? previous?.workspaceId,
     });
     if (isLocalAgent(parsed.id)) {
-      if (parsed.endpoint !== `local://${parsed.id}` || input.apiKey || parsed.model !== 'default') {
+      if (
+        parsed.endpoint !== `local://${parsed.id}` ||
+        input.apiKey ||
+        parsed.model !== 'default'
+      ) {
         throw new Error('Connect a detected local agent from Settings.');
       }
     } else {
       parsed.endpoint = validateEndpoint(parsed.id, parsed.endpoint);
     }
-    if (parsed.enabledModels?.length && !parsed.enabledModels.includes(parsed.model)) throw new Error('Choose an enabled model as the default.');
+    if (parsed.enabledModels?.length && !parsed.enabledModels.includes(parsed.model))
+      throw new Error('Choose an enabled model as the default.');
     const secret = input.apiKey?.trim();
-    if (secret && (secret.length > 16384 || /[\r\n]/.test(secret))) throw new Error('Invalid API key.');
+    if (secret && (secret.length > 16384 || /[\r\n]/.test(secret)))
+      throw new Error('Invalid API key.');
     let credentialId = input.removeKey ? undefined : previous?.credentialId;
     const sessionOnly = input.sessionOnly ?? this.sessionCredentials.has(parsed.id);
-    const key = input.removeKey ? undefined : secret ??
-      (input.sessionOnly === false ? this.sessionCredentials.get(parsed.id) : undefined) ??
-      (sessionOnly && previous?.credentialId ? this.credentials.get(previous.credentialId) : undefined);
-    if (!input.removeKey && providerNeedsKey(parsed.id) &&
-        !key && !credentialId && !this.sessionCredentials.has(parsed.id)) throw new Error('Enter an API key before saving this provider.');
+    const key = input.removeKey
+      ? undefined
+      : (secret ??
+        (input.sessionOnly === false ? this.sessionCredentials.get(parsed.id) : undefined) ??
+        (sessionOnly && previous?.credentialId
+          ? this.credentials.get(previous.credentialId)
+          : undefined));
+    if (
+      !input.removeKey &&
+      providerNeedsKey(parsed.id) &&
+      !key &&
+      !credentialId &&
+      !this.sessionCredentials.has(parsed.id)
+    )
+      throw new Error('Enter an API key before saving this provider.');
     let newId: string | undefined;
     if (key && sessionOnly) credentialId = undefined;
     if (key && !sessionOnly) newId = credentialId = this.credentials.put(key, false);
@@ -112,12 +210,21 @@ export class DesktopSettingsService {
     if (input.removeKey || (key && !sessionOnly)) this.sessionCredentials.delete(parsed.id);
     else if (key && sessionOnly) this.sessionCredentials.set(parsed.id, key);
     try {
-      this.commit({ ...current,
-        defaultProvider: input.makeDefault || !current.defaultProvider ? parsed.id : current.defaultProvider,
-        providers: [...current.providers.filter(p => p.id !== parsed.id), { ...parsed, credentialId }],
-      }, prepare);
+      this.commit(
+        {
+          ...current,
+          defaultProvider:
+            input.makeDefault || !current.defaultProvider ? parsed.id : current.defaultProvider,
+          providers: [
+            ...current.providers.filter((p) => p.id !== parsed.id),
+            { ...parsed, credentialId },
+          ],
+        },
+        prepare
+      );
     } catch (error) {
-      if (previousSessionKey !== undefined) this.sessionCredentials.set(parsed.id, previousSessionKey);
+      if (previousSessionKey !== undefined)
+        this.sessionCredentials.set(parsed.id, previousSessionKey);
       else this.sessionCredentials.delete(parsed.id);
       this.removeCredential(newId);
       throw error;
@@ -127,16 +234,31 @@ export class DesktopSettingsService {
     return this.snapshot();
   }
 
-  async models(id: ProviderId, endpoint?: string, apiKey?: string, refresh = false): Promise<ModelDiscovery> {
-    if (!allProviderCatalog.some(p => p.id === id)) throw new Error('Unsupported provider.');
-    if (isLocalAgent(id)) return { models: [{ id: 'default', name: 'CLI default' }], fetchedAt: new Date().toISOString(), cached: false };
-    const resolved = apiKey?.trim() ? {
-      baseURL: this.store.read().providers.find(p => p.id === id)?.endpoint ?? allProviderCatalog.find(p => p.id === id)!.endpoint,
-      apiKey: undefined,
-    } : this.resolve(id);
+  async models(
+    id: ProviderId,
+    endpoint?: string,
+    apiKey?: string,
+    refresh = false
+  ): Promise<ModelDiscovery> {
+    if (!allProviderCatalog.some((p) => p.id === id)) throw new Error('Unsupported provider.');
+    if (isLocalAgent(id))
+      return {
+        models: [{ id: 'default', name: 'CLI default' }],
+        fetchedAt: new Date().toISOString(),
+        cached: false,
+      };
+    const resolved = apiKey?.trim()
+      ? {
+          baseURL:
+            this.store.read().providers.find((p) => p.id === id)?.endpoint ??
+            allProviderCatalog.find((p) => p.id === id)!.endpoint,
+          apiKey: undefined,
+        }
+      : this.resolve(id);
     const target = validateEndpoint(id, endpoint ?? resolved.baseURL);
     const cacheKey = `${id}:${target}`;
-    if (!refresh && !apiKey && this.cache.has(cacheKey)) return { ...this.cache.get(cacheKey)!, cached: true };
+    if (!refresh && !apiKey && this.cache.has(cacheKey))
+      return { ...this.cache.get(cacheKey)!, cached: true };
     const result = await discoverModels(id, target, apiKey?.trim() || resolved.apiKey);
     if (!apiKey) this.cache.set(cacheKey, result);
     return result;
@@ -144,29 +266,60 @@ export class DesktopSettingsService {
 
   defaultModel(): string | undefined {
     const settings = this.store.read();
-    const provider = settings.providers.find(p => p.id === settings.defaultProvider);
-    return provider ? `${provider.id === 'compatible' ? 'compatible' : provider.id}:${provider.model}` : undefined;
+    const provider = settings.providers.find((p) => p.id === settings.defaultProvider);
+    return provider
+      ? `${provider.id === 'compatible' ? 'compatible' : provider.id}:${provider.model}`
+      : undefined;
   }
 
-  agentConfig(projectRoot: string) { return desktopAgentConfig(this.read(), projectRoot); }
+  agentConfig(projectRoot: string) {
+    return desktopAgentConfig(this.read(), projectRoot);
+  }
 
   savePreferences(input: PreferencesInput, prepare?: PrepareActivation): SettingsSnapshot {
     const settings = this.store.read();
-    if (settings.revision !== input.revision) throw new Error('Settings changed. Reload before saving.');
-    const preferences = preferencesSchema.parse({ ...input, proxyPasswordId: settings.preferences.proxyPasswordId });
+    if (settings.revision !== input.revision)
+      throw new Error('Settings changed. Reload before saving.');
+    const preferences = preferencesSchema.parse({
+      ...input,
+      proxyPasswordId: settings.preferences.proxyPasswordId,
+    });
     if (preferences.proxyUrl) {
       const url = new URL(preferences.proxyUrl);
-      if (!['http:', 'https:', 'socks5:'].includes(url.protocol) || url.username || url.password || url.search || url.hash || url.pathname !== '/') throw new Error('Enter a proxy host and port without embedded credentials or a path.');
-      if (url.protocol === 'socks5:' && (preferences.proxyUsername || input.proxyPassword)) throw new Error('SOCKS5 authentication is not supported.');
-    } else if (preferences.proxyUsername || input.proxyPassword || preferences.proxyBypass) throw new Error('Enter a proxy URL before setting authentication or bypass rules.');
-    if (input.proxyPassword && !preferences.proxyUsername) throw new Error('Proxy passwords require a username.');
-    if (preferences.proxyUrl && preferences.proxyPasswordId && !input.removeProxyPassword && !preferences.proxyUsername) throw new Error('Remove the saved proxy password or supply a username.');
-    if (preferences.vmReleaseUrl && new URL(preferences.vmReleaseUrl).protocol !== 'https:') throw new Error('VM image release URL must use HTTPS.');
+      if (
+        !['http:', 'https:', 'socks5:'].includes(url.protocol) ||
+        url.username ||
+        url.password ||
+        url.search ||
+        url.hash ||
+        url.pathname !== '/'
+      )
+        throw new Error('Enter a proxy host and port without embedded credentials or a path.');
+      if (url.protocol === 'socks5:' && (preferences.proxyUsername || input.proxyPassword))
+        throw new Error('SOCKS5 authentication is not supported.');
+    } else if (preferences.proxyUsername || input.proxyPassword || preferences.proxyBypass)
+      throw new Error('Enter a proxy URL before setting authentication or bypass rules.');
+    if (input.proxyPassword && !preferences.proxyUsername)
+      throw new Error('Proxy passwords require a username.');
+    if (
+      preferences.proxyUrl &&
+      preferences.proxyPasswordId &&
+      !input.removeProxyPassword &&
+      !preferences.proxyUsername
+    )
+      throw new Error('Remove the saved proxy password or supply a username.');
+    if (preferences.vmReleaseUrl && new URL(preferences.vmReleaseUrl).protocol !== 'https:')
+      throw new Error('VM image release URL must use HTTPS.');
     let newId: string | undefined;
     if (input.removeProxyPassword || !preferences.proxyUrl) preferences.proxyPasswordId = undefined;
-    else if (input.proxyPassword) newId = preferences.proxyPasswordId = this.credentials.put(input.proxyPassword, false);
-    try { this.commit({ ...settings, preferences }, prepare); }
-    catch (error) { this.removeCredential(newId); throw error; }
+    else if (input.proxyPassword)
+      newId = preferences.proxyPasswordId = this.credentials.put(input.proxyPassword, false);
+    try {
+      this.commit({ ...settings, preferences }, prepare);
+    } catch (error) {
+      this.removeCredential(newId);
+      throw error;
+    }
     if (settings.preferences.proxyPasswordId !== preferences.proxyPasswordId) {
       this.removeCredential(settings.preferences.proxyPasswordId);
     }
@@ -175,14 +328,22 @@ export class DesktopSettingsService {
 
   proxySettings() {
     const p = this.read().preferences;
-    return { url: p.proxyUrl, username: p.proxyUsername, password: this.credentials.get(p.proxyPasswordId), bypass: p.proxyBypass };
+    return {
+      url: p.proxyUrl,
+      username: p.proxyUsername,
+      password: this.credentials.get(p.proxyPasswordId),
+      bypass: p.proxyBypass,
+    };
   }
 
   runtimeValue(key: string): string | undefined {
     const p = this.read().preferences;
     const values: Record<string, string> = {
-      DATAHUB_RUN_TIMEOUT_MS: String(p.datahubRunTimeoutMs), DATAHUB_HANDOFF_TIMEOUT_MS: String(p.datahubHandoffTimeoutMs),
-      VM_KVM_RUNNER: p.vmKvmRunner, VM_VZ_RUNNER: p.vmVzRunner, VM_RELEASE_URL: p.vmReleaseUrl,
+      DATAHUB_RUN_TIMEOUT_MS: String(p.datahubRunTimeoutMs),
+      DATAHUB_HANDOFF_TIMEOUT_MS: String(p.datahubHandoffTimeoutMs),
+      VM_KVM_RUNNER: p.vmKvmRunner,
+      VM_VZ_RUNNER: p.vmVzRunner,
+      VM_RELEASE_URL: p.vmReleaseUrl,
     };
     return values[key] || undefined;
   }

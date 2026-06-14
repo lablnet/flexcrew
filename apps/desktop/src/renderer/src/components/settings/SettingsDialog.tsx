@@ -1,7 +1,7 @@
 import { LocalAgentsPanel } from './LocalAgentsPanel.js';
 import { useRef, useState } from 'react';
 import { Dialog, DialogContent, DialogTitle, DialogDescription, Button } from '@lablnet/ui';
-import { Cpu, Plug, Blocks, Cable, Settings2, Sparkles, ShieldCheck, Globe, SlidersHorizontal } from 'lucide-react';
+import { Cpu, Plug, Blocks, Settings2, Sparkles, ShieldCheck, Globe, SlidersHorizontal } from 'lucide-react';
 import type { SettingsSnapshot } from '@flexcrew/core/services/settings/types.js';
 import { ProviderSettings, settingsInputClass, type ProviderSettingsHandle } from './ProviderSettings.js';
 import { IntegrationSettings } from './IntegrationSettings.js';
@@ -17,7 +17,6 @@ const sections = [
   { id: 'plugins', name: 'Plugins', icon: Blocks },
   { id: 'skills', name: 'Skills', icon: Sparkles },
   { id: 'connectors', name: 'Connectors', icon: Plug },
-  { id: 'mcp', name: 'MCP servers', icon: Cable },
   { id: 'advanced', name: 'Advanced', icon: SlidersHorizontal },
 ] as const;
 
@@ -61,7 +60,7 @@ export function SettingsDialog({ open, onboarding, snapshot, error, processing, 
                 if (onboarding) onClose();
               }} />
               <ProviderSettings ref={providers} snapshot={snapshot} onboarding={onboarding} disabled={processing || saving} onDirty={setDirty} onSaved={onSaved} />
-            </> : section === 'plugins' || section === 'connectors' || section === 'mcp' ? <IntegrationSettings key={section} section={section} disabled={processing} onDirty={setDirty} />
+            </> : section === 'plugins' || section === 'connectors' ? <IntegrationSettings key={section} section={section} disabled={processing} onDirty={setDirty} />
             : section === 'skills' ? <SkillsSettings disabled={processing} onCheckingChange={setSkillChecksBusy} />
             : <PreferenceSettings key={section} section={section} snapshot={snapshot} disabled={processing} onSaved={onSaved} onDirty={setDirty} />)}
         </main>

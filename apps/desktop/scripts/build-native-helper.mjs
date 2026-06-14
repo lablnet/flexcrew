@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { mkdirSync } from 'node:fs';
+import { copyFileSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -44,12 +44,14 @@ if (platform === 'darwin') {
 } else if (platform === 'linux') {
   const outDir = resolve(repoRoot, 'native/desktop-control/bin/linux');
   const manifestPath = resolve(repoRoot, 'native/desktop-control/linux/Cargo.toml');
+  const builtBin = resolve(repoRoot, 'native/desktop-control/linux/target/release/flexcrew-desktop-helper');
   mkdirSync(outDir, { recursive: true });
   execFileSync(
     'cargo',
     ['build', '--release', '--manifest-path', manifestPath],
     { stdio: 'inherit' },
   );
+  copyFileSync(builtBin, resolve(outDir, 'flexcrew-desktop-helper'));
 } else {
   console.error(`Unsupported platform for native desktop-control helper: ${platform}`);
   process.exit(1);

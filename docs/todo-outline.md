@@ -179,7 +179,7 @@
 
 - [ ] Real `.pptx` / `.docx` deliverables (today Markdown/CSV stubs)
 - [x] Zero-setup bundled hypervisor VM (hypermachine)
-- [ ] LLM-powered `/compact` summarization
+- [x] LLM-powered `/compact` summarization
 - [ ] Desktop model picker (today hardcoded label)
 - [x] Wire Cowork & Code Ask/Act UI to `permissionMode`
 - [ ] Update docs for four desktop tabs (Chat, Cowork, Code, Design)

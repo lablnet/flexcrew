@@ -56,7 +56,7 @@ export async function invokeAgent(
   }
 
   // Auto-compact when context usage crosses the configured threshold
-  const autoCompactResult = maybeAutoCompact(agent);
+  const autoCompactResult = await maybeAutoCompact(agent);
   if (autoCompactResult) {
     agent.lastAutoCompact = autoCompactResult;
   }

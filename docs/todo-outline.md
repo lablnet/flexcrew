@@ -111,24 +111,6 @@
 - [x] Template runner service — execute saved automation templates on demand (user or LLM triggered)
 - [x] Stepwright integration — declarative Playwright scrape/extract flows as reusable templates (`library/stepwright`)
 
-### Hosted platform
-
-- [ ] Hosted web platform — multi-tenant auth, Postgres storage, connector + runner infrastructure
-
----
-
-## Hosted web surfaces (planned)
-
-- [ ] Web Code — GitHub/GitLab repo connect, edit via API + ephemeral workspace
-- [ ] Web Chat — read-only agent over connected repos & docs
-- [ ] Web Cowork — document connectors instead of local folders
-- [ ] Web Design — browser canvas, state in hosted DB
-- [ ] Web Datahub — datasets, templates, runner UI in browser
-- [ ] Web Finance — financial tools & datasets in browser
-- [ ] Web Diagram — Mermaid editor + LLM assist in browser
-- [ ] Web Integration — connector management & SaaS actions in browser
-- [ ] Web Server — remote host management UI on hosted platform
-
 ---
 
 ## Agents (planned)
@@ -144,13 +126,6 @@
 - [x] Deterministic field quality rules & versioned policies
 - [x] Post-extraction field cleaning & normalization transformers (`parse_number`, `strip_whitespace`, `regex_extract`)
 - [x] Visual run comparisons with worker caching & "Export Changes Only" (Excel, CSV, JSON)
-- [ ] Webhook Dispatch for Scheduled Changes — optionally provide an HTTP POST Webhook URL in Schedule settings. When a run finishes with changes or quality failures, dispatches a compact JSON payload with run metrics and added/removed/updated item summaries to Slack, Discord, Zapier, or n8n.
-
-### Finance
-
-- [ ] Finance agent — financial-sector workflows (markets, portfolios, statements, reporting)
-- [ ] Finance tools — prices, fundamentals, FX, risk metrics (TBD per connector/API)
-- [ ] Read-heavy + connector APIs; delegate coding to Code agent
 
 ### Diagram
 
@@ -167,15 +142,6 @@
 - [x] Cowork connector specialists — email, calendar, meetings, CRM via `spawn_subagent`, inheriting parent access limits without recursive delegation
 - [x] Regression tests and [Cowork connector documentation](integration.md)
 - [x] Cowork consolidation verification — monorepo build, desktop type checks, focused connector/approval tests, and legacy-history checks
-- [ ] Full-suite follow-up — four storage migration/schedule assertions failed in the broader regression run
-
-### Server
-
-- [ ] Server agent — install & configure software on remote/VPS hosts only
-- [ ] Debug errors via logs, process status, service restarts
-- [ ] Scheduled log monitoring (tail, pattern alerts, reports)
-- [ ] Remote shell tier only (SSH); no local filesystem
-- [ ] Delegate from Code/Cowork/Datahub (`delegate_to_server`)
 
 ---
 

@@ -13,6 +13,7 @@ import { trustApplicationContents } from './ipcSecurity.js';
 import { setDataHubBrowserBridge } from '@flexcrew/core/services/datahub/browserBridge.js';
 import { registerIpcHandlers } from './ipc.js';
 import { registerDiagramRenderBridge } from './diagramHandlers.js';
+import { desktopControlService } from './desktopControl/desktopControlService.js';
 import { loadPersistedBackgroundTasks } from '@flexcrew/core/tools/task/taskManager.js';
 
 configureBrowserNetwork(app);
@@ -145,4 +146,5 @@ app.on('window-all-closed', () => {
 });
 app.on('before-quit', () => {
   scheduleRuntime?.stop();
+  desktopControlService.dispose();
 });

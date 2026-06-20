@@ -103,7 +103,8 @@ apps/
 
 ## Build and Execution
 - Install dependencies: `pnpm install` (from repo root)
-- Build all packages: `pnpm build`
+- Build all packages: `pnpm build` (builds JS/TS bundles only; does **not** auto-compile native helpers)
+- Build Desktop Computer Use helper for current OS (required before `electron-builder` release packaging or after editing `native/desktop-control/`): `pnpm --filter @flexcrew/desktop build:native-helper` (dispatches to `:mac` / `:win` / `:linux` into `native/desktop-control/bin/`, which `electron-builder` copies via `extraResources`)
 - Run tests: `pnpm test`
 - CLI TUI: `pnpm start` or `pnpm --filter flexcrew start`
 - Desktop dev: `pnpm dev:desktop`

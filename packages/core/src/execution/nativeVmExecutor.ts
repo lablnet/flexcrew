@@ -1,127 +1,75 @@
-/**
- * Native VM backends (Lima, WSL2, Docker fallback) for isolated shell execution.
- */
-import { execFileSync, execSync } from 'child_process';
-import * as os from 'os';
-import { CommandResult, CommandRunOptions, NativeVmBackend } from '../types/execution.js';
-
-export type { NativeVmBackend } from '../types/execution.js';
+/** Explicit provider selection; unavailable providers never execute on the host. */
+import type { CommandResult, CommandRunOptions, NativeVmBackend } from '../types/execution.js';
 import { isDockerAvailable, runInDocker } from './dockerExecutor.js';
-import { shellQuote } from '../utils/shellQuote.js';
+import { isLimaAvailable, runInLima } from './limaExecutor.js';
 import { getHypermachine } from './hypermachine/HypermachineManager.js';
+import { getVmConfiguration } from './vmConfiguration.js';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { limaTransport } from './limaExecutor.js';
+export type { NativeVmBackend } from '../types/execution.js';
 
-/**
- * Detect the best available native VM backend on this machine.
- *
- * Checks for OS-native hypervisors (Virtualization.framework, HCS, KVM) first,
- * then falls back to Lima, WSL2, or Docker.
- *
- * @since 0.1.0
- * @author Muhammad Umer Farooq<umer@lablnet.com>
- * @returns Backend identifier (hypermachine, lima, wsl2, docker, or none)
- */
+export function nativeVmStatus(probes = { docker: isDockerAvailable, lima: isLimaAvailable }): { ready: boolean; backend: NativeVmBackend; message: string } {
+  try {
+    const { provider, instance } = getVmConfiguration();
+    if (provider === 'native' || provider === 'auto') {
+      const readiness = getHypermachine().getReadiness();
+      if (readiness.ready) {
+        const health = getHypermachine().getStatus();
+        return { ready: health.state === 'running', backend: 'hypermachine', message: health.state === 'running'
+          ? `Native guest is running with verified mounts and networking ${health.networkEnabled ? 'enabled for an approved operation' : 'disabled'}.`
+          : health.error ?? 'Native runtime installed. Start and verify it in Settings → Virtual machines, or run a VM task to boot it.' };
+      }
+      if (provider === 'native') return { ...readiness, backend: 'hypermachine' };
+    }
+    if (provider === 'docker' || provider === 'auto') {
+      if (probes.docker()) return { ready: true, backend: 'docker', message: 'Docker daemon is responding. Commands use network-isolated containers. Skill scripts require a verified native VM.' };
+      if (provider === 'docker') return { ready: false, backend: 'docker', message: 'Docker is unavailable. Start Docker and check access to its daemon.' };
+    }
+    if (provider === 'lima' || provider === 'auto') {
+      const ready = probes.lima();
+      return { ready, backend: 'lima', message: ready
+        ? `Lima ${instance}: Docker is responding inside the VM. Commands use isolated containers; skill scripts require a verified native VM.`
+        : `Start Lima instance ${instance} with Docker installed. Check limactl and guest Docker access.` };
+    }
+    return { ready: false, backend: 'none', message: 'No execution provider is available.' };
+  } catch (error) {
+    return { ready: false, backend: 'none', message: `Invalid VM configuration: ${error instanceof Error ? error.message : String(error)}` };
+  }
+}
+
+/** UI polling must not block Electron's main thread while a daemon is stopped. */
+export async function refreshNativeVmStatus() {
+  try {
+    const { provider } = getVmConfiguration();
+    if (provider === 'native' || (provider === 'auto' && getHypermachine().isAvailable())) {
+      const status = nativeVmStatus();
+      if (status.ready && !await getHypermachine().verifyHealth()) return { ...status, ready: false, message: 'The native guest is not responding. Stop and restart it in Settings → Virtual machines.' };
+      return status;
+    }
+    const probe = async (executable: string, prefix: string[]) => {
+      try {
+        await promisify(execFile)(executable, [...prefix, 'info', '--format', '{{.ServerVersion}}'], { timeout: 1500 });
+        return true;
+      } catch { return false; }
+    };
+    const docker = provider !== 'lima' && await probe('docker', []);
+    const transport = limaTransport();
+    const lima = (provider === 'lima' || (provider === 'auto' && !docker)) && await probe(transport.executable, transport.prefix);
+    return nativeVmStatus({ docker: () => docker, lima: () => lima });
+  } catch { return nativeVmStatus(); }
+}
+
 export function detectNativeVmBackend(): NativeVmBackend {
-  const hypermachine = getHypermachine();
-  if (hypermachine.isAvailable()) {
-    return 'hypermachine';
-  }
-
-  if (process.platform === 'darwin') {
-    try {
-      execSync('which lima', { stdio: 'ignore', timeout: 1500 });
-      return 'lima';
-    } catch {
-      // fall through
-    }
-  }
-  if (process.platform === 'win32') {
-    try {
-      const out = execSync('wsl -l -q', { encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 1500 });
-      if (out.trim()) return 'wsl2';
-    } catch {
-      // fall through
-    }
-  }
-  if (isDockerAvailable()) return 'docker';
-  return 'none';
+  const status = nativeVmStatus();
+  return status.ready ? status.backend : 'none';
 }
 
-/**
- * Run a command via the detected native VM backend.
- *
- * @param command Shell command to execute
- * @param opts Working directory, timeout, and tier label
- * 
- * @since 0.1.0
- * @author Muhammad Umer Farooq<umer@lablnet.com>
- * @returns Command result; tier reflects the backend used or vm-unavailable
- */
+/** Synchronous transports are container backed; native commands require the asynchronous bridge. */
 export function runInNativeVm(command: string, opts: CommandRunOptions): CommandResult {
-  const backend = detectNativeVmBackend();
-
-  if (backend === 'hypermachine') {
-    // The native manager is asynchronous; synchronous execution must not masquerade as a VM.
-    return { exitCode: 1, stdout: '', stderr: 'Native hypervisor execution requires the asynchronous VM bridge.', tier: 'vm-unavailable' };
-  }
-
-  if (backend === 'lima') {
-    try {
-      const output = execFileSync('lima', ['sh', '-c', `cd ${shellQuote(opts.cwd)} && ${command}`], {
-        timeout: opts.timeout * 1000,
-        encoding: 'utf-8',
-      });
-      return { exitCode: 0, stdout: output, stderr: '', tier: 'vm-lima' };
-    } catch (e: any) {
-      return {
-        exitCode: e.status ?? 1,
-        stdout: e.stdout ?? '',
-        stderr: e.stderr ?? String(e.message ?? e),
-        tier: 'vm-lima',
-      };
-    }
-  }
-
-  if (backend === 'wsl2') {
-    try {
-      const output = execFileSync('wsl', ['--cd', opts.cwd, '--', 'sh', '-c', command], {
-        timeout: opts.timeout * 1000,
-        encoding: 'utf-8',
-      });
-      return { exitCode: 0, stdout: output, stderr: '', tier: 'vm-wsl2' };
-    } catch (e: any) {
-      return {
-        exitCode: e.status ?? 1,
-        stdout: e.stdout ?? '',
-        stderr: e.stderr ?? String(e.message ?? e),
-        tier: 'vm-wsl2',
-      };
-    }
-  }
-
-  if (backend === 'docker') {
-    const result = runInDocker(command, opts);
-    return { ...result, tier: 'vm-docker' };
-  }
-
-  return {
-    exitCode: 1,
-    stdout: '',
-    stderr: `[VM UNAVAILABLE] No Lima, WSL2, or Docker on ${os.platform()}.`,
-    tier: 'vm-unavailable',
-  };
-}
-
-/**
- * Report whether a native VM backend is ready for Cowork shell execution.
- *
- * @since 0.1.0
- * @author Muhammad Umer Farooq<umer@lablnet.com>
- * @returns Readiness flag, backend id, and user-facing message
- */
-export function nativeVmStatus(): { ready: boolean; backend: NativeVmBackend; message: string } {
-  const backend = detectNativeVmBackend();
-  if (backend === 'none') {
-    return { ready: false, backend, message: 'Install Lima (macOS), WSL2 (Windows), or Docker' };
-  }
-  return { ready: true, backend, message: `VM ready (${backend})` };
+  const status = nativeVmStatus();
+  if (status.ready && status.backend === 'docker') return { ...runInDocker(command, opts), tier: 'vm-docker' };
+  if (status.ready && status.backend === 'lima') return runInLima(command, opts);
+  return { exitCode: 1, stdout: '', stderr: status.backend === 'hypermachine' && status.ready
+    ? 'Native execution requires the asynchronous VM bridge.' : status.message, tier: 'vm-unavailable' };
 }

@@ -14,14 +14,18 @@ export type SkillWorkspaceScope = <T>(workspaceRoot: string, skillRoot: string, 
 export interface VmBridge {
   /** Explicit transport capability; skill execution rejects legacy/unverified or container bridges. */
   isolation?: 'native-vm' | 'container';
+  /** Offline-only hardware or a trusted adapter that selects isolation for each command. */
+  networkIsolation?: 'disabled' | 'per-command';
+  cancelCommands?(): void;
   isAvailable(): Promise<boolean>;
   runCommand(
     command: string,
     cwd: string,
-    timeoutSec: number
+    timeoutSec: number,
+    options?: { network?: boolean }
   ): Promise<{ exitCode: number; stdout: string; stderr: string }>;
   /** General commands must use an adapter that hides protected host skill directories. */
-  runProtectedCommand?(command: string, cwd: string, timeoutSec: number): Promise<{ exitCode: number; stdout: string; stderr: string }>;
+  runProtectedCommand?(command: string, cwd: string, timeoutSec: number, options?: { network?: boolean }): Promise<{ exitCode: number; stdout: string; stderr: string }>;
   getStatus(): Promise<{ ready: boolean; message: string }>;
   /** Skill execution additionally requires verified directory sharing, beyond basic guest commands. */
   getSkillStatus?(): Promise<{ ready: boolean; message: string }>;

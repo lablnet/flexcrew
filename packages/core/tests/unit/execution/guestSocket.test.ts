@@ -49,4 +49,29 @@ describe('guest command protocol', () => {
     socket.emit('end');
     expect(await result).toMatchObject({ exitCode: 1, stderr: expect.stringContaining('without an exit status') });
   });
+
+  it('does not accept a boot banner or mismatched mount evidence as guest readiness', async () => {
+    const mounts = [{ tag: 'workspace', guestPath: '/workspace', readOnly: false }];
+    const result = sendGuestCommand('/vm.sock', { op: 'bootstrap', cmd: '', mounts });
+    socket.emit('data', JSON.stringify({ exitCode: 0, ready: true, protocolVersion: 1, mounts: [] }) + '\n');
+    expect(await result).toMatchObject({ exitCode: 1, stderr: expect.stringContaining('verification failed') });
+  });
+
+  it('rejects readiness with missing or mismatched network evidence', async () => {
+    for (const network of [undefined, false]) {
+      const result = sendGuestCommand('/vm.sock', { op: 'bootstrap', cmd: '', mounts: [], network: true });
+      socket.emit('data', JSON.stringify({ exitCode: 0, ready: true, protocolVersion: 1, mounts: [], network }) + '\n');
+      expect(await result).toMatchObject({ exitCode: 1 });
+    }
+  });
+
+  it('aborts the transport on user cancellation and removes its signal listener', async () => {
+    const controller = new AbortController();
+    const remove = vi.spyOn(controller.signal, 'removeEventListener');
+    const result = sendGuestCommand('/vm.sock', { cmd: 'sleep 60', signal: controller.signal });
+    controller.abort();
+    expect(await result).toMatchObject({ exitCode: 130, stderr: expect.stringContaining('cancelled') });
+    expect(socket.destroy).toHaveBeenCalledOnce();
+    expect(remove).toHaveBeenCalledWith('abort', expect.any(Function));
+  });
 });

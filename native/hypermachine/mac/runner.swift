@@ -1,190 +1,151 @@
 import Foundation
 import Virtualization
+import Darwin
 
-/**
- * Hypermachine macOS Native Virtual Machine Runner
- * Uses Apple Virtualization.framework directly with zero third-party dependencies.
- *
- * Boots Linux kernel + rootfs with:
- * - VirtIO-FS shared directory (workspace)
- * - VirtIO-vsock for host-guest IPC
- */
-
-class VmRunner: NSObject, VZVirtualMachineDelegate {
-    var vm: VZVirtualMachine?
-    var vsockServer: VZVirtioSocketDevice?
-
-    func createConfiguration(
-        cpus: Int,
-        memoryMb: UInt64,
-        kernelURL: URL?,
-        initrdURL: URL?,
-        diskURL: URL?,
-        shares: [(tag: String, path: String, readOnly: Bool)]
-    ) -> VZVirtualMachineConfiguration {
-        let config = VZVirtualMachineConfiguration()
-        config.cpuCount = cpus
-        config.memorySize = memoryMb * 1024 * 1024
-
-        // 1. Boot loader
-        if let kernelURL = kernelURL {
-            let bootloader = VZLinuxBootLoader(kernelURL: kernelURL)
-            if let initrdURL = initrdURL {
-                bootloader.initialRamdiskURL = initrdURL
-            }
-            bootloader.commandLine = "console=hvc0 root=/dev/vda rw quiet"
-            config.bootLoader = bootloader
+/** macOS ARM64 launcher. Guest readiness is verified by the host protocol, never a boot banner. */
+@main
+struct RunnerMain {
+    static var runner: NativeRunner?
+    static func main() {
+        if CommandLine.arguments.contains("--help") {
+            print("FlexCrew native VM: vz-runner --config <private-json-file> | --capabilities")
+            return
         }
-
-        // 2. Storage / Rootfs
-        if let diskURL = diskURL, FileManager.default.fileExists(atPath: diskURL.path) {
-            do {
-                let diskAttachment = try VZDiskImageStorageDeviceAttachment(url: diskURL, readOnly: false)
-                let blockDevice = VZVirtioBlockDeviceConfiguration(attachment: diskAttachment)
-                config.storageDevices = [blockDevice]
-            } catch {
-                fputs("Error attaching disk: \(error.localizedDescription)\n", stderr)
-            }
+        if CommandLine.arguments.contains("--capabilities") {
+            print("{\"protocolVersion\":1,\"launchProtocol\":\"json-v1\",\"commandTransport\":true,\"sharedDirectories\":true,\"network\":false,\"networkModes\":[\"off\",\"nat\"],\"architecture\":\"arm64\"}")
+            return
         }
-
-        // 3. Shared Directory (VirtIO-FS)
-        var fsDevices: [VZDirectorySharingDeviceConfiguration] = []
-        for share in shares {
-            if FileManager.default.fileExists(atPath: share.path) {
-                let sharedDir = VZSharedDirectory(url: URL(fileURLWithPath: share.path), readOnly: share.readOnly)
-                let singleShare = VZSingleDirectoryShare(directory: sharedDir)
-                let fsConfig = VZVirtioFileSystemDeviceConfiguration(tag: share.tag)
-                fsConfig.share = singleShare
-                fsDevices.append(fsConfig)
-            }
-        }
-        config.directorySharingDevices = fsDevices
-
-        // 4. Socket Device (vsock for IPC)
-        let vsockConfig = VZVirtioSocketDeviceConfiguration()
-        config.socketDevices = [vsockConfig]
-
-        // 5. Entropy & Serial Console
-        config.entropyDevices = [VZVirtioEntropyDeviceConfiguration()]
-        let console = VZVirtioConsoleDeviceSerialPortConfiguration()
-        let inPipe = Pipe()
-        let outPipe = Pipe()
-        let stdioAttachment = VZFileHandleSerialPortAttachment(
-            fileHandleForReading: inPipe.fileHandleForReading,
-            fileHandleForWriting: outPipe.fileHandleForWriting
-        )
-        console.attachment = stdioAttachment
-        config.serialPorts = [console]
-
-        return config
-    }
-
-    func start(config: VZVirtualMachineConfiguration) {
         do {
-            try config.validate()
+            if CommandLine.arguments.contains("--check-console") {
+                let console = NativeConsole()
+                _ = console.makeDevice()
+                print("Native serial console verified")
+                return
+            }
+            if CommandLine.arguments.count == 4 && CommandLine.arguments[1] == "--verify-images" {
+                try RuntimeImageVerifier.verify(kernel: CommandLine.arguments[2], initrd: CommandLine.arguments[3])
+                print("Guest image identity verified")
+                return
+            }
+            guard CommandLine.arguments.count == 3, CommandLine.arguments[1] == "--config" else { throw RunnerError.invalid("Expected --config <file>.") }
+            let data = try Data(contentsOf: URL(fileURLWithPath: CommandLine.arguments[2]))
+            guard data.count <= 65536 else { throw RunnerError.invalid("Configuration exceeds 64 KiB.") }
+            let configuration = try JSONDecoder().decode(RunnerConfiguration.self, from: data)
+            try configuration.validate()
+            let native = NativeRunner()
+            runner = native
+            try native.start(configuration)
+            RunLoop.main.run()
         } catch {
-            fputs("Configuration error: \(error.localizedDescription)\n", stderr)
+            fputs("Native VM error: \(error)\n", stderr)
             exit(1)
         }
+    }
+}
 
-        let vm = VZVirtualMachine(configuration: config)
-        vm.delegate = self
-        self.vm = vm
+final class NativeRunner: NSObject, VZVirtualMachineDelegate {
+    private var vm: VZVirtualMachine?
+    private var relay: SocketRelay?
+    private var signals: [DispatchSourceSignal] = []
+    private var parentMonitor: DispatchSourceTimer?
+    private var console: NativeConsole?
 
-        vm.start { result in
-            switch result {
-            case .success:
-                fputs("HYPERMACHINE_VM_READY\n", stdout)
+    func start(_ settings: RunnerConfiguration) throws {
+        guard VZVirtualMachine.isSupported else { throw RunnerError.invalid("Virtualization is unavailable on this Mac.") }
+        let configuration = VZVirtualMachineConfiguration()
+        configuration.cpuCount = settings.cpuCount
+        configuration.memorySize = settings.memoryMb * 1024 * 1024
+        let loader = VZLinuxBootLoader(kernelURL: URL(fileURLWithPath: settings.kernelPath))
+        loader.initialRamdiskURL = URL(fileURLWithPath: settings.initrdPath)
+        loader.commandLine = "console=hvc0 rdinit=/init panic=-1 quiet flexcrew.network=\(settings.network == true ? "nat" : "off")"
+        configuration.bootLoader = loader
+        configuration.entropyDevices = [VZVirtioEntropyDeviceConfiguration()]
+        configuration.socketDevices = [VZVirtioSocketDeviceConfiguration()]
+        if settings.network == true {
+            let network = VZVirtioNetworkDeviceConfiguration()
+            network.macAddress = VZMACAddress.randomLocallyAdministered()
+            network.attachment = VZNATNetworkDeviceAttachment()
+            configuration.networkDevices = [network]
+        } else {
+            configuration.networkDevices = []
+        }
+        configuration.directorySharingDevices = settings.sharedDirectories.map { share in
+            let device = VZVirtioFileSystemDeviceConfiguration(tag: share.tag)
+            device.share = VZSingleDirectoryShare(directory: VZSharedDirectory(url: URL(fileURLWithPath: share.hostPath), readOnly: share.readOnly))
+            return device
+        }
+        let serialConsole = NativeConsole()
+        console = serialConsole
+        configuration.serialPorts = [serialConsole.makeDevice()]
+        try configuration.validate()
+        let machine = VZVirtualMachine(configuration: configuration)
+        machine.delegate = self
+        vm = machine
+        let parent = getppid()
+        let monitor = DispatchSource.makeTimerSource(queue: .main)
+        monitor.schedule(deadline: .now() + 1, repeating: 1)
+        monitor.setEventHandler { [weak self] in if getppid() != parent { self?.shutdown() } }
+        monitor.resume()
+        parentMonitor = monitor
+        for number in [SIGTERM, SIGINT] {
+            signal(number, SIG_IGN)
+            let source = DispatchSource.makeSignalSource(signal: number, queue: .main)
+            source.setEventHandler { [weak self] in self?.shutdown() }
+            source.resume()
+            signals.append(source)
+        }
+        machine.start { [self] result in
+            do {
+                try result.get()
+                guard let device = machine.socketDevices.first as? VZVirtioSocketDevice else { throw RunnerError.invalid("Guest vsock device is unavailable.") }
+                let server = SocketRelay(device: device, path: settings.socketPath, port: settings.vsockPort)
+                try server.start()
+                relay = server
+                // This only announces the local listener. The host still performs bootstrap + health.
+                print("FLEXCREW_RELAY_LISTENING")
                 fflush(stdout)
-            case .failure(let error):
-                fputs("Failed to start VM: \(error.localizedDescription)\n", stderr)
-                exit(1)
+            } catch {
+                fputs("VM start failed: \(error)\n", stderr)
+                shutdown(code: 1)
             }
         }
     }
 
-    func guestDidStop(_ virtualMachine: VZVirtualMachine) {
-        fputs("VM Stopped\n", stdout)
-        exit(0)
+    func shutdown(code: Int32 = 0) {
+        relay?.stop()
+        guard let vm = vm, vm.canStop else { exit(code) }
+        vm.stop { _ in exit(code) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { exit(code) }
     }
 
+    func guestDidStop(_ virtualMachine: VZVirtualMachine) { shutdown() }
     func virtualMachine(_ virtualMachine: VZVirtualMachine, didStopWithError error: Error) {
-        fputs("VM Error: \(error.localizedDescription)\n", stderr)
-        exit(1)
+        fputs("Guest stopped: \(error)\n", stderr)
+        shutdown(code: 1)
     }
 }
 
-// Simple CLI parser
-var cpus = 2
-var memoryMb: UInt64 = 2048
-var kernelPath: String?
-var initrdPath: String?
-var diskPath: String?
-var socketPath: String?
-var shares: [(tag: String, path: String, readOnly: Bool)] = []
+/** VZ requires pollable descriptors. Retain both ends; /dev/null is not valid serial input. */
+final class NativeConsole {
+    private let input = Pipe()
+    private let output = Pipe()
 
-var i = 1
-let args = CommandLine.arguments
-
-if args.contains("--help") || args.contains("-h") {
-    print("""
-    Hypermachine Native macOS Virtualization Runner
-    Usage: vz-runner [options]
-      --cpus <count>       Number of vCPUs (default: 2)
-      --memory-mb <mb>     RAM in MB (default: 2048)
-      --kernel <path>      Path to vmlinux kernel
-      --initrd <path>      Path to initrd
-      --disk <path>        Path to rootfs.ext4 / raw image
-      --socket <path>      Path for vsock relay socket
-      --share <tag:path:rw|ro> VirtIO-FS shared directory
-    """)
-    exit(0)
-}
-
-while i < args.count {
-    switch args[i] {
-    case "--cpus":
-        if i + 1 < args.count { cpus = Int(args[i + 1]) ?? 2; i += 1 }
-    case "--memory-mb":
-        if i + 1 < args.count { memoryMb = UInt64(args[i + 1]) ?? 2048; i += 1 }
-    case "--kernel":
-        if i + 1 < args.count { kernelPath = args[i + 1]; i += 1 }
-    case "--initrd":
-        if i + 1 < args.count { initrdPath = args[i + 1]; i += 1 }
-    case "--disk":
-        if i + 1 < args.count { diskPath = args[i + 1]; i += 1 }
-    case "--socket":
-        if i + 1 < args.count { socketPath = args[i + 1]; i += 1 }
-    case "--share":
-        if i + 1 < args.count {
-            let parts = args[i + 1].split(separator: ":")
-            if parts.count >= 2 {
-                let tag = String(parts[0])
-                let path = String(parts[1])
-                let ro = parts.count >= 3 && parts[2] == "ro"
-                shares.append((tag: tag, path: path, readOnly: ro))
-            }
-            i += 1
+    init() {
+        output.fileHandleForReading.readabilityHandler = { handle in
+            let bytes = handle.availableData
+            if bytes.isEmpty { handle.readabilityHandler = nil }
+            else { FileHandle.standardError.write(bytes) }
         }
-    default:
-        break
     }
-    i += 1
+
+    func makeDevice() -> VZVirtioConsoleDeviceSerialPortConfiguration {
+        let device = VZVirtioConsoleDeviceSerialPortConfiguration()
+        device.attachment = VZFileHandleSerialPortAttachment(
+            fileHandleForReading: input.fileHandleForReading,
+            fileHandleForWriting: output.fileHandleForWriting
+        )
+        return device
+    }
+
+    deinit { output.fileHandleForReading.readabilityHandler = nil }
 }
-
-let runner = VmRunner()
-let kernelURL = kernelPath != nil ? URL(fileURLWithPath: kernelPath!) : nil
-let initrdURL = initrdPath != nil ? URL(fileURLWithPath: initrdPath!) : nil
-let diskURL = diskPath != nil ? URL(fileURLWithPath: diskPath!) : nil
-
-let config = runner.createConfiguration(
-    cpus: cpus,
-    memoryMb: memoryMb,
-    kernelURL: kernelURL,
-    initrdURL: initrdURL,
-    diskURL: diskURL,
-    shares: shares
-)
-
-runner.start(config: config)
-RunLoop.main.run()

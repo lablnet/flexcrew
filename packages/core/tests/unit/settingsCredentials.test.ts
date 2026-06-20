@@ -4,6 +4,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as os from 'node:os';
 import { SettingsStore } from '../../src/services/settings/store.js';
+import { vmEnvironmentProfileSchema } from '../../src/services/settings/vmEnvironments.js';
 
 const encryption = { available: true, backend: 'gnome_libsecret' };
 const backend = {
@@ -36,6 +37,35 @@ const input = {
   makeDefault: true,
   revision: 0,
 };
+
+describe('Desktop VM environments', () => {
+  it('persists multiple environments and switches runtime values without changing unrelated preferences', () => {
+    const service = makeService();
+    const first = vmEnvironmentProfileSchema.parse({ id: 'one', name: 'Python', provider: 'docker', image: 'example/python:1', environment: ['EXAMPLE=one'] });
+    const second = vmEnvironmentProfileSchema.parse({ id: 'two', name: 'Lima', provider: 'lima', instance: 'my-vm', environment: ['EXAMPLE=two'] });
+    const initial = service.snapshot();
+    const saved = service.savePreferences({ ...initial.preferences, vmEnvironments: [first, second], vmActiveEnvironmentId: 'one', revision: initial.revision });
+    expect(service.runtimeValue('VM_PROVIDER')).toBe('docker');
+    expect(service.runtimeValue('VM_ENVIRONMENT')).toBe('["EXAMPLE=one"]');
+    const next = service.savePreferences({ ...saved.preferences, vmActiveEnvironmentId: 'two', revision: saved.revision });
+    const restored = new DesktopSettingsService(service.store, new CredentialStore(service.store.directory, backend));
+    expect(restored.runtimeValue('VM_PROVIDER')).toBe('lima');
+    expect(restored.runtimeValue('VM_LIMA_INSTANCE')).toBe('my-vm');
+    expect(restored.runtimeValue('VM_ENVIRONMENT')).toBe('["EXAMPLE=two"]');
+    expect(next.preferences.temperature).toBe(initial.preferences.temperature);
+    expect(() => service.savePreferences({ ...saved.preferences, revision: saved.revision })).toThrow('Settings changed');
+  });
+
+  it('preserves the active environment when deletion or runtime preparation fails', () => {
+    const service = makeService();
+    const first = vmEnvironmentProfileSchema.parse({ id: 'one', name: 'Native' });
+    const snapshot = service.snapshot();
+    const saved = service.savePreferences({ ...snapshot.preferences, vmEnvironments: [first], vmActiveEnvironmentId: 'one', revision: snapshot.revision });
+    expect(() => service.savePreferences({ ...saved.preferences, vmEnvironments: [], revision: saved.revision })).toThrow();
+    expect(() => service.savePreferences({ ...saved.preferences, vmEnvironments: [{ ...first, provider: 'docker' }], revision: saved.revision }, () => { throw new Error('Preparation failed'); })).toThrow('Preparation failed');
+    expect(service.snapshot().preferences.vmEnvironments).toEqual([first]);
+  });
+});
 
 describe('Desktop credentials', () => {
   it('binds connector references to their workspace', () => {

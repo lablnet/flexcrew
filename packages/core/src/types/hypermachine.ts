@@ -14,12 +14,18 @@ export interface VmSharedDirectory {
 }
 
 export interface VmDriverReadiness {
+  networkDisabled?: boolean;
+  /** Adapter can explicitly select offline or NAT networking at boot. */
+  internet?: boolean;
+  guestIsolation?: 'v1';
   ready: boolean;
   message: string;
   sharedDirectories: boolean;
 }
 
 export interface VmConfig {
+  /** Enabled only for an explicitly approved operation. Defaults to false. */
+  network?: boolean;
   cpuCount: number;
   memoryMb: number;
   kernelPath?: string;
@@ -32,6 +38,7 @@ export interface VmConfig {
 export interface VmHealth {
   state: 'stopped' | 'starting' | 'running' | 'error';
   backend: 'virtualization.framework' | 'hcs' | 'kvm' | 'fallback';
+  networkEnabled?: boolean;
   pid?: number;
   bootDurationMs?: number;
   memoryUsageMb?: number;
@@ -39,11 +46,16 @@ export interface VmHealth {
 }
 
 export interface VmExecOptions {
+  op?: 'exec' | 'bootstrap' | 'health';
+  network?: boolean;
   cmd: string;
   cwd?: string;
   env?: Record<string, string>;
   timeoutSec?: number;
-  mounts?: Array<{ tag: string; guestPath: string; readOnly: boolean }>;
+  signal?: AbortSignal;
+  /** Host-owned private paths hidden before command capabilities are dropped. */
+  maskPaths?: string[];
+  mounts?: Array<{ tag: string; guestPath: string; readOnly: boolean; source?: string }>;
 }
 
 export interface VmExecResult {
@@ -61,5 +73,7 @@ export interface NativeHypervisorDriver {
   start(config: VmConfig): Promise<void>;
   stop(): Promise<void>;
   execute(options: VmExecOptions): Promise<VmExecResult>;
+  cancelCommands?(): void;
+  verifyHealth?(): Promise<boolean>;
   getHealth(): VmHealth;
 }

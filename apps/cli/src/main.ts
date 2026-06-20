@@ -1,6 +1,8 @@
 import { registerDataHubCommand } from './commands/datahub.js';
 import { Command as CommanderCommand } from 'commander';
 import { ConfigManager } from '@flexcrew/core/config/loader.js';
+import { createConfiguredVmBridge } from '@flexcrew/core/execution/createVmBridge.js';
+import { setVmBridge } from '@flexcrew/core/services/bridge/vmBridge.js';
 import { effortToTemperature } from '@flexcrew/core/config/effort.js';
 import {
   resolveSessionName,
@@ -114,6 +116,7 @@ async function runAgent(options: CliOptions, queryArgs: string[]): Promise<void>
 
   const config = ConfigManager.loadFromEnv(projectRoot);
   applyCliOverrides(config, options);
+  setVmBridge(createConfiguredVmBridge());
 
   config.sessionName = resolveSessionName(config, {
     continueLast: options.continue,
@@ -237,8 +240,9 @@ export function main(): void {
     .command('vm')
     .description('Manage native hypervisor microVM (Hypermachine)')
     .option('--status', 'Check native VM status and detected backend')
-    .option('--start', 'Ensure native VM is booted')
-    .option('--download', 'Download or verify the minimal Alpine VM rootfs')
+    .option('--start', 'Boot and verify the native VM, then shut it down')
+    .option('--download', 'Install the complete verified macOS ARM64 native runtime')
+    .option('--install-local <directory>', 'Install an explicitly selected local native runtime build')
     .action(async (opts) => {
       const { getHypermachine } =
         await import('@flexcrew/core/execution/hypermachine/HypermachineManager.js');
@@ -246,6 +250,11 @@ export function main(): void {
       const { VmImageDownloader } =
         await import('@flexcrew/core/execution/hypermachine/VmImageDownloader.js');
 
+      if (opts.installLocal) {
+        const { NativeRuntimeInstaller } = await import('@flexcrew/core/execution/hypermachine/NativeRuntimeInstaller.js');
+        try { await new NativeRuntimeInstaller().install({ localDirectory: opts.installLocal }); }
+        catch (error) { console.error(error instanceof Error ? error.message : String(error)); process.exitCode = 1; return; }
+      }
       const status = nativeVmStatus();
       const imageStatus = VmImageDownloader.checkStatus();
 
@@ -271,7 +280,9 @@ export function main(): void {
           });
           console.log(`\nVM image cached at: ${path}`);
         } catch (e: any) {
-          console.error(`\nFailed to download VM image: ${e.message}`);
+          console.error(`\nFailed to install native runtime: ${e.message}`);
+          process.exitCode = 1;
+          return;
         }
       }
 
@@ -280,9 +291,12 @@ export function main(): void {
         console.log('Booting native microVM...');
         try {
           await vm.ensureStarted();
-          console.log(`Native microVM running successfully with ${vm.getBackendName()}!`);
+          console.log(`Native microVM guest verified with ${vm.getBackendName()}!`);
         } catch (e: any) {
           console.error(`Error starting VM: ${e.message}`);
+          process.exitCode = 1;
+        } finally {
+          await vm.stop();
         }
       }
     });

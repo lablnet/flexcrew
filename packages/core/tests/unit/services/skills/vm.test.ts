@@ -19,7 +19,7 @@ describe('skill VM boundary', () => {
     const runCommand = vi.fn(async () => ({ exitCode: 1, stdout: '', stderr: 'unshare: operation not permitted' }));
     setVmBridge({ isolation: 'native-vm', isAvailable: async () => true, runCommand, getStatus: async () => ({ ready: true, message: '' }) });
     const result = await runSkillInVm('python3 script.py', '/workspace', 10);
-    expect(runCommand).toHaveBeenCalledWith(expect.stringMatching(/^unshare --net -- sh -c /), '/workspace', 10);
+    expect(runCommand).toHaveBeenCalledWith(expect.stringMatching(/^unshare --net -- sh -c /), '/workspace', 10, { network: false });
     expect(result.exitCode).toBe(1);
   });
 
@@ -27,6 +27,6 @@ describe('skill VM boundary', () => {
     const runCommand = vi.fn(async (_command: string, _cwd: string, _timeout: number) => ({ exitCode: 0, stdout: 'done', stderr: '' }));
     setVmBridge({ isolation: 'native-vm', isAvailable: async () => true, runCommand, getStatus: async () => ({ ready: true, message: '' }) });
     expect(await runSkillInVm('python3 download.py', '/workspace', 10, true)).toMatchObject({ tier: 'vm', exitCode: 0 });
-    expect(runCommand).toHaveBeenCalledWith('python3 download.py', '/workspace', 10);
+    expect(runCommand).toHaveBeenCalledWith('python3 download.py', '/workspace', 10, { network: true });
   });
 });

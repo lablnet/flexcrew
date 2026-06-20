@@ -18,6 +18,8 @@ import {
 } from '../agentHost.js';
 import type { ProviderId, ProviderInput } from '@flexcrew/core/services/settings/types.js';
 import type { McpSettingsInput } from '../../shared/types/settings.js';
+import { refreshNativeVmStatus } from '@flexcrew/core/execution/nativeVmExecutor.js';
+import { nativeRuntimeService } from '../vm/nativeRuntimeService.js';
 
 /** Every route goes through the application's existing sender validation. */
 export function registerSettingsHandlers(
@@ -27,6 +29,21 @@ export function registerSettingsHandlers(
     getIntegrationRuntime,
     getCurrentWorkspaceRoot
   );
+  handle('settings:vm-status', () => refreshNativeVmStatus());
+  handle('settings:native-runtime', () => nativeRuntimeService.status());
+  handle('settings:install-native-runtime', async () => {
+    assertSettingsIdle();
+    return nativeRuntimeService.install();
+  });
+  handle('settings:install-local-native-runtime', async event => {
+    assertSettingsIdle();
+    const folder = await pickWorkspaceFolderDialog(parentFromEvent(event), 'Select the native runtime build folder');
+    if (!folder) return nativeRuntimeService.status();
+    assertSettingsIdle();
+    return nativeRuntimeService.install(folder);
+  });
+  handle('settings:start-native-runtime', async () => { assertSettingsIdle(); return nativeRuntimeService.start(); });
+  handle('settings:stop-native-runtime', async () => { assertSettingsIdle(); return nativeRuntimeService.stop(); });
   handle('settings:get', () => {
     return desktopSettings.snapshot();
   });

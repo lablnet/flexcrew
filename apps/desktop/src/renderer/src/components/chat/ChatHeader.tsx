@@ -2,6 +2,7 @@ import { PanelRight, Split } from 'lucide-react';
 import { useContext } from 'react';
 import { SideChatLauncher, SideChatLauncherContext } from '../sideChat/SideChatLauncher.js';
 import { useTokenUsageVisibility } from '../../hooks/useTokenUsageVisibility.js';
+import { useVmStatus } from '../../hooks/useVmStatus.js';
 import { TopBar } from '@lablnet/ui';
 import type { ContextUsage } from '@flexcrew/core/types/core.js';
 import type { AgentMode } from '@flexcrew/core/types/agent.js';
@@ -60,6 +61,7 @@ export function ChatHeader({
 }: ChatHeaderProps) {
   const { used, total, remaining, percent } = contextUsage;
   const showTokenUsage = useTokenUsageVisibility();
+  const vm = useVmStatus(vmStatus);
   const sideOpen = useContext(SideChatLauncherContext)?.open ?? false;
   const windowSource = contextUsage.contextWindowSource;
   const sourceDescription = windowSource === 'provider' ? 'Provider-reported context limit'
@@ -95,15 +97,15 @@ export function ChatHeader({
           {vmStatus && (
             <div
               className="flex items-center gap-2 rounded-full bg-white/[0.04] px-3 py-1.5 ring-1 ring-white/[0.06]"
-              title={vmStatus.message}
+              title={vm.message}
             >
               <span
                 className={`h-2 w-2 rounded-full ${
-                  vmStatus.ready ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.5)]' : 'bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.5)]'
+                  vm.ready ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.5)]' : 'bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.5)]'
                 }`}
               />
               <span className={`whitespace-nowrap text-xs font-medium text-subtle ${sideOpen ? 'hidden xl:inline' : ''}`}>
-                {vmStatus.ready ? (vmStatus.backend ? `VM: ${vmStatus.backend}` : 'VM Connected') : 'VM Offline'}
+                {vm.label}
               </span>
             </div>
           )}

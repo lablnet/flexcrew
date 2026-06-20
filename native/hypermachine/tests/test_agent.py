@@ -168,6 +168,53 @@ class TransportTests(unittest.TestCase):
                     except ProcessLookupError: pass
                     process.wait(); process.stdout.close(); process.stderr.close(); client.close()
 
+    def _roundtrip(self, service, request):
+        client, server = socket.socketpair()
+        thread = threading.Thread(target=service.handle, args=(server,))
+        thread.start()
+        client.sendall(json.dumps(request).encode() + b'\n')
+        client.shutdown(socket.SHUT_WR)
+        data = bytearray()
+        while chunk := client.recv(65536):
+            data.extend(chunk)
+        thread.join(3)
+        client.close()
+        self.assertFalse(thread.is_alive())
+        return [json.loads(line) for line in data.splitlines()]
+
+    def test_frames_echo_the_request_id_so_late_frames_are_unmistakable(self):
+        service = agent.GuestService(network=False)
+        frames = self._roundtrip(service, {'op': 'bootstrap', 'id': 7, 'mounts': []})
+        self.assertEqual([frame['id'] for frame in frames], [7])
+        # A request without an id stays backward compatible and carries none.
+        self.assertNotIn('id', self._roundtrip(service, {'op': 'bootstrap', 'mounts': []})[0])
+
+    def test_stray_cancel_is_ignored_without_a_response(self):
+        self.assertEqual(self._roundtrip(agent.GuestService(network=False), {'op': 'cancel', 'id': 3}), [])
+
+    def test_unexpected_exceptions_become_error_frames_instead_of_killing_the_service(self):
+        service = agent.GuestService(network=False)
+        with mock.patch.object(service, 'bootstrap', side_effect=KeyError('boom')):
+            frames = self._roundtrip(service, {'op': 'bootstrap', 'id': 1, 'mounts': []})
+        self.assertEqual(frames[-1]['exitCode'], 1)
+
+    def test_command_limits_follow_the_guest_resources(self):
+        with mock.patch.object(pathlib.Path, 'read_text', return_value='MemTotal:        4194304 kB\n'), mock.patch.object(agent.os, 'cpu_count', return_value=4):
+            limits = agent.command_limits()
+        self.assertEqual(limits['memory'], 3 * 1024 ** 3)
+        self.assertEqual(limits['cpu_quota'], 400000)
+
+    def test_cgroup_removal_retries_while_busy_and_gives_up_eventually(self):
+        busy = OSError(16, 'busy')
+        cgroup = mock.Mock()
+        cgroup.rmdir.side_effect = [busy, busy, None]
+        with mock.patch.object(agent.time, 'sleep'):
+            agent.remove_cgroup(cgroup)
+        self.assertEqual(cgroup.rmdir.call_count, 3)
+        cgroup.rmdir.side_effect = busy
+        with mock.patch.object(agent.time, 'sleep'), self.assertRaises(OSError):
+            agent.remove_cgroup(cgroup)
+
 
 if __name__ == '__main__':
     unittest.main()

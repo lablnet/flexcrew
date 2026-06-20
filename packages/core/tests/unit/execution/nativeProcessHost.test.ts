@@ -1,9 +1,15 @@
 import { EventEmitter } from 'node:events';
 import type { ChildProcessWithoutNullStreams } from 'node:child_process';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { nodeNativeProcessHost } from '../../../src/execution/hypermachine/NativeProcessHost.js';
+import { hypervisorEnvironment, nodeNativeProcessHost } from '../../../src/execution/hypermachine/NativeProcessHost.js';
 
 afterEach(() => vi.useRealTimers());
+describe('hypervisor child environment', () => {
+  it('passes only allowlisted variables and never leaks credentials', () => {
+    const environment = hypervisorEnvironment({ PATH: '/usr/bin', HOME: '/home/a', OPENAI_API_KEY: 'sk-secret', ANTHROPIC_API_KEY: 'x', WSLENV: 'LEAK/u' });
+    expect(environment).toEqual({ PATH: '/usr/bin', HOME: '/home/a', WSLENV: '' });
+  });
+});
 describe('bounded native process shutdown', () => {
   it('escalates a stuck child, removes timeout listeners, and permits a fresh cleanup retry', async () => {
     vi.useFakeTimers();

@@ -13,23 +13,36 @@ export interface NativeProcessHost {
   stop(child: ChildProcessWithoutNullStreams): Promise<void>;
 }
 
+/** Variables a hypervisor or `wsl.exe` genuinely needs; everything else (API keys, tokens) stays out of the child. */
+const HYPERVISOR_ENV_ALLOWLIST = ['PATH', 'HOME', 'USER', 'LOGNAME', 'LANG', 'LC_ALL', 'TMPDIR', 'XDG_RUNTIME_DIR', 'USERPROFILE', 'SYSTEMROOT', 'SystemRoot', 'WINDIR', 'TEMP', 'TMP', 'ComSpec', 'PATHEXT'] as const;
+
+/** Build the minimal child environment; WSLENV is cleared so no Windows variable reaches the guest. */
+export function hypervisorEnvironment(source: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+  const environment: NodeJS.ProcessEnv = { WSLENV: '' };
+  for (const key of HYPERVISOR_ENV_ALLOWLIST) if (source[key] !== undefined) environment[key] = source[key];
+  return environment;
+}
+
+/** Resolve a bare executable name against PATH once, so the process that is checked is the one that is spawned. */
+function resolveExecutable(binary: string): string | undefined {
+  const candidates = path.isAbsolute(binary) || binary.includes(path.sep)
+    ? [binary] : (process.env.PATH ?? '').split(path.delimiter).filter(Boolean).map(directory => path.join(directory, binary));
+  return candidates.find(filename => { try { fs.accessSync(filename, fs.constants.X_OK); return fs.statSync(filename).isFile(); } catch { return false; } });
+}
+
 /** Node process/filesystem boundary, injected into lifecycle and platform policies. */
 export const nodeNativeProcessHost: NativeProcessHost = {
   platform: process.platform,
   arch: process.arch,
   now: Date.now,
-  executableAvailable(binary) {
-    const candidates = path.isAbsolute(binary) || binary.includes(path.sep)
-      ? [binary] : (process.env.PATH ?? '').split(path.delimiter).filter(Boolean).map(directory => path.join(directory, binary));
-    return candidates.some(filename => { try { fs.accessSync(filename, fs.constants.X_OK); return fs.statSync(filename).isFile(); } catch { return false; } });
-  },
+  executableAvailable(binary) { return resolveExecutable(binary) !== undefined; },
   requireKvmAccess() { fs.accessSync('/dev/kvm', fs.constants.R_OK | fs.constants.W_OK); },
   execute(binary, args, options = {}) {
     return new Promise((resolve, reject) => {
       execFile(binary, args, { timeout: options.timeout ?? 5000, signal: options.signal, encoding: 'utf8', maxBuffer: 4 * 1024 * 1024, windowsHide: true }, (error, stdout) => error ? reject(error) : resolve(stdout));
     });
   },
-  spawn(binary, args) { return spawn(binary, args, { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, env: { ...process.env, WSLENV: '' } }); },
+  spawn(binary, args) { return spawn(resolveExecutable(binary) ?? binary, args, { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true, env: hypervisorEnvironment() }); },
   stop(child) {
     if (child.exitCode !== null || child.signalCode !== null || child.pid === undefined) return Promise.resolve();
     return new Promise((resolve, reject) => {

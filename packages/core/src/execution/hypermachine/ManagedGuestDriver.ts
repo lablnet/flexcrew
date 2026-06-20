@@ -6,7 +6,12 @@ import type { NativeGuestLaunch, NativeGuestPlatform } from './NativeGuestPlatfo
 import type { PortableRuntimeStore } from './PortableRuntimeStore.js';
 import type { NativeHypervisorDriver, VmConfig, VmExecOptions, VmExecResult, VmHealth } from '../../types/hypermachine.js';
 
-type GuestTransport = Pick<GuestProcessTransport, 'connected' | 'busy' | 'request' | 'close'>;
+const MIN_CPUS = 1;
+const MAX_CPUS = 8;
+const MIN_MEMORY_MB = 512;
+const MAX_MEMORY_MB = 16384;
+
+type GuestTransport =Pick<GuestProcessTransport, 'connected' | 'busy' | 'request' | 'close'>;
 export interface ManagedGuestDependencies {
   host: Pick<NativeProcessHost, 'now' | 'spawn' | 'stop'>;
   createTransport: (child: ChildProcessWithoutNullStreams, onFailure: (message: string) => void) => GuestTransport;
@@ -23,6 +28,7 @@ export class ManagedGuestDriver implements NativeHypervisorDriver {
   private error?: string;
   private bootTime = 0;
   private network = false;
+  private bootConfigKey = '';
   private mounts: NonNullable<VmExecOptions['mounts']> = [];
   private readonly controllers = new Set<AbortController>();
   private childStop?: Promise<void>;
@@ -40,6 +46,12 @@ export class ManagedGuestDriver implements NativeHypervisorDriver {
     };
   }
 
+  /** Identity of everything fixed at boot time, used to decide whether a running guest may be reused. */
+  private static bootConfigKey(config: VmConfig): string {
+    const shares = [...config.sharedDirectories].map(share => [share.tag, share.hostPath, share.guestPath, share.readOnly]).sort();
+    return JSON.stringify([config.cpuCount, config.memoryMb, config.network === true, shares]);
+  }
+
   isSupported(): boolean { return this.platform.isSupported(); }
   getReadiness() {
     try {
@@ -54,16 +66,19 @@ export class ManagedGuestDriver implements NativeHypervisorDriver {
   async start(config: VmConfig): Promise<void> {
     const signal = this.dependencies.getSignal();
     signal?.throwIfAborted();
-    if (this.state === 'running') return;
+    // A running guest can only be reused for the exact boot configuration it was started with;
+    // different resources, network mode or shares require a fresh boot.
+    if (this.state === 'running' && this.bootConfigKey === ManagedGuestDriver.bootConfigKey(config)) return;
     if (this.child || this.launch || this.stopping) await this.stop();
     const readiness = this.getReadiness();
     if (!readiness.ready) throw new Error(readiness.message);
-    if (!Number.isInteger(config.cpuCount) || config.cpuCount < 1 || config.cpuCount > 8 || !Number.isInteger(config.memoryMb) || config.memoryMb < 512 || config.memoryMb > 16384) throw new Error('Invalid native VM resource limits.');
+    if (!Number.isInteger(config.cpuCount) || config.cpuCount < MIN_CPUS || config.cpuCount > MAX_CPUS || !Number.isInteger(config.memoryMb) || config.memoryMb < MIN_MEMORY_MB || config.memoryMb > MAX_MEMORY_MB) throw new Error('Invalid native VM resource limits.');
     const runtime = this.store.read()!;
     await this.store.verify(runtime);
     const launch = await this.platform.prepare(config, runtime, signal);
     signal?.throwIfAborted();
     this.launch = launch;
+    this.bootConfigKey = ManagedGuestDriver.bootConfigKey(config);
     this.mounts = launch.mounts;
     this.state = 'starting';
     this.error = undefined;
@@ -147,6 +162,7 @@ export class ManagedGuestDriver implements NativeHypervisorDriver {
     this.transport = undefined;
     this.mounts = [];
     this.network = false;
+    this.bootConfigKey = '';
     this.state = 'stopped';
     this.error = undefined;
   }

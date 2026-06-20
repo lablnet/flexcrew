@@ -27,7 +27,9 @@ if tr ' ' '\n' < /proc/cmdline | grep -qx 'flexcrew.network=nat'; then
         interface="${device##*/}"
         [ "$interface" = lo ] && continue
         ip link set "$interface" up
-        udhcpc -i "$interface" -n -q -t 5 -T 2 -s /usr/share/udhcpc/default.script
+        # Without an explicit message `set -e` would abort PID 1 silently and the host would see only a hang.
+        udhcpc -i "$interface" -n -q -t 5 -T 2 -s /usr/share/udhcpc/default.script \
+            || { echo "Guest DHCP failed on interface $interface" >&2; exit 1; }
         break
     done
     ip route show default | grep -q . || { echo 'Guest DHCP did not provide a default route' >&2; exit 1; }

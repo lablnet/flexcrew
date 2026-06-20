@@ -67,6 +67,11 @@ export function parseCliModelList(output: string): DiscoveredModel[] {
     const dashMatch = /^([a-z0-9][a-z0-9._:/-]*)\s+-\s+(.+)$/i.exec(line);
     if (dashMatch) {
       models.push({ id: dashMatch[1], name: dashMatch[2].trim() });
+      continue;
+    }
+    const bulletMatch = /^\*\s+([a-z0-9][a-z0-9._:/-]*)(?:\s+\(([^)]+)\))?$/i.exec(line);
+    if (bulletMatch) {
+      models.push({ id: bulletMatch[1], name: bulletMatch[1] });
     }
   }
   return models;
@@ -150,12 +155,35 @@ async function readCodexModelsCache(): Promise<DiscoveredModel[]> {
   }
 }
 
+async function readGrokModelsCache(): Promise<DiscoveredModel[]> {
+  try {
+    const grokHome = process.env.GROK_HOME || join(homedir(), '.grok');
+    const raw = await readFile(join(grokHome, 'models_cache.json'), 'utf8');
+    const parsed = JSON.parse(raw) as {
+      models?: Record<string, { info?: { id?: string; name?: string; hidden?: boolean } }>;
+    };
+    if (!parsed.models || typeof parsed.models !== 'object') return [];
+    return Object.entries(parsed.models)
+      .filter(([, entry]) => entry?.info?.hidden !== true)
+      .map(([key, entry]) => {
+        const modelId = entry?.info?.id || key;
+        return { id: modelId, name: entry?.info?.name || modelId };
+      });
+  } catch {
+    return [];
+  }
+}
+
 async function queryCliModels(id: LocalAgentId): Promise<DiscoveredModel[]> {
   const binary = findLocalAgent(id);
   if (id === 'codex-cli') {
     const live = binary ? await queryCodexAppServer(binary.command, binary.prefix) : [];
     if (live.length) return live;
     return readCodexModelsCache();
+  }
+  if (id === 'grok-cli') {
+    const cached = await readGrokModelsCache();
+    if (cached.length) return cached;
   }
   if (id !== 'antigravity-cli' && id !== 'cursor-cli' && id !== 'grok-cli') return [];
   if (!binary) return [];

@@ -3,7 +3,8 @@ import { CLI_TOOL_TIMEOUT_MS } from './deadline.js';
 
 export interface ImageInput { path: string; mime: string; data: string }
 
-export function cliInvocation(id: LocalAgentId, prompt: string, images: ImageInput[], toolUrl?: string): { args: string[]; stdin: string } {
+export function cliInvocation(id: LocalAgentId, prompt: string, images: ImageInput[], toolUrl?: string, model?: string): { args: string[]; stdin: string } {
+  const explicitModel = model && model !== 'default' ? model : undefined;
   switch (id) {
     case 'codex-cli': {
       // FlexCrew handles approvals after dispatch. Codex exec has no interactive MCP prompt.
@@ -11,7 +12,7 @@ export function cliInvocation(id: LocalAgentId, prompt: string, images: ImageInp
         ? ['-c', `mcp_servers={flexcrew={url=${JSON.stringify(toolUrl)},required=true,tool_timeout_sec=${CLI_TOOL_TIMEOUT_MS / 1000},default_tools_approval_mode="approve"}}`]
         : [];
       return {
-        args: ['-a', 'never', ...mcpConfig,
+        args: ['-a', 'never', ...(explicitModel ? ['-m', explicitModel] : []), ...mcpConfig,
           'exec', '--json', '--sandbox', 'read-only', '--ephemeral', '--skip-git-repo-check',
           ...images.flatMap(image => ['--image', image.path]), '--', '-'],
         stdin: prompt,
@@ -19,7 +20,8 @@ export function cliInvocation(id: LocalAgentId, prompt: string, images: ImageInp
     }
     case 'claude-cli':
       return {
-        args: ['--print', '--verbose', '--input-format', 'stream-json', '--output-format', 'stream-json',
+        args: ['--print', '--verbose', ...(explicitModel ? ['--model', explicitModel] : []),
+          '--input-format', 'stream-json', '--output-format', 'stream-json',
           '--include-partial-messages', '--tools', '', '--strict-mcp-config', '--mcp-config',
           JSON.stringify({ mcpServers: toolUrl ? { flexcrew: { type: 'http', url: toolUrl } } : {} }),
           ...(toolUrl ? ['--allowedTools', 'mcp__flexcrew__*'] : []),
@@ -35,10 +37,15 @@ export function cliInvocation(id: LocalAgentId, prompt: string, images: ImageInp
         }) + '\n',
       };
     case 'cursor-cli':
-      return { args: ['--print', '--output-format', 'stream-json', '--mode', 'ask', '--', prompt], stdin: '' };
+      return { args: ['--print', ...(explicitModel ? ['--model', explicitModel] : []), '--output-format', 'stream-json', '--mode', 'ask', '--', prompt], stdin: '' };
     case 'antigravity-cli':
-      return { args: ['--sandbox', '--disable-slash-commands', '--input-format', 'stream-json', '--output-format', 'stream-json'],
+      return { args: ['--sandbox', '--disable-slash-commands', ...(explicitModel ? ['--model', explicitModel] : []), '--input-format', 'stream-json', '--output-format', 'stream-json'],
         stdin: JSON.stringify({ event: 'user', message: { content: prompt } }) + '\n' };
+    case 'grok-cli':
+      return {
+        args: ['-p', prompt, ...(explicitModel ? ['--model', explicitModel] : []), '--output-format', 'streaming-json', '--no-alt-screen'],
+        stdin: '',
+      };
   }
 }
 
@@ -63,6 +70,12 @@ export function parseCliLine(id: LocalAgentId, line: string): { delta?: string; 
       return { failed: result.status !== 'SUCCESS', final: typeof result.response === 'string' ? result.response : undefined };
     }
     if (step.step_type === 'agent_response' && typeof step.text_delta === 'string') return { delta: step.text_delta };
+  } else if (id === 'grok-cli') {
+    if (event.type === 'error') return { failed: true };
+    if (event.type === 'text' && typeof event.data === 'string') return { delta: event.data };
+    const part = record(event.part);
+    if (event.type === 'text' && typeof part.text === 'string') return { delta: part.text };
+    if (event.type === 'text' && typeof event.text === 'string') return { delta: event.text };
   } else {
     if (event.type === 'result') {
       return { failed: event.is_error === true || (typeof event.subtype === 'string' && event.subtype.startsWith('error')),

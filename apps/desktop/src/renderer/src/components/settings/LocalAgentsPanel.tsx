@@ -15,6 +15,7 @@ const signIn: Record<LocalAgentId, string> = {
   'claude-cli': 'claude',
   'cursor-cli': 'agent login',
   'antigravity-cli': 'agy',
+  'grok-cli': 'grok',
 };
 
 export function LocalAgentsPanel({ snapshot, disabled, onConnect }: LocalAgentsPanelProps) {
@@ -84,7 +85,7 @@ export function LocalAgentsPanel({ snapshot, disabled, onConnect }: LocalAgentsP
           ? 'If a CLI is missing, add the folder containing its executable to your user Path in Windows Environment Variables, then restart FlexCrew.'
           : 'If a CLI is missing, install it into ~/.local/bin or add its bin directory to PATH in ~/.zshrc or ~/.bashrc. If you launch FlexCrew from the app launcher, use ~/.local/bin or launch it from your updated terminal.'}
       </p>
-      <p className="mt-2 text-xs text-muted-foreground">Codex CLI and Claude Code can call FlexCrew tools in every mode. Cursor and Antigravity connections send chat only.</p>
+      <p className="mt-2 text-xs text-muted-foreground">Codex CLI and Claude Code can call FlexCrew tools in every mode. Cursor, Antigravity, and Grok Build connections send chat only.</p>
       {error && <p className="mt-2 text-xs text-rose-300" role="alert">{error}</p>}
       <Button className="mt-3" variant="outline" disabled={scanning || !!connecting} onClick={() => void scan()}>
         <RefreshCw className="mr-2 h-3 w-3" />{scanning ? 'Scanning…' : 'Scan again'}

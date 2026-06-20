@@ -34,6 +34,9 @@ const fallbackModels: Record<LocalAgentId, DiscoveredModel[]> = {
   'antigravity-cli': [
     { id: 'default', name: 'CLI default' },
   ],
+  'grok-cli': [
+    { id: 'default', name: 'CLI default' },
+  ],
 };
 
 function mergeModels(...groups: DiscoveredModel[][]): DiscoveredModel[] {
@@ -154,7 +157,7 @@ async function queryCliModels(id: LocalAgentId): Promise<DiscoveredModel[]> {
     if (live.length) return live;
     return readCodexModelsCache();
   }
-  if (id !== 'antigravity-cli' && id !== 'cursor-cli') return [];
+  if (id !== 'antigravity-cli' && id !== 'cursor-cli' && id !== 'grok-cli') return [];
   if (!binary) return [];
   try {
     const { stdout, stderr } = await promisify(execFile)(

@@ -6,12 +6,12 @@ import { createHash, randomUUID } from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { getHostSetting } from '../../config/env.js';
-import { PortableRuntimeInstaller } from './PortableRuntimeInstaller.js';
+import type { RuntimeInstallOptions, RuntimeInstaller } from './RuntimeInstaller.js';
 import { acquireInstallLock, pruneVersions } from './InstallLock.js';
 import { NativeRuntimeStore, nativeRuntimeManifestSchema, verifyRuntimeFiles, type NativeRuntimeManifest } from './NativeRuntimeStore.js';
 
 const execute = promisify(execFile);
-export interface NativeInstallProgress { phase: string; downloaded: number; total: number }
+export type { NativeInstallProgress } from './RuntimeInstaller.js';
 
 /** HTTPS-only bounded downloads; no archive extraction or manifest-selected executable paths. */
 export async function downloadRuntimeFile(url: URL, target: string, limit: number, signal: AbortSignal, progress?: (bytes: number) => void, redirects = 0): Promise<void> {
@@ -69,25 +69,14 @@ async function verifySignature(runner: string, local: boolean): Promise<void> {
   await execute(runner, ['--verify-images', path.join(path.dirname(runner), 'vmlinux-aarch64'), path.join(path.dirname(runner), 'initrd-aarch64.gz')], { timeout: 60_000 });
 }
 
-/** Stages and verifies every artifact before publishing; failed installs preserve the previous runtime. */
-export class NativeRuntimeInstaller {
+/** Apple Silicon installer: stages and verifies every artifact before publishing; failed installs preserve the previous runtime. */
+export class NativeRuntimeInstaller implements RuntimeInstaller {
   private readonly dependencies: NativeInstallerDependencies;
-  private readonly portableHost: boolean;
   constructor(private readonly store = new NativeRuntimeStore(), dependencies?: NativeInstallerDependencies) {
     this.dependencies = dependencies ?? { download: downloadRuntimeFile, verifySignature, supportedHost: () => process.platform === 'darwin' && process.arch === 'arm64' && Number(os.release().split('.')[0]) >= 21 };
-    // Injected dependencies explicitly exercise the Apple installer contract on any test host.
-    this.portableHost = !dependencies && (process.platform === 'linux' || process.platform === 'win32');
   }
 
-  async install(options: { baseUrl?: string; localDirectory?: string; onProgress?: (progress: NativeInstallProgress) => void; signal?: AbortSignal } = {}): Promise<string> {
-    if (this.portableHost) {
-      if (!options.localDirectory) throw new Error('Signed Linux/Windows runtime downloads are not published yet. Build a platform package and choose Install local build.');
-      options.signal?.throwIfAborted();
-      options.onProgress?.({ phase: 'Verifying and installing the local native runtime', downloaded: 0, total: 0 });
-      const version = await new PortableRuntimeInstaller().install(options.localDirectory, options.signal);
-      options.onProgress?.({ phase: 'Installed; ready for guest verification', downloaded: 0, total: 0 });
-      return version;
-    }
+  async install(options: RuntimeInstallOptions = {}): Promise<string> {
     if (!this.dependencies.supportedHost()) throw new Error('This native runtime release supports Apple Silicon Macs only.');
     await fs.mkdir(this.store.root, { recursive: true, mode: 0o700 });
     const releaseLock = await acquireInstallLock(this.store.root, 'A native runtime installation is already in progress.');

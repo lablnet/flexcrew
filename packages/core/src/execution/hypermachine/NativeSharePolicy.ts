@@ -34,7 +34,7 @@ function guestPathProblem(share: VmSharedDirectory, tags: Set<string>, others: s
   if (!/^[A-Za-z0-9_-]{1,31}$/.test(share.tag)) return 'the tag must be 1-31 letters, digits, "_" or "-"';
   if (tags.has(share.tag)) return 'duplicate tag';
   if (typeof share.readOnly !== 'boolean') return 'the access mode must be explicit';
-  if (!guest || !guest.startsWith('/') || path.posix.normalize(guest) !== guest || /[\x00\r\n\\]/.test(guest)) return 'the guest path must be a normalised absolute POSIX path';
+  if (!guest || !guest.startsWith('/') || path.posix.normalize(guest) !== guest || (guest.length > 1 && guest.endsWith('/')) || /[\x00\r\n\\]/.test(guest)) return 'the guest path must be a normalised absolute POSIX path';
   if (RESERVED_GUEST_PATHS.includes(guest) || SYSTEM_GUEST_TREES.test(guest)) return 'the guest path would hide system directories';
   if (others.some(other => isWithin(other, guest, path.posix) || isWithin(guest, other, path.posix))) return 'overlapping guest paths are not permitted';
   return undefined;

@@ -1,4 +1,4 @@
-import { NativeRuntimeInstaller, type NativeInstallProgress } from '@flexcrew/core/execution/hypermachine/NativeRuntimeInstaller.js';
+import { createRuntimeInstaller, type NativeInstallProgress } from '@flexcrew/core/execution/hypermachine/RuntimeInstaller.js';
 import { NativeRuntimeStore } from '@flexcrew/core/execution/hypermachine/NativeRuntimeStore.js';
 import { getHypermachine } from '@flexcrew/core/execution/hypermachine/HypermachineManager.js';
 import type { NativeRuntimeStatus } from '@flexcrew/core/types/nativeRuntime.js';
@@ -35,7 +35,7 @@ class DesktopNativeRuntime {
   install(localDirectory?: string): Promise<NativeRuntimeStatus> {
     return this.operation(async () => {
       await getHypermachine().stop();
-      await new NativeRuntimeInstaller().install({ localDirectory, onProgress: progress => { this.progress = progress; } });
+      await createRuntimeInstaller().install({ localDirectory, onProgress: progress => { this.progress = progress; } });
     });
   }
 

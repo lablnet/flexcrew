@@ -7,7 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const core = relative => import(pathToFileURL(path.join(root, 'packages/core/dist', relative)).href);
 if (!['darwin', 'linux', 'win32'].includes(process.platform) || !['arm64', 'x64'].includes(process.arch) || (process.platform === 'darwin' && process.arch !== 'arm64')) throw new Error('No native adapter for this platform/architecture.');
-const { NativeRuntimeInstaller } = await core('execution/hypermachine/NativeRuntimeInstaller.js');
+const { createRuntimeInstaller } = await core('execution/hypermachine/RuntimeInstaller.js');
 const { HypermachineManager } = await core('execution/hypermachine/HypermachineManager.js');
 const { createNativeHypermachineBridge } = await core('execution/hypermachine/HypermachineBridge.js');
 const { SkillRunner } = await core('services/skills/SkillRunner.js');
@@ -17,7 +17,7 @@ const manager = new HypermachineManager();
 const bridge = createNativeHypermachineBridge(manager);
 try {
   const localIndex = process.argv.indexOf('--install-local');
-  if (localIndex >= 0) await new NativeRuntimeInstaller().install({ localDirectory: path.resolve(process.argv[localIndex + 1]) });
+  if (localIndex >= 0) await createRuntimeInstaller().install({ localDirectory: path.resolve(process.argv[localIndex + 1]) });
   const workspace = path.join(temporary, 'workspace');
   const skill = path.join(temporary, 'skills', 'smoke');
   const secret = path.join(temporary, 'unshared-secret.txt');

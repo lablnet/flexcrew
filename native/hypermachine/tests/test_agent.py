@@ -216,5 +216,34 @@ class TransportTests(unittest.TestCase):
             agent.remove_cgroup(cgroup)
 
 
+class ShareVectorTests(unittest.TestCase):
+    """The same vectors drive the TypeScript host policy; the Swift runner's tag rule is checked textually."""
+    vectors = json.loads((pathlib.Path(__file__).parent / 'share-vectors.json').read_text())
+
+    def accepts(self, mounts):
+        try:
+            agent.validate_mounts(mounts)
+            return True
+        except ValueError:
+            return False
+
+    def test_single_share_vectors(self):
+        for case in self.vectors['shares']:
+            with self.subTest(case['note'], tag=case['tag'], guestPath=case['guestPath']):
+                mount = dict(tag=case['tag'], guestPath=case['guestPath'], readOnly=False)
+                self.assertEqual(self.accepts([mount]), case['valid'])
+
+    def test_overlap_vectors(self):
+        for case in self.vectors['overlaps']:
+            with self.subTest(case['note']):
+                mounts = [dict(tag='t%d' % index, guestPath=path, readOnly=False) for index, path in enumerate(case['guestPaths'])]
+                self.assertEqual(self.accepts(mounts), case['valid'])
+
+    def test_swift_runner_uses_the_same_tag_rule(self):
+        swift = (pathlib.Path(__file__).resolve().parents[1] / 'mac' / 'RunnerConfiguration.swift').read_text()
+        self.assertIn('^[A-Za-z0-9_-]{1,%d}$' % self.vectors['maxTagLength'], swift)
+        self.assertEqual(agent.MAX_TAG_LENGTH, self.vectors['maxTagLength'])
+
+
 if __name__ == '__main__':
     unittest.main()

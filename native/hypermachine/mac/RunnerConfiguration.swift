@@ -36,7 +36,7 @@ struct RunnerConfiguration: Decodable {
             let canonical = try canonicalHostPath(share.hostPath)
             guard canonical == share.hostPath, canonical != "/", canonical != home,
                   !home.hasPrefix(canonical + "/"), URL(fileURLWithPath: canonical).deletingLastPathComponent().path != "/Users",
-                  share.tag.range(of: "^[A-Za-z0-9_-]{1,64}$", options: .regularExpression) != nil,
+                  share.tag.range(of: "^[A-Za-z0-9_-]{1,31}$", options: .regularExpression) != nil,
                   tags.insert(share.tag).inserted,
                   FileManager.default.fileExists(atPath: canonical) else {
                 throw RunnerError.invalid("Invalid or overly broad workspace share.")

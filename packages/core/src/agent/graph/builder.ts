@@ -10,6 +10,9 @@ import {
 } from '../../services/skills/SkillProtection.js';
 import { withFinanceContext } from '../../services/finance/context.js';
 import { withDataHubBrowserContext } from '../../services/datahub/browserBridge.js';
+import { withDesktopControlContext } from '../../services/bridge/desktopControlBridge.js';
+import { DESKTOP_CONTROL_TOOL_NAMES } from '../../tools/desktopControl/index.js';
+import { createScopedNativeComputerUseTool } from '../../llm/computerUseAdapter.js';
 import { createReactAgent } from '@langchain/langgraph/prebuilt';
 import { FINANCE_TOOLS, DATAHUB_TOOLS, filterTools, getAllTools } from '../../tools/registry.js';
 import { EDIT_TOOLS } from '../constants.js';
@@ -145,17 +148,24 @@ export function wrapAgentTool(
       withParentAgentContext({ agent, role: agent.role, agentMode: agent.agentMode }, () =>
         originalTool.invoke(args, config)
       );
+    const desktopSession = agent.conversationBranch?.parentSessionName ?? agent.sessionName;
+    const isDesktopControlEligible =
+      (agent.role === 'coding' || agent.role === 'cowork' || agent.agentMode === 'build' || agent.agentMode === 'cowork') &&
+      Boolean(agent.config.desktopControlEnabled);
+    const invokeWithDesktop = isDesktopControlEligible
+      ? () => withDesktopControlContext(desktopSession, config?.signal, invoke)
+      : invoke;
     let rawResult: unknown;
     try {
       rawResult = await (isBrowserEligible
         ? withDataHubBrowserContext(
-            agent.conversationBranch?.parentSessionName ?? agent.sessionName,
+            desktopSession,
             config?.signal,
-            invoke
+            invokeWithDesktop
           )
         : agent.agentMode === 'finance' || agent.role === 'finance'
-          ? withFinanceContext(agent.sessionName, invoke)
-          : invoke());
+          ? withFinanceContext(agent.sessionName, invokeWithDesktop)
+          : invokeWithDesktop());
     } catch (error) {
       throw redactSkillValue(error);
     }
@@ -225,25 +235,43 @@ export function getAgentTools(agent: AgentRuntime) {
       agent.config.allowedTools,
       agent.config.disallowedTools
     );
+  const desktopBlocked =
+    !agent.config.desktopControlEnabled ||
+    (agent.role !== 'coding' && agent.role !== 'cowork' && agent.agentMode !== 'build' && agent.agentMode !== 'cowork')
+      ? DESKTOP_CONTROL_TOOL_NAMES
+      : [];
+  const effectiveDisallowed = [...(agent.config.disallowedTools ?? []), ...desktopBlocked];
+  const nativeComputerTool =
+    desktopBlocked.length === 0 && agent.config.desktopControlAdapter === 'native'
+      ? createScopedNativeComputerUseTool(
+          agent.config.model,
+          agent.config.desktopControlAdapter,
+          agent.sessionName
+        )
+      : null;
+  const desktopExtra = nativeComputerTool ? [nativeComputerTool] : [];
+
   if (agent.role === 'cowork' || agent.agentMode === 'cowork') {
     return filterTools(
       [
-        ...getAllTools(agent.config.allowedTools, agent.config.disallowedTools),
+        ...getAllTools(agent.config.allowedTools, effectiveDisallowed),
+        ...desktopExtra,
         ...agent.extraTools,
         ...agent.mcpTools,
       ],
       agent.config.allowedTools,
-      agent.config.disallowedTools
+      effectiveDisallowed
     );
   }
   return agent.role === 'datahub' || agent.agentMode === 'datahub'
     ? filterTools(
         [...DATAHUB_TOOLS, ...getAllTools(['web_search', 'read_url', 'ask_multiple_choice'])],
         agent.config.allowedTools,
-        agent.config.disallowedTools
+        effectiveDisallowed
       )
     : [
-        ...getAllTools(agent.config.allowedTools, agent.config.disallowedTools),
+        ...getAllTools(agent.config.allowedTools, effectiveDisallowed),
+        ...desktopExtra,
         ...agent.extraTools,
         ...agent.mcpTools,
       ];

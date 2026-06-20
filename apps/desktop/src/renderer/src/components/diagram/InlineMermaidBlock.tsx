@@ -1,5 +1,6 @@
 import { Check, Code2, Copy, Eye } from 'lucide-react';
 import { useInlineMermaid } from '../../hooks/useInlineMermaid.js';
+import { MermaidSvg } from './MermaidSvg.js';
 
 interface InlineMermaidBlockProps {
   source: string;
@@ -45,9 +46,9 @@ export function InlineMermaidBlock({ source }: InlineMermaidBlockProps) {
       </div>
 
       {mode === 'preview' && svg && !error ? (
-        <div
+        <MermaidSvg
+          svg={svg}
           className="overflow-x-auto p-4 flex justify-center [&_svg]:max-w-full [&_svg]:h-auto"
-          dangerouslySetInnerHTML={{ __html: svg }}
         />
       ) : (
         <div className="p-3">

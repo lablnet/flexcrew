@@ -209,19 +209,25 @@ export function computeSvgExportBounds(input: ComputeSvgBoundsInput): SvgExportB
   };
 }
 
+const SVG_ATTR_RE = /(\s*)([a-zA-Z_:][\w:.-]*)\s*=\s*(?:"([^"]*)"|'([^']*)')/g;
+
 function readAttr(attrs: string, name: string): string | null {
-  const re = new RegExp(`(?:^|\\s)${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, 'i');
-  const match = re.exec(attrs);
-  return match ? (match[1] ?? match[2] ?? null) : null;
+  const target = name.toLowerCase();
+  for (const match of attrs.matchAll(SVG_ATTR_RE)) {
+    if (match[2]?.toLowerCase() === target) {
+      return match[3] ?? match[4] ?? null;
+    }
+  }
+  return null;
 }
 
 function stripAttrs(attrs: string, names: string[]): string {
-  let next = attrs;
-  for (const name of names) {
-    const re = new RegExp(`\\s+${name}\\s*=\\s*(?:"[^"]*"|'[^']*')`, 'gi');
-    next = next.replace(re, '');
-  }
-  return next.trim();
+  const targets = new Set(names.map((n) => n.toLowerCase()));
+  return attrs
+    .replace(SVG_ATTR_RE, (full, _ws, attrName: string) =>
+      targets.has(attrName.toLowerCase()) ? '' : full,
+    )
+    .trim();
 }
 
 /**

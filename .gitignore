@@ -148,12 +148,13 @@ vite.config.ts.timestamp-*
 # Legacy runtime data remains private after the rename.
 .agentbuild/
 
-# Native Hypervisor VM binaries & build artifacts
+# Native Hypervisor VM & Desktop Control binaries & build artifacts
 *.o
 *.obj
 native/hypermachine/mac/vz-runner
 native/hypermachine/linux/kvm-runner
 native/hypermachine/images/
+native/desktop-control/bin/
 *.ext4
 rootfs.tar.gz
 

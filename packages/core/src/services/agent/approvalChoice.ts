@@ -1,4 +1,5 @@
 import { isIntegrationConfig } from '../connectors/agentPolicy.js';
+import { allowDesktopAppAlways } from '../desktopControl/appPermissionsStore.js';
 import { AgentConfig, ApprovalChoice, ApprovalType } from '../../types/core.js';
 import { ApprovalSessionState } from '../../types/approval_session.js';
 import { loadPermissionRules, savePermissionRules } from './permissionRules.js';
@@ -15,7 +16,7 @@ export function shouldAutoApprove(
   session: ApprovalSessionState
 ): boolean {
   if (
-    ['skill_network', 'integration_action', 'filesystem_access'].includes(type) ||
+    ['skill_network', 'integration_action', 'filesystem_access', 'desktop_control'].includes(type) ||
     isIntegrationConfig(config)
   )
     return false;
@@ -68,9 +69,17 @@ export function applyApprovalChoice(
   projectRoot?: string
 ): [boolean, string, boolean] {
   const approved = choice !== 'deny';
+  if (approved && choice === 'always' && type === 'desktop_control') {
+    const idMatch = /^App ID:\s*(.+)$/m.exec(details);
+    const nameMatch = /^App:\s*(.+)$/m.exec(details);
+    const target = (idMatch?.[1] || nameMatch?.[1] || '').trim();
+    if (target) allowDesktopAppAlways(target);
+    return [true, 'approved app always', true];
+  }
+
   const always =
     choice === 'always' &&
-    !['skill_network', 'integration_action', 'filesystem_access'].includes(type) &&
+    !['skill_network', 'integration_action', 'filesystem_access', 'desktop_control'].includes(type) &&
     !isIntegrationConfig(config);
 
   if (approved && always) {

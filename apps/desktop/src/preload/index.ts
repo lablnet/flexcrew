@@ -476,6 +476,20 @@ const agentApi = {
     ipcRenderer.on('agent:diagram-updated', sub);
     return () => ipcRenderer.removeListener('agent:diagram-updated', sub);
   },
+  getDesktopControlStatus: () => ipcRenderer.invoke('desktop-control:status'),
+  requestDesktopControlPermissions: (kinds: Array<'screen' | 'accessibility'>) =>
+    ipcRenderer.invoke('desktop-control:request-permissions', kinds),
+  allowDesktopApp: (appIdOrName: string) =>
+    ipcRenderer.invoke('desktop-control:allow-app', appIdOrName),
+  revokeDesktopApp: (appIdOrName: string) =>
+    ipcRenderer.invoke('desktop-control:revoke-app', appIdOrName),
+  blockDesktopApp: (appIdOrName: string) =>
+    ipcRenderer.invoke('desktop-control:block-app', appIdOrName),
+  unblockDesktopApp: (appIdOrName: string) =>
+    ipcRenderer.invoke('desktop-control:unblock-app', appIdOrName),
+  pauseDesktopControl: () => ipcRenderer.invoke('desktop-control:pause'),
+  resumeDesktopControl: () => ipcRenderer.invoke('desktop-control:resume'),
+  stopDesktopControl: () => ipcRenderer.invoke('desktop-control:stop'),
 };
 
 if (process.contextIsolated) {

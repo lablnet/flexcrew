@@ -66,9 +66,10 @@ jobs:
         env:
           FLEXCREW_VM_OUTPUT: ${{ github.workspace }}/dist
           FLEXCREW_SIGN_IDENTITY: ${{ inputs.publish && secrets.MACOS_SIGNING_IDENTITY || '-' }}
+          PUBLISH_RUNTIME: ${{ inputs.publish }}
         run: |
           set -euo pipefail
-          if [ '${{ inputs.publish }}' = 'true' ] && [ "$FLEXCREW_SIGN_IDENTITY" = '-' ]; then exit 1; fi
+          if [ "$PUBLISH_RUNTIME" = 'true' ] && [ "$FLEXCREW_SIGN_IDENTITY" = '-' ]; then exit 1; fi
           bash native/hypermachine/scripts/build-mac-runner.sh
       - name: Notarize release runner
         if: inputs.publish

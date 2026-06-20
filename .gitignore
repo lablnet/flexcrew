@@ -161,3 +161,6 @@ rootfs.tar.gz
 # Python skill execution caches
 __pycache__/
 *.py[cod]
+
+# macOS Finder metadata
+.DS_Store

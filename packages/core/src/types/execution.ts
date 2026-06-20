@@ -18,6 +18,8 @@ export interface CommandResult {
  * @author Muhammad Umer Farooq<umer@lablnet.com>
  */
 export interface CommandRunOptions {
+  /** True only after a human approves internet for this operation. */
+  network?: boolean;
   cwd: string;
   timeout: number;
   tier: string;

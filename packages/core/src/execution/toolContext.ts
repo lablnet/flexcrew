@@ -43,13 +43,14 @@ export async function executeToolCommand(
   command: string,
   workspace: Workspace,
   timeoutSeconds: number,
-  configOverride?: Partial<AgentConfig>
+  configOverride?: Partial<AgentConfig>,
+  network = false
 ): Promise<CommandResult> {
   const config: AgentConfig = {
     ...resolveToolAgentConfig(workspace),
     ...configOverride,
   };
-  return executeCommand(command, workspace.root, config, timeoutSeconds);
+  return executeCommand(command, workspace.root, config, timeoutSeconds, network);
 }
 
 /**

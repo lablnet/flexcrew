@@ -3,6 +3,7 @@ import * as path from 'node:path';
 import { createHash, randomUUID } from 'node:crypto';
 import { PortableRuntimeStore, portableManifestSchema, type PortableManifest } from './PortableRuntimeStore.js';
 import { WslRuntimeProvisioner, type RuntimeProvisioner } from './WslRuntimeProvisioner.js';
+import { acquireInstallLock, pruneVersions } from './InstallLock.js';
 
 type InstallFileSystem = Pick<typeof fs.promises, 'mkdir' | 'lstat' | 'readFile' | 'writeFile' | 'copyFile' | 'rename' | 'rm'>;
 
@@ -15,8 +16,7 @@ export class PortableRuntimeInstaller {
   async install(localDirectory: string, signal?: AbortSignal): Promise<string> {
     signal?.throwIfAborted();
     await this.io.mkdir(this.store.root, { recursive: true, mode: 0o700 });
-    const lock = path.join(this.store.root, 'install.lock');
-    await this.io.mkdir(lock, { mode: 0o700 }).catch(() => { throw new Error('A native installation is already running.'); });
+    const releaseLock = await acquireInstallLock(this.store.root, 'A native installation is already running.');
     const id = randomUUID();
     const directory = path.join(this.store.root, 'versions', id);
     const pointer = path.join(this.store.root, `${id}.json`);
@@ -51,6 +51,7 @@ export class PortableRuntimeInstaller {
       await this.io.writeFile(pointer, JSON.stringify({ id, sha256: createHash('sha256').update(bytes).digest('hex') }), { flag: 'wx', mode: 0o600 });
       await this.io.rename(pointer, path.join(this.store.root, 'current.json'));
       published = true;
+      await this.pruneSuperseded(id, manifest);
       return manifest.version;
     } catch (error) {
       installError = error;
@@ -65,8 +66,17 @@ export class PortableRuntimeInstaller {
         throw new AggregateError([installError, cleanupError], `Runtime installation failed and cleanup needs retry for FlexCrew-${id}. Retained files: ${directory}`);
       } finally {
         await this.io.rm(pointer, { force: true });
-        await this.io.rm(lock, { recursive: true, force: true });
+        await releaseLock();
       }
     }
+  }
+
+  /** Drop older versions and, on Windows, unregister their WSL distributions so they do not accumulate. */
+  private async pruneSuperseded(keep: string, manifest: PortableManifest): Promise<void> {
+    await pruneVersions(this.store.root, keep, async id => {
+      const directory = path.join(this.store.root, 'versions', id);
+      if (this.provisioner) await this.provisioner.remove({ directory, distro: `FlexCrew-${id}`, manifest });
+      await this.io.rm(directory, { recursive: true, force: true });
+    });
   }
 }

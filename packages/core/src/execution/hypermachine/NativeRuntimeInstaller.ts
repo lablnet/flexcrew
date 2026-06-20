@@ -7,6 +7,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { getHostSetting } from '../../config/env.js';
 import { PortableRuntimeInstaller } from './PortableRuntimeInstaller.js';
+import { acquireInstallLock, pruneVersions } from './InstallLock.js';
 import { NativeRuntimeStore, nativeRuntimeManifestSchema, verifyRuntimeFiles, type NativeRuntimeManifest } from './NativeRuntimeStore.js';
 
 const execute = promisify(execFile);
@@ -61,7 +62,9 @@ async function verifySignature(runner: string, local: boolean): Promise<void> {
   const ownSignature = await execute('/usr/bin/codesign', ['-d', '--verbose=4', process.execPath], { timeout: 30_000 }).catch(() => ({ stderr: '' }));
   const expected = getHostSetting('VM_SIGNING_TEAM_ID', 'FLEXCREW_VM_SIGNING_TEAM_ID') || /TeamIdentifier=([A-Z0-9]{10})/.exec(ownSignature.stderr)?.[1];
   const actual = /TeamIdentifier=([A-Z0-9]{10})/.exec(details.stderr)?.[1];
-  if (!expected || actual !== expected) throw new Error('The runtime publisher does not match the configured Apple signing team. Use a signed FlexCrew release or install an explicit local build.');
+  // Outside a signed desktop app (for example the CLI, where process.execPath is node) there is no own
+  // team identity to compare with, so FLEXCREW_VM_SIGNING_TEAM_ID must name the trusted publisher.
+  if (!expected || actual !== expected) throw new Error('The runtime publisher does not match the configured Apple signing team. Use a signed FlexCrew release, set FLEXCREW_VM_SIGNING_TEAM_ID, or install an explicit local build.');
   await execute('/usr/sbin/spctl', ['--assess', '--type', 'execute', runner], { timeout: 30_000 });
   await execute(runner, ['--verify-images', path.join(path.dirname(runner), 'vmlinux-aarch64'), path.join(path.dirname(runner), 'initrd-aarch64.gz')], { timeout: 60_000 });
 }
@@ -87,9 +90,7 @@ export class NativeRuntimeInstaller {
     }
     if (!this.dependencies.supportedHost()) throw new Error('This native runtime release supports Apple Silicon Macs only.');
     await fs.mkdir(this.store.root, { recursive: true, mode: 0o700 });
-    const lock = path.join(this.store.root, 'install.lock');
-    try { await fs.mkdir(lock, { mode: 0o700 }); }
-    catch { throw new Error('A native runtime installation is already in progress.'); }
+    const releaseLock = await acquireInstallLock(this.store.root, 'A native runtime installation is already in progress.');
     const id = randomUUID();
     const versions = path.join(this.store.root, 'versions');
     const staging = path.join(versions, id);
@@ -131,12 +132,14 @@ export class NativeRuntimeInstaller {
       await fs.writeFile(pointer, JSON.stringify({ directory: id, manifestSha256: digest }), { mode: 0o600, flag: 'wx' });
       await fs.rename(pointer, path.join(this.store.root, 'current.json'));
       published = true;
+      // Superseded versions can be ~1 GB each; drop them now that the new pointer is live.
+      await pruneVersions(this.store.root, id);
       options.onProgress?.({ phase: 'Installed; ready for guest verification', downloaded, total });
       return manifest.version;
     } finally {
       if (!published) await fs.rm(staging, { recursive: true, force: true });
       await fs.rm(pointer, { force: true });
-      await fs.rm(lock, { recursive: true, force: true });
+      await releaseLock();
     }
   }
 }

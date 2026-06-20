@@ -3,7 +3,7 @@ import * as path from 'node:path';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
 import { getFlexCrewHome } from '../../paths/flexcrewPaths.js';
-import { hashRuntimeFile } from './NativeRuntimeStore.js';
+import { fileMatchesChecksum } from './NativeRuntimeStore.js';
 
 const asset = z.object({ name: z.enum(['kernel', 'initrd.gz', 'rootfs.tar']), size: z.number().int().positive().max(1024 ** 3), sha256: z.string().regex(/^[a-f0-9]{64}$/) });
 export const portableManifestSchema = z.object({
@@ -42,7 +42,7 @@ export class PortableRuntimeStore {
   }
 
   async verify(runtime: PortableRuntime): Promise<void> {
-    for (const file of runtime.manifest.files) if (await hashRuntimeFile(path.join(runtime.directory, file.name)) !== file.sha256) throw new Error(`Runtime checksum failed: ${file.name}`);
+    for (const file of runtime.manifest.files) if (!await fileMatchesChecksum(path.join(runtime.directory, file.name), file.sha256)) throw new Error(`Runtime checksum failed: ${file.name}`);
   }
 
 }

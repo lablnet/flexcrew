@@ -42,8 +42,43 @@ def receive_request(conn):
     return request
 
 
+_request_context = threading.local()
+CGROUP_ROOT = pathlib.Path('/sys/fs/cgroup')
+
+
 def send(conn, **frame):
+    # Echo the host's request id so a late frame from a cancelled command is never taken for another's reply.
+    request_id = getattr(_request_context, 'request_id', None)
+    if request_id is not None:
+        frame['id'] = request_id
     conn.sendall((json.dumps(frame, ensure_ascii=True) + "\n").encode())
+
+
+def command_limits():
+    """Derive per-command cgroup limits from this guest's own resources instead of fixed constants."""
+    total_kib = 0
+    for line in pathlib.Path('/proc/meminfo').read_text().splitlines():
+        if line.startswith('MemTotal:'):
+            total_kib = int(line.split()[1])
+            break
+    cpus = os.cpu_count() or 1
+    # Leave a quarter of memory and one CPU-worth of headroom for the privileged control service.
+    memory = max(256 * 1024 * 1024, total_kib * 1024 * 3 // 4)
+    return dict(memory=memory, cpu_quota=max(1, cpus) * 100000, pids=128)
+
+
+def remove_cgroup(cgroup):
+    """rmdir can briefly report EBUSY while killed tasks are still being reaped."""
+    for attempt in range(20):
+        try:
+            cgroup.rmdir()
+            return
+        except FileNotFoundError:
+            return
+        except OSError as error:
+            if error.errno != errno.EBUSY or attempt == 19:
+                raise
+            time.sleep(0.05)
 
 
 def validate_mounts(mounts, allow_sources=False):
@@ -133,7 +168,14 @@ class GuestService:
     def handle(self, conn):
         """One command at a time; each connection owns its child process and cancellation."""
         try:
+            _request_context.request_id = None
             request = receive_request(conn)
+            request_id = request.get('id')
+            _request_context.request_id = request_id if isinstance(request_id, int) and not isinstance(request_id, bool) else None
+            if request.get('op') == 'cancel':
+                # A cancel that raced a command's completion has nothing to stop; answering would
+                # produce a frame for no pending request.
+                return
             if request.get('op') == 'health':
                 if self.mounts is None:
                     raise ValueError('Guest has not been configured.')
@@ -154,10 +196,12 @@ class GuestService:
                     raise ValueError("Unknown guest operation.")
             finally:
                 self.lock.release()
-        except (ValueError, OSError, subprocess.SubprocessError, json.JSONDecodeError) as error:
+        except Exception as error:  # noqa: BLE001 - one malformed request must never take down the control service
+            if not isinstance(error, (ValueError, OSError, subprocess.SubprocessError)):
+                print('Unexpected guest error: %r' % (error,), file=sys.stderr, flush=True)
             try:
                 send(conn, exitCode=1, stderr=str(error)[:2048])
-            except OSError:
+            except Exception:  # noqa: BLE001
                 pass
         finally:
             conn.close()
@@ -200,29 +244,38 @@ class GuestService:
     def execute(self, conn, request):
         options, timeout = self.validate_execution(request)
         # Keep a runaway command from starving the privileged control service.
-        cgroup = pathlib.Path('/sys/fs/cgroup') / ('flexcrew-' + uuid.uuid4().hex)
+        cgroup = CGROUP_ROOT / ('flexcrew-' + uuid.uuid4().hex)
         cgroup.mkdir()
-        (cgroup / 'memory.max').write_text(str(1024 * 1024 * 1024))
-        (cgroup / 'memory.swap.max').write_text('0')
-        (cgroup / 'pids.max').write_text('128')
-        (cgroup / 'cpu.max').write_text('200000 100000')
-        options['cgroup'] = str(cgroup)
-        process = subprocess.Popen(["/opt/flexcrew/bin/unshare", *([] if options["network"] else ["--net"]), "--mount", "--pid", "--fork", "--mount-proc", "--", "/usr/bin/python3", "/sbin/flexcrew-exec.py"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
+        process = None
         try:
+            limits = command_limits()
+            (cgroup / 'memory.max').write_text(str(limits['memory']))
+            (cgroup / 'memory.swap.max').write_text('0')
+            (cgroup / 'pids.max').write_text(str(limits['pids']))
+            (cgroup / 'cpu.max').write_text('%d 100000' % limits['cpu_quota'])
+            options['cgroup'] = str(cgroup)
+            process = subprocess.Popen(["/opt/flexcrew/bin/unshare", *([] if options["network"] else ["--net"]), "--mount", "--pid", "--fork", "--mount-proc", "--", "/usr/bin/python3", "/sbin/flexcrew-exec.py"], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
             process.stdin.write(json.dumps(options).encode())
             process.stdin.close()
             stream_process(conn, process, timeout)
         finally:
-            # Kill background descendants even after a successful shell exits.
-            (cgroup / 'cgroup.kill').write_text('1')
+            # Kill background descendants even after a successful shell exits; always release the cgroup,
+            # including when limit setup or process creation failed part-way.
             try:
-                os.killpg(process.pid, signal.SIGKILL)
-            except ProcessLookupError:
+                (cgroup / 'cgroup.kill').write_text('1')
+            except OSError:
                 pass
-            process.wait(timeout=5)
-            process.stdout.close()
-            process.stderr.close()
-            cgroup.rmdir()
+            if process is not None:
+                try:
+                    os.killpg(process.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                try:
+                    process.wait(timeout=5)
+                finally:
+                    process.stdout.close()
+                    process.stderr.close()
+            remove_cgroup(cgroup)
 
 
 def stream_process(conn, process, timeout):

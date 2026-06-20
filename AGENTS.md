@@ -109,6 +109,15 @@ apps/
 - CLI TUI: `pnpm start` or `pnpm --filter flexcrew start`
 - Desktop dev: `pnpm dev:desktop`
 
+## Native VM runtime architecture
+
+- Code lives in `packages/core/src/execution/hypermachine/` (host) and `native/hypermachine/` (guest agent, macOS runner, build scripts). Obtain an installer only through `createRuntimeInstaller()` (`RuntimeInstaller.ts`); `NativeRuntimeInstaller` is the Apple Silicon implementation and Linux/Windows install explicitly selected local builds.
+- Runtimes are immutable `versions/<uuid>` directories activated by one atomically replaced `current.json`; `readVersionedManifest` (`RuntimePointer.ts`) is the only pointer reader. Installers take `acquireInstallLock` (stale-lock recovery) and `pruneVersions` superseded versions after publishing.
+- The host/guest protocol tags every request with an `id`; guests echo it. Cancel and timeout send an in-band `cancel` frame and keep the VM; only an unresponsive guest is torn down. Preserve this when changing `GuestProcessTransport` or `agent.py`.
+- Hypervisor children get an allowlisted environment (`hypervisorEnvironment`) and a resolved binary path; never pass `process.env` through.
+- Share rules are mirrored in TypeScript (`NativeSharePolicy.ts`), the Python agent and the Swift runner. Change them together and update `native/hypermachine/tests/share-vectors.json`, which drives both test suites.
+- Release artifacts carry build-provenance attestations; verify with `gh attestation verify`.
+
 ## Skills architecture
 
 - Skills follow the open `SKILL.md` standard with progressive disclosure: the prompt carries only the generated `flexcrew` guide (`services/skills/GlobalSkillBuilder.ts`) plus a name/description catalog filtered by agent role; bodies load via `use_skill`, bundled files via `read_skill_resource`, discovery via `search_skills`.

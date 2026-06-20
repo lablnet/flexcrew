@@ -150,7 +150,9 @@ export async function* runLocalAgent(request: LocalAgentRequest): AsyncGenerator
       request.prompt +
       tools +
       '\n\nIf you generate a PNG artifact, save it inside the outputs folder in the current working directory.';
-    const invocation = cliInvocation(id, prompt, images, toolUrl);
+    const separator = request.model.indexOf(':');
+    const selectedModel = separator === -1 ? undefined : request.model.slice(separator + 1);
+    const invocation = cliInvocation(id, prompt, images, toolUrl, selectedModel);
     const env = { ...process.env };
     for (const key of [
       'OPENAI_API_KEY',

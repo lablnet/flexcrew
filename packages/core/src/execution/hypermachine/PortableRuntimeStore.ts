@@ -2,6 +2,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
+import { readVersionedManifest } from './RuntimePointer.js';
 import { getFlexCrewHome } from '../../paths/flexcrewPaths.js';
 import { fileMatchesChecksum } from './NativeRuntimeStore.js';
 
@@ -22,16 +23,9 @@ export class PortableRuntimeStore {
     readonly root = path.join(getFlexCrewHome(), 'vm', 'portable', `${platform}-${arch}`)) {}
 
   read(): PortableRuntime | undefined {
-    const pointer = path.join(this.root, 'current.json');
-    if (!fs.existsSync(pointer)) return undefined;
-    if (fs.statSync(pointer).size > 4096) throw new Error('Invalid portable runtime pointer.');
-    const current = z.object({ id: z.string().uuid(), sha256: z.string().regex(/^[a-f0-9]{64}$/) }).parse(JSON.parse(fs.readFileSync(pointer, 'utf8')));
-    const directory = path.join(fs.realpathSync(this.root), 'versions', current.id);
-    if (fs.realpathSync(directory) !== path.resolve(directory)) throw new Error('Runtime version directories cannot be symlinks.');
-    const filename = path.join(directory, 'runtime-manifest.json');
-    if (fs.lstatSync(filename).isSymbolicLink() || fs.statSync(filename).size > 16384) throw new Error('Invalid portable manifest.');
-    const bytes = fs.readFileSync(filename);
-    if (createHash('sha256').update(bytes).digest('hex') !== current.sha256) throw new Error('Portable runtime manifest was modified.');
+    const current = readVersionedManifest(this.root, { id: 'id', hash: 'sha256' }, 'Portable runtime');
+    if (!current) return undefined;
+    const { directory, bytes } = current;
     const manifest = portableManifestSchema.parse(JSON.parse(bytes.toString('utf8')));
     if (manifest.platform !== this.platform || manifest.arch !== this.arch) throw new Error('Runtime does not match this host platform/architecture.');
     for (const file of manifest.files) {

@@ -2,6 +2,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
+import { readVersionedManifest } from './RuntimePointer.js';
 import { getFlexCrewHome } from '../../paths/flexcrewPaths.js';
 
 const MIB = 1024 * 1024;
@@ -24,16 +25,9 @@ export class NativeRuntimeStore {
   constructor(readonly root = path.join(getFlexCrewHome(), 'vm', 'runtime')) {}
 
   read(): InstalledNativeRuntime | undefined {
-    const pointer = path.join(this.root, 'current.json');
-    if (!fs.existsSync(pointer)) return undefined;
-    if (fs.statSync(pointer).size > 4096) throw new Error('Invalid native runtime installation pointer.');
-    const current = z.object({ directory: z.string().uuid(), manifestSha256: z.string().regex(/^[a-f0-9]{64}$/) }).parse(JSON.parse(fs.readFileSync(pointer, 'utf8')));
-    const directory = path.join(fs.realpathSync(this.root), 'versions', current.directory);
-    if (fs.realpathSync(directory) !== path.resolve(directory)) throw new Error('Native runtime directories cannot be symlinks.');
-    const manifestPath = path.join(directory, 'runtime-manifest.json');
-    if (fs.statSync(manifestPath).size > 16384) throw new Error('Native runtime manifest is too large.');
-    const bytes = fs.readFileSync(manifestPath);
-    if (createHash('sha256').update(bytes).digest('hex') !== current.manifestSha256) throw new Error('Native runtime manifest changed after installation.');
+    const current = readVersionedManifest(this.root, { id: 'directory', hash: 'manifestSha256' }, 'Native runtime');
+    if (!current) return undefined;
+    const { directory, bytes } = current;
     const manifest = nativeRuntimeManifestSchema.parse(JSON.parse(bytes.toString('utf8')));
     for (const file of manifest.files) {
       const target = path.join(directory, file.name);

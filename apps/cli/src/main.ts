@@ -251,8 +251,8 @@ export function main(): void {
         await import('@flexcrew/core/execution/hypermachine/VmImageDownloader.js');
 
       if (opts.installLocal) {
-        const { NativeRuntimeInstaller } = await import('@flexcrew/core/execution/hypermachine/NativeRuntimeInstaller.js');
-        try { await new NativeRuntimeInstaller().install({ localDirectory: opts.installLocal }); }
+        const { createRuntimeInstaller } = await import('@flexcrew/core/execution/hypermachine/RuntimeInstaller.js');
+        try { await createRuntimeInstaller().install({ localDirectory: opts.installLocal }); }
         catch (error) { console.error(error instanceof Error ? error.message : String(error)); process.exitCode = 1; return; }
       }
       const status = nativeVmStatus();

@@ -21,6 +21,9 @@ MAX_REQUEST = 1024 * 1024
 MAX_OUTPUT = 4 * 1024 * 1024
 MAX_TIMEOUT = 3600
 PORT = 52
+WRITE_TIMEOUT = 30
+# Mirrors NativeSharePolicy (TypeScript) and RunnerConfiguration (Swift); tests/share-vectors.json pins all three.
+MAX_TAG_LENGTH = 31
 
 
 def receive_request(conn):
@@ -90,11 +93,12 @@ def validate_mounts(mounts, allow_sources=False):
         if not isinstance(mount, dict):
             raise ValueError("Invalid mount descriptor.")
         tag, target, read_only = mount.get("tag"), mount.get("guestPath"), mount.get("readOnly")
-        if not isinstance(tag, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", tag) or tag in tags:
+        if not isinstance(tag, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,%d}" % MAX_TAG_LENGTH, tag) or tag in tags:
             raise ValueError("Invalid or duplicate share tag.")
         if not isinstance(target, str) or not target.startswith("/") or "\x00" in target or "\n" in target or "\\" in target:
             raise ValueError("Invalid guest mount path.")
-        if os.path.normpath(target) != target or target in ("/", "/tmp", "/mnt", "/mnt/flexcrew"):
+        # POSIX normpath preserves a leading "//", which the host policy rejects; keep both sides identical.
+        if os.path.normpath(target) != target or target.startswith("//") or target in ("/", "/tmp", "/mnt", "/mnt/flexcrew"):
             raise ValueError("Unsafe guest mount path.")
         if any(target == root or target.startswith(root + "/") for root in forbidden):
             raise ValueError("Mount would hide guest system files.")
@@ -361,6 +365,10 @@ class StreamConnection:
 
     def sendall(self, data):
         while data:
+            # A host that stopped reading must not freeze the service (and its command deadline) in a blocking write.
+            if not select.select([], [self.writer], [], WRITE_TIMEOUT)[1]:
+                self.eof = True
+                raise TimeoutError('Native guest channel is not draining.')
             try:
                 count = os.write(self.writer, data)
             except OSError:

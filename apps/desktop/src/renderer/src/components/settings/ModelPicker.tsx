@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { ProviderId } from '@flexcrew/core/services/settings/types.js';
-import { allProviderCatalog, providerNeedsKey } from '@flexcrew/core/services/settings/types.js';
+import { allProviderCatalog, isLocalAgent, providerNeedsKey } from '@flexcrew/core/services/settings/types.js';
 import { useSettingsSnapshot, setSettingsSnapshot } from '../../hooks/useSettingsSnapshot.js';
 import { SearchableSelect } from './SearchableSelect.js';
 
@@ -27,7 +27,9 @@ export function ModelPicker({ model, disabled }: { model?: string; disabled?: bo
     void (async () => {
       const results = await Promise.all(snapshot.providers.filter(p => p.hasKey || !providerNeedsKey(p.id)).map(async provider => {
         const configured = provider.enabledModels;
-        if (configured !== undefined) return { id: provider.id, models: configured.map(id => ({ id, name: provider.modelNames?.[id] ?? id })) };
+        const legacyLocalDefault =
+          isLocalAgent(provider.id) && configured?.length === 1 && configured[0] === 'default';
+        if (configured !== undefined && !legacyLocalDefault) return { id: provider.id, models: configured.map(id => ({ id, name: provider.modelNames?.[id] ?? id })) };
         try { return { id: provider.id, models: (await window.agentApi.discoverModels(provider.id)).models }; }
         catch { return { id: provider.id, models: provider.model ? [{ id: provider.model, name: provider.model }] : [] }; }
       }));
@@ -46,7 +48,9 @@ export function ModelPicker({ model, disabled }: { model?: string; disabled?: bo
     try {
       const latest = await window.agentApi.getSettings();
       const provider = latest.providers.find(item => item.id === id);
-      if (!provider || provider.enabledModels && !provider.enabledModels.includes(nextModel)) throw new Error('Enable this model in Settings before selecting it.');
+      const legacyLocalDefault =
+        isLocalAgent(id) && provider?.enabledModels?.length === 1 && provider.enabledModels[0] === 'default';
+      if (!provider || (!legacyLocalDefault && provider.enabledModels && !provider.enabledModels.includes(nextModel))) throw new Error('Enable this model in Settings before selecting it.');
       setSettingsSnapshot(await window.agentApi.saveProvider({ id, endpoint: provider.endpoint, model: nextModel, revision: latest.revision, makeDefault: true }));
       return true;
     } catch (error) { setError(error instanceof Error ? error.message : 'Could not switch models.'); return false; }

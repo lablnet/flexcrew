@@ -19,6 +19,7 @@ import {
 import { desktopAgentConfig } from '@flexcrew/core/services/settings/agentConfig.js';
 import { CredentialStore } from './credentialStore.js';
 import { discoverModels, validateEndpoint } from './providerDiscovery.js';
+import { discoverLocalAgentModels } from '../localAgents/models.js';
 import { setMcpCredentialResolver } from '@flexcrew/core/services/mcp/credentials.js';
 
 type PrepareActivation = () => (() => void) | undefined;
@@ -171,12 +172,15 @@ export class DesktopSettingsService {
       workspaceId: input.workspaceId ?? previous?.workspaceId,
     });
     if (isLocalAgent(parsed.id)) {
-      if (
-        parsed.endpoint !== `local://${parsed.id}` ||
-        input.apiKey ||
-        parsed.model !== 'default'
-      ) {
+      if (parsed.endpoint !== `local://${parsed.id}` || input.apiKey) {
         throw new Error('Connect a detected local agent from Settings.');
+      }
+      if (
+        input.enabledModels === undefined &&
+        parsed.enabledModels?.length === 1 &&
+        parsed.enabledModels[0] === 'default'
+      ) {
+        parsed.enabledModels = undefined;
       }
     } else {
       parsed.endpoint = validateEndpoint(parsed.id, parsed.endpoint);
@@ -241,12 +245,15 @@ export class DesktopSettingsService {
     refresh = false
   ): Promise<ModelDiscovery> {
     if (!allProviderCatalog.some((p) => p.id === id)) throw new Error('Unsupported provider.');
-    if (isLocalAgent(id))
-      return {
-        models: [{ id: 'default', name: 'CLI default' }],
-        fetchedAt: new Date().toISOString(),
-        cached: false,
-      };
+    if (isLocalAgent(id)) {
+      const cacheKey = `${id}:local`;
+      if (!refresh && this.cache.has(cacheKey)) {
+        return { ...this.cache.get(cacheKey)!, cached: true };
+      }
+      const result = await discoverLocalAgentModels(id);
+      this.cache.set(cacheKey, result);
+      return result;
+    }
     const resolved = apiKey?.trim()
       ? {
           baseURL:

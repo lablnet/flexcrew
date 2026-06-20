@@ -31,13 +31,13 @@ export async function verifyLocalAgent(id: LocalAgentId): Promise<void> {
   const binary = findLocalAgent(id);
   if (!binary) throw new Error('Install the CLI or add it to PATH, then scan again.');
   try {
-    const { stdout } = await promisify(execFile)(
+    const { stdout, stderr } = await promisify(execFile)(
       binary.command,
       [...binary.prefix, ...(id === 'codex-cli' ? ['exec', '--help'] : ['--help'])],
       { cwd: tmpdir(), timeout: 5_000, maxBuffer: 256 * 1024, windowsHide: true }
     );
     const flag = id === 'codex-cli' ? '--json' : '--output-format';
-    if (!stdout.includes(flag)) throw new Error('Missing headless output support');
+    if (!`${stdout}\n${stderr}`.includes(flag)) throw new Error('Missing headless output support');
   } catch {
     throw new Error(
       'The detected executable did not respond as a supported agent CLI. Check your PATH or update the CLI.'
@@ -150,7 +150,9 @@ export async function* runLocalAgent(request: LocalAgentRequest): AsyncGenerator
       request.prompt +
       tools +
       '\n\nIf you generate a PNG artifact, save it inside the outputs folder in the current working directory.';
-    const invocation = cliInvocation(id, prompt, images, toolUrl);
+    const separator = request.model.indexOf(':');
+    const selectedModel = separator === -1 ? undefined : request.model.slice(separator + 1);
+    const invocation = cliInvocation(id, prompt, images, toolUrl, selectedModel);
     const env = { ...process.env };
     for (const key of [
       'OPENAI_API_KEY',
@@ -161,6 +163,7 @@ export async function* runLocalAgent(request: LocalAgentRequest): AsyncGenerator
       'GEMINI_API_KEY',
       'GOOGLE_API_KEY',
       'GOOGLE_GENAI_API_KEY',
+      'XAI_API_KEY',
     ])
       delete env[key];
     if (id === 'claude-cli' && toolUrl) {

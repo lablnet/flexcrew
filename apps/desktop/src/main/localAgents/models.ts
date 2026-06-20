@@ -1,5 +1,7 @@
-import { execFile } from 'node:child_process';
-import { tmpdir } from 'node:os';
+import { execFile, spawn } from 'node:child_process';
+import { readFile } from 'node:fs/promises';
+import { homedir, tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { promisify } from 'node:util';
 import type {
   LocalAgentId,
@@ -67,9 +69,92 @@ export function parseCliModelList(output: string): DiscoveredModel[] {
   return models;
 }
 
+async function queryCodexAppServer(command: string, prefix: string[]): Promise<DiscoveredModel[]> {
+  return new Promise((resolve) => {
+    let settled = false;
+    const finish = (models: DiscoveredModel[]) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      try { child.kill(); } catch {}
+      resolve(models);
+    };
+    const child = spawn(command, [...prefix, 'app-server'], {
+      cwd: tmpdir(),
+      windowsHide: true,
+      stdio: ['pipe', 'pipe', 'ignore'],
+    });
+    const timer = setTimeout(() => finish([]), 12_000);
+    child.on('error', () => finish([]));
+    child.on('close', () => finish([]));
+
+    let buffer = '';
+    child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
+      buffer += chunk;
+      const lines = buffer.split('\n');
+      buffer = lines.pop() ?? '';
+      for (const line of lines) {
+        if (!line.trim()) continue;
+        try {
+          const msg = JSON.parse(line) as {
+            id?: number;
+            result?: { data?: Array<{ id?: string; model?: string; displayName?: string; hidden?: boolean }> };
+          };
+          if (msg.id === 1) {
+            child.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'initialized', params: {} }) + '\n');
+            child.stdin.write(JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'model/list', params: {} }) + '\n');
+          } else if (msg.id === 2) {
+            const items = Array.isArray(msg.result?.data) ? msg.result.data : [];
+            const models = items
+              .filter((item) => item && item.hidden !== true && (item.id || item.model))
+              .map((item) => {
+                const modelId = (item.id ?? item.model)!;
+                return { id: modelId, name: item.displayName || modelId };
+              });
+            finish(models);
+            return;
+          }
+        } catch {
+          // Ignore non-JSON lines.
+        }
+      }
+    });
+
+    child.stdin.write(
+      JSON.stringify({
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'initialize',
+        params: { clientInfo: { name: 'flexcrew', version: '0.1.0' } },
+      }) + '\n'
+    );
+  });
+}
+
+async function readCodexModelsCache(): Promise<DiscoveredModel[]> {
+  try {
+    const codexHome = process.env.CODEX_HOME || join(homedir(), '.codex');
+    const raw = await readFile(join(codexHome, 'models_cache.json'), 'utf8');
+    const parsed = JSON.parse(raw) as {
+      models?: Array<{ slug?: string; display_name?: string; visibility?: string; hidden?: boolean }>;
+    };
+    if (!Array.isArray(parsed.models)) return [];
+    return parsed.models
+      .filter((item) => item?.slug && item.hidden !== true && item.visibility !== 'hide')
+      .map((item) => ({ id: item.slug!, name: item.display_name || item.slug! }));
+  } catch {
+    return [];
+  }
+}
+
 async function queryCliModels(id: LocalAgentId): Promise<DiscoveredModel[]> {
-  if (id !== 'antigravity-cli' && id !== 'cursor-cli') return [];
   const binary = findLocalAgent(id);
+  if (id === 'codex-cli') {
+    const live = binary ? await queryCodexAppServer(binary.command, binary.prefix) : [];
+    if (live.length) return live;
+    return readCodexModelsCache();
+  }
+  if (id !== 'antigravity-cli' && id !== 'cursor-cli') return [];
   if (!binary) return [];
   try {
     const { stdout, stderr } = await promisify(execFile)(

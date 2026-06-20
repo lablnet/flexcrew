@@ -163,6 +163,7 @@ export async function* runLocalAgent(request: LocalAgentRequest): AsyncGenerator
       'GEMINI_API_KEY',
       'GOOGLE_API_KEY',
       'GOOGLE_GENAI_API_KEY',
+      'XAI_API_KEY',
     ])
       delete env[key];
     if (id === 'claude-cli' && toolUrl) {

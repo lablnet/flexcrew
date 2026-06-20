@@ -41,6 +41,11 @@ export function cliInvocation(id: LocalAgentId, prompt: string, images: ImageInp
     case 'antigravity-cli':
       return { args: ['--sandbox', '--disable-slash-commands', ...(explicitModel ? ['--model', explicitModel] : []), '--input-format', 'stream-json', '--output-format', 'stream-json'],
         stdin: JSON.stringify({ event: 'user', message: { content: prompt } }) + '\n' };
+    case 'grok-cli':
+      return {
+        args: ['-p', prompt, ...(explicitModel ? ['--model', explicitModel] : []), '--output-format', 'streaming-json', '--no-alt-screen'],
+        stdin: '',
+      };
   }
 }
 
@@ -65,6 +70,12 @@ export function parseCliLine(id: LocalAgentId, line: string): { delta?: string; 
       return { failed: result.status !== 'SUCCESS', final: typeof result.response === 'string' ? result.response : undefined };
     }
     if (step.step_type === 'agent_response' && typeof step.text_delta === 'string') return { delta: step.text_delta };
+  } else if (id === 'grok-cli') {
+    if (event.type === 'error') return { failed: true };
+    if (event.type === 'text' && typeof event.data === 'string') return { delta: event.data };
+    const part = record(event.part);
+    if (event.type === 'text' && typeof part.text === 'string') return { delta: part.text };
+    if (event.type === 'text' && typeof event.text === 'string') return { delta: event.text };
   } else {
     if (event.type === 'result') {
       return { failed: event.is_error === true || (typeof event.subtype === 'string' && event.subtype.startsWith('error')),

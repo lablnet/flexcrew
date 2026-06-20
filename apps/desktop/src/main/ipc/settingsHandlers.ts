@@ -56,15 +56,20 @@ export function registerSettingsHandlers(
     if (!isLocalAgent(id)) throw new Error('Unknown local agent.');
     assertSettingsIdle();
     await verifyLocalAgent(id);
+    const discovered = await desktopSettings.models(id, undefined, undefined, true);
     assertSettingsIdle();
     const provider = localAgentCatalog.find((item) => item.id === id)!;
+    const defaultModel =
+      discovered.models.find((item) => item.id !== 'default')?.id ??
+      discovered.models[0]?.id ??
+      'default';
+    const modelNames = Object.fromEntries(discovered.models.map((item) => [item.id, item.name]));
     const result = desktopSettings.save(
       {
         id,
         endpoint: provider.endpoint,
-        model: 'default',
-        enabledModels: ['default'],
-        modelNames: { default: 'CLI default' },
+        model: defaultModel,
+        modelNames,
         makeDefault: true,
         revision: desktopSettings.store.read().revision,
       },

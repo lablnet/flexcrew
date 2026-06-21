@@ -11,6 +11,7 @@ export const installLinks: Record<LocalAgentId, string> = {
   'claude-cli': 'https://code.claude.com/docs/en/setup',
   'cursor-cli': 'https://cursor.com/docs/cli/installation',
   'antigravity-cli': 'https://antigravity.google/docs/cli/',
+  'grok-cli': 'https://docs.x.ai/docs/overview',
 };
 
 const commandNames: Record<LocalAgentId, string[]> = {
@@ -18,6 +19,7 @@ const commandNames: Record<LocalAgentId, string[]> = {
   'claude-cli': ['claude'],
   'cursor-cli': ['cursor-agent', 'agent'],
   'antigravity-cli': ['agy'],
+  'grok-cli': ['grok', 'grok-build'],
 };
 
 function executable(file: string): boolean {
@@ -33,7 +35,7 @@ function searchDirectories(): string[] {
   const standard = windows
     ? [join(home, '.local', 'bin'), join(home, 'AppData', 'Roaming', 'npm'),
       join(home, 'AppData', 'Local', 'Programs', 'Cursor', 'resources', 'app', 'bin')]
-    : [join(home, '.local', 'bin'), join(home, '.local', 'share', 'antigravity', 'bin'),
+    : [join(home, '.local', 'bin'), join(home, '.grok', 'bin'), join(home, '.local', 'share', 'antigravity', 'bin'),
       join(home, 'bin'), join(home, '.npm-global', 'bin'), '/opt/homebrew/bin', '/usr/local/bin', '/usr/bin', '/snap/bin'];
   return [...new Set([...(process.env.PATH ?? '').split(delimiter), ...standard])].filter(isAbsolute);
 }
@@ -108,8 +110,8 @@ export async function detectLocalAgents(): Promise<LocalAgentDetection> {
       { name: 'Cursor', installed: installed(['Cursor'], ['cursor']) },
       { name: 'Antigravity', installed: installed(['Antigravity', 'Antigravity IDE'], ['antigravity']) },
       { name: 'Claude Desktop', installed: installed(['Claude', 'Claude Desktop']) },
-      { name: 'Codex Desktop', installed: installed(['Codex', 'Codex Desktop']) },
       { name: 'ChatGPT Desktop', installed: installed(['ChatGPT', 'ChatGPT Desktop']) },
+      { name: 'Grok Build', installed: installed(['Grok Build', 'Grok'], ['grok-build', 'grok']) },
     ],
     agents: localAgentCatalog.map(({ id }) => ({ id, path: findLocalAgent(id)?.path })),
   };

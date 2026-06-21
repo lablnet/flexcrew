@@ -13,6 +13,12 @@ import type { SideChatEvent, SideChatRequest } from './sideChat.js';
 export type { ApprovalChoice };
 
 export interface AgentApi {
+  getVmStatus(): Promise<DesktopAgentState['vmStatus']>;
+  getNativeRuntime(): Promise<import('@flexcrew/core/types/nativeRuntime.js').NativeRuntimeStatus>;
+  installNativeRuntime(): Promise<import('@flexcrew/core/types/nativeRuntime.js').NativeRuntimeStatus>;
+  installLocalNativeRuntime(): Promise<import('@flexcrew/core/types/nativeRuntime.js').NativeRuntimeStatus>;
+  startNativeRuntime(): Promise<import('@flexcrew/core/types/nativeRuntime.js').NativeRuntimeStatus>;
+  stopNativeRuntime(): Promise<import('@flexcrew/core/types/nativeRuntime.js').NativeRuntimeStatus>;
   sendSideChat(request: SideChatRequest): Promise<void>;
   stopSideChat(id: string): Promise<void>;
   discardSideChat(id: string): Promise<void>;

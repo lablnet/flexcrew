@@ -3,9 +3,20 @@ import { VmBridge } from '../../types/bridge.js';
 import { getHypermachine, HypermachineManager } from '../hypermachine/HypermachineManager.js';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { getVmConfiguration } from '../vmConfiguration.js';
+import { getProtectedSkillRoots, isProtectedSkillPath } from '../../services/skills/SkillProtection.js';
+import { currentToolSignal } from '../../services/agent/interrupt.js';
+
+/** Split only at the first equals sign; values may contain additional equals signs. */
+function guestEnvironment(): Record<string, string> {
+  return Object.fromEntries(getVmConfiguration().environment.map(entry => {
+    const separator = entry.indexOf('=');
+    return [entry.slice(0, separator), entry.slice(separator + 1)];
+  }));
+}
 
 /**
- * Creates a VmBridge powered by the zero-dependency native OS hypervisor (Hypermachine).
+ * Creates a VmBridge powered by the platform-native hypervisor (Hypermachine).
  *
  * @since 0.1.0
  * @author Muhammad Umer Farooq<umer@lablnet.com>
@@ -15,6 +26,8 @@ export function createNativeHypermachineBridge(customManager?: HypermachineManag
 
   return {
     isolation: 'native-vm',
+    get networkIsolation() { const readiness = hypermachine.getReadiness(); return readiness.internet ? 'per-command' as const : readiness.networkDisabled ? 'disabled' as const : undefined; },
+    cancelCommands: () => hypermachine.cancelCommands(),
     async isAvailable(): Promise<boolean> {
       return hypermachine.isAvailable();
     },
@@ -52,6 +65,7 @@ export function createNativeHypermachineBridge(customManager?: HypermachineManag
     async withSkillWorkspace(workspaceRoot, skillRoot, action) {
       if (!hypermachine.getReadiness().sharedDirectories) throw new Error('This VM transport does not support verified workspace mounts.');
       const workspace = fs.realpathSync(workspaceRoot);
+      if (isProtectedSkillPath(workspace)) throw new Error('Protected skill directories cannot be writable workspaces.');
       const skill = fs.realpathSync(skillRoot);
       const bundle = path.dirname(skill);
       if (workspace === path.parse(workspace).root || bundle === path.parse(bundle).root) throw new Error('Sharing an entire host filesystem is not permitted.');
@@ -70,23 +84,33 @@ export function createNativeHypermachineBridge(customManager?: HypermachineManag
       ] }, () => action({ workspaceRoot: '/mnt/flexcrew/workspace', skillRoot: `/mnt/flexcrew/skills/${path.basename(skill)}` }), { releaseAfter: true });
     },
 
-    async runProtectedCommand(command, cwd, timeoutSec) {
+    async runProtectedCommand(command, cwd, timeoutSec, options) {
       if (!hypermachine.getReadiness().sharedDirectories) throw new Error('Protected workspace mounts are unavailable.');
       const workspace = fs.realpathSync(cwd);
+      if (isProtectedSkillPath(workspace)) throw new Error('Protected skill directories cannot be command workspaces.');
       if (workspace === path.parse(workspace).root) throw new Error('Sharing the host filesystem root is not permitted.');
+      const guestWorkspace = process.platform === 'win32' ? '/mnt/flexcrew/workspace' : workspace;
       return hypermachine.withConfiguration({ sharedDirectories: [
-        { tag: 'flexcrew-workspace', hostPath: workspace, guestPath: workspace, readOnly: false },
+        { tag: 'flexcrew-workspace', hostPath: workspace, guestPath: guestWorkspace, readOnly: false },
       ] }, async () => {
-        const result = await hypermachine.run({ cmd: protectedGuestCommand(command, workspace), cwd: workspace, timeoutSec });
+        const nativeGuest = hypermachine.getReadiness().guestIsolation === 'v1';
+        const maskPaths = getProtectedSkillRoots().flatMap(root => {
+          const relative = path.relative(workspace, root);
+          return relative && relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative) ? [path.posix.join(guestWorkspace, ...relative.split(path.sep))] : [];
+        });
+        const result = await hypermachine.run({ cmd: nativeGuest ? command : protectedGuestCommand(command, guestWorkspace), maskPaths: nativeGuest ? maskPaths : undefined, cwd: guestWorkspace, timeoutSec, network: options?.network === true, env: guestEnvironment(), signal: currentToolSignal() });
         return { exitCode: result.exitCode, stdout: result.stdout, stderr: result.stderr };
       }, { releaseAfter: true });
     },
 
-    async runCommand(command: string, cwd: string, timeoutSec: number): Promise<{ exitCode: number; stdout: string; stderr: string }> {
+    async runCommand(command: string, cwd: string, timeoutSec: number, options?: { network?: boolean }): Promise<{ exitCode: number; stdout: string; stderr: string }> {
       const res = await hypermachine.run({
+        network: options?.network === true,
         cmd: command,
         cwd,
         timeoutSec,
+        env: guestEnvironment(),
+        signal: currentToolSignal(),
       });
 
       return {

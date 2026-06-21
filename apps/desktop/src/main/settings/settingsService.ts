@@ -1,4 +1,5 @@
 import * as path from 'node:path';
+import { activeVmEnvironment } from '@flexcrew/core/services/settings/vmEnvironments.js';
 import { setConnectorSecretCodec } from '@flexcrew/core/services/connectors/tokenStore.js';
 import { SettingsStore } from '@flexcrew/core/services/settings/store.js';
 import {
@@ -345,12 +346,18 @@ export class DesktopSettingsService {
 
   runtimeValue(key: string): string | undefined {
     const p = this.read().preferences;
+    const vm = activeVmEnvironment(p);
     const values: Record<string, string> = {
       DATAHUB_RUN_TIMEOUT_MS: String(p.datahubRunTimeoutMs),
       DATAHUB_HANDOFF_TIMEOUT_MS: String(p.datahubHandoffTimeoutMs),
-      VM_KVM_RUNNER: p.vmKvmRunner,
-      VM_VZ_RUNNER: p.vmVzRunner,
-      VM_RELEASE_URL: p.vmReleaseUrl,
+      VM_KVM_RUNNER: vm.kvmRunner,
+      VM_VZ_RUNNER: vm.vzRunner,
+      VM_RELEASE_URL: vm.releaseUrl,
+      VM_SIGNING_TEAM_ID: vm.signingTeamId,
+      VM_PROVIDER: vm.provider,
+      VM_DOCKER_IMAGE: vm.image,
+      VM_LIMA_INSTANCE: vm.instance,
+      VM_ENVIRONMENT: JSON.stringify(vm.environment),
     };
     return values[key] || undefined;
   }

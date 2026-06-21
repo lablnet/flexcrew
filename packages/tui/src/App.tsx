@@ -21,7 +21,7 @@ import { formatSubagentStatusLabel } from '@flexcrew/core/services/agent/subagen
 
 function approvalTypeLabel(type: string): string {
   switch (type) {
-    case 'skill_network': return 'Skill Network Access';
+    case 'skill_network': return 'VM Internet Access';
     case 'shell': return 'Shell Command';
     case 'file_write': return 'Create/Overwrite File';
     case 'file_edit': return 'Edit File';

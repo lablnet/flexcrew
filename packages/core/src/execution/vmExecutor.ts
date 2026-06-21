@@ -18,7 +18,7 @@ import { CommandResult, CommandRunOptions } from '../types/execution.js';
 export async function runInVm(command: string, opts: CommandRunOptions): Promise<CommandResult> {
   const bridge = getVmBridge();
   if (bridge?.runProtectedCommand && await bridge.isAvailable()) {
-    return { ...await bridge.runProtectedCommand(command, opts.cwd, opts.timeout), tier: 'vm' };
+    return { ...await bridge.runProtectedCommand(command, opts.cwd, opts.timeout, { network: opts.network === true }), tier: 'vm' };
   }
   return {
     exitCode: 1, stdout: '',

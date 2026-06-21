@@ -240,6 +240,12 @@ const agentApi = {
     void ipcRenderer.invoke('agent:qa-cancel', id);
   },
   getState: (): Promise<DesktopAgentState | null> => ipcRenderer.invoke('agent:get-state'),
+  getVmStatus: (): Promise<DesktopAgentState['vmStatus']> => ipcRenderer.invoke('settings:vm-status'),
+  getNativeRuntime: () => ipcRenderer.invoke('settings:native-runtime'),
+  installNativeRuntime: () => ipcRenderer.invoke('settings:install-native-runtime'),
+  installLocalNativeRuntime: () => ipcRenderer.invoke('settings:install-local-native-runtime'),
+  startNativeRuntime: () => ipcRenderer.invoke('settings:start-native-runtime'),
+  stopNativeRuntime: () => ipcRenderer.invoke('settings:stop-native-runtime'),
   listCommands: (): Promise<SlashCommandInfo[]> => ipcRenderer.invoke('agent:list-commands'),
   listSkills: (): Promise<SkillInfo[]> => ipcRenderer.invoke('agent:list-skills'),
   skillDiagnosticCatalog: () => ipcRenderer.invoke('skills:catalog'),

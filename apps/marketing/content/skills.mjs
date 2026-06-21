@@ -57,7 +57,7 @@ export const skills = {
     {
       id: 'runtime', title: 'Instructions today. Script execution when the runtime is ready.',
       paragraphs: [
-        'The skills catalog, on-demand instructions, mentions, diagnostics interface, and artifact viewer are implemented. Completing the bundled native VM runtime is separate follow-up work. A stock installation can therefore show VM Offline or Blocked for script-based operations.',
+        'The skills catalog, on-demand instructions, mentions, diagnostics interface, and artifact viewer are implemented. Completing the bundled native VM runtime is separate follow-up work: macOS, Windows and Linux runtimes can be built and installed locally, but signed release downloads are not published yet. A stock installation can therefore show VM Offline or Blocked for script-based operations.',
         'Bundled scripts require a verified native VM with workspace mounts and the necessary dependencies. They do not fall back to your host or Docker. Network access for a skill script requires explicit approval. You can still use instruction-based workflows with your agent’s permitted tools while VM-backed execution is unavailable.',
         'Dedicated Finance and DataHub modes keep their narrower tool boundaries. External CLI agents cannot load private skill instructions when there is no private content transport. Check the selected agent and its diagnostics rather than assuming every skill runs in every mode.',
       ],

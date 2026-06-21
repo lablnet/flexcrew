@@ -32,12 +32,14 @@ resolveExecutionTier(config):
 ### Desktop & CLI VM service
 
 `HypermachineManager` distinguishes OS support from an installed command transport. OS support alone does not make a backend ready:
-1. **macOS**: Apple `Virtualization.framework` (`native/hypermachine/mac/vz-runner`)
-2. **Windows**: Native Hyper-V / distroless WSL2 (`wsl.exe --import`)
-3. **Linux**: Direct `/dev/kvm` (`native/hypermachine/linux/kvm-runner`)
+1. **macOS (Apple Silicon)**: Apple `Virtualization.framework` through the signed `vz-runner` (`native/hypermachine/mac/`).
+2. **Windows**: a dedicated FlexCrew WSL2 distribution (`wsl.exe --import`), driven by `ManagedGuestDriver` over a private stdio channel.
+3. **Linux**: QEMU accelerated by `/dev/kvm` (9p shares, VirtIO serial), also driven by `ManagedGuestDriver`. The old C `kvm-runner` was removed.
 4. **Fallback**: Lima → WSL2 → Docker via `nativeVmExecutor.ts`.
 
-The bundled KVM runner has no guest command channel and is unavailable for execution. A macOS runner must provide a guest command/mount transport; the prototype Swift runner alone is insufficient. Host execution is never substituted for a missing native transport.
+All three native backends run the same guest agent (`native/hypermachine/guest/agent.py`). Host execution is never substituted for a missing native transport. Install steps per platform: [native/hypermachine/README.md](../native/hypermachine/README.md) (macOS) and [PORTABLE_RUNTIME.md](../native/hypermachine/PORTABLE_RUNTIME.md) (Linux, Windows).
+
+On the Linux and Windows private channel each request carries an integer `id` that the guest echoes on every frame. Cancelling or timing out a command sends an in-band `{"op":"cancel"}` frame and keeps the VM; frames with a different `id` are ignored, and only a guest that does not answer within five seconds is torn down. macOS opens a fresh connection per command, so it needs no ids.
 
 ### Skill execution and workspace shares
 

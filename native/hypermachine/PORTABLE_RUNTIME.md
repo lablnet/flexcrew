@@ -75,7 +75,7 @@ In Windows PowerShell, use `py -3` in place of `python3` when that is how Python
 
 Linux packages contain `kernel`, `initrd.gz` and `runtime-manifest.json`. Windows packages contain `rootfs.tar` and `runtime-manifest.json`. The manifests contain platform/architecture, version, sizes and SHA-256 digests. Never mix files from different builds.
 
-`.github/workflows/build-portable-vm.yml` builds all four packages as downloadable workflow artifacts. It does not publish unsigned runtime releases. Real KVM/WSL tests are separate opt-in jobs on dedicated `flexcrew-native-vm` runners. Published remote Linux/Windows downloads remain disabled until a publisher-verification/distribution mechanism is provided. **Install local build** is an explicit trust decision for the selected build, not a publisher signature check.
+`.github/workflows/build-portable-vm.yml` builds all four packages as downloadable workflow artifacts with build-provenance attestations (check one with `gh attestation verify <file> --repo <owner>/<repo>`). It does not publish unsigned runtime releases. Real KVM/WSL tests are separate opt-in jobs on dedicated `flexcrew-native-vm` runners. Published remote Linux/Windows downloads remain disabled until a publisher-verification/distribution mechanism is provided. **Install local build** is an explicit trust decision for the selected build, not a publisher signature check.
 
 ## 3. Install and start in FlexCrew
 
@@ -86,7 +86,7 @@ Copy the complete target package folder to the matching target OS, then:
 3. Choose **Install local build** and select the folder containing `runtime-manifest.json`.
 4. Choose **Start & verify**.
 
-Linux installs immutable kernel/initramfs versions. Windows additionally imports a new `FlexCrew-<UUID>` WSL2 distribution in the user's private FlexCrew runtime directory and verifies its configuration. Installation failures leave the previous active pointer intact. Each Windows update creates a separate managed distribution; existing user distributions are never overwritten or terminated. Old installed versions/distributions are retained rather than silently deleted.
+Linux installs immutable kernel/initramfs versions. Windows additionally imports a new `FlexCrew-<UUID>` WSL2 distribution in the user's private FlexCrew runtime directory and verifies its configuration. Installation failures leave the previous active pointer intact. Each Windows update creates a separate managed distribution; existing user distributions are never overwritten or terminated. After a new version is activated, FlexCrew removes the superseded runtime versions it installed earlier and unregisters their `FlexCrew-<UUID>` distributions (only names matching that exact pattern, never other distributions). Do not install an update while a guest from the previous version is still running. A crashed installer's lock is reclaimed automatically; a concurrent install is rejected.
 
 A CLI alternative, after building the app packages, is:
 

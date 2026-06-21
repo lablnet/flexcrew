@@ -1,5 +1,11 @@
 # Native VM runtimes
 
+| Host | Runtime | Build | Install |
+| --- | --- | --- | --- |
+| macOS (Apple Silicon) | Virtualization.framework + signed `vz-runner` | `build-rootfs.sh`, `build-mac-runner.sh`, `package-runtime.py` (below) | Settings → Virtual machines → **Install local build**, or `pnpm start vm --install-local <dir> --start` |
+| Linux x64 / ARM64 | QEMU + KVM | `build-portable-runtime.py --platform linux` | same, see [PORTABLE_RUNTIME.md](PORTABLE_RUNTIME.md) |
+| Windows x64 / ARM64 | Dedicated WSL2 distribution | `build-portable-runtime.py --platform win32` | same, see [PORTABLE_RUNTIME.md](PORTABLE_RUNTIME.md) |
+
 For **Windows WSL2 and Linux KVM**, follow [the platform setup, build, installation and acceptance guide](PORTABLE_RUNTIME.md). The macOS instructions below use Apple Virtualization.framework.
 
 ## macOS ARM64 runtime
@@ -69,6 +75,8 @@ Configure these GitHub Actions secrets:
 The real-test runner must have labels `self-hosted`, `macOS`, `ARM64`, `flexcrew-native-vm`, working Apple virtualization, and Node 22+ with pnpm/Corepack. Hosted macOS builders are not assumed to support nested virtualization. Publication waits for the real-test job; a missing test runner does not silently bypass it.
 
 ## Installer trust and failure behavior
+
+Release artifacts built by the workflows carry build-provenance attestations; check a downloaded file with `gh attestation verify <file> --repo <owner>/<repo>`. Share tags are limited to 31 characters and guest paths must be normalised absolute paths: the rules live in the TypeScript host policy, the Python agent and the Swift runner and are pinned by `tests/share-vectors.json`. Installers hold a lock (a crashed installer's lock is reclaimed) and remove superseded runtime versions after a successful activation. Outside a signed FlexCrew app, such as the CLI, set `FLEXCREW_VM_SIGNING_TEAM_ID` to the trusted Apple team before installing a release runtime.
 
 The installer downloads an allowlisted set of files over HTTPS into a private staging directory, checks sizes and SHA-256 values, verifies the runner's Apple signature and entitlement, checks its publisher against the signed app's team (or a user-configured trusted team), and requires Gatekeeper acceptance. The runner additionally verifies the guest hashes compiled into its signed code. Only then is an atomic installation pointer replaced. A failed or cancelled download leaves the previous installation intact.
 

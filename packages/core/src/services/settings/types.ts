@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { preferencesSchema, type DesktopPreferences } from './preferences.js';
 
-export const localAgentIds = ['codex-cli', 'claude-cli', 'cursor-cli', 'antigravity-cli'] as const;
+export const localAgentIds = ['codex-cli', 'claude-cli', 'cursor-cli', 'antigravity-cli', 'grok-cli'] as const;
 export type LocalAgentId = typeof localAgentIds[number];
 export function isLocalAgent(id: string): id is LocalAgentId {
   return localAgentIds.some(value => value === id);
@@ -25,6 +25,7 @@ export const localAgentCatalog = [
   { id: 'claude-cli', name: 'Claude Code', endpoint: 'local://claude-cli', command: 'claude', images: true },
   { id: 'cursor-cli', name: 'Cursor Agent', endpoint: 'local://cursor-cli', command: 'agent', images: false },
   { id: 'antigravity-cli', name: 'Antigravity CLI', endpoint: 'local://antigravity-cli', command: 'agy', images: false },
+  { id: 'grok-cli', name: 'Grok Build', endpoint: 'local://grok-cli', command: 'grok', images: false },
 ] as const;
 export const allProviderCatalog = [...providerCatalog, ...localAgentCatalog];
 export function providerNeedsKey(id: ProviderId): boolean {

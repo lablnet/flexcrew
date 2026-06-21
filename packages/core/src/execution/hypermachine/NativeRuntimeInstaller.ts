@@ -8,7 +8,7 @@ import { promisify } from 'node:util';
 import { getHostSetting } from '../../config/env.js';
 import type { RuntimeInstallOptions, RuntimeInstaller } from './RuntimeInstaller.js';
 import { acquireInstallLock, pruneVersions } from './InstallLock.js';
-import { NativeRuntimeStore, nativeRuntimeManifestSchema, verifyRuntimeFiles, type NativeRuntimeManifest } from './NativeRuntimeStore.js';
+import { NativeRuntimeStore, nativeRuntimeManifestSchema, verifyRuntimeFiles, type InstalledNativeRuntime, type NativeRuntimeManifest } from './NativeRuntimeStore.js';
 
 const execute = promisify(execFile);
 export type { NativeInstallProgress } from './RuntimeInstaller.js';
@@ -51,23 +51,59 @@ export interface NativeInstallerDependencies {
   verifySignature: (runner: string, local: boolean) => Promise<void>;
 }
 
-async function verifySignature(runner: string, local: boolean): Promise<void> {
-  await execute('/usr/bin/codesign', ['--verify', '--strict', runner], { timeout: 30_000 });
-  const details = await execute('/usr/bin/codesign', ['-d', '--verbose=4', '--entitlements', ':-', runner], { timeout: 30_000 });
-  if (!/<key>\s*com\.apple\.security\.virtualization\s*<\/key>\s*<true\s*\/>/.test(details.stdout + details.stderr)) throw new Error('Runner is missing its Apple virtualization entitlement.');
-  if (local) {
-    await execute(runner, ['--verify-images', path.join(path.dirname(runner), 'vmlinux-aarch64'), path.join(path.dirname(runner), 'initrd-aarch64.gz')], { timeout: 60_000 });
-    return; // Explicit local-build install permits an ad-hoc development signature.
-  }
-  const ownSignature = await execute('/usr/bin/codesign', ['-d', '--verbose=4', process.execPath], { timeout: 30_000 }).catch(() => ({ stderr: '' }));
-  const expected = getHostSetting('VM_SIGNING_TEAM_ID', 'FLEXCREW_VM_SIGNING_TEAM_ID') || /TeamIdentifier=([A-Z0-9]{10})/.exec(ownSignature.stderr)?.[1];
-  const actual = /TeamIdentifier=([A-Z0-9]{10})/.exec(details.stderr)?.[1];
+const CODESIGN = '/usr/bin/codesign';
+const TOOL_TIMEOUT_MS = 30_000;
+const IMAGE_VERIFY_TIMEOUT_MS = 60_000;
+const INSTALL_TIMEOUT_MS = 600_000;
+const MANIFEST_LIMIT_BYTES = 16384;
+const DEFAULT_RELEASE_URL = 'https://github.com/lablnet/flexcrew/releases/download/vm-latest';
+const VIRTUALIZATION_ENTITLEMENT = /<key>\s*com\.apple\.security\.virtualization\s*<\/key>\s*<true\s*\/>/;
+const TEAM_IDENTIFIER = /TeamIdentifier=([A-Z0-9]{10})/;
+
+function assertVirtualizationEntitlement(codesignDetails: string): void {
+  if (!VIRTUALIZATION_ENTITLEMENT.test(codesignDetails)) throw new Error('Runner is missing its Apple virtualization entitlement.');
+}
+
+/** The runner must be signed by the team of the running app, or by the team named in configuration. */
+async function expectedTeamIdentifier(): Promise<string | undefined> {
+  const configured = getHostSetting('VM_SIGNING_TEAM_ID', 'FLEXCREW_VM_SIGNING_TEAM_ID');
+  if (configured) return configured;
+  const own = await execute(CODESIGN, ['-d', '--verbose=4', process.execPath], { timeout: TOOL_TIMEOUT_MS }).catch(() => ({ stderr: '' }));
+  return TEAM_IDENTIFIER.exec(own.stderr)?.[1];
+}
+
+function assertTrustedPublisher(expected: string | undefined, runnerDetails: string): void {
+  const actual = TEAM_IDENTIFIER.exec(runnerDetails)?.[1];
   // Outside a signed desktop app (for example the CLI, where process.execPath is node) there is no own
   // team identity to compare with, so FLEXCREW_VM_SIGNING_TEAM_ID must name the trusted publisher.
   if (!expected || actual !== expected) throw new Error('The runtime publisher does not match the configured Apple signing team. Use a signed FlexCrew release, set FLEXCREW_VM_SIGNING_TEAM_ID, or install an explicit local build.');
-  await execute('/usr/sbin/spctl', ['--assess', '--type', 'execute', runner], { timeout: 30_000 });
-  await execute(runner, ['--verify-images', path.join(path.dirname(runner), 'vmlinux-aarch64'), path.join(path.dirname(runner), 'initrd-aarch64.gz')], { timeout: 60_000 });
 }
+
+/** The runner re-checks the kernel and initrd it will boot, independent of the manifest checksums. */
+async function verifyRunnerImages(runner: string): Promise<void> {
+  const directory = path.dirname(runner);
+  await execute(runner, ['--verify-images', path.join(directory, 'vmlinux-aarch64'), path.join(directory, 'initrd-aarch64.gz')], { timeout: IMAGE_VERIFY_TIMEOUT_MS });
+}
+
+async function verifySignature(runner: string, local: boolean): Promise<void> {
+  await execute(CODESIGN, ['--verify', '--strict', runner], { timeout: TOOL_TIMEOUT_MS });
+  const details = await execute(CODESIGN, ['-d', '--verbose=4', '--entitlements', ':-', runner], { timeout: TOOL_TIMEOUT_MS });
+  assertVirtualizationEntitlement(details.stdout + details.stderr);
+  // An explicit local-build install permits an ad-hoc development signature, so publisher trust is skipped.
+  if (!local) {
+    assertTrustedPublisher(await expectedTeamIdentifier(), details.stderr);
+    await execute('/usr/sbin/spctl', ['--assess', '--type', 'execute', runner], { timeout: TOOL_TIMEOUT_MS });
+  }
+  await verifyRunnerImages(runner);
+}
+
+function assertRequiredCapabilities(capabilities: Record<string, unknown>): void {
+  const compatible = capabilities.protocolVersion === 1 && capabilities.launchProtocol === 'json-v1'
+    && capabilities.commandTransport === true && capabilities.sharedDirectories === true && capabilities.network === false;
+  if (!compatible) throw new Error('Runtime does not implement the required isolated guest protocol.');
+}
+
+interface StagedRuntime { runtime: InstalledNativeRuntime; manifest: NativeRuntimeManifest; downloaded: number; total: number }
 
 /** Apple Silicon installer: stages and verifies every artifact before publishing; failed installs preserve the previous runtime. */
 export class NativeRuntimeInstaller implements RuntimeInstaller {
@@ -76,59 +112,72 @@ export class NativeRuntimeInstaller implements RuntimeInstaller {
     this.dependencies = dependencies ?? { download: downloadRuntimeFile, verifySignature, supportedHost: () => process.platform === 'darwin' && process.arch === 'arm64' && Number(os.release().split('.')[0]) >= 21 };
   }
 
+  /** Lock, then stage → verify → publish; anything unpublished is removed so the previous runtime stays intact. */
   async install(options: RuntimeInstallOptions = {}): Promise<string> {
     if (!this.dependencies.supportedHost()) throw new Error('This native runtime release supports Apple Silicon Macs only.');
     await fs.mkdir(this.store.root, { recursive: true, mode: 0o700 });
     const releaseLock = await acquireInstallLock(this.store.root, 'A native runtime installation is already in progress.');
     const id = randomUUID();
-    const versions = path.join(this.store.root, 'versions');
-    const staging = path.join(versions, id);
+    const staging = path.join(this.store.root, 'versions', id);
     const pointer = path.join(this.store.root, `${id}.json`);
+    const signal = options.signal ? AbortSignal.any([options.signal, AbortSignal.timeout(INSTALL_TIMEOUT_MS)]) : AbortSignal.timeout(INSTALL_TIMEOUT_MS);
     let published = false;
-    const signal = options.signal ? AbortSignal.any([options.signal, AbortSignal.timeout(600_000)]) : AbortSignal.timeout(600_000);
     try {
-      await fs.mkdir(staging, { recursive: true, mode: 0o700 });
-      const base = new URL(`${(options.baseUrl || getHostSetting('VM_RELEASE_URL', 'FLEXCREW_VM_RELEASE_URL') || 'https://github.com/lablnet/flexcrew/releases/download/vm-latest').replace(/\/$/, '')}/`);
-      const manifestPath = path.join(staging, 'runtime-manifest.json');
-      const obtain = async (name: string, limit: number, progress?: (bytes: number) => void) => {
-        signal.throwIfAborted();
-        const target = path.join(staging, name);
-        if (options.localDirectory) {
-          const source = path.join(options.localDirectory, name);
-          const stat = await fs.lstat(source);
-          if (!stat.isFile() || stat.isSymbolicLink() || stat.size > limit) throw new Error(`Invalid local runtime asset: ${name}`);
-          await fs.copyFile(source, target, fs.constants.COPYFILE_EXCL);
-        } else await this.dependencies.download(new URL(name, base), target, limit, signal, progress);
-      };
-      options.onProgress?.({ phase: 'Reading runtime manifest', downloaded: 0, total: 0 });
-      await obtain('runtime-manifest.json', 16384);
-      const manifest: NativeRuntimeManifest = nativeRuntimeManifestSchema.parse(JSON.parse(await fs.readFile(manifestPath, 'utf8')));
-      const total = manifest.files.reduce((sum, file) => sum + file.size, 0);
-      let downloaded = 0;
-      for (const file of manifest.files) {
-        await obtain(file.name, file.size, bytes => options.onProgress?.({ phase: `Downloading ${file.name}`, downloaded: downloaded + bytes, total }));
-        downloaded += file.size;
-      }
-      const runtime = { directory: staging, manifest, runner: path.join(staging, 'vz-runner'), kernel: path.join(staging, 'vmlinux-aarch64'), initrd: path.join(staging, 'initrd-aarch64.gz') };
-      options.onProgress?.({ phase: 'Verifying checksums and signature', downloaded, total });
-      await verifyRuntimeFiles(runtime);
-      await fs.chmod(runtime.runner, 0o700);
-      await this.dependencies.verifySignature(runtime.runner, !!options.localDirectory);
-      const capabilities = JSON.parse(await fs.readFile(path.join(staging, 'vz-runner.capabilities.json'), 'utf8'));
-      if (capabilities.protocolVersion !== 1 || capabilities.launchProtocol !== 'json-v1' || capabilities.commandTransport !== true || capabilities.sharedDirectories !== true || capabilities.network !== false) throw new Error('Runtime does not implement the required isolated guest protocol.');
+      const staged = await this.stage(options, staging, signal);
+      options.onProgress?.({ phase: 'Verifying checksums and signature', downloaded: staged.downloaded, total: staged.total });
+      await this.verify(staged, !!options.localDirectory);
       signal.throwIfAborted();
-      const digest = createHash('sha256').update(await fs.readFile(manifestPath)).digest('hex');
-      await fs.writeFile(pointer, JSON.stringify({ directory: id, manifestSha256: digest }), { mode: 0o600, flag: 'wx' });
-      await fs.rename(pointer, path.join(this.store.root, 'current.json'));
+      await this.publish(id, staging, pointer);
       published = true;
       // Superseded versions can be ~1 GB each; drop them now that the new pointer is live.
       await pruneVersions(this.store.root, id);
-      options.onProgress?.({ phase: 'Installed; ready for guest verification', downloaded, total });
-      return manifest.version;
+      options.onProgress?.({ phase: 'Installed; ready for guest verification', downloaded: staged.downloaded, total: staged.total });
+      return staged.manifest.version;
     } finally {
       if (!published) await fs.rm(staging, { recursive: true, force: true });
       await fs.rm(pointer, { force: true });
       await releaseLock();
     }
+  }
+
+  /** Copy (local build) or download (release) the manifest and every asset it lists into a private directory. */
+  private async stage(options: RuntimeInstallOptions, staging: string, signal: AbortSignal): Promise<StagedRuntime> {
+    await fs.mkdir(staging, { recursive: true, mode: 0o700 });
+    const base = new URL(`${(options.baseUrl || getHostSetting('VM_RELEASE_URL', 'FLEXCREW_VM_RELEASE_URL') || DEFAULT_RELEASE_URL).replace(/\/$/, '')}/`);
+    const obtain = async (name: string, limit: number, progress?: (bytes: number) => void) => {
+      signal.throwIfAborted();
+      const target = path.join(staging, name);
+      if (!options.localDirectory) { await this.dependencies.download(new URL(name, base), target, limit, signal, progress); return; }
+      const source = path.join(options.localDirectory, name);
+      const stat = await fs.lstat(source);
+      if (!stat.isFile() || stat.isSymbolicLink() || stat.size > limit) throw new Error(`Invalid local runtime asset: ${name}`);
+      await fs.copyFile(source, target, fs.constants.COPYFILE_EXCL);
+    };
+    options.onProgress?.({ phase: 'Reading runtime manifest', downloaded: 0, total: 0 });
+    await obtain('runtime-manifest.json', MANIFEST_LIMIT_BYTES);
+    const manifest = nativeRuntimeManifestSchema.parse(JSON.parse(await fs.readFile(path.join(staging, 'runtime-manifest.json'), 'utf8')));
+    const total = manifest.files.reduce((sum, file) => sum + file.size, 0);
+    let downloaded = 0;
+    for (const file of manifest.files) {
+      await obtain(file.name, file.size, bytes => options.onProgress?.({ phase: `Downloading ${file.name}`, downloaded: downloaded + bytes, total }));
+      downloaded += file.size;
+    }
+    const runtime: InstalledNativeRuntime = { directory: staging, manifest, runner: path.join(staging, 'vz-runner'), kernel: path.join(staging, 'vmlinux-aarch64'), initrd: path.join(staging, 'initrd-aarch64.gz') };
+    return { runtime, manifest, downloaded, total };
+  }
+
+  /** Checksums, code signature and the runner's declared guest protocol must all pass before activation. */
+  private async verify({ runtime }: StagedRuntime, local: boolean): Promise<void> {
+    await verifyRuntimeFiles(runtime);
+    await fs.chmod(runtime.runner, 0o700);
+    await this.dependencies.verifySignature(runtime.runner, local);
+    assertRequiredCapabilities(JSON.parse(await fs.readFile(path.join(runtime.directory, 'vz-runner.capabilities.json'), 'utf8')));
+  }
+
+  /** Atomic activation: write a pointer file next to `current.json`, then rename it over. */
+  private async publish(id: string, staging: string, pointer: string): Promise<void> {
+    const digest = createHash('sha256').update(await fs.readFile(path.join(staging, 'runtime-manifest.json'))).digest('hex');
+    await fs.writeFile(pointer, JSON.stringify({ directory: id, manifestSha256: digest }), { mode: 0o600, flag: 'wx' });
+    await fs.rename(pointer, path.join(this.store.root, 'current.json'));
   }
 }

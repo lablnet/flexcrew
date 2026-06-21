@@ -1,0 +1,41 @@
+#!/bin/sh
+set -eu
+export PATH=/usr/sbin:/usr/bin:/sbin:/bin
+mkdir -p /proc /sys /dev /run /tmp /mnt/flexcrew
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mount -t devtmpfs devtmpfs /dev
+mount -t tmpfs -o mode=755,nosuid,nodev tmpfs /run
+mount -t tmpfs -o mode=1777,nosuid,nodev tmpfs /tmp
+mkdir -p /sys/fs/cgroup
+mount -t cgroup2 -o nosuid,nodev,noexec cgroup2 /sys/fs/cgroup
+printf '+memory +pids +cpu\n' > /sys/fs/cgroup/cgroup.subtree_control
+# Drivers may be modules in the distribution kernel; built-in drivers need no modprobe.
+modprobe virtio_pci 2>/dev/null || true
+modprobe virtio_mmio 2>/dev/null || true
+modprobe virtio_console 2>/dev/null || true
+modprobe virtio_vsock 2>/dev/null || true
+modprobe vmw_vsock_virtio_transport 2>/dev/null || true
+modprobe virtiofs 2>/dev/null || true
+modprobe 9p 2>/dev/null || true
+modprobe 9pnet_virtio 2>/dev/null || true
+# Only an explicitly online boot receives a virtual NIC. DHCP must finish before readiness.
+if tr ' ' '\n' < /proc/cmdline | grep -qx 'flexcrew.network=nat'; then
+    modprobe virtio_net 2>/dev/null || true
+    ip link set lo up
+    for device in /sys/class/net/*; do
+        interface="${device##*/}"
+        [ "$interface" = lo ] && continue
+        ip link set "$interface" up
+        # Without an explicit message `set -e` would abort PID 1 silently and the host would see only a hang.
+        udhcpc -i "$interface" -n -q -t 5 -T 2 -s /usr/share/udhcpc/default.script \
+            || { echo "Guest DHCP failed on interface $interface" >&2; exit 1; }
+        break
+    done
+    ip route show default | grep -q . || { echo 'Guest DHCP did not provide a default route' >&2; exit 1; }
+fi
+# PID 1 must reap orphaned children without racing Python's per-command waitpid calls.
+if tr ' ' '\n' < /proc/cmdline | grep -qx 'flexcrew.transport=serial'; then
+    exec /opt/flexcrew/bin/tini -- /usr/bin/python3 /sbin/flexcrew-agent.py --serial
+fi
+exec /opt/flexcrew/bin/tini -- /usr/bin/python3 /sbin/flexcrew-agent.py

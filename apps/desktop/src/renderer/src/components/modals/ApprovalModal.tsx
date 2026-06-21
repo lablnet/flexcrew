@@ -20,7 +20,7 @@ function typeLabel(type: string): string {
     case 'agent_handoff':
       return 'Agent delegation / handoff';
     case 'skill_network':
-      return 'Skill network access';
+      return 'VM internet access';
     case 'integration_action':
       return 'Connected app action';
     case 'filesystem_access':

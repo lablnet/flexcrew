@@ -1,0 +1,126 @@
+name: Build and test Windows and Linux native runtimes
+
+on:
+  workflow_dispatch:
+    inputs:
+      test_linux:
+        description: Run real KVM acceptance tests on dedicated Linux x64 and ARM64 hosts
+        type: boolean
+        default: false
+      test_windows:
+        description: Run real WSL2 acceptance tests on dedicated Windows x64 and ARM64 hosts
+        type: boolean
+        default: false
+      test_internet:
+        description: Explicitly allow a guest HTTPS request to example.com during real tests
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        platform: [linux, win32]
+        arch: [x64, arm64]
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    permissions:
+      contents: read
+      id-token: write      # Sigstore keyless signing identity for the provenance attestation
+      attestations: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - run: python3 -B -m unittest discover -s native/hypermachine/tests -v
+      - name: Build platform-specific local runtime package
+        env:
+          TARGET_PLATFORM: ${{ matrix.platform }}
+          TARGET_ARCH: ${{ matrix.arch }}
+          PACKAGE_VERSION: ${{ github.sha }}
+        run: python3 native/hypermachine/scripts/build-portable-runtime.py --platform "$TARGET_PLATFORM" --arch "$TARGET_ARCH" --version "$PACKAGE_VERSION" --output runtime
+      # Verifiable with `gh attestation verify <file> --repo lablnet/flexcrew`.
+      - uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2.4.0
+        with:
+          subject-path: runtime/*
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: native-runtime-${{ matrix.platform }}-${{ matrix.arch }}
+          path: runtime/*
+
+  real-linux:
+    if: inputs.test_linux
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            label: X64
+          - arch: arm64
+            label: ARM64
+    runs-on: [self-hosted, Linux, '${{ matrix.label }}', flexcrew-native-vm]
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: native-runtime-linux-${{ matrix.arch }}
+          path: runtime
+      - name: Real Linux guest acceptance test
+        env:
+          TEST_INTERNET: ${{ inputs.test_internet }}
+        run: |
+          set -euo pipefail
+          corepack pnpm install --frozen-lockfile
+          corepack pnpm --filter @flexcrew/core build
+          export FLEXCREW_HOME="$(mktemp -d)"
+          trap 'rm -rf "$FLEXCREW_HOME"' EXIT
+          extra=()
+          if [ "$TEST_INTERNET" = true ]; then extra+=(--with-network); fi
+          node native/hypermachine/scripts/smoke-native.mjs --install-local "$PWD/runtime" "${extra[@]}"
+
+  real-windows:
+    if: inputs.test_windows
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: x64
+            label: X64
+          - arch: arm64
+            label: ARM64
+    runs-on: [self-hosted, Windows, '${{ matrix.label }}', flexcrew-native-vm]
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: native-runtime-win32-${{ matrix.arch }}
+          path: runtime
+      - name: Real WSL2 guest acceptance test
+        shell: pwsh
+        env:
+          TEST_INTERNET: ${{ inputs.test_internet }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          corepack pnpm install --frozen-lockfile
+          if ($LASTEXITCODE -ne 0) { throw 'Dependency installation failed' }
+          corepack pnpm --filter @flexcrew/core build
+          if ($LASTEXITCODE -ne 0) { throw 'Core build failed' }
+          $taskHome = Join-Path $env:RUNNER_TEMP ('flexcrew-native-' + [guid]::NewGuid())
+          $env:FLEXCREW_HOME = $taskHome
+          try {
+            $extra = @()
+            if ($env:TEST_INTERNET -eq 'true') { $extra += '--with-network' }
+            node native/hypermachine/scripts/smoke-native.mjs --install-local "$PWD/runtime" @extra
+            if ($LASTEXITCODE -ne 0) { throw 'WSL2 acceptance test failed' }
+          } finally {
+            Get-ChildItem -Path "$taskHome/vm/portable/*/current.json" -ErrorAction SilentlyContinue | ForEach-Object {
+              $id = (Get-Content $_.FullName -Raw | ConvertFrom-Json).id
+              if ($id -match '^[a-f0-9-]{36}$') { wsl.exe --unregister "FlexCrew-$id" }
+            }
+            Remove-Item -Recurse -Force $taskHome -ErrorAction SilentlyContinue
+          }

@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { vmEnvironmentProfileSchema } from './vmEnvironments.js';
+import { vmProviderSchema, vmImageSchema, vmInstanceSchema, vmEnvironmentSchema } from '../../execution/vmConfiguration.js';
 
 const optionalCount = z.number().int().positive().nullable();
 export const preferencesSchema = z.object({
@@ -38,6 +40,18 @@ export const preferencesSchema = z.object({
   desktopControlFocusMode: z.enum(['auto', 'background', 'foreground']).default('auto'),
   desktopControlAllowAnyApp: z.boolean().default(false),
   desktopControlAdapter: z.enum(['auto', 'unified', 'native']).default('auto'),
+  vmProvider: vmProviderSchema.default('native'),
+  vmDockerImage: vmImageSchema.default('node:20-alpine'),
+  vmLimaInstance: vmInstanceSchema.default('flexcrew'),
+  vmEnvironment: vmEnvironmentSchema.default([]),
+  vmEnvironments: z.array(vmEnvironmentProfileSchema).max(50).default([]),
+  vmActiveEnvironmentId: z.string().nullable().default(null),
+}).superRefine((preferences, context) => {
+  const profiles = preferences.vmEnvironments;
+  if (new Set(profiles.map(item => item.id)).size !== profiles.length) context.addIssue({ code: 'custom', path: ['vmEnvironments'], message: 'Environment IDs must be unique.' });
+  if (new Set(profiles.map(item => item.name.toLowerCase())).size !== profiles.length) context.addIssue({ code: 'custom', path: ['vmEnvironments'], message: 'Choose a different name for each environment.' });
+  if (profiles.length && !profiles.some(item => item.id === preferences.vmActiveEnvironmentId)) context.addIssue({ code: 'custom', path: ['vmActiveEnvironmentId'], message: 'Choose an existing active environment.' });
+  if (!profiles.length && preferences.vmActiveEnvironmentId !== null) context.addIssue({ code: 'custom', path: ['vmActiveEnvironmentId'], message: 'The active environment does not exist.' });
 });
 export type DesktopPreferences = z.infer<typeof preferencesSchema>;
 export type PreferencesInput = Omit<DesktopPreferences, 'proxyPasswordId'> & { proxyPassword?: string; removeProxyPassword?: boolean; revision: number };
@@ -78,11 +92,6 @@ export const preferenceGroups = [
     { key: 'proxyUrl', label: 'DataHub proxy URL', description: 'HTTP, HTTPS, or SOCKS5 host and port. Applies to newly opened browser tabs.', kind: 'text' },
     { key: 'proxyUsername', label: 'Proxy username', kind: 'text' },
     { key: 'proxyBypass', label: 'Proxy bypass rules', kind: 'text' },
-  ] },
-  { id: 'advanced', title: 'Advanced', description: 'Optional native VM paths and image source. Applies to the next VM start.', fields: [
-    { key: 'vmKvmRunner', label: 'Linux KVM runner', kind: 'text' },
-    { key: 'vmVzRunner', label: 'macOS Virtualization runner', kind: 'text' },
-    { key: 'vmReleaseUrl', label: 'VM image release URL', kind: 'text' },
   ] },
   { id: 'desktopControl', title: 'Desktop Computer Use', description: 'Allow Code and Cowork agents to inspect and control desktop apps.', fields: [
     { key: 'desktopControlEnabled', label: 'Enable Desktop Computer Use', description: 'Exposes desktop_observe, desktop_accessibility, and desktop_act in Code and Cowork modes.', kind: 'switch' },

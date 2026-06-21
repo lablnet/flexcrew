@@ -1,6 +1,7 @@
 import { getDataHubScheduleRunner, type DataHubScheduleRunner } from './datahub/scheduleRunner.js';
 import { setFlexCrewSettingsResolver } from '@flexcrew/core/config/env.js';
 import { desktopSettings } from './settings/settingsService.js';
+import { getHypermachine } from '@flexcrew/core/execution/hypermachine/HypermachineManager.js';
 setFlexCrewSettingsResolver(key => desktopSettings.runtimeValue(key));
 import { app, shell, BrowserWindow, Tray, Menu, nativeImage } from 'electron';
 import { join, dirname } from 'path';
@@ -144,7 +145,14 @@ app.whenReady().then(() => {
 app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
 });
-app.on('before-quit', () => {
+let nativeShutdownStarted = false;
+app.on('before-quit', event => {
   scheduleRuntime?.stop();
   desktopControlService.dispose();
+  if (!nativeShutdownStarted && ['starting', 'running', 'error'].includes(getHypermachine().getStatus().state)) {
+    event.preventDefault();
+    nativeShutdownStarted = true;
+    getHypermachine().cancelCommands();
+    void getHypermachine().stop().finally(() => app.quit());
+  }
 });

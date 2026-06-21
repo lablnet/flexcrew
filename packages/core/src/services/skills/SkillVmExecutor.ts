@@ -44,10 +44,11 @@ export async function runSkillInVm(command: string, cwd: string, timeout: number
   }
   // A fresh guest network namespace has no external interfaces. If unshare is
   // unavailable/not permitted, the command fails rather than using the guest network.
-  const isolated = network ? command : `unshare --net -- sh -c ${shellQuote(command)}`;
+  if (network && bridge.networkIsolation === 'disabled') return { exitCode: 1, stdout: '', stderr: 'This native runtime has networking disabled at the virtual hardware boundary. Online skill execution is unavailable.', tier: 'vm-unavailable' };
+  const isolated = network || bridge.networkIsolation === 'disabled' || bridge.networkIsolation === 'per-command' ? command : `unshare --net -- sh -c ${shellQuote(command)}`;
   try {
     if (!(await bridge.isAvailable())) throw new Error('The native VM bridge is unavailable.');
-    return { ...await bridge.runCommand(isolated, cwd, timeout), tier: 'vm' };
+    return { ...await bridge.runCommand(isolated, cwd, timeout, { network }), tier: 'vm' };
   } catch (error) {
     return { exitCode: 1, stdout: '', stderr: error instanceof Error ? error.message : String(error), tier: 'vm-unavailable' };
   }

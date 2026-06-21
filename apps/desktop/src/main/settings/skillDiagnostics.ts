@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { createSkillRegistry } from '@flexcrew/core/services/skills/SkillRegistry.js';
 import { SkillDiagnostics } from '@flexcrew/core/services/skills/SkillDiagnostics.js';
-import { isLocalAgent } from '@flexcrew/core/services/settings/types.js';
+import { isLocalAgent, localAgentSupportsTools } from '@flexcrew/core/services/settings/types.js';
 import type { SkillDiagnosticCatalog, SkillDiagnosticReport } from '@flexcrew/core/types/skillDiagnostics.js';
 import { getIntegrationRuntime } from '../agentHost.js';
 import { getDesktopAppRoot } from '../desktopPaths.js';
@@ -16,10 +16,12 @@ export class DesktopSkillDiagnostics {
     const role = agent?.role ?? 'chat';
     const tools = { allowedTools: agent?.config.allowedTools, disallowedTools: agent?.config.disallowedTools };
     const model = agent?.config.model ?? '';
+    const provider = model.split(':', 1)[0];
     const scope = createHash('sha256').update(JSON.stringify([root, role, model, tools])).digest('hex');
     return {
       scope, registry: createSkillRegistry(root, agent?.pluginSkills),
-      access: { role, tools, externalAgent: isLocalAgent(model.split(':', 1)[0]) },
+      // Tool-bridged local CLIs (e.g. Claude Code, Codex CLI) receive skill tools via the per-turn MCP bridge.
+      access: { role, tools, externalAgent: isLocalAgent(provider) && !localAgentSupportsTools(provider) },
     };
   }
 

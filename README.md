@@ -89,7 +89,7 @@ See [Cowork connector setup and permissions](docs/integration.md) for configurat
 - **Settings → Skills** shows the current agent, declared supported agents, operation-level dependencies, and readiness/blockers
 - Add personal or project `SKILL.md` workflows; instructions load on demand rather than filling every prompt
 - Inspect available deliverables and labeled QA previews in the desktop artifact pane
-- VM-backed skill scripts require a verified native runtime; bundled VM completion is separate follow-up work and stock installations may remain blocked
+- VM-backed skill scripts require a verified native runtime. Build and install one locally for your OS (see [Native VM runtime](#native-vm-runtime)); signed release downloads are not published yet, so stock installations may remain blocked
 - Hooks in `.flexcrew/hooks/` remain available for supported `pre-tool`, `post-tool`, and `post-edit` events
 
 See the **[Skills getting-started guide](docs/skills.md)** for examples, custom packages, status meanings, and runtime limitations.
@@ -476,6 +476,22 @@ Chromium's default localhost bypass still apply. Leaving the variables unset pre
 
 This configuration applies to DataHub's embedded browser, including validation, saved template runs, navigation,
 and page resources. It does not configure model API calls, `web_search`, `read_url`, or an external StepWright CLI runtime.
+
+## Native VM runtime
+
+Cowork shell commands and skill scripts run in an isolated guest, never on the host. FlexCrew ships the host adapters for all three desktop platforms; the guest images are built locally for now (signed release downloads are not published yet):
+
+| Host | Runtime | Requirements |
+| --- | --- | --- |
+| macOS (Apple Silicon, macOS 12+) | Apple Virtualization.framework | Xcode command-line tools and Docker to build |
+| Linux x64 / ARM64 | QEMU + KVM | QEMU with KVM, 9p and VirtIO serial; access to `/dev/kvm` |
+| Windows x64 / ARM64 | Dedicated WSL2 distribution | Working WSL2 |
+
+1. Build the package for your OS: macOS uses the three scripts in [native/hypermachine/README.md](native/hypermachine/README.md); Linux and Windows use `python3 native/hypermachine/scripts/build-portable-runtime.py --platform <linux|win32> --arch <x64|arm64> --output <dir>` ([guide](native/hypermachine/PORTABLE_RUNTIME.md)).
+2. In the desktop app open **Settings → Virtual machines**, create an **OS native** environment, choose **Install local build** and select the output folder, then **Start & verify**. From the CLI: `pnpm start vm --install-local <dir> --start`.
+3. Optionally run the real acceptance test: `node native/hypermachine/scripts/smoke-native.mjs`.
+
+See [VM_CONFIGURATION.md](VM_CONFIGURATION.md) for providers (native, Docker, Lima) and [docs/vm_execution.md](docs/vm_execution.md) for the execution model.
 
 ## License
 

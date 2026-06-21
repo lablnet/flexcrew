@@ -39,7 +39,8 @@ export async function executeCommand(
   command: string,
   cwd: string,
   config: AgentConfig,
-  timeout = 30
+  timeout = 30,
+  network = false
 ): Promise<CommandResult> {
   // Evaluate command policy
   const policyError = evaluateCommandPolicy(command, {
@@ -55,7 +56,7 @@ export async function executeCommand(
   // Execution Tier means where the command will be executed.
   // host, vm, or docker
   const tier = resolveExecutionTier(config);
-  const opts = { cwd, timeout, tier };
+  const opts = { cwd, timeout, tier, network };
 
   switch (tier) {
     case 'vm':

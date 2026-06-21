@@ -1,13 +1,14 @@
 import { LocalAgentsPanel } from './LocalAgentsPanel.js';
 import { useRef, useState } from 'react';
 import { Dialog, DialogContent, DialogTitle, DialogDescription, Button } from '@lablnet/ui';
-import { Cpu, Plug, Blocks, Settings2, Sparkles, ShieldCheck, Globe, SlidersHorizontal, Monitor } from 'lucide-react';
+import { Cpu, Plug, Blocks, Settings2, Sparkles, ShieldCheck, Globe, Monitor, Server } from 'lucide-react';
 import type { SettingsSnapshot } from '@flexcrew/core/services/settings/types.js';
 import { ProviderSettings, settingsInputClass, type ProviderSettingsHandle } from './ProviderSettings.js';
 import { IntegrationSettings } from './IntegrationSettings.js';
 import { PreferenceSettings } from './PreferenceSettings.js';
 import { SkillsSettings } from './SkillsSettings.js';
 import { DesktopControlSettingsPanel } from './DesktopControlSettingsPanel.js';
+import { VmSettings } from './VmSettings.js';
 
 const sections = [
   { id: 'general', name: 'General', icon: Settings2 },
@@ -19,7 +20,7 @@ const sections = [
   { id: 'plugins', name: 'Plugins', icon: Blocks },
   { id: 'skills', name: 'Skills', icon: Sparkles },
   { id: 'connectors', name: 'Connectors', icon: Plug },
-  { id: 'advanced', name: 'Advanced', icon: SlidersHorizontal },
+  { id: 'virtual-machines', name: 'Virtual machines', icon: Server },
 ] as const;
 
 export function SettingsDialog({ open, onboarding, snapshot, error, processing, onClose, onSaved, onReload }: {
@@ -52,7 +53,7 @@ export function SettingsDialog({ open, onboarding, snapshot, error, processing, 
           <div className="flex sm:flex-col gap-1 overflow-x-auto">{sections.filter(s => s.name.toLowerCase().includes(search.toLowerCase())).map(s => <button type="button" key={s.id} disabled={skillChecksBusy} aria-current={section === s.id ? 'page' : undefined} onClick={() => { if (discard()) { setDirty(false); setSection(s.id); } }} className={`flex items-center gap-2 shrink-0 rounded-lg px-3 py-2.5 text-sm text-left ${section === s.id ? 'bg-indigo-500/15 text-indigo-200' : 'text-muted-foreground hover:bg-white/5'}`}><s.icon className="h-4 w-4" />{s.name}</button>)}</div>
         </nav>}
         <main className="flex-1 min-w-0 overflow-y-auto p-6 sm:p-8">
-          {skillChecksBusy && <p role="status" className="mb-4 text-sm text-indigo-200">Checking the skill VM. Settings will be available when these checks finish.</p>}
+          {skillChecksBusy && <p role="status" className="mb-4 text-sm text-indigo-200">Updating the execution environment. Settings will be available when this finishes.</p>}
           {processing && <p className="mb-4 text-sm text-amber-300" role="status">A task is running. You can browse settings; changes are available when it finishes.</p>}
           {error && <div role="alert" className="space-y-3 text-sm text-rose-300"><p>{error}</p><Button variant="outline" onClick={onReload}>Retry loading settings</Button></div>}
           {!snapshot && !error && <p className="text-muted-foreground">Loading settings…</p>}
@@ -63,6 +64,7 @@ export function SettingsDialog({ open, onboarding, snapshot, error, processing, 
               }} />
               <ProviderSettings ref={providers} snapshot={snapshot} onboarding={onboarding} disabled={processing || saving} onDirty={setDirty} onSaved={onSaved} />
             </> : section === 'plugins' || section === 'connectors' ? <IntegrationSettings key={section} section={section} disabled={processing} onDirty={setDirty} />
+            : section === 'virtual-machines' ? <VmSettings snapshot={snapshot} disabled={processing} onSaved={onSaved} onDirty={setDirty} onBusy={setSkillChecksBusy} />
             : section === 'skills' ? <SkillsSettings disabled={processing} onCheckingChange={setSkillChecksBusy} />
             : <>
                 <PreferenceSettings key={section} section={section} snapshot={snapshot} disabled={processing} onSaved={onSaved} onDirty={setDirty} />

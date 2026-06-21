@@ -141,8 +141,8 @@ describe('native skill workspace integration', () => {
     vi.spyOn(driver, 'isSupported').mockReturnValue(true);
     const manager = new HypermachineManager(driver);
     expect(manager.isAvailable()).toBe(false);
-    expect(await createNativeHypermachineBridge(manager).getStatus()).toMatchObject({ ready: false, message: expect.stringContaining('not implemented') });
-    await expect(manager.run({ cmd: 'echo test' })).rejects.toThrow('not implemented');
+    expect(await createNativeHypermachineBridge(manager).getStatus()).toMatchObject({ ready: false, message: expect.stringContaining('Install a native local build') });
+    await expect(manager.run({ cmd: 'echo test' })).rejects.toThrow('Install a native local build');
   });
 
   it('requires a command/mount capability descriptor instead of launching an unverified Mac runner', () => {
@@ -153,7 +153,8 @@ describe('native skill workspace integration', () => {
     vi.spyOn(driver, 'isSupported').mockReturnValue(true);
     expect(new HypermachineManager(driver).isAvailable()).toBe(false);
     fs.writeFileSync(`${binary}.capabilities.json`, JSON.stringify({ protocolVersion: 1, commandTransport: true, sharedDirectories: true }));
-    expect(driver.getReadiness()).toMatchObject({ ready: true, sharedDirectories: true });
+    // A capability marker alone is not a complete verified, bootable runtime.
+    expect(driver.getReadiness()).toMatchObject({ ready: false, sharedDirectories: false });
   });
 
   it('rejects transports that cannot share directories before starting a skill VM', async () => {

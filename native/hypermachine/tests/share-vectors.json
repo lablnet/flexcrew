@@ -1,0 +1,234 @@
+{
+  "description": "Shared guest share rules. Consumed by test_agent.py, shareVectors.test.ts and checked against RunnerConfiguration.swift.",
+  "maxTagLength": 31,
+  "shares": [
+    {
+      "tag": "ws",
+      "guestPath": "/workspace",
+      "valid": true,
+      "note": "plain absolute path"
+    },
+    {
+      "tag": "ws",
+      "guestPath": "/workspace/sub/dir",
+      "valid": true,
+      "note": "nested path"
+    },
+    {
+      "tag": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "guestPath": "/workspace",
+      "valid": true,
+      "note": "31-character tag is the maximum"
+    },
+    {
+      "tag": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "guestPath": "/workspace",
+      "valid": false,
+      "note": "32-character tag is too long"
+    },
+    {
+      "tag": "",
+      "guestPath": "/workspace",
+      "valid": false,
+      "note": "empty tag"
+    },
+    {
+      "tag": "w.s",
+      "guestPath": "/workspace",
+      "valid": false,
+      "note": "dot in tag"
+    },
+    {
+      "tag": "w s",
+      "guestPath": "/workspace",
+      "valid": false,
+      "note": "space in tag"
+    },
+    {
+      "tag": "ws",
+      "guestPath": "workspace",
+      "valid": false,
+      "note": "relative guest path"
+    },
+    {
+      "tag": "ws",
+      "guestPath": "/a/../b",
+      "valid": false,
+      "note": "parent traversal"
+    },
+    {
+      "tag": "ws",
+      "guestPath": "/a//b",
+      "valid": false,
+      "note": "doubled separator"
+    },
+    {
+      "tag": "ws",
+      "guestPath": "//a",
+      "valid": false,
+      "note": "POSIX double leading slash"
+    },
+    {
+      "tag": "ws",
+      "guestPath": "/a/",
+      "valid": false,
+      "note": "trailing slash"
+    },
+    {
+      "tag": "ws",
+      "guestPath": "/a\\b",
+      "valid": false,
+      "note": "backslash"
+    },
+    {
+      "tag": "ws",
+      "guestPath": "/",
+      "valid": false,
+      "note": "reserved or system path"
+    },
+    {
+      "tag": "ws",
+      "guestPath": "/tmp",
+      "valid": false,
+      "note": "reserved or system path"
+    },
+    {
+      "tag": "ws",
+      "guestPath": "/mnt",
+      "valid": false,
+      "note": "reserved or system path"
+    },
+    {
+      "tag": "ws",
+      "guestPath": "/mnt/flexcrew",
+      "valid": false,
+      "note": "reserved or system path"
+    },
+    {
+      "tag": "ws",
+      "guestPath": "/proc",
+      "valid": false,
+      "note": "reserved or system path"
+    },
+    {
+      "tag": "ws",
+      "guestPath": "/proc/x",
+      "valid": false,
+      "note": "reserved or system path"
+    },
+    {
+      "tag": "ws",
+      "guestPath": "/sys/fs/cgroup",
+      "valid": false,
+      "note": "reserved or system path"
+    },
+    {
+      "tag": "ws",
+      "guestPath": "/dev",
+      "valid": false,
+      "note": "reserved or system path"
+    },
+    {
+      "tag": "ws",
+      "guestPath": "/run",
+      "valid": false,
+      "note": "reserved or system path"
+    },
+    {
+      "tag": "ws",
+      "guestPath": "/etc",
+      "valid": false,
+      "note": "reserved or system path"
+    },
+    {
+      "tag": "ws",
+      "guestPath": "/etc/hidden",
+      "valid": false,
+      "note": "reserved or system path"
+    },
+    {
+      "tag": "ws",
+      "guestPath": "/usr/local",
+      "valid": false,
+      "note": "reserved or system path"
+    },
+    {
+      "tag": "ws",
+      "guestPath": "/bin",
+      "valid": false,
+      "note": "reserved or system path"
+    },
+    {
+      "tag": "ws",
+      "guestPath": "/sbin",
+      "valid": false,
+      "note": "reserved or system path"
+    },
+    {
+      "tag": "ws",
+      "guestPath": "/lib",
+      "valid": false,
+      "note": "reserved or system path"
+    },
+    {
+      "tag": "ws",
+      "guestPath": "/opt/x",
+      "valid": false,
+      "note": "reserved or system path"
+    },
+    {
+      "tag": "ws",
+      "guestPath": "/etcetera",
+      "valid": true,
+      "note": "prefix match must respect path boundaries"
+    },
+    {
+      "tag": "ws",
+      "guestPath": "/tmpfiles",
+      "valid": true,
+      "note": "prefix match must respect path boundaries"
+    }
+  ],
+  "overlaps": [
+    {
+      "guestPaths": [
+        "/workspace",
+        "/workspace/sub"
+      ],
+      "valid": false,
+      "note": "nested"
+    },
+    {
+      "guestPaths": [
+        "/workspace/sub",
+        "/workspace"
+      ],
+      "valid": false,
+      "note": "nested, reverse order"
+    },
+    {
+      "guestPaths": [
+        "/workspace",
+        "/workspace"
+      ],
+      "valid": false,
+      "note": "identical"
+    },
+    {
+      "guestPaths": [
+        "/workspace",
+        "/workspace2"
+      ],
+      "valid": true,
+      "note": "shared prefix only"
+    },
+    {
+      "guestPaths": [
+        "/skill",
+        "/workspace"
+      ],
+      "valid": true,
+      "note": "disjoint"
+    }
+  ]
+}

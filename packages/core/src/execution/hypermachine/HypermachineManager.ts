@@ -10,6 +10,7 @@ import {
 import { MacVirtualizationDriver } from './MacVirtualizationDriver.js';
 import { WindowsHcsDriver } from './WindowsHcsDriver.js';
 import { LinuxKvmDriver } from './LinuxKvmDriver.js';
+import { protectedShareMasks } from './WorkspaceMounts.js';
 
 /**
  * Hypermachine Manager: Orchestrates lifecycle, auto-detection,
@@ -103,6 +104,7 @@ export class HypermachineManager {
     if (health.state === 'running' && !config) return;
 
     const fullConfig: VmConfig = {
+      network: config?.network ?? false,
       cpuCount: config?.cpuCount ?? this.configuration?.cpuCount ?? 2,
       memoryMb: config?.memoryMb ?? this.configuration?.memoryMb ?? 2048,
       kernelPath: config?.kernelPath ?? this.configuration?.kernelPath,
@@ -122,11 +124,26 @@ export class HypermachineManager {
     if (!this.driver) {
       throw new Error('Native hypervisor is not initialized');
     }
-    return this.withConfiguration(undefined, () => this.driver!.execute({
-      ...options,
-      mounts: this.configuration?.sharedDirectories.flatMap(share => share.guestPath
-        ? [{ tag: share.tag, guestPath: share.guestPath, readOnly: share.readOnly }] : []) ?? [],
-    }));
+    const requestedNetwork = options.network === true;
+    if (requestedNetwork && !this.getReadiness().internet) throw new Error('This native adapter does not support approved internet access. Install an internet-capable runtime.');
+    return this.withLease(async () => {
+      const configuration = this.configuration;
+      try {
+        await this.startConfigured({ ...configuration, network: requestedNetwork });
+        return await this.driver!.execute({
+          ...options,
+          maskPaths: [...new Set([...(options.maskPaths ?? []), ...protectedShareMasks(this.configuration?.sharedDirectories ?? [])])],
+          mounts: this.configuration?.sharedDirectories.flatMap(share => share.guestPath
+            ? [{ tag: share.tag, guestPath: share.guestPath, readOnly: share.readOnly }] : []) ?? [],
+        });
+      } finally {
+        // Never leave an internet-enabled guest available to a later offline operation.
+        if (requestedNetwork) {
+          await this.stop();
+          this.configuration = configuration ? { ...configuration, network: false } : undefined;
+        }
+      }
+    });
   }
 
   async stop(): Promise<void> {
@@ -145,6 +162,15 @@ export class HypermachineManager {
       };
     }
     return this.driver.getHealth();
+  }
+
+  /** Cancellation must not queue behind the command's own lease. */
+  cancelCommands(): void { this.driver?.cancelCommands?.(); }
+  async verifyHealth(): Promise<boolean> {
+    // An active lease already owns liveness through startup/execution deadlines. Polling must
+    // not insert RPCs between its mount changes or build an unbounded queue behind a long command.
+    if (this.activeLease && this.lease.getStore() !== this.activeLease) return this.getStatus().state === 'running';
+    return this.withLease(() => this.driver?.verifyHealth ? this.driver.verifyHealth() : Promise.resolve(this.getStatus().state === 'running'));
   }
 }
 

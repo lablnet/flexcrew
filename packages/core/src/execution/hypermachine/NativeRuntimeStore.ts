@@ -20,6 +20,18 @@ export const nativeRuntimeManifestSchema = z.object({
 export type NativeRuntimeManifest = z.infer<typeof nativeRuntimeManifestSchema>;
 export interface InstalledNativeRuntime { directory: string; manifest: NativeRuntimeManifest; runner: string; kernel: string; initrd: string }
 
+/** An installed asset must be a real file (not a link) of exactly the size the manifest recorded. */
+function assertIntactAsset(target: string, file: { name: string; size: number }): void {
+  const problem = (() => {
+    if (fs.lstatSync(target).isSymbolicLink()) return 'is a symbolic link';
+    const stat = fs.statSync(target);
+    if (!stat.isFile()) return 'is not a regular file';
+    if (stat.size !== file.size) return `has size ${stat.size}, expected ${file.size}`;
+    return undefined;
+  })();
+  if (problem) throw new Error(`Missing or modified native runtime asset: ${file.name} ${problem}`);
+}
+
 /** Immutable version directories plus a single atomically replaced installation pointer. */
 export class NativeRuntimeStore {
   constructor(readonly root = path.join(getFlexCrewHome(), 'vm', 'runtime')) {}
@@ -30,8 +42,7 @@ export class NativeRuntimeStore {
     const { directory, bytes } = current;
     const manifest = nativeRuntimeManifestSchema.parse(JSON.parse(bytes.toString('utf8')));
     for (const file of manifest.files) {
-      const target = path.join(directory, file.name);
-      if (fs.lstatSync(target).isSymbolicLink() || !fs.statSync(target).isFile() || fs.statSync(target).size !== file.size) throw new Error(`Missing or modified native runtime asset: ${file.name}`);
+      assertIntactAsset(path.join(directory, file.name), file);
     }
     return { directory, manifest, runner: path.join(directory, 'vz-runner'), kernel: path.join(directory, 'vmlinux-aarch64'), initrd: path.join(directory, 'initrd-aarch64.gz') };
   }

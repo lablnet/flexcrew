@@ -11,7 +11,14 @@ const MAX_CPUS = 8;
 const MIN_MEMORY_MB = 512;
 const MAX_MEMORY_MB = 16384;
 
-type GuestTransport =Pick<GuestProcessTransport, 'connected' | 'busy' | 'request' | 'close'>;
+/** Reject out-of-range or fractional resources with a message naming the offending field. */
+function assertResourceLimits(config: Pick<VmConfig, 'cpuCount' | 'memoryMb'>): void {
+  const withinRange = (value: number, min: number, max: number) => Number.isInteger(value) && value >= min && value <= max;
+  if (!withinRange(config.cpuCount, MIN_CPUS, MAX_CPUS)) throw new Error(`Invalid native VM resource limits: cpuCount must be an integer from ${MIN_CPUS} to ${MAX_CPUS}.`);
+  if (!withinRange(config.memoryMb, MIN_MEMORY_MB, MAX_MEMORY_MB)) throw new Error(`Invalid native VM resource limits: memoryMb must be an integer from ${MIN_MEMORY_MB} to ${MAX_MEMORY_MB}.`);
+}
+
+type GuestTransport = Pick<GuestProcessTransport, 'connected' | 'busy' | 'request' | 'close'>;
 export interface ManagedGuestDependencies {
   host: Pick<NativeProcessHost, 'now' | 'spawn' | 'stop'>;
   createTransport: (child: ChildProcessWithoutNullStreams, onFailure: (message: string) => void) => GuestTransport;
@@ -72,7 +79,7 @@ export class ManagedGuestDriver implements NativeHypervisorDriver {
     if (this.child || this.launch || this.stopping) await this.stop();
     const readiness = this.getReadiness();
     if (!readiness.ready) throw new Error(readiness.message);
-    if (!Number.isInteger(config.cpuCount) || config.cpuCount < MIN_CPUS || config.cpuCount > MAX_CPUS || !Number.isInteger(config.memoryMb) || config.memoryMb < MIN_MEMORY_MB || config.memoryMb > MAX_MEMORY_MB) throw new Error('Invalid native VM resource limits.');
+    assertResourceLimits(config);
     const runtime = this.store.read()!;
     await this.store.verify(runtime);
     const launch = await this.platform.prepare(config, runtime, signal);

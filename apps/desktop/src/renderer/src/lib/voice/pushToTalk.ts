@@ -20,8 +20,17 @@ const KEY_TO_CODE: Record<string, string> = {
   '`': 'Backquote',
 };
 
-/** Parse a human shortcut string like `"Alt+Space"` or `"Ctrl+Shift+Space"` into a normalized combo. */
-export function parsePushToTalkCombo(shortcut: string): PushToTalkCombo | null {
+/** Best-effort macOS detection for resolving `CommandOrControl`; overridable for tests. */
+function detectMac(): boolean {
+  return typeof navigator !== 'undefined' && /mac/i.test(navigator.platform || navigator.userAgent || '');
+}
+
+/**
+ * Parse a shortcut string like `"Alt+Space"`, `"Ctrl+Shift+Space"` or an Electron accelerator
+ * (`CommandOrControl`/`CmdOrCtrl` → Cmd on macOS and Ctrl elsewhere, `Super` → Meta,
+ * `AltGr`/`Option` → Alt) into a normalized combo.
+ */
+export function parsePushToTalkCombo(shortcut: string, isMac: boolean = detectMac()): PushToTalkCombo | null {
   const parts = shortcut
     .split('+')
     .map((p) => p.trim())
@@ -36,9 +45,13 @@ export function parsePushToTalkCombo(shortcut: string): PushToTalkCombo | null {
 
   for (const raw of parts) {
     const lower = raw.toLowerCase();
-    if (lower === 'alt' || lower === 'option') alt = true;
+    if (lower === 'alt' || lower === 'option' || lower === 'altgr') alt = true;
     else if (lower === 'ctrl' || lower === 'control') ctrl = true;
-    else if (lower === 'meta' || lower === 'cmd' || lower === 'command') meta = true;
+    else if (lower === 'meta' || lower === 'cmd' || lower === 'command' || lower === 'super') meta = true;
+    else if (lower === 'commandorcontrol' || lower === 'cmdorctrl') {
+      if (isMac) meta = true;
+      else ctrl = true;
+    }
     else if (lower === 'shift') shift = true;
     else if (KEY_TO_CODE[lower]) code = KEY_TO_CODE[lower]!;
     else if (/^[a-z]$/i.test(raw)) code = `Key${raw.toUpperCase()}`;

@@ -1,4 +1,3 @@
-import { execFile } from 'node:child_process';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -7,13 +6,20 @@ import {
   DEFAULT_OPENAI_TTS_MODEL,
   FALLBACK_OPENAI_TTS_MODEL,
   resolveTtsBackend,
-  type VoiceTtsBackend,
+  type ResolvedTtsBackend,
 } from '@flexcrew/core/services/voice/index.js';
 import type { ProviderId } from '@flexcrew/core/services/settings/types.js';
 import { desktopSettings } from '../settings/settingsService.js';
 import { voiceOnnxManager } from './voiceOnnxManager.js';
+import { execFileAsync } from './execFileAsync.js';
+import {
+  backendNotConfiguredMessage,
+  fetchWithModelFallback,
+  getConfiguredProviders,
+  openAiCompatibleCredentials,
+} from './voiceProviders.js';
 
-const MAX_TTS_TEXT_CHARS = 2400;
+export const MAX_TTS_TEXT_CHARS = 2400;
 const TTS_TIMEOUT_MS = 25_000;
 
 export interface SynthesizeSpeechRequest {
@@ -23,7 +29,7 @@ export interface SynthesizeSpeechRequest {
 }
 
 export interface SynthesizeSpeechResult {
-  backend: Exclude<VoiceTtsBackend, 'auto'>;
+  backend: Exclude<ResolvedTtsBackend, 'none'>;
   /** Base64-encoded MP3 audio when synthesized by a cloud/compatible backend. */
   audioBase64?: string;
   mimeType?: string;
@@ -31,35 +37,22 @@ export interface SynthesizeSpeechResult {
   text: string;
 }
 
-function getConfiguredProviders(): Set<ProviderId> {
-  const snap = desktopSettings.snapshot();
-  const configured = new Set<ProviderId>();
-  for (const p of snap.providers) {
-    if (p.hasKey || p.id === 'ollama' || p.id === 'compatible') {
-      configured.add(p.id);
-    }
-  }
-  return configured;
-}
-
 async function synthesizeWithOpenAICompatible(
   provider: 'openai' | 'compatible',
   text: string,
   voice: string
 ): Promise<Buffer | null> {
-  const creds = desktopSettings.resolve(provider);
-  const apiKey = creds.apiKey || (provider === 'compatible' ? 'dummy' : undefined);
+  const { baseURL, apiKey } = openAiCompatibleCredentials(provider);
   if (!apiKey) return null;
 
-  const baseURL = creds.baseURL.replace(/\/$/, '');
   const models =
     provider === 'openai'
       ? [DEFAULT_OPENAI_TTS_MODEL, FALLBACK_OPENAI_TTS_MODEL]
       : [FALLBACK_OPENAI_TTS_MODEL, DEFAULT_OPENAI_TTS_MODEL];
 
-  for (const model of models) {
-    try {
-      const res = await fetch(`${baseURL}/audio/speech`, {
+  try {
+    const outcome = await fetchWithModelFallback(models, (model) =>
+      fetch(`${baseURL}/audio/speech`, {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${apiKey}`,
@@ -72,28 +65,12 @@ async function synthesizeWithOpenAICompatible(
           response_format: 'mp3',
         }),
         signal: AbortSignal.timeout(TTS_TIMEOUT_MS),
-      });
-      if (res.ok) {
-        const arrayBuf = await res.arrayBuffer();
-        return Buffer.from(arrayBuf);
-      }
-      if (res.status !== 400 && res.status !== 404) {
-        return null;
-      }
-    } catch {
-      return null;
-    }
+      })
+    );
+    return outcome.ok ? Buffer.from(await outcome.response.arrayBuffer()) : null;
+  } catch {
+    return null;
   }
-  return null;
-}
-
-function execFileAsync(command: string, args: string[], timeoutMs = TTS_TIMEOUT_MS): Promise<void> {
-  return new Promise((resolve, reject) => {
-    execFile(command, args, { timeout: timeoutMs }, (err) => {
-      if (err) reject(err);
-      else resolve();
-    });
-  });
 }
 
 function mapPresetToMacSayVoice(preset?: string): string {
@@ -121,11 +98,12 @@ async function synthesizeWithMacSay(text: string, preset?: string): Promise<Buff
   try {
     const voice = mapPresetToMacSayVoice(preset);
     try {
-      await execFileAsync('/usr/bin/say', ['-v', voice, '-o', aiffPath, text]);
+      // `--` ends option parsing so text starting with '-' is spoken, not parsed as a flag.
+      await execFileAsync('/usr/bin/say', ['-v', voice, '-o', aiffPath, '--', text], { timeoutMs: TTS_TIMEOUT_MS });
     } catch {
-      await execFileAsync('/usr/bin/say', ['-o', aiffPath, text]);
+      await execFileAsync('/usr/bin/say', ['-o', aiffPath, '--', text], { timeoutMs: TTS_TIMEOUT_MS });
     }
-    await execFileAsync('/usr/bin/afconvert', ['-f', 'WAVE', '-d', 'LEI16@22050', aiffPath, wavPath]);
+    await execFileAsync('/usr/bin/afconvert', ['-f', 'WAVE', '-d', 'LEI16@22050', aiffPath, wavPath], { timeoutMs: TTS_TIMEOUT_MS });
     if (fs.existsSync(wavPath)) {
       return fs.readFileSync(wavPath);
     }
@@ -138,6 +116,19 @@ async function synthesizeWithMacSay(text: string, preset?: string): Promise<Buff
     } catch {
       /* ignore */
     }
+  }
+}
+
+function describeTtsPreference(preference: string): string {
+  switch (preference) {
+    case 'local':
+      return 'Offline Kokoro';
+    case 'openai':
+      return 'OpenAI';
+    case 'compatible':
+      return 'OpenAI-compatible';
+    default:
+      return preference;
   }
 }
 
@@ -163,6 +154,10 @@ export async function synthesizeSpeech(
     preference: prefs.voiceTtsBackend,
     localTtsAvailable,
   });
+
+  if (backend === 'none') {
+    throw new Error(backendNotConfiguredMessage('speech', describeTtsPreference(prefs.voiceTtsBackend)));
+  }
 
   if (backend === 'local' && localTtsAvailable) {
     try {

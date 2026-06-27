@@ -37,7 +37,7 @@ const MOOD_GLOW: Record<PresenceMood, string> = {
   awaiting_approval: 'bg-amber-500/30',
   speaking: 'bg-brand/30',
   done: 'bg-emerald-400/25',
-  error: 'bg-rose-500/25',
+  error: 'bg-rose-400/25',
 };
 
 /**

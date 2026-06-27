@@ -1,13 +1,14 @@
 import { Maximize2, Mic, MicOff, Monitor, PhoneOff, Video, VideoOff } from 'lucide-react';
 import type { CrewCharacterId, PresenceMood } from '@flexcrew/core/services/voice/index.js';
 import { cn } from '@lablnet/ui';
-import { CrewCharacter } from '../crews/CrewCharacter.js';
+import type { LevelStore } from '../../lib/voice/levelStore.js';
+import { LiveCrewCharacter } from './CallLevelViews.js';
 
 interface CompactCallBarProps {
   character: CrewCharacterId;
   customAvatarDataUrl?: string;
   mood: PresenceMood;
-  audioLevel: number;
+  levels: LevelStore;
   badgeLabel: string;
   statusText: string;
   micMuted: boolean;
@@ -28,7 +29,7 @@ export function CompactCallBar({
   character,
   customAvatarDataUrl,
   mood,
-  audioLevel,
+  levels,
   badgeLabel,
   statusText,
   micMuted,
@@ -52,11 +53,11 @@ export function CompactCallBar({
         className="flex items-center gap-2.5 border-0 bg-transparent p-0 text-left cursor-pointer"
         title="Expand call view"
       >
-        <CrewCharacter
+        <LiveCrewCharacter
           character={character}
           customAvatarDataUrl={customAvatarDataUrl}
           mood={mood}
-          audioLevel={audioLevel}
+          levels={levels}
           size="sm"
         />
         <div className="min-w-0 max-w-[190px]">

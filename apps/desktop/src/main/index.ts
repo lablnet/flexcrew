@@ -19,18 +19,25 @@ import { loadPersistedBackgroundTasks } from '@flexcrew/core/tools/task/taskMana
 import { installMediaPermissionHandlers } from './voice/voicePermissions.js';
 import { crewWindowManager } from './crews/crewWindow.js';
 import { disposeVoiceRuntimes } from './ipc/voiceHandlers.js';
+import { voicePresenceBus } from './voice/presenceBus.js';
+import { configureLocalSpeechPaths } from './voice/localSttService.js';
+import {
+  getPrimaryWebContents,
+  getPrimaryWindow,
+  registerPrimaryWindow,
+  setPrimaryWindowFactory,
+} from './windowRegistry.js';
 
 configureBrowserNetwork(app);
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 let tray: Tray | null = null;
-let primaryWindow: BrowserWindow | null = null;
 let scheduleRuntime: DataHubScheduleRunner | undefined;
 const ownsInstance = app.requestSingleInstanceLock();
 if (!ownsInstance) app.quit();
 app.on('second-instance', () => {
-  primaryWindow?.show();
-  primaryWindow?.focus();
+  getPrimaryWindow()?.show();
+  getPrimaryWindow()?.focus();
 });
 
 function createTray(logoPath: string) {
@@ -40,8 +47,7 @@ function createTray(logoPath: string) {
     {
       label: 'Show App',
       click: () => {
-        const window =
-          primaryWindow && !primaryWindow.isDestroyed() ? primaryWindow : createWindow(logoPath);
+        const window = getPrimaryWindow() ?? createWindow(logoPath);
         window.show();
         window.focus();
       },
@@ -82,9 +88,14 @@ function createWindow(logoPath: string): BrowserWindow {
     },
   });
 
-  primaryWindow = mainWindow;
+  registerPrimaryWindow(mainWindow);
   mainWindow.on('closed', () => {
-    if (primaryWindow === mainWindow) primaryWindow = null;
+    // The Crew window would otherwise keep the app alive with no way back on Windows/Linux:
+    // closing the app window closes the Crew and quits there (macOS keeps the usual dock behaviour).
+    if (process.platform !== 'darwin' && !getPrimaryWindow()) {
+      crewWindowManager.dispose();
+      app.quit();
+    }
   });
   trustApplicationContents(mainWindow.webContents);
   dataHubBrowser.attachWindow(mainWindow);
@@ -120,6 +131,8 @@ app.whenReady().then(() => {
   if (!ownsInstance) return;
   electronApp.setAppUserModelId('com.flexcrew.desktop');
   installMediaPermissionHandlers();
+  configureLocalSpeechPaths({ packaged: app.isPackaged, resourcesPath: process.resourcesPath, appPath: app.getAppPath() });
+  voicePresenceBus.setTargetProvider(() => [getPrimaryWebContents(), crewWindowManager.webContents]);
   registerDiagramRenderBridge();
   registerIpcHandlers();
   // Reconcile background tasks from a previous run so still-running ones reappear.
@@ -135,14 +148,15 @@ app.whenReady().then(() => {
     app.dock.setIcon(nativeImage.createFromPath(logoPath));
   }
 
+  setPrimaryWindowFactory(() => createWindow(logoPath));
   createWindow(logoPath);
   createTray(logoPath);
   try {
-    crewWindowManager.syncGlobalShortcut();
-    if (desktopSettings.snapshot().preferences.crewEnabled) {
-      crewWindowManager.show();
-    }
-  } catch { /* ignore startup crew error */ }
+    // Shows the Crew only when enabled and not explicitly hidden by the user last time.
+    crewWindowManager.syncWithPreferences();
+  } catch (error) {
+    console.error('Desktop Crew could not start:', error);
+  }
   try {
     scheduleRuntime = getDataHubScheduleRunner();
     scheduleRuntime.start();
@@ -151,10 +165,7 @@ app.whenReady().then(() => {
   }
 
   app.on('activate', () => {
-    if (!primaryWindow || primaryWindow.isDestroyed()) {
-      const path = join(__dirname, '../../../../assets/logo/logo.png');
-      createWindow(path);
-    }
+    if (!getPrimaryWindow()) createWindow(logoPath);
   });
 });
 

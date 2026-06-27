@@ -155,6 +155,8 @@ native/hypermachine/mac/vz-runner
 native/hypermachine/linux/kvm-runner
 native/hypermachine/images/
 native/desktop-control/bin/
+native/voice-stt/bin/
+native/voice-stt/linux/target/
 *.ext4
 rootfs.tar.gz
 

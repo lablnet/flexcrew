@@ -65,6 +65,11 @@ interface TurnDependencies {
   pushState(): void;
   hasWorkspaceFolder(mode: AgentMode): boolean;
   isReloadingSettings(): boolean;
+  /**
+   * Brackets every main-conversation turn (including the time an interrupted run takes to settle),
+   * so writers outside the turn — e.g. voice captions — can defer until history is final.
+   */
+  trackTurn?<T>(work: () => Promise<T>): Promise<T>;
 }
 
 function resolveSkillPrompt(input: string, agent: AgentInstance): string {
@@ -80,6 +85,7 @@ export function createDesktopTurns({
   pushState,
   hasWorkspaceFolder,
   isReloadingSettings,
+  trackTurn = (work) => work(),
 }: TurnDependencies) {
   let processing = false;
   let localToolTurn = false;
@@ -600,13 +606,13 @@ export function createDesktopTurns({
     // Re-send the original attachments with the edit; only the text changes.
     const original = agent.context.state.messages.find(message => message.id === messageId);
     const attachments = original?.additional_kwargs?.attachments as MessageAttachment[] | undefined;
-    return runTurn(trimmed, undefined, attachments, undefined, {
+    return trackTurn(() => runTurn(trimmed, undefined, attachments, undefined, {
       async prepare() {
         const result = await agent.beginMessageEdit(messageId);
         session.branches = result.store;
         return result.newMessageId;
       },
-    });
+    }));
   }
 
   async function requestCoworkFolderPermission(folder: string): Promise<boolean> {
@@ -637,7 +643,7 @@ export function createDesktopTurns({
       staged?: StagedAttachmentInput[],
       attachments?: MessageAttachment[],
       transientContext?: string
-    ) => runTurn(text, staged, attachments, undefined, undefined, transientContext),
+    ) => trackTurn(() => runTurn(text, staged, attachments, undefined, undefined, transientContext)),
     sendSideMessage: (text: string, side: SideTurn) => runTurn(text, undefined, undefined, side),
     editMessage,
     interruptAgent,

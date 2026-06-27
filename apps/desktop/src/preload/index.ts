@@ -18,6 +18,20 @@ import type {
 
 export type { ApprovalChoice };
 
+/**
+ * The host sends the custom avatar only when it changes (`VoicePresenceWire`); keep the last one so
+ * renderer callbacks always receive a complete `VoicePresenceSnapshot`.
+ */
+let presenceAvatarDataUrl: string | undefined;
+
+function mergePresenceAvatar(
+  wire: import('../shared/types/voice.js').VoicePresenceWire
+): import('../shared/types/voice.js').VoicePresenceSnapshot {
+  if (wire.avatarChanged) presenceAvatarDataUrl = wire.crewCustomAvatarDataUrl;
+  const { avatarChanged: _changed, ...snapshot } = wire;
+  return { ...snapshot, crewCustomAvatarDataUrl: presenceAvatarDataUrl };
+}
+
 const agentApi = {
   sendSideChat: (request: SideChatRequest) => ipcRenderer.invoke('side-chat:send', request),
   stopSideChat: (id: string) => ipcRenderer.invoke('side-chat:stop', id),
@@ -577,11 +591,15 @@ const agentApi = {
   }) => ipcRenderer.invoke('voice:send-cascade-turn', input),
   saveVoiceTranscript: (role: 'user' | 'assistant', text: string, modelLabel?: string) =>
     ipcRenderer.invoke('voice:save-transcript', role, text, modelLabel),
-  getVoicePresence: () => ipcRenderer.invoke('voice:get-presence'),
+  getVoicePresence: async () => {
+    const snapshot = (await ipcRenderer.invoke('voice:get-presence')) as import('../shared/types/voice.js').VoicePresenceSnapshot;
+    presenceAvatarDataUrl = snapshot.crewCustomAvatarDataUrl;
+    return snapshot;
+  },
   updateVoicePresence: (patch: import('../shared/types/voice.js').VoicePresencePatch) =>
     ipcRenderer.invoke('voice:update-presence', patch),
   onVoicePresenceUpdate: (cb: (snapshot: import('../shared/types/voice.js').VoicePresenceSnapshot) => void) => {
-    const sub = (_: unknown, snapshot: import('../shared/types/voice.js').VoicePresenceSnapshot) => cb(snapshot);
+    const sub = (_: unknown, wire: import('../shared/types/voice.js').VoicePresenceWire) => cb(mergePresenceAvatar(wire));
     ipcRenderer.on('voice:presence-update', sub);
     return () => ipcRenderer.removeListener('voice:presence-update', sub);
   },

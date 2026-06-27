@@ -13,6 +13,16 @@ export type VoiceCallEngine = 'openai-realtime' | 'gemini-live' | 'cascade';
 /** User preference for Cascade-mode speech synthesis. */
 export type VoiceTtsBackend = 'auto' | 'local' | 'openai' | 'compatible' | 'system';
 
+/**
+ * Resolved dictation backend. `'none'` means the user explicitly chose a backend
+ * that is not usable right now; callers must surface that instead of silently
+ * switching to another (possibly cloud) provider.
+ */
+export type ResolvedDictationBackend = Exclude<VoiceDictationBackend, 'auto'> | 'none';
+
+/** Resolved TTS backend. `'none'` has the same meaning as for dictation. */
+export type ResolvedTtsBackend = Exclude<VoiceTtsBackend, 'auto'> | 'none';
+
 /** Built-in animated Desktop Crew companion IDs plus custom uploaded avatar. */
 export type CrewCharacterId = 'spark' | 'bolt' | 'hoot' | 'sprout' | 'custom';
 
@@ -120,6 +130,8 @@ export interface VoicePresenceSnapshot {
   crewCustomAvatarDataUrl?: string;
   pendingApproval: PresenceApprovalSummary | null;
   lastReplyPreview?: string;
+  /** Whether the Desktop Crew window is currently shown (host-owned, never set by renderers). */
+  crewVisible: boolean;
   updatedAt: number;
 }
 
@@ -155,8 +167,8 @@ export interface VoiceCapabilitiesSummary {
   activeModel: string;
   activeMode: AgentMode;
   callSupportedInMode: boolean;
-  dictationBackend: Exclude<VoiceDictationBackend, 'auto'>;
-  ttsBackend: Exclude<VoiceTtsBackend, 'auto'>;
+  dictationBackend: ResolvedDictationBackend;
+  ttsBackend: ResolvedTtsBackend;
   defaultCallResolution: VoiceCallResolution;
   configuredRealtimeProviders: Array<'openai' | 'google'>;
   discoveredRealtimeModels?: Partial<Record<'openai' | 'google', string[]>>;

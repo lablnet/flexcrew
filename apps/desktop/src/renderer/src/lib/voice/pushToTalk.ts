@@ -78,3 +78,114 @@ export function matchesPushToTalkUp(event: KeyEventLike, combo: PushToTalkCombo)
   if (combo.meta && (event.code === 'MetaLeft' || event.code === 'MetaRight')) return true;
   return false;
 }
+
+/** One composer that can be driven by the Push-to-Talk shortcut. */
+export interface PushToTalkClient {
+  combo: PushToTalkCombo;
+  /** Whether this composer may start dictation now (enabled, visible, not already listening). */
+  canStart: () => boolean;
+  /** Whether this composer's field has keyboard focus; a focused composer wins over other visible ones. */
+  hasFocus: () => boolean;
+  onStart: () => void;
+  onStop: () => void;
+}
+
+/** Minimal event target surface (window in the app, a stub in tests). */
+export interface PushToTalkEventTarget {
+  addEventListener: (type: string, listener: (event: Event) => void) => void;
+  removeEventListener: (type: string, listener: (event: Event) => void) => void;
+}
+
+export interface PushToTalkRegistry {
+  /** Register a composer; the returned function unregisters it (stopping it if it is held). */
+  register: (client: PushToTalkClient) => () => void;
+  /** Number of registered composers (diagnostics/tests). */
+  readonly size: number;
+}
+
+type KeyEventWithDefault = KeyEventLike & { preventDefault: () => void };
+
+/**
+ * Single window-level Push-to-Talk dispatcher shared by every mounted composer.
+ *
+ * Exactly one key listener exists regardless of how many composers are mounted, and each
+ * press is routed to one composer: the focused one if eligible, otherwise the most recently
+ * registered eligible one. A composer that unregisters (unmounts, or becomes disabled) while
+ * the key is held is stopped so the microphone is never left open.
+ */
+export function createPushToTalkRegistry(target: PushToTalkEventTarget): PushToTalkRegistry {
+  const clients: PushToTalkClient[] = [];
+  let held: PushToTalkClient | null = null;
+  let attached = false;
+
+  const release = () => {
+    const client = held;
+    held = null;
+    client?.onStop();
+  };
+
+  const onKeyDown = (event: Event) => {
+    const key = event as unknown as KeyEventWithDefault;
+    if (held) {
+      // Swallow auto-repeat of the held shortcut so it does not type into the field.
+      if (key.code === held.combo.code) key.preventDefault();
+      return;
+    }
+    const eligible = clients.filter((c) => matchesPushToTalkDown(key, c.combo) && c.canStart());
+    const chosen = eligible.find((c) => c.hasFocus()) ?? eligible[eligible.length - 1];
+    if (!chosen) return;
+    key.preventDefault();
+    held = chosen;
+    chosen.onStart();
+  };
+
+  const onKeyUp = (event: Event) => {
+    if (!held) return;
+    if (!matchesPushToTalkUp(event as unknown as KeyEventLike, held.combo)) return;
+    release();
+  };
+
+  const onBlur = () => {
+    if (held) release();
+  };
+
+  const attach = () => {
+    if (attached) return;
+    attached = true;
+    target.addEventListener('keydown', onKeyDown);
+    target.addEventListener('keyup', onKeyUp);
+    target.addEventListener('blur', onBlur);
+  };
+
+  const detach = () => {
+    if (!attached) return;
+    attached = false;
+    target.removeEventListener('keydown', onKeyDown);
+    target.removeEventListener('keyup', onKeyUp);
+    target.removeEventListener('blur', onBlur);
+  };
+
+  return {
+    register(client) {
+      clients.push(client);
+      attach();
+      return () => {
+        const index = clients.indexOf(client);
+        if (index !== -1) clients.splice(index, 1);
+        if (held === client) release();
+        if (clients.length === 0) detach();
+      };
+    },
+    get size() {
+      return clients.length;
+    },
+  };
+}
+
+let windowRegistry: PushToTalkRegistry | null = null;
+
+/** Lazily created registry bound to `window` (kept lazy so this module stays importable in Node tests). */
+export function getPushToTalkRegistry(): PushToTalkRegistry {
+  windowRegistry ??= createPushToTalkRegistry(window);
+  return windowRegistry;
+}

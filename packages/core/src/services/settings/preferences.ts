@@ -3,6 +3,57 @@ import { vmEnvironmentProfileSchema } from './vmEnvironments.js';
 import { vmProviderSchema, vmImageSchema, vmInstanceSchema, vmEnvironmentSchema } from '../../execution/vmConfiguration.js';
 
 const optionalCount = z.number().int().positive().nullable();
+
+/** Electron accelerator modifiers (https://www.electronjs.org/docs/latest/api/accelerator). */
+const ACCELERATOR_MODIFIERS = new Set([
+  'command', 'cmd', 'control', 'ctrl', 'commandorcontrol', 'cmdorctrl', 'alt', 'option', 'altgr', 'shift', 'super', 'meta',
+]);
+
+/** Named Electron accelerator key codes (lowercase); single characters are checked separately. */
+const ACCELERATOR_NAMED_KEYS = new Set([
+  'plus', 'space', 'tab', 'capslock', 'numlock', 'scrolllock', 'backspace', 'delete', 'insert', 'return', 'enter',
+  'up', 'down', 'left', 'right', 'home', 'end', 'pageup', 'pagedown', 'escape', 'esc', 'volumeup', 'volumedown',
+  'volumemute', 'medianexttrack', 'mediaprevioustrack', 'mediastop', 'mediaplaypause', 'printscreen',
+  'numdec', 'numadd', 'numsub', 'nummult', 'numdiv',
+]);
+
+/** Printable single-character key codes Electron accepts (letters, digits and punctuation). */
+const ACCELERATOR_CHAR_KEY = /^[A-Za-z0-9)!@#$%^&*(:;+=<,_\->.?/~`{\][|\\}"']$/;
+
+/**
+ * Whether `value` is a valid Electron accelerator: zero or more distinct modifiers and
+ * exactly one key code, joined by `+` (e.g. `CommandOrControl+Shift+Space`, `F13`).
+ * With `requireModifier`, at least one non-Shift modifier must be present so the shortcut
+ * can never swallow ordinary typing.
+ */
+export function isElectronAccelerator(value: string, options: { requireModifier?: boolean } = {}): boolean {
+  if (!value || value.length > 64 || /\s/.test(value)) return false;
+  const parts = value.split('+');
+  const key = parts.pop()!;
+  const modifiers = parts.map(part => part.toLowerCase());
+  if (modifiers.some(modifier => !ACCELERATOR_MODIFIERS.has(modifier))) return false;
+  if (new Set(modifiers).size !== modifiers.length) return false;
+  if (options.requireModifier && !modifiers.some(modifier => modifier !== 'shift')) return false;
+  const lowerKey = key.toLowerCase();
+  return ACCELERATOR_CHAR_KEY.test(key)
+    || ACCELERATOR_NAMED_KEYS.has(lowerKey)
+    || /^f(?:[1-9]|1[0-9]|2[0-4])$/.test(lowerKey)
+    || /^num[0-9]$/.test(lowerKey);
+}
+
+/** Accelerator setting; empty disables the shortcut. */
+const acceleratorSchema = (fallback: string, requireModifier = false) => z.string().trim().max(64)
+  .refine(value => value === '' || isElectronAccelerator(value, { requireModifier }), { message: 'Enter a valid keyboard shortcut such as Alt+Space.' })
+  .default(fallback);
+
+/** Realtime voice model id: plain provider model name characters only (or empty for the default). */
+const REALTIME_MODEL_PATTERN = /^[A-Za-z0-9._:-]{1,120}$/;
+
+/** BCP-47-style language tag (`en`, `en-US`, `zh-Hant-TW`), `auto`, or empty for auto-detect. */
+const LANGUAGE_TAG_PATTERN = /^(?:auto|[A-Za-z]{2,3}(?:-[A-Za-z0-9]{1,8}){0,4})$/;
+
+/** Absolute POSIX, drive-letter or UNC path ending in a supported image extension. */
+const AVATAR_PATH_PATTERN = /^(?:\/|[A-Za-z]:[\\/]|\\\\)[^\u0000-\u001f]*\.(?:png|jpe?g|gif|webp|svg)$/i;
 export const preferencesSchema = z.object({
   defaultMode: z.enum(['chat', 'cowork', 'build']).default('cowork'),
   temperature: z.number().min(0).max(2).default(0.2),
@@ -47,23 +98,23 @@ export const preferencesSchema = z.object({
   vmEnvironments: z.array(vmEnvironmentProfileSchema).max(50).default([]),
   vmActiveEnvironmentId: z.string().nullable().default(null),
   voiceDictationBackend: z.enum(['auto', 'local', 'openai', 'gemini', 'compatible', 'browser']).default('auto'),
-  voiceDictationLanguage: z.string().max(32).default(''),
+  voiceDictationLanguage: z.string().trim().max(32).refine(value => value === '' || LANGUAGE_TAG_PATTERN.test(value), { message: 'Enter a language tag such as en or en-US.' }).default(''),
   voiceCallEngine: z.enum(['auto', 'cascade', 'pinned']).default('auto'),
   voicePinnedProvider: z.enum(['openai', 'google']).default('openai'),
-  voiceRealtimeModel: z.string().max(200).default(''),
+  voiceRealtimeModel: z.string().trim().refine(value => value === '' || REALTIME_MODEL_PATTERN.test(value), { message: 'Enter a model ID using letters, digits, dot, dash, underscore or colon.' }).default(''),
   voiceTtsBackend: z.enum(['auto', 'local', 'openai', 'compatible', 'system']).default('auto'),
   voiceOfflineSttModel: z.enum(['whisper-tiny', 'whisper-base']).default('whisper-tiny'),
   voicePreset: z.string().max(64).default('alloy'),
-  voicePushToTalkKey: z.string().max(40).default('Alt+Space'),
+  voicePushToTalkKey: acceleratorSchema('Alt+Space', true),
   voiceInputDeviceId: z.string().max(256).default(''),
   voiceCameraDeviceId: z.string().max(256).default(''),
   voiceAutoSendDictation: z.boolean().default(false),
   crewEnabled: z.boolean().default(false),
   crewCharacterId: z.enum(['spark', 'bolt', 'hoot', 'sprout', 'custom']).default('spark'),
   crewFollowAgentMode: z.boolean().default(false),
-  crewCustomAvatarPath: z.string().max(1024).default(''),
+  crewCustomAvatarPath: z.string().trim().max(1024).refine(value => value === '' || AVATAR_PATH_PATTERN.test(value), { message: 'Choose an absolute path to a PNG, JPEG, GIF, WebP or SVG image.' }).default(''),
   crewAlwaysOnTop: z.boolean().default(true),
-  crewGlobalShortcut: z.string().max(64).default('CommandOrControl+Shift+Space'),
+  crewGlobalShortcut: acceleratorSchema('CommandOrControl+Shift+Space'),
 }).superRefine((preferences, context) => {
   const profiles = preferences.vmEnvironments;
   if (new Set(profiles.map(item => item.id)).size !== profiles.length) context.addIssue({ code: 'custom', path: ['vmEnvironments'], message: 'Environment IDs must be unique.' });

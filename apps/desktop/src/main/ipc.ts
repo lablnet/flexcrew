@@ -45,7 +45,7 @@ import {
 export function registerIpcHandlers(): void {
   const handle = (channel: string, handler: (event: IpcMainInvokeEvent, ...args: any[]) => any) => {
     ipcMain.handle(channel, (event, ...args) => {
-      assertApplicationSender(event);
+      assertApplicationSender(event, channel);
       return handler(event, ...args);
     });
   };

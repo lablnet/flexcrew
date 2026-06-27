@@ -3,6 +3,8 @@ import type {
   MediaPermissionStatus,
   OfflineModelsSnapshot,
   OfflineVoiceModelId,
+  ResolvedDictationBackend,
+  ResolvedTtsBackend,
   ScreenShareSource,
   VoiceCapabilitiesSummary,
   VoiceCallPhase,
@@ -16,6 +18,8 @@ export type {
   MediaPermissionStatus,
   OfflineModelsSnapshot,
   OfflineVoiceModelId,
+  ResolvedDictationBackend,
+  ResolvedTtsBackend,
   ScreenShareSource,
   VoiceCapabilitiesSummary,
   VoiceCallPhase,
@@ -32,7 +36,8 @@ export interface TranscribeAudioInput {
 
 export interface TranscribeAudioOutput {
   text: string;
-  backend: Exclude<VoiceDictationBackend, 'auto'>;
+  /** Backend that produced the text. An unusable explicit choice (`'none'`) is reported as an error instead. */
+  backend: Exclude<ResolvedDictationBackend, 'none'>;
 }
 
 export interface SynthesizeSpeechInput {
@@ -41,7 +46,8 @@ export interface SynthesizeSpeechInput {
 }
 
 export interface SynthesizeSpeechOutput {
-  backend: Exclude<VoiceTtsBackend, 'auto'>;
+  /** Backend that produced the audio. An unusable explicit choice (`'none'`) is reported as an error instead. */
+  backend: Exclude<ResolvedTtsBackend, 'none'>;
   audioBase64?: string;
   mimeType?: string;
   text: string;
@@ -80,6 +86,16 @@ export interface VoicePresencePatch {
   outputLevel?: number;
   hasError?: boolean;
 }
+
+/**
+ * Wire payload of the `voice:presence-update` event. The custom avatar data URL can be large, so the
+ * host includes it (with `avatarChanged: true`) only when it changed for that renderer. Preloads keep
+ * the last avatar and merge it back, so renderer callbacks always receive a full `VoicePresenceSnapshot`.
+ */
+export type VoicePresenceWire = Omit<VoicePresenceSnapshot, 'crewCustomAvatarDataUrl'> & {
+  avatarChanged?: true;
+  crewCustomAvatarDataUrl?: string;
+};
 
 export interface CrewWindowApi {
   getState: () => Promise<{ visible: boolean; presence: VoicePresenceSnapshot }>;

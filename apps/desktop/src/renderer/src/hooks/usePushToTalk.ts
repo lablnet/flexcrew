@@ -1,68 +1,46 @@
-import { useEffect, useMemo, useRef } from 'react';
-import {
-  matchesPushToTalkDown,
-  matchesPushToTalkUp,
-  parsePushToTalkCombo,
-} from '../lib/voice/pushToTalk.js';
+import { useEffect, useMemo, useRef, type RefObject } from 'react';
+import { getPushToTalkRegistry, parsePushToTalkCombo } from '../lib/voice/pushToTalk.js';
 
 interface UsePushToTalkOptions {
   enabled: boolean;
   shortcut?: string;
   listening: boolean;
+  /** Field the shortcut dictates into; used to route presses to the focused/visible composer. */
+  fieldRef: RefObject<HTMLElement | null>;
   onStart: () => void;
   onStop: () => void;
 }
 
+/** Whether an element is rendered (not inside a hidden page or `display: none`). */
+function isVisible(el: HTMLElement | null): boolean {
+  return !!el && el.isConnected && el.getClientRects().length > 0;
+}
+
 /**
- * Hold-to-speak Push-to-Talk keyboard binding (defaults to Option+Space / Alt+Space).
- * Starts dictation on keydown and stops + flushes transcription cleanly on keyup.
+ * Hold-to-speak Push-to-Talk binding (defaults to Option+Space / Alt+Space).
+ * Registers this composer with the shared window registry instead of adding its own key
+ * listeners; disabling or unmounting while the key is held stops dictation.
  */
 export function usePushToTalk({
   enabled,
   shortcut = 'Alt+Space',
   listening,
+  fieldRef,
   onStart,
   onStop,
 }: UsePushToTalkOptions): void {
   const combo = useMemo(() => parsePushToTalkCombo(shortcut), [shortcut]);
-  const holdingRef = useRef(false);
-  const listeningRef = useRef(listening);
-  listeningRef.current = listening;
-
-  const callbacksRef = useRef({ onStart, onStop });
-  callbacksRef.current = { onStart, onStop };
+  const latest = useRef({ listening, onStart, onStop });
+  latest.current = { listening, onStart, onStop };
 
   useEffect(() => {
     if (!enabled || !combo) return;
-
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (holdingRef.current || listeningRef.current) return;
-      if (!matchesPushToTalkDown(event, combo)) return;
-      event.preventDefault();
-      holdingRef.current = true;
-      callbacksRef.current.onStart();
-    };
-
-    const handleKeyUp = (event: KeyboardEvent) => {
-      if (!holdingRef.current) return;
-      if (!matchesPushToTalkUp(event, combo)) return;
-      holdingRef.current = false;
-      callbacksRef.current.onStop();
-    };
-
-    const handleBlur = () => {
-      if (!holdingRef.current) return;
-      holdingRef.current = false;
-      callbacksRef.current.onStop();
-    };
-
-    window.addEventListener('keydown', handleKeyDown);
-    window.addEventListener('keyup', handleKeyUp);
-    window.addEventListener('blur', handleBlur);
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-      window.removeEventListener('keyup', handleKeyUp);
-      window.removeEventListener('blur', handleBlur);
-    };
-  }, [enabled, combo]);
+    return getPushToTalkRegistry().register({
+      combo,
+      canStart: () => !latest.current.listening && isVisible(fieldRef.current),
+      hasFocus: () => !!fieldRef.current && document.activeElement === fieldRef.current,
+      onStart: () => latest.current.onStart(),
+      onStop: () => latest.current.onStop(),
+    });
+  }, [enabled, combo, fieldRef]);
 }

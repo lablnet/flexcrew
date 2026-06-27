@@ -8,6 +8,27 @@ export interface VoicePromptContext {
   hasAgentToolBridge: boolean;
 }
 
+/** Maximum characters of a workspace name embedded in the voice system prompt. */
+const MAX_WORKSPACE_NAME_CHARS = 80;
+
+/**
+ * Reduce an untrusted workspace name to a single short, quoted line so it cannot inject
+ * extra instructions into the system prompt. Returns null when nothing printable remains.
+ */
+export function sanitizeWorkspaceNameForPrompt(name: string | undefined): string | null {
+  if (!name) return null;
+  const cleaned = name
+    // Control characters (incl. newlines, tabs, DEL, C1) and Unicode line/paragraph separators.
+    .replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g, ' ')
+    // Quotes and backticks would let the value escape its quoting.
+    .replace(/["`]/g, "'")
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!cleaned) return null;
+  const capped = Array.from(cleaned).slice(0, MAX_WORKSPACE_NAME_CHARS).join('').trimEnd();
+  return JSON.stringify(capped.length < cleaned.length ? `${capped}…` : capped);
+}
+
 /**
  * Build concise, voice-optimized instructions for Interactive Call sessions.
  * Keeps answers crisp for spoken delivery while respecting FlexCrew's workspace and safety rules.
@@ -17,8 +38,11 @@ export function buildVoiceSystemPrompt(ctx: VoicePromptContext): string {
     'You are FlexCrew in live interactive voice call mode.',
     'Keep every reply natural, concise, and easy to follow when spoken aloud (typically 1-3 short sentences unless the user asks for depth).',
     'Never read raw markdown syntax, long file paths, raw URLs, or multi-line code blocks aloud—summarize them verbally and note that details are in the chat transcript.',
-    `Active FlexCrew workspace mode: ${ctx.mode}${ctx.workspaceName ? ` (${ctx.workspaceName})` : ''}.`,
   ];
+  const workspace = sanitizeWorkspaceNameForPrompt(ctx.workspaceName);
+  lines.push(
+    `Active FlexCrew workspace mode: ${ctx.mode}${workspace ? ` (workspace ${workspace})` : ''}.`
+  );
 
   if (ctx.hasScreenShare) {
     lines.push('The user is actively sharing their screen. Reference what you actually see on screen clearly and concisely.');

@@ -1,6 +1,4 @@
-import { BrowserWindow } from 'electron';
-import * as fs from 'node:fs';
-import * as path from 'node:path';
+import type { WebContents } from 'electron';
 import {
   crewCharacterForMode,
   derivePresenceMood,
@@ -11,7 +9,10 @@ import {
   type VoicePresenceSnapshot,
 } from '@flexcrew/core/services/voice/index.js';
 import type { AgentMode } from '@flexcrew/core/types/agent.js';
+import type { VoicePresenceWire } from '../../shared/types/voice.js';
 import { desktopSettings } from '../settings/settingsService.js';
+import { loadManagedAvatarDataUrl } from '../crews/crewAvatar.js';
+import { sanitizePresencePatch } from './presencePatch.js';
 
 interface InternalPresenceState {
   callActive: boolean;
@@ -25,45 +26,35 @@ interface InternalPresenceState {
   outputLevel: number;
   agentProcessing: boolean;
   activeToolLabel: string | null;
-  pendingApproval: PresenceApprovalSummary | null;
   activeMode: AgentMode;
   sessionName: string;
   modelLabel: string;
   lastReplyPreview?: string;
   recentCompletion: boolean;
   hasError: boolean;
+  crewVisible: boolean;
 }
 
-const MAX_AVATAR_BYTES = 1_500_000;
-
-function loadCustomAvatarDataUrl(filePath: string): string | undefined {
-  if (!filePath?.trim()) return undefined;
-  try {
-    const resolved = path.resolve(filePath);
-    if (!fs.existsSync(resolved)) return undefined;
-    const stat = fs.statSync(resolved);
-    if (!stat.isFile() || stat.size > MAX_AVATAR_BYTES) return undefined;
-    const ext = path.extname(resolved).toLowerCase();
-    const mime =
-      ext === '.png'
-        ? 'image/png'
-        : ext === '.webp'
-          ? 'image/webp'
-          : ext === '.gif'
-            ? 'image/gif'
-            : ext === '.svg'
-              ? 'image/svg+xml'
-              : 'image/jpeg';
-    const b64 = fs.readFileSync(resolved).toString('base64');
-    return `data:${mime};base64,${b64}`;
-  } catch {
-    return undefined;
-  }
+/** Preference-derived presence fields, cached so broadcasts never read settings or credentials. */
+interface PresencePreferences {
+  configuredCharacter: CrewCharacterId;
+  followAgentMode: boolean;
+  avatarDataUrl: string | undefined;
 }
+
+/** Renderers that receive presence broadcasts (primary window + Desktop Crew). */
+export type PresenceTargetProvider = () => Array<WebContents | null | undefined>;
+
+/** At most ~15 broadcasts per second; bursts collapse into one trailing send. */
+const MIN_BROADCAST_INTERVAL_MS = 66;
 
 /**
  * Single host-side presence bus synchronizing agent turns, tool activity, approvals,
- * and live voice/audio levels across both the main FlexCrew window and the floating Desktop Crew window.
+ * and live voice/audio levels across the main FlexCrew window and the floating Desktop Crew window.
+ *
+ * Broadcasts are coalesced, preference-derived fields are cached until `notifySettingsChanged`,
+ * the (large) custom avatar data URL is sent to each renderer only when it changes, and only the
+ * injected targets receive updates.
  */
 class VoicePresenceBus {
   private state: InternalPresenceState = {
@@ -78,43 +69,70 @@ class VoicePresenceBus {
     outputLevel: 0,
     agentProcessing: false,
     activeToolLabel: null,
-    pendingApproval: null,
     activeMode: 'cowork',
     sessionName: 'default',
     modelLabel: '',
     recentCompletion: false,
     hasError: false,
+    crewVisible: false,
   };
 
+  /** Outstanding approvals in arrival order; the first one is shown. */
+  private readonly pendingApprovals = new Map<string, PresenceApprovalSummary>();
   private completionTimer: ReturnType<typeof setTimeout> | null = null;
-  private cachedAvatarPath = '';
-  private cachedAvatarDataUrl: string | undefined;
+  private broadcastTimer: ReturnType<typeof setTimeout> | null = null;
+  private lastBroadcastAt = 0;
+  private prefs: PresencePreferences | null = null;
+  private avatarRevision = 0;
+  private readonly sentAvatarRevision = new Map<number, number>();
+  private targets: PresenceTargetProvider = () => [];
 
+  /** Inject the renderers that should receive presence updates. */
+  setTargetProvider(provider: PresenceTargetProvider): void {
+    this.targets = provider;
+  }
+
+  private preferences(): PresencePreferences {
+    return (this.prefs ??= this.readPreferences());
+  }
+
+  private readPreferences(): PresencePreferences {
+    // `store.read()` avoids `snapshot()`, which also decrypts every provider credential.
+    const prefs = desktopSettings.store.read().preferences;
+    const configuredCharacter: CrewCharacterId = prefs.crewCharacterId ?? 'spark';
+    return {
+      configuredCharacter,
+      followAgentMode: !!prefs.crewFollowAgentMode,
+      avatarDataUrl: configuredCharacter === 'custom' ? loadManagedAvatarDataUrl(prefs.crewCustomAvatarPath) : undefined,
+    };
+  }
+
+  private currentApproval(): PresenceApprovalSummary | null {
+    const first = this.pendingApprovals.values().next();
+    return first.done ? null : first.value;
+  }
+
+  /** Full snapshot (including the avatar) for request/response callers. */
   snapshot(): VoicePresenceSnapshot {
-    const prefs = desktopSettings.snapshot().preferences;
-    const configuredId: CrewCharacterId = prefs.crewCharacterId ?? 'spark';
+    const prefs = this.preferences();
     const crewCharacterId: CrewCharacterId =
-      prefs.crewFollowAgentMode && configuredId !== 'custom'
+      prefs.followAgentMode && prefs.configuredCharacter !== 'custom'
         ? crewCharacterForMode(this.state.activeMode)
-        : configuredId;
-    const avatarPath = prefs.crewCustomAvatarPath ?? '';
-    if (avatarPath !== this.cachedAvatarPath) {
-      this.cachedAvatarPath = avatarPath;
-      this.cachedAvatarDataUrl = loadCustomAvatarDataUrl(avatarPath);
-    }
+        : prefs.configuredCharacter;
+    const pendingApproval = this.currentApproval();
 
     const mood = derivePresenceMood({
       callActive: this.state.callActive,
       callPhase: this.state.callPhase,
       dictating: this.state.dictating,
       agentProcessing: this.state.agentProcessing,
-      hasPendingApproval: !!this.state.pendingApproval,
+      hasPendingApproval: !!pendingApproval,
       activeToolLabel: this.state.activeToolLabel,
       recentCompletion: this.state.recentCompletion,
       hasError: this.state.hasError,
     });
 
-    const statusText = this.state.pendingApproval
+    const statusText = pendingApproval
       ? 'Needs your approval'
       : this.state.callActive
         ? this.state.callStatusText
@@ -142,36 +160,42 @@ class VoicePresenceBus {
       sessionName: this.state.sessionName,
       modelLabel: this.state.modelLabel,
       crewCharacterId,
-      crewCustomAvatarDataUrl: crewCharacterId === 'custom' ? this.cachedAvatarDataUrl : undefined,
-      pendingApproval: this.state.pendingApproval,
+      crewCustomAvatarDataUrl: crewCharacterId === 'custom' ? prefs.avatarDataUrl : undefined,
+      pendingApproval,
       lastReplyPreview: this.state.lastReplyPreview,
+      crewVisible: this.state.crewVisible,
       updatedAt: Date.now(),
     };
   }
 
+  /** Coalesce bursts (audio levels, tool events) into at most one send per interval, with a trailing send. */
   private broadcast(): void {
-    const snap = this.snapshot();
-    for (const win of BrowserWindow.getAllWindows()) {
-      if (!win.isDestroyed()) {
-        win.webContents.send('voice:presence-update', snap);
+    if (this.broadcastTimer) return;
+    const wait = Math.max(0, this.lastBroadcastAt + MIN_BROADCAST_INTERVAL_MS - Date.now());
+    this.broadcastTimer = setTimeout(() => {
+      this.broadcastTimer = null;
+      this.lastBroadcastAt = Date.now();
+      this.flush();
+    }, wait);
+  }
+
+  private flush(): void {
+    const { crewCustomAvatarDataUrl, ...base } = this.snapshot();
+    for (const contents of this.targets()) {
+      if (!contents || contents.isDestroyed()) continue;
+      let wire: VoicePresenceWire = base;
+      if (this.sentAvatarRevision.get(contents.id) !== this.avatarRevision) {
+        wire = { ...base, avatarChanged: true, crewCustomAvatarDataUrl };
+        this.sentAvatarRevision.set(contents.id, this.avatarRevision);
+        contents.once('destroyed', () => this.sentAvatarRevision.delete(contents.id));
       }
+      contents.send('voice:presence-update', wire);
     }
   }
 
-  /** Update voice call & audio telemetry from the main renderer. */
-  updateVoice(patch: Partial<Pick<
-    InternalPresenceState,
-    | 'callActive'
-    | 'callPhase'
-    | 'callStatusText'
-    | 'dictating'
-    | 'micMuted'
-    | 'cameraEnabled'
-    | 'screenShareEnabled'
-    | 'inputLevel'
-    | 'outputLevel'
-    | 'hasError'
-  >>): void {
+  /** Apply validated call telemetry from a renderer (see `sanitizePresencePatch`). */
+  updateVoice(rawPatch: unknown): void {
+    const patch = sanitizePresencePatch(rawPatch);
     Object.assign(this.state, patch);
     if (!this.state.callActive) {
       this.state.callPhase = 'idle';
@@ -181,12 +205,19 @@ class VoicePresenceBus {
     this.broadcast();
   }
 
+  /** Host-owned: reflect whether the Desktop Crew window is shown. */
+  setCrewVisible(visible: boolean): void {
+    if (this.state.crewVisible === visible) return;
+    this.state.crewVisible = visible;
+    this.broadcast();
+  }
+
   /** Sync agent lifecycle events emitted from agentHost without coupling to renderer state. */
   onAgentEvent(channel: string, payload: unknown): void {
     const data = (payload && typeof payload === 'object' ? payload : {}) as Record<string, unknown>;
     switch (channel) {
       case 'agent:state': {
-        const mode = (data.agentMode as AgentMode | undefined) ?? this.state.activeMode;
+        const mode = typeof data.agentMode === 'string' ? (data.agentMode as AgentMode) : this.state.activeMode;
         const sessionName = typeof data.sessionName === 'string' ? data.sessionName : this.state.sessionName;
         const model = typeof data.model === 'string' ? shortModelLabel(data.model) : this.state.modelLabel;
         const processing = typeof data.processing === 'boolean' ? data.processing : this.state.agentProcessing;
@@ -218,14 +249,16 @@ class VoicePresenceBus {
         this.state.activeToolLabel = null;
         this.broadcast();
         break;
-      case 'agent:approval-needed':
-        this.state.pendingApproval = {
-          id: String(data.id ?? ''),
-          type: String(data.type ?? 'approval'),
-          details: String(data.details ?? 'Action needs your confirmation'),
-        };
+      case 'agent:approval-needed': {
+        const id = String(data.id ?? '');
+        this.pendingApprovals.set(id, {
+          id,
+          type: String(data.type ?? 'approval').slice(0, 64),
+          details: String(data.details ?? 'Action needs your confirmation').slice(0, 500),
+        });
         this.broadcast();
         break;
+      }
       case 'agent:append-message':
         if (data.role === 'assistant' && typeof data.content === 'string' && data.content.trim()) {
           this.state.lastReplyPreview = data.content.trim().slice(0, 180);
@@ -236,13 +269,13 @@ class VoicePresenceBus {
         this.state.hasError = true;
         this.state.agentProcessing = false;
         this.state.activeToolLabel = null;
-        this.state.pendingApproval = null;
+        this.pendingApprovals.clear();
         this.broadcast();
         break;
       case 'agent:turn-end':
         this.state.agentProcessing = false;
         this.state.activeToolLabel = null;
-        this.state.pendingApproval = null;
+        this.pendingApprovals.clear();
         if (!this.state.hasError) {
           this.state.recentCompletion = true;
           this.clearCompletionTimer();
@@ -258,14 +291,17 @@ class VoicePresenceBus {
     }
   }
 
-  clearPendingApproval(): void {
-    if (!this.state.pendingApproval) return;
-    this.state.pendingApproval = null;
+  /** Remove one resolved approval; the next outstanding approval (if any) is shown instead. */
+  clearPendingApproval(id: string): void {
+    if (!this.pendingApprovals.delete(id)) return;
     this.broadcast();
   }
 
+  /** Re-read preference-derived fields (character, avatar) after settings were saved. */
   notifySettingsChanged(): void {
-    this.cachedAvatarPath = '';
+    const previousAvatar = this.prefs?.avatarDataUrl;
+    this.prefs = this.readPreferences();
+    if (this.prefs.avatarDataUrl !== previousAvatar) this.avatarRevision += 1;
     this.broadcast();
   }
 

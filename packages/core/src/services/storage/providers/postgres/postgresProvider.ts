@@ -23,6 +23,7 @@ import type {
 import { deserializeMessages, serializeMessages } from '../../../session/messageSerializer.js';
 import { sessionModeForName } from '../../../../utils/sessionNames.js';
 import { normalizeSessionTitle } from '../../../session/sessionTitle.js';
+import { emptyBranchStore, sanitizeBranchStore, type BranchStore } from '../../../session/conversationBranches.js';
 import { collectSearchHits, DEFAULT_SEARCH_LIMIT, likePatternForJsonContent, narrowingTerm, normalizeSearchQuery, SEARCH_ROW_CAP } from '../../../session/sessionSearch.js';
 import { POSTGRES_SCHEMA_SQL } from './schema.js';
 
@@ -196,6 +197,34 @@ export class PostgresSessionAdapter implements SessionStorageProvider {
       [tenantId, workspaceId, name, value],
     );
     return rows.length > 0;
+  }
+
+  /** The chat's edited-message versions; empty when never edited or when the stored value is malformed. */
+  async getBranches(name: string, context?: StorageTenantContext): Promise<BranchStore> {
+    const tenantId = context?.tenantId || 'default';
+    const workspaceId = context?.workspaceId || 'default';
+    const rows = await this.client.query<{ branches_json: string | null }>(
+      'SELECT branches_json FROM tenant_sessions WHERE tenant_id = $1 AND workspace_id = $2 AND name = $3 LIMIT 1;',
+      [tenantId, workspaceId, name],
+    );
+    const raw = rows[0]?.branches_json;
+    if (!raw) return emptyBranchStore();
+    try { return sanitizeBranchStore(JSON.parse(raw)); } catch { return emptyBranchStore(); }
+  }
+
+  /**
+   * Saves the transcript and its branch store. Like the rest of this adapter's multi-statement
+   * writes it is not wrapped in a transaction; the branch store is written last so a failure part-way
+   * leaves the transcript (the source of truth for the agent) intact.
+   */
+  async saveBranched(name: string, messages: BaseMessage[], branches: BranchStore, context?: StorageTenantContext): Promise<void> {
+    await this.save(name, messages, context);
+    const tenantId = context?.tenantId || 'default';
+    const workspaceId = context?.workspaceId || 'default';
+    await this.client.query(
+      'UPDATE tenant_sessions SET branches_json = $4 WHERE tenant_id = $1 AND workspace_id = $2 AND name = $3;',
+      [tenantId, workspaceId, name, branches.forks.length > 0 ? JSON.stringify(branches) : null],
+    );
   }
 
   async searchContent(query: string, limit = DEFAULT_SEARCH_LIMIT, context?: StorageTenantContext): Promise<SessionSearchHit[]> {

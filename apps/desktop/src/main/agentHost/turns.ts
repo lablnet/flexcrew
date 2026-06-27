@@ -222,11 +222,17 @@ export function createDesktopTurns({
     resolveQA(id, {});
   }
 
+  /**
+   * `edit.prepare` runs only after every guard below has passed, immediately before the user message
+   * is added: it changes the conversation (cutting it back to an edited message) and returns the id
+   * the replacement user message must carry. If a guard fails, nothing has been changed.
+   */
   async function runTurn(
     text: string,
     attachmentInputs?: StagedAttachmentInput[],
     existingAttachments?: MessageAttachment[],
-    side?: SideTurn
+    side?: SideTurn,
+    edit?: { prepare(): Promise<string> }
   ): Promise<boolean> {
     if (!session.boot || !session.config || processing || isReloadingSettings()) {
       if (side) throw new Error('Wait for the current turn or settings update to finish.');
@@ -265,6 +271,22 @@ export function createDesktopTurns({
     if (!side) {
       emit('agent:turn-start', {});
       emit('agent:processing', { processing: true, status: 'thinking...' });
+    }
+
+    let editedMessageId: string | undefined;
+    if (edit) {
+      try {
+        editedMessageId = await edit.prepare();
+        // Show the conversation cut back to the edit point before the new message appears.
+        pushState();
+      } catch (error) {
+        processing = false;
+        sideTurnActive = false;
+        emit('agent:processing', { processing: false });
+        emit('agent:turn-end', {});
+        // Rethrown (not emitted) so the editor shows the real reason, e.g. the version limit.
+        throw error;
+      }
     }
 
     const append = (message: ChatMessage) => {
@@ -446,7 +468,9 @@ export function createDesktopTurns({
           callbacks,
           signal,
           invokeOptions:
-            savedAttachments.length > 0 ? { attachments: savedAttachments } : undefined,
+            savedAttachments.length > 0 || editedMessageId
+              ? { attachments: savedAttachments.length > 0 ? savedAttachments : undefined, messageId: editedMessageId }
+              : undefined,
         });
       if (bridgeTools) {
         const workspaceFreeChat =
@@ -559,6 +583,30 @@ export function createDesktopTurns({
     emit('agent:interrupted', {});
   }
 
+  /**
+   * Replaces a sent message with edited text and asks the agent again. The old version (and the replies
+   * that followed it) is kept as an alternative the user can switch back to. Returns false when a turn
+   * is already running or a guard (setup, folder) stops it; nothing is changed in that case.
+   */
+  function editMessage(messageId: string, text: string): Promise<boolean> {
+    const agent = session.boot?.agent;
+    if (!agent) return Promise.resolve(false);
+    const trimmed = text.trim();
+    // Attachments from the original message don't make an empty edit meaningful.
+    if (!trimmed) throw new Error('A message can’t be empty.');
+    if (trimmed.startsWith('/')) throw new Error('Commands can’t be used when editing a message.');
+    // Re-send the original attachments with the edit; only the text changes.
+    const original = agent.context.state.messages.find(message => message.id === messageId);
+    const attachments = original?.additional_kwargs?.attachments as MessageAttachment[] | undefined;
+    return runTurn(trimmed, undefined, attachments, undefined, {
+      async prepare() {
+        const result = await agent.beginMessageEdit(messageId);
+        session.branches = result.store;
+        return result.newMessageId;
+      },
+    });
+  }
+
   async function requestCoworkFolderPermission(folder: string): Promise<boolean> {
     if (isCoworkFolderGranted(folder)) return true;
 
@@ -588,6 +636,7 @@ export function createDesktopTurns({
       attachments?: MessageAttachment[]
     ) => runTurn(text, staged, attachments),
     sendSideMessage: (text: string, side: SideTurn) => runTurn(text, undefined, undefined, side),
+    editMessage,
     interruptAgent,
     requestCoworkFolderPermission,
     resolveApproval,

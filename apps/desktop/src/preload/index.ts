@@ -213,6 +213,10 @@ const agentApi = {
   setSessionArchived: (name: string, archived: boolean): Promise<boolean> =>
     ipcRenderer.invoke('agent:set-session-archived', name, archived),
   deleteSession: (name: string): Promise<boolean> => ipcRenderer.invoke('agent:delete-session', name),
+  editMessage: (messageId: string, text: string): Promise<boolean> =>
+    ipcRenderer.invoke('agent:edit-message', messageId, text),
+  switchMessageVersion: (forkId: string, index: number): Promise<boolean> =>
+    ipcRenderer.invoke('agent:switch-message-version', forkId, index),
   searchSessions: (query: string): Promise<SessionSearchHit[]> => ipcRenderer.invoke('agent:search-sessions', query),
   switchSession: (name: string): Promise<DesktopAgentState> =>
     ipcRenderer.invoke('agent:switch-session', name),

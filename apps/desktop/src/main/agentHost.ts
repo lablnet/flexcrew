@@ -85,7 +85,7 @@ const turns = createDesktopTurns({
   session: agentSession, emit, pushState, hasWorkspaceFolder: mode => workspaces.hasWorkspaceFolder(mode),
   isReloadingSettings: () => settingsReloading,
 });
-const { sendMessage, requestCoworkFolderPermission } = turns;
+const { sendMessage, editMessage, requestCoworkFolderPermission } = turns;
 export const sideChat = createSideChat(agentSession, turns);
 const workspaces = createDesktopWorkspaces({
   agentSession, initAgent, requestCoworkFolderPermission, readState, pushState,
@@ -106,8 +106,8 @@ const schedules = createDesktopSchedules({
   readState, pushState, emit, isProcessing: () => turns.processing || settingsReloading,
 });
 
-export const { listSessions, renameSession, setSessionPinned, setSessionArchived, searchSessions, deleteSession, switchSession, createSession } = agentSession;
-export { initAgent, setAgentMode, sendMessage };
+export const { listSessions, renameSession, setSessionPinned, setSessionArchived, searchSessions, deleteSession, switchSession, createSession, switchMessageVersion } = agentSession;
+export { initAgent, setAgentMode, sendMessage, editMessage };
 export const { interruptAgent, resolveApproval, resolveQA, cancelQA } = turns;
 export const { runScheduleById, getScheduleRuns, viewScheduleRunById, clearViewingScheduleRun,
   saveScheduledTask, removeScheduledTask, getSchedules } = schedules;
@@ -203,7 +203,7 @@ export function getCurrentWorkspaceRoot(): string {
 export function getCurrentState(): DesktopAgentState | null {
   if (!agentSession.boot || !agentSession.config) return null;
   return {
-    ...projectAgentState(agentSession.boot.agent, agentSession.config, sessionStoreRoot(), schedules.viewingScheduleRun),
+    ...projectAgentState(agentSession.boot.agent, agentSession.config, sessionStoreRoot(), schedules.viewingScheduleRun, agentSession.branches),
     processing: turns.processing,
     sideChatGeneration: sideChat.generation,
   };

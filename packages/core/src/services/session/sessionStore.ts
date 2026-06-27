@@ -13,6 +13,7 @@ import { openFlexCrewDatabase, isSqliteAvailable } from '../../db/sqliteDatabase
 import type { SqliteDatabase } from '../../db/sqliteLoader.js';
 import { ensureProjectDataMigrated } from './sessionMigrator.js';
 import { normalizeSessionTitle } from './sessionTitle.js';
+import { emptyBranchStore, sanitizeBranchStore, type BranchStore } from './conversationBranches.js';
 import {
   collectSearchHits, collectSearchHitsFromContent, DEFAULT_SEARCH_LIMIT, hasNonAscii, likePatternForJsonContent,
   narrowingTerm, normalizeSearchQuery, SEARCH_ROW_CAP,
@@ -23,7 +24,7 @@ export { normalizeSessionTitle, MAX_SESSION_TITLE_LENGTH } from './sessionTitle.
 
 import { TableRepository } from '../../db/orm.js';
 
-type SessionRow = { id: number; name: string; title?: string | null; pinned?: number; archived?: number; mode: string; created_at: string; updated_at: string; message_count: number };
+type SessionRow = { id: number; name: string; title?: string | null; pinned?: number; archived?: number; branches_json?: string | null; mode: string; created_at: string; updated_at: string; message_count: number };
 
 type MessageRow = {
   id?: number;
@@ -163,13 +164,60 @@ export class SessionStore {
   }
 
   /** User-chosen metadata that must survive a re-save of the conversation (JSON fallback only). */
-  private readLegacyMeta(name: string): { title: string | null; pinned: boolean; archived: boolean } {
+  private readLegacyMeta(name: string): { title: string | null; pinned: boolean; archived: boolean; branches?: BranchStore } {
     try {
       const parsed = JSON.parse(fs.readFileSync(this.sessionPath(name), { encoding: 'utf-8' }));
-      return { title: normalizeSessionTitle(parsed.title), pinned: parsed.pinned === true, archived: parsed.archived === true };
+      const branches = sanitizeBranchStore(parsed.branches);
+      return { title: normalizeSessionTitle(parsed.title), pinned: parsed.pinned === true, archived: parsed.archived === true, ...(branches.forks.length ? { branches } : {}) };
     } catch {
       return { title: null, pinned: false, archived: false };
     }
+  }
+
+  /**
+   * The chat's edited-message versions. Empty (no forks) for chats that were never edited, and for
+   * any stored value that is malformed: bad data can never break loading the conversation.
+   */
+  getBranches(name: string): BranchStore {
+    if (this.useSqlite && this.db) {
+      const row = this.sessionsRepo.findOne({ name });
+      if (!row?.branches_json) return emptyBranchStore();
+      try { return sanitizeBranchStore(JSON.parse(row.branches_json)); } catch { return emptyBranchStore(); }
+    }
+    try {
+      return sanitizeBranchStore(JSON.parse(fs.readFileSync(this.sessionPath(name), { encoding: 'utf-8' })).branches);
+    } catch {
+      return emptyBranchStore();
+    }
+  }
+
+  /**
+   * Saves the transcript and its branch store together, so a crash can never leave them disagreeing
+   * (for example an old tail both live and stored). An empty store clears the column.
+   */
+  saveBranched(name: string, messages: BaseMessage[], branches: BranchStore): void {
+    const stored = branches.forks.length > 0 ? JSON.stringify(branches) : null;
+    if (this.useSqlite && this.db) {
+      const db = this.db;
+      // saveSqlite opens its own transaction; nested inside this one it becomes a savepoint.
+      db.transaction(() => {
+        this.saveSqlite(name, messages);
+        db.prepare('UPDATE sessions SET branches_json = ? WHERE name = ?').run(stored, name);
+      })();
+      return;
+    }
+    this.ensureDir();
+    // Keep the chat's title/pin/archive flags; the branch store is replaced by the value given.
+    const { branches: _previous, ...meta } = this.readLegacyMeta(name);
+    const payload = {
+      name,
+      ...meta,
+      updatedAt: new Date().toISOString(),
+      messages: serializeMessages(messages),
+      ...(stored ? { branches } : {}),
+    };
+    fs.writeFileSync(this.sessionPath(name), JSON.stringify(payload, null, 2), { encoding: 'utf-8' });
+    fs.writeFileSync(this.lastSessionPath(), name, { encoding: 'utf-8' });
   }
 
   /**

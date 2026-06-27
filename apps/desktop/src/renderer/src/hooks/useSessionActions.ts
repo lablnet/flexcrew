@@ -1,4 +1,5 @@
 import { useCallback } from 'react';
+import { ipcErrorMessage } from '../lib/ipcError.js';
 
 interface SessionActionsOptions {
   refreshSessions: () => Promise<void>;
@@ -7,7 +8,6 @@ interface SessionActionsOptions {
   onActiveDeleted: () => void;
 }
 
-const messageOf = (error: unknown, fallback: string) => (error instanceof Error && error.message ? error.message : fallback);
 
 /**
  * Pin, archive and delete for saved chats. Every action refreshes the list afterwards so the UI
@@ -22,7 +22,7 @@ export function useSessionActions({ refreshSessions, activeSession, onActiveDele
     try {
       return (await call()) ? null : failure;
     } catch (error) {
-      return messageOf(error, failure);
+      return ipcErrorMessage(error, failure);
     } finally {
       await refresh();
     }
@@ -48,7 +48,7 @@ export function useSessionActions({ refreshSessions, activeSession, onActiveDele
       return null;
     } catch (error) {
       await refresh();
-      return messageOf(error, 'Could not delete the chat.');
+      return ipcErrorMessage(error, 'Could not delete the chat.');
     }
   }, [refresh, activeSession, onActiveDeleted]);
 
@@ -73,7 +73,7 @@ export function useSessionActions({ refreshSessions, activeSession, onActiveDele
         if (await window.agentApi.deleteSession(name)) { deleted += 1; if (name === activeSession) activeDeleted = true; }
         else failed.push({ name, message: 'Not found (it may already be deleted).' });
       } catch (error) {
-        failed.push({ name, message: messageOf(error, 'Could not delete.') });
+        failed.push({ name, message: ipcErrorMessage(error, 'Could not delete.') });
       }
     }
     await refresh();

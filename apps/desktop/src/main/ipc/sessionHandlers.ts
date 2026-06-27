@@ -7,6 +7,8 @@ import {
   setSessionArchived,
   searchSessions,
   deleteSession,
+  editMessage,
+  switchMessageVersion,
   switchSession,
   createSession,
   sendMessage,
@@ -24,6 +26,7 @@ import {
 import type { StagedAttachmentInput } from '@flexcrew/core/types/attachment.js';
 import type { AgentMode, PermissionMode } from '@flexcrew/core/types/agent.js';
 import type { SideChatRequest } from '../../shared/types/sideChat.js';
+import { MAX_EDIT_LENGTH } from '../../shared/limits.js';
 
 export function registerSessionIpcHandlers(
   handle: (channel: string, handler: (event: IpcMainInvokeEvent, ...args: any[]) => any) => void
@@ -52,11 +55,21 @@ export function registerSessionIpcHandlers(
 
   handle('agent:list-sessions', () => listSessions());
 
-  const requireName = (name: unknown): string => {
-    // Validate at the IPC boundary: renderer input is never trusted.
-    if (typeof name !== 'string' || !name || name.length > 255) throw new Error('Invalid chat name.');
-    return name;
+  /** Validate at the IPC boundary: renderer input is never trusted. */
+  const requireId = (value: unknown, label: string): string => {
+    if (typeof value !== 'string' || !value || value.length > 255) throw new Error(`Invalid ${label}.`);
+    return value;
   };
+  const requireName = (name: unknown): string => requireId(name, 'chat name');
+  handle('agent:edit-message', (_e, messageId: unknown, text: unknown) => {
+    if (typeof text !== 'string' || !text.trim() || text.length > MAX_EDIT_LENGTH) throw new Error('Invalid message text.');
+    return editMessage(requireId(messageId, 'message id'), text);
+  });
+
+  handle('agent:switch-message-version', (_e, forkId: unknown, index: unknown) => {
+    if (typeof index !== 'number' || !Number.isInteger(index)) throw new Error('Invalid version.');
+    return switchMessageVersion(requireId(forkId, 'version group id'), index);
+  });
 
   handle('agent:set-session-pinned', (_e, name: unknown, pinned: unknown) => {
     if (typeof pinned !== 'boolean') throw new Error('Invalid pin request.');

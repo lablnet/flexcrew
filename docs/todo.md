@@ -15,7 +15,7 @@
 
 ### Chat Management
 - [x] Chat rename, delete, and pin
-- [ ] Allow to edit message and start new message just like the ChatGPT
+- [x] Allow to edit message and start new message just like the ChatGPT
 
 ### Voice & Interactive Features
 - [ ] Interactive call mode like ChatGPT

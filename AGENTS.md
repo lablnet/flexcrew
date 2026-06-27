@@ -128,6 +128,12 @@ apps/
 - Theme contrast is enforced by `lib/theme/contrast.test.ts`; add new text tokens to it.
 - Custom themes are built in Settings → Appearance (`AppearanceSettings.tsx`, `useThemeEditor.ts`).
 
+## Message editing and versions
+
+- Editing a sent user message forks the conversation (ChatGPT-style): the old continuation is kept as an inactive version and a "‹ 2 / 3 ›" switcher appears on that message. Pure rules live in `packages/core/src/services/session/conversationBranches.ts` (id-keyed forks, nested forks, caps, sanitizing); never mutate branch stores outside it.
+- `agent/lifecycle/messageVersions.ts` applies edits/switches: replace LangGraph thread state (`RemoveMessage(REMOVE_ALL_MESSAGES)`), then one atomic `saveBranched` (messages + `sessions.branches_json`), then memory; the graph is rolled back if the save fails. Requires `persistHistory` and a provider with `getBranches/saveBranched`.
+- Desktop: `agent:edit-message` / `agent:switch-message-version` IPC (validated in `ipc/sessionHandlers.ts`); the edit runs inside `runTurn` via `edit.prepare()` only after guards pass. User `ChatMessage`s carry `sourceId` and `branch`. Renderer: `MessageBranchingContext`, `useMessageBranching`, `useUserMessageControls`, `UserMessageEditor`, `VersionSwitcher`, rules in `lib/messageEditing.ts`. Slash commands are not editable.
+
 ## Skills architecture
 
 - Skills follow the open `SKILL.md` standard with progressive disclosure: the prompt carries only the generated `flexcrew` guide (`services/skills/GlobalSkillBuilder.ts`) plus a name/description catalog filtered by agent role; bodies load via `use_skill`, bundled files via `read_skill_resource`, discovery via `search_skills`.

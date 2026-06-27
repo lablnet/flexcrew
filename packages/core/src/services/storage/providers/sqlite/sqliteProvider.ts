@@ -20,6 +20,7 @@ import type {
   DatasetRun,
   ExtractionTemplate,
 } from '../../../../types/datahub.js';
+import type { BranchStore } from '../../../session/conversationBranches.js';
 import { SessionStore } from '../../../session/sessionStore.js';
 import {
   listSchedules,
@@ -97,6 +98,14 @@ export class SqliteSessionAdapter implements SessionStorageProvider {
 
   setArchived(name: string, archived: boolean, context?: StorageTenantContext): boolean {
     return this.getStore(context?.workspaceId).setArchived(name, archived);
+  }
+
+  getBranches(name: string, context?: StorageTenantContext): BranchStore {
+    return this.getStore(context?.workspaceId).getBranches(name);
+  }
+
+  saveBranched(name: string, messages: BaseMessage[], branches: BranchStore, context?: StorageTenantContext): void {
+    this.getStore(context?.workspaceId).saveBranched(name, messages, branches);
   }
 
   searchContent(query: string, limit?: number, context?: StorageTenantContext): SessionSearchHit[] {

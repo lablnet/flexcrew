@@ -11,6 +11,8 @@ import { useGlobalShortcuts } from './hooks/useGlobalShortcuts.js';
 import { useTheme } from './hooks/useTheme.js';
 import { useSessionTitles } from './hooks/useSessionTitles.js';
 import { useSessionActions } from './hooks/useSessionActions.js';
+import { useMessageBranching } from './hooks/useMessageBranching.js';
+import { MessageBranchingProvider } from './contexts/MessageBranchingContext.js';
 import { SessionTitlesProvider } from './contexts/SessionTitlesContext.js';
 import { usePaletteItems } from './hooks/usePaletteItems.js';
 import { sessionTitle } from './lib/sessionTitle.js';
@@ -60,6 +62,7 @@ export function App() {
     setMode: agent.setMode,
     clearViewingScheduleRun: agent.clearViewingScheduleRun,
   });
+  const messageBranching = useMessageBranching(agent.processing);
   const sessionActions = useSessionActions({
     refreshSessions: agent.refreshSessions,
     activeSession: agent.state?.sessionName,
@@ -197,6 +200,7 @@ export function App() {
     <SideChatLauncherContext.Provider value={anchor ? sideChat : null}>
       <FileViewerProvider>
       <SessionTitlesProvider value={titleApi}>
+      <MessageBranchingProvider value={messageBranching}>
       <div className="h-full" inert={settings.open}>
       <AppShell
         sidebarDisabled={sideChat.anyBusy}
@@ -312,6 +316,7 @@ export function App() {
       {agent.pendingQA && (
         <QAModal qa={agent.pendingQA} onSubmit={agent.submitQA} onCancel={agent.cancelQA} />
       )}
+      </MessageBranchingProvider>
       </SessionTitlesProvider>
       </FileViewerProvider>
     </SideChatLauncherContext.Provider>

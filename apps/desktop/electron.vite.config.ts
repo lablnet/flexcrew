@@ -27,9 +27,18 @@ export default defineConfig({
         input: {
           index: resolve('src/main/index.ts'),
           comparisonWorker: resolve('src/main/datahub/comparisonWorker.ts'),
+          voiceOnnxWorker: resolve('src/main/voice/voiceOnnxWorker.ts'),
         },
         // Native / CJS-only modules — must not be bundled into ESM main output.
-        external: ['better-sqlite3', 'playwright-core', 'kerberos'],
+        external: [
+          'better-sqlite3',
+          'playwright-core',
+          'kerberos',
+          '@huggingface/transformers',
+          'kokoro-js',
+          'onnxruntime-node',
+          'sharp',
+        ],
       },
     },
   },
@@ -39,6 +48,7 @@ export default defineConfig({
         input: {
           index: resolve('src/preload/index.ts'),
           datahubMonitor: resolve('src/preload/datahubMonitor.ts'),
+          crew: resolve('src/preload/crew.ts'),
         },
       },
     },
@@ -47,6 +57,14 @@ export default defineConfig({
   renderer: {
     resolve: {
       alias: [...workspaceAliases, { find: '@renderer', replacement: resolve('src/renderer/src') }],
+    },
+    build: {
+      rollupOptions: {
+        input: {
+          index: resolve('src/renderer/index.html'),
+          crew: resolve('src/renderer/crew.html'),
+        },
+      },
     },
     plugins: [react()],
   },

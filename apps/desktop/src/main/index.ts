@@ -16,6 +16,9 @@ import { registerIpcHandlers } from './ipc.js';
 import { registerDiagramRenderBridge } from './diagramHandlers.js';
 import { desktopControlService } from './desktopControl/desktopControlService.js';
 import { loadPersistedBackgroundTasks } from '@flexcrew/core/tools/task/taskManager.js';
+import { installMediaPermissionHandlers } from './voice/voicePermissions.js';
+import { crewWindowManager } from './crews/crewWindow.js';
+import { disposeVoiceRuntimes } from './ipc/voiceHandlers.js';
 
 configureBrowserNetwork(app);
 
@@ -41,6 +44,12 @@ function createTray(logoPath: string) {
           primaryWindow && !primaryWindow.isDestroyed() ? primaryWindow : createWindow(logoPath);
         window.show();
         window.focus();
+      },
+    },
+    {
+      label: 'Toggle Desktop Crew',
+      click: () => {
+        crewWindowManager.toggle();
       },
     },
     { type: 'separator' },
@@ -110,6 +119,7 @@ if (!existsSync(currentUserData) && existsSync(legacyUserData)) {
 app.whenReady().then(() => {
   if (!ownsInstance) return;
   electronApp.setAppUserModelId('com.flexcrew.desktop');
+  installMediaPermissionHandlers();
   registerDiagramRenderBridge();
   registerIpcHandlers();
   // Reconcile background tasks from a previous run so still-running ones reappear.
@@ -127,6 +137,12 @@ app.whenReady().then(() => {
 
   createWindow(logoPath);
   createTray(logoPath);
+  try {
+    crewWindowManager.syncGlobalShortcut();
+    if (desktopSettings.snapshot().preferences.crewEnabled) {
+      crewWindowManager.show();
+    }
+  } catch { /* ignore startup crew error */ }
   try {
     scheduleRuntime = getDataHubScheduleRunner();
     scheduleRuntime.start();
@@ -149,6 +165,7 @@ let nativeShutdownStarted = false;
 app.on('before-quit', event => {
   scheduleRuntime?.stop();
   desktopControlService.dispose();
+  disposeVoiceRuntimes();
   if (!nativeShutdownStarted && ['starting', 'running', 'error'].includes(getHypermachine().getStatus().state)) {
     event.preventDefault();
     nativeShutdownStarted = true;

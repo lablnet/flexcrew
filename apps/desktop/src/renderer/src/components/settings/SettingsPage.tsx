@@ -1,6 +1,6 @@
 import { LocalAgentsPanel } from './LocalAgentsPanel.js';
 import { Button } from '@lablnet/ui';
-import { ArrowLeft, Cpu, Plug, Blocks, Settings2, Sparkles, ShieldCheck, Globe, Monitor, Server, Paintbrush, Search, History } from 'lucide-react';
+import { ArrowLeft, Cpu, Plug, Blocks, Settings2, Sparkles, ShieldCheck, Globe, Monitor, Server, Paintbrush, Search, History, AudioLines } from 'lucide-react';
 import type { SettingsSnapshot } from '@flexcrew/core/services/settings/types.js';
 import { ProviderSettings } from './ProviderSettings.js';
 import { IntegrationSettings } from './IntegrationSettings.js';
@@ -10,6 +10,7 @@ import { DesktopControlSettingsPanel } from './DesktopControlSettingsPanel.js';
 import { VmSettings } from './VmSettings.js';
 import { AppearanceSettings } from './AppearanceSettings.js';
 import { ChatHistorySettings } from './ChatHistorySettings.js';
+import { VoiceAndCrewSettings } from './VoiceAndCrewSettings.js';
 import { ConfirmDialog } from '../ui/ConfirmDialog.js';
 import { useSettingsPage } from '../../hooks/useSettingsPage.js';
 import { filterNavGroups } from '../../lib/settingsNav.js';
@@ -21,6 +22,7 @@ const groups = [
   { title: 'Personal', items: [
     { id: 'general', name: 'General', icon: Settings2 },
     { id: 'appearance', name: 'Appearance', icon: Paintbrush },
+    { id: 'voice', name: 'Voice & Crews', icon: AudioLines },
     { id: 'history', name: 'Chat history', icon: History },
   ] },
   { title: 'Models', items: [
@@ -113,6 +115,7 @@ export function SettingsPage({ initialSection, chatHistory, snapshot, error, pro
               <ProviderSettings ref={providers} snapshot={snapshot} disabled={processing || saving} onDirty={setDirty} onSaved={onSaved} />
             </> : section === 'plugins' || section === 'connectors' ? <IntegrationSettings key={section} section={section} disabled={processing} onDirty={setDirty} />
               : section === 'virtual-machines' ? <VmSettings snapshot={snapshot} disabled={processing} onSaved={onSaved} onDirty={setDirty} onBusy={setSkillChecksBusy} />
+              : section === 'voice' ? <VoiceAndCrewSettings snapshot={snapshot} disabled={processing} onSaved={onSaved} onDirty={setDirty} />
               : section === 'skills' ? <SkillsSettings disabled={processing} onCheckingChange={setSkillChecksBusy} />
               : <>
                   <PreferenceSettings key={section} section={section} snapshot={snapshot} disabled={processing} onSaved={onSaved} onDirty={setDirty} />

@@ -55,7 +55,8 @@ export const settingsSchema = z.object({
 });
 export type AppSettings = z.infer<typeof settingsSchema>;
 export interface ModelOption { id: string; name: string; contextWindow?: number }
-export interface ModelDiscovery { models: ModelOption[]; fetchedAt: string; cached: boolean }
+export interface VoiceModelDiscovery { realtime: string[]; stt: string[]; tts: string[] }
+export interface ModelDiscovery { models: ModelOption[]; fetchedAt: string; cached: boolean; voiceModels?: VoiceModelDiscovery }
 export interface ProviderInput {
   id: ProviderId;
   model: string;

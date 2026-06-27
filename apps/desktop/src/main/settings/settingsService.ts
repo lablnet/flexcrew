@@ -280,6 +280,18 @@ export class DesktopSettingsService {
       : undefined;
   }
 
+  /** Return cached discovered realtime voice models per provider without triggering network traffic. */
+  cachedRealtimeVoiceModels(): Partial<Record<'openai' | 'google', string[]>> {
+    const out: Partial<Record<'openai' | 'google', string[]>> = {};
+    for (const [key, discovery] of this.cache.entries()) {
+      const realtime = discovery.voiceModels?.realtime;
+      if (!realtime?.length) continue;
+      if (key.startsWith('openai:')) out.openai = [...realtime];
+      else if (key.startsWith('google:')) out.google = [...realtime];
+    }
+    return out;
+  }
+
   agentConfig(projectRoot: string) {
     return desktopAgentConfig(this.read(), projectRoot);
   }

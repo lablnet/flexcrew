@@ -2,6 +2,9 @@ import { useEffect, useRef, useState } from 'react';
 import { ArrowUp, GitFork, Plus, Square, X } from 'lucide-react';
 import type { useSideChat } from '../../hooks/useSideChat.js';
 import { ChatTranscript } from '../chat/ChatTranscript.js';
+import { useDesktopDictation } from '../../hooks/useDesktopDictation.js';
+import { useSpeechInput } from '@flexcrew/client/hooks/useSpeechInput.js';
+import { VoiceInputButton } from '../chat/attachments/VoiceInputButton.js';
 
 interface SideChatPanelProps {
   chat: ReturnType<typeof useSideChat>;
@@ -17,6 +20,14 @@ export function SideChatPanel({ chat, mode, model, mainBusy }: SideChatPanelProp
   const input = useRef<HTMLTextAreaElement>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
+  const dictationAdapter = useDesktopDictation();
+  const speech = useSpeechInput({
+    adapter: dictationAdapter,
+    onTranscript: (chunk, isFinal) => {
+      if (!isFinal || !chunk.trim()) return;
+      setText((prev) => (prev.trim() ? `${prev.trimEnd()} ${chunk.trim()}` : chunk.trim()));
+    },
+  });
 
   useEffect(() => {
     setText('');
@@ -165,18 +176,28 @@ export function SideChatPanel({ chat, mode, model, mainBusy }: SideChatPanelProp
             className="block w-full resize-none bg-transparent px-2 py-1 text-sm leading-relaxed outline-none placeholder:text-subtle"
           />
           <div className="flex items-center justify-between gap-2 pl-2">
-            <span className="text-[11px] text-subtle">{mainBusy ? 'Main chat is working…' : 'Separate from main history'}</span>
-            {chat.busy ? (
-              <button type="button" aria-label="Stop side chat reply" title="Stop reply" onClick={chat.stop}
-                className="grid size-8 shrink-0 place-items-center rounded-full bg-brand text-brand-on hover:bg-brand-hover">
-                <Square size={11} fill="currentColor" />
-              </button>
-            ) : (
-              <button type="submit" aria-label="Send side chat message" title="Send message" disabled={!text.trim() || mainBusy}
-                className="grid size-8 shrink-0 place-items-center rounded-full bg-brand text-brand-on hover:bg-brand-hover disabled:bg-white/10 disabled:text-subtle">
-                <ArrowUp size={17} strokeWidth={2.5} />
-              </button>
-            )}
+            <span className="text-[11px] text-subtle">{speech.listening ? 'Listening…' : mainBusy ? 'Main chat is working…' : 'Separate from main history'}</span>
+            <div className="flex items-center gap-1.5">
+              <VoiceInputButton
+                listening={speech.listening}
+                transcribing={speech.transcribing}
+                level={speech.level}
+                supported={speech.supported}
+                disabled={chat.busy || mainBusy}
+                onToggle={speech.toggle}
+              />
+              {chat.busy ? (
+                <button type="button" aria-label="Stop side chat reply" title="Stop reply" onClick={chat.stop}
+                  className="grid size-8 shrink-0 place-items-center rounded-full bg-brand text-brand-on hover:bg-brand-hover">
+                  <Square size={11} fill="currentColor" />
+                </button>
+              ) : (
+                <button type="submit" aria-label="Send side chat message" title="Send message" disabled={!text.trim() || mainBusy}
+                  className="grid size-8 shrink-0 place-items-center rounded-full bg-brand text-brand-on hover:bg-brand-hover disabled:bg-white/10 disabled:text-subtle">
+                  <ArrowUp size={17} strokeWidth={2.5} />
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </form>

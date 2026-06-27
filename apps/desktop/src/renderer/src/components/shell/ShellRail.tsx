@@ -1,4 +1,4 @@
-import { ChevronsLeft, ChevronsRight, Clock, Database, FileText, FolderKanban, GitBranch, MessageSquare, Palette, PanelLeft, Settings, Wallet } from 'lucide-react';
+import { ChevronsLeft, ChevronsRight, Clock, Database, FileText, FolderKanban, GitBranch, MessageSquare, Palette, PanelLeft, Settings, Sparkles, Wallet } from 'lucide-react';
 import { useFileViewer } from '../../contexts/FileViewerContext.js';
 import type { DeliverableFile } from '../../../../shared/types.js';
 import type { MainView } from '../../../../shared/types/workspace.js';
@@ -21,6 +21,8 @@ interface ShellRailProps {
   onNavigatePage: (view: 'projects' | 'schedule') => void;
   onOpenArtifacts?: () => void;
   onOpenSettings?: () => void;
+  crewVisible?: boolean;
+  onToggleCrew?: () => void;
 }
 
 /**
@@ -47,6 +49,7 @@ export function ShellRail(props: ShellRailProps) {
         onClick={() => { if (deliverables.length > 0) openFile(deliverables[deliverables.length - 1].path); props.onOpenArtifacts?.(); }} />
       <RailButton {...rb} icon={Clock} label="Scheduled" active={mainView === 'schedule'} badge={props.schedulesCount || undefined} onClick={() => props.onNavigatePage('schedule')} />
       <div className="min-h-0 flex-1" />
+      <RailButton {...rb} icon={Sparkles} label={props.crewVisible ? 'Hide Desktop Crew' : 'Desktop Crew'} active={props.crewVisible} onClick={props.onToggleCrew} />
       <RailButton {...rb} icon={wide ? ChevronsLeft : ChevronsRight} label={wide ? 'Collapse' : 'Expand'} onClick={() => setWide(!wide)} />
       <RailButton {...rb} icon={Settings} label="Settings" onClick={props.onOpenSettings} />
     </aside>

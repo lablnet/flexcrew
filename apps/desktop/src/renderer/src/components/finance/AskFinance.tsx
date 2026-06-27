@@ -5,6 +5,9 @@ import { ChatView } from '../chat/ChatView.js';
 import { useSkillMentionMenu } from '../../hooks/useSkillMentionMenu.js';
 import { SkillMentionMenu } from '../chat/SkillMentionMenu.js';
 import { useFinanceAsk } from '../../hooks/useFinanceAsk.js';
+import { useDesktopDictation } from '../../hooks/useDesktopDictation.js';
+import { useSpeechInput } from '@flexcrew/client/hooks/useSpeechInput.js';
+import { VoiceInputButton } from '../chat/attachments/VoiceInputButton.js';
 import { financeToolOutputRenderer } from './financeToolOutput.js';
 import { financeButton } from './styles.js';
 
@@ -49,6 +52,15 @@ export function AskFinance(props: FinanceConversationProps) {
   } = useFinanceAsk({
     workspaceId: props.workspaceId, revision: props.revision, agentReady: props.agentReady, dirty: props.dirty,
     busy: props.busy, processing: props.processing, messages: props.messages, streamText: props.streamText,
+  });
+
+  const dictationAdapter = useDesktopDictation();
+  const speech = useSpeechInput({
+    adapter: dictationAdapter,
+    onTranscript: (chunk, isFinal) => {
+      if (!isFinal || !chunk.trim()) return;
+      setQuestion((prev) => (prev.trim() ? `${prev.trimEnd()} ${chunk.trim()}` : chunk.trim()));
+    },
   });
 
   const {
@@ -126,7 +138,17 @@ export function AskFinance(props: FinanceConversationProps) {
             <label className="block"><span className="sr-only">Your question</span><textarea ref={composer} rows={2} maxLength={20000} value={question} disabled={!canAsk} onChange={(event) => setQuestion(event.target.value)} onKeyDown={onKeyDown} placeholder={!props.workspaceName ? 'Import data to start your Finance conversation…' : props.dirty ? 'Save your workspace changes to continue…' : 'Ask about your cash, budgets, or next decision… Type @ for skills'} className="w-full max-h-40 resize-y bg-transparent border-0 text-sm leading-relaxed text-white placeholder:text-zinc-500 focus:outline-none disabled:cursor-not-allowed" /></label>
             <div className="mt-3 flex items-center justify-between gap-3">
               <button type="button" onClick={props.onShowEvidence} className="text-[11px] text-zinc-400 hover:text-indigo-300">{props.dirty ? 'Unsaved workspace changes' : hasSavedWorkspace ? `Saved workspace · revision ${props.revision}` : 'Connect your financial data'}</button>
-              {working ? <button type="button" aria-label="Stop Finance response" onClick={props.onInterrupt} className="rounded-lg bg-indigo-500/20 p-2 text-indigo-200 hover:bg-indigo-500/30"><Square size={16} /></button> : <button type="submit" aria-label="Send Finance message" title="Send message" disabled={!canAsk || !question.trim()} className="rounded-lg bg-indigo-500 p-2 text-brand-on hover:bg-indigo-400 disabled:bg-white/5 disabled:text-zinc-600"><ArrowUp size={17} /></button>}
+              <div className="flex items-center gap-2">
+                <VoiceInputButton
+                  listening={speech.listening}
+                  transcribing={speech.transcribing}
+                  level={speech.level}
+                  supported={speech.supported}
+                  disabled={!canAsk}
+                  onToggle={speech.toggle}
+                />
+                {working ? <button type="button" aria-label="Stop Finance response" onClick={props.onInterrupt} className="rounded-lg bg-indigo-500/20 p-2 text-indigo-200 hover:bg-indigo-500/30"><Square size={16} /></button> : <button type="submit" aria-label="Send Finance message" title="Send message" disabled={!canAsk || !question.trim()} className="rounded-lg bg-indigo-500 p-2 text-brand-on hover:bg-indigo-400 disabled:bg-white/5 disabled:text-zinc-600"><ArrowUp size={17} /></button>}
+              </div>
             </div>
           </form>
           <p className="mb-0 mt-2 text-center text-[10px] text-zinc-600">{props.dirty ? 'Save or discard your draft before asking. ' : ''}Review the evidence and assumptions. Cash movement is not accounting profit.</p>

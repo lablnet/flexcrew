@@ -8,6 +8,11 @@ export function trustApplicationContents(contents: WebContents): void {
   contents.once('destroyed', () => trusted.delete(contents.id));
 }
 
+/** Check whether a WebContents belongs to a trusted FlexCrew application window (never remote pages). */
+export function isTrustedApplicationContents(contents: WebContents | null | undefined): boolean {
+  return !!contents && trusted.has(contents.id);
+}
+
 /** Reject embedded web pages, subframes, and other untrusted IPC senders. */
 export function assertApplicationSender(event: IpcMainInvokeEvent): void {
   if (!trusted.has(event.sender.id) || event.senderFrame !== event.sender.mainFrame) {

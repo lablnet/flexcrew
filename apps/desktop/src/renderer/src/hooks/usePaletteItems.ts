@@ -26,6 +26,8 @@ export function usePaletteItems(d: PaletteDeps): PaletteItem[] {
     const item = (group: string, id: string, title: string, run: () => void, extra: Partial<PaletteItem> = {}): PaletteItem => ({ id: `${group}:${id}`, title, group, run, ...extra });
     return [
       item('Actions', 'new', 'New chat', d.onNewChat, { keywords: ['create', 'start'] }),
+      item('Actions', 'voice-call', 'Start interactive voice call', () => dispatchAppCommand({ type: 'start-voice-call' }), { keywords: ['voice', 'call', 'speak', 'live', 'screen', 'camera'] }),
+      item('Actions', 'desktop-crew', 'Toggle Desktop Crew companion', () => dispatchAppCommand({ type: 'toggle-crew' }), { keywords: ['pet', 'crew', 'companion', 'floating'] }),
       item('Actions', 'settings', 'Open settings', () => dispatchAppCommand({ type: 'open-settings' }), { hint: '⌘,', keywords: ['preferences'] }),
       item('Actions', 'chats', 'Toggle chats panel', () => dispatchAppCommand({ type: 'toggle-chats' }), { hint: '⌘B', keywords: ['sidebar'] }),
       item('Modes', 'chat', 'Switch to Chat', () => d.onChangeTab('chat')),

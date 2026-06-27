@@ -1,3 +1,4 @@
+import type { BranchStore } from '@flexcrew/core/services/session/conversationBranches.js';
 import { listWorkspaceArtifacts } from '@flexcrew/core/services/skills/SkillArtifacts.js';
 import { skillInfoForRole } from '@flexcrew/core/services/skills/SkillAccess.js';
 import * as path from 'node:path';
@@ -160,8 +161,8 @@ function listSkillsForState(workspaceDir: string, config: AgentConfig, agent: Ag
   }
 }
 
-export function buildAgentState(agent: AgentInstance, config: AgentConfig, sessionRoot: string, viewingScheduleRun: DesktopAgentState['viewingScheduleRun']): Omit<DesktopAgentState, 'processing'> {
-  const messages = messagesFromAgent(agent, sessionRoot);
+export function buildAgentState(agent: AgentInstance, config: AgentConfig, sessionRoot: string, viewingScheduleRun: DesktopAgentState['viewingScheduleRun'], branches: BranchStore): Omit<DesktopAgentState, 'processing'> {
+  const messages = messagesFromAgent(agent, sessionRoot, branches);
   const workspaceDir = config.projectRoot;
   const mode = config.agentMode ?? 'build';
   return {

@@ -11,6 +11,12 @@ import { SerializedMessage } from '../../types/session.js';
 // Keep graph message identity in the existing metadata column for both storage formats.
 const MESSAGE_ID = 'flexcrew_message_id';
 
+/** The stable message id stored in a serialized message's metadata, if it has one. */
+export function serializedMessageId(item: SerializedMessage): string | undefined {
+  const id = item.additional_kwargs?.[MESSAGE_ID];
+  return typeof id === 'string' && id ? id : undefined;
+}
+
 function sanitizePersistedToolContent(type: string, content: unknown): unknown {
   if (type !== 'tool' || !Array.isArray(content)) return content;
   return content.map((part) => {

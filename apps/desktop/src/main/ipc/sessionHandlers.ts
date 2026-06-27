@@ -3,6 +3,12 @@ import {
   initAgent,
   listSessions,
   renameSession,
+  setSessionPinned,
+  setSessionArchived,
+  searchSessions,
+  deleteSession,
+  editMessage,
+  switchMessageVersion,
   switchSession,
   createSession,
   sendMessage,
@@ -20,6 +26,7 @@ import {
 import type { StagedAttachmentInput } from '@flexcrew/core/types/attachment.js';
 import type { AgentMode, PermissionMode } from '@flexcrew/core/types/agent.js';
 import type { SideChatRequest } from '../../shared/types/sideChat.js';
+import { MAX_EDIT_LENGTH } from '../../shared/limits.js';
 
 export function registerSessionIpcHandlers(
   handle: (channel: string, handler: (event: IpcMainInvokeEvent, ...args: any[]) => any) => void
@@ -48,16 +55,47 @@ export function registerSessionIpcHandlers(
 
   handle('agent:list-sessions', () => listSessions());
 
-  handle('agent:rename-session', (_e, name: unknown, title: unknown) => {
-    // Validate at the IPC boundary; the store bounds and normalises the title itself.
-    if (typeof name !== 'string' || !name || (title !== null && typeof title !== 'string')) {
-      throw new Error('Invalid rename request.');
-    }
-    return renameSession(name, title as string | null);
+  /** Validate at the IPC boundary: renderer input is never trusted. */
+  const requireId = (value: unknown, label: string): string => {
+    if (typeof value !== 'string' || !value || value.length > 255) throw new Error(`Invalid ${label}.`);
+    return value;
+  };
+  const requireName = (name: unknown): string => requireId(name, 'chat name');
+  handle('agent:edit-message', (_e, messageId: unknown, text: unknown) => {
+    if (typeof text !== 'string' || !text.trim() || text.length > MAX_EDIT_LENGTH) throw new Error('Invalid message text.');
+    return editMessage(requireId(messageId, 'message id'), text);
   });
 
-  handle('agent:switch-session', async (_e, name: string) => {
-    return switchSession(name);
+  handle('agent:switch-message-version', (_e, forkId: unknown, index: unknown) => {
+    if (typeof index !== 'number' || !Number.isInteger(index)) throw new Error('Invalid version.');
+    return switchMessageVersion(requireId(forkId, 'version group id'), index);
+  });
+
+  handle('agent:set-session-pinned', (_e, name: unknown, pinned: unknown) => {
+    if (typeof pinned !== 'boolean') throw new Error('Invalid pin request.');
+    return setSessionPinned(requireName(name), pinned);
+  });
+
+  handle('agent:set-session-archived', (_e, name: unknown, archived: unknown) => {
+    if (typeof archived !== 'boolean') throw new Error('Invalid archive request.');
+    return setSessionArchived(requireName(name), archived);
+  });
+
+  handle('agent:delete-session', (_e, name: unknown) => deleteSession(requireName(name)));
+
+  handle('agent:search-sessions', (_e, query: unknown) => {
+    if (typeof query !== 'string') throw new Error('Invalid search query.');
+    return searchSessions(query);
+  });
+
+  handle('agent:rename-session', (_e, name: unknown, title: unknown) => {
+    // The store bounds and normalises the title itself; here we only check its type.
+    if (title !== null && typeof title !== 'string') throw new Error('Invalid rename request.');
+    return renameSession(requireName(name), title as string | null);
+  });
+
+  handle('agent:switch-session', async (_e, name: unknown) => {
+    return switchSession(requireName(name));
   });
 
   handle('agent:new-session', async (_e, mode?: AgentMode) => {

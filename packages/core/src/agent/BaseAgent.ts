@@ -25,6 +25,8 @@ import { createAgentGraph } from './graph/builder.js';
 import { mapStoredMessagesToChatMessages } from '@langchain/core/messages';
 import { applyExtensions as applyPluginExtensions, applyMcpTools as applyMcpToolSet } from './extensions.js';
 import { loadInitialMemory } from './lifecycle/memory.js';
+import { beginMessageEdit, loadBranchStore, switchMessageVersion, type MessageEdit } from './lifecycle/messageVersions.js';
+import type { BranchStore } from '../services/session/conversationBranches.js';
 import {
   loadHistory,
   saveHistory,
@@ -446,6 +448,24 @@ export class BaseAgent implements AgentRuntime {
    */
   loadHistory(): void {
     loadHistory(this);
+  }
+
+  /**
+   * Starts a new version of a sent user message (see `beginMessageEdit`). The conversation is cut back
+   * to what came before; send the edited text next, using the returned `newMessageId`.
+   */
+  async beginMessageEdit(messageId: string): Promise<MessageEdit> {
+    return beginMessageEdit(this, messageId);
+  }
+
+  /** Shows another version of an edited message and the conversation that followed it. */
+  async switchMessageVersion(forkId: string, index: number): Promise<BranchStore> {
+    return switchMessageVersion(this, forkId, index);
+  }
+
+  /** The chat's edited-message versions. */
+  async getBranchStore(): Promise<BranchStore> {
+    return loadBranchStore(this);
   }
 }
 

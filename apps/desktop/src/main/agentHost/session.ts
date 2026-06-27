@@ -35,7 +35,8 @@ import { createVmBridge } from '../vm/vmService.js';
 import type { AgentMode } from '@flexcrew/core/types/agent.js';
 import type { BootstrappedAgent } from '@flexcrew/core/types/bootstrap.js';
 import { AgentConfig } from '@flexcrew/core/types/core.js';
-import { SessionMeta } from '@flexcrew/core/types/session.js';
+import { SessionMeta, SessionSearchHit } from '@flexcrew/core/types/session.js';
+import { emptyBranchStore, type BranchStore } from '@flexcrew/core/services/session/conversationBranches.js';
 import type { DesktopAgentState } from '../../shared/types.js';
 import { inferRoleFromMode } from '@flexcrew/core/agent/roles.js';
 import { normalizeAgentMode } from '@flexcrew/core/utils/agentModes.js';
@@ -65,6 +66,8 @@ export interface DesktopSessionState {
   boot: BootstrappedAgent | null;
   config: AgentConfig | null;
   store: SessionStorageProvider | null;
+  /** Edited-message versions of the open chat (see conversationBranches). Kept here so state projection stays synchronous. */
+  branches: BranchStore;
   lastSessions: Partial<Record<AgentMode, string>>;
   readonly initializing: boolean;
 }
@@ -106,6 +109,7 @@ export function createDesktopSession(deps: SessionDependencies) {
     boot: null,
     config: null,
     store: null,
+    branches: emptyBranchStore(),
     lastSessions: {},
     get initializing() {
       return initializations > 0;
@@ -284,7 +288,10 @@ export function createDesktopSession(deps: SessionDependencies) {
     state.store = getStorageProvider(sessionStoreRoot()).sessions;
 
     ensureDesktopGlobalDataMigrated();
+    state.branches = emptyBranchStore();
     state.boot = await bootstrapAgent(state.config, { backgroundMcp: true });
+    // Versions saved with this chat; a read failure just means the chat opens without them.
+    state.branches = await state.boot.agent.getBranchStore().catch(() => emptyBranchStore());
     startSchedules();
     setIdle();
     pushState();
@@ -298,13 +305,76 @@ export function createDesktopSession(deps: SessionDependencies) {
     return state.store.list();
   }
 
-  /** Sets or clears a chat's display title. Only the title changes; the session name/history are untouched. */
-  async function renameSession(name: string, title: string | null): Promise<boolean> {
+  function sessionStore() {
     if (!state.store) {
       state.store = getStorageProvider(sessionStoreRoot()).sessions;
     }
-    if (!state.store.setTitle) return false;
-    return (await state.store.setTitle(name, title)) === true;
+    return state.store;
+  }
+
+  /** Sets or clears a chat's display title. Works for new chats too (an empty session is created). */
+  async function renameSession(name: string, title: string | null): Promise<boolean> {
+    const store = sessionStore();
+    if (!store.setTitle) return false;
+    return (await store.setTitle(name, title)) === true;
+  }
+
+  /** Pins or unpins a saved chat. Only the flag changes. */
+  async function setSessionPinned(name: string, pinned: boolean): Promise<boolean> {
+    const store = sessionStore();
+    return store.setPinned ? (await store.setPinned(name, pinned)) === true : false;
+  }
+
+  /** Archives or restores a saved chat (hidden from the main list, never deleted). */
+  async function setSessionArchived(name: string, archived: boolean): Promise<boolean> {
+    const store = sessionStore();
+    return store.setArchived ? (await store.setArchived(name, archived)) === true : false;
+  }
+
+  /** Finds chats whose messages contain `query`. Backends without search return no hits. */
+  async function searchSessions(query: string): Promise<SessionSearchHit[]> {
+    const store = sessionStore();
+    return store.searchContent ? await store.searchContent(query) : [];
+  }
+
+  /**
+   * Permanently deletes a chat: its messages, title and flags, plus its rewind checkpoints.
+   * Refuses while the agent is working in that chat. The caller is responsible for moving the UI
+   * off a deleted active chat (the renderer opens a fresh one).
+   */
+  async function deleteSession(name: string): Promise<boolean> {
+    const active = state.config?.sessionName === name;
+    if (active && isProcessing()) throw new Error('Stop the current agent turn before deleting this chat.');
+    const removed = await sessionStore().delete(name);
+    if (!removed) return false;
+    // Checkpoints hold copies of the conversation, so they must go with it. Best effort: the chat is
+    // already gone from history even if the checkpoint file cannot be rewritten.
+    try { await state.boot?.agent.checkpointer.deleteThread(name); } catch { /* ignore */ }
+    for (const mode of Object.keys(state.lastSessions) as AgentMode[]) {
+      if (state.lastSessions[mode] === name) delete state.lastSessions[mode];
+    }
+    clearFinanceWorkspace(name);
+    return true;
+  }
+
+  /**
+   * Shows another version of an edited message (and the conversation that followed it).
+   * Refused while the agent is working, so history never changes under a running turn.
+   */
+  let switchingVersion = false;
+  async function switchMessageVersion(forkId: string, index: number): Promise<boolean> {
+    if (!state.boot) return false;
+    if (isProcessing() || isReloadingSettings()) throw new Error('Wait for the current turn to finish before switching versions.');
+    // A switch rewrites history in several steps; a second one must not start from the old messages.
+    if (switchingVersion) throw new Error('Still switching versions. Try again in a moment.');
+    switchingVersion = true;
+    try {
+      state.branches = await state.boot.agent.switchMessageVersion(forkId, index);
+      pushState();
+      return true;
+    } finally {
+      switchingVersion = false;
+    }
   }
 
   async function switchSession(name: string): Promise<DesktopAgentState> {
@@ -471,6 +541,11 @@ export function createDesktopSession(deps: SessionDependencies) {
     initAgent,
     listSessions,
     renameSession,
+    setSessionPinned,
+    setSessionArchived,
+    searchSessions,
+    deleteSession,
+    switchMessageVersion,
     switchSession,
     createSession,
     setAgentMode,

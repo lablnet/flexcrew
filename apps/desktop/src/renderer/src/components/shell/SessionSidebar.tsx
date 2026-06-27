@@ -1,62 +1,80 @@
-import { SquarePen, Search, X } from 'lucide-react';
+import { Archive, ArchiveRestore, ChevronRight, Pencil, Pin, PinOff, Search, SquarePen, Trash2, X } from 'lucide-react';
 import type { SessionMeta } from '@flexcrew/core/types/session.js';
 import type { CoworkProject } from '@flexcrew/core/types/cowork.js';
-import { filterSessionsForTab } from '@flexcrew/core/utils/sessionNames.js';
-import { useMemo, useState } from 'react';
-import { cn } from '@lablnet/ui';
 import { ModeSelect } from './ModeSelect.js';
-import { groupByDate } from '../../lib/sessionGroups.js';
-import { sessionTitle } from '../../lib/sessionTitle.js';
-import { useChatTitles } from '../../hooks/useChatTitles.js';
-import type { AgentTab } from '../../lib/navigation.js';
+import { SessionRow } from './SessionRow.js';
 import { EmptyState } from '../ui/EmptyState.js';
+import { ContextMenu, type ContextMenuItem } from '../ui/ContextMenu.js';
+import { ConfirmDialog } from '../ui/ConfirmDialog.js';
+import { useSessionSidebar, type SessionMenuIcon } from '../../hooks/useSessionSidebar.js';
+import type { AgentTab } from '../../lib/navigation.js';
 
 interface SessionSidebarProps {
   sessions: SessionMeta[];
   activeSession: string;
   coworkProjects: CoworkProject[];
   activeTab: 'chat' | 'cowork' | 'code' | 'design' | 'diagram' | 'datahub' | 'finance';
+  /** The agent is working, so the open chat can't be deleted. */
+  deleteBlocked?: boolean;
   onTabChange: (tab: AgentTab) => void;
   onSelect: (name: string) => void;
   onNew: () => void;
+  /** Each resolves to an error message, or null on success. */
+  onPin: (name: string, pinned: boolean) => Promise<string | null>;
+  onArchive: (name: string, archived: boolean) => Promise<string | null>;
+  onDelete: (name: string) => Promise<string | null>;
 }
 
-/** Chats panel: mode dropdown, search, New chat and a date-grouped list. Double-click a chat to rename it. */
-export function SessionSidebar({ sessions, activeSession, coworkProjects, activeTab, onTabChange, onSelect, onNew }: SessionSidebarProps) {
-  const [searching, setSearching] = useState(false);
-  const [query, setQuery] = useState('');
-  const [editing, setEditing] = useState<string | null>(null);
-  const [draft, setDraft] = useState('');
-  const { titleFor, rename } = useChatTitles();
-  const display = (name: string) => titleFor(name, sessionTitle(name, coworkProjects));
+const MENU_ICONS: Record<SessionMenuIcon, ContextMenuItem['icon']> = {
+  rename: Pencil, pin: Pin, unpin: PinOff, archive: Archive, restore: ArchiveRestore, delete: Trash2,
+};
 
-  const groups = useMemo(() => {
-    const list = filterSessionsForTab(activeTab, sessions);
-    const q = query.trim().toLowerCase();
-    return groupByDate(q ? list.filter(s => display(s.name).toLowerCase().includes(q)) : list);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeTab, sessions, query, coworkProjects, titleFor]);
+const sectionLabel = 'm-0 mb-1 px-2.5 text-2xs font-medium text-subtle-dim';
 
-  const startEdit = (name: string) => { setEditing(name); setDraft(display(name)); };
-  const commit = () => {
-    if (editing) void rename(editing, draft === sessionTitle(editing, coworkProjects) ? '' : draft);
-    setEditing(null);
-  };
+/**
+ * Chats panel for every mode: pinned chats, date-grouped history, an archive, search across titles and
+ * conversation text, and per-chat actions (rename, pin, archive, delete) from a "⋯" button or right-click.
+ */
+export function SessionSidebar({ sessions, activeSession, coworkProjects, activeTab, deleteBlocked = false, onTabChange, onSelect, onNew, onPin, onArchive, onDelete }: SessionSidebarProps) {
+  const ui = useSessionSidebar({ sessions, activeSession, activeTab, coworkProjects, deleteBlocked, onPin, onArchive, onDelete });
+  const { partition, results } = ui;
+
+  const row = (session: SessionMeta, snippet?: string, inPinnedSection = false) => (
+    <li key={session.name} className="list-none">
+      <SessionRow
+        title={ui.display(session.name)}
+        active={session.name === activeSession}
+        pinned={session.pinned}
+        hidePinIcon={inPinnedSection}
+        archived={session.archived}
+        snippet={snippet}
+        editing={ui.editing === session.name}
+        draft={ui.draft}
+        onDraftChange={ui.setDraft}
+        onCommitEdit={ui.commitEdit}
+        onCancelEdit={ui.cancelEdit}
+        onSelect={() => onSelect(session.name)}
+        onStartEdit={() => ui.startEdit(session.name)}
+        onOpenMenu={(x, y) => ui.openMenu(session.name, x, y)}
+      />
+    </li>
+  );
+
+  const nothingToShow = partition.pinned.length === 0 && partition.groups.length === 0;
 
   return (
     <aside className="flex h-full w-64 shrink-0 select-none flex-col overflow-hidden bg-surface-sidebar pt-9 text-subtle-light">
       <div className="flex items-center justify-between gap-2 px-3 pb-2">
         <ModeSelect value={activeTab} onChange={onTabChange} />
-        <button type="button" aria-label={searching ? 'Close search' : 'Search chats'} aria-pressed={searching}
-          onClick={() => { setSearching(v => !v); setQuery(''); }}
+        <button type="button" aria-label={ui.searching ? 'Close search' : 'Search chats'} aria-pressed={ui.searching} onClick={ui.toggleSearch}
           className="cursor-pointer rounded-lg border-0 bg-transparent p-1.5 text-subtle transition hover:bg-white/[0.06] hover:text-white">
-          {searching ? <X className="h-4 w-4" /> : <Search className="h-4 w-4" />}
+          {ui.searching ? <X className="h-4 w-4" /> : <Search className="h-4 w-4" />}
         </button>
       </div>
 
-      {searching && (
+      {ui.searching && (
         <div className="px-3 pb-2">
-          <input autoFocus aria-label="Search chats" value={query} onChange={e => setQuery(e.target.value)} placeholder="Search chats"
+          <input autoFocus aria-label="Search chats" value={ui.query} onChange={e => ui.setQuery(e.target.value)} placeholder="Search titles and messages"
             className="w-full rounded-lg border border-white/10 bg-surface-input px-3 py-1.5 text-sm text-white outline-none placeholder:text-subtle-dim focus:border-brand/50" />
         </div>
       )}
@@ -68,36 +86,90 @@ export function SessionSidebar({ sessions, activeSession, coworkProjects, active
         </button>
       </div>
 
+      {ui.actionError && (
+        <div role="alert" className="mx-3 mb-2 flex items-start gap-2 rounded-lg border border-red-500/25 bg-red-500/[0.06] px-2.5 py-2 text-2xs leading-snug text-subtle-light">
+          <span className="min-w-0 flex-1 break-words">{ui.actionError}</span>
+          <button type="button" aria-label="Dismiss error" onClick={ui.dismissActionError} className="cursor-pointer border-0 bg-transparent p-0 text-subtle hover:text-white"><X className="h-3.5 w-3.5" /></button>
+        </div>
+      )}
+
       <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
-        {groups.length === 0 ? (
-          <EmptyState compact title={query ? 'No matching chats' : `No ${activeTab} chats yet`} hint={query ? 'Try a different word.' : 'Start one with New chat.'} />
-        ) : groups.map(group => (
-          <section key={group.label} aria-label={group.label} className="mb-3">
-            <h3 className="m-0 mb-1 px-2.5 text-2xs font-medium text-subtle-dim">{group.label}</h3>
-            <ul className="m-0 space-y-0.5 p-0">
-              {group.items.map((session) => {
-                const active = session.name === activeSession;
-                return (
-                  <li key={session.name} className="list-none">
-                    {editing === session.name ? (
-                      <input autoFocus value={draft} aria-label="Chat title" onChange={e => setDraft(e.target.value)} onBlur={commit}
-                        onKeyDown={e => { if (e.key === 'Enter') commit(); else if (e.key === 'Escape') setEditing(null); }}
-                        className="w-full rounded-lg border border-brand/50 bg-surface-input px-2.5 py-1.5 text-[13px] text-white outline-none" />
-                    ) : (
-                      <button type="button" onClick={() => onSelect(session.name)} onDoubleClick={() => startEdit(session.name)}
-                        aria-current={active ? 'true' : undefined} title={`${display(session.name)}\nDouble-click to rename`}
-                        className={cn('flex w-full cursor-pointer items-center gap-2 rounded-lg border-0 px-2.5 py-2 text-left transition',
-                          active ? 'bg-white/[0.08] text-white' : 'bg-transparent text-subtle-light hover:bg-white/[0.05] hover:text-white')}>
-                        <span className="flex-1 truncate text-[13px]">{display(session.name)}</span>
-                      </button>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          </section>
-        ))}
+        {ui.isSearching ? (
+          <>
+            {results.titleMatches.length > 0 && (
+              <section aria-label="Matching chats" className="mb-3">
+                <h3 className={sectionLabel}>Chats</h3>
+                <ul className="m-0 space-y-0.5 p-0">{results.titleMatches.map(s => row(s))}</ul>
+              </section>
+            )}
+            {results.contentMatches.length > 0 && (
+              <section aria-label="Matches in conversations" className="mb-3">
+                <h3 className={sectionLabel}>In conversations</h3>
+                <ul className="m-0 space-y-0.5 p-0">{results.contentMatches.map(m => row(m.session, m.snippet))}</ul>
+              </section>
+            )}
+            {ui.searchActive && ui.searchLoading && <p role="status" className="m-0 px-2.5 py-2 text-xs text-subtle-dim">Searching conversations…</p>}
+            {!ui.searchLoading && results.titleMatches.length === 0 && results.contentMatches.length === 0 && (
+              <EmptyState compact title="No matching chats" hint={ui.searchActive ? 'Nothing in titles or messages matches.' : 'Type at least 2 characters to search message text.'} />
+            )}
+          </>
+        ) : (
+          <>
+            {partition.pinned.length > 0 && (
+              <section aria-label="Pinned" className="mb-3">
+                <h3 className={`${sectionLabel} flex items-center gap-1`}><Pin className="h-3 w-3" />Pinned</h3>
+                <ul className="m-0 space-y-0.5 p-0">{partition.pinned.map(s => row(s, undefined, true))}</ul>
+              </section>
+            )}
+            {partition.groups.map(group => (
+              <section key={group.label} aria-label={group.label} className="mb-3">
+                <h3 className={sectionLabel}>{group.label}</h3>
+                <ul className="m-0 space-y-0.5 p-0">{group.items.map(s => row(s))}</ul>
+              </section>
+            ))}
+            {nothingToShow && (
+              <EmptyState compact title={`No ${activeTab} chats yet`} hint={partition.archived.length ? 'Your other chats are in the archive below.' : 'Start one with New chat.'} />
+            )}
+            {partition.archived.length > 0 && (
+              <section aria-label="Archived" className="mb-3">
+                <button type="button" onClick={ui.toggleArchived} aria-expanded={ui.showArchived}
+                  className="flex w-full cursor-pointer items-center gap-1.5 rounded-lg border-0 bg-transparent px-2.5 py-1.5 text-left text-2xs font-medium text-subtle-dim transition hover:bg-white/[0.05] hover:text-white">
+                  <ChevronRight className={`h-3 w-3 transition ${ui.showArchived ? 'rotate-90' : ''}`} />
+                  <Archive className="h-3 w-3" />Archived ({partition.archived.length})
+                </button>
+                {ui.showArchived && <ul className="m-0 mt-1 space-y-0.5 p-0">{partition.archived.map(s => row(s))}</ul>}
+              </section>
+            )}
+          </>
+        )}
       </div>
+
+      {ui.menu && (
+        <ContextMenu
+          x={ui.menu.x}
+          y={ui.menu.y}
+          label="Chat actions"
+          onClose={ui.closeMenu}
+          items={ui.menuActions.map(({ run, icon, ...action }): ContextMenuItem => ({ ...action, icon: MENU_ICONS[icon], onSelect: run }))}
+        />
+      )}
+
+      <ConfirmDialog
+        open={ui.deleteTarget !== null}
+        title="Delete this chat?"
+        description={
+          <>
+            “{ui.deleteTitle}” and its entire history will be permanently deleted. This can’t be undone.
+            {ui.isCoworkProjectChat && ' The project and its files are kept; only this conversation is removed.'}
+          </>
+        }
+        confirmLabel="Delete chat"
+        destructive
+        busy={ui.deleteBusy}
+        error={ui.deleteError}
+        onConfirm={() => void ui.confirmDelete()}
+        onCancel={ui.cancelDelete}
+      />
     </aside>
   );
 }

@@ -11,7 +11,7 @@ import type {
   CheckpointSnapshotInfo,
   StorageTenantContext,
 } from '../../types.js';
-import type { SessionMeta } from '../../../../types/session.js';
+import type { SessionMeta, SessionSearchHit } from '../../../../types/session.js';
 import type { ScheduledTask, ScheduleRun } from '../../../../types/schedule.js';
 import type { CoworkProject } from '../../../../types/cowork.js';
 import type {
@@ -20,6 +20,7 @@ import type {
   DatasetRun,
   ExtractionTemplate,
 } from '../../../../types/datahub.js';
+import type { BranchStore } from '../../../session/conversationBranches.js';
 import { SessionStore } from '../../../session/sessionStore.js';
 import {
   listSchedules,
@@ -89,6 +90,26 @@ export class SqliteSessionAdapter implements SessionStorageProvider {
 
   setTitle(name: string, title: string | null, context?: StorageTenantContext): boolean {
     return this.getStore(context?.workspaceId).setTitle(name, title);
+  }
+
+  setPinned(name: string, pinned: boolean, context?: StorageTenantContext): boolean {
+    return this.getStore(context?.workspaceId).setPinned(name, pinned);
+  }
+
+  setArchived(name: string, archived: boolean, context?: StorageTenantContext): boolean {
+    return this.getStore(context?.workspaceId).setArchived(name, archived);
+  }
+
+  getBranches(name: string, context?: StorageTenantContext): BranchStore {
+    return this.getStore(context?.workspaceId).getBranches(name);
+  }
+
+  saveBranched(name: string, messages: BaseMessage[], branches: BranchStore, context?: StorageTenantContext): void {
+    this.getStore(context?.workspaceId).saveBranched(name, messages, branches);
+  }
+
+  searchContent(query: string, limit?: number, context?: StorageTenantContext): SessionSearchHit[] {
+    return this.getStore(context?.workspaceId).search(query, limit);
   }
 }
 

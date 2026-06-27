@@ -2,7 +2,7 @@ import type { ApprovalChoice } from '@flexcrew/core/types/core.js';
 import type { PermissionMode } from '@flexcrew/core/types/agent.js';
 import type { CoworkProject } from '@flexcrew/core/types/cowork.js';
 import type { Question } from '@flexcrew/core/types/qa.js';
-import type { SessionMeta } from '@flexcrew/core/types/session.js';
+import type { SessionMeta, SessionSearchHit } from '@flexcrew/core/types/session.js';
 import type { ChatMessage, MessageAttachment, StagedAttachmentInput } from './chat.js';
 import type { ScheduleRun } from '@flexcrew/core/types/schedule.js';
 import type { DesktopAgentState, SkillInfo } from './agent.js';
@@ -223,6 +223,21 @@ export interface AgentApi {
   listSessions: () => Promise<SessionMeta[]>;
   /** Sets or clears a chat's display title (blank/null clears). Works for new chats too (an empty session is created). Resolves false only on an invalid name or storage failure. */
   renameSession: (name: string, title: string | null) => Promise<boolean>;
+  /** Pins or unpins a saved chat. Resolves false if the chat does not exist. */
+  setSessionPinned: (name: string, pinned: boolean) => Promise<boolean>;
+  /** Archives or restores a saved chat. Resolves false if the chat does not exist. */
+  setSessionArchived: (name: string, archived: boolean) => Promise<boolean>;
+  /** Permanently deletes a chat and its history. Rejects while the agent is working in it. */
+  deleteSession: (name: string) => Promise<boolean>;
+  /**
+   * Replaces a sent message with edited text and asks the agent again. The previous version stays as an
+   * alternative (see ChatMessage.branch). Resolves false if a turn is running or a guard stopped it.
+   */
+  editMessage: (messageId: string, text: string) => Promise<boolean>;
+  /** Shows another version of an edited message and the conversation that followed it. */
+  switchMessageVersion: (forkId: string, index: number) => Promise<boolean>;
+  /** Finds chats whose message text contains the query (min 2 chars), one hit per chat. */
+  searchSessions: (query: string) => Promise<SessionSearchHit[]>;
   switchSession: (name: string) => Promise<DesktopAgentState>;
   newSession: (
     mode?: import('@flexcrew/core/types/agent.js').AgentMode

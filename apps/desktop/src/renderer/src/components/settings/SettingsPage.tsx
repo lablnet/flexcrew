@@ -1,15 +1,19 @@
 import { LocalAgentsPanel } from './LocalAgentsPanel.js';
-import { useEffect, useRef, useState } from 'react';
 import { Button } from '@lablnet/ui';
-import { ArrowLeft, Cpu, Plug, Blocks, Settings2, Sparkles, ShieldCheck, Globe, Monitor, Server, Paintbrush, Search } from 'lucide-react';
+import { ArrowLeft, Cpu, Plug, Blocks, Settings2, Sparkles, ShieldCheck, Globe, Monitor, Server, Paintbrush, Search, History } from 'lucide-react';
 import type { SettingsSnapshot } from '@flexcrew/core/services/settings/types.js';
-import { ProviderSettings, type ProviderSettingsHandle } from './ProviderSettings.js';
+import { ProviderSettings } from './ProviderSettings.js';
 import { IntegrationSettings } from './IntegrationSettings.js';
 import { PreferenceSettings } from './PreferenceSettings.js';
 import { SkillsSettings } from './SkillsSettings.js';
 import { DesktopControlSettingsPanel } from './DesktopControlSettingsPanel.js';
 import { VmSettings } from './VmSettings.js';
 import { AppearanceSettings } from './AppearanceSettings.js';
+import { ChatHistorySettings } from './ChatHistorySettings.js';
+import { ConfirmDialog } from '../ui/ConfirmDialog.js';
+import { useSettingsPage } from '../../hooks/useSettingsPage.js';
+import { filterNavGroups } from '../../lib/settingsNav.js';
+import type { ChatHistoryOptions } from '../../hooks/useChatHistory.js';
 import { SkeletonList } from '../ui/Skeleton.js';
 import { InlineError } from '../ui/InlineError.js';
 
@@ -17,6 +21,7 @@ const groups = [
   { title: 'Personal', items: [
     { id: 'general', name: 'General', icon: Settings2 },
     { id: 'appearance', name: 'Appearance', icon: Paintbrush },
+    { id: 'history', name: 'Chat history', icon: History },
   ] },
   { title: 'Models', items: [
     { id: 'providers', name: 'Models & providers', icon: Cpu },
@@ -38,10 +43,15 @@ const groups = [
 /** Flat list of sections (for the command palette). */
 export const settingsSections = groups.flatMap(g => g.items.map(i => ({ id: i.id, name: i.name })));
 
+/** Sections that don't need the settings snapshot, so they render immediately. */
+const SNAPSHOT_FREE_SECTIONS: ReadonlySet<string> = new Set(['appearance', 'history']);
+
 export type SectionId = typeof groups[number]['items'][number]['id'];
 
 interface SettingsPageProps {
-  initialSection?: SectionId; snapshot: SettingsSnapshot | null; error: string; processing: boolean;
+  initialSection?: SectionId;
+  /** Data and actions for the Chat history section. */
+  chatHistory: ChatHistoryOptions; snapshot: SettingsSnapshot | null; error: string; processing: boolean;
   onClose: () => void; onSaved: (snapshot: SettingsSnapshot) => void; onReload: () => void;
 }
 
@@ -49,40 +59,10 @@ interface SettingsPageProps {
  * Full-window settings screen (replaces the old modal). Left rail groups the sections;
  * the right column scrolls the active section. Esc or the back arrow returns to the app.
  */
-export function SettingsPage({ initialSection, snapshot, error, processing, onClose, onSaved, onReload }: SettingsPageProps) {
-  const [section, setSection] = useState<SectionId>(initialSection ?? 'general');
-  const [search, setSearch] = useState('');
-  const [dirty, setDirty] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [skillChecksBusy, setSkillChecksBusy] = useState(false);
-  const providers = useRef<ProviderSettingsHandle>(null);
-  const scroller = useRef<HTMLDivElement>(null);
-  const [saveError, setSaveError] = useState('');
-
-  const discard = () => !dirty || window.confirm('Discard unsaved settings changes?');
-  const leave = () => { if (!saving && !skillChecksBusy && discard()) onClose(); };
-  const saveAll = async () => {
-    setSaving(true); setSaveError('');
-    try {
-      if (await providers.current?.saveAll()) onClose();
-      else setSaveError('Save at least one provider with an enabled model to finish. Check the highlighted provider for any errors.');
-    } catch (e) {
-      setSaveError(e instanceof Error ? e.message : 'Could not save providers. Your drafts are still available.');
-    } finally { setSaving(false); }
-  };
-
-  // Each section starts at the top instead of inheriting the previous section's scroll offset.
-  useEffect(() => { scroller.current?.scrollTo({ top: 0 }); }, [section]);
-
-  // Escape leaves settings, unless a dropdown/input inside consumed it.
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => { if (event.key === 'Escape' && !event.defaultPrevented) leave(); };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  });
-
-  const query = search.trim().toLowerCase();
-  const filtered = groups.map(g => ({ ...g, items: g.items.filter(i => i.name.toLowerCase().includes(query)) })).filter(g => g.items.length);
+export function SettingsPage({ initialSection, chatHistory, snapshot, error, processing, onClose, onSaved, onReload }: SettingsPageProps) {
+  const { section, selectSection, search, setSearch, dirty, setDirty, saving, skillChecksBusy, setSkillChecksBusy, saveError, providers, scroller, leave, saveAll, discardPromptOpen, confirmDiscard, cancelDiscard } =
+    useSettingsPage<SectionId>(initialSection, 'general', onClose);
+  const filtered = filterNavGroups(groups, search);
   const showSaveBar = section === 'providers';
 
   return (
@@ -106,7 +86,7 @@ export function SettingsPage({ initialSection, snapshot, error, processing, onCl
                 <div className="space-y-0.5">
                   {group.items.map(item => (
                     <button type="button" key={item.id} disabled={skillChecksBusy} aria-current={section === item.id ? 'page' : undefined}
-                      onClick={() => { if (discard()) { setDirty(false); setSection(item.id); } }}
+                      onClick={() => selectSection(item.id)}
                       className={`flex w-full cursor-pointer items-center gap-3 rounded-lg border-0 px-3 py-2 text-left text-sm transition ${section === item.id ? 'bg-white/[0.08] text-white' : 'bg-transparent text-subtle-light hover:bg-white/[0.05] hover:text-white'}`}>
                       <item.icon className="h-4 w-4 shrink-0 text-subtle" />{item.name}
                     </button>
@@ -126,8 +106,9 @@ export function SettingsPage({ initialSection, snapshot, error, processing, onCl
             {processing && <p className="mb-4 text-sm text-amber-300" role="status">A task is running. You can browse settings; changes are available when it finishes.</p>}
             {error && <InlineError title="Couldn’t load settings" message={error} onRetry={onReload} retryLabel="Retry loading settings" />}
             {section === 'appearance' && <AppearanceSettings />}
-            {!snapshot && !error && section !== 'appearance' && <SkeletonList rows={4} rowClassName="h-20" label="Loading settings" />}
-            {snapshot && section !== 'appearance' && (section === 'providers' ? <>
+            {section === 'history' && <ChatHistorySettings {...chatHistory} />}
+            {!snapshot && !error && !SNAPSHOT_FREE_SECTIONS.has(section) && <SkeletonList rows={4} rowClassName="h-20" label="Loading settings" />}
+            {snapshot && !SNAPSHOT_FREE_SECTIONS.has(section) && (section === 'providers' ? <>
               <LocalAgentsPanel snapshot={snapshot} disabled={processing || saving || dirty} onConnect={onSaved} />
               <ProviderSettings ref={providers} snapshot={snapshot} disabled={processing || saving} onDirty={setDirty} onSaved={onSaved} />
             </> : section === 'plugins' || section === 'connectors' ? <IntegrationSettings key={section} section={section} disabled={processing} onDirty={setDirty} />
@@ -146,6 +127,15 @@ export function SettingsPage({ initialSection, snapshot, error, processing, onCl
           </div>
         )}
       </main>
+      <ConfirmDialog
+        open={discardPromptOpen}
+        title="Discard unsaved changes?"
+        description="You have edits that haven’t been saved. If you continue, they will be lost."
+        confirmLabel="Discard changes"
+        destructive
+        onConfirm={confirmDiscard}
+        onCancel={cancelDiscard}
+      />
     </div>
   );
 }

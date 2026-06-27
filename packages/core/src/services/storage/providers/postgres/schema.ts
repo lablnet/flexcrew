@@ -16,6 +16,9 @@ CREATE TABLE IF NOT EXISTS tenant_sessions (
 
 -- Optional user-chosen display title (name stays the stable key). Idempotent for existing deployments.
 ALTER TABLE tenant_sessions ADD COLUMN IF NOT EXISTS title VARCHAR(255);
+ALTER TABLE tenant_sessions ADD COLUMN IF NOT EXISTS pinned BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE tenant_sessions ADD COLUMN IF NOT EXISTS archived BOOLEAN NOT NULL DEFAULT FALSE;
+ALTER TABLE tenant_sessions ADD COLUMN IF NOT EXISTS branches_json TEXT;
 
 CREATE TABLE IF NOT EXISTS tenant_messages (
   id BIGSERIAL PRIMARY KEY,

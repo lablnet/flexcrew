@@ -5,7 +5,7 @@ import { settingsSections } from '../components/settings/SettingsPage.js';
 import type { AgentTab } from '../lib/navigation.js';
 import type { ThemePreference } from '../lib/theme/themes.js';
 
-interface PaletteSession { name: string; title: string }
+interface PaletteSession { name: string; title: string; pinned?: boolean }
 
 interface PaletteDeps {
   sessions: PaletteSession[];
@@ -39,7 +39,7 @@ export function usePaletteItems(d: PaletteDeps): PaletteItem[] {
       item('Go to', 'schedule', 'Scheduled', () => d.onNavigatePage('schedule'), { keywords: ['cron', 'tasks'] }),
       ...(['system', 'dark', 'light'] as const).map(p => item('Appearance', p, `Theme: ${p[0]!.toUpperCase()}${p.slice(1)}`, () => d.onSetTheme(p), { keywords: ['color', 'mode'] })),
       ...settingsSections.map(s => item('Settings', s.id, s.name, () => dispatchAppCommand({ type: 'open-settings', section: s.id }), { keywords: ['settings'] })),
-      ...d.sessions.slice(0, 30).map(s => item('Recent chats', s.name, s.title, () => d.onSelectSession(s.name))),
+      ...d.sessions.slice(0, 30).map(s => item('Recent chats', s.name, s.title, () => d.onSelectSession(s.name), s.pinned ? { hint: 'Pinned' } : {})),
     ];
   }, [d.sessions, d.onSelectSession, d.onNewChat, d.onChangeTab, d.onOpenDesign, d.onOpenDiagram, d.onOpenDatahub, d.onOpenFinance, d.onNavigatePage, d.onSetTheme]);
 }

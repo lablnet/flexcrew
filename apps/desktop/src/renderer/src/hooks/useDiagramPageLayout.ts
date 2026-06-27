@@ -6,7 +6,7 @@ export function useDiagramPageLayout() {
   const [chatOpen, setChatOpen] = useState(true);
   const [studioOpen, setStudioOpen] = useState(true);
   const [fullscreen, setFullscreen] = useState(false);
-  const chatSplit = useSplitPaneResize({ initialWidth: 380, minWidth: 280, maxWidth: 640 });
+  const chatSplit = useSplitPaneResize({ initialWidth: 380, minWidth: 280, maxWidth: 640, storageKey: 'flexcrew.split.diagramChat.v1' });
 
   useEffect(() => {
     if (!fullscreen) return;

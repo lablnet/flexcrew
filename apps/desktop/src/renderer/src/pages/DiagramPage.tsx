@@ -1,3 +1,4 @@
+import { PageHeader } from '../components/shell/PageHeader.js';
 import {
   GitBranch,
   PanelLeftClose,
@@ -99,14 +100,13 @@ export function DiagramPage({
               : 'flex-1 min-w-0',
           )}
         >
-          <div className="shrink-0 flex items-center gap-2.5 px-4 py-3 border-b border-white/[0.06]">
-            <div className="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-500 to-violet-500 flex items-center justify-center shadow-lg shadow-indigo-500/20">
-              <GitBranch className="h-4 w-4 text-white" />
-            </div>
-            <div className="min-w-0 flex-1">
-              <h2 className="text-sm font-semibold text-white m-0 truncate">Diagram</h2>
-              <p className="text-2xs text-muted-foreground m-0 truncate">{model}</p>
-            </div>
+          <PageHeader
+            variant="pane"
+            icon={GitBranch}
+            title="Diagram"
+            subtitle={model}
+            actions={
+              <>
             <div className="text-2xs text-muted-foreground tabular-nums">
               {Math.round(contextUsage.percent)}%
             </div>
@@ -140,7 +140,9 @@ export function DiagramPage({
                 <span>Studio</span>
               </button>
             )}
-          </div>
+              </>
+            }
+          />
 
           <ChatView
             model={model}

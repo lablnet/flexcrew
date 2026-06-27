@@ -123,7 +123,7 @@ export function FolderFileTree({ rootDir, compact = false }: FolderFileTreeProps
   };
 
   return (
-    <div className="mt-1.5 rounded-md border border-white/[0.06] bg-black/20 py-1 max-h-48 overflow-y-auto">
+    <div className="mt-1.5 rounded-md border border-white/[0.06] bg-surface-code py-1 max-h-48 overflow-y-auto">
       {renderLevel('', 0)}
     </div>
   );

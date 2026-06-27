@@ -1,9 +1,11 @@
 import { PanelRight, Split } from 'lucide-react';
+import { useChatTitles } from '../../hooks/useChatTitles.js';
+import { useInlineEdit } from '../../hooks/useInlineEdit.js';
+import { dispatchAppCommand } from '../../lib/appCommands.js';
 import { useContext } from 'react';
 import { SideChatLauncher, SideChatLauncherContext } from '../sideChat/SideChatLauncher.js';
 import { useTokenUsageVisibility } from '../../hooks/useTokenUsageVisibility.js';
 import { useVmStatus } from '../../hooks/useVmStatus.js';
-import { TopBar } from '@lablnet/ui';
 import type { ContextUsage } from '@flexcrew/core/types/core.js';
 import type { AgentMode } from '@flexcrew/core/types/agent.js';
 
@@ -24,20 +26,24 @@ interface ChatHeaderProps {
   onTogglePreview?: () => void;
 }
 
-function formatTokens(n: number): string {
-  if (n >= 1_000_000) {
-    return `${(n / 1_000_000).toFixed(1)}M`.replace('.0M', 'M');
-  }
-  if (n >= 1_000) {
-    return `${(n / 1_000).toFixed(1)}K`.replace('.0K', 'K');
-  }
-  return String(n);
+/** Small circular gauge for context usage; color comes from the surrounding text color. */
+function UsageRing({ percent, className }: { percent: number; className: string }) {
+  const radius = 7;
+  const circumference = 2 * Math.PI * radius;
+  const filled = Math.min(100, Math.max(0, percent)) / 100 * circumference;
+  return (
+    <svg width="20" height="20" viewBox="0 0 20 20" className={className} aria-hidden="true">
+      <circle cx="10" cy="10" r={radius} fill="none" stroke="currentColor" strokeOpacity="0.2" strokeWidth="2.5" />
+      <circle cx="10" cy="10" r={radius} fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"
+        strokeDasharray={`${filled} ${circumference}`} transform="rotate(-90 10 10)" />
+    </svg>
+  );
 }
 
 function usageColor(percent: number): string {
   if (percent >= 85) return 'text-red-400';
   if (percent >= 55) return 'text-amber-400';
-  return 'text-green-400';
+  return 'text-emerald-400';
 }
 
 function folderLabel(absPath: string): string {
@@ -61,6 +67,9 @@ export function ChatHeader({
 }: ChatHeaderProps) {
   const { used, total, remaining, percent } = contextUsage;
   const showTokenUsage = useTokenUsageVisibility();
+  const { titleFor, rename } = useChatTitles();
+  const fallbackTitle = sessionName.replace(/-/g, ' ');
+  const title = useInlineEdit(titleFor(sessionName, fallbackTitle), next => { void rename(sessionName, next === fallbackTitle ? '' : next); });
   const vm = useVmStatus(vmStatus);
   const sideOpen = useContext(SideChatLauncherContext)?.open ?? false;
   const windowSource = contextUsage.contextWindowSource;
@@ -77,48 +86,63 @@ export function ChatHeader({
   void folderLabel;
 
   return (
-    <TopBar
-      className="h-auto shrink-0 border-b border-white/[0.06] bg-surface-elevated/50 px-6 py-3.5 backdrop-blur-sm"
-      leftContent={(
+    <header className="app-drag flex shrink-0 items-center justify-between gap-4 px-6 py-3">
+      <div className="min-w-0">
         <div className="flex items-center gap-4">
           <div>
-            <h2 className="text-sm font-semibold text-white">
-              {coworkProjectName ?? sessionName.replace(/-/g, ' ')}
-            </h2>
+            {coworkProjectName ? (
+              <h2 className="text-sm font-semibold text-white">{coworkProjectName}</h2>
+            ) : title.editing ? (
+              <input
+                autoFocus
+                value={title.draft}
+                aria-label="Chat title"
+                maxLength={80}
+                onFocus={(e) => e.currentTarget.select()}
+                onChange={(e) => title.setDraft(e.target.value)}
+                onBlur={title.commit}
+                onKeyDown={(e) => { if (e.key === 'Enter') title.commit(); else if (e.key === 'Escape') title.cancel(); }}
+                className="w-72 max-w-full rounded-md border border-brand/50 bg-surface-input px-2 py-1 text-sm font-semibold text-white outline-none"
+              />
+            ) : (
+              <button
+                type="button"
+                onClick={title.start}
+                title="Click to rename"
+                className="-mx-2 max-w-full cursor-text truncate rounded-md border-0 bg-transparent px-2 py-1 text-left text-sm font-semibold text-white transition hover:bg-white/[0.06]"
+              >
+                {titleFor(sessionName, fallbackTitle)}
+              </button>
+            )}
             {coworkProjectName && (
               <p className="text-2xs text-subtle">Cowork project · separate chat</p>
             )}
           </div>
         </div>
-      )}
-      rightContent={(
-        <div className="flex items-center gap-3">
+      </div>
+        <div className="flex items-center gap-2">
           <SideChatLauncher />
-          {vmStatus && (
-            <div
-              className="flex items-center gap-2 rounded-full bg-white/[0.04] px-3 py-1.5 ring-1 ring-white/[0.06]"
-              title={vm.message}
+          {!vm.ready && (
+            <button
+              type="button"
+              onClick={() => dispatchAppCommand({ type: 'open-settings', section: 'virtual-machines' })}
+              title={`${vm.message}\nOpen virtual machine settings`}
+              className="inline-flex cursor-pointer items-center gap-2 rounded-lg border-0 bg-transparent px-2 py-1 text-xs font-medium text-red-400 transition hover:bg-red-500/10"
             >
-              <span
-                className={`h-2 w-2 rounded-full ${
-                  vm.ready ? 'bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.5)]' : 'bg-rose-500 shadow-[0_0_8px_rgba(244,63,94,0.5)]'
-                }`}
-              />
-              <span className={`whitespace-nowrap text-xs font-medium text-subtle ${sideOpen ? 'hidden xl:inline' : ''}`}>
-                {vm.label}
-              </span>
+              <span className="h-2 w-2 rounded-full bg-red-400" />
+              <span className={sideOpen ? 'hidden xl:inline' : ''}>VM offline</span>
+            </button>
+          )}
+          {showTokenUsage && (
+            <div
+              role="img"
+              aria-label={`Context ${percent.toFixed(0)}% used`}
+              className="flex items-center"
+              title={`${model}\nEstimated context usage: ${used.toLocaleString()} used · ${remaining.toLocaleString()} remaining · ${total.toLocaleString()} total (${percent.toFixed(0)}%)\n${sourceDescription}\nIncludes conversation, system instructions and tool definitions. This is not billing usage.`}
+            >
+              <UsageRing percent={percent} className={usageColor(percent)} />
             </div>
           )}
-          {showTokenUsage && <div
-            aria-label="Token usage"
-            className={`items-center gap-2 rounded-full bg-white/[0.04] px-3 py-1.5 ring-1 ring-white/[0.06] ${sideOpen ? 'hidden xl:flex' : 'flex'}`}
-            title={`${model}\nEstimated context usage: ${used.toLocaleString()} used · ${remaining.toLocaleString()} remaining · ${total.toLocaleString()} total\n${sourceDescription}\nIncludes conversation, system instructions and tool definitions. This is not billing usage.`}
-          >
-            <span className={`text-xs font-medium tabular-nums ${usageColor(percent)}`}>
-              ~{formatTokens(used)} / {windowSource !== 'provider' && windowSource !== 'override' ? '~' : ''}{formatTokens(total)}
-            </span>
-            <span className="text-2xs text-subtle-dim">({percent.toFixed(0)}%)</span>
-          </div>}
           {onTogglePreview && (
             <button
               type="button"
@@ -150,7 +174,6 @@ export function ChatHeader({
             </button>
           )}
         </div>
-      )}
-    />
+    </header>
   );
 }

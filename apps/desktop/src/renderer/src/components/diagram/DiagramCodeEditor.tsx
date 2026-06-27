@@ -1,3 +1,4 @@
+import { useTheme } from '../../hooks/useTheme.js';
 import Editor from '@monaco-editor/react';
 import { AlertTriangle, Code2 } from 'lucide-react';
 import type { DiagramValidationIssue } from '@flexcrew/core/services/diagram/mermaidValidator.js';
@@ -22,6 +23,7 @@ export function DiagramCodeEditor({
   focusLine,
   onChange,
 }: DiagramCodeEditorProps) {
+  const { resolvedMode } = useTheme();
   const { lineCount, errorCount, onMount } = useMermaidCodeEditor({
     source,
     validationIssues,
@@ -30,7 +32,7 @@ export function DiagramCodeEditor({
   });
 
   return (
-    <div className="flex flex-col h-full min-h-0 bg-[#1e1e1e]">
+    <div className="flex flex-col h-full min-h-0 bg-surface-code">
       <div className="shrink-0 flex items-center justify-between gap-2 px-3 py-1.5 border-b border-white/[0.06] bg-surface-sidebar/90">
         <div className="flex items-center gap-2 text-2xs text-subtle">
           <Code2 className="h-3.5 w-3.5 text-indigo-400" />
@@ -53,7 +55,7 @@ export function DiagramCodeEditor({
       <div className="flex-1 min-h-0">
         <Editor
           height="100%"
-          theme="vs-dark"
+          theme={resolvedMode === 'dark' ? 'vs-dark' : 'light'}
           language="mermaid"
           value={source}
           onChange={(val) => onChange(val ?? '')}

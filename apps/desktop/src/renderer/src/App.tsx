@@ -1,16 +1,25 @@
-import { useCallback, useSyncExternalStore } from 'react';
+import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
 import { useSettings } from './hooks/useSettings.js';
-import { SettingsDialog } from './components/settings/SettingsDialog.js';
+import { SettingsPage } from './components/settings/SettingsPage.js';
+import { OnboardingFlow } from './components/settings/OnboardingFlow.js';
 import type { DesignExportFormat } from '@flexcrew/core/types/design.js';
 import type { DiagramExportFormat } from '@flexcrew/core/types/diagram.js';
 import { useDesktopAgent } from './hooks/useDesktopAgent.js';
 import { useAppNavigation } from './hooks/useAppNavigation.js';
+import { useAppCommands } from './hooks/useAppCommands.js';
+import { useGlobalShortcuts } from './hooks/useGlobalShortcuts.js';
+import { useTheme } from './hooks/useTheme.js';
+import { useSessionTitles } from './hooks/useSessionTitles.js';
+import { SessionTitlesProvider } from './contexts/SessionTitlesContext.js';
+import { usePaletteItems } from './hooks/usePaletteItems.js';
+import { sessionTitle } from './lib/sessionTitle.js';
+import { CommandPalette } from './components/shell/CommandPalette.js';
 import { useScheduleController } from './hooks/useScheduleController.js';
 import { useDataHubSchedules } from './hooks/useDataHubSchedules.js';
 import { AppShell } from './layouts/AppShell.js';
 import { MainContent } from './pages/MainContent.js';
 import { SessionSidebar } from './components/shell/SessionSidebar.js';
-import { SessionSidebarRail } from './components/shell/SessionSidebarRail.js';
+import { ShellRail } from './components/shell/ShellRail.js';
 import { AppLoadingScreen } from './components/shell/AppLoadingScreen.js';
 import { AppErrorScreen } from './components/shell/AppErrorScreen.js';
 import { ApprovalModal } from './components/modals/ApprovalModal.js';
@@ -42,9 +51,19 @@ export function App() {
   const agent = useDesktopAgent();
   const dataHub = useDataHubSchedules();
   const settings = useSettings();
-  const settingsDialog = settings.open ? <SettingsDialog open onboarding={settings.onboarding} snapshot={settings.snapshot}
-    error={settings.error} processing={agent.processing} onClose={() => settings.setOpen(false)}
-    onSaved={next => { settings.setSnapshot(next); if (!agent.state) void agent.retryInit(); }} onReload={() => void settings.refresh()} /> : null;
+  // Settings is a full-window page, not a popup. The app stays mounted (hidden) beneath it so
+  // running tasks, scroll positions and native browser views survive a visit to settings.
+  const settingsPage = settings.open ? <div className="absolute inset-0 z-50 bg-surface-sidebar">
+    {settings.onboarding ? (
+      <OnboardingFlow snapshot={settings.snapshot} error={settings.error} processing={agent.processing}
+        onClose={() => settings.setOpen(false)}
+        onSaved={next => { settings.setSnapshot(next); if (!agent.state) void agent.retryInit(); }} onReload={() => void settings.refresh()} />
+    ) : (
+      <SettingsPage key={settings.initialSection ?? 'default'} initialSection={settings.initialSection} snapshot={settings.snapshot}
+        error={settings.error} processing={agent.processing} onClose={() => settings.setOpen(false)}
+        onSaved={next => { settings.setSnapshot(next); if (!agent.state) void agent.retryInit(); }} onReload={() => void settings.refresh()} />
+    )}
+  </div> : null;
 
   const navigation = useAppNavigation({
     agentMode: agent.state?.agentMode,
@@ -85,6 +104,20 @@ export function App() {
     setMainView: navigation.setMainView,
   });
 
+  const [paletteOpen, setPaletteOpen] = useState(false);
+  const theme = useTheme();
+  const titleApi = useSessionTitles(agent.sessions, agent.refreshSessions);
+  const { titleFor } = titleApi;
+  useGlobalShortcuts();
+  useAppCommands(command => {
+    if (command.type === 'open-settings') settings.show(command.section);
+    else if (command.type === 'toggle-chats') {
+      if (navigation.sessionSidebarOpen) navigation.collapseSessionSidebar(); else navigation.expandSessionSidebar();
+    } else if (command.type === 'open-palette') {
+      setPaletteOpen(true);
+    }
+  });
+
   const navigateToPage = useCallback(
     (view: 'projects' | 'schedule') => {
       if (sideChat.anyBusy) return;
@@ -116,43 +149,62 @@ export function App() {
     [agent],
   );
 
-  if (!agent.ready) return <><AppLoadingScreen />{settingsDialog}</>;
-  if (!agent.state) return <><AppErrorScreen message={agent.error ?? 'Agent did not initialize.'} onRetry={() => void agent.retryInit()} onOpenSettings={settings.show} />{settingsDialog}</>;
+  const coworkProjects = agent.state?.coworkProjects ?? [];
+  const paletteSessions = useMemo(
+    () => agent.sessions.map(session => ({ name: session.name, title: titleFor(session.name, sessionTitle(session.name, coworkProjects)) })),
+    [agent.sessions, coworkProjects, titleFor],
+  );
+  const paletteItems = usePaletteItems({
+    sessions: paletteSessions,
+    onSelectSession: navigation.selectSession,
+    onNewChat: navigation.createSession,
+    onChangeTab: navigation.changeTab,
+    onOpenDesign: navigation.openDesign,
+    onOpenDiagram: navigation.openDiagram,
+    onOpenDatahub: navigation.openDatahub,
+    onOpenFinance: navigation.openFinance,
+    onNavigatePage: navigateToPage,
+    onSetTheme: theme.setPreference,
+  });
+
+  if (!agent.ready) return <><AppLoadingScreen />{settingsPage}</>;
+  if (!agent.state) return <><AppErrorScreen message={agent.error ?? 'Agent did not initialize.'} onRetry={() => void agent.retryInit()} onOpenSettings={() => settings.show()} />{settingsPage}</>;
 
   return (
     <SideChatLauncherContext.Provider value={anchor ? sideChat : null}>
       <FileViewerProvider>
+      <SessionTitlesProvider value={titleApi}>
+      <div className="h-full" inert={settings.open}>
       <AppShell
         sidebarDisabled={sideChat.anyBusy}
         sidebar={
-          navigation.sessionSidebarOpen && !compactDock ? (
-            <SessionSidebar
-              sessions={agent.sessions}
-              activeSession={agent.state.sessionName}
-              projectRoot={agent.state.projectRoot}
-              onSelect={navigation.selectSession}
-              onNew={navigation.createSession}
-              onNavigatePage={navigateToPage}
+          <div className="flex h-full">
+            <ShellRail
               mainView={navigation.mainView}
-              coworkProjects={agent.state.coworkProjects}
-              coworkProjectId={agent.state.coworkProjectId}
-              agentMode={agent.state.agentMode}
+              panelOpen={navigation.sessionSidebarOpen && !compactDock}
               deliverables={agent.state.deliverables}
               schedulesCount={(agent.state.schedules?.length ?? 0) + dataHub.schedules.length}
-              onSelectCoworkProject={agent.selectCoworkProject}
-              onCreateCoworkProject={() => navigateToPage('projects')}
-              activeTab={navigation.mainView === 'finance' ? 'finance' : navigation.activeTab}
-              onTabChange={navigation.changeTab}
+              onTogglePanel={compactDock ? sideChat.close : navigation.sessionSidebarOpen ? navigation.collapseSessionSidebar : navigation.expandSessionSidebar}
+              onShowChats={() => navigation.changeTab(navigation.agentTab)}
               onOpenDesign={navigation.openDesign}
               onOpenDiagram={navigation.openDiagram}
               onOpenDatahub={navigation.openDatahub}
               onOpenFinance={navigation.openFinance}
-              onCollapse={navigation.collapseSessionSidebar}
-              onOpenSettings={settings.show}
+              onNavigatePage={navigateToPage}
+              onOpenSettings={() => settings.show()}
             />
-          ) : (
-            <SessionSidebarRail onExpand={compactDock ? sideChat.close : navigation.expandSessionSidebar} onOpenSettings={settings.show} />
-          )
+            {navigation.sessionSidebarOpen && !compactDock && (
+              <SessionSidebar
+                sessions={agent.sessions}
+                activeSession={agent.state.sessionName}
+                coworkProjects={agent.state.coworkProjects}
+                activeTab={navigation.mainView === 'finance' ? 'finance' : navigation.activeTab}
+                onTabChange={navigation.changeTab}
+                onSelect={navigation.selectSession}
+                onNew={navigation.createSession}
+              />
+            )}
+          </div>
         }
       >
         <MainContent
@@ -215,7 +267,9 @@ export function App() {
             mainBusy={agent.processing || (!!agent.state.processing && !sideChat.busy)} />
         )}
       </AppShell>
-      {settingsDialog}
+      </div>
+      {settingsPage}
+      <CommandPalette open={paletteOpen} items={paletteItems} onClose={() => setPaletteOpen(false)} />
 
       <ScheduleDialog
         open={schedule.dialogOpen}
@@ -231,6 +285,7 @@ export function App() {
       {agent.pendingQA && (
         <QAModal qa={agent.pendingQA} onSubmit={agent.submitQA} onCancel={agent.cancelQA} />
       )}
+      </SessionTitlesProvider>
       </FileViewerProvider>
     </SideChatLauncherContext.Provider>
   );

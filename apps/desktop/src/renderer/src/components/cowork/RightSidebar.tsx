@@ -68,7 +68,7 @@ export function RightSidebar({
   );
 
   return (
-    <SidebarShell title={currentTitle} headerActions={headerActions}>
+    <SidebarShell title={currentTitle} headerActions={headerActions} autoExpand={browserOpen}>
       {sessionName && (
         <SidebarBrowserSection
           sessionName={sessionName}
@@ -108,7 +108,7 @@ export function RightSidebar({
           emptyMessage="Add a folder above, then expand it to browse files."
           header={
             activeProject ? (
-              <div className="flex items-center gap-2.5 rounded-lg p-2.5 border bg-white/[0.03] border-white/[0.08] text-white mb-2">
+              <div className="flex items-center gap-2.5 rounded-lg p-2.5 bg-white/[0.03] text-white mb-2">
                 <div className="flex h-7 w-7 items-center justify-center rounded bg-brand/15 text-brand-lighter shrink-0">
                   <Folder className="h-3.5 w-3.5" />
                 </div>
@@ -126,7 +126,7 @@ export function RightSidebar({
         <button
           type="button"
           onClick={() => setScheduleOpen(!scheduleOpen)}
-          className="flex w-full items-center justify-between text-left font-medium text-sm text-white mb-3 bg-transparent border-0 cursor-pointer p-0"
+          className="flex w-full items-center justify-between text-left font-medium text-[13px] text-subtle-light mb-2 bg-transparent border-0 cursor-pointer p-0"
         >
           <span>Scheduled ({schedules.length})</span>
           <ChevronDown className={cn('h-4 w-4 text-muted-foreground transition', !scheduleOpen && '-rotate-90')} />
@@ -155,7 +155,7 @@ export function RightSidebar({
             <button
               type="button"
               onClick={onOpenScheduleDialog}
-              className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.06] py-2 text-xs font-medium text-brand-lighter cursor-pointer transition"
+              className="flex w-full items-center justify-center gap-1.5 rounded-lg border-0 bg-transparent hover:bg-white/[0.06] py-2 text-xs font-medium text-brand-lighter cursor-pointer transition"
             >
               <Plus className="h-3.5 w-3.5" />
               New schedule

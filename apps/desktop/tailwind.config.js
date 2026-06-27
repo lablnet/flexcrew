@@ -1,4 +1,12 @@
 /** @type {import('tailwindcss').Config} */
+const v = name => `rgb(var(--${name}) / <alpha-value>)`;
+// Categorical hue: text/border/tint shades follow the theme variable; 600+ stay fixed for solid fills.
+const hue = (name, solid) => ({ 200: v(name), 300: v(name), 400: v(name), 500: v(name), 600: solid, 700: solid });
+const legacyNeutral = () => ({
+  200: v('c-subtle-light'), 300: v('c-subtle-light'), 400: v('c-subtle'), 500: v('c-subtle-dim'),
+  600: v('c-subtle-dim'), 700: v('c-hover'), 800: v('c-hover'), 900: v('c-panel'),
+});
+
 export default {
   darkMode: ['class'],
   content: ['./src/renderer/src/**/*.{ts,tsx,html}'],
@@ -46,31 +54,54 @@ export default {
           DEFAULT: 'hsl(var(--card))',
           foreground: 'hsl(var(--card-foreground))',
         },
-        // Unified UI tokens for desktop panels, design canvas, and chrome
+        // Theme-driven tokens. Values are "r g b" channels set by lib/theme (see themes.ts),
+        // so every utility below (including opacity modifiers) follows the active theme.
         surface: {
-          canvas: '#0a0a0c',
-          sidebar: '#0f0f12',
-          card: '#181820',
-          elevated: '#1a1a24',
-          input: '#1c1c1f',
-          panel: '#1c1c22',
-          hover: '#252530',
-          menu: '#25252d',
+          canvas: v('c-canvas'),
+          sidebar: v('c-sidebar'),
+          card: v('c-card'),
+          elevated: v('c-elevated'),
+          input: v('c-input'),
+          panel: v('c-panel'),
+          hover: v('c-hover'),
+          menu: v('c-menu'),
+          code: v('c-code'),
         },
         brand: {
-          DEFAULT: '#6366f1',
-          hover: '#5558e3',
-          light: '#818cf8',
-          lighter: '#a5b4fc',
-          lightest: '#c7d2fe',
-          muted: '#a78bfa',
+          DEFAULT: v('c-brand'),
+          hover: v('c-brand-hover'),
+          light: v('c-brand-light'),
+          lighter: v('c-brand-lighter'),
+          lightest: v('c-brand-lightest'),
+          muted: v('c-brand-muted'),
+          on: v('c-on-brand'),
         },
         subtle: {
-          DEFAULT: '#8b8b9a',
-          light: '#d1d1d6',
-          muted: '#9696a5',
-          dim: '#6b6b7b',
+          DEFAULT: v('c-subtle'),
+          light: v('c-subtle-light'),
+          muted: v('c-subtle-muted'),
+          dim: v('c-subtle-dim'),
         },
+        // Legacy palette names used throughout the renderer. Remapping them keeps
+        // existing class names working while letting light/custom themes recolor them.
+        white: v('c-fg'),
+        // Modal backdrop; alpha is theme-specific so light themes aren't smothered.
+        scrim: 'rgb(var(--c-scrim) / var(--c-scrim-alpha))',
+        indigo: { 200: v('c-brand-lightest'), 300: v('c-brand-lighter'), 400: v('c-brand-light'), 500: v('c-brand'), 600: v('c-brand-hover') },
+        violet: { 300: v('c-brand-lighter'), 400: v('c-brand-muted'), 500: v('c-brand'), 600: v('c-brand-hover') },
+        zinc: legacyNeutral(),
+        slate: legacyNeutral(),
+        gray: legacyNeutral(),
+        emerald: { 300: v('c-success'), 400: v('c-success'), 500: v('c-success') },
+        amber: { 300: v('c-warning'), 400: v('c-warning'), 500: v('c-warning') },
+        red: { 300: v('c-danger'), 400: v('c-danger'), 500: v('c-danger'), 600: '#dc2626', 700: '#b91c1c' },
+        // Always-white text for solid red buttons regardless of theme.
+        solid: '#ffffff',
+        blue: hue('c-blue', '#2563eb'),
+        purple: hue('c-purple', '#9333ea'),
+        sky: hue('c-sky', '#0284c7'),
+        pink: hue('c-pink', '#db2777'),
+        rose: { 300: v('c-danger'), 400: v('c-danger') },
       },
       borderRadius: {
         lg: 'var(--radius)',

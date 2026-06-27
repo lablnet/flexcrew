@@ -1,0 +1,18 @@
+import { describe, it, expect } from 'vitest';
+import { DEFAULT_DISPLAY_PREFS, displayStyle, sanitizeDisplayPrefs } from './displayPrefs.js';
+
+describe('display prefs', () => {
+  it('falls back to defaults for junk', () => {
+    expect(sanitizeDisplayPrefs(null)).toEqual(DEFAULT_DISPLAY_PREFS);
+    expect(sanitizeDisplayPrefs({ interfaceSize: 'huge', codeFont: 'comic', codeSize: 'x' })).toEqual(DEFAULT_DISPLAY_PREFS);
+  });
+  it('clamps code size and keeps valid choices', () => {
+    expect(sanitizeDisplayPrefs({ codeSize: 99 }).codeSize).toBe(16);
+    expect(sanitizeDisplayPrefs({ codeSize: 2 }).codeSize).toBe(11);
+    expect(sanitizeDisplayPrefs({ interfaceSize: 'large', codeFont: 'system' })).toMatchObject({ interfaceSize: 'large', codeFont: 'system' });
+  });
+  it('maps interface size to root font size', () => {
+    expect(displayStyle({ ...DEFAULT_DISPLAY_PREFS, interfaceSize: 'compact' })['font-size']).toBe('14px');
+    expect(displayStyle(DEFAULT_DISPLAY_PREFS)['--code-font-size']).toBe('12px');
+  });
+});

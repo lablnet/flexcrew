@@ -99,13 +99,13 @@ export const ProviderSettings = forwardRef<ProviderSettingsHandle, Props>(functi
     },
   }));
   return <div className="space-y-6">
-    <div><h2 className="text-xl font-semibold text-white">{onboarding ? 'Welcome to FlexCrew' : 'Models & providers'}</h2>
+    <div><h2 className="text-xl font-semibold text-white">{onboarding ? 'Or add an API provider' : 'Models & providers'}</h2>
       <p className="mt-2 text-sm text-muted-foreground">Connect as many providers as you like. Switch between them freely — your keys and model selections stay here until you save.</p></div>
     <div className="grid grid-cols-3 gap-3">{[
       { label: 'Saved providers', value: snapshot.providers.length, icon: KeyRound },
       { label: 'Enabled models', value: snapshot.providers.reduce((n,p) => n + (p.enabledModels?.length ?? 1), 0), icon: Cpu },
       { label: 'Credential storage', value: snapshot.secureStorage ? 'Protected' : 'Session only', icon: ShieldCheck },
-    ].map(item => <div key={item.label} className="rounded-2xl border border-white/10 bg-gradient-to-br from-indigo-500/[0.08] to-transparent p-4"><item.icon className="mb-3 h-4 w-4 text-indigo-300" /><p className="text-xl font-semibold text-white">{item.value}</p><p className="mt-1 text-xs text-muted-foreground">{item.label}</p></div>)}</div>
+    ].map(item => <div key={item.label} className="rounded-2xl border border-white/10 bg-white/[0.02] p-4"><item.icon className="mb-3 h-4 w-4 text-indigo-300" /><p className="text-xl font-semibold text-white">{item.value}</p><p className="mt-1 text-xs text-muted-foreground">{item.label}</p></div>)}</div>
     <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-2" aria-label="Providers">
       {providerCatalog.map(p => <button key={p.id} type="button" disabled={saving || disabled} aria-pressed={provider === p.id}
         onClick={() => { setProvider(p.id); setVisited(ids => ids.includes(p.id) ? ids : [...ids, p.id]); }}

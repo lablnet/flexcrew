@@ -37,7 +37,7 @@ export function ProgressSection({ todos }: ProgressSectionProps) {
             <div
               key={todo.id}
               className={cn(
-                'flex items-start gap-2 rounded-lg px-2.5 py-2 border bg-white/[0.03] border-white/[0.08]',
+                'flex items-start gap-2 px-1 py-1',
                 todo.status === 'completed' && 'opacity-70',
                 todo.status === 'cancelled' && 'opacity-50'
               )}

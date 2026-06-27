@@ -74,7 +74,7 @@ export function useDiagramStudio({
   const [renamingPageId, setRenamingPageId] = useState<string | null>(null);
   const [renameValue, setRenameValue] = useState('');
   const [viewportEl, setViewportEl] = useState<HTMLDivElement | null>(null);
-  const codeSplit = useSplitPaneResize({ initialWidth: 380, minWidth: 220, maxWidth: 820 });
+  const codeSplit = useSplitPaneResize({ initialWidth: 380, minWidth: 220, maxWidth: 820, storageKey: 'flexcrew.split.diagramCode.v1' });
 
   const dragStartRef = useRef<{
     clientX: number;

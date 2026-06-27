@@ -18,7 +18,7 @@ export function ContextFileList({ files, emptyMessage, header }: ContextFileList
         files.map((item) => (
           <div
             key={item.path}
-            className="flex items-center gap-2.5 rounded-lg p-2.5 border bg-white/[0.03] border-white/[0.08] text-white"
+            className="flex items-center gap-2.5 rounded-lg p-2.5 bg-white/[0.03] text-white"
             title={item.path}
           >
             <div className="flex h-7 w-7 items-center justify-center rounded bg-pink-500/10 text-pink-400 shrink-0 text-xs font-semibold uppercase">

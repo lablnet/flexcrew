@@ -269,11 +269,12 @@ function ArtboardView({
 
   return (
     <div
-      className="relative shrink-0 rounded-xl ring-1 ring-white/10 shadow-2xl shadow-black/50 overflow-hidden"
+      className={`relative shrink-0 overflow-hidden rounded-xl shadow-xl ${sorted.length === 0 ? 'border border-dashed border-white/20' : 'ring-1 ring-white/10 shadow-black/20'}`}
       style={{
         width: artboard.width * scale,
         height: artboard.height * scale,
-        background: artboard.background,
+        // An empty artboard follows the app theme; once designed, the document's own background applies.
+        background: sorted.length === 0 ? 'rgb(var(--c-card))' : artboard.background,
         userSelect: drag ? 'none' : undefined,
         cursor: drag ? 'grabbing' : undefined,
       }}
@@ -284,9 +285,9 @@ function ArtboardView({
     >
       {sorted.filter((el) => !el.parentId).map((el) => renderElement(el, sorted))}
       {sorted.length === 0 && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center text-muted-foreground/40 gap-2 pointer-events-none">
-          <Sparkles className="h-8 w-8" />
-          <p className="text-sm">Describe your design in chat to get started</p>
+        <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-2 text-subtle">
+          <Sparkles className="h-8 w-8 text-brand-light" />
+          <p className="m-0 text-sm">Describe your design in chat to get started</p>
         </div>
       )}
     </div>
@@ -329,7 +330,7 @@ export function DesignCanvas({ document, processing, fullscreen, onToggleFullscr
 
   return (
     <div className="flex flex-col h-full min-h-0 bg-surface-canvas">
-      <div className="shrink-0 flex items-center justify-between gap-3 px-4 py-2.5 border-b border-white/[0.06] bg-surface-sidebar/80 backdrop-blur-sm">
+      <div className="shrink-0 flex items-center justify-between gap-3 px-4 py-2.5 border-b border-white/[0.06] bg-transparent">
         <div className="flex items-center gap-2 min-w-0">
           <div className="flex items-center gap-1.5 text-brand-light">
             <Layers className="h-4 w-4" />
@@ -401,7 +402,7 @@ export function DesignCanvas({ document, processing, fullscreen, onToggleFullscr
             <button
               type="button"
               onClick={() => setExportOpen((o) => !o)}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand hover:bg-brand-hover text-white text-xs font-medium border-0 cursor-pointer transition"
+              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-brand hover:bg-brand-hover text-brand-on text-xs font-medium border-0 cursor-pointer transition"
             >
               <Download className="h-3.5 w-3.5" />
               Export
@@ -450,7 +451,7 @@ export function DesignCanvas({ document, processing, fullscreen, onToggleFullscr
         <div
           className="flex-1 overflow-auto min-h-0 min-w-0"
           style={{
-            backgroundImage: 'radial-gradient(circle, rgba(255,255,255,0.04) 1px, transparent 1px)',
+            backgroundImage: 'radial-gradient(circle, rgb(var(--c-fg) / 0.07) 1px, transparent 1px)',
             backgroundSize: '20px 20px',
           }}
         >
@@ -464,8 +465,8 @@ export function DesignCanvas({ document, processing, fullscreen, onToggleFullscr
                 onDragElement={handleDragElement}
               />
             ) : (
-              <div className="flex flex-col items-center gap-3 text-muted-foreground/50">
-                <Sparkles className="h-10 w-10 text-brand/40" />
+              <div className="flex flex-col items-center gap-3 text-subtle">
+                <Sparkles className="h-10 w-10 text-brand-light" />
                 <p className="text-sm">Your canvas is ready</p>
               </div>
             )}

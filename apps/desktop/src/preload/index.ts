@@ -27,6 +27,7 @@ const agentApi = {
     ipcRenderer.on('side-chat:update', listener);
     return () => ipcRenderer.removeListener('side-chat:update', listener);
   },
+  setWindowBackground: (color: string) => ipcRenderer.invoke('window:set-background', color),
   getSettings: () => ipcRenderer.invoke('settings:get'),
   onSettingsChanged: (callback: () => void) => {
     const listener = () => callback();
@@ -205,6 +206,8 @@ const agentApi = {
   init: (projectRoot?: string): Promise<DesktopAgentState> =>
     ipcRenderer.invoke('agent:init', projectRoot),
   listSessions: (): Promise<SessionMeta[]> => ipcRenderer.invoke('agent:list-sessions'),
+  renameSession: (name: string, title: string | null): Promise<boolean> =>
+    ipcRenderer.invoke('agent:rename-session', name, title),
   switchSession: (name: string): Promise<DesktopAgentState> =>
     ipcRenderer.invoke('agent:switch-session', name),
   newSession: (

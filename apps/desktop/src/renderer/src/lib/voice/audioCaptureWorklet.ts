@@ -39,20 +39,48 @@ export interface AudioCaptureHandle {
   dispose: () => void;
 }
 
+export interface AudioCaptureOptions {
+  /**
+   * Aborting before setup finishes rejects with an `AbortError` and releases the AudioContext;
+   * aborting afterwards disposes the returned handle.
+   */
+  signal?: AbortSignal;
+}
+
+function abortError(): DOMException {
+  return new DOMException('Audio capture was cancelled.', 'AbortError');
+}
+
 /**
  * Attach a PCM Float32 capture pipeline to an existing microphone MediaStream.
  * Prefers AudioWorkletNode (off-main-thread, zero UI jank) and degrades cleanly to ScriptProcessorNode.
  */
 export async function startAudioCapture(
   stream: MediaStream,
-  onSamples: (samples: Float32Array, sampleRate: number) => void
+  onSamples: (samples: Float32Array, sampleRate: number) => void,
+  options: AudioCaptureOptions = {}
 ): Promise<AudioCaptureHandle> {
+  const { signal } = options;
+  if (signal?.aborted) throw abortError();
+
   const ctx = new AudioContext();
+  const closeContext = () => {
+    if (ctx.state !== 'closed') void ctx.close();
+  };
   if (ctx.state === 'suspended') {
     await ctx.resume().catch(() => {});
   }
+  if (signal?.aborted) {
+    closeContext();
+    throw abortError();
+  }
   const source = ctx.createMediaStreamSource(stream);
-  let disposed = false;
+
+  /** Wire the abort signal to an already-built handle so late aborts still release audio. */
+  const bindAbort = (handle: AudioCaptureHandle): AudioCaptureHandle => {
+    signal?.addEventListener('abort', () => handle.dispose(), { once: true });
+    return handle;
+  };
 
   // Prefer AudioWorklet when available.
   if (ctx.audioWorklet && typeof AudioWorkletNode !== 'undefined') {
@@ -61,10 +89,12 @@ export async function startAudioCapture(
       const blob = new Blob([WORKLET_SOURCE], { type: 'application/javascript' });
       blobUrl = URL.createObjectURL(blob);
       await ctx.audioWorklet.addModule(blobUrl);
-      if (disposed) {
-        URL.revokeObjectURL(blobUrl);
-        void ctx.close();
-        return { sampleRate: ctx.sampleRate, dispose: () => {} };
+      URL.revokeObjectURL(blobUrl);
+      blobUrl = null;
+      if (signal?.aborted) {
+        try { source.disconnect(); } catch { /* ignore */ }
+        closeContext();
+        throw abortError();
       }
 
       const workletNode = new AudioWorkletNode(ctx, WORKLET_PROCESSOR_NAME, {
@@ -74,6 +104,7 @@ export async function startAudioCapture(
       });
       const silentGain = ctx.createGain();
       silentGain.gain.value = 0;
+      let disposed = false;
 
       workletNode.port.onmessage = (event: MessageEvent<Float32Array>) => {
         if (disposed || !event.data) return;
@@ -83,10 +114,8 @@ export async function startAudioCapture(
       source.connect(workletNode);
       workletNode.connect(silentGain);
       silentGain.connect(ctx.destination);
-      URL.revokeObjectURL(blobUrl);
-      blobUrl = null;
 
-      return {
+      return bindAbort({
         sampleRate: ctx.sampleRate,
         dispose: () => {
           if (disposed) return;
@@ -95,11 +124,12 @@ export async function startAudioCapture(
           try { workletNode.disconnect(); } catch { /* ignore */ }
           try { silentGain.disconnect(); } catch { /* ignore */ }
           try { source.disconnect(); } catch { /* ignore */ }
-          if (ctx.state !== 'closed') void ctx.close();
+          closeContext();
         },
-      };
-    } catch {
+      });
+    } catch (e: unknown) {
       if (blobUrl) URL.revokeObjectURL(blobUrl);
+      if (e instanceof DOMException && e.name === 'AbortError') throw e;
       // Fall through to ScriptProcessorNode below.
     }
   }
@@ -109,6 +139,7 @@ export async function startAudioCapture(
   // Silent sink avoids audible loopback while keeping onaudioprocess ticking.
   const silentGain = ctx.createGain();
   silentGain.gain.value = 0;
+  let disposed = false;
 
   processor.onaudioprocess = (ev) => {
     if (disposed) return;
@@ -120,7 +151,7 @@ export async function startAudioCapture(
   processor.connect(silentGain);
   silentGain.connect(ctx.destination);
 
-  return {
+  return bindAbort({
     sampleRate: ctx.sampleRate,
     dispose: () => {
       if (disposed) return;
@@ -129,9 +160,14 @@ export async function startAudioCapture(
       try { processor.disconnect(); } catch { /* ignore */ }
       try { silentGain.disconnect(); } catch { /* ignore */ }
       try { source.disconnect(); } catch { /* ignore */ }
-      if (ctx.state !== 'closed') void ctx.close();
+      closeContext();
     },
-  };
+  });
+}
+
+/** True when an error came from an aborted {@link startAudioCapture} (or similar cancelled step). */
+export function isAbortError(error: unknown): boolean {
+  return error instanceof DOMException && error.name === 'AbortError';
 }
 
 /**

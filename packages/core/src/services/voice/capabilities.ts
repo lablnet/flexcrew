@@ -1,7 +1,9 @@
 import type { AgentMode } from '../../types/agent.js';
-import { isLocalAgent, type ProviderId } from '../settings/types.js';
+import { isLocalAgent, providerIds, type ProviderId } from '../settings/types.js';
 import type {
   CrewCharacterId,
+  ResolvedDictationBackend,
+  ResolvedTtsBackend,
   VoiceCallEnginePreference,
   VoiceCallResolution,
   VoiceDictationBackend,
@@ -39,23 +41,36 @@ const CALL_ENABLED_MODES: ReadonlySet<AgentMode> = new Set([
  * dictation-only in v1 to preserve strict saved-revision snapshots and browser handoffs.
  */
 export function isCallSupportedForMode(mode: AgentMode | string | undefined): boolean {
-  if (!mode) return true;
+  // Unknown or missing modes fail closed: the call button only appears where it was vetted.
+  if (!mode) return false;
   return CALL_ENABLED_MODES.has(mode as AgentMode);
 }
 
-/** Parse a `provider:model` identifier into normalized provider + model name. */
-export function parseVoiceModelId(modelString: string): { provider: ProviderId; name: string } {
+/** Legacy provider prefixes accepted in stored model identifiers. */
+const PROVIDER_ALIASES: Readonly<Record<string, ProviderId>> = { google_genai: 'google' };
+
+function toKnownProvider(raw: string): ProviderId | null {
+  const lower = raw.toLowerCase();
+  const aliased = PROVIDER_ALIASES[lower];
+  if (aliased) return aliased;
+  return (providerIds as readonly string[]).includes(lower) ? (lower as ProviderId) : null;
+}
+
+/**
+ * Parse a `provider:model` identifier into normalized provider + model name.
+ *
+ * `provider` is null when the prefix is missing or not a known provider id. Callers
+ * must treat that as "not realtime-capable" rather than guessing a provider, so Smart
+ * Auto never silently routes an unrecognised model to OpenAI.
+ */
+export function parseVoiceModelId(modelString: string): { provider: ProviderId | null; name: string } {
   const trimmed = modelString.trim();
   const colonIdx = trimmed.indexOf(':');
-  if (colonIdx === -1) {
-    return { provider: 'openai', name: trimmed || 'gpt-4o' };
-  }
-  const rawProvider = trimmed.slice(0, colonIdx).toLowerCase();
-  const name = trimmed.slice(colonIdx + 1).trim();
-  const provider: ProviderId = rawProvider === 'google_genai'
-    ? 'google'
-    : (rawProvider as ProviderId);
-  return { provider, name };
+  if (colonIdx === -1) return { provider: null, name: trimmed };
+  const provider = toKnownProvider(trimmed.slice(0, colonIdx));
+  // Unknown prefix: keep the whole string as the name (it may be e.g. an Ollama `model:tag`).
+  if (!provider) return { provider: null, name: trimmed };
+  return { provider, name: trimmed.slice(colonIdx + 1).trim() };
 }
 
 /**
@@ -81,6 +96,16 @@ export function supportsVisionModel(provider: ProviderId, modelName: string): bo
     return provider === 'codex-cli' || provider === 'claude-cli';
   }
   return false;
+}
+
+/**
+ * Whether a native realtime voice model accepts image frames (camera / screen share).
+ * Gemini Live models accept video frames; on OpenAI only the GA `gpt-realtime` family
+ * accepts image input (the `gpt-4o*-realtime-preview` models are audio/text only).
+ */
+export function realtimeModelSupportsVision(provider: 'openai' | 'google', modelName: string): boolean {
+  if (provider === 'google') return true;
+  return /^gpt-realtime(?:$|[-_.])/i.test(modelName.trim().replace(/^models\//, ''));
 }
 
 /** Whether a model identifier represents a native realtime speech-to-speech model. */
@@ -160,21 +185,23 @@ export function resolveVoiceCallEngine(input: ResolveCallInput): VoiceCallResolu
       badgeLabel,
       reason,
       supportsRealtime: true,
-      supportsVision: true,
+      supportsVision: realtimeModelSupportsVision(targetProvider, voiceModel),
       canOfferRealtimeUpgrade: false,
       realtimeUpgradeProviders: realtimeProviders,
     };
   };
 
+  // Unknown providers stay on Cascade; 'compatible' is the closest generic bucket for labels.
+  const cascadeProvider: ProviderId = provider ?? 'compatible';
   const makeCascade = (reason: string): VoiceCallResolution => ({
     engine: 'cascade',
-    provider,
+    provider: cascadeProvider,
     chatModel: input.activeModel,
     voiceModel: input.activeModel,
     badgeLabel: `Voice · ${shortModelLabel(input.activeModel)}`,
     reason,
     supportsRealtime: false,
-    supportsVision: supportsVisionModel(provider, name),
+    supportsVision: provider ? supportsVisionModel(provider, name) : false,
     canOfferRealtimeUpgrade: realtimeProviders.length > 0,
     realtimeUpgradeProviders: realtimeProviders,
   });
@@ -246,7 +273,7 @@ export function resolveVoiceCallEngine(input: ResolveCallInput): VoiceCallResolu
   }
 
   return makeCascade(
-    `Keeping your selected ${provider} model via Cascade Voice (no silent provider switch).`
+    `Keeping your selected ${provider ?? 'unrecognised'} model via Cascade Voice (no silent provider switch).`
   );
 }
 
@@ -270,18 +297,27 @@ export function crewCharacterForMode(mode: AgentMode | string | undefined): Crew
  * Supports local offline STT so Claude and Ollama work cleanly with zero cloud STT keys.
  */
 export function resolveDictationBackend(input: {
-  activeProvider: ProviderId;
+  /** Provider of the active chat model; null/undefined when unknown. */
+  activeProvider: ProviderId | null | undefined;
   configuredProviders: ReadonlySet<ProviderId>;
   preference: VoiceDictationBackend;
   localSttAvailable?: boolean;
-}): Exclude<VoiceDictationBackend, 'auto'> {
+}): ResolvedDictationBackend {
   const { activeProvider, configuredProviders, preference, localSttAvailable = false } = input;
-  if (preference !== 'auto') {
-    if (preference === 'browser') return 'browser';
-    if (preference === 'local') return localSttAvailable ? 'local' : 'browser';
-    if (configuredProviders.has(preference === 'gemini' ? 'google' : preference)) {
-      return preference;
-    }
+  // Explicit choices are honoured exactly or reported unusable ('none'); never silently
+  // fall through to a different (possibly cloud) provider the user did not pick.
+  switch (preference) {
+    case 'browser':
+      return 'browser';
+    case 'local':
+      return localSttAvailable ? 'local' : 'none';
+    case 'openai':
+    case 'compatible':
+      return configuredProviders.has(preference) ? preference : 'none';
+    case 'gemini':
+      return configuredProviders.has('google') ? 'gemini' : 'none';
+    case 'auto':
+      break;
   }
 
   // Prefer local offline Whisper when downloaded so dictation & Cascade calls run 100% free & private by default!
@@ -301,16 +337,24 @@ export function resolveDictationBackend(input: {
  * Prefers local Kokoro neural TTS when installed for offline/Ollama setups or when no cloud TTS key exists.
  */
 export function resolveTtsBackend(input: {
-  activeProvider: ProviderId;
+  /** Provider of the active chat model; null/undefined when unknown. */
+  activeProvider: ProviderId | null | undefined;
   configuredProviders: ReadonlySet<ProviderId>;
   preference: VoiceTtsBackend;
   localTtsAvailable?: boolean;
-}): Exclude<VoiceTtsBackend, 'auto'> {
+}): ResolvedTtsBackend {
   const { activeProvider, configuredProviders, preference, localTtsAvailable = false } = input;
-  if (preference !== 'auto') {
-    if (preference === 'system') return 'system';
-    if (preference === 'local') return localTtsAvailable ? 'local' : 'system';
-    if (configuredProviders.has(preference)) return preference;
+  // Same contract as dictation: explicit choices resolve exactly or to 'none'.
+  switch (preference) {
+    case 'system':
+      return 'system';
+    case 'local':
+      return localTtsAvailable ? 'local' : 'none';
+    case 'openai':
+    case 'compatible':
+      return configuredProviders.has(preference) ? preference : 'none';
+    case 'auto':
+      break;
   }
 
   // Prefer local Kokoro neural TTS when downloaded so Cascade voice replies run 100% free & offline by default!

@@ -135,6 +135,8 @@ export class VoicePlaybackQueue {
   private nextStartTime = 0;
   private activeSources = new Set<AudioBufferSourceNode>();
   private playing = false;
+  /** Bumped by flush()/dispose(); decodes started under an older version are discarded (barge-in). */
+  private version = 0;
   private readonly onStateChange?: (playing: boolean, level: number) => void;
 
   constructor(onStateChange?: (playing: boolean, level: number) => void) {
@@ -172,7 +174,10 @@ export class VoicePlaybackQueue {
     const bytes = new Uint8Array(binary.length);
     for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
     const ctx = this.ensureContext();
+    const version = this.version;
     const audioBuf = await ctx.decodeAudioData(bytes.buffer.slice(0));
+    // The user may have barged in (flush) or the call ended (dispose) while decoding.
+    if (version !== this.version || ctx !== this.ctx || ctx.state === 'closed') return;
     const level = computeRmsLevel(audioBuf.getChannelData(0));
     this.scheduleBuffer(ctx, audioBuf, level);
   }
@@ -206,6 +211,7 @@ export class VoicePlaybackQueue {
 
   /** Immediately stop all queued and playing audio (used on user barge-in or call end). */
   flush(): void {
+    this.version++;
     for (const src of this.activeSources) {
       try {
         src.onended = null;

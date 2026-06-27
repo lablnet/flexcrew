@@ -1,3 +1,4 @@
+import { mergeLiveMessages } from '../lib/liveMessages.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { requestDesktopStartup, withStartupDeadline } from '../lib/startup.js';
 import type { SessionMeta } from '@flexcrew/core/types/session.js';
@@ -38,30 +39,10 @@ export function useDesktopAgent() {
   const skillRequest = useRef(0);
   const [pickingWorkspace, setPickingWorkspace] = useState(false);
 
-  const displayMessages = useMemo(() => {
-    const persisted = state?.messages ?? [];
-    if (liveMessages.length === 0) return persisted;
-
-    const firstLiveUserIdx = liveMessages.findIndex((m) => m.role === 'user');
-    if (firstLiveUserIdx !== -1) {
-      const liveUser = liveMessages[firstLiveUserIdx]!;
-      const lastPersistedUserIdx = persisted.findLastIndex(
-        (m) => m.role === 'user' && m.content === liveUser.content
-      );
-      if (lastPersistedUserIdx !== -1) {
-        const persistedTail = persisted.slice(lastPersistedUserIdx);
-        const seen = new Set(
-          persistedTail.map((m) => `${m.role}|${m.kind}|${m.meta ?? ''}|${m.content}`)
-        );
-        const unseenLive = liveMessages
-          .slice(firstLiveUserIdx + 1)
-          .filter((m) => !seen.has(`${m.role}|${m.kind}|${m.meta ?? ''}|${m.content}`));
-        return [...persisted, ...unseenLive];
-      }
-    }
-
-    return [...persisted, ...liveMessages];
-  }, [state?.messages, liveMessages]);
+  const displayMessages = useMemo(
+    () => mergeLiveMessages(state?.messages ?? [], liveMessages),
+    [state?.messages, liveMessages],
+  );
 
   const refreshSessions = useCallback(async () => {
     const list = await window.agentApi.listSessions();

@@ -1,4 +1,5 @@
 import { parseCsv } from '../../utils/csv.js';
+import { isCalendarDate } from './validation.js';
 
 /** Cash analysis uses integer minor units; it does not infer accounting revenue or profit. */
 export interface CashRecord {
@@ -14,6 +15,11 @@ export interface CashImport {
   currency: string;
   records: CashRecord[];
   duplicateRows: number[];
+  /**
+   * Next row ID for manually added transactions. Kept after deletions so a row ID is never
+   * reused and earlier citations cannot point at a different record. Absent on older saves.
+   */
+  nextSourceRow?: number;
 }
 
 export interface CashMonth {
@@ -24,6 +30,18 @@ export interface CashMonth {
 }
 
 export const FINANCE_CURRENCIES = ['USD', 'PKR', 'EUR', 'GBP', 'CAD', 'AUD'] as const;
+
+/**
+ * Decimal text for integer minor units (1050 -> "10.50"); the inverse of parseCashAmount.
+ * Uses integer arithmetic so large safe integers keep every cent (no float division).
+ */
+export function formatCashAmount(minorUnits: number): string {
+  const sign = minorUnits < 0 ? '-' : '';
+  const absolute = Math.abs(minorUnits);
+  const cents = absolute % 100;
+  // absolute - cents is an exact multiple of 100, so this division is exact.
+  return `${sign}${(absolute - cents) / 100}.${String(cents).padStart(2, '0')}`;
+}
 
 /** Parse decimal text exactly, rejecting ambiguous separators and fractional minor units. */
 export function parseCashAmount(value: string): number {
@@ -60,8 +78,7 @@ export function validateCashRows(headers: string[], rows: string[][]): CashImpor
     if (cells.length !== headers.length) fail('Wrong number of columns.');
     const get = (key: string) => cells[normalizedHeaders.indexOf(key)];
     const date = get('date');
-    const parsed = new Date(`${date}T00:00:00Z`);
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== date) fail('Use a valid YYYY-MM-DD date.');
+    if (!isCalendarDate(date)) fail('Use a valid YYYY-MM-DD date.');
     const type = get('type').toLowerCase();
     if (type !== 'income' && type !== 'expense') fail('Type must be income or expense.');
     const rowCurrency = get('currency').toUpperCase();

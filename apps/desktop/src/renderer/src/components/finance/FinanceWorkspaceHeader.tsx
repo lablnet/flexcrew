@@ -1,5 +1,6 @@
-import { useEffect,useRef,useState,type RefObject } from 'react';
-import { Check,ChevronDown,Database,PanelLeft,PanelRight,Save,Upload,Wallet } from 'lucide-react';
+import type { RefObject } from 'react';
+import { usePopoverMenu } from '../../hooks/usePopoverMenu.js';
+import { Check,ChevronDown,Database,PanelLeft,PanelRight,Save,Trash2,Upload,Wallet } from 'lucide-react';
 import type { useFinanceWorkspace } from '../../hooks/useFinanceWorkspace.js';
 import { financeButton } from './styles.js';
 import { SideChatLauncher } from '../sideChat/SideChatLauncher.js';
@@ -17,33 +18,15 @@ interface FinanceWorkspaceHeaderProps {
   onToggleContext(): void;
   onImport(): void;
   onShowWorkspace(): void;
+  onDelete(): void;
 }
 
 export function FinanceWorkspaceHeader({
   active, store, locked, importing, importOpen, importButton, workspaceRailOpen, contextOpen,
-  onToggleWorkspaceRail, onToggleContext, onImport, onShowWorkspace,
+  onToggleWorkspaceRail, onToggleContext, onImport, onShowWorkspace, onDelete,
 }: FinanceWorkspaceHeaderProps) {
   const { workspace, dirty } = store;
-  const [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false);
-  const workspaceMenuRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!workspaceMenuOpen) return;
-    const handleClickOutside = (event: MouseEvent) => {
-      if (workspaceMenuRef.current && !workspaceMenuRef.current.contains(event.target as Node)) {
-        setWorkspaceMenuOpen(false);
-      }
-    };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setWorkspaceMenuOpen(false);
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    document.addEventListener('keydown', handleKeyDown);
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-      document.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [workspaceMenuOpen]);
+  const { open: workspaceMenuOpen, setOpen: setWorkspaceMenuOpen, ref: workspaceMenuRef } = usePopoverMenu();
 
   return (
     <header className="flex min-h-16 shrink-0 flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] px-4 py-3 bg-surface-sidebar">
@@ -176,6 +159,21 @@ export function FinanceWorkspaceHeader({
                   >
                     <Database size={13} />
                     <span>View workspace details</span>
+                  </button>
+                )}
+                {workspace?.id && (
+                  <button
+                    type="button"
+                    disabled={locked || dirty}
+                    title={dirty ? 'Save or discard the draft first' : undefined}
+                    onClick={() => {
+                      setWorkspaceMenuOpen(false);
+                      onDelete();
+                    }}
+                    className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs text-red-300 hover:bg-red-500/10 disabled:opacity-50 transition"
+                  >
+                    <Trash2 size={13} />
+                    <span>Delete workspace…</span>
                   </button>
                 )}
               </div>

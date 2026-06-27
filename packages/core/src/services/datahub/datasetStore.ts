@@ -449,6 +449,16 @@ export function getDatasetStore(): DatasetStore {
   return defaultStore;
 }
 
+/**
+ * Close the process-wide store, if open. The next getDatasetStore() call reopens it, so this is
+ * safe while the app keeps running; Windows needs it before deleting the database folder.
+ */
+export function closeDatasetStore(): void {
+  const store = defaultStore;
+  defaultStore = null;
+  store?.close();
+}
+
 /** List persisted datasets newest-first; enrich summaries separately for catalog consumers. */
 export function listDatasets(): Dataset[] {
   const store = getDatasetStore();

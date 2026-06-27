@@ -84,6 +84,7 @@ export interface AgentApi {
   saveFinanceWorkspace(
     input: import('@flexcrew/core/types/finance.js').FinanceWorkspaceInput
   ): Promise<import('@flexcrew/core/types/finance.js').FinanceWorkspace>;
+  deleteFinanceWorkspace(id: string, revision: number): Promise<void>;
   pickFinanceImport(): Promise<
     import('@flexcrew/core/types/finance.js').FinanceImportPreview | null
   >;

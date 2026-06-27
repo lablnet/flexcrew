@@ -1,11 +1,11 @@
-import { useMemo, useRef, useState } from 'react';
 import { ArrowUp, ChartNoAxesCombined, ListChecks, MessageSquarePlus, Sparkles, Square, Wallet } from 'lucide-react';
 import type { ChatMessage, SkillInfo } from '../../../../shared/types.js';
-import type { FinanceProposal } from '@flexcrew/core/types/finance.js';
+import type { FinanceProposalController } from '../../hooks/useFinanceProposals.js';
 import { ChatView } from '../chat/ChatView.js';
 import { useSkillMentionMenu } from '../../hooks/useSkillMentionMenu.js';
 import { SkillMentionMenu } from '../chat/SkillMentionMenu.js';
-import { financeConversationMessages } from '../../lib/financePresentation.js';
+import { useFinanceAsk } from '../../hooks/useFinanceAsk.js';
+import { financeToolOutputRenderer } from './financeToolOutput.js';
 import { financeButton } from './styles.js';
 
 export interface AskFinanceProps {
@@ -14,7 +14,6 @@ export interface AskFinanceProps {
   revision?: number;
   sessionName: string;
   model?: string;
-  currency?: string;
   agentReady: boolean;
   dirty: boolean;
   messages: ChatMessage[];
@@ -24,7 +23,8 @@ export interface AskFinanceProps {
   status: string;
   skills?: SkillInfo[];
   onInterrupt: () => void;
-  onApplyProposal?: (proposal: FinanceProposal) => void;
+  /** Renders agent proposals as approval cards; owned by useFinanceProposals. */
+  financeProposals?: FinanceProposalController;
 }
 
 interface FinanceConversationProps extends AskFinanceProps {
@@ -43,33 +43,13 @@ const suggestions = [
 
 /** Full-height conversation with the same message/tool renderer as the other agent workspaces. */
 export function AskFinance(props: FinanceConversationProps) {
-  const [question, setQuestion] = useState('');
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState('');
-  const composer = useRef<HTMLTextAreaElement>(null);
-  const working = pending || props.processing;
-  const hasSavedWorkspace = !!props.workspaceId && !!props.revision;
-  const canAsk = props.agentReady && hasSavedWorkspace && !props.dirty && !props.busy && !working;
-  const messages = useMemo(() => financeConversationMessages(props.messages), [props.messages]);
-  const empty = !messages.length && !props.streamText && !working;
-
-  const ask = async (text: string) => {
-    const submitted = text.trim();
-    if (!canAsk || !submitted) return;
-    setPending(true);
-    setError('');
-    setQuestion('');
-    try { await window.agentApi.askFinance(props.workspaceId!, props.revision!, submitted); }
-    catch (failure) { setError((failure as Error).message); setQuestion(submitted); }
-    finally { setPending(false); composer.current?.focus(); }
-  };
-
-  const baseKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
-      event.preventDefault();
-      void ask(question);
-    }
-  };
+  const {
+    question, setQuestion, error, setError, composer, working, canAsk, hasSavedWorkspace, messages, empty, ask,
+    sendOnEnter: baseKeyDown,
+  } = useFinanceAsk({
+    workspaceId: props.workspaceId, revision: props.revision, agentReady: props.agentReady, dirty: props.dirty,
+    busy: props.busy, processing: props.processing, messages: props.messages, streamText: props.streamText,
+  });
 
   const {
     showSkillMenu,
@@ -126,8 +106,7 @@ export function AskFinance(props: FinanceConversationProps) {
           status={props.status}
           error={null}
           onSend={(text) => void ask(text)}
-          onApplyFinanceProposal={props.onApplyProposal}
-          financeCurrency={props.currency}
+          renderToolOutput={props.financeProposals ? financeToolOutputRenderer(props.financeProposals, working) : undefined}
         />
       )}
 

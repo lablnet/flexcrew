@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { closeAllProjectDatabases } from '../../../src/services/session/projectDatabase.js';
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
@@ -22,6 +23,8 @@ describe('sessionMigrator', () => {
   afterEach(() => {
     if (prevHome === undefined) delete process.env.FLEXCREW_HOME;
     else process.env.FLEXCREW_HOME = prevHome;
+    // Windows cannot delete an open SQLite file.
+    closeAllProjectDatabases();
     fs.rmSync(tmpDir, { recursive: true, force: true });
   });
 

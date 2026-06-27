@@ -154,7 +154,9 @@ apps/
 
 ## Finance architecture
 
-- Finance is a dedicated `finance` mode with `finance-*` sessions. Its built-in tools are limited to `finance_analyze` and multiple-choice questions; injected MCP/plugin tools and general filesystem/shell tools are excluded.
+- Finance is a dedicated `finance` mode with `finance-*` sessions. Its built-in tools are limited to `finance_analyze`, `finance_propose_edit`, and multiple-choice questions; injected MCP/plugin tools and general filesystem/shell tools are excluded.
+- All draft edits (add/update/delete transaction, budgets, scenarios, rename) go through the pure functions in `services/finance/edits.ts`. UI forms, `finance_propose_edit` (which dry-runs each proposal against the bound snapshot), and proposal approval share them so limits match `FinanceStore.save`. Proposals never write; approval only changes the draft, and the user saves explicitly.
+- Proposal approval is refused for another workspace, an older saved revision, or a changed target row. Card status is derived (`services/finance/proposals.ts`) from the open draft and durable decisions; "applied" is never persisted. Form text parsing lives in `forms.ts`, CSV exports in `exports.ts`. User-facing behaviour is documented in `docs/finance.md`.
 - Core cash calculations, import mapping, budgets, scenarios, and persistence live in `packages/core/src/services/finance/`. Use integer minor units, explicit currency/date/direction mappings, and deterministic calculation services. Cash movement is not accounting profit.
 - Saved workspaces persist as atomic, revision-checked documents under `$FLEXCREW_HOME/finance/workspaces/`. Importing starts a new draft; budgets and scenarios require an explicit workspace save. Failed imports/saves must preserve prior saved data.
 - Finance agent turns bind an immutable saved workspace snapshot through `services/finance/context.ts`; scope it per session and cite source filenames/sheets, row IDs, periods, revisions, and calculations. Agent tools are read-only; editing and saving remain user actions.

@@ -1,11 +1,13 @@
 import { z } from 'zod';
 import { CoreTool } from '../base.js';
 import { financeContext } from '../../services/finance/context.js';
+import { applyFinanceProposal, latestFinanceMonth, normalizeTransaction } from '../../services/finance/edits.js';
+import { MONTH_PATTERN } from '../../services/finance/validation.js';
 import type { FinanceProposal } from '../../types/finance.js';
 
 const transactionSchema = z.object({
-  date: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/, 'Date must be YYYY-MM-DD'),
-  description: z.string().min(1, 'Description is required').max(2000),
+  date: z.string().describe('YYYY-MM-DD'),
+  description: z.string().max(2000).describe('May be empty only when correcting an imported row that had no description'),
   category: z.string().min(1, 'Category is required').max(200),
   type: z.enum(['income', 'expense']),
   amount: z.number().int().positive('Amount must be positive integer minor units (e.g. 10000 = 100.00)'),
@@ -14,66 +16,77 @@ const transactionSchema = z.object({
 const budgetSchema = z.object({
   category: z.string().min(1, 'Category is required').max(200),
   amount: z.number().int().nonnegative('Budget amount must be non-negative integer minor units'),
-  month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, 'Month must be YYYY-MM').optional(),
+  month: z.string().regex(MONTH_PATTERN, 'Month must be YYYY-MM').optional().describe('Defaults to the latest month with transactions'),
 });
 
+const money = z.number().int().nonnegative();
 const scenarioSchema = z.object({
   name: z.string().min(1).max(120),
-  startingCash: z.number().int(),
-  monthlyIncome: z.number().int(),
-  monthlyExpenses: z.number().int(),
-  additionalMonthlyCost: z.number().int(),
-  incomeChangePercent: z.number(),
-  oneTimeCost: z.number().int(),
+  startingCash: money,
+  monthlyIncome: money,
+  monthlyExpenses: money,
+  additionalMonthlyCost: money,
+  incomeChangePercent: z.number().min(-100).max(1000),
+  oneTimeCost: money,
 });
 
 const schema = z.object({
-  type: z.enum(['add_transaction', 'update_budget', 'add_scenario', 'rename_workspace']),
+  type: z.enum(['add_transaction', 'update_transaction', 'delete_transaction', 'update_budget', 'add_scenario', 'rename_workspace']),
   description: z.string().min(1).describe('Human-readable explanation of what this proposal changes and why'),
-  transaction: transactionSchema.optional().describe('Details for adding a transaction'),
+  sourceRow: z.number().int().min(2).optional().describe('Existing row to change for update_transaction / delete_transaction (from finance_analyze transactions)'),
+  transaction: transactionSchema.optional().describe('Full transaction for add_transaction, or the corrected full transaction for update_transaction'),
   budget: budgetSchema.optional().describe('Details for adding or updating a category budget limit'),
-  scenario: scenarioSchema.optional().describe('Assumptions for a new runway/growth scenario'),
+  scenario: scenarioSchema.optional().describe('Assumptions for a new runway/growth scenario, all money in minor units'),
   workspaceName: z.string().min(1).max(120).optional().describe('New name for workspace'),
 });
 
 /**
- * Propose financial edits (transactions, budgets, scenarios, or workspace settings)
- * for interactive user review and approval in the chat.
+ * Propose financial edits for interactive user review in the chat.
+ *
+ * The tool never writes data. It dry-runs the change against the bound saved revision
+ * with the same edit service the UI uses, so only proposals that can actually be
+ * applied and saved are shown to the user.
  */
 export class FinanceProposeEditTool extends CoreTool<typeof schema> {
   name = 'finance_propose_edit';
   description =
-    'Propose a financial edit (add a transaction, update category budget, add a scenario, or rename workspace) for user approval in the chat. Validates against current workspace limits. The user sees an interactive Approve / Deny card in chat to apply the change directly to their workspace draft.';
+    'Propose a Finance workspace edit for user approval: add_transaction, update_transaction (correct an existing sourceRow; send the full corrected transaction), delete_transaction (remove a sourceRow), update_budget (category limit for a month), add_scenario, or rename_workspace. Money is integer minor units (100 = 1.00). The change is validated against the saved workspace and shown as an Approve / Deny card; nothing is applied until the user approves and saves.';
   schema = schema;
 
   async _call(input: z.infer<typeof schema>): Promise<string> {
     const workspace = financeContext();
-    const proposalId = `prop_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-
-    if (input.type === 'add_transaction' && !input.transaction) {
+    const needsRow = input.type === 'update_transaction' || input.type === 'delete_transaction';
+    if (needsRow && input.sourceRow === undefined) throw new Error('Supply sourceRow of the existing transaction (from finance_analyze transactions).');
+    if ((input.type === 'add_transaction' || input.type === 'update_transaction') && !input.transaction) {
       throw new Error('Supply transaction details (date, description, category, type, amount in minor units).');
     }
-    if (input.type === 'update_budget' && !input.budget) {
-      throw new Error('Supply budget details (category, amount in minor units).');
-    }
-    if (input.type === 'add_scenario' && !input.scenario) {
-      throw new Error('Supply scenario assumptions.');
-    }
-    if (input.type === 'rename_workspace' && !input.workspaceName) {
-      throw new Error('Supply new workspace name.');
-    }
+    if (input.type === 'update_budget' && !input.budget) throw new Error('Supply budget details (category, amount in minor units).');
+    if (input.type === 'add_scenario' && !input.scenario) throw new Error('Supply scenario assumptions.');
+    if (input.type === 'rename_workspace' && !input.workspaceName) throw new Error('Supply new workspace name.');
+
+    const previousRecord = needsRow ? workspace.data.records.find((record) => record.sourceRow === input.sourceRow) : undefined;
+    const budgetMonth = input.type === 'update_budget' && input.budget ? input.budget.month ?? latestFinanceMonth(workspace.data.records) ?? undefined : undefined;
 
     const proposal: FinanceProposal = {
-      id: proposalId,
+      id: `prop_${globalThis.crypto.randomUUID()}`,
       type: input.type,
       description: input.description,
       status: 'pending',
       createdAt: new Date().toISOString(),
-      transaction: input.transaction,
-      budget: input.budget,
-      scenario: input.scenario ? { ...input.scenario, id: `scen_${Date.now()}` } : undefined,
-      workspaceName: input.workspaceName,
+      workspaceId: workspace.id,
+      revision: workspace.revision,
+      sourceRow: needsRow ? input.sourceRow : undefined,
+      previous: previousRecord ? { date: previousRecord.date, description: previousRecord.description, category: previousRecord.category, type: previousRecord.type, amount: previousRecord.amount } : undefined,
+      // Only the payload that belongs to this proposal type is kept, normalized (trimmed, validated)
+      // exactly as it will be applied, so the card shows what approval will really do.
+      transaction: input.type === 'add_transaction' || input.type === 'update_transaction' ? normalizeTransaction(input.transaction!) : undefined,
+      budget: input.type === 'update_budget' ? { ...input.budget!, category: input.budget!.category.trim(), month: budgetMonth } : undefined,
+      scenario: input.type === 'add_scenario' ? { ...input.scenario!, name: input.scenario!.name.trim(), id: globalThis.crypto.randomUUID() } : undefined,
+      workspaceName: input.type === 'rename_workspace' ? input.workspaceName!.trim() : undefined,
     };
+
+    // Throws a readable reason (missing row, invalid date, impossible scenario…) for the model to correct.
+    applyFinanceProposal(workspace, proposal);
 
     return JSON.stringify({
       status: 'pending_approval',
@@ -86,8 +99,7 @@ export class FinanceProposeEditTool extends CoreTool<typeof schema> {
         currency: workspace.data.currency,
         revision: workspace.revision,
       },
-      message: `Proposed ${input.type.replace(/_/g, ' ')}: "${input.description}". The user can review, approve, or reject this change in chat.`,
+      message: `Proposed ${input.type.replace(/_/g, ' ')}: "${input.description}". The user can review, approve, or reject this change in chat. It is not applied yet.`,
     });
   }
 }
-

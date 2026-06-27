@@ -183,7 +183,8 @@ describe('DataHub validation and persistence', () => {
       );
       expect(exported).toMatchObject({ status: 'exported', rowCount: 1 });
       expect(exporter.mock.calls[0][3]).toEqual([{ name: 'Alpha' }]);
-      expect(exported.path).toContain('datahub/exports');
+      // Normalize separators so the check also holds for Windows paths.
+      expect(exported.path.replace(/\\/g, '/')).toContain('datahub/exports');
     } finally {
       store.close();
       rmSync(dir, { recursive: true, force: true });

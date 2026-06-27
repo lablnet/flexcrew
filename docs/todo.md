@@ -51,6 +51,8 @@
 - [ ] Finance agent — financial-sector workflows (markets, portfolios, statements, reporting)
 - [ ] Finance tools — prices, fundamentals, FX, risk metrics (TBD per connector/API)
 - [ ] Read-heavy + connector APIs; delegate coding to Code agent
+- [ ] Multi-currency workspaces (today one currency per workspace; no invented FX rates)
+- [ ] Markets / portfolios / statements — prices, fundamentals, FX, risk metrics (needs connectors/APIs)
 
 ### Server
 - [ ] Server agent — install & configure software on remote/VPS hosts only

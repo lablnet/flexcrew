@@ -7,6 +7,10 @@ Start with **[Agent skills: getting started](skills.md)** for the built-in libra
 - [Skill diagnostics](skill-diagnostics.md) — status meanings, dependency probes, and runtime blockers.
 - [Skill source confidentiality](skill-confidentiality.md) — private instructions, display boundaries, and protection limits.
 
+## Features
+
+- **[Finance](finance.md)** — cash analysis workspaces, imports, budgets, scenarios, records editing, and agent proposals.
+
 ## Architecture and setup
 
 1. **[System Architecture](architecture.md)** — Monorepo packages, stack, design principles

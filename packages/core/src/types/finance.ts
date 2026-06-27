@@ -39,7 +39,16 @@ export interface FinanceMapping {
 export interface FinanceImportTable { sheet: string; headers: string[]; rows: string[][] }
 export interface FinanceImportPreview { source: string; tables: FinanceImportTable[] }
 
-export type FinanceProposalType = 'add_transaction' | 'update_budget' | 'add_scenario' | 'rename_workspace';
+export type FinanceProposalType = 'add_transaction' | 'update_transaction' | 'delete_transaction' | 'update_budget' | 'add_scenario' | 'rename_workspace';
+
+/** A transaction without its row identity; amounts are positive integer minor units. */
+export interface FinanceTransactionInput {
+  date: string;
+  description: string;
+  category: string;
+  type: 'income' | 'expense';
+  amount: number;
+}
 
 export interface FinanceProposal {
   id: string;
@@ -47,13 +56,14 @@ export interface FinanceProposal {
   description: string;
   status: 'pending' | 'approved' | 'rejected';
   createdAt: string;
-  transaction?: {
-    date: string;
-    description: string;
-    category: string;
-    type: 'income' | 'expense';
-    amount: number;
-  };
+  /** Saved workspace and revision the proposal was made against; approval is refused elsewhere. */
+  workspaceId?: string;
+  revision?: number;
+  /** Target row for update_transaction / delete_transaction. */
+  sourceRow?: number;
+  /** Row as it was in the analysed revision; approval is refused if the row has changed since. */
+  previous?: FinanceTransactionInput;
+  transaction?: FinanceTransactionInput;
   budget?: {
     month?: string;
     category: string;

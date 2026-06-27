@@ -13,12 +13,17 @@ import { openFlexCrewDatabase, isSqliteAvailable } from '../../db/sqliteDatabase
 import type { SqliteDatabase } from '../../db/sqliteLoader.js';
 import { ensureProjectDataMigrated } from './sessionMigrator.js';
 import { normalizeSessionTitle } from './sessionTitle.js';
+import {
+  collectSearchHits, collectSearchHitsFromContent, DEFAULT_SEARCH_LIMIT, hasNonAscii, likePatternForJsonContent,
+  narrowingTerm, normalizeSearchQuery, SEARCH_ROW_CAP,
+} from './sessionSearch.js';
+import type { SessionSearchHit } from '../../types/session.js';
 
 export { normalizeSessionTitle, MAX_SESSION_TITLE_LENGTH } from './sessionTitle.js';
 
 import { TableRepository } from '../../db/orm.js';
 
-type SessionRow = { id: number; name: string; title?: string | null; mode: string; created_at: string; updated_at: string; message_count: number };
+type SessionRow = { id: number; name: string; title?: string | null; pinned?: number; archived?: number; mode: string; created_at: string; updated_at: string; message_count: number };
 
 type MessageRow = {
   id?: number;
@@ -149,7 +154,7 @@ export class SessionStore {
     this.ensureDir();
     const payload = {
       name,
-      title: this.readLegacyTitle(name),
+      ...this.readLegacyMeta(name),
       updatedAt: new Date().toISOString(),
       messages: serializeMessages(messages),
     };
@@ -157,12 +162,93 @@ export class SessionStore {
     fs.writeFileSync(this.lastSessionPath(), name, { encoding: 'utf-8' });
   }
 
-  private readLegacyTitle(name: string): string | null {
+  /** User-chosen metadata that must survive a re-save of the conversation (JSON fallback only). */
+  private readLegacyMeta(name: string): { title: string | null; pinned: boolean; archived: boolean } {
     try {
       const parsed = JSON.parse(fs.readFileSync(this.sessionPath(name), { encoding: 'utf-8' }));
-      return normalizeSessionTitle(parsed.title);
+      return { title: normalizeSessionTitle(parsed.title), pinned: parsed.pinned === true, archived: parsed.archived === true };
     } catch {
-      return null;
+      return { title: null, pinned: false, archived: false };
+    }
+  }
+
+  /**
+   * Pins or unpins an existing chat. Returns false when the chat does not exist.
+   * Only the flag changes; messages, title and identity are untouched.
+   */
+  setPinned(name: string, pinned: boolean): boolean {
+    return this.setFlag(name, 'pinned', pinned);
+  }
+
+  /** Archives or restores an existing chat (hidden from the main list, never deleted). */
+  setArchived(name: string, archived: boolean): boolean {
+    return this.setFlag(name, 'archived', archived);
+  }
+
+  private setFlag(name: string, flag: 'pinned' | 'archived', value: boolean): boolean {
+    if (!name) return false;
+    if (this.useSqlite && this.db) {
+      // `flag` is one of two literals above, never user input, so interpolating the column is safe.
+      const result = this.db.prepare(`UPDATE sessions SET ${flag} = ? WHERE name = ?`).run(value ? 1 : 0, name);
+      return Number(result.changes) > 0;
+    }
+    const filePath = this.sessionPath(name);
+    if (!fs.existsSync(filePath)) return false;
+    try {
+      const parsed = JSON.parse(fs.readFileSync(filePath, { encoding: 'utf-8' }));
+      fs.writeFileSync(filePath, JSON.stringify({ ...parsed, [flag]: value }, null, 2), { encoding: 'utf-8' });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  /**
+   * Finds chats whose human/assistant messages contain `query` (case-insensitive), newest first,
+   * one hit per chat with a short excerpt. Tool output and system messages are not searched.
+   */
+  search(query: string, limit = DEFAULT_SEARCH_LIMIT): SessionSearchHit[] {
+    const q = normalizeSearchQuery(query);
+    if (!q) return [];
+    if (this.useSqlite && this.db) {
+      const term = narrowingTerm(q);
+      // LIKE only folds ASCII case, so a non-ASCII term skips the SQL filter and is matched in
+      // JavaScript over the most recent rows (bounded by SEARCH_ROW_CAP).
+      const narrow = !hasNonAscii(term);
+      const rows = this.db.prepare(
+        `SELECT s.name AS name, m.content_json AS content_json
+         FROM messages m JOIN sessions s ON s.id = m.session_id
+         WHERE m.type IN ('human', 'ai')${narrow ? " AND m.content_json LIKE ? ESCAPE '\\'" : ''}
+         ORDER BY s.updated_at DESC, m.seq ASC
+         LIMIT ?`
+      ).all(...(narrow ? [likePatternForJsonContent(term), SEARCH_ROW_CAP] : [SEARCH_ROW_CAP])) as Array<{ name: string; content_json: string }>;
+      return collectSearchHits(rows, q, limit);
+    }
+    return this.searchLegacy(q, limit);
+  }
+
+  /** JSON-file fallback: scans decoded messages directly (no re-encoding), newest chat first, bounded. */
+  private searchLegacy(query: string, limit: number): SessionSearchHit[] {
+    this.ensureDir();
+    function* messages(self: SessionStore) {
+      let scanned = 0;
+      for (const meta of self.listLegacy()) {
+        for (const item of self.loadLegacyRaw(meta.name)) {
+          if (item.type !== 'human' && item.type !== 'ai') continue;
+          if (++scanned > SEARCH_ROW_CAP) return;
+          yield { name: meta.name, content: item.content };
+        }
+      }
+    }
+    return collectSearchHitsFromContent(messages(this), query, limit);
+  }
+
+  private loadLegacyRaw(name: string): Array<{ type: string; content: unknown }> {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(this.sessionPath(name), { encoding: 'utf-8' }));
+      return Array.isArray(parsed.messages) ? parsed.messages : [];
+    } catch {
+      return [];
     }
   }
 
@@ -249,6 +335,8 @@ export class SessionStore {
       return rows.map((row) => ({
         name: row.name,
         title: row.title ?? null,
+        pinned: !!row.pinned,
+        archived: !!row.archived,
         updatedAt: row.updated_at,
         messageCount: row.message_count,
       }));
@@ -268,6 +356,8 @@ export class SessionStore {
         out.push({
           name: parsed.name || file.replace('.json', ''),
           title: normalizeSessionTitle(parsed.title),
+          pinned: parsed.pinned === true,
+          archived: parsed.archived === true,
           updatedAt: parsed.updatedAt || '',
           messageCount: Array.isArray(parsed.messages) ? parsed.messages.length : 0,
         });
@@ -281,16 +371,23 @@ export class SessionStore {
 
   delete(name: string): boolean {
     if (this.useSqlite && this.db) {
-      const session = this.sessionsRepo.findOne({ name });
-      if (!session) return false;
-      this.messagesRepo.delete({ session_id: session.id });
-      this.sessionsRepo.delete({ id: session.id });
-      return true;
+      // One transaction: a failure part-way must not leave messages without a session (or the reverse).
+      const removeSession = this.db.transaction((): boolean => {
+        const session = this.sessionsRepo.findOne({ name });
+        if (!session) return false;
+        this.messagesRepo.delete({ session_id: session.id });
+        this.sessionsRepo.delete({ id: session.id });
+        // Don't leave the 'last session' pointer aimed at a chat that no longer exists.
+        if (this.metaRepo.findOne({ key: 'last_session' })?.value === name) this.metaRepo.delete({ key: 'last_session' });
+        return true;
+      });
+      return removeSession();
     }
     const filePath = this.sessionPath(name);
     if (fs.existsSync(filePath)) {
       try {
         fs.unlinkSync(filePath);
+        if (this.getLastSessionName() === name) fs.rmSync(this.lastSessionPath(), { force: true });
         return true;
       } catch {
         return false;

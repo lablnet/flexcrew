@@ -1,0 +1,126 @@
+import { useCallback, useMemo, useState } from 'react';
+import type { SessionMeta } from '@flexcrew/core/types/session.js';
+import { projectIdFromCoworkSession, type CoworkProject } from '@flexcrew/core/types/cowork.js';
+import { filterSessionsForTab } from '@flexcrew/core/utils/sessionNames.js';
+import { partitionSessions } from '../lib/sessionGroups.js';
+import { mergeSearchResults } from '../lib/sessionSearchResults.js';
+import { sessionTitle } from '../lib/sessionTitle.js';
+import { useChatTitles } from './useChatTitles.js';
+import { useSessionContentSearch } from './useSessionContentSearch.js';
+
+/** Icon names for row-menu actions; the component maps them to actual icons (keeps this hook UI-free). */
+export type SessionMenuIcon = 'rename' | 'pin' | 'unpin' | 'archive' | 'restore' | 'delete';
+
+export interface SessionMenuAction {
+  id: 'rename' | 'pin' | 'archive' | 'delete';
+  label: string;
+  icon: SessionMenuIcon;
+  danger?: boolean;
+  disabled?: boolean;
+  /** Tooltip, e.g. why an action is disabled. */
+  title?: string;
+  run: () => void;
+}
+
+interface Options {
+  sessions: SessionMeta[];
+  activeSession: string;
+  activeTab: Parameters<typeof filterSessionsForTab>[0];
+  coworkProjects: CoworkProject[];
+  /** The agent is working: the open chat cannot be deleted right now. */
+  deleteBlocked: boolean;
+  /** Each resolves to an error message, or null on success. */
+  onPin: (name: string, pinned: boolean) => Promise<string | null>;
+  onArchive: (name: string, archived: boolean) => Promise<string | null>;
+  /** Resolves to an error message, or null when the chat was deleted. */
+  onDelete: (name: string) => Promise<string | null>;
+}
+
+/** State and behaviour for the chats panel: search, inline rename, row menu, delete confirmation, archive visibility. */
+export function useSessionSidebar({ sessions, activeSession, activeTab, coworkProjects, deleteBlocked, onPin, onArchive, onDelete }: Options) {
+  const { titleFor, rename } = useChatTitles();
+  const [searching, setSearching] = useState(false);
+  const [query, setQuery] = useState('');
+  const [showArchived, setShowArchived] = useState(false);
+  const [editing, setEditing] = useState<string | null>(null);
+  const [draft, setDraft] = useState('');
+  const [menu, setMenu] = useState<{ name: string; x: number; y: number } | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  /** A failed pin/archive, shown in the panel instead of being lost. */
+  const [actionError, setActionError] = useState<string | null>(null);
+
+  const report = async (action: Promise<string | null>) => {
+    setActionError(null);
+    const failure = await action;
+    if (failure) setActionError(failure);
+  };
+
+  const display = useCallback((name: string) => titleFor(name, sessionTitle(name, coworkProjects)), [titleFor, coworkProjects]);
+  const tabSessions = useMemo(() => filterSessionsForTab(activeTab, sessions), [activeTab, sessions]);
+  const partition = useMemo(() => partitionSessions(tabSessions, activeSession), [tabSessions, activeSession]);
+
+  const content = useSessionContentSearch(query);
+  const results = useMemo(
+    () => mergeSearchResults(tabSessions, s => display(s.name), query, content.hits),
+    [tabSessions, display, query, content.hits],
+  );
+  const isSearching = searching && query.trim().length > 0;
+
+  const toggleSearch = () => { setSearching(value => !value); setQuery(''); };
+
+  const startEdit = useCallback((name: string) => { setEditing(name); setDraft(display(name)); }, [display]);
+  const cancelEdit = () => setEditing(null);
+  const commitEdit = () => {
+    if (editing) void rename(editing, draft === sessionTitle(editing, coworkProjects) ? '' : draft);
+    setEditing(null);
+  };
+
+  const closeMenu = () => setMenu(null);
+  const openMenu = (name: string, x: number, y: number) => setMenu({ name, x, y });
+
+  const menuActions = useMemo((): SessionMenuAction[] => {
+    if (!menu) return [];
+    const session = sessions.find(s => s.name === menu.name);
+    if (!session) return [];
+    const isActive = session.name === activeSession;
+    const blocked = isActive && deleteBlocked;
+    return [
+      { id: 'rename', label: 'Rename', icon: 'rename', run: () => startEdit(session.name) },
+      { id: 'pin', label: session.pinned ? 'Unpin' : 'Pin to top', icon: session.pinned ? 'unpin' : 'pin', run: () => void report(onPin(session.name, !session.pinned)) },
+      { id: 'archive', label: session.archived ? 'Restore from archive' : 'Archive', icon: session.archived ? 'restore' : 'archive', run: () => void report(onArchive(session.name, !session.archived)) },
+      {
+        id: 'delete', label: 'Delete…', icon: 'delete', danger: true, disabled: blocked,
+        title: blocked ? 'Stop the current task before deleting this chat.' : undefined,
+        run: () => { setDeleteError(null); setDeleteTarget(session.name); },
+      },
+    ];
+  }, [menu, sessions, activeSession, deleteBlocked, onPin, onArchive, startEdit]);
+
+  const cancelDelete = () => { if (!deleteBusy) { setDeleteTarget(null); setDeleteError(null); } };
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleteBusy(true); setDeleteError(null);
+    const error = await onDelete(deleteTarget);
+    setDeleteBusy(false);
+    if (error) setDeleteError(error); else setDeleteTarget(null);
+  };
+
+  return {
+    // list
+    partition, results, isSearching, searchLoading: content.loading, searchActive: content.active, display,
+    // search
+    searching, query, setQuery, toggleSearch,
+    // archive visibility
+    showArchived, toggleArchived: () => setShowArchived(value => !value),
+    // inline rename
+    editing, draft, setDraft, startEdit, commitEdit, cancelEdit,
+    // row menu
+    menu, openMenu, closeMenu, menuActions,
+    actionError, dismissActionError: () => setActionError(null),
+    // delete
+    deleteTarget, deleteTitle: deleteTarget ? display(deleteTarget) : '', deleteBusy, deleteError, cancelDelete, confirmDelete,
+    isCoworkProjectChat: deleteTarget ? !!projectIdFromCoworkSession(deleteTarget) : false,
+  };
+}

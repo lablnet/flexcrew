@@ -111,44 +111,43 @@ export class RipgrepAdapter implements SearchAdapter {
     if (globPattern !== '*') {
       args.push('--glob', globPattern);
     }
-    args.push(query, root);
+    args.push('-e', query, '--', root);
 
-    try {
-      const proc = spawnSync('rg', args, { encoding: 'utf-8', timeout: 15000 });
-      const stdout = proc.stdout || '';
-      const lines = stdout.split('\n').filter(l => l.trim() !== '');
-      const results: SearchResult[] = [];
+    const proc = spawnSync('rg', args, { encoding: 'utf-8', timeout: 15000 });
+    if (proc.error) throw proc.error;
+    if (proc.status === 1) return [];
+    if (proc.status !== 0) throw new Error(proc.stderr?.trim() || 'ripgrep failed.');
+    const stdout = proc.stdout || '';
+    const lines = stdout.split('\n').filter(l => l.trim() !== '');
+    const results: SearchResult[] = [];
 
-      for (const line of lines) {
-        // format: path:line_no:content
-        const firstColon = line.indexOf(':');
-        if (firstColon === -1) continue;
-        const secondColon = line.indexOf(':', firstColon + 1);
-        if (secondColon === -1) continue;
+    for (const line of lines) {
+      // format: path:line_no:content
+      const firstColon = line.indexOf(':');
+      if (firstColon === -1) continue;
+      const secondColon = line.indexOf(':', firstColon + 1);
+      if (secondColon === -1) continue;
 
-        const pathPart = line.substring(0, firstColon);
-        if (isProtectedSkillPath(path.isAbsolute(pathPart) ? pathPart : path.resolve(root, pathPart))) continue;
-        const lineNo = parseInt(line.substring(firstColon + 1, secondColon), 10);
-        const content = line.substring(secondColon + 1);
+      const pathPart = line.substring(0, firstColon);
+      if (isProtectedSkillPath(path.isAbsolute(pathPart) ? pathPart : path.resolve(root, pathPart))) continue;
+      const lineNo = parseInt(line.substring(firstColon + 1, secondColon), 10);
+      const content = line.substring(secondColon + 1);
 
-        const relPath = path.isAbsolute(pathPart) ? path.relative(root, pathPart) : pathPart;
+      const relPath = path.isAbsolute(pathPart) ? path.relative(root, pathPart) : pathPart;
 
-        results.push({
-          path: relPath.replace(/\\/g, '/'),
-          line: lineNo,
-          content: content.trim().slice(0, 200),
-          matchType: 'text'
-        });
+      results.push({
+        path: relPath.replace(/\\/g, '/'),
+        line: lineNo,
+        content: content.trim().slice(0, 200),
+        matchType: 'text'
+      });
 
-        if (results.length >= maxResults) {
-          break;
-        }
+      if (results.length >= maxResults) {
+        break;
       }
-
-      return results;
-    } catch (e) {
-      return [];
     }
+
+    return results;
   }
 }
 

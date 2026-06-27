@@ -11,4 +11,5 @@ export interface ParentAgentContext {
   agent: AgentRuntime;
   role: AgentRole;
   agentMode: AgentMode;
+  onFileWrite?: (filename: string, previousContent: string | null) => void;
 }

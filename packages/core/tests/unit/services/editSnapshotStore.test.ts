@@ -41,6 +41,15 @@ describe('EditSnapshotStore', () => {
     expect(byId.a?.fileCount).toBe(1);
   });
 
+  it('captures multiple files under one checkpoint', () => {
+    workspace.writeFile('second.ts', 'second original\n');
+    const id = store.capture('before batch', ['file.ts', 'second.ts'], workspace, 'batch');
+    expect(store.load(id)?.files).toEqual({
+      'file.ts': 'original\n',
+      'second.ts': 'second original\n',
+    });
+  });
+
   it('restores workspace files from snapshot', () => {
     workspace.writeFile('file.ts', 'changed\n');
     const id = store.capture('checkpoint', 'file.ts', workspace, 'restore-me');
@@ -52,16 +61,24 @@ describe('EditSnapshotStore', () => {
     expect(workspace.readFile('file.ts')).toBe('changed\n');
   });
 
-  it('deletes files when snapshot stored empty content', () => {
-    const newPath = 'temp.ts';
-    workspace.writeFile(newPath, 'temp\n');
-    const id = store.capture('delete', newPath, workspace, 'del');
+  it('restores an empty file and removes a file created after the snapshot', () => {
+    workspace.writeFile('empty.css', '');
+    const id = store.capture('before edits', ['empty.css', 'new.css'], workspace, 'mixed');
+    workspace.writeFile('empty.css', 'filled');
+    workspace.writeFile('new.css', 'created');
+    store.applyRestore(store.load(id)!, workspace);
 
-    const snapshot = store.load(id)!;
-    snapshot.files[newPath] = '';
-    store.applyRestore(snapshot, workspace);
+    expect(fs.readFileSync(workspace.resolve('empty.css'), 'utf8')).toBe('');
+    expect(fs.existsSync(workspace.resolve('new.css'))).toBe(false);
+  });
 
-    expect(fs.existsSync(workspace.resolve(newPath))).toBe(false);
+  it('keeps the earliest preimage for each path at the same graph checkpoint', () => {
+    store.captureContents('first', new Map([['file.ts', 'original']]), 'same');
+    store.captureContents('second', new Map([['file.ts', 'later'], ['new.ts', null]]), 'same');
+    expect(store.load('same')).toMatchObject({
+      files: { 'file.ts': 'original' },
+      missingFiles: ['new.ts'],
+    });
   });
 
   it('prunes snapshots beyond the max limit', () => {

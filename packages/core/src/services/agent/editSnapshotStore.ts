@@ -13,6 +13,7 @@ interface EditSnapshot {
   label: string;
   createdAt: string;
   files: Record<string, string>;
+  missingFiles?: string[];
 }
 
 /**
@@ -34,23 +35,51 @@ export class EditSnapshotStore {
 
   capture(
     label: string,
-    filePath: string,
+    target: string | readonly string[],
     workspace: Workspace,
     graphCheckpointId?: string
   ): string {
+    const previous = new Map<string, string | null>();
+    const targets = typeof target === 'string' ? [target] : target;
+    for (const filePath of targets) {
+      if (!filePath) continue;
+      try {
+        if (workspace.isIgnored(filePath)) continue;
+        const stat = fs.lstatSync(workspace.resolve(filePath), { throwIfNoEntry: false });
+        if (!stat) {
+          previous.set(filePath, null);
+          continue;
+        }
+        if (!stat.isFile()) continue;
+        const content = fs.readFileSync(workspace.resolve(filePath), 'utf8');
+        previous.set(filePath, content);
+      } catch {
+        // Unreadable files have no reliable restore state.
+      }
+    }
+
+    return this.captureContents(label, previous, graphCheckpointId);
+  }
+
+  /** Save the observed preimages of files that were actually changed. */
+  captureContents(
+    label: string,
+    previous: ReadonlyMap<string, string | null>,
+    graphCheckpointId?: string,
+  ): string {
     this.ensureDir();
     const id = graphCheckpointId || `${Date.now()}`;
-    const files: Record<string, string> = {};
-
-    if (filePath) {
-      try {
-        const content = workspace.readFile(filePath);
-        if (!content.startsWith('[ERROR]')) {
-          files[filePath] = content;
-        }
-      } catch {
-        files[filePath] = '';
-      }
+    const existing = graphCheckpointId ? this.load(id) : null;
+    const files: Record<string, string> = Object.create(null);
+    const missingFiles = new Set(existing?.missingFiles);
+    for (const [filename, content] of Object.entries(existing?.files ?? {})) {
+      if (existing?.missingFiles === undefined && content === '') missingFiles.add(filename);
+      else files[filename] = content;
+    }
+    for (const [filename, content] of previous) {
+      if (Object.hasOwn(files, filename) || missingFiles.has(filename)) continue;
+      if (content === null) missingFiles.add(filename);
+      else files[filename] = content;
     }
 
     const snapshot: EditSnapshot = {
@@ -59,6 +88,7 @@ export class EditSnapshotStore {
       label,
       createdAt: new Date().toISOString(),
       files,
+      missingFiles: [...missingFiles],
     };
 
     writeJsonFile(path.join(this.dir, `${id}.json`), snapshot);
@@ -77,7 +107,7 @@ export class EditSnapshotStore {
           id: snap.id,
           label: snap.label,
           createdAt: snap.createdAt,
-          fileCount: Object.keys(snap.files || {}).length,
+          fileCount: Object.keys(snap.files || {}).length + (snap.missingFiles?.length ?? 0),
         };
       })
       .filter((m): m is CheckpointMeta => m !== null)
@@ -90,16 +120,21 @@ export class EditSnapshotStore {
   }
 
   applyRestore(snapshot: EditSnapshot, workspace: Workspace): void {
+    const missing = [...(snapshot.missingFiles ?? [])];
     for (const [relPath, content] of Object.entries(snapshot.files)) {
-      if (content === '') {
-        try {
-          const full = workspace.resolve(relPath);
-          if (fs.existsSync(full)) fs.unlinkSync(full);
-        } catch {
-          // ignore
-        }
+      if (snapshot.missingFiles === undefined && content === '') {
+        missing.push(relPath);
       } else {
         workspace.writeFile(relPath, content);
+      }
+    }
+    for (const relPath of missing) {
+      try {
+        if (workspace.isIgnored(relPath)) continue;
+        const full = workspace.resolve(relPath);
+        if (fs.lstatSync(full, { throwIfNoEntry: false })?.isFile()) fs.unlinkSync(full);
+      } catch {
+        // Rewind continues when an individual path cannot be restored.
       }
     }
   }

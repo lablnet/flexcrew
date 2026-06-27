@@ -13,9 +13,13 @@ if (!process.versions.electron) {
     const home = mkdtempSync(join(tmpdir(), 'general-behavior-'));
     const entry = join(home, 'entry.cjs');
     writeFileSync(entry, `const {app}=require('electron');app.setPath('userData',${JSON.stringify(join(home,'electron'))});app.whenReady().then(()=>import(${JSON.stringify(import.meta.url)})).catch(()=>app.exit(1));`);
-    const result = spawnSync(binary, [entry, mode], { cwd: desktop, env: { ...process.env, FLEXCREW_HOME: home }, stdio: 'inherit', timeout: 45000 });
+    const timeout = mode === 'chat' ? 60000 : 45000;
+    const result = spawnSync(binary, [entry, mode], { cwd: desktop, env: { ...process.env, FLEXCREW_HOME: home }, stdio: 'inherit', timeout });
     rmSync(home, { recursive: true, force: true });
-    if (result.status !== 0) { console.error(result.error ?? `General behavior test failed for ${mode}`); process.exit(1); }
+    if (result.status !== 0) {
+      console.error(result.error ?? `General behavior test failed for ${mode} (${result.signal ?? result.status})`);
+      process.exit(1);
+    }
   }
   process.exit(0);
 }
@@ -46,6 +50,8 @@ try {
   if (mode !== 'chat') { console.log(`Start in ${mode}: verified real runtime and selected tab.`); app.exit(0); }
   else {
   let requests = 0;
+  let holdReply = false;
+  let finishReply;
   server = createServer((request, response) => {
     if (request.method === 'GET') { response.setHeader('Content-Type','application/json'); response.end(JSON.stringify({ data: [{ id: 'fixture-chat' }] })); return; }
     let body = ''; request.on('data', chunk => body += chunk);
@@ -56,7 +62,9 @@ try {
       if (!input.stream) { response.setHeader('Content-Type','application/json'); response.end(JSON.stringify({ id: 'fixture', object: 'chat.completion', model: 'fixture-chat', choices: [{ index: 0, message, finish_reason: 'stop' }], usage: { prompt_tokens: 3, completion_tokens: 3, total_tokens: 6 } })); return; }
       response.setHeader('Content-Type','text/event-stream');
       response.write(`data: ${JSON.stringify({ id: 'fixture', object: 'chat.completion.chunk', model: 'fixture-chat', choices: [{ index: 0, delta: message, finish_reason: null }] })}\n\n`);
-      setTimeout(() => response.end(`data: ${JSON.stringify({ id: 'fixture', object: 'chat.completion.chunk', choices: [{ index: 0, delta: {}, finish_reason: 'stop' }] })}\n\ndata: [DONE]\n\n`), 30);
+      const finish = () => response.end(`data: ${JSON.stringify({ id: 'fixture', object: 'chat.completion.chunk', choices: [{ index: 0, delta: {}, finish_reason: 'stop' }] })}\n\ndata: [DONE]\n\n`);
+      if (holdReply) finishReply = finish;
+      else setTimeout(finish, 30);
     });
   });
   await new Promise(resolve => server.listen(0,'127.0.0.1',resolve));
@@ -116,6 +124,63 @@ try {
   const diagnostic = readFileSync(join(project,'runtime-diagnostics.jsonl'),'utf8');
   assert.ok(diagnostic.includes('model:complete')); assert.ok(!diagnostic.includes('second message with diagnostics')); assert.ok(!diagnostic.includes('fixture answer')); assert.ok(!diagnostic.includes('local-fixture-key'));
   assert.equal(requests,2);
+  const waitFor = async (predicate, failure) => {
+    const deadline = Date.now() + 5000;
+    while (Date.now() < deadline) {
+      if (await predicate()) return;
+      await new Promise(resolve => setTimeout(resolve, 35));
+    }
+    assert.fail(failure);
+  };
+  const pasted = ['A long pasted review', 'file:///' + 'nested-folder/'.repeat(100), ...Array.from({ length: 35 }, (_, i) => `Review item ${i + 1}`)].join('\n');
+  const submitWithEnter = async () => {
+    await evaluate(`(() => {
+      const input = document.querySelector('textarea:not([disabled])');
+      if (!input) throw new Error('Chat composer is unavailable');
+      input.focus();
+      const clipboardData = new DataTransfer();
+      clipboardData.setData('text/plain', ${JSON.stringify(pasted)});
+      if (input.dispatchEvent(new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData }))) {
+        Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(input, clipboardData.getData('text/plain'));
+        input.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertFromPaste' }));
+      }
+    })()`);
+    await waitFor(() => evaluate(`document.querySelector('textarea')?.value.startsWith('A long pasted review')`), 'Paste never reached the composer');
+    win.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Enter' });
+    win.webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Enter' });
+  };
+  const previews = () => evaluate(`Array.from(document.querySelectorAll('button[aria-controls]'))
+    .filter(button => document.getElementById(button.getAttribute('aria-controls'))?.textContent.startsWith('A long pasted review'))
+    .length`);
+  const latestPreview = action => evaluate(`(() => {
+    const buttons = Array.from(document.querySelectorAll('button[aria-controls]'))
+      .filter(button => document.getElementById(button.getAttribute('aria-controls'))?.textContent.startsWith('A long pasted review'));
+    const button = buttons.at(-1);
+    const preview = document.getElementById(button.getAttribute('aria-controls'));
+    ${action}
+  })()`);
+  holdReply = true;
+  await submitWithEnter();
+  await waitFor(async () => !!finishReply && await previews() === 1, 'Long message did not appear while generation was held open');
+  let layout = await latestPreview(`return { collapsed: preview.clientHeight < preview.scrollHeight,
+    wraps: preview.firstElementChild.scrollWidth <= preview.firstElementChild.clientWidth,
+    visible: button.checkVisibility() && button.getBoundingClientRect().bottom <= document.querySelector('textarea').getBoundingClientRect().top,
+    expanded: button.getAttribute('aria-expanded') };`);
+  assert.deepEqual(layout, { collapsed: true, wraps: true, visible: true, expanded: 'false' });
+  await latestPreview('button.click();');
+  await waitFor(() => latestPreview("return button.getAttribute('aria-expanded') === 'true' && preview.clientHeight === preview.scrollHeight;"), 'Read more did not show the full paste');
+  await latestPreview('button.click();');
+  await waitFor(() => latestPreview("return button.getAttribute('aria-expanded') === 'false' && preview.clientHeight < preview.scrollHeight;"), 'Read less did not collapse the paste');
+  finishReply();
+  finishReply = undefined;
+  await waitFor(async () => !(await evaluate('window.agentApi.getState()')).processing, 'Turn did not finish');
+  assert.equal(await previews(), 1);
+  await submitWithEnter();
+  await waitFor(async () => !!finishReply && await previews() === 2, 'Repeated paste was hidden while the second turn ran');
+  await evaluate('window.agentApi.interrupt()');
+  await waitFor(async () => !(await evaluate('window.agentApi.getState()')).processing, 'Interrupt did not finish');
+  assert.equal(await previews(), 2);
+  console.log('Long pasted prompts wrap, expand and collapse, and appear on Enter during both new and repeated turns.');
   console.log('General controls verified against real model turns: model-specific context windows, switches retaining history, overrides/fallbacks, streaming, token visibility, disk history/checkpoints and opt-in metadata diagnostics.');
   server.closeAllConnections(); app.exit(0);
   }

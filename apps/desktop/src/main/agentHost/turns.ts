@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { mentionedSkillNames } from '@flexcrew/core/services/skills/SkillMentions.js';
 import { skillInfoForRole } from '@flexcrew/core/services/skills/SkillAccess.js';
 import {
@@ -294,8 +295,9 @@ export function createDesktopTurns({
       else appendLiveMessage(message);
     };
 
+    const userMessageId = editedMessageId ?? randomUUID();
     append({
-      id: msgId(),
+      id: userMessageId,
       role: 'user',
       content: trimmed || '(attachments only)',
       kind: 'text',
@@ -310,6 +312,7 @@ export function createDesktopTurns({
       session.boot.agent.context.state.messages.push(
         new HumanMessage({
           content: trimmed,
+          id: userMessageId,
           additional_kwargs: {
             attachments: savedAttachments.length > 0 ? savedAttachments : undefined,
             timestamp: userTimestamp,
@@ -467,10 +470,10 @@ export function createDesktopTurns({
         agent.invoke(effectiveInput, attachedContext, undefined, {
           callbacks,
           signal,
-          invokeOptions:
-            savedAttachments.length > 0 || editedMessageId
-              ? { attachments: savedAttachments.length > 0 ? savedAttachments : undefined, messageId: editedMessageId }
-              : undefined,
+          invokeOptions: {
+            attachments: savedAttachments.length > 0 ? savedAttachments : undefined,
+            messageId: userMessageId,
+          },
         });
       if (bridgeTools) {
         const workspaceFreeChat =

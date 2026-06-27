@@ -229,6 +229,13 @@ export interface AgentApi {
   setSessionArchived: (name: string, archived: boolean) => Promise<boolean>;
   /** Permanently deletes a chat and its history. Rejects while the agent is working in it. */
   deleteSession: (name: string) => Promise<boolean>;
+  /**
+   * Replaces a sent message with edited text and asks the agent again. The previous version stays as an
+   * alternative (see ChatMessage.branch). Resolves false if a turn is running or a guard stopped it.
+   */
+  editMessage: (messageId: string, text: string) => Promise<boolean>;
+  /** Shows another version of an edited message and the conversation that followed it. */
+  switchMessageVersion: (forkId: string, index: number) => Promise<boolean>;
   /** Finds chats whose message text contains the query (min 2 chars), one hit per chat. */
   searchSessions: (query: string) => Promise<SessionSearchHit[]>;
   switchSession: (name: string) => Promise<DesktopAgentState>;

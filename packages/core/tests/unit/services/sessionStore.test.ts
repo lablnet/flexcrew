@@ -4,6 +4,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { HumanMessage, AIMessage } from '@langchain/core/messages';
 import { SessionStore } from '../../../src/services/session/sessionStore.js';
+import { emptyBranchStore, startEdit } from '../../../src/services/session/conversationBranches.js';
 
 describe('SessionStore', () => {
   let tmpDir: string;
@@ -202,6 +203,77 @@ describe('SessionStore', () => {
       expect(store.getLastSessionName()).toBeNull();
       expect(store.search('world')).toEqual([]);
       expect(store.delete('chat-b')).toBe(false);
+    });
+  });
+
+  describe('branches (edited-message versions)', () => {
+    const conversation = () => [
+      new HumanMessage({ content: 'one', id: 'h1' }), new AIMessage({ content: 'r1', id: 'a1' }),
+      new HumanMessage({ content: 'two', id: 'h2' }), new AIMessage({ content: 'r2', id: 'a2' }),
+    ];
+
+    it('has no branches by default, for unknown chats too', () => {
+      const store = new SessionStore(projectRoot);
+      store.save('chat-a', conversation());
+      expect(store.getBranches('chat-a')).toEqual(emptyBranchStore());
+      expect(store.getBranches('missing')).toEqual(emptyBranchStore());
+    });
+
+    it('saves the transcript and its branch store together and reads both back', () => {
+      const store = new SessionStore(projectRoot);
+      store.save('chat-a', conversation());
+      const edit = startEdit(conversation(), emptyBranchStore(), 'h2', 'h2b');
+      store.saveBranched('chat-a', edit.messages, edit.store);
+
+      expect(store.load('chat-a')!.map(m => m.id)).toEqual(['h1', 'a1']);
+      expect(store.getBranches('chat-a')).toEqual(edit.store);
+    });
+
+    it('keeps the branches when the conversation is saved again (new messages are appended)', () => {
+      const store = new SessionStore(projectRoot);
+      store.save('chat-a', conversation());
+      const edit = startEdit(conversation(), emptyBranchStore(), 'h2', 'h2b');
+      store.saveBranched('chat-a', edit.messages, edit.store);
+      store.save('chat-a', [...edit.messages, new HumanMessage({ content: 'two edited', id: 'h2b' }), new AIMessage({ content: 'r2b', id: 'a2b' })]);
+      expect(store.getBranches('chat-a')).toEqual(edit.store);
+      expect(store.load('chat-a')).toHaveLength(4);
+    });
+
+    it('keeps title, pin and archive flags when branches are saved', () => {
+      const store = new SessionStore(projectRoot);
+      store.save('chat-a', conversation());
+      store.setTitle('chat-a', 'Named'); store.setPinned('chat-a', true); store.setArchived('chat-a', true);
+      const edit = startEdit(conversation(), emptyBranchStore(), 'h2', 'h2b');
+      store.saveBranched('chat-a', edit.messages, edit.store);
+      expect(store.list()[0]).toMatchObject({ title: 'Named', pinned: true, archived: true });
+    });
+
+    it('clears the stored branches when given an empty store', () => {
+      const store = new SessionStore(projectRoot);
+      store.save('chat-a', conversation());
+      const edit = startEdit(conversation(), emptyBranchStore(), 'h2', 'h2b');
+      store.saveBranched('chat-a', edit.messages, edit.store);
+      store.saveBranched('chat-a', conversation(), emptyBranchStore());
+      expect(store.getBranches('chat-a')).toEqual(emptyBranchStore());
+    });
+
+    it('does not leak branches into another chat, and delete removes them', () => {
+      const store = new SessionStore(projectRoot);
+      store.save('chat-a', conversation()); store.save('chat-b', conversation());
+      const edit = startEdit(conversation(), emptyBranchStore(), 'h2', 'h2b');
+      store.saveBranched('chat-a', edit.messages, edit.store);
+      expect(store.getBranches('chat-b')).toEqual(emptyBranchStore());
+      store.delete('chat-a');
+      expect(store.getBranches('chat-a')).toEqual(emptyBranchStore());
+    });
+
+    it('survives a new store instance (persisted, not cached)', () => {
+      const first = new SessionStore(projectRoot);
+      first.save('chat-a', conversation());
+      const edit = startEdit(conversation(), emptyBranchStore(), 'h2', 'h2b');
+      first.saveBranched('chat-a', edit.messages, edit.store);
+      first.close();
+      expect(new SessionStore(projectRoot).getBranches('chat-a')).toEqual(edit.store);
     });
   });
 });

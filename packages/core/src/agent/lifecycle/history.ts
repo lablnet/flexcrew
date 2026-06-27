@@ -1,8 +1,16 @@
+import { randomUUID } from 'node:crypto';
 import { HumanMessage, type BaseMessage } from '@langchain/core/messages';
+import { ensureMessageIds } from '../../services/session/conversationBranches.js';
 import { AgentRuntime } from '../../types/agent_runtime.js';
 import type { MessageAttachment } from '../../types/attachment.js';
 import { sanitizeMessageHistory } from '../../services/session/sanitizeMessageHistory.js';
 import { isImageAttachment, readAttachmentBase64 } from '../../services/attachment/attachmentStore.js';
+
+/** Older chats may hold messages saved before ids were assigned; give them ids so they can be branched. */
+function withMessageIds(messages: BaseMessage[]): BaseMessage[] {
+  ensureMessageIds(messages);
+  return messages;
+}
 
 /**
  * Save history.
@@ -70,12 +78,15 @@ export function buildUserMessageContent(
 export function persistUserTurn(
   agent: AgentRuntime,
   userInput: string,
-  attachments?: MessageAttachment[]
+  attachments?: MessageAttachment[],
+  messageId?: string
 ): void {
   const content = buildUserMessageContent(userInput, attachments);
+  // Every user message gets a stable id so edited versions of it can be tracked (see conversationBranches).
+  const id = messageId || randomUUID();
   const userMessage = attachments?.length
-    ? new HumanMessage({ content: content as any, additional_kwargs: { attachments } })
-    : new HumanMessage(userInput);
+    ? new HumanMessage({ content: content as any, id, additional_kwargs: { attachments } })
+    : new HumanMessage({ content: userInput, id });
 
   agent.context.state.messages.push(userMessage);
   saveHistory(agent);
@@ -96,13 +107,13 @@ export function loadHistory(agent: AgentRuntime): void | Promise<void> {
   if (!messages) return;
 
   if (Array.isArray(messages)) {
-    agent.context.state.messages = sanitizeMessageHistory(messages);
+    agent.context.state.messages = withMessageIds(sanitizeMessageHistory(messages));
     return;
   }
 
   return (messages as Promise<BaseMessage[] | null>).then((resolved) => {
     if (resolved) {
-      agent.context.state.messages = sanitizeMessageHistory(resolved);
+      agent.context.state.messages = withMessageIds(sanitizeMessageHistory(resolved));
     }
   });
 }
@@ -138,7 +149,7 @@ export function loadSession(agent: AgentRuntime, name: string): boolean | Promis
   if (!messages) return false;
 
   if (Array.isArray(messages)) {
-    agent.context.state.messages = sanitizeMessageHistory(messages);
+    agent.context.state.messages = withMessageIds(sanitizeMessageHistory(messages));
     agent.setSessionName(name);
     agent.config.sessionName = name;
     return true;
@@ -146,7 +157,7 @@ export function loadSession(agent: AgentRuntime, name: string): boolean | Promis
 
   return (messages as Promise<BaseMessage[] | null>).then((resolved) => {
     if (!resolved) return false;
-    agent.context.state.messages = sanitizeMessageHistory(resolved);
+    agent.context.state.messages = withMessageIds(sanitizeMessageHistory(resolved));
     agent.setSessionName(name);
     agent.config.sessionName = name;
     return true;

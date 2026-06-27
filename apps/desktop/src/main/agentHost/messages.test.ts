@@ -1,0 +1,54 @@
+import { describe, it, expect } from 'vitest';
+import { AIMessage, HumanMessage } from '@flexcrew/core';
+import type { AgentInstance } from '@flexcrew/core/types/agent_instance.js';
+import { emptyBranchStore, startEdit, switchVersion } from '@flexcrew/core/services/session/conversationBranches.js';
+import { messagesFromAgent } from './messages.js';
+
+type AgentMessages = AgentInstance['context']['state']['messages'];
+
+const human = (id: string, content: string) => new HumanMessage({ id, content });
+const ai = (id: string, content: string) => new AIMessage({ id, content });
+const agentWith = (messages: AgentMessages) =>
+  ({ context: { state: { messages } }, config: { sessionName: 'chat-test' } }) as unknown as AgentInstance;
+
+describe('messagesFromAgent: editing support', () => {
+  it('exposes the id of each user message so it can be edited, but not assistant messages', () => {
+    const shown = messagesFromAgent(agentWith([human('h1', 'hi'), ai('a1', 'hello')]), '/tmp');
+    expect(shown.map(m => [m.role, m.sourceId])).toEqual([['user', 'h1'], ['assistant', undefined]]);
+  });
+
+  it('does not offer editing for slash commands or messages without an id', () => {
+    const shown = messagesFromAgent(agentWith([human('h1', '/compact'), new HumanMessage({ content: 'no id' })]), '/tmp');
+    expect(shown.map(m => m.sourceId)).toEqual([undefined, undefined]);
+  });
+
+  it('adds no version info when the chat was never edited', () => {
+    const shown = messagesFromAgent(agentWith([human('h1', 'hi'), ai('a1', 'hello')]), '/tmp', emptyBranchStore());
+    expect(shown.every(m => m.branch === undefined)).toBe(true);
+  });
+
+  it('reports the position and count of an edited message, and follows a version switch', () => {
+    const original = [human('h1', 'one'), ai('a1', 'r1'), human('h2', 'two'), ai('a2', 'r2')];
+    const edit = startEdit(original, emptyBranchStore(), 'h2', 'h2b');
+    const live = [...edit.messages, human('h2b', 'two edited'), ai('a2b', 'r2b')];
+
+    const onEdited = messagesFromAgent(agentWith(live), '/tmp', edit.store);
+    const edited = onEdited.find(m => m.sourceId === 'h2b')!;
+    expect(edited.branch).toEqual({ forkId: edit.forkId, position: 2, count: 2 });
+    // The first message has no alternatives, so no switcher.
+    expect(onEdited.find(m => m.sourceId === 'h1')!.branch).toBeUndefined();
+
+    const back = switchVersion(live, edit.store, edit.forkId, 0);
+    const onOriginal = messagesFromAgent(agentWith(back.messages), '/tmp', back.store);
+    expect(onOriginal.find(m => m.sourceId === 'h2')!.branch).toEqual({ forkId: edit.forkId, position: 1, count: 2 });
+    expect(onOriginal.some(m => m.content === 'two edited')).toBe(false);
+  });
+});
+
+describe('messagesFromAgent: multimodal commands', () => {
+  it('does not offer editing for a slash command sent as content blocks', () => {
+    const cmd = { id: 'h1', content: [{ type: 'text', text: '/compact' }], additional_kwargs: {}, getType: () => 'human' };
+    const shown = messagesFromAgent({ context: { state: { messages: [cmd] } }, config: {} } as never, '/tmp');
+    expect(shown[0]!.sourceId).toBeUndefined();
+  });
+});

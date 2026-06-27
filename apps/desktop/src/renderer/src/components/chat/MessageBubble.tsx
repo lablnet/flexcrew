@@ -1,7 +1,11 @@
 import { localAgentCatalog } from '@flexcrew/core/services/settings/types.js';
 import type { ChatMessage } from '../../../../shared/types.js';
 import { MessageActions } from './MessageActions.js';
-import { dispatchAppCommand } from '../../lib/appCommands.js';
+import { useContext } from 'react';
+import { MessageBranchingContext } from '../../contexts/MessageBranchingContext.js';
+import { useUserMessageControls } from '../../hooks/useUserMessageControls.js';
+import { VersionSwitcher } from './VersionSwitcher.js';
+import { UserMessageEditor } from './UserMessageEditor.js';
 import { cn } from '@lablnet/ui';
 import { Bot, User, Wrench, Sparkles } from 'lucide-react';
 import { MarkdownContent } from './MarkdownContent.js';
@@ -40,6 +44,9 @@ export function MessageBubble({ message, streaming, compact = false, onRetry }: 
   const isActivity = message.role === 'activity';
   const supervisor = !isUser && !isActivity ? parseSupervisorDelegation(message.content) : null;
   const displayContent = supervisor ? supervisor.body : message.content;
+  // Editing and version switching are offered in the main transcript only (not compact side chats).
+  const branching = useContext(MessageBranchingContext);
+  const controls = useUserMessageControls(message, compact ? null : branching);
 
   const body = (() => {
     if (message.kind === 'diff' || (message.role === 'tool' && isFileChangeResult(message.content))) {
@@ -85,7 +92,7 @@ export function MessageBubble({ message, streaming, compact = false, onRetry }: 
     );
   })();
 
-  return (
+  const bubble = (
     <div
       className={cn(
         'group/message relative flex gap-3',
@@ -127,15 +134,43 @@ export function MessageBubble({ message, streaming, compact = false, onRetry }: 
           {streaming && <span className="ml-2 text-brand-light">typing…</span>}
         </p>
         {body}
-        {!compact && !streaming && (isUser || message.role === 'assistant') && displayContent.trim() && (
+        {!compact && !streaming && (isUser || message.role === 'assistant') && displayContent.trim() && !(isUser && controls.showVersions) && (
           <MessageActions
             text={displayContent}
             align={isUser ? 'right' : 'left'}
-            onEdit={isUser ? () => dispatchAppCommand({ type: 'prefill-composer', text: displayContent }) : undefined}
+            onEdit={isUser && controls.canEdit ? controls.startEdit : undefined}
             onRetry={onRetry}
           />
         )}
       </div>
     </div>
   );
+
+  // Messages being edited, or that have edited versions, get a column: bubble (or editor) above, controls below.
+  if (isUser && !compact && (controls.editing || controls.showVersions)) {
+    return (
+      <div className="group/message flex flex-col items-end gap-1 py-0.5">
+        {controls.editing ? (
+          <UserMessageEditor
+            draft={controls.draft}
+            onDraftChange={controls.setDraft}
+            canSend={controls.canSend}
+            sending={controls.sending}
+            error={controls.error}
+            onSend={() => void controls.submitEdit()}
+            onCancel={controls.cancelEdit}
+          />
+        ) : bubble}
+        {!controls.editing && message.branch && (
+          <div className="flex items-center gap-1 pr-1">
+            <VersionSwitcher branch={message.branch} disabled={controls.versionsDisabled} onSwitch={(index) => void controls.switchTo(index)} />
+            <MessageActions floating={false} text={displayContent} onEdit={controls.canEdit ? controls.startEdit : undefined} />
+          </div>
+        )}
+        {!controls.editing && controls.error && <p role="alert" className="m-0 pr-1 text-xs text-red-400">{controls.error}</p>}
+      </div>
+    );
+  }
+
+  return bubble;
 }

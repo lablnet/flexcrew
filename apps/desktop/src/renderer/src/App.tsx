@@ -10,6 +10,7 @@ import { useAppCommands } from './hooks/useAppCommands.js';
 import { useGlobalShortcuts } from './hooks/useGlobalShortcuts.js';
 import { useTheme } from './hooks/useTheme.js';
 import { useSessionTitles } from './hooks/useSessionTitles.js';
+import { useSessionActions } from './hooks/useSessionActions.js';
 import { SessionTitlesProvider } from './contexts/SessionTitlesContext.js';
 import { usePaletteItems } from './hooks/usePaletteItems.js';
 import { sessionTitle } from './lib/sessionTitle.js';
@@ -51,6 +52,20 @@ export function App() {
   const agent = useDesktopAgent();
   const dataHub = useDataHubSchedules();
   const settings = useSettings();
+  const navigation = useAppNavigation({
+    agentMode: agent.state?.agentMode,
+    switchSession: agent.switchSession,
+    newSession: agent.newSession,
+    sendMessage: agent.sendMessage,
+    setMode: agent.setMode,
+    clearViewingScheduleRun: agent.clearViewingScheduleRun,
+  });
+  const sessionActions = useSessionActions({
+    refreshSessions: agent.refreshSessions,
+    activeSession: agent.state?.sessionName,
+    // The open chat is gone: move to a fresh one rather than leaving the UI on deleted history.
+    onActiveDeleted: () => { void navigation.createSession(); },
+  });
   // Settings is a full-window page, not a popup. The app stays mounted (hidden) beneath it so
   // running tasks, scroll positions and native browser views survive a visit to settings.
   const settingsPage = settings.open ? <div className="absolute inset-0 z-50 bg-surface-sidebar">
@@ -60,19 +75,23 @@ export function App() {
         onSaved={next => { settings.setSnapshot(next); if (!agent.state) void agent.retryInit(); }} onReload={() => void settings.refresh()} />
     ) : (
       <SettingsPage key={settings.initialSection ?? 'default'} initialSection={settings.initialSection} snapshot={settings.snapshot}
+        chatHistory={{
+          sessions: agent.sessions,
+          coworkProjects: agent.state?.coworkProjects ?? [],
+          activeSession: agent.state?.sessionName ?? '',
+          deleteBlocked: agent.processing,
+          pin: sessionActions.pin,
+          archive: sessionActions.archive,
+          archiveMany: sessionActions.archiveMany,
+          removeMany: sessionActions.removeMany,
+          // Open the chat in its own mode and leave Settings.
+          onOpenChat: (name) => { settings.setOpen(false); navigation.selectSession(name); },
+        }}
         error={settings.error} processing={agent.processing} onClose={() => settings.setOpen(false)}
         onSaved={next => { settings.setSnapshot(next); if (!agent.state) void agent.retryInit(); }} onReload={() => void settings.refresh()} />
     )}
   </div> : null;
 
-  const navigation = useAppNavigation({
-    agentMode: agent.state?.agentMode,
-    switchSession: agent.switchSession,
-    newSession: agent.newSession,
-    sendMessage: agent.sendMessage,
-    setMode: agent.setMode,
-    clearViewingScheduleRun: agent.clearViewingScheduleRun,
-  });
   const mode = navigation.mainView in sideChatModes
     ? sideChatModes[navigation.mainView as keyof typeof sideChatModes]
     : undefined;
@@ -150,8 +169,12 @@ export function App() {
   );
 
   const coworkProjects = agent.state?.coworkProjects ?? [];
+  // Palette recents: archived chats are left out, pinned chats come first.
   const paletteSessions = useMemo(
-    () => agent.sessions.map(session => ({ name: session.name, title: titleFor(session.name, sessionTitle(session.name, coworkProjects)) })),
+    () => agent.sessions
+      .filter(session => !session.archived)
+      .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned))
+      .map(session => ({ name: session.name, title: titleFor(session.name, sessionTitle(session.name, coworkProjects)), pinned: !!session.pinned })),
     [agent.sessions, coworkProjects, titleFor],
   );
   const paletteItems = usePaletteItems({
@@ -202,6 +225,10 @@ export function App() {
                 onTabChange={navigation.changeTab}
                 onSelect={navigation.selectSession}
                 onNew={navigation.createSession}
+                deleteBlocked={agent.processing}
+                onPin={sessionActions.pin}
+                onArchive={sessionActions.archive}
+                onDelete={sessionActions.remove}
               />
             )}
           </div>

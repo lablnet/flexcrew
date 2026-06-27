@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import { Moon, Monitor, Paintbrush, Sun, RotateCcw, Download, Upload } from 'lucide-react';
 import { Button } from '@lablnet/ui';
 import { toHex } from '../../lib/theme/color.js';
+import { SegmentedControl } from '../ui/SegmentedControl.js';
 import { useDisplayPrefs } from '../../hooks/useDisplayPrefs.js';
 import { CODE_SIZE_RANGE, type CodeFont, type InterfaceSize } from '../../lib/displayPrefs.js';
 import { useHexDraft, useThemeEditor } from '../../hooks/useThemeEditor.js';
@@ -145,17 +146,12 @@ function rgbVarToHex(variables: Record<string, string>, key: (typeof OVERRIDE_KE
   return toHex({ r: r ?? 0, g: g ?? 0, b: b ?? 0 });
 }
 
-/** Small segmented control for a fixed set of options. */
+/** A labelled settings row with a segmented control. */
 function Choice<T extends string>({ label, hint, value, onChange, options }: { label: string; hint: string; value: T; onChange: (value: T) => void; options: ReadonlyArray<readonly [T, string]> }) {
   return (
     <div className="flex items-center justify-between gap-4 py-3">
       <span className="text-sm font-medium text-white">{label}<span className="block text-xs font-normal text-muted-foreground">{hint}</span></span>
-      <div role="radiogroup" aria-label={label} className="flex rounded-lg bg-white/[0.05] p-0.5">
-        {options.map(([id, text]) => (
-          <button key={id} type="button" role="radio" aria-checked={value === id} onClick={() => onChange(id)}
-            className={`cursor-pointer rounded-md border-0 px-3 py-1.5 text-xs font-medium transition ${value === id ? 'bg-surface-hover text-white shadow-sm' : 'bg-transparent text-subtle hover:text-white'}`}>{text}</button>
-        ))}
-      </div>
+      <SegmentedControl label={label} value={value} onChange={onChange} options={options} />
     </div>
   );
 }

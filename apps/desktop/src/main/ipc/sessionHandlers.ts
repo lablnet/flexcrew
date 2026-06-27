@@ -3,6 +3,10 @@ import {
   initAgent,
   listSessions,
   renameSession,
+  setSessionPinned,
+  setSessionArchived,
+  searchSessions,
+  deleteSession,
   switchSession,
   createSession,
   sendMessage,
@@ -48,16 +52,37 @@ export function registerSessionIpcHandlers(
 
   handle('agent:list-sessions', () => listSessions());
 
-  handle('agent:rename-session', (_e, name: unknown, title: unknown) => {
-    // Validate at the IPC boundary; the store bounds and normalises the title itself.
-    if (typeof name !== 'string' || !name || (title !== null && typeof title !== 'string')) {
-      throw new Error('Invalid rename request.');
-    }
-    return renameSession(name, title as string | null);
+  const requireName = (name: unknown): string => {
+    // Validate at the IPC boundary: renderer input is never trusted.
+    if (typeof name !== 'string' || !name || name.length > 255) throw new Error('Invalid chat name.');
+    return name;
+  };
+
+  handle('agent:set-session-pinned', (_e, name: unknown, pinned: unknown) => {
+    if (typeof pinned !== 'boolean') throw new Error('Invalid pin request.');
+    return setSessionPinned(requireName(name), pinned);
   });
 
-  handle('agent:switch-session', async (_e, name: string) => {
-    return switchSession(name);
+  handle('agent:set-session-archived', (_e, name: unknown, archived: unknown) => {
+    if (typeof archived !== 'boolean') throw new Error('Invalid archive request.');
+    return setSessionArchived(requireName(name), archived);
+  });
+
+  handle('agent:delete-session', (_e, name: unknown) => deleteSession(requireName(name)));
+
+  handle('agent:search-sessions', (_e, query: unknown) => {
+    if (typeof query !== 'string') throw new Error('Invalid search query.');
+    return searchSessions(query);
+  });
+
+  handle('agent:rename-session', (_e, name: unknown, title: unknown) => {
+    // The store bounds and normalises the title itself; here we only check its type.
+    if (title !== null && typeof title !== 'string') throw new Error('Invalid rename request.');
+    return renameSession(requireName(name), title as string | null);
+  });
+
+  handle('agent:switch-session', async (_e, name: unknown) => {
+    return switchSession(requireName(name));
   });
 
   handle('agent:new-session', async (_e, mode?: AgentMode) => {

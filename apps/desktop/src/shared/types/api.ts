@@ -221,6 +221,8 @@ export interface AgentApi {
   ) => () => void;
   init: (projectRoot?: string) => Promise<DesktopAgentState>;
   listSessions: () => Promise<SessionMeta[]>;
+  /** Sets or clears a chat's display title (blank/null clears). Works for new chats too (an empty session is created). Resolves false only on an invalid name or storage failure. */
+  renameSession: (name: string, title: string | null) => Promise<boolean>;
   switchSession: (name: string) => Promise<DesktopAgentState>;
   newSession: (
     mode?: import('@flexcrew/core/types/agent.js').AgentMode

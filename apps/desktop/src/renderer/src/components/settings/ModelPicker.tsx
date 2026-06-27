@@ -56,7 +56,7 @@ export function ModelPicker({ model, disabled }: { model?: string; disabled?: bo
     } catch (error) { setError(error instanceof Error ? error.message : 'Could not switch models.'); return false; }
     finally { setBusy(false); }
   };
-  return <div className="relative flex min-w-0 items-center gap-1.5">
+  return <div className="relative flex min-w-0 items-center rounded-xl bg-white/[0.04] px-0.5">
     <SearchableSelect label="Provider" placeholder={settings?.providers.length ? 'Choose provider' : 'Set up provider'} value={providerId}
       disabled={blocked || !groups.length} loading={busy}
       options={groups.map(item => ({ value: item.id, label: allProviderCatalog.find(p => p.id === item.id)!.name,
@@ -68,6 +68,7 @@ export function ModelPicker({ model, disabled }: { model?: string; disabled?: bo
         const target = next?.models.find(item => item.id === saved)?.id ?? next?.models[0]?.id;
         if (target && await switchModel(id, target)) setModelOpen(true);
       }} />
+    <span aria-hidden="true" className="text-subtle-dim">/</span>
     <SearchableSelect label="Model" placeholder="Choose model" value={modelId} disabled={blocked || !group?.models.length}
       open={modelOpen} onOpenChange={setModelOpen}
       options={group?.models.map(item => ({ value: item.id, label: item.name, description: item.id === item.name ? undefined : item.id })) ?? []}

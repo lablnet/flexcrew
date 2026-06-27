@@ -1,3 +1,4 @@
+import { CHAT_COLUMN_WIDTH } from '../../lib/chatLayout.js';
 import { useMemo,useState } from 'react';
 import { Loader2 } from 'lucide-react';
 import type { FinanceProposal } from '@flexcrew/core/types/finance.js';
@@ -17,6 +18,8 @@ interface ChatTranscriptProps {
   compact?: boolean;
   onApplyFinanceProposal?: (proposal: FinanceProposal) => void;
   financeCurrency?: string;
+  /** Re-sends a previous prompt; enables Retry on the latest assistant reply. */
+  onRetry?: (prompt: string) => void;
 }
 
 function tryParseFinanceProposal(content: string): FinanceProposal | null {
@@ -31,7 +34,7 @@ function tryParseFinanceProposal(content: string): FinanceProposal | null {
 }
 
 export function ChatTranscript({
-  model, messages, streamText, processing, status, error, compact = false, onApplyFinanceProposal, financeCurrency,
+  model, messages, streamText, processing, status, error, compact = false, onApplyFinanceProposal, financeCurrency, onRetry,
 }: ChatTranscriptProps) {
   const [proposalStatuses, setProposalStatuses] = useState<Record<string, 'approved' | 'rejected'>>(() => {
     try {
@@ -47,6 +50,18 @@ export function ChatTranscript({
     [messages, processing],
   );
 
+  // Retry applies to the last assistant reply, re-asking the user prompt that preceded it.
+  const retryTarget = useMemo(() => {
+    if (!onRetry || processing) return null;
+    for (let i = messages.length - 1; i >= 0; i--) {
+      if (messages[i]!.role === 'assistant') {
+        for (let j = i - 1; j >= 0; j--) if (messages[j]!.role === 'user') return { reply: messages[i]!.id, prompt: messages[j]!.content };
+        return null;
+      }
+    }
+    return null;
+  }, [messages, onRetry, processing]);
+
   const recordDecision = (id: string, decision: 'approved' | 'rejected') => {
     setProposalStatuses(previous => {
       const next = { ...previous, [id]: decision };
@@ -57,7 +72,7 @@ export function ChatTranscript({
 
   return (
     <div className="flex-1 flex flex-col">
-      <div className={`mx-auto w-full max-w-3xl flex-1 px-4 ${compact ? 'space-y-2' : ''}`}>
+      <div className={`mx-auto w-full ${CHAT_COLUMN_WIDTH} flex-1 px-4 ${compact ? 'space-y-2' : ''}`}>
         {displayItems.map((item) => {
           if (isToolOutputItem(item)) {
             const proposal = onApplyFinanceProposal ? tryParseFinanceProposal(item.content) : null;
@@ -90,7 +105,7 @@ export function ChatTranscript({
               />
             );
           }
-          return <MessageBubble key={item.id} message={item} compact={compact} />;
+          return <MessageBubble key={item.id} message={item} compact={compact} onRetry={retryTarget && retryTarget.reply === item.id ? () => onRetry?.(retryTarget.prompt) : undefined} />;
         })}
 
         {streamText && (

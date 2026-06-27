@@ -14,6 +14,9 @@ CREATE TABLE IF NOT EXISTS tenant_sessions (
   UNIQUE (tenant_id, workspace_id, name)
 );
 
+-- Optional user-chosen display title (name stays the stable key). Idempotent for existing deployments.
+ALTER TABLE tenant_sessions ADD COLUMN IF NOT EXISTS title VARCHAR(255);
+
 CREATE TABLE IF NOT EXISTS tenant_messages (
   id BIGSERIAL PRIMARY KEY,
   tenant_id VARCHAR(64) NOT NULL DEFAULT 'default',

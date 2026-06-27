@@ -1,3 +1,4 @@
+import { PageHeader } from '../components/shell/PageHeader.js';
 import { formatDate } from '@flexcrew/core/utils/dateTime.js';
 import { ScheduleCardActions } from '../components/schedule/ScheduleCardActions.js';
 import { useDataHubSchedules } from '../hooks/useDataHubSchedules.js';
@@ -115,21 +116,17 @@ export function SchedulePage({
   const editingSchedule = formDialog?.mode === 'edit' ? formDialog.schedule : null;
 
   return (
-    <div className="relative flex flex-1 flex-col min-h-0 bg-surface-sidebar text-white">
-      <header className="shrink-0 border-b border-white/[0.06] px-8 py-6">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h1 className="text-xl font-semibold m-0 tracking-tight">Scheduled</h1>
-            <p className="text-sm text-muted-foreground m-0 mt-1">
-              {total} task{total !== 1 ? 's' : ''} · Agent tasks and DataHub templates
-            </p>
-          </div>
+    <div className="relative flex flex-1 flex-col min-h-0 bg-surface-canvas text-white">
+      <PageHeader
+        title="Scheduled"
+        subtitle={`${total} task${total !== 1 ? 's' : ''} · Agent tasks and DataHub templates`}
+        actions={
           <Button variant="primary" size="sm" onClick={() => setFormDialog({ mode: 'create' })}>
             <Plus className="h-4 w-4 mr-1.5" />
             New schedule
           </Button>
-        </div>
-      </header>
+        }
+      />
 
       <div className="flex-1 overflow-y-auto min-h-0 px-8 py-6">
         {dataHub.error && (

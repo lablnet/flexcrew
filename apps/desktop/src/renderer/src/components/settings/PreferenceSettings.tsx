@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Button } from '@lablnet/ui';
-import { Settings2, ShieldCheck, Save } from 'lucide-react';
+import { Settings2, Save } from 'lucide-react';
 import { preferenceGroups, type DesktopPreferences } from '@flexcrew/core/services/settings/preferences.js';
 import type { SettingsSnapshot } from '@flexcrew/core/services/settings/types.js';
 import { SettingsSwitch } from './ModelList.js';
@@ -17,13 +17,14 @@ export function PreferenceSettings({ section, snapshot, disabled, onSaved, onDir
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
+  const [changed, setChanged] = useState(false);
   const group = preferenceGroups.find(g => g.id === section)!;
-  const update = (key: string, value: unknown) => { setDraft(previous => ({ ...previous, [key]: value })); onDirty(true); setSaved(false); };
+  const update = (key: string, value: unknown) => { setDraft(previous => ({ ...previous, [key]: value })); onDirty(true); setChanged(true); setSaved(false); };
   const save = async () => {
     setBusy(true); setError('');
     try {
       const result = await window.agentApi.savePreferences({ ...draft, proxyPassword: password || undefined, removeProxyPassword: removePassword, revision: snapshot.revision });
-      setDraft(result.preferences); onSaved(result); onDirty(false); setSaved(true); setPassword('');
+      setDraft(result.preferences); onSaved(result); onDirty(false); setChanged(false); setSaved(true); setPassword(''); setRemovePassword(false);
     } catch (e) { setError(e instanceof Error ? e.message : 'Could not save settings.'); }
     finally { setBusy(false); }
   };
@@ -42,7 +43,10 @@ export function PreferenceSettings({ section, snapshot, disabled, onSaved, onDir
       })}
       {section === 'network' && <div className="p-5 space-y-3"><label className="block space-y-2 text-sm text-white">Proxy password {snapshot.hasProxyPassword && <span className="text-emerald-300">· Saved securely</span>}<input type="password" autoComplete="off" className={settingsInputClass} value={password} placeholder="Enter a replacement password" onChange={e => { setPassword(e.target.value); onDirty(true); }} /></label><label className="flex gap-2 text-xs text-muted-foreground"><input type="checkbox" checked={removePassword} onChange={e => { setRemovePassword(e.target.checked); onDirty(true); }} />Remove saved proxy password</label></div>}
     </fieldset>
-    <div className="flex items-center justify-between gap-4"><p className="flex items-center gap-2 text-xs text-muted-foreground"><ShieldCheck className="h-4 w-4 text-indigo-300" />Stored in FlexCrew. No .env file is read.</p><Button variant="primary" disabled={busy || disabled} onClick={() => void save()}><Save className="mr-2 h-4 w-4" />{busy ? 'Saving…' : 'Save preferences'}</Button></div>
+    <div className="flex items-center justify-end gap-4">
+      {(changed || password || removePassword) && <p role="status" className="mr-auto flex items-center gap-2 text-xs text-amber-300"><span className="h-1.5 w-1.5 rounded-full bg-amber-300" />Unsaved changes</p>}
+      <Button variant="primary" disabled={busy || disabled || !(changed || password || removePassword)} onClick={() => void save()}><Save className="mr-2 h-4 w-4" />{busy ? 'Saving…' : 'Save preferences'}</Button>
+    </div>
     {error && <p role="alert" className="text-sm text-rose-300">{error}</p>}{saved && <p role="status" className="text-sm text-emerald-300">Preferences saved. Workspace access changes apply to newly opened chats.</p>}
   </div>;
 }

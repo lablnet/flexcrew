@@ -17,7 +17,7 @@ export function CollapsibleSection({
   title,
   icon,
   defaultOpen = true,
-  bordered = true,
+  bordered = false,
   flex = false,
   headerClassName,
   bodyClassName,
@@ -36,8 +36,8 @@ export function CollapsibleSection({
         type="button"
         onClick={() => setOpen(!open)}
         className={cn(
-          'flex w-full items-center justify-between gap-2 text-left font-medium text-sm text-white bg-transparent border-0 cursor-pointer hover:bg-white/[0.02] transition shrink-0',
-          'p-4',
+          'flex w-full items-center justify-between gap-2 text-left font-medium text-[13px] text-subtle-light hover:text-white bg-transparent border-0 cursor-pointer transition shrink-0',
+          'px-4 py-3',
           headerClassName
         )}
       >

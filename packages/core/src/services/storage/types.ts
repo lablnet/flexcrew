@@ -34,6 +34,8 @@ export interface SessionStorageProvider {
   list(context?: StorageTenantContext): Promise<SessionMeta[]> | SessionMeta[];
   delete(name: string, context?: StorageTenantContext): Promise<boolean> | boolean;
   getLastSession(context?: StorageTenantContext): Promise<string | null> | string | null;
+  /** Sets or clears the display title (identity `name` is unchanged). Optional: not every backend supports it. */
+  setTitle?(name: string, title: string | null, context?: StorageTenantContext): Promise<boolean> | boolean;
 }
 
 /**

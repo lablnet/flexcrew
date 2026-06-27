@@ -22,6 +22,7 @@ import type {
 } from '../../../../types/datahub.js';
 import { deserializeMessages, serializeMessages } from '../../../session/messageSerializer.js';
 import { sessionModeForName } from '../../../../utils/sessionNames.js';
+import { normalizeSessionTitle } from '../../../session/sessionTitle.js';
 import { POSTGRES_SCHEMA_SQL } from './schema.js';
 
 export interface PostgresQueryRunner {
@@ -139,18 +140,37 @@ export class PostgresSessionAdapter implements SessionStorageProvider {
 
     const rows = await this.client.query<{
       name: string;
+      title: string | null;
       updated_at: string;
       message_count: number;
     }>(
-      'SELECT name, updated_at, message_count FROM tenant_sessions WHERE tenant_id = $1 AND workspace_id = $2 ORDER BY updated_at DESC;',
+      'SELECT name, title, updated_at, message_count FROM tenant_sessions WHERE tenant_id = $1 AND workspace_id = $2 ORDER BY updated_at DESC;',
       [tenantId, workspaceId],
     );
 
     return rows.map((r) => ({
       name: r.name,
+      title: r.title ?? null,
       updatedAt: r.updated_at,
       messageCount: r.message_count,
     }));
+  }
+
+  /** Upserts the display title; creates an empty session row for a chat that has no saved messages yet. */
+  async setTitle(name: string, title: string | null, context?: StorageTenantContext): Promise<boolean> {
+    if (!name || !name.trim()) return false;
+    const tenantId = context?.tenantId || 'default';
+    const workspaceId = context?.workspaceId || 'default';
+    const now = new Date().toISOString();
+    const rows = await this.client.query<{ id: number }>(
+      `INSERT INTO tenant_sessions (tenant_id, workspace_id, name, mode, created_at, updated_at, message_count, title)
+       VALUES ($1, $2, $3, $4, $5, $5, 0, $6)
+       ON CONFLICT (tenant_id, workspace_id, name)
+       DO UPDATE SET title = $6
+       RETURNING id;`,
+      [tenantId, workspaceId, name, sessionModeForName(name), now, normalizeSessionTitle(title)],
+    );
+    return rows.length > 0;
   }
 
   async delete(name: string, context?: StorageTenantContext): Promise<boolean> {

@@ -1,3 +1,5 @@
+import { useAppCommands } from '../../hooks/useAppCommands.js';
+import { CHAT_COLUMN_WIDTH } from '../../lib/chatLayout.js';
 import { useSlashCommandMenu } from '../../hooks/useSlashCommandMenu.js';
 import { useSkillMentionMenu } from '../../hooks/useSkillMentionMenu.js';
 import { PermissionModeMenu } from './PermissionModeMenu.js';
@@ -151,6 +153,15 @@ export function InputBar({
     baseKeyDown: onSlashKeyDown,
   });
 
+  // Suggestion chips prefill this composer; ignore when this instance is hidden (another page is showing).
+  useAppCommands(command => {
+    if (command.type !== 'prefill-composer') return;
+    const el = textareaRef.current;
+    if (!el || el.offsetParent === null) return;
+    setText(command.text);
+    el.focus();
+  });
+
   const onInput = () => {
     const el = textareaRef.current;
     if (!el) return;
@@ -159,12 +170,11 @@ export function InputBar({
   };
 
   return (
-    <div className="shrink-0 border-t border-white/[0.06] bg-surface-elevated/80 px-6 py-4 backdrop-blur-sm">
+    <div className="shrink-0 px-6 pb-4 pt-2">
       <div
         className={cn(
-          'relative mx-auto flex max-w-3xl flex-col rounded-2xl border border-white/[0.08] bg-surface-elevated p-3.5',
-          'shadow-xl shadow-black/20 ring-1 ring-white/[0.04]',
-          'transition-shadow focus-within:border-brand/40 focus-within:ring-brand/20'
+          `relative mx-auto flex ${CHAT_COLUMN_WIDTH} flex-col rounded-3xl border border-white/[0.08] bg-surface-input p-4`,
+          'shadow-sm transition-colors focus-within:border-brand/50'
         )}
       >
         {showCommandMenu && (
@@ -217,7 +227,7 @@ export function InputBar({
                   type="button"
                   onClick={pickWorkspaceFolder}
                   disabled={pickingWorkspace}
-                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.04] text-micro font-semibold text-subtle hover:text-white cursor-pointer transition max-w-[160px] disabled:opacity-50"
+                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-transparent hover:bg-white/[0.06] border-0 text-micro font-semibold text-subtle hover:text-white cursor-pointer transition max-w-[160px] disabled:opacity-50"
                   title={coworkWorkspaceFolder ?? 'Select cowork workspace'}
                 >
                   <Folder className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
@@ -250,7 +260,7 @@ export function InputBar({
                   type="button"
                   onClick={pickWorkspaceFolder}
                   disabled={pickingWorkspace}
-                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.04] text-micro font-semibold text-subtle hover:text-white cursor-pointer transition max-w-[160px] disabled:opacity-50"
+                  className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-transparent hover:bg-white/[0.06] border-0 text-micro font-semibold text-subtle hover:text-white cursor-pointer transition max-w-[160px] disabled:opacity-50"
                   title={codeWorkspaceFolder ?? 'Select code workspace'}
                 >
                   <Folder className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
@@ -357,7 +367,7 @@ export function InputBar({
                 className={cn(
                   'flex h-8 w-8 shrink-0 items-center justify-center rounded-xl transition active:scale-95 border-0 cursor-pointer',
                   canSubmit
-                    ? 'bg-brand text-white hover:bg-brand-light'
+                    ? 'bg-brand text-brand-on hover:bg-brand-light'
                     : 'bg-white/[0.06] text-subtle'
                 )}
                 title="Send"
@@ -369,25 +379,6 @@ export function InputBar({
         </div>
       </div>
 
-      {activeTab === 'cowork' ? (
-        <p className="mx-auto mt-2.5 max-w-3xl text-center text-2xs text-subtle/50 m-0">
-          Type <span className="font-mono text-subtle/70">@</span> for skills ·{' '}
-          <span className="font-mono text-subtle/70">+</span> for files & folders · Folder pill
-          shows workspace
-        </p>
-      ) : activeTab === 'code' ? (
-        <p className="mx-auto mt-2.5 max-w-3xl text-center text-2xs text-subtle/50 m-0">
-          Type <span className="font-mono text-subtle/70">/</span> for commands,{' '}
-          <span className="font-mono text-subtle/70">@</span> for skills · Folder pill shows active
-          project
-        </p>
-      ) : (
-        <p className="mx-auto mt-2.5 max-w-3xl text-center text-2xs text-subtle/50 m-0">
-          Type <span className="font-mono text-subtle/70">/</span> for commands,{' '}
-          <span className="font-mono text-subtle/70">@</span> for skills · Paste or ⌘U to attach ·
-          Shift+Enter for new line
-        </p>
-      )}
     </div>
   );
 }

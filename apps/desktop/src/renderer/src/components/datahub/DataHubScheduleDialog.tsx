@@ -69,7 +69,7 @@ export function DataHubScheduleDialog({
     }
   };
   return (
-    <div className="absolute inset-0 z-50 bg-black/70 flex items-center justify-center p-5">
+    <div className="absolute inset-0 z-50 bg-scrim flex items-center justify-center p-5">
       <section
         role="dialog"
         aria-modal="true"

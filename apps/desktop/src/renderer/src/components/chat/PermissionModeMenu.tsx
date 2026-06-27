@@ -15,7 +15,7 @@ export function PermissionModeMenu({ askMode, setAskMode, showAskMenu, setShowAs
       <button 
         type="button"
         onClick={() => setShowAskMenu(!showAskMenu)}
-        className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white/[0.03] hover:bg-white/[0.08] border border-white/[0.04] text-micro font-semibold text-subtle hover:text-white cursor-pointer transition"
+        className="flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-transparent hover:bg-white/[0.06] border-0 text-micro font-semibold text-subtle hover:text-white cursor-pointer transition"
       >
         {askMode === 'act' ? (
           <Flame className="h-3.5 w-3.5 text-amber-400" />

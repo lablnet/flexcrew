@@ -34,7 +34,7 @@ export function FinanceProposalCard({
   };
 
   return (
-    <div className="my-3 rounded-2xl border border-indigo-500/30 bg-gradient-to-b from-indigo-950/20 to-black/30 p-4 shadow-xl backdrop-blur-sm">
+    <div className="my-3 rounded-2xl border border-indigo-500/30 bg-brand/5 p-4 shadow-sm">
       <div className="flex items-center justify-between gap-2 border-b border-white/[0.08] pb-3">
         <div className="flex items-center gap-2">
           <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-brand/20 text-brand-light ring-1 ring-brand/30">
@@ -149,7 +149,7 @@ export function FinanceProposalCard({
             type="button"
             disabled={disabled}
             onClick={handleApprove}
-            className="flex items-center gap-1.5 rounded-lg bg-brand px-3 py-1.5 text-xs font-semibold text-white shadow-md hover:bg-brand-hover transition disabled:opacity-50"
+            className="flex items-center gap-1.5 rounded-lg bg-brand px-3 py-1.5 text-xs font-semibold text-brand-on shadow-md hover:bg-brand-hover transition disabled:opacity-50"
           >
             <Check size={13} />
             Approve & Apply

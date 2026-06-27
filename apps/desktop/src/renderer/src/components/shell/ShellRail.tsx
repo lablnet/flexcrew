@@ -1,0 +1,54 @@
+import { ChevronsLeft, ChevronsRight, Clock, Database, FileText, FolderKanban, GitBranch, MessageSquare, Palette, PanelLeft, Settings, Wallet } from 'lucide-react';
+import { useFileViewer } from '../../contexts/FileViewerContext.js';
+import type { DeliverableFile } from '../../../../shared/types.js';
+import type { MainView } from '../../../../shared/types/workspace.js';
+import { isAgentTab } from '../../lib/navigation.js';
+import { RailButton } from './RailButton.js';
+import { useRailLabels } from '../../hooks/useRailLabels.js';
+import { cn } from '@lablnet/ui';
+
+interface ShellRailProps {
+  mainView: MainView;
+  panelOpen: boolean;
+  deliverables: DeliverableFile[];
+  schedulesCount: number;
+  onTogglePanel: () => void;
+  onShowChats: () => void;
+  onOpenDesign?: () => void;
+  onOpenDiagram?: () => void;
+  onOpenDatahub?: () => void;
+  onOpenFinance?: () => void;
+  onNavigatePage: (view: 'projects' | 'schedule') => void;
+  onOpenArtifacts?: () => void;
+  onOpenSettings?: () => void;
+}
+
+/**
+ * Always-visible icon rail: chats, the specialised workspaces and app-level pages.
+ * Names live in hover tooltips so the rail stays narrow.
+ */
+export function ShellRail(props: ShellRailProps) {
+  const { mainView, deliverables } = props;
+  const { openFile } = useFileViewer();
+  const [wide, setWide] = useRailLabels();
+  const rb = { expanded: wide } as const;
+  return (
+    <aside aria-label="Workspaces" className={cn('flex h-full shrink-0 select-none flex-col gap-1 bg-surface-sidebar pb-3 pt-10', wide ? 'w-48 items-stretch px-2' : 'w-14 items-center')}>
+      <RailButton {...rb} icon={PanelLeft} label={props.panelOpen ? 'Hide chats' : 'Show chats'} onClick={props.onTogglePanel} />
+      <div className={cn('my-1 h-px bg-white/[0.08]', wide ? 'mx-2' : 'w-6')} />
+      <RailButton {...rb} icon={MessageSquare} label="Chats" active={isAgentTab(mainView)} onClick={props.onShowChats} />
+      <RailButton {...rb} icon={Palette} label="Design" active={mainView === 'design'} onClick={props.onOpenDesign} />
+      <RailButton {...rb} icon={GitBranch} label="Diagram" active={mainView === 'diagram'} onClick={props.onOpenDiagram} />
+      <RailButton {...rb} icon={Database} label="DataHub" active={mainView === 'datahub'} onClick={props.onOpenDatahub} />
+      <RailButton {...rb} icon={Wallet} label="Finance" active={mainView === 'finance'} onClick={props.onOpenFinance} />
+      <div className={cn('my-1 h-px bg-white/[0.08]', wide ? 'mx-2' : 'w-6')} />
+      <RailButton {...rb} icon={FolderKanban} label="Projects" active={mainView === 'projects'} onClick={() => props.onNavigatePage('projects')} />
+      <RailButton {...rb} icon={FileText} label="Artifacts" badge={deliverables.length || undefined}
+        onClick={() => { if (deliverables.length > 0) openFile(deliverables[deliverables.length - 1].path); props.onOpenArtifacts?.(); }} />
+      <RailButton {...rb} icon={Clock} label="Scheduled" active={mainView === 'schedule'} badge={props.schedulesCount || undefined} onClick={() => props.onNavigatePage('schedule')} />
+      <div className="min-h-0 flex-1" />
+      <RailButton {...rb} icon={wide ? ChevronsLeft : ChevronsRight} label={wide ? 'Collapse' : 'Expand'} onClick={() => setWide(!wide)} />
+      <RailButton {...rb} icon={Settings} label="Settings" onClick={props.onOpenSettings} />
+    </aside>
+  );
+}

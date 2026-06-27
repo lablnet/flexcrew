@@ -105,7 +105,7 @@ apps/
 - Install dependencies: `pnpm install` (from repo root)
 - Build all packages: `pnpm build` (builds JS/TS bundles only; does **not** auto-compile native helpers)
 - Build Desktop Computer Use helper for current OS (required before `electron-builder` release packaging or after editing `native/desktop-control/`): `pnpm --filter @flexcrew/desktop build:native-helper` (dispatches to `:mac` / `:win` / `:linux` into `native/desktop-control/bin/`, which `electron-builder` copies via `extraResources`)
-- Run tests: `pnpm test`
+- Run tests: `pnpm test`. Note: `better-sqlite3` is rebuilt for Electron, so under plain Node the session store silently falls back to JSON files; verify SQLite behavior by running built code with `ELECTRON_RUN_AS_NODE=1 apps/desktop/node_modules/.bin/electron <script>`.
 - CLI TUI: `pnpm start` or `pnpm --filter flexcrew start`
 - Desktop dev: `pnpm dev:desktop`
 
@@ -117,6 +117,16 @@ apps/
 - Hypervisor children get an allowlisted environment (`hypervisorEnvironment`) and a resolved binary path; never pass `process.env` through.
 - Share rules are mirrored in TypeScript (`NativeSharePolicy.ts`), the Python agent and the Swift runner. Change them together and update `native/hypermachine/tests/share-vectors.json`, which drives both test suites.
 - Release artifacts carry build-provenance attestations; verify with `gh attestation verify`.
+
+## Desktop theming
+
+- Themes live in `apps/desktop/src/renderer/src/lib/theme/`: `themes.ts` derives every CSS variable from a four-field seed (mode, background, accent, text); `themeController.ts` applies it to `<html>`, persists to localStorage and follows the OS; `hooks/useTheme.ts` is the React binding.
+- Tailwind colors (`white`, `indigo`, `zinc`/`slate`/`gray`, `surface.*`, `brand.*`, `subtle.*`, status hues) resolve to `rgb(var(--c-*) / <alpha-value>)` in `tailwind.config.js`, so existing classes follow the theme. Use `text-brand-on` on solid accent buttons and `text-solid` on solid red buttons; never hardcode hex or `rgba(255,255,255,…)` in components or CSS.
+- Shell: `ShellRail` (icon rail, hover tooltips, optional names) + `SessionSidebar` (mode dropdown, date-grouped chats). Pages use `components/shell/PageHeader.tsx`; mark any other draggable header with `.app-drag` (macOS hidden title bar; controls opt out automatically via `index.css`).
+- Cross-component actions (open settings at a section, toggle chats, search, prefill composer) go through `lib/appCommands.ts` + `useAppCommands`; keyboard shortcuts live in `useGlobalShortcuts`.
+- UI building blocks live in `components/ui/` (`AppDialog` for every dialog footer order, `Skeleton`/`SkeletonList`, `InlineError`, `EmptyState`). ⌘K opens `CommandPalette`; add entries in `hooks/usePaletteItems.ts`. Chat titles live in `sessions.title` (project SQLite; `name` stays the stable key) and reach the UI via `SessionTitlesContext`/`useSessionTitles`; display size/code font live in `lib/displayPrefs.ts`. Persist small UI state with `createPersistedFlag`/`persistedNumber`, never ad-hoc localStorage calls.
+- Theme contrast is enforced by `lib/theme/contrast.test.ts`; add new text tokens to it.
+- Custom themes are built in Settings → Appearance (`AppearanceSettings.tsx`, `useThemeEditor.ts`).
 
 ## Skills architecture
 

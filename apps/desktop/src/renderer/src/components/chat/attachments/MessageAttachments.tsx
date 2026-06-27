@@ -96,7 +96,7 @@ export function MessageAttachments({ attachments }: MessageAttachmentsProps) {
           onClick={() => setLightboxImage(null)}
         >
           <div
-            className="relative max-h-[90vh] max-w-[90vw] overflow-hidden rounded-xl border border-white/10 bg-[#0f0f12] shadow-2xl flex flex-col"
+            className="relative max-h-[90vh] max-w-[90vw] overflow-hidden rounded-xl border border-white/10 bg-surface-sidebar shadow-2xl flex flex-col"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between border-b border-white/[0.08] px-4 py-2.5 bg-white/[0.02]">
@@ -112,7 +112,7 @@ export function MessageAttachments({ attachments }: MessageAttachmentsProps) {
                 <X className="h-4 w-4" />
               </button>
             </div>
-            <div className="flex items-center justify-center overflow-auto p-2 bg-[#09090b]">
+            <div className="flex items-center justify-center overflow-auto p-2 bg-surface-code">
               <img
                 src={lightboxImage.url}
                 alt={lightboxImage.name}

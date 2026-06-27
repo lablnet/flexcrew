@@ -35,7 +35,7 @@ export function DataHubAlertsDialog({ alerts, sessionName, error: loadError, onC
     }
   };
   return (
-    <div className="absolute inset-0 z-50 bg-black/70 flex items-center justify-center p-5">
+    <div className="absolute inset-0 z-50 bg-scrim flex items-center justify-center p-5">
       <section
         role="dialog"
         aria-modal="true"
@@ -114,7 +114,7 @@ export function DataHubAlertsDialog({ alerts, sessionName, error: loadError, onC
                     <h4>
                       {kind} ({details.changes.counts[kind]})
                     </h4>
-                    <pre className="text-xs whitespace-pre-wrap break-all bg-black/20 rounded p-2 max-h-64 overflow-auto">
+                    <pre className="text-xs whitespace-pre-wrap break-all bg-surface-code rounded p-2 max-h-64 overflow-auto">
                       {JSON.stringify(details.changes[kind], null, 2)}
                     </pre>
                   </div>

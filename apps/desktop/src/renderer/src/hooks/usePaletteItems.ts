@@ -1,0 +1,45 @@
+import { useMemo } from 'react';
+import type { PaletteItem } from '../lib/commandPalette.js';
+import { dispatchAppCommand } from '../lib/appCommands.js';
+import { settingsSections } from '../components/settings/SettingsPage.js';
+import type { AgentTab } from '../lib/navigation.js';
+import type { ThemePreference } from '../lib/theme/themes.js';
+
+interface PaletteSession { name: string; title: string }
+
+interface PaletteDeps {
+  sessions: PaletteSession[];
+  onSelectSession: (name: string) => void;
+  onNewChat: () => void;
+  onChangeTab: (tab: AgentTab) => void;
+  onOpenDesign: () => void;
+  onOpenDiagram: () => void;
+  onOpenDatahub: () => void;
+  onOpenFinance: () => void;
+  onNavigatePage: (view: 'projects' | 'schedule') => void;
+  onSetTheme: (preference: ThemePreference) => void;
+}
+
+/** Builds the palette's items from app navigation. Order here is the order shown for an empty query. */
+export function usePaletteItems(d: PaletteDeps): PaletteItem[] {
+  return useMemo(() => {
+    const item = (group: string, id: string, title: string, run: () => void, extra: Partial<PaletteItem> = {}): PaletteItem => ({ id: `${group}:${id}`, title, group, run, ...extra });
+    return [
+      item('Actions', 'new', 'New chat', d.onNewChat, { keywords: ['create', 'start'] }),
+      item('Actions', 'settings', 'Open settings', () => dispatchAppCommand({ type: 'open-settings' }), { hint: '⌘,', keywords: ['preferences'] }),
+      item('Actions', 'chats', 'Toggle chats panel', () => dispatchAppCommand({ type: 'toggle-chats' }), { hint: '⌘B', keywords: ['sidebar'] }),
+      item('Modes', 'chat', 'Switch to Chat', () => d.onChangeTab('chat')),
+      item('Modes', 'cowork', 'Switch to Cowork', () => d.onChangeTab('cowork')),
+      item('Modes', 'code', 'Switch to Code', () => d.onChangeTab('code')),
+      item('Go to', 'design', 'Design', d.onOpenDesign),
+      item('Go to', 'diagram', 'Diagram', d.onOpenDiagram),
+      item('Go to', 'datahub', 'DataHub', d.onOpenDatahub),
+      item('Go to', 'finance', 'Finance', d.onOpenFinance),
+      item('Go to', 'projects', 'Projects', () => d.onNavigatePage('projects')),
+      item('Go to', 'schedule', 'Scheduled', () => d.onNavigatePage('schedule'), { keywords: ['cron', 'tasks'] }),
+      ...(['system', 'dark', 'light'] as const).map(p => item('Appearance', p, `Theme: ${p[0]!.toUpperCase()}${p.slice(1)}`, () => d.onSetTheme(p), { keywords: ['color', 'mode'] })),
+      ...settingsSections.map(s => item('Settings', s.id, s.name, () => dispatchAppCommand({ type: 'open-settings', section: s.id }), { keywords: ['settings'] })),
+      ...d.sessions.slice(0, 30).map(s => item('Recent chats', s.name, s.title, () => d.onSelectSession(s.name))),
+    ];
+  }, [d.sessions, d.onSelectSession, d.onNewChat, d.onChangeTab, d.onOpenDesign, d.onOpenDiagram, d.onOpenDatahub, d.onOpenFinance, d.onNavigatePage, d.onSetTheme]);
+}

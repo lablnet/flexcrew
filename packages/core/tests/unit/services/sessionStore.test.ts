@@ -53,4 +53,64 @@ describe('SessionStore', () => {
     expect(list).toHaveLength(2);
     expect(list.find(s => s.name === 'two')?.messageCount).toBe(2);
   });
+
+  describe('titles', () => {
+    it('lists no title by default', () => {
+      const store = new SessionStore(projectRoot);
+      store.save('chat-a', [new HumanMessage({ content: 'x' })]);
+      expect(store.list()[0]!.title).toBeNull();
+    });
+
+    it('sets a title without changing the session identity or history', () => {
+      const store = new SessionStore(projectRoot);
+      store.save('chat-a', [new HumanMessage({ content: 'hello' }), new AIMessage({ content: 'hi' })]);
+
+      expect(store.setTitle('chat-a', '  Launch   plan  ')).toBe(true);
+
+      const [meta] = store.list();
+      expect(meta!.name).toBe('chat-a');
+      expect(meta!.title).toBe('Launch plan');
+      expect(store.load('chat-a')).toHaveLength(2);
+    });
+
+    it('keeps the title when the conversation is saved again', () => {
+      const store = new SessionStore(projectRoot);
+      store.save('chat-a', [new HumanMessage({ content: 'one' })]);
+      store.setTitle('chat-a', 'Keep me');
+      store.save('chat-a', [new HumanMessage({ content: 'one' }), new AIMessage({ content: 'two' })]);
+      expect(store.list()[0]!.title).toBe('Keep me');
+      expect(store.list()[0]!.messageCount).toBe(2);
+    });
+
+    it('clears the title when blank and bounds its length', () => {
+      const store = new SessionStore(projectRoot);
+      store.save('chat-a', [new HumanMessage({ content: 'x' })]);
+      store.setTitle('chat-a', 'x'.repeat(500));
+      expect(store.list()[0]!.title).toHaveLength(80);
+      store.setTitle('chat-a', '   ');
+      expect(store.list()[0]!.title).toBeNull();
+    });
+
+    it('can title a brand-new chat that has no saved messages yet', () => {
+      const store = new SessionStore(projectRoot);
+      expect(store.setTitle('chat-new', 'Named before first message')).toBe(true);
+      expect(store.list().map(m => [m.name, m.title, m.messageCount])).toEqual([['chat-new', 'Named before first message', 0]]);
+
+      // The first real save keeps the title and fills in the history.
+      store.save('chat-new', [new HumanMessage({ content: 'hi' })]);
+      expect(store.list()[0]).toMatchObject({ name: 'chat-new', title: 'Named before first message', messageCount: 1 });
+    });
+
+    it('rejects an empty session name', () => {
+      expect(new SessionStore(projectRoot).setTitle('  ', 'x')).toBe(false);
+    });
+
+    it('persists across store instances', () => {
+      const first = new SessionStore(projectRoot);
+      first.save('chat-a', [new HumanMessage({ content: 'x' })]);
+      first.setTitle('chat-a', 'Durable');
+      first.close();
+      expect(new SessionStore(projectRoot).list()[0]!.title).toBe('Durable');
+    });
+  });
 });

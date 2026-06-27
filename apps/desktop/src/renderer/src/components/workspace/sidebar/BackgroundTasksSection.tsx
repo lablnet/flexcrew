@@ -61,7 +61,7 @@ export function BackgroundTasksSection() {
             <div
               key={task.id}
               className={cn(
-                'flex items-center gap-2 rounded-lg px-2.5 py-2 border bg-white/[0.03] border-white/[0.08]',
+                'flex items-center gap-2 rounded-lg px-2.5 py-2 bg-white/[0.03]',
                 !isRunning && 'opacity-70',
               )}
             >

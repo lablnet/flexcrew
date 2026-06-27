@@ -55,7 +55,7 @@ export function CoworkFolderList({
             onAddFolders();
           }}
           className={cn(
-            'w-full rounded-lg border border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.06] font-medium text-brand-lighter cursor-pointer transition border-solid',
+            'w-full rounded-lg border-0 bg-transparent hover:bg-white/[0.06] font-medium text-brand-lighter cursor-pointer transition border-solid',
             compact ? 'py-2 text-xs' : 'py-2 text-micro'
           )}
         >
@@ -74,7 +74,7 @@ export function CoworkFolderList({
           <div
             key={dir}
             className={cn(
-              'rounded-lg border bg-white/[0.03] border-white/[0.08]',
+              'rounded-lg bg-white/[0.03]',
               compact ? 'px-2 py-1.5' : 'p-2.5'
             )}
             title={dir}
@@ -139,7 +139,7 @@ export function CoworkFolderList({
           onAddFolders();
         }}
         className={cn(
-          'w-full rounded-lg border border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.06] font-medium text-brand-lighter cursor-pointer transition border-solid',
+          'w-full rounded-lg border-0 bg-transparent hover:bg-white/[0.06] font-medium text-brand-lighter cursor-pointer transition border-solid',
           compact ? 'py-2 text-xs mt-1' : 'py-2 text-micro mt-1'
         )}
       >

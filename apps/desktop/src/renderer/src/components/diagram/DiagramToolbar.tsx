@@ -352,7 +352,7 @@ export function DiagramToolbar({
             type="button"
             disabled={!hasSource || !!exportingFormat}
             onClick={onToggleExport}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-medium border-0 cursor-pointer transition disabled:opacity-40"
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-indigo-500 hover:bg-indigo-400 text-brand-on text-xs font-medium border-0 cursor-pointer transition disabled:opacity-40"
           >
             <Download className="h-3.5 w-3.5" />
             <span>{exportingFormat ? `Exporting ${exportingFormat.toUpperCase()}…` : 'Export'}</span>
@@ -362,7 +362,7 @@ export function DiagramToolbar({
           {exportOpen && (
             <>
               <div className="fixed inset-0 z-40" onClick={onCloseExport} />
-              <div className="absolute right-0 top-full mt-1 z-50 min-w-[180px] rounded-xl bg-[#161822] border border-white/[0.12] shadow-2xl py-1">
+              <div className="absolute right-0 top-full mt-1 z-50 min-w-[180px] rounded-xl bg-surface-menu border border-white/[0.12] shadow-2xl py-1">
                 {EXPORT_FORMATS.map(({ fmt, label }) => (
                   <button
                     key={fmt}

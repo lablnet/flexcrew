@@ -10,7 +10,7 @@ export function InlineMermaidBlock({ source }: InlineMermaidBlockProps) {
   const { mode, setMode, svg, error, copied, copySource } = useInlineMermaid(source);
 
   return (
-    <div className="my-3 overflow-hidden rounded-xl border border-white/[0.08] bg-[#0f1016]">
+    <div className="my-3 overflow-hidden rounded-xl border border-white/[0.08] bg-surface-code">
       <div className="flex items-center justify-between gap-2 border-b border-white/[0.06] bg-white/[0.02] px-3 py-1.5">
         <span className="text-2xs font-medium text-indigo-300">Mermaid Diagram</span>
         <div className="flex items-center gap-1">

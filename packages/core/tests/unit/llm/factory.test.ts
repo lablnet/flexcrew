@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { getModelDisplayName } from '../../../src/llm/factory.js';
+import { getModelDisplayName, anthropicSupportsTemperature } from '../../../src/llm/factory.js';
 
 describe('getModelDisplayName', () => {
   it('prefers model property', () => {
@@ -15,5 +15,20 @@ describe('getModelDisplayName', () => {
   it('uses constructor name as last resort', () => {
     class FakeModel {}
     expect(getModelDisplayName(new FakeModel() as any)).toBe('FakeModel');
+  });
+});
+describe('anthropicSupportsTemperature', () => {
+  it('allows temperature for Claude 3.x and 4.x models', () => {
+    expect(anthropicSupportsTemperature('claude-3-5-sonnet-20241022')).toBe(true);
+    expect(anthropicSupportsTemperature('claude-sonnet-4-6')).toBe(true);
+    expect(anthropicSupportsTemperature('claude-opus-4-1')).toBe(true);
+  });
+
+  it('omits temperature for Fable and Claude 5 models', () => {
+    expect(anthropicSupportsTemperature('claude-fable-5')).toBe(false);
+    expect(anthropicSupportsTemperature('claude-fable-5-2')).toBe(false);
+    expect(anthropicSupportsTemperature('claude-sonnet-5-5')).toBe(false);
+    expect(anthropicSupportsTemperature('claude-opus-5-5')).toBe(false);
+    expect(anthropicSupportsTemperature('claude-haiku-5-5')).toBe(false);
   });
 });

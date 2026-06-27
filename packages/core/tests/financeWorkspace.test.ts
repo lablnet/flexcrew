@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -11,6 +11,8 @@ import { compareBudgets, evaluateScenario } from '../src/services/finance/planni
 import { importCashCsv } from '../src/services/finance/analysis.js';
 import { bindFinanceWorkspace, clearFinanceWorkspace, financeContext, withFinanceContext } from '../src/services/finance/context.js';
 import { FinanceAnalyzeTool } from '../src/tools/finance/analyze.js';
+import { FinanceProposeEditTool } from '../src/tools/finance/proposeEdit.js';
+import { addTransaction, applyFinanceProposal, deleteTransaction, updateTransaction } from '../src/services/finance/edits.js';
 import { inferRoleFromMode, ROLE_POLICIES } from '../src/agent/roles.js';
 import { getAgentTools } from '../src/agent/graph/builder.js';
 import { defaultSessionName, filterSessionsForTab, sessionModeForName } from '../src/utils/sessionNames.js';
@@ -126,5 +128,59 @@ describe('Finance agent evidence', () => {
     expect(filterSessionsForTab('finance', [{ name: 'finance-test' } as any])).toHaveLength(1);
     const tools = getAgentTools({ role: 'finance', agentMode: 'finance', config: { allowedTools: ['finance_analyze', 'finance_propose_edit', 'ask_multiple_choice'] }, extraTools: [{ name: 'injected' }], mcpTools: [{ name: 'injected_mcp' }] } as any);
     expect(tools.map((tool) => tool.name).sort()).toEqual(['ask_multiple_choice', 'finance_analyze', 'finance_propose_edit']);
+  });
+});
+
+describe('Finance workspace deletion and recovery', () => {
+  it('deletes only with the current revision and reports missing workspaces', () => {
+    const store = createStore();
+    const saved = store.save(input());
+    const updated = store.save({ ...saved, name: 'Renamed' });
+    expect(() => store.delete(saved.id, saved.revision)).toThrow('changed');
+    expect(store.list()).toHaveLength(1);
+    store.delete(updated.id, updated.revision);
+    expect(store.list()).toEqual([]);
+    expect(() => store.load(updated.id)).toThrow();
+    expect(() => store.delete(updated.id, updated.revision)).toThrow('no longer exists');
+    expect(() => store.delete('../escape', 1)).toThrow('Invalid Finance workspace ID');
+  });
+
+  it('refuses to delete while another process holds the workspace lock', () => {
+    const store = createStore();
+    const saved = store.save(input());
+    writeFileSync(join(folders[0], `${saved.id}.json.lock`), '');
+    expect(() => store.delete(saved.id, saved.revision)).toThrow('could not be deleted');
+    expect(store.load(saved.id).id).toBe(saved.id);
+  });
+
+  it('lists readable workspaces even when one saved file is damaged', () => {
+    const store = createStore();
+    const saved = store.save(input());
+    writeFileSync(join(folders[0], `${randomUUID()}.json`), '{ not json');
+    expect(store.list().map((entry) => entry.id)).toEqual([saved.id]);
+  });
+
+  it('saves a draft that applied an agent-proposed scenario (regression: non-UUID IDs failed to save)', async () => {
+    const store = createStore();
+    const saved = store.save(input());
+    bindFinanceWorkspace('a', saved);
+    const result = JSON.parse(await withFinanceContext('a', () => new FinanceProposeEditTool()._call({
+      type: 'add_scenario', description: 'Hire',
+      scenario: { name: 'Hire', startingCash: 1000000, monthlyIncome: 200000, monthlyExpenses: 250000, additionalMonthlyCost: 50000, incomeChangePercent: 10, oneTimeCost: 100000 },
+    })));
+    const draft = applyFinanceProposal(saved, result.proposal);
+    const next = store.save(draft);
+    expect(next.revision).toBe(2);
+    expect(store.load(saved.id).scenarios).toHaveLength(1);
+  });
+
+  it('saves drafts after adding, correcting and deleting transactions', () => {
+    const store = createStore();
+    const saved = store.save(input());
+    let draft = addTransaction(saved, { date: '2026-02-10', description: 'Client', category: 'Sales', type: 'income', amount: 50000 });
+    draft = updateTransaction(draft, 3, { date: '2026-01-02', description: 'Hosting', category: 'Software', type: 'expense', amount: 12000 });
+    draft = deleteTransaction(draft, 4);
+    const next = store.save(draft);
+    expect(next.data.records.map((record) => [record.sourceRow, record.amount])).toEqual([[2, 100000], [3, 12000], [5, 50000]]);
   });
 });

@@ -1,4 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest';
+import { getStorageProvider, resetStorageProvider } from '../../src/services/storage/factory.js';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
@@ -9,7 +10,7 @@ import { setProviderCredentialResolver } from '../../src/llm/credentials.js';
 import { createChatModel } from '../../src/llm/factory.js';
 
 let home: string;
-afterEach(() => { setProviderCredentialResolver(undefined); vi.unstubAllEnvs(); if (home) fs.rmSync(home, { recursive: true, force: true }); });
+afterEach(async () => { setProviderCredentialResolver(undefined); await getStorageProvider().close(); vi.unstubAllEnvs(); resetStorageProvider(); if (home) fs.rmSync(home, { recursive: true, force: true }); });
 
 it('switches the live model without replacing conversation state or session identity', () => {
   home = fs.mkdtempSync(path.join(os.tmpdir(), 'flexcrew-model-runtime-'));

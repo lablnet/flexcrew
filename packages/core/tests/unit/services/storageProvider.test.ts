@@ -50,6 +50,39 @@ describe('Storage Providers', () => {
     }
   });
 
+  describe('SqliteStorageProvider.close', () => {
+    it('releases SQLite files so the store folder can be deleted, and reopens on next use', async () => {
+      const projectRoot = path.join(tmpDir, 'project');
+      fs.mkdirSync(projectRoot, { recursive: true });
+      const provider = new SqliteStorageProvider(projectRoot);
+      provider.sessions.save('closing', [new HumanMessage('before close')]);
+      await provider.close();
+      // Windows refuses to delete a file that still has an open handle.
+      const storeDir = path.join(tmpDir, 'projects');
+      fs.rmSync(storeDir, { recursive: true, force: true });
+      expect(fs.existsSync(storeDir)).toBe(false);
+      provider.sessions.save('reopened', [new AIMessage('after close')]);
+      expect(provider.sessions.load('reopened')?.[0].content).toBe('after close');
+      await provider.close();
+    });
+
+    it('also releases the DataHub database and reopens it on next use', async () => {
+      const dbPath = path.join(tmpDir, 'datahub', 'custom.sqlite');
+      fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+      const provider = new SqliteStorageProvider(path.join(tmpDir, 'project'), dbPath);
+      const before = provider.datahub.databasePath;
+      await provider.close();
+      // Closing again must not touch the shared default DataHub store this adapter never owned.
+      await provider.close();
+      // Windows refuses to delete a database file that still has an open handle.
+      fs.rmSync(path.dirname(dbPath), { recursive: true, force: true });
+      expect(fs.existsSync(dbPath)).toBe(false);
+      fs.mkdirSync(path.dirname(dbPath), { recursive: true });
+      expect(provider.datahub.databasePath).toBe(before);
+      await provider.close();
+    });
+  });
+
   describe('resolveStorageKind', () => {
     it('defaults to sqlite when no config or env is set', () => {
       expect(resolveStorageKind()).toBe('sqlite');

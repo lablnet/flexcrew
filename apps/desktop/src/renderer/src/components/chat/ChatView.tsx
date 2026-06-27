@@ -1,8 +1,9 @@
+import type { ReactNode } from 'react';
 import { ArrowDown } from 'lucide-react';
 import { useStickToBottom } from '../../hooks/useStickToBottom.js';
 import type { AgentMode, PermissionMode } from '@flexcrew/core/types/agent.js';
 import type { ChatMessage, MessageAttachment, SkillInfo, SlashCommandInfo } from '../../../../shared/types.js';
-import type { FinanceProposal } from '@flexcrew/core/types/finance.js';
+import type { ToolOutputItem } from '../../utils/groupToolMessages.js';
 import { ChatTranscript } from './ChatTranscript.js';
 import { ChatEmptyState } from './ChatEmptyState.js';
 
@@ -29,8 +30,7 @@ interface ChatViewProps {
   onRemoveCoworkFolder?: (path: string) => void;
   onSetCoworkPrimaryFolder?: (path: string) => void;
   onCreateCoworkProject?: () => void;
-  onApplyFinanceProposal?: (proposal: FinanceProposal) => void;
-  financeCurrency?: string;
+  renderToolOutput?: (item: ToolOutputItem) => ReactNode | null;
 }
 
 /**
@@ -45,8 +45,7 @@ export function ChatView({
   processing,
   status,
   error,
-  onApplyFinanceProposal,
-  financeCurrency,
+  renderToolOutput,
   onSend,
 }: ChatViewProps) {
   const showEmpty = messages.length === 0 && !processing && !streamText;
@@ -65,8 +64,7 @@ export function ChatView({
             processing={processing}
             status={status}
             error={error}
-            onApplyFinanceProposal={onApplyFinanceProposal}
-            financeCurrency={financeCurrency}
+            renderToolOutput={renderToolOutput}
             onRetry={onSend ? (prompt) => onSend(prompt) : undefined}
           />
         )}

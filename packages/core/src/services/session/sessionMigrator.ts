@@ -278,10 +278,15 @@ export function migrateProjectDataToSqlite(
     return result;
   }
 
-  migrateSessions(db, resolved, force, result);
-  migrateCoworkProjects(db, resolved, force, result);
-  migrateSchedules(db, resolved, force, result);
-  migrateScheduleRuns(db, resolved, force, result);
+  try {
+    migrateSessions(db, resolved, force, result);
+    migrateCoworkProjects(db, resolved, force, result);
+    migrateSchedules(db, resolved, force, result);
+    migrateScheduleRuns(db, resolved, force, result);
+  } finally {
+    // This connection is private to the migration; leaving it open kept the file locked on Windows.
+    db.close();
+  }
 
   const imported =
     result.sessionsImported +

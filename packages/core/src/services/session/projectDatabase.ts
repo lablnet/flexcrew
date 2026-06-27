@@ -1,4 +1,5 @@
 import * as path from 'path';
+import { closeAll } from '../../utils/closeAll.js';
 import { getFlexCrewDbPath } from '../../paths/flexcrewPaths.js';
 import { isSqliteAvailable, openFlexCrewDatabase } from '../../db/sqliteDatabase.js';
 import type { SqliteDatabase } from '../../db/sqliteLoader.js';
@@ -20,6 +21,16 @@ export function getProjectDatabase(projectRoot: string): SqliteDatabase | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * Close every cached connection. Needed before deleting store folders on Windows, where an
+ * open SQLite file cannot be removed (EBUSY); also safe to call on shutdown.
+ */
+export function closeAllProjectDatabases(): void {
+  const connections = [...cache.values()];
+  cache.clear();
+  closeAll(connections);
 }
 
 export function closeProjectDatabase(projectRoot: string): void {

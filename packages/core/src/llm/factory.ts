@@ -12,6 +12,24 @@ import { wrapModelRequests } from './modelRequests.js';
 import { resolveModelIdentifier } from './modelIdentifier.js';
 
 /**
+ * Whether an Anthropic model accepts a custom `temperature`.
+ *
+ * Claude Fable models and the Claude 5 family (e.g. claude-sonnet-5-5,
+ * claude-opus-5-5) reject non-default temperature values with a 400, so the
+ * parameter must be omitted for them. Older models (Claude 3.x / 4.x) accept it.
+ *
+ * @param name Anthropic model name without provider prefix
+ * @returns true when temperature may be sent
+ */
+export function anthropicSupportsTemperature(name: string): boolean {
+  const lower = name.toLowerCase();
+  if (lower.includes('fable')) return false;
+  const match = lower.match(/claude-(?:opus|sonnet|haiku)-(\d+)/);
+  if (match && Number(match[1]) >= 5) return false;
+  return true;
+}
+
+/**
  * Create a chat model for the given configuration.
  * 
  * @param config Agent configuration
@@ -67,11 +85,12 @@ export function createChatModel(config: AgentConfig, modelString?: string): Base
           };
         }
         if (credentials?.baseURL) clientOptions.baseURL = credentials.baseURL.replace(/\/v1\/?$/, '');
+        const { temperature: _temperature, ...anthropicParams } = commonParams;
         model = new ChatAnthropic({
           model: name,
           apiKey: anthropicApiKey,
           anthropicApiKey: anthropicApiKey,
-          ...commonParams,
+          ...(anthropicSupportsTemperature(name) ? commonParams : anthropicParams),
           ...(Object.keys(clientOptions).length > 0 ? { clientOptions } : {}),
         });
         break;

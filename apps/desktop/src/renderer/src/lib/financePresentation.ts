@@ -1,4 +1,6 @@
 import type { ChatMessage } from '../../../shared/types.js';
+import type { FinanceProposal, FinanceScenario, FinanceWorkspaceInput } from '@flexcrew/core/types/finance.js';
+import { evaluateScenario } from '@flexcrew/core/services/finance/planning.js';
 
 export type FinancePanelTab = 'pulse' | 'budgets' | 'scenarios' | 'records' | 'workspace';
 
@@ -38,4 +40,29 @@ export function financeConversationMessages(messages: ChatMessage[]): ChatMessag
     const content = message.content.replace(/^\[Finance workspace [^\n]*; ID [^\n]*; revision \d+\]\n/, '');
     return content === message.content ? message : { ...message, content };
   });
+}
+
+const proposalTabs: Record<FinanceProposal['type'], FinancePanelTab> = {
+  add_transaction: 'records', update_transaction: 'records', delete_transaction: 'records',
+  update_budget: 'budgets', add_scenario: 'scenarios', rename_workspace: 'workspace',
+};
+
+/**
+ * Where to show an applied proposal: its evidence tab, plus its month when that month still
+ * has transactions in the updated draft (a deletion can empty a month).
+ */
+export function proposalView(proposal: FinanceProposal, draft: FinanceWorkspaceInput): { tab: FinancePanelTab; month: string | null } {
+  const month = proposal.transaction?.date.slice(0, 7) ?? proposal.previous?.date.slice(0, 7) ?? proposal.budget?.month ?? null;
+  const hasData = !!month && draft.data.records.some((record) => record.date.startsWith(month));
+  return { tab: proposalTabs[proposal.type], month: hasData || proposal.type === 'update_budget' ? month : null };
+}
+
+/** Runway text for a scenario card; invalid assumptions show their validation message instead. */
+export function scenarioRunwayLabel(scenario: FinanceScenario): string {
+  try {
+    const result = evaluateScenario(scenario);
+    return result.runwayMonths === null ? 'No depletion at this rate' : `${result.runwayMonths.toFixed(1)} months`;
+  } catch (error) {
+    return (error as Error).message;
+  }
 }

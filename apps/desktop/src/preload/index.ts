@@ -81,6 +81,8 @@ const agentApi = {
   loadFinanceWorkspace: (id: string) => ipcRenderer.invoke('finance:load', id),
   saveFinanceWorkspace: (input: import('@flexcrew/core/types/finance.js').FinanceWorkspaceInput) =>
     ipcRenderer.invoke('finance:save', input),
+  deleteFinanceWorkspace: (id: string, revision: number) =>
+    ipcRenderer.invoke('finance:delete', id, revision),
   pickFinanceImport: () => ipcRenderer.invoke('finance:pick-import'),
   selectFinanceWorkspace: (id: string) => ipcRenderer.invoke('finance:select', id),
   askFinance: (id: string, revision: number, question: string) =>

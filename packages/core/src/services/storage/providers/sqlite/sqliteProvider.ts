@@ -40,10 +40,11 @@ import {
   getLastCoworkProjectId,
   setLastCoworkProjectId,
 } from '../../../cowork/coworkProjectStore.js';
-import { DatasetStore, getDatasetStore } from '../../../datahub/datasetStore.js';
+import { closeAll } from '../../../../utils/closeAll.js';
+import { closeDatasetStore, DatasetStore, getDatasetStore } from '../../../datahub/datasetStore.js';
 import { FileCheckpointSaver } from '../../../session/fileCheckpointer.js';
 import { TableRepository } from '../../../../db/orm.js';
-import { getProjectDatabase } from '../../../session/projectDatabase.js';
+import { closeAllProjectDatabases, getProjectDatabase } from '../../../session/projectDatabase.js';
 
 export class SqliteSessionAdapter implements SessionStorageProvider {
   private stores = new Map<string, SessionStore>();
@@ -86,6 +87,13 @@ export class SqliteSessionAdapter implements SessionStorageProvider {
   getLastSession(context?: StorageTenantContext): string | null {
     const store = this.getStore(context?.workspaceId);
     return store.getLastSession();
+  }
+
+  /** Release every cached store's SQLite handle; stores reopen lazily on next use. */
+  close(): void {
+    const stores = [...this.stores.values()];
+    this.stores.clear();
+    closeAll(stores);
   }
 
   setTitle(name: string, title: string | null, context?: StorageTenantContext): boolean {
@@ -293,14 +301,28 @@ export class SqliteCoworkProjectAdapter implements CoworkProjectStorageProvider 
 export class SqliteDataHubAdapter implements DataHubStorageProvider {
   private customStore?: DatasetStore;
 
-  constructor(customPath?: string) {
+  constructor(private readonly customPath?: string) {
     if (customPath) {
       this.customStore = new DatasetStore(customPath);
     }
   }
 
   private getStore(): DatasetStore {
+    // A custom store closed by close() is reopened on next use, like the shared default store.
+    if (this.customPath && !this.customStore) this.customStore = new DatasetStore(this.customPath);
     return this.customStore ?? getDatasetStore();
+  }
+
+  /** Release this adapter's DataHub database handle; it reopens lazily on next use. */
+  close(): void {
+    if (this.customPath) {
+      // Only ever close the store this adapter owns; closing twice is a no-op.
+      const store = this.customStore;
+      this.customStore = undefined;
+      store?.close();
+    } else {
+      closeDatasetStore();
+    }
   }
 
   getRawStore(): DatasetStore {
@@ -444,11 +466,16 @@ export class SqliteStorageProvider implements StorageProvider {
   datahub: DataHubStorageProvider;
   checkpoints: CheckpointStorageProvider;
 
+  private readonly sessionAdapter: SqliteSessionAdapter;
+  private readonly datahubAdapter: SqliteDataHubAdapter;
+
   constructor(projectRoot: string = process.cwd(), datahubDbPath?: string) {
-    this.sessions = new SqliteSessionAdapter(projectRoot);
+    this.sessionAdapter = new SqliteSessionAdapter(projectRoot);
+    this.sessions = this.sessionAdapter;
     this.schedules = new SqliteScheduleAdapter(projectRoot);
     this.projects = new SqliteCoworkProjectAdapter(projectRoot);
-    this.datahub = new SqliteDataHubAdapter(datahubDbPath);
+    this.datahubAdapter = new SqliteDataHubAdapter(datahubDbPath);
+    this.datahub = this.datahubAdapter;
     this.checkpoints = new SqliteCheckpointAdapter(projectRoot);
   }
 
@@ -456,7 +483,21 @@ export class SqliteStorageProvider implements StorageProvider {
     // SQLite databases are self-initializing through their respective table schemas.
   }
 
+  /**
+   * Release open SQLite handles: session stores, the shared project connections and the
+   * DataHub database. Later calls reopen them lazily, so closing is safe even while the
+   * provider stays active; Windows needs it before deleting folders that hold open files.
+   */
   async close(): Promise<void> {
-    // In-process SQLite handles closing via lifecycle or process exit.
+    // Each step runs even if an earlier one throws, so one stuck handle cannot leak the rest.
+    try {
+      this.sessionAdapter.close();
+    } finally {
+      try {
+        this.datahubAdapter.close();
+      } finally {
+        closeAllProjectDatabases();
+      }
+    }
   }
 }

@@ -15,6 +15,7 @@ import {
 import { cn } from '@lablnet/ui';
 import { useCrewCompanion } from '../../hooks/useCrewCompanion.js';
 import { CrewCharacter } from './CrewCharacter.js';
+import { DictationStatusStrip } from '../chat/attachments/DictationStatusStrip.js';
 
 /**
  * Floating Desktop Crew companion UI (like ChatGPT Pets) rendered in a transparent always-on-top window.
@@ -23,7 +24,7 @@ import { CrewCharacter } from './CrewCharacter.js';
 export function CrewApp() {
   const crew = useCrewCompanion();
   const { presence } = crew;
-  const audioLevel = Math.max(presence.inputLevel, presence.outputLevel, crew.dictation.level);
+  const audioLevel = Math.max(presence.inputLevel, presence.outputLevel, crew.dictation.button.level);
   const showControls = crew.expanded || crew.promptOpen || presence.callActive || !!presence.pendingApproval;
 
   return (
@@ -39,7 +40,7 @@ export function CrewApp() {
           type="button"
           onMouseEnter={() => crew.setInteractive(true)}
           onClick={crew.focusMain}
-          className="mb-2 flex max-w-[244px] items-center gap-2 rounded-2xl border border-amber-400/40 bg-surface-elevated/95 px-3 py-2 text-left text-xs text-amber-200 shadow-xl backdrop-blur-md cursor-pointer transition hover:border-amber-300"
+          className="mb-2 flex max-w-[244px] items-center gap-2 rounded-2xl border border-amber-400/40 bg-surface-elevated/95 px-3 py-2 text-left text-xs text-amber-300 shadow-xl backdrop-blur-md cursor-pointer transition hover:border-amber-300"
         >
           <ShieldAlert className="h-4 w-4 shrink-0 text-amber-300" />
           <span className="line-clamp-2">Needs your approval — click to review</span>
@@ -65,6 +66,8 @@ export function CrewApp() {
         onPointerDown={crew.onPointerDown}
         onPointerMove={crew.onPointerMove}
         onPointerUp={crew.onPointerUp}
+        onPointerCancel={crew.onPointerCancel}
+        onLostPointerCapture={crew.onPointerCancel}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') crew.setExpanded(!crew.expanded);
         }}
@@ -112,7 +115,8 @@ export function CrewApp() {
 
             <button
               type="button"
-              onClick={crew.dictation.toggle}
+              onClick={crew.dictation.button.onToggle}
+              disabled={crew.dictation.button.disabled}
               title={crew.dictation.listening ? 'Stop dictation' : 'Speak quick prompt'}
               className={cn(
                 'grid h-8 w-8 place-items-center rounded-xl border-0 cursor-pointer transition',
@@ -195,9 +199,7 @@ export function CrewApp() {
             </button>
           </div>
 
-          {crew.dictation.error && (
-            <p className="mt-1.5 mb-0 px-1 text-[10px] text-rose-300">{crew.dictation.error}</p>
-          )}
+          <DictationStatusStrip {...crew.dictation.strip} compact className="mt-1.5" />
 
           {crew.promptOpen && (
             <form
@@ -208,6 +210,7 @@ export function CrewApp() {
               }}
             >
               <input
+                ref={crew.promptInputRef}
                 value={crew.promptText}
                 onChange={(e) => crew.setPromptText(e.target.value)}
                 placeholder="Ask FlexCrew…"

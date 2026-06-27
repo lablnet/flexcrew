@@ -1,15 +1,22 @@
-import { desktopCapturer, session, systemPreferences } from 'electron';
+import { desktopCapturer, session, systemPreferences, webContents as WebContentsApi } from 'electron';
+import { is } from '@electron-toolkit/utils';
 import type {
   MediaAccessState,
   MediaPermissionStatus,
   ScreenShareSource,
 } from '@flexcrew/core/services/voice/types.js';
-import { isTrustedApplicationContents } from '../ipcSecurity.js';
-import { isAllowedDisplayCaptureOrigin } from './displayCapturePolicy.js';
+import { isTrustedApplicationContents, trustScopeOf } from '../ipcSecurity.js';
+import {
+  decideDisplayCapture,
+  freshPendingSourceId,
+  isAllowedDisplayCaptureOrigin,
+  type PendingScreenSource,
+} from './displayCapturePolicy.js';
 
 export { isAllowedDisplayCaptureOrigin };
 
-const ALLOWED_APP_PERMISSIONS = new Set([
+/** Permissions the primary application window may use. */
+const APPLICATION_PERMISSIONS = new Set([
   'media',
   'audioCapture',
   'display-capture',
@@ -17,7 +24,10 @@ const ALLOWED_APP_PERMISSIONS = new Set([
   'notifications',
 ]);
 
-let pendingScreenSourceId: string | null = null;
+/** The Desktop Crew only records microphone audio for quick dictation. */
+const CREW_PERMISSIONS = new Set(['media', 'audioCapture']);
+
+let pendingScreenSource: PendingScreenSource | null = null;
 let handlersInstalled = false;
 
 function normalizeMediaStatus(raw: string): MediaAccessState {
@@ -27,9 +37,29 @@ function normalizeMediaStatus(raw: string): MediaAccessState {
   return 'unknown';
 }
 
+/** Pure permission policy for one request/check from a FlexCrew-owned top-level frame. */
+function permissionAllowed(
+  contents: Electron.WebContents | null,
+  permission: string,
+  isMainFrame: boolean,
+  mediaTypes?: ReadonlyArray<string>
+): boolean {
+  // Subframes (PDF previews, embedded pages) never get device access.
+  if (!contents || !isMainFrame) return false;
+  const scope = trustScopeOf(contents);
+  if (scope === 'application') return APPLICATION_PERMISSIONS.has(permission);
+  if (scope === 'crew') {
+    if (!CREW_PERMISSIONS.has(permission)) return false;
+    // Crew: microphone only, never camera.
+    return !mediaTypes || mediaTypes.every((type) => type === 'audio');
+  }
+  return false;
+}
+
 /**
  * Install scoped Electron media & screen-capture permission handlers.
- * Strictly allows ONLY trusted FlexCrew application windows and denies remote pages (e.g. DataHub tabs).
+ * Only trusted FlexCrew top-level frames get device access; remote pages (e.g. DataHub tabs) and
+ * subframes are denied. Screen capture is limited to the application window and an explicit source.
  */
 export function installMediaPermissionHandlers(): void {
   if (handlersInstalled) return;
@@ -37,48 +67,47 @@ export function installMediaPermissionHandlers(): void {
 
   const defaultSession = session.defaultSession;
 
-  defaultSession.setPermissionRequestHandler((webContents, permission, callback) => {
-    if (!isTrustedApplicationContents(webContents)) {
-      callback(false);
-      return;
-    }
-    callback(ALLOWED_APP_PERMISSIONS.has(permission));
+  defaultSession.setPermissionRequestHandler((contents, permission, callback, details) => {
+    const mediaTypes = 'mediaTypes' in details ? (details.mediaTypes as string[] | undefined) : undefined;
+    callback(permissionAllowed(contents, permission, details.isMainFrame, mediaTypes));
   });
 
-  defaultSession.setPermissionCheckHandler((webContents, permission) => {
-    if (!webContents || !isTrustedApplicationContents(webContents)) return false;
-    return ALLOWED_APP_PERMISSIONS.has(permission);
+  defaultSession.setPermissionCheckHandler((contents, permission, _origin, details) => {
+    return permissionAllowed(contents, permission, details.isMainFrame);
   });
 
   defaultSession.setDisplayMediaRequestHandler(async (request, callback) => {
     const frame = request.frame;
-    const isMainFrame = !!frame && frame === frame.top;
-    if (!isAllowedDisplayCaptureOrigin(frame?.url ?? '', isMainFrame)) {
+    const requester = frame ? WebContentsApi.fromFrame(frame) : undefined;
+    const allowed = decideDisplayCapture({
+      frameUrl: frame?.url ?? '',
+      isMainFrame: !!frame && frame === frame.top,
+      senderIsApplication: isTrustedApplicationContents(requester),
+      isDev: is.dev,
+      devServerUrl: process.env.ELECTRON_RENDERER_URL,
+    });
+    // A picked source is single-use: consume it whatever the outcome.
+    const sourceId = freshPendingSourceId(pendingScreenSource, Date.now());
+    pendingScreenSource = null;
+    if (!allowed || !sourceId) {
       callback({});
       return;
     }
 
     try {
       const sources = await desktopCapturer.getSources({ types: ['screen', 'window'] });
-      const chosen =
-        (pendingScreenSourceId ? sources.find((s) => s.id === pendingScreenSourceId) : undefined) ??
-        sources[0];
-      pendingScreenSourceId = null;
-      if (!chosen) {
-        callback({});
-        return;
-      }
-      callback({ video: chosen });
+      const chosen = sources.find((s) => s.id === sourceId);
+      callback(chosen ? { video: chosen } : {});
     } catch {
-      pendingScreenSourceId = null;
       callback({});
     }
   });
 }
 
-/** Bind the user-picked screen/window source right before `getDisplayMedia()` is invoked. */
+/** Bind the user-picked screen/window source right before `getDisplayMedia()` is invoked (valid ~10s, single use). */
 export function selectPendingScreenSource(sourceId: string): void {
-  pendingScreenSourceId = sourceId.trim() || null;
+  const id = sourceId.trim();
+  pendingScreenSource = id ? { id, selectedAt: Date.now() } : null;
 }
 
 /** Read current OS permission status for microphone, camera, and screen recording. */

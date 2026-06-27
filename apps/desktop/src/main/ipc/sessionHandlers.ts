@@ -1,4 +1,5 @@
 import { type IpcMainInvokeEvent } from 'electron';
+import { validateExistingAttachments } from '../attachmentValidation.js';
 import {
   initAgent,
   listSessions,
@@ -110,7 +111,10 @@ export function registerSessionIpcHandlers(
       attachmentInputs?: StagedAttachmentInput[],
       existingAttachments?: import('@flexcrew/core/types/attachment.js').MessageAttachment[]
     ) => {
-      await sendMessage(text, attachmentInputs, existingAttachments);
+      // Already-staged attachments come from the renderer: they must belong to this chat's store.
+      const sessionName = getCurrentState()?.sessionName;
+      const attachments = sessionName ? validateExistingAttachments(existingAttachments, sessionName) : undefined;
+      await sendMessage(text, attachmentInputs, attachments);
       return getCurrentState();
     }
   );

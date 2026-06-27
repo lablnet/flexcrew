@@ -50,10 +50,10 @@ export default defineConfig({
           datahubMonitor: resolve('src/preload/datahubMonitor.ts'),
           crew: resolve('src/preload/crew.ts'),
         },
-        // electron-vite emits ESM (`[name].mjs`) for this "type": "module" package. The Desktop Crew
-        // window is sandboxed, and sandboxed preloads cannot be ES modules, so a CommonJS copy is also
-        // emitted (`crew.cjs`). crew.ts imports only `electron`, so it never depends on a shared chunk.
-        output: [{ format: 'cjs', entryFileNames: '[name].cjs', chunkFileNames: 'chunks/[name]-[hash].cjs' }],
+        // All preloads are emitted as CommonJS (`[name].cjs`). The sandboxed Desktop Crew window cannot
+        // load an ES-module preload, and electron-vite supports only a single preload output, so every
+        // preload shares this format (CJS preloads also work in the non-sandboxed windows).
+        output: { format: 'cjs', entryFileNames: '[name].cjs', chunkFileNames: 'chunks/[name]-[hash].cjs' },
       },
     },
     plugins: [externalizeDepsPlugin()],

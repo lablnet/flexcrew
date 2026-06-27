@@ -1,7 +1,15 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  DICTATION_BACKEND_OPTIONS,
+  TTS_BACKEND_OPTIONS,
+  describeVoiceStatus,
+  optionDescription,
+  voiceBackendWarnings,
+} from '../lib/voice/voiceSettingsView.js';
+import { ipcErrorMessage } from '../lib/ipcError.js';
+import { usePreferencesDraft } from './usePreferencesDraft.js';
 import type { SettingsSnapshot } from '@flexcrew/core/services/settings/types.js';
 import type {
-  CrewCharacterId,
   MediaPermissionStatus,
   OfflineModelsSnapshot,
   OfflineVoiceModelId,
@@ -14,37 +22,33 @@ interface UseVoiceSettingsOptions {
   onDirty: (dirty: boolean) => void;
 }
 
+interface DeviceOption {
+  deviceId: string;
+  label: string;
+}
+
 /**
- * Headless state & IPC hook for Settings → Voice & Crews.
+ * Headless state & IPC hook for Settings → Voice: permissions, readiness status, devices,
+ * offline voice downloads and the voice preview. Desktop Crew lives in `useCrewSettings`.
  */
 export function useVoiceSettings({ snapshot, onSaved, onDirty }: UseVoiceSettingsOptions) {
-  const [draft, setDraft] = useState(snapshot.preferences);
   const [permissions, setPermissions] = useState<MediaPermissionStatus | null>(null);
   const [capabilities, setCapabilities] = useState<VoiceCapabilitiesSummary | null>(null);
   const [offlineModels, setOfflineModels] = useState<OfflineModelsSnapshot | null>(null);
-  const [audioInputs, setAudioInputs] = useState<Array<{ deviceId: string; label: string }>>([]);
-  const [videoInputs, setVideoInputs] = useState<Array<{ deviceId: string; label: string }>>([]);
-  const [crewVisible, setCrewVisible] = useState(false);
-  const [customAvatarDataUrl, setCustomAvatarDataUrl] = useState<string | undefined>(undefined);
-  const [busy, setBusy] = useState(false);
-  const [changed, setChanged] = useState(false);
-  const [saved, setSaved] = useState(false);
-  const [error, setError] = useState('');
+  const [audioInputs, setAudioInputs] = useState<DeviceOption[]>([]);
+  const [videoInputs, setVideoInputs] = useState<DeviceOption[]>([]);
   const [testingVoice, setTestingVoice] = useState(false);
 
   const refreshRuntime = useCallback(async () => {
     try {
-      const [perms, caps, crewState, offline] = await Promise.all([
+      const [perms, caps, offline] = await Promise.all([
         window.agentApi.getVoicePermissions(),
         window.agentApi.getVoiceCapabilities(),
-        window.agentApi.getCrewState(),
         window.agentApi.getOfflineVoiceModels(),
       ]);
       setPermissions(perms);
       setCapabilities(caps);
       setOfflineModels(offline);
-      setCrewVisible(crewState.visible);
-      setCustomAvatarDataUrl(crewState.presence.crewCustomAvatarDataUrl);
       if (navigator.mediaDevices?.enumerateDevices) {
         const devices = await navigator.mediaDevices.enumerateDevices();
         setAudioInputs(
@@ -63,6 +67,15 @@ export function useVoiceSettings({ snapshot, onSaved, onDirty }: UseVoiceSetting
     }
   }, []);
 
+  const prefs = usePreferencesDraft({
+    snapshot,
+    onSaved,
+    onDirty,
+    afterSave: refreshRuntime,
+    saveErrorFallback: 'Could not save voice settings.',
+  });
+  const { setError } = prefs;
+
   useEffect(() => {
     void refreshRuntime();
   }, [refreshRuntime, snapshot.revision]);
@@ -78,29 +91,26 @@ export function useVoiceSettings({ snapshot, onSaved, onDirty }: UseVoiceSetting
     async (id: OfflineVoiceModelId) => {
       setError('');
       try {
-        const next = await window.agentApi.downloadOfflineVoiceModel(id);
-        setOfflineModels(next);
+        setOfflineModels(await window.agentApi.downloadOfflineVoiceModel(id));
         await refreshRuntime();
       } catch (e: unknown) {
-        setError(e instanceof Error ? e.message : 'Offline model download failed.');
+        setError(ipcErrorMessage(e, 'The download didn’t finish. Check your internet connection and try again.'));
       }
     },
-    [refreshRuntime]
+    [refreshRuntime, setError]
   );
 
   const cancelOfflineDownload = useCallback(async (id: OfflineVoiceModelId) => {
-    const next = await window.agentApi.cancelOfflineVoiceDownload(id);
-    setOfflineModels(next);
+    setOfflineModels(await window.agentApi.cancelOfflineVoiceDownload(id));
   }, []);
 
   const deleteOfflineModel = useCallback(
     async (id: OfflineVoiceModelId) => {
       setError('');
-      const next = await window.agentApi.deleteOfflineVoiceModel(id);
-      setOfflineModels(next);
+      setOfflineModels(await window.agentApi.deleteOfflineVoiceModel(id));
       await refreshRuntime();
     },
-    [refreshRuntime]
+    [refreshRuntime, setError]
   );
 
   const openOfflineModelsDir = useCallback(() => {
@@ -111,63 +121,19 @@ export function useVoiceSettings({ snapshot, onSaved, onDirty }: UseVoiceSetting
     void window.agentApi.openOfflineVoiceModelSource(url);
   }, []);
 
-  const update = useCallback(
-    <K extends keyof typeof draft>(key: K, value: (typeof draft)[K]) => {
-      setDraft((prev) => ({ ...prev, [key]: value }));
-      onDirty(true);
-      setChanged(true);
-      setSaved(false);
-    },
-    [onDirty]
-  );
-
-  const save = useCallback(async () => {
-    setBusy(true);
-    setError('');
-    try {
-      const result = await window.agentApi.savePreferences({
-        ...draft,
-        revision: snapshot.revision,
-      });
-      setDraft(result.preferences);
-      onSaved(result);
-      onDirty(false);
-      setChanged(false);
-      setSaved(true);
-      await refreshRuntime();
-    } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'Could not save Voice & Crew preferences.');
-    } finally {
-      setBusy(false);
-    }
-  }, [draft, onDirty, onSaved, refreshRuntime, snapshot.revision]);
-
   const requestPermission = useCallback(async (kind: 'microphone' | 'camera' | 'screen') => {
-    const next = await window.agentApi.requestVoicePermission(kind);
-    setPermissions(next);
-  }, []);
+    setPermissions(await window.agentApi.requestVoicePermission(kind));
+    // Device names are only visible after the microphone/camera has been allowed.
+    await refreshRuntime();
+  }, [refreshRuntime]);
 
-  const toggleCrewNow = useCallback(async () => {
-    const res = await window.agentApi.toggleCrewWindow();
-    setCrewVisible(res.visible);
-  }, []);
-
-  const pickCustomAvatar = useCallback(async () => {
-    const picked = await window.agentApi.pickCustomCrewAvatar();
-    if (!picked) return;
-    update('crewCustomAvatarPath', picked);
-    update('crewCharacterId', 'custom' as CrewCharacterId);
-  }, [update]);
-
+  const voicePreset = prefs.draft.voicePreset;
   const testVoicePlayback = useCallback(async () => {
     setTestingVoice(true);
     setError('');
     try {
-      const sample = 'Hello! FlexCrew voice is ready to help with your workspace.';
-      const result = await window.agentApi.synthesizeSpeech({
-        text: sample,
-        voice: draft.voicePreset,
-      });
+      const sample = 'Hello! This is how FlexCrew will sound when it talks to you.';
+      const result = await window.agentApi.synthesizeSpeech({ text: sample, voice: voicePreset });
       if (result.audioBase64) {
         const audio = new Audio(`data:${result.mimeType || 'audio/mpeg'};base64,${result.audioBase64}`);
         await audio.play();
@@ -176,31 +142,32 @@ export function useVoiceSettings({ snapshot, onSaved, onDirty }: UseVoiceSetting
         window.speechSynthesis.speak(new SpeechSynthesisUtterance(sample));
       }
     } catch (e: unknown) {
-      setError(e instanceof Error ? e.message : 'Could not play voice preview.');
+      setError(ipcErrorMessage(e, 'Could not play the voice preview.'));
     } finally {
       setTestingVoice(false);
     }
-  }, [draft.voicePreset]);
+  }, [voicePreset, setError]);
+
+  const backendWarnings = useMemo(() => voiceBackendWarnings(capabilities), [capabilities]);
+  const statusRows = useMemo(() => describeVoiceStatus(capabilities, permissions), [capabilities, permissions]);
+  const liveVoiceAvailable = (capabilities?.configuredRealtimeProviders.length ?? 0) > 0;
+  const dictationHelp = optionDescription(DICTATION_BACKEND_OPTIONS, prefs.draft.voiceDictationBackend);
+  const ttsHelp = optionDescription(TTS_BACKEND_OPTIONS, prefs.draft.voiceTtsBackend);
 
   return {
-    draft,
+    ...prefs,
     permissions,
     capabilities,
+    backendWarnings,
+    statusRows,
+    liveVoiceAvailable,
+    dictationHelp,
+    ttsHelp,
     offlineModels,
     audioInputs,
     videoInputs,
-    crewVisible,
-    customAvatarDataUrl,
-    busy,
-    changed,
-    saved,
-    error,
     testingVoice,
-    update,
-    save,
     requestPermission,
-    toggleCrewNow,
-    pickCustomAvatar,
     testVoicePlayback,
     downloadOfflineModel,
     cancelOfflineDownload,

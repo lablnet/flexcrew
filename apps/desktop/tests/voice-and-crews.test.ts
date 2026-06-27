@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { clampCrewPosition, defaultCrewPosition, snapCrewToEdges } from '../src/main/crews/crewBounds.js';
 import { isAllowedDisplayCaptureOrigin } from '../src/main/voice/displayCapturePolicy.js';
-import { getLocalSttStatus } from '../src/main/voice/localSttService.js';
+import { configureLocalSpeechPaths, getLocalSttStatus } from '../src/main/voice/localSttService.js';
 import { decodeWavToMono16k, encodeFloat32ToWav } from '../src/main/voice/wavCodec.js';
 import { AdaptiveVad } from '../src/renderer/src/lib/voice/vadDetector.js';
 import {
@@ -94,6 +94,8 @@ test('push-to-talk shortcut parser enforces modifiers and matches keydown/keyup 
 });
 
 test('local offline STT status reports structured diagnostics safely', () => {
+  // Helper lookup is injected by Electron main (never cwd-relative); mirror the dev layout here.
+  configureLocalSpeechPaths({ packaged: false, appPath: new URL('..', import.meta.url).pathname });
   const status = getLocalSttStatus();
   assert.equal(typeof status.available, 'boolean');
   assert.ok(
@@ -103,7 +105,7 @@ test('local offline STT status reports structured diagnostics safely', () => {
   );
   assert.ok(status.label.length > 0);
   if (process.platform === 'darwin') {
-    // We compiled native/desktop-control/bin/darwin/flexcrew-stt
+    // Requires native/voice-stt/bin/darwin/flexcrew-stt (pnpm --filter @flexcrew/desktop build:voice-helper)
     assert.equal(status.available, true);
   }
 });

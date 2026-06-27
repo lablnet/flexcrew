@@ -1,3 +1,4 @@
+import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { activeVmEnvironment } from '@flexcrew/core/services/settings/vmEnvironments.js';
 import { setConnectorSecretCodec } from '@flexcrew/core/services/connectors/tokenStore.js';
@@ -23,6 +24,11 @@ import { discoverModels, validateEndpoint } from './providerDiscovery.js';
 import { discoverLocalAgentModels } from '../localAgents/models.js';
 import { setMcpCredentialResolver } from '@flexcrew/core/services/mcp/credentials.js';
 
+interface RealtimeModelsEntry {
+  endpoint: string;
+  models: string[];
+}
+
 type PrepareActivation = () => (() => void) | undefined;
 
 export class DesktopSettingsService {
@@ -31,6 +37,8 @@ export class DesktopSettingsService {
   private resolvedStore?: SettingsStore;
   private readonly sessionCredentials = new Map<ProviderId, string>();
   private readonly cache = new Map<string, ModelDiscovery>();
+  /** Realtime voice models per provider, persisted with the endpoint they were discovered on. */
+  private realtimeModels?: Partial<Record<'openai' | 'google', RealtimeModelsEntry>>;
 
   constructor(
     private readonly suppliedStore?: SettingsStore,
@@ -268,8 +276,63 @@ export class DesktopSettingsService {
     if (!refresh && !apiKey && this.cache.has(cacheKey))
       return { ...this.cache.get(cacheKey)!, cached: true };
     const result = await discoverModels(id, target, apiKey?.trim() || resolved.apiKey);
-    if (!apiKey) this.cache.set(cacheKey, result);
+    if (!apiKey) {
+      this.cache.set(cacheKey, result);
+      if (id === 'openai' || id === 'google') this.rememberRealtimeModels(id, target, result);
+    }
     return result;
+  }
+
+  private realtimeModelsFile(): string {
+    return path.join(this.store.directory, 'realtime-voice-models.json');
+  }
+
+  private loadRealtimeModels(): Partial<Record<'openai' | 'google', RealtimeModelsEntry>> {
+    if (this.realtimeModels) return this.realtimeModels;
+    const loaded: Partial<Record<'openai' | 'google', RealtimeModelsEntry>> = {};
+    try {
+      const raw = JSON.parse(fs.readFileSync(this.realtimeModelsFile(), 'utf8')) as Record<string, unknown>;
+      for (const provider of ['openai', 'google'] as const) {
+        const entry = raw[provider] as Partial<RealtimeModelsEntry> | undefined;
+        if (
+          entry &&
+          typeof entry.endpoint === 'string' &&
+          Array.isArray(entry.models) &&
+          entry.models.every((m) => typeof m === 'string')
+        ) {
+          loaded[provider] = { endpoint: entry.endpoint, models: entry.models.slice(0, 50) };
+        }
+      }
+    } catch {
+      /* missing or corrupt cache: rediscovered on the next model listing */
+    }
+    return (this.realtimeModels = loaded);
+  }
+
+  /** Persist realtime models discovered on the provider's configured endpoint (other endpoints are probes). */
+  private rememberRealtimeModels(id: 'openai' | 'google', target: string, discovery: ModelDiscovery): void {
+    if (target !== this.configuredEndpoint(id)) return;
+    const models = discovery.voiceModels?.realtime ?? [];
+    const all = this.loadRealtimeModels();
+    all[id] = { endpoint: target, models: [...models] };
+    try {
+      fs.mkdirSync(this.store.directory, { recursive: true });
+      fs.writeFileSync(this.realtimeModelsFile(), JSON.stringify(all), { mode: 0o600 });
+    } catch {
+      /* non-fatal: the in-memory copy still serves this run */
+    }
+  }
+
+  private configuredEndpoint(id: 'openai' | 'google'): string | undefined {
+    const endpoint =
+      this.store.read().providers.find((p) => p.id === id)?.endpoint ??
+      allProviderCatalog.find((p) => p.id === id)?.endpoint;
+    if (!endpoint) return undefined;
+    try {
+      return validateEndpoint(id, endpoint);
+    } catch {
+      return undefined;
+    }
   }
 
   defaultModel(): string | undefined {
@@ -282,12 +345,13 @@ export class DesktopSettingsService {
 
   /** Return cached discovered realtime voice models per provider without triggering network traffic. */
   cachedRealtimeVoiceModels(): Partial<Record<'openai' | 'google', string[]>> {
+    // Persisted per provider so Smart Auto resolves the same engine after a restart; an entry
+    // discovered on a different endpoint than the one now configured is ignored.
     const out: Partial<Record<'openai' | 'google', string[]>> = {};
-    for (const [key, discovery] of this.cache.entries()) {
-      const realtime = discovery.voiceModels?.realtime;
-      if (!realtime?.length) continue;
-      if (key.startsWith('openai:')) out.openai = [...realtime];
-      else if (key.startsWith('google:')) out.google = [...realtime];
+    const all = this.loadRealtimeModels();
+    for (const provider of ['openai', 'google'] as const) {
+      const entry = all[provider];
+      if (entry?.models.length && entry.endpoint === this.configuredEndpoint(provider)) out[provider] = [...entry.models];
     }
     return out;
   }

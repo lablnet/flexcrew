@@ -5,6 +5,7 @@ import {
 } from '@flexcrew/core/services/voice/index.js';
 import type { AgentMode } from '@flexcrew/core/types/agent.js';
 import { desktopSettings } from '../settings/settingsService.js';
+import { openAiRunTaskTool } from './voiceToolSchema.js';
 
 export interface OpenAIRealtimeSessionRequest {
   model?: string;
@@ -55,24 +56,7 @@ export async function createOpenAIRealtimeSession(
     hasAgentToolBridge: true,
   });
 
-  const tools = [
-    {
-      type: 'function',
-      name: 'run_flexcrew_task',
-      description:
-        'Delegate a workspace action to FlexCrew (read or edit files, run tools, search code/web, update designs/diagrams, use connected workspace apps). Always respect user approvals.',
-      parameters: {
-        type: 'object',
-        properties: {
-          task: {
-            type: 'string',
-            description: 'Clear, complete natural-language request for FlexCrew to execute in the active workspace.',
-          },
-        },
-        required: ['task'],
-      },
-    },
-  ];
+  const tools = [openAiRunTaskTool()];
 
   // Try the current GA `/realtime/client_secrets` endpoint first, then fall back to `/realtime/sessions`.
   const attempts: Array<{ url: string; body: Record<string, unknown>; sdpUrl: string }> = [

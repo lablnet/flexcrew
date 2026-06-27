@@ -1,4 +1,4 @@
-import { BrowserWindow, shell, type IpcMainInvokeEvent } from 'electron';
+import { shell, type IpcMainInvokeEvent, type WebContents } from 'electron';
 import {
   buildVoiceSystemPrompt,
   isCallSupportedForMode,
@@ -6,11 +6,8 @@ import {
   resolveDictationBackend,
   resolveTtsBackend,
   resolveVoiceCallEngine,
-  type OfflineVoiceModelId,
   type VoiceCapabilitiesSummary,
 } from '@flexcrew/core/services/voice/index.js';
-import type { MessageAttachment } from '@flexcrew/core/types/attachment.js';
-import type { ProviderId } from '@flexcrew/core/services/settings/types.js';
 import { desktopSettings } from '../settings/settingsService.js';
 import { getCurrentState, sendMessage } from '../agentHost.js';
 import { showOpenDialog, parentFromEvent } from '../dialogUtils.js';
@@ -20,55 +17,74 @@ import {
   requestMediaPermission,
   selectPendingScreenSource,
 } from '../voice/voicePermissions.js';
-import { transcribeAudio, type TranscribeAudioRequest } from '../voice/sttService.js';
+import { transcribeAudio } from '../voice/sttService.js';
 import { getLocalSttStatus, getLocalTtsStatus } from '../voice/localSttService.js';
 import { voiceOnnxManager } from '../voice/voiceOnnxManager.js';
-import { synthesizeSpeech, type SynthesizeSpeechRequest } from '../voice/ttsService.js';
+import { synthesizeSpeech } from '../voice/ttsService.js';
 import { createOpenAIRealtimeSession } from '../voice/openaiRealtimeBridge.js';
-import { GeminiLiveBridge, type GeminiLiveEvent } from '../voice/geminiLiveBridge.js';
+import { GeminiLiveBridge } from '../voice/geminiLiveBridge.js';
 import { recordVoiceTranscript, runVoiceAgentTask } from '../voice/voiceToolBridge.js';
+import { getConfiguredProviders, voiceContext } from '../voice/voiceProviders.js';
 import { voicePresenceBus } from '../voice/presenceBus.js';
 import { crewWindowManager } from '../crews/crewWindow.js';
+import { AVATAR_PICKER_EXTENSIONS, importCustomAvatar } from '../crews/crewAvatar.js';
+import { trustScopeOf } from '../ipcSecurity.js';
+import { focusPrimaryWindow, getPrimaryWindow, sendToPrimaryWindow } from '../windowRegistry.js';
+import { validateExistingAttachments } from '../attachmentValidation.js';
+import {
+  parseAgentTask,
+  parseCapabilitiesOverride,
+  parseCascadeTurn,
+  parseCrewAction,
+  parseLiveAudio,
+  parseLiveFrame,
+  parseLiveText,
+  parseOfflineModelId,
+  parseQuickPrompt,
+  parseRealtimeStartOptions,
+  parseScreenSourceId,
+  parseSynthesizeInput,
+  parseToolResponse,
+  parseTranscribeInput,
+  parseTranscript,
+} from './voiceSchemas.js';
 
 type HandleFn = (channel: string, handler: (event: IpcMainInvokeEvent, ...args: any[]) => any) => void;
 
-function getMainWindow(): BrowserWindow | null {
-  const wins = BrowserWindow.getAllWindows().filter((w) => !w.isDestroyed() && w.getTitle() !== 'FlexCrew Crew Companion');
-  return wins[0] ?? null;
+/**
+ * Gemini Live bridges, one per requesting renderer. A bridge lives only as long as the page that
+ * started it: it is stopped when that WebContents is destroyed, crashes, or navigates/reloads, so
+ * a socket (and the user's microphone stream) can never outlive its call UI.
+ */
+const geminiBridges = new Map<number, GeminiLiveBridge>();
+
+function bridgeFor(sender: WebContents): GeminiLiveBridge {
+  const existing = geminiBridges.get(sender.id);
+  if (existing) return existing;
+  const bridge = new GeminiLiveBridge((event) => {
+    if (!sender.isDestroyed()) sender.send('voice:gemini-live-event', event);
+  });
+  geminiBridges.set(sender.id, bridge);
+  const release = () => {
+    bridge.stop();
+    if (geminiBridges.get(sender.id) === bridge) geminiBridges.delete(sender.id);
+    sender.removeListener('render-process-gone', release);
+    sender.removeListener('did-navigate', release);
+  };
+  sender.once('destroyed', release);
+  sender.on('render-process-gone', release);
+  sender.on('did-navigate', release);
+  return bridge;
 }
 
-function sendToMain(channel: string, payload: unknown): void {
-  const win = getMainWindow();
-  if (win && !win.isDestroyed()) {
-    win.webContents.send(channel, payload);
-  }
-}
-
-function getConfiguredProviders(): Set<ProviderId> {
-  const snap = desktopSettings.snapshot();
-  const configured = new Set<ProviderId>();
-  for (const p of snap.providers) {
-    if (p.hasKey || p.id === 'ollama' || p.id === 'compatible') {
-      configured.add(p.id);
-    }
-  }
-  return configured;
-}
-
-let geminiBridge: GeminiLiveBridge | null = null;
-
-function ensureGeminiBridge(): GeminiLiveBridge {
-  if (!geminiBridge) {
-    geminiBridge = new GeminiLiveBridge((event: GeminiLiveEvent) => {
-      sendToMain('voice:gemini-live-event', event);
-    });
-  }
-  return geminiBridge;
+function activeProvider() {
+  const state = getCurrentState();
+  return state?.model ? parseVoiceModelId(state.model).provider ?? undefined : undefined;
 }
 
 export function disposeVoiceRuntimes(): void {
-  geminiBridge?.stop();
-  geminiBridge = null;
+  for (const bridge of geminiBridges.values()) bridge.stop();
+  geminiBridges.clear();
   voiceOnnxManager.dispose();
   crewWindowManager.dispose();
 }
@@ -77,7 +93,7 @@ export function registerVoiceAndCrewHandlers(handle: HandleFn): void {
   // ---- Permissions & screen-share source enumeration ----
   handle('voice:permissions', () => getMediaPermissionStatus());
 
-  handle('voice:request-permission', (_e, kind: 'microphone' | 'camera' | 'screen') => {
+  handle('voice:request-permission', (_e, kind: unknown) => {
     if (kind !== 'microphone' && kind !== 'camera' && kind !== 'screen') {
       throw new Error('Invalid media permission kind.');
     }
@@ -86,205 +102,159 @@ export function registerVoiceAndCrewHandlers(handle: HandleFn): void {
 
   handle('voice:screen-sources', () => listScreenShareSources());
 
-  handle('voice:select-screen-source', (_e, sourceId: string) => {
-    if (typeof sourceId !== 'string') throw new Error('Invalid screen source ID.');
-    selectPendingScreenSource(sourceId);
+  handle('voice:select-screen-source', (_e, sourceId: unknown) => {
+    selectPendingScreenSource(parseScreenSourceId(sourceId));
     return true;
   });
 
   // ---- Capabilities & transparent call engine resolution ----
-  handle(
-    'voice:capabilities',
-    (
-      _e,
-      override?: { engine: 'cascade' } | { engine: 'native-realtime'; provider: 'openai' | 'google' }
-    ): VoiceCapabilitiesSummary => {
-      const state = getCurrentState();
-      const snap = desktopSettings.snapshot();
-      const prefs = snap.preferences;
-      const activeModel = state?.model || desktopSettings.defaultModel() || 'openai:gpt-4o';
-      const activeMode = state?.agentMode ?? 'cowork';
-      const configured = getConfiguredProviders();
-      const { provider: activeProvider } = parseVoiceModelId(activeModel);
-      const discoveredRealtimeModels = desktopSettings.cachedRealtimeVoiceModels();
-      const localStt = getLocalSttStatus(prefs.voiceOfflineSttModel);
-      const localTts = getLocalTtsStatus();
+  handle('voice:capabilities', (_e, rawOverride: unknown): VoiceCapabilitiesSummary => {
+    const override = parseCapabilitiesOverride(rawOverride);
+    const state = getCurrentState();
+    const prefs = desktopSettings.store.read().preferences;
+    const activeModel = state?.model || desktopSettings.defaultModel() || 'openai:gpt-4o';
+    const activeMode = state?.agentMode ?? 'cowork';
+    const configured = getConfiguredProviders();
+    const { provider } = parseVoiceModelId(activeModel);
+    const discoveredRealtimeModels = desktopSettings.cachedRealtimeVoiceModels();
+    const localStt = getLocalSttStatus(prefs.voiceOfflineSttModel);
+    const localTts = getLocalTtsStatus();
 
-      const resolution = resolveVoiceCallEngine({
-        activeModel,
+    const resolution = resolveVoiceCallEngine({
+      activeModel,
+      configuredProviders: configured,
+      preferences: {
+        voiceCallEngine: prefs.voiceCallEngine,
+        voicePinnedProvider: prefs.voicePinnedProvider,
+        voiceRealtimeModel: prefs.voiceRealtimeModel,
+      },
+      discoveredRealtimeModels,
+      sessionOverride: override,
+    });
+
+    const configuredRealtimeProviders: Array<'openai' | 'google'> = [];
+    if (configured.has('openai')) configuredRealtimeProviders.push('openai');
+    if (configured.has('google')) configuredRealtimeProviders.push('google');
+
+    return {
+      activeModel,
+      activeMode,
+      callSupportedInMode: isCallSupportedForMode(activeMode),
+      dictationBackend: resolveDictationBackend({
+        activeProvider: provider ?? undefined,
         configuredProviders: configured,
-        preferences: {
-          voiceCallEngine: prefs.voiceCallEngine,
-          voicePinnedProvider: prefs.voicePinnedProvider,
-          voiceRealtimeModel: prefs.voiceRealtimeModel,
-        },
-        discoveredRealtimeModels,
-        sessionOverride: override,
-      });
+        preference: prefs.voiceDictationBackend,
+        localSttAvailable: localStt.available,
+      }),
+      ttsBackend: resolveTtsBackend({
+        activeProvider: provider ?? undefined,
+        configuredProviders: configured,
+        preference: prefs.voiceTtsBackend,
+        localTtsAvailable: localTts.available,
+      }),
+      defaultCallResolution: resolution,
+      configuredRealtimeProviders,
+      discoveredRealtimeModels,
+      localStt,
+      localTts,
+    };
+  });
 
-      const configuredRealtimeProviders: Array<'openai' | 'google'> = [];
-      if (configured.has('openai')) configuredRealtimeProviders.push('openai');
-      if (configured.has('google')) configuredRealtimeProviders.push('google');
-
-      return {
-        activeModel,
-        activeMode,
-        callSupportedInMode: isCallSupportedForMode(activeMode),
-        dictationBackend: resolveDictationBackend({
-          activeProvider,
-          configuredProviders: configured,
-          preference: prefs.voiceDictationBackend,
-          localSttAvailable: localStt.available,
-        }),
-        ttsBackend: resolveTtsBackend({
-          activeProvider,
-          configuredProviders: configured,
-          preference: prefs.voiceTtsBackend,
-          localTtsAvailable: localTts.available,
-        }),
-        defaultCallResolution: resolution,
-        configuredRealtimeProviders,
-        discoveredRealtimeModels,
-        localStt,
-        localTts,
-      };
-    }
-  );
-
-  // ---- Offline ONNX voice models (Whisper STT & Kokoro TTS in isolated utilityProcess) ----
+  // ---- Offline ONNX voice models (Whisper STT & Kokoro TTS) ----
   handle('voice:offline-models', () => voiceOnnxManager.snapshot());
-
-  handle('voice:download-offline-model', (_e, modelId: OfflineVoiceModelId) => {
-    return voiceOnnxManager.downloadModel(modelId);
-  });
-
-  handle('voice:cancel-offline-download', (_e, modelId: OfflineVoiceModelId) => {
-    return voiceOnnxManager.cancelDownload(modelId);
-  });
-
-  handle('voice:delete-offline-model', (_e, modelId: OfflineVoiceModelId) => {
-    return voiceOnnxManager.deleteModel(modelId);
-  });
-
+  handle('voice:download-offline-model', (_e, modelId: unknown) => voiceOnnxManager.downloadModel(parseOfflineModelId(modelId)));
+  handle('voice:cancel-offline-download', (_e, modelId: unknown) => voiceOnnxManager.cancelDownload(parseOfflineModelId(modelId)));
+  handle('voice:delete-offline-model', (_e, modelId: unknown) => voiceOnnxManager.deleteModel(parseOfflineModelId(modelId)));
   handle('voice:open-offline-models-dir', () => voiceOnnxManager.openModelsFolder());
 
-  handle('voice:open-model-source', (_e, url: string) => {
-    if (typeof url !== 'string' || !url.startsWith('https://huggingface.co/onnx-community/')) {
+  handle('voice:open-model-source', (_e, url: unknown) => {
+    if (typeof url !== 'string' || url.length > 512 || !url.startsWith('https://huggingface.co/onnx-community/')) {
       throw new Error('Only trusted official Hugging Face model pages can be opened.');
     }
     return shell.openExternal(url);
   });
 
   // ---- Dictation STT & Cascade TTS ----
-  handle('voice:transcribe', (_e, request: TranscribeAudioRequest) => {
-    const state = getCurrentState();
-    const activeProvider = state?.model ? parseVoiceModelId(state.model).provider : undefined;
-    return transcribeAudio({ ...request, activeProvider });
-  });
+  handle('voice:transcribe', (_e, request: unknown) =>
+    transcribeAudio({ ...parseTranscribeInput(request), activeProvider: activeProvider() })
+  );
 
-  handle('voice:synthesize', (_e, request: SynthesizeSpeechRequest) => {
-    const state = getCurrentState();
-    const activeProvider = state?.model ? parseVoiceModelId(state.model).provider : undefined;
-    return synthesizeSpeech({ ...request, activeProvider });
-  });
+  handle('voice:synthesize', (_e, request: unknown) =>
+    synthesizeSpeech({ ...parseSynthesizeInput(request), activeProvider: activeProvider() })
+  );
 
   // ---- OpenAI Realtime WebRTC ephemeral token ----
-  handle(
-    'voice:openai-realtime-session',
-    (_e, options: { model?: string; voice?: string; hasScreenShare?: boolean; hasCamera?: boolean }) => {
-      const state = getCurrentState();
-      return createOpenAIRealtimeSession({
-        model: options?.model,
-        voice: options?.voice,
-        mode: state?.agentMode ?? 'chat',
-        workspaceName: state?.projectRoot?.split(/[/\\]/).pop(),
-        hasScreenShare: !!options?.hasScreenShare,
-        hasCamera: !!options?.hasCamera,
-      });
-    }
-  );
+  handle('voice:openai-realtime-session', (_e, rawOptions: unknown) => {
+    const options = parseRealtimeStartOptions(rawOptions);
+    return createOpenAIRealtimeSession({ ...options, ...voiceContext() });
+  });
 
-  // ---- Google Gemini Live main-process WebSocket bridge ----
-  handle(
-    'voice:gemini-live-start',
-    (_e, options: { model?: string; voice?: string; hasScreenShare?: boolean; hasCamera?: boolean }) => {
-      const state = getCurrentState();
-      return ensureGeminiBridge().start({
-        model: options?.model,
-        voice: options?.voice,
-        mode: state?.agentMode ?? 'chat',
-        workspaceName: state?.projectRoot?.split(/[/\\]/).pop(),
-        hasScreenShare: !!options?.hasScreenShare,
-        hasCamera: !!options?.hasCamera,
-      });
-    }
-  );
+  // ---- Google Gemini Live main-process WebSocket bridge (one per requesting renderer) ----
+  handle('voice:gemini-live-start', (event, rawOptions: unknown) => {
+    const options = parseRealtimeStartOptions(rawOptions);
+    return bridgeFor(event.sender).start({ ...options, ...voiceContext() });
+  });
 
-  handle('voice:gemini-live-audio', (_e, pcm16kBase64: string) => {
-    geminiBridge?.sendAudioChunk(pcm16kBase64);
+  handle('voice:gemini-live-audio', (event, pcm16kBase64: unknown) => {
+    geminiBridges.get(event.sender.id)?.sendAudioChunk(parseLiveAudio(pcm16kBase64));
     return true;
   });
 
-  handle('voice:gemini-live-frame', (_e, jpegBase64: string) => {
-    geminiBridge?.sendVideoFrame(jpegBase64);
+  handle('voice:gemini-live-frame', (event, jpegBase64: unknown) => {
+    geminiBridges.get(event.sender.id)?.sendVideoFrame(parseLiveFrame(jpegBase64));
     return true;
   });
 
-  handle('voice:gemini-live-text', (_e, text: string) => {
-    geminiBridge?.sendText(text);
+  handle('voice:gemini-live-text', (event, text: unknown) => {
+    geminiBridges.get(event.sender.id)?.sendText(parseLiveText(text));
     return true;
   });
 
-  handle('voice:gemini-live-tool-response', (_e, callId: string, name: string, output: string) => {
-    geminiBridge?.sendToolResponse(callId, name, output);
+  handle('voice:gemini-live-tool-response', (event, callId: unknown, name: unknown, output: unknown) => {
+    const response = parseToolResponse(callId, name, output);
+    geminiBridges.get(event.sender.id)?.sendToolResponse(response.callId, response.name, response.output);
     return true;
   });
 
-  handle('voice:gemini-live-stop', () => {
-    geminiBridge?.stop();
+  handle('voice:gemini-live-stop', (event) => {
+    geminiBridges.get(event.sender.id)?.stop();
     return true;
   });
 
   // ---- Agent tool bridge, Cascade voice turns & unified transcript persistence ----
-  handle('voice:run-agent-task', (_e, task: string) => runVoiceAgentTask(task));
-
-  handle(
-    'voice:send-cascade-turn',
-    async (
-      _e,
-      input: {
-        text: string;
-        attachments?: MessageAttachment[];
-        hasScreenShare?: boolean;
-        hasCamera?: boolean;
-      }
-    ) => {
-      const state = getCurrentState();
-      const voiceGuidance = buildVoiceSystemPrompt({
-        mode: state?.agentMode ?? 'chat',
-        workspaceName: state?.projectRoot?.split(/[/\\]/).pop(),
-        hasScreenShare: !!input?.hasScreenShare,
-        hasCamera: !!input?.hasCamera,
-        hasAgentToolBridge: false,
-      });
-      return sendMessage(
-        input?.text ?? '',
-        undefined,
-        input?.attachments,
-        `## Active Voice Call Instructions\n${voiceGuidance}`
-      );
+  handle('voice:run-agent-task', (_e, task: unknown) => {
+    let parsed: string;
+    try {
+      parsed = parseAgentTask(task);
+    } catch (error) {
+      // The realtime model gets a structured error instead of an IPC rejection.
+      return JSON.stringify({ ok: false, error: error instanceof Error ? error.message : 'Invalid task.' });
     }
-  );
+    return runVoiceAgentTask(parsed);
+  });
 
-  handle('voice:save-transcript', (_e, role: 'user' | 'assistant', text: string, modelLabel?: string) => {
-    if (role !== 'user' && role !== 'assistant') throw new Error('Invalid transcript role.');
-    return recordVoiceTranscript(role, text, modelLabel);
+  handle('voice:send-cascade-turn', async (_e, rawInput: unknown) => {
+    const input = parseCascadeTurn(rawInput);
+    const state = getCurrentState();
+    const attachments = state ? validateExistingAttachments(input.attachments, state.sessionName) : undefined;
+    const voiceGuidance = buildVoiceSystemPrompt({
+      ...voiceContext(),
+      hasScreenShare: input.hasScreenShare,
+      hasCamera: input.hasCamera,
+      hasAgentToolBridge: false,
+    });
+    return sendMessage(input.text, undefined, attachments, `## Active Voice Call Instructions\n${voiceGuidance}`);
+  });
+
+  handle('voice:save-transcript', (_e, role: unknown, text: unknown, modelLabel: unknown) => {
+    const parsed = parseTranscript(role, text, modelLabel);
+    return recordVoiceTranscript(parsed.role, parsed.text, parsed.modelLabel);
   });
 
   // ---- Presence bus (Main <-> Desktop Crew sync) ----
   handle('voice:get-presence', () => voicePresenceBus.snapshot());
 
-  handle('voice:update-presence', (_e, patch: Record<string, unknown>) => {
+  handle('voice:update-presence', (_e, patch: unknown) => {
     voicePresenceBus.updateVoice(patch);
     return voicePresenceBus.snapshot();
   });
@@ -299,20 +269,23 @@ export function registerVoiceAndCrewHandlers(handle: HandleFn): void {
     visible: crewWindowManager.toggle(),
   }));
 
-  handle('crew:set-visible', (_e, visible: boolean) => {
-    if (visible) crewWindowManager.show();
-    else crewWindowManager.hide();
+  handle('crew:set-visible', (event, visible: unknown) => {
+    if (typeof visible !== 'boolean') throw new Error('Invalid visibility.');
+    // The Crew may only hide itself; showing it is an application-window action.
+    if (visible && trustScopeOf(event.sender) === 'application') crewWindowManager.show({ userInitiated: true });
+    else if (!visible) crewWindowManager.hide({ userInitiated: true });
     return { visible: crewWindowManager.isVisible };
   });
 
-  handle('crew:set-interactive', (_e, interactive: boolean) => {
-    crewWindowManager.setInteractive(!!interactive);
+  handle('crew:set-interactive', (_e, interactive: unknown) => {
+    crewWindowManager.setInteractive(interactive === true);
     return true;
   });
 
-  handle('crew:move-by', (_e, dx: number, dy: number) => {
+  handle('crew:move-by', (_e, dx: unknown, dy: unknown) => {
     if (typeof dx === 'number' && typeof dy === 'number' && Number.isFinite(dx) && Number.isFinite(dy)) {
-      crewWindowManager.moveBy(dx, dy);
+      // Bound one drag step so a buggy renderer cannot fling the window off every display.
+      crewWindowManager.moveBy(Math.max(-500, Math.min(500, dx)), Math.max(-500, Math.min(500, dy)));
     }
     return true;
   });
@@ -322,45 +295,36 @@ export function registerVoiceAndCrewHandlers(handle: HandleFn): void {
     return true;
   });
 
+  /**
+   * Pick a custom avatar: the image is validated (type by magic bytes, ≤ 1.5 MB, no SVG) and copied
+   * to `$FLEXCREW_HOME/crew/avatar.<ext>`. The returned managed path is what the renderer saves as
+   * `crewCustomAvatarPath`; any other path in that preference is ignored by the presence bus.
+   */
   handle('crew:pick-custom-avatar', async (event) => {
     const result = await showOpenDialog(parentFromEvent(event), {
       title: 'Choose custom Crew avatar image',
       properties: ['openFile'],
-      filters: [{ name: 'Images', extensions: ['png', 'jpg', 'jpeg', 'webp', 'gif', 'svg'] }],
+      filters: [{ name: 'Images', extensions: AVATAR_PICKER_EXTENSIONS }],
     });
     if (result.canceled || result.filePaths.length === 0) return null;
-    return result.filePaths[0]!;
+    return importCustomAvatar(result.filePaths[0]!);
   });
 
   handle('crew:focus-main', () => {
-    const main = getMainWindow();
-    if (main) {
-      if (main.isMinimized()) main.restore();
-      main.show();
-      main.focus();
-    }
+    focusPrimaryWindow();
     return true;
   });
 
-  handle('crew:quick-prompt', async (_e, text: string) => {
-    const clean = typeof text === 'string' ? text.trim() : '';
-    if (!clean) return false;
-    return sendMessage(clean);
-  });
+  handle('crew:quick-prompt', async (_e, text: unknown) => sendMessage(parseQuickPrompt(text)));
 
-  handle(
-    'crew:trigger-action',
-    (_e, action: 'start-call' | 'toggle-mute' | 'toggle-screen' | 'end-call' | 'open-settings') => {
-      const main = getMainWindow();
-      if (action === 'open-settings' || action === 'start-call' || action === 'toggle-screen') {
-        if (main) {
-          if (main.isMinimized()) main.restore();
-          main.show();
-          main.focus();
-        }
-      }
-      sendToMain('crew:action', { action });
-      return true;
+  handle('crew:trigger-action', (_e, rawAction: unknown) => {
+    const action = parseCrewAction(rawAction);
+    if (action === 'open-settings' || action === 'start-call' || action === 'toggle-screen') {
+      // Recreates the app window if it was closed, so the action has a UI to land in.
+      focusPrimaryWindow();
     }
-  );
+    if (!getPrimaryWindow()) return false;
+    sendToPrimaryWindow('crew:action', { action });
+    return true;
+  });
 }

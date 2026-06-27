@@ -82,7 +82,7 @@ function createWindow(logoPath: string): BrowserWindow {
     backgroundColor: '#0c0c0f',
     icon: nativeImage.createFromPath(logoPath),
     webPreferences: {
-      preload: join(__dirname, '../preload/index.mjs'),
+      preload: join(__dirname, '../preload/index.cjs'),
       sandbox: false,
       contextIsolation: true,
     },

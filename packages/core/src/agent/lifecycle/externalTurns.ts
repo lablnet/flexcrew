@@ -40,8 +40,8 @@ export interface ExternalTurnWriterOptions {
   maxChars?: number;
   /** Most entries waiting for a running turn. Default 200. */
   maxQueued?: number;
-  /** Called after messages were written and persisted (e.g. to publish the new history). */
-  onWritten?: (target: ExternalTurnTarget, count: number) => void;
+  /** Called after messages were written and persisted (e.g. to publish them to the UI). */
+  onWritten?: (target: ExternalTurnTarget, messages: readonly BaseMessage[]) => void;
   now?: () => Date;
   createId?: () => string;
 }
@@ -154,7 +154,7 @@ export class ExternalTurnWriter {
     const history = target.context.state.messages;
     history.splice(findExternalInsertIndex(history), 0, ...messages);
     target.saveHistory();
-    this.options.onWritten?.(target, messages.length);
+    this.options.onWritten?.(target, messages);
   }
 
   private buildMessage(turn: ExternalTurn): BaseMessage | null {

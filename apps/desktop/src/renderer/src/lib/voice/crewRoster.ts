@@ -37,7 +37,7 @@ export const CREW_ROSTER: CrewCharacterPreset[] = [
     id: 'custom',
     name: 'Custom Crew',
     roleTag: 'Your Avatar',
-    description: 'Upload your own PNG, SVG, WebP, or GIF image with live mood & audio rings.',
+    description: 'Use your own PNG, JPEG, GIF or WebP picture (up to 1.5 MB).',
   },
 ];
 

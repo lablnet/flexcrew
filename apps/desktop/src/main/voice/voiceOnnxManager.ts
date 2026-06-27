@@ -1,4 +1,4 @@
-import { BrowserWindow, shell, utilityProcess, type UtilityProcess } from 'electron';
+import { net, shell, utilityProcess, type UtilityProcess } from 'electron';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { dirname } from 'node:path';
@@ -20,9 +20,17 @@ import {
   getVoiceModelsCacheDir,
   isKokoroModelInstalled,
   isOfflineModelInstalled,
+  writeInstalledMarker,
 } from './offlineModelStore.js';
+import { downloadAndVerifyModel } from './offlineModelDownloader.js';
+import { invalidateLocalSpeechDetection } from './localSttService.js';
+import { voiceWorkerEnvironment } from './voiceWorkerEnv.js';
+import { getPrimaryWebContents } from '../windowRegistry.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
+
+/** Whole-download ceiling for slow connections. */
+const DOWNLOAD_TIMEOUT_MS = 20 * 60_000;
 
 interface LiveDownloadState {
   status: OfflineModelDownloadStatus;
@@ -31,7 +39,6 @@ interface LiveDownloadState {
   totalBytes?: number;
   percent?: number;
   error?: string;
-  requestId?: string;
 }
 
 interface PendingRpc {
@@ -41,15 +48,19 @@ interface PendingRpc {
 }
 
 /**
- * Host supervisor for FlexCrew's isolated Electron `utilityProcess` ONNX worker.
- * Handles transparent downloads into `~/.flexcrew/models/voice/`, live progress streaming,
- * cancellation, model deletion, and off-main-thread Whisper STT & Kokoro TTS inference.
+ * Host supervisor for offline voice models.
+ *
+ * - Downloads run in the host (`offlineModelDownloader`): pinned revision, per-file SHA-256/size
+ *   verification, atomic install + marker. Cancelling aborts only that download.
+ * - Inference (Whisper STT, Kokoro TTS) runs in an isolated `utilityProcess` with an allowlisted
+ *   environment; it loads verified files from disk only and processes one request at a time.
+ *   A request that times out kills the worker so it cannot keep running in the background.
  */
 class VoiceOnnxManager {
   private worker: UtilityProcess | null = null;
   private pending = new Map<string, PendingRpc>();
   private liveDownloads = new Map<OfflineVoiceModelId, LiveDownloadState>();
-  private activeDownloadId: OfflineVoiceModelId | null = null;
+  private activeDownload: { modelId: OfflineVoiceModelId; controller: AbortController } | null = null;
 
   getCacheRootDir(): string {
     return getVoiceModelsCacheDir();
@@ -57,10 +68,6 @@ class VoiceOnnxManager {
 
   getModelInstallDir(modelId: OfflineVoiceModelId): string {
     return getOfflineModelInstallDir(modelId);
-  }
-
-  private getMarkerPath(modelId: OfflineVoiceModelId): string {
-    return getOfflineModelMarkerPath(modelId);
   }
 
   isInstalled(modelId: OfflineVoiceModelId): boolean {
@@ -81,20 +88,12 @@ class VoiceOnnxManager {
       const installDir = this.getModelInstallDir(spec.id);
       const installed = this.isInstalled(spec.id);
       const live = this.liveDownloads.get(spec.id);
-      const installedBytes = installed ? directorySizeBytes(installDir) : 0;
-
-      const status: OfflineModelDownloadStatus = live
-        ? live.status
-        : installed
-          ? 'ready'
-          : 'not-installed';
-
       return {
         spec,
         installed,
         installDir,
-        installedBytes,
-        status,
+        installedBytes: installed ? directorySizeBytes(installDir) : 0,
+        status: live ? live.status : installed ? 'ready' : 'not-installed',
         currentFile: live?.currentFile,
         loadedBytes: live?.loadedBytes,
         totalBytes: live?.totalBytes,
@@ -102,73 +101,39 @@ class VoiceOnnxManager {
         error: live?.error,
       };
     });
-
     return { cacheRootDir, models };
   }
 
+  /** Progress goes to the app window only (Settings shows it). */
   private broadcastSnapshot(): void {
-    const snap = this.snapshot();
-    for (const win of BrowserWindow.getAllWindows()) {
-      if (!win.isDestroyed()) {
-        win.webContents.send('voice:offline-model-progress', snap);
-      }
-    }
+    getPrimaryWebContents()?.send('voice:offline-model-progress', this.snapshot());
   }
 
   private ensureWorker(): UtilityProcess {
     if (this.worker) return this.worker;
 
-    const workerPath = path.join(__dirname, 'voiceOnnxWorker.js');
     const cacheDir = this.getCacheRootDir();
     fs.mkdirSync(cacheDir, { recursive: true });
-
-    const proc = utilityProcess.fork(workerPath, [], {
+    const proc = utilityProcess.fork(path.join(__dirname, 'voiceOnnxWorker.js'), [], {
       serviceName: 'FlexCrew Voice ONNX Worker',
-      env: {
-        ...process.env,
-        HF_HOME: cacheDir,
-        TRANSFORMERS_CACHE: cacheDir,
-      },
+      // Never `process.env`: the worker must not see API keys or tokens.
+      env: voiceWorkerEnvironment(process.env, cacheDir),
     });
 
     proc.on('message', (raw: unknown) => {
       const msg = (raw && typeof raw === 'object' ? raw : {}) as Record<string, any>;
-      if (msg.type === 'progress' && msg.modelId) {
-        const modelId = msg.modelId as OfflineVoiceModelId;
-        this.liveDownloads.set(modelId, {
-          status: msg.status ?? 'downloading',
-          currentFile: typeof msg.file === 'string' ? msg.file : undefined,
-          loadedBytes: typeof msg.loadedBytes === 'number' ? msg.loadedBytes : undefined,
-          totalBytes: typeof msg.totalBytes === 'number' ? msg.totalBytes : undefined,
-          percent: typeof msg.percent === 'number' ? msg.percent : undefined,
-          requestId: typeof msg.id === 'string' ? msg.id : undefined,
-        });
-        this.broadcastSnapshot();
-        return;
-      }
-
       const id = typeof msg.id === 'string' ? msg.id : '';
       const entry = this.pending.get(id);
       if (!entry) return;
       this.pending.delete(id);
       clearTimeout(entry.timer);
-
-      if (msg.type === 'error') {
-        entry.reject(new Error(String(msg.message ?? 'Offline voice worker failed.')));
-      } else {
-        entry.resolve(msg.data);
-      }
+      if (msg.type === 'error') entry.reject(new Error(String(msg.message ?? 'Offline voice worker failed.')));
+      else entry.resolve(msg.data);
     });
 
     proc.on('exit', () => {
-      if (this.worker === proc) {
-        this.worker = null;
-      }
-      for (const [id, entry] of this.pending.entries()) {
-        clearTimeout(entry.timer);
-        entry.reject(new Error('Offline voice worker stopped unexpectedly.'));
-        this.pending.delete(id);
-      }
+      if (this.worker === proc) this.worker = null;
+      this.rejectPending('Offline voice worker stopped unexpectedly.');
     });
 
     this.worker = proc;
@@ -182,72 +147,80 @@ class VoiceOnnxManager {
       const timer = setTimeout(() => {
         this.pending.delete(id);
         reject(new Error('Offline voice operation timed out.'));
+        // Stop the stuck work instead of letting it finish unobserved.
+        this.killWorker('Offline voice worker restarted after a timeout.');
       }, timeoutMs);
-
       this.pending.set(id, { resolve, reject, timer });
       proc.postMessage({ ...payload, id });
     });
   }
 
-  /** Download & verify an offline ONNX model transparently into `~/.flexcrew/models/voice/`. */
+  /** Download & verify an offline ONNX model into `~/.flexcrew/models/voice/`. */
   async downloadModel(modelId: OfflineVoiceModelId): Promise<OfflineModelsSnapshot> {
-    if (!getOfflineVoiceModelSpec(modelId)) {
-      throw new Error(`Unknown offline voice model: ${modelId}`);
-    }
-    if (this.activeDownloadId && this.activeDownloadId !== modelId) {
+    const spec = getOfflineVoiceModelSpec(modelId);
+    if (!spec) throw new Error(`Unknown offline voice model: ${modelId}`);
+    if (this.activeDownload) {
+      if (this.activeDownload.modelId === modelId) return this.snapshot();
       throw new Error('Wait for the current offline model download to finish or cancel it first.');
     }
 
-    this.activeDownloadId = modelId;
-    this.liveDownloads.set(modelId, {
-      status: 'downloading',
-      percent: 0,
-    });
+    const controller = new AbortController();
+    const download = { modelId, controller };
+    this.activeDownload = download;
+    this.liveDownloads.set(modelId, { status: 'downloading', percent: 0, totalBytes: spec.estimatedBytes });
     this.broadcastSnapshot();
 
+    let lastEmit = 0;
     try {
-      await this.callWorker(
-        {
-          type: 'download',
-          modelId,
-          cacheDir: this.getCacheRootDir(),
-          markerPath: this.getMarkerPath(modelId),
+      // The worker may hold the previous files open; unload before replacing them.
+      if (this.worker) await this.callWorker({ type: 'unload', modelId }, 5_000).catch(() => undefined);
+      await downloadAndVerifyModel(spec, {
+        cacheRoot: this.getCacheRootDir(),
+        installDir: this.getModelInstallDir(modelId),
+        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS)]),
+        fetchImpl: (url, init) => net.fetch(url, init),
+        onProgress: (progress) => {
+          const now = Date.now();
+          if (now - lastEmit < 120) return;
+          lastEmit = now;
+          this.liveDownloads.set(modelId, {
+            status: 'downloading',
+            currentFile: progress.file,
+            loadedBytes: progress.loadedBytes,
+            totalBytes: progress.totalBytes,
+            percent: progress.percent,
+          });
+          this.broadcastSnapshot();
         },
-        10 * 60_000 // Allow up to 10 minutes on slow connections
-      );
+      });
+      if (controller.signal.aborted) throw new Error('Download cancelled.');
+      writeInstalledMarker(spec);
       this.liveDownloads.delete(modelId);
-      this.activeDownloadId = null;
-      this.broadcastSnapshot();
       return this.snapshot();
     } catch (err: unknown) {
-      const wasCancelled = this.activeDownloadId !== modelId;
-      if (this.activeDownloadId === modelId) this.activeDownloadId = null;
-      if (wasCancelled) {
+      if (controller.signal.aborted) {
         this.liveDownloads.delete(modelId);
-      } else {
-        this.liveDownloads.set(modelId, {
-          status: 'error',
-          error: err instanceof Error ? err.message : 'Download failed.',
-        });
+        return this.snapshot();
       }
+      // Never leave a marker pointing at files that failed verification.
+      fs.rmSync(getOfflineModelMarkerPath(modelId), { force: true });
+      this.liveDownloads.set(modelId, {
+        status: 'error',
+        error: err instanceof Error ? err.message : 'Download failed.',
+      });
+      throw err;
+    } finally {
+      if (this.activeDownload === download) this.activeDownload = null;
+      invalidateLocalSpeechDetection();
       this.broadcastSnapshot();
-      if (!wasCancelled) throw err;
-      return this.snapshot();
     }
   }
 
-  /** Cancel an in-progress download immediately and remove partial files. */
+  /** Cancel an in-progress download; in-flight transcription/synthesis is not affected. */
   cancelDownload(modelId: OfflineVoiceModelId): OfflineModelsSnapshot {
-    if (this.activeDownloadId === modelId) {
-      this.activeDownloadId = null;
-      this.killWorker();
-      if (!this.isInstalled(modelId)) {
-        try {
-          fs.rmSync(this.getModelInstallDir(modelId), { recursive: true, force: true });
-        } catch {
-          /* ignore */
-        }
-      }
+    if (this.activeDownload?.modelId === modelId) {
+      // The downloader removes its staging directory; the previous install (if any) is untouched.
+      this.activeDownload.controller.abort();
     }
     this.liveDownloads.delete(modelId);
     this.broadcastSnapshot();
@@ -256,25 +229,22 @@ class VoiceOnnxManager {
 
   /** Unload from worker RAM and delete cached model files from disk to reclaim space. */
   async deleteModel(modelId: OfflineVoiceModelId): Promise<OfflineModelsSnapshot> {
-    if (!getOfflineVoiceModelSpec(modelId)) {
-      throw new Error(`Unknown offline voice model: ${modelId}`);
-    }
-    if (this.activeDownloadId === modelId) {
-      this.cancelDownload(modelId);
-    }
+    if (!getOfflineVoiceModelSpec(modelId)) throw new Error(`Unknown offline voice model: ${modelId}`);
+    if (this.activeDownload?.modelId === modelId) this.cancelDownload(modelId);
     if (this.worker) {
       try {
         await this.callWorker({ type: 'unload', modelId }, 5_000);
       } catch {
-        this.killWorker();
+        this.killWorker('Offline voice worker restarted.');
       }
     }
     try {
-      fs.rmSync(this.getMarkerPath(modelId), { force: true });
+      fs.rmSync(getOfflineModelMarkerPath(modelId), { force: true });
       fs.rmSync(this.getModelInstallDir(modelId), { recursive: true, force: true });
     } catch {
       /* ignore cleanup errors */
     }
+    invalidateLocalSpeechDetection();
     this.liveDownloads.delete(modelId);
     this.broadcastSnapshot();
     return this.snapshot();
@@ -289,47 +259,33 @@ class VoiceOnnxManager {
   }
 
   /** Run offline Whisper ONNX transcription inside the isolated utilityProcess worker. */
-  async transcribe(
-    wavBytes: Buffer,
-    modelId: 'whisper-tiny' | 'whisper-base',
-    language?: string
-  ): Promise<string> {
-    if (!this.isInstalled(modelId)) {
-      throw new Error(`Offline Whisper model (${modelId}) is not downloaded yet.`);
-    }
+  async transcribe(wavBytes: Buffer, modelId: 'whisper-tiny' | 'whisper-base', language?: string): Promise<string> {
+    if (!this.isInstalled(modelId)) throw new Error(`Offline Whisper model (${modelId}) is not downloaded yet.`);
     const res = await this.callWorker<{ text: string }>(
-      {
-        type: 'transcribe',
-        modelId,
-        cacheDir: this.getCacheRootDir(),
-        wavBase64: wavBytes.toString('base64'),
-        language,
-      },
+      { type: 'transcribe', modelId, wavBase64: wavBytes.toString('base64'), language },
       60_000
     );
     return (res?.text ?? '').trim();
   }
 
   /** Run offline Kokoro-82M ONNX neural speech synthesis inside the isolated utilityProcess worker. */
-  async synthesize(
-    text: string,
-    voice?: string
-  ): Promise<{ audioBase64: string; mimeType: string; voice: string }> {
-    if (!this.isKokoroInstalled()) {
-      throw new Error('Offline Kokoro voice model is not downloaded yet.');
-    }
+  async synthesize(text: string, voice?: string): Promise<{ audioBase64: string; mimeType: string; voice: string }> {
+    if (!this.isKokoroInstalled()) throw new Error('Offline Kokoro voice model is not downloaded yet.');
     return this.callWorker<{ audioBase64: string; mimeType: string; voice: string }>(
-      {
-        type: 'synthesize',
-        cacheDir: this.getCacheRootDir(),
-        text,
-        voice,
-      },
+      { type: 'synthesize', text, voice },
       45_000
     );
   }
 
-  private killWorker(): void {
+  private rejectPending(reason: string): void {
+    for (const [id, entry] of this.pending.entries()) {
+      clearTimeout(entry.timer);
+      entry.reject(new Error(reason));
+      this.pending.delete(id);
+    }
+  }
+
+  private killWorker(reason: string): void {
     const proc = this.worker;
     this.worker = null;
     if (proc) {
@@ -339,17 +295,14 @@ class VoiceOnnxManager {
         /* ignore */
       }
     }
-    for (const [id, entry] of this.pending.entries()) {
-      clearTimeout(entry.timer);
-      entry.reject(new Error('Offline voice operation cancelled.'));
-      this.pending.delete(id);
-    }
+    this.rejectPending(reason);
   }
 
   dispose(): void {
-    this.activeDownloadId = null;
+    this.activeDownload?.controller.abort();
+    this.activeDownload = null;
     this.liveDownloads.clear();
-    this.killWorker();
+    this.killWorker('Offline voice operation cancelled.');
   }
 }
 

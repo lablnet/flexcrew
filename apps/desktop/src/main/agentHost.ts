@@ -85,8 +85,19 @@ const agentSession = createDesktopSession({
 const { initAgent, setAgentMode } = agentSession;
 /** Turns produced outside agent runs (voice captions); deferred while a turn runs, then published. */
 const externalTurns = new ExternalTurnWriter({
-  // `agent:state` carries the full message list the renderer renders from.
-  onWritten: () => pushState(),
+  onWritten: (_target, messages) => {
+    // Live append for the open chat, then `agent:state` with the persisted history.
+    for (const message of messages) {
+      emit('agent:append-message', {
+        id: message.id ?? `${Date.now()}`,
+        role: message.getType() === 'human' ? 'user' : 'assistant',
+        content: typeof message.content === 'string' ? message.content : '',
+        kind: 'text',
+        timestamp: String(message.additional_kwargs?.timestamp ?? new Date().toISOString()),
+      } satisfies ChatMessage);
+    }
+    pushState();
+  },
 });
 const turns = createDesktopTurns({
   session: agentSession, emit, pushState, hasWorkspaceFolder: mode => workspaces.hasWorkspaceFolder(mode),

@@ -36,6 +36,10 @@ export interface DictationCallbacks {
 /**
  * Pluggable speech-to-text backend adapter.
  * Electron uses real audio capture + host STT instead of Chromium's broken Web Speech API.
+ *
+ * Contract: `stop()` and `abort()` also cancel a `start()` that is still acquiring the
+ * microphone. `stop()` resolves only after every final transcript of the session has been
+ * delivered through the callbacks captured by that session's `start()`; `abort()` discards them.
  */
 export interface DictationAdapter {
   readonly supported: boolean;
@@ -59,6 +63,24 @@ export interface UseSpeechInputOptions {
   adapter?: DictationAdapter | null;
 }
 
+/** One start() call. Final transcripts are delivered unless the session was aborted. */
+interface SpeechSession {
+  readonly id: number;
+  aborted: boolean;
+}
+
+/** Longest wait for Web Speech to deliver its last result after stop(). */
+const WEB_SPEECH_STOP_TIMEOUT_MS = 1500;
+
+/**
+ * Dictation state machine over a pluggable adapter (Electron host STT) or Web Speech.
+ *
+ * - Each start() opens a session; UI state (listening/level/errors) only follows the newest
+ *   session, while final transcripts of a session that is merely stopping still land.
+ * - stop() is idempotent and resolves once the backend has delivered every final transcript,
+ *   so callers can `await stop()` before reading or sending the composed text.
+ * - abort() discards pending results (used on unmount).
+ */
 export function useSpeechInput({ onTranscript, lang = 'en-US', adapter }: UseSpeechInputOptions) {
   const [listening, setListening] = useState(false);
   const [transcribing, setTranscribing] = useState(false);
@@ -68,88 +90,135 @@ export function useSpeechInput({ onTranscript, lang = 'en-US', adapter }: UseSpe
   const [supported, setSupported] = useState(() => Boolean(adapter?.supported ?? getSpeechRecognition()));
 
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
+  const recognitionEndRef = useRef<(() => void) | null>(null);
   const onTranscriptRef = useRef(onTranscript);
   onTranscriptRef.current = onTranscript;
-
   const adapterRef = useRef(adapter);
   adapterRef.current = adapter;
+
+  const sessionRef = useRef<SpeechSession>({ id: 0, aborted: true });
+  const listeningRef = useRef(false);
+  const stopPromiseRef = useRef<Promise<void> | null>(null);
+
+  const isCurrent = (session: SpeechSession) => sessionRef.current === session && !session.aborted;
+
+  const resetUi = useCallback(() => {
+    listeningRef.current = false;
+    setListening(false);
+    setLevel(0);
+    setInterimText('');
+  }, []);
 
   useEffect(() => {
     setSupported(Boolean(adapter ? adapter.supported : getSpeechRecognition()));
   }, [adapter]);
 
-  useEffect(() => {
-    return () => {
-      recognitionRef.current?.abort();
-      recognitionRef.current = null;
-      adapterRef.current?.abort?.();
-    };
-  }, []);
+  const abort = useCallback(() => {
+    sessionRef.current.aborted = true;
+    stopPromiseRef.current = null;
+    recognitionRef.current?.abort();
+    recognitionRef.current = null;
+    recognitionEndRef.current?.();
+    adapterRef.current?.abort?.();
+    resetUi();
+    setTranscribing(false);
+  }, [resetUi]);
+
+  useEffect(() => abort, [abort]);
 
   const clearError = useCallback(() => setError(null), []);
 
-  const stop = useCallback(() => {
-    setListening(false);
-    setLevel(0);
-    setInterimText('');
+  const stop = useCallback((): Promise<void> => {
+    if (stopPromiseRef.current) return stopPromiseRef.current;
+    if (!listeningRef.current) return Promise.resolve();
+    const session = sessionRef.current;
+    resetUi();
+
+    let pending: Promise<void>;
     if (adapterRef.current) {
-      void adapterRef.current.stop();
-      return;
+      pending = Promise.resolve(adapterRef.current.stop());
+    } else {
+      const recognition = recognitionRef.current;
+      pending = new Promise<void>((resolve) => {
+        const timer = setTimeout(resolve, WEB_SPEECH_STOP_TIMEOUT_MS);
+        recognitionEndRef.current = () => {
+          clearTimeout(timer);
+          recognitionEndRef.current = null;
+          resolve();
+        };
+        if (recognition) recognition.stop();
+        else recognitionEndRef.current();
+      });
     }
-    recognitionRef.current?.stop();
-  }, []);
+
+    const settled: Promise<void> = pending
+      .catch((e: unknown) => {
+        if (isCurrent(session)) setError(e instanceof Error ? e.message : 'Could not stop dictation.');
+      })
+      .finally(() => {
+        if (stopPromiseRef.current === settled) stopPromiseRef.current = null;
+        if (sessionRef.current === session) setTranscribing(false);
+      });
+    stopPromiseRef.current = settled;
+    return settled;
+  }, [resetUi]);
 
   const start = useCallback(() => {
     setError(null);
     setInterimText('');
+    const session: SpeechSession = { id: sessionRef.current.id + 1, aborted: false };
+    sessionRef.current = session;
 
-    if (adapterRef.current) {
-      if (!adapterRef.current.supported) {
+    const currentAdapter = adapterRef.current;
+    if (currentAdapter) {
+      if (!currentAdapter.supported) {
         setError('Microphone capture is not available on this device.');
         return;
       }
+      listeningRef.current = true;
       setListening(true);
       void Promise.resolve(
-        adapterRef.current.start({
+        currentAdapter.start({
           onTranscript: (text, isFinal) => {
+            if (session.aborted) return;
             if (isFinal) {
-              setInterimText('');
+              if (isCurrent(session)) setInterimText('');
               onTranscriptRef.current(text, true);
-            } else {
+            } else if (isCurrent(session)) {
               setInterimText(text);
               onTranscriptRef.current(text, false);
             }
           },
-          onLevel: (v) => setLevel(v),
-          onTranscribing: (busy) => setTranscribing(busy),
+          onLevel: (v) => {
+            if (isCurrent(session) && listeningRef.current) setLevel(v);
+          },
+          onTranscribing: (busy) => {
+            if (isCurrent(session)) setTranscribing(busy);
+          },
           onError: (msg) => {
+            if (!isCurrent(session)) return;
             setError(msg);
-            setListening(false);
+            resetUi();
             setTranscribing(false);
-            setLevel(0);
-            setInterimText('');
           },
           onEnd: () => {
-            setListening(false);
-            setLevel(0);
-            setInterimText('');
+            if (!isCurrent(session)) return;
+            resetUi();
+            setTranscribing(false);
           },
         })
       ).catch((e: unknown) => {
+        if (!isCurrent(session)) return;
         setError(e instanceof Error ? e.message : 'Could not start dictation.');
-        setListening(false);
+        resetUi();
         setTranscribing(false);
-        setLevel(0);
       });
       return;
     }
 
     const Ctor = getSpeechRecognition();
     if (!Ctor) return;
-
-    if (recognitionRef.current) {
-      recognitionRef.current.abort();
-    }
+    recognitionRef.current?.abort();
 
     const recognition = new Ctor();
     recognition.continuous = true;
@@ -157,27 +226,26 @@ export function useSpeechInput({ onTranscript, lang = 'en-US', adapter }: UseSpe
     recognition.lang = lang;
 
     recognition.onresult = (event) => {
+      if (session.aborted) return;
       let interim = '';
       let finalText = '';
       for (let i = event.resultIndex; i < event.results.length; i++) {
         const result = event.results[i]!;
         const transcript = result[0]?.transcript ?? '';
-        if (result.isFinal) {
-          finalText += transcript;
-        } else {
-          interim += transcript;
-        }
+        if (result.isFinal) finalText += transcript;
+        else interim += transcript;
       }
       if (finalText) {
-        setInterimText('');
+        if (isCurrent(session)) setInterimText('');
         onTranscriptRef.current(finalText.trim(), true);
-      } else if (interim) {
+      } else if (interim && isCurrent(session)) {
         setInterimText(interim.trim());
         onTranscriptRef.current(interim.trim(), false);
       }
     };
 
     recognition.onerror = (event) => {
+      if (!isCurrent(session)) return;
       const code = event?.error || 'unknown';
       setError(
         code === 'network'
@@ -186,28 +254,29 @@ export function useSpeechInput({ onTranscript, lang = 'en-US', adapter }: UseSpe
             ? 'Microphone permission was denied.'
             : `Dictation error (${code}).`
       );
-      setListening(false);
-      setInterimText('');
+      resetUi();
     };
 
     recognition.onend = () => {
-      setListening(false);
-      setInterimText('');
+      if (recognitionRef.current === recognition) recognitionRef.current = null;
+      recognitionEndRef.current?.();
+      if (isCurrent(session)) resetUi();
     };
 
     recognitionRef.current = recognition;
     try {
       recognition.start();
+      listeningRef.current = true;
       setListening(true);
     } catch {
-      setListening(false);
+      resetUi();
     }
-  }, [lang]);
+  }, [lang, resetUi]);
 
   const toggle = useCallback(() => {
-    if (listening) stop();
+    if (listeningRef.current) void stop();
     else start();
-  }, [listening, start, stop]);
+  }, [start, stop]);
 
   return {
     listening,
@@ -219,6 +288,7 @@ export function useSpeechInput({ onTranscript, lang = 'en-US', adapter }: UseSpe
     clearError,
     start,
     stop,
+    abort,
     toggle,
   };
 }

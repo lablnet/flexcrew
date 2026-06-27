@@ -141,7 +141,7 @@ export function useCallMedia({ onLiveFrame, streamLiveFrames, preferredCameraId 
         cameraPendingRef.current = false;
         setMediaError(
           e instanceof Error && e.name === 'NotAllowedError'
-            ? 'Camera permission denied. Enable camera access in Settings → Voice & Crews or System Settings.'
+            ? 'Camera permission denied. Enable camera access in Settings → Voice or your computer’s privacy settings.'
             : 'Could not start camera.'
         );
       }

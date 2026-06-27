@@ -4,6 +4,7 @@ import {
 } from '@flexcrew/core/services/voice/index.js';
 import type { AgentMode } from '@flexcrew/core/types/agent.js';
 import { desktopSettings } from '../settings/settingsService.js';
+import { geminiRunTaskDeclaration } from './voiceToolSchema.js';
 
 export type GeminiLiveEvent =
   | { type: 'ready' }
@@ -33,14 +34,23 @@ function pickGeminiVoice(requested?: string): string {
   return matched ?? 'Aoede';
 }
 
+/** Payloads per server message are JSON text; binary frames carry the same UTF-8 JSON. */
+const decoder = new TextDecoder();
+
 /**
  * Host-owned WebSocket bridge to Google's Gemini Live API (`BidiGenerateContent`).
  * Keeps the Gemini API key strictly inside Electron main and streams 16kHz PCM in / 24kHz PCM out.
+ *
+ * Events from a socket that is no longer current (after stop/restart) are ignored, frames are
+ * decoded synchronously so audio chunks keep their order, and `start()` calls are serialized.
  */
 export class GeminiLiveBridge {
   private socket: WebSocket | null = null;
   private setupComplete = false;
   private readonly emit: (event: GeminiLiveEvent) => void;
+  private startChain: Promise<unknown> = Promise.resolve();
+  /** Rejects the start that is still connecting, so `stop()` never leaves the chain waiting. */
+  private abortPendingStart: ((reason: Error) => void) | null = null;
 
   constructor(emit: (event: GeminiLiveEvent) => void) {
     this.emit = emit;
@@ -50,7 +60,14 @@ export class GeminiLiveBridge {
     return this.socket !== null && this.socket.readyState === WebSocket.OPEN;
   }
 
-  async start(options: GeminiLiveStartOptions): Promise<{ model: string; voice: string }> {
+  /** Start (or restart) a Live session. Concurrent calls run one after another; the last one wins. */
+  start(options: GeminiLiveStartOptions): Promise<{ model: string; voice: string }> {
+    const run = this.startChain.catch(() => undefined).then(() => this.startNow(options));
+    this.startChain = run;
+    return run;
+  }
+
+  private async startNow(options: GeminiLiveStartOptions): Promise<{ model: string; voice: string }> {
     this.stop();
 
     const creds = desktopSettings.resolve('google');
@@ -59,7 +76,7 @@ export class GeminiLiveBridge {
     }
 
     const model = (options.model?.trim() || DEFAULT_GEMINI_LIVE_MODEL).replace(/^models\//, '');
-    const voice = pickGeminiVoice(options.voice || desktopSettings.snapshot().preferences.voicePreset);
+    const voice = pickGeminiVoice(options.voice || desktopSettings.store.read().preferences.voicePreset);
     const wsUrl =
       `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=${encodeURIComponent(creds.apiKey)}`;
 
@@ -73,70 +90,54 @@ export class GeminiLiveBridge {
 
     await new Promise<void>((resolve, reject) => {
       const ws = new WebSocket(wsUrl);
+      ws.binaryType = 'arraybuffer';
       this.socket = ws;
       this.setupComplete = false;
       let settled = false;
+      const current = () => this.socket === ws;
+      this.abortPendingStart = (reason) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timeout);
+        reject(reason);
+      };
 
       const timeout = setTimeout(() => {
         if (!settled) {
           settled = true;
-          ws.close();
+          if (current()) this.stop();
+          else ws.close();
           reject(new Error('Gemini Live connection timed out. Check network connectivity or try Cascade mode.'));
         }
       }, 15_000);
 
       ws.addEventListener('open', () => {
-        const setupPayload = {
-          setup: {
-            model: `models/${model}`,
-            generationConfig: {
-              responseModalities: ['AUDIO'],
-              speechConfig: {
-                voiceConfig: {
-                  prebuiltVoiceConfig: { voiceName: voice },
-                },
+        if (!current()) return;
+        ws.send(
+          JSON.stringify({
+            setup: {
+              model: `models/${model}`,
+              generationConfig: {
+                responseModalities: ['AUDIO'],
+                speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } },
               },
+              systemInstruction: { parts: [{ text: instructions }] },
+              inputAudioTranscription: {},
+              outputAudioTranscription: {},
+              tools: [{ functionDeclarations: [geminiRunTaskDeclaration()] }],
             },
-            systemInstruction: {
-              parts: [{ text: instructions }],
-            },
-            inputAudioTranscription: {},
-            outputAudioTranscription: {},
-            tools: [
-              {
-                functionDeclarations: [
-                  {
-                    name: 'run_flexcrew_task',
-                    description:
-                      'Execute a workspace task via FlexCrew (read/edit files, run workspace tools, search web/code, update designs/diagrams, use connected apps).',
-                    parameters: {
-                      type: 'OBJECT',
-                      properties: {
-                        task: {
-                          type: 'STRING',
-                          description: 'Clear natural-language task for FlexCrew to execute.',
-                        },
-                      },
-                      required: ['task'],
-                    },
-                  },
-                ],
-              },
-            ],
-          },
-        };
-        ws.send(JSON.stringify(setupPayload));
+          })
+        );
       });
 
-      ws.addEventListener('message', async (event) => {
-        let rawText = '';
-        if (typeof event.data === 'string') {
-          rawText = event.data;
-        } else if (event.data instanceof Blob) {
-          rawText = await event.data.text();
-        } else if (event.data instanceof ArrayBuffer) {
-          rawText = Buffer.from(event.data).toString('utf8');
-        }
+      ws.addEventListener('message', (event) => {
+        if (!current()) return;
+        const rawText =
+          typeof event.data === 'string'
+            ? event.data
+            : event.data instanceof ArrayBuffer
+              ? decoder.decode(event.data)
+              : '';
         if (!rawText) return;
 
         let msg: Record<string, any>;
@@ -159,20 +160,12 @@ export class GeminiLiveBridge {
 
         const serverContent = msg.serverContent;
         if (serverContent) {
-          if (serverContent.interrupted) {
-            this.emit({ type: 'interrupted' });
-          }
+          if (serverContent.interrupted) this.emit({ type: 'interrupted' });
           if (serverContent.inputTranscription?.text) {
-            this.emit({
-              type: 'user-transcript',
-              text: String(serverContent.inputTranscription.text),
-            });
+            this.emit({ type: 'user-transcript', text: String(serverContent.inputTranscription.text) });
           }
           if (serverContent.outputTranscription?.text) {
-            this.emit({
-              type: 'assistant-transcript',
-              text: String(serverContent.outputTranscription.text),
-            });
+            this.emit({ type: 'assistant-transcript', text: String(serverContent.outputTranscription.text) });
           }
           const parts = serverContent.modelTurn?.parts;
           if (Array.isArray(parts)) {
@@ -183,9 +176,7 @@ export class GeminiLiveBridge {
               }
             }
           }
-          if (serverContent.turnComplete) {
-            this.emit({ type: 'turn-complete' });
-          }
+          if (serverContent.turnComplete) this.emit({ type: 'turn-complete' });
         }
 
         const toolCalls = msg.toolCall?.functionCalls;
@@ -202,6 +193,7 @@ export class GeminiLiveBridge {
       });
 
       ws.addEventListener('error', () => {
+        if (!current()) return;
         clearTimeout(timeout);
         const errMsg = 'Gemini Live WebSocket error. Verify your Gemini API key and Live model availability.';
         if (!settled) {
@@ -214,10 +206,9 @@ export class GeminiLiveBridge {
 
       ws.addEventListener('close', (closeEvent) => {
         clearTimeout(timeout);
-        if (this.socket === ws) {
-          this.socket = null;
-          this.setupComplete = false;
-        }
+        if (!current()) return;
+        this.socket = null;
+        this.setupComplete = false;
         if (!settled) {
           settled = true;
           reject(
@@ -295,7 +286,14 @@ export class GeminiLiveBridge {
     );
   }
 
+  /**
+   * Close the current session. A start that is still connecting is rejected and its socket closed
+   * immediately, so a following `start()` (stop → start on restart) runs without waiting.
+   */
   stop(): void {
+    const abort = this.abortPendingStart;
+    this.abortPendingStart = null;
+    abort?.(new Error('Gemini Live start was superseded.'));
     const ws = this.socket;
     this.socket = null;
     this.setupComplete = false;

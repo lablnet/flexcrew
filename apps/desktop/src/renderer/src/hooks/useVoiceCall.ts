@@ -8,6 +8,7 @@ import {
 import type { AgentMode } from '@flexcrew/core/types/agent.js';
 import type { PendingApproval } from '../../../shared/types/approval.js';
 import { ipcErrorMessage } from '../lib/ipcError.js';
+import { dispatchAppCommand } from '../lib/appCommands.js';
 import { callCaptionsEnabled } from '../lib/uiState.js';
 import { createLevelStore } from '../lib/voice/levelStore.js';
 import {
@@ -61,7 +62,7 @@ function modeLabel(mode: string | undefined): string {
 
 function startErrorMessage(error: unknown): string {
   if (error instanceof Error && error.name === 'NotAllowedError') {
-    return 'Microphone permission denied. Grant access in Settings → Voice & Crews or System Settings.';
+    return 'Microphone permission denied. Grant access in Settings → Voice or your computer’s privacy settings.';
   }
   return ipcErrorMessage(error, 'Could not start voice call.');
 }
@@ -333,7 +334,8 @@ export function useVoiceCall(options: UseVoiceCallOptions) {
     'end-call': () => {
       if (openRef.current) endCall();
     },
-    'open-settings': openVoiceSettings,
+    // The Crew's own settings button opens the Desktop Crew page, not Voice.
+    'open-settings': () => dispatchAppCommand({ type: 'open-settings', section: 'crew' }),
   });
 
   // Unmount: invalidate any pending start and release hardware.

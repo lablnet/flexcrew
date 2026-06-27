@@ -1,7 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
 import type { VoicePresenceSnapshot } from '@flexcrew/core/services/voice/index.js';
-import { useSpeechInput } from '@flexcrew/client/hooks/useSpeechInput.js';
-import { createElectronDictationAdapter } from './useDesktopDictation.js';
+import { useComposerDictation } from './useComposerDictation.js';
 
 const DEFAULT_PRESENCE: VoicePresenceSnapshot = {
   mood: 'idle',
@@ -18,6 +17,7 @@ const DEFAULT_PRESENCE: VoicePresenceSnapshot = {
   modelLabel: '',
   crewCharacterId: 'spark',
   pendingApproval: null,
+  crewVisible: true,
   updatedAt: Date.now(),
 };
 
@@ -33,6 +33,7 @@ export function useCrewCompanion() {
   const [promptText, setPromptText] = useState('');
   const [sending, setSending] = useState(false);
 
+  const promptInputRef = useRef<HTMLInputElement>(null);
   const draggingRef = useRef(false);
   const movedRef = useRef(false);
   const lastScreenRef = useRef({ x: 0, y: 0 });
@@ -44,20 +45,17 @@ export function useCrewCompanion() {
     return api.onPresenceUpdate((next) => setPresence(next));
   }, []);
 
-  const dictationAdapter = useMemo(() => {
-    if (typeof window === 'undefined' || !window.crewApi?.transcribeAudio) return null;
-    return createElectronDictationAdapter({
-      transcribeAudio: (input) => window.crewApi!.transcribeAudio(input),
-    });
+  // Dictated phrases open the quick prompt so the user sees what will be sent.
+  const setDictatedPrompt = useCallback((next: string) => {
+    setPromptOpen(true);
+    setPromptText(next);
   }, []);
-
-  const dictation = useSpeechInput({
-    adapter: dictationAdapter,
-    onTranscript: (chunk, isFinal) => {
-      if (!isFinal || !chunk.trim()) return;
-      setPromptOpen(true);
-      setPromptText((prev) => (prev.trim() ? `${prev.trimEnd()} ${chunk.trim()}` : chunk.trim()));
-    },
+  // The crew window has no voice preferences of its own, so dictation uses the default microphone.
+  const dictation = useComposerDictation({
+    fieldRef: promptInputRef,
+    value: promptText,
+    setValue: setDictatedPrompt,
+    disabled: sending,
   });
 
   const setInteractive = useCallback((interactive: boolean) => {
@@ -83,6 +81,14 @@ export function useCrewCompanion() {
     }
   }, []);
 
+  /** Drag was interrupted (pointer cancelled or capture lost): end it without toggling. */
+  const onPointerCancel = useCallback(() => {
+    if (!draggingRef.current) return;
+    draggingRef.current = false;
+    if (movedRef.current) void window.crewApi?.snapPosition();
+    movedRef.current = false;
+  }, []);
+
   const onPointerUp = useCallback((event: PointerEvent<HTMLElement>) => {
     if (!draggingRef.current) return;
     draggingRef.current = false;
@@ -94,18 +100,22 @@ export function useCrewCompanion() {
     }
   }, []);
 
+  const sendingRef = useRef(false);
   const submitQuickPrompt = useCallback(async () => {
-    const clean = promptText.trim();
-    if (!clean || sending) return;
+    if (sendingRef.current) return;
+    sendingRef.current = true;
     setSending(true);
     try {
-      if (dictation.listening) dictation.stop();
+      // Wait for the last dictated phrase so it is sent rather than left in the next prompt.
+      const clean = (await dictation.finish()).trim();
+      if (!clean) return;
       setPromptText('');
       await window.crewApi?.sendQuickPrompt(clean);
     } finally {
+      sendingRef.current = false;
       setSending(false);
     }
-  }, [dictation, promptText, sending]);
+  }, [dictation]);
 
   return {
     presence,
@@ -117,10 +127,12 @@ export function useCrewCompanion() {
     setPromptText,
     sending,
     dictation,
+    promptInputRef,
     setInteractive,
     onPointerDown,
     onPointerMove,
     onPointerUp,
+    onPointerCancel,
     submitQuickPrompt,
     focusMain: () => void window.crewApi?.focusMain(),
     hide: () => void window.crewApi?.hide(),

@@ -37,7 +37,7 @@ export class DataHubScheduleRunner {
       ? null
       : new DataHubScheduledBrowser(
           options.preloadPath ??
-            join(dirname(fileURLToPath(import.meta.url)), '../preload/datahubMonitor.mjs'),
+            join(dirname(fileURLToPath(import.meta.url)), '../preload/datahubMonitor.cjs'),
           (id) => this.enqueue(id)
         );
     this.execution = new DataHubScheduledExecution(

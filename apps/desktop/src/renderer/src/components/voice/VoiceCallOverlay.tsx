@@ -11,34 +11,39 @@ import {
   PhoneOff,
   Send,
   Settings2,
-  ShieldAlert,
   Sparkles,
   Video,
   VideoOff,
   X,
 } from 'lucide-react';
-import {
-  derivePresenceMood,
-  type CrewCharacterId,
-} from '@flexcrew/core/services/voice/index.js';
+import type { CrewCharacterId } from '@flexcrew/core/services/voice/index.js';
 import { cn } from '@lablnet/ui';
 import type { ApprovalChoice } from '@flexcrew/core/types/core.js';
-import type { useVoiceCall } from '../../hooks/useVoiceCall.js';
+import type { VoiceCallController } from '../../hooks/useVoiceCall.js';
 import type { PendingApproval } from '../../../../shared/types/approval.js';
-import { CrewCharacter } from '../crews/CrewCharacter.js';
+import { latestCaption as selectLatestCaption } from '../../lib/voice/callTranscript.js';
+import { selectCallMood, selectStatusDot, type StatusDotTone } from '../../lib/voice/callView.js';
+import { CallApprovalCard } from './CallApprovalCard.js';
+import { CallAudioMeter, LiveCrewCharacter } from './CallLevelViews.js';
 import { ModelPicker } from '../settings/ModelPicker.js';
 import { MediaSharePreview } from './MediaSharePreview.js';
 import { ScreenSourcePicker } from './ScreenSourcePicker.js';
 import { CompactCallBar } from './CompactCallBar.js';
 
 interface VoiceCallOverlayProps {
-  call: ReturnType<typeof useVoiceCall>;
+  call: VoiceCallController;
   character: CrewCharacterId;
   customAvatarDataUrl?: string;
   activeMode: string;
   pendingApproval: PendingApproval | null;
   onApprove: (choice: ApprovalChoice) => void;
 }
+
+const STATUS_DOT: Record<StatusDotTone, string> = {
+  error: 'bg-rose-400',
+  connecting: 'bg-amber-400 animate-pulse',
+  live: 'bg-emerald-400 animate-pulse',
+};
 
 /**
  * Immersive ChatGPT-style Interactive Call Mode view + minimized docked bar.
@@ -55,22 +60,35 @@ export function VoiceCallOverlay({
   const [draftText, setDraftText] = useState('');
   const [engineMenuOpen, setEngineMenuOpen] = useState(false);
 
-  if (!call.open) return null;
+  const { media, callState } = call;
 
-  const mood = derivePresenceMood({
-    callActive: true,
-    callPhase: call.callState.phase,
-    dictating: false,
+  if (!call.open) {
+    return call.notice ? (
+      <div
+        role="status"
+        className="fixed bottom-5 right-5 z-40 flex max-w-sm items-center gap-3 rounded-2xl border border-white/15 bg-surface-elevated/95 px-4 py-2.5 text-xs text-white shadow-2xl"
+      >
+        <span>{call.notice}</span>
+        <button
+          type="button"
+          onClick={call.dismissNotice}
+          aria-label="Dismiss notice"
+          className="grid h-6 w-6 shrink-0 place-items-center rounded-lg border-0 bg-transparent text-subtle hover:text-white cursor-pointer"
+        >
+          <X className="h-3.5 w-3.5" />
+        </button>
+      </div>
+    ) : null;
+  }
+
+  const mood = selectCallMood({
+    phase: callState.phase,
     agentProcessing: call.agentProcessing,
     hasPendingApproval: !!pendingApproval,
-    activeToolLabel: call.callState.activeToolLabel,
-    recentCompletion: false,
-    hasError: call.callState.phase === 'error',
+    activeToolLabel: callState.activeToolLabel,
   });
-
-  const audioLevel = Math.max(call.inputLevel, call.outputLevel);
   const badgeLabel = call.resolution?.badgeLabel ?? 'Voice Call';
-  const latestCaption = [...call.transcript].reverse().find((t) => t.role !== 'tool');
+  const latestCaption = selectLatestCaption(call.transcript);
 
   const submitTyped = () => {
     if (!draftText.trim()) return;
@@ -85,25 +103,25 @@ export function VoiceCallOverlay({
           character={character}
           customAvatarDataUrl={customAvatarDataUrl}
           mood={mood}
-          audioLevel={audioLevel}
+          levels={call.levels}
           badgeLabel={badgeLabel}
-          statusText={call.callState.statusText}
+          statusText={callState.statusText}
           micMuted={call.micMuted}
-          cameraEnabled={call.media.cameraEnabled}
-          screenShareEnabled={call.media.screenShareEnabled}
+          cameraEnabled={media.cameraEnabled}
+          screenShareEnabled={media.screenShareEnabled}
           onToggleMute={call.toggleMute}
-          onToggleCamera={() => void call.media.toggleCamera()}
-          onToggleScreen={() => void call.media.openScreenPicker()}
+          onToggleCamera={() => void media.toggleCamera()}
+          onToggleScreen={() => void media.openScreenPicker()}
           onExpand={() => call.setMinimized(false)}
           onEndCall={call.endCall}
         />
         <ScreenSourcePicker
-          open={call.media.pickerOpen}
-          loading={call.media.pickerLoading}
-          sources={call.media.pickerSources}
-          onClose={() => call.media.setPickerOpen(false)}
-          onSelect={(src) => void call.media.startScreenShare(src)}
-          onRefresh={() => void call.media.openScreenPicker()}
+          open={media.pickerOpen}
+          loading={media.pickerLoading}
+          sources={media.pickerSources}
+          onClose={() => media.setPickerOpen(false)}
+          onSelect={(src) => void media.startScreenShare(src)}
+          onRefresh={() => void media.openScreenPicker()}
         />
       </>
     );
@@ -128,16 +146,7 @@ export function VoiceCallOverlay({
                 className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-surface-elevated px-3 py-1 text-xs font-medium text-white hover:border-brand/40 cursor-pointer transition"
                 title="Choose voice call engine / model"
               >
-                <span
-                  className={cn(
-                    'h-2 w-2 rounded-full',
-                    call.callState.phase === 'error'
-                      ? 'bg-rose-400'
-                      : call.callState.phase === 'connecting'
-                        ? 'bg-amber-400 animate-pulse'
-                        : 'bg-emerald-400 animate-pulse'
-                  )}
-                />
+                <span className={cn('h-2 w-2 rounded-full', STATUS_DOT[selectStatusDot(callState.phase)])} />
                 <span>{badgeLabel}</span>
                 <ChevronDown className="h-3.5 w-3.5 text-subtle" />
               </button>
@@ -254,8 +263,8 @@ export function VoiceCallOverlay({
             <span className="inline-flex items-center gap-1.5 rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 text-[11px] text-subtle">
               <span className={cn('h-1.5 w-1.5 rounded-full', call.micMuted ? 'bg-rose-400' : 'bg-emerald-400')} />
               <span>{call.micMuted ? 'Muted' : 'LIVE · Mic'}</span>
-              {call.media.cameraEnabled && <span className="text-brand-lightest">· Cam</span>}
-              {call.media.screenShareEnabled && <span className="text-brand-lightest">· Screen</span>}
+              {media.cameraEnabled && <span className="text-brand-lightest">· Cam</span>}
+              {media.screenShareEnabled && <span className="text-brand-lightest">· Screen</span>}
             </span>
 
             {/* Transparent opt-in call-scoped engine switch (never changes ModelPicker) */}
@@ -316,67 +325,34 @@ export function VoiceCallOverlay({
 
         {/* Center reactive Crew / Orb stage */}
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-6 px-6">
-          <CrewCharacter
+          <LiveCrewCharacter
             character={character}
             customAvatarDataUrl={customAvatarDataUrl}
             mood={mood}
-            audioLevel={audioLevel}
+            levels={call.levels}
             size="xl"
           />
 
           <div className="text-center space-y-2 max-w-xl">
-            <p className="m-0 text-base font-medium text-white">{call.callState.statusText}</p>
+            <p className="m-0 text-base font-medium text-white">{callState.statusText}</p>
             {call.resolution?.reason && (
               <p className="m-0 text-xs text-subtle">{call.resolution.reason}</p>
             )}
 
             {/* Live multi-bar Microphone & Agent Voice Waveform Visualizer */}
             <div className="pt-2 flex flex-col items-center gap-2">
-              <div
-                aria-label="Live audio waveform"
-                className="flex h-9 items-center justify-center gap-1.5 rounded-full border border-white/10 bg-surface-elevated/75 px-4 py-1.5 shadow-inner"
-              >
-                <span className="mr-1 text-[10px] font-semibold uppercase tracking-wider text-subtle">
-                  {call.callState.phase === 'speaking'
-                    ? 'Agent Voice'
-                    : call.micMuted
-                      ? 'Mic Muted'
-                      : call.userSpeaking || call.inputLevel > 0.08
-                        ? 'Mic Active'
-                        : 'Mic Ready'}
-                </span>
-                {[0.38, 0.62, 0.85, 1, 0.92, 0.75, 1, 0.82, 0.58, 0.36].map((weight, idx) => {
-                  const activeLvl =
-                    call.callState.phase === 'speaking'
-                      ? Math.max(0.22, call.outputLevel)
-                      : call.micMuted
-                        ? 0
-                        : call.inputLevel;
-                  const barHeight = Math.max(4, Math.round(4 + activeLvl * 22 * weight));
-                  return (
-                    <span
-                      key={idx}
-                      className={cn(
-                        'w-1 rounded-full transition-all duration-75',
-                        call.callState.phase === 'speaking'
-                          ? 'bg-brand-lighter'
-                          : call.micMuted
-                            ? 'bg-rose-400/40'
-                            : activeLvl > 0.06
-                              ? 'bg-emerald-400'
-                              : 'bg-white/25'
-                      )}
-                      style={{ height: `${barHeight}px` }}
-                    />
-                  );
-                })}
-              </div>
+              <CallAudioMeter
+                levels={call.levels}
+                phase={callState.phase}
+                micMuted={call.micMuted}
+                userSpeaking={call.userSpeaking}
+              />
 
               {call.userSpeaking && call.resolution?.engine === 'cascade' && (
                 <button
                   type="button"
                   onClick={call.flushSpeechNow}
-                  className="rounded-full border border-emerald-400/30 bg-emerald-500/15 px-3 py-1 text-[11px] font-medium text-emerald-200 hover:bg-emerald-500/25 cursor-pointer transition"
+                  className="rounded-full border border-emerald-400/30 bg-emerald-400/15 px-3 py-1 text-[11px] font-medium text-emerald-300 hover:bg-emerald-400/25 cursor-pointer transition"
                 >
                   Done speaking — Send now
                 </button>
@@ -384,52 +360,15 @@ export function VoiceCallOverlay({
             </div>
           </div>
 
-          {pendingApproval && (
-            <div className="flex flex-col gap-2.5 rounded-2xl border border-amber-400/35 bg-amber-500/10 px-4 py-3 text-xs text-amber-100 max-w-lg w-full">
-              <div className="flex items-start gap-2.5">
-                <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
-                <div className="min-w-0 flex-1">
-                  <div className="font-semibold text-amber-200">Tool approval required ({pendingApproval.type})</div>
-                  <p className="mt-1 mb-0 max-h-20 overflow-y-auto whitespace-pre-wrap break-words text-[11px] text-amber-100/90">
-                    {pendingApproval.details}
-                  </p>
-                </div>
-              </div>
-              <div className="flex items-center justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => onApprove('deny')}
-                  className="rounded-lg border border-white/15 bg-white/[0.06] px-2.5 py-1 text-xs text-white hover:bg-red-500/25 cursor-pointer"
-                >
-                  Deny
-                </button>
-                {!['skill_network', 'integration_action', 'filesystem_access'].includes(pendingApproval.type) && (
-                  <button
-                    type="button"
-                    onClick={() => onApprove('always')}
-                    className="rounded-lg border border-white/15 bg-white/[0.1] px-2.5 py-1 text-xs text-white hover:bg-white/[0.18] cursor-pointer"
-                  >
-                    Always allow
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => onApprove('once')}
-                  className="rounded-lg border-0 bg-brand px-3 py-1 text-xs font-semibold text-brand-on hover:bg-brand-light cursor-pointer"
-                >
-                  Allow once
-                </button>
-              </div>
-            </div>
-          )}
+          {pendingApproval && <CallApprovalCard approval={pendingApproval} onApprove={onApprove} />}
 
-          {(call.callState.error || call.media.mediaError) && (
+          {(callState.error || media.mediaError) && (
             <div
               role="alert"
-              className="flex items-center gap-3 rounded-2xl border border-rose-400/30 bg-rose-500/10 px-4 py-2.5 text-xs text-rose-200 max-w-lg"
+              className="flex items-center gap-3 rounded-2xl border border-rose-400/30 bg-rose-400/10 px-4 py-2.5 text-xs text-rose-300 max-w-lg"
             >
-              <span>{call.callState.error || call.media.mediaError}</span>
-              {call.callState.error && call.resolution?.engine !== 'cascade' && (
+              <span>{callState.error || media.mediaError}</span>
+              {callState.error && call.resolution?.engine !== 'cascade' && (
                 <button
                   type="button"
                   onClick={() => void call.startCall({ engine: 'cascade' })}
@@ -443,18 +382,18 @@ export function VoiceCallOverlay({
 
           {/* Live screen share & camera preview */}
           <MediaSharePreview
-            cameraStream={call.media.cameraStream}
-            screenStream={call.media.screenStream}
-            screenSourceName={call.media.screenSourceName}
-            cameraDevices={call.media.cameraDevices}
-            selectedCameraId={call.media.selectedCameraId}
-            onSelectCamera={(id) => void call.media.selectCameraDevice(id)}
-            cameraVideoRef={call.media.cameraVideoRef}
-            screenVideoRef={call.media.screenVideoRef}
+            cameraStream={media.cameraStream}
+            screenStream={media.screenStream}
+            screenSourceName={media.screenSourceName}
+            cameraDevices={media.cameraDevices}
+            selectedCameraId={media.selectedCameraId}
+            onSelectCamera={(id) => void media.selectCameraDevice(id)}
+            cameraVideoRef={media.cameraVideoRef}
+            screenVideoRef={media.screenVideoRef}
             visionSupported={call.resolution?.supportsVision ?? true}
             onSnapAndAsk={() => void call.snapAndAsk()}
-            onStopCamera={call.media.stopCamera}
-            onStopScreen={call.media.stopScreenShare}
+            onStopCamera={media.stopCamera}
+            onStopScreen={media.stopScreenShare}
           />
 
           {/* Live captions */}
@@ -487,30 +426,30 @@ export function VoiceCallOverlay({
 
             <button
               type="button"
-              onClick={() => void call.media.toggleCamera()}
-              title={call.media.cameraEnabled ? 'Turn off camera' : 'Share camera'}
+              onClick={() => void media.toggleCamera()}
+              title={media.cameraEnabled ? 'Turn off camera' : 'Share camera'}
               className={cn(
                 'grid h-12 w-12 place-items-center rounded-full border-0 cursor-pointer transition',
-                call.media.cameraEnabled
+                media.cameraEnabled
                   ? 'bg-brand text-brand-on hover:bg-brand-light'
                   : 'bg-white/[0.08] text-white hover:bg-white/[0.15]'
               )}
             >
-              {call.media.cameraEnabled ? <Video className="h-5 w-5" /> : <VideoOff className="h-5 w-5" />}
+              {media.cameraEnabled ? <Video className="h-5 w-5" /> : <VideoOff className="h-5 w-5" />}
             </button>
 
             <button
               type="button"
-              onClick={() => void call.media.openScreenPicker()}
-              title={call.media.screenShareEnabled ? 'Stop sharing screen' : 'Share screen or window'}
+              onClick={() => void media.openScreenPicker()}
+              title={media.screenShareEnabled ? 'Stop sharing screen' : 'Share screen or window'}
               className={cn(
                 'grid h-12 w-12 place-items-center rounded-full border-0 cursor-pointer transition',
-                call.media.screenShareEnabled
+                media.screenShareEnabled
                   ? 'bg-brand text-brand-on hover:bg-brand-light'
                   : 'bg-white/[0.08] text-white hover:bg-white/[0.15]'
               )}
             >
-              {call.media.screenShareEnabled ? <Monitor className="h-5 w-5" /> : <MonitorOff className="h-5 w-5" />}
+              {media.screenShareEnabled ? <Monitor className="h-5 w-5" /> : <MonitorOff className="h-5 w-5" />}
             </button>
 
             <button
@@ -603,12 +542,12 @@ export function VoiceCallOverlay({
       )}
 
       <ScreenSourcePicker
-        open={call.media.pickerOpen}
-        loading={call.media.pickerLoading}
-        sources={call.media.pickerSources}
-        onClose={() => call.media.setPickerOpen(false)}
-        onSelect={(src) => void call.media.startScreenShare(src)}
-        onRefresh={() => void call.media.openScreenPicker()}
+        open={media.pickerOpen}
+        loading={media.pickerLoading}
+        sources={media.pickerSources}
+        onClose={() => media.setPickerOpen(false)}
+        onSelect={(src) => void media.startScreenShare(src)}
+        onRefresh={() => void media.openScreenPicker()}
       />
     </div>
   );

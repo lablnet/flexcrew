@@ -141,6 +141,18 @@ apps/
 - Dictation ("Type while speaking") works across all composers (`InputBar`, `AskFinance`, `SideChatPanel`) with caret-aware insertion and Push-to-Talk (`usePushToTalk`). Interactive Call appears in `Chat`, `Cowork`, `Code`, `Design`, and `Diagram` (`isCallSupportedForMode`); Finance & DataHub stay dictation-only in v1.
 - Electron media & screen-capture permissions (`voicePermissions.ts`, `displayCapturePolicy.ts`) allow ONLY trusted top-level FlexCrew app frames—never DataHub remote web views. Tool calls bridged from Realtime (`voiceToolBridge.ts`) go through `sendMessage` and never bypass approvals.
 - Desktop Crews (`main/crews/crewWindow.ts`, `crewBounds.ts`, `preload/crew.ts`, `renderer/crew.html`) run in a transparent click-through always-on-top window synchronized via `voicePresenceBus`, persisting edge-snapped coordinates and supporting a global OS toggle shortcut.
+- Voice invariants:
+  - The Crew window is sandboxed, cannot navigate, and is trusted under the `crew` scope. It may call only `CREW_ALLOWED_CHANNELS` (`ipcSecurity.ts`); keep that list in sync with `preload/crew.ts`. All preloads build as CommonJS (`.cjs`).
+  - Target the app window through `main/windowRegistry.ts`, never `getAllWindows()`.
+  - Renderer presence patches go through `sanitizePresencePatch`. The Crew avatar is read only from the managed copy in `$FLEXCREW_HOME/crew/` (`crewAvatar.ts`).
+  - Validate voice IPC input in `ipc/voiceSchemas.ts`.
+  - Write voice transcripts into history only through `ExternalTurnWriter` (`agent/lifecycle/externalTurns.ts`), never by pushing into `state.messages`.
+  - Offline models are pinned (`revision`, per-file sha256/bytes in `offlineModels.ts`) and verified by `offlineModelDownloader.ts` before the install marker is written.
+  - Explicitly chosen STT/TTS backends resolve to `'none'` when unavailable; never fall back to another provider.
+  - Native STT helpers build into `native/voice-stt/bin/<platform>/` (packaged as `resources/voice-stt-bin/`) and are never resolved from `process.cwd()`.
+  - Renderer call engines live in `renderer/src/lib/voice/engines/` behind `CallEngine`. Every start uses a generation/AbortController guard.
+  - Composers get dictation only through `useComposerDictation`.
+- Settings: Voice (`VoiceSettings.tsx`, `useVoiceSettings`) and Desktop Crew (`CrewSettings.tsx`, `useCrewSettings`) are separate sections sharing `usePreferencesDraft` and the layout pieces in `SettingsCard.tsx`. Write copy for non-technical users: plain-language labels and explanations live in `lib/voice/voiceSettingsView.ts`, and engine/backend names stay under "Advanced". Shortcuts are recorded with `ShortcutField` (`lib/shortcuts/accelerator.ts`), never typed as accelerator syntax.
 
 ## Skills architecture
 

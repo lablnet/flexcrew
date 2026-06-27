@@ -298,6 +298,15 @@ export function createDesktopSession(deps: SessionDependencies) {
     return state.store.list();
   }
 
+  /** Sets or clears a chat's display title. Only the title changes; the session name/history are untouched. */
+  async function renameSession(name: string, title: string | null): Promise<boolean> {
+    if (!state.store) {
+      state.store = getStorageProvider(sessionStoreRoot()).sessions;
+    }
+    if (!state.store.setTitle) return false;
+    return (await state.store.setTitle(name, title)) === true;
+  }
+
   async function switchSession(name: string): Promise<DesktopAgentState> {
     const projectId = projectIdFromCoworkSession(name);
     if (projectId && listGlobalCoworkProjects().some((p) => p.id === projectId)) {
@@ -461,6 +470,7 @@ export function createDesktopSession(deps: SessionDependencies) {
   return Object.assign(state, {
     initAgent,
     listSessions,
+    renameSession,
     switchSession,
     createSession,
     setAgentMode,

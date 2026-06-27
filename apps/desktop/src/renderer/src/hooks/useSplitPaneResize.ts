@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { clearStoredNumber, readStoredNumber, writeStoredNumber } from '../lib/persistedNumber.js';
 
 interface UseSplitPaneResizeOptions {
   initialWidth: number;
   minWidth: number;
   maxWidth: number;
+  /** When set, the width is remembered across launches. */
+  storageKey?: string;
 }
 
 /** Headless horizontal split-pane drag-resize controller with double-click reset. */
@@ -11,10 +14,13 @@ export function useSplitPaneResize({
   initialWidth,
   minWidth,
   maxWidth,
+  storageKey,
 }: UseSplitPaneResizeOptions) {
-  const [width, setWidth] = useState(initialWidth);
+  const [width, setWidth] = useState(() => readStoredNumber(storageKey, initialWidth, minWidth, maxWidth));
   const [isResizing, setIsResizing] = useState(false);
   const dragRef = useRef<{ startX: number; startWidth: number } | null>(null);
+  const widthRef = useRef(width);
+  widthRef.current = width;
 
   const onPointerDown = useCallback(
     (e: ReactPointerEvent) => {
@@ -28,7 +34,8 @@ export function useSplitPaneResize({
 
   const onDoubleClick = useCallback(() => {
     setWidth(initialWidth);
-  }, [initialWidth]);
+    clearStoredNumber(storageKey);
+  }, [initialWidth, storageKey]);
 
   useEffect(() => {
     if (!isResizing) return;
@@ -47,6 +54,8 @@ export function useSplitPaneResize({
 
     const handleEnd = () => {
       dragRef.current = null;
+      // Persist once per drag, not on every pointer move.
+      writeStoredNumber(storageKey, widthRef.current);
       setIsResizing(false);
     };
 
@@ -61,7 +70,7 @@ export function useSplitPaneResize({
       document.body.style.cursor = prevCursor;
       document.body.style.userSelect = prevUserSelect;
     };
-  }, [isResizing, minWidth, maxWidth]);
+  }, [isResizing, minWidth, maxWidth, storageKey]);
 
   return {
     width,

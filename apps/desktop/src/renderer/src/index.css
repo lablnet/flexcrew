@@ -9,10 +9,10 @@ body,
   margin: 0;
 }
 
-html.dark,
-html.dark body {
-  background-color: hsl(var(--background));
-  color: hsl(var(--foreground));
+html,
+html body {
+  background-color: rgb(var(--c-canvas));
+  color: rgb(var(--c-fg));
 }
 
 body {
@@ -41,10 +41,30 @@ body {
 .chat-main {
   background: hsl(var(--background));
   color: hsl(var(--foreground));
+  /* Pages fade in when switched to. Neutralised by the reduced-motion rule below. */
+  animation: page-in 180ms ease-out;
 }
 
+@keyframes page-in {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes slide-in-right {
+  from { opacity: 0; transform: translateX(12px); }
+  to { opacity: 1; transform: none; }
+}
+
+@keyframes pop-in {
+  from { opacity: 0; transform: scale(0.98) translateY(-4px); }
+  to { opacity: 1; transform: none; }
+}
+
+.animate-slide-in-right { animation: slide-in-right 180ms ease-out; }
+.animate-pop-in { animation: pop-in 140ms ease-out; }
+
 .chat-markdown {
-  color: rgba(232, 232, 237, 0.92);
+  color: rgb(var(--c-fg) / 0.92);
 }
 
 .chat-markdown > :first-child {
@@ -60,16 +80,15 @@ body {
   margin: 0.75rem 0;
   overflow: hidden;
   border-radius: 0.75rem;
-  border: 1px solid rgba(255, 255, 255, 0.08);
-  background: #0c0c0f;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.04);
+  border: 1px solid rgb(var(--c-fg) / 0.08);
+  background: rgb(var(--c-code));
+  box-shadow: inset 0 0 0 1px rgb(var(--c-fg) / 0.04);
 }
 
 .diff-block-header {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
   padding: 0.5rem 0.75rem;
 }
 
@@ -77,16 +96,16 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: var(--code-font, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
   font-size: 0.75rem;
-  color: rgba(255, 255, 255, 0.82);
+  color: rgb(var(--c-fg) / 0.82);
 }
 
 .diff-block-body {
   overflow-x: auto;
   padding: 0.25rem;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 12px;
+  font-family: var(--code-font, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+  font-size: var(--code-font-size, 12px);
   line-height: 1.35;
 }
 
@@ -101,7 +120,7 @@ body {
   user-select: none;
   text-align: right;
   font-size: 10px;
-  color: rgba(139, 139, 154, 0.6);
+  color: rgb(var(--c-subtle) / 0.6);
 }
 
 .diff-line-sign {
@@ -110,7 +129,7 @@ body {
   margin: 0 0.5rem;
   user-select: none;
   text-align: center;
-  color: rgba(139, 139, 154, 0.5);
+  color: rgb(var(--c-subtle) / 0.5);
 }
 
 .diff-line-text {
@@ -121,12 +140,12 @@ body {
 
 .diff-line-hunk {
   padding: 2px 0.5rem;
-  color: rgba(165, 180, 252, 0.85);
+  color: rgb(var(--c-brand-lighter) / 0.85);
 }
 
 .diff-line-meta {
   padding: 2px 0.5rem;
-  color: #8b8b9a;
+  color: rgb(var(--c-subtle));
 }
 
 .diff-line-add {
@@ -134,7 +153,7 @@ body {
 }
 
 .diff-line-add .diff-line-text {
-  color: #6ee7b7;
+  color: rgb(var(--c-success));
 }
 
 .diff-line-remove {
@@ -142,11 +161,11 @@ body {
 }
 
 .diff-line-remove .diff-line-text {
-  color: #fca5a5;
+  color: rgb(var(--c-danger));
 }
 
 .diff-line-context .diff-line-text {
-  color: rgba(255, 255, 255, 0.55);
+  color: rgb(var(--c-fg) / 0.55);
 }
 
 .diff-badge {
@@ -160,19 +179,19 @@ body {
 
 .diff-badge-edit {
   background: rgba(245, 158, 11, 0.15);
-  color: #fcd34d;
+  color: rgb(var(--c-warning));
   box-shadow: inset 0 0 0 1px rgba(245, 158, 11, 0.25);
 }
 
 .diff-badge-add {
   background: rgba(16, 185, 129, 0.15);
-  color: #6ee7b7;
+  color: rgb(var(--c-success));
   box-shadow: inset 0 0 0 1px rgba(16, 185, 129, 0.25);
 }
 
 .diff-badge-delete {
   background: rgba(239, 68, 68, 0.15);
-  color: #fca5a5;
+  color: rgb(var(--c-danger));
   box-shadow: inset 0 0 0 1px rgba(239, 68, 68, 0.25);
 }
 
@@ -188,8 +207,8 @@ body {
 .tool-output-block {
   overflow: hidden;
   border-radius: 0.75rem;
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgb(var(--c-fg) / 0.06);
+  background: rgb(var(--c-fg) / 0.02);
 }
 
 .tool-output-header {
@@ -206,13 +225,13 @@ body {
 }
 
 .tool-output-header-expandable:hover {
-  background: rgba(255, 255, 255, 0.03);
+  background: rgb(var(--c-fg) / 0.03);
 }
 
 .tool-output-body {
   max-height: 24rem;
   overflow: auto;
-  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  border-top: 1px solid rgb(var(--c-fg) / 0.06);
   padding: 0.5rem 0.75rem;
 }
 
@@ -220,8 +239,65 @@ body {
   margin: 0;
   white-space: pre-wrap;
   word-break: break-word;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 12px;
+  font-family: var(--code-font, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
+  font-size: var(--code-font-size, 12px);
   line-height: 1.45;
-  color: rgba(255, 255, 255, 0.82);
+  color: rgb(var(--c-fg) / 0.82);
+}
+/* Smooth recoloring when the user switches themes. */
+html.theme-transition,
+html.theme-transition * {
+  transition: background-color 160ms ease, border-color 160ms ease, color 160ms ease !important;
+}
+
+/*
+ * Window dragging. The macOS window has a hidden title bar, so the app must declare where it can be
+ * dragged: a strip along the top edge plus any element marked .app-drag (e.g. page headers).
+ * Interactive elements opt out so they stay clickable inside drag regions.
+ */
+html[data-platform='mac'] .app-drag-strip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 36px;
+  /* Behind all content: drag regions come from layout, so it needn't (and mustn't) capture clicks. */
+  z-index: -1;
+  -webkit-app-region: drag;
+}
+
+html[data-platform='mac'] .app-drag {
+  -webkit-app-region: drag;
+}
+
+button,
+a,
+input,
+select,
+textarea,
+summary,
+[role='button'],
+[role='tab'],
+[role='option'],
+[role='radio'] {
+  -webkit-app-region: no-drag;
+}
+
+/* Visible keyboard focus everywhere. :where() keeps specificity at zero so component-level
+   focus styles (e.g. focus:outline-none on inputs that draw their own ring) still win. */
+:where(button, a, summary, select, [role='button'], [role='tab'], [role='option'], [role='radio']):focus-visible {
+  outline: 2px solid rgb(var(--c-brand));
+  outline-offset: 2px;
+}
+
+/* Respect the OS "reduce motion" setting. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

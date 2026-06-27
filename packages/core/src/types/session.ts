@@ -8,7 +8,10 @@ export interface SerializedMessage {
 }
 
 export interface SessionMeta {
+  /** Stable identity (storage key, mode prefix). Never changes. */
   name: string;
+  /** Optional user-chosen display title; falls back to a name-derived title when absent. */
+  title?: string | null;
   updatedAt: string;
   messageCount: number;
 }

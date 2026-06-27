@@ -1,13 +1,6 @@
 import { Shield } from 'lucide-react';
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-  Button,
-} from '@lablnet/ui';
+import { Button } from '@lablnet/ui';
+import { AppDialog } from '../ui/AppDialog.js';
 import type { PendingApproval } from '../../../../shared/types/approval.js';
 
 interface ApprovalModalProps {
@@ -45,46 +38,29 @@ function typeLabel(type: string): string {
 }
 
 export function ApprovalModal({ approval, onApprove }: ApprovalModalProps) {
+  const canAlwaysAllow = !['skill_network', 'integration_action', 'filesystem_access'].includes(approval.type);
   return (
-    <Dialog
+    <AppDialog
       open
-      onOpenChange={(open) => {
-        if (!open) onApprove('deny');
-      }}
-    >
-      <DialogContent className="max-w-lg">
-        <DialogHeader>
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-500/20">
-              <Shield className="h-5 w-5 text-amber-400" />
-            </div>
-            <div className="text-left">
-              <DialogTitle>Approval required</DialogTitle>
-              <DialogDescription>{typeLabel(approval.type)}</DialogDescription>
-            </div>
-          </div>
-        </DialogHeader>
-
-        <pre className="max-h-60 overflow-y-auto whitespace-pre-wrap break-words rounded-lg border border-border bg-muted p-4 text-xs leading-relaxed text-foreground select-text font-mono">
-          {approval.details}
-        </pre>
-
-        <DialogFooter className="gap-2 sm:gap-2">
-          <Button variant="outline" className="flex-1" onClick={() => onApprove('deny')}>
-            Deny
-          </Button>
-          <Button variant="primary" className="flex-1" onClick={() => onApprove('once')}>
-            Allow once
-          </Button>
-          {!['skill_network', 'integration_action', 'filesystem_access'].includes(
-            approval.type
-          ) && (
-            <Button variant="secondary" className="flex-1" onClick={() => onApprove('always')}>
+      onOpenChange={(open) => { if (!open) onApprove('deny'); }}
+      icon={Shield}
+      title="Approval required"
+      description={typeLabel(approval.type)}
+      footer={
+        <>
+          <Button variant="outline" onClick={() => onApprove('deny')}>Deny</Button>
+          {canAlwaysAllow && (
+            <Button variant="secondary" onClick={() => onApprove('always')}>
               {approval.type === 'desktop_control' ? 'Always allow app' : 'Always allow'}
             </Button>
           )}
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+          <Button variant="primary" onClick={() => onApprove('once')}>Allow once</Button>
+        </>
+      }
+    >
+      <pre className="m-0 max-h-60 select-text overflow-y-auto whitespace-pre-wrap break-words rounded-lg border border-border bg-muted p-4 font-mono text-xs leading-relaxed text-foreground">
+        {approval.details}
+      </pre>
+    </AppDialog>
   );
 }

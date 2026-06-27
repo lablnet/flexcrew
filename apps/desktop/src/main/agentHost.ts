@@ -106,7 +106,7 @@ const schedules = createDesktopSchedules({
   readState, pushState, emit, isProcessing: () => turns.processing || settingsReloading,
 });
 
-export const { listSessions, switchSession, createSession } = agentSession;
+export const { listSessions, renameSession, switchSession, createSession } = agentSession;
 export { initAgent, setAgentMode, sendMessage };
 export const { interruptAgent, resolveApproval, resolveQA, cancelQA } = turns;
 export const { runScheduleById, getScheduleRuns, viewScheduleRunById, clearViewingScheduleRun,

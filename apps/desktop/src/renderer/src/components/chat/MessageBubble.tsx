@@ -1,5 +1,7 @@
 import { localAgentCatalog } from '@flexcrew/core/services/settings/types.js';
 import type { ChatMessage } from '../../../../shared/types.js';
+import { MessageActions } from './MessageActions.js';
+import { dispatchAppCommand } from '../../lib/appCommands.js';
 import { cn } from '@lablnet/ui';
 import { Bot, User, Wrench, Sparkles } from 'lucide-react';
 import { MarkdownContent } from './MarkdownContent.js';
@@ -11,6 +13,8 @@ import { parseSupervisorDelegation } from '../../utils/supervisorMessage.js';
 
 interface MessageBubbleProps {
   message: ChatMessage;
+  /** Re-ask the previous prompt (only passed for the latest assistant reply). */
+  onRetry?: () => void;
   streaming?: boolean;
   compact?: boolean;
 }
@@ -31,7 +35,7 @@ function RoleIcon({ message }: { message: ChatMessage }) {
   return <Bot className="h-4 w-4" />;
 }
 
-export function MessageBubble({ message, streaming, compact = false }: MessageBubbleProps) {
+export function MessageBubble({ message, streaming, compact = false, onRetry }: MessageBubbleProps) {
   const isUser = message.role === 'user';
   const isActivity = message.role === 'activity';
   const supervisor = !isUser && !isActivity ? parseSupervisorDelegation(message.content) : null;
@@ -84,15 +88,16 @@ export function MessageBubble({ message, streaming, compact = false }: MessageBu
   return (
     <div
       className={cn(
-        'flex gap-3 rounded-xl',
-        compact ? 'px-2 py-2' : 'px-3 py-3',
+        'group/message relative flex gap-3',
+        compact ? 'rounded-xl px-2 py-2' : 'py-2.5',
+        // User turns are a soft right-aligned bubble; assistant turns read as plain text.
         isUser && compact && 'ml-auto w-fit max-w-[90%] bg-white/[0.08] px-3',
-        isUser && !compact && 'bg-brand/10 ring-1 ring-brand/15',
-        !isUser && !compact && (message.role === 'system' ? 'bg-brand/5 ring-1 ring-brand/15' : 'bg-white/[0.02]'),
+        isUser && !compact && 'ml-auto w-fit max-w-[85%] rounded-2xl bg-white/[0.07] px-4',
+        !isUser && !compact && message.role === 'system' && 'rounded-xl bg-brand/5 px-3 ring-1 ring-brand/15',
         streaming && 'animate-pulse-subtle'
       )}
     >
-      {!compact && <div
+      {!compact && (isActivity || message.role === 'system' || message.role === 'tool') && <div
         className={cn(
           'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg',
           isUser
@@ -107,7 +112,7 @@ export function MessageBubble({ message, streaming, compact = false }: MessageBu
         <RoleIcon message={message} />
       </div>}
       <div className="min-w-0 flex-1 pt-0.5">
-        <p className={compact && isUser ? 'sr-only' : 'mb-1 text-xs font-medium text-subtle'}>
+        <p className={isUser ? 'sr-only' : 'mb-1 text-xs font-medium text-subtle-dim'}>
           {roleLabel(message)}
           {message.role === 'assistant' && message.model && (
             <span aria-label="Reply model" className="ml-2 font-normal text-subtle-dim" title={message.model}>
@@ -122,6 +127,14 @@ export function MessageBubble({ message, streaming, compact = false }: MessageBu
           {streaming && <span className="ml-2 text-brand-light">typing…</span>}
         </p>
         {body}
+        {!compact && !streaming && (isUser || message.role === 'assistant') && displayContent.trim() && (
+          <MessageActions
+            text={displayContent}
+            align={isUser ? 'right' : 'left'}
+            onEdit={isUser ? () => dispatchAppCommand({ type: 'prefill-composer', text: displayContent }) : undefined}
+            onRetry={onRetry}
+          />
+        )}
       </div>
     </div>
   );

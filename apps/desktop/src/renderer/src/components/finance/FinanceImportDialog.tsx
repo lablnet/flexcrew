@@ -22,7 +22,7 @@ export function FinanceImportDialog({ preview, importButton, onClose, onImport }
   }, [importButton]);
 
   return (
-    <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/70 p-4" onKeyDown={(event) => {
+    <div className="absolute inset-0 z-40 flex items-center justify-center bg-scrim p-4" onKeyDown={(event) => {
       if (event.key === 'Escape') { event.preventDefault(); onClose(); }
       if (event.key === 'Tab') {
         const controls = Array.from(dialog.current?.querySelectorAll<HTMLElement>('button:not(:disabled),select,input:not(:disabled),[tabindex="0"]') ?? []);

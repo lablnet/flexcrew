@@ -45,7 +45,7 @@ export function DataHubDeleteDialog({
   };
 
   return (
-    <div className="absolute inset-0 z-50 flex items-center justify-center bg-black/70 p-6">
+    <div className="absolute inset-0 z-50 flex items-center justify-center bg-scrim p-6">
       <div
         role="alertdialog"
         aria-modal="true"
@@ -81,7 +81,7 @@ export function DataHubDeleteDialog({
             type="button"
             disabled={deleting}
             onClick={() => void confirmDelete()}
-            className="rounded bg-red-600 px-3 py-2 text-sm text-white border-0 cursor-pointer"
+            className="rounded bg-red-600 px-3 py-2 text-sm text-solid border-0 cursor-pointer"
           >
             {deleting ? 'Deleting…' : 'Delete'}
           </button>

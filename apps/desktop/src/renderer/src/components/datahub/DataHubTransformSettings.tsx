@@ -431,7 +431,7 @@ export function DataHubTransformSettings({
           type="button"
           disabled={busy}
           onClick={save}
-          className="rounded px-4 py-2 bg-blue-600 hover:bg-blue-500 text-white font-medium disabled:opacity-50 transition"
+          className="rounded px-4 py-2 bg-brand hover:bg-brand-hover text-brand-on font-medium disabled:opacity-50 transition"
         >
           {busy ? 'Saving…' : 'Save Cleaning Rules'}
         </button>

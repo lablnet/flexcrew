@@ -1,7 +1,6 @@
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
-import { oneDark } from 'react-syntax-highlighter/dist/esm/styles/prism';
+import { CodeBlock } from './CodeBlock.js';
 import { cn } from '@lablnet/ui';
 import { DiffBlock } from './DiffBlock.js';
 import { InlineMermaidBlock } from '../diagram/InlineMermaidBlock.js';
@@ -76,22 +75,9 @@ export function MarkdownContent({ content, className }: MarkdownContentProps) {
               );
             }
 
-            if (lang) {
-              return (
-                <SyntaxHighlighter
-                  style={oneDark}
-                  language={lang}
-                  PreTag="div"
-                  customStyle={{
-                    margin: '0.75rem 0',
-                    borderRadius: '0.75rem',
-                    fontSize: '12px',
-                    border: '1px solid rgba(255,255,255,0.08)',
-                  }}
-                >
-                  {text}
-                </SyntaxHighlighter>
-              );
+            // Fenced blocks arrive with a language or span several lines; single-line code is inline.
+            if (lang || text.includes('\n')) {
+              return <CodeBlock code={text} language={lang ?? 'text'} />;
             }
 
             return (

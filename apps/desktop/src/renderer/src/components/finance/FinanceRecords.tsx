@@ -144,7 +144,7 @@ export function FinanceRecords({
             </label>
             <div className="flex justify-end gap-2 pt-1">
               <button type="button" onClick={() => setShowAddForm(false)} className={financeButton}>Cancel</button>
-              <button type="submit" className={`${financeButton} bg-indigo-600 text-white hover:bg-indigo-500 border-transparent`}>Save to draft</button>
+              <button type="submit" className={`${financeButton} bg-indigo-600 text-brand-on hover:bg-indigo-500 border-transparent`}>Save to draft</button>
             </div>
           </form>
         )}

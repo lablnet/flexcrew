@@ -86,6 +86,10 @@ export class SqliteSessionAdapter implements SessionStorageProvider {
     const store = this.getStore(context?.workspaceId);
     return store.getLastSession();
   }
+
+  setTitle(name: string, title: string | null, context?: StorageTenantContext): boolean {
+    return this.getStore(context?.workspaceId).setTitle(name, title);
+  }
 }
 
 export class SqliteScheduleAdapter implements ScheduleStorageProvider {

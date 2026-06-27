@@ -1,3 +1,4 @@
+import { useTheme } from '../../hooks/useTheme.js';
 import { useEffect, useState } from 'react';
 import Editor, { loader } from '@monaco-editor/react';
 import * as monaco from 'monaco-editor';
@@ -60,6 +61,7 @@ function detectLanguage(filePath: string): string {
 }
 
 export function FileViewerModal({ filePath, onClose }: FileViewerModalProps) {
+  const { resolvedMode } = useTheme();
   const [content, setContent] = useState<string>('');
   const [fullPath, setFullPath] = useState<string>('');
   const [loading, setLoading] = useState<boolean>(true);
@@ -175,7 +177,7 @@ export function FileViewerModal({ filePath, onClose }: FileViewerModalProps) {
         </div>
 
         {/* Monaco Editor body */}
-        <div className="relative min-h-0 flex-1 bg-[#1e1e1e]">
+        <div className="relative min-h-0 flex-1 bg-surface-code">
           {loading && (
             <div className="absolute inset-0 z-10 flex items-center justify-center bg-surface-sidebar/80 backdrop-blur-xs">
               <span className="text-xs text-subtle">Loading file…</span>
@@ -190,7 +192,7 @@ export function FileViewerModal({ filePath, onClose }: FileViewerModalProps) {
           {!error && (
             <Editor
               height="100%"
-              theme="vs-dark"
+              theme={resolvedMode === 'dark' ? 'vs-dark' : 'light'}
               language={language}
               value={content}
               options={{

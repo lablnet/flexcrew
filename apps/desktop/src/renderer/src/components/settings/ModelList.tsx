@@ -5,7 +5,7 @@ import type { ModelOption } from '@flexcrew/core/services/settings/types.js';
 export function SettingsSwitch({ checked, disabled, label, onChange }: { checked: boolean; disabled?: boolean; label: string; onChange: (checked: boolean) => void }) {
   return <button type="button" role="switch" aria-label={label} aria-checked={checked} disabled={disabled} onClick={() => onChange(!checked)}
     className={`relative h-6 w-11 shrink-0 rounded-full border transition focus-visible:ring-2 focus-visible:ring-indigo-400 disabled:opacity-40 ${checked ? 'bg-indigo-500 border-indigo-400' : 'bg-white/10 border-white/10'}`}>
-    <span className={`absolute top-0.5 h-[18px] w-[18px] rounded-full bg-white shadow transition-all ${checked ? 'left-[23px]' : 'left-0.5'}`} />
+    <span className={`absolute top-0.5 h-[18px] w-[18px] rounded-full bg-solid shadow transition-all ${checked ? 'left-[23px]' : 'left-0.5'}`} />
   </button>;
 }
 

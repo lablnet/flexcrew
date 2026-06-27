@@ -1,4 +1,5 @@
-import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { useState, useEffect, useCallback, useRef, useMemo, useSyncExternalStore } from 'react';
+import { chatsPanelOpen } from '../lib/uiState.js';
 import { sessionModeForName } from '@flexcrew/core/utils/sessionNames.js';
 import type { MainView } from '../../../shared/types/workspace.js';
 import type { MessageAttachment } from '../../../shared/types.js';
@@ -27,7 +28,8 @@ export function useAppNavigation({
 }: UseAppNavigationOptions) {
   const [mainView, setMainView] = useState<MainView>('cowork');
   const [agentTab, setAgentTab] = useState<AgentTab>('cowork');
-  const [sessionSidebarOpen, setSessionSidebarOpen] = useState(true);
+  const sessionSidebarOpen = useSyncExternalStore(chatsPanelOpen.subscribe, chatsPanelOpen.get);
+  const setSessionSidebarOpen = chatsPanelOpen.set;
   const mainViewRef = useRef(mainView);
   mainViewRef.current = mainView;
 

@@ -1,3 +1,4 @@
+import { SkeletonList } from '../components/ui/Skeleton.js';
 import { useEffect, useState } from 'react';
 import {
   ArrowLeft,
@@ -221,10 +222,7 @@ export function ScheduleDetailPage({
             History
           </h2>
           {runsLoading && runs.length === 0 ? (
-            <div className="flex items-center gap-2 text-sm text-muted-foreground py-4">
-              <Loader2 className="h-4 w-4 animate-spin" />
-              Loading runs…
-            </div>
+            <SkeletonList rows={3} rowClassName="h-12" label="Loading runs" />
           ) : runs.length === 0 ? (
             <p className="text-sm text-muted-foreground m-0 py-2">
               No runs yet. Click <strong className="text-white font-medium">Run</strong> to execute

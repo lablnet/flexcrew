@@ -2,6 +2,7 @@ import { type IpcMainInvokeEvent } from 'electron';
 import {
   initAgent,
   listSessions,
+  renameSession,
   switchSession,
   createSession,
   sendMessage,
@@ -46,6 +47,14 @@ export function registerSessionIpcHandlers(
   });
 
   handle('agent:list-sessions', () => listSessions());
+
+  handle('agent:rename-session', (_e, name: unknown, title: unknown) => {
+    // Validate at the IPC boundary; the store bounds and normalises the title itself.
+    if (typeof name !== 'string' || !name || (title !== null && typeof title !== 'string')) {
+      throw new Error('Invalid rename request.');
+    }
+    return renameSession(name, title as string | null);
+  });
 
   handle('agent:switch-session', async (_e, name: string) => {
     return switchSession(name);

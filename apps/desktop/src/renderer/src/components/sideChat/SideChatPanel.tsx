@@ -48,13 +48,13 @@ export function SideChatPanel({ chat, mode, model, mainBusy }: SideChatPanelProp
     <aside
       id="side-chat-panel"
       aria-labelledby="side-chat-title"
-      className={`${chat.open ? 'flex' : 'hidden'} h-full min-h-0 w-[clamp(280px,29vw,420px)] shrink-0 flex-col border-l border-white/[0.09] bg-surface-sidebar text-white`}
+      className={`${chat.open ? 'flex' : 'hidden'} h-full min-h-0 w-[clamp(280px,29vw,420px)] shrink-0 flex-col border-l border-white/[0.06] bg-surface-sidebar text-white`}
       onKeyDown={event => {
         if (event.key === 'Escape' && !event.defaultPrevented) { event.stopPropagation(); close(); }
       }}
     >
-      <header className="flex min-h-[58px] shrink-0 items-center gap-2.5 border-b border-white/[0.07] px-3.5">
-        <div className="grid size-8 shrink-0 place-items-center rounded-xl bg-indigo-500/15 text-indigo-300">
+      <header className="flex min-h-[58px] shrink-0 items-center gap-2.5 border-b border-white/[0.06] px-3.5">
+        <div className="grid size-8 shrink-0 place-items-center rounded-xl bg-brand/10 text-brand-lighter">
           <GitFork size={16} />
         </div>
         <div className="min-w-0 flex-1">
@@ -71,7 +71,7 @@ export function SideChatPanel({ chat, mode, model, mainBusy }: SideChatPanelProp
         <div
           role="tablist"
           aria-label="Side chat tabs"
-          className="flex shrink-0 items-center gap-1 border-b border-white/[0.07] bg-white/[0.015] px-2.5 py-1.5 overflow-x-auto"
+          className="flex shrink-0 items-center gap-1 border-b border-white/[0.06] bg-transparent px-2.5 py-1.5 overflow-x-auto"
         >
           {chat.tabs.map((tab) => {
             const isActive = tab.id === chat.activeTabId;
@@ -133,7 +133,7 @@ export function SideChatPanel({ chat, mode, model, mainBusy }: SideChatPanelProp
         }}>
         {!chat.messages.length && !chat.busy && !chat.error && (
           <div className="mx-auto flex min-h-full max-w-[280px] flex-col items-center justify-center px-6 py-8 text-center">
-            <div className="mb-4 grid size-12 place-items-center rounded-2xl bg-white/[0.05] text-indigo-300 ring-1 ring-white/[0.08]">
+            <div className="mb-4 grid size-12 place-items-center rounded-2xl bg-brand/10 text-brand-lighter">
               <GitFork size={22} strokeWidth={1.6} />
             </div>
             <h3 className="m-0 text-base font-semibold">Follow a thought</h3>
@@ -147,7 +147,7 @@ export function SideChatPanel({ chat, mode, model, mainBusy }: SideChatPanelProp
       </div>
 
       <form className="shrink-0 px-3.5 pb-3.5 pt-2" onSubmit={event => { event.preventDefault(); submit(); }}>
-        <div className="rounded-2xl border border-white/[0.10] bg-surface-elevated p-2 shadow-lg shadow-black/10 focus-within:border-indigo-400/50">
+        <div className="rounded-2xl border border-white/[0.08] bg-surface-input p-2 shadow-sm focus-within:border-brand/50">
           <textarea
             ref={input}
             aria-label="Message Side Chat"
@@ -168,12 +168,12 @@ export function SideChatPanel({ chat, mode, model, mainBusy }: SideChatPanelProp
             <span className="text-[11px] text-subtle">{mainBusy ? 'Main chat is working…' : 'Separate from main history'}</span>
             {chat.busy ? (
               <button type="button" aria-label="Stop side chat reply" title="Stop reply" onClick={chat.stop}
-                className="grid size-8 shrink-0 place-items-center rounded-full bg-white text-zinc-900 hover:bg-zinc-200">
+                className="grid size-8 shrink-0 place-items-center rounded-full bg-brand text-brand-on hover:bg-brand-hover">
                 <Square size={11} fill="currentColor" />
               </button>
             ) : (
               <button type="submit" aria-label="Send side chat message" title="Send message" disabled={!text.trim() || mainBusy}
-                className="grid size-8 shrink-0 place-items-center rounded-full bg-white text-zinc-900 hover:bg-zinc-200 disabled:bg-white/10 disabled:text-subtle">
+                className="grid size-8 shrink-0 place-items-center rounded-full bg-brand text-brand-on hover:bg-brand-hover disabled:bg-white/10 disabled:text-subtle">
                 <ArrowUp size={17} strokeWidth={2.5} />
               </button>
             )}

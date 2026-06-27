@@ -18,7 +18,7 @@ export function DiagramEmptyState({
 }: DiagramEmptyStateProps) {
   return (
     <div className="flex flex-col items-center justify-center w-full max-w-3xl mx-auto px-5 py-7 text-center">
-      <div className="mb-3.5 flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-500/25 to-violet-600/20 ring-1 ring-indigo-400/30">
+      <div className="mb-3.5 flex h-12 w-12 items-center justify-center rounded-2xl bg-brand/10">
         <GitBranch className="h-6 w-6 text-indigo-300" />
       </div>
       <h3 className="text-base font-semibold text-white m-0">Start a Mermaid diagram</h3>

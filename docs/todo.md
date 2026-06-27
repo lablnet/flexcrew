@@ -4,10 +4,10 @@
 - [ ] An agent that delegates automatically so users do not need to choose a specific agent (Cowork acts as the all-in-one agent)
 
 ### Design & Themes
-- [ ] Improve the design
-- [ ] Simplify the design
-- [ ] Light theme
-- [ ] Build custom theme
+- [x] Improve the design
+- [x] Simplify the design
+- [x] Light theme
+- [x] Build custom theme
 
 ### Data Import
 - [ ] Copy data from ChatGPT and Claude
@@ -15,6 +15,7 @@
 
 ### Chat Management
 - [ ] Chat rename, delete, and pin
+- [ ] Allow to edit message and start new message just like the ChatGPT
 
 ### Voice & Interactive Features
 - [ ] Interactive call mode like ChatGPT

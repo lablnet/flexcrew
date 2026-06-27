@@ -20,7 +20,7 @@ export function DiagramHistoryPopover({
   return (
     <>
       <div className="fixed inset-0 z-40" onClick={onClose} />
-      <div className="absolute right-0 top-full mt-1.5 z-50 w-72 rounded-xl bg-[#161822] border border-white/[0.12] shadow-2xl overflow-hidden">
+      <div className="absolute right-0 top-full mt-1.5 z-50 w-72 rounded-xl bg-surface-menu border border-white/[0.12] shadow-2xl overflow-hidden">
         <div className="flex items-center justify-between px-3 py-2 border-b border-white/[0.06] bg-white/[0.02]">
           <div className="flex items-center gap-1.5 text-xs font-semibold text-white">
             <History className="h-3.5 w-3.5 text-indigo-400" />

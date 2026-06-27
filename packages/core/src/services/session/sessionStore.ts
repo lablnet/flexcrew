@@ -12,10 +12,14 @@ import { sessionModeForName } from '../../utils/sessionNames.js';
 import { openFlexCrewDatabase, isSqliteAvailable } from '../../db/sqliteDatabase.js';
 import type { SqliteDatabase } from '../../db/sqliteLoader.js';
 import { ensureProjectDataMigrated } from './sessionMigrator.js';
+import { normalizeSessionTitle } from './sessionTitle.js';
+
+export { normalizeSessionTitle, MAX_SESSION_TITLE_LENGTH } from './sessionTitle.js';
 
 import { TableRepository } from '../../db/orm.js';
 
-type SessionRow = { id: number; name: string; mode: string; created_at: string; updated_at: string; message_count: number };
+type SessionRow = { id: number; name: string; title?: string | null; mode: string; created_at: string; updated_at: string; message_count: number };
+
 type MessageRow = {
   id?: number;
   session_id: number;
@@ -145,11 +149,51 @@ export class SessionStore {
     this.ensureDir();
     const payload = {
       name,
+      title: this.readLegacyTitle(name),
       updatedAt: new Date().toISOString(),
       messages: serializeMessages(messages),
     };
     fs.writeFileSync(this.sessionPath(name), JSON.stringify(payload, null, 2), { encoding: 'utf-8' });
     fs.writeFileSync(this.lastSessionPath(), name, { encoding: 'utf-8' });
+  }
+
+  private readLegacyTitle(name: string): string | null {
+    try {
+      const parsed = JSON.parse(fs.readFileSync(this.sessionPath(name), { encoding: 'utf-8' }));
+      return normalizeSessionTitle(parsed.title);
+    } catch {
+      return null;
+    }
+  }
+
+  /**
+   * Sets (or clears, when blank) the display title. Only the title changes: the session `name`,
+   * its messages and checkpoints are untouched. If the chat has not been saved yet (a brand-new
+   * chat with no messages), an empty session is created so the title is not lost; the first real
+   * save keeps it. Returns false only for an invalid name or a storage failure.
+   */
+  setTitle(name: string, title: string | null | undefined): boolean {
+    if (!name || !name.trim()) return false;
+    const normalized = normalizeSessionTitle(title);
+    if (this.useSqlite && this.db) {
+      const now = new Date().toISOString();
+      this.db.prepare(
+        `INSERT INTO sessions (name, title, mode, created_at, updated_at, message_count)
+         VALUES (@name, @title, @mode, @now, @now, 0)
+         ON CONFLICT(name) DO UPDATE SET title = excluded.title`
+      ).run({ name, title: normalized, mode: sessionModeForName(name), now });
+      return true;
+    }
+    try {
+      this.ensureDir();
+      const filePath = this.sessionPath(name);
+      const existing = fs.existsSync(filePath) ? JSON.parse(fs.readFileSync(filePath, { encoding: 'utf-8' })) : null;
+      const payload = existing ?? { name, updatedAt: new Date().toISOString(), messages: [] };
+      fs.writeFileSync(filePath, JSON.stringify({ ...payload, title: normalized }, null, 2), { encoding: 'utf-8' });
+      return true;
+    } catch {
+      return false;
+    }
   }
 
   load(name: string): BaseMessage[] | null {
@@ -204,6 +248,7 @@ export class SessionStore {
 
       return rows.map((row) => ({
         name: row.name,
+        title: row.title ?? null,
         updatedAt: row.updated_at,
         messageCount: row.message_count,
       }));
@@ -222,6 +267,7 @@ export class SessionStore {
         const parsed = JSON.parse(raw);
         out.push({
           name: parsed.name || file.replace('.json', ''),
+          title: normalizeSessionTitle(parsed.title),
           updatedAt: parsed.updatedAt || '',
           messageCount: Array.isArray(parsed.messages) ? parsed.messages.length : 0,
         });

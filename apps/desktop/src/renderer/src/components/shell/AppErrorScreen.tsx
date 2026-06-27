@@ -11,8 +11,8 @@ export function AppErrorScreen({ message, onRetry, onOpenSettings }: AppErrorScr
         <p className="text-sm font-medium text-red-400">Failed to start FlexCrew</p>
         <p className="mt-2 text-xs text-muted-foreground">{message}</p>
         <div className="mt-5 flex justify-center gap-3">
-          {onRetry && <button type="button" onClick={onRetry} className="rounded-lg bg-indigo-600 px-4 py-2 text-sm text-white">Retry startup</button>}
-          {onOpenSettings && <button type="button" onClick={onOpenSettings} className="rounded-lg border border-white/10 px-4 py-2 text-sm text-white">Open settings</button>}
+          {onRetry && <button type="button" onClick={onRetry} className="cursor-pointer rounded-lg border-0 bg-brand px-4 py-2 text-sm font-medium text-brand-on transition hover:bg-brand-hover">Retry startup</button>}
+          {onOpenSettings && <button type="button" onClick={onOpenSettings} className="cursor-pointer rounded-lg border border-white/10 bg-transparent px-4 py-2 text-sm text-white transition hover:bg-white/[0.06]">Open settings</button>}
         </div>
       </div>
     </div>

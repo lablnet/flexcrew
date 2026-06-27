@@ -85,7 +85,7 @@ export function ScheduleRunOutput({ schedule, compact = false }: ScheduleRunOutp
         </span>
       </div>
       {schedule.lastRunSummary && (
-        <div className="rounded-lg bg-black/20 border border-white/[0.04] px-3 py-2 max-h-40 overflow-y-auto">
+        <div className="rounded-lg bg-surface-code border border-white/[0.04] px-3 py-2 max-h-40 overflow-y-auto">
           <p className="text-xs text-subtle-light m-0 whitespace-pre-wrap break-words leading-relaxed">
             {schedule.lastRunSummary}
           </p>

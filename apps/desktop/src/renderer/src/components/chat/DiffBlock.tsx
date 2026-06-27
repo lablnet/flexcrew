@@ -1,6 +1,7 @@
 import type { FileChangeAction } from '@flexcrew/client/types/message.js';
 import { useFileViewer } from '../../contexts/FileViewerContext.js';
-import { FileCode } from 'lucide-react';
+import { ChevronDown, FileCode } from 'lucide-react';
+import { useDisclosure } from '../../hooks/useDisclosure.js';
 
 interface DiffLine {
   type: 'add' | 'remove' | 'context' | 'hunk' | 'header';
@@ -53,11 +54,8 @@ function parseDiffLines(diffBody: string): { lines: DiffLine[]; additions: numbe
   return { lines, additions, deletions };
 }
 
-const actionBadgeClass: Record<FileChangeAction, string> = {
-  Edit: 'diff-badge diff-badge-edit',
-  Add: 'diff-badge diff-badge-add',
-  Delete: 'diff-badge diff-badge-delete',
-};
+/** Past-tense verb shown in the collapsed summary line. */
+const actionVerb: Record<FileChangeAction, string> = { Edit: 'Edited', Add: 'Added', Delete: 'Deleted' };
 
 interface DiffBlockProps {
   filePath: string;
@@ -68,6 +66,7 @@ interface DiffBlockProps {
 export function DiffBlock({ filePath, action, diffBody }: DiffBlockProps) {
   const { lines, additions, deletions } = parseDiffLines(diffBody);
   const { openFile } = useFileViewer();
+  const { open, toggle } = useDisclosure(false);
 
   const isDeleted = action === 'Delete' || filePath === '/dev/null';
 
@@ -79,63 +78,37 @@ export function DiffBlock({ filePath, action, diffBody }: DiffBlockProps) {
 
   return (
     <div className="diff-block">
-      <div className="diff-block-header group/diff flex items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className={actionBadgeClass[action]}>{action}</span>
-
+      <div className={`diff-block-header flex items-center justify-between gap-2 ${open ? 'border-b border-white/[0.06]' : ''}`}>
+        <button
+          type="button"
+          onClick={toggle}
+          aria-expanded={open}
+          title={open ? 'Hide changes' : 'Show changes'}
+          className="group flex min-w-0 flex-1 cursor-pointer items-center gap-2 border-0 bg-transparent p-0 text-left"
+        >
+          <span className="shrink-0 text-xs text-subtle">{actionVerb[action]}</span>
+          <span className={`diff-block-path ${isDeleted ? 'line-through opacity-70' : ''}`}>{filePath}</span>
+          <span className="inline-flex shrink-0 items-center gap-1.5 font-mono text-[11px] font-semibold">
+            {additions > 0 && <span className="text-emerald-400" title={`${additions} additions`}>+{additions}</span>}
+            {deletions > 0 && <span className="text-rose-400" title={`${deletions} deletions`}>−{deletions}</span>}
+          </span>
+          <ChevronDown className={`h-3.5 w-3.5 shrink-0 text-subtle opacity-0 transition group-hover:opacity-100 ${open ? 'rotate-180 opacity-100' : ''}`} />
+        </button>
+        {!isDeleted && (
           <button
             type="button"
             onClick={handleOpenViewer}
-            disabled={isDeleted}
-            title={isDeleted ? 'File was deleted' : `Open ${filePath} in Monaco editor`}
-            className="group/path inline-flex items-center gap-1.5 truncate border-0 bg-transparent p-0 text-left cursor-pointer disabled:cursor-default"
+            title={`View ${filePath} in built-in editor`}
+            aria-label={`View ${filePath} in built-in editor`}
+            className="inline-flex shrink-0 cursor-pointer items-center gap-1 rounded-md border-0 bg-transparent px-1.5 py-0.5 text-[11px] text-subtle transition hover:bg-white/[0.08] hover:text-white"
           >
-            <span
-              className={`diff-block-path transition ${
-                isDeleted
-                  ? 'line-through opacity-70'
-                  : 'group-hover/path:text-white group-hover/path:underline'
-              }`}
-            >
-              {filePath}
-            </span>
+            <FileCode size={12} />
+            <span>Open</span>
           </button>
-        </div>
-
-        <div className="flex shrink-0 items-center gap-2">
-          {/* Additions & Deletions Counter */}
-          <div className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold">
-            {additions > 0 && (
-              <span className="text-emerald-400" title={`${additions} additions`}>
-                +{additions}
-              </span>
-            )}
-            {deletions > 0 && (
-              <span className="text-rose-400" title={`${deletions} deletions`}>
-                -{deletions}
-              </span>
-            )}
-            {additions === 0 && deletions === 0 && (
-              <span className="text-subtle text-[10px]">0</span>
-            )}
-          </div>
-
-          {!isDeleted && (
-            <button
-              type="button"
-              onClick={handleOpenViewer}
-              title={`View ${filePath} in built-in editor`}
-              aria-label={`View ${filePath} in built-in editor`}
-              className="inline-flex items-center gap-1 rounded border border-white/[0.08] bg-white/[0.04] px-1.5 py-0.5 text-[11px] text-subtle transition hover:bg-white/[0.09] hover:text-white cursor-pointer"
-            >
-              <FileCode size={12} />
-              <span>View</span>
-            </button>
-          )}
-        </div>
+        )}
       </div>
 
-      <div className="diff-block-body">
+      {open && <div className="diff-block-body">
         {lines.map((line, i) => {
           if (line.type === 'hunk') {
             return (
@@ -171,7 +144,7 @@ export function DiffBlock({ filePath, action, diffBody }: DiffBlockProps) {
             </div>
           );
         })}
-      </div>
+      </div>}
     </div>
   );
 }

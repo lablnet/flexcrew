@@ -1,0 +1,21 @@
+import type { SectionId } from '../components/settings/SettingsPage.js';
+
+/** App-level actions any component or shortcut can trigger without prop drilling. */
+export type AppCommand =
+  | { type: 'open-settings'; section?: SectionId }
+  | { type: 'toggle-chats' }
+  | { type: 'open-palette' }
+  | { type: 'prefill-composer'; text: string };
+
+const bus = new EventTarget();
+const EVENT = 'flexcrew:command';
+
+export function dispatchAppCommand(command: AppCommand): void {
+  bus.dispatchEvent(new CustomEvent<AppCommand>(EVENT, { detail: command }));
+}
+
+export function subscribeAppCommands(handler: (command: AppCommand) => void): () => void {
+  const listener = (event: Event) => handler((event as CustomEvent<AppCommand>).detail);
+  bus.addEventListener(EVENT, listener);
+  return () => bus.removeEventListener(EVENT, listener);
+}

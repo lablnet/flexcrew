@@ -285,6 +285,49 @@ describe('Storage Providers', () => {
       expect(queries.some((q) => q.includes('CREATE TABLE IF NOT EXISTS tenant_checkpoints'))).toBe(true);
     });
 
+    describe('session titles', () => {
+      const makeRunner = (rows: any[] = []) => {
+        const calls: Array<{ sql: string; params: unknown[] }> = [];
+        const runner: PostgresQueryRunner = {
+          async query<T = any>(sql: string, params: unknown[] = []): Promise<T[]> {
+            calls.push({ sql: sql.trim(), params });
+            return rows as T[];
+          },
+        };
+        return { runner, calls };
+      };
+
+      it('adds the title column idempotently during schema setup', async () => {
+        const { runner, calls } = makeRunner();
+        await new PostgresStorageProvider(runner).initialize();
+        expect(calls.some(c => /ALTER TABLE tenant_sessions ADD COLUMN IF NOT EXISTS title/.test(c.sql))).toBe(true);
+      });
+
+      it('upserts a normalised title scoped to tenant and workspace (works for unsaved chats)', async () => {
+        const { runner, calls } = makeRunner([{ id: 7 }]);
+        const ok = await new PostgresStorageProvider(runner).sessions.setTitle!('chat-new', '  Hello   world ', { tenantId: 't1', workspaceId: 'w1' } as any);
+        expect(ok).toBe(true);
+        const call = calls.find(c => c.sql.startsWith('INSERT INTO tenant_sessions'))!;
+        expect(call.sql).toMatch(/ON CONFLICT \(tenant_id, workspace_id, name\)\s+DO UPDATE SET title/);
+        expect(call.params.slice(0, 3)).toEqual(['t1', 'w1', 'chat-new']);
+        expect(call.params[5]).toBe('Hello world');
+      });
+
+      it('passes null to clear a blank title and rejects an empty name', async () => {
+        const { runner, calls } = makeRunner([{ id: 1 }]);
+        const sessions = new PostgresStorageProvider(runner).sessions;
+        await sessions.setTitle!('chat-a', '   ');
+        expect(calls.at(-1)!.params[5]).toBeNull();
+        expect(await sessions.setTitle!(' ', 'x')).toBe(false);
+      });
+
+      it('returns the title when listing sessions', async () => {
+        const { runner } = makeRunner([{ name: 'chat-a', title: 'Named', updated_at: 'u', message_count: 2 }, { name: 'chat-b', title: null, updated_at: 'u', message_count: 0 }]);
+        const list = await new PostgresStorageProvider(runner).sessions.list();
+        expect(list.map(s => s.title)).toEqual(['Named', null]);
+      });
+    });
+
     it('enforces strict tenant isolation across sessions, schedules, projects, and datahub', async () => {
       // Map-backed mock runner tracking tenant_id and workspace_id
       const store = {

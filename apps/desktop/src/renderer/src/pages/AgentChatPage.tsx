@@ -149,8 +149,7 @@ export function AgentChatPage({
             onCreateCoworkProject={onOpenProjects}
           />
 
-          {!(activeTab === 'cowork' && messages.length === 0 && !processing && !streamText) && (
-            <InputBar
+          <InputBar
               agentMode={agentMode}
               activeTab={activeTab}
               sessionName={sessionName}
@@ -167,7 +166,6 @@ export function AgentChatPage({
               onPickWorkspace={onPickWorkspace}
               pickingWorkspace={pickingWorkspace}
             />
-          )}
         </div>
 
         {showPreview && (

@@ -1,3 +1,4 @@
+import { PageHeader } from '../components/shell/PageHeader.js';
 import { formatDate } from '@flexcrew/core/utils/dateTime.js';
 import { useMemo, useState } from 'react';
 import {
@@ -87,22 +88,18 @@ export function ProjectsPage({
   };
 
   return (
-    <div className="flex flex-1 flex-col min-h-0 bg-surface-sidebar text-white">
-      <header className="shrink-0 border-b border-white/[0.06] px-8 py-6">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h1 className="text-xl font-semibold m-0 tracking-tight">Projects</h1>
-            <p className="text-sm text-muted-foreground m-0 mt-1">
-              {projects.length} project{projects.length !== 1 ? 's' : ''} · global Cowork projects
-              (link optional folders)
-            </p>
-          </div>
+    <div className="flex flex-1 flex-col min-h-0 bg-surface-canvas text-white">
+      <PageHeader
+        title="Projects"
+        subtitle={`${projects.length} project${projects.length !== 1 ? 's' : ''} · global Cowork projects (link optional folders)`}
+        actions={
           <Button variant="primary" size="sm" onClick={() => setCreateOpen(true)}>
             <Plus className="h-4 w-4 mr-1.5" />
             New project
           </Button>
-        </div>
-
+        }
+      />
+      <div className="shrink-0 px-8 pb-4">
         <div className="mt-5 flex items-center gap-3">
           <div className="flex flex-1 max-w-sm items-center gap-2 rounded-xl bg-white/[0.04] border border-white/[0.06] px-3 py-2">
             <Search className="h-4 w-4 text-muted-foreground shrink-0" />
@@ -123,7 +120,7 @@ export function ProjectsPage({
             {sortBy === 'updated' ? 'Recently updated' : sortBy === 'name' ? 'Name' : 'Created'}
           </button>
         </div>
-      </header>
+      </div>
 
       <div className="flex-1 overflow-y-auto min-h-0 px-8 py-6">
         {filtered.length === 0 ? (

@@ -95,7 +95,7 @@ export function SubagentPanel({ subagents }: SubagentPanelProps) {
               </div>
 
               {isExpanded && hasRecent && (
-                <div className="border-t border-white/[0.04] bg-black/20 px-3 py-2 text-2xs">
+                <div className="border-t border-white/[0.04] bg-surface-code px-3 py-2 text-2xs">
                   <p className="mb-1 text-subtle-dim font-medium uppercase tracking-wider">Tool activity history:</p>
                   <ul className="flex flex-col gap-1">
                     {s.recentTools!.map((tool, idx) => (

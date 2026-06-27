@@ -83,7 +83,7 @@ export function DataHubRecordsTable({
               onChange={(e) => setSearchQuery(e.target.value)}
               onKeyDown={handleKeyDown}
               placeholder="Filter records (e.g. 'keyword', '> 100', '= active')…"
-              className="bg-surface-panel border border-white/10 rounded px-3 py-1.5 text-white placeholder-[#71717a] text-xs flex-1 focus:outline-none focus:border-blue-500/50"
+              className="bg-surface-panel border border-white/10 rounded px-3 py-1.5 text-white placeholder:text-subtle-dim text-xs flex-1 focus:outline-none focus:border-blue-500/50"
             />
             <select
               value={selectedColumn}

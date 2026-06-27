@@ -165,11 +165,6 @@ export async function startAudioCapture(
   });
 }
 
-/** True when an error came from an aborted {@link startAudioCapture} (or similar cancelled step). */
-export function isAbortError(error: unknown): boolean {
-  return error instanceof DOMException && error.name === 'AbortError';
-}
-
 /**
  * Real-time 60fps amplitude meter for an incoming remote WebRTC MediaStream (e.g. OpenAI Realtime audio).
  */

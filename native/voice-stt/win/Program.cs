@@ -35,15 +35,18 @@ internal static class Program
             }
         }
 
-        if (args.Length < 1)
+        // Positional arguments only; flags (e.g. --allow-server) are accepted and ignored here
+        // because System.Speech never uses a server.
+        var positional = args.Where(a => !a.StartsWith("--", StringComparison.Ordinal)).ToArray();
+        if (positional.Length < 1)
         {
             Emit(new OutputPayload("", false, "Usage: flexcrew-stt <audio.wav> [locale]"), 2);
             return;
         }
 
-        string filePath = args[0];
-        string? localeArg = args.Length >= 2 && !string.IsNullOrWhiteSpace(args[1]) && args[1] != "auto"
-            ? args[1].Trim()
+        string filePath = positional[0];
+        string? localeArg = positional.Length >= 2 && !string.IsNullOrWhiteSpace(positional[1]) && positional[1] != "auto"
+            ? positional[1].Trim()
             : null;
 
         if (!File.Exists(filePath))
@@ -52,6 +55,9 @@ internal static class Program
             return;
         }
 
+        // System.Speech always recognizes locally; onDevice is reported true only once a
+        // local engine was actually created, so setup failures do not claim on-device use.
+        bool engineCreated = false;
         try
         {
             SpeechRecognitionEngine? engine = null;
@@ -68,9 +74,9 @@ internal static class Program
                         engine = new SpeechRecognitionEngine(match.Id);
                     }
                 }
-                catch
+                catch (CultureNotFoundException)
                 {
-                    // Fall back to default installed recognizer below
+                    // Unknown locale tag: fall back to the default installed recognizer below.
                 }
             }
 
@@ -88,30 +94,55 @@ internal static class Program
                 }
                 engine = new SpeechRecognitionEngine(first.Id);
             }
+            engineCreated = true;
 
             using (engine)
             {
                 engine.LoadGrammar(new DictationGrammar());
                 engine.SetInputToWaveFile(filePath);
 
+                // Recognize() returns null both at end of input and on a rejected phrase, so
+                // a synchronous loop can stop early. Asynchronous multi-phrase recognition
+                // keeps going past rejected phrases and completes only when the stream ends.
                 var parts = new List<string>();
-                while (true)
+                var completed = new ManualResetEventSlim(false);
+                Exception? failure = null;
+                engine.SpeechRecognized += (_, e) =>
                 {
-                    RecognitionResult? result = engine.Recognize(TimeSpan.FromSeconds(20));
-                    if (result == null) break;
-                    if (!string.IsNullOrWhiteSpace(result.Text))
+                    if (!string.IsNullOrWhiteSpace(e.Result?.Text))
                     {
-                        parts.Add(result.Text.Trim());
+                        lock (parts) parts.Add(e.Result.Text.Trim());
                     }
+                };
+                engine.RecognizeCompleted += (_, e) =>
+                {
+                    if (e.Error != null) failure = e.Error;
+                    completed.Set();
+                };
+
+                engine.RecognizeAsync(RecognizeMode.Multiple);
+                if (!completed.Wait(TimeSpan.FromSeconds(60)))
+                {
+                    engine.RecognizeAsyncCancel();
+                    string partial;
+                    lock (parts) partial = string.Join(" ", parts).Trim();
+                    Emit(new OutputPayload(partial, true, "Speech recognition timed out."), 5);
+                    return;
+                }
+                if (failure != null)
+                {
+                    Emit(new OutputPayload("", true, failure.Message), 6);
+                    return;
                 }
 
-                string finalText = string.Join(" ", parts).Trim();
+                string finalText;
+                lock (parts) finalText = string.Join(" ", parts).Trim();
                 Emit(new OutputPayload(finalText, true, null), 0);
             }
         }
         catch (Exception ex)
         {
-            Emit(new OutputPayload("", true, ex.Message), 6);
+            Emit(new OutputPayload("", engineCreated, ex.Message), 6);
         }
     }
 }

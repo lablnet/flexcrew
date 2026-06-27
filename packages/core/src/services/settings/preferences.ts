@@ -52,8 +52,11 @@ const REALTIME_MODEL_PATTERN = /^[A-Za-z0-9._:-]{1,120}$/;
 /** BCP-47-style language tag (`en`, `en-US`, `zh-Hant-TW`), `auto`, or empty for auto-detect. */
 const LANGUAGE_TAG_PATTERN = /^(?:auto|[A-Za-z]{2,3}(?:-[A-Za-z0-9]{1,8}){0,4})$/;
 
-/** Absolute POSIX, drive-letter or UNC path ending in a supported image extension. */
-const AVATAR_PATH_PATTERN = /^(?:\/|[A-Za-z]:[\\/]|\\\\)[^\u0000-\u001f]*\.(?:png|jpe?g|gif|webp|svg)$/i;
+/**
+ * Absolute POSIX, drive-letter or UNC path ending in a raster image extension. SVG is
+ * excluded because the host avatar importer (main/crews/crewAvatar.ts) rejects it.
+ */
+const AVATAR_PATH_PATTERN = /^(?:\/|[A-Za-z]:[\\/]|\\\\)[^\u0000-\u001f]*\.(?:png|jpe?g|gif|webp)$/i;
 export const preferencesSchema = z.object({
   defaultMode: z.enum(['chat', 'cowork', 'build']).default('cowork'),
   temperature: z.number().min(0).max(2).default(0.2),
@@ -112,7 +115,7 @@ export const preferencesSchema = z.object({
   crewEnabled: z.boolean().default(false),
   crewCharacterId: z.enum(['spark', 'bolt', 'hoot', 'sprout', 'custom']).default('spark'),
   crewFollowAgentMode: z.boolean().default(false),
-  crewCustomAvatarPath: z.string().trim().max(1024).refine(value => value === '' || AVATAR_PATH_PATTERN.test(value), { message: 'Choose an absolute path to a PNG, JPEG, GIF, WebP or SVG image.' }).default(''),
+  crewCustomAvatarPath: z.string().trim().max(1024).refine(value => value === '' || AVATAR_PATH_PATTERN.test(value), { message: 'Choose an absolute path to a PNG, JPEG, GIF or WebP image.' }).default(''),
   crewAlwaysOnTop: z.boolean().default(true),
   crewGlobalShortcut: acceleratorSchema('CommandOrControl+Shift+Space'),
 }).superRefine((preferences, context) => {

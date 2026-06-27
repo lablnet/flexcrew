@@ -2,6 +2,7 @@ import { Shield } from 'lucide-react';
 import { Button } from '@lablnet/ui';
 import { AppDialog } from '../ui/AppDialog.js';
 import type { PendingApproval } from '../../../../shared/types/approval.js';
+import { alwaysAllowLabel, canAlwaysAllow } from '../../lib/approvals.js';
 
 interface ApprovalModalProps {
   approval: PendingApproval;
@@ -38,7 +39,6 @@ function typeLabel(type: string): string {
 }
 
 export function ApprovalModal({ approval, onApprove }: ApprovalModalProps) {
-  const canAlwaysAllow = !['skill_network', 'integration_action', 'filesystem_access'].includes(approval.type);
   return (
     <AppDialog
       open
@@ -49,9 +49,9 @@ export function ApprovalModal({ approval, onApprove }: ApprovalModalProps) {
       footer={
         <>
           <Button variant="outline" onClick={() => onApprove('deny')}>Deny</Button>
-          {canAlwaysAllow && (
+          {canAlwaysAllow(approval.type) && (
             <Button variant="secondary" onClick={() => onApprove('always')}>
-              {approval.type === 'desktop_control' ? 'Always allow app' : 'Always allow'}
+              {alwaysAllowLabel(approval.type)}
             </Button>
           )}
           <Button variant="primary" onClick={() => onApprove('once')}>Allow once</Button>

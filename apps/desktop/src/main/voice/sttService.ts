@@ -3,13 +3,20 @@ import {
   DEFAULT_OPENAI_STT_MODEL,
   FALLBACK_OPENAI_STT_MODEL,
   resolveDictationBackend,
-  type VoiceDictationBackend,
+  type ResolvedDictationBackend,
 } from '@flexcrew/core/services/voice/index.js';
 import type { ProviderId } from '@flexcrew/core/services/settings/types.js';
 import { desktopSettings } from '../settings/settingsService.js';
 import { getLocalSttStatus, transcribeLocally } from './localSttService.js';
+import {
+  backendNotConfiguredMessage,
+  fetchWithModelFallback,
+  getConfiguredProviders,
+  openAiCompatibleCredentials,
+} from './voiceProviders.js';
 
-const MAX_AUDIO_BYTES = 18 * 1024 * 1024; // 18 MB hard defensive cap
+/** Decoded audio cap; the IPC schema bounds the base64 payload before it is decoded. */
+export const MAX_AUDIO_BYTES = 18 * 1024 * 1024;
 const STT_TIMEOUT_MS = 30_000;
 
 export interface TranscribeAudioRequest {
@@ -21,18 +28,7 @@ export interface TranscribeAudioRequest {
 
 export interface TranscribeAudioResult {
   text: string;
-  backend: Exclude<VoiceDictationBackend, 'auto'>;
-}
-
-function getConfiguredProviders(): Set<ProviderId> {
-  const snap = desktopSettings.snapshot();
-  const configured = new Set<ProviderId>();
-  for (const p of snap.providers) {
-    if (p.hasKey || p.id === 'ollama' || p.id === 'compatible') {
-      configured.add(p.id);
-    }
-  }
-  return configured;
+  backend: Exclude<ResolvedDictationBackend, 'none'>;
 }
 
 function extensionForMime(mimeType: string): string {
@@ -50,49 +46,39 @@ async function transcribeWithOpenAICompatible(
   mimeType: string,
   language?: string
 ): Promise<string> {
-  const creds = desktopSettings.resolve(provider);
-  const apiKey = creds.apiKey || (provider === 'compatible' ? 'dummy' : undefined);
+  const { baseURL, apiKey } = openAiCompatibleCredentials(provider);
   if (!apiKey) {
     throw new Error('Add an OpenAI API key in Settings to use cloud dictation.');
   }
 
-  const baseURL = creds.baseURL.replace(/\/$/, '');
   const modelsToTry =
     provider === 'openai'
       ? [DEFAULT_OPENAI_STT_MODEL, FALLBACK_OPENAI_STT_MODEL]
       : [FALLBACK_OPENAI_STT_MODEL, DEFAULT_OPENAI_STT_MODEL];
 
-  let lastStatus = 0;
-  for (const model of modelsToTry) {
+  const bytes = new Uint8Array(audioBytes.buffer, audioBytes.byteOffset, audioBytes.byteLength);
+  const outcome = await fetchWithModelFallback(modelsToTry, (model) => {
     const form = new FormData();
-    const ext = extensionForMime(mimeType);
-    const bytes = new Uint8Array(audioBytes.buffer, audioBytes.byteOffset, audioBytes.byteLength);
-    form.append('file', new Blob([bytes as unknown as BlobPart], { type: mimeType || 'audio/wav' }), `speech.${ext}`);
+    form.append('file', new Blob([bytes as unknown as BlobPart], { type: mimeType || 'audio/wav' }), `speech.${extensionForMime(mimeType)}`);
     form.append('model', model);
     form.append('response_format', 'json');
     if (language?.trim() && language !== 'auto') {
       form.append('language', language.trim().split('-')[0] ?? language.trim());
     }
-
-    const res = await fetch(`${baseURL}/audio/transcriptions`, {
+    return fetch(`${baseURL}/audio/transcriptions`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${apiKey}` },
       body: form,
       signal: AbortSignal.timeout(STT_TIMEOUT_MS),
     });
+  });
 
-    if (res.ok) {
-      const data = (await res.json()) as { text?: string };
-      return (data.text ?? '').trim();
-    }
-
-    lastStatus = res.status;
-    // Retry fallback model only on 400/404 model unavailability.
-    if (res.status !== 400 && res.status !== 404) {
-      break;
-    }
+  if (outcome.ok) {
+    const data = (await outcome.response.json()) as { text?: string };
+    return (data.text ?? '').trim();
   }
 
+  const lastStatus = outcome.status;
   if (lastStatus === 401 || lastStatus === 403) {
     throw new Error('Speech transcription was rejected. Check your OpenAI credentials in Settings.');
   }
@@ -163,6 +149,21 @@ async function transcribeWithGemini(
   return text.replace(/^["']|["']$/g, '').trim();
 }
 
+function describeDictationPreference(preference: string): string {
+  switch (preference) {
+    case 'local':
+      return 'Offline';
+    case 'openai':
+      return 'OpenAI';
+    case 'gemini':
+      return 'Google Gemini';
+    case 'compatible':
+      return 'OpenAI-compatible';
+    default:
+      return preference;
+  }
+}
+
 /**
  * Transcribe a recorded microphone clip on the trusted host using configured provider credentials.
  */
@@ -190,6 +191,10 @@ export async function transcribeAudio(request: TranscribeAudioRequest): Promise<
     preference: prefs.voiceDictationBackend,
     localSttAvailable: localStatus.available,
   });
+
+  if (backend === 'none') {
+    throw new Error(backendNotConfiguredMessage('dictation', describeDictationPreference(prefs.voiceDictationBackend)));
+  }
 
   const language = request.language || prefs.voiceDictationLanguage || undefined;
 

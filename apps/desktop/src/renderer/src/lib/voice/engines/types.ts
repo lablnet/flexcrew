@@ -53,3 +53,16 @@ export interface CallEngine {
   dispose: () => void;
 }
 
+
+/** Rejection used when a call start was superseded (ended or restarted) mid-setup. */
+export function cancelledError(): DOMException {
+  return new DOMException('Voice call start was cancelled.', 'AbortError');
+}
+
+/** Throw {@link cancelledError} when the start was aborted or the engine was disposed meanwhile. */
+export function throwIfCancelled(signal: AbortSignal, disposed: boolean): void {
+  if (disposed || signal.aborted) throw cancelledError();
+}
+
+/** Bridge label shown while a voice-requested workspace task runs through the approval-checked agent. */
+export const WORKSPACE_TASK_LABEL = 'Running FlexCrew workspace task…';

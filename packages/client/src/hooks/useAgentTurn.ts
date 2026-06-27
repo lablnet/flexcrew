@@ -1,4 +1,4 @@
-import { toolActivityLabel } from '@flexcrew/core/utils/toolResult.js';
+import { shouldShowFileDiff, toolActivityLabel } from '@flexcrew/core/utils/toolResult.js';
 import { useCallback } from 'react';
 import { CodingAgent } from '@flexcrew/core/agent/CodingAgent.js';
 import { formatNiceFileChange } from '../utils/formatFileChange.js';
@@ -73,8 +73,7 @@ export function useAgentTurn(
 
       (agent as any).onToolEnd = (name: string, output: any) => {
         const content = String(output);
-        const triggers = ['Edited', 'Wrote', 'edit_file', 'apply_search_replace', 'write_file', 'diff'];
-        if (triggers.some(t => content.includes(t) || name.includes(t))) {
+        if (shouldShowFileDiff(name, content)) {
           appendHistory(formatNiceFileChange(content));
         }
       };

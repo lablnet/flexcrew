@@ -17,7 +17,8 @@ export function setApprovalProjectRoot(projectRoot: string): void {
 
 export async function requestApproval(
   type: ApprovalType,
-  details: string
+  details: string,
+  targets?: readonly string[]
 ): Promise<[boolean, string]> {
   const signal = currentToolSignal();
   if (signal?.aborted) return [false, 'interrupted'];
@@ -32,15 +33,19 @@ export async function requestApproval(
     integration;
   if (type === 'skill_network' && parentCtx?.agent.config.isSubagent)
     return [false, 'Skill network access requires a human decision.'];
-  if (!explicit && parentCtx?.agent.config.isSubagent) {
-    return [true, 'auto-approved for subagent'];
-  }
   const projectRoot = parentCtx?.agent.config.projectRoot ?? _projectRoot;
   if (projectRoot) {
     const rules = loadPermissionRules(projectRoot);
-    const decision = evaluatePermission(type, details, rules);
-    if (!explicit && decision === 'allow') return [true, 'allowed by permissions.json'];
-    if (decision === 'deny') return [false, 'denied by permissions.json'];
+    const decisions = targets
+      ? targets.map((target) => evaluatePermission(type, target, rules, true))
+      : [evaluatePermission(type, details, rules)];
+    if (decisions.includes('deny')) return [false, 'denied by permissions.json'];
+    if (!explicit && decisions.length && decisions.every((decision) => decision === 'allow')) {
+      return [true, 'allowed by permissions.json'];
+    }
+  }
+  if (!explicit && parentCtx?.agent.config.isSubagent) {
+    return [true, 'auto-approved for subagent'];
   }
 
   if (!_handler) {

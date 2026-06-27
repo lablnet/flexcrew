@@ -22,6 +22,22 @@ describe('formatNiceFileChange', () => {
     expect(result).toContain('new line');
   });
 
+  it.each(['Applied proposal', 'Undid shell edits'])('renders %s with all changed paths', (action) => {
+    const result = formatNiceFileChange([
+      `[OK] ${action} aabb-1234: src/one file.ts, src/two.ts`,
+      '```diff',
+      '--- a/src/one file.ts',
+      '+++ b/src/one file.ts',
+      '@@ -1 +1 @@',
+      '-before',
+      '+after',
+      '```',
+    ].join('\n'));
+    expect(result).toContain('src/one file.ts, src/two.ts');
+    expect(result).toContain('before');
+    expect(result).toContain('after');
+  });
+
   it('falls back when no diff structure is present', () => {
     const result = formatNiceFileChange('plain message without diff markers');
     expect(result).toContain('=== Edit unknown file ===');

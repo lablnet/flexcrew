@@ -45,6 +45,7 @@ const CODE_EDIT_TOOLS = [
   'write_file',
   'propose_edit',
   'apply_proposed_edit',
+  'undo_shell_edit',
   'apply_search_replace',
   'delete_path',
   'move_path',

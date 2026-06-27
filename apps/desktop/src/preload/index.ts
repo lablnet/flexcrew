@@ -1,6 +1,6 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import { electronAPI } from '@electron-toolkit/preload';
-import type { SessionMeta } from '@flexcrew/core/types/session.js';
+import type { SessionMeta, SessionSearchHit } from '@flexcrew/core/types/session.js';
 import type { Question } from '@flexcrew/core/types/qa.js';
 import type { CoworkProject } from '@flexcrew/core/types/cowork.js';
 import type { PermissionMode } from '@flexcrew/core/types/agent.js';
@@ -208,6 +208,16 @@ const agentApi = {
   listSessions: (): Promise<SessionMeta[]> => ipcRenderer.invoke('agent:list-sessions'),
   renameSession: (name: string, title: string | null): Promise<boolean> =>
     ipcRenderer.invoke('agent:rename-session', name, title),
+  setSessionPinned: (name: string, pinned: boolean): Promise<boolean> =>
+    ipcRenderer.invoke('agent:set-session-pinned', name, pinned),
+  setSessionArchived: (name: string, archived: boolean): Promise<boolean> =>
+    ipcRenderer.invoke('agent:set-session-archived', name, archived),
+  deleteSession: (name: string): Promise<boolean> => ipcRenderer.invoke('agent:delete-session', name),
+  editMessage: (messageId: string, text: string): Promise<boolean> =>
+    ipcRenderer.invoke('agent:edit-message', messageId, text),
+  switchMessageVersion: (forkId: string, index: number): Promise<boolean> =>
+    ipcRenderer.invoke('agent:switch-message-version', forkId, index),
+  searchSessions: (query: string): Promise<SessionSearchHit[]> => ipcRenderer.invoke('agent:search-sessions', query),
   switchSession: (name: string): Promise<DesktopAgentState> =>
     ipcRenderer.invoke('agent:switch-session', name),
   newSession: (

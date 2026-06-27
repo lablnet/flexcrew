@@ -14,8 +14,8 @@
 - [ ] Copy data from other browsers like ChatGPT
 
 ### Chat Management
-- [ ] Chat rename, delete, and pin
-- [ ] Allow to edit message and start new message just like the ChatGPT
+- [x] Chat rename, delete, and pin
+- [x] Allow to edit message and start new message just like the ChatGPT
 
 ### Voice & Interactive Features
 - [ ] Interactive call mode like ChatGPT

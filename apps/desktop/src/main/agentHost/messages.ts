@@ -5,6 +5,8 @@ import { normalizeToolName,normalizeToolResult,toolActivityLabel,shouldShowFileD
 import { parseMessageContent } from '@flexcrew/client/utils/messageContent.js';
 import { parseFileChange } from '@flexcrew/client/utils/formatFileChange.js';
 import type { ChatMessage } from '../../shared/types.js';
+import { branchInfo, emptyBranchStore, type BranchStore } from '@flexcrew/core/services/session/conversationBranches.js';
+import { extractTextContent } from '@flexcrew/core/utils/messageContent.js';
 import { transientPngAttachment } from '../transientAttachment.js';
 
 export { toolActivityLabel };
@@ -150,10 +152,11 @@ export function projectToolResult({
   return undefined;
 }
 
-export function messagesFromAgent(agent: AgentInstance, sessionRoot: string): ChatMessage[] {
+export function messagesFromAgent(agent: AgentInstance, sessionRoot: string, branches: BranchStore = emptyBranchStore()): ChatMessage[] {
   const out: ChatMessage[] = [];
   let index = 0;
   const rawMessages = agent.context.state.messages;
+  const versions = branchInfo(rawMessages, branches);
 
   for (let msgIndex = 0; msgIndex < rawMessages.length; msgIndex++) {
     const m = rawMessages[msgIndex];
@@ -171,6 +174,9 @@ export function messagesFromAgent(agent: AgentInstance, sessionRoot: string): Ch
         kind: 'text',
         timestamp,
         attachments,
+        // Slash commands run actions and are not editable messages.
+        ...(m.id && !extractTextContent(m.content).trim().startsWith('/') ? { sourceId: m.id } : {}),
+        ...(m.id && versions.has(m.id) ? { branch: versions.get(m.id) } : {}),
       });
       const activity = m.additional_kwargs?.[LOCAL_TOOL_ACTIVITY];
       if (Array.isArray(activity)) out.push(...activity as ChatMessage[]);

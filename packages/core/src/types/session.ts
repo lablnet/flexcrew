@@ -14,4 +14,14 @@ export interface SessionMeta {
   title?: string | null;
   updatedAt: string;
   messageCount: number;
+  /** Pinned chats are listed first. */
+  pinned?: boolean;
+  /** Archived chats are hidden from the main list but kept (and searchable). */
+  archived?: boolean;
+}
+
+/** A chat whose message content matched a search, with a short excerpt around the match. */
+export interface SessionSearchHit {
+  name: string;
+  snippet: string;
 }

@@ -285,6 +285,114 @@ describe('Storage Providers', () => {
       expect(queries.some((q) => q.includes('CREATE TABLE IF NOT EXISTS tenant_checkpoints'))).toBe(true);
     });
 
+    describe('session pin, archive and content search', () => {
+      const makeRunner = (rows: any[] = []) => {
+        const calls: Array<{ sql: string; params: unknown[] }> = [];
+        const runner: PostgresQueryRunner = {
+          async query<T = any>(sql: string, params: unknown[] = []): Promise<T[]> {
+            calls.push({ sql: sql.trim(), params });
+            return rows as T[];
+          },
+        };
+        return { runner, calls };
+      };
+
+      it('adds pinned and archived columns idempotently', async () => {
+        const { runner, calls } = makeRunner();
+        await new PostgresStorageProvider(runner).initialize();
+        expect(calls.some(c => /ADD COLUMN IF NOT EXISTS pinned BOOLEAN NOT NULL DEFAULT FALSE/.test(c.sql))).toBe(true);
+        expect(calls.some(c => /ADD COLUMN IF NOT EXISTS archived BOOLEAN NOT NULL DEFAULT FALSE/.test(c.sql))).toBe(true);
+      });
+
+      it('updates a flag scoped to tenant and workspace and reports whether a chat matched', async () => {
+        const hit = makeRunner([{ id: 3 }]);
+        const sessions = new PostgresStorageProvider(hit.runner).sessions;
+        expect(await sessions.setPinned!('chat-a', true, { tenantId: 't1', workspaceId: 'w1' } as any)).toBe(true);
+        const call = hit.calls.at(-1)!;
+        expect(call.sql).toMatch(/UPDATE tenant_sessions SET pinned = \$4 WHERE tenant_id = \$1 AND workspace_id = \$2 AND name = \$3/);
+        expect(call.params).toEqual(['t1', 'w1', 'chat-a', true]);
+
+        const miss = makeRunner([]);
+        expect(await new PostgresStorageProvider(miss.runner).sessions.setArchived!('nope', true)).toBe(false);
+      });
+
+      it('lists pinned and archived flags', async () => {
+        const { runner } = makeRunner([{ name: 'a', title: null, pinned: true, archived: false, updated_at: 'u', message_count: 1 }, { name: 'b', title: null, pinned: null, archived: true, updated_at: 'u', message_count: 1 }]);
+        const list = await new PostgresStorageProvider(runner).sessions.list();
+        expect(list.map(s => [s.pinned, s.archived])).toEqual([[true, false], [false, true]]);
+      });
+
+      it('searches content with a tenant-scoped, escaped ILIKE and verifies matches', async () => {
+        const rows = [{ name: 'chat-a', content_json: JSON.stringify('the Launch plan') }, { name: 'chat-b', content_json: JSON.stringify([{ type: 'launch-x', text: 'nothing' }]) }];
+        const { runner, calls } = makeRunner(rows);
+        const hits = await new PostgresStorageProvider(runner).sessions.searchContent!('launch', 10, { tenantId: 't1', workspaceId: 'w1' } as any);
+        expect(hits.map(h => h.name)).toEqual(['chat-a']);
+        const call = calls.at(-1)!;
+        expect(call.sql).toMatch(/ILIKE \$3 ESCAPE/);
+        expect(call.params.slice(0, 3)).toEqual(['t1', 'w1', '%launch%']);
+      });
+
+      it('narrows a multi-word search to its longest word in the ILIKE pattern', async () => {
+        const { runner, calls } = makeRunner([]);
+        await new PostgresStorageProvider(runner).sessions.searchContent!('the launch checklist', 10);
+        expect(calls.at(-1)!.params[2]).toBe('%checklist%');
+      });
+
+      it('does not query for too-short searches', async () => {
+        const { runner, calls } = makeRunner();
+        expect(await new PostgresStorageProvider(runner).sessions.searchContent!('a')).toEqual([]);
+        expect(calls).toHaveLength(0);
+      });
+    });
+
+    describe('session branches', () => {
+      const makeRunner = (rows: any[] = []) => {
+        const calls: Array<{ sql: string; params: unknown[] }> = [];
+        const runner: PostgresQueryRunner = {
+          async query<T = any>(sql: string, params: unknown[] = []): Promise<T[]> {
+            calls.push({ sql: sql.trim(), params });
+            return rows as T[];
+          },
+        };
+        return { runner, calls };
+      };
+      const store = { version: 1 as const, forks: [{ id: 'f', parentId: null, active: 0, versions: [{ userMessageId: 'u1', tail: null }, { userMessageId: 'u2', tail: [] }] }] };
+
+      it('adds the branches column idempotently', async () => {
+        const { runner, calls } = makeRunner();
+        await new PostgresStorageProvider(runner).initialize();
+        expect(calls.some(c => /ADD COLUMN IF NOT EXISTS branches_json TEXT/.test(c.sql))).toBe(true);
+      });
+
+      it('reads the stored store, scoped to tenant and workspace', async () => {
+        const { runner, calls } = makeRunner([{ branches_json: JSON.stringify(store) }]);
+        const result = await new PostgresStorageProvider(runner).sessions.getBranches!('chat-a', { tenantId: 't1', workspaceId: 'w1' } as any);
+        expect(result).toEqual(store);
+        expect(calls.at(-1)!.params).toEqual(['t1', 'w1', 'chat-a']);
+      });
+
+      it('returns an empty store for missing, null or malformed data', async () => {
+        for (const rows of [[], [{ branches_json: null }], [{ branches_json: '{not json' }], [{ branches_json: JSON.stringify({ version: 9 }) }]]) {
+          const { runner } = makeRunner(rows);
+          expect(await new PostgresStorageProvider(runner).sessions.getBranches!('x')).toEqual({ version: 1, forks: [] });
+        }
+      });
+
+      it('saves the transcript first, then the branch store (null when empty)', async () => {
+        const { runner, calls } = makeRunner([{ id: 5 }]);
+        const sessions = new PostgresStorageProvider(runner).sessions;
+        await sessions.saveBranched!('chat-a', [new HumanMessage('hi')], store, { tenantId: 't1', workspaceId: 'w1' } as any);
+        const update = calls.at(-1)!;
+        expect(update.sql).toMatch(/UPDATE tenant_sessions SET branches_json = \$4/);
+        expect(update.params.slice(0, 3)).toEqual(['t1', 'w1', 'chat-a']);
+        expect(JSON.parse(update.params[3] as string)).toEqual(store);
+        expect(calls.findIndex(c => c.sql.startsWith('INSERT INTO tenant_sessions'))).toBeLessThan(calls.length - 1);
+
+        await sessions.saveBranched!('chat-a', [new HumanMessage('hi')], { version: 1, forks: [] });
+        expect(calls.at(-1)!.params[3]).toBeNull();
+      });
+    });
+
     describe('session titles', () => {
       const makeRunner = (rows: any[] = []) => {
         const calls: Array<{ sql: string; params: unknown[] }> = [];

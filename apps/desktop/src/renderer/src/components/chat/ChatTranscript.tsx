@@ -1,5 +1,7 @@
 import { CHAT_COLUMN_WIDTH } from '../../lib/chatLayout.js';
-import { useMemo,useState } from 'react';
+import { useContext, useMemo, useState } from 'react';
+import { MessageBranchingContext } from '../../contexts/MessageBranchingContext.js';
+import { findRetryTarget, runRetry, type RetryTarget } from '../../lib/messageEditing.js';
 import { Loader2 } from 'lucide-react';
 import type { FinanceProposal } from '@flexcrew/core/types/finance.js';
 import type { ChatMessage } from '../../../../shared/types.js';
@@ -50,17 +52,11 @@ export function ChatTranscript({
     [messages, processing],
   );
 
-  // Retry applies to the last assistant reply, re-asking the user prompt that preceded it.
-  const retryTarget = useMemo(() => {
-    if (!onRetry || processing) return null;
-    for (let i = messages.length - 1; i >= 0; i--) {
-      if (messages[i]!.role === 'assistant') {
-        for (let j = i - 1; j >= 0; j--) if (messages[j]!.role === 'user') return { reply: messages[i]!.id, prompt: messages[j]!.content };
-        return null;
-      }
-    }
-    return null;
-  }, [messages, onRetry, processing]);
+  // Retry applies to the last assistant reply; it runs as a new version of the prompt when possible.
+  const branching = useContext(MessageBranchingContext);
+  const retryTarget = useMemo(() => (!onRetry || processing ? null : findRetryTarget(messages)), [messages, onRetry, processing]);
+  const retry = (target: RetryTarget) =>
+    void runRetry(target, { edit: compact ? undefined : branching?.edit, resend: onRetry });
 
   const recordDecision = (id: string, decision: 'approved' | 'rejected') => {
     setProposalStatuses(previous => {
@@ -105,7 +101,7 @@ export function ChatTranscript({
               />
             );
           }
-          return <MessageBubble key={item.id} message={item} compact={compact} onRetry={retryTarget && retryTarget.reply === item.id ? () => onRetry?.(retryTarget.prompt) : undefined} />;
+          return <MessageBubble key={item.sourceId ?? item.id} message={item} compact={compact} onRetry={retryTarget && retryTarget.reply === item.id ? () => retry(retryTarget) : undefined} />;
         })}
 
         {streamText && (

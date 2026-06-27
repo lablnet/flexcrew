@@ -11,7 +11,7 @@ import type {
   CheckpointSnapshotInfo,
   StorageTenantContext,
 } from '../../types.js';
-import type { SessionMeta } from '../../../../types/session.js';
+import type { SessionMeta, SessionSearchHit } from '../../../../types/session.js';
 import type { ScheduledTask, ScheduleRun } from '../../../../types/schedule.js';
 import type { CoworkProject } from '../../../../types/cowork.js';
 import type {
@@ -23,6 +23,8 @@ import type {
 import { deserializeMessages, serializeMessages } from '../../../session/messageSerializer.js';
 import { sessionModeForName } from '../../../../utils/sessionNames.js';
 import { normalizeSessionTitle } from '../../../session/sessionTitle.js';
+import { emptyBranchStore, sanitizeBranchStore, type BranchStore } from '../../../session/conversationBranches.js';
+import { collectSearchHits, DEFAULT_SEARCH_LIMIT, likePatternForJsonContent, narrowingTerm, normalizeSearchQuery, SEARCH_ROW_CAP } from '../../../session/sessionSearch.js';
 import { POSTGRES_SCHEMA_SQL } from './schema.js';
 
 export interface PostgresQueryRunner {
@@ -141,16 +143,20 @@ export class PostgresSessionAdapter implements SessionStorageProvider {
     const rows = await this.client.query<{
       name: string;
       title: string | null;
+      pinned: boolean | null;
+      archived: boolean | null;
       updated_at: string;
       message_count: number;
     }>(
-      'SELECT name, title, updated_at, message_count FROM tenant_sessions WHERE tenant_id = $1 AND workspace_id = $2 ORDER BY updated_at DESC;',
+      'SELECT name, title, pinned, archived, updated_at, message_count FROM tenant_sessions WHERE tenant_id = $1 AND workspace_id = $2 ORDER BY updated_at DESC;',
       [tenantId, workspaceId],
     );
 
     return rows.map((r) => ({
       name: r.name,
       title: r.title ?? null,
+      pinned: r.pinned === true,
+      archived: r.archived === true,
       updatedAt: r.updated_at,
       messageCount: r.message_count,
     }));
@@ -171,6 +177,71 @@ export class PostgresSessionAdapter implements SessionStorageProvider {
       [tenantId, workspaceId, name, sessionModeForName(name), now, normalizeSessionTitle(title)],
     );
     return rows.length > 0;
+  }
+
+  async setPinned(name: string, pinned: boolean, context?: StorageTenantContext): Promise<boolean> {
+    return this.setFlag('pinned', name, pinned, context);
+  }
+
+  async setArchived(name: string, archived: boolean, context?: StorageTenantContext): Promise<boolean> {
+    return this.setFlag('archived', name, archived, context);
+  }
+
+  private async setFlag(flag: 'pinned' | 'archived', name: string, value: boolean, context?: StorageTenantContext): Promise<boolean> {
+    if (!name) return false;
+    const tenantId = context?.tenantId || 'default';
+    const workspaceId = context?.workspaceId || 'default';
+    // `flag` is one of two literals from the callers above, never user input.
+    const rows = await this.client.query<{ id: number }>(
+      `UPDATE tenant_sessions SET ${flag} = $4 WHERE tenant_id = $1 AND workspace_id = $2 AND name = $3 RETURNING id;`,
+      [tenantId, workspaceId, name, value],
+    );
+    return rows.length > 0;
+  }
+
+  /** The chat's edited-message versions; empty when never edited or when the stored value is malformed. */
+  async getBranches(name: string, context?: StorageTenantContext): Promise<BranchStore> {
+    const tenantId = context?.tenantId || 'default';
+    const workspaceId = context?.workspaceId || 'default';
+    const rows = await this.client.query<{ branches_json: string | null }>(
+      'SELECT branches_json FROM tenant_sessions WHERE tenant_id = $1 AND workspace_id = $2 AND name = $3 LIMIT 1;',
+      [tenantId, workspaceId, name],
+    );
+    const raw = rows[0]?.branches_json;
+    if (!raw) return emptyBranchStore();
+    try { return sanitizeBranchStore(JSON.parse(raw)); } catch { return emptyBranchStore(); }
+  }
+
+  /**
+   * Saves the transcript and its branch store. Like the rest of this adapter's multi-statement
+   * writes it is not wrapped in a transaction; the branch store is written last so a failure part-way
+   * leaves the transcript (the source of truth for the agent) intact.
+   */
+  async saveBranched(name: string, messages: BaseMessage[], branches: BranchStore, context?: StorageTenantContext): Promise<void> {
+    await this.save(name, messages, context);
+    const tenantId = context?.tenantId || 'default';
+    const workspaceId = context?.workspaceId || 'default';
+    await this.client.query(
+      'UPDATE tenant_sessions SET branches_json = $4 WHERE tenant_id = $1 AND workspace_id = $2 AND name = $3;',
+      [tenantId, workspaceId, name, branches.forks.length > 0 ? JSON.stringify(branches) : null],
+    );
+  }
+
+  async searchContent(query: string, limit = DEFAULT_SEARCH_LIMIT, context?: StorageTenantContext): Promise<SessionSearchHit[]> {
+    const q = normalizeSearchQuery(query);
+    if (!q) return [];
+    const tenantId = context?.tenantId || 'default';
+    const workspaceId = context?.workspaceId || 'default';
+    const rows = await this.client.query<{ name: string; content_json: string }>(
+      `SELECT s.name AS name, m.content_json AS content_json
+       FROM tenant_messages m JOIN tenant_sessions s ON s.id = m.session_id
+       WHERE s.tenant_id = $1 AND s.workspace_id = $2
+         AND m.type IN ('human', 'ai') AND m.content_json ILIKE $3 ESCAPE '\\'
+       ORDER BY s.updated_at DESC, m.seq ASC
+       LIMIT $4;`,
+      [tenantId, workspaceId, likePatternForJsonContent(narrowingTerm(q)), SEARCH_ROW_CAP],
+    );
+    return collectSearchHits(rows, q, limit);
   }
 
   async delete(name: string, context?: StorageTenantContext): Promise<boolean> {

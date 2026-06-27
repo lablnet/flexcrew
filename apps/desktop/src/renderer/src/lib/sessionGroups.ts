@@ -33,3 +33,34 @@ export function groupByDate<T extends Dated>(items: T[], now = new Date()): Sess
     items: [...buckets.get(label)!].sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt)),
   }));
 }
+
+export interface Flagged extends Dated {
+  name: string;
+  pinned?: boolean;
+  archived?: boolean;
+}
+
+export interface SessionPartition<T> {
+  /** Pinned chats, newest first. */
+  pinned: T[];
+  /** Everything else, grouped by date. */
+  groups: SessionGroup<T>[];
+  /** Archived chats, newest first (shown on demand). */
+  archived: T[];
+}
+
+const newestFirst = <T extends Dated>(a: T, b: T) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt);
+
+/**
+ * Splits chats into Pinned, date groups and Archived. The open chat is never hidden: if it is
+ * archived it stays in its normal place until you leave it, so the list never loses what you're in.
+ */
+export function partitionSessions<T extends Flagged>(items: T[], activeName: string | undefined, now = new Date()): SessionPartition<T> {
+  const hidden = (item: T) => !!item.archived && item.name !== activeName;
+  const visible = items.filter(item => !hidden(item));
+  return {
+    pinned: visible.filter(item => item.pinned).sort(newestFirst),
+    groups: groupByDate(visible.filter(item => !item.pinned), now),
+    archived: items.filter(hidden).sort(newestFirst),
+  };
+}

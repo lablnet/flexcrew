@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { skillDisclosureGuard } from '../services/skills/SkillProtection.js';
 import { executeGraphTurn } from './lifecycle/executeGraph.js';
 import { SystemMessage } from '@langchain/core/messages';
@@ -35,6 +36,8 @@ import { isIntegrationConfig } from '../services/connectors/agentPolicy.js';
  */
 export interface InvokeOptions {
   attachments?: MessageAttachment[];
+  /** Id to give the user message this turn adds (used when re-sending an edited message). */
+  messageId?: string;
 }
 
 export async function invokeAgent(
@@ -45,6 +48,10 @@ export async function invokeAgent(
   runConfig?: any,
   invokeOptions?: InvokeOptions
 ): Promise<any> {
+  // Options may come directly or via runConfig; either source can supply each field (as before).
+  const runOptions = runConfig?.invokeOptions as InvokeOptions | undefined;
+  const messageId = invokeOptions?.messageId ?? runOptions?.messageId;
+
   // Check if budget is over limit
   if (agent.config.maxBudgetUsd && agent.budget.isOverBudget(agent.config.maxBudgetUsd)) {
     throw new Error(`Budget limit reached: ${agent.budget.summary()}`);
@@ -75,7 +82,7 @@ export async function invokeAgent(
       sub.onToolEnd = agent.onToolEnd;
       await sub.invoke(userInput, attachedContext, maxToolCalls, runConfig);
       const report = sub.getLastAiContent();
-      agent.context.state.messages.push(new HumanMessage(userInput));
+      agent.context.state.messages.push(new HumanMessage({ content: userInput, id: messageId || randomUUID() }));
       agent.context.state.messages.push(
         new AIMessage(`[Supervisor delegated to ${targetRole}]\n\n${report}`)
       );
@@ -112,9 +119,7 @@ export async function invokeAgent(
     messages.push(new SystemMessage({ content: `Current project context:\n${contextBlock}` }));
   }
 
-  const attachments =
-    invokeOptions?.attachments ??
-    (runConfig?.invokeOptions as InvokeOptions | undefined)?.attachments;
+  const attachments = invokeOptions?.attachments ?? runOptions?.attachments;
 
   // Repair any incomplete tool_use/tool_result pairs from prior interrupted turns.
   agent.context.state.messages = sanitizeMessageHistory(agent.context.state.messages);
@@ -126,7 +131,7 @@ export async function invokeAgent(
   }
 
   // Persist the user message immediately so history survives failures mid-turn.
-  persistUserTurn(agent, userInput, attachments);
+  persistUserTurn(agent, userInput, attachments, messageId);
 
   // Add conversation history (includes the new user message).
   messages.push(...agent.context.state.messages);

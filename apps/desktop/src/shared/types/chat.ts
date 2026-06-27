@@ -21,6 +21,10 @@ export interface ChatMessage {
   /** Provider:model captured for this reply, independent of the currently selected model. */
   model?: string;
   attachments?: MessageAttachment[];
+  /** Id of the underlying user message; present when it can be edited. */
+  sourceId?: string;
+  /** Set when this user message has edited versions: shown as "‹ position / count ›". */
+  branch?: { forkId: string; position: number; count: number };
 }
 
 export interface DeliverableFile {

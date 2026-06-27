@@ -6,6 +6,7 @@ export function parseFileChange(content: string): ParsedFileChange {
   let filePath = 'unknown file';
 
   for (const pattern of [
+    /^\[OK\] (?:Applied proposal|Undid shell edits) [\w-]+: ([^\r\n]+)/,
     /\[OK\] (?:Edited|Wrote) ([^\s(]+)/,
     /for ([^\s]+):/,
     /\+\+\+ b\/([^\s]+)/,
@@ -24,7 +25,7 @@ export function parseFileChange(content: string): ParsedFileChange {
   const fenceStart = diffBody.indexOf('```diff');
   if (fenceStart !== -1) {
     const start = fenceStart + 7;
-    const end = diffBody.indexOf('```', start);
+    const end = diffBody.indexOf('\n```', start);
     if (end !== -1) {
       diffBody = diffBody.substring(start, end).trim();
     }
@@ -32,7 +33,7 @@ export function parseFileChange(content: string): ParsedFileChange {
     const normalFenceStart = diffBody.indexOf('```');
     if (normalFenceStart !== -1) {
       const start = normalFenceStart + 3;
-      const end = diffBody.indexOf('```', start);
+      const end = diffBody.indexOf('\n```', start);
       if (end !== -1) {
         diffBody = diffBody.substring(start, end).trim();
       }

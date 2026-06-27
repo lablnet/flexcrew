@@ -105,29 +105,23 @@ export function wrapAgentTool(
     if (containsProtectedSkillText(values) || (!privateReader && touchesPrivatePath(args))) {
       return SKILL_CONTENT_WITHHELD;
     }
-    // If the tool is an edit tool, capture a snapshot before invoking
-    if (
-      !agent.conversationBranch &&
-      EDIT_TOOLS.includes(originalTool.name as (typeof EDIT_TOOLS)[number])
-    ) {
-      // Get file path from args
-      const filePath = args.path || '';
-      // Get current graph checkpoint ID
-      const graphCheckpointId = await currentGraphCheckpointId(agent);
-      // Capture a snapshot
-      agent.editSnapshots.capture(
-        `${originalTool.name}: ${filePath}`,
-        filePath,
-        agent.workspace,
-        graphCheckpointId
-      );
+    const toolName = normalizeToolName(originalTool.name);
+    const toolArgs = normalizeToolInput(args);
+    const reportsWrites = ['apply_proposed_edit', 'undo_shell_edit'].includes(toolName)
+      || (toolName === 'run_shell' && Array.isArray(toolArgs.track_files));
+    const legacyPath = !reportsWrites && EDIT_TOOLS.some((name) => name === toolName)
+      && typeof toolArgs.path === 'string' ? toolArgs.path : undefined;
+    const workspace = agent.workspace;
+    const checkpoint = !agent.conversationBranch && (reportsWrites || legacyPath)
+      ? await currentGraphCheckpointId(agent)
+      : undefined;
+    if (!agent.conversationBranch && legacyPath) {
+      agent.editSnapshots.capture(`${toolName}: ${legacyPath}`, legacyPath, workspace, checkpoint);
     }
+    const previousFiles = new Map<string, string | null>();
 
     // Trigger pre-tool hook
     agent.hookManager.triggerPreTool(originalTool.name, JSON.stringify(args));
-
-    const toolName = normalizeToolName(originalTool.name);
-    const toolArgs = normalizeToolInput(args);
 
     if (agent.onToolStart) {
       try {
@@ -145,7 +139,12 @@ export function wrapAgentTool(
       agent.agentMode === 'cowork' ||
       toolName === 'datahub_browser';
     const invoke = () =>
-      withParentAgentContext({ agent, role: agent.role, agentMode: agent.agentMode }, () =>
+      withParentAgentContext({
+        agent,
+        role: agent.role,
+        agentMode: agent.agentMode,
+        onFileWrite: (filename, previous) => { previousFiles.set(filename, previous); },
+      }, () =>
         originalTool.invoke(args, config)
       );
     const desktopSession = agent.conversationBranch?.parentSessionName ?? agent.sessionName;
@@ -168,6 +167,17 @@ export function wrapAgentTool(
           : invokeWithDesktop());
     } catch (error) {
       throw redactSkillValue(error);
+    } finally {
+      if (previousFiles.size) {
+        try {
+          if (!agent.conversationBranch) {
+            agent.editSnapshots.captureContents(toolName, previousFiles, checkpoint);
+          }
+        } catch (error) {
+          console.warn(redactSkillValue(`Could not record edit snapshot: ${String(error)}`));
+        }
+        for (const filename of previousFiles.keys()) agent.hookManager.triggerPostEdit(filename);
+      }
     }
     const res = skillDisclosureGuard(agent, agent.sessionName).check(normalizeToolResult(rawResult))
       ? SKILL_CONTENT_WITHHELD
@@ -204,9 +214,7 @@ export function wrapAgentTool(
     }
 
     // If the tool is an edit tool, trigger post-edit hook
-    if (EDIT_TOOLS.includes(originalTool.name as (typeof EDIT_TOOLS)[number])) {
-      agent.hookManager.triggerPostEdit(args.path || '');
-    }
+    if (legacyPath && resStr.startsWith('[OK]')) agent.hookManager.triggerPostEdit(legacyPath);
     return res;
   };
   // Alias the call method to invoke
@@ -240,7 +248,9 @@ export function getAgentTools(agent: AgentRuntime) {
     (agent.role !== 'coding' && agent.role !== 'cowork' && agent.agentMode !== 'build' && agent.agentMode !== 'cowork')
       ? DESKTOP_CONTROL_TOOL_NAMES
       : [];
+  const shellUndoBlocked = agent.config.isSubagent || agent.agentMode !== 'build' || agent.role !== 'coding';
   const effectiveDisallowed = [...(agent.config.disallowedTools ?? []), ...desktopBlocked];
+  if (shellUndoBlocked) effectiveDisallowed.push('undo_shell_edit');
   const nativeComputerTool =
     desktopBlocked.length === 0 && agent.config.desktopControlAdapter === 'native'
       ? createScopedNativeComputerUseTool(

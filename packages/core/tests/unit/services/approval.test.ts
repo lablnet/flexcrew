@@ -51,6 +51,31 @@ describe('requestApproval', () => {
     expect(message).toBe('user approved');
   });
 
+  it('checks every edit target and gives deny precedence over auto-allow', async () => {
+    savePermissionRules(tmpDir, {
+      allow: { file_edit: ['docs/'] },
+      deny: { file_edit: ['*auth*'] },
+    });
+    setGlobalApprovalHandler(async () => [false, 'human rejected']);
+    expect(await requestApproval('file_edit', 'diff mentioning docs/', ['src/main.ts', 'docs/readme.md']))
+      .toEqual([false, 'human rejected']);
+    expect(await requestApproval('file_edit', 'diff', ['docs/readme.md', 'src/auth.ts']))
+      .toEqual([false, 'denied by permissions.json']);
+    expect(await requestApproval('file_edit', 'diff', ['docs/readme.md', 'docs/a.md']))
+      .toEqual([true, 'allowed by permissions.json']);
+  });
+
+  it('applies file-edit deny globs to dotfiles', async () => {
+    savePermissionRules(tmpDir, {
+      allow: { file_edit: true },
+      deny: { file_edit: ['*.env*', '*secret*'] },
+    });
+    for (const target of ['.env.prod', 'src/.secret.ts']) {
+      expect(await requestApproval('file_edit', 'review diff', [target]))
+        .toEqual([false, 'denied by permissions.json']);
+    }
+  });
+
   it('returns false when handler throws', async () => {
     setGlobalApprovalHandler(async () => {
       throw new Error('UI crashed');

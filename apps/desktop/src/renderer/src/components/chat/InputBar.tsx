@@ -6,7 +6,7 @@ import { PermissionModeMenu } from './PermissionModeMenu.js';
 import { workspaceFolderLabel } from './workspaceFolderLabel.js';
 import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { ModelPicker } from '../settings/ModelPicker.js';
-import { Send, Square, Folder } from 'lucide-react';
+import { AudioLines, Send, Square, Folder, X } from 'lucide-react';
 import { cn } from '@lablnet/ui';
 import type { AgentMode, PermissionMode } from '@flexcrew/core/types/agent.js';
 import type { MessageAttachment, SkillInfo, SlashCommandInfo } from '../../../../shared/types.js';
@@ -14,6 +14,9 @@ import { SlashCommandMenu } from './SlashCommandMenu.js';
 import { SkillMentionMenu } from './SkillMentionMenu.js';
 import { useChatInput } from '@flexcrew/client/hooks/useChatInput.js';
 import { useDesktopAttachments } from '../../hooks/useDesktopAttachments.js';
+import { useDesktopDictation } from '../../hooks/useDesktopDictation.js';
+import { usePushToTalk } from '../../hooks/usePushToTalk.js';
+import { useVoiceCallLauncher } from '../../contexts/VoiceCallContext.js';
 import { AttachmentStrip } from './attachments/AttachmentStrip.js';
 import { AddAttachmentMenu } from './attachments/AddAttachmentMenu.js';
 import { VoiceInputButton } from './attachments/VoiceInputButton.js';
@@ -91,6 +94,10 @@ export function InputBar({
     [onSetPermissionMode]
   );
 
+  const effectiveMode = agentMode ?? (activeTab === 'code' ? 'build' : activeTab);
+  const { callOpen, callSupported, pushToTalkKey, inputDeviceId, startCall } = useVoiceCallLauncher(effectiveMode);
+  const dictationAdapter = useDesktopDictation(inputDeviceId || undefined);
+
   const attachmentAdapter = useDesktopAttachments(sessionName, {
     allowDirectory: activeTab === 'code',
   });
@@ -108,14 +115,35 @@ export function InputBar({
     onKeyDown: baseKeyDown,
     submit,
     listening,
+    transcribing,
+    interimText,
+    voiceLevel,
+    voiceError,
+    clearVoiceError,
     voiceSupported,
+    startVoice,
+    stopVoice,
     toggleVoice,
     canSubmit,
   } = useChatInput({
     attachmentAdapter,
+    dictationAdapter,
+    textareaRef,
     allowDirectory: activeTab === 'code',
     onSend,
     processing: processing || sideBusy,
+  });
+
+  usePushToTalk({
+    enabled: voiceSupported && !processing && !sideBusy && !callOpen,
+    shortcut: pushToTalkKey,
+    listening,
+    onStart: () => {
+      const el = textareaRef.current;
+      if (!el || el.offsetParent === null) return;
+      startVoice();
+    },
+    onStop: stopVoice,
   });
 
   useEffect(() => {
@@ -197,6 +225,29 @@ export function InputBar({
         )}
 
         <AttachmentStrip attachments={pendingAttachments} onRemove={removeAttachment} />
+
+        {(listening || interimText || voiceError) && (
+          <div className="mb-2 flex items-center justify-between gap-2 rounded-xl border border-white/[0.08] bg-white/[0.03] px-3 py-1.5 text-xs">
+            {voiceError ? (
+              <span className="text-rose-300">{voiceError}</span>
+            ) : (
+              <span className="flex items-center gap-2 text-subtle">
+                <span className="h-2 w-2 rounded-full bg-red-400 animate-pulse" />
+                <span>{interimText || (transcribing ? 'Transcribing…' : 'Listening — keep typing anytime…')}</span>
+              </span>
+            )}
+            {voiceError && (
+              <button
+                type="button"
+                onClick={clearVoiceError}
+                className="border-0 bg-transparent p-0.5 text-subtle hover:text-white cursor-pointer"
+                aria-label="Dismiss voice notice"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            )}
+          </div>
+        )}
 
         <textarea
           ref={textareaRef}
@@ -346,9 +397,25 @@ export function InputBar({
 
             <VoiceInputButton
               listening={listening}
+              transcribing={transcribing}
+              level={voiceLevel}
               supported={voiceSupported}
+              disabled={processing}
               onToggle={toggleVoice}
             />
+
+            {callSupported && (
+              <button
+                type="button"
+                disabled={processing || sideBusy}
+                onClick={startCall}
+                className="h-8 w-8 rounded-full flex items-center justify-center border-0 cursor-pointer transition bg-white/[0.03] hover:bg-brand/20 text-subtle hover:text-brand-lightest disabled:opacity-40"
+                aria-label="Start interactive voice call"
+                title="Start interactive voice call (supports screen share & camera)"
+              >
+                <AudioLines className="h-4 w-4" />
+              </button>
+            )}
 
             {processing ? (
               <button

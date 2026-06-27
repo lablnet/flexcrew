@@ -32,6 +32,10 @@ import { useSideChat } from './hooks/useSideChat.js';
 import { SideChatLauncherContext } from './components/sideChat/SideChatLauncher.js';
 import { SideChatPanel } from './components/sideChat/SideChatPanel.js';
 import { FileViewerProvider } from './contexts/FileViewerContext.js';
+import { VoiceCallLauncherContext } from './contexts/VoiceCallContext.js';
+import { useVoiceCall } from './hooks/useVoiceCall.js';
+import { useCrewWindowState } from './hooks/useCrewWindowState.js';
+import { VoiceCallOverlay } from './components/voice/VoiceCallOverlay.js';
 
 const sideChatModes = {
   cowork: { agent: 'cowork', label: 'Cowork' },
@@ -130,6 +134,29 @@ export function App() {
   const theme = useTheme();
   const titleApi = useSessionTitles(agent.sessions, agent.refreshSessions);
   const { titleFor } = titleApi;
+  const voicePrefs = settings.snapshot?.preferences;
+  const crewWindow = useCrewWindowState(settings.snapshot?.revision);
+  const voiceCall = useVoiceCall({
+    sessionName: agent.state?.sessionName ?? 'default',
+    activeModel: agent.state?.model ?? '',
+    agentProcessing: agent.processing,
+    pendingApproval: agent.pendingApproval,
+    preferredInputDeviceId: voicePrefs?.voiceInputDeviceId || undefined,
+    preferredCameraDeviceId: voicePrefs?.voiceCameraDeviceId || undefined,
+    onSendMessage: navigation.send,
+    onInterrupt: agent.interrupt,
+    onOpenSettings: () => settings.show('voice'),
+  });
+  const voiceLauncher = useMemo(
+    () => ({
+      callOpen: voiceCall.open,
+      pushToTalkKey: voicePrefs?.voicePushToTalkKey ?? 'Alt+Space',
+      inputDeviceId: voicePrefs?.voiceInputDeviceId ?? '',
+      startCall: () => { void voiceCall.startCall(); },
+      toggleCrew: crewWindow.toggle,
+    }),
+    [voiceCall.open, voiceCall.startCall, crewWindow.toggle, voicePrefs?.voicePushToTalkKey, voicePrefs?.voiceInputDeviceId],
+  );
   useGlobalShortcuts();
   useAppCommands(command => {
     if (command.type === 'open-settings') settings.show(command.section);
@@ -137,6 +164,10 @@ export function App() {
       if (navigation.sessionSidebarOpen) navigation.collapseSessionSidebar(); else navigation.expandSessionSidebar();
     } else if (command.type === 'open-palette') {
       setPaletteOpen(true);
+    } else if (command.type === 'start-voice-call') {
+      void voiceCall.startCall();
+    } else if (command.type === 'toggle-crew') {
+      crewWindow.toggle();
     }
   });
 
@@ -197,6 +228,7 @@ export function App() {
   if (!agent.state) return <><AppErrorScreen message={agent.error ?? 'Agent did not initialize.'} onRetry={() => void agent.retryInit()} onOpenSettings={() => settings.show()} />{settingsPage}</>;
 
   return (
+    <VoiceCallLauncherContext.Provider value={voiceLauncher}>
     <SideChatLauncherContext.Provider value={anchor ? sideChat : null}>
       <FileViewerProvider>
       <SessionTitlesProvider value={titleApi}>
@@ -219,6 +251,8 @@ export function App() {
               onOpenFinance={navigation.openFinance}
               onNavigatePage={navigateToPage}
               onOpenSettings={() => settings.show()}
+              crewVisible={crewWindow.visible}
+              onToggleCrew={crewWindow.toggle}
             />
             {navigation.sessionSidebarOpen && !compactDock && (
               <SessionSidebar
@@ -244,7 +278,7 @@ export function App() {
           isDesignPage={navigation.isDesignPage}
           isDiagramPage={navigation.isDiagramPage}
           isDatahubPage={navigation.isDatahubPage}
-          browserCovered={!!agent.pendingApproval || !!agent.pendingQA || schedule.dialogOpen || settings.open}
+          browserCovered={!!agent.pendingApproval || !!agent.pendingQA || schedule.dialogOpen || settings.open || (voiceCall.open && !voiceCall.minimized)}
           compactDock={compactDock}
           dedicatedPage={navigation.dedicatedPage}
           state={agent.state}
@@ -316,9 +350,19 @@ export function App() {
       {agent.pendingQA && (
         <QAModal qa={agent.pendingQA} onSubmit={agent.submitQA} onCancel={agent.cancelQA} />
       )}
+
+      <VoiceCallOverlay
+        call={voiceCall}
+        character={crewWindow.character}
+        customAvatarDataUrl={crewWindow.customAvatarDataUrl}
+        activeMode={agent.state.agentMode}
+        pendingApproval={agent.pendingApproval}
+        onApprove={agent.approve}
+      />
       </MessageBranchingProvider>
       </SessionTitlesProvider>
       </FileViewerProvider>
     </SideChatLauncherContext.Provider>
+    </VoiceCallLauncherContext.Provider>
   );
 }

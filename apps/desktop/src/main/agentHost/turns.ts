@@ -232,7 +232,8 @@ export function createDesktopTurns({
     attachmentInputs?: StagedAttachmentInput[],
     existingAttachments?: MessageAttachment[],
     side?: SideTurn,
-    edit?: { prepare(): Promise<string> }
+    edit?: { prepare(): Promise<string> },
+    transientContext?: string
   ): Promise<boolean> {
     if (!session.boot || !session.config || processing || isReloadingSettings()) {
       if (side) throw new Error('Wait for the current turn or settings update to finish.');
@@ -369,9 +370,10 @@ export function createDesktopTurns({
     };
 
     try {
-      const attachedContext = savedAttachments.length
+      const attachmentNotes = savedAttachments.length
         ? ingestAttachmentsForAgent(agent, savedAttachments)
         : undefined;
+      const attachedContext = [attachmentNotes, transientContext?.trim()].filter(Boolean).join('\n\n') || undefined;
       let lastToolLabel = '';
 
       agent.onSupervisorDelegate = ({ fromRole, toRole }) => {
@@ -633,8 +635,9 @@ export function createDesktopTurns({
     sendMessage: (
       text: string,
       staged?: StagedAttachmentInput[],
-      attachments?: MessageAttachment[]
-    ) => runTurn(text, staged, attachments),
+      attachments?: MessageAttachment[],
+      transientContext?: string
+    ) => runTurn(text, staged, attachments, undefined, undefined, transientContext),
     sendSideMessage: (text: string, side: SideTurn) => runTurn(text, undefined, undefined, side),
     editMessage,
     interruptAgent,

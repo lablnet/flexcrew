@@ -19,6 +19,7 @@ setCoworkPermissionMode
 import type { PermissionMode } from '@flexcrew/core/types/agent.js';
 import { getDesktopAppRoot } from './desktopPaths.js';
 import { pickDirectoryWithParent } from './dialogUtils.js';
+import { voicePresenceBus } from './voice/presenceBus.js';
 
 export function assertSettingsIdle(): void {
   if (turns.processing || schedules.hasActiveRuns || settingsReloading) throw new Error('Wait for the current task or settings update to finish before changing settings.');
@@ -108,7 +109,11 @@ const schedules = createDesktopSchedules({
 
 export const { listSessions, renameSession, setSessionPinned, setSessionArchived, searchSessions, deleteSession, switchSession, createSession, switchMessageVersion } = agentSession;
 export { initAgent, setAgentMode, sendMessage, editMessage };
-export const { interruptAgent, resolveApproval, resolveQA, cancelQA } = turns;
+export const { interruptAgent, resolveQA, cancelQA } = turns;
+export function resolveApproval(id: string, choice: 'once' | 'always' | 'deny'): void {
+  turns.resolveApproval(id, choice);
+  voicePresenceBus.clearPendingApproval();
+}
 export const { runScheduleById, getScheduleRuns, viewScheduleRunById, clearViewingScheduleRun,
   saveScheduledTask, removeScheduledTask, getSchedules } = schedules;
 
@@ -126,10 +131,11 @@ function sessionStoreRoot(): string {
 
 function getWindow(): BrowserWindow | null {
   const wins = BrowserWindow.getAllWindows();
-  return wins.find((w) => !w.isDestroyed()) ?? null;
+  return wins.find((w) => !w.isDestroyed() && w.getTitle() !== 'FlexCrew Crew Companion') ?? null;
 }
 
 function emit(channel: string, payload: unknown): void {
+  voicePresenceBus.onAgentEvent(channel, payload);
   const win = getWindow();
   if (win && !win.isDestroyed()) {
     win.webContents.send(channel, payload);

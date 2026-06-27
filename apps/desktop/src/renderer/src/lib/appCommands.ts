@@ -5,7 +5,9 @@ export type AppCommand =
   | { type: 'open-settings'; section?: SectionId }
   | { type: 'toggle-chats' }
   | { type: 'open-palette' }
-  | { type: 'prefill-composer'; text: string };
+  | { type: 'prefill-composer'; text: string }
+  | { type: 'start-voice-call' }
+  | { type: 'toggle-crew' };
 
 const bus = new EventTarget();
 const EVENT = 'flexcrew:command';

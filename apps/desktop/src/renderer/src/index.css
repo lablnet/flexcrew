@@ -204,6 +204,26 @@ body {
   animation: pulse-subtle 2s ease-in-out infinite;
 }
 
+@keyframes crew-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+@keyframes crew-blink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  96% { transform: scaleY(0.1); }
+}
+
+.animate-crew-float {
+  animation: crew-float 3.4s ease-in-out infinite;
+}
+
+.animate-crew-blink {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: crew-blink 4.6s ease-in-out infinite;
+}
+
 .tool-output-block {
   overflow: hidden;
   border-radius: 0.75rem;

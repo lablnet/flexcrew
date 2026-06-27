@@ -79,6 +79,7 @@ export * from './services/connectors/index.js';
 export * from './services/doctor.js';
 export * from './services/auth.js';
 export * from './services/worktree.js';
+export * from './services/voice/index.js';
 
 // Agent & Tools
 export * from './agent/BaseAgent.js';

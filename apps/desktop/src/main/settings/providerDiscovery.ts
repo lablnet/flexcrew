@@ -108,6 +108,9 @@ export async function discoverModels(id: ProviderId, endpoint: string, apiKey?: 
   } else if (id === 'google') headers['x-goog-api-key'] = apiKey!;
   else if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
   const models = new Map<string, ModelOption>();
+  const voiceRealtime = new Set<string>();
+  const voiceStt = new Set<string>();
+  const voiceTts = new Set<string>();
   let cursor = '';
   const seen = new Set<string>();
   const signal = AbortSignal.timeout(20000);
@@ -124,21 +127,42 @@ export async function discoverModels(id: ProviderId, endpoint: string, apiKey?: 
     if (!Array.isArray(body.data ?? body.models)) throw new Error('The endpoint did not return a model list.');
     if (id === 'google') {
       for (const model of body.models ?? []) {
-        if (!model.supportedGenerationMethods?.includes('generateContent')) continue;
         const modelId = model.name.replace(/^models\//, '');
+        if (model.supportedGenerationMethods?.includes('bidiGenerateContent')) {
+          voiceRealtime.add(modelId);
+        }
+        if (!model.supportedGenerationMethods?.includes('generateContent')) continue;
         const contextWindow = validContextWindow(model.inputTokenLimit);
         models.set(modelId, { id: modelId, name: model.displayName ?? modelId, ...(contextWindow ? { contextWindow } : {}) });
       }
     } else {
       for (const model of body.data ?? []) {
-        // Provider lists also contain embeddings, speech, image and realtime-only models.
-        if (/(embedding|whisper|tts|dall-e|moderation|transcribe|realtime|^gpt-image|^sora|^text-|^davinci|^babbage)/i.test(model.id)) continue;
+        // Track voice/realtime models separately so chat ModelPicker stays clean while Voice discovers them.
+        if (/realtime/i.test(model.id)) { voiceRealtime.add(model.id); continue; }
+        if (/(whisper|transcribe)/i.test(model.id)) { voiceStt.add(model.id); continue; }
+        if (/tts/i.test(model.id)) { voiceTts.add(model.id); continue; }
+        // Provider lists also contain embeddings, image, moderation, and legacy completion models.
+        if (/(embedding|dall-e|moderation|^gpt-image|^sora|^text-|^davinci|^babbage)/i.test(model.id)) continue;
         const contextWindow = validContextWindow(id === 'anthropic' ? model.max_input_tokens : model.context_length);
         models.set(model.id, { id: model.id, name: model.display_name ?? model.id, ...(contextWindow ? { contextWindow } : {}) });
       }
     }
     const next = id === 'google' ? body.nextPageToken : body.has_more ? body.last_id : undefined;
-    if (!next) return { models: [...models.values()].sort((a,b) => a.id.localeCompare(b.id)), fetchedAt: new Date().toISOString(), cached: false };
+    if (!next) {
+      const voiceModels = (voiceRealtime.size || voiceStt.size || voiceTts.size)
+        ? {
+            realtime: [...voiceRealtime].sort(),
+            stt: [...voiceStt].sort(),
+            tts: [...voiceTts].sort(),
+          }
+        : undefined;
+      return {
+        models: [...models.values()].sort((a, b) => a.id.localeCompare(b.id)),
+        fetchedAt: new Date().toISOString(),
+        cached: false,
+        ...(voiceModels ? { voiceModels } : {}),
+      };
+    }
     if (seen.has(next)) throw new Error('The provider returned a repeated model page.');
     seen.add(next); cursor = next;
   }

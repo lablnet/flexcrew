@@ -5,7 +5,7 @@ import { ipcErrorMessage } from '../../ipcError.js';
 import { startAudioCapture, type AudioCaptureHandle } from '../audioCaptureWorklet.js';
 import type { SampledVideoFrame } from '../frameSampler.js';
 import { VoicePlaybackQueue, computeRmsLevel, downsampleTo16k, encodeWavBase64 } from '../pcmAudio.js';
-import { VadSegmenter } from '../vadSegmenter.js';
+import { MIN_VOICED_SAMPLES_16K, VadSegmenter } from '../vadSegmenter.js';
 import { CascadeSpeechQueue } from './cascadeTts.js';
 import {
   throwIfCancelled,
@@ -47,7 +47,7 @@ export class CascadeEngine implements CallEngine {
   private playback: VoicePlaybackQueue | null = null;
   private speech: CascadeSpeechQueue | null = null;
   private unsubscribers: Array<() => void> = [];
-  private readonly segmenter = new VadSegmenter({ vad: { silenceHangoverMs: 850, maxUtteranceMs: 18_000 } });
+  private readonly segmenter = new VadSegmenter({ vad: { silenceHangoverMs: 850, maxUtteranceMs: 18_000 }, minVoicedSamples: MIN_VOICED_SAMPLES_16K });
   private readonly chunker = new StreamingSentenceChunker();
   /** True while the agent turn we started is still producing a reply we should speak. */
   private replyActive = false;

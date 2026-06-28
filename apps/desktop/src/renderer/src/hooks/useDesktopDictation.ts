@@ -5,7 +5,7 @@ import { ipcErrorMessage } from '../lib/ipcError.js';
 import { computeRmsLevel, downsampleTo16k, encodeWavBase64 } from '../lib/voice/pcmAudio.js';
 import { startAudioCapture, type AudioCaptureHandle } from '../lib/voice/audioCaptureWorklet.js';
 import { createPatchThrottle, type PatchThrottle } from '../lib/voice/trailingThrottle.js';
-import { VadSegmenter } from '../lib/voice/vadSegmenter.js';
+import { MIN_VOICED_SAMPLES_16K, VadSegmenter } from '../lib/voice/vadSegmenter.js';
 import { isCancelledError } from '../lib/voice/engines/cancel.js';
 
 const SAMPLE_RATE = 16_000;
@@ -119,7 +119,7 @@ export function createElectronDictationAdapter(transport: DictationTransport): D
       const session: DictationSession = {
         callbacks,
         abort: new AbortController(),
-        segmenter: new VadSegmenter({ vad: { silenceHangoverMs: 950, maxUtteranceMs: 14_000 } }),
+        segmenter: new VadSegmenter({ vad: { silenceHangoverMs: 950, maxUtteranceMs: 14_000 }, minVoicedSamples: MIN_VOICED_SAMPLES_16K }),
         inFlight: new Set(),
         stream: null,
         capture: null,

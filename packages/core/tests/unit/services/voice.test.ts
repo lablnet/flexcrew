@@ -499,3 +499,34 @@ describe('voice regression coverage', () => {
     expect(isElectronAccelerator('Alt+')).toBe(false);
   });
 });
+
+describe('cleanTranscript', () => {
+  it('drops Whisper non-speech markers and silence-only output', async () => {
+    const { cleanTranscript } = await import('../../../src/services/voice/index.js');
+    expect(cleanTranscript('[BLANK_AUDIO]')).toBe('');
+    expect(cleanTranscript(' [ Silence ] ')).toBe('');
+    expect(cleanTranscript('[MUSIC PLAYING] [BLANK_AUDIO]')).toBe('');
+    expect(cleanTranscript('(keyboard clicking)')).toBe('');
+    expect(cleanTranscript('*sigh*')).toBe('');
+    expect(cleanTranscript('♪ ♪')).toBe('');
+    expect(cleanTranscript('...')).toBe('');
+    expect(cleanTranscript('')).toBe('');
+    expect(cleanTranscript(null)).toBe('');
+  });
+
+  it('drops stock silence hallucinations only when they are the whole transcript', async () => {
+    const { cleanTranscript } = await import('../../../src/services/voice/index.js');
+    expect(cleanTranscript('Thanks for watching!')).toBe('');
+    expect(cleanTranscript(' you ')).toBe('');
+    expect(cleanTranscript('Thank you for watching my demo, now open the file')).toBe('Thank you for watching my demo, now open the file');
+    expect(cleanTranscript('Thank you.')).toBe('Thank you.');
+  });
+
+  it('keeps real speech, removing only embedded markers', async () => {
+    const { cleanTranscript } = await import('../../../src/services/voice/index.js');
+    expect(cleanTranscript('Hello. [BLANK_AUDIO]')).toBe('Hello.');
+    expect(cleanTranscript('Open the readme (the one at the root) please')).toBe('Open the readme (the one at the root) please');
+    expect(cleanTranscript('  Summarise   this  file ')).toBe('Summarise this file');
+    expect(cleanTranscript('مرحبا')).toBe('مرحبا');
+  });
+});

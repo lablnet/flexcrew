@@ -21,9 +21,9 @@ import {
   isKokoroModelInstalled,
   isOfflineModelInstalled,
   writeInstalledMarker,
-} from './offlineModelStore.js';
-import { downloadAndVerifyModel } from './offlineModelDownloader.js';
-import { invalidateLocalSpeechDetection } from './localSttService.js';
+  downloadAndVerifyModel,
+  invalidateLocalSpeechDetection,
+} from '@flexcrew/core/services/voice/server/index.js';
 import { voiceWorkerEnvironment } from './voiceWorkerEnv.js';
 import { getPrimaryWebContents } from '../windowRegistry.js';
 

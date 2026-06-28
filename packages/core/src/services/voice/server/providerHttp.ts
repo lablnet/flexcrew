@@ -1,29 +1,6 @@
-import type { ProviderId } from '@flexcrew/core/services/settings/types.js';
-import type { AgentMode } from '@flexcrew/core/types/agent.js';
-import { desktopSettings } from '../settings/settingsService.js';
-import { getCurrentState } from '../agentHost.js';
+import type { VoiceProviderCredentials, VoiceSettingsPort } from './ports.js';
 
-/**
- * Shared provider/context helpers for the voice services (capabilities, STT, TTS, realtime bridges).
- */
-
-/** Providers usable for voice right now: those with a key, plus key-less local/compatible endpoints. */
-export function getConfiguredProviders(): Set<ProviderId> {
-  const configured = new Set<ProviderId>();
-  for (const p of desktopSettings.snapshot().providers) {
-    if (p.hasKey || p.id === 'ollama' || p.id === 'compatible') configured.add(p.id);
-  }
-  return configured;
-}
-
-/** Mode and workspace name of the active conversation, as used by voice prompts. */
-export function voiceContext(): { mode: AgentMode; workspaceName?: string } {
-  const state = getCurrentState();
-  return {
-    mode: state?.agentMode ?? 'chat',
-    workspaceName: state?.projectRoot?.split(/[/\\]/).pop() || undefined,
-  };
-}
+/** Shared HTTP helpers for the host-side voice services (STT, TTS, realtime). */
 
 /** Message shown when the user explicitly picked a backend that is not usable (resolution returned `'none'`). */
 export function backendNotConfiguredMessage(kind: 'dictation' | 'speech', preference: string): string {
@@ -49,11 +26,19 @@ export async function fetchWithModelFallback(
   return { ok: false, status: lastStatus };
 }
 
+/** Base URL without a trailing slash. */
+export function trimBaseURL(credentials: VoiceProviderCredentials): string {
+  return credentials.baseURL.replace(/\/$/, '');
+}
+
 /** Credentials for an OpenAI-style audio endpoint; compatible servers may run without a key. */
-export function openAiCompatibleCredentials(provider: 'openai' | 'compatible'): { baseURL: string; apiKey?: string } {
-  const creds = desktopSettings.resolve(provider);
+export function openAiCompatibleCredentials(
+  settings: VoiceSettingsPort,
+  provider: 'openai' | 'compatible'
+): { baseURL: string; apiKey?: string } {
+  const creds = settings.credentials(provider);
   return {
-    baseURL: creds.baseURL.replace(/\/$/, ''),
+    baseURL: trimBaseURL(creds),
     apiKey: creds.apiKey || (provider === 'compatible' ? 'dummy' : undefined),
   };
 }

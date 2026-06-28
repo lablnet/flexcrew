@@ -20,7 +20,7 @@ import { installMediaPermissionHandlers } from './voice/voicePermissions.js';
 import { crewWindowManager } from './crews/crewWindow.js';
 import { disposeVoiceRuntimes } from './ipc/voiceHandlers.js';
 import { voicePresenceBus } from './voice/presenceBus.js';
-import { configureLocalSpeechPaths } from './voice/localSttService.js';
+import { configureLocalSpeechPaths } from '@flexcrew/core/services/voice/server/index.js';
 import {
   getPrimaryWebContents,
   getPrimaryWindow,

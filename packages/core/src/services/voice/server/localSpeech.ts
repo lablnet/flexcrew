@@ -2,14 +2,15 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { getFlexCrewHome } from '@flexcrew/core';
-import type { LocalSttStatus, LocalTtsStatus } from '@flexcrew/core/services/voice/index.js';
+import { getFlexCrewHome } from '../../../paths/flexcrewPaths.js';
+import type { LocalSttStatus, LocalTtsStatus } from '../types.js';
 import {
   getInstalledWhisperModel,
   getOfflineModelInstallDir,
   isKokoroModelInstalled,
 } from './offlineModelStore.js';
 import { execFileAsync } from './execFileAsync.js';
+import type { OfflineSpeechEngine } from './ports.js';
 
 const LOCAL_STT_TIMEOUT_MS = 25_000;
 /** External tools rarely change; re-scan PATH at most this often (install/remove of ONNX models invalidates). */
@@ -29,7 +30,7 @@ export function normalizeDictationLanguage(language: string | undefined): string
   return trimmed;
 }
 
-/** Where packaged/dev builds keep the native speech helper (injected from Electron main at startup). */
+/** Where packaged/dev builds keep the native speech helper (injected by the host at startup). */
 export interface LocalSpeechPaths {
   packaged: boolean;
   /** `process.resourcesPath` (packaged builds). */
@@ -40,7 +41,7 @@ export interface LocalSpeechPaths {
 
 let speechPaths: LocalSpeechPaths | null = null;
 
-/** Configure helper lookup once from Electron main; without it no native helper is used (never cwd-relative). */
+/** Configure helper lookup once from the host; without it no native helper is used (never cwd-relative). */
 export function configureLocalSpeechPaths(paths: LocalSpeechPaths): void {
   speechPaths = paths;
   invalidateLocalSpeechDetection();
@@ -250,6 +251,7 @@ export function getLocalTtsStatus(): LocalTtsStatus {
  * Transcribe a 16kHz WAV buffer completely offline using the best detected local engine.
  */
 export async function transcribeLocally(
+  offline: OfflineSpeechEngine | null,
   wavBytes: Buffer,
   language?: string,
   preferredOnnx?: 'whisper-tiny' | 'whisper-base'
@@ -264,8 +266,8 @@ export async function transcribeLocally(
 
   if (status.engine === 'onnx-whisper') {
     const modelId = getInstalledWhisperModel(preferredOnnx)!;
-    const { voiceOnnxManager } = await import('./voiceOnnxManager.js');
-    return voiceOnnxManager.transcribe(wavBytes, modelId, tag);
+    if (!offline) throw new Error('Offline Whisper is downloaded but this host cannot run the offline speech worker.');
+    return offline.transcribe(wavBytes, modelId, tag);
   }
 
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'flexcrew-stt-'));

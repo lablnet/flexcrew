@@ -4,10 +4,11 @@ import {
   buildVoiceSystemPrompt,
   clampSpeechRate,
   isNormalSpeechRate,
-} from '@flexcrew/core/services/voice/index.js';
-import type { AgentMode } from '@flexcrew/core/types/agent.js';
-import { desktopSettings } from '../settings/settingsService.js';
-import { openAiRunTaskTool } from './voiceToolSchema.js';
+} from '../index.js';
+import type { AgentMode } from '../../../types/agent.js';
+import type { VoiceSettingsPort } from './ports.js';
+import { trimBaseURL } from './providerHttp.js';
+import { openAiRunTaskTool } from './runTaskTool.js';
 
 export interface OpenAIRealtimeSessionRequest {
   model?: string;
@@ -36,20 +37,21 @@ function pickOpenAIVoice(requested?: string): string {
 }
 
 /**
- * Mint a short-lived single-session OpenAI Realtime ephemeral client secret in the trusted main process.
- * The user's real OpenAI API key NEVER leaves Electron main.
+ * Mint a short-lived single-session OpenAI Realtime ephemeral client secret on the trusted host.
+ * The user's real OpenAI API key never leaves the host; the client only gets the ephemeral secret.
  */
 export async function createOpenAIRealtimeSession(
+  settings: VoiceSettingsPort,
   request: OpenAIRealtimeSessionRequest
 ): Promise<OpenAIRealtimeSessionToken> {
-  const creds = desktopSettings.resolve('openai');
+  const creds = settings.credentials('openai');
   if (!creds.apiKey) {
     throw new Error('Configure an OpenAI API key in Settings before starting OpenAI Realtime.');
   }
 
-  const baseURL = creds.baseURL.replace(/\/$/, '');
+  const baseURL = trimBaseURL(creds);
   const model = request.model?.trim() || DEFAULT_OPENAI_REALTIME_MODEL;
-  const prefs = desktopSettings.snapshot().preferences;
+  const prefs = settings.preferences();
   const voice = pickOpenAIVoice(request.voice || prefs.voicePreset);
   const rate = clampSpeechRate(prefs.voiceSpeechRate);
   const instructions = buildVoiceSystemPrompt({

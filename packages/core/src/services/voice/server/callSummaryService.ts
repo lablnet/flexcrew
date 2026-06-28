@@ -4,10 +4,10 @@ import {
   formatCallSummaryMessage,
   formatCallTranscript,
   shouldSummarizeCall,
+  type CallSummaryResult,
   type CallTranscriptEntry,
-} from '@flexcrew/core/services/voice/callSummary.js';
-import type { ExternalTurn, ExternalTurnResult } from '@flexcrew/core/agent/lifecycle/externalTurns.js';
-import type { VoiceCallSummaryResult } from '../../shared/types/api.js';
+} from '../callSummary.js';
+import type { ExternalTurn, ExternalTurnResult } from '../../../agent/lifecycle/externalTurns.js';
 
 /** How long the model may take to write the note before the summary is given up. */
 export const CALL_SUMMARY_TIMEOUT_MS = 45_000;
@@ -19,15 +19,13 @@ export interface CallSummaryRequest {
   durationSeconds?: number;
 }
 
-export type CallSummaryResult = VoiceCallSummaryResult;
-
 /** The agent the summary is asked of: only the chat it belongs to and a one-shot answer. */
 export interface CallSummaryAgent {
   readonly sessionName: string;
   askSideQuestion(prompt: string): Promise<string>;
 }
 
-/** Host collaborators, injected so the service has no Electron/agent-host imports (and is testable). */
+/** Host collaborators, injected so the service has no host or agent-runtime imports (and is testable). */
 export interface CallSummaryDeps {
   /** Whether Settings → Voice → "Add a summary…" is on. */
   isEnabled: () => boolean;

@@ -361,7 +361,7 @@ export function ConnectorSetupModal({
           className={`rounded-xl border p-3 text-xs ${
             testResult.ok
               ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
-              : 'border-rose-500/30 bg-rose-500/10 text-rose-300'
+              : 'border-red-500/30 bg-red-500/10 text-rose-300'
           }`}
         >
           {testResult.ok ? (
@@ -375,7 +375,7 @@ export function ConnectorSetupModal({
                   {testResult.toolNames.slice(0, 10).map((t) => (
                     <span
                       key={t}
-                      className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] text-emerald-200 font-mono"
+                      className="rounded bg-emerald-500/20 px-1.5 py-0.5 text-[10px] text-emerald-300 font-mono"
                     >
                       {t}
                     </span>

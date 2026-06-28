@@ -98,7 +98,7 @@ export function DataHubTemplateHistory({
               className="rounded border border-amber-400/30 p-3 space-y-3"
               aria-label="Pending template repair"
             >
-              <p className="text-xs text-amber-200">
+              <p className="text-xs text-amber-300">
                 Verified proposal · {review.rowCount} rows ·{' '}
                 {formatDateTime(review.createdAt, { showTimeZone: true })}. The active template is
                 unchanged.

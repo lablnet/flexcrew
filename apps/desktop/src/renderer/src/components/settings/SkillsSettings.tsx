@@ -11,7 +11,7 @@ export function SkillsSettings({ disabled, onCheckingChange }: { disabled: boole
       <div><h2 className="text-xl font-semibold text-white">Skills</h2><p className="mt-2 text-sm leading-relaxed text-muted-foreground">Check what your current agent can use and what needs attention before a skill runs.</p></div>
       <Button variant="outline" aria-label="Refresh skill catalog" disabled={diagnostics.loading || !!diagnostics.checkingName} onClick={() => void diagnostics.refresh()}><RefreshCw className="h-4 w-4" /></Button>
     </header>
-    {diagnostics.error && <div role="alert" className="rounded-lg border border-rose-500/20 bg-rose-500/5 p-3 text-sm text-rose-300">{diagnostics.error}</div>}
+    {diagnostics.error && <div role="alert" className="rounded-lg border border-red-500/20 bg-red-500/5 p-3 text-sm text-rose-300">{diagnostics.error}</div>}
     <div className="relative"><Search className="pointer-events-none absolute left-3 top-3 h-4 w-4 text-muted-foreground" /><input aria-label="Search skills" className={`${settingsInputClass} pl-9`} placeholder="Search skills by name or task" value={diagnostics.query} onChange={event => diagnostics.setQuery(event.target.value)} /></div>
     <p className="text-xs text-muted-foreground">Current agent: {diagnostics.role || 'Loading…'}. Results are specific to this agent and workspace.</p>
     {diagnostics.loading ? <p role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />Loading skill catalog…</p> : <div className="grid min-w-0 grid-cols-1 gap-6 xl:grid-cols-[minmax(180px,0.8fr)_minmax(0,1.5fr)]">

@@ -9,6 +9,9 @@ import type { StepWrightStep } from '@flexcrew/core/types/datahub.js';
 /** Per-chat state owned and disposed by DataHubBrowserService. */
 export interface BrowserSession {
   tabId: string;
+  profileId: string;
+  profileName: string;
+  consoleLogs: Array<{ level: string; text: string; timestamp: number }>;
   view: WebContentsView;
   detachedWindow?: BrowserWindow | null;
   emulatedDevice?: BrowserDeviceMode;

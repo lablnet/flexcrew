@@ -10,7 +10,7 @@ import {buildSite,createMarketingServer} from '../scripts.mjs';
 test('every current and planned feature has a unique, detailed, directly linked page',()=>{
   const pages=createFeaturePages();
   assert.equal(new Set(features.map(feature=>feature.slug)).size,features.length);
-  assert.equal(features.length,21);
+  assert.equal(features.length,22);
   const index=pages.get('features/index.html');
   for(const feature of features) {
     assert.match(feature.slug,/^[a-z0-9-]+$/);

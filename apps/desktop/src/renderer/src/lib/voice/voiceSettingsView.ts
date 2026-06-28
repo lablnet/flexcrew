@@ -16,11 +16,99 @@ export interface ExplainedOption<T extends string> {
   value: T;
   label: string;
   description: string;
+  /** Why this choice can't work right now (missing key or download). Unset when it's usable. */
+  unavailableReason?: string;
 }
 
-/** Explanation for the currently selected option, if any. */
+/** Explanation for the currently selected option, if any; says what's missing when it can't work. */
 export function optionDescription<T extends string>(options: ReadonlyArray<ExplainedOption<T>>, value: T): string | undefined {
-  return options.find((o) => o.value === value)?.description;
+  const option = options.find((o) => o.value === value);
+  if (!option) return undefined;
+  return option.unavailableReason ? `${option.unavailableReason}. ${option.description}` : option.description;
+}
+
+/** Dropdown label for an option, noting what's missing when it can't be used yet. */
+export function optionLabel(option: Pick<ExplainedOption<string>, 'label' | 'unavailableReason'>): string {
+  const reason = option.unavailableReason;
+  // Lowercase only the first letter so names like "OpenAI" keep their casing.
+  return reason ? `${option.label} (${reason.charAt(0).toLowerCase()}${reason.slice(1)})` : option.label;
+}
+
+/** What voice can use right now. Mirrors the host's `getConfiguredProviders` rule. */
+export interface VoiceAvailability {
+  openai: boolean;
+  google: boolean;
+  compatible: boolean;
+  offlineStt: boolean;
+  offlineTts: boolean;
+}
+
+export type VoiceRequirement = keyof VoiceAvailability;
+
+const REQUIREMENT_REASON: Record<VoiceRequirement, string> = {
+  openai: 'Needs an OpenAI API key',
+  google: 'Needs a Google API key',
+  compatible: 'Set up a custom server under Models & providers first',
+  offlineStt: 'Download Whisper below first',
+  offlineTts: 'Download the offline voice (Kokoro) below first',
+};
+
+/** Short suffix for voice-preset group headings whose service isn't usable. */
+const PRESET_GROUP_REASON: Partial<Record<VoiceRequirement, string>> = {
+  openai: 'needs an OpenAI key',
+  google: 'needs a Google key',
+  offlineTts: 'download it first',
+};
+
+/**
+ * Work out which voice services can run from the saved providers and the host's capability report.
+ * Offline availability is assumed until the report arrives so options don't flicker to disabled.
+ */
+export function voiceAvailability(
+  providers: ReadonlyArray<{ id: string; hasKey: boolean }>,
+  caps: Pick<VoiceCapabilitiesSummary, 'localStt' | 'localTts'> | null
+): VoiceAvailability {
+  const has = (id: string) => providers.some((p) => p.id === id && (p.hasKey || id === 'compatible'));
+  return {
+    openai: has('openai'),
+    google: has('google'),
+    compatible: has('compatible'),
+    offlineStt: caps ? !!caps.localStt?.available : true,
+    offlineTts: caps ? !!caps.localTts?.available : true,
+  };
+}
+
+/** Attach `unavailableReason` to options whose requirement isn't met. */
+export function withAvailability<T extends string>(
+  options: ReadonlyArray<ExplainedOption<T>>,
+  requirements: Partial<Record<T, VoiceRequirement>>,
+  availability: VoiceAvailability
+): Array<ExplainedOption<T>> {
+  return options.map((option) => {
+    const need = requirements[option.value];
+    return need && !availability[need] ? { ...option, unavailableReason: REQUIREMENT_REASON[need] } : { ...option };
+  });
+}
+
+/** Voice settings choices annotated with what's missing for each, ready to render. */
+export function voiceChoices(availability: VoiceAvailability) {
+  const anyLive = availability.openai || availability.google;
+  return {
+    callEngines: withAvailability(CALL_ENGINE_CHOICES, {}, availability).map((option) =>
+      option.value === 'pinned' && !anyLive ? { ...option, unavailableReason: 'Needs an OpenAI or Google API key' } : option
+    ),
+    liveProviders: withAvailability(LIVE_PROVIDER_CHOICES, { openai: 'openai', google: 'google' }, availability),
+    dictationBackends: withAvailability(
+      DICTATION_BACKEND_OPTIONS,
+      { local: 'offlineStt', openai: 'openai', gemini: 'google', compatible: 'compatible' },
+      availability
+    ),
+    ttsBackends: withAvailability(TTS_BACKEND_OPTIONS, { local: 'offlineTts', openai: 'openai', compatible: 'compatible' }, availability),
+    presetGroups: voicePresetGroups().map((group) => {
+      const need: VoiceRequirement = group.group.startsWith('Offline') ? 'offlineTts' : group.group.startsWith('OpenAI') ? 'openai' : 'google';
+      return availability[need] ? group : { ...group, group: `${group.group} (${PRESET_GROUP_REASON[need]})` };
+    }),
+  };
 }
 
 export type CallEngineChoice ='auto' | 'cascade' | 'pinned';

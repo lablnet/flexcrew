@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  DICTATION_BACKEND_OPTIONS,
-  TTS_BACKEND_OPTIONS,
   describeVoiceStatus,
   optionDescription,
+  voiceAvailability,
   voiceBackendWarnings,
+  voiceChoices,
 } from '../lib/voice/voiceSettingsView.js';
 import { ipcErrorMessage } from '../lib/ipcError.js';
 import { usePreferencesDraft } from './usePreferencesDraft.js';
@@ -150,9 +150,12 @@ export function useVoiceSettings({ snapshot, onSaved, onDirty }: UseVoiceSetting
 
   const backendWarnings = useMemo(() => voiceBackendWarnings(capabilities), [capabilities]);
   const statusRows = useMemo(() => describeVoiceStatus(capabilities, permissions), [capabilities, permissions]);
-  const liveVoiceAvailable = (capabilities?.configuredRealtimeProviders.length ?? 0) > 0;
-  const dictationHelp = optionDescription(DICTATION_BACKEND_OPTIONS, prefs.draft.voiceDictationBackend);
-  const ttsHelp = optionDescription(TTS_BACKEND_OPTIONS, prefs.draft.voiceTtsBackend);
+  // Which services can actually run, so Settings never offers a choice that silently does nothing.
+  const availability = useMemo(() => voiceAvailability(snapshot.providers, capabilities), [snapshot.providers, capabilities]);
+  const choices = useMemo(() => voiceChoices(availability), [availability]);
+  const liveVoiceAvailable = availability.openai || availability.google;
+  const dictationHelp = optionDescription(choices.dictationBackends, prefs.draft.voiceDictationBackend);
+  const ttsHelp = optionDescription(choices.ttsBackends, prefs.draft.voiceTtsBackend);
 
   return {
     ...prefs,
@@ -161,6 +164,7 @@ export function useVoiceSettings({ snapshot, onSaved, onDirty }: UseVoiceSetting
     backendWarnings,
     statusRows,
     liveVoiceAvailable,
+    choices,
     dictationHelp,
     ttsHelp,
     offlineModels,

@@ -3,14 +3,7 @@ import { Button, cn } from '@lablnet/ui';
 import type { SettingsSnapshot } from '@flexcrew/core/services/settings/types.js';
 import { useVoiceSettings } from '../../hooks/useVoiceSettings.js';
 import { dispatchAppCommand } from '../../lib/appCommands.js';
-import {
-  CALL_ENGINE_CHOICES,
-  DICTATION_BACKEND_OPTIONS,
-  LIVE_PROVIDER_CHOICES,
-  TTS_BACKEND_OPTIONS,
-  dictationLanguageOptions,
-  voicePresetGroups,
-} from '../../lib/voice/voiceSettingsView.js';
+import { dictationLanguageOptions, optionLabel } from '../../lib/voice/voiceSettingsView.js';
 import { OfflineVoiceModelsCard } from './OfflineVoiceModelsCard.js';
 import { settingsInputClass } from './ProviderSettings.js';
 import { ShortcutField } from './ShortcutField.js';
@@ -22,8 +15,6 @@ interface VoiceSettingsProps {
   onSaved: (snapshot: SettingsSnapshot) => void;
   onDirty: (dirty: boolean) => void;
 }
-
-const PRESET_GROUPS = voicePresetGroups();
 
 const TONE_CLASS = { ok: 'text-emerald-300', warn: 'text-amber-300', info: 'text-subtle' } as const;
 
@@ -143,7 +134,7 @@ export function VoiceSettings({ snapshot, disabled, onSaved, onDirty }: VoiceSet
             <ChoiceCards
               name="Voice call type"
               value={vm.draft.voiceCallEngine}
-              options={CALL_ENGINE_CHOICES}
+              options={vm.choices.callEngines}
               disabled={locked}
               onChange={(value) => vm.update('voiceCallEngine', value)}
             />
@@ -153,7 +144,7 @@ export function VoiceSettings({ snapshot, disabled, onSaved, onDirty }: VoiceSet
                 <ChoiceCards
                   name="Live voice provider"
                   value={vm.draft.voicePinnedProvider}
-                  options={LIVE_PROVIDER_CHOICES}
+                  options={vm.choices.liveProviders}
                   disabled={locked}
                   onChange={(value) => vm.update('voicePinnedProvider', value)}
                 />
@@ -223,7 +214,7 @@ export function VoiceSettings({ snapshot, disabled, onSaved, onDirty }: VoiceSet
                 value={vm.draft.voicePreset}
                 onChange={(e) => vm.update('voicePreset', e.target.value)}
               >
-                {PRESET_GROUPS.map((g) => (
+                {vm.choices.presetGroups.map((g) => (
                   <optgroup key={g.group} label={g.group}>
                     {g.options.map((o) => (
                       <option key={o.value} value={o.value}>{o.label}</option>
@@ -268,8 +259,10 @@ export function VoiceSettings({ snapshot, disabled, onSaved, onDirty }: VoiceSet
               value={vm.draft.voiceDictationBackend}
               onChange={(e) => vm.update('voiceDictationBackend', e.target.value as typeof vm.draft.voiceDictationBackend)}
             >
-              {DICTATION_BACKEND_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>{o.label}</option>
+              {vm.choices.dictationBackends.map((o) => (
+                <option key={o.value} value={o.value} disabled={!!o.unavailableReason && o.value !== vm.draft.voiceDictationBackend}>
+                  {optionLabel(o)}
+                </option>
               ))}
             </select>
             {vm.capabilities?.localStt && (
@@ -285,8 +278,10 @@ export function VoiceSettings({ snapshot, disabled, onSaved, onDirty }: VoiceSet
               value={vm.draft.voiceTtsBackend}
               onChange={(e) => vm.update('voiceTtsBackend', e.target.value as typeof vm.draft.voiceTtsBackend)}
             >
-              {TTS_BACKEND_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>{o.label}</option>
+              {vm.choices.ttsBackends.map((o) => (
+                <option key={o.value} value={o.value} disabled={!!o.unavailableReason && o.value !== vm.draft.voiceTtsBackend}>
+                  {optionLabel(o)}
+                </option>
               ))}
             </select>
           </SettingsRow>

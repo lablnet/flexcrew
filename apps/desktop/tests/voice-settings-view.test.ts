@@ -5,6 +5,10 @@ import { parsePushToTalkCombo } from '../src/renderer/src/lib/voice/pushToTalk.j
 import {
   describeVoiceStatus,
   dictationLanguageOptions,
+  optionDescription,
+  optionLabel,
+  voiceAvailability,
+  voiceChoices,
   voicePresetGroups,
 } from '../src/renderer/src/lib/voice/voiceSettingsView.js';
 import { isElectronAccelerator } from '@flexcrew/core/services/settings/preferences.js';
@@ -93,4 +97,41 @@ test('dictation language list keeps a saved custom tag and presets are grouped w
     assert.ok(g.options.length > 0);
     for (const o of g.options) assert.doesNotMatch(o.label, /OpenAI|Gemini|Kokoro|·/);
   }
+});
+
+test('voiceAvailability follows saved keys and offline downloads', () => {
+  const avail = voiceAvailability(
+    [{ id: 'anthropic', hasKey: true }, { id: 'google', hasKey: false }, { id: 'compatible', hasKey: false }],
+    { localStt: { available: true } as never, localTts: { available: false } as never }
+  );
+  assert.deepEqual(avail, { openai: false, google: false, compatible: true, offlineStt: true, offlineTts: false });
+  // Before the host reports offline status, offline options are not disabled.
+  assert.equal(voiceAvailability([], null).offlineTts, true);
+});
+
+test('voiceChoices marks options needing a missing key and keeps usable ones clean', () => {
+  const claudeOnly = voiceChoices({ openai: false, google: false, compatible: false, offlineStt: true, offlineTts: false });
+  const reason = (list: Array<{ value: string; unavailableReason?: string }>, value: string) =>
+    list.find((o) => o.value === value)?.unavailableReason;
+
+  assert.match(reason(claudeOnly.callEngines, 'pinned')!, /OpenAI or Google/);
+  assert.equal(reason(claudeOnly.callEngines, 'auto'), undefined);
+  assert.equal(reason(claudeOnly.callEngines, 'cascade'), undefined);
+  assert.match(reason(claudeOnly.liveProviders, 'openai')!, /OpenAI/);
+  assert.match(reason(claudeOnly.liveProviders, 'google')!, /Google/);
+  assert.match(reason(claudeOnly.dictationBackends, 'gemini')!, /Google/);
+  assert.equal(reason(claudeOnly.dictationBackends, 'local'), undefined);
+  assert.equal(reason(claudeOnly.dictationBackends, 'auto'), undefined);
+  assert.match(reason(claudeOnly.ttsBackends, 'local')!, /Kokoro/);
+  assert.equal(reason(claudeOnly.ttsBackends, 'system'), undefined);
+  assert.ok(claudeOnly.presetGroups.every((g) => /needs|download/.test(g.group)));
+
+  const geminiOnly = voiceChoices({ openai: false, google: true, compatible: false, offlineStt: false, offlineTts: true });
+  assert.equal(reason(geminiOnly.callEngines, 'pinned'), undefined);
+  assert.equal(reason(geminiOnly.liveProviders, 'google'), undefined);
+  assert.match(reason(geminiOnly.liveProviders, 'openai')!, /OpenAI/);
+  assert.equal(geminiOnly.presetGroups.find((g) => g.group.startsWith('Gemini'))!.group, 'Gemini live voice');
+
+  assert.equal(optionLabel({ label: 'OpenAI (cloud)', unavailableReason: 'Needs an OpenAI API key' }), 'OpenAI (cloud) (needs an OpenAI API key)');
+  assert.match(optionDescription(claudeOnly.dictationBackends, 'openai')!, /^Needs an OpenAI API key\. /);
 });

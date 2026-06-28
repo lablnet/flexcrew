@@ -171,13 +171,13 @@ export function VoiceCallOverlay({
                     )}
                   >
                     <div className="flex w-full items-center justify-between text-xs font-semibold text-white">
-                      <span>Selected Chat Model (Cascade)</span>
+                      <span>My chat model</span>
                       {call.resolution?.engine === 'cascade' && (
                         <span className="rounded-full bg-brand px-2 py-0.5 text-[10px] text-brand-on">Active</span>
                       )}
                     </div>
                     <span className="text-[11px] text-subtle">
-                      Uses your downloaded Offline Whisper / Kokoro + {call.resolution?.chatModel ?? 'active chat model'}
+                      {call.resolution?.chatModel ?? 'Your chat model'} listens and answers out loud
                     </span>
                   </button>
 
@@ -196,13 +196,13 @@ export function VoiceCallOverlay({
                       )}
                     >
                       <div className="flex w-full items-center justify-between text-xs font-semibold text-white">
-                        <span>OpenAI Realtime (Live WebRTC)</span>
+                        <span>OpenAI live voice</span>
                         {call.resolution?.engine === 'openai-realtime' && (
                           <span className="rounded-full bg-brand px-2 py-0.5 text-[10px] text-brand-on">Active</span>
                         )}
                       </div>
                       <span className="text-[11px] text-subtle">
-                        Direct speech-to-speech via OpenAI gpt-realtime
+                        Fast, natural conversation you can interrupt
                       </span>
                     </button>
                   )}
@@ -222,13 +222,13 @@ export function VoiceCallOverlay({
                       )}
                     >
                       <div className="flex w-full items-center justify-between text-xs font-semibold text-white">
-                        <span>Google Gemini Live (Native Audio)</span>
+                        <span>Gemini live voice</span>
                         {call.resolution?.engine === 'gemini-live' && (
                           <span className="rounded-full bg-brand px-2 py-0.5 text-[10px] text-brand-on">Active</span>
                         )}
                       </div>
                       <span className="text-[11px] text-subtle">
-                        Direct speech-to-speech via Gemini Live WebSocket
+                        Fast, natural conversation you can interrupt
                       </span>
                     </button>
                   )}

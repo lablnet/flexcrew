@@ -70,7 +70,7 @@ export function SettingsRow({ label, description, htmlFor, children, stacked }: 
 export function ChoiceCards<T extends string>({ name, value, options, disabled, onChange }: {
   name: string;
   value: T;
-  options: ReadonlyArray<{ value: T; label: string; description: string }>;
+  options: ReadonlyArray<{ value: T; label: string; description: string; unavailableReason?: string }>;
   disabled?: boolean;
   onChange: (value: T) => void;
 }) {
@@ -78,13 +78,15 @@ export function ChoiceCards<T extends string>({ name, value, options, disabled, 
     <div role="radiogroup" aria-label={name} className="grid gap-2">
       {options.map((option) => {
         const selected = option.value === value;
+        // An unusable choice can't be picked, but stays enabled while selected so its warning is visible.
+        const unavailable = !!option.unavailableReason;
         return (
           <button
             key={option.value}
             type="button"
             role="radio"
             aria-checked={selected}
-            disabled={disabled}
+            disabled={disabled || (unavailable && !selected)}
             onClick={() => onChange(option.value)}
             className={cn(
               'flex cursor-pointer items-start gap-3 rounded-xl border px-4 py-3 text-left transition disabled:cursor-not-allowed disabled:opacity-60',
@@ -105,6 +107,9 @@ export function ChoiceCards<T extends string>({ name, value, options, disabled, 
             <span className="min-w-0">
               <span className="block text-sm font-medium text-white">{option.label}</span>
               <span className="mt-0.5 block text-xs leading-relaxed text-muted-foreground">{option.description}</span>
+              {unavailable && (
+                <span className="mt-1 block text-xs font-medium text-amber-300">{option.unavailableReason}</span>
+              )}
             </span>
           </button>
         );

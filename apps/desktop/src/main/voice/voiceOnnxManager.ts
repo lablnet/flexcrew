@@ -269,10 +269,10 @@ class VoiceOnnxManager {
   }
 
   /** Run offline Kokoro-82M ONNX neural speech synthesis inside the isolated utilityProcess worker. */
-  async synthesize(text: string, voice?: string): Promise<{ audioBase64: string; mimeType: string; voice: string }> {
+  async synthesize(text: string, voice?: string, speed = 1): Promise<{ audioBase64: string; mimeType: string; voice: string }> {
     if (!this.isKokoroInstalled()) throw new Error('Offline Kokoro voice model is not downloaded yet.');
     return this.callWorker<{ audioBase64: string; mimeType: string; voice: string }>(
-      { type: 'synthesize', text, voice },
+      { type: 'synthesize', text, voice, speed },
       45_000
     );
   }

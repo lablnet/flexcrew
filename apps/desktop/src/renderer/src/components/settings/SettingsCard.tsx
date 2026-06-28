@@ -138,7 +138,14 @@ export function SettingsSaveBar({ changed, busy, disabled, saved, error, savedTe
   onSave: () => void;
 }) {
   return (
-    <div className="space-y-2">
+    // While there are unsaved changes the bar floats at the bottom of the page, so Save is always in reach.
+    <div
+      className={cn(
+        'space-y-2',
+        (changed || error) &&
+          'sticky bottom-4 z-10 rounded-2xl border border-white/10 bg-surface-elevated/95 px-4 py-3 shadow-2xl backdrop-blur-md'
+      )}
+    >
       <div className="flex items-center justify-end gap-4">
         {changed && (
           <p role="status" className="mr-auto m-0 flex items-center gap-2 text-xs text-amber-300">

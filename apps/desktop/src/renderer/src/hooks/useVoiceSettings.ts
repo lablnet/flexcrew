@@ -9,6 +9,13 @@ import {
 import { ipcErrorMessage } from '../lib/ipcError.js';
 import { usePreferencesDraft } from './usePreferencesDraft.js';
 import type { SettingsSnapshot } from '@flexcrew/core/services/settings/types.js';
+import {
+  SPEECH_RATE_MAX,
+  SPEECH_RATE_MIN,
+  SPEECH_RATE_STEP,
+  clampSpeechRate,
+  speechRateLabel,
+} from '@flexcrew/core/services/voice/speechRate.js';
 import type {
   MediaPermissionStatus,
   OfflineModelsSnapshot,
@@ -128,25 +135,29 @@ export function useVoiceSettings({ snapshot, onSaved, onDirty }: UseVoiceSetting
   }, [refreshRuntime]);
 
   const voicePreset = prefs.draft.voicePreset;
+  const speechRate = clampSpeechRate(prefs.draft.voiceSpeechRate);
   const testVoicePlayback = useCallback(async () => {
     setTestingVoice(true);
     setError('');
     try {
       const sample = 'Hello! This is how FlexCrew will sound when it talks to you.';
-      const result = await window.agentApi.synthesizeSpeech({ text: sample, voice: voicePreset });
+      // Preview the unsaved voice and speed so the user hears the change before saving.
+      const result = await window.agentApi.synthesizeSpeech({ text: sample, voice: voicePreset, rate: speechRate });
       if (result.audioBase64) {
         const audio = new Audio(`data:${result.mimeType || 'audio/mpeg'};base64,${result.audioBase64}`);
         await audio.play();
       } else if ('speechSynthesis' in window) {
         window.speechSynthesis.cancel();
-        window.speechSynthesis.speak(new SpeechSynthesisUtterance(sample));
+        const utterance = new SpeechSynthesisUtterance(sample);
+        utterance.rate = result.rate ?? speechRate;
+        window.speechSynthesis.speak(utterance);
       }
     } catch (e: unknown) {
       setError(ipcErrorMessage(e, 'Could not play the voice preview.'));
     } finally {
       setTestingVoice(false);
     }
-  }, [voicePreset, setError]);
+  }, [voicePreset, speechRate, setError]);
 
   const backendWarnings = useMemo(() => voiceBackendWarnings(capabilities), [capabilities]);
   const statusRows = useMemo(() => describeVoiceStatus(capabilities, permissions), [capabilities, permissions]);
@@ -167,6 +178,9 @@ export function useVoiceSettings({ snapshot, onSaved, onDirty }: UseVoiceSetting
     choices,
     dictationHelp,
     ttsHelp,
+    speechRate,
+    speechRateText: speechRateLabel(speechRate),
+    speechRateRange: { min: SPEECH_RATE_MIN, max: SPEECH_RATE_MAX, step: SPEECH_RATE_STEP },
     offlineModels,
     audioInputs,
     videoInputs,

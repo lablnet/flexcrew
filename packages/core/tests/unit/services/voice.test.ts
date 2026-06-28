@@ -530,3 +530,28 @@ describe('cleanTranscript', () => {
     expect(cleanTranscript('مرحبا')).toBe('مرحبا');
   });
 });
+
+describe('speaking speed', () => {
+  it('clamps, snaps and labels the rate', async () => {
+    const { clampSpeechRate, isNormalSpeechRate, macSayWordsPerMinute, speechRateLabel } = await import('../../../src/services/voice/index.js');
+    expect(clampSpeechRate(1.2500000001)).toBeCloseTo(1.25);
+    expect(clampSpeechRate(9)).toBe(1.5);
+    expect(clampSpeechRate(0.1)).toBe(0.75);
+    expect(clampSpeechRate('fast')).toBe(1);
+    expect(clampSpeechRate(Number.NaN)).toBe(1);
+    expect(isNormalSpeechRate(1)).toBe(true);
+    expect(isNormalSpeechRate(1.05)).toBe(false);
+    expect(macSayWordsPerMinute(1)).toBe(175);
+    expect(macSayWordsPerMinute(1.5)).toBe(263);
+    expect(speechRateLabel(1)).toBe('Normal');
+    expect(speechRateLabel(1.25)).toBe('1.25× faster');
+    expect(speechRateLabel(0.9)).toBe('0.9× slower');
+  });
+
+  it('is a validated preference with a normal default', async () => {
+    const { preferencesSchema } = await import('../../../src/services/settings/preferences.js');
+    expect(preferencesSchema.parse({}).voiceSpeechRate).toBe(1);
+    expect(preferencesSchema.safeParse({ voiceSpeechRate: 1.3 }).success).toBe(true);
+    expect(preferencesSchema.safeParse({ voiceSpeechRate: 3 }).success).toBe(false);
+  });
+});

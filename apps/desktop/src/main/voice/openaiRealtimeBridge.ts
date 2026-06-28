@@ -2,6 +2,8 @@ import {
   DEFAULT_OPENAI_REALTIME_MODEL,
   DEFAULT_OPENAI_STT_MODEL,
   buildVoiceSystemPrompt,
+  clampSpeechRate,
+  isNormalSpeechRate,
 } from '@flexcrew/core/services/voice/index.js';
 import type { AgentMode } from '@flexcrew/core/types/agent.js';
 import { desktopSettings } from '../settings/settingsService.js';
@@ -47,7 +49,9 @@ export async function createOpenAIRealtimeSession(
 
   const baseURL = creds.baseURL.replace(/\/$/, '');
   const model = request.model?.trim() || DEFAULT_OPENAI_REALTIME_MODEL;
-  const voice = pickOpenAIVoice(request.voice || desktopSettings.snapshot().preferences.voicePreset);
+  const prefs = desktopSettings.snapshot().preferences;
+  const voice = pickOpenAIVoice(request.voice || prefs.voicePreset);
+  const rate = clampSpeechRate(prefs.voiceSpeechRate);
   const instructions = buildVoiceSystemPrompt({
     mode: request.mode,
     workspaceName: request.workspaceName,
@@ -72,7 +76,8 @@ export async function createOpenAIRealtimeSession(
               transcription: { model: DEFAULT_OPENAI_STT_MODEL },
               turn_detection: { type: 'server_vad', create_response: true, interrupt_response: true },
             },
-            output: { voice },
+            // Realtime accepts 0.25–1.5×; omitted at normal speed. (The legacy /sessions fallback below has no speed.)
+            output: { voice, ...(isNormalSpeechRate(rate) ? {} : { speed: rate }) },
           },
           tools,
         },

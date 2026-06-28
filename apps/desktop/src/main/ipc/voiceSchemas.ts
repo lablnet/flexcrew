@@ -1,4 +1,5 @@
 import { OFFLINE_VOICE_MODELS, type OfflineVoiceModelId } from '@flexcrew/core/services/voice/offlineModels.js';
+import { SPEECH_RATE_MAX, SPEECH_RATE_MIN } from '@flexcrew/core/services/voice/speechRate.js';
 import type { CrewActionType, SynthesizeSpeechInput, TranscribeAudioInput } from '../../shared/types/voice.js';
 
 /**
@@ -85,7 +86,16 @@ export function parseSynthesizeInput(raw: unknown): SynthesizeSpeechInput {
     // Longer replies are trimmed by the TTS service; this only bounds the IPC payload.
     text: boundedText(input.text, 20_000, 'Speech text', { allowEmpty: true }),
     voice: optional(input.voice, matching(VOICE, 'voice')),
+    rate: optional(input.rate, speechRate),
   };
+}
+
+/** Speaking speed: a finite number inside the supported range (no silent clamping of bad input). */
+function speechRate(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < SPEECH_RATE_MIN || value > SPEECH_RATE_MAX) {
+    fail('Invalid speaking speed.');
+  }
+  return value;
 }
 
 export interface RealtimeStartOptions {

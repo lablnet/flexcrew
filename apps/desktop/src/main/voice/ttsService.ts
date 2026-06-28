@@ -5,6 +5,9 @@ import { randomUUID } from 'node:crypto';
 import {
   DEFAULT_OPENAI_TTS_MODEL,
   FALLBACK_OPENAI_TTS_MODEL,
+  clampSpeechRate,
+  isNormalSpeechRate,
+  macSayWordsPerMinute,
   resolveTtsBackend,
   type ResolvedTtsBackend,
 } from '@flexcrew/core/services/voice/index.js';
@@ -25,6 +28,8 @@ const TTS_TIMEOUT_MS = 25_000;
 export interface SynthesizeSpeechRequest {
   text: string;
   voice?: string;
+  /** Speaking speed override (validated at the IPC boundary); defaults to the saved preference. */
+  rate?: number;
   activeProvider?: ProviderId;
 }
 
@@ -35,12 +40,15 @@ export interface SynthesizeSpeechResult {
   mimeType?: string;
   /** Cleaned text returned when falling back to OS SpeechSynthesis in the renderer. */
   text: string;
+  /** Speaking speed for the renderer's own speech when no audio is returned. */
+  rate?: number;
 }
 
 async function synthesizeWithOpenAICompatible(
   provider: 'openai' | 'compatible',
   text: string,
-  voice: string
+  voice: string,
+  rate: number
 ): Promise<Buffer | null> {
   const { baseURL, apiKey } = openAiCompatibleCredentials(provider);
   if (!apiKey) return null;
@@ -63,6 +71,8 @@ async function synthesizeWithOpenAICompatible(
           input: text,
           voice: voice || 'alloy',
           response_format: 'mp3',
+          // Omitted at normal speed so strict OpenAI-compatible servers never see an unknown field.
+          ...(isNormalSpeechRate(rate) ? {} : { speed: rate }),
         }),
         signal: AbortSignal.timeout(TTS_TIMEOUT_MS),
       })
@@ -90,18 +100,19 @@ function mapPresetToMacSayVoice(preset?: string): string {
  * Reliable zero-download macOS offline TTS fallback using Apple's built-in `say` + `afconvert`
  * to emit a standard 22.05kHz mono WAV buffer when neither Kokoro ONNX nor OpenAI TTS is available.
  */
-async function synthesizeWithMacSay(text: string, preset?: string): Promise<Buffer | null> {
+async function synthesizeWithMacSay(text: string, preset: string | undefined, rate: number): Promise<Buffer | null> {
   if (process.platform !== 'darwin') return null;
   const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'flexcrew-say-'));
   const aiffPath = path.join(tmpDir, `${randomUUID()}.aiff`);
   const wavPath = path.join(tmpDir, `${randomUUID()}.wav`);
   try {
     const voice = mapPresetToMacSayVoice(preset);
+    const wpm = String(macSayWordsPerMinute(rate));
     try {
       // `--` ends option parsing so text starting with '-' is spoken, not parsed as a flag.
-      await execFileAsync('/usr/bin/say', ['-v', voice, '-o', aiffPath, '--', text], { timeoutMs: TTS_TIMEOUT_MS });
+      await execFileAsync('/usr/bin/say', ['-v', voice, '-r', wpm, '-o', aiffPath, '--', text], { timeoutMs: TTS_TIMEOUT_MS });
     } catch {
-      await execFileAsync('/usr/bin/say', ['-o', aiffPath, '--', text], { timeoutMs: TTS_TIMEOUT_MS });
+      await execFileAsync('/usr/bin/say', ['-r', wpm, '-o', aiffPath, '--', text], { timeoutMs: TTS_TIMEOUT_MS });
     }
     await execFileAsync('/usr/bin/afconvert', ['-f', 'WAVE', '-d', 'LEI16@22050', aiffPath, wavPath], { timeoutMs: TTS_TIMEOUT_MS });
     if (fs.existsSync(wavPath)) {
@@ -147,6 +158,7 @@ export async function synthesizeSpeech(
   const prefs = desktopSettings.snapshot().preferences;
   const activeProvider: ProviderId =
     request.activeProvider ?? desktopSettings.snapshot().defaultProvider ?? 'openai';
+  const rate = clampSpeechRate(request.rate ?? prefs.voiceSpeechRate);
   const localTtsAvailable = voiceOnnxManager.isKokoroInstalled();
   const backend = resolveTtsBackend({
     activeProvider,
@@ -161,7 +173,7 @@ export async function synthesizeSpeech(
 
   if (backend === 'local' && localTtsAvailable) {
     try {
-      const synth = await voiceOnnxManager.synthesize(text, request.voice || prefs.voicePreset);
+      const synth = await voiceOnnxManager.synthesize(text, request.voice || prefs.voicePreset, rate);
       if (synth.audioBase64) {
         return {
           backend: 'local',
@@ -179,7 +191,8 @@ export async function synthesizeSpeech(
     const audio = await synthesizeWithOpenAICompatible(
       backend,
       text,
-      request.voice || prefs.voicePreset || 'alloy'
+      request.voice || prefs.voicePreset || 'alloy',
+      rate
     );
     if (audio && audio.byteLength > 0) {
       return {
@@ -192,7 +205,7 @@ export async function synthesizeSpeech(
   }
 
   // Zero-download native macOS speech fallback (returns real WAV audio so Web Audio orb & waveform animate!)
-  const macWav = await synthesizeWithMacSay(text, request.voice || prefs.voicePreset);
+  const macWav = await synthesizeWithMacSay(text, request.voice || prefs.voicePreset, rate);
   if (macWav && macWav.byteLength > 0) {
     return {
       backend: 'system',
@@ -202,5 +215,5 @@ export async function synthesizeSpeech(
     };
   }
 
-  return { backend: 'system', text };
+  return { backend: 'system', text, rate };
 }

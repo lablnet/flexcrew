@@ -29,6 +29,8 @@ interface WorkerSynthesizeMsg {
   type: 'synthesize';
   text: string;
   voice?: string;
+  /** Speaking speed (1 = normal), already clamped by the host. */
+  speed?: number;
 }
 
 interface WorkerUnloadMsg {
@@ -116,7 +118,7 @@ async function handleRequest(msg: WorkerRequest): Promise<void> {
     if (msg.type === 'synthesize') {
       const tts = await ensureKokoro();
       const voice = mapVoicePresetToKokoro(msg.voice);
-      const rawAudio = await tts.generate(msg.text, { voice: voice as never });
+      const rawAudio = await tts.generate(msg.text, { voice: voice as never, speed: msg.speed ?? 1 });
       const wavBuf = encodeFloat32ToWav(rawAudio.audio, rawAudio.sampling_rate || 24000);
       post({ type: 'result', id: msg.id, data: { audioBase64: wavBuf.toString('base64'), mimeType: 'audio/wav', voice } });
       return;

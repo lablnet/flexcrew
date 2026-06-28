@@ -1,15 +1,13 @@
-import {
-  useRef,
-  useCallback,
-  useState,
-  useImperativeHandle,
-  type Ref,
-  type RefObject,
-  type ReactNode,
-  type PointerEvent as ReactPointerEvent,
-} from 'react';
+import type { Ref, RefObject, ReactNode } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { DataHubBrowserPane, type DataHubBrowserHandle } from './DataHubBrowserPane.js';
+import {
+  CATALOG_HEIGHT_RANGE,
+  SIDEBAR_WIDTH_RANGE,
+  useDataHubSidebarLayout,
+} from '../../hooks/useDataHubSidebarLayout.js';
+
+const LAYOUT_LABELS = { both: 'Both', browser: 'Browser only', catalog: 'Catalog only' } as const;
 
 interface SidebarProps {
   containerRef: RefObject<HTMLDivElement | null>;
@@ -20,7 +18,7 @@ interface SidebarProps {
   status: ReactNode;
   onCatalogChange(): void;
 }
-/** Own sidebar collapse/resize geometry while keeping the same browser pane mounted. */
+/** Sidebar collapse/resize layout around the catalog and the (always mounted) browser pane. */
 export function DataHubSidebar({
   containerRef,
   browserRef,
@@ -30,69 +28,8 @@ export function DataHubSidebar({
   status,
   onCatalogChange,
 }: SidebarProps) {
-  const paneRef = useRef<DataHubBrowserHandle>(null);
-  const sidebarRef = useRef<HTMLDivElement>(null);
-  const [layout, setLayout] = useState<'both' | 'browser' | 'catalog'>('both');
-  const [collapsed, setCollapsed] = useState(false);
-  const focusedLayout = useRef<'both' | 'browser' | 'catalog' | null>(null);
-  /** Give the human room to sign in or select fields, then restore their split unless they chose another layout. */
-  const onBrowserFocusChange = useCallback((waiting: boolean) => {
-    if (waiting) {
-      setCollapsed(false);
-      setLayout((current) => {
-        if (!focusedLayout.current) focusedLayout.current = current;
-        return 'browser';
-      });
-    } else if (focusedLayout.current) {
-      const previous = focusedLayout.current;
-      focusedLayout.current = null;
-      setLayout((current) => (current === 'browser' ? previous : current));
-    }
-  }, []);
-  const [sidebarWidth, setSidebarWidth] = useState(45);
-  const [catalogHeight, setCatalogHeight] = useState(32);
-  const drag = useRef<'width' | 'height' | null>(null);
-  /** Capture the pointer so dragging remains associated with the chosen resize axis. */
-  const beginResize = (event: ReactPointerEvent<HTMLDivElement>, axis: 'width' | 'height') => {
-    event.preventDefault();
-    drag.current = axis;
-    event.currentTarget.setPointerCapture(event.pointerId);
-  };
-  /** Convert pointer coordinates into bounded pane percentages relative to the correct container. */
-  const resize = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (!drag.current) return;
-    // Keep chat/sidebar sizing relative to the whole page, and the vertical split relative to the sidebar.
-    if (drag.current === 'width') {
-      const rect = containerRef.current?.getBoundingClientRect();
-      if (rect)
-        setSidebarWidth(
-          Math.max(25, Math.min(75, ((rect.right - event.clientX) / rect.width) * 100))
-        );
-    } else {
-      const rect = sidebarRef.current?.getBoundingClientRect();
-      if (rect)
-        setCatalogHeight(
-          Math.max(15, Math.min(70, ((event.clientY - rect.top) / rect.height) * 100))
-        );
-    }
-  };
-  /** Release resize intent when the pointer ends, cancels, or loses capture. */
-  const stopResize = () => {
-    drag.current = null;
-  };
-
-  useImperativeHandle(
-    browserRef,
-    () => ({
-      /** Restore the browser's viewport before any user-initiated browser workflow. */
-      prepareRun: async () => {
-        setCollapsed(false);
-        setLayout('both');
-        await paneRef.current?.prepareRun();
-      },
-    }),
-    []
-  );
+  const sidebar = useDataHubSidebarLayout({ containerRef, browserRef });
+  const { collapsed, layout } = sidebar;
   return (
     <>
       {/* Resizable DataHub sidebar; native browser stays mounted when collapsed. */}
@@ -101,30 +38,18 @@ export function DataHubSidebar({
           role="separator"
           aria-label="Resize DataHub sidebar"
           aria-orientation="vertical"
-          aria-valuemin={25}
-          aria-valuemax={75}
-          aria-valuenow={Math.round(sidebarWidth)}
+          aria-valuemin={SIDEBAR_WIDTH_RANGE.min}
+          aria-valuemax={SIDEBAR_WIDTH_RANGE.max}
+          aria-valuenow={sidebar.sidebarWidth}
           tabIndex={0}
-          onPointerDown={(event) => beginResize(event, 'width')}
-          onPointerMove={resize}
-          onPointerUp={stopResize}
-          onPointerCancel={stopResize}
-          onLostPointerCapture={stopResize}
-          onKeyDown={(event) => {
-            if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-              event.preventDefault();
-              setSidebarWidth((value) =>
-                Math.max(25, Math.min(75, value + (event.key === 'ArrowLeft' ? 2 : -2)))
-              );
-            }
-          }}
+          {...sidebar.widthHandle}
           className="w-1.5 shrink-0 cursor-col-resize touch-none bg-white/5 hover:bg-indigo-500/40 focus:bg-indigo-500/40"
         />
       )}
       <div
-        ref={sidebarRef}
+        ref={sidebar.sidebarRef}
         style={{
-          width: collapsed ? 40 : `${sidebarWidth}%`,
+          width: collapsed ? 40 : `${sidebar.sidebarWidthPercent}%`,
           minWidth: collapsed ? 40 : 280,
           maxWidth: collapsed ? 40 : 'calc(100% - 260px)',
         }}
@@ -135,7 +60,7 @@ export function DataHubSidebar({
             type="button"
             aria-label={collapsed ? 'Expand DataHub sidebar' : 'Collapse DataHub sidebar'}
             title={collapsed ? 'Expand DataHub sidebar' : 'Collapse DataHub sidebar'}
-            onClick={() => setCollapsed((value) => !value)}
+            onClick={sidebar.toggleCollapsed}
             className="p-1 text-subtle-muted hover:text-white bg-transparent border-0 cursor-pointer"
           >
             {collapsed ? <ChevronLeft size={16} /> : <ChevronRight size={16} />}
@@ -146,22 +71,18 @@ export function DataHubSidebar({
                 key={option}
                 type="button"
                 aria-pressed={layout === option}
-                onClick={() => setLayout(option)}
+                onClick={() => sidebar.setLayout(option)}
                 className={`rounded px-2 py-1 text-micro border-0 cursor-pointer ${layout === option ? 'bg-indigo-500/20 text-indigo-300' : 'bg-transparent text-subtle-muted hover:text-white'}`}
               >
-                {option === 'both'
-                  ? 'Both'
-                  : option === 'browser'
-                    ? 'Browser only'
-                    : 'Catalog only'}
+                {LAYOUT_LABELS[option]}
               </button>
             ))}
         </div>
         <div
           className="flex flex-col min-h-0"
           style={{
-            display: collapsed || layout === 'browser' ? 'none' : 'flex',
-            height: layout === 'both' ? `${catalogHeight}%` : undefined,
+            display: sidebar.showCatalog ? 'flex' : 'none',
+            height: layout === 'both' ? `${sidebar.catalogHeightPercent}%` : undefined,
             flexGrow: layout === 'catalog' ? 1 : 0,
             flexBasis: layout === 'catalog' ? 0 : undefined,
             flexShrink: 0,
@@ -169,42 +90,30 @@ export function DataHubSidebar({
         >
           {catalog}
         </div>
-        {!collapsed && layout === 'both' && (
+        {sidebar.showSplitHandle && (
           <div
             role="separator"
             aria-label="Resize catalog and browser"
             aria-orientation="horizontal"
-            aria-valuemin={15}
-            aria-valuemax={70}
-            aria-valuenow={Math.round(catalogHeight)}
+            aria-valuemin={CATALOG_HEIGHT_RANGE.min}
+            aria-valuemax={CATALOG_HEIGHT_RANGE.max}
+            aria-valuenow={sidebar.catalogHeight}
             tabIndex={0}
-            onPointerDown={(event) => beginResize(event, 'height')}
-            onPointerMove={resize}
-            onPointerUp={stopResize}
-            onPointerCancel={stopResize}
-            onLostPointerCapture={stopResize}
-            onKeyDown={(event) => {
-              if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
-                event.preventDefault();
-                setCatalogHeight((value) =>
-                  Math.max(15, Math.min(70, value + (event.key === 'ArrowDown' ? 3 : -3)))
-                );
-              }
-            }}
+            {...sidebar.heightHandle}
             className="h-1.5 shrink-0 cursor-row-resize touch-none bg-white/5 hover:bg-indigo-500/40 focus:bg-indigo-500/40"
           />
         )}
         <div
           className="flex flex-1 flex-col min-h-0"
-          style={{ display: collapsed || layout === 'catalog' ? 'none' : 'flex' }}
+          style={{ display: sidebar.showBrowser ? 'flex' : 'none' }}
         >
           {status}
           <DataHubBrowserPane
-            browserRef={paneRef}
-            covered={covered || collapsed || layout === 'catalog'}
+            browserRef={sidebar.paneRef}
+            covered={covered || !sidebar.showBrowser}
             sessionName={sessionName}
             onCatalogChange={onCatalogChange}
-            onBrowserFocusChange={onBrowserFocusChange}
+            onBrowserFocusChange={sidebar.onBrowserFocusChange}
           />
         </div>
       </div>

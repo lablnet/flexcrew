@@ -17,7 +17,7 @@ import { BrowserCommandSchema } from '@flexcrew/core/types/datahubBrowser.js';
 import { registerBrowserSessionEvents } from './datahubBrowserEvents.js';
 import { navigateToDocument } from './browserNavigation.js';
 import { BrowserWindow,WebContentsView } from 'electron';
-import { randomUUID,createHash } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import {
 executeNativeTemplates,
 validateBrowserUrl,
@@ -36,6 +36,9 @@ import { runBrowserDom } from './datahubDocument.js';
 import { createBrowserPage } from './datahubPage.js';
 import { captureBrowserInput } from './datahubScreenshot.js';
 import type { BrowserSession } from './datahubBrowserSession.js';
+import type { BrowserProfile } from '@flexcrew/core/types/browserProfiles.js';
+import { browserProfileManager } from './browserProfileManager.js';
+import { chromeBridgeServer } from './chromeBridgeServer.js';
 
 /** Owns browser lifetime; extraction never creates or closes a second browser. */
 export class DataHubBrowserService implements DataHubBrowserBridge {
@@ -52,6 +55,23 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
   private closed = new Set<string>();
   private window: BrowserWindow | null = null;
   private bounds: BrowserBounds | null = null;
+  /** Docked page temporarily hidden under an app menu or resize drag (see setOccluded). */
+  private occluded = false;
+  /**
+   * Profile chosen for one chat from the browser pane. Chats without an entry use
+   * the default profile from Settings. Kept in memory only: a restarted app reopens
+   * every chat on the default profile.
+   */
+  private readonly profileOverrides = new Map<string, string>();
+
+  /** The profile a chat's browser uses (its own choice, else the Settings default). */
+  private profileFor(name: string): BrowserProfile {
+    const override = this.profileOverrides.get(name);
+    return (
+      (override ? browserProfileManager.store.getProfile(override) : undefined) ??
+      browserProfileManager.store.getActiveProfile()
+    );
+  }
 
   /** Attach browser views to one application window and dispose them when it closes. */
   attachWindow(window: BrowserWindow): void {
@@ -64,8 +84,17 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
 
   /** Read a detached state snapshot, including current URL, history, and bounded recording steps. */
   state(name: string): DataHubBrowserState {
+    const backendMode = browserProfileManager.store.getBackendMode();
     const entry = this.entries.get(name);
-    if (!entry) return emptyBrowserState(name);
+    if (!entry) {
+      const profile = this.profileFor(name);
+      return {
+        ...emptyBrowserState(name),
+        profileId: profile.id,
+        profileName: profile.name,
+        backendMode,
+      };
+    }
     const wc = entry.view.webContents;
     entry.state.url = wc.getURL() === 'about:blank' ? '' : wc.getURL();
     entry.state.title = wc.getTitle();
@@ -79,11 +108,18 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
     entry.state.emulatedWidth = entry.emulatedWidth;
     entry.state.emulatedHeight = entry.emulatedHeight;
     entry.state.poppedOut = !!entry.detachedWindow && !entry.detachedWindow.isDestroyed();
+    const permission = entry.state.url
+      ? browserProfileManager.store.evaluatePermission(entry.state.url).policy
+      : 'allow';
     return {
       ...entry.state,
       protocolVersion: 2,
       activeTabId: entry.tabId,
       tabs: this.tabs.metadata(name),
+      profileId: entry.profileId,
+      profileName: entry.profileName,
+      backendMode,
+      sitePermission: permission,
     };
   }
 
@@ -111,9 +147,13 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
       const oldest = [...this.entries.keys()].find((key) => key !== this.active);
       if (oldest) this.close(oldest);
     }
+    const { partition, profile } = browserProfileManager.partitionForSession(
+      name,
+      this.profileOverrides.get(name)
+    );
     const view = new WebContentsView({
       webPreferences: {
-        partition: `datahub-${createHash('sha256').update(name).digest('hex').slice(0, 24)}`,
+        partition,
         nodeIntegration: false,
         contextIsolation: true,
         sandbox: true,
@@ -123,8 +163,21 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
       },
     });
     const state = emptyBrowserState(name);
+    const consoleLogs: Array<{ level: string; text: string; timestamp: number }> = [];
+    view.webContents.on('console-message', (_event, level, message) => {
+      const levels = ['debug', 'log', 'warn', 'error'];
+      consoleLogs.push({
+        level: levels[level] ?? 'log',
+        text: String(message).slice(0, 1000),
+        timestamp: Date.now(),
+      });
+      if (consoleLogs.length > 100) consoleLogs.shift();
+    });
     const entry: BrowserSession = {
       tabId: randomUUID(),
+      profileId: profile.id,
+      profileName: profile.name,
+      consoleLogs,
       view,
       networkReady: configureDataHubProxy(view.webContents, proxy, (error) => {
         entry.proxyError = error;
@@ -197,7 +250,11 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
     }
     // Renderer measurements can arrive after window teardown; they must not revive a session.
     if (!this.window || this.window.isDestroyed()) return this.state(name);
-    if (this.active !== name) this.hide();
+    if (this.active !== name) {
+      this.hide();
+      // A new chat's page starts visible; occlusion belonged to the previous one.
+      this.occluded = false;
+    }
     this.active = name;
     this.bounds = bounds;
     const entry = this.entries.get(name);
@@ -217,7 +274,7 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
       });
       if (!this.window.contentView.children.includes(entry.view))
         this.window.contentView.addChildView(entry.view);
-      entry.view.setVisible(true);
+      entry.view.setVisible(!this.occluded);
       if (entry.state.paused && entry.state.pauseReason === 'hidden') {
         entry.epoch++;
         entry.state.paused = false;
@@ -227,6 +284,20 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
       }
     }
     return this.state(name);
+  }
+
+  /**
+   * Temporarily hide (or show again) the docked page of the active chat without
+   * detaching it, so app menus and resize drags can draw over it. Unlike hiding
+   * the pane, this keeps the chat active, does not pause the agent and does not
+   * resize the page.
+   */
+  setOccluded(name: string, occluded: boolean): void {
+    if (this.active !== name) return;
+    this.occluded = occluded;
+    const entry = this.entries.get(name);
+    if (!entry || (entry.detachedWindow && !entry.detachedWindow.isDestroyed())) return;
+    if (!entry.view.webContents.isDestroyed()) entry.view.setVisible(!occluded);
   }
 
   /** Pop out the active browser session into an independent detached window. */
@@ -584,6 +655,14 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
     };
     await navigateToDocument(entry.view.webContents, validateBrowserUrl(url), guard);
     guard();
+    const landedUrl = entry.view.webContents.getURL();
+    if (landedUrl && landedUrl !== 'about:blank') {
+      browserProfileManager.recordVisitIfPersistent(
+        entry.profileId,
+        landedUrl,
+        entry.view.webContents.getTitle()
+      );
+    }
     await runBrowserDom(entry.view.webContents, 'record', { enabled: entry.state.recording });
     this.publish(entry.state.sessionName);
   }
@@ -627,10 +706,97 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
     });
   }
 
+  /** Broadcast updated browser metadata (e.g. after switching profile or backend in Settings). */
+  publishActiveState(): void {
+    if (this.active) this.publish(this.active);
+  }
+
+  /**
+   * Switch the profile used by one chat's browser. Other chats and the Settings
+   * default are unchanged. An open browser is closed and the same page reopened on
+   * the new profile's partition; a failed reopen is reported to the caller.
+   */
+  async switchProfile(name: string, profileId: string): Promise<DataHubBrowserState> {
+    const profile = browserProfileManager.store.getProfile(profileId);
+    if (!profile) throw new Error(`Browser profile not found: ${profileId}`);
+    const existing = this.entries.get(name);
+    if (existing?.running || existing?.state.handoff)
+      throw new Error('Finish or cancel the current run or sign-in before switching profiles.');
+    this.profileOverrides.set(name, profileId);
+    if (existing && existing.profileId !== profileId) {
+      const currentUrl = existing.view.webContents.getURL();
+      this.close(name);
+      this.closed.delete(name);
+      if (currentUrl && currentUrl !== 'about:blank') return this.open(name, currentUrl);
+    }
+    this.publish(name);
+    return this.state(name);
+  }
+
+  /** Close every chat browser using a profile and forget chats that chose it (before deleting it). */
+  closeProfileSessions(profileId: string): void {
+    for (const [name, entry] of [...this.entries]) {
+      if (entry.profileId === profileId) this.close(name);
+    }
+    for (const [name, chosen] of [...this.profileOverrides]) {
+      if (chosen === profileId) this.profileOverrides.delete(name);
+    }
+  }
+
+  /**
+   * Apply Site Permissions to a URL the agent is about to act on. Throws on
+   * `block`; on `ask`, pauses the chat's browser and throws.
+   */
+  private assertAgentMayAct(name: string, url: string): void {
+    if (!url) return;
+    const evalResult = browserProfileManager.store.evaluatePermission(url);
+    if (evalResult.policy === 'block') {
+      throw new Error(
+        `Agent browser access to "${evalResult.matchedPattern ?? url}" is blocked by your Site Permissions (Settings → Browser & network).`
+      );
+    }
+    if (evalResult.policy === 'ask') {
+      this.pause(name, 'manual');
+      throw new Error(
+        `Site "${evalResult.matchedPattern ?? url}" requires explicit approval before agent actions. Change its policy to Allow in Settings → Browser & network or handle it manually.`
+      );
+    }
+  }
+
   /** Execute one supported discovery action and return a fresh DOM snapshot or screenshot. */
   async command(name: string, command: BrowserCommand, signal?: AbortSignal): Promise<unknown> {
     command = BrowserCommandSchema.parse(command);
+
+    if (browserProfileManager.store.getBackendMode() === 'chrome-extension') {
+      // The bridge checks the URL of the Chrome tab each action actually runs in.
+      // Forwarding the turn's signal lets Stop reject an in-flight bridge call at once.
+      return chromeBridgeServer.executeCommand(
+        command,
+        (url) => this.assertAgentMayAct(name, url),
+        signal
+      );
+    }
+
+    this.assertAgentMayAct(
+      name,
+      command.action === 'navigate' && command.url
+        ? command.url
+        : this.entries.get(name)?.view.webContents.getURL() || ''
+    );
+
     return this.enqueue(name, signal, async (entry, check) => {
+      if (command.action === 'console_logs') {
+        return { entries: [...entry.consoleLogs] };
+      }
+      if (command.action === 'list_tabs') {
+        return { tabs: this.tabs.metadata(name) };
+      }
+      if (command.action === 'network_requests') {
+        return {
+          entries: [],
+          note: 'Detailed network inspection is available when using the Connected Chrome backend.',
+        };
+      }
       if (command.action === 'screenshot') {
         return captureBrowserInput(entry, check, this.page(entry, check).wait);
       }
@@ -708,6 +874,9 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
           break;
       }
 
+      // navigate (redirects), click and back can all land on another site; never hand
+      // the agent content from a site its Site Permissions refuse.
+      this.assertAgentMayAct(name, entry.view.webContents.getURL());
       check();
       return {
         ...(await runBrowserDom(entry.view.webContents, 'snapshot', { id: randomUUID() })),

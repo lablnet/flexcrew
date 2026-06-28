@@ -16,6 +16,8 @@ export interface DataHubBrowserHandle {
 interface ViewportOptions {
   sessionName: string;
   covered: boolean;
+  /** Hide the page for a moment (a menu or drag over it) while keeping it attached. */
+  occluded?: boolean;
   showPreview: boolean;
   setShowPreview: Dispatch<SetStateAction<boolean>>;
   setError: Dispatch<SetStateAction<string>>;
@@ -28,11 +30,26 @@ interface ViewportOptions {
 export function useDataHubBrowserViewport({
   sessionName,
   covered,
+  occluded = false,
   showPreview,
   setShowPreview,
   setError,
   browserRef,
 }: ViewportOptions) {
+  /**
+   * Covering the pane (a dialog, a collapsed panel, the records preview) or a
+   * transient overlay only hides the page in the main process. The page stays
+   * attached at its last size, so the agent keeps working and is never paused by it;
+   * only closing the pane or switching chats detaches it.
+   */
+  const hidden = occluded || covered || showPreview;
+  useEffect(() => {
+    if (!hidden) return;
+    void window.agentApi.dataHubBrowserOcclude?.(sessionName, true).catch(() => {});
+    return () => {
+      void window.agentApi.dataHubBrowserOcclude?.(sessionName, false).catch(() => {});
+    };
+  }, [hidden, sessionName]);
   const placeholder = useRef<HTMLDivElement>(null);
   const [prepareVersion, setPrepareVersion] = useState(0);
   const pendingRuns = useRef<Array<{ resolve: () => void; reject: (error: unknown) => void }>>([]);
@@ -72,14 +89,14 @@ export function useDataHubBrowserViewport({
       .catch((error) => requests.forEach((request) => request.reject(error)));
   }, [prepareVersion, covered, showPreview, sessionName]);
   const lastBounds = useRef('');
-  /** Report only changed bounds and detach the native view while its panel is covered/previewed. */
+  /**
+   * Report only changed bounds. While covered/previewed the placeholder may be
+   * collapsed, so keep the last real bounds instead of shrinking the page.
+   */
   const measure = useCallback(() => {
     const rect = placeholder.current?.getBoundingClientRect();
-    if (!rect) return;
-    const bounds =
-      covered || showPreview
-        ? null
-        : { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
+    if (!rect || covered || showPreview) return;
+    const bounds = { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
     const key = JSON.stringify([sessionName, bounds]);
     if (lastBounds.current === key) return;
     lastBounds.current = key;
@@ -115,10 +132,14 @@ export function useDataHubBrowserViewport({
     [sessionName]
   );
 
+  // Callers keep refreshBounds in long-lived effects, so it must always call the latest
+  // measure (which changes with covered/showPreview), not the one from the first render.
+  const measureRef = useRef(measure);
+  measureRef.current = measure;
   /** Force an acknowledgement after a session/mode refresh even when dimensions are unchanged. */
-  const refreshBounds = () => {
+  const refreshBounds = useCallback(() => {
     lastBounds.current = '';
-    measure();
-  };
+    measureRef.current();
+  }, []);
   return { placeholder, measure, refreshBounds, prepareRun };
 }

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { ChevronDown, FolderOpen, Clock, Plus, Folder, Globe } from 'lucide-react';
+import { ChevronDown, FolderOpen, Clock, Plus, Folder } from 'lucide-react';
+import { BrowserToggleButton } from '../workspace/sidebar/BrowserToggleButton.js';
 import { frequencyLabel } from '@flexcrew/core/utils/scheduleFrequency.js';
 import type { CoworkProject } from '@flexcrew/core/types/cowork.js';
 import type { ScheduledTask } from '@flexcrew/core/types/schedule.js';
@@ -11,7 +12,11 @@ import { CollapsibleSection } from '../workspace/sidebar/CollapsibleSection.js';
 import { ProgressSection } from '../workspace/sidebar/ProgressSection.js';
 import { ContextFileList } from '../workspace/sidebar/ContextFileList.js';
 import { folderName } from '../workspace/sidebar/sidebarUtils.js';
-import { SidebarBrowserSection } from '../workspace/sidebar/SidebarBrowserSection.js';
+import {
+  SidebarBrowserSection,
+  BROWSER_SIDEBAR_SIZE,
+  DEFAULT_SIDEBAR_SIZE,
+} from '../workspace/sidebar/SidebarBrowserSection.js';
 import { cn } from '@lablnet/ui';
 
 interface RightSidebarProps {
@@ -52,23 +57,17 @@ export function RightSidebar({
   const [scheduleOpen, setScheduleOpen] = useState(true);
   const currentTitle = activeProject?.name || (coworkWorkspaceFolder ? folderName(coworkWorkspaceFolder) : 'Folders');
 
-  const headerActions = (
-    <button
-      type="button"
-      onClick={onToggleBrowser}
-      title={browserOpen ? 'Hide browser' : 'Open browser'}
-      aria-label={browserOpen ? 'Hide browser' : 'Open browser'}
-      className={`p-1 rounded-md transition cursor-pointer border-0 ${browserOpen
-        ? 'bg-brand/20 text-brand-light'
-        : 'text-subtle hover:text-white hover:bg-white/[0.06] bg-transparent'
-        }`}
-    >
-      <Globe className="h-4 w-4" />
-    </button>
-  );
+  const headerActions = onToggleBrowser ? (
+    <BrowserToggleButton open={browserOpen} onToggle={onToggleBrowser} />
+  ) : undefined;
 
   return (
-    <SidebarShell title={currentTitle} headerActions={headerActions} autoExpand={browserOpen}>
+    <SidebarShell
+      title={currentTitle}
+      headerActions={headerActions}
+      autoExpand={browserOpen}
+      resizable={browserOpen ? BROWSER_SIDEBAR_SIZE : DEFAULT_SIDEBAR_SIZE}
+    >
       {sessionName && (
         <SidebarBrowserSection
           sessionName={sessionName}

@@ -34,6 +34,7 @@ import {
 import { createDesktopModelCallbacks } from '../agentStreamCallbacks.js';
 import { desktopSettings } from '../settings/settingsService.js';
 import { dataHubBrowser } from '../browser/datahubBrowser.js';
+import { chromeBridgeServer } from '../browser/chromeBridgeServer.js';
 import { desktopControlService } from '../desktopControl/desktopControlService.js';
 import type { AgentMode } from '@flexcrew/core/types/agent.js';
 import type { Question } from '@flexcrew/core/types/qa.js';
@@ -528,6 +529,9 @@ export function createDesktopTurns({
 
       const duration = ((Date.now() - startTime) / 1000).toFixed(1);
       publishTurn('agent:turn-complete', { duration });
+      // The task is done: close the Chrome tabs the agent opened for it. Stopped or
+      // failed turns keep them so you can see where it got to.
+      void chromeBridgeServer.closeAgentTabs();
       return true;
     } catch (e: unknown) {
       const message = e instanceof Error ? e.message : String(e);

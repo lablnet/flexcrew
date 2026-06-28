@@ -112,7 +112,7 @@ export const preferencesSchema = z.object({
   voiceInputDeviceId: z.string().max(256).default(''),
   voiceCameraDeviceId: z.string().max(256).default(''),
   voiceAutoSendDictation: z.boolean().default(false),
-  /** Voice calls with the chat model: let the user cut in by talking. Off = mic pauses while FlexCrew speaks (reliable on speakers). */
+  /** Voice calls with the chat model: let the user cut in by talking (headphones). Off = mic pauses while FlexCrew speaks. */
   voiceInterruptBySpeaking: z.boolean().default(false),
   crewEnabled: z.boolean().default(false),
   crewCharacterId: z.enum(['spark', 'bolt', 'hoot', 'sprout', 'custom']).default('spark'),

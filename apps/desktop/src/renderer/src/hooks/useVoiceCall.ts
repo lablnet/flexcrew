@@ -35,8 +35,8 @@ export interface UseVoiceCallOptions {
   preferredInputDeviceId?: string;
   preferredCameraDeviceId?: string;
   /**
-   * Voice setting: let the user cut in on a chat-model (Cascade) reply by talking. Off by default,
-   * so the mic pauses while FlexCrew speaks (it can't hear itself on speakers) and Interrupt cuts in.
+   * Voice setting: let the user cut in on a chat-model (Cascade) reply by talking (for headphones).
+   * Off by default, so the mic pauses while FlexCrew speaks (it can't hear itself) and Interrupt cuts in.
    */
   interruptBySpeaking?: boolean;
   onInterrupt: () => void;

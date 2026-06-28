@@ -217,6 +217,7 @@ export function App() {
       pendingApproval={agent.pendingApproval}
       preferredInputDeviceId={voicePrefs?.voiceInputDeviceId || undefined}
       preferredCameraDeviceId={voicePrefs?.voiceCameraDeviceId || undefined}
+      interruptBySpeaking={!!voicePrefs?.voiceInterruptBySpeaking}
       pushToTalkKey={voicePrefs?.voicePushToTalkKey ?? 'Alt+Space'}
       inputDeviceId={voicePrefs?.voiceInputDeviceId ?? ''}
       toggleCrew={crewWindow.toggle}

@@ -5,6 +5,7 @@ import { useVoiceSettings } from '../../hooks/useVoiceSettings.js';
 import { dispatchAppCommand } from '../../lib/appCommands.js';
 import { dictationLanguageOptions, optionLabel } from '../../lib/voice/voiceSettingsView.js';
 import { OfflineVoiceModelsCard } from './OfflineVoiceModelsCard.js';
+import { SettingsSwitch } from './ModelList.js';
 import { settingsInputClass } from './ProviderSettings.js';
 import { ShortcutField } from './ShortcutField.js';
 import { ChoiceCards, HelpNote, SettingsCard, SettingsPageHeader, SettingsRow, SettingsSaveBar } from './SettingsCard.js';
@@ -42,7 +43,7 @@ export function VoiceSettings({ snapshot, disabled, onSaved, onDirty }: VoiceSet
           </li>
           <li className="flex gap-2">
             <Phone className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-lighter" />
-            <span><strong className="text-white">Voice call</strong>: click the phone button to have a spoken conversation. FlexCrew listens, answers out loud and can still do tasks, asking you first before anything risky.</span>
+            <span><strong className="text-white">Voice call</strong>: click the phone button to have a spoken conversation. FlexCrew listens, answers out loud and can still do tasks, asking you first before anything risky. Press Interrupt to cut in while it’s talking.</span>
           </li>
           <li className="flex gap-2">
             <Zap className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-lighter" />
@@ -163,6 +164,17 @@ export function VoiceSettings({ snapshot, disabled, onSaved, onDirty }: VoiceSet
               </HelpNote>
             )}
           </div>
+          <SettingsRow
+            label="Interrupt by talking"
+            description="Off (recommended on speakers): the mic pauses while FlexCrew talks, so it can’t hear itself. Press Interrupt or Space to cut in. On: just start talking to cut in. Works best with headphones. Live voice calls always let you interrupt by talking."
+          >
+            <SettingsSwitch
+              checked={!!vm.draft.voiceInterruptBySpeaking}
+              disabled={locked}
+              label="Interrupt by talking"
+              onChange={(checked) => vm.update('voiceInterruptBySpeaking', checked)}
+            />
+          </SettingsRow>
           <SettingsRow
             label="Show your camera or screen"
             description="During a call you can share your camera or screen so FlexCrew can see what you see. Nothing is shared until you click the camera or screen button in a call."

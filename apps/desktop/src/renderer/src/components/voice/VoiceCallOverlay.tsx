@@ -2,6 +2,7 @@ import { useState } from 'react';
 import {
   Captions,
   ChevronDown,
+  Hand,
   MessageSquareText,
   Mic,
   MicOff,
@@ -110,6 +111,8 @@ export function VoiceCallOverlay({
           cameraEnabled={media.cameraEnabled}
           screenShareEnabled={media.screenShareEnabled}
           onToggleMute={call.toggleMute}
+          canInterrupt={call.canInterrupt}
+          onInterrupt={call.interruptSpeech}
           onToggleCamera={() => void media.toggleCamera()}
           onToggleScreen={() => void media.openScreenPicker()}
           onExpand={() => call.setMinimized(false)}
@@ -347,6 +350,19 @@ export function VoiceCallOverlay({
                 micMuted={call.micMuted}
                 userSpeaking={call.userSpeaking}
               />
+
+              {call.canInterrupt && (
+                <button
+                  type="button"
+                  onClick={call.interruptSpeech}
+                  title="Stop FlexCrew and talk (Space)"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/[0.08] px-4 py-1.5 text-xs font-medium text-white hover:bg-white/[0.15] cursor-pointer transition"
+                >
+                  <Hand className="h-3.5 w-3.5" />
+                  Interrupt
+                  <kbd className="rounded border border-white/15 px-1 font-sans text-[10px] text-subtle">Space</kbd>
+                </button>
+              )}
 
               {call.userSpeaking && call.resolution?.engine === 'cascade' && (
                 <button

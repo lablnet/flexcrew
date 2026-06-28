@@ -50,6 +50,8 @@ export interface CallEngine {
   setMuted: (muted: boolean) => void;
   /** Send buffered speech immediately instead of waiting for end-of-speech (Cascade only). */
   flushSpeechNow?: () => void;
+  /** Stop FlexCrew mid-reply and start listening right away (Cascade only; live engines interrupt by voice). */
+  interrupt?: () => void;
   dispose: () => void;
 }
 

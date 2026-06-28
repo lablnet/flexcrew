@@ -34,6 +34,11 @@ export interface UseVoiceCallOptions {
   pendingApproval: PendingApproval | null;
   preferredInputDeviceId?: string;
   preferredCameraDeviceId?: string;
+  /**
+   * Voice setting: let the user cut in on a chat-model (Cascade) reply by talking. Off by default,
+   * so the mic pauses while FlexCrew speaks (it can't hear itself on speakers) and Interrupt cuts in.
+   */
+  interruptBySpeaking?: boolean;
   onInterrupt: () => void;
   onOpenSettings: () => void;
 }
@@ -212,6 +217,7 @@ export function useVoiceCall(options: UseVoiceCallOptions) {
           api: window.agentApi,
           media: mediaProbe,
           sessionName: () => latest.current.sessionName,
+          interruptBySpeaking: () => latest.current.interruptBySpeaking ?? false,
         });
         engineRef.current = engine;
         dispatch({ type: 'START', statusText: connectingStatus(res) });
@@ -270,6 +276,12 @@ export function useVoiceCall(options: UseVoiceCallOptions) {
   /** Send buffered Cascade speech for transcription right now. */
   const flushSpeechNow = useCallback(() => engineRef.current?.flushSpeechNow?.(), []);
 
+  /** Stop FlexCrew mid-reply (Interrupt button / Space) and listen right away. */
+  const interruptSpeech = useCallback(() => engineRef.current?.interrupt?.(), []);
+  // Live engines interrupt by voice natively; only Cascade needs the button, while it's answering.
+  const canInterrupt =
+    open && resolution?.engine === 'cascade' && (callState.phase === 'speaking' || callState.phase === 'thinking');
+
   const setCaptionsEnabled = useCallback((enabled: boolean) => callCaptionsEnabled.set(enabled), []);
   const dismissNotice = useCallback(() => setNotice(null), []);
   const openVoiceSettings = useCallback(() => latest.current.onOpenSettings(), []);
@@ -306,6 +318,7 @@ export function useVoiceCall(options: UseVoiceCallOptions) {
     isPickerOpen: () => mediaRef.current.pickerOpen,
     onMinimize: () => setMinimized(true),
     onToggleMute: toggleMute,
+    onInterrupt: canInterrupt ? interruptSpeech : undefined,
   });
 
   useCallPresenceSync({
@@ -369,6 +382,8 @@ export function useVoiceCall(options: UseVoiceCallOptions) {
     endCall,
     toggleMute,
     flushSpeechNow,
+    canInterrupt,
+    interruptSpeech,
     sendTextDuringCall,
     snapAndAsk,
     openVoiceSettings,

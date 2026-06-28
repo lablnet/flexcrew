@@ -14,11 +14,13 @@ const agentWith = (messages: AgentMessages) =>
 describe('messagesFromAgent: editing support', () => {
   it('exposes the id of each user message so it can be edited, but not assistant messages', () => {
     const shown = messagesFromAgent(agentWith([human('h1', 'hi'), ai('a1', 'hello')]), '/tmp');
+    expect(shown[0]?.id).toBe('h1');
     expect(shown.map(m => [m.role, m.sourceId])).toEqual([['user', 'h1'], ['assistant', undefined]]);
   });
 
   it('does not offer editing for slash commands or messages without an id', () => {
     const shown = messagesFromAgent(agentWith([human('h1', '/compact'), new HumanMessage({ content: 'no id' })]), '/tmp');
+    expect(shown[0]?.id).toBe('h1');
     expect(shown.map(m => m.sourceId)).toEqual([undefined, undefined]);
   });
 

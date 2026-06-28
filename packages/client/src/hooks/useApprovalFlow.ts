@@ -51,7 +51,9 @@ export function useApprovalFlow(
     else if (actionLabel === 'path_move') actionLabel = 'Move File/Folder';
     else if (actionLabel === 'shell') actionLabel = 'Shell Command';
 
-    appendHistory(`◆ ${actionLabel} ${statusText}\n  [dim]${pendingApproval.details}[/dim]\n`);
+    const details = pendingApproval.details;
+    const summary = details.length > 400 ? details.slice(0, 400) + '…' : details;
+    appendHistory(`◆ ${actionLabel} ${statusText}\n  [dim]${summary}[/dim]\n`);
 
     pendingApproval.resolve([approved, approved ? 'approved by user' : 'denied by user', autoApprove]);
     setPendingApproval(null);

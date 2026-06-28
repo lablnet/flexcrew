@@ -49,11 +49,11 @@ export function ChatView({
   onSend,
 }: ChatViewProps) {
   const showEmpty = messages.length === 0 && !processing && !streamText;
-  const scroll = useStickToBottom([messages, streamText, processing]);
+  const scroll = useStickToBottom([messages, streamText, processing], processing ? messages.findLast((message) => message.role === 'user')?.id : undefined);
 
   return (
     <div className="relative flex min-h-0 flex-1 flex-col">
-      <div ref={scroll.ref} onScroll={scroll.onScroll} className="flex min-h-0 flex-1 flex-col overflow-y-auto bg-background text-white">
+      <div ref={scroll.ref} onScroll={scroll.onScroll} className="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto bg-background text-white">
         {showEmpty ? (
           <ChatEmptyState activeTab={activeTab} error={error} />
         ) : (

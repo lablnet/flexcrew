@@ -313,7 +313,7 @@ export class Workspace {
     }
   }
 
-  writeFile(filePath: string, content: string, createDirs: boolean = true): string {
+  writeFile(filePath: string, content: string, createDirs: boolean = true, includeDiff = true): string {
     const fullPath = this.resolve(filePath);
     if (this.isIgnored(fullPath)) {
       return `[ERROR] Refusing to write to ignored path: ${filePath}`;
@@ -322,7 +322,7 @@ export class Workspace {
     const rel = path.relative(this.root, fullPath).replace(/\\/g, '/');
     let original = '';
     const exists = fs.existsSync(fullPath);
-    if (exists) {
+    if (exists && includeDiff) {
       try {
         original = fs.readFileSync(fullPath, { encoding: 'utf-8' });
       } catch (e) {
@@ -336,6 +336,7 @@ export class Workspace {
       }
       fs.writeFileSync(fullPath, content, { encoding: 'utf-8' });
 
+      if (!includeDiff) return `[OK] Wrote ${rel} (${content.length} chars)`;
       let diff = unifiedDiff(original, content, exists ? `a/${rel}` : '/dev/null', `b/${rel}`, 3);
       const diffLines = diff.split('\n');
       if (diffLines.length > 40) {

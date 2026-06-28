@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type DependencyList } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState, type DependencyList } from 'react';
 
 const THRESHOLD_PX = 80;
 
@@ -6,13 +6,11 @@ const THRESHOLD_PX = 80;
  * Keeps a scroll container pinned to the bottom while content grows, unless the user has scrolled up.
  * Exposes whether to show a "jump to latest" control and a function to jump.
  */
-export function useStickToBottom(deps: DependencyList) {
+export function useStickToBottom(deps: DependencyList, latestSentId?: string) {
   const ref = useRef<HTMLDivElement>(null);
   const stuck = useRef(true);
+  const lastSentId = useRef(latestSentId);
   const [showJump, setShowJump] = useState(false);
-
-  const behavior = (): ScrollBehavior =>
-    window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
 
   const onScroll = useCallback(() => {
     const el = ref.current;
@@ -22,19 +20,29 @@ export function useStickToBottom(deps: DependencyList) {
     setShowJump(!nearBottom);
   }, []);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = ref.current;
-    if (el && stuck.current) el.scrollTo({ top: el.scrollHeight, behavior: behavior() });
-    else if (el) setShowJump(el.scrollHeight - el.scrollTop - el.clientHeight >= THRESHOLD_PX);
+    const newSend = latestSentId !== undefined && lastSentId.current !== latestSentId;
+    lastSentId.current = latestSentId;
+    if (!el) return;
+    if (newSend || stuck.current) {
+      // Streaming updates must reach the bottom before scroll events measure it again.
+      stuck.current = true;
+      el.scrollTo({ top: el.scrollHeight, behavior: 'instant' });
+      setShowJump(false);
+    } else {
+      setShowJump(el.scrollHeight - el.scrollTop - el.clientHeight >= THRESHOLD_PX);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, deps);
+  }, [...deps, latestSentId]);
 
   const jumpToBottom = useCallback(() => {
     const el = ref.current;
     if (!el) return;
     stuck.current = true;
     setShowJump(false);
-    el.scrollTo({ top: el.scrollHeight, behavior: behavior() });
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollTo({ top: el.scrollHeight, behavior: reducedMotion ? 'auto' : 'smooth' });
   }, []);
 
   return { ref, onScroll, showJump, jumpToBottom };

@@ -167,8 +167,9 @@ export function messagesFromAgent(agent: AgentInstance, sessionRoot: string, bra
     if (type === 'human') {
       const attachments = (m as { additional_kwargs?: { attachments?: MessageAttachment[] } })
         .additional_kwargs?.attachments;
+      const fallbackId = `hist-${index++}`;
       out.push({
-        id: `hist-${index++}`,
+        id: m.id ?? fallbackId,
         role: 'user',
         content: String(m.content).trim(),
         kind: 'text',

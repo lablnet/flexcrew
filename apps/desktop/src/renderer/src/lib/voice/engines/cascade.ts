@@ -237,6 +237,10 @@ export class CascadeEngine implements CallEngine {
     }
   }
 
+  hasActiveReply(): boolean {
+    return !this.disposed && this.replyActive;
+  }
+
   /** Interrupt button: stop the reply and listen right away (no echo tail to wait out). */
   interrupt(): void {
     if (this.disposed) return;

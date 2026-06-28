@@ -52,6 +52,11 @@ export interface CallEngine {
   flushSpeechNow?: () => void;
   /** Stop FlexCrew mid-reply and start listening right away (Cascade only; live engines interrupt by voice). */
   interrupt?: () => void;
+  /**
+   * True while an agent turn this call started is still running (the chat is still being written).
+   * Hanging up then stops that turn like the chat's Stop button, which keeps the partial reply.
+   */
+  hasActiveReply?: () => boolean;
   dispose: () => void;
 }
 

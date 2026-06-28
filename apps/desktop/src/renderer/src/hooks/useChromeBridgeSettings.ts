@@ -23,7 +23,6 @@ interface Options {
 export function useChromeBridgeSettings({ setSnapshot, feedback }: Options) {
   const { runAction, reportError, setNotice } = feedback;
   const [bridgeStatus, setBridgeStatus] = useGuardedState<ChromeBridgeStatus | null>(null);
-  const [extensionIdInput, setExtensionIdInput] = useState('');
   const [confirmingUninstall, setConfirmingUninstall] = useState(false);
 
   const reloadStatus = useCallback(async () => {
@@ -50,7 +49,7 @@ export function useChromeBridgeSettings({ setSnapshot, feedback }: Options) {
   const installNativeHost = useCallback(
     () =>
       runAction('install-host', async () => {
-        const { result, status } = await window.agentApi.installChromeNativeHost(extensionIdInput);
+        const { result, status } = await window.agentApi.installChromeNativeHost();
         setBridgeStatus(status);
         setNotice(
           result.installed.length > 0
@@ -58,7 +57,7 @@ export function useChromeBridgeSettings({ setSnapshot, feedback }: Options) {
             : 'Native Host manifest created.'
         );
       }),
-    [extensionIdInput, runAction, setBridgeStatus, setNotice]
+    [runAction, setBridgeStatus, setNotice]
   );
 
   const requestUninstall = useCallback(() => setConfirmingUninstall(true), []);
@@ -91,8 +90,6 @@ export function useChromeBridgeSettings({ setSnapshot, feedback }: Options) {
 
   return {
     bridgeStatus,
-    extensionIdInput,
-    setExtensionIdInput,
     reloadStatus,
     setBackendMode,
     installNativeHost,

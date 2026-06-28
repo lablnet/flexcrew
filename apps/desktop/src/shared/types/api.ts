@@ -469,7 +469,7 @@ export interface AgentApi {
     import('@flexcrew/core/types/browserProfiles.js').ChromeBridgeTab[]
   >;
   selectChromeBridgeTab: (tabId: number) => Promise<unknown>;
-  installChromeNativeHost: (extensionId: string) => Promise<{
+  installChromeNativeHost: () => Promise<{
     result: import('@flexcrew/core/types/browserProfiles.js').ChromeNativeHostInstallResult;
     status: import('@flexcrew/core/types/browserProfiles.js').ChromeBridgeStatus;
   }>;

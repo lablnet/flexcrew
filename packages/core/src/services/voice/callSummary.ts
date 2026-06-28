@@ -162,3 +162,8 @@ export function formatCallSummaryMessage(summary: string, options: CallSummaryMe
   const heading = duration ? `${CALL_SUMMARY_HEADING} · ${duration}` : CALL_SUMMARY_HEADING;
   return `${heading}\n\n${body}`;
 }
+
+/** Outcome of "add a call summary when you hang up"; never an error, since the call has already ended. */
+export type CallSummaryResult =
+  | { added: true }
+  | { added: false; reason: 'disabled' | 'too-short' | 'session-changed' | 'empty' | 'failed'; error?: string };

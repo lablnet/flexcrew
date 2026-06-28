@@ -87,7 +87,7 @@ Output goes to `native/voice-stt/bin/<platform>/` (gitignored). In development t
   ```bash
   ONNXRUNTIME_NODE_INSTALL_CUDA=skip pnpm install
   ```
-- **Tests.** `pnpm --filter @flexcrew/desktop test` runs the voice, Crew and attachment suites under Node (`node --import tsx --test`). Core voice rules are covered by `pnpm --filter @flexcrew/core exec vitest run tests/unit/services/voice.test.ts`.
+- **Tests.** `pnpm --filter @flexcrew/desktop test` runs the voice, Crew and attachment suites under Node (`node --import tsx --test`). Core voice rules are covered by `pnpm --filter @flexcrew/core exec vitest run tests/unit/services/voice.test.ts tests/unit/services/voiceServer.test.ts`. The host-side services (speech-to-text, text-to-speech, live voice, offline models, call summary) live in `packages/core/src/services/voice/server/` and get settings and the offline worker through ports; the desktop app wires them in `apps/desktop/src/main/voice/voiceHost.ts`.
 - **Packaging.** `onnxruntime-node` and `sharp` are loaded at runtime and unpacked from the asar archive. Verify a packaged build (`electron-builder`) before a release.
 
 ---

@@ -3,8 +3,12 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { clampCrewPosition, defaultCrewPosition, snapCrewToEdges } from '../src/main/crews/crewBounds.js';
 import { isAllowedDisplayCaptureOrigin } from '../src/main/voice/displayCapturePolicy.js';
-import { configureLocalSpeechPaths, getLocalSttStatus } from '../src/main/voice/localSttService.js';
-import { decodeWavToMono16k, encodeFloat32ToWav } from '../src/main/voice/wavCodec.js';
+import {
+  configureLocalSpeechPaths,
+  decodeWavToMono16k,
+  encodeFloat32ToWav,
+  getLocalSttStatus,
+} from '@flexcrew/core/services/voice/server/index.js';
 import { AdaptiveVad } from '../src/renderer/src/lib/voice/vadDetector.js';
 import {
   base64ToFloat32Pcm,

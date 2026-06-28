@@ -10,17 +10,11 @@ import {
   macSayWordsPerMinute,
   resolveTtsBackend,
   type ResolvedTtsBackend,
-} from '@flexcrew/core/services/voice/index.js';
-import type { ProviderId } from '@flexcrew/core/services/settings/types.js';
-import { desktopSettings } from '../settings/settingsService.js';
-import { voiceOnnxManager } from './voiceOnnxManager.js';
+} from '../index.js';
+import type { ProviderId } from '../../settings/types.js';
 import { execFileAsync } from './execFileAsync.js';
-import {
-  backendNotConfiguredMessage,
-  fetchWithModelFallback,
-  getConfiguredProviders,
-  openAiCompatibleCredentials,
-} from './voiceProviders.js';
+import type { VoiceServiceDeps, VoiceSettingsPort } from './ports.js';
+import { backendNotConfiguredMessage, fetchWithModelFallback, openAiCompatibleCredentials } from './providerHttp.js';
 
 export const MAX_TTS_TEXT_CHARS = 2400;
 const TTS_TIMEOUT_MS = 25_000;
@@ -45,12 +39,13 @@ export interface SynthesizeSpeechResult {
 }
 
 async function synthesizeWithOpenAICompatible(
+  settings: VoiceSettingsPort,
   provider: 'openai' | 'compatible',
   text: string,
   voice: string,
   rate: number
 ): Promise<Buffer | null> {
-  const { baseURL, apiKey } = openAiCompatibleCredentials(provider);
+  const { baseURL, apiKey } = openAiCompatibleCredentials(settings, provider);
   if (!apiKey) return null;
 
   const models =
@@ -148,6 +143,7 @@ function describeTtsPreference(preference: string): string {
  * Gracefully degrades to macOS native `say` WAV or `'system'` (renderer Web SpeechSynthesis) so Claude & Ollama work seamlessly offline.
  */
 export async function synthesizeSpeech(
+  { settings, offline }: VoiceServiceDeps,
   request: SynthesizeSpeechRequest
 ): Promise<SynthesizeSpeechResult> {
   const text = (request.text ?? '').trim().slice(0, MAX_TTS_TEXT_CHARS);
@@ -155,14 +151,13 @@ export async function synthesizeSpeech(
     return { backend: 'system', text: '' };
   }
 
-  const prefs = desktopSettings.snapshot().preferences;
-  const activeProvider: ProviderId =
-    request.activeProvider ?? desktopSettings.snapshot().defaultProvider ?? 'openai';
+  const prefs = settings.preferences();
+  const activeProvider: ProviderId = request.activeProvider ?? settings.defaultProvider() ?? 'openai';
   const rate = clampSpeechRate(request.rate ?? prefs.voiceSpeechRate);
-  const localTtsAvailable = voiceOnnxManager.isKokoroInstalled();
+  const localTtsAvailable = offline?.isKokoroInstalled() ?? false;
   const backend = resolveTtsBackend({
     activeProvider,
-    configuredProviders: getConfiguredProviders(),
+    configuredProviders: settings.configuredProviders(),
     preference: prefs.voiceTtsBackend,
     localTtsAvailable,
   });
@@ -171,9 +166,9 @@ export async function synthesizeSpeech(
     throw new Error(backendNotConfiguredMessage('speech', describeTtsPreference(prefs.voiceTtsBackend)));
   }
 
-  if (backend === 'local' && localTtsAvailable) {
+  if (backend === 'local' && offline && localTtsAvailable) {
     try {
-      const synth = await voiceOnnxManager.synthesize(text, request.voice || prefs.voicePreset, rate);
+      const synth = await offline.synthesize(text, request.voice || prefs.voicePreset, rate);
       if (synth.audioBase64) {
         return {
           backend: 'local',
@@ -189,6 +184,7 @@ export async function synthesizeSpeech(
 
   if (backend === 'openai' || backend === 'compatible') {
     const audio = await synthesizeWithOpenAICompatible(
+      settings,
       backend,
       text,
       request.voice || prefs.voicePreset || 'alloy',

@@ -17,15 +17,18 @@ import {
   requestMediaPermission,
   selectPendingScreenSource,
 } from '../voice/voicePermissions.js';
-import { transcribeAudio } from '../voice/sttService.js';
-import { getLocalSttStatus, getLocalTtsStatus } from '../voice/localSttService.js';
+import {
+  GeminiLiveBridge,
+  createCallSummaryService,
+  createOpenAIRealtimeSession,
+  getLocalSttStatus,
+  getLocalTtsStatus,
+  synthesizeSpeech,
+  transcribeAudio,
+} from '@flexcrew/core/services/voice/server/index.js';
 import { voiceOnnxManager } from '../voice/voiceOnnxManager.js';
-import { synthesizeSpeech } from '../voice/ttsService.js';
-import { createOpenAIRealtimeSession } from '../voice/openaiRealtimeBridge.js';
-import { GeminiLiveBridge } from '../voice/geminiLiveBridge.js';
 import { recordVoiceTranscript, runVoiceAgentTask } from '../voice/voiceToolBridge.js';
-import { createCallSummaryService } from '../voice/callSummaryService.js';
-import { getConfiguredProviders, voiceContext } from '../voice/voiceProviders.js';
+import { desktopVoiceDeps, desktopVoiceSettings, getConfiguredProviders, voiceContext } from '../voice/voiceHost.js';
 import { voicePresenceBus } from '../voice/presenceBus.js';
 import { crewWindowManager } from '../crews/crewWindow.js';
 import { AVATAR_PICKER_EXTENSIONS, importCustomAvatar } from '../crews/crewAvatar.js';
@@ -65,7 +68,7 @@ function bridgeFor(sender: WebContents): GeminiLiveBridge {
   if (existing) return existing;
   const bridge = new GeminiLiveBridge((event) => {
     if (!sender.isDestroyed()) sender.send('voice:gemini-live-event', event);
-  });
+  }, desktopVoiceSettings);
   geminiBridges.set(sender.id, bridge);
   const release = () => {
     bridge.stop();
@@ -185,17 +188,17 @@ export function registerVoiceAndCrewHandlers(handle: HandleFn): void {
 
   // ---- Dictation STT & Cascade TTS ----
   handle('voice:transcribe', (_e, request: unknown) =>
-    transcribeAudio({ ...parseTranscribeInput(request), activeProvider: activeProvider() })
+    transcribeAudio(desktopVoiceDeps, { ...parseTranscribeInput(request), activeProvider: activeProvider() })
   );
 
   handle('voice:synthesize', (_e, request: unknown) =>
-    synthesizeSpeech({ ...parseSynthesizeInput(request), activeProvider: activeProvider() })
+    synthesizeSpeech(desktopVoiceDeps, { ...parseSynthesizeInput(request), activeProvider: activeProvider() })
   );
 
   // ---- OpenAI Realtime WebRTC ephemeral token ----
   handle('voice:openai-realtime-session', (_e, rawOptions: unknown) => {
     const options = parseRealtimeStartOptions(rawOptions);
-    return createOpenAIRealtimeSession({ ...options, ...voiceContext() });
+    return createOpenAIRealtimeSession(desktopVoiceSettings, { ...options, ...voiceContext() });
   });
 
   // ---- Google Gemini Live main-process WebSocket bridge (one per requesting renderer) ----

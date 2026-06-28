@@ -1,5 +1,5 @@
 /**
- * Pure RIFF/WAVE PCM encoder & decoder shared by the Electron ONNX voice worker
+ * Pure RIFF/WAVE PCM encoder & decoder used by the offline ONNX voice worker
  * (Whisper 16kHz Float32 input and Kokoro 24kHz WAV output).
  */
 

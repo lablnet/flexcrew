@@ -5,7 +5,8 @@ import {
   mapVoicePresetToKokoro,
   type OfflineVoiceModelId,
 } from '@flexcrew/core/services/voice/offlineModels.js';
-import { decodeWavToMono16k, encodeFloat32ToWav } from './wavCodec.js';
+// Imported by file, not the server barrel, so the worker bundle stays limited to the codec.
+import { decodeWavToMono16k, encodeFloat32ToWav } from '@flexcrew/core/services/voice/server/wavCodec.js';
 import { VOICE_MODELS_DIR_ENV } from './voiceWorkerEnv.js';
 
 /*

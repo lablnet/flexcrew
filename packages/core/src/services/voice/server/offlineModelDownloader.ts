@@ -8,7 +8,7 @@ import {
   verifyOfflineModelFile,
   type OfflineModelFile,
   type OfflineVoiceModelSpec,
-} from '@flexcrew/core/services/voice/offlineModels.js';
+} from '../offlineModels.js';
 
 /**
  * Host-side downloader for pinned offline voice models.

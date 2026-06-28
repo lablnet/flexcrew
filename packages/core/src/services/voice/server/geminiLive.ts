@@ -1,10 +1,10 @@
 import {
   DEFAULT_GEMINI_LIVE_MODEL,
   buildVoiceSystemPrompt,
-} from '@flexcrew/core/services/voice/index.js';
-import type { AgentMode } from '@flexcrew/core/types/agent.js';
-import { desktopSettings } from '../settings/settingsService.js';
-import { geminiRunTaskDeclaration } from './voiceToolSchema.js';
+} from '../index.js';
+import type { AgentMode } from '../../../types/agent.js';
+import type { VoiceSettingsPort } from './ports.js';
+import { geminiRunTaskDeclaration } from './runTaskTool.js';
 
 export type GeminiLiveEvent =
   | { type: 'ready' }
@@ -39,7 +39,7 @@ const decoder = new TextDecoder();
 
 /**
  * Host-owned WebSocket bridge to Google's Gemini Live API (`BidiGenerateContent`).
- * Keeps the Gemini API key strictly inside Electron main and streams 16kHz PCM in / 24kHz PCM out.
+ * Keeps the Gemini API key strictly on the host (Electron main, or a server) and streams 16kHz PCM in / 24kHz PCM out.
  *
  * Events from a socket that is no longer current (after stop/restart) are ignored, frames are
  * decoded synchronously so audio chunks keep their order, and `start()` calls are serialized.
@@ -48,12 +48,14 @@ export class GeminiLiveBridge {
   private socket: WebSocket | null = null;
   private setupComplete = false;
   private readonly emit: (event: GeminiLiveEvent) => void;
+  private readonly settings: VoiceSettingsPort;
   private startChain: Promise<unknown> = Promise.resolve();
   /** Rejects the start that is still connecting, so `stop()` never leaves the chain waiting. */
   private abortPendingStart: ((reason: Error) => void) | null = null;
 
-  constructor(emit: (event: GeminiLiveEvent) => void) {
+  constructor(emit: (event: GeminiLiveEvent) => void, settings: VoiceSettingsPort) {
     this.emit = emit;
+    this.settings = settings;
   }
 
   get active(): boolean {
@@ -70,13 +72,13 @@ export class GeminiLiveBridge {
   private async startNow(options: GeminiLiveStartOptions): Promise<{ model: string; voice: string }> {
     this.stop();
 
-    const creds = desktopSettings.resolve('google');
+    const creds = this.settings.credentials('google');
     if (!creds.apiKey) {
       throw new Error('Configure a Google Gemini API key in Settings before starting Gemini Live.');
     }
 
     const model = (options.model?.trim() || DEFAULT_GEMINI_LIVE_MODEL).replace(/^models\//, '');
-    const voice = pickGeminiVoice(options.voice || desktopSettings.store.read().preferences.voicePreset);
+    const voice = pickGeminiVoice(options.voice || this.settings.preferences().voicePreset);
     const wsUrl =
       `wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key=${encodeURIComponent(creds.apiKey)}`;
 

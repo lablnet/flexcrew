@@ -21,9 +21,7 @@ export interface VoiceCallSummaryInput {
 }
 
 /** Outcome of a call summary; `added: false` covers skipped (setting off, too short, chat changed) and failed. */
-export type VoiceCallSummaryResult =
-  | { added: true }
-  | { added: false; reason: 'disabled' | 'too-short' | 'session-changed' | 'empty' | 'failed'; error?: string };
+export type VoiceCallSummaryResult = import('@flexcrew/core/services/voice/callSummary.js').CallSummaryResult;
 
 export interface AgentApi {
   getVmStatus(): Promise<DesktopAgentState['vmStatus']>;

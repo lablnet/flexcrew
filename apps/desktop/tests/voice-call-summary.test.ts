@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { ExternalTurn, ExternalTurnResult } from '@flexcrew/core/agent/lifecycle/externalTurns.js';
 import { parseCallSummaryInput } from '../src/main/ipc/voiceSchemas.js';
-import { createCallSummaryService, type CallSummaryDeps } from '../src/main/voice/callSummaryService.js';
+import { createCallSummaryService, type CallSummaryDeps } from '@flexcrew/core/services/voice/server/index.js';
 
 const words = (n: number) => Array.from({ length: n }, (_, i) => `w${i}`).join(' ');
 const realCall = [

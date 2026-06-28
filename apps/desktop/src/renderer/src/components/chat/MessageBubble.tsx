@@ -140,6 +140,7 @@ export function MessageBubble({ message, streaming, compact = false, onRetry }: 
             align={isUser ? 'right' : 'left'}
             onEdit={isUser && controls.canEdit ? controls.startEdit : undefined}
             onRetry={onRetry}
+            readAloud={message.role === 'assistant'}
           />
         )}
       </div>

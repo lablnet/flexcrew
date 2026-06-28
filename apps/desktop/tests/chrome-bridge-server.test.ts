@@ -10,7 +10,12 @@ import {
 import type { ChromeBridgeTab } from '@flexcrew/core/types/browserProfiles.js';
 import type { BrowserCommand } from '@flexcrew/core/types/datahubBrowser.js';
 import { ChromeBridgeServer } from '../src/main/browser/chromeBridgeServer.js';
-import { normalizeExtensionId, resolveChromeExtensionDir } from '../src/main/browser/chromeNativeHostInstaller.js';
+import {
+  allowedExtensionIds,
+  normalizeExtensionId,
+  resolveChromeExtensionDir,
+} from '../src/main/browser/chromeNativeHostInstaller.js';
+import { CHROME_BRIDGE_EXTENSION_ID } from '@flexcrew/core/types/browserProfiles.js';
 
 function createDuplexPair(): [Duplex, Duplex] {
   const aToB = new PassThrough();
@@ -92,6 +97,15 @@ describe('ChromeBridgeServer', () => {
     expect(normalizeExtensionId('  ' + 'a'.repeat(32) + '  ')).toBe('a'.repeat(32));
     expect(() => normalizeExtensionId('invalid-id')).toThrow();
     expect(() => normalizeExtensionId('z'.repeat(32))).toThrow();
+  });
+
+  it('always allows the Chrome Web Store ID and adds valid developer IDs', () => {
+    expect(allowedExtensionIds({})).toEqual([CHROME_BRIDGE_EXTENSION_ID]);
+    const dev = 'b'.repeat(32);
+    expect(
+      allowedExtensionIds({ FLEXCREW_CHROME_EXTENSION_IDS: ` ${dev.toUpperCase()} ,,${CHROME_BRIDGE_EXTENSION_ID}` })
+    ).toEqual([CHROME_BRIDGE_EXTENSION_ID, dev]);
+    expect(() => allowedExtensionIds({ FLEXCREW_CHROME_EXTENSION_IDS: 'not-an-id' })).toThrow();
   });
 
   it('rejects wrong auth tokens and executes framed RPC commands for authenticated clients', async () => {

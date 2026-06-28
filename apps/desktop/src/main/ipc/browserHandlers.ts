@@ -215,8 +215,8 @@ export function registerBrowserHandlers(
     return chromeBridgeServer.request('select_tab', { tabId });
   });
 
-  handle('browser:chrome-bridge-install-host', (_event, extensionId: string) => {
-    const result = installChromeNativeHost(String(extensionId ?? ''));
+  handle('browser:chrome-bridge-install-host', () => {
+    const result = installChromeNativeHost();
     return { result, status: chromeBridgeServer.getStatus() };
   });
 

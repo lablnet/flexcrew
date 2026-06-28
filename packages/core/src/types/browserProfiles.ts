@@ -209,11 +209,22 @@ export interface ChromeBridgeStatus {
   lastError?: string;
 }
 
+/**
+ * Chrome Web Store ID of the FlexCrew Browser Bridge extension. A store item keeps
+ * one ID for every user and every update, so the native host is registered for it
+ * without asking the user to copy it from chrome://extensions.
+ */
+export const CHROME_BRIDGE_EXTENSION_ID = 'hjbdconmpggikfplejakokjodfehngkb';
+
+/** Chrome Web Store page of the FlexCrew Browser Bridge extension. */
+export const CHROME_BRIDGE_STORE_URL = `https://chromewebstore.google.com/detail/${CHROME_BRIDGE_EXTENSION_ID}`;
+
 export interface ChromeNativeHostInstallResult {
   installed: string[];
   skipped: string[];
   manifestPaths: string[];
   hostScriptPath: string;
   extensionDir: string;
-  extensionId: string;
+  /** Extension IDs allowed to start the host: the Web Store ID plus any developer IDs. */
+  extensionIds: string[];
 }

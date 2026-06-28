@@ -7,6 +7,7 @@ import { IntegrationSettings } from './IntegrationSettings.js';
 import { PreferenceSettings } from './PreferenceSettings.js';
 import { SkillsSettings } from './SkillsSettings.js';
 import { DesktopControlSettingsPanel } from './DesktopControlSettingsPanel.js';
+import { BrowserSettingsPanel } from './BrowserSettingsPanel.js';
 import { VmSettings } from './VmSettings.js';
 import { AppearanceSettings } from './AppearanceSettings.js';
 import { ChatHistorySettings } from './ChatHistorySettings.js';
@@ -123,6 +124,7 @@ export function SettingsPage({ initialSection, chatHistory, snapshot, error, pro
               : <>
                   <PreferenceSettings key={section} section={section} snapshot={snapshot} disabled={processing} onSaved={onSaved} onDirty={setDirty} />
                   {section === 'desktopControl' && <DesktopControlSettingsPanel />}
+                  {section === 'network' && <BrowserSettingsPanel />}
                 </>)}
           </div>
         </div>

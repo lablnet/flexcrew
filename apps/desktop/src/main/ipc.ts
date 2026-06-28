@@ -13,6 +13,8 @@ import { registerDesktopControlHandlers } from './ipc/desktopControlHandlers.js'
 import { registerVoiceAndCrewHandlers } from './ipc/voiceHandlers.js';
 import { registerCrewApprovalHandlers } from './ipc/crewApprovalHandlers.js';
 import { voicePresenceBus } from './voice/presenceBus.js';
+import { registerBrowserHandlers } from './ipc/browserHandlers.js';
+import type { BrowserWindow } from 'electron';
 import { getDataHubScheduleRunner } from './datahub/scheduleRunner.js';
 import {
   askFinance,
@@ -44,7 +46,7 @@ import {
   restoreDiagramRevision,
 } from './diagramHandlers.js';
 
-export function registerIpcHandlers(): void {
+export function registerIpcHandlers(getPrimaryWindow?: () => BrowserWindow | null): void {
   const handle = (channel: string, handler: (event: IpcMainInvokeEvent, ...args: any[]) => any) => {
     ipcMain.handle(channel, (event, ...args) => {
       assertApplicationSender(event, channel);
@@ -68,6 +70,7 @@ export function registerIpcHandlers(): void {
     shownApproval: () => voicePresenceBus.shownApproval(),
     resolveApproval,
   });
+  registerBrowserHandlers(handle, getPrimaryWindow);
 
   // Finance context actions
   handle('finance:select', (_event, id: string) => selectFinanceWorkspace(id));

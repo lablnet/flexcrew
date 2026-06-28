@@ -34,7 +34,7 @@ export function SkillDiagnosticsPanel({ report, checking, checksDisabled, onRunC
       {report.scripts.map(script => <article key={script.path} className="rounded-xl border border-white/10 p-4">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-2"><h5 className="break-all font-mono text-xs text-white">{script.path}</h5><SkillStatusBadge status={script.status} /></div>
         <ul className="divide-y divide-white/5">{script.checks.map(check => <DiagnosticCheck key={check.id} check={check} />)}</ul>
-        {script.networkApprovalRequired && <p className="mt-3 text-xs text-amber-200">Running this operation requires network approval. Diagnostics use no network.</p>}
+        {script.networkApprovalRequired && <p className="mt-3 text-xs text-amber-300">Running this operation requires network approval. Diagnostics use no network.</p>}
       </article>)}
     </div> : <p className="text-sm text-muted-foreground">No bundled executable scripts. This skill provides instructions for the agent’s permitted tools.</p>}
     <footer className="space-y-3 border-t border-white/10 pt-4">

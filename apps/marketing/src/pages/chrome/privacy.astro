@@ -1,0 +1,219 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+
+/**
+ * Privacy policy for the FlexCrew Browser Bridge Chrome extension (Chrome Web Store
+ * listing). Keep every statement matched to native/chrome-extension/ and the desktop
+ * bridge; update the date whenever the extension's data handling changes.
+ */
+const updated = 'November 20, 2026';
+const sections = [
+  { id: 'summary', title: 'In short' },
+  { id: 'what-it-accesses', title: 'What the extension accesses' },
+  { id: 'how-it-is-used', title: 'How it is used' },
+  { id: 'where-it-goes', title: 'Where it goes' },
+  { id: 'stored', title: 'What is stored, and for how long' },
+  { id: 'not-done', title: 'What we never do' },
+  { id: 'permissions', title: 'Why each permission is needed' },
+  { id: 'your-control', title: 'Your choices and control' },
+  { id: 'limited-use', title: 'Chrome Web Store Limited Use' },
+  { id: 'children', title: 'Children' },
+  { id: 'changes', title: 'Changes to this policy' },
+  { id: 'contact', title: 'Contact' },
+];
+---
+
+<BaseLayout
+  title="FlexCrew Browser Bridge privacy policy"
+  description="How the FlexCrew Browser Bridge Chrome extension handles page content, tabs and browsing data: locally, only for tasks you ask for, never sold or shared."
+  type="article"
+  bodyClass="feature-site"
+>
+  <header class="feature-header">
+    <div class="wrap">
+      <a class="brand" href="/" aria-label="FlexCrew home">
+        <img src="/assets/logo.png" width="36" height="36" alt="" />
+        FlexCrew<span class="brand-dot">.</span>
+      </a>
+      <nav aria-label="Main navigation">
+        <a href="/">Home</a>
+        <a href="/features/">Features</a>
+        <a href="/features/browser/">Browser & Chrome bridge</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="feature-detail-hero wrap">
+      <a class="feature-back" href="/features/browser/">← Agent browser & Chrome bridge</a>
+      <div class="feature-detail-meta">
+        <span class="eyebrow">CHROME EXTENSION</span>
+        <span class="feature-status">Last updated {updated}</span>
+      </div>
+      <h1>Privacy policy<span class="orange">.</span></h1>
+      <p class="feature-detail-headline">FlexCrew Browser Bridge</p>
+      <p class="feature-detail-summary">
+        This policy explains what the FlexCrew Browser Bridge extension for Chrome and other
+        Chromium browsers can access, what it does with that information, and what it never does.
+      </p>
+    </section>
+
+    <div class="feature-reading wrap">
+      <aside class="feature-toc" aria-label="On this page">
+        <strong>ON THIS PAGE</strong>
+        {sections.map((section) => <a href={`#${section.id}`}>{section.title}</a>)}
+      </aside>
+
+      <details class="feature-toc-mobile">
+        <summary>On this page <span aria-hidden="true">+</span></summary>
+        <nav aria-label="Policy sections">
+          {sections.map((section) => <a href={`#${section.id}`}>{section.title}</a>)}
+        </nav>
+      </details>
+
+      <article class="feature-article">
+        <section id="summary" class="feature-copy">
+          <h2>In short</h2>
+          <ul>
+            <li>The extension lets the FlexCrew desktop app's AI agent do web tasks you ask for, inside a dedicated "FlexCrew" tab group in your browser.</li>
+            <li>It talks only to the FlexCrew app on your own computer. The extension has no server of its own and sends nothing to FlexCrew or anyone else.</li>
+            <li>It reads page content only from tabs in the FlexCrew group, and only while the agent is working on a task.</li>
+            <li>It does not collect analytics, show ads, sell data, or share it with third parties.</li>
+          </ul>
+        </section>
+
+        <section id="what-it-accesses" class="feature-copy">
+          <h2>What the extension accesses</h2>
+          <p>Only for tabs in the FlexCrew tab group, and only when the agent is carrying out a task:</p>
+          <ul>
+            <li><strong>Page content:</strong> the visible text of the page, its address and title, and a list of links, buttons and form fields so the agent can choose what to click or fill in.</li>
+            <li><strong>Screenshots</strong> of the agent's tab, when the agent needs to look at the page.</li>
+            <li><strong>Text the agent types</strong> into form fields on your behalf, as part of the task you asked for.</li>
+            <li><strong>Console messages and network requests</strong> of the agent's tab, only when the agent asks for them to debug a page. These include the addresses requested and their status, not request or response bodies.</li>
+          </ul>
+          <p>
+            To manage its tab group, the extension also reads the list of open tabs (their titles and
+            addresses). This list is shown to you in the FlexCrew app's settings; the agent itself is
+            only given the tabs inside the FlexCrew group.
+          </p>
+          <p>
+            The extension does not read your passwords, saved payment details, browsing history,
+            bookmarks or cookies. Because the agent works inside your browser, websites see it as you,
+            signed in with your existing accounts.
+          </p>
+        </section>
+
+        <section id="how-it-is-used" class="feature-copy">
+          <h2>How it is used</h2>
+          <p>
+            Everything the extension accesses is used for a single purpose: carrying out the browser
+            task you asked the FlexCrew agent to do, such as opening a page, reading it, clicking,
+            typing, scrolling, taking a screenshot, or diagnosing a page error. It is not used for
+            advertising, profiling, analytics, credit decisions, or any purpose unrelated to your task.
+          </p>
+        </section>
+
+        <section id="where-it-goes" class="feature-copy">
+          <h2>Where it goes</h2>
+          <p>
+            The extension sends what it reads only to the FlexCrew desktop app on the same computer,
+            through Chrome's built-in native messaging. Chrome will only connect the extension to the
+            FlexCrew helper program registered for this extension, and that helper connects to the
+            FlexCrew app over a private local connection protected by a secret token.
+          </p>
+          <p>
+            Inside FlexCrew, the agent may include page content in requests to the AI model provider
+            you chose in FlexCrew (for example OpenAI, Anthropic or Google), so the model can decide
+            the next step. Those requests are governed by your agreement with that provider. If you use
+            a local model, such as one run with Ollama, the content stays on your computer.
+          </p>
+        </section>
+
+        <section id="stored" class="feature-copy">
+          <h2>What is stored, and for how long</h2>
+          <ul>
+            <li><strong>Session storage</strong> (cleared when the browser closes): which tabs the extension opened for the agent, the ID of the FlexCrew tab group, and the connection status shown in the extension's pop-up. No page content is stored.</li>
+            <li><strong>Console and network logs</strong> are kept in memory only, at most the latest 100 entries per tab, and are discarded when the tab closes or the browser stops the extension.</li>
+          </ul>
+          <p>The extension stores nothing on any server, because it has none.</p>
+        </section>
+
+        <section id="not-done" class="feature-copy">
+          <h2>What we never do</h2>
+          <ul>
+            <li>Sell, rent or trade your data.</li>
+            <li>Share your data with third parties, other than the AI model provider you chose in FlexCrew, as described above.</li>
+            <li>Use your data for advertising, or to build profiles of you.</li>
+            <li>Collect analytics or usage tracking from the extension.</li>
+            <li>Act on, or read, tabs outside the FlexCrew tab group on the agent's behalf.</li>
+          </ul>
+        </section>
+
+        <section id="permissions" class="feature-copy">
+          <h2>Why each permission is needed</h2>
+          <ul>
+            <li><strong>tabs:</strong> open the agent's tabs, move them to a page, take screenshots of them, and close them when the task is finished.</li>
+            <li><strong>tabGroups:</strong> keep the agent's tabs in the labelled FlexCrew group, so it never acts on your other tabs.</li>
+            <li><strong>scripting:</strong> read the page the agent is working on, and click, type and scroll on it.</li>
+            <li><strong>debugger:</strong> read console messages and network requests of the agent's own tab, only when asked, to diagnose page errors. Chrome shows a banner while this is active.</li>
+            <li><strong>nativeMessaging:</strong> connect to the FlexCrew desktop app on your computer.</li>
+            <li><strong>storage:</strong> remember, for the current browser session, which tabs the agent opened and the connection status.</li>
+            <li><strong>activeTab:</strong> take a screenshot of the visible agent tab when the agent looks at a page.</li>
+            <li><strong>Access to http and https sites:</strong> the agent can be asked to work on any site you choose. In FlexCrew you can block sites, or require your approval, under Settings → Browser &amp; network → Site permissions.</li>
+          </ul>
+        </section>
+
+        <section id="your-control" class="feature-copy">
+          <h2>Your choices and control</h2>
+          <ul>
+            <li>Watch every action in the FlexCrew tab group. To stop the agent at any time, press Stop in FlexCrew, or drag a tab out of the FlexCrew group so the agent can no longer use it.</li>
+            <li>Block a website, or require approval for it, in FlexCrew's site permissions.</li>
+            <li>Close the FlexCrew tab group, or switch FlexCrew to its built-in browser, to stop the agent using Chrome.</li>
+            <li>Remove the connection in FlexCrew (Settings → Browser &amp; network → Uninstall), or remove the extension from <code>chrome://extensions</code>.</li>
+          </ul>
+        </section>
+
+        <section id="limited-use" class="feature-copy">
+          <h2>Chrome Web Store Limited Use</h2>
+          <p>
+            The use of information received through this extension adheres to the Chrome Web Store
+            User Data Policy, including the Limited Use requirements. Data is used only to provide the
+            extension's single purpose described above; it is not transferred except as needed for that
+            purpose (to the FlexCrew app on your computer and the model provider you chose), not used
+            for advertising, and not read by humans except with your consent or where required by law.
+          </p>
+        </section>
+
+        <section id="children" class="feature-copy">
+          <h2>Children</h2>
+          <p>The extension is not directed at children under 13, and we do not knowingly collect information from them.</p>
+        </section>
+
+        <section id="changes" class="feature-copy">
+          <h2>Changes to this policy</h2>
+          <p>
+            If the extension starts handling data differently, we will update this page and the date
+            at the top before the change is released.
+          </p>
+        </section>
+
+        <section id="contact" class="feature-copy">
+          <h2>Contact</h2>
+          <p>
+            Questions about this policy or the extension can be raised on the
+            <a href="https://github.com/lablnet/flexcrew/issues" target="_blank" rel="noopener noreferrer">FlexCrew GitHub project</a>.
+          </p>
+        </section>
+      </article>
+    </div>
+  </main>
+
+  <footer class="feature-footer wrap">
+    <a class="brand" href="/">FlexCrew<span class="brand-dot">.</span></a>
+    <p>Your models. Your tools. Your crew.</p>
+    <div>
+      <a href="/features/browser/">Agent browser & Chrome bridge</a>
+      <a href="/features/">All features</a>
+    </div>
+  </footer>
+</BaseLayout>

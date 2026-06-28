@@ -1,244 +1,126 @@
+import type { ReactNode, Ref } from 'react';
+import { Globe } from 'lucide-react';
 import { useDataHubBrowserPanel } from '../../hooks/useDataHubBrowserPanel.js';
+import { useBrowserToolbarExtras } from '../../hooks/useBrowserToolbarExtras.js';
+import { useBrowserChrome } from '../../hooks/useBrowserChrome.js';
+import { useBrowserViewCovered } from '../../hooks/useBrowserViewCover.js';
+import { type DataHubBrowserHandle } from '../../hooks/useDataHubBrowserViewport.js';
+import { ContextMenu } from '../ui/ContextMenu.js';
+import { EmptyState } from '../ui/EmptyState.js';
+import { InlineError } from '../ui/InlineError.js';
 import { DataHubBrowserTabs } from './DataHubBrowserTabs.js';
 import { DataHubTemplateBuilder } from './DataHubTemplateBuilder.js';
-import {
-type DataHubBrowserHandle
-} from '../../hooks/useDataHubBrowserViewport.js';
 import { DataHubRunStatus } from './DataHubRunStatus.js';
 import { DataHubRecordsTable } from './DataHubRecordsTable.js';
-import { type Ref } from 'react';
-import {
-  ArrowLeft,
-  ArrowRight,
-  RotateCw,
-  Pause,
-  Play,
-  X,
-  Square,
-  Circle,
-  Save,
-  Globe,
-  MousePointer2,
-  Monitor,
-  Tablet,
-  Smartphone,
-  ExternalLink,
-  Minimize2,
-} from 'lucide-react';
+import { BrowserToolbar } from './browser/BrowserToolbar.js';
+import { BrowserOmnibox } from './browser/BrowserOmnibox.js';
+import { BrowserAgentBar } from './browser/BrowserAgentBar.js';
+import { BrowserBookmarksBar } from './browser/BrowserBookmarksBar.js';
 
 export type { DataHubBrowserHandle } from '../../hooks/useDataHubBrowserViewport.js';
 
-/** Render the shared browser controls and preview while delegating native geometry synchronization. */
+/**
+ * The agent's browser: tab strip, toolbar with address bar, bookmarks bar, an
+ * infobar saying who controls the page, and the page itself (a native view laid
+ * over the placeholder). Composition only; behaviour lives in the hooks.
+ */
 export function DataHubBrowserPane({
   sessionName,
   onCatalogChange,
   onBrowserFocusChange,
   covered = false,
   browserRef,
+  windowControls,
 }: {
   sessionName: string;
   onCatalogChange: () => void;
   onBrowserFocusChange?: (waiting: boolean) => void;
   covered?: boolean;
   browserRef?: Ref<DataHubBrowserHandle>;
+  /** Buttons for the container (maximize, minimize, close) shown at the end of the tab strip. */
+  windowControls?: ReactNode;
 }) {
+  const viewCovered = useBrowserViewCovered();
   const {
     state, url, setUrl, error, busy, showPreview, setShowPreview, builderOpen, setBuilderOpen,
-    placeholder, prepareRun, perform, control,
-  } = useDataHubBrowserPanel({ sessionName, covered, browserRef, onBrowserFocusChange });
-  const iconButton =
-    'p-1.5 rounded hover:bg-white/10 disabled:opacity-30 text-subtle-muted bg-transparent border-0 cursor-pointer';
+    placeholder, prepareRun, perform, control, tabAction, openTab, setEditingUrl,
+  } = useDataHubBrowserPanel({
+    sessionName,
+    covered,
+    occluded: viewCovered,
+    browserRef,
+    onBrowserFocusChange,
+  });
+  const extras = useBrowserToolbarExtras({
+    sessionName,
+    currentUrl: state?.url ?? '',
+    currentTitle: state?.title ?? '',
+    addressInput: url,
+    profileId: state?.profileId,
+  });
+  const chrome = useBrowserChrome({
+    sessionName, state, busy, builderOpen, extras, control, perform, setUrl, setEditingUrl,
+    setShowPreview, setBuilderOpen, onCatalogChange, openTab,
+  });
 
   return (
     <section
-      className="flex flex-1 min-h-0 flex-col border-t border-white/10"
-      aria-label="DataHub browser"
+      ref={chrome.rootRef}
+      onKeyDown={chrome.onRootKeyDown}
+      className="flex min-h-0 flex-1 flex-col bg-surface-sidebar"
+      aria-label="Browser"
     >
-      <div className="flex items-center gap-1 px-2 py-2 shrink-0">
-        <Globe className="w-3.5 h-3.5 text-indigo-400" />
-        <span className="text-xs font-medium text-white flex-1">Browser</span>
-        {state?.open && (
-          <>
-            {!state.handoff && (
-              <button
-                className={iconButton}
-                title={
-                  state.handoff
-                    ? 'Continue after sign-in'
-                    : state.paused
-                      ? 'Resume agent browser control'
-                      : 'Pause agent browser control'
-                }
-                onClick={() => control(state.paused ? 'resume' : 'pause')}
-              >
-                {state.paused ? (
-                  <>
-                    <Play size={14} />
-                    <span className="ml-1 text-xs">{state.handoff ? 'Continue' : 'Resume'}</span>
-                  </>
-                ) : (
-                  <Pause size={14} />
-                )}
-              </button>
-            )}
-            <button
-              className={iconButton}
-              title={
-                state.recording
-                  ? 'Stop recording interactions'
-                  : 'Record interactions (sensitive fields excluded)'
-              }
-              onClick={() => control(state.recording ? 'stop-recording' : 'record')}
-            >
-              <Circle size={14} className={state.recording ? 'text-red-400 fill-red-400' : ''} />
-            </button>
-            <button
-              className={iconButton}
-              disabled={!state.recordedTemplates.length || busy || !!state.handoff}
-              title="Validate and save recorded flow (requires extraction steps)"
-              onClick={() =>
-                void perform(async () => {
-                  await window.agentApi.saveDataHubRecording(
-                    sessionName,
-                    state.title || 'Recorded browser flow'
-                  );
-                  onCatalogChange();
-                })
-              }
-            >
-              <Save size={14} />
-            </button>
-            <button
-              className={iconButton}
-              title="Build template by selecting elements"
-              disabled={busy || !!state.handoff || state.execution?.status === 'running'}
-              onClick={() => {
-                setShowPreview(false);
-                setBuilderOpen(true);
-              }}
-            >
-              <MousePointer2 size={14} className={builderOpen ? 'text-indigo-300' : ''} />
-            </button>
-            <div className="h-3 w-px bg-white/10 mx-0.5" />
-            <div className="flex items-center gap-0.5 bg-white/[0.04] rounded p-0.5" title="Switch device preview">
-              <button
-                type="button"
-                className={`p-1 rounded border-0 cursor-pointer text-xs ${
-                  (!state.device || state.device === 'desktop') ? 'bg-indigo-500/30 text-indigo-200' : 'text-subtle-muted bg-transparent hover:text-white'
-                }`}
-                title="Desktop viewport (1280×800)"
-                onClick={() => void window.agentApi.dataHubBrowserDevice?.(sessionName, 'desktop')}
-              >
-                <Monitor size={13} />
-              </button>
-              <button
-                type="button"
-                className={`p-1 rounded border-0 cursor-pointer text-xs ${
-                  state.device === 'tablet' ? 'bg-indigo-500/30 text-indigo-200' : 'text-subtle-muted bg-transparent hover:text-white'
-                }`}
-                title="Tablet viewport (768×1024)"
-                onClick={() => void window.agentApi.dataHubBrowserDevice?.(sessionName, 'tablet')}
-              >
-                <Tablet size={13} />
-              </button>
-              <button
-                type="button"
-                className={`p-1 rounded border-0 cursor-pointer text-xs ${
-                  state.device === 'mobile' ? 'bg-indigo-500/30 text-indigo-200' : 'text-subtle-muted bg-transparent hover:text-white'
-                }`}
-                title="Mobile viewport (375×812)"
-                onClick={() => void window.agentApi.dataHubBrowserDevice?.(sessionName, 'mobile')}
-              >
-                <Smartphone size={13} />
-              </button>
-            </div>
-            <button
-              className={iconButton}
-              title={state.poppedOut ? 'Re-dock browser into panel' : 'Pop out browser to separate window'}
-              onClick={() => control(state.poppedOut ? 'dock' : 'popout')}
-            >
-              {state.poppedOut ? <Minimize2 size={13} /> : <ExternalLink size={13} />}
-            </button>
-            <button className={iconButton} title="Close browser" onClick={() => control('close')}>
-              <X size={14} />
-            </button>
-          </>
-        )}
-      </div>
       <DataHubBrowserTabs
         state={state}
         busy={busy}
-        onAction={(input) => {
-          setShowPreview(false);
-          void perform(async () => {
-            await prepareRun();
-            await window.agentApi.dataHubBrowserTab(sessionName, input);
-          });
-        }}
+        windowControls={windowControls}
+        onAction={tabAction}
       />
       <form
-        className="flex items-center gap-1 px-2 pb-2 shrink-0"
-        onSubmit={(e) => {
-          e.preventDefault();
-          setShowPreview(false);
-          void perform(() => window.agentApi.dataHubBrowserOpen(sessionName, url));
+        onSubmit={(event) => {
+          event.preventDefault();
+          chrome.navigate(url);
         }}
       >
-        <button
-          type="button"
-          className={iconButton}
-          disabled={!state?.canGoBack}
-          title="Back"
-          onClick={() => control('back')}
-        >
-          <ArrowLeft size={13} />
-        </button>
-        <button
-          type="button"
-          className={iconButton}
-          disabled={!state?.canGoForward}
-          title="Forward"
-          onClick={() => control('forward')}
-        >
-          <ArrowRight size={13} />
-        </button>
-        <button
-          type="button"
-          className={iconButton}
-          disabled={!state?.open}
-          title={state?.loading ? 'Stop loading' : 'Reload'}
-          onClick={() => control(state?.loading ? 'stop' : 'reload')}
-        >
-          {state?.loading ? <Square size={12} /> : <RotateCw size={13} />}
-        </button>
-        <input
-          aria-label="Browser URL"
-          className="min-w-0 flex-1 rounded border border-white/10 bg-white/5 px-2 py-1.5 text-xs text-white outline-none focus:border-indigo-500"
-          value={url}
-          onChange={(e) => setUrl(e.target.value)}
-          placeholder="https://example.com"
+        <BrowserToolbar
+          compact={chrome.compact}
+          canGoBack={!!state?.canGoBack}
+          canGoForward={!!state?.canGoForward}
+          canReload={!!state?.open}
+          loading={!!state?.loading}
+          onBack={() => control('back')}
+          onForward={() => control('forward')}
+          onReloadOrStop={() => control(state?.loading ? 'stop' : 'reload')}
+          profile={chrome.activeProfile}
+          onOpenProfileMenu={chrome.openProfileMenu}
+          onOpenMenu={chrome.openMenu}
+          menuOpen={!!chrome.menu}
+          omnibox={
+            <BrowserOmnibox
+              inputRef={chrome.omniboxRef}
+              value={url}
+              site={chrome.site}
+              focused={chrome.omniboxFocused}
+              suggestions={extras.suggestions}
+              showSuggestions={chrome.suggestionsVisible}
+              bookmarked={extras.isBookmarked}
+              canBookmark={!!state?.url && !chrome.narrow}
+              listboxId={chrome.listboxId}
+              highlight={chrome.highlight}
+              onChange={chrome.onOmniboxChange}
+              onFocus={chrome.onOmniboxFocus}
+              onBlur={chrome.onOmniboxBlur}
+              onKeyDown={chrome.onOmniboxKeyDown}
+              onPick={chrome.navigate}
+              onToggleBookmark={chrome.toggleBookmark}
+            />
+          }
         />
-        <button
-          className="rounded bg-indigo-500/20 text-indigo-300 border-0 px-2 py-1.5 text-xs cursor-pointer"
-          disabled={busy || !url.trim()}
-        >
-          Go
-        </button>
       </form>
-      {state?.open && (
-        <p className="text-2xs text-subtle-muted m-0 px-3 pb-2 shrink-0">
-          {state.handoff
-            ? 'Waiting for you · Run timeout is paused during sign-in'
-            : state.paused
-              ? state.pauseReason === 'hidden'
-                ? 'Paused while the pane was hidden · Resume to continue'
-                : state.pauseReason === 'interrupted'
-                  ? 'Interrupted · Resume to continue'
-                  : 'Manual control · Resume to let the agent interact'
-              : 'Agent ready · Clicking inside the page pauses automation'}
-          {state.recording ? ' · Recording' : ''}
-        </p>
+      {extras.bookmarksBarOpen && (
+        <BrowserBookmarksBar bookmarks={extras.snapshot?.bookmarks ?? []} onOpen={chrome.navigate} />
       )}
+      {chrome.agentBar && <BrowserAgentBar model={chrome.agentBar} narrow={chrome.narrow} />}
       {builderOpen && (
         <DataHubTemplateBuilder
           key={`${sessionName}:${state?.activeTabId ?? 'default'}`}
@@ -251,34 +133,49 @@ export function DataHubBrowserPane({
       )}
       <DataHubRunStatus state={state} busy={busy} control={control} />
       {(error || state?.error) && (
-        <p
-          role="alert"
-          className="text-xs text-red-300 px-3 pb-2 m-0 max-h-20 overflow-auto shrink-0"
-        >
-          {error || state?.error}
-        </p>
+        <div className="max-h-32 shrink-0 overflow-auto px-3 py-1.5">
+          <InlineError title="Browser error" message={error || state?.error || ''} />
+        </div>
       )}
       {!!state?.preview.length && !state.handoff && !builderOpen && (
         <button
-          className="text-left border-0 bg-indigo-500/10 text-indigo-300 px-3 py-1.5 text-xs cursor-pointer shrink-0"
+          type="button"
+          className="shrink-0 cursor-pointer border-0 bg-indigo-500/10 px-3 py-1.5 text-left text-xs text-indigo-300"
           onClick={() => setShowPreview(!showPreview)}
         >
-          {showPreview
-            ? 'Return to browser'
-            : `Preview extracted rows (${state.preview.length} shown)`}
+          {showPreview ? 'Return to browser' : `Preview extracted rows (${state.preview.length} shown)`}
         </button>
       )}
-      <div ref={placeholder} className="relative flex-1 min-h-0 bg-surface-sidebar">
+      <div ref={placeholder} className="relative min-h-0 flex-1 bg-surface-canvas">
         {showPreview ? (
           <div className="absolute inset-0 overflow-auto p-2">
             <DataHubRecordsTable rows={state?.preview ?? []} compact />
           </div>
         ) : !state?.open ? (
-          <div className="flex h-full items-center justify-center text-center px-5 text-xs text-subtle">
-            Open a URL here or ask the agent to browse. The page stays open between turns.
+          <div className="flex h-full items-center justify-center">
+            <EmptyState
+              icon={Globe}
+              title="Start browsing"
+              hint="Type an address above (⌘L), pick a bookmark, or ask the agent to open a page. Pages stay open between turns."
+            />
           </div>
+        ) : viewCovered && !covered ? (
+          // The page is hidden while a menu or resize drag is over it.
+          <div className="absolute inset-0 bg-surface-canvas" />
         ) : null}
       </div>
+      {chrome.menu && (
+        <ContextMenu x={chrome.menu.x} y={chrome.menu.y} items={chrome.menuItems} onClose={chrome.closeMenu} label="Browser menu" />
+      )}
+      {chrome.profileMenu && (
+        <ContextMenu
+          x={chrome.profileMenu.x}
+          y={chrome.profileMenu.y}
+          items={chrome.profileMenuItems}
+          onClose={chrome.closeProfileMenu}
+          label="Browser profiles"
+        />
+      )}
     </section>
   );
 }

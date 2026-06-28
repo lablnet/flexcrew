@@ -206,6 +206,8 @@ export interface AgentApi {
     name: string,
     bounds: import('@flexcrew/core/types/datahubBrowser.js').BrowserBounds | null
   ) => Promise<import('@flexcrew/core/types/datahubBrowser.js').DataHubBrowserState | null>;
+  /** Hide/show the docked page under an app menu or drag without detaching the chat's browser. */
+  dataHubBrowserOcclude: (name: string, occluded: boolean) => Promise<void>;
   dataHubBrowserState: (
     name: string
   ) => Promise<import('@flexcrew/core/types/datahubBrowser.js').DataHubBrowserState | null>;
@@ -483,6 +485,81 @@ export interface AgentApi {
   setCrewWindowVisible: (visible: boolean) => Promise<{ visible: boolean }>;
   pickCustomCrewAvatar: () => Promise<string | null>;
   onCrewAction: (cb: (data: { action: import('./voice.js').CrewActionType }) => void) => () => void;
+  // Browser Profiles, Data Import, Site Permissions & Chrome Extension Bridge
+  getBrowserSnapshot: (profileId?: string) => Promise<
+    import('@flexcrew/core/types/browserProfiles.js').BrowserStoreSnapshot
+  >;
+  setBrowserBackendMode: (
+    mode: import('@flexcrew/core/types/browserProfiles.js').BrowserBackendMode
+  ) => Promise<import('@flexcrew/core/types/browserProfiles.js').BrowserStoreSnapshot>;
+  setBrowserActiveProfile: (
+    profileId: string,
+    sessionName?: string
+  ) => Promise<import('@flexcrew/core/types/browserProfiles.js').BrowserStoreSnapshot>;
+  createBrowserProfile: (
+    name: string
+  ) => Promise<import('@flexcrew/core/types/browserProfiles.js').BrowserStoreSnapshot>;
+  deleteBrowserProfile: (
+    profileId: string
+  ) => Promise<import('@flexcrew/core/types/browserProfiles.js').BrowserStoreSnapshot>;
+  listBrowserCookieDomains: (
+    profileId: string
+  ) => Promise<import('@flexcrew/core/types/browserProfiles.js').BrowserCookieDomainSummary[]>;
+  clearBrowserCookies: (profileId: string, domain?: string) => Promise<number>;
+  addBrowserBookmark: (
+    profileId: string,
+    url: string,
+    title?: string,
+    folder?: string
+  ) => Promise<import('@flexcrew/core/types/browserProfiles.js').BrowserStoreSnapshot>;
+  removeBrowserBookmark: (
+    profileId: string,
+    idOrUrl: string
+  ) => Promise<import('@flexcrew/core/types/browserProfiles.js').BrowserStoreSnapshot>;
+  clearBrowserHistory: (profileId: string) => Promise<
+    import('@flexcrew/core/types/browserProfiles.js').BrowserStoreSnapshot
+  >;
+  browserAutocomplete: (
+    profileId: string,
+    query: string,
+    limit?: number
+  ) => Promise<import('@flexcrew/core/types/browserProfiles.js').BrowserAutocompleteItem[]>;
+  setBrowserSitePermission: (
+    pattern: string,
+    policy: import('@flexcrew/core/types/browserProfiles.js').SitePermissionPolicy
+  ) => Promise<import('@flexcrew/core/types/browserProfiles.js').BrowserStoreSnapshot>;
+  removeBrowserSitePermission: (
+    pattern: string
+  ) => Promise<import('@flexcrew/core/types/browserProfiles.js').BrowserStoreSnapshot>;
+  detectInstalledBrowsers: () => Promise<
+    import('@flexcrew/core/types/browserProfiles.js').DetectedBrowserProfile[]
+  >;
+  importFromDetectedBrowser: (
+    request: import('@flexcrew/core/types/browserProfiles.js').BrowserImportRequest
+  ) => Promise<import('@flexcrew/core/types/browserProfiles.js').BrowserImportResult>;
+  importBrowserDataFile: (
+    kind: 'bookmarks-html' | 'cookies-file',
+    targetProfileId: string,
+    domainFilters?: string[]
+  ) => Promise<import('@flexcrew/core/types/browserProfiles.js').BrowserImportResult | null>;
+  getChromeBridgeStatus: () => Promise<
+    import('@flexcrew/core/types/browserProfiles.js').ChromeBridgeStatus
+  >;
+  refreshChromeBridgeTabs: () => Promise<
+    import('@flexcrew/core/types/browserProfiles.js').ChromeBridgeTab[]
+  >;
+  selectChromeBridgeTab: (tabId: number) => Promise<unknown>;
+  installChromeNativeHost: () => Promise<{
+    result: import('@flexcrew/core/types/browserProfiles.js').ChromeNativeHostInstallResult;
+    status: import('@flexcrew/core/types/browserProfiles.js').ChromeBridgeStatus;
+  }>;
+  uninstallChromeNativeHost: () => Promise<{
+    result: { removed: string[] };
+    status: import('@flexcrew/core/types/browserProfiles.js').ChromeBridgeStatus;
+  }>;
+  onChromeBridgeStatus: (
+    cb: (status: import('@flexcrew/core/types/browserProfiles.js').ChromeBridgeStatus) => void
+  ) => () => void;
 }
 
 declare global {

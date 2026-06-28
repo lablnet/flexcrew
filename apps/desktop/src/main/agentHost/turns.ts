@@ -52,6 +52,7 @@ import { resolve } from 'node:path';
 import type { DesktopSessionState } from './session.js';
 import type { AgentInstance } from '@flexcrew/core/types/agent_instance.js';
 import type { SideChatUpdate } from '../../shared/types/sideChat.js';
+import { actModeMustAsk } from '@flexcrew/core/services/agent/approvalPolicy.js';
 
 export interface SideTurn {
   agent: AgentInstance;
@@ -127,7 +128,8 @@ export function createDesktopTurns({
     setGlobalApprovalHandler(async (type: ApprovalType, details: string) => {
       if (
         session.config?.permissionMode === 'act' &&
-        !['file_delete', 'skill_network', 'integration_action', 'filesystem_access', 'desktop_control'].includes(type)
+        // Act mode still asks for sensitive and high-impact kinds (approvalPolicy.ts).
+        !actModeMustAsk(type)
       ) {
         return [true, 'act-without-asking', false];
       }

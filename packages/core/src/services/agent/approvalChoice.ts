@@ -3,6 +3,7 @@ import { allowDesktopAppAlways } from '../desktopControl/appPermissionsStore.js'
 import { AgentConfig, ApprovalChoice, ApprovalType } from '../../types/core.js';
 import { ApprovalSessionState } from '../../types/approval_session.js';
 import { loadPermissionRules, savePermissionRules } from './permissionRules.js';
+import { requiresExplicitDecision } from './approvalPolicy.js';
 
 export type { ApprovalSessionState } from '../../types/approval_session.js';
 
@@ -15,11 +16,7 @@ export function shouldAutoApprove(
   config: AgentConfig,
   session: ApprovalSessionState
 ): boolean {
-  if (
-    ['skill_network', 'integration_action', 'filesystem_access', 'desktop_control'].includes(type) ||
-    isIntegrationConfig(config)
-  )
-    return false;
+  if (requiresExplicitDecision(type) || isIntegrationConfig(config)) return false;
   if (config.isSubagent) {
     return true;
   }
@@ -79,7 +76,8 @@ export function applyApprovalChoice(
 
   const always =
     choice === 'always' &&
-    !['skill_network', 'integration_action', 'filesystem_access', 'desktop_control'].includes(type) &&
+    // Desktop control's "always" is remembered per app above; other explicit kinds are never remembered.
+    !requiresExplicitDecision(type) &&
     !isIntegrationConfig(config);
 
   if (approved && always) {

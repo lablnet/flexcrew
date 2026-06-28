@@ -555,3 +555,11 @@ describe('speaking speed', () => {
     expect(preferencesSchema.safeParse({ voiceSpeechRate: 3 }).success).toBe(false);
   });
 });
+
+describe('removed preferences', () => {
+  it('still loads settings saved with the removed voiceAutoSendDictation key', async () => {
+    const { preferencesSchema } = await import('../../../src/services/settings/preferences.js');
+    const parsed = preferencesSchema.parse({ voiceAutoSendDictation: true });
+    expect('voiceAutoSendDictation' in parsed).toBe(false);
+  });
+});

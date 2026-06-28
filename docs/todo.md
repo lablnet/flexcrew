@@ -11,7 +11,7 @@
 
 ### Data Import
 - [ ] Copy data from ChatGPT and Claude
-- [ ] Copy data from other browsers like ChatGPT
+- [x] Copy data from other browsers like ChatGPT
 
 ### Chat Management
 - [x] Chat rename, delete, and pin

@@ -10,6 +10,7 @@ import { fileURLToPath } from 'url';
 import { electronApp, optimizer, is } from '@electron-toolkit/utils';
 import { configureBrowserNetwork } from './browser/browserNetwork.js';
 import { dataHubBrowser } from './browser/datahubBrowser.js';
+import { chromeBridgeServer } from './browser/chromeBridgeServer.js';
 import { trustApplicationContents } from './ipcSecurity.js';
 import { setDataHubBrowserBridge } from '@flexcrew/core/services/datahub/browserBridge.js';
 import { registerIpcHandlers } from './ipc.js';
@@ -111,7 +112,8 @@ app.whenReady().then(() => {
   if (!ownsInstance) return;
   electronApp.setAppUserModelId('com.flexcrew.desktop');
   registerDiagramRenderBridge();
-  registerIpcHandlers();
+  registerIpcHandlers(() => primaryWindow);
+  chromeBridgeServer.start();
   // Reconcile background tasks from a previous run so still-running ones reappear.
   loadPersistedBackgroundTasks();
 
@@ -148,6 +150,7 @@ app.on('window-all-closed', () => {
 let nativeShutdownStarted = false;
 app.on('before-quit', event => {
   scheduleRuntime?.stop();
+  chromeBridgeServer.stop();
   desktopControlService.dispose();
   if (!nativeShutdownStarted && ['starting', 'running', 'error'].includes(getHypermachine().getStatus().state)) {
     event.preventDefault();

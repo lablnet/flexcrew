@@ -25,7 +25,7 @@ export function DataHubRunStatus({
       {state?.handoff && (
         <div
           role="status"
-          className="rounded border border-amber-400/30 bg-amber-400/10 p-3 text-amber-100"
+          className="rounded border border-amber-400/30 bg-amber-400/10 p-3 text-amber-300"
         >
           <strong>
             {state.handoff.kind === 'login' ? 'Sign-in needed' : 'Human verification needed'}
@@ -35,7 +35,7 @@ export function DataHubRunStatus({
             type="button"
             disabled={busy}
             onClick={() => control('resume')}
-            className="rounded bg-indigo-500/30 px-3 py-1.5 text-indigo-100 border-0 cursor-pointer disabled:opacity-40"
+            className="rounded bg-indigo-500/30 px-3 py-1.5 text-indigo-200 border-0 cursor-pointer disabled:opacity-40"
           >
             {state.handoff.kind === 'login'
               ? 'I’m signed in — Continue'
@@ -73,7 +73,7 @@ export function DataHubRunStatus({
         <button
           type="button"
           onClick={() => control('cancel-run')}
-          className="rounded border border-red-400/40 bg-red-500/10 px-3 py-1 text-red-200 cursor-pointer"
+          className="rounded border border-red-400/40 bg-red-500/10 px-3 py-1 text-red-300 cursor-pointer"
         >
           Cancel run
         </button>

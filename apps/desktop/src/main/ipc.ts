@@ -10,6 +10,8 @@ import { registerSessionIpcHandlers } from './ipc/sessionHandlers.js';
 import { registerWorkspaceIpcHandlers } from './ipc/workspaceHandlers.js';
 import { registerTaskAndScheduleHandlers } from './ipc/taskHandlers.js';
 import { registerDesktopControlHandlers } from './ipc/desktopControlHandlers.js';
+import { registerBrowserHandlers } from './ipc/browserHandlers.js';
+import type { BrowserWindow } from 'electron';
 import { getDataHubScheduleRunner } from './datahub/scheduleRunner.js';
 import {
   askFinance,
@@ -41,7 +43,7 @@ import {
   restoreDiagramRevision,
 } from './diagramHandlers.js';
 
-export function registerIpcHandlers(): void {
+export function registerIpcHandlers(getPrimaryWindow?: () => BrowserWindow | null): void {
   const handle = (channel: string, handler: (event: IpcMainInvokeEvent, ...args: any[]) => any) => {
     ipcMain.handle(channel, (event, ...args) => {
       assertApplicationSender(event);
@@ -60,6 +62,7 @@ export function registerIpcHandlers(): void {
   registerWorkspaceIpcHandlers(handle);
   registerTaskAndScheduleHandlers(handle);
   registerDesktopControlHandlers(handle, () => getCurrentState()?.sessionName || 'default');
+  registerBrowserHandlers(handle, getPrimaryWindow);
 
   // Finance context actions
   handle('finance:select', (_event, id: string) => selectFinanceWorkspace(id));

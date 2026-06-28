@@ -29,7 +29,8 @@ export function CollapsibleSection({
     <div
       className={cn(
         bordered && 'border-b border-white/[0.06]',
-        flex ? 'flex-1 flex flex-col min-h-0 shrink' : 'shrink-0'
+        // Keep a stretchy section readable when taller panels (e.g. the browser) fill the sidebar; it scrolls instead.
+        flex ? 'flex-1 flex flex-col min-h-[9rem] shrink' : 'shrink-0'
       )}
     >
       <button

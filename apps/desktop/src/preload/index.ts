@@ -175,6 +175,8 @@ const agentApi = {
     name: string,
     bounds: import('@flexcrew/core/types/datahubBrowser.js').BrowserBounds | null
   ) => ipcRenderer.invoke('datahub:browser-bounds', name, bounds),
+  dataHubBrowserOcclude: (name: string, occluded: boolean): Promise<void> =>
+    ipcRenderer.invoke('datahub:browser-occlude', name, occluded),
   dataHubBrowserState: (name: string) => ipcRenderer.invoke('datahub:browser-state', name),
   dataHubBrowserOpen: (name: string, url: string) =>
     ipcRenderer.invoke('datahub:browser-open', name, url),
@@ -511,6 +513,107 @@ const agentApi = {
   pauseDesktopControl: () => ipcRenderer.invoke('desktop-control:pause'),
   resumeDesktopControl: () => ipcRenderer.invoke('desktop-control:resume'),
   stopDesktopControl: () => ipcRenderer.invoke('desktop-control:stop'),
+
+  // Browser Profiles, Data Import, Site Permissions & Chrome Extension Bridge
+  getBrowserSnapshot: (
+    profileId?: string
+  ): Promise<import('@flexcrew/core/types/browserProfiles.js').BrowserStoreSnapshot> =>
+    ipcRenderer.invoke('browser:get-snapshot', profileId),
+  setBrowserBackendMode: (
+    mode: import('@flexcrew/core/types/browserProfiles.js').BrowserBackendMode
+  ): Promise<import('@flexcrew/core/types/browserProfiles.js').BrowserStoreSnapshot> =>
+    ipcRenderer.invoke('browser:set-backend-mode', mode),
+  setBrowserActiveProfile: (
+    profileId: string,
+    sessionName?: string
+  ): Promise<import('@flexcrew/core/types/browserProfiles.js').BrowserStoreSnapshot> =>
+    ipcRenderer.invoke('browser:set-active-profile', profileId, sessionName),
+  createBrowserProfile: (
+    name: string
+  ): Promise<import('@flexcrew/core/types/browserProfiles.js').BrowserStoreSnapshot> =>
+    ipcRenderer.invoke('browser:create-profile', name),
+  deleteBrowserProfile: (
+    profileId: string
+  ): Promise<import('@flexcrew/core/types/browserProfiles.js').BrowserStoreSnapshot> =>
+    ipcRenderer.invoke('browser:delete-profile', profileId),
+  listBrowserCookieDomains: (
+    profileId: string
+  ): Promise<import('@flexcrew/core/types/browserProfiles.js').BrowserCookieDomainSummary[]> =>
+    ipcRenderer.invoke('browser:list-cookie-domains', profileId),
+  clearBrowserCookies: (profileId: string, domain?: string): Promise<number> =>
+    ipcRenderer.invoke('browser:clear-cookies', profileId, domain),
+  addBrowserBookmark: (
+    profileId: string,
+    url: string,
+    title?: string,
+    folder?: string
+  ): Promise<import('@flexcrew/core/types/browserProfiles.js').BrowserStoreSnapshot> =>
+    ipcRenderer.invoke('browser:add-bookmark', profileId, url, title, folder),
+  removeBrowserBookmark: (
+    profileId: string,
+    idOrUrl: string
+  ): Promise<import('@flexcrew/core/types/browserProfiles.js').BrowserStoreSnapshot> =>
+    ipcRenderer.invoke('browser:remove-bookmark', profileId, idOrUrl),
+  clearBrowserHistory: (
+    profileId: string
+  ): Promise<import('@flexcrew/core/types/browserProfiles.js').BrowserStoreSnapshot> =>
+    ipcRenderer.invoke('browser:clear-history', profileId),
+  browserAutocomplete: (
+    profileId: string,
+    query: string,
+    limit?: number
+  ): Promise<import('@flexcrew/core/types/browserProfiles.js').BrowserAutocompleteItem[]> =>
+    ipcRenderer.invoke('browser:autocomplete', profileId, query, limit),
+  setBrowserSitePermission: (
+    pattern: string,
+    policy: import('@flexcrew/core/types/browserProfiles.js').SitePermissionPolicy
+  ): Promise<import('@flexcrew/core/types/browserProfiles.js').BrowserStoreSnapshot> =>
+    ipcRenderer.invoke('browser:set-site-permission', pattern, policy),
+  removeBrowserSitePermission: (
+    pattern: string
+  ): Promise<import('@flexcrew/core/types/browserProfiles.js').BrowserStoreSnapshot> =>
+    ipcRenderer.invoke('browser:remove-site-permission', pattern),
+  detectInstalledBrowsers: (): Promise<
+    import('@flexcrew/core/types/browserProfiles.js').DetectedBrowserProfile[]
+  > => ipcRenderer.invoke('browser:detect-browsers'),
+  importFromDetectedBrowser: (
+    request: import('@flexcrew/core/types/browserProfiles.js').BrowserImportRequest
+  ): Promise<import('@flexcrew/core/types/browserProfiles.js').BrowserImportResult> =>
+    ipcRenderer.invoke('browser:import-from-browser', request),
+  importBrowserDataFile: (
+    kind: 'bookmarks-html' | 'cookies-file',
+    targetProfileId: string,
+    domainFilters?: string[]
+  ): Promise<import('@flexcrew/core/types/browserProfiles.js').BrowserImportResult | null> =>
+    ipcRenderer.invoke('browser:import-from-file', kind, targetProfileId, domainFilters),
+  getChromeBridgeStatus: (): Promise<
+    import('@flexcrew/core/types/browserProfiles.js').ChromeBridgeStatus
+  > => ipcRenderer.invoke('browser:chrome-bridge-status'),
+  refreshChromeBridgeTabs: (): Promise<
+    import('@flexcrew/core/types/browserProfiles.js').ChromeBridgeTab[]
+  > => ipcRenderer.invoke('browser:chrome-bridge-refresh-tabs'),
+  selectChromeBridgeTab: (tabId: number): Promise<unknown> =>
+    ipcRenderer.invoke('browser:chrome-bridge-select-tab', tabId),
+  installChromeNativeHost: (
+    extensionId: string
+  ): Promise<{
+    result: import('@flexcrew/core/types/browserProfiles.js').ChromeNativeHostInstallResult;
+    status: import('@flexcrew/core/types/browserProfiles.js').ChromeBridgeStatus;
+  }> => ipcRenderer.invoke('browser:chrome-bridge-install-host', extensionId),
+  uninstallChromeNativeHost: (): Promise<{
+    result: { removed: string[] };
+    status: import('@flexcrew/core/types/browserProfiles.js').ChromeBridgeStatus;
+  }> => ipcRenderer.invoke('browser:chrome-bridge-uninstall-host'),
+  onChromeBridgeStatus: (
+    cb: (status: import('@flexcrew/core/types/browserProfiles.js').ChromeBridgeStatus) => void
+  ) => {
+    const sub = (
+      _: unknown,
+      status: import('@flexcrew/core/types/browserProfiles.js').ChromeBridgeStatus
+    ) => cb(status);
+    ipcRenderer.on('browser:chrome-bridge-status', sub);
+    return () => ipcRenderer.removeListener('browser:chrome-bridge-status', sub);
+  },
 };
 
 if (process.contextIsolated) {

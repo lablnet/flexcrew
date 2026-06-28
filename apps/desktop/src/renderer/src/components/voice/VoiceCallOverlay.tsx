@@ -146,11 +146,11 @@ export function VoiceCallOverlay({
               <button
                 type="button"
                 onClick={() => setEngineMenuOpen((prev) => !prev)}
-                className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-surface-elevated px-3 py-1 text-xs font-medium text-white hover:border-brand/40 cursor-pointer transition"
+                className="inline-flex max-w-full items-center gap-2 whitespace-nowrap rounded-full border border-white/10 bg-surface-elevated px-3 py-1 text-xs font-medium text-white hover:border-brand/40 cursor-pointer transition"
                 title="Choose voice call engine / model"
               >
-                <span className={cn('h-2 w-2 rounded-full', STATUS_DOT[selectStatusDot(callState.phase)])} />
-                <span>{badgeLabel}</span>
+                <span className={cn('h-2 w-2 shrink-0 rounded-full', STATUS_DOT[selectStatusDot(callState.phase)])} />
+                <span className="truncate">{badgeLabel}</span>
                 <ChevronDown className="h-3.5 w-3.5 text-subtle" />
               </button>
 
@@ -497,7 +497,8 @@ export function VoiceCallOverlay({
 
       {/* Optional live transcript & type-while-on-call drawer */}
       {call.transcriptOpen && (
-        <aside className="flex w-88 shrink-0 flex-col border-l border-white/[0.08] bg-surface-sidebar">
+        // Fixed width (capped on narrow windows) so long messages wrap instead of widening the panel.
+        <aside className="flex w-[22rem] max-w-[45%] min-w-0 shrink-0 flex-col border-l border-white/[0.08] bg-surface-sidebar">
           <div className="flex items-center justify-between border-b border-white/[0.06] px-4 pt-10 pb-3">
             <h3 className="m-0 text-sm font-semibold text-white">Live Transcript</h3>
             <button
@@ -516,7 +517,7 @@ export function VoiceCallOverlay({
                 <div
                   key={item.id}
                   className={cn(
-                    'rounded-2xl px-3 py-2 text-xs leading-relaxed',
+                    'min-w-0 whitespace-pre-wrap break-words rounded-2xl px-3 py-2 text-xs leading-relaxed',
                     item.role === 'user'
                       ? 'ml-6 bg-brand/20 text-white'
                       : item.role === 'tool'

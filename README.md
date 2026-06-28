@@ -27,6 +27,8 @@ Inspired by Claude Code and Grok Build — an agent that can read, edit, search,
 - **Interactive Modals:** Dedicated modals for shell/file permission approvals (`ApprovalModal`) and agent clarifying questions (`QAModal`)
 - **Visual Design Canvas:** Integrated canvas supporting agent patches, layer trees, artboards, and exports (`.fig`, `.xd`, `.svg`)
 - **Mermaid Diagram Studio:** Multi-page diagram workbooks (flowchart, sequence, ER, state, class, architecture, C4, gantt, mindmap, timeline, gitgraph, pie) with a codebase-aware Diagram Agent, split/canvas/code views with draggable resizers, Monaco syntax validation, Rough.js hand-drawn sketch mode, 5 themes, 50-snapshot history undo/restore, inline chat Mermaid blocks, and full-bounds exports (`.svg`, `.png` at 1x/2x/3x, `.pdf`, `.mmd`)
+- **Voice, Calls & Read Aloud:** Dictation in every composer (hold-to-talk, cursor-aware), voice calls with your own chat model or live OpenAI Realtime / Gemini Live, screen & camera sharing, an Interrupt button that keeps calls from hearing themselves on speakers, call summaries added to the chat, Read aloud with sentence highlighting, speaking speed, and optional offline Whisper/Kokoro speech ([guide](docs/voice.md))
+- **Desktop Crew:** A floating, always-on-top companion that shows progress, takes quick prompts and dictation, controls calls, and answers simple approvals (sensitive ones stay in the main window)
 - **Cowork Projects & Background Scheduler:** Manage isolated project workspaces and configure recurring cron tasks with run output logs
 - **Real-Time Streaming & Activity:** Streaming markdown tokens, live tool badges, diff blocks, and specialist subagent panels
 - Same agent core, tools, and session files as the CLI
@@ -320,9 +322,13 @@ pnpm test             # run vitest in core, client, tui
 
 pnpm start            # CLI TUI (built)
 pnpm dev              # CLI with tsx (no build step)
-pnpm dev:desktop      # Electron dev server
+pnpm dev:desktop      # Electron dev server (restart it after main-process changes)
 pnpm start:desktop    # preview built desktop app
+
+pnpm --filter @flexcrew/desktop build:voice-helper   # optional native speech helper for this OS
 ```
+
+On Linux, if `pnpm install` fails with a 404 from `onnxruntime-node`, skip its optional CUDA download: `ONNXRUNTIME_NODE_INSTALL_CUDA=skip pnpm install` (CI does this).
 
 Run tests or build a single package:
 
@@ -340,6 +346,19 @@ Multi-page diagram workbooks persist atomically at `~/.flexcrew/projects/<slug>/
 In the studio workspace, you can switch between **Canvas**, **Split**, and **Code** layouts, resize panes with draggable split handles (**Chat ↔ Studio** and **Code ↔ Canvas**), edit Mermaid source in **Monaco Editor** with live diagnostics, toggle **Rough.js** hand-drawn **Sketch** mode, choose from 5 color themes (`dark-indigo`, `light-clean`, `blueprint`, `emerald`, `monochrome`), pan/zoom/fit to screen, and export full-bounds deliverables (**PNG 1x/2x/3x**, **SVG**, **PDF**, **MMD**, plus one-click **Copy PNG** and **Copy MMD**).
 
 Mermaid code fences rendered in any chat transcript include interactive **Inline Mermaid** previews with **Preview / Code** switching, **Copy**, zoom **Modal**, and **Open in Diagram Studio** promotion.
+
+## Voice, calls & Desktop Crew
+
+FlexCrew Desktop lets you talk instead of type:
+
+- **Dictation:** the microphone button (or hold `Alt+Space`) types what you say at the cursor in any message box.
+- **Voice calls:** in Chat, Cowork, Code, Design and Diagram. By default your **chat model** answers (speech → text → your model → spoken reply), so Claude, Ollama and compatible models work, with your project tools and the usual approvals. With an OpenAI or Google key a call can use **OpenAI Realtime** or **Gemini Live** instead; FlexCrew never swaps your model silently. On speakers the mic pauses while FlexCrew talks; press **Interrupt** or **Space** to cut in. Hanging up mid-reply stops it and keeps what was written, and a short **call summary** is added to the chat.
+- **Screen & camera:** live calls watch continuously; chat-model calls attach a snapshot each time you speak.
+- **Read aloud:** a speaker button on every reply, with the current sentence highlighted.
+- **Offline voice (optional):** download Whisper (speech-to-text) and Kokoro (voice) in Settings → Voice; they are pinned and checksum-verified, and speech stays on your computer.
+- **Desktop Crew:** a floating companion with status, quick prompts, dictation, call controls, and **Allow once / Deny** for simple approvals.
+
+Set it up in **Settings → Voice** (readiness check, microphone test, voice, speaking speed) and **Settings → Desktop Crew**. See **[docs/voice.md](docs/voice.md)** for the full guide, building the optional native speech helper (`pnpm --filter @flexcrew/desktop build:voice-helper`), and troubleshooting.
 
 ## DataHub handoffs, runs, and template repairs
 

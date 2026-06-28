@@ -19,6 +19,11 @@ on:
 permissions:
   contents: read
 
+env:
+  # onnxruntime-node (offline voice models) auto-downloads optional CUDA GPU binaries on Linux x64
+  # during install; that download 404s in CI. FlexCrew runs these models on the CPU, so skip it.
+  ONNXRUNTIME_NODE_INSTALL_CUDA: skip
+
 jobs:
   build:
     strategy:

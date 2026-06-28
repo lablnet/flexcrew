@@ -57,7 +57,8 @@ function withTimeout<T>(work: Promise<T>, ms: number): Promise<T> {
  */
 export function createCallSummaryService(deps: CallSummaryDeps) {
   const timeoutMs = deps.timeoutMs ?? CALL_SUMMARY_TIMEOUT_MS;
-  const log = deps.log ?? ((message, error) => console.warn(`[voice] ${message}`, error ?? ''));
+  // Constant format string: the message is an argument, so `%` sequences in it are never interpreted.
+  const log = deps.log ?? ((message, error) => console.warn('[voice] %s', message, error ?? ''));
   const agentFor = (sessionName: string) => {
     const agent = deps.activeAgent();
     return agent && agent.sessionName === sessionName ? agent : null;

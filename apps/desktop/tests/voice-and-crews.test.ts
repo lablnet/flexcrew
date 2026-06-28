@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { clampCrewPosition, defaultCrewPosition, snapCrewToEdges } from '../src/main/crews/crewBounds.js';
@@ -104,10 +105,10 @@ test('local offline STT status reports structured diagnostics safely', () => {
     )
   );
   assert.ok(status.label.length > 0);
-  if (process.platform === 'darwin') {
-    // Requires native/voice-stt/bin/darwin/flexcrew-stt (pnpm --filter @flexcrew/desktop build:voice-helper)
-    assert.equal(status.available, true);
-  }
+  // When the native helper has been built (pnpm --filter @flexcrew/desktop build:voice-helper), it must
+  // be found. CI and fresh checkouts don't build it, so only the shape is checked there.
+  const helper = new URL(`../../../native/voice-stt/bin/${process.platform}/flexcrew-stt${process.platform === 'win32' ? '.exe' : ''}`, import.meta.url);
+  if (existsSync(helper)) assert.equal(status.available, true);
 });
 
 test('AdaptiveVad debounces clicks, detects speech onset, and ends after silence hangover', () => {

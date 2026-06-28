@@ -33,7 +33,6 @@ import {
   readAttachmentPreview,
 } from './attachmentHandlers.js';
 import { parentFromEvent } from './dialogUtils.js';
-import type { StagedAttachmentInput } from '@flexcrew/core/types/attachment.js';
 import type { DesignExportFormat } from '@flexcrew/core/types/design.js';
 import type { DiagramCanvasPatch, DiagramExportFormat } from '@flexcrew/core/types/diagram.js';
 import { exportDesignToFile, getDesignDocument, patchDesignDocument } from './designHandlers.js';
@@ -83,11 +82,12 @@ export function registerIpcHandlers(): void {
     return pickAttachmentDirectory(sessionName, parentFromEvent(event));
   });
 
-  handle('attachments:stage-blobs', (_e, sessionName: string, blobs: StagedAttachmentInput[]) => {
+  // Renderer input: validated inside (contents only, no file paths; previews only from the store).
+  handle('attachments:stage-blobs', (_e, sessionName: unknown, blobs: unknown) => {
     return stageAttachmentBlobs(sessionName, blobs);
   });
 
-  handle('attachments:read-preview', (_e, storedPath: string) => {
+  handle('attachments:read-preview', (_e, storedPath: unknown) => {
     return readAttachmentPreview(storedPath);
   });
 

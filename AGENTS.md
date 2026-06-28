@@ -96,6 +96,7 @@ apps/
 - Filesystem tools are unified under `src/tools/filesystem/`.
 - Use `text_search` (not the removed `grep` tool) for content search.
 - Adapters live inside their tool folder (e.g. `tools/search/adapters/`), not at the src root.
+- Attachments from the renderer are untrusted (`main/attachmentValidation.ts`). `attachments:stage-blobs` accepts base64 contents only (`parseStagedBlobs`: no `sourcePath`, no directories, size caps). Copying from disk is reserved for the host file and folder pickers. `attachments:read-preview` reads only files inside `$FLEXCREW_HOME/attachments/` after symlinks (`resolvePreviewPath`). Messages may reference only files already staged for that chat (`validateExistingAttachments`).
 - Global store: `~/.flexcrew/` (override with `FLEXCREW_HOME`). Per-project runtime data: `~/.flexcrew/projects/<project-slug>/` (sessions, langgraph, checkpoints, permissions, global mcp.json, tasks, exports).
 - Project-local: `<project>/.flexcrew/skills/`, `plugins/`, `hooks/`, `mcp.json` (skills in system prompt; local MCP merged with global, local wins on conflicts). `/reload-plugins` hot-reloads without restart.
 - Slash commands include `/compact`, `/resume`, `/init`, `/rewind`, `/permissions`.

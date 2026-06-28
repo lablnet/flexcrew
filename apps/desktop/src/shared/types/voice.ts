@@ -43,6 +43,8 @@ export interface TranscribeAudioOutput {
 export interface SynthesizeSpeechInput {
   text: string;
   voice?: string;
+  /** Speaking speed override (the Settings preview passes the unsaved slider value); defaults to the saved setting. */
+  rate?: number;
 }
 
 export interface SynthesizeSpeechOutput {
@@ -51,6 +53,8 @@ export interface SynthesizeSpeechOutput {
   audioBase64?: string;
   mimeType?: string;
   text: string;
+  /** Speaking speed the renderer should use when it speaks `text` itself (no audio returned). */
+  rate?: number;
 }
 
 export interface OpenAIRealtimeSessionInfo {

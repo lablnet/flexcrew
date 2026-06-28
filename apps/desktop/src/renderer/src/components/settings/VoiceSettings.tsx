@@ -8,6 +8,7 @@ import { OfflineVoiceModelsCard } from './OfflineVoiceModelsCard.js';
 import { SettingsSwitch } from './ModelList.js';
 import { settingsInputClass } from './ProviderSettings.js';
 import { ShortcutField } from './ShortcutField.js';
+import { MicTestPanel } from './MicTestPanel.js';
 import { ChoiceCards, HelpNote, SettingsCard, SettingsPageHeader, SettingsRow, SettingsSaveBar } from './SettingsCard.js';
 
 interface VoiceSettingsProps {
@@ -96,6 +97,13 @@ export function VoiceSettings({ snapshot, disabled, onSaved, onDirty }: VoiceSet
                 <option key={d.deviceId} value={d.deviceId}>{d.label}</option>
               ))}
             </select>
+          </SettingsRow>
+          <SettingsRow
+            label="Test your microphone"
+            description="Checks that FlexCrew can hear and understand you with the microphone selected above. It uses your saved speech service and language."
+            stacked
+          >
+            <MicTestPanel deviceId={vm.draft.voiceInputDeviceId} disabled={locked} />
           </SettingsRow>
           <SettingsRow
             label="Language you speak"
@@ -238,6 +246,29 @@ export function VoiceSettings({ snapshot, disabled, onSaved, onDirty }: VoiceSet
                 <Volume2 className="mr-1.5 h-3.5 w-3.5" />
                 {vm.testingVoice ? 'Playing…' : 'Listen'}
               </Button>
+            </div>
+          </SettingsRow>
+          <SettingsRow
+            label="Speaking speed"
+            description="How fast FlexCrew talks in voice calls and when reading replies aloud. Press Listen to hear it. Gemini live voice always speaks at its own pace."
+            htmlFor="setting-voiceSpeechRate"
+            stacked
+          >
+            <div className="flex items-center gap-3">
+              <span className="text-xs text-subtle">Slower</span>
+              <input
+                id="setting-voiceSpeechRate"
+                type="range"
+                min={vm.speechRateRange.min}
+                max={vm.speechRateRange.max}
+                step={vm.speechRateRange.step}
+                value={vm.speechRate}
+                aria-valuetext={vm.speechRateText}
+                onChange={(e) => vm.update('voiceSpeechRate', Number(e.target.value))}
+                className="h-1.5 min-w-0 flex-1 cursor-pointer accent-brand"
+              />
+              <span className="text-xs text-subtle">Faster</span>
+              <span className="w-24 shrink-0 text-right text-xs font-medium text-white">{vm.speechRateText}</span>
             </div>
           </SettingsRow>
         </SettingsCard>

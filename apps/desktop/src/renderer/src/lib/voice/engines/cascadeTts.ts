@@ -54,7 +54,7 @@ export class CascadeSpeechQueue {
           await this.deps.playback.enqueueEncoded(result.audioBase64);
           return;
         }
-        await this.speakWithBrowser(result.text || clean, version);
+        await this.speakWithBrowser(result.text || clean, version, result.rate ?? 1);
       } catch (e: unknown) {
         this.deps.onLevel(0);
         if (this.isCurrent(version) && !this.errorReported) {
@@ -93,12 +93,13 @@ export class CascadeSpeechQueue {
     return !this.disposed && version === this.version;
   }
 
-  private speakWithBrowser(text: string, version: number): Promise<void> {
+  private speakWithBrowser(text: string, version: number, rate: number): Promise<void> {
     const synth = this.deps.speechSynthesis;
     if (!synth || !this.isCurrent(version)) return Promise.resolve();
     return new Promise<void>((resolve) => {
       const utterance = new SpeechSynthesisUtterance(text);
-      utterance.rate = 1.04;
+      // Speaking speed from Settings → Voice (sent by the host with text-only results).
+      utterance.rate = rate;
       utterance.onstart = () => this.deps.onLevel(0.45);
       const done = () => {
         this.deps.onLevel(0);

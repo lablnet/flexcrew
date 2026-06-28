@@ -594,12 +594,10 @@ const agentApi = {
   > => ipcRenderer.invoke('browser:chrome-bridge-refresh-tabs'),
   selectChromeBridgeTab: (tabId: number): Promise<unknown> =>
     ipcRenderer.invoke('browser:chrome-bridge-select-tab', tabId),
-  installChromeNativeHost: (
-    extensionId: string
-  ): Promise<{
+  installChromeNativeHost: (): Promise<{
     result: import('@flexcrew/core/types/browserProfiles.js').ChromeNativeHostInstallResult;
     status: import('@flexcrew/core/types/browserProfiles.js').ChromeBridgeStatus;
-  }> => ipcRenderer.invoke('browser:chrome-bridge-install-host', extensionId),
+  }> => ipcRenderer.invoke('browser:chrome-bridge-install-host'),
   uninstallChromeNativeHost: (): Promise<{
     result: { removed: string[] };
     status: import('@flexcrew/core/types/browserProfiles.js').ChromeBridgeStatus;

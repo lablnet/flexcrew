@@ -1,15 +1,14 @@
 import { Chrome, ExternalLink, Plug, RefreshCw, Trash2 } from 'lucide-react';
-import type {
-  BrowserBackendMode,
-  ChromeBridgeStatus,
+import {
+  CHROME_BRIDGE_STORE_URL,
+  type BrowserBackendMode,
+  type ChromeBridgeStatus,
 } from '@flexcrew/core/types/browserProfiles.js';
 
 interface ChromeBridgeCardProps {
   backendMode: BrowserBackendMode;
   status: ChromeBridgeStatus | null;
-  extensionIdInput: string;
   busyAction: string | null;
-  onExtensionIdChange: (value: string) => void;
   onSelectBackend: (mode: BrowserBackendMode) => void;
   onInstallHost: () => void;
   onUninstallHost: () => void;
@@ -21,9 +20,7 @@ interface ChromeBridgeCardProps {
 export function ChromeBridgeCard({
   backendMode,
   status,
-  extensionIdInput,
   busyAction,
-  onExtensionIdChange,
   onSelectBackend,
   onInstallHost,
   onUninstallHost,
@@ -102,23 +99,24 @@ export function ChromeBridgeCard({
 
         <ol className="m-0 list-decimal pl-4 text-xs text-subtle space-y-1">
           <li>
-            Open <code className="text-white">chrome://extensions</code>, enable Developer mode, and load unpacked folder:{' '}
-            <code className="break-all text-subtle-light">{status?.extensionDir || 'native/chrome-extension'}</code>
+            Add{' '}
+            <a
+              href={CHROME_BRIDGE_STORE_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="text-brand-light underline-offset-2 hover:underline"
+            >
+              FlexCrew Browser Bridge from the Chrome Web Store
+            </a>
+            .
           </li>
-          <li>Paste the 32-character Extension ID below and click Install Native Host.</li>
+          <li>Click Install Native Host, then Reconnect to Desktop in the extension’s popup.</li>
         </ol>
 
         <div className="flex flex-wrap items-center gap-2">
-          <input
-            aria-label="Chrome Extension ID"
-            value={extensionIdInput}
-            onChange={(e) => onExtensionIdChange(e.target.value)}
-            placeholder="Paste 32-character Chrome Extension ID"
-            className="min-w-0 flex-1 rounded-lg border border-white/10 bg-surface-canvas px-3 py-1.5 text-xs text-white outline-none placeholder:text-subtle-dim focus:border-brand/60"
-          />
           <button
             type="button"
-            disabled={busyAction !== null || !extensionIdInput.trim()}
+            disabled={busyAction !== null}
             onClick={onInstallHost}
             className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border-0 bg-brand px-3 py-1.5 text-xs font-medium text-brand-on disabled:opacity-40"
           >

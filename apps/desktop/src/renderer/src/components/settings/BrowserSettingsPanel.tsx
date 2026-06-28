@@ -38,9 +38,7 @@ export function BrowserSettingsPanel() {
           <ChromeBridgeCard
             backendMode={snapshot?.backendMode ?? 'embedded'}
             status={bridge.bridgeStatus}
-            extensionIdInput={bridge.extensionIdInput}
             busyAction={busyAction}
-            onExtensionIdChange={bridge.setExtensionIdInput}
             onSelectBackend={bridge.setBackendMode}
             onInstallHost={bridge.installNativeHost}
             onUninstallHost={bridge.requestUninstall}

@@ -5,7 +5,10 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getFlexCrewHome } from '@flexcrew/core/paths/flexcrewPaths.js';
 import { CHROME_NATIVE_HOST_NAME } from '@flexcrew/core/services/browser/chromeBridgeProtocol.js';
-import type { ChromeNativeHostInstallResult } from '@flexcrew/core/types/browserProfiles.js';
+import {
+  CHROME_BRIDGE_EXTENSION_ID,
+  type ChromeNativeHostInstallResult,
+} from '@flexcrew/core/types/browserProfiles.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -146,6 +149,24 @@ export function normalizeExtensionId(raw: string): string {
   return cleaned;
 }
 
+/** Environment variable with extra extension IDs (comma-separated) allowed to start the host. */
+export const DEV_EXTENSION_IDS_ENV = 'FLEXCREW_CHROME_EXTENSION_IDS';
+
+/**
+ * Extension IDs allowed to start the native host: always the Chrome Web Store ID,
+ * plus any developer IDs from `FLEXCREW_CHROME_EXTENSION_IDS`. An unpacked copy gets
+ * an ID derived from its folder path, so developers testing one list it there.
+ * An invalid developer ID fails the install instead of being silently skipped.
+ */
+export function allowedExtensionIds(env: NodeJS.ProcessEnv = process.env): string[] {
+  const extra = (env[DEV_EXTENSION_IDS_ENV] ?? '')
+    .split(',')
+    .map((id) => id.trim())
+    .filter(Boolean)
+    .map(normalizeExtensionId);
+  return [...new Set([CHROME_BRIDGE_EXTENSION_ID, ...extra])];
+}
+
 /** Quote a value for POSIX `sh`: wrap in single quotes; an embedded `'` becomes `'\''`. */
 export function quotePosixShellArg(value: string): string {
   return `'${value.replace(/'/g, `'\\''`)}'`;
@@ -194,8 +215,8 @@ export function buildNativeHostLauncher(
  * Create the local native messaging launcher script and register the manifest
  * for all detected Chromium browsers on this machine.
  */
-export function installChromeNativeHost(rawExtensionId: string): ChromeNativeHostInstallResult {
-  const extensionId = normalizeExtensionId(rawExtensionId);
+export function installChromeNativeHost(): ChromeNativeHostInstallResult {
+  const extensionIds = allowedExtensionIds();
   const extensionDir = resolveChromeExtensionDir();
   const hostMjsPath = path.join(extensionDir, 'native-host.mjs');
   if (!existsSync(hostMjsPath)) {
@@ -217,7 +238,7 @@ export function installChromeNativeHost(rawExtensionId: string): ChromeNativeHos
     description: 'FlexCrew Desktop & CLI Browser Bridge Native Messaging Host',
     path: hostScriptPath,
     type: 'stdio',
-    allowed_origins: [`chrome-extension://${extensionId}/`],
+    allowed_origins: extensionIds.map((id) => `chrome-extension://${id}/`),
   };
 
   const installed: string[] = [];
@@ -250,7 +271,7 @@ export function installChromeNativeHost(rawExtensionId: string): ChromeNativeHos
     manifestPaths: [...manifestPaths],
     hostScriptPath,
     extensionDir,
-    extensionId,
+    extensionIds,
   };
 }
 

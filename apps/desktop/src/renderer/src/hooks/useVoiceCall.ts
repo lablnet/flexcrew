@@ -162,9 +162,13 @@ export function useVoiceCall(options: UseVoiceCallOptions) {
   );
 
   const endCall = useCallback(() => {
+    // Hanging up mid-reply must stop the agent from typing on. Read this before the engine is
+    // released; the same Stop as the chat's button keeps the partial reply and the call's messages.
+    const stopReply = engineRef.current?.hasActiveReply?.() ?? false;
     generationRef.current++;
     dispatch({ type: 'END' });
     releaseEngine();
+    if (stopReply) latest.current.onInterrupt();
     mediaRef.current.stopAllMedia();
     micMutedRef.current = false;
     setOpen(false);

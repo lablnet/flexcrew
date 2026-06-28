@@ -251,3 +251,26 @@ test('call transcript merges open entries and skips tool notices for captions', 
   assert.equal(latestCaption(t)?.text, 'Hello there');
   assert.equal(applyTranscriptUpdate(t, { role: 'user', text: '  ', final: false }, make, 'T'), t);
 });
+
+test('VadSegmenter drops segments with too little voice (clicks, taps) but keeps real speech', () => {
+  const seg = new VadSegmenter({ preRollChunks: 0, minVoicedSamples: 12, vad: { silenceHangoverMs: 50, onsetFrames: 1 } });
+  // A single loud 4-sample click, then silence: 4 voiced samples < 12, so nothing is emitted.
+  assert.equal(seg.process(chunk(1), 0.8, 0).transition, 'speech-start');
+  const clickEnd = seg.process(chunk(0), 0, 100);
+  assert.equal(clickEnd.transition, 'speech-end');
+  assert.equal(clickEnd.segment, null);
+  assert.equal(seg.hasSpeech, false);
+
+  // Sustained speech: 4 loud chunks = 16 voiced samples >= 12, so the segment is emitted.
+  seg.process(chunk(2), 0.8, 200);
+  seg.process(chunk(3), 0.8, 210);
+  seg.process(chunk(4), 0.8, 220);
+  seg.process(chunk(5), 0.8, 230);
+  const speechEnd = seg.process(chunk(0), 0, 330);
+  assert.equal(speechEnd.transition, 'speech-end');
+  assert.ok(speechEnd.segment && speechEnd.segment.length > 0);
+
+  // flush() applies the same rule.
+  seg.process(chunk(6), 0.8, 400);
+  assert.equal(seg.flush(), null);
+});

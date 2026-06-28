@@ -2,6 +2,7 @@ import {
   DEFAULT_GEMINI_STT_MODEL,
   DEFAULT_OPENAI_STT_MODEL,
   FALLBACK_OPENAI_STT_MODEL,
+  cleanTranscript,
   resolveDictationBackend,
   type ResolvedDictationBackend,
 } from '@flexcrew/core/services/voice/index.js';
@@ -198,19 +199,21 @@ export async function transcribeAudio(request: TranscribeAudioRequest): Promise<
 
   const language = request.language || prefs.voiceDictationLanguage || undefined;
 
+  // Every backend's text goes through cleanTranscript: Whisper-family engines emit markers such as
+  // [BLANK_AUDIO] for silence, which would otherwise be typed or sent to the agent as speech.
   if (backend === 'local') {
     const text = await transcribeLocally(audioBytes, language, prefs.voiceOfflineSttModel);
-    return { text, backend: 'local' };
+    return { text: cleanTranscript(text), backend: 'local' };
   }
 
   if (backend === 'openai' || backend === 'compatible') {
     const text = await transcribeWithOpenAICompatible(backend, audioBytes, request.mimeType, language);
-    return { text, backend };
+    return { text: cleanTranscript(text), backend };
   }
 
   if (backend === 'gemini') {
     const text = await transcribeWithGemini(audioBytes, request.mimeType, language);
-    return { text, backend };
+    return { text: cleanTranscript(text), backend };
   }
 
   throw new Error(

@@ -1,5 +1,6 @@
 import { Hand, Maximize2, Mic, MicOff, Monitor, PhoneOff, Video, VideoOff } from 'lucide-react';
-import type { CrewCharacterId, PresenceMood } from '@flexcrew/core/services/voice/index.js';
+import type { CrewCharacterId } from '@flexcrew/core/services/crew/index.js';
+import type { PresenceMood } from '@flexcrew/core/services/voice/index.js';
 import { cn } from '@lablnet/ui';
 import type { LevelStore } from '../../lib/voice/levelStore.js';
 import { LiveCrewCharacter } from './CallLevelViews.js';

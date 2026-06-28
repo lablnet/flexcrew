@@ -4,9 +4,9 @@ import {
   FALLBACK_OPENAI_STT_MODEL,
   cleanTranscript,
   resolveDictationBackend,
-  type ResolvedDictationBackend,
 } from '../index.js';
 import type { ProviderId } from '../../settings/types.js';
+import type { TranscribeAudioInput, TranscribeAudioOutput } from '../types.js';
 import { getLocalSttStatus, transcribeLocally } from './localSpeech.js';
 import type { VoiceServiceDeps, VoiceSettingsPort } from './ports.js';
 import {
@@ -20,16 +20,9 @@ import {
 export const MAX_AUDIO_BYTES = 18 * 1024 * 1024;
 const STT_TIMEOUT_MS = 30_000;
 
-export interface TranscribeAudioRequest {
-  audioBase64: string;
-  mimeType: string;
-  language?: string;
+/** A clip to transcribe plus the active chat provider, which the host fills in. */
+export interface TranscribeAudioRequest extends TranscribeAudioInput {
   activeProvider?: ProviderId;
-}
-
-export interface TranscribeAudioResult {
-  text: string;
-  backend: Exclude<ResolvedDictationBackend, 'none'>;
 }
 
 function extensionForMime(mimeType: string): string {
@@ -172,7 +165,7 @@ function describeDictationPreference(preference: string): string {
 export async function transcribeAudio(
   { settings, offline }: VoiceServiceDeps,
   request: TranscribeAudioRequest
-): Promise<TranscribeAudioResult> {
+): Promise<TranscribeAudioOutput> {
   if (!request.audioBase64 || typeof request.audioBase64 !== 'string') {
     throw new Error('Missing audio payload.');
   }

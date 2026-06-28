@@ -1,10 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
-import {
-  CREW_APPROVAL_ARM_DELAY_MS,
-  type CrewApprovalChoice,
-  type PresenceApprovalSummary,
-  type VoicePresenceSnapshot,
-} from '@flexcrew/core/services/voice/index.js';
+import { CREW_APPROVAL_ARM_DELAY_MS, type CrewApprovalChoice } from '@flexcrew/core/services/crew/index.js';
+import type { PresenceApprovalSummary, VoicePresenceSnapshot } from '@flexcrew/core/services/voice/index.js';
 import { approvalTypeLabel } from '../lib/approvals.js';
 import { useComposerDictation } from './useComposerDictation.js';
 

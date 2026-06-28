@@ -1,6 +1,6 @@
 import type { IpcMainInvokeEvent } from 'electron';
-import type { CrewApprovalChoice } from '@flexcrew/core/services/voice/index.js';
-import { decideCrewApproval, type ShownApproval } from '../crews/crewApprovals.js';
+import type { CrewApprovalChoice } from '@flexcrew/core/services/crew/index.js';
+import { decideCrewApproval, type ShownApproval } from '../crew/crewApprovals.js';
 
 /** Collaborators for the Crew approval route, injected so the route owns only validation and routing. */
 export interface CrewApprovalDeps {

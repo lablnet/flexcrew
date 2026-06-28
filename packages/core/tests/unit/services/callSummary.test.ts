@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { buildCallSummaryPrompt } from '../../../src/prompts/voice/index.js';
 import {
   CALL_SUMMARY_HEADING,
   CALL_SUMMARY_MAX_ENTRIES,
   CALL_SUMMARY_MAX_ENTRY_CHARS,
-  buildCallSummaryPrompt,
   formatCallDuration,
   formatCallSummaryMessage,
   formatCallTranscript,

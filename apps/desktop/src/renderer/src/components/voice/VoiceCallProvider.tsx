@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { CrewCharacterId } from '@flexcrew/core/services/voice/index.js';
+import type { CrewCharacterId } from '@flexcrew/core/services/crew/index.js';
 import type { ApprovalChoice } from '@flexcrew/core/types/core.js';
 import { VoiceCallLauncherContext } from '../../contexts/VoiceCallContext.js';
 import { useVoiceCallHost, type VoiceCallHostOptions } from '../../hooks/useVoiceCallHost.js';

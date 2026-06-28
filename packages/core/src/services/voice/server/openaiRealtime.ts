@@ -1,11 +1,12 @@
+import { buildVoiceSystemPrompt } from '../../../prompts/voice/index.js';
 import {
   DEFAULT_OPENAI_REALTIME_MODEL,
   DEFAULT_OPENAI_STT_MODEL,
-  buildVoiceSystemPrompt,
   clampSpeechRate,
   isNormalSpeechRate,
 } from '../index.js';
 import type { AgentMode } from '../../../types/agent.js';
+import type { OpenAIRealtimeSessionInfo } from '../types.js';
 import type { VoiceSettingsPort } from './ports.js';
 import { trimBaseURL } from './providerHttp.js';
 import { openAiRunTaskTool } from './runTaskTool.js';
@@ -17,14 +18,6 @@ export interface OpenAIRealtimeSessionRequest {
   workspaceName?: string;
   hasScreenShare: boolean;
   hasCamera: boolean;
-}
-
-export interface OpenAIRealtimeSessionToken {
-  ephemeralKey: string;
-  model: string;
-  voice: string;
-  sdpExchangeUrl: string;
-  expiresAt?: number;
 }
 
 const OPENAI_REALTIME_VOICES = new Set([
@@ -43,7 +36,7 @@ function pickOpenAIVoice(requested?: string): string {
 export async function createOpenAIRealtimeSession(
   settings: VoiceSettingsPort,
   request: OpenAIRealtimeSessionRequest
-): Promise<OpenAIRealtimeSessionToken> {
+): Promise<OpenAIRealtimeSessionInfo> {
   const creds = settings.credentials('openai');
   if (!creds.apiKey) {
     throw new Error('Configure an OpenAI API key in Settings before starting OpenAI Realtime.');

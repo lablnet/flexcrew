@@ -165,13 +165,13 @@ export function VoiceSettings({ snapshot, disabled, onSaved, onDirty }: VoiceSet
             )}
           </div>
           <SettingsRow
-            label="Interrupt by talking"
-            description="Off (recommended on speakers): the mic pauses while FlexCrew talks, so it can’t hear itself. Press Interrupt or Space to cut in. On: just start talking to cut in. Works best with headphones. Live voice calls always let you interrupt by talking."
+            label="Interrupt by talking (headphones)"
+            description="Turn this on only if you use headphones: then you can cut in just by starting to talk. Leave it off on speakers. The mic pauses while FlexCrew talks so it can’t hear itself, and you cut in with Interrupt or Space. Live voice calls always let you interrupt by talking."
           >
             <SettingsSwitch
               checked={!!vm.draft.voiceInterruptBySpeaking}
               disabled={locked}
-              label="Interrupt by talking"
+              label="Interrupt by talking (headphones)"
               onChange={(checked) => vm.update('voiceInterruptBySpeaking', checked)}
             />
           </SettingsRow>

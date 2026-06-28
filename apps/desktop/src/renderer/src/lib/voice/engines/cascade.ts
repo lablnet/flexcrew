@@ -6,7 +6,7 @@ import { startAudioCapture, type AudioCaptureHandle } from '../audioCaptureWorkl
 import type { SampledVideoFrame } from '../frameSampler.js';
 import { VoicePlaybackQueue, computeRmsLevel, downsampleTo16k, encodeWavBase64 } from '../pcmAudio.js';
 import { MIN_VOICED_SAMPLES_16K, VadSegmenter } from '../vadSegmenter.js';
-import { EchoGuard, SpokenEchoFilter, cascadeMicGate } from '../echoGuard.js';
+import { SpeakerTail, SpokenEchoFilter, cascadeMicGate } from '../echoProtection.js';
 import { CascadeSpeechQueue } from './cascadeTts.js';
 import {
   throwIfCancelled,
@@ -39,10 +39,10 @@ const MIN_MANUAL_FLUSH_SAMPLES = SAMPLE_RATE * 0.25;
  * Universal Cascade call: AudioWorklet capture → VAD segmentation → host STT → a normal
  * FlexCrew agent turn (the user's exact chat model, approvals included) → streaming TTS.
  * Speaking over the assistant (barge-in) cancels playback and interrupts the agent turn.
- * On speakers the mic also hears FlexCrew's own voice. By default the mic pauses while FlexCrew
- * speaks and the user cuts in with `interrupt()` (the Interrupt button). With "interrupt by talking"
- * on, `EchoGuard` ignores mic audio that isn't clearly louder than the echo instead. Either way
- * `SpokenEchoFilter` drops transcripts that repeat FlexCrew.
+ * On speakers the mic also hears FlexCrew's own voice, so by default the mic pauses while FlexCrew
+ * speaks (plus a short echo tail) and the user cuts in with `interrupt()` (the Interrupt button).
+ * With "interrupt by talking" on (headphones) the mic stays open. Either way `SpokenEchoFilter`
+ * drops transcripts that repeat FlexCrew.
  */
 export class CascadeEngine implements CallEngine {
   readonly kind = 'cascade' as const;
@@ -54,10 +54,8 @@ export class CascadeEngine implements CallEngine {
   private unsubscribers: Array<() => void> = [];
   private readonly segmenter = new VadSegmenter({ vad: { silenceHangoverMs: 850, maxUtteranceMs: 18_000 }, minVoicedSamples: MIN_VOICED_SAMPLES_16K });
   private readonly chunker = new StreamingSentenceChunker();
-  private readonly echoGuard = new EchoGuard<Int16Array>();
+  private readonly speakerTail = new SpeakerTail();
   private readonly spokenEcho = new SpokenEchoFilter();
-  /** FlexCrew's current speaker level (0..1), the reference the echo guard compares the mic against. */
-  private outputLevel = 0;
   /** True from the moment the user's own speech is detected until that utterance is handed off. */
   private userTurnOpen = false;
   /** True while the agent turn we started is still producing a reply we should speak. */
@@ -111,7 +109,6 @@ export class CascadeEngine implements CallEngine {
     this.muted = muted;
     if (muted) {
       this.segmenter.reset();
-      this.echoGuard.resetConfirmation();
       this.userTurnOpen = false;
       this.emit({ type: 'user-speaking', speaking: false });
       this.emit({ type: 'input-level', level: 0 });
@@ -206,8 +203,7 @@ export class CascadeEngine implements CallEngine {
   }
 
   private noteOutput(level: number): void {
-    this.outputLevel = level;
-    this.echoGuard.noteOutput(level, Date.now());
+    this.speakerTail.noteOutput(level, Date.now());
   }
 
   private onSamples(samples: Float32Array, sampleRate: number): void {
@@ -216,7 +212,7 @@ export class CascadeEngine implements CallEngine {
     const now = Date.now();
 
     const gate = cascadeMicGate({
-      assistantAudible: !!this.speech?.isBusy || this.echoGuard.isActive(now),
+      assistantAudible: !!this.speech?.isBusy || this.speakerTail.isActive(now),
       userTurnOpen: this.userTurnOpen,
       interruptBySpeaking: this.interruptBySpeaking(),
     });
@@ -226,22 +222,8 @@ export class CascadeEngine implements CallEngine {
       return;
     }
     this.emit({ type: 'input-level', level });
-    const pcm = downsampleTo16k(samples, sampleRate);
-    // Interrupt-by-talking: only clearly-louder-than-echo audio may reach speech detection.
-    if (gate === 'guard') {
-      const verdict = this.echoGuard.assess(pcm, level, this.outputLevel, (samples.length / sampleRate) * 1000, now);
-      if (verdict.kind !== 'barge-in') return;
-      this.bargeIn();
-      this.segmenter.reset();
-      // Replay what was heard while confirming so the start of the user's words isn't lost.
-      for (const item of verdict.buffered) this.feedSegmenter(item.chunk, item.level, item.atMs);
-      return;
-    }
-    this.feedSegmenter(pcm, level, now);
-  }
 
-  private feedSegmenter(pcm: Int16Array, level: number, now: number): void {
-    const { transition, segment } = this.segmenter.process(pcm, level, now);
+    const { transition, segment } = this.segmenter.process(downsampleTo16k(samples, sampleRate), level, now);
     if (transition === 'speech-start') {
       this.userTurnOpen = true;
       this.emit({ type: 'user-speaking', speaking: true });
@@ -259,7 +241,7 @@ export class CascadeEngine implements CallEngine {
   interrupt(): void {
     if (this.disposed) return;
     if (this.speech?.isBusy || this.replyActive) this.bargeIn();
-    this.echoGuard.clearAudible();
+    this.speakerTail.clear();
     this.segmenter.reset();
     this.userTurnOpen = false;
     this.emit({ type: 'state', event: { type: 'LISTENING' } });

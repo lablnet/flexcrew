@@ -108,6 +108,12 @@ export interface PresenceApprovalSummary {
   id: string;
   type: string;
   details: string;
+  /**
+   * Host-computed: whether the Desktop Crew may answer this approval (allow once / deny). Derived in
+   * Electron main from `canAnswerFromCrew` and whether `details` was shown untruncated; renderers can
+   * never set it, and the host re-checks the policy when the Crew answers.
+   */
+  crewCanAnswer: boolean;
 }
 
 /** Synchronized state snapshot broadcast from Electron main to Main Window and Desktop Crew. */

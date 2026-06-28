@@ -1,9 +1,10 @@
 import { localAgentCatalog } from '@flexcrew/core/services/settings/types.js';
 import type { ChatMessage } from '../../../../shared/types.js';
 import { MessageActions } from './MessageActions.js';
-import { useContext } from 'react';
+import { useContext, useRef } from 'react';
 import { MessageBranchingContext } from '../../contexts/MessageBranchingContext.js';
 import { useUserMessageControls } from '../../hooks/useUserMessageControls.js';
+import { useReadAloudHighlight } from '../../hooks/useReadAloudHighlight.js';
 import { VersionSwitcher } from './VersionSwitcher.js';
 import { UserMessageEditor } from './UserMessageEditor.js';
 import { cn } from '@lablnet/ui';
@@ -47,6 +48,9 @@ export function MessageBubble({ message, streaming, compact = false, onRetry }: 
   // Editing and version switching are offered in the main transcript only (not compact side chats).
   const branching = useContext(MessageBranchingContext);
   const controls = useUserMessageControls(message, compact ? null : branching);
+  // Assistant replies light up the sentence being read aloud; the ref is only attached to their body.
+  const readAloudBodyRef = useRef<HTMLDivElement>(null);
+  useReadAloudHighlight(readAloudBodyRef, displayContent);
 
   const body = (() => {
     if (message.kind === 'diff' || (message.role === 'tool' && isFileChangeResult(message.content))) {
@@ -84,7 +88,9 @@ export function MessageBubble({ message, streaming, compact = false, onRetry }: 
 
     return (
       <>
-        <MarkdownContent content={displayContent} />
+        <div ref={message.role === 'assistant' ? readAloudBodyRef : undefined}>
+          <MarkdownContent content={displayContent} />
+        </div>
         {message.attachments?.length ? (
           <MessageAttachments attachments={message.attachments} />
         ) : null}

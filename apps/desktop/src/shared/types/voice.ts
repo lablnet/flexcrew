@@ -1,4 +1,5 @@
 import type {
+  CrewApprovalChoice,
   CrewCharacterId,
   MediaPermissionStatus,
   OfflineModelsSnapshot,
@@ -14,6 +15,7 @@ import type {
 } from '@flexcrew/core/services/voice/index.js';
 
 export type {
+  CrewApprovalChoice,
   CrewCharacterId,
   MediaPermissionStatus,
   OfflineModelsSnapshot,
@@ -111,5 +113,10 @@ export interface CrewWindowApi {
   sendQuickPrompt: (text: string) => Promise<boolean>;
   transcribeAudio: (request: TranscribeAudioInput) => Promise<TranscribeAudioOutput>;
   triggerAction: (action: CrewActionType) => Promise<boolean>;
+  /**
+   * Allow once or deny the approval the Crew is showing. The host re-checks that `id` is the shown
+   * approval and that its type is safe to answer from the Crew; otherwise the promise rejects.
+   */
+  resolveApproval: (id: string, choice: CrewApprovalChoice) => Promise<boolean>;
   onPresenceUpdate: (cb: (snapshot: VoicePresenceSnapshot) => void) => () => void;
 }

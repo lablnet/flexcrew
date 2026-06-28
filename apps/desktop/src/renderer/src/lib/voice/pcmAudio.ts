@@ -127,6 +127,13 @@ export function base64ToFloat32Pcm(base64: string): Float32Array {
   return out;
 }
 
+/** When a scheduled clip becomes audible, relative to the moment it was scheduled. */
+export interface ScheduledClip {
+  /** Milliseconds from now until the clip starts playing (it queues behind earlier clips). */
+  startInMs: number;
+  durationMs: number;
+}
+
 /**
  * Gapless Web Audio PCM/encoded-audio playback queue with instant `.flush()` for barge-in.
  */
@@ -168,8 +175,11 @@ export class VoicePlaybackQueue {
     this.scheduleBuffer(ctx, audioBuf, computeRmsLevel(samples));
   }
 
-  /** Enqueue encoded audio (MP3/WAV from Cascade TTS). */
-  async enqueueEncoded(base64: string): Promise<void> {
+  /**
+   * Enqueue encoded audio (MP3/WAV from Cascade TTS). Resolves with when the clip will be heard,
+   * or null when it was discarded because playback was flushed or disposed while decoding.
+   */
+  async enqueueEncoded(base64: string): Promise<ScheduledClip | null> {
     const binary = atob(base64);
     const bytes = new Uint8Array(binary.length);
     for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
@@ -177,12 +187,17 @@ export class VoicePlaybackQueue {
     const version = this.version;
     const audioBuf = await ctx.decodeAudioData(bytes.buffer.slice(0));
     // The user may have barged in (flush) or the call ended (dispose) while decoding.
-    if (version !== this.version || ctx !== this.ctx || ctx.state === 'closed') return;
+    if (version !== this.version || ctx !== this.ctx || ctx.state === 'closed') return null;
     const level = computeRmsLevel(audioBuf.getChannelData(0));
-    this.scheduleBuffer(ctx, audioBuf, level);
+    const startAt = this.scheduleBuffer(ctx, audioBuf, level);
+    return {
+      startInMs: Math.max(0, (startAt - ctx.currentTime) * 1000),
+      durationMs: audioBuf.duration * 1000,
+    };
   }
 
-  private scheduleBuffer(ctx: AudioContext, buffer: AudioBuffer, level: number): void {
+  /** Schedule a buffer right after the previous one; returns its start time on the context clock. */
+  private scheduleBuffer(ctx: AudioContext, buffer: AudioBuffer, level: number): number {
     const source = ctx.createBufferSource();
     source.buffer = buffer;
     source.connect(ctx.destination);
@@ -207,6 +222,7 @@ export class VoicePlaybackQueue {
     };
 
     source.start(startAt);
+    return startAt;
   }
 
   /** Immediately stop all queued and playing audio (used on user barge-in or call end). */

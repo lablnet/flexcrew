@@ -20,6 +20,7 @@ export const CREW_ALLOWED_CHANNELS: ReadonlySet<string> = new Set([
   'crew:focus-main',
   'crew:quick-prompt',
   'crew:trigger-action',
+  'crew:resolve-approval',
   'voice:transcribe',
 ]);
 

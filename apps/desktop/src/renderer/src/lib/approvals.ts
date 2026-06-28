@@ -1,13 +1,8 @@
-/**
- * Approval kinds that must be confirmed every time. Network access from the VM, connected-app
- * actions and access to paths outside the workspace are never remembered as "always allow".
+/*
+ * Renderer view of the shared approval policy. The rules live in core
+ * (`services/voice/approvalPolicy.ts`) so the main window, the call view and the Desktop Crew agree.
  */
-const ALWAYS_CONFIRM_TYPES: ReadonlySet<string> = new Set(['skill_network', 'integration_action', 'filesystem_access']);
-
-/** Whether an approval of this type may offer a persistent "Always allow" choice. */
-export function canAlwaysAllow(type: string): boolean {
-  return !ALWAYS_CONFIRM_TYPES.has(type);
-}
+export { approvalTypeLabel, canAlwaysAllow, canAnswerFromCrew } from '@flexcrew/core/services/voice/approvalPolicy.js';
 
 /** Button label for the persistent choice; desktop control remembers the target app. */
 export function alwaysAllowLabel(type: string): string {

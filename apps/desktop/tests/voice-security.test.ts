@@ -105,3 +105,12 @@ test('avatars are imported into the managed location and only that file is ever 
     fs.rmSync(home, { recursive: true, force: true });
   }
 });
+
+test('crew may answer approvals only through crew:resolve-approval, never the general approval route', () => {
+  assert.equal(isChannelAllowedForScope('crew', 'crew:resolve-approval'), true);
+  for (const channel of ['agent:approve', 'agent:resolve-approval', 'agent:qa-answer']) {
+    assert.equal(isChannelAllowedForScope('crew', channel), false, channel);
+  }
+  const preload = fs.readFileSync(path.join(import.meta.dirname, '../src/preload/crew.ts'), 'utf8');
+  assert.match(preload, /ipcRenderer\.invoke\('crew:resolve-approval', id, choice\)/);
+});

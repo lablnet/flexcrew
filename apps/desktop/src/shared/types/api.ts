@@ -12,6 +12,19 @@ import type { SideChatEvent, SideChatRequest } from './sideChat.js';
 
 export type { ApprovalChoice };
 
+/** A finished voice call to summarise into the chat it belonged to (`voice:summarize-call`). */
+export interface VoiceCallSummaryInput {
+  sessionName: string;
+  entries: Array<{ role: 'user' | 'assistant' | 'tool'; text: string }>;
+  /** Call length in seconds, shown next to the summary heading. */
+  durationSeconds?: number;
+}
+
+/** Outcome of a call summary; `added: false` covers skipped (setting off, too short, chat changed) and failed. */
+export type VoiceCallSummaryResult =
+  | { added: true }
+  | { added: false; reason: 'disabled' | 'too-short' | 'session-changed' | 'empty' | 'failed'; error?: string };
+
 export interface AgentApi {
   getVmStatus(): Promise<DesktopAgentState['vmStatus']>;
   getNativeRuntime(): Promise<import('@flexcrew/core/types/nativeRuntime.js').NativeRuntimeStatus>;
@@ -460,6 +473,8 @@ export interface AgentApi {
     hasCamera?: boolean;
   }) => Promise<boolean>;
   saveVoiceTranscript: (role: 'user' | 'assistant', text: string, modelLabel?: string) => Promise<boolean>;
+  /** After a call ends: add a short summary note to that chat (skipped when the setting is off or the call was tiny). */
+  summarizeVoiceCall: (input: VoiceCallSummaryInput) => Promise<VoiceCallSummaryResult>;
   getVoicePresence: () => Promise<import('./voice.js').VoicePresenceSnapshot>;
   updateVoicePresence: (
     patch: import('./voice.js').VoicePresencePatch

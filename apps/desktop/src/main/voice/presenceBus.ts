@@ -13,6 +13,7 @@ import type { VoicePresenceWire } from '../../shared/types/voice.js';
 import { desktopSettings } from '../settings/settingsService.js';
 import { loadManagedAvatarDataUrl } from '../crews/crewAvatar.js';
 import { sanitizePresencePatch } from './presencePatch.js';
+import { summarizeApproval, type ShownApproval } from '../crews/crewApprovals.js';
 
 interface InternalPresenceState {
   callActive: boolean;
@@ -79,6 +80,8 @@ class VoicePresenceBus {
 
   /** Outstanding approvals in arrival order; the first one is shown. */
   private readonly pendingApprovals = new Map<string, PresenceApprovalSummary>();
+  /** Which approval is currently first and since when; drives the Crew arm delay. */
+  private shown: { id: string; at: number } | null = null;
   private completionTimer: ReturnType<typeof setTimeout> | null = null;
   private broadcastTimer: ReturnType<typeof setTimeout> | null = null;
   private lastBroadcastAt = 0;
@@ -110,6 +113,23 @@ class VoicePresenceBus {
   private currentApproval(): PresenceApprovalSummary | null {
     const first = this.pendingApprovals.values().next();
     return first.done ? null : first.value;
+  }
+
+  /** Re-stamp `shown` whenever a different approval becomes the first outstanding one. */
+  private trackShownApproval(): void {
+    const current = this.currentApproval();
+    if (!current) this.shown = null;
+    else if (this.shown?.id !== current.id) this.shown = { id: current.id, at: Date.now() };
+  }
+
+  /**
+   * The approval presence surfaces currently show (the only one the Desktop Crew may answer), with
+   * the time it became visible. Returns a copy so callers cannot mutate bus state.
+   */
+  shownApproval(): ShownApproval | null {
+    const current = this.currentApproval();
+    if (!current || this.shown?.id !== current.id) return null;
+    return { approval: { ...current }, shownAt: this.shown.at };
   }
 
   /** Full snapshot (including the avatar) for request/response callers. */
@@ -250,12 +270,9 @@ class VoicePresenceBus {
         this.broadcast();
         break;
       case 'agent:approval-needed': {
-        const id = String(data.id ?? '');
-        this.pendingApprovals.set(id, {
-          id,
-          type: String(data.type ?? 'approval').slice(0, 64),
-          details: String(data.details ?? 'Action needs your confirmation').slice(0, 500),
-        });
+        const summary = summarizeApproval(data);
+        this.pendingApprovals.set(summary.id, summary);
+        this.trackShownApproval();
         this.broadcast();
         break;
       }
@@ -270,12 +287,14 @@ class VoicePresenceBus {
         this.state.agentProcessing = false;
         this.state.activeToolLabel = null;
         this.pendingApprovals.clear();
+        this.trackShownApproval();
         this.broadcast();
         break;
       case 'agent:turn-end':
         this.state.agentProcessing = false;
         this.state.activeToolLabel = null;
         this.pendingApprovals.clear();
+        this.trackShownApproval();
         if (!this.state.hasError) {
           this.state.recentCompletion = true;
           this.clearCompletionTimer();
@@ -294,6 +313,7 @@ class VoicePresenceBus {
   /** Remove one resolved approval; the next outstanding approval (if any) is shown instead. */
   clearPendingApproval(id: string): void {
     if (!this.pendingApprovals.delete(id)) return;
+    this.trackShownApproval();
     this.broadcast();
   }
 

@@ -9,7 +9,7 @@ import {
   type VoiceCapabilitiesSummary,
 } from '@flexcrew/core/services/voice/index.js';
 import { desktopSettings } from '../settings/settingsService.js';
-import { getCurrentState, sendMessage } from '../agentHost.js';
+import { appendExternalTurn, getCurrentState, getIntegrationRuntime, sendMessage } from '../agentHost.js';
 import { showOpenDialog, parentFromEvent } from '../dialogUtils.js';
 import {
   getMediaPermissionStatus,
@@ -24,6 +24,7 @@ import { synthesizeSpeech } from '../voice/ttsService.js';
 import { createOpenAIRealtimeSession } from '../voice/openaiRealtimeBridge.js';
 import { GeminiLiveBridge } from '../voice/geminiLiveBridge.js';
 import { recordVoiceTranscript, runVoiceAgentTask } from '../voice/voiceToolBridge.js';
+import { createCallSummaryService } from '../voice/callSummaryService.js';
 import { getConfiguredProviders, voiceContext } from '../voice/voiceProviders.js';
 import { voicePresenceBus } from '../voice/presenceBus.js';
 import { crewWindowManager } from '../crews/crewWindow.js';
@@ -33,6 +34,7 @@ import { focusPrimaryWindow, getPrimaryWindow, sendToPrimaryWindow } from '../wi
 import { validateExistingAttachments } from '../attachmentValidation.js';
 import {
   parseAgentTask,
+  parseCallSummaryInput,
   parseCapabilitiesOverride,
   parseCascadeTurn,
   parseCrewAction,
@@ -76,6 +78,13 @@ function bridgeFor(sender: WebContents): GeminiLiveBridge {
   sender.on('did-navigate', release);
   return bridge;
 }
+
+/** "Call summary when you hang up", writing through the same external-turn path as voice captions. */
+const callSummaries = createCallSummaryService({
+  isEnabled: () => desktopSettings.store.read().preferences.voiceCallSummary !== false,
+  activeAgent: () => getIntegrationRuntime()?.agent,
+  appendExternalTurn,
+});
 
 function activeProvider() {
   const state = getCurrentState();
@@ -250,6 +259,8 @@ export function registerVoiceAndCrewHandlers(handle: HandleFn): void {
     const parsed = parseTranscript(role, text, modelLabel);
     return recordVoiceTranscript(parsed.role, parsed.text, parsed.modelLabel);
   });
+
+  handle('voice:summarize-call', (_e, rawInput: unknown) => callSummaries.summarize(parseCallSummaryInput(rawInput)));
 
   // ---- Presence bus (Main <-> Desktop Crew sync) ----
   handle('voice:get-presence', () => voicePresenceBus.snapshot());

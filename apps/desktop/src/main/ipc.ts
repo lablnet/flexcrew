@@ -11,11 +11,14 @@ import { registerWorkspaceIpcHandlers } from './ipc/workspaceHandlers.js';
 import { registerTaskAndScheduleHandlers } from './ipc/taskHandlers.js';
 import { registerDesktopControlHandlers } from './ipc/desktopControlHandlers.js';
 import { registerVoiceAndCrewHandlers } from './ipc/voiceHandlers.js';
+import { registerCrewApprovalHandlers } from './ipc/crewApprovalHandlers.js';
+import { voicePresenceBus } from './voice/presenceBus.js';
 import { getDataHubScheduleRunner } from './datahub/scheduleRunner.js';
 import {
   askFinance,
   selectFinanceWorkspace,
   getCurrentState,
+  resolveApproval,
 } from './agentHost.js';
 import {
   listDatasets,
@@ -62,6 +65,10 @@ export function registerIpcHandlers(): void {
   registerTaskAndScheduleHandlers(handle);
   registerDesktopControlHandlers(handle, () => getCurrentState()?.sessionName || 'default');
   registerVoiceAndCrewHandlers(handle);
+  registerCrewApprovalHandlers(handle, {
+    shownApproval: () => voicePresenceBus.shownApproval(),
+    resolveApproval,
+  });
 
   // Finance context actions
   handle('finance:select', (_event, id: string) => selectFinanceWorkspace(id));

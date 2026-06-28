@@ -321,3 +321,9 @@ summary,
     scroll-behavior: auto !important;
   }
 }
+
+/* Sentence being spoken by "Read aloud" (CSS Custom Highlight API; see lib/voice/textHighlight.ts). */
+::highlight(flexcrew-read-aloud) {
+  background-color: rgb(var(--c-brand) / 0.28);
+  color: inherit;
+}

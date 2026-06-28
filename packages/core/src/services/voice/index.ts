@@ -6,3 +6,5 @@ export * from './voicePrompt.js';
 export * from './offlineModels.js';
 export * from './transcriptFilter.js';
 export * from './speechRate.js';
+export * from './callSummary.js';
+export * from './approvalPolicy.js';

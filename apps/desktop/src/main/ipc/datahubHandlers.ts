@@ -18,7 +18,7 @@ import { dataHubBrowser, type DataHubBrowserService } from '../browser/datahubBr
 /** Narrow IPC's dependency to the browser operations it actually needs. */
 type BrowserHost = Pick<
   DataHubBrowserService,
-  'state' | 'setBounds' | 'open' | 'control' | 'builderAction' | 'builderTemplate' | 'tabAction' | 'setDevice' | 'popout' | 'dock'
+  'state' | 'setBounds' | 'setOccluded' | 'open' | 'control' | 'builderAction' | 'builderTemplate' | 'tabAction' | 'setDevice' | 'popout' | 'dock'
 >;
 
 type Handle = (
@@ -126,6 +126,10 @@ export function registerDataHubHandlers(
       return getStorageProvider().datahub.getDatasetView!(id, runId, offset, limit, search);
     }
   );
+  handle('datahub:browser-occlude', (_event, name: unknown, occluded: unknown) => {
+    if (typeof name !== 'string' || typeof occluded !== 'boolean') throw new Error('Invalid occlusion request.');
+    browser.setOccluded(name, occluded);
+  });
   handle('datahub:browser-bounds', (event, name: string, bounds: unknown) => {
     const parsed = BrowserBoundsSchema.parse(bounds);
     if (parsed && !active(name)) return null;

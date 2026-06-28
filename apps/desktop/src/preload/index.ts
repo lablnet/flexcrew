@@ -591,6 +591,8 @@ const agentApi = {
   }) => ipcRenderer.invoke('voice:send-cascade-turn', input),
   saveVoiceTranscript: (role: 'user' | 'assistant', text: string, modelLabel?: string) =>
     ipcRenderer.invoke('voice:save-transcript', role, text, modelLabel),
+  summarizeVoiceCall: (input: import('../shared/types/api.js').VoiceCallSummaryInput) =>
+    ipcRenderer.invoke('voice:summarize-call', input),
   getVoicePresence: async () => {
     const snapshot = (await ipcRenderer.invoke('voice:get-presence')) as import('../shared/types/voice.js').VoicePresenceSnapshot;
     presenceAvatarDataUrl = snapshot.crewCustomAvatarDataUrl;

@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer } from 'electron';
 import type {
   CrewActionType,
+  CrewApprovalChoice,
   CrewWindowApi,
   TranscribeAudioInput,
   VoicePresenceSnapshot,
@@ -39,6 +40,7 @@ const crewApi: CrewWindowApi = {
   sendQuickPrompt: (text: string) => ipcRenderer.invoke('crew:quick-prompt', text),
   transcribeAudio: (request: TranscribeAudioInput) => ipcRenderer.invoke('voice:transcribe', request),
   triggerAction: (action: CrewActionType) => ipcRenderer.invoke('crew:trigger-action', action),
+  resolveApproval: (id: string, choice: CrewApprovalChoice) => ipcRenderer.invoke('crew:resolve-approval', id, choice),
   onPresenceUpdate: (cb: (snapshot: VoicePresenceSnapshot) => void) => {
     const listener = (_event: unknown, wire: VoicePresenceWire) => cb(withAvatar(wire));
     ipcRenderer.on('voice:presence-update', listener);

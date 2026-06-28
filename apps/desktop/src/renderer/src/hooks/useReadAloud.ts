@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import { useVoiceCallLauncher } from '../contexts/VoiceCallContext.js';
-import { getReadAloudPlayer, type ReadAloudStatus } from '../lib/voice/readAloud.js';
+import { getReadAloudPlayer, readAloudKey, type ReadAloudStatus } from '../lib/voice/readAloud.js';
 
 /**
  * Read-aloud state for one chat message. Only one message plays at a time; it is unavailable during
@@ -10,8 +10,7 @@ export function useReadAloud(text: string) {
   const player = getReadAloudPlayer();
   const snapshot = useSyncExternalStore(player.subscribe, player.getSnapshot);
   const { callOpen } = useVoiceCallLauncher();
-  // The message text identifies it; identical replies share state, which is harmless.
-  const key = text;
+  const key = readAloudKey(text);
   const isActive = snapshot.activeKey === key;
   const status: ReadAloudStatus = isActive ? snapshot.status : 'idle';
   const error = snapshot.error?.key === key ? snapshot.error.message : '';

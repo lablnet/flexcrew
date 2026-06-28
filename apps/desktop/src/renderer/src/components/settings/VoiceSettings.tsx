@@ -3,7 +3,7 @@ import { Button, cn } from '@lablnet/ui';
 import type { SettingsSnapshot } from '@flexcrew/core/services/settings/types.js';
 import { useVoiceSettings } from '../../hooks/useVoiceSettings.js';
 import { dispatchAppCommand } from '../../lib/appCommands.js';
-import { dictationLanguageOptions, optionLabel } from '../../lib/voice/voiceSettingsView.js';
+import { CALL_SUMMARY_SETTING, dictationLanguageOptions, optionLabel } from '../../lib/voice/voiceSettingsView.js';
 import { OfflineVoiceModelsCard } from './OfflineVoiceModelsCard.js';
 import { SettingsSwitch } from './ModelList.js';
 import { settingsInputClass } from './ProviderSettings.js';
@@ -181,6 +181,14 @@ export function VoiceSettings({ snapshot, disabled, onSaved, onDirty }: VoiceSet
               disabled={locked}
               label="Interrupt by talking (headphones)"
               onChange={(checked) => vm.update('voiceInterruptBySpeaking', checked)}
+            />
+          </SettingsRow>
+          <SettingsRow label={CALL_SUMMARY_SETTING.label} description={CALL_SUMMARY_SETTING.description}>
+            <SettingsSwitch
+              checked={vm.callSummaryEnabled}
+              disabled={locked}
+              label={CALL_SUMMARY_SETTING.label}
+              onChange={(checked) => vm.update('voiceCallSummary', checked)}
             />
           </SettingsRow>
           <SettingsRow

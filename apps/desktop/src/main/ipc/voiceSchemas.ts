@@ -1,5 +1,10 @@
 import { OFFLINE_VOICE_MODELS, type OfflineVoiceModelId } from '@flexcrew/core/services/voice/offlineModels.js';
 import { SPEECH_RATE_MAX, SPEECH_RATE_MIN } from '@flexcrew/core/services/voice/speechRate.js';
+import {
+  CALL_SUMMARY_MAX_ENTRIES,
+  CALL_SUMMARY_MAX_ENTRY_CHARS,
+  type CallTranscriptEntry,
+} from '@flexcrew/core/services/voice/callSummary.js';
 import type { CrewActionType, SynthesizeSpeechInput, TranscribeAudioInput } from '../../shared/types/voice.js';
 
 /**
@@ -186,4 +191,41 @@ export function parseCapabilitiesOverride(raw: unknown): CapabilitiesOverride | 
     return { engine: 'native-realtime', provider: input.provider };
   }
   fail('Invalid engine override.');
+}
+
+/** Longest session name accepted by the call-summary route. */
+export const MAX_SESSION_NAME_CHARS = 256;
+/** Whole call transcript cap for one summary request (≈ 400 KB of text). */
+export const MAX_CALL_SUMMARY_TOTAL_CHARS = 400_000;
+/** Longest call duration accepted (one day). */
+const MAX_CALL_SECONDS = 24 * 60 * 60;
+const SUMMARY_ROLES: ReadonlySet<string> = new Set(['user', 'assistant', 'tool']);
+
+export interface CallSummaryInput {
+  sessionName: string;
+  entries: CallTranscriptEntry[];
+  durationSeconds?: number;
+}
+
+/** `voice:summarize-call`: the chat the call belonged to and its captions, bounded per entry and overall. */
+export function parseCallSummaryInput(raw: unknown): CallSummaryInput {
+  const input = record(raw, 'Call summary request');
+  const sessionName = boundedText(input.sessionName, MAX_SESSION_NAME_CHARS, 'Session name');
+  if (!Array.isArray(input.entries)) fail('Call transcript must be a list.');
+  if (input.entries.length > CALL_SUMMARY_MAX_ENTRIES) fail('Call transcript has too many entries.');
+  let total = 0;
+  const entries = input.entries.map((rawEntry: unknown): CallTranscriptEntry => {
+    const entry = record(rawEntry, 'Transcript entry');
+    if (typeof entry.role !== 'string' || !SUMMARY_ROLES.has(entry.role)) fail('Invalid transcript role.');
+    const text = boundedText(entry.text, CALL_SUMMARY_MAX_ENTRY_CHARS, 'Transcript entry', { allowEmpty: true });
+    total += text.length;
+    if (total > MAX_CALL_SUMMARY_TOTAL_CHARS) fail('Call transcript is too large.');
+    return { role: entry.role as CallTranscriptEntry['role'], text };
+  });
+  return { sessionName, entries, durationSeconds: optional(input.durationSeconds, callSeconds) };
+}
+
+function callSeconds(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < 0 || value > MAX_CALL_SECONDS) fail('Invalid call duration.');
+  return value;
 }

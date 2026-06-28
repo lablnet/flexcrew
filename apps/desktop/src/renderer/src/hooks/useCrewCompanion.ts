@@ -1,5 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react';
-import type { VoicePresenceSnapshot } from '@flexcrew/core/services/voice/index.js';
+import {
+  CREW_APPROVAL_ARM_DELAY_MS,
+  type CrewApprovalChoice,
+  type PresenceApprovalSummary,
+  type VoicePresenceSnapshot,
+} from '@flexcrew/core/services/voice/index.js';
+import { approvalTypeLabel } from '../lib/approvals.js';
 import { useComposerDictation } from './useComposerDictation.js';
 
 const DEFAULT_PRESENCE: VoicePresenceSnapshot = {
@@ -21,6 +27,67 @@ const DEFAULT_PRESENCE: VoicePresenceSnapshot = {
   updatedAt: Date.now(),
 };
 
+/** Short, user-facing text for a rejected Crew approval answer (IPC errors carry a technical prefix). */
+function approvalErrorText(error: unknown): string {
+  const raw = error instanceof Error ? error.message : String(error ?? '');
+  const message = raw.replace(/^Error invoking remote method '[^']+': (Error: )?/, '').trim();
+  return message || 'Could not answer this approval. Open FlexCrew to review it.';
+}
+
+/**
+ * Approval answering for the Crew bubble. Buttons arm only after the approval has been on screen for
+ * `CREW_APPROVAL_ARM_DELAY_MS` (the host enforces the same delay), busy/error state resets whenever
+ * a different approval is shown, and whether answering is offered at all comes from the host-computed
+ * `crewCanAnswer` flag.
+ */
+function useCrewApproval(approval: PresenceApprovalSummary | null) {
+  const approvalId = approval?.id ?? null;
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [armed, setArmed] = useState(false);
+  const busyRef = useRef(false);
+
+  useEffect(() => {
+    setError(null);
+    setArmed(false);
+    if (!approvalId) return;
+    const timer = setTimeout(() => setArmed(true), CREW_APPROVAL_ARM_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [approvalId]);
+
+  const resolve = useCallback(
+    async (choice: CrewApprovalChoice) => {
+      const api = window.crewApi;
+      if (!approvalId || !api || busyRef.current) return;
+      busyRef.current = true;
+      setBusy(true);
+      setError(null);
+      try {
+        await api.resolveApproval(approvalId, choice);
+      } catch (err) {
+        setError(approvalErrorText(err));
+      } finally {
+        busyRef.current = false;
+        setBusy(false);
+      }
+    },
+    [approvalId]
+  );
+
+  return {
+    approval,
+    typeLabel: approval ? approvalTypeLabel(approval.type) : '',
+    canAnswer: !!approval?.crewCanAnswer,
+    busy,
+    error,
+    /** "Allow once" waits for the arm delay; "Deny" never does because it only takes power away. */
+    allowDisabled: busy || !armed,
+    denyDisabled: busy,
+    allowOnce: () => void resolve('once'),
+    deny: () => void resolve('deny'),
+  };
+}
+
 /**
  * Headless state & IPC controller for the floating Desktop Crew companion window.
  * Manages transparent click-through hit-testing, smooth dragging, live presence updates,
@@ -32,6 +99,8 @@ export function useCrewCompanion() {
   const [promptOpen, setPromptOpen] = useState(false);
   const [promptText, setPromptText] = useState('');
   const [sending, setSending] = useState(false);
+
+  const approval = useCrewApproval(presence.pendingApproval);
 
   const promptInputRef = useRef<HTMLInputElement>(null);
   const draggingRef = useRef(false);
@@ -119,6 +188,7 @@ export function useCrewCompanion() {
 
   return {
     presence,
+    approval,
     expanded,
     setExpanded,
     promptOpen,

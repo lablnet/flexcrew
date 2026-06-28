@@ -111,6 +111,13 @@ export function voiceChoices(availability: VoiceAvailability) {
   };
 }
 
+/** Copy for the "call summary when you hang up" switch in the Voice calls card. */
+export const CALL_SUMMARY_SETTING = {
+  label: 'Add a summary to the chat when a call ends',
+  description:
+    'After you hang up, FlexCrew writes a short note in the chat: what you talked about, any decisions, and follow-up tasks. Very short calls are skipped.',
+} as const;
+
 export type CallEngineChoice ='auto' | 'cascade' | 'pinned';
 
 export const CALL_ENGINE_CHOICES: ReadonlyArray<ExplainedOption<CallEngineChoice>> = [

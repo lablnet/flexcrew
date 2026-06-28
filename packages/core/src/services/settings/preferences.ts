@@ -117,6 +117,8 @@ export const preferencesSchema = z.object({
   voiceSpeechRate: z.number().min(SPEECH_RATE_MIN).max(SPEECH_RATE_MAX).default(SPEECH_RATE_DEFAULT),
   /** Voice calls with the chat model: let the user cut in by talking (headphones). Off = mic pauses while FlexCrew speaks. */
   voiceInterruptBySpeaking: z.boolean().default(false),
+  /** After a voice call ends, add a short assistant note to the chat (topics, decisions, follow-ups). Very short calls are skipped. */
+  voiceCallSummary: z.boolean().default(true),
   crewEnabled: z.boolean().default(false),
   crewCharacterId: z.enum(['spark', 'bolt', 'hoot', 'sprout', 'custom']).default('spark'),
   crewFollowAgentMode: z.boolean().default(false),

@@ -3,7 +3,9 @@ import {
   INITIAL_CALL_STATE,
   isCallSupportedForMode,
   reduceCallState,
+  toCallSummaryEntries,
   type VoiceCallResolution,
+  type VoiceTranscriptEntry,
 } from '@flexcrew/core/services/voice/index.js';
 import type { AgentMode } from '@flexcrew/core/types/agent.js';
 import type { PendingApproval } from '../../../shared/types/approval.js';
@@ -39,6 +41,8 @@ export interface UseVoiceCallOptions {
    * Off by default, so the mic pauses while FlexCrew speaks (it can't hear itself) and Interrupt cuts in.
    */
   interruptBySpeaking?: boolean;
+  /** Voice setting: after hanging up, add a short summary note (topics, decisions, follow-ups) to the chat. */
+  callSummary?: boolean;
   onInterrupt: () => void;
   onOpenSettings: () => void;
 }
@@ -53,6 +57,9 @@ const MIC_CONSTRAINTS: MediaTrackConstraints = {
   channelCount: 1,
 };
 
+/** Longest call duration the summary route accepts. */
+const MAX_CALL_SECONDS = 24 * 60 * 60;
+
 /** How long the "calls unavailable here" notice stays visible. */
 const NOTICE_MS = 5000;
 
@@ -63,6 +70,18 @@ function stopTracks(stream: MediaStream | null): void {
 function modeLabel(mode: string | undefined): string {
   if (!mode) return 'this';
   return mode === 'build' ? 'Code' : `${mode[0]!.toUpperCase()}${mode.slice(1)}`;
+}
+
+/**
+ * Ask the host to add a summary of the finished call to the chat it belonged to. Fire-and-forget:
+ * the user has already hung up, so a skipped or failed summary is never surfaced as an error.
+ */
+function requestCallSummary(sessionName: string, transcript: readonly VoiceTranscriptEntry[], startedAt: number): void {
+  const entries = toCallSummaryEntries(transcript);
+  if (!sessionName || entries.length === 0) return;
+  // The host accepts up to one day; a longer call still gets its note.
+  const durationSeconds = Math.min(MAX_CALL_SECONDS, Math.max(0, Math.round((Date.now() - startedAt) / 1000)));
+  void window.agentApi.summarizeVoiceCall({ sessionName, entries, durationSeconds }).catch(() => {});
 }
 
 function startErrorMessage(error: unknown): string {
@@ -98,6 +117,10 @@ export function useVoiceCall(options: UseVoiceCallOptions) {
 
   const latest = useRef(options);
   latest.current = options;
+  const transcriptRef = useRef(transcript);
+  transcriptRef.current = transcript;
+  /** When the current call started and in which chat (kept across engine-override restarts); null when no call is up. */
+  const callStartRef = useRef<{ at: number; sessionName: string } | null>(null);
   const openRef = useRef(open);
   openRef.current = open;
   const micMutedRef = useRef(false);
@@ -165,10 +188,20 @@ export function useVoiceCall(options: UseVoiceCallOptions) {
     // Hanging up mid-reply must stop the agent from typing on. Read this before the engine is
     // released; the same Stop as the chat's button keeps the partial reply and the call's messages.
     const stopReply = engineRef.current?.hasActiveReply?.() ?? false;
+    // Snapshot what the summary needs before anything is reset; captions stay until the next call.
+    const transcriptAtEnd = transcriptRef.current;
+    const started = callStartRef.current;
+    callStartRef.current = null;
     generationRef.current++;
     dispatch({ type: 'END' });
     releaseEngine();
     if (stopReply) latest.current.onInterrupt();
+    // Requested after the Stop so the note lands after the partial reply (the host queues it while
+    // the interrupted turn settles).
+    // The chat the call started in is passed; the host skips the note if another chat is open now.
+    if (started && latest.current.callSummary !== false) {
+      requestCallSummary(started.sessionName, transcriptAtEnd, started.at);
+    }
     mediaRef.current.stopAllMedia();
     micMutedRef.current = false;
     setOpen(false);
@@ -198,7 +231,10 @@ export function useVoiceCall(options: UseVoiceCallOptions) {
       setOpen(true);
       setMinimized(false);
       setMicMuted(false);
-      if (!override) clearTranscript();
+      if (!override) {
+        clearTranscript();
+        callStartRef.current = { at: Date.now(), sessionName: latest.current.sessionName };
+      }
       dispatch({ type: 'START', statusText: 'Preparing voice session…' });
 
       try {

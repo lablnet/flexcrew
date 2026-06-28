@@ -10,6 +10,10 @@ import { VoicePlaybackQueue } from './pcmAudio.js';
  * Text goes through the same sentence chunker as voice calls, so markdown, links and code blocks
  * are spoken naturally, and each sentence is synthesized and played in order: speech starts after
  * the first sentence instead of waiting for the whole reply.
+ *
+ * The snapshot also tracks which sentence is audible right now (`sentenceIndex` into `sentences`)
+ * so the message can highlight it while it is read. The speech queue reports how long until each
+ * sentence starts; the player waits that long before advancing, so the highlight follows the voice.
  */
 
 export type ReadAloudStatus = 'idle' | 'loading' | 'playing';
@@ -20,6 +24,10 @@ export interface ReadAloudSnapshot {
   status: ReadAloudStatus;
   /** Last failure, tied to the message it happened on, until that message is played again. */
   error: { key: string; message: string } | null;
+  /** Index into `sentences` of the sentence being heard now; null before the first one starts. */
+  sentenceIndex: number | null;
+  /** Speakable sentences of the active message, in reading order (empty when idle). */
+  sentences: readonly string[];
 }
 
 export interface ReadAloudDeps {
@@ -27,9 +35,20 @@ export interface ReadAloudDeps {
   createPlayback: (onStateChange: (playing: boolean) => void) => VoicePlaybackQueue;
   /** Browser speech used when the host returns text only (computer's built-in voice). */
   speechSynthesis: SpeechSynthesis | null;
+  /** Timer functions (injectable for tests); default to the global setTimeout/clearTimeout. */
+  setTimer?: (callback: () => void, ms: number) => unknown;
+  clearTimer?: (handle: unknown) => void;
 }
 
-const IDLE: ReadAloudSnapshot = { activeKey: null, status: 'idle', error: null };
+const NO_SENTENCES: readonly string[] = Object.freeze([]);
+
+const IDLE: ReadAloudSnapshot = { activeKey: null, status: 'idle', error: null, sentenceIndex: null, sentences: NO_SENTENCES };
+
+/** The key a message is read under; shared by the button and the highlight so they always agree. */
+export function readAloudKey(text: string): string {
+  // The message text identifies it; identical replies share state, which is harmless.
+  return text;
+}
 
 /** Split a message into speakable sentences (markdown stripped, code blocks summarised). */
 export function speakableSentences(text: string): string[] {
@@ -44,6 +63,8 @@ export class ReadAloudPlayer {
   private speech: CascadeSpeechQueue | null = null;
   /** Bumped on every play/stop so late callbacks from an earlier message are ignored. */
   private run = 0;
+  /** Pending "advance the highlight" timers for the current message. */
+  private readonly timers = new Set<unknown>();
 
   constructor(private readonly deps: ReadAloudDeps) {}
 
@@ -66,8 +87,9 @@ export class ReadAloudPlayer {
   /** Stop whatever is being read. */
   stop(): void {
     this.run++;
+    this.clearTimers();
     this.speech?.cancel();
-    this.set({ activeKey: null, status: 'idle', error: this.snapshot.error });
+    this.set({ ...IDLE, error: this.snapshot.error });
   }
 
   private play(key: string, text: string): void {
@@ -76,7 +98,7 @@ export class ReadAloudPlayer {
     if (sentences.length === 0) return;
     const run = this.run;
     const speech = this.ensureSpeech();
-    this.set({ activeKey: key, status: 'loading', error: null });
+    this.set({ activeKey: key, status: 'loading', error: null, sentenceIndex: null, sentences: Object.freeze(sentences) });
     speech.beginTurn();
     for (const sentence of sentences) speech.enqueue(sentence);
     void speech.whenIdle().then(() => {
@@ -101,14 +123,43 @@ export class ReadAloudPlayer {
       onLevel: (level) => {
         if (level > 0) this.markPlaying();
       },
+      // The queue numbers sentences per turn, and play() enqueues exactly `sentences` in one turn.
+      onSentenceStart: (index, _sentence, startInMs) => this.scheduleSentence(this.run, index, startInMs),
       onError: (message) => {
         const key = this.snapshot.activeKey;
         this.run++;
+        this.clearTimers();
         this.speech?.cancel();
-        this.set({ activeKey: null, status: 'idle', error: key ? { key, message } : null });
+        this.set({ ...IDLE, error: key ? { key, message } : null });
       },
     });
     return this.speech;
+  }
+
+  /** Move the highlight to sentence `index` once it becomes audible, `startInMs` from now. */
+  private scheduleSentence(run: number, index: number, startInMs: number): void {
+    if (run !== this.run || this.snapshot.activeKey === null) return;
+    const advance = () => {
+      if (run !== this.run || this.snapshot.activeKey === null) return;
+      if (index < 0 || index >= this.snapshot.sentences.length || this.snapshot.sentenceIndex === index) return;
+      this.set({ ...this.snapshot, sentenceIndex: index });
+    };
+    if (!(startInMs > 0)) {
+      advance();
+      return;
+    }
+    const setTimer = this.deps.setTimer ?? ((callback: () => void, ms: number) => setTimeout(callback, ms));
+    const handle = setTimer(() => {
+      this.timers.delete(handle);
+      advance();
+    }, startInMs);
+    this.timers.add(handle);
+  }
+
+  private clearTimers(): void {
+    const clearTimer = this.deps.clearTimer ?? ((handle: unknown) => clearTimeout(handle as ReturnType<typeof setTimeout>));
+    for (const handle of this.timers) clearTimer(handle);
+    this.timers.clear();
   }
 
   private markPlaying(): void {
@@ -119,7 +170,8 @@ export class ReadAloudPlayer {
 
   private finish(run: number): void {
     if (run !== this.run || this.snapshot.activeKey === null) return;
-    this.set({ activeKey: null, status: 'idle', error: null });
+    this.clearTimers();
+    this.set(IDLE);
   }
 
   private set(next: ReadAloudSnapshot): void {

@@ -24,11 +24,11 @@ export function savePermissionRules(projectRoot: string, rules: PermissionRules)
   writeJsonFile(filePath, rules, { mode: 0o600 });
 }
 
-function matchesAnyPattern(value: string, patterns: string[]): boolean {
+function matchesAnyPattern(value: string, patterns: string[], matchBase: boolean): boolean {
   const lower = value.toLowerCase();
   return patterns.some(p => {
     if (p.includes('*') || p.includes('?')) {
-      return minimatch(lower, p.toLowerCase());
+      return minimatch(lower, p.toLowerCase(), { matchBase, dot: matchBase });
     }
     return lower.includes(p.toLowerCase());
   });
@@ -37,16 +37,17 @@ function matchesAnyPattern(value: string, patterns: string[]): boolean {
 export function evaluatePermission(
   type: ApprovalType,
   details: string,
-  rules: PermissionRules
+  rules: PermissionRules,
+  matchBase = false
 ): PermissionDecision {
   const denyPatterns = rules.deny?.[type];
-  if (denyPatterns && matchesAnyPattern(details, denyPatterns)) {
+  if (denyPatterns && matchesAnyPattern(details, denyPatterns, matchBase)) {
     return 'deny';
   }
 
   const allowRule = rules.allow?.[type];
   if (allowRule === true) return 'allow';
-  if (Array.isArray(allowRule) && matchesAnyPattern(details, allowRule)) {
+  if (Array.isArray(allowRule) && matchesAnyPattern(details, allowRule, matchBase)) {
     return 'allow';
   }
 

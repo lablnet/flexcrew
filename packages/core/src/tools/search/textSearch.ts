@@ -17,13 +17,12 @@ export class TextSearchTool extends CoreTool<typeof textSearchSchema> {
   async _call({ query, glob = '*', max_results = 50 }: z.infer<typeof textSearchSchema>): Promise<string> {
     const ws = this.workspace;
     const textAdapter = await getBestSearchAdapter();
-    const results = await textAdapter.search(
-      query,
-      ws.root,
-      glob,
-      max_results,
-      false
-    );
+    let results;
+    try {
+      results = await textAdapter.search(query, ws.root, glob, max_results, false);
+    } catch (error) {
+      return `[ERROR] Text search failed: ${String(error)}`;
+    }
 
     if (results.length === 0) {
       return `No matches for text search: '${query}'`;

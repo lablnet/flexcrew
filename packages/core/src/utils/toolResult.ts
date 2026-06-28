@@ -89,6 +89,7 @@ export function isEditToolName(name: string): boolean {
     name === 'write_file'
     || name === 'edit_file'
     || name === 'apply_proposed_edit'
+    || name === 'undo_shell_edit'
     || name === 'apply_search_replace'
     || name === 'propose_edit'
   );
@@ -97,7 +98,7 @@ export function isEditToolName(name: string): boolean {
 export function isFileChangeResult(content: string): boolean {
   if (!content || content === '[object Object]') return false;
   if (/```diff/.test(content)) return true;
-  if (/\[OK\] (?:Edited|Wrote) /.test(content)) return true;
+  if (/\[OK\] (?:Edited|Wrote|Applied proposal|Undid shell edits) /.test(content)) return true;
   if (/^@@ -\d+/m.test(content)) return true;
   if (/^--- a\//m.test(content) && /^\+{3} b\//m.test(content)) return true;
   return false;
@@ -105,6 +106,7 @@ export function isFileChangeResult(content: string): boolean {
 
 export function shouldShowFileDiff(toolName: string, content: string): boolean {
   if (!content || content === '[object Object]') return false;
+  if (content.startsWith('[ERROR]') || content.startsWith('[DENIED BY USER]') || content.startsWith('[OK] No changes')) return false;
   if (isEditToolName(toolName)) return true;
   return isFileChangeResult(content);
 }

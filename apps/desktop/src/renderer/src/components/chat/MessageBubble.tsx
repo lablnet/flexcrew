@@ -1,3 +1,4 @@
+import { UserMessageText } from './UserMessageText.js';
 import { localAgentCatalog } from '@flexcrew/core/services/settings/types.js';
 import type { ChatMessage } from '../../../../shared/types.js';
 import { MessageActions } from './MessageActions.js';
@@ -68,7 +69,7 @@ export function MessageBubble({ message, streaming, compact = false, onRetry }: 
       return (
         <>
           {message.content && message.content !== '(attachments only)' && (
-            <p className="whitespace-pre-wrap text-sm leading-relaxed text-white/95">{message.content}</p>
+            <UserMessageText text={message.content} />
           )}
           {message.attachments?.length ? (
             <MessageAttachments attachments={message.attachments} />

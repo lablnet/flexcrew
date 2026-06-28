@@ -11,6 +11,8 @@ export interface CallEngineDeps {
   api: OpenAIRealtimeApi & GeminiLiveApi & CascadeApi;
   media: CallMediaProbe;
   sessionName: () => string;
+  /** Read live so a settings change applies mid-call: may the user interrupt a Cascade reply by talking? */
+  interruptBySpeaking: () => boolean;
 }
 
 /** Build the engine adapter matching a call-scoped resolution (Strategy factory). */
@@ -21,7 +23,7 @@ export function createCallEngine(resolution: VoiceCallResolution, deps: CallEngi
     case 'gemini-live':
       return new GeminiLiveEngine(resolution, deps.api, deps.media);
     case 'cascade':
-      return new CascadeEngine(resolution, deps.api, deps.media, deps.sessionName);
+      return new CascadeEngine(resolution, deps.api, deps.media, deps.sessionName, deps.interruptBySpeaking);
   }
 }
 

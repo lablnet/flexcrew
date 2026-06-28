@@ -274,3 +274,78 @@ test('VadSegmenter drops segments with too little voice (clicks, taps) but keeps
   seg.process(chunk(6), 0.8, 400);
   assert.equal(seg.flush(), null);
 });
+
+test('EchoGuard treats FlexCrew’s own voice at the mic as echo, but lets a real interruption through', async () => {
+  const { EchoGuard } = await import('../src/renderer/src/lib/voice/echoGuard.js');
+  const guard = new EchoGuard<number>({ confirmMs: 100, tailMs: 500 });
+  assert.equal(guard.isActive(0), false);
+
+  // FlexCrew speaks at 0.7; the speaker bleeds into the mic at ~0.3 for a whole sentence.
+  let t = 0;
+  for (; t < 2000; t += 40) {
+    guard.noteOutput(0.7, t);
+    assert.equal(guard.assess(t, 0.3, 0.7, 40, t).kind, 'echo');
+  }
+  // The user talks over it, clearly louder than the echo, for long enough.
+  const verdicts = [] as string[];
+  let buffered = 0;
+  for (let i = 0; i < 4; i++, t += 40) {
+    guard.noteOutput(0.7, t);
+    const v = guard.assess(t, 0.7, 0.7, 40, t);
+    verdicts.push(v.kind);
+    if (v.kind === 'barge-in') buffered = v.buffered.length;
+  }
+  // Two confirming chunks (80 ms < 100 ms), then the third confirms the interruption.
+  assert.deepEqual(verdicts.slice(0, 3), ['confirming', 'confirming', 'barge-in']);
+  assert.ok(buffered >= 2, 'chunks heard while confirming are handed back');
+});
+
+test('EchoGuard ignores short loud blips and stays on briefly after FlexCrew stops', async () => {
+  const { EchoGuard } = await import('../src/renderer/src/lib/voice/echoGuard.js');
+  const guard = new EchoGuard<number>({ confirmMs: 200, tailMs: 500, gapToleranceMs: 50 });
+  guard.noteOutput(0.6, 0);
+  // One loud 40 ms blip (a laugh from the speaker), then quiet: never an interruption.
+  assert.equal(guard.assess(0, 0.9, 0.6, 40, 0).kind, 'confirming');
+  assert.equal(guard.assess(0, 0.1, 0.6, 40, 200).kind, 'echo');
+  assert.equal(guard.assess(0, 0.9, 0.6, 40, 240).kind, 'confirming');
+  // Tail: still guarding 300 ms after the last audible output, off after 500 ms.
+  assert.equal(guard.isActive(300), true);
+  assert.equal(guard.isActive(600), false);
+  // The threshold is capped so a loud speaker never forces the user to shout.
+  guard.noteOutput(1, 1000);
+  assert.ok(guard.threshold(1, 1000) <= 0.6);
+  assert.ok(guard.threshold(0, 5000) >= 0.12);
+});
+
+test('SpokenEchoFilter drops transcripts that repeat FlexCrew but keeps short and new replies', async () => {
+  const { SpokenEchoFilter } = await import('../src/renderer/src/lib/voice/echoGuard.js');
+  const filter = new SpokenEchoFilter({ windowMs: 10_000 });
+  filter.remember('Sure! I can help you summarise the readme file in your project.', 0);
+  assert.equal(filter.isEcho('I can help you summarise the readme file', 1000), true);
+  assert.equal(filter.isEcho("I can't help you, can you?", 1000), false);
+  assert.equal(filter.isEcho('Yes please', 1000), false, 'short replies always get through');
+  assert.equal(filter.isEcho('Open the package json and fix the build', 1000), false);
+  // Forgotten after the window.
+  assert.equal(filter.isEcho('I can help you summarise the readme file', 20_000), false);
+});
+
+test('cascadeMicGate pauses the mic while FlexCrew speaks unless interrupting by talking is on', async () => {
+  const { cascadeMicGate } = await import('../src/renderer/src/lib/voice/echoGuard.js');
+  // FlexCrew silent: always listen.
+  assert.equal(cascadeMicGate({ assistantAudible: false, userTurnOpen: false, interruptBySpeaking: false }), 'listen');
+  assert.equal(cascadeMicGate({ assistantAudible: false, userTurnOpen: false, interruptBySpeaking: true }), 'listen');
+  // FlexCrew speaking: default pauses the mic; the setting switches to the echo guard.
+  assert.equal(cascadeMicGate({ assistantAudible: true, userTurnOpen: false, interruptBySpeaking: false }), 'paused');
+  assert.equal(cascadeMicGate({ assistantAudible: true, userTurnOpen: false, interruptBySpeaking: true }), 'guard');
+  // The user's own sentence is never cut off.
+  assert.equal(cascadeMicGate({ assistantAudible: true, userTurnOpen: true, interruptBySpeaking: false }), 'listen');
+});
+
+test('EchoGuard.clearAudible ends the guard immediately after an Interrupt', async () => {
+  const { EchoGuard } = await import('../src/renderer/src/lib/voice/echoGuard.js');
+  const guard = new EchoGuard<number>({ tailMs: 700 });
+  guard.noteOutput(0.7, 1000);
+  assert.equal(guard.isActive(1100), true);
+  guard.clearAudible();
+  assert.equal(guard.isActive(1100), false);
+});

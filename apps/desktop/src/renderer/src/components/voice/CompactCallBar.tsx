@@ -1,4 +1,4 @@
-import { Maximize2, Mic, MicOff, Monitor, PhoneOff, Video, VideoOff } from 'lucide-react';
+import { Hand, Maximize2, Mic, MicOff, Monitor, PhoneOff, Video, VideoOff } from 'lucide-react';
 import type { CrewCharacterId, PresenceMood } from '@flexcrew/core/services/voice/index.js';
 import { cn } from '@lablnet/ui';
 import type { LevelStore } from '../../lib/voice/levelStore.js';
@@ -15,6 +15,9 @@ interface CompactCallBarProps {
   cameraEnabled: boolean;
   screenShareEnabled: boolean;
   onToggleMute: () => void;
+  /** Show the Interrupt button (FlexCrew is answering in a chat-model call). */
+  canInterrupt: boolean;
+  onInterrupt: () => void;
   onToggleCamera: () => void;
   onToggleScreen: () => void;
   onExpand: () => void;
@@ -36,6 +39,8 @@ export function CompactCallBar({
   cameraEnabled,
   screenShareEnabled,
   onToggleMute,
+  canInterrupt,
+  onInterrupt,
   onToggleCamera,
   onToggleScreen,
   onExpand,
@@ -67,6 +72,17 @@ export function CompactCallBar({
       </button>
 
       <div className="flex items-center gap-1.5">
+        {canInterrupt && (
+          <button
+            type="button"
+            onClick={onInterrupt}
+            title="Stop FlexCrew and talk"
+            className="inline-flex h-8 items-center gap-1 rounded-full border-0 bg-white/[0.12] px-3 text-[11px] font-medium text-white hover:bg-white/[0.2] cursor-pointer transition"
+          >
+            <Hand className="h-3.5 w-3.5" />
+            Interrupt
+          </button>
+        )}
         <button
           type="button"
           onClick={onToggleMute}

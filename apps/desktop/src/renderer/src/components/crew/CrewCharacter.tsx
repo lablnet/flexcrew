@@ -1,4 +1,5 @@
-import type { CrewCharacterId, PresenceMood } from '@flexcrew/core/services/voice/index.js';
+import type { CrewCharacterId } from '@flexcrew/core/services/crew/index.js';
+import type { PresenceMood } from '@flexcrew/core/services/voice/index.js';
 import { cn } from '@lablnet/ui';
 
 interface CrewCharacterProps {

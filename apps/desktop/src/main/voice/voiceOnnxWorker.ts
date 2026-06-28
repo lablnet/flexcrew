@@ -1,10 +1,7 @@
 import { env, pipeline } from '@huggingface/transformers';
 import { KokoroTTS } from 'kokoro-js';
-import {
-  getOfflineVoiceModelSpec,
-  mapVoicePresetToKokoro,
-  type OfflineVoiceModelId,
-} from '@flexcrew/core/services/voice/offlineModels.js';
+import { mapVoicePresetToKokoro } from '@flexcrew/core/services/voice/kokoroVoices.js';
+import { getOfflineVoiceModelSpec, type OfflineVoiceModelId } from '@flexcrew/core/services/voice/offlineModels.js';
 // Imported by file, not the server barrel, so the worker bundle stays limited to the codec.
 import { decodeWavToMono16k, encodeFloat32ToWav } from '@flexcrew/core/services/voice/server/wavCodec.js';
 import { VOICE_MODELS_DIR_ENV } from './voiceWorkerEnv.js';

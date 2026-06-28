@@ -20,7 +20,7 @@ import type { ProviderId, ProviderInput } from '@flexcrew/core/services/settings
 import type { McpSettingsInput } from '../../shared/types/settings.js';
 import { refreshNativeVmStatus } from '@flexcrew/core/execution/nativeVmExecutor.js';
 import { nativeRuntimeService } from '../vm/nativeRuntimeService.js';
-import { crewWindowManager } from '../crews/crewWindow.js';
+import { crewWindowManager } from '../crew/crewWindow.js';
 
 /** Every route goes through the application's existing sender validation. */
 export function registerSettingsHandlers(

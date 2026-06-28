@@ -464,7 +464,7 @@ export interface AgentApi {
   sendGeminiLiveText: (text: string) => Promise<boolean>;
   sendGeminiLiveToolResponse: (callId: string, name: string, output: string) => Promise<boolean>;
   stopGeminiLive: () => Promise<boolean>;
-  onGeminiLiveEvent: (cb: (event: import('./voice.js').GeminiLiveRendererEvent) => void) => () => void;
+  onGeminiLiveEvent: (cb: (event: import('./voice.js').GeminiLiveEvent) => void) => () => void;
   runVoiceAgentTask: (task: string) => Promise<string>;
   sendVoiceCascadeTurn: (input: {
     text: string;

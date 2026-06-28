@@ -9,9 +9,9 @@ import {
   isNormalSpeechRate,
   macSayWordsPerMinute,
   resolveTtsBackend,
-  type ResolvedTtsBackend,
 } from '../index.js';
 import type { ProviderId } from '../../settings/types.js';
+import type { SynthesizeSpeechInput, SynthesizeSpeechOutput } from '../types.js';
 import { execFileAsync } from './execFileAsync.js';
 import type { VoiceServiceDeps, VoiceSettingsPort } from './ports.js';
 import { backendNotConfiguredMessage, fetchWithModelFallback, openAiCompatibleCredentials } from './providerHttp.js';
@@ -19,23 +19,9 @@ import { backendNotConfiguredMessage, fetchWithModelFallback, openAiCompatibleCr
 export const MAX_TTS_TEXT_CHARS = 2400;
 const TTS_TIMEOUT_MS = 25_000;
 
-export interface SynthesizeSpeechRequest {
-  text: string;
-  voice?: string;
-  /** Speaking speed override (validated at the IPC boundary); defaults to the saved preference. */
-  rate?: number;
+/** Text to speak plus the active chat provider, which the host fills in. */
+export interface SynthesizeSpeechRequest extends SynthesizeSpeechInput {
   activeProvider?: ProviderId;
-}
-
-export interface SynthesizeSpeechResult {
-  backend: Exclude<ResolvedTtsBackend, 'none'>;
-  /** Base64-encoded MP3 audio when synthesized by a cloud/compatible backend. */
-  audioBase64?: string;
-  mimeType?: string;
-  /** Cleaned text returned when falling back to OS SpeechSynthesis in the renderer. */
-  text: string;
-  /** Speaking speed for the renderer's own speech when no audio is returned. */
-  rate?: number;
 }
 
 async function synthesizeWithOpenAICompatible(
@@ -145,7 +131,7 @@ function describeTtsPreference(preference: string): string {
 export async function synthesizeSpeech(
   { settings, offline }: VoiceServiceDeps,
   request: SynthesizeSpeechRequest
-): Promise<SynthesizeSpeechResult> {
+): Promise<SynthesizeSpeechOutput> {
   const text = (request.text ?? '').trim().slice(0, MAX_TTS_TEXT_CHARS);
   if (!text) {
     return { backend: 'system', text: '' };

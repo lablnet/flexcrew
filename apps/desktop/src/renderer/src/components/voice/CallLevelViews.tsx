@@ -4,7 +4,7 @@ import { cn } from '@lablnet/ui';
 import { useCallLevels } from '../../hooks/useCallLevels.js';
 import { selectAudioLevel, selectMeterView, type MeterTone } from '../../lib/voice/callView.js';
 import type { LevelStore } from '../../lib/voice/levelStore.js';
-import { CrewCharacter } from '../crews/CrewCharacter.js';
+import { CrewCharacter } from '../crew/CrewCharacter.js';
 
 type LiveCrewCharacterProps = Omit<ComponentProps<typeof CrewCharacter>, 'audioLevel'> & { levels: LevelStore };
 

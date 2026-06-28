@@ -1,4 +1,4 @@
-import type { CrewCharacterId } from '@flexcrew/core/services/voice/index.js';
+import type { CrewCharacterId } from '@flexcrew/core/services/crew/index.js';
 import type { ApprovalChoice } from '@flexcrew/core/types/core.js';
 import type { PendingApproval } from '../../../shared/types/approval.js';
 import { latestCaption } from '../lib/voice/callTranscript.js';

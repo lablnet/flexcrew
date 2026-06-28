@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { clampCrewPosition, defaultCrewPosition, snapCrewToEdges } from '../src/main/crews/crewBounds.js';
+import { clampCrewPosition, defaultCrewPosition, snapCrewToEdges } from '../src/main/crew/crewBounds.js';
 import { isAllowedDisplayCaptureOrigin } from '../src/main/voice/displayCapturePolicy.js';
 import {
   configureLocalSpeechPaths,

@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { CREW_APPROVAL_ARM_DELAY_MS } from '@flexcrew/core/services/voice/index.js';
+import { CREW_APPROVAL_ARM_DELAY_MS } from '@flexcrew/core/services/crew/index.js';
 import {
   decideCrewApproval,
   MAX_APPROVAL_DETAILS_CHARS,
   summarizeApproval,
   type ShownApproval,
-} from '../src/main/crews/crewApprovals.js';
+} from '../src/main/crew/crewApprovals.js';
 import { registerCrewApprovalHandlers } from '../src/main/ipc/crewApprovalHandlers.js';
 
 const SHOWN_AT = 1_000_000;

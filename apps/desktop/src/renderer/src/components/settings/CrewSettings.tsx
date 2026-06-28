@@ -3,7 +3,7 @@ import { Button, cn } from '@lablnet/ui';
 import type { SettingsSnapshot } from '@flexcrew/core/services/settings/types.js';
 import { useCrewSettings } from '../../hooks/useCrewSettings.js';
 import { CREW_ROSTER } from '../../lib/voice/crewRoster.js';
-import { CrewCharacter } from '../crews/CrewCharacter.js';
+import { CrewCharacter } from '../crew/CrewCharacter.js';
 import { SettingsSwitch } from './ModelList.js';
 import { ShortcutField } from './ShortcutField.js';
 import { HelpNote, SettingsCard, SettingsPageHeader, SettingsRow, SettingsSaveBar } from './SettingsCard.js';

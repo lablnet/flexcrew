@@ -579,8 +579,8 @@ const agentApi = {
   sendGeminiLiveToolResponse: (callId: string, name: string, output: string) =>
     ipcRenderer.invoke('voice:gemini-live-tool-response', callId, name, output),
   stopGeminiLive: () => ipcRenderer.invoke('voice:gemini-live-stop'),
-  onGeminiLiveEvent: (cb: (event: import('../shared/types/voice.js').GeminiLiveRendererEvent) => void) => {
-    const sub = (_: unknown, event: import('../shared/types/voice.js').GeminiLiveRendererEvent) => cb(event);
+  onGeminiLiveEvent: (cb: (event: import('../shared/types/voice.js').GeminiLiveEvent) => void) => {
+    const sub = (_: unknown, event: import('../shared/types/voice.js').GeminiLiveEvent) => cb(event);
     ipcRenderer.on('voice:gemini-live-event', sub);
     return () => ipcRenderer.removeListener('voice:gemini-live-event', sub);
   },

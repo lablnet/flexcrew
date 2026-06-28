@@ -1,5 +1,7 @@
 import type { AgentMode } from '../../types/agent.js';
 
+/** System instructions for voice calls (Cascade turns and live OpenAI/Gemini sessions). */
+
 export interface VoicePromptContext {
   mode: AgentMode;
   workspaceName?: string;

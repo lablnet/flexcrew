@@ -1,21 +1,9 @@
-import {
-  DEFAULT_GEMINI_LIVE_MODEL,
-  buildVoiceSystemPrompt,
-} from '../index.js';
+import { buildVoiceSystemPrompt } from '../../../prompts/voice/index.js';
+import { DEFAULT_GEMINI_LIVE_MODEL } from '../index.js';
 import type { AgentMode } from '../../../types/agent.js';
+import type { GeminiLiveEvent } from '../types.js';
 import type { VoiceSettingsPort } from './ports.js';
 import { geminiRunTaskDeclaration } from './runTaskTool.js';
-
-export type GeminiLiveEvent =
-  | { type: 'ready' }
-  | { type: 'audio'; pcm24kBase64: string }
-  | { type: 'user-transcript'; text: string }
-  | { type: 'assistant-transcript'; text: string }
-  | { type: 'interrupted' }
-  | { type: 'turn-complete' }
-  | { type: 'tool-call'; callId: string; name: string; args: Record<string, unknown> }
-  | { type: 'error'; message: string }
-  | { type: 'closed' };
 
 export interface GeminiLiveStartOptions {
   model?: string;

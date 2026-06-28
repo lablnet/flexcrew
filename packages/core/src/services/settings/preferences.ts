@@ -112,7 +112,6 @@ export const preferencesSchema = z.object({
   voicePushToTalkKey: acceleratorSchema('Alt+Space', true),
   voiceInputDeviceId: z.string().max(256).default(''),
   voiceCameraDeviceId: z.string().max(256).default(''),
-  voiceAutoSendDictation: z.boolean().default(false),
   /** Speaking speed for FlexCrew's voice (calls and Read aloud), 1 = normal. */
   voiceSpeechRate: z.number().min(SPEECH_RATE_MIN).max(SPEECH_RATE_MAX).default(SPEECH_RATE_DEFAULT),
   /** Voice calls with the chat model: let the user cut in by talking (headphones). Off = mic pauses while FlexCrew speaks. */

@@ -3,6 +3,7 @@ import { evaluatePermission, loadPermissionRules } from './permissionRules.js';
 import { currentToolSignal } from './interrupt.js';
 import { getParentAgentContext } from '../../agent/parentContext.js';
 import { isIntegrationConfig } from '../connectors/agentPolicy.js';
+import { requiresExplicitDecision } from './approvalPolicy.js';
 
 let _handler: ApprovalHandler | null = null;
 let _projectRoot: string | null = null;
@@ -24,12 +25,8 @@ export async function requestApproval(
 
   const parentCtx = getParentAgentContext();
   const integration = !!parentCtx && isIntegrationConfig(parentCtx.agent.config);
-  const explicit =
-    type === 'skill_network' ||
-    type === 'integration_action' ||
-    type === 'filesystem_access' ||
-    type === 'desktop_control' ||
-    integration;
+  // Sensitive kinds and connector helpers always need a person; see approvalPolicy.ts.
+  const explicit = requiresExplicitDecision(type) || integration;
   if (type === 'skill_network' && parentCtx?.agent.config.isSubagent)
     return [false, 'Skill network access requires a human decision.'];
   if (!explicit && parentCtx?.agent.config.isSubagent) {

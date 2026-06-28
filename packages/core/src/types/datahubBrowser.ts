@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { DataHubBuilderState } from './datahubBuilder.js';
 import type { TabTemplate } from './datahub.js';
+import type { BrowserBackendMode, SitePermissionPolicy } from './browserProfiles.js';
 
 export type BrowserDeviceMode = 'desktop' | 'tablet' | 'mobile';
 
@@ -45,6 +46,9 @@ export const BrowserCommandSchema = z.object({
     'type_text',
     'resize',
     'popout',
+    'console_logs',
+    'network_requests',
+    'list_tabs',
   ]),
   device: z.enum(['desktop', 'tablet', 'mobile']).optional().describe('Emulate a device preset: desktop (1280x800), tablet (768x1024), or mobile (375x812)'),
   width: z.number().int().min(200).max(10000).optional().describe('Custom viewport width in CSS pixels (for resize action)'),
@@ -138,6 +142,10 @@ export interface DataHubBrowserState {
   protocolVersion?: number;
   activeTabId?: string;
   tabs?: Array<{ id: string; title: string; url: string }>;
+  profileId?: string;
+  profileName?: string;
+  backendMode?: BrowserBackendMode;
+  sitePermission?: SitePermissionPolicy;
   sessionName: string;
   open: boolean;
   device?: BrowserDeviceMode;

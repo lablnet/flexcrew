@@ -114,6 +114,13 @@
         "filter": [
           "**/*"
         ]
+      },
+      {
+        "from": "../../native/chrome-extension",
+        "to": "chrome-extension",
+        "filter": [
+          "**/*"
+        ]
       }
     ]
   }

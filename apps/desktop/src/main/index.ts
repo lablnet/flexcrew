@@ -10,6 +10,7 @@ import { fileURLToPath } from 'url';
 import { electronApp, optimizer, is } from '@electron-toolkit/utils';
 import { configureBrowserNetwork } from './browser/browserNetwork.js';
 import { dataHubBrowser } from './browser/datahubBrowser.js';
+import { chromeBridgeServer } from './browser/chromeBridgeServer.js';
 import { trustApplicationContents } from './ipcSecurity.js';
 import { setDataHubBrowserBridge } from '@flexcrew/core/services/datahub/browserBridge.js';
 import { registerIpcHandlers } from './ipc.js';
@@ -134,7 +135,8 @@ app.whenReady().then(() => {
   configureLocalSpeechPaths({ packaged: app.isPackaged, resourcesPath: process.resourcesPath, appPath: app.getAppPath() });
   voicePresenceBus.setTargetProvider(() => [getPrimaryWebContents(), crewWindowManager.webContents]);
   registerDiagramRenderBridge();
-  registerIpcHandlers();
+  registerIpcHandlers(getPrimaryWindow);
+  chromeBridgeServer.start();
   // Reconcile background tasks from a previous run so still-running ones reappear.
   loadPersistedBackgroundTasks();
 
@@ -175,6 +177,7 @@ app.on('window-all-closed', () => {
 let nativeShutdownStarted = false;
 app.on('before-quit', event => {
   scheduleRuntime?.stop();
+  chromeBridgeServer.stop();
   desktopControlService.dispose();
   disposeVoiceRuntimes();
   if (!nativeShutdownStarted && ['starting', 'running', 'error'].includes(getHypermachine().getStatus().state)) {

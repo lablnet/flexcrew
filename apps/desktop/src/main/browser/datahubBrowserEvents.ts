@@ -69,7 +69,9 @@ export function registerBrowserSessionEvents(
       event.preventDefault();
       return;
     }
-    if (!entry.driving) hooks.pause();
+    // Page-initiated navigation (redirects, script, an agent click that navigates a
+    // moment later) never pauses the agent. A human takeover is detected from real
+    // mouse/keyboard input above, which already paused before any navigation it causes.
   });
   wc.on('will-redirect', (event, url) => {
     try {
@@ -88,7 +90,8 @@ export function registerBrowserSessionEvents(
   wc.setWindowOpenHandler(({ url }) => {
     try {
       validateBrowserUrl(url);
-      hooks.pause();
+      // Popups (e.g. Google's account switcher) open in this same view without pausing
+      // the agent; a human click that opened one has already paused via input.
       void hooks.load(url).catch((error) => hooks.failure(error));
     } catch {
       /* denied */

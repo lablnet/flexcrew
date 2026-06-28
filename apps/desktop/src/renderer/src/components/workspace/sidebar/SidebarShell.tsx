@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { PanelRightClose, PanelRightOpen, X } from 'lucide-react';
 import { cn } from '@lablnet/ui';
 import { useSidebarCollapse } from '../../../hooks/useSidebarCollapse.js';
+import { useResizablePanel } from '../../../hooks/useResizablePanel.js';
 
 interface SidebarShellProps {
   children: ReactNode;
@@ -10,13 +11,73 @@ interface SidebarShellProps {
   headerActions?: ReactNode;
   /** Opens the sidebar for this view when it turns true (e.g. the agent opened the browser). */
   autoExpand?: boolean;
+  /**
+   * Makes the open sidebar resizable from its left edge. The width is remembered
+   * under `storageKey`, so different contents (e.g. with the browser open) can keep
+   * their own width.
+   */
+  resizable?: { storageKey: string; defaultWidth: number };
+}
+
+/** Narrowest open sidebar, and the room always left for the conversation. */
+const MIN_WIDTH = 280;
+const MIN_MAIN_WIDTH = 360;
+
+/** Fixed-width or user-resizable open sidebar frame. */
+function OpenSidebarFrame({
+  resizable,
+  className,
+  children,
+}: {
+  resizable?: { storageKey: string; defaultWidth: number };
+  className?: string;
+  children: ReactNode;
+}) {
+  const panel = useResizablePanel({
+    storageKey: resizable?.storageKey ?? 'flexcrew.rightSidebar.width',
+    defaultSize: resizable?.defaultWidth ?? 320,
+    min: MIN_WIDTH,
+    max: maxSidebarWidth,
+    axis: 'x',
+    direction: -1,
+  });
+  return (
+    <aside
+      key="open"
+      style={resizable ? { width: panel.size } : undefined}
+      className={cn(
+        'animate-slide-in-right relative flex h-full min-h-0 shrink-0 select-none flex-col border-l border-white/[0.06] bg-surface-elevated text-white',
+        !resizable && 'w-80',
+        className
+      )}
+    >
+      {resizable && (
+        <div
+          {...panel.handleProps}
+          aria-label="Resize side panel"
+          title="Drag to resize · Double-click to maximize"
+          className={cn(
+            'absolute inset-y-0 -left-1 z-20 w-2 cursor-col-resize touch-none outline-none transition-colors',
+            'hover:bg-brand/40 focus-visible:bg-brand/40',
+            panel.resizing && 'bg-brand/50'
+          )}
+        />
+      )}
+      {children}
+    </aside>
+  );
+}
+
+/** Leave the conversation (and the app's left rail) usable however wide the sidebar gets. */
+function maxSidebarWidth(): number {
+  return Math.max(MIN_WIDTH, window.innerWidth - MIN_MAIN_WIDTH - 60);
 }
 
 /**
  * Right-hand context panel. Starts closed so the conversation gets the full width;
  * a one-time hint explains what it holds and can be dismissed for good.
  */
-export function SidebarShell({ children, title, className, headerActions, autoExpand = false }: SidebarShellProps) {
+export function SidebarShell({ children, title, className, headerActions, autoExpand = false, resizable }: SidebarShellProps) {
   const { collapsed, setCollapsed, showHint, dismissHint } = useSidebarCollapse(autoExpand);
 
   if (collapsed) {
@@ -59,13 +120,7 @@ export function SidebarShell({ children, title, className, headerActions, autoEx
   }
 
   return (
-    <aside
-      key="open"
-      className={cn(
-        'animate-slide-in-right relative flex h-full min-h-0 w-80 shrink-0 select-none flex-col border-l border-white/[0.06] bg-surface-elevated text-white',
-        className
-      )}
-    >
+    <OpenSidebarFrame resizable={resizable} className={className}>
       <div className="flex shrink-0 items-center justify-between border-b border-white/[0.06] px-3 py-2">
         <span className="max-w-[160px] truncate text-xs font-medium text-subtle">{title || 'Sidebar'}</span>
         <div className="flex items-center gap-1">
@@ -82,6 +137,6 @@ export function SidebarShell({ children, title, className, headerActions, autoEx
         </div>
       </div>
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">{children}</div>
-    </aside>
+    </OpenSidebarFrame>
   );
 }

@@ -1,9 +1,9 @@
-import { buildVoiceSystemPrompt } from '../../../prompts/voice/index.js';
-import { DEFAULT_GEMINI_LIVE_MODEL } from '../index.js';
-import type { AgentMode } from '../../../types/agent.js';
-import type { GeminiLiveEvent } from '../types.js';
-import type { VoiceSettingsPort } from './ports.js';
-import { geminiRunTaskDeclaration } from './runTaskTool.js';
+import { RUN_FLEXCREW_TASK_TOOL } from '../../../../../prompts/tools/voice/index.js';
+import { buildVoiceSystemPrompt } from '../../../../../prompts/voice/index.js';
+import type { AgentMode } from '../../../../../types/agent.js';
+import type { GeminiLiveEvent } from '../../../types.js';
+import { DEFAULT_GEMINI_LIVE_MODEL } from '../../../voiceModels.js';
+import type { VoiceSettingsPort } from '../../ports.js';
 
 export interface GeminiLiveStartOptions {
   model?: string;
@@ -12,6 +12,19 @@ export interface GeminiLiveStartOptions {
   workspaceName?: string;
   hasScreenShare: boolean;
   hasCamera: boolean;
+}
+
+/** `run_flexcrew_task` as a Gemini Live `functionDeclarations` entry (upper-case OpenAPI subset). */
+function runFlexcrewTaskDeclaration() {
+  return {
+    name: RUN_FLEXCREW_TASK_TOOL.name,
+    description: RUN_FLEXCREW_TASK_TOOL.description,
+    parameters: {
+      type: 'OBJECT',
+      properties: { task: { type: 'STRING', description: RUN_FLEXCREW_TASK_TOOL.taskDescription } },
+      required: ['task'],
+    },
+  };
 }
 
 const GEMINI_VOICES = new Set(['Puck', 'Charon', 'Kore', 'Fenrir', 'Aoede', 'Leda', 'Orus', 'Zephyr']);
@@ -114,7 +127,7 @@ export class GeminiLiveBridge {
               systemInstruction: { parts: [{ text: instructions }] },
               inputAudioTranscription: {},
               outputAudioTranscription: {},
-              tools: [{ functionDeclarations: [geminiRunTaskDeclaration()] }],
+              tools: [{ functionDeclarations: [runFlexcrewTaskDeclaration()] }],
             },
           })
         );

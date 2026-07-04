@@ -75,3 +75,27 @@ export function resolveTtsBackend(input: {
   if (configuredProviders.has('openai')) return 'openai';
   return 'system';
 }
+
+const DICTATION_LABELS: Readonly<Record<string, string>> = {
+  local: 'Offline',
+  openai: 'OpenAI',
+  gemini: 'Google Gemini',
+  compatible: 'OpenAI-compatible',
+};
+
+const SPEECH_LABELS: Readonly<Record<string, string>> = {
+  local: 'Offline Kokoro',
+  openai: 'OpenAI',
+  compatible: 'OpenAI-compatible',
+};
+
+/**
+ * Message shown when the user explicitly picked a backend that is not usable (resolution returned
+ * `'none'`). `preference` is the saved setting value (`'openai'`, `'local'`, …).
+ */
+export function backendNotConfiguredMessage(kind: 'dictation' | 'speech', preference: string): string {
+  const labels = kind === 'dictation' ? DICTATION_LABELS : SPEECH_LABELS;
+  const name = labels[preference] ?? preference;
+  const label = kind === 'dictation' ? 'speech-to-text' : 'text-to-speech';
+  return `${name} ${label} is selected in Voice settings but not configured. Set it up in Settings → Voice & Crews or choose another backend.`;
+}

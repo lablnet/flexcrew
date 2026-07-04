@@ -1,6 +1,6 @@
 import { useRef } from 'react';
 import { Button } from '@lablnet/ui';
-import { useAutosizeTextarea } from '../../hooks/useAutosizeTextarea.js';
+import { useAutosizeTextarea } from '../hooks/useAutosizeTextarea.js';
 
 interface UserMessageEditorProps {
   draft: string;

@@ -3,7 +3,7 @@ import remarkGfm from 'remark-gfm';
 import { CodeBlock } from './CodeBlock.js';
 import { cn } from '@lablnet/ui';
 import { DiffBlock } from './DiffBlock.js';
-import { InlineMermaidBlock } from '../diagram/InlineMermaidBlock.js';
+import { useChatHost } from '../contexts/ChatHostContext.js';
 import { parseFileChange } from '@flexcrew/client/utils/formatFileChange.js';
 
 interface MarkdownContentProps {
@@ -12,6 +12,7 @@ interface MarkdownContentProps {
 }
 
 export function MarkdownContent({ content, className }: MarkdownContentProps) {
+  const { renderMermaid } = useChatHost();
   return (
     <div className={cn('chat-markdown text-sm leading-relaxed', className)}>
       <ReactMarkdown
@@ -60,8 +61,8 @@ export function MarkdownContent({ content, className }: MarkdownContentProps) {
             const text = String(children).replace(/\n$/, '');
             const lang = /language-(\w+)/.exec(codeClass || '')?.[1];
 
-            if (lang === 'mermaid') {
-              return <InlineMermaidBlock source={text} />;
+            if (lang === 'mermaid' && renderMermaid) {
+              return <>{renderMermaid(text)}</>;
             }
 
             if (lang === 'diff') {

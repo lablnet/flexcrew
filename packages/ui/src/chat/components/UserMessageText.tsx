@@ -1,4 +1,4 @@
-import { USER_MESSAGE_PREVIEW_LINES, useUserMessagePreview } from '../../hooks/useUserMessagePreview.js';
+import { USER_MESSAGE_PREVIEW_LINES, useUserMessagePreview } from '../hooks/useUserMessagePreview.js';
 
 export function UserMessageText({ text }: { text: string }) {
   const preview = useUserMessagePreview(text);

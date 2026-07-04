@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { ChatMessage } from '../../../shared/types.js';
+import type { ChatMessage } from '@flexcrew/client/types/chat.js';
 import type { MessageBranchingApi } from '../contexts/MessageBranchingContext.js';
 import { canEditMessage, canSendEdit, validateEditedText } from '../lib/messageEditing.js';
 

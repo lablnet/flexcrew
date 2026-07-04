@@ -1,7 +1,7 @@
 import type { FileChangeAction } from '@flexcrew/client/types/message.js';
-import { useFileViewer } from '../../contexts/FileViewerContext.js';
+import { useChatHost } from '../contexts/ChatHostContext.js';
 import { ChevronDown, FileCode } from 'lucide-react';
-import { useDisclosure } from '../../hooks/useDisclosure.js';
+import { useDisclosure } from '../hooks/useDisclosure.js';
 
 interface DiffLine {
   type: 'add' | 'remove' | 'context' | 'hunk' | 'header';
@@ -65,14 +65,14 @@ interface DiffBlockProps {
 
 export function DiffBlock({ filePath, action, diffBody }: DiffBlockProps) {
   const { lines, additions, deletions } = parseDiffLines(diffBody);
-  const { openFile } = useFileViewer();
+  const { openFile } = useChatHost();
   const { open, toggle } = useDisclosure(false);
 
   const isDeleted = action === 'Delete' || filePath === '/dev/null';
 
   const handleOpenViewer = () => {
     if (!isDeleted && filePath) {
-      openFile(filePath);
+      openFile?.(filePath);
     }
   };
 
@@ -94,7 +94,7 @@ export function DiffBlock({ filePath, action, diffBody }: DiffBlockProps) {
           </span>
           <ChevronDown className={`h-3.5 w-3.5 shrink-0 text-subtle opacity-0 transition group-hover:opacity-100 ${open ? 'rotate-180 opacity-100' : ''}`} />
         </button>
-        {!isDeleted && (
+        {!isDeleted && openFile && (
           <button
             type="button"
             onClick={handleOpenViewer}

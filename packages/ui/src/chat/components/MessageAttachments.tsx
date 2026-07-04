@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { FileText, Folder, Image as ImageIcon, X, ZoomIn } from 'lucide-react';
-import type { MessageAttachment } from '../../../../../shared/types.js';
+import type { MessageAttachment } from '@flexcrew/client/types/chat.js';
 import { formatAttachmentSize } from '@flexcrew/client/utils/attachments.js';
+import { useChatHost } from '../contexts/ChatHostContext.js';
 
 interface MessageAttachmentsProps {
   attachments: MessageAttachment[];
@@ -14,17 +15,18 @@ function AttachmentThumb({
   att: MessageAttachment;
   onImageClick?: (url: string, name: string) => void;
 }) {
+  const { readAttachmentPreview } = useChatHost();
   const [storedPreview, setPreview] = useState<string | null>(null);
   const preview = att.previewDataUrl ?? storedPreview;
 
   useEffect(() => {
-    if (att.kind !== 'image' || !att.storedPath || att.previewDataUrl) return;
+    if (att.kind !== 'image' || !att.storedPath || att.previewDataUrl || !readAttachmentPreview) return;
     let cancelled = false;
-    void window.agentApi.readAttachmentPreview(att.storedPath).then((result) => {
-      if (!cancelled && result.dataUrl) setPreview(result.dataUrl);
+    void readAttachmentPreview(att.storedPath).then((dataUrl) => {
+      if (!cancelled && dataUrl) setPreview(dataUrl);
     });
     return () => { cancelled = true; };
-  }, [att.storedPath, att.kind, att.previewDataUrl]);
+  }, [att.storedPath, att.kind, att.previewDataUrl, readAttachmentPreview]);
 
   if (preview) {
     return (

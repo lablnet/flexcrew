@@ -1,6 +1,6 @@
 import { shell, type IpcMainInvokeEvent, type WebContents } from 'electron';
+import { buildVoiceSystemPrompt } from '@flexcrew/core/prompts/voice/index.js';
 import {
-  buildVoiceSystemPrompt,
   isCallSupportedForMode,
   parseVoiceModelId,
   resolveDictationBackend,
@@ -30,8 +30,8 @@ import { voiceOnnxManager } from '../voice/voiceOnnxManager.js';
 import { recordVoiceTranscript, runVoiceAgentTask } from '../voice/voiceToolBridge.js';
 import { desktopVoiceDeps, desktopVoiceSettings, getConfiguredProviders, voiceContext } from '../voice/voiceHost.js';
 import { voicePresenceBus } from '../voice/presenceBus.js';
-import { crewWindowManager } from '../crews/crewWindow.js';
-import { AVATAR_PICKER_EXTENSIONS, importCustomAvatar } from '../crews/crewAvatar.js';
+import { crewWindowManager } from '../crew/crewWindow.js';
+import { AVATAR_PICKER_EXTENSIONS, importCustomAvatar } from '../crew/crewAvatar.js';
 import { trustScopeOf } from '../ipcSecurity.js';
 import { focusPrimaryWindow, getPrimaryWindow, sendToPrimaryWindow } from '../windowRegistry.js';
 import { validateExistingAttachments } from '../attachmentValidation.js';

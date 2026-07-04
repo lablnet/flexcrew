@@ -9,7 +9,7 @@ import {
   isKnownApprovalType,
   requiresExplicitDecision,
 } from '../../../src/services/agent/approvalPolicy.js';
-import { canAnswerFromCrew } from '../../../src/services/voice/approvalPolicy.js';
+import { canAnswerFromCrew } from '../../../src/services/crew/index.js';
 
 describe('approvalPolicy', () => {
   it('refuses sensitive approvals from the Crew and as "always allow"', () => {

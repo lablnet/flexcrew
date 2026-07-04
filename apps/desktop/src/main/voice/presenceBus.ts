@@ -1,9 +1,8 @@
 import type { WebContents } from 'electron';
+import { crewCharacterForMode, type CrewCharacterId } from '@flexcrew/core/services/crew/index.js';
 import {
-  crewCharacterForMode,
   derivePresenceMood,
   shortModelLabel,
-  type CrewCharacterId,
   type PresenceApprovalSummary,
   type VoiceCallPhase,
   type VoicePresenceSnapshot,
@@ -11,9 +10,9 @@ import {
 import type { AgentMode } from '@flexcrew/core/types/agent.js';
 import type { VoicePresenceWire } from '../../shared/types/voice.js';
 import { desktopSettings } from '../settings/settingsService.js';
-import { loadManagedAvatarDataUrl } from '../crews/crewAvatar.js';
+import { loadManagedAvatarDataUrl } from '../crew/crewAvatar.js';
 import { sanitizePresencePatch } from './presencePatch.js';
-import { summarizeApproval, type ShownApproval } from '../crews/crewApprovals.js';
+import { summarizeApproval, type ShownApproval } from '../crew/crewApprovals.js';
 
 interface InternalPresenceState {
   callActive: boolean;

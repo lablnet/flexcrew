@@ -1,6 +1,6 @@
 import type { VoiceCallResolution } from '@flexcrew/core/services/voice/index.js';
 import type { AgentApi } from '../../../../../shared/types/api.js';
-import type { GeminiLiveRendererEvent } from '../../../../../shared/types/voice.js';
+import type { GeminiLiveEvent } from '../../../../../shared/types/voice.js';
 import { ipcErrorMessage } from '../../ipcError.js';
 import { startAudioCapture, type AudioCaptureHandle } from '../audioCaptureWorklet.js';
 import type { SampledVideoFrame } from '../frameSampler.js';
@@ -121,7 +121,7 @@ export class GeminiLiveEngine implements CallEngine {
     if (!this.disposed) this.sink?.emit(event);
   }
 
-  private handleEvent(event: GeminiLiveRendererEvent): void {
+  private handleEvent(event: GeminiLiveEvent): void {
     if (this.disposed) return;
     const model = this.resolution.voiceModel;
     switch (event.type) {

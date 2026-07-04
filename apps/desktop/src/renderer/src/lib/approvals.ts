@@ -4,7 +4,7 @@
  * call view and the Desktop Crew agree.
  */
 export { approvalTypeLabel, canAlwaysAllow } from '@flexcrew/core/services/agent/approvalPolicy.js';
-export { canAnswerFromCrew } from '@flexcrew/core/services/voice/approvalPolicy.js';
+export { canAnswerFromCrew } from '@flexcrew/core/services/crew/index.js';
 
 /** Button label for the persistent choice; desktop control remembers the target app. */
 export function alwaysAllowLabel(type: string): string {

@@ -9,11 +9,8 @@ import {
   X,
 } from 'lucide-react';
 import { Button, cn } from '@lablnet/ui';
-import {
-  formatByteSize,
-  type OfflineModelsSnapshot,
-  type OfflineVoiceModelId,
-} from '@flexcrew/core/services/voice/offlineModels.js';
+import { formatByteSize } from '@flexcrew/core/utils/byteSize.js';
+import { type OfflineModelsSnapshot, type OfflineVoiceModelId } from '@flexcrew/core/services/voice/offlineModels.js';
 
 interface OfflineVoiceModelsCardProps {
   snapshot: OfflineModelsSnapshot | null;

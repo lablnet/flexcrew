@@ -1,12 +1,12 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { getFlexCrewHome } from '../../../paths/flexcrewPaths.js';
+import { getFlexCrewHome } from '../../../../paths/flexcrewPaths.js';
 import {
   getOfflineVoiceModelSpec,
   type OfflineVoiceModelId,
   type OfflineVoiceModelSpec,
-} from '../offlineModels.js';
+} from '../../offlineModels.js';
 
 /**
  * On-disk layout of verified offline voice models.

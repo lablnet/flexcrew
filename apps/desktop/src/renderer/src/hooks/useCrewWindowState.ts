@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { CrewCharacterId, VoicePresenceSnapshot } from '@flexcrew/core/services/voice/index.js';
+import type { CrewCharacterId } from '@flexcrew/core/services/crew/index.js';
+import type { VoicePresenceSnapshot } from '@flexcrew/core/services/voice/index.js';
 
 /**
  * Tracks floating Desktop Crew visibility & avatar preview for the main window. Visibility

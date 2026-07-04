@@ -4,6 +4,7 @@ import JSZip from 'jszip';
 import type { DesignArtboard, DesignDocument, DesignElement, DesignExportFormat } from '../../types/design.js';
 import { encodeCanvasFig } from './figKiwi.js';
 import { buildXdArchive } from './xdExport.js';
+import { buildPrototypeHtml } from './designHtml.js';
 
 function escapeXml(text: string): string {
   return text
@@ -164,12 +165,18 @@ function parseColor(hex: string): { r: number; g: number; b: number; a: number }
   return { r: 0.4, g: 0.4, b: 0.95, a: 1 };
 }
 
+/** File extension for an export format. */
+export function designExportExtension(format: DesignExportFormat): string {
+  return format;
+}
+
 export async function exportDesignDocument(
   doc: DesignDocument,
   format: DesignExportFormat,
 ): Promise<Buffer> {
   if (format === 'svg') return exportAsSvg(doc);
   if (format === 'xd') return exportAsXd(doc);
+  if (format === 'html') return Buffer.from(buildPrototypeHtml(doc), 'utf-8');
   return exportAsFig(doc);
 }
 
@@ -179,7 +186,7 @@ export async function writeDesignExport(
   outputDir: string,
   basename?: string,
 ): Promise<string> {
-  const ext = format === 'svg' ? 'svg' : format;
+  const ext = designExportExtension(format);
   const safeName = (basename ?? doc.name).replace(/[^a-zA-Z0-9._-]/g, '_');
   const outDir = path.join(outputDir, 'exports');
   if (!fs.existsSync(outDir)) fs.mkdirSync(outDir, { recursive: true });

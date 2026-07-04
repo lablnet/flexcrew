@@ -2,7 +2,7 @@ import { dialog } from 'electron';
 import * as fs from 'fs';
 import * as path from 'path';
 import { DesignCanvasStore } from '@flexcrew/core/services/design/designCanvasStore.js';
-import { exportDesignDocument } from '@flexcrew/core/services/design/designExport.js';
+import { designExportExtension, exportDesignDocument } from '@flexcrew/core/services/design/designExport.js';
 import type { DesignCanvasPatch, DesignDocument, DesignExportFormat } from '@flexcrew/core/types/design.js';
 import { getDesktopAppRoot } from './desktopPaths.js';
 import { getDesignWorkspaceFolder } from '@flexcrew/core/services/workspace/designWorkspace.js';
@@ -36,7 +36,7 @@ export async function exportDesignToFile(
 ): Promise<string | null> {
   const doc = DesignCanvasStore.loadForSession(desktopSessionStoreRoot(), sessionName);
   const buffer = await exportDesignDocument(doc, format);
-  const ext = format === 'svg' ? 'svg' : format;
+  const ext = designExportExtension(format);
   const defaultName = `${doc.name.replace(/[^a-zA-Z0-9._-]/g, '_')}.${ext}`;
 
   const result = await dialog.showSaveDialog({

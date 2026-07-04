@@ -21,7 +21,14 @@ import {
   selectFinanceWorkspace,
   getCurrentState,
   resolveApproval,
+  createSession,
+  listSessions,
+  loadSessionMessages,
+  sendUserMessage,
 } from './agentHost.js';
+import { handoffDesignToCode } from './designHandoff.js';
+import { getCodeWorkspaceFolder, setCodeWorkspaceFolder } from '@flexcrew/core/services/workspace/codeWorkspace.js';
+import { pickDirectoryWithParent } from './dialogUtils.js';
 import {
   listDatasets,
   listExtractionTemplates,
@@ -105,6 +112,27 @@ export function registerIpcHandlers(getPrimaryWindow?: () => BrowserWindow | nul
     const state = getCurrentState();
     if (!state) return null;
     return exportDesignToFile(state.sessionName, format);
+  });
+
+  handle('design:handoff-to-code', (event) => {
+    return handoffDesignToCode({
+      current: () => {
+        const state = getCurrentState();
+        return state ? { sessionName: state.sessionName, processing: !!state.processing } : null;
+      },
+      loadDesign: getDesignDocument,
+      loadMessages: loadSessionMessages,
+      sessionTitle: async (name) => (await listSessions()).find((s) => s.name === name)?.title ?? null,
+      codeWorkspaceFolder: () => getCodeWorkspaceFolder() ?? null,
+      pickCodeFolder: () =>
+        pickDirectoryWithParent(parentFromEvent(event), 'Choose the project folder for the generated code'),
+      setCodeWorkspaceFolder,
+      openCodeChat: () => createSession('build', undefined, { keepWorkspace: true }),
+      // The turn runs for minutes; the renderer follows it through agent events, so do not await it.
+      startPrompt: (prompt) => {
+        void sendUserMessage(prompt).catch((error) => console.error('Design handoff turn failed:', error));
+      },
+    });
   });
 
   handle('design:patch-canvas', (_e, patch: import('@flexcrew/core/types/design.js').DesignCanvasPatch) => {

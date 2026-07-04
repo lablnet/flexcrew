@@ -312,7 +312,8 @@ export interface AgentApi {
     options: import('@flexcrew/core/types/datahubComparison.js').ExportComparisonOptions
   ) => Promise<string>;
   getDesignDocument: () => Promise<import('@flexcrew/core/types/design.js').DesignDocument | null>;
-  exportDesign: (format: 'fig' | 'xd' | 'svg') => Promise<string | null>;
+  exportDesign: (format: import('@flexcrew/core/types/design.js').DesignExportFormat) => Promise<string | null>;
+  handoffDesignToCode: () => Promise<import('./workspace.js').DesignHandoffResult>;
   patchDesignCanvas: (
     patch: import('@flexcrew/core/types/design.js').DesignCanvasPatch
   ) => Promise<import('@flexcrew/core/types/design.js').DesignDocument | null>;

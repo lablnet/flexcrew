@@ -10,6 +10,17 @@ import type { ContextUsage } from '@flexcrew/core/types/core.js';
 import { ChatView } from '../components/chat/ChatView.js';
 import { InputBar } from '../components/chat/InputBar.js';
 import { DesignCanvas } from '../components/design/DesignCanvas.js';
+import { DesignHandoffBanner } from '../components/design/DesignHandoffBanner.js';
+import { useDesignHandoff } from '../hooks/useDesignHandoff.js';
+import { useResizablePanel } from '../hooks/useResizablePanel.js';
+
+const MIN_CHAT_WIDTH = 300;
+const MIN_CANVAS_WIDTH = 360;
+
+/** Chat may grow until the canvas would drop below its minimum (rail and sidebar take ~340px). */
+function maxChatWidth(): number {
+  return Math.max(MIN_CHAT_WIDTH, window.innerWidth - MIN_CANVAS_WIDTH - 340);
+}
 
 interface DesignPageProps {
   sessionName: string;
@@ -56,6 +67,16 @@ export function DesignPage({
 }: DesignPageProps) {
   const [chatOpen, setChatOpen] = useState(true);
   const [fullscreen, setFullscreen] = useState(false);
+  const handoff = useDesignHandoff(designDocument, processing);
+  const chatPanel = useResizablePanel({
+    storageKey: 'flexcrew.design.chatWidth.v1',
+    defaultSize: 380,
+    min: MIN_CHAT_WIDTH,
+    max: maxChatWidth,
+    axis: 'x',
+    direction: 1,
+  });
+  const codeIt = { busy: handoff.busy, disabledReason: handoff.blockedReason, onClick: () => void handoff.codeIt() };
 
   useEffect(() => {
     if (!fullscreen) return;
@@ -76,6 +97,7 @@ export function DesignPage({
           onToggleFullscreen={() => setFullscreen(false)}
           onExport={onExport}
           onPatch={onPatchCanvas}
+          codeIt={codeIt}
         />
       </div>
     );
@@ -84,7 +106,17 @@ export function DesignPage({
   return (
     <div className="flex h-full min-h-0 w-full relative">
       {chatOpen ? (
-        <div className="flex w-[min(380px,45%)] shrink-0 flex-col min-h-0 border-r border-white/[0.06] bg-surface-sidebar">
+        <div style={{ width: chatPanel.size }} className="relative flex shrink-0 flex-col min-h-0 border-r border-white/[0.06] bg-surface-sidebar">
+          <div
+            {...chatPanel.handleProps}
+            aria-label="Resize design chat"
+            title="Drag to resize chat · Double-click to maximize"
+            className={cn(
+              'absolute inset-y-0 -right-1 z-20 w-2 cursor-col-resize touch-none outline-none transition-colors',
+              'hover:bg-brand/40 focus-visible:bg-brand/40',
+              chatPanel.resizing && 'bg-brand/50',
+            )}
+          />
           <PageHeader
             variant="pane"
             icon={Palette}
@@ -119,6 +151,17 @@ export function DesignPage({
             error={error}
             onSend={onSend}
           />
+
+          {!processing && !handoff.blockedReason && (
+            <DesignHandoffBanner
+              summary={handoff.summary}
+              busy={handoff.busy}
+              disabledReason={handoff.blockedReason}
+              error={handoff.error}
+              onCodeIt={codeIt.onClick}
+              onDismissError={handoff.clearError}
+            />
+          )}
 
           <InputBar
             agentMode={agentMode}
@@ -158,6 +201,7 @@ export function DesignPage({
           onToggleFullscreen={() => setFullscreen(true)}
           onExport={onExport}
           onPatch={onPatchCanvas}
+          codeIt={codeIt}
         />
       </div>
     </div>

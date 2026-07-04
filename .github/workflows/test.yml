@@ -6,38 +6,87 @@ on:
   pull_request:
     branches: [main]
 
+# A newer push to the same pull request makes the older run pointless.
+concurrency:
+  group: tests-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
 env:
   # onnxruntime-node (offline voice models) auto-downloads optional CUDA GPU binaries on Linux x64
   # during install; that download 404s in CI. FlexCrew runs these models on the CPU, so skip it.
   ONNXRUNTIME_NODE_INSTALL_CUDA: skip
 
+# The work is split into independent jobs that run at the same time, so the run takes as long as the slowest
+# one instead of the sum of all of them. Each job installs its own dependencies (the pnpm store is cached).
 jobs:
-  test:
-    name: Build and test
+  build-desktop:
+    name: Build desktop
     runs-on: ubuntu-latest
-
     steps:
       - name: Checkout code
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
-
-      - name: Install pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-        with:
-          version: 10
-
-      - name: Set up Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
-        with:
-          node-version: 22
-          cache: pnpm
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-
-      - name: Build (typecheck)
-        run: pnpm build
+      - uses: ./.github/actions/setup-workspace
+      # The desktop app bundles the shared packages, so they are built first (pnpm orders `...` by dependency).
+      - name: Build desktop and the packages it uses
+        run: pnpm --filter "@flexcrew/desktop..." run build
         env:
           NODE_OPTIONS: --max-old-space-size=4096
 
-      - name: Run unit tests
-        run: pnpm test
+  build-rest:
+    name: Build everything else
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: ./.github/actions/setup-workspace
+      - name: Build (typecheck) every other package
+        run: pnpm -r --filter '!@flexcrew/desktop' run build
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+
+  # The core package holds most of the tests, so its files are divided between three runners.
+  test-core:
+    name: Core tests (${{ matrix.shard }}/3)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: ./.github/actions/setup-workspace
+      - name: Run core unit tests
+        run: pnpm --filter @flexcrew/core exec vitest run --shard=${{ matrix.shard }}/3
+
+  test-rest:
+    name: Other unit tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: ./.github/actions/setup-workspace
+      # Packages consume each other through their compiled output, so the libraries are built (not the apps).
+      - name: Build shared packages
+        run: pnpm --filter "./packages/*" run build
+      - name: Run unit tests for everything except core
+        run: pnpm -r --filter '!@flexcrew/core' run test
+
+  # One stable check name for branch protection, whatever the jobs above are called or however many there are.
+  build-and-test:
+    name: Build and test
+    if: always()
+    needs: [build-desktop, build-rest, test-core, test-rest]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every job to have passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "Job results: $RESULTS"
+          for result in $RESULTS; do
+            [ "$result" = "success" ] || { echo "A job did not succeed ($result)"; exit 1; }
+          done

@@ -312,6 +312,11 @@ export function createDesktopSession(deps: SessionDependencies) {
     return state.store;
   }
 
+  /** Saved messages of a chat, or an empty list when it has none. */
+  async function loadSessionMessages(name: string) {
+    return (await sessionStore().load(name)) ?? [];
+  }
+
   /** Sets or clears a chat's display title. Works for new chats too (an empty session is created). */
   async function renameSession(name: string, title: string | null): Promise<boolean> {
     const store = sessionStore();
@@ -394,7 +399,8 @@ export function createDesktopSession(deps: SessionDependencies) {
 
   async function createSession(
     modeOverride?: AgentMode,
-    name?: string
+    name?: string,
+    options: { keepWorkspace?: boolean } = {}
   ): Promise<DesktopAgentState> {
     if (!state.config || !state.boot) throw new Error('Agent not initialized');
     if (deps.isSideTurnActive())
@@ -409,10 +415,13 @@ export function createDesktopSession(deps: SessionDependencies) {
 
     const mode = normalizeAgentMode(modeOverride ?? state.config.agentMode ?? 'cowork');
 
-    if (mode === 'cowork') {
-      clearCoworkWorkspace();
-    } else if (mode === 'build') {
-      clearCodeWorkspace();
+    // A handoff (e.g. design -> code) opens a new chat in the folder that was just chosen.
+    if (!options.keepWorkspace) {
+      if (mode === 'cowork') {
+        clearCoworkWorkspace();
+      } else if (mode === 'build') {
+        clearCodeWorkspace();
+      }
     }
 
     const session = name ?? freshSessionName(mode);
@@ -548,6 +557,7 @@ export function createDesktopSession(deps: SessionDependencies) {
     switchMessageVersion,
     switchSession,
     createSession,
+    loadSessionMessages,
     setAgentMode,
     resolveWorkspaceRoot,
   });

@@ -126,7 +126,7 @@ const schedules = createDesktopSchedules({
   readState, pushState, emit, isProcessing: () => turns.processing || settingsReloading,
 });
 
-export const { listSessions, renameSession, setSessionPinned, setSessionArchived, searchSessions, deleteSession, switchSession, createSession, switchMessageVersion } = agentSession;
+export const { listSessions, renameSession, setSessionPinned, setSessionArchived, searchSessions, deleteSession, switchSession, createSession, loadSessionMessages, switchMessageVersion } = agentSession;
 export { initAgent, setAgentMode, sendMessage, sendUserMessage, editMessage };
 export const { interruptAgent, resolveQA, cancelQA } = turns;
 export function resolveApproval(id: string, choice: 'once' | 'always' | 'deny'): void {

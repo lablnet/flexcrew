@@ -125,3 +125,54 @@ describe('ConcurrencyLimiter', () => {
     await expect(limiter.run('u1', async () => 3)).resolves.toBe(3);
   });
 });
+
+describe('trimHistory', () => {
+  it('keeps the newest messages within budget, starts on a human turn, never drops the last message', async () => {
+    const { trimHistory } = await import('../../src/apps/runs/service/historyBudget.js');
+    const { AIMessage, HumanMessage } = await import('@langchain/core/messages');
+    const history = [new HumanMessage('a'.repeat(50)), new AIMessage('b'.repeat(50)), new HumanMessage('c'.repeat(50)), new AIMessage('d'.repeat(50)), new HumanMessage('e'.repeat(50))];
+    expect(trimHistory(history, 1000)).toHaveLength(5);
+    const trimmed = trimHistory(history, 120);
+    expect(trimmed.map((m) => m.getType())).toEqual(['human', 'ai', 'human'].slice(0, 0).concat(['human']));
+    expect(trimHistory([new HumanMessage('x'.repeat(500))], 10)).toHaveLength(1);
+  });
+});
+
+describe('rateLimit', () => {
+  it('limits per key within a window and resets after it', async () => {
+    const { rateLimit } = await import('../../src/core/middleware/rateLimit.js');
+    let time = 0;
+    const limiter = rateLimit({ windowMs: 1000, max: 2, key: () => 'k', now: () => time });
+    const call = () => { let error: unknown; limiter({ } as never, { setHeader() {} } as never, (e?: unknown) => { error = e; }); return error; };
+    expect(call()).toBeUndefined(); expect(call()).toBeUndefined();
+    expect(call()).toMatchObject({ statusCode: 429 });
+    time = 1500;
+    expect(call()).toBeUndefined();
+  });
+});
+
+describe('guardedFetch', () => {
+  it('refuses private addresses unless allowed, and never follows redirects', async () => {
+    const { createServer } = await import('node:http');
+    const { createGuardedFetch } = await import('../../src/lib/llm/guardedFetch.js');
+    const server = createServer((req, res) => { if (req.url === '/redirect') res.writeHead(302, { Location: '/ok' }).end(); else res.end('ok'); });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const { port } = server.address() as import('node:net').AddressInfo;
+    try {
+      await expect(createGuardedFetch(false)(`http://127.0.0.1:${port}/ok`)).rejects.toThrow(/private/i);
+      await expect(createGuardedFetch(false)(`http://localhost:${port}/ok`)).rejects.toThrow();
+      const open = createGuardedFetch(true);
+      expect(await (await open(`http://127.0.0.1:${port}/ok`)).text()).toBe('ok');
+      await expect(open(`http://127.0.0.1:${port}/redirect`)).rejects.toThrow();
+    } finally { server.closeAllConnections(); server.close(); }
+  });
+});
+
+describe('env quirks', () => {
+  it('treats empty strings as unset and requires runner url and token together', () => {
+    expect(loadEnv({ SANDBOX_RUNNER_URL: '', SANDBOX_RUNNER_TOKEN: '' }).SANDBOX_RUNNER_URL).toBeUndefined();
+    expect(() => loadEnv({ SANDBOX_RUNNER_URL: 'http://runner:8090' })).toThrow(/together/);
+    expect(() => loadEnv({ SANDBOX_RUNNER_URL: 'http://runner:8090', SANDBOX_RUNNER_TOKEN: 'short' })).toThrow(/24 characters/);
+    expect(loadEnv({ SANDBOX_RUNNER_URL: 'http://runner:8090', SANDBOX_RUNNER_TOKEN: 'x'.repeat(24) }).SANDBOX_RUNNER_URL).toBe('http://runner:8090');
+  });
+});

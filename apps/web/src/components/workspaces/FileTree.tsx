@@ -1,6 +1,5 @@
 import { ChevronDown, ChevronRight, File, Folder, Trash2 } from 'lucide-react';
-import { useState } from 'react';
-import { cn } from '@flexcrew/ui';
+import { cn, useDisclosure } from '@flexcrew/ui';
 import { formatBytes, type TreeNode } from '../../lib/files.js';
 
 interface FileTreeProps {
@@ -11,17 +10,17 @@ interface FileTreeProps {
 }
 
 function Node({ node, depth, selected, onSelect, onDelete }: { node: TreeNode; depth: number } & Omit<FileTreeProps, 'nodes'>) {
-  const [open, setOpen] = useState(true);
+  const folder = useDisclosure(true);
   const indent = { paddingLeft: `${depth * 12 + 8}px` };
 
   if (node.isDirectory) {
     return (
       <li>
-        <button type="button" onClick={() => setOpen(!open)} style={indent} className="flex w-full cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent py-1 pr-2 text-left text-xs text-subtle-light hover:bg-white/[0.05]">
-          {open ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
+        <button type="button" onClick={folder.toggle} style={indent} className="flex w-full cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent py-1 pr-2 text-left text-xs text-subtle-light hover:bg-white/[0.05]">
+          {folder.open ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
           <Folder className="h-3.5 w-3.5" /> {node.name}
         </button>
-        {open && <ul className="m-0 list-none p-0">{node.children.map((child) => <Node key={child.path} node={child} depth={depth + 1} selected={selected} onSelect={onSelect} onDelete={onDelete} />)}</ul>}
+        {folder.open && <ul className="m-0 list-none p-0">{node.children.map((child) => <Node key={child.path} node={child} depth={depth + 1} selected={selected} onSelect={onSelect} onDelete={onDelete} />)}</ul>}
       </li>
     );
   }

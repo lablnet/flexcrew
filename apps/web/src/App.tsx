@@ -25,7 +25,7 @@ export function App() {
             <Route path="/c/:chatId" element={<ChatPage />} />
             <Route path="/workspaces" element={<WorkspacesPage />} />
             <Route path="/workspaces/:workspaceId" element={<WorkspacePage />} />
-            <Route path="/settings" element={<SettingsPage />} />
+            <Route path="/settings" element={<SettingsPage email={auth.session?.user.email} onAccountDeleted={() => void auth.signOut()} />} />
           </Route>
         </Route>
       </Routes>

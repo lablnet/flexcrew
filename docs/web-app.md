@@ -29,17 +29,22 @@ pnpm --filter @flexcrew/server dev:fake-llm # optional: fake OpenAI-compatible m
 | Area | Notes |
 |---|---|
 | Auth | Supabase signup/login and a full password-reset flow (email link → “Choose a new password”) in the browser; the API verifies JWTs against the project JWKS (no per-request network call) |
+| Account | Display name, export all my data (JSON), delete account (files, rows and identity) |
 | Chats | Create, rename, pin, archive, delete, full-text search, history persisted in Postgres |
-| Runs | Streaming replies over SSE, tool steps, cancel, retry, resume after reload (`Last-Event-ID`), one run per chat |
-| BYOK | Per-user provider keys, encrypted at rest, write-only |
+| Editing | Edit a sent message into a new version, flip between versions (“‹ 2 / 3 ›”), Retry creates a new version of the prompt |
+| Attachments | Images (sent to vision models) and text files (inlined) with magic-byte checks, quotas, owner-only download |
+| Runs | Streaming replies over SSE, tool steps, cancel, resume after reload, history trimming to a budget, one run per chat |
+| Scale-out | Run events, heartbeats, cancellation and admission limits live in Postgres, so any API instance can serve any run |
+| BYOK | Per-user provider keys, encrypted at rest, write-only; endpoints guarded against SSRF (DNS-pinned, no redirects) |
 | Workspaces | Files in S3-compatible storage with path guard and quotas; editor in the web UI |
-| Sandbox | `run_command` tool and terminal in a no-network Docker container; changed files sync back |
-| UI | Shared `@flexcrew/ui`: transcript, markdown/code/diff blocks, dialogs, menus, theme |
+| Sandbox | `run_command` tool and terminal; locally Docker, in production a separate runner service (`docs/deploy.md`) |
+| Limits | Per-user API rate limit, run-start rate limit, concurrent runs and sandbox commands per user |
+| UI | Shared `@flexcrew/ui`: transcript, markdown/code/diff blocks, editor, dialogs, menus, light/dark theme |
 
 ## Known gaps
 
-- Desktop ↔ web chat sync, billing/managed keys, message editing/versions and attachments on web.
-- The production image has no Docker daemon, so the sandbox needs a separate runner service before it can be enabled in production.
-- Run events live in memory on one API instance; scale-out needs a shared event bus (Redis/Postgres LISTEN).
-- Model base URLs are checked against private networks at use time and redirects are refused; DNS rebinding between the check and the request is not fully closed (pin the resolved IP to fix).
-- Core's `BaseAgent` is not used on the server (process-global state); the server has its own small agent loop.
+- Desktop ↔ web chat sync and managed (non-BYOK) model access with billing — deliberately deferred.
+- Core's `BaseAgent` is not used on the server (process-global state); the server has its own small agent loop, so desktop-only
+  features (skills, MCP connectors, Finance/DataHub modes, voice) are not on web yet.
+- Rate limits are per instance; `SECRETS_MASTER_KEY` rotation is not implemented.
+- Chat title is the first message (no LLM-generated titles); no per-message token/cost display.

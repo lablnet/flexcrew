@@ -44,6 +44,18 @@ export class ApiClient {
     return response;
   }
 
+  // Account
+  me = () => this.request<{ id: string; email: string | null; displayName: string | null }>('GET', '/api/auth/me');
+  updateProfile = (displayName: string | null) => this.request<{ displayName: string | null }>('PATCH', '/api/auth/me', { displayName });
+  exportData = async (): Promise<Blob> => (await this.fetch('GET', '/api/auth/me/export')).blob();
+  deleteAccount = (confirmEmail: string) => this.request<void>('POST', '/api/auth/me/delete', { confirmEmail });
+
+  // Attachments
+  uploadAttachment = (input: { name: string; data: string }) =>
+    this.request<{ id: string; name: string; kind: 'image' | 'file'; mime: string; size: number }>('POST', '/api/attachments', input);
+  deleteAttachment = (id: string) => this.request<void>('DELETE', `/api/attachments/${id}`);
+  attachmentBlob = async (id: string): Promise<Blob> => (await this.fetch('GET', `/api/attachments/${id}`)).blob();
+
   // Chats
   listChats = (options: { archived?: boolean; q?: string } = {}) =>
     this.request<{ chats: Chat[] }>('GET', `/api/chats?archived=${options.archived ?? false}${options.q ? `&q=${encodeURIComponent(options.q)}` : ''}`).then((r) => r.chats);
@@ -53,8 +65,10 @@ export class ApiClient {
   deleteChat = (id: string) => this.request<void>('DELETE', `/api/chats/${id}`);
 
   // Runs
-  startRun = (chatId: string, input: { message: string; model?: string }) =>
+  startRun = (chatId: string, input: { message: string; model?: string; editMessageId?: string; attachmentIds?: string[] }) =>
     this.request<{ runId: string; userMessage: ChatMessage }>('POST', `/api/chats/${chatId}/runs`, input);
+  selectVersion = (chatId: string, forkId: string, index: number) =>
+    this.request<{ messages: ChatMessage[] }>('POST', `/api/chats/${chatId}/versions`, { forkId, index }).then((r) => r.messages);
   activeRun = (chatId: string) => this.request<{ runId: string | null }>('GET', `/api/chats/${chatId}/runs/active`).then((r) => r.runId);
   cancelRun = (runId: string) => this.request<void>('POST', `/api/runs/${runId}/cancel`);
   runEvents = (runId: string, after: number, signal: AbortSignal) =>

@@ -19,6 +19,10 @@ export class ActiveRun {
   readonly abort = new AbortController();
   private readonly listeners = new Set<(event: RunEvent) => void>();
   finished = false;
+  /** Called for every event, in order. Used to persist the stream so other instances can serve it. */
+  onEvent?: (event: RunEvent) => void;
+  /** Resolves once every event emitted so far is durable (set by the persister). */
+  persisted?: () => Promise<void>;
 
   constructor(readonly id: string, readonly chatId: string, readonly userId: string) {}
 
@@ -27,6 +31,7 @@ export class ActiveRun {
     const event: RunEvent = { id: this.events.length + 1, type, data };
     this.events.push(event);
     if (TERMINAL.includes(type)) this.finished = true;
+    this.onEvent?.(event);
     for (const listener of this.listeners) listener(event);
   }
 
@@ -70,6 +75,17 @@ export class RunManager {
     return null;
   }
 
+  /** A run the user owns that is on this instance, or null (it may still exist on another instance). */
+  find(id: string, userId: string): ActiveRun | null {
+    const run = this.runs.get(id);
+    return run && run.userId === userId ? run : null;
+  }
+
+  /** Runs currently owned by this instance. */
+  activeRuns(): ActiveRun[] {
+    return [...this.runs.values()].filter((run) => !run.finished);
+  }
+
   /** A run the user owns, or 404 (other users' runs look like missing ones). */
   get(id: string, userId: string): ActiveRun {
     const run = this.runs.get(id);
@@ -90,5 +106,11 @@ export class RunManager {
   /** Aborts everything on shutdown so no run outlives its process. */
   abortAll(): void {
     for (const run of this.runs.values()) run.abort.abort();
+  }
+
+  /** Resolves when no run is unfinished, or after `timeoutMs`. Lets shutdown finish saving aborted runs before closing the database. */
+  async drain(timeoutMs: number): Promise<void> {
+    const deadline = Date.now() + timeoutMs;
+    while (this.activeRuns().length > 0 && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 50));
   }
 }

@@ -27,6 +27,8 @@ const envSchema = z.object({
   /** Override when the server reaches Supabase on a different host than the one baked into tokens. */
   SUPABASE_JWT_ISSUER: z.string().optional(),
   SUPABASE_JWKS_URL: z.url().optional(),
+  /** Service-role/secret key. Only needed for account deletion; keep it server-side. */
+  SUPABASE_SECRET_KEY: z.string().optional(),
 
   DATABASE_URL: z.string().default('postgresql://postgres:postgres@127.0.0.1:54422/postgres'),
   DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
@@ -42,20 +44,34 @@ const envSchema = z.object({
   S3_SECRET_ACCESS_KEY: z.string().default(''),
   S3_FORCE_PATH_STYLE: z.string().optional().transform((value) => value !== 'false' && value !== '0'),
 
+  /** Message attachments: per-file cap and total stored bytes per user. */
+  ATTACHMENT_MAX_BYTES: z.coerce.number().int().positive().default(5 * 1024 * 1024),
+  ATTACHMENT_USER_QUOTA_BYTES: z.coerce.number().int().positive().default(200 * 1024 * 1024),
+
   /** Per-workspace caps that keep one user from exhausting storage. */
   WORKSPACE_MAX_FILE_BYTES: z.coerce.number().int().positive().default(5 * 1024 * 1024),
   WORKSPACE_MAX_FILES: z.coerce.number().int().positive().default(2000),
 
   /** Run shell commands for agents in a disposable Docker container. Needs a Docker daemon next to the API. */
   SANDBOX_ENABLED: flag,
+  /** Use a separate sandbox runner service instead of local Docker (production). Requires both. */
+  SANDBOX_RUNNER_URL: z.url().optional(),
+  SANDBOX_RUNNER_TOKEN: z.string().min(24, 'SANDBOX_RUNNER_TOKEN must be at least 24 characters').optional(),
   SANDBOX_IMAGE: z.string().default('alpine:3.20'),
   SANDBOX_TIMEOUT_MS: z.coerce.number().int().positive().default(30_000),
   SANDBOX_MEMORY: z.string().default('256m'),
   SANDBOX_CPUS: z.string().default('1'),
+  /** Most a single command may write into its working directory before it is stopped. */
+  SANDBOX_MAX_TOTAL_BYTES: z.coerce.number().int().positive().default(256 * 1024 * 1024),
   SANDBOX_MAX_CONCURRENT_PER_USER: z.coerce.number().int().positive().default(2),
 
   /** Agent run limits. */
   RUN_MAX_CONCURRENT_PER_USER: z.coerce.number().int().positive().default(3),
+  /** Character budget (~4 per token) of past messages sent to the model; older ones are dropped. */
+  RUN_MAX_HISTORY_CHARS: z.coerce.number().int().positive().default(400_000),
+  /** Requests per minute per user across the API, and for starting runs. */
+  API_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(600),
+  RUN_START_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(30),
   RUN_MAX_STEPS: z.coerce.number().int().positive().default(8),
 
   /** Allow BYOK base URLs that point at private networks (local Ollama / dev servers). Never enable in production. */
@@ -68,7 +84,9 @@ export type Env = z.infer<typeof envSchema>;
  * Parses and validates configuration. Fails fast with every problem listed,
  * so a misconfigured deploy never starts accepting traffic.
  */
-export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
+export function loadEnv(raw: NodeJS.ProcessEnv = process.env): Env {
+  // Orchestrators often pass unset variables as empty strings (`FOO=${FOO:-}`); treat those as not set.
+  const source = Object.fromEntries(Object.entries(raw).filter(([, value]) => value !== ''));
   const parsed = envSchema.safeParse(source);
   if (!parsed.success) {
     const problems = parsed.error.issues
@@ -77,6 +95,9 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
     throw new Error(`Invalid environment configuration:\n${problems}`);
   }
   const env = parsed.data;
+  if (Boolean(env.SANDBOX_RUNNER_URL) !== Boolean(env.SANDBOX_RUNNER_TOKEN)) {
+    throw new Error('Invalid environment configuration:\n  - SANDBOX_RUNNER_URL and SANDBOX_RUNNER_TOKEN must be set together');
+  }
   if (env.NODE_ENV === 'production') {
     const missing = [
       !source.SECRETS_MASTER_KEY && 'SECRETS_MASTER_KEY',

@@ -1,6 +1,7 @@
 import type { Env } from './config/env.js';
 import type { AuthUser, TokenVerifier } from './ports/auth.js';
 import type { Database } from './ports/database.js';
+import type { IdentityAdmin } from './ports/identityAdmin.js';
 import type { ModelFactory } from './ports/modelFactory.js';
 import type { ReadinessCheck } from './ports/readiness.js';
 import type { Sandbox } from './ports/sandbox.js';
@@ -11,7 +12,9 @@ import { PostgresDatabase } from '../lib/db/postgres.js';
 import { LangChainModelFactory } from '../lib/llm/langchainModelFactory.js';
 import { S3WorkspaceFs } from '../lib/s3/s3WorkspaceFs.js';
 import { DisabledSandbox, DockerSandbox } from '../lib/sandbox/dockerSandbox.js';
+import { RemoteSandbox } from '../lib/sandbox/remoteSandbox.js';
 import { createLogger, type Logger } from '../lib/logger/index.js';
+import { DisabledIdentityAdmin, SupabaseIdentityAdmin } from '../lib/supabase/adminClient.js';
 import { SupabaseTokenVerifier } from '../lib/supabase/jwtVerifier.js';
 
 export type { AuthUser };
@@ -30,6 +33,7 @@ export interface Container {
   readonly workspaceFs: WorkspaceFs;
   readonly sandbox: Sandbox;
   readonly modelFactory: ModelFactory;
+  readonly identityAdmin: IdentityAdmin;
   readonly readinessChecks: readonly ReadinessCheck[];
   /** Releases pools/sockets on shutdown. */
   dispose(): Promise<void>;
@@ -51,8 +55,10 @@ export function createContainer(env: Env, overrides: Overrides = {}): Container 
     secretAccessKey: env.S3_SECRET_ACCESS_KEY,
     forcePathStyle: env.S3_FORCE_PATH_STYLE,
   });
-  const sandbox = overrides.sandbox ?? (env.SANDBOX_ENABLED
-    ? new DockerSandbox({ image: env.SANDBOX_IMAGE, memory: env.SANDBOX_MEMORY, cpus: env.SANDBOX_CPUS, defaultTimeoutMs: env.SANDBOX_TIMEOUT_MS })
+  const sandbox = overrides.sandbox ?? (env.SANDBOX_RUNNER_URL && env.SANDBOX_RUNNER_TOKEN
+    ? new RemoteSandbox({ url: env.SANDBOX_RUNNER_URL, token: env.SANDBOX_RUNNER_TOKEN, defaultTimeoutMs: env.SANDBOX_TIMEOUT_MS })
+    : env.SANDBOX_ENABLED
+    ? new DockerSandbox({ image: env.SANDBOX_IMAGE, memory: env.SANDBOX_MEMORY, cpus: env.SANDBOX_CPUS, defaultTimeoutMs: env.SANDBOX_TIMEOUT_MS, maxTotalBytes: env.SANDBOX_MAX_TOTAL_BYTES })
     : new DisabledSandbox());
 
   return {
@@ -66,6 +72,7 @@ export function createContainer(env: Env, overrides: Overrides = {}): Container 
     workspaceFs,
     sandbox,
     modelFactory: overrides.modelFactory ?? new LangChainModelFactory(env.ALLOW_PRIVATE_MODEL_HOSTS),
+    identityAdmin: overrides.identityAdmin ?? (env.SUPABASE_SECRET_KEY ? new SupabaseIdentityAdmin(env.SUPABASE_URL, env.SUPABASE_SECRET_KEY) : new DisabledIdentityAdmin()),
     readinessChecks: overrides.readinessChecks ?? [
       { name: 'postgres', check: () => db.ping() },
       { name: 'storage', check: () => workspaceFs.ping() },

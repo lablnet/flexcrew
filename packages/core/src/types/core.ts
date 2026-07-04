@@ -99,4 +99,4 @@ export type ApprovalHandler = (
 ) => Promise<[boolean, string, boolean]>;
 
 /** Default model/tool rounds per user message (large tasks such as building an app need many). */
-export const DEFAULT_MAX_TURNS = 100;
+export const DEFAULT_MAX_TURNS = 1000;

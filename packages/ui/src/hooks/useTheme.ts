@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useSyncExternalStore } from 'react';
-import { themeController } from '../lib/theme/themeController.js';
-import type { CustomThemeSettings, ThemePreference } from '../lib/theme/themes.js';
-import type { StoredTheme } from '../lib/theme/themeStorage.js';
+import { themeController } from '../theme/themeController.js';
+import type { CustomThemeSettings, ThemePreference } from '../theme/themes.js';
+import type { StoredTheme } from '../theme/themeStorage.js';
 
 export interface ThemeApi {
   preference: ThemePreference;

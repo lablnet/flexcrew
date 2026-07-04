@@ -83,12 +83,17 @@ All code written, reviewed, or modified by agents must strictly adhere to each o
 packages/
 ├── core/          # @flexcrew/core — agent, tools, services, types (no React/Ink/Electron)
 ├── client/        # @flexcrew/client — shared React hooks (useAgentTurn, approval, etc.)
+├── ui/            # @flexcrew/ui — shared design system (theme, primitives, shell parts) for desktop and web
 └── tui/           # @flexcrew/tui — Ink terminal UI components
 
 apps/
 ├── cli/           # flexcrew — commander entry, headless, print, bin
-└── desktop/       # @flexcrew/desktop — Electron main + React/Tailwind renderer
+├── desktop/       # @flexcrew/desktop — Electron main + React/Tailwind renderer
+├── web/           # @flexcrew/web — Vite + React web app (Supabase auth, talks to apps/server)
+└── server/        # @flexcrew/server — Express 5 web backend (see docs/server-plan.md)
 ```
+
+- `@flexcrew/ui` ships TypeScript source (no build step) consumed through Vite. Import everything from the `@flexcrew/ui` barrel; styles via `@flexcrew/ui/styles.css`; Tailwind via `presets: [@flexcrew/ui/tailwind-preset]` with the package's `src` added to `content`. Components there must stay host-agnostic: no `window.flexcrew`, no Electron, no imports from an app. Hosts pass data and handlers as props (e.g. `ModeSelect` takes its `options`). Desktop-only CSS (window dragging, Crew animations) stays in the desktop `index.css`.
 
 - Core internal imports stay relative (e.g. `../types/core.js`).
 - Cross-package imports use `@flexcrew/core/...`, `@flexcrew/client/...`, `@flexcrew/tui/...`.

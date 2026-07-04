@@ -19,7 +19,7 @@ import type {
   DataHubBrowserState,
 } from '@flexcrew/core/types/datahubBrowser.js';
 import type { BrowserBackendMode, BrowserProfile } from '@flexcrew/core/types/browserProfiles.js';
-import type { ContextMenuItem } from '../components/ui/ContextMenu.js';
+import { type ContextMenuItem } from '@flexcrew/ui';
 
 /**
  * Pure view-model builders for the browser pane's chrome (toolbar menus, the

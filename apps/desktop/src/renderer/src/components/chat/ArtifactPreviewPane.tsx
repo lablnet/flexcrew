@@ -4,7 +4,7 @@
  * @since 0.1.0
  * @author Muhammad Umer Farooq<umer@lablnet.com>
  */
-import { EmptyState } from '../ui/EmptyState.js';
+import { EmptyState } from '@flexcrew/ui';
 import {
   X,
   ExternalLink,

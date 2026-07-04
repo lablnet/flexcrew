@@ -1,9 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { contrastRatio, isHexColor, parseHex } from '../lib/theme/color.js';
-import type { CustomThemeSettings, OverrideKey } from '../lib/theme/themes.js';
-import { exportTheme, importTheme } from '../lib/theme/themeShare.js';
+import { contrastRatio, exportTheme, importTheme, isHexColor, parseHex, useTheme, type CustomThemeSettings, type OverrideKey } from '@flexcrew/ui';
 import { downloadFile } from '../lib/download.js';
-import { useTheme } from './useTheme.js';
 
 /** Text field state that only commits valid hex values, so typing "#12" never recolors the app. */
 export function useHexDraft(value: string, commit: (hex: string) => void) {

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Folder, Plus, Sparkles } from 'lucide-react';
 import { Button } from '@lablnet/ui';
-import { AppDialog } from '../ui/AppDialog.js';
+import { AppDialog } from '@flexcrew/ui';
 
 type Step = 'choose' | 'scratch';
 

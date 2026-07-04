@@ -1,4 +1,4 @@
-import { SkeletonList } from '../components/ui/Skeleton.js';
+import { SkeletonList } from '@flexcrew/ui';
 import { useEffect, useState } from 'react';
 import {
   ArrowLeft,

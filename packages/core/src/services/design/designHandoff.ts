@@ -2,8 +2,9 @@
  * "Code it" handoff: packages a finished design for the Code agent.
  *
  * The package is a folder inside the code workspace holding the canvas document, the interactive
- * prototype, the design conversation and a brief that explains how to read them. The returned prompt
- * is the first message of the new code chat. Hosts (desktop, web) only supply the design document,
+ * prototype, the design conversation and a brief (instructions, conversation summary, how to read the
+ * files). The files are attached to a short first message of the new code chat, so the user sees one
+ * line and the agent still receives everything. Hosts (desktop, web) only supply the design document,
  * the transcript and the target folder; the wording and file layout live here.
  */
 import * as fs from 'fs';
@@ -39,8 +40,10 @@ export interface DesignHandoffPackage {
   prototypeHtml: string;
   conversation: string;
   brief: string;
-  /** First message for the code chat. */
-  prompt: string;
+  /** Short first message for the code chat (the details travel in the attached files). */
+  message: string;
+  /** Files to attach to that message, brief first. */
+  attachments: string[];
 }
 
 /** Folder that holds handoff packages inside a code workspace. */
@@ -103,21 +106,56 @@ function describeDesign(doc: DesignDocument): string {
   ].join('\n');
 }
 
-/** Explains the design.json format so the Code agent does not have to guess. */
+const SUMMARY_ITEM_CHARS = 400;
+const SUMMARY_FINAL_CHARS = 1500;
+const SUMMARY_MAX_REQUESTS = 12;
+
+function clip(text: string, limit: number): string {
+  const flat = text.replace(/\s+/g, ' ').trim();
+  return flat.length > limit ? `${flat.slice(0, limit)}…` : flat;
+}
+
+/**
+ * Deterministic digest of the design chat (no model call): what the user asked for, in order, and
+ * the design agent's closing notes. The full text stays in conversation.md.
+ */
+export function summarizeConversation(transcript: HandoffMessage[]): string {
+  const requests = transcript.filter((m) => m.role === 'user' && m.text.trim());
+  const lastReply = [...transcript].reverse().find((m) => m.role === 'assistant' && m.text.trim());
+  const shown = requests.length > SUMMARY_MAX_REQUESTS ? [requests[0], ...requests.slice(-(SUMMARY_MAX_REQUESTS - 1))] : requests;
+  const lines = ['### What the user asked for', ...shown.map((m, i) => `${i + 1}. ${clip(m.text, SUMMARY_ITEM_CHARS)}`)];
+  if (requests.length > shown.length) lines.push(`_(${requests.length - shown.length} middle request(s) omitted — see conversation.md)_`);
+  if (lastReply) lines.push('', '### Design agent\'s closing notes', clip(lastReply.text, SUMMARY_FINAL_CHARS));
+  return lines.join('\n');
+}
+
+/** Instructions for the Code agent plus everything needed to read the other files. */
 function buildBrief(input: DesignHandoffInput): string {
   return `# Design handoff brief
 
+## Your task (Code agent)
+Build the app from this finished design. Do this in order:
+1. Read this brief, then \`design.json\` and, if needed, \`conversation.md\` (full chat). Open \`prototype.html\` only to check behavior; it is large.
+2. Before writing code, call ask_multiple_choice ONCE to ask which framework to use. Offer: ${HANDOFF_FRAMEWORKS.join(', ')} (the user may also pick Other). Do not assume one.
+3. Implement every screen as real, responsive components in the chosen framework, matching the design's spacing, colors, typography and copy. Use the project's existing setup if the workspace already has one; otherwise scaffold a new app.
+4. Reproduce the prototype: navigation between screens (routing) with the declared transitions, hover/pressed states, and all animations (CSS keyframes from the design).
+5. Run the app or build, fix errors, and tell the user how to start it. Summarize any design details you had to interpret.
+
+## Design overview
 ${describeDesign(input.doc)}
 
-## Files in this folder
+## Conversation summary
+${summarizeConversation(input.transcript)}
+
+## Files in this folder (also attached to the message, possibly truncated there — read the full files from disk)
 - \`design.json\` — the full canvas document (source of truth for layout, colors, text, prototype links and animations)
-- \`prototype.html\` — a self-contained interactive prototype; open it in a browser to see the intended behavior (press H to highlight clickable areas)
-- \`conversation.md\` — the design chat: the user's requirements and the design decisions made
+- \`prototype.html\` — self-contained interactive prototype; open it in a browser (press H to highlight clickable areas)
+- \`conversation.md\` — the design chat: requirements and decisions
 
 ## Reading design.json
 - \`artboards[]\` are screens. \`width\`/\`height\` is the device size; \`background\` its fill.
 - Elements are absolutely positioned in px. \`x\`/\`y\` are relative to the parent frame (\`parentId\`) or the artboard. Rebuild the hierarchy from \`parentId\`.
-- Treat the coordinates as a visual spec, not literal CSS: implement real responsive layout (flex/grid, gaps, padding) that reproduces the spacing you see. Elements listed without \`allowOverlap\` never overlap.
+- Treat the coordinates as a visual spec, not literal CSS: implement real responsive layout (flex/grid, gaps, padding) that reproduces the spacing you see. Elements without \`allowOverlap\` never overlap.
 - \`type\`: frame/group (containers), text, button, input, card, navbar, image, icon, ellipse, rectangle, line/divider.
 - Text: \`text\`, \`fontSize\`, \`fontWeight\`, \`fontFamily\`, \`color\`, \`textAlign\`, \`lineHeight\`. Surfaces: \`fill\`, \`stroke\`, \`strokeWidth\`, \`borderRadius\`, \`shadow\`, \`opacity\`.
 - Extract repeated colors, radii and font sizes into design tokens (CSS variables / theme).
@@ -130,27 +168,13 @@ ${describeDesign(input.doc)}
 `;
 }
 
-/** First message of the code chat. Pure string building so hosts can reuse or preview it. */
-export function buildHandoffPrompt(input: DesignHandoffInput, pkg: Pick<DesignHandoffPackage, 'dir' | 'designJson' | 'prototypeHtml' | 'conversation' | 'brief'>, workspaceRoot: string): string {
-  const rel = (p: string) => path.relative(path.resolve(workspaceRoot), p) || p;
+/** One-line first message of the code chat. The brief (attached) holds the real instructions. */
+export function buildHandoffMessage(input: DesignHandoffInput): string {
   const title = input.sessionTitle?.trim() || input.doc.name;
-  return `Build the app from my finished design "${title}" (design chat: \`${input.sessionName}\`).
-
-The design is packaged in \`${rel(pkg.dir)}/\`:
-- \`${rel(pkg.brief)}\` — how to read everything below (read this first)
-- \`${rel(pkg.designJson)}\` — canvas data: screens, layout, colors, text, prototype links, animations
-- \`${rel(pkg.prototypeHtml)}\` — interactive prototype showing the intended flows and animations
-- \`${rel(pkg.conversation)}\` — the design conversation with my requirements
-
-Steps:
-1. Read the brief, then \`design.json\` and \`conversation.md\`.
-2. Before writing code, call ask_multiple_choice ONCE to ask which framework to use. Offer: ${HANDOFF_FRAMEWORKS.join(', ')} (the user may also pick Other). Do not assume one.
-3. Implement every screen as real, responsive components in the chosen framework, matching the design's spacing, colors, typography and copy. Use the project's existing setup if the workspace already has one; otherwise scaffold a new app.
-4. Reproduce the prototype: navigation between screens (routing) with the declared transitions, hover/pressed states, and all animations (CSS keyframes from the design).
-5. Run the app or build, fix errors, and tell me how to start it. Summarize any design details you had to interpret.`;
+  return `Build the app from my design "${title}". The brief, design canvas, prototype and design conversation are attached — read brief.md first, then ask me which framework to use before writing any code.`;
 }
 
-/** Writes the package into `<workspaceRoot>/.flexcrew/design-handoff/<session>/` and returns its paths and the prompt. */
+/** Writes the package into `<workspaceRoot>/.flexcrew/design-handoff/<session>/` and returns its paths, the first message and the files to attach. */
 export function writeDesignHandoff(input: DesignHandoffInput, workspaceRoot: string): DesignHandoffPackage {
   if (!input.doc.artboards.length) throw new Error('This design has no screens yet. Ask the design agent to build something first.');
   const dir = designHandoffDir(workspaceRoot, input.sessionName);
@@ -166,5 +190,9 @@ export function writeDesignHandoff(input: DesignHandoffInput, workspaceRoot: str
   fs.writeFileSync(paths.prototypeHtml, buildPrototypeHtml(input.doc));
   fs.writeFileSync(paths.conversation, renderConversationMarkdown(input.transcript));
   fs.writeFileSync(paths.brief, buildBrief(input));
-  return { ...paths, prompt: buildHandoffPrompt(input, paths, workspaceRoot) };
+  return {
+    ...paths,
+    message: buildHandoffMessage(input),
+    attachments: [paths.brief, paths.designJson, paths.conversation, paths.prototypeHtml],
+  };
 }

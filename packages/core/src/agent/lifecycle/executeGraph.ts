@@ -1,3 +1,4 @@
+import { DEFAULT_MAX_TURNS } from '../../types/core.js';
 import { safeSkillHistoryMessage } from '../../services/skills/SkillSafeMessages.js';
 import { skillSafeCallbacks } from '../../services/skills/SkillSafeCallbacks.js';
 import { skillDisclosureGuard, redactSkillValue } from '../../services/skills/SkillProtection.js';
@@ -28,7 +29,7 @@ export async function executeGraphTurn(
 ): Promise<AgentGraphResult> {
   const signal = runConfig?.signal as AbortSignal | undefined;
   // Set recursion limit
-  const configuredTurns = agent.config.maxTurns ?? 25;
+  const configuredTurns = agent.config.maxTurns ?? DEFAULT_MAX_TURNS;
   const limit =
     maxToolCalls ??
     (agent.agentMode === 'datahub' || agent.role === 'datahub'

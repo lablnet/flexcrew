@@ -1,3 +1,4 @@
+import * as path from 'path';
 import { ipcMain, type IpcMainInvokeEvent } from 'electron';
 import { assertApplicationSender } from './ipcSecurity.js';
 import { registerDataHubHandlers } from './ipc/datahubHandlers.js';
@@ -129,8 +130,9 @@ export function registerIpcHandlers(getPrimaryWindow?: () => BrowserWindow | nul
       setCodeWorkspaceFolder,
       openCodeChat: () => createSession('build', undefined, { keepWorkspace: true }),
       // The turn runs for minutes; the renderer follows it through agent events, so do not await it.
-      startPrompt: (prompt) => {
-        void sendUserMessage(prompt).catch((error) => console.error('Design handoff turn failed:', error));
+      startTurn: (message, attachmentPaths) => {
+        const staged = attachmentPaths.map((sourcePath) => ({ name: path.basename(sourcePath), sourcePath }));
+        void sendUserMessage(message, staged).catch((error) => console.error('Design handoff turn failed:', error));
       },
     });
   });

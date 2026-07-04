@@ -82,7 +82,12 @@ export class RunService {
       await db.query('insert into public.runs (id, chat_id, user_id) values ($1, $2, $3)', [runId, chatId, user.id]);
 
       if (isFirst) run.emit('title', { title: titleFrom(input.message) });
-      void this.execute(run, user, chat.workspaceId, modelId, chatModel, [...history, new HumanMessage(input.message)]);
+      this.execute(run, user, chat.workspaceId, modelId, chatModel, [...history, new HumanMessage(input.message)]).catch((error) => {
+        // execute() reports its own failures; this only guards against a bug leaving the run (and process) in limbo.
+        this.deps.logger.error({ err: error, runId: run.id }, 'run.crashed');
+        run.emit('error', { message: 'The run failed unexpectedly' });
+        manager.retire(run);
+      });
       return { runId, userMessage };
     } catch (error) {
       run.emit('error', { message: 'Could not start the run' });

@@ -4,12 +4,15 @@ import { RequireAuth } from './components/layout/RequireAuth.js';
 import { useAuth } from './hooks/useAuth.js';
 import { AuthPage } from './pages/AuthPage.js';
 import { ChatPage } from './pages/ChatPage.js';
+import { UpdatePasswordPage } from './pages/UpdatePasswordPage.js';
 import { SettingsPage } from './pages/SettingsPage.js';
 import { WorkspacePage } from './pages/WorkspacePage.js';
 import { WorkspacesPage } from './pages/WorkspacesPage.js';
 
 export function App() {
   const auth = useAuth();
+  // A reset link signs the user in; make them set a new password before anything else.
+  if (auth.recovering && auth.session) return <UpdatePasswordPage onDone={auth.finishRecovery} />;
   return (
     <BrowserRouter>
       <Routes>

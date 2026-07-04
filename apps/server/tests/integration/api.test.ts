@@ -277,6 +277,24 @@ describe('agent runs', () => {
     expect(response.status).toBe(404);
   });
 
+  it('does not follow redirects from a model endpoint to another host', async () => {
+    const { createServer } = await import('node:http');
+    const before = fake.requests.length;
+    const redirector = createServer((_req, res) => { res.writeHead(302, { Location: `${fake.baseUrl}/chat/completions` }).end(); });
+    await new Promise<void>((resolve) => redirector.listen(0, '127.0.0.1', resolve));
+    const { port } = redirector.address() as import('node:net').AddressInfo;
+    try {
+      expect((await h.api(bob, 'PUT', '/api/provider-keys/compatible', { baseUrl: `http://127.0.0.1:${port}` })).status).toBe(204);
+      const chat = (await h.api(bob, 'POST', '/api/chats', {})).body;
+      const started = await h.api(bob, 'POST', `/api/chats/${chat.id}/runs`, { message: 'hi', model: 'compatible:m' });
+      const events = await readRunEvents(h.baseUrl, bob, started.body.runId);
+      expect(events.at(-1)?.type).toBe('error');
+      expect(fake.requests.length).toBe(before);
+    } finally {
+      redirector.closeAllConnections(); redirector.close();
+    }
+  });
+
   it('refuses model endpoints on private networks unless explicitly allowed', async () => {
     const { LangChainModelFactory } = await import('../../src/lib/llm/langchainModelFactory.js');
     const strict = new LangChainModelFactory(false);

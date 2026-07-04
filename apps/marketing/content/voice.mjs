@@ -24,11 +24,6 @@ export const voice = {
     'Speaking speed, voice choice and microphone test',
     'Plain-language Voice settings with a readiness check',
   ],
-  image: {
-    id: 'overview',
-    title: 'A voice call in the desktop app',
-    description: 'Add a capture of the full-screen call view with the animated orb, live captions, the transcript panel and the call controls.',
-  },
   sections: [
     {
       id: 'dictation',
@@ -47,11 +42,6 @@ export const voice = {
         'On speakers, the microphone pauses while FlexCrew is talking, so it can never hear and answer itself. Press Interrupt or the Space key to cut in; FlexCrew stops and listens straight away. If you use headphones, you can turn on "Interrupt by talking" in Settings → Voice and simply start speaking.',
         'Hanging up while FlexCrew is still answering stops the reply. Everything you said is already in the chat, and the part of the answer written so far is kept.',
       ],
-      image: {
-        id: 'call-controls',
-        title: 'Captions, Interrupt and the call controls',
-        description: 'Add a capture of a call while FlexCrew is speaking, showing the Interrupt button, captions and the mute, camera, screen and end-call controls.',
-      },
     },
     {
       id: 'live-voice',
@@ -85,11 +75,6 @@ export const voice = {
         'Every agent reply has a Read aloud button next to Copy. FlexCrew speaks the reply in the voice and at the speed chosen in Settings, starting after the first sentence instead of waiting for the whole answer. Formatting and links are spoken naturally and code blocks are summarised rather than read character by character. Only one message plays at a time.',
         'The sentence being spoken is highlighted in the message as it goes, without changing the message itself, so it is easy to follow along and to see where to stop.',
       ],
-      image: {
-        id: 'read-aloud',
-        title: 'Read aloud with the current sentence highlighted',
-        description: 'Add a capture of an agent reply being read aloud, with one sentence highlighted and the Stop button visible.',
-      },
     },
     {
       id: 'offline',

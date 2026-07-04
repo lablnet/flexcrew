@@ -22,7 +22,7 @@ test('every current and planned feature has a unique, detailed, directly linked 
     assert(page.includes('id="workflow"'));
     assert(feature.sections.every(section=>section.paragraphs.length));
     for(const section of feature.sections) assert(page.includes(`id="${section.id}"`));
-    for(const image of [feature.image,...feature.sections.map(section=>section.image).filter(Boolean)]) assert(pages.has(`assets/features/placeholders/${feature.slug}-${image.id}.svg`));
+    for(const image of [feature.image,...feature.sections.map(section=>section.image)].filter(Boolean)) assert(pages.has(`assets/features/placeholders/${feature.slug}-${image.id}.svg`));
     if(feature.status==='planned') assert(page.includes('not a feature available to use today'));
   }
   assert(features[0].sections.length>=12);
@@ -67,7 +67,8 @@ test('development serves feature pages, canonical redirects, placeholders, and g
     const image=await fetch(base+'/assets/features/placeholders/datahub-overview.svg');
     assert.equal(image.status,200);assert.match(image.headers.get('content-type'),/image\/svg/);
     assert.equal((await fetch(base+'/features/not-a-feature/')).status,404);
-    assert.equal((await fetch(base+'/assets/features/datahub/overview.png')).status,404);
+    // A slot without a capture must 404 so the designed SVG placeholder stays visible.
+    assert.equal((await fetch(base+'/assets/features/browser/chrome-tab-group.png')).status,404);
   } finally {server.closeAllConnections();await new Promise(resolve=>server.close(resolve));}
 });
 

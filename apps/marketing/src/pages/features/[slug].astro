@@ -98,13 +98,15 @@ const related = feature.related
           )}
         </section>
 
-        <ImageSlot
-          title={feature.title}
-          sub={feature.image.id}
-          imageSrc={`/assets/features/placeholders/${feature.slug}-${feature.image.id}.svg`}
-          screenshotSrc={`/assets/features/${feature.slug}/${feature.image.id}.png`}
-          alt={feature.image.description}
-        />
+        {feature.image && (
+          <ImageSlot
+            title={feature.title}
+            sub={feature.image.id}
+            imageSrc={`/assets/features/placeholders/${feature.slug}-${feature.image.id}.svg`}
+            screenshotSrc={`/assets/features/${feature.slug}/${feature.image.id}.png`}
+            alt={feature.image.description}
+          />
+        )}
 
         {feature.sections.map((section, index) => (
           <>

@@ -12,6 +12,10 @@ import { AppErrorScreen, AppLoadingScreen, CommandPalette, useTheme } from '@fle
 import { useSessionTitles } from './hooks/useSessionTitles.js';
 import { useSessionActions } from './hooks/useSessionActions.js';
 import { useMessageBranching } from './hooks/useMessageBranching.js';
+import { MessageQueueProvider, useMessageQueue } from '@flexcrew/ui';
+import { sendTabFor } from './lib/navigation.js';
+import { isSlashCommand, type DesktopQueuedMessage } from './lib/desktopQueue.js';
+import { ipcErrorMessage } from './lib/ipcError.js';
 import { MessageBranchingProvider } from '@flexcrew/ui';
 import { SessionTitlesProvider } from './contexts/SessionTitlesContext.js';
 import { usePaletteItems } from './hooks/usePaletteItems.js';
@@ -50,6 +54,7 @@ function subscribeToWindowSize(onChange: () => void) {
   return () => media.removeEventListener('change', onChange);
 }
 const isCompactWindow = () => window.matchMedia(compactWindow).matches;
+const describeSendFailure = (failure: unknown) => ipcErrorMessage(failure, 'The message could not be sent.');
 
 export function App() {
   const agent = useDesktopAgent();
@@ -59,7 +64,6 @@ export function App() {
     agentMode: agent.state?.agentMode,
     switchSession: agent.switchSession,
     newSession: agent.newSession,
-    sendMessage: agent.sendMessage,
     setMode: agent.setMode,
     clearViewingScheduleRun: agent.clearViewingScheduleRun,
   });
@@ -105,6 +109,19 @@ export function App() {
         sessionName: state.sessionName, projectRoot: state.projectRoot }
     : null;
   const sideChat = useSideChat(anchor);
+  const { sendMessage, interrupt } = agent;
+  const messageQueue = useMessageQueue({
+    chatId: state?.sessionName,
+    context: sendTabFor(navigation.mainView),
+    processing: agent.processing,
+    // The agent is waiting on the user, showing a past scheduled run, or lent to a side chat.
+    blocked: !!agent.pendingApproval || !!agent.pendingQA || !!state?.viewingScheduleRun || sideChat.anyBusy,
+    error: agent.error,
+    send: useCallback((message: DesktopQueuedMessage) => sendMessage(message.text, message.context, [...message.attachments]), [sendMessage]),
+    interrupt,
+    isCommand: isSlashCommand,
+    describeFailure: describeSendFailure,
+  });
   const compact = useSyncExternalStore(subscribeToWindowSize, isCompactWindow);
   const compactDock = sideChat.open && compact;
 
@@ -232,6 +249,7 @@ export function App() {
       <DesktopChatHost>
       <SessionTitlesProvider value={titleApi}>
       <MessageBranchingProvider value={messageBranching}>
+      <MessageQueueProvider value={messageQueue}>
       <div className="h-full" inert={settings.open}>
       <AppShell
         sidebarDisabled={sideChat.anyBusy}
@@ -295,8 +313,8 @@ export function App() {
           scheduleRuns={schedule.runs}
           runsLoading={schedule.runsLoading}
           runningScheduleIds={schedule.runningIds}
-          onSend={navigation.send}
-          onInterrupt={agent.interrupt}
+          onSend={messageQueue.submit}
+          onInterrupt={messageQueue.stop}
           onExportDesign={(format) => void exportDesign(format)}
           onPatchCanvas={(patch) => void agent.patchDesignCanvas(patch)}
           onExportDiagram={(format, options) => exportDiagram(format, options)}
@@ -350,6 +368,7 @@ export function App() {
       {agent.pendingQA && (
         <QAModal qa={agent.pendingQA} onSubmit={agent.submitQA} onCancel={agent.cancelQA} />
       )}
+      </MessageQueueProvider>
       </MessageBranchingProvider>
       </SessionTitlesProvider>
       </DesktopChatHost>

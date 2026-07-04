@@ -13,6 +13,17 @@ import type { SideChatEvent, SideChatRequest } from './sideChat.js';
 export type { ApprovalChoice };
 
 /** A finished voice call to summarise into the chat it belonged to (`voice:summarize-call`). */
+/**
+ * Result of `agent:send-message`, resolved when the turn has finished. `started` is false only
+ * when the host never accepted the turn (another turn running, setup or workspace folder
+ * missing, empty message), so the message queue can keep the message instead of losing it.
+ * A turn that ran and then failed or was stopped still counts as started.
+ */
+export interface SendMessageResult {
+  started: boolean;
+  state: DesktopAgentState | null;
+}
+
 export interface VoiceCallSummaryInput {
   sessionName: string;
   entries: Array<{ role: 'user' | 'assistant' | 'tool'; text: string }>;
@@ -260,7 +271,7 @@ export interface AgentApi {
     text: string,
     attachmentInputs?: StagedAttachmentInput[],
     existingAttachments?: MessageAttachment[]
-  ) => Promise<DesktopAgentState | null>;
+  ) => Promise<SendMessageResult>;
   pickAttachmentFiles: (sessionName: string) => Promise<MessageAttachment[]>;
   pickAttachmentDirectory: (sessionName: string) => Promise<MessageAttachment | null>;
   stageAttachmentBlobs: (

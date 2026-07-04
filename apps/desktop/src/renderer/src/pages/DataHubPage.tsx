@@ -67,9 +67,7 @@ export function DataHubPage({
     sessionName,
     processing: processing || sideBusy,
     browserRef,
-    onSend,
     loadData: catalog.loadData,
-    setCatalogError: catalog.setCatalogError,
   });
   const { prepareBrowser } = workflow;
   useEffect(() => {
@@ -138,13 +136,12 @@ export function DataHubPage({
           processing={processing || !!workflow.running}
           status={workflow.running ? 'Running saved template…' : status}
           error={error}
-          onSend={(text, attachments) => void workflow.sendWithBrowser(text, attachments)}
+          onSend={onSend}
           onInterrupt={interrupt}
         />
 
         {/* Input Bar */}
         <InputBar
-          onSend={(text, attachments) => void workflow.sendWithBrowser(text, attachments)}
           onInterrupt={interrupt}
           processing={processing || !!workflow.running}
           commands={commands}
@@ -222,7 +219,7 @@ export function DataHubPage({
                     type="button"
                     disabled={processing}
                     onClick={() =>
-                      void workflow.sendWithBrowser(templateRepairPrompt(workflow.failedTemplate!))
+                      onSend(templateRepairPrompt(workflow.failedTemplate!))
                     }
                     className="ml-2 rounded bg-indigo-500/20 text-indigo-300 px-2 py-1 border-0 cursor-pointer"
                   >

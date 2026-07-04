@@ -5,6 +5,7 @@ import type { Question } from '@flexcrew/core/types/qa.js';
 import type { CoworkProject } from '@flexcrew/core/types/cowork.js';
 import type { PermissionMode } from '@flexcrew/core/types/agent.js';
 import type { SideChatEvent, SideChatRequest } from '../shared/types/sideChat.js';
+import type { SendMessageResult } from '../shared/types/api.js';
 import type {
   ApprovalChoice,
   ChatMessage,
@@ -245,7 +246,7 @@ const agentApi = {
     text: string,
     attachmentInputs?: StagedAttachmentInput[],
     existingAttachments?: MessageAttachment[]
-  ): Promise<DesktopAgentState | null> =>
+  ): Promise<SendMessageResult> =>
     ipcRenderer.invoke('agent:send-message', text, attachmentInputs, existingAttachments),
   pickAttachmentFiles: (sessionName: string): Promise<MessageAttachment[]> =>
     ipcRenderer.invoke('attachments:pick-files', sessionName),

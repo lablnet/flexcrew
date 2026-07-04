@@ -1,6 +1,6 @@
 import { ArrowUp, File as FileIcon, Image as ImageIcon, Loader2, Paperclip, Square, X } from 'lucide-react';
 import { useRef, type ClipboardEvent, type DragEvent } from 'react';
-import { useAutosizeTextarea } from '@flexcrew/ui';
+import { QueuedMessages, useAutosizeTextarea, type MessageQueueApi } from '@flexcrew/ui';
 import type { AttachmentsApi } from '../../hooks/useAttachments.js';
 import { useComposer } from '../../hooks/useComposer.js';
 import { formatBytes } from '../../lib/files.js';
@@ -10,13 +10,23 @@ interface ComposerProps {
   /** Why sending is unavailable (e.g. no model configured), shown as the placeholder. */
   blockedReason: string | null;
   attachments: AttachmentsApi;
-  onSend: (text: string) => void;
+  /** Messages waiting for FlexCrew; attachments are upload ids. */
+  queue: MessageQueueApi<string>;
+  /** Sends or queues the draft with the attached files. False when it was not accepted. */
+  onSend: (text: string) => boolean;
+  /** Stops the current reply and sends the draft next, ahead of the queue. */
+  onSendNow: (text: string) => boolean;
   onStop: () => void;
 }
 
 /** The message box. All input behaviour lives in `useComposer` and `useAttachments`. */
-export function Composer({ processing, blockedReason, attachments, onSend, onStop }: ComposerProps) {
-  const composer = useComposer(onSend, processing || blockedReason !== null || attachments.uploading, attachments.readyIds.length > 0);
+export function Composer({ processing, blockedReason, attachments, queue, onSend, onSendNow, onStop }: ComposerProps) {
+  const composer = useComposer<string>({
+    onSend,
+    queue: { sendNow: onSendNow, remove: queue.remove },
+    disabled: blockedReason !== null || attachments.uploading,
+    hasAttachments: attachments.readyIds.length > 0,
+  });
   const picker = useRef<HTMLInputElement>(null);
   useAutosizeTextarea(composer.ref, composer.text, 240);
 
@@ -37,6 +47,7 @@ export function Composer({ processing, blockedReason, attachments, onSend, onSto
       onDragOver={(event) => event.preventDefault()}
       className="mx-auto flex w-full max-w-4xl flex-col gap-2 px-4 pb-4"
     >
+      <QueuedMessages queue={queue} onEdit={composer.editQueued} />
       {(attachments.items.length > 0 || attachments.notice) && (
         <div className="flex flex-wrap items-center gap-2">
           {attachments.items.map((item) => (
@@ -64,19 +75,18 @@ export function Composer({ processing, blockedReason, attachments, onSend, onSto
           onKeyDown={composer.onKeyDown}
           onPaste={onPaste}
           disabled={blockedReason !== null}
-          placeholder={blockedReason ?? 'Message FlexCrew…  (Enter to send, Shift+Enter for a new line)'}
+          placeholder={blockedReason ?? (queue.waiting ? composer.waitingPlaceholder : 'Message FlexCrew…  (Enter to send, Shift+Enter for a new line)')}
           aria-label="Message"
           className="max-h-60 min-h-6 flex-1 resize-none border-0 bg-transparent text-sm text-white outline-none placeholder:text-subtle-dim"
         />
-        {processing ? (
-          <button type="button" onClick={onStop} aria-label="Stop" className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-white/15 text-white hover:bg-white/25">
+        {processing && (
+          <button type="button" onClick={onStop} aria-label="Stop" title={queue.items.length > 0 ? 'Stop (queued messages wait until you resume)' : 'Stop'} className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-white/15 text-white hover:bg-white/25">
             <Square className="h-3.5 w-3.5 fill-current" />
           </button>
-        ) : (
-          <button type="submit" disabled={!composer.canSend} aria-label="Send" className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-brand text-brand-on transition hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-40">
-            <ArrowUp className="h-4 w-4" />
-          </button>
         )}
+        <button type="submit" disabled={!composer.canSend} aria-label={queue.waiting ? 'Add to queue' : 'Send'} title={queue.waiting ? composer.queueHint : 'Send'} className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-brand text-brand-on transition hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-40">
+          <ArrowUp className="h-4 w-4" />
+        </button>
       </div>
     </form>
   );

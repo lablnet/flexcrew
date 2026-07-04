@@ -164,7 +164,6 @@ export function DiagramPage({
             diagramWorkspaceFolder={diagramWorkspaceFolder ?? undefined}
             processing={processing}
             commands={commands}
-            onSend={onSend}
             onInterrupt={onInterrupt}
             onPickWorkspace={onPickWorkspace}
             pickingWorkspace={pickingWorkspace}

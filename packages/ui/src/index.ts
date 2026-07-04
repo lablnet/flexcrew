@@ -58,3 +58,7 @@ export * from './chat/lib/chatLayout.js';
 export * from './chat/lib/messageEditing.js';
 export * from './chat/utils/groupToolMessages.js';
 export * from './chat/utils/supervisorMessage.js';
+
+// Re-exports so apps depend on one design-system package.
+export { cn } from '@lablnet/ui';
+export type { ChatMessage, DisplayChatItem, ToolOutputItem, MessageAttachment } from '@flexcrew/client/types/chat.js';

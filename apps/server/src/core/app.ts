@@ -1,17 +1,29 @@
 import compression from 'compression';
 import cors from 'cors';
-import express, { type Application } from 'express';
+import express, { Router, type Application } from 'express';
 import helmet from 'helmet';
+import { createAuthRouter } from '../apps/auth/routes/index.js';
+import { createChatRouter } from '../apps/chats/routes/index.js';
 import { createHealthRouter } from '../apps/health/routes/index.js';
+import { createProviderKeyRouter } from '../apps/provider-keys/routes/index.js';
+import { createRunsModule } from '../apps/runs/routes/index.js';
+import { createWorkspaceRouter } from '../apps/workspaces/routes/index.js';
 import type { Container } from './container.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { requestContext } from './middleware/requestContext.js';
+import { requireAuth } from './middleware/requireAuth.js';
+
+export interface CreatedApp {
+  app: Application;
+  /** Call on shutdown to stop in-flight agent runs. */
+  shutdown(): void;
+}
 
 /**
  * Builds the Express app without listening, so tests can drive it with supertest.
  * Middleware order matters: context → security → parsing → routes → 404 → errors.
  */
-export function createApp(container: Container): Application {
+export function createApplication(container: Container): CreatedApp {
   const { env, logger } = container;
   const app = express();
 
@@ -34,12 +46,27 @@ export function createApp(container: Container): Application {
         !String(res.getHeader('Content-Type') ?? '').includes('text/event-stream') && compression.filter(req, res),
     }),
   );
-  app.use(express.json({ limit: '1mb' }));
-
   app.use('/health', createHealthRouter(container));
-  // Feature routers mount under `/api` here as apps are added (auth, chats, runs, ...).
+
+  const runs = createRunsModule(container);
+  const api = Router();
+  api.use(requireAuth(container.tokenVerifier));
+  // Bodies are parsed only for authenticated callers, so anonymous clients cannot make the server buffer large payloads.
+  // Workspace files travel as JSON strings, so the limit must exceed the per-file cap (plus escaping overhead).
+  api.use(express.json({ limit: Math.ceil(env.WORKSPACE_MAX_FILE_BYTES * 1.5) + 1024 }));
+  api.use('/auth', createAuthRouter(container));
+  api.use('/provider-keys', createProviderKeyRouter(container));
+  api.use('/chats', createChatRouter(container));
+  api.use('/workspaces', createWorkspaceRouter(container));
+  api.use(runs.router);
+  app.use('/api', api);
 
   app.use(notFoundHandler);
   app.use(errorHandler);
-  return app;
+  return { app, shutdown: () => runs.manager.abortAll() };
+}
+
+/** Convenience for tests and scripts that only need the Express app. */
+export function createApp(container: Container): Application {
+  return createApplication(container).app;
 }

@@ -1,6 +1,6 @@
 # Web server (`apps/server`) — architecture plan
 
-Status: Phase 1 (scaffold) in progress. Package: `@flexcrew/server`.
+Status: Phases 1–6 implemented in a first working form (auth, chats, BYOK runs with SSE, S3 workspaces, Docker sandbox) and verified against the local Supabase stack. Package: `@flexcrew/server`. See `docs/web-app.md` for how to run it and the known gaps.
 
 ## Goals
 

@@ -93,7 +93,7 @@ apps/
 └── server/        # @flexcrew/server — Express 5 web backend (see docs/server-plan.md)
 ```
 
-- `@flexcrew/ui` ships TypeScript source (no build step) consumed through Vite. Import everything from the `@flexcrew/ui` barrel; styles via `@flexcrew/ui/styles.css`; Tailwind via `presets: [@flexcrew/ui/tailwind-preset]` with the package's `src` added to `content`. Components there must stay host-agnostic: no `window.flexcrew`, no Electron, no imports from an app. Hosts pass data and handlers as props (e.g. `ModeSelect` takes its `options`). Desktop-only CSS (window dragging, Crew animations) stays in the desktop `index.css`.
+- `@flexcrew/ui` ships TypeScript source (no build step) consumed through Vite. Import everything from the `@flexcrew/ui` barrel; styles via `@flexcrew/ui/styles.css`; Tailwind via `presets: [@flexcrew/ui/tailwind-preset]` with the package's `src` added to `content`. Components there must stay host-agnostic: no `window.flexcrew`, no Electron, no imports from an app. Hosts pass data and handlers as props (e.g. `ModeSelect` takes its `options`). Desktop-only CSS (window dragging, Crew animations) stays in the desktop `index.css`. The chat message stack (`MessageBubble`, `MarkdownContent`, `ChatTranscript`, …) lives in `packages/ui/src/chat/`; hosts plug in file viewer, diagrams, model labels, attachment previews and read-aloud through `ChatHostProvider` (`ChatHostApi`, all optional; desktop's is `DesktopChatHost`, web's is just `modelLabel`). Chat view-model types (`ChatMessage`, `ToolOutputItem`) are defined in `@flexcrew/client/types/chat.ts` so the Electron main process can import them without UI code.
 
 - Core internal imports stay relative (e.g. `../types/core.js`).
 - Cross-package imports use `@flexcrew/core/...`, `@flexcrew/client/...`, `@flexcrew/tui/...`.
@@ -289,3 +289,13 @@ Replace `<your-model-id>` with your active model:
 - GPT-4o / GPT-5 / o1 / Llama → use the model id as printed by your runner
 
 The `model=` parameter rides on the existing `plan_turn` call — it does **not** add a separate tool invocation. If `plan_turn` is not appropriate for a non-code task, call `announce_model(model="...")` once instead.
+
+## Web app and server
+
+- Full plan, decisions and run instructions: `docs/server-plan.md` and `docs/web-app.md`. Local stack: `pnpm --filter @flexcrew/server supabase:start`, then `pnpm --filter @flexcrew/server dev` and `pnpm --filter @flexcrew/web dev`.
+- `apps/server` layout is `core/` (config, container, ports, shared middleware, `app.ts`), `lib/` (adapters: Postgres, Supabase JWT, AES secret box, S3, Docker sandbox, LangChain model factory) and `apps/<feature>/{routes,controllers,service,model,validations}`. Feature code depends on ports in `core/ports/`; only `core/container.ts` picks adapters. Every query is scoped by the authenticated `user_id`, and other users' ids must behave exactly like missing ones (404).
+- The web agent uses its own small loop (`apps/runs/service/agentLoop.ts`) and **not** `BaseAgent`: core's `BaseAgent` relies on process-global state (`setParentAgentContext`, `configureTools`, `setProviderCredentialResolver`, env-var API keys) that is unsafe with concurrent users. Reuse core only after that state is made per-agent.
+- Provider keys are BYOK: AES-256-GCM encrypted in `provider_keys`, never returned, never read from the process environment. User-supplied model base URLs pass `lib/llm/urlGuard.ts` (SSRF guard). Redirects from a public host to a private one are not yet blocked.
+- Agent shell commands run only in `DockerSandbox` (no network, read-only root, dropped capabilities, CPU/memory/pid limits, unprivileged user, symlinks not synced back). The API process never executes them itself; the production container has no Docker daemon, so the sandbox is off there until a separate runner exists.
+- Tests: `pnpm --filter @flexcrew/server test` (unit) and `test:integration` (needs local Supabase + Docker). `pnpm --filter @flexcrew/server dev:fake-llm` starts an OpenAI-compatible stand-in on :9099 for trying the product without a real key.
+

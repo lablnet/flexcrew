@@ -1,5 +1,5 @@
 import 'dotenv/config';
-import { createApp } from './core/app.js';
+import { createApplication } from './core/app.js';
 import { loadEnv } from './core/config/env.js';
 import { createContainer } from './core/container.js';
 
@@ -11,7 +11,8 @@ async function main(): Promise<void> {
   const container = createContainer(env);
   const { logger } = container;
 
-  const server = createApp(container).listen(env.PORT, () => {
+  const { app, shutdown: stopRuns } = createApplication(container);
+  const server = app.listen(env.PORT, () => {
     logger.info({ port: env.PORT, env: env.NODE_ENV, version: env.APP_VERSION }, 'server.listening');
   });
 
@@ -25,6 +26,7 @@ async function main(): Promise<void> {
     const forceExit = setTimeout(() => process.exit(1), SHUTDOWN_GRACE_MS);
     forceExit.unref();
 
+    stopRuns();
     server.close(async () => {
       await container.dispose();
       process.exit(0);

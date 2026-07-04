@@ -6,6 +6,12 @@ const csv = z
   .default('')
   .transform((value) => value.split(',').map((entry) => entry.trim()).filter(Boolean));
 
+/** "true"/"1" → true; anything else (or unset) → false. */
+const flag = z
+  .string()
+  .optional()
+  .transform((value) => value === 'true' || value === '1');
+
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().min(1).max(65535).default(8080),
@@ -15,6 +21,45 @@ const envSchema = z.object({
   /** Number of reverse proxies in front of the server (load balancer = 1). Needed for correct client IPs. */
   TRUST_PROXY: z.coerce.number().int().min(0).default(0),
   APP_VERSION: z.string().default('dev'),
+
+  /** Supabase project URL (Auth issues the JWTs we verify). */
+  SUPABASE_URL: z.url().default('http://127.0.0.1:54421'),
+  /** Override when the server reaches Supabase on a different host than the one baked into tokens. */
+  SUPABASE_JWT_ISSUER: z.string().optional(),
+  SUPABASE_JWKS_URL: z.url().optional(),
+
+  DATABASE_URL: z.string().default('postgresql://postgres:postgres@127.0.0.1:54422/postgres'),
+  DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
+
+  /** 32 random bytes, base64. Encrypts BYOK provider keys at rest. Generate with `openssl rand -base64 32`. */
+  SECRETS_MASTER_KEY: z.string().min(32, 'SECRETS_MASTER_KEY must be a base64-encoded 32-byte key').default('dGVzdC1vbmx5LWtleS1kby1ub3QtdXNlLWluLXByb2Q='),
+
+  /** S3-compatible object storage for workspace files (Supabase Storage locally, S3/R2 in production). */
+  S3_ENDPOINT: z.url().default('http://127.0.0.1:54421/storage/v1/s3'),
+  S3_REGION: z.string().default('local'),
+  S3_BUCKET: z.string().default('workspaces'),
+  S3_ACCESS_KEY_ID: z.string().default(''),
+  S3_SECRET_ACCESS_KEY: z.string().default(''),
+  S3_FORCE_PATH_STYLE: z.string().optional().transform((value) => value !== 'false' && value !== '0'),
+
+  /** Per-workspace caps that keep one user from exhausting storage. */
+  WORKSPACE_MAX_FILE_BYTES: z.coerce.number().int().positive().default(5 * 1024 * 1024),
+  WORKSPACE_MAX_FILES: z.coerce.number().int().positive().default(2000),
+
+  /** Run shell commands for agents in a disposable Docker container. Needs a Docker daemon next to the API. */
+  SANDBOX_ENABLED: flag,
+  SANDBOX_IMAGE: z.string().default('alpine:3.20'),
+  SANDBOX_TIMEOUT_MS: z.coerce.number().int().positive().default(30_000),
+  SANDBOX_MEMORY: z.string().default('256m'),
+  SANDBOX_CPUS: z.string().default('1'),
+  SANDBOX_MAX_CONCURRENT_PER_USER: z.coerce.number().int().positive().default(2),
+
+  /** Agent run limits. */
+  RUN_MAX_CONCURRENT_PER_USER: z.coerce.number().int().positive().default(3),
+  RUN_MAX_STEPS: z.coerce.number().int().positive().default(8),
+
+  /** Allow BYOK base URLs that point at private networks (local Ollama / dev servers). Never enable in production. */
+  ALLOW_PRIVATE_MODEL_HOSTS: flag,
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -31,5 +76,17 @@ export function loadEnv(source: NodeJS.ProcessEnv = process.env): Env {
       .join('\n');
     throw new Error(`Invalid environment configuration:\n${problems}`);
   }
-  return parsed.data;
+  const env = parsed.data;
+  if (env.NODE_ENV === 'production') {
+    const missing = [
+      !source.SECRETS_MASTER_KEY && 'SECRETS_MASTER_KEY',
+      !source.DATABASE_URL && 'DATABASE_URL',
+      !source.SUPABASE_URL && 'SUPABASE_URL',
+      !source.S3_ACCESS_KEY_ID && 'S3_ACCESS_KEY_ID',
+      !source.S3_SECRET_ACCESS_KEY && 'S3_SECRET_ACCESS_KEY',
+    ].filter(Boolean);
+    if (missing.length) throw new Error(`Invalid environment configuration:\n  - production requires: ${missing.join(', ')}`);
+    if (env.ALLOW_PRIVATE_MODEL_HOSTS) throw new Error('Invalid environment configuration:\n  - ALLOW_PRIVATE_MODEL_HOSTS must not be enabled in production');
+  }
+  return env;
 }

@@ -1,6 +1,6 @@
 import { Shield } from 'lucide-react';
 import { Button } from '@lablnet/ui';
-import { AppDialog } from '../ui/AppDialog.js';
+import { AppDialog } from '@flexcrew/ui';
 import type { PendingApproval } from '../../../../shared/types/approval.js';
 import { alwaysAllowLabel, approvalTypeLabel, canAlwaysAllow } from '../../lib/approvals.js';
 

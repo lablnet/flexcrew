@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { ArrowUp, GitFork, Plus, Square, X } from 'lucide-react';
 import type { useSideChat } from '../../hooks/useSideChat.js';
-import { ChatTranscript } from '../chat/ChatTranscript.js';
+import { ChatTranscript } from '@flexcrew/ui';
 import { useSideChatComposer } from '../../hooks/useSideChatComposer.js';
 import { VoiceInputButton } from '../chat/attachments/VoiceInputButton.js';
 import { DictationStatusStrip } from '../chat/attachments/DictationStatusStrip.js';

@@ -1,0 +1,52 @@
+import { Router } from 'express';
+import type { Container } from '../../../core/container.js';
+import { rateLimit } from '../../../core/middleware/rateLimit.js';
+import { validateZod } from '../../../core/middleware/validateZod.js';
+import { ChatService } from '../../chats/service/chatService.js';
+import { ProviderKeyService } from '../../provider-keys/service/providerKeyService.js';
+import { createAttachmentService } from '../../attachments/routes/index.js';
+import { createWorkspaceService } from '../../workspaces/routes/index.js';
+import { createRunController } from '../controllers/runController.js';
+import { RunEventPersister } from '../service/runPersistence.js';
+import { RunManager } from '../service/runManager.js';
+import { RunSupervisor } from '../service/runSupervisor.js';
+import { RunService } from '../service/runService.js';
+import { chatParams, eventsQuery, runParams, selectVersionBody, startRunBody } from '../validations/index.js';
+
+export interface RunsModule {
+  /** Mounted at `/api`: `POST /chats/:chatId/runs`, `GET /runs/:runId/events`, `POST /runs/:runId/cancel`. */
+  router: Router;
+  manager: RunManager;
+  supervisor: RunSupervisor;
+}
+
+export function createRunsModule(container: Container): RunsModule {
+  const manager = new RunManager(container.env.RUN_MAX_CONCURRENT_PER_USER);
+  const chats = new ChatService(container.db);
+  const attachmentService = createAttachmentService(container);
+  const service = new RunService({
+    db: container.db,
+    chats,
+    keys: new ProviderKeyService(container.db, container.secretBox),
+    workspaces: createWorkspaceService(container),
+    attachments: attachmentService,
+    models: container.modelFactory,
+    sandbox: container.sandbox,
+    manager,
+    persister: new RunEventPersister(container.db, container.logger),
+    maxConcurrentPerUser: container.env.RUN_MAX_CONCURRENT_PER_USER,
+    logger: container.logger,
+    maxSteps: container.env.RUN_MAX_STEPS,
+    maxHistoryChars: container.env.RUN_MAX_HISTORY_CHARS,
+  });
+  const c = createRunController(service, manager, chats);
+
+  const router = Router();
+  router.post('/chats/:chatId/runs', rateLimit({ windowMs: 60_000, max: container.env.RUN_START_RATE_LIMIT_PER_MINUTE }), validateZod({ params: chatParams, body: startRunBody }), c.start);
+  router.post('/chats/:chatId/versions', validateZod({ params: chatParams, body: selectVersionBody }), c.selectVersion);
+  router.get('/chats/:chatId/runs/active', validateZod({ params: chatParams }), c.active);
+  router.get('/runs/:runId/events', validateZod({ params: runParams, query: eventsQuery }), c.events);
+  router.post('/runs/:runId/cancel', validateZod({ params: runParams }), c.cancel);
+  const supervisor = new RunSupervisor(container.db, manager, container.logger, [() => attachmentService.purgeUnsent(24)]);
+  return { router, manager, supervisor };
+}

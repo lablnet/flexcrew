@@ -3,8 +3,7 @@ import { ArrowDown } from 'lucide-react';
 import { useStickToBottom } from '../../hooks/useStickToBottom.js';
 import type { AgentMode, PermissionMode } from '@flexcrew/core/types/agent.js';
 import type { ChatMessage, MessageAttachment, SkillInfo, SlashCommandInfo } from '../../../../shared/types.js';
-import type { ToolOutputItem } from '../../utils/groupToolMessages.js';
-import { ChatTranscript } from './ChatTranscript.js';
+import { ChatTranscript, type ToolOutputItem } from '@flexcrew/ui';
 import { ChatEmptyState } from './ChatEmptyState.js';
 
 interface ChatViewProps {

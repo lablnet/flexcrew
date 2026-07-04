@@ -1,4 +1,4 @@
-import { PageHeader } from '../components/shell/PageHeader.js';
+import { PageHeader } from '@flexcrew/ui';
 import { useState, useEffect } from 'react';
 import { Palette, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { cn } from '@lablnet/ui';

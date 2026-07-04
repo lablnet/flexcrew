@@ -1,11 +1,8 @@
 import { Archive, ArchiveRestore, ChevronRight, Pencil, Pin, PinOff, Search, SquarePen, Trash2, X } from 'lucide-react';
 import type { SessionMeta } from '@flexcrew/core/types/session.js';
 import type { CoworkProject } from '@flexcrew/core/types/cowork.js';
-import { ModeSelect } from './ModeSelect.js';
-import { SessionRow } from './SessionRow.js';
-import { EmptyState } from '../ui/EmptyState.js';
-import { ContextMenu, type ContextMenuItem } from '../ui/ContextMenu.js';
-import { ConfirmDialog } from '../ui/ConfirmDialog.js';
+import { ConfirmDialog, ContextMenu, EmptyState, ModeSelect, SessionRow, type ContextMenuItem } from '@flexcrew/ui';
+import { AGENT_MODE_OPTIONS } from './agentModeOptions.js';
 import { useSessionSidebar, type SessionMenuIcon } from '../../hooks/useSessionSidebar.js';
 import type { AgentTab } from '../../lib/navigation.js';
 
@@ -65,7 +62,7 @@ export function SessionSidebar({ sessions, activeSession, coworkProjects, active
   return (
     <aside className="flex h-full w-64 shrink-0 select-none flex-col overflow-hidden bg-surface-sidebar pt-9 text-subtle-light">
       <div className="flex items-center justify-between gap-2 px-3 pb-2">
-        <ModeSelect value={activeTab} onChange={onTabChange} />
+        <ModeSelect options={AGENT_MODE_OPTIONS} value={activeTab} onChange={onTabChange} />
         <button type="button" aria-label={ui.searching ? 'Close search' : 'Search chats'} aria-pressed={ui.searching} onClick={ui.toggleSearch}
           className="cursor-pointer rounded-lg border-0 bg-transparent p-1.5 text-subtle transition hover:bg-white/[0.06] hover:text-white">
           {ui.searching ? <X className="h-4 w-4" /> : <Search className="h-4 w-4" />}

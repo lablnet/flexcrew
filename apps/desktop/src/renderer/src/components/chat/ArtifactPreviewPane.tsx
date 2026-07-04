@@ -4,7 +4,7 @@
  * @since 0.1.0
  * @author Muhammad Umer Farooq<umer@lablnet.com>
  */
-import { EmptyState } from '../ui/EmptyState.js';
+import { EmptyState } from '@flexcrew/ui';
 import {
   X,
   ExternalLink,
@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import type { DeliverableFile } from '../../../../shared/types/chat.js';
 import { useArtifactViewer, detectArtifactKind } from '../../hooks/useArtifactViewer.js';
-import { MarkdownContent } from './MarkdownContent.js';
+import { MarkdownContent } from '@flexcrew/ui';
 
 export interface ArtifactPreviewPaneProps {
   artifactUrl: string | null;

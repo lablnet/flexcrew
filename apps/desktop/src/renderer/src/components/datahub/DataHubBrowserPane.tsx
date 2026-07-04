@@ -5,9 +5,7 @@ import { useBrowserToolbarExtras } from '../../hooks/useBrowserToolbarExtras.js'
 import { useBrowserChrome } from '../../hooks/useBrowserChrome.js';
 import { useBrowserViewCovered } from '../../hooks/useBrowserViewCover.js';
 import { type DataHubBrowserHandle } from '../../hooks/useDataHubBrowserViewport.js';
-import { ContextMenu } from '../ui/ContextMenu.js';
-import { EmptyState } from '../ui/EmptyState.js';
-import { InlineError } from '../ui/InlineError.js';
+import { ContextMenu, EmptyState, InlineError } from '@flexcrew/ui';
 import { DataHubBrowserTabs } from './DataHubBrowserTabs.js';
 import { DataHubTemplateBuilder } from './DataHubTemplateBuilder.js';
 import { DataHubRunStatus } from './DataHubRunStatus.js';

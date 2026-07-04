@@ -2,7 +2,7 @@ import { Pencil, Plus, Trash2, X } from 'lucide-react';
 import type { CashImport } from '@flexcrew/core/services/finance/analysis.js';
 import { useTransactionEditor, type TransactionEdits } from '../../hooks/useTransactionEditor.js';
 import { useFinanceRecordsView } from '../../hooks/useFinanceRecordsView.js';
-import { ConfirmDialog } from '../ui/ConfirmDialog.js';
+import { ConfirmDialog } from '@flexcrew/ui';
 import { financeButton, financePrimaryButton, financeCard, financeInput, formatFinanceMoney } from './styles.js';
 
 interface FinanceRecordsProps {

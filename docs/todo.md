@@ -27,11 +27,13 @@
 ## Architecture & Hosted Platform
 
 ### Hosted Platform
-- [ ] Hosted web platform — multi-tenant auth, Postgres storage, connector + runner infrastructure
+- [x] Hosted web platform — multi-tenant auth, Postgres storage, sandbox runner (`apps/server`, `apps/web`; see `docs/web-app.md`)
+- [ ] Hosted connectors — MCP connectors and OAuth on the web (see `docs/web_todo.md`)
 
 ### Hosted Web Surfaces
 - [ ] Web Code — GitHub/GitLab repo connect, edit via API + ephemeral workspace
-- [ ] Web Chat — read-only agent over connected repos & docs
+- [x] Web Chat — general chat with BYOK keys, workspaces, attachments and a sandbox terminal (basic version done)
+- [ ] Web Chat connectors — read-only agent over connected repos & docs
 - [ ] Web Cowork — document connectors instead of local folders
 - [ ] Web Design — browser canvas, state in hosted DB
 - [ ] Web Datahub — datasets, templates, runner UI in browser

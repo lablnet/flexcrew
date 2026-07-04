@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react';
 import { ipcErrorMessage } from '../lib/ipcError.js';
-import type { MessageBranchingApi } from '../contexts/MessageBranchingContext.js';
+import { type MessageBranchingApi } from '@flexcrew/ui';
 
 /** Connects the edit / switch-version actions to the main process. Errors come back as text, never as rejections. */
 export function useMessageBranching(busy: boolean): MessageBranchingApi {

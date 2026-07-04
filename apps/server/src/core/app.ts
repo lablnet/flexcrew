@@ -1,0 +1,91 @@
+import compression from 'compression';
+import cors from 'cors';
+import express, { Router, type Application } from 'express';
+import helmet from 'helmet';
+import { createAttachmentRouter } from '../apps/attachments/routes/index.js';
+import { createAuthRouter } from '../apps/auth/routes/index.js';
+import { createChatRouter } from '../apps/chats/routes/index.js';
+import { createHealthRouter } from '../apps/health/routes/index.js';
+import { createProviderKeyRouter } from '../apps/provider-keys/routes/index.js';
+import { createRunsModule } from '../apps/runs/routes/index.js';
+import { createWorkspaceRouter } from '../apps/workspaces/routes/index.js';
+import type { Container } from './container.js';
+import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
+import { requestContext } from './middleware/requestContext.js';
+import { rateLimit } from './middleware/rateLimit.js';
+import { requireAuth } from './middleware/requireAuth.js';
+
+export interface CreatedApp {
+  app: Application;
+  /** Call on shutdown to stop in-flight agent runs. */
+  shutdown(): Promise<void>;
+  /** Background duties for runs (heartbeats, cancel polling, stale sweeps). Exposed so tests can drive them. */
+  supervisor: { tick(now?: number): Promise<void> };
+}
+
+/**
+ * Builds the Express app without listening, so tests can drive it with supertest.
+ * Middleware order matters: context → security → parsing → routes → 404 → errors.
+ */
+export function createApplication(container: Container): CreatedApp {
+  const { env, logger } = container;
+  const app = express();
+
+  app.disable('x-powered-by');
+  app.set('trust proxy', env.TRUST_PROXY);
+
+  app.use(requestContext(logger));
+  app.use(helmet());
+  app.use(
+    cors({
+      // Requests without an Origin header (curl, server-to-server, same-origin) are not subject to CORS.
+      origin: (origin, callback) => callback(null, !origin || env.ALLOWED_ORIGINS.includes(origin)),
+      credentials: true,
+    }),
+  );
+  app.use(
+    compression({
+      // Compressing an event stream buffers it and breaks live streaming.
+      filter: (req, res) =>
+        !String(res.getHeader('Content-Type') ?? '').includes('text/event-stream') && compression.filter(req, res),
+    }),
+  );
+  app.use('/health', createHealthRouter(container));
+
+  const runs = createRunsModule(container);
+  const api = Router();
+  // Keyed by IP and placed before token verification, so floods of bad or missing tokens are throttled too.
+  api.use(rateLimit({ windowMs: 60_000, max: env.PRE_AUTH_RATE_LIMIT_PER_MINUTE, key: (req) => req.ip ?? 'unknown' }));
+  api.use(requireAuth(container.tokenVerifier));
+  api.use(rateLimit({ windowMs: 60_000, max: env.API_RATE_LIMIT_PER_MINUTE }));
+  // Bodies are parsed only for authenticated callers, so anonymous clients cannot make the server buffer large payloads.
+  // Only the two routes that carry file contents get a large limit (JSON strings need headroom over the per-file cap);
+  // everything else is capped at JSON_BODY_LIMIT_BYTES. The first parser to run claims the body, so order matters.
+  const fileBodyLimit = Math.ceil(Math.max(env.WORKSPACE_MAX_FILE_BYTES, env.ATTACHMENT_MAX_BYTES) * 1.5) + 1024;
+  api.put('/workspaces/:id/file', express.json({ limit: fileBodyLimit }));
+  api.post('/attachments', express.json({ limit: fileBodyLimit }));
+  api.use(express.json({ limit: env.JSON_BODY_LIMIT_BYTES }));
+  api.use('/auth', createAuthRouter(container));
+  api.use('/provider-keys', createProviderKeyRouter(container));
+  api.use('/attachments', createAttachmentRouter(container));
+  api.use('/chats', createChatRouter(container));
+  api.use('/workspaces', createWorkspaceRouter(container));
+  api.use(runs.router);
+  app.use('/api', api);
+
+  app.use(notFoundHandler);
+  app.use(errorHandler);
+  runs.supervisor.start();
+  return { app, supervisor: runs.supervisor, shutdown: async () => {
+      runs.supervisor.stop();
+      runs.manager.abortAll();
+      // Aborted runs still save their partial reply and status; wait for that before the database closes.
+      await runs.manager.drain(8_000);
+    },
+  };
+}
+
+/** Convenience for tests and scripts that only need the Express app. */
+export function createApp(container: Container): Application {
+  return createApplication(container).app;
+}

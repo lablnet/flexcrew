@@ -11,7 +11,7 @@ import { PluginManager } from '../../../../src/plugins/PluginManager.js';
 import { withParentAgentContext } from '../../../../src/agent/parentContext.js';
 import type { AgentRuntime } from '../../../../src/types/agent_runtime.js';
 import { getSkillAccess } from '../../../../src/services/skills/SkillAccess.js';
-import { groupToolMessages } from '../../../../../../apps/desktop/src/renderer/src/utils/groupToolMessages.js';
+import { groupToolMessages } from '../../../../../ui/src/chat/utils/groupToolMessages.js';
 import { artifactPreviewData } from '../../../../../../apps/desktop/src/main/artifacts/artifactPreview.js';
 
 const temporary: string[] = [];

@@ -25,6 +25,10 @@ WORKDIR /app
 COPY --from=build /out ./
 EXPOSE 8090
 HEALTHCHECK --interval=30s --timeout=3s --retries=3 CMD wget -qO- http://127.0.0.1:8090/health || exit 1
+# The runner stays root on purpose: it must use the Docker socket, and it creates per-command work directories
+# that it shares with the host daemon. Dropping to a non-root user would need a matching docker group id per host,
+# and a user in that group is root-equivalent on the host anyway.
+# nosemgrep: dockerfile.security.missing-user.missing-user
 CMD ["node", "dist/runner/main.js"]
 
 # ---- Runtime: production deps + compiled output only, non-root ----

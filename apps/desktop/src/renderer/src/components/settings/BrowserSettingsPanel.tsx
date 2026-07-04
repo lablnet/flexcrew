@@ -1,7 +1,5 @@
 import { useBrowserSettings } from '../../hooks/useBrowserSettings.js';
-import { ConfirmDialog } from '../ui/ConfirmDialog.js';
-import { InlineError } from '../ui/InlineError.js';
-import { SkeletonList } from '../ui/Skeleton.js';
+import { ConfirmDialog, InlineError, SkeletonList } from '@flexcrew/ui';
 import { BrowserImportCard } from './browser/BrowserImportCard.js';
 import { BrowserPermissionsCard } from './browser/BrowserPermissionsCard.js';
 import { BrowserProfilesCard } from './browser/BrowserProfilesCard.js';

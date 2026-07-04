@@ -1,10 +1,7 @@
 import { Archive, ArchiveRestore, History, MessageSquare, Pin, PinOff, Search, Trash2, X } from 'lucide-react';
 import { Button, cn } from '@lablnet/ui';
 import { formatRelativeTime } from '@flexcrew/core/utils/dateTime.js';
-import { ConfirmDialog } from '../ui/ConfirmDialog.js';
-import { InlineError } from '../ui/InlineError.js';
-import { EmptyState } from '../ui/EmptyState.js';
-import { SegmentedControl } from '../ui/SegmentedControl.js';
+import { ConfirmDialog, EmptyState, InlineError, SegmentedControl } from '@flexcrew/ui';
 import { useChatHistory, type ChatHistoryOptions } from '../../hooks/useChatHistory.js';
 import { MODE_LABELS, pluralChats, type HistoryMode, type HistoryStatus } from '../../lib/chatHistory.js';
 

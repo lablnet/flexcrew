@@ -1,4 +1,4 @@
-import { AppDialog } from '../ui/AppDialog.js';
+import { AppDialog } from '@flexcrew/ui';
 import type { CoworkProject } from '@flexcrew/core/types/cowork.js';
 import type { ScheduledTask } from '@flexcrew/core/types/schedule.js';
 import type { PermissionMode } from '@flexcrew/core/types/agent.js';

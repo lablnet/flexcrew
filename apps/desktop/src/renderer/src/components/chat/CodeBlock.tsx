@@ -2,7 +2,7 @@ import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { oneDark, oneLight } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import { Check, Copy, WrapText } from 'lucide-react';
 import { cn } from '@lablnet/ui';
-import { useTheme } from '../../hooks/useTheme.js';
+import { useTheme } from '@flexcrew/ui';
 import { useDisclosure } from '../../hooks/useDisclosure.js';
 import { useCopyToClipboard } from '../../hooks/useCopyToClipboard.js';
 

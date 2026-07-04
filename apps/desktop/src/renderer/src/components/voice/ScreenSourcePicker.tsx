@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Monitor, AppWindow, RefreshCw } from 'lucide-react';
 import { Button, cn } from '@lablnet/ui';
 import type { ScreenShareSource } from '../../../../shared/types/voice.js';
-import { AppDialog } from '../ui/AppDialog.js';
+import { AppDialog } from '@flexcrew/ui';
 
 interface ScreenSourcePickerProps {
   open: boolean;

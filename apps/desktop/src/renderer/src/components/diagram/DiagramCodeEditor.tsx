@@ -1,4 +1,4 @@
-import { useTheme } from '../../hooks/useTheme.js';
+import { useTheme } from '@flexcrew/ui';
 import Editor from '@monaco-editor/react';
 import { AlertTriangle, Code2 } from 'lucide-react';
 import type { DiagramValidationIssue } from '@flexcrew/core/services/diagram/mermaidValidator.js';

@@ -1,9 +1,8 @@
 import { useMemo } from 'react';
-import type { PaletteItem } from '../lib/commandPalette.js';
+import { type PaletteItem, type ThemePreference } from '@flexcrew/ui';
 import { dispatchAppCommand } from '../lib/appCommands.js';
 import { settingsSections } from '../components/settings/SettingsPage.js';
 import type { AgentTab } from '../lib/navigation.js';
-import type { ThemePreference } from '../lib/theme/themes.js';
 
 interface PaletteSession { name: string; title: string; pinned?: boolean }
 

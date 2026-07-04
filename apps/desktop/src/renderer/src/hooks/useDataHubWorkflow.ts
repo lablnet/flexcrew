@@ -1,24 +1,20 @@
-import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import type { ExtractionTemplate, DataHubRunResult } from '@flexcrew/core/types/datahub.js';
-import type { MessageAttachment } from '../../../shared/types.js';
 import type { DataHubBrowserHandle } from '../components/datahub/DataHubBrowserPane.js';
+import { useDesktopQueueHost } from '../lib/desktopQueue.js';
 
 interface WorkflowOptions {
   sessionName: string;
   processing: boolean;
   browserRef: RefObject<DataHubBrowserHandle | null>;
-  onSend(text: string, attachments?: MessageAttachment[]): void;
   loadData(): Promise<void>;
-  setCatalogError(message: string): void;
 }
 /** Coordinate browser preparation and run outcomes without owning layout or catalog storage. */
 export function useDataHubWorkflow({
   sessionName,
   processing,
   browserRef,
-  onSend,
   loadData,
-  setCatalogError,
 }: WorkflowOptions) {
   const request = useRef(0);
   const runningRef = useRef(false);
@@ -44,16 +40,12 @@ export function useDataHubWorkflow({
       await window.agentApi.dataHubBrowserControl(sessionName, 'resume');
   }, [browserRef, sessionName]);
 
-  /** Restore the shared browser before handing a new user request to the agent. */
-  const sendWithBrowser = async (text: string, attachments?: MessageAttachment[]) => {
-    if (processing || runningRef.current) return;
-    try {
-      await prepareBrowser();
-      onSend(text, attachments);
-    } catch (error) {
-      setCatalogError(error instanceof Error ? error.message : String(error));
-    }
-  };
+  // Every message for this chat, sent directly or from the queue, waits for a saved-template
+  // run and gets the shared browser restored before it reaches the agent.
+  useDesktopQueueHost(useMemo(
+    () => ({ chatId: sessionName, busy: !!running, prepare: prepareBrowser }),
+    [sessionName, running, prepareBrowser],
+  ));
 
   /** Replay one saved workflow and refresh both successful and failed run summaries. */
   const handleRunTemplate = async (template: ExtractionTemplate) => {
@@ -91,7 +83,6 @@ export function useDataHubWorkflow({
     failedTemplate,
     running,
     prepareBrowser,
-    sendWithBrowser,
     handleRunTemplate,
   };
 }

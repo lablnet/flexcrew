@@ -1,6 +1,5 @@
 import { useRef, type RefObject } from 'react';
-import type { MessageAttachment } from '@flexcrew/core/types/attachment.js';
-import { useChatInput } from '@flexcrew/client/hooks/useChatInput.js';
+import { useChatInput, type ChatInputSender } from '@flexcrew/client/hooks/useChatInput.js';
 import { useComposerDictation } from './useComposerDictation.js';
 import { useDesktopAttachments } from './useDesktopAttachments.js';
 
@@ -11,9 +10,9 @@ interface DesktopChatInputOptions {
   sessionName: string;
   textareaRef: RefObject<HTMLTextAreaElement | null>;
   allowDirectory: boolean;
-  /** Agent or side chat is working: sending and starting dictation are blocked. */
+  /** Agent or side chat is working: starting dictation is blocked. Typing and sending are not; messages queue. */
   busy: boolean;
-  onSend: (text: string, attachments: MessageAttachment[]) => void;
+  onSend: ChatInputSender;
 }
 
 /**
@@ -29,7 +28,6 @@ export function useDesktopChatInput({ sessionName, textareaRef, allowDirectory, 
     attachmentAdapter,
     allowDirectory,
     onSend,
-    processing: busy,
     beforeSubmit: () => finishDictationRef.current(),
   });
 

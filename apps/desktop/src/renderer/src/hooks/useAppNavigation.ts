@@ -2,7 +2,6 @@ import { useState, useEffect, useCallback, useRef, useMemo, useSyncExternalStore
 import { chatsPanelOpen } from '../lib/uiState.js';
 import { sessionModeForName } from '@flexcrew/core/utils/sessionNames.js';
 import type { MainView } from '../../../shared/types/workspace.js';
-import type { MessageAttachment } from '../../../shared/types.js';
 import type { AgentMode } from '@flexcrew/core/types/agent.js';
 import { type AgentTab, isAgentTab, isDedicatedPage, resolveActiveTab } from '../lib/navigation.js';
 
@@ -10,11 +9,6 @@ interface UseAppNavigationOptions {
   agentMode?: AgentMode;
   switchSession: (name: string) => Promise<unknown>;
   newSession: (mode?: AgentMode) => Promise<unknown>;
-  sendMessage: (
-    text: string,
-    tab?: 'chat' | 'cowork' | 'code' | 'design' | 'diagram' | 'datahub',
-    attachments?: MessageAttachment[]
-  ) => Promise<unknown>;
   setMode: (mode: AgentMode) => Promise<unknown>;
   clearViewingScheduleRun: () => Promise<unknown>;
 }
@@ -23,7 +17,6 @@ export function useAppNavigation({
   agentMode,
   switchSession,
   newSession,
-  sendMessage,
   setMode,
 }: UseAppNavigationOptions) {
   const [mainView, setMainView] = useState<MainView>('cowork');
@@ -152,26 +145,6 @@ export function useAppNavigation({
     void newSession(mode);
   }, [mainView, agentTab, newSession]);
 
-  const send = useCallback(
-    (text: string, attachments?: MessageAttachment[]) => {
-      if (mainView === 'design') {
-        void sendMessage(text, 'design', attachments);
-        return;
-      }
-      if (mainView === 'diagram') {
-        void sendMessage(text, 'diagram', attachments);
-        return;
-      }
-      if (mainView === 'datahub') {
-        void sendMessage(text, 'datahub', attachments);
-        return;
-      }
-      const tab: AgentTab = isAgentTab(mainView) ? mainView : 'cowork';
-      void sendMessage(text, tab, attachments);
-    },
-    [sendMessage, mainView]
-  );
-
   const collapseSessionSidebar = useCallback(() => setSessionSidebarOpen(false), []);
   const expandSessionSidebar = useCallback(() => setSessionSidebarOpen(true), []);
 
@@ -195,6 +168,5 @@ export function useAppNavigation({
     navigateToPage,
     selectSession,
     createSession,
-    send,
   };
 }

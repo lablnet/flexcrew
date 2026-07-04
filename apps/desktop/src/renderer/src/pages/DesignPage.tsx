@@ -128,7 +128,6 @@ export function DesignPage({
             processing={processing}
             commands={commands}
             skills={skills}
-            onSend={onSend}
             onInterrupt={onInterrupt}
             onPickWorkspace={onPickWorkspace}
             pickingWorkspace={pickingWorkspace}

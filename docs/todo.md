@@ -18,9 +18,9 @@
 - [x] Allow to edit message and start new message just like the ChatGPT
 
 ### Voice & Interactive Features
-- [ ] Interactive call mode like ChatGPT
-- [ ] Type while speaking
-- [ ] Pets like ChatGPT (Crews)
+- [x] Interactive call mode like ChatGPT
+- [x] Type while speaking
+- [x] Pets like ChatGPT (Crews)
 
 ---
 

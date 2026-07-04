@@ -1,7 +1,10 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef } from 'react';
 import { ArrowUp, GitFork, Plus, Square, X } from 'lucide-react';
 import type { useSideChat } from '../../hooks/useSideChat.js';
 import { ChatTranscript } from '../chat/ChatTranscript.js';
+import { useSideChatComposer } from '../../hooks/useSideChatComposer.js';
+import { VoiceInputButton } from '../chat/attachments/VoiceInputButton.js';
+import { DictationStatusStrip } from '../chat/attachments/DictationStatusStrip.js';
 
 interface SideChatPanelProps {
   chat: ReturnType<typeof useSideChat>;
@@ -13,15 +16,12 @@ interface SideChatPanelProps {
 const iconButton = 'grid size-8 shrink-0 place-items-center rounded-lg text-subtle transition hover:bg-white/[0.07] hover:text-white disabled:opacity-35 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-400';
 
 export function SideChatPanel({ chat, mode, model, mainBusy }: SideChatPanelProps) {
-  const [text, setText] = useState('');
-  const input = useRef<HTMLTextAreaElement>(null);
+  const { text, setText, input, dictation, submit: submitComposer } = useSideChatComposer(chat, mainBusy);
   const scroller = useRef<HTMLDivElement>(null);
   const follow = useRef(true);
 
   useEffect(() => {
-    setText('');
     follow.current = true;
-    if (chat.open) input.current?.focus();
   }, [chat.activeTabId, chat.open]);
 
   useEffect(() => {
@@ -30,13 +30,8 @@ export function SideChatPanel({ chat, mode, model, mainBusy }: SideChatPanelProp
   }, [chat.open, chat.messages, chat.stream]);
 
   function submit() {
-    if (!text.trim() || chat.busy || mainBusy) return;
     follow.current = true;
-    const question = text.trim();
-    setText('');
-    void chat.send(question).then(sent => {
-      if (!sent) setText(current => current || question);
-    });
+    void submitComposer();
   }
 
   function close() {
@@ -148,6 +143,7 @@ export function SideChatPanel({ chat, mode, model, mainBusy }: SideChatPanelProp
 
       <form className="shrink-0 px-3.5 pb-3.5 pt-2" onSubmit={event => { event.preventDefault(); submit(); }}>
         <div className="rounded-2xl border border-white/[0.08] bg-surface-input p-2 shadow-sm focus-within:border-brand/50">
+          <DictationStatusStrip {...dictation.strip} compact className="mb-1" />
           <textarea
             ref={input}
             aria-label="Message Side Chat"
@@ -165,18 +161,21 @@ export function SideChatPanel({ chat, mode, model, mainBusy }: SideChatPanelProp
             className="block w-full resize-none bg-transparent px-2 py-1 text-sm leading-relaxed outline-none placeholder:text-subtle"
           />
           <div className="flex items-center justify-between gap-2 pl-2">
-            <span className="text-[11px] text-subtle">{mainBusy ? 'Main chat is working…' : 'Separate from main history'}</span>
-            {chat.busy ? (
-              <button type="button" aria-label="Stop side chat reply" title="Stop reply" onClick={chat.stop}
-                className="grid size-8 shrink-0 place-items-center rounded-full bg-brand text-brand-on hover:bg-brand-hover">
-                <Square size={11} fill="currentColor" />
-              </button>
-            ) : (
-              <button type="submit" aria-label="Send side chat message" title="Send message" disabled={!text.trim() || mainBusy}
-                className="grid size-8 shrink-0 place-items-center rounded-full bg-brand text-brand-on hover:bg-brand-hover disabled:bg-white/10 disabled:text-subtle">
-                <ArrowUp size={17} strokeWidth={2.5} />
-              </button>
-            )}
+            <span className="text-[11px] text-subtle">{dictation.listening ? 'Listening…' : mainBusy ? 'Main chat is working…' : 'Separate from main history'}</span>
+            <div className="flex items-center gap-1.5">
+              <VoiceInputButton {...dictation.button} />
+              {chat.busy ? (
+                <button type="button" aria-label="Stop side chat reply" title="Stop reply" onClick={chat.stop}
+                  className="grid size-8 shrink-0 place-items-center rounded-full bg-brand text-brand-on hover:bg-brand-hover">
+                  <Square size={11} fill="currentColor" />
+                </button>
+              ) : (
+                <button type="submit" aria-label="Send side chat message" title="Send message" disabled={!text.trim() || mainBusy}
+                  className="grid size-8 shrink-0 place-items-center rounded-full bg-brand text-brand-on hover:bg-brand-hover disabled:bg-white/10 disabled:text-subtle">
+                  <ArrowUp size={17} strokeWidth={2.5} />
+                </button>
+              )}
+            </div>
           </div>
         </div>
       </form>

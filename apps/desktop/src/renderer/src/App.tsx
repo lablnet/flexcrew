@@ -32,6 +32,9 @@ import { useSideChat } from './hooks/useSideChat.js';
 import { SideChatLauncherContext } from './components/sideChat/SideChatLauncher.js';
 import { SideChatPanel } from './components/sideChat/SideChatPanel.js';
 import { FileViewerProvider } from './contexts/FileViewerContext.js';
+import { isCallSupportedForMode } from '@flexcrew/core/services/voice/index.js';
+import { useCrewWindowState } from './hooks/useCrewWindowState.js';
+import { VoiceCallProvider } from './components/voice/VoiceCallProvider.js';
 
 const sideChatModes = {
   cowork: { agent: 'cowork', label: 'Cowork' },
@@ -130,6 +133,12 @@ export function App() {
   const theme = useTheme();
   const titleApi = useSessionTitles(agent.sessions, agent.refreshSessions);
   const { titleFor } = titleApi;
+  const voicePrefs = settings.snapshot?.preferences;
+  const crewWindow = useCrewWindowState(settings.snapshot?.revision);
+  // Whether the full-screen call view covers the app; reported by VoiceCallProvider, which owns
+  // the call state so live call updates (levels, captions) never re-render App.
+  const [callCovering, setCallCovering] = useState(false);
+  const openVoiceSettings = useCallback(() => settings.show('voice'), [settings.show]);
   useGlobalShortcuts();
   useAppCommands(command => {
     if (command.type === 'open-settings') settings.show(command.section);
@@ -137,6 +146,8 @@ export function App() {
       if (navigation.sessionSidebarOpen) navigation.collapseSessionSidebar(); else navigation.expandSessionSidebar();
     } else if (command.type === 'open-palette') {
       setPaletteOpen(true);
+    } else if (command.type === 'toggle-crew') {
+      crewWindow.toggle();
     }
   });
 
@@ -191,12 +202,33 @@ export function App() {
     onOpenFinance: navigation.openFinance,
     onNavigatePage: navigateToPage,
     onSetTheme: theme.setPreference,
+    voiceCallSupported: isCallSupportedForMode(agent.state?.agentMode),
   });
 
   if (!agent.ready) return <><AppLoadingScreen />{settingsPage}</>;
   if (!agent.state) return <><AppErrorScreen message={agent.error ?? 'Agent did not initialize.'} onRetry={() => void agent.retryInit()} onOpenSettings={() => settings.show()} />{settingsPage}</>;
 
   return (
+    <VoiceCallProvider
+      sessionName={agent.state.sessionName}
+      activeModel={agent.state.model ?? ''}
+      activeMode={agent.state.agentMode}
+      agentProcessing={agent.processing}
+      pendingApproval={agent.pendingApproval}
+      preferredInputDeviceId={voicePrefs?.voiceInputDeviceId || undefined}
+      preferredCameraDeviceId={voicePrefs?.voiceCameraDeviceId || undefined}
+      interruptBySpeaking={!!voicePrefs?.voiceInterruptBySpeaking}
+      callSummary={voicePrefs?.voiceCallSummary !== false}
+      pushToTalkKey={voicePrefs?.voicePushToTalkKey ?? 'Alt+Space'}
+      inputDeviceId={voicePrefs?.voiceInputDeviceId ?? ''}
+      toggleCrew={crewWindow.toggle}
+      onInterrupt={agent.interrupt}
+      onOpenSettings={openVoiceSettings}
+      onCoveringChange={setCallCovering}
+      character={crewWindow.character}
+      customAvatarDataUrl={crewWindow.customAvatarDataUrl}
+      onApprove={agent.approve}
+    >
     <SideChatLauncherContext.Provider value={anchor ? sideChat : null}>
       <FileViewerProvider>
       <SessionTitlesProvider value={titleApi}>
@@ -219,6 +251,8 @@ export function App() {
               onOpenFinance={navigation.openFinance}
               onNavigatePage={navigateToPage}
               onOpenSettings={() => settings.show()}
+              crewVisible={crewWindow.visible}
+              onToggleCrew={crewWindow.toggle}
             />
             {navigation.sessionSidebarOpen && !compactDock && (
               <SessionSidebar
@@ -244,7 +278,7 @@ export function App() {
           isDesignPage={navigation.isDesignPage}
           isDiagramPage={navigation.isDiagramPage}
           isDatahubPage={navigation.isDatahubPage}
-          browserCovered={!!agent.pendingApproval || !!agent.pendingQA || schedule.dialogOpen || settings.open}
+          browserCovered={!!agent.pendingApproval || !!agent.pendingQA || schedule.dialogOpen || settings.open || callCovering}
           compactDock={compactDock}
           dedicatedPage={navigation.dedicatedPage}
           state={agent.state}
@@ -309,7 +343,8 @@ export function App() {
         onSave={schedule.save}
       />
 
-      {agent.pendingApproval && (
+      {/* While the full-screen call view is open it shows the approval inline instead (one approval UI at a time). */}
+      {agent.pendingApproval && !callCovering && (
         <ApprovalModal approval={agent.pendingApproval} onApprove={agent.approve} />
       )}
 
@@ -320,5 +355,6 @@ export function App() {
       </SessionTitlesProvider>
       </FileViewerProvider>
     </SideChatLauncherContext.Provider>
+    </VoiceCallProvider>
   );
 }

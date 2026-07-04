@@ -20,6 +20,7 @@ import type { ProviderId, ProviderInput } from '@flexcrew/core/services/settings
 import type { McpSettingsInput } from '../../shared/types/settings.js';
 import { refreshNativeVmStatus } from '@flexcrew/core/execution/nativeVmExecutor.js';
 import { nativeRuntimeService } from '../vm/nativeRuntimeService.js';
+import { crewWindowManager } from '../crews/crewWindow.js';
 
 /** Every route goes through the application's existing sender validation. */
 export function registerSettingsHandlers(
@@ -52,6 +53,7 @@ export function registerSettingsHandlers(
     (event, input: import('@flexcrew/core/services/settings/preferences.js').PreferencesInput) => {
       assertSettingsIdle();
       const result = desktopSettings.savePreferences(input, prepareProviderSettings);
+      crewWindowManager.syncWithPreferences();
       publishSettingsState();
       event.sender.send('settings:changed');
       return result;

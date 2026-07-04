@@ -6,17 +6,18 @@ import { PermissionModeMenu } from './PermissionModeMenu.js';
 import { workspaceFolderLabel } from './workspaceFolderLabel.js';
 import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { ModelPicker } from '../settings/ModelPicker.js';
-import { Send, Square, Folder } from 'lucide-react';
+import { AudioLines, Send, Square, Folder } from 'lucide-react';
 import { cn } from '@lablnet/ui';
 import type { AgentMode, PermissionMode } from '@flexcrew/core/types/agent.js';
 import type { MessageAttachment, SkillInfo, SlashCommandInfo } from '../../../../shared/types.js';
 import { SlashCommandMenu } from './SlashCommandMenu.js';
 import { SkillMentionMenu } from './SkillMentionMenu.js';
-import { useChatInput } from '@flexcrew/client/hooks/useChatInput.js';
-import { useDesktopAttachments } from '../../hooks/useDesktopAttachments.js';
+import { useDesktopChatInput } from '../../hooks/useDesktopChatInput.js';
+import { useVoiceCallLauncher } from '../../contexts/VoiceCallContext.js';
 import { AttachmentStrip } from './attachments/AttachmentStrip.js';
 import { AddAttachmentMenu } from './attachments/AddAttachmentMenu.js';
 import { VoiceInputButton } from './attachments/VoiceInputButton.js';
+import { DictationStatusStrip } from './attachments/DictationStatusStrip.js';
 import type { WorkspaceTab } from '../../lib/workspacePicker.js';
 import { useSideChatBusy } from '../sideChat/SideChatLauncher.js';
 
@@ -91,9 +92,8 @@ export function InputBar({
     [onSetPermissionMode]
   );
 
-  const attachmentAdapter = useDesktopAttachments(sessionName, {
-    allowDirectory: activeTab === 'code',
-  });
+  const effectiveMode = agentMode ?? (activeTab === 'code' ? 'build' : activeTab);
+  const { callSupported, startCall } = useVoiceCallLauncher(effectiveMode);
 
   const {
     text,
@@ -107,15 +107,14 @@ export function InputBar({
     onPaste,
     onKeyDown: baseKeyDown,
     submit,
-    listening,
-    voiceSupported,
-    toggleVoice,
     canSubmit,
-  } = useChatInput({
-    attachmentAdapter,
+    dictation,
+  } = useDesktopChatInput({
+    sessionName,
+    textareaRef,
     allowDirectory: activeTab === 'code',
+    busy: processing || sideBusy,
     onSend,
-    processing: processing || sideBusy,
   });
 
   useEffect(() => {
@@ -197,6 +196,8 @@ export function InputBar({
         )}
 
         <AttachmentStrip attachments={pendingAttachments} onRemove={removeAttachment} />
+
+        <DictationStatusStrip {...dictation.strip} />
 
         <textarea
           ref={textareaRef}
@@ -344,11 +345,20 @@ export function InputBar({
           <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
             <ModelPicker disabled={processing} />
 
-            <VoiceInputButton
-              listening={listening}
-              supported={voiceSupported}
-              onToggle={toggleVoice}
-            />
+            <VoiceInputButton {...dictation.button} />
+
+            {callSupported && (
+              <button
+                type="button"
+                disabled={processing || sideBusy}
+                onClick={startCall}
+                className="h-8 w-8 rounded-full flex items-center justify-center border-0 cursor-pointer transition bg-white/[0.03] hover:bg-brand/20 text-subtle hover:text-brand-lightest disabled:opacity-40"
+                aria-label="Start interactive voice call"
+                title="Start interactive voice call (supports screen share & camera)"
+              >
+                <AudioLines className="h-4 w-4" />
+              </button>
+            )}
 
             {processing ? (
               <button
@@ -362,7 +372,7 @@ export function InputBar({
             ) : (
               <button
                 type="button"
-                onClick={submit}
+                onClick={() => void submit()}
                 disabled={!canSubmit}
                 className={cn(
                   'flex h-8 w-8 shrink-0 items-center justify-center rounded-xl transition active:scale-95 border-0 cursor-pointer',

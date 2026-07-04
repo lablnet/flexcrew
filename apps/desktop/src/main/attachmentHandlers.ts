@@ -1,6 +1,5 @@
 import type { BrowserWindow } from 'electron';
 import { showOpenDialog } from './dialogUtils.js';
-import * as fs from 'fs';
 import * as path from 'path';
 import {
   stageAttachment,
@@ -11,6 +10,7 @@ import {
 } from '@flexcrew/core/services/attachment/attachmentStore.js';
 import type { MessageAttachment, StagedAttachmentInput } from '@flexcrew/core/types/attachment.js';
 import { getDesktopAppRoot } from './desktopPaths.js';
+import { parseSessionName, parseStagedBlobs, resolvePreviewPath } from './attachmentValidation.js';
 
 function sessionContext(sessionName: string): { storeRoot: string; sessionName: string } {
   return { storeRoot: getDesktopAppRoot(), sessionName };
@@ -73,27 +73,32 @@ export async function pickAttachmentDirectory(
   });
 }
 
-export function stageAttachmentBlobs(
-  sessionName: string,
-  blobs: StagedAttachmentInput[],
-): MessageAttachment[] {
-  const { storeRoot } = sessionContext(sessionName);
-  return stageAttachments(storeRoot, sessionName, blobs);
+/**
+ * Stage pasted/dropped/uploaded file contents for a chat. Input comes from the renderer, so it is
+ * validated here: base64 contents only (no `sourcePath`, no directories) and bounded sizes.
+ */
+export function stageAttachmentBlobs(sessionName: unknown, blobs: unknown): MessageAttachment[] {
+  const name = parseSessionName(sessionName);
+  const inputs = parseStagedBlobs(blobs);
+  const { storeRoot } = sessionContext(name);
+  return stageAttachments(storeRoot, name, inputs);
 }
 
-export function readAttachmentPreview(storedPath: string): {
+/**
+ * Preview an attachment for the chat UI. Only files inside FlexCrew's attachment store are read;
+ * directory attachments are described by path, and any other path gets no preview.
+ */
+export function readAttachmentPreview(storedPath: unknown): {
   dataUrl?: string;
   text?: string;
   isImage: boolean;
 } {
-  const resolved = path.resolve(storedPath);
-  if (!fs.existsSync(resolved)) {
-    return { isImage: false };
+  const target = resolvePreviewPath(storedPath);
+  if (!target) return { isImage: false };
+  if (target.kind === 'directory') {
+    return { text: `Directory: ${target.path}`, isImage: false };
   }
-
-  if (fs.statSync(resolved).isDirectory()) {
-    return { text: `Directory: ${resolved}`, isImage: false };
-  }
+  const resolved = target.path;
 
   const name = path.basename(resolved);
   const isImage = isImageAttachment(name);

@@ -12,6 +12,17 @@ import type { SideChatEvent, SideChatRequest } from './sideChat.js';
 
 export type { ApprovalChoice };
 
+/** A finished voice call to summarise into the chat it belonged to (`voice:summarize-call`). */
+export interface VoiceCallSummaryInput {
+  sessionName: string;
+  entries: Array<{ role: 'user' | 'assistant' | 'tool'; text: string }>;
+  /** Call length in seconds, shown next to the summary heading. */
+  durationSeconds?: number;
+}
+
+/** Outcome of a call summary; `added: false` covers skipped (setting off, too short, chat changed) and failed. */
+export type VoiceCallSummaryResult = import('@flexcrew/core/services/voice/callSummary.js').CallSummaryResult;
+
 export interface AgentApi {
   getVmStatus(): Promise<DesktopAgentState['vmStatus']>;
   getNativeRuntime(): Promise<import('@flexcrew/core/types/nativeRuntime.js').NativeRuntimeStatus>;
@@ -405,6 +416,75 @@ export interface AgentApi {
   resumeDesktopControl: () => Promise<void>;
   stopDesktopControl: () => Promise<void>;
 
+  // Voice, Interactive Call, Screen/Camera Share & Desktop Crews
+  getVoicePermissions: () => Promise<import('./voice.js').MediaPermissionStatus>;
+  requestVoicePermission: (
+    kind: 'microphone' | 'camera' | 'screen'
+  ) => Promise<import('./voice.js').MediaPermissionStatus>;
+  listScreenShareSources: () => Promise<import('./voice.js').ScreenShareSource[]>;
+  selectScreenShareSource: (sourceId: string) => Promise<boolean>;
+  getVoiceCapabilities: (
+    override?: { engine: 'cascade' } | { engine: 'native-realtime'; provider: 'openai' | 'google' }
+  ) => Promise<import('./voice.js').VoiceCapabilitiesSummary>;
+  getOfflineVoiceModels: () => Promise<import('./voice.js').OfflineModelsSnapshot>;
+  downloadOfflineVoiceModel: (
+    modelId: import('./voice.js').OfflineVoiceModelId
+  ) => Promise<import('./voice.js').OfflineModelsSnapshot>;
+  cancelOfflineVoiceDownload: (
+    modelId: import('./voice.js').OfflineVoiceModelId
+  ) => Promise<import('./voice.js').OfflineModelsSnapshot>;
+  deleteOfflineVoiceModel: (
+    modelId: import('./voice.js').OfflineVoiceModelId
+  ) => Promise<import('./voice.js').OfflineModelsSnapshot>;
+  openOfflineVoiceModelsDir: () => Promise<string>;
+  openOfflineVoiceModelSource: (url: string) => Promise<void>;
+  onOfflineVoiceModelProgress: (
+    cb: (snapshot: import('./voice.js').OfflineModelsSnapshot) => void
+  ) => () => void;
+  transcribeAudio: (
+    request: import('./voice.js').TranscribeAudioInput
+  ) => Promise<import('./voice.js').TranscribeAudioOutput>;
+  synthesizeSpeech: (
+    request: import('./voice.js').SynthesizeSpeechInput
+  ) => Promise<import('./voice.js').SynthesizeSpeechOutput>;
+  createOpenAIRealtimeSession: (options?: {
+    model?: string;
+    voice?: string;
+    hasScreenShare?: boolean;
+    hasCamera?: boolean;
+  }) => Promise<import('./voice.js').OpenAIRealtimeSessionInfo>;
+  startGeminiLive: (options?: {
+    model?: string;
+    voice?: string;
+    hasScreenShare?: boolean;
+    hasCamera?: boolean;
+  }) => Promise<{ model: string; voice: string }>;
+  sendGeminiLiveAudio: (pcm16kBase64: string) => Promise<boolean>;
+  sendGeminiLiveFrame: (jpegBase64: string) => Promise<boolean>;
+  sendGeminiLiveText: (text: string) => Promise<boolean>;
+  sendGeminiLiveToolResponse: (callId: string, name: string, output: string) => Promise<boolean>;
+  stopGeminiLive: () => Promise<boolean>;
+  onGeminiLiveEvent: (cb: (event: import('./voice.js').GeminiLiveRendererEvent) => void) => () => void;
+  runVoiceAgentTask: (task: string) => Promise<string>;
+  sendVoiceCascadeTurn: (input: {
+    text: string;
+    attachments?: MessageAttachment[];
+    hasScreenShare?: boolean;
+    hasCamera?: boolean;
+  }) => Promise<boolean>;
+  saveVoiceTranscript: (role: 'user' | 'assistant', text: string, modelLabel?: string) => Promise<boolean>;
+  /** After a call ends: add a short summary note to that chat (skipped when the setting is off or the call was tiny). */
+  summarizeVoiceCall: (input: VoiceCallSummaryInput) => Promise<VoiceCallSummaryResult>;
+  getVoicePresence: () => Promise<import('./voice.js').VoicePresenceSnapshot>;
+  updateVoicePresence: (
+    patch: import('./voice.js').VoicePresencePatch
+  ) => Promise<import('./voice.js').VoicePresenceSnapshot>;
+  onVoicePresenceUpdate: (cb: (snapshot: import('./voice.js').VoicePresenceSnapshot) => void) => () => void;
+  getCrewState: () => Promise<{ visible: boolean; presence: import('./voice.js').VoicePresenceSnapshot }>;
+  toggleCrewWindow: () => Promise<{ visible: boolean }>;
+  setCrewWindowVisible: (visible: boolean) => Promise<{ visible: boolean }>;
+  pickCustomCrewAvatar: () => Promise<string | null>;
+  onCrewAction: (cb: (data: { action: import('./voice.js').CrewActionType }) => void) => () => void;
   // Browser Profiles, Data Import, Site Permissions & Chrome Extension Bridge
   getBrowserSnapshot: (profileId?: string) => Promise<
     import('@flexcrew/core/types/browserProfiles.js').BrowserStoreSnapshot
@@ -485,5 +565,6 @@ export interface AgentApi {
 declare global {
   interface Window {
     agentApi: AgentApi;
+    crewApi?: import('./voice.js').CrewWindowApi;
   }
 }

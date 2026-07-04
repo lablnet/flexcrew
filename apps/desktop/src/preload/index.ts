@@ -18,6 +18,20 @@ import type {
 
 export type { ApprovalChoice };
 
+/**
+ * The host sends the custom avatar only when it changes (`VoicePresenceWire`); keep the last one so
+ * renderer callbacks always receive a complete `VoicePresenceSnapshot`.
+ */
+let presenceAvatarDataUrl: string | undefined;
+
+function mergePresenceAvatar(
+  wire: import('../shared/types/voice.js').VoicePresenceWire
+): import('../shared/types/voice.js').VoicePresenceSnapshot {
+  if (wire.avatarChanged) presenceAvatarDataUrl = wire.crewCustomAvatarDataUrl;
+  const { avatarChanged: _changed, ...snapshot } = wire;
+  return { ...snapshot, crewCustomAvatarDataUrl: presenceAvatarDataUrl };
+}
+
 const agentApi = {
   sendSideChat: (request: SideChatRequest) => ipcRenderer.invoke('side-chat:send', request),
   stopSideChat: (id: string) => ipcRenderer.invoke('side-chat:stop', id),
@@ -514,6 +528,94 @@ const agentApi = {
   resumeDesktopControl: () => ipcRenderer.invoke('desktop-control:resume'),
   stopDesktopControl: () => ipcRenderer.invoke('desktop-control:stop'),
 
+  // Voice, Interactive Call, Screen/Camera Share & Desktop Crews
+  getVoicePermissions: () => ipcRenderer.invoke('voice:permissions'),
+  requestVoicePermission: (kind: 'microphone' | 'camera' | 'screen') =>
+    ipcRenderer.invoke('voice:request-permission', kind),
+  listScreenShareSources: () => ipcRenderer.invoke('voice:screen-sources'),
+  selectScreenShareSource: (sourceId: string) =>
+    ipcRenderer.invoke('voice:select-screen-source', sourceId),
+  getVoiceCapabilities: (
+    override?: { engine: 'cascade' } | { engine: 'native-realtime'; provider: 'openai' | 'google' }
+  ) => ipcRenderer.invoke('voice:capabilities', override),
+  getOfflineVoiceModels: () => ipcRenderer.invoke('voice:offline-models'),
+  downloadOfflineVoiceModel: (modelId: import('../shared/types/voice.js').OfflineVoiceModelId) =>
+    ipcRenderer.invoke('voice:download-offline-model', modelId),
+  cancelOfflineVoiceDownload: (modelId: import('../shared/types/voice.js').OfflineVoiceModelId) =>
+    ipcRenderer.invoke('voice:cancel-offline-download', modelId),
+  deleteOfflineVoiceModel: (modelId: import('../shared/types/voice.js').OfflineVoiceModelId) =>
+    ipcRenderer.invoke('voice:delete-offline-model', modelId),
+  openOfflineVoiceModelsDir: () => ipcRenderer.invoke('voice:open-offline-models-dir'),
+  openOfflineVoiceModelSource: (url: string) => ipcRenderer.invoke('voice:open-model-source', url),
+  onOfflineVoiceModelProgress: (
+    cb: (snapshot: import('../shared/types/voice.js').OfflineModelsSnapshot) => void
+  ) => {
+    const sub = (_: unknown, snapshot: import('../shared/types/voice.js').OfflineModelsSnapshot) =>
+      cb(snapshot);
+    ipcRenderer.on('voice:offline-model-progress', sub);
+    return () => ipcRenderer.removeListener('voice:offline-model-progress', sub);
+  },
+  transcribeAudio: (request: import('../shared/types/voice.js').TranscribeAudioInput) =>
+    ipcRenderer.invoke('voice:transcribe', request),
+  synthesizeSpeech: (request: import('../shared/types/voice.js').SynthesizeSpeechInput) =>
+    ipcRenderer.invoke('voice:synthesize', request),
+  createOpenAIRealtimeSession: (options?: {
+    model?: string;
+    voice?: string;
+    hasScreenShare?: boolean;
+    hasCamera?: boolean;
+  }) => ipcRenderer.invoke('voice:openai-realtime-session', options),
+  startGeminiLive: (options?: {
+    model?: string;
+    voice?: string;
+    hasScreenShare?: boolean;
+    hasCamera?: boolean;
+  }) => ipcRenderer.invoke('voice:gemini-live-start', options),
+  sendGeminiLiveAudio: (pcm16kBase64: string) =>
+    ipcRenderer.invoke('voice:gemini-live-audio', pcm16kBase64),
+  sendGeminiLiveFrame: (jpegBase64: string) =>
+    ipcRenderer.invoke('voice:gemini-live-frame', jpegBase64),
+  sendGeminiLiveText: (text: string) => ipcRenderer.invoke('voice:gemini-live-text', text),
+  sendGeminiLiveToolResponse: (callId: string, name: string, output: string) =>
+    ipcRenderer.invoke('voice:gemini-live-tool-response', callId, name, output),
+  stopGeminiLive: () => ipcRenderer.invoke('voice:gemini-live-stop'),
+  onGeminiLiveEvent: (cb: (event: import('../shared/types/voice.js').GeminiLiveRendererEvent) => void) => {
+    const sub = (_: unknown, event: import('../shared/types/voice.js').GeminiLiveRendererEvent) => cb(event);
+    ipcRenderer.on('voice:gemini-live-event', sub);
+    return () => ipcRenderer.removeListener('voice:gemini-live-event', sub);
+  },
+  runVoiceAgentTask: (task: string) => ipcRenderer.invoke('voice:run-agent-task', task),
+  sendVoiceCascadeTurn: (input: {
+    text: string;
+    attachments?: MessageAttachment[];
+    hasScreenShare?: boolean;
+    hasCamera?: boolean;
+  }) => ipcRenderer.invoke('voice:send-cascade-turn', input),
+  saveVoiceTranscript: (role: 'user' | 'assistant', text: string, modelLabel?: string) =>
+    ipcRenderer.invoke('voice:save-transcript', role, text, modelLabel),
+  summarizeVoiceCall: (input: import('../shared/types/api.js').VoiceCallSummaryInput) =>
+    ipcRenderer.invoke('voice:summarize-call', input),
+  getVoicePresence: async () => {
+    const snapshot = (await ipcRenderer.invoke('voice:get-presence')) as import('../shared/types/voice.js').VoicePresenceSnapshot;
+    presenceAvatarDataUrl = snapshot.crewCustomAvatarDataUrl;
+    return snapshot;
+  },
+  updateVoicePresence: (patch: import('../shared/types/voice.js').VoicePresencePatch) =>
+    ipcRenderer.invoke('voice:update-presence', patch),
+  onVoicePresenceUpdate: (cb: (snapshot: import('../shared/types/voice.js').VoicePresenceSnapshot) => void) => {
+    const sub = (_: unknown, wire: import('../shared/types/voice.js').VoicePresenceWire) => cb(mergePresenceAvatar(wire));
+    ipcRenderer.on('voice:presence-update', sub);
+    return () => ipcRenderer.removeListener('voice:presence-update', sub);
+  },
+  getCrewState: () => ipcRenderer.invoke('crew:get-state'),
+  toggleCrewWindow: () => ipcRenderer.invoke('crew:toggle'),
+  setCrewWindowVisible: (visible: boolean) => ipcRenderer.invoke('crew:set-visible', visible),
+  pickCustomCrewAvatar: () => ipcRenderer.invoke('crew:pick-custom-avatar'),
+  onCrewAction: (cb: (data: { action: import('../shared/types/voice.js').CrewActionType }) => void) => {
+    const sub = (_: unknown, data: { action: import('../shared/types/voice.js').CrewActionType }) => cb(data);
+    ipcRenderer.on('crew:action', sub);
+    return () => ipcRenderer.removeListener('crew:action', sub);
+  },
   // Browser Profiles, Data Import, Site Permissions & Chrome Extension Bridge
   getBrowserSnapshot: (
     profileId?: string

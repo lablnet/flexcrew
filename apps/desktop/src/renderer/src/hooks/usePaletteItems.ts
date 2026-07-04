@@ -18,6 +18,8 @@ interface PaletteDeps {
   onOpenFinance: () => void;
   onNavigatePage: (view: 'projects' | 'schedule') => void;
   onSetTheme: (preference: ThemePreference) => void;
+  /** Whether the current mode allows interactive voice calls (hides the call action otherwise). */
+  voiceCallSupported: boolean;
 }
 
 /** Builds the palette's items from app navigation. Order here is the order shown for an empty query. */
@@ -26,6 +28,10 @@ export function usePaletteItems(d: PaletteDeps): PaletteItem[] {
     const item = (group: string, id: string, title: string, run: () => void, extra: Partial<PaletteItem> = {}): PaletteItem => ({ id: `${group}:${id}`, title, group, run, ...extra });
     return [
       item('Actions', 'new', 'New chat', d.onNewChat, { keywords: ['create', 'start'] }),
+      ...(d.voiceCallSupported
+        ? [item('Actions', 'voice-call', 'Start interactive voice call', () => dispatchAppCommand({ type: 'start-voice-call' }), { keywords: ['voice', 'call', 'speak', 'live', 'screen', 'camera'] })]
+        : []),
+      item('Actions', 'desktop-crew', 'Toggle Desktop Crew companion', () => dispatchAppCommand({ type: 'toggle-crew' }), { keywords: ['pet', 'crew', 'companion', 'floating'] }),
       item('Actions', 'settings', 'Open settings', () => dispatchAppCommand({ type: 'open-settings' }), { hint: '⌘,', keywords: ['preferences'] }),
       item('Actions', 'chats', 'Toggle chats panel', () => dispatchAppCommand({ type: 'toggle-chats' }), { hint: '⌘B', keywords: ['sidebar'] }),
       item('Modes', 'chat', 'Switch to Chat', () => d.onChangeTab('chat')),
@@ -41,5 +47,5 @@ export function usePaletteItems(d: PaletteDeps): PaletteItem[] {
       ...settingsSections.map(s => item('Settings', s.id, s.name, () => dispatchAppCommand({ type: 'open-settings', section: s.id }), { keywords: ['settings'] })),
       ...d.sessions.slice(0, 30).map(s => item('Recent chats', s.name, s.title, () => d.onSelectSession(s.name), s.pinned ? { hint: 'Pinned' } : {})),
     ];
-  }, [d.sessions, d.onSelectSession, d.onNewChat, d.onChangeTab, d.onOpenDesign, d.onOpenDiagram, d.onOpenDatahub, d.onOpenFinance, d.onNavigatePage, d.onSetTheme]);
+  }, [d.sessions, d.onSelectSession, d.onNewChat, d.onChangeTab, d.onOpenDesign, d.onOpenDiagram, d.onOpenDatahub, d.onOpenFinance, d.onNavigatePage, d.onSetTheme, d.voiceCallSupported]);
 }

@@ -29,3 +29,8 @@ export function validateZod(schemas: RequestSchemas): RequestHandler {
     next();
   };
 }
+
+/** Typed view of what `validateZod` stored. Pass the zod-inferred types of the schemas used on the route. */
+export function getValidated<P = unknown, Q = unknown, B = unknown>(req: { validated?: unknown }): { params: P; query: Q; body: B } {
+  return req.validated as { params: P; query: Q; body: B };
+}

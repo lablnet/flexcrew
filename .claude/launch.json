@@ -1,0 +1,7 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    { "name": "web", "runtimeExecutable": "pnpm", "runtimeArgs": ["--filter", "@flexcrew/web", "dev"], "port": 5173 },
+    { "name": "fake-llm", "runtimeExecutable": "pnpm", "runtimeArgs": ["--filter", "@flexcrew/server", "dev:fake-llm"], "port": 9099 }
+  ]
+}

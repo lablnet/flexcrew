@@ -51,8 +51,16 @@ describe('request pipeline', () => {
     expect(res.body.error.code).toBe('not_found');
   });
 
-  it('returns 400 for malformed JSON', async () => {
-    const res = await request(buildApp()).post('/health').set('content-type', 'application/json').send('{bad');
+  it('requires authentication before parsing request bodies', async () => {
+    const res = await request(buildApp()).post('/api/chats').set('content-type', 'application/json').send('{bad');
+    expect(res.status).toBe(401);
+  });
+
+  it('returns 400 for malformed JSON from an authenticated caller', async () => {
+    const container = createContainer(loadEnv({ NODE_ENV: 'test', LOG_LEVEL: 'silent' }), {
+      readinessChecks: [], tokenVerifier: { verify: async () => ({ id: 'u1', email: null }) },
+    });
+    const res = await request(createApp(container)).post('/api/chats').set('authorization', 'Bearer x').set('content-type', 'application/json').send('{bad');
     expect(res.status).toBe(400);
     expect(res.body.error.code).toBe('invalid_body');
   });

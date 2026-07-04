@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { HelpCircle } from 'lucide-react';
 import { Button } from '@lablnet/ui';
-import { AppDialog } from '../ui/AppDialog.js';
+import { AppDialog } from '@flexcrew/ui';
 import type { PendingQA } from '../../../../shared/types/qa.js';
 
 export type { PendingQA } from '../../../../shared/types/qa.js';

@@ -1,0 +1,56 @@
+# Runs the production image beside the local Supabase stack (`pnpm supabase:start`, ports 544xx).
+#   pnpm supabase:start && pnpm docker:up
+# For day-to-day coding use `pnpm dev` (hot reload); this file is for testing the image itself.
+services:
+  server:
+    build:
+      context: ../..
+      dockerfile: apps/server/Dockerfile
+    # .env supplies the local S3 keys; everything below overrides what must differ inside a container.
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      NODE_ENV: production
+      PORT: "8080"
+      ALLOWED_ORIGINS: http://localhost:5173,http://127.0.0.1:5173
+      # Reach the Supabase CLI stack on the host. Tokens carry the 127.0.0.1 issuer, so say so explicitly.
+      SUPABASE_URL: http://host.docker.internal:54421
+      SUPABASE_JWT_ISSUER: http://127.0.0.1:54421/auth/v1
+      SUPABASE_JWKS_URL: http://host.docker.internal:54421/auth/v1/.well-known/jwks.json
+      DATABASE_URL: postgresql://postgres:postgres@host.docker.internal:54422/postgres
+      S3_ENDPOINT: http://host.docker.internal:54421/storage/v1/s3
+      # Production mode requires an explicit key; this one is for local use only.
+      SECRETS_MASTER_KEY: ${SECRETS_MASTER_KEY:-bG9jYWwtZGV2LW9ubHktbWFzdGVyLWtleS0zMmJ5dGU=}
+      # The API container has no Docker daemon. Start the optional runner (`docker compose --profile sandbox up`)
+      # and set SANDBOX_RUNNER_URL / SANDBOX_RUNNER_TOKEN to enable commands; otherwise the sandbox stays off.
+      SANDBOX_ENABLED: "false"
+      SANDBOX_RUNNER_URL: ${SANDBOX_RUNNER_URL:-}
+      SANDBOX_RUNNER_TOKEN: ${SANDBOX_RUNNER_TOKEN:-}
+      ALLOW_PRIVATE_MODEL_HOSTS: "false"
+      # The local runner is reached over the compose network, which has no TLS.
+      ALLOW_INSECURE_RUNNER: "true"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "8081:8080"
+    restart: unless-stopped
+
+  # Optional: the sandbox runner. Mounting the Docker socket is root-equivalent on this machine; local use only.
+  #   SANDBOX_RUNNER_URL=http://sandbox-runner:8090 SANDBOX_RUNNER_TOKEN=<24+ chars> docker compose --profile sandbox up
+  sandbox-runner:
+    profiles: ["sandbox"]
+    build:
+      context: ../..
+      dockerfile: apps/server/Dockerfile
+      target: runner
+    environment:
+      # Compose reads every service's variables even when its profile is off, so this must not be `:?` required;
+      # the runner itself refuses to start without a token of 24+ characters.
+      RUNNER_TOKEN: ${SANDBOX_RUNNER_TOKEN:-}
+      # Working directories must exist at the same path inside this container and on the Docker host (see DockerSandbox).
+      SANDBOX_WORK_ROOT: /tmp/fc-sandbox
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /tmp/fc-sandbox:/tmp/fc-sandbox
+    restart: unless-stopped

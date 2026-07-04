@@ -1,4 +1,4 @@
-import { useTheme } from '../../hooks/useTheme.js';
+import { useTheme } from '@flexcrew/ui';
 import { useEffect, useState } from 'react';
 import Editor, { loader } from '@monaco-editor/react';
 import * as monaco from 'monaco-editor';

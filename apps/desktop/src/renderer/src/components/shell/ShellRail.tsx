@@ -3,7 +3,7 @@ import { useFileViewer } from '../../contexts/FileViewerContext.js';
 import type { DeliverableFile } from '../../../../shared/types.js';
 import type { MainView } from '../../../../shared/types/workspace.js';
 import { isAgentTab } from '../../lib/navigation.js';
-import { RailButton } from './RailButton.js';
+import { RailButton } from '@flexcrew/ui';
 import { useRailLabels } from '../../hooks/useRailLabels.js';
 import { cn } from '@lablnet/ui';
 

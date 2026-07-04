@@ -1,7 +1,7 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 // Importing the controller applies the persisted theme tokens before first paint.
-import './lib/theme/themeController.js';
+import '@flexcrew/ui';
 import { CrewApp } from './components/crew/CrewApp.js';
 import './index.css';
 

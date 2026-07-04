@@ -1,4 +1,4 @@
-import { PageHeader } from '../components/shell/PageHeader.js';
+import { PageHeader } from '@flexcrew/ui';
 import {
   GitBranch,
   PanelLeftClose,

@@ -1,12 +1,10 @@
 import { useRef } from 'react';
 import { Moon, Monitor, Paintbrush, Sun, RotateCcw, Download, Upload } from 'lucide-react';
 import { Button } from '@lablnet/ui';
-import { toHex } from '../../lib/theme/color.js';
-import { SegmentedControl } from '../ui/SegmentedControl.js';
+import { DEFAULT_CUSTOM_THEME, OVERRIDE_KEYS, OVERRIDE_LABELS, SegmentedControl, THEME_PRESETS, deriveThemeVariables, toHex, type ThemePreference } from '@flexcrew/ui';
 import { useDisplayPrefs } from '../../hooks/useDisplayPrefs.js';
 import { CODE_SIZE_RANGE, type CodeFont, type InterfaceSize } from '../../lib/displayPrefs.js';
 import { useHexDraft, useThemeEditor } from '../../hooks/useThemeEditor.js';
-import { DEFAULT_CUSTOM_THEME, OVERRIDE_KEYS, OVERRIDE_LABELS, THEME_PRESETS, deriveThemeVariables, type ThemePreference } from '../../lib/theme/themes.js';
 
 const choices: ReadonlyArray<{ id: ThemePreference; label: string; hint: string; icon: typeof Sun }> = [
   { id: 'system', label: 'System', hint: 'Match your OS', icon: Monitor },

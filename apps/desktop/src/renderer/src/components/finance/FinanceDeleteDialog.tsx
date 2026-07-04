@@ -1,4 +1,4 @@
-import { ConfirmDialog } from '../ui/ConfirmDialog.js';
+import { ConfirmDialog } from '@flexcrew/ui';
 
 interface FinanceDeleteDialogProps {
   name: string;

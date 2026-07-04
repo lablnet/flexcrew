@@ -13,12 +13,10 @@ import { AppearanceSettings } from './AppearanceSettings.js';
 import { ChatHistorySettings } from './ChatHistorySettings.js';
 import { VoiceSettings } from './VoiceSettings.js';
 import { CrewSettings } from './CrewSettings.js';
-import { ConfirmDialog } from '../ui/ConfirmDialog.js';
+import { ConfirmDialog, InlineError, SkeletonList } from '@flexcrew/ui';
 import { useSettingsPage } from '../../hooks/useSettingsPage.js';
 import { filterNavGroups } from '../../lib/settingsNav.js';
 import type { ChatHistoryOptions } from '../../hooks/useChatHistory.js';
-import { SkeletonList } from '../ui/Skeleton.js';
-import { InlineError } from '../ui/InlineError.js';
 
 const groups = [
   { title: 'Personal', items: [

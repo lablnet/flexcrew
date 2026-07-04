@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { parseFinanceProposalOutput } from '@flexcrew/core/services/finance/proposals.js';
-import type { ToolOutputItem } from '../../utils/groupToolMessages.js';
+import { type ToolOutputItem } from '@flexcrew/ui';
 import type { FinanceProposalController } from '../../hooks/useFinanceProposals.js';
 import { FinanceProposalCard } from './FinanceProposalCard.js';
 

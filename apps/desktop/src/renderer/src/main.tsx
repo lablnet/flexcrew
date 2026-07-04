@@ -2,7 +2,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App.js';
 // Importing the controller applies the persisted theme before first paint.
-import './lib/theme/themeController.js';
+import '@flexcrew/ui';
 import './lib/displayController.js';
 import './index.css';
 

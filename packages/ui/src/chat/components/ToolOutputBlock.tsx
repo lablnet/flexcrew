@@ -1,9 +1,9 @@
-import { useToolOutput } from '../../hooks/useToolOutput.js';
+import { useToolOutput } from '../hooks/useToolOutput.js';
 import { cn } from '@lablnet/ui';
 import { Check, ChevronDown, Loader2, X } from 'lucide-react';
 import { MarkdownContent } from './MarkdownContent.js';
-import { MessageAttachments } from './attachments/MessageAttachments.js';
-import type { MessageAttachment } from '../../../../shared/types.js';
+import { MessageAttachments } from './MessageAttachments.js';
+import type { MessageAttachment } from '@flexcrew/client/types/chat.js';
 
 interface ToolOutputBlockProps {
   label: string;

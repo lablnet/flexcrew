@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import type { DeliverableFile } from '../../../../shared/types/chat.js';
 import { useArtifactViewer, detectArtifactKind } from '../../hooks/useArtifactViewer.js';
-import { MarkdownContent } from './MarkdownContent.js';
+import { MarkdownContent } from '@flexcrew/ui';
 
 export interface ArtifactPreviewPaneProps {
   artifactUrl: string | null;

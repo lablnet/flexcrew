@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { groupToolMessages, isToolOutputItem } from './groupToolMessages.js';
-import type { ChatMessage } from '../../../shared/types.js';
+import type { ChatMessage } from '@flexcrew/client/types/chat.js';
 
 describe('groupToolMessages', () => {
   it('merges activity and output into a single collapsible item', () => {

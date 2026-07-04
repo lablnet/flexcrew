@@ -1,6 +1,6 @@
-import type { ChatMessage, DisplayChatItem, ToolOutputItem } from '../../../shared/types/chat.js';
+import type { ChatMessage, DisplayChatItem, ToolOutputItem } from '@flexcrew/client/types/chat.js';
 
-export type { ToolOutputItem, DisplayChatItem } from '../../../shared/types/chat.js';
+export type { ToolOutputItem, DisplayChatItem } from '@flexcrew/client/types/chat.js';
 
 export function isToolOutputItem(item: DisplayChatItem): item is ToolOutputItem {
   return 'type' in item && item.type === 'tool-output';

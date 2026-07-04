@@ -1,5 +1,5 @@
 import { useAppCommands } from '../../hooks/useAppCommands.js';
-import { CHAT_COLUMN_WIDTH } from '../../lib/chatLayout.js';
+import { CHAT_COLUMN_WIDTH } from '@flexcrew/ui';
 import { useSlashCommandMenu } from '../../hooks/useSlashCommandMenu.js';
 import { useSkillMentionMenu } from '../../hooks/useSkillMentionMenu.js';
 import { PermissionModeMenu } from './PermissionModeMenu.js';

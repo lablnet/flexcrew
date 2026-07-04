@@ -1,21 +1,20 @@
 import { UserMessageText } from './UserMessageText.js';
-import { localAgentCatalog } from '@flexcrew/core/services/settings/types.js';
-import type { ChatMessage } from '../../../../shared/types.js';
+import type { ChatMessage } from '@flexcrew/client/types/chat.js';
 import { MessageActions } from './MessageActions.js';
 import { useContext, useRef } from 'react';
-import { MessageBranchingContext } from '../../contexts/MessageBranchingContext.js';
-import { useUserMessageControls } from '../../hooks/useUserMessageControls.js';
-import { useReadAloudHighlight } from '../../hooks/useReadAloudHighlight.js';
+import { MessageBranchingContext } from '../contexts/MessageBranchingContext.js';
+import { useUserMessageControls } from '../hooks/useUserMessageControls.js';
+import { useChatHost } from '../contexts/ChatHostContext.js';
 import { VersionSwitcher } from './VersionSwitcher.js';
 import { UserMessageEditor } from './UserMessageEditor.js';
 import { cn } from '@lablnet/ui';
 import { Bot, User, Wrench, Sparkles } from 'lucide-react';
 import { MarkdownContent } from './MarkdownContent.js';
-import { MessageAttachments } from './attachments/MessageAttachments.js';
+import { MessageAttachments } from './MessageAttachments.js';
 import { DiffBlock } from './DiffBlock.js';
 import { parseFileChange } from '@flexcrew/client/utils/formatFileChange.js';
 import { isFileChangeResult } from '@flexcrew/core/utils/toolResult.js';
-import { parseSupervisorDelegation } from '../../utils/supervisorMessage.js';
+import { parseSupervisorDelegation } from '../utils/supervisorMessage.js';
 
 interface MessageBubbleProps {
   message: ChatMessage;
@@ -51,7 +50,7 @@ export function MessageBubble({ message, streaming, compact = false, onRetry }: 
   const controls = useUserMessageControls(message, compact ? null : branching);
   // Assistant replies light up the sentence being read aloud; the ref is only attached to their body.
   const readAloudBodyRef = useRef<HTMLDivElement>(null);
-  useReadAloudHighlight(readAloudBodyRef, displayContent);
+  const { modelLabel, ReadAloudHighlight } = useChatHost();
 
   const body = (() => {
     if (message.kind === 'diff' || (message.role === 'tool' && isFileChangeResult(message.content))) {
@@ -91,6 +90,7 @@ export function MessageBubble({ message, streaming, compact = false, onRetry }: 
       <>
         <div ref={message.role === 'assistant' ? readAloudBodyRef : undefined}>
           <MarkdownContent content={displayContent} />
+          {message.role === 'assistant' && ReadAloudHighlight && <ReadAloudHighlight targetRef={readAloudBodyRef} text={displayContent} />}
         </div>
         {message.attachments?.length ? (
           <MessageAttachments attachments={message.attachments} />
@@ -130,7 +130,7 @@ export function MessageBubble({ message, streaming, compact = false, onRetry }: 
           {roleLabel(message)}
           {message.role === 'assistant' && message.model && (
             <span aria-label="Reply model" className="ml-2 font-normal text-subtle-dim" title={message.model}>
-              · {localAgentCatalog.find(agent => message.model?.startsWith(agent.id + ':'))?.name ?? message.model.slice(message.model.indexOf(':') + 1)}
+              · {modelLabel ? modelLabel(message.model) : message.model.slice(message.model.indexOf(':') + 1)}
             </span>
           )}
           {supervisor && (

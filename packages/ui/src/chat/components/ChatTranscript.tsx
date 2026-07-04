@@ -1,11 +1,11 @@
-import { CHAT_COLUMN_WIDTH } from '../../lib/chatLayout.js';
+import { CHAT_COLUMN_WIDTH } from '../lib/chatLayout.js';
 import { Fragment, useContext, useMemo } from 'react';
-import { MessageBranchingContext } from '../../contexts/MessageBranchingContext.js';
-import { findRetryTarget, runRetry, type RetryTarget } from '../../lib/messageEditing.js';
+import { MessageBranchingContext } from '../contexts/MessageBranchingContext.js';
+import { findRetryTarget, runRetry, type RetryTarget } from '../lib/messageEditing.js';
 import { Loader2 } from 'lucide-react';
 import type { ReactNode } from 'react';
-import type { ChatMessage } from '../../../../shared/types.js';
-import { groupToolMessages, isToolOutputItem, type ToolOutputItem } from '../../utils/groupToolMessages.js';
+import type { ChatMessage } from '@flexcrew/client/types/chat.js';
+import { groupToolMessages, isToolOutputItem, type ToolOutputItem } from '../utils/groupToolMessages.js';
 import { MessageBubble } from './MessageBubble.js';
 import { ToolOutputBlock } from './ToolOutputBlock.js';
 

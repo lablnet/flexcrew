@@ -12,7 +12,7 @@ import { AppErrorScreen, AppLoadingScreen, CommandPalette, useTheme } from '@fle
 import { useSessionTitles } from './hooks/useSessionTitles.js';
 import { useSessionActions } from './hooks/useSessionActions.js';
 import { useMessageBranching } from './hooks/useMessageBranching.js';
-import { MessageBranchingProvider } from './contexts/MessageBranchingContext.js';
+import { MessageBranchingProvider } from '@flexcrew/ui';
 import { SessionTitlesProvider } from './contexts/SessionTitlesContext.js';
 import { usePaletteItems } from './hooks/usePaletteItems.js';
 import { sessionTitle } from './lib/sessionTitle.js';
@@ -29,6 +29,7 @@ import { useSideChat } from './hooks/useSideChat.js';
 import { SideChatLauncherContext } from './components/sideChat/SideChatLauncher.js';
 import { SideChatPanel } from './components/sideChat/SideChatPanel.js';
 import { FileViewerProvider } from './contexts/FileViewerContext.js';
+import { DesktopChatHost } from './components/chat/DesktopChatHost.js';
 import { isCallSupportedForMode } from '@flexcrew/core/services/voice/index.js';
 import { useCrewWindowState } from './hooks/useCrewWindowState.js';
 import { VoiceCallProvider } from './components/voice/VoiceCallProvider.js';
@@ -228,6 +229,7 @@ export function App() {
     >
     <SideChatLauncherContext.Provider value={anchor ? sideChat : null}>
       <FileViewerProvider>
+      <DesktopChatHost>
       <SessionTitlesProvider value={titleApi}>
       <MessageBranchingProvider value={messageBranching}>
       <div className="h-full" inert={settings.open}>
@@ -350,6 +352,7 @@ export function App() {
       )}
       </MessageBranchingProvider>
       </SessionTitlesProvider>
+      </DesktopChatHost>
       </FileViewerProvider>
     </SideChatLauncherContext.Provider>
     </VoiceCallProvider>

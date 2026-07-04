@@ -2,9 +2,9 @@ import { Prism as SyntaxHighlighter } from 'react-syntax-highlighter';
 import { oneDark, oneLight } from 'react-syntax-highlighter/dist/esm/styles/prism';
 import { Check, Copy, WrapText } from 'lucide-react';
 import { cn } from '@lablnet/ui';
-import { useTheme } from '@flexcrew/ui';
-import { useDisclosure } from '../../hooks/useDisclosure.js';
-import { useCopyToClipboard } from '../../hooks/useCopyToClipboard.js';
+import { useTheme } from '../../hooks/useTheme.js';
+import { useDisclosure } from '../hooks/useDisclosure.js';
+import { useCopyToClipboard } from '../hooks/useCopyToClipboard.js';
 
 const headerButton = 'inline-flex cursor-pointer items-center gap-1 rounded-md border-0 bg-transparent px-1.5 py-1 text-2xs text-subtle transition hover:bg-white/[0.08] hover:text-white';
 

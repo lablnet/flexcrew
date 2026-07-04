@@ -1,5 +1,5 @@
-import type { ChatMessage } from '../../../shared/types.js';
-import { MAX_EDIT_LENGTH } from '../../../shared/limits.js';
+import type { ChatMessage } from '@flexcrew/client/types/chat.js';
+import { MAX_EDIT_LENGTH } from '@flexcrew/core/utils/editLimits.js';
 
 export { MAX_EDIT_LENGTH };
 

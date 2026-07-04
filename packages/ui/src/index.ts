@@ -33,3 +33,28 @@ export * from './components/shell/PageHeader.js';
 export * from './components/shell/RailButton.js';
 export * from './components/shell/SessionRow.js';
 export * from './components/shell/SidebarNavItem.js';
+
+// Chat: message rendering stack shared by desktop and web. Hosts plug capabilities in via ChatHostProvider.
+export * from './chat/contexts/ChatHostContext.js';
+export * from './chat/contexts/MessageBranchingContext.js';
+export * from './chat/components/ChatTranscript.js';
+export * from './chat/components/CodeBlock.js';
+export * from './chat/components/DiffBlock.js';
+export * from './chat/components/MarkdownContent.js';
+export * from './chat/components/MessageActions.js';
+export * from './chat/components/MessageAttachments.js';
+export * from './chat/components/MessageBubble.js';
+export * from './chat/components/ToolOutputBlock.js';
+export * from './chat/components/UserMessageEditor.js';
+export * from './chat/components/UserMessageText.js';
+export * from './chat/components/VersionSwitcher.js';
+export * from './chat/hooks/useAutosizeTextarea.js';
+export * from './chat/hooks/useCopyToClipboard.js';
+export * from './chat/hooks/useDisclosure.js';
+export * from './chat/hooks/useToolOutput.js';
+export * from './chat/hooks/useUserMessageControls.js';
+export * from './chat/hooks/useUserMessagePreview.js';
+export * from './chat/lib/chatLayout.js';
+export * from './chat/lib/messageEditing.js';
+export * from './chat/utils/groupToolMessages.js';
+export * from './chat/utils/supervisorMessage.js';

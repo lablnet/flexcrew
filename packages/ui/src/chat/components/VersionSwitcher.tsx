@@ -1,6 +1,6 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import type { ChatMessage } from '../../../../shared/types.js';
-import { neighborVersion, versionLabel } from '../../lib/messageEditing.js';
+import type { ChatMessage } from '@flexcrew/client/types/chat.js';
+import { neighborVersion, versionLabel } from '../lib/messageEditing.js';
 
 const arrow = 'inline-flex cursor-pointer items-center rounded-md border-0 bg-transparent p-1 text-subtle transition hover:bg-white/[0.08] hover:text-white disabled:cursor-not-allowed disabled:opacity-30 disabled:hover:bg-transparent disabled:hover:text-subtle';
 

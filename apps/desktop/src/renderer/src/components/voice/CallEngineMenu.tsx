@@ -1,6 +1,6 @@
 import { ChevronDown, Settings2 } from 'lucide-react';
 import { cn } from '@lablnet/ui';
-import { useDisclosure } from '../../hooks/useDisclosure.js';
+import { useDisclosure } from '@flexcrew/ui';
 import type { CallEngineOption, StatusDotTone } from '../../lib/voice/callView.js';
 import { ModelPicker } from '../settings/ModelPicker.js';
 

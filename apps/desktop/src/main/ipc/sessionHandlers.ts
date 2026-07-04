@@ -12,7 +12,7 @@ import {
   switchMessageVersion,
   switchSession,
   createSession,
-  sendMessage,
+  sendUserMessage,
   interruptAgent,
   resolveApproval,
   resolveQA,
@@ -27,6 +27,7 @@ import {
 import type { StagedAttachmentInput } from '@flexcrew/core/types/attachment.js';
 import type { AgentMode, PermissionMode } from '@flexcrew/core/types/agent.js';
 import type { SideChatRequest } from '../../shared/types/sideChat.js';
+import type { SendMessageResult } from '../../shared/types/api.js';
 import { MAX_EDIT_LENGTH } from '../../shared/limits.js';
 
 export function registerSessionIpcHandlers(
@@ -114,8 +115,8 @@ export function registerSessionIpcHandlers(
       // Already-staged attachments come from the renderer: they must belong to this chat's store.
       const sessionName = getCurrentState()?.sessionName;
       const attachments = sessionName ? validateExistingAttachments(existingAttachments, sessionName) : undefined;
-      await sendMessage(text, attachmentInputs, attachments);
-      return getCurrentState();
+      const started = await sendUserMessage(text, attachmentInputs, attachments);
+      return { started, state: getCurrentState() } satisfies SendMessageResult;
     }
   );
 

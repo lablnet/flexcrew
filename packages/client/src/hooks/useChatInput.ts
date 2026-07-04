@@ -9,10 +9,14 @@ import {
 import type { MessageAttachment } from '@flexcrew/core/types/attachment.js';
 import { usePendingAttachments, type AttachmentAdapter } from './usePendingAttachments.js';
 
+export type ChatInputSender = (text: string, attachments: MessageAttachment[]) => void | boolean;
+
 export interface UseChatInputOptions {
   attachmentAdapter: AttachmentAdapter | null;
   allowDirectory?: boolean;
-  onSend: (text: string, attachments: MessageAttachment[]) => void;
+  /** Return `false` when the message was not accepted: the draft is then kept. */
+  onSend: ChatInputSender;
+  /** Blocks submitting entirely. Hosts that queue messages while the agent works leave it unset. */
   processing?: boolean;
   /**
    * Awaited before a message is sent, e.g. to stop dictation and let its final phrase land in
@@ -52,7 +56,8 @@ export function useChatInput({
     setTextState(next);
   }, []);
 
-  const submit = useCallback(async () => {
+  /** Send the draft through `onSend`, or through `sender` when given (e.g. "send now"). */
+  const submit = useCallback(async (sender?: ChatInputSender) => {
     if (submittingRef.current || latest.current.processing) return;
     const hasContent = () => !!textRef.current.trim() || attachmentsRef.current.hasAttachments;
     if (!hasContent()) return;
@@ -63,7 +68,7 @@ export function useChatInput({
       const trimmed = textRef.current.trim();
       const staged = attachmentsRef.current.stageForSend();
       if (!trimmed && staged.length === 0) return;
-      latest.current.onSend(trimmed, staged);
+      if ((sender ?? latest.current.onSend)(trimmed, staged) === false) return;
       setText('');
       attachmentsRef.current.clearAttachments();
       setShowAddMenu(false);

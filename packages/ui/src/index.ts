@@ -48,6 +48,13 @@ export * from './chat/components/ToolOutputBlock.js';
 export * from './chat/components/UserMessageEditor.js';
 export * from './chat/components/UserMessageText.js';
 export * from './chat/components/VersionSwitcher.js';
+// Message queue: messages sent while the agent works wait and go out in order (rules, hook, list).
+export { MAX_QUEUED_PER_CHAT, isSendNowKey } from './chat/queue/messageQueue.js';
+export type { MessageQueueState, QueuedMessage, SendOutcome } from './chat/queue/messageQueue.js';
+export * from './chat/queue/useMessageQueue.js';
+export * from './chat/queue/useQueueingComposer.js';
+export * from './chat/queue/MessageQueueContext.js';
+export * from './chat/queue/QueuedMessages.js';
 export * from './chat/hooks/useAutosizeTextarea.js';
 export * from './chat/hooks/useCopyToClipboard.js';
 export * from './chat/hooks/useDisclosure.js';

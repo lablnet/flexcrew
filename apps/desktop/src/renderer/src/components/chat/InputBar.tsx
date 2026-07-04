@@ -9,7 +9,7 @@ import { ModelPicker } from '../settings/ModelPicker.js';
 import { AudioLines, Send, Square, Folder } from 'lucide-react';
 import { cn } from '@lablnet/ui';
 import type { AgentMode, PermissionMode } from '@flexcrew/core/types/agent.js';
-import type { MessageAttachment, SkillInfo, SlashCommandInfo } from '../../../../shared/types.js';
+import type { SkillInfo, SlashCommandInfo } from '../../../../shared/types.js';
 import { SlashCommandMenu } from './SlashCommandMenu.js';
 import { SkillMentionMenu } from './SkillMentionMenu.js';
 import { useDesktopChatInput } from '../../hooks/useDesktopChatInput.js';
@@ -20,6 +20,8 @@ import { VoiceInputButton } from './attachments/VoiceInputButton.js';
 import { DictationStatusStrip } from './attachments/DictationStatusStrip.js';
 import type { WorkspaceTab } from '../../lib/workspacePicker.js';
 import { useSideChatBusy } from '../sideChat/SideChatLauncher.js';
+import { QueuedMessages, useQueueingComposer } from '@flexcrew/ui';
+import { useDesktopQueue } from '../../lib/desktopQueue.js';
 
 const PLACEHOLDER = {
   chat: 'Send a message to FlexCrew… Type @ for skills',
@@ -44,7 +46,6 @@ interface InputBarProps {
   skills?: SkillInfo[];
   permissionMode?: PermissionMode;
   onSetPermissionMode?: (mode: PermissionMode) => void;
-  onSend: (text: string, attachments?: MessageAttachment[]) => void;
   onInterrupt: () => void;
   onPickWorkspace?: (tab: WorkspaceTab) => void;
   pickingWorkspace?: boolean;
@@ -62,7 +63,6 @@ export function InputBar({
   skills = [],
   permissionMode,
   onSetPermissionMode,
-  onSend,
   onInterrupt,
   onPickWorkspace,
   pickingWorkspace = false,
@@ -71,6 +71,7 @@ export function InputBar({
 }: InputBarProps) {
   void agentMode;
   const sideBusy = useSideChatBusy();
+  const queue = useDesktopQueue();
 
   const workspaceTab = useMemo((): WorkspaceTab | null => {
     if (activeTab === 'code' || activeTab === 'cowork' || activeTab === 'design' || activeTab === 'diagram') return activeTab;
@@ -114,7 +115,15 @@ export function InputBar({
     textareaRef,
     allowDirectory: activeTab === 'code',
     busy: processing || sideBusy,
-    onSend,
+    onSend: queue.submit,
+  });
+
+  const composer = useQueueingComposer({
+    queue,
+    setText,
+    submit,
+    baseKeyDown,
+    focus: () => textareaRef.current?.focus(),
   });
 
   useEffect(() => {
@@ -133,7 +142,7 @@ export function InputBar({
     setText,
     commands,
     focus: () => textareaRef.current?.focus(),
-    baseKeyDown,
+    baseKeyDown: composer.onKeyDown,
   });
 
   const {
@@ -195,6 +204,8 @@ export function InputBar({
           />
         )}
 
+        <QueuedMessages queue={queue} onEdit={composer.editQueued} className="mb-3" />
+
         <AttachmentStrip attachments={pendingAttachments} onRemove={removeAttachment} />
 
         <DictationStatusStrip {...dictation.strip} />
@@ -206,9 +217,8 @@ export function InputBar({
           onKeyDown={onKeyDown}
           onPaste={(e) => void onPaste(e)}
           onInput={onInput}
-          placeholder={PLACEHOLDER[activeTab]}
+          placeholder={queue.waiting ? composer.waitingPlaceholder : PLACEHOLDER[activeTab]}
           rows={1}
-          disabled={processing}
           className="max-h-40 min-h-[24px] w-full resize-none bg-transparent text-sm leading-relaxed text-white placeholder:text-subtle/60 focus:outline-none disabled:opacity-50 mb-3"
         />
 
@@ -360,31 +370,32 @@ export function InputBar({
               </button>
             )}
 
-            {processing ? (
+            {processing && (
               <button
                 type="button"
                 onClick={onInterrupt}
                 className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-red-500/20 text-red-400 transition hover:bg-red-500/30 border-0 cursor-pointer"
-                title="Stop"
+                aria-label="Stop"
+                title={queue.items.length > 0 ? 'Stop (queued messages wait until you resume)' : 'Stop'}
               >
                 <Square className="h-3 w-3 fill-current" />
               </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => void submit()}
-                disabled={!canSubmit}
-                className={cn(
-                  'flex h-8 w-8 shrink-0 items-center justify-center rounded-xl transition active:scale-95 border-0 cursor-pointer',
-                  canSubmit
-                    ? 'bg-brand text-brand-on hover:bg-brand-light'
-                    : 'bg-white/[0.06] text-subtle'
-                )}
-                title="Send"
-              >
-                <Send className="h-3 w-3" />
-              </button>
             )}
+            <button
+              type="button"
+              onClick={() => void submit()}
+              disabled={!canSubmit}
+              className={cn(
+                'flex h-8 w-8 shrink-0 items-center justify-center rounded-xl transition active:scale-95 border-0 cursor-pointer',
+                canSubmit
+                  ? 'bg-brand text-brand-on hover:bg-brand-light'
+                  : 'bg-white/[0.06] text-subtle'
+              )}
+              aria-label={queue.waiting ? 'Add to queue' : 'Send'}
+              title={queue.waiting ? composer.queueHint : 'Send'}
+            >
+              <Send className="h-3 w-3" />
+            </button>
           </div>
         </div>
       </div>

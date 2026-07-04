@@ -161,7 +161,6 @@ export function AgentChatPage({
               skills={skills}
               permissionMode={permissionMode}
               onSetPermissionMode={onSetPermissionMode}
-              onSend={onSend}
               onInterrupt={onInterrupt}
               onPickWorkspace={onPickWorkspace}
               pickingWorkspace={pickingWorkspace}

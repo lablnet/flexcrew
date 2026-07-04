@@ -15,6 +15,11 @@ export function resolveActiveTab(mainView: MainView, agentTab: AgentTab): Active
   return agentTab;
 }
 
+/** Tab a message is sent from; pages without their own agent tab fall back to Cowork. */
+export function sendTabFor(mainView: MainView): ActiveTab {
+  return resolveActiveTab(mainView, 'cowork');
+}
+
 export function isDedicatedPage(mainView: MainView): boolean {
   return mainView === 'projects' || mainView === 'schedule' || mainView === 'finance';
 }

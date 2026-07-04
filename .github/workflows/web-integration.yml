@@ -44,7 +44,11 @@ jobs:
           cache: pnpm
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        # Only the server and its dependencies: the desktop app's native packages (onnxruntime's CUDA download,
+        # Electron) are not needed here and one of those downloads failed the whole job.
+        run: pnpm install --frozen-lockfile --filter "@flexcrew/server..."
+        env:
+          ONNXRUNTIME_NODE_INSTALL_CUDA: skip
 
       - name: Start local Supabase
         # Only the services the API uses; Studio, Realtime, Edge Functions and log shipping are not needed.

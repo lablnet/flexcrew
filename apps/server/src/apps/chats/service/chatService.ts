@@ -1,7 +1,7 @@
 import { ApiError } from '../../../core/errors/ApiError.js';
 import type { Database } from '../../../core/ports/database.js';
 import {
-  createChat, deleteChat, getChat, insertMessage, listChats, listMessages, searchChats, updateChat,
+  createChat, deleteChat, forkBeforeMessage, getChat, insertMessage, listChats, listMessages, searchChats, switchVersion, updateChat,
   type Chat, type ChatPatch, type StoredMessage,
 } from '../model/chatModel.js';
 import { getWorkspace } from '../../workspaces/model/workspaceModel.js';
@@ -46,7 +46,25 @@ export class ChatService {
   messages(userId: string, chatId: string): Promise<StoredMessage[]> { return listMessages(this.db, userId, chatId); }
 
   addMessage(userId: string, chatId: string, message: Parameters<typeof insertMessage>[3]): Promise<StoredMessage> {
-    return insertMessage(this.db, userId, chatId, message);
+    // One transaction so the new message and the chat's leaf pointer never disagree.
+    return this.db.transaction((tx) => insertMessage(tx, userId, chatId, message));
+  }
+
+  /**
+   * Appends a user message, optionally as an edit: the conversation first rewinds to just before `editMessageId`.
+   * Rewind and insert happen in one transaction, so a failure can never leave the chat rewound without the new message.
+   */
+  appendUserMessage(userId: string, chatId: string, input: { editMessageId?: string; message: Parameters<typeof insertMessage>[3] }): Promise<StoredMessage> {
+    return this.db.transaction(async (tx) => {
+      if (input.editMessageId && !(await forkBeforeMessage(tx, userId, chatId, input.editMessageId))) throw ApiError.notFound('Message not found');
+      return insertMessage(tx, userId, chatId, input.message);
+    });
+  }
+
+  async selectVersion(userId: string, chatId: string, forkId: string, index: number): Promise<StoredMessage[]> {
+    await this.require(userId, chatId);
+    if (!(await switchVersion(this.db, userId, chatId, forkId, index))) throw ApiError.notFound('Version not found');
+    return listMessages(this.db, userId, chatId);
   }
 
   /** A workspace can only be attached by its owner. */

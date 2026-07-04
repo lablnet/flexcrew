@@ -1,0 +1,80 @@
+name: Web integration
+
+# Runs the server's integration tests against a real local Supabase stack (Postgres, Auth, Storage/S3) and Docker
+# (for the command sandbox). Unit tests for every package already run in test.yml.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/server/**'
+      - 'apps/web/**'
+      - 'packages/ui/**'
+      - '.github/workflows/web-integration.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'apps/server/**'
+      - 'apps/web/**'
+      - 'packages/ui/**'
+      - '.github/workflows/web-integration.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  integration:
+    name: Server integration tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+
+      - name: Install pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 10
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Start local Supabase
+        # Only the services the API uses; Studio, Realtime, Edge Functions and log shipping are not needed.
+        run: pnpm --filter @flexcrew/server exec supabase start -x studio,imgproxy,vector,logflare,edge-runtime,realtime,postgres-meta,mailpit
+
+      - name: Write server environment
+        run: |
+          set -a
+          eval "$(pnpm --filter @flexcrew/server exec supabase status -o env)"
+          set +a
+          cat > apps/server/.env <<EOF
+          NODE_ENV=test
+          SUPABASE_URL=${API_URL}
+          DATABASE_URL=${DB_URL}
+          S3_ENDPOINT=${STORAGE_S3_URL}
+          S3_REGION=${S3_PROTOCOL_REGION}
+          S3_ACCESS_KEY_ID=${S3_PROTOCOL_ACCESS_KEY_ID}
+          S3_SECRET_ACCESS_KEY=${S3_PROTOCOL_ACCESS_KEY_SECRET}
+          SUPABASE_PUBLISHABLE_KEY=${PUBLISHABLE_KEY}
+          SUPABASE_SECRET_KEY=${SECRET_KEY}
+          SANDBOX_ENABLED=true
+          ALLOW_PRIVATE_MODEL_HOSTS=true
+          EOF
+
+      - name: Pre-pull the sandbox image
+        run: docker pull alpine:3.20
+
+      - name: Run integration tests
+        run: pnpm --filter @flexcrew/server test:integration
+
+      - name: Stop Supabase
+        if: always()
+        run: pnpm --filter @flexcrew/server exec supabase stop --no-backup

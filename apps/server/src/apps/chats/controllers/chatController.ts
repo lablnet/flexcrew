@@ -1,10 +1,12 @@
 import type { RequestHandler } from 'express';
 import { currentUser } from '../../../core/middleware/requireAuth.js';
 import { getValidated } from '../../../core/middleware/validateZod.js';
+import { toWire } from '../model/chatModel.js';
+import type { AttachmentService } from '../../attachments/service/attachmentService.js';
 import type { ChatService } from '../service/chatService.js';
 import type { ChatParams, CreateChatBody, ListQuery, UpdateChatBody } from '../validations/index.js';
 
-export function createChatController(service: ChatService): Record<'list' | 'create' | 'get' | 'update' | 'remove', RequestHandler> {
+export function createChatController(service: ChatService, attachments: AttachmentService): Record<'list' | 'create' | 'get' | 'update' | 'remove', RequestHandler> {
   return {
     list: async (req, res) => {
       const { query } = getValidated<unknown, ListQuery>(req);
@@ -16,7 +18,8 @@ export function createChatController(service: ChatService): Record<'list' | 'cre
     },
     get: async (req, res) => {
       const { params } = getValidated<ChatParams>(req);
-      res.json(await service.get(currentUser(req).id, params.id));
+      const { chat, messages } = await service.get(currentUser(req).id, params.id);
+      res.json({ chat, messages: messages.map(toWire) });
     },
     update: async (req, res) => {
       const { params, body } = getValidated<ChatParams, unknown, UpdateChatBody>(req);
@@ -24,7 +27,10 @@ export function createChatController(service: ChatService): Record<'list' | 'cre
     },
     remove: async (req, res) => {
       const { params } = getValidated<ChatParams>(req);
-      await service.remove(currentUser(req).id, params.id);
+      const user = currentUser(req);
+      await service.require(user.id, params.id); // 404 for chats that are not the user's, before touching anything
+      await attachments.deleteForChat(user.id, params.id);
+      await service.remove(user.id, params.id);
       res.status(204).end();
     },
   };

@@ -15,6 +15,18 @@ RUN pnpm --filter @flexcrew/server build \
  && pnpm --filter @flexcrew/server deploy --prod --legacy /out \
  && cp -r apps/server/dist /out/dist
 
+# ---- Sandbox runner: the only image that talks to a container engine ----
+# Build with `--target runner`. It needs a Docker socket (`-v /var/run/docker.sock:/var/run/docker.sock`), which is
+# effectively root on that host, so run it on a dedicated machine and keep RUNNER_TOKEN secret.
+FROM node:24-alpine AS runner
+ENV NODE_ENV=production RUNNER_PORT=8090
+RUN apk add --no-cache docker-cli
+WORKDIR /app
+COPY --from=build /out ./
+EXPOSE 8090
+HEALTHCHECK --interval=30s --timeout=3s --retries=3 CMD wget -qO- http://127.0.0.1:8090/health || exit 1
+CMD ["node", "dist/runner/main.js"]
+
 # ---- Runtime: production deps + compiled output only, non-root ----
 FROM node:24-alpine AS runtime
 ENV NODE_ENV=production PORT=8080

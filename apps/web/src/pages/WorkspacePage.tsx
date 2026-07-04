@@ -1,9 +1,9 @@
 import { FilePlus, Save } from 'lucide-react';
-import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { EmptyState, InlineError, PageHeader, Skeleton } from '@flexcrew/ui';
 import { FileTree } from '../components/workspaces/FileTree.js';
 import { Terminal } from '../components/workspaces/Terminal.js';
+import { useNewFileForm } from '../hooks/useNewFileForm.js';
 import { useWorkspaceFiles } from '../hooks/useWorkspaceFiles.js';
 import { formatBytes } from '../lib/files.js';
 
@@ -11,7 +11,7 @@ import { formatBytes } from '../lib/files.js';
 export function WorkspacePage() {
   const { workspaceId = '' } = useParams();
   const files = useWorkspaceFiles(workspaceId);
-  const [newPath, setNewPath] = useState('');
+  const newFile = useNewFileForm(files.create);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -24,9 +24,9 @@ export function WorkspacePage() {
       {files.error && <div className="px-4 pt-2"><InlineError message={files.error} /></div>}
       <div className="flex min-h-0 flex-1">
         <div className="flex w-64 shrink-0 flex-col border-r border-white/[0.06]">
-          <form onSubmit={(event) => { event.preventDefault(); const path = newPath.trim(); if (path) { setNewPath(''); void files.create(path); } }} className="flex items-center gap-1 p-2">
-            <input aria-label="New file path" value={newPath} onChange={(event) => setNewPath(event.target.value)} placeholder="new/file.txt" className="min-w-0 flex-1 rounded-md border border-white/10 bg-surface-input px-2 py-1 text-xs text-white outline-none focus:border-brand" />
-            <button type="submit" aria-label="Create file" disabled={!newPath.trim()} className="cursor-pointer rounded-md border-0 bg-transparent p-1.5 text-subtle hover:text-white disabled:opacity-40"><FilePlus className="h-4 w-4" /></button>
+          <form onSubmit={newFile.submit} className="flex items-center gap-1 p-2">
+            <input aria-label="New file path" value={newFile.path} onChange={(event) => newFile.setPath(event.target.value)} placeholder="new/file.txt" className="min-w-0 flex-1 rounded-md border border-white/10 bg-surface-input px-2 py-1 text-xs text-white outline-none focus:border-brand" />
+            <button type="submit" aria-label="Create file" disabled={!newFile.canCreate} className="cursor-pointer rounded-md border-0 bg-transparent p-1.5 text-subtle hover:text-white disabled:opacity-40"><FilePlus className="h-4 w-4" /></button>
           </form>
           <div className="min-h-0 flex-1 overflow-y-auto">
             {files.loading && !files.listing ? <Skeleton /> : <FileTree nodes={files.tree} selected={files.selected} onSelect={(path) => void files.select(path)} onDelete={(path) => void files.remove(path)} />}

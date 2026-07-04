@@ -38,3 +38,28 @@ export function formatBytes(bytes: number): string {
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
+
+/** Reads a file or blob as a base64 string (without the `data:` prefix). */
+export function blobToBase64(blob: Blob): Promise<string> {
+  return blobToDataUrl(blob).then((url) => url.slice(url.indexOf(',') + 1));
+}
+
+export function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error ?? new Error('Could not read the file'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+export const MAX_ATTACHMENTS = 5;
+export const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
+
+/** Why a file cannot be attached, or null. The server re-checks everything; this just avoids useless uploads. */
+export function attachmentProblem(file: { name: string; size: number }, alreadyAttached: number): string | null {
+  if (alreadyAttached >= MAX_ATTACHMENTS) return `You can attach up to ${MAX_ATTACHMENTS} files.`;
+  if (file.size === 0) return `${file.name} is empty.`;
+  if (file.size > MAX_ATTACHMENT_BYTES) return `${file.name} is larger than ${formatBytes(MAX_ATTACHMENT_BYTES)}.`;
+  return null;
+}

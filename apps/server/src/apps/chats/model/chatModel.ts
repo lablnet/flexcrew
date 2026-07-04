@@ -24,16 +24,32 @@ export interface StoredMessage {
   model?: string;
   /** Pairs a tool result with its activity label. */
   meta?: string;
+  /** Files and images sent with a user message. `storedPath` is the attachment id (fetched via the attachments API). */
+  attachments?: Array<{ id: string; name: string; kind: 'image' | 'file'; mimeType: string; size: number; storedPath: string }>;
+  /** What the model was shown for a user message (text files inlined). Internal: stripped from API responses. */
+  modelText?: string;
+  /** User messages only: the id the UI passes back to edit this message. */
+  sourceId?: string;
+  /** User messages that have edited versions: position among them ("‹ 2 / 3 ›"). */
+  branch?: { forkId: string; position: number; count: number };
 }
+
+/** `forkId` for versions of the very first message (which has no parent). */
+export const ROOT_FORK = 'root';
 
 interface ChatRow {
   id: string; title: string; model: string | null; workspace_id: string | null; pinned: boolean; archived: boolean;
   created_at: Date; updated_at: Date; last_message_at: Date | null; snippet?: string;
 }
+export interface AttachmentMeta { id: string; name: string; mime: string; kind: 'image' | 'file'; size: number }
+
 interface MessageRow {
   id: string; role: StoredMessage['role']; kind: StoredMessage['kind'] | null; content: string;
-  meta: { model?: string; label?: string }; created_at: Date;
+  meta: { model?: string; label?: string; attachments?: AttachmentMeta[]; modelText?: string }; created_at: Date;
 }
+
+/** Drops internal fields before a message leaves the API. */
+export const toWire = ({ modelText: _modelText, ...message }: StoredMessage): Omit<StoredMessage, 'modelText'> => message;
 
 const CHAT_COLUMNS = 'id, title, model, workspace_id, pinned, archived, created_at, updated_at, last_message_at';
 
@@ -46,6 +62,8 @@ const toChat = (row: ChatRow): Chat => ({
 const toMessage = (row: MessageRow): StoredMessage => ({
   id: row.id, role: row.role, ...(row.kind ? { kind: row.kind } : {}), content: row.content, timestamp: row.created_at.toISOString(),
   ...(row.meta.model ? { model: row.meta.model } : {}), ...(row.meta.label ? { meta: row.meta.label } : {}),
+  ...(row.meta.attachments?.length ? { attachments: row.meta.attachments.map((a) => ({ id: a.id, name: a.name, kind: a.kind, mimeType: a.mime, size: a.size, storedPath: a.id })) } : {}),
+  ...(row.meta.modelText ? { modelText: row.meta.modelText } : {}),
 });
 
 export async function listChats(db: Queryable, userId: string, archived: boolean): Promise<Chat[]> {
@@ -106,23 +124,97 @@ export async function deleteChat(db: Queryable, userId: string, id: string): Pro
   return (await db.query('delete from public.chats where user_id = $1 and id = $2 returning id', [userId, id])).length > 0;
 }
 
+/**
+ * The conversation currently shown: the chain of messages from the first one to the chat's active leaf,
+ * with version info on user messages that have been edited.
+ */
 export async function listMessages(db: Queryable, userId: string, chatId: string): Promise<StoredMessage[]> {
-  const rows = await db.query<MessageRow>(
-    `select id, role, kind, content, meta, created_at from public.chat_messages where user_id = $1 and chat_id = $2 order by seq`, [userId, chatId],
+  const path = await db.query<MessageRow & { parent_id: string | null }>(
+    `with recursive path as (
+       select m.id, m.parent_id, m.role, m.kind, m.content, m.meta, m.created_at, 0 as depth
+         from public.chat_messages m join public.chats c on c.active_leaf_id = m.id
+        where c.id = $2 and c.user_id = $1
+       union all
+       select p.id, p.parent_id, p.role, p.kind, p.content, p.meta, p.created_at, path.depth + 1
+         from public.chat_messages p join path on p.id = path.parent_id
+     )
+     select id, parent_id, role, kind, content, meta, created_at from path order by depth desc`,
+    [userId, chatId],
   );
-  return rows.map(toMessage);
+  if (!path.length) return [];
+
+  const siblings = await db.query<{ id: string; parent_id: string | null }>(
+    `select id, parent_id from public.chat_messages where chat_id = $1 and user_id = $2 and role = 'user' order by seq`, [chatId, userId],
+  );
+  const groups = new Map<string, string[]>();
+  for (const row of siblings) {
+    const key = row.parent_id ?? ROOT_FORK;
+    groups.set(key, [...(groups.get(key) ?? []), row.id]);
+  }
+
+  return path.map((row) => {
+    const message = toMessage(row);
+    if (row.role !== 'user') return message;
+    const forkId = row.parent_id ?? ROOT_FORK;
+    const versions = groups.get(forkId) ?? [];
+    return { ...message, sourceId: row.id, ...(versions.length > 1 ? { branch: { forkId, position: versions.indexOf(row.id) + 1, count: versions.length } } : {}) };
+  });
 }
 
+/** Appends a message after the chat's current leaf and makes it the new leaf. Run inside a transaction. */
 export async function insertMessage(
   db: Queryable, userId: string, chatId: string,
-  message: { role: StoredMessage['role']; kind?: StoredMessage['kind']; content: string; model?: string; label?: string },
+  message: { role: StoredMessage['role']; kind?: StoredMessage['kind']; content: string; model?: string; label?: string; attachments?: AttachmentMeta[]; modelText?: string },
 ): Promise<StoredMessage> {
-  const meta = { ...(message.model ? { model: message.model } : {}), ...(message.label ? { label: message.label } : {}) };
+  const meta = {
+    ...(message.model ? { model: message.model } : {}), ...(message.label ? { label: message.label } : {}),
+    ...(message.attachments?.length ? { attachments: message.attachments } : {}), ...(message.modelText ? { modelText: message.modelText } : {}),
+  };
   const rows = await db.query<MessageRow>(
-    `insert into public.chat_messages (chat_id, user_id, role, kind, content, meta) values ($1, $2, $3, $4, $5, $6::jsonb)
+    `insert into public.chat_messages (chat_id, user_id, parent_id, role, kind, content, meta)
+     select c.id, c.user_id, c.active_leaf_id, $3, $4, $5, $6::jsonb from public.chats c where c.id = $1 and c.user_id = $2
      returning id, role, kind, content, meta, created_at`,
     [chatId, userId, message.role, message.kind ?? null, message.content, JSON.stringify(meta)],
   );
-  await db.query('update public.chats set last_message_at = now(), updated_at = now() where id = $1 and user_id = $2', [chatId, userId]);
-  return toMessage(rows[0]!);
+  const inserted = rows[0]!;
+  await db.query(
+    'update public.chats set active_leaf_id = $3, last_message_at = now(), updated_at = now() where id = $1 and user_id = $2',
+    [chatId, userId, inserted.id],
+  );
+  return toMessage(inserted);
+}
+
+/** Moves the chat back to just before a user message so a replacement can be appended (an edit). Returns false if it is not one of the chat's user messages. */
+export async function forkBeforeMessage(db: Queryable, userId: string, chatId: string, messageId: string): Promise<boolean> {
+  const rows = await db.query<{ parent_id: string | null }>(
+    `select parent_id from public.chat_messages where id = $1 and chat_id = $2 and user_id = $3 and role = 'user'`, [messageId, chatId, userId],
+  );
+  if (!rows.length) return false;
+  await db.query('update public.chats set active_leaf_id = $3, updated_at = now() where id = $1 and user_id = $2', [chatId, userId, rows[0]!.parent_id]);
+  return true;
+}
+
+/** Shows another version of an edited message: its branch's most recent conversation. Returns false for an unknown version. */
+export async function switchVersion(db: Queryable, userId: string, chatId: string, forkId: string, index: number): Promise<boolean> {
+  const versions = await db.query<{ id: string }>(
+    `select id from public.chat_messages
+      where chat_id = $1 and user_id = $2 and role = 'user' and parent_id is not distinct from $3::uuid order by seq`,
+    [chatId, userId, forkId === ROOT_FORK ? null : forkId],
+  );
+  const target = versions[index];
+  if (!target) return false;
+
+  // Follow the newest child at each step to the end of that branch.
+  const leaf = await db.query<{ id: string }>(
+    `with recursive walk as (
+       select id, 0 as depth from public.chat_messages where id = $1
+       union all
+       select (select c.id from public.chat_messages c where c.parent_id = walk.id order by c.seq desc limit 1), walk.depth + 1
+         from walk where exists (select 1 from public.chat_messages c where c.parent_id = walk.id)
+     )
+     select id from walk order by depth desc limit 1`,
+    [target.id],
+  );
+  await db.query('update public.chats set active_leaf_id = $3, updated_at = now() where id = $1 and user_id = $2', [chatId, userId, leaf[0]!.id]);
+  return true;
 }

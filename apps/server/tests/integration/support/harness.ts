@@ -12,22 +12,24 @@ export interface TestUser { id: string; email: string; token: string }
 export interface Harness {
   baseUrl: string;
   container: Container;
+  supervisor: { tick(now?: number): Promise<void> };
   signUp(label: string): Promise<TestUser>;
   api(user: TestUser | null, method: string, path: string, body?: unknown): Promise<{ status: number; body: any }>;
   close(): Promise<void>;
 }
 
 /** Boots the real application (real Postgres, real storage, real Docker sandbox) on a random port. */
-export async function startHarness(): Promise<Harness> {
+export async function startHarness(overrides: Parameters<typeof createContainer>[1] = {}): Promise<Harness> {
   const env = loadEnv({ ...process.env, NODE_ENV: 'test', LOG_LEVEL: 'silent', PORT: '8080', ALLOW_PRIVATE_MODEL_HOSTS: 'true', RUN_MAX_CONCURRENT_PER_USER: '2' });
-  const container = createContainer(env);
-  const { app, shutdown } = createApplication(container);
+  const container = createContainer(env, overrides);
+  const { app, shutdown, supervisor } = createApplication(container);
   const server: Server = await new Promise((resolve) => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
   const baseUrl = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
 
   return {
     baseUrl,
     container,
+    supervisor,
     async signUp(label) {
       const email = `${label}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}@example.com`;
       const response = await fetch(`${SUPABASE_URL}/auth/v1/signup`, {
@@ -48,7 +50,7 @@ export async function startHarness(): Promise<Harness> {
       return { status: response.status, body: text ? JSON.parse(text) : null };
     },
     async close() {
-      shutdown();
+      await shutdown();
       server.closeAllConnections();
       await new Promise<void>((resolve) => server.close(() => resolve()));
       await container.dispose();

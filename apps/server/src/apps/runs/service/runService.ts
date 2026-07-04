@@ -6,13 +6,17 @@ import type { Database } from '../../../core/ports/database.js';
 import { PROVIDER_IDS, type ModelFactory, type ProviderId } from '../../../core/ports/modelFactory.js';
 import type { Sandbox } from '../../../core/ports/sandbox.js';
 import type { Logger } from '../../../lib/logger/index.js';
+import type { AttachmentService } from '../../attachments/service/attachmentService.js';
 import type { ChatService } from '../../chats/service/chatService.js';
 import { DEFAULT_CHAT_TITLE } from '../../chats/service/chatService.js';
-import type { StoredMessage } from '../../chats/model/chatModel.js';
+import { toWire, type StoredMessage } from '../../chats/model/chatModel.js';
 import type { ProviderKeyService } from '../../provider-keys/service/providerKeyService.js';
 import type { WorkspaceService } from '../../workspaces/service/workspaceService.js';
 import { runAgentLoop, type AgentTool } from './agentLoop.js';
-import type { ActiveRun, RunManager } from './runManager.js';
+import { trimHistory } from './historyBudget.js';
+import { activeRunForChat, countActiveForUser, failStaleForChat, finishRun, findRun, insertRun, readEvents, requestCancel, type RunRow } from '../model/runModel.js';
+import type { ActiveRun, RunEvent, RunManager } from './runManager.js';
+import type { RunEventPersister } from './runPersistence.js';
 import { buildWorkspaceTools } from './workspaceTools.js';
 
 export interface RunServiceDeps {
@@ -20,11 +24,15 @@ export interface RunServiceDeps {
   chats: ChatService;
   keys: ProviderKeyService;
   workspaces: WorkspaceService;
+  attachments: AttachmentService;
   models: ModelFactory;
   sandbox: Sandbox;
   manager: RunManager;
+  persister: RunEventPersister;
+  maxConcurrentPerUser: number;
   logger: Logger;
   maxSteps: number;
+  maxHistoryChars: number;
 }
 
 /** Splits `provider:model` (model names may themselves contain colons, e.g. `ollama:llama3:8b`). */
@@ -43,10 +51,34 @@ const WORKSPACE_PROMPT = `\n\nA workspace (a private folder of files) is attache
 export function toModelHistory(messages: readonly StoredMessage[]): BaseMessage[] {
   const history: BaseMessage[] = [];
   for (const message of messages) {
-    if (message.role === 'user') history.push(new HumanMessage(message.content));
+    if (message.role === 'user') history.push(new HumanMessage(withImageNotes(message.modelText ?? message.content, message)));
     else if (message.role === 'assistant' && message.content.trim()) history.push(new AIMessage(message.content));
   }
   return history;
+}
+
+/** Past images are not re-sent (they would be re-billed every turn); the model just learns they existed. */
+function withImageNotes(text: string, message: StoredMessage): string {
+  const images = message.attachments?.filter((attachment) => attachment.kind === 'image') ?? [];
+  return images.length ? `${text}\n\n${images.map((image) => `[Earlier image attached: ${image.name}]`).join('\n')}` : text;
+}
+
+const MAX_INLINE_FILE_CHARS = 100_000;
+
+/** What the model sees for a new message: text files inlined, images as image blocks. */
+export function buildUserContent(text: string, files: ReadonlyArray<{ attachment: { name: string; kind: 'image' | 'file'; mime: string }; data: Buffer }>): { modelText: string; content: HumanMessage['content'] } {
+  let modelText = text;
+  const images: Array<{ type: 'image_url'; image_url: { url: string } }> = [];
+  for (const { attachment, data } of files) {
+    if (attachment.kind === 'image') images.push({ type: 'image_url', image_url: { url: `data:${attachment.mime};base64,${data.toString('base64')}` } });
+    else {
+      const body = data.toString('utf8');
+      const clipped = body.length > MAX_INLINE_FILE_CHARS ? `${body.slice(0, MAX_INLINE_FILE_CHARS)}\n…[truncated]` : body;
+      modelText += `${modelText ? '\n\n' : ''}--- Attached file: ${attachment.name} ---\n${clipped}\n--- end of ${attachment.name} ---`;
+    }
+  }
+  if (!modelText && images.length) modelText = 'Please look at the attached image.';
+  return { modelText, content: images.length ? [{ type: 'text', text: modelText }, ...images] : modelText };
 }
 
 const titleFrom = (message: string): string => {
@@ -61,8 +93,8 @@ export class RunService {
    * Validates everything that can fail synchronously (ownership, model, key), stores the user's message,
    * and starts the run in the background. Failures after this point arrive as `error` events.
    */
-  async start(user: AuthUser, chatId: string, input: { message: string; model?: string }): Promise<{ runId: string; userMessage: StoredMessage }> {
-    const { chats, keys, models, manager, db } = this.deps;
+  async start(user: AuthUser, chatId: string, input: { message: string; model?: string; editMessageId?: string; attachmentIds?: string[] }): Promise<{ runId: string; userMessage: StoredMessage }> {
+    const { chats, keys, models, manager, db, attachments } = this.deps;
     const chat = await chats.require(user.id, chatId);
     const modelId = input.model ?? chat.model;
     if (!modelId) throw ApiError.badRequest('Choose a model first');
@@ -72,29 +104,70 @@ export class RunService {
     const chatModel = await models.create({ provider, model: modelName, ...credentials });
 
     const runId = randomUUID();
-    const run = manager.register(runId, chatId, user.id);
+    // Admission is decided in the database so the limits hold across every API instance.
+    await failStaleForChat(db, chatId);
+    if ((await countActiveForUser(db, user.id)) >= this.deps.maxConcurrentPerUser) throw new ApiError('Too many runs in progress. Wait for one to finish.', 429, 'too_many_runs');
+    await insertRun(db, runId, chatId, user.id);
+    let run: ActiveRun;
     try {
-      const history = toModelHistory(await chats.messages(user.id, chatId));
-      const userMessage = await chats.addMessage(user.id, chatId, { role: 'user', kind: 'text', content: input.message });
+      run = manager.register(runId, chatId, user.id);
+    } catch (error) {
+      await finishRun(db, runId, 'failed', 'Could not start');
+      throw error;
+    }
+    this.deps.persister.attach(run);
+    try {
+      // Everything that can fail on bad input comes first; the conversation is only changed by the final transactional insert.
+      const files = await attachments.resolveForSend(user.id, input.attachmentIds ?? []);
+      const { modelText, content } = buildUserContent(input.message, files);
+      const userMessage = await chats.appendUserMessage(user.id, chatId, {
+        editMessageId: input.editMessageId,
+        message: {
+          role: 'user', kind: 'text', content: input.message || '(attachments only)',
+          ...(files.length ? { attachments: files.map(({ attachment }) => ({ id: attachment.id, name: attachment.name, mime: attachment.mime, kind: attachment.kind, size: attachment.size })), modelText } : {}),
+        },
+      });
+      await attachments.link(user.id, files.map(({ attachment }) => attachment.id), userMessage.id);
+      // The model's history is the conversation up to (not including) the message just added.
+      const history = toModelHistory((await chats.messages(user.id, chatId)).filter((message) => message.id !== userMessage.id));
       const patch = chat.model !== modelId ? { model: modelId } : {};
       const isFirst = chat.title === DEFAULT_CHAT_TITLE && history.length === 0;
-      if (isFirst || Object.keys(patch).length) await chats.update(user.id, chatId, { ...patch, ...(isFirst ? { title: titleFrom(input.message) } : {}) });
-      await db.query('insert into public.runs (id, chat_id, user_id) values ($1, $2, $3)', [runId, chatId, user.id]);
+      if (isFirst || Object.keys(patch).length) await chats.update(user.id, chatId, { ...patch, ...(isFirst ? { title: titleFrom(input.message || files[0]?.attachment.name || 'Attachment') } : {}) });
 
-      if (isFirst) run.emit('title', { title: titleFrom(input.message) });
-      this.execute(run, user, chat.workspaceId, modelId, chatModel, [...history, new HumanMessage(input.message)]).catch((error) => {
+      if (isFirst) run.emit('title', { title: titleFrom(input.message || files[0]?.attachment.name || 'Attachment') });
+      this.execute(run, user, chat.workspaceId, modelId, chatModel, trimHistory([...history, new HumanMessage({ content })], this.deps.maxHistoryChars)).catch((error) => {
         // execute() reports its own failures; this only guards against a bug leaving the run (and process) in limbo.
         this.deps.logger.error({ err: error, runId: run.id }, 'run.crashed');
         run.emit('error', { message: 'The run failed unexpectedly' });
         manager.retire(run);
       });
-      return { runId, userMessage };
+      return { runId, userMessage: toWire(userMessage) as StoredMessage };
     } catch (error) {
       run.emit('error', { message: 'Could not start the run' });
+      await finishRun(db, runId, 'failed', 'Could not start the run');
       manager.retire(run);
       throw error;
     }
   }
+
+  /** The user's unfinished run for a chat, on this instance or any other. */
+  async activeRunId(user: AuthUser, chatId: string): Promise<string | null> {
+    return this.deps.manager.activeForChat(chatId, user.id)?.id ?? activeRunForChat(this.deps.db, user.id, chatId);
+  }
+
+  /** Cancels a run wherever it lives: directly when local, otherwise by flagging it for its owner to notice. */
+  async cancel(user: AuthUser, runId: string): Promise<void> {
+    const local = this.deps.manager.find(runId, user.id);
+    if (local) { if (!local.finished) local.abort.abort(); return; }
+    if (!(await requestCancel(this.deps.db, user.id, runId))) {
+      if (!(await findRun(this.deps.db, user.id, runId))) throw ApiError.notFound('Run not found');
+    }
+  }
+
+  /** Stored run state, for following a run that another instance owns. */
+  findRun(user: AuthUser, runId: string): Promise<RunRow | null> { return findRun(this.deps.db, user.id, runId); }
+
+  readStoredEvents(runId: string, afterSeq: number): Promise<RunEvent[]> { return readEvents(this.deps.db, runId, afterSeq); }
 
   private async execute(
     run: ActiveRun, user: AuthUser, workspaceId: string | null, modelId: string,
@@ -146,7 +219,10 @@ export class RunService {
     }
 
     await queue;
-    await db.query('update public.runs set status = $2, error = $3, finished_at = now() where id = $1', [run.id, status, failure])
+    // Order matters for followers on other instances: first make every event so far durable, then mark the run
+    // finished, and only then announce it. A follower that sees a finished status can therefore read all events.
+    await run.persisted?.();
+    await finishRun(db, run.id, status, failure)
       .catch((error) => logger.error({ err: error, runId: run.id }, 'run.finalize_failed'));
     if (status === 'failed') run.emit('error', { message: failure });
     else run.emit('done', { status });

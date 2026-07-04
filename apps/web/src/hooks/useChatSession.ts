@@ -27,8 +27,12 @@ export interface ChatSessionApi {
   error: string | null;
   loading: boolean;
   /** Sends a message; creates the chat first when there is none. Resolves to the chat id used. */
-  send: (text: string, options: { model: string; workspaceId: string | null }) => Promise<string | null>;
+  send: (text: string, options: { model: string; workspaceId: string | null; attachmentIds?: string[] }) => Promise<string | null>;
   cancel: () => Promise<void>;
+  /** Replaces an earlier user message with new text, creating a new version. Resolves to an error message, or null when accepted. */
+  edit: (messageId: string, text: string, model: string | null) => Promise<string | null>;
+  /** Shows another version of an edited message. Resolves to an error message, or null on success. */
+  switchVersion: (forkId: string, index: number) => Promise<string | null>;
   /** Re-reads the chat's settings (title, workspace) from the server. */
   refreshChat: () => Promise<void>;
 }
@@ -102,7 +106,7 @@ export function useChatSession({ chatId, onTitle, onChanged, onCreated }: Option
     return () => { cancelled = true; stream.current?.abort(); };
   }, [api, chatId, follow]);
 
-  const send = useCallback(async (text: string, options: { model: string; workspaceId: string | null }) => {
+  const send = useCallback(async (text: string, options: { model: string; workspaceId: string | null; attachmentIds?: string[] }) => {
     dispatch({ type: 'sending' });
     try {
       let id = chatId;
@@ -111,7 +115,7 @@ export function useChatSession({ chatId, onTitle, onChanged, onCreated }: Option
         id = created.id;
         callbacks.current.onCreated(id);
       }
-      const started = await api.startRun(id, { message: text, model: options.model });
+      const started = await api.startRun(id, { message: text, model: options.model, ...(options.attachmentIds?.length ? { attachmentIds: options.attachmentIds } : {}) });
       dispatch({ type: 'user', message: started.userMessage });
       callbacks.current.onChanged();
       void follow(id, started.runId, 0);
@@ -126,9 +130,37 @@ export function useChatSession({ chatId, onTitle, onChanged, onCreated }: Option
     if (runId.current) await api.cancelRun(runId.current).catch(() => undefined);
   }, [api]);
 
+  const edit = useCallback(async (messageId: string, text: string, model: string | null): Promise<string | null> => {
+    if (!chatId) return 'Open a chat first.';
+    dispatch({ type: 'sending' });
+    try {
+      const started = await api.startRun(chatId, { message: text, ...(model ? { model } : {}), editMessageId: messageId });
+      // The server rewound the conversation to before the edited message; show that history plus the new message.
+      const fresh = await api.getChat(chatId);
+      dispatch({ type: 'reset', messages: fresh.messages });
+      dispatch({ type: 'sending' });
+      callbacks.current.onChanged();
+      void follow(chatId, started.runId, 0);
+      return null;
+    } catch (error) {
+      dispatch({ type: 'fail', message: errorMessage(error) });
+      return errorMessage(error);
+    }
+  }, [api, chatId, follow]);
+
+  const switchVersion = useCallback(async (forkId: string, index: number): Promise<string | null> => {
+    if (!chatId) return 'Open a chat first.';
+    try {
+      dispatch({ type: 'reset', messages: await api.selectVersion(chatId, forkId, index) });
+      return null;
+    } catch (error) {
+      return errorMessage(error);
+    }
+  }, [api, chatId]);
+
   const refreshChat = useCallback(async () => {
     if (chatId) setChat((await api.getChat(chatId)).chat);
   }, [api, chatId]);
 
-  return { refreshChat, chat, messages: state.messages, streamText: state.streamText, processing: state.processing, status: statusLine(state.messages, state.processing), error: state.error, loading, send, cancel };
+  return { edit, switchVersion, refreshChat, chat, messages: state.messages, streamText: state.streamText, processing: state.processing, status: statusLine(state.messages, state.processing), error: state.error, loading, send, cancel };
 }

@@ -26,12 +26,13 @@ async function main(): Promise<void> {
     const forceExit = setTimeout(() => process.exit(1), SHUTDOWN_GRACE_MS);
     forceExit.unref();
 
-    stopRuns();
-    server.close(async () => {
-      await container.dispose();
-      process.exit(0);
+    void stopRuns().finally(() => {
+      server.close(async () => {
+        await container.dispose();
+        process.exit(0);
+      });
+      server.closeIdleConnections();
     });
-    server.closeIdleConnections();
   };
 
   process.on('SIGTERM', () => shutdown('SIGTERM'));

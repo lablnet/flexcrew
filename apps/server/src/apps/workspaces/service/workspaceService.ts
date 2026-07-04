@@ -1,7 +1,4 @@
 import { createHash } from 'node:crypto';
-import { chmod, lstat, mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
 import { ApiError } from '../../../core/errors/ApiError.js';
 import type { Database } from '../../../core/ports/database.js';
 import type { Sandbox, SandboxResult } from '../../../core/ports/sandbox.js';
@@ -19,7 +16,7 @@ export interface WorkspaceLimits {
   maxConcurrentExec: number;
 }
 
-export interface ExecOutcome extends SandboxResult {
+export interface ExecOutcome extends Omit<SandboxResult, 'files'> {
   changed: string[];
   removed: string[];
 }
@@ -111,70 +108,41 @@ export class WorkspaceService {
     if (!this.sandbox.enabled) throw new ApiError('Command execution is not enabled on this server', 501, 'sandbox_disabled');
 
     const key = this.key(userId, id);
-    const directory = await mkdtemp(join(tmpdir(), 'fc-ws-'));
-    try {
-      // The sandbox user is unprivileged and must be able to write here.
-      await chmod(directory, 0o777);
-      const before = new Map<string, string>();
-      const existing = await this.fs.list(key);
-      for (const file of existing) {
-        const data = await this.fs.read(key, file.path);
-        if (!data) continue;
-        await this.place(directory, file.path, data);
-        before.set(file.path, hash(data));
-      }
-
-      const result = await this.sandbox.run({ directory, command });
-
-      const after = await this.collect(directory);
-      const changed: string[] = [];
-      let used = existing.reduce((sum, file) => sum + file.size, 0);
-      for (const [path, data] of after) {
-        if (before.get(path) === hash(data)) continue;
-        if (data.length > this.limits.maxFileBytes) continue;
-        const previousSize = (await this.fs.read(key, path))?.length ?? 0;
-        if (used - previousSize + data.length > workspace.quotaBytes) continue;
-        if (!before.has(path) && before.size + changed.length >= this.limits.maxFiles) continue;
-        await this.fs.write(key, path, data);
-        used += data.length - previousSize;
-        changed.push(path);
-      }
-      const removed = [...before.keys()].filter((path) => !after.has(path));
-      for (const path of removed) await this.fs.remove(key, path);
-
-      return { ...result, changed, removed };
-    } finally {
-      await rm(directory, { recursive: true, force: true });
+    const existing = await this.fs.list(key);
+    const before = new Map<string, string>();
+    const files = new Map<string, Buffer>();
+    for (const file of existing) {
+      const data = await this.fs.read(key, file.path);
+      if (!data) continue;
+      files.set(file.path, data);
+      before.set(file.path, hash(data));
     }
+
+    const { files: after, ...result } = await this.sandbox.run({ files, command, maxFileBytes: this.limits.maxFileBytes });
+
+    // Save what the command created or changed (within quota and file limits), and delete what it removed.
+    const changed: string[] = [];
+    let used = existing.reduce((sum, file) => sum + file.size, 0);
+    for (const [rawPath, data] of after) {
+      let path: string;
+      try { path = safeRelativePath(rawPath); } catch { continue; } // a remote runner is not trusted to return safe paths
+      if (before.get(path) === hash(data)) continue;
+      if (data.length > this.limits.maxFileBytes) continue;
+      const previousSize = files.get(path)?.length ?? 0;
+      if (used - previousSize + data.length > workspace.quotaBytes) continue;
+      if (!before.has(path) && before.size + changed.length >= this.limits.maxFiles) continue;
+      await this.fs.write(key, path, data);
+      used += data.length - previousSize;
+      changed.push(path);
+    }
+    // The sandbox does not return files above the size cap, so absence only means "deleted" for files it could have returned.
+    const removed = [...before.keys()].filter((path) => !after.has(path) && files.get(path)!.length <= this.limits.maxFileBytes);
+    for (const path of removed) await this.fs.remove(key, path);
+
+    return { ...result, changed, removed };
   }
 
   private key(userId: string, id: string): string { return `${userId}/${id}`; }
-
-  private async place(root: string, path: string, data: Buffer): Promise<void> {
-    const target = join(root, path);
-    await mkdir(dirname(target), { recursive: true, mode: 0o777 });
-    // mkdir's mode is masked by umask; widen every directory we created so the sandbox user can write in it.
-    let current = dirname(target);
-    while (current.length > root.length) { await chmod(current, 0o777); current = dirname(current); }
-    await writeFile(target, data, { mode: 0o666 });
-    await chmod(target, 0o666);
-  }
-
-  /** Regular files only. Symlinks and special files created by a command are ignored so they cannot point outside the workspace. */
-  private async collect(root: string): Promise<Map<string, Buffer>> {
-    const files = new Map<string, Buffer>();
-    const walk = async (dir: string, prefix: string): Promise<void> => {
-      for (const entry of await readdir(dir)) {
-        const full = join(dir, entry);
-        const info = await lstat(full);
-        const relative = prefix ? `${prefix}/${entry}` : entry;
-        if (info.isDirectory()) await walk(full, relative);
-        else if (info.isFile() && info.size <= this.limits.maxFileBytes) files.set(relative, await readFile(full));
-      }
-    };
-    await walk(root, '');
-    return files;
-  }
 }
 
 const hash = (data: Buffer): string => createHash('sha256').update(data).digest('hex');

@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useNavigate, useOutletContext, useParams } from 'react-router-dom';
-import type { MessageBranchingApi } from '@flexcrew/ui';
+import { useMessageQueue, type MessageBranchingApi, type QueuedMessage, type SendOutcome } from '@flexcrew/ui';
 import type { ShellContext } from '../components/layout/AppShell.js';
 import { useApi } from './useApi.js';
 import { useLoader } from './useAsync.js';
@@ -10,6 +10,9 @@ import { useModelChoice } from './useModelChoice.js';
 import { useProviderKeys } from './useProviderKeys.js';
 import { useStickToBottom } from './useStickToBottom.js';
 import { useWorkspaceChoice } from './useWorkspaceChoice.js';
+
+/** Queue key for a chat that has no id yet; its waiting messages move to the real id once it is created. */
+const NEW_CHAT = 'new';
 
 /** Everything the chat page shows or does, so the page itself stays presentational. */
 export function useChatPage() {
@@ -24,7 +27,7 @@ export function useChatPage() {
     chatId,
     onTitle: chatList.setTitleLocal,
     onChanged: () => void chatList.refresh(),
-    onCreated: (id) => navigate(`/c/${id}`, { replace: true }),
+    onCreated: (id) => { queue.rekey(NEW_CHAT, id); navigate(`/c/${id}`, { replace: true }); },
   });
   const attachments = useAttachments();
   const choice = useModelChoice(keys.keys, session.chat?.model);
@@ -43,20 +46,38 @@ export function useChatPage() {
     : choice.model && !choice.complete ? 'Enter a model name above to start chatting' : null;
   const sendable = choice.model !== null && choice.complete;
 
-  const send = async (text: string, attachmentIds: string[] = []): Promise<void> => {
-    if (!choice.model || !choice.complete) return;
-    const id = await session.send(text, { model: choice.model, workspaceId: workspace.value || null, attachmentIds });
-    // Keep the files in the composer if the message could not be sent, so the user does not have to attach them again.
-    if (id && attachmentIds.length) attachments.clear();
+  /** Hands one message to the server, with the model and workspace chosen at that moment. */
+  const dispatch = async (message: QueuedMessage<string>): Promise<SendOutcome> => {
+    if (!choice.model || !choice.complete) return 'not-started';
+    const id = await session.send(message.text, { model: choice.model, workspaceId: workspace.value || null, attachmentIds: [...message.attachments] });
+    return id ? 'started' : 'not-started';
+  };
+
+  // Messages sent while a reply is being written wait here and go out in order.
+  const queue = useMessageQueue<string>({
+    chatId: chatId ?? NEW_CHAT,
+    processing: session.processing,
+    blocked: !sendable || session.loading,
+    error: session.error,
+    send: dispatch,
+    interrupt: session.cancel,
+  });
+
+  /** Sends or queues the draft with the uploaded files; once accepted, the files travel with the message. */
+  const submitWith = (accept: (text: string, attachments: readonly string[]) => boolean) => (text: string): boolean => {
+    const accepted = accept(text, attachments.readyIds);
+    if (accepted) attachments.clear();
+    return accepted;
   };
 
   return {
     title: chatList.chats.find((entry) => entry.id === chatId)?.title ?? session.chat?.title ?? 'New chat',
-    session, choice, workspace, workspaces: workspaces.data ?? [], attachments, branching, scroller,
+    session, choice, workspace, workspaces: workspaces.data ?? [], attachments, branching, scroller, queue,
     noModel, blockedReason,
     empty: session.messages.length === 0 && !session.processing,
-    onSend: (text: string) => send(text, attachments.readyIds),
+    onSend: submitWith(queue.submit),
+    onSendNow: submitWith(queue.sendNow),
     // Retry re-asks the same prompt; with versions available the transcript sends it as an edit instead.
-    onRetry: sendable ? (prompt: string) => void send(prompt) : undefined,
+    onRetry: sendable ? (prompt: string) => { queue.submit(prompt); } : undefined,
   };
 }

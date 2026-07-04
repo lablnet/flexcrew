@@ -13,6 +13,8 @@ import type {
   SlashCommandInfo,
 } from '../../../shared/types/index.js';
 import type { PendingApproval } from '../../../shared/types/approval.js';
+import type { SendMessageResult } from '../../../shared/types/api.js';
+import type { SendOutcome } from '@flexcrew/ui';
 import type { PendingQA } from '../../../shared/types/qa.js';
 import {
   ensureWorkspaceForTab,
@@ -158,22 +160,36 @@ export function useDesktopAgent() {
       text: string,
       activeTab?: 'chat' | 'cowork' | 'code' | 'design' | 'diagram' | 'datahub',
       attachments?: import('../../../shared/types.js').MessageAttachment[]
-    ) => {
+    ): Promise<SendOutcome> => {
       if (activeTab && activeTab !== 'chat' && activeTab !== 'datahub' && activeTab !== 'diagram') {
         const next = await ensureWorkspaceForTab(state, activeTab);
-        if (!next) return;
+        if (!next) return 'not-started';
         setState(next);
       }
 
       setError(null);
       setStreamText('');
       setProcessing(true);
-      const next = await window.agentApi.sendMessage(text, undefined, attachments);
+      let result: SendMessageResult;
+      try {
+        result = await window.agentApi.sendMessage(text, undefined, attachments);
+      } catch (failure) {
+        // The host refused the request outright (e.g. an attachment from another chat):
+        // nothing is running, so the composer must not stay locked.
+        setProcessing(false);
+        throw failure;
+      }
+      const next = result.state;
       if (next) {
         setState(next);
         if (!next.processing) setProcessing(false);
+      } else {
+        setProcessing(false);
       }
       await refreshSessions();
+      if (result.started) return 'started';
+      // Refused while another turn (voice, schedule, one still winding down) holds the agent.
+      return next?.processing ? 'busy' : 'not-started';
     },
     [refreshSessions, state]
   );

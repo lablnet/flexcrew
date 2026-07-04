@@ -7,6 +7,7 @@ import { SkillMentionMenu } from '../chat/SkillMentionMenu.js';
 import { useFinanceAsk } from '../../hooks/useFinanceAsk.js';
 import { VoiceInputButton } from '../chat/attachments/VoiceInputButton.js';
 import { DictationStatusStrip } from '../chat/attachments/DictationStatusStrip.js';
+import { QueuedMessages } from '@flexcrew/ui';
 import { financeToolOutputRenderer } from './financeToolOutput.js';
 import { financeButton } from './styles.js';
 
@@ -47,9 +48,9 @@ const suggestions = [
 export function AskFinance(props: FinanceConversationProps) {
   const {
     question, setQuestion, error, setError, composer, working, canAsk, hasSavedWorkspace, messages, empty, ask,
-    sendOnEnter: baseKeyDown, submitComposer, dictation,
+    sendOnEnter: baseKeyDown, submitComposer, dictation, queue, queueing,
   } = useFinanceAsk({
-    workspaceId: props.workspaceId, revision: props.revision, agentReady: props.agentReady, dirty: props.dirty,
+    sessionName: props.sessionName, workspaceId: props.workspaceId, revision: props.revision, agentReady: props.agentReady, dirty: props.dirty,
     busy: props.busy, processing: props.processing, messages: props.messages, streamText: props.streamText,
   });
 
@@ -76,7 +77,7 @@ export function AskFinance(props: FinanceConversationProps) {
           <h2 className="m-0 text-sm font-medium text-zinc-100 truncate">{props.workspaceName || 'Ask Finance'}</h2>
           <p className="mt-1 mb-0 text-[11px] text-zinc-500 truncate">Finance agent{props.model ? ` · ${props.model}` : ''} · calculations with source evidence</p>
         </div>
-        <button type="button" className="shrink-0 rounded-lg p-2 text-zinc-400 hover:bg-white/5 hover:text-indigo-300 disabled:opacity-40" aria-label="New Finance conversation" title="New conversation" disabled={!canAsk} onClick={() => void props.onNewChat().catch((failure) => setError((failure as Error).message))}><MessageSquarePlus size={17} /></button>
+        <button type="button" className="shrink-0 rounded-lg p-2 text-zinc-400 hover:bg-white/5 hover:text-indigo-300 disabled:opacity-40" aria-label="New Finance conversation" title="New conversation" disabled={!canAsk || working} onClick={() => void props.onNewChat().catch((failure) => setError((failure as Error).message))}><MessageSquarePlus size={17} /></button>
       </div>
 
       {empty ? (
@@ -88,7 +89,7 @@ export function AskFinance(props: FinanceConversationProps) {
             <p className="mx-auto max-w-md text-center text-sm leading-relaxed text-zinc-400">Ask what changed, check your budget, or explore your next business decision. I’ll show the calculations and the records behind the answer.</p>
             <div className="mt-7 grid gap-2">
               {suggestions.map(({ title, text, icon: Icon }) => (
-                <button type="button" key={title} aria-label={text} disabled={!canAsk} onClick={() => void ask(text)} className="flex items-center gap-3 rounded-xl border border-white/[0.07] bg-white/[0.02] p-3 text-left transition hover:border-indigo-400/30 hover:bg-indigo-500/5 disabled:opacity-50">
+                <button type="button" key={title} aria-label={text} disabled={!canAsk} onClick={() => { ask(text); }} className="flex items-center gap-3 rounded-xl border border-white/[0.07] bg-white/[0.02] p-3 text-left transition hover:border-indigo-400/30 hover:bg-indigo-500/5 disabled:opacity-50">
                   <Icon size={18} className="shrink-0 text-indigo-400" />
                   <span><span className="block text-xs font-medium text-zinc-200">{title}</span><span className="mt-1 block text-xs text-zinc-500">{text}</span></span>
                 </button>
@@ -107,7 +108,7 @@ export function AskFinance(props: FinanceConversationProps) {
           processing={working}
           status={props.status}
           error={null}
-          onSend={(text) => void ask(text)}
+          onSend={(text) => { ask(text); }}
           renderToolOutput={props.financeProposals ? financeToolOutputRenderer(props.financeProposals, working) : undefined}
         />
       )}
@@ -125,13 +126,15 @@ export function AskFinance(props: FinanceConversationProps) {
                 onHover={setSkillSelectedIndex}
               />
             )}
+            <QueuedMessages queue={queue} onEdit={queueing.editQueued} className="mb-3" />
             <DictationStatusStrip {...dictation.strip} />
-            <label className="block"><span className="sr-only">Your question</span><textarea ref={composer} rows={2} maxLength={20000} value={question} disabled={!canAsk} onChange={(event) => setQuestion(event.target.value)} onKeyDown={onKeyDown} placeholder={!props.workspaceName ? 'Import data to start your Finance conversation…' : props.dirty ? 'Save your workspace changes to continue…' : 'Ask about your cash, budgets, or next decision… Type @ for skills'} className="w-full max-h-40 resize-y bg-transparent border-0 text-sm leading-relaxed text-white placeholder:text-zinc-500 focus:outline-none disabled:cursor-not-allowed" /></label>
+            <label className="block"><span className="sr-only">Your question</span><textarea ref={composer} rows={2} maxLength={20000} value={question} disabled={!canAsk} onChange={(event) => setQuestion(event.target.value)} onKeyDown={onKeyDown} placeholder={!props.workspaceName ? 'Import data to start your Finance conversation…' : props.dirty ? 'Save your workspace changes to continue…' : queue.waiting ? queueing.waitingPlaceholder : 'Ask about your cash, budgets, or next decision… Type @ for skills'} className="w-full max-h-40 resize-y bg-transparent border-0 text-sm leading-relaxed text-white placeholder:text-zinc-500 focus:outline-none disabled:cursor-not-allowed" /></label>
             <div className="mt-3 flex items-center justify-between gap-3">
               <button type="button" onClick={props.onShowEvidence} className="text-[11px] text-zinc-400 hover:text-indigo-300">{props.dirty ? 'Unsaved workspace changes' : hasSavedWorkspace ? `Saved workspace · revision ${props.revision}` : 'Connect your financial data'}</button>
               <div className="flex items-center gap-2">
                 <VoiceInputButton {...dictation.button} />
-                {working ? <button type="button" aria-label="Stop Finance response" onClick={props.onInterrupt} className="rounded-lg bg-indigo-500/20 p-2 text-indigo-200 hover:bg-indigo-500/30"><Square size={16} /></button> : <button type="submit" aria-label="Send Finance message" title="Send message" disabled={!canAsk || !question.trim()} className="rounded-lg bg-indigo-500 p-2 text-brand-on hover:bg-indigo-400 disabled:bg-white/5 disabled:text-zinc-600"><ArrowUp size={17} /></button>}
+                {working && <button type="button" aria-label="Stop Finance response" title="Stop" onClick={props.onInterrupt} className="rounded-lg bg-indigo-500/20 p-2 text-indigo-200 hover:bg-indigo-500/30"><Square size={16} /></button>}
+                <button type="submit" aria-label={queue.waiting ? 'Add Finance message to queue' : 'Send Finance message'} title={queue.waiting ? queueing.queueHint : 'Send message'} disabled={!canAsk || !question.trim()} className="rounded-lg bg-indigo-500 p-2 text-brand-on hover:bg-indigo-400 disabled:bg-white/5 disabled:text-zinc-600"><ArrowUp size={17} /></button>
               </div>
             </div>
           </form>

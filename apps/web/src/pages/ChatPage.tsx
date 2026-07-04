@@ -55,8 +55,10 @@ export function ChatPage() {
         processing={session.processing}
         blockedReason={page.blockedReason}
         attachments={attachments}
-        onSend={(text) => void page.onSend(text)}
-        onStop={() => void session.cancel()}
+        queue={page.queue}
+        onSend={page.onSend}
+        onSendNow={page.onSendNow}
+        onStop={page.queue.stop}
       />
     </div>
   );

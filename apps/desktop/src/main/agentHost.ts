@@ -21,6 +21,7 @@ import { getDesktopAppRoot } from './desktopPaths.js';
 import { pickDirectoryWithParent } from './dialogUtils.js';
 import { voicePresenceBus } from './voice/presenceBus.js';
 import { getPrimaryWindow } from './windowRegistry.js';
+import { TURN_ALREADY_RUNNING } from '../shared/turnErrors.js';
 
 export function assertSettingsIdle(): void {
   if (turns.processing || schedules.hasActiveRuns || settingsReloading) throw new Error('Wait for the current task or settings update to finish before changing settings.');
@@ -104,7 +105,7 @@ const turns = createDesktopTurns({
   isReloadingSettings: () => settingsReloading,
   trackTurn: work => externalTurns.track(work),
 });
-const { sendMessage, editMessage, requestCoworkFolderPermission } = turns;
+const { sendMessage, sendUserMessage, editMessage, requestCoworkFolderPermission } = turns;
 export const sideChat = createSideChat(agentSession, turns);
 const workspaces = createDesktopWorkspaces({
   agentSession, initAgent, requestCoworkFolderPermission, readState, pushState,
@@ -126,7 +127,7 @@ const schedules = createDesktopSchedules({
 });
 
 export const { listSessions, renameSession, setSessionPinned, setSessionArchived, searchSessions, deleteSession, switchSession, createSession, switchMessageVersion } = agentSession;
-export { initAgent, setAgentMode, sendMessage, editMessage };
+export { initAgent, setAgentMode, sendMessage, sendUserMessage, editMessage };
 export const { interruptAgent, resolveQA, cancelQA } = turns;
 export function resolveApproval(id: string, choice: 'once' | 'always' | 'deny'): void {
   turns.resolveApproval(id, choice);
@@ -189,7 +190,7 @@ export async function selectFinanceWorkspace(id: string): Promise<DesktopAgentSt
 /** Capture the exact saved revision for the entire question, including all subsequent tool calls. */
 export async function askFinance(id: string, revision: number, question: string): Promise<DesktopAgentState | null> {
   if (!agentSession.boot || !agentSession.config?.sessionName || agentSession.config.agentMode !== 'finance') throw new Error('Open the Finance agent first.');
-  if (turns.processing) throw new Error('A turn is already running.');
+  if (turns.processing) throw new Error(TURN_ALREADY_RUNNING);
   if (typeof question !== 'string' || !question.trim() || question.length > 20000) throw new Error('Enter a question up to 20,000 characters.');
   const workspace = getFinanceStore().load(id);
   if (workspace.revision !== revision) throw new Error('Workspace changed. Reload before asking Finance.');

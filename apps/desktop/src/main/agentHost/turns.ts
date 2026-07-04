@@ -232,18 +232,37 @@ export function createDesktopTurns({
     resolveQA(id, {});
   }
 
+  /** Settles when the most recent turn has finished its cleanup; never rejects. */
+  let lastTurnSettled: Promise<void> = Promise.resolve();
+
+  /**
+   * Starts a turn once the previous one has fully unwound. Stop marks the agent idle straight
+   * away so the UI responds, but the stopped turn is still saving history and clearing its run
+   * signal and tool hooks. A message sent in that window ("send now" from the queue, or a fast
+   * retype) must not start until that cleanup is over, or it would lose its own signal and hooks.
+   * A turn that is genuinely running is still refused immediately by the guards.
+   */
+  async function runTurn(...args: Parameters<typeof executeTurn>): Promise<boolean> {
+    if (!processing) await lastTurnSettled;
+    const turn = executeTurn(...args);
+    lastTurnSettled = turn.then(() => undefined, () => undefined);
+    return turn;
+  }
+
   /**
    * `edit.prepare` runs only after every guard below has passed, immediately before the user message
    * is added: it changes the conversation (cutting it back to an edited message) and returns the id
    * the replacement user message must carry. If a guard fails, nothing has been changed.
    */
-  async function runTurn(
+  async function executeTurn(
     text: string,
     attachmentInputs?: StagedAttachmentInput[],
     existingAttachments?: MessageAttachment[],
     side?: SideTurn,
     edit?: { prepare(): Promise<string> },
-    transientContext?: string
+    transientContext?: string,
+    /** Called once the turn has passed every guard and is about to run. */
+    onAccepted?: () => void
   ): Promise<boolean> {
     if (!session.boot || !session.config || processing || isReloadingSettings()) {
       if (side) throw new Error('Wait for the current turn or settings update to finish.');
@@ -279,6 +298,7 @@ export function createDesktopTurns({
     session.boot.mcpHost.applyAvailableTools(side?.agent ?? session.boot.agent);
     processing = true;
     sideTurnActive = !!side;
+    onAccepted?.();
     if (!side) {
       emit('agent:turn-start', {});
       emit('agent:processing', { processing: true, status: 'thinking...' });
@@ -653,6 +673,16 @@ export function createDesktopTurns({
       attachments?: MessageAttachment[],
       transientContext?: string
     ) => trackTurn(() => runTurn(text, staged, attachments, undefined, undefined, transientContext)),
+    /**
+     * Sends a message typed by the user and reports whether the turn was accepted at all.
+     * `sendMessage` alone cannot tell: it also resolves false for a turn that ran and then
+     * failed or was stopped, and such a message must not be offered again.
+     */
+    sendUserMessage: async (text: string, staged?: StagedAttachmentInput[], attachments?: MessageAttachment[]) => {
+      let accepted = false;
+      await trackTurn(() => runTurn(text, staged, attachments, undefined, undefined, undefined, () => { accepted = true; }));
+      return accepted;
+    },
     sendSideMessage: (text: string, side: SideTurn) => runTurn(text, undefined, undefined, side),
     editMessage,
     interruptAgent,

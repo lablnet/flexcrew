@@ -58,19 +58,39 @@ describe('buildPrototypeHtml', () => {
 });
 
 describe('design handoff', () => {
-  it('writes the package and a prompt that asks for the framework', () => {
+  it('writes the package, a short message and the files to attach', () => {
     const root = fs.mkdtempSync(path.join(os.tmpdir(), 'handoff-'));
     const pkg = writeDesignHandoff(
       { doc, sessionName: 'design-2026-11-21-17-35', transcript: [{ role: 'user', text: 'Baby tracker app' }, { role: 'assistant', text: 'Built it' }] },
       root,
     );
     for (const f of [pkg.designJson, pkg.prototypeHtml, pkg.conversation, pkg.brief]) expect(fs.existsSync(f)).toBe(true);
+    expect(pkg.attachments).toEqual([pkg.brief, pkg.designJson, pkg.conversation, pkg.prototypeHtml]);
     expect(JSON.parse(fs.readFileSync(pkg.designJson, 'utf-8')).name).toBe('Baby <App>');
     expect(fs.readFileSync(pkg.conversation, 'utf-8')).toContain('Baby tracker app');
-    expect(pkg.prompt).toContain('design-2026-11-21-17-35');
-    expect(pkg.prompt).toContain('ask_multiple_choice');
-    expect(pkg.prompt).toContain('.flexcrew/design-handoff/design-2026-11-21-17-35/brief.md');
-    expect(pkg.prompt).toContain('React, Vue, Angular, Svelte');
+    // The visible message stays one short paragraph; the instructions live in the attached brief.
+    expect(pkg.message.length).toBeLessThan(300);
+    expect(pkg.message).not.toContain('.flexcrew');
+    const brief = fs.readFileSync(pkg.brief, 'utf-8');
+    expect(brief).toContain('ask_multiple_choice');
+    expect(brief).toContain('React, Vue, Angular, Svelte');
+    expect(brief).toContain('What the user asked for');
+    expect(brief).toContain('Baby tracker app');
+  });
+
+  it('summarises the conversation without a model', async () => {
+    const { summarizeConversation } = await import('../../../src/services/design/designHandoff.js');
+    const md = summarizeConversation([
+      { role: 'user', text: 'Make a login screen' },
+      { role: 'assistant', text: 'Done v1' },
+      { role: 'user', text: 'Add a profile page ' + 'x'.repeat(600) },
+      { role: 'assistant', text: 'Final notes here' },
+    ]);
+    expect(md).toContain('1. Make a login screen');
+    expect(md).toContain('2. Add a profile page');
+    expect(md).toContain('…');
+    expect(md).toContain('Final notes here');
+    expect(md).not.toContain('Done v1');
   });
 
   it('rejects an empty design', () => {

@@ -1,3 +1,4 @@
+import { DEFAULT_MAX_TURNS } from '../../types/core.js';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
@@ -51,7 +52,7 @@ export async function openTurnToolServer(agent: AgentRuntime, onCancel: () => vo
   const failure = (text: string) => ({ isError: true, content: [{ type: 'text' as const, text }] });
   let active: Promise<unknown> | undefined;
   let calls = 0;
-  const maxCalls = agent.agentMode === 'datahub' ? Math.max(agent.config.maxTurns ?? 25, 50) : agent.config.maxTurns ?? 25;
+  const maxCalls = agent.agentMode === 'datahub' ? Math.max(agent.config.maxTurns ?? DEFAULT_MAX_TURNS, 50) : agent.config.maxTurns ?? DEFAULT_MAX_TURNS;
   mcp.setRequestHandler(ListToolsRequestSchema, () => ({ tools: [...entries.values()].map(entry => entry.definition) }));
   mcp.setRequestHandler(CallToolRequestSchema, async ({ params }, extra) => {
     const entry = entries.get(params.name);

@@ -20,8 +20,8 @@ export interface DesignHandoffDeps {
   setCodeWorkspaceFolder(folder: string): void;
   /** Opens a fresh code chat in the current code workspace. */
   openCodeChat(): Promise<unknown>;
-  /** Starts the first turn of the code chat. Must not wait for the turn to finish. */
-  startPrompt(prompt: string): void;
+  /** Starts the first turn of the code chat with the files attached. Must not wait for the turn to finish. */
+  startTurn(message: string, attachmentPaths: string[]): void;
 }
 
 export async function handoffDesignToCode(deps: DesignHandoffDeps): Promise<DesignHandoffResult> {
@@ -51,6 +51,6 @@ export async function handoffDesignToCode(deps: DesignHandoffDeps): Promise<Desi
   );
 
   await deps.openCodeChat();
-  deps.startPrompt(pkg.prompt);
+  deps.startTurn(pkg.message, pkg.attachments);
   return { status: 'started', folder, handoffDir: pkg.dir };
 }

@@ -68,6 +68,8 @@ export function ChatPage() {
             processing={session.processing}
             status={session.status}
             error={null}
+            // Retry re-asks the same prompt as a new message (web has no edited-message versions yet).
+            onRetry={choice.model && choice.complete ? (prompt) => void session.send(prompt, { model: choice.model!, workspaceId: workspace.value || null }) : undefined}
           />
         )}
       </div>

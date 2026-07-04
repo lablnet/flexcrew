@@ -28,9 +28,9 @@ pnpm --filter @flexcrew/server dev:fake-llm # optional: fake OpenAI-compatible m
 
 | Area | Notes |
 |---|---|
-| Auth | Supabase signup/login/reset in the browser; the API verifies JWTs against the project JWKS (no per-request network call) |
+| Auth | Supabase signup/login and a full password-reset flow (email link → “Choose a new password”) in the browser; the API verifies JWTs against the project JWKS (no per-request network call) |
 | Chats | Create, rename, pin, archive, delete, full-text search, history persisted in Postgres |
-| Runs | Streaming replies over SSE, tool steps, cancel, resume after reload (`Last-Event-ID`), one run per chat |
+| Runs | Streaming replies over SSE, tool steps, cancel, retry, resume after reload (`Last-Event-ID`), one run per chat |
 | BYOK | Per-user provider keys, encrypted at rest, write-only |
 | Workspaces | Files in S3-compatible storage with path guard and quotas; editor in the web UI |
 | Sandbox | `run_command` tool and terminal in a no-network Docker container; changed files sync back |
@@ -41,5 +41,5 @@ pnpm --filter @flexcrew/server dev:fake-llm # optional: fake OpenAI-compatible m
 - Desktop ↔ web chat sync, billing/managed keys, message editing/versions and attachments on web.
 - The production image has no Docker daemon, so the sandbox needs a separate runner service before it can be enabled in production.
 - Run events live in memory on one API instance; scale-out needs a shared event bus (Redis/Postgres LISTEN).
-- Model base URLs are checked against private networks, but redirects from a public host to a private one are not blocked yet.
+- Model base URLs are checked against private networks at use time and redirects are refused; DNS rebinding between the check and the request is not fully closed (pin the resolved IP to fix).
 - Core's `BaseAgent` is not used on the server (process-global state); the server has its own small agent loop.

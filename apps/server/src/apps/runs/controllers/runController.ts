@@ -37,11 +37,13 @@ export function createRunController(service: RunService, manager: RunManager): R
       res.flushHeaders();
 
       const heartbeat = setInterval(() => res.write(': ping\n\n'), HEARTBEAT_MS);
-      const unsubscribe = run.subscribe(after, (event) => {
+      // Declared before subscribing: replaying an already-finished run ends the stream synchronously.
+      let unsubscribe = (): void => {};
+      const cleanup = (): void => { clearInterval(heartbeat); unsubscribe(); };
+      unsubscribe = run.subscribe(after, (event) => {
         res.write(`id: ${event.id}\nevent: ${event.type}\ndata: ${JSON.stringify(event.data)}\n\n`);
         if (event.type === 'done' || event.type === 'error') { cleanup(); res.end(); }
       });
-      const cleanup = (): void => { clearInterval(heartbeat); unsubscribe(); };
       // A closed tab only detaches the listener; the run itself keeps going.
       req.on('close', cleanup);
     },

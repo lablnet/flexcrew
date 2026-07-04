@@ -28,6 +28,8 @@ services:
       SANDBOX_RUNNER_URL: ${SANDBOX_RUNNER_URL:-}
       SANDBOX_RUNNER_TOKEN: ${SANDBOX_RUNNER_TOKEN:-}
       ALLOW_PRIVATE_MODEL_HOSTS: "false"
+      # The local runner is reached over the compose network, which has no TLS.
+      ALLOW_INSECURE_RUNNER: "true"
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:

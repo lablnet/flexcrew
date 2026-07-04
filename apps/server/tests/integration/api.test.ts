@@ -399,6 +399,37 @@ describe('agent runs', () => {
     expect(messages.at(-1)!.content.startsWith('one two')).toBe(true);
   });
 
+  it('admits no more runs than the per-user limit, even when requests arrive at the same moment', async () => {
+    const carol = await h.signUp('carol');
+    expect((await h.api(carol, 'PUT', '/api/provider-keys/compatible', { baseUrl: fake.baseUrl })).status).toBe(204);
+    fake.onRequest(() => ({ type: 'text', text: 'slow reply that keeps the run open ', delayMs: 200 }));
+    const chats = await Promise.all(Array.from({ length: 6 }, async () => (await h.api(carol, 'POST', '/api/chats', {})).body));
+
+    const results = await Promise.all(chats.map((chat) => h.api(carol, 'POST', `/api/chats/${chat.id}/runs`, { message: 'go', model: modelId() })));
+    const admitted = results.filter((r) => r.status === 202);
+    expect(admitted).toHaveLength(2); // RUN_MAX_CONCURRENT_PER_USER in the harness
+    expect(results.filter((r) => r.status === 429).every((r) => r.body.error.code === 'too_many_runs')).toBe(true);
+
+    for (const r of admitted) await h.api(carol, 'POST', `/api/runs/${r.body.runId}/cancel`);
+    for (const r of admitted) await readRunEvents(h.baseUrl, carol, r.body.runId);
+  });
+
+  it('shows a safe message when the provider fails, never the raw error', async () => {
+    const chat = (await h.api(alice, 'POST', '/api/chats', {})).body;
+    fake.onRequest(() => ({ type: 'error', status: 401, message: 'Incorrect API key provided: sk-secret-123' }));
+    const started = await h.api(alice, 'POST', `/api/chats/${chat.id}/runs`, { message: 'fail please', model: modelId() });
+    const events = await readRunEvents(h.baseUrl, alice, started.body.runId);
+    const error = events.find((e) => e.type === 'error');
+    expect(error).toBeDefined();
+    expect(JSON.stringify(events)).not.toContain('sk-secret');
+    fake.onRequest(() => ({ type: 'text', text: 'ok' }));
+  });
+
+  it('rejects oversized JSON bodies on routes that do not carry files', async () => {
+    const response = await h.api(alice, 'POST', '/api/chats', { title: 'x'.repeat(2 * 1024 * 1024) });
+    expect(response.status).toBe(413);
+  });
+
   it('tells a reloaded page which run to re-attach to', async () => {
     fake.onRequest(() => ({ type: 'text', text: 'a b c d e f ', delayMs: 80 }));
     const chat = (await h.api(alice, 'POST', '/api/chats', {})).body;

@@ -1,5 +1,5 @@
 import { ApiError } from '../../../core/errors/ApiError.js';
-import type { Queryable } from '../../../core/ports/database.js';
+import type { Database, Queryable } from '../../../core/ports/database.js';
 import type { RunEvent, RunEventType } from '../service/runManager.js';
 
 /** A run is "alive" while its owner keeps refreshing the heartbeat; otherwise its instance is presumed gone. */
@@ -19,6 +19,19 @@ export async function insertRun(db: Queryable, id: string, chatId: string, userI
     if ((error as { code?: string }).code === '23505') throw ApiError.conflict('This chat is already working on a reply');
     throw error;
   }
+}
+
+/**
+ * Admits a run: clears the chat's dead runs, enforces the per-user limit and inserts, all under one per-user
+ * advisory lock. Without the lock, parallel requests could each see "below the limit" and all be admitted.
+ */
+export async function admitRun(db: Database, run: { id: string; chatId: string; userId: string; maxPerUser: number }): Promise<void> {
+  await db.transaction(async (tx) => {
+    await tx.query('select pg_advisory_xact_lock(hashtext($1))', [run.userId]);
+    await failStaleForChat(tx, run.chatId);
+    if ((await countActiveForUser(tx, run.userId)) >= run.maxPerUser) throw new ApiError('Too many runs in progress. Wait for one to finish.', 429, 'too_many_runs');
+    await insertRun(tx, run.id, run.chatId, run.userId);
+  });
 }
 
 /** Fails runs of a chat whose owner stopped heartbeating (crashed instance) so the chat is not blocked forever. */

@@ -91,21 +91,27 @@ export class DockerSandbox implements Sandbox {
       // Killing the docker CLI would leave the container running; kill the container itself.
       const kill = (): void => { spawn('docker', ['kill', name], { stdio: 'ignore' }).on('error', () => {}); };
       const timer = setTimeout(() => { timedOut = true; kill(); }, timeoutMs);
-      let watching = false;
-      const watcher = setInterval(() => {
-        if (watching || overQuota) return;
-        watching = true;
-        directoryBytes(directory).then((bytes) => { if (bytes > maxTotal) { overQuota = true; kill(); } }).catch(() => {}).finally(() => { watching = false; });
-      }, WATCH_INTERVAL_MS);
+      // Walking a big tree costs real I/O, so each pass is followed by a pause of at least four times its own duration:
+      // the watcher never uses more than about a fifth of the disk time, however many files the command creates.
+      let watching = true;
+      const watch = async (): Promise<void> => {
+        const started = Date.now();
+        try {
+          if (await directoryBytes(directory, maxTotal) > maxTotal) { overQuota = true; kill(); return; }
+        } catch { /* the directory may vanish as the container exits */ }
+        if (watching) watcher = setTimeout(() => { void watch(); }, Math.max(WATCH_INTERVAL_MS, (Date.now() - started) * 4));
+      };
+      let watcher = setTimeout(() => { void watch(); }, WATCH_INTERVAL_MS);
+      const stopWatching = (): void => { watching = false; clearTimeout(watcher); };
 
       child.on('error', (error) => {
         clearTimeout(timer);
-        clearInterval(watcher);
+        stopWatching();
         resolve({ exitCode: null, stdout: '', stderr: `Sandbox unavailable: ${error.message}`, timedOut: false, truncated: false });
       });
       child.on('close', (code) => {
         clearTimeout(timer);
-        clearInterval(watcher);
+        stopWatching();
         const note = overQuota ? `\n[stopped: the command wrote more than ${Math.round(maxTotal / (1024 * 1024))} MB]` : '';
         resolve({ exitCode: timedOut || overQuota ? null : code, stdout: stdout.toString('utf8'), stderr: stderr.toString('utf8') + note, timedOut, truncated });
       });
@@ -148,15 +154,16 @@ async function collect(root: string, maxFileBytes: number): Promise<Map<string, 
   return files;
 }
 
-/** Total size of regular files under a directory (symlinks are not followed). */
-async function directoryBytes(root: string): Promise<number> {
+/** Total size of regular files under a directory (symlinks are not followed). Stops early once `stopAfter` is exceeded. */
+async function directoryBytes(root: string, stopAfter = Infinity): Promise<number> {
   let total = 0;
   for (const entry of await readdir(root)) {
     const full = join(root, entry);
     const info = await lstat(full).catch(() => null);
     if (!info) continue;
-    if (info.isDirectory()) total += await directoryBytes(full).catch(() => 0);
+    if (info.isDirectory()) total += await directoryBytes(full, stopAfter - total).catch(() => 0);
     else if (info.isFile()) total += info.size;
+    if (total > stopAfter) return total;
   }
   return total;
 }

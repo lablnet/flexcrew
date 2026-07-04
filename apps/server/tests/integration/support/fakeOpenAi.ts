@@ -9,7 +9,9 @@ export interface ChatRequest {
 
 export type Reply =
   | { type: 'text'; text: string; delayMs?: number }
-  | { type: 'tool'; name: string; args: Record<string, unknown> };
+  | { type: 'tool'; name: string; args: Record<string, unknown> }
+  /** A provider-side failure; `message` is what the provider's error body says. */
+  | { type: 'error'; status: number; message: string };
 
 export interface FakeOpenAi {
   baseUrl: string;
@@ -35,6 +37,10 @@ export async function startFakeOpenAi(options: { port?: number } = {}): Promise<
       const body = JSON.parse(raw) as ChatRequest;
       const reply = handler(body, requests.length);
       requests.push(body);
+      if (reply.type === 'error') {
+        res.writeHead(reply.status, { 'Content-Type': 'application/json' }).end(JSON.stringify({ error: { message: reply.message, type: 'invalid_request_error' } }));
+        return;
+      }
       res.writeHead(200, { 'Content-Type': 'text/event-stream' });
       sse(res, { ...base, choices: [{ index: 0, delta: { role: 'assistant', content: '' }, finish_reason: null }] });
 

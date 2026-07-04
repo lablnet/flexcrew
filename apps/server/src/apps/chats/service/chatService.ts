@@ -1,7 +1,7 @@
 import { ApiError } from '../../../core/errors/ApiError.js';
 import type { Database } from '../../../core/ports/database.js';
 import {
-  createChat, deleteChat, forkBeforeMessage, getChat, insertMessage, listChats, listMessages, searchChats, switchVersion, updateChat,
+  createChat, deleteChat, forkBeforeMessage, getChat, insertMessage, listChats, listMessages, listModelWindow, searchChats, switchVersion, updateChat,
   type Chat, type ChatPatch, type StoredMessage,
 } from '../model/chatModel.js';
 import { getWorkspace } from '../../workspaces/model/workspaceModel.js';
@@ -44,6 +44,9 @@ export class ChatService {
   }
 
   messages(userId: string, chatId: string): Promise<StoredMessage[]> { return listMessages(this.db, userId, chatId); }
+
+  /** The newest messages that fit a character budget, for building model history without loading the whole chat. */
+  recentForModel(userId: string, chatId: string, maxChars: number): Promise<StoredMessage[]> { return listModelWindow(this.db, userId, chatId, maxChars); }
 
   addMessage(userId: string, chatId: string, message: Parameters<typeof insertMessage>[3]): Promise<StoredMessage> {
     // One transaction so the new message and the chat's leaf pointer never disagree.

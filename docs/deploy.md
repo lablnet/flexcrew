@@ -65,7 +65,7 @@ which is a very privileged capability, so give it **its own host**.
    -e SANDBOX_WORK_ROOT=/var/lib/fc-sandbox -v /var/run/docker.sock:/var/run/docker.sock -v /var/lib/fc-sandbox:/var/lib/fc-sandbox flexcrew-runner`
    (build with `--target runner`). The work directory must be mounted at the same path inside and outside the container.
 2. Only the API may reach port 8090 (security group / firewall) and use TLS if it crosses networks.
-3. Set `SANDBOX_RUNNER_URL` and `SANDBOX_RUNNER_TOKEN` on the API.
+3. Set `SANDBOX_RUNNER_URL` and `SANDBOX_RUNNER_TOKEN` on the API. In production the URL must be `https://` (the token is a bearer secret); `ALLOW_INSECURE_RUNNER=true` waives this for a runner on a private network only.
 
 Every command runs in a fresh container with no network, no capabilities, a read-only root filesystem, an unprivileged user and
 CPU / memory / process / time limits. Only a copy of that workspace is mounted, and only regular files are saved back.

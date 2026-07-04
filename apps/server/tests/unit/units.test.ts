@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { loadEnv } from '../../src/core/config/env.js';
 import { safeRelativePath } from '../../src/core/utils/paths.js';
 import { AesSecretBox } from '../../src/lib/crypto/aesSecretBox.js';
+import { describeRunFailure } from '../../src/apps/runs/service/runFailure.js';
 import { isPrivateAddress } from '../../src/lib/llm/urlGuard.js';
 import { RunManager } from '../../src/apps/runs/service/runManager.js';
 import { parseModelId, toModelHistory } from '../../src/apps/runs/service/runService.js';
@@ -43,10 +44,11 @@ describe('AesSecretBox', () => {
 });
 
 describe('isPrivateAddress', () => {
-  it.each(['127.0.0.1', '10.1.2.3', '172.16.0.1', '172.31.255.255', '192.168.1.1', '169.254.169.254', '100.64.0.1', '0.0.0.0', '::1', 'fd00::1', 'fe80::1', '::ffff:10.0.0.1'])('%s is private', (ip) => {
+  it.each(['127.0.0.1', '10.1.2.3', '172.16.0.1', '172.31.255.255', '192.168.1.1', '169.254.169.254', '100.64.0.1', '0.0.0.0', '::1', 'fd00::1', 'fe80::1', '::ffff:10.0.0.1',
+    '::ffff:7f00:1', '::ffff:a9fe:a9fe', '::ffff:c0a8:101', '0:0:0:0:0:ffff:7f00:1', '::127.0.0.1', '64:ff9b::7f00:1', '2002:7f00:1::1', 'ff02::1', 'fec0::1', '192.0.0.8', '198.18.0.1', '224.0.0.1', '255.255.255.255', '240.0.0.1', 'not-an-ip', '::ffff:'])('%s is private', (ip) => {
     expect(isPrivateAddress(ip)).toBe(true);
   });
-  it.each(['8.8.8.8', '1.1.1.1', '172.32.0.1', '2606:4700::1111'])('%s is public', (ip) => {
+  it.each(['8.8.8.8', '1.1.1.1', '172.32.0.1', '2606:4700::1111', '::ffff:808:808', '64:ff9b::808:808', '2002:808:808::1', '100.128.0.1'])('%s is public', (ip) => {
     expect(isPrivateAddress(ip)).toBe(false);
   });
 });
@@ -174,5 +176,34 @@ describe('env quirks', () => {
     expect(() => loadEnv({ SANDBOX_RUNNER_URL: 'http://runner:8090' })).toThrow(/together/);
     expect(() => loadEnv({ SANDBOX_RUNNER_URL: 'http://runner:8090', SANDBOX_RUNNER_TOKEN: 'short' })).toThrow(/24 characters/);
     expect(loadEnv({ SANDBOX_RUNNER_URL: 'http://runner:8090', SANDBOX_RUNNER_TOKEN: 'x'.repeat(24) }).SANDBOX_RUNNER_URL).toBe('http://runner:8090');
+  });
+});
+
+describe('describeRunFailure', () => {
+  it('maps provider failures to safe messages without echoing the raw error', () => {
+    const leaky = Object.assign(new Error('401 Incorrect API key provided: sk-live-abc123 at https://internal.example/v1'), { status: 401 });
+    const message = describeRunFailure(leaky);
+    expect(message).toMatch(/API key/);
+    expect(message).not.toContain('sk-live');
+    expect(message).not.toContain('internal.example');
+
+    expect(describeRunFailure(Object.assign(new Error('x'), { status: 429 }))).toMatch(/rate limiting/);
+    expect(describeRunFailure(Object.assign(new Error('x'), { status: 503 }))).toMatch(/problem/);
+    expect(describeRunFailure(new Error("This model's maximum context length is 8192 tokens"))).toMatch(/too long/);
+    expect(describeRunFailure(new Error('Blocked: the endpoint resolves to a private address'))).toMatch(/reach/);
+    expect(describeRunFailure('weird')).toMatch(/returned an error/);
+  });
+});
+
+describe('production runner transport', () => {
+  const prod = { NODE_ENV: 'production', SECRETS_MASTER_KEY: 'a'.repeat(44), DATABASE_URL: 'postgres://x', SUPABASE_URL: 'https://x.supabase.co', S3_ACCESS_KEY_ID: 'k', S3_SECRET_ACCESS_KEY: 's', SANDBOX_RUNNER_TOKEN: 'x'.repeat(24) };
+  it('requires https for the runner unless explicitly waived', () => {
+    expect(() => loadEnv({ ...prod, SANDBOX_RUNNER_URL: 'http://runner:8090' })).toThrow(/https/);
+    expect(loadEnv({ ...prod, SANDBOX_RUNNER_URL: 'https://runner.internal' }).SANDBOX_RUNNER_URL).toBe('https://runner.internal');
+    expect(loadEnv({ ...prod, SANDBOX_RUNNER_URL: 'http://runner:8090', ALLOW_INSECURE_RUNNER: 'true' }).ALLOW_INSECURE_RUNNER).toBe(true);
+  });
+  it('refuses to start in production on the built-in development key', () => {
+    const { SECRETS_MASTER_KEY: _key, SANDBOX_RUNNER_TOKEN: _token, ...withoutKey } = prod;
+    expect(() => loadEnv(withoutKey)).toThrow(/SECRETS_MASTER_KEY/);
   });
 });

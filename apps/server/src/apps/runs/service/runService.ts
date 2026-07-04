@@ -9,12 +9,13 @@ import type { Logger } from '../../../lib/logger/index.js';
 import type { AttachmentService } from '../../attachments/service/attachmentService.js';
 import type { ChatService } from '../../chats/service/chatService.js';
 import { DEFAULT_CHAT_TITLE } from '../../chats/service/chatService.js';
-import { toWire, type StoredMessage } from '../../chats/model/chatModel.js';
+import { toWire, type Chat, type StoredMessage } from '../../chats/model/chatModel.js';
 import type { ProviderKeyService } from '../../provider-keys/service/providerKeyService.js';
 import type { WorkspaceService } from '../../workspaces/service/workspaceService.js';
 import { runAgentLoop, type AgentTool } from './agentLoop.js';
+import { describeRunFailure } from './runFailure.js';
 import { trimHistory } from './historyBudget.js';
-import { activeRunForChat, countActiveForUser, failStaleForChat, finishRun, findRun, insertRun, readEvents, requestCancel, type RunRow } from '../model/runModel.js';
+import { activeRunForChat, admitRun, finishRun, findRun, readEvents, requestCancel, type RunRow } from '../model/runModel.js';
 import type { ActiveRun, RunEvent, RunManager } from './runManager.js';
 import type { RunEventPersister } from './runPersistence.js';
 import { buildWorkspaceTools } from './workspaceTools.js';
@@ -86,6 +87,8 @@ const titleFrom = (message: string): string => {
   return line.length > 60 ? `${line.slice(0, 57)}…` : line;
 };
 
+export interface StartRunInput { message: string; model?: string; editMessageId?: string; attachmentIds?: string[] }
+
 export class RunService {
   constructor(private readonly deps: RunServiceDeps) {}
 
@@ -93,21 +96,43 @@ export class RunService {
    * Validates everything that can fail synchronously (ownership, model, key), stores the user's message,
    * and starts the run in the background. Failures after this point arrive as `error` events.
    */
-  async start(user: AuthUser, chatId: string, input: { message: string; model?: string; editMessageId?: string; attachmentIds?: string[] }): Promise<{ runId: string; userMessage: StoredMessage }> {
-    const { chats, keys, models, manager, db, attachments } = this.deps;
-    const chat = await chats.require(user.id, chatId);
+  async start(user: AuthUser, chatId: string, input: StartRunInput): Promise<{ runId: string; userMessage: StoredMessage }> {
+    const chat = await this.deps.chats.require(user.id, chatId);
     const modelId = input.model ?? chat.model;
     if (!modelId) throw ApiError.badRequest('Choose a model first');
     const { provider, model: modelName } = parseModelId(modelId);
+    const credentials = await this.deps.keys.resolve(user.id, provider);
+    const chatModel = await this.deps.models.create({ provider, model: modelName, ...credentials });
 
-    const credentials = await keys.resolve(user.id, provider);
-    const chatModel = await models.create({ provider, model: modelName, ...credentials });
+    const run = await this.admit(user, chatId);
+    try {
+      // Everything that can fail on bad input comes first; the conversation is only changed by the transactional insert.
+      const { userMessage, content, title } = await this.recordUserTurn(user, chat, modelId, input);
+      if (title) run.emit('title', { title });
+      const history = await this.modelHistory(user, chatId, userMessage.id, content);
+      this.execute(run, user, chat.workspaceId, modelId, chatModel, history).catch((error) => {
+        // execute() reports its own failures; this only guards against a bug leaving the run (and process) in limbo.
+        this.deps.logger.error({ err: error, runId: run.id }, 'run.crashed');
+        run.emit('error', { message: 'The run failed unexpectedly' });
+        this.deps.manager.retire(run);
+      });
+      return { runId: run.id, userMessage: toWire(userMessage) as StoredMessage };
+    } catch (error) {
+      run.emit('error', { message: 'Could not start the run' });
+      await finishRun(this.deps.db, run.id, 'failed', 'Could not start the run');
+      this.deps.manager.retire(run);
+      throw error;
+    }
+  }
 
+  /**
+   * Reserves a run slot. The database decides (atomically, per user), so the limits hold across every API
+   * instance and under parallel requests; the local registration is rolled back if it fails.
+   */
+  private async admit(user: AuthUser, chatId: string): Promise<ActiveRun> {
+    const { db, manager, persister, maxConcurrentPerUser } = this.deps;
     const runId = randomUUID();
-    // Admission is decided in the database so the limits hold across every API instance.
-    await failStaleForChat(db, chatId);
-    if ((await countActiveForUser(db, user.id)) >= this.deps.maxConcurrentPerUser) throw new ApiError('Too many runs in progress. Wait for one to finish.', 429, 'too_many_runs');
-    await insertRun(db, runId, chatId, user.id);
+    await admitRun(db, { id: runId, chatId, userId: user.id, maxPerUser: maxConcurrentPerUser });
     let run: ActiveRun;
     try {
       run = manager.register(runId, chatId, user.id);
@@ -115,39 +140,39 @@ export class RunService {
       await finishRun(db, runId, 'failed', 'Could not start');
       throw error;
     }
-    this.deps.persister.attach(run);
-    try {
-      // Everything that can fail on bad input comes first; the conversation is only changed by the final transactional insert.
-      const files = await attachments.resolveForSend(user.id, input.attachmentIds ?? []);
-      const { modelText, content } = buildUserContent(input.message, files);
-      const userMessage = await chats.appendUserMessage(user.id, chatId, {
-        editMessageId: input.editMessageId,
-        message: {
-          role: 'user', kind: 'text', content: input.message || '(attachments only)',
-          ...(files.length ? { attachments: files.map(({ attachment }) => ({ id: attachment.id, name: attachment.name, mime: attachment.mime, kind: attachment.kind, size: attachment.size })), modelText } : {}),
-        },
-      });
-      await attachments.link(user.id, files.map(({ attachment }) => attachment.id), userMessage.id);
-      // The model's history is the conversation up to (not including) the message just added.
-      const history = toModelHistory((await chats.messages(user.id, chatId)).filter((message) => message.id !== userMessage.id));
-      const patch = chat.model !== modelId ? { model: modelId } : {};
-      const isFirst = chat.title === DEFAULT_CHAT_TITLE && history.length === 0;
-      if (isFirst || Object.keys(patch).length) await chats.update(user.id, chatId, { ...patch, ...(isFirst ? { title: titleFrom(input.message || files[0]?.attachment.name || 'Attachment') } : {}) });
+    persister.attach(run);
+    return run;
+  }
 
-      if (isFirst) run.emit('title', { title: titleFrom(input.message || files[0]?.attachment.name || 'Attachment') });
-      this.execute(run, user, chat.workspaceId, modelId, chatModel, trimHistory([...history, new HumanMessage({ content })], this.deps.maxHistoryChars)).catch((error) => {
-        // execute() reports its own failures; this only guards against a bug leaving the run (and process) in limbo.
-        this.deps.logger.error({ err: error, runId: run.id }, 'run.crashed');
-        run.emit('error', { message: 'The run failed unexpectedly' });
-        manager.retire(run);
-      });
-      return { runId, userMessage: toWire(userMessage) as StoredMessage };
-    } catch (error) {
-      run.emit('error', { message: 'Could not start the run' });
-      await finishRun(db, runId, 'failed', 'Could not start the run');
-      manager.retire(run);
-      throw error;
-    }
+  /** Stores the user's message (and attachments), names a brand-new chat after it, and remembers the model choice. */
+  private async recordUserTurn(
+    user: AuthUser, chat: Chat, modelId: string, input: StartRunInput,
+  ): Promise<{ userMessage: StoredMessage; content: HumanMessage['content']; title: string | null }> {
+    const { chats, attachments } = this.deps;
+    const files = await attachments.resolveForSend(user.id, input.attachmentIds ?? []);
+    const { modelText, content } = buildUserContent(input.message, files);
+    const userMessage = await chats.appendUserMessage(user.id, chat.id, {
+      editMessageId: input.editMessageId,
+      message: {
+        role: 'user', kind: 'text', content: input.message || '(attachments only)',
+        ...(files.length ? { attachments: files.map(({ attachment }) => ({ id: attachment.id, name: attachment.name, mime: attachment.mime, kind: attachment.kind, size: attachment.size })), modelText } : {}),
+      },
+    });
+    await attachments.link(user.id, files.map(({ attachment }) => attachment.id), userMessage.id);
+
+    // A chat is "new" while it still has the default title and nothing before this message (edits of message 1 count too).
+    const isFirst = chat.title === DEFAULT_CHAT_TITLE && !chat.lastMessageAt;
+    const title = isFirst ? titleFrom(input.message || files[0]?.attachment.name || 'Attachment') : null;
+    const modelPatch = chat.model !== modelId ? { model: modelId } : {};
+    if (title || 'model' in modelPatch) await chats.update(user.id, chat.id, { ...modelPatch, ...(title ? { title } : {}) });
+    return { userMessage, content, title };
+  }
+
+  /** The model's history: the conversation up to (not including) the message just added, then that message, trimmed to budget. */
+  private async modelHistory(user: AuthUser, chatId: string, newMessageId: string, content: HumanMessage['content']): Promise<BaseMessage[]> {
+    const { chats, maxHistoryChars } = this.deps;
+    const earlier = (await chats.recentForModel(user.id, chatId, maxHistoryChars)).filter((message) => message.id !== newMessageId);
+    return trimHistory([...toModelHistory(earlier), new HumanMessage({ content })], maxHistoryChars);
   }
 
   /** The user's unfinished run for a chat, on this instance or any other. */
@@ -212,7 +237,7 @@ export class RunService {
       if (run.abort.signal.aborted) status = 'cancelled';
       else {
         status = 'failed';
-        failure = error instanceof Error ? error.message : 'The run failed';
+        failure = describeRunFailure(error);
         logger.warn({ err: error, runId: run.id }, 'run.failed');
       }
       if (buffer.trim()) persist({ role: 'assistant', kind: 'markdown', content: buffer, model: modelId });

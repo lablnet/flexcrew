@@ -69,10 +69,17 @@ const envSchema = z.object({
   RUN_MAX_CONCURRENT_PER_USER: z.coerce.number().int().positive().default(3),
   /** Character budget (~4 per token) of past messages sent to the model; older ones are dropped. */
   RUN_MAX_HISTORY_CHARS: z.coerce.number().int().positive().default(400_000),
+  /** Per-IP ceiling checked before the token is verified (generous: many users can share one address). */
+  PRE_AUTH_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(1200),
+  /** Largest JSON body for routes that do not carry file contents. Chat messages can be 200k characters. */
+  JSON_BODY_LIMIT_BYTES: z.coerce.number().int().positive().default(1024 * 1024),
   /** Requests per minute per user across the API, and for starting runs. */
   API_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(600),
   RUN_START_RATE_LIMIT_PER_MINUTE: z.coerce.number().int().positive().default(30),
   RUN_MAX_STEPS: z.coerce.number().int().positive().default(8),
+
+  /** Permit an http:// runner URL in production, for a runner reachable only over a private network. */
+  ALLOW_INSECURE_RUNNER: flag,
 
   /** Allow BYOK base URLs that point at private networks (local Ollama / dev servers). Never enable in production. */
   ALLOW_PRIVATE_MODEL_HOSTS: flag,
@@ -107,6 +114,9 @@ export function loadEnv(raw: NodeJS.ProcessEnv = process.env): Env {
       !source.S3_SECRET_ACCESS_KEY && 'S3_SECRET_ACCESS_KEY',
     ].filter(Boolean);
     if (missing.length) throw new Error(`Invalid environment configuration:\n  - production requires: ${missing.join(', ')}`);
+    if (env.SANDBOX_RUNNER_URL && new URL(env.SANDBOX_RUNNER_URL).protocol !== 'https:' && !env.ALLOW_INSECURE_RUNNER) {
+      throw new Error('Invalid environment configuration:\n  - SANDBOX_RUNNER_URL must use https in production (the runner token would travel in clear text); set ALLOW_INSECURE_RUNNER=true only for a private network');
+    }
     if (env.ALLOW_PRIVATE_MODEL_HOSTS) throw new Error('Invalid environment configuration:\n  - ALLOW_PRIVATE_MODEL_HOSTS must not be enabled in production');
   }
   return env;

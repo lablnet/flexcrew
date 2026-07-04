@@ -54,11 +54,17 @@ export function createApplication(container: Container): CreatedApp {
 
   const runs = createRunsModule(container);
   const api = Router();
+  // Keyed by IP and placed before token verification, so floods of bad or missing tokens are throttled too.
+  api.use(rateLimit({ windowMs: 60_000, max: env.PRE_AUTH_RATE_LIMIT_PER_MINUTE, key: (req) => req.ip ?? 'unknown' }));
   api.use(requireAuth(container.tokenVerifier));
   api.use(rateLimit({ windowMs: 60_000, max: env.API_RATE_LIMIT_PER_MINUTE }));
   // Bodies are parsed only for authenticated callers, so anonymous clients cannot make the server buffer large payloads.
-  // Workspace files travel as JSON strings, so the limit must exceed the per-file cap (plus escaping overhead).
-  api.use(express.json({ limit: Math.ceil(Math.max(env.WORKSPACE_MAX_FILE_BYTES, env.ATTACHMENT_MAX_BYTES) * 1.5) + 1024 }));
+  // Only the two routes that carry file contents get a large limit (JSON strings need headroom over the per-file cap);
+  // everything else is capped at JSON_BODY_LIMIT_BYTES. The first parser to run claims the body, so order matters.
+  const fileBodyLimit = Math.ceil(Math.max(env.WORKSPACE_MAX_FILE_BYTES, env.ATTACHMENT_MAX_BYTES) * 1.5) + 1024;
+  api.put('/workspaces/:id/file', express.json({ limit: fileBodyLimit }));
+  api.post('/attachments', express.json({ limit: fileBodyLimit }));
+  api.use(express.json({ limit: env.JSON_BODY_LIMIT_BYTES }));
   api.use('/auth', createAuthRouter(container));
   api.use('/provider-keys', createProviderKeyRouter(container));
   api.use('/attachments', createAttachmentRouter(container));

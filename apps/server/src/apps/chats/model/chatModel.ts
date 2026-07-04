@@ -161,6 +161,30 @@ export async function listMessages(db: Queryable, userId: string, chatId: string
   });
 }
 
+/**
+ * The newest part of the active conversation, oldest first, stopping once roughly `maxChars` of user and assistant
+ * text has been collected. Walking back from the leaf in SQL means a very long chat is never loaded in full just
+ * to be trimmed afterwards. The message that crosses the budget is included; callers trim precisely.
+ */
+export async function listModelWindow(db: Queryable, userId: string, chatId: string, maxChars: number): Promise<StoredMessage[]> {
+  const rows = await db.query<MessageRow>(
+    `with recursive path as (
+       select m.id, m.parent_id, m.role, m.kind, m.content, m.meta, m.created_at, 0 as depth,
+              case when m.role in ('user', 'assistant') then length(coalesce(m.meta->>'modelText', m.content)) else 0 end as used
+         from public.chat_messages m join public.chats c on c.active_leaf_id = m.id
+        where c.id = $2 and c.user_id = $1
+       union all
+       select p.id, p.parent_id, p.role, p.kind, p.content, p.meta, p.created_at, path.depth + 1,
+              path.used + case when p.role in ('user', 'assistant') then length(coalesce(p.meta->>'modelText', p.content)) else 0 end
+         from public.chat_messages p join path on p.id = path.parent_id
+        where path.used < $3
+     )
+     select id, role, kind, content, meta, created_at from path order by depth desc`,
+    [userId, chatId, maxChars],
+  );
+  return rows.map(toMessage);
+}
+
 /** Appends a message after the chat's current leaf and makes it the new leaf. Run inside a transaction. */
 export async function insertMessage(
   db: Queryable, userId: string, chatId: string,

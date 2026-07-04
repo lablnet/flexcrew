@@ -44,8 +44,7 @@ export const skills = {
       paragraphs: [
         'The desktop artifact pane brings discovered deliverables and published skill-run outputs alongside the conversation. Preview supported images, PDFs, and text files, or open Office files with their desktop application. You can also reveal a file in its folder.',
         'QA previews are labeled separately from final deliverables. Inspect the actual file before sharing it: a completed command, an artifact listing, or a passing dependency check is not a substitute for reviewing the result.',
-      ],
-      image: { id: 'artifacts', title: 'Review the deliverable beside the conversation', description: 'Add a capture of the artifact pane with a sample PDF or image preview and a clearly labeled QA preview. Use demo files without private data.' },
+      ]
     },
     {
       id: 'custom-workflows', title: 'Bring your own way of working',

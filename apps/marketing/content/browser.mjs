@@ -98,12 +98,6 @@ export const browser = {
         'The agent only ever works in tabs inside a blue "FlexCrew" tab group. It never acts on your other tabs and cannot see them. If it has no tab of its own yet, it opens a new one instead of taking over the tab you are using, and when the task is finished it closes the tabs it opened. Tabs you opened yourself stay open.',
         'For debugging web pages, the agent can also read the console messages and network requests of its own tab. While it does, Chrome shows its standard "started debugging this browser" banner.',
       ],
-      image: {
-        id: 'chrome-tab-group',
-        title: 'The agent at work in your Chrome',
-        description:
-          'Add a capture of Chrome with the blue FlexCrew tab group next to ordinary tabs, using a public demo site.',
-      },
     },
     {
       id: 'how-the-bridge-works',

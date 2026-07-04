@@ -41,6 +41,23 @@ pnpm build
 > ```
 > (Platform-specific scripts: `build:native-helper:mac` via `swiftc`, `build:native-helper:win` via `dotnet`, and `build:native-helper:linux` via `cargo`.)
 
+> [!NOTE]
+> **Optional native speech helper (voice dictation and calls):**
+> Voice works without it (offline Whisper or a cloud key), but you can let FlexCrew use the operating system's own speech recognition. Build it for your OS into `native/voice-stt/bin/<platform>/` (gitignored; packaged as `resources/voice-stt-bin/`):
+> ```bash
+> pnpm --filter @flexcrew/desktop build:voice-helper
+> ```
+> (`:mac` via `swiftc`, `:win` via `dotnet`, `:linux` via `cargo`.) Then restart `pnpm dev:desktop` and check it with **Settings → Voice → Test microphone**. See [Voice guide](voice.md).
+
+> [!TIP]
+> **Linux: `onnxruntime-node` install 404.** The offline voice runtime tries to download optional CUDA GPU binaries on Linux x64. FlexCrew runs voice models on the CPU, so skip it:
+> ```bash
+> ONNXRUNTIME_NODE_INSTALL_CUDA=skip pnpm install
+> ```
+
+> [!IMPORTANT]
+> **Restart the desktop dev server after main-process changes.** `pnpm dev:desktop` reloads the window but not the Electron main process. After pulling changes to `apps/desktop/src/main`, `preload`, or core services used by main (for example new settings), stop and start it again, or new settings are silently dropped on save.
+
 ---
 
 ## 3. Environment Configuration (`.env`)

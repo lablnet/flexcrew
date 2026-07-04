@@ -54,6 +54,7 @@ import { resolve } from 'node:path';
 import type { DesktopSessionState } from './session.js';
 import type { AgentInstance } from '@flexcrew/core/types/agent_instance.js';
 import type { SideChatUpdate } from '../../shared/types/sideChat.js';
+import { actModeMustAsk } from '@flexcrew/core/services/agent/approvalPolicy.js';
 
 export interface SideTurn {
   agent: AgentInstance;
@@ -67,6 +68,11 @@ interface TurnDependencies {
   pushState(): void;
   hasWorkspaceFolder(mode: AgentMode): boolean;
   isReloadingSettings(): boolean;
+  /**
+   * Brackets every main-conversation turn (including the time an interrupted run takes to settle),
+   * so writers outside the turn — e.g. voice captions — can defer until history is final.
+   */
+  trackTurn?<T>(work: () => Promise<T>): Promise<T>;
 }
 
 function resolveSkillPrompt(input: string, agent: AgentInstance): string {
@@ -82,6 +88,7 @@ export function createDesktopTurns({
   pushState,
   hasWorkspaceFolder,
   isReloadingSettings,
+  trackTurn = (work) => work(),
 }: TurnDependencies) {
   let processing = false;
   let localToolTurn = false;
@@ -123,7 +130,8 @@ export function createDesktopTurns({
     setGlobalApprovalHandler(async (type: ApprovalType, details: string) => {
       if (
         session.config?.permissionMode === 'act' &&
-        !['file_delete', 'skill_network', 'integration_action', 'filesystem_access', 'desktop_control'].includes(type)
+        // Act mode still asks for sensitive and high-impact kinds (approvalPolicy.ts).
+        !actModeMustAsk(type)
       ) {
         return [true, 'act-without-asking', false];
       }
@@ -234,7 +242,8 @@ export function createDesktopTurns({
     attachmentInputs?: StagedAttachmentInput[],
     existingAttachments?: MessageAttachment[],
     side?: SideTurn,
-    edit?: { prepare(): Promise<string> }
+    edit?: { prepare(): Promise<string> },
+    transientContext?: string
   ): Promise<boolean> {
     if (!session.boot || !session.config || processing || isReloadingSettings()) {
       if (side) throw new Error('Wait for the current turn or settings update to finish.');
@@ -373,9 +382,10 @@ export function createDesktopTurns({
     };
 
     try {
-      const attachedContext = savedAttachments.length
+      const attachmentNotes = savedAttachments.length
         ? ingestAttachmentsForAgent(agent, savedAttachments)
         : undefined;
+      const attachedContext = [attachmentNotes, transientContext?.trim()].filter(Boolean).join('\n\n') || undefined;
       let lastToolLabel = '';
 
       agent.onSupervisorDelegate = ({ fromRole, toRole }) => {
@@ -605,13 +615,13 @@ export function createDesktopTurns({
     // Re-send the original attachments with the edit; only the text changes.
     const original = agent.context.state.messages.find(message => message.id === messageId);
     const attachments = original?.additional_kwargs?.attachments as MessageAttachment[] | undefined;
-    return runTurn(trimmed, undefined, attachments, undefined, {
+    return trackTurn(() => runTurn(trimmed, undefined, attachments, undefined, {
       async prepare() {
         const result = await agent.beginMessageEdit(messageId);
         session.branches = result.store;
         return result.newMessageId;
       },
-    });
+    }));
   }
 
   async function requestCoworkFolderPermission(folder: string): Promise<boolean> {
@@ -640,8 +650,9 @@ export function createDesktopTurns({
     sendMessage: (
       text: string,
       staged?: StagedAttachmentInput[],
-      attachments?: MessageAttachment[]
-    ) => runTurn(text, staged, attachments),
+      attachments?: MessageAttachment[],
+      transientContext?: string
+    ) => trackTurn(() => runTurn(text, staged, attachments, undefined, undefined, transientContext)),
     sendSideMessage: (text: string, side: SideTurn) => runTurn(text, undefined, undefined, side),
     editMessage,
     interruptAgent,

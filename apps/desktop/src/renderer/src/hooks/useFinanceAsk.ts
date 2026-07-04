@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import type { ChatMessage } from '../../../shared/types.js';
 import { financeConversationMessages } from '../lib/financePresentation.js';
+import { useComposerDictation } from './useComposerDictation.js';
 
 interface FinanceAskOptions {
   workspaceId?: string;
@@ -26,6 +27,7 @@ export function useFinanceAsk(options: FinanceAskOptions) {
   const hasSavedWorkspace = !!options.workspaceId && !!options.revision;
   const canAsk = options.agentReady && hasSavedWorkspace && !options.dirty && !options.busy && !working;
   const messages = useMemo(() => financeConversationMessages(options.messages), [options.messages]);
+  const dictation = useComposerDictation({ fieldRef: composer, value: question, setValue: setQuestion, disabled: !canAsk });
 
   const ask = async (text: string) => {
     const submitted = text.trim();
@@ -38,17 +40,22 @@ export function useFinanceAsk(options: FinanceAskOptions) {
     finally { setPending(false); composer.current?.focus(); }
   };
 
+  /** Send the composer draft, first waiting for dictation's final phrase. */
+  const submitComposer = async () => {
+    await ask(await dictation.finish());
+  };
+
   /** Enter sends; Shift+Enter and IME composition insert text instead. */
   const sendOnEnter = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault();
-      void ask(question);
+      void submitComposer();
     }
   };
 
   return {
     question, setQuestion, error, setError, composer, working, canAsk, hasSavedWorkspace, messages,
     empty: !messages.length && !options.streamText && !working,
-    ask, sendOnEnter,
+    ask, sendOnEnter, submitComposer, dictation,
   };
 }

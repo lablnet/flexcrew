@@ -6,3 +6,4 @@ export * from './qa.js';
 export * from './command_bridge.js';
 export * from './api.js';
 export * from './workspace.js';
+export * from './voice.js';

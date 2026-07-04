@@ -10,6 +10,9 @@ import { registerSessionIpcHandlers } from './ipc/sessionHandlers.js';
 import { registerWorkspaceIpcHandlers } from './ipc/workspaceHandlers.js';
 import { registerTaskAndScheduleHandlers } from './ipc/taskHandlers.js';
 import { registerDesktopControlHandlers } from './ipc/desktopControlHandlers.js';
+import { registerVoiceAndCrewHandlers } from './ipc/voiceHandlers.js';
+import { registerCrewApprovalHandlers } from './ipc/crewApprovalHandlers.js';
+import { voicePresenceBus } from './voice/presenceBus.js';
 import { registerBrowserHandlers } from './ipc/browserHandlers.js';
 import type { BrowserWindow } from 'electron';
 import { getDataHubScheduleRunner } from './datahub/scheduleRunner.js';
@@ -17,6 +20,7 @@ import {
   askFinance,
   selectFinanceWorkspace,
   getCurrentState,
+  resolveApproval,
 } from './agentHost.js';
 import {
   listDatasets,
@@ -31,7 +35,6 @@ import {
   readAttachmentPreview,
 } from './attachmentHandlers.js';
 import { parentFromEvent } from './dialogUtils.js';
-import type { StagedAttachmentInput } from '@flexcrew/core/types/attachment.js';
 import type { DesignExportFormat } from '@flexcrew/core/types/design.js';
 import type { DiagramCanvasPatch, DiagramExportFormat } from '@flexcrew/core/types/diagram.js';
 import { exportDesignToFile, getDesignDocument, patchDesignDocument } from './designHandlers.js';
@@ -46,7 +49,7 @@ import {
 export function registerIpcHandlers(getPrimaryWindow?: () => BrowserWindow | null): void {
   const handle = (channel: string, handler: (event: IpcMainInvokeEvent, ...args: any[]) => any) => {
     ipcMain.handle(channel, (event, ...args) => {
-      assertApplicationSender(event);
+      assertApplicationSender(event, channel);
       return handler(event, ...args);
     });
   };
@@ -62,6 +65,11 @@ export function registerIpcHandlers(getPrimaryWindow?: () => BrowserWindow | nul
   registerWorkspaceIpcHandlers(handle);
   registerTaskAndScheduleHandlers(handle);
   registerDesktopControlHandlers(handle, () => getCurrentState()?.sessionName || 'default');
+  registerVoiceAndCrewHandlers(handle);
+  registerCrewApprovalHandlers(handle, {
+    shownApproval: () => voicePresenceBus.shownApproval(),
+    resolveApproval,
+  });
   registerBrowserHandlers(handle, getPrimaryWindow);
 
   // Finance context actions
@@ -77,11 +85,12 @@ export function registerIpcHandlers(getPrimaryWindow?: () => BrowserWindow | nul
     return pickAttachmentDirectory(sessionName, parentFromEvent(event));
   });
 
-  handle('attachments:stage-blobs', (_e, sessionName: string, blobs: StagedAttachmentInput[]) => {
+  // Renderer input: validated inside (contents only, no file paths; previews only from the store).
+  handle('attachments:stage-blobs', (_e, sessionName: unknown, blobs: unknown) => {
     return stageAttachmentBlobs(sessionName, blobs);
   });
 
-  handle('attachments:read-preview', (_e, storedPath: string) => {
+  handle('attachments:read-preview', (_e, storedPath: unknown) => {
     return readAttachmentPreview(storedPath);
   });
 

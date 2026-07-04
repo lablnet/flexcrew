@@ -1,16 +1,69 @@
 import type { IpcMainInvokeEvent, WebContents } from 'electron';
 
-const trusted = new Set<number>();
+/**
+ * Trust scopes for FlexCrew-owned renderers.
+ * - `application`: the primary app window; may call every registered IPC route.
+ * - `crew`: the floating Desktop Crew companion; may call only the routes its preload exposes.
+ */
+export type TrustScope = 'application' | 'crew';
 
-/** Register the application renderer for privileged IPC and revoke it on destruction. */
-export function trustApplicationContents(contents: WebContents): void {
-  trusted.add(contents.id);
+/**
+ * Exactly the channels `preload/crew.ts` invokes. Keep the two in sync: anything else from the
+ * Crew window is refused even though the window itself is trusted.
+ */
+export const CREW_ALLOWED_CHANNELS: ReadonlySet<string> = new Set([
+  'crew:get-state',
+  'crew:set-interactive',
+  'crew:move-by',
+  'crew:snap-position',
+  'crew:set-visible',
+  'crew:focus-main',
+  'crew:quick-prompt',
+  'crew:trigger-action',
+  'crew:resolve-approval',
+  'voice:transcribe',
+]);
+
+const trusted = new Map<number, TrustScope>();
+
+/** Register an application-owned renderer for privileged IPC and revoke it on destruction. */
+export function trustApplicationContents(contents: WebContents, scope: TrustScope = 'application'): void {
+  trusted.set(contents.id, scope);
   contents.once('destroyed', () => trusted.delete(contents.id));
 }
 
-/** Reject embedded web pages, subframes, and other untrusted IPC senders. */
-export function assertApplicationSender(event: IpcMainInvokeEvent): void {
-  if (!trusted.has(event.sender.id) || event.senderFrame !== event.sender.mainFrame) {
+/** Trust scope of a WebContents, or `null` for remote pages and unknown senders. */
+export function trustScopeOf(contents: WebContents | null | undefined): TrustScope | null {
+  return contents ? trusted.get(contents.id) ?? null : null;
+}
+
+/** Whether a WebContents is the primary FlexCrew application renderer (never remote pages or the Crew). */
+export function isTrustedApplicationContents(contents: WebContents | null | undefined): boolean {
+  return trustScopeOf(contents) === 'application';
+}
+
+/** Whether a WebContents is any FlexCrew-owned renderer (application or Desktop Crew). */
+export function isTrustedFlexCrewContents(contents: WebContents | null | undefined): boolean {
+  return trustScopeOf(contents) !== null;
+}
+
+/** Pure channel policy: the application may use every route, the Crew only its allowlist. */
+export function isChannelAllowedForScope(scope: TrustScope | null, channel: string | undefined): boolean {
+  if (scope === 'application') return true;
+  if (scope === 'crew') return !!channel && CREW_ALLOWED_CHANNELS.has(channel);
+  return false;
+}
+
+/**
+ * Reject embedded web pages, subframes, untrusted senders, and Crew calls outside its allowlist.
+ * Callers that omit `channel` get application-only behaviour (fail closed for the Crew).
+ */
+export function assertApplicationSender(event: IpcMainInvokeEvent, channel?: string): void {
+  const scope = trustScopeOf(event.sender);
+  if (!scope || event.senderFrame !== event.sender.mainFrame) {
     throw new Error('IPC is available only to the application main frame.');
+  }
+  if (!isChannelAllowedForScope(scope, channel)) {
+    throw new Error(`IPC channel ${channel ?? '(unknown)'} is not available to this window.`);
   }
 }

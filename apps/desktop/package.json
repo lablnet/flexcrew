@@ -10,11 +10,16 @@
     "dev": "node scripts/ensure-electron.mjs --required && electron-vite dev",
     "build": "electron-vite build",
     "start": "node scripts/ensure-electron.mjs --required && electron-vite preview",
+    "test": "pnpm --filter @flexcrew/core exec node --import tsx --test ../../apps/desktop/tests/voice-and-crews.test.ts ../../apps/desktop/tests/voice-security.test.ts ../../apps/desktop/tests/voice-renderer-units.test.ts ../../apps/desktop/tests/voice-settings-view.test.ts ../../apps/desktop/tests/voice-read-aloud.test.ts ../../apps/desktop/tests/voice-mic-test.test.ts ../../apps/desktop/tests/voice-cascade-hangup.test.ts ../../apps/desktop/tests/voice-call-summary.test.ts ../../apps/desktop/tests/voice-text-highlight.test.ts ../../apps/desktop/tests/voice-crew-approvals.test.ts ../../apps/desktop/tests/attachment-validation.test.ts",
     "test:runtime": "node --test scripts/ensure-electron.test.mjs",
     "build:native-helper": "node scripts/build-native-helper.mjs",
     "build:native-helper:mac": "mkdir -p ../../native/desktop-control/bin/darwin && swiftc -O -framework AppKit -framework ApplicationServices -framework CoreGraphics -framework ScreenCaptureKit ../../native/desktop-control/mac/Sources/main.swift -o ../../native/desktop-control/bin/darwin/flexcrew-desktop-helper",
     "build:native-helper:win": "dotnet publish ../../native/desktop-control/win/FlexCrewDesktopHelper.csproj -c Release -o ../../native/desktop-control/bin/win32",
     "build:native-helper:linux": "cargo build --release --manifest-path ../../native/desktop-control/linux/Cargo.toml",
+    "build:voice-helper": "node scripts/build-voice-helper.mjs",
+    "build:voice-helper:mac": "node scripts/build-voice-helper.mjs darwin",
+    "build:voice-helper:win": "node scripts/build-voice-helper.mjs win32",
+    "build:voice-helper:linux": "node scripts/build-voice-helper.mjs linux",
     "test:datahub-browser": "pnpm --filter @flexcrew/core build && pnpm build && node scripts/test-datahub-browser.mjs",
     "test:finance": "pnpm --filter @flexcrew/core build && pnpm build && node scripts/test-finance-workspace.mjs",
     "test:settings": "pnpm --filter @flexcrew/core build && pnpm build && node scripts/test-settings.mjs",
@@ -33,9 +38,11 @@
     "@electron-toolkit/utils": "^4.0.0",
     "@flexcrew/client": "workspace:*",
     "@flexcrew/core": "workspace:*",
+    "@huggingface/transformers": "^3.8.1",
     "@lablnet/ui": "^1.0.1",
     "@monaco-editor/react": "^4.7.0",
     "better-sqlite3": "^12.11.1",
+    "kokoro-js": "^1.2.1",
     "lucide-react": "^0.562.0",
     "mermaid": "^12.3.0",
     "monaco-editor": "^0.57.0",
@@ -71,12 +78,18 @@
       "entitlements": "build/entitlements.mac.plist",
       "entitlementsInherit": "build/entitlements.mac.plist",
       "extendInfo": {
-        "NSScreenCaptureUsageDescription": "FlexCrew uses Screen Recording to let approved agents inspect desktop applications and verify UI actions.",
-        "NSAppleEventsUsageDescription": "FlexCrew uses Accessibility and Apple Events to interact with approved desktop applications."
+        "NSScreenCaptureUsageDescription": "FlexCrew uses Screen Recording to let approved agents inspect desktop applications, share your screen during voice calls, and verify UI actions.",
+        "NSAppleEventsUsageDescription": "FlexCrew uses Accessibility and Apple Events to interact with approved desktop applications.",
+        "NSMicrophoneUsageDescription": "FlexCrew uses your microphone for voice dictation and interactive voice calls.",
+        "NSCameraUsageDescription": "FlexCrew uses your camera only when you enable video sharing during an interactive call.",
+        "NSSpeechRecognitionUsageDescription": "FlexCrew uses on-device Speech Recognition for private offline voice dictation."
       }
     },
     "asarUnpack": [
-      "**/@flexcrew/core/skills/**"
+      "**/@flexcrew/core/skills/**",
+      "**/node_modules/onnxruntime-node/**",
+      "**/node_modules/sharp/**",
+      "**/node_modules/@img/**"
     ],
     "extraResources": [
       {
@@ -91,6 +104,13 @@
       {
         "from": "../../native/desktop-control/bin",
         "to": "native-bin",
+        "filter": [
+          "**/*"
+        ]
+      },
+      {
+        "from": "../../native/voice-stt/bin",
+        "to": "voice-stt-bin",
         "filter": [
           "**/*"
         ]

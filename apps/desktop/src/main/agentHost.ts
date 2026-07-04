@@ -10,15 +10,17 @@ import { bindFinanceWorkspace, clearFinanceWorkspace } from '@flexcrew/core/serv
 import { desktopSettings } from './settings/settingsService.js';
 import { getFinanceStore } from '@flexcrew/core/services/finance/store.js';
 import { subscribeSubagentChanges } from '@flexcrew/core/services/agent/subagentRegistry.js';
-import { BrowserWindow } from 'electron';
 import type { ChatMessage,DesktopAgentState,SkillInfo,SlashCommandInfo } from '../shared/types.js';
 import { createSkillRegistry } from '@flexcrew/core';
+import { ExternalTurnWriter, type ExternalTurn, type ExternalTurnResult } from '@flexcrew/core/agent/lifecycle/externalTurns.js';
 import {
 setCoworkPermissionMode
 } from '@flexcrew/core/services/cowork/coworkPrefsStore.js';
 import type { PermissionMode } from '@flexcrew/core/types/agent.js';
 import { getDesktopAppRoot } from './desktopPaths.js';
 import { pickDirectoryWithParent } from './dialogUtils.js';
+import { voicePresenceBus } from './voice/presenceBus.js';
+import { getPrimaryWindow } from './windowRegistry.js';
 
 export function assertSettingsIdle(): void {
   if (turns.processing || schedules.hasActiveRuns || settingsReloading) throw new Error('Wait for the current task or settings update to finish before changing settings.');
@@ -81,9 +83,26 @@ const agentSession = createDesktopSession({
   selectCoworkProject: id => workspaces.selectCoworkProject(id),
 });
 const { initAgent, setAgentMode } = agentSession;
+/** Turns produced outside agent runs (voice captions); deferred while a turn runs, then published. */
+const externalTurns = new ExternalTurnWriter({
+  onWritten: (_target, messages) => {
+    // Live append for the open chat, then `agent:state` with the persisted history.
+    for (const message of messages) {
+      emit('agent:append-message', {
+        id: message.id ?? `${Date.now()}`,
+        role: message.getType() === 'human' ? 'user' : 'assistant',
+        content: typeof message.content === 'string' ? message.content : '',
+        kind: 'text',
+        timestamp: String(message.additional_kwargs?.timestamp ?? new Date().toISOString()),
+      } satisfies ChatMessage);
+    }
+    pushState();
+  },
+});
 const turns = createDesktopTurns({
   session: agentSession, emit, pushState, hasWorkspaceFolder: mode => workspaces.hasWorkspaceFolder(mode),
   isReloadingSettings: () => settingsReloading,
+  trackTurn: work => externalTurns.track(work),
 });
 const { sendMessage, editMessage, requestCoworkFolderPermission } = turns;
 export const sideChat = createSideChat(agentSession, turns);
@@ -108,7 +127,21 @@ const schedules = createDesktopSchedules({
 
 export const { listSessions, renameSession, setSessionPinned, setSessionArchived, searchSessions, deleteSession, switchSession, createSession, switchMessageVersion } = agentSession;
 export { initAgent, setAgentMode, sendMessage, editMessage };
-export const { interruptAgent, resolveApproval, resolveQA, cancelQA } = turns;
+export const { interruptAgent, resolveQA, cancelQA } = turns;
+export function resolveApproval(id: string, choice: 'once' | 'always' | 'deny'): void {
+  turns.resolveApproval(id, choice);
+  voicePresenceBus.clearPendingApproval(id);
+}
+
+/**
+ * Append a conversation turn produced outside an agent run (e.g. a native voice-call caption) to the
+ * active chat. Queued while a turn runs; never splits a tool call from its result; publishes `agent:state`.
+ */
+export function appendExternalTurn(turn: ExternalTurn): ExternalTurnResult | null {
+  const agent = agentSession.boot?.agent;
+  if (!agent) return null;
+  return externalTurns.append(agent, turn);
+}
 export const { runScheduleById, getScheduleRuns, viewScheduleRunById, clearViewingScheduleRun,
   saveScheduledTask, removeScheduledTask, getSchedules } = schedules;
 
@@ -124,12 +157,12 @@ function sessionStoreRoot(): string {
   return getDesktopAppRoot();
 }
 
-function getWindow(): BrowserWindow | null {
-  const wins = BrowserWindow.getAllWindows();
-  return wins.find((w) => !w.isDestroyed()) ?? null;
+function getWindow() {
+  return getPrimaryWindow();
 }
 
 function emit(channel: string, payload: unknown): void {
+  voicePresenceBus.onAgentEvent(channel, payload);
   const win = getWindow();
   if (win && !win.isDestroyed()) {
     win.webContents.send(channel, payload);

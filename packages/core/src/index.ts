@@ -79,10 +79,12 @@ export * from './services/connectors/index.js';
 export * from './services/doctor.js';
 export * from './services/auth.js';
 export * from './services/worktree.js';
+export * from './services/voice/index.js';
 
 // Agent & Tools
 export * from './agent/BaseAgent.js';
 export * from './agent/lifecycle/executeGraph.js';
+export * from './agent/lifecycle/externalTurns.js';
 export { HumanMessage, AIMessage, SystemMessage } from '@langchain/core/messages';
 export * from './tools/registry.js';
 export * from './tools/task/taskManager.js';

@@ -1,0 +1,23 @@
+# Local development. The database and auth run in the Supabase CLI stack
+# (`pnpm supabase:start`, ports 544xx); this file runs the API container beside it.
+#   pnpm supabase:start && pnpm docker:up
+# For day-to-day coding prefer `pnpm dev` (hot reload) and use this to test the image.
+services:
+  server:
+    build:
+      context: ../..
+      dockerfile: apps/server/Dockerfile
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      NODE_ENV: production
+      PORT: "8080"
+      # Reach the Supabase CLI stack running on the host.
+      SUPABASE_URL: http://host.docker.internal:54421
+      DATABASE_URL: postgresql://postgres:postgres@host.docker.internal:54422/postgres
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "8080:8080"
+    restart: unless-stopped

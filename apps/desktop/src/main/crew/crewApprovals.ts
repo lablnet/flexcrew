@@ -2,8 +2,8 @@ import {
   canAnswerFromCrew,
   CREW_APPROVAL_ARM_DELAY_MS,
   type CrewApprovalChoice,
-  type PresenceApprovalSummary,
-} from '@flexcrew/core/services/voice/index.js';
+} from '@flexcrew/core/services/crew/index.js';
+import type { PresenceApprovalSummary } from '@flexcrew/core/services/voice/index.js';
 
 /*
  * Pure host-side rules for answering tool approvals from the Desktop Crew window. Kept free of

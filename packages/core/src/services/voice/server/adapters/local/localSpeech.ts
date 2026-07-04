@@ -2,15 +2,15 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { randomUUID } from 'node:crypto';
-import { getFlexCrewHome } from '../../../paths/flexcrewPaths.js';
-import type { LocalSttStatus, LocalTtsStatus } from '../types.js';
+import { getFlexCrewHome } from '../../../../../paths/flexcrewPaths.js';
+import type { LocalSttStatus, LocalTtsStatus } from '../../../types.js';
 import {
   getInstalledWhisperModel,
   getOfflineModelInstallDir,
   isKokoroModelInstalled,
-} from './offlineModelStore.js';
-import { execFileAsync } from './execFileAsync.js';
-import type { OfflineSpeechEngine } from './ports.js';
+} from '../../offline/offlineModelStore.js';
+import { execFileAsync } from '../../execFileAsync.js';
+import type { OfflineSpeechEngine } from '../../ports.js';
 
 const LOCAL_STT_TIMEOUT_MS = 25_000;
 /** External tools rarely change; re-scan PATH at most this often (install/remove of ONNX models invalidates). */

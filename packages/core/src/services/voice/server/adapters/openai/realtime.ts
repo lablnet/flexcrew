@@ -1,14 +1,11 @@
-import {
-  DEFAULT_OPENAI_REALTIME_MODEL,
-  DEFAULT_OPENAI_STT_MODEL,
-  buildVoiceSystemPrompt,
-  clampSpeechRate,
-  isNormalSpeechRate,
-} from '../index.js';
-import type { AgentMode } from '../../../types/agent.js';
-import type { VoiceSettingsPort } from './ports.js';
-import { trimBaseURL } from './providerHttp.js';
-import { openAiRunTaskTool } from './runTaskTool.js';
+import { RUN_FLEXCREW_TASK_TOOL } from '../../../../../prompts/tools/voice/index.js';
+import { buildVoiceSystemPrompt } from '../../../../../prompts/voice/index.js';
+import type { AgentMode } from '../../../../../types/agent.js';
+import { clampSpeechRate, isNormalSpeechRate } from '../../../speechRate.js';
+import type { OpenAIRealtimeSessionInfo } from '../../../types.js';
+import { DEFAULT_OPENAI_REALTIME_MODEL, DEFAULT_OPENAI_STT_MODEL } from '../../../voiceModels.js';
+import type { VoiceSettingsPort } from '../../ports.js';
+import { trimBaseURL } from '../http.js';
 
 export interface OpenAIRealtimeSessionRequest {
   model?: string;
@@ -19,12 +16,18 @@ export interface OpenAIRealtimeSessionRequest {
   hasCamera: boolean;
 }
 
-export interface OpenAIRealtimeSessionToken {
-  ephemeralKey: string;
-  model: string;
-  voice: string;
-  sdpExchangeUrl: string;
-  expiresAt?: number;
+/** `run_flexcrew_task` as an OpenAI Realtime session `tools` entry (JSON Schema). */
+function runFlexcrewTaskTool() {
+  return {
+    type: 'function',
+    name: RUN_FLEXCREW_TASK_TOOL.name,
+    description: RUN_FLEXCREW_TASK_TOOL.description,
+    parameters: {
+      type: 'object',
+      properties: { task: { type: 'string', description: RUN_FLEXCREW_TASK_TOOL.taskDescription } },
+      required: ['task'],
+    },
+  };
 }
 
 const OPENAI_REALTIME_VOICES = new Set([
@@ -43,7 +46,7 @@ function pickOpenAIVoice(requested?: string): string {
 export async function createOpenAIRealtimeSession(
   settings: VoiceSettingsPort,
   request: OpenAIRealtimeSessionRequest
-): Promise<OpenAIRealtimeSessionToken> {
+): Promise<OpenAIRealtimeSessionInfo> {
   const creds = settings.credentials('openai');
   if (!creds.apiKey) {
     throw new Error('Configure an OpenAI API key in Settings before starting OpenAI Realtime.');
@@ -62,7 +65,7 @@ export async function createOpenAIRealtimeSession(
     hasAgentToolBridge: true,
   });
 
-  const tools = [openAiRunTaskTool()];
+  const tools = [runFlexcrewTaskTool()];
 
   // Try the current GA `/realtime/client_secrets` endpoint first, then fall back to `/realtime/sessions`.
   const attempts: Array<{ url: string; body: Record<string, unknown>; sdpUrl: string }> = [

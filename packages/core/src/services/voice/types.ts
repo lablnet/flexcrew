@@ -1,3 +1,4 @@
+import type { CrewCharacterId } from '../crew/characters.js';
 import type { AgentMode } from '../../types/agent.js';
 import type { ProviderId } from '../settings/types.js';
 
@@ -24,7 +25,6 @@ export type ResolvedDictationBackend = Exclude<VoiceDictationBackend, 'auto'> | 
 export type ResolvedTtsBackend = Exclude<VoiceTtsBackend, 'auto'> | 'none';
 
 /** Built-in animated Desktop Crew companion IDs plus custom uploaded avatar. */
-export type CrewCharacterId = 'spark' | 'bolt' | 'hoot' | 'sprout' | 'custom';
 
 /** Lifecycle phase of an interactive voice call. */
 export type VoiceCallPhase =
@@ -181,3 +181,60 @@ export interface VoiceCapabilitiesSummary {
   localStt?: LocalSttStatus;
   localTts?: LocalTtsStatus;
 }
+
+// ---- Host ↔ client contract for the host-side voice services (`services/voice/server/`) ----
+// Defined once here (no Node imports) so a renderer or browser client and the host share them.
+
+/** A recorded clip to transcribe. */
+export interface TranscribeAudioInput {
+  audioBase64: string;
+  mimeType: string;
+  language?: string;
+}
+
+export interface TranscribeAudioOutput {
+  text: string;
+  /** Backend that produced the text. An unusable explicit choice (`'none'`) is reported as an error instead. */
+  backend: Exclude<ResolvedDictationBackend, 'none'>;
+}
+
+/** Text to speak. */
+export interface SynthesizeSpeechInput {
+  text: string;
+  voice?: string;
+  /** Speaking speed override (validated at the host boundary); defaults to the saved setting. */
+  rate?: number;
+}
+
+export interface SynthesizeSpeechOutput {
+  /** Backend that produced the audio. An unusable explicit choice (`'none'`) is reported as an error instead. */
+  backend: Exclude<ResolvedTtsBackend, 'none'>;
+  /** Base64 audio when synthesized on the host (cloud, offline Kokoro or macOS `say`). */
+  audioBase64?: string;
+  mimeType?: string;
+  /** Cleaned text; the client speaks it itself when no audio is returned. */
+  text: string;
+  /** Speaking speed the client should use when it speaks `text` itself. */
+  rate?: number;
+}
+
+/** A single-session OpenAI Realtime secret minted on the host; never the user's API key. */
+export interface OpenAIRealtimeSessionInfo {
+  ephemeralKey: string;
+  model: string;
+  voice: string;
+  sdpExchangeUrl: string;
+  expiresAt?: number;
+}
+
+/** Events the host-held Gemini Live socket forwards to the client. */
+export type GeminiLiveEvent =
+  | { type: 'ready' }
+  | { type: 'audio'; pcm24kBase64: string }
+  | { type: 'user-transcript'; text: string }
+  | { type: 'assistant-transcript'; text: string }
+  | { type: 'interrupted' }
+  | { type: 'turn-complete' }
+  | { type: 'tool-call'; callId: string; name: string; args: Record<string, unknown> }
+  | { type: 'error'; message: string }
+  | { type: 'closed' };

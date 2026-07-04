@@ -1,5 +1,5 @@
+import { buildCallSummaryPrompt } from '../../../prompts/voice/index.js';
 import {
-  buildCallSummaryPrompt,
   formatCallDuration,
   formatCallSummaryMessage,
   formatCallTranscript,

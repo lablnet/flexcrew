@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
+import { buildVoiceSystemPrompt } from '../../../src/prompts/voice/index.js';
+import { formatByteSize } from '../../../src/utils/byteSize.js';
+import { crewCharacterForMode } from '../../../src/services/crew/index.js';
 import {
   INITIAL_CALL_STATE,
   OFFLINE_VOICE_MODELS,
   StreamingSentenceChunker,
-  buildVoiceSystemPrompt,
-  crewCharacterForMode,
   derivePresenceMood,
-  formatByteSize,
   isCallSupportedForMode,
   mapVoicePresetToKokoro,
   offlineModelFileUrl,

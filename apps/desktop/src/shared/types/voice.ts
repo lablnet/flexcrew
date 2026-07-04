@@ -1,14 +1,19 @@
+import type { CrewApprovalChoice, CrewCharacterId } from '@flexcrew/core/services/crew/index.js';
 import type {
-  CrewApprovalChoice,
-  CrewCharacterId,
+  GeminiLiveEvent,
   MediaPermissionStatus,
   OfflineModelsSnapshot,
   OfflineVoiceModelId,
+  OpenAIRealtimeSessionInfo,
   ResolvedDictationBackend,
   ResolvedTtsBackend,
   ScreenShareSource,
-  VoiceCapabilitiesSummary,
+  SynthesizeSpeechInput,
+  SynthesizeSpeechOutput,
+  TranscribeAudioInput,
+  TranscribeAudioOutput,
   VoiceCallPhase,
+  VoiceCapabilitiesSummary,
   VoiceDictationBackend,
   VoicePresenceSnapshot,
   VoiceTtsBackend,
@@ -17,66 +22,24 @@ import type {
 export type {
   CrewApprovalChoice,
   CrewCharacterId,
+  GeminiLiveEvent,
   MediaPermissionStatus,
   OfflineModelsSnapshot,
   OfflineVoiceModelId,
+  OpenAIRealtimeSessionInfo,
   ResolvedDictationBackend,
   ResolvedTtsBackend,
   ScreenShareSource,
-  VoiceCapabilitiesSummary,
+  SynthesizeSpeechInput,
+  SynthesizeSpeechOutput,
+  TranscribeAudioInput,
+  TranscribeAudioOutput,
   VoiceCallPhase,
+  VoiceCapabilitiesSummary,
   VoiceDictationBackend,
   VoicePresenceSnapshot,
   VoiceTtsBackend,
 };
-
-export interface TranscribeAudioInput {
-  audioBase64: string;
-  mimeType: string;
-  language?: string;
-}
-
-export interface TranscribeAudioOutput {
-  text: string;
-  /** Backend that produced the text. An unusable explicit choice (`'none'`) is reported as an error instead. */
-  backend: Exclude<ResolvedDictationBackend, 'none'>;
-}
-
-export interface SynthesizeSpeechInput {
-  text: string;
-  voice?: string;
-  /** Speaking speed override (the Settings preview passes the unsaved slider value); defaults to the saved setting. */
-  rate?: number;
-}
-
-export interface SynthesizeSpeechOutput {
-  /** Backend that produced the audio. An unusable explicit choice (`'none'`) is reported as an error instead. */
-  backend: Exclude<ResolvedTtsBackend, 'none'>;
-  audioBase64?: string;
-  mimeType?: string;
-  text: string;
-  /** Speaking speed the renderer should use when it speaks `text` itself (no audio returned). */
-  rate?: number;
-}
-
-export interface OpenAIRealtimeSessionInfo {
-  ephemeralKey: string;
-  model: string;
-  voice: string;
-  sdpExchangeUrl: string;
-  expiresAt?: number;
-}
-
-export type GeminiLiveRendererEvent =
-  | { type: 'ready' }
-  | { type: 'audio'; pcm24kBase64: string }
-  | { type: 'user-transcript'; text: string }
-  | { type: 'assistant-transcript'; text: string }
-  | { type: 'interrupted' }
-  | { type: 'turn-complete' }
-  | { type: 'tool-call'; callId: string; name: string; args: Record<string, unknown> }
-  | { type: 'error'; message: string }
-  | { type: 'closed' };
 
 export type CrewActionType = 'start-call' | 'toggle-mute' | 'toggle-screen' | 'end-call' | 'open-settings';
 

@@ -1,4 +1,4 @@
-import type { CrewCharacterId } from '@flexcrew/core/services/voice/index.js';
+import type { CrewCharacterId } from '@flexcrew/core/services/crew/index.js';
 
 export interface CrewCharacterPreset {
   id: CrewCharacterId;

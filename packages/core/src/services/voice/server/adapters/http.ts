@@ -1,12 +1,11 @@
-import type { VoiceProviderCredentials, VoiceSettingsPort } from './ports.js';
+import type { VoiceProviderCredentials, VoiceSettingsPort } from '../ports.js';
 
-/** Shared HTTP helpers for the host-side voice services (STT, TTS, realtime). */
+/** Shared helpers for the provider adapters (OpenAI, Gemini, macOS speech). */
 
-/** Message shown when the user explicitly picked a backend that is not usable (resolution returned `'none'`). */
-export function backendNotConfiguredMessage(kind: 'dictation' | 'speech', preference: string): string {
-  const label = kind === 'dictation' ? 'speech-to-text' : 'text-to-speech';
-  return `${preference} ${label} is selected in Voice settings but not configured. Set it up in Settings → Voice & Crews or choose another backend.`;
-}
+/** How long one transcription request may take. */
+export const SPEECH_TO_TEXT_TIMEOUT_MS = 30_000;
+/** How long one speech synthesis request (cloud or `say`) may take. */
+export const TEXT_TO_SPEECH_TIMEOUT_MS = 25_000;
 
 /**
  * Try OpenAI-compatible audio models in order, retrying the next one only when the server says the

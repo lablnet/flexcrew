@@ -18,7 +18,7 @@ import { registerDiagramRenderBridge } from './diagramHandlers.js';
 import { desktopControlService } from './desktopControl/desktopControlService.js';
 import { loadPersistedBackgroundTasks } from '@flexcrew/core/tools/task/taskManager.js';
 import { installMediaPermissionHandlers } from './voice/voicePermissions.js';
-import { crewWindowManager } from './crews/crewWindow.js';
+import { crewWindowManager } from './crew/crewWindow.js';
 import { disposeVoiceRuntimes } from './ipc/voiceHandlers.js';
 import { voicePresenceBus } from './voice/presenceBus.js';
 import { configureLocalSpeechPaths } from '@flexcrew/core/services/voice/server/index.js';

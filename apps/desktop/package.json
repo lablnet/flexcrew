@@ -24,6 +24,7 @@
     "test:background-browser": "pnpm --filter @flexcrew/core build && node scripts/test-background-browser.mjs",
     "test:datahub-browser": "pnpm --filter @flexcrew/core build && pnpm build && node scripts/test-datahub-browser.mjs",
     "test:finance": "pnpm --filter @flexcrew/core build && pnpm build && node scripts/test-finance-workspace.mjs",
+    "test:code-workspace": "pnpm --filter @flexcrew/core build && pnpm build && node scripts/test-code-workspace.mjs",
     "test:settings": "pnpm --filter @flexcrew/core build && pnpm build && node scripts/test-settings.mjs",
     "test:general-settings": "pnpm --filter @flexcrew/core build && pnpm build && node scripts/test-general-settings.mjs",
     "test:skills": "pnpm --filter @flexcrew/core build && pnpm build && node scripts/test-skill-diagnostics.mjs",

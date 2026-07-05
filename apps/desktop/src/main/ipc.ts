@@ -30,6 +30,8 @@ import {
   sendUserMessage,
 } from './agentHost.js';
 import { handoffDesignToCode } from './designHandoff.js';
+import { registerTerminalHandlers } from './terminal/terminalService.js';
+import { sendToPrimaryWindow } from './windowRegistry.js';
 import { getCodeWorkspaceFolder, setCodeWorkspaceFolder } from '@flexcrew/core/services/workspace/codeWorkspace.js';
 import { pickDirectoryWithParent } from './dialogUtils.js';
 import {
@@ -82,6 +84,15 @@ export function registerIpcHandlers(getPrimaryWindow?: () => BrowserWindow | nul
   });
   registerBrowserHandlers(handle, getPrimaryWindow);
   registerBackgroundBrowserHandlers(handle, backgroundBrowserHost);
+  registerTerminalHandlers(handle, {
+    currentChat: () => {
+      const state = getCurrentState();
+      if (!state) return null;
+      const folder = state.agentMode === 'cowork' ? state.coworkWorkspaceFolder : state.codeWorkspaceFolder;
+      return { sessionName: state.sessionName, mode: state.agentMode, folder: folder ?? null };
+    },
+    send: sendToPrimaryWindow,
+  });
 
   // Finance context actions
   handle('finance:select', (_event, id: string) => selectFinanceWorkspace(id));

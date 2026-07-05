@@ -35,6 +35,8 @@ import { SideChatLauncherContext } from './components/sideChat/SideChatLauncher.
 import { SideChatPanel } from './components/sideChat/SideChatPanel.js';
 import { FileViewerProvider } from './contexts/FileViewerContext.js';
 import { DesktopChatHost } from './components/chat/DesktopChatHost.js';
+import { TerminalProvider } from './contexts/TerminalContext.js';
+import { modeRunsCommands } from './lib/terminal/terminalView.js';
 import { isCallSupportedForMode } from '@flexcrew/core/services/voice/index.js';
 import { useCrewWindowState } from './hooks/useCrewWindowState.js';
 import { VoiceCallProvider } from './components/voice/VoiceCallProvider.js';
@@ -248,7 +250,8 @@ export function App() {
     >
     <SideChatLauncherContext.Provider value={anchor ? sideChat : null}>
       <FileViewerProvider>
-      <DesktopChatHost>
+      <TerminalProvider sessionName={agent.state.sessionName}>
+      <DesktopChatHost canRunCommands={modeRunsCommands(agent.state.agentMode) && !agent.state.viewingScheduleRun}>
       <SessionTitlesProvider value={titleApi}>
       <MessageBranchingProvider value={messageBranching}>
       <MessageQueueProvider value={messageQueue}>
@@ -374,6 +377,7 @@ export function App() {
       </MessageBranchingProvider>
       </SessionTitlesProvider>
       </DesktopChatHost>
+      </TerminalProvider>
       </FileViewerProvider>
     </SideChatLauncherContext.Provider>
     </VoiceCallProvider>

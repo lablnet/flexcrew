@@ -11,6 +11,16 @@ Sizes are rough estimates (S = days, M = 1-2 weeks, L = 3+ weeks), not commitmen
 | Section | State | Notes |
 |---|---|---|
 | 15. Deep links | Shipped | `flexcrew://code/new`, `flexcrew://chat/<name>` |
+| 3b. Run and Copy on commands | Shipped (desktop) | Code runs on the host, Cowork in the VM. Web sandbox terminal not done yet. |
+| 3a. Terminal | Partly | Drawer, tabs, Stop, typed input and `read_terminal` work over plain pipes. The `node-pty` + `xterm.js` adapter and the dockable pane are not done (new packages could not be installed, see "Blocked"). |
+
+### Blocked
+
+- **New npm packages** (`node-pty`, `@xterm/xterm`, `dockview`): `pnpm add` fails with
+  `ERR_PNPM_EXOTIC_SUBDEP` because `@electron/rebuild` pulls `@electron/node-gyp` from a git URL and
+  pnpm's `blockExoticSubdeps` policy is on. Installing them needs that policy relaxed by the
+  project owner (for example `blockExoticSubdeps: false` in `pnpm-workspace.yaml`). The terminal and
+  layout code is written behind ports so the adapters drop in once the packages are available.
 
 Everything not listed is still planned.
 

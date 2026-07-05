@@ -23,6 +23,11 @@ import { voicePresenceBus } from './voice/presenceBus.js';
 import { getPrimaryWindow } from './windowRegistry.js';
 import { TURN_ALREADY_RUNNING } from '../shared/turnErrors.js';
 
+/** Whether a turn, side chat, scheduled run or settings reload is in progress. */
+export function isHostBusy(): boolean {
+  return turns.processing || turns.sideTurnActive || schedules.hasActiveRuns || settingsReloading;
+}
+
 export function assertSettingsIdle(): void {
   if (turns.processing || schedules.hasActiveRuns || settingsReloading) throw new Error('Wait for the current task or settings update to finish before changing settings.');
 }

@@ -1,0 +1,114 @@
+/**
+ * `flexcrew://` deep links. This file is the only parser: a pure function from an untrusted URL to
+ * a small, validated request. It never touches the disk and never starts anything; the host
+ * (`main/deepLinks.ts`) checks the folder and asks the user before acting.
+ *
+ * Supported routes:
+ * - `flexcrew://code/new?folder=<absolute path>&q=<prompt>`: new Code chat (both parameters optional)
+ * - `flexcrew://chat/<session name>`: open an existing chat
+ */
+
+export const DEEP_LINK_SCHEME = 'flexcrew';
+
+/** Upper bounds for values taken from a link. Anything longer is rejected, never truncated. */
+export const DEEP_LINK_LIMITS = {
+  url: 8192,
+  prompt: 4000,
+  folder: 1024,
+  sessionName: 255,
+} as const;
+
+export type DeepLink =
+  | { kind: 'new-code'; folder?: string; prompt?: string }
+  | { kind: 'open-chat'; sessionName: string };
+
+export type DeepLinkParseResult = { ok: true; link: DeepLink } | { ok: false; reason: string };
+
+/** What the host tells the renderer to do after it has validated (and, for folders, confirmed) a link. */
+export type DeepLinkAction =
+  | { kind: 'open-chat'; sessionName: string }
+  | { kind: 'prefill-code'; prompt: string };
+
+const SESSION_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
+// C0 controls and DEL. A prompt may keep tab and line breaks; nothing else may carry them.
+const CONTROL = /[\u0000-\u001f\u007f]/;
+const CONTROL_EXCEPT_WHITESPACE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
+
+const reject = (reason: string): DeepLinkParseResult => ({ ok: false, reason });
+
+function isAbsolutePath(value: string): boolean {
+  return value.startsWith('/') || /^[A-Za-z]:[\\/]/.test(value);
+}
+
+function single(params: URLSearchParams, key: string): string | undefined | null {
+  const values = params.getAll(key);
+  if (values.length > 1) return null;
+  return values[0];
+}
+
+function parseNewCode(params: URLSearchParams): DeepLinkParseResult {
+  for (const key of params.keys()) {
+    if (key !== 'folder' && key !== 'q') return reject(`Unknown parameter "${key.slice(0, 40)}".`);
+  }
+  const folder = single(params, 'folder');
+  const prompt = single(params, 'q');
+  if (folder === null || prompt === null) return reject('A parameter is given more than once.');
+
+  const link: { kind: 'new-code'; folder?: string; prompt?: string } = { kind: 'new-code' };
+  if (folder !== undefined && folder !== '') {
+    if (folder.length > DEEP_LINK_LIMITS.folder) return reject('The folder path is too long.');
+    if (CONTROL.test(folder)) return reject('The folder path contains invalid characters.');
+    if (!isAbsolutePath(folder)) return reject('The folder must be a full path.');
+    link.folder = folder;
+  }
+  if (prompt !== undefined && prompt !== '') {
+    if (prompt.length > DEEP_LINK_LIMITS.prompt) return reject('The prompt is too long.');
+    if (CONTROL_EXCEPT_WHITESPACE.test(prompt)) return reject('The prompt contains invalid characters.');
+    link.prompt = prompt;
+  }
+  return { ok: true, link };
+}
+
+function parseOpenChat(segments: string[], params: URLSearchParams): DeepLinkParseResult {
+  if (segments.length !== 1) return reject('The link does not name a chat.');
+  if ([...params.keys()].length > 0) return reject('This link does not take parameters.');
+  const sessionName = segments[0]!;
+  if (sessionName.length > DEEP_LINK_LIMITS.sessionName) return reject('The chat name is too long.');
+  if (!SESSION_NAME.test(sessionName)) return reject('The chat name is not valid.');
+  return { ok: true, link: { kind: 'open-chat', sessionName } };
+}
+
+/** Parse an untrusted URL. Unknown routes, extra parameters and over-long values are rejected. */
+export function parseDeepLink(raw: unknown): DeepLinkParseResult {
+  if (typeof raw !== 'string' || !raw) return reject('The link is empty.');
+  if (raw.length > DEEP_LINK_LIMITS.url) return reject('The link is too long.');
+
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    return reject('The link is not a valid address.');
+  }
+  if (url.protocol !== `${DEEP_LINK_SCHEME}:`) return reject('The link is not a FlexCrew link.');
+  if (url.username || url.password || url.port || url.hash) return reject('The link has parts FlexCrew does not accept.');
+
+  let segments: string[];
+  try {
+    segments = url.pathname.split('/').filter(Boolean).map(part => decodeURIComponent(part));
+  } catch {
+    return reject('The link is not a valid address.');
+  }
+  const route = url.hostname.toLowerCase();
+
+  if (route === 'code') {
+    if (segments.length !== 1 || segments[0] !== 'new') return reject('Unknown link.');
+    return parseNewCode(url.searchParams);
+  }
+  if (route === 'chat') return parseOpenChat(segments, url.searchParams);
+  return reject('Unknown link.');
+}
+
+/** The first `flexcrew://` argument of a command line (Windows and Linux pass the link in argv). */
+export function findDeepLinkArgument(argv: readonly string[]): string | undefined {
+  return argv.find(arg => typeof arg === 'string' && arg.toLowerCase().startsWith(`${DEEP_LINK_SCHEME}://`));
+}

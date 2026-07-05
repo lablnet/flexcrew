@@ -1,10 +1,18 @@
 # Plan: Code-workspace parity for the desktop app
 
-Status: planned (not started). Written 2026-11-25.
+Status: in progress. Written 2026-11-25. See "Progress" below for what has shipped.
 
 Fifteen features that Claude Desktop has and FlexCrew does not, in the order they should be built,
 followed by seven that go beyond it (sections 16-22).
 Sizes are rough estimates (S = days, M = 1-2 weeks, L = 3+ weeks), not commitments.
+
+## Progress
+
+| Section | State | Notes |
+|---|---|---|
+| 15. Deep links | Shipped | `flexcrew://code/new`, `flexcrew://chat/<name>` |
+
+Everything not listed is still planned.
 
 ## The one thing everything waits on
 

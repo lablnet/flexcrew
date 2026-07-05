@@ -8,6 +8,7 @@ import { useDesktopAgent } from './hooks/useDesktopAgent.js';
 import { useAppNavigation } from './hooks/useAppNavigation.js';
 import { useAppCommands } from './hooks/useAppCommands.js';
 import { useGlobalShortcuts } from './hooks/useGlobalShortcuts.js';
+import { useDeepLinks } from './hooks/useDeepLinks.js';
 import { AppErrorScreen, AppLoadingScreen, CommandPalette, useTheme } from '@flexcrew/ui';
 import { useSessionTitles } from './hooks/useSessionTitles.js';
 import { useSessionActions } from './hooks/useSessionActions.js';
@@ -155,6 +156,7 @@ export function App() {
   const [callCovering, setCallCovering] = useState(false);
   const openVoiceSettings = useCallback(() => settings.show('voice'), [settings.show]);
   useGlobalShortcuts();
+  useDeepLinks(navigation.selectSession);
   useAppCommands(command => {
     if (command.type === 'open-settings') settings.show(command.section);
     else if (command.type === 'toggle-chats') {

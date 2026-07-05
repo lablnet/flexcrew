@@ -408,6 +408,8 @@ export interface AgentApi {
   onStreamStart: (cb: () => void) => () => void;
   onStreamEnd: (cb: (data: { text: string }) => void) => () => void;
   onToolStart: (cb: (data: { action: string; target: string }) => void) => () => void;
+  /** A `flexcrew://` link the host has already validated (and, for a folder, confirmed). */
+  onDeepLink: (cb: (action: import('../deepLinks.js').DeepLinkAction) => void) => () => void;
   onBrowserOpened: (cb: (data: { sessionName?: string }) => void) => () => void;
   onApprovalNeeded: (
     cb: (data: { id: string; type: string; details: string }) => void

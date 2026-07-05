@@ -244,6 +244,13 @@ export interface AgentApi {
   onDataHubBrowserState: (
     cb: (state: import('@flexcrew/core/types/datahubBrowser.js').DataHubBrowserState) => void
   ) => () => void;
+  /** Whether the chat's in-app browser page is being used by the agent out of view. */
+  backgroundBrowserState: (
+    name: string
+  ) => Promise<import('@flexcrew/core/types/backgroundBrowser.js').BackgroundBrowserState>;
+  onBackgroundBrowserState: (
+    cb: (state: import('@flexcrew/core/types/backgroundBrowser.js').BackgroundBrowserState) => void
+  ) => () => void;
   init: (projectRoot?: string) => Promise<DesktopAgentState>;
   listSessions: () => Promise<SessionMeta[]>;
   /** Sets or clears a chat's display title (blank/null clears). Works for new chats too (an empty session is created). Resolves false only on an invalid name or storage failure. */

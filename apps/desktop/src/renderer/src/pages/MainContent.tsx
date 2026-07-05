@@ -1,3 +1,4 @@
+import { useAppCommands } from '../hooks/useAppCommands.js';
 import type { DesignCanvasPatch, DesignExportFormat } from '@flexcrew/core/types/design.js';
 import type { DiagramCanvasPatch, DiagramExportFormat } from '@flexcrew/core/types/diagram.js';
 import type { AgentMode } from '@flexcrew/core/types/agent.js';
@@ -153,6 +154,10 @@ export function MainContent(props: MainContentProps) {
     });
     return () => unsub?.();
   }, [state.sessionName]);
+
+  useAppCommands((command) => {
+    if (command.type === 'open-browser') setBrowserOpen(true);
+  });
 
   return (
     <div className="flex flex-1 min-w-0 min-h-0">

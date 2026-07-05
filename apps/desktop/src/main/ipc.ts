@@ -15,6 +15,8 @@ import { registerVoiceAndCrewHandlers } from './ipc/voiceHandlers.js';
 import { registerCrewApprovalHandlers } from './ipc/crewApprovalHandlers.js';
 import { voicePresenceBus } from './voice/presenceBus.js';
 import { registerBrowserHandlers } from './ipc/browserHandlers.js';
+import { registerBackgroundBrowserHandlers } from './ipc/backgroundBrowserHandlers.js';
+import { backgroundBrowserHost } from './browser/backgroundBrowserHost.js';
 import type { BrowserWindow } from 'electron';
 import { getDataHubScheduleRunner } from './datahub/scheduleRunner.js';
 import {
@@ -79,6 +81,7 @@ export function registerIpcHandlers(getPrimaryWindow?: () => BrowserWindow | nul
     resolveApproval,
   });
   registerBrowserHandlers(handle, getPrimaryWindow);
+  registerBackgroundBrowserHandlers(handle, backgroundBrowserHost);
 
   // Finance context actions
   handle('finance:select', (_event, id: string) => selectFinanceWorkspace(id));

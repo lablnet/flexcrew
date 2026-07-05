@@ -13,6 +13,7 @@ import { withDataHubBrowserContext } from '../../services/datahub/browserBridge.
 import { withDesktopControlContext } from '../../services/bridge/desktopControlBridge.js';
 import { DESKTOP_CONTROL_TOOL_NAMES } from '../../tools/desktopControl/index.js';
 import { APP_CONTROL_TOOL_NAME } from '../../tools/appControl/index.js';
+import { WEB_BROWSER_TOOL_NAME } from '../../tools/webBrowser/index.js';
 import { owningSessionName } from '../../utils/sessionNames.js';
 import { createScopedNativeComputerUseTool } from '../../llm/computerUseAdapter.js';
 import { createReactAgent } from '@langchain/langgraph/prebuilt';
@@ -256,8 +257,11 @@ export function getAgentTools(agent: AgentRuntime) {
   const shellUndoBlocked = agent.config.isSubagent || agent.agentMode !== 'build' || agent.role !== 'coding';
   const effectiveDisallowed = [...(agent.config.disallowedTools ?? []), ...desktopBlocked];
   if (shellUndoBlocked) effectiveDisallowed.push('undo_shell_edit');
-  // App control belongs to primary Code and Cowork chats: a helper agent has no chat to own the app.
-  if (agent.config.isSubagent || !isCodeOrCoworkAgent(agent)) effectiveDisallowed.push(APP_CONTROL_TOOL_NAME);
+  // App control and the background browser belong to primary Code and Cowork chats: a helper
+  // agent has no chat to own the app or page.
+  if (agent.config.isSubagent || !isCodeOrCoworkAgent(agent)) {
+    effectiveDisallowed.push(APP_CONTROL_TOOL_NAME, WEB_BROWSER_TOOL_NAME);
+  }
   const nativeComputerTool =
     desktopBlocked.length === 0 && agent.config.desktopControlAdapter === 'native'
       ? createScopedNativeComputerUseTool(

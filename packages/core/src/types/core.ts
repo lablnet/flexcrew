@@ -90,7 +90,8 @@ export type ApprovalType =
   | 'integration_action'
   | 'filesystem_access'
   | 'desktop_control'
-  | 'app_control';
+  | 'app_control'
+  | 'web_browser';
 
 export type ApprovalChoice = 'once' | 'always' | 'deny';
 

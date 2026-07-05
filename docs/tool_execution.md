@@ -67,6 +67,19 @@ Entry points:
 
 Command policy blocks dangerous patterns before execution. See [vm_execution.md](vm_execution.md) and [guardrails.md](guardrails.md).
 
+### Host shell sandbox (macOS)
+
+Host commands are wrapped by `protectedCommand` so private skill packages cannot be read by anything the agent runs. On macOS the wrapper is a Seatbelt profile built in `execution/seatbeltProfile.ts`:
+
+- **Deny by default.** Only listed operations are allowed: running programs, reading and writing files, network, and a few system queries. An earlier allow-by-default profile could be escaped (for example `open` started an app outside the sandbox, and renaming a parent folder moved the private files out of reach of the rules), and it also killed npm, pnpm and yarn with `Trace/BPT trap: 5`.
+- **Private folders.** Reads and writes under each protected root are denied, and neither a root nor its parent folders can be renamed or removed.
+- **Processes.** A command can see and signal only processes inside its own sandbox, so `ps` shows nothing of the rest of the machine.
+- **Not allowed, on purpose:** launching apps through Launch Services (`open`), submitting launchd jobs, and sending Apple Events. Commands that depend on these fail inside the sandbox.
+- **Windowed apps** (`gui: true`, used by `app_control`) additionally get device access and port registration.
+- **Not restricted here:** where commands may write and which hosts they may reach.
+
+`tests/unit/execution/seatbeltSandbox.test.ts` runs real commands inside the real sandbox to check all of the above.
+
 ### App control (`app_control`)
 
 `app_control` lets the Code agent (and Cowork, where host execution is allowed) run and test an Electron or Chromium-based app in the background over the Chrome DevTools Protocol (CDP), instead of taking over the screen with Desktop Computer Use or improvising a shell script.

@@ -19,6 +19,7 @@ import { rankSkills } from '../services/skills/SkillRanking.js';
 import { buildSkillCatalogPrompt } from '../services/skills/SkillCatalogPrompt.js';
 import { withPrivateSkillContext } from '../services/skills/SkillPrivateContext.js';
 import { withTurnSkillPrompt } from './prompt/turn.js';
+import { PROJECT_CONTEXT_PREFIX } from '../services/session/transientMessages.js';
 import { isIntegrationConfig } from '../services/connectors/agentPolicy.js';
 
 /**
@@ -116,7 +117,7 @@ export async function invokeAgent(
 
   // Add context block to messages if provided
   if (contextBlock) {
-    messages.push(new SystemMessage({ content: `Current project context:\n${contextBlock}` }));
+    messages.push(new SystemMessage({ content: `${PROJECT_CONTEXT_PREFIX}${contextBlock}` }));
   }
 
   const attachments = invokeOptions?.attachments ?? runOptions?.attachments;

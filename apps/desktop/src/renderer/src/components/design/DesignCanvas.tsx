@@ -351,7 +351,7 @@ export function DesignCanvas({ document, processing, fullscreen, onToggleFullscr
   return (
     <div className="flex flex-col h-full min-h-0 bg-surface-canvas">
       {motion.css && <style>{motion.css}</style>}
-      {prototype.open && prototype.html && <DesignPrototypePlayer html={prototype.html} onClose={prototype.close} />}
+      {prototype.open && prototype.html && <DesignPrototypePlayer html={prototype.html} frameRef={prototype.frameRef} onClose={prototype.close} />}
       <div className="shrink-0 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-4 py-2.5 border-b border-white/[0.06] bg-transparent">
         <div className="flex flex-[1_1_220px] items-center gap-2 min-w-0 overflow-hidden">
           <div className="flex shrink-0 items-center gap-1.5 text-brand-light">

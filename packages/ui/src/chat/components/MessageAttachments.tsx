@@ -63,7 +63,14 @@ function AttachmentThumb({
   );
 }
 
+/** Text/document attachments open in the host's editor, using the file's original location when known. */
+function editorPathFor(att: MessageAttachment): string | null {
+  if (att.kind !== 'file') return null;
+  return att.sourcePath ?? att.storedPath ?? null;
+}
+
 export function MessageAttachments({ attachments }: MessageAttachmentsProps) {
+  const { openFile } = useChatHost();
   const [lightboxImage, setLightboxImage] = useState<{ url: string; name: string } | null>(null);
 
   if (!attachments.length) return null;
@@ -71,10 +78,22 @@ export function MessageAttachments({ attachments }: MessageAttachmentsProps) {
   return (
     <>
       <div className="mt-2 flex flex-wrap gap-2">
-        {attachments.map((att) => (
+        {attachments.map((att) => {
+          const editorPath = openFile ? editorPathFor(att) : null;
+          return (
           <div
             key={att.id}
-            className="flex flex-col gap-1 rounded-lg border border-white/[0.08] bg-white/[0.03] p-2 max-w-[140px]"
+            role={editorPath ? 'button' : undefined}
+            tabIndex={editorPath ? 0 : undefined}
+            title={editorPath ? `Open ${att.name} in the editor` : undefined}
+            onClick={editorPath ? () => openFile?.(editorPath) : undefined}
+            onKeyDown={editorPath ? (e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                openFile?.(editorPath);
+              }
+            } : undefined}
+            className={`flex flex-col gap-1 rounded-lg border border-white/[0.08] bg-white/[0.03] p-2 max-w-[140px]${editorPath ? ' cursor-pointer transition hover:border-brand/50 hover:bg-white/[0.06]' : ''}`}
           >
             <AttachmentThumb
               att={att}
@@ -87,7 +106,8 @@ export function MessageAttachments({ attachments }: MessageAttachmentsProps) {
               <p className="text-3xs text-muted-foreground m-0">{formatAttachmentSize(att.size)}</p>
             ) : null}
           </div>
-        ))}
+          );
+        })}
       </div>
 
       {lightboxImage && (

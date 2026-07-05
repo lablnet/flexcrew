@@ -1,3 +1,4 @@
+import { DEFAULT_MAX_TURNS } from '../types/core.js';
 import { Command } from './base.js';
 import { CommandContext } from '../types/commands.js';
 
@@ -23,7 +24,7 @@ export class ConfigCommand extends Command {
       `• [bold]model:[/bold] ${c.model}`,
       `• [bold]temperature:[/bold] ${c.temperature}`,
       `• [bold]effort:[/bold] ${c.effort || '(default)'}`,
-      `• [bold]maxTurns:[/bold] ${c.maxTurns ?? 25}`,
+      `• [bold]maxTurns:[/bold] ${c.maxTurns ?? DEFAULT_MAX_TURNS}`,
       `• [bold]maxBudgetUsd:[/bold] ${c.maxBudgetUsd ?? '(none)'}`,
       `• [bold]theme:[/bold] ${c.theme}`,
       `• [bold]session:[/bold] ${ctx.agent.sessionName}`,

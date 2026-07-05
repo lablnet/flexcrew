@@ -299,8 +299,10 @@ const agentApi = {
   ): Promise<string> => ipcRenderer.invoke('datahub:export-comparison', options),
   getDesignDocument: (): Promise<import('@flexcrew/core/types/design.js').DesignDocument | null> =>
     ipcRenderer.invoke('design:get-document'),
-  exportDesign: (format: 'fig' | 'xd' | 'svg'): Promise<string | null> =>
+  exportDesign: (format: import('@flexcrew/core/types/design.js').DesignExportFormat): Promise<string | null> =>
     ipcRenderer.invoke('design:export', format),
+  handoffDesignToCode: (): Promise<import('../shared/types/workspace.js').DesignHandoffResult> =>
+    ipcRenderer.invoke('design:handoff-to-code'),
   patchDesignCanvas: (
     patch: import('@flexcrew/core/types/design.js').DesignCanvasPatch
   ): Promise<import('@flexcrew/core/types/design.js').DesignDocument | null> =>

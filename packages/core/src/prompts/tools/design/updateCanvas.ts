@@ -40,5 +40,16 @@ Example hierarchy for a login page:
 - Give every element a descriptive \`name\` for the layers panel.
 - Set \`zIndex\` to control stacking (background=0, content=10, overlays=100).
 
+## Spacing and collisions
+- Text wraps: a text layer needs lines × fontSize × 1.4 px of height. The tool grows undersized text boxes for you and then reports collisions, so always read the [LAYOUT PROBLEMS] block in the result and fix every ERROR.
+- Stack with math (next.y = previous.y + previous.height + gap) or use \`auto_layout\` to re-flow a frame's children with a fixed gap.
+- Mark deliberate overlaps (badges, decorative shapes) with \`allowOverlap: true\`.
+
+## Prototype links, states and animation (add them by default)
+- \`interactions\`: [{ trigger:'click', action:'navigate'|'back'|'open-url', targetArtboardId, url, transition:'slide-left'|'slide-right'|'slide-up'|'slide-down'|'dissolve'|'instant', durationMs }]
+- \`hover\` / \`pressed\`: { fill, color, stroke, opacity, scale, translateY, shadow } overrides while hovered / pressed.
+- \`animation\`: { preset: fade-in|slide-up|slide-down|slide-left|slide-right|scale-in|pop (play once) or pulse|float|bounce|spin|wiggle (loop), durationMs, delayMs, easing, iterations } or custom \`keyframes\` [{offset 0-100, opacity, x, y, scale, rotate}].
+- \`start_artboard_id\` selects the prototype's first screen.
+
 Always call read_design_canvas first to inspect current state. Canvas auto-saves.
 `.trim();

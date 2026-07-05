@@ -1,6 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { spawn, execFile, type ChildProcessWithoutNullStreams } from 'node:child_process';
+import { pickEnvironment } from '../../utils/environment.js';
 
 export interface NativeProcessHost {
   readonly platform: NodeJS.Platform;
@@ -18,9 +19,7 @@ const HYPERVISOR_ENV_ALLOWLIST = ['PATH', 'HOME', 'USER', 'LOGNAME', 'LANG', 'LC
 
 /** Build the minimal child environment; WSLENV is cleared so no Windows variable reaches the guest. */
 export function hypervisorEnvironment(source: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
-  const environment: NodeJS.ProcessEnv = { WSLENV: '' };
-  for (const key of HYPERVISOR_ENV_ALLOWLIST) if (source[key] !== undefined) environment[key] = source[key];
-  return environment;
+  return { WSLENV: '', ...pickEnvironment(source, HYPERVISOR_ENV_ALLOWLIST) };
 }
 
 /** Resolve a bare executable name against PATH once, so the process that is checked is the one that is spawned. */

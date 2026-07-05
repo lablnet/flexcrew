@@ -18,19 +18,8 @@ import { useQASession } from '@flexcrew/client/hooks/useQASession.js';
 import { useAgentTurn } from '@flexcrew/client/hooks/useAgentTurn.js';
 import { useUserInput } from './hooks/useUserInput.js';
 import { formatSubagentStatusLabel } from '@flexcrew/core/services/agent/subagentRegistry.js';
-
-function approvalTypeLabel(type: string): string {
-  switch (type) {
-    case 'skill_network': return 'VM Internet Access';
-    case 'shell': return 'Shell Command';
-    case 'file_write': return 'Create/Overwrite File';
-    case 'file_edit': return 'Edit File';
-    case 'file_delete': return 'Delete File/Folder';
-    case 'dir_create': return 'Create Directory';
-    case 'path_move': return 'Move File/Folder';
-    default: return 'Action';
-  }
-}
+// Approval kinds, their labels and which may be remembered live in core (one source of truth).
+import { approvalTypeLabel, canAlwaysAllow } from '@flexcrew/core/services/agent/approvalPolicy.js';
 
 export const App: React.FC<AppProps> = ({ config }) => {
   const { agent, commandRegistry, ready, reloadExtensions, reloadMcp } = useAgentBootstrap(config);
@@ -118,7 +107,7 @@ export const App: React.FC<AppProps> = ({ config }) => {
           />
         ) : pendingApproval ? (
           <ApprovalPrompt
-            allowAlways={pendingApproval.type !== 'skill_network'}
+            allowAlways={canAlwaysAllow(pendingApproval.type)}
             command={pendingApproval.details}
             type={approvalTypeLabel(pendingApproval.type)}
             onConfirm={handleApprovalConfirm}

@@ -12,6 +12,8 @@ import { withFinanceContext } from '../../services/finance/context.js';
 import { withDataHubBrowserContext } from '../../services/datahub/browserBridge.js';
 import { withDesktopControlContext } from '../../services/bridge/desktopControlBridge.js';
 import { DESKTOP_CONTROL_TOOL_NAMES } from '../../tools/desktopControl/index.js';
+import { APP_CONTROL_TOOL_NAME } from '../../tools/appControl/index.js';
+import { owningSessionName } from '../../utils/sessionNames.js';
 import { createScopedNativeComputerUseTool } from '../../llm/computerUseAdapter.js';
 import { createReactAgent } from '@langchain/langgraph/prebuilt';
 import { FINANCE_TOOLS, DATAHUB_TOOLS, filterTools, getAllTools } from '../../tools/registry.js';
@@ -147,10 +149,8 @@ export function wrapAgentTool(
       }, () =>
         originalTool.invoke(args, config)
       );
-    const desktopSession = agent.conversationBranch?.parentSessionName ?? agent.sessionName;
-    const isDesktopControlEligible =
-      (agent.role === 'coding' || agent.role === 'cowork' || agent.agentMode === 'build' || agent.agentMode === 'cowork') &&
-      Boolean(agent.config.desktopControlEnabled);
+    const desktopSession = owningSessionName(agent);
+    const isDesktopControlEligible = isCodeOrCoworkAgent(agent) && Boolean(agent.config.desktopControlEnabled);
     const invokeWithDesktop = isDesktopControlEligible
       ? () => withDesktopControlContext(desktopSession, config?.signal, invoke)
       : invoke;
@@ -222,6 +222,14 @@ export function wrapAgentTool(
   return wrapped;
 }
 
+/**
+ * Whether the agent works in Code (Build) or Cowork, by role or by mode. Tools that drive apps on
+ * the user's computer (Desktop Computer Use, app control) are offered only to these agents.
+ */
+function isCodeOrCoworkAgent(agent: Pick<AgentRuntime, 'role' | 'agentMode'>): boolean {
+  return agent.role === 'coding' || agent.role === 'cowork' || agent.agentMode === 'build' || agent.agentMode === 'cowork';
+}
+
 /** DataHub receives only built-in capabilities, including after extension reloads. */
 export function getAgentTools(agent: AgentRuntime) {
   if (isIntegrationConfig(agent.config)) {
@@ -244,13 +252,12 @@ export function getAgentTools(agent: AgentRuntime) {
       agent.config.disallowedTools
     );
   const desktopBlocked =
-    !agent.config.desktopControlEnabled ||
-    (agent.role !== 'coding' && agent.role !== 'cowork' && agent.agentMode !== 'build' && agent.agentMode !== 'cowork')
-      ? DESKTOP_CONTROL_TOOL_NAMES
-      : [];
+    !agent.config.desktopControlEnabled || !isCodeOrCoworkAgent(agent) ? DESKTOP_CONTROL_TOOL_NAMES : [];
   const shellUndoBlocked = agent.config.isSubagent || agent.agentMode !== 'build' || agent.role !== 'coding';
   const effectiveDisallowed = [...(agent.config.disallowedTools ?? []), ...desktopBlocked];
   if (shellUndoBlocked) effectiveDisallowed.push('undo_shell_edit');
+  // App control belongs to primary Code and Cowork chats: a helper agent has no chat to own the app.
+  if (agent.config.isSubagent || !isCodeOrCoworkAgent(agent)) effectiveDisallowed.push(APP_CONTROL_TOOL_NAME);
   const nativeComputerTool =
     desktopBlocked.length === 0 && agent.config.desktopControlAdapter === 'native'
       ? createScopedNativeComputerUseTool(

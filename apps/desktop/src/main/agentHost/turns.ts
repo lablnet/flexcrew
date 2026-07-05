@@ -55,6 +55,7 @@ import type { DesktopSessionState } from './session.js';
 import type { AgentInstance } from '@flexcrew/core/types/agent_instance.js';
 import type { SideChatUpdate } from '../../shared/types/sideChat.js';
 import { actModeMustAsk } from '@flexcrew/core/services/agent/approvalPolicy.js';
+import { closeAppControlForOwner } from '@flexcrew/core/services/appControl/runtime.js';
 
 export interface SideTurn {
   agent: AgentInstance;
@@ -608,6 +609,8 @@ export function createDesktopTurns({
     if (session.config?.sessionName) {
       dataHubBrowser.pause(session.config.sessionName, 'interrupted');
       void desktopControlService.pause(session.config.sessionName, 'interrupted');
+      // Stop also ends apps launched for testing in this chat (their process trees are killed).
+      void closeAppControlForOwner(session.config.sessionName);
     }
     abortRun();
     cancelPendingInteractions();

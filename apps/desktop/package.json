@@ -1,7 +1,7 @@
 {
   "name": "@flexcrew/desktop",
   "version": "0.1.0",
-  "description": "FlexCrew desktop app \u2014 Electron + React + Tailwind",
+  "description": "FlexCrew desktop app — Electron + React + Tailwind",
   "type": "module",
   "main": "./out/main/index.js",
   "scripts": {
@@ -48,6 +48,7 @@
     "mermaid": "^12.3.0",
     "monaco-editor": "^0.57.0",
     "node-cron": "^3.0.3",
+    "playwright-core": "^1.65.1",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
     "react-markdown": "^10.1.0",

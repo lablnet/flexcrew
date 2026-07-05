@@ -58,11 +58,13 @@ export * from './chat/queue/QueuedMessages.js';
 export * from './chat/hooks/useAutosizeTextarea.js';
 export * from './chat/hooks/useCopyToClipboard.js';
 export * from './chat/hooks/useDisclosure.js';
+export * from './chat/hooks/useRunCommand.js';
 export * from './chat/hooks/useToolOutput.js';
 export * from './chat/hooks/useUserMessageControls.js';
 export * from './chat/hooks/useUserMessagePreview.js';
 export * from './chat/lib/chatLayout.js';
 export * from './chat/lib/messageEditing.js';
+export * from './chat/lib/runCommand.js';
 export * from './chat/utils/groupToolMessages.js';
 export * from './chat/utils/supervisorMessage.js';
 

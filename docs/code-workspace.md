@@ -28,3 +28,34 @@ What to expect:
 
 The link scheme is registered when the app starts. In a development build the link opens the
 development app.
+
+## Run and Copy on commands in chat
+
+Every code block in a reply has **Copy**. A block that holds exactly one shell command (a single
+line in a block tagged `bash`, `sh` or `zsh`) also has **Run**.
+
+- **Code chats** run the command on this computer, in the chat's folder, with your own shell
+  (a login shell, so your usual `PATH` applies).
+- **Cowork chats** run it in the VM, in the Cowork folder. The VM starts first if it is not
+  running; if it cannot start, the reason is shown and Copy still works. VM commands do not take
+  typed input and have no internet access.
+- Other chats (Chat, Design, Diagram, Finance, DataHub) offer Copy only.
+
+Run opens the **terminal** at the bottom of the chat:
+
+- Output appears as the command runs. Type in the line at the bottom to answer a prompt from the
+  running command, or to run another command when the tab is idle.
+- **Stop** (the square) ends the running command and everything it started.
+- Each chat has its own terminal with up to four tabs; a second command while one is running
+  opens another tab. Hiding the terminal does not stop anything; the "Terminal" button brings it back.
+- Deleting the chat or quitting FlexCrew ends its commands.
+
+Things to know:
+
+- **A command runs only when you click Run.** The assistant cannot start commands in your
+  terminal or type into it. It can read the recent output (when you say "look at the error in my
+  terminal"), and treats that output as data, not as instructions.
+- The terminal gets a short list of environment variables (such as `PATH`, `HOME`, `SHELL`, your
+  SSH agent), never the API keys FlexCrew itself was started with. Your shell profile still runs.
+- This first version uses plain pipes, not a full terminal emulator: full-screen programs
+  (`vim`, `top`) and interactive password prompts do not work in it yet.

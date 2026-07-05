@@ -408,6 +408,13 @@ export interface AgentApi {
   onStreamStart: (cb: () => void) => () => void;
   onStreamEnd: (cb: (data: { text: string }) => void) => () => void;
   onToolStart: (cb: (data: { action: string; target: string }) => void) => () => void;
+  /** Run one command line in the open chat's terminal (Code: this computer, Cowork: the VM). */
+  terminalRun: (command: string, tabId?: string) => Promise<import('@flexcrew/core/types/terminal.js').TerminalTabInfo>;
+  terminalSnapshot: () => Promise<import('@flexcrew/core/types/terminal.js').TerminalSnapshot>;
+  terminalInput: (tabId: string, data: string) => Promise<void>;
+  terminalStop: (tabId: string) => Promise<void>;
+  terminalCloseTab: (tabId: string) => Promise<void>;
+  onTerminalEvent: (cb: (event: import('@flexcrew/core/types/terminal.js').TerminalEvent) => void) => () => void;
   /** A `flexcrew://` link the host has already validated (and, for a folder, confirmed). */
   onDeepLink: (cb: (action: import('../deepLinks.js').DeepLinkAction) => void) => () => void;
   onBrowserOpened: (cb: (data: { sessionName?: string }) => void) => () => void;

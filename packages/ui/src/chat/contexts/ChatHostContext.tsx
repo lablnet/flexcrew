@@ -10,6 +10,12 @@ export interface ChatHostApi {
   openFile?: (filePath: string) => void;
   /** Renders a ```mermaid block. Without it, the source is shown as a code block. */
   renderMermaid?: (source: string) => ReactNode;
+  /**
+   * Runs one shell command line where this host runs the user's commands (its terminal) and
+   * resolves once the command has started; rejects with a reason the user can read. Called only
+   * from the user's click on Run. Without it, command blocks offer Copy only.
+   */
+  runCommand?: (command: string) => Promise<void>;
   /** Friendly name for a `provider:model` id shown on assistant replies. */
   modelLabel?: (model: string) => string;
   /** Resolves a stored image attachment to a data URL for preview. */

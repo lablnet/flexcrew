@@ -7,6 +7,7 @@ import type { MainView } from '../../../shared/types/workspace.js';
 import type { DeliverableFile } from '../../../shared/types/chat.js';
 import { ChatHeader } from '../components/chat/ChatHeader.js';
 import { ChatView } from '../components/chat/ChatView.js';
+import { TerminalDrawer, TerminalToggle } from '../components/terminal/TerminalDrawer.js';
 import { InputBar } from '../components/chat/InputBar.js';
 import { SubagentPanel } from '../components/chat/SubagentPanel.js';
 import { ScheduleRunBanner } from '../components/shell/ScheduleRunBanner.js';
@@ -165,6 +166,8 @@ export function AgentChatPage({
               onPickWorkspace={onPickWorkspace}
               pickingWorkspace={pickingWorkspace}
             />
+          <TerminalToggle />
+          <TerminalDrawer />
         </div>
 
         {showPreview && (

@@ -471,6 +471,17 @@ const agentApi = {
     ipcRenderer.on('agent:tool-start', sub);
     return () => ipcRenderer.removeListener('agent:tool-start', sub);
   },
+  // The user's terminal for the open chat. The host decides the chat, folder and target.
+  terminalRun: (command: string, tabId?: string) => ipcRenderer.invoke('terminal:run', command, tabId),
+  terminalSnapshot: () => ipcRenderer.invoke('terminal:snapshot'),
+  terminalInput: (tabId: string, data: string) => ipcRenderer.invoke('terminal:input', tabId, data),
+  terminalStop: (tabId: string) => ipcRenderer.invoke('terminal:stop', tabId),
+  terminalCloseTab: (tabId: string) => ipcRenderer.invoke('terminal:close-tab', tabId),
+  onTerminalEvent: (cb: (event: import('@flexcrew/core/types/terminal.js').TerminalEvent) => void) => {
+    const sub = (_: unknown, event: import('@flexcrew/core/types/terminal.js').TerminalEvent) => cb(event);
+    ipcRenderer.on('terminal:event', sub);
+    return () => ipcRenderer.removeListener('terminal:event', sub);
+  },
   /** A `flexcrew://` link the host has already validated (and, for a folder, confirmed). */
   onDeepLink: (cb: (action: import('../shared/deepLinks.js').DeepLinkAction) => void) => {
     const sub = (_: unknown, action: import('../shared/deepLinks.js').DeepLinkAction) => cb(action);

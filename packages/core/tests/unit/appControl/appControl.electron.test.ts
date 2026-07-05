@@ -28,31 +28,8 @@ function findElectron(): string | undefined {
 const electron = findElectron();
 const hasDisplay = process.platform !== 'linux' || Boolean(process.env.DISPLAY || process.env.WAYLAND_DISPLAY);
 
-const MAIN_JS = `
-const { app, BrowserWindow } = require('electron');
-app.whenReady().then(() => {
-  const win = new BrowserWindow({ width: 640, height: 480, show: false, webPreferences: { backgroundThrottling: false } });
-  win.loadFile('index.html');
-});
-app.on('window-all-closed', () => app.quit());
-`;
-
-const INDEX_HTML = `<!doctype html><html><head><title>Tiny App</title></head><body>
-<h1>Tiny App</h1>
-<label>Name <input id="name" /></label>
-<select aria-label="Colour"><option value="red">Red</option><option value="blue">Blue</option></select>
-<button id="greet">Greet</button>
-<p id="out"></p>
-<a href="second.html">Second page</a>
-<script>
-  document.getElementById('greet').addEventListener('click', () => {
-    const name = document.getElementById('name').value;
-    document.getElementById('out').textContent = 'Hello, ' + name + ' (' + document.querySelector('select').value + ')';
-    console.log('greeted ' + name);
-  });
-</script></body></html>`;
-
-const SECOND_HTML = '<!doctype html><html><head><title>Second</title></head><body><h1>Second page</h1><button>Back</button></body></html>';
+/** A minimal Electron app kept as real files, copied into a temporary workspace for each run. */
+const TINY_APP = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures', 'tiny-app');
 
 const call = async (input: Record<string, unknown>) => appControlTool.invoke(input as never) as Promise<unknown>;
 const ref = (snapshot: string, line: RegExp): string => {
@@ -71,10 +48,7 @@ describe.skipIf(!electron || !hasDisplay)('app_control with a real Electron app'
     root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'flexcrew-appctl-electron-')));
     home = fs.mkdtempSync(path.join(os.tmpdir(), 'flexcrew-appctl-home-'));
     process.env.FLEXCREW_HOME = home;
-    fs.writeFileSync(path.join(root, 'package.json'), JSON.stringify({ name: 'tiny-app', main: 'main.js' }));
-    fs.writeFileSync(path.join(root, 'main.js'), MAIN_JS);
-    fs.writeFileSync(path.join(root, 'index.html'), INDEX_HTML);
-    fs.writeFileSync(path.join(root, 'second.html'), SECOND_HTML);
+    fs.cpSync(TINY_APP, root, { recursive: true });
     CoreTool.setWorkspace(new Workspace(root));
     setApprovalProjectRoot(root);
     setAppControlManager(null);

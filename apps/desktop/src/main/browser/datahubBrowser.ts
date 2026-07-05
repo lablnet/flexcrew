@@ -39,6 +39,7 @@ import type { BrowserSession } from './datahubBrowserSession.js';
 import type { BrowserProfile } from '@flexcrew/core/types/browserProfiles.js';
 import { browserProfileManager } from './browserProfileManager.js';
 import { chromeBridgeServer } from './chromeBridgeServer.js';
+import { BackgroundParking } from './backgroundParking.js';
 
 /** Owns browser lifetime; extraction never creates or closes a second browser. */
 export class DataHubBrowserService implements DataHubBrowserBridge {
@@ -47,6 +48,23 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
   subscribe(observer: (state: DataHubBrowserState) => void): () => void {
     this.observers.add(observer);
     return () => this.observers.delete(observer);
+  }
+
+  /**
+   * With `parking`, a chat's page keeps working when the browser pane is not showing it: the page
+   * is held out of view instead of being paused, and showing the pane brings the same page back.
+   * Without it (scheduled-run monitors), hiding a page pauses it as before.
+   */
+  constructor(private readonly options: { parking?: BackgroundParking } = {}) {}
+
+  /** Whether a chat's page exists and is being held out of view (not in the pane or a popout). */
+  isBackground(name: string): boolean {
+    const entry = this.entries.get(name);
+    return !!entry && this.isParked(entry);
+  }
+
+  private isParked(entry: BrowserSession): boolean {
+    return this.options.parking?.holds(entry.view) === true;
   }
 
   private readonly tabs = new BrowserTabs();
@@ -199,8 +217,10 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
     this.entries.set(name, entry);
     this.tabs.add(name, entry);
     if (this.bounds && this.active === name) this.setBounds(name, this.bounds);
+    // A page created while the pane is not showing this chat starts out of view.
+    else this.options.parking?.park(view, name);
     registerBrowserSessionEvents(entry, {
-      isActive: () => this.active === name && this.entries.get(name) === entry,
+      isActive: () => (this.active === name || this.isParked(entry)) && this.entries.get(name) === entry,
       pick: (x, y) => entry.builder!.pick(x, y),
       stopPicking: () => entry.builder!.stop(),
       navigated: () => entry.builder!.navigated(),
@@ -272,9 +292,13 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
         width: Math.max(0, Math.min(width - x, Math.round(bounds.width))),
         height: Math.max(0, Math.min(height - y, Math.round(bounds.height))),
       });
+      const wasParked = this.isParked(entry);
+      // The pane shows the same page the agent has been using out of view.
+      this.options.parking?.release(entry.view);
       if (!this.window.contentView.children.includes(entry.view))
         this.window.contentView.addChildView(entry.view);
       entry.view.setVisible(!this.occluded);
+      if (wasParked) this.publish(name);
       if (entry.state.paused && entry.state.pauseReason === 'hidden') {
         entry.epoch++;
         entry.state.paused = false;
@@ -309,6 +333,7 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
       return this.state(name);
     }
 
+    this.options.parking?.release(entry.view);
     // Remove view from main parent window
     if (this.window?.contentView.children.includes(entry.view)) {
       this.window.contentView.removeChildView(entry.view);
@@ -425,13 +450,21 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
     if (!this.active) return;
     const name = this.active;
     const entry = this.entries.get(name);
+    this.active = null;
     if (entry) {
       void entry.builder?.stop();
-      if (!entry.state.paused || entry.state.handoff) this.pause(name, 'hidden');
-      entry.view.setVisible(false);
-      this.window?.contentView.removeChildView(entry.view);
+      const detached = !!entry.detachedWindow && !entry.detachedWindow.isDestroyed();
+      if (this.options.parking && !detached) {
+        // Out of view, not stopped: the agent can keep using the page, and the pane shows it again later.
+        this.window?.contentView.removeChildView(entry.view);
+        this.options.parking.park(entry.view, name);
+        this.publish(name);
+      } else {
+        if (!entry.state.paused || entry.state.handoff) this.pause(name, 'hidden');
+        entry.view.setVisible(false);
+        this.window?.contentView.removeChildView(entry.view);
+      }
     }
-    this.active = null;
   }
 
   /** Invalidate pending/running actions and stop navigation on manual takeover or interruption. */
@@ -468,6 +501,7 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
       entry.detachedWindow.close();
     }
     entry.detachedWindow = null;
+    this.options.parking?.release(entry.view);
     if (this.window?.contentView.children.includes(entry.view))
       this.window.contentView.removeChildView(entry.view);
     this.tabs.remove(name, entry.tabId);
@@ -535,8 +569,13 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
 
   /** Release all browser views and polling timers owned by this service. */
   dispose(): void {
-    for (const name of [...this.entries.keys()]) this.close(name);
-    this.active = null;
+    try {
+      for (const name of [...this.entries.keys()]) this.close(name);
+    } finally {
+      this.active = null;
+      // The holding window must go even if a page failed to close, or it would keep the app alive.
+      this.options.parking?.dispose();
+    }
   }
 
   /** Navigate from the address bar after canceling queued automation and entering manual control. */
@@ -671,9 +710,11 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
   private async enqueue<T>(
     name: string,
     signal: AbortSignal | undefined,
-    operation: (entry: BrowserSession, check: () => void) => Promise<T>
+    operation: (entry: BrowserSession, check: () => void) => Promise<T>,
+    background = false
   ): Promise<T> {
-    if (this.active !== name) {
+    const parking = background ? this.options.parking : undefined;
+    if (this.active !== name && !parking) {
       // If the browser was just requested or mounted, wait up to 2 seconds for layout bounds to sync
       const start = Date.now();
       while (this.active !== name && Date.now() - start < 2000) {
@@ -685,9 +726,14 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
       }
     }
     const entry = this.entries.get(name) || this.create(name);
-    return queueBrowserOperation(entry, signal, operation, {
+    const detached = !!entry.detachedWindow && !entry.detachedWindow.isDestroyed();
+    if (parking && this.active !== name && !detached && !this.isParked(entry)) parking.park(entry.view, name);
+    // A parked page is only painted while its window is exposed, so each command runs inside that window.
+    const run: typeof operation = (current, check) =>
+      parking && this.isParked(current) ? parking.run(() => operation(current, check)) : operation(current, check);
+    return queueBrowserOperation(entry, signal, run, {
       isCurrent: () => this.entries.get(name) === entry,
-      isActive: () => this.active === name,
+      isActive: () => this.active === name || this.isParked(entry),
       drain: () => this.drain(entry),
       pause: (reason) => this.pause(name, reason),
       publish: () => this.publish(name),
@@ -777,6 +823,26 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
       );
     }
 
+    return this.runCommand(name, command, signal, false);
+  }
+
+  /**
+   * Run a command on the chat's page without needing the browser pane: if the pane is not showing
+   * this chat, the page is used out of view. Always the in-app browser, never the user's Chrome.
+   */
+  async backgroundCommand(name: string, command: BrowserCommand, signal?: AbortSignal): Promise<unknown> {
+    command = BrowserCommandSchema.parse(command);
+    // An approved agent `open` may bring back a browser the user closed earlier.
+    if (command.action === 'navigate') this.closed.delete(name);
+    return this.runCommand(name, command, signal, true);
+  }
+
+  private async runCommand(
+    name: string,
+    command: BrowserCommand,
+    signal: AbortSignal | undefined,
+    background: boolean
+  ): Promise<unknown> {
     this.assertAgentMayAct(
       name,
       command.action === 'navigate' && command.url
@@ -816,7 +882,8 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
         case 'press_key':
         case 'type_text':
           // Electron native mouse delivery requires its owning window and page to have focus.
-          this.window?.focus();
+          // A page out of view must never pull focus to the application.
+          if (!this.isParked(entry)) this.window?.focus();
           await page.wait(50);
           await executeBrowserInput(entry, command, check, page.wait);
           await entry.handoff!.inspect();
@@ -882,7 +949,7 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
         ...(await runBrowserDom(entry.view.webContents, 'snapshot', { id: randomUUID() })),
         recorded_steps: [...entry.steps],
       };
-    });
+    }, background);
   }
 
   /** Replay declarative templates and publish progress, record previews, and a terminal outcome. */
@@ -932,4 +999,5 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
   }
 }
 
-export const dataHubBrowser = new DataHubBrowserService();
+/** The application's in-app browser. Its pages keep working out of view when the pane is closed. */
+export const dataHubBrowser = new DataHubBrowserService({ parking: new BackgroundParking() });

@@ -67,6 +67,34 @@ Entry points:
 
 Command policy blocks dangerous patterns before execution. See [vm_execution.md](vm_execution.md) and [guardrails.md](guardrails.md).
 
+### Background browser (`web_browser`)
+
+`web_browser` lets the agent use FlexCrew's in-app browser without interrupting the user: the browser pane does not open and nothing takes focus. It is not a second browser. Each chat has one browser page; the agent works on it out of view, and when the user opens the Browser pane they see that same page, in the state the agent left it. Closing the pane sends it out of view again without stopping the agent. It is never the user's Chrome.
+
+| Action | What it does |
+|--------|--------------|
+| `open` | Loads an http or https address. The first page in a chat and every local address ask for approval. |
+| `snapshot` | Structured page content with element refs and a `snapshot_id`. |
+| `screenshot` | PNG of the viewport. |
+| `click`, `type` | Act on an element by ref (with its `snapshot_id`) or CSS selector. |
+| `scroll`, `wait`, `back` | Scroll by pixels, pause, go back. |
+| `console`, `tabs` | Recent console messages; open tabs. |
+| `show` | Opens the Browser pane on the page for the user. |
+
+How a page works out of view (decided by a spike on macOS): while the pane is closed, the page's view is held in a separate window that is not shown. A page in a hidden window is not painted, so while a command runs that window is exposed at 1% opacity, click-through and not focusable, then hidden again. Opening the pane moves the view into the app window; closing it moves it back. Other approaches were tried and rejected: capture hangs in a never-shown window, fails for a window positioned off-screen, and off-screen rendering cannot later be shown to the user.
+
+Rules:
+
+- **Approval.** `web_browser` is a sensitive approval kind: the first page a chat opens, and each address on this computer or a private network, is confirmed by the user and never remembered or auto-approved. Public sites after the first open do not ask again.
+- **Local network.** An address counts as local by its name (`localhost`, single-label names, `.local`, `.internal`), by its literal form (private, loopback, link-local and metadata ranges, however spelled), or because its name resolves to one. While a page is out of view, every request it makes (sub-resources, fetches, redirects) to a local host the user did not approve is cancelled. A page the user is viewing in the pane is not filtered.
+- **Same browser, same profile.** The page uses the browser profile selected for the chat's pane, so sign-ins made in the pane are available to the agent and the other way round. Remote pages get no preload, Node or IPC; permissions and downloads are refused.
+- **No secrets, no scripts.** The agent cannot run JavaScript in the page through this tool and is told never to type credentials. A sign-in or CAPTCHA opens the pane for the user and waits until they continue.
+- **Always visible to the user.** While a page works out of view, a chip in the chat header says so; Show opens the pane.
+- **Stop** pauses browser automation as it does for the pane; the page stays open.
+- **Availability.** Primary Code and Cowork agents, desktop only. Web apps go here; Electron apps go to `app_control`.
+
+Not in this version: an entry in the background-task list, and verification of the out-of-view presentation on Windows and Linux.
+
 ### Host shell sandbox (macOS)
 
 Host commands are wrapped by `protectedCommand` so private skill packages cannot be read by anything the agent runs. On macOS the wrapper is a Seatbelt profile built in `execution/seatbeltProfile.ts`:

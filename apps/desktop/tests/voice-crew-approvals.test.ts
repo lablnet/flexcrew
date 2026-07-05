@@ -18,7 +18,7 @@ function shown(type: string, overrides: Partial<ShownApproval['approval']> = {})
 
 test('summarizeApproval marks only safe, fully visible approvals as Crew-answerable', () => {
   assert.equal(summarizeApproval({ id: 'a', type: 'shell', details: 'ls' }).crewCanAnswer, true);
-  for (const type of ['skill_network', 'integration_action', 'filesystem_access', 'app_control', 'file_delete', 'desktop_control', 'mystery']) {
+  for (const type of ['skill_network', 'integration_action', 'filesystem_access', 'app_control', 'web_browser', 'file_delete', 'desktop_control', 'mystery']) {
     assert.equal(summarizeApproval({ id: 'a', type, details: 'x' }).crewCanAnswer, false, type);
   }
   // Details the bubble would truncate must be reviewed in the main window.
@@ -59,7 +59,7 @@ test('decideCrewApproval refuses stale, queued or missing approvals', () => {
 });
 
 test('decideCrewApproval refuses sensitive types even if the flag were forged', () => {
-  for (const type of ['skill_network', 'integration_action', 'filesystem_access', 'app_control', 'file_delete', 'desktop_control', 'mystery']) {
+  for (const type of ['skill_network', 'integration_action', 'filesystem_access', 'app_control', 'web_browser', 'file_delete', 'desktop_control', 'mystery']) {
     for (const choice of ['once', 'deny']) {
       const decision = decideCrewApproval({ requestedId: 'a1', choice, shown: shown(type, { crewCanAnswer: true }), now: LATER });
       assert.equal(decision.ok, false, `${type}/${choice}`);

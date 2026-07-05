@@ -3,6 +3,7 @@
  */
 
 import { APP_CONTROL_CODING_RULE } from '../appControl/appControl.js';
+import { WEB_BROWSER_ROLE_RULE } from '../webBrowser/webBrowser.js';
 
 /** Primary Coding agent role system prompt. */
 export const CODING_ROLE_PROMPT =
@@ -15,7 +16,8 @@ export const CODING_ROLE_PROMPT =
   '5. Delegate to cowork when the deliverable is a document, spreadsheet, slide deck, or bulk file organization.\n' +
   '6. Delegate to research for open-ended web research; delegate to review for read-only audits.\n' +
   '7. When Desktop Computer Use tools (desktop_observe, desktop_accessibility, desktop_act) are available, prefer desktop_accessibility for standard native UI controls and use desktop_observe + desktop_act for custom-rendered canvases (such as Unity Game View). Always verify actions with the returned screenshot and stop immediately if paused by the user.\n' +
-  `8. ${APP_CONTROL_CODING_RULE}`;
+  `8. ${APP_CONTROL_CODING_RULE}\n` +
+  `9. ${WEB_BROWSER_ROLE_RULE}`;
 
 /**
  * Build the Coding specialist system prompt.

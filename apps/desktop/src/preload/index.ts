@@ -212,6 +212,20 @@ const agentApi = {
     ipcRenderer.invoke('datahub:run-template', name, id),
   saveDataHubRecording: (name: string, title: string): Promise<string> =>
     ipcRenderer.invoke('datahub:save-recording', name, title),
+  backgroundBrowserState: (
+    name: string
+  ): Promise<import('@flexcrew/core/types/backgroundBrowser.js').BackgroundBrowserState> =>
+    ipcRenderer.invoke('background-browser:state', name),
+  onBackgroundBrowserState: (
+    cb: (state: import('@flexcrew/core/types/backgroundBrowser.js').BackgroundBrowserState) => void
+  ) => {
+    const sub = (
+      _: unknown,
+      state: import('@flexcrew/core/types/backgroundBrowser.js').BackgroundBrowserState
+    ) => cb(state);
+    ipcRenderer.on('background-browser:state', sub);
+    return () => ipcRenderer.removeListener('background-browser:state', sub);
+  },
   onDataHubBrowserState: (
     cb: (state: import('@flexcrew/core/types/datahubBrowser.js').DataHubBrowserState) => void
   ) => {

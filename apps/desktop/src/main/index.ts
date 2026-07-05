@@ -17,6 +17,8 @@ import { registerIpcHandlers } from './ipc.js';
 import { registerDiagramRenderBridge } from './diagramHandlers.js';
 import { desktopControlService } from './desktopControl/desktopControlService.js';
 import { shutdownAppControl } from '@flexcrew/core/services/appControl/runtime.js';
+import { setBackgroundBrowser } from '@flexcrew/core/services/browser/background/bridge.js';
+import { backgroundBrowserHost } from './browser/backgroundBrowserHost.js';
 import { loadPersistedBackgroundTasks } from '@flexcrew/core/tools/task/taskManager.js';
 import { installMediaPermissionHandlers } from './voice/voicePermissions.js';
 import { crewWindowManager } from './crew/crewWindow.js';
@@ -102,6 +104,7 @@ function createWindow(logoPath: string): BrowserWindow {
   trustApplicationContents(mainWindow.webContents);
   dataHubBrowser.attachWindow(mainWindow);
   setDataHubBrowserBridge(dataHubBrowser);
+  setBackgroundBrowser(backgroundBrowserHost);
 
   mainWindow.on('ready-to-show', () => {
     mainWindow.show();

@@ -7,7 +7,9 @@ export type AppCommand =
   | { type: 'open-palette' }
   | { type: 'prefill-composer'; text: string }
   | { type: 'start-voice-call' }
-  | { type: 'toggle-crew' };
+  | { type: 'toggle-crew' }
+  /** Open the browser pane of the current chat (it shows the page the agent is using). */
+  | { type: 'open-browser' };
 
 const bus = new EventTarget();
 const EVENT = 'flexcrew:command';

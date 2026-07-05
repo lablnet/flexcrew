@@ -6,6 +6,7 @@ import { useContext } from 'react';
 import { SideChatLauncher, SideChatLauncherContext } from '../sideChat/SideChatLauncher.js';
 import { useTokenUsageVisibility } from '../../hooks/useTokenUsageVisibility.js';
 import { useVmStatus } from '../../hooks/useVmStatus.js';
+import { BackgroundBrowserChip } from './BackgroundBrowserChip.js';
 import type { ContextUsage } from '@flexcrew/core/types/core.js';
 import type { AgentMode } from '@flexcrew/core/types/agent.js';
 
@@ -121,6 +122,7 @@ export function ChatHeader({
         </div>
       </div>
         <div className="flex items-center gap-2">
+          <BackgroundBrowserChip sessionName={sessionName} />
           <SideChatLauncher />
           {!vm.ready && (
             <button

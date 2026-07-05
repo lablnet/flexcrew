@@ -20,6 +20,7 @@
     "build:voice-helper:mac": "node scripts/build-voice-helper.mjs darwin",
     "build:voice-helper:win": "node scripts/build-voice-helper.mjs win32",
     "build:voice-helper:linux": "node scripts/build-voice-helper.mjs linux",
+    "test:background-browser": "pnpm --filter @flexcrew/core build && node scripts/test-background-browser.mjs",
     "test:datahub-browser": "pnpm --filter @flexcrew/core build && pnpm build && node scripts/test-datahub-browser.mjs",
     "test:finance": "pnpm --filter @flexcrew/core build && pnpm build && node scripts/test-finance-workspace.mjs",
     "test:settings": "pnpm --filter @flexcrew/core build && pnpm build && node scripts/test-settings.mjs",

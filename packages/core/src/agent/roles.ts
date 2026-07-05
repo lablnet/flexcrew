@@ -70,7 +70,7 @@ const DIAGRAM_STUDIO_TOOLS = [
 ];
 
 const DESIGN_STUDIO_TOOLS = [
-  'update_design_canvas', 'read_design_canvas', 'validate_design', 'export_design', 'place_reference_image',
+  'update_design_canvas', 'read_design_canvas', 'validate_design', 'find_design_overlaps', 'export_design', 'place_reference_image',
 ];
 
 const COWORK_DISALLOWED = [

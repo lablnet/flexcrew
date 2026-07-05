@@ -1,4 +1,7 @@
 import type { DesignArtboard, DesignDocument, DesignElement } from '../../types/design.js';
+import { checkArtboardLayout } from './designLayout.js';
+import { summarizeMotion } from './designMotion.js';
+import { validatePrototype } from './designPrototype.js';
 
 export type DesignIssueSeverity = 'error' | 'warning';
 
@@ -79,29 +82,10 @@ function validateArtboard(artboard: DesignArtboard): DesignIssue[] {
       } else if (!CONTAINER_TYPES.has(parent.type)) {
         issues.push({ ...elBase, severity: 'error', message: `parentId "${el.parentId}" points to a "${parent.type}" — only frame/group can contain children.` });
       } else {
-        // Cycle detection
-        const abs = resolveAbsolute(el, byId);
-        if (abs === null) {
+        // Cycle detection (bounds are reported by the layout checker with real text heights)
+        if (resolveAbsolute(el, byId) === null) {
           issues.push({ ...elBase, severity: 'error', message: `Circular parent reference detected — element is its own ancestor.` });
-        } else {
-          // Child overflow beyond parent bounds (warning)
-          if (el.x < 0 || el.y < 0 || el.x + el.width > parent.width || el.y + el.height > parent.height) {
-            issues.push({
-              ...elBase,
-              severity: 'warning',
-              message: `Extends outside parent "${label(parent)}" bounds (parent is ${parent.width}×${parent.height}, child at ${el.x},${el.y} size ${el.width}×${el.height}).`,
-            });
-          }
         }
-      }
-    } else {
-      // Root element outside artboard bounds (warning)
-      if (el.x < 0 || el.y < 0 || el.x + el.width > artboard.width || el.y + el.height > artboard.height) {
-        issues.push({
-          ...elBase,
-          severity: 'warning',
-          message: `Extends outside artboard bounds (artboard ${artboard.width}×${artboard.height}, element at ${el.x},${el.y} size ${el.width}×${el.height}).`,
-        });
       }
     }
 
@@ -117,8 +101,56 @@ function validateArtboard(artboard: DesignArtboard): DesignIssue[] {
   return issues;
 }
 
+/** Layout collisions found by the geometry checker, as validator issues. */
+function layoutIssues(artboard: DesignArtboard): DesignIssue[] {
+  const names = new Map(artboard.elements.map((e) => [e.id, label(e)]));
+  return checkArtboardLayout(artboard).map((p) => ({
+    severity: p.severity,
+    artboardId: artboard.id,
+    artboardName: artboard.name,
+    elementId: p.elementId,
+    elementName: names.get(p.elementId),
+    message: p.message,
+  }));
+}
+
+/** Nudges toward interactive, animated designs: warnings only, never errors. */
+function motionIssues(doc: DesignDocument): DesignIssue[] {
+  const all = doc.artboards.flatMap((a) => a.elements);
+  if (all.length === 0) return [];
+  const first = doc.artboards[0];
+  const base = { severity: 'warning' as const, artboardId: first.id, artboardName: first.name };
+  const { animated, interactive } = summarizeMotion(all);
+  const issues: DesignIssue[] = [];
+  if (animated === 0) {
+    issues.push({ ...base, message: 'No element has an animation. Add entrance animations (fade-in/slide-up with staggered delayMs) and micro-interactions where sensible.' });
+  }
+  if (doc.artboards.length > 1 && interactive === 0) {
+    issues.push({ ...base, message: 'Multiple screens but no click interactions. Link buttons and nav items to artboards via interactions:[{action:"navigate",targetArtboardId}].' });
+  }
+  return issues;
+}
+
+function emptyArtboardIssues(doc: DesignDocument): DesignIssue[] {
+  if (doc.artboards.length < 2 && doc.artboards.every((a) => a.elements.length === 0)) return [];
+  return doc.artboards
+    .filter((a) => a.elements.length === 0)
+    .map((a) => ({
+      severity: 'error' as const,
+      artboardId: a.id,
+      artboardName: a.name,
+      message: `Artboard "${a.name}" is empty. Fill it with the screen's elements or delete it with remove_artboard_ids:["${a.id}"] — never leave placeholder artboards.`,
+    }));
+}
+
 export function validateDesignDocument(doc: DesignDocument): DesignIssue[] {
-  return doc.artboards.flatMap(validateArtboard);
+  return [
+    ...emptyArtboardIssues(doc),
+    ...doc.artboards.flatMap(validateArtboard),
+    ...doc.artboards.flatMap(layoutIssues),
+    ...validatePrototype(doc).map((p): DesignIssue => ({ ...p })),
+    ...motionIssues(doc),
+  ];
 }
 
 export function formatDesignIssues(issues: DesignIssue[]): string {

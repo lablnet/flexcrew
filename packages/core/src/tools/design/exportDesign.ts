@@ -6,7 +6,7 @@ import { writeDesignExport } from '../../services/design/designExport.js';
 import { EXPORT_DESIGN_TOOL_DESCRIPTION } from '../../prompts/tools/design/exportDesign.js';
 
 const schema = z.object({
-  format: z.enum(['fig', 'xd', 'svg']).describe('Export format: fig (Figma), xd (Adobe XD), or svg'),
+  format: z.enum(['fig', 'xd', 'svg', 'html']).describe('Export format: fig (Figma), xd (Adobe XD), svg, or html (self-contained interactive prototype with flows, hover states and animations)'),
   filename: z.string().optional().describe('Output basename without extension'),
 });
 

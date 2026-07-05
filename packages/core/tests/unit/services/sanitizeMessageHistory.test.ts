@@ -69,3 +69,16 @@ describe('sanitizeMessageHistory', () => {
     expect(out[2]!.getType()).toBe('human');
   });
 });
+describe('project context messages', () => {
+  it('drops the per-turn context prompt (including copies saved by older builds)', async () => {
+    const { SystemMessage, HumanMessage, AIMessage } = await import('@langchain/core/messages');
+    const { PROJECT_CONTEXT_PREFIX } = await import('../../../src/services/session/transientMessages.js');
+    const out = sanitizeMessageHistory([
+      new SystemMessage({ content: `${PROJECT_CONTEXT_PREFIX}## Attached Files (read-only reference)\nbrief.md …` }),
+      new HumanMessage({ content: 'hi' }),
+      new SystemMessage({ content: 'Keep this real system note' }),
+      new AIMessage({ content: 'hello' }),
+    ]);
+    expect(out.map((m) => m.getType())).toEqual(['human', 'system', 'ai']);
+  });
+});

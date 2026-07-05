@@ -8,12 +8,20 @@ import {
   ChevronDown,
   Maximize2,
   Minimize2,
+  Play,
+  Wand2,
 } from 'lucide-react';
 import { cn } from '@lablnet/ui';
 import type { DesignArtboard, DesignCanvasPatch, DesignDocument, DesignElement, DesignExportFormat } from '@flexcrew/core/types/design.js';
 import { DesignLayersPanel } from './DesignLayersPanel.js';
 import { DesignInspector } from './DesignInspector.js';
 import { SideChatLauncher } from '../sideChat/SideChatLauncher.js';
+import { CodeItButton } from './CodeItButton.js';
+import { DesignPrototypePlayer } from './DesignPrototypePlayer.js';
+import { withFontFallback } from '@flexcrew/core/services/design/designFonts.js';
+import { designElementClass } from '@flexcrew/core/services/design/designMotion.js';
+import { useDesignMotion } from '../../hooks/useDesignMotion.js';
+import { useDesignPrototype } from '../../hooks/useDesignPrototype.js';
 
 interface DesignCanvasProps {
   document: DesignDocument | null | undefined;
@@ -22,6 +30,8 @@ interface DesignCanvasProps {
   onToggleFullscreen?: () => void;
   onExport: (format: DesignExportFormat) => void;
   onPatch: (patch: DesignCanvasPatch) => void;
+  /** "Code it" handoff state, owned by the page. */
+  codeIt?: { busy: boolean; disabledReason: string | null; onClick: () => void };
 }
 
 interface DragState {
@@ -41,6 +51,14 @@ interface RenderElementProps {
   onDragStart: (id: string, e: React.PointerEvent) => void;
   children?: React.ReactNode;
 }
+
+/** Export menu entries; `html` is the self-contained interactive prototype. */
+const DESIGN_EXPORT_OPTIONS: { fmt: DesignExportFormat; label: string }[] = [
+  { fmt: 'html', label: 'Interactive prototype' },
+  { fmt: 'fig', label: 'Figma' },
+  { fmt: 'xd', label: 'Adobe XD' },
+  { fmt: 'svg', label: 'SVG' },
+];
 
 function isContainer(type: DesignElement['type']) {
   return type === 'frame' || type === 'group';
@@ -75,7 +93,7 @@ function renderElementContent(el: DesignElement, scale: number, base: CSSPropert
           color: el.color ?? '#f4f4f5',
           fontSize: (el.fontSize ?? 16) * scale,
           fontWeight: el.fontWeight ?? 400,
-          fontFamily: el.fontFamily ?? 'Inter, system-ui, sans-serif',
+          fontFamily: withFontFallback(el.fontFamily),
           textAlign: el.textAlign ?? 'left',
           lineHeight: el.lineHeight ?? 1.4,
           letterSpacing: el.letterSpacing,
@@ -146,7 +164,7 @@ function renderElementContent(el: DesignElement, scale: number, base: CSSPropert
         color: el.color ?? (isButton ? '#ffffff' : '#e4e4e7'),
         fontSize: (el.fontSize ?? (isButton ? 14 : 16)) * scale,
         fontWeight: isButton ? 600 : 400,
-        fontFamily: el.fontFamily ?? 'Inter, system-ui, sans-serif',
+        fontFamily: withFontFallback(el.fontFamily),
         boxShadow: el.shadow ?? (isCard ? '0 8px 32px rgba(0,0,0,0.35)' : isButton ? '0 4px 14px rgba(99,102,241,0.35)' : undefined),
       }}
     >
@@ -177,7 +195,7 @@ function CanvasElement({ el, scale, selected, dragOffset, onSelect, onDragStart,
 
   return (
     <div
-      className={cn('absolute', !locked && 'cursor-move')}
+      className={cn('absolute', designElementClass(el.id), !locked && 'cursor-move')}
       style={{
         left: el.x * scale + ox,
         top: el.y * scale + oy,
@@ -294,7 +312,7 @@ function ArtboardView({
   );
 }
 
-export function DesignCanvas({ document, processing, fullscreen, onToggleFullscreen, onExport, onPatch }: DesignCanvasProps) {
+export function DesignCanvas({ document, processing, fullscreen, onToggleFullscreen, onExport, onPatch, codeIt }: DesignCanvasProps) {
   const [activeArtboardIndex, setActiveArtboardIndex] = useState(0);
   const [scale, setScale] = useState(0.55);
   const [exportOpen, setExportOpen] = useState(false);
@@ -304,6 +322,8 @@ export function DesignCanvas({ document, processing, fullscreen, onToggleFullscr
   const artboards = document?.artboards ?? [];
   const activeArtboard = artboards[activeArtboardIndex] ?? artboards[0];
   const selectedElement = activeArtboard?.elements.find((e) => e.id === selectedId) ?? null;
+  const motion = useDesignMotion(activeArtboard?.elements);
+  const prototype = useDesignPrototype(document);
 
   const zoomIn = () => setScale((s) => Math.min(1.2, s + 0.1));
   const zoomOut = () => setScale((s) => Math.max(0.25, s - 0.1));
@@ -330,16 +350,18 @@ export function DesignCanvas({ document, processing, fullscreen, onToggleFullscr
 
   return (
     <div className="flex flex-col h-full min-h-0 bg-surface-canvas">
-      <div className="shrink-0 flex items-center justify-between gap-3 px-4 py-2.5 border-b border-white/[0.06] bg-transparent">
-        <div className="flex items-center gap-2 min-w-0">
-          <div className="flex items-center gap-1.5 text-brand-light">
+      {motion.css && <style>{motion.css}</style>}
+      {prototype.open && prototype.html && <DesignPrototypePlayer html={prototype.html} frameRef={prototype.frameRef} onClose={prototype.close} />}
+      <div className="shrink-0 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-4 py-2.5 border-b border-white/[0.06] bg-transparent">
+        <div className="flex flex-[1_1_220px] items-center gap-2 min-w-0 overflow-hidden">
+          <div className="flex shrink-0 items-center gap-1.5 text-brand-light">
             <Layers className="h-4 w-4" />
-            <span className="text-xs font-semibold text-white truncate max-w-[200px]">
+            <span className="text-xs font-semibold text-white truncate max-w-[110px]">
               {document?.name ?? 'Untitled'}
             </span>
           </div>
           {artboards.length > 1 && (
-            <div className="flex items-center gap-1 ml-2">
+            <div className="flex min-w-0 items-center gap-1 ml-2 overflow-x-auto whitespace-nowrap">
               {artboards.map((ab, i) => (
                 <button
                   key={ab.id}
@@ -349,7 +371,7 @@ export function DesignCanvas({ document, processing, fullscreen, onToggleFullscr
                     setSelectedId(null);
                   }}
                   className={cn(
-                    'px-2.5 py-1 rounded-lg text-2xs font-medium border-0 cursor-pointer transition',
+                    'shrink-0 px-2.5 py-1 rounded-lg text-2xs font-medium border-0 cursor-pointer transition',
                     i === activeArtboardIndex
                       ? 'bg-brand/20 text-brand-lighter'
                       : 'bg-transparent text-muted-foreground hover:text-white hover:bg-white/[0.04]',
@@ -362,11 +384,31 @@ export function DesignCanvas({ document, processing, fullscreen, onToggleFullscr
           )}
         </div>
 
-        <div className="flex items-center gap-1.5">
+        <div className="flex min-w-0 flex-wrap items-center justify-end gap-1.5">
           {!fullscreen && <SideChatLauncher />}
           {processing && (
             <span className="text-2xs text-brand-light animate-pulse mr-2">Designing…</span>
           )}
+          <button
+            type="button"
+            onClick={() => motion.setEnabled(!motion.enabled)}
+            className={cn(
+              'p-1.5 rounded-lg hover:bg-white/[0.06] border-0 cursor-pointer bg-transparent',
+              motion.enabled ? 'text-brand-light' : 'text-muted-foreground hover:text-white',
+            )}
+            title={motion.enabled ? 'Animations on — click to pause on canvas' : 'Animations paused — click to play on canvas'}
+          >
+            <Wand2 className="h-4 w-4" />
+          </button>
+          <button
+            type="button"
+            onClick={prototype.play}
+            disabled={artboards.length === 0}
+            className="p-1.5 rounded-lg hover:bg-white/[0.06] text-muted-foreground hover:text-white border-0 cursor-pointer bg-transparent disabled:opacity-40"
+            title="Play the interactive prototype"
+          >
+            <Play className="h-4 w-4" />
+          </button>
           <button
             type="button"
             onClick={zoomOut}
@@ -398,6 +440,12 @@ export function DesignCanvas({ document, processing, fullscreen, onToggleFullscr
             </button>
           )}
 
+          {codeIt && (
+            <div className="ml-2">
+              <CodeItButton busy={codeIt.busy} disabledReason={codeIt.disabledReason} onClick={codeIt.onClick} />
+            </div>
+          )}
+
           <div className="relative ml-2">
             <button
               type="button"
@@ -412,7 +460,7 @@ export function DesignCanvas({ document, processing, fullscreen, onToggleFullscr
               <>
                 <div className="fixed inset-0 z-40" onClick={() => setExportOpen(false)} />
                 <div className="absolute right-0 top-full mt-1 z-50 min-w-[160px] rounded-xl bg-surface-input border border-white/[0.08] shadow-xl py-1">
-                  {(['fig', 'xd', 'svg'] as DesignExportFormat[]).map((fmt) => (
+                  {DESIGN_EXPORT_OPTIONS.map(({ fmt, label }) => (
                     <button
                       key={fmt}
                       type="button"
@@ -422,9 +470,9 @@ export function DesignCanvas({ document, processing, fullscreen, onToggleFullscr
                       }}
                       className="flex w-full items-center gap-2 px-3 py-2 text-left text-xs text-subtle-light hover:bg-white/[0.06] hover:text-white border-0 cursor-pointer bg-transparent"
                     >
-                      <span className="uppercase font-bold text-brand-light w-8">{fmt}</span>
+                      <span className="uppercase font-bold text-brand-light w-10">{fmt}</span>
                       <span className="text-muted-foreground">
-                        {fmt === 'fig' ? 'Figma' : fmt === 'xd' ? 'Adobe XD' : 'SVG'}
+                        {label}
                       </span>
                     </button>
                   ))}

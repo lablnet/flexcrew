@@ -1,3 +1,4 @@
+import * as path from 'path';
 import { ipcMain, type IpcMainInvokeEvent } from 'electron';
 import { assertApplicationSender } from './ipcSecurity.js';
 import { registerDataHubHandlers } from './ipc/datahubHandlers.js';
@@ -21,7 +22,14 @@ import {
   selectFinanceWorkspace,
   getCurrentState,
   resolveApproval,
+  createSession,
+  listSessions,
+  loadSessionMessages,
+  sendUserMessage,
 } from './agentHost.js';
+import { handoffDesignToCode } from './designHandoff.js';
+import { getCodeWorkspaceFolder, setCodeWorkspaceFolder } from '@flexcrew/core/services/workspace/codeWorkspace.js';
+import { pickDirectoryWithParent } from './dialogUtils.js';
 import {
   listDatasets,
   listExtractionTemplates,
@@ -105,6 +113,28 @@ export function registerIpcHandlers(getPrimaryWindow?: () => BrowserWindow | nul
     const state = getCurrentState();
     if (!state) return null;
     return exportDesignToFile(state.sessionName, format);
+  });
+
+  handle('design:handoff-to-code', (event) => {
+    return handoffDesignToCode({
+      current: () => {
+        const state = getCurrentState();
+        return state ? { sessionName: state.sessionName, processing: !!state.processing } : null;
+      },
+      loadDesign: getDesignDocument,
+      loadMessages: loadSessionMessages,
+      sessionTitle: async (name) => (await listSessions()).find((s) => s.name === name)?.title ?? null,
+      codeWorkspaceFolder: () => getCodeWorkspaceFolder() ?? null,
+      pickCodeFolder: () =>
+        pickDirectoryWithParent(parentFromEvent(event), 'Choose the project folder for the generated code'),
+      setCodeWorkspaceFolder,
+      openCodeChat: () => createSession('build', undefined, { keepWorkspace: true }),
+      // The turn runs for minutes; the renderer follows it through agent events, so do not await it.
+      startTurn: (message, attachmentPaths) => {
+        const staged = attachmentPaths.map((sourcePath) => ({ name: path.basename(sourcePath), sourcePath }));
+        void sendUserMessage(message, staged).catch((error) => console.error('Design handoff turn failed:', error));
+      },
+    });
   });
 
   handle('design:patch-canvas', (_e, patch: import('@flexcrew/core/types/design.js').DesignCanvasPatch) => {

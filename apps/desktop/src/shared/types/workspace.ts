@@ -52,3 +52,8 @@ export type MainView =
 export type CoworkNavView = 'chat' | 'projects' | 'schedule';
 
 export type ProjectSort = 'updated' | 'name' | 'created';
+
+/** Outcome of the design -> code handoff (`design:handoff-to-code`). */
+export type DesignHandoffResult =
+  | { status: 'cancelled' }
+  | { status: 'started'; folder: string; handoffDir: string };

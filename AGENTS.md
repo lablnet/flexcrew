@@ -179,6 +179,7 @@ apps/
 - Skills follow the open `SKILL.md` standard with progressive disclosure: the prompt carries only the generated `flexcrew` guide (`services/skills/GlobalSkillBuilder.ts`) plus a name/description catalog filtered by agent role; bodies load via `use_skill`, bundled files via `read_skill_resource`, discovery via `search_skills`.
 - Tiers (low → high precedence): built-in (`packages/core/skills/`), plugin, user (`~/.flexcrew/skills/`), project (`<project>/.flexcrew/skills/`). Discovery lives in `services/skills/SkillRegistry.ts`; skill tools in `tools/skills/`.
 - Skill scripts run only through the VM bridge (no Docker, no host fallback); VM network is off by default and needs user approval. Finance/DataHub get no skill tools unless explicitly allowed.
+- Host shell commands run through `execution/protectedCommand.ts`, which hides the private skill folders at OS level. The macOS profile (`execution/seatbeltProfile.ts`) is deny-by-default: add an `allow` rule only for an operation development genuinely needs, never switch it to `(allow default)`, and never allow `lsopen`, `job-creation` or `appleevent-send` (each starts code outside the sandbox). Processes may see only their own sandbox, and the parents of a private folder cannot be renamed. `tests/unit/execution/seatbeltSandbox.test.ts` runs real commands in the real sandbox; extend it when changing the profile.
 
 ## Cowork connector architecture
 

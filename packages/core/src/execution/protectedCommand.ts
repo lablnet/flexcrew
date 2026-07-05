@@ -1,6 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { getProtectedSkillRoots } from '../services/skills/SkillProtection.js';
+import { buildSeatbeltProfile } from './seatbeltProfile.js';
 
 export interface CommandLaunch { executable: string; args: string[] }
 
@@ -8,9 +9,9 @@ export interface ProtectedCommandOptions {
   platform?: NodeJS.Platform; cwd?: string; roots?: string[]; exists?: (file: string) => boolean;
   /**
    * The command starts a windowed (Chromium/Electron) app. The boundary around the protected skill
-   * folders stays, but the app may query the processes inside its own sandbox, which Chromium needs
-   * to start. Chromium cannot start its own sandbox inside this one, so callers must also turn that
-   * off (see `commandIsSandboxed`).
+   * folders stays; the app additionally gets the device and port access a window needs. Chromium
+   * cannot start its own sandbox inside this one, so callers must also turn that off (see
+   * `commandIsSandboxed`).
    */
   gui?: boolean;
 }
@@ -28,12 +29,7 @@ export function protectedCommand(command: string, options: ProtectedCommandOptio
   const roots = (options.roots ?? getProtectedSkillRoots()).filter(exists);
   if (!roots.length) return { executable: platform === 'win32' ? 'cmd.exe' : '/bin/sh', args: platform === 'win32' ? ['/d', '/s', '/c', command] : ['-c', command] };
   if (platform === 'darwin' && exists('/usr/bin/sandbox-exec')) {
-    const paths = roots.map(root => `(subpath ${JSON.stringify(root)})`).join(' ');
-    // Later rules win. A process may always inspect and rename itself: Node sets `process.title`
-    // (npm, pnpm and yarn all do), and denying that kills it with "Trace/BPT trap: 5". A windowed
-    // app may additionally inspect the processes that share its sandbox. Other processes stay hidden.
-    const processScope = options.gui ? 'same-sandbox' : 'self';
-    const profile = `(version 1)(allow default)(deny file-read* file-write* ${paths})(deny appleevent-send)(deny process-info*)(allow process-info* (target ${processScope}))`;
+    const profile = buildSeatbeltProfile({ roots, gui: options.gui });
     return { executable: '/usr/bin/sandbox-exec', args: ['-p', profile, '/bin/sh', '-c', command] };
   }
   if (platform === 'linux' && options.gui) {

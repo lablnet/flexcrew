@@ -26,11 +26,16 @@ import { disposeVoiceRuntimes } from './ipc/voiceHandlers.js';
 import { voicePresenceBus } from './voice/presenceBus.js';
 import { configureLocalSpeechPaths } from '@flexcrew/core/services/voice/server/index.js';
 import {
+  focusPrimaryWindow,
   getPrimaryWebContents,
   getPrimaryWindow,
   registerPrimaryWindow,
+  sendToPrimaryWindow,
   setPrimaryWindowFactory,
 } from './windowRegistry.js';
+import { createDeepLinkQueue, openDeepLink } from './deepLinks.js';
+import { createDesktopDeepLinkDeps } from './deepLinkHost.js';
+import { DEEP_LINK_SCHEME, findDeepLinkArgument } from '../shared/deepLinks.js';
 
 configureBrowserNetwork(app);
 
@@ -39,9 +44,30 @@ let tray: Tray | null = null;
 let scheduleRuntime: DataHubScheduleRunner | undefined;
 const ownsInstance = app.requestSingleInstanceLock();
 if (!ownsInstance) app.quit();
-app.on('second-instance', () => {
+
+// `flexcrew://` links. Links that arrive before the window exists wait in the queue.
+const deepLinks = createDeepLinkQueue(raw =>
+  openDeepLink(raw, createDesktopDeepLinkDeps({ focus: focusPrimaryWindow, send: sendToPrimaryWindow, window: getPrimaryWindow })),
+);
+/** In development the executable is Electron itself, so the app path must be passed along. */
+function registerDeepLinkProtocol(): void {
+  if (process.defaultApp && process.argv[1]) {
+    app.setAsDefaultProtocolClient(DEEP_LINK_SCHEME, process.execPath, [process.argv[1]]);
+  } else {
+    app.setAsDefaultProtocolClient(DEEP_LINK_SCHEME);
+  }
+}
+// macOS delivers links through `open-url`, also when the link launches the app.
+app.on('open-url', (event, url) => {
+  event.preventDefault();
+  deepLinks.push(url);
+});
+// Windows and Linux start a second instance with the link in its arguments.
+app.on('second-instance', (_event, argv) => {
   getPrimaryWindow()?.show();
   getPrimaryWindow()?.focus();
+  const link = findDeepLinkArgument(argv);
+  if (link) deepLinks.push(link);
 });
 
 function createTray(logoPath: string) {
@@ -156,6 +182,10 @@ app.whenReady().then(() => {
 
   setPrimaryWindowFactory(() => createWindow(logoPath));
   createWindow(logoPath);
+  registerDeepLinkProtocol();
+  const launchLink = process.platform === 'darwin' ? undefined : findDeepLinkArgument(process.argv);
+  if (launchLink) deepLinks.push(launchLink);
+  deepLinks.markReady();
   createTray(logoPath);
   try {
     // Shows the Crew only when enabled and not explicitly hidden by the user last time.

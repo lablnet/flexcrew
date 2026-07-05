@@ -471,6 +471,12 @@ const agentApi = {
     ipcRenderer.on('agent:tool-start', sub);
     return () => ipcRenderer.removeListener('agent:tool-start', sub);
   },
+  /** A `flexcrew://` link the host has already validated (and, for a folder, confirmed). */
+  onDeepLink: (cb: (action: import('../shared/deepLinks.js').DeepLinkAction) => void) => {
+    const sub = (_: unknown, action: import('../shared/deepLinks.js').DeepLinkAction) => cb(action);
+    ipcRenderer.on('deep-link:open', sub);
+    return () => ipcRenderer.removeListener('deep-link:open', sub);
+  },
   onBrowserOpened: (cb: (data: { sessionName?: string }) => void) => {
     const sub = (_: unknown, data: { sessionName?: string }) => cb(data);
     ipcRenderer.on('agent:browser-opened', sub);

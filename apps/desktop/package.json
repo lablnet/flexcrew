@@ -10,7 +10,8 @@
     "dev": "node scripts/ensure-electron.mjs --required && electron-vite dev",
     "build": "electron-vite build",
     "start": "node scripts/ensure-electron.mjs --required && electron-vite preview",
-    "test": "pnpm --filter @flexcrew/core exec node --import tsx --test ../../apps/desktop/tests/voice-and-crews.test.ts ../../apps/desktop/tests/voice-security.test.ts ../../apps/desktop/tests/voice-renderer-units.test.ts ../../apps/desktop/tests/voice-settings-view.test.ts ../../apps/desktop/tests/voice-read-aloud.test.ts ../../apps/desktop/tests/voice-mic-test.test.ts ../../apps/desktop/tests/voice-cascade-hangup.test.ts ../../apps/desktop/tests/voice-call-summary.test.ts ../../apps/desktop/tests/voice-text-highlight.test.ts ../../apps/desktop/tests/voice-crew-approvals.test.ts ../../apps/desktop/tests/attachment-validation.test.ts",
+    "test:unit": "pnpm --filter @flexcrew/core exec vitest run --root ../../apps/desktop",
+    "test": "pnpm run test:unit && pnpm --filter @flexcrew/core exec node --import tsx --test ../../apps/desktop/tests/voice-and-crews.test.ts ../../apps/desktop/tests/voice-security.test.ts ../../apps/desktop/tests/voice-renderer-units.test.ts ../../apps/desktop/tests/voice-settings-view.test.ts ../../apps/desktop/tests/voice-read-aloud.test.ts ../../apps/desktop/tests/voice-mic-test.test.ts ../../apps/desktop/tests/voice-cascade-hangup.test.ts ../../apps/desktop/tests/voice-call-summary.test.ts ../../apps/desktop/tests/voice-text-highlight.test.ts ../../apps/desktop/tests/voice-crew-approvals.test.ts ../../apps/desktop/tests/attachment-validation.test.ts",
     "test:runtime": "node --test scripts/ensure-electron.test.mjs",
     "build:native-helper": "node scripts/build-native-helper.mjs",
     "build:native-helper:mac": "mkdir -p ../../native/desktop-control/bin/darwin && swiftc -O -framework AppKit -framework ApplicationServices -framework CoreGraphics -framework ScreenCaptureKit ../../native/desktop-control/mac/Sources/main.swift -o ../../native/desktop-control/bin/darwin/flexcrew-desktop-helper",
@@ -76,6 +77,14 @@
   "build": {
     "appId": "com.flexcrew.desktop",
     "productName": "FlexCrew",
+    "protocols": [
+      {
+        "name": "FlexCrew",
+        "schemes": [
+          "flexcrew"
+        ]
+      }
+    ],
     "mac": {
       "hardenedRuntime": true,
       "entitlements": "build/entitlements.mac.plist",

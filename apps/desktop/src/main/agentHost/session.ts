@@ -5,6 +5,7 @@ import { setProviderCredentialResolver } from '@flexcrew/core/llm/credentials.js
 import { setFlexCrewSettingsResolver } from '@flexcrew/core/config/env.js';
 import { dataHubBrowser } from '../browser/datahubBrowser.js';
 import { desktopControlService } from '../desktopControl/desktopControlService.js';
+import { closeAppControlForOwner } from '@flexcrew/core/services/appControl/runtime.js';
 import { shell, clipboard, Notification } from 'electron';
 import {
   clearFinanceWorkspace,
@@ -359,6 +360,8 @@ export function createDesktopSession(deps: SessionDependencies) {
       if (state.lastSessions[mode] === name) delete state.lastSessions[mode];
     }
     clearFinanceWorkspace(name);
+    // Apps launched for testing belong to the chat and must not outlive it.
+    void closeAppControlForOwner(name);
     return true;
   }
 

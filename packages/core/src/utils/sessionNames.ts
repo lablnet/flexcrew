@@ -90,3 +90,11 @@ export function freshSessionName(mode: AgentMode): string {
   if (mode === 'finance') return `finance-${ts}`;
   return `code-${ts}`;
 }
+
+/**
+ * The chat a running agent belongs to. An agent answering on a conversation branch still acts for
+ * its parent chat, so per-chat resources (browser tabs, desktop control, launched apps) use this name.
+ */
+export function owningSessionName(agent: { sessionName: string; conversationBranch?: { parentSessionName?: string } }): string {
+  return agent.conversationBranch?.parentSessionName ?? agent.sessionName;
+}

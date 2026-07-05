@@ -13,7 +13,7 @@ import { canAnswerFromCrew } from '../../../src/services/crew/index.js';
 
 describe('approvalPolicy', () => {
   it('refuses sensitive approvals from the Crew and as "always allow"', () => {
-    for (const type of ['skill_network', 'integration_action', 'filesystem_access']) {
+    for (const type of ['skill_network', 'integration_action', 'filesystem_access', 'app_control']) {
       expect(SENSITIVE_APPROVAL_TYPES.has(type as never)).toBe(true);
       expect(canAnswerFromCrew(type)).toBe(false);
       expect(canAlwaysAllow(type)).toBe(false);
@@ -53,14 +53,14 @@ describe('approvalPolicy', () => {
 describe('approval runtime rules (one source of truth)', () => {
   it('keeps the exact behaviour the hard-coded lists had', () => {
     // Previously in approval.ts / approvalChoice.ts: these never auto-approve.
-    for (const type of ['skill_network', 'integration_action', 'filesystem_access', 'desktop_control']) {
+    for (const type of ['skill_network', 'integration_action', 'filesystem_access', 'desktop_control', 'app_control']) {
       expect(requiresExplicitDecision(type)).toBe(true);
     }
     for (const type of ['shell', 'file_write', 'file_edit', 'file_delete', 'dir_create', 'path_move', 'agent_handoff']) {
       expect(requiresExplicitDecision(type)).toBe(false);
     }
     // Previously in turns.ts: Act mode still asks for these.
-    for (const type of ['file_delete', 'skill_network', 'integration_action', 'filesystem_access', 'desktop_control']) {
+    for (const type of ['file_delete', 'skill_network', 'integration_action', 'filesystem_access', 'desktop_control', 'app_control']) {
       expect(actModeMustAsk(type)).toBe(true);
     }
     for (const type of ['shell', 'file_write', 'file_edit', 'dir_create', 'path_move', 'agent_handoff']) {

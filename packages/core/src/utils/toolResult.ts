@@ -145,6 +145,7 @@ export function toolActionLabel(name: string): string {
   if (name === 'desktop_observe') return 'Observe desktop';
   if (name === 'desktop_accessibility') return 'Inspect UI tree';
   if (name === 'desktop_act') return 'Control desktop';
+  if (name === 'app_control') return 'Test app';
   if (name === 'list_mcp_servers') return 'List MCP servers';
   if (name === 'ask_multiple_choice') return 'Questions for you';
   if (name === 'read_diagram') return 'Read diagram';

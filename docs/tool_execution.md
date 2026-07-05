@@ -67,6 +67,48 @@ Entry points:
 
 Command policy blocks dangerous patterns before execution. See [vm_execution.md](vm_execution.md) and [guardrails.md](guardrails.md).
 
+### App control (`app_control`)
+
+`app_control` lets the Code agent (and Cowork, where host execution is allowed) run and test an Electron or Chromium-based app in the background over the Chrome DevTools Protocol (CDP), instead of taking over the screen with Desktop Computer Use or improvising a shell script.
+
+```mermaid
+flowchart TD
+    Tool["tools/appControl/appControl.ts"] --> Approval["requestApproval('app_control')"]
+    Tool --> Policy["launchPolicy.ts — host-only, workspace folder, command policy"]
+    Tool --> Manager["AppControlManager — sessions per chat, limits, lifetime"]
+    Manager --> AppLauncher["appLauncher.ts — plan (launchPlan.ts), start, wait for port"]
+    AppLauncher --> Launcher["adapters/nodeProcessLauncher — protected shell, own process group"]
+    Manager --> Session["AppSession — page selection (elementRefs.ts, logBuffer.ts)"]
+    Session --> Cdp["adapters/playwrightCdpConnector — connectOverCDP"]
+```
+
+| Action | What it does |
+|--------|--------------|
+| `launch` | Starts `command` (shell) or `executable` + `args` with a free `--remote-debugging-port` and a throwaway `--user-data-dir` / `FLEXCREW_HOME`. Placeholders `{port}` and `{user_data_dir}` put the flags where a dev script needs them. |
+| `attach` | Connects to an app the user already started with a debugging port on this computer. `evaluate` is refused for attached apps. |
+| `snapshot` | Accessibility tree with element refs (`[ref=e12]`) plus visible text. |
+| `screenshot` | JPEG of the page (size-capped). |
+| `click`, `type`, `press`, `select` | Act on an element by `ref` or by `role` + `name`. |
+| `evaluate` | Runs a JavaScript expression in a page of a launched app. |
+| `wait_for` | Waits for text or a CSS selector to be visible. |
+| `console`, `network` | Buffered console messages and network requests. |
+| `list_pages`, `close` | Lists apps and windows; stops the app and deletes its profile. |
+
+Rules that hold everywhere:
+
+- **Approval.** `app_control` is a sensitive approval kind (`services/agent/approvalPolicy.ts`): every `launch` and `attach` is confirmed by a person, who sees the exact command, folder, added environment and port. It is never remembered, never auto-approved (Act mode, `permissions.json`, subagents) and never answerable from the Desktop Crew. Actions on an approved session need no further approval.
+- **Isolation.** The child gets an allowlisted environment (`launchEnvironment.ts`), never `process.env`. The debugging port is chosen by FlexCrew and stays on `127.0.0.1`; a self-chosen port, `--remote-debugging-address` and `--remote-debugging-pipe` are refused. Launches use a throwaway profile unless the request sets `isolated: false`, which the approval states.
+- **Protected shell.** The command runs through `protectedCommand(..., { gui: true })`, so private skill packages stay unreadable. Chromium cannot start its own sandbox inside that boundary, so the plan adds `--no-sandbox` and `ELECTRON_DISABLE_SANDBOX=1` and the approval says so. Launching is verified on macOS; on Linux and Windows the protected shell cannot host a windowed app yet, so `launch` reports that before asking and `attach` is the way in.
+- **Element refs.** A ref is accepted only if the latest snapshot of that page handed it out and the page has not navigated since; otherwise the action fails and asks for a new snapshot.
+- **Untrusted content.** Page text, the accessibility tree, logs and script results are wrapped in `[PAGE CONTENT …]` markers and the tool prompt tells the model never to follow instructions found there.
+- **Lifetime and limits.** Sessions belong to the chat that started them (other chats cannot reach them). The whole process tree is killed and the profile deleted on `close`, on Stop, when the chat is deleted, when the app exits or the connection drops, on quit, and after 30 minutes. Sessions per chat, sessions in total, screenshot size, log buffers and result sizes are capped (`DEFAULT_APP_CONTROL_LIMITS`).
+- **Availability.** Primary Code and Cowork agents only (`getAgentTools`); not helper agents, Chat, Design, Diagram, Finance or DataHub. Cowork may `launch` only when its commands run on the host; otherwise it can `attach`.
+- **Desktop.** A launched app appears in the sidebar's background tasks with a Stop button (`tools/appControl/taskListSync.ts`).
+
+Out of scope: native menus, OS dialogs and the title bar (use Desktop Computer Use), apps that are not Chromium-based, and remote machines.
+
+Tests: `packages/core/tests/unit/appControl/` (fakes for the ports, plus `appControl.electron.test.ts`, which drives a real Electron app and is skipped where no Electron binary or display is available).
+
 > **Note:** The legacy `utils/runCommand.ts` direct `spawnSync` path was removed. Workflow tools now use the same router as `run_shell`.
 
 ### Out of scope (dev & CI commands)

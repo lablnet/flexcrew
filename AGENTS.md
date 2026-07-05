@@ -192,6 +192,13 @@ apps/
 - `tokenStore.ts` keys token persistence by user home, workspace, connector, resource, and OAuth config; desktop supplies OS encryption and CLI uses private files. Credential generations protect disconnect from late refresh/sign-in.
 - Run `pnpm --filter @flexcrew/core test:integration` and `pnpm --filter @flexcrew/core test:integration:native` (Node 22.18+ for native tests). Manual desktop/provider round-trip verification remains a separate release check.
 
+## App control architecture
+
+- `app_control` (one tool, `tools/appControl/`) lets primary Code and Cowork agents launch an Electron/Chromium app with a debugging port and test it over CDP. Rules live in `services/appControl/`, one concern per file: `launchPolicy.ts` (may this agent launch this command), `launchPlan.ts` (pure: exact command, port, throwaway profile), `approvalText.ts` (what the user is shown), `appLauncher.ts` (start the plan, wait for the port), `AppControlManager` (sessions per chat, limits, lifetime), `AppSession` (routes actions to pages), `elementRefs.ts` (ref staleness), `logBuffer.ts` (bounded logs), `launchEnvironment.ts` (env allowlist), `pageContent.ts` (untrusted-content markers). The manager depends only on `ports.ts`; `adapters/` holds Playwright (`connectOverCDP`), the process launcher and the Node host, and only `runtime.ts` picks them. Details: `docs/tool_execution.md`.
+- Invariants: every `launch`/`attach` asks through the sensitive `app_control` approval kind and shows the exact command and environment; nothing may be added to a plan after approval. The debugging port is FlexCrew-chosen and loopback only. Children never inherit `process.env`. Launches go through `protectedCommand(..., { gui: true })`, which is why the plan turns Chromium's own sandbox off. `evaluate` is refused for attached apps. Refs are valid only for the latest snapshot and until navigation. Everything read from the app is wrapped with `untrustedPageContent`.
+- Sessions end (process tree killed, profile deleted) on close, Stop, chat delete, app exit, quit and the runtime cap. Hosts call `closeAppControlForOwner` / `shutdownAppControl` from `services/appControl/runtime.ts`; do not import the tool into host code.
+- Tests in `packages/core/tests/unit/appControl/` use the fakes in `fakes.ts`; `appControl.electron.test.ts` drives a real Electron app.
+
 ## Finance architecture
 
 - Finance is a dedicated `finance` mode with `finance-*` sessions. Its built-in tools are limited to `finance_analyze`, `finance_propose_edit`, and multiple-choice questions; injected MCP/plugin tools and general filesystem/shell tools are excluded.

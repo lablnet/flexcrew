@@ -16,6 +16,7 @@ import { setDataHubBrowserBridge } from '@flexcrew/core/services/datahub/browser
 import { registerIpcHandlers } from './ipc.js';
 import { registerDiagramRenderBridge } from './diagramHandlers.js';
 import { desktopControlService } from './desktopControl/desktopControlService.js';
+import { shutdownAppControl } from '@flexcrew/core/services/appControl/runtime.js';
 import { loadPersistedBackgroundTasks } from '@flexcrew/core/tools/task/taskManager.js';
 import { installMediaPermissionHandlers } from './voice/voicePermissions.js';
 import { crewWindowManager } from './crew/crewWindow.js';
@@ -179,6 +180,7 @@ app.on('before-quit', event => {
   scheduleRuntime?.stop();
   chromeBridgeServer.stop();
   desktopControlService.dispose();
+  shutdownAppControl();
   disposeVoiceRuntimes();
   if (!nativeShutdownStarted && ['starting', 'running', 'error'].includes(getHypermachine().getStatus().state)) {
     event.preventDefault();

@@ -89,7 +89,8 @@ export type ApprovalType =
   | 'skill_network'
   | 'integration_action'
   | 'filesystem_access'
-  | 'desktop_control';
+  | 'desktop_control'
+  | 'app_control';
 
 export type ApprovalChoice = 'once' | 'always' | 'deny';
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { protectedCommand } from '../../../src/execution/protectedCommand.js';
+import { commandIsSandboxed, protectedCommand } from '../../../src/execution/protectedCommand.js';
 import { protectSkillRoot } from '../../../src/services/skills/SkillProtection.js';
 import { protectedGuestCommand } from '../../../src/execution/protectedGuestCommand.js';
 
@@ -17,6 +17,20 @@ describe('OS protection for general commands', () => {
     expect(launch.args).toContain('--unshare-pid');
     expect(launch.args.join(' ')).toContain('--tmpfs /private/skills --chmod 000 /private/skills');
     expect(launch.args.join(' ')).toContain('--cap-drop ALL');
+  });
+  it('lets a windowed app inspect only its own sandbox, and still hides private paths', () => {
+    const options = { platform: 'darwin' as const, roots: ['/private/skills'], exists: () => true };
+    const plain = protectedCommand(command, options).args[1];
+    const gui = protectedCommand(command, { ...options, gui: true }).args[1];
+    // Ordinary commands may inspect only themselves (Node needs this to set process.title).
+    expect(plain.endsWith('(deny process-info*)(allow process-info* (target self))')).toBe(true);
+    expect(gui).toContain('(deny file-read* file-write* (subpath "/private/skills"))');
+    expect(gui.endsWith('(deny process-info*)(allow process-info* (target same-sandbox))')).toBe(true);
+    expect(commandIsSandboxed(options)).toBe(true);
+    expect(commandIsSandboxed({ roots: [], exists: () => true })).toBe(false);
+  });
+  it('refuses windowed apps on Linux, where the boundary hides the display sockets', () => {
+    expect(() => protectedCommand(command, { platform: 'linux', roots: ['/private/skills'], exists: () => true, gui: true })).toThrow('not supported on Linux');
   });
   it('fails closed when an OS protection adapter is missing', () => {
     expect(() => protectedCommand(command, { platform: 'win32', roots: ['C:\\skills'], exists: () => true })).toThrow('protected execution adapter');

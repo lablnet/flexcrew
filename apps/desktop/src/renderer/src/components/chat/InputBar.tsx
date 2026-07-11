@@ -16,6 +16,8 @@ import { useDesktopChatInput } from '../../hooks/useDesktopChatInput.js';
 import { useVoiceCallLauncher } from '../../contexts/VoiceCallContext.js';
 import { AttachmentStrip } from './attachments/AttachmentStrip.js';
 import { AddAttachmentMenu } from './attachments/AddAttachmentMenu.js';
+import { ScreenshotDialog } from './attachments/ScreenshotDialog.js';
+import { useScreenshotCapture } from '../../hooks/useScreenshotCapture.js';
 import { VoiceInputButton } from './attachments/VoiceInputButton.js';
 import { DictationStatusStrip } from './attachments/DictationStatusStrip.js';
 import type { WorkspaceTab } from '../../lib/workspacePicker.js';
@@ -102,6 +104,7 @@ export function InputBar({
     showAddMenu,
     setShowAddMenu,
     pendingAttachments,
+    addAttachments,
     removeAttachment,
     pickFiles,
     pickDirectory,
@@ -117,6 +120,8 @@ export function InputBar({
     busy: processing || sideBusy,
     onSend: queue.submit,
   });
+
+  const screenshot = useScreenshotCapture({ addAttachments, fieldRef: textareaRef });
 
   const composer = useQueueingComposer({
     queue,
@@ -230,6 +235,7 @@ export function InputBar({
                   open={showAddMenu}
                   onOpenChange={setShowAddMenu}
                   onAddFiles={() => void pickFiles()}
+                  onScreenshot={screenshot.open}
                   onSetWorkspace={pickWorkspaceFolder}
                   showSetWorkspace
                   setWorkspaceLabel="Add workspace folders"
@@ -262,6 +268,7 @@ export function InputBar({
                   open={showAddMenu}
                   onOpenChange={setShowAddMenu}
                   onAddFiles={() => void pickFiles()}
+                  onScreenshot={screenshot.open}
                   onSetWorkspace={pickWorkspaceFolder}
                   onAddDirectory={() => void pickDirectory()}
                   showSetWorkspace
@@ -293,6 +300,7 @@ export function InputBar({
                   open={showAddMenu}
                   onOpenChange={setShowAddMenu}
                   onAddFiles={() => void pickFiles()}
+                  onScreenshot={screenshot.open}
                   onSetWorkspace={pickWorkspaceFolder}
                   showSetWorkspace
                   setWorkspaceLabel="Choose design folder"
@@ -321,6 +329,7 @@ export function InputBar({
                   open={showAddMenu}
                   onOpenChange={setShowAddMenu}
                   onAddFiles={() => void pickFiles()}
+                  onScreenshot={screenshot.open}
                   onSetWorkspace={pickWorkspaceFolder}
                   showSetWorkspace
                   setWorkspaceLabel="Attach codebase folder"
@@ -348,6 +357,7 @@ export function InputBar({
                 open={showAddMenu}
                 onOpenChange={setShowAddMenu}
                 onAddFiles={() => void pickFiles()}
+                onScreenshot={screenshot.open}
               />
             )}
           </div>
@@ -400,6 +410,7 @@ export function InputBar({
         </div>
       </div>
 
+      <ScreenshotDialog screenshot={screenshot} />
     </div>
   );
 }

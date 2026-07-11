@@ -31,6 +31,8 @@ import {
 } from './agentHost.js';
 import { handoffDesignToCode } from './designHandoff.js';
 import { registerTerminalHandlers } from './terminal/terminalService.js';
+import { registerScreenCaptureHandlers } from './capture/screenCapture.js';
+import { screenCaptureDeps } from './capture/captureHost.js';
 import { sendToPrimaryWindow } from './windowRegistry.js';
 import { getCodeWorkspaceFolder, setCodeWorkspaceFolder } from '@flexcrew/core/services/workspace/codeWorkspace.js';
 import { pickDirectoryWithParent } from './dialogUtils.js';
@@ -84,6 +86,7 @@ export function registerIpcHandlers(getPrimaryWindow?: () => BrowserWindow | nul
   });
   registerBrowserHandlers(handle, getPrimaryWindow);
   registerBackgroundBrowserHandlers(handle, backgroundBrowserHost);
+  registerScreenCaptureHandlers(handle, screenCaptureDeps);
   registerTerminalHandlers(handle, {
     currentChat: () => {
       const state = getCurrentState();

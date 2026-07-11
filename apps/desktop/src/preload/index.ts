@@ -471,6 +471,21 @@ const agentApi = {
     ipcRenderer.on('agent:tool-start', sub);
     return () => ipcRenderer.removeListener('agent:tool-start', sub);
   },
+  // Screenshots into chat. The host stages the image for the open chat and returns the attachment.
+  listCaptureSources: () => ipcRenderer.invoke('capture:list-sources'),
+  captureSource: (id: string) => ipcRenderer.invoke('capture:source', id),
+  captureRegion: () => ipcRenderer.invoke('capture:region'),
+  openCapturePermissionSettings: () => ipcRenderer.invoke('capture:open-permission-settings'),
+  onScreenshotCaptured: (cb: (attachments: MessageAttachment[]) => void) => {
+    const sub = (_: unknown, attachments: MessageAttachment[]) => cb(attachments);
+    ipcRenderer.on('capture:attached', sub);
+    return () => ipcRenderer.removeListener('capture:attached', sub);
+  },
+  onScreenshotProblem: (cb: (result: import('../shared/types/capture.js').CaptureResult) => void) => {
+    const sub = (_: unknown, result: import('../shared/types/capture.js').CaptureResult) => cb(result);
+    ipcRenderer.on('capture:problem', sub);
+    return () => ipcRenderer.removeListener('capture:problem', sub);
+  },
   // Editable file pane: the host checks the path, the scope and the revision a save is based on.
   openEditableFile: (filePath: string) => ipcRenderer.invoke('files:open', filePath),
   saveEditableFile: (request: import('../shared/types/api.js').SaveFileRequest) => ipcRenderer.invoke('files:write', request),

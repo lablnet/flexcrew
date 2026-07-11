@@ -417,6 +417,14 @@ export interface AgentApi {
   onStreamStart: (cb: () => void) => () => void;
   onStreamEnd: (cb: (data: { text: string }) => void) => () => void;
   onToolStart: (cb: (data: { action: string; target: string }) => void) => () => void;
+  listCaptureSources: () => Promise<import('./capture.js').CaptureSourceList>;
+  captureSource: (id: string) => Promise<import('./capture.js').CaptureResult>;
+  /** Shows the region overlay and resolves when the user has dragged an area or cancelled. */
+  captureRegion: () => Promise<import('./capture.js').CaptureResult>;
+  openCapturePermissionSettings: () => Promise<void>;
+  /** A screenshot taken with the global shortcut, already staged for the open chat. */
+  onScreenshotCaptured: (cb: (attachments: MessageAttachment[]) => void) => () => void;
+  onScreenshotProblem: (cb: (result: import('./capture.js').CaptureResult) => void) => () => void;
   openEditableFile: (filePath: string) => Promise<import('@flexcrew/core/services/workspace/fileEditing.js').OpenedFile>;
   saveEditableFile: (request: SaveFileRequest) => Promise<import('@flexcrew/core/services/workspace/fileEditing.js').SaveResult>;
   /** Run one command line in the open chat's terminal (Code: this computer, Cowork: the VM). */

@@ -4,8 +4,9 @@ import type { IpcMainInvokeEvent, WebContents } from 'electron';
  * Trust scopes for FlexCrew-owned renderers.
  * - `application`: the primary app window; may call every registered IPC route.
  * - `crew`: the floating Desktop Crew companion; may call only the routes its preload exposes.
+ * - `capture`: the screenshot region overlay; may only report the dragged rectangle or a cancel.
  */
-export type TrustScope = 'application' | 'crew';
+export type TrustScope = 'application' | 'crew' | 'capture';
 
 /**
  * Exactly the channels `preload/crew.ts` invokes. Keep the two in sync: anything else from the
@@ -23,6 +24,9 @@ export const CREW_ALLOWED_CHANNELS: ReadonlySet<string> = new Set([
   'crew:resolve-approval',
   'voice:transcribe',
 ]);
+
+/** Exactly the channels `preload/capture.ts` invokes. Keep the two in sync. */
+export const CAPTURE_ALLOWED_CHANNELS: ReadonlySet<string> = new Set(['capture:region-done', 'capture:region-cancel']);
 
 const trusted = new Map<number, TrustScope>();
 
@@ -51,6 +55,7 @@ export function isTrustedFlexCrewContents(contents: WebContents | null | undefin
 export function isChannelAllowedForScope(scope: TrustScope | null, channel: string | undefined): boolean {
   if (scope === 'application') return true;
   if (scope === 'crew') return !!channel && CREW_ALLOWED_CHANNELS.has(channel);
+  if (scope === 'capture') return !!channel && CAPTURE_ALLOWED_CHANNELS.has(channel);
   return false;
 }
 

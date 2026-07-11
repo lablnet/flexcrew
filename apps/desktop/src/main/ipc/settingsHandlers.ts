@@ -1,3 +1,4 @@
+import { syncScreenshotShortcut } from '../capture/captureHost.js';
 import { detectLocalAgents, installLinks } from '../localAgents/detection.js';
 import { verifyLocalAgent } from '../localAgents/runner.js';
 import { isLocalAgent, localAgentCatalog } from '@flexcrew/core/services/settings/types.js';
@@ -54,6 +55,7 @@ export function registerSettingsHandlers(
       assertSettingsIdle();
       const result = desktopSettings.savePreferences(input, prepareProviderSettings);
       crewWindowManager.syncWithPreferences();
+      syncScreenshotShortcut();
       publishSettingsState();
       event.sender.send('settings:changed');
       return result;

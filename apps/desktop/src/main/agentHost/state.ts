@@ -1,3 +1,5 @@
+import { sessionRuntimes, todayUsage } from './sessionRuntimes.js';
+import { ZERO_USAGE, describeBudgetBreach } from '@flexcrew/core/services/budget/usageBudget.js';
 import type { BranchStore } from '@flexcrew/core/services/session/conversationBranches.js';
 import { listWorkspaceArtifacts } from '@flexcrew/core/services/skills/SkillArtifacts.js';
 import { skillInfoForRole } from '@flexcrew/core/services/skills/SkillAccess.js';
@@ -161,6 +163,17 @@ function listSkillsForState(workspaceDir: string, config: AgentConfig, agent: Ag
   }
 }
 
+function sessionUsage(sessionName: string | undefined): DesktopAgentState['usage'] {
+  const runtime = sessionName ? sessionRuntimes().get(sessionName) : undefined;
+  return { session: runtime?.usage ?? ZERO_USAGE, day: todayUsage() };
+}
+
+/** Why this chat is held at a spending limit, in words for the banner; null while it may run. */
+function budgetPause(sessionName: string | undefined): DesktopAgentState['budgetPause'] {
+  const breach = sessionName ? sessionRuntimes().get(sessionName)?.gate.paused : null;
+  return breach ? { key: breach.key, message: describeBudgetBreach(breach) } : null;
+}
+
 export function buildAgentState(agent: AgentInstance, config: AgentConfig, sessionRoot: string, viewingScheduleRun: DesktopAgentState['viewingScheduleRun'], branches: BranchStore): Omit<DesktopAgentState, 'processing'> {
   const messages = messagesFromAgent(agent, sessionRoot, branches);
   const workspaceDir = config.projectRoot;
@@ -187,7 +200,10 @@ export function buildAgentState(agent: AgentInstance, config: AgentConfig, sessi
     permissionMode: config.permissionMode ?? getCoworkPermissionMode(),
     workspaceFiles: workspaceFilesForMode(mode),
     contextFiles: mergeContextFiles(extractContextFiles(messages), workspaceContextFiles(mode)),
-    todos: getSessionTodos(),
+    // A booted chat keeps its task list in its own scope; the process-wide list is the fallback.
+    todos: agent.scope ? [...agent.scope.todos] : getSessionTodos(),
+    usage: sessionUsage(config.sessionName),
+    budgetPause: budgetPause(config.sessionName),
     skills: listSkillsForState(workspaceDir, config, agent),
     designDocument: mode === 'design' ? loadDesignDocument(config, sessionRoot) : null,
     diagramDocument: mode === 'diagram' ? loadDiagramDocument(config, sessionRoot) : null,

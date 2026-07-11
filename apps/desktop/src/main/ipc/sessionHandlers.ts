@@ -22,6 +22,8 @@ import {
   listSkills,
   setAgentMode,
   setPermissionMode,
+  resumeBudget,
+  raiseBudgetLimit,
   sideChat,
 } from '../agentHost.js';
 import type { StagedAttachmentInput } from '@flexcrew/core/types/attachment.js';
@@ -145,6 +147,14 @@ export function registerSessionIpcHandlers(
 
   handle('agent:set-mode', async (_e, mode: AgentMode) => {
     return setAgentMode(mode);
+  });
+
+  // A chat held at a spending limit. Both act only on the chat that is open.
+  handle('agent:budget-resume', () => resumeBudget());
+  handle('agent:budget-raise', (event) => {
+    const state = raiseBudgetLimit();
+    event.sender.send('settings:changed');
+    return state;
   });
 
   handle('agent:set-permission-mode', async (_e, mode: PermissionMode) => {

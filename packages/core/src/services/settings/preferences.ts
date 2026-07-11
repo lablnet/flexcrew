@@ -66,6 +66,14 @@ export const preferencesSchema = z.object({
   contextWindow: optionalCount.default(null),
   maxTurns: optionalCount.default(null),
   maxBudgetUsd: z.number().positive().nullable().default(null),
+  /** Pause a chat before its next step once it has used this much; empty means no limit. */
+  chatTokenLimit: optionalCount.default(null),
+  chatCostLimitUsd: z.number().positive().nullable().default(null),
+  /** The same, for everything used today across all chats. */
+  dailyTokenLimit: optionalCount.default(null),
+  dailyCostLimitUsd: z.number().positive().nullable().default(null),
+  /** Chats that may work at the same time; further ones wait. Protects memory and tokens. */
+  maxRunningSessions: z.number().int().min(1).max(32).default(8),
   autoCompact: z.boolean().default(true),
   autoCompactThreshold: z.number().min(0.1).max(1).default(0.85),
   stream: z.boolean().default(true),
@@ -152,6 +160,11 @@ export const preferenceGroups = [
     { key: 'contextWindow', label: 'Context window override', description: 'Leave empty to use model defaults.', kind: 'number', min: 1 },
     { key: 'maxTurns', label: 'Maximum task turns', kind: 'number', min: 1 },
     { key: 'maxBudgetUsd', label: 'Task budget (USD)', kind: 'number', min: 0.01, step: 0.01 },
+    { key: 'chatTokenLimit', label: 'Pause a chat after (tokens)', description: 'When a chat has used this many tokens it pauses before its next step and asks whether to continue. Leave empty for no limit.', kind: 'number', min: 1 },
+    { key: 'chatCostLimitUsd', label: 'Pause a chat after (estimated USD)', description: 'The same, by estimated cost. Costs are estimates, not your provider\'s bill.', kind: 'number', min: 0.01, step: 0.01 },
+    { key: 'dailyTokenLimit', label: 'Daily limit (tokens)', description: 'Counts everything FlexCrew uses today, across all chats. Chats pause when it is reached.', kind: 'number', min: 1 },
+    { key: 'dailyCostLimitUsd', label: 'Daily limit (estimated USD)', kind: 'number', min: 0.01, step: 0.01 },
+    { key: 'maxRunningSessions', label: 'Maximum running chats', description: 'How many chats may work at the same time. Others wait their turn.', kind: 'number', min: 1, max: 32 },
     { key: 'autoCompact', label: 'Automatically compact context', kind: 'switch' },
     { key: 'autoCompactThreshold', label: 'Compact at context fraction', kind: 'number', min: 0.1, max: 1, step: 0.05 },
     { key: 'supervisorEnabled', label: 'Task supervisor', description: 'Run the existing task router before agent execution.', kind: 'switch' },

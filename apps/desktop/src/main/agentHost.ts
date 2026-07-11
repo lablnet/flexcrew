@@ -19,6 +19,8 @@ setCoworkPermissionMode
 import type { PermissionMode } from '@flexcrew/core/types/agent.js';
 import { normalizePermissionMode } from '@flexcrew/core/services/agent/approvalPolicy.js';
 import { onPermissionModeChange } from '@flexcrew/core/services/agent/permissionMode.js';
+import { RATE_LIMIT_WAIT_MESSAGE } from '@flexcrew/core/services/llm/providerLimiter.js';
+import { onSessionRuntimeChange, raiseReachedLimit, sessionRuntimes } from './agentHost/sessionRuntimes.js';
 import { getDesktopAppRoot } from './desktopPaths.js';
 import { pickDirectoryWithParent } from './dialogUtils.js';
 import { voicePresenceBus } from './voice/presenceBus.js';
@@ -180,6 +182,39 @@ function emit(channel: string, payload: unknown): void {
 function pushState(): void {
   const state = getCurrentState();
   if (state) emit('agent:state', state);
+}
+
+// A chat's usage, spending pause or wait for the provider changed: show it for the open chat.
+let shownProviderWait = false;
+onSessionRuntimeChange(sessionName => {
+  if (agentSession.config?.sessionName !== sessionName) return;
+  const waiting = !!sessionRuntimes().get(sessionName)?.providerWait;
+  if (turns.processing && waiting !== shownProviderWait) {
+    // A waiting chat says so instead of looking stuck on "thinking".
+    emit('agent:processing', { processing: true, status: waiting ? `${RATE_LIMIT_WAIT_MESSAGE}...` : 'thinking...' });
+  }
+  shownProviderWait = waiting;
+  pushState();
+});
+
+/** The user chose to continue the open chat past the spending limit that paused it. */
+export function resumeBudget(): DesktopAgentState | null {
+  const sessionName = agentSession.config?.sessionName;
+  if (sessionName) sessionRuntimes().get(sessionName)?.gate.resume();
+  return getCurrentState();
+}
+
+/** "Raise limit" on the open chat: raises the limit that paused it and lets it continue. */
+export function raiseBudgetLimit(): DesktopAgentState | null {
+  const sessionName = agentSession.config?.sessionName;
+  if (sessionName) raiseReachedLimit(sessionName);
+  pushState();
+  return getCurrentState();
+}
+
+/** Limits changed in Settings: chats that are now within them continue. */
+export function recheckBudgets(): void {
+  sessionRuntimes().recheckAll();
 }
 
 // Automatically sync state whenever any subagent is registered, invokes a tool, or finishes

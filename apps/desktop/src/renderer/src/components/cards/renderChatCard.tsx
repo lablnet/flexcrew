@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { CONTEXT_USAGE_CARD, type ChatCard } from '@flexcrew/core/services/cards/chatCards.js';
 import { parseContextBreakdown } from '@flexcrew/core/context/breakdown.js';
+import { formatUsage, parseUsageTotals } from '@flexcrew/core/services/budget/usageBudget.js';
 import { ContextUsageCard } from './ContextUsageCard.js';
 
 /**
@@ -10,7 +11,8 @@ import { ContextUsageCard } from './ContextUsageCard.js';
 export function renderChatCard(card: ChatCard): ReactNode | null {
   if (card.type === CONTEXT_USAGE_CARD) {
     const breakdown = parseContextBreakdown(card.data);
-    return breakdown ? <ContextUsageCard breakdown={breakdown} /> : null;
+    const usage = parseUsageTotals((card.data as { usage?: unknown } | null)?.usage);
+    return breakdown ? <ContextUsageCard breakdown={breakdown} usage={usage ? formatUsage(usage) : undefined} /> : null;
   }
   return null;
 }

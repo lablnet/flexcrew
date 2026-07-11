@@ -471,6 +471,9 @@ const agentApi = {
     ipcRenderer.on('agent:tool-start', sub);
     return () => ipcRenderer.removeListener('agent:tool-start', sub);
   },
+  // A chat held at a spending limit: continue once, or raise the limit that was reached.
+  resumeBudget: () => ipcRenderer.invoke('agent:budget-resume'),
+  raiseBudgetLimit: () => ipcRenderer.invoke('agent:budget-raise'),
   // Screenshots into chat. The host stages the image for the open chat and returns the attachment.
   listCaptureSources: () => ipcRenderer.invoke('capture:list-sources'),
   captureSource: (id: string) => ipcRenderer.invoke('capture:source', id),

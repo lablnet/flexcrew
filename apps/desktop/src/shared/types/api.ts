@@ -417,6 +417,10 @@ export interface AgentApi {
   onStreamStart: (cb: () => void) => () => void;
   onStreamEnd: (cb: (data: { text: string }) => void) => () => void;
   onToolStart: (cb: (data: { action: string; target: string }) => void) => () => void;
+  /** Continue the open chat past the spending limit that paused it. */
+  resumeBudget: () => Promise<DesktopAgentState | null>;
+  /** Raise the limit that paused the open chat (saved in Settings) and continue. */
+  raiseBudgetLimit: () => Promise<DesktopAgentState | null>;
   listCaptureSources: () => Promise<import('./capture.js').CaptureSourceList>;
   captureSource: (id: string) => Promise<import('./capture.js').CaptureResult>;
   /** Shows the region overlay and resolves when the user has dragged an area or cancelled. */

@@ -10,6 +10,7 @@ Sizes are rough estimates (S = days, M = 1-2 weeks, L = 3+ weeks), not commitmen
 
 | Section | State | Notes |
 |---|---|---|
+| 0. Per-session runtime | Partly | Core `AgentScope` is in (approvals, stop signal, todos, workspace, questions, bridges are per scope, with isolation tests). The desktop `SessionHostRegistry`, approvals inbox, provider limiter and budgets are not done. |
 | 15. Deep links | Shipped | `flexcrew://code/new`, `flexcrew://chat/<name>` |
 | 14. Screenshot capture | Shipped | Area, window or screen; global shortcut. macOS verified; Windows and Linux use the same Electron APIs but were not run. |
 | 5. Editable file pane | Shipped | Auto-save, revision check, Override/Discard |

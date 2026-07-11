@@ -3,6 +3,7 @@ import { evaluatePermission, loadPermissionRules } from './permissionRules.js';
 import { currentToolSignal } from './interrupt.js';
 import { getParentAgentContext } from '../../agent/parentContext.js';
 import { isIntegrationConfig } from '../connectors/agentPolicy.js';
+import { currentAgentScope } from '../../agent/scope.js';
 import { PLAN_MODE_DENIAL, permissionModeDecision, requiresExplicitDecision } from './approvalPolicy.js';
 
 let _handler: ApprovalHandler | null = null;
@@ -34,7 +35,11 @@ export async function requestApproval(
   // a helper agent inherits the mode it was started in.
   const mode = permissionModeDecision(parentCtx?.agent.config.permissionMode, type);
   if (mode === 'block') return [false, PLAN_MODE_DENIAL];
-  const projectRoot = parentCtx?.agent.config.projectRoot ?? _projectRoot;
+  const scope = currentAgentScope();
+  // The scope's own values when it sets them; the module-level ones are the single-agent fallback.
+  const handler = scope?.approvalHandler !== undefined ? scope.approvalHandler : _handler;
+  const fallbackRoot = scope?.approvalProjectRoot !== undefined ? scope.approvalProjectRoot : _projectRoot;
+  const projectRoot = parentCtx?.agent.config.projectRoot ?? fallbackRoot;
   if (projectRoot) {
     const rules = loadPermissionRules(projectRoot);
     const decisions = targets
@@ -51,13 +56,13 @@ export async function requestApproval(
   // Checked after permissions.json so a saved "deny" rule still wins over the mode.
   if (!explicit && mode === 'allow') return [true, 'allowed by permission mode'];
 
-  if (!_handler) {
+  if (!handler) {
     return explicit ? [false, 'No human approval handler is available.'] : [true, 'auto-approved'];
   }
 
   try {
     const handlerType = integration && type !== 'filesystem_access' ? 'integration_action' : type;
-    const [approved, message] = await _handler(
+    const [approved, message] = await handler(
       handlerType,
       integration ? `[${type}] ${details}` : details
     );

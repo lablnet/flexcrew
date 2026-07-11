@@ -2,6 +2,7 @@
  * Pluggable bridge for VM command execution (desktop injects a native implementation).
  */
 import { VmBridge } from '../../types/bridge.js';
+import { currentAgentScope } from '../../agent/scope.js';
 
 export type { VmBridge } from '../../types/bridge.js';
 
@@ -26,5 +27,6 @@ export function setVmBridge(next: VmBridge | null): void {
  * @author Muhammad Umer Farooq<umer@lablnet.com>
  */
 export function getVmBridge(): VmBridge | null {
-  return bridge;
+  const scoped = currentAgentScope()?.bridges.vm;
+  return scoped !== undefined ? scoped : bridge;
 }

@@ -1,3 +1,4 @@
+import { currentAgentScope, withAgentScope } from '../scope.js';
 import { safeAssistantMessage } from '../../services/skills/SkillSafeMessages.js';
 import { RunnableLambda } from '@langchain/core/runnables';
 import {
@@ -85,6 +86,10 @@ export function wrapAgentTool(
   const wrapped = Object.create(originalTool);
   // Wrap the invoke method
   wrapped.invoke = async (args: any, config: any) => {
+    // Re-enter the chat's scope if this call arrived outside it (a tool run by a host directly).
+    if (agent.scope && currentAgentScope() !== agent.scope) {
+      return withAgentScope(agent.scope, () => wrapped.invoke(args, config));
+    }
     const denied = await withParentAgentContext(
       { agent, role: agent.role, agentMode: agent.agentMode },
       () => authorizeIntegrationTool(agent, originalTool.name, args)

@@ -1,10 +1,12 @@
 import type { TaskTodo, TaskTodoStatus } from '../../types/taskTodo.js';
 import { getParentAgentContext } from '../../agent/parentContext.js';
+import { currentAgentScope } from '../../agent/scope.js';
 
 let sessionTodos: TaskTodo[] = [];
 
+/** A conversation branch has its own list; otherwise the chat's (`AgentScope`), else the process-wide one. */
 function currentTodos(): TaskTodo[] {
-  return getParentAgentContext()?.agent.conversationBranch?.todos ?? sessionTodos;
+  return getParentAgentContext()?.agent.conversationBranch?.todos ?? currentAgentScope()?.todos ?? sessionTodos;
 }
 
 export function getSessionTodos(): TaskTodo[] {
@@ -17,7 +19,9 @@ export function clearSessionTodos(): void {
 
 export function setSessionTodos(todos: TaskTodo[]): void {
   const branch = getParentAgentContext()?.agent.conversationBranch;
+  const scope = currentAgentScope();
   if (branch) branch.todos = todos;
+  else if (scope) scope.todos = todos;
   else sessionTodos = todos;
 }
 

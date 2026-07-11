@@ -2,6 +2,7 @@ import { StructuredTool } from '@langchain/core/tools';
 import { z } from 'zod';
 import { Workspace } from '../workspace/Workspace.js';
 import { getScopedParentAgentContext } from '../agent/parentContext.js';
+import { currentAgentScope } from '../agent/scope.js';
 
 export abstract class CoreTool<
   S extends z.ZodObject<any> = z.ZodObject<any>,
@@ -23,8 +24,9 @@ export abstract class CoreTool<
     return CoreTool._workspace;
   }
 
+  /** The calling agent's workspace, else the chat's (`AgentScope`), else the process-wide one. */
   protected get workspace(): Workspace {
-    return getScopedParentAgentContext()?.agent.workspace ?? CoreTool.workspace;
+    return getScopedParentAgentContext()?.agent.workspace ?? currentAgentScope()?.workspace ?? CoreTool.workspace;
   }
 
   constructor() {

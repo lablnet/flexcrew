@@ -7,6 +7,7 @@ import { AgentConfig, ContextUsage } from '../types/core.js';
 import { ContextManager } from '../context/manager.js';
 import { createChatModel, getModelDisplayName } from '../llm/factory.js';
 import { configureTools } from '../tools/registry.js';
+import { withAgentScope, type AgentScope } from './scope.js';
 import { BudgetTracker } from '../services/agent/budget.js';
 import { setParentAgentContext } from './parentContext.js';
 import { AgentMode, AgentRole } from '../types/agent.js';
@@ -60,6 +61,8 @@ export class BaseAgent implements AgentRuntime {
   sessionStore: SessionStorageProvider | SessionStore;
   storageProvider: StorageProvider;
   editSnapshots: EditSnapshotStore;
+  /** Set by a host that runs several agents at once; absent for one agent per process (CLI). */
+  scope?: AgentScope;
   checkpointer: FileCheckpointSaver;
   hookManager: HookManager;
   extraTools: StructuredTool[] = [];
@@ -263,7 +266,9 @@ export class BaseAgent implements AgentRuntime {
     maxToolCalls?: number,
     runConfig?: any
   ): Promise<any> {
-    return invokeAgent(this, userInput, attachedContext, maxToolCalls, runConfig);
+    // A scoped agent runs its whole turn (model calls, tools, approvals) inside its chat's scope.
+    const run = () => invokeAgent(this, userInput, attachedContext, maxToolCalls, runConfig);
+    return this.scope ? withAgentScope(this.scope, run) : run();
   }
 
   /**

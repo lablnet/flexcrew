@@ -1,3 +1,4 @@
+import { permissionModePromptNote } from '../services/agent/permissionMode.js';
 import { randomUUID } from 'node:crypto';
 import { skillDisclosureGuard } from '../services/skills/SkillProtection.js';
 import { executeGraphTurn } from './lifecycle/executeGraph.js';
@@ -110,6 +111,9 @@ export async function invokeAgent(
     if (relevant) skillPrompt = `Task-relevant skill suggestions:\n${relevant}`;
   }
   let contextBlock = agent.context.getContextForPrompt();
+  // The mode can change between turns, so it is stated per turn instead of in the system prompt.
+  const modeNote = permissionModePromptNote(agent.config.permissionMode);
+  if (modeNote) contextBlock = (contextBlock + '\n\n' + modeNote).trim();
   if (attachedContext) {
     // Append attached context to context block
     contextBlock = (contextBlock + '\n\n' + attachedContext).trim();

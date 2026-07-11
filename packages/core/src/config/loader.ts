@@ -1,4 +1,5 @@
 import { getFlexCrewEnv } from './env.js';
+import { normalizePermissionMode } from '../services/agent/approvalPolicy.js';
 import * as fs from 'fs';
 import * as path from 'path';
 import dotenv from 'dotenv';
@@ -164,7 +165,7 @@ export class ConfigManager {
       agentMode: ['cowork', 'integration'].includes(getFlexCrewEnv('MODE') ?? '')
         ? 'cowork'
         : 'build',
-      permissionMode: getFlexCrewEnv('PERMISSION_MODE') === 'act' ? 'act' : 'ask',
+      permissionMode: normalizePermissionMode(getFlexCrewEnv('PERMISSION_MODE')),
       supervisorEnabled: getFlexCrewEnv('SUPERVISOR') === 'true',
       connectedDirs: connectedDirsStr
         ? connectedDirsStr

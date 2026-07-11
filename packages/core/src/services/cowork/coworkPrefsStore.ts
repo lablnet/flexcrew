@@ -2,6 +2,7 @@
  * Desktop Cowork UI preferences (permission mode, etc.).
  */
 import type { PermissionMode } from '../../types/agent.js';
+import { normalizePermissionMode } from '../agent/approvalPolicy.js';
 import { desktopStorePath, nowIso, readJsonFile, writeJsonFile } from '../workspace/jsonFileStore.js';
 
 const STORE_FILE = 'cowork_prefs.json';
@@ -18,7 +19,7 @@ function emptyPrefs(): CoworkPrefs {
 function readPrefs(): CoworkPrefs {
   const raw = readJsonFile<Partial<CoworkPrefs>>(desktopStorePath(STORE_FILE), emptyPrefs());
   return {
-    permissionMode: raw.permissionMode === 'act' ? 'act' : 'ask',
+    permissionMode: normalizePermissionMode(raw.permissionMode),
     updatedAt: raw.updatedAt ?? nowIso(),
   };
 }

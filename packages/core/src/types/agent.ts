@@ -42,12 +42,17 @@ export type AgentMode = 'build' | 'chat' | 'cowork' | 'design' | 'diagram' | 'da
 export type ExecutionTier = 'host' | 'vm' | 'docker';
 
 /**
- * Cowork permission style: ask before acting or act without prompting.
+ * How much the agent may do without asking. The rules for each mode live in
+ * `services/agent/approvalPolicy.ts` (`permissionModeDecision`), nowhere else.
+ * - `ask`: ask before each action.
+ * - `accept-edits`: file edits are approved automatically; commands and everything else still ask.
+ * - `plan`: read and plan only; file changes and commands are blocked until a plan is approved.
+ * - `act`: act without asking, except for sensitive and high-impact actions.
  *
  * @since 0.1.0
  * @author Muhammad Umer Farooq<umer@lablnet.com>
  */
-export type PermissionMode = 'ask' | 'act';
+export type PermissionMode = 'ask' | 'accept-edits' | 'plan' | 'act';
 
 /**
  * Options passed when spawning a specialist subagent.

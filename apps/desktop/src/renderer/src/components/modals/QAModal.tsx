@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { HelpCircle } from 'lucide-react';
 import { Button } from '@lablnet/ui';
-import { AppDialog } from '@flexcrew/ui';
+import { AppDialog, MarkdownContent } from '@flexcrew/ui';
 import type { PendingQA } from '../../../../shared/types/qa.js';
 
 export type { PendingQA } from '../../../../shared/types/qa.js';
@@ -44,8 +44,8 @@ export function QAModal({ qa, onSubmit, onCancel }: QAModalProps) {
       open
       onOpenChange={(open) => { if (!open) onCancel(); }}
       icon={HelpCircle}
-      title="Quick questions"
-      description={`Question ${qIdx + 1} of ${qa.questions.length}`}
+      title={current.detail ? 'Review before continuing' : 'Quick questions'}
+      description={qa.questions.length > 1 ? `Question ${qIdx + 1} of ${qa.questions.length}` : undefined}
       footerStart={<Button variant="outline" onClick={onCancel}>Cancel</Button>}
       footer={
         <>
@@ -59,6 +59,12 @@ export function QAModal({ qa, onSubmit, onCancel }: QAModalProps) {
         </>
       }
     >
+      {current.detail && (
+        // A plan (or other long text) to read before choosing; scrolls inside the dialog.
+        <div aria-label="Details" className="mb-4 max-h-[45vh] overflow-y-auto rounded-lg border border-white/[0.08] bg-surface-code px-4 py-2">
+          <MarkdownContent content={current.detail} />
+        </div>
+      )}
       <p className="mb-3 mt-0 text-sm font-medium text-white">{current.question}</p>
       <div className="flex flex-col gap-2">
         {current.options.map((opt) => {

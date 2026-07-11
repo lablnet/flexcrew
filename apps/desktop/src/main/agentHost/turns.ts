@@ -54,7 +54,7 @@ import { resolve } from 'node:path';
 import type { DesktopSessionState } from './session.js';
 import type { AgentInstance } from '@flexcrew/core/types/agent_instance.js';
 import type { SideChatUpdate } from '../../shared/types/sideChat.js';
-import { actModeMustAsk } from '@flexcrew/core/services/agent/approvalPolicy.js';
+import { PLAN_MODE_DENIAL, permissionModeDecision } from '@flexcrew/core/services/agent/approvalPolicy.js';
 import { closeAppControlForOwner } from '@flexcrew/core/services/appControl/runtime.js';
 
 export interface SideTurn {
@@ -129,13 +129,11 @@ export function createDesktopTurns({
     });
 
     setGlobalApprovalHandler(async (type: ApprovalType, details: string) => {
-      if (
-        session.config?.permissionMode === 'act' &&
-        // Act mode still asks for sensitive and high-impact kinds (approvalPolicy.ts).
-        !actModeMustAsk(type)
-      ) {
-        return [true, 'act-without-asking', false];
-      }
+      // The chat's permission mode (approvalPolicy.ts). Core applies the same rule before it gets
+      // here; this covers requests made without an agent context.
+      const byMode = permissionModeDecision(session.config?.permissionMode, type);
+      if (byMode === 'allow') return [true, 'allowed by permission mode', false];
+      if (byMode === 'block') return [false, PLAN_MODE_DENIAL, false];
       if (session.config && shouldAutoApprove(type, session.config, approvalSession)) {
         return [true, 'auto-approved', false];
       }

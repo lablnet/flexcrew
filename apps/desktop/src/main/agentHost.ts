@@ -17,6 +17,8 @@ import {
 setCoworkPermissionMode
 } from '@flexcrew/core/services/cowork/coworkPrefsStore.js';
 import type { PermissionMode } from '@flexcrew/core/types/agent.js';
+import { normalizePermissionMode } from '@flexcrew/core/services/agent/approvalPolicy.js';
+import { onPermissionModeChange } from '@flexcrew/core/services/agent/permissionMode.js';
 import { getDesktopAppRoot } from './desktopPaths.js';
 import { pickDirectoryWithParent } from './dialogUtils.js';
 import { voicePresenceBus } from './voice/presenceBus.js';
@@ -210,13 +212,26 @@ export async function askFinance(id: string, revision: number, question: string)
   return getCurrentState();
 }
 
-export async function setPermissionMode(mode: PermissionMode): Promise<DesktopAgentState> {
-  if (!agentSession.config || !agentSession.boot) throw new Error('Agent not initialized');
+/** Apply a mode to the open chat: the host's config, the running agent's config, and the saved choice. */
+function applyPermissionMode(mode: PermissionMode): void {
+  if (!agentSession.config || !agentSession.boot) return;
   agentSession.config.permissionMode = mode;
+  // Core reads the mode from the agent's own config when it decides an approval.
+  agentSession.boot.agent.config.permissionMode = mode;
   setCoworkPermissionMode(mode);
   pushState();
+}
+
+export async function setPermissionMode(mode: PermissionMode): Promise<DesktopAgentState> {
+  if (!agentSession.config || !agentSession.boot) throw new Error('Agent not initialized');
+  applyPermissionMode(normalizePermissionMode(mode));
   return readState();
 }
+
+// An approved plan ends Plan mode from inside core; follow it for the chat that is open.
+onPermissionModeChange(({ sessionName, mode }) => {
+  if (agentSession.config?.sessionName === sessionName) applyPermissionMode(mode);
+});
 
 export function listSlashCommands(): SlashCommandInfo[] {
   if (!agentSession.boot) return [];

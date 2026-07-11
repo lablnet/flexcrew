@@ -73,7 +73,7 @@ export const preferencesSchema = z.object({
   persistHistory: z.boolean().default(true),
   verbose: z.boolean().default(false),
   respectGitignore: z.boolean().default(true),
-  permissionMode: z.enum(['ask', 'act']).default('ask'),
+  permissionMode: z.enum(['ask', 'accept-edits', 'plan', 'act']).default('ask'),
   autoApproveEdits: z.boolean().default(false),
   autoApproveShell: z.boolean().default(false),
   supervisorEnabled: z.boolean().default(false),
@@ -155,7 +155,7 @@ export const preferenceGroups = [
     { key: 'appendSystemPrompt', label: 'Additional instructions', kind: 'textarea' },
   ] },
   { id: 'permissions', title: 'Permissions & workspace', description: 'Choose approval defaults and workspace access.', fields: [
-    { key: 'permissionMode', label: 'Default approval mode', kind: 'select', choices: ['ask','act'] },
+    { key: 'permissionMode', label: 'Default approval mode', kind: 'select', choices: ['ask','accept-edits','plan','act'] },
     { key: 'autoApproveEdits', label: 'Automatically approve file edits', kind: 'switch' },
     { key: 'autoApproveShell', label: 'Automatically approve shell commands', kind: 'switch' },
     { key: 'respectGitignore', label: 'Respect .gitignore', description: 'Keep ignored files out of workspace tools.', kind: 'switch' },

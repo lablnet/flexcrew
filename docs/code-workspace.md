@@ -77,3 +77,32 @@ row per category:
 The numbers are estimates made on your computer, the same ones the header's usage ring uses, and
 the rows always add up to the "used" total. In the terminal app `/context` prints the same table
 as text.
+
+## Permission modes: Ask, Accept edits, Plan, Act
+
+The button beside the folder in the message box sets how much FlexCrew may do in this chat without
+asking. You can change it at any time, also while a task is running.
+
+| Mode | File edits | Commands | Deleting files | Sensitive actions* |
+|---|---|---|---|---|
+| **Ask** (default) | asks | asks | asks | asks |
+| **Accept edits** | applied without asking | asks | asks | asks |
+| **Plan** | blocked | blocked | blocked | asks |
+| **Act** | applied | run | asks | asks |
+
+\* Sensitive actions always ask, in every mode: internet access from the VM, actions in connected
+apps, access to folders outside the workspace, launching an app to test it, and the background
+browser's first page or any local address.
+
+**Plan mode.** FlexCrew may read files, search and browse, but cannot change anything. When it has
+a plan it shows it to you with three choices:
+
+- *Approve, and accept file edits without asking*: switches the chat to Accept edits and starts.
+- *Approve, and ask before each change*: switches the chat to Ask and starts.
+- *Keep planning*: nothing changes; tell it what to revise. Closing the dialog does the same.
+
+Approving a plan never switches to Act. A "deny" rule in the project's `permissions.json` still
+wins in every mode, and an "allow" rule there does not override Plan mode.
+
+"Edits" in Accept edits means creating, overwriting, editing and moving files and creating
+folders. Deleting a file is not an edit and still asks.

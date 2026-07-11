@@ -124,6 +124,8 @@ export const preferencesSchema = z.object({
   crewCustomAvatarPath: z.string().trim().max(1024).refine(value => value === '' || AVATAR_PATH_PATTERN.test(value), { message: 'Choose an absolute path to a PNG, JPEG, GIF or WebP image.' }).default(''),
   crewAlwaysOnTop: z.boolean().default(true),
   crewGlobalShortcut: acceleratorSchema('CommandOrControl+Shift+Space'),
+  /** Global shortcut that captures a screen region into the open chat; empty turns it off. */
+  screenshotShortcut: acceleratorSchema('CommandOrControl+Alt+S', true),
 }).superRefine((preferences, context) => {
   const profiles = preferences.vmEnvironments;
   if (new Set(profiles.map(item => item.id)).size !== profiles.length) context.addIssue({ code: 'custom', path: ['vmEnvironments'], message: 'Environment IDs must be unique.' });
@@ -137,6 +139,7 @@ export type PreferencesInput = Omit<DesktopPreferences, 'proxyPasswordId'> & { p
 export const preferenceGroups = [
   { id: 'general', title: 'General', description: 'Make FlexCrew work the way you do.', fields: [
     { key: 'defaultMode', label: 'Start in', description: 'Choose the opening mode for the next app launch.', kind: 'select', choices: ['chat','cowork','build'] },
+    { key: 'screenshotShortcut', label: 'Screenshot shortcut', description: 'Press these keys anywhere on your computer to select part of the screen and attach it to the open chat. Clear it to turn the shortcut off.', kind: 'shortcut' },
     { key: 'stream', label: 'Stream responses', description: 'Show answers as they are generated.', kind: 'switch' },
     { key: 'showTokenUsage', label: 'Show token usage', description: 'Display conversation context usage.', kind: 'switch' },
     { key: 'persistHistory', label: 'Save conversation history', description: 'Turning off stops saving immediately. Turning on applies to new chats, so private messages are not saved retroactively. Previously saved chats remain.', kind: 'switch' },
@@ -177,4 +180,4 @@ export const preferenceGroups = [
     { key: 'desktopControlAllowAnyApp', label: 'Allow any non-blocked app without prompting', description: 'Skips first-use per-app prompts while keeping credential and security apps blocked.', kind: 'switch' },
     { key: 'desktopControlAdapter', label: 'Model tool adapter', description: 'Controls how your selected model interacts with desktop apps. Auto and Unified work with any model; Native uses built-in computer-use formatting on supported Claude and OpenAI models without switching your model.', kind: 'select', choices: ['auto', 'unified', 'native'] },
   ] },
-] satisfies Array<{ id: string; title: string; description: string; fields: Array<{ key: keyof DesktopPreferences; label: string; description?: string; kind: 'switch'|'select'|'number'|'text'|'textarea'|'lines'; choices?: string[]; min?: number; max?: number; step?: number }> }>;
+] satisfies Array<{ id: string; title: string; description: string; fields: Array<{ key: keyof DesktopPreferences; label: string; description?: string; kind: 'switch'|'select'|'number'|'text'|'textarea'|'lines'|'shortcut'; choices?: string[]; min?: number; max?: number; step?: number }> }>;

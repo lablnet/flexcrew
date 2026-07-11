@@ -11,6 +11,7 @@ Sizes are rough estimates (S = days, M = 1-2 weeks, L = 3+ weeks), not commitmen
 | Section | State | Notes |
 |---|---|---|
 | 15. Deep links | Shipped | `flexcrew://code/new`, `flexcrew://chat/<name>` |
+| 14. Screenshot capture | Shipped | Area, window or screen; global shortcut. macOS verified; Windows and Linux use the same Electron APIs but were not run. |
 | 5. Editable file pane | Shipped | Auto-save, revision check, Override/Discard |
 | 10a. Plan and Accept-edits modes | Shipped | `present_plan`, four-mode menu. `auto` arrives with 10b. |
 | 12b. `/context` breakdown | Shipped | Card on desktop, table in the terminal app |

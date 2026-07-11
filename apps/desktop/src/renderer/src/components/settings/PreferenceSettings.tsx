@@ -5,6 +5,7 @@ import { preferenceGroups, type DesktopPreferences } from '@flexcrew/core/servic
 import type { SettingsSnapshot } from '@flexcrew/core/services/settings/types.js';
 import { SettingsSwitch } from './ModelList.js';
 import { settingsInputClass } from './ProviderSettings.js';
+import { ShortcutField } from './ShortcutField.js';
 
 interface Field { key: keyof DesktopPreferences; label: string; description?: string; kind: string; choices?: string[]; min?: number; max?: number; step?: number }
 
@@ -37,6 +38,7 @@ export function PreferenceSettings({ section, snapshot, disabled, onSaved, onDir
           <div><label htmlFor={`setting-${field.key}`} className="text-sm font-medium text-white">{field.label}</label>{field.description && <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{field.description}</p>}</div>
           {field.kind === 'switch' ? <SettingsSwitch checked={!!value} disabled={busy || disabled} label={field.label} onChange={checked => update(field.key, checked)} />
             : field.kind === 'select' ? <select id={`setting-${field.key}`} className={settingsInputClass} value={String(value ?? 'automatic')} onChange={e => update(field.key, e.target.value === 'automatic' ? null : e.target.value)}>{field.choices?.map(choice => <option key={choice} value={choice}>{choice === 'build' ? 'Code' : choice.charAt(0).toUpperCase() + choice.slice(1)}</option>)}</select>
+            : field.kind === 'shortcut' ? <ShortcutField id={`setting-${field.key}`} value={String(value ?? '')} onChange={next => update(field.key, next)} clearable disabled={busy || disabled} />
             : field.kind === 'textarea' || field.kind === 'lines' ? <textarea id={`setting-${field.key}`} rows={field.kind === 'textarea' ? 5 : 3} className={settingsInputClass} value={Array.isArray(value) ? value.join('\n') : String(value ?? '')} onChange={e => update(field.key, field.kind === 'lines' ? e.target.value.split('\n') : e.target.value)} />
             : <input id={`setting-${field.key}`} type={field.kind === 'number' ? 'number' : 'text'} className={settingsInputClass} value={String(value ?? '')} min={field.min} max={field.max} step={field.step ?? 1} placeholder={field.kind === 'number' ? 'Automatic / no override' : 'Not configured'} onChange={e => update(field.key, field.kind === 'number' ? e.target.value === '' ? null : Number(e.target.value) : e.target.value)} />}
         </div>;

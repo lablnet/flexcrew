@@ -1,0 +1,39 @@
+import { describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+vi.mock('electron', () => ({}));
+const { CAPTURE_ALLOWED_CHANNELS, CREW_ALLOWED_CHANNELS, isChannelAllowedForScope } = await import('./ipcSecurity.js');
+
+/** Channels a preload file invokes, read from its source. */
+function invokedChannels(file: string): string[] {
+  const source = readFileSync(fileURLToPath(new URL(`../preload/${file}`, import.meta.url)), 'utf8');
+  return [...new Set([...source.matchAll(/ipcRenderer\.invoke\(\s*'([^']+)'/g)].map(match => match[1]!))].sort();
+}
+
+describe('IPC trust scopes', () => {
+  it('the screenshot overlay may only report a region or cancel', () => {
+    expect([...CAPTURE_ALLOWED_CHANNELS].sort()).toEqual(['capture:region-cancel', 'capture:region-done']);
+    for (const channel of ['capture:region', 'capture:source', 'capture:list-sources', 'agent:send-message', 'files:write', 'terminal:run', 'settings:get', 'agent:approve']) {
+      expect(isChannelAllowedForScope('capture', channel)).toBe(false);
+    }
+    expect(isChannelAllowedForScope('capture', 'capture:region-done')).toBe(true);
+    expect(isChannelAllowedForScope('capture', undefined)).toBe(false);
+  });
+
+  it('the overlay and Crew preloads invoke exactly their allowlists', () => {
+    expect(invokedChannels('capture.ts')).toEqual([...CAPTURE_ALLOWED_CHANNELS].sort());
+    expect(invokedChannels('crew.ts')).toEqual([...CREW_ALLOWED_CHANNELS].sort());
+  });
+
+  it('the Crew cannot take screenshots, write files or run commands', () => {
+    for (const channel of ['capture:region', 'capture:source', 'files:write', 'files:open', 'terminal:run', 'capture:region-done']) {
+      expect(isChannelAllowedForScope('crew', channel)).toBe(false);
+    }
+  });
+
+  it('unknown senders may call nothing', () => {
+    expect(isChannelAllowedForScope(null, 'capture:region-done')).toBe(false);
+    expect(isChannelAllowedForScope(null, 'settings:get')).toBe(false);
+  });
+});

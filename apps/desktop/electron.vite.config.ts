@@ -49,6 +49,7 @@ export default defineConfig({
           index: resolve('src/preload/index.ts'),
           datahubMonitor: resolve('src/preload/datahubMonitor.ts'),
           crew: resolve('src/preload/crew.ts'),
+          capture: resolve('src/preload/capture.ts'),
         },
         // All preloads are emitted as CommonJS (`[name].cjs`). The sandboxed Desktop Crew window cannot
         // load an ES-module preload, and electron-vite supports only a single preload output, so every

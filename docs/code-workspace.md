@@ -134,3 +134,24 @@ Some files open **view-only**, with the reason shown under the header:
 
 Files outside the folders connected to FlexCrew cannot be opened at all, including through a
 shortcut (symlink) that points outside.
+
+## Screenshots into chat
+
+Attach a picture of your screen to a message without leaving FlexCrew.
+
+- In any message box, press **+** and choose **Take a screenshot**. Pick **Select an area** and
+  drag over what you want, or click a screen or window in the list.
+- Or press the **screenshot shortcut** anywhere on your computer (default `Ctrl/Cmd+Alt+S`) to
+  select an area straight away. Change or clear it in Settings → General → Screenshot shortcut.
+- While selecting an area: **Esc**, a right-click, a plain click without dragging, or switching to
+  another app cancels. Nothing is captured when you cancel.
+
+The picture is attached to the message box of the open chat as a PNG. It is **not sent** until
+you send the message, and you can remove it like any other attachment. The usual attachment size
+limits apply; very large screens are scaled down to 3840 pixels on the long edge.
+
+**macOS permission.** The first time, macOS must allow FlexCrew to record the screen. FlexCrew
+explains this and offers to open System Settings (Privacy & Security → Screen & System Audio
+Recording). Turn FlexCrew on there and restart it. FlexCrew only captures when you ask it to.
+
+Screenshots always show *this* computer, also in a chat that works on a remote machine.

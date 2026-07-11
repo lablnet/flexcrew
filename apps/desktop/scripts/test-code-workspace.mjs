@@ -5,7 +5,7 @@
  */
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, resolve, join } from 'node:path';
-import { mkdtempSync, writeFileSync, rmSync, mkdirSync, realpathSync, existsSync, readFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, writeSync, rmSync, mkdirSync, realpathSync, existsSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
@@ -19,16 +19,17 @@ if (!process.versions.electron) {
   writeFileSync(entry, `const {app}=require('electron');app.setPath('userData',${JSON.stringify(join(home, 'electron'))});app.whenReady().then(()=>import(${JSON.stringify(import.meta.url)})).catch(error=>{console.error(error);app.exit(1);});`);
   const env = { ...process.env, FLEXCREW_HOME: home };
   delete env.ELECTRON_RUN_AS_NODE;
-  const result = spawnSync(binary, [entry], { cwd: desktop, env, stdio: 'inherit', timeout: 120000 });
+  const result = spawnSync(binary, [entry], { cwd: desktop, env, stdio: 'inherit', timeout: 300000 });
   rmSync(home, { recursive: true, force: true });
-  if (result.status !== 0) {
+  // Electron exits cleanly (status 0) when the timeout stops it, so a timeout is checked first.
+  if (result.error || result.status !== 0) {
     console.error(result.error ?? `Code workspace test failed (${result.signal ?? result.status})`);
     process.exit(1);
   }
   process.exit(0);
 }
 
-const { app, BrowserWindow, dialog } = await import('electron');
+const { app, BrowserWindow, dialog, desktopCapturer, nativeImage, systemPreferences } = await import('electron');
 const core = filename => import(pathToFileURL(resolve(desktop, '../../packages/core/dist', filename)).href);
 const home = process.env.FLEXCREW_HOME;
 const project = realpathSync(mkdtempSync(join(home, 'project-')));
@@ -103,6 +104,8 @@ const server = createServer((request, response) => {
 });
 
 const sleep = ms => new Promise(done => setTimeout(done, ms));
+/** Image pixels per screen point for a capture of `display` (captures are capped at 3840 px). */
+const captureScale = display => Math.min(display.scaleFactor, 3840 / Math.max(display.size.width, display.size.height));
 let win;
 const consoleLines = [];
 const evaluate = code => win.webContents.executeJavaScript(code);
@@ -114,7 +117,9 @@ const waitFor = async (predicate, failure, timeout = 8000) => {
   }
   assert.fail(failure);
 };
-const step = name => console.log(`  ✓ ${name}`);
+// Written synchronously: the app exits right after the last check and buffered output would be lost.
+const say = line => writeSync(1, `${line}\n`);
+const step = name => say(`  ✓ ${name}`);
 /** With FLEXCREW_TEST_SHOTS=<folder>, saves a screenshot per feature for a visual check. */
 const shot = async name => {
   const folder = process.env.FLEXCREW_TEST_SHOTS;
@@ -353,7 +358,11 @@ try {
 
   // Real text input (Monaco reads the browser's edit context, which scripted DOM edits bypass).
   const typeInEditor = async text => {
+    // Text input goes to the focused page of the frontmost window.
+    win.show();
     win.focus();
+    win.webContents.focus();
+    await sleep(150);
     await evaluate(`document.querySelector('.monaco-editor textarea, .monaco-editor .native-edit-context').focus()`);
     await win.webContents.insertText(text);
   };
@@ -383,6 +392,92 @@ try {
   await waitFor(() => evaluate(`!document.querySelector('.monaco-editor')`), 'The file pane did not close');
   step('file pane: a change on disk stops auto-save and offers Override or Discard');
 
+  // ---- Screenshot capture into chat -------------------------------------------------------------
+  // The real screen is never read in this test (it would also raise the macOS permission prompt):
+  // the system capture calls are replaced with fakes that return solid images.
+  const fakeImage = (width, height) => nativeImage.createFromBitmap(Buffer.alloc(width * height * 4, 180), { width, height });
+  const { screen: electronScreen } = await import('electron');
+  const mainDisplay = electronScreen.getDisplayNearestPoint(electronScreen.getCursorScreenPoint());
+  let screenAccess = 'denied';
+  let captureCalls = 0;
+  systemPreferences.getMediaAccessStatus = () => screenAccess;
+  desktopCapturer.getSources = async options => {
+    captureCalls += 1;
+    const size = options.thumbnailSize;
+    const all = [
+      { id: 'screen:1:0', name: 'Entire screen', display_id: String(mainDisplay.id), thumbnail: fakeImage(size.width, size.height) },
+      { id: 'window:42:0', name: 'Fixture window', display_id: '', thumbnail: fakeImage(size.width, size.height) },
+      { id: 'window:43:0', name: 'Hidden window', display_id: '', thumbnail: nativeImage.createEmpty() },
+    ];
+    return all.filter(source => options.types.includes(source.id.split(':')[0]));
+  };
+  const openScreenshotPicker = async () => {
+    await evaluate(`document.querySelector('button[title="Add attachment"]').click()`);
+    assert.ok(await clickButton('Take a screenshot'), 'The attachment menu must offer a screenshot');
+  };
+
+  // Without the macOS permission the picker explains it and captures nothing.
+  await openScreenshotPicker();
+  if (process.platform === 'darwin') {
+    await waitFor(() => evaluate(`document.querySelector('[role="dialog"]')?.innerText.includes('Open System Settings')`), 'The permission must be explained');
+    assert.equal(captureCalls, 0, 'Nothing may be captured without permission');
+    assert.equal((await api('captureRegion')).status, 'permission-needed');
+    assert.equal((await api('captureSource', 'screen:1:0')).status, 'permission-needed');
+    await shot('screenshot-permission');
+    await clickButton('Not now');
+    screenAccess = 'granted';
+    await openScreenshotPicker();
+  }
+  step('screenshot: without the screen-recording permission the app explains it and captures nothing');
+
+  // With permission: screens and windows are listed (unusable ones left out) and one click attaches.
+  await waitFor(() => evaluate(`document.querySelector('[role="dialog"]')?.innerText.includes('Fixture window')`), 'The picker did not list the windows');
+  const picker = await evaluate(`document.querySelector('[role="dialog"]').innerText`);
+  assert.ok(picker.includes('Select an area') && picker.includes('Entire screen') && !picker.includes('Hidden window'));
+  await shot('screenshot-picker');
+  await clickButton('Fixture window');
+  await waitFor(async () => (await evaluate(`!document.querySelector('[role="dialog"]')`)), 'The picker must close after a capture');
+  const beforeSend = (await evaluate('window.agentApi.getState()')).messages.length;
+  await waitFor(() => evaluate(`document.body.innerText.includes('Screenshot_20')`), 'The screenshot was not attached to the message box');
+  assert.equal((await evaluate('window.agentApi.getState()')).messages.length, beforeSend, 'A screenshot must be attached, never sent');
+  step('screenshot: choosing a window attaches the picture to the message box without sending');
+
+  // Host validation.
+  assert.match(await refused('captureSource', 'file:///etc/passwd'), /Choose a screen or window/);
+  assert.match(await refused('captureSource', 42), /Choose a screen or window/);
+  assert.equal((await api('captureSource', 'window:999:0')).status, 'failed');
+
+  // Region: the overlay appears, only the overlay's own message counts, and the crop is staged.
+  const overlayWindow = () => BrowserWindow.getAllWindows().find(window => window.getTitle() === 'FlexCrew screenshot' && !window.isDestroyed());
+  let regionResult = evaluate('window.agentApi.captureRegion()');
+  await waitFor(() => !!overlayWindow() && !overlayWindow().webContents.isLoading(), 'The region overlay did not open');
+  // The application window cannot answer for the overlay.
+  await evaluate(`window.electron.ipcRenderer.invoke('capture:region-done', { x: 0, y: 0, width: 500, height: 500 }).catch(() => null)`);
+  await sleep(150);
+  assert.ok(overlayWindow(), 'Only the overlay may report a region');
+  assert.equal(await overlayWindow().webContents.executeJavaScript(`typeof window.captureOverlay.done === 'function' && typeof window.require === 'undefined' && typeof window.agentApi === 'undefined'`), true, 'The overlay must expose only its two messages');
+  // Not awaited: the overlay is destroyed while this call is in flight, so it never settles.
+  const inOverlay = code => { void overlayWindow().webContents.executeJavaScript(code).catch(() => {}); };
+  inOverlay(`window.captureOverlay.done({ x: 20, y: 30, width: 200, height: 100 })`);
+  const region = await regionResult;
+  assert.equal(region.status, 'captured');
+  assert.match(region.attachments[0].name, /^Screenshot_\d{4}-\d{2}-\d{2}_at_/);
+  assert.equal(overlayWindow(), undefined, 'The overlay must close after a selection');
+  const cropped = nativeImage.createFromDataURL((await api('readAttachmentPreview', region.attachments[0].storedPath)).dataUrl).getSize();
+  const scale = captureScale(mainDisplay);
+  assert.ok(Math.abs(cropped.width - 200 * scale) <= 2 && Math.abs(cropped.height - 100 * scale) <= 2, `The crop must match the dragged area (got ${cropped.width}x${cropped.height})`);
+
+  // Esc, a stray click and a closed overlay all cancel without capturing.
+  for (const cancel of [() => inOverlay('window.captureOverlay.cancel()'), () => inOverlay('window.captureOverlay.done({ x: 5, y: 5, width: 2, height: 2 })'), w => w.close()]) {
+    regionResult = evaluate('window.agentApi.captureRegion()');
+    await waitFor(() => !!overlayWindow() && !overlayWindow().webContents.isLoading(), 'The region overlay did not open');
+    const calls = captureCalls;
+    cancel(overlayWindow());
+    assert.equal((await regionResult).status, 'cancelled');
+    assert.equal(captureCalls, calls, 'A cancelled selection must not read the screen');
+  }
+  step('screenshot: a dragged area is cropped and attached; Esc, a click or closing the overlay cancels');
+
   // The terminal belongs to its chat.
   await evaluate(`window.agentApi.newSession('chat')`);
   await waitFor(async () => (await evaluate('window.agentApi.getState()')).agentMode === 'chat', 'Chat mode did not open');
@@ -397,7 +492,7 @@ try {
   await waitFor(async () => (await evaluate('window.agentApi.terminalSnapshot()')).tabs.length === 1, 'The chat lost its terminal tab');
   step('deep link: flexcrew://chat/<name> opens that chat, with its terminal intact');
 
-  console.log('Code workspace: all checks passed.');
+  say('Code workspace: all checks passed.');
   server.close();
   app.exit(0);
 } catch (error) {

@@ -35,6 +35,7 @@ import {
   setPrimaryWindowFactory,
 } from './windowRegistry.js';
 import { createDeepLinkQueue, openDeepLink } from './deepLinks.js';
+import { screenshotShortcut, syncScreenshotShortcut } from './capture/captureHost.js';
 import { createDesktopDeepLinkDeps } from './deepLinkHost.js';
 import { DEEP_LINK_SCHEME, findDeepLinkArgument } from '../shared/deepLinks.js';
 
@@ -194,6 +195,7 @@ app.whenReady().then(() => {
   } catch (error) {
     console.error('Desktop Crew could not start:', error);
   }
+  syncScreenshotShortcut();
   try {
     scheduleRuntime = getDataHubScheduleRunner();
     scheduleRuntime.start();
@@ -216,6 +218,7 @@ app.on('before-quit', event => {
   desktopControlService.dispose();
   shutdownAppControl();
   shutdownTerminals();
+  screenshotShortcut.dispose();
   disposeVoiceRuntimes();
   if (!nativeShutdownStarted && ['starting', 'running', 'error'].includes(getHypermachine().getStatus().state)) {
     event.preventDefault();

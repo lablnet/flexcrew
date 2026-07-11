@@ -471,6 +471,9 @@ const agentApi = {
     ipcRenderer.on('agent:tool-start', sub);
     return () => ipcRenderer.removeListener('agent:tool-start', sub);
   },
+  // Editable file pane: the host checks the path, the scope and the revision a save is based on.
+  openEditableFile: (filePath: string) => ipcRenderer.invoke('files:open', filePath),
+  saveEditableFile: (request: import('../shared/types/api.js').SaveFileRequest) => ipcRenderer.invoke('files:write', request),
   // The user's terminal for the open chat. The host decides the chat, folder and target.
   terminalRun: (command: string, tabId?: string) => ipcRenderer.invoke('terminal:run', command, tabId),
   terminalSnapshot: () => ipcRenderer.invoke('terminal:snapshot'),

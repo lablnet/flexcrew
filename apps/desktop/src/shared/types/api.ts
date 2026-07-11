@@ -34,6 +34,15 @@ export interface VoiceCallSummaryInput {
 /** Outcome of a call summary; `added: false` covers skipped (setting off, too short, chat changed) and failed. */
 export type VoiceCallSummaryResult = import('@flexcrew/core/services/voice/callSummary.js').CallSummaryResult;
 
+/** A save from the editable file pane; `baseRevision` is the revision the edit started from. */
+export interface SaveFileRequest {
+  filePath: string;
+  content: string;
+  baseRevision: import('@flexcrew/core/services/workspace/fileEditing.js').FileRevision;
+  /** The user chose to keep their text over a newer version on disk. */
+  override?: boolean;
+}
+
 export interface AgentApi {
   getVmStatus(): Promise<DesktopAgentState['vmStatus']>;
   getNativeRuntime(): Promise<import('@flexcrew/core/types/nativeRuntime.js').NativeRuntimeStatus>;
@@ -408,6 +417,8 @@ export interface AgentApi {
   onStreamStart: (cb: () => void) => () => void;
   onStreamEnd: (cb: (data: { text: string }) => void) => () => void;
   onToolStart: (cb: (data: { action: string; target: string }) => void) => () => void;
+  openEditableFile: (filePath: string) => Promise<import('@flexcrew/core/services/workspace/fileEditing.js').OpenedFile>;
+  saveEditableFile: (request: SaveFileRequest) => Promise<import('@flexcrew/core/services/workspace/fileEditing.js').SaveResult>;
   /** Run one command line in the open chat's terminal (Code: this computer, Cowork: the VM). */
   terminalRun: (command: string, tabId?: string) => Promise<import('@flexcrew/core/types/terminal.js').TerminalTabInfo>;
   terminalSnapshot: () => Promise<import('@flexcrew/core/types/terminal.js').TerminalSnapshot>;

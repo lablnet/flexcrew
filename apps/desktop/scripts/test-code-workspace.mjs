@@ -86,6 +86,16 @@ const waitFor = async (predicate, failure, timeout = 8000) => {
   assert.fail(failure);
 };
 const step = name => console.log(`  ✓ ${name}`);
+/** With FLEXCREW_TEST_SHOTS=<folder>, saves a screenshot per feature for a visual check. */
+const shot = async name => {
+  const folder = process.env.FLEXCREW_TEST_SHOTS;
+  if (!folder) return;
+  // An occluded window stops painting, so a capture would show an old frame.
+  win.showInactive();
+  win.webContents.invalidate();
+  await sleep(400);
+  writeFileSync(join(folder, `${name}.png`), (await win.webContents.capturePage()).toPNG());
+};
 
 try {
   await import(pathToFileURL(resolve(desktop, 'out/main/index.js')).href);
@@ -110,6 +120,10 @@ try {
   await new Promise(done => server.listen(0, '127.0.0.1', done));
   const endpoint = `http://127.0.0.1:${server.address().port}/v1`;
   await evaluate(`(async()=>{const s=await window.agentApi.getSettings();await window.agentApi.saveProvider({id:'compatible',model:'fixture-chat',endpoint:${JSON.stringify(endpoint)},apiKey:'local-fixture-key',sessionOnly:true,enabledModels:['fixture-chat'],revision:s.revision,makeDefault:true});return true;})()`);
+
+  // A fresh home shows the first-run setup over the app; leave it as a user would.
+  await evaluate(`Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim() === 'Skip setup')?.click()`);
+  await sleep(200);
 
   // ---- Deep links ---------------------------------------------------------------------------
   const openLink = async url => {
@@ -165,6 +179,7 @@ try {
   const shown = await evaluate(`document.querySelector('section[aria-label="Terminal"] pre').textContent`);
   assert.ok(shown.includes('$ echo flexcrew-run-ok && pwd'));
   assert.ok(shown.includes('\nflexcrew-run-ok\n'), 'The command output did not appear');
+  await shot('run-terminal');
   step('Run: opens the terminal and runs the command in the chat folder');
 
   // Renderer input is validated in the host.
@@ -182,6 +197,20 @@ try {
   await evaluate(`window.agentApi.terminalStop(${JSON.stringify(tab.id)})`);
   await waitFor(async () => (await evaluate('window.agentApi.terminalSnapshot()')).tabs.find(t => t.id === tab.id)?.running === false, 'Stop did not end the command');
   step('Run: typed input reaches the command and Stop ends it');
+
+  // ---- /context card ----------------------------------------------------------------------------
+  await evaluate(`window.agentApi.sendMessage('/context')`);
+  await waitFor(() => evaluate(`!!document.querySelector('section[aria-label="Context usage"]')`), '/context did not draw a card');
+  const card = await evaluate(`document.querySelector('section[aria-label="Context usage"]').innerText`);
+  for (const label of ['Context window', 'System prompt', 'Tools', 'Skills', 'Attached files', 'Messages', 'Free', 'tokens used']) {
+    assert.ok(card.includes(label), `The context card is missing "${label}"`);
+  }
+  const usage = (await evaluate('window.agentApi.getState()')).contextUsage;
+  assert.ok(usage.total > 0 && card.includes(usage.total.toLocaleString('en-US')), 'The card must show the real context window');
+  assert.equal(await evaluate(`document.body.innerText.includes('flexcrew-card')`), false, 'The raw card block must not be shown');
+  await evaluate(`document.querySelector('section[aria-label="Context usage"]').scrollIntoView({ block: 'center' })`);
+  await shot('context-card');
+  step('/context: draws a per-category card with the real window size');
 
   // The terminal belongs to its chat.
   await evaluate(`window.agentApi.newSession('chat')`);

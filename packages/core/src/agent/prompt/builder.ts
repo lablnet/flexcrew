@@ -27,15 +27,37 @@ export function buildSystemPrompt(agent: AgentRuntime): string {
   }
   if (agent.role === 'finance' || agent.agentMode === 'finance')
     return `${agent.config.appendSystemPrompt || 'You are Finance, a cash analysis assistant.'}\n\n${SKILL_CONFIDENTIALITY_POLICY}`;
-  // Get base system prompt
-  const parts = [getSystemPrompt(), buildFlexCrewGlobalSkill(agent.role)];
-  // Skill catalog: names + descriptions only, filtered to this agent's role
-  const catalog = buildSkillCatalogPrompt(
-    rankSkills(getAgentSkillRegistry(agent).listForRole(agent.role), agent.role)
-  );
-  if (catalog) parts.push(catalog);
+  // Base system prompt, then the skills section (guide and catalog).
+  const parts = [getSystemPrompt(), ...skillsPromptParts(agent)];
   // Append custom system prompt if provided
   if (agent.config.appendSystemPrompt) parts.push(agent.config.appendSystemPrompt);
   // Join all parts
   return parts.join('\n\n');
+}
+
+/** Whether this agent's prompt carries no skills section (connector helpers, DataHub, Finance). */
+function hasFixedPrompt(agent: AgentRuntime): boolean {
+  return (
+    isIntegrationConfig(agent.config) ||
+    agent.role === 'datahub' || agent.agentMode === 'datahub' ||
+    agent.role === 'finance' || agent.agentMode === 'finance'
+  );
+}
+
+/** The always-on `flexcrew` guide plus the catalog (names and descriptions) for this agent's role. */
+function skillsPromptParts(agent: AgentRuntime): string[] {
+  const parts = [buildFlexCrewGlobalSkill(agent.role)];
+  const catalog = buildSkillCatalogPrompt(
+    rankSkills(getAgentSkillRegistry(agent).listForRole(agent.role), agent.role)
+  );
+  if (catalog) parts.push(catalog);
+  return parts;
+}
+
+/**
+ * The skills section of `buildSystemPrompt(agent)`, exactly as it appears there, so `/context` can
+ * report how much of the system prompt skills use. Empty for agents whose prompt has no skills.
+ */
+export function buildSkillsPromptSection(agent: AgentRuntime): string {
+  return hasFixedPrompt(agent) ? '' : skillsPromptParts(agent).join('\n\n');
 }

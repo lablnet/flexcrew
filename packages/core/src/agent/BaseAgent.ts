@@ -20,7 +20,7 @@ import { McpManager } from '../services/mcp/manager.js';
 import { resolveSessionName } from '../services/session/sessionResolver.js';
 import { DEFAULT_AGENT_CONFIG } from './constants.js';
 import type { AgentGraph, AgentRuntime, ConversationBranch } from '../types/agent_runtime.js';
-import { buildSystemPrompt } from './prompt/builder.js';
+import { buildSkillsPromptSection, buildSystemPrompt } from './prompt/builder.js';
 import { createAgentGraph } from './graph/builder.js';
 import { mapStoredMessagesToChatMessages } from '@langchain/core/messages';
 import { applyExtensions as applyPluginExtensions, applyMcpTools as applyMcpToolSet } from './extensions.js';
@@ -147,7 +147,7 @@ export class BaseAgent implements AgentRuntime {
     }
 
     const systemPrompt = buildSystemPrompt(this);
-    this.context.setSystemPrompt(systemPrompt);
+    this.context.setSystemPrompt(systemPrompt, buildSkillsPromptSection(this));
     this.graph = createAgentGraph(this, systemPrompt);
 
     if (!branch) {
@@ -188,6 +188,7 @@ export class BaseAgent implements AgentRuntime {
       this.llm = nextLlm;
       const modelName = this.modelName = getModelDisplayName(nextLlm);
       const prompt = buildSystemPrompt(this);
+      const skillsSection = buildSkillsPromptSection(this);
       const graph = createAgentGraph(this, prompt);
       const overhead = this.context.state.toolsTokenOverhead;
       const applyPersistence = this.checkpointer.preparePersistence(nextConfig.persistHistory);
@@ -200,7 +201,7 @@ export class BaseAgent implements AgentRuntime {
         this.context.contextWindow = nextConfig.contextWindow;
         this.context.modelHint = nextConfig.model;
         this.context.setToolsTokenOverhead(overhead);
-        this.context.setSystemPrompt(prompt);
+        this.context.setSystemPrompt(prompt, skillsSection);
       };
     } finally {
       Object.assign(this, previous);

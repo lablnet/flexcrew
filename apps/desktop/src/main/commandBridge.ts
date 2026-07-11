@@ -27,6 +27,8 @@ export function createDesktopCommandUi(
 
   const ui = {
     commandRegistry: registry,
+    /** The desktop transcript draws chat cards, so commands may return one instead of a text table. */
+    supportsCards: true,
     appendHistory(block: string) {
       const content = formatCommandOutput(block.trim());
       if (!content) return;

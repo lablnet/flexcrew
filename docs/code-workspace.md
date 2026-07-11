@@ -59,3 +59,21 @@ Things to know:
   SSH agent), never the API keys FlexCrew itself was started with. Your shell profile still runs.
 - This first version uses plain pipes, not a full terminal emulator: full-screen programs
   (`vim`, `top`) and interactive password prompts do not work in it yet.
+
+## `/context`: what is using the context window
+
+Type `/context` in any chat. The desktop app shows a card with one bar for the whole window and a
+row per category:
+
+| Row | What it counts |
+|---|---|
+| System prompt | The agent's instructions, including your custom instructions. |
+| Tools | The descriptions of the tools the agent can call in this chat. |
+| Skills | The skills guide and the list of available skills (names and descriptions only). |
+| Attached files | Files attached to the chat as reference. |
+| Messages | The conversation so far, including tool results and images. |
+| Free | What is left before the conversation is compacted. |
+
+The numbers are estimates made on your computer, the same ones the header's usage ring uses, and
+the rows always add up to the "used" total. In the terminal app `/context` prints the same table
+as text.

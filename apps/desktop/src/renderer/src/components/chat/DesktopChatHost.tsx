@@ -7,6 +7,7 @@ import { useTerminalController } from '../../contexts/TerminalContext.js';
 import { useReadAloud } from '../../hooks/useReadAloud.js';
 import { useReadAloudHighlight } from '../../hooks/useReadAloudHighlight.js';
 import { InlineMermaidBlock } from '../diagram/InlineMermaidBlock.js';
+import { renderChatCard } from '../cards/renderChatCard.js';
 
 /** Speaker button: reads the message aloud, or stops it while it's playing. */
 function ReadAloudButton({ text }: { text: string }) {
@@ -44,7 +45,7 @@ export function DesktopChatHost({ canRunCommands = false, children }: { canRunCo
   const run = useTerminalController()?.run;
   const runCommand = canRunCommands ? run : undefined;
   const value = useMemo<ChatHostApi>(
-    () => ({ openFile, runCommand, renderMermaid, modelLabel, readAttachmentPreview, ReadAloudButton, ReadAloudHighlight }),
+    () => ({ openFile, runCommand, renderMermaid, renderCard: renderChatCard, modelLabel, readAttachmentPreview, ReadAloudButton, ReadAloudHighlight }),
     [openFile, runCommand],
   );
   return <ChatHostProvider value={value}>{children}</ChatHostProvider>;

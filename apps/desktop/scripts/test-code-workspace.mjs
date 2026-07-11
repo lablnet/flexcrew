@@ -34,6 +34,9 @@ const home = process.env.FLEXCREW_HOME;
 const project = realpathSync(mkdtempSync(join(home, 'project-')));
 mkdirSync(join(project, 'src'));
 writeFileSync(join(project, 'src', 'hello.txt'), 'hello\n');
+// The workspace reads .gitignore when the chat opens, so the ignored file exists from the start.
+writeFileSync(join(project, '.gitignore'), 'secret.env\n');
+writeFileSync(join(project, 'secret.env'), 'KEY=1');
 
 const { SettingsStore } = await core('services/settings/store.js');
 const store = new SettingsStore();
@@ -302,6 +305,83 @@ try {
   await evaluate(`window.agentApi.setPermissionMode('ask')`);
   assert.equal(await evaluate(`window.agentApi.setPermissionMode('root').then(s => s.permissionMode)`), 'ask', 'An unknown mode must fall back to Ask');
   step('Accept edits: commands still ask; an unknown mode from the renderer becomes Ask');
+
+  // ---- Editable file pane ------------------------------------------------------------------------
+  const hello = join(project, 'src', 'hello.txt');
+  const api = (method, ...args) => evaluate(`window.agentApi.${method}(...${JSON.stringify(args)})`);
+  const refused = (method, ...args) => evaluate(`window.agentApi.${method}(...${JSON.stringify(args)}).then(() => null, e => e.message)`);
+
+  let opened = await api('openEditableFile', 'src/hello.txt');
+  assert.equal(opened.content, 'hello\n');
+  assert.equal(opened.fullPath, hello);
+  assert.equal(opened.readOnlyReason, undefined);
+  let saved = await api('saveEditableFile', { filePath: opened.fullPath, content: 'hello world\n', baseRevision: opened.revision });
+  assert.equal(saved.status, 'saved');
+  assert.equal(readFileSync(hello, 'utf8'), 'hello world\n');
+  step('file pane: opens a workspace file and saves an edit based on its revision');
+
+  // The file changes on disk (as the agent would change it): the stale save is refused.
+  writeFileSync(hello, 'changed by the agent\n');
+  const conflict = await api('saveEditableFile', { filePath: opened.fullPath, content: 'mine\n', baseRevision: saved.revision });
+  assert.equal(conflict.status, 'conflict');
+  assert.equal(conflict.current.content, 'changed by the agent\n');
+  assert.equal(readFileSync(hello, 'utf8'), 'changed by the agent\n', 'A conflicting save must write nothing');
+  const overridden = await api('saveEditableFile', { filePath: opened.fullPath, content: 'mine\n', baseRevision: saved.revision, override: true });
+  assert.equal(overridden.status, 'saved');
+  assert.equal(readFileSync(hello, 'utf8'), 'mine\n');
+  step('file pane: a save over a file that changed on disk is refused until the user overrides');
+
+  // Scope: nothing outside the chat's folders, FlexCrew settings and ignored files stay view-only.
+  const outsideFile = join(home, 'outside.txt');
+  writeFileSync(outsideFile, 'outside');
+  mkdirSync(join(project, '.flexcrew'), { recursive: true });
+  writeFileSync(join(project, '.flexcrew', 'mcp.json'), '{}');
+  assert.match(await refused('openEditableFile', outsideFile), /outside/);
+  assert.match(await refused('openEditableFile', '../outside.txt'), /outside/);
+  assert.match(await refused('saveEditableFile', { filePath: outsideFile, content: 'x', baseRevision: overridden.revision }), /outside/);
+  assert.equal(readFileSync(outsideFile, 'utf8'), 'outside');
+  const settingsFile = await api('openEditableFile', '.flexcrew/mcp.json');
+  assert.match(settingsFile.readOnlyReason, /view-only/);
+  assert.match(await refused('saveEditableFile', { filePath: settingsFile.fullPath, content: '{"x":1}', baseRevision: settingsFile.revision }), /view-only/);
+  const ignoredFile = await api('openEditableFile', 'secret.env');
+  assert.match(ignoredFile.readOnlyReason, /ignored/);
+  assert.match(await refused('saveEditableFile', { filePath: ignoredFile.fullPath, content: 'KEY=2', baseRevision: ignoredFile.revision }), /ignored/);
+  assert.equal(readFileSync(join(project, 'secret.env'), 'utf8'), 'KEY=1');
+  assert.match(await refused('saveEditableFile', { filePath: hello, content: 'x', baseRevision: { mtimeMs: 1, hash: 'nope' } }), /revision/);
+  assert.match(await refused('saveEditableFile', null), /Invalid/);
+  step('file pane: files outside the chat are refused; settings and ignored files are view-only');
+
+  // Real text input (Monaco reads the browser's edit context, which scripted DOM edits bypass).
+  const typeInEditor = async text => {
+    win.focus();
+    await evaluate(`document.querySelector('.monaco-editor textarea, .monaco-editor .native-edit-context').focus()`);
+    await win.webContents.insertText(text);
+  };
+  // The pane itself: open the file the agent wrote, type, and let auto-save write it.
+  await evaluate(`Array.from(document.querySelectorAll('button')).filter(b => b.textContent.trim() === 'Open').at(-1).click()`);
+  await waitFor(() => evaluate(`!!document.querySelector('.monaco-editor textarea, .monaco-editor .native-edit-context')`), 'The file pane did not open the editor');
+  await waitFor(() => evaluate(`document.querySelector('[role="dialog"] [role="status"]')?.textContent === 'Saved'`), 'A freshly opened file must show Saved');
+  assert.equal(await evaluate(`document.querySelector('[role="dialog"] input[type="checkbox"]').checked`), true, 'Auto-save must be on by default');
+  await typeInEditor('EDITED ');
+  await waitFor(() => readFileSync(planned, 'utf8').includes('EDITED '), 'Auto-save did not write the edit', 6000);
+  await waitFor(() => evaluate(`document.querySelector('[role="dialog"] [role="status"]')?.textContent === 'Saved'`), 'The pane must return to Saved');
+  await shot('file-pane');
+  step('file pane: typing in the editor is auto-saved to disk');
+
+  // The agent changes the file while it is open: the next edit shows the conflict bar.
+  writeFileSync(planned, 'rewritten by the agent\n');
+  await typeInEditor('MORE ');
+  await waitFor(() => evaluate(`!!document.querySelector('[role="dialog"] [role="alert"]')`), 'A conflict must be shown');
+  assert.equal(readFileSync(planned, 'utf8'), 'rewritten by the agent\n', 'The conflicting auto-save must write nothing');
+  await sleep(1500);
+  assert.equal(readFileSync(planned, 'utf8'), 'rewritten by the agent\n', 'Auto-save must stop while a conflict is open');
+  await shot('file-pane-conflict');
+  await clickButton('Discard');
+  await waitFor(() => evaluate(`document.querySelector('[role="dialog"] [role="status"]')?.textContent === 'Saved'`), 'Discard must take the disk version');
+  assert.equal(readFileSync(planned, 'utf8'), 'rewritten by the agent\n');
+  await evaluate(`document.querySelector('button[aria-label="Close viewer"]').click()`);
+  await waitFor(() => evaluate(`!document.querySelector('.monaco-editor')`), 'The file pane did not close');
+  step('file pane: a change on disk stops auto-save and offers Override or Discard');
 
   // The terminal belongs to its chat.
   await evaluate(`window.agentApi.newSession('chat')`);

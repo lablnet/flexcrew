@@ -23,6 +23,8 @@ import {
   applyWorkspaceFolder,
   listFolderFiles,
   readWorkspaceFile,
+  openEditableFile,
+  saveEditableFile,
 } from '../agentHost.js';
 import type { CoworkProject } from '@flexcrew/core/types/cowork.js';
 import type { AgentMode } from '@flexcrew/core/types/agent.js';
@@ -107,6 +109,10 @@ export function registerWorkspaceIpcHandlers(
   handle('agent:read-workspace-file', (_e, filePath: string, metadataOnly = false) => {
     return readWorkspaceFile(filePath, metadataOnly === true);
   });
+
+  // Editable file pane. Both routes validate the path, scope and revision in the host.
+  handle('files:open', (_e, filePath: unknown) => openEditableFile(filePath));
+  handle('files:write', (_e, request: unknown) => saveEditableFile(request));
 
   handle('agent:artifact-preview', async (_e, filePath: string) => {
     const file = await readWorkspaceFile(filePath, true);

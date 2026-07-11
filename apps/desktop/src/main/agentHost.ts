@@ -125,7 +125,7 @@ export const {
   setCoworkWorkspaces, setCoworkWorkspace, addCoworkFolders, removeCoworkFolder, setCoworkPrimaryFolder,
   setCodeWorkspace, setDesignWorkspace, setDiagramWorkspace, applyWorkspaceFolder, addConnectedFolders, selectCoworkProject,
   createCoworkProject, updateCoworkProject, deleteCoworkProjectById, importCoworkFromChat, pickProjectRoot,
-  listFolderFiles, readWorkspaceFile,
+  listFolderFiles, readWorkspaceFile, openEditableFile, saveEditableFile,
 } = workspaces;
 const schedules = createDesktopSchedules({
   session: agentSession, initAgent, setAgentMode, setCodeWorkspace, setCoworkWorkspace, sendMessage,

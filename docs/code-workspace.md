@@ -106,3 +106,31 @@ wins in every mode, and an "allow" rule there does not override Plan mode.
 
 "Edits" in Accept edits means creating, overwriting, editing and moving files and creating
 folders. Deleting a file is not an edit and still asks.
+
+## Editing files in the file pane
+
+Clicking a file name in a diff (or **Open** on a change) opens the file. You can now edit it there.
+
+- **Auto-save** is on by default: changes are written a moment after you stop typing, and once
+  more when you close the pane. The status beside the file name reads *Saving soon…*, *Saving…*
+  or *Saved*.
+- Untick **Auto-save** for manual mode: **Save** writes your changes, **Cancel** drops them.
+  The choice is remembered.
+- **If the file changed on disk** while you had it open (FlexCrew edited it, or another program
+  did), your save is not written. A bar offers **Override** (keep your version) or **Discard**
+  (take the version on disk). Auto-save waits until you choose. If the file was deleted, your text
+  stays in the pane so you can copy it.
+- `/rewind` still works: the first save after you open a file records what the file contained
+  before your edits.
+
+Some files open **view-only**, with the reason shown under the header:
+
+| File | Why |
+|---|---|
+| Anything inside a `.flexcrew` folder | Settings are changed in Settings, not here. |
+| Files the project ignores (`.gitignore`) and files outside this chat's folder | Same rule the assistant's own tools follow. |
+| Files over 2 MB, and files that are not text | Not safe to edit in this pane. |
+| Files that are read-only on disk | The file itself does not allow writing. |
+
+Files outside the folders connected to FlexCrew cannot be opened at all, including through a
+shortcut (symlink) that points outside.

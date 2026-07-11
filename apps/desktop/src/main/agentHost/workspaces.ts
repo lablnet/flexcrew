@@ -1,3 +1,4 @@
+import { openWorkspaceFile, saveWorkspaceFile, type EditableFileScope, type OpenedFile, type SaveResult } from '@flexcrew/core/services/workspace/fileEditing.js';
 import { isProtectedSkillPath } from '@flexcrew/core/services/skills/SkillProtection.js';
 import { desktopSettings } from '../settings/settingsService.js';
 import type { AgentMode } from '@flexcrew/core/types/agent.js';
@@ -517,12 +518,64 @@ export function createDesktopWorkspaces({
     }));
   }
 
+  /** Every folder the app may show files from: the open chat's folders and each mode's workspace. */
+  function viewableRoots(): string[] {
+    return [agentSession.config?.projectRoot, ...(agentSession.config?.connectedDirs ?? []),
+      getCodeWorkspaceFolder(), getCoworkWorkspaceFolder(), ...getCoworkConnectedDirs(), getDesignWorkspaceFolder(), getDiagramWorkspaceFolder()]
+      .filter((root): root is string => !!root && fs.existsSync(root)).map(root => fs.realpathSync(root));
+  }
+
+  /**
+   * Scope for the editable file pane. Any viewable file opens; only files the open chat's own
+   * workspace accepts (in scope, not ignored) may be written.
+   */
+  function editableScope(): EditableFileScope {
+    const workspace = agentSession.boot?.agent.workspace;
+    return {
+      roots: viewableRoots(),
+      isBlocked: file => (isProtectedSkillPath(file) ? 'Protected skill files cannot be opened through the general file viewer.' : undefined),
+      isIgnored: file => !workspace || workspace.isIgnored(file),
+    };
+  }
+
+  /** Files whose pre-edit contents were already recorded since they were opened. */
+  const snapshotted = new Set<string>();
+
+  /** Open a file in the editable pane (contents, revision, and whether it may be edited). */
+  function openEditableFile(filePath: unknown): OpenedFile {
+    const file = openWorkspaceFile(editableScope(), filePath);
+    snapshotted.delete(file.fullPath);
+    return file;
+  }
+
+  /** Save an edit from the file pane; refused as a conflict when the file changed on disk. */
+  function saveEditableFile(input: unknown): SaveResult {
+    const request = (input && typeof input === 'object' ? input : {}) as { filePath?: unknown; content?: unknown; baseRevision?: unknown; override?: unknown };
+    const agent = agentSession.boot?.agent;
+    return saveWorkspaceFile(editableScope(), {
+      filePath: request.filePath,
+      content: request.content,
+      baseRevision: request.baseRevision,
+      override: request.override === true,
+      beforeWrite: (fullPath, previous) => {
+        // One snapshot per time the file is opened keeps /rewind working without letting
+        // auto-save push the agent's own snapshots out of the bounded store.
+        if (!agent || snapshotted.has(fullPath)) return;
+        snapshotted.add(fullPath);
+        try {
+          const relative = path.relative(agent.workspace.root, fullPath);
+          agent.editSnapshots.captureContents(`edited in file pane: ${relative}`, new Map([[relative, previous]]));
+        } catch (error) {
+          console.warn('Could not record an edit snapshot for a file-pane save:', error);
+        }
+      },
+    });
+  }
+
   /** Read a workspace file safely for viewing in the editor. */
   async function readWorkspaceFile(filePath: string, metadataOnly = false): Promise<{ content: string; fullPath: string }> {
     if (typeof filePath !== 'string' || !filePath || filePath.length > 4096) throw new Error('Enter a valid workspace file path.');
-    const roots = [agentSession.config?.projectRoot, ...(agentSession.config?.connectedDirs ?? []),
-      getCodeWorkspaceFolder(), getCoworkWorkspaceFolder(), ...getCoworkConnectedDirs(), getDesignWorkspaceFolder(), getDiagramWorkspaceFolder()]
-      .filter((root): root is string => !!root && fs.existsSync(root)).map(root => fs.realpathSync(root));
+    const roots = viewableRoots();
     const candidates = path.isAbsolute(filePath) ? [filePath] : roots.map(root => path.resolve(root, filePath));
     const resolved = candidates.filter(candidate => fs.existsSync(candidate)).map(candidate => fs.realpathSync(candidate))
       .find(candidate => roots.some(root => {
@@ -548,6 +601,6 @@ export function createDesktopWorkspaces({
     setCoworkPrimaryFolder, setCodeWorkspace, setDesignWorkspace, setDiagramWorkspace, applyWorkspaceFolder,
     addConnectedFolders, selectCoworkProject, createCoworkProject, updateCoworkProject,
     deleteCoworkProjectById, importCoworkFromChat, pickProjectRoot, listFolderFiles,
-    readWorkspaceFile,
+    readWorkspaceFile, openEditableFile, saveEditableFile,
   };
 }

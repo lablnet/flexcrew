@@ -17,6 +17,7 @@ import type { TaskTodo } from '../types/taskTodo.js';
 import type { DesktopBridge, VmBridge } from '../types/bridge.js';
 import type { DesktopControlBridge } from '../types/desktopControl.js';
 import type { Workspace } from '../workspace/Workspace.js';
+import type { LimiterWait, ProviderLimiter } from '../services/llm/providerLimiter.js';
 
 export interface AgentScopeBridges {
   vm?: VmBridge | null;
@@ -40,6 +41,10 @@ export interface AgentScope {
   /** Workspace tools use when a call has no agent context of its own. */
   workspace?: Workspace;
   bridges: AgentScopeBridges;
+  /** Shared by every chat of the host, so agents on one API key queue and back off together. */
+  providerLimiter?: ProviderLimiter;
+  /** Told when this chat starts (and, with null, stops) waiting for the provider. */
+  onProviderWait?: (wait: LimiterWait | null) => void;
 }
 
 export type AgentScopeInit = Pick<AgentScope, 'sessionName'> & Partial<Omit<AgentScope, 'sessionName' | 'runController' | 'todos'>>;

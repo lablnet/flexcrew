@@ -2,6 +2,7 @@ import * as path from 'path';
 import { BaseMessage, SystemMessage, HumanMessage } from '@langchain/core/messages';
 import { estimateTokens } from '../utils/tokens.js';
 import { AttachedFile, ContextUsage } from '../types/core.js';
+import { buildContextBreakdown, type ContextBreakdown, type ContextCategoryTokens } from './breakdown.js';
 
 /**
  * Context state.
@@ -13,6 +14,8 @@ export class ContextState {
   messages: BaseMessage[] = [];
   attachedFiles: Map<string, AttachedFile> = new Map();
   systemPrompt: string = '';
+  /** The skills section of `systemPrompt` (guide and catalog), kept so its share can be reported. */
+  skillsPrompt: string = '';
   extraContext: string = '';
   /** Estimated tokens for bound tool schemas (not in message history). */
   toolsTokenOverhead: number = 0;
@@ -26,31 +29,41 @@ export class ContextState {
    * @returns Total tokens estimate
    */
   totalTokensEstimate(modelHint?: string): number {
-    let total = this.toolsTokenOverhead;
-    // estimate the token.
-    total += estimateTokens(this.systemPrompt + this.extraContext, modelHint);
-    for (const f of this.attachedFiles.values()) {
-      total += f.tokenEstimate;
-    }
-    for (const m of this.messages) {
-      if (typeof m.content === 'string') {
-        total += estimateTokens(m.content, modelHint);
-        continue;
-      }
-      if (Array.isArray(m.content)) {
-        for (const part of m.content as Array<Record<string, unknown>>) {
-          if (part && typeof part === 'object' && (part.type === 'image_url' || part.type === 'image')) {
-            total += 1200;
-          } else {
-            total += estimateTokens(JSON.stringify(part), modelHint);
-          }
-        }
-        continue;
-      }
-      total += estimateTokens(JSON.stringify(m.content), modelHint);
-    }
-    return total;
+    return this.tokenBreakdown(modelHint).reduce((sum, part) => sum + part.tokens, 0);
   }
+
+  /**
+   * The same estimate as `totalTokensEstimate`, split by what uses the space. The parts always add
+   * up to the total: the system prompt is whatever the prompt text costs beyond its skills section.
+   */
+  tokenBreakdown(modelHint?: string): ContextCategoryTokens[] {
+    const promptTokens = estimateTokens(this.systemPrompt + this.extraContext, modelHint);
+    // The skills section is part of the system prompt text; it can never cost more than the whole.
+    const skills = Math.min(promptTokens, estimateTokens(this.skillsPrompt, modelHint));
+    let files = 0;
+    for (const f of this.attachedFiles.values()) files += f.tokenEstimate;
+    let messages = 0;
+    for (const m of this.messages) messages += estimateMessageTokens(m, modelHint);
+    return [
+      { id: 'system', tokens: promptTokens - skills },
+      { id: 'tools', tokens: this.toolsTokenOverhead },
+      { id: 'skills', tokens: skills },
+      { id: 'files', tokens: files },
+      { id: 'messages', tokens: messages },
+    ];
+  }
+}
+
+/** Token estimate of one message: text parts by their text, each image at a flat cost. */
+export function estimateMessageTokens(message: BaseMessage, modelHint?: string): number {
+  if (typeof message.content === 'string') return estimateTokens(message.content, modelHint);
+  if (!Array.isArray(message.content)) return estimateTokens(JSON.stringify(message.content), modelHint);
+  let total = 0;
+  for (const part of message.content as Array<Record<string, unknown>>) {
+    if (part && typeof part === 'object' && (part.type === 'image_url' || part.type === 'image')) total += 1200;
+    else total += estimateTokens(JSON.stringify(part), modelHint);
+  }
+  return total;
 }
 
 /**
@@ -79,8 +92,14 @@ export class ContextManager {
    * @author Muhammad Umer Farooq<umer@lablnet.com>
    * @returns void
    */
-  setSystemPrompt(prompt: string): void {
+  setSystemPrompt(prompt: string, skillsSection: string = ''): void {
     this.state.systemPrompt = prompt;
+    this.state.skillsPrompt = skillsSection;
+  }
+
+  /** Context usage split by category (system prompt, tools, skills, files, messages). */
+  getContextBreakdown(): ContextBreakdown {
+    return buildContextBreakdown(this.state.tokenBreakdown(this.modelHint), this.contextWindow);
   }
 
   /**

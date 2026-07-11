@@ -11,6 +11,7 @@ Sizes are rough estimates (S = days, M = 1-2 weeks, L = 3+ weeks), not commitmen
 | Section | State | Notes |
 |---|---|---|
 | 15. Deep links | Shipped | `flexcrew://code/new`, `flexcrew://chat/<name>` |
+| 12b. `/context` breakdown | Shipped | Card on desktop, table in the terminal app |
 | 3b. Run and Copy on commands | Shipped (desktop) | Code runs on the host, Cowork in the VM. Web sandbox terminal not done yet. |
 | 3a. Terminal | Partly | Drawer, tabs, Stop, typed input and `read_terminal` work over plain pipes. The `node-pty` + `xterm.js` adapter and the dockable pane are not done (new packages could not be installed, see "Blocked"). |
 

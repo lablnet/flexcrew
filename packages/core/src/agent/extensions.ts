@@ -1,7 +1,7 @@
 import { PluginManager } from '../plugins/PluginManager.js';
 import { McpManager } from '../services/mcp/manager.js';
 import { AgentRuntime } from '../types/agent_runtime.js';
-import { buildSystemPrompt } from './prompt/builder.js';
+import { buildSkillsPromptSection, buildSystemPrompt } from './prompt/builder.js';
 import { createAgentGraph } from './graph/builder.js';
 
 /**
@@ -47,7 +47,7 @@ export function applyMcpTools(agent: AgentRuntime, manager: McpManager): void {
 function rebuildAgentGraph(agent: AgentRuntime): void {
   // Rebuild system prompt with updated plugin skills
   const systemPrompt = buildSystemPrompt(agent);
-  agent.context.setSystemPrompt(systemPrompt);
+  agent.context.setSystemPrompt(systemPrompt, buildSkillsPromptSection(agent));
 
   // Rebuild graph with updated plugin tools
   agent.setGraph(createAgentGraph(agent, systemPrompt));

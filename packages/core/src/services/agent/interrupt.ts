@@ -40,7 +40,8 @@ export function clearRunSignal(): void {
 
 export function isRunAborted(signal?: AbortSignal): boolean {
   if (signal?.aborted === true) return true;
-  const scope = currentAgentScope();
-  // A scoped turn is never "aborted" because some other chat was stopped.
-  return scope ? scope.runController?.signal.aborted === true : currentController?.signal.aborted === true;
+  // A turn that owns a scoped controller is never "aborted" because some other chat was stopped.
+  // A scope whose host still drives the process-wide controller falls back to it.
+  const scoped = currentAgentScope()?.runController;
+  return scoped ? scoped.signal.aborted : currentController?.signal.aborted === true;
 }

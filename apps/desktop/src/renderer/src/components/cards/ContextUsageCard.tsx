@@ -4,7 +4,7 @@ import { contextCardRows, contextCardSummary } from '../../lib/contextCard.js';
 const toneClass = { ok: 'text-subtle', warn: 'text-amber-300', full: 'text-red-300' } as const;
 
 /** `/context` as a card: one stacked bar for the window and a row per category. */
-export function ContextUsageCard({ breakdown }: { breakdown: ContextBreakdown }) {
+export function ContextUsageCard({ breakdown, usage }: { breakdown: ContextBreakdown; usage?: string }) {
   const rows = contextCardRows(breakdown);
   const summary = contextCardSummary(breakdown);
   return (
@@ -33,6 +33,7 @@ export function ContextUsageCard({ breakdown }: { breakdown: ContextBreakdown })
           </tr>
         </tbody>
       </table>
+      {usage && <p className="mb-0 mt-3 border-t border-white/[0.06] pt-2 text-xs text-subtle">Used by this chat so far: <span className="font-mono">{usage}</span> (estimate, not your provider's bill)</p>}
     </section>
   );
 }

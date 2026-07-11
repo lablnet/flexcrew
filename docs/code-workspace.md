@@ -155,3 +155,32 @@ explains this and offers to open System Settings (Privacy & Security → Screen 
 Recording). Turn FlexCrew on there and restart it. FlexCrew only captures when you ask it to.
 
 Screenshots always show *this* computer, also in a chat that works on a remote machine.
+
+## Spending limits and usage
+
+Optional limits keep a long task from using more than you intended. Set them in Settings →
+Agent & generation; leave a field empty for no limit.
+
+| Setting | What it limits |
+|---|---|
+| Pause a chat after (tokens) / (estimated USD) | One chat, since you opened it. |
+| Daily limit (tokens) / (estimated USD) | Everything FlexCrew uses today, across all chats. |
+
+When a limit is reached the chat **pauses before its next step**. Nothing is lost: the task stays
+where it is and queued messages stay queued. A bar at the top offers:
+
+- **Resume**: continue. The chat gets as much room again as the limit, then pauses once more.
+- **Raise limit**: doubles that limit in Settings (until it is above what was used) and continues.
+
+Stop still works while a chat is paused. If FlexCrew is in the background when a chat pauses, you
+get a notification. A daily limit starts again at midnight, and restarting the app does not reset it.
+
+`/context` shows what the chat has used so far. Token counts come from the provider when it
+reports them and are estimated otherwise; costs are always estimates, not your provider's bill.
+
+**Several chats on one API key.** FlexCrew sends at most four requests at a time per provider
+key. When the provider answers "too many requests", every chat on that key waits for as long as
+the provider asks (or a short, growing delay) and then retries; a waiting chat shows
+"Waiting for the provider's rate limit".
+
+The older **Task budget (USD)** setting is unchanged: it ends a task with an error instead of pausing.

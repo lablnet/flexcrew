@@ -27,6 +27,7 @@ import { AppShell } from './layouts/AppShell.js';
 import { MainContent } from './pages/MainContent.js';
 import { SessionSidebar } from './components/shell/SessionSidebar.js';
 import { ShellRail } from './components/shell/ShellRail.js';
+import { BudgetPauseBanner } from './components/shell/BudgetPauseBanner.js';
 import { ApprovalModal } from './components/modals/ApprovalModal.js';
 import { QAModal } from './components/modals/QAModal.js';
 import { ScheduleDialog } from './components/schedule/ScheduleDialog.js';
@@ -118,7 +119,8 @@ export function App() {
     context: sendTabFor(navigation.mainView),
     processing: agent.processing,
     // The agent is waiting on the user, showing a past scheduled run, or lent to a side chat.
-    blocked: !!agent.pendingApproval || !!agent.pendingQA || !!state?.viewingScheduleRun || sideChat.anyBusy,
+    // A chat held at a spending limit keeps its queued messages; they go out after Resume.
+    blocked: !!agent.pendingApproval || !!agent.pendingQA || !!state?.viewingScheduleRun || sideChat.anyBusy || !!state?.budgetPause,
     error: agent.error,
     send: useCallback((message: DesktopQueuedMessage) => sendMessage(message.text, message.context, [...message.attachments]), [sendMessage]),
     interrupt,
@@ -356,6 +358,7 @@ export function App() {
       </AppShell>
       </div>
       {settingsPage}
+      <BudgetPauseBanner pause={agent.state.budgetPause} />
       <CommandPalette open={paletteOpen} items={paletteItems} onClose={() => setPaletteOpen(false)} />
 
       <ScheduleDialog

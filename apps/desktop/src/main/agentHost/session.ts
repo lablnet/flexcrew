@@ -1,3 +1,4 @@
+import { sessionRuntimes } from './sessionRuntimes.js';
 import { setLocalAgentRunner } from '@flexcrew/core/llm/localAgent.js';
 import { runLocalAgent } from '../localAgents/runner.js';
 import { desktopSettings } from '../settings/settingsService.js';
@@ -293,6 +294,8 @@ export function createDesktopSession(deps: SessionDependencies) {
     ensureDesktopGlobalDataMigrated();
     state.branches = emptyBranchStore();
     state.boot = await bootstrapAgent(state.config, { backgroundMcp: true });
+    // The chat's own scope: its todos, usage, budget gate and the shared provider limiter.
+    state.boot.agent.scope = sessionRuntimes().for(state.config.sessionName).scope;
     // Versions saved with this chat; a read failure just means the chat opens without them.
     state.branches = await state.boot.agent.getBranchStore().catch(() => emptyBranchStore());
     startSchedules();
@@ -365,6 +368,7 @@ export function createDesktopSession(deps: SessionDependencies) {
     // Apps launched for testing belong to the chat and must not outlive it.
     void closeAppControlForOwner(name);
     closeTerminalsForOwner(name);
+    sessionRuntimes().forget(name);
     // What the user approved for the agent's browser use goes with the chat.
     getBrowserAccessPolicy().forget(name);
     return true;

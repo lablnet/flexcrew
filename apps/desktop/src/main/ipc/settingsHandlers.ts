@@ -16,6 +16,7 @@ import {
   getIntegrationRuntime,
   getCurrentWorkspaceRoot,
   reloadSettingsIntegrations,
+  recheckBudgets,
 } from '../agentHost.js';
 import type { ProviderId, ProviderInput } from '@flexcrew/core/services/settings/types.js';
 import type { McpSettingsInput } from '../../shared/types/settings.js';
@@ -56,6 +57,7 @@ export function registerSettingsHandlers(
       const result = desktopSettings.savePreferences(input, prepareProviderSettings);
       crewWindowManager.syncWithPreferences();
       syncScreenshotShortcut();
+      recheckBudgets();
       publishSettingsState();
       event.sender.send('settings:changed');
       return result;

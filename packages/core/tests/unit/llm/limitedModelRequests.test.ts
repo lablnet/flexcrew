@@ -106,3 +106,56 @@ describe('model calls under the provider limiter', () => {
     expect(limiter.stats(KEY).active).toBe(0);
   });
 });
+
+describe('model calls and budgets', () => {
+  it('waits at the budget gate before calling the model and reports what the call used', async () => {
+    const model = new FakeListChatModel({ responses: ['four words of text'] });
+    let calls = 0;
+    const generate = model._generate.bind(model);
+    model._generate = async (...args: Parameters<typeof generate>) => { calls += 1; return generate(...args); };
+    wrapModelRequests(model as any, 'openai:gpt-test', KEY);
+
+    let open!: () => void;
+    const held = new Promise<void>(resolve => { open = resolve; });
+    const used: Array<{ inputTokens: number; outputTokens: number; usd: number; model: string }> = [];
+    const scope = createAgentScope({ sessionName: 'code-a', beforeModelCall: () => held, onModelUsage: usage => used.push(usage) });
+
+    const result = withAgentScope(scope, () => model.invoke('a question for the model'));
+    await settle();
+    expect(calls).toBe(0);
+    open();
+    await result;
+    expect(calls).toBe(1);
+    expect(used).toHaveLength(1);
+    expect(used[0]!.model).toBe('openai:gpt-test');
+    expect(used[0]!.inputTokens).toBeGreaterThan(0);
+    expect(used[0]!.outputTokens).toBeGreaterThan(0);
+    expect(used[0]!.usd).toBeGreaterThan(0);
+  });
+
+  it('does not call the model when the gate refuses (Stop while paused)', async () => {
+    const model = new FakeListChatModel({ responses: ['x'] });
+    let calls = 0;
+    const generate = model._generate.bind(model);
+    model._generate = async (...args: Parameters<typeof generate>) => { calls += 1; return generate(...args); };
+    wrapModelRequests(model as any, 'openai:gpt-test', KEY);
+    const scope = createAgentScope({ sessionName: 'code-a', beforeModelCall: async () => { throw new Error('Interrupted'); } });
+    await expect(withAgentScope(scope, () => model.invoke('hi'))).rejects.toThrow('Interrupted');
+    await expect(withAgentScope(scope, async () => { for await (const _c of await model.stream('hi')) { /* never */ } })).rejects.toThrow('Interrupted');
+    expect(calls).toBe(0);
+  });
+
+  it('reports usage of a streamed reply once, and a failing listener does not break the call', async () => {
+    const model = new FakeListChatModel({ responses: ['streamed reply'] });
+    wrapModelRequests(model as any, 'openai:gpt-test', KEY);
+    let reports = 0;
+    const scope = createAgentScope({ sessionName: 'code-a', onModelUsage: () => { reports += 1; throw new Error('listener broke'); } });
+    const text = await withAgentScope(scope, async () => {
+      let joined = '';
+      for await (const chunk of await model.stream('hi')) joined += chunk.content;
+      return joined;
+    });
+    expect(text).toBe('streamed reply');
+    expect(reports).toBe(1);
+  });
+});

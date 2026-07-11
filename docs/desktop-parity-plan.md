@@ -10,7 +10,7 @@ Sizes are rough estimates (S = days, M = 1-2 weeks, L = 3+ weeks), not commitmen
 
 | Section | State | Notes |
 |---|---|---|
-| 0. Per-session runtime | Partly | Core `AgentScope` is in (approvals, stop signal, todos, workspace, questions, bridges are per scope, with isolation tests). The desktop `SessionHostRegistry`, approvals inbox, provider limiter and budgets are not done. |
+| 0. Per-session runtime | Partly | Done: core `AgentScope` with isolation tests; provider limiter; spending limits with pause, Resume and Raise limit; per-chat usage in `/context`; the desktop attaches a scope to its agent. Not done: `SessionHostRegistry` (the desktop still runs one agent at a time, so no parallel chats yet), `sessionName` on every `agent:*` IPC call, approvals inbox, per-chat usage in the sidebar, the "Maximum running chats" setting is stored but not enforced. |
 | 15. Deep links | Shipped | `flexcrew://code/new`, `flexcrew://chat/<name>` |
 | 14. Screenshot capture | Shipped | Area, window or screen; global shortcut. macOS verified; Windows and Linux use the same Electron APIs but were not run. |
 | 5. Editable file pane | Shipped | Auto-save, revision check, Override/Discard |

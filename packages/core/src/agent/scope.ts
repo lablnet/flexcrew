@@ -45,6 +45,18 @@ export interface AgentScope {
   providerLimiter?: ProviderLimiter;
   /** Told when this chat starts (and, with null, stops) waiting for the provider. */
   onProviderWait?: (wait: LimiterWait | null) => void;
+  /** Awaited before every model call; a budget gate holds the chat here when a limit is reached. */
+  beforeModelCall?: (signal?: AbortSignal) => Promise<void>;
+  /** Told what each model call used, so limits can act between calls of one long turn. */
+  onModelUsage?: (usage: ModelCallUsage) => void;
+}
+
+export interface ModelCallUsage {
+  model: string;
+  inputTokens: number;
+  outputTokens: number;
+  /** Estimated cost of this call in US dollars. */
+  usd: number;
 }
 
 export type AgentScopeInit = Pick<AgentScope, 'sessionName'> & Partial<Omit<AgentScope, 'sessionName' | 'runController' | 'todos'>>;

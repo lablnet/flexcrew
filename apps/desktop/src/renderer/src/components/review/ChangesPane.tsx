@@ -95,6 +95,10 @@ export function ChangesPane({ open, pane, busy, onClose }: ChangesPaneProps) {
                       if (range) pane.setSelection({ startLine: range.startLineNumber, endLine: range.endLineNumber });
                     };
                     modified.onDidChangeCursorSelection(report);
+                    // A click on the line the cursor is already on changes no selection, so
+                    // clicking and focusing report the line too.
+                    modified.onMouseUp(report);
+                    modified.onDidFocusEditorText(report);
                   }}
                   options={{ readOnly: true, originalEditable: false, renderSideBySide: true, fontSize: 13, minimap: { enabled: false }, scrollBeyondLastLine: false, automaticLayout: true }}
                 />

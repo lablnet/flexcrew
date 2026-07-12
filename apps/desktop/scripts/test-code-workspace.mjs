@@ -16,7 +16,10 @@ if (!process.versions.electron) {
   const { default: binary } = await import('electron');
   const home = mkdtempSync(join(tmpdir(), 'code-workspace-'));
   const entry = join(home, 'entry.cjs');
-  writeFileSync(entry, `const {app}=require('electron');app.setPath('userData',${JSON.stringify(join(home, 'electron'))});app.whenReady().then(()=>import(${JSON.stringify(import.meta.url)})).catch(error=>{console.error(error);app.exit(1);});`);
+  // A window that is behind others is throttled by Chromium (no repaint, slow timers), which
+  // would make what is on screen depend on where the test window happens to be.
+  const steady = ['disable-renderer-backgrounding', 'disable-background-timer-throttling', 'disable-backgrounding-occluded-windows'];
+  writeFileSync(entry, `const {app}=require('electron');${JSON.stringify(steady)}.forEach(s=>app.commandLine.appendSwitch(s));app.commandLine.appendSwitch('disable-features','CalculateNativeWinOcclusion');app.setPath('userData',${JSON.stringify(join(home, 'electron'))});app.whenReady().then(()=>import(${JSON.stringify(import.meta.url)})).catch(error=>{console.error(error);app.exit(1);});`);
   const env = { ...process.env, FLEXCREW_HOME: home };
   delete env.ELECTRON_RUN_AS_NODE;
   const result = spawnSync(binary, [entry], { cwd: desktop, env, stdio: 'inherit', timeout: 300000 });
@@ -134,6 +137,16 @@ const waitFor = async (predicate, failure, timeout = 8000) => {
 // Written synchronously: the app exits right after the last check and buffered output would be lost.
 const say = line => writeSync(1, `${line}\n`);
 const step = name => say(`  ✓ ${name}`);
+/**
+ * End the app the way quitting does: `app.exit` alone skips `before-quit`, which is where shells
+ * and launched apps are shut down, and leaving a live pty to process teardown can abort.
+ */
+const leave = async code => {
+  server.close();
+  app.emit('before-quit', { preventDefault() {} });
+  await sleep(300);
+  app.exit(code);
+};
 /** Call a host API from the app window; `refused` returns the error message, or null when it worked. */
 const api = (method, ...args) => evaluate(`window.agentApi.${method}(...${JSON.stringify(args)})`);
 const refused = (method, ...args) => evaluate(`window.agentApi.${method}(...${JSON.stringify(args)}).then(() => null, e => e.message)`);
@@ -445,14 +458,21 @@ try {
   step('file pane: files outside the chat are refused; settings and ignored files are view-only');
 
   // Real text input (Monaco reads the browser's edit context, which scripted DOM edits bypass).
+  // Another app can take the keyboard while the test runs, so typing is checked and repeated.
+  const editorText = () => evaluate(`document.querySelector('.monaco-editor .view-lines')?.textContent ?? ''`);
   const typeInEditor = async text => {
-    // Text input goes to the focused page of the frontmost window.
-    win.show();
-    win.focus();
-    win.webContents.focus();
-    await sleep(150);
-    await evaluate(`document.querySelector('.monaco-editor textarea, .monaco-editor .native-edit-context').focus()`);
-    await win.webContents.insertText(text);
+    const marker = text.trim();
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      win.show();
+      win.focus();
+      win.webContents.focus();
+      await sleep(150);
+      await evaluate(`document.querySelector('.monaco-editor textarea, .monaco-editor .native-edit-context').focus()`);
+      await win.webContents.insertText(text);
+      await sleep(250);
+      if ((await editorText()).replace(/\u00a0/g, ' ').includes(marker)) return;
+    }
+    assert.fail(`The editor did not receive "${marker}"`);
   };
   // The pane itself: open the file the agent wrote, type, and let auto-save write it.
   await evaluate(`Array.from(document.querySelectorAll('button')).filter(b => b.textContent.trim() === 'Open').at(-1).click()`);
@@ -468,7 +488,10 @@ try {
   // The agent changes the file while it is open: the next edit shows the conflict bar.
   writeFileSync(planned, 'rewritten by the agent\n');
   await typeInEditor('MORE ');
-  await waitFor(() => evaluate(`!!document.querySelector('[role="dialog"] [role="alert"]')`), 'A conflict must be shown');
+  await waitFor(() => evaluate(`!!document.querySelector('[role="dialog"] [role="alert"]')`), 'A conflict must be shown').catch(async error => {
+    console.error('file pane status:', await evaluate(`document.querySelector('[role="dialog"] [role="status"]')?.textContent`), '| editor:', JSON.stringify(await editorText()), '| disk:', JSON.stringify(readFileSync(planned, 'utf8')));
+    throw error;
+  });
   assert.equal(readFileSync(planned, 'utf8'), 'rewritten by the agent\n', 'The conflicting auto-save must write nothing');
   await sleep(1500);
   assert.equal(readFileSync(planned, 'utf8'), 'rewritten by the agent\n', 'Auto-save must stop while a conflict is open');
@@ -479,6 +502,58 @@ try {
   await evaluate(`document.querySelector('button[aria-label="Close viewer"]').click()`);
   await waitFor(() => evaluate(`!document.querySelector('.monaco-editor')`), 'The file pane did not close');
   step('file pane: a change on disk stops auto-save and offers Override or Discard');
+
+  // ---- Changes pane: what the chat changed, line comments, revert -------------------------------
+  // This project has no Git, so the changes come from the edit snapshots of this chat.
+  let changed = await api('getSessionChanges');
+  assert.equal(changed.source, 'snapshots');
+  const plannedChange = changed.files.find(f => f.path === 'planned.txt');
+  assert.ok(plannedChange, 'The file the agent created must be listed');
+  assert.equal(plannedChange.status, 'added');
+  assert.equal(plannedChange.before, null);
+  assert.equal(plannedChange.after, readFileSync(planned, 'utf8'));
+
+  await evaluate(`document.querySelector('button[aria-label="Changes"]').click()`);
+  await waitFor(() => evaluate(`!!document.querySelector('nav[aria-label="Changed files"] button')`), 'The Changes pane did not list files');
+  await evaluate(`Array.from(document.querySelectorAll('nav[aria-label="Changed files"] button')).find(b => b.title === 'planned.txt').click()`);
+  await waitFor(() => evaluate(`!!document.querySelector('.monaco-diff-editor .editor.modified .view-line')`), 'The diff did not render');
+  assert.equal(await evaluate(`document.querySelector('textarea[aria-label="Comment"]').disabled`), true, 'A comment needs a selected line first');
+  // Put the cursor in the changed (right-hand) file, as clicking its first line does.
+  await evaluate(`document.querySelector('.monaco-diff-editor .editor.modified textarea, .monaco-diff-editor .editor.modified .native-edit-context').focus()`);
+  await waitFor(() => evaluate(`document.querySelector('textarea[aria-label="Comment"]')?.disabled === false`), 'Clicking a line did not enable the comment box');
+  assert.ok(await evaluate(`document.querySelector('[role="dialog"]').innerText.includes('Comment on planned.txt:1')`), 'The comment must name the file and line');
+  // Type the note the way React sees typing.
+  await evaluate(`(() => { const box = document.querySelector('textarea[aria-label="Comment"]'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(box, 'Please add a heading here.'); box.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+  await clickButton('Add comment');
+  await waitFor(() => evaluate(`document.querySelector('aside[aria-label="Comments"]')?.innerText.includes('Please add a heading here.')`), 'The comment was not added to the list');
+  await shot('changes-pane');
+  const messagesBeforeReview = (await evaluate('window.agentApi.getState()')).messages.length;
+  script = ['Thanks, I will add a heading.'];
+  await clickButton('Send 1 comment');
+  await waitFor(async () => (await evaluate('window.agentApi.getState()')).messages.length > messagesBeforeReview, 'Sending comments did not send a message');
+  await idle();
+  state = await evaluate('window.agentApi.getState()');
+  const review = state.messages.find(m => m.role === 'user' && String(m.content).includes('Review comment on your changes:'));
+  assert.ok(review, 'The comments must arrive as one user message');
+  assert.ok(String(review.content).includes('**planned.txt:1**') && String(review.content).includes('Please add a heading here.'));
+  assert.ok(String(review.content).includes(readFileSync(planned, 'utf8').split('\n')[0]), 'The message must quote the line');
+  assert.ok(state.messages.some(m => String(m.content).includes('Thanks, I will add a heading.')), 'The agent must answer the review');
+  assert.equal(await evaluate(`!!document.querySelector('nav[aria-label="Changed files"]')`), false, 'The pane closes after sending');
+  step('changes pane: lists what the chat changed, a line comment is sent as one message with file:line and the quoted line');
+
+  // Rejecting a change: refused when the file moved on after it was shown, otherwise undone.
+  changed = await api('getSessionChanges');
+  const shownChange = changed.files.find(f => f.path === 'planned.txt');
+  writeFileSync(planned, 'edited after the pane was loaded\n');
+  assert.deepEqual(await api('revertSessionFile', shownChange), { status: 'stale' });
+  assert.equal(readFileSync(planned, 'utf8'), 'edited after the pane was loaded\n', 'A stale revert must write nothing');
+  const fresh = (await api('getSessionChanges')).files.find(f => f.path === 'planned.txt');
+  assert.deepEqual(await api('revertSessionFile', fresh), { status: 'reverted' });
+  assert.equal(existsSync(planned), false, 'Reverting a file the chat created removes it');
+  assert.match(await refused('revertSessionFile', { path: '../outside.txt', before: 'x', revision: '' }), /outside|cannot be changed/);
+  assert.equal(readFileSync(join(home, 'outside.txt'), 'utf8'), 'outside');
+  assert.match(await refused('revertSessionFile', { path: 'planned.txt' }), /Invalid file change/);
+  step('changes pane: reverting a file is refused when it changed since it was shown, and never leaves the chat folder');
 
   // ---- Screenshot capture into chat -------------------------------------------------------------
   // The real screen is never read in this test (it would also raise the macOS permission prompt):
@@ -727,6 +802,11 @@ try {
   assert.equal(readFileSync(join(worktreeDir, 'feature.txt'), 'utf8'), 'made in the worktree');
   assert.equal(existsSync(join(repoProject, 'feature.txt')), false, 'The project folder must not be touched');
   assert.equal(gitRun(repoProject, 'status', '--porcelain'), '', 'The project must stay clean, with the worktree folder hidden from its status');
+  // In a worktree the Changes pane measures against the commit the worktree started from.
+  const worktreeChanges = await api('getSessionChanges');
+  assert.equal(worktreeChanges.source, 'git');
+  assert.match(worktreeChanges.base, /^commit [0-9a-f]{8}$/);
+  assert.deepEqual(worktreeChanges.files.map(f => [f.path, f.status]), [['feature.txt', 'added']], 'Only the chat\'s own change is listed (ignored files are not)');
   const worktreeTab = await api('terminalRun', 'pwd');
   await waitFor(async () => (await api('terminalSnapshot')).output[worktreeTab.id]?.includes(worktreeDir), 'Commands must run in the worktree');
   await evaluate(`window.agentApi.setPermissionMode('ask')`);
@@ -778,14 +858,12 @@ try {
   step('deep link: flexcrew://chat/<name> opens that chat, with its terminal intact');
 
   say('Code workspace: all checks passed.');
-  server.close();
-  app.exit(0);
+  await leave(0);
 } catch (error) {
   console.error(error);
   // Context for a failed check: what the agent was told, what is on screen, and renderer errors.
   console.error('tool results:', toolResults.slice(-4), '\nscript left:', script);
   if (win) console.error('state:', await evaluate(`window.agentApi.getState().then(s => ({ processing: s.processing, mode: s.permissionMode, tail: s.messages.slice(-4).map(m => [m.role, m.kind, String(m.content).slice(0, 160)]) }))`).catch(() => ''), '\nerrors:', await evaluate('window.__errors').catch(() => ''), '\ndialog:', await evaluate(`document.querySelector('[role="dialog"]')?.innerText.slice(0, 300)`).catch(() => ''));
   if (win) console.error('page:', await evaluate('document.body.innerText.slice(-700)').catch(() => ''), '\nconsole:', consoleLines.slice(-6));
-  server.close();
-  app.exit(1);
+  await leave(1);
 }

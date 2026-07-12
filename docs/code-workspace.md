@@ -249,3 +249,25 @@ when it has not been used for 30 days. FlexCrew never deletes work silently:
 - The worktree of the chat that is open, or of a chat that is still working, is never removed.
 
 To keep the work, commit it and push the branch (or merge it) before archiving the chat.
+
+## Changes: see what a chat changed, comment, undo
+
+In a Code or Cowork chat, the **Changes** button in the chat header (two arrows) opens a list of
+every file the chat changed, with a side-by-side comparison of before and after.
+
+- In a **Git project** the comparison is against your last commit. For a chat that works in its
+  own worktree it is against the commit the worktree started from, so the chat's own commits count.
+- In a **folder without Git** it is against how each file looked before this chat first touched it.
+- New, changed and deleted files are marked, with lines added and removed. Files Git ignores are
+  not listed. Files that are not text, or are over 1 MB, are listed without their contents.
+
+**Commenting.** Click a line in the right-hand (changed) file, or select several, write what
+should change, and press **Add comment**. Add as many as you like, across files; they collect in
+a list on the right where you can remove any of them. **Send comments** sends them to the chat as
+one message: each comment with its `file:line`, the lines it refers to, and your note. Nothing is
+sent until you press it.
+
+**Undoing one file.** The button above the comparison puts that file back as it was: a changed
+file is restored, a new file is deleted, a deleted file is brought back. If the file changed after
+the list was loaded, nothing is written and the list refreshes, so you never undo something you
+have not seen. Undo is unavailable while the chat is working.

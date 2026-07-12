@@ -28,6 +28,7 @@ import { configureTools } from '@flexcrew/core/tools/registry.js';
 import { setParentAgentContext } from '@flexcrew/core/agent/parentContext.js';
 import type { AgentMode } from '@flexcrew/core/types/agent.js';
 import { Notification } from 'electron';
+import { cleanSuggestion, suggestionPrompt } from '@flexcrew/core/services/suggestions/promptSuggestion.js';
 import { join } from 'node:path';
 import { getFlexCrewHome } from '@flexcrew/core/paths/flexcrewPaths.js';
 import { getCodeWorkspaceFolder } from '@flexcrew/core/services/workspace/codeWorkspace.js';
@@ -211,12 +212,40 @@ function hostEmit(host: DesktopHost, channel: string, payload: unknown): void {
   if (hosts.isActive(host)) {
     emit(channel, payload);
     if (channel === 'agent:processing' || channel === 'agent:turn-start') publishSessionActivity();
+    if (channel === 'agent:turn-complete') void suggestNextPrompt(host);
     return;
   }
   if (channel === 'agent:approval-needed' || channel === 'agent:qa-needed') notifyBackgroundWaiting(host);
   // Its turn ended: release the host once the turn has finished unwinding.
   if (!host.processing()) setImmediate(() => hosts.settle(host));
   publishSessionActivity();
+}
+
+/**
+ * After an answer, ask the chat's model what the user is likely to send next and offer it as ghost
+ * text. Best effort: skipped when turned off, during a voice call, and whenever the chat has moved
+ * on by the time the answer arrives. A slash command is not an answer and gets no suggestion.
+ */
+async function suggestNextPrompt(host: DesktopHost): Promise<void> {
+  const agent = host.session.boot?.agent;
+  const sessionName = host.sessionName();
+  if (!agent || !sessionName) return;
+  try {
+    if (!desktopSettings.store.read().preferences.promptSuggestions || voicePresenceBus.snapshot().callActive) return;
+    const messages = agent.context.state.messages
+      .filter(message => message.getType() === 'human' || message.getType() === 'ai')
+      .map(message => ({ role: message.getType() === 'human' ? 'user' as const : 'assistant' as const, text: typeof message.content === 'string' ? message.content : '' }));
+    if (messages.findLast(message => message.role === 'user')?.text.trim().startsWith('/')) return;
+    const prompt = suggestionPrompt(messages);
+    if (!prompt) return;
+    const count = agent.context.state.messages.length;
+    const text = cleanSuggestion(await agent.askSideQuestion(prompt));
+    // Only for the chat that is still open, idle and where nothing new was said meanwhile.
+    if (!text || !hosts.isActive(host) || host.processing() || host.sessionName() !== sessionName || agent.context.state.messages.length !== count) return;
+    emit('agent:prompt-suggestion', { sessionName, text });
+  } catch {
+    // A suggestion is a convenience; failing to get one is not an error the user needs to see.
+  }
 }
 
 function notifyBackgroundWaiting(host: DesktopHost): void {

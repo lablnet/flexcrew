@@ -64,6 +64,8 @@ let reply = 'ok';
 let script = [];
 /** Scripted answers for requests without tools (side questions such as a review), in order. */
 const sideReplies = [];
+/** The fixture's answer to a prompt-suggestion request; NONE means no suggestion. */
+let suggestionReply = 'NONE';
 let callSeq = 0;
 /** Tool results the fixture was sent, so tests can check what the agent was told. */
 const toolResults = [];
@@ -80,6 +82,9 @@ const server = createServer((request, response) => {
     const last = input.messages?.at(-1);
     if (last?.role === 'tool') toolResults.push(typeof last.content === 'string' ? last.content : JSON.stringify(last.content));
     // Side requests (chat titles, summaries) carry no tools and must not use up scripted steps.
+    // "What will the user ask next?" has its own answer, so it never uses up another scripted reply.
+    const lastText = typeof last?.content === 'string' ? last.content : JSON.stringify(last?.content ?? '');
+    if (lastText.includes('Predict the single most likely next message')) return respond(input, response, suggestionReply);
     const next = script.length && input.tools?.length ? script.shift() : !input.tools?.length && sideReplies.length ? sideReplies.shift() : reply;
     // A held reply keeps its chat "working" until the test releases it.
     if (typeof next === 'object' && next.hold) {
@@ -773,6 +778,33 @@ try {
   await openChat(chatA);
   await idle();
   step('parallel: no more chats work at once than "Maximum running chats" allows');
+
+  // ---- Prompt suggestions -------------------------------------------------------------------------
+  // The composer of this chat still holds an earlier draft; suggestions only show in an empty one.
+  const setComposer = value => evaluate(`(() => { const box = document.querySelector('textarea:not([disabled]):not([aria-label="Comment"])'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(box, ${JSON.stringify(value)}); box.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+  const composer = () => evaluate(`(() => { const box = document.querySelector('textarea:not([disabled]):not([aria-label="Comment"])'); return { value: box.value, placeholder: box.placeholder }; })()`);
+  await setComposer('');
+  suggestionReply = '"Now add a test for it"';
+  script = ['Done with that.'];
+  await evaluate(`window.agentApi.sendMessage('do the next step')`);
+  await idle();
+  await waitFor(async () => (await composer()).placeholder.includes('Now add a test for it'), 'The suggestion did not appear as ghost text');
+  const sentBeforeTab = (await evaluate('window.agentApi.getState()')).messages.length;
+  assert.equal((await composer()).value, '', 'A suggestion is ghost text, not typed text');
+  await shot('prompt-suggestion');
+  await evaluate(`document.querySelector('textarea:not([disabled]):not([aria-label="Comment"])').dispatchEvent(new KeyboardEvent('keydown', { key: 'Tab', bubbles: true, cancelable: true }))`);
+  await waitFor(async () => (await composer()).value === 'Now add a test for it', 'Tab did not put the suggestion in the message box');
+  await sleep(300);
+  assert.equal((await evaluate('window.agentApi.getState()')).messages.length, sentBeforeTab, 'Accepting a suggestion must not send it');
+  // A slash command and "NONE" produce no suggestion.
+  suggestionReply = 'NONE';
+  await setComposer('');
+  script = ['Another answer.'];
+  await evaluate(`window.agentApi.sendMessage('and again')`);
+  await idle();
+  await sleep(600);
+  assert.ok(!(await composer()).placeholder.includes('Tab to use'), 'NONE must show no suggestion');
+  step('prompt suggestions: shown as ghost text after an answer, Tab fills the box without sending, NONE shows nothing');
 
   // ---- A Git worktree per chat ------------------------------------------------------------------
   const gitRun = (cwd, ...args) => {

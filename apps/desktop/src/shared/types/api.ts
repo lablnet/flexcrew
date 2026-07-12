@@ -425,6 +425,8 @@ export interface AgentApi {
   enableWorktree: () => Promise<DesktopAgentState>;
   /** Remove a chat's worktree. With work in it, call again with the `work` that was shown to confirm. */
   cleanupWorktree: (sessionName: string, confirmedLoss?: unknown) => Promise<import('./worktree.js').WorktreeCleanupResult>;
+  /** A suggested next message for the open chat (ghost text; never sent by itself). */
+  onPromptSuggestion: (cb: (data: { sessionName: string; text: string }) => void) => () => void;
   /** Which chats are working, finished in the background, or waiting for the user. */
   getSessionActivity: () => Promise<import('../sessionActivity.js').SessionActivity>;
   /** Stop a chat's task by name (the open chat or one working in the background). */

@@ -477,6 +477,12 @@ const agentApi = {
   // Per-chat Git worktrees for Code chats.
   enableWorktree: () => ipcRenderer.invoke('worktree:enable'),
   cleanupWorktree: (sessionName: string, confirmedLoss?: unknown) => ipcRenderer.invoke('worktree:cleanup', sessionName, confirmedLoss),
+  /** A suggested next message for the open chat (ghost text; never sent by itself). */
+  onPromptSuggestion: (cb: (data: { sessionName: string; text: string }) => void) => {
+    const sub = (_: unknown, data: { sessionName: string; text: string }) => cb(data);
+    ipcRenderer.on('agent:prompt-suggestion', sub);
+    return () => ipcRenderer.removeListener('agent:prompt-suggestion', sub);
+  },
   // Chats working in the background.
   getSessionActivity: () => ipcRenderer.invoke('agent:session-activity'),
   stopSession: (name: string) => ipcRenderer.invoke('agent:stop-session', name),

@@ -19,6 +19,8 @@ import { AttachmentStrip } from './attachments/AttachmentStrip.js';
 import { AddAttachmentMenu } from './attachments/AddAttachmentMenu.js';
 import { ScreenshotDialog } from './attachments/ScreenshotDialog.js';
 import { useScreenshotCapture } from '../../hooks/useScreenshotCapture.js';
+import { usePromptSuggestion } from '../../hooks/usePromptSuggestion.js';
+import { SUGGESTION_HINT } from '../../lib/promptSuggestion.js';
 import { VoiceInputButton } from './attachments/VoiceInputButton.js';
 import { DictationStatusStrip } from './attachments/DictationStatusStrip.js';
 import type { WorkspaceTab } from '../../lib/workspacePicker.js';
@@ -179,6 +181,8 @@ export function InputBar({
     el.focus();
   });
 
+  const suggestion = usePromptSuggestion({ sessionName, draft: text, processing, setDraft: setText, baseKeyDown: onKeyDown });
+
   const onInput = () => {
     const el = textareaRef.current;
     if (!el) return;
@@ -223,10 +227,11 @@ export function InputBar({
           ref={textareaRef}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          onKeyDown={onKeyDown}
+          onKeyDown={suggestion.onKeyDown}
           onPaste={(e) => void onPaste(e)}
           onInput={onInput}
-          placeholder={queue.waiting ? composer.waitingPlaceholder : PLACEHOLDER[activeTab]}
+          placeholder={queue.waiting ? composer.waitingPlaceholder : suggestion.text ? `${suggestion.text}   (${SUGGESTION_HINT})` : PLACEHOLDER[activeTab]}
+          aria-description={suggestion.text ? `Suggested message: ${suggestion.text}. Press Tab to use it.` : undefined}
           rows={1}
           className="max-h-40 min-h-[24px] w-full resize-none bg-transparent text-sm leading-relaxed text-white placeholder:text-subtle/60 focus:outline-none disabled:opacity-50 mb-3"
         />

@@ -491,6 +491,9 @@ const agentApi = {
     ipcRenderer.on('agent:session-activity', sub);
     return () => ipcRenderer.removeListener('agent:session-activity', sub);
   },
+  // Messages other chats left for the open chat.
+  dismissSessionNote: (noteId: string) => ipcRenderer.invoke('session-notes:dismiss', noteId),
+  setSessionNotesBlocked: (blocked: boolean) => ipcRenderer.invoke('session-notes:set-blocked', blocked),
   // A chat held at a spending limit: continue once, or raise the limit that was reached.
   resumeBudget: () => ipcRenderer.invoke('agent:budget-resume'),
   raiseBudgetLimit: () => ipcRenderer.invoke('agent:budget-raise'),

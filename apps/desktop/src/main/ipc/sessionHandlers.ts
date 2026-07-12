@@ -22,7 +22,7 @@ import {
   listSkills,
   setAgentMode,
   setPermissionMode,
-  resumeBudget,
+  resumeBudget, dismissSessionNote, setSessionNotesBlocked,
   getSessionChanges,
   revertSessionFile,
   enableWorktree,
@@ -174,6 +174,10 @@ export function registerSessionIpcHandlers(
   // Chats working in the background: what the sidebar and the approvals inbox show.
   handle('agent:session-activity', () => getSessionActivity());
   handle('agent:stop-session', (_e, name: unknown) => interruptSession(requireName(name)));
+
+  // Messages from other chats. Both act only on the chat that is open.
+  handle('session-notes:dismiss', (_e, noteId: unknown) => dismissSessionNote(noteId));
+  handle('session-notes:set-blocked', (_e, blocked: unknown) => setSessionNotesBlocked(blocked));
 
   // A chat held at a spending limit. Both act only on the chat that is open.
   handle('agent:budget-resume', () => resumeBudget());

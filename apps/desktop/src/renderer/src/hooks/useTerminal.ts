@@ -55,6 +55,12 @@ export function useTerminal(sessionName: string | undefined) {
     setOpen(true);
   }, []);
 
+  /** Open another shell tab (Code chats). */
+  const openTab = useCallback(() => guard(async () => {
+    await window.agentApi.terminalOpen();
+    setOpen(true);
+  }), [guard]);
+
   const select = useCallback((tabId: string) => setView(current => ({ ...current, activeId: tabId })), []);
   const sendInput = useCallback((tabId: string, text: string) => guard(() => window.agentApi.terminalInput(tabId, `${text}\n`)), [guard]);
   const runInTab = useCallback((tabId: string, command: string) => guard(() => window.agentApi.terminalRun(command, tabId)), [guard]);
@@ -67,6 +73,7 @@ export function useTerminal(sessionName: string | undefined) {
     hasTabs: view.tabs.length > 0,
     error,
     run,
+    openTab,
     select,
     sendInput,
     runInTab,

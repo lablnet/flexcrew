@@ -10,13 +10,21 @@ export const TERMINAL_LIMITS = {
   outputChars: 200_000,
   /** Characters of typed input accepted per write. */
   inputChars: 10_000,
+  /** Terminal size bounds for an interactive shell. */
+  minSize: 2,
+  maxSize: 500,
 } as const;
 
 interface Tab {
   info: TerminalTabInfo;
   buffer: TerminalOutputBuffer;
   process: TerminalProcess | null;
+  /** Command lines waiting for a shell that has just started and has not drawn its prompt yet. */
+  queued?: { lines: string[]; timer: ReturnType<typeof setTimeout> };
 }
+
+/** Longest a command waits for a new shell's first output before it is typed anyway. */
+const SHELL_READY_WAIT_MS = 1500;
 
 /**
  * The user's terminal tabs, per chat. A tab runs one command at a time in the chat's folder with
@@ -50,6 +58,8 @@ export class TerminalManager {
    */
   run(owner: string, cwd: string, command: string, options: { tabId?: string; target?: TerminalTarget } = {}): TerminalTabInfo {
     if (!isValidCommandLine(command)) throw new Error('This is not a single command line.');
+    const target = options.tabId ? this.requireTab(owner, options.tabId).info.target : options.target ?? 'host';
+    if (target === 'host' && this.deps.shells) return this.runInShell(owner, cwd, command, options.tabId);
     const tab = options.tabId
       ? this.requireTab(owner, options.tabId)
       : this.idleTab(owner, options.target ?? 'host') ?? this.createTab(owner, cwd, options.target ?? 'host');
@@ -83,6 +93,82 @@ export class TerminalManager {
     return { ...tab.info };
   }
 
+  /** Open a new interactive shell tab in `cwd` (the "+" button). */
+  openShell(owner: string, cwd: string, size?: { cols?: number; rows?: number }): TerminalTabInfo {
+    if (!this.deps.shells) throw new Error('An interactive terminal is not available here.');
+    const tab = this.createTab(owner, cwd, 'host', true);
+    this.startShell(tab, cwd, size);
+    return { ...tab.info };
+  }
+
+  /** Tell a tab's shell how large its terminal is. Ignored for tabs without a live shell. */
+  resize(owner: string, tabId: string, cols: number, rows: number): void {
+    const tab = this.requireTab(owner, tabId);
+    const valid = (value: number) => Number.isInteger(value) && value >= TERMINAL_LIMITS.minSize && value <= TERMINAL_LIMITS.maxSize;
+    if (!valid(cols) || !valid(rows)) throw new Error('Invalid terminal size.');
+    tab.process?.resize?.(cols, rows);
+  }
+
+  /** Type a command line into the chat's shell: the given tab, else its first live shell, else a new one. */
+  private runInShell(owner: string, cwd: string, command: string, tabId?: string): TerminalTabInfo {
+    const tab = tabId
+      ? this.requireTab(owner, tabId)
+      : this.ownerTabs(owner).find(candidate => candidate.info.interactive && candidate.process) ??
+        this.ownerTabs(owner).find(candidate => candidate.info.interactive) ??
+        this.createTab(owner, cwd, 'host', true);
+    // A shell that exited (the user typed `exit`) is started again in the chat's folder.
+    if (!tab.process) this.startShell(tab, cwd);
+    if (!tab.process) return { ...tab.info };
+    tab.info = { ...tab.info, lastCommand: command };
+    // Carriage return is what the Enter key sends to a terminal.
+    if (tab.queued) tab.queued.lines.push(`${command}\r`);
+    else tab.process.write(`${command}\r`);
+    this.emitTab(tab);
+    return { ...tab.info };
+  }
+
+  /** Type what was waiting for the shell's prompt. */
+  private flushQueued(tab: Tab): void {
+    const queued = tab.queued;
+    if (!queued) return;
+    clearTimeout(queued.timer);
+    tab.queued = undefined;
+    for (const line of queued.lines) tab.process?.write(line);
+  }
+
+  private startShell(tab: Tab, cwd: string, size?: { cols?: number; rows?: number }): void {
+    let child: TerminalProcess;
+    try {
+      child = this.deps.shells!.spawn({ cwd, env: this.deps.environment(), cols: size?.cols, rows: size?.rows });
+    } catch (error) {
+      this.append(tab, `Could not start a shell: ${error instanceof Error ? error.message : String(error)}\r\n`);
+      tab.info = { ...tab.info, cwd, running: false };
+      this.emitTab(tab);
+      return;
+    }
+    tab.process = child;
+    tab.info = { ...tab.info, cwd, running: true, exitCode: null };
+    // A command typed before the shell has drawn its prompt would be shown twice, so Run waits
+    // for the shell's first output (or a short while, for a shell that prints nothing).
+    const timer = setTimeout(() => this.flushQueued(tab), SHELL_READY_WAIT_MS);
+    (timer as { unref?: () => void }).unref?.();
+    tab.queued = { lines: [], timer };
+    child.onData(data => {
+      if (tab.process !== child) return;
+      this.append(tab, data);
+      this.flushQueued(tab);
+    });
+    child.onExit(code => {
+      if (tab.process !== child) return;
+      if (tab.queued) { clearTimeout(tab.queued.timer); tab.queued = undefined; }
+      tab.process = null;
+      tab.info = { ...tab.info, running: false, exitCode: code };
+      this.append(tab, '\r\n[shell ended]\r\n');
+      this.emitTab(tab);
+    });
+    this.emitTab(tab);
+  }
+
   /** Send typed input to the running command of a tab. */
   write(owner: string, tabId: string, data: string): void {
     const tab = this.requireTab(owner, tabId);
@@ -91,9 +177,14 @@ export class TerminalManager {
     tab.process.write(data);
   }
 
-  /** Stop the running command of a tab; the tab and its output stay. */
+  /**
+   * Stop the running command of a tab; the tab and its output stay. In an interactive shell this
+   * is Ctrl+C, which stops the command and keeps the shell.
+   */
   stop(owner: string, tabId: string): void {
-    this.requireTab(owner, tabId).process?.kill();
+    const tab = this.requireTab(owner, tabId);
+    if (tab.info.interactive) tab.process?.write('\u0003');
+    else tab.process?.kill();
   }
 
   closeTab(owner: string, tabId: string): void {
@@ -122,7 +213,7 @@ export class TerminalManager {
   }
 
   private idleTab(owner: string, target: TerminalTarget): Tab | undefined {
-    return this.ownerTabs(owner).find(tab => !tab.process && tab.info.target === target);
+    return this.ownerTabs(owner).find(tab => !tab.process && tab.info.target === target && !tab.info.interactive);
   }
 
   private requireTab(owner: string, tabId: string): Tab {
@@ -132,13 +223,15 @@ export class TerminalManager {
     return tab;
   }
 
-  private createTab(owner: string, cwd: string, target: TerminalTarget): Tab {
+  private createTab(owner: string, cwd: string, target: TerminalTarget, interactive = false): Tab {
     const count = this.ownerTabs(owner).length;
     if (count >= TERMINAL_LIMITS.tabsPerOwner) {
-      throw new Error(`Every terminal tab of this chat is busy (limit ${TERMINAL_LIMITS.tabsPerOwner}). Stop a command first.`);
+      throw new Error(interactive
+        ? `This chat already has ${TERMINAL_LIMITS.tabsPerOwner} terminal tabs. Close one first.`
+        : `Every terminal tab of this chat is busy (limit ${TERMINAL_LIMITS.tabsPerOwner}). Stop a command first.`);
     }
     const tab: Tab = {
-      info: { id: this.deps.newId(), owner, title: `${target === 'vm' ? 'VM' : 'Terminal'} ${count + 1}`, target, cwd, running: false, exitCode: null },
+      info: { id: this.deps.newId(), owner, title: `${target === 'vm' ? 'VM' : 'Terminal'} ${count + 1}`, target, interactive, cwd, running: false, exitCode: null },
       buffer: new TerminalOutputBuffer(TERMINAL_LIMITS.outputChars),
       process: null,
     };
@@ -148,6 +241,7 @@ export class TerminalManager {
 
   private dispose(tab: Tab): void {
     const child = tab.process;
+    if (tab.queued) { clearTimeout(tab.queued.timer); tab.queued = undefined; }
     // Detach first so the exit callback does not touch a removed tab.
     tab.process = null;
     child?.kill();

@@ -38,6 +38,7 @@ export default defineConfig({
           'kokoro-js',
           'onnxruntime-node',
           'sharp',
+          'node-pty',
         ],
       },
     },

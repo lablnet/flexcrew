@@ -22,6 +22,7 @@ export function shellInvocation(
  */
 export const pipeProcessFactory: TerminalProcessFactory = {
   spawn({ command, cwd, env }): TerminalProcess {
+    if (!command) throw new Error('The pipe terminal runs one command at a time; it has no interactive shell.');
     const { executable, args } = shellInvocation(command, env);
     // nosemgrep: javascript.lang.security.detect-child-process.detect-child-process
     const child = spawn(executable, args, {

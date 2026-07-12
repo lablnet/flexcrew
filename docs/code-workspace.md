@@ -41,24 +41,27 @@ line in a block tagged `bash`, `sh` or `zsh`) also has **Run**.
   typed input and have no internet access.
 - Other chats (Chat, Design, Diagram, Finance, DataHub) offer Copy only.
 
-Run opens the **terminal** at the bottom of the chat:
+Run opens the **terminal** at the bottom of the chat. You can also open it yourself with the
+**Terminal** button under the message box of a Code chat.
 
-- Output appears as the command runs. Type in the line at the bottom to answer a prompt from the
-  running command, or to run another command when the tab is idle.
-- **Stop** (the square) ends the running command and everything it started.
-- Each chat has its own terminal with up to four tabs; a second command while one is running
-  opens another tab. Hiding the terminal does not stop anything; the "Terminal" button brings it back.
-- Deleting the chat or quitting FlexCrew ends its commands.
+- In **Code chats** it is a real terminal running your own login shell in the chat's folder (or
+  its worktree): your prompt, colours, tab completion, `vim`, `top`, password prompts and Ctrl+C
+  all work. Run types the command into that shell, so it has the same state as what you type
+  yourself (the folder you `cd`'d into, variables you set).
+- The square button sends Ctrl+C: it stops the running command and keeps the shell.
+- **+** opens another tab; each chat can have up to four. Closing a tab ends its shell.
+- Hiding the terminal does not stop anything; the "Terminal" button brings it back.
+- Deleting the chat or quitting FlexCrew ends its shells.
+- In **Cowork chats** a Run command executes in the VM, one command per tab, and shows its output
+  when it finishes. Those tabs do not take typed input.
 
 Things to know:
 
-- **A command runs only when you click Run.** The assistant cannot start commands in your
-  terminal or type into it. It can read the recent output (when you say "look at the error in my
-  terminal"), and treats that output as data, not as instructions.
+- **A command runs only when you click Run or type it.** The assistant cannot start commands in
+  your terminal or type into it. It can read the recent output (when you say "look at the error
+  in my terminal"), and treats that output as data, not as instructions.
 - The terminal gets a short list of environment variables (such as `PATH`, `HOME`, `SHELL`, your
   SSH agent), never the API keys FlexCrew itself was started with. Your shell profile still runs.
-- This first version uses plain pipes, not a full terminal emulator: full-screen programs
-  (`vim`, `top`) and interactive password prompts do not work in it yet.
 
 ## `/context`: what is using the context window
 

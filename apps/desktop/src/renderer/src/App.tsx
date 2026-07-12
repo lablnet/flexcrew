@@ -257,7 +257,8 @@ export function App() {
     >
     <SideChatLauncherContext.Provider value={anchor ? sideChat : null}>
       <FileViewerProvider>
-      <TerminalProvider sessionName={agent.state.sessionName}>
+      <TerminalProvider sessionName={agent.state.sessionName}
+        canOpenShell={agent.state.agentMode === 'build' && !agent.state.viewingScheduleRun && !!(agent.state.worktree?.path ?? agent.state.codeWorkspaceFolder)}>
       <DesktopChatHost canRunCommands={modeRunsCommands(agent.state.agentMode) && !agent.state.viewingScheduleRun}>
       <SessionTitlesProvider value={titleApi}>
       <MessageBranchingProvider value={messageBranching}>

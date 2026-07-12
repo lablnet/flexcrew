@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { TerminalTabInfo } from '@flexcrew/core/types/terminal.js';
-import { applyTerminalEvent, EMPTY_TERMINAL_VIEW, MAX_VIEW_CHARS, terminalDisplayText, terminalTabStatus, terminalViewFromSnapshot } from './terminalView.js';
+import { applyTerminalEvent, canOpenShellTab, EMPTY_TERMINAL_VIEW, MAX_VIEW_CHARS, terminalDisplayText, terminalTabStatus, terminalViewFromSnapshot } from './terminalView.js';
 
 const tab = (id: string, over: Partial<TerminalTabInfo> = {}): TerminalTabInfo =>
-  ({ id, owner: 'code-a', title: id, target: 'host', cwd: '/w', running: false, exitCode: null, ...over });
+  ({ id, owner: 'code-a', title: id, target: 'host', interactive: false, cwd: '/w', running: false, exitCode: null, ...over });
 
 describe('terminal view', () => {
   it('starts from a snapshot of the open chat only', () => {
@@ -64,5 +64,10 @@ describe('terminal view', () => {
     expect(terminalTabStatus(tab('t', { lastCommand: 'x', exitCode: 0 }))).toBe('Done');
     expect(terminalTabStatus(tab('t', { lastCommand: 'x', exitCode: 2 }))).toBe('Failed (exit 2)');
     expect(terminalTabStatus(tab('t', { lastCommand: 'x' }))).toBe('Stopped');
+    expect(terminalTabStatus(tab('t', { interactive: true, running: true }))).toBe('');
+    expect(terminalTabStatus(tab('t', { interactive: true, running: false, exitCode: 0 }))).toBe('Shell ended');
+    expect(canOpenShellTab([tab('a'), tab('b')], true)).toBe(true);
+    expect(canOpenShellTab([tab('a'), tab('b'), tab('c'), tab('d')], true)).toBe(false);
+    expect(canOpenShellTab([], false)).toBe(false);
   });
 });

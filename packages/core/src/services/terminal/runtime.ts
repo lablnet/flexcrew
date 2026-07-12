@@ -5,18 +5,29 @@ import { createVmProcessFactory } from './adapters/vmProcess.js';
 import { getVmBridge } from '../bridge/vmBridge.js';
 import { withToolCancellation } from '../agent/interrupt.js';
 import { terminalEnvironment } from './terminalEnvironment.js';
+import type { TerminalProcessFactory } from './ports.js';
 
 /**
  * Composition root for the user's terminal: the one place that picks the process adapter. The host
  * (run from chat, chat delete, quit) and the `read_terminal` tool share this manager.
  */
 let manager: TerminalManager | null = null;
+let shellFactory: TerminalProcessFactory | undefined;
+
+/**
+ * Give host tabs a real interactive shell (a pty). A host that has one (the desktop's `node-pty`
+ * adapter) calls this before the terminal is first used; without it tabs run over pipes.
+ */
+export function configureTerminalShells(factory: TerminalProcessFactory | undefined): void {
+  shellFactory = factory;
+}
 let exitHookInstalled = false;
 
 export function getTerminalManager(): TerminalManager {
   if (!manager) {
     manager = new TerminalManager({
       processes: pipeProcessFactory,
+      shells: shellFactory,
       // The same protected VM command path the Cowork agent uses: workspace share, no network.
       vmProcesses: createVmProcessFactory((command, cwd, timeoutSec, signal) => {
         const bridge = getVmBridge();

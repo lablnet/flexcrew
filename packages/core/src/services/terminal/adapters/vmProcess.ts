@@ -18,6 +18,8 @@ export type RunInVm = (
 export function createVmProcessFactory(runInVm: RunInVm): TerminalProcessFactory {
   return {
     spawn({ command, cwd }): TerminalProcess {
+      if (!command) throw new Error('The VM terminal runs one command at a time.');
+      const line = command;
       const controller = new AbortController();
       let onData: (data: string) => void = () => {};
       let onExit: ((code: number | null) => void) | undefined;
@@ -32,7 +34,7 @@ export function createVmProcessFactory(runInVm: RunInVm): TerminalProcessFactory
       queueMicrotask(() => {
         onData('Running in the VM (it starts first if it is not running)…\n');
         Promise.resolve()
-          .then(() => runInVm(command, cwd, VM_COMMAND_TIMEOUT_SEC, controller.signal))
+          .then(() => runInVm(line, cwd, VM_COMMAND_TIMEOUT_SEC, controller.signal))
           .then(result => {
             if (controller.signal.aborted) return finish(null);
             if (result.stdout) onData(result.stdout.endsWith('\n') ? result.stdout : `${result.stdout}\n`);

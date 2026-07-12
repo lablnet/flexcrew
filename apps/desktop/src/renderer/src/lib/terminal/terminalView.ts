@@ -57,6 +57,8 @@ export function terminalDisplayText(raw: string | undefined): string {
 
 /** One-line status shown beside a tab title. */
 export function terminalTabStatus(tab: TerminalTabInfo): string {
+  // A live shell needs no label; it only says so when it has ended.
+  if (tab.interactive) return tab.running ? '' : 'Shell ended';
   if (tab.running) return 'Running';
   if (!tab.lastCommand) return 'Ready';
   if (tab.exitCode === null) return 'Stopped';
@@ -66,4 +68,9 @@ export function terminalTabStatus(tab: TerminalTabInfo): string {
 /** Modes whose chats can run commands: Code on this computer, Cowork in its VM (mirrors the host rule). */
 export function modeRunsCommands(mode: string | undefined): boolean {
   return mode === 'build' || mode === 'cowork';
+}
+
+/** Whether another shell tab may be opened (a Code chat under the per-chat tab limit). */
+export function canOpenShellTab(tabs: readonly TerminalTabInfo[], canOpenShell: boolean, limit = 4): boolean {
+  return canOpenShell && tabs.length < limit;
 }

@@ -18,17 +18,7 @@ Sizes are rough estimates (S = days, M = 1-2 weeks, L = 3+ weeks), not commitmen
 | 10a. Plan and Accept-edits modes | Shipped | `present_plan`, four-mode menu. `auto` arrives with 10b. |
 | 12b. `/context` breakdown | Shipped | Card on desktop, table in the terminal app |
 | 3b. Run and Copy on commands | Shipped (desktop) | Code runs on the host, Cowork in the VM. Web sandbox terminal not done yet. |
-| 3a. Terminal | Partly | Drawer, tabs, Stop, typed input and `read_terminal` work over plain pipes. The `node-pty` + `xterm.js` adapter and the dockable pane are not done (new packages could not be installed, see "Blocked"). |
-
-### Blocked
-
-- **New npm packages** (`node-pty`, `@xterm/xterm`, `dockview`): `pnpm add` fails with
-  `ERR_PNPM_EXOTIC_SUBDEP` because `@electron/rebuild` pulls `@electron/node-gyp` from a git URL and
-  pnpm's `blockExoticSubdeps` policy is on. Installing them needs that policy relaxed by the
-  project owner (for example `blockExoticSubdeps: false` in `pnpm-workspace.yaml`). The terminal and
-  layout code is written behind ports so the adapters drop in once the packages are available.
-
-Everything not listed is still planned.
+| 3a. Terminal | Shipped (as a drawer) | Real pty (`node-pty`) shown with xterm.js, tabs, Ctrl+C, resize, `read_terminal`. It is still a drawer under the chat, not a dockable pane (section 2). Windows and Linux packaging of `node-pty` was not run. |
 
 ## The one thing everything waits on
 

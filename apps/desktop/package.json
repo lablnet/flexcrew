@@ -106,6 +106,7 @@
       "**/@flexcrew/core/skills/**",
       "**/node_modules/onnxruntime-node/**",
       "**/node_modules/sharp/**",
+      "**/node_modules/node-pty/**",
       "**/node_modules/@img/**"
     ],
     "extraResources": [

@@ -8,8 +8,10 @@ export interface TerminalTabInfo {
   owner: string;
   title: string;
   target: TerminalTarget;
+  /** A live shell the user types into (pty). Otherwise the tab runs one command at a time. */
+  interactive: boolean;
   cwd: string;
-  /** Whether a command is running in the tab right now. */
+  /** Whether a command is running in the tab right now (for an interactive tab: its shell is alive). */
   running: boolean;
   /** Exit code of the last command (null while running, or when it was killed by a signal). */
   exitCode: number | null;

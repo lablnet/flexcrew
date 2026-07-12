@@ -55,3 +55,15 @@ export function requireInput(value: unknown): string {
   if (typeof value !== 'string' || value.length > TERMINAL_LIMITS.inputChars) throw new Error('Invalid terminal input.');
   return value;
 }
+
+/** A terminal dimension from the renderer: a whole number within the manager's bounds. */
+export function requireSize(value: unknown): number {
+  if (typeof value !== 'number' || !Number.isInteger(value) || value < TERMINAL_LIMITS.minSize || value > TERMINAL_LIMITS.maxSize) {
+    throw new Error('Invalid terminal size.');
+  }
+  return value;
+}
+
+export function optionalSize(value: unknown): number | undefined {
+  return value === undefined || value === null ? undefined : requireSize(value);
+}

@@ -505,6 +505,8 @@ const agentApi = {
   saveEditableFile: (request: import('../shared/types/api.js').SaveFileRequest) => ipcRenderer.invoke('files:write', request),
   // The user's terminal for the open chat. The host decides the chat, folder and target.
   terminalRun: (command: string, tabId?: string) => ipcRenderer.invoke('terminal:run', command, tabId),
+  terminalOpen: (cols?: number, rows?: number) => ipcRenderer.invoke('terminal:open', cols, rows),
+  terminalResize: (tabId: string, cols: number, rows: number) => ipcRenderer.invoke('terminal:resize', tabId, cols, rows),
   terminalSnapshot: () => ipcRenderer.invoke('terminal:snapshot'),
   terminalInput: (tabId: string, data: string) => ipcRenderer.invoke('terminal:input', tabId, data),
   terminalStop: (tabId: string) => ipcRenderer.invoke('terminal:stop', tabId),

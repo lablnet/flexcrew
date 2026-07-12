@@ -442,6 +442,9 @@ export interface AgentApi {
   saveEditableFile: (request: SaveFileRequest) => Promise<import('@flexcrew/core/services/workspace/fileEditing.js').SaveResult>;
   /** Run one command line in the open chat's terminal (Code: this computer, Cowork: the VM). */
   terminalRun: (command: string, tabId?: string) => Promise<import('@flexcrew/core/types/terminal.js').TerminalTabInfo>;
+  /** Open another shell tab for the open Code chat. */
+  terminalOpen: (cols?: number, rows?: number) => Promise<import('@flexcrew/core/types/terminal.js').TerminalTabInfo>;
+  terminalResize: (tabId: string, cols: number, rows: number) => Promise<void>;
   terminalSnapshot: () => Promise<import('@flexcrew/core/types/terminal.js').TerminalSnapshot>;
   terminalInput: (tabId: string, data: string) => Promise<void>;
   terminalStop: (tabId: string) => Promise<void>;

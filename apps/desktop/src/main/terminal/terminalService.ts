@@ -4,13 +4,16 @@
  * A command starts only from the user's click in the app window, never from an agent tool.
  */
 import type { IpcMainInvokeEvent } from 'electron';
-import { getTerminalManager } from '@flexcrew/core/services/terminal/runtime.js';
+import { configureTerminalShells, getTerminalManager } from '@flexcrew/core/services/terminal/runtime.js';
+import { ptyShellFactory } from './ptyShell.js';
 import type { TerminalSnapshot, TerminalTabInfo } from '@flexcrew/core/types/terminal.js';
 import {
+  optionalSize,
   optionalTabId,
   planTerminalRun,
   requireCommand,
   requireInput,
+  requireSize,
   requireTabId,
   type TerminalChat,
 } from './terminalRequests.js';
@@ -29,6 +32,8 @@ export function registerTerminalHandlers(handle: Handle, deps: TerminalHostDeps)
   let forwarding = false;
   /** Subscribe on first use so an app that never opens a terminal never creates the manager. */
   const manager = () => {
+    // Code chats get a real interactive shell; set before the manager is first created.
+    if (!forwarding) configureTerminalShells(ptyShellFactory);
     const instance = getTerminalManager();
     if (!forwarding) {
       forwarding = true;
@@ -46,6 +51,17 @@ export function registerTerminalHandlers(handle: Handle, deps: TerminalHostDeps)
     const line = requireCommand(command);
     const plan = planTerminalRun(deps.currentChat());
     return manager().run(plan.owner, plan.cwd, line, { tabId: optionalTabId(tabId), target: plan.target });
+  });
+
+  // A new shell tab (the "+" button). Only where commands run on this computer.
+  handle('terminal:open', (_event, cols: unknown, rows: unknown): TerminalTabInfo => {
+    const plan = planTerminalRun(deps.currentChat());
+    if (plan.target !== 'host') throw new Error('Cowork commands run in the VM, one at a time. Use Run on a command to start one.');
+    return manager().openShell(plan.owner, plan.cwd, { cols: optionalSize(cols), rows: optionalSize(rows) });
+  });
+
+  handle('terminal:resize', (_event, tabId: unknown, cols: unknown, rows: unknown) => {
+    manager().resize(owner(), requireTabId(tabId), requireSize(cols), requireSize(rows));
   });
 
   handle('terminal:snapshot', (): TerminalSnapshot => {

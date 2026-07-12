@@ -3,6 +3,7 @@ import { TerminalManager } from '../../../src/services/terminal/TerminalManager.
 
 export class FakeProcess implements TerminalProcess {
   written: string[] = [];
+  size: [number, number] | null = null;
   killed = 0;
   private data?: (data: string) => void;
   private exit?: (code: number | null) => void;
@@ -10,6 +11,7 @@ export class FakeProcess implements TerminalProcess {
   constructor(readonly request: TerminalSpawnRequest) {}
 
   write(data: string): void { this.written.push(data); }
+  resize(cols: number, rows: number): void { this.size = [cols, rows]; }
   kill(): void { this.killed += 1; this.finish(null); }
   onData(listener: (data: string) => void): void { this.data = listener; }
   onExit(listener: (code: number | null) => void): void { this.exit = listener; }
@@ -22,7 +24,7 @@ export class FakeProcess implements TerminalProcess {
   }
 }
 
-export function fakeTerminal(options: { failSpawn?: boolean; vm?: boolean } = {}) {
+export function fakeTerminal(options: { failSpawn?: boolean; vm?: boolean; shells?: boolean } = {}) {
   const processes: FakeProcess[] = [];
   const factory: TerminalProcessFactory = {
     spawn(request) {
@@ -36,6 +38,7 @@ export function fakeTerminal(options: { failSpawn?: boolean; vm?: boolean } = {}
   const manager = new TerminalManager({
     processes: factory,
     vmProcesses: options.vm ? factory : undefined,
+    shells: options.shells ? factory : undefined,
     environment: () => ({ PATH: '/usr/bin' }),
     newId: () => `tab-${++id}`,
   });

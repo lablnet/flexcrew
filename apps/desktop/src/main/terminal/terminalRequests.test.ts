@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { optionalTabId, planTerminalRun, requireCommand, requireInput, requireTabId, terminalTargetForMode } from './terminalRequests.js';
+import { optionalSize, optionalTabId, planTerminalRun, requireCommand, requireInput, requireSize, requireTabId, terminalTargetForMode } from './terminalRequests.js';
 
 describe('terminal requests', () => {
   it('runs Code commands on this computer and Cowork commands in the VM', () => {
@@ -30,5 +30,9 @@ describe('terminal requests', () => {
     expect(requireInput('y\n')).toBe('y\n');
     expect(() => requireInput(1)).toThrow();
     expect(() => requireInput('x'.repeat(10_001))).toThrow();
+    expect(requireSize(80)).toBe(80);
+    for (const bad of [0, 1, 501, 1.5, NaN, '80', null]) expect(() => requireSize(bad)).toThrow(/Invalid terminal size/);
+    expect(optionalSize(undefined)).toBeUndefined();
+    expect(optionalSize(24)).toBe(24);
   });
 });

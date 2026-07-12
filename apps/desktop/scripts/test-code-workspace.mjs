@@ -134,6 +134,9 @@ const waitFor = async (predicate, failure, timeout = 8000) => {
 // Written synchronously: the app exits right after the last check and buffered output would be lost.
 const say = line => writeSync(1, `${line}\n`);
 const step = name => say(`  ✓ ${name}`);
+/** Call a host API from the app window; `refused` returns the error message, or null when it worked. */
+const api = (method, ...args) => evaluate(`window.agentApi.${method}(...${JSON.stringify(args)})`);
+const refused = (method, ...args) => evaluate(`window.agentApi.${method}(...${JSON.stringify(args)}).then(() => null, e => e.message)`);
 /** With FLEXCREW_TEST_SHOTS=<folder>, saves a screenshot per feature for a visual check. */
 const shot = async name => {
   const folder = process.env.FLEXCREW_TEST_SHOTS;
@@ -222,12 +225,15 @@ try {
 
   await evaluate(`document.querySelector('button[aria-label="Run command in terminal"]').click()`);
   await waitFor(() => evaluate(`!!document.querySelector('section[aria-label="Terminal"]')`), 'Run did not open the terminal');
-  await waitFor(() => evaluate(`document.querySelector('section[aria-label="Terminal"] pre').textContent.includes('flexcrew-run-ok')`), 'The command output did not appear');
-  await waitFor(async () => (await evaluate('window.agentApi.terminalSnapshot()')).tabs[0]?.exitCode === 0, 'The command did not finish');
-  await waitFor(() => evaluate(`document.querySelector('section[aria-label="Terminal"] pre').textContent.includes(${JSON.stringify(project)})`), 'The command must run in the chat folder');
-  const shown = await evaluate(`document.querySelector('section[aria-label="Terminal"] pre').textContent`);
-  assert.ok(shown.includes('$ echo flexcrew-run-ok && pwd'));
-  assert.ok(shown.includes('\nflexcrew-run-ok\n'), 'The command output did not appear');
+  // Code chats get a real terminal (a pty shown with xterm): the command is typed into its shell.
+  const shellOutput = async () => { const snap = await evaluate('window.agentApi.terminalSnapshot()'); return snap.tabs[0] ? snap.output[snap.tabs[0].id] ?? '' : ''; };
+  await waitFor(async () => (await shellOutput()).includes('\r\nflexcrew-run-ok\r\n'), 'The command output did not appear');
+  await waitFor(async () => (await shellOutput()).includes(project), 'The command must run in the chat folder');
+  const firstTab = (await evaluate('window.agentApi.terminalSnapshot()')).tabs[0];
+  assert.equal(firstTab.interactive, true, 'A Code chat must get an interactive shell');
+  assert.equal(firstTab.running, true, 'The shell stays open after the command');
+  await waitFor(() => evaluate(`!!document.querySelector('section[aria-label="Terminal"] [data-terminal-tab] .xterm')`), 'The terminal view did not render');
+  await waitFor(() => evaluate(`document.querySelector('section[aria-label="Terminal"] .xterm-rows')?.textContent.includes('flexcrew-run-ok')`), 'The terminal view must show the output');
   await shot('run-terminal');
   step('Run: opens the terminal and runs the command in the chat folder');
 
@@ -239,13 +245,31 @@ try {
   assert.ok(await evaluate(`window.agentApi.terminalStop('no-such-tab').then(() => false, () => true)`));
   step('Run: the host refuses multi-line, empty, non-text and over-long commands');
 
-  // A long-running command can be stopped; typed input reaches it.
+  // Typed input reaches the running command, Stop is Ctrl+C, and the shell survives it.
   const tab = await evaluate(`window.agentApi.terminalRun('read line; echo "got:$line"; sleep 30')`);
-  await evaluate(`window.agentApi.terminalInput(${JSON.stringify(tab.id)}, 'typed\\n')`);
-  await waitFor(async () => (await evaluate('window.agentApi.terminalSnapshot()')).output[tab.id]?.includes('got:typed'), 'Typed input did not reach the command');
+  assert.equal(tab.id, firstTab.id, 'Run reuses the chat\'s shell');
+  await sleep(300);
+  await evaluate(`window.agentApi.terminalInput(${JSON.stringify(tab.id)}, 'typed\\r')`);
+  await waitFor(async () => (await shellOutput()).includes('got:typed'), 'Typed input did not reach the command');
   await evaluate(`window.agentApi.terminalStop(${JSON.stringify(tab.id)})`);
-  await waitFor(async () => (await evaluate('window.agentApi.terminalSnapshot()')).tabs.find(t => t.id === tab.id)?.running === false, 'Stop did not end the command');
-  step('Run: typed input reaches the command and Stop ends it');
+  await evaluate(`window.agentApi.terminalRun('echo after-stop-$((6*7))')`);
+  await waitFor(async () => (await shellOutput()).includes('after-stop-42'), 'Stop must interrupt the command and keep the shell', 12000);
+  // A real terminal: the program sees a tty and the size the view reported.
+  await evaluate(`window.agentApi.terminalRun('test -t 0 && echo tty-yes-$((6*7)); echo cols=$(tput cols)-$((6*7))')`);
+  await waitFor(async () => /cols=\d+-42/.test(await shellOutput()), 'The shell did not answer');
+  assert.ok((await shellOutput()).includes('tty-yes-42'), 'Programs must see a terminal');
+  const reported = Number(/cols=(\d+)-42/.exec(await shellOutput())[1]);
+  const shownCols = await evaluate(`Math.max(...Array.from(document.querySelectorAll('section[aria-label="Terminal"] .xterm-rows > div')).map(row => row.textContent.length), 0)`);
+  assert.ok(reported >= 20 && reported <= 500 && reported !== 100, `The shell must be told the size of the view (got ${reported}, view rows up to ${shownCols})`);
+  // A second tab, and the per-chat limit.
+  const second = await api('terminalOpen');
+  assert.notEqual(second.id, tab.id);
+  await api('terminalOpen'); await api('terminalOpen');
+  assert.match(await refused('terminalOpen'), /Close one first/);
+  for (const extra of (await api('terminalSnapshot')).tabs.filter(t => t.id !== tab.id)) await api('terminalCloseTab', extra.id);
+  assert.equal((await api('terminalSnapshot')).tabs.length, 1);
+  assert.match(await refused('terminalResize', tab.id, 0, 10), /Invalid terminal size/);
+  step('Run: a real terminal with typed input, Ctrl+C, a tty, the view\'s size, extra tabs and a tab limit');
 
   // ---- /context card ----------------------------------------------------------------------------
   await evaluate(`window.agentApi.sendMessage('/context')`);
@@ -379,8 +403,6 @@ try {
 
   // ---- Editable file pane ------------------------------------------------------------------------
   const hello = join(project, 'src', 'hello.txt');
-  const api = (method, ...args) => evaluate(`window.agentApi.${method}(...${JSON.stringify(args)})`);
-  const refused = (method, ...args) => evaluate(`window.agentApi.${method}(...${JSON.stringify(args)}).then(() => null, e => e.message)`);
 
   let opened = await api('openEditableFile', 'src/hello.txt');
   assert.equal(opened.content, 'hello\n');

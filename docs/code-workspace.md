@@ -360,3 +360,37 @@ it as a **Suggested task** card:
 - **Dismiss** closes the suggestion.
 
 Nothing starts until you choose.
+
+## Dev-server preview
+
+Describe how your project's dev server starts in `.flexcrew/launch.json` and the assistant can
+start it, look at the page and check its own changes:
+
+```json
+{
+  "configurations": [
+    { "name": "web", "command": "npm", "args": ["run", "dev"], "port": "auto" }
+  ]
+}
+```
+
+| Field | Meaning |
+|---|---|
+| `name` | What you and the assistant call this server. |
+| `command`, `args` | The program and its arguments. |
+| `port` | A number, or `"auto"` (the default) to let FlexCrew pick a free one. |
+| `cwd` | Folder inside the project to start in. |
+| `env` | Extra variables. `PATH`, `NODE_OPTIONS` and similar cannot be set here. |
+| `url` | Page to open. Default `http://localhost:{port}`. Must be a localhost address. |
+| `autoVerify` | `false` stops the assistant from re-checking the page after each change. |
+
+The chosen port is passed to the command as the `PORT` variable and replaces `{port}` in `args`,
+`env` values and `url`. If two chats run the same project (for example in two worktrees), the
+second one gets its own port automatically, as long as the command honours `PORT` or `{port}`.
+
+You approve the exact command before a server starts (in Ask mode). It keeps running until the
+assistant or you stop it, the chat is deleted, or FlexCrew quits. A project that already has
+`.claude/launch.json` works without changes.
+
+While a server with auto-verify is running, the assistant is reminded each turn to reload the
+page, check its console and network for errors and take a screenshot after it edits files.

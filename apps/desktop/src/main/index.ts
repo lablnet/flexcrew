@@ -17,6 +17,7 @@ import { registerIpcHandlers } from './ipc.js';
 import { registerDiagramRenderBridge } from './diagramHandlers.js';
 import { desktopControlService } from './desktopControl/desktopControlService.js';
 import { shutdownAppControl } from '@flexcrew/core/services/appControl/runtime.js';
+import { shutdownDevServers } from '@flexcrew/core/services/preview/runtime.js';
 import { shutdownTerminals } from '@flexcrew/core/services/terminal/runtime.js';
 import { setBackgroundBrowser } from '@flexcrew/core/services/browser/background/bridge.js';
 import { backgroundBrowserHost } from './browser/backgroundBrowserHost.js';
@@ -217,6 +218,7 @@ app.on('before-quit', event => {
   chromeBridgeServer.stop();
   desktopControlService.dispose();
   shutdownAppControl();
+  shutdownDevServers();
   shutdownTerminals();
   screenshotShortcut.dispose();
   disposeVoiceRuntimes();

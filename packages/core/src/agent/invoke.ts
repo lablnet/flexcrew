@@ -1,4 +1,7 @@
 import { permissionModePromptNote } from '../services/agent/permissionMode.js';
+import { owningSessionName } from '../utils/sessionNames.js';
+import { previewPromptNote } from '../services/preview/autoVerify.js';
+import { devServersOf } from '../services/preview/runtime.js';
 import { randomUUID } from 'node:crypto';
 import { skillDisclosureGuard } from '../services/skills/SkillProtection.js';
 import { executeGraphTurn } from './lifecycle/executeGraph.js';
@@ -114,6 +117,9 @@ export async function invokeAgent(
   // The mode can change between turns, so it is stated per turn instead of in the system prompt.
   const modeNote = permissionModePromptNote(agent.config.permissionMode);
   if (modeNote) contextBlock = (contextBlock + '\n\n' + modeNote).trim();
+  // A running preview with auto-verify on: remind the agent to check the page after edits.
+  const previewNote = agent.config.isSubagent ? '' : previewPromptNote(devServersOf(owningSessionName(agent)));
+  if (previewNote) contextBlock = (contextBlock + '\n\n' + previewNote).trim();
   if (attachedContext) {
     // Append attached context to context block
     contextBlock = (contextBlock + '\n\n' + attachedContext).trim();

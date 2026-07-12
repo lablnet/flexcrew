@@ -7,6 +7,7 @@ import { setFlexCrewSettingsResolver } from '@flexcrew/core/config/env.js';
 import { dataHubBrowser } from '../browser/datahubBrowser.js';
 import { desktopControlService } from '../desktopControl/desktopControlService.js';
 import { closeAppControlForOwner } from '@flexcrew/core/services/appControl/runtime.js';
+import { closeDevServersForOwner } from '@flexcrew/core/services/preview/runtime.js';
 import { closeTerminalsForOwner } from '@flexcrew/core/services/terminal/runtime.js';
 import { getBrowserAccessPolicy } from '@flexcrew/core/services/browser/background/bridge.js';
 import { shell, clipboard, Notification } from 'electron';
@@ -396,6 +397,7 @@ export function createDesktopSession(deps: SessionDependencies) {
     // Apps launched for testing belong to the chat and must not outlive it.
     void closeAppControlForOwner(name);
     closeTerminalsForOwner(name);
+    closeDevServersForOwner(name);
     sessionRuntimes().forget(name);
     // What the user approved for the agent's browser use goes with the chat.
     getBrowserAccessPolicy().forget(name);

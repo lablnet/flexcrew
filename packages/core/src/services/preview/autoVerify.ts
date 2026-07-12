@@ -1,0 +1,12 @@
+import type { PreviewInfo } from './DevServerManager.js';
+
+/**
+ * The per-turn reminder for a chat with a running preview that has auto-verify on. It is part of
+ * the turn's prompt (not the system prompt), so it follows the servers that are running right now.
+ */
+export function previewPromptNote(previews: readonly PreviewInfo[]): string {
+  const live = previews.filter(preview => preview.running && preview.autoVerify);
+  if (live.length === 0) return '';
+  const list = live.map(preview => `"${preview.name}" at ${preview.url}`).join(', ');
+  return `[Preview running: ${list}. If you edit files this turn, verify before you say it works: reload the page with web_browser, check its console and network for errors, and take a screenshot. Read the server output with preview_logs when the page fails.]`;
+}

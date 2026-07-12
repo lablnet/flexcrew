@@ -471,6 +471,9 @@ const agentApi = {
     ipcRenderer.on('agent:tool-start', sub);
     return () => ipcRenderer.removeListener('agent:tool-start', sub);
   },
+  // Per-chat Git worktrees for Code chats.
+  enableWorktree: () => ipcRenderer.invoke('worktree:enable'),
+  cleanupWorktree: (sessionName: string, confirmedLoss?: unknown) => ipcRenderer.invoke('worktree:cleanup', sessionName, confirmedLoss),
   // Chats working in the background.
   getSessionActivity: () => ipcRenderer.invoke('agent:session-activity'),
   stopSession: (name: string) => ipcRenderer.invoke('agent:stop-session', name),

@@ -330,6 +330,7 @@ export function MainContent(props: MainContentProps) {
           subagents={state.subagents}
           deliverables={state.deliverables}
           permissionMode={props.permissionMode ?? state.permissionMode}
+          worktree={state.worktree}
           onSetPermissionMode={props.onSetPermissionMode}
           viewingScheduleRun={state.viewingScheduleRun}
           onModeChange={setMode}

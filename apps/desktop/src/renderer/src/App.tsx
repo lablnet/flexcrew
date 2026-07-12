@@ -29,6 +29,7 @@ import { SessionSidebar } from './components/shell/SessionSidebar.js';
 import { ShellRail } from './components/shell/ShellRail.js';
 import { BudgetPauseBanner } from './components/shell/BudgetPauseBanner.js';
 import { WaitingInbox } from './components/shell/WaitingInbox.js';
+import { WorktreeLossDialog } from './components/shell/WorktreeLossDialog.js';
 import { useSessionActivity } from './hooks/useSessionActivity.js';
 import { ApprovalModal } from './components/modals/ApprovalModal.js';
 import { QAModal } from './components/modals/QAModal.js';
@@ -366,6 +367,8 @@ export function App() {
       </div>
       {settingsPage}
       <BudgetPauseBanner pause={agent.state.budgetPause} />
+      <WorktreeLossDialog pending={sessionActions.worktreeLoss.pending} busy={sessionActions.worktreeLoss.busy} error={sessionActions.worktreeLoss.error}
+        onConfirm={() => void sessionActions.worktreeLoss.confirm()} onKeep={sessionActions.worktreeLoss.keep} />
       <WaitingInbox open={inboxOpen} activity={activity} onClose={() => setInboxOpen(false)} onOpenChat={navigation.selectSession}
         titleFor={name => titleFor(name, sessionTitle(name, coworkProjects))} />
       <CommandPalette open={paletteOpen} items={paletteItems} onClose={() => setPaletteOpen(false)} />

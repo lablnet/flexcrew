@@ -23,6 +23,9 @@ import {
   setAgentMode,
   setPermissionMode,
   resumeBudget,
+  enableWorktree,
+  cleanupWorktree,
+  sweepIdleWorktrees,
   getSessionActivity,
   interruptSession,
   raiseBudgetLimit,
@@ -38,6 +41,7 @@ export function registerSessionIpcHandlers(
   handle: (channel: string, handler: (event: IpcMainInvokeEvent, ...args: any[]) => any) => void
 ): void {
   const watchedSideChatOwners = new WeakSet<IpcMainInvokeEvent['sender']>();
+  let sweptWorktrees = false;
 
   handle('side-chat:send', (event, request: SideChatRequest) =>
     sideChat.send(event.sender.id, request, update => {
@@ -56,7 +60,13 @@ export function registerSessionIpcHandlers(
       sender.once('destroyed', () => void sideChat.detach(owner));
     }
     await sideChat.detach();
-    return initAgent(projectRoot);
+    const state = await initAgent(projectRoot);
+    // Once per window: tidy worktrees nobody has used for a month (never ones that hold work).
+    if (!sweptWorktrees) {
+      sweptWorktrees = true;
+      setTimeout(sweepIdleWorktrees, 5000).unref();
+    }
+    return state;
   });
 
   handle('agent:list-sessions', () => listSessions());
@@ -150,6 +160,10 @@ export function registerSessionIpcHandlers(
   handle('agent:set-mode', async (_e, mode: AgentMode) => {
     return setAgentMode(mode);
   });
+
+  // Per-chat Git worktrees (Code chats). The host validates everything and never deletes work unconfirmed.
+  handle('worktree:enable', () => enableWorktree());
+  handle('worktree:cleanup', (_e, name: unknown, confirmedLoss: unknown) => cleanupWorktree(name, confirmedLoss));
 
   // Chats working in the background: what the sidebar and the approvals inbox show.
   handle('agent:session-activity', () => getSessionActivity());

@@ -653,6 +653,94 @@ try {
   await idle();
   step('parallel: no more chats work at once than "Maximum running chats" allows');
 
+  // ---- A Git worktree per chat ------------------------------------------------------------------
+  const gitRun = (cwd, ...args) => {
+    const result = spawnSync('git', args, { cwd, encoding: 'utf8', env: { ...process.env, GIT_AUTHOR_NAME: 'T', GIT_AUTHOR_EMAIL: 't@example.com', GIT_COMMITTER_NAME: 'T', GIT_COMMITTER_EMAIL: 't@example.com' } });
+    assert.equal(result.status, 0, `git ${args.join(' ')} failed: ${result.stderr}`);
+    return result.stdout.trim();
+  };
+  const toggleSelector = 'button[role="switch"][aria-label="Worktree"]';
+  // The current project is not a Git repository: no toggle.
+  state = await evaluate('window.agentApi.getState()');
+  assert.equal(state.agentMode, 'build');
+  assert.equal(state.worktree.available, false);
+  assert.equal(await evaluate(`!!document.querySelector(${JSON.stringify(toggleSelector)})`), false, 'The Worktree toggle must be hidden without Git');
+
+  const repoProject = realpathSync(mkdtempSync(join(home, 'repo-')));
+  gitRun(repoProject, 'init', '-q', '-b', 'main');
+  writeFileSync(join(repoProject, 'README.md'), 'hello\n');
+  writeFileSync(join(repoProject, '.gitignore'), '.env\n');
+  writeFileSync(join(repoProject, '.env'), 'KEY=1\n');
+  writeFileSync(join(repoProject, '.worktreeinclude'), '.env\n');
+  gitRun(repoProject, 'add', 'README.md', '.gitignore', '.worktreeinclude');
+  gitRun(repoProject, 'commit', '-q', '-m', 'first');
+
+  await evaluate(`window.agentApi.newSession('build')`);
+  await evaluate(`window.agentApi.setCodeWorkspace(${JSON.stringify(repoProject)})`);
+  state = await evaluate('window.agentApi.getState()');
+  const worktreeChat = state.sessionName;
+  assert.deepEqual(state.worktree, { available: true, enabled: false, branch: null, path: null }, 'The toggle is offered, and off by default');
+  await waitFor(() => evaluate(`document.querySelector(${JSON.stringify(toggleSelector)})?.getAttribute('aria-checked') === 'false'`), 'The Worktree toggle did not appear');
+
+  await evaluate(`document.querySelector(${JSON.stringify(toggleSelector)}).click()`);
+  await waitFor(async () => (await evaluate('window.agentApi.getState()')).worktree?.enabled, 'Turning the toggle on did not create a worktree');
+  state = await evaluate('window.agentApi.getState()');
+  const worktreeDir = state.worktree.path;
+  assert.equal(state.sessionName, worktreeChat, 'The same chat continues in the worktree');
+  assert.equal(worktreeDir, join(repoProject, '.flexcrew', 'worktrees', worktreeChat));
+  assert.equal(state.projectRoot, worktreeDir, 'The agent must work in the worktree');
+  assert.equal(state.codeWorkspaceFolder, repoProject, 'The project folder shown stays the project');
+  assert.equal(state.worktree.branch, `flexcrew/${worktreeChat}`);
+  assert.equal(gitRun(worktreeDir, 'rev-parse', '--abbrev-ref', 'HEAD'), `flexcrew/${worktreeChat}`);
+  assert.equal(readFileSync(join(worktreeDir, '.env'), 'utf8'), 'KEY=1\n', 'Ignored files named in .worktreeinclude are copied');
+  await waitFor(() => evaluate(`document.querySelector(${JSON.stringify(toggleSelector)})?.getAttribute('aria-checked') === 'true'`), 'The toggle must show it is on');
+  await shot('worktree-on');
+  step('worktree: the toggle is hidden without Git, off by default, and turning it on moves the chat to its own branch');
+
+  // The agent's edits and the user's commands happen in the worktree, not in the project folder.
+  await evaluate(`window.agentApi.setPermissionMode('act')`);
+  script = [{ tool: 'write_file', args: { path: 'feature.txt', content: 'made in the worktree' } }, 'Wrote it.'];
+  await evaluate(`window.agentApi.sendMessage('add a feature file')`);
+  await idle();
+  assert.equal(readFileSync(join(worktreeDir, 'feature.txt'), 'utf8'), 'made in the worktree');
+  assert.equal(existsSync(join(repoProject, 'feature.txt')), false, 'The project folder must not be touched');
+  assert.equal(gitRun(repoProject, 'status', '--porcelain'), '', 'The project must stay clean, with the worktree folder hidden from its status');
+  const worktreeTab = await api('terminalRun', 'pwd');
+  await waitFor(async () => (await api('terminalSnapshot')).output[worktreeTab.id]?.includes(worktreeDir), 'Commands must run in the worktree');
+  await evaluate(`window.agentApi.setPermissionMode('ask')`);
+  assert.equal(await refused('enableWorktree'), null, 'Asking again for a chat that already has a worktree changes nothing');
+  step('worktree: edits and commands happen in the worktree and leave the project folder clean');
+
+  // The chat finds its worktree again whatever folder is selected.
+  await openChat(chatB);
+  await evaluate(`window.agentApi.newSession('build')`);
+  await evaluate(`window.agentApi.setCodeWorkspace(${JSON.stringify(project)})`);
+  assert.equal((await evaluate('window.agentApi.getState()')).worktree.available, false);
+  await openChat(worktreeChat);
+  state = await evaluate('window.agentApi.getState()');
+  assert.equal(state.projectRoot, worktreeDir, 'Reopening the chat must reopen its worktree');
+  assert.equal(state.codeWorkspaceFolder, repoProject);
+  assert.equal(state.worktree.enabled, true);
+  step('worktree: a chat reopens in its own worktree whatever folder was selected in between');
+
+  // Removing it: refused for the open chat, and work is never deleted without exact confirmation.
+  assert.match(await refused('cleanupWorktree', worktreeChat), /Open another chat first/);
+  await openChat(chatB);
+  const asked = await api('cleanupWorktree', worktreeChat);
+  assert.equal(asked.status, 'needs-confirmation');
+  assert.ok(asked.lines.join('\n').includes('feature.txt'), 'The confirmation must list what would be lost');
+  assert.equal(existsSync(join(worktreeDir, 'feature.txt')), true);
+  const stale = await api('cleanupWorktree', worktreeChat, { uncommitted: [], unpushed: [] });
+  assert.equal(stale.status, 'needs-confirmation', 'A confirmation for a different state must not delete anything');
+  assert.match(await refused('cleanupWorktree', worktreeChat, { uncommitted: 'x' }), /Invalid confirmation/);
+  assert.equal(existsSync(worktreeDir), true);
+  assert.deepEqual(await api('cleanupWorktree', worktreeChat, asked.work), { status: 'removed', branch: `flexcrew/${worktreeChat}` });
+  assert.equal(existsSync(worktreeDir), false);
+  assert.equal(gitRun(repoProject, 'branch', '--list', `flexcrew/${worktreeChat}`), '');
+  assert.deepEqual(await api('cleanupWorktree', worktreeChat), { status: 'none' });
+  await openChat(chatA);
+  step('worktree: removal is refused for the open chat and deletes work only after exactly that loss is confirmed');
+
   // The terminal belongs to its chat.
   await evaluate(`window.agentApi.newSession('chat')`);
   await waitFor(async () => (await evaluate('window.agentApi.getState()')).agentMode === 'chat', 'Chat mode did not open');

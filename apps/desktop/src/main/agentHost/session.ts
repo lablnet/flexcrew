@@ -36,6 +36,7 @@ import {
   clearSessionTodos,
 } from '@flexcrew/core';
 import { createVmBridge } from '../vm/vmService.js';
+import { setCodeWorkspaceFolder } from '@flexcrew/core/services/workspace/codeWorkspace.js';
 import type { AgentMode } from '@flexcrew/core/types/agent.js';
 import type { BootstrappedAgent } from '@flexcrew/core/types/bootstrap.js';
 import { AgentConfig } from '@flexcrew/core/types/core.js';
@@ -104,6 +105,8 @@ interface SessionDependencies {
   ): Promise<DesktopAgentState> | undefined;
   /** Whether the running turn may continue in the background when another chat is opened. */
   canContinueInBackground?(): boolean;
+  /** Where a Code chat opens: its own worktree (with the project it belongs to) or `fallback`. */
+  resolveCodeFolder?(sessionName: string, fallback: string): { folder: string; repoRoot: string | null };
 }
 
 export function createDesktopSession(deps: SessionDependencies) {
@@ -425,7 +428,15 @@ export function createDesktopSession(deps: SessionDependencies) {
       return selectCoworkProject(projectId);
     }
     const mode = sessionModeForName(name);
-    const workspace = resolveWorkspaceRoot(mode);
+    let workspace = resolveWorkspaceRoot(mode);
+    if (mode === 'build') {
+      // A chat that works in its own worktree opens there, and its project becomes the Code folder.
+      const linked = deps.resolveCodeFolder?.(name, workspace);
+      if (linked?.repoRoot) {
+        setCodeWorkspaceFolder(linked.repoRoot);
+        workspace = linked.folder;
+      }
+    }
     const fresh = desktopSettings.agentConfig(workspace);
     return initAgent(workspace, name, mode, {
       coworkProjectId: undefined,

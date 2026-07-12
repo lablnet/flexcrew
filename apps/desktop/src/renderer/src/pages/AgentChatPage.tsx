@@ -43,6 +43,8 @@ interface AgentChatPageProps {
   subagents: SubagentEntry[];
   deliverables?: DeliverableFile[];
   permissionMode?: PermissionMode;
+  /** The Worktree toggle of the open chat. */
+  worktree?: import('../../../shared/types/worktree.js').WorktreeState;
   onSetPermissionMode?: (mode: PermissionMode) => void;
   viewingScheduleRun?: ViewingScheduleRun | null;
   onModeChange: (mode: AgentMode) => void;
@@ -79,6 +81,7 @@ export function AgentChatPage({
   skills,
   subagents,
   permissionMode,
+  worktree,
   onSetPermissionMode,
   viewingScheduleRun,
   onModeChange,
@@ -161,6 +164,7 @@ export function AgentChatPage({
               commands={commands}
               skills={skills}
               permissionMode={permissionMode}
+              worktree={worktree}
               onSetPermissionMode={onSetPermissionMode}
               onInterrupt={onInterrupt}
               onPickWorkspace={onPickWorkspace}

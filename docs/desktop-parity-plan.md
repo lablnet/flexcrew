@@ -14,6 +14,7 @@ Sizes are rough estimates (S = days, M = 1-2 weeks, L = 3+ weeks), not commitmen
 | 1. Worktree per chat | Shipped | Toggle on new Code chats, `.worktreeinclude`, branch prefix setting, safe removal on archive and after 30 idle days. The confirmation dialog on archive was checked through the host API and unit tests, not clicked through in the app. |
 | 4. Diff pane with comments | Shipped (as a dialog) | Git or snapshot changes, line comments sent as one message, per-file undo. In the real-app check the line is selected by focusing the editor, not by a mouse click. Not a dockable pane yet. |
 | 7. `/code-review` | Shipped | Verified findings as a card with Fix this one, Apply fixes, Dismiss; `report_findings` tool. "Walk through" opens the Changes view; it does not step finding by finding. The built-in `code-review` skill's rubric is not fed into the prompt yet. |
+| 12a. Prompt suggestions | Shipped | Ghost text, Tab to accept, setting to turn off, skipped during calls. Uses the chat's model, not a separate small one. |
 | 15. Deep links | Shipped | `flexcrew://code/new`, `flexcrew://chat/<name>` |
 | 14. Screenshot capture | Shipped | Area, window or screen; global shortcut. macOS verified; Windows and Linux use the same Electron APIs but were not run. |
 | 5. Editable file pane | Shipped | Auto-save, revision check, Override/Discard |

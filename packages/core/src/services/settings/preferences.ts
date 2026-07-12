@@ -135,6 +135,8 @@ export const preferencesSchema = z.object({
   crewCustomAvatarPath: z.string().trim().max(1024).refine(value => value === '' || AVATAR_PATH_PATTERN.test(value), { message: 'Choose an absolute path to a PNG, JPEG, GIF or WebP image.' }).default(''),
   crewAlwaysOnTop: z.boolean().default(true),
   crewGlobalShortcut: acceleratorSchema('CommandOrControl+Shift+Space'),
+  /** After each answer, suggest the next message as ghost text in the composer (one extra small model call). */
+  promptSuggestions: z.boolean().default(true),
   /** Global shortcut that captures a screen region into the open chat; empty turns it off. */
   screenshotShortcut: acceleratorSchema('CommandOrControl+Alt+S', true),
 }).superRefine((preferences, context) => {
@@ -151,6 +153,7 @@ export const preferenceGroups = [
   { id: 'general', title: 'General', description: 'Make FlexCrew work the way you do.', fields: [
     { key: 'defaultMode', label: 'Start in', description: 'Choose the opening mode for the next app launch.', kind: 'select', choices: ['chat','cowork','build'] },
     { key: 'screenshotShortcut', label: 'Screenshot shortcut', description: 'Press these keys anywhere on your computer to select part of the screen and attach it to the open chat. Clear it to turn the shortcut off.', kind: 'shortcut' },
+    { key: 'promptSuggestions', label: 'Suggest my next message', description: 'After each answer, FlexCrew suggests what you might ask next as grey text in the message box. Press Tab to use it. This asks your model one extra short question per answer.', kind: 'switch' },
     { key: 'stream', label: 'Stream responses', description: 'Show answers as they are generated.', kind: 'switch' },
     { key: 'showTokenUsage', label: 'Show token usage', description: 'Display conversation context usage.', kind: 'switch' },
     { key: 'persistHistory', label: 'Save conversation history', description: 'Turning off stops saving immediately. Turning on applies to new chats, so private messages are not saved retroactively. Previously saved chats remain.', kind: 'switch' },

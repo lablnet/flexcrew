@@ -291,3 +291,15 @@ line, what is wrong, and when it goes wrong.
 
 The review sends the diff to the chat's model. Large diffs are cut at about 60,000 characters and
 the cut is noted. In the terminal app, `/code-review --fix` reviews and then fixes in one go.
+
+## Suggested next message
+
+After each answer, FlexCrew suggests what you might ask next. It appears as grey text in the empty
+message box, followed by "(Tab to use)".
+
+- Press **Tab** to put it in the box. It is not sent: edit it or press Enter yourself.
+- Start typing and it disappears. It also goes away when a task starts or you change chat.
+- Nothing is suggested after a slash command, during a voice call, or when nothing obvious follows.
+
+This asks your model one extra short question per answer, using the end of the conversation.
+Turn it off in Settings → General → Suggest my next message.

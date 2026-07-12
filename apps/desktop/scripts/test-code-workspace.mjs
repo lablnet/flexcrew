@@ -939,6 +939,41 @@ try {
   await openChat(chatA);
   step('worktree: removal is refused for the open chat and deletes work only after exactly that loss is confirmed');
 
+  // ---- Other chats: list, read, leave a note; suggested tasks -----------------------------------
+  // The open chat (A) writes to the Code chat that was made for the worktree check.
+  const noteSender = chatA;
+  const noteTarget = worktreeChat;
+  await waitFor(async () => (await evaluate('window.agentApi.getState()')).sessionName === noteSender, 'Chat A did not open');
+  await idle();
+  toolResults.length = 0;
+  script = [
+    { tool: 'list_sessions', args: {} },
+    { tool: 'read_session', args: { session: noteTarget } },
+    { tool: 'send_session_message', args: { session: noteTarget, message: 'The build is green again.' } },
+    { tool: 'suggest_task', args: { title: 'Update the docs', prompt: 'Update the README to describe the new heading.' } },
+    'Told the other chat and suggested a follow-up.',
+  ];
+  const noteTurn = await evaluate(`window.agentApi.sendMessage('tell my other chat the build is green').then(r => ({ started: r.started }), e => ({ error: e.message }))`);
+  assert.deepEqual(noteTurn, { started: true }, `The turn did not start: ${JSON.stringify([noteTurn, await activity()])}`);
+  await idle();
+  assert.ok(toolResults.some(r => r.includes(noteTarget) && r.includes('other chat')), 'list_sessions must list the other Code chat');
+  assert.ok(!toolResults.some(r => /\bchat-\d+ \|/.test(r)), 'A Code chat must not see Chat-mode chats');
+  assert.ok(toolResults.some(r => r.includes('[OK] The message was left')), 'The note must be delivered');
+  await waitFor(() => evaluate(`!!document.querySelector('section[aria-label="Suggested task"]')`), 'The suggested task card did not appear');
+  await shot('suggested-task');
+  assert.equal((await evaluate('window.agentApi.getState()')).sessionNotes.notes.length, 0, 'The sender must not get its own note');
+  await openChat(noteTarget);
+  await waitFor(() => evaluate(`document.querySelector('aside[aria-label="Message from another chat"]')?.innerText.includes('The build is green again.') ?? false`), 'The note did not appear in the other chat');
+  await shot('session-note');
+  const beforeNote = (await evaluate('window.agentApi.getState()')).messages.length;
+  await sleep(300);
+  assert.equal((await evaluate('window.agentApi.getState()')).messages.length, beforeNote, 'A note must not become a message by itself');
+  await evaluate(`[...document.querySelectorAll('aside[aria-label="Message from another chat"] button')].find(b => b.textContent === 'Dismiss').click()`);
+  await waitFor(async () => (await evaluate('window.agentApi.getState()')).sessionNotes.notes.length === 0, 'Dismiss did not remove the note');
+  await openChat(noteSender);
+  await waitFor(async () => (await evaluate('window.agentApi.getState()')).sessionName === noteSender, 'Could not return to the sending chat');
+  step('other chats: an agent lists and reads Code chats, leaves a note the other chat shows (never sends), and suggests a task as a card');
+
   // The terminal belongs to its chat.
   await evaluate(`window.agentApi.newSession('chat')`);
   await waitFor(async () => (await evaluate('window.agentApi.getState()')).agentMode === 'chat', 'Chat mode did not open');

@@ -117,3 +117,14 @@ describe('session tools', () => {
   });
   it('clipMessage keeps short text', () => { expect(clipMessage('abc')).toBe('abc'); });
 });
+
+describe('chatCardBlockIn', () => {
+  it('finds a valid card block at the end of a tool result and nothing else', async () => {
+    const { chatCardBlockIn, encodeChatCard } = await import('../../../src/services/cards/chatCards.js');
+    const block = encodeChatCard(SUGGESTED_TASK_CARD, { title: 'a', prompt: 'b' });
+    expect(chatCardBlockIn(`Suggested.\n\n${block}`)).toBe(block);
+    expect(chatCardBlockIn('no card here')).toBeNull();
+    expect(chatCardBlockIn('```flexcrew-card\n{"type":"unknown","data":{}}\n```')).toBeNull();
+    expect(chatCardBlockIn('```flexcrew-card\nnot json\n```')).toBeNull();
+  });
+});

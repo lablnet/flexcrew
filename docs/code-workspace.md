@@ -332,3 +332,31 @@ the folder path and your last request are sent to that model.
 
 Auto mode lowers the number of questions; it is not a guarantee. A model can misjudge a command,
 so keep using Ask or Plan for work where a wrong command would be costly.
+
+## Other chats and suggested tasks
+
+In Code and Cowork chats the assistant can look at your other chats of the same kind when you
+refer to one ("the chat where we fixed the login"). It sees the 20 most recent, can read the last
+messages of one, and can leave a short message for one.
+
+A message left for a chat never reaches that chat's assistant by itself. It appears in that chat
+as a small card that names the chat it came from and says it was written by an assistant, not by
+you. You choose:
+
+- **Send to assistant** sends it to this chat's assistant as an ordinary message, clearly marked
+  as coming from another chat.
+- **Dismiss** removes it.
+- **Turn off for this chat** stops other chats from leaving messages here.
+
+Such a message cannot answer an approval or a question, and it starts nothing.
+
+When the assistant notices work that does not belong in the current conversation, it can suggest
+it as a **Suggested task** card:
+
+- **Start in a new chat** opens a new chat of the same kind with the task in the message box (in
+  its own worktree when the assistant suggested one and the folder is a Git repository). Press
+  Send to start it.
+- **Do it here** sends the task to the current chat.
+- **Dismiss** closes the suggestion.
+
+Nothing starts until you choose.

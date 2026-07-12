@@ -52,7 +52,7 @@ export interface DesktopAgentState {
   /** The Worktree toggle of this chat (filled in by the host for Code chats). */
   worktree?: import('./worktree.js').WorktreeState;
   /** Messages other chats left for this one, and whether this chat refuses them. */
-  sessionNotes?: { notes: import('@flexcrew/core/services/sessions/sessionDirectory.js').SessionNote[]; blocked: boolean };
+  sessionNotes?: { notes: import('@flexcrew/core/services/sessions/noteMessage.js').SessionNote[]; blocked: boolean };
   /** Set while the chat is held at a spending limit, waiting for Resume or a raised limit. */
   budgetPause: { key: string; message: string } | null;
   /** Available skills for quick mention and loading via @mentions. */

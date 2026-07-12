@@ -16,9 +16,10 @@
 
 export const CHAT_CARD_LANGUAGE = 'flexcrew-card';
 export const CONTEXT_USAGE_CARD = 'context-usage';
+export const REVIEW_FINDINGS_CARD = 'review-findings';
 
 /** Card types hosts may draw. A type is added here together with its validator. */
-export const CHAT_CARD_TYPES: readonly string[] = [CONTEXT_USAGE_CARD];
+export const CHAT_CARD_TYPES: readonly string[] = [CONTEXT_USAGE_CARD, REVIEW_FINDINGS_CARD];
 
 const MAX_CARD_CHARS = 20_000;
 

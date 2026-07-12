@@ -62,6 +62,8 @@ dialog.showMessageBox = async (...args) => {
  */
 let reply = 'ok';
 let script = [];
+/** Scripted answers for requests without tools (side questions such as a review), in order. */
+const sideReplies = [];
 let callSeq = 0;
 /** Tool results the fixture was sent, so tests can check what the agent was told. */
 const toolResults = [];
@@ -78,7 +80,7 @@ const server = createServer((request, response) => {
     const last = input.messages?.at(-1);
     if (last?.role === 'tool') toolResults.push(typeof last.content === 'string' ? last.content : JSON.stringify(last.content));
     // Side requests (chat titles, summaries) carry no tools and must not use up scripted steps.
-    const next = script.length && input.tools?.length ? script.shift() : reply;
+    const next = script.length && input.tools?.length ? script.shift() : !input.tools?.length && sideReplies.length ? sideReplies.shift() : reply;
     // A held reply keeps its chat "working" until the test releases it.
     if (typeof next === 'object' && next.hold) {
       await new Promise(release => { releaseHeld = release; });
@@ -540,6 +542,28 @@ try {
   assert.ok(state.messages.some(m => String(m.content).includes('Thanks, I will add a heading.')), 'The agent must answer the review');
   assert.equal(await evaluate(`!!document.querySelector('nav[aria-label="Changed files"]')`), false, 'The pane closes after sending');
   step('changes pane: lists what the chat changed, a line comment is sent as one message with file:line and the quoted line');
+
+  // ---- /code-review: verified findings as a card ------------------------------------------------
+  // Two side requests (review, then verification); neither carries tools, so they use `reply`.
+  const reviewReplies = ['[{"file":"planned.txt","line":1,"severity":"high","summary":"The heading is missing.","failureScenario":"readers cannot tell what the file is"},{"file":"planned.txt","line":1,"severity":"low","summary":"Refuted idea."}]', '["F1"]'];
+  const realReply = reply;
+  sideReplies.push(...reviewReplies.splice(0));
+  await evaluate(`window.agentApi.sendMessage('/code-review')`);
+  await waitFor(() => evaluate(`!!document.querySelector('section[aria-label="Review findings"]')`), '/code-review did not draw a findings card', 15000);
+  const findingsCard = await evaluate(`document.querySelector('section[aria-label="Review findings"]').innerText`);
+  assert.ok(findingsCard.includes('1 finding') && findingsCard.includes('planned.txt:1') && findingsCard.includes('The heading is missing.'));
+  assert.ok(!findingsCard.includes('Refuted idea.'), 'A finding the second pass refuted must not be shown');
+  await shot('review-findings');
+  const beforeFix = (await evaluate('window.agentApi.getState()')).messages.length;
+  script = ['I added the heading.'];
+  await clickButton('Fix this one');
+  await waitFor(async () => (await evaluate('window.agentApi.getState()')).messages.length > beforeFix, 'Fix this one did not send a message');
+  await idle();
+  state = await evaluate('window.agentApi.getState()');
+  assert.ok(state.messages.some(m => m.role === 'user' && String(m.content).includes('Fix this review finding') && String(m.content).includes('planned.txt:1 (high): The heading is missing.')), 'The fix request must be an ordinary user message naming the finding');
+  assert.ok(await evaluate(`document.querySelector('section[aria-label="Review findings"]').innerText.includes('Fix requested')`));
+  reply = realReply;
+  step('/code-review: shows only verified findings as a card; "Fix this one" sends a normal message naming the finding');
 
   // Rejecting a change: refused when the file moved on after it was shown, otherwise undone.
   changed = await api('getSessionChanges');

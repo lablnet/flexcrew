@@ -1,0 +1,49 @@
+import { useCallback, useMemo, useState } from 'react';
+import { useMessageQueueApi } from '@flexcrew/ui';
+import { fixAllFindingsMessage, fixFindingMessage, groupFindingsByFile, type Finding, type ReviewFindings } from '@flexcrew/core/services/review/findings.js';
+import { dispatchAppCommand } from '../lib/appCommands.js';
+
+export type FindingState = 'open' | 'dismissed' | 'sent';
+type ClosedState = Record<string, 'dismissed' | 'sent'>;
+const remembered = new Map<string, ClosedState>();
+
+/**
+ * Actions of a review-findings card. "Fix" sends an ordinary message through the chat's queue,
+ * exactly as if the user had typed it; a card can do nothing a typed message cannot. Dismissing
+ * and "sent" are remembered only while the card is on screen.
+ */
+export function useFindingsCard(review: ReviewFindings) {
+  const queue = useMessageQueueApi();
+  // The transcript re-renders (and remounts cards) as messages arrive, so what was dismissed or
+  // sent is kept per review for as long as the app is open, not per mounted card.
+  const key = useMemo(() => review.findings.map(finding => `${finding.id}|${finding.file}|${finding.line}|${finding.summary}`).join('\n'), [review.findings]);
+  const [closed, setClosedState] = useState<ClosedState>(() => remembered.get(key) ?? {});
+  const setClosed = useCallback((update: (current: ClosedState) => ClosedState) => setClosedState(current => {
+    const next = update(current);
+    remembered.set(key, next);
+    return next;
+  }), [key]);
+  const open = useMemo(() => review.findings.filter(finding => !closed[finding.id]), [review.findings, closed]);
+
+  const mark = useCallback((ids: readonly string[], state: 'dismissed' | 'sent') =>
+    setClosed(current => ({ ...current, ...Object.fromEntries(ids.map(id => [id, state])) })), []);
+
+  const fix = useCallback((finding: Finding) => {
+    if (queue.submit(fixFindingMessage(finding))) mark([finding.id], 'sent');
+  }, [queue, mark]);
+
+  const fixAll = useCallback(() => {
+    if (open.length && queue.submit(fixAllFindingsMessage(open))) mark(open.map(finding => finding.id), 'sent');
+  }, [open, queue, mark]);
+
+  return {
+    groups: useMemo(() => groupFindingsByFile(review.findings), [review.findings]),
+    openCount: open.length,
+    stateOf: (finding: Finding): FindingState => closed[finding.id] ?? 'open',
+    fix,
+    fixAll,
+    dismiss: useCallback((finding: Finding) => mark([finding.id], 'dismissed'), [mark]),
+    /** Walk through: show the changes, where each file can be read and commented on. */
+    walkThrough: useCallback(() => dispatchAppCommand({ type: 'open-changes' }), []),
+  };
+}

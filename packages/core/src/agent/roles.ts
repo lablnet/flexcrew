@@ -153,6 +153,7 @@ const RESEARCH_ALLOWED = [
 ];
 
 const REVIEW_ALLOWED = [
+  'report_findings',
   'read_file',
   'text_search',
   'filename_search',

@@ -34,6 +34,7 @@ import { getCodeWorkspaceFolder } from '@flexcrew/core/services/workspace/codeWo
 import { WorktreeIndex } from '@flexcrew/core/services/worktree/worktreeIndex.js';
 import type { WorktreeWork } from '@flexcrew/core/services/worktree/sessionWorktrees.js';
 import { createWorktreeHost } from './worktrees/worktreeHost.js';
+import { revertFileChange, sessionChanges, type FileChange, type RevertResult, type SessionChanges } from '@flexcrew/core/services/review/changes.js';
 import type { WorktreeCleanupResult } from '../shared/types/worktree.js';
 import { getDesktopAppRoot } from './desktopPaths.js';
 import { pickDirectoryWithParent } from './dialogUtils.js';
@@ -277,6 +278,32 @@ function parseWorktreeWork(value: unknown): WorktreeWork | undefined {
   const list = (items: unknown): items is string[] => Array.isArray(items) && items.length <= 100_000 && items.every(item => typeof item === 'string' && item.length <= 4096);
   if (typeof raw !== 'object' || !list(raw.uncommitted) || !list(raw.unpushed)) throw new Error('Invalid confirmation.');
   return { uncommitted: raw.uncommitted, unpushed: raw.unpushed };
+}
+
+/** What the open chat changed, for the Changes pane (Code and Cowork chats). */
+export function getSessionChanges(): SessionChanges {
+  const agent = agentSession.boot?.agent;
+  const config = agentSession.config;
+  if (!agent || !config) throw new Error('Open a chat first.');
+  if (config.agentMode !== 'build' && config.agentMode !== 'cowork') throw new Error('Changes are shown for Code and Cowork chats.');
+  return sessionChanges({
+    folder: agent.workspace.root,
+    baseCommit: worktrees.baseCommit(config.sessionName || 'default'),
+    snapshots: () => agent.editSnapshots.all(),
+  });
+}
+
+/** Reject one file's change: put it back as it was. Refused while the chat is working on files. */
+export function revertSessionFile(input: unknown): RevertResult {
+  const agent = agentSession.boot?.agent;
+  if (!agent) throw new Error('Open a chat first.');
+  if (turns.processing) throw new Error('Wait for the current task to finish before reverting a file.');
+  const change = (input && typeof input === 'object' ? input : {}) as Partial<FileChange>;
+  if (typeof change.path !== 'string' || typeof change.revision !== 'string' || (change.before !== null && typeof change.before !== 'string')) {
+    throw new Error('Invalid file change.');
+  }
+  if (agent.workspace.isIgnored(change.path)) throw new Error('This file cannot be changed from here.');
+  return revertFileChange(agent.workspace.root, { path: change.path, before: change.before, revision: change.revision, omitted: change.omitted });
 }
 
 /** Which chats are working, waiting or finished, for the sidebar and the approvals inbox. */

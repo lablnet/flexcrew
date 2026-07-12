@@ -8,6 +8,8 @@ export type AppCommand =
   | { type: 'prefill-composer'; text: string }
   | { type: 'start-voice-call' }
   | { type: 'toggle-crew' }
+  /** Open the Changes pane (what this chat changed, with line comments). */
+  | { type: 'open-changes' }
   /** Open the browser pane of the current chat (it shows the page the agent is using). */
   | { type: 'open-browser' };
 

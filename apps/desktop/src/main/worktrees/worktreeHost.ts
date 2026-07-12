@@ -139,7 +139,12 @@ export function createWorktreeHost(deps: WorktreeHostDeps) {
     return { removed, needConfirmation };
   }
 
-  return { state, resolveFolder, enable, cleanup, sweepIdle };
+  /** The commit a chat's worktree started from (what its changes are measured against), if it has one. */
+  function baseCommit(sessionName: string): string | undefined {
+    return linked(sessionName)?.baseCommit;
+  }
+
+  return { state, resolveFolder, enable, cleanup, sweepIdle, baseCommit };
 }
 
 export type WorktreeHost = ReturnType<typeof createWorktreeHost>;

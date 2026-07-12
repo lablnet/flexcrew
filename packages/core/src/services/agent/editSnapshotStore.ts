@@ -7,7 +7,7 @@ import { readJsonFile, writeJsonFile } from '../workspace/jsonFileStore.js';
 
 const MAX_SNAPSHOTS = 20;
 
-interface EditSnapshot {
+export interface EditSnapshot {
   id: string;
   graphCheckpointId?: string;
   label: string;
@@ -112,6 +112,16 @@ export class EditSnapshotStore {
       })
       .filter((m): m is CheckpointMeta => m !== null)
       .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  }
+
+  /** Every stored snapshot with its file contents, oldest first. */
+  all(): EditSnapshot[] {
+    this.ensureDir();
+    return fs.readdirSync(this.dir)
+      .filter(f => f.endsWith('.json'))
+      .map(f => readJsonFile<EditSnapshot | null>(path.join(this.dir, f), null))
+      .filter((snap): snap is EditSnapshot => !!snap && typeof snap.createdAt === 'string')
+      .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   }
 
   load(id: string): EditSnapshot | null {

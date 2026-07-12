@@ -1,4 +1,4 @@
-import { PanelRight, Split } from 'lucide-react';
+import { GitCompare, PanelRight, Split } from 'lucide-react';
 import { useChatTitles } from '../../hooks/useChatTitles.js';
 import { useInlineEdit } from '../../hooks/useInlineEdit.js';
 import { dispatchAppCommand } from '../../lib/appCommands.js';
@@ -56,6 +56,7 @@ export function ChatHeader({
   sessionName,
   model,
   contextUsage,
+  agentMode,
   projectRoot,
   connectedDirs,
   coworkProjectName,
@@ -144,6 +145,12 @@ export function ChatHeader({
             >
               <UsageRing percent={percent} className={usageColor(percent)} />
             </div>
+          )}
+          {(agentMode === 'build' || agentMode === 'cowork') && (
+            <button type="button" onClick={() => dispatchAppCommand({ type: 'open-changes' })} aria-label="Changes" title="See what this chat changed and comment on it"
+              className="cursor-pointer rounded-lg border-0 bg-transparent p-1.5 text-subtle transition hover:bg-white/[0.06] hover:text-white">
+              <GitCompare className="h-4 w-4" />
+            </button>
           )}
           {onTogglePreview && (
             <button

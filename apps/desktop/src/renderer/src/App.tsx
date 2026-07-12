@@ -29,6 +29,8 @@ import { SessionSidebar } from './components/shell/SessionSidebar.js';
 import { ShellRail } from './components/shell/ShellRail.js';
 import { BudgetPauseBanner } from './components/shell/BudgetPauseBanner.js';
 import { WaitingInbox } from './components/shell/WaitingInbox.js';
+import { ChangesPane } from './components/review/ChangesPane.js';
+import { useChangesPane } from './hooks/useChangesPane.js';
 import { WorktreeLossDialog } from './components/shell/WorktreeLossDialog.js';
 import { useSessionActivity } from './hooks/useSessionActivity.js';
 import { ApprovalModal } from './components/modals/ApprovalModal.js';
@@ -155,6 +157,10 @@ export function App() {
   const [paletteOpen, setPaletteOpen] = useState(false);
   const activity = useSessionActivity();
   const [inboxOpen, setInboxOpen] = useState(false);
+  const [changesOpen, setChangesOpen] = useState(false);
+  const closeChanges = useCallback(() => setChangesOpen(false), []);
+  const sendReview = useCallback((text: string) => messageQueue.submit(text), [messageQueue.submit]);
+  const changesPane = useChangesPane({ open: changesOpen, sessionName: state?.sessionName, send: sendReview, onClose: closeChanges });
   const theme = useTheme();
   const titleApi = useSessionTitles(agent.sessions, agent.refreshSessions);
   const { titleFor } = titleApi;
@@ -174,6 +180,8 @@ export function App() {
       setPaletteOpen(true);
     } else if (command.type === 'toggle-crew') {
       crewWindow.toggle();
+    } else if (command.type === 'open-changes') {
+      setChangesOpen(true);
     }
   });
 
@@ -367,6 +375,7 @@ export function App() {
       </AppShell>
       </div>
       {settingsPage}
+      <ChangesPane open={changesOpen} pane={changesPane} busy={agent.processing} onClose={closeChanges} />
       <BudgetPauseBanner pause={agent.state.budgetPause} />
       <WorktreeLossDialog pending={sessionActions.worktreeLoss.pending} busy={sessionActions.worktreeLoss.busy} error={sessionActions.worktreeLoss.error}
         onConfirm={() => void sessionActions.worktreeLoss.confirm()} onKeep={sessionActions.worktreeLoss.keep} />

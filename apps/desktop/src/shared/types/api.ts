@@ -433,6 +433,10 @@ export interface AgentApi {
   stopSession: (name: string) => Promise<import('../sessionActivity.js').SessionActivity>;
   onSessionActivity: (cb: (activity: import('../sessionActivity.js').SessionActivity) => void) => () => void;
   /** Continue the open chat past the spending limit that paused it. */
+  /** Remove a message another chat left for the open chat. */
+  dismissSessionNote: (noteId: string) => Promise<DesktopAgentState | null>;
+  /** Let the open chat refuse (or accept again) messages from other chats. */
+  setSessionNotesBlocked: (blocked: boolean) => Promise<DesktopAgentState | null>;
   resumeBudget: () => Promise<DesktopAgentState | null>;
   /** Raise the limit that paused the open chat (saved in Settings) and continue. */
   raiseBudgetLimit: () => Promise<DesktopAgentState | null>;

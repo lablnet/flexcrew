@@ -35,6 +35,8 @@ import { getCodeWorkspaceFolder } from '@flexcrew/core/services/workspace/codeWo
 import { WorktreeIndex } from '@flexcrew/core/services/worktree/worktreeIndex.js';
 import type { WorktreeWork } from '@flexcrew/core/services/worktree/sessionWorktrees.js';
 import { createWorktreeHost } from './worktrees/worktreeHost.js';
+import { createSessionNotesHost } from './sessions/sessionNotesHost.js';
+import { SessionInbox, setSessionDirectory } from '@flexcrew/core/services/sessions/sessionDirectory.js';
 import { revertFileChange, sessionChanges, type FileChange, type RevertResult, type SessionChanges } from '@flexcrew/core/services/review/changes.js';
 import type { WorktreeCleanupResult } from '../shared/types/worktree.js';
 import { getDesktopAppRoot } from './desktopPaths.js';
@@ -335,6 +337,28 @@ export function revertSessionFile(input: unknown): RevertResult {
   return revertFileChange(agent.workspace.root, { path: change.path, before: change.before, revision: change.revision, omitted: change.omitted });
 }
 
+/** Notes chats leave for each other, and what an agent may see of other chats. */
+const sessionNotes = createSessionNotesHost({
+  inbox: new SessionInbox(join(getFlexCrewHome(), 'session-notes.json')),
+  listSessions: () => agentSession.listSessions(),
+  loadMessages: name => agentSession.loadSessionMessages(name),
+  running: () => hosts.running(),
+  onDelivered: target => { if (target === hosts.active.sessionName()) pushState(); },
+});
+setSessionDirectory(sessionNotes.directory);
+
+/** Remove a note from the open chat's inbox (read, or passed on to the assistant). */
+export function dismissSessionNote(noteId: unknown): DesktopAgentState | null {
+  sessionNotes.dismiss(agentSession.config?.sessionName, noteId);
+  return readState();
+}
+
+/** Let the open chat refuse (or accept again) messages from other chats. */
+export function setSessionNotesBlocked(blocked: unknown): DesktopAgentState | null {
+  sessionNotes.setBlocked(agentSession.config?.sessionName, blocked);
+  return readState();
+}
+
 /** Which chats are working, waiting or finished, for the sidebar and the approvals inbox. */
 export function getSessionActivity(): SessionActivity {
   const paused = new Map(sessionRuntimes().paused().map(entry => [entry.sessionName, describeBudgetBreach(entry.breach)]));
@@ -425,7 +449,7 @@ export const deleteSession: SessionModule['deleteSession'] = async name => {
   const live = hosts.find(name);
   if (live && !hosts.isActive(live) && live.processing()) throw new Error('This chat is still working. Stop it before deleting it.');
   const removed = await agentSession.deleteSession(name);
-  if (removed) hosts.forget(name);
+  if (removed) { hosts.forget(name); sessionNotes.forget(name); }
   return removed;
 };
 export { initAgent, setAgentMode, sendMessage, sendUserMessage, editMessage };
@@ -595,5 +619,6 @@ export function getCurrentState(): DesktopAgentState | null {
     processing: turns.processing,
     sideChatGeneration: sideChat.generation,
     worktree: worktrees.state(),
+    sessionNotes: sessionNotes.state(agentSession.config.sessionName),
   };
 }

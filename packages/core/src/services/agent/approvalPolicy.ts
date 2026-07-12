@@ -88,7 +88,7 @@ export function actModeMustAsk(type: string): boolean {
 }
 
 /** Every permission mode, in the order menus show them. */
-export const PERMISSION_MODES: readonly PermissionMode[] = ['ask', 'accept-edits', 'plan', 'act'] as const;
+export const PERMISSION_MODES: readonly PermissionMode[] = ['ask', 'accept-edits', 'plan', 'auto', 'act'] as const;
 
 /** A stored or received value as a permission mode; anything unknown is the safest mode, `ask`. */
 export function normalizePermissionMode(value: unknown): PermissionMode {
@@ -117,13 +117,15 @@ export const PLAN_BLOCKED_APPROVAL_TYPES: ReadonlySet<ApprovalType> = new Set<Ap
 export const PLAN_MODE_DENIAL =
   'Plan mode is on: files cannot be changed and commands cannot be run. Finish reading, then call present_plan with your plan and wait for the user to approve it.';
 
-export type ModeDecision = 'allow' | 'ask' | 'block';
+/** `classify`: Auto mode decides this command with `autoClassifier.ts`; it asks unless that allows. */
+export type ModeDecision = 'allow' | 'ask' | 'block' | 'classify';
 
 /**
  * What a permission mode does with an approval request. The single rule for all modes:
  * - sensitive kinds, and any kind core does not know, ask in every mode;
  * - `plan` blocks file changes and commands;
  * - `accept-edits` allows the four edit kinds;
+ * - `auto` allows the four edit kinds and has shell commands classified; everything else asks;
  * - `act` allows everything Act mode may skip (`actModeMustAsk`);
  * - everything else asks.
  * An unknown mode behaves like `ask`.
@@ -135,6 +137,9 @@ export function permissionModeDecision(mode: PermissionMode | undefined, type: s
       return PLAN_BLOCKED_APPROVAL_TYPES.has(type) ? 'block' : 'ask';
     case 'accept-edits':
       return ACCEPT_EDITS_APPROVAL_TYPES.has(type) ? 'allow' : 'ask';
+    case 'auto':
+      if (ACCEPT_EDITS_APPROVAL_TYPES.has(type)) return 'allow';
+      return type === 'shell' ? 'classify' : 'ask';
     case 'act':
       return actModeMustAsk(type) ? 'ask' : 'allow';
     default:
@@ -149,6 +154,8 @@ export function permissionModeLabel(mode: PermissionMode): string {
       return 'Accept edits';
     case 'plan':
       return 'Plan';
+    case 'auto':
+      return 'Auto';
     case 'act':
       return 'Act';
     default:

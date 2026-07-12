@@ -91,6 +91,7 @@ asking. You can change it at any time, also while a task is running.
 | **Ask** (default) | asks | asks | asks | asks |
 | **Accept edits** | applied without asking | asks | asks | asks |
 | **Plan** | blocked | blocked | blocked | asks |
+| **Auto** | applied without asking | checked, see below | asks | asks |
 | **Act** | applied | run | asks | asks |
 
 \* Sensitive actions always ask, in every mode: internet access from the VM, actions in connected
@@ -303,3 +304,31 @@ message box, followed by "(Tab to use)".
 
 This asks your model one extra short question per answer, using the end of the conversation.
 Turn it off in Settings → General → Suggest my next message.
+
+## Auto mode
+
+Auto mode sits between Accept edits and Act: file edits are applied, and every command is checked
+before it runs.
+
+1. **Always asks you:** anything that deletes or overwrites data, pushes or rewrites Git history,
+   publishes a package, talks to the network (`curl`, `ssh`, …), changes permissions or system
+   settings, acts on outside systems (`docker`, `kubectl`, `gh`, cloud tools), writes through a
+   redirect (`>`), touches secrets, or runs code hidden inside another command (`bash script.sh`,
+   `python -c`, `xargs`). No model can overrule these.
+2. **Runs without asking:** plain look-only commands such as `ls`, `cat`, `grep`, `git status`,
+   `git diff`, `git log`.
+3. **Everything else** (builds, tests, installs, creating files) goes to a **safety check**: a
+   model is shown the command, the project folder and your last request, and the command runs
+   without asking only if it answers a clear "allow". An unclear answer, an error or no answer
+   means you are asked.
+
+Type `/auto-log` to see every command Auto mode decided in this chat, whether it ran or asked,
+and why.
+
+The safety check uses the chat's own model by default, so Auto mode works with any provider. To
+use a different one (for example a small, fast cloud model while chatting with a local one), set
+**Safety check model** in Settings → Permissions & workspace as `provider:model`. Each command,
+the folder path and your last request are sent to that model.
+
+Auto mode lowers the number of questions; it is not a guarantee. A model can misjudge a command,
+so keep using Ask or Plan for work where a wrong command would be costly.

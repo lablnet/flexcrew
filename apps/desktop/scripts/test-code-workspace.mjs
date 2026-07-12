@@ -369,6 +369,38 @@ try {
   assert.equal(await evaluate(`window.agentApi.setPermissionMode('root').then(s => s.permissionMode)`), 'ask', 'An unknown mode must fall back to Ask');
   step('Accept edits: commands still ask; an unknown mode from the renderer becomes Ask');
 
+  // ---- Auto mode ----------------------------------------------------------------------------------
+  await evaluate(`window.agentApi.setPermissionMode('auto')`);
+  assert.equal(await modeOf(), 'auto');
+  // A read-only command runs without a prompt (decided by rule, no model call).
+  toolResults.length = 0;
+  script = [{ tool: 'run_shell', args: { command: 'ls' } }, 'Listed.'];
+  await evaluate(`window.agentApi.sendMessage('what is here?')`);
+  await waitFor(async () => !(await evaluate('window.agentApi.getState()')).processing, 'The turn did not end');
+  assert.ok(toolResults.some(r => r.includes('src')), 'The read-only command must have run');
+  assert.ok(!toolResults.some(r => r.includes('DENIED')), 'A read-only command must not ask');
+  // A risky command still asks, whatever the model would say.
+  sideReplies.push('ALLOW - sure');
+  script = [{ tool: 'run_shell', args: { command: 'npm publish' } }, 'Not published.'];
+  void evaluate(`window.agentApi.sendMessage('publish it')`);
+  await waitFor(() => evaluate(`document.querySelector('[role="dialog"]')?.innerText.includes('npm publish')`), 'Auto mode must ask before a risky command');
+  await clickButton('Deny');
+  await waitFor(async () => !(await evaluate('window.agentApi.getState()')).processing, 'The turn did not end after Deny');
+  sideReplies.length = 0;
+  // An unclear command goes to the safety check; ALLOW lets it run.
+  toolResults.length = 0;
+  sideReplies.push('ALLOW - creates a folder in the project');
+  script = [{ tool: 'run_shell', args: { command: 'mkdir -p auto-made' } }, 'Made it.'];
+  await evaluate(`window.agentApi.sendMessage('make the folder')`);
+  await waitFor(async () => !(await evaluate('window.agentApi.getState()')).processing, 'The turn did not end');
+  assert.equal(existsSync(join(project, 'auto-made')), true, 'A command the safety check allowed must run');
+  await evaluate(`window.agentApi.sendMessage('/auto-log')`);
+  await waitFor(() => evaluate(`document.body.innerText.includes('Auto mode decisions')`), '/auto-log did not print');
+  const autoLog = await evaluate(`document.body.innerText`);
+  assert.ok(autoLog.includes('only reads') && autoLog.includes('publishes or signs in to a registry') && autoLog.includes('creates a folder in the project'), 'The log must explain each decision');
+  await evaluate(`window.agentApi.setPermissionMode('ask')`);
+  step('Auto mode: read-only commands run, risky ones ask, unclear ones follow the safety check, and /auto-log explains each');
+
   // ---- Per-chat state, usage and spending limits ------------------------------------------------
   const idle = () => waitFor(async () => !(await evaluate('window.agentApi.getState()')).processing, 'The turn did not end');
   const setLimits = limits => evaluate(`(async()=>{const s=await window.agentApi.getSettings();await window.agentApi.savePreferences({...s.preferences,...${JSON.stringify(limits)},revision:s.revision});return true;})()`);
@@ -525,8 +557,16 @@ try {
   await evaluate(`Array.from(document.querySelectorAll('nav[aria-label="Changed files"] button')).find(b => b.title === 'planned.txt').click()`);
   await waitFor(() => evaluate(`!!document.querySelector('.monaco-diff-editor .editor.modified .view-line')`), 'The diff did not render');
   assert.equal(await evaluate(`document.querySelector('textarea[aria-label="Comment"]').disabled`), true, 'A comment needs a selected line first');
-  // Put the cursor in the changed (right-hand) file, as clicking its first line does.
-  await evaluate(`document.querySelector('.monaco-diff-editor .editor.modified textarea, .monaco-diff-editor .editor.modified .native-edit-context').focus()`);
+  // Put the cursor in the changed (right-hand) file, as clicking its first line does. Focus can
+  // be taken by another app on a shared desktop, so it is repeated until the pane reacts.
+  for (let attempt = 0; attempt < 6; attempt += 1) {
+    win.show();
+    win.focus();
+    win.webContents.focus();
+    await evaluate(`(() => { document.activeElement?.blur?.(); document.querySelector('.monaco-diff-editor .editor.modified textarea, .monaco-diff-editor .editor.modified .native-edit-context').focus(); return true; })()`);
+    await sleep(300);
+    if (await evaluate(`document.querySelector('textarea[aria-label="Comment"]')?.disabled === false`)) break;
+  }
   await waitFor(() => evaluate(`document.querySelector('textarea[aria-label="Comment"]')?.disabled === false`), 'Clicking a line did not enable the comment box');
   assert.ok(await evaluate(`document.querySelector('[role="dialog"]').innerText.includes('Comment on planned.txt:1')`), 'The comment must name the file and line');
   // Type the note the way React sees typing.

@@ -84,7 +84,9 @@ export const preferencesSchema = z.object({
   persistHistory: z.boolean().default(true),
   verbose: z.boolean().default(false),
   respectGitignore: z.boolean().default(true),
-  permissionMode: z.enum(['ask', 'accept-edits', 'plan', 'act']).default('ask'),
+  permissionMode: z.enum(['ask', 'accept-edits', 'plan', 'auto', 'act']).default('ask'),
+  /** Model that checks commands in Auto mode, as `provider:model`; empty uses the chat's own model. */
+  safetyCheckModel: z.string().trim().max(200).regex(/^$|^[A-Za-z0-9._-]+:[A-Za-z0-9._:\/-]+$/, 'Use provider:model, for example anthropic:claude-haiku-4-5, or leave empty.').default(''),
   autoApproveEdits: z.boolean().default(false),
   autoApproveShell: z.boolean().default(false),
   supervisorEnabled: z.boolean().default(false),
@@ -178,7 +180,8 @@ export const preferenceGroups = [
   ] },
   { id: 'permissions', title: 'Permissions & workspace', description: 'Choose approval defaults and workspace access.', fields: [
     { key: 'worktreeBranchPrefix', label: 'Worktree branch prefix', description: 'A Code chat that uses its own worktree works on a branch named <prefix>/<chat>.', kind: 'text' },
-    { key: 'permissionMode', label: 'Default approval mode', kind: 'select', choices: ['ask','accept-edits','plan','act'] },
+    { key: 'permissionMode', label: 'Default approval mode', kind: 'select', choices: ['ask','accept-edits','plan','auto','act'] },
+    { key: 'safetyCheckModel', label: 'Safety check model (Auto mode)', description: 'In Auto mode a model decides whether each command may run without asking. Leave empty to use the chat\'s own model, or name another as provider:model. Each command, the folder and your last request are sent to that model.', kind: 'text' },
     { key: 'autoApproveEdits', label: 'Automatically approve file edits', kind: 'switch' },
     { key: 'autoApproveShell', label: 'Automatically approve shell commands', kind: 'switch' },
     { key: 'respectGitignore', label: 'Respect .gitignore', description: 'Keep ignored files out of workspace tools.', kind: 'switch' },

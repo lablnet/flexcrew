@@ -61,9 +61,9 @@ describe('permissionModeDecision', () => {
     expect(permissionModeDecision('yolo' as PermissionMode, 'shell')).toBe('ask');
     expect(normalizePermissionMode('yolo')).toBe('ask');
     expect(normalizePermissionMode(undefined)).toBe('ask');
-    expect(normalizePermissionMode('auto')).toBe('ask');
+    expect(normalizePermissionMode('automatic')).toBe('ask');
     for (const mode of PERMISSION_MODES) expect(normalizePermissionMode(mode)).toBe(mode);
-    expect(PERMISSION_MODES.map(permissionModeLabel)).toEqual(['Ask', 'Accept edits', 'Plan', 'Act']);
+    expect(PERMISSION_MODES.map(permissionModeLabel)).toEqual(['Ask', 'Accept edits', 'Plan', 'Auto', 'Act']);
   });
 
   it('tells the agent about Plan and Accept edits only', () => {

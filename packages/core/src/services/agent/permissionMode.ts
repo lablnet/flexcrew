@@ -1,5 +1,5 @@
 import type { PermissionMode } from '../../types/agent.js';
-import { ACCEPT_EDITS_MODE_NOTE, PLAN_MODE_NOTE } from '../../prompts/tools/orchestration/presentPlan.js';
+import { ACCEPT_EDITS_MODE_NOTE, AUTO_MODE_NOTE, PLAN_MODE_NOTE } from '../../prompts/tools/orchestration/presentPlan.js';
 
 /**
  * Changing a chat's permission mode from inside core (an approved plan ends Plan mode). The host
@@ -35,5 +35,6 @@ export function changePermissionMode(agent: ModeAgent, mode: PermissionMode): vo
 export function permissionModePromptNote(mode: PermissionMode | undefined): string {
   if (mode === 'plan') return PLAN_MODE_NOTE;
   if (mode === 'accept-edits') return ACCEPT_EDITS_MODE_NOTE;
+  if (mode === 'auto') return AUTO_MODE_NOTE;
   return '';
 }

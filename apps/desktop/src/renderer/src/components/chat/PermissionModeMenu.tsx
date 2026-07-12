@@ -1,4 +1,4 @@
-import { Check, ChevronDown, Flame, Hand, Map as MapIcon, PencilLine, type LucideIcon } from 'lucide-react';
+import { Check, ChevronDown, Flame, Hand, Map as MapIcon, PencilLine, ShieldCheck, type LucideIcon } from 'lucide-react';
 import type { PermissionMode } from '@flexcrew/core/types/agent.js';
 import { PERMISSION_MODE_OPTIONS, permissionModeOption, type PermissionModeIcon } from '../../lib/permissionModes.js';
 
@@ -10,11 +10,12 @@ interface PermissionModeMenuProps {
   below?: boolean;
 }
 
-const ICONS: Record<PermissionModeIcon, LucideIcon> = { hand: Hand, pencil: PencilLine, map: MapIcon, flame: Flame };
+const ICONS: Record<PermissionModeIcon, LucideIcon> = { hand: Hand, pencil: PencilLine, map: MapIcon, shield: ShieldCheck, flame: Flame };
 const ICON_CLASS: Record<PermissionModeIcon, string> = {
   hand: 'text-muted-foreground',
   pencil: 'text-emerald-400',
   map: 'text-sky-400',
+  shield: 'text-indigo-300',
   flame: 'text-amber-400',
 };
 

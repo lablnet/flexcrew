@@ -2,7 +2,7 @@
 import { PERMISSION_MODES, permissionModeLabel } from '@flexcrew/core/services/agent/approvalPolicy.js';
 import type { PermissionMode } from '@flexcrew/core/types/agent.js';
 
-export type PermissionModeIcon = 'hand' | 'pencil' | 'map' | 'flame';
+export type PermissionModeIcon = 'hand' | 'pencil' | 'map' | 'shield' | 'flame';
 
 export interface PermissionModeOption {
   mode: PermissionMode;
@@ -28,6 +28,11 @@ const COPY: Record<PermissionMode, Omit<PermissionModeOption, 'mode' | 'label'>>
     title: 'Plan first',
     description: 'FlexCrew only reads and plans. Nothing is changed until you approve the plan.',
     icon: 'map',
+  },
+  auto: {
+    title: 'Auto',
+    description: 'Edits are applied, and each command is checked first: low-risk ones run, anything else asks you. Commands are sent to the safety check model.',
+    icon: 'shield',
   },
   act: {
     title: 'Act without asking',

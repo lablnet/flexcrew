@@ -3,6 +3,7 @@ import { CHAT_COLUMN_WIDTH } from '@flexcrew/ui';
 import { useSlashCommandMenu } from '../../hooks/useSlashCommandMenu.js';
 import { useSkillMentionMenu } from '../../hooks/useSkillMentionMenu.js';
 import { PermissionModeMenu } from './PermissionModeMenu.js';
+import { WorktreeToggle } from './WorktreeToggle.js';
 import { workspaceFolderLabel } from './workspaceFolderLabel.js';
 import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { ModelPicker } from '../settings/ModelPicker.js';
@@ -47,6 +48,8 @@ interface InputBarProps {
   commands: SlashCommandInfo[];
   skills?: SkillInfo[];
   permissionMode?: PermissionMode;
+  /** The Worktree toggle of the open chat (Code chats in a Git folder). */
+  worktree?: import('../../../../shared/types/worktree.js').WorktreeState;
   onSetPermissionMode?: (mode: PermissionMode) => void;
   onInterrupt: () => void;
   onPickWorkspace?: (tab: WorkspaceTab) => void;
@@ -64,6 +67,7 @@ export function InputBar({
   commands,
   skills = [],
   permissionMode,
+  worktree,
   onSetPermissionMode,
   onInterrupt,
   onPickWorkspace,
@@ -286,6 +290,8 @@ export function InputBar({
                     {pickingWorkspace ? 'Opening…' : workspaceFolderLabel(codeWorkspaceFolder)}
                   </span>
                 </button>
+
+                <WorktreeToggle state={worktree} />
 
                 <PermissionModeMenu
                   askMode={askMode}

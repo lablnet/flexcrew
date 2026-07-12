@@ -1,3 +1,4 @@
+import { DEFAULT_BRANCH_PREFIX, isValidBranchPrefix } from '../worktree/branchNames.js';
 import { z } from 'zod';
 import { SPEECH_RATE_DEFAULT, SPEECH_RATE_MAX, SPEECH_RATE_MIN } from '../voice/speechRate.js';
 import { vmEnvironmentProfileSchema } from './vmEnvironments.js';
@@ -72,6 +73,8 @@ export const preferencesSchema = z.object({
   /** The same, for everything used today across all chats. */
   dailyTokenLimit: optionalCount.default(null),
   dailyCostLimitUsd: z.number().positive().nullable().default(null),
+  /** First part of the branch a chat's worktree gets, as in `flexcrew/<chat>`. */
+  worktreeBranchPrefix: z.string().trim().refine(isValidBranchPrefix, { message: 'Use letters, digits, dots, dashes and underscores, with / between parts (for example flexcrew or feat/ai).' }).default(DEFAULT_BRANCH_PREFIX),
   /** Chats that may work at the same time; further ones wait. Protects memory and tokens. */
   maxRunningSessions: z.number().int().min(1).max(32).default(8),
   autoCompact: z.boolean().default(true),
@@ -171,6 +174,7 @@ export const preferenceGroups = [
     { key: 'appendSystemPrompt', label: 'Additional instructions', kind: 'textarea' },
   ] },
   { id: 'permissions', title: 'Permissions & workspace', description: 'Choose approval defaults and workspace access.', fields: [
+    { key: 'worktreeBranchPrefix', label: 'Worktree branch prefix', description: 'A Code chat that uses its own worktree works on a branch named <prefix>/<chat>.', kind: 'text' },
     { key: 'permissionMode', label: 'Default approval mode', kind: 'select', choices: ['ask','accept-edits','plan','act'] },
     { key: 'autoApproveEdits', label: 'Automatically approve file edits', kind: 'switch' },
     { key: 'autoApproveShell', label: 'Automatically approve shell commands', kind: 'switch' },

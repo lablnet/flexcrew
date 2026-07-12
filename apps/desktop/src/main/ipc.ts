@@ -91,7 +91,9 @@ export function registerIpcHandlers(getPrimaryWindow?: () => BrowserWindow | nul
     currentChat: () => {
       const state = getCurrentState();
       if (!state) return null;
-      const folder = state.agentMode === 'cowork' ? state.coworkWorkspaceFolder : state.codeWorkspaceFolder;
+      // A Code chat in its own worktree runs commands there, not in the project folder.
+      const codeFolder = state.worktree?.enabled ? state.worktree.path : state.codeWorkspaceFolder;
+      const folder = state.agentMode === 'cowork' ? state.coworkWorkspaceFolder : codeFolder;
       return { sessionName: state.sessionName, mode: state.agentMode, folder: folder ?? null };
     },
     send: sendToPrimaryWindow,

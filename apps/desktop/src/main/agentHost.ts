@@ -28,6 +28,13 @@ import { configureTools } from '@flexcrew/core/tools/registry.js';
 import { setParentAgentContext } from '@flexcrew/core/agent/parentContext.js';
 import type { AgentMode } from '@flexcrew/core/types/agent.js';
 import { Notification } from 'electron';
+import { join } from 'node:path';
+import { getFlexCrewHome } from '@flexcrew/core/paths/flexcrewPaths.js';
+import { getCodeWorkspaceFolder } from '@flexcrew/core/services/workspace/codeWorkspace.js';
+import { WorktreeIndex } from '@flexcrew/core/services/worktree/worktreeIndex.js';
+import type { WorktreeWork } from '@flexcrew/core/services/worktree/sessionWorktrees.js';
+import { createWorktreeHost } from './worktrees/worktreeHost.js';
+import type { WorktreeCleanupResult } from '../shared/types/worktree.js';
 import { getDesktopAppRoot } from './desktopPaths.js';
 import { pickDirectoryWithParent } from './dialogUtils.js';
 import { voicePresenceBus } from './voice/presenceBus.js';
@@ -130,6 +137,7 @@ function createHost(): DesktopHost {
     selectCoworkProject: id => workspaces.selectCoworkProject(id),
     lastSessions,
     canContinueInBackground: () => host.canPark(),
+    resolveCodeFolder: (name, fallback) => worktrees.resolveFolder(name, fallback),
     routeInit: (_self, args) => routeInit(host, args),
   });
   host.turns = createDesktopTurns({
@@ -214,6 +222,61 @@ function notifyBackgroundWaiting(host: DesktopHost): void {
   if (!Notification.isSupported()) return;
   new Notification({ title: 'A chat is waiting for you', body: 'A chat working in the background needs your answer before it can continue.' }).show();
   void host;
+}
+
+/** Per-chat Git worktrees for Code chats (rules in `worktrees/worktreeHost.ts`). */
+const worktrees = createWorktreeHost({
+  index: new WorktreeIndex(join(getFlexCrewHome(), 'worktrees.json')),
+  current: () => {
+    const config = agentSession.config;
+    const agent = agentSession.boot?.agent;
+    if (!config || !agent) return null;
+    return {
+      sessionName: config.sessionName || 'default',
+      mode: config.agentMode ?? 'build',
+      codeFolder: getCodeWorkspaceFolder() ?? null,
+      projectRoot: config.projectRoot,
+      processing: turns.processing,
+      started: agent.context.state.messages.length > 0,
+    };
+  },
+  branchPrefix: () => desktopSettings.store.read().preferences.worktreeBranchPrefix,
+  reopen: (sessionName, folder) => initAgent(folder, sessionName, 'build', {
+    coworkProjectId: undefined,
+    appendSystemPrompt: desktopSettings.agentConfig(folder).appendSystemPrompt,
+    connectedDirs: [],
+  }),
+  isWorking: sessionName => hosts.running().includes(sessionName),
+});
+
+/** Turn the Worktree toggle on for the open Code chat. */
+export async function enableWorktree(): Promise<DesktopAgentState> {
+  await worktrees.enable();
+  return readState();
+}
+
+/** Remove a chat's worktree; with work in it, only after the user confirmed exactly that loss. */
+export function cleanupWorktree(sessionName: unknown, confirmedLoss?: unknown): WorktreeCleanupResult {
+  if (typeof sessionName !== 'string' || !sessionName || sessionName.length > 255) throw new Error('Invalid chat name.');
+  return worktrees.cleanup(sessionName, parseWorktreeWork(confirmedLoss));
+}
+
+/** Remove worktrees unused for 30 days that hold no work (run once after startup). */
+export function sweepIdleWorktrees(): void {
+  try {
+    worktrees.sweepIdle();
+  } catch (error) {
+    console.error('Idle worktrees could not be checked:', error);
+  }
+}
+
+/** The confirmed loss as sent back by the renderer: two lists of short strings, or nothing. */
+function parseWorktreeWork(value: unknown): WorktreeWork | undefined {
+  if (value === undefined || value === null) return undefined;
+  const raw = value as Partial<WorktreeWork>;
+  const list = (items: unknown): items is string[] => Array.isArray(items) && items.length <= 100_000 && items.every(item => typeof item === 'string' && item.length <= 4096);
+  if (typeof raw !== 'object' || !list(raw.uncommitted) || !list(raw.unpushed)) throw new Error('Invalid confirmation.');
+  return { uncommitted: raw.uncommitted, unpushed: raw.unpushed };
 }
 
 /** Which chats are working, waiting or finished, for the sidebar and the approvals inbox. */
@@ -475,5 +538,6 @@ export function getCurrentState(): DesktopAgentState | null {
     ...projectAgentState(agentSession.boot.agent, agentSession.config, sessionStoreRoot(), schedules.viewingScheduleRun, agentSession.branches),
     processing: turns.processing,
     sideChatGeneration: sideChat.generation,
+    worktree: worktrees.state(),
   };
 }

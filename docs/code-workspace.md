@@ -212,3 +212,37 @@ keyboard (desktop control), and several chats on the same API key queue for it (
 A Code chat keeps the folder it was started in, even if you choose another folder for a new chat.
 While a chat works in the background its new messages are not drawn live; opening it shows what
 has been saved so far and then follows along.
+
+## A worktree per chat
+
+When several Code chats work on the same project, each can have its own copy of it: a Git
+**worktree** on its own branch. Chats then cannot overwrite each other's files, and your project
+folder stays as you left it.
+
+- In a **new Code chat**, a **Worktree** switch appears beside the folder when the folder is a
+  Git repository with at least one commit. It is off by default. Turn it on before sending the
+  first message.
+- The chat then works in `<project>/.flexcrew/worktrees/<chat>` on the branch
+  `<prefix>/<chat>` (prefix `flexcrew` unless you change **Worktree branch prefix** in Settings →
+  Permissions & workspace). The switch shows the branch name. The agent's edits, the terminal and
+  the file pane all use that copy.
+- The branch starts from the commit your project is on. Changes you have not committed in the
+  project are not in the worktree.
+- **Files Git ignores** (an `.env`, local settings) are not in a fresh worktree. List the ones a
+  worktree needs in a `.worktreeinclude` file at the top of the project, one path or pattern per
+  line; those files are copied in when the worktree is created.
+- Reopening the chat later reopens its worktree, whatever folder is selected at that moment.
+- FlexCrew hides the `.flexcrew/worktrees` folder from the project's `git status` without
+  editing your `.gitignore`.
+
+**Removing a worktree.** A worktree is removed when you **archive** its chat, and automatically
+when it has not been used for 30 days. FlexCrew never deletes work silently:
+
+- A worktree with nothing in it but what Git already has is removed, with its branch.
+- A worktree holding **uncommitted changes** or **commits that are on no remote** is kept until you
+  confirm. The confirmation lists exactly what would be lost; if anything changes after you were
+  asked, you are asked again. Cancel keeps the worktree (the chat stays archived). The 30-day
+  cleanup skips such worktrees entirely.
+- The worktree of the chat that is open, or of a chat that is still working, is never removed.
+
+To keep the work, commit it and push the branch (or merge it) before archiving the chat.

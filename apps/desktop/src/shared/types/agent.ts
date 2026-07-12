@@ -49,6 +49,8 @@ export interface DesktopAgentState {
   todos: TaskTodo[];
   /** What this chat has used since it was opened, and everything used today across chats. */
   usage: { session: UsageTotals; day: UsageTotals };
+  /** The Worktree toggle of this chat (filled in by the host for Code chats). */
+  worktree?: import('./worktree.js').WorktreeState;
   /** Set while the chat is held at a spending limit, waiting for Resume or a raised limit. */
   budgetPause: { key: string; message: string } | null;
   /** Available skills for quick mention and loading via @mentions. */

@@ -1,4 +1,5 @@
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
+import type { WorktreeCleanupResult } from '../../../shared/types/worktree.js';
 import { ipcErrorMessage } from '../lib/ipcError.js';
 
 interface SessionActionsOptions {
@@ -33,9 +34,48 @@ export function useSessionActions({ refreshSessions, activeSession, onActiveDele
     [runFlag],
   );
 
+  /** A worktree that holds work and so needs the user's word before it is removed. */
+  const [worktreeLoss, setWorktreeLoss] = useState<{ sessionName: string; result: Extract<WorktreeCleanupResult, { status: 'needs-confirmation' }> } | null>(null);
+  const [worktreeBusy, setWorktreeBusy] = useState(false);
+  const [worktreeError, setWorktreeError] = useState<string | null>(null);
+
+  /**
+   * An archived chat no longer needs its worktree. One without work is removed at once; one with
+   * uncommitted or unpushed work is only removed after the user has seen what would be lost.
+   */
+  const cleanUpWorktree = useCallback(async (name: string) => {
+    try {
+      const result = await window.agentApi.cleanupWorktree(name);
+      if (result.status === 'needs-confirmation') setWorktreeLoss({ sessionName: name, result });
+    } catch {
+      // The chat is open or working: its worktree simply stays.
+    }
+  }, []);
+
+  const confirmWorktreeLoss = useCallback(async () => {
+    if (!worktreeLoss) return;
+    setWorktreeBusy(true);
+    setWorktreeError(null);
+    try {
+      const result = await window.agentApi.cleanupWorktree(worktreeLoss.sessionName, worktreeLoss.result.work);
+      // Something changed in the worktree meanwhile: show the new state instead of deleting it.
+      setWorktreeLoss(result.status === 'needs-confirmation' ? { sessionName: worktreeLoss.sessionName, result } : null);
+    } catch (error) {
+      setWorktreeError(ipcErrorMessage(error, 'The worktree could not be removed.'));
+    } finally {
+      setWorktreeBusy(false);
+    }
+  }, [worktreeLoss]);
+
+  const keepWorktree = useCallback(() => { setWorktreeLoss(null); setWorktreeError(null); }, []);
+
   const archive = useCallback(
-    (name: string, archived: boolean) => runFlag(() => window.agentApi.setSessionArchived(name, archived), 'Could not update the archive. The chat may have been deleted.'),
-    [runFlag],
+    async (name: string, archived: boolean) => {
+      const failure = await runFlag(() => window.agentApi.setSessionArchived(name, archived), 'Could not update the archive. The chat may have been deleted.');
+      if (!failure && archived) await cleanUpWorktree(name);
+      return failure;
+    },
+    [runFlag, cleanUpWorktree],
   );
 
   /** Deletes a chat. Resolves to an error message to show, or null on success. */
@@ -81,5 +121,9 @@ export function useSessionActions({ refreshSessions, activeSession, onActiveDele
     return { deleted, failed };
   }, [refresh, activeSession, onActiveDeleted]);
 
-  return { pin, archive, remove, archiveMany, removeMany };
+  return {
+    pin, archive, remove, archiveMany, removeMany,
+    /** Pending confirmation for a worktree that holds work; rendered by `WorktreeLossDialog`. */
+    worktreeLoss: { pending: worktreeLoss?.result ?? null, busy: worktreeBusy, error: worktreeError, confirm: confirmWorktreeLoss, keep: keepWorktree },
+  };
 }

@@ -417,6 +417,10 @@ export interface AgentApi {
   onStreamStart: (cb: () => void) => () => void;
   onStreamEnd: (cb: (data: { text: string }) => void) => () => void;
   onToolStart: (cb: (data: { action: string; target: string }) => void) => () => void;
+  /** Give the open Code chat its own Git worktree and continue there. */
+  enableWorktree: () => Promise<DesktopAgentState>;
+  /** Remove a chat's worktree. With work in it, call again with the `work` that was shown to confirm. */
+  cleanupWorktree: (sessionName: string, confirmedLoss?: unknown) => Promise<import('./worktree.js').WorktreeCleanupResult>;
   /** Which chats are working, finished in the background, or waiting for the user. */
   getSessionActivity: () => Promise<import('../sessionActivity.js').SessionActivity>;
   /** Stop a chat's task by name (the open chat or one working in the background). */

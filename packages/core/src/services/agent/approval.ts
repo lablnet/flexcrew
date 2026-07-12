@@ -4,6 +4,8 @@ import { currentToolSignal } from './interrupt.js';
 import { getParentAgentContext } from '../../agent/parentContext.js';
 import { isIntegrationConfig } from '../connectors/agentPolicy.js';
 import { currentAgentScope } from '../../agent/scope.js';
+import { classifyCommand, recordAutoDecision } from './autoClassifier.js';
+import { askSafetyCheck, lastUserRequest } from './safetyCheck.js';
 import { PLAN_MODE_DENIAL, permissionModeDecision, requiresExplicitDecision } from './approvalPolicy.js';
 
 let _handler: ApprovalHandler | null = null;
@@ -55,6 +57,18 @@ export async function requestApproval(
   }
   // Checked after permissions.json so a saved "deny" rule still wins over the mode.
   if (!explicit && mode === 'allow') return [true, 'allowed by permission mode'];
+  // Auto mode: rules first, then the safety-check model; anything but a clear "allow" asks below.
+  if (!explicit && mode === 'classify' && parentCtx) {
+    const verdict = await classifyCommand({
+      command: details,
+      folder: parentCtx.agent.config.projectRoot,
+      request: lastUserRequest(parentCtx.agent),
+      askModel: prompt => askSafetyCheck(parentCtx.agent, prompt),
+    });
+    recordAutoDecision(parentCtx.agent.sessionName, details, verdict);
+    if (signal?.aborted) return [false, 'interrupted'];
+    if (verdict.decision === 'allow') return [true, `allowed by Auto mode (${verdict.reason})`];
+  }
 
   if (!handler) {
     return explicit ? [false, 'No human approval handler is available.'] : [true, 'auto-approved'];

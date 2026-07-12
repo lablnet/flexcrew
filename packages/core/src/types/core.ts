@@ -55,6 +55,8 @@ export interface AgentConfig {
   connectedDirs?: string[];
   /** Ask before acting vs act without asking (Cowork-style). */
   permissionMode?: PermissionMode;
+  /** Model that checks commands in Auto mode (`provider:model`); empty or absent uses the chat's model. */
+  safetyCheckModel?: string;
   /** Override execution tier for shell commands. */
   executionTier?: ExecutionTier;
   /** Enable LLM task router before invoke (supervisor). */

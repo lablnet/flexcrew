@@ -271,3 +271,23 @@ sent until you press it.
 file is restored, a new file is deleted, a deleted file is brought back. If the file changed after
 the list was loaded, nothing is written and the list refreshes, so you never undo something you
 have not seen. Undo is unavailable while the chat is working.
+
+## `/code-review`: find bugs in the changes
+
+Type `/code-review` in a Code chat to have this chat's changes reviewed for correctness problems
+(wrong results, crashes, data loss, security issues), not style. `/code-review 42` reviews pull
+request 42 instead (needs the GitHub `gh` tool).
+
+Each suspected problem is checked a second time before it is shown, and ones that do not hold up
+are dropped. The result is a card listing the findings by file, most serious first, each with the
+line, what is wrong, and when it goes wrong.
+
+- **Fix this one** asks the assistant to fix that finding only. It is sent as a normal message
+  (you will see it in the chat), and the assistant is told to check the finding first and say so
+  if it is wrong.
+- **Apply fixes** does the same for every finding that is still open.
+- **Dismiss** greys a finding out so "Apply fixes" skips it.
+- **Walk through** opens the Changes view so you can read the files and add your own comments.
+
+The review sends the diff to the chat's model. Large diffs are cut at about 60,000 characters and
+the cut is noted. In the terminal app, `/code-review --fix` reviews and then fixes in one go.

@@ -19,6 +19,7 @@ import { DESKTOP_CONTROL_TOOLS } from './desktopControl/index.js';
 import { APP_CONTROL_TOOLS } from './appControl/index.js';
 import { WEB_BROWSER_TOOLS } from './webBrowser/index.js';
 import { TERMINAL_TOOLS } from './terminal/index.js';
+import { REVIEW_TOOLS } from './review/index.js';
 import { ORCHESTRATION_TOOLS } from './orchestration/index.js';
 import { COWORK_TOOLS } from './cowork/index.js';
 import { FinanceAnalyzeTool } from './finance/analyze.js';
@@ -77,6 +78,7 @@ const ALL_TOOLS_RAW = [
   ...APP_CONTROL_TOOLS,
   ...WEB_BROWSER_TOOLS,
   ...TERMINAL_TOOLS,
+  ...REVIEW_TOOLS,
   ...ORCHESTRATION_TOOLS,
   ...COWORK_TOOLS,
   ...DESIGN_TOOLS,

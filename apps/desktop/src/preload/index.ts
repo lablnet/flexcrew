@@ -471,6 +471,9 @@ const agentApi = {
     ipcRenderer.on('agent:tool-start', sub);
     return () => ipcRenderer.removeListener('agent:tool-start', sub);
   },
+  // Changes pane.
+  getSessionChanges: () => ipcRenderer.invoke('review:changes'),
+  revertSessionFile: (change: unknown) => ipcRenderer.invoke('review:revert-file', change),
   // Per-chat Git worktrees for Code chats.
   enableWorktree: () => ipcRenderer.invoke('worktree:enable'),
   cleanupWorktree: (sessionName: string, confirmedLoss?: unknown) => ipcRenderer.invoke('worktree:cleanup', sessionName, confirmedLoss),

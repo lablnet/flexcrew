@@ -417,6 +417,10 @@ export interface AgentApi {
   onStreamStart: (cb: () => void) => () => void;
   onStreamEnd: (cb: (data: { text: string }) => void) => () => void;
   onToolStart: (cb: (data: { action: string; target: string }) => void) => () => void;
+  /** What the open chat changed, one before/after pair per file. */
+  getSessionChanges: () => Promise<import('@flexcrew/core/services/review/changes.js').SessionChanges>;
+  /** Put one file back as it was. `stale` means it changed after it was shown and nothing was written. */
+  revertSessionFile: (change: import('@flexcrew/core/services/review/changes.js').FileChange) => Promise<import('@flexcrew/core/services/review/changes.js').RevertResult>;
   /** Give the open Code chat its own Git worktree and continue there. */
   enableWorktree: () => Promise<DesktopAgentState>;
   /** Remove a chat's worktree. With work in it, call again with the `work` that was shown to confirm. */

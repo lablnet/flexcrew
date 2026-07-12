@@ -23,6 +23,8 @@ import {
   setAgentMode,
   setPermissionMode,
   resumeBudget,
+  getSessionChanges,
+  revertSessionFile,
   enableWorktree,
   cleanupWorktree,
   sweepIdleWorktrees,
@@ -160,6 +162,10 @@ export function registerSessionIpcHandlers(
   handle('agent:set-mode', async (_e, mode: AgentMode) => {
     return setAgentMode(mode);
   });
+
+  // Changes pane: what the open chat changed, and rejecting one file's change.
+  handle('review:changes', () => getSessionChanges());
+  handle('review:revert-file', (_e, change: unknown) => revertSessionFile(change));
 
   // Per-chat Git worktrees (Code chats). The host validates everything and never deletes work unconfirmed.
   handle('worktree:enable', () => enableWorktree());

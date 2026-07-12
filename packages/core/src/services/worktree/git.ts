@@ -27,6 +27,17 @@ export function git(cwd: string, args: readonly string[]): GitResult {
   return { ok: result.status === 0, stdout: result.stdout ?? '', stderr: (result.stderr ?? '') || (result.error?.message ?? '') };
 }
 
+/** Like `git`, but returns the raw bytes of stdout (file contents), or null when the command failed. */
+export function gitBytes(cwd: string, args: readonly string[]): Buffer | null {
+  const result = spawnSync('git', args, {
+    cwd,
+    windowsHide: true,
+    maxBuffer: 64 * 1024 * 1024,
+    env: { ...pickEnvironment(process.env, GIT_ENV_ALLOWLIST), GIT_TERMINAL_PROMPT: '0', GIT_OPTIONAL_LOCKS: '0', LC_ALL: 'C' },
+  });
+  return result.status === 0 && Buffer.isBuffer(result.stdout) ? result.stdout : null;
+}
+
 /** The top folder of the repository that contains `folder`, or null when it is not in one. */
 export function repositoryRoot(folder: string): string | null {
   const result = git(folder, ['rev-parse', '--show-toplevel']);

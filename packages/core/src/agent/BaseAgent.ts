@@ -141,6 +141,8 @@ export class BaseAgent implements AgentRuntime {
       this.mcpTools = parent.mcpTools;
       this.pluginSkillPrompt = parent.pluginSkillPrompt;
       this.pluginSkills = parent.pluginSkills;
+      // A branch (side chat) acts for its parent chat: same approvals, stop signal and limits.
+      this.scope = parent.scope;
       this.budget = previous?.budget ?? this.budget;
       this.context.state.messages = previous ? [...previous.context.state.messages] : mapStoredMessagesToChatMessages(
         structuredClone(parent.context.state.messages.map(message => message.toDict()))

@@ -10,6 +10,8 @@ interface SessionRowProps {
   archived?: boolean;
   /** Excerpt shown under the title for content-search results. */
   snippet?: string;
+  /** What the chat is doing when it is not just idle: a dot before the title, named for screen readers. */
+  status?: { tone: 'running' | 'waiting' | 'finished'; label: string };
   editing: boolean;
   draft: string;
   onDraftChange: (value: string) => void;
@@ -21,8 +23,10 @@ interface SessionRowProps {
   onOpenMenu: (x: number, y: number) => void;
 }
 
+const STATUS_DOT = { running: 'animate-pulse bg-emerald-400', waiting: 'bg-amber-400', finished: 'bg-sky-400' } as const;
+
 /** One chat in the list: click to open, double-click to rename, "⋯" or right-click for more. */
-export function SessionRow({ title, active, pinned, hidePinIcon, archived, snippet, editing, draft, onDraftChange, onCommitEdit, onCancelEdit, onSelect, onStartEdit, onOpenMenu }: SessionRowProps) {
+export function SessionRow({ title, active, pinned, hidePinIcon, archived, snippet, status, editing, draft, onDraftChange, onCommitEdit, onCancelEdit, onSelect, onStartEdit, onOpenMenu }: SessionRowProps) {
   if (editing) {
     return (
       <input
@@ -53,6 +57,10 @@ export function SessionRow({ title, active, pinned, hidePinIcon, archived, snipp
         )}
       >
         <span className="flex items-center gap-1.5">
+          {status && (
+            <span role="img" aria-label={status.label} title={status.label}
+              className={cn('h-1.5 w-1.5 shrink-0 rounded-full', STATUS_DOT[status.tone])} />
+          )}
           {pinned && !hidePinIcon && <Pin className="h-3 w-3 shrink-0 text-subtle" aria-label="Pinned" />}
           <span className="flex-1 truncate text-[13px]">{title}</span>
           {archived && <span className="shrink-0 text-3xs uppercase tracking-wide text-subtle-dim">Archived</span>}

@@ -28,6 +28,8 @@ import { MainContent } from './pages/MainContent.js';
 import { SessionSidebar } from './components/shell/SessionSidebar.js';
 import { ShellRail } from './components/shell/ShellRail.js';
 import { BudgetPauseBanner } from './components/shell/BudgetPauseBanner.js';
+import { WaitingInbox } from './components/shell/WaitingInbox.js';
+import { useSessionActivity } from './hooks/useSessionActivity.js';
 import { ApprovalModal } from './components/modals/ApprovalModal.js';
 import { QAModal } from './components/modals/QAModal.js';
 import { ScheduleDialog } from './components/schedule/ScheduleDialog.js';
@@ -150,6 +152,8 @@ export function App() {
   });
 
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const activity = useSessionActivity();
+  const [inboxOpen, setInboxOpen] = useState(false);
   const theme = useTheme();
   const titleApi = useSessionTitles(agent.sessions, agent.refreshSessions);
   const { titleFor } = titleApi;
@@ -277,6 +281,8 @@ export function App() {
               onOpenSettings={() => settings.show()}
               crewVisible={crewWindow.visible}
               onToggleCrew={crewWindow.toggle}
+              waitingCount={activity.waiting.length}
+              onOpenInbox={() => setInboxOpen(true)}
             />
             {navigation.sessionSidebarOpen && !compactDock && (
               <SessionSidebar
@@ -287,6 +293,7 @@ export function App() {
                 onTabChange={navigation.changeTab}
                 onSelect={navigation.selectSession}
                 onNew={navigation.createSession}
+                activity={activity}
                 deleteBlocked={agent.processing}
                 onPin={sessionActions.pin}
                 onArchive={sessionActions.archive}
@@ -359,6 +366,8 @@ export function App() {
       </div>
       {settingsPage}
       <BudgetPauseBanner pause={agent.state.budgetPause} />
+      <WaitingInbox open={inboxOpen} activity={activity} onClose={() => setInboxOpen(false)} onOpenChat={navigation.selectSession}
+        titleFor={name => titleFor(name, sessionTitle(name, coworkProjects))} />
       <CommandPalette open={paletteOpen} items={paletteItems} onClose={() => setPaletteOpen(false)} />
 
       <ScheduleDialog

@@ -21,6 +21,13 @@ import { normalizePermissionMode } from '@flexcrew/core/services/agent/approvalP
 import { onPermissionModeChange } from '@flexcrew/core/services/agent/permissionMode.js';
 import { RATE_LIMIT_WAIT_MESSAGE } from '@flexcrew/core/services/llm/providerLimiter.js';
 import { onSessionRuntimeChange, raiseReachedLimit, sessionRuntimes } from './agentHost/sessionRuntimes.js';
+import { SessionHostRegistry, type SessionHostLike } from './agentHost/sessionHostRegistry.js';
+import { buildSessionActivity, type SessionActivity } from '../shared/sessionActivity.js';
+import { describeBudgetBreach } from '@flexcrew/core/services/budget/usageBudget.js';
+import { configureTools } from '@flexcrew/core/tools/registry.js';
+import { setParentAgentContext } from '@flexcrew/core/agent/parentContext.js';
+import type { AgentMode } from '@flexcrew/core/types/agent.js';
+import { Notification } from 'electron';
 import { getDesktopAppRoot } from './desktopPaths.js';
 import { pickDirectoryWithParent } from './dialogUtils.js';
 import { voicePresenceBus } from './voice/presenceBus.js';
@@ -33,7 +40,8 @@ export function isHostBusy(): boolean {
 }
 
 export function assertSettingsIdle(): void {
-  if (turns.processing || schedules.hasActiveRuns || settingsReloading) throw new Error('Wait for the current task or settings update to finish before changing settings.');
+  // Background chats count too: a settings reload rebuilds models and connectors under them.
+  if (hosts.running().length > 0 || schedules.hasActiveRuns || settingsReloading) throw new Error('Wait for the current task or settings update to finish before changing settings.');
 }
 
 /** Keep VM probes from racing active turns, scheduled jobs, or provider/workspace changes. */
@@ -77,22 +85,166 @@ export async function reloadSettingsIntegrations(): Promise<void> {
 
 export type { ChatMessage, DesktopAgentState };
 
-const agentSession = createDesktopSession({
-  readState, pushState,
-  isProcessing: () => turns.processing,
-  isLocalToolTurn: () => turns.localToolTurn,
-  isSideTurnActive: () => turns.sideTurnActive,
-  clearSideChat: () => sideChat.clear(),
-  isReloadingSettings: () => settingsReloading,
-  setIdle: () => turns.setIdle(),
-  interruptAgent: () => turns.interruptAgent(),
-  resetInteractions: root => turns.resetInteractions(root),
-  resetScheduleView: () => schedules.resetView(),
-  startSchedules: () => schedules.start(),
-  stopSchedules: () => schedules.stop(),
-  selectCoworkProject: id => workspaces.selectCoworkProject(id),
+/**
+ * One live agent per chat that needs one. The open chat's host is `hosts.active`; a chat that is
+ * still working when another is opened keeps its own host and runs on in the background
+ * (`sessionHostRegistry.ts` has the rules). `agentSession` and `turns` below always mean the open
+ * chat's, so the rest of this file reads as it did with a single agent.
+ */
+type SessionModule = ReturnType<typeof createDesktopSession>;
+type TurnModule = ReturnType<typeof createDesktopTurns>;
+interface DesktopHost extends SessionHostLike {
+  session: SessionModule;
+  turns: TurnModule;
+}
+
+/** Modes whose chats can work in the background. The others keep per-process state (the Design and
+ * Diagram canvas context, the DataHub browser run, the Finance snapshot) and stay one at a time. */
+const BACKGROUND_MODES: ReadonlySet<AgentMode> = new Set<AgentMode>(['build', 'cowork', 'chat']);
+const lastSessions: Partial<Record<AgentMode, string>> = {};
+
+function createHost(): DesktopHost {
+  const host = {
+    sessionName: () => host.session.config?.sessionName,
+    processing: () => host.turns.processing,
+    canPark: () =>
+      BACKGROUND_MODES.has(host.session.config?.agentMode ?? 'build') &&
+      // A local CLI turn, a side chat and a scheduled run each use something only one chat can hold.
+      !host.turns.localToolTurn && !host.turns.sideTurnActive && !schedules.hasActiveRuns && !settingsReloading,
+    dispose: () => host.session.disposeBoot(),
+  } as DesktopHost;
+  const pushIfOpen = () => { if (hosts.isActive(host)) pushState(); };
+  host.session = createDesktopSession({
+    readState, pushState: pushIfOpen,
+    isProcessing: () => host.turns.processing,
+    isLocalToolTurn: () => host.turns.localToolTurn,
+    isSideTurnActive: () => host.turns.sideTurnActive,
+    clearSideChat: () => sideChat.clear(),
+    isReloadingSettings: () => settingsReloading,
+    setIdle: () => host.turns.setIdle(),
+    interruptAgent: () => host.turns.interruptAgent(),
+    resetInteractions: root => host.turns.resetInteractions(root),
+    resetScheduleView: () => schedules.resetView(),
+    startSchedules: () => schedules.start(),
+    stopSchedules: () => schedules.stop(),
+    selectCoworkProject: id => workspaces.selectCoworkProject(id),
+    lastSessions,
+    canContinueInBackground: () => host.canPark(),
+    routeInit: (_self, args) => routeInit(host, args),
+  });
+  host.turns = createDesktopTurns({
+    session: host.session,
+    emit: (channel, payload) => hostEmit(host, channel, payload),
+    pushState: pushIfOpen,
+    hasWorkspaceFolder: mode => workspaces.hasWorkspaceFolder(mode),
+    isReloadingSettings: () => settingsReloading,
+    trackTurn: work => externalTurns.track(work),
+  });
+  return host;
+}
+
+const hosts: SessionHostRegistry<DesktopHost> = new SessionHostRegistry<DesktopHost>({
+  create: createHost,
+  maxRunning: () => desktopSettings.store.read().preferences.maxRunningSessions,
+  onChange: () => publishSessionActivity(),
 });
-const { initAgent, setAgentMode } = agentSession;
+
+/** A stand-in that always forwards to the open chat's module. */
+function ofOpenChat<T extends object>(pick: () => T): T {
+  return new Proxy({} as T, {
+    get: (_target, key) => Reflect.get(pick(), key),
+    set: (_target, key, value) => Reflect.set(pick(), key, value),
+    has: (_target, key) => Reflect.has(pick(), key),
+  });
+}
+const agentSession = ofOpenChat<SessionModule>(() => hosts.active.session);
+const turns = ofOpenChat<TurnModule>(() => hosts.active.turns);
+
+/**
+ * A request to show another chat (`initAgent` with a chat name). When the open chat is working, or
+ * the requested chat is working in the background, the registry decides which host shows it;
+ * otherwise the host loads the chat itself, exactly as before.
+ */
+function routeInit(host: DesktopHost, args: Parameters<SessionModule['initAgent']>): Promise<DesktopAgentState> | undefined {
+  const sessionName = args[1];
+  if (!sessionName || !hosts.isActive(host) || sessionName === host.sessionName()) return undefined;
+  if (!host.processing() && !hosts.find(sessionName)) return undefined;
+  let opened: { host: DesktopHost; reused: boolean };
+  try {
+    opened = hosts.open(sessionName);
+  } catch {
+    // This chat cannot work in the background: keep the earlier behaviour for it.
+    return undefined;
+  }
+  if (opened.reused) {
+    showHost(opened.host);
+    return Promise.resolve(readState());
+  }
+  return opened.host.session.initAgent(...args);
+}
+
+/** A host became the open chat again: point shared fallbacks at it and show where it stands. */
+function showHost(host: DesktopHost): void {
+  const agent = host.session.boot?.agent;
+  host.turns.installHandlers();
+  if (agent) {
+    // Code that runs without a tool-call context falls back to these process-wide values.
+    configureTools(agent.workspace);
+    setParentAgentContext({ agent, role: agent.role, agentMode: agent.agentMode });
+  }
+  pushState();
+  emit('agent:processing', { processing: host.processing(), status: host.processing() ? 'working...' : undefined });
+  host.turns.replayPendingInteractions();
+}
+
+/** Events of the open chat go to the window; a background chat only updates the activity summary. */
+function hostEmit(host: DesktopHost, channel: string, payload: unknown): void {
+  if (hosts.isActive(host)) {
+    emit(channel, payload);
+    if (channel === 'agent:processing' || channel === 'agent:turn-start') publishSessionActivity();
+    return;
+  }
+  if (channel === 'agent:approval-needed' || channel === 'agent:qa-needed') notifyBackgroundWaiting(host);
+  // Its turn ended: release the host once the turn has finished unwinding.
+  if (!host.processing()) setImmediate(() => hosts.settle(host));
+  publishSessionActivity();
+}
+
+function notifyBackgroundWaiting(host: DesktopHost): void {
+  if (!Notification.isSupported()) return;
+  new Notification({ title: 'A chat is waiting for you', body: 'A chat working in the background needs your answer before it can continue.' }).show();
+  void host;
+}
+
+/** Which chats are working, waiting or finished, for the sidebar and the approvals inbox. */
+export function getSessionActivity(): SessionActivity {
+  const paused = new Map(sessionRuntimes().paused().map(entry => [entry.sessionName, describeBudgetBreach(entry.breach)]));
+  return buildSessionActivity({
+    open: hosts.active.sessionName(),
+    running: hosts.running(),
+    finished: hosts.finished(),
+    background: hosts.parked().map(host => ({
+      sessionName: host.sessionName()!,
+      interactions: host.turns.pendingInteractions(),
+      budgetPause: paused.get(host.sessionName()!),
+    })),
+  });
+}
+
+function publishSessionActivity(): void {
+  emit('agent:session-activity', getSessionActivity());
+}
+
+/** Stop a chat's turn by name (the open chat or one working in the background). */
+export function interruptSession(sessionName: unknown): SessionActivity {
+  if (typeof sessionName !== 'string') throw new Error('Invalid chat name.');
+  hosts.find(sessionName)?.turns.interruptAgent();
+  return getSessionActivity();
+}
+
+// Forwarders: each call goes to the chat that is open at that moment.
+const initAgent: SessionModule['initAgent'] = (...args) => agentSession.initAgent(...args);
+const setAgentMode: SessionModule['setAgentMode'] = (...args) => agentSession.setAgentMode(...args);
 /** Turns produced outside agent runs (voice captions); deferred while a turn runs, then published. */
 const externalTurns = new ExternalTurnWriter({
   onWritten: (_target, messages) => {
@@ -109,12 +261,17 @@ const externalTurns = new ExternalTurnWriter({
     pushState();
   },
 });
-const turns = createDesktopTurns({
-  session: agentSession, emit, pushState, hasWorkspaceFolder: mode => workspaces.hasWorkspaceFolder(mode),
-  isReloadingSettings: () => settingsReloading,
-  trackTurn: work => externalTurns.track(work),
-});
-const { sendMessage, sendUserMessage, editMessage, requestCoworkFolderPermission } = turns;
+/** Refuses a new turn when the cap on working chats is reached; the message is kept by the queue. */
+function mayStartTurn(): boolean {
+  if (hosts.canStart(hosts.active)) return true;
+  const cap = desktopSettings.store.read().preferences.maxRunningSessions;
+  emit('agent:error', { message: `${cap} chats are already working. Wait for one to finish or stop it, then send again. You can raise this in Settings (Maximum running chats).` });
+  return false;
+}
+const sendMessage: TurnModule['sendMessage'] = async (...args) => (mayStartTurn() ? turns.sendMessage(...args) : false);
+const sendUserMessage: TurnModule['sendUserMessage'] = async (...args) => (mayStartTurn() ? turns.sendUserMessage(...args) : false);
+const editMessage: TurnModule['editMessage'] = async (...args) => (mayStartTurn() ? turns.editMessage(...args) : false);
+const requestCoworkFolderPermission: TurnModule['requestCoworkFolderPermission'] = (...args) => turns.requestCoworkFolderPermission(...args);
 export const sideChat = createSideChat(agentSession, turns);
 const workspaces = createDesktopWorkspaces({
   agentSession, initAgent, requestCoworkFolderPermission, readState, pushState,
@@ -135,9 +292,27 @@ const schedules = createDesktopSchedules({
   readState, pushState, emit, isProcessing: () => turns.processing || settingsReloading,
 });
 
-export const { listSessions, renameSession, setSessionPinned, setSessionArchived, searchSessions, deleteSession, switchSession, createSession, loadSessionMessages, switchMessageVersion } = agentSession;
+export const listSessions: SessionModule['listSessions'] = (...args) => agentSession.listSessions(...args);
+export const renameSession: SessionModule['renameSession'] = (...args) => agentSession.renameSession(...args);
+export const setSessionPinned: SessionModule['setSessionPinned'] = (...args) => agentSession.setSessionPinned(...args);
+export const setSessionArchived: SessionModule['setSessionArchived'] = (...args) => agentSession.setSessionArchived(...args);
+export const searchSessions: SessionModule['searchSessions'] = (...args) => agentSession.searchSessions(...args);
+export const switchSession: SessionModule['switchSession'] = (...args) => agentSession.switchSession(...args);
+export const createSession: SessionModule['createSession'] = (...args) => agentSession.createSession(...args);
+export const loadSessionMessages: SessionModule['loadSessionMessages'] = (...args) => agentSession.loadSessionMessages(...args);
+export const switchMessageVersion: SessionModule['switchMessageVersion'] = (...args) => agentSession.switchMessageVersion(...args);
+export const deleteSession: SessionModule['deleteSession'] = async name => {
+  // A chat working in the background must be stopped before it can be deleted.
+  const live = hosts.find(name);
+  if (live && !hosts.isActive(live) && live.processing()) throw new Error('This chat is still working. Stop it before deleting it.');
+  const removed = await agentSession.deleteSession(name);
+  if (removed) hosts.forget(name);
+  return removed;
+};
 export { initAgent, setAgentMode, sendMessage, sendUserMessage, editMessage };
-export const { interruptAgent, resolveQA, cancelQA } = turns;
+export const interruptAgent: TurnModule['interruptAgent'] = (...args) => turns.interruptAgent(...args);
+export const resolveQA: TurnModule['resolveQA'] = (...args) => turns.resolveQA(...args);
+export const cancelQA: TurnModule['cancelQA'] = (...args) => turns.cancelQA(...args);
 export function resolveApproval(id: string, choice: 'once' | 'always' | 'deny'): void {
   turns.resolveApproval(id, choice);
   voicePresenceBus.clearPendingApproval(id);
@@ -187,7 +362,11 @@ function pushState(): void {
 // A chat's usage, spending pause or wait for the provider changed: show it for the open chat.
 let shownProviderWait = false;
 onSessionRuntimeChange(sessionName => {
-  if (agentSession.config?.sessionName !== sessionName) return;
+  if (agentSession.config?.sessionName !== sessionName) {
+    // A background chat paused at a limit shows in the inbox.
+    if (hosts.find(sessionName)) publishSessionActivity();
+    return;
+  }
   const waiting = !!sessionRuntimes().get(sessionName)?.providerWait;
   if (turns.processing && waiting !== shownProviderWait) {
     // A waiting chat says so instead of looking stuck on "thinking".
@@ -247,12 +426,12 @@ export async function askFinance(id: string, revision: number, question: string)
   return getCurrentState();
 }
 
-/** Apply a mode to the open chat: the host's config, the running agent's config, and the saved choice. */
-function applyPermissionMode(mode: PermissionMode): void {
-  if (!agentSession.config || !agentSession.boot) return;
-  agentSession.config.permissionMode = mode;
+/** Apply a mode to a chat: the host's config, the running agent's config, and the saved choice. */
+function applyPermissionMode(mode: PermissionMode, session: SessionModule = agentSession): void {
+  if (!session.config || !session.boot) return;
+  session.config.permissionMode = mode;
   // Core reads the mode from the agent's own config when it decides an approval.
-  agentSession.boot.agent.config.permissionMode = mode;
+  session.boot.agent.config.permissionMode = mode;
   setCoworkPermissionMode(mode);
   pushState();
 }
@@ -263,9 +442,10 @@ export async function setPermissionMode(mode: PermissionMode): Promise<DesktopAg
   return readState();
 }
 
-// An approved plan ends Plan mode from inside core; follow it for the chat that is open.
+// An approved plan ends Plan mode from inside core; follow it for that chat, open or in the background.
 onPermissionModeChange(({ sessionName, mode }) => {
-  if (agentSession.config?.sessionName === sessionName) applyPermissionMode(mode);
+  const host = hosts.find(sessionName);
+  if (host) applyPermissionMode(mode, host.session);
 });
 
 export function listSlashCommands(): SlashCommandInfo[] {

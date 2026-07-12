@@ -70,12 +70,26 @@ const server = createServer((request, response) => {
   }
   let body = '';
   request.on('data', chunk => { body += chunk; });
-  request.on('end', () => {
+  request.on('end', async () => {
     const input = JSON.parse(body);
     const last = input.messages?.at(-1);
     if (last?.role === 'tool') toolResults.push(typeof last.content === 'string' ? last.content : JSON.stringify(last.content));
     // Side requests (chat titles, summaries) carry no tools and must not use up scripted steps.
     const next = script.length && input.tools?.length ? script.shift() : reply;
+    // A held reply keeps its chat "working" until the test releases it.
+    if (typeof next === 'object' && next.hold) {
+      await new Promise(release => { releaseHeld = release; });
+      return respond(input, response, next.hold);
+    }
+    return respond(input, response, next);
+  });
+});
+
+/** Releases the reply the fixture is holding, if any. */
+let releaseHeld = () => {};
+
+function respond(input, response, next) {
+  {
     const message = typeof next === 'string'
       ? { role: 'assistant', content: next }
       : { role: 'assistant', content: '', tool_calls: [{ index: 0, id: `call_${++callSeq}`, type: 'function', function: { name: next.tool, arguments: JSON.stringify(next.args) } }] };
@@ -100,8 +114,8 @@ const server = createServer((request, response) => {
       chunk(message);
     }
     response.end(`data: ${JSON.stringify({ id: responseId, object: 'chat.completion.chunk', choices: [{ index: 0, delta: {}, finish_reason: finish }] })}\n\ndata: [DONE]\n\n`);
-  });
-});
+  }
+}
 
 const sleep = ms => new Promise(done => setTimeout(done, ms));
 /** Image pixels per screen point for a capture of `display` (captures are capped at 3840 px). */
@@ -529,6 +543,115 @@ try {
     assert.equal(captureCalls, calls, 'A cancelled selection must not read the screen');
   }
   step('screenshot: a dragged area is cropped and attached; Esc, a click or closing the overlay cancels');
+
+  // ---- Chats working in parallel ----------------------------------------------------------------
+  const activity = () => evaluate('window.agentApi.getSessionActivity()');
+  const openChat = async name => { await evaluate(`window.agentApi.switchSession(${JSON.stringify(name)})`); };
+  const chatA = (await evaluate('window.agentApi.getState()')).sessionName;
+  assert.equal(chatA, codeChat);
+
+  // Chat A asks for approval and waits. Starting a new chat must not stop it.
+  // One shared queue of scripted replies, in the order the two chats will ask for them.
+  script = [{ tool: 'run_shell', args: { command: 'echo from-chat-a' } }, 'Reply in chat B.', 'Chat A finished.'];
+  void evaluate(`window.agentApi.sendMessage('run the command')`);
+  await waitFor(() => evaluate(`document.body.innerText.includes('from-chat-a')`), 'Chat A did not ask for approval');
+  await evaluate(`window.agentApi.newSession('chat')`);
+  await waitFor(async () => (await evaluate('window.agentApi.getState()')).agentMode === 'chat', 'The new chat did not open');
+  state = await evaluate('window.agentApi.getState()');
+  const chatB = state.sessionName;
+  assert.notEqual(chatB, chatA);
+  assert.equal(state.processing, false, 'The new chat is idle');
+  let seen = await activity();
+  assert.deepEqual(seen.running, [chatA], 'Chat A must still be working in the background');
+  assert.deepEqual(seen.waiting.map(w => [w.sessionName, w.kind]), [[chatA, 'approval']], 'Its approval must be in the inbox');
+  assert.ok(seen.waiting[0].summary.length > 0);
+  assert.equal(await evaluate(`!!document.querySelector('[role="dialog"]')`), false, 'Chat A\'s approval must not pop up over chat B');
+  // The rail shows the inbox with a count, and the inbox lists the chat without any approve button.
+  await waitFor(() => evaluate(`!!document.querySelector('button[aria-label="Waiting for you"], button[title="Waiting for you"]')`), 'The inbox button did not appear on the rail');
+  await evaluate(`document.querySelector('button[aria-label="Waiting for you"], button[title="Waiting for you"]').click()`);
+  await waitFor(() => evaluate(`document.querySelector('[role="dialog"]')?.innerText.includes('Approval')`), 'The inbox did not list the waiting chat');
+  const inbox = await evaluate(`document.querySelector('[role="dialog"]').innerText`);
+  assert.ok(!/Allow once|Always allow|Deny/.test(inbox), 'The inbox must not offer to approve anything');
+  await shot('waiting-inbox');
+  await clickButton('Close');
+  step('parallel: starting a new chat leaves a working chat running; its approval waits in the inbox');
+
+  // Chat B works while A waits: two agents alive at once.
+  await evaluate(`window.agentApi.sendMessage('hello from b')`);
+  await idle();
+  state = await evaluate('window.agentApi.getState()');
+  assert.equal(state.sessionName, chatB);
+  assert.ok(state.messages.some(m => String(m.content).includes('Reply in chat B.')));
+  assert.ok(!state.messages.some(m => String(m.content).includes('run the command')), 'Chat B must not contain chat A\'s messages');
+  assert.deepEqual((await activity()).running, [chatA]);
+  step('parallel: a second chat answers while the first is still waiting');
+
+  // Opening A again shows its own approval in the normal dialog; answering continues A.
+  await openChat(chatA);
+  state = await evaluate('window.agentApi.getState()');
+  assert.equal(state.sessionName, chatA);
+  assert.equal(state.processing, true, 'Chat A is still mid-task');
+  await waitFor(() => evaluate(`document.querySelector('[role="dialog"]')?.innerText.includes('from-chat-a')`), 'Chat A\'s approval was not shown again');
+  assert.deepEqual((await activity()).waiting, [], 'The open chat\'s approval is not in the inbox');
+  await clickButton('Deny');
+  await idle();
+  state = await evaluate('window.agentApi.getState()');
+  assert.ok(state.messages.some(m => String(m.content).includes('Chat A finished.')), 'Chat A must finish its own task');
+  assert.ok(!state.messages.some(m => String(m.content).includes('Reply in chat B.')), 'Chat A must not contain chat B\'s messages');
+  assert.deepEqual((await activity()).running, []);
+  step('parallel: reopening the first chat shows its approval; answering lets it finish');
+
+  // A reply still streaming when the user leaves: the chat finishes in the background.
+  script = [{ hold: 'Finished in the background.' }];
+  void evaluate(`window.agentApi.sendMessage('long task')`);
+  await waitFor(async () => (await activity()).running.includes(chatA), 'Chat A did not start working');
+  await sleep(200);
+  await openChat(chatB);
+  assert.equal((await evaluate('window.agentApi.getState()')).sessionName, chatB);
+  assert.deepEqual((await activity()).running, [chatA]);
+  releaseHeld();
+  await waitFor(async () => (await activity()).finished.includes(chatA), 'Chat A did not finish in the background');
+  seen = await activity();
+  assert.deepEqual(seen.running, []);
+  assert.equal((await evaluate('window.agentApi.getState()')).sessionName, chatB, 'Finishing in the background must not change the open chat');
+  await openChat(chatA);
+  state = await evaluate('window.agentApi.getState()');
+  assert.ok(state.messages.some(m => String(m.content).includes('Finished in the background.')), 'The background reply must be in the chat');
+  assert.equal(state.processing, false);
+  assert.deepEqual((await activity()).finished, [], 'Opening the chat clears its finished mark');
+  step('parallel: a chat left mid-reply finishes in the background and keeps its answer');
+
+  // Stop a background chat by name; the open chat is untouched.
+  script = [{ hold: 'never shown' }];
+  void evaluate(`window.agentApi.sendMessage('another long task')`);
+  await waitFor(async () => (await activity()).running.includes(chatA), 'Chat A did not start working');
+  await sleep(200);
+  await openChat(chatB);
+  await evaluate(`window.agentApi.stopSession(${JSON.stringify(chatA)})`);
+  await waitFor(async () => !(await activity()).running.includes(chatA), 'Stopping the background chat did not end it');
+  assert.equal((await evaluate('window.agentApi.getState()')).sessionName, chatB);
+  releaseHeld();
+  assert.ok(await evaluate(`window.agentApi.deleteSession('no-such-chat').then(() => true, () => true)`));
+  step('parallel: a background chat can be stopped by name without touching the open chat');
+
+  // The cap on working chats.
+  await setLimits({ maxRunningSessions: 1 });
+  await openChat(chatA);
+  script = [{ hold: 'held under the cap' }];
+  void evaluate(`window.agentApi.sendMessage('occupy the only slot')`);
+  await waitFor(async () => (await activity()).running.includes(chatA), 'Chat A did not start working');
+  await sleep(200);
+  await openChat(chatB);
+  const beforeCap = (await evaluate('window.agentApi.getState()')).messages.length;
+  const capped = await evaluate(`window.agentApi.sendMessage('one too many')`);
+  assert.equal(capped.started, false, 'A chat over the cap must not start');
+  assert.equal((await evaluate('window.agentApi.getState()')).messages.length, beforeCap, 'A refused message must not be added to the chat');
+  assert.ok((await evaluate('window.__errors')).some(m => m.includes('already working')), 'The cap must be explained');
+  releaseHeld();
+  await waitFor(async () => (await activity()).running.length === 0, 'Chat A did not finish');
+  await openChat(chatA);
+  await idle();
+  step('parallel: no more chats work at once than "Maximum running chats" allows');
 
   // The terminal belongs to its chat.
   await evaluate(`window.agentApi.newSession('chat')`);

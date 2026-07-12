@@ -91,6 +91,19 @@ interface SessionDependencies {
   startSchedules(): void;
   stopSchedules(): void;
   selectCoworkProject(id: string): Promise<DesktopAgentState>;
+  /** "Last chat per mode", shared by every host so a new host remembers what the others opened. */
+  lastSessions?: Partial<Record<AgentMode, string>>;
+  /**
+   * Lets the host registry answer a request to show another chat: by bringing back that chat's
+   * own live host, or by loading it into a new host while this one keeps working. Returns
+   * undefined when this host should load the chat itself, as it always did.
+   */
+  routeInit?(
+    self: DesktopSessionState,
+    args: [projectRoot?: string, sessionName?: string, agentMode?: AgentMode, overrides?: InitAgentOverrides]
+  ): Promise<DesktopAgentState> | undefined;
+  /** Whether the running turn may continue in the background when another chat is opened. */
+  canContinueInBackground?(): boolean;
 }
 
 export function createDesktopSession(deps: SessionDependencies) {
@@ -114,7 +127,7 @@ export function createDesktopSession(deps: SessionDependencies) {
     config: null,
     store: null,
     branches: emptyBranchStore(),
-    lastSessions: {},
+    lastSessions: deps.lastSessions ?? {},
     get initializing() {
       return initializations > 0;
     },
@@ -200,6 +213,16 @@ export function createDesktopSession(deps: SessionDependencies) {
     }
   }
 
+  /**
+   * Release this host's agent (its connectors) without touching anything shared. Used for a chat
+   * that finished in the background; the open chat is shut down by `shutdownBoot` instead.
+   */
+  async function disposeBoot(): Promise<void> {
+    const previous = state.boot;
+    state.boot = null;
+    await previous?.mcpHost.shutdown();
+  }
+
   async function initAgent(
     projectRoot?: string,
     sessionName?: string,
@@ -212,6 +235,8 @@ export function createDesktopSession(deps: SessionDependencies) {
       throw new Error(
         'Wait for the current CLI turn to finish before switching workspaces or chats.'
       );
+    const routed = deps.routeInit?.(state, [projectRoot, sessionName, agentMode, overrides]);
+    if (routed) return routed;
     deps.clearSideChat();
     initializations++;
     try {
@@ -418,7 +443,8 @@ export function createDesktopSession(deps: SessionDependencies) {
     if (deps.isSideTurnActive())
       throw new Error('Stop Side Chat before starting a new conversation.');
 
-    if (isProcessing()) {
+    // A turn that can go on in the background is left running; any other is stopped, as before.
+    if (isProcessing() && !deps.canContinueInBackground?.()) {
       interruptAgent();
     }
 
@@ -572,5 +598,6 @@ export function createDesktopSession(deps: SessionDependencies) {
     loadSessionMessages,
     setAgentMode,
     resolveWorkspaceRoot,
+    disposeBoot,
   });
 }

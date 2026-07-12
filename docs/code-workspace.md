@@ -184,3 +184,31 @@ the provider asks (or a short, growing delay) and then retries; a waiting chat s
 "Waiting for the provider's rate limit".
 
 The older **Task budget (USD)** setting is unchanged: it ends a task with an error instead of pausing.
+
+## Several chats working at once
+
+A chat keeps working when you open or start another one. You no longer have to wait for a task to
+finish, or stop it, before doing something else.
+
+- **Start a new chat or open another one** while a task runs: the task continues in the
+  background. In the chat list, a green pulsing dot means *working*, an amber dot means *waiting
+  for you*, and a blue dot means *finished while you were away*.
+- **Open the chat again** at any time to watch it; when it has finished, its answer is there.
+- **Waiting for you (inbox).** A background chat that needs an approval, has a question, or is
+  paused at a spending limit cannot continue without you. An inbox button with a count appears on
+  the left rail and you get a notification. The inbox only lists those chats; opening one shows
+  its request in the usual dialog. Nothing can be approved from the inbox itself.
+- **Stop** works per chat: stopping one chat never stops another.
+- **Maximum running chats** (Settings → Agent & generation, default 8) limits how many chats work
+  at the same time. A message sent over the limit is not started; send it again when a chat is done.
+
+What works in the background today: **Code, Cowork and Chat** chats. Design, Diagram, DataHub and
+Finance chats still work one at a time (leaving one that is working behaves as before), and so do
+chats using a local command-line agent, a side chat, or a scheduled run. Settings cannot be
+changed while any chat is working.
+
+Things that are shared stay shared: chats take turns on the one Cowork VM and on your mouse and
+keyboard (desktop control), and several chats on the same API key queue for it (see above).
+A Code chat keeps the folder it was started in, even if you choose another folder for a new chat.
+While a chat works in the background its new messages are not drawn live; opening it shows what
+has been saved so far and then follows along.

@@ -417,6 +417,11 @@ export interface AgentApi {
   onStreamStart: (cb: () => void) => () => void;
   onStreamEnd: (cb: (data: { text: string }) => void) => () => void;
   onToolStart: (cb: (data: { action: string; target: string }) => void) => () => void;
+  /** Which chats are working, finished in the background, or waiting for the user. */
+  getSessionActivity: () => Promise<import('../sessionActivity.js').SessionActivity>;
+  /** Stop a chat's task by name (the open chat or one working in the background). */
+  stopSession: (name: string) => Promise<import('../sessionActivity.js').SessionActivity>;
+  onSessionActivity: (cb: (activity: import('../sessionActivity.js').SessionActivity) => void) => () => void;
   /** Continue the open chat past the spending limit that paused it. */
   resumeBudget: () => Promise<DesktopAgentState | null>;
   /** Raise the limit that paused the open chat (saved in Settings) and continue. */

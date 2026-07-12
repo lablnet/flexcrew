@@ -33,6 +33,8 @@ export function useDesktopAgent() {
   const [liveMessages, setLiveMessages] = useState<ChatMessage[]>([]);
   const [pendingApproval, setPendingApproval] = useState<PendingApproval | null>(null);
   const [pendingQA, setPendingQA] = useState<PendingQA | null>(null);
+  /** The chat whose state is on screen, to notice when another chat is opened. */
+  const shownSession = useRef<string | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const startupAttempt = useRef(0);
@@ -389,6 +391,17 @@ export function useDesktopAgent() {
       window.agentApi.onState((next) => {
         skillRequest.current++;
         setSkills(next.skills ?? []);
+        // Another chat is now open: what was live in the previous one (its dialog, its stream,
+        // its error) belongs to that chat. A chat that is still working shows them again itself.
+        if (shownSession.current !== undefined && shownSession.current !== next.sessionName) {
+          setLiveMessages([]);
+          setStreamText('');
+          setPendingApproval(null);
+          setPendingQA(null);
+          setError(null);
+          setProcessing(!!next.processing);
+        }
+        shownSession.current = next.sessionName;
         setState(next);
         setReady(true);
         if (!next.processing) setLiveMessages([]);

@@ -471,6 +471,14 @@ const agentApi = {
     ipcRenderer.on('agent:tool-start', sub);
     return () => ipcRenderer.removeListener('agent:tool-start', sub);
   },
+  // Chats working in the background.
+  getSessionActivity: () => ipcRenderer.invoke('agent:session-activity'),
+  stopSession: (name: string) => ipcRenderer.invoke('agent:stop-session', name),
+  onSessionActivity: (cb: (activity: import('../shared/sessionActivity.js').SessionActivity) => void) => {
+    const sub = (_: unknown, activity: import('../shared/sessionActivity.js').SessionActivity) => cb(activity);
+    ipcRenderer.on('agent:session-activity', sub);
+    return () => ipcRenderer.removeListener('agent:session-activity', sub);
+  },
   // A chat held at a spending limit: continue once, or raise the limit that was reached.
   resumeBudget: () => ipcRenderer.invoke('agent:budget-resume'),
   raiseBudgetLimit: () => ipcRenderer.invoke('agent:budget-raise'),

@@ -1,3 +1,5 @@
+import { abortScopeRun, beginScopeRun, endScopeRun, type AgentScope } from '@flexcrew/core/agent/scope.js';
+import { sessionRuntimes } from './sessionRuntimes.js';
 import { randomUUID } from 'node:crypto';
 import { mentionedSkillNames } from '@flexcrew/core/services/skills/SkillMentions.js';
 import { skillInfoForRole } from '@flexcrew/core/services/skills/SkillAccess.js';
@@ -14,7 +16,6 @@ import {
   abortRun,
   createRunSignal,
   clearRunSignal,
-  isRunAborted,
   stageAttachments,
   ingestAttachmentsForAgent,
   isCoworkFolderGranted,
@@ -83,6 +84,11 @@ function resolveSkillPrompt(input: string, agent: AgentInstance): string {
   return names.length ? withSkillPreamble(input, names) : input;
 }
 
+/** An approval or question a chat is waiting on. */
+export type PendingInteraction =
+  | { kind: 'approval'; id: string; type: string; details: string }
+  | { kind: 'question'; id: string; questions: Question[] };
+
 export function createDesktopTurns({
   session,
   emit,
@@ -119,16 +125,21 @@ export function createDesktopTurns({
     setApprovalProjectRoot(projectRoot);
     approvalSession = createApprovalSessionState();
 
-    setQAHandler(async (questions: Question[]) => {
-      const qaId = msgId();
-      return new Promise<Record<string, string>>((resolve) => {
-        pendingQA.set(qaId, { resolve });
-        notifyInteractionChange();
-        emit('agent:qa-needed', { id: qaId, questions });
-      });
-    });
+    installHandlers(projectRoot);
+  }
 
-    setGlobalApprovalHandler(async (type: ApprovalType, details: string) => {
+  /** Questions and approvals raised by this chat's agent; they wait in this host until answered. */
+  const askQuestions = async (questions: Question[]) => {
+    const qaId = msgId();
+    return new Promise<Record<string, string>>((resolve) => {
+      pendingQA.set(qaId, { questions, resolve });
+      notifyInteractionChange();
+      emit('agent:qa-needed', { id: qaId, questions });
+    });
+  };
+
+  const askApproval = async (type: ApprovalType, details: string): Promise<[boolean, string, boolean]> => {
+    {
       // The chat's permission mode (approvalPolicy.ts). Core applies the same rule before it gets
       // here; this covers requests made without an agent context.
       const byMode = permissionModeDecision(session.config?.permissionMode, type);
@@ -144,7 +155,62 @@ export function createDesktopTurns({
         notifyInteractionChange();
         emit('agent:approval-needed', { id: approvalId, type, details });
       });
-    });
+    }
+  };
+
+  /** The chat's own scope (created with its runtime; attached to its agent when it boots). */
+  function chatScope(): AgentScope | undefined {
+    const name = session.config?.sessionName;
+    return name ? sessionRuntimes().for(name).scope : undefined;
+  }
+
+  /**
+   * Point approvals and questions at this host. They go on the chat's scope, so a chat working in
+   * the background keeps asking its own host; the process-wide handlers are set too, for code that
+   * runs without a scope, and are re-pointed when a host becomes the open chat again.
+   */
+  function installHandlers(projectRoot?: string): void {
+    const scope = chatScope();
+    if (scope) {
+      scope.approvalHandler = askApproval;
+      scope.qaHandler = askQuestions;
+      if (projectRoot) scope.approvalProjectRoot = projectRoot;
+    }
+    setQAHandler(askQuestions);
+    setGlobalApprovalHandler(askApproval);
+    if (projectRoot ?? session.config?.projectRoot) setApprovalProjectRoot((projectRoot ?? session.config?.projectRoot)!);
+  }
+
+  /** Stop signal of this chat's turn: the scope's own, so other chats are never stopped by it. */
+  function beginRun(): AbortSignal {
+    const scope = chatScope();
+    return scope ? beginScopeRun(scope) : createRunSignal();
+  }
+  function endRun(): void {
+    const scope = chatScope();
+    if (scope) endScopeRun(scope);
+    else clearRunSignal();
+  }
+  function stopRun(): void {
+    const scope = chatScope();
+    if (scope) abortScopeRun(scope);
+    else abortRun();
+  }
+
+  /** What is waiting for the user in this chat (for the approvals inbox). */
+  function pendingInteractions(): PendingInteraction[] {
+    return [
+      ...[...pendingApprovals].map(([id, pending]) => ({ kind: 'approval' as const, id, type: pending.type, details: pending.details })),
+      ...[...pendingQA].map(([id, pending]) => ({ kind: 'question' as const, id, questions: pending.questions })),
+    ];
+  }
+
+  /** Show this chat's waiting approvals and questions again (it just became the open chat). */
+  function replayPendingInteractions(): void {
+    for (const item of pendingInteractions()) {
+      if (item.kind === 'approval') emit('agent:approval-needed', { id: item.id, type: item.type, details: item.details });
+      else emit('agent:qa-needed', { id: item.id, questions: item.questions });
+    }
   }
 
   const pendingApprovals = new Map<
@@ -159,6 +225,7 @@ export function createDesktopTurns({
   const pendingQA = new Map<
     string,
     {
+      questions: Question[];
       resolve: (answers: Record<string, string>) => void;
     }
   >();
@@ -349,7 +416,7 @@ export function createDesktopTurns({
         })
       );
 
-      const signal = createRunSignal();
+      const signal = beginRun();
       try {
         const ctx = buildCommandContext(
           session.boot,
@@ -363,14 +430,14 @@ export function createDesktopTurns({
         emit('agent:turn-complete', { duration });
       } catch (e: unknown) {
         const message = e instanceof Error ? e.message : String(e);
-        if (!isRunAborted(signal) && message !== 'Interrupted') {
+        if (!signal.aborted && message !== 'Interrupted') {
           emit('agent:error', { message });
         } else {
           emit('agent:interrupted', {});
         }
       } finally {
         session.boot.agent.saveHistory();
-        clearRunSignal();
+        endRun();
         processing = false;
         emit('agent:processing', { processing: false });
         pushState();
@@ -380,7 +447,7 @@ export function createDesktopTurns({
     }
 
     const agent = side?.agent ?? session.boot.agent;
-    const signal = createRunSignal();
+    const signal = beginRun();
     localToolTurn = bridgeTools;
     let bridge: Awaited<ReturnType<typeof openTurnToolServer>> | undefined;
     const toolActivity: ChatMessage[] = [];
@@ -574,7 +641,7 @@ export function createDesktopTurns({
           timestamp: new Date().toISOString(),
         });
       }
-      if (!isRunAborted(signal) && message !== 'Interrupted') {
+      if (!signal.aborted && message !== 'Interrupted') {
         if (side) throw e;
         emit('agent:error', { message });
       } else if (!side) {
@@ -588,7 +655,7 @@ export function createDesktopTurns({
       delete agent.onToolStart;
       delete agent.onToolEnd;
       delete agent.onSupervisorDelegate;
-      clearRunSignal();
+      endRun();
       localToolTurn = false;
       processing = false;
       sideTurnActive = false;
@@ -610,7 +677,7 @@ export function createDesktopTurns({
       // Stop also ends apps launched for testing in this chat (their process trees are killed).
       void closeAppControlForOwner(session.config.sessionName);
     }
-    abortRun();
+    stopRun();
     cancelPendingInteractions();
     session.boot?.agent.saveHistory();
     pushState();
@@ -692,6 +759,9 @@ export function createDesktopTurns({
     resolveQA,
     cancelQA,
     resetInteractions,
+    installHandlers: () => installHandlers(),
+    pendingInteractions,
+    replayPendingInteractions,
     get processing() {
       return processing;
     },

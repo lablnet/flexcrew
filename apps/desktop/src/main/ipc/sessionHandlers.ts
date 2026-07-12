@@ -23,6 +23,8 @@ import {
   setAgentMode,
   setPermissionMode,
   resumeBudget,
+  getSessionActivity,
+  interruptSession,
   raiseBudgetLimit,
   sideChat,
 } from '../agentHost.js';
@@ -148,6 +150,10 @@ export function registerSessionIpcHandlers(
   handle('agent:set-mode', async (_e, mode: AgentMode) => {
     return setAgentMode(mode);
   });
+
+  // Chats working in the background: what the sidebar and the approvals inbox show.
+  handle('agent:session-activity', () => getSessionActivity());
+  handle('agent:stop-session', (_e, name: unknown) => interruptSession(requireName(name)));
 
   // A chat held at a spending limit. Both act only on the chat that is open.
   handle('agent:budget-resume', () => resumeBudget());

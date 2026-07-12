@@ -1,3 +1,4 @@
+import { NO_SESSION_ACTIVITY, sessionIndicator, sessionIndicatorLabel, type SessionActivity } from '../../../../shared/sessionActivity.js';
 import { Archive, ArchiveRestore, ChevronRight, Pencil, Pin, PinOff, Search, SquarePen, Trash2, X } from 'lucide-react';
 import type { SessionMeta } from '@flexcrew/core/types/session.js';
 import type { CoworkProject } from '@flexcrew/core/types/cowork.js';
@@ -11,6 +12,8 @@ interface SessionSidebarProps {
   activeSession: string;
   coworkProjects: CoworkProject[];
   activeTab: 'chat' | 'cowork' | 'code' | 'design' | 'diagram' | 'datahub' | 'finance';
+  /** Which chats are working, waiting or finished in the background (dots on their rows). */
+  activity?: SessionActivity;
   /** The agent is working, so the open chat can't be deleted. */
   deleteBlocked?: boolean;
   onTabChange: (tab: AgentTab) => void;
@@ -28,11 +31,17 @@ const MENU_ICONS: Record<SessionMenuIcon, ContextMenuItem['icon']> = {
 
 const sectionLabel = 'm-0 mb-1 px-2.5 text-2xs font-medium text-subtle-dim';
 
+/** The dot a row shows for a chat that is working, waiting for the user or finished in the background. */
+function rowStatus(activity: SessionActivity, sessionName: string) {
+  const tone = sessionIndicator(activity, sessionName);
+  return tone ? { tone, label: sessionIndicatorLabel(tone) } : undefined;
+}
+
 /**
  * Chats panel for every mode: pinned chats, date-grouped history, an archive, search across titles and
  * conversation text, and per-chat actions (rename, pin, archive, delete) from a "⋯" button or right-click.
  */
-export function SessionSidebar({ sessions, activeSession, coworkProjects, activeTab, deleteBlocked = false, onTabChange, onSelect, onNew, onPin, onArchive, onDelete }: SessionSidebarProps) {
+export function SessionSidebar({ sessions, activeSession, coworkProjects, activeTab, activity = NO_SESSION_ACTIVITY, deleteBlocked = false, onTabChange, onSelect, onNew, onPin, onArchive, onDelete }: SessionSidebarProps) {
   const ui = useSessionSidebar({ sessions, activeSession, activeTab, coworkProjects, deleteBlocked, onPin, onArchive, onDelete });
   const { partition, results } = ui;
 
@@ -45,6 +54,7 @@ export function SessionSidebar({ sessions, activeSession, coworkProjects, active
         hidePinIcon={inPinnedSection}
         archived={session.archived}
         snippet={snippet}
+        status={rowStatus(activity, session.name)}
         editing={ui.editing === session.name}
         draft={ui.draft}
         onDraftChange={ui.setDraft}

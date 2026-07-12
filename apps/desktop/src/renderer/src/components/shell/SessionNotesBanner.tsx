@@ -1,5 +1,5 @@
 import { MessagesSquare } from 'lucide-react';
-import type { SessionNote } from '@flexcrew/core/services/sessions/sessionDirectory.js';
+import type { SessionNote } from '@flexcrew/core/services/sessions/noteMessage.js';
 import { useSessionNotes } from '../../hooks/useSessionNotes.js';
 
 const button = 'cursor-pointer rounded-lg border border-white/10 bg-white/[0.06] px-2.5 py-1 text-xs font-medium text-white transition hover:bg-white/[0.12]';

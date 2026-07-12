@@ -28,6 +28,8 @@ import { MainContent } from './pages/MainContent.js';
 import { SessionSidebar } from './components/shell/SessionSidebar.js';
 import { ShellRail } from './components/shell/ShellRail.js';
 import { BudgetPauseBanner } from './components/shell/BudgetPauseBanner.js';
+import { SessionNotesBanner } from './components/shell/SessionNotesBanner.js';
+import { useStartTask } from './hooks/useStartTask.js';
 import { WaitingInbox } from './components/shell/WaitingInbox.js';
 import { ChangesPane } from './components/review/ChangesPane.js';
 import { useChangesPane } from './hooks/useChangesPane.js';
@@ -172,6 +174,7 @@ export function App() {
   const openVoiceSettings = useCallback(() => settings.show('voice'), [settings.show]);
   useGlobalShortcuts();
   useDeepLinks(navigation.selectSession);
+  const startTask = useStartTask({ mode: agent.state?.agentMode ?? 'build', newSession: agent.newSession });
   useAppCommands(command => {
     if (command.type === 'open-settings') settings.show(command.section);
     else if (command.type === 'toggle-chats') {
@@ -182,6 +185,8 @@ export function App() {
       crewWindow.toggle();
     } else if (command.type === 'open-changes') {
       setChangesOpen(true);
+    } else if (command.type === 'start-task') {
+      void startTask(command);
     }
   });
 
@@ -377,6 +382,7 @@ export function App() {
       {settingsPage}
       <ChangesPane open={changesOpen} pane={changesPane} busy={agent.processing} onClose={closeChanges} />
       <BudgetPauseBanner pause={agent.state.budgetPause} />
+      <SessionNotesBanner notes={agent.state.sessionNotes?.notes ?? []} />
       <WorktreeLossDialog pending={sessionActions.worktreeLoss.pending} busy={sessionActions.worktreeLoss.busy} error={sessionActions.worktreeLoss.error}
         onConfirm={() => void sessionActions.worktreeLoss.confirm()} onKeep={sessionActions.worktreeLoss.keep} />
       <WaitingInbox open={inboxOpen} activity={activity} onClose={() => setInboxOpen(false)} onOpenChat={navigation.selectSession}

@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 import { useMessageQueueApi } from '@flexcrew/ui';
-import { forwardNoteMessage, type SessionNote } from '@flexcrew/core/services/sessions/sessionDirectory.js';
+import { forwardNoteMessage, type SessionNote } from '@flexcrew/core/services/sessions/noteMessage.js';
 import { ipcErrorMessage } from '../lib/ipcError.js';
 
 /**

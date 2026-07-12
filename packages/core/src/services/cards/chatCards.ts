@@ -50,3 +50,16 @@ export function parseChatCard(language: string | undefined, code: string): ChatC
   if (typeof type !== 'string' || !CHAT_CARD_TYPES.includes(type)) return null;
   return { type, data };
 }
+
+/**
+ * The card block inside a longer text (a tool result that ends with a card), or null. Hosts use it
+ * to draw the card of the few tools that return one; the block is still validated when drawn.
+ */
+export function chatCardBlockIn(text: string): string | null {
+  const start = text.lastIndexOf(`\`\`\`${CHAT_CARD_LANGUAGE}\n`);
+  if (start < 0) return null;
+  const end = text.indexOf('\n```', start + CHAT_CARD_LANGUAGE.length + 4);
+  if (end < 0) return null;
+  const block = text.slice(start, end + 4);
+  return parseChatCard(CHAT_CARD_LANGUAGE, block.slice(CHAT_CARD_LANGUAGE.length + 4, -4)) ? block : null;
+}

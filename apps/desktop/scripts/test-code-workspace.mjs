@@ -974,6 +974,25 @@ try {
   await waitFor(async () => (await evaluate('window.agentApi.getState()')).sessionName === noteSender, 'Could not return to the sending chat');
   step('other chats: an agent lists and reads Code chats, leaves a note the other chat shows (never sends), and suggests a task as a card');
 
+  // ---- Dev-server preview ------------------------------------------------------------------------
+  const previewRoot = (await evaluate('window.agentApi.getState()')).projectRoot;
+  mkdirSync(join(previewRoot, '.flexcrew'), { recursive: true });
+  writeFileSync(join(previewRoot, 'preview-server.js'), `require('http').createServer((q, r) => r.end('ok')).listen(process.env.PORT, '127.0.0.1', () => console.log('listening-' + process.env.PORT));`);
+  writeFileSync(join(previewRoot, '.flexcrew', 'launch.json'), JSON.stringify({ configurations: [{ name: 'web', command: process.execPath, args: ['preview-server.js'], env: { ELECTRON_RUN_AS_NODE: '1' } }] }));
+  await evaluate(`window.agentApi.setPermissionMode('act')`);
+  toolResults.length = 0;
+  script = [{ tool: 'preview_start', args: { name: 'web' } }, { tool: 'preview_logs', args: { name: 'web' } }, { tool: 'preview_stop', args: { name: 'web' } }, 'Started, checked and stopped the preview.'];
+  await evaluate(`window.agentApi.sendMessage('start the dev server')`);
+  await waitFor(async () => !(await evaluate('window.agentApi.getState()')).processing && script.length === 0, 'The preview turn did not end', 40000);
+  const previewStarted = toolResults.find(r => r.includes('is running at http://localhost:'));
+  assert.ok(previewStarted, `preview_start must report the page address: ${toolResults.join(' | ').slice(0, 400)}`);
+  const previewPort = /port (\d+), chosen by FlexCrew/.exec(previewStarted)?.[1];
+  assert.ok(previewPort, 'With no port configured FlexCrew must choose one');
+  assert.ok(toolResults.some(r => r.includes(`listening-${previewPort}`)), 'preview_logs must show the server output on the chosen port');
+  assert.ok(toolResults.some(r => r.includes('[OK] Stopped "web"')), 'preview_stop must stop it');
+  await evaluate(`window.agentApi.setPermissionMode('ask')`);
+  step('preview: a dev server from .flexcrew/launch.json starts on a port FlexCrew chose, its output is readable, and it stops');
+
   // The terminal belongs to its chat.
   await evaluate(`window.agentApi.newSession('chat')`);
   await waitFor(async () => (await evaluate('window.agentApi.getState()')).agentMode === 'chat', 'Chat mode did not open');

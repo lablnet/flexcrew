@@ -6,7 +6,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { AgentConfig } from '../../types/core.js';
 import { resolveModelContext } from '../../config/modelContext.js';
-import { isLocalAgent, type AppSettings } from './types.js';
+import { isLocalAgent, type AppSettings, type ProviderSettings } from './types.js';
 
 const MODEL_ID = /^[a-z][a-z0-9_-]{0,40}:[^\s:][^\s]{0,200}$/;
 
@@ -21,7 +21,7 @@ export interface ModelChoice {
 }
 
 /** Every model the user enabled in Settings, across providers. Local CLI agents are left out: they are not models FlexCrew calls. */
-export function enabledModelChoices(settings: AppSettings): ModelChoice[] {
+export function enabledModelChoices(settings: { providers: ReadonlyArray<Pick<ProviderSettings, 'id' | 'model' | 'enabledModels' | 'modelNames'>> }): ModelChoice[] {
   const choices: ModelChoice[] = [];
   for (const provider of settings.providers) {
     if (isLocalAgent(provider.id)) continue;

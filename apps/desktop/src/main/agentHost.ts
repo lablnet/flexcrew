@@ -40,6 +40,10 @@ import { createPullRequestHost } from './git/pullRequestHost.js';
 import { startPullRequestMonitor } from './git/prMonitor.js';
 import { createIssueHost } from './git/issueHost.js';
 import { createRaceHost } from './race/raceHost.js';
+import { createTimelineHost } from './timeline/timelineHost.js';
+import { MAX_SNAPSHOTS } from '@flexcrew/core/services/agent/editSnapshotStore.js';
+import { lstatSync, readFileSync } from 'node:fs';
+import { getStorageProvider } from '@flexcrew/core';
 import { RaceStore } from '@flexcrew/core/services/race/raceGroup.js';
 import { ChatModelStore, withChatModel } from '@flexcrew/core/services/settings/chatModel.js';
 import { canUseWorktree, findSessionWorktree } from '@flexcrew/core/services/worktree/sessionWorktrees.js';
@@ -383,12 +387,7 @@ export const races = createRaceHost({
   running: () => hosts.running(),
   waiting: () => getSessionActivity().waiting.map(item => item.sessionName),
   maxRunning: () => desktopSettings.store.read().preferences.maxRunningSessions,
-  newChatName: () => {
-    // Names carry a millisecond timestamp; make sure two candidates never share one.
-    let name = freshSessionName('build');
-    while (chatModels.get(name)) name = `${name}-${Math.random().toString(36).slice(2, 6)}`;
-    return name;
-  },
+  newChatName: () => uniqueCodeChatName(),
   createChat: async name => { await agentSession.createSession('build', name, { keepWorkspace: true }); },
   enableWorktree: async () => { await worktrees.enable(); },
   // A turn resolves when it ends; a race only needs to know it is running before the next chat opens.
@@ -411,6 +410,49 @@ export const races = createRaceHost({
     };
   },
   usage: name => sessionRuntimes().get(name)?.usage ?? { tokens: 0, usd: 0 },
+});
+
+/** A chat name no race candidate or fork has taken (names carry a millisecond timestamp). */
+function uniqueCodeChatName(): string {
+  let name = freshSessionName('build');
+  while (chatModels.get(name) || takenChatNames.has(name)) name = `${name}-${Math.random().toString(36).slice(2, 6)}`;
+  takenChatNames.add(name);
+  return name;
+}
+const takenChatNames = new Set<string>();
+
+/** Timeline of the open Code chat: turns, what each changed, and "fork from here". */
+export const timeline = createTimelineHost({
+  current: () => {
+    const config = agentSession.config;
+    const agent = agentSession.boot?.agent;
+    if (!config || !agent || (config.agentMode ?? 'build') !== 'build' || schedules.viewingScheduleRun) return null;
+    const snapshots = agent.editSnapshots.all();
+    return {
+      sessionName: config.sessionName || 'default',
+      folder: agent.workspace.root,
+      processing: turns.processing,
+      messages: agent.context.state.messages,
+      snapshots,
+      snapshotsDropped: snapshots.length >= MAX_SNAPSHOTS,
+      readFile: file => {
+        try {
+          if (agent.workspace.isIgnored(file)) return null;
+          // `resolve` refuses paths outside the chat's folders.
+          const full = agent.workspace.resolve(file);
+          return lstatSync(full, { throwIfNoEntry: false })?.isFile() ? readFileSync(full, 'utf8') : null;
+        } catch {
+          return null;
+        }
+      },
+    };
+  },
+  canUseWorktree,
+  branchPrefix: () => desktopSettings.store.read().preferences.worktreeBranchPrefix,
+  newChatName: uniqueCodeChatName,
+  saveHistory: async (name, messages) => { await getStorageProvider(sessionStoreRoot()).sessions.save(name, [...messages]); },
+  adoptWorktree: (name, worktree) => worktrees.adopt(name, worktree),
+  openChat: async name => { await agentSession.switchSession(name); },
 });
 
 /** "Start from an issue" for the open Code chat. */

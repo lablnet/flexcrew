@@ -492,6 +492,10 @@ const agentApi = {
     ipcRenderer.on('agent:session-activity', sub);
     return () => ipcRenderer.removeListener('agent:session-activity', sub);
   },
+  // Timeline.
+  timelineView: () => ipcRenderer.invoke('timeline:view'),
+  timelineChanges: (turn: number) => ipcRenderer.invoke('timeline:changes', turn),
+  forkFromTurn: (turn: number) => ipcRenderer.invoke('timeline:fork', turn),
   // Model race.
   raceOptions: () => ipcRenderer.invoke('race:options'),
   startRace: (input: { models: string[]; prompt: string }) => ipcRenderer.invoke('race:start', input),

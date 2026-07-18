@@ -435,6 +435,12 @@ export interface AgentApi {
   stopSession: (name: string) => Promise<import('../sessionActivity.js').SessionActivity>;
   onSessionActivity: (cb: (activity: import('../sessionActivity.js').SessionActivity) => void) => () => void;
   /** Continue the open chat past the spending limit that paused it. */
+  /** The open Code chat's turns, with the files each changed. */
+  timelineView: () => Promise<import('./timeline.js').TimelineView>;
+  /** What one turn changed. */
+  timelineChanges: (turn: number) => Promise<import('./timeline.js').TurnChangeView[]>;
+  /** Fork the chat after a turn into a new chat with its own worktree; the original is untouched. */
+  forkFromTurn: (turn: number) => Promise<{ sessionName: string; state: DesktopAgentState | null }>;
   /** Models that can race and why a race cannot run in the open chat's folder. */
   raceOptions: () => Promise<import('./race.js').RaceOptions>;
   /** Start the same task in one new Code chat per model, each in its own worktree. */

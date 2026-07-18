@@ -10,11 +10,12 @@ import { useSessionContentSearch } from './useSessionContentSearch.js';
 
 /** Icon names for row-menu actions; the component maps them to actual icons (keeps this hook UI-free). */
 import { dispatchAppCommand } from '../lib/appCommands.js';
+import { ipcErrorMessage } from '../lib/ipcError.js';
 
-export type SessionMenuIcon = 'rename' | 'pin' | 'unpin' | 'archive' | 'restore' | 'delete' | 'beside';
+export type SessionMenuIcon = 'rename' | 'pin' | 'unpin' | 'archive' | 'restore' | 'delete' | 'beside' | 'window';
 
 export interface SessionMenuAction {
-  id: 'rename' | 'pin' | 'archive' | 'delete' | 'beside';
+  id: 'rename' | 'pin' | 'archive' | 'delete' | 'beside' | 'window';
   label: string;
   icon: SessionMenuIcon;
   danger?: boolean;
@@ -92,6 +93,10 @@ export function useSessionSidebar({ sessions, activeSession, activeTab, coworkPr
       // Another chat of this kind can be watched beside the open one (read only).
       ...(!isActive && !session.archived && (activeTab === 'code' || activeTab === 'cowork')
         ? [{ id: 'beside' as const, label: 'Show beside this chat', icon: 'beside' as const, run: () => dispatchAppCommand({ type: 'show-chat-beside', chat: session.name }) }]
+        : []),
+      // A Code chat can work in a window of its own (not the one open here; not an archived one).
+      ...(!isActive && !session.archived && activeTab === 'code'
+        ? [{ id: 'window' as const, label: 'Open in new window', icon: 'window' as const, run: () => void report(window.agentApi.openChatWindow(session.name).then(() => null, (error: unknown) => ipcErrorMessage(error, 'The window could not be opened.'))) }]
         : []),
       { id: 'rename', label: 'Rename', icon: 'rename', run: () => startEdit(session.name) },
       { id: 'pin', label: session.pinned ? 'Unpin' : 'Pin to top', icon: session.pinned ? 'unpin' : 'pin', run: () => void report(onPin(session.name, !session.pinned)) },

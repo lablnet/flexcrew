@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 vi.mock('electron', () => ({}));
-const { CAPTURE_ALLOWED_CHANNELS, CREW_ALLOWED_CHANNELS, isChannelAllowedForScope } = await import('./ipcSecurity.js');
+const { CAPTURE_ALLOWED_CHANNELS, CHAT_WINDOW_ALLOWED_CHANNELS, CREW_ALLOWED_CHANNELS, isChannelAllowedForScope } = await import('./ipcSecurity.js');
 
 /** Channels a preload file invokes, read from its source. */
 function invokedChannels(file: string): string[] {
@@ -24,6 +24,16 @@ describe('IPC trust scopes', () => {
   it('the overlay and Crew preloads invoke exactly their allowlists', () => {
     expect(invokedChannels('capture.ts')).toEqual([...CAPTURE_ALLOWED_CHANNELS].sort());
     expect(invokedChannels('crew.ts')).toEqual([...CREW_ALLOWED_CHANNELS].sort());
+    expect(invokedChannels('chatWindow.ts')).toEqual([...CHAT_WINDOW_ALLOWED_CHANNELS].sort());
+  });
+
+  it('a chat window can only use its own chat: it cannot open windows, other chats, files or the terminal', () => {
+    for (const channel of ['chat-window:open', 'beside:open', 'beside:send', 'agent:send-message', 'agent:switch-session', 'files:write', 'terminal:run', 'settings:get', 'capture:source']) {
+      expect(isChannelAllowedForScope('chat-window', channel)).toBe(false);
+    }
+    expect(isChannelAllowedForScope('chat-window', 'chat-window:send')).toBe(true);
+    expect(isChannelAllowedForScope('chat-window', undefined)).toBe(false);
+    for (const channel of CHAT_WINDOW_ALLOWED_CHANNELS) expect(isChannelAllowedForScope('crew', channel)).toBe(false);
   });
 
   it('the Crew cannot take screenshots, write files or run commands', () => {

@@ -540,6 +540,13 @@ moves into a panel on the right of the chat and stays there while you keep worki
   - Any other kind of chat (Cowork) is read only: you see its recent text and can follow it
     while it works.
   - Closing the pane stops showing the chat; if it is working it keeps going in the background.
+- **A chat in its own window**: right-click a Code chat in the list and choose **Open in new
+  window**. The window has the chat's messages, a box to write to it, Stop, and an Allow once /
+  Deny card. It works in its own folder or worktree at the same time as the main window (it
+  counts toward "Maximum running chats"). While the window is open the chat is not opened in the
+  main window as well: choosing it in the list brings the window forward. **Open in app** (or
+  closing the window) hands it back; a chat that is still working keeps going in the background.
+  The chat the main window has open cannot be shown in a window: open another chat first.
 - A docked file pane shows the file you last opened from the chat, one file at a time. Opening
   another file saves the one it replaces (with auto-save on) and shows the new one.
 
@@ -552,5 +559,5 @@ moves into a panel on the right of the chat and stays there while you keep worki
   panel until you dock something there.
 
 Docking is offered in Code and Cowork chats (Timeline in Code chats only). Background tasks are
-not dockable yet, you cannot type into a Cowork chat beside another chat, a second chat has no attachments or queued messages yet, and a
+not dockable yet, you cannot type into a Cowork chat beside another chat or in a window, a pane cannot be moved to its own window yet, a second chat has no attachments or queued messages yet, and a
 pane cannot be moved to its own window.

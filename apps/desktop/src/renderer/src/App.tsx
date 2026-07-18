@@ -44,6 +44,9 @@ import { WorkspaceDock } from './components/dock/WorkspaceDock.js';
 import { FilePane } from './components/dock/FilePane.js';
 import { BrowserPane } from './components/dock/BrowserPane.js';
 import { PlanPane } from './components/dock/PlanPane.js';
+import { ChatViewPane } from './components/dock/ChatViewPane.js';
+import { useChatView } from './hooks/useChatView.js';
+import { writeChatViewChoice } from './lib/layout/chatViewStore.js';
 import { TerminalPane } from './components/terminal/TerminalDrawer.js';
 import type { PaneId } from './lib/layout/paneLayout.js';
 import { RaceDialog } from './components/race/RaceDialog.js';
@@ -191,6 +194,8 @@ export function App() {
   const dockBrowser = useCallback(() => dock.open('browser'), [dock.open]);
   const undockBrowser = useCallback(() => dock.close('browser'), [dock.close]);
   const dockPlan = useCallback(() => dock.open('plan'), [dock.open]);
+  const chatDocked = dockAvailable && dock.isOpen('chat');
+  const chatView = useChatView(state?.sessionName, chatDocked);
   const dockFiles = useCallback(() => dock.open('files'), [dock.open]);
   const undockFiles = useCallback(() => dock.close('files'), [dock.close]);
   const changesPane = useChangesPane({ open: changesOpen || changesDocked, sessionName: state?.sessionName, send: sendReview, onClose: closeChanges });
@@ -230,6 +235,10 @@ export function App() {
       if (changesDocked) dock.open('changes'); else setChangesOpen(true);
     } else if (command.type === 'open-timeline') {
       if (timelineDocked) dock.open('timeline'); else setTimelineOpen(true);
+    } else if (command.type === 'show-chat-beside') {
+      if (!dockAvailable) return;
+      if (command.chat) { chatView.choose(command.chat); writeChatViewChoice(state?.sessionName, command.chat); }
+      dock.open('chat');
     } else if (command.type === 'open-pane') {
       if (dockAvailable) dock.open(command.pane);
     } else if (command.type === 'open-race') {
@@ -302,6 +311,7 @@ export function App() {
   const appCovers = !!agent.pendingApproval || !!agent.pendingQA || schedule.dialogOpen || settings.open || callCovering;
   const renderDockPane = (pane: PaneId, visible: boolean) => {
     if (pane === 'browser') return state?.sessionName ? <BrowserPane sessionName={state.sessionName} covered={appCovers || !visible} onClose={undockBrowser} /> : null;
+    if (pane === 'chat') return <ChatViewPane view={chatView} onOpenChat={navigation.selectSession} onClose={() => dock.close('chat')} />;
     if (pane === 'plan') return <PlanPane todos={state?.todos ?? []} onClose={() => dock.close('plan')} />;
     if (pane === 'changes') return <ChangesPane docked open pane={changesPane} pullRequest={isCodeChat ? pullRequest : undefined} busy={agent.processing} onClose={() => dock.close('changes')} />;
     if (pane === 'timeline') return <TimelineDialog docked open timeline={timeline} busy={agent.processing} onClose={() => dock.close('timeline')} />;

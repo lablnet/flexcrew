@@ -1,5 +1,5 @@
 import { NO_SESSION_ACTIVITY, sessionIndicator, sessionIndicatorLabel, type SessionActivity } from '../../../../shared/sessionActivity.js';
-import { Archive, ArchiveRestore, ChevronRight, Pencil, Pin, PinOff, Search, SquarePen, Trash2, X } from 'lucide-react';
+import { Archive, ArchiveRestore, ChevronRight, Pencil, PanelRight, Pin, PinOff, Search, SquarePen, Trash2, X } from 'lucide-react';
 import type { SessionMeta } from '@flexcrew/core/types/session.js';
 import type { CoworkProject } from '@flexcrew/core/types/cowork.js';
 import { ConfirmDialog, ContextMenu, EmptyState, ModeSelect, SessionRow, type ContextMenuItem } from '@flexcrew/ui';
@@ -26,7 +26,7 @@ interface SessionSidebarProps {
 }
 
 const MENU_ICONS: Record<SessionMenuIcon, ContextMenuItem['icon']> = {
-  rename: Pencil, pin: Pin, unpin: PinOff, archive: Archive, restore: ArchiveRestore, delete: Trash2,
+  rename: Pencil, pin: Pin, unpin: PinOff, archive: Archive, restore: ArchiveRestore, delete: Trash2, beside: PanelRight,
 };
 
 const sectionLabel = 'm-0 mb-1 px-2.5 text-2xs font-medium text-subtle-dim';

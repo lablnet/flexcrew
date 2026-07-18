@@ -32,6 +32,7 @@ export function usePaletteItems(d: PaletteDeps): PaletteItem[] {
         : []),
       item('Actions', 'timeline', 'Timeline: turns and fork…', () => dispatchAppCommand({ type: 'open-timeline' }), { keywords: ['history', 'fork', 'turns', 'diff', 'code'] }),
       item('Actions', 'dock-browser', 'Dock the browser beside the chat', () => dispatchAppCommand({ type: 'open-pane', pane: 'browser' }), { keywords: ['pane', 'web', 'page', 'code', 'cowork'] }),
+      item('Actions', 'chat-beside', 'Show another chat beside this one', () => dispatchAppCommand({ type: 'show-chat-beside' }), { keywords: ['split', 'side by side', 'compare', 'watch', 'code', 'cowork'] }),
       item('Actions', 'dock-plan', 'Dock the plan beside the chat', () => dispatchAppCommand({ type: 'open-pane', pane: 'plan' }), { keywords: ['pane', 'todo', 'progress', 'steps', 'code', 'cowork'] }),
       item('Actions', 'race', 'Race models on a task…', () => dispatchAppCommand({ type: 'open-race' }), { keywords: ['compare', 'models', 'parallel', 'code'] }),
       item('Actions', 'issue', 'Start from an issue…', () => dispatchAppCommand({ type: 'open-issues' }), { keywords: ['github', 'gitlab', 'bug', 'ticket', 'code'] }),

@@ -441,6 +441,8 @@ export interface AgentApi {
   pollScheduleTriggers: () => Promise<number>;
   /** The open Code chat's turns, with the files each changed. */
   timelineView: () => Promise<import('./timeline.js').TimelineView>;
+  chatViewList: () => Promise<import('./chatView.js').ChatViewListItem[]>;
+  chatViewRead: (name: string) => Promise<import('./chatView.js').ChatViewSnapshot | null>;
   /** What one turn changed. */
   timelineChanges: (turn: number) => Promise<import('./timeline.js').TurnChangeView[]>;
   /** Fork the chat after a turn into a new chat with its own worktree; the original is untouched. */

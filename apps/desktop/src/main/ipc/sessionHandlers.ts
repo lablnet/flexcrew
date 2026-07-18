@@ -32,6 +32,8 @@ import {
   interruptSession,
   raiseBudgetLimit,
   sideChat,
+  listChatViews,
+  readChatView,
 } from '../agentHost.js';
 import type { StagedAttachmentInput } from '@flexcrew/core/types/attachment.js';
 import type { AgentMode, PermissionMode } from '@flexcrew/core/types/agent.js';
@@ -199,6 +201,10 @@ export function registerSessionIpcHandlers(
   handle('race:list', () => races.list());
   handle('race:report', (_e, id: unknown) => races.report(id));
   handle('race:keep', (_e, id: unknown, sessionName: unknown) => races.keep(id, sessionName));
+
+  // Another chat shown beside the open one: read only.
+  handle('chat-view:list', () => listChatViews());
+  handle('chat-view:read', (_e, name: unknown) => readChatView(name));
 
   // Start from an issue (open Code chat). The issue text is only placed in the composer.
   handle('issues:availability', () => issues.availability());

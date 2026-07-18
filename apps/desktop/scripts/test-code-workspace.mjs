@@ -1086,6 +1086,43 @@ try {
   assert.equal(existsSync(join(repoProject, '.flexcrew', 'worktrees')), true, 'Archiving deletes nothing at that moment');
   step('race: one chat per model with its own model and worktree, the cap is respected, the default model is untouched, keep archives the rest');
 
+  // ---- Timeline: turns, what each changed, and fork from a turn ---------------------------------
+  await openChat(keptChat);
+  await evaluate(`window.agentApi.setPermissionMode('act')`);
+  reply = 'ok';
+  script = [{ tool: 'write_file', args: { path: 'tl.txt', content: 'one' } }, 'Wrote one.'];
+  await evaluate(`window.agentApi.sendMessage('write one')`);
+  await waitFor(async () => !(await evaluate('window.agentApi.getState()')).processing && script.length === 0, 'The first timeline turn did not end');
+  script = [{ tool: 'write_file', args: { path: 'tl.txt', content: 'two' } }, 'Wrote two.'];
+  await evaluate(`window.agentApi.sendMessage('write two')`);
+  await waitFor(async () => !(await evaluate('window.agentApi.getState()')).processing && script.length === 0, 'The second timeline turn did not end');
+  const sourceState = await evaluate('window.agentApi.getState()');
+  const sourceDir = sourceState.worktree.path;
+  assert.equal(readFileSync(join(sourceDir, 'tl.txt'), 'utf8').trim(), 'two');
+  const timelineView = await api('timelineView');
+  assert.equal(timelineView.forkProblem, undefined);
+  const turnOne = timelineView.turns.find(turn => turn.title === 'write one');
+  const turnTwo = timelineView.turns.find(turn => turn.title === 'write two');
+  assert.deepEqual([turnOne.files, turnTwo.files], [['tl.txt'], ['tl.txt']], 'Each turn lists the file it changed');
+  const firstChange = (await api('timelineChanges', turnOne.index))[0];
+  assert.equal(firstChange.status, 'added');
+  assert.equal(firstChange.after.trim(), 'one', 'A turn is shown up to its own last edit, not the present');
+  assert.equal((await api('timelineChanges', turnTwo.index))[0].before.trim(), 'one');
+  const forked = await api('forkFromTurn', turnOne.index);
+  const forkState = await evaluate('window.agentApi.getState()');
+  assert.equal(forkState.sessionName, forked.sessionName, 'The fork opens');
+  assert.notEqual(forked.sessionName, keptChat);
+  assert.equal(forkState.worktree.enabled, true, 'The fork has its own worktree');
+  assert.notEqual(forkState.worktree.path, sourceDir);
+  assert.equal(readFileSync(join(forkState.worktree.path, 'tl.txt'), 'utf8').trim(), 'one', 'The fork holds the files as they were after that turn');
+  assert.equal(readFileSync(join(sourceDir, 'tl.txt'), 'utf8').trim(), 'two', 'The original chat is untouched');
+  const userTurns = state => state.messages.filter(message => message.role === 'user').map(message => message.content);
+  assert.ok(userTurns(forkState).includes('write one') && !userTurns(forkState).includes('write two'), 'The fork has the conversation up to that turn');
+  await openChat(keptChat);
+  assert.ok(userTurns(await evaluate('window.agentApi.getState()')).includes('write two'), 'The original conversation is intact');
+  await evaluate(`window.agentApi.setPermissionMode('ask')`);
+  step('timeline: turns list their files, a turn shows its own diff, and a fork gets that turn\'s files and history in a new worktree');
+
   say('Code workspace: all checks passed.');
   await leave(0);
 } catch (error) {

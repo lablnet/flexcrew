@@ -37,6 +37,8 @@ import { usePullRequest } from './hooks/usePullRequest.js';
 import { usePullRequestEvents } from './hooks/usePullRequestEvents.js';
 import { useIssuePicker } from './hooks/useIssuePicker.js';
 import { useRace } from './hooks/useRace.js';
+import { useTimeline } from './hooks/useTimeline.js';
+import { TimelineDialog } from './components/timeline/TimelineDialog.js';
 import { RaceDialog } from './components/race/RaceDialog.js';
 import { IssuePicker } from './components/review/IssuePicker.js';
 import { WorktreeLossDialog } from './components/shell/WorktreeLossDialog.js';
@@ -175,6 +177,9 @@ export function App() {
   const [issuesOpen, setIssuesOpen] = useState(false);
   const closeIssues = useCallback(() => setIssuesOpen(false), []);
   const issuePicker = useIssuePicker({ open: issuesOpen, newSession: agent.newSession, onClose: closeIssues });
+  const [timelineOpen, setTimelineOpen] = useState(false);
+  const closeTimeline = useCallback(() => setTimelineOpen(false), []);
+  const timeline = useTimeline({ open: timelineOpen, sessionName: state?.sessionName, onForked: navigation.selectSession, onClose: closeTimeline });
   const [raceOpen, setRaceOpen] = useState(false);
   const closeRace = useCallback(() => setRaceOpen(false), []);
   const race = useRace({ open: raceOpen, sessionName: state?.sessionName, onOpenChat: navigation.selectSession, onRefreshSessions: agent.refreshSessions });
@@ -200,6 +205,8 @@ export function App() {
       crewWindow.toggle();
     } else if (command.type === 'open-changes') {
       setChangesOpen(true);
+    } else if (command.type === 'open-timeline') {
+      setTimelineOpen(true);
     } else if (command.type === 'open-race') {
       setRaceOpen(true);
     } else if (command.type === 'open-issues') {
@@ -408,6 +415,7 @@ export function App() {
       )}
       <IssuePicker open={issuesOpen} picker={issuePicker} onClose={closeIssues} />
       <RaceDialog open={raceOpen} race={race} onClose={closeRace} />
+      <TimelineDialog open={timelineOpen} timeline={timeline} busy={agent.processing} onClose={closeTimeline} />
       <BudgetPauseBanner pause={agent.state.budgetPause} />
       <SessionNotesBanner notes={agent.state.sessionNotes?.notes ?? []} />
       <WorktreeLossDialog pending={sessionActions.worktreeLoss.pending} busy={sessionActions.worktreeLoss.busy} error={sessionActions.worktreeLoss.error}

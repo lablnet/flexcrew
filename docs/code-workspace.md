@@ -468,3 +468,25 @@ worktrees follow the usual cleanup rules.
 
 The project folder must be a Git repository with at least one commit, because every model needs
 its own worktree.
+
+## Timeline and fork
+
+Press ⌘K (Ctrl+K) in a Code chat and choose **Timeline: turns and fork…**. Every message you sent
+is a row, with the files the assistant changed while answering it. Select a row to see what that
+turn changed, file by file, as a side-by-side diff: from before the turn's first edit to after
+its last one.
+
+**Fork from here** opens a new chat that continues from the selected turn: it has the
+conversation up to that turn, and its own worktree and branch with the files as they were right
+after it. The chat you forked from is not changed, so you can try a different direction without
+losing the first one. Forking needs a Git repository with at least one commit.
+
+What the timeline cannot show, it says:
+
+- Only changes made with the assistant's file tools are recorded. Files changed by a command the
+  assistant ran are not in the list (they are still in **Changes**).
+- Turns from before this feature existed have no file list.
+- FlexCrew keeps the last 20 file snapshots per folder. A turn further back than that can still be
+  viewed, but not forked, because its files can no longer be rebuilt exactly.
+- Chats that share one project folder (no worktree) also share those snapshots. Use a worktree
+  per chat for a clean timeline.

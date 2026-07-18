@@ -144,7 +144,12 @@ export function createWorktreeHost(deps: WorktreeHostDeps) {
     return linked(sessionName)?.baseCommit;
   }
 
-  return { state, resolveFolder, enable, cleanup, sweepIdle, baseCommit };
+  /** Link a chat to a worktree that was created for it elsewhere (a fork). */
+  function adopt(sessionName: string, worktree: Pick<SessionWorktree, 'repoRoot' | 'path'>): void {
+    deps.index.set(sessionName, { repoRoot: worktree.repoRoot, path: worktree.path });
+  }
+
+  return { state, resolveFolder, enable, cleanup, sweepIdle, baseCommit, adopt };
 }
 
 export type WorktreeHost = ReturnType<typeof createWorktreeHost>;

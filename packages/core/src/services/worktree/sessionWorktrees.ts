@@ -41,6 +41,8 @@ export interface CreateWorktreeOptions {
   branchPrefix?: string;
   /** Name the branch after this instead of the chat (e.g. `42-fix-login` for an issue). The folder still follows the chat. */
   branchSlug?: string;
+  /** Commit the worktree starts from (default: the repository's current commit). */
+  startPoint?: string;
   now?: () => Date;
 }
 
@@ -111,8 +113,8 @@ function mainRepositoryRoot(folder: string): string | null {
 export function createSessionWorktree(options: CreateWorktreeOptions): SessionWorktree & { copied: string[] } {
   const repoRoot = mainRepositoryRoot(options.folder);
   if (!repoRoot) throw new Error('This folder is not a Git repository, so it cannot have a worktree.');
-  const head = git(repoRoot, ['rev-parse', '--verify', 'HEAD']);
-  if (!head.ok) throw new Error('This repository has no commits yet. Make a first commit, then try again.');
+  const head = git(repoRoot, ['rev-parse', '--verify', `${options.startPoint ?? 'HEAD'}^{commit}`]);
+  if (!head.ok) throw new Error(options.startPoint ? 'The commit to start from does not exist in this repository.' : 'This repository has no commits yet. Make a first commit, then try again.');
 
   const existing = findSessionWorktree(repoRoot, options.sessionName);
   if (existing) return { ...touchSessionWorktree(existing, options.now), copied: [] };
@@ -127,7 +129,7 @@ export function createSessionWorktree(options: CreateWorktreeOptions): SessionWo
 
   excludeWorktreesDir(repoRoot);
   fs.mkdirSync(path.dirname(target), { recursive: true });
-  const added = git(repoRoot, ['worktree', 'add', '-b', branch, target, 'HEAD']);
+  const added = git(repoRoot, ['worktree', 'add', '-b', branch, target, head.stdout.trim()]);
   if (!added.ok) throw new Error(`Git could not create the worktree: ${added.stderr.trim() || 'unknown error'}`);
 
   const now = (options.now?.() ?? new Date()).toISOString();

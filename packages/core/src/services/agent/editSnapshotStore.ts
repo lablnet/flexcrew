@@ -5,7 +5,8 @@ import { Workspace } from '../../workspace/Workspace.js';
 import { getEditCheckpointsDir } from '../../paths/flexcrewPaths.js';
 import { readJsonFile, writeJsonFile } from '../workspace/jsonFileStore.js';
 
-const MAX_SNAPSHOTS = 20;
+/** Snapshots kept per project folder; older ones are dropped. */
+export const MAX_SNAPSHOTS = 20;
 
 export interface EditSnapshot {
   id: string;

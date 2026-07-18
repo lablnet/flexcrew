@@ -22,7 +22,7 @@ import {
   listSkills,
   setAgentMode,
   setPermissionMode,
-  resumeBudget, dismissSessionNote, setSessionNotesBlocked, pullRequests, issues, races,
+  resumeBudget, dismissSessionNote, setSessionNotesBlocked, pullRequests, issues, races, timeline,
   getSessionChanges,
   revertSessionFile,
   enableWorktree,
@@ -183,6 +183,11 @@ export function registerSessionIpcHandlers(
   handle('pr:create', (_e, input: unknown) => pullRequests.create(input));
   handle('pr:merge-when-ready', () => pullRequests.mergeWhenReady());
   handle('pr:set-auto-fix', (_e, on: unknown) => pullRequests.setAutoFix(on));
+
+  // Timeline of the open Code chat. A fork opens the new chat, so the new state is returned.
+  handle('timeline:view', () => timeline.view());
+  handle('timeline:changes', (_e, turn: unknown) => timeline.changes(turn));
+  handle('timeline:fork', async (_e, turn: unknown) => ({ sessionName: await timeline.fork(turn), state: getCurrentState() }));
 
   // Model race (Code): the user's own request. Starting pushes the new state, since the open chat changes.
   handle('race:options', () => races.options());

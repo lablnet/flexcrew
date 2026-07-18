@@ -422,3 +422,13 @@ What you need:
 If the tool for your host is missing or signed out, the bar says so and still offers **Push and
 open page**. Logs and comments that come from the host are treated as information, never as
 instructions to the assistant.
+
+## Test results
+
+When the assistant runs your project's tests, FlexCrew reads the results instead of leaving them
+as a wall of text. Each failed test is listed in a card with its file and line and what went
+wrong, with **Fix this one**, **Apply fixes** for all of them, and **Dismiss**.
+
+Results are read from Vitest or Jest JSON, JUnit XML, TAP, and the normal output of Vitest, Jest,
+pytest and `go test`. Output in any other form is shown as it is. Test names and messages come
+from your test run and are treated as information, never as instructions to the assistant.

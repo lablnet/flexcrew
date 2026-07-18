@@ -31,6 +31,8 @@ export function usePaletteItems(d: PaletteDeps): PaletteItem[] {
         ? [item('Actions', 'voice-call', 'Start interactive voice call', () => dispatchAppCommand({ type: 'start-voice-call' }), { keywords: ['voice', 'call', 'speak', 'live', 'screen', 'camera'] })]
         : []),
       item('Actions', 'timeline', 'Timeline: turns and fork…', () => dispatchAppCommand({ type: 'open-timeline' }), { keywords: ['history', 'fork', 'turns', 'diff', 'code'] }),
+      item('Actions', 'dock-browser', 'Dock the browser beside the chat', () => dispatchAppCommand({ type: 'open-pane', pane: 'browser' }), { keywords: ['pane', 'web', 'page', 'code', 'cowork'] }),
+      item('Actions', 'dock-plan', 'Dock the plan beside the chat', () => dispatchAppCommand({ type: 'open-pane', pane: 'plan' }), { keywords: ['pane', 'todo', 'progress', 'steps', 'code', 'cowork'] }),
       item('Actions', 'race', 'Race models on a task…', () => dispatchAppCommand({ type: 'open-race' }), { keywords: ['compare', 'models', 'parallel', 'code'] }),
       item('Actions', 'issue', 'Start from an issue…', () => dispatchAppCommand({ type: 'open-issues' }), { keywords: ['github', 'gitlab', 'bug', 'ticket', 'code'] }),
       item('Actions', 'desktop-crew', 'Toggle Desktop Crew companion', () => dispatchAppCommand({ type: 'toggle-crew' }), { keywords: ['pet', 'crew', 'companion', 'floating'] }),

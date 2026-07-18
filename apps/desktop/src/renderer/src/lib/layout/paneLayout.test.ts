@@ -57,6 +57,10 @@ describe('saved layouts', () => {
     expect(deserializeLayout(serializeLayout(split))).toEqual(split);
     expect(deserializeLayout(serializeLayout(EMPTY_LAYOUT))).toEqual(EMPTY_LAYOUT);
   });
+  it('keeps every pane the dock offers and survives a restart', () => {
+    const all = (['changes', 'timeline', 'terminal', 'files', 'browser', 'plan'] as const).reduce(openPane, EMPTY_LAYOUT);
+    expect(openPanes(deserializeLayout(serializeLayout(all)))).toEqual(['changes', 'timeline', 'terminal', 'files', 'browser', 'plan']);
+  });
   it('drops unknown panes, duplicates and malformed parts', () => {
     expect(parseLayout({ root: { kind: 'group', id: 'g1', panes: ['changes', 'nope', 'changes'], active: 'nope' } }).root).toEqual({ kind: 'group', id: 'g1', panes: ['changes'], active: 'changes' });
     expect(parseLayout({ root: { kind: 'split', direction: 'row', children: [{ kind: 'group', id: 'a', panes: [] }, { kind: 'group', id: 'a', panes: ['timeline'] }], sizes: ['x'] } }).root).toMatchObject({ kind: 'group', panes: ['timeline'] });

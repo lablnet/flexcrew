@@ -10,6 +10,9 @@ import { fromDockviewLayout, serializeLayout, toDockviewLayout, type PaneId, typ
  */
 export function useDockview(container: RefObject<HTMLDivElement | null>, layout: PaneLayout, onLayout: (layout: PaneLayout) => void) {
   const [hosts, setHosts] = useState<Partial<Record<PaneId, HTMLElement>>>({});
+  // Whether each pane is the one showing in its group. A pane behind another tab has no size, so
+  // anything measuring itself (the native browser page) must know to step aside.
+  const [visible, setVisible] = useState<Partial<Record<PaneId, boolean>>>({});
   const api = useRef<DockviewApi | null>(null);
   // The model the library currently shows, as text, so neither side echoes the other.
   const shown = useRef('');
@@ -27,15 +30,27 @@ export function useDockview(container: RefObject<HTMLDivElement | null>, layout:
         const host = document.createElement('div');
         host.className = 'h-full w-full overflow-hidden';
         setHosts(current => ({ ...current, [id]: host }));
+        let watch: { dispose(): void } | undefined;
         return {
           element: host,
-          init: () => undefined,
-          dispose: () => setHosts(current => {
-            if (current[id as PaneId] !== host) return current;
-            const next = { ...current };
-            delete next[id as PaneId];
-            return next;
-          }),
+          init: ({ api: panel }) => {
+            setVisible(current => ({ ...current, [id]: panel.isVisible }));
+            watch = panel.onDidVisibilityChange(event => setVisible(current => ({ ...current, [id]: event.isVisible })));
+          },
+          dispose: () => {
+            watch?.dispose();
+            setVisible(current => {
+              const next = { ...current };
+              delete next[id as PaneId];
+              return next;
+            });
+            setHosts(current => {
+              if (current[id as PaneId] !== host) return current;
+              const next = { ...current };
+              delete next[id as PaneId];
+              return next;
+            });
+          },
         };
       },
     });
@@ -71,5 +86,5 @@ export function useDockview(container: RefObject<HTMLDivElement | null>, layout:
     }
   }, [container, layout]);
 
-  return hosts;
+  return { hosts, visible };
 }

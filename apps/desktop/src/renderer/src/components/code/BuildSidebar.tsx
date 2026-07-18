@@ -15,7 +15,9 @@ import {
   DEFAULT_SIDEBAR_SIZE,
 } from '../workspace/sidebar/SidebarBrowserSection.js';
 
-interface BuildSidebarProps {
+import type { SidebarDockProps } from '../../lib/sidebarDock.js';
+
+interface BuildSidebarProps extends SidebarDockProps {
   codeWorkspaceFolder: string | null;
   contextFiles: ContextFile[];
   todos: TaskTodo[];
@@ -35,11 +37,16 @@ export function BuildSidebar({
   browserOpen = false,
   onToggleBrowser,
   browserCovered = false,
+  browserDocked = false,
+  onDockBrowser,
+  onCloseDockedBrowser,
+  onDockPlan,
 }: BuildSidebarProps) {
   const currentTitle = codeWorkspaceFolder ? folderName(codeWorkspaceFolder) : 'Workspace';
 
+  // Docked, the toggle shows the browser as open and closes the docked pane.
   const headerActions = onToggleBrowser ? (
-    <BrowserToggleButton open={browserOpen} onToggle={onToggleBrowser} />
+    <BrowserToggleButton open={browserOpen || browserDocked} onToggle={browserDocked && onCloseDockedBrowser ? onCloseDockedBrowser : onToggleBrowser} />
   ) : undefined;
 
   return (
@@ -55,6 +62,7 @@ export function BuildSidebar({
           browserOpen={browserOpen}
           browserCovered={browserCovered}
           onToggleBrowser={onToggleBrowser}
+          onDockBrowser={onDockBrowser}
         />
       )}
 
@@ -89,7 +97,7 @@ export function BuildSidebar({
         )}
       </CollapsibleSection>
 
-      <ProgressSection todos={todos} />
+      <ProgressSection todos={todos} onDock={onDockPlan} />
 
       <BackgroundTasksSection />
 

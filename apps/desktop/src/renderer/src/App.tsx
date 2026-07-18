@@ -44,6 +44,7 @@ import { WorkspaceDock } from './components/dock/WorkspaceDock.js';
 import { FilePane } from './components/dock/FilePane.js';
 import { BrowserPane } from './components/dock/BrowserPane.js';
 import { PlanPane } from './components/dock/PlanPane.js';
+import { TasksPane } from './components/dock/TasksPane.js';
 import { ChatViewPane } from './components/dock/ChatViewPane.js';
 import { useChatView } from './hooks/useChatView.js';
 import { useBesideChat } from './hooks/useBesideChat.js';
@@ -195,6 +196,7 @@ export function App() {
   const dockBrowser = useCallback(() => dock.open('browser'), [dock.open]);
   const undockBrowser = useCallback(() => dock.close('browser'), [dock.close]);
   const dockPlan = useCallback(() => dock.open('plan'), [dock.open]);
+  const dockTasks = useCallback(() => dock.open('tasks'), [dock.open]);
   const chatDocked = dockAvailable && dock.isOpen('chat');
   const chatView = useChatView(state?.sessionName, chatDocked);
   const besideChat = useBesideChat(chatDocked ? chatView.live : null);
@@ -320,6 +322,7 @@ export function App() {
   const renderDockPane = (pane: PaneId, visible: boolean) => {
     if (pane === 'browser') return state?.sessionName ? <BrowserPane sessionName={state.sessionName} covered={appCovers || !visible} onClose={undockBrowser} /> : null;
     if (pane === 'chat') return <ChatViewPane view={chatView} live={besideChat} onOpenChat={navigation.selectSession} onClose={() => dock.close('chat')} />;
+    if (pane === 'tasks') return <TasksPane visible={visible} onClose={() => dock.close('tasks')} />;
     if (pane === 'plan') return <PlanPane todos={state?.todos ?? []} onClose={() => dock.close('plan')} />;
     if (pane === 'changes') return <ChangesPane docked open pane={changesPane} pullRequest={isCodeChat ? pullRequest : undefined} busy={agent.processing} onClose={() => dock.close('changes')} />;
     if (pane === 'timeline') return <TimelineDialog docked open timeline={timeline} busy={agent.processing} onClose={() => dock.close('timeline')} />;
@@ -416,6 +419,7 @@ export function App() {
           onCloseDockedBrowser={undockBrowser}
           onShowDockedBrowser={dockBrowser}
           onDockPlan={dockAvailable ? dockPlan : undefined}
+          onDockTasks={dockAvailable ? dockTasks : undefined}
           compactDock={compactDock}
           dedicatedPage={navigation.dedicatedPage}
           state={agent.state}

@@ -41,6 +41,7 @@ export function BuildSidebar({
   onDockBrowser,
   onCloseDockedBrowser,
   onDockPlan,
+  onDockTasks,
 }: BuildSidebarProps) {
   const currentTitle = codeWorkspaceFolder ? folderName(codeWorkspaceFolder) : 'Workspace';
 
@@ -99,7 +100,7 @@ export function BuildSidebar({
 
       <ProgressSection todos={todos} onDock={onDockPlan} />
 
-      <BackgroundTasksSection />
+      <BackgroundTasksSection onDock={onDockTasks} />
 
       <CollapsibleSection title="Session context" flex bordered={false}>
         <ContextFileList

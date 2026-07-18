@@ -6,4 +6,5 @@ export interface SidebarDockProps {
   /** Close the docked browser (the page keeps working). */
   onCloseDockedBrowser?: () => void;
   onDockPlan?: () => void;
+  onDockTasks?: () => void;
 }

@@ -3,6 +3,7 @@ import { useTerminalController } from '../../contexts/TerminalContext.js';
 import { useTerminalDrawer } from '../../hooks/useTerminalDrawer.js';
 import type { TerminalController } from '../../hooks/useTerminal.js';
 import { canOpenShellTab } from '../../lib/terminal/terminalView.js';
+import { MONO_FONT_STACK } from '../../lib/displayPrefs.js';
 import { XtermView } from './XtermView.js';
 
 const iconButton = 'inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-subtle transition hover:bg-white/[0.08] hover:text-white';
@@ -77,7 +78,7 @@ function Drawer({ terminal, canOpenShell, docked, onDock, onUndock }: DrawerProp
         )}
         <pre ref={drawer.outputRef} tabIndex={0} aria-live="off"
           className="m-0 min-h-0 flex-1 select-text overflow-auto whitespace-pre-wrap break-words px-3 py-1 font-mono text-white"
-          style={{ fontSize: 'var(--code-font-size, 12px)', fontFamily: 'var(--code-font, ui-monospace, SFMono-Regular, Menlo, monospace)' }}>
+          style={{ fontSize: 'var(--code-font-size, 12px)', fontFamily: MONO_FONT_STACK }}>
           {drawer.text}
         </pre>
         {terminal.error && <p role="alert" className="px-3 py-1 text-2xs text-amber-300">{terminal.error}</p>}

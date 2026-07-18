@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { CoreTool } from '../base.js';
 import { requestApproval } from '../../services/agent/approval.js';
 import { defaultTestCommand } from '../../utils/projectRunner.js';
+import { LaunchConfigError, readTestCommands } from '../../services/preview/launchConfig.js';
 import {
   executeToolCommand,
   formatWorkflowCommandResult,
@@ -11,17 +12,27 @@ import { testFailuresAsFindings } from '../../services/testing/testFindings.js';
 import { parseTestReport, testReportSummary } from '../../services/testing/testReports.js';
 
 const runTestsSchema = z.object({
+  name: z.string().optional().describe('Name of a test command from "tests" in .flexcrew/launch.json; by default the first one, or the detected test command'),
   timeout_seconds: z.number().optional().describe('Command timeout in seconds, defaults to 300'),
 });
 
 export class RunTestsTool extends CoreTool<typeof runTestsSchema> {
   name = 'run_tests';
   description =
-    'Run the project test suite using the detected test command (package.json test script, cargo test, go test, etc.).';
+    'Run the project test suite: a command from "tests" in .flexcrew/launch.json (choose with `name`), otherwise the detected test command (package.json test script, cargo test, go test, etc.).';
   schema = runTestsSchema;
 
-  async _call({ timeout_seconds = 300 }: z.infer<typeof runTestsSchema>): Promise<string> {
-    const command = defaultTestCommand(this.workspace.root);
+  async _call({ name, timeout_seconds = 300 }: z.infer<typeof runTestsSchema>): Promise<string> {
+    let configured;
+    try {
+      configured = readTestCommands(this.workspace.root);
+    } catch (error) {
+      if (error instanceof LaunchConfigError) return `[ERROR] ${error.message}`;
+      throw error;
+    }
+    const chosen = name ? configured.find(test => test.name.toLowerCase() === name.toLowerCase()) : configured[0];
+    if (name && !chosen) return `[ERROR] No test named "${name}" in launch.json. Known: ${configured.map(test => test.name).join(', ') || 'none'}.`;
+    const command = chosen?.command ?? defaultTestCommand(this.workspace.root);
     if (!command) {
       return '[ERROR] No test command detected. Add a "test" script to package.json or use run_shell.';
     }

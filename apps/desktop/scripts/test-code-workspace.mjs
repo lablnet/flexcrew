@@ -1604,6 +1604,23 @@ try {
     // The prompt is drawn in a monospace grid: about 7 px a character at 12 px, not spread across the row.
     const cell = await evaluate(`(() => { const row = Array.from(document.querySelectorAll('section[aria-label="Terminal"] .xterm-rows > div')).find(r => r.textContent.trim().length > 8); if (!row) return null; const text = row.textContent.replace(/\\s+$/, ''); const range = document.createRange(); range.selectNodeContents(row); return range.getBoundingClientRect().width / Math.max(row.textContent.length, 1); })()`);
     assert.ok(cell !== null && cell > 4 && cell < 11, `Terminal characters must be monospace-sized (got ${cell}px per cell)`);
+    // A terminal is a character grid: even with the "system" (proportional) code font chosen in Settings it
+    // must be drawn in a fixed-width font, or letters spread across the row.
+    const fonts = async () => evaluate(`(() => { const view = document.querySelector('section[aria-label="Terminal"] [data-terminal-tab]'); const grid = view.querySelector('.xterm-rows'); return { view: getComputedStyle(view).fontFamily, grid: getComputedStyle(grid).fontFamily }; })()`);
+    for (const codeFont of ['mono', 'system']) {
+      await evaluate(`(() => { localStorage.setItem('flexcrew.display.v1', JSON.stringify({ interfaceSize: 'default', codeFont: ${JSON.stringify(codeFont)}, codeSize: 12 })); return true; })()`);
+      win.webContents.reload();
+      await waitFor(async () => !!(await evaluate('window.agentApi?.getState()').catch(() => null)), 'The window did not come back after a reload', 20000);
+      await sleep(500);
+      await evaluate(`(() => { const b = Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim().startsWith('Terminal')); b?.click(); return true; })()`);
+      await waitFor(() => evaluate(`!!document.querySelector('section[aria-label="Terminal"] .xterm-rows')`), 'The terminal did not open');
+      const used = await fonts();
+      assert.ok(/monospace/.test(used.view) && !/sans-serif/.test(used.view), `The terminal must use a monospace font with code font "${codeFont}" (got ${used.view})`);
+      assert.ok(/monospace/.test(used.grid), `The terminal grid must use a monospace font with code font "${codeFont}" (got ${used.grid})`);
+      await sleep(400);
+      await shot(`layout-terminal-${codeFont}-font`);
+    }
+    await evaluate(`(() => { localStorage.removeItem('flexcrew.display.v1'); return true; })()`);
     await shot('layout-empty-code-terminal');
     // Chat and Design keep the same shell: nothing scrolls, the header stays, the content fills the window.
     for (const mode of ['chat', 'design']) {

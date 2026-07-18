@@ -421,8 +421,6 @@ export function App() {
           </div>
         }
       >
-        <div className="flex h-full min-w-0">
-          <div className={dockShown ? 'h-full min-w-[420px] flex-1' : 'h-full min-w-0 flex-1'}>
         <MainContent
           mainView={navigation.mainView}
           activeTab={navigation.activeTab}
@@ -484,9 +482,7 @@ export function App() {
           openScheduleDialog={schedule.openDialog}
           openSchedulePage={() => navigateToPage('schedule')}
         />
-          </div>
-          {dockShown && <WorkspaceDock layout={dock.layout} panes={dockPanes} onLayout={dock.setLayout} renderPane={renderDockPane} />}
-        </div>
+        {dockShown && <WorkspaceDock layout={dock.layout} panes={dockPanes} onLayout={dock.setLayout} renderPane={renderDockPane} />}
         {mode && sideChat.open && (
           <SideChatPanel chat={sideChat} mode={mode.label} model={agent.state.model}
             mainBusy={agent.processing || (!!agent.state.processing && !sideChat.busy)} />

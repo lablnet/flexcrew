@@ -9,10 +9,12 @@ import { useChatTitles } from './useChatTitles.js';
 import { useSessionContentSearch } from './useSessionContentSearch.js';
 
 /** Icon names for row-menu actions; the component maps them to actual icons (keeps this hook UI-free). */
-export type SessionMenuIcon = 'rename' | 'pin' | 'unpin' | 'archive' | 'restore' | 'delete';
+import { dispatchAppCommand } from '../lib/appCommands.js';
+
+export type SessionMenuIcon = 'rename' | 'pin' | 'unpin' | 'archive' | 'restore' | 'delete' | 'beside';
 
 export interface SessionMenuAction {
-  id: 'rename' | 'pin' | 'archive' | 'delete';
+  id: 'rename' | 'pin' | 'archive' | 'delete' | 'beside';
   label: string;
   icon: SessionMenuIcon;
   danger?: boolean;
@@ -87,6 +89,10 @@ export function useSessionSidebar({ sessions, activeSession, activeTab, coworkPr
     const isActive = session.name === activeSession;
     const blocked = isActive && deleteBlocked;
     return [
+      // Another chat of this kind can be watched beside the open one (read only).
+      ...(!isActive && !session.archived && (activeTab === 'code' || activeTab === 'cowork')
+        ? [{ id: 'beside' as const, label: 'Show beside this chat', icon: 'beside' as const, run: () => dispatchAppCommand({ type: 'show-chat-beside', chat: session.name }) }]
+        : []),
       { id: 'rename', label: 'Rename', icon: 'rename', run: () => startEdit(session.name) },
       { id: 'pin', label: session.pinned ? 'Unpin' : 'Pin to top', icon: session.pinned ? 'unpin' : 'pin', run: () => void report(onPin(session.name, !session.pinned)) },
       { id: 'archive', label: session.archived ? 'Restore from archive' : 'Archive', icon: session.archived ? 'restore' : 'archive', run: () => void report(onArchive(session.name, !session.archived)) },
@@ -96,7 +102,7 @@ export function useSessionSidebar({ sessions, activeSession, activeTab, coworkPr
         run: () => { setDeleteError(null); setDeleteTarget(session.name); },
       },
     ];
-  }, [menu, sessions, activeSession, deleteBlocked, onPin, onArchive, startEdit]);
+  }, [menu, sessions, activeSession, activeTab, deleteBlocked, onPin, onArchive, startEdit]);
 
   const cancelDelete = () => { if (!deleteBusy) { setDeleteTarget(null); setDeleteError(null); } };
   const confirmDelete = async () => {

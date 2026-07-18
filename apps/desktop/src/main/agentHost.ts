@@ -480,6 +480,27 @@ const sessionNotes = createSessionNotesHost({
 });
 setSessionDirectory(sessionNotes.directory);
 
+/**
+ * Chats the user can show beside the open one. This is the cross-chat directory (same kind of
+ * chat, not archived, bounded text of the last messages), so a chat shown beside another is exactly
+ * what an agent could read with `read_session`. Read only: the open chat stays the only one that
+ * can be written to.
+ */
+export async function listChatViews(): Promise<import('../shared/types/chatView.js').ChatViewListItem[]> {
+  const from = hosts.active.sessionName();
+  if (!from) return [];
+  return (await sessionNotes.directory.list(from)).map(({ name, title, working }) => ({ name, title, working }));
+}
+
+export async function readChatView(target: unknown): Promise<import('../shared/types/chatView.js').ChatViewSnapshot | null> {
+  const from = hosts.active.sessionName();
+  if (!from || typeof target !== 'string' || !target || target.length > 255) return null;
+  const messages = await sessionNotes.directory.read(from, target, 20);
+  if (!messages) return null;
+  const entry = (await sessionNotes.directory.list(from)).find(item => item.name === target);
+  return entry ? { name: entry.name, title: entry.title, working: entry.working, messages } : null;
+}
+
 /** Remove a note from the open chat's inbox (read, or passed on to the assistant). */
 export function dismissSessionNote(noteId: unknown): DesktopAgentState | null {
   sessionNotes.dismiss(agentSession.config?.sessionName, noteId);

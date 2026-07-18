@@ -1208,7 +1208,28 @@ try {
   await evaluate(`document.querySelector('button[aria-label="Close browser pane"]').click()`);
   await waitFor(async () => !(await dockExists()), 'Closing the browser pane must remove the dock');
   assert.equal(await evaluate(`document.querySelectorAll('section[aria-label="Browser"]').length`), 0, 'The closed browser pane is not drawn again in the side panel');
-  step('dock: Changes, Timeline, Terminal, a file, Plan and the Browser dock beside the chat, the layout is remembered per chat, closing empties the dock');
+  // Another chat beside this one: read only, same kind of chat, bounded text.
+  const offered = await api('chatViewList');
+  assert.ok(offered.some(chat => chat.name === forked.sessionName), 'A chat of the same kind is offered');
+  assert.equal(offered.some(chat => chat.name === keptChat), false, 'The open chat is not offered beside itself');
+  const viewed = await api('chatViewRead', forked.sessionName);
+  assert.ok(viewed.messages.some(message => message.role === 'user' && message.text === 'write one'), 'The chat beside shows its messages');
+  assert.equal(await api('chatViewRead', 'no-such-chat'), null, 'A chat that is not offered reads as missing');
+  assert.equal(await api('chatViewRead', keptChat), null, 'The open chat is not readable through the side view');
+  await evaluate(`localStorage.setItem(${JSON.stringify('flexcrew.chatview.v1.' + keptChat)}, ${JSON.stringify(forked.sessionName)})`);
+  await setDock(['chat']);
+  await openChat(forked.sessionName);
+  await openChat(keptChat);
+  await waitFor(() => docked('Chat beside'), 'The Chat pane did not dock');
+  await waitFor(() => evaluate(`!!Array.from(document.querySelectorAll('aside[aria-label="Docked panes"] ol[aria-label="Messages"] li')).find(li => li.textContent.includes('write one'))`), 'The chat beside did not show its messages');
+  assert.equal(await evaluate(`!!document.querySelector('aside[aria-label="Docked panes"] section[aria-label="Chat beside"] textarea')`), false, 'The chat beside has no composer');
+  await shot('dock-chat-beside');
+  await evaluate(`Array.from(document.querySelectorAll('aside[aria-label="Docked panes"] button')).find(b => b.textContent.trim() === 'Open').click()`);
+  await waitFor(async () => (await evaluate('window.agentApi.getState()')).sessionName === forked.sessionName, 'Open did not open the chat shown beside');
+  await openChat(keptChat);
+  await evaluate(`document.querySelector('aside[aria-label="Docked panes"] button[aria-label="Close chat pane"]').click()`);
+  await waitFor(async () => !(await dockExists()), 'Closing the chat pane must remove the dock');
+  step('dock: Changes, Timeline, Terminal, a file, Plan, the Browser and another chat (read only) dock beside the chat, the layout is remembered per chat, closing empties the dock');
 
   // ---- Triggered runs: a schedule that works in its own worktree --------------------------------
   const schedInput = { name: 'Nightly tidy', prompt: 'tidy up', frequency: 'manual', workDir: repoProject, permissionMode: 'act' };

@@ -497,6 +497,8 @@ const agentApi = {
   pollScheduleTriggers: () => ipcRenderer.invoke('schedule:poll-triggers'),
   // Timeline.
   timelineView: () => ipcRenderer.invoke('timeline:view'),
+  chatViewList: () => ipcRenderer.invoke('chat-view:list'),
+  chatViewRead: (name: string) => ipcRenderer.invoke('chat-view:read', name),
   timelineChanges: (turn: number) => ipcRenderer.invoke('timeline:changes', turn),
   forkFromTurn: (turn: number) => ipcRenderer.invoke('timeline:fork', turn),
   // Model race.

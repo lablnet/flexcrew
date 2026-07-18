@@ -529,6 +529,11 @@ moves into a panel on the right of the chat and stays there while you keep worki
   hidden until you come back to it.
 - The plan is the agent's step list (the same one as the side panel's Progress). Use **Dock
   beside chat** under Progress, or the command palette ("Dock the plan beside the chat").
+- **Chat** shows another chat of the same kind beside the open one, so you can follow a chat that
+  is working in the background while you work in this one. It is read only: it shows the recent
+  text of that chat (not tool output or files), follows it while it works, and has an **Open**
+  button that makes it the open chat. Right-click a chat in the list and choose **Show beside
+  this chat**, or use the command palette ("Show another chat beside this one").
 - A docked file pane shows the file you last opened from the chat, one file at a time. Opening
   another file saves the one it replaces (with auto-save on) and shows the new one.
 
@@ -541,5 +546,5 @@ moves into a panel on the right of the chat and stays there while you keep worki
   panel until you dock something there.
 
 Docking is offered in Code and Cowork chats (Timeline in Code chats only). Background tasks are
-not dockable yet, two chats cannot be shown side by side yet, and a
+not dockable yet, you cannot type into a second chat beside the open one yet, and a
 pane cannot be moved to its own window.

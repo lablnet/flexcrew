@@ -1275,6 +1275,31 @@ try {
   assert.equal((await evaluate('window.agentApi.getState()')).sessionName, keptChat);
   step('dock: Changes, Timeline, Terminal, a file, Plan, the Browser and another chat (read only) dock beside the chat, the layout is remembered per chat, closing empties the dock');
 
+  // ---- Tasks pane: commands the agent started in the background, with Stop ---------------------------
+  await setDock(['tasks']);
+  await openChat(forked.sessionName);
+  await openChat(keptChat);
+  await waitFor(() => docked('Tasks'), 'The Tasks pane did not dock');
+  assert.ok(await evaluate(`document.querySelector('aside[aria-label="Docked panes"] section[aria-label="Tasks"]').textContent.includes('No background tasks')`), 'An empty Tasks pane says so');
+  await evaluate(`window.agentApi.setPermissionMode('act')`);
+  reply = 'Started.';
+  script = [{ tool: 'start_background_task', args: { command: 'sleep 60' } }, 'Started.'];
+  await evaluate(`window.agentApi.sendMessage('start a task')`);
+  await waitFor(async () => !(await evaluate('window.agentApi.getState()')).processing && script.length === 0, 'The background task turn did not end', 20000);
+  await waitFor(() => evaluate(`document.querySelector('aside[aria-label="Docked panes"] section[aria-label="Tasks"]').textContent.includes('sleep 60')`), 'The docked Tasks pane did not list the running task', 10000);
+  assert.ok(await evaluate(`document.querySelector('aside[aria-label="Docked panes"] section[aria-label="Tasks"]').textContent.includes('1 running')`), 'The pane counts running tasks');
+  const taskBox = await evaluate(`(() => { const el = document.querySelector('aside[aria-label="Docked panes"] section[aria-label="Tasks"]'); const r = el.getBoundingClientRect(); const aside = document.querySelector('aside[aria-label="Docked panes"]').getBoundingClientRect(); const chat = document.querySelector('textarea')?.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), x: Math.round(r.x), asideW: Math.round(aside.width), vis: getComputedStyle(el).visibility, op: getComputedStyle(el).opacity, win: innerWidth, chatW: chat ? Math.round(chat.width) : null }; })()`);
+  console.log('tasks pane box', JSON.stringify(taskBox));
+  assert.ok(taskBox.w > 200 && taskBox.h > 150 && taskBox.vis === 'visible' && taskBox.op === '1', 'The docked Tasks pane has a real size and is visible');
+  await sleep(1200);
+  await shot('dock-tasks');
+  await evaluate(`Array.from(document.querySelectorAll('aside[aria-label="Docked panes"] button')).find(b => b.title === 'Stop task').click()`);
+  await waitFor(() => evaluate(`!document.querySelector('aside[aria-label="Docked panes"] section[aria-label="Tasks"]').textContent.includes('1 running')`), 'Stop did not stop the task', 10000);
+  await evaluate(`window.agentApi.setPermissionMode('ask')`);
+  await evaluate(`document.querySelector('aside[aria-label="Docked panes"] button[aria-label="Close tasks"]').click()`);
+  await waitFor(async () => !(await dockExists()), 'Closing the Tasks pane must remove the dock');
+  step('tasks: a running background task appears in the docked pane, counts as running, and Stop ends it');
+
   // ---- A chat in a window of its own: bound to its chat by the host, never by the page -------------
   const chatWindowOf = () => BrowserWindow.getAllWindows().find(window => !window.isDestroyed() && window.webContents.getURL().includes('chatWindow.html'));
   const inWindow = code => chatWindowOf().webContents.executeJavaScript(code);

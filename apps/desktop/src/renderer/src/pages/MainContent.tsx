@@ -382,6 +382,7 @@ export function MainContent(props: MainContentProps) {
           onDockBrowser={dockBrowser}
           onCloseDockedBrowser={props.onCloseDockedBrowser}
           onDockPlan={props.onDockPlan}
+          onDockTasks={props.onDockTasks}
         />
       )}
 

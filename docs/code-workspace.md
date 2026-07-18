@@ -554,8 +554,10 @@ moves into a panel on the right of the chat and stays there while you keep worki
   main window as well: choosing it in the list brings the window forward. **Open in app** (or
   closing the window) hands it back; a chat that is still working keeps going in the background.
   The chat the main window has open cannot be shown in a window: open another chat first.
-- A docked file pane shows the file you last opened from the chat, one file at a time. Opening
-  another file saves the one it replaces (with auto-save on) and shows the new one.
+- A docked file pane shows every file you open from the chat as a tab (up to eight; opening a
+  ninth closes the oldest tab that is not in front). Opening a file that is already open brings
+  its tab forward. Each tab keeps its own text, and a dot on a tab means it has changes that are
+  not saved yet. Closing the last tab closes the pane.
 
 - Several docked panes are tabs. Drag a tab to an edge of the panel to put the two side by side
   or one above the other, and drag the line between them to resize.

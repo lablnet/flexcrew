@@ -1208,6 +1208,40 @@ try {
   await evaluate(`document.querySelector('button[aria-label="Close browser pane"]').click()`);
   await waitFor(async () => !(await dockExists()), 'Closing the browser pane must remove the dock');
   assert.equal(await evaluate(`document.querySelectorAll('section[aria-label="Browser"]').length`), 0, 'The closed browser pane is not drawn again in the side panel');
+  // Several files as tabs in the File pane: each keeps its own editor, the one in front shows.
+  await evaluate(`window.agentApi.setPermissionMode('act')`);
+  reply = 'Wrote tabs.';
+  script = [{ tool: 'write_file', args: { path: 'tabs-two.txt', content: 'second file' } }, 'Wrote tabs.'];
+  await evaluate(`window.agentApi.sendMessage('write the second file')`);
+  await waitFor(async () => !(await evaluate('window.agentApi.getState()')).processing && script.length === 0, 'The tabs turn did not end', 20000);
+  await evaluate(`window.agentApi.setPermissionMode('ask')`);
+  await setDock(['files']);
+  await openChat(forked.sessionName);
+  await openChat(keptChat);
+  await waitFor(() => docked('File'), 'The File pane did not dock for the tabs check');
+  // The chat's file cards each end in an Open button: the last is tabs-two.txt, the first tl.txt.
+  const openCard = from => evaluate(`(() => { const buttons = Array.from(document.querySelectorAll('button')).filter(b => b.textContent.trim().endsWith('Open') && !b.closest('aside[aria-label="Docked panes"]')); const button = buttons.at(${from}); if (!button) return false; button.click(); return true; })()`);
+  const tabCount = () => evaluate(`document.querySelectorAll('aside[aria-label="Docked panes"] [aria-label="Open files"] [role="tab"]').length`);
+  const tabNames = () => evaluate(`Array.from(document.querySelectorAll('aside[aria-label="Docked panes"] [aria-label="Open files"] [role="tab"]')).map(tab => tab.textContent.trim() + (tab.getAttribute('aria-selected') === 'true' ? '*' : ''))`);
+  assert.equal(await openCard(-1), true, 'A chat card opens tabs-two.txt');
+  await waitFor(async () => (await tabCount()) === 1, 'The first file did not open as a tab');
+  assert.equal(await openCard(0), true, 'A chat card opens tl.txt');
+  await waitFor(async () => (await tabCount()) === 2, 'The second file did not open as a second tab');
+  assert.equal(await openCard(0), true);
+  await sleep(300);
+  assert.equal(await tabCount(), 2, 'Opening an open file again does not add a tab');
+  assert.deepEqual(await tabNames(), ['tabs-two.txt', 'tl.txt*'], 'The file opened last is in front');
+  await waitFor(() => evaluate(`Array.from(document.querySelectorAll('aside[aria-label="Docked panes"] .monaco-editor .view-line')).some(line => line.offsetParent !== null && line.textContent.includes('two'))`), 'The front tab did not show its file', 15000);
+  await evaluate(`document.querySelector('aside[aria-label="Docked panes"] [aria-label="Open files"] [role="tab"]').click()`);
+  assert.deepEqual(await tabNames(), ['tabs-two.txt*', 'tl.txt'], 'A tab can be brought to the front');
+  await waitFor(() => evaluate(`Array.from(document.querySelectorAll('aside[aria-label="Docked panes"] .monaco-editor .view-line')).some(line => line.offsetParent !== null && line.textContent.includes('second'))`), 'The other tab did not show its file', 15000);
+  await shot('dock-file-tabs');
+  await evaluate(`document.querySelector('aside[aria-label="Docked panes"] button[aria-label="Close tabs-two.txt"]').click()`);
+  await waitFor(async () => (await tabCount()) === 1, 'Closing a tab did not close it');
+  assert.deepEqual(await tabNames(), ['tl.txt*'], 'Closing the front tab brings another forward');
+  await evaluate(`document.querySelector('aside[aria-label="Docked panes"] button[aria-label="Close tl.txt"]').click()`);
+  await waitFor(async () => !(await dockExists()), 'Closing the last tab closes the pane');
+
   // Another chat beside this one: read only, same kind of chat, bounded text.
   const offered = await api('chatViewList');
   assert.ok(offered.some(chat => chat.name === forked.sessionName), 'A chat of the same kind is offered');

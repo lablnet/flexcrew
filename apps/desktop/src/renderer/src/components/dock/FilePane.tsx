@@ -1,11 +1,14 @@
-import { FileCode } from 'lucide-react';
-import { useFileViewer } from '../../contexts/FileViewerContext.js';
+import { FileCode, X } from 'lucide-react';
 import { FileViewerModal } from '../modals/FileViewerModal.js';
+import { useFileTabs } from '../../hooks/useFileTabs.js';
 
-/** The file viewer as a pane in the dock: shows the file last opened from the chat. One file at a time. */
+/**
+ * The file viewer as a pane in the dock: every file opened from the chat is a tab. All tabs stay
+ * mounted (the ones behind are only hidden), so each keeps its own text and unsaved changes.
+ */
 export function FilePane({ onClose }: { onClose: () => void }) {
-  const { activeFilePath, closeFile } = useFileViewer();
-  if (!activeFilePath) {
+  const tabs = useFileTabs();
+  if (tabs.paths.length === 0) {
     return (
       <section aria-label="File" data-docked="true" className="flex h-full flex-col items-center justify-center gap-2 bg-surface-sidebar p-6 text-center">
         <FileCode size={22} className="text-subtle" />
@@ -15,6 +18,31 @@ export function FilePane({ onClose }: { onClose: () => void }) {
       </section>
     );
   }
-  // Keyed by file: each file gets its own editor state, and the one it replaces is saved as it goes.
-  return <FileViewerModal key={activeFilePath} docked filePath={activeFilePath} onClose={() => { closeFile(); onClose(); }} />;
+  // Closing the last tab closes the pane, as closing the one file always did.
+  const closeTab = (path: string) => { tabs.close(path); if (tabs.paths.length === 1) onClose(); };
+  return (
+    <section aria-label="File" data-docked="true" className="flex h-full min-h-0 flex-col bg-surface-sidebar text-white">
+      <div role="tablist" aria-label="Open files" className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-white/[0.08] bg-surface-elevated px-2 py-1.5">
+        {tabs.paths.map(path => (
+          <div key={path} className={`flex shrink-0 items-center rounded-md ${path === tabs.active ? 'bg-white/[0.1] text-white' : 'text-subtle hover:bg-white/[0.05]'}`}>
+            <button type="button" role="tab" aria-selected={path === tabs.active} title={path} onClick={() => tabs.activate(path)}
+              className="flex max-w-[180px] cursor-pointer items-center gap-1.5 border-0 bg-transparent px-2 py-1 text-xs text-inherit">
+              <span className="truncate">{tabs.labels[path]}</span>
+              {tabs.dirty.includes(path) && <span role="img" aria-label="Unsaved changes" className="size-1.5 shrink-0 rounded-full bg-amber-300" />}
+            </button>
+            <button type="button" aria-label={`Close ${tabs.labels[path]}`} title="Close this file" onClick={() => closeTab(path)}
+              className="mr-1 grid size-4 cursor-pointer place-items-center rounded border-0 bg-transparent text-subtle hover:bg-white/[0.1] hover:text-white"><X size={11} /></button>
+          </div>
+        ))}
+      </div>
+      <div className="relative min-h-0 flex-1">
+        {tabs.paths.map(path => (
+          <div key={path} hidden={path !== tabs.active} className="h-full">
+            <FileViewerModal docked filePath={path} label={`File ${tabs.labels[path]}`} onClose={() => closeTab(path)}
+              onDirtyChange={dirty => tabs.markDirty(path, dirty)} />
+          </div>
+        ))}
+      </div>
+    </section>
+  );
 }

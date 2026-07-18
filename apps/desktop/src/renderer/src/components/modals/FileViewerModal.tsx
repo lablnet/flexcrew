@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useTheme, useCopyToClipboard } from '@flexcrew/ui';
 import Editor, { loader } from '@monaco-editor/react';
 import * as monaco from 'monaco-editor';
@@ -15,6 +16,10 @@ interface FileViewerModalProps {
   /** Shown in the dock beside the chat instead of as a dialog. */
   docked?: boolean;
   onDock?: () => void;
+  /** Accessible name of the region when several viewers share the pane (tabs). */
+  label?: string;
+  /** The file has (or no longer has) changes that are not saved. */
+  onDirtyChange?: (dirty: boolean) => void;
 }
 
 const headerButton = 'inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 text-xs text-subtle transition hover:bg-white/[0.08] hover:text-white disabled:opacity-40 cursor-pointer';
@@ -24,11 +29,14 @@ const toneClass: Record<FileStatusTone, string> = { muted: 'text-subtle', ok: 't
  * File pane: opens a workspace file in Monaco and lets the user edit it. Auto-save is on by
  * default; with it off the header shows Save and Cancel. All logic lives in `useFileEditor`.
  */
-export function FileViewerModal({ filePath, onClose, docked, onDock }: FileViewerModalProps) {
+export function FileViewerModal({ filePath, onClose, docked, onDock, label = 'File', onDirtyChange }: FileViewerModalProps) {
   const { resolvedMode } = useTheme();
   const editor = useFileEditor(filePath);
   const { copied, copy } = useCopyToClipboard();
   const { state } = editor;
+
+  const { dirty } = editor;
+  useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
 
   if (!filePath) return null;
 
@@ -39,7 +47,7 @@ export function FileViewerModal({ filePath, onClose, docked, onDock }: FileViewe
   const close = () => { void editor.flush().finally(onClose); };
 
   return (
-    <PaneFrame docked={docked} label="File" onClose={close}
+    <PaneFrame docked={docked} label={label} onClose={close}
       dialogClassName="!max-w-5xl w-[94vw] h-[86vh] !p-0 overflow-hidden flex flex-col gap-0 bg-surface-sidebar border-white/10 text-white shadow-2xl [&>button[aria-label=Close]]:hidden [&>button:last-child]:hidden">
         <div className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-white/[0.08] bg-surface-elevated px-4">
           <div className="flex min-w-0 items-center gap-2.5">

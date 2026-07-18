@@ -499,6 +499,22 @@ const agentApi = {
   timelineView: () => ipcRenderer.invoke('timeline:view'),
   chatViewList: () => ipcRenderer.invoke('chat-view:list'),
   chatViewRead: (name: string) => ipcRenderer.invoke('chat-view:read', name),
+  besideOpen: (name: string) => ipcRenderer.invoke('beside:open', name),
+  besideClose: () => ipcRenderer.invoke('beside:close'),
+  besideState: (name: string) => ipcRenderer.invoke('beside:state', name),
+  besideSend: (name: string, text: string) => ipcRenderer.invoke('beside:send', name, text),
+  besideInterrupt: (name: string) => ipcRenderer.invoke('beside:interrupt', name),
+  besideApprove: (name: string, id: string, choice: 'once' | 'always' | 'deny') => ipcRenderer.invoke('beside:approve', name, id, choice),
+  onBesideEvent: (cb: (event: { sessionName: string; channel: string; payload: unknown }) => void) => {
+    const sub = (_: unknown, event: { sessionName: string; channel: string; payload: unknown }) => cb(event);
+    ipcRenderer.on('beside:event', sub);
+    return () => ipcRenderer.removeListener('beside:event', sub);
+  },
+  onBesideChanged: (cb: (event: { sessionName: string | null }) => void) => {
+    const sub = (_: unknown, event: { sessionName: string | null }) => cb(event);
+    ipcRenderer.on('beside:changed', sub);
+    return () => ipcRenderer.removeListener('beside:changed', sub);
+  },
   timelineChanges: (turn: number) => ipcRenderer.invoke('timeline:changes', turn),
   forkFromTurn: (turn: number) => ipcRenderer.invoke('timeline:fork', turn),
   // Model race.

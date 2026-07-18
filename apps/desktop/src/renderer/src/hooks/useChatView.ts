@@ -16,6 +16,8 @@ export function useChatView(sessionName: string | undefined, active: boolean) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const shown = chatToShow(chats, remembered);
+  // A chat that can be written to is shown live by its own host (`useBesideChat`), not read by polling.
+  const live = chats.find(chat => chat.name === shown)?.writable ? shown : null;
   const working = useRef(false);
   working.current = snapshot?.working ?? false;
 
@@ -34,7 +36,7 @@ export function useChatView(sessionName: string | undefined, active: boolean) {
 
   useEffect(() => {
     setSnapshot(null);
-    if (!active || !shown) return;
+    if (!active || !shown || live) return;
     let cancelled = false;
     let timer: number | undefined;
     const read = async () => {
@@ -52,14 +54,14 @@ export function useChatView(sessionName: string | undefined, active: boolean) {
     setLoading(true);
     void read();
     return () => { cancelled = true; if (timer) window.clearTimeout(timer); };
-  }, [active, shown]);
+  }, [active, shown, live]);
 
   const choose = useCallback((target: string | null) => {
     setRemembered(target);
     writeChatViewChoice(sessionName, target);
   }, [sessionName]);
 
-  return { chats, shown, snapshot, loading, error, choose };
+  return { chats, shown, live, snapshot, loading, error, choose };
 }
 
 export type ChatViewController = ReturnType<typeof useChatView>;

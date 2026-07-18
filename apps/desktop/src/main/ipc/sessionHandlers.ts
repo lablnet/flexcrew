@@ -34,6 +34,12 @@ import {
   sideChat,
   listChatViews,
   readChatView,
+  openBesideChat,
+  closeBesideChat,
+  getBesideState,
+  sendBesideMessage,
+  interruptBesideChat,
+  resolveBesideApproval,
 } from '../agentHost.js';
 import type { StagedAttachmentInput } from '@flexcrew/core/types/attachment.js';
 import type { AgentMode, PermissionMode } from '@flexcrew/core/types/agent.js';
@@ -205,6 +211,14 @@ export function registerSessionIpcHandlers(
   // Another chat shown beside the open one: read only.
   handle('chat-view:list', () => listChatViews());
   handle('chat-view:read', (_e, name: unknown) => readChatView(name));
+
+  // A Code chat shown beside the open one, with its own composer. Every call names the chat it is for.
+  handle('beside:open', (_e, name: unknown) => openBesideChat(name));
+  handle('beside:close', () => closeBesideChat());
+  handle('beside:state', (_e, name: unknown) => getBesideState(name));
+  handle('beside:send', async (_e, name: unknown, text: unknown) => ({ started: await sendBesideMessage(name, text), state: getBesideState(name) }));
+  handle('beside:interrupt', (_e, name: unknown) => interruptBesideChat(name));
+  handle('beside:approve', (_e, name: unknown, id: unknown, choice: unknown) => resolveBesideApproval(name, id, choice));
 
   // Start from an issue (open Code chat). The issue text is only placed in the composer.
   handle('issues:availability', () => issues.availability());

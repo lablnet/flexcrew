@@ -176,4 +176,127 @@ describe('SessionHostRegistry', () => {
     instance.acknowledge('code-a');
     expect(changes()).toBeGreaterThanOrEqual(before + 3);
   });
+
+  describe('a chat shown beside the open one', () => {
+    /** Show a chat beside the open one the way the app does. */
+    const besideOf = (instance: SessionHostRegistry<FakeHost>, name: string) => {
+      const { host, reused } = instance.openBeside(name);
+      if (!reused) host.name = name;
+      return host;
+    };
+
+    it('gets its own host and leaves the open chat alone', () => {
+      const { instance, created, show } = registry();
+      const a = show('code-a');
+      const b = besideOf(instance, 'code-b');
+      expect(b).not.toBe(a);
+      expect(instance.active).toBe(a);
+      expect(instance.beside).toBe(b);
+      expect(instance.isBeside(b)).toBe(true);
+      expect(instance.find('code-b')).toBe(b);
+      expect(created).toHaveLength(2);
+      expect(instance.parked()).toEqual([]);
+      expect(instance.openBeside('code-b').reused).toBe(true);
+    });
+
+    it('refuses to show the open chat beside itself', () => {
+      const { instance, show } = registry();
+      show('code-a');
+      expect(() => instance.openBeside('code-a')).toThrow(/already open/);
+    });
+
+    it('counts toward the cap on working chats, and settling it does not release it', () => {
+      const { instance, show } = registry(2);
+      const a = show('code-a');
+      const b = besideOf(instance, 'code-b');
+      a.busy = true;
+      b.busy = true;
+      expect(instance.running().sort()).toEqual(['code-a', 'code-b']);
+      expect(instance.canStart(b)).toBe(true);
+      b.busy = false;
+      instance.settle(b);
+      expect(instance.beside).toBe(b);
+      expect(b.disposed).toBe(0);
+      expect(instance.finished()).toEqual([]);
+    });
+
+    it('closing releases an idle chat and keeps a working one going in the background', () => {
+      const { instance, show } = registry();
+      show('code-a');
+      const idle = besideOf(instance, 'code-b');
+      instance.closeBeside();
+      expect(instance.beside).toBeUndefined();
+      expect(idle.disposed).toBe(1);
+      const working = besideOf(instance, 'code-c');
+      working.busy = true;
+      instance.closeBeside();
+      expect(working.disposed).toBe(0);
+      expect(instance.parked()).toEqual([working]);
+      // Showing it again brings the same host back instead of loading the chat twice.
+      const again = instance.openBeside('code-c');
+      expect(again).toEqual({ host: working, reused: true });
+      expect(instance.parked()).toEqual([]);
+    });
+
+    it('showing another chat beside replaces the first', () => {
+      const { instance, show } = registry();
+      show('code-a');
+      const first = besideOf(instance, 'code-b');
+      const second = besideOf(instance, 'code-c');
+      expect(instance.beside).toBe(second);
+      expect(first.disposed).toBe(1);
+    });
+
+    it('opening it as the main chat promotes its host and releases or parks the chat it replaces', () => {
+      const { instance, show } = registry();
+      const a = show('code-a');
+      const b = besideOf(instance, 'code-b');
+      const opened = instance.open('code-b');
+      expect(opened).toEqual({ host: b, reused: true });
+      expect(instance.active).toBe(b);
+      expect(instance.beside).toBeUndefined();
+      expect(a.disposed).toBe(1);
+
+      const { instance: second, show: showSecond } = registry();
+      const working = showSecond('code-a');
+      working.busy = true;
+      const beside = besideOf(second, 'code-b');
+      second.open('code-b');
+      expect(second.active).toBe(beside);
+      expect(second.parked()).toEqual([working]);
+      expect(working.disposed).toBe(0);
+    });
+
+    it('refuses to promote while the open chat works and cannot run in the background', () => {
+      const { instance, show } = registry();
+      const a = show('code-a');
+      const b = besideOf(instance, 'code-b');
+      a.busy = true;
+      a.parkable = false;
+      expect(() => instance.open('code-b')).toThrow(/cannot continue in the background/);
+      expect(instance.active).toBe(a);
+      expect(instance.beside).toBe(b);
+    });
+
+    it('moves a chat that works in the background into the beside slot', () => {
+      const { instance, show } = registry();
+      const a = show('code-a');
+      a.busy = true;
+      show('code-b');
+      expect(instance.parked()).toEqual([a]);
+      const moved = instance.openBeside('code-a');
+      expect(moved).toEqual({ host: a, reused: true });
+      expect(instance.parked()).toEqual([]);
+      expect(instance.beside).toBe(a);
+    });
+
+    it('forgets a deleted chat', () => {
+      const { instance, show } = registry();
+      show('code-a');
+      const b = besideOf(instance, 'code-b');
+      instance.forget('code-b');
+      expect(instance.beside).toBeUndefined();
+      expect(b.disposed).toBe(1);
+    });
+  });
 });

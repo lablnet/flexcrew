@@ -4,6 +4,8 @@ export interface ChatViewListItem {
   title: string;
   /** A task is running in it right now. */
   working: boolean;
+  /** Can be shown with its own composer (a Code chat beside a Code chat); otherwise read only. */
+  writable: boolean;
 }
 
 export interface ChatViewSnapshot extends ChatViewListItem {

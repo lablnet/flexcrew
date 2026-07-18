@@ -435,6 +435,14 @@ export interface AgentApi {
   stopSession: (name: string) => Promise<import('../sessionActivity.js').SessionActivity>;
   onSessionActivity: (cb: (activity: import('../sessionActivity.js').SessionActivity) => void) => () => void;
   /** Continue the open chat past the spending limit that paused it. */
+  /** Models that can race and why a race cannot run in the open chat's folder. */
+  raceOptions: () => Promise<import('./race.js').RaceOptions>;
+  /** Start the same task in one new Code chat per model, each in its own worktree. */
+  startRace: (input: { models: string[]; prompt: string }) => Promise<{ group: import('@flexcrew/core/services/race/raceGroup.js').RaceGroup; state: DesktopAgentState | null }>;
+  listRaces: () => Promise<import('@flexcrew/core/services/race/raceGroup.js').RaceGroup[]>;
+  raceReport: (id: string) => Promise<import('./race.js').RaceReport>;
+  /** Keep one candidate; the others are archived (nothing is deleted). */
+  keepRaceCandidate: (id: string, sessionName: string) => Promise<import('@flexcrew/core/services/race/raceGroup.js').RaceGroup>;
   /** Whether issues can be offered for the open Code chat's repository, and why not. */
   issuesAvailability: () => Promise<import('@flexcrew/core/services/git/issues.js').IssuesAvailability>;
   listIssues: () => Promise<import('@flexcrew/core/services/git/pullRequests.js').IssueSummary[]>;

@@ -10,6 +10,8 @@ export type AppCommand =
   | { type: 'toggle-crew' }
   /** Open a new chat of the current kind with this prompt in the composer (not sent). */
   | { type: 'start-task'; prompt: string; worktree: boolean }
+  /** Open the model race dialog (Code chats). */
+  | { type: 'open-race' }
   /** Open the issue picker (Code chats). */
   | { type: 'open-issues' }
   /** Open the Changes pane (what this chat changed, with line comments). */

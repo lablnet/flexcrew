@@ -22,7 +22,7 @@ import {
   listSkills,
   setAgentMode,
   setPermissionMode,
-  resumeBudget, dismissSessionNote, setSessionNotesBlocked, pullRequests, issues,
+  resumeBudget, dismissSessionNote, setSessionNotesBlocked, pullRequests, issues, races,
   getSessionChanges,
   revertSessionFile,
   enableWorktree,
@@ -183,6 +183,13 @@ export function registerSessionIpcHandlers(
   handle('pr:create', (_e, input: unknown) => pullRequests.create(input));
   handle('pr:merge-when-ready', () => pullRequests.mergeWhenReady());
   handle('pr:set-auto-fix', (_e, on: unknown) => pullRequests.setAutoFix(on));
+
+  // Model race (Code): the user's own request. Starting pushes the new state, since the open chat changes.
+  handle('race:options', () => races.options());
+  handle('race:start', async (_e, input: unknown) => ({ group: await races.start(input), state: getCurrentState() }));
+  handle('race:list', () => races.list());
+  handle('race:report', (_e, id: unknown) => races.report(id));
+  handle('race:keep', (_e, id: unknown, sessionName: unknown) => races.keep(id, sessionName));
 
   // Start from an issue (open Code chat). The issue text is only placed in the composer.
   handle('issues:availability', () => issues.availability());

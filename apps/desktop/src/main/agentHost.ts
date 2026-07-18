@@ -39,6 +39,12 @@ import { createSessionNotesHost } from './sessions/sessionNotesHost.js';
 import { createPullRequestHost } from './git/pullRequestHost.js';
 import { startPullRequestMonitor } from './git/prMonitor.js';
 import { createIssueHost } from './git/issueHost.js';
+import { createRaceHost } from './race/raceHost.js';
+import { RaceStore } from '@flexcrew/core/services/race/raceGroup.js';
+import { ChatModelStore, withChatModel } from '@flexcrew/core/services/settings/chatModel.js';
+import { canUseWorktree, findSessionWorktree } from '@flexcrew/core/services/worktree/sessionWorktrees.js';
+import { gitChanges } from '@flexcrew/core/services/review/changes.js';
+import { freshSessionName } from '@flexcrew/core/utils/sessionNames.js';
 import { gitHostAdapter, nodeCliRunner } from '@flexcrew/core/services/git/runtime.js';
 import { SessionInbox, setSessionDirectory } from '@flexcrew/core/services/sessions/sessionDirectory.js';
 import { revertFileChange, sessionChanges, type FileChange, type RevertResult, type SessionChanges } from '@flexcrew/core/services/review/changes.js';
@@ -73,7 +79,9 @@ export function prepareProviderSettings(): (() => void) | undefined {
   const { model, contextWindow, agentMode: _defaultMode, ...options } = desktopSettings.agentConfig(agentSession.config.projectRoot);
   // A private chat stays private: enabling history must not save earlier private turns retroactively.
   if (!agentSession.config.persistHistory) options.persistHistory = false;
-  const effective = applyRolePolicy(agentSession.boot.agent.role, { ...agentSession.config, ...options, model, contextWindow });
+  // A chat with its own model keeps it when Settings change; every other chat follows the default.
+  const merged = withChatModel({ ...agentSession.config, ...options, model, contextWindow }, desktopSettings.store.read(), chatModels.get(agentSession.config.sessionName || 'default'));
+  const effective = applyRolePolicy(agentSession.boot.agent.role, merged);
   if (agentSession.config.coworkProjectId) effective.appendSystemPrompt = agentSession.config.appendSystemPrompt;
   const activate = agentSession.boot.agent.prepareModelUpdate(effective);
   return () => { activate(); agentSession.config = effective; };
@@ -146,6 +154,7 @@ function createHost(): DesktopHost {
     lastSessions,
     canContinueInBackground: () => host.canPark(),
     resolveCodeFolder: (name, fallback) => worktrees.resolveFolder(name, fallback),
+    withChatModel: config => withChatModel(config, desktopSettings.store.read(), chatModels.get(config.sessionName || 'default')),
     routeInit: (_self, args) => routeInit(host, args),
   });
   host.turns = createDesktopTurns({
@@ -357,6 +366,53 @@ export const pullRequests = createPullRequestHost({
 });
 startPullRequestMonitor(pullRequests);
 
+/** Chats that have their own model (race candidates); every other chat uses the default from Settings. */
+const chatModels = new ChatModelStore(join(getFlexCrewHome(), 'chat-models.json'));
+
+/** Model race: the same task in one Code chat per model, each in its own worktree. */
+export const races = createRaceHost({
+  settings: () => desktopSettings.store.read(),
+  models: chatModels,
+  races: new RaceStore(join(getFlexCrewHome(), 'races.json')),
+  current: () => {
+    const config = agentSession.config;
+    if (!config || schedules.viewingScheduleRun) return null;
+    return { folder: getCodeWorkspaceFolder() ?? null, mode: config.agentMode ?? 'build', processing: turns.processing };
+  },
+  canUseWorktree,
+  running: () => hosts.running(),
+  waiting: () => getSessionActivity().waiting.map(item => item.sessionName),
+  maxRunning: () => desktopSettings.store.read().preferences.maxRunningSessions,
+  newChatName: () => {
+    // Names carry a millisecond timestamp; make sure two candidates never share one.
+    let name = freshSessionName('build');
+    while (chatModels.get(name)) name = `${name}-${Math.random().toString(36).slice(2, 6)}`;
+    return name;
+  },
+  createChat: async name => { await agentSession.createSession('build', name, { keepWorkspace: true }); },
+  enableWorktree: async () => { await worktrees.enable(); },
+  // A turn resolves when it ends; a race only needs to know it is running before the next chat opens.
+  startTurn: text => new Promise<boolean>(resolve => {
+    let settled = false;
+    const done = (started: boolean) => { if (settled) return; settled = true; clearInterval(timer); resolve(started); };
+    const timer = setInterval(() => { if (turns.processing) done(true); }, 50);
+    void sendUserMessage(text).then(started => done(started === true), () => done(false));
+  }),
+  chatExists: async name => (await agentSession.listSessions()).some(chat => chat.name === name),
+  archive: async name => { await agentSession.setSessionArchived(name, true); },
+  changes: (folder, name) => {
+    const worktree = findSessionWorktree(folder, name);
+    const changes = worktree ? gitChanges(worktree.path, worktree.baseCommit) : null;
+    if (!changes) return null;
+    return {
+      files: changes.files.length + changes.moreFiles,
+      additions: changes.files.reduce((sum, file) => sum + file.additions, 0),
+      deletions: changes.files.reduce((sum, file) => sum + file.deletions, 0),
+    };
+  },
+  usage: name => sessionRuntimes().get(name)?.usage ?? { tokens: 0, usd: 0 },
+});
+
 /** "Start from an issue" for the open Code chat. */
 export const issues = createIssueHost({
   git: { run: nodeCliRunner, adapter: kind => gitHostAdapter(kind) },
@@ -482,7 +538,7 @@ export const deleteSession: SessionModule['deleteSession'] = async name => {
   const live = hosts.find(name);
   if (live && !hosts.isActive(live) && live.processing()) throw new Error('This chat is still working. Stop it before deleting it.');
   const removed = await agentSession.deleteSession(name);
-  if (removed) { hosts.forget(name); sessionNotes.forget(name); pullRequests.forget(name); }
+  if (removed) { hosts.forget(name); sessionNotes.forget(name); pullRequests.forget(name); chatModels.remove(name); }
   return removed;
 };
 export { initAgent, setAgentMode, sendMessage, sendUserMessage, editMessage };

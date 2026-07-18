@@ -45,6 +45,9 @@ import { FilePane } from './components/dock/FilePane.js';
 import { BrowserPane } from './components/dock/BrowserPane.js';
 import { PlanPane } from './components/dock/PlanPane.js';
 import { TasksPane } from './components/dock/TasksPane.js';
+import { PopoutHost } from './components/dock/PopoutHost.js';
+import { canPopOut } from './lib/popout.js';
+import { PANE_TITLES } from './lib/layout/paneLayout.js';
 import { ChatViewPane } from './components/dock/ChatViewPane.js';
 import { useChatView } from './hooks/useChatView.js';
 import { useBesideChat } from './hooks/useBesideChat.js';
@@ -185,6 +188,14 @@ export function App() {
   const isCodeChat = state?.agentMode === 'build';
   // Panes docked beside the chat (Code and Cowork chats). A docked pane is not also shown as a dialog.
   const dock = useWorkspaceDock(state?.sessionName);
+  // Panes moved out of the dock into a window of their own (this session only; a closed window just closes the pane).
+  const [popped, setPopped] = useState<PaneId[]>([]);
+  const isPopped = useCallback((pane: PaneId) => popped.includes(pane), [popped]);
+  const popOut = useCallback((pane: PaneId) => { dock.close(pane); setPopped(current => (current.includes(pane) ? current : [...current, pane])); }, [dock.close]);
+  const windowClosed = useCallback((pane: PaneId) => setPopped(current => current.filter(item => item !== pane)), []);
+  const dockBack = useCallback((pane: PaneId) => { windowClosed(pane); dock.open(pane); }, [windowClosed, dock.open]);
+  /** Bring a pane up: a pane that has its own window is not opened a second time in the dock. */
+  const showPane = useCallback((pane: PaneId) => { if (!isPopped(pane)) dock.open(pane); }, [isPopped, dock.open]);
   const dockAvailable = (isCodeChat || state?.agentMode === 'cowork') && (navigation.mainView === 'code' || navigation.mainView === 'cowork');
   const changesDocked = dockAvailable && dock.isOpen('changes');
   const timelineDocked = dockAvailable && isCodeChat && dock.isOpen('timeline');
@@ -195,9 +206,10 @@ export function App() {
   const browserDocked = dockAvailable && dock.isOpen('browser');
   const dockBrowser = useCallback(() => dock.open('browser'), [dock.open]);
   const undockBrowser = useCallback(() => dock.close('browser'), [dock.close]);
-  const dockPlan = useCallback(() => dock.open('plan'), [dock.open]);
-  const dockTasks = useCallback(() => dock.open('tasks'), [dock.open]);
-  const chatDocked = dockAvailable && dock.isOpen('chat');
+  const dockPlan = useCallback(() => showPane('plan'), [showPane]);
+  const dockTasks = useCallback(() => showPane('tasks'), [showPane]);
+  // "Shown" means in the dock or in its own window: either way the chat beside this one is live.
+  const chatDocked = dockAvailable && (dock.isOpen('chat') || isPopped('chat'));
   const chatView = useChatView(state?.sessionName, chatDocked);
   const besideChat = useBesideChat(chatDocked ? chatView.live : null);
   // The chat beside this one was taken (opened here, or shown in its own window): stop showing it.
@@ -248,9 +260,9 @@ export function App() {
     } else if (command.type === 'show-chat-beside') {
       if (!dockAvailable) return;
       if (command.chat) { chatView.choose(command.chat); writeChatViewChoice(state?.sessionName, command.chat); }
-      dock.open('chat');
+      showPane('chat');
     } else if (command.type === 'open-pane') {
-      if (dockAvailable) dock.open(command.pane);
+      if (dockAvailable) showPane(command.pane);
     } else if (command.type === 'open-race') {
       setRaceOpen(true);
     } else if (command.type === 'open-issues') {
@@ -319,16 +331,20 @@ export function App() {
   const dockShown = dockAvailable && dockPanes.length > 0;
   // Anything covering the app hides the native browser page; so does a browser tab behind another tab.
   const appCovers = !!agent.pendingApproval || !!agent.pendingQA || schedule.dialogOpen || settings.open || callCovering;
-  const renderDockPane = (pane: PaneId, visible: boolean) => {
+  /** The content of a pane, drawn in the dock or (`inWindow`) in a window of its own. */
+  const renderPane = (pane: PaneId, visible: boolean, inWindow = false) => {
+    const leave = () => (inWindow ? windowClosed(pane) : dock.close(pane));
+    const windowing = canPopOut(pane) ? (inWindow ? { onDockBack: () => dockBack(pane) } : { onPopOut: () => popOut(pane) }) : {};
     if (pane === 'browser') return state?.sessionName ? <BrowserPane sessionName={state.sessionName} covered={appCovers || !visible} onClose={undockBrowser} /> : null;
-    if (pane === 'chat') return <ChatViewPane view={chatView} live={besideChat} onOpenChat={navigation.selectSession} onClose={() => dock.close('chat')} />;
-    if (pane === 'tasks') return <TasksPane visible={visible} onClose={() => dock.close('tasks')} />;
-    if (pane === 'plan') return <PlanPane todos={state?.todos ?? []} onClose={() => dock.close('plan')} />;
+    if (pane === 'chat') return <ChatViewPane view={chatView} live={besideChat} onOpenChat={navigation.selectSession} onClose={leave} {...windowing} />;
+    if (pane === 'tasks') return <TasksPane visible={visible} onClose={leave} {...windowing} />;
+    if (pane === 'plan') return <PlanPane todos={state?.todos ?? []} onClose={leave} {...windowing} />;
     if (pane === 'changes') return <ChangesPane docked open pane={changesPane} pullRequest={isCodeChat ? pullRequest : undefined} busy={agent.processing} onClose={() => dock.close('changes')} />;
     if (pane === 'timeline') return <TimelineDialog docked open timeline={timeline} busy={agent.processing} onClose={() => dock.close('timeline')} />;
     if (pane === 'terminal') return <TerminalPane />;
     return <FilePane onClose={undockFiles} />;
   };
+  const renderDockPane = (pane: PaneId, visible: boolean) => renderPane(pane, visible);
 
   if (!agent.ready) return <><AppLoadingScreen />{settingsPage}</>;
   if (!agent.state) return <><AppErrorScreen message={agent.error ?? 'Agent did not initialize.'} onRetry={() => void agent.retryInit()} onOpenSettings={() => settings.show()} />{settingsPage}</>;
@@ -490,6 +506,9 @@ export function App() {
       <RaceDialog open={raceOpen} race={race} onClose={closeRace} />
       <TimelineDialog open={timelineOpen && !timelineDocked} timeline={timeline} busy={agent.processing} onClose={closeTimeline}
         onDock={dockAvailable && isCodeChat ? () => { dock.open('timeline'); closeTimeline(); } : undefined} />
+      {dockAvailable && popped.map(pane => (
+        <PopoutHost key={pane} title={`FlexCrew · ${PANE_TITLES[pane]}`} onClosed={() => windowClosed(pane)}>{renderPane(pane, true, true)}</PopoutHost>
+      ))}
       <BudgetPauseBanner pause={agent.state.budgetPause} />
       <SessionNotesBanner notes={agent.state.sessionNotes?.notes ?? []} />
       <WorktreeLossDialog pending={sessionActions.worktreeLoss.pending} busy={sessionActions.worktreeLoss.busy} error={sessionActions.worktreeLoss.error}

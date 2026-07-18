@@ -1,5 +1,6 @@
 import { MessagesSquare, X } from 'lucide-react';
 import { LiveChat } from '../chat/LiveChat.js';
+import { PaneWindowButton } from './PaneWindowButton.js';
 import type { ChatViewController } from '../../hooks/useChatView.js';
 import type { BesideChatController } from '../../hooks/useBesideChat.js';
 import { chatViewStatus } from '../../lib/chatView.js';
@@ -11,10 +12,12 @@ interface ChatViewPaneProps {
   /** Open the shown chat in the main area (it becomes the open chat). */
   onOpenChat: (name: string) => void;
   onClose: () => void;
+  onPopOut?: () => void;
+  onDockBack?: () => void;
 }
 
 /** Another chat of the same kind beside the open one. Read only: replying means opening it. */
-export function ChatViewPane({ view, live, onOpenChat, onClose }: ChatViewPaneProps) {
+export function ChatViewPane({ view, live, onOpenChat, onClose, onPopOut, onDockBack }: ChatViewPaneProps) {
   const { snapshot } = view;
   const writing = !!view.live;
   return (
@@ -33,6 +36,7 @@ export function ChatViewPane({ view, live, onOpenChat, onClose }: ChatViewPanePr
           <button type="button" onClick={() => onOpenChat((writing ? view.live : snapshot?.name)!)} title="Open this chat in the main area"
             className="inline-flex h-7 cursor-pointer items-center rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 text-xs text-white transition hover:bg-white/[0.08]">Open</button>
         )}
+        <PaneWindowButton label="chat" onPopOut={onPopOut} onDockBack={onDockBack} />
         <button type="button" onClick={onClose} aria-label="Close chat pane" title="Close this pane" className="grid size-8 cursor-pointer place-items-center rounded-lg text-subtle transition hover:bg-white/[0.08] hover:text-white"><X size={17} /></button>
       </div>
       {writing ? (

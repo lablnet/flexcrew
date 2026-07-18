@@ -1,9 +1,10 @@
 import { ListTodo, X } from 'lucide-react';
 import { backgroundTasksTitle, useBackgroundTasks } from '../../hooks/useBackgroundTasks.js';
 import { BackgroundTaskList } from '../workspace/sidebar/BackgroundTasksSection.js';
+import { PaneWindowButton } from './PaneWindowButton.js';
 
 /** Commands the agent started in the background, as a pane in the dock. Polls only while it is in front. */
-export function TasksPane({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+export function TasksPane({ visible, onClose, onPopOut, onDockBack }: { visible: boolean; onClose: () => void; onPopOut?: () => void; onDockBack?: () => void }) {
   const { tasks, running, stopping, stop } = useBackgroundTasks(visible);
   return (
     <section aria-label="Tasks" data-docked="true" className="flex h-full min-h-0 flex-col bg-surface-sidebar text-white">
@@ -13,6 +14,7 @@ export function TasksPane({ visible, onClose }: { visible: boolean; onClose: () 
           <h2 className="m-0 text-sm font-semibold text-white">Tasks</h2>
           <p className="m-0 mt-0.5 truncate text-[11px] text-subtle">{backgroundTasksTitle(running)}</p>
         </div>
+        <PaneWindowButton label="tasks" onPopOut={onPopOut} onDockBack={onDockBack} />
         <button type="button" onClick={onClose} aria-label="Close tasks" title="Close this pane" className="grid size-8 cursor-pointer place-items-center rounded-lg text-subtle transition hover:bg-white/[0.08] hover:text-white"><X size={17} /></button>
       </div>
       {tasks.length === 0

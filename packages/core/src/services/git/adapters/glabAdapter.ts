@@ -98,8 +98,8 @@ export function createGlabAdapter(run: CliRunner): GitHostPort {
       }
     },
 
-    async listIssues(cwd) {
-      const list = json(await api(cwd, [`projects/:id/issues?state=opened&order_by=updated_at&per_page=${ISSUE_LIMITS.list}`], 'Could not read the issues'), 'issues');
+    async listIssues(cwd, options) {
+      const list = json(await api(cwd, [`projects/:id/issues?state=opened&order_by=updated_at&per_page=${ISSUE_LIMITS.list}${options?.label ? `&labels=${encodeURIComponent(options.label)}` : ''}`], 'Could not read the issues'), 'issues');
       return (Array.isArray(list) ? list : []).flatMap(entry => {
         const raw = (entry ?? {}) as Record<string, unknown>;
         return typeof raw.iid === 'number' && typeof raw.web_url === 'string' ? [{ number: raw.iid, title: String(raw.title ?? '').slice(0, ISSUE_LIMITS.titleChars), url: raw.web_url }] : [];

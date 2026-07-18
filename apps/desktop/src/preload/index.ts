@@ -492,6 +492,9 @@ const agentApi = {
     ipcRenderer.on('agent:session-activity', sub);
     return () => ipcRenderer.removeListener('agent:session-activity', sub);
   },
+  // Triggered runs.
+  scheduleAutomation: (taskId: string) => ipcRenderer.invoke('schedule:automation', taskId),
+  pollScheduleTriggers: () => ipcRenderer.invoke('schedule:poll-triggers'),
   // Timeline.
   timelineView: () => ipcRenderer.invoke('timeline:view'),
   timelineChanges: (turn: number) => ipcRenderer.invoke('timeline:changes', turn),

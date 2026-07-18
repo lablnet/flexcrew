@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { useScheduleAutomationForm } from '../../hooks/useScheduleAutomationForm.js';
+import { ScheduleAutomationFields } from './ScheduleAutomationFields.js';
 import { Bot, Flame, Hand, PenLine } from 'lucide-react';
 import { Button, cn } from '@lablnet/ui';
 import { frequencyLabel } from '@flexcrew/core/utils/scheduleFrequency.js';
@@ -77,6 +79,7 @@ export function CreateScheduleForm({
   const [workDir, setWorkDir] = useState(coworkWorkspaceFolder ?? projectRoot);
   const [enabled, setEnabled] = useState(true);
   const [formPermission, setFormPermission] = useState<PermissionMode>(permissionMode);
+  const automation = useScheduleAutomationForm(schedule?.id);
 
   useEffect(() => {
     if (schedule) {
@@ -107,7 +110,7 @@ export function CreateScheduleForm({
   }, [schedule, activeProjectId, coworkWorkspaceFolder, projectRoot, permissionMode]);
 
   const handleSave = async () => {
-    if (saveInFlight.current || !name.trim() || !instruction.trim()) return;
+    if (saveInFlight.current || !name.trim() || !instruction.trim() || automation.problem) return;
     saveInFlight.current = true;
     setSaving(true);
     setSaveError('');
@@ -124,6 +127,7 @@ export function CreateScheduleForm({
         permissionMode: formPermission,
         createdWith: schedule?.createdWith ?? 'manual',
         enabled,
+        automation: automation.value,
       });
       if (!isEditing) {
         const empty = emptyFormState(activeProjectId, coworkWorkspaceFolder, projectRoot);
@@ -135,6 +139,7 @@ export function CreateScheduleForm({
         setSelectedProjectId(empty.selectedProjectId);
         setWorkDir(empty.workDir);
         setEnabled(empty.enabled);
+        automation.reset();
       }
     } catch (cause) {
       setSaveError(cause instanceof Error ? cause.message : String(cause));
@@ -315,6 +320,8 @@ export function CreateScheduleForm({
               </button>
             </div>
           </div>
+
+          <ScheduleAutomationFields automation={automation} />
 
           {isEditing && schedule && (
             <div className="space-y-2">

@@ -435,6 +435,10 @@ export interface AgentApi {
   stopSession: (name: string) => Promise<import('../sessionActivity.js').SessionActivity>;
   onSessionActivity: (cb: (activity: import('../sessionActivity.js').SessionActivity) => void) => () => void;
   /** Continue the open chat past the spending limit that paused it. */
+  /** A schedule's triggered-run options (own worktree, draft pull request, event trigger, time limit); null for a plain schedule. */
+  scheduleAutomation: (taskId: string) => Promise<import('@flexcrew/core/services/schedule/automation.js').ScheduleAutomation | null>;
+  /** Look at the event triggers now; resolves with how many runs were started (after they finished). */
+  pollScheduleTriggers: () => Promise<number>;
   /** The open Code chat's turns, with the files each changed. */
   timelineView: () => Promise<import('./timeline.js').TimelineView>;
   /** What one turn changed. */

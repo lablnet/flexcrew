@@ -491,6 +491,10 @@ const agentApi = {
     ipcRenderer.on('agent:session-activity', sub);
     return () => ipcRenderer.removeListener('agent:session-activity', sub);
   },
+  // Start from an issue.
+  issuesAvailability: () => ipcRenderer.invoke('issues:availability'),
+  listIssues: () => ipcRenderer.invoke('issues:list'),
+  startFromIssue: (number: number) => ipcRenderer.invoke('issues:start', number),
   // Pull request of the open Code chat.
   pullRequestStatus: () => ipcRenderer.invoke('pr:status'),
   suggestPullRequest: () => ipcRenderer.invoke('pr:suggest'),

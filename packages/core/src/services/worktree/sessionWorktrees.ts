@@ -39,6 +39,8 @@ export interface CreateWorktreeOptions {
   sessionName: string;
   /** "Branch prefix" setting. */
   branchPrefix?: string;
+  /** Name the branch after this instead of the chat (e.g. `42-fix-login` for an issue). The folder still follows the chat. */
+  branchSlug?: string;
   now?: () => Date;
 }
 
@@ -118,7 +120,7 @@ export function createSessionWorktree(options: CreateWorktreeOptions): SessionWo
   const slug = worktreeSlug(options.sessionName);
   const target = worktreePath(repoRoot, slug);
   if (fs.existsSync(target)) throw new Error(`A folder already exists at ${target}. Remove it or rename the chat, then try again.`);
-  const branch = worktreeBranch(options.branchPrefix, slug);
+  const branch = worktreeBranch(options.branchPrefix, options.branchSlug ? worktreeSlug(options.branchSlug) : slug);
   if (git(repoRoot, ['show-ref', '--verify', '--quiet', `refs/heads/${branch}`]).ok) {
     throw new Error(`The branch ${branch} already exists. Delete it or choose another branch prefix in Settings.`);
   }

@@ -35,6 +35,8 @@ import { ChangesPane } from './components/review/ChangesPane.js';
 import { useChangesPane } from './hooks/useChangesPane.js';
 import { usePullRequest } from './hooks/usePullRequest.js';
 import { usePullRequestEvents } from './hooks/usePullRequestEvents.js';
+import { useIssuePicker } from './hooks/useIssuePicker.js';
+import { IssuePicker } from './components/review/IssuePicker.js';
 import { WorktreeLossDialog } from './components/shell/WorktreeLossDialog.js';
 import { useSessionActivity } from './hooks/useSessionActivity.js';
 import { ApprovalModal } from './components/modals/ApprovalModal.js';
@@ -168,6 +170,9 @@ export function App() {
   const isCodeChat = state?.agentMode === 'build';
   const pullRequest = usePullRequest({ active: changesOpen && isCodeChat, sessionName: state?.sessionName });
   const pullRequestEvents = usePullRequestEvents(state?.sessionName, sendReview);
+  const [issuesOpen, setIssuesOpen] = useState(false);
+  const closeIssues = useCallback(() => setIssuesOpen(false), []);
+  const issuePicker = useIssuePicker({ open: issuesOpen, newSession: agent.newSession, onClose: closeIssues });
   const theme = useTheme();
   const titleApi = useSessionTitles(agent.sessions, agent.refreshSessions);
   const { titleFor } = titleApi;
@@ -190,6 +195,8 @@ export function App() {
       crewWindow.toggle();
     } else if (command.type === 'open-changes') {
       setChangesOpen(true);
+    } else if (command.type === 'open-issues') {
+      setIssuesOpen(true);
     } else if (command.type === 'start-task') {
       void startTask(command);
     }
@@ -392,6 +399,7 @@ export function App() {
           <button type="button" onClick={pullRequestEvents.dismiss} className="cursor-pointer rounded-lg border border-white/10 bg-white/[0.06] px-2.5 py-1 text-xs text-white hover:bg-white/[0.12]">OK</button>
         </div>
       )}
+      <IssuePicker open={issuesOpen} picker={issuePicker} onClose={closeIssues} />
       <BudgetPauseBanner pause={agent.state.budgetPause} />
       <SessionNotesBanner notes={agent.state.sessionNotes?.notes ?? []} />
       <WorktreeLossDialog pending={sessionActions.worktreeLoss.pending} busy={sessionActions.worktreeLoss.busy} error={sessionActions.worktreeLoss.error}

@@ -79,7 +79,7 @@ export function createWorktreeHost(deps: WorktreeHostDeps) {
   }
 
   /** Turn the toggle on: give the open Code chat its own worktree and continue there. */
-  async function enable(): Promise<WorktreeState> {
+  async function enable(options: { branchSlug?: string } = {}): Promise<WorktreeState> {
     const chat = deps.current();
     if (!chat || chat.mode !== 'build') throw new Error('Worktrees are for Code chats.');
     if (chat.processing) throw new Error('Wait for the current task to finish, then turn the worktree on.');
@@ -89,7 +89,7 @@ export function createWorktreeHost(deps: WorktreeHostDeps) {
     if (!chat.codeFolder) throw new Error('Choose a project folder first.');
     if (!canUseWorktree(chat.codeFolder)) throw new Error('This folder is not a Git repository with at least one commit.');
 
-    const worktree = createSessionWorktree({ folder: chat.codeFolder, sessionName: chat.sessionName, branchPrefix: deps.branchPrefix(), now });
+    const worktree = createSessionWorktree({ folder: chat.codeFolder, sessionName: chat.sessionName, branchPrefix: deps.branchPrefix(), branchSlug: options.branchSlug, now });
     deps.index.set(chat.sessionName, { repoRoot: worktree.repoRoot, path: worktree.path });
     await deps.reopen(chat.sessionName, worktree.path);
     return state();

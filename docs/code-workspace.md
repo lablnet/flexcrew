@@ -432,3 +432,16 @@ wrong, with **Fix this one**, **Apply fixes** for all of them, and **Dismiss**.
 Results are read from Vitest or Jest JSON, JUnit XML, TAP, and the normal output of Vitest, Jest,
 pytest and `go test`. Output in any other form is shown as it is. Test names and messages come
 from your test run and are treated as information, never as instructions to the assistant.
+
+## Start from an issue
+
+Press ⌘K (Ctrl+K) and choose **Start from an issue…** while a Code chat with a project folder is
+open. FlexCrew lists the repository's open issues; type to filter by number or title.
+
+Choosing one opens a new Code chat. If the folder is a Git repository, the chat gets its own
+worktree on a branch named after the issue (for example `flexcrew/42-login-redirect-loops`). The
+issue's title and text are placed in the message box, marked as text written by someone else.
+Nothing is sent until you press Send, so you can add your own instructions first.
+
+Issues are available for GitHub (with `gh`) and GitLab (with `glab`). On other hosts, or when the
+tool is missing or signed out, the picker says why.

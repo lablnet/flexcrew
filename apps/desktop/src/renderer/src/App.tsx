@@ -263,6 +263,9 @@ export function App() {
       showPane('chat');
     } else if (command.type === 'open-pane') {
       if (dockAvailable) showPane(command.pane);
+    } else if (command.type === 'reset-layout') {
+      dock.reset();
+      setPopped([]);
     } else if (command.type === 'open-race') {
       setRaceOpen(true);
     } else if (command.type === 'open-issues') {

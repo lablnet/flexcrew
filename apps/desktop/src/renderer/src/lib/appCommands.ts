@@ -22,6 +22,8 @@ export type AppCommand =
   | { type: 'open-browser' }
   /** Show a pane in the dock beside the chat (Code and Cowork chats), or bring it to the front. */
   | { type: 'open-pane'; pane: 'browser' | 'plan' | 'tasks' }
+  /** Close every pane of this chat's dock (and the windows panes were popped out into). */
+  | { type: 'reset-layout' }
   /** Show another chat beside the open one (read only); `chat` picks which. */
   | { type: 'show-chat-beside'; chat?: string };
 

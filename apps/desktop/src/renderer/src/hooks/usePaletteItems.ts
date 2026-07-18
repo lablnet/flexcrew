@@ -35,6 +35,7 @@ export function usePaletteItems(d: PaletteDeps): PaletteItem[] {
       item('Actions', 'chat-beside', 'Show another chat beside this one', () => dispatchAppCommand({ type: 'show-chat-beside' }), { keywords: ['split', 'side by side', 'compare', 'watch', 'code', 'cowork'] }),
       item('Actions', 'dock-tasks', 'Dock the background tasks beside the chat', () => dispatchAppCommand({ type: 'open-pane', pane: 'tasks' }), { keywords: ['pane', 'processes', 'jobs', 'running', 'code'] }),
       item('Actions', 'dock-plan', 'Dock the plan beside the chat', () => dispatchAppCommand({ type: 'open-pane', pane: 'plan' }), { keywords: ['pane', 'todo', 'progress', 'steps', 'code', 'cowork'] }),
+      item('Actions', 'reset-layout', 'Close all docked panes', () => dispatchAppCommand({ type: 'reset-layout' }), { keywords: ['pane', 'layout', 'reset', 'dock', 'close', 'code', 'cowork'] }),
       item('Actions', 'race', 'Race models on a task…', () => dispatchAppCommand({ type: 'open-race' }), { keywords: ['compare', 'models', 'parallel', 'code'] }),
       item('Actions', 'issue', 'Start from an issue…', () => dispatchAppCommand({ type: 'open-issues' }), { keywords: ['github', 'gitlab', 'bug', 'ticket', 'code'] }),
       item('Actions', 'desktop-crew', 'Toggle Desktop Crew companion', () => dispatchAppCommand({ type: 'toggle-crew' }), { keywords: ['pet', 'crew', 'companion', 'floating'] }),

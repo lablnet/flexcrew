@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { readDockLayout, writeDockLayout } from '../lib/layout/dockStore.js';
-import { closePane, isPaneOpen, openPane, openPanes, serializeLayout, type PaneId, type PaneLayout } from '../lib/layout/paneLayout.js';
+import { EMPTY_LAYOUT, closePane, isPaneOpen, openPane, openPanes, serializeLayout, type PaneId, type PaneLayout } from '../lib/layout/paneLayout.js';
 
 /**
  * The dock beside a chat: which panes are docked and how they are arranged. The layout belongs to
@@ -36,6 +36,8 @@ export function useWorkspaceDock(sessionName: string | undefined) {
     setLayout,
     open: useCallback((pane: PaneId) => update(current => openPane(current, pane)), [update]),
     close: useCallback((pane: PaneId) => update(current => closePane(current, pane)), [update]),
+    /** Close every pane. */
+    reset: useCallback(() => update(() => EMPTY_LAYOUT), [update]),
     isOpen: useCallback((pane: PaneId) => isPaneOpen(layout, pane), [layout]),
   };
 }

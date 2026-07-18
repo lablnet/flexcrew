@@ -1,0 +1,29 @@
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { LaunchConfigError, parseTestCommands, readTestCommands } from '../../../src/services/preview/launchConfig.js';
+
+describe('test commands in launch.json', () => {
+  it('reads named commands and treats a file without "tests" as having none', () => {
+    expect(parseTestCommands('{"tests":[{"name":"unit","command":" pnpm test:unit "},{"name":"e2e","command":"pnpm e2e"}]}')).toEqual([
+      { name: 'unit', command: 'pnpm test:unit' }, { name: 'e2e', command: 'pnpm e2e' },
+    ]);
+    expect(parseTestCommands('{"configurations":[]}')).toEqual([]);
+  });
+
+  it('refuses bad entries with a message', () => {
+    for (const bad of ['not json', '{"tests":5}', '{"tests":[1]}', '{"tests":[{"name":"","command":"x"}]}', '{"tests":[{"name":"a"}]}', '{"tests":[{"name":"a","command":"x"},{"name":"A","command":"y"}]}']) {
+      expect(() => parseTestCommands(bad), bad).toThrow(LaunchConfigError);
+    }
+  });
+
+  it('reads the project file, falls back to .claude, and has none without a file', () => {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'launch-tests-'));
+    expect(readTestCommands(root)).toEqual([]);
+    fs.mkdirSync(path.join(root, '.claude'));
+    fs.writeFileSync(path.join(root, '.claude/launch.json'), '{"tests":[{"name":"a","command":"echo a"}]}');
+    expect(readTestCommands(root)).toEqual([{ name: 'a', command: 'echo a' }]);
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+});

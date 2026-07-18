@@ -142,3 +142,48 @@ export function resolveLaunchCwd(projectRoot: string, cwd: string): string {
   if (!fs.statSync(resolved).isDirectory()) throw new LaunchConfigError(`"${cwd}" is not a folder.`);
   return resolved;
 }
+
+export interface LaunchTestCommand {
+  name: string;
+  /** The whole command line, shown to the user in the approval exactly as it will run. */
+  command: string;
+}
+
+/** Test commands of a launch file (`"tests": [{ "name", "command" }]`); a file without them has none. */
+export function parseTestCommands(source: string): LaunchTestCommand[] {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(source);
+  } catch {
+    throw new LaunchConfigError('launch.json is not valid JSON.');
+  }
+  const list = parsed && typeof parsed === 'object' ? (parsed as { tests?: unknown }).tests : undefined;
+  if (list === undefined) return [];
+  if (!Array.isArray(list) || list.length > LAUNCH_LIMITS.configurations) throw new LaunchConfigError(`"tests" must be a list of at most ${LAUNCH_LIMITS.configurations} entries.`);
+  const tests = list.map(entry => {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) throw new LaunchConfigError('Each test must be an object with a "name" and a "command".');
+    const raw = entry as Record<string, unknown>;
+    const name = typeof raw.name === 'string' ? raw.name.trim() : '';
+    if (!NAME.test(name)) throw new LaunchConfigError('Each test needs a "name" (letters, digits, spaces, . _ -; at most 64 characters).');
+    return { name, command: text(raw.command, `"command" of test "${name}"`, LAUNCH_LIMITS.argChars).trim() };
+  });
+  if (new Set(tests.map(test => test.name.toLowerCase())).size !== tests.length) throw new LaunchConfigError('Two tests have the same name.');
+  return tests;
+}
+
+/** The project's test commands from the first launch file that exists; none when there is no file. Same file rules as `readLaunchConfig`. */
+export function readTestCommands(projectRoot: string): LaunchTestCommand[] {
+  for (const file of LAUNCH_FILES) {
+    const full = path.join(projectRoot, file);
+    let stat: fs.Stats;
+    try {
+      stat = fs.lstatSync(full);
+    } catch {
+      continue;
+    }
+    if (!stat.isFile()) throw new LaunchConfigError(`${file} must be a regular file.`);
+    if (stat.size > LAUNCH_LIMITS.fileBytes) throw new LaunchConfigError(`${file} is too large.`);
+    return parseTestCommands(fs.readFileSync(full, 'utf8'));
+  }
+  return [];
+}

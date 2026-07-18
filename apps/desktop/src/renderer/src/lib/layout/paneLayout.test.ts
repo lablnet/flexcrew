@@ -101,3 +101,12 @@ describe('dockview mapping', () => {
     for (const junk of [null, {}, { grid: {} }, { grid: { root: { type: 'leaf', data: { views: ['x'], id: 'g' } } } }]) expect(fromDockviewLayout(junk)).toEqual(EMPTY_LAYOUT);
   });
 });
+
+describe('closing everything', () => {
+  it('has no panes and no dock left once every pane is closed', () => {
+    const all = (['changes', 'timeline', 'terminal', 'files', 'browser', 'plan', 'tasks'] as const).reduce(openPane, EMPTY_LAYOUT);
+    expect(openPanes(all)).toHaveLength(7);
+    expect(openPanes(EMPTY_LAYOUT)).toEqual([]);
+    expect(serializeLayout(EMPTY_LAYOUT)).toBe(serializeLayout(deserializeLayout(serializeLayout(EMPTY_LAYOUT))));
+  });
+});

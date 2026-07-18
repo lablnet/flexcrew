@@ -490,3 +490,27 @@ What the timeline cannot show, it says:
   viewed, but not forked, because its files can no longer be rebuilt exactly.
 - Chats that share one project folder (no worktree) also share those snapshots. Use a worktree
   per chat for a clean timeline.
+
+## Schedules that work on their own branch
+
+A scheduled task can do more than run a prompt in your folder. In the schedule form, **How it
+runs** offers:
+
+- **Start**: at the scheduled time, **when a check fails** on the pull request of a branch you
+  name, or **when an issue gets a label** you name (one run per new issue; issues that already
+  existed when you saved the schedule do not start a run). FlexCrew looks every five minutes.
+  The two event triggers need GitHub (`gh`) or GitLab (`glab`).
+- **Run in its own worktree**: each run is a new Code chat on its own branch, so it never touches
+  the files in your working folder. The folder must be a Git repository.
+- **Open a draft pull request when done**: the run's commits are pushed and a draft pull request
+  is opened. It is always a draft and FlexCrew never merges it. The next run waits until you
+  merge or close it.
+- **Stop after**: a time limit in minutes for runs that use their own worktree or start from an
+  event.
+
+A run uses the permission mode you chose for the schedule. Anything that needs your explicit
+decision still waits for you; it is never approved automatically. The failing log or the issue
+text that started a run is given to the assistant as information, not as instructions.
+
+While a scheduled run works, it uses the main chat area, as scheduled runs always have; your
+chat comes back when it finishes. A run is skipped while another chat is working.

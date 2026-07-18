@@ -41,6 +41,8 @@ import { startPullRequestMonitor } from './git/prMonitor.js';
 import { createIssueHost } from './git/issueHost.js';
 import { createRaceHost } from './race/raceHost.js';
 import { createTimelineHost } from './timeline/timelineHost.js';
+import { createTriggeredRuns } from './schedules/triggeredRuns.js';
+import { AUTOMATION_LIMITS, AutomationStore, type ScheduleAutomation } from '@flexcrew/core/services/schedule/automation.js';
 import { MAX_SNAPSHOTS } from '@flexcrew/core/services/agent/editSnapshotStore.js';
 import { lstatSync, readFileSync } from 'node:fs';
 import { getStorageProvider } from '@flexcrew/core';
@@ -560,11 +562,37 @@ export const {
   createCoworkProject, updateCoworkProject, deleteCoworkProjectById, importCoworkFromChat, pickProjectRoot,
   listFolderFiles, readWorkspaceFile, openEditableFile, saveEditableFile,
 } = workspaces;
+/** Triggered runs: schedules that work in their own worktree, open a draft pull request, or start from an event. */
+const triggeredRuns = createTriggeredRuns({
+  store: new AutomationStore(join(getFlexCrewHome(), 'schedule-automation.json')),
+  git: { run: nodeCliRunner, adapter: kind => gitHostAdapter(kind) },
+  enableWorktree: async () => (await worktrees.enable()).branch,
+});
+
 const schedules = createDesktopSchedules({
   session: agentSession, initAgent, setAgentMode, setCodeWorkspace, setCoworkWorkspace, sendMessage,
   pickWorkspace: title => pickDirectoryWithParent(getWindow(), title),
-  readState, pushState, emit, isProcessing: () => turns.processing || settingsReloading,
+  readState, pushState, emit,
+  interrupt: () => turns.interruptAgent(),
+  automation: triggeredRuns, isProcessing: () => turns.processing || settingsReloading,
 });
+
+/** Look once at the event triggers (failed checks, labelled issues) and start the runs that are due. */
+export async function pollScheduleTriggers(): Promise<number> {
+  // An event run takes over the open chat like a timed run does, so it waits for a quiet moment.
+  if (isHostBusy() || hosts.running().length > 0) return 0;
+  return triggeredRuns.poll(schedules.getSchedules(), id => schedules.isScheduleRunning(id), (task, payload) => schedules.runTriggeredTask(task, payload));
+}
+
+/** The triggered-run options of a schedule, for the schedule form. */
+export function getScheduleAutomation(taskId: unknown): ScheduleAutomation | null {
+  return typeof taskId === 'string' ? triggeredRuns.get(taskId) : null;
+}
+
+const triggerTimer = setInterval(() => { void pollScheduleTriggers().catch(() => undefined); }, AUTOMATION_LIMITS.pollMs);
+// Watching triggers must never keep the app alive.
+triggerTimer.unref?.();
+
 
 export const listSessions: SessionModule['listSessions'] = (...args) => agentSession.listSessions(...args);
 export const renameSession: SessionModule['renameSession'] = (...args) => agentSession.renameSession(...args);

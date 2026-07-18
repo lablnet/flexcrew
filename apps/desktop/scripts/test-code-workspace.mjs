@@ -5,7 +5,7 @@
  */
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, resolve, join } from 'node:path';
-import { mkdtempSync, writeFileSync, writeSync, rmSync, mkdirSync, realpathSync, existsSync, readFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync, writeSync, rmSync, mkdirSync, realpathSync, existsSync, readFileSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
@@ -1122,6 +1122,27 @@ try {
   assert.ok(userTurns(await evaluate('window.agentApi.getState()')).includes('write two'), 'The original conversation is intact');
   await evaluate(`window.agentApi.setPermissionMode('ask')`);
   step('timeline: turns list their files, a turn shows its own diff, and a fork gets that turn\'s files and history in a new worktree');
+
+  // ---- Triggered runs: a schedule that works in its own worktree --------------------------------
+  const schedInput = { name: 'Nightly tidy', prompt: 'tidy up', frequency: 'manual', workDir: repoProject, permissionMode: 'act' };
+  assert.ok(await evaluate(`window.agentApi.saveSchedule(${JSON.stringify({ ...schedInput, automation: { draftPullRequest: true } })}).then(() => false, e => /worktree/.test(e.message))`), 'A draft pull request without a worktree must be refused');
+  assert.equal((await evaluate('window.agentApi.getState()')).schedules.some(task => task.name === 'Nightly tidy'), false, 'A refused schedule must not be saved');
+  const withSchedule = await api('saveSchedule', { ...schedInput, automation: { worktree: true, maxMinutes: 5 } });
+  const tidy = withSchedule.schedules.find(task => task.name === 'Nightly tidy');
+  assert.deepEqual(await api('scheduleAutomation', tidy.id), { trigger: { kind: 'time' }, worktree: true, draftPullRequest: false, maxMinutes: 5 });
+  const chatBeforeRun = (await evaluate('window.agentApi.getState()')).sessionName;
+  const worktreesBefore = new Set(readdirSync(join(repoProject, '.flexcrew', 'worktrees')));
+  script = [{ tool: 'write_file', args: { path: 'sched.txt', content: 'by schedule' } }, 'Tidied.'];
+  await api('runSchedule', tidy.id);
+  await waitFor(async () => (await evaluate(`window.agentApi.getScheduleRuns(${JSON.stringify(tidy.id)})`))[0]?.status === 'success', 'The scheduled run did not finish', 40000);
+  const runWorktree = readdirSync(join(repoProject, '.flexcrew', 'worktrees')).find(name => !worktreesBefore.has(name) && !name.endsWith('.json'));
+  assert.ok(runWorktree, 'The run must get its own worktree');
+  assert.equal(readFileSync(join(repoProject, '.flexcrew', 'worktrees', runWorktree, 'sched.txt'), 'utf8').trim(), 'by schedule', 'The run works in its worktree');
+  assert.equal(existsSync(join(repoProject, 'sched.txt')), false, 'The project folder is not touched');
+  await waitFor(async () => (await evaluate('window.agentApi.getState()')).sessionName === chatBeforeRun, 'The chat that was open did not come back after the run');
+  assert.equal(await api('pollScheduleTriggers'), 0, 'A time schedule is not started by the event poll');
+  await evaluate(`window.agentApi.setPermissionMode('ask')`);
+  step('schedule: a run in its own worktree works on its own branch, leaves the project folder alone, and invalid options are refused');
 
   say('Code workspace: all checks passed.');
   await leave(0);

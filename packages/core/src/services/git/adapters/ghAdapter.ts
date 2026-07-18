@@ -115,8 +115,8 @@ export function createGhAdapter(run: CliRunner): GitHostPort {
       return result.code === 0 ? result.stdout.slice(-PR_LIMITS.logChars) : '';
     },
 
-    async listIssues(cwd) {
-      const result = await gh(cwd, ['issue', 'list', '--state', 'open', '--limit', String(ISSUE_LIMITS.list), '--json', 'number,title,url']);
+    async listIssues(cwd, options) {
+      const result = await gh(cwd, ['issue', 'list', '--state', 'open', '--limit', String(ISSUE_LIMITS.list), '--json', 'number,title,url', ...(options?.label ? ['--label', options.label] : [])]);
       if (result.code !== 0) throw failed(result.stderr, 'Could not read the issues');
       const list = json(result.stdout, 'issues');
       return (Array.isArray(list) ? list : []).flatMap(entry => {

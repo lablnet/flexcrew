@@ -22,7 +22,7 @@ import {
   listSkills,
   setAgentMode,
   setPermissionMode,
-  resumeBudget, dismissSessionNote, setSessionNotesBlocked, pullRequests, issues, races, timeline,
+  resumeBudget, dismissSessionNote, setSessionNotesBlocked, pullRequests, issues, races, timeline, getScheduleAutomation, pollScheduleTriggers,
   getSessionChanges,
   revertSessionFile,
   enableWorktree,
@@ -183,6 +183,10 @@ export function registerSessionIpcHandlers(
   handle('pr:create', (_e, input: unknown) => pullRequests.create(input));
   handle('pr:merge-when-ready', () => pullRequests.mergeWhenReady());
   handle('pr:set-auto-fix', (_e, on: unknown) => pullRequests.setAutoFix(on));
+
+  // Triggered runs: the options of a schedule (for its form) and a manual look at the event triggers.
+  handle('schedule:automation', (_e, taskId: unknown) => getScheduleAutomation(taskId));
+  handle('schedule:poll-triggers', () => pollScheduleTriggers());
 
   // Timeline of the open Code chat. A fork opens the new chat, so the new state is returned.
   handle('timeline:view', () => timeline.view());

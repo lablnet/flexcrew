@@ -85,7 +85,7 @@ export interface GitHostPort {
   getFailedLog(cwd: string, check: CheckRun): Promise<string>;
   enableAutoMerge(cwd: string, pullRequest: PullRequest): Promise<void>;
   /** Open issues, most recently updated first. Present when `capabilities.issues` is set. */
-  listIssues?(cwd: string): Promise<IssueSummary[]>;
+  listIssues?(cwd: string, options?: { label?: string }): Promise<IssueSummary[]>;
   getIssue?(cwd: string, number: number): Promise<Issue>;
 }
 

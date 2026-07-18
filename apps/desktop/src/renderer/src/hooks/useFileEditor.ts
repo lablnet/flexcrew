@@ -58,6 +58,9 @@ export function useFileEditor(filePath: string | null) {
     if (fileAutoSave.get() && canSave(latest.current)) await save();
   }, [save]);
 
+  // A file replaced by another one (docked pane) is saved the same way a closed one is.
+  useEffect(() => () => { void flush(); }, [flush]);
+
   return {
     state,
     autoSave,

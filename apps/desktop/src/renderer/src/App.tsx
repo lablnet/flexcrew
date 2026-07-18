@@ -41,6 +41,8 @@ import { useTimeline } from './hooks/useTimeline.js';
 import { TimelineDialog } from './components/timeline/TimelineDialog.js';
 import { useWorkspaceDock } from './hooks/useWorkspaceDock.js';
 import { WorkspaceDock } from './components/dock/WorkspaceDock.js';
+import { FilePane } from './components/dock/FilePane.js';
+import { TerminalPane } from './components/terminal/TerminalDrawer.js';
 import type { PaneId } from './lib/layout/paneLayout.js';
 import { RaceDialog } from './components/race/RaceDialog.js';
 import { IssuePicker } from './components/review/IssuePicker.js';
@@ -179,6 +181,12 @@ export function App() {
   const dockAvailable = (isCodeChat || state?.agentMode === 'cowork') && (navigation.mainView === 'code' || navigation.mainView === 'cowork');
   const changesDocked = dockAvailable && dock.isOpen('changes');
   const timelineDocked = dockAvailable && isCodeChat && dock.isOpen('timeline');
+  const terminalDocked = dockAvailable && dock.isOpen('terminal');
+  const filesDocked = dockAvailable && dock.isOpen('files');
+  const dockTerminal = useCallback(() => dock.open('terminal'), [dock.open]);
+  const undockTerminal = useCallback(() => dock.close('terminal'), [dock.close]);
+  const dockFiles = useCallback(() => dock.open('files'), [dock.open]);
+  const undockFiles = useCallback(() => dock.close('files'), [dock.close]);
   const changesPane = useChangesPane({ open: changesOpen || changesDocked, sessionName: state?.sessionName, send: sendReview, onClose: closeChanges });
   const pullRequest = usePullRequest({ active: (changesOpen || changesDocked) && isCodeChat, sessionName: state?.sessionName });
   const pullRequestEvents = usePullRequestEvents(state?.sessionName, sendReview);
@@ -282,9 +290,12 @@ export function App() {
   // Timeline belongs to Code chats; in a Cowork chat a remembered Timeline pane is simply not shown.
   const dockPanes = dock.panes.filter(pane => pane !== 'timeline' || isCodeChat);
   const dockShown = dockAvailable && dockPanes.length > 0;
-  const renderDockPane = (pane: PaneId) => (pane === 'changes'
-    ? <ChangesPane docked open pane={changesPane} pullRequest={isCodeChat ? pullRequest : undefined} busy={agent.processing} onClose={() => dock.close('changes')} />
-    : <TimelineDialog docked open timeline={timeline} busy={agent.processing} onClose={() => dock.close('timeline')} />);
+  const renderDockPane = (pane: PaneId) => {
+    if (pane === 'changes') return <ChangesPane docked open pane={changesPane} pullRequest={isCodeChat ? pullRequest : undefined} busy={agent.processing} onClose={() => dock.close('changes')} />;
+    if (pane === 'timeline') return <TimelineDialog docked open timeline={timeline} busy={agent.processing} onClose={() => dock.close('timeline')} />;
+    if (pane === 'terminal') return <TerminalPane />;
+    return <FilePane onClose={undockFiles} />;
+  };
 
   if (!agent.ready) return <><AppLoadingScreen />{settingsPage}</>;
   if (!agent.state) return <><AppErrorScreen message={agent.error ?? 'Agent did not initialize.'} onRetry={() => void agent.retryInit()} onOpenSettings={() => settings.show()} />{settingsPage}</>;
@@ -311,9 +322,10 @@ export function App() {
       onApprove={agent.approve}
     >
     <SideChatLauncherContext.Provider value={anchor ? sideChat : null}>
-      <FileViewerProvider>
+      <FileViewerProvider docked={filesDocked} onDock={dockAvailable ? dockFiles : undefined} onShowDocked={dockFiles} sessionName={agent.state.sessionName}>
       <TerminalProvider sessionName={agent.state.sessionName}
-        canOpenShell={agent.state.agentMode === 'build' && !agent.state.viewingScheduleRun && !!(agent.state.worktree?.path ?? agent.state.codeWorkspaceFolder)}>
+        canOpenShell={agent.state.agentMode === 'build' && !agent.state.viewingScheduleRun && !!(agent.state.worktree?.path ?? agent.state.codeWorkspaceFolder)}
+        docked={terminalDocked} onDock={dockAvailable ? dockTerminal : undefined} onUndock={undockTerminal}>
       <DesktopChatHost canRunCommands={modeRunsCommands(agent.state.agentMode) && !agent.state.viewingScheduleRun}>
       <SessionTitlesProvider value={titleApi}>
       <MessageBranchingProvider value={messageBranching}>
@@ -361,7 +373,7 @@ export function App() {
         }
       >
         <div className="flex h-full min-w-0">
-          <div className="h-full min-w-0 flex-1">
+          <div className={dockShown ? 'h-full min-w-[420px] flex-1' : 'h-full min-w-0 flex-1'}>
         <MainContent
           mainView={navigation.mainView}
           activeTab={navigation.activeTab}

@@ -517,10 +517,16 @@ chat comes back when it finishes. A run is skipped while another chat is working
 
 ## Panes beside the chat
 
-Changes and Timeline no longer have to cover the chat. Open either one and press **Dock** in its
-header: it moves into a panel on the right of the chat and stays there while you keep working.
+Changes, Timeline, the terminal and the file viewer no longer have to cover the chat or sit under
+it. Open one and press **Dock** in its header (for the terminal, the dock icon in its tab bar): it
+moves into a panel on the right of the chat and stays there while you keep working.
 
-- With both docked they are tabs. Drag a tab to an edge of the panel to put the two side by side
+- A docked terminal keeps its tabs and running commands; closing the pane puts it back under the
+  chat, nothing is stopped.
+- A docked file pane shows the file you last opened from the chat, one file at a time. Opening
+  another file saves the one it replaces (with auto-save on) and shows the new one.
+
+- Several docked panes are tabs. Drag a tab to an edge of the panel to put the two side by side
   or one above the other, and drag the line between them to resize.
 - Drag the left edge of the panel to make it wider or narrower.
 - Close a pane with its own close button or the one on its tab. Closing the last pane removes the
@@ -528,6 +534,6 @@ header: it moves into a panel on the right of the chat and stays there while you
 - Each chat remembers its own arrangement, also after a restart. Another chat starts without a
   panel until you dock something there.
 
-Docking is offered in Code and Cowork chats (Timeline in Code chats only). The terminal, files,
-the browser and plans are not dockable yet, two chats cannot be shown side by side yet, and a
+Docking is offered in Code and Cowork chats (Timeline in Code chats only). The browser
+and plans are not dockable yet, two chats cannot be shown side by side yet, and a
 pane cannot be moved to its own window.

@@ -1,8 +1,8 @@
 import { useTheme, useCopyToClipboard } from '@flexcrew/ui';
 import Editor, { loader } from '@monaco-editor/react';
 import * as monaco from 'monaco-editor';
-import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@lablnet/ui';
 import { ExternalLink, X, Copy, Check, FileCode } from 'lucide-react';
+import { DockButton, PaneDescription, PaneFrame, PaneTitle } from '../dock/PaneFrame.js';
 import { useFileEditor } from '../../hooks/useFileEditor.js';
 import { conflictMessage, editorLanguage, fileStatus, type FileStatusTone } from '../../lib/fileEditor.js';
 
@@ -12,6 +12,9 @@ loader.config({ monaco });
 interface FileViewerModalProps {
   filePath: string | null;
   onClose: () => void;
+  /** Shown in the dock beside the chat instead of as a dialog. */
+  docked?: boolean;
+  onDock?: () => void;
 }
 
 const headerButton = 'inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 text-xs text-subtle transition hover:bg-white/[0.08] hover:text-white disabled:opacity-40 cursor-pointer';
@@ -21,7 +24,7 @@ const toneClass: Record<FileStatusTone, string> = { muted: 'text-subtle', ok: 't
  * File pane: opens a workspace file in Monaco and lets the user edit it. Auto-save is on by
  * default; with it off the header shows Save and Cancel. All logic lives in `useFileEditor`.
  */
-export function FileViewerModal({ filePath, onClose }: FileViewerModalProps) {
+export function FileViewerModal({ filePath, onClose, docked, onDock }: FileViewerModalProps) {
   const { resolvedMode } = useTheme();
   const editor = useFileEditor(filePath);
   const { copied, copy } = useCopyToClipboard();
@@ -36,25 +39,26 @@ export function FileViewerModal({ filePath, onClose }: FileViewerModalProps) {
   const close = () => { void editor.flush().finally(onClose); };
 
   return (
-    <Dialog open onOpenChange={(open) => !open && close()}>
-      <DialogContent className="!max-w-5xl w-[94vw] h-[86vh] !p-0 overflow-hidden flex flex-col gap-0 bg-surface-sidebar border-white/10 text-white shadow-2xl [&>button[aria-label=Close]]:hidden [&>button:last-child]:hidden">
+    <PaneFrame docked={docked} label="File" onClose={close}
+      dialogClassName="!max-w-5xl w-[94vw] h-[86vh] !p-0 overflow-hidden flex flex-col gap-0 bg-surface-sidebar border-white/10 text-white shadow-2xl [&>button[aria-label=Close]]:hidden [&>button:last-child]:hidden">
         <div className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-white/[0.08] bg-surface-elevated px-4">
           <div className="flex min-w-0 items-center gap-2.5">
             <div className="grid size-8 shrink-0 place-items-center rounded-lg bg-indigo-500/15 text-indigo-300">
               <FileCode size={18} />
             </div>
             <div className="min-w-0 flex-1">
-              <DialogTitle className="m-0 flex items-center gap-2 truncate text-sm font-semibold text-white">
+              <PaneTitle docked={docked} className="m-0 flex items-center gap-2 truncate text-sm font-semibold text-white">
                 <span className="truncate">{fileName}</span>
                 {status.text && <span role="status" className={`shrink-0 text-[11px] font-normal ${toneClass[status.tone]}`}>{status.text}</span>}
-              </DialogTitle>
-              <DialogDescription className="m-0 mt-0.5 truncate text-[11px] text-subtle font-mono">
+              </PaneTitle>
+              <PaneDescription docked={docked} className="m-0 mt-0.5 truncate text-[11px] text-subtle font-mono">
                 {ready?.fullPath || filePath}
-              </DialogDescription>
+              </PaneDescription>
             </div>
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
+            <DockButton onDock={docked ? undefined : onDock} className={headerButton} />
             {ready && !ready.readOnlyReason && (
               <>
                 <label className="mr-1 flex cursor-pointer items-center gap-1.5 text-xs text-subtle" title="Save changes automatically a moment after you stop typing">
@@ -77,7 +81,7 @@ export function FileViewerModal({ filePath, onClose }: FileViewerModalProps) {
               <ExternalLink size={13} />
               <span>Open in Editor</span>
             </button>
-            <button type="button" onClick={close} aria-label="Close viewer" title="Close viewer (Esc)" className="grid size-8 place-items-center rounded-lg text-subtle hover:bg-white/[0.08] hover:text-white transition cursor-pointer">
+            <button type="button" onClick={close} aria-label="Close viewer" title={docked ? 'Close this pane' : 'Close viewer (Esc)'} className="grid size-8 place-items-center rounded-lg text-subtle hover:bg-white/[0.08] hover:text-white transition cursor-pointer">
               <X size={17} />
             </button>
           </div>
@@ -135,7 +139,6 @@ export function FileViewerModal({ filePath, onClose }: FileViewerModalProps) {
             />
           )}
         </div>
-      </DialogContent>
-    </Dialog>
+    </PaneFrame>
   );
 }

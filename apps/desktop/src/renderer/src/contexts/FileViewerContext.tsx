@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { FileViewerModal } from '../components/modals/FileViewerModal.js';
 
 interface FileViewerContextValue {
@@ -21,23 +21,40 @@ export function useFileViewer(): FileViewerContextValue {
   return ctx;
 }
 
-export function FileViewerProvider({ children }: { children: ReactNode }) {
+interface FileViewerProviderProps {
+  /** The file is shown in the dock beside the chat (by `FilePane`), so no dialog is drawn here. */
+  docked?: boolean;
+  /** Move the open file into the dock. Absent where the chat has no dock. */
+  onDock?: () => void;
+  /** A file was opened while docked: bring the pane to the front. */
+  onShowDocked?: () => void;
+  /** The file belongs to this chat; another chat starts with none open. */
+  sessionName?: string;
+  children: ReactNode;
+}
+
+export function FileViewerProvider({ docked = false, onDock, onShowDocked, sessionName, children }: FileViewerProviderProps) {
   const [activeFilePath, setActiveFilePath] = useState<string | null>(null);
 
-  const openFile = (filePath: string) => {
+  // A docked file stays on screen, so it must not follow the user into another chat (the dialog
+  // form covers the app and is closed by hand, as before).
+  const wasDocked = useRef(docked);
+  wasDocked.current = docked;
+  useEffect(() => { if (wasDocked.current) setActiveFilePath(null); }, [sessionName]);
+
+  const openFile = useCallback((filePath: string) => {
     if (!filePath || filePath === '/dev/null') return;
     setActiveFilePath(filePath);
-  };
+    if (docked) onShowDocked?.();
+  }, [docked, onShowDocked]);
 
-  const closeFile = () => {
-    setActiveFilePath(null);
-  };
+  const closeFile = useCallback(() => setActiveFilePath(null), []);
+  const value = useMemo(() => ({ openFile, closeFile, activeFilePath }), [openFile, closeFile, activeFilePath]);
 
   return (
-    <FileViewerContext.Provider value={{ openFile, closeFile, activeFilePath }}>
+    <FileViewerContext.Provider value={value}>
       {children}
-      <FileViewerModal filePath={activeFilePath} onClose={closeFile} />
+      {!docked && <FileViewerModal filePath={activeFilePath} onClose={closeFile} onDock={onDock} />}
     </FileViewerContext.Provider>
   );
 }
-

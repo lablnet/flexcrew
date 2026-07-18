@@ -9,7 +9,7 @@ const PREFILL_DELAY_MS = 250;
 
 interface IssuePickerOptions {
   open: boolean;
-  newSession: (mode?: AgentMode) => Promise<unknown>;
+  newSession: (mode?: AgentMode, options?: { keepWorkspace?: boolean }) => Promise<unknown>;
   onClose: () => void;
 }
 
@@ -56,7 +56,7 @@ export function useIssuePicker({ open, newSession, onClose }: IssuePickerOptions
     setStarting(issue.number);
     setError(null);
     try {
-      await newSession('build');
+      await newSession('build', { keepWorkspace: true });
       const { prompt } = await window.agentApi.startFromIssue(issue.number);
       onClose();
       window.setTimeout(() => dispatchAppCommand({ type: 'prefill-composer', text: prompt }), PREFILL_DELAY_MS);

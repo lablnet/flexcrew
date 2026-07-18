@@ -116,8 +116,10 @@ export function registerSessionIpcHandlers(
     return switchSession(requireName(name));
   });
 
-  handle('agent:new-session', async (_e, mode?: AgentMode) => {
-    return createSession(mode);
+  handle('agent:new-session', async (_e, mode?: AgentMode, options?: unknown) => {
+    // A follow-up chat (suggested task, issue) stays in the folder the current chat uses.
+    const keepWorkspace = !!options && typeof options === 'object' && (options as { keepWorkspace?: unknown }).keepWorkspace === true;
+    return createSession(mode, undefined, { keepWorkspace });
   });
 
   handle(

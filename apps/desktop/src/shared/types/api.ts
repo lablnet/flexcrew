@@ -280,8 +280,10 @@ export interface AgentApi {
   /** Finds chats whose message text contains the query (min 2 chars), one hit per chat. */
   searchSessions: (query: string) => Promise<SessionSearchHit[]>;
   switchSession: (name: string) => Promise<DesktopAgentState>;
+  /** `keepWorkspace` opens the new chat in the folder the current one uses (follow-up tasks, issues). */
   newSession: (
-    mode?: import('@flexcrew/core/types/agent.js').AgentMode
+    mode?: import('@flexcrew/core/types/agent.js').AgentMode,
+    options?: { keepWorkspace?: boolean }
   ) => Promise<DesktopAgentState>;
   sendMessage: (
     text: string,

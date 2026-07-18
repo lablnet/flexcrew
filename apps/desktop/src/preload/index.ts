@@ -254,8 +254,9 @@ const agentApi = {
   switchSession: (name: string): Promise<DesktopAgentState> =>
     ipcRenderer.invoke('agent:switch-session', name),
   newSession: (
-    mode?: import('@flexcrew/core/types/agent.js').AgentMode
-  ): Promise<DesktopAgentState> => ipcRenderer.invoke('agent:new-session', mode),
+    mode?: import('@flexcrew/core/types/agent.js').AgentMode,
+    options?: { keepWorkspace?: boolean }
+  ): Promise<DesktopAgentState> => ipcRenderer.invoke('agent:new-session', mode, options),
   sendMessage: (
     text: string,
     attachmentInputs?: StagedAttachmentInput[],

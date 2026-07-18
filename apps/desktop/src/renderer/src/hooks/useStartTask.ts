@@ -7,7 +7,7 @@ const PREFILL_DELAY_MS = 250;
 
 interface StartTaskOptions {
   mode: AgentMode;
-  newSession: (mode?: AgentMode) => Promise<unknown>;
+  newSession: (mode?: AgentMode, options?: { keepWorkspace?: boolean }) => Promise<unknown>;
 }
 
 /**
@@ -21,7 +21,7 @@ export function useStartTask({ mode, newSession }: StartTaskOptions) {
 
   return useCallback(async (task: { prompt: string; worktree: boolean }) => {
     const { mode: current, newSession: create } = latest.current;
-    await create(current);
+    await create(current, { keepWorkspace: true });
     if (task.worktree && current === 'build') {
       // Not a Git folder, or no folder yet: the chat simply starts without a worktree.
       await window.agentApi.enableWorktree().catch(() => undefined);

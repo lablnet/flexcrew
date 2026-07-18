@@ -108,12 +108,12 @@ export function useDesktopAgent() {
   );
 
   const newSession = useCallback(
-    async (mode?: import('@flexcrew/core/types/agent.js').AgentMode) => {
+    async (mode?: import('@flexcrew/core/types/agent.js').AgentMode, options?: { keepWorkspace?: boolean }) => {
       setError(null);
       setPendingApproval(null);
       setPendingQA(null);
       try {
-        const s = await window.agentApi.newSession(mode);
+        const s = await window.agentApi.newSession(mode, options);
         setState(s);
         setStreamText('');
         setLiveMessages([]);

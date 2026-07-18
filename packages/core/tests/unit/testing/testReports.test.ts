@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseTestReport, testReportSummary, TEST_REPORT_LIMITS } from '../../../src/services/testing/testReports.js';
-import { testFailuresAsFindings } from '../../../src/services/testing/testFindings.js';
+import { isTestRunReview, rerunFailedTestsMessage, testFailuresAsFindings } from '../../../src/services/testing/testFindings.js';
 import { parseReviewFindings } from '../../../src/services/review/findings.js';
 
 describe('Vitest / Jest JSON', () => {
@@ -85,5 +85,20 @@ describe('bounds and the findings card', () => {
     expect(parseReviewFindings(JSON.parse(JSON.stringify(review)))).toEqual(review);
     expect(review.findings[0]).toMatchObject({ file: 'src/math.test.js', line: 8, severity: 'high', summary: 'Test failed: divides' });
     expect(review.target).toContain('1 failed, 1 passed');
+  });
+});
+
+describe('failed tests card actions', () => {
+  const report = { passed: 1, failed: 2, skipped: 0, failures: [{ name: 'adds', file: 'src/a.test.ts', line: 4, message: 'boom' }, { name: 'subtracts', message: 'bang' }] } as unknown as Parameters<typeof testFailuresAsFindings>[0];
+  it('tells a test list from a code review and asks to run only the failures', () => {
+    const review = testFailuresAsFindings(report, 'pnpm test');
+    expect(isTestRunReview(review)).toBe(true);
+    expect(isTestRunReview({ target: 'the working tree', findings: review.findings })).toBe(false);
+    expect(isTestRunReview({ target: review.target, findings: [{ ...review.findings[0]!, summary: 'A real bug' }] })).toBe(false);
+    const message = rerunFailedTestsMessage(review.findings);
+    expect(message).toContain('2 failed tests');
+    expect(message).toContain('- adds (src/a.test.ts:4)');
+    expect(message).toContain('- subtracts\n'.trim());
+    expect(rerunFailedTestsMessage([])).toBe('');
   });
 });

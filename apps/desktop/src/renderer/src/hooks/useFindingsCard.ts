@@ -1,6 +1,7 @@
 import { useCallback, useMemo, useState } from 'react';
 import { useMessageQueueApi } from '@flexcrew/ui';
 import { fixAllFindingsMessage, fixFindingMessage, groupFindingsByFile, type Finding, type ReviewFindings } from '@flexcrew/core/services/review/findings.js';
+import { isTestRunReview, rerunFailedTestsMessage } from '@flexcrew/core/services/testing/testFindings.js';
 import { dispatchAppCommand } from '../lib/appCommands.js';
 
 export type FindingState = 'open' | 'dismissed' | 'sent';
@@ -36,7 +37,13 @@ export function useFindingsCard(review: ReviewFindings) {
     if (open.length && queue.submit(fixAllFindingsMessage(open))) mark(open.map(finding => finding.id), 'sent');
   }, [open, queue, mark]);
 
+  const rerun = useCallback(() => {
+    if (open.length && queue.submit(rerunFailedTestsMessage(open))) mark(open.map(finding => finding.id), 'sent');
+  }, [open, queue, mark]);
+
   return {
+    isTestRun: useMemo(() => isTestRunReview(review), [review]),
+    rerun,
     groups: useMemo(() => groupFindingsByFile(review.findings), [review.findings]),
     openCount: open.length,
     stateOf: (finding: Finding): FindingState => closed[finding.id] ?? 'open',

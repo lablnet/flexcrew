@@ -18,7 +18,7 @@ const desktop = resolve(dirname(fileURLToPath(import.meta.url)), '..');
  * `--only <name>[,<name>...]` (or FLEXCREW_TEST_ONLY=<names>), after the groups it needs
  * (`group(name, needs, ...)` below). `--list` prints the names; no selection runs everything.
  */
-const GROUP_NAMES = ['deep-links', 'terminal', 'context', 'plan-modes', 'auto-mode', 'spending', 'file-pane', 'changes-pane', 'code-review', 'screenshots', 'parallel', 'suggestions', 'worktree', 'pull-request', 'other-chats', 'preview', 'test-results', 'terminal-isolation', 'new-chat', 'race', 'timeline', 'dock', 'tasks', 'pop-out', 'chat-window', 'schedules'];
+const GROUP_NAMES = ['deep-links', 'terminal', 'context', 'plan-modes', 'auto-mode', 'spending', 'file-pane', 'changes-pane', 'code-review', 'screenshots', 'parallel', 'suggestions', 'worktree', 'pull-request', 'other-chats', 'preview', 'test-results', 'terminal-isolation', 'new-chat', 'race', 'timeline', 'dock', 'tasks', 'pop-out', 'chat-window', 'schedules', 'layout'];
 function selectedGroups() {
   const args = process.argv.slice(2);
   const index = args.findIndex(arg => arg === '--only' || arg.startsWith('--only='));
@@ -1575,6 +1575,47 @@ try {
     await evaluate(`window.agentApi.setPermissionMode('ask')`);
     step('schedule: a run in its own worktree works on its own branch, leaves the project folder alone, and invalid options are refused');
 
+  });
+
+  group('layout', ['deep-links'], async () => {
+  // ---- Window layout: the shell, the chat and the terminal each keep their own place ---------------
+    const geometry = () => evaluate(`(() => {
+      const box = element => { if (!element) return null; const r = element.getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), right: Math.round(r.right), width: Math.round(r.width), height: Math.round(r.height) }; };
+      const withText = text => Array.from(document.querySelectorAll('button, h1, h2, span')).find(el => el.textContent.trim() === text);
+      return { win: { w: innerWidth, h: innerHeight }, overflowY: document.documentElement.scrollHeight - innerHeight, overflowX: document.documentElement.scrollWidth - innerWidth,
+        sideChat: box(withText('Side Chat')), terminal: box(document.querySelector('section[aria-label="Terminal"]')) };
+    })()`);
+    // A brand-new, empty Code chat: its composer sits in the middle of the page.
+    await api('newSession', 'build', { keepWorkspace: true });
+    await waitFor(async () => (await evaluate('window.agentApi.getState()')).messages.length === 0, 'The new chat was not empty');
+    let g = await geometry();
+    assert.ok(g.overflowY <= 1 && g.overflowX <= 1, `The page must not scroll: ${JSON.stringify(g)}`);
+    assert.ok(g.sideChat && g.sideChat.top >= 0 && g.sideChat.top < 90, `The chat header must stay at the top of the window: ${JSON.stringify(g.sideChat)}`);
+    // Opening the terminal from the button under the composer.
+    assert.equal(await evaluate(`(() => { const b = Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim().startsWith('Terminal')); if (!b) return false; b.click(); return true; })()`), true, 'The empty chat must offer a terminal');
+    await waitFor(() => evaluate(`!!document.querySelector('section[aria-label="Terminal"] .xterm-rows')`), 'The terminal did not open');
+    await waitFor(() => evaluate(`document.querySelector('section[aria-label="Terminal"] .xterm-rows')?.textContent.trim().length > 3`), 'The shell prompt did not appear');
+    await sleep(500);
+    g = await geometry();
+    assert.ok(g.overflowY <= 1 && g.overflowX <= 1, `Opening the terminal must not make the page scroll: ${JSON.stringify(g)}`);
+    assert.ok(g.sideChat.top >= 0 && g.sideChat.top < 90, `The chat header must stay at the top with the terminal open: ${JSON.stringify(g.sideChat)}`);
+    assert.ok(g.terminal.bottom >= g.win.h - 40, `The terminal sits at the bottom of the window, not in the middle: ${JSON.stringify(g.terminal)} in ${g.win.h}px`);
+    assert.ok(g.terminal.height < g.win.h / 2, `The terminal is a strip, not half the window: ${JSON.stringify(g.terminal)}`);
+    // The prompt is drawn in a monospace grid: about 7 px a character at 12 px, not spread across the row.
+    const cell = await evaluate(`(() => { const row = Array.from(document.querySelectorAll('section[aria-label="Terminal"] .xterm-rows > div')).find(r => r.textContent.trim().length > 8); if (!row) return null; const text = row.textContent.replace(/\\s+$/, ''); const range = document.createRange(); range.selectNodeContents(row); return range.getBoundingClientRect().width / Math.max(row.textContent.length, 1); })()`);
+    assert.ok(cell !== null && cell > 4 && cell < 11, `Terminal characters must be monospace-sized (got ${cell}px per cell)`);
+    await shot('layout-empty-code-terminal');
+    // Chat and Design keep the same shell: nothing scrolls, the header stays, the content fills the window.
+    for (const mode of ['chat', 'design']) {
+      await api('setMode', mode);
+      await waitFor(async () => (await evaluate('window.agentApi.getState()')).agentMode === mode, `${mode} mode did not open`);
+      await sleep(300);
+      g = await geometry();
+      assert.ok(g.overflowY <= 1 && g.overflowX <= 1, `${mode} mode must not scroll the page: ${JSON.stringify(g)}`);
+      await shot(`layout-${mode}`);
+    }
+    await api('setMode', 'build');
+    step('layout: an empty Code chat keeps its header on top and the terminal at the bottom in a monospace grid; Chat and Design do not scroll the page');
   });
 
   for (const name of GROUP_NAMES) if (!registry.has(name)) throw new Error(`Group ${name} is not defined`);

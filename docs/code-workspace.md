@@ -394,3 +394,31 @@ assistant or you stop it, the chat is deleted, or FlexCrew quits. A project that
 
 While a server with auto-verify is running, the assistant is reminded each turn to reload the
 page, check its console and network for errors and take a screenshot after it edits files.
+
+## Pull requests
+
+In a Code chat, open **Changes**. The bar under the title shows the pull request of the branch
+you are on.
+
+- **Create pull request** suggests a title and description from your commits. Edit them, tick
+  **Draft** if you want, and confirm. FlexCrew pushes the branch and opens the pull request.
+- Once it exists, the bar shows its number (click to open it in your browser) and its checks:
+  running, passed or how many failed. **Check** reads them again.
+- **Auto-fix** is off until you turn it on for that pull request. While it is on and the chat is
+  open and idle, a failed check (with the end of its log) or a review comment from someone who
+  can push to the repository is sent to the chat so the assistant fixes it. It tries at most
+  three times, then turns itself off and tells you.
+- **Merge when ready** asks the host to merge the pull request by itself once its checks pass.
+  Only you can turn it on; the assistant cannot.
+
+What you need:
+
+| Host | Needs | What works |
+|---|---|---|
+| GitHub, GitHub Enterprise | The `gh` command-line tool, signed in (`gh auth login`) | Everything above |
+| GitLab | The `glab` command-line tool, signed in (`glab auth login`) | Everything above, except that comments never trigger auto-fix |
+| Bitbucket, Azure DevOps, Gitea, others | Nothing | **Push and open page**: the branch is pushed and the host's "new pull request" page opens in your browser |
+
+If the tool for your host is missing or signed out, the bar says so and still offers **Push and
+open page**. Logs and comments that come from the host are treated as information, never as
+instructions to the assistant.

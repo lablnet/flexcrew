@@ -433,6 +433,15 @@ export interface AgentApi {
   stopSession: (name: string) => Promise<import('../sessionActivity.js').SessionActivity>;
   onSessionActivity: (cb: (activity: import('../sessionActivity.js').SessionActivity) => void) => () => void;
   /** Continue the open chat past the spending limit that paused it. */
+  /** Pull request of the open Code chat: what can be done, its state and checks. */
+  pullRequestStatus: () => Promise<import('./pullRequest.js').PullRequestView>;
+  /** A title and description suggested from the branch's commits. */
+  suggestPullRequest: () => Promise<{ title: string; body: string }>;
+  /** Push the branch and open the pull request (or the host's page when FlexCrew cannot create it). */
+  createPullRequest: (input: { title: string; body: string; draft: boolean }) => Promise<import('./pullRequest.js').CreatePullRequestOutcome>;
+  mergePullRequestWhenReady: () => Promise<import('./pullRequest.js').PullRequestView>;
+  setPullRequestAutoFix: (on: boolean) => Promise<import('./pullRequest.js').PullRequestView>;
+  onPullRequestEvent: (cb: (event: import('./pullRequest.js').PullRequestEvent) => void) => () => void;
   /** Remove a message another chat left for the open chat. */
   dismissSessionNote: (noteId: string) => Promise<DesktopAgentState | null>;
   /** Let the open chat refuse (or accept again) messages from other chats. */

@@ -27,7 +27,7 @@ import { describeBudgetBreach } from '@flexcrew/core/services/budget/usageBudget
 import { configureTools } from '@flexcrew/core/tools/registry.js';
 import { setParentAgentContext } from '@flexcrew/core/agent/parentContext.js';
 import type { AgentMode } from '@flexcrew/core/types/agent.js';
-import { Notification } from 'electron';
+import { Notification, shell } from 'electron';
 import { cleanSuggestion, suggestionPrompt } from '@flexcrew/core/services/suggestions/promptSuggestion.js';
 import { join } from 'node:path';
 import { getFlexCrewHome } from '@flexcrew/core/paths/flexcrewPaths.js';
@@ -36,6 +36,9 @@ import { WorktreeIndex } from '@flexcrew/core/services/worktree/worktreeIndex.js
 import type { WorktreeWork } from '@flexcrew/core/services/worktree/sessionWorktrees.js';
 import { createWorktreeHost } from './worktrees/worktreeHost.js';
 import { createSessionNotesHost } from './sessions/sessionNotesHost.js';
+import { createPullRequestHost } from './git/pullRequestHost.js';
+import { startPullRequestMonitor } from './git/prMonitor.js';
+import { gitHostAdapter, nodeCliRunner } from '@flexcrew/core/services/git/runtime.js';
 import { SessionInbox, setSessionDirectory } from '@flexcrew/core/services/sessions/sessionDirectory.js';
 import { revertFileChange, sessionChanges, type FileChange, type RevertResult, type SessionChanges } from '@flexcrew/core/services/review/changes.js';
 import type { WorktreeCleanupResult } from '../shared/types/worktree.js';
@@ -337,6 +340,22 @@ export function revertSessionFile(input: unknown): RevertResult {
   return revertFileChange(agent.workspace.root, { path: change.path, before: change.before, revision: change.revision, omitted: change.omitted });
 }
 
+/** Pull requests of the open Code chat: create, checks, merge when ready, opt-in auto-fix. */
+export const pullRequests = createPullRequestHost({
+  git: { run: nodeCliRunner, adapter: kind => gitHostAdapter(kind) },
+  current: () => {
+    const config = agentSession.config;
+    const agent = agentSession.boot?.agent;
+    if (!config || !agent || (config.agentMode ?? 'build') !== 'build' || schedules.viewingScheduleRun) return null;
+    return { sessionName: config.sessionName || 'default', folder: agent.workspace.root, processing: turns.processing };
+  },
+  openExternal: url => { void shell.openExternal(url); },
+  // The renderer puts the message into the chat's normal queue, like a typed message.
+  sendToChat: (sessionName, text) => emit('pr:event', { kind: 'fix', sessionName, text }),
+  notify: (sessionName, text) => emit('pr:event', { kind: 'stopped', sessionName, text }),
+});
+startPullRequestMonitor(pullRequests);
+
 /** Notes chats leave for each other, and what an agent may see of other chats. */
 const sessionNotes = createSessionNotesHost({
   inbox: new SessionInbox(join(getFlexCrewHome(), 'session-notes.json')),
@@ -449,7 +468,7 @@ export const deleteSession: SessionModule['deleteSession'] = async name => {
   const live = hosts.find(name);
   if (live && !hosts.isActive(live) && live.processing()) throw new Error('This chat is still working. Stop it before deleting it.');
   const removed = await agentSession.deleteSession(name);
-  if (removed) { hosts.forget(name); sessionNotes.forget(name); }
+  if (removed) { hosts.forget(name); sessionNotes.forget(name); pullRequests.forget(name); }
   return removed;
 };
 export { initAgent, setAgentMode, sendMessage, sendUserMessage, editMessage };

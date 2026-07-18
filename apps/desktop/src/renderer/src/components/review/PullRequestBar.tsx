@@ -1,0 +1,50 @@
+import { GitPullRequest } from 'lucide-react';
+import type { PullRequestController } from '../../hooks/usePullRequest.js';
+import type { ChecksTone } from '../../lib/pullRequest.js';
+
+const button = 'inline-flex h-7 cursor-pointer items-center rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 text-xs text-subtle transition hover:bg-white/[0.08] hover:text-white disabled:cursor-default disabled:opacity-40';
+const field = 'w-full rounded-lg border border-white/10 bg-surface-input px-2.5 py-1.5 text-xs text-white outline-none focus:border-brand/50';
+const tones: Record<ChecksTone, string> = { good: 'text-emerald-400', bad: 'text-red-400', busy: 'text-amber-300', quiet: 'text-subtle' };
+
+/** Pull request of the chat's branch: state and checks, create, auto-fix and merge when ready. Markup only. */
+export function PullRequestBar({ pr }: { pr: PullRequestController }) {
+  const { model } = pr;
+  return (
+    <section aria-label="Pull request" className="shrink-0 border-b border-white/[0.08] bg-surface-elevated px-4 py-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <GitPullRequest size={14} className={`shrink-0 ${tones[model.tone]}`} />
+        {model.link && (
+          <button type="button" onClick={() => pr.openLink(model.link!.url)} title="Open the pull request in your browser" className="cursor-pointer border-0 bg-transparent p-0 text-xs font-medium text-indigo-300 hover:underline">{model.link.label}</button>
+        )}
+        <span className={`min-w-0 flex-1 truncate text-xs ${tones[model.tone]}`}>{model.text}</span>
+        {model.canAutoFix && (
+          <button type="button" role="switch" aria-checked={pr.autoFix} aria-label="Auto-fix" onClick={pr.toggleAutoFix} disabled={pr.busy}
+            title="When a check fails or a collaborator comments, send the details to this chat so the assistant fixes it (at most 3 times)"
+            className={`${button} ${pr.autoFix ? '!border-brand/40 !bg-brand/20 !text-white' : ''}`}>Auto-fix {pr.autoFix ? 'on' : 'off'}</button>
+        )}
+        {model.canMergeWhenReady && (
+          <button type="button" onClick={pr.mergeWhenReady} disabled={pr.busy} title="Let the host merge this pull request by itself once its checks pass" className={button}>Merge when ready</button>
+        )}
+        {model.canCreate && !pr.form && (
+          <button type="button" onClick={pr.startCreate} disabled={pr.busy} title="Push this branch and open a pull request" className={button}>{model.createLabel}</button>
+        )}
+        <button type="button" onClick={() => void pr.refresh()} disabled={pr.busy} title="Check the pull request again" className={button}>Check</button>
+      </div>
+      {(pr.error || model.hint) && <p className={`m-0 mt-1 text-[11px] ${pr.error ? 'text-amber-300' : 'text-subtle'}`}>{pr.error ?? model.hint}</p>}
+      {pr.form && (
+        <form className="mt-2 flex flex-col gap-1.5" onSubmit={event => { event.preventDefault(); pr.submit(); }}>
+          <input aria-label="Pull request title" value={pr.form.title} maxLength={250} placeholder="Title" onChange={event => pr.setForm({ ...pr.form!, title: event.target.value })} className={field} />
+          <textarea aria-label="Pull request description" value={pr.form.body} rows={4} placeholder="Description" onChange={event => pr.setForm({ ...pr.form!, body: event.target.value })} className={`${field} resize-y`} />
+          <div className="flex items-center gap-2">
+            <label className="flex cursor-pointer items-center gap-1.5 text-xs text-subtle">
+              <input type="checkbox" checked={pr.form.draft} onChange={event => pr.setForm({ ...pr.form!, draft: event.target.checked })} />Draft
+            </label>
+            <span className="flex-1" />
+            <button type="button" onClick={pr.cancelCreate} disabled={pr.busy} className={button}>Cancel</button>
+            <button type="submit" disabled={pr.busy || !pr.form.title.trim()} className={`${button} !border-brand/40 !bg-brand/20 !text-white`}>{pr.busy ? 'Working…' : model.createLabel}</button>
+          </div>
+        </form>
+      )}
+    </section>
+  );
+}

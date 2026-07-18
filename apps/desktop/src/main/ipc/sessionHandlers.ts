@@ -22,7 +22,7 @@ import {
   listSkills,
   setAgentMode,
   setPermissionMode,
-  resumeBudget, dismissSessionNote, setSessionNotesBlocked,
+  resumeBudget, dismissSessionNote, setSessionNotesBlocked, pullRequests,
   getSessionChanges,
   revertSessionFile,
   enableWorktree,
@@ -174,6 +174,13 @@ export function registerSessionIpcHandlers(
   // Chats working in the background: what the sidebar and the approvals inbox show.
   handle('agent:session-activity', () => getSessionActivity());
   handle('agent:stop-session', (_e, name: unknown) => interruptSession(requireName(name)));
+
+  // Pull request of the open Code chat. Every call is the user's own click.
+  handle('pr:status', () => pullRequests.status());
+  handle('pr:suggest', () => pullRequests.suggest());
+  handle('pr:create', (_e, input: unknown) => pullRequests.create(input));
+  handle('pr:merge-when-ready', () => pullRequests.mergeWhenReady());
+  handle('pr:set-auto-fix', (_e, on: unknown) => pullRequests.setAutoFix(on));
 
   // Messages from other chats. Both act only on the chat that is open.
   handle('session-notes:dismiss', (_e, noteId: unknown) => dismissSessionNote(noteId));

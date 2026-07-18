@@ -1,0 +1,119 @@
+/**
+ * Desktop side of pull requests for the open Code chat. The workflow and every rule live in core
+ * (`services/git/`); this decides which folder is meant, keeps the per-chat auto-fix switch and
+ * polls for failures. Dependencies are injected so it is tested without Electron.
+ */
+import { decideAutoFix, emptyAutoFixState, type AutoFixState } from '@flexcrew/core/services/git/autoFix.js';
+import {
+  createPullRequest, enableMergeWhenReady, pullRequestEvidence, pullRequestStatus, suggestPullRequestText,
+  type PullRequestDeps,
+} from '@flexcrew/core/services/git/pullRequestService.js';
+import type { CreatePullRequestOutcome, PullRequestView } from '../../shared/types/pullRequest.js';
+
+export interface OpenCodeChat {
+  sessionName: string;
+  /** The chat's folder (its worktree when it has one). */
+  folder: string;
+  processing: boolean;
+}
+
+export interface PullRequestHostDeps {
+  git: PullRequestDeps;
+  /** The open chat when it is a Code chat with a folder; null otherwise. */
+  current(): OpenCodeChat | null;
+  openExternal(url: string): void;
+  /** Hand a message to the open chat's queue (the renderer sends it like a typed message). */
+  sendToChat(sessionName: string, text: string): void;
+  notify(sessionName: string, text: string): void;
+}
+
+interface AutoFixEntry { on: boolean; state: AutoFixState; note?: string }
+
+export function createPullRequestHost(deps: PullRequestHostDeps) {
+  const autoFix = new Map<string, AutoFixEntry>();
+  let polling = false;
+
+  function chat(): OpenCodeChat {
+    const open = deps.current();
+    if (!open) throw new Error('Pull requests are available in Code chats that have a project folder.');
+    return open;
+  }
+
+  async function view(open: OpenCodeChat): Promise<PullRequestView> {
+    const entry = autoFix.get(open.sessionName);
+    return { ...(await pullRequestStatus(open.folder, deps.git)), autoFix: entry?.on === true, autoFixNote: entry?.note };
+  }
+
+  return {
+    status: async () => view(chat()),
+
+    suggest: async () => suggestPullRequestText(chat().folder, deps.git),
+
+    /** Push and create. Refused while the assistant is still working on the files. */
+    async create(input: unknown): Promise<CreatePullRequestOutcome> {
+      const open = chat();
+      if (open.processing) throw new Error('Wait for the current task to finish before opening a pull request.');
+      const raw = (input && typeof input === 'object' ? input : {}) as { title?: unknown; body?: unknown; draft?: unknown };
+      const result = await createPullRequest(open.folder, { title: raw.title, body: raw.body, draft: raw.draft }, deps.git);
+      // Only https pages of the repository's own host are ever opened.
+      if (result.status === 'open-page' && result.url.startsWith('https://')) deps.openExternal(result.url);
+      return { result, view: await view(open) };
+    },
+
+    async mergeWhenReady(): Promise<PullRequestView> {
+      const open = chat();
+      await enableMergeWhenReady(open.folder, deps.git);
+      return view(open);
+    },
+
+    async setAutoFix(on: unknown): Promise<PullRequestView> {
+      if (typeof on !== 'boolean') throw new Error('Invalid setting.');
+      const open = chat();
+      // Turning it on again starts a fresh count of attempts.
+      autoFix.set(open.sessionName, { on, state: on ? emptyAutoFixState() : autoFix.get(open.sessionName)?.state ?? emptyAutoFixState() });
+      return view(open);
+    },
+
+    forget(sessionName: string): void {
+      autoFix.delete(sessionName);
+    },
+
+    /**
+     * One look at the open chat's pull request. Sends at most one message, and never while the
+     * chat is working (its own push would otherwise be answered with a stale failure).
+     */
+    async poll(): Promise<'idle' | 'sent' | 'stopped'> {
+      const open = deps.current();
+      const entry = open ? autoFix.get(open.sessionName) : undefined;
+      if (!open || !entry?.on || open.processing || polling) return 'idle';
+      polling = true;
+      try {
+        const evidence = await pullRequestEvidence(open.folder, deps.git);
+        if (!evidence) return 'idle';
+        const decision = decideAutoFix(entry.state, evidence.pullRequest.url, evidence);
+        entry.state = decision.state;
+        if (decision.action === 'send') {
+          // The chat may have changed or started working while the host was asked.
+          const still = deps.current();
+          if (!still || still.sessionName !== open.sessionName || still.processing) return 'idle';
+          deps.sendToChat(open.sessionName, decision.message);
+          return 'sent';
+        }
+        if (decision.action === 'stop') {
+          entry.on = false;
+          entry.note = decision.reason;
+          deps.notify(open.sessionName, decision.reason);
+          return 'stopped';
+        }
+        return 'idle';
+      } catch {
+        // A network or CLI hiccup: try again at the next poll.
+        return 'idle';
+      } finally {
+        polling = false;
+      }
+    },
+  };
+}
+
+export type PullRequestHost = ReturnType<typeof createPullRequestHost>;

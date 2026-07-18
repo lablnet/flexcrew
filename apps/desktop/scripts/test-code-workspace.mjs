@@ -1221,14 +1221,58 @@ try {
   await openChat(forked.sessionName);
   await openChat(keptChat);
   await waitFor(() => docked('Chat beside'), 'The Chat pane did not dock');
-  await waitFor(() => evaluate(`!!Array.from(document.querySelectorAll('aside[aria-label="Docked panes"] ol[aria-label="Messages"] li')).find(li => li.textContent.includes('write one'))`), 'The chat beside did not show its messages');
-  assert.equal(await evaluate(`!!document.querySelector('aside[aria-label="Docked panes"] section[aria-label="Chat beside"] textarea')`), false, 'The chat beside has no composer');
+  await waitFor(() => evaluate(`document.querySelector('aside[aria-label="Docked panes"] [aria-label="Messages"]')?.textContent.includes('write one')`), 'The chat beside did not show its messages');
+  assert.equal(await evaluate(`!!document.querySelector('aside[aria-label="Docked panes"] section[aria-label="Chat beside"] textarea')`), true, 'A Code chat beside a Code chat has a composer');
   await shot('dock-chat-beside');
   await evaluate(`Array.from(document.querySelectorAll('aside[aria-label="Docked panes"] button')).find(b => b.textContent.trim() === 'Open').click()`);
   await waitFor(async () => (await evaluate('window.agentApi.getState()')).sessionName === forked.sessionName, 'Open did not open the chat shown beside');
+  assert.equal(await api('besideState', forked.sessionName), null, 'The chat opened from the pane is no longer beside');
   await openChat(keptChat);
   await evaluate(`document.querySelector('aside[aria-label="Docked panes"] button[aria-label="Close chat pane"]').click()`);
   await waitFor(async () => !(await dockExists()), 'Closing the chat pane must remove the dock');
+  // A Code chat beside the open one is written to through its own host: nothing reaches the open chat.
+  assert.equal(offered.find(chat => chat.name === forked.sessionName)?.writable, true, 'A Code chat beside a Code chat can be written to');
+  assert.match(await refused('besideSend', forked.sessionName, 'too early'), /not shown beside/, 'Nothing can be sent to a chat that is not beside');
+  assert.match(await refused('besideOpen', keptChat), /already open/, 'The open chat cannot be put beside itself');
+  assert.match(await refused('besideOpen', 'no-such-chat'), /not available|Only Code/, 'A chat that does not exist is refused');
+  const besideState = await api('besideOpen', forked.sessionName);
+  assert.equal(besideState.sessionName, forked.sessionName);
+  assert.ok(besideState.messages.some(message => message.role === 'user' && message.content === 'write one'), 'The chat beside is loaded from its own history');
+  assert.equal((await evaluate('window.agentApi.getState()')).sessionName, keptChat, 'The open chat stays open');
+  assert.equal((await evaluate('window.agentApi.getState()')).worktree?.path, sourceDir, 'The open chat keeps its own folder');
+  await evaluate(`window.__besideEvents = []; window.__besideOff = window.agentApi.onBesideEvent(event => window.__besideEvents.push(event.channel + ':' + event.sessionName)); true`);
+  reply = 'Beside reply one.';
+  script = [];
+  assert.deepEqual(await api('besideSend', forked.sessionName, 'hello beside').then(result => result.started), true);
+  await waitFor(async () => (await api('besideState', forked.sessionName)).messages.some(message => message.content?.includes?.('Beside reply one.')), 'The chat beside did not answer');
+  const besideEvents = await evaluate('window.__besideEvents');
+  assert.ok(besideEvents.includes(`agent:turn-end:${forked.sessionName}`), 'The chat beside streams its own events, tagged with its name');
+  const openMessages = (await evaluate('window.agentApi.getState()')).messages;
+  assert.equal(openMessages.some(message => message.content === 'hello beside' || message.content?.includes?.('Beside reply one.')), false, 'The open chat did not see the message');
+  await evaluate('window.__besideOff(); true');
+  // Opening it as the main chat promotes the same host; it is no longer beside.
+  await api('switchSession', forked.sessionName);
+  assert.equal((await evaluate('window.agentApi.getState()')).sessionName, forked.sessionName);
+  assert.ok((await evaluate('window.agentApi.getState()')).messages.some(message => message.content === 'hello beside'), 'The promoted chat keeps what was said beside');
+  assert.equal(await api('besideState', forked.sessionName), null, 'A chat that became the open chat is no longer beside');
+  await openChat(keptChat);
+  // In the pane: type, send, read the answer, close.
+  await setDock(['chat']);
+  await evaluate(`localStorage.setItem(${JSON.stringify('flexcrew.chatview.v1.' + keptChat)}, ${JSON.stringify(forked.sessionName)})`);
+  await openChat(forked.sessionName);
+  await openChat(keptChat);
+  await waitFor(() => evaluate(`!!document.querySelector('aside[aria-label="Docked panes"] textarea[aria-label="Message to this chat"]:not([disabled])')`), 'The chat pane did not offer a composer');
+  reply = 'Beside reply two.';
+  await evaluate(`(() => { const box = document.querySelector('textarea[aria-label="Message to this chat"]'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(box, 'typed in the pane'); box.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await waitFor(() => evaluate(`!document.querySelector('button[aria-label="Send to this chat"]').disabled`), 'Send stayed disabled');
+  await evaluate(`document.querySelector('button[aria-label="Send to this chat"]').click()`);
+  await waitFor(() => evaluate(`document.querySelector('aside[aria-label="Docked panes"] [aria-label="Messages"]').textContent.includes('Beside reply two.')`), 'The pane did not show the answer', 20000);
+  assert.ok(await evaluate(`document.querySelector('aside[aria-label="Docked panes"] [aria-label="Messages"]').textContent.includes('typed in the pane')`), 'The pane shows what was typed');
+  await shot('dock-chat-writable');
+  await evaluate(`document.querySelector('aside[aria-label="Docked panes"] button[aria-label="Close chat pane"]').click()`);
+  await waitFor(async () => !(await dockExists()), 'Closing the chat pane must remove the dock');
+  await waitFor(async () => (await api('besideState', forked.sessionName)) === null, 'Closing the pane must close the chat beside');
+  assert.equal((await evaluate('window.agentApi.getState()')).sessionName, keptChat);
   step('dock: Changes, Timeline, Terminal, a file, Plan, the Browser and another chat (read only) dock beside the chat, the layout is remembered per chat, closing empties the dock');
 
   // ---- Triggered runs: a schedule that works in its own worktree --------------------------------

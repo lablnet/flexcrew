@@ -46,6 +46,7 @@ import { BrowserPane } from './components/dock/BrowserPane.js';
 import { PlanPane } from './components/dock/PlanPane.js';
 import { ChatViewPane } from './components/dock/ChatViewPane.js';
 import { useChatView } from './hooks/useChatView.js';
+import { useBesideChat } from './hooks/useBesideChat.js';
 import { writeChatViewChoice } from './lib/layout/chatViewStore.js';
 import { TerminalPane } from './components/terminal/TerminalDrawer.js';
 import type { PaneId } from './lib/layout/paneLayout.js';
@@ -196,6 +197,7 @@ export function App() {
   const dockPlan = useCallback(() => dock.open('plan'), [dock.open]);
   const chatDocked = dockAvailable && dock.isOpen('chat');
   const chatView = useChatView(state?.sessionName, chatDocked);
+  const besideChat = useBesideChat(chatDocked ? chatView.live : null);
   const dockFiles = useCallback(() => dock.open('files'), [dock.open]);
   const undockFiles = useCallback(() => dock.close('files'), [dock.close]);
   const changesPane = useChangesPane({ open: changesOpen || changesDocked, sessionName: state?.sessionName, send: sendReview, onClose: closeChanges });
@@ -311,7 +313,7 @@ export function App() {
   const appCovers = !!agent.pendingApproval || !!agent.pendingQA || schedule.dialogOpen || settings.open || callCovering;
   const renderDockPane = (pane: PaneId, visible: boolean) => {
     if (pane === 'browser') return state?.sessionName ? <BrowserPane sessionName={state.sessionName} covered={appCovers || !visible} onClose={undockBrowser} /> : null;
-    if (pane === 'chat') return <ChatViewPane view={chatView} onOpenChat={navigation.selectSession} onClose={() => dock.close('chat')} />;
+    if (pane === 'chat') return <ChatViewPane view={chatView} live={besideChat} onOpenChat={navigation.selectSession} onClose={() => dock.close('chat')} />;
     if (pane === 'plan') return <PlanPane todos={state?.todos ?? []} onClose={() => dock.close('plan')} />;
     if (pane === 'changes') return <ChangesPane docked open pane={changesPane} pullRequest={isCodeChat ? pullRequest : undefined} busy={agent.processing} onClose={() => dock.close('changes')} />;
     if (pane === 'timeline') return <TimelineDialog docked open timeline={timeline} busy={agent.processing} onClose={() => dock.close('timeline')} />;

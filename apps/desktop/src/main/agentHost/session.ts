@@ -106,6 +106,11 @@ interface SessionDependencies {
   ): Promise<DesktopAgentState> | undefined;
   /** Whether the running turn may continue in the background when another chat is opened. */
   canContinueInBackground?(): boolean;
+  /**
+   * This host shows a chat beside the open one. Loading it must not touch what belongs to the open
+   * chat: the Side Chat, the browser pane, the schedules, the "last chat" memory.
+   */
+  isBeside?(): boolean;
   /** Where a Code chat opens: its own worktree (with the project it belongs to) or `fallback`. */
   resolveCodeFolder?(sessionName: string, fallback: string): { folder: string; repoRoot: string | null };
   /** Apply the chat's own model, if it has one, to the configuration built from Settings. */
@@ -210,8 +215,10 @@ export function createDesktopSession(deps: SessionDependencies) {
 
   async function shutdownBoot(): Promise<void> {
     if (state.config?.sessionName) clearFinanceWorkspace(state.config.sessionName);
-    dataHubBrowser.hide();
-    stopSchedules();
+    if (!deps.isBeside?.()) {
+      dataHubBrowser.hide();
+      stopSchedules();
+    }
     if (state.boot) {
       const previous = state.boot;
       state.boot = null;
@@ -243,7 +250,7 @@ export function createDesktopSession(deps: SessionDependencies) {
       );
     const routed = deps.routeInit?.(state, [projectRoot, sessionName, agentMode, overrides]);
     if (routed) return routed;
-    deps.clearSideChat();
+    if (!deps.isBeside?.()) deps.clearSideChat();
     initializations++;
     try {
       return await initializeAgent(projectRoot, sessionName, agentMode, overrides);
@@ -315,7 +322,7 @@ export function createDesktopSession(deps: SessionDependencies) {
         state.config.connectedDirs = overrides.connectedDirs;
     }
 
-    if (state.config.sessionName) {
+    if (state.config.sessionName && !deps.isBeside?.()) {
       rememberLastSession(state.config.agentMode ?? 'build', state.config.sessionName);
     }
 
@@ -332,7 +339,7 @@ export function createDesktopSession(deps: SessionDependencies) {
     state.boot.agent.scope = sessionRuntimes().for(state.config.sessionName).scope;
     // Versions saved with this chat; a read failure just means the chat opens without them.
     state.branches = await state.boot.agent.getBranchStore().catch(() => emptyBranchStore());
-    startSchedules();
+    if (!deps.isBeside?.()) startSchedules();
     setIdle();
     pushState();
     return readState();
@@ -448,6 +455,24 @@ export function createDesktopSession(deps: SessionDependencies) {
     return initAgent(workspace, name, mode, {
       coworkProjectId: undefined,
       appendSystemPrompt: fresh.appendSystemPrompt,
+      connectedDirs: [],
+    });
+  }
+
+  /**
+   * Load a Code chat into this host to show it beside the open chat. Like `switchSession` for a
+   * Code chat, except that nothing process-wide changes: the Code folder stays what it is (a chat
+   * in its own worktree opens there), and the returned state is not used (the caller reads this
+   * host's own).
+   */
+  async function loadBesideChat(name: string): Promise<void> {
+    if (sessionModeForName(name) !== 'build') throw new Error('Only Code chats can be used beside another chat.');
+    const workspace = resolveWorkspaceRoot('build');
+    const linked = deps.resolveCodeFolder?.(name, workspace);
+    const folder = linked?.repoRoot ? linked.folder : workspace;
+    await initAgent(folder, name, 'build', {
+      coworkProjectId: undefined,
+      appendSystemPrompt: desktopSettings.agentConfig(folder).appendSystemPrompt,
       connectedDirs: [],
     });
   }
@@ -612,6 +637,7 @@ export function createDesktopSession(deps: SessionDependencies) {
     deleteSession,
     switchMessageVersion,
     switchSession,
+    loadBesideChat,
     createSession,
     loadSessionMessages,
     setAgentMode,

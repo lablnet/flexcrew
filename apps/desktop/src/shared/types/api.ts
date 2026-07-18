@@ -443,6 +443,14 @@ export interface AgentApi {
   timelineView: () => Promise<import('./timeline.js').TimelineView>;
   chatViewList: () => Promise<import('./chatView.js').ChatViewListItem[]>;
   chatViewRead: (name: string) => Promise<import('./chatView.js').ChatViewSnapshot | null>;
+  besideOpen: (name: string) => Promise<import('./agent.js').DesktopAgentState>;
+  besideClose: () => Promise<void>;
+  besideState: (name: string) => Promise<import('./agent.js').DesktopAgentState | null>;
+  besideSend: (name: string, text: string) => Promise<{ started: boolean; state: import('./agent.js').DesktopAgentState | null }>;
+  besideInterrupt: (name: string) => Promise<void>;
+  besideApprove: (name: string, id: string, choice: 'once' | 'always' | 'deny') => Promise<void>;
+  onBesideEvent: (cb: (event: { sessionName: string; channel: string; payload: unknown }) => void) => () => void;
+  onBesideChanged: (cb: (event: { sessionName: string | null }) => void) => () => void;
   /** What one turn changed. */
   timelineChanges: (turn: number) => Promise<import('./timeline.js').TurnChangeView[]>;
   /** Fork the chat after a turn into a new chat with its own worktree; the original is untouched. */

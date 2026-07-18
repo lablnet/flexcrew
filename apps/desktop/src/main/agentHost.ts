@@ -50,7 +50,7 @@ import { RaceStore } from '@flexcrew/core/services/race/raceGroup.js';
 import { ChatModelStore, withChatModel } from '@flexcrew/core/services/settings/chatModel.js';
 import { canUseWorktree, findSessionWorktree } from '@flexcrew/core/services/worktree/sessionWorktrees.js';
 import { gitChanges } from '@flexcrew/core/services/review/changes.js';
-import { freshSessionName } from '@flexcrew/core/utils/sessionNames.js';
+import { freshSessionName, sessionModeForName } from '@flexcrew/core/utils/sessionNames.js';
 import { gitHostAdapter, nodeCliRunner } from '@flexcrew/core/services/git/runtime.js';
 import { SessionInbox, setSessionDirectory } from '@flexcrew/core/services/sessions/sessionDirectory.js';
 import { revertFileChange, sessionChanges, type FileChange, type RevertResult, type SessionChanges } from '@flexcrew/core/services/review/changes.js';
@@ -60,6 +60,10 @@ import { pickDirectoryWithParent } from './dialogUtils.js';
 import { voicePresenceBus } from './voice/presenceBus.js';
 import { getPrimaryWindow } from './windowRegistry.js';
 import { TURN_ALREADY_RUNNING } from '../shared/turnErrors.js';
+import { MAX_EDIT_LENGTH } from '../shared/limits.js';
+
+/** A message typed in the chat beside the open one is bounded like any other typed message. */
+const MAX_EDIT_LENGTH_FOR_BESIDE = MAX_EDIT_LENGTH;
 
 /** Whether a turn, side chat, scheduled run or settings reload is in progress. */
 export function isHostBusy(): boolean {
@@ -142,7 +146,8 @@ function createHost(): DesktopHost {
       !host.turns.localToolTurn && !host.turns.sideTurnActive && !schedules.hasActiveRuns && !settingsReloading,
     dispose: () => host.session.disposeBoot(),
   } as DesktopHost;
-  const pushIfOpen = () => { if (hosts.isActive(host)) pushState(); };
+  // The open chat's state goes to the window; the chat shown beside it has its own push.
+  const pushIfOpen = () => { if (hosts.isActive(host)) pushState(); else if (hosts.isBeside(host)) pushBesideState(host); };
   host.session = createDesktopSession({
     readState, pushState: pushIfOpen,
     isProcessing: () => host.turns.processing,
@@ -162,6 +167,7 @@ function createHost(): DesktopHost {
     resolveCodeFolder: (name, fallback) => worktrees.resolveFolder(name, fallback),
     withChatModel: config => withChatModel(config, desktopSettings.store.read(), chatModels.get(config.sessionName || 'default')),
     routeInit: (_self, args) => routeInit(host, args),
+    isBeside: () => hosts.isBeside(host),
   });
   host.turns = createDesktopTurns({
     session: host.session,
@@ -177,7 +183,7 @@ function createHost(): DesktopHost {
 const hosts: SessionHostRegistry<DesktopHost> = new SessionHostRegistry<DesktopHost>({
   create: createHost,
   maxRunning: () => desktopSettings.store.read().preferences.maxRunningSessions,
-  onChange: () => publishSessionActivity(),
+  onChange: () => { publishSessionActivity(); publishBesideChoice(); },
 });
 
 /** A stand-in that always forwards to the open chat's module. */
@@ -230,6 +236,12 @@ function showHost(host: DesktopHost): void {
 
 /** Events of the open chat go to the window; a background chat only updates the activity summary. */
 function hostEmit(host: DesktopHost, channel: string, payload: unknown): void {
+  // The chat shown beside the open one streams to its own pane, tagged with its name.
+  if (hosts.isBeside(host)) {
+    sendToWindow('beside:event', { sessionName: host.sessionName(), channel, payload });
+    if (channel === 'agent:processing' || channel === 'agent:turn-start' || channel === 'agent:turn-end') publishSessionActivity();
+    return;
+  }
   if (hosts.isActive(host)) {
     emit(channel, payload);
     if (channel === 'agent:processing' || channel === 'agent:turn-start') publishSessionActivity();
@@ -489,7 +501,9 @@ setSessionDirectory(sessionNotes.directory);
 export async function listChatViews(): Promise<import('../shared/types/chatView.js').ChatViewListItem[]> {
   const from = hosts.active.sessionName();
   if (!from) return [];
-  return (await sessionNotes.directory.list(from)).map(({ name, title, working }) => ({ name, title, working }));
+  // Between two Code chats the chat beside can be written to; any other is shown read only.
+  const writable = (name: string) => sessionModeForName(from) === 'build' && sessionModeForName(name) === 'build';
+  return (await sessionNotes.directory.list(from)).map(({ name, title, working }) => ({ name, title, working, writable: writable(name) }));
 }
 
 export async function readChatView(target: unknown): Promise<import('../shared/types/chatView.js').ChatViewSnapshot | null> {
@@ -498,7 +512,95 @@ export async function readChatView(target: unknown): Promise<import('../shared/t
   const messages = await sessionNotes.directory.read(from, target, 20);
   if (!messages) return null;
   const entry = (await sessionNotes.directory.list(from)).find(item => item.name === target);
-  return entry ? { name: entry.name, title: entry.title, working: entry.working, messages } : null;
+  return entry ? { name: entry.name, title: entry.title, working: entry.working, writable: sessionModeForName(from) === 'build' && sessionModeForName(entry.name) === 'build', messages } : null;
+}
+
+/** State of the chat shown beside the open one, from its own host. */
+function besideStateOf(host: DesktopHost): DesktopAgentState | null {
+  const { boot, config } = host.session;
+  if (!boot || !config) return null;
+  return {
+    ...projectAgentState(boot.agent, config, sessionStoreRoot(), undefined, host.session.branches),
+    processing: host.turns.processing,
+  };
+}
+
+function pushBesideState(host: DesktopHost): void {
+  const state = besideStateOf(host);
+  if (state) sendToWindow('beside:event', { sessionName: state.sessionName, channel: 'agent:state', payload: state });
+}
+
+/** Tell the window which chat is shown beside the open one (also when opening it replaced it). */
+let publishedBeside: string | null = null;
+function publishBesideChoice(): void {
+  const name = hosts.beside?.sessionName() ?? null;
+  if (name === publishedBeside) return;
+  publishedBeside = name;
+  sendToWindow('beside:changed', { sessionName: name });
+}
+
+/** The chat shown beside the open one, for a call addressed to `name`; anything else is refused. */
+function besideHostFor(name: unknown): DesktopHost {
+  const host = hosts.beside;
+  if (!host || typeof name !== 'string' || host.sessionName() !== name) throw new Error('That chat is not shown beside this one.');
+  return host;
+}
+
+/**
+ * Show a Code chat beside the open one and make it writable. It gets its own host, exactly like a
+ * chat working in the background, so it never takes over the open chat's agent, folder, browser or
+ * schedules (`isBeside` in the session module). Only between Code chats: Cowork chats keep
+ * process-wide project state and are shown read only.
+ */
+export async function openBesideChat(name: unknown): Promise<DesktopAgentState> {
+  const open = hosts.active.sessionName();
+  if (!open) throw new Error('Open a chat first.');
+  if (typeof name !== 'string' || !name || name.length > 255) throw new Error('Invalid chat name.');
+  if (sessionModeForName(open) !== 'build' || sessionModeForName(name) !== 'build') throw new Error('Only Code chats can be used beside another Code chat.');
+  if (!(await agentSession.listSessions()).some(chat => chat.name === name && !chat.archived)) throw new Error('That chat is not available.');
+  const { host, reused } = hosts.openBeside(name);
+  if (!reused) {
+    try {
+      await host.session.loadBesideChat(name);
+    } catch (error) {
+      hosts.closeBeside();
+      throw error;
+    }
+  }
+  const state = besideStateOf(host);
+  if (!state) throw new Error('That chat could not be opened.');
+  return state;
+}
+
+/** Stop showing the chat beside the open one. A working chat keeps going in the background. */
+export function closeBesideChat(): void {
+  hosts.closeBeside();
+}
+
+/** The chat shown beside the open one, as it stands now. */
+export function getBesideState(name: unknown): DesktopAgentState | null {
+  const host = hosts.beside;
+  return host && host.sessionName() === name ? besideStateOf(host) : null;
+}
+
+/** Send a message to the chat shown beside the open one. Refused at the cap on working chats. */
+export async function sendBesideMessage(name: unknown, text: unknown): Promise<boolean> {
+  const host = besideHostFor(name);
+  if (typeof text !== 'string' || !text.trim() || text.length > MAX_EDIT_LENGTH_FOR_BESIDE) throw new Error('Invalid message.');
+  if (!hosts.canStart(host)) {
+    const cap = desktopSettings.store.read().preferences.maxRunningSessions;
+    throw new Error(`${cap} chats are already working. Wait for one to finish or stop it, then send again.`);
+  }
+  return host.turns.sendUserMessage(text);
+}
+
+export function interruptBesideChat(name: unknown): void {
+  besideHostFor(name).turns.interruptAgent();
+}
+
+export function resolveBesideApproval(name: unknown, id: unknown, choice: unknown): void {
+  if (typeof id !== 'string' || (choice !== 'once' && choice !== 'always' && choice !== 'deny')) throw new Error('Invalid answer.');
+  besideHostFor(name).turns.resolveApproval(id, choice);
 }
 
 /** Remove a note from the open chat's inbox (read, or passed on to the assistant). */
@@ -669,12 +771,16 @@ function getWindow() {
   return getPrimaryWindow();
 }
 
-function emit(channel: string, payload: unknown): void {
-  voicePresenceBus.onAgentEvent(channel, payload);
+function sendToWindow(channel: string, payload: unknown): void {
   const win = getWindow();
   if (win && !win.isDestroyed()) {
     win.webContents.send(channel, payload);
   }
+}
+
+function emit(channel: string, payload: unknown): void {
+  voicePresenceBus.onAgentEvent(channel, payload);
+  sendToWindow(channel, payload);
 }
 
 function pushState(): void {

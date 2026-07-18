@@ -8,7 +8,10 @@
  * - an idle chat is never parked: its host is reused in place (or disposed) as before;
  * - a parked host is disposed when its turn ends, and the chat is reported as finished until opened;
  * - a chat has at most one host: opening a parked chat brings that host back;
- * - no more than `maxRunning` chats work at once.
+ * - no more than `maxRunning` chats work at once;
+ * - one more chat can be shown beside the open one (`beside`). It keeps its own host while shown,
+ *   idle or working. Closing it parks it when it is working and disposes it otherwise; opening it
+ *   as the main chat promotes its host (the chat it replaces is parked or released as usual).
  */
 
 export interface SessionHostLike {
@@ -33,6 +36,7 @@ export class SessionHostRegistry<H extends SessionHostLike> {
   private current: H;
   private readonly parkedHosts = new Map<string, H>();
   private readonly finishedChats = new Set<string>();
+  private besideHost: H | undefined;
 
   constructor(private readonly deps: SessionHostRegistryDeps<H>) {
     this.current = deps.create();
@@ -41,6 +45,15 @@ export class SessionHostRegistry<H extends SessionHostLike> {
   /** The host of the chat that is open. */
   get active(): H {
     return this.current;
+  }
+
+  /** The host of the chat shown beside the open one, if any. */
+  get beside(): H | undefined {
+    return this.besideHost;
+  }
+
+  isBeside(host: H): boolean {
+    return host === this.besideHost;
   }
 
   /** Hosts working in the background, oldest first. */
@@ -54,12 +67,14 @@ export class SessionHostRegistry<H extends SessionHostLike> {
 
   /** The live host of a chat, if it has one. */
   find(sessionName: string): H | undefined {
-    return this.current.sessionName() === sessionName ? this.current : this.parkedHosts.get(sessionName);
+    if (this.current.sessionName() === sessionName) return this.current;
+    if (this.besideHost?.sessionName() === sessionName) return this.besideHost;
+    return this.parkedHosts.get(sessionName);
   }
 
   /** Chats with a turn in progress, the open one included. */
   running(): string[] {
-    return [this.current, ...this.parkedHosts.values()]
+    return [this.current, ...(this.besideHost ? [this.besideHost] : []), ...this.parkedHosts.values()]
       .filter(host => host.processing())
       .flatMap(host => host.sessionName() ?? []);
   }
@@ -82,6 +97,24 @@ export class SessionHostRegistry<H extends SessionHostLike> {
    */
   open(sessionName: string | null): { host: H; reused: boolean } {
     if (sessionName && this.current.sessionName() === sessionName) return { host: this.current, reused: true };
+
+    // The chat shown beside the open one becomes the open chat: it keeps its host, and the chat it
+    // replaces is parked (when working) or released, like any other switch.
+    if (sessionName && this.besideHost?.sessionName() === sessionName) {
+      const promoted = this.besideHost;
+      const replaced = this.current;
+      if (replaced.processing()) {
+        if (!replaced.canPark()) throw new Error('This chat is still working and cannot continue in the background. Wait for it to finish or stop it first.');
+        this.park(replaced);
+      } else {
+        void replaced.dispose().catch(() => {});
+      }
+      this.besideHost = undefined;
+      this.current = promoted;
+      this.acknowledge(sessionName);
+      this.changed();
+      return { host: promoted, reused: true };
+    }
 
     const parked = sessionName ? this.parkedHosts.get(sessionName) : undefined;
     const previous = this.current;
@@ -113,7 +146,7 @@ export class SessionHostRegistry<H extends SessionHostLike> {
    */
   settle(host: H): void {
     const name = host.sessionName();
-    if (host === this.current || host.processing()) {
+    if (host === this.current || host === this.besideHost || host.processing()) {
       this.changed();
       return;
     }
@@ -132,6 +165,10 @@ export class SessionHostRegistry<H extends SessionHostLike> {
 
   /** The chat was deleted: forget any record of it. Its host must be stopped first. */
   forget(sessionName: string): void {
+    if (this.besideHost?.sessionName() === sessionName) {
+      void this.besideHost.dispose().catch(() => {});
+      this.besideHost = undefined;
+    }
     const host = this.parkedHosts.get(sessionName);
     if (host) {
       this.parkedHosts.delete(sessionName);
@@ -139,6 +176,44 @@ export class SessionHostRegistry<H extends SessionHostLike> {
     }
     this.finishedChats.delete(sessionName);
     this.changed();
+  }
+
+  /**
+   * Show `sessionName` beside the open chat. `reused` is true when its host already exists (shown
+   * beside, or working in the background), so the caller must not load the chat again. A chat that
+   * is not the open one and has no other host gets a fresh host (`reused` false).
+   */
+  openBeside(sessionName: string): { host: H; reused: boolean } {
+    if (this.current.sessionName() === sessionName) throw new Error('This chat is already open.');
+    if (this.besideHost?.sessionName() === sessionName) return { host: this.besideHost, reused: true };
+    const parked = this.parkedHosts.get(sessionName);
+    this.closeBesideQuietly();
+    if (parked) {
+      this.parkedHosts.delete(sessionName);
+      this.besideHost = parked;
+      this.acknowledge(sessionName);
+      this.changed();
+      return { host: parked, reused: true };
+    }
+    this.finishedChats.delete(sessionName);
+    this.besideHost = this.deps.create();
+    this.changed();
+    return { host: this.besideHost, reused: false };
+  }
+
+  /** Stop showing the chat beside the open one: a working chat keeps going in the background. */
+  closeBeside(): void {
+    if (!this.besideHost) return;
+    this.closeBesideQuietly();
+    this.changed();
+  }
+
+  private closeBesideQuietly(): void {
+    const host = this.besideHost;
+    if (!host) return;
+    this.besideHost = undefined;
+    if (host.processing() && host.sessionName()) this.parkedHosts.set(host.sessionName()!, host);
+    else void host.dispose().catch(() => {});
   }
 
   private park(host: H): void {

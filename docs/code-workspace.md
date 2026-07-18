@@ -529,11 +529,17 @@ moves into a panel on the right of the chat and stays there while you keep worki
   hidden until you come back to it.
 - The plan is the agent's step list (the same one as the side panel's Progress). Use **Dock
   beside chat** under Progress, or the command palette ("Dock the plan beside the chat").
-- **Chat** shows another chat of the same kind beside the open one, so you can follow a chat that
-  is working in the background while you work in this one. It is read only: it shows the recent
-  text of that chat (not tool output or files), follows it while it works, and has an **Open**
-  button that makes it the open chat. Right-click a chat in the list and choose **Show beside
-  this chat**, or use the command palette ("Show another chat beside this one").
+- **Chat** shows a second chat beside the open one, so two chats can work side by side. Right-click
+  a chat in the list and choose **Show beside this chat**, or use the command palette ("Show
+  another chat beside this one"), or pick one in the pane.
+  - Between two **Code** chats it is a real chat: its messages and tool results, a box to write
+    to it, Stop, and an Allow once / Deny card when it needs approval. It works in its own folder
+    or worktree and never touches the chat you have open. Both chats can work at the same time
+    (they count toward "Maximum running chats"). **Open** makes it the open chat, with
+    everything said beside it. If it asks you a question, open it to answer.
+  - Any other kind of chat (Cowork) is read only: you see its recent text and can follow it
+    while it works.
+  - Closing the pane stops showing the chat; if it is working it keeps going in the background.
 - A docked file pane shows the file you last opened from the chat, one file at a time. Opening
   another file saves the one it replaces (with auto-save on) and shows the new one.
 
@@ -546,5 +552,5 @@ moves into a panel on the right of the chat and stays there while you keep worki
   panel until you dock something there.
 
 Docking is offered in Code and Cowork chats (Timeline in Code chats only). Background tasks are
-not dockable yet, you cannot type into a second chat beside the open one yet, and a
+not dockable yet, you cannot type into a Cowork chat beside another chat, a second chat has no attachments or queued messages yet, and a
 pane cannot be moved to its own window.

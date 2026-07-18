@@ -36,6 +36,8 @@ import { useChangesPane } from './hooks/useChangesPane.js';
 import { usePullRequest } from './hooks/usePullRequest.js';
 import { usePullRequestEvents } from './hooks/usePullRequestEvents.js';
 import { useIssuePicker } from './hooks/useIssuePicker.js';
+import { useRace } from './hooks/useRace.js';
+import { RaceDialog } from './components/race/RaceDialog.js';
 import { IssuePicker } from './components/review/IssuePicker.js';
 import { WorktreeLossDialog } from './components/shell/WorktreeLossDialog.js';
 import { useSessionActivity } from './hooks/useSessionActivity.js';
@@ -173,6 +175,9 @@ export function App() {
   const [issuesOpen, setIssuesOpen] = useState(false);
   const closeIssues = useCallback(() => setIssuesOpen(false), []);
   const issuePicker = useIssuePicker({ open: issuesOpen, newSession: agent.newSession, onClose: closeIssues });
+  const [raceOpen, setRaceOpen] = useState(false);
+  const closeRace = useCallback(() => setRaceOpen(false), []);
+  const race = useRace({ open: raceOpen, sessionName: state?.sessionName, onOpenChat: navigation.selectSession, onRefreshSessions: agent.refreshSessions });
   const theme = useTheme();
   const titleApi = useSessionTitles(agent.sessions, agent.refreshSessions);
   const { titleFor } = titleApi;
@@ -195,6 +200,8 @@ export function App() {
       crewWindow.toggle();
     } else if (command.type === 'open-changes') {
       setChangesOpen(true);
+    } else if (command.type === 'open-race') {
+      setRaceOpen(true);
     } else if (command.type === 'open-issues') {
       setIssuesOpen(true);
     } else if (command.type === 'start-task') {
@@ -400,6 +407,7 @@ export function App() {
         </div>
       )}
       <IssuePicker open={issuesOpen} picker={issuePicker} onClose={closeIssues} />
+      <RaceDialog open={raceOpen} race={race} onClose={closeRace} />
       <BudgetPauseBanner pause={agent.state.budgetPause} />
       <SessionNotesBanner notes={agent.state.sessionNotes?.notes ?? []} />
       <WorktreeLossDialog pending={sessionActions.worktreeLoss.pending} busy={sessionActions.worktreeLoss.busy} error={sessionActions.worktreeLoss.error}

@@ -108,6 +108,8 @@ interface SessionDependencies {
   canContinueInBackground?(): boolean;
   /** Where a Code chat opens: its own worktree (with the project it belongs to) or `fallback`. */
   resolveCodeFolder?(sessionName: string, fallback: string): { folder: string; repoRoot: string | null };
+  /** Apply the chat's own model, if it has one, to the configuration built from Settings. */
+  withChatModel?(config: AgentConfig): AgentConfig;
 }
 
 export function createDesktopSession(deps: SessionDependencies) {
@@ -294,6 +296,9 @@ export function createDesktopSession(deps: SessionDependencies) {
               ?? (mode === 'diagram' ? (DiagramStore.latestSessionName(sessionStoreRoot()) ?? undefined) : undefined))
           : undefined;
     state.config.sessionName = sessionName || preservedSession || defaultSessionName(mode);
+    // A chat with its own model (a race candidate) boots with it instead of the default.
+    // (Only the model fields change; the object is updated in place so later code sees one config.)
+    Object.assign(state.config, deps.withChatModel?.(state.config) ?? {});
     state.config.agentMode = mode;
     state.config.role = inferRoleFromMode(state.config.agentMode ?? 'build');
     if (state.config.agentMode === 'cowork' && !state.config.permissionMode) {

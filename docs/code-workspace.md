@@ -445,3 +445,26 @@ Nothing is sent until you press Send, so you can add your own instructions first
 
 Issues are available for GitHub (with `gh`) and GitLab (with `glab`). On other hosts, or when the
 tool is missing or signed out, the picker says why.
+
+## Race models on a task
+
+Not sure which model handles a task best? Give it to several at once.
+
+Press ⌘K (Ctrl+K) in a Code chat and choose **Race models on a task…**. Tick two to four of the
+models you enabled in Settings, describe the task, and press **Start race**. FlexCrew opens one new
+Code chat per model. Each works on the same task with its own model, in its own worktree and
+branch, so they cannot overwrite each other. Your default model does not change.
+
+Before you start, the dialog tells you the cost: the task runs once per model and is paid for once
+per model. Every run counts toward your spending limits, and a race does not start if it would put
+more chats to work than **Maximum running chats** allows. Approvals from any of the chats show up
+in the approvals inbox as usual.
+
+Open the same command again from any chat of the race to see the **results**: for each model,
+whether it is working, waiting for you or finished, how many files and lines it changed, and what
+it used. **Open** takes you to that chat, where **Changes** shows its work. **Keep this one**
+keeps that chat and archives the others; nothing is deleted at that moment, and archived
+worktrees follow the usual cleanup rules.
+
+The project folder must be a Git repository with at least one commit, because every model needs
+its own worktree.

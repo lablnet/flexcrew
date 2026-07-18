@@ -69,6 +69,8 @@ let suggestionReply = 'NONE';
 let callSeq = 0;
 /** Tool results the fixture was sent, so tests can check what the agent was told. */
 const toolResults = [];
+/** The model named by each request, so tests can check which model a chat used. */
+const requestModels = [];
 const server = createServer((request, response) => {
   if (request.method === 'GET') {
     response.setHeader('Content-Type', 'application/json');
@@ -80,6 +82,7 @@ const server = createServer((request, response) => {
   request.on('end', async () => {
     const input = JSON.parse(body);
     const last = input.messages?.at(-1);
+    requestModels.push(input.model);
     if (last?.role === 'tool') toolResults.push(typeof last.content === 'string' ? last.content : JSON.stringify(last.content));
     // Side requests (chat titles, summaries) carry no tools and must not use up scripted steps.
     // "What will the user ask next?" has its own answer, so it never uses up another scripted reply.
@@ -1045,6 +1048,43 @@ try {
   assert.equal((await api('newSession', 'build', { keepWorkspace: true })).codeWorkspaceFolder, folderBefore, 'A follow-up chat must keep the folder');
   assert.notEqual((await api('newSession', 'build')).codeWorkspaceFolder, folderBefore, 'A plain new Code chat starts without the folder');
   step('new chat: a follow-up chat keeps the project folder, a plain new one does not');
+
+  // ---- Model race: one chat per model, each with its own model and worktree ---------------------
+  await evaluate(`window.agentApi.setCodeWorkspace(${JSON.stringify(repoProject)})`);
+  await evaluate(`(async()=>{const s=await window.agentApi.getSettings();await window.agentApi.saveProvider({id:'compatible',model:'fixture-chat',endpoint:${JSON.stringify(endpoint)},apiKey:'local-fixture-key',sessionOnly:true,enabledModels:['fixture-chat','fixture-b'],revision:s.revision,makeDefault:true});return true;})()`);
+  await setLimits({ maxRunningSessions: 1 });
+  const raceModels = ['compatible:fixture-chat', 'compatible:fixture-b'];
+  const raceChoices = await api('raceOptions');
+  assert.deepEqual(raceChoices.models.map(m => m.id), raceModels, 'Both enabled models can race');
+  assert.equal(raceChoices.problem, undefined);
+  assert.ok(await evaluate(`window.agentApi.startRace(${JSON.stringify({ models: raceModels, prompt: 'add a file' })}).then(() => false, e => /Maximum running chats/.test(e.message))`), 'A race over the running-chat cap must not start');
+  await setLimits({ maxRunningSessions: 3 });
+  requestModels.length = 0;
+  script = [];
+  reply = 'Done by this model.';
+  const raced = await api('startRace', { models: raceModels, prompt: 'add a file' });
+  assert.equal(raced.group.candidates.length, 2);
+  await waitFor(async () => (await activity()).running.length === 0, 'The race candidates did not finish', 30000);
+  await idle();
+  assert.ok(requestModels.includes('fixture-chat') && requestModels.includes('fixture-b'), `Each candidate must call its own model: ${[...new Set(requestModels)]}`);
+  for (const candidate of raced.group.candidates) {
+    await openChat(candidate.sessionName);
+    const candidateState = await evaluate('window.agentApi.getState()');
+    assert.equal(candidateState.model, candidate.model, 'A candidate keeps its own model when reopened');
+    assert.equal(candidateState.worktree.enabled, true, 'Each candidate works in its own worktree');
+  }
+  assert.equal((await evaluate('window.agentApi.getSettings()')).providers.find(p => p.id === 'compatible').model, 'fixture-chat', 'A race must not change the default model');
+  let raceReport = await api('raceReport', raced.group.id);
+  assert.deepEqual(raceReport.candidates.map(c => c.state), ['finished', 'finished']);
+  const [keptChat, otherChat] = raced.group.candidates.map(c => c.sessionName);
+  await api('keepRaceCandidate', raced.group.id, keptChat);
+  raceReport = await api('raceReport', raced.group.id);
+  assert.deepEqual(raceReport.candidates.map(c => c.kept), [true, false]);
+  const afterKeep = await api('listSessions');
+  assert.equal(afterKeep.find(chat => chat.name === otherChat).archived, true, 'Keeping one archives the others');
+  assert.ok(!afterKeep.find(chat => chat.name === keptChat).archived, 'The kept chat stays');
+  assert.equal(existsSync(join(repoProject, '.flexcrew', 'worktrees')), true, 'Archiving deletes nothing at that moment');
+  step('race: one chat per model with its own model and worktree, the cap is respected, the default model is untouched, keep archives the rest');
 
   say('Code workspace: all checks passed.');
   await leave(0);

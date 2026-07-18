@@ -19,6 +19,8 @@ interface PaletteDeps {
   onSetTheme: (preference: ThemePreference) => void;
   /** Whether the current mode allows interactive voice calls (hides the call action otherwise). */
   voiceCallSupported: boolean;
+  /** Whether other chats may leave messages in the open chat; undefined where chats cannot (the entry is hidden). */
+  sessionNotesBlocked?: boolean;
 }
 
 /** Builds the palette's items from app navigation. Order here is the order shown for an empty query. */
@@ -35,6 +37,9 @@ export function usePaletteItems(d: PaletteDeps): PaletteItem[] {
       item('Actions', 'chat-beside', 'Show another chat beside this one', () => dispatchAppCommand({ type: 'show-chat-beside' }), { keywords: ['split', 'side by side', 'compare', 'watch', 'code', 'cowork'] }),
       item('Actions', 'dock-tasks', 'Dock the background tasks beside the chat', () => dispatchAppCommand({ type: 'open-pane', pane: 'tasks' }), { keywords: ['pane', 'processes', 'jobs', 'running', 'code'] }),
       item('Actions', 'dock-plan', 'Dock the plan beside the chat', () => dispatchAppCommand({ type: 'open-pane', pane: 'plan' }), { keywords: ['pane', 'todo', 'progress', 'steps', 'code', 'cowork'] }),
+      ...(d.sessionNotesBlocked === undefined ? [] : [item('Actions', 'session-notes',
+        d.sessionNotesBlocked ? 'Allow messages from other chats in this chat' : 'Stop other chats leaving messages in this chat',
+        () => void window.agentApi.setSessionNotesBlocked(!d.sessionNotesBlocked), { keywords: ['notes', 'messages', 'cross', 'chats', 'code', 'cowork'] })]),
       item('Actions', 'reset-layout', 'Close all docked panes', () => dispatchAppCommand({ type: 'reset-layout' }), { keywords: ['pane', 'layout', 'reset', 'dock', 'close', 'code', 'cowork'] }),
       item('Actions', 'race', 'Race models on a task…', () => dispatchAppCommand({ type: 'open-race' }), { keywords: ['compare', 'models', 'parallel', 'code'] }),
       item('Actions', 'issue', 'Start from an issue…', () => dispatchAppCommand({ type: 'open-issues' }), { keywords: ['github', 'gitlab', 'bug', 'ticket', 'code'] }),
@@ -54,5 +59,5 @@ export function usePaletteItems(d: PaletteDeps): PaletteItem[] {
       ...settingsSections.map(s => item('Settings', s.id, s.name, () => dispatchAppCommand({ type: 'open-settings', section: s.id }), { keywords: ['settings'] })),
       ...d.sessions.slice(0, 30).map(s => item('Recent chats', s.name, s.title, () => d.onSelectSession(s.name), s.pinned ? { hint: 'Pinned' } : {})),
     ];
-  }, [d.sessions, d.onSelectSession, d.onNewChat, d.onChangeTab, d.onOpenDesign, d.onOpenDiagram, d.onOpenDatahub, d.onOpenFinance, d.onNavigatePage, d.onSetTheme, d.voiceCallSupported]);
+  }, [d.sessions, d.onSelectSession, d.onNewChat, d.onChangeTab, d.onOpenDesign, d.onOpenDiagram, d.onOpenDatahub, d.onOpenFinance, d.onNavigatePage, d.onSetTheme, d.voiceCallSupported, d.sessionNotesBlocked]);
 }

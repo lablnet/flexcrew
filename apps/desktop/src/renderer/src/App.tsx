@@ -316,6 +316,7 @@ export function App() {
     [agent.sessions, coworkProjects, titleFor],
   );
   const paletteItems = usePaletteItems({
+    sessionNotesBlocked: state?.sessionNotes?.blocked,
     sessions: paletteSessions,
     onSelectSession: navigation.selectSession,
     onNewChat: navigation.createSession,

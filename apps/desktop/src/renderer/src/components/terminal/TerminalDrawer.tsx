@@ -1,4 +1,4 @@
-import { ChevronDown, Plus, Square, TerminalSquare, X } from 'lucide-react';
+import { ChevronDown, PanelRightOpen, Plus, Square, TerminalSquare, X } from 'lucide-react';
 import { useTerminalController } from '../../contexts/TerminalContext.js';
 import { useTerminalDrawer } from '../../hooks/useTerminalDrawer.js';
 import type { TerminalController } from '../../hooks/useTerminal.js';
@@ -7,11 +7,20 @@ import { XtermView } from './XtermView.js';
 
 const iconButton = 'inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-subtle transition hover:bg-white/[0.08] hover:text-white';
 
-function Drawer({ terminal, canOpenShell }: { terminal: TerminalController; canOpenShell: boolean }) {
+interface DrawerProps {
+  terminal: TerminalController;
+  canOpenShell: boolean;
+  /** Shown as a pane in the dock: fills its panel instead of a fixed-height strip. */
+  docked?: boolean;
+  onDock?: () => void;
+  onUndock?: () => void;
+}
+
+function Drawer({ terminal, canOpenShell, docked, onDock, onUndock }: DrawerProps) {
   const drawer = useTerminalDrawer(terminal);
   const { view } = terminal;
   return (
-    <section aria-label="Terminal" className="flex h-60 shrink-0 flex-col border-t border-white/[0.08] bg-surface-code">
+    <section aria-label="Terminal" data-docked={docked ? 'true' : undefined} className={docked ? 'flex h-full min-h-0 flex-col bg-surface-code' : 'flex h-60 shrink-0 flex-col border-t border-white/[0.08] bg-surface-code'}>
       <div className="flex items-center gap-1 border-b border-white/[0.06] px-2 py-1">
         <TerminalSquare className="h-3.5 w-3.5 shrink-0 text-subtle" />
         <div role="tablist" className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto">
@@ -41,9 +50,20 @@ function Drawer({ terminal, canOpenShell }: { terminal: TerminalController; canO
             <Square className="h-3 w-3 fill-current" />
           </button>
         )}
-        <button type="button" onClick={terminal.hide} title="Hide terminal (commands keep running)" aria-label="Hide terminal" className={iconButton}>
-          <ChevronDown className="h-3.5 w-3.5" />
-        </button>
+        {!docked && onDock && (
+          <button type="button" onClick={onDock} title="Keep the terminal open beside the chat" aria-label="Dock terminal beside chat" className={iconButton}>
+            <PanelRightOpen className="h-3.5 w-3.5" />
+          </button>
+        )}
+        {docked ? (
+          <button type="button" onClick={onUndock} title="Close this pane (commands keep running; the terminal goes back under the chat)" aria-label="Close terminal pane" className={iconButton}>
+            <X className="h-3.5 w-3.5" />
+          </button>
+        ) : (
+          <button type="button" onClick={terminal.hide} title="Hide terminal (commands keep running)" aria-label="Hide terminal" className={iconButton}>
+            <ChevronDown className="h-3.5 w-3.5" />
+          </button>
+        )}
       </div>
       {drawer.active?.interactive ? (
         // A real terminal: typing, colours and full-screen programs work as usual.
@@ -77,8 +97,15 @@ function Drawer({ terminal, canOpenShell }: { terminal: TerminalController; canO
 /** Bottom drawer with the open chat's terminal tabs. Renders nothing until a command has been run. */
 export function TerminalDrawer() {
   const terminal = useTerminalController();
-  if (!terminal?.open) return null;
-  return <Drawer terminal={terminal} canOpenShell={terminal.canOpenShell} />;
+  if (!terminal?.open || terminal.docked) return null;
+  return <Drawer terminal={terminal} canOpenShell={terminal.canOpenShell} onDock={terminal.dock} />;
+}
+
+/** The same terminal as a pane in the dock beside the chat. It stays there with no tabs, ready for the next command. */
+export function TerminalPane() {
+  const terminal = useTerminalController();
+  if (!terminal) return null;
+  return <Drawer terminal={terminal} canOpenShell={terminal.canOpenShell} docked onUndock={terminal.undock} />;
 }
 
 /**
@@ -87,7 +114,7 @@ export function TerminalDrawer() {
  */
 export function TerminalToggle() {
   const terminal = useTerminalController();
-  if (!terminal || terminal.open || (!terminal.hasTabs && !terminal.canOpenShell)) return null;
+  if (!terminal || terminal.docked || terminal.open || (!terminal.hasTabs && !terminal.canOpenShell)) return null;
   const running = terminal.view.tabs.some(tab => tab.running && !tab.interactive);
   return (
     <button type="button" onClick={terminal.hasTabs ? terminal.show : () => void terminal.openTab()} title={terminal.hasTabs ? 'Show terminal' : 'Open a terminal in this chat\'s folder'}

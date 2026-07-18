@@ -1150,7 +1150,35 @@ try {
   await evaluate(`document.querySelector('aside[aria-label="Docked panes"] button[aria-label="Close changes"]').click()`);
   await waitFor(async () => !(await dockExists()), 'Closing the last pane must remove the dock');
   assert.equal(await evaluate(`localStorage.getItem(${JSON.stringify(dockKey)})`), null, 'An empty dock is not kept');
-  step('dock: Changes docks beside the chat, the layout is remembered per chat, two panes are tabs, closing empties the dock');
+  // Terminal and the file viewer dock the same way; the terminal leaves its drawer while docked.
+  const docked = label => evaluate(`!!document.querySelector('aside[aria-label="Docked panes"] section[aria-label="${label}"][data-docked="true"]')`);
+  await evaluate(`localStorage.setItem(${JSON.stringify(dockKey)}, JSON.stringify({ root: { kind: 'group', id: 'g1', panes: ['terminal'], active: 'terminal' } }))`);
+  await openChat(forked.sessionName);
+  await openChat(keptChat);
+  await waitFor(() => docked('Terminal'), 'The Terminal pane did not dock');
+  await evaluate(`document.querySelector('aside[aria-label="Docked panes"] button[aria-label="New terminal tab"]').click()`);
+  await waitFor(() => evaluate(`!!document.querySelector('aside[aria-label="Docked panes"] section[aria-label="Terminal"] [role="tab"]')`), 'A terminal tab did not open in the docked pane');
+  assert.equal(await evaluate(`document.querySelectorAll('section[aria-label="Terminal"]').length`), 1, 'A docked terminal is not also a drawer');
+  await shot('dock-terminal');
+  await evaluate(`document.querySelector('button[aria-label="Close terminal pane"]').click()`);
+  await waitFor(() => evaluate(`!document.querySelector('aside[aria-label="Docked panes"]') && !!document.querySelector('section[aria-label="Terminal"]:not([data-docked])')`), 'Closing the pane must give the terminal back to the drawer');
+  await evaluate(`document.querySelector('button[aria-label="Dock terminal beside chat"]').click()`);
+  await waitFor(() => docked('Terminal'), 'The drawer\'s Dock button did not dock the terminal');
+  await evaluate(`document.querySelector('button[aria-label="Close terminal pane"]').click()`);
+  await evaluate(`document.querySelector('button[aria-label="Hide terminal"]')?.click()`);
+  // File: open one from the chat, dock it, and it shows the file inside the dock.
+  await evaluate(`localStorage.setItem(${JSON.stringify(dockKey)}, JSON.stringify({ root: { kind: 'group', id: 'g1', panes: ['files'], active: 'files' } }))`);
+  await openChat(forked.sessionName);
+  await openChat(keptChat);
+  await waitFor(() => docked('File'), 'The File pane did not dock');
+  assert.ok(await evaluate(`document.querySelector('aside[aria-label="Docked panes"] section[aria-label="File"]').textContent.includes('No file open')`), 'An empty File pane says so');
+  await evaluate(`Array.from(document.querySelectorAll('button')).filter(b => b.textContent.trim().endsWith('Open')).pop().click()`);
+  await waitFor(() => evaluate(`!!document.querySelector('aside[aria-label="Docked panes"] section[aria-label="File"] .monaco-editor .view-line')`), 'The file did not open in the docked pane');
+  assert.equal(await evaluate(`!!document.querySelector('[role="dialog"]')`), false, 'A docked file is not also a dialog');
+  await shot('dock-file');
+  await evaluate(`document.querySelector('aside[aria-label="Docked panes"] button[aria-label="Close viewer"]').click()`);
+  await waitFor(async () => !(await dockExists()), 'Closing the file must remove the dock');
+  step('dock: Changes, Timeline, Terminal and a file dock beside the chat, the layout is remembered per chat, closing empties the dock');
 
   // ---- Triggered runs: a schedule that works in its own worktree --------------------------------
   const schedInput = { name: 'Nightly tidy', prompt: 'tidy up', frequency: 'manual', workDir: repoProject, permissionMode: 'act' };

@@ -922,8 +922,12 @@ try {
   await waitFor(() => evaluate(`document.querySelector('section[aria-label="Pull request"]')?.innerText.includes('Push and open page') ?? false`), 'The pull request bar did not appear in Changes');
   await shot('pull-request-bar');
   await evaluate(`document.querySelector('button[aria-label="Close changes"]').click()`);
+  // Issues are offered only where FlexCrew can read them; otherwise the picker says why.
+  const issuesHere = await api('issuesAvailability');
+  assert.equal(issuesHere.available, false);
+  assert.ok(issuesHere.reason.length > 10, 'The picker must explain why issues are not offered');
   gitRun(worktreeDir, 'remote', 'remove', 'origin');
-  step('pull request: the Changes view explains a missing remote and offers push-and-open for a host without an adapter');
+  step('pull request: the Changes view explains a missing remote and offers push-and-open for a host without an adapter; issues say why they are not offered');
 
   // The chat finds its worktree again whatever folder is selected.
   await openChat(chatB);

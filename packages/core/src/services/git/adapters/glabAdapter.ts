@@ -1,5 +1,5 @@
 import { isSafeBranchName } from '../gitHost.js';
-import { GitHostError, PR_LIMITS, type CheckRun, type CheckState, type CliRunner, type GitHostPort, type PullRequest } from '../pullRequests.js';
+import { GitHostError, ISSUE_LIMITS, PR_LIMITS, type CheckRun, type CheckState, type CliRunner, type GitHostPort, type PullRequest } from '../pullRequests.js';
 
 function json(text: string, what: string): unknown {
   try {
@@ -45,7 +45,7 @@ export function createGlabAdapter(run: CliRunner): GitHostPort {
 
   return {
     kind: 'gitlab',
-    capabilities: { checks: true, failedLog: true, reviewComments: false, autoMerge: true },
+    capabilities: { issues: true, checks: true, failedLog: true, reviewComments: false, autoMerge: true },
 
     async availability(cwd) {
       const result = await run('glab', ['auth', 'status'], { cwd });
@@ -96,6 +96,21 @@ export function createGlabAdapter(run: CliRunner): GitHostPort {
       } catch {
         return '';
       }
+    },
+
+    async listIssues(cwd) {
+      const list = json(await api(cwd, [`projects/:id/issues?state=opened&order_by=updated_at&per_page=${ISSUE_LIMITS.list}`], 'Could not read the issues'), 'issues');
+      return (Array.isArray(list) ? list : []).flatMap(entry => {
+        const raw = (entry ?? {}) as Record<string, unknown>;
+        return typeof raw.iid === 'number' && typeof raw.web_url === 'string' ? [{ number: raw.iid, title: String(raw.title ?? '').slice(0, ISSUE_LIMITS.titleChars), url: raw.web_url }] : [];
+      });
+    },
+
+    async getIssue(cwd, number) {
+      if (!Number.isInteger(number) || number < 1) throw new GitHostError('That is not an issue number.');
+      const raw = (json(await api(cwd, [`projects/:id/issues/${number}`], 'Could not read the issue'), 'an issue') ?? {}) as Record<string, unknown>;
+      if (typeof raw.iid !== 'number' || typeof raw.web_url !== 'string') throw new GitHostError('GitLab returned an issue FlexCrew could not read.');
+      return { number: raw.iid, title: String(raw.title ?? '').slice(0, ISSUE_LIMITS.titleChars), url: raw.web_url, body: String(raw.description ?? '').slice(0, ISSUE_LIMITS.bodyChars) };
     },
 
     async enableAutoMerge(cwd, pr) {

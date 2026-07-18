@@ -5,6 +5,8 @@
  */
 import type { GitHostKind } from './gitHost.js';
 
+export const ISSUE_LIMITS = { list: 30, titleChars: 250, bodyChars: 12_000 } as const;
+
 export const PR_LIMITS = { titleChars: 250, bodyChars: 20_000, logChars: 6_000, checks: 100, comments: 100, commentChars: 2_000 } as const;
 
 export interface PullRequest {
@@ -39,7 +41,19 @@ export interface ReviewComment {
   line?: number;
 }
 
+export interface IssueSummary {
+  number: number;
+  title: string;
+  url: string;
+}
+
+export interface Issue extends IssueSummary {
+  body: string;
+}
+
 export interface GitHostCapabilities {
+  /** The host has issues FlexCrew can list and read. */
+  issues?: boolean;
   checks: boolean;
   failedLog: boolean;
   reviewComments: boolean;
@@ -70,6 +84,9 @@ export interface GitHostPort {
   /** The end of a failed check's log; empty when the host has none. */
   getFailedLog(cwd: string, check: CheckRun): Promise<string>;
   enableAutoMerge(cwd: string, pullRequest: PullRequest): Promise<void>;
+  /** Open issues, most recently updated first. Present when `capabilities.issues` is set. */
+  listIssues?(cwd: string): Promise<IssueSummary[]>;
+  getIssue?(cwd: string, number: number): Promise<Issue>;
 }
 
 export class GitHostError extends Error {}

@@ -30,6 +30,7 @@ export function usePaletteItems(d: PaletteDeps): PaletteItem[] {
       ...(d.voiceCallSupported
         ? [item('Actions', 'voice-call', 'Start interactive voice call', () => dispatchAppCommand({ type: 'start-voice-call' }), { keywords: ['voice', 'call', 'speak', 'live', 'screen', 'camera'] })]
         : []),
+      item('Actions', 'issue', 'Start from an issue…', () => dispatchAppCommand({ type: 'open-issues' }), { keywords: ['github', 'gitlab', 'bug', 'ticket', 'code'] }),
       item('Actions', 'desktop-crew', 'Toggle Desktop Crew companion', () => dispatchAppCommand({ type: 'toggle-crew' }), { keywords: ['pet', 'crew', 'companion', 'floating'] }),
       item('Actions', 'settings', 'Open settings', () => dispatchAppCommand({ type: 'open-settings' }), { hint: '⌘,', keywords: ['preferences'] }),
       item('Actions', 'chats', 'Toggle chats panel', () => dispatchAppCommand({ type: 'toggle-chats' }), { hint: '⌘B', keywords: ['sidebar'] }),

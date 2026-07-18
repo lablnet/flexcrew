@@ -10,6 +10,8 @@ export type AppCommand =
   | { type: 'toggle-crew' }
   /** Open a new chat of the current kind with this prompt in the composer (not sent). */
   | { type: 'start-task'; prompt: string; worktree: boolean }
+  /** Open the issue picker (Code chats). */
+  | { type: 'open-issues' }
   /** Open the Changes pane (what this chat changed, with line comments). */
   | { type: 'open-changes' }
   /** Open the browser pane of the current chat (it shows the page the agent is using). */

@@ -38,6 +38,7 @@ import { createWorktreeHost } from './worktrees/worktreeHost.js';
 import { createSessionNotesHost } from './sessions/sessionNotesHost.js';
 import { createPullRequestHost } from './git/pullRequestHost.js';
 import { startPullRequestMonitor } from './git/prMonitor.js';
+import { createIssueHost } from './git/issueHost.js';
 import { gitHostAdapter, nodeCliRunner } from '@flexcrew/core/services/git/runtime.js';
 import { SessionInbox, setSessionDirectory } from '@flexcrew/core/services/sessions/sessionDirectory.js';
 import { revertFileChange, sessionChanges, type FileChange, type RevertResult, type SessionChanges } from '@flexcrew/core/services/review/changes.js';
@@ -355,6 +356,19 @@ export const pullRequests = createPullRequestHost({
   notify: (sessionName, text) => emit('pr:event', { kind: 'stopped', sessionName, text }),
 });
 startPullRequestMonitor(pullRequests);
+
+/** "Start from an issue" for the open Code chat. */
+export const issues = createIssueHost({
+  git: { run: nodeCliRunner, adapter: kind => gitHostAdapter(kind) },
+  current: () => {
+    const config = agentSession.config;
+    const agent = agentSession.boot?.agent;
+    const folder = getCodeWorkspaceFolder();
+    if (!config || !agent || !folder || (config.agentMode ?? 'build') !== 'build' || schedules.viewingScheduleRun) return null;
+    return { folder, started: agent.context.state.messages.length > 0, processing: turns.processing };
+  },
+  enableWorktree: async branchSlug => (await worktrees.enable({ branchSlug })).branch,
+});
 
 /** Notes chats leave for each other, and what an agent may see of other chats. */
 const sessionNotes = createSessionNotesHost({

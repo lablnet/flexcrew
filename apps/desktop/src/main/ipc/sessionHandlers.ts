@@ -22,7 +22,7 @@ import {
   listSkills,
   setAgentMode,
   setPermissionMode,
-  resumeBudget, dismissSessionNote, setSessionNotesBlocked, pullRequests,
+  resumeBudget, dismissSessionNote, setSessionNotesBlocked, pullRequests, issues,
   getSessionChanges,
   revertSessionFile,
   enableWorktree,
@@ -181,6 +181,11 @@ export function registerSessionIpcHandlers(
   handle('pr:create', (_e, input: unknown) => pullRequests.create(input));
   handle('pr:merge-when-ready', () => pullRequests.mergeWhenReady());
   handle('pr:set-auto-fix', (_e, on: unknown) => pullRequests.setAutoFix(on));
+
+  // Start from an issue (open Code chat). The issue text is only placed in the composer.
+  handle('issues:availability', () => issues.availability());
+  handle('issues:list', () => issues.list());
+  handle('issues:start', async (_e, number: unknown) => ({ ...(await issues.start(number)), state: getCurrentState() }));
 
   // Messages from other chats. Both act only on the chat that is open.
   handle('session-notes:dismiss', (_e, noteId: unknown) => dismissSessionNote(noteId));

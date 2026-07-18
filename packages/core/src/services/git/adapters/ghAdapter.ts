@@ -1,5 +1,5 @@
 import { isSafeBranchName } from '../gitHost.js';
-import { GitHostError, PR_LIMITS, type CheckRun, type CheckState, type CliRunner, type GitHostPort, type PullRequest, type ReviewComment } from '../pullRequests.js';
+import { GitHostError, ISSUE_LIMITS, PR_LIMITS, type CheckRun, type CheckState, type CliRunner, type GitHostPort, type PullRequest, type ReviewComment } from '../pullRequests.js';
 
 const PR_FIELDS = 'number,url,title,state,isDraft,headRefName,baseRefName,autoMergeRequest';
 /** GitHub's own word for "this person can push to the repository". */
@@ -42,7 +42,7 @@ export function createGhAdapter(run: CliRunner): GitHostPort {
 
   return {
     kind: 'github',
-    capabilities: { checks: true, failedLog: true, reviewComments: true, autoMerge: true },
+    capabilities: { issues: true, checks: true, failedLog: true, reviewComments: true, autoMerge: true },
 
     async availability(cwd) {
       const result = await run('gh', ['auth', 'status'], { cwd });
@@ -113,6 +113,25 @@ export function createGhAdapter(run: CliRunner): GitHostPort {
       const args = ['run', 'view', match[1]!, '--log-failed', ...(match[2] ? ['--job', match[2]] : [])];
       const result = await gh(cwd, args);
       return result.code === 0 ? result.stdout.slice(-PR_LIMITS.logChars) : '';
+    },
+
+    async listIssues(cwd) {
+      const result = await gh(cwd, ['issue', 'list', '--state', 'open', '--limit', String(ISSUE_LIMITS.list), '--json', 'number,title,url']);
+      if (result.code !== 0) throw failed(result.stderr, 'Could not read the issues');
+      const list = json(result.stdout, 'issues');
+      return (Array.isArray(list) ? list : []).flatMap(entry => {
+        const raw = (entry ?? {}) as Record<string, unknown>;
+        return typeof raw.number === 'number' && typeof raw.url === 'string' ? [{ number: raw.number, title: String(raw.title ?? '').slice(0, ISSUE_LIMITS.titleChars), url: raw.url }] : [];
+      });
+    },
+
+    async getIssue(cwd, number) {
+      if (!Number.isInteger(number) || number < 1) throw new GitHostError('That is not an issue number.');
+      const result = await gh(cwd, ['issue', 'view', String(number), '--json', 'number,title,body,url']);
+      if (result.code !== 0) throw failed(result.stderr, 'Could not read the issue');
+      const raw = (json(result.stdout, 'an issue') ?? {}) as Record<string, unknown>;
+      if (typeof raw.number !== 'number' || typeof raw.url !== 'string') throw new GitHostError('GitHub returned an issue FlexCrew could not read.');
+      return { number: raw.number, title: String(raw.title ?? '').slice(0, ISSUE_LIMITS.titleChars), url: raw.url, body: String(raw.body ?? '').slice(0, ISSUE_LIMITS.bodyChars) };
     },
 
     async enableAutoMerge(cwd, pr) {

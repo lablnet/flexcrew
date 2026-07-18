@@ -433,6 +433,11 @@ export interface AgentApi {
   stopSession: (name: string) => Promise<import('../sessionActivity.js').SessionActivity>;
   onSessionActivity: (cb: (activity: import('../sessionActivity.js').SessionActivity) => void) => () => void;
   /** Continue the open chat past the spending limit that paused it. */
+  /** Whether issues can be offered for the open Code chat's repository, and why not. */
+  issuesAvailability: () => Promise<import('@flexcrew/core/services/git/issues.js').IssuesAvailability>;
+  listIssues: () => Promise<import('@flexcrew/core/services/git/pullRequests.js').IssueSummary[]>;
+  /** Prepare the open chat for an issue (worktree when it is fresh) and get the first message for the composer. */
+  startFromIssue: (number: number) => Promise<{ prompt: string; branch: string | null; state: DesktopAgentState | null }>;
   /** Pull request of the open Code chat: what can be done, its state and checks. */
   pullRequestStatus: () => Promise<import('./pullRequest.js').PullRequestView>;
   /** A title and description suggested from the branch's commits. */

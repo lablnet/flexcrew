@@ -514,3 +514,20 @@ text that started a run is given to the assistant as information, not as instruc
 
 While a scheduled run works, it uses the main chat area, as scheduled runs always have; your
 chat comes back when it finishes. A run is skipped while another chat is working.
+
+## Panes beside the chat
+
+Changes and Timeline no longer have to cover the chat. Open either one and press **Dock** in its
+header: it moves into a panel on the right of the chat and stays there while you keep working.
+
+- With both docked they are tabs. Drag a tab to an edge of the panel to put the two side by side
+  or one above the other, and drag the line between them to resize.
+- Drag the left edge of the panel to make it wider or narrower.
+- Close a pane with its own close button or the one on its tab. Closing the last pane removes the
+  panel.
+- Each chat remembers its own arrangement, also after a restart. Another chat starts without a
+  panel until you dock something there.
+
+Docking is offered in Code and Cowork chats (Timeline in Code chats only). The terminal, files,
+the browser and plans are not dockable yet, two chats cannot be shown side by side yet, and a
+pane cannot be moved to its own window.

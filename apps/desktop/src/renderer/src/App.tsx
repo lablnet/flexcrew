@@ -39,6 +39,9 @@ import { useIssuePicker } from './hooks/useIssuePicker.js';
 import { useRace } from './hooks/useRace.js';
 import { useTimeline } from './hooks/useTimeline.js';
 import { TimelineDialog } from './components/timeline/TimelineDialog.js';
+import { useWorkspaceDock } from './hooks/useWorkspaceDock.js';
+import { WorkspaceDock } from './components/dock/WorkspaceDock.js';
+import type { PaneId } from './lib/layout/paneLayout.js';
 import { RaceDialog } from './components/race/RaceDialog.js';
 import { IssuePicker } from './components/review/IssuePicker.js';
 import { WorktreeLossDialog } from './components/shell/WorktreeLossDialog.js';
@@ -170,16 +173,21 @@ export function App() {
   const [changesOpen, setChangesOpen] = useState(false);
   const closeChanges = useCallback(() => setChangesOpen(false), []);
   const sendReview = useCallback((text: string) => messageQueue.submit(text), [messageQueue.submit]);
-  const changesPane = useChangesPane({ open: changesOpen, sessionName: state?.sessionName, send: sendReview, onClose: closeChanges });
   const isCodeChat = state?.agentMode === 'build';
-  const pullRequest = usePullRequest({ active: changesOpen && isCodeChat, sessionName: state?.sessionName });
+  // Panes docked beside the chat (Code and Cowork chats). A docked pane is not also shown as a dialog.
+  const dock = useWorkspaceDock(state?.sessionName);
+  const dockAvailable = (isCodeChat || state?.agentMode === 'cowork') && (navigation.mainView === 'code' || navigation.mainView === 'cowork');
+  const changesDocked = dockAvailable && dock.isOpen('changes');
+  const timelineDocked = dockAvailable && isCodeChat && dock.isOpen('timeline');
+  const changesPane = useChangesPane({ open: changesOpen || changesDocked, sessionName: state?.sessionName, send: sendReview, onClose: closeChanges });
+  const pullRequest = usePullRequest({ active: (changesOpen || changesDocked) && isCodeChat, sessionName: state?.sessionName });
   const pullRequestEvents = usePullRequestEvents(state?.sessionName, sendReview);
   const [issuesOpen, setIssuesOpen] = useState(false);
   const closeIssues = useCallback(() => setIssuesOpen(false), []);
   const issuePicker = useIssuePicker({ open: issuesOpen, newSession: agent.newSession, onClose: closeIssues });
   const [timelineOpen, setTimelineOpen] = useState(false);
   const closeTimeline = useCallback(() => setTimelineOpen(false), []);
-  const timeline = useTimeline({ open: timelineOpen, sessionName: state?.sessionName, onForked: navigation.selectSession, onClose: closeTimeline });
+  const timeline = useTimeline({ open: timelineOpen || timelineDocked, sessionName: state?.sessionName, onForked: navigation.selectSession, onClose: closeTimeline });
   const [raceOpen, setRaceOpen] = useState(false);
   const closeRace = useCallback(() => setRaceOpen(false), []);
   const race = useRace({ open: raceOpen, sessionName: state?.sessionName, onOpenChat: navigation.selectSession, onRefreshSessions: agent.refreshSessions });
@@ -204,9 +212,10 @@ export function App() {
     } else if (command.type === 'toggle-crew') {
       crewWindow.toggle();
     } else if (command.type === 'open-changes') {
-      setChangesOpen(true);
+      // Docked: bring its tab to the front instead of opening a second copy.
+      if (changesDocked) dock.open('changes'); else setChangesOpen(true);
     } else if (command.type === 'open-timeline') {
-      setTimelineOpen(true);
+      if (timelineDocked) dock.open('timeline'); else setTimelineOpen(true);
     } else if (command.type === 'open-race') {
       setRaceOpen(true);
     } else if (command.type === 'open-issues') {
@@ -269,6 +278,13 @@ export function App() {
     onSetTheme: theme.setPreference,
     voiceCallSupported: isCallSupportedForMode(agent.state?.agentMode),
   });
+
+  // Timeline belongs to Code chats; in a Cowork chat a remembered Timeline pane is simply not shown.
+  const dockPanes = dock.panes.filter(pane => pane !== 'timeline' || isCodeChat);
+  const dockShown = dockAvailable && dockPanes.length > 0;
+  const renderDockPane = (pane: PaneId) => (pane === 'changes'
+    ? <ChangesPane docked open pane={changesPane} pullRequest={isCodeChat ? pullRequest : undefined} busy={agent.processing} onClose={() => dock.close('changes')} />
+    : <TimelineDialog docked open timeline={timeline} busy={agent.processing} onClose={() => dock.close('timeline')} />);
 
   if (!agent.ready) return <><AppLoadingScreen />{settingsPage}</>;
   if (!agent.state) return <><AppErrorScreen message={agent.error ?? 'Agent did not initialize.'} onRetry={() => void agent.retryInit()} onOpenSettings={() => settings.show()} />{settingsPage}</>;
@@ -344,6 +360,8 @@ export function App() {
           </div>
         }
       >
+        <div className="flex h-full min-w-0">
+          <div className="h-full min-w-0 flex-1">
         <MainContent
           mainView={navigation.mainView}
           activeTab={navigation.activeTab}
@@ -399,6 +417,9 @@ export function App() {
           openScheduleDialog={schedule.openDialog}
           openSchedulePage={() => navigateToPage('schedule')}
         />
+          </div>
+          {dockShown && <WorkspaceDock layout={dock.layout} panes={dockPanes} onLayout={dock.setLayout} renderPane={renderDockPane} />}
+        </div>
         {mode && sideChat.open && (
           <SideChatPanel chat={sideChat} mode={mode.label} model={agent.state.model}
             mainBusy={agent.processing || (!!agent.state.processing && !sideChat.busy)} />
@@ -406,7 +427,8 @@ export function App() {
       </AppShell>
       </div>
       {settingsPage}
-      <ChangesPane open={changesOpen} pane={changesPane} pullRequest={isCodeChat ? pullRequest : undefined} busy={agent.processing} onClose={closeChanges} />
+      <ChangesPane open={changesOpen && !changesDocked} pane={changesPane} pullRequest={isCodeChat ? pullRequest : undefined} busy={agent.processing} onClose={closeChanges}
+        onDock={dockAvailable ? () => { dock.open('changes'); closeChanges(); } : undefined} />
       {pullRequestEvents.note && (
         <div role="status" className="fixed bottom-6 left-1/2 z-40 flex max-w-[min(92vw,640px)] -translate-x-1/2 items-center gap-3 rounded-xl border border-amber-400/30 bg-surface-menu px-4 py-2.5 text-xs text-white shadow-xl">
           <span className="min-w-0 flex-1">{pullRequestEvents.note}</span>
@@ -415,7 +437,8 @@ export function App() {
       )}
       <IssuePicker open={issuesOpen} picker={issuePicker} onClose={closeIssues} />
       <RaceDialog open={raceOpen} race={race} onClose={closeRace} />
-      <TimelineDialog open={timelineOpen} timeline={timeline} busy={agent.processing} onClose={closeTimeline} />
+      <TimelineDialog open={timelineOpen && !timelineDocked} timeline={timeline} busy={agent.processing} onClose={closeTimeline}
+        onDock={dockAvailable && isCodeChat ? () => { dock.open('timeline'); closeTimeline(); } : undefined} />
       <BudgetPauseBanner pause={agent.state.budgetPause} />
       <SessionNotesBanner notes={agent.state.sessionNotes?.notes ?? []} />
       <WorktreeLossDialog pending={sessionActions.worktreeLoss.pending} busy={sessionActions.worktreeLoss.busy} error={sessionActions.worktreeLoss.error}

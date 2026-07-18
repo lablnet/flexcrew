@@ -1123,6 +1123,35 @@ try {
   await evaluate(`window.agentApi.setPermissionMode('ask')`);
   step('timeline: turns list their files, a turn shows its own diff, and a fork gets that turn\'s files and history in a new worktree');
 
+  // ---- Dock: Changes and Timeline beside the chat, remembered per chat ---------------------------
+  const dockKey = `flexcrew.dock.v1.${keptChat}`;
+  const dockExists = () => evaluate(`!!document.querySelector('aside[aria-label="Docked panes"]')`);
+  assert.equal(await dockExists(), false, 'No dock until a pane is docked');
+  await evaluate(`document.querySelector('button[aria-label="Changes"]').click()`);
+  await waitFor(() => evaluate(`!!document.querySelector('button[aria-label="Dock beside chat"]')`), 'The Changes dialog did not offer Dock');
+  await evaluate(`document.querySelector('button[aria-label="Dock beside chat"]').click()`);
+  await waitFor(() => evaluate(`!!document.querySelector('aside[aria-label="Docked panes"] section[aria-label="Changes"][data-docked="true"]')`), 'Changes did not dock beside the chat');
+  assert.equal(await evaluate(`!!document.querySelector('[role="dialog"][aria-label="Changes"]')`), false, 'A docked pane is not also a dialog');
+  assert.ok(await evaluate(`!!document.querySelector('aside[aria-label="Docked panes"] nav[aria-label="Changed files"] button')`), 'The docked pane lists the changed files');
+  assert.deepEqual(JSON.parse(await evaluate(`localStorage.getItem(${JSON.stringify(dockKey)})`)).root.panes, ['changes'], 'The dock is remembered for this chat');
+  await shot('dock-changes');
+  // Another chat has its own (empty) dock; coming back restores this one, here with a second pane as a tab.
+  await openChat(forked.sessionName);
+  await waitFor(async () => !(await dockExists()), 'Another chat must not show this chat\'s dock');
+  await evaluate(`localStorage.setItem(${JSON.stringify(dockKey)}, JSON.stringify({ root: { kind: 'group', id: 'g1', panes: ['changes', 'timeline'], active: 'timeline' } }))`);
+  await openChat(keptChat);
+  await waitFor(() => evaluate(`!!document.querySelector('aside[aria-label="Docked panes"] section[aria-label="Timeline"][data-docked="true"]')`), 'The saved dock did not come back with the Timeline');
+  assert.equal(await evaluate(`document.querySelectorAll('aside[aria-label="Docked panes"] .dv-tab').length`), 2, 'Both panes are tabs of the dock');
+  await waitFor(() => evaluate(`!!document.querySelector('aside[aria-label="Docked panes"] ol[aria-label="Turns"] li')`), 'The docked Timeline did not list turns');
+  await shot('dock-tabs');
+  // Closing the panes empties the dock and forgets the layout.
+  await evaluate(`document.querySelector('aside[aria-label="Docked panes"] section[aria-label="Timeline"] button[aria-label^="Close"]').click()`);
+  await waitFor(() => evaluate(`!!document.querySelector('aside[aria-label="Docked panes"] section[aria-label="Changes"]') && !document.querySelector('section[aria-label="Timeline"]')`), 'Closing the Timeline must leave Changes docked');
+  await evaluate(`document.querySelector('aside[aria-label="Docked panes"] button[aria-label="Close changes"]').click()`);
+  await waitFor(async () => !(await dockExists()), 'Closing the last pane must remove the dock');
+  assert.equal(await evaluate(`localStorage.getItem(${JSON.stringify(dockKey)})`), null, 'An empty dock is not kept');
+  step('dock: Changes docks beside the chat, the layout is remembered per chat, two panes are tabs, closing empties the dock');
+
   // ---- Triggered runs: a schedule that works in its own worktree --------------------------------
   const schedInput = { name: 'Nightly tidy', prompt: 'tidy up', frequency: 'manual', workDir: repoProject, permissionMode: 'act' };
   assert.ok(await evaluate(`window.agentApi.saveSchedule(${JSON.stringify({ ...schedInput, automation: { draftPullRequest: true } })}).then(() => false, e => /worktree/.test(e.message))`), 'A draft pull request without a worktree must be refused');

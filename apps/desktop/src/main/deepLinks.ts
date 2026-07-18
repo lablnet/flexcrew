@@ -57,9 +57,10 @@ export async function openDeepLink(raw: unknown, deps: DeepLinkDeps): Promise<De
     return 'refused';
   }
 
+  const requestedFolder = link.folder;
   let folder: string | undefined;
-  if (link.folder !== undefined) {
-    const resolved = await deps.resolveDirectory(link.folder);
+  if (requestedFolder !== undefined) {
+    const resolved = await deps.resolveDirectory(requestedFolder);
     if (!resolved) {
       deps.refuse('The folder in this link does not exist on this computer.');
       return 'refused';
@@ -74,7 +75,10 @@ export async function openDeepLink(raw: unknown, deps: DeepLinkDeps): Promise<De
   }
 
   await deps.openCodeChat(folder);
-  deps.deliver({ kind: 'prefill-code', prompt: link.prompt ?? '' });
+  // An issue link is a new chat in the confirmed folder; the renderer then asks the host for the
+  // issue and pre-fills it.
+  if (link.kind === 'issue') deps.deliver({ kind: 'start-issue', number: link.number });
+  else deps.deliver({ kind: 'prefill-code', prompt: link.prompt ?? '' });
   return 'opened';
 }
 

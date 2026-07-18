@@ -6,6 +6,8 @@
  * Supported routes:
  * - `flexcrew://code/new?folder=<absolute path>&q=<prompt>`: new Code chat (both parameters optional)
  * - `flexcrew://chat/<session name>`: open an existing chat
+ * - `flexcrew://issue?folder=<absolute path>&number=<n>`: new Code chat for that repository's issue
+ *   (the issue text is only pre-filled, never sent)
  */
 
 export const DEEP_LINK_SCHEME = 'flexcrew';
@@ -20,14 +22,16 @@ export const DEEP_LINK_LIMITS = {
 
 export type DeepLink =
   | { kind: 'new-code'; folder?: string; prompt?: string }
-  | { kind: 'open-chat'; sessionName: string };
+  | { kind: 'open-chat'; sessionName: string }
+  | { kind: 'issue'; folder: string; number: number };
 
 export type DeepLinkParseResult = { ok: true; link: DeepLink } | { ok: false; reason: string };
 
 /** What the host tells the renderer to do after it has validated (and, for folders, confirmed) a link. */
 export type DeepLinkAction =
   | { kind: 'open-chat'; sessionName: string }
-  | { kind: 'prefill-code'; prompt: string };
+  | { kind: 'prefill-code'; prompt: string }
+  | { kind: 'start-issue'; number: number };
 
 const SESSION_NAME = /^[A-Za-z0-9][A-Za-z0-9._-]*$/;
 // C0 controls and DEL. A prompt may keep tab and line breaks; nothing else may carry them.
@@ -69,6 +73,21 @@ function parseNewCode(params: URLSearchParams): DeepLinkParseResult {
   return { ok: true, link };
 }
 
+function parseIssue(params: URLSearchParams): DeepLinkParseResult {
+  for (const key of params.keys()) {
+    if (key !== 'folder' && key !== 'number') return reject(`Unknown parameter "${key.slice(0, 40)}".`);
+  }
+  const folder = single(params, 'folder');
+  const raw = single(params, 'number');
+  if (folder === null || raw === null) return reject('A parameter is given more than once.');
+  if (!folder) return reject('The link does not name a folder.');
+  if (folder.length > DEEP_LINK_LIMITS.folder) return reject('The folder path is too long.');
+  if (CONTROL.test(folder)) return reject('The folder path contains invalid characters.');
+  if (!isAbsolutePath(folder)) return reject('The folder must be a full path.');
+  if (!raw || !/^[1-9][0-9]{0,8}$/.test(raw)) return reject('The issue number is not valid.');
+  return { ok: true, link: { kind: 'issue', folder, number: Number(raw) } };
+}
+
 function parseOpenChat(segments: string[], params: URLSearchParams): DeepLinkParseResult {
   if (segments.length !== 1) return reject('The link does not name a chat.');
   if ([...params.keys()].length > 0) return reject('This link does not take parameters.');
@@ -103,6 +122,10 @@ export function parseDeepLink(raw: unknown): DeepLinkParseResult {
   if (route === 'code') {
     if (segments.length !== 1 || segments[0] !== 'new') return reject('Unknown link.');
     return parseNewCode(url.searchParams);
+  }
+  if (route === 'issue') {
+    if (segments.length > 0) return reject('Unknown link.');
+    return parseIssue(url.searchParams);
   }
   if (route === 'chat') return parseOpenChat(segments, url.searchParams);
   return reject('Unknown link.');

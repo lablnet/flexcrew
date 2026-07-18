@@ -29,6 +29,22 @@ describe('openDeepLink', () => {
     ]);
   });
 
+  it('opens a chat in the confirmed folder for an issue link and starts nothing', async () => {
+    const { deps, calls } = fakeDeps();
+    expect(await openDeepLink('flexcrew://issue?folder=%2Fwork%2Fapp&number=7', deps)).toBe('opened');
+    expect(calls).toEqual(['focus', 'open:/real/work/app', 'deliver:{"kind":"start-issue","number":7}']);
+  });
+
+  it('asks about the folder of an issue link and refuses a missing one or a busy host', async () => {
+    const declined = fakeDeps({ confirmFolder: async () => false });
+    expect(await openDeepLink('flexcrew://issue?folder=%2Fwork%2Fapp&number=7', declined.deps)).toBe('cancelled');
+    const missing = fakeDeps();
+    expect(await openDeepLink('flexcrew://issue?folder=%2Fnone&number=7', missing.deps)).toBe('refused');
+    const busy = fakeDeps({ isBusy: () => true });
+    expect(await openDeepLink('flexcrew://issue?folder=%2Fwork%2Fapp&number=7', busy.deps)).toBe('refused');
+    expect(busy.calls.some(c => c.startsWith('open:'))).toBe(false);
+  });
+
   it('does nothing when the user declines the folder', async () => {
     const { deps, calls } = fakeDeps({ confirmFolder: async () => false });
     expect(await openDeepLink('flexcrew://code/new?folder=%2Fwork%2Fapp&q=x', deps)).toBe('cancelled');

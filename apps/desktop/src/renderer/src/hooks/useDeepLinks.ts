@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { dispatchAppCommand } from '../lib/appCommands.js';
+import { ipcErrorMessage } from '../lib/ipcError.js';
 
 /** Long enough for the new chat's composer to mount before it is pre-filled. */
 const PREFILL_DELAY_MS = 250;
@@ -19,9 +20,17 @@ export function useDeepLinks(selectSession: (name: string) => void): void {
         select.current(action.sessionName);
         return;
       }
-      if (!action.prompt) return;
       window.clearTimeout(timer);
-      timer = window.setTimeout(() => dispatchAppCommand({ type: 'prefill-composer', text: action.prompt }), PREFILL_DELAY_MS);
+      if (action.kind === 'start-issue') {
+        // The host opened the chat in the confirmed folder; it gives the issue its own worktree.
+        void window.agentApi.startFromIssue(action.number).then(({ prompt }) => {
+          timer = window.setTimeout(() => dispatchAppCommand({ type: 'prefill-composer', text: prompt }), PREFILL_DELAY_MS);
+        }).catch(failure => console.warn(ipcErrorMessage(failure, 'The issue could not be opened.')));
+        return;
+      }
+      if (!action.prompt) return;
+      const { prompt } = action;
+      timer = window.setTimeout(() => dispatchAppCommand({ type: 'prefill-composer', text: prompt }), PREFILL_DELAY_MS);
     });
     return () => {
       window.clearTimeout(timer);

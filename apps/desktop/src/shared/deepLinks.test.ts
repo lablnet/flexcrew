@@ -80,6 +80,20 @@ describe('parseDeepLink', () => {
   });
 });
 
+describe('issue links', () => {
+  it('parses a folder and an issue number', () => {
+    expect(ok('flexcrew://issue?folder=%2Fwork%2Fapp&number=42')).toEqual({ kind: 'issue', folder: '/work/app', number: 42 });
+  });
+  it('rejects a missing folder, a bad number, extras and relative folders', () => {
+    for (const bad of [
+      'flexcrew://issue', 'flexcrew://issue?number=3', 'flexcrew://issue?folder=%2Fa',
+      'flexcrew://issue?folder=%2Fa&number=0', 'flexcrew://issue?folder=%2Fa&number=-1', 'flexcrew://issue?folder=%2Fa&number=1.5',
+      'flexcrew://issue?folder=%2Fa&number=1234567890', 'flexcrew://issue?folder=a&number=1',
+      'flexcrew://issue?folder=%2Fa&number=1&q=x', 'flexcrew://issue?folder=%2Fa&number=1&number=2', 'flexcrew://issue/x?folder=%2Fa&number=1',
+    ]) expect(parseDeepLink(bad).ok, bad).toBe(false);
+  });
+});
+
 describe('findDeepLinkArgument', () => {
   it('finds the link among command-line arguments', () => {
     expect(findDeepLinkArgument(['FlexCrew.exe', '--flag', 'flexcrew://chat/code-1'])).toBe('flexcrew://chat/code-1');

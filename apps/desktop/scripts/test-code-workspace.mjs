@@ -909,6 +909,22 @@ try {
   assert.equal(await refused('enableWorktree'), null, 'Asking again for a chat that already has a worktree changes nothing');
   step('worktree: edits and commands happen in the worktree and leave the project folder clean');
 
+  // ---- Pull request bar (no network: a repository without a remote, then a host without an adapter)
+  let prView = await api('pullRequestStatus');
+  assert.equal(prView.mode, 'none');
+  assert.match(prView.reason, /origin/, 'Without a remote the bar must say why there is no pull request');
+  gitRun(worktreeDir, 'remote', 'add', 'origin', 'https://bitbucket.org/example/project.git');
+  prView = await api('pullRequestStatus');
+  assert.equal(prView.mode, 'browser', 'A host without an adapter offers push and open page');
+  assert.equal(prView.branch, `flexcrew/${worktreeChat}`);
+  assert.equal(prView.autoFix, false, 'Auto-fix is off until the user turns it on');
+  await evaluate(`document.querySelector('button[aria-label="Changes"]').click()`);
+  await waitFor(() => evaluate(`document.querySelector('section[aria-label="Pull request"]')?.innerText.includes('Push and open page') ?? false`), 'The pull request bar did not appear in Changes');
+  await shot('pull-request-bar');
+  await evaluate(`document.querySelector('button[aria-label="Close changes"]').click()`);
+  gitRun(worktreeDir, 'remote', 'remove', 'origin');
+  step('pull request: the Changes view explains a missing remote and offers push-and-open for a host without an adapter');
+
   // The chat finds its worktree again whatever folder is selected.
   await openChat(chatB);
   await evaluate(`window.agentApi.newSession('build')`);

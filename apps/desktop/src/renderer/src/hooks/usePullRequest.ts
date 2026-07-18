@@ -1,0 +1,82 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { PullRequestView } from '../../../shared/types/pullRequest.js';
+import { ipcErrorMessage } from '../lib/ipcError.js';
+import { isOpenablePullRequestUrl, pullRequestBarModel } from '../lib/pullRequest.js';
+
+interface PullRequestOptions {
+  /** The Changes view is open for a Code chat. */
+  active: boolean;
+  sessionName: string | undefined;
+}
+
+/**
+ * The pull-request bar of the Changes view: loads the status, holds the create form, and calls
+ * the host for every action. Nothing here pushes or merges by itself; each call is a click.
+ */
+export function usePullRequest({ active, sessionName }: PullRequestOptions) {
+  const [view, setView] = useState<PullRequestView | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [form, setForm] = useState<{ title: string; body: string; draft: boolean } | null>(null);
+
+  const run = useCallback(async (action: () => Promise<PullRequestView | void>, failure: string) => {
+    setBusy(true);
+    setError(null);
+    try {
+      const next = await action();
+      if (next) setView(next);
+    } catch (problem) {
+      setError(ipcErrorMessage(problem, failure));
+    } finally {
+      setBusy(false);
+    }
+  }, []);
+
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      setView(await window.agentApi.pullRequestStatus());
+    } catch (problem) {
+      setView(null);
+      setError(ipcErrorMessage(problem, 'The pull request could not be checked.'));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { if (active) void refresh(); }, [active, refresh, sessionName]);
+  useEffect(() => { setView(null); setForm(null); setError(null); }, [sessionName]);
+
+  const startCreate = useCallback(() => void run(async () => {
+    setForm({ ...(await window.agentApi.suggestPullRequest()), draft: false });
+  }, 'A title could not be suggested.'), [run]);
+
+  const submit = useCallback(() => {
+    if (!form) return;
+    void run(async () => {
+      const { view: next } = await window.agentApi.createPullRequest(form);
+      setForm(null);
+      return next;
+    }, 'The pull request was not created.');
+  }, [form, run]);
+
+  return {
+    model: useMemo(() => pullRequestBarModel(view, loading), [view, loading]),
+    autoFix: view?.autoFix === true,
+    busy,
+    error,
+    form,
+    setForm,
+    refresh,
+    startCreate,
+    cancelCreate: useCallback(() => setForm(null), []),
+    submit,
+    toggleAutoFix: useCallback(() => void run(() => window.agentApi.setPullRequestAutoFix(!(view?.autoFix === true)), 'Auto-fix could not be changed.'), [run, view]),
+    mergeWhenReady: useCallback(() => void run(() => window.agentApi.mergePullRequestWhenReady(), 'Merge when ready could not be turned on.'), [run]),
+    openLink: useCallback((url: string) => { if (isOpenablePullRequestUrl(url)) window.open(url, '_blank', 'noopener'); }, []),
+  };
+}
+
+export type PullRequestController = ReturnType<typeof usePullRequest>;

@@ -3,6 +3,8 @@ import { DiffEditor } from '@monaco-editor/react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@lablnet/ui';
 import { GitCompare, MessageSquarePlus, RefreshCw, Trash2, Undo2, X } from 'lucide-react';
 import type { ChangesPaneController } from '../../hooks/useChangesPane.js';
+import type { PullRequestController } from '../../hooks/usePullRequest.js';
+import { PullRequestBar } from './PullRequestBar.js';
 import { CHANGE_STATUS_CLASS, changeStatusLabel, changesSummary, omittedReason, revertLabel } from '../../lib/changesView.js';
 import { editorLanguage } from '../../lib/fileEditor.js';
 import { commentLocation } from '../../lib/reviewComments.js';
@@ -12,6 +14,8 @@ const headerButton = 'inline-flex h-8 items-center gap-1.5 rounded-lg border bor
 interface ChangesPaneProps {
   open: boolean;
   pane: ChangesPaneController;
+  /** Pull-request bar; only for Code chats. */
+  pullRequest?: PullRequestController;
   /** The chat is working: files cannot be reverted now. */
   busy: boolean;
   onClose: () => void;
@@ -21,7 +25,7 @@ interface ChangesPaneProps {
  * Changes pane: the files a chat changed, a side-by-side diff, and line comments that are sent
  * together as one message. Markup only; state and rules are in `useChangesPane`.
  */
-export function ChangesPane({ open, pane, busy, onClose }: ChangesPaneProps) {
+export function ChangesPane({ open, pane, pullRequest, busy, onClose }: ChangesPaneProps) {
   const { resolvedMode } = useTheme();
   if (!open) return null;
   const { changes, selected } = pane;
@@ -48,6 +52,7 @@ export function ChangesPane({ open, pane, busy, onClose }: ChangesPaneProps) {
             <button type="button" onClick={onClose} aria-label="Close changes" title="Close (Esc)" className="grid size-8 cursor-pointer place-items-center rounded-lg text-subtle transition hover:bg-white/[0.08] hover:text-white"><X size={17} /></button>
           </div>
         </div>
+        {pullRequest && <PullRequestBar pr={pullRequest} />}
 
         {pane.error && <p role="alert" className="m-0 shrink-0 border-b border-white/[0.06] bg-amber-500/10 px-4 py-1.5 text-xs text-amber-300">{pane.error}</p>}
 

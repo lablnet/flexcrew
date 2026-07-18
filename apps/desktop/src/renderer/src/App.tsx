@@ -33,6 +33,8 @@ import { useStartTask } from './hooks/useStartTask.js';
 import { WaitingInbox } from './components/shell/WaitingInbox.js';
 import { ChangesPane } from './components/review/ChangesPane.js';
 import { useChangesPane } from './hooks/useChangesPane.js';
+import { usePullRequest } from './hooks/usePullRequest.js';
+import { usePullRequestEvents } from './hooks/usePullRequestEvents.js';
 import { WorktreeLossDialog } from './components/shell/WorktreeLossDialog.js';
 import { useSessionActivity } from './hooks/useSessionActivity.js';
 import { ApprovalModal } from './components/modals/ApprovalModal.js';
@@ -163,6 +165,9 @@ export function App() {
   const closeChanges = useCallback(() => setChangesOpen(false), []);
   const sendReview = useCallback((text: string) => messageQueue.submit(text), [messageQueue.submit]);
   const changesPane = useChangesPane({ open: changesOpen, sessionName: state?.sessionName, send: sendReview, onClose: closeChanges });
+  const isCodeChat = state?.agentMode === 'build';
+  const pullRequest = usePullRequest({ active: changesOpen && isCodeChat, sessionName: state?.sessionName });
+  const pullRequestEvents = usePullRequestEvents(state?.sessionName, sendReview);
   const theme = useTheme();
   const titleApi = useSessionTitles(agent.sessions, agent.refreshSessions);
   const { titleFor } = titleApi;
@@ -380,7 +385,13 @@ export function App() {
       </AppShell>
       </div>
       {settingsPage}
-      <ChangesPane open={changesOpen} pane={changesPane} busy={agent.processing} onClose={closeChanges} />
+      <ChangesPane open={changesOpen} pane={changesPane} pullRequest={isCodeChat ? pullRequest : undefined} busy={agent.processing} onClose={closeChanges} />
+      {pullRequestEvents.note && (
+        <div role="status" className="fixed bottom-6 left-1/2 z-40 flex max-w-[min(92vw,640px)] -translate-x-1/2 items-center gap-3 rounded-xl border border-amber-400/30 bg-surface-menu px-4 py-2.5 text-xs text-white shadow-xl">
+          <span className="min-w-0 flex-1">{pullRequestEvents.note}</span>
+          <button type="button" onClick={pullRequestEvents.dismiss} className="cursor-pointer rounded-lg border border-white/10 bg-white/[0.06] px-2.5 py-1 text-xs text-white hover:bg-white/[0.12]">OK</button>
+        </div>
+      )}
       <BudgetPauseBanner pause={agent.state.budgetPause} />
       <SessionNotesBanner notes={agent.state.sessionNotes?.notes ?? []} />
       <WorktreeLossDialog pending={sessionActions.worktreeLoss.pending} busy={sessionActions.worktreeLoss.busy} error={sessionActions.worktreeLoss.error}

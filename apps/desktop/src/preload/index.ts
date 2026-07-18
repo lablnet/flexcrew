@@ -491,6 +491,17 @@ const agentApi = {
     ipcRenderer.on('agent:session-activity', sub);
     return () => ipcRenderer.removeListener('agent:session-activity', sub);
   },
+  // Pull request of the open Code chat.
+  pullRequestStatus: () => ipcRenderer.invoke('pr:status'),
+  suggestPullRequest: () => ipcRenderer.invoke('pr:suggest'),
+  createPullRequest: (input: { title: string; body: string; draft: boolean }) => ipcRenderer.invoke('pr:create', input),
+  mergePullRequestWhenReady: () => ipcRenderer.invoke('pr:merge-when-ready'),
+  setPullRequestAutoFix: (on: boolean) => ipcRenderer.invoke('pr:set-auto-fix', on),
+  onPullRequestEvent: (cb: (event: { kind: 'fix' | 'stopped'; sessionName: string; text: string }) => void) => {
+    const sub = (_: unknown, event: { kind: 'fix' | 'stopped'; sessionName: string; text: string }) => cb(event);
+    ipcRenderer.on('pr:event', sub);
+    return () => ipcRenderer.removeListener('pr:event', sub);
+  },
   // Messages other chats left for the open chat.
   dismissSessionNote: (noteId: string) => ipcRenderer.invoke('session-notes:dismiss', noteId),
   setSessionNotesBlocked: (blocked: boolean) => ipcRenderer.invoke('session-notes:set-blocked', blocked),

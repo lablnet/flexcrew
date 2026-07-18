@@ -1,0 +1,109 @@
+import { describe, expect, it } from 'vitest';
+import type { CliRunner, GitHostPort, PullRequest, CheckRun } from '@flexcrew/core/services/git/pullRequests.js';
+import { createPullRequestHost, type OpenCodeChat } from './pullRequestHost.js';
+
+const PR: PullRequest = { number: 3, url: 'https://github.com/a/b/pull/3', title: 't', state: 'open', draft: false, head: 'feat/x', base: 'main', autoMerge: false };
+
+function setup(options: { remote?: string } = {}) {
+  let open: OpenCodeChat | null = { sessionName: 'code-1', folder: '/r', processing: false };
+  let checks: CheckRun[] = [];
+  let existing: PullRequest | null = PR;
+  const sent: Array<[string, string]> = [];
+  const notes: string[] = [];
+  const opened: string[] = [];
+  const pushes: string[] = [];
+  const run: CliRunner = async (_command, args) => {
+    const line = args.join(' ');
+    const ok = (stdout: string) => ({ code: 0, stdout, stderr: '' });
+    if (line.includes('--is-inside-work-tree')) return ok('true');
+    if (line.includes('remote get-url')) return ok(options.remote ?? 'git@github.com:a/b.git');
+    if (line.includes('symbolic-ref --short -q HEAD')) return ok('feat/x');
+    if (line.includes('rev-list --count')) return ok('1');
+    if (line.startsWith('push')) { pushes.push(line); return ok(''); }
+    return { code: 1, stdout: '', stderr: '' };
+  };
+  const adapter: GitHostPort = {
+    kind: 'github',
+    capabilities: { checks: true, failedLog: true, reviewComments: true, autoMerge: true },
+    availability: async () => ({ ok: true }),
+    findPullRequest: async () => existing,
+    createPullRequest: async () => PR,
+    getChecks: async () => checks,
+    listReviewComments: async () => [],
+    getFailedLog: async (_cwd, check) => `log of ${check.name}`,
+    enableAutoMerge: async () => undefined,
+  };
+  const host = createPullRequestHost({
+    git: { run, adapter: kind => (kind === 'github' ? adapter : null) },
+    current: () => open,
+    openExternal: url => opened.push(url),
+    sendToChat: (name, text) => sent.push([name, text]),
+    notify: (_name, text) => notes.push(text),
+  });
+  return {
+    host, sent, notes, opened, pushes,
+    setOpen: (next: OpenCodeChat | null) => { open = next; },
+    fail: (id: string) => { checks = [{ id, name: `build ${id}`, state: 'failing' }]; },
+    noPullRequest: () => { existing = null; },
+  };
+}
+
+describe('pull request host', () => {
+  it('needs an open Code chat with a folder', async () => {
+    const { host, setOpen } = setup();
+    setOpen(null);
+    await expect(host.status()).rejects.toThrow(/Code chats/);
+    await expect(host.setAutoFix(true)).rejects.toThrow();
+  });
+  it('shows the status with the auto-fix switch, off by default', async () => {
+    const { host } = setup();
+    expect(await host.status()).toMatchObject({ mode: 'api', pullRequest: { number: 3 }, autoFix: false });
+    expect((await host.setAutoFix(true)).autoFix).toBe(true);
+    await expect(host.setAutoFix('yes')).rejects.toThrow();
+  });
+  it('refuses to create while the chat is working, and opens the page for a host without an adapter', async () => {
+    const working = setup();
+    working.setOpen({ sessionName: 'code-1', folder: '/r', processing: true });
+    await expect(working.host.create({ title: 't', body: '' })).rejects.toThrow(/Wait/);
+    expect(working.pushes).toEqual([]);
+    const other = setup({ remote: 'https://bitbucket.org/a/b.git' });
+    const { result } = await other.host.create({ title: 't', body: '' });
+    expect(result.status).toBe('open-page');
+    expect(other.opened).toEqual(['https://bitbucket.org/a/b/pull-requests/new?source=feat%2Fx&dest=main']);
+  });
+  it('auto-fix: off sends nothing; on sends each new failure once, to the chat that owns it', async () => {
+    const { host, sent, fail } = setup();
+    fail('1');
+    expect(await host.poll()).toBe('idle');
+    await host.setAutoFix(true);
+    expect(await host.poll()).toBe('sent');
+    expect(sent[0]![0]).toBe('code-1');
+    expect(sent[0]![1]).toContain('log of build 1');
+    expect(await host.poll()).toBe('idle');
+    expect(sent).toHaveLength(1);
+  });
+  it('auto-fix waits while the chat works and does nothing without a pull request', async () => {
+    const { host, sent, fail, setOpen, noPullRequest } = setup();
+    fail('1');
+    await host.setAutoFix(true);
+    setOpen({ sessionName: 'code-1', folder: '/r', processing: true });
+    expect(await host.poll()).toBe('idle');
+    setOpen({ sessionName: 'code-1', folder: '/r', processing: false });
+    noPullRequest();
+    expect(await host.poll()).toBe('idle');
+    expect(sent).toEqual([]);
+  });
+  it('auto-fix stops after three tries, says so, and starts fresh when turned on again', async () => {
+    const { host, sent, notes, fail } = setup();
+    await host.setAutoFix(true);
+    for (const id of ['1', '2', '3']) { fail(id); expect(await host.poll()).toBe('sent'); }
+    fail('4');
+    expect(await host.poll()).toBe('stopped');
+    expect(notes[0]).toContain('tried 3 times');
+    expect((await host.status())).toMatchObject({ autoFix: false, autoFixNote: expect.stringContaining('3 times') });
+    expect(await host.poll()).toBe('idle');
+    await host.setAutoFix(true);
+    expect(await host.poll()).toBe('sent');
+    expect(sent).toHaveLength(4);
+  });
+});

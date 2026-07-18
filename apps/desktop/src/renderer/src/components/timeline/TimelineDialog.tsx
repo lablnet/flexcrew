@@ -1,7 +1,7 @@
 import { useTheme } from '@flexcrew/ui';
 import { DiffEditor } from '@monaco-editor/react';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@lablnet/ui';
-import { GitFork, History } from 'lucide-react';
+import { DockButton, PaneDescription, PaneFrame, PaneTitle } from '../dock/PaneFrame.js';
+import { GitFork, History, X } from 'lucide-react';
 import type { TimelineController } from '../../hooks/useTimeline.js';
 import { editorLanguage } from '../../lib/fileEditor.js';
 import { changeLabel, forkDisabledReason, turnFilesLabel, turnTime } from '../../lib/timeline.js';
@@ -14,10 +14,14 @@ interface TimelineDialogProps {
   /** The chat is working: forking waits. */
   busy: boolean;
   onClose: () => void;
+  /** Shown in the dock beside the chat instead of as a dialog. */
+  docked?: boolean;
+  /** Move the dialog into the dock. */
+  onDock?: () => void;
 }
 
 /** Turns of a Code chat, what each changed, and "fork from here". Markup only; state is in `useTimeline`. */
-export function TimelineDialog({ open, timeline, busy, onClose }: TimelineDialogProps) {
+export function TimelineDialog({ open, timeline, busy, onClose, docked, onDock }: TimelineDialogProps) {
   const { resolvedMode } = useTheme();
   if (!open) return null;
   const turns = timeline.view?.turns ?? [];
@@ -25,22 +29,24 @@ export function TimelineDialog({ open, timeline, busy, onClose }: TimelineDialog
   const forkOff = turn ? forkDisabledReason(turn, timeline.view?.forkProblem, busy || timeline.busy) : null;
   const change = timeline.change;
   return (
-    <Dialog open onOpenChange={next => !next && onClose()}>
-      <DialogContent aria-label="Timeline" className="!max-w-[min(96vw,1400px)] w-[96vw] h-[86vh] !p-0 overflow-hidden flex flex-col gap-0 bg-surface-sidebar border-white/10 text-white shadow-2xl">
+    <PaneFrame docked={docked} label="Timeline" onClose={onClose}
+      dialogClassName="!max-w-[min(96vw,1400px)] w-[96vw] h-[86vh] !p-0 overflow-hidden flex flex-col gap-0 bg-surface-sidebar border-white/10 text-white shadow-2xl">
         <div className="flex h-14 shrink-0 items-center gap-2.5 border-b border-white/[0.08] bg-surface-elevated px-4">
           <div className="grid size-8 shrink-0 place-items-center rounded-lg bg-indigo-500/15 text-indigo-300"><History size={17} /></div>
           <div className="min-w-0 flex-1">
-            <DialogTitle className="m-0 text-sm font-semibold text-white">Timeline</DialogTitle>
-            <DialogDescription className="m-0 mt-0.5 truncate text-[11px] text-subtle">
+            <PaneTitle docked={docked} className="m-0 text-sm font-semibold text-white">Timeline</PaneTitle>
+            <PaneDescription docked={docked} className="m-0 mt-0.5 truncate text-[11px] text-subtle">
               Each turn and the files it changed with file tools. Changes made by commands are not recorded here.
-            </DialogDescription>
+            </PaneDescription>
           </div>
+          <DockButton onDock={docked ? undefined : onDock} className={button} />
           {turn && (
             <button type="button" onClick={() => void timeline.fork(turn.index)} disabled={forkOff !== null}
               title={forkOff ?? 'Open a new chat with the conversation up to this turn, in its own worktree with the files as they were then. This chat is not changed.'} className={button}>
               <GitFork size={13} />Fork from here
             </button>
           )}
+          {docked && <button type="button" onClick={onClose} aria-label="Close timeline" title="Close this pane" className="grid size-8 cursor-pointer place-items-center rounded-lg text-subtle transition hover:bg-white/[0.08] hover:text-white"><X size={17} /></button>}
         </div>
         {(timeline.error || (turn && forkOff && !busy)) && (
           <p role={timeline.error ? 'alert' : undefined} className={`m-0 shrink-0 border-b border-white/[0.08] px-4 py-1.5 text-[11px] ${timeline.error ? 'text-amber-300' : 'text-subtle'}`}>{timeline.error ?? forkOff}</p>
@@ -95,7 +101,6 @@ export function TimelineDialog({ open, timeline, busy, onClose }: TimelineDialog
             </div>
           </div>
         </div>
-      </DialogContent>
-    </Dialog>
+    </PaneFrame>
   );
 }

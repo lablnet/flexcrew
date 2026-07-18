@@ -1,0 +1,34 @@
+import { useRef, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { cn } from '@lablnet/ui';
+import { useDockview } from '../../hooks/useDockview.js';
+import { useResizablePanel } from '../../hooks/useResizablePanel.js';
+import type { PaneId, PaneLayout } from '../../lib/layout/paneLayout.js';
+
+const MIN_WIDTH = 380;
+const maxDockWidth = () => Math.max(MIN_WIDTH, Math.round(window.innerWidth * 0.7));
+
+interface WorkspaceDockProps {
+  layout: PaneLayout;
+  panes: readonly PaneId[];
+  onLayout: (layout: PaneLayout) => void;
+  renderPane: (pane: PaneId) => ReactNode;
+}
+
+/**
+ * The dock beside the chat: panes as tabs that can be dragged into splits, resized and closed.
+ * Markup only; `useDockview` keeps the library and our layout model in step.
+ */
+export function WorkspaceDock({ layout, panes, onLayout, renderPane }: WorkspaceDockProps) {
+  const container = useRef<HTMLDivElement | null>(null);
+  const hosts = useDockview(container, layout, onLayout);
+  const panel = useResizablePanel({ storageKey: 'flexcrew.dock.width.v1', defaultSize: 620, min: MIN_WIDTH, max: maxDockWidth, axis: 'x', direction: -1 });
+  return (
+    <aside aria-label="Docked panes" style={{ width: panel.size }} className="relative flex h-full min-h-0 shrink-0 flex-col border-l border-white/[0.06] bg-surface-sidebar">
+      <div {...panel.handleProps} aria-label="Resize docked panes" title="Drag to resize · Double-click to maximize"
+        className={cn('absolute inset-y-0 -left-1 z-20 w-2 cursor-col-resize touch-none outline-none transition-colors hover:bg-brand/40 focus-visible:bg-brand/40', panel.resizing && 'bg-brand/50')} />
+      <div ref={container} className="flexcrew-dock min-h-0 flex-1" />
+      {panes.map(pane => (hosts[pane] ? createPortal(renderPane(pane), hosts[pane]!, pane) : null))}
+    </aside>
+  );
+}

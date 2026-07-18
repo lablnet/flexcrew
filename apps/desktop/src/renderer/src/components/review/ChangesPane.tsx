@@ -1,6 +1,6 @@
 import { useTheme } from '@flexcrew/ui';
 import { DiffEditor } from '@monaco-editor/react';
-import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@lablnet/ui';
+import { DockButton, PaneDescription, PaneFrame, PaneTitle } from '../dock/PaneFrame.js';
 import { GitCompare, MessageSquarePlus, RefreshCw, Trash2, Undo2, X } from 'lucide-react';
 import type { ChangesPaneController } from '../../hooks/useChangesPane.js';
 import type { PullRequestController } from '../../hooks/usePullRequest.js';
@@ -16,6 +16,10 @@ interface ChangesPaneProps {
   pane: ChangesPaneController;
   /** Pull-request bar; only for Code chats. */
   pullRequest?: PullRequestController;
+  /** Shown in the dock beside the chat instead of as a dialog. */
+  docked?: boolean;
+  /** Move the dialog into the dock. */
+  onDock?: () => void;
   /** The chat is working: files cannot be reverted now. */
   busy: boolean;
   onClose: () => void;
@@ -25,31 +29,32 @@ interface ChangesPaneProps {
  * Changes pane: the files a chat changed, a side-by-side diff, and line comments that are sent
  * together as one message. Markup only; state and rules are in `useChangesPane`.
  */
-export function ChangesPane({ open, pane, pullRequest, busy, onClose }: ChangesPaneProps) {
+export function ChangesPane({ open, pane, pullRequest, busy, onClose, docked, onDock }: ChangesPaneProps) {
   const { resolvedMode } = useTheme();
   if (!open) return null;
   const { changes, selected } = pane;
   const reason = selected ? omittedReason(selected) : null;
   return (
-    <Dialog open onOpenChange={next => !next && onClose()}>
-      <DialogContent aria-label="Changes" className="!max-w-[min(96vw,1500px)] w-[96vw] h-[90vh] !p-0 overflow-hidden flex flex-col gap-0 bg-surface-sidebar border-white/10 text-white shadow-2xl [&>button[aria-label=Close]]:hidden [&>button:last-child]:hidden">
+    <PaneFrame docked={docked} label="Changes" onClose={onClose}
+      dialogClassName="!max-w-[min(96vw,1500px)] w-[96vw] h-[90vh] !p-0 overflow-hidden flex flex-col gap-0 bg-surface-sidebar border-white/10 text-white shadow-2xl [&>button[aria-label=Close]]:hidden [&>button:last-child]:hidden">
         <div className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-white/[0.08] bg-surface-elevated px-4">
           <div className="flex min-w-0 items-center gap-2.5">
             <div className="grid size-8 shrink-0 place-items-center rounded-lg bg-indigo-500/15 text-indigo-300"><GitCompare size={18} /></div>
             <div className="min-w-0">
-              <DialogTitle className="m-0 text-sm font-semibold text-white">Changes</DialogTitle>
-              <DialogDescription className="m-0 mt-0.5 truncate text-[11px] text-subtle">
+              <PaneTitle docked={docked} className="m-0 text-sm font-semibold text-white">Changes</PaneTitle>
+              <PaneDescription docked={docked} className="m-0 mt-0.5 truncate text-[11px] text-subtle">
                 {pane.loading ? 'Loading…' : changes ? changesSummary(changes) : 'What this chat changed'}
-              </DialogDescription>
+              </PaneDescription>
             </div>
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
+            <DockButton onDock={docked ? undefined : onDock} className={headerButton} />
             <button type="button" onClick={() => void pane.refresh()} disabled={pane.loading} title="Load the changes again" className={headerButton}><RefreshCw size={13} />Refresh</button>
             <button type="button" onClick={pane.sendAll} disabled={pane.comments.length === 0} title="Send all comments to the chat as one message"
               className={`${headerButton} ${pane.comments.length ? '!border-brand/40 !bg-brand/20 !text-white' : ''}`}>
               <MessageSquarePlus size={13} />{pane.comments.length ? `Send ${pane.comments.length} comment${pane.comments.length === 1 ? '' : 's'}` : 'Send comments'}
             </button>
-            <button type="button" onClick={onClose} aria-label="Close changes" title="Close (Esc)" className="grid size-8 cursor-pointer place-items-center rounded-lg text-subtle transition hover:bg-white/[0.08] hover:text-white"><X size={17} /></button>
+            <button type="button" onClick={onClose} aria-label="Close changes" title={docked ? 'Close this pane' : 'Close (Esc)'} className="grid size-8 cursor-pointer place-items-center rounded-lg text-subtle transition hover:bg-white/[0.08] hover:text-white"><X size={17} /></button>
           </div>
         </div>
         {pullRequest && <PullRequestBar pr={pullRequest} />}
@@ -142,7 +147,6 @@ export function ChangesPane({ open, pane, pullRequest, busy, onClose }: ChangesP
             </aside>
           )}
         </div>
-      </DialogContent>
-    </Dialog>
+    </PaneFrame>
   );
 }

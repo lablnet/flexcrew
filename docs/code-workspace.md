@@ -517,12 +517,18 @@ chat comes back when it finishes. A run is skipped while another chat is working
 
 ## Panes beside the chat
 
-Changes, Timeline, the terminal and the file viewer no longer have to cover the chat or sit under
-it. Open one and press **Dock** in its header (for the terminal, the dock icon in its tab bar): it
+Changes, Timeline, the terminal, the file viewer, the browser and the plan no longer have to
+cover the chat or sit under it. Open one and press **Dock** in its header (for the terminal, the dock icon in its tab bar): it
 moves into a panel on the right of the chat and stays there while you keep working.
 
 - A docked terminal keeps its tabs and running commands; closing the pane puts it back under the
   chat, nothing is stopped.
+- The browser keeps its page, tabs and sign-ins when docked. It is either in the side panel or in
+  the dock, never both; the dock icon in the side-panel browser moves it, and asking for the
+  browser (or the agent opening it) brings the docked one forward. Behind another tab the page is
+  hidden until you come back to it.
+- The plan is the agent's step list (the same one as the side panel's Progress). Use **Dock
+  beside chat** under Progress, or the command palette ("Dock the plan beside the chat").
 - A docked file pane shows the file you last opened from the chat, one file at a time. Opening
   another file saves the one it replaces (with auto-save on) and shows the new one.
 
@@ -534,6 +540,6 @@ moves into a panel on the right of the chat and stays there while you keep worki
 - Each chat remembers its own arrangement, also after a restart. Another chat starts without a
   panel until you dock something there.
 
-Docking is offered in Code and Cowork chats (Timeline in Code chats only). The browser
-and plans are not dockable yet, two chats cannot be shown side by side yet, and a
+Docking is offered in Code and Cowork chats (Timeline in Code chats only). Background tasks are
+not dockable yet, two chats cannot be shown side by side yet, and a
 pane cannot be moved to its own window.

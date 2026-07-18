@@ -20,7 +20,7 @@ import { ScheduleDetailPage } from './ScheduleDetailPage.js';
 import { AgentChatPage } from './AgentChatPage.js';
 import { RightSidebar } from '../components/cowork/RightSidebar.js';
 import { BuildSidebar } from '../components/code/BuildSidebar.js';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 
 export interface ScheduleFormProps {
   schedules: ScheduledTask[];
@@ -35,7 +35,11 @@ export interface ScheduleFormProps {
   onCreateWithAgent: () => void;
 }
 
-export interface MainContentProps {
+import type { SidebarDockProps } from '../lib/sidebarDock.js';
+
+export interface MainContentProps extends SidebarDockProps {
+  /** The browser pane was asked for while it is docked: bring the docked pane to the front. */
+  onShowDockedBrowser?: () => void;
   mainView: MainView;
   activeTab: ActiveTab;
   isDesignPage: boolean;
@@ -146,18 +150,28 @@ export function MainContent(props: MainContentProps) {
   const activeProject = state.coworkProjects.find((p) => p.id === state.coworkProjectId);
   const [browserOpen, setBrowserOpen] = useState(false);
 
+  // A browser in the dock is the one browser of this chat: asking for it brings that pane forward.
+  const showBrowser = () => {
+    if (props.browserDocked) props.onShowDockedBrowser?.();
+    else setBrowserOpen(true);
+  };
+  const showBrowserRef = useRef(showBrowser);
+  showBrowserRef.current = showBrowser;
   useEffect(() => {
     const unsub = window.agentApi.onBrowserOpened?.((data) => {
       if (!data.sessionName || data.sessionName === state.sessionName) {
-        setBrowserOpen(true);
+        showBrowserRef.current();
       }
     });
     return () => unsub?.();
   }, [state.sessionName]);
 
   useAppCommands((command) => {
-    if (command.type === 'open-browser') setBrowserOpen(true);
+    if (command.type === 'open-browser') showBrowser();
   });
+  // Handing the browser to the dock: it leaves the side panel so only one of them shows the page.
+  const dockBrowser = props.onDockBrowser ? () => { setBrowserOpen(false); props.onDockBrowser?.(); } : undefined;
+  const sidebarBrowserOpen = browserOpen && !props.browserDocked;
 
   return (
     <div className="flex flex-1 min-w-0 min-h-0">
@@ -347,7 +361,7 @@ export function MainContent(props: MainContentProps) {
         />
       )}
 
-      {mainView === 'cowork' && (!props.compactDock || browserOpen) && (
+      {mainView === 'cowork' && (!props.compactDock || sidebarBrowserOpen) && (
         <RightSidebar
           activeProject={activeProject}
           schedules={state.schedules ?? []}
@@ -361,22 +375,30 @@ export function MainContent(props: MainContentProps) {
           onRemoveFolder={removeCoworkFolder}
           onSetPrimaryFolder={setCoworkPrimaryFolder}
           sessionName={state.sessionName}
-          browserOpen={browserOpen}
+          browserOpen={sidebarBrowserOpen}
           onToggleBrowser={() => setBrowserOpen((v) => !v)}
           browserCovered={props.browserCovered}
+          browserDocked={props.browserDocked}
+          onDockBrowser={dockBrowser}
+          onCloseDockedBrowser={props.onCloseDockedBrowser}
+          onDockPlan={props.onDockPlan}
         />
       )}
 
-      {mainView === 'code' && (!props.compactDock || browserOpen) && (
+      {mainView === 'code' && (!props.compactDock || sidebarBrowserOpen) && (
         <BuildSidebar
           codeWorkspaceFolder={state.codeWorkspaceFolder}
           contextFiles={state.contextFiles ?? []}
           todos={state.todos ?? []}
           onPickWorkspace={() => void onPickWorkspace('code')}
           sessionName={state.sessionName}
-          browserOpen={browserOpen}
+          browserOpen={sidebarBrowserOpen}
           onToggleBrowser={() => setBrowserOpen((v) => !v)}
           browserCovered={props.browserCovered}
+          browserDocked={props.browserDocked}
+          onDockBrowser={dockBrowser}
+          onCloseDockedBrowser={props.onCloseDockedBrowser}
+          onDockPlan={props.onDockPlan}
         />
       )}
     </div>

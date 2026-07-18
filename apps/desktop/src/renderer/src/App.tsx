@@ -42,6 +42,8 @@ import { TimelineDialog } from './components/timeline/TimelineDialog.js';
 import { useWorkspaceDock } from './hooks/useWorkspaceDock.js';
 import { WorkspaceDock } from './components/dock/WorkspaceDock.js';
 import { FilePane } from './components/dock/FilePane.js';
+import { BrowserPane } from './components/dock/BrowserPane.js';
+import { PlanPane } from './components/dock/PlanPane.js';
 import { TerminalPane } from './components/terminal/TerminalDrawer.js';
 import type { PaneId } from './lib/layout/paneLayout.js';
 import { RaceDialog } from './components/race/RaceDialog.js';
@@ -185,6 +187,10 @@ export function App() {
   const filesDocked = dockAvailable && dock.isOpen('files');
   const dockTerminal = useCallback(() => dock.open('terminal'), [dock.open]);
   const undockTerminal = useCallback(() => dock.close('terminal'), [dock.close]);
+  const browserDocked = dockAvailable && dock.isOpen('browser');
+  const dockBrowser = useCallback(() => dock.open('browser'), [dock.open]);
+  const undockBrowser = useCallback(() => dock.close('browser'), [dock.close]);
+  const dockPlan = useCallback(() => dock.open('plan'), [dock.open]);
   const dockFiles = useCallback(() => dock.open('files'), [dock.open]);
   const undockFiles = useCallback(() => dock.close('files'), [dock.close]);
   const changesPane = useChangesPane({ open: changesOpen || changesDocked, sessionName: state?.sessionName, send: sendReview, onClose: closeChanges });
@@ -224,6 +230,8 @@ export function App() {
       if (changesDocked) dock.open('changes'); else setChangesOpen(true);
     } else if (command.type === 'open-timeline') {
       if (timelineDocked) dock.open('timeline'); else setTimelineOpen(true);
+    } else if (command.type === 'open-pane') {
+      if (dockAvailable) dock.open(command.pane);
     } else if (command.type === 'open-race') {
       setRaceOpen(true);
     } else if (command.type === 'open-issues') {
@@ -290,7 +298,11 @@ export function App() {
   // Timeline belongs to Code chats; in a Cowork chat a remembered Timeline pane is simply not shown.
   const dockPanes = dock.panes.filter(pane => pane !== 'timeline' || isCodeChat);
   const dockShown = dockAvailable && dockPanes.length > 0;
-  const renderDockPane = (pane: PaneId) => {
+  // Anything covering the app hides the native browser page; so does a browser tab behind another tab.
+  const appCovers = !!agent.pendingApproval || !!agent.pendingQA || schedule.dialogOpen || settings.open || callCovering;
+  const renderDockPane = (pane: PaneId, visible: boolean) => {
+    if (pane === 'browser') return state?.sessionName ? <BrowserPane sessionName={state.sessionName} covered={appCovers || !visible} onClose={undockBrowser} /> : null;
+    if (pane === 'plan') return <PlanPane todos={state?.todos ?? []} onClose={() => dock.close('plan')} />;
     if (pane === 'changes') return <ChangesPane docked open pane={changesPane} pullRequest={isCodeChat ? pullRequest : undefined} busy={agent.processing} onClose={() => dock.close('changes')} />;
     if (pane === 'timeline') return <TimelineDialog docked open timeline={timeline} busy={agent.processing} onClose={() => dock.close('timeline')} />;
     if (pane === 'terminal') return <TerminalPane />;
@@ -380,7 +392,12 @@ export function App() {
           isDesignPage={navigation.isDesignPage}
           isDiagramPage={navigation.isDiagramPage}
           isDatahubPage={navigation.isDatahubPage}
-          browserCovered={!!agent.pendingApproval || !!agent.pendingQA || schedule.dialogOpen || settings.open || callCovering}
+          browserCovered={appCovers}
+          browserDocked={browserDocked}
+          onDockBrowser={dockAvailable ? dockBrowser : undefined}
+          onCloseDockedBrowser={undockBrowser}
+          onShowDockedBrowser={dockBrowser}
+          onDockPlan={dockAvailable ? dockPlan : undefined}
           compactDock={compactDock}
           dedicatedPage={navigation.dedicatedPage}
           state={agent.state}

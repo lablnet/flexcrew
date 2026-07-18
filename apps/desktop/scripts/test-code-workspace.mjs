@@ -1178,7 +1178,37 @@ try {
   await shot('dock-file');
   await evaluate(`document.querySelector('aside[aria-label="Docked panes"] button[aria-label="Close viewer"]').click()`);
   await waitFor(async () => !(await dockExists()), 'Closing the file must remove the dock');
-  step('dock: Changes, Timeline, Terminal and a file dock beside the chat, the layout is remembered per chat, closing empties the dock');
+  // Plan lists the agent's steps; Browser is the chat's one browser, docked instead of in the side panel.
+  const setDock = panes => evaluate(`localStorage.setItem(${JSON.stringify(dockKey)}, JSON.stringify({ root: { kind: 'group', id: 'g1', panes: ${JSON.stringify(panes)}, active: ${JSON.stringify(panes[0])} } }))`);
+  await setDock(['plan']);
+  await openChat(forked.sessionName);
+  await openChat(keptChat);
+  await waitFor(() => docked('Plan'), 'The Plan pane did not dock');
+  assert.ok(await evaluate(`document.querySelector('aside[aria-label="Docked panes"] section[aria-label="Plan"]').textContent.includes('No active plan')`), 'An empty Plan says so');
+  await evaluate(`document.querySelector('aside[aria-label="Docked panes"] button[aria-label="Close plan"]').click()`);
+  await waitFor(async () => !(await dockExists()), 'Closing the Plan must remove the dock');
+  // Docking the browser from the side panel moves it: one browser on screen, in the dock.
+  if (await evaluate(`!!document.querySelector('button[aria-label="Open sidebar"]')`)) await evaluate(`document.querySelector('button[aria-label="Open sidebar"]').click()`);
+  await waitFor(() => evaluate(`!!document.querySelector('button[aria-label="Open browser"]')`), 'The side panel offers no browser button');
+  await evaluate(`document.querySelector('button[aria-label="Open browser"]').click()`);
+  await waitFor(() => evaluate(`!!document.querySelector('button[aria-label="Dock browser beside chat"]')`), 'The side-panel browser has no Dock button');
+  assert.equal(await evaluate(`document.querySelectorAll('section[aria-label="Browser"]').length`), 1, 'One browser in the side panel');
+  await evaluate(`document.querySelector('button[aria-label="Dock browser beside chat"]').click()`);
+  await waitFor(() => evaluate(`!!document.querySelector('aside[aria-label="Docked panes"] section[aria-label="Browser"]')`), 'The browser did not dock');
+  assert.equal(await evaluate(`document.querySelectorAll('section[aria-label="Browser"]').length`), 1, 'A docked browser is not also in the side panel');
+  await shot('dock-browser');
+  // Behind another tab the page must be hidden, not squeezed to nothing; in front it is attached again.
+  await setDock(['plan', 'browser']);
+  await openChat(forked.sessionName);
+  await openChat(keptChat);
+  await waitFor(() => docked('Plan'), 'The Plan did not come back in front of the browser tab');
+  assert.equal(await evaluate(`document.querySelectorAll('aside[aria-label="Docked panes"] .dv-tab').length`), 2, 'Plan and Browser are tabs');
+  await evaluate(`document.querySelector('aside[aria-label="Docked panes"] button[aria-label="Close plan"]').click()`);
+  await waitFor(() => evaluate(`!!document.querySelector('aside[aria-label="Docked panes"] section[aria-label="Browser"]')`), 'Closing the Plan must show the browser');
+  await evaluate(`document.querySelector('button[aria-label="Close browser pane"]').click()`);
+  await waitFor(async () => !(await dockExists()), 'Closing the browser pane must remove the dock');
+  assert.equal(await evaluate(`document.querySelectorAll('section[aria-label="Browser"]').length`), 0, 'The closed browser pane is not drawn again in the side panel');
+  step('dock: Changes, Timeline, Terminal, a file, Plan and the Browser dock beside the chat, the layout is remembered per chat, closing empties the dock');
 
   // ---- Triggered runs: a schedule that works in its own worktree --------------------------------
   const schedInput = { name: 'Nightly tidy', prompt: 'tidy up', frequency: 'manual', workDir: repoProject, permissionMode: 'act' };

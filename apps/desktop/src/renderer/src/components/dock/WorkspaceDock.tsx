@@ -14,7 +14,8 @@ interface WorkspaceDockProps {
   layout: PaneLayout;
   panes: readonly PaneId[];
   onLayout: (layout: PaneLayout) => void;
-  renderPane: (pane: PaneId) => ReactNode;
+  /** `visible` is false while another tab of the same group is in front. */
+  renderPane: (pane: PaneId, visible: boolean) => ReactNode;
 }
 
 /**
@@ -23,14 +24,14 @@ interface WorkspaceDockProps {
  */
 export function WorkspaceDock({ layout, panes, onLayout, renderPane }: WorkspaceDockProps) {
   const container = useRef<HTMLDivElement | null>(null);
-  const hosts = useDockview(container, layout, onLayout);
+  const { hosts, visible } = useDockview(container, layout, onLayout);
   const panel = useResizablePanel({ storageKey: 'flexcrew.dock.width.v1', defaultSize: 620, min: MIN_WIDTH, max: maxDockWidth, axis: 'x', direction: -1 });
   return (
     <aside aria-label="Docked panes" style={{ width: panel.size, minWidth: SQUEEZED_WIDTH }} className="relative flex h-full min-h-0 shrink flex-col border-l border-white/[0.06] bg-surface-sidebar">
       <div {...panel.handleProps} aria-label="Resize docked panes" title="Drag to resize · Double-click to maximize"
         className={cn('absolute inset-y-0 -left-1 z-20 w-2 cursor-col-resize touch-none outline-none transition-colors hover:bg-brand/40 focus-visible:bg-brand/40', panel.resizing && 'bg-brand/50')} />
       <div ref={container} className="flexcrew-dock min-h-0 flex-1" />
-      {panes.map(pane => (hosts[pane] ? createPortal(renderPane(pane), hosts[pane]!, pane) : null))}
+      {panes.map(pane => (hosts[pane] ? createPortal(renderPane(pane, visible[pane] !== false), hosts[pane]!, pane) : null))}
     </aside>
   );
 }

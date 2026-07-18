@@ -19,7 +19,9 @@ import {
 } from '../workspace/sidebar/SidebarBrowserSection.js';
 import { cn } from '@lablnet/ui';
 
-interface RightSidebarProps {
+import type { SidebarDockProps } from '../../lib/sidebarDock.js';
+
+interface RightSidebarProps extends SidebarDockProps {
   activeProject?: CoworkProject;
   schedules: ScheduledTask[];
   todos: TaskTodo[];
@@ -53,12 +55,16 @@ export function RightSidebar({
   browserOpen = false,
   onToggleBrowser,
   browserCovered = false,
+  browserDocked = false,
+  onDockBrowser,
+  onCloseDockedBrowser,
+  onDockPlan,
 }: RightSidebarProps) {
   const [scheduleOpen, setScheduleOpen] = useState(true);
   const currentTitle = activeProject?.name || (coworkWorkspaceFolder ? folderName(coworkWorkspaceFolder) : 'Folders');
 
   const headerActions = onToggleBrowser ? (
-    <BrowserToggleButton open={browserOpen} onToggle={onToggleBrowser} />
+    <BrowserToggleButton open={browserOpen || browserDocked} onToggle={browserDocked && onCloseDockedBrowser ? onCloseDockedBrowser : onToggleBrowser} />
   ) : undefined;
 
   return (
@@ -74,6 +80,7 @@ export function RightSidebar({
           browserOpen={browserOpen}
           browserCovered={browserCovered}
           onToggleBrowser={onToggleBrowser}
+          onDockBrowser={onDockBrowser}
         />
       )}
 
@@ -99,7 +106,7 @@ export function RightSidebar({
         />
       </CollapsibleSection>
 
-      <ProgressSection todos={todos} />
+      <ProgressSection todos={todos} onDock={onDockPlan} />
 
       <CollapsibleSection title="Context" flex>
         <ContextFileList

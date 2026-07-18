@@ -19,7 +19,9 @@ export type AppCommand =
   /** Open the Changes pane (what this chat changed, with line comments). */
   | { type: 'open-changes' }
   /** Open the browser pane of the current chat (it shows the page the agent is using). */
-  | { type: 'open-browser' };
+  | { type: 'open-browser' }
+  /** Show a pane in the dock beside the chat (Code and Cowork chats), or bring it to the front. */
+  | { type: 'open-pane'; pane: 'browser' | 'plan' };
 
 const bus = new EventTarget();
 const EVENT = 'flexcrew:command';

@@ -75,6 +75,7 @@ export default defineConfig({
           index: resolve('src/renderer/index.html'),
           crew: resolve('src/renderer/crew.html'),
           chatWindow: resolve('src/renderer/chatWindow.html'),
+          popout: resolve('src/renderer/popout.html'),
         },
       },
     },

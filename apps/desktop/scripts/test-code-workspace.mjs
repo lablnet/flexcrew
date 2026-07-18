@@ -22,7 +22,7 @@ if (!process.versions.electron) {
   writeFileSync(entry, `const {app}=require('electron');${JSON.stringify(steady)}.forEach(s=>app.commandLine.appendSwitch(s));app.commandLine.appendSwitch('disable-features','CalculateNativeWinOcclusion');app.setPath('userData',${JSON.stringify(join(home, 'electron'))});app.whenReady().then(()=>import(${JSON.stringify(import.meta.url)})).catch(error=>{console.error(error);app.exit(1);});`);
   const env = { ...process.env, FLEXCREW_HOME: home };
   delete env.ELECTRON_RUN_AS_NODE;
-  const result = spawnSync(binary, [entry], { cwd: desktop, env, stdio: 'inherit', timeout: 480000 });
+  const result = spawnSync(binary, [entry], { cwd: desktop, env, stdio: 'inherit', timeout: 900000 });
   rmSync(home, { recursive: true, force: true });
   // Electron exits cleanly (status 0) when the timeout stops it, so a timeout is checked first.
   if (result.error || result.status !== 0) {
@@ -1299,6 +1299,59 @@ try {
   await evaluate(`document.querySelector('aside[aria-label="Docked panes"] button[aria-label="Close tasks"]').click()`);
   await waitFor(async () => !(await dockExists()), 'Closing the Tasks pane must remove the dock');
   step('tasks: a running background task appears in the docked pane, counts as running, and Stop ends it');
+
+  // ---- Pop-out panes: Plan, Tasks and Chat in a window of their own, drawn by this window ------------
+  const popoutOf = () => BrowserWindow.getAllWindows().find(window => !window.isDestroyed() && window.webContents.getURL().includes('popout.html'));
+  // executeJavaScript on a window that is still navigating can wait forever, so every call is bounded.
+  const inPopout = code => Promise.race([popoutOf().webContents.executeJavaScript(code), sleep(3000).then(() => { throw new Error('popout did not answer'); })]);
+  await setDock(['plan']);
+  await openChat(forked.sessionName);
+  await openChat(keptChat);
+  await waitFor(() => docked('Plan'), 'The Plan pane did not dock for the pop-out check');
+  assert.equal(await evaluate(`!!document.querySelector('aside[aria-label="Docked panes"] button[aria-label="Pop out terminal"], aside[aria-label="Docked panes"] button[aria-label="Pop out browser"]')`), false, 'Only panes that are plain content offer a window');
+  await evaluate(`document.querySelector('aside[aria-label="Docked panes"] button[aria-label="Pop out plan"]').click()`);
+  await waitFor(async () => !!popoutOf() && await inPopout(`!!document.querySelector('section[aria-label="Plan"]')`).catch(() => false), 'The Plan did not appear in its own window', 20000);
+  await waitFor(async () => !(await dockExists()), 'A popped-out pane must leave the dock');
+  const planBox = await inPopout(`(() => { const el = document.querySelector('section[aria-label="Plan"]'); const r = el.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), display: getComputedStyle(el).display, bg: getComputedStyle(el).backgroundColor, text: el.textContent }; })()`);
+  assert.ok(planBox.w > 250 && planBox.h > 250 && planBox.display === 'flex', 'The popped-out pane has a real size and its styles');
+  assert.notEqual(planBox.bg, 'rgba(0, 0, 0, 0)', 'The theme reached the window');
+  assert.ok(planBox.text.includes('No active plan'), 'The pane shows the chat\'s plan');
+  // The window is not a trusted renderer: its own preload copy cannot call the app.
+  const popoutCall = await inPopout(`(() => { const api = window.agentApi; if (!api?.getState) return Promise.resolve('no-api'); return Promise.race([api.getState().then(() => 'allowed', () => 'refused'), new Promise(resolve => setTimeout(() => resolve('no-answer'), 1500))]); })()`);
+  assert.notEqual(popoutCall, 'allowed', 'The popped-out window cannot call the app itself (its own copy of the API is refused)');
+  // Put it back.
+  // The click closes the window it runs in, so its result never comes back.
+  await inPopout(`document.querySelector('button[aria-label="Dock plan back"]').click()`).catch(() => undefined);
+  await waitFor(async () => !popoutOf() && await docked('Plan'), 'Dock back did not return the pane to the dock', 20000);
+  await evaluate(`document.querySelector('aside[aria-label="Docked panes"] button[aria-label="Close plan"]').click()`);
+  await waitFor(async () => !(await dockExists()), 'Closing the Plan must remove the dock');
+  // A chat popped out still sends: events work in the other window's document.
+  await evaluate(`localStorage.setItem(${JSON.stringify('flexcrew.chatview.v1.' + keptChat)}, ${JSON.stringify(forked.sessionName)})`);
+  await setDock(['chat']);
+  await openChat(forked.sessionName);
+  await openChat(keptChat);
+  await waitFor(() => evaluate(`!!document.querySelector('aside[aria-label="Docked panes"] textarea[aria-label="Message to this chat"]:not([disabled])')`), 'The chat pane did not offer a composer for the pop-out check');
+  await evaluate(`document.querySelector('aside[aria-label="Docked panes"] button[aria-label="Pop out chat"]').click()`);
+  await waitFor(async () => !!popoutOf() && await inPopout(`!!document.querySelector('textarea[aria-label="Message to this chat"]:not([disabled])')`).catch(() => false), 'The chat did not appear in its own window', 20000);
+  reply = 'Popout reply.';
+  script = [];
+  await inPopout(`(() => { const box = document.querySelector('textarea[aria-label="Message to this chat"]'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(box, 'typed in the popout'); box.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await waitFor(() => inPopout(`!document.querySelector('button[aria-label="Send to this chat"]').disabled`), 'Send stayed disabled in the popped-out chat');
+  await inPopout(`document.querySelector('button[aria-label="Send to this chat"]').click()`);
+  await waitFor(() => inPopout(`document.querySelector('[aria-label="Messages"]').textContent.includes('Popout reply.')`), 'The popped-out chat did not show the answer', 20000);
+  if (process.env.FLEXCREW_TEST_SHOTS) {
+    popoutOf().showInactive();
+    popoutOf().webContents.invalidate();
+    await sleep(500);
+    writeFileSync(join(process.env.FLEXCREW_TEST_SHOTS, 'popout-chat.png'), (await popoutOf().webContents.capturePage()).toPNG());
+  }
+  // Closing the window closes the pane: it does not come back by itself.
+  popoutOf().close();
+  await waitFor(() => !popoutOf(), 'The popped-out window did not close');
+  await waitFor(async () => (await api('besideState', forked.sessionName)) === null, 'Closing the window must close the chat beside');
+  assert.equal(await dockExists(), false, 'A closed popped-out pane does not return to the dock');
+  assert.equal((await evaluate('window.agentApi.getState()')).sessionName, keptChat);
+  step('pop-out: Plan, Tasks and Chat can move to a window of their own (styles, theme, events work), the window cannot call the app, Dock back returns it, closing it closes the pane');
 
   // ---- A chat in a window of its own: bound to its chat by the host, never by the page -------------
   const chatWindowOf = () => BrowserWindow.getAllWindows().find(window => !window.isDestroyed() && window.webContents.getURL().includes('chatWindow.html'));

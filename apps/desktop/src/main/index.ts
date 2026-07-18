@@ -103,6 +103,17 @@ function createTray(logoPath: string) {
   tray.setContextMenu(contextMenu);
 }
 
+/** Our own bundled blank page that a popped-out pane is drawn into (`renderer/popout.html`). */
+function isPopoutPage(url: string): boolean {
+  try {
+    const parsed = new URL(url);
+    const bundled = parsed.protocol === 'file:' || (!!process.env.ELECTRON_RENDERER_URL && parsed.origin === new URL(process.env.ELECTRON_RENDERER_URL).origin);
+    return bundled && parsed.pathname.endsWith('/popout.html');
+  } catch {
+    return false;
+  }
+}
+
 function createWindow(logoPath: string): BrowserWindow {
   const mainWindow = new BrowserWindow({
     width: 1280,
@@ -140,8 +151,25 @@ function createWindow(logoPath: string): BrowserWindow {
   });
 
   mainWindow.webContents.setWindowOpenHandler((details) => {
+    // A pane popped out of the dock opens our own bundled blank page; anything else opens externally.
+    if (isPopoutPage(details.url)) {
+      return {
+        action: 'allow',
+        overrideBrowserWindowOptions: { width: 460, height: 680, minWidth: 320, minHeight: 320, autoHideMenuBar: true, backgroundColor: '#0c0c0f' },
+      };
+    }
     shell.openExternal(details.url);
     return { action: 'deny' };
+  });
+  // The pop-out window only ever shows that page: it cannot navigate or open windows, and it is not a
+  // trusted renderer (the pane inside it is drawn by the main window and talks to the app from there).
+  mainWindow.webContents.on('did-create-window', (child) => {
+    child.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    // The first load is the bundled page itself; after it, nothing may navigate this window.
+    child.webContents.once('did-finish-load', () => {
+      child.webContents.on('will-navigate', (event) => event.preventDefault());
+      child.webContents.on('will-redirect', (event) => event.preventDefault());
+    });
   });
 
   if (is.dev && process.env.ELECTRON_RENDERER_URL) {

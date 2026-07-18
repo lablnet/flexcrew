@@ -527,6 +527,10 @@ moves into a panel on the right of the chat and stays there while you keep worki
   the dock, never both; the dock icon in the side-panel browser moves it, and asking for the
   browser (or the agent opening it) brings the docked one forward. Behind another tab the page is
   hidden until you come back to it.
+- **Pop out**: Plan, Tasks and Chat have a window button in their header that moves the pane into
+  a window of its own (and **Dock back** returns it). The window follows the chat you have open and
+  your theme. Closing the window closes the pane; popped-out windows are not remembered after a
+  restart. The browser, terminal, file viewer, Changes and Timeline stay in the dock.
 - **Tasks** lists the commands the agent started in the background, with their status and a Stop
   button for running ones. Use **Dock beside chat** under Background tasks (Code chats), or the
   command palette ("Dock the background tasks beside the chat").
@@ -561,5 +565,5 @@ moves into a panel on the right of the chat and stays there while you keep worki
 - Each chat remembers its own arrangement, also after a restart. Another chat starts without a
   panel until you dock something there.
 
-Docking is offered in Code and Cowork chats (Timeline in Code chats only). You cannot type into a Cowork chat beside another chat or in a window, a pane cannot be moved to its own window yet, a second chat has no attachments or queued messages yet, and a
+Docking is offered in Code and Cowork chats (Timeline in Code chats only). You cannot type into a Cowork chat beside another chat or in a window, the browser, terminal and editor panes cannot be popped out yet, a second chat has no attachments or queued messages yet, and a
 pane cannot be moved to its own window.

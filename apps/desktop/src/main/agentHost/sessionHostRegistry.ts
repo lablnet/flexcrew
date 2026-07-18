@@ -12,6 +12,8 @@
  * - one more chat can be shown beside the open one (`beside`). It keeps its own host while shown,
  *   idle or working. Closing it parks it when it is working and disposes it otherwise; opening it
  *   as the main chat promotes its host (the chat it replaces is parked or released as usual).
+ * - a chat can also be shown in its own window (`detached`): same host rules as beside, one host
+ *   per window, and the chat is then unavailable to the main window until that window is closed.
  */
 
 export interface SessionHostLike {
@@ -37,6 +39,9 @@ export class SessionHostRegistry<H extends SessionHostLike> {
   private readonly parkedHosts = new Map<string, H>();
   private readonly finishedChats = new Set<string>();
   private besideHost: H | undefined;
+  /** The chat asked for beside the open one; set before its host has loaded it (and so has a name). */
+  private besideTarget: string | undefined;
+  private readonly detachedHosts = new Map<string, H>();
 
   constructor(private readonly deps: SessionHostRegistryDeps<H>) {
     this.current = deps.create();
@@ -56,6 +61,24 @@ export class SessionHostRegistry<H extends SessionHostLike> {
     return host === this.besideHost;
   }
 
+  /** Name of the chat shown beside the open one (known as soon as it was asked for). */
+  besideName(): string | undefined {
+    return this.besideHost ? this.besideTarget : undefined;
+  }
+
+  isDetached(host: H): boolean {
+    return [...this.detachedHosts.values()].includes(host);
+  }
+
+  isDetachedName(sessionName: string): boolean {
+    return this.detachedHosts.has(sessionName);
+  }
+
+  /** The host of a chat shown in its own window. */
+  detached(sessionName: string): H | undefined {
+    return this.detachedHosts.get(sessionName);
+  }
+
   /** Hosts working in the background, oldest first. */
   parked(): H[] {
     return [...this.parkedHosts.values()];
@@ -68,13 +91,13 @@ export class SessionHostRegistry<H extends SessionHostLike> {
   /** The live host of a chat, if it has one. */
   find(sessionName: string): H | undefined {
     if (this.current.sessionName() === sessionName) return this.current;
-    if (this.besideHost?.sessionName() === sessionName) return this.besideHost;
-    return this.parkedHosts.get(sessionName);
+    if (this.besideHost && this.besideTarget === sessionName) return this.besideHost;
+    return this.detachedHosts.get(sessionName) ?? this.parkedHosts.get(sessionName);
   }
 
   /** Chats with a turn in progress, the open one included. */
   running(): string[] {
-    return [this.current, ...(this.besideHost ? [this.besideHost] : []), ...this.parkedHosts.values()]
+    return [this.current, ...(this.besideHost ? [this.besideHost] : []), ...this.detachedHosts.values(), ...this.parkedHosts.values()]
       .filter(host => host.processing())
       .flatMap(host => host.sessionName() ?? []);
   }
@@ -96,11 +119,12 @@ export class SessionHostRegistry<H extends SessionHostLike> {
    * it again. Throws when the open chat is working and cannot run in the background.
    */
   open(sessionName: string | null): { host: H; reused: boolean } {
+    if (sessionName && this.detachedHosts.has(sessionName)) throw new Error('This chat is open in its own window.');
     if (sessionName && this.current.sessionName() === sessionName) return { host: this.current, reused: true };
 
     // The chat shown beside the open one becomes the open chat: it keeps its host, and the chat it
     // replaces is parked (when working) or released, like any other switch.
-    if (sessionName && this.besideHost?.sessionName() === sessionName) {
+    if (sessionName && this.besideHost && this.besideTarget === sessionName) {
       const promoted = this.besideHost;
       const replaced = this.current;
       if (replaced.processing()) {
@@ -110,6 +134,7 @@ export class SessionHostRegistry<H extends SessionHostLike> {
         void replaced.dispose().catch(() => {});
       }
       this.besideHost = undefined;
+      this.besideTarget = undefined;
       this.current = promoted;
       this.acknowledge(sessionName);
       this.changed();
@@ -146,7 +171,7 @@ export class SessionHostRegistry<H extends SessionHostLike> {
    */
   settle(host: H): void {
     const name = host.sessionName();
-    if (host === this.current || host === this.besideHost || host.processing()) {
+    if (host === this.current || host === this.besideHost || this.isDetached(host) || host.processing()) {
       this.changed();
       return;
     }
@@ -165,9 +190,15 @@ export class SessionHostRegistry<H extends SessionHostLike> {
 
   /** The chat was deleted: forget any record of it. Its host must be stopped first. */
   forget(sessionName: string): void {
-    if (this.besideHost?.sessionName() === sessionName) {
+    if (this.besideHost && this.besideTarget === sessionName) {
       void this.besideHost.dispose().catch(() => {});
       this.besideHost = undefined;
+      this.besideTarget = undefined;
+    }
+    const windowed = this.detachedHosts.get(sessionName);
+    if (windowed) {
+      this.detachedHosts.delete(sessionName);
+      void windowed.dispose().catch(() => {});
     }
     const host = this.parkedHosts.get(sessionName);
     if (host) {
@@ -185,18 +216,21 @@ export class SessionHostRegistry<H extends SessionHostLike> {
    */
   openBeside(sessionName: string): { host: H; reused: boolean } {
     if (this.current.sessionName() === sessionName) throw new Error('This chat is already open.');
-    if (this.besideHost?.sessionName() === sessionName) return { host: this.besideHost, reused: true };
+    if (this.detachedHosts.has(sessionName)) throw new Error('This chat is open in its own window.');
+    if (this.besideHost && this.besideTarget === sessionName) return { host: this.besideHost, reused: true };
     const parked = this.parkedHosts.get(sessionName);
     this.closeBesideQuietly();
     if (parked) {
       this.parkedHosts.delete(sessionName);
       this.besideHost = parked;
+      this.besideTarget = sessionName;
       this.acknowledge(sessionName);
       this.changed();
       return { host: parked, reused: true };
     }
     this.finishedChats.delete(sessionName);
     this.besideHost = this.deps.create();
+    this.besideTarget = sessionName;
     this.changed();
     return { host: this.besideHost, reused: false };
   }
@@ -211,9 +245,51 @@ export class SessionHostRegistry<H extends SessionHostLike> {
   private closeBesideQuietly(): void {
     const host = this.besideHost;
     if (!host) return;
+    const name = this.besideTarget;
     this.besideHost = undefined;
-    if (host.processing() && host.sessionName()) this.parkedHosts.set(host.sessionName()!, host);
+    this.besideTarget = undefined;
+    if (host.processing() && name) this.parkedHosts.set(name, host);
     else void host.dispose().catch(() => {});
+  }
+
+  /**
+   * Show `sessionName` in its own window. A chat shown beside the open one, or working in the
+   * background, moves there with its host (`reused`); otherwise it gets a fresh host. The chat
+   * the main window has open cannot be shown in a window as well.
+   */
+  openDetached(sessionName: string): { host: H; reused: boolean } {
+    if (this.current.sessionName() === sessionName) throw new Error('Open another chat in the main window first, then show this one in its own window.');
+    const existing = this.detachedHosts.get(sessionName);
+    if (existing) return { host: existing, reused: true };
+    let host: H | undefined;
+    if (this.besideHost && this.besideTarget === sessionName) {
+      host = this.besideHost;
+      this.besideHost = undefined;
+      this.besideTarget = undefined;
+    } else if (this.parkedHosts.has(sessionName)) {
+      host = this.parkedHosts.get(sessionName);
+      this.parkedHosts.delete(sessionName);
+    }
+    this.finishedChats.delete(sessionName);
+    if (host) {
+      this.detachedHosts.set(sessionName, host);
+      this.changed();
+      return { host, reused: true };
+    }
+    host = this.deps.create();
+    this.detachedHosts.set(sessionName, host);
+    this.changed();
+    return { host, reused: false };
+  }
+
+  /** The window of this chat was closed: a working chat keeps going in the background, an idle one is released. */
+  closeDetached(sessionName: string): void {
+    const host = this.detachedHosts.get(sessionName);
+    if (!host) return;
+    this.detachedHosts.delete(sessionName);
+    if (host.processing()) this.parkedHosts.set(sessionName, host);
+    else void host.dispose().catch(() => {});
+    this.changed();
   }
 
   private park(host: H): void {

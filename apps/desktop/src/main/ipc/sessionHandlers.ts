@@ -40,6 +40,12 @@ import {
   sendBesideMessage,
   interruptBesideChat,
   resolveBesideApproval,
+  openChatWindow,
+  getChatWindowState,
+  sendChatWindowMessage,
+  interruptChatWindow,
+  resolveChatWindowApproval,
+  openChatWindowInApp,
 } from '../agentHost.js';
 import type { StagedAttachmentInput } from '@flexcrew/core/types/attachment.js';
 import type { AgentMode, PermissionMode } from '@flexcrew/core/types/agent.js';
@@ -219,6 +225,15 @@ export function registerSessionIpcHandlers(
   handle('beside:send', async (_e, name: unknown, text: unknown) => ({ started: await sendBesideMessage(name, text), state: getBesideState(name) }));
   handle('beside:interrupt', (_e, name: unknown) => interruptBesideChat(name));
   handle('beside:approve', (_e, name: unknown, id: unknown, choice: unknown) => resolveBesideApproval(name, id, choice));
+
+  // A chat in its own window. The main window opens it; the window itself acts only on the chat it is
+  // bound to (`chat-window:*`, scope `chat-window`: the page never names a chat).
+  handle('chat-window:open', (_e, name: unknown) => openChatWindow(name));
+  handle('chat-window:state', e => getChatWindowState(e.sender));
+  handle('chat-window:send', (e, text: unknown) => sendChatWindowMessage(e.sender, text));
+  handle('chat-window:interrupt', e => interruptChatWindow(e.sender));
+  handle('chat-window:approve', (e, id: unknown, choice: unknown) => resolveChatWindowApproval(e.sender, id, choice));
+  handle('chat-window:open-in-app', e => openChatWindowInApp(e.sender));
 
   // Start from an issue (open Code chat). The issue text is only placed in the composer.
   handle('issues:availability', () => issues.availability());

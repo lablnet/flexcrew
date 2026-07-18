@@ -5,8 +5,10 @@ import type { IpcMainInvokeEvent, WebContents } from 'electron';
  * - `application`: the primary app window; may call every registered IPC route.
  * - `crew`: the floating Desktop Crew companion; may call only the routes its preload exposes.
  * - `capture`: the screenshot region overlay; may only report the dragged rectangle or a cancel.
+ * - `chat-window`: a window that shows one chat; may only read, write to and stop the chat it is
+ *   bound to (the host decides which chat from the window, never from a name the page sends).
  */
-export type TrustScope = 'application' | 'crew' | 'capture';
+export type TrustScope = 'application' | 'crew' | 'capture' | 'chat-window';
 
 /**
  * Exactly the channels `preload/crew.ts` invokes. Keep the two in sync: anything else from the
@@ -27,6 +29,15 @@ export const CREW_ALLOWED_CHANNELS: ReadonlySet<string> = new Set([
 
 /** Exactly the channels `preload/capture.ts` invokes. Keep the two in sync. */
 export const CAPTURE_ALLOWED_CHANNELS: ReadonlySet<string> = new Set(['capture:region-done', 'capture:region-cancel']);
+
+/** Exactly the channels `preload/chatWindow.ts` invokes. Keep the two in sync. */
+export const CHAT_WINDOW_ALLOWED_CHANNELS: ReadonlySet<string> = new Set([
+  'chat-window:state',
+  'chat-window:send',
+  'chat-window:interrupt',
+  'chat-window:approve',
+  'chat-window:open-in-app',
+]);
 
 const trusted = new Map<number, TrustScope>();
 
@@ -56,6 +67,7 @@ export function isChannelAllowedForScope(scope: TrustScope | null, channel: stri
   if (scope === 'application') return true;
   if (scope === 'crew') return !!channel && CREW_ALLOWED_CHANNELS.has(channel);
   if (scope === 'capture') return !!channel && CAPTURE_ALLOWED_CHANNELS.has(channel);
+  if (scope === 'chat-window') return !!channel && CHAT_WINDOW_ALLOWED_CHANNELS.has(channel);
   return false;
 }
 

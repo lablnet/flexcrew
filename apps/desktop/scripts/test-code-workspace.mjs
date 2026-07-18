@@ -22,7 +22,7 @@ if (!process.versions.electron) {
   writeFileSync(entry, `const {app}=require('electron');${JSON.stringify(steady)}.forEach(s=>app.commandLine.appendSwitch(s));app.commandLine.appendSwitch('disable-features','CalculateNativeWinOcclusion');app.setPath('userData',${JSON.stringify(join(home, 'electron'))});app.whenReady().then(()=>import(${JSON.stringify(import.meta.url)})).catch(error=>{console.error(error);app.exit(1);});`);
   const env = { ...process.env, FLEXCREW_HOME: home };
   delete env.ELECTRON_RUN_AS_NODE;
-  const result = spawnSync(binary, [entry], { cwd: desktop, env, stdio: 'inherit', timeout: 300000 });
+  const result = spawnSync(binary, [entry], { cwd: desktop, env, stdio: 'inherit', timeout: 480000 });
   rmSync(home, { recursive: true, force: true });
   // Electron exits cleanly (status 0) when the timeout stops it, so a timeout is checked first.
   if (result.error || result.status !== 0) {
@@ -1274,6 +1274,48 @@ try {
   await waitFor(async () => (await api('besideState', forked.sessionName)) === null, 'Closing the pane must close the chat beside');
   assert.equal((await evaluate('window.agentApi.getState()')).sessionName, keptChat);
   step('dock: Changes, Timeline, Terminal, a file, Plan, the Browser and another chat (read only) dock beside the chat, the layout is remembered per chat, closing empties the dock');
+
+  // ---- A chat in a window of its own: bound to its chat by the host, never by the page -------------
+  const chatWindowOf = () => BrowserWindow.getAllWindows().find(window => !window.isDestroyed() && window.webContents.getURL().includes('chatWindow.html'));
+  const inWindow = code => chatWindowOf().webContents.executeJavaScript(code);
+  assert.match(await refused('openChatWindow', keptChat), /open here/, 'The chat the main window has open cannot also get a window');
+  assert.match(await refused('openChatWindow', 'no-such-chat'), /not available/, 'A chat that does not exist gets no window');
+  await api('openChatWindow', forked.sessionName);
+  await waitFor(async () => !!chatWindowOf() && await inWindow(`!!document.querySelector('textarea[aria-label="Message to this chat"]:not([disabled])')`).catch(() => false), 'The chat window did not open with a composer', 20000);
+  assert.equal(await inWindow('typeof window.agentApi'), 'undefined', 'A chat window has no access to the application API');
+  assert.deepEqual(await inWindow('Object.keys(window.chatWindowApi).sort()'), ['approve', 'getState', 'interrupt', 'onEvent', 'openInApp', 'send'], 'A chat window can only read, write to, stop and hand back its own chat');
+  assert.ok(await inWindow(`document.querySelector('[aria-label="Messages"]').textContent.includes('write one')`), 'The window shows its chat');
+  assert.equal((await evaluate('window.agentApi.getState()')).sessionName, keptChat, 'The main window keeps its chat');
+  // Opening it from the list brings the window forward instead of opening a second copy.
+  assert.equal((await api('switchSession', forked.sessionName)).sessionName, keptChat, 'A chat that has a window is not opened in the main window as well');
+  assert.match(await refused('besideOpen', forked.sessionName), /own window/, 'Nor beside the open chat');
+  reply = 'Window reply.';
+  script = [];
+  await inWindow(`(() => { const box = document.querySelector('textarea[aria-label="Message to this chat"]'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(box, 'typed in the window'); box.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await waitFor(() => inWindow(`!document.querySelector('button[aria-label="Send to this chat"]').disabled`), 'Send stayed disabled in the window');
+  await inWindow(`document.querySelector('button[aria-label="Send to this chat"]').click()`);
+  await waitFor(() => inWindow(`document.querySelector('[aria-label="Messages"]').textContent.includes('Window reply.')`), 'The window did not show the answer', 20000);
+  assert.equal((await evaluate('window.agentApi.getState()')).messages.some(message => message.content === 'typed in the window'), false, 'The main window did not see what was said in the window');
+  await shot('chat-window');
+  if (process.env.FLEXCREW_TEST_SHOTS) {
+    chatWindowOf().showInactive();
+    chatWindowOf().webContents.invalidate();
+    await sleep(500);
+    writeFileSync(join(process.env.FLEXCREW_TEST_SHOTS, 'chat-window-own.png'), (await chatWindowOf().webContents.capturePage()).toPNG());
+  }
+  // Closing the window releases the chat; the main window can then open it, with what was said.
+  chatWindowOf().close();
+  await waitFor(() => !chatWindowOf(), 'The chat window did not close');
+  await api('switchSession', forked.sessionName);
+  assert.ok((await evaluate('window.agentApi.getState()')).messages.some(message => message.content === 'typed in the window'), 'What was said in the window is in the chat');
+  await openChat(keptChat);
+  // "Open in app" hands the chat back: the window closes and the main window opens it.
+  await api('openChatWindow', forked.sessionName);
+  await waitFor(async () => !!chatWindowOf() && await inWindow(`!!document.querySelector('textarea[aria-label="Message to this chat"]')`).catch(() => false), 'The chat window did not open again', 20000);
+  await inWindow(`Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim() === 'Open in app').click()`);
+  await waitFor(async () => !chatWindowOf() && (await evaluate('window.agentApi.getState()')).sessionName === forked.sessionName, 'Open in app did not open the chat in the main window', 20000);
+  await openChat(keptChat);
+  step('chat window: a chat works in a window bound to it by the host, the page has no application access, it is not opened twice, and closing or Open in app hands it back');
 
   // ---- Triggered runs: a schedule that works in its own worktree --------------------------------
   const schedInput = { name: 'Nightly tidy', prompt: 'tidy up', frequency: 'manual', workDir: repoProject, permissionMode: 'act' };

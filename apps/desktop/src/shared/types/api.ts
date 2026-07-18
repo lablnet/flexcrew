@@ -445,12 +445,15 @@ export interface AgentApi {
   chatViewRead: (name: string) => Promise<import('./chatView.js').ChatViewSnapshot | null>;
   besideOpen: (name: string) => Promise<import('./agent.js').DesktopAgentState>;
   besideClose: () => Promise<void>;
+  openChatWindow: (name: string) => Promise<void>;
+  onOpenChatInMain: (cb: (event: { sessionName: string }) => void) => () => void;
   besideState: (name: string) => Promise<import('./agent.js').DesktopAgentState | null>;
   besideSend: (name: string, text: string) => Promise<{ started: boolean; state: import('./agent.js').DesktopAgentState | null }>;
   besideInterrupt: (name: string) => Promise<void>;
   besideApprove: (name: string, id: string, choice: 'once' | 'always' | 'deny') => Promise<void>;
   onBesideEvent: (cb: (event: { sessionName: string; channel: string; payload: unknown }) => void) => () => void;
-  onBesideChanged: (cb: (event: { sessionName: string | null }) => void) => () => void;
+  /** The chat shown beside the open one was opened in the main window or moved to its own window. */
+  onBesideTaken: (cb: (event: { sessionName: string }) => void) => () => void;
   /** What one turn changed. */
   timelineChanges: (turn: number) => Promise<import('./timeline.js').TurnChangeView[]>;
   /** Fork the chat after a turn into a new chat with its own worktree; the original is untouched. */
@@ -683,5 +686,7 @@ declare global {
   interface Window {
     agentApi: AgentApi;
     crewApi?: import('./voice.js').CrewWindowApi;
+    /** Present only in a window that shows one chat (`preload/chatWindow.ts`). */
+    chatWindowApi: import('./chatWindow.js').ChatWindowApi;
   }
 }

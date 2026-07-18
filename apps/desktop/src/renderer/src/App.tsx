@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useSettings } from './hooks/useSettings.js';
 import { SettingsPage } from './components/settings/SettingsPage.js';
 import { OnboardingFlow } from './components/settings/OnboardingFlow.js';
@@ -198,6 +198,12 @@ export function App() {
   const chatDocked = dockAvailable && dock.isOpen('chat');
   const chatView = useChatView(state?.sessionName, chatDocked);
   const besideChat = useBesideChat(chatDocked ? chatView.live : null);
+  // The chat beside this one was taken (opened here, or shown in its own window): stop showing it.
+  const stopShowing = chatView.choose;
+  const showingChat = chatDocked ? chatView.live : null;
+  useEffect(() => window.agentApi.onBesideTaken(event => { if (event.sessionName === showingChat) stopShowing(null); }), [showingChat, stopShowing]);
+  // "Open in app" from a chat window: that chat becomes the open chat here.
+  useEffect(() => window.agentApi.onOpenChatInMain(event => { void navigation.selectSession(event.sessionName); }), [navigation.selectSession]);
   const dockFiles = useCallback(() => dock.open('files'), [dock.open]);
   const undockFiles = useCallback(() => dock.close('files'), [dock.close]);
   const changesPane = useChangesPane({ open: changesOpen || changesDocked, sessionName: state?.sessionName, send: sendReview, onClose: closeChanges });

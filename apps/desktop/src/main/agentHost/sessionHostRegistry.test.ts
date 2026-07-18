@@ -299,4 +299,97 @@ describe('SessionHostRegistry', () => {
       expect(b.disposed).toBe(1);
     });
   });
+
+  describe('a chat shown in its own window', () => {
+    const windowOf = (instance: SessionHostRegistry<FakeHost>, name: string) => {
+      const { host, reused } = instance.openDetached(name);
+      if (!reused) host.name = name;
+      return host;
+    };
+
+    it('gets its own host, which the main window cannot open as well', () => {
+      const { instance, created, show } = registry();
+      const a = show('code-a');
+      const b = windowOf(instance, 'code-b');
+      expect(b).not.toBe(a);
+      expect(created).toHaveLength(2);
+      expect(instance.isDetached(b)).toBe(true);
+      expect(instance.detached('code-b')).toBe(b);
+      expect(instance.find('code-b')).toBe(b);
+      expect(() => instance.open('code-b')).toThrow(/own window/);
+      expect(() => instance.openBeside('code-b')).toThrow(/own window/);
+      expect(instance.openDetached('code-b')).toEqual({ host: b, reused: true });
+    });
+
+    it('cannot show the chat the main window has open', () => {
+      const { instance, show } = registry();
+      show('code-a');
+      expect(() => instance.openDetached('code-a')).toThrow(/another chat/);
+    });
+
+    it('counts toward the cap and is never released by settling', () => {
+      const { instance, show } = registry(2);
+      const a = show('code-a');
+      const b = windowOf(instance, 'code-b');
+      a.busy = true;
+      b.busy = true;
+      expect(instance.running().sort()).toEqual(['code-a', 'code-b']);
+      b.busy = false;
+      instance.settle(b);
+      expect(b.disposed).toBe(0);
+      expect(instance.detached('code-b')).toBe(b);
+      expect(instance.finished()).toEqual([]);
+    });
+
+    it('takes over the host of a chat that was beside or working in the background', () => {
+      const { instance, show } = registry();
+      const a = show('code-a');
+      const beside = (() => { const { host, reused } = instance.openBeside('code-b'); if (!reused) host.name = 'code-b'; return host; })();
+      expect(instance.besideName()).toBe('code-b');
+      expect(instance.openDetached('code-b')).toEqual({ host: beside, reused: true });
+      expect(instance.beside).toBeUndefined();
+      expect(instance.besideName()).toBeUndefined();
+
+      a.busy = true;
+      show('code-c');
+      expect(instance.parked()).toEqual([a]);
+      expect(instance.openDetached('code-a')).toEqual({ host: a, reused: true });
+      expect(instance.parked()).toEqual([]);
+    });
+
+    it('closing the window releases an idle chat and keeps a working one going in the background', () => {
+      const { instance, show } = registry();
+      show('code-a');
+      const idle = windowOf(instance, 'code-b');
+      instance.closeDetached('code-b');
+      expect(idle.disposed).toBe(1);
+      expect(instance.detached('code-b')).toBeUndefined();
+      const working = windowOf(instance, 'code-c');
+      working.busy = true;
+      instance.closeDetached('code-c');
+      expect(working.disposed).toBe(0);
+      expect(instance.parked()).toEqual([working]);
+      // The chat can be opened in the main window again, with the same host.
+      expect(instance.open('code-c')).toEqual({ host: working, reused: true });
+    });
+
+    it('forgets a deleted chat', () => {
+      const { instance, show } = registry();
+      show('code-a');
+      const b = windowOf(instance, 'code-b');
+      instance.forget('code-b');
+      expect(b.disposed).toBe(1);
+      expect(instance.detached('code-b')).toBeUndefined();
+    });
+  });
+
+  it('knows which chat is beside before its host has loaded it', () => {
+    const { instance, show } = registry();
+    show('code-a');
+    instance.openBeside('code-b');
+    expect(instance.besideName()).toBe('code-b');
+    expect(instance.find('code-b')).toBe(instance.beside);
+    instance.closeBeside();
+    expect(instance.besideName()).toBeUndefined();
+  });
 });

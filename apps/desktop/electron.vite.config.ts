@@ -50,6 +50,7 @@ export default defineConfig({
           index: resolve('src/preload/index.ts'),
           datahubMonitor: resolve('src/preload/datahubMonitor.ts'),
           crew: resolve('src/preload/crew.ts'),
+          chatWindow: resolve('src/preload/chatWindow.ts'),
           capture: resolve('src/preload/capture.ts'),
         },
         // All preloads are emitted as CommonJS (`[name].cjs`). The sandboxed Desktop Crew window cannot
@@ -73,6 +74,7 @@ export default defineConfig({
         input: {
           index: resolve('src/renderer/index.html'),
           crew: resolve('src/renderer/crew.html'),
+          chatWindow: resolve('src/renderer/chatWindow.html'),
         },
       },
     },

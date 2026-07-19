@@ -40,6 +40,9 @@ export interface RaceHostDeps {
 }
 
 export function createRaceHost(deps: RaceHostDeps) {
+  // When each candidate was first seen finished while the results were being watched; kept in memory only.
+  const finishedAt = new Map<string, number>();
+  const seenWorking = new Set<string>();
   function folderProblem(): { folder?: string; problem?: string } {
     const open = deps.current();
     if (!open || open.mode !== 'build') return { problem: 'A race runs in Code. Open a Code chat with a project folder first.' };
@@ -101,9 +104,24 @@ export function createRaceHost(deps: RaceHostDeps) {
       for (const candidate of group.candidates) {
         const changes = deps.changes(group.folder, candidate.sessionName);
         const usage = deps.usage(candidate.sessionName);
+        const state = waiting.has(candidate.sessionName) ? 'waiting' : running.has(candidate.sessionName) ? 'working' : 'finished';
+        const key = `${group.id}|${candidate.sessionName}`;
+        const now = (deps.now?.() ?? new Date()).getTime();
+        // The time is known for a chat that was seen working and then seen finishing, or is working now.
+        let elapsedMs: number | null = null;
+        if (state === 'finished') {
+          if (seenWorking.has(key) && !finishedAt.has(key)) finishedAt.set(key, now);
+          const end = finishedAt.get(key);
+          elapsedMs = end === undefined ? null : Math.max(0, end - Date.parse(group.createdAt));
+        } else {
+          seenWorking.add(key);
+          finishedAt.delete(key);
+          elapsedMs = Math.max(0, now - Date.parse(group.createdAt));
+        }
         candidates.push({
           ...candidate,
-          state: waiting.has(candidate.sessionName) ? 'waiting' : running.has(candidate.sessionName) ? 'working' : 'finished',
+          state,
+          elapsedMs,
           filesChanged: changes?.files ?? 0, additions: changes?.additions ?? 0, deletions: changes?.deletions ?? 0,
           tokens: usage.tokens, costUsd: usage.usd,
           exists: await deps.chatExists(candidate.sessionName),

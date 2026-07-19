@@ -13,6 +13,8 @@ let dir: string;
 beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fc-racehost-')); });
 afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
 
+const clock = { at: Date.parse('2026-01-01T00:00:00Z') };
+
 function setup(options: { git?: boolean; folder?: string | null; maxRunning?: number; failAt?: number; processing?: boolean } = {}) {
   const models = new ChatModelStore(path.join(dir, 'models.json'));
   const races = new RaceStore(path.join(dir, 'races.json'));
@@ -36,7 +38,7 @@ function setup(options: { git?: boolean; folder?: string | null; maxRunning?: nu
     archive: async name => { archived.push(name); },
     changes: (_folder, name) => (name === 'code-1' ? { files: 2, additions: 10, deletions: 3 } : null),
     usage: name => (name === 'code-2' ? { tokens: 500, usd: 0.01 } : { tokens: 0, usd: 0 }),
-    now: () => new Date('2026-01-01T00:00:00Z'),
+    now: () => new Date(clock.at),
   });
   return { host, models, races, log, running, archived };
 }
@@ -88,5 +90,21 @@ describe('race host', () => {
     expect(archived).toEqual(['code-2']);
     expect((await host.report(group.id)).candidates.map(c => [c.state, c.kept])).toEqual([['finished', true], ['finished', false]]);
     await expect(host.report('missing')).rejects.toThrow(/no longer exists/);
+  });
+  it('times a candidate while it works and until it was seen finishing; unknown when nobody saw it work', async () => {
+    clock.at = Date.parse('2026-01-01T00:00:00Z');
+    const { host, running } = setup();
+    const group = await host.start({ models: ['openai:a', 'openai:b'], prompt: 'x' });
+    clock.at += 90_000;
+    expect((await host.report(group.id)).candidates.map(c => c.elapsedMs)).toEqual([90_000, 90_000]);
+    running.splice(0, 1);
+    clock.at += 30_000;
+    expect((await host.report(group.id)).candidates.map(c => [c.state, c.elapsedMs])).toEqual([['finished', 120_000], ['working', 120_000]]);
+    clock.at += 600_000;
+    expect((await host.report(group.id)).candidates[0]!.elapsedMs).toBe(120_000);
+    const late = setup();
+    const quick = await late.host.start({ models: ['openai:a', 'openai:b'], prompt: 'x' });
+    late.running.length = 0;
+    expect((await late.host.report(quick.id)).candidates.map(c => c.elapsedMs)).toEqual([null, null]);
   });
 });

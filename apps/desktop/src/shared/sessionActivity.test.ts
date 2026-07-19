@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildSessionActivity, sessionIndicator, sessionIndicatorLabel, waitKindLabel, waitingChats } from './sessionActivity.js';
+import { buildSessionActivity, sessionIndicator, sessionIndicatorLabel, sessionIndicatorTitle, waitKindLabel, waitingChats } from './sessionActivity.js';
 
 const facts = () => ({
   open: 'code-open',
@@ -56,5 +56,15 @@ describe('session activity', () => {
     const grouped = waitingChats(buildSessionActivity(facts()));
     expect(grouped.map(chat => [chat.sessionName, chat.items.length])).toEqual([['code-a', 2], ['code-b', 1]]);
     expect(['approval', 'question', 'limit'].map(kind => waitKindLabel(kind as never))).toEqual(['Approval', 'Question', 'Paused']);
+  });
+});
+
+describe('usage on a row', () => {
+  it('adds what a working or finished chat has used, and nothing for a chat that used nothing', () => {
+    const activity = buildSessionActivity({ ...facts(), running: ['a', 'b'], finished: ['c'], usage: { a: { tokens: 12_300, usd: 0.04 }, b: { tokens: 0, usd: 0 }, z: { tokens: 5, usd: 0 } } });
+    expect(Object.keys(activity.usage)).toEqual(['a']);
+    expect(sessionIndicatorTitle(activity, 'a')).toMatch(/^Working · .*tokens/);
+    expect(sessionIndicatorTitle(activity, 'b')).toBe('Working');
+    expect(sessionIndicatorTitle(activity, 'nobody')).toBe('');
   });
 });

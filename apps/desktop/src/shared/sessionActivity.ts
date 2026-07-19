@@ -4,6 +4,8 @@
  * the facts, this shapes them for the sidebar and the inbox.
  */
 
+import { formatUsage, type UsageTotals } from '@flexcrew/core/services/budget/usageBudget.js';
+
 export type SessionWaitKind = 'approval' | 'question' | 'limit';
 
 /** One thing a background chat is waiting on. The inbox only lists it; answering happens in the chat. */
@@ -21,9 +23,11 @@ export interface SessionActivity {
   finished: string[];
   /** Background chats that need the user, oldest first. */
   waiting: SessionWaitItem[];
+  /** What each working or finished chat has used so far, as text for its row (only chats that used something). */
+  usage: Record<string, string>;
 }
 
-export const NO_SESSION_ACTIVITY: SessionActivity = { running: [], finished: [], waiting: [] };
+export const NO_SESSION_ACTIVITY: SessionActivity = { running: [], finished: [], waiting: [], usage: {} };
 
 interface PendingLike {
   kind: 'approval' | 'question';
@@ -36,6 +40,8 @@ export interface SessionActivityFacts {
   open: string | undefined;
   running: readonly string[];
   finished: readonly string[];
+  /** Usage of chats that have a runtime in this host. */
+  usage?: Readonly<Record<string, UsageTotals>>;
   background: ReadonlyArray<{ sessionName: string; interactions: readonly PendingLike[]; budgetPause?: string }>;
 }
 
@@ -57,7 +63,14 @@ export function buildSessionActivity(facts: SessionActivityFacts): SessionActivi
     }
     if (chat.budgetPause) waiting.push({ sessionName: chat.sessionName, kind: 'limit', summary: summarize(chat.budgetPause, 'Paused at a spending limit') });
   }
-  return { running: [...new Set(facts.running)], finished: facts.finished.filter(name => name !== facts.open), waiting };
+  const running = [...new Set(facts.running)];
+  const finished = facts.finished.filter(name => name !== facts.open);
+  const usage: Record<string, string> = {};
+  for (const name of [...running, ...finished]) {
+    const used = facts.usage?.[name];
+    if (used && used.tokens > 0) usage[name] = formatUsage(used);
+  }
+  return { running, finished, waiting, usage };
 }
 
 export type SessionIndicator = 'waiting' | 'running' | 'finished' | null;
@@ -68,6 +81,13 @@ export function sessionIndicator(activity: SessionActivity, sessionName: string)
   if (activity.running.includes(sessionName)) return 'running';
   if (activity.finished.includes(sessionName)) return 'finished';
   return null;
+}
+
+/** The row's tooltip: the state, then what the chat has used when that is known. */
+export function sessionIndicatorTitle(activity: SessionActivity, sessionName: string): string {
+  const label = sessionIndicatorLabel(sessionIndicator(activity, sessionName));
+  const used = activity.usage?.[sessionName];
+  return used ? `${label} · ${used}` : label;
 }
 
 export function sessionIndicatorLabel(indicator: SessionIndicator): string {

@@ -703,10 +703,16 @@ export function setSessionNotesBlocked(blocked: unknown): DesktopAgentState | nu
 /** Which chats are working, waiting or finished, for the sidebar and the approvals inbox. */
 export function getSessionActivity(): SessionActivity {
   const paused = new Map(sessionRuntimes().paused().map(entry => [entry.sessionName, describeBudgetBreach(entry.breach)]));
+  const usage: Record<string, { tokens: number; usd: number }> = {};
+  for (const name of [...hosts.running(), ...hosts.finished()]) {
+    const used = sessionRuntimes().get(name)?.usage;
+    if (used) usage[name] = used;
+  }
   return buildSessionActivity({
     open: hosts.active.sessionName(),
     running: hosts.running(),
     finished: hosts.finished(),
+    usage,
     background: hosts.parked().map(host => ({
       sessionName: host.sessionName()!,
       interactions: host.turns.pendingInteractions(),

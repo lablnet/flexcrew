@@ -1,4 +1,4 @@
-import { NO_SESSION_ACTIVITY, sessionIndicator, sessionIndicatorLabel, type SessionActivity } from '../../../../shared/sessionActivity.js';
+import { NO_SESSION_ACTIVITY, sessionIndicator, sessionIndicatorTitle, type SessionActivity } from '../../../../shared/sessionActivity.js';
 import { AppWindow, Archive, ArchiveRestore, ChevronRight, Pencil, PanelRight, Pin, PinOff, Search, SquarePen, Trash2, X } from 'lucide-react';
 import type { SessionMeta } from '@flexcrew/core/types/session.js';
 import type { CoworkProject } from '@flexcrew/core/types/cowork.js';
@@ -34,7 +34,7 @@ const sectionLabel = 'm-0 mb-1 px-2.5 text-2xs font-medium text-subtle-dim';
 /** The dot a row shows for a chat that is working, waiting for the user or finished in the background. */
 function rowStatus(activity: SessionActivity, sessionName: string) {
   const tone = sessionIndicator(activity, sessionName);
-  return tone ? { tone, label: sessionIndicatorLabel(tone) } : undefined;
+  return tone ? { tone, label: sessionIndicatorTitle(activity, sessionName) } : undefined;
 }
 
 /**

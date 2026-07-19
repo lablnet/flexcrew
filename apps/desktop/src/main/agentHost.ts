@@ -396,6 +396,11 @@ export const pullRequests = createPullRequestHost({
   // The renderer puts the message into the chat's normal queue, like a typed message.
   sendToChat: (sessionName, text) => emit('pr:event', { kind: 'fix', sessionName, text }),
   notify: (sessionName, text) => emit('pr:event', { kind: 'stopped', sessionName, text }),
+  ask: prompt => {
+    const agent = agentSession.boot?.agent;
+    if (!agent) throw new Error('The chat is not ready.');
+    return agent.askSideQuestion(prompt);
+  },
 });
 startPullRequestMonitor(pullRequests);
 

@@ -540,6 +540,7 @@ const agentApi = {
   // Pull request of the open Code chat.
   pullRequestStatus: () => ipcRenderer.invoke('pr:status'),
   suggestPullRequest: () => ipcRenderer.invoke('pr:suggest'),
+  draftPullRequest: () => ipcRenderer.invoke('pr:draft'),
   createPullRequest: (input: { title: string; body: string; draft: boolean }) => ipcRenderer.invoke('pr:create', input),
   mergePullRequestWhenReady: () => ipcRenderer.invoke('pr:merge-when-ready'),
   setPullRequestAutoFix: (on: boolean) => ipcRenderer.invoke('pr:set-auto-fix', on),

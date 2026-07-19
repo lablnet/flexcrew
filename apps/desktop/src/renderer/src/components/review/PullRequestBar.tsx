@@ -39,6 +39,7 @@ export function PullRequestBar({ pr }: { pr: PullRequestController }) {
             <label className="flex cursor-pointer items-center gap-1.5 text-xs text-subtle">
               <input type="checkbox" checked={pr.form.draft} onChange={event => pr.setForm({ ...pr.form!, draft: event.target.checked })} />Draft
             </label>
+            <button type="button" onClick={pr.draftWithAssistant} disabled={pr.busy} title="Ask the assistant to write the title and description from the commits (replaces the text above)" className={button}>Draft with assistant</button>
             <span className="flex-1" />
             <button type="button" onClick={pr.cancelCreate} disabled={pr.busy} className={button}>Cancel</button>
             <button type="submit" disabled={pr.busy || !pr.form.title.trim()} className={`${button} !border-brand/40 !bg-brand/20 !text-white`}>{pr.busy ? 'Working…' : model.createLabel}</button>

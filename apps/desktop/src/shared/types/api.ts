@@ -359,6 +359,8 @@ export interface AgentApi {
   stopBackgroundTask: (
     taskId: string
   ) => Promise<import('@flexcrew/core/types/task.js').BackgroundTask[]>;
+  listDevServers: () => Promise<import('@flexcrew/core/services/preview/DevServerManager.js').PreviewInfo[]>;
+  stopDevServer: (name: string) => Promise<import('@flexcrew/core/services/preview/DevServerManager.js').PreviewInfo[]>;
   onCanvasUpdated: (
     cb: (data: {
       designDocument: import('@flexcrew/core/types/design.js').DesignDocument | null;

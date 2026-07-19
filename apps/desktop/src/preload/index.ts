@@ -346,6 +346,10 @@ const agentApi = {
     taskId: string
   ): Promise<import('@flexcrew/core/types/task.js').BackgroundTask[]> =>
     ipcRenderer.invoke('tasks:stop', taskId),
+  listDevServers: (): Promise<import('@flexcrew/core/services/preview/DevServerManager.js').PreviewInfo[]> =>
+    ipcRenderer.invoke('preview:list'),
+  stopDevServer: (name: string): Promise<import('@flexcrew/core/services/preview/DevServerManager.js').PreviewInfo[]> =>
+    ipcRenderer.invoke('preview:stop', name),
   addConnectedFolders: (folders: string[]): Promise<DesktopAgentState> =>
     ipcRenderer.invoke('agent:add-connected-folders', folders),
   selectCoworkProject: (id: string): Promise<DesktopAgentState> =>

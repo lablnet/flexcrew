@@ -45,6 +45,7 @@ function setup(options: { remote?: string } = {}) {
     setOpen: (next: OpenCodeChat | null) => { open = next; },
     fail: (id: string) => { checks = [{ id, name: `build ${id}`, state: 'failing' }]; },
     noPullRequest: () => { existing = null; },
+    finish: (state: PullRequest['state']) => { existing = { ...PR, state }; },
   };
 }
 
@@ -91,6 +92,19 @@ describe('pull request host', () => {
     setOpen({ sessionName: 'code-1', folder: '/r', processing: false });
     noPullRequest();
     expect(await host.poll()).toBe('idle');
+    expect(sent).toEqual([]);
+  });
+  it('auto-fix ends with a note when the pull request is merged or closed, and archives nothing', async () => {
+    const { host, notes, sent, finish } = setup();
+    await host.setAutoFix(true);
+    finish('merged');
+    expect(await host.poll()).toBe('stopped');
+    expect(notes).toEqual(['The pull request was merged. You can archive this chat.']);
+    expect(await host.poll()).toBe('idle');
+    await host.setAutoFix(true);
+    finish('closed');
+    expect(await host.poll()).toBe('stopped');
+    expect(notes.at(-1)).toBe('The pull request was closed.');
     expect(sent).toEqual([]);
   });
   it('auto-fix stops after three tries, says so, and starts fresh when turned on again', async () => {

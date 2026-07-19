@@ -29,6 +29,7 @@ import { setParentAgentContext } from '@flexcrew/core/agent/parentContext.js';
 import type { AgentMode } from '@flexcrew/core/types/agent.js';
 import { Notification, shell } from 'electron';
 import { cleanSuggestion, suggestionPrompt } from '@flexcrew/core/services/suggestions/promptSuggestion.js';
+import { askWithModel } from '@flexcrew/core/services/agent/safetyCheck.js';
 import { join } from 'node:path';
 import { getFlexCrewHome } from '@flexcrew/core/paths/flexcrewPaths.js';
 import { getCodeWorkspaceFolder } from '@flexcrew/core/services/workspace/codeWorkspace.js';
@@ -286,7 +287,7 @@ async function suggestNextPrompt(host: DesktopHost): Promise<void> {
     const prompt = suggestionPrompt(messages);
     if (!prompt) return;
     const count = agent.context.state.messages.length;
-    const text = cleanSuggestion(await agent.askSideQuestion(prompt));
+    const text = cleanSuggestion(await askWithModel(agent, desktopSettings.store.read().preferences.suggestionModel, prompt));
     // Only for the chat that is still open, idle and where nothing new was said meanwhile.
     if (!text || !hosts.isActive(host) || host.processing() || host.sessionName() !== sessionName || agent.context.state.messages.length !== count) return;
     emit('agent:prompt-suggestion', { sessionName, text });

@@ -4,6 +4,7 @@ import { useSlashCommandMenu } from '../../hooks/useSlashCommandMenu.js';
 import { useSkillMentionMenu } from '../../hooks/useSkillMentionMenu.js';
 import { PermissionModeMenu } from './PermissionModeMenu.js';
 import { WorktreeToggle } from './WorktreeToggle.js';
+import { StartFromButtons } from './StartFromButtons.js';
 import { workspaceFolderLabel } from './workspaceFolderLabel.js';
 import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { ModelPicker } from '../settings/ModelPicker.js';
@@ -297,6 +298,7 @@ export function InputBar({
                 </button>
 
                 <WorktreeToggle state={worktree} />
+                <StartFromButtons state={worktree} />
 
                 <PermissionModeMenu
                   askMode={askMode}

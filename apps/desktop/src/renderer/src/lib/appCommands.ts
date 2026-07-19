@@ -17,7 +17,8 @@ export type AppCommand =
   /** Open the issue picker (Code chats). */
   | { type: 'open-issues' }
   /** Open the Changes pane (what this chat changed, with line comments). */
-  | { type: 'open-changes' }
+  /** Open the Changes view; with `file` it opens on that file (a finding's file). */
+  | { type: 'open-changes'; file?: string }
   /** Open the browser pane of the current chat (it shows the page the agent is using). */
   | { type: 'open-browser' }
   /** Show a pane in the dock beside the chat (Code and Cowork chats), or bring it to the front. */

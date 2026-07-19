@@ -89,7 +89,18 @@ export function createPullRequestHost(deps: PullRequestHostDeps) {
       polling = true;
       try {
         const evidence = await pullRequestEvidence(open.folder, deps.git);
-        if (!evidence) return 'idle';
+        if (!evidence) {
+          // Evidence exists only for an open pull request: a merged or closed one ends auto-fix and
+          // tells the user (the chat is never archived for them; its worktree may hold work).
+          const ended = (await pullRequestStatus(open.folder, deps.git)).pullRequest;
+          if (ended && ended.state !== 'open') {
+            entry.on = false;
+            entry.note = ended.state === 'merged' ? 'The pull request was merged. You can archive this chat.' : 'The pull request was closed.';
+            deps.notify(open.sessionName, entry.note);
+            return 'stopped';
+          }
+          return 'idle';
+        }
         const decision = decideAutoFix(entry.state, evidence.pullRequest.url, evidence);
         entry.state = decision.state;
         if (decision.action === 'send') {

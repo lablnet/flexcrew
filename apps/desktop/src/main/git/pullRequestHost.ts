@@ -5,9 +5,10 @@
  */
 import { decideAutoFix, emptyAutoFixState, type AutoFixState } from '@flexcrew/core/services/git/autoFix.js';
 import {
-  createPullRequest, enableMergeWhenReady, pullRequestEvidence, pullRequestStatus, suggestPullRequestText,
+  createPullRequest, enableMergeWhenReady, pullRequestDraftInput, pullRequestEvidence, pullRequestStatus, suggestPullRequestText,
   type PullRequestDeps,
 } from '@flexcrew/core/services/git/pullRequestService.js';
+import { parsePrDraft, prDraftPrompt } from '@flexcrew/core/services/git/prDraft.js';
 import type { CreatePullRequestOutcome, PullRequestView } from '../../shared/types/pullRequest.js';
 
 export interface OpenCodeChat {
@@ -25,6 +26,8 @@ export interface PullRequestHostDeps {
   /** Hand a message to the open chat's queue (the renderer sends it like a typed message). */
   sendToChat(sessionName: string, text: string): void;
   notify(sessionName: string, text: string): void;
+  /** Ask the open chat's model one question without tools (used to draft the text). */
+  ask?(prompt: string): Promise<string>;
 }
 
 interface AutoFixEntry { on: boolean; state: AutoFixState; note?: string }
@@ -48,6 +51,22 @@ export function createPullRequestHost(deps: PullRequestHostDeps) {
     status: async () => view(chat()),
 
     suggest: async () => suggestPullRequestText(chat().folder, deps.git),
+
+    /**
+     * The assistant's draft of the title and description, from the commits and a diff summary. It
+     * only fills the form: nothing is pushed or created until the user presses Create. Without a
+     * model, or when it fails or answers badly, the plain draft from the commits is returned.
+     */
+    async draft(): Promise<{ title: string; body: string; fromModel: boolean }> {
+      const open = chat();
+      const input = await pullRequestDraftInput(open.folder, deps.git);
+      if (!deps.ask) return { ...parsePrDraft('', input) };
+      try {
+        return parsePrDraft(await deps.ask(prDraftPrompt(input)), input);
+      } catch {
+        return parsePrDraft('', input);
+      }
+    },
 
     /** Push and create. Refused while the assistant is still working on the files. */
     async create(input: unknown): Promise<CreatePullRequestOutcome> {

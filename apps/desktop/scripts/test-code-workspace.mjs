@@ -1028,6 +1028,14 @@ try {
     await evaluate(`document.querySelector('button[aria-label="Changes"]').click()`);
     await waitFor(() => evaluate(`document.querySelector('section[aria-label="Pull request"]')?.innerText.includes('Push and open page') ?? false`), 'The pull request bar did not appear in Changes');
     await shot('pull-request-bar');
+    // The assistant drafts the text into the form; nothing is pushed or created by that.
+    await evaluate(`[...document.querySelectorAll('section[aria-label="Pull request"] button')].find(b => b.textContent.includes('Push and open page')).click()`);
+    await waitFor(() => evaluate(`!!document.querySelector('input[aria-label="Pull request title"]')`), 'The create form did not open');
+    sideReplies.push('{"title":"Add the feature file","body":"Adds feature.txt so the chat has something to review."}');
+    await evaluate(`[...document.querySelectorAll('section[aria-label="Pull request"] button')].find(b => b.textContent.trim() === 'Draft with assistant').click()`);
+    await waitFor(() => evaluate(`document.querySelector('input[aria-label="Pull request title"]')?.value === 'Add the feature file'`), 'The assistant\'s draft did not fill the title');
+    assert.ok(await evaluate(`document.querySelector('textarea[aria-label="Pull request description"]').value.includes('Adds feature.txt')`), 'The draft must fill the description');
+    await evaluate(`[...document.querySelectorAll('section[aria-label="Pull request"] button')].find(b => b.textContent.trim() === 'Cancel').click()`);
     await evaluate(`document.querySelector('button[aria-label="Close changes"]').click()`);
     // Issues are offered only where FlexCrew can read them; otherwise the picker says why.
     const issuesHere = await api('issuesAvailability');

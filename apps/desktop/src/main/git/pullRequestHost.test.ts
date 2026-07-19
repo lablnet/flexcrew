@@ -4,7 +4,7 @@ import { createPullRequestHost, type OpenCodeChat } from './pullRequestHost.js';
 
 const PR: PullRequest = { number: 3, url: 'https://github.com/a/b/pull/3', title: 't', state: 'open', draft: false, head: 'feat/x', base: 'main', autoMerge: false };
 
-function setup(options: { remote?: string } = {}) {
+function setup(options: { remote?: string; ask?: (prompt: string) => Promise<string> } = {}) {
   let open: OpenCodeChat | null = { sessionName: 'code-1', folder: '/r', processing: false };
   let checks: CheckRun[] = [];
   let existing: PullRequest | null = PR;
@@ -39,6 +39,7 @@ function setup(options: { remote?: string } = {}) {
     openExternal: url => opened.push(url),
     sendToChat: (name, text) => sent.push([name, text]),
     notify: (_name, text) => notes.push(text),
+    ask: options.ask,
   });
   return {
     host, sent, notes, opened, pushes,
@@ -119,5 +120,21 @@ describe('pull request host', () => {
     await host.setAutoFix(true);
     expect(await host.poll()).toBe('sent');
     expect(sent).toHaveLength(4);
+  });
+});
+
+describe('pull request draft', () => {
+  it('is the plain draft from the commits when no model is available', async () => {
+    const { host } = setup();
+    expect(await host.draft()).toMatchObject({ fromModel: false, title: 'X' });
+  });
+  it('uses the model\'s answer, falls back when it fails or answers badly, and never pushes', async () => {
+    const good = setup({ ask: async () => '{"title":"Add the login form","body":"Adds it."}' });
+    expect(await good.host.draft()).toEqual({ title: 'Add the login form', body: 'Adds it.', fromModel: true });
+    const broken = setup({ ask: async () => { throw new Error('offline'); } });
+    expect(await broken.host.draft()).toMatchObject({ fromModel: false, title: 'X' });
+    const babble = setup({ ask: async () => 'sorry, I cannot' });
+    expect(await babble.host.draft()).toMatchObject({ fromModel: false });
+    expect([...good.pushes, ...broken.pushes, ...babble.pushes]).toEqual([]);
   });
 });

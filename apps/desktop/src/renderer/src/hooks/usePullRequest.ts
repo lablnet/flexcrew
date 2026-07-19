@@ -53,6 +53,13 @@ export function usePullRequest({ active, sessionName }: PullRequestOptions) {
     setForm({ ...(await window.agentApi.suggestPullRequest()), draft: false });
   }, 'A title could not be suggested.'), [run]);
 
+  /** Fill the open form with the assistant's draft; what the user typed is replaced only by this click. */
+  const draftWithAssistant = useCallback(() => void run(async () => {
+    const draft = await window.agentApi.draftPullRequest();
+    setForm(current => (current ? { ...current, title: draft.title, body: draft.body } : current));
+    if (!draft.fromModel) setError('The assistant could not write a draft, so this one comes from the commits.');
+  }, 'The draft could not be written.'), [run]);
+
   const submit = useCallback(() => {
     if (!form) return;
     void run(async () => {
@@ -71,6 +78,7 @@ export function usePullRequest({ active, sessionName }: PullRequestOptions) {
     setForm,
     refresh,
     startCreate,
+    draftWithAssistant,
     cancelCreate: useCallback(() => setForm(null), []),
     submit,
     toggleAutoFix: useCallback(() => void run(() => window.agentApi.setPullRequestAutoFix(!(view?.autoFix === true)), 'Auto-fix could not be changed.'), [run, view]),

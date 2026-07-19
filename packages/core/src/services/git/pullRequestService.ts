@@ -3,6 +3,7 @@
  * any app: what can be done here, a suggested title, push-then-create, checks, merge when ready.
  * Git and the hosting CLIs are reached through an injected `CliRunner`.
  */
+import type { PrDraftInput } from './prDraft.js';
 import { detectGitHost, isSafeBranchName, newPullRequestUrl, type GitHostKind, type GitRemote } from './gitHost.js';
 import {
   GitHostError, draftFromCommits, summarizeChecks, validatePullRequestText,
@@ -90,6 +91,14 @@ export async function suggestPullRequestText(cwd: string, deps: Pick<PullRequest
     ?? (await gitText(deps.run, cwd, ['log', '--format=%s', '--max-count=1', 'HEAD']))
     ?? '';
   return draftFromCommits(info.branch, log.split('\n').reverse());
+}
+
+/** What the assistant needs to draft the text: the branch's commit subjects (oldest first) and a diff summary. */
+export async function pullRequestDraftInput(cwd: string, deps: Pick<PullRequestDeps, 'run' | 'knownHosts'>): Promise<PrDraftInput> {
+  const info = await repositoryInfo(cwd, deps);
+  const log = (await gitText(deps.run, cwd, ['log', '--format=%s', '--max-count=50', `origin/${info.base}..HEAD`])) ?? '';
+  const stat = (await gitText(deps.run, cwd, ['diff', '--stat', '--no-color', `origin/${info.base}...HEAD`])) ?? '';
+  return { branch: info.branch, base: info.base, subjects: log.split('\n').filter(Boolean).reverse(), stat };
 }
 
 export type CreatePullRequestResult =

@@ -477,6 +477,8 @@ export interface AgentApi {
   pullRequestStatus: () => Promise<import('./pullRequest.js').PullRequestView>;
   /** A title and description suggested from the branch's commits. */
   suggestPullRequest: () => Promise<{ title: string; body: string }>;
+  /** The assistant's draft (the plain draft from the commits when it cannot write one). */
+  draftPullRequest: () => Promise<{ title: string; body: string; fromModel: boolean }>;
   /** Push the branch and open the pull request (or the host's page when FlexCrew cannot create it). */
   createPullRequest: (input: { title: string; body: string; draft: boolean }) => Promise<import('./pullRequest.js').CreatePullRequestOutcome>;
   mergePullRequestWhenReady: () => Promise<import('./pullRequest.js').PullRequestView>;

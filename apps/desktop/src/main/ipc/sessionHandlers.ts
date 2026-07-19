@@ -194,6 +194,7 @@ export function registerSessionIpcHandlers(
   // Pull request of the open Code chat. Every call is the user's own click.
   handle('pr:status', () => pullRequests.status());
   handle('pr:suggest', () => pullRequests.suggest());
+  handle('pr:draft', () => pullRequests.draft());
   handle('pr:create', (_e, input: unknown) => pullRequests.create(input));
   handle('pr:merge-when-ready', () => pullRequests.mergeWhenReady());
   handle('pr:set-auto-fix', (_e, on: unknown) => pullRequests.setAutoFix(on));

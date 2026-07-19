@@ -12,6 +12,7 @@ import {
   clearViewingScheduleRun,
   getCurrentState,
 } from '../agentHost.js';
+import { devServersOf, getDevServerManager } from '@flexcrew/core/services/preview/runtime.js';
 import type { ScheduleInput } from '../../shared/types/workspace.js';
 
 export function registerTaskAndScheduleHandlers(
@@ -23,6 +24,19 @@ export function registerTaskAndScheduleHandlers(
   handle('tasks:stop', (_e, taskId: string) => {
     stopBackgroundTaskById(taskId);
     return listBackgroundTasks();
+  });
+
+  // Dev servers the agent started with preview_start, for the open chat only. Stopping one is the
+  // user's click on a process this chat started; the chat can never reach another chat's servers.
+  handle('preview:list', () => {
+    const chat = getCurrentState()?.sessionName;
+    return chat ? devServersOf(chat) : [];
+  });
+
+  handle('preview:stop', (_e, name: unknown) => {
+    const chat = getCurrentState()?.sessionName;
+    if (chat && typeof name === 'string' && name.length <= 100) getDevServerManager().stop(chat, name);
+    return chat ? devServersOf(chat) : [];
   });
 
   // Schedule task management

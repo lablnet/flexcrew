@@ -689,6 +689,11 @@ try {
     assert.ok(findingsCard.includes('1 finding') && findingsCard.includes('planned.txt:1') && findingsCard.includes('The heading is missing.'));
     assert.ok(!findingsCard.includes('Refuted idea.'), 'A finding the second pass refuted must not be shown');
     await shot('review-findings');
+    // "Show" opens the Changes view on the finding's file.
+    await evaluate(`[...document.querySelectorAll('section[aria-label="Review findings"] button')].find(b => b.textContent.trim() === 'Show').click()`);
+    await waitFor(() => evaluate(`document.querySelector('nav[aria-label="Changed files"] button[aria-current="true"]')?.title === 'planned.txt'`), 'Show did not open the Changes view on the finding\'s file');
+    await evaluate(`document.querySelector('button[aria-label="Close changes"]').click()`);
+    await waitFor(() => evaluate(`!document.querySelector('nav[aria-label="Changed files"]')`), 'The Changes view did not close');
     const beforeFix = (await evaluate('window.agentApi.getState()')).messages.length;
     script = ['I added the heading.'];
     await clickButton('Fix this one');

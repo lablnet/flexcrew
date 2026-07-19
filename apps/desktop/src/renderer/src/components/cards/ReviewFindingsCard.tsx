@@ -41,6 +41,7 @@ export function ReviewFindingsCard({ review }: { review: ReviewFindings }) {
                     </p>
                     {state === 'open' ? (
                       <span className="flex shrink-0 gap-1.5">
+                        {!card.isTestRun && <button type="button" onClick={() => card.show(finding)} title="Open the changes on this file" className={button}>Show</button>}
                         <button type="button" onClick={() => card.fix(finding)} className={button}>Fix this one</button>
                         <button type="button" onClick={() => card.dismiss(finding)} className={button}>Dismiss</button>
                       </span>

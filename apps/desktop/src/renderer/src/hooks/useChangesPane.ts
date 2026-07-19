@@ -48,6 +48,13 @@ export function useChangesPane({ open, sessionName, send, onClose }: ChangesPane
 
   const selected = useMemo<FileChange | null>(() => changes?.files.find(file => file.path === selectedPath) ?? null, [changes, selectedPath]);
 
+  // A finding's "Show" asks for a file; it is selected as soon as the list has it (also after the list loads).
+  const [wanted, setWanted] = useState<string | null>(null);
+  useEffect(() => {
+    if (wanted && changes?.files.some(file => file.path === wanted)) { setSelectedPath(wanted); setSelection(null); setWanted(null); }
+  }, [wanted, changes]);
+  const show = useCallback((path: string) => setWanted(path), []);
+
   const select = useCallback((path: string) => { setSelectedPath(path); setSelection(null); setError(null); }, []);
 
   const draft = selected && selection ? { file: selected.path, startLine: selection.startLine, endLine: selection.endLine, text: selected.after ?? '', note } : null;
@@ -89,7 +96,7 @@ export function useChangesPane({ open, sessionName, send, onClose }: ChangesPane
     /** Why the current draft cannot be added (shown as a hint), or null. */
     problem: note.trim() || !selection ? problem : null,
     canAdd: !problem,
-    refresh, select, setSelection, setNote, addCurrent, sendAll, revert,
+    refresh, select, show, setSelection, setNote, addCurrent, sendAll, revert,
     remove: useCallback((id: string) => setComments(current => removeComment(current, id)), []),
   };
 }

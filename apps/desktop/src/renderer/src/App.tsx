@@ -255,6 +255,7 @@ export function App() {
     } else if (command.type === 'open-changes') {
       // Docked: bring its tab to the front instead of opening a second copy.
       if (changesDocked) dock.open('changes'); else setChangesOpen(true);
+      if (command.file) changesPane.show(command.file);
     } else if (command.type === 'open-timeline') {
       if (timelineDocked) dock.open('timeline'); else setTimelineOpen(true);
     } else if (command.type === 'show-chat-beside') {

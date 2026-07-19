@@ -51,6 +51,8 @@ export function useFindingsCard(review: ReviewFindings) {
     fixAll,
     dismiss: useCallback((finding: Finding) => mark([finding.id], 'dismissed'), [mark]),
     /** Walk through: show the changes, where each file can be read and commented on. */
+    /** Show one finding: the Changes view on its file. */
+    show: useCallback((finding: Finding) => dispatchAppCommand({ type: 'open-changes', file: finding.file }), []),
     walkThrough: useCallback(() => dispatchAppCommand({ type: 'open-changes' }), []),
   };
 }

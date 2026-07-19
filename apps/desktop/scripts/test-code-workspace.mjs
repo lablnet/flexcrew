@@ -966,6 +966,12 @@ try {
     worktreeChat = state.sessionName;
     assert.deepEqual(state.worktree, { available: true, enabled: false, branch: null, path: null }, 'The toggle is offered, and off by default');
     await waitFor(() => evaluate(`document.querySelector(${JSON.stringify(toggleSelector)})?.getAttribute('aria-checked') === 'false'`), 'The Worktree toggle did not appear');
+    assert.equal(await evaluate(`!!document.querySelector('button[aria-label="Start from an issue"]') && !!document.querySelector('button[aria-label="Race models"]')`), true, 'A Git folder offers Issue and Race next to the toggle');
+    // The Race button opens the race dialog (the same one the palette opens).
+    await evaluate(`document.querySelector('button[aria-label="Race models"]').click()`);
+    await waitFor(() => evaluate(`!!document.querySelector('[role="dialog"]')`), 'The Race button did not open the dialog');
+    await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+    await waitFor(() => evaluate(`!document.querySelector('[role="dialog"]')`), 'The race dialog did not close');
 
     await evaluate(`document.querySelector(${JSON.stringify(toggleSelector)}).click()`);
     await waitFor(async () => (await evaluate('window.agentApi.getState()')).worktree?.enabled, 'Turning the toggle on did not create a worktree');
@@ -979,6 +985,7 @@ try {
     assert.equal(gitRun(worktreeDir, 'rev-parse', '--abbrev-ref', 'HEAD'), `flexcrew/${worktreeChat}`);
     assert.equal(readFileSync(join(worktreeDir, '.env'), 'utf8'), 'KEY=1\n', 'Ignored files named in .worktreeinclude are copied');
     await waitFor(() => evaluate(`document.querySelector(${JSON.stringify(toggleSelector)})?.getAttribute('aria-checked') === 'true'`), 'The toggle must show it is on');
+    assert.equal(await evaluate(`!!document.querySelector('button[aria-label="Race models"]')`), false, 'Issue and Race are offered only before the chat has a worktree');
     await shot('worktree-on');
     step('worktree: the toggle is hidden without Git, off by default, and turning it on moves the chat to its own branch');
 
@@ -1131,6 +1138,14 @@ try {
     await waitFor(() => evaluate(`[...document.querySelectorAll('section[aria-label="Review findings"]')].some(card => card.innerText.includes('Test failed: divides') && card.innerText.includes('src/math.test.js:8'))`), 'The failed test did not appear as a card');
     await shot('test-failures-card');
     step('tests: run_tests reads the results and shows each failed test as a card with file and line');
+    // "Run failed again" sends an ordinary message; the agent then runs the named package script.
+    toolResults.length = 0;
+    script = [{ tool: 'run_tests', args: { name: 'test' } }, 'Still one failure.'];
+    await evaluate(`[...document.querySelectorAll('section[aria-label="Review findings"] button')].find(b => b.textContent.trim() === 'Run failed again').click()`);
+    await waitFor(async () => !(await evaluate('window.agentApi.getState()')).processing && script.length === 0, 'The rerun turn did not end', 60000);
+    assert.ok(await evaluate(`document.body.innerText.includes('Run only this failed test again')`), 'The rerun request must appear as a message from the user');
+    assert.ok(toolResults.some(r => r.includes('Tests: 1 failed, 1 passed')), 'The named test command must run');
+    step('tests: Run failed again asks the assistant to run just the failures');
     await evaluate(`window.agentApi.setPermissionMode('ask')`);
   });
 

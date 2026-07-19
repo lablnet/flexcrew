@@ -96,7 +96,8 @@ describe('failed tests card actions', () => {
     expect(isTestRunReview({ target: 'the working tree', findings: review.findings })).toBe(false);
     expect(isTestRunReview({ target: review.target, findings: [{ ...review.findings[0]!, summary: 'A real bug' }] })).toBe(false);
     const message = rerunFailedTestsMessage(review.findings);
-    expect(message).toContain('2 failed tests');
+    expect(message).toContain('these 2 failed tests');
+    expect(rerunFailedTestsMessage(review.findings.slice(0, 1))).toContain('Run only this failed test again');
     expect(message).toContain('- adds (src/a.test.ts:4)');
     expect(message).toContain('- subtracts\n'.trim());
     expect(rerunFailedTestsMessage([])).toBe('');

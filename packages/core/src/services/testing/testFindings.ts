@@ -37,5 +37,5 @@ export function rerunFailedTestsMessage(findings: readonly Finding[]): string {
     const name = finding.summary.startsWith(FAILED_PREFIX) ? finding.summary.slice(FAILED_PREFIX.length) : finding.summary;
     return `- ${name}${finding.file !== 'tests' ? ` (${finding.file}${finding.line ? `:${finding.line}` : ''})` : ''}`;
   });
-  return `Run only these ${findings.length === 1 ? 'failed test' : `${findings.length} failed tests`} again with run_tests (narrow the command to them if the runner allows it) and tell me which still fail:\n\n${lines.join('\n')}`;
+  return `Run only ${findings.length === 1 ? 'this failed test' : `these ${findings.length} failed tests`} again with run_tests (narrow the command to them if the runner allows it) and tell me which still fail:\n\n${lines.join('\n')}`;
 }

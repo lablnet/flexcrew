@@ -3,6 +3,7 @@ import { Command } from './base.js';
 import { CommandContext } from '../types/commands.js';
 import { REVIEW_FINDINGS_CARD, encodeChatCard } from '../services/cards/chatCards.js';
 import { sessionChanges } from '../services/review/changes.js';
+import { reviewRubric } from '../services/review/rubric.js';
 import { extractJson, fixAllFindingsMessage, formatFindings, keepVerified, normalizeFindings, reviewPrompt, verifyPrompt, type ReviewFindings } from '../services/review/findings.js';
 import { boundDiff, changesAsDiff } from '../services/review/reviewDiff.js';
 
@@ -40,7 +41,7 @@ export class CodeReviewCommand extends Command {
 
     ctx.ui?.setProcessing?.(true, 'Reviewing the changes...');
     try {
-      const found = normalizeFindings(extractJson(await ctx.agent.askSideQuestion(reviewPrompt(diff))));
+      const found = normalizeFindings(extractJson(await ctx.agent.askSideQuestion(reviewPrompt(diff, reviewRubric(ctx.agent)))));
       let findings = found;
       if (found.length > 0) {
         ctx.ui?.setProcessing?.(true, `Checking ${found.length} finding${found.length === 1 ? '' : 's'}...`);

@@ -40,7 +40,7 @@ export function RaceDialog({ open, race, onClose }: RaceDialogProps) {
                 return (
                   <li key={candidate.sessionName} className={`flex flex-col gap-1.5 rounded-xl border p-3 ${candidate.kept ? 'border-brand/50 bg-brand/10' : 'border-white/[0.08] bg-white/[0.02]'}`}>
                     <p className="m-0 truncate text-sm font-medium text-white" title={candidate.model}>{modelName(candidate.model)}</p>
-                    <p className="m-0 text-xs text-subtle">{summary.state}</p>
+                    <p className="m-0 text-xs text-subtle">{summary.state}{summary.time !== '—' ? ` · ${summary.time}` : ''}</p>
                     <p className="m-0 text-xs text-white">{summary.changes}</p>
                     <p className="m-0 text-2xs text-subtle">{summary.cost}</p>
                     <div className="mt-1 flex flex-wrap gap-1.5">

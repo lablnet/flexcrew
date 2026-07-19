@@ -65,6 +65,8 @@ export interface CandidateReport extends RaceCandidate {
   deletions: number;
   tokens: number;
   costUsd: number;
+  /** Time since the race started: still running, or until it was seen finishing. Null when it finished before anyone was looking (not known). */
+  elapsedMs: number | null;
   /** The chat still exists (it may have been deleted since). */
   exists: boolean;
   kept: boolean;

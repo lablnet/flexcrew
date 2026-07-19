@@ -21,9 +21,19 @@ export function raceStartProblem(selected: readonly string[], prompt: string, pr
 
 const STATE_TEXT: Record<CandidateReport['state'], string> = { working: 'Working', waiting: 'Needs your answer', finished: 'Finished' };
 
+/** "3m 05s", "42s", or "—" when the time is not known. */
+export function formatElapsed(ms: number | null | undefined): string {
+  if (ms === null || ms === undefined || !Number.isFinite(ms) || ms < 0) return '—';
+  const seconds = Math.round(ms / 1000);
+  if (seconds < 60) return `${seconds}s`;
+  const minutes = Math.floor(seconds / 60);
+  return minutes < 60 ? `${minutes}m ${String(seconds % 60).padStart(2, '0')}s` : `${Math.floor(minutes / 60)}h ${String(minutes % 60).padStart(2, '0')}m`;
+}
+
 /** One candidate as the compare view shows it. */
-export function candidateSummary(candidate: CandidateReport): { state: string; changes: string; cost: string } {
+export function candidateSummary(candidate: CandidateReport): { state: string; changes: string; cost: string; time: string } {
   return {
+    time: formatElapsed(candidate.elapsedMs),
     state: !candidate.exists ? 'Deleted' : candidate.kept ? 'Kept' : STATE_TEXT[candidate.state],
     changes: candidate.filesChanged === 0 ? 'No changes yet' : `${candidate.filesChanged} file${candidate.filesChanged === 1 ? '' : 's'} · +${candidate.additions} −${candidate.deletions}`,
     cost: candidate.tokens === 0 ? '—' : `${candidate.tokens.toLocaleString()} tokens${candidate.costUsd > 0 ? ` · $${candidate.costUsd.toFixed(candidate.costUsd < 1 ? 3 : 2)}` : ''}`,

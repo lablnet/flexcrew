@@ -52,7 +52,7 @@ if (!process.versions.electron) {
   process.exit(0);
 }
 
-const { app, BrowserWindow, dialog, desktopCapturer, nativeImage, systemPreferences } = await import('electron');
+const { app, BrowserWindow, dialog, desktopCapturer, nativeImage, systemPreferences, clipboard } = await import('electron');
 const core = filename => import(pathToFileURL(resolve(desktop, '../../packages/core/dist', filename)).href);
 const home = process.env.FLEXCREW_HOME;
 const project = realpathSync(mkdtempSync(join(home, 'project-')));
@@ -644,6 +644,17 @@ try {
     await evaluate(`Array.from(document.querySelectorAll('nav[aria-label="Changed files"] button')).find(b => b.title === 'planned.txt').click()`);
     await waitFor(() => evaluate(`!!document.querySelector('.monaco-diff-editor .editor.modified .view-line')`), 'The diff did not render');
     assert.equal(await evaluate(`document.querySelector('textarea[aria-label="Comment"]').disabled`), true, 'A comment needs a selected line first');
+    // Copy patch puts every change on the clipboard as one unified diff.
+    clipboard.writeText('');
+    for (let attempt = 0; attempt < 5 && !clipboard.readText().includes('+++ b/planned.txt'); attempt += 1) {
+      // The page may only write the clipboard while it has focus.
+      win.show(); win.focus(); win.webContents.focus();
+      // A real click carries a user gesture, which the clipboard needs.
+      await win.webContents.executeJavaScript(`[...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Copy patch' || b.textContent.trim() === 'Copied').click()`, true);
+      await sleep(300);
+    }
+    assert.ok(clipboard.readText().includes('+++ b/planned.txt'), 'Copy patch did not copy a diff');
+    assert.ok(clipboard.readText().includes('--- /dev/null'), 'A new file is a diff from /dev/null');
     // Put the cursor in the changed (right-hand) file, as clicking its first line does. Focus can
     // be taken by another app on a shared desktop, so it is repeated until the pane reacts.
     for (let attempt = 0; attempt < 6; attempt += 1) {

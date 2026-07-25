@@ -1,7 +1,7 @@
 import { useTheme } from '@flexcrew/ui';
 import { DiffEditor } from '@monaco-editor/react';
 import { DockButton, PaneDescription, PaneFrame, PaneTitle } from '../dock/PaneFrame.js';
-import { GitCompare, MessageSquarePlus, RefreshCw, Trash2, Undo2, X } from 'lucide-react';
+import { Check, ClipboardCopy, GitCompare, MessageSquarePlus, RefreshCw, Trash2, Undo2, X } from 'lucide-react';
 import type { ChangesPaneController } from '../../hooks/useChangesPane.js';
 import type { PullRequestController } from '../../hooks/usePullRequest.js';
 import { PullRequestBar } from './PullRequestBar.js';
@@ -50,6 +50,9 @@ export function ChangesPane({ open, pane, pullRequest, busy, onClose, docked, on
           <div className="flex shrink-0 items-center gap-1.5">
             <DockButton onDock={docked ? undefined : onDock} className={headerButton} />
             <button type="button" onClick={() => void pane.refresh()} disabled={pane.loading} title="Load the changes again" className={headerButton}><RefreshCw size={13} />Refresh</button>
+            <button type="button" onClick={() => void pane.copyPatch()} disabled={!changes?.files.length} title="Copy every change as one patch" className={headerButton}>
+              {pane.copied ? <Check size={13} /> : <ClipboardCopy size={13} />}{pane.copied ? 'Copied' : 'Copy patch'}
+            </button>
             <button type="button" onClick={pane.sendAll} disabled={pane.comments.length === 0} title="Send all comments to the chat as one message"
               className={`${headerButton} ${pane.comments.length ? '!border-brand/40 !bg-brand/20 !text-white' : ''}`}>
               <MessageSquarePlus size={13} />{pane.comments.length ? `Send ${pane.comments.length} comment${pane.comments.length === 1 ? '' : 's'}` : 'Send comments'}

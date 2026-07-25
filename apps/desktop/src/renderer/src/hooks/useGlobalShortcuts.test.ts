@@ -15,4 +15,13 @@ describe('shortcutFor', () => {
     expect(shortcutFor(key('k', { metaKey: true, shiftKey: true }), true)).toBeNull();
     expect(shortcutFor(key('x', { metaKey: true }), true)).toBeNull();
   });
+
+  it('opens panes with shift', () => {
+    expect(shortcutFor(key('D', { metaKey: true, shiftKey: true }), true)).toEqual({ type: 'open-changes' });
+    expect(shortcutFor(key('e', { ctrlKey: true, shiftKey: true }), false)).toEqual({ type: 'open-pane', pane: 'files' });
+    expect(shortcutFor(key('t', { metaKey: true, shiftKey: true }), true)).toEqual({ type: 'open-pane', pane: 'tasks' });
+    expect(shortcutFor(key('d', { metaKey: true, shiftKey: true, altKey: true }), true)).toBeNull();
+    expect(shortcutFor(key('d', { ctrlKey: true, shiftKey: true }), true)).toBeNull();
+    expect(shortcutFor(key('z', { metaKey: true, shiftKey: true }), true)).toBeNull();
+  });
 });

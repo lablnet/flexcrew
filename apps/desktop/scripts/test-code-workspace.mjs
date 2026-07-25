@@ -1145,6 +1145,8 @@ try {
     // The user sees the chat's server and stops it with their own click (the same calls the Tasks pane makes).
     const listed = await evaluate('window.agentApi.listDevServers()');
     assert.deepEqual(listed.map(server => [server.name, server.running]), [['web', true]], 'The open chat lists its dev server');
+    assert.ok((await evaluate(`window.agentApi.devServerLogs('web')`)).includes(`listening-${previewPort}`), 'The user can read the server output');
+    assert.equal(await evaluate(`window.agentApi.devServerLogs('nope')`), '', 'An unknown server has no output');
     assert.deepEqual(await evaluate(`window.agentApi.stopDevServer(${JSON.stringify('nope')})`).then(list => list.map(server => server.name)), ['web'], 'Stopping an unknown name changes nothing');
     assert.deepEqual(await evaluate(`window.agentApi.stopDevServer('web')`), [], 'Stop ends the server');
     // The agent's own preview_stop works too.

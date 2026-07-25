@@ -33,6 +33,16 @@ export function registerTaskAndScheduleHandlers(
     return chat ? devServersOf(chat) : [];
   });
 
+  handle('preview:logs', (_e, name: unknown) => {
+    const chat = getCurrentState()?.sessionName;
+    if (!chat || typeof name !== 'string' || name.length > 100) return '';
+    try {
+      return getDevServerManager().logs(chat, name).output;
+    } catch {
+      return '';
+    }
+  });
+
   handle('preview:stop', (_e, name: unknown) => {
     const chat = getCurrentState()?.sessionName;
     if (chat && typeof name === 'string' && name.length <= 100) getDevServerManager().stop(chat, name);

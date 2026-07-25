@@ -348,6 +348,7 @@ const agentApi = {
     ipcRenderer.invoke('tasks:stop', taskId),
   listDevServers: (): Promise<import('@flexcrew/core/services/preview/DevServerManager.js').PreviewInfo[]> =>
     ipcRenderer.invoke('preview:list'),
+  devServerLogs: (name: string): Promise<string> => ipcRenderer.invoke('preview:logs', name),
   stopDevServer: (name: string): Promise<import('@flexcrew/core/services/preview/DevServerManager.js').PreviewInfo[]> =>
     ipcRenderer.invoke('preview:stop', name),
   addConnectedFolders: (folders: string[]): Promise<DesktopAgentState> =>

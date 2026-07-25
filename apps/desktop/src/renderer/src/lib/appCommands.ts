@@ -22,7 +22,7 @@ export type AppCommand =
   /** Open the browser pane of the current chat (it shows the page the agent is using). */
   | { type: 'open-browser' }
   /** Show a pane in the dock beside the chat (Code and Cowork chats), or bring it to the front. */
-  | { type: 'open-pane'; pane: 'browser' | 'plan' | 'tasks' }
+  | { type: 'open-pane'; pane: 'browser' | 'plan' | 'tasks' | 'terminal' | 'files' | 'changes' | 'timeline' }
   /** Show the chat's worktree (or its project folder) in the file manager. */
   | { type: 'reveal-folder' }
   /** Close every pane of this chat's dock (and the windows panes were popped out into). */

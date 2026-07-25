@@ -22,6 +22,7 @@ export function ReviewFindingsCard({ review }: { review: ReviewFindings }) {
             <button type="button" onClick={card.fixAll} disabled={card.openCount === 0} title="Ask the assistant to fix every finding that is still open" className={button}>
               {card.openCount > 1 ? `Apply ${card.openCount} fixes` : 'Apply fix'}
             </button>
+            <button type="button" onClick={card.dismissAll} disabled={card.openCount === 0} title="Dismiss every finding that is still open" className={button}>Dismiss all</button>
           </span>
         )}
       </header>

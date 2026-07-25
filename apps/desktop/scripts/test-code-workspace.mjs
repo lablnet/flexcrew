@@ -1454,6 +1454,18 @@ try {
     await waitFor(() => evaluate(`document.querySelector('aside[aria-label="Docked panes"] [aria-label="Messages"]').textContent.includes('Beside reply two.')`), 'The pane did not show the answer', 20000);
     assert.ok(await evaluate(`document.querySelector('aside[aria-label="Docked panes"] [aria-label="Messages"]').textContent.includes('typed in the pane')`), 'The pane shows what was typed');
     await shot('dock-chat-writable');
+    // An approval the second chat raises is drawn in the pane (not in the open chat) and answering it lets the chat finish.
+    script = [{ tool: 'write_file', args: { path: 'beside-approval.txt', content: 'from beside' } }, 'Wrote it beside.'];
+    reply = 'Wrote it beside.';
+    await evaluate(`(() => { const box = document.querySelector('textarea[aria-label="Message to this chat"]'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(box, 'write a file please'); box.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await waitFor(() => evaluate(`!document.querySelector('button[aria-label="Send to this chat"]').disabled`), 'Send stayed disabled for the approval check');
+    await evaluate(`document.querySelector('button[aria-label="Send to this chat"]').click()`);
+    await waitFor(() => evaluate(`!!document.querySelector('aside[aria-label="Docked panes"] [role="alert"][aria-label="Approval needed"]')`), 'The second chat\'s approval did not appear in its pane', 20000);
+    assert.equal(await evaluate(`!!document.querySelector('main [role="alert"][aria-label="Approval needed"]') && !document.querySelector('aside[aria-label="Docked panes"] [role="alert"][aria-label="Approval needed"]')`), false, 'The approval belongs to the pane');
+    assert.equal(await evaluate(`document.querySelector('aside[aria-label="Docked panes"] [aria-label="Messages"]').textContent.includes('Wrote it beside.')`), false, 'The chat waits for the approval');
+    await shot('dock-chat-approval');
+    await evaluate(`[...document.querySelectorAll('aside[aria-label="Docked panes"] [aria-label="Approval needed"] button')].find(b => b.textContent.trim() === 'Allow once').click()`);
+    await waitFor(() => evaluate(`document.querySelector('aside[aria-label="Docked panes"] [aria-label="Messages"]').textContent.includes('Wrote it beside.')`), 'Answering the approval did not let the chat finish', 20000);
     await evaluate(`document.querySelector('aside[aria-label="Docked panes"] button[aria-label="Close chat pane"]').click()`);
     await waitFor(async () => !(await dockExists()), 'Closing the chat pane must remove the dock');
     await waitFor(async () => (await api('besideState', forked.sessionName)) === null, 'Closing the pane must close the chat beside');

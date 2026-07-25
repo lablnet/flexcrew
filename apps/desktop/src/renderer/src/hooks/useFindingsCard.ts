@@ -37,6 +37,8 @@ export function useFindingsCard(review: ReviewFindings) {
     if (open.length && queue.submit(fixAllFindingsMessage(open))) mark(open.map(finding => finding.id), 'sent');
   }, [open, queue, mark]);
 
+  const dismissAll = useCallback(() => { if (open.length) mark(open.map(finding => finding.id), 'dismissed'); }, [open, mark]);
+
   const rerun = useCallback(() => {
     if (open.length && queue.submit(rerunFailedTestsMessage(open))) mark(open.map(finding => finding.id), 'sent');
   }, [open, queue, mark]);
@@ -44,6 +46,7 @@ export function useFindingsCard(review: ReviewFindings) {
   return {
     isTestRun: useMemo(() => isTestRunReview(review), [review]),
     rerun,
+    dismissAll,
     groups: useMemo(() => groupFindingsByFile(review.findings), [review.findings]),
     openCount: open.length,
     stateOf: (finding: Finding): FindingState => closed[finding.id] ?? 'open',

@@ -1485,6 +1485,23 @@ try {
     assert.equal(split.direction, 'row', 'A drop on the right edge puts the tab beside the other');
     assert.deepEqual(split.children.map(child => child.panes), [['plan'], ['tasks']], 'Each pane is in its own group, Tasks on the right');
     await shot('dock-split');
+    // Dragging the divider resizes the two groups, and the new sizes are kept.
+    const resized = await evaluate(`(async () => {
+      const sash = document.querySelector('aside[aria-label="Docked panes"] .dv-sash');
+      if (!sash) return 'no sash';
+      const box = sash.getBoundingClientRect();
+      const x = box.left + box.width / 2, y = box.top + box.height / 2;
+      const mouse = (target, type, clientX) => target.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, pointerId: 1, clientX, clientY: y, button: 0, buttons: type === 'pointerup' ? 0 : 1 }));
+      mouse(sash, 'pointerdown', x);
+      for (const step of [-20, -60, -100]) { mouse(document, 'pointermove', x + step); await new Promise(resolve => setTimeout(resolve, 30)); }
+      mouse(document, 'pointerup', x - 100);
+      return 'dragged';
+    })()`);
+    assert.equal(resized, 'dragged', 'The divider could not be dragged');
+    await waitFor(async () => {
+      const sizes = JSON.parse(await evaluate(`localStorage.getItem(${JSON.stringify(dockKey())})`)).root.sizes;
+      return Array.isArray(sizes) && sizes[0] < 0.45;
+    }, 'Dragging the divider left did not shrink the first pane and keep the sizes', 8000);
     await setDock(['plan']);
     await openChat(forked.sessionName);
     await openChat(keptChat);

@@ -1458,6 +1458,38 @@ try {
     await waitFor(async () => !(await dockExists()), 'Closing the chat pane must remove the dock');
     await waitFor(async () => (await api('besideState', forked.sessionName)) === null, 'Closing the pane must close the chat beside');
     assert.equal((await evaluate('window.agentApi.getState()')).sessionName, keptChat);
+    // Dragging a tab onto the edge of the pane splits the dock; the arrangement is read back into the layout and kept.
+    await setDock(['plan', 'tasks']);
+    await openChat(forked.sessionName);
+    await openChat(keptChat);
+    await waitFor(() => docked('Plan'), 'The Plan and Tasks tabs did not come back for the drag check');
+    const dragResult = await evaluate(`(async () => {
+      const aside = document.querySelector('aside[aria-label="Docked panes"]');
+      const tab = [...aside.querySelectorAll('.dv-tab')].find(t => t.textContent.includes('Tasks'));
+      const content = aside.querySelector('.dv-content-container');
+      if (!tab || !content) return 'no tab or content';
+      const data = new DataTransfer();
+      const fire = (target, type, x, y) => target.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: data, clientX: x, clientY: y }));
+      const box = content.getBoundingClientRect();
+      const x = box.right - 8, y = box.top + box.height / 2;
+      fire(tab, 'dragstart', 0, 0);
+      for (const type of ['dragenter', 'dragover']) fire(content, type, x, y);
+      await new Promise(resolve => setTimeout(resolve, 100));
+      fire(content, 'drop', x, y);
+      fire(tab, 'dragend', x, y);
+      return 'dropped';
+    })()`);
+    assert.equal(dragResult, 'dropped', 'The synthetic drag could not be performed');
+    await waitFor(async () => JSON.parse(await evaluate(`localStorage.getItem(${JSON.stringify(dockKey())})`)).root.kind === 'split', 'Dropping a tab on the pane edge did not split the dock', 8000);
+    const split = JSON.parse(await evaluate(`localStorage.getItem(${JSON.stringify(dockKey())})`)).root;
+    assert.equal(split.direction, 'row', 'A drop on the right edge puts the tab beside the other');
+    assert.deepEqual(split.children.map(child => child.panes), [['plan'], ['tasks']], 'Each pane is in its own group, Tasks on the right');
+    await shot('dock-split');
+    await setDock(['plan']);
+    await openChat(forked.sessionName);
+    await openChat(keptChat);
+    await evaluate(`document.querySelector('aside[aria-label="Docked panes"] button[aria-label="Close plan"]').click()`);
+    await waitFor(async () => !(await dockExists()), 'The dock did not close after the drag check');
     step('dock: Changes, Timeline, Terminal, a file, Plan, the Browser and another chat (read only) dock beside the chat, the layout is remembered per chat, closing empties the dock');
 
   });

@@ -21,6 +21,8 @@ interface PaletteDeps {
   voiceCallSupported: boolean;
   /** Whether other chats may leave messages in the open chat; undefined where chats cannot (the entry is hidden). */
   sessionNotesBlocked?: boolean;
+  /** The open chat has a worktree or project folder to show; the entry is hidden otherwise. */
+  folderToReveal?: string;
 }
 
 /** Builds the palette's items from app navigation. Order here is the order shown for an empty query. */
@@ -40,6 +42,7 @@ export function usePaletteItems(d: PaletteDeps): PaletteItem[] {
       ...(d.sessionNotesBlocked === undefined ? [] : [item('Actions', 'session-notes',
         d.sessionNotesBlocked ? 'Allow messages from other chats in this chat' : 'Stop other chats leaving messages in this chat',
         () => void window.agentApi.setSessionNotesBlocked(!d.sessionNotesBlocked), { keywords: ['notes', 'messages', 'cross', 'chats', 'code', 'cowork'] })]),
+      ...(d.folderToReveal ? [item('Actions', 'reveal-folder', 'Show the chat\'s folder in the file manager', () => dispatchAppCommand({ type: 'reveal-folder' }), { keywords: ['finder', 'explorer', 'worktree', 'open', 'directory', 'code'] })] : []),
       item('Actions', 'reset-layout', 'Close all docked panes', () => dispatchAppCommand({ type: 'reset-layout' }), { keywords: ['pane', 'layout', 'reset', 'dock', 'close', 'code', 'cowork'] }),
       item('Actions', 'race', 'Race models on a task…', () => dispatchAppCommand({ type: 'open-race' }), { keywords: ['compare', 'models', 'parallel', 'code'] }),
       item('Actions', 'issue', 'Start from an issue…', () => dispatchAppCommand({ type: 'open-issues' }), { keywords: ['github', 'gitlab', 'bug', 'ticket', 'code'] }),
@@ -59,5 +62,5 @@ export function usePaletteItems(d: PaletteDeps): PaletteItem[] {
       ...settingsSections.map(s => item('Settings', s.id, s.name, () => dispatchAppCommand({ type: 'open-settings', section: s.id }), { keywords: ['settings'] })),
       ...d.sessions.slice(0, 30).map(s => item('Recent chats', s.name, s.title, () => d.onSelectSession(s.name), s.pinned ? { hint: 'Pinned' } : {})),
     ];
-  }, [d.sessions, d.onSelectSession, d.onNewChat, d.onChangeTab, d.onOpenDesign, d.onOpenDiagram, d.onOpenDatahub, d.onOpenFinance, d.onNavigatePage, d.onSetTheme, d.voiceCallSupported, d.sessionNotesBlocked]);
+  }, [d.sessions, d.onSelectSession, d.onNewChat, d.onChangeTab, d.onOpenDesign, d.onOpenDiagram, d.onOpenDatahub, d.onOpenFinance, d.onNavigatePage, d.onSetTheme, d.voiceCallSupported, d.sessionNotesBlocked, d.folderToReveal]);
 }

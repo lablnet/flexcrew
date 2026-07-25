@@ -264,6 +264,9 @@ export function App() {
       showPane('chat');
     } else if (command.type === 'open-pane') {
       if (dockAvailable) showPane(command.pane);
+    } else if (command.type === 'reveal-folder') {
+      const folder = state?.worktree?.path ?? state?.codeWorkspaceFolder;
+      if (isCodeChat && folder) void window.agentApi.showItemInFolder(folder);
     } else if (command.type === 'reset-layout') {
       dock.reset();
       setPopped([]);
@@ -318,6 +321,7 @@ export function App() {
   );
   const paletteItems = usePaletteItems({
     sessionNotesBlocked: state?.sessionNotes?.blocked,
+    folderToReveal: isCodeChat ? state?.worktree?.path ?? state?.codeWorkspaceFolder ?? undefined : undefined,
     sessions: paletteSessions,
     onSelectSession: navigation.selectSession,
     onNewChat: navigation.createSession,

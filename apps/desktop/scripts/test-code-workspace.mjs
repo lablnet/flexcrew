@@ -1565,6 +1565,26 @@ try {
     await waitFor(async () => !popoutOf() && await docked('Plan'), 'Dock back did not return the pane to the dock', 20000);
     await evaluate(`document.querySelector('aside[aria-label="Docked panes"] button[aria-label="Close plan"]').click()`);
     await waitFor(async () => !(await dockExists()), 'Closing the Plan must remove the dock');
+    // Two panes can each have a window at the same time, and each window shows only its pane.
+    const popoutsOf = () => BrowserWindow.getAllWindows().filter(window => !window.isDestroyed() && window.webContents.getURL().includes('popout.html'));
+    const inWindowOf = (window, code) => Promise.race([window.webContents.executeJavaScript(code), sleep(3000).then(() => { throw new Error('popout did not answer'); })]);
+    await setDock(['plan', 'tasks']);
+    await openChat(forked.sessionName);
+    await openChat(keptChat);
+    await waitFor(() => docked('Plan'), 'Plan and Tasks did not dock for the two-window check');
+    await evaluate(`document.querySelector('aside[aria-label="Docked panes"] button[aria-label="Pop out plan"]').click()`);
+    await waitFor(async () => popoutsOf().length === 1, 'The first window did not open', 20000);
+    await waitFor(() => docked('Tasks'), 'Tasks did not come to the front of the dock');
+    await evaluate(`document.querySelector('aside[aria-label="Docked panes"] button[aria-label="Pop out tasks"]').click()`);
+    await waitFor(async () => popoutsOf().length === 2, 'The second window did not open', 20000);
+    await waitFor(async () => {
+      const labels = await Promise.all(popoutsOf().map(window => inWindowOf(window, `document.querySelector('section[aria-label]')?.getAttribute('aria-label') ?? null`).catch(() => null)));
+      return labels.slice().sort().join() === 'Plan,Tasks';
+    }, 'Each window must show its own pane', 20000);
+    await waitFor(async () => !(await dockExists()), 'With both panes popped out the dock is gone');
+    for (const window of popoutsOf()) window.close();
+    await waitFor(() => popoutsOf().length === 0, 'The two windows did not close');
+    assert.equal(await dockExists(), false, 'Closed windows do not bring their panes back');
     // A chat popped out still sends: events work in the other window's document.
     await evaluate(`localStorage.setItem(${JSON.stringify('flexcrew.chatview.v1.' + keptChat)}, ${JSON.stringify(forked.sessionName)})`);
     await setDock(['chat']);

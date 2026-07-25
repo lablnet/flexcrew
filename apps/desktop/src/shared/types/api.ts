@@ -360,6 +360,8 @@ export interface AgentApi {
     taskId: string
   ) => Promise<import('@flexcrew/core/types/task.js').BackgroundTask[]>;
   listDevServers: () => Promise<import('@flexcrew/core/services/preview/DevServerManager.js').PreviewInfo[]>;
+  /** Recent output of one of the open chat's dev servers (bounded text; empty when there is none). */
+  devServerLogs: (name: string) => Promise<string>;
   stopDevServer: (name: string) => Promise<import('@flexcrew/core/services/preview/DevServerManager.js').PreviewInfo[]>;
   onCanvasUpdated: (
     cb: (data: {

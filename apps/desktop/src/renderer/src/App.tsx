@@ -253,6 +253,7 @@ export function App() {
     } else if (command.type === 'toggle-crew') {
       crewWindow.toggle();
     } else if (command.type === 'open-changes') {
+      if (!dockAvailable) return;
       // Docked: bring its tab to the front instead of opening a second copy.
       if (changesDocked) dock.open('changes'); else setChangesOpen(true);
       if (command.file) changesPane.show(command.file);

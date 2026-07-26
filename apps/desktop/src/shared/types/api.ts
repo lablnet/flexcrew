@@ -359,6 +359,8 @@ export interface AgentApi {
   stopBackgroundTask: (
     taskId: string
   ) => Promise<import('@flexcrew/core/types/task.js').BackgroundTask[]>;
+  /** The end of a background task's log (bounded text; empty when there is none). */
+  backgroundTaskOutput: (taskId: string) => Promise<string>;
   listDevServers: () => Promise<import('@flexcrew/core/services/preview/DevServerManager.js').PreviewInfo[]>;
   /** Recent output of one of the open chat's dev servers (bounded text; empty when there is none). */
   devServerLogs: (name: string) => Promise<string>;

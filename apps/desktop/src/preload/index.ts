@@ -346,6 +346,7 @@ const agentApi = {
     taskId: string
   ): Promise<import('@flexcrew/core/types/task.js').BackgroundTask[]> =>
     ipcRenderer.invoke('tasks:stop', taskId),
+  backgroundTaskOutput: (taskId: string): Promise<string> => ipcRenderer.invoke('tasks:output', taskId),
   listDevServers: (): Promise<import('@flexcrew/core/services/preview/DevServerManager.js').PreviewInfo[]> =>
     ipcRenderer.invoke('preview:list'),
   devServerLogs: (name: string): Promise<string> => ipcRenderer.invoke('preview:logs', name),

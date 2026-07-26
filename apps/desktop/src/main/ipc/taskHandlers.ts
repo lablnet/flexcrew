@@ -1,6 +1,7 @@
 import { type IpcMainInvokeEvent } from 'electron';
 import {
   listBackgroundTasks,
+  readBackgroundTaskOutput,
   stopBackgroundTaskById,
 } from '@flexcrew/core/tools/task/taskManager.js';
 import {
@@ -20,6 +21,12 @@ export function registerTaskAndScheduleHandlers(
 ): void {
   // Background task management
   handle('tasks:list', () => listBackgroundTasks());
+
+  // The end of a task's log, for the user. The host checks the id against its own tasks.
+  handle('tasks:output', (_e, taskId: unknown) => {
+    const root = getCurrentState()?.projectRoot;
+    return root && typeof taskId === 'string' ? readBackgroundTaskOutput(root, taskId) : '';
+  });
 
   handle('tasks:stop', (_e, taskId: string) => {
     stopBackgroundTaskById(taskId);

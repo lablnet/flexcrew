@@ -1,6 +1,8 @@
 import { activeTasks } from './activeTasks.js';
 import { BackgroundTask } from '../../types/task.js';
-import { getBackgroundTasksFile } from '../../paths/flexcrewPaths.js';
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { getBackgroundTasksFile, getTasksDir } from '../../paths/flexcrewPaths.js';
 import { readJsonFile, writeJsonFile } from '../../services/workspace/jsonFileStore.js';
 
 /** True if a process with this pid is currently alive. */
@@ -80,5 +82,32 @@ export function stopBackgroundTaskById(taskId: string): { ok: boolean; message: 
     } catch (err: any) {
       return { ok: false, message: `Failed to terminate task: ${err.message || err}` };
     }
+  }
+}
+
+export const TASK_OUTPUT_MAX_CHARS = 20_000;
+
+/**
+ * The end of a background task's log, for the user to read. Only a task this host knows can be
+ * read (the id is never used as a path on its own), the file must be a regular file inside the
+ * project's tasks folder, and at most `TASK_OUTPUT_MAX_CHARS` come back. Empty when there is none.
+ */
+export function readBackgroundTaskOutput(projectRoot: string, taskId: string, maxChars: number = TASK_OUTPUT_MAX_CHARS): string {
+  if (!activeTasks.has(taskId) || !/^[A-Za-z0-9._-]{1,100}$/.test(taskId) || taskId.includes('..')) return '';
+  try {
+    const file = path.join(getTasksDir(projectRoot), `${taskId}.log`);
+    const stat = fs.lstatSync(file);
+    if (!stat.isFile()) return '';
+    const length = Math.min(stat.size, maxChars);
+    const fd = fs.openSync(file, 'r');
+    try {
+      const buffer = Buffer.alloc(length);
+      fs.readSync(fd, buffer, 0, length, stat.size - length);
+      return buffer.toString('utf8');
+    } finally {
+      fs.closeSync(fd);
+    }
+  } catch {
+    return '';
   }
 }

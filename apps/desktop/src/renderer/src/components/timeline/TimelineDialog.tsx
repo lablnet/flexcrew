@@ -40,6 +40,11 @@ export function TimelineDialog({ open, timeline, busy, onClose, docked, onDock }
             </PaneDescription>
           </div>
           <DockButton onDock={docked ? undefined : onDock} className={button} />
+          {turn && timeline.changes.length > 0 && (
+            <button type="button" onClick={() => void timeline.copyPatch()} title="Copy this turn's changes as a patch" className={button}>
+              {timeline.copied ? 'Copied' : 'Copy patch'}
+            </button>
+          )}
           {turn && (
             <button type="button" onClick={() => void timeline.fork(turn.index)} disabled={forkOff !== null}
               title={forkOff ?? 'Open a new chat with the conversation up to this turn, in its own worktree with the files as they were then. This chat is not changed.'} className={button}>
@@ -88,6 +93,11 @@ export function TimelineDialog({ open, timeline, busy, onClose, docked, onDock }
               {!change && <p className="m-0 p-6 text-sm text-subtle">{turn ? (turn.files === null ? 'This turn is from before FlexCrew recorded file changes per turn.' : 'This turn changed no files with file tools.') : 'Select a turn.'}</p>}
               {change && (
                 <DiffEditor
+                  // A new editor per turn and file: reusing one while its models change throws "TextModel got disposed".
+                  key={`${timeline.selected}/${change.path}`}
+                  // The wrapper disposes the models before the widget lets go of them, which throws; the models are small and keyed by path.
+                  keepCurrentOriginalModel
+                  keepCurrentModifiedModel
                   height="100%"
                   theme={resolvedMode === 'dark' ? 'vs-dark' : 'light'}
                   language={editorLanguage(change.path)}

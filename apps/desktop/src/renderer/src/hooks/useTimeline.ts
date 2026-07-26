@@ -1,3 +1,4 @@
+import { turnChangesAsPatch } from '@flexcrew/core/services/timeline/turnPatch.js';
 import { useCallback, useEffect, useState } from 'react';
 import type { TimelineView, TurnChangeView } from '../../../shared/types/timeline.js';
 import { ipcErrorMessage } from '../lib/ipcError.js';
@@ -66,7 +67,21 @@ export function useTimeline({ open, sessionName, onForked, onClose }: TimelineOp
     }
   }, [onForked, onClose]);
 
+  /** Copy the selected turn's changes as one patch. */
+  const [copied, setCopied] = useState(false);
+  const copyPatch = useCallback(async () => {
+    if (changes.length === 0) return;
+    try {
+      await navigator.clipboard.writeText(turnChangesAsPatch(changes));
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+    } catch {
+      setError('The patch could not be copied.');
+    }
+  }, [changes]);
+
   return {
+    copied, copyPatch,
     view, loading, busy, error,
     selected, select: setSelected,
     changes,

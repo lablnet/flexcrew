@@ -1309,6 +1309,17 @@ try {
     await waitFor(() => evaluate(`!!document.querySelector('aside[aria-label="Docked panes"] section[aria-label="Timeline"][data-docked="true"]')`), 'The saved dock did not come back with the Timeline');
     assert.equal(await evaluate(`document.querySelectorAll('aside[aria-label="Docked panes"] .dv-tab').length`), 2, 'Both panes are tabs of the dock');
     await waitFor(() => evaluate(`!!document.querySelector('aside[aria-label="Docked panes"] ol[aria-label="Turns"] li')`), 'The docked Timeline did not list turns');
+    // A turn that changed files can be copied as a patch.
+    const turnCount = await evaluate(`document.querySelectorAll('aside[aria-label="Docked panes"] ol[aria-label="Turns"] li button').length`);
+    clipboard.writeText('');
+    for (let index = 0; index < turnCount && !clipboard.readText().includes('+++ b/'); index += 1) {
+      await evaluate(`document.querySelectorAll('aside[aria-label="Docked panes"] ol[aria-label="Turns"] li button')[${index}]?.click()`);
+      await sleep(400);
+      win.show(); win.focus(); win.webContents.focus();
+      await win.webContents.executeJavaScript(`[...document.querySelectorAll('aside[aria-label="Docked panes"] section[aria-label="Timeline"] button')].find(b => b.textContent.trim() === 'Copy patch')?.click()`, true);
+      await sleep(300);
+    }
+    assert.ok(clipboard.readText().includes('+++ b/'), 'Copy patch in the Timeline did not copy a turn\'s changes');
     await shot('dock-tabs');
     // Closing the panes empties the dock and forgets the layout.
     await evaluate(`document.querySelector('aside[aria-label="Docked panes"] section[aria-label="Timeline"] button[aria-label^="Close"]').click()`);

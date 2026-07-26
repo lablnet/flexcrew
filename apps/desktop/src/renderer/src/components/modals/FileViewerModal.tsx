@@ -2,7 +2,7 @@ import { useEffect } from 'react';
 import { useTheme, useCopyToClipboard } from '@flexcrew/ui';
 import Editor, { loader } from '@monaco-editor/react';
 import * as monaco from 'monaco-editor';
-import { ExternalLink, X, Copy, Check, FileCode } from 'lucide-react';
+import { ExternalLink, FolderSearch, X, Copy, Check, FileCode } from 'lucide-react';
 import { DockButton, PaneDescription, PaneFrame, PaneTitle } from '../dock/PaneFrame.js';
 import { useFileEditor } from '../../hooks/useFileEditor.js';
 import { conflictMessage, editorLanguage, fileStatus, type FileStatusTone } from '../../lib/fileEditor.js';
@@ -88,6 +88,10 @@ export function FileViewerModal({ filePath, onClose, docked, onDock, label = 'Fi
             <button type="button" onClick={() => void window.agentApi.openPathExternal(ready?.fullPath || filePath)} disabled={state.status === 'loading'} title="Open with system default editor" className={headerButton}>
               <ExternalLink size={13} />
               <span>Open in Editor</span>
+            </button>
+            <button type="button" onClick={() => void window.agentApi.showItemInFolder(ready?.fullPath || filePath)} disabled={state.status === 'loading'} aria-label="Show file in folder" title="Show this file in the file manager" className={headerButton}>
+              <FolderSearch size={13} />
+              <span>Show in folder</span>
             </button>
             <button type="button" onClick={close} aria-label="Close viewer" title={docked ? 'Close this pane' : 'Close viewer (Esc)'} className="grid size-8 place-items-center rounded-lg text-subtle hover:bg-white/[0.08] hover:text-white transition cursor-pointer">
               <X size={17} />

@@ -33,8 +33,16 @@ export function useBackgroundTasks(active = true) {
     }
   }, []);
 
+  const clearFinished = useCallback(async () => {
+    try {
+      setTasks(await window.agentApi.clearFinishedBackgroundTasks());
+    } catch {
+      /* the next read shows how things stand */
+    }
+  }, []);
+
   const running = tasks.filter(task => task.status === 'running').length;
-  return { tasks, running, stopping, stop };
+  return { tasks, running, stopping, stop, clearFinished, finished: tasks.length - running };
 }
 
 export type BackgroundTasksController = ReturnType<typeof useBackgroundTasks>;

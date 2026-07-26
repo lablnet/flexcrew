@@ -1571,6 +1571,10 @@ try {
     await shot('dock-tasks');
     await evaluate(`Array.from(document.querySelectorAll('aside[aria-label="Docked panes"] button')).find(b => b.title === 'Stop task').click()`);
     await waitFor(() => evaluate(`!document.querySelector('aside[aria-label="Docked panes"] section[aria-label="Tasks"]').textContent.includes('1 running')`), 'Stop did not stop the task', 10000);
+    // Clear finished removes the stopped task from the list.
+    await waitFor(() => evaluate(`!![...document.querySelectorAll('aside[aria-label="Docked panes"] section[aria-label="Tasks"] button')].find(b => b.textContent.trim() === 'Clear finished')`), 'Clear finished was not offered for a stopped task', 10000);
+    await evaluate(`[...document.querySelectorAll('aside[aria-label="Docked panes"] section[aria-label="Tasks"] button')].find(b => b.textContent.trim() === 'Clear finished').click()`);
+    await waitFor(() => evaluate(`!document.querySelector('aside[aria-label="Docked panes"] section[aria-label="Tasks"]').textContent.includes('echo task-output-marker')`), 'Clear finished did not remove the task', 10000);
     await evaluate(`window.agentApi.setPermissionMode('ask')`);
     await evaluate(`document.querySelector('aside[aria-label="Docked panes"] button[aria-label="Close tasks"]').click()`);
     await waitFor(async () => !(await dockExists()), 'Closing the Tasks pane must remove the dock');

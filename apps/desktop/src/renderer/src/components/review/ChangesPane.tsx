@@ -93,6 +93,10 @@ export function ChangesPane({ open, pane, pullRequest, busy, onClose, docked, on
               {selected && reason && <p className="m-0 p-6 text-sm text-subtle">{reason}</p>}
               {selected && !reason && (
                 <DiffEditor
+                  key={selected.path}
+                  // The wrapper disposes the models before the widget lets go of them, which throws; the models are small and keyed by path.
+                  keepCurrentOriginalModel
+                  keepCurrentModifiedModel
                   height="100%"
                   theme={resolvedMode === 'dark' ? 'vs-dark' : 'light'}
                   language={editorLanguage(selected.path)}

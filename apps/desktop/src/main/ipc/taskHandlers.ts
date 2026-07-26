@@ -1,5 +1,6 @@
 import { type IpcMainInvokeEvent } from 'electron';
 import {
+  clearFinishedBackgroundTasks,
   listBackgroundTasks,
   readBackgroundTaskOutput,
   stopBackgroundTaskById,
@@ -27,6 +28,8 @@ export function registerTaskAndScheduleHandlers(
     const root = getCurrentState()?.projectRoot;
     return root && typeof taskId === 'string' ? readBackgroundTaskOutput(root, taskId) : '';
   });
+
+  handle('tasks:clear-finished', () => clearFinishedBackgroundTasks());
 
   handle('tasks:stop', (_e, taskId: string) => {
     stopBackgroundTaskById(taskId);

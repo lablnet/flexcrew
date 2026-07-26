@@ -111,3 +111,11 @@ export function readBackgroundTaskOutput(projectRoot: string, taskId: string, ma
     return '';
   }
 }
+
+/** Forget the tasks that are no longer running (their logs stay on disk). Returns the tasks that are left. */
+export function clearFinishedBackgroundTasks(): BackgroundTask[] {
+  listBackgroundTasks();
+  for (const [id, task] of [...activeTasks]) if (task.status !== 'running') activeTasks.delete(id);
+  persistBackgroundTasks();
+  return Array.from(activeTasks.values());
+}

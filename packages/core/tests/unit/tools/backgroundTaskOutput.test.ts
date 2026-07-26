@@ -39,3 +39,14 @@ describe('background task output', () => {
     expect(readBackgroundTaskOutput(root, 't2')).toBe('');
   });
 });
+
+describe('clearing finished tasks', () => {
+  it('forgets tasks that are not running and keeps the running one', async () => {
+    const { clearFinishedBackgroundTasks } = await import('../../../src/tools/task/taskManager.js');
+    activeTasks.set('run', { id: 'run', command: 'sleep', status: 'running', pid: process.pid });
+    activeTasks.set('done', { id: 'done', command: 'ls', status: 'completed' });
+    activeTasks.set('bad', { id: 'bad', command: 'x', status: 'failed' });
+    activeTasks.set('stop', { id: 'stop', command: 'y', status: 'stopped' });
+    expect(clearFinishedBackgroundTasks().map(task => task.id)).toEqual(['run']);
+  });
+});

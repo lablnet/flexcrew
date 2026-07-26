@@ -1556,7 +1556,7 @@ try {
     assert.ok(await evaluate(`document.querySelector('aside[aria-label="Docked panes"] section[aria-label="Tasks"]').textContent.includes('No background tasks')`), 'An empty Tasks pane says so');
     await evaluate(`window.agentApi.setPermissionMode('act')`);
     reply = 'Started.';
-    script = [{ tool: 'start_background_task', args: { command: 'sleep 60' } }, 'Started.'];
+    script = [{ tool: 'start_background_task', args: { command: 'echo task-output-marker; sleep 60' } }, 'Started.'];
     await evaluate(`window.agentApi.sendMessage('start a task')`);
     await waitFor(async () => !(await evaluate('window.agentApi.getState()')).processing && script.length === 0, 'The background task turn did not end', 20000);
     await waitFor(() => evaluate(`document.querySelector('aside[aria-label="Docked panes"] section[aria-label="Tasks"]').textContent.includes('sleep 60')`), 'The docked Tasks pane did not list the running task', 10000);
@@ -1565,6 +1565,9 @@ try {
     console.log('tasks pane box', JSON.stringify(taskBox));
     assert.ok(taskBox.w > 200 && taskBox.h > 150 && taskBox.vis === 'visible' && taskBox.op === '1', 'The docked Tasks pane has a real size and is visible');
     await sleep(1200);
+    // Output shows the end of the task's log.
+    await evaluate(`Array.from(document.querySelectorAll('aside[aria-label="Docked panes"] section[aria-label="Tasks"] button')).find(b => b.textContent.trim() === 'Output').click()`);
+    await waitFor(() => evaluate(`document.querySelector('aside[aria-label="Docked panes"] section[aria-label="Tasks"] pre')?.textContent.includes('task-output-marker') ?? false`), 'The task output did not show', 10000);
     await shot('dock-tasks');
     await evaluate(`Array.from(document.querySelectorAll('aside[aria-label="Docked panes"] button')).find(b => b.title === 'Stop task').click()`);
     await waitFor(() => evaluate(`!document.querySelector('aside[aria-label="Docked panes"] section[aria-label="Tasks"]').textContent.includes('1 running')`), 'Stop did not stop the task', 10000);

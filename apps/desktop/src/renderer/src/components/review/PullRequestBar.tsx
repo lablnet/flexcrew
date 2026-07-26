@@ -30,6 +30,7 @@ export function PullRequestBar({ pr }: { pr: PullRequestController }) {
         )}
         <button type="button" onClick={() => void pr.refresh()} disabled={pr.busy} title="Check the pull request again" className={button}>Check</button>
       </div>
+      {model.failingChecks.length > 0 && <p aria-label="Failing checks" className="m-0 mt-1 truncate text-[11px] text-red-400" title={model.failingChecks.join(', ')}>Failing: {model.failingChecks.join(', ')}</p>}
       {(pr.error || model.hint) && <p className={`m-0 mt-1 text-[11px] ${pr.error ? 'text-amber-300' : 'text-subtle'}`}>{pr.error ?? model.hint}</p>}
       {pr.form && (
         <form className="mt-2 flex flex-col gap-1.5" onSubmit={event => { event.preventDefault(); pr.submit(); }}>

@@ -15,6 +15,8 @@ export interface PullRequestBarModel {
   link?: { label: string; url: string };
   canAutoFix: boolean;
   canMergeWhenReady: boolean;
+  /** Names of checks that failed (at most 5, each cut short), for a line under the bar; plain text from the host. */
+  failingChecks: string[];
 }
 
 const HOST_NAMES: Record<string, string> = {
@@ -22,7 +24,7 @@ const HOST_NAMES: Record<string, string> = {
 };
 
 export function pullRequestBarModel(view: PullRequestView | null, loading: boolean): PullRequestBarModel {
-  const none: PullRequestBarModel = { text: loading ? 'Checking for a pull request…' : 'Pull request', tone: 'quiet', canCreate: false, createLabel: 'Create pull request', canAutoFix: false, canMergeWhenReady: false };
+  const none: PullRequestBarModel = { text: loading ? 'Checking for a pull request…' : 'Pull request', tone: 'quiet', canCreate: false, createLabel: 'Create pull request', canAutoFix: false, canMergeWhenReady: false, failingChecks: [] };
   if (!view) return none;
   if (view.mode === 'none') return { ...none, text: 'No pull request', hint: view.reason };
   const host = HOST_NAMES[view.hostKind ?? ''] ?? view.host ?? 'the host';
@@ -43,6 +45,7 @@ export function pullRequestBarModel(view: PullRequestView | null, loading: boole
     link,
     canAutoFix: view.capabilities.checks,
     canMergeWhenReady: view.capabilities.autoMerge && !pr.autoMerge && !pr.draft,
+    failingChecks: (checks?.failing ?? []).slice(0, 5).map(check => check.name.slice(0, 60)),
   };
 }
 

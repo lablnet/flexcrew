@@ -7,6 +7,17 @@ const base: PullRequestView = { mode: 'api', hostKind: 'github', host: 'github.c
 const pr = { number: 7, url: 'https://github.com/a/b/pull/7', title: 't', state: 'open' as const, draft: false, head: 'feat/x', base: 'main', autoMerge: false };
 const checks = (state: 'failing' | 'pending' | 'passing', text: string) => ({ state, text, total: 2, failing: [], pending: 0 });
 
+describe('failing checks', () => {
+  it('names at most five failing checks, each cut short, and none otherwise', () => {
+    const failing = Array.from({ length: 8 }, (_, i) => ({ id: String(i), name: `check-${i}-${'x'.repeat(80)}`, state: 'failing' as const }));
+    const model = pullRequestBarModel({ ...base, pullRequest: pr, checks: { ...checks('failing', '8 of 8 checks failed'), failing } }, false);
+    expect(model.failingChecks).toHaveLength(5);
+    expect(model.failingChecks.every(name => name.length <= 60)).toBe(true);
+    expect(pullRequestBarModel({ ...base, pullRequest: pr, checks: checks('passing', 'All 2 checks passed') }, false).failingChecks).toEqual([]);
+    expect(pullRequestBarModel(null, false).failingChecks).toEqual([]);
+  });
+});
+
 describe('pullRequestBarModel', () => {
   it('shows loading and nothing to do', () => {
     expect(pullRequestBarModel(null, true)).toMatchObject({ text: 'Checking for a pull request…', canCreate: false });

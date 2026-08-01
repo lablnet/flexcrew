@@ -19,6 +19,8 @@ const DEFAULT_PRESENCE: VoicePresenceSnapshot = {
   modelLabel: '',
   crewCharacterId: 'spark',
   pendingApproval: null,
+  moreApprovals: 0,
+  chats: { running: 0, waiting: 0, finished: 0 },
   crewVisible: true,
   updatedAt: Date.now(),
 };

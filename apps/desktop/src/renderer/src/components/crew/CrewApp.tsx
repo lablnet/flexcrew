@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import { cn } from '@lablnet/ui';
+import { crewChatSummary } from '@flexcrew/core/services/crew/index.js';
 import { useCrewCompanion } from '../../hooks/useCrewCompanion.js';
 import { CrewApprovalBubble } from './CrewApprovalBubble.js';
 import { CrewCharacter } from './CrewCharacter.js';
@@ -25,6 +26,7 @@ export function CrewApp() {
   const crew = useCrewCompanion();
   const { presence } = crew;
   const audioLevel = Math.max(presence.inputLevel, presence.outputLevel, crew.dictation.button.level);
+  const chatSummary = crewChatSummary(presence.chats);
   const showControls = crew.expanded || crew.promptOpen || presence.callActive || !!presence.pendingApproval;
 
   return (
@@ -36,7 +38,18 @@ export function CrewApp() {
     >
       {/* Approval / reply compact floating bubble */}
       {crew.approval.approval ? (
-        <CrewApprovalBubble approval={crew.approval} onHover={() => crew.setInteractive(true)} onOpenMain={crew.focusMain} />
+        <CrewApprovalBubble approval={crew.approval} more={presence.moreApprovals} onHover={() => crew.setInteractive(true)} onOpenMain={crew.focusMain} />
+      ) : presence.notice ? (
+        <button
+          type="button"
+          role="status"
+          onMouseEnter={() => crew.setInteractive(true)}
+          onClick={crew.focusMain}
+          className="mb-2 max-w-[244px] rounded-2xl border border-brand/40 bg-surface-elevated/95 px-3 py-2 text-left text-[11px] leading-relaxed text-white shadow-xl backdrop-blur-md cursor-pointer animate-pop-in"
+          title="Open FlexCrew"
+        >
+          {presence.notice}
+        </button>
       ) : crew.expanded && presence.lastReplyPreview && !crew.promptOpen ? (
         <button
           type="button"
@@ -82,6 +95,7 @@ export function CrewApp() {
           {presence.screenShareEnabled && <Monitor className="h-2.5 w-2.5 text-brand-lighter" />}
           {presence.cameraEnabled && <Video className="h-2.5 w-2.5 text-brand-lighter" />}
         </span>
+        {chatSummary && <span className="mt-0.5 text-[10px] text-subtle" title="Other chats">{chatSummary}</span>}
       </div>
 
       {/* Hover / expanded Quick Action Dock beneath the Crew */}

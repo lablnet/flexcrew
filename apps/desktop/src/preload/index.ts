@@ -246,10 +246,10 @@ const agentApi = {
   setSessionArchived: (name: string, archived: boolean): Promise<boolean> =>
     ipcRenderer.invoke('agent:set-session-archived', name, archived),
   deleteSession: (name: string): Promise<boolean> => ipcRenderer.invoke('agent:delete-session', name),
-  editMessage: (messageId: string, text: string): Promise<boolean> =>
-    ipcRenderer.invoke('agent:edit-message', messageId, text),
-  switchMessageVersion: (forkId: string, index: number): Promise<boolean> =>
-    ipcRenderer.invoke('agent:switch-message-version', forkId, index),
+  editMessage: (messageId: string, text: string, sessionName?: string): Promise<boolean> =>
+    ipcRenderer.invoke('agent:edit-message', messageId, text, sessionName),
+  switchMessageVersion: (forkId: string, index: number, sessionName?: string): Promise<boolean> =>
+    ipcRenderer.invoke('agent:switch-message-version', forkId, index, sessionName),
   searchSessions: (query: string): Promise<SessionSearchHit[]> => ipcRenderer.invoke('agent:search-sessions', query),
   switchSession: (name: string): Promise<DesktopAgentState> =>
     ipcRenderer.invoke('agent:switch-session', name),
@@ -260,9 +260,10 @@ const agentApi = {
   sendMessage: (
     text: string,
     attachmentInputs?: StagedAttachmentInput[],
-    existingAttachments?: MessageAttachment[]
+    existingAttachments?: MessageAttachment[],
+    sessionName?: string
   ): Promise<SendMessageResult> =>
-    ipcRenderer.invoke('agent:send-message', text, attachmentInputs, existingAttachments),
+    ipcRenderer.invoke('agent:send-message', text, attachmentInputs, existingAttachments, sessionName),
   pickAttachmentFiles: (sessionName: string): Promise<MessageAttachment[]> =>
     ipcRenderer.invoke('attachments:pick-files', sessionName),
   pickAttachmentDirectory: (sessionName: string): Promise<MessageAttachment | null> =>
@@ -276,7 +277,7 @@ const agentApi = {
     storedPath: string
   ): Promise<{ dataUrl?: string; text?: string; isImage: boolean }> =>
     ipcRenderer.invoke('attachments:read-preview', storedPath),
-  interrupt: (): Promise<DesktopAgentState | null> => ipcRenderer.invoke('agent:interrupt'),
+  interrupt: (sessionName?: string): Promise<DesktopAgentState | null> => ipcRenderer.invoke('agent:interrupt', sessionName),
   approve: (id: string, choice: ApprovalChoice): void => {
     void ipcRenderer.invoke('agent:approve', id, choice);
   },
@@ -379,8 +380,8 @@ const agentApi = {
     ipcRenderer.invoke('agent:delete-cowork-project', id),
   importCoworkFromChat: (sessionName?: string): Promise<DesktopAgentState> =>
     ipcRenderer.invoke('agent:import-cowork-from-chat', sessionName),
-  setPermissionMode: (mode: PermissionMode): Promise<DesktopAgentState> =>
-    ipcRenderer.invoke('agent:set-permission-mode', mode),
+  setPermissionMode: (mode: PermissionMode, sessionName?: string): Promise<DesktopAgentState> =>
+    ipcRenderer.invoke('agent:set-permission-mode', mode, sessionName),
   saveSchedule: (input: ScheduleInput): Promise<DesktopAgentState> =>
     ipcRenderer.invoke('agent:save-schedule', input),
   deleteSchedule: (id: string): Promise<DesktopAgentState> =>
@@ -580,8 +581,8 @@ const agentApi = {
   dismissSessionNote: (noteId: string) => ipcRenderer.invoke('session-notes:dismiss', noteId),
   setSessionNotesBlocked: (blocked: boolean) => ipcRenderer.invoke('session-notes:set-blocked', blocked),
   // A chat held at a spending limit: continue once, or raise the limit that was reached.
-  resumeBudget: () => ipcRenderer.invoke('agent:budget-resume'),
-  raiseBudgetLimit: () => ipcRenderer.invoke('agent:budget-raise'),
+  resumeBudget: (sessionName?: string) => ipcRenderer.invoke('agent:budget-resume', sessionName),
+  raiseBudgetLimit: (sessionName?: string) => ipcRenderer.invoke('agent:budget-raise', sessionName),
   // Screenshots into chat. The host stages the image for the open chat and returns the attachment.
   listCaptureSources: () => ipcRenderer.invoke('capture:list-sources'),
   captureSource: (id: string) => ipcRenderer.invoke('capture:source', id),

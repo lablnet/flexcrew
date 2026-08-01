@@ -187,7 +187,7 @@ export function useDesktopAgent() {
       setProcessing(true);
       let result: SendMessageResult;
       try {
-        result = await window.agentApi.sendMessage(text, undefined, attachments);
+        result = await window.agentApi.sendMessage(text, undefined, attachments, state?.sessionName);
       } catch (failure) {
         // The host refused the request outright (e.g. an attachment from another chat):
         // nothing is running, so the composer must not stay locked.
@@ -203,6 +203,8 @@ export function useDesktopAgent() {
       }
       await refreshSessions();
       if (result.started) return 'started';
+      // Written for a chat that is not open now: keep it and hold it, never send it to this one.
+      if (result.staleChat) return 'not-started';
       // Every slot is taken: keep the message and offer it again until one frees.
       if (result.waitingForSlot) return 'busy';
       // Refused while another turn (voice, schedule, one still winding down) holds the agent.
@@ -212,8 +214,8 @@ export function useDesktopAgent() {
   );
 
   const interrupt = useCallback(async () => {
-    await window.agentApi.interrupt();
-  }, []);
+    await window.agentApi.interrupt(state?.sessionName);
+  }, [state?.sessionName]);
 
   const approve = useCallback(
     (choice: ApprovalChoice) => {
@@ -352,9 +354,9 @@ export function useDesktopAgent() {
   );
 
   const setPermissionMode = useCallback(async (mode: PermissionMode) => {
-    const s = await window.agentApi.setPermissionMode(mode);
+    const s = await window.agentApi.setPermissionMode(mode, state?.sessionName);
     setState(s);
-  }, []);
+  }, [state?.sessionName]);
 
   const saveSchedule = useCallback(async (input: ScheduleInput) => {
     const s = await window.agentApi.saveSchedule(input);

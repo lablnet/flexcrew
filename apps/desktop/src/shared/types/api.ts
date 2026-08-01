@@ -23,6 +23,8 @@ export interface SendMessageResult {
   started: boolean;
   /** Not started because "Maximum running chats" is reached; the queue offers the message again until a slot is free. */
   waitingForSlot?: boolean;
+  /** Not started because the call was made for a chat that is no longer the open one. */
+  staleChat?: boolean;
   state: DesktopAgentState | null;
 }
 
@@ -276,9 +278,9 @@ export interface AgentApi {
    * Replaces a sent message with edited text and asks the agent again. The previous version stays as an
    * alternative (see ChatMessage.branch). Resolves false if a turn is running or a guard stopped it.
    */
-  editMessage: (messageId: string, text: string) => Promise<boolean>;
+  editMessage: (messageId: string, text: string, sessionName?: string) => Promise<boolean>;
   /** Shows another version of an edited message and the conversation that followed it. */
-  switchMessageVersion: (forkId: string, index: number) => Promise<boolean>;
+  switchMessageVersion: (forkId: string, index: number, sessionName?: string) => Promise<boolean>;
   /** Finds chats whose message text contains the query (min 2 chars), one hit per chat. */
   searchSessions: (query: string) => Promise<SessionSearchHit[]>;
   switchSession: (name: string) => Promise<DesktopAgentState>;
@@ -290,7 +292,8 @@ export interface AgentApi {
   sendMessage: (
     text: string,
     attachmentInputs?: StagedAttachmentInput[],
-    existingAttachments?: MessageAttachment[]
+    existingAttachments?: MessageAttachment[],
+    sessionName?: string
   ) => Promise<SendMessageResult>;
   pickAttachmentFiles: (sessionName: string) => Promise<MessageAttachment[]>;
   pickAttachmentDirectory: (sessionName: string) => Promise<MessageAttachment | null>;
@@ -301,7 +304,7 @@ export interface AgentApi {
   readAttachmentPreview: (
     storedPath: string
   ) => Promise<{ dataUrl?: string; text?: string; isImage: boolean }>;
-  interrupt: () => Promise<DesktopAgentState | null>;
+  interrupt: (sessionName?: string) => Promise<DesktopAgentState | null>;
   approve: (id: string, choice: ApprovalChoice) => void;
   submitQA: (id: string, answers: Record<string, string>) => void;
   cancelQA: (id: string) => void;
@@ -397,7 +400,7 @@ export interface AgentApi {
   updateCoworkProject: (project: CoworkProject) => Promise<DesktopAgentState>;
   deleteCoworkProject: (id: string) => Promise<DesktopAgentState>;
   importCoworkFromChat: (sessionName?: string) => Promise<DesktopAgentState>;
-  setPermissionMode: (mode: PermissionMode) => Promise<DesktopAgentState>;
+  setPermissionMode: (mode: PermissionMode, sessionName?: string) => Promise<DesktopAgentState>;
   saveSchedule: (input: ScheduleInput) => Promise<DesktopAgentState>;
   deleteSchedule: (id: string) => Promise<DesktopAgentState>;
   runSchedule: (id: string) => Promise<DesktopAgentState>;
@@ -513,9 +516,9 @@ export interface AgentApi {
   dismissSessionNote: (noteId: string) => Promise<DesktopAgentState | null>;
   /** Let the open chat refuse (or accept again) messages from other chats. */
   setSessionNotesBlocked: (blocked: boolean) => Promise<DesktopAgentState | null>;
-  resumeBudget: () => Promise<DesktopAgentState | null>;
+  resumeBudget: (sessionName?: string) => Promise<DesktopAgentState | null>;
   /** Raise the limit that paused the open chat (saved in Settings) and continue. */
-  raiseBudgetLimit: () => Promise<DesktopAgentState | null>;
+  raiseBudgetLimit: (sessionName?: string) => Promise<DesktopAgentState | null>;
   listCaptureSources: () => Promise<import('./capture.js').CaptureSourceList>;
   captureSource: (id: string) => Promise<import('./capture.js').CaptureResult>;
   /** Shows the region overlay and resolves when the user has dragged an area or cancelled. */

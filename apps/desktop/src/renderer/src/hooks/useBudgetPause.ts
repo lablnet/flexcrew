@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { ipcErrorMessage } from '../lib/ipcError.js';
 
 /** Actions of the spending-limit banner. The host applies them to the chat that is open. */
-export function useBudgetPause() {
+export function useBudgetPause(sessionName?: string) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -21,7 +21,7 @@ export function useBudgetPause() {
   return {
     busy,
     error,
-    resume: useCallback(() => void run(() => window.agentApi.resumeBudget()), [run]),
-    raise: useCallback(() => void run(() => window.agentApi.raiseBudgetLimit()), [run]),
+    resume: useCallback(() => void run(() => window.agentApi.resumeBudget(sessionName)), [run, sessionName]),
+    raise: useCallback(() => void run(() => window.agentApi.raiseBudgetLimit(sessionName)), [run, sessionName]),
   };
 }

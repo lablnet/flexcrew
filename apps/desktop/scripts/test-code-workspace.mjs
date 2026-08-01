@@ -18,7 +18,7 @@ const desktop = resolve(dirname(fileURLToPath(import.meta.url)), '..');
  * `--only <name>[,<name>...]` (or FLEXCREW_TEST_ONLY=<names>), after the groups it needs
  * (`group(name, needs, ...)` below). `--list` prints the names; no selection runs everything.
  */
-const GROUP_NAMES = ['deep-links', 'terminal', 'context', 'plan-modes', 'auto-mode', 'spending', 'file-pane', 'changes-pane', 'code-review', 'screenshots', 'parallel', 'parallel-modes', 'suggestions', 'worktree', 'pull-request', 'other-chats', 'preview', 'test-results', 'terminal-isolation', 'new-chat', 'race', 'timeline', 'dock', 'tasks', 'design-compare', 'remote', 'remote-chat', 'skill-recorder', 'voice-tasks', 'crew', 'pop-out', 'chat-window', 'schedules', 'layout'];
+const GROUP_NAMES = ['deep-links', 'terminal', 'context', 'plan-modes', 'auto-mode', 'spending', 'file-pane', 'changes-pane', 'code-review', 'screenshots', 'parallel', 'parallel-modes', 'suggestions', 'worktree', 'pull-request', 'other-chats', 'preview', 'test-results', 'terminal-isolation', 'new-chat', 'race', 'timeline', 'dock', 'tasks', 'design-compare', 'remote', 'remote-chat', 'skill-recorder', 'crew', 'voice-tasks', 'pop-out', 'chat-window', 'schedules', 'layout'];
 function selectedGroups() {
   const args = process.argv.slice(2);
   const index = args.findIndex(arg => arg === '--only' || arg.startsWith('--only='));
@@ -894,7 +894,7 @@ try {
     state = await evaluate('window.agentApi.getState()');
     assert.ok(state.messages.some(m => String(m.content).includes('Finished in the background.')), 'The background reply must be in the chat');
     assert.equal(state.processing, false);
-    assert.deepEqual((await activity()).finished, [], 'Opening the chat clears its finished mark');
+    assert.ok(!(await activity()).finished.includes(chatA), 'Opening the chat clears its finished mark');
     step('parallel: a chat left mid-reply finishes in the background and keeps its answer');
 
     // Stop a background chat by name; the open chat is untouched.
@@ -965,6 +965,27 @@ try {
       step(`parallel-modes: a ${mode} chat finishes in the background and keeps its answer`);
     }
     await openChat(chatB);
+
+    // Calls name the chat they were made for: one for a chat that is not open is refused, never sent here.
+    const before = (await evaluate('window.agentApi.getState()')).messages.length;
+    const stale = await evaluate(`window.agentApi.sendMessage('meant for another chat', undefined, undefined, ${JSON.stringify(chatA)})`);
+    assert.equal(stale.started, false);
+    assert.equal(stale.staleChat, true, 'A message written for another chat must be refused');
+    assert.equal((await evaluate('window.agentApi.getState()')).messages.length, before, 'A refused message must not be added to the open chat');
+    assert.equal(await evaluate(`window.agentApi.editMessage('whatever', 'text', ${JSON.stringify(chatA)})`), false);
+    assert.ok(await evaluate(`window.agentApi.setPermissionMode('ask', ${JSON.stringify(chatA)}).then(() => false, e => /no longer open/.test(String(e)))`), 'A mode change for another chat must be refused');
+    // Stop addressed to a background chat stops that chat, not the open one.
+    await openChat(chatA);
+    script = [{ hold: 'stopped by name' }];
+    void evaluate(`window.agentApi.sendMessage('stop me by name')`);
+    await waitFor(async () => (await activity()).running.includes(chatA), 'Chat A did not start working');
+    await sleep(200);
+    await openChat(chatB);
+    await evaluate(`window.agentApi.interrupt(${JSON.stringify(chatA)})`);
+    await waitFor(async () => !(await activity()).running.includes(chatA), 'Stop for a named chat did not end it');
+    assert.equal((await evaluate('window.agentApi.getState()')).sessionName, chatB);
+    releaseHeld();
+    step('parallel-modes: calls name their chat; one for a chat that is not open is refused, Stop reaches the chat it names');
   });
 
   group('suggestions', ['deep-links'], async () => {
@@ -1822,7 +1843,7 @@ require('readline').createInterface({ input: process.stdin }).on('line', line =>
     step('skill-recorder: a recording shows an indicator, keeps protected and sign-in windows out, drafts without saving, deletes the capture, saves only on Save and never overwrites');
   });
 
-  group('voice-tasks', ['deep-links'], async () => {
+  group('voice-tasks', ['parallel'], async () => {
   // ---- run_flexcrew_task "in a new chat": the call's chat stays open and the new chat works in the background ----
     const voiceTask = (task, options) => evaluate(`window.agentApi.runVoiceAgentTask(${JSON.stringify(task)}, ${JSON.stringify(options)})`).then(JSON.parse);
     await openChat(codeChat);
@@ -1888,6 +1909,8 @@ require('readline').createInterface({ input: process.stdin }).on('line', line =>
       assert.ok(handler, 'crew:resolve-approval is registered');
       return Promise.resolve().then(() => handler({ sender: win.webContents, senderFrame: win.webContents.mainFrame }, id, choice));
     };
+    // Earlier groups leave chats marked finished; opening them clears the marks so only this group's chats count.
+    for (const name of (await activity()).finished) await openChat(name);
     await openChat(codeChat);
     await idle();
     // Earlier groups may have left Act mode as the default; these chats must ask before running a command.
@@ -1926,7 +1949,7 @@ require('readline').createInterface({ input: process.stdin }).on('line', line =>
     seen = await presence();
     assert.equal(seen.moreApprovals, 0);
     assert.match(seen.pendingApproval.details, /crew-test-two/, 'The next oldest approval is shown now');
-    await waitFor(async () => /finished/.test((await presence()).notice ?? ''), 'The Crew did not say the first chat finished', 20000);
+    await waitFor(async () => /finished/.test((await presence()).notice ?? ''), 'The Crew did not say the first chat finished', 20000).catch(async error => { console.log('presence', JSON.stringify(await presence()), JSON.stringify(await activity()), JSON.stringify(await evaluate('window.agentApi.getSettings().then(s => ({a: s.preferences.crewAnnounceChats, v: s.preferences.voiceAnnounceChats}))'))); throw error; });
     assert.ok((await presence()).notice.includes('Code chat'), 'The notice names the chat');
     assert.ok((await activity()).finished.includes(chatOne), 'The finished chat is listed for the user');
     step('crew: the Crew answers a background chat\'s approval through its own checked route, then shows the next one and says the first chat finished');
@@ -1938,6 +1961,9 @@ require('readline').createInterface({ input: process.stdin }).on('line', line =>
     await waitFor(async () => (await presence()).chats.waiting === 0, 'The denied approval is still waiting');
     await waitFor(async () => (await activity()).running.length === 0, 'The second chat did not end after the denial', 20000);
     step('crew: a stale approval id is refused and deny ends the second chat\'s wait');
+    // Leave no "finished" marks behind for the groups after this one.
+    await idle();
+    for (const name of (await activity()).finished) await openChat(name);
     await openChat(codeChat);
   });
 

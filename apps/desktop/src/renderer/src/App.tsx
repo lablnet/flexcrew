@@ -54,6 +54,7 @@ import { useBesideChat } from './hooks/useBesideChat.js';
 import { writeChatViewChoice } from './lib/layout/chatViewStore.js';
 import { TerminalPane } from './components/terminal/TerminalDrawer.js';
 import type { PaneId } from './lib/layout/paneLayout.js';
+import { RemoteMachinesPanel } from './components/remote/RemoteMachinesPanel.js';
 import { RaceDialog } from './components/race/RaceDialog.js';
 import { IssuePicker } from './components/review/IssuePicker.js';
 import { WorktreeLossDialog } from './components/shell/WorktreeLossDialog.js';
@@ -229,6 +230,8 @@ export function App() {
   const [timelineOpen, setTimelineOpen] = useState(false);
   const closeTimeline = useCallback(() => setTimelineOpen(false), []);
   const timeline = useTimeline({ open: timelineOpen || timelineDocked, sessionName: state?.sessionName, onForked: navigation.selectSession, onClose: closeTimeline });
+  const [remoteOpen, setRemoteOpen] = useState(false);
+  const closeRemote = useCallback(() => setRemoteOpen(false), []);
   const [raceOpen, setRaceOpen] = useState(false);
   const closeRace = useCallback(() => setRaceOpen(false), []);
   const race = useRace({ open: raceOpen, sessionName: state?.sessionName, onOpenChat: navigation.selectSession, onRefreshSessions: agent.refreshSessions });
@@ -271,6 +274,8 @@ export function App() {
     } else if (command.type === 'reset-layout') {
       dock.reset();
       setPopped([]);
+    } else if (command.type === 'open-remote') {
+      setRemoteOpen(true);
     } else if (command.type === 'open-race') {
       setRaceOpen(true);
     } else if (command.type === 'open-issues') {
@@ -509,6 +514,7 @@ export function App() {
         </div>
       )}
       <IssuePicker open={issuesOpen} picker={issuePicker} onClose={closeIssues} />
+      <RemoteMachinesPanel open={remoteOpen} onClose={closeRemote} />
       <RaceDialog open={raceOpen} race={race} onClose={closeRace} />
       <TimelineDialog open={timelineOpen && !timelineDocked} timeline={timeline} busy={agent.processing} onClose={closeTimeline}
         onDock={dockAvailable && isCodeChat ? () => { dock.open('timeline'); closeTimeline(); } : undefined} />

@@ -55,6 +55,8 @@ import { writeChatViewChoice } from './lib/layout/chatViewStore.js';
 import { TerminalPane } from './components/terminal/TerminalDrawer.js';
 import type { PaneId } from './lib/layout/paneLayout.js';
 import { RemoteMachinesPanel } from './components/remote/RemoteMachinesPanel.js';
+import { SkillRecorderDialog } from './components/skills/SkillRecorderDialog.js';
+import { useSkillRecorder } from './hooks/useSkillRecorder.js';
 import { RaceDialog } from './components/race/RaceDialog.js';
 import { IssuePicker } from './components/review/IssuePicker.js';
 import { WorktreeLossDialog } from './components/shell/WorktreeLossDialog.js';
@@ -230,6 +232,9 @@ export function App() {
   const [timelineOpen, setTimelineOpen] = useState(false);
   const closeTimeline = useCallback(() => setTimelineOpen(false), []);
   const timeline = useTimeline({ open: timelineOpen || timelineDocked, sessionName: state?.sessionName, onForked: navigation.selectSession, onClose: closeTimeline });
+  const [skillRecorderOpen, setSkillRecorderOpen] = useState(false);
+  const closeSkillRecorder = useCallback(() => setSkillRecorderOpen(false), []);
+  const skillRecorder = useSkillRecorder(skillRecorderOpen);
   const [remoteOpen, setRemoteOpen] = useState(false);
   const closeRemote = useCallback(() => setRemoteOpen(false), []);
   const [raceOpen, setRaceOpen] = useState(false);
@@ -274,6 +279,8 @@ export function App() {
     } else if (command.type === 'reset-layout') {
       dock.reset();
       setPopped([]);
+    } else if (command.type === 'open-skill-recorder') {
+      setSkillRecorderOpen(true);
     } else if (command.type === 'open-remote') {
       setRemoteOpen(true);
     } else if (command.type === 'open-race') {
@@ -514,6 +521,7 @@ export function App() {
         </div>
       )}
       <IssuePicker open={issuesOpen} picker={issuePicker} onClose={closeIssues} />
+      <SkillRecorderDialog open={skillRecorderOpen} recorder={skillRecorder} onClose={closeSkillRecorder} />
       <RemoteMachinesPanel open={remoteOpen} onClose={closeRemote} startChat={agent.startRemoteChat} />
       <RaceDialog open={raceOpen} race={race} onClose={closeRace} />
       <TimelineDialog open={timelineOpen && !timelineDocked} timeline={timeline} busy={agent.processing} onClose={closeTimeline}

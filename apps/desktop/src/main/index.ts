@@ -16,6 +16,7 @@ import { setDataHubBrowserBridge } from '@flexcrew/core/services/datahub/browser
 import { registerIpcHandlers } from './ipc.js';
 import { registerDiagramRenderBridge } from './diagramHandlers.js';
 import { desktopControlService } from './desktopControl/desktopControlService.js';
+import { skillRecorder } from './skillRecorder/skillRecorderRuntime.js';
 import { shutdownAppControl } from '@flexcrew/core/services/appControl/runtime.js';
 import { shutdownDevServers } from '@flexcrew/core/services/preview/runtime.js';
 import { shutdownTerminals } from '@flexcrew/core/services/terminal/runtime.js';
@@ -247,6 +248,7 @@ let nativeShutdownStarted = false;
 app.on('before-quit', event => {
   scheduleRuntime?.stop();
   chromeBridgeServer.stop();
+  skillRecorder.dispose();
   desktopControlService.dispose();
   shutdownAppControl();
   shutdownDevServers();

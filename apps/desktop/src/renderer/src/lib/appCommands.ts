@@ -23,6 +23,8 @@ export type AppCommand =
   | { type: 'open-browser' }
   /** Show a pane in the dock beside the chat (Code and Cowork chats), or bring it to the front. */
   | { type: 'open-pane'; pane: 'browser' | 'plan' | 'tasks' | 'terminal' | 'files' | 'changes' | 'timeline' }
+  /** Record a skill by doing a task while narrating it. */
+  | { type: 'open-skill-recorder' }
   /** Open the saved remote machines (SSH, WSL). */
   | { type: 'open-remote' }
   /** Show the chat's worktree (or its project folder) in the file manager. */

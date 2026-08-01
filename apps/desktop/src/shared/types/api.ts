@@ -448,6 +448,14 @@ export interface AgentApi {
   cleanupWorktree: (sessionName: string, confirmedLoss?: unknown) => Promise<import('./worktree.js').WorktreeCleanupResult>;
   /** A suggested next message for the open chat (ghost text; never sent by itself). */
   onPromptSuggestion: (cb: (data: { sessionName: string; text: string }) => void) => () => void;
+  skillRecorderState: () => Promise<import('./skillRecorder.js').SkillRecorderView>;
+  skillRecorderStart: () => Promise<import('./skillRecorder.js').SkillRecorderStart>;
+  skillRecorderNarrate: (text: string) => Promise<boolean>;
+  skillRecorderStop: () => Promise<import('./skillRecorder.js').SkillRecorderResult>;
+  skillRecorderCancel: () => Promise<void>;
+  skillRecorderSave: (name: string, content: string) => Promise<import('./skillRecorder.js').SkillRecorderSave>;
+  onSkillRecorderState: (cb: (view: import('./skillRecorder.js').SkillRecorderView) => void) => () => void;
+  onSkillRecorderResult: (cb: (result: import('./skillRecorder.js').SkillRecorderResult) => void) => () => void;
   /** Which chats are working, finished in the background, or waiting for the user. */
   getSessionActivity: () => Promise<import('../sessionActivity.js').SessionActivity>;
   /** Stop a chat's task by name (the open chat or one working in the background). */

@@ -498,6 +498,23 @@ const agentApi = {
     ipcRenderer.on('agent:prompt-suggestion', sub);
     return () => ipcRenderer.removeListener('agent:prompt-suggestion', sub);
   },
+  // Record a skill.
+  skillRecorderState: () => ipcRenderer.invoke('skill-recorder:state'),
+  skillRecorderStart: () => ipcRenderer.invoke('skill-recorder:start'),
+  skillRecorderNarrate: (text: string) => ipcRenderer.invoke('skill-recorder:narrate', text),
+  skillRecorderStop: () => ipcRenderer.invoke('skill-recorder:stop'),
+  skillRecorderCancel: () => ipcRenderer.invoke('skill-recorder:cancel'),
+  skillRecorderSave: (name: string, content: string) => ipcRenderer.invoke('skill-recorder:save', name, content),
+  onSkillRecorderState: (cb: (view: unknown) => void) => {
+    const sub = (_: unknown, view: unknown) => cb(view);
+    ipcRenderer.on('skill-recorder:state', sub);
+    return () => ipcRenderer.removeListener('skill-recorder:state', sub);
+  },
+  onSkillRecorderResult: (cb: (result: unknown) => void) => {
+    const sub = (_: unknown, result: unknown) => cb(result);
+    ipcRenderer.on('skill-recorder:result', sub);
+    return () => ipcRenderer.removeListener('skill-recorder:result', sub);
+  },
   // Chats working in the background.
   getSessionActivity: () => ipcRenderer.invoke('agent:session-activity'),
   stopSession: (name: string) => ipcRenderer.invoke('agent:stop-session', name),

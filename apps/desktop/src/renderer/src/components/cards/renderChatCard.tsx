@@ -6,6 +6,8 @@ import { normalizeSuggestedTask } from '@flexcrew/core/services/sessions/suggest
 import { SuggestedTaskCard } from './SuggestedTaskCard.js';
 import { parseContextBreakdown } from '@flexcrew/core/context/breakdown.js';
 import { formatUsage, parseUsageTotals } from '@flexcrew/core/services/budget/usageBudget.js';
+import { DesignCompareCard } from './DesignCompareCard.js';
+import { DESIGN_COMPARE_CARD, parseDesignCompareCard } from '@flexcrew/core/services/design/compareCard.js';
 import { ContextUsageCard } from './ContextUsageCard.js';
 
 /**
@@ -25,6 +27,10 @@ export function renderChatCard(card: ChatCard): ReactNode | null {
   if (card.type === SUGGESTED_TASK_CARD) {
     const task = normalizeSuggestedTask(card.data);
     return task ? <SuggestedTaskCard task={task} /> : null;
+  }
+  if (card.type === DESIGN_COMPARE_CARD) {
+    const compare = parseDesignCompareCard(card.data);
+    return compare ? <DesignCompareCard card={compare} /> : null;
   }
   return null;
 }

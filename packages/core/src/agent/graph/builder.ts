@@ -18,6 +18,7 @@ import { WEB_BROWSER_TOOL_NAME } from '../../tools/webBrowser/index.js';
 import { READ_TERMINAL_TOOL_NAME } from '../../tools/terminal/index.js';
 import { PRESENT_PLAN_TOOL_NAME } from '../../tools/orchestration/presentPlan.js';
 import { SESSION_TOOL_NAMES } from '../../tools/sessions/sessionTools.js';
+import { COMPARE_TO_DESIGN_TOOL_NAME } from '../../tools/design/compareToDesign.js';
 import { PREVIEW_TOOL_NAMES } from '../../tools/preview/previewTools.js';
 import { owningSessionName } from '../../utils/sessionNames.js';
 import { createScopedNativeComputerUseTool } from '../../llm/computerUseAdapter.js';
@@ -272,7 +273,7 @@ export function getAgentTools(agent: AgentRuntime) {
     effectiveDisallowed.push(APP_CONTROL_TOOL_NAME, WEB_BROWSER_TOOL_NAME, READ_TERMINAL_TOOL_NAME);
   }
   // Plan mode exists where files and commands can change things: primary Code and Cowork chats.
-  if (agent.config.isSubagent || !isCodeOrCoworkAgent(agent)) effectiveDisallowed.push(PRESENT_PLAN_TOOL_NAME, ...SESSION_TOOL_NAMES, ...PREVIEW_TOOL_NAMES);
+  if (agent.config.isSubagent || !isCodeOrCoworkAgent(agent)) effectiveDisallowed.push(PRESENT_PLAN_TOOL_NAME, ...SESSION_TOOL_NAMES, ...PREVIEW_TOOL_NAMES, COMPARE_TO_DESIGN_TOOL_NAME);
   const nativeComputerTool =
     desktopBlocked.length === 0 && agent.config.desktopControlAdapter === 'native'
       ? createScopedNativeComputerUseTool(

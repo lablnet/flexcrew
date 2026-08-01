@@ -15,6 +15,8 @@ import {
   getCurrentState,
 } from '../agentHost.js';
 import { devServersOf, getDevServerManager } from '@flexcrew/core/services/preview/runtime.js';
+import { remoteHost } from '../remote/remoteHost.js';
+import { readComparePicture } from '../design/designCompareHost.js';
 import type { ScheduleInput } from '../../shared/types/workspace.js';
 
 export function registerTaskAndScheduleHandlers(
@@ -58,6 +60,16 @@ export function registerTaskAndScheduleHandlers(
     if (chat && typeof name === 'string' && name.length <= 100) getDevServerManager().stop(chat, name);
     return chat ? devServersOf(chat) : [];
   });
+
+  // A picture kept by compare_to_design, for its card (the id and side are validated by the host).
+  handle('design-compare:image', (_e, id: unknown, side: unknown) => readComparePicture(id, side));
+
+  // Saved remote machines (SSH, WSL). Each call is the user's own action; the host validates everything.
+  handle('remote:list', () => remoteHost.list());
+  handle('remote:save', (_e, input: unknown) => remoteHost.save(input));
+  handle('remote:delete', (_e, id: unknown) => remoteHost.remove(id));
+  handle('remote:test', (_e, id: unknown) => remoteHost.test(id));
+  handle('remote:shell-line', (_e, id: unknown) => remoteHost.shellLine(id));
 
   // Schedule task management
   handle('agent:save-schedule', async (_e, input: ScheduleInput) => {

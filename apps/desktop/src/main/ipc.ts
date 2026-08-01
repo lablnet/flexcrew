@@ -7,6 +7,8 @@ import { registerFinanceHandlers } from './ipc/financeHandlers.js';
 import { registerSettingsHandlers } from './ipc/settingsHandlers.js';
 import { registerWindowHandlers } from './ipc/windowHandlers.js';
 import { registerSkillHandlers } from './ipc/skillHandlers.js';
+import { registerSkillRecorderHandlers } from './ipc/skillRecorderHandlers.js';
+import { skillRecorder } from './skillRecorder/skillRecorderRuntime.js';
 import { registerSessionIpcHandlers } from './ipc/sessionHandlers.js';
 import { registerWorkspaceIpcHandlers } from './ipc/workspaceHandlers.js';
 import { registerTaskAndScheduleHandlers } from './ipc/taskHandlers.js';
@@ -75,6 +77,7 @@ export function registerIpcHandlers(getPrimaryWindow?: () => BrowserWindow | nul
   registerSettingsHandlers(handle);
   registerWindowHandlers(handle);
   registerSkillHandlers(handle);
+  registerSkillRecorderHandlers(handle, skillRecorder);
   registerSessionIpcHandlers(handle);
   registerWorkspaceIpcHandlers(handle);
   registerTaskAndScheduleHandlers(handle);

@@ -30,6 +30,8 @@ import type { AgentMode } from '@flexcrew/core/types/agent.js';
 import { Notification, shell } from 'electron';
 import { cleanSuggestion, suggestionPrompt } from '@flexcrew/core/services/suggestions/promptSuggestion.js';
 import { askWithModel } from '@flexcrew/core/services/agent/safetyCheck.js';
+import { createChatModel } from '@flexcrew/core/llm/factory.js';
+import { extractTextContent } from '@flexcrew/core/utils/messageContent.js';
 import { join } from 'node:path';
 import { getFlexCrewHome } from '@flexcrew/core/paths/flexcrewPaths.js';
 import { getCodeWorkspaceFolder } from '@flexcrew/core/services/workspace/codeWorkspace.js';
@@ -1005,6 +1007,17 @@ export function listSkills(): SkillInfo[] {
 /** Resolve recovery settings against the workspace being initialized, even before a boot is published. */
 export function getCurrentWorkspaceRoot(): string {
   return agentSession.config?.projectRoot ?? getDesktopAppRoot();
+}
+
+/**
+ * A one-off request to the open chat's model with text and images, no tools and nothing added to
+ * the chat. Used for work that is not a turn (drafting a skill from a recording).
+ */
+export async function askOpenChatModel(content: Array<{ type: 'text'; text: string } | { type: 'image_url'; image_url: { url: string } }>): Promise<string> {
+  const config = agentSession.config;
+  if (!config) throw new Error('Open a chat first: the draft is written by its model.');
+  const model = createChatModel({ ...config, stream: false });
+  return extractTextContent((await model.invoke([{ role: 'user', content }])).content);
 }
 
 export function getCurrentState(): DesktopAgentState | null {

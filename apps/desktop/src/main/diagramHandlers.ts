@@ -31,11 +31,11 @@ export function getDiagramDocument(sessionName: string): DiagramDocument {
 }
 
 export function patchDiagramDocument(sessionName: string, patch: DiagramCanvasPatch): DiagramDocument {
-  DiagramStore.setContext(desktopSessionStoreRoot(), sessionName);
-  const current = DiagramStore.load();
-  const next = DiagramStore.applyPatch(current, patch);
-  DiagramStore.save(next);
-  return next;
+  return DiagramStore.run(desktopSessionStoreRoot(), sessionName, () => {
+    const next = DiagramStore.applyPatch(DiagramStore.load(), patch);
+    DiagramStore.save(next);
+    return next;
+  });
 }
 
 export function restoreDiagramRevision(
@@ -43,11 +43,11 @@ export function restoreDiagramRevision(
   pageId: string | undefined,
   revisionId: string,
 ): DiagramDocument {
-  DiagramStore.setContext(desktopSessionStoreRoot(), sessionName);
-  const current = DiagramStore.load();
-  const next = DiagramStore.restoreRevision(current, pageId, revisionId);
-  DiagramStore.save(next);
-  return next;
+  return DiagramStore.run(desktopSessionStoreRoot(), sessionName, () => {
+    const next = DiagramStore.restoreRevision(DiagramStore.load(), pageId, revisionId);
+    DiagramStore.save(next);
+    return next;
+  });
 }
 
 function decodePngDataUrl(dataUrl?: string): Buffer | null {

@@ -826,6 +826,11 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
     return this.runCommand(name, command, signal, false);
   }
 
+  /** True while the browser pane is showing this chat's page. */
+  isShowing(name: string): boolean {
+    return this.active === name;
+  }
+
   /**
    * Run a command on the chat's page without needing the browser pane: if the pane is not showing
    * this chat, the page is used out of view. Always the in-app browser, never the user's Chrome.

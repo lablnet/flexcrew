@@ -138,9 +138,10 @@ interface DesktopHost extends SessionHostLike {
   turns: TurnModule;
 }
 
-/** Modes whose chats can work in the background. The others keep per-process state (the Design and
- * Diagram canvas context, the DataHub browser run, the Finance snapshot) and stay one at a time. */
-const BACKGROUND_MODES: ReadonlySet<AgentMode> = new Set<AgentMode>(['build', 'cowork', 'chat']);
+/** Modes whose chats can work in the background. Design and Diagram bind their canvas to the tool
+ * call (`DesignCanvasStore.run`), Finance binds its workspace per chat and DataHub works on its page
+ * out of view (`createAgentBrowserBridge`), so every chat kind keeps nothing process-wide. */
+const BACKGROUND_MODES: ReadonlySet<AgentMode> = new Set<AgentMode>(['build', 'cowork', 'chat', 'design', 'diagram', 'finance', 'datahub']);
 const lastSessions: Partial<Record<AgentMode, string>> = {};
 
 function createHost(): DesktopHost {

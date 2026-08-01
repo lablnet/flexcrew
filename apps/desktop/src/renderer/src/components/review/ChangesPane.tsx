@@ -1,3 +1,4 @@
+import { guardDispose } from '../../lib/safeDispose.js';
 import { useTheme } from '@flexcrew/ui';
 import { DiffEditor } from '@monaco-editor/react';
 import { DockButton, PaneDescription, PaneFrame, PaneTitle } from '../dock/PaneFrame.js';
@@ -105,6 +106,7 @@ export function ChangesPane({ open, pane, pullRequest, busy, onClose, docked, on
                   originalModelPath={`changes-before/${selected.path}`}
                   modifiedModelPath={`changes-after/${selected.path}`}
                   onMount={editor => {
+                    guardDispose(editor);
                     // The comment is about the lines selected in the changed (right-hand) file.
                     const modified = editor.getModifiedEditor();
                     const report = () => {

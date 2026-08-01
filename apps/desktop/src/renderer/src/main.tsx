@@ -4,6 +4,8 @@ import { App } from './App.js';
 // Importing the controller applies the persisted theme before first paint.
 import '@flexcrew/ui';
 import './lib/displayController.js';
+// Monaco's workers must be configured before any editor is created.
+import './lib/monacoEnvironment.js';
 import './index.css';
 
 // Only macOS uses the hidden title bar, so only it needs app-drawn drag regions.

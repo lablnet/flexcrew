@@ -1,3 +1,4 @@
+import { guardDispose } from '../../lib/safeDispose.js';
 import { useTheme } from '@flexcrew/ui';
 import { DiffEditor } from '@monaco-editor/react';
 import { DockButton, PaneDescription, PaneFrame, PaneTitle } from '../dock/PaneFrame.js';
@@ -103,6 +104,7 @@ export function TimelineDialog({ open, timeline, busy, onClose, docked, onDock }
                   language={editorLanguage(change.path)}
                   original={change.before ?? ''}
                   modified={change.after ?? ''}
+                  onMount={guardDispose}
                   originalModelPath={`timeline-before/${timeline.selected}/${change.path}`}
                   modifiedModelPath={`timeline-after/${timeline.selected}/${change.path}`}
                   options={{ readOnly: true, renderSideBySide: true, minimap: { enabled: false }, scrollBeyondLastLine: false }}

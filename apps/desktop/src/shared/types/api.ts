@@ -21,6 +21,8 @@ export type { ApprovalChoice };
  */
 export interface SendMessageResult {
   started: boolean;
+  /** Not started because "Maximum running chats" is reached; the queue offers the message again until a slot is free. */
+  waitingForSlot?: boolean;
   state: DesktopAgentState | null;
 }
 

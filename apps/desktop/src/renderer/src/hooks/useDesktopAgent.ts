@@ -190,6 +190,8 @@ export function useDesktopAgent() {
       }
       await refreshSessions();
       if (result.started) return 'started';
+      // Every slot is taken: keep the message and offer it again until one frees.
+      if (result.waitingForSlot) return 'busy';
       // Refused while another turn (voice, schedule, one still winding down) holds the agent.
       return next?.processing ? 'busy' : 'not-started';
     },

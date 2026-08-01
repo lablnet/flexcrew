@@ -18,6 +18,7 @@ import {
   resolveQA,
   cancelQA,
   getCurrentState,
+  isAtRunningCap,
   listSlashCommands,
   listSkills,
   setAgentMode,
@@ -147,6 +148,9 @@ export function registerSessionIpcHandlers(
       // Already-staged attachments come from the renderer: they must belong to this chat's store.
       const sessionName = getCurrentState()?.sessionName;
       const attachments = sessionName ? validateExistingAttachments(existingAttachments, sessionName) : undefined;
+      // At the cap on working chats a message is not an error: the queue keeps it and offers it
+      // again until a slot is free. A slash command never waits, so it still gets the explanation.
+      if (isAtRunningCap() && !text.trimStart().startsWith('/')) return { started: false, waitingForSlot: true, state: getCurrentState() } satisfies SendMessageResult;
       const started = await sendUserMessage(text, attachmentInputs, attachments);
       return { started, state: getCurrentState() } satisfies SendMessageResult;
     }

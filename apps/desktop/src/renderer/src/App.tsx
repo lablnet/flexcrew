@@ -104,7 +104,7 @@ export function App() {
     setMode: agent.setMode,
     clearViewingScheduleRun: agent.clearViewingScheduleRun,
   });
-  const messageBranching = useMessageBranching(agent.processing);
+  const messageBranching = useMessageBranching(agent.processing, agent.state?.sessionName);
   const sessionActions = useSessionActions({
     refreshSessions: agent.refreshSessions,
     activeSession: agent.state?.sessionName,
@@ -533,7 +533,7 @@ export function App() {
       {dockAvailable && popped.map(pane => (
         <PopoutHost key={pane} title={`FlexCrew · ${PANE_TITLES[pane]}`} onClosed={() => windowClosed(pane)}>{renderPane(pane, true, true)}</PopoutHost>
       ))}
-      <BudgetPauseBanner pause={agent.state.budgetPause} />
+      <BudgetPauseBanner pause={agent.state.budgetPause} sessionName={agent.state.sessionName} />
       <SessionNotesBanner notes={agent.state.sessionNotes?.notes ?? []} />
       <WorktreeLossDialog pending={sessionActions.worktreeLoss.pending} busy={sessionActions.worktreeLoss.busy} error={sessionActions.worktreeLoss.error}
         onConfirm={() => void sessionActions.worktreeLoss.confirm()} onKeep={sessionActions.worktreeLoss.keep} />

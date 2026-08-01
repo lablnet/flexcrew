@@ -1,3 +1,4 @@
+import { crewChatSummary, pickShownApproval } from '../../../src/services/crew/index.js';
 import { describe, expect, it } from 'vitest';
 import { RUN_FLEXCREW_TASK_TOOL } from '../../../src/prompts/tools/voice/index.js';
 import {
@@ -68,5 +69,47 @@ describe('run_flexcrew_task', () => {
   it('offers new_session to both live providers and the preference defaults on', () => {
     expect(RUN_FLEXCREW_TASK_TOOL.newSessionDescription).toMatch(/NEW chat/);
     expect(preferencesSchema.parse({}).voiceAnnounceChats).toBe(true);
+  });
+});
+
+
+
+describe('pickShownApproval', () => {
+  const a = (id: string, type: string, since: number, crewCanAnswer = true) => ({ id, type, since, crewCanAnswer });
+  it('shows the oldest approval the Crew may answer and counts the rest', () => {
+    const { shown, others } = pickShownApproval([a('late', 'shell', 30), a('old-sensitive', 'file_delete', 10, false), a('mid', 'file_write', 20)]);
+    expect(shown?.id).toBe('mid');
+    expect(others).toBe(2);
+  });
+  it('still shows the oldest when none can be answered from the Crew', () => {
+    const { shown, others } = pickShownApproval([a('b', 'file_delete', 20, false), a('a', 'desktop_control', 10, false)]);
+    expect(shown?.id).toBe('a');
+    expect(shown?.crewCanAnswer).toBe(false);
+    expect(others).toBe(1);
+  });
+  it('does not trust the flag alone: an unknown or sensitive type is never picked as answerable', () => {
+    const { shown } = pickShownApproval([a('x', 'made_up_type', 1, true), a('y', 'shell', 2, true)]);
+    expect(shown?.id).toBe('y');
+  });
+  it('is empty without approvals and breaks ties by arrival', () => {
+    expect(pickShownApproval([])).toEqual({ shown: null, others: 0 });
+    expect(pickShownApproval([a('first', 'shell', 5), a('second', 'shell', 5)]).shown?.id).toBe('first');
+  });
+});
+
+describe('crewChatSummary', () => {
+  it('summarises states and is null when nothing happens', () => {
+    expect(crewChatSummary({ running: 0, waiting: 0, finished: 0 })).toBeNull();
+    expect(crewChatSummary({ running: 2, waiting: 1, finished: 3 })).toBe('2 working · 1 needs you · 3 done');
+    expect(crewChatSummary({ running: 0, waiting: 2, finished: 0 })).toBe('2 need you');
+  });
+});
+
+import { moreApprovalsText } from '../../../src/services/crew/index.js';
+describe('moreApprovalsText', () => {
+  it('words the count and says nothing for none', () => {
+    expect(moreApprovalsText(0)).toBeNull();
+    expect(moreApprovalsText(1)).toBe('1 more request is waiting in the app.');
+    expect(moreApprovalsText(3)).toBe('3 more requests are waiting in the app.');
   });
 });

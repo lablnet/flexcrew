@@ -764,8 +764,36 @@ export function getSessionActivity(): SessionActivity {
   });
 }
 
+/** Approvals waiting in every chat that has a host (the open one included), with the chat each belongs to. */
+function waitingApprovals(): Array<{ sessionName: string; id: string; type: string; details: string }> {
+  return [hosts.active, ...hosts.parked()].flatMap(host => host.turns.pendingInteractions().flatMap(item => (
+    item.kind === 'approval' ? [{ sessionName: host.sessionName() ?? '', id: item.id, type: item.type, details: item.details }] : []
+  )));
+}
+
+/** Chat titles for the Crew's notices (it has no session list of its own); refreshed whenever activity is published. */
+const chatTitles = new Map<string, string>();
+voicePresenceBus.setChatLabeler(name => chatTitles.get(name) || untitledChatLabel(name));
+let activitySequence = 0;
+
+/** What the Crew calls a chat that has no title yet (names are timestamps, which say nothing). */
+function untitledChatLabel(name: string): string {
+  if (name.startsWith('cowork')) return 'Cowork chat';
+  if (name.startsWith('chat')) return 'Chat';
+  return 'Code chat';
+}
+
 function publishSessionActivity(): void {
   emit('agent:session-activity', getSessionActivity());
+  const sequence = ++activitySequence;
+  // The Crew words its notices with chat titles, so they are read before it hears the news; a newer update wins.
+  void agentSession.listSessions()
+    .then(list => { for (const chat of list) chatTitles.set(chat.name, chat.title ?? ''); })
+    .catch(() => undefined)
+    .finally(() => {
+      // Read when the titles are in, so an approval that arrived meanwhile is not lost.
+      if (sequence === activitySequence) voicePresenceBus.setChatActivity(getSessionActivity(), waitingApprovals(), hosts.active.sessionName());
+    });
 }
 
 /** Stop a chat's turn by name (the open chat or one working in the background). */
@@ -878,8 +906,11 @@ export const interruptAgent: TurnModule['interruptAgent'] = (...args) => turns.i
 export const resolveQA: TurnModule['resolveQA'] = (...args) => turns.resolveQA(...args);
 export const cancelQA: TurnModule['cancelQA'] = (...args) => turns.cancelQA(...args);
 export function resolveApproval(id: string, choice: 'once' | 'always' | 'deny'): void {
-  turns.resolveApproval(id, choice);
+  // The approval may belong to a chat working in the background (the Crew answers those too).
+  const owner = [hosts.active, ...hosts.parked()].find(host => host.turns.pendingInteractions().some(item => item.kind === 'approval' && item.id === id));
+  (owner ?? hosts.active).turns.resolveApproval(id, choice);
   voicePresenceBus.clearPendingApproval(id);
+  publishSessionActivity();
 }
 
 /**

@@ -18,7 +18,7 @@ const desktop = resolve(dirname(fileURLToPath(import.meta.url)), '..');
  * `--only <name>[,<name>...]` (or FLEXCREW_TEST_ONLY=<names>), after the groups it needs
  * (`group(name, needs, ...)` below). `--list` prints the names; no selection runs everything.
  */
-const GROUP_NAMES = ['deep-links', 'terminal', 'context', 'plan-modes', 'auto-mode', 'spending', 'file-pane', 'changes-pane', 'code-review', 'screenshots', 'parallel', 'suggestions', 'worktree', 'pull-request', 'other-chats', 'preview', 'test-results', 'terminal-isolation', 'new-chat', 'race', 'timeline', 'dock', 'tasks', 'design-compare', 'remote', 'remote-chat', 'skill-recorder', 'voice-tasks', 'pop-out', 'chat-window', 'schedules', 'layout'];
+const GROUP_NAMES = ['deep-links', 'terminal', 'context', 'plan-modes', 'auto-mode', 'spending', 'file-pane', 'changes-pane', 'code-review', 'screenshots', 'parallel', 'suggestions', 'worktree', 'pull-request', 'other-chats', 'preview', 'test-results', 'terminal-isolation', 'new-chat', 'race', 'timeline', 'dock', 'tasks', 'design-compare', 'remote', 'remote-chat', 'skill-recorder', 'voice-tasks', 'crew', 'pop-out', 'chat-window', 'schedules', 'layout'];
 function selectedGroups() {
   const args = process.argv.slice(2);
   const index = args.findIndex(arg => arg === '--only' || arg.startsWith('--only='));
@@ -52,7 +52,7 @@ if (!process.versions.electron) {
   process.exit(0);
 }
 
-const { app, BrowserWindow, dialog, desktopCapturer, nativeImage, systemPreferences, clipboard } = await import('electron');
+const { app, ipcMain, BrowserWindow, dialog, desktopCapturer, nativeImage, systemPreferences, clipboard } = await import('electron');
 const core = filename => import(pathToFileURL(resolve(desktop, '../../packages/core/dist', filename)).href);
 const home = process.env.FLEXCREW_HOME;
 const project = realpathSync(mkdtempSync(join(home, 'project-')));
@@ -1852,6 +1852,69 @@ require('readline').createInterface({ input: process.stdin }).on('line', line =>
     step('voice-tasks: only a plain true starts a new chat, other chat kinds and the running-chat cap say why not');
   });
 
+  group('crew', ['deep-links'], async () => {
+  // ---- The Desktop Crew with several chats: the oldest approval it may answer is shown, the rest is counted,
+  // a chat that finishes becomes a notice, and the Crew's route can answer a background chat's approval ----
+    const presence = () => evaluate('window.agentApi.getVoicePresence()');
+    // The Crew window's route, called the way its window would (same checks), without opening that window.
+    const crewResolve = (id, choice) => {
+      const handler = ipcMain._invokeHandlers?.get('crew:resolve-approval');
+      assert.ok(handler, 'crew:resolve-approval is registered');
+      return Promise.resolve().then(() => handler({ sender: win.webContents, senderFrame: win.webContents.mainFrame }, id, choice));
+    };
+    await openChat(codeChat);
+    await idle();
+    // Earlier groups may have left Act mode as the default; these chats must ask before running a command.
+    const askMode = () => evaluate(`window.agentApi.setPermissionMode('ask')`);
+    await askMode();
+    const chatOne = (await evaluate('window.agentApi.getState()')).sessionName;
+    script = [
+      { tool: 'run_shell', args: { command: 'echo crew-test-one' } },
+      { tool: 'run_shell', args: { command: 'echo crew-test-two' } },
+      'First chat finished.',
+      'Second chat finished.',
+    ];
+    void evaluate(`window.agentApi.sendMessage('run the first command')`);
+    await waitFor(() => evaluate(`document.body.innerText.includes('crew-test-one')`), 'The first chat did not ask for approval');
+    assert.ok((await api('newSession', 'build', { keepWorkspace: true })).sessionName !== chatOne);
+    await askMode();
+    void evaluate(`window.agentApi.sendMessage('run the second command')`);
+    await waitFor(() => evaluate(`document.body.innerText.includes('crew-test-two')`), 'The second chat did not ask for approval');
+    await api('newSession', 'build', { keepWorkspace: true });
+    await askMode();
+    await waitFor(async () => (await presence()).chats.waiting === 2, 'The Crew did not count two waiting chats');
+    let seen = await presence();
+    assert.equal(seen.chats.running, 2, 'Both chats are working');
+    assert.equal(seen.moreApprovals, 1, 'One approval is shown, the other is only counted');
+    assert.equal(seen.pendingApproval.crewCanAnswer, true);
+    assert.equal(seen.pendingApproval.chat, 'Code chat', 'The oldest approval (the first chat\'s) is the one shown, and the Crew says which chat it is in');
+    assert.match(seen.pendingApproval.details, /crew-test-one/);
+    step('crew: with two waiting chats the oldest answerable approval is shown with its chat, the other is counted');
+
+    // It cannot be answered before the Crew has shown it for a moment; then the route answers the other chat's approval.
+    assert.match(await crewResolve(seen.pendingApproval.id, 'once').then(() => '', e => e.message), /read the request/);
+    await sleep(900);
+    assert.match(await crewResolve(seen.pendingApproval.id, 'always').then(() => '', e => e.message), /allow once or deny/);
+    assert.equal(await crewResolve(seen.pendingApproval.id, 'once'), true);
+    await waitFor(async () => (await presence()).chats.waiting === 1, 'The answered chat still counts as waiting');
+    seen = await presence();
+    assert.equal(seen.moreApprovals, 0);
+    assert.match(seen.pendingApproval.details, /crew-test-two/, 'The next oldest approval is shown now');
+    await waitFor(async () => /finished/.test((await presence()).notice ?? ''), 'The Crew did not say the first chat finished', 20000);
+    assert.ok((await presence()).notice.includes('Code chat'), 'The notice names the chat');
+    assert.ok((await activity()).finished.includes(chatOne), 'The finished chat is listed for the user');
+    step('crew: the Crew answers a background chat\'s approval through its own checked route, then shows the next one and says the first chat finished');
+
+    // Deny is allowed at once; a stale id never reaches a chat.
+    const second = (await presence()).pendingApproval;
+    assert.match(await crewResolve('no-such-approval', 'deny').then(() => '', e => e.message), /no longer waiting/);
+    assert.equal(await crewResolve(second.id, 'deny'), true);
+    await waitFor(async () => (await presence()).chats.waiting === 0, 'The denied approval is still waiting');
+    await waitFor(async () => (await activity()).running.length === 0, 'The second chat did not end after the denial', 20000);
+    step('crew: a stale approval id is refused and deny ends the second chat\'s wait');
+    await openChat(codeChat);
+  });
+
   group('pop-out', ['timeline'], async () => {
   // ---- Pop-out panes: Plan, Tasks and Chat in a window of their own, drawn by this window ------------
     const popoutOf = () => BrowserWindow.getAllWindows().find(window => !window.isDestroyed() && window.webContents.getURL().includes('popout.html'));
@@ -2064,6 +2127,6 @@ require('readline').createInterface({ input: process.stdin }).on('line', line =>
   // Context for a failed check: what the agent was told, what is on screen, and renderer errors.
   console.error('tool results:', toolResults.slice(-4), '\nscript left:', script);
   if (win) console.error('state:', await evaluate(`window.agentApi.getState().then(s => ({ processing: s.processing, mode: s.permissionMode, tail: s.messages.slice(-4).map(m => [m.role, m.kind, String(m.content).slice(0, 160)]) }))`).catch(() => ''), '\nerrors:', await evaluate('window.__errors').catch(() => ''), '\ndialog:', await evaluate(`document.querySelector('[role="dialog"]')?.innerText.slice(0, 300)`).catch(() => ''));
-  if (win) console.error('page:', await evaluate('document.body.innerText.slice(-700)').catch(() => ''), '\nconsole:', consoleLines.slice(-6));
+  if (win) console.error('page:', await evaluate('document.body.innerText.slice(-700)').catch(() => ''), '\nconsole:', consoleLines.slice(-40));
   await leave(1);
 }

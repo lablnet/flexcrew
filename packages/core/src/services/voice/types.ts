@@ -114,6 +114,15 @@ export interface PresenceApprovalSummary {
    * never set it, and the host re-checks the policy when the Crew answers.
    */
   crewCanAnswer: boolean;
+  /** Title of the chat this approval belongs to, when it is not the open chat. */
+  chat?: string;
+}
+
+/** How many chats are working, waiting for the user and finished in the background (host-owned). */
+export interface PresenceChatCounts {
+  running: number;
+  waiting: number;
+  finished: number;
 }
 
 /** Synchronized state snapshot broadcast from Electron main to Main Window and Desktop Crew. */
@@ -135,6 +144,12 @@ export interface VoicePresenceSnapshot {
   crewCharacterId: CrewCharacterId;
   crewCustomAvatarDataUrl?: string;
   pendingApproval: PresenceApprovalSummary | null;
+  /** Approvals waiting besides the one shown (in any chat); they are answered in the app. */
+  moreApprovals: number;
+  /** Working / waiting / finished chats. */
+  chats: PresenceChatCounts;
+  /** A short, temporary notice ("Fix login finished"), shown for a few seconds; absent when none. */
+  notice?: string;
   lastReplyPreview?: string;
   /** Whether the Desktop Crew window is currently shown (host-owned, never set by renderers). */
   crewVisible: boolean;

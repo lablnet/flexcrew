@@ -133,6 +133,8 @@ export const preferencesSchema = z.object({
   voiceCallSummary: z.boolean().default(true),
   /** During a call, say when another chat finishes or needs the user. */
   voiceAnnounceChats: z.boolean().default(true),
+  /** The Desktop Crew says when another chat finishes or needs the user (not during a call: the call voice does). */
+  crewAnnounceChats: z.boolean().default(true),
   crewEnabled: z.boolean().default(false),
   crewCharacterId: z.enum(['spark', 'bolt', 'hoot', 'sprout', 'custom']).default('spark'),
   crewFollowAgentMode: z.boolean().default(false),

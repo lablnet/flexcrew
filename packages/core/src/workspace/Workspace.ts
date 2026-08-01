@@ -1,5 +1,5 @@
-import * as fs from 'fs';
-import * as path from 'path';
+import * as nodePathModule from 'path';
+import { nodeIo, type IoDirent, type PathApi, type WorkspaceIo } from './workspaceIo.js';
 import { minimatch } from 'minimatch';
 import { isProtectedSkillPath } from '../services/skills/SkillProtection.js';
 import { createSkillRegistry } from '../services/skills/SkillRegistry.js';
@@ -12,15 +12,27 @@ export class Workspace {
   negatePatterns: Set<string>;
   /** Extra folders Cowork may access (absolute paths). */
   connectedDirs: string[];
+  /** The disk this workspace reads and writes: this computer's, or a remote machine's. */
+  readonly io: WorkspaceIo;
+  /** Path rules matching `io` (`path.posix` for a remote Linux or macOS machine). */
+  private readonly path: PathApi;
+  /** True when the folder is on another machine. */
+  readonly remote: boolean;
 
   constructor(
     root: string,
     respectGitignore: boolean = true,
     extraIgnores?: string[],
-    connectedDirs?: string[]
+    connectedDirs?: string[],
+    io: WorkspaceIo = nodeIo
   ) {
+    this.io = io;
+    this.remote = io !== nodeIo;
+    this.path = io.pathStyle === 'posix' ? nodePathModule.posix : nodePathModule;
+    const path = this.path;
     this.root = path.resolve(root);
-    createSkillRegistry(this.root); // Register private package roots before any file access.
+    // Private skill folders are a local concept; a remote folder has none.
+    if (!this.remote) createSkillRegistry(this.root); // Register private package roots before any file access.
     this.connectedDirs = (connectedDirs ?? []).map((d) => path.resolve(d));
     this.respectGitignore = respectGitignore;
     this.ignorePatterns = new Set(extraIgnores || []);
@@ -63,10 +75,10 @@ export class Workspace {
   }
 
   private loadGitignore(): void {
-    const gitignorePath = path.join(this.root, '.gitignore');
-    if (fs.existsSync(gitignorePath)) {
+    const gitignorePath = this.path.join(this.root, '.gitignore');
+    if (this.io.existsSync(gitignorePath)) {
       try {
-        const content = fs.readFileSync(gitignorePath, { encoding: 'utf-8' });
+        const content = this.io.readFileSync(gitignorePath);
         const lines = content.split(/\r?\n/);
         for (let line of lines) {
           line = line.trim();
@@ -106,16 +118,16 @@ export class Workspace {
   }
 
   isInScope(absoluteOrRelativePath: string): boolean {
-    const abs = path.isAbsolute(absoluteOrRelativePath)
-      ? path.resolve(absoluteOrRelativePath)
-      : path.resolve(this.root, absoluteOrRelativePath);
+    const abs = this.path.isAbsolute(absoluteOrRelativePath)
+      ? this.path.resolve(absoluteOrRelativePath)
+      : this.path.resolve(this.root, absoluteOrRelativePath);
 
     const physical = this.canonicalPath(abs);
     return [this.root, ...this.connectedDirs].some((dir) => {
       const base = this.canonicalPath(dir);
       return (
-        (abs === dir || abs.startsWith(dir + path.sep)) &&
-        (physical === base || physical.startsWith(base + path.sep))
+        (abs === dir || abs.startsWith(dir + this.path.sep)) &&
+        (physical === base || physical.startsWith(base + this.path.sep))
       );
     });
   }
@@ -123,18 +135,18 @@ export class Workspace {
   /** Resolve existing ancestors too, so writes through directory symlinks cannot escape scope. */
   canonicalPath(filename: string): string {
     try {
-      return fs.realpathSync(filename);
+      return this.io.realpathSync(filename);
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
-      const parent = path.dirname(filename);
+      const parent = this.path.dirname(filename);
       return parent === filename
         ? filename
-        : path.join(this.canonicalPath(parent), path.basename(filename));
+        : this.path.join(this.canonicalPath(parent), this.path.basename(filename));
     }
   }
 
   addConnectedDir(dir: string): void {
-    const resolved = path.resolve(dir);
+    const resolved = this.path.resolve(dir);
     if (!this.connectedDirs.includes(resolved)) {
       this.connectedDirs.push(resolved);
     }
@@ -143,21 +155,21 @@ export class Workspace {
   isIgnored(absoluteOrRelativePath: string): boolean {
     if (isProtectedSkillPath(this.resolve(absoluteOrRelativePath))) return true;
     let relStr: string;
-    const abs = path.isAbsolute(absoluteOrRelativePath)
-      ? path.resolve(absoluteOrRelativePath)
-      : path.resolve(this.root, absoluteOrRelativePath);
+    const abs = this.path.isAbsolute(absoluteOrRelativePath)
+      ? this.path.resolve(absoluteOrRelativePath)
+      : this.path.resolve(this.root, absoluteOrRelativePath);
 
     if (!this.isInScope(abs)) {
       return true;
     }
 
-    if (path.isAbsolute(absoluteOrRelativePath)) {
+    if (this.path.isAbsolute(absoluteOrRelativePath)) {
       try {
-        relStr = path.relative(this.root, absoluteOrRelativePath);
+        relStr = this.path.relative(this.root, absoluteOrRelativePath);
         if (relStr.startsWith('..')) {
           for (const dir of this.connectedDirs) {
-            if (abs.startsWith(dir + path.sep) || abs === dir) {
-              relStr = path.relative(dir, abs);
+            if (abs.startsWith(dir + this.path.sep) || abs === dir) {
+              relStr = this.path.relative(dir, abs);
               break;
             }
           }
@@ -169,13 +181,18 @@ export class Workspace {
       relStr = absoluteOrRelativePath;
     }
 
-    if (relStr.startsWith('..') || path.isAbsolute(relStr)) {
+    if (relStr.startsWith('..') || this.path.isAbsolute(relStr)) {
       return true;
     }
 
+    return this.matchesIgnore(relStr);
+  }
+
+  /** Whether a path relative to the root is ignored by the default, `.gitignore` and extra patterns. */
+  private matchesIgnore(relativePath: string): boolean {
     // Normalize slashes to forward slashes for matching
-    relStr = relStr.replace(/\\/g, '/');
-    const name = path.basename(relStr);
+    const relStr = relativePath.replace(/\\/g, '/');
+    const name = this.path.basename(relStr);
 
     for (const pattern of this.negatePatterns) {
       if (minimatch(relStr, pattern, { dot: true }) || minimatch(name, pattern, { dot: true })) {
@@ -194,29 +211,43 @@ export class Workspace {
   }
 
   listFiles(relativeTo?: string, includeHidden: boolean = false, maxDepth?: number): string[] {
-    const startDir = relativeTo ? path.resolve(this.root, relativeTo) : this.root;
+    const startDir = relativeTo ? this.path.resolve(this.root, relativeTo) : this.root;
     if (this.isIgnored(startDir)) return [];
-    if (!fs.existsSync(startDir) || !fs.statSync(startDir).isDirectory()) {
+    if (!this.io.existsSync(startDir) || !this.io.statSync(startDir).isDirectory()) {
       return [];
     }
 
     const results: string[] = [];
+
+    // A remote machine lists the whole tree in one command; its symlinks are not followed, so
+    // only the ignore patterns need checking here.
+    const bulk = this.io.listTree?.(startDir, maxDepth);
+    if (bulk) {
+      for (const fullPath of bulk) {
+        const relPath = this.path.relative(this.root, fullPath);
+        if (this.matchesIgnore(relPath)) continue;
+        if (!includeHidden && relPath.split('/').some(part => part.startsWith('.'))) continue;
+        results.push(relPath);
+      }
+      results.sort();
+      return results;
+    }
 
     const walk = (dir: string, currentDepth: number) => {
       if (maxDepth !== undefined && currentDepth > maxDepth) {
         return;
       }
 
-      let entries: fs.Dirent[] = [];
+      let entries: IoDirent[] = [];
       try {
-        entries = fs.readdirSync(dir, { withFileTypes: true });
+        entries = this.io.readdirSync(dir);
       } catch (e) {
         return; // Ignore permission errors
       }
 
       for (const entry of entries) {
-        const fullPath = path.join(dir, entry.name);
-        const relPath = path.relative(this.root, fullPath);
+        const fullPath = this.path.join(dir, entry.name);
+        const relPath = this.path.relative(this.root, fullPath);
 
         if (this.isIgnored(fullPath)) {
           continue;
@@ -240,28 +271,28 @@ export class Workspace {
   }
 
   tree(maxDepth: number = 3): string {
-    const lines: string[] = [path.basename(this.root) + '/'];
+    const lines: string[] = [this.path.basename(this.root) + '/'];
 
     const walk = (dir: string, depth: number) => {
       if (depth > maxDepth) {
         return;
       }
 
-      let entries: fs.Dirent[] = [];
+      let entries: IoDirent[] = [];
       try {
-        entries = fs.readdirSync(dir, { withFileTypes: true });
+        entries = this.io.readdirSync(dir);
       } catch (e) {
         return;
       }
 
       // Filter and partition
       const dirs = entries
-        .filter((e) => e.isDirectory() && !this.isIgnored(path.join(dir, e.name)))
+        .filter((e) => e.isDirectory() && !this.isIgnored(this.path.join(dir, e.name)))
         .map((e) => e.name)
         .sort();
 
       const files = entries
-        .filter((e) => e.isFile() && !this.isIgnored(path.join(dir, e.name)))
+        .filter((e) => e.isFile() && !this.isIgnored(this.path.join(dir, e.name)))
         .map((e) => e.name)
         .sort();
 
@@ -269,7 +300,7 @@ export class Workspace {
 
       for (const d of dirs) {
         lines.push(`${indent}├── ${d}/`);
-        walk(path.join(dir, d), depth + 1);
+        walk(this.path.join(dir, d), depth + 1);
       }
 
       const displayedFiles = files.slice(0, 20);
@@ -288,7 +319,7 @@ export class Workspace {
 
   readFile(filePath: string, maxLines?: number): string {
     const fullPath = this.resolve(filePath);
-    if (!fs.existsSync(fullPath) || !fs.statSync(fullPath).isFile()) {
+    if (!this.io.existsSync(fullPath) || !this.io.statSync(fullPath).isFile()) {
       return `[ERROR] File not found: ${filePath}`;
     }
 
@@ -297,7 +328,7 @@ export class Workspace {
     }
 
     try {
-      const content = fs.readFileSync(fullPath, { encoding: 'utf-8' });
+      const content = this.io.readFileSync(fullPath);
       if (maxLines !== undefined) {
         const lines = content.split('\n');
         if (lines.length > maxLines) {
@@ -319,12 +350,12 @@ export class Workspace {
       return `[ERROR] Refusing to write to ignored path: ${filePath}`;
     }
 
-    const rel = path.relative(this.root, fullPath).replace(/\\/g, '/');
+    const rel = this.path.relative(this.root, fullPath).replace(/\\/g, '/');
     let original = '';
-    const exists = fs.existsSync(fullPath);
+    const exists = this.io.existsSync(fullPath);
     if (exists && includeDiff) {
       try {
-        original = fs.readFileSync(fullPath, { encoding: 'utf-8' });
+        original = this.io.readFileSync(fullPath);
       } catch (e) {
         // ignore read errors
       }
@@ -332,9 +363,9 @@ export class Workspace {
 
     try {
       if (createDirs) {
-        fs.mkdirSync(path.dirname(fullPath), { recursive: true });
+        this.io.mkdirSync(this.path.dirname(fullPath));
       }
-      fs.writeFileSync(fullPath, content, { encoding: 'utf-8' });
+      this.io.writeFileSync(fullPath, content);
 
       if (!includeDiff) return `[OK] Wrote ${rel} (${content.length} chars)`;
       let diff = unifiedDiff(original, content, exists ? `a/${rel}` : '/dev/null', `b/${rel}`, 3);
@@ -355,7 +386,7 @@ export class Workspace {
 
   editFile(filePath: string, oldString: string, newString: string): string {
     const fullPath = this.resolve(filePath);
-    if (!fs.existsSync(fullPath)) {
+    if (!this.io.existsSync(fullPath)) {
       return `[ERROR] File not found for edit: ${filePath}`;
     }
     if (this.isIgnored(fullPath)) {
@@ -364,7 +395,7 @@ export class Workspace {
 
     let original: string;
     try {
-      original = fs.readFileSync(fullPath, { encoding: 'utf-8' });
+      original = this.io.readFileSync(fullPath);
     } catch (e: any) {
       return `[ERROR] Read failed: ${e.message || e}`;
     }
@@ -383,8 +414,8 @@ export class Workspace {
     }
 
     try {
-      fs.writeFileSync(fullPath, newContent, { encoding: 'utf-8' });
-      const rel = path.relative(this.root, fullPath).replace(/\\/g, '/');
+      this.io.writeFileSync(fullPath, newContent);
+      const rel = this.path.relative(this.root, fullPath).replace(/\\/g, '/');
 
       // Generate a compact unified diff
       let diff = unifiedDiff(original, newContent, `a/${rel}`, `b/${rel}`, 3);
@@ -405,18 +436,32 @@ export class Workspace {
 
   search(query: string, fileGlob: string = '*', maxResults: number = 50): string[] {
     const results: string[] = [];
+    const bulk = this.io.grep?.(this.root, query, fileGlob, maxResults * 4);
+    if (bulk) {
+      for (const hit of bulk) {
+        const first = hit.indexOf(':');
+        const rel = this.path.relative(this.root, hit.slice(0, first));
+        // Like the local search, hidden files and ignored paths are left out.
+        if (this.matchesIgnore(rel) || rel.split('/').some(part => part.startsWith('.'))) continue;
+        const rest = hit.slice(first + 1);
+        const colon = rest.indexOf(':');
+        results.push(`${rel}:${rest.slice(0, colon)}: ${rest.slice(colon + 1).trim().slice(0, 120)}`);
+        if (results.length >= maxResults) break;
+      }
+      return results;
+    }
     const files = this.listFiles();
     const qLower = query.toLowerCase();
 
     for (const f of files) {
-      const fileName = path.basename(f);
+      const fileName = this.path.basename(f);
       if (fileGlob !== '*' && !minimatch(fileName, fileGlob, { dot: true })) {
         continue;
       }
 
       try {
-        const fullPath = path.join(this.root, f);
-        const content = fs.readFileSync(fullPath, { encoding: 'utf-8' });
+        const fullPath = this.path.join(this.root, f);
+        const content = this.io.readFileSync(fullPath);
         const lines = content.split('\n');
         for (let i = 0; i < lines.length; i++) {
           const line = lines[i];
@@ -436,15 +481,15 @@ export class Workspace {
   }
 
   resolve(filePath: string): string {
-    if (path.isAbsolute(filePath)) {
-      return path.resolve(filePath);
+    if (this.path.isAbsolute(filePath)) {
+      return this.path.resolve(filePath);
     }
-    return path.resolve(this.root, filePath);
+    return this.path.resolve(this.root, filePath);
   }
 
   relative(absolutePath: string): string {
     try {
-      const rel = path.relative(this.root, absolutePath);
+      const rel = this.path.relative(this.root, absolutePath);
       return rel.replace(/\\/g, '/');
     } catch (e) {
       return absolutePath;

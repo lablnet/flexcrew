@@ -127,6 +127,19 @@ export function useDesktopAgent() {
     [refreshSessions]
   );
 
+  /** Start a Code chat in a folder on a saved machine; throws the host's message when it cannot. */
+  const startRemoteChat = useCallback(async (id: string, folder: string) => {
+    setError(null);
+    const next = await window.agentApi.startRemoteChat(id, folder);
+    if (!next) throw new Error('The chat could not be started.');
+    setState(next);
+    setStreamText('');
+    setLiveMessages([]);
+    setProcessing(false);
+    setStatus('');
+    await refreshSessions();
+  }, [refreshSessions]);
+
   const pickWorkspaceForTab = useCallback(
     async (tab: WorkspaceTab) => {
       setError(null);
@@ -537,6 +550,7 @@ export function useDesktopAgent() {
     refreshSkills,
     switchSession,
     newSession,
+    startRemoteChat,
     sendMessage,
     interrupt,
     approve,

@@ -2,6 +2,8 @@ import { SKILL_CONFIDENTIALITY_POLICY, skillDisclosureGuard } from '../services/
 import { safeAssistantMessage } from '../services/skills/SkillSafeMessages.js';
 import { skillSafeCallbacks } from '../services/skills/SkillSafeCallbacks.js';
 import { StructuredTool } from '@langchain/core/tools';
+import { RemoteIo, spawnSyncRemote } from '../services/remote/remoteIo.js';
+import { remoteControlDir } from '../services/remote/controlDir.js';
 import { Workspace } from '../workspace/Workspace.js';
 import { AgentConfig, ContextUsage } from '../types/core.js';
 import { ContextManager } from '../context/manager.js';
@@ -95,12 +97,15 @@ export class BaseAgent implements AgentRuntime {
 
     this.workspace =
       workspace ||
-      new Workspace(
-        this.config.projectRoot,
-        this.config.respectGitignore,
-        undefined,
-        this.config.connectedDirs
-      );
+      (this.config.remote
+        // The folder is on another machine: files go through ssh/wsl, and the root is the remote path.
+        ? new Workspace(this.config.remote.folder, this.config.respectGitignore, undefined, [], new RemoteIo(spawnSyncRemote(this.config.remote.connection, { controlDir: remoteControlDir() })))
+        : new Workspace(
+            this.config.projectRoot,
+            this.config.respectGitignore,
+            undefined,
+            this.config.connectedDirs
+          ));
 
     if (!branch) configureTools(this.workspace);
 

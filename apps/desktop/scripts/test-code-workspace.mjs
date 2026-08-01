@@ -18,7 +18,7 @@ const desktop = resolve(dirname(fileURLToPath(import.meta.url)), '..');
  * `--only <name>[,<name>...]` (or FLEXCREW_TEST_ONLY=<names>), after the groups it needs
  * (`group(name, needs, ...)` below). `--list` prints the names; no selection runs everything.
  */
-const GROUP_NAMES = ['deep-links', 'terminal', 'context', 'plan-modes', 'auto-mode', 'spending', 'file-pane', 'changes-pane', 'code-review', 'screenshots', 'parallel', 'suggestions', 'worktree', 'pull-request', 'other-chats', 'preview', 'test-results', 'terminal-isolation', 'new-chat', 'race', 'timeline', 'dock', 'tasks', 'design-compare', 'remote', 'pop-out', 'chat-window', 'schedules', 'layout'];
+const GROUP_NAMES = ['deep-links', 'terminal', 'context', 'plan-modes', 'auto-mode', 'spending', 'file-pane', 'changes-pane', 'code-review', 'screenshots', 'parallel', 'suggestions', 'worktree', 'pull-request', 'other-chats', 'preview', 'test-results', 'terminal-isolation', 'new-chat', 'race', 'timeline', 'dock', 'tasks', 'design-compare', 'remote', 'remote-chat', 'pop-out', 'chat-window', 'schedules', 'layout'];
 function selectedGroups() {
   const args = process.argv.slice(2);
   const index = args.findIndex(arg => arg === '--only' || arg.startsWith('--only='));
@@ -1658,6 +1658,61 @@ try {
     await waitFor(async () => /refused|closed|unreachable|resolve|Could not/i.test(await shellOutput()), 'ssh did not run in the terminal', 20000);
     assert.deepEqual(await api('deleteRemoteMachine', saved[0].id), []);
     step('remote: machines are validated and saved without passwords, the test fails clearly, and the shell line runs ssh in the terminal');
+  });
+
+  group('remote-chat', ['deep-links'], async () => {
+  // ---- A Code chat whose folder is on another machine. A fake `ssh` (first on PATH) runs the remote
+  // command with a local shell, so the real argument lists, quoting and spawning are exercised. -------
+    const shimDir = mkdtempSync(join(tmpdir(), 'fake-ssh-'));
+    writeFileSync(join(shimDir, 'ssh'), '#!/bin/sh\nwhile [ "$1" != "--" ]; do shift; done\nshift\nshift\nexec sh -c "$1"\n', { mode: 0o755 });
+    const originalPath = process.env.PATH;
+    process.env.PATH = `${shimDir}:${originalPath}`;
+    const remoteFolder = realpathSync(mkdtempSync(join(tmpdir(), 'remote-folder-')));
+    writeFileSync(join(remoteFolder, 'hello.txt'), 'hello from the other machine\n');
+    gitRun(remoteFolder, 'init', '-q', '-b', 'main');
+    try {
+      const [machine] = await api('saveRemoteMachine', { kind: 'ssh', name: 'Fake box', host: 'fake.example.com', user: 'me' });
+      assert.match(await refused('startRemoteChat', machine.id, '/no/such/remote/folder'), /not a folder/, 'A folder that does not exist on the machine is refused');
+      assert.match(await refused('startRemoteChat', machine.id, 'relative/path'), /full path/);
+      assert.match(await refused('startRemoteChat', 'conn-deadbeef', remoteFolder), /no longer saved/);
+      const started = await api('startRemoteChat', machine.id, remoteFolder);
+      assert.deepEqual(started.remote, { machine: 'Fake box', folder: remoteFolder }, 'The chat knows where it works');
+      const remoteChat = started.sessionName;
+      await evaluate(`window.agentApi.setPermissionMode('act')`);
+      toolResults.length = 0;
+      script = [
+        { tool: 'read_file', args: { path: 'hello.txt' } },
+        { tool: 'write_file', args: { path: 'notes/made-there.txt', content: 'written through ssh\n' } },
+        { tool: 'run_shell', args: { command: 'pwd && cat notes/made-there.txt' } },
+        { tool: 'text_search', args: { query: 'other machine' } },
+        { tool: 'file_info', args: { path: 'hello.txt' } },
+        'Done on the other machine.',
+      ];
+      await evaluate(`window.agentApi.sendMessage('work on the remote folder')`);
+      await waitFor(async () => !(await evaluate('window.agentApi.getState()')).processing && script.length === 0, 'The remote turn did not end', 90000);
+      const told = toolResults.join('\n');
+      assert.ok(told.includes('hello from the other machine'), `read_file read the remote file: ${told.slice(0, 300)}`);
+      assert.equal(readFileSync(join(remoteFolder, 'notes', 'made-there.txt'), 'utf8'), 'written through ssh\n', 'write_file wrote in the remote folder');
+      assert.ok(told.includes(remoteFolder) && told.includes('Tier: ssh'), 'run_shell ran on the machine, in its folder');
+      assert.ok(told.includes('hello.txt:1: hello from the other machine'), 'text_search searched the remote folder');
+      assert.ok(told.includes('not available for a chat on a remote machine'), 'A local-only tool says so and points to the shell');
+      // The chat keeps working there after another chat was opened in between.
+      await openChat(codeChat);
+      assert.equal((await evaluate('window.agentApi.getState()')).remote, undefined, 'A local chat is not remote');
+      await openChat(remoteChat);
+      assert.deepEqual((await evaluate('window.agentApi.getState()')).remote, { machine: 'Fake box', folder: remoteFolder }, 'The chat reopens on the machine');
+      assert.match(await refused('getSessionChanges'), /remote machine/);
+      // Removing the saved machine does not turn the chat into a local one.
+      await api('deleteRemoteMachine', machine.id);
+      await openChat(codeChat);
+      await openChat(remoteChat);
+      assert.equal((await evaluate('window.agentApi.getState()')).remote?.folder, remoteFolder, 'The chat keeps its own copy of the machine');
+      await evaluate(`window.agentApi.setPermissionMode('ask')`);
+      await openChat(codeChat);
+      step('remote chat: a chat started on a saved machine reads, writes, searches and runs commands in the folder there through ssh, local-only tools say so, and it reopens on the machine');
+    } finally {
+      process.env.PATH = originalPath;
+    }
   });
 
   group('pop-out', ['timeline'], async () => {

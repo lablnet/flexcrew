@@ -119,7 +119,7 @@ export async function invokeAgent(
   const modeNote = permissionModePromptNote(agent.config.permissionMode);
   if (modeNote) contextBlock = (contextBlock + '\n\n' + modeNote).trim();
   // A running preview with auto-verify on: remind the agent to check the page after edits.
-  const previewNote = agent.config.isSubagent ? '' : previewPromptNote(devServersOf(owningSessionName(agent)), listHandoffPackages(agent.workspace.root).length > 0);
+  const previewNote = agent.config.isSubagent ? '' : previewPromptNote(devServersOf(owningSessionName(agent)), listHandoffPackages(agent.workspace?.root ?? agent.config.projectRoot ?? '').length > 0);
   if (previewNote) contextBlock = (contextBlock + '\n\n' + previewNote).trim();
   if (attachedContext) {
     // Append attached context to context block

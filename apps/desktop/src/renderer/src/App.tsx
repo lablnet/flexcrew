@@ -514,7 +514,7 @@ export function App() {
         </div>
       )}
       <IssuePicker open={issuesOpen} picker={issuePicker} onClose={closeIssues} />
-      <RemoteMachinesPanel open={remoteOpen} onClose={closeRemote} />
+      <RemoteMachinesPanel open={remoteOpen} onClose={closeRemote} startChat={agent.startRemoteChat} />
       <RaceDialog open={raceOpen} race={race} onClose={closeRace} />
       <TimelineDialog open={timelineOpen && !timelineDocked} timeline={timeline} busy={agent.processing} onClose={closeTimeline}
         onDock={dockAvailable && isCodeChat ? () => { dock.open('timeline'); closeTimeline(); } : undefined} />

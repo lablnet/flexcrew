@@ -51,6 +51,8 @@ export interface DesktopAgentState {
   usage: { session: UsageTotals; day: UsageTotals };
   /** The Worktree toggle of this chat (filled in by the host for Code chats). */
   worktree?: import('./worktree.js').WorktreeState;
+  /** The chat works in a folder on another machine (name of the machine and the folder there). */
+  remote?: { machine: string; folder: string };
   /** Messages other chats left for this one, and whether this chat refuses them. */
   sessionNotes?: { notes: import('@flexcrew/core/services/sessions/noteMessage.js').SessionNote[]; blocked: boolean };
   /** Set while the chat is held at a spending limit, waiting for Resume or a raised limit. */

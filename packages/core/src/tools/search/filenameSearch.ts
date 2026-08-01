@@ -16,6 +16,11 @@ export class FilenameSearchTool extends CoreTool<typeof filenameSearchSchema> {
 
   async _call({ query, max_results = 30 }: z.infer<typeof filenameSearchSchema>): Promise<string> {
     const ws = this.workspace;
+    if (ws.remote) {
+      const needle = query.toLowerCase();
+      const names = ws.listFiles().filter(file => file.toLowerCase().includes(needle)).slice(0, max_results);
+      return names.length ? names.join('\n') : `No files matching name search: '${query}'`;
+    }
     const results = await filenameAdapter.search(query, ws.root, '*', max_results, false);
     if (results.length === 0) {
       return `No files matching name search: '${query}'`;

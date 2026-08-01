@@ -115,6 +115,8 @@ interface SessionDependencies {
   resolveCodeFolder?(sessionName: string, fallback: string): { folder: string; repoRoot: string | null };
   /** Apply the chat's own model, if it has one, to the configuration built from Settings. */
   withChatModel?(config: AgentConfig): AgentConfig;
+  /** A chat whose folder is on another machine: its remote settings and the local folder that holds its own data. */
+  withRemote?(config: AgentConfig): { remote: NonNullable<AgentConfig['remote']>; projectRoot: string } | undefined;
 }
 
 export function createDesktopSession(deps: SessionDependencies) {
@@ -306,6 +308,9 @@ export function createDesktopSession(deps: SessionDependencies) {
     // A chat with its own model (a race candidate) boots with it instead of the default.
     // (Only the model fields change; the object is updated in place so later code sees one config.)
     Object.assign(state.config, deps.withChatModel?.(state.config) ?? {});
+    const remoteChat = deps.withRemote?.(state.config);
+    state.config.remote = remoteChat?.remote;
+    if (remoteChat) state.config.projectRoot = remoteChat.projectRoot;
     state.config.agentMode = mode;
     state.config.role = inferRoleFromMode(state.config.agentMode ?? 'build');
     if (state.config.agentMode === 'cowork' && !state.config.permissionMode) {

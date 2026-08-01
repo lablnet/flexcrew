@@ -37,6 +37,8 @@ import { WorktreeIndex } from '@flexcrew/core/services/worktree/worktreeIndex.js
 import type { WorktreeWork } from '@flexcrew/core/services/worktree/sessionWorktrees.js';
 import { createWorktreeHost } from './worktrees/worktreeHost.js';
 import { createSessionNotesHost } from './sessions/sessionNotesHost.js';
+import { createRemoteChats } from './remote/remoteChats.js';
+import { remoteHost } from './remote/remoteHost.js';
 import { createPullRequestHost } from './git/pullRequestHost.js';
 import { startPullRequestMonitor } from './git/prMonitor.js';
 import { createIssueHost } from './git/issueHost.js';
@@ -167,6 +169,7 @@ function createHost(): DesktopHost {
     lastSessions,
     canContinueInBackground: () => host.canPark(),
     resolveCodeFolder: (name, fallback) => worktrees.resolveFolder(name, fallback),
+    withRemote: config => remoteChats.resolve(config.sessionName || 'default'),
     withChatModel: config => withChatModel(config, desktopSettings.store.read(), chatModels.get(config.sessionName || 'default')),
     routeInit: (_self, args) => routeInit(host, args),
     isBeside: () => hosts.isBeside(host) || hosts.isDetached(host),
@@ -308,7 +311,8 @@ const worktrees = createWorktreeHost({
   current: () => {
     const config = agentSession.config;
     const agent = agentSession.boot?.agent;
-    if (!config || !agent) return null;
+    // Worktrees, pull requests, issues, races and the timeline work on this computer's Git folders.
+    if (!config || !agent || config.remote) return null;
     return {
       sessionName: config.sessionName || 'default',
       mode: config.agentMode ?? 'build',
@@ -363,6 +367,7 @@ export function getSessionChanges(): SessionChanges {
   const config = agentSession.config;
   if (!agent || !config) throw new Error('Open a chat first.');
   if (config.agentMode !== 'build' && config.agentMode !== 'cowork') throw new Error('Changes are shown for Code and Cowork chats.');
+  if (config.remote) throw new Error('Changes are not shown for chats on a remote machine yet. Ask the assistant to run git diff.');
   return sessionChanges({
     folder: agent.workspace.root,
     baseCommit: worktrees.baseCommit(config.sessionName || 'default'),
@@ -375,6 +380,7 @@ export function revertSessionFile(input: unknown): RevertResult {
   const agent = agentSession.boot?.agent;
   if (!agent) throw new Error('Open a chat first.');
   if (turns.processing) throw new Error('Wait for the current task to finish before reverting a file.');
+  if (agentSession.config?.remote) throw new Error('Reverting is not available for chats on a remote machine yet.');
   const change = (input && typeof input === 'object' ? input : {}) as Partial<FileChange>;
   if (typeof change.path !== 'string' || typeof change.revision !== 'string' || (change.before !== null && typeof change.before !== 'string')) {
     throw new Error('Invalid file change.');
@@ -389,7 +395,7 @@ export const pullRequests = createPullRequestHost({
   current: () => {
     const config = agentSession.config;
     const agent = agentSession.boot?.agent;
-    if (!config || !agent || (config.agentMode ?? 'build') !== 'build' || schedules.viewingScheduleRun) return null;
+    if (!config || !agent || config.remote || (config.agentMode ?? 'build') !== 'build' || schedules.viewingScheduleRun) return null;
     return { sessionName: config.sessionName || 'default', folder: agent.workspace.root, processing: turns.processing };
   },
   openExternal: url => { void shell.openExternal(url); },
@@ -405,6 +411,7 @@ export const pullRequests = createPullRequestHost({
 startPullRequestMonitor(pullRequests);
 
 /** Chats that have their own model (race candidates); every other chat uses the default from Settings. */
+const remoteChats = createRemoteChats(join(getFlexCrewHome(), 'remote-chats.json'), getFlexCrewHome());
 const chatModels = new ChatModelStore(join(getFlexCrewHome(), 'chat-models.json'));
 
 /** Model race: the same task in one Code chat per model, each in its own worktree. */
@@ -414,7 +421,7 @@ export const races = createRaceHost({
   races: new RaceStore(join(getFlexCrewHome(), 'races.json')),
   current: () => {
     const config = agentSession.config;
-    if (!config || schedules.viewingScheduleRun) return null;
+    if (!config || config.remote || schedules.viewingScheduleRun) return null;
     return { folder: getCodeWorkspaceFolder() ?? null, mode: config.agentMode ?? 'build', processing: turns.processing };
   },
   canUseWorktree,
@@ -460,7 +467,7 @@ export const timeline = createTimelineHost({
   current: () => {
     const config = agentSession.config;
     const agent = agentSession.boot?.agent;
-    if (!config || !agent || (config.agentMode ?? 'build') !== 'build' || schedules.viewingScheduleRun) return null;
+    if (!config || !agent || config.remote || (config.agentMode ?? 'build') !== 'build' || schedules.viewingScheduleRun) return null;
     const snapshots = agent.editSnapshots.all();
     return {
       sessionName: config.sessionName || 'default',
@@ -496,7 +503,7 @@ export const issues = createIssueHost({
     const config = agentSession.config;
     const agent = agentSession.boot?.agent;
     const folder = getCodeWorkspaceFolder();
-    if (!config || !agent || !folder || (config.agentMode ?? 'build') !== 'build' || schedules.viewingScheduleRun) return null;
+    if (!config || !agent || !folder || config.remote || (config.agentMode ?? 'build') !== 'build' || schedules.viewingScheduleRun) return null;
     return { folder, started: agent.context.state.messages.length > 0, processing: turns.processing };
   },
   enableWorktree: async branchSlug => (await worktrees.enable({ branchSlug })).branch,
@@ -833,7 +840,7 @@ export const deleteSession: SessionModule['deleteSession'] = async name => {
   const live = hosts.find(name);
   if (live && !hosts.isActive(live) && live.processing()) throw new Error('This chat is still working. Stop it before deleting it.');
   const removed = await agentSession.deleteSession(name);
-  if (removed) { chatWindows.close(name); hosts.forget(name); sessionNotes.forget(name); pullRequests.forget(name); chatModels.remove(name); }
+  if (removed) { chatWindows.close(name); hosts.forget(name); sessionNotes.forget(name); pullRequests.forget(name); chatModels.remove(name); remoteChats.delete(name); }
   return removed;
 };
 export { initAgent, setAgentMode, sendMessage, sendUserMessage, editMessage };
@@ -1007,6 +1014,25 @@ export function getCurrentState(): DesktopAgentState | null {
     processing: turns.processing,
     sideChatGeneration: sideChat.generation,
     worktree: worktrees.state(),
+    remote: agentSession.config?.remote ? { machine: agentSession.config.remote.connection.name, folder: agentSession.config.remote.folder } : undefined,
     sessionNotes: sessionNotes.state(agentSession.config.sessionName),
   };
+}
+
+/**
+ * Start a Code chat whose folder is on a saved machine. The folder is checked on the machine first
+ * (one harmless command); the machine is copied into the chat so later edits or removal of the
+ * saved entry cannot change where this chat works.
+ */
+export async function startRemoteChat(id: unknown, folder: unknown): Promise<DesktopAgentState | null> {
+  const { connection, folder: checked } = await remoteHost.prepareChat(id, folder);
+  const name = uniqueCodeChatName();
+  remoteChats.set(name, { connection, folder: checked });
+  try {
+    await agentSession.createSession('build', name, { keepWorkspace: true });
+  } catch (error) {
+    remoteChats.delete(name);
+    throw error;
+  }
+  return getCurrentState();
 }

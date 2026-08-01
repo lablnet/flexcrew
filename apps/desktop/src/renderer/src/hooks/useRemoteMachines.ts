@@ -26,7 +26,7 @@ export const formOf = (connection: RemoteConnection): RemoteForm => ({
  * terminal. Every action is the user's click; the host validates all input. A password is never
  * handled here: the shell asks for it in the terminal.
  */
-export function useRemoteMachines(open: boolean, onClose: () => void) {
+export function useRemoteMachines(open: boolean, onClose: () => void, startChat: (id: string, folder: string) => Promise<void>) {
   const terminal = useTerminalController();
   const [machines, setMachines] = useState<RemoteConnection[]>([]);
   const [form, setForm] = useState<RemoteForm | null>(null);
@@ -71,6 +71,12 @@ export function useRemoteMachines(open: boolean, onClose: () => void) {
   }), [guard]);
 
   /** Type the machine's shell line into the terminal (the user's click is the command). */
+  /** Start a Code chat in `folder` on the machine; the host checks the folder there first. */
+  const startRemoteChat = useCallback((id: string, folder: string) => void guard(id, async () => {
+    await startChat(id, folder);
+    onClose();
+  }), [guard, startChat, onClose]);
+
   const openShell = useCallback((id: string) => void guard(id, async () => {
     if (!terminal?.run) throw new Error('Open a Code or Cowork chat to use its terminal.');
     const line = await window.agentApi.remoteShellLine(id);
@@ -78,7 +84,7 @@ export function useRemoteMachines(open: boolean, onClose: () => void) {
     onClose();
   }), [guard, terminal, onClose]);
 
-  return { machines, form, setForm, busy, notes, error, save, remove, test, openShell, canOpenShell: !!terminal?.run };
+  return { machines, form, setForm, busy, notes, error, save, remove, test, openShell, startRemoteChat, canOpenShell: !!terminal?.run };
 }
 
 export type RemoteMachinesController = ReturnType<typeof useRemoteMachines>;

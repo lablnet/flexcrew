@@ -1,3 +1,4 @@
+import { remoteUnavailable } from '../remoteUnavailable.js';
 import { z } from 'zod';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -24,6 +25,7 @@ export class PlaceReferenceImageTool extends CoreTool<typeof schema> {
   schema = schema;
 
   async _call(args: z.infer<typeof schema>): Promise<string> {
+    if (this.workspace.remote) return remoteUnavailable(this.name, 'a local project');
     const resolved = path.isAbsolute(args.image_path)
       ? args.image_path
       : path.join(this.workspace.root, args.image_path);

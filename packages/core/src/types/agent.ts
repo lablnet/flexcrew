@@ -34,12 +34,12 @@ export type AgentRole =
 export type AgentMode = 'build' | 'chat' | 'cowork' | 'design' | 'diagram' | 'datahub' | 'finance';
 
 /**
- * Where shell commands execute: host filesystem, VM, or Docker sandbox.
+ * Where shell commands execute: host filesystem, VM, Docker sandbox, or a remote machine (SSH or WSL).
  *
  * @since 0.1.0
  * @author Muhammad Umer Farooq<umer@lablnet.com>
  */
-export type ExecutionTier = 'host' | 'vm' | 'docker';
+export type ExecutionTier = 'host' | 'vm' | 'docker' | 'ssh';
 
 /**
  * How much the agent may do without asking. The rules for each mode live in

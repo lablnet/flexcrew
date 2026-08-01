@@ -13,6 +13,7 @@ import {
   viewScheduleRunById,
   clearViewingScheduleRun,
   getCurrentState,
+  startRemoteChat,
 } from '../agentHost.js';
 import { devServersOf, getDevServerManager } from '@flexcrew/core/services/preview/runtime.js';
 import { remoteHost } from '../remote/remoteHost.js';
@@ -69,6 +70,7 @@ export function registerTaskAndScheduleHandlers(
   handle('remote:save', (_e, input: unknown) => remoteHost.save(input));
   handle('remote:delete', (_e, id: unknown) => remoteHost.remove(id));
   handle('remote:test', (_e, id: unknown) => remoteHost.test(id));
+  handle('remote:start-chat', (_e, id: unknown, folder: unknown) => startRemoteChat(id, folder));
   handle('remote:shell-line', (_e, id: unknown) => remoteHost.shellLine(id));
 
   // Schedule task management

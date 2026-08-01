@@ -22,6 +22,7 @@ import { TERMINAL_TOOLS } from './terminal/index.js';
 import { REVIEW_TOOLS } from './review/index.js';
 import { SESSION_TOOLS } from './sessions/index.js';
 import { PREVIEW_TOOLS } from './preview/index.js';
+import { CompareToDesignTool } from './design/compareToDesign.js';
 import { ORCHESTRATION_TOOLS } from './orchestration/index.js';
 import { COWORK_TOOLS } from './cowork/index.js';
 import { FinanceAnalyzeTool } from './finance/analyze.js';
@@ -83,6 +84,7 @@ const ALL_TOOLS_RAW = [
   ...REVIEW_TOOLS,
   ...SESSION_TOOLS,
   ...PREVIEW_TOOLS,
+  new CompareToDesignTool(),
   ...ORCHESTRATION_TOOLS,
   ...COWORK_TOOLS,
   ...DESIGN_TOOLS,

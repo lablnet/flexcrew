@@ -361,6 +361,14 @@ export interface AgentApi {
   ) => Promise<import('@flexcrew/core/types/task.js').BackgroundTask[]>;
   /** The end of a background task's log (bounded text; empty when there is none). */
   clearFinishedBackgroundTasks: () => Promise<import('@flexcrew/core/types/task.js').BackgroundTask[]>;
+  /** A picture kept by compare_to_design (`design` or `build`), as a data URL; null when it is gone. */
+  listRemoteMachines: () => Promise<import('@flexcrew/core/services/remote/connection.js').RemoteConnection[]>;
+  saveRemoteMachine: (input: unknown) => Promise<import('@flexcrew/core/services/remote/connection.js').RemoteConnection[]>;
+  deleteRemoteMachine: (id: string) => Promise<import('@flexcrew/core/services/remote/connection.js').RemoteConnection[]>;
+  testRemoteMachine: (id: string) => Promise<{ ok: true } | { ok: false; reason: string }>;
+  /** The line that opens a shell on a saved machine; the terminal runs it from the user's click. */
+  remoteShellLine: (id: string) => Promise<string>;
+  designComparePicture: (id: string, side: 'design' | 'build') => Promise<string | null>;
   backgroundTaskOutput: (taskId: string) => Promise<string>;
   listDevServers: () => Promise<import('@flexcrew/core/services/preview/DevServerManager.js').PreviewInfo[]>;
   /** Recent output of one of the open chat's dev servers (bounded text; empty when there is none). */

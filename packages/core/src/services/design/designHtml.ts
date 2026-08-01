@@ -286,3 +286,30 @@ ${screens}
 </html>
 `;
 }
+
+/**
+ * One artboard as a bare page for rendering: the screen at its own size in the top-left corner, no
+ * prototype bar, no scaling and no motion, so a screenshot at the artboard's size is the design
+ * itself. Throws when the document has no such artboard.
+ */
+export function buildArtboardHtml(doc: DesignDocument, artboardId: string): string {
+  const board = doc.artboards.find(candidate => candidate.id === artboardId);
+  if (!board) throw new Error('Design has no such screen.');
+  const motion = buildMotionCss(board.elements);
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>${esc(board.name)}</title>
+<style>${BASE_CSS}${motion}
+html,body{overflow:hidden;${style({ background: board.background || '#ffffff' })}}
+#stage{position:absolute;inset:0;display:block}
+*{animation:none!important;transition:none!important}
+</style>
+</head>
+<body>
+<div id="stage">${renderScreen(board, true)}</div>
+</body>
+</html>
+`;
+}

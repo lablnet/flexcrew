@@ -6,3 +6,5 @@ export * from './designPrototype.js';
 export * from './designHtml.js';
 export * from './designHandoff.js';
 export * from './designFonts.js';
+export * from './designCompare.js';
+export * from './designRoutes.js';

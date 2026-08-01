@@ -19,6 +19,8 @@ import { desktopControlService } from './desktopControl/desktopControlService.js
 import { shutdownAppControl } from '@flexcrew/core/services/appControl/runtime.js';
 import { shutdownDevServers } from '@flexcrew/core/services/preview/runtime.js';
 import { shutdownTerminals } from '@flexcrew/core/services/terminal/runtime.js';
+import { setDesignComparer } from '@flexcrew/core/services/design/compareBridge.js';
+import { createDesktopDesignComparer } from './design/designCompareHost.js';
 import { setBackgroundBrowser } from '@flexcrew/core/services/browser/background/bridge.js';
 import { backgroundBrowserHost } from './browser/backgroundBrowserHost.js';
 import { loadPersistedBackgroundTasks } from '@flexcrew/core/tools/task/taskManager.js';
@@ -145,6 +147,7 @@ function createWindow(logoPath: string): BrowserWindow {
   dataHubBrowser.attachWindow(mainWindow);
   setDataHubBrowserBridge(dataHubBrowser);
   setBackgroundBrowser(backgroundBrowserHost);
+  setDesignComparer(createDesktopDesignComparer());
 
   mainWindow.on('ready-to-show', () => {
     mainWindow.show();

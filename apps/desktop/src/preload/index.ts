@@ -347,6 +347,12 @@ const agentApi = {
   ): Promise<import('@flexcrew/core/types/task.js').BackgroundTask[]> =>
     ipcRenderer.invoke('tasks:stop', taskId),
   clearFinishedBackgroundTasks: (): Promise<import('@flexcrew/core/types/task.js').BackgroundTask[]> => ipcRenderer.invoke('tasks:clear-finished'),
+  listRemoteMachines: (): Promise<import('@flexcrew/core/services/remote/connection.js').RemoteConnection[]> => ipcRenderer.invoke('remote:list'),
+  saveRemoteMachine: (input: unknown): Promise<import('@flexcrew/core/services/remote/connection.js').RemoteConnection[]> => ipcRenderer.invoke('remote:save', input),
+  deleteRemoteMachine: (id: string): Promise<import('@flexcrew/core/services/remote/connection.js').RemoteConnection[]> => ipcRenderer.invoke('remote:delete', id),
+  testRemoteMachine: (id: string): Promise<{ ok: true } | { ok: false; reason: string }> => ipcRenderer.invoke('remote:test', id),
+  remoteShellLine: (id: string): Promise<string> => ipcRenderer.invoke('remote:shell-line', id),
+  designComparePicture: (id: string, side: 'design' | 'build'): Promise<string | null> => ipcRenderer.invoke('design-compare:image', id, side),
   backgroundTaskOutput: (taskId: string): Promise<string> => ipcRenderer.invoke('tasks:output', taskId),
   listDevServers: (): Promise<import('@flexcrew/core/services/preview/DevServerManager.js').PreviewInfo[]> =>
     ipcRenderer.invoke('preview:list'),

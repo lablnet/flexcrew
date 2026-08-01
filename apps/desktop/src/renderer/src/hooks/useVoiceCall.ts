@@ -1,3 +1,5 @@
+import { useChatAnnouncements } from './useChatAnnouncements.js';
+import { NO_SESSION_ACTIVITY, type SessionActivity } from '../../../shared/sessionActivity.js';
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState, useSyncExternalStore } from 'react';
 import {
   INITIAL_CALL_STATE,
@@ -43,6 +45,12 @@ export interface UseVoiceCallOptions {
   interruptBySpeaking?: boolean;
   /** Voice setting: after hanging up, add a short summary note (topics, decisions, follow-ups) to the chat. */
   callSummary?: boolean;
+  /** Voice setting: say when another chat finishes or needs the user. */
+  announceChats?: boolean;
+  /** Which chats are working, waiting or finished (from the host). */
+  chatActivity?: SessionActivity;
+  /** The title shown for a chat. */
+  chatTitle?: (sessionName: string) => string;
   onInterrupt: () => void;
   onOpenSettings: () => void;
 }
@@ -341,6 +349,16 @@ export function useVoiceCall(options: UseVoiceCallOptions) {
   // Reflect pending approvals inside the call state machine.
   const approvalPendingRef = useRef(callState.approvalPending);
   approvalPendingRef.current = callState.approvalPending;
+
+  useChatAnnouncements({
+    enabled: open && options.announceChats !== false,
+    activity: options.chatActivity ?? NO_SESSION_ACTIVITY,
+    callChat: options.sessionName,
+    titleOf: options.chatTitle ?? (name => name),
+    // Only while listening: not mid-reply, not while a tool or an approval is on screen.
+    quiet: callState.phase === 'listening' && !userSpeaking,
+    announce: text => engineRef.current?.announce?.(text) ?? false,
+  });
   useEffect(() => {
     if (!open) return;
     if (pendingApproval) dispatch({ type: 'APPROVAL_NEEDED', label: 'Approval required to continue' });

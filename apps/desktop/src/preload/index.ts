@@ -749,7 +749,7 @@ const agentApi = {
     ipcRenderer.on('voice:gemini-live-event', sub);
     return () => ipcRenderer.removeListener('voice:gemini-live-event', sub);
   },
-  runVoiceAgentTask: (task: string) => ipcRenderer.invoke('voice:run-agent-task', task),
+  runVoiceAgentTask: (task: string, options?: { newSession?: boolean }) => ipcRenderer.invoke('voice:run-agent-task', task, options),
   sendVoiceCascadeTurn: (input: {
     text: string;
     attachments?: MessageAttachment[];

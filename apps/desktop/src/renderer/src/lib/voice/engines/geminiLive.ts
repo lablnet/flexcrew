@@ -1,4 +1,4 @@
-import type { VoiceCallResolution } from '@flexcrew/core/services/voice/index.js';
+import { liveAnnouncementPrompt, type VoiceCallResolution } from '@flexcrew/core/services/voice/index.js';
 import type { AgentApi } from '../../../../../shared/types/api.js';
 import type { GeminiLiveEvent } from '../../../../../shared/types/voice.js';
 import { ipcErrorMessage } from '../../ipcError.js';
@@ -88,6 +88,13 @@ export class GeminiLiveEngine implements CallEngine {
     if (muted) this.emit({ type: 'input-level', level: 0 });
   }
 
+  /** Have the model say a status notice (another chat finished); it is not something the user said. */
+  announce(text: string): boolean {
+    if (this.disposed) return false;
+    this.sendText(liveAnnouncementPrompt(text));
+    return true;
+  }
+
   sendText(text: string): void {
     if (!this.disposed) void this.api.sendGeminiLiveText(text).catch(() => {});
   }
@@ -160,7 +167,7 @@ export class GeminiLiveEngine implements CallEngine {
         return;
       }
       case 'tool-call':
-        this.runTool(event.callId, event.name, String(event.args?.task ?? ''));
+        this.runTool(event.callId, event.name, String(event.args?.task ?? ''), event.args?.new_session === true);
         return;
       case 'error':
         this.emit({ type: 'state', event: { type: 'ERROR', message: event.message } });
@@ -172,7 +179,7 @@ export class GeminiLiveEngine implements CallEngine {
   }
 
   /** Bridge a tool call through the approval-checked agent and always answer it, even on failure. */
-  private runTool(callId: string, name: string, task: string): void {
+  private runTool(callId: string, name: string, task: string, newSession = false): void {
     if (!task.trim()) {
       void this.api.sendGeminiLiveToolResponse(callId, name, 'Error: empty task.').catch(() => {});
       return;
@@ -180,7 +187,7 @@ export class GeminiLiveEngine implements CallEngine {
     this.emit({ type: 'state', event: { type: 'TOOL_START', label: WORKSPACE_TASK_LABEL } });
     this.emit({ type: 'transcript', role: 'tool', text: `Running task: ${task}`, final: true });
     this.api
-      .runVoiceAgentTask(task)
+      .runVoiceAgentTask(task, { newSession })
       .catch((e: unknown) => `Error: the workspace task failed — ${ipcErrorMessage(e, 'unknown error')}`)
       .then((output) => {
         if (this.disposed) return;

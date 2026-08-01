@@ -140,7 +140,7 @@ export function runBlockedReason(facts: { running: boolean; previousPullRequestO
 /** Look at the repository for what a trigger watches. Throws when the host cannot be asked. */
 export async function observeTrigger(cwd: string, trigger: Exclude<ScheduleTrigger, { kind: 'time' }>, deps: PullRequestDeps): Promise<TriggerObservation> {
   const info = await repositoryInfo(cwd, deps);
-  const adapter = deps.adapter(info.remote.kind);
+  const adapter = deps.adapter(info.remote.kind, info.remote);
   if (!adapter) throw new AutomationError('FlexCrew cannot watch this host yet.');
   const availability = await adapter.availability(cwd);
   if (!availability.ok) throw new AutomationError(availability.reason);
@@ -159,14 +159,14 @@ export async function observeTrigger(cwd: string, trigger: Exclude<ScheduleTrigg
 /** The issue behind an issue event, for the prompt. */
 export async function issueOfEvent(cwd: string, number: number, deps: PullRequestDeps): Promise<Issue | undefined> {
   const info = await repositoryInfo(cwd, deps);
-  return deps.adapter(info.remote.kind)?.getIssue?.(cwd, number);
+  return deps.adapter(info.remote.kind, info.remote)?.getIssue?.(cwd, number);
 }
 
 /** Whether the pull request of `branch` is still open. False when it cannot be asked. */
 export async function pullRequestIsOpen(cwd: string, branch: string, deps: PullRequestDeps): Promise<boolean> {
   try {
     const info = await repositoryInfo(cwd, deps);
-    const adapter = deps.adapter(info.remote.kind);
+    const adapter = deps.adapter(info.remote.kind, info.remote);
     if (!adapter || !(await adapter.availability(cwd)).ok) return false;
     return (await adapter.findPullRequest(cwd, branch))?.state === 'open';
   } catch {

@@ -1088,9 +1088,10 @@ try {
     let prView = await api('pullRequestStatus');
     assert.equal(prView.mode, 'none');
     assert.match(prView.reason, /origin/, 'Without a remote the bar must say why there is no pull request');
-    gitRun(worktreeDir, 'remote', 'add', 'origin', 'https://bitbucket.org/example/project.git');
+    gitRun(worktreeDir, 'remote', 'add', 'origin', 'https://git.example.com/example/project.git');
     prView = await api('pullRequestStatus');
     assert.equal(prView.mode, 'browser', 'A host without an adapter offers push and open page');
+    assert.equal(prView.hostKind, 'unknown', 'A self-hosted name FlexCrew cannot guess is asked about');
     assert.equal(prView.branch, `flexcrew/${worktreeChat}`);
     assert.equal(prView.autoFix, false, 'Auto-fix is off until the user turns it on');
     await evaluate(`document.querySelector('button[aria-label="Changes"]').click()`);
@@ -1104,11 +1105,21 @@ try {
     await waitFor(() => evaluate(`document.querySelector('input[aria-label="Pull request title"]')?.value === 'Add the feature file'`), 'The assistant\'s draft did not fill the title');
     assert.ok(await evaluate(`document.querySelector('textarea[aria-label="Pull request description"]').value.includes('Adds feature.txt')`), 'The draft must fill the description');
     await evaluate(`[...document.querySelectorAll('section[aria-label="Pull request"] button')].find(b => b.textContent.trim() === 'Cancel').click()`);
+    // A self-hosted server is named once, and the answer is remembered for that host.
+    await waitFor(() => evaluate(`!!document.querySelector('select[aria-label="Kind of Git server"]')`), 'The bar did not ask what kind of server this is');
+    assert.match(await refused('setPullRequestHostKind', 'git.example.com', 'unknown'), /Choose/);
+    assert.match(await refused('setPullRequestHostKind', 'Not A Host', 'gitea'), /server name/);
+    prView = await api('setPullRequestHostKind', 'git.example.com', 'bitbucket-cloud');
+    assert.equal(prView.hostKind, 'bitbucket-cloud', 'The answer must be used straight away');
+    assert.equal(prView.mode, 'browser', 'Bitbucket without an access token still only pushes and opens the page');
+    assert.match(prView.reason, /BITBUCKET_ACCESS_TOKEN/, 'The bar must say how to sign in to Bitbucket');
+    assert.equal((await evaluate('window.agentApi.getSettings()')).preferences.gitHostKinds['git.example.com'], 'bitbucket-cloud', 'The answer is saved in the preferences');
     await evaluate(`document.querySelector('button[aria-label="Close changes"]').click()`);
     // Issues are offered only where FlexCrew can read them; otherwise the picker says why.
     const issuesHere = await api('issuesAvailability');
     assert.equal(issuesHere.available, false);
     assert.ok(issuesHere.reason.length > 10, 'The picker must explain why issues are not offered');
+    await api('setPullRequestHostKind', 'git.example.com', 'gitea');
     gitRun(worktreeDir, 'remote', 'remove', 'origin');
     step('pull request: the Changes view explains a missing remote and offers push-and-open for a host without an adapter; issues say why they are not offered');
 

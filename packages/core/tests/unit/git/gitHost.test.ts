@@ -199,3 +199,14 @@ describe('gitHostAdapter', () => {
     for (const kind of ['bitbucket-cloud', 'bitbucket-server', 'azure-devops', 'gitea', 'unknown'] as const) expect(gitHostAdapter(kind)).toBeNull();
   });
 });
+
+describe('host kind answers', () => {
+  it('accepts a host and a listed kind, nothing else', async () => {
+    const { parseHostKindAnswer, SELECTABLE_HOST_KINDS } = await import('../../../src/services/git/gitHost.js');
+    expect(parseHostKindAnswer('git.example.com', 'gitea')).toEqual({ host: 'git.example.com', kind: 'gitea' });
+    expect(() => parseHostKindAnswer('Git Example', 'gitea')).toThrow(/server name/);
+    expect(() => parseHostKindAnswer('git.example.com', 'unknown')).toThrow(/Choose/);
+    expect(() => parseHostKindAnswer('git.example.com', '__proto__')).toThrow(/Choose/);
+    expect(SELECTABLE_HOST_KINDS.map(entry => entry.kind)).not.toContain('unknown');
+  });
+});

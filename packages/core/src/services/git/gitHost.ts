@@ -19,6 +19,29 @@ export interface GitRemote {
   webUrl: string;
 }
 
+/** The kinds a person can pick for a server FlexCrew could not name, with the words the picker shows. */
+export const SELECTABLE_HOST_KINDS: ReadonlyArray<{ kind: Exclude<GitHostKind, 'unknown'>; label: string }> = [
+  { kind: 'github', label: 'GitHub Enterprise' },
+  { kind: 'gitlab', label: 'GitLab (self-hosted)' },
+  { kind: 'gitea', label: 'Gitea or Forgejo' },
+  { kind: 'azure-devops', label: 'Azure DevOps Server' },
+  { kind: 'bitbucket-server', label: 'Bitbucket Server / Data Center' },
+  { kind: 'bitbucket-cloud', label: 'Bitbucket Cloud' },
+];
+
+/** A host name as the saved answers store it: lower case, no port, no path. */
+export function isHostName(value: unknown): value is string {
+  return typeof value === 'string' && /^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$/.test(value);
+}
+
+/** Validate an answer to "what kind of server is this?". Throws a plain message for the user. */
+export function parseHostKindAnswer(host: unknown, kind: unknown): { host: string; kind: Exclude<GitHostKind, 'unknown'> } {
+  if (!isHostName(host)) throw new Error('That is not a server name.');
+  const chosen = SELECTABLE_HOST_KINDS.find(entry => entry.kind === kind);
+  if (!chosen) throw new Error('Choose one of the listed kinds of server.');
+  return { host, kind: chosen.kind };
+}
+
 const HOST = /^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$/;
 const SEGMENT = /^[A-Za-z0-9._~-]{1,200}$/;
 

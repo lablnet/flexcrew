@@ -213,6 +213,7 @@ export function registerSessionIpcHandlers(
   handle('pr:suggest', () => pullRequests.suggest());
   handle('pr:draft', () => pullRequests.draft());
   handle('pr:create', (_e, input: unknown) => pullRequests.create(input));
+  handle('pr:set-host-kind', (_e, host: unknown, kind: unknown) => pullRequests.setHostKind(host, kind));
   handle('pr:merge-when-ready', () => pullRequests.mergeWhenReady());
   handle('pr:set-auto-fix', (_e, on: unknown) => pullRequests.setAutoFix(on));
 

@@ -29,6 +29,10 @@ describe('pullRequestBarModel', () => {
     expect(browser).toMatchObject({ canCreate: true, createLabel: 'Push and open page' });
     expect(browser.hint).toContain('Bitbucket');
   });
+  it('asks what kind of server it is only when the host could not be named', () => {
+    expect(pullRequestBarModel({ ...base, mode: 'browser', hostKind: 'unknown', host: 'git.example.com' }, false).askHostKind).toEqual({ host: 'git.example.com' });
+    expect(pullRequestBarModel({ ...base, mode: 'browser', hostKind: 'bitbucket-server', host: 'git.example.com' }, false).askHostKind).toBeUndefined();
+  });
   it('describes an open pull request and offers only what the host supports', () => {
     expect(pullRequestBarModel({ ...base, pullRequest: pr, checks: checks('failing', '1 of 2 checks failed') }, false)).toMatchObject({ text: '1 of 2 checks failed', tone: 'bad', link: { label: '#7' }, canAutoFix: true, canMergeWhenReady: true, canCreate: false });
     expect(pullRequestBarModel({ ...base, pullRequest: { ...pr, autoMerge: true }, checks: checks('pending', '1 of 2 checks running') }, false)).toMatchObject({ text: '1 of 2 checks running · merges when ready', tone: 'busy', canMergeWhenReady: false });

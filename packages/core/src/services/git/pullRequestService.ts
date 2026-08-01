@@ -12,9 +12,9 @@ import {
 
 export interface PullRequestDeps {
   run: CliRunner;
-  adapter(kind: GitHostKind): GitHostPort | null;
+  adapter(kind: GitHostKind, remote: GitRemote): GitHostPort | null;
   /** The user's answers for self-hosted servers (host name to kind). */
-  knownHosts?: Readonly<Record<string, GitHostKind>>;
+  knownHosts?: Readonly<Record<string, GitHostKind>> | (() => Readonly<Record<string, GitHostKind>>);
 }
 
 export interface PullRequestStatus {
@@ -48,7 +48,7 @@ export async function repositoryInfo(cwd: string, deps: Pick<PullRequestDeps, 'r
   if ((await gitText(deps.run, cwd, ['rev-parse', '--is-inside-work-tree'])) !== 'true') throw new GitHostError('This folder is not a Git repository.');
   const url = await gitText(deps.run, cwd, ['remote', 'get-url', 'origin']);
   if (!url) throw new GitHostError('This repository has no remote named "origin" to push to.');
-  const remote = detectGitHost(url, deps.knownHosts);
+  const remote = detectGitHost(url, typeof deps.knownHosts === 'function' ? deps.knownHosts() : deps.knownHosts);
   if (!remote) throw new GitHostError('FlexCrew does not understand the address of the "origin" remote.');
   const branch = await gitText(deps.run, cwd, ['symbolic-ref', '--short', '-q', 'HEAD']);
   if (!branch) throw new GitHostError('No branch is checked out. Create a branch for your changes first.');
@@ -70,7 +70,7 @@ export async function pullRequestStatus(cwd: string, deps: PullRequestDeps): Pro
   if (info.branch === info.base) {
     return { ...common, mode: 'none', reason: `You are on ${info.base}. Create a branch for your changes to open a pull request.`, pullRequest: null, checks: null, capabilities: NO_CAPABILITIES };
   }
-  const adapter = deps.adapter(info.remote.kind);
+  const adapter = deps.adapter(info.remote.kind, info.remote);
   if (!adapter) return { ...common, mode: 'browser', pullRequest: null, checks: null, capabilities: NO_CAPABILITIES };
   const availability = await adapter.availability(cwd);
   // Without the host's tool the branch can still be pushed and the page opened.
@@ -118,7 +118,7 @@ export async function createPullRequest(cwd: string, input: { title: unknown; bo
   const pushed = await deps.run('git', ['push', '--set-upstream', 'origin', `refs/heads/${info.branch}:refs/heads/${info.branch}`], { cwd });
   if (pushed.code !== 0) throw new GitHostError(`The branch could not be pushed: ${pushed.stderr.trim().split('\n').slice(-3).join(' ').slice(0, 400) || 'git push failed.'}`);
 
-  const adapter = deps.adapter(info.remote.kind);
+  const adapter = deps.adapter(info.remote.kind, info.remote);
   const available = adapter ? await adapter.availability(cwd) : { ok: false as const, reason: '' };
   if (!adapter || !available.ok) return { status: 'open-page', url: newPullRequestUrl(info.remote, info.branch, info.base) ?? info.remote.webUrl };
   const existing = await adapter.findPullRequest(cwd, info.branch);
@@ -129,7 +129,7 @@ export async function createPullRequest(cwd: string, input: { title: unknown; bo
 /** Turn on the host's own "merge when ready". Only ever called from the user's click. */
 export async function enableMergeWhenReady(cwd: string, deps: PullRequestDeps): Promise<PullRequest> {
   const info = await repositoryInfo(cwd, deps);
-  const adapter = deps.adapter(info.remote.kind);
+  const adapter = deps.adapter(info.remote.kind, info.remote);
   if (!adapter?.capabilities.autoMerge) throw new GitHostError('This host has no "merge when ready" FlexCrew can turn on.');
   const pullRequest = await adapter.findPullRequest(cwd, info.branch);
   if (!pullRequest || pullRequest.state !== 'open') throw new GitHostError('There is no open pull request for this branch.');
@@ -146,7 +146,7 @@ export interface PullRequestEvidence {
 /** Failing checks (with the end of their logs) and review comments of the branch's open pull request; null when there is none. */
 export async function pullRequestEvidence(cwd: string, deps: PullRequestDeps): Promise<PullRequestEvidence | null> {
   const info = await repositoryInfo(cwd, deps);
-  const adapter = deps.adapter(info.remote.kind);
+  const adapter = deps.adapter(info.remote.kind, info.remote);
   if (!adapter || !(await adapter.availability(cwd)).ok) return null;
   const pullRequest = await adapter.findPullRequest(cwd, info.branch);
   if (!pullRequest || pullRequest.state !== 'open') return null;

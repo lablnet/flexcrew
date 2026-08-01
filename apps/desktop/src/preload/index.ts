@@ -570,6 +570,7 @@ const agentApi = {
   suggestPullRequest: () => ipcRenderer.invoke('pr:suggest'),
   draftPullRequest: () => ipcRenderer.invoke('pr:draft'),
   createPullRequest: (input: { title: string; body: string; draft: boolean }) => ipcRenderer.invoke('pr:create', input),
+  setPullRequestHostKind: (host: string, kind: string) => ipcRenderer.invoke('pr:set-host-kind', host, kind),
   mergePullRequestWhenReady: () => ipcRenderer.invoke('pr:merge-when-ready'),
   setPullRequestAutoFix: (on: boolean) => ipcRenderer.invoke('pr:set-auto-fix', on),
   onPullRequestEvent: (cb: (event: { kind: 'fix' | 'stopped'; sessionName: string; text: string }) => void) => {

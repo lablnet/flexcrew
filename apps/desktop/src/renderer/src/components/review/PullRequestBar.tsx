@@ -1,6 +1,7 @@
 import { GitPullRequest } from 'lucide-react';
 import type { PullRequestController } from '../../hooks/usePullRequest.js';
 import type { ChecksTone } from '../../lib/pullRequest.js';
+import { HOST_KIND_CHOICES } from '../../lib/pullRequest.js';
 
 const button = 'inline-flex h-7 cursor-pointer items-center rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 text-xs text-subtle transition hover:bg-white/[0.08] hover:text-white disabled:cursor-default disabled:opacity-40';
 const field = 'w-full rounded-lg border border-white/10 bg-surface-input px-2.5 py-1.5 text-xs text-white outline-none focus:border-brand/50';
@@ -30,6 +31,15 @@ export function PullRequestBar({ pr }: { pr: PullRequestController }) {
         )}
         <button type="button" onClick={() => void pr.refresh()} disabled={pr.busy} title="Check the pull request again" className={button}>Check</button>
       </div>
+      {model.askHostKind && (
+        <label className="mt-1 flex items-center gap-2 text-[11px] text-subtle">
+          What kind of server is {model.askHostKind.host}?
+          <select aria-label="Kind of Git server" defaultValue="" disabled={pr.busy} onChange={event => { if (event.target.value) pr.chooseHostKind(model.askHostKind!.host, event.target.value); }} className="rounded-lg border border-white/10 bg-surface-input px-2 py-1 text-xs text-white">
+            <option value="" disabled>Choose…</option>
+            {HOST_KIND_CHOICES.map(choice => <option key={choice.kind} value={choice.kind}>{choice.label}</option>)}
+          </select>
+        </label>
+      )}
       {model.failingChecks.length > 0 && <p aria-label="Failing checks" className="m-0 mt-1 truncate text-[11px] text-red-400" title={model.failingChecks.join(', ')}>Failing: {model.failingChecks.join(', ')}</p>}
       {(pr.error || model.hint) && <p className={`m-0 mt-1 text-[11px] ${pr.error ? 'text-amber-300' : 'text-subtle'}`}>{pr.error ?? model.hint}</p>}
       {pr.form && (

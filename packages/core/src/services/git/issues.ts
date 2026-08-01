@@ -13,7 +13,7 @@ export type IssuesAvailability = { available: true } | { available: false; reaso
 
 async function issueAdapter(cwd: string, deps: PullRequestDeps): Promise<GitHostPort & Required<Pick<GitHostPort, 'listIssues' | 'getIssue'>>> {
   const info = await repositoryInfo(cwd, deps);
-  const adapter = deps.adapter(info.remote.kind);
+  const adapter = deps.adapter(info.remote.kind, info.remote);
   if (!adapter?.capabilities.issues || !adapter.listIssues || !adapter.getIssue) throw new GitHostError('FlexCrew cannot read issues on this host yet.');
   const availability = await adapter.availability(cwd);
   if (!availability.ok) throw new GitHostError(availability.reason);

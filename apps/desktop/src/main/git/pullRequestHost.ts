@@ -8,6 +8,7 @@ import {
   createPullRequest, enableMergeWhenReady, pullRequestDraftInput, pullRequestEvidence, pullRequestStatus, suggestPullRequestText,
   type PullRequestDeps,
 } from '@flexcrew/core/services/git/pullRequestService.js';
+import { parseHostKindAnswer, type GitHostKind } from '@flexcrew/core/services/git/gitHost.js';
 import { parsePrDraft, prDraftPrompt } from '@flexcrew/core/services/git/prDraft.js';
 import type { CreatePullRequestOutcome, PullRequestView } from '../../shared/types/pullRequest.js';
 
@@ -23,6 +24,8 @@ export interface PullRequestHostDeps {
   /** The open chat when it is a Code chat with a folder; null otherwise. */
   current(): OpenCodeChat | null;
   openExternal(url: string): void;
+  /** Save the user's answer to "what kind of server is this?" for a self-hosted host name. */
+  rememberHostKind(host: string, kind: Exclude<GitHostKind, 'unknown'>): void;
   /** Hand a message to the open chat's queue (the renderer sends it like a typed message). */
   sendToChat(sessionName: string, text: string): void;
   notify(sessionName: string, text: string): void;
@@ -77,6 +80,14 @@ export function createPullRequestHost(deps: PullRequestHostDeps) {
       // Only https pages of the repository's own host are ever opened.
       if (result.status === 'open-page' && result.url.startsWith('https://')) deps.openExternal(result.url);
       return { result, view: await view(open) };
+    },
+
+    /** The user's answer for a server FlexCrew could not name; the status is read again with it. */
+    async setHostKind(host: unknown, kind: unknown): Promise<PullRequestView> {
+      const open = chat();
+      const answer = parseHostKindAnswer(host, kind);
+      deps.rememberHostKind(answer.host, answer.kind);
+      return view(open);
     },
 
     async mergeWhenReady(): Promise<PullRequestView> {

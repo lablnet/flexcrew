@@ -12,6 +12,7 @@ function setup(options: { remote?: string; ask?: (prompt: string) => Promise<str
   const notes: string[] = [];
   const opened: string[] = [];
   const pushes: string[] = [];
+  const remembered: Array<[string, string]> = [];
   const run: CliRunner = async (_command, args) => {
     const line = args.join(' ');
     const ok = (stdout: string) => ({ code: 0, stdout, stderr: '' });
@@ -37,18 +38,31 @@ function setup(options: { remote?: string; ask?: (prompt: string) => Promise<str
     git: { run, adapter: kind => (kind === 'github' ? adapter : null) },
     current: () => open,
     openExternal: url => opened.push(url),
+    rememberHostKind: (host, kind) => { remembered.push([host, kind]); },
     sendToChat: (name, text) => sent.push([name, text]),
     notify: (_name, text) => notes.push(text),
     ask: options.ask,
   });
   return {
-    host, sent, notes, opened, pushes,
+    host, sent, notes, opened, pushes, remembered,
     setOpen: (next: OpenCodeChat | null) => { open = next; },
     fail: (id: string) => { checks = [{ id, name: `build ${id}`, state: 'failing' }]; },
     noPullRequest: () => { existing = null; },
     finish: (state: PullRequest['state']) => { existing = { ...PR, state }; },
   };
 }
+
+describe('pull request host: self-hosted servers', () => {
+  it('saves a valid answer for a host name and refuses anything else', async () => {
+    const { host, remembered } = setup();
+    await host.setHostKind('git.example.com', 'gitea');
+    expect(remembered).toEqual([['git.example.com', 'gitea']]);
+    await expect(host.setHostKind('Not A Host', 'gitea')).rejects.toThrow(/server name/);
+    await expect(host.setHostKind('git.example.com', 'unknown')).rejects.toThrow(/Choose/);
+    await expect(host.setHostKind('git.example.com', { toString: () => 'gitea' })).rejects.toThrow(/Choose/);
+    expect(remembered).toHaveLength(1);
+  });
+});
 
 describe('pull request host', () => {
   it('needs an open Code chat with a folder', async () => {

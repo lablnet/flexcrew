@@ -42,6 +42,8 @@ import { createSessionNotesHost } from './sessions/sessionNotesHost.js';
 import { createRemoteChats } from './remote/remoteChats.js';
 import { remoteHost } from './remote/remoteHost.js';
 import { createPullRequestHost } from './git/pullRequestHost.js';
+import type { PullRequestDeps } from '@flexcrew/core/services/git/pullRequestService.js';
+import type { GitHostKind } from '@flexcrew/core/services/git/gitHost.js';
 import { startPullRequestMonitor } from './git/prMonitor.js';
 import { createIssueHost } from './git/issueHost.js';
 import { createRaceHost } from './race/raceHost.js';
@@ -393,9 +395,23 @@ export function revertSessionFile(input: unknown): RevertResult {
   return revertFileChange(agent.workspace.root, { path: change.path, before: change.before, revision: change.revision, omitted: change.omitted });
 }
 
+/** How Git hosts are reached: the user's CLIs, and the server kinds they told us for self-hosted names. */
+const gitHostDeps: PullRequestDeps = {
+  run: nodeCliRunner,
+  adapter: (kind, remote) => gitHostAdapter(kind, remote),
+  knownHosts: () => desktopSettings.store.read().preferences.gitHostKinds,
+};
+
+/** Remember what kind of server a self-hosted name is; only the saved answers change. */
+function rememberGitHostKind(host: string, kind: Exclude<GitHostKind, 'unknown'>): void {
+  const settings = desktopSettings.store.read();
+  const gitHostKinds = { ...settings.preferences.gitHostKinds, [host]: kind };
+  desktopSettings.store.save({ ...settings, preferences: { ...settings.preferences, gitHostKinds } }, settings.revision);
+}
+
 /** Pull requests of the open Code chat: create, checks, merge when ready, opt-in auto-fix. */
 export const pullRequests = createPullRequestHost({
-  git: { run: nodeCliRunner, adapter: kind => gitHostAdapter(kind) },
+  git: gitHostDeps,
   current: () => {
     const config = agentSession.config;
     const agent = agentSession.boot?.agent;
@@ -403,6 +419,7 @@ export const pullRequests = createPullRequestHost({
     return { sessionName: config.sessionName || 'default', folder: agent.workspace.root, processing: turns.processing };
   },
   openExternal: url => { void shell.openExternal(url); },
+  rememberHostKind: rememberGitHostKind,
   // The renderer puts the message into the chat's normal queue, like a typed message.
   sendToChat: (sessionName, text) => emit('pr:event', { kind: 'fix', sessionName, text }),
   notify: (sessionName, text) => emit('pr:event', { kind: 'stopped', sessionName, text }),
@@ -529,7 +546,7 @@ export const timeline = createTimelineHost({
 
 /** "Start from an issue" for the open Code chat. */
 export const issues = createIssueHost({
-  git: { run: nodeCliRunner, adapter: kind => gitHostAdapter(kind) },
+  git: gitHostDeps,
   current: () => {
     const config = agentSession.config;
     const agent = agentSession.boot?.agent;
@@ -856,7 +873,7 @@ export const {
 /** Triggered runs: schedules that work in their own worktree, open a draft pull request, or start from an event. */
 const triggeredRuns = createTriggeredRuns({
   store: new AutomationStore(join(getFlexCrewHome(), 'schedule-automation.json')),
-  git: { run: nodeCliRunner, adapter: kind => gitHostAdapter(kind) },
+  git: gitHostDeps,
   enableWorktree: async () => (await worktrees.enable()).branch,
 });
 

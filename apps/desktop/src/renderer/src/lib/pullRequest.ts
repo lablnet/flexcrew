@@ -1,3 +1,4 @@
+import { SELECTABLE_HOST_KINDS } from '@flexcrew/core/services/git/gitHost.js';
 import type { PullRequestView } from '../../../shared/types/pullRequest.js';
 
 /** Pure view rules of the pull-request bar: what it says and which controls it offers. */
@@ -17,7 +18,12 @@ export interface PullRequestBarModel {
   canMergeWhenReady: boolean;
   /** Names of checks that failed (at most 5, each cut short), for a line under the bar; plain text from the host. */
   failingChecks: string[];
+  /** FlexCrew could not tell what kind of server this is; the bar asks once and remembers the answer. */
+  askHostKind?: { host: string };
 }
+
+/** What a person can pick for a server FlexCrew could not name (the same list core validates against). */
+export const HOST_KIND_CHOICES = SELECTABLE_HOST_KINDS;
 
 const HOST_NAMES: Record<string, string> = {
   github: 'GitHub', gitlab: 'GitLab', 'bitbucket-cloud': 'Bitbucket', 'bitbucket-server': 'Bitbucket', 'azure-devops': 'Azure DevOps', gitea: 'Gitea',
@@ -29,7 +35,8 @@ export function pullRequestBarModel(view: PullRequestView | null, loading: boole
   if (view.mode === 'none') return { ...none, text: 'No pull request', hint: view.reason };
   const host = HOST_NAMES[view.hostKind ?? ''] ?? view.host ?? 'the host';
   if (view.mode === 'browser') {
-    return { ...none, text: `${view.branch} → ${view.base}`, hint: view.reason ?? `FlexCrew cannot create pull requests on ${host} yet. It pushes the branch and opens the page.`, canCreate: true, createLabel: 'Push and open page' };
+    const unnamed = view.hostKind === 'unknown' && view.host ? { askHostKind: { host: view.host } } : {};
+    return { ...none, ...unnamed, text: `${view.branch} → ${view.base}`, hint: view.reason ?? `FlexCrew cannot create pull requests on ${host} yet. It pushes the branch and opens the page.`, canCreate: true, createLabel: 'Push and open page' };
   }
   const pr = view.pullRequest;
   if (!pr) return { ...none, text: `${view.branch} → ${view.base}`, hint: view.reason, canCreate: true };

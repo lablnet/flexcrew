@@ -82,6 +82,7 @@ export function usePullRequest({ active, sessionName }: PullRequestOptions) {
     cancelCreate: useCallback(() => setForm(null), []),
     submit,
     toggleAutoFix: useCallback(() => void run(() => window.agentApi.setPullRequestAutoFix(!(view?.autoFix === true)), 'Auto-fix could not be changed.'), [run, view]),
+    chooseHostKind: useCallback((host: string, kind: string) => void run(() => window.agentApi.setPullRequestHostKind(host, kind), 'That answer could not be saved.'), [run]),
     mergeWhenReady: useCallback(() => void run(() => window.agentApi.mergePullRequestWhenReady(), 'Merge when ready could not be turned on.'), [run]),
     openLink: useCallback((url: string) => { if (isOpenablePullRequestUrl(url)) window.open(url, '_blank', 'noopener'); }, []),
   };

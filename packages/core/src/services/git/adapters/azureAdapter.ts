@@ -1,0 +1,97 @@
+import { isSafeBranchName, type GitRemote } from '../gitHost.js';
+import { GitHostError, PR_LIMITS, type CheckRun, type CheckState, type CliRunner, type GitHostPort, type PullRequest } from '../pullRequests.js';
+
+const INSTALL = 'The Azure CLI (az) is not installed. Install it from https://learn.microsoft.com/cli/azure/install-azure-cli, add its DevOps extension ("az extension add --name azure-devops") and run "az login".';
+
+function json(text: string, what: string): unknown {
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new GitHostError(`Azure DevOps returned ${what} FlexCrew could not read.`);
+  }
+}
+
+const branchName = (ref: unknown) => String(ref ?? '').replace(/^refs\/heads\//, '');
+
+function pullRequest(value: unknown): PullRequest {
+  const raw = (value ?? {}) as Record<string, unknown>;
+  const repository = (raw.repository ?? {}) as Record<string, unknown>;
+  if (typeof raw.pullRequestId !== 'number' || typeof repository.webUrl !== 'string') throw new GitHostError('Azure DevOps returned a pull request FlexCrew could not read.');
+  const status = String(raw.status);
+  return {
+    number: raw.pullRequestId,
+    url: `${repository.webUrl}/pullrequest/${raw.pullRequestId}`,
+    title: String(raw.title ?? ''),
+    state: status === 'completed' ? 'merged' : status === 'abandoned' ? 'closed' : 'open',
+    draft: raw.isDraft === true,
+    head: branchName(raw.sourceRefName),
+    base: branchName(raw.targetRefName),
+    autoMerge: !!raw.autoCompleteSetBy,
+  };
+}
+
+const POLICY: Record<string, CheckState> = { approved: 'passing', rejected: 'failing', broken: 'failing', queued: 'pending', running: 'pending', notApplicable: 'skipped' };
+
+/**
+ * Azure DevOps Repos through the `az` command-line tool and its `azure-devops` extension, which
+ * keep the user's sign-in. The organisation, project and repository come from the remote, so
+ * nothing depends on `az devops configure`.
+ */
+export function createAzureAdapter(run: CliRunner, remote: Pick<GitRemote, 'owner' | 'repo'>): GitHostPort {
+  const [org = '', project = ''] = remote.owner.split('/');
+  const scope = ['--organization', `https://dev.azure.com/${org}`, '--project', project, '--output', 'json'];
+  const az = async (cwd: string, args: readonly string[], what: string) => {
+    const result = await run('az', [...args, ...scope], { cwd });
+    if (result.missing) throw new GitHostError(INSTALL);
+    if (result.code !== 0) throw new GitHostError(`${what}: ${result.stderr.trim().split('\n').slice(-3).join(' ').slice(0, 400) || 'az failed.'}`);
+    return result.stdout;
+  };
+
+  return {
+    kind: 'azure-devops',
+    capabilities: { checks: true, failedLog: false, reviewComments: false, autoMerge: true },
+
+    async availability(cwd) {
+      const result = await run('az', ['account', 'show', '--output', 'none'], { cwd });
+      if (result.missing) return { ok: false, reason: INSTALL };
+      return result.code === 0 ? { ok: true } : { ok: false, reason: 'The Azure CLI is not signed in. Run "az login" in a terminal.' };
+    },
+
+    async findPullRequest(cwd, branch) {
+      if (!isSafeBranchName(branch)) throw new GitHostError('That branch name cannot be used.');
+      const list = json(await az(cwd, ['repos', 'pr', 'list', '--repository', remote.repo, '--source-branch', branch, '--status', 'all', '--top', '1'], 'Could not look up the pull request'), 'pull requests');
+      return Array.isArray(list) && list.length ? pullRequest(list[0]) : null;
+    },
+
+    async createPullRequest(cwd, draft) {
+      if (!isSafeBranchName(draft.head) || !isSafeBranchName(draft.base)) throw new GitHostError('That branch name cannot be used.');
+      const created = await az(cwd, [
+        'repos', 'pr', 'create', '--repository', remote.repo, '--source-branch', draft.head, '--target-branch', draft.base,
+        '--title', draft.title, '--description', draft.body, '--draft', draft.draft ? 'true' : 'false',
+      ], 'The pull request was not created');
+      return pullRequest(json(created, 'a pull request'));
+    },
+
+    async getChecks(cwd, pr) {
+      const policies = json(await az(cwd, ['repos', 'pr', 'policy', 'list', '--id', String(pr.number)], 'Could not read the policies'), 'policies');
+      return (Array.isArray(policies) ? policies : []).slice(0, PR_LIMITS.checks).map((entry): CheckRun => {
+        const raw = (entry ?? {}) as Record<string, unknown>;
+        const configuration = (raw.configuration ?? {}) as { type?: { displayName?: unknown }; settings?: { displayName?: unknown } };
+        const name = String(configuration.settings?.displayName ?? configuration.type?.displayName ?? 'policy');
+        return { id: `policy:${String(raw.evaluationId)}`, name, state: POLICY[String(raw.status)] ?? 'pending' };
+      });
+    },
+
+    async listReviewComments() {
+      return [];
+    },
+
+    async getFailedLog() {
+      return '';
+    },
+
+    async enableAutoMerge(cwd, pr) {
+      await az(cwd, ['repos', 'pr', 'update', '--id', String(pr.number), '--auto-complete', 'true'], 'Merge when ready could not be turned on');
+    },
+  };
+}

@@ -77,6 +77,8 @@ export const preferencesSchema = z.object({
   worktreeBranchPrefix: z.string().trim().refine(isValidBranchPrefix, { message: 'Use letters, digits, dots, dashes and underscores, with / between parts (for example flexcrew or feat/ai).' }).default(DEFAULT_BRANCH_PREFIX),
   /** Chats that may work at the same time; further ones wait. Protects memory and tokens. */
   maxRunningSessions: z.number().int().min(1).max(32).default(8),
+  /** What kind of Git server a self-hosted host name is (host to kind), asked once from the pull request bar. */
+  gitHostKinds: z.record(z.string().regex(/^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$/), z.enum(['github', 'gitlab', 'bitbucket-cloud', 'bitbucket-server', 'azure-devops', 'gitea'])).refine(value => Object.keys(value).length <= 50, { message: 'Too many saved hosts.' }).default({}),
   autoCompact: z.boolean().default(true),
   autoCompactThreshold: z.number().min(0.1).max(1).default(0.85),
   stream: z.boolean().default(true),

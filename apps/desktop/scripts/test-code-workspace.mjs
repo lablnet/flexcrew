@@ -922,8 +922,18 @@ try {
     const capped = await evaluate(`window.agentApi.sendMessage('one too many')`);
     assert.equal(capped.started, false, 'A chat over the cap must not start');
     assert.equal((await evaluate('window.agentApi.getState()')).messages.length, beforeCap, 'A refused message must not be added to the chat');
-    assert.ok((await evaluate('window.__errors')).some(m => m.includes('already working')), 'The cap must be explained');
+    assert.equal(capped.waitingForSlot, true, 'A message over the cap is told to wait for a slot (the queue offers it again), not reported as an error');
+    const slashCapped = await evaluate(`window.agentApi.sendMessage('/context')`);
+    assert.equal(slashCapped.waitingForSlot, undefined, 'A slash command never waits for a slot');
+    assert.ok((await evaluate('window.__errors')).some(m => m.includes('already working')), 'A command over the cap still explains the cap');
+    // Typed in the composer, a message over the cap waits in the queue and starts by itself when a slot frees.
+    await setComposer('queued over the cap');
+    await evaluate(`document.querySelector('textarea:not([disabled]):not([aria-label="Comment"])').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))`);
+    await sleep(1500);
+    assert.equal((await evaluate('window.agentApi.getState()')).messages.some(m => m.content === 'queued over the cap'), false, 'The message waits while every slot is taken');
     releaseHeld();
+    await waitFor(async () => (await evaluate('window.agentApi.getState()')).messages.some(m => m.content === 'queued over the cap'), 'The waiting message did not start when a slot freed', 30000);
+    await idle();
     await waitFor(async () => (await activity()).running.length === 0, 'Chat A did not finish');
     await openChat(chatA);
     await idle();

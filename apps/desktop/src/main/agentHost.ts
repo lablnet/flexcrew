@@ -757,6 +757,11 @@ const externalTurns = new ExternalTurnWriter({
     pushState();
   },
 });
+/** Whether the open chat may not start a turn now because the cap on working chats is reached. */
+export function isAtRunningCap(): boolean {
+  return !hosts.canStart(hosts.active);
+}
+
 /** Refuses a new turn when the cap on working chats is reached; the message is kept by the queue. */
 function mayStartTurn(): boolean {
   if (hosts.canStart(hosts.active)) return true;

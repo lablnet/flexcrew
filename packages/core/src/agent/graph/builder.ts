@@ -9,6 +9,8 @@ import {
   mentionsProtectedSkillPath,
   skillDisclosureGuard,
 } from '../../services/skills/SkillProtection.js';
+import { DesignCanvasStore } from '../../services/design/designCanvasStore.js';
+import { DiagramStore } from '../../services/diagram/diagramStore.js';
 import { withFinanceContext } from '../../services/finance/context.js';
 import { withDataHubBrowserContext } from '../../services/datahub/browserBridge.js';
 import { withDesktopControlContext } from '../../services/bridge/desktopControlBridge.js';
@@ -162,9 +164,17 @@ export function wrapAgentTool(
       );
     const desktopSession = owningSessionName(agent);
     const isDesktopControlEligible = isCodeOrCoworkAgent(agent) && Boolean(agent.config.desktopControlEnabled);
-    const invokeWithDesktop = isDesktopControlEligible
+    const invokeWithControl = isDesktopControlEligible
       ? () => withDesktopControlContext(desktopSession, config?.signal, invoke)
       : invoke;
+    // Design and Diagram tools read "the" canvas; bind it to this agent's own chat so chats can run in parallel.
+    const canvasRoot = agent.config.sessionStoreRoot;
+    const invokeWithDesktop =
+      canvasRoot && agent.agentMode === 'design'
+        ? () => DesignCanvasStore.run(canvasRoot, agent.sessionName, invokeWithControl)
+        : canvasRoot && agent.agentMode === 'diagram'
+          ? () => DiagramStore.run(canvasRoot, agent.sessionName, invokeWithControl)
+          : invokeWithControl;
     let rawResult: unknown;
     try {
       rawResult = await (isBrowserEligible

@@ -18,7 +18,7 @@ const desktop = resolve(dirname(fileURLToPath(import.meta.url)), '..');
  * `--only <name>[,<name>...]` (or FLEXCREW_TEST_ONLY=<names>), after the groups it needs
  * (`group(name, needs, ...)` below). `--list` prints the names; no selection runs everything.
  */
-const GROUP_NAMES = ['deep-links', 'terminal', 'context', 'plan-modes', 'auto-mode', 'spending', 'file-pane', 'changes-pane', 'code-review', 'screenshots', 'parallel', 'suggestions', 'worktree', 'pull-request', 'other-chats', 'preview', 'test-results', 'terminal-isolation', 'new-chat', 'race', 'timeline', 'dock', 'tasks', 'design-compare', 'remote', 'remote-chat', 'skill-recorder', 'voice-tasks', 'crew', 'pop-out', 'chat-window', 'schedules', 'layout'];
+const GROUP_NAMES = ['deep-links', 'terminal', 'context', 'plan-modes', 'auto-mode', 'spending', 'file-pane', 'changes-pane', 'code-review', 'screenshots', 'parallel', 'parallel-modes', 'suggestions', 'worktree', 'pull-request', 'other-chats', 'preview', 'test-results', 'terminal-isolation', 'new-chat', 'race', 'timeline', 'dock', 'tasks', 'design-compare', 'remote', 'remote-chat', 'skill-recorder', 'voice-tasks', 'crew', 'pop-out', 'chat-window', 'schedules', 'layout'];
 function selectedGroups() {
   const args = process.argv.slice(2);
   const index = args.findIndex(arg => arg === '--only' || arg.startsWith('--only='));
@@ -939,6 +939,32 @@ try {
     await idle();
     step('parallel: no more chats work at once than "Maximum running chats" allows');
 
+  });
+
+  group('parallel-modes', ['parallel'], async () => {
+  // ---- Design, Diagram, Finance and DataHub chats work in the background too -------------------------
+    await setLimits({ maxRunningSessions: 3 });
+    for (const mode of ['design', 'diagram', 'finance', 'datahub']) {
+      await evaluate(`window.agentApi.newSession(${JSON.stringify(mode)})`);
+      await waitFor(async () => (await evaluate('window.agentApi.getState()')).agentMode === mode, `The ${mode} chat did not open`);
+      // Design chats need their output folder before they can work.
+      if (mode === 'design') await evaluate(`window.agentApi.setDesignWorkspace(${JSON.stringify(project)})`);
+      const modeChat = (await evaluate('window.agentApi.getState()')).sessionName;
+      script = [{ hold: `${mode} finished in the background.` }];
+      void evaluate(`window.agentApi.sendMessage('long ${mode} task')`);
+      await waitFor(async () => (await activity()).running.includes(modeChat), `The ${mode} chat did not start working`);
+      await sleep(200);
+      await openChat(chatB);
+      assert.equal((await evaluate('window.agentApi.getState()')).sessionName, chatB, `Leaving the ${mode} chat must open the other chat`);
+      assert.ok((await activity()).running.includes(modeChat), `The ${mode} chat must keep working in the background`);
+      releaseHeld();
+      await waitFor(async () => (await activity()).finished.includes(modeChat), `The ${mode} chat did not finish in the background`);
+      await openChat(modeChat);
+      const reopened = await evaluate('window.agentApi.getState()');
+      assert.ok(reopened.messages.some(m => String(m.content).includes(`${mode} finished in the background.`)), `The ${mode} chat lost its answer`);
+      step(`parallel-modes: a ${mode} chat finishes in the background and keeps its answer`);
+    }
+    await openChat(chatB);
   });
 
   group('suggestions', ['deep-links'], async () => {

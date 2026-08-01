@@ -17,17 +17,19 @@ export function getDesignDocument(sessionName: string) {
 }
 
 export function patchDesignDocument(sessionName: string, patch: DesignCanvasPatch): DesignDocument {
-  DesignCanvasStore.setContext(desktopSessionStoreRoot(), sessionName);
-  let doc = DesignCanvasStore.load();
-  const artboard = DesignCanvasStore.getArtboard(doc, patch.artboardId);
-  doc = DesignCanvasStore.upsertElements(
-    doc,
-    artboard.id,
-    patch.elements ?? [],
-    patch.removeElementIds ?? [],
-  );
-  DesignCanvasStore.save(doc);
-  return doc;
+  // Scoped to this call: a chat working in parallel keeps its own canvas.
+  return DesignCanvasStore.run(desktopSessionStoreRoot(), sessionName, () => {
+    let doc = DesignCanvasStore.load();
+    const artboard = DesignCanvasStore.getArtboard(doc, patch.artboardId);
+    doc = DesignCanvasStore.upsertElements(
+      doc,
+      artboard.id,
+      patch.elements ?? [],
+      patch.removeElementIds ?? [],
+    );
+    DesignCanvasStore.save(doc);
+    return doc;
+  });
 }
 
 export async function exportDesignToFile(

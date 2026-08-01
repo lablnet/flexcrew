@@ -12,6 +12,7 @@ import { configureBrowserNetwork } from './browser/browserNetwork.js';
 import { dataHubBrowser } from './browser/datahubBrowser.js';
 import { chromeBridgeServer } from './browser/chromeBridgeServer.js';
 import { trustApplicationContents } from './ipcSecurity.js';
+import { createAgentBrowserBridge } from './browser/datahubAgentBridge.js';
 import { setDataHubBrowserBridge } from '@flexcrew/core/services/datahub/browserBridge.js';
 import { registerIpcHandlers } from './ipc.js';
 import { registerDiagramRenderBridge } from './diagramHandlers.js';
@@ -146,7 +147,7 @@ function createWindow(logoPath: string): BrowserWindow {
   });
   trustApplicationContents(mainWindow.webContents);
   dataHubBrowser.attachWindow(mainWindow);
-  setDataHubBrowserBridge(dataHubBrowser);
+  setDataHubBrowserBridge(createAgentBrowserBridge(dataHubBrowser));
   setBackgroundBrowser(backgroundBrowserHost);
   setDesignComparer(createDesktopDesignComparer());
 

@@ -9,3 +9,5 @@ export * from './kokoroVoices.js';
 export * from './transcriptFilter.js';
 export * from './speechRate.js';
 export * from './callSummary.js';
+export * from './chatAnnouncements.js';
+export * from './newSessionTask.js';

@@ -392,4 +392,16 @@ describe('SessionHostRegistry', () => {
     instance.closeBeside();
     expect(instance.besideName()).toBeUndefined();
   });
+
+  it('reports a chat whose turn ended before it was left as finished, until it is opened', () => {
+    const { instance, show } = registry();
+    show('code-a');
+    show('code-b');
+    instance.markFinished('code-a');
+    expect(instance.finished()).toEqual(['code-a']);
+    instance.markFinished('code-b');
+    expect(instance.finished()).toEqual(['code-a']);
+    show('code-a');
+    expect(instance.finished()).toEqual([]);
+  });
 });

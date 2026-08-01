@@ -24,7 +24,10 @@ function runFlexcrewTaskTool() {
     description: RUN_FLEXCREW_TASK_TOOL.description,
     parameters: {
       type: 'object',
-      properties: { task: { type: 'string', description: RUN_FLEXCREW_TASK_TOOL.taskDescription } },
+      properties: {
+        task: { type: 'string', description: RUN_FLEXCREW_TASK_TOOL.taskDescription },
+        new_session: { type: 'boolean', description: RUN_FLEXCREW_TASK_TOOL.newSessionDescription },
+      },
       required: ['task'],
     },
   };

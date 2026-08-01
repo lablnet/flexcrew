@@ -183,6 +183,8 @@ export function useVoiceSettings({ snapshot, onSaved, onDirty }: UseVoiceSetting
     speechRateRange: { min: SPEECH_RATE_MIN, max: SPEECH_RATE_MAX, step: SPEECH_RATE_STEP },
     /** "Add a summary to the chat when a call ends" (on unless the user turned it off). */
     callSummaryEnabled: prefs.draft.voiceCallSummary !== false,
+    /** "Say when other chats finish during a call" (on unless the user turned it off). */
+    announceChatsEnabled: prefs.draft.voiceAnnounceChats !== false,
     offlineModels,
     audioInputs,
     videoInputs,

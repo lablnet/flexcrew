@@ -1,4 +1,4 @@
-import type { VoiceCallResolution } from '@flexcrew/core/services/voice/index.js';
+import { liveAnnouncementPrompt, type VoiceCallResolution } from '@flexcrew/core/services/voice/index.js';
 import type { AgentApi } from '../../../../../shared/types/api.js';
 import { ipcErrorMessage } from '../../ipcError.js';
 import { startAudioCapture, startRemoteAudioMeter, type AudioCaptureHandle } from '../audioCaptureWorklet.js';
@@ -128,6 +128,13 @@ export class OpenAIRealtimeEngine implements CallEngine {
   setMuted(muted: boolean): void {
     this.muted = muted;
     if (muted) this.emit({ type: 'input-level', level: 0 });
+  }
+
+  /** Have the model say a status notice (another chat finished); it is not something the user said. */
+  announce(text: string): boolean {
+    if (this.disposed) return false;
+    this.sendText(liveAnnouncementPrompt(text));
+    return true;
   }
 
   sendText(text: string): void {
@@ -275,8 +282,11 @@ export class OpenAIRealtimeEngine implements CallEngine {
   /** Run a model-requested tool and always answer the call id, even on failure, so the model never stalls. */
   private handleFunctionCall(callId: string, name: string, rawArgs: string): void {
     let task = '';
+    let newSession = false;
     try {
-      task = (JSON.parse(rawArgs || '{}') as { task?: unknown }).task?.toString() ?? '';
+      const args = JSON.parse(rawArgs || '{}') as { task?: unknown; new_session?: unknown };
+      task = args.task?.toString() ?? '';
+      newSession = args.new_session === true;
     } catch {
       task = rawArgs;
     }
@@ -289,7 +299,7 @@ export class OpenAIRealtimeEngine implements CallEngine {
     this.emit({ type: 'state', event: { type: 'TOOL_START', label: WORKSPACE_TASK_LABEL } });
     this.emit({ type: 'transcript', role: 'tool', text: `Running task: ${task}`, final: true });
     this.api
-      .runVoiceAgentTask(task)
+      .runVoiceAgentTask(task, { newSession })
       .catch((e: unknown) => `Error: the workspace task failed — ${ipcErrorMessage(e, 'unknown error')}`)
       .then((output) => {
         if (this.disposed) return;

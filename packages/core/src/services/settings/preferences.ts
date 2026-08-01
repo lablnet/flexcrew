@@ -131,6 +131,8 @@ export const preferencesSchema = z.object({
   voiceInterruptBySpeaking: z.boolean().default(false),
   /** After a voice call ends, add a short assistant note to the chat (topics, decisions, follow-ups). Very short calls are skipped. */
   voiceCallSummary: z.boolean().default(true),
+  /** During a call, say when another chat finishes or needs the user. */
+  voiceAnnounceChats: z.boolean().default(true),
   crewEnabled: z.boolean().default(false),
   crewCharacterId: z.enum(['spark', 'bolt', 'hoot', 'sprout', 'custom']).default('spark'),
   crewFollowAgentMode: z.boolean().default(false),

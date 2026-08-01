@@ -324,6 +324,7 @@ export function App() {
   );
 
   const coworkProjects = agent.state?.coworkProjects ?? [];
+  const chatTitleOf = useCallback((name: string) => titleFor(name, sessionTitle(name, coworkProjects)), [titleFor, coworkProjects]);
   // Palette recents: archived chats are left out, pinned chats come first.
   const paletteSessions = useMemo(
     () => agent.sessions
@@ -382,6 +383,9 @@ export function App() {
       preferredCameraDeviceId={voicePrefs?.voiceCameraDeviceId || undefined}
       interruptBySpeaking={!!voicePrefs?.voiceInterruptBySpeaking}
       callSummary={voicePrefs?.voiceCallSummary !== false}
+      announceChats={voicePrefs?.voiceAnnounceChats !== false}
+      chatActivity={activity}
+      chatTitle={chatTitleOf}
       pushToTalkKey={voicePrefs?.voicePushToTalkKey ?? 'Alt+Space'}
       inputDeviceId={voicePrefs?.voiceInputDeviceId ?? ''}
       toggleCrew={crewWindow.toggle}

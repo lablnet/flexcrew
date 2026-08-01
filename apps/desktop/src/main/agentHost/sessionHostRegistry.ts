@@ -183,6 +183,16 @@ export class SessionHostRegistry<H extends SessionHostLike> {
     this.changed();
   }
 
+  /**
+   * A chat's turn ended before the user moved away from it (a quick background task), so it was
+   * never parked. Report it as finished like any other background chat, until it is opened.
+   */
+  markFinished(sessionName: string): void {
+    if (this.current.sessionName() === sessionName || this.finishedChats.has(sessionName)) return;
+    this.finishedChats.add(sessionName);
+    this.changed();
+  }
+
   /** The user has seen this chat's result. */
   acknowledge(sessionName: string): void {
     if (this.finishedChats.delete(sessionName)) this.changed();

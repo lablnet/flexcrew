@@ -45,6 +45,7 @@ import { createPullRequestHost } from './git/pullRequestHost.js';
 import { startPullRequestMonitor } from './git/prMonitor.js';
 import { createIssueHost } from './git/issueHost.js';
 import { createRaceHost } from './race/raceHost.js';
+import { createVoiceTaskHost } from './voice/voiceTaskHost.js';
 import { createTimelineHost } from './timeline/timelineHost.js';
 import { createTriggeredRuns } from './schedules/triggeredRuns.js';
 import { AUTOMATION_LIMITS, AutomationStore, type ScheduleAutomation } from '@flexcrew/core/services/schedule/automation.js';
@@ -457,12 +458,39 @@ export const races = createRaceHost({
 
 /** A chat name no race candidate or fork has taken (names carry a millisecond timestamp). */
 function uniqueCodeChatName(): string {
-  let name = freshSessionName('build');
+  return uniqueChatName('build');
+}
+
+function uniqueChatName(mode: AgentMode): string {
+  let name = freshSessionName(mode);
   while (chatModels.get(name) || takenChatNames.has(name)) name = `${name}-${Math.random().toString(36).slice(2, 6)}`;
   takenChatNames.add(name);
   return name;
 }
 const takenChatNames = new Set<string>();
+
+/** "In a new chat" for a task spoken in a voice call: starts in the background and the call stays where it is. */
+export const voiceTasks = createVoiceTaskHost({
+  current: () => {
+    const config = agentSession.config;
+    if (!config || schedules.viewingScheduleRun) return null;
+    return { name: config.sessionName || 'default', mode: config.agentMode ?? 'build', remote: !!config.remote };
+  },
+  // A new chat needs a free slot of its own; the open chat's slot (if it works) is not free.
+  atCap: () => hosts.running().length >= desktopSettings.store.read().preferences.maxRunningSessions,
+  newChatName: mode => uniqueChatName(mode as AgentMode),
+  createChat: async (mode, name) => { await agentSession.createSession(mode as AgentMode, name, { keepWorkspace: true }); },
+  // A turn resolves when it ends; the voice task only needs to know it is running.
+  startTurn: text => new Promise<boolean>(resolve => {
+    let settled = false;
+    const done = (started: boolean) => { if (settled) return; settled = true; clearInterval(timer); resolve(started); };
+    const timer = setInterval(() => { if (turns.processing) done(true); }, 50);
+    void sendMessage(text).then(started => done(started === true), () => done(false));
+  }),
+  openChat: async name => { await agentSession.switchSession(name); },
+  working: () => turns.processing,
+  markFinished: name => hosts.markFinished(name),
+});
 
 /** Timeline of the open Code chat: turns, what each changed, and "fork from here". */
 export const timeline = createTimelineHost({

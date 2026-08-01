@@ -46,6 +46,7 @@ export function usePaletteItems(d: PaletteDeps): PaletteItem[] {
         d.sessionNotesBlocked ? 'Allow messages from other chats in this chat' : 'Stop other chats leaving messages in this chat',
         () => void window.agentApi.setSessionNotesBlocked(!d.sessionNotesBlocked), { keywords: ['notes', 'messages', 'cross', 'chats', 'code', 'cowork'] })]),
       ...(d.folderToReveal ? [item('Actions', 'reveal-folder', 'Show the chat\'s folder in the file manager', () => dispatchAppCommand({ type: 'reveal-folder' }), { keywords: ['finder', 'explorer', 'worktree', 'open', 'directory', 'code'] })] : []),
+      item('Actions', 'remote', 'Remote machines (SSH, WSL)…', () => dispatchAppCommand({ type: 'open-remote' }), { keywords: ['ssh', 'wsl', 'server', 'connect', 'shell', 'terminal', 'remote'] }),
       item('Actions', 'reset-layout', 'Close all docked panes', () => dispatchAppCommand({ type: 'reset-layout' }), { keywords: ['pane', 'layout', 'reset', 'dock', 'close', 'code', 'cowork'] }),
       item('Actions', 'race', 'Race models on a task…', () => dispatchAppCommand({ type: 'open-race' }), { keywords: ['compare', 'models', 'parallel', 'code'] }),
       item('Actions', 'issue', 'Start from an issue…', () => dispatchAppCommand({ type: 'open-issues' }), { keywords: ['github', 'gitlab', 'bug', 'ticket', 'code'] }),

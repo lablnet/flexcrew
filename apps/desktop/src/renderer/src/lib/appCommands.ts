@@ -23,6 +23,8 @@ export type AppCommand =
   | { type: 'open-browser' }
   /** Show a pane in the dock beside the chat (Code and Cowork chats), or bring it to the front. */
   | { type: 'open-pane'; pane: 'browser' | 'plan' | 'tasks' | 'terminal' | 'files' | 'changes' | 'timeline' }
+  /** Open the saved remote machines (SSH, WSL). */
+  | { type: 'open-remote' }
   /** Show the chat's worktree (or its project folder) in the file manager. */
   | { type: 'reveal-folder' }
   /** Close every pane of this chat's dock (and the windows panes were popped out into). */

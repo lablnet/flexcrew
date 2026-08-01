@@ -1,3 +1,4 @@
+import { remoteUnavailable } from '../remoteUnavailable.js';
 import { z } from 'zod';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -15,6 +16,7 @@ export class MovePathTool extends CoreTool<typeof movePathSchema> {
   schema = movePathSchema;
 
   async _call({ src, dst }: z.infer<typeof movePathSchema>): Promise<string> {
+    if (this.workspace.remote) return remoteUnavailable(this.name, 'mv <from> <to>');
     const fullSrc = this.workspace.resolve(src);
     const fullDst = this.workspace.resolve(dst);
 

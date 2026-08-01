@@ -1,6 +1,6 @@
 # Remote machines: SSH and WSL
 
-Status: first slice shipped; chats that run on a machine are not done. Written 2026-11-26.
+Status: saved machines, shells and chats on a machine are shipped; the review, worktree and preview features are local-only. Written 2026-11-26.
 
 ## What a user can do today
 
@@ -25,25 +25,48 @@ Status: first slice shipped; chats that run on a machine are not done. Written 2
 | Storage | `$FLEXCREW_HOME/remote-connections.json`, mode 0600, written atomically, entries that no longer validate are dropped on read. |
 | Filesystem seam | `WorkspaceFs` (`stat`, `readFile`, `writeFile`, `list`) with a local adapter and a remote adapter that needs only POSIX tools on the machine (`cat`, `stat`, `ls`, `mktemp`, `mv`). A write goes to a temporary file next to the target and is renamed, so a dropped connection leaves the old file. Tested by running the same command lines through a local shell. |
 
+## Chats on a machine (shipped, second slice)
+
+"Start chat here" on a saved machine asks for a folder there (checked with one command), then opens
+a Code chat that works in it:
+
+- **Files**: `Workspace` now takes a `WorkspaceIo` (`workspace/workspaceIo.ts`). The default is the
+  local disk; `RemoteIo` (`services/remote/remoteIo.ts`) runs one short POSIX command per operation
+  over ssh (or `wsl.exe`) and waits for it, so every tool built on `Workspace` (read, write, edit,
+  list, tree, search, glob, filename search) works unchanged. Listing and searching are single
+  commands (`find`, `grep`), not one per file. Scope checks use the machine's `realpath`, so a symlink
+  out of the folder is refused there too. Paths use `path.posix`.
+- **Commands**: a chat with `config.remote` always uses the new `ssh` execution tier
+  (`execution/remoteExecutor.ts`), after the same command policy, in the remote folder, with the same
+  approvals. Git tools (`runGit`) run `git` there. `app_control` still refuses (not the host tier).
+- **Where the chat's own data lives**: on this computer, in `$FLEXCREW_HOME/remote/<machine>/<folder>`
+  (`projectRoot` of the config); the remote folder is `config.remote.folder`. The machine is copied
+  into `remote-chats.json` when the chat starts, so removing or editing the saved entry never turns the
+  chat into a local one.
+- **Needs a key or the SSH agent**: FlexCrew's commands run with `BatchMode`, so a password cannot be
+  asked. (Use `ssh-add`, a key file, or open a shell from the dialog.)
+- **Latency**: each operation is a round trip; with the ssh control socket (`ControlMaster`, in
+  `$FLEXCREW_HOME/ssh`) it is around a tenth of a second. The calls are synchronous like the local
+  ones were, so a very slow link makes the app pause while a tool waits.
+
 ## What is not done
 
-The plan asks for chats that run on the machine with nothing read-only. That needs every tool that
-uses the local `fs` (about nineteen files under `tools/`, plus `Workspace`, the file pane's
-`fileEditing`, review and worktree services) to go through `WorkspaceFs`, and an `ssh`/`wsl` execution
-tier next to `host`, `vm` and `docker` in `executionRouter.ts`, still behind `commandPolicy` and the
-approvals. In order:
-
-1. `Workspace` and the read-only tools (`read_file`, `list_dir`, `text_search`) on `WorkspaceFs`.
-2. Edit tools and the file pane (revision check over `stat` + content hash on the machine).
-3. An `ssh`/`wsl` execution tier for shell commands and Git; worktrees run on the machine.
-4. The terminal pane opening the shell itself as a tab of its own (today it is a line typed into a local shell).
-5. Dev-server preview through `ssh -L` (`forward` in `SshOptions` already builds the argument) with the forwarded loopback port opened in the browser pane.
-6. A saved password through the OS credential store and `SSH_ASKPASS`.
+- Tools that still use the local disk directly answer "not available for a chat on a remote machine,
+  use run_shell": `file_info`, `create_directory`, `delete_path`, `move_path`, `detect_project_type`.
+- The Changes pane, undo of a file, worktrees, pull requests, issues, model race, timeline and fork, the
+  file pane's editor, dev-server preview with a port forward (`forward` in `SshOptions` already builds
+  the argument) and the terminal pane opening the machine's shell as its own tab are local-only. They
+  are hidden or refuse for a remote chat. The chat header does not show the machine yet (the state
+  carries `remote: { machine, folder }`).
+- A saved password through the OS credential store and `SSH_ASKPASS`.
+- Large files: reads over 5 MB are refused.
 
 Screenshot capture and desktop control stay on this computer.
 
 ## Limits
 
-Nothing here was run against a real SSH server or a real WSL distribution: the tests cover argument
-building, validation, the file operations over a local shell, and the host's storage, and the
-real-app check runs `ssh` against a closed port to see it start in the terminal. Windows was not run.
+Nothing here was run against a real SSH server or a real WSL distribution. The tests put a fake `ssh`
+first on PATH that runs the remote command with a local shell, so the real argument lists, quoting,
+spawning, file operations and a whole agent turn (read, write, search, shell, git) are exercised, and a
+real-app check starts a chat that way. What a real server adds (authentication, latency, a dropped
+connection mid-write, a remote without `readlink -f`) was not tested. Windows was not run.

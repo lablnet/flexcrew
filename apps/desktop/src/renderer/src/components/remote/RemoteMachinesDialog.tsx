@@ -1,9 +1,21 @@
+import { useState } from 'react';
 import { Server } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@lablnet/ui';
 import { EMPTY_REMOTE_FORM, formOf, type RemoteMachinesController } from '../../hooks/useRemoteMachines.js';
 
 const button = 'inline-flex h-7 cursor-pointer items-center rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 text-xs text-white transition hover:bg-white/[0.08] disabled:cursor-default disabled:opacity-40';
 const field = 'w-full rounded-lg border border-white/10 bg-surface-input px-2.5 py-1.5 text-xs text-white outline-none focus:border-brand/50';
+
+/** Start a Code chat in a folder on one machine. */
+function StartChat({ onStart, busy }: { onStart: (folder: string) => void; busy: boolean }) {
+  const [folder, setFolder] = useState('');
+  return (
+    <form className="mt-2 flex gap-2" onSubmit={event => { event.preventDefault(); if (folder.trim()) onStart(folder); }}>
+      <input aria-label="Folder on the machine" placeholder="/home/you/project" value={folder} onChange={event => setFolder(event.target.value)} className={field} />
+      <button type="submit" disabled={busy || !folder.trim()} className={`${button} shrink-0 !border-brand/40 !bg-brand/20`}>{busy ? 'Checking…' : 'Start chat here'}</button>
+    </form>
+  );
+}
 
 /** Saved SSH hosts and WSL distributions: add, test, and open a shell in the terminal. Markup only. */
 export function RemoteMachinesDialog({ open, machines, onClose }: { open: boolean; machines: RemoteMachinesController; onClose: () => void }) {
@@ -16,7 +28,7 @@ export function RemoteMachinesDialog({ open, machines, onClose }: { open: boolea
           <div className="grid size-8 shrink-0 place-items-center rounded-lg bg-indigo-500/15 text-indigo-300"><Server size={16} /></div>
           <div className="min-w-0 flex-1">
             <DialogTitle className="m-0 text-sm font-semibold text-white">Remote machines</DialogTitle>
-            <DialogDescription className="m-0 mt-0.5 text-[11px] text-subtle">SSH hosts and WSL distributions. Connecting opens a shell in this chat&apos;s terminal, where a password or key passphrase is asked. FlexCrew never stores one.</DialogDescription>
+            <DialogDescription className="m-0 mt-0.5 text-[11px] text-subtle">SSH hosts and WSL distributions. Open shell types the connection into this chat&apos;s terminal, where a password is asked. A chat on a machine works in a folder there and needs a key or the SSH agent (no password prompt); FlexCrew never stores a password.</DialogDescription>
           </div>
           {!form && <button type="button" onClick={() => setForm({ ...EMPTY_REMOTE_FORM })} className={button}>Add machine</button>}
         </div>
@@ -62,6 +74,7 @@ export function RemoteMachinesDialog({ open, machines, onClose }: { open: boolea
                     <button type="button" onClick={() => setForm(formOf(machine))} className={button}>Edit</button>
                     <button type="button" onClick={() => machines.remove(machine.id)} disabled={machines.busy === machine.id} aria-label={`Remove ${machine.name}`} className={button}>Remove</button>
                   </div>
+                  <StartChat busy={machines.busy === machine.id} onStart={folder => machines.startRemoteChat(machine.id, folder)} />
                   {machines.notes[machine.id] && <p className="m-0 mt-1.5 text-2xs text-subtle">{machines.notes[machine.id]}</p>}
                 </li>
               ))}

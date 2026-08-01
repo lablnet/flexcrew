@@ -1,3 +1,4 @@
+import { remoteUnavailable } from '../remoteUnavailable.js';
 import { z } from 'zod';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -12,6 +13,7 @@ export class DetectProjectTypeTool extends CoreTool<typeof detectProjectTypeSche
   schema = detectProjectTypeSchema;
 
   async _call(): Promise<string> {
+    if (this.workspace.remote) return remoteUnavailable(this.name, 'ls and read_file on package.json, Cargo.toml or similar');
     const ws = this.workspace;
 
     const indicators: ProjectMatch[] = [

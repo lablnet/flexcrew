@@ -1,3 +1,4 @@
+import { remoteUnavailable } from '../remoteUnavailable.js';
 import { z } from 'zod';
 import * as fs from 'fs';
 import { CoreTool } from '../base.js';
@@ -12,6 +13,7 @@ export class FileInfoTool extends CoreTool<typeof fileInfoSchema> {
   schema = fileInfoSchema;
 
   async _call({ path: filePath }: z.infer<typeof fileInfoSchema>): Promise<string> {
+    if (this.workspace.remote) return remoteUnavailable(this.name, 'ls -l <path>');
     const full = this.workspace.resolve(filePath);
     if (this.workspace.isIgnored(full)) return '[ERROR] File is private or outside the workspace.';
     if (!fs.existsSync(full)) {

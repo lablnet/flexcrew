@@ -7,6 +7,7 @@ import { evaluateCommandPolicy } from './commandPolicy.js';
 import { runInDocker, isDockerAvailable } from './dockerExecutor.js';
 import { runOnHost } from './hostExecutor.js';
 import { runInVm } from './vmExecutor.js';
+import { runOnRemote } from './remoteExecutor.js';
 import { CommandResult } from '../types/execution.js';
 
 /**
@@ -18,6 +19,8 @@ import { CommandResult } from '../types/execution.js';
  * @returns Execution tier (host, vm, or docker)
  */
 export function resolveExecutionTier(config: AgentConfig): ExecutionTier {
+  // A chat on another machine always runs its commands there, whatever else is set.
+  if (config.remote) return 'ssh';
   if (config.executionTier) return config.executionTier;
   if (config.agentMode === 'cowork' || config.role === 'cowork') return 'vm';
   return 'host';
@@ -62,6 +65,8 @@ export async function executeCommand(
     case 'vm':
       // Run command in VM
       return runInVm(command, opts);
+    case 'ssh':
+      return runOnRemote(command, opts, config.remote!.connection);
     case 'docker':
       // Run command in Docker
       if (!isDockerAvailable()) {

@@ -368,6 +368,8 @@ export interface AgentApi {
   saveRemoteMachine: (input: unknown) => Promise<import('@flexcrew/core/services/remote/connection.js').RemoteConnection[]>;
   deleteRemoteMachine: (id: string) => Promise<import('@flexcrew/core/services/remote/connection.js').RemoteConnection[]>;
   testRemoteMachine: (id: string) => Promise<{ ok: true } | { ok: false; reason: string }>;
+  /** Start a Code chat whose folder is on a saved machine (the folder is checked there first). */
+  startRemoteChat: (id: string, folder: string) => Promise<DesktopAgentState | null>;
   /** The line that opens a shell on a saved machine; the terminal runs it from the user's click. */
   remoteShellLine: (id: string) => Promise<string>;
   designComparePicture: (id: string, side: 'design' | 'build') => Promise<string | null>;

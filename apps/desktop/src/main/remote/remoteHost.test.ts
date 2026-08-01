@@ -4,9 +4,9 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createRemoteHost } from './remoteHost.js';
 
-function host(test = async () => ({ ok: true as const })) {
+function host(test = async () => ({ ok: true as const }), checkFolder: (c: unknown, f: string) => Promise<true | string> = async () => true) {
   const file = join(mkdtempSync(join(tmpdir(), 'remote-host-')), 'sub', 'connections.json');
-  return { file, host: createRemoteHost({ file, test }) };
+  return { file, host: createRemoteHost({ file, test, checkFolder }) };
 }
 
 describe('remote host', () => {
@@ -41,5 +41,14 @@ describe('remote host', () => {
     expect(await remote.test(saved!.id)).toEqual({ ok: true });
     expect(await remote.shellLine(saved!.id)).toMatch(/^ssh .* -- me@a\.example\.com$/);
     expect(asked).toEqual([]);
+  });
+
+  it('prepares a chat only for a saved machine and an existing absolute folder', async () => {
+    const { host: remote } = host(undefined, async (_c, folder) => (folder === '/srv/app' ? true : `${folder} is not a folder.`));
+    const [saved] = await remote.save({ kind: 'ssh', name: 'A', host: 'a.example.com' });
+    expect(await remote.prepareChat(saved!.id, ' /srv/app/ ')).toMatchObject({ folder: '/srv/app', connection: { id: saved!.id } });
+    await expect(remote.prepareChat(saved!.id, '/missing')).rejects.toThrow(/not a folder/);
+    await expect(remote.prepareChat(saved!.id, 'relative')).rejects.toThrow(/full path/);
+    await expect(remote.prepareChat('conn-deadbeef', '/srv/app')).rejects.toThrow(/no longer saved/);
   });
 });

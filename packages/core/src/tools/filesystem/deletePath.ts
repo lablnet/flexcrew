@@ -1,3 +1,4 @@
+import { remoteUnavailable } from '../remoteUnavailable.js';
 import { z } from 'zod';
 import * as fs from 'fs';
 import { CoreTool } from '../base.js';
@@ -14,6 +15,7 @@ export class DeletePathTool extends CoreTool<typeof deletePathSchema> {
   schema = deletePathSchema;
 
   async _call({ path: targetPath, recursive = false }: z.infer<typeof deletePathSchema>): Promise<string> {
+    if (this.workspace.remote) return remoteUnavailable(this.name, 'rm <path>');
     const full = this.workspace.resolve(targetPath);
     if (!fs.existsSync(full)) {
       return `[ERROR] Path does not exist: ${targetPath}`;

@@ -61,6 +61,10 @@ import { gitChanges } from '@flexcrew/core/services/review/changes.js';
 import { freshSessionName, sessionModeForName } from '@flexcrew/core/utils/sessionNames.js';
 import { gitHostAdapter, nodeCliRunner } from '@flexcrew/core/services/git/runtime.js';
 import { SessionInbox, setSessionDirectory } from '@flexcrew/core/services/sessions/sessionDirectory.js';
+import { localRepoAccess, remoteRepoAccess, type RepoAccess } from '@flexcrew/core/services/review/repoAccess.js';
+import { spawnSyncRemote } from '@flexcrew/core/services/remote/remoteIo.js';
+import { remoteControlDir } from '@flexcrew/core/services/remote/controlDir.js';
+import type { RemoteConnection } from '@flexcrew/core/services/remote/connection.js';
 import { revertFileChange, sessionChanges, type FileChange, type RevertResult, type SessionChanges } from '@flexcrew/core/services/review/changes.js';
 import type { WorktreeCleanupResult } from '../shared/types/worktree.js';
 import { getDesktopAppRoot } from './desktopPaths.js';
@@ -367,14 +371,19 @@ function parseWorktreeWork(value: unknown): WorktreeWork | undefined {
   return { uncommitted: raw.uncommitted, unpushed: raw.unpushed };
 }
 
+/** The disk and Git of the chat's folder: this computer, or the machine it works on over ssh. */
+function repoAccessFor(config: { remote?: { connection: RemoteConnection } } | null | undefined): RepoAccess {
+  return config?.remote ? remoteRepoAccess(spawnSyncRemote(config.remote.connection, { controlDir: remoteControlDir() })) : localRepoAccess;
+}
+
 /** What the open chat changed, for the Changes pane (Code and Cowork chats). */
 export function getSessionChanges(): SessionChanges {
   const agent = agentSession.boot?.agent;
   const config = agentSession.config;
   if (!agent || !config) throw new Error('Open a chat first.');
   if (config.agentMode !== 'build' && config.agentMode !== 'cowork') throw new Error('Changes are shown for Code and Cowork chats.');
-  if (config.remote) throw new Error('Changes are not shown for chats on a remote machine yet. Ask the assistant to run git diff.');
   return sessionChanges({
+    access: repoAccessFor(config),
     folder: agent.workspace.root,
     baseCommit: worktrees.baseCommit(config.sessionName || 'default'),
     snapshots: () => agent.editSnapshots.all(),
@@ -386,13 +395,12 @@ export function revertSessionFile(input: unknown): RevertResult {
   const agent = agentSession.boot?.agent;
   if (!agent) throw new Error('Open a chat first.');
   if (turns.processing) throw new Error('Wait for the current task to finish before reverting a file.');
-  if (agentSession.config?.remote) throw new Error('Reverting is not available for chats on a remote machine yet.');
   const change = (input && typeof input === 'object' ? input : {}) as Partial<FileChange>;
   if (typeof change.path !== 'string' || typeof change.revision !== 'string' || (change.before !== null && typeof change.before !== 'string')) {
     throw new Error('Invalid file change.');
   }
   if (agent.workspace.isIgnored(change.path)) throw new Error('This file cannot be changed from here.');
-  return revertFileChange(agent.workspace.root, { path: change.path, before: change.before, revision: change.revision, omitted: change.omitted });
+  return revertFileChange(agent.workspace.root, { path: change.path, before: change.before, revision: change.revision, omitted: change.omitted }, repoAccessFor(agentSession.config));
 }
 
 /** How Git hosts are reached: the user's CLIs, and the server kinds they told us for self-hosted names. */

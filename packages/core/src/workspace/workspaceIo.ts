@@ -17,6 +17,12 @@ export interface IoStat {
   isDirectory(): boolean;
 }
 
+/** What `file_info` shows about a path. `mtimeMs` is milliseconds since the epoch. */
+export interface IoDetails extends IoStat {
+  size: number;
+  mtimeMs: number;
+}
+
 export interface WorkspaceIo {
   /** Which path rules the machine uses: `posix` for a remote Linux or macOS host. */
   readonly pathStyle: 'native' | 'posix';
@@ -27,6 +33,12 @@ export interface WorkspaceIo {
   mkdirSync(directory: string): void;
   readdirSync(directory: string): IoDirent[];
   realpathSync(file: string): string;
+  /** Size and modification time of a file or directory. Throws `ENOENT` when it does not exist. */
+  detailsSync(file: string): IoDetails;
+  /** Delete a file, or a directory (`recursive` for one that is not empty). A missing path is not an error. */
+  removeSync(file: string, recursive: boolean): void;
+  /** Move or rename `from` to `to`, replacing a file at `to`; works across devices. */
+  moveSync(from: string, to: string): void;
   /**
    * Optional bulk operations. A remote machine answers one command instead of one per directory or
    * file. `listTree` returns every regular file under `directory` (depth counted from 1), paths
@@ -46,6 +58,23 @@ export const nodeIo: WorkspaceIo = {
   mkdirSync: directory => { fs.mkdirSync(directory, { recursive: true }); },
   readdirSync: directory => fs.readdirSync(directory, { withFileTypes: true }),
   realpathSync: file => fs.realpathSync(file),
+  detailsSync: file => {
+    const stat = fs.statSync(file);
+    return { isFile: () => stat.isFile(), isDirectory: () => stat.isDirectory(), size: stat.size, mtimeMs: stat.mtimeMs };
+  },
+  removeSync: (file, recursive) => {
+    if (fs.statSync(file, { throwIfNoEntry: false })?.isDirectory()) fs.rmSync(file, { recursive, force: true });
+    else fs.rmSync(file, { force: true });
+  },
+  moveSync: (from, to) => {
+    try {
+      fs.renameSync(from, to);
+    } catch {
+      // A different device: copy, then remove the original.
+      fs.cpSync(from, to, { recursive: true });
+      fs.rmSync(from, { recursive: true, force: true });
+    }
+  },
 };
 
 export type PathApi = typeof nodePath;

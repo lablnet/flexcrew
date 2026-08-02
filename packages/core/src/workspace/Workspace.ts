@@ -15,7 +15,7 @@ export class Workspace {
   /** The disk this workspace reads and writes: this computer's, or a remote machine's. */
   readonly io: WorkspaceIo;
   /** Path rules matching `io` (`path.posix` for a remote Linux or macOS machine). */
-  private readonly path: PathApi;
+  readonly path: PathApi;
   /** True when the folder is on another machine. */
   readonly remote: boolean;
 

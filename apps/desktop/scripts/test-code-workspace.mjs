@@ -1784,6 +1784,23 @@ try {
       assert.equal(clash.status, 'conflict');
       assert.equal(readFileSync(remoteHello, 'utf8'), 'changed meanwhile\n', 'A conflict writes nothing');
       assert.match(await refused('openEditableFile', join(tmpdir(), 'not-in-the-remote-folder.txt')), /missing or outside/, 'Files outside the remote folder stay out of reach');
+      // Pull requests: Git and the host CLI run on the machine (a fake gh there answers; nothing reaches GitHub).
+      writeFileSync(join(shimDir, 'gh'), `#!/bin/sh
+case "$1 $2" in
+  "auth status") exit 0 ;;
+  "pr view") echo '{"number":42,"url":"https://github.com/a/b/pull/42","title":"From the machine","state":"OPEN","isDraft":false,"headRefName":"feat/remote","baseRefName":"main","autoMergeRequest":null}' ;;
+  "pr checks") echo '[{"name":"remote-build","bucket":"pass","link":"https://ci/1"}]' ;;
+  *) exit 1 ;;
+esac
+`, { mode: 0o755 });
+      gitRun(remoteFolder, 'remote', 'add', 'origin', 'git@github.com:a/b.git');
+      gitRun(remoteFolder, 'checkout', '-q', '-b', 'feat/remote');
+      const remotePr = await api('pullRequestStatus');
+      assert.equal(remotePr.mode, 'api', `The pull request bar works for a chat on a machine: ${JSON.stringify(remotePr)}`);
+      assert.equal(remotePr.hostKind, 'github');
+      assert.equal(remotePr.branch, 'feat/remote', 'The branch is read from the machine\'s repository');
+      assert.equal(remotePr.pullRequest?.number, 42, 'The pull request is found through the machine\'s own gh');
+      assert.match(remotePr.checks.text, /1 check passed|All 1 check/);
       // Removing the saved machine does not turn the chat into a local one.
       await api('deleteRemoteMachine', machine.id);
       await openChat(codeChat);

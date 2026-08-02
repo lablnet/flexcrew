@@ -1772,6 +1772,18 @@ try {
       assert.deepEqual(await api('revertSessionFile', madeThere), { status: 'reverted' });
       assert.equal(existsSync(join(remoteFolder, 'notes', 'made-there.txt')), false, 'Rejecting an added file deletes it on the machine');
       assert.equal((await api('getSessionChanges')).files.some(file => file.path === 'notes/made-there.txt'), false);
+      // The file pane opens and saves files on the machine too, with the same conflict rule.
+      const remoteHello = join(remoteFolder, 'hello.txt');
+      const openedRemote = await api('openEditableFile', remoteHello);
+      assert.equal(openedRemote.content, 'hello from the other machine\n');
+      assert.equal(openedRemote.readOnlyReason, undefined, 'A file on the machine can be edited');
+      assert.equal((await api('saveEditableFile', { filePath: remoteHello, content: 'edited in the pane\n', baseRevision: openedRemote.revision })).status, 'saved');
+      assert.equal(readFileSync(remoteHello, 'utf8'), 'edited in the pane\n', 'The save landed on the machine');
+      writeFileSync(remoteHello, 'changed meanwhile\n');
+      const clash = await api('saveEditableFile', { filePath: remoteHello, content: 'mine\n', baseRevision: openedRemote.revision });
+      assert.equal(clash.status, 'conflict');
+      assert.equal(readFileSync(remoteHello, 'utf8'), 'changed meanwhile\n', 'A conflict writes nothing');
+      assert.match(await refused('openEditableFile', join(tmpdir(), 'not-in-the-remote-folder.txt')), /missing or outside/, 'Files outside the remote folder stay out of reach');
       // Removing the saved machine does not turn the chat into a local one.
       await api('deleteRemoteMachine', machine.id);
       await openChat(codeChat);

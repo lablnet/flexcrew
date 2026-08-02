@@ -1,3 +1,6 @@
+import { localRepoAccess, remoteRepoAccess, type RepoAccess } from '@flexcrew/core/services/review/repoAccess.js';
+import { spawnSyncRemote } from '@flexcrew/core/services/remote/remoteIo.js';
+import { remoteControlDir } from '@flexcrew/core/services/remote/controlDir.js';
 import { openWorkspaceFile, saveWorkspaceFile, type EditableFileScope, type OpenedFile, type SaveResult } from '@flexcrew/core/services/workspace/fileEditing.js';
 import { isProtectedSkillPath } from '@flexcrew/core/services/skills/SkillProtection.js';
 import { desktopSettings } from '../settings/settingsService.js';
@@ -531,6 +534,9 @@ export function createDesktopWorkspaces({
    */
   function editableScope(): EditableFileScope {
     const workspace = agentSession.boot?.agent.workspace;
+    const remote = agentSession.config?.remote;
+    // A chat on another machine edits only inside its folder there; the local roots are not its files.
+    if (remote) return { roots: [remote.folder], isIgnored: file => !workspace || workspace.isIgnored(file) };
     return {
       roots: viewableRoots(),
       isBlocked: file => (isProtectedSkillPath(file) ? 'Protected skill files cannot be opened through the general file viewer.' : undefined),
@@ -543,7 +549,7 @@ export function createDesktopWorkspaces({
 
   /** Open a file in the editable pane (contents, revision, and whether it may be edited). */
   function openEditableFile(filePath: unknown): OpenedFile {
-    const file = openWorkspaceFile(editableScope(), filePath);
+    const file = openWorkspaceFile(editableScope(), filePath, undefined, fileAccess());
     snapshotted.delete(file.fullPath);
     return file;
   }
@@ -552,6 +558,7 @@ export function createDesktopWorkspaces({
   function saveEditableFile(input: unknown): SaveResult {
     const request = (input && typeof input === 'object' ? input : {}) as { filePath?: unknown; content?: unknown; baseRevision?: unknown; override?: unknown };
     const agent = agentSession.boot?.agent;
+    const access = fileAccess();
     return saveWorkspaceFile(editableScope(), {
       filePath: request.filePath,
       content: request.content,
@@ -563,13 +570,19 @@ export function createDesktopWorkspaces({
         if (!agent || snapshotted.has(fullPath)) return;
         snapshotted.add(fullPath);
         try {
-          const relative = path.relative(agent.workspace.root, fullPath);
+          const relative = agent.workspace.path.relative(agent.workspace.root, fullPath);
           agent.editSnapshots.captureContents(`edited in file pane: ${relative}`, new Map([[relative, previous]]));
         } catch (error) {
           console.warn('Could not record an edit snapshot for a file-pane save:', error);
         }
       },
-    });
+    }, access);
+  }
+
+  /** The disk the open chat's files are on: this computer's, or the machine it works on. */
+  function fileAccess(): RepoAccess {
+    const remote = agentSession.config?.remote;
+    return remote ? remoteRepoAccess(spawnSyncRemote(remote.connection, { controlDir: remoteControlDir() })) : localRepoAccess;
   }
 
   /** Read a workspace file safely for viewing in the editor. */

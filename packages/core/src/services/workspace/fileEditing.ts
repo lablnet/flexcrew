@@ -6,9 +6,8 @@
  * written and the caller gets the current contents, so an edit can never silently overwrite a
  * change made by the agent, another tool or another editor.
  */
-import { createHash, randomBytes } from 'node:crypto';
-import * as fs from 'node:fs';
-import * as path from 'node:path';
+import { createHash } from 'node:crypto';
+import { localRepoAccess, type RepoAccess } from '../review/repoAccess.js';
 
 /** Largest file the pane will open for editing; larger files stay view-only. */
 export const MAX_EDITABLE_BYTES = 2 * 1024 * 1024;
@@ -55,18 +54,18 @@ export function isFileRevision(value: unknown): value is FileRevision {
   );
 }
 
-function isInside(root: string, candidate: string): boolean {
-  const relative = path.relative(root, candidate);
-  return relative === '' || (relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative));
+function isInside(access: RepoAccess, root: string, candidate: string): boolean {
+  const relative = access.path.relative(root, candidate);
+  return relative === '' || (relative !== '..' && !relative.startsWith(`..${access.path.sep}`) && !access.path.isAbsolute(relative));
 }
 
-function realRoots(roots: readonly string[]): string[] {
+function realRoots(roots: readonly string[], access: RepoAccess): string[] {
   const resolved: string[] = [];
   for (const root of roots) {
     try {
-      const real = fs.realpathSync(root);
+      const real = access.realpath(root);
       // A filesystem root as a workspace would make every file on the computer editable.
-      if (real !== path.parse(real).root && fs.statSync(real).isDirectory()) resolved.push(real);
+      if (real !== access.path.parse(real).root && access.kindOf(real) === 'directory') resolved.push(real);
     } catch {
       // A root that no longer exists grants nothing.
     }
@@ -75,8 +74,8 @@ function realRoots(roots: readonly string[]): string[] {
 }
 
 /** FlexCrew's own settings folders are shown but never edited from the file pane. */
-function isSettingsPath(root: string, file: string): boolean {
-  return path.relative(root, file).split(path.sep).includes('.flexcrew');
+function isSettingsPath(access: RepoAccess, root: string, file: string): boolean {
+  return access.path.relative(root, file).split(access.path.sep).includes('.flexcrew');
 }
 
 interface Located {
@@ -88,53 +87,49 @@ interface Located {
  * The real path of an existing file inside the scope. Throws when it is missing, outside every
  * root after symlinks, a directory, or blocked by the host.
  */
-export function locateWorkspaceFile(scope: EditableFileScope, filePath: unknown): Located {
+export function locateWorkspaceFile(scope: EditableFileScope, filePath: unknown, access: RepoAccess = localRepoAccess): Located {
   if (typeof filePath !== 'string' || !filePath || filePath.length > 4096 || filePath.includes('\0')) {
     throw new Error('Enter a valid workspace file path.');
   }
-  const roots = realRoots(scope.roots);
-  const candidates = path.isAbsolute(filePath) ? [filePath] : roots.map(root => path.resolve(root, filePath));
+  const roots = realRoots(scope.roots, access);
+  const candidates = access.path.isAbsolute(filePath) ? [filePath] : roots.map(root => access.path.resolve(root, filePath));
   for (const candidate of candidates) {
     let real: string;
     try {
-      real = fs.realpathSync(candidate);
+      real = access.realpath(candidate);
     } catch {
       continue;
     }
-    const root = roots.find(entry => isInside(entry, real));
+    const root = roots.find(entry => isInside(access, entry, real));
     if (!root) continue;
     const blocked = scope.isBlocked?.(real);
     if (blocked) throw new Error(blocked);
-    if (!fs.statSync(real).isFile()) throw new Error('Only files can be opened here.');
+    if (access.kindOf(real) !== 'file') throw new Error('Only files can be opened here.');
     return { fullPath: real, root };
   }
   throw new Error('The file is missing or outside this chat\'s folders.');
 }
 
-function readOnlyReason(scope: EditableFileScope, located: Located, bytes: Buffer): string | undefined {
+function readOnlyReason(scope: EditableFileScope, located: Located, bytes: Buffer, access: RepoAccess): string | undefined {
   if (scope.isIgnored?.(located.fullPath)) return 'This file is ignored by the project, so it is view-only here.';
-  if (isSettingsPath(located.root, located.fullPath)) return 'FlexCrew settings files are view-only here. Change them in Settings.';
+  if (isSettingsPath(access, located.root, located.fullPath)) return 'FlexCrew settings files are view-only here. Change them in Settings.';
   if (bytes.length > MAX_EDITABLE_BYTES) return 'This file is too large to edit here.';
   if (bytes.includes(0)) return 'This is not a text file.';
-  try {
-    fs.accessSync(located.fullPath, fs.constants.W_OK);
-  } catch {
-    return 'This file is read-only on disk.';
-  }
+  if (!access.isWritable(located.fullPath)) return 'This file is read-only on disk.';
   return undefined;
 }
 
 /** Open a file for the pane: contents, the revision a later save must name, and whether it may be edited. */
-export function openWorkspaceFile(scope: EditableFileScope, filePath: unknown, maxViewBytes = 5 * 1024 * 1024): OpenedFile {
-  const located = locateWorkspaceFile(scope, filePath);
-  const stat = fs.statSync(located.fullPath);
+export function openWorkspaceFile(scope: EditableFileScope, filePath: unknown, maxViewBytes = 5 * 1024 * 1024, access: RepoAccess = localRepoAccess): OpenedFile {
+  const located = locateWorkspaceFile(scope, filePath, access);
+  const stat = access.statOf(located.fullPath);
   if (stat.size > maxViewBytes) throw new Error('This file is too large to open here.');
-  const bytes = fs.readFileSync(located.fullPath);
+  const bytes = access.readFile(located.fullPath);
   return {
     fullPath: located.fullPath,
     content: bytes.toString('utf8'),
     revision: fileRevision(bytes, stat.mtimeMs),
-    readOnlyReason: readOnlyReason(scope, located, bytes),
+    readOnlyReason: readOnlyReason(scope, located, bytes, access),
   };
 }
 
@@ -153,7 +148,7 @@ export interface SaveRequest {
  * Save an edit. Refused (as `conflict`) when the file no longer matches `baseRevision`, unless
  * `override` is set. The write is atomic: a temporary file in the same folder, then a rename.
  */
-export function saveWorkspaceFile(scope: EditableFileScope, request: SaveRequest): SaveResult {
+export function saveWorkspaceFile(scope: EditableFileScope, request: SaveRequest, access: RepoAccess = localRepoAccess): SaveResult {
   if (typeof request.content !== 'string') throw new Error('Invalid file contents.');
   if (Buffer.byteLength(request.content, 'utf8') > MAX_EDITABLE_BYTES) throw new Error('This file is too large to save here.');
   if (request.content.includes('\0')) throw new Error('Text files cannot contain null characters.');
@@ -161,15 +156,15 @@ export function saveWorkspaceFile(scope: EditableFileScope, request: SaveRequest
 
   let located: Located;
   try {
-    located = locateWorkspaceFile(scope, request.filePath);
+    located = locateWorkspaceFile(scope, request.filePath, access);
   } catch (error) {
     // Deleted or moved while it was open: a conflict the user resolves, not a silent re-create.
-    if (typeof request.filePath === 'string' && isMissingInsideScope(scope, request.filePath)) return { status: 'conflict', current: null };
+    if (typeof request.filePath === 'string' && isMissingInsideScope(scope, request.filePath, access)) return { status: 'conflict', current: null };
     throw error;
   }
-  const stat = fs.statSync(located.fullPath);
-  const bytes = fs.readFileSync(located.fullPath);
-  const reason = readOnlyReason(scope, located, bytes);
+  const stat = access.statOf(located.fullPath);
+  const bytes = access.readFile(located.fullPath);
+  const reason = readOnlyReason(scope, located, bytes, access);
   if (reason) throw new Error(reason);
 
   const current = fileRevision(bytes, stat.mtimeMs);
@@ -182,24 +177,17 @@ export function saveWorkspaceFile(scope: EditableFileScope, request: SaveRequest
   if (next.equals(bytes)) return { status: 'saved', revision: current };
 
   request.beforeWrite?.(located.fullPath, bytes.toString('utf8'));
-  const temporary = path.join(path.dirname(located.fullPath), `.${path.basename(located.fullPath)}.${randomBytes(6).toString('hex')}.tmp`);
-  try {
-    // Same permissions as the file being replaced (an executable script stays executable).
-    fs.writeFileSync(temporary, next, { mode: stat.mode & 0o777, flag: 'wx' });
-    fs.renameSync(temporary, located.fullPath);
-  } catch (error) {
-    fs.rmSync(temporary, { force: true });
-    throw error;
-  }
-  return { status: 'saved', revision: fileRevision(next, fs.statSync(located.fullPath).mtimeMs) };
+  // Atomic and with the same permissions as the file being replaced (an executable script stays executable).
+  access.writeFileAtomic(located.fullPath, next);
+  return { status: 'saved', revision: fileRevision(next, access.statOf(located.fullPath).mtimeMs) };
 }
 
 /** Whether `filePath` names a now-missing file whose folder is still inside the scope. */
-function isMissingInsideScope(scope: EditableFileScope, filePath: string): boolean {
-  if (!path.isAbsolute(filePath) || fs.existsSync(filePath)) return false;
+function isMissingInsideScope(scope: EditableFileScope, filePath: string, access: RepoAccess): boolean {
+  if (!access.path.isAbsolute(filePath) || access.exists(filePath)) return false;
   try {
-    const parent = fs.realpathSync(path.dirname(filePath));
-    return realRoots(scope.roots).some(root => isInside(root, parent));
+    const parent = access.realpath(access.path.dirname(filePath));
+    return realRoots(scope.roots, access).some(root => isInside(access, root, parent));
   } catch {
     return false;
   }

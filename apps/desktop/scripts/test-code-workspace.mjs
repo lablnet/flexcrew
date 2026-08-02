@@ -1728,6 +1728,8 @@ try {
     const remoteFolder = realpathSync(mkdtempSync(join(tmpdir(), 'remote-folder-')));
     writeFileSync(join(remoteFolder, 'hello.txt'), 'hello from the other machine\n');
     gitRun(remoteFolder, 'init', '-q', '-b', 'main');
+    gitRun(remoteFolder, 'add', '.');
+    gitRun(remoteFolder, 'commit', '-q', '-m', 'first');
     try {
       const [machine] = await api('saveRemoteMachine', { kind: 'ssh', name: 'Fake box', host: 'fake.example.com', user: 'me' });
       assert.match(await refused('startRemoteChat', machine.id, '/no/such/remote/folder'), /not a folder/, 'A folder that does not exist on the machine is refused');
@@ -1760,7 +1762,16 @@ try {
       assert.equal((await evaluate('window.agentApi.getState()')).remote, undefined, 'A local chat is not remote');
       await openChat(remoteChat);
       assert.deepEqual((await evaluate('window.agentApi.getState()')).remote, { machine: 'Fake box', folder: remoteFolder }, 'The chat reopens on the machine');
-      assert.match(await refused('getSessionChanges'), /remote machine/);
+      // The Changes pane reads the machine's own Git: the file written there shows up and can be rejected there.
+      const remoteChanges = await api('getSessionChanges');
+      assert.equal(remoteChanges.source, 'git');
+      const madeThere = remoteChanges.files.find(file => file.path === 'notes/made-there.txt');
+      assert.ok(madeThere, `Changes must list the file written on the machine: ${JSON.stringify(remoteChanges.files.map(file => file.path))}`);
+      assert.equal(madeThere.status, 'added');
+      assert.equal(madeThere.after, 'written through ssh\n');
+      assert.deepEqual(await api('revertSessionFile', madeThere), { status: 'reverted' });
+      assert.equal(existsSync(join(remoteFolder, 'notes', 'made-there.txt')), false, 'Rejecting an added file deletes it on the machine');
+      assert.equal((await api('getSessionChanges')).files.some(file => file.path === 'notes/made-there.txt'), false);
       // Removing the saved machine does not turn the chat into a local one.
       await api('deleteRemoteMachine', machine.id);
       await openChat(codeChat);

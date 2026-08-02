@@ -100,12 +100,40 @@ export interface SshOptions {
   connectTimeoutSeconds?: number;
   /** Forward `127.0.0.1:<local>` to `127.0.0.1:<remote>` on the machine (for a dev server). */
   forward?: { local: number; remote: number };
+  /**
+   * A password the user saved for this machine. ssh asks for it through `SSH_ASKPASS` (the helper
+   * script prints it for a password prompt only), once: a wrong password fails instead of retrying.
+   */
+  askpass?: { script: string; secret: string };
+}
+
+/** Options, or a function that gives them when ssh is about to run (so a password saved later is used by chats that are already open). */
+export type SshOptionsSource = SshOptions | (() => SshOptions);
+
+export function resolveSshOptions(source: SshOptionsSource | undefined): SshOptions {
+  return typeof source === 'function' ? source() : source ?? {};
+}
+
+/** The variables ssh needs to find the user's agent and config, plus the askpass ones when a saved password is used. Never the whole environment. */
+export function sshChildEnvironment(source: NodeJS.ProcessEnv = process.env, options: SshOptions = {}): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = {};
+  for (const key of ['PATH', 'HOME', 'USER', 'LOGNAME', 'SSH_AUTH_SOCK', 'SystemRoot', 'USERPROFILE', 'TMPDIR', 'LANG']) if (source[key] !== undefined) env[key] = source[key];
+  if (options.askpass) {
+    env.SSH_ASKPASS = options.askpass.script;
+    // ssh uses the helper even with a terminal around, and without a display (OpenSSH 8.4 or newer).
+    env.SSH_ASKPASS_REQUIRE = 'force';
+    env.DISPLAY = source.DISPLAY || ':0';
+    env.FLEXCREW_ASKPASS_VALUE = options.askpass.secret;
+  }
+  return env;
 }
 
 function sshBaseArgs(connection: RemoteConnection, options: SshOptions): string[] {
   const args: string[] = [];
   if (options.tty) args.push('-tt');
-  if (options.batch) args.push('-o', 'BatchMode=yes');
+  // A saved password needs ssh to be allowed to ask; the helper answers password prompts only, once.
+  if (options.askpass) args.push('-o', 'BatchMode=no', '-o', 'NumberOfPasswordPrompts=1');
+  else if (options.batch) args.push('-o', 'BatchMode=yes');
   args.push('-o', `ConnectTimeout=${options.connectTimeoutSeconds ?? 15}`, '-o', 'ServerAliveInterval=30');
   if (options.controlDir) args.push('-o', 'ControlMaster=auto', '-o', 'ControlPersist=120', '-o', `ControlPath=${path.join(options.controlDir, '%C')}`);
   if (connection.port) args.push('-p', String(connection.port));

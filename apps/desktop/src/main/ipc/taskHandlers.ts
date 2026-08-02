@@ -69,6 +69,9 @@ export function registerTaskAndScheduleHandlers(
   handle('remote:list', () => remoteHost.list());
   handle('remote:save', (_e, input: unknown) => remoteHost.save(input));
   handle('remote:delete', (_e, id: unknown) => remoteHost.remove(id));
+  handle('remote:passwords', () => remoteHost.passwordState());
+  handle('remote:set-password', (_e, id: unknown, password: unknown) => remoteHost.setPassword(id, password));
+  handle('remote:forget-password', (_e, id: unknown) => remoteHost.forgetPassword(id));
   handle('remote:test', (_e, id: unknown) => remoteHost.test(id));
   handle('remote:start-chat', (_e, id: unknown, folder: unknown) => startRemoteChat(id, folder));
   handle('remote:shell-line', (_e, id: unknown) => remoteHost.shellLine(id));

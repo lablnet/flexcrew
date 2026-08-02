@@ -370,6 +370,9 @@ export interface AgentApi {
   listRemoteMachines: () => Promise<import('@flexcrew/core/services/remote/connection.js').RemoteConnection[]>;
   saveRemoteMachine: (input: unknown) => Promise<import('@flexcrew/core/services/remote/connection.js').RemoteConnection[]>;
   deleteRemoteMachine: (id: string) => Promise<import('@flexcrew/core/services/remote/connection.js').RemoteConnection[]>;
+  remotePasswordState: () => Promise<{ available: boolean; saved: string[] }>;
+  saveRemotePassword: (id: string, password: string) => Promise<{ available: boolean; saved: string[] }>;
+  forgetRemotePassword: (id: string) => Promise<{ available: boolean; saved: string[] }>;
   testRemoteMachine: (id: string) => Promise<{ ok: true } | { ok: false; reason: string }>;
   /** Start a Code chat whose folder is on a saved machine (the folder is checked there first). */
   startRemoteChat: (id: string, folder: string) => Promise<DesktopAgentState | null>;

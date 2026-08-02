@@ -1,0 +1,57 @@
+/**
+ * Saved SSH passwords. FlexCrew never types a password into a terminal and never puts one in an
+ * argument: ssh asks a helper program (`SSH_ASKPASS`), and the helper reads the saved password from
+ * the environment of that one ssh process. The helper answers a prompt that asks for a password or a
+ * passphrase and refuses everything else (for example "Are you sure you want to continue connecting?"),
+ * so an unknown host key still fails instead of being accepted for the user.
+ */
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+import { remoteControlDir } from './controlDir.js';
+import type { RemoteConnection, SshOptions } from './connection.js';
+
+/** The saved password of a machine, or null. Supplied by the host (the desktop keeps them OS-encrypted). */
+export type SshSecretProvider = (connectionId: string) => string | null;
+
+let provider: SshSecretProvider | null = null;
+
+export function setSshSecretProvider(next: SshSecretProvider | null): void {
+  provider = next;
+}
+
+const POSIX_SCRIPT = `#!/bin/sh
+# Printed to ssh only for a password or passphrase prompt; anything else (host key questions) fails.
+case "$1" in
+  *[Pp]assword*|*[Pp]assphrase*) printf '%s\\n' "$FLEXCREW_ASKPASS_VALUE" ;;
+  *) exit 1 ;;
+esac
+`;
+const WINDOWS_SCRIPT = `@echo off\r\nsetlocal\r\necho %1 | findstr /i "password passphrase" >nul || exit /b 1\r\necho %FLEXCREW_ASKPASS_VALUE%\r\n`;
+
+/** Write the helper next to the control sockets (a private folder) and return its path; null when there is no such folder. */
+export function ensureAskpassScript(directory: string | undefined = remoteControlDir(), platform: NodeJS.Platform = process.platform): string | null {
+  const dir = directory ?? (platform === 'win32' ? process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, 'FlexCrew', 'ssh') : undefined);
+  if (!dir) return null;
+  try {
+    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+    const file = path.join(dir, platform === 'win32' ? 'askpass.cmd' : 'askpass.sh');
+    const content = platform === 'win32' ? WINDOWS_SCRIPT : POSIX_SCRIPT;
+    if (!fs.existsSync(file) || fs.readFileSync(file, 'utf8') !== content) fs.writeFileSync(file, content, { mode: 0o700 });
+    fs.chmodSync(file, 0o700);
+    return file;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * How to reach a saved machine: the control socket folder, and the user's saved password when there
+ * is one. WSL needs neither a password nor ssh options.
+ */
+export function sshOptionsFor(connection: RemoteConnection): SshOptions {
+  const options: SshOptions = { controlDir: remoteControlDir() };
+  if (connection.kind !== 'ssh' || !provider) return options;
+  const secret = provider(connection.id);
+  const script = secret ? ensureAskpassScript() : null;
+  return secret && script ? { ...options, askpass: { script, secret } } : options;
+}

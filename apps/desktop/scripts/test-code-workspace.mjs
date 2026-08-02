@@ -1735,6 +1735,12 @@ try {
       const [machine] = await api('saveRemoteMachine', { kind: 'ssh', name: 'Fake box', host: 'fake.example.com', user: 'me' });
       assert.match(await refused('startRemoteChat', machine.id, '/no/such/remote/folder'), /not a folder/, 'A folder that does not exist on the machine is refused');
       assert.match(await refused('startRemoteChat', machine.id, 'relative/path'), /full path/);
+      // Saved passwords: the host says whether they can be kept, only SSH machines take one, and nothing is read back.
+      const passwordState = await api('remotePasswordState');
+      assert.equal(typeof passwordState.available, 'boolean');
+      assert.deepEqual(passwordState.saved, [], 'No password was saved');
+      assert.match(await refused('saveRemotePassword', machine.id, 'line\nbreak'), /line break/, 'A password ssh could not read as one line is refused');
+      assert.match(await refused('saveRemotePassword', 'conn-deadbeef', 'x'), /no longer saved/);
       assert.match(await refused('startRemoteChat', 'conn-deadbeef', remoteFolder), /no longer saved/);
       const started = await api('startRemoteChat', machine.id, remoteFolder);
       assert.deepEqual(started.remote, { machine: 'Fake box', folder: remoteFolder }, 'The chat knows where it works');

@@ -3,7 +3,7 @@ import { safeAssistantMessage } from '../services/skills/SkillSafeMessages.js';
 import { skillSafeCallbacks } from '../services/skills/SkillSafeCallbacks.js';
 import { StructuredTool } from '@langchain/core/tools';
 import { RemoteIo, spawnSyncRemote } from '../services/remote/remoteIo.js';
-import { remoteControlDir } from '../services/remote/controlDir.js';
+import { sshOptionsFor } from '../services/remote/askpass.js';
 import { Workspace } from '../workspace/Workspace.js';
 import { AgentConfig, ContextUsage } from '../types/core.js';
 import { ContextManager } from '../context/manager.js';
@@ -99,7 +99,7 @@ export class BaseAgent implements AgentRuntime {
       workspace ||
       (this.config.remote
         // The folder is on another machine: files go through ssh/wsl, and the root is the remote path.
-        ? new Workspace(this.config.remote.folder, this.config.respectGitignore, undefined, [], new RemoteIo(spawnSyncRemote(this.config.remote.connection, { controlDir: remoteControlDir() })))
+        ? new Workspace(this.config.remote.folder, this.config.respectGitignore, undefined, [], new RemoteIo(spawnSyncRemote(this.config.remote.connection, () => sshOptionsFor(this.config.remote!.connection))))
         : new Workspace(
             this.config.projectRoot,
             this.config.respectGitignore,

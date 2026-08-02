@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { createRemoteHost } from './remoteHost.js';
+import { createRemotePasswords, type PasswordVault } from './remotePasswords.js';
 
 function host(test = async () => ({ ok: true as const }), checkFolder: (c: unknown, f: string) => Promise<true | string> = async () => true) {
   const file = join(mkdtempSync(join(tmpdir(), 'remote-host-')), 'sub', 'connections.json');
@@ -50,5 +51,55 @@ describe('remote host', () => {
     await expect(remote.prepareChat(saved!.id, '/missing')).rejects.toThrow(/not a folder/);
     await expect(remote.prepareChat(saved!.id, 'relative')).rejects.toThrow(/full path/);
     await expect(remote.prepareChat('conn-deadbeef', '/srv/app')).rejects.toThrow(/no longer saved/);
+  });
+});
+
+describe('remote host: saved passwords', () => {
+  function withPasswords() {
+    const stored = new Map<string, string>();
+    let n = 0;
+    const vault: PasswordVault = { available: () => true, put: secret => { const id = `c${n++}`; stored.set(id, secret); return id; }, get: id => (id ? stored.get(id) : undefined), remove: id => { if (id) stored.delete(id); } };
+    const dir = mkdtempSync(join(tmpdir(), 'remote-host-pw-'));
+    const passwords = createRemotePasswords({ file: join(dir, 'passwords.json'), vault });
+    const remote = createRemoteHost({ file: join(dir, 'connections.json'), test: async () => ({ ok: true as const }), checkFolder: async () => true, passwords });
+    return { remote, passwords, stored };
+  }
+
+  it('saves a password for an SSH machine only, and reports which machines have one', async () => {
+    const { remote, passwords } = withPasswords();
+    const [ssh] = await remote.save({ kind: 'ssh', name: 'A', host: 'a.example.com', user: 'me' });
+    const list = await remote.save({ kind: 'wsl', name: 'U', host: 'Ubuntu' });
+    const wsl = list.find(item => item.kind === 'wsl')!;
+    expect(await remote.setPassword(ssh!.id, 'secret')).toEqual({ available: true, saved: [ssh!.id] });
+    expect(passwords.get(ssh!.id)).toBe('secret');
+    await expect(remote.setPassword(wsl.id, 'x')).rejects.toThrow(/Only SSH/);
+    await expect(remote.setPassword('conn-deadbeef', 'x')).rejects.toThrow(/no longer saved/);
+    await expect(remote.setPassword(ssh!.id, 'a\nb')).rejects.toThrow(/line break/);
+    expect((await remote.forgetPassword(ssh!.id)).saved).toEqual([]);
+  });
+
+  it('forgets the password when the machine is removed or its address changes, not when only the name does', async () => {
+    const { remote, passwords, stored } = withPasswords();
+    const [first] = await remote.save({ kind: 'ssh', name: 'A', host: 'a.example.com', user: 'me' });
+    await remote.setPassword(first!.id, 'secret');
+    await remote.save({ ...first, name: 'Renamed' });
+    expect(passwords.get(first!.id)).toBe('secret');
+    await remote.save({ ...first, host: 'evil.example.com' });
+    expect(passwords.get(first!.id)).toBeNull();
+    expect(stored.size).toBe(0);
+    await remote.setPassword(first!.id, 'again');
+    await remote.save({ ...first, host: 'evil.example.com', user: 'root' });
+    expect(passwords.get(first!.id)).toBeNull();
+    await remote.setPassword(first!.id, 'third');
+    await remote.remove(first!.id);
+    expect(passwords.get(first!.id)).toBeNull();
+    expect(stored.size).toBe(0);
+  });
+
+  it('says passwords are unavailable without a store', async () => {
+    const { host: remote } = host();
+    expect(remote.passwordState()).toEqual({ available: false, saved: [] });
+    const [saved] = await remote.save({ kind: 'ssh', name: 'A', host: 'a.example.com' });
+    await expect(remote.setPassword(saved!.id, 'x')).rejects.toThrow(/not available/);
   });
 });

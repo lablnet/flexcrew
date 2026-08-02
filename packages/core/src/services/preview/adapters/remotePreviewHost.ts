@@ -1,7 +1,7 @@
 import { spawn, type ChildProcess } from 'node:child_process';
 import * as net from 'node:net';
 import { stopProcessTree } from '../../../utils/processTree.js';
-import { remoteLaunch, shellQuote, type RemoteConnection, type SshOptions } from '../../remote/connection.js';
+import { remoteLaunch, resolveSshOptions, shellQuote, sshChildEnvironment, type RemoteConnection, type SshOptions, type SshOptionsSource } from '../../remote/connection.js';
 import { nodeRemoteExec } from '../../remote/remoteExec.js';
 import type { DevServerProcess, PreviewPorts, PreviewTarget } from '../ports.js';
 import { nodePreviewPorts } from './nodePreviewHost.js';
@@ -10,13 +10,6 @@ const OUTPUT_TAIL_CHARS = 16_000;
 /** How long a connection through the tunnel must stay open before the remote port counts as listening. */
 const TUNNEL_PROBE_MS = 300;
 const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,127}$/;
-
-/** A child's environment: only what ssh needs to find the user's agent and config, never the whole environment. */
-function childEnvironment(): NodeJS.ProcessEnv {
-  const env: NodeJS.ProcessEnv = {};
-  for (const key of ['PATH', 'HOME', 'USER', 'LOGNAME', 'SSH_AUTH_SOCK', 'SystemRoot', 'USERPROFILE', 'TMPDIR', 'LANG']) if (process.env[key] !== undefined) env[key] = process.env[key];
-  return env;
-}
 
 /** Shell line that exits 0 when something listens on the machine's loopback port. */
 export function remoteListeningProbe(port: number): string {
@@ -41,9 +34,9 @@ function answersThroughTunnel(port: number): Promise<boolean> {
   });
 }
 
-function spawnLaunch(launch: { executable: string; args: string[] }): ChildProcess {
+function spawnLaunch(launch: { executable: string; args: string[] }, ssh: SshOptions): ChildProcess {
   // nosemgrep: javascript.lang.security.detect-child-process.detect-child-process
-  return spawn(launch.executable, launch.args, { shell: false, detached: process.platform !== 'win32', windowsHide: true, env: childEnvironment(), stdio: ['ignore', 'pipe', 'pipe'] });
+  return spawn(launch.executable, launch.args, { shell: false, detached: process.platform !== 'win32', windowsHide: true, env: sshChildEnvironment(process.env, ssh), stdio: ['ignore', 'pipe', 'pipe'] });
 }
 
 /**
@@ -52,10 +45,10 @@ function spawnLaunch(launch: { executable: string; args: string[] }): ChildProce
  * the same port on this computer, so the page opens at localhost like a local one. WSL forwards
  * localhost by itself. The plan was approved as shown; nothing is added to it here except `env`.
  */
-export function createRemotePreviewTarget(connection: RemoteConnection, ssh: SshOptions = {}): PreviewTarget {
+export function createRemotePreviewTarget(connection: RemoteConnection, source: SshOptionsSource = {}): PreviewTarget {
   const probe = async (port: number): Promise<boolean> => {
     try {
-      return (await nodeRemoteExec(connection, { ssh, timeoutMs: 15_000 })(remoteListeningProbe(port))).code === 0;
+      return (await nodeRemoteExec(connection, { ssh: source, timeoutMs: 15_000 })(remoteListeningProbe(port))).code === 0;
     } catch {
       return false;
     }
@@ -72,12 +65,13 @@ export function createRemotePreviewTarget(connection: RemoteConnection, ssh: Ssh
       // The machine has its own environment; only the plan's variables are sent.
       baseEnvironment: () => ({}),
       async start({ command, cwd, env }): Promise<DevServerProcess> {
+        const ssh: SshOptions = resolveSshOptions(source);
         for (const key of Object.keys(env)) if (!ENV_NAME.test(key)) throw new Error(`"${key}" is not a valid environment variable name.`);
         const assignments = Object.entries(env).filter((entry): entry is [string, string] => typeof entry[1] === 'string').map(([key, value]) => `${key}=${shellQuote(value)}`);
         const port = Number(env.PORT);
-        const server = spawnLaunch(remoteLaunch(connection, `exec env ${assignments.join(' ')} ${command}`, cwd, { ...ssh, tty: connection.kind === 'ssh' }));
+        const server = spawnLaunch(remoteLaunch(connection, `exec env ${assignments.join(' ')} ${command}`, cwd, { ...ssh, tty: connection.kind === 'ssh' }), ssh);
         const tunnel = connection.kind === 'ssh' && Number.isInteger(port)
-          ? spawnLaunch(remoteLaunch(connection, 'true', undefined, { ...ssh, forward: { local: port, remote: port } }))
+          ? spawnLaunch(remoteLaunch(connection, 'true', undefined, { ...ssh, forward: { local: port, remote: port } }), ssh)
           : null;
         let tail = '';
         const collect = (prefix: string) => (chunk: Buffer) => { tail = (tail + (prefix ? chunk.toString('utf8').split('\n').map(line => (line ? `${prefix}${line}` : line)).join('\n') : chunk.toString('utf8'))).slice(-OUTPUT_TAIL_CHARS); };

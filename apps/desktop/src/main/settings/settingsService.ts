@@ -23,6 +23,8 @@ import { CredentialStore } from './credentialStore.js';
 import { discoverModels, validateEndpoint } from './providerDiscovery.js';
 import { discoverLocalAgentModels } from '../localAgents/models.js';
 import { setMcpCredentialResolver } from '@flexcrew/core/services/mcp/credentials.js';
+import { MarketDataError } from '@flexcrew/core/services/finance/markets/errors.js';
+import type { MarketDataRuntimeConfig } from '@flexcrew/core/services/finance/markets/runtime.js';
 
 interface RealtimeModelsEntry {
   endpoint: string;
@@ -146,13 +148,14 @@ export class DesktopSettingsService {
     });
     const defaultProvider = settings.defaultProvider;
     const selected = providers.find((p) => p.id === defaultProvider);
-    const { proxyPasswordId, ...preferences } = settings.preferences;
+    const { proxyPasswordId, marketApiKeyId, ...preferences } = settings.preferences;
     return {
       revision: settings.revision,
       defaultProvider,
       providers,
       preferences,
       hasProxyPassword: this.credentials.has(proxyPasswordId),
+      hasMarketApiKey: this.credentials.has(marketApiKeyId),
       needsSetup:
         !selected?.model ||
         (selected.enabledModels !== undefined &&
@@ -367,7 +370,9 @@ export class DesktopSettingsService {
     const preferences = preferencesSchema.parse({
       ...input,
       proxyPasswordId: settings.preferences.proxyPasswordId,
+      marketApiKeyId: settings.preferences.marketApiKeyId,
     });
+    const marketKey = this.nextMarketApiKey(settings.preferences, preferences, input);
     if (preferences.proxyUrl) {
       const url = new URL(preferences.proxyUrl);
       if (
@@ -395,19 +400,59 @@ export class DesktopSettingsService {
     if (preferences.vmReleaseUrl && new URL(preferences.vmReleaseUrl).protocol !== 'https:')
       throw new Error('VM image release URL must use HTTPS.');
     let newId: string | undefined;
+    let newMarketKeyId: string | undefined;
     if (input.removeProxyPassword || !preferences.proxyUrl) preferences.proxyPasswordId = undefined;
     else if (input.proxyPassword)
       newId = preferences.proxyPasswordId = this.credentials.put(input.proxyPassword, false);
     try {
+      if (marketKey.action === 'clear') preferences.marketApiKeyId = undefined;
+      else if (marketKey.action === 'replace')
+        newMarketKeyId = preferences.marketApiKeyId = this.credentials.put(marketKey.value, false);
       this.commit({ ...settings, preferences }, prepare);
     } catch (error) {
       this.removeCredential(newId);
+      this.removeCredential(newMarketKeyId);
       throw error;
     }
     if (settings.preferences.proxyPasswordId !== preferences.proxyPasswordId) {
       this.removeCredential(settings.preferences.proxyPasswordId);
     }
+    if (settings.preferences.marketApiKeyId !== preferences.marketApiKeyId) {
+      this.removeCredential(settings.preferences.marketApiKeyId);
+    }
     return this.snapshot();
+  }
+
+  /**
+   * Decide what happens to the saved market price key. A key belongs to one provider, so
+   * switching provider needs a new key, and choosing 'none' forgets it. Validates before any
+   * credential is written, so a rejected save leaves the keyring untouched.
+   */
+  private nextMarketApiKey(
+    previous: AppSettings['preferences'],
+    next: AppSettings['preferences'],
+    input: PreferencesInput
+  ): { action: 'keep' | 'clear' } | { action: 'replace'; value: string } {
+    const secret = input.marketApiKey?.trim();
+    if (secret && (secret.length > 512 || /\s/.test(secret)))
+      throw new Error('That API key does not look right. Paste it again without spaces.');
+    if (input.removeMarketApiKey || next.marketPriceProvider === 'none') return { action: 'clear' };
+    if (secret) return { action: 'replace', value: secret };
+    // Other Settings pages save the whole preference set; they must not fail over this key.
+    if (previous.marketPriceProvider === next.marketPriceProvider) return { action: 'keep' };
+    throw new Error('Enter the API key for the price provider you chose.');
+  }
+
+  /** Market data settings and the decrypted price key, read on demand by the Finance tools. */
+  marketDataConfig(): MarketDataRuntimeConfig {
+    const p = this.read().preferences;
+    const settings = { enabled: p.marketDataEnabled, priceProvider: p.marketPriceProvider };
+    if (!p.marketDataEnabled || p.marketPriceProvider === 'none') return { settings };
+    try {
+      return { settings, apiKey: this.credentials.get(p.marketApiKeyId) };
+    } catch {
+      throw new MarketDataError('not_configured', 'The saved market data key could not be unlocked. Check your system keyring, then try again.');
+    }
   }
 
   proxySettings() {

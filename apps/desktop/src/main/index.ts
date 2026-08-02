@@ -21,6 +21,7 @@ import { skillRecorder } from './skillRecorder/skillRecorderRuntime.js';
 import { shutdownAppControl } from '@flexcrew/core/services/appControl/runtime.js';
 import { shutdownDevServers } from '@flexcrew/core/services/preview/runtime.js';
 import { shutdownTerminals } from '@flexcrew/core/services/terminal/runtime.js';
+import { shutdownTestRuns } from '@flexcrew/core/services/testing/runtime.js';
 import { setDesignComparer } from '@flexcrew/core/services/design/compareBridge.js';
 import { createDesktopDesignComparer } from './design/designCompareHost.js';
 import { setBackgroundBrowser } from '@flexcrew/core/services/browser/background/bridge.js';
@@ -254,6 +255,7 @@ app.on('before-quit', event => {
   shutdownAppControl();
   shutdownDevServers();
   shutdownTerminals();
+  shutdownTestRuns();
   screenshotShortcut.dispose();
   disposeVoiceRuntimes();
   if (!nativeShutdownStarted && ['starting', 'running', 'error'].includes(getHypermachine().getStatus().state)) {

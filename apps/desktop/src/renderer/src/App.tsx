@@ -45,6 +45,7 @@ import { FilePane } from './components/dock/FilePane.js';
 import { BrowserPane } from './components/dock/BrowserPane.js';
 import { PlanPane } from './components/dock/PlanPane.js';
 import { TasksPane } from './components/dock/TasksPane.js';
+import { TestsPane } from './components/dock/TestsPane.js';
 import { PopoutHost } from './components/dock/PopoutHost.js';
 import { canPopOut } from './lib/popout.js';
 import { PANE_TITLES } from './lib/layout/paneLayout.js';
@@ -350,7 +351,7 @@ export function App() {
   });
 
   // Timeline belongs to Code chats; in a Cowork chat a remembered Timeline pane is simply not shown.
-  const dockPanes = dock.panes.filter(pane => pane !== 'timeline' || isCodeChat);
+  const dockPanes = dock.panes.filter(pane => (pane !== 'timeline' && pane !== 'tests') || isCodeChat);
   const dockShown = dockAvailable && dockPanes.length > 0;
   // Anything covering the app hides the native browser page; so does a browser tab behind another tab.
   const appCovers = !!agent.pendingApproval || !!agent.pendingQA || schedule.dialogOpen || settings.open || callCovering;
@@ -360,6 +361,7 @@ export function App() {
     const windowing = canPopOut(pane) ? (inWindow ? { onDockBack: () => dockBack(pane) } : { onPopOut: () => popOut(pane) }) : {};
     if (pane === 'browser') return state?.sessionName ? <BrowserPane sessionName={state.sessionName} covered={appCovers || !visible} onClose={undockBrowser} /> : null;
     if (pane === 'chat') return <ChatViewPane view={chatView} live={besideChat} onOpenChat={navigation.selectSession} onClose={leave} {...windowing} />;
+    if (pane === 'tests') return <TestsPane sessionName={state?.sessionName} root={state?.worktree?.enabled ? state.worktree.path : state?.codeWorkspaceFolder} onClose={leave} />;
     if (pane === 'tasks') return <TasksPane visible={visible} onClose={leave} {...windowing} />;
     if (pane === 'plan') return <PlanPane todos={state?.todos ?? []} onClose={leave} {...windowing} />;
     if (pane === 'changes') return <ChangesPane docked open pane={changesPane} pullRequest={isCodeChat ? pullRequest : undefined} busy={agent.processing} onClose={() => dock.close('changes')} />;

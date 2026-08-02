@@ -38,6 +38,7 @@ export function usePaletteItems(d: PaletteDeps): PaletteItem[] {
       item('Actions', 'dock-browser', 'Dock the browser beside the chat', () => dispatchAppCommand({ type: 'open-pane', pane: 'browser' }), { keywords: ['pane', 'web', 'page', 'code', 'cowork'] }),
       item('Actions', 'chat-beside', 'Show another chat beside this one', () => dispatchAppCommand({ type: 'show-chat-beside' }), { keywords: ['split', 'side by side', 'compare', 'watch', 'code', 'cowork'] }),
       item('Actions', 'dock-tasks', 'Dock the background tasks beside the chat', () => dispatchAppCommand({ type: 'open-pane', pane: 'tasks' }), { keywords: ['pane', 'processes', 'jobs', 'running', 'code'] }),
+      item('Actions', 'dock-tests', 'Dock the test results beside the chat', () => dispatchAppCommand({ type: 'open-pane', pane: 'tests' }), { keywords: ['pane', 'test', 'run tests', 'failing', 'vitest', 'jest', 'pytest', 'code'] }),
       item('Actions', 'dock-terminal', 'Dock the terminal beside the chat', () => dispatchAppCommand({ type: 'open-pane', pane: 'terminal' }), { keywords: ['pane', 'shell', 'console', 'command', 'code', 'cowork'] }),
       item('Actions', 'dock-changes', 'Dock the changes beside the chat', () => dispatchAppCommand({ type: 'open-pane', pane: 'changes' }), { keywords: ['pane', 'diff', 'review', 'code', 'cowork'] }),
       item('Actions', 'dock-files', 'Dock the file viewer beside the chat', () => dispatchAppCommand({ type: 'open-pane', pane: 'files' }), { keywords: ['pane', 'editor', 'open', 'code', 'cowork'] }),

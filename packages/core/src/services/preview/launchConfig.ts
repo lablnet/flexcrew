@@ -3,8 +3,8 @@
  * written by people and agents, so every field is checked and anything odd is refused with a
  * message that says what to fix. `.claude/launch.json` is read when ours is absent.
  */
-import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { localRepoAccess, type RepoAccess } from '../review/repoAccess.js';
 
 export const LAUNCH_FILES = ['.flexcrew/launch.json', '.claude/launch.json'] as const;
 export const LAUNCH_LIMITS = { fileBytes: 64_000, configurations: 20, args: 50, argChars: 2_000, envVars: 50, envChars: 4_000 } as const;
@@ -113,33 +113,29 @@ export interface LoadedLaunchConfig {
 }
 
 /** Read the project's launch file; null when it has none. A symlinked file is refused. */
-export function readLaunchConfig(projectRoot: string): LoadedLaunchConfig | null {
+export function readLaunchConfig(projectRoot: string, access: RepoAccess = localRepoAccess): LoadedLaunchConfig | null {
   for (const file of LAUNCH_FILES) {
-    const full = path.join(projectRoot, file);
-    let stat: fs.Stats;
-    try {
-      stat = fs.lstatSync(full);
-    } catch {
-      continue;
-    }
-    if (!stat.isFile()) throw new LaunchConfigError(`${file} must be a regular file.`);
-    if (stat.size > LAUNCH_LIMITS.fileBytes) throw new LaunchConfigError(`${file} is too large.`);
-    return { file, configurations: parseLaunchConfig(fs.readFileSync(full, 'utf8')) };
+    const full = access.path.join(projectRoot, file);
+    const kind = access.kindOf(full);
+    if (kind === null) continue;
+    if (kind !== 'file') throw new LaunchConfigError(`${file} must be a regular file.`);
+    if (access.sizeOf(full) > LAUNCH_LIMITS.fileBytes) throw new LaunchConfigError(`${file} is too large.`);
+    return { file, configurations: parseLaunchConfig(access.readFile(full).toString('utf8')) };
   }
   return null;
 }
 
 /** The folder a configuration starts in; refused when it leaves the project (also through a symlink). */
-export function resolveLaunchCwd(projectRoot: string, cwd: string): string {
-  const root = fs.realpathSync(projectRoot);
+export function resolveLaunchCwd(projectRoot: string, cwd: string, access: RepoAccess = localRepoAccess): string {
+  const root = access.realpath(projectRoot);
   let resolved: string;
   try {
-    resolved = fs.realpathSync(path.resolve(root, cwd));
+    resolved = access.realpath(access.path.resolve(root, cwd));
   } catch {
     throw new LaunchConfigError(`The folder "${cwd}" does not exist in the project.`);
   }
-  if (resolved !== root && !resolved.startsWith(root + path.sep)) throw new LaunchConfigError(`The folder "${cwd}" is outside the project.`);
-  if (!fs.statSync(resolved).isDirectory()) throw new LaunchConfigError(`"${cwd}" is not a folder.`);
+  if (resolved !== root && !resolved.startsWith(root + access.path.sep)) throw new LaunchConfigError(`The folder "${cwd}" is outside the project.`);
+  if (access.kindOf(resolved) !== 'directory') throw new LaunchConfigError(`"${cwd}" is not a folder.`);
   return resolved;
 }
 
@@ -172,18 +168,14 @@ export function parseTestCommands(source: string): LaunchTestCommand[] {
 }
 
 /** The project's test commands from the first launch file that exists; none when there is no file. Same file rules as `readLaunchConfig`. */
-export function readTestCommands(projectRoot: string): LaunchTestCommand[] {
+export function readTestCommands(projectRoot: string, access: RepoAccess = localRepoAccess): LaunchTestCommand[] {
   for (const file of LAUNCH_FILES) {
-    const full = path.join(projectRoot, file);
-    let stat: fs.Stats;
-    try {
-      stat = fs.lstatSync(full);
-    } catch {
-      continue;
-    }
-    if (!stat.isFile()) throw new LaunchConfigError(`${file} must be a regular file.`);
-    if (stat.size > LAUNCH_LIMITS.fileBytes) throw new LaunchConfigError(`${file} is too large.`);
-    return parseTestCommands(fs.readFileSync(full, 'utf8'));
+    const full = access.path.join(projectRoot, file);
+    const kind = access.kindOf(full);
+    if (kind === null) continue;
+    if (kind !== 'file') throw new LaunchConfigError(`${file} must be a regular file.`);
+    if (access.sizeOf(full) > LAUNCH_LIMITS.fileBytes) throw new LaunchConfigError(`${file} is too large.`);
+    return parseTestCommands(access.readFile(full).toString('utf8'));
   }
   return [];
 }

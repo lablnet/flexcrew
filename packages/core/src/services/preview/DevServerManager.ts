@@ -1,6 +1,6 @@
 import type { LaunchConfiguration } from './launchConfig.js';
 import { buildPreviewPlan, type PreviewPlan } from './previewPlan.js';
-import type { DevServerLauncher, DevServerProcess, PreviewClock, PreviewPorts } from './ports.js';
+import type { DevServerLauncher, DevServerProcess, PreviewClock, PreviewPorts, PreviewTarget } from './ports.js';
 
 export const PREVIEW_LIMITS = {
   /** Dev servers one chat may run. */
@@ -24,7 +24,7 @@ export interface PreviewInfo {
   startedAt: number;
 }
 
-interface Entry { owner: string; plan: PreviewPlan; process: DevServerProcess; startedAt: number }
+interface Entry { owner: string; plan: PreviewPlan; process: DevServerProcess; startedAt: number; ports: PreviewPorts }
 
 export interface DevServerManagerDeps {
   launcher: DevServerLauncher;
@@ -71,32 +71,35 @@ export class DevServerManager {
    * Decide the port and build the plan to show for approval. The configured port is used unless
    * it is `auto` or another chat's preview already holds it; then a free loopback port is picked.
    */
-  async plan(owner: string, config: LaunchConfiguration, cwd: string): Promise<PreviewPlan> {
+  async plan(owner: string, config: LaunchConfiguration, cwd: string, target?: PreviewTarget): Promise<PreviewPlan> {
     this.prune();
     if (this.find(owner, config.name)) throw new PreviewError(`"${config.name}" is already running in this chat. Use preview_logs to read it or preview_stop to stop it.`);
     if (this.entries.filter(entry => entry.owner === owner).length >= PREVIEW_LIMITS.perOwner) throw new PreviewError(`This chat already runs ${PREVIEW_LIMITS.perOwner} dev servers. Stop one first.`);
     if (this.entries.length >= PREVIEW_LIMITS.total) throw new PreviewError('Too many dev servers are running across chats. Stop one first.');
     const taken = typeof config.port === 'number' && this.entries.some(entry => entry.plan.port === config.port);
     if (typeof config.port === 'number' && !taken) return buildPreviewPlan(config, cwd, config.port, false);
-    return buildPreviewPlan(config, cwd, await this.deps.ports.pickFreePort(), true);
+    return buildPreviewPlan(config, cwd, await (target?.ports ?? this.deps.ports).pickFreePort(), true);
   }
 
   /** Start an approved plan and wait until its port answers. Nothing may be added to the plan here. */
-  async start(owner: string, plan: PreviewPlan, options: { signal?: AbortSignal; timeoutMs?: number } = {}): Promise<PreviewInfo> {
+  async start(owner: string, plan: PreviewPlan, options: { signal?: AbortSignal; timeoutMs?: number; target?: PreviewTarget } = {}): Promise<PreviewInfo> {
     this.prune();
+    const launcher = options.target?.launcher ?? this.deps.launcher;
+    const ports = options.target?.ports ?? this.deps.ports;
     if (this.find(owner, plan.name)) throw new PreviewError(`"${plan.name}" is already running in this chat.`);
     const holder = this.entries.find(entry => entry.plan.port === plan.port);
     if (holder) throw new PreviewError(`Port ${plan.port} is in use by the preview "${holder.plan.name}" of the chat ${holder.owner}.`);
-    if (await this.deps.ports.isListening(plan.port)) throw new PreviewError(`Port ${plan.port} is already in use by another program. Stop it, or set "port": "auto" in launch.json.`);
+    const free = ports.isFree ? await ports.isFree(plan.port) : !(await ports.isListening(plan.port));
+    if (!free) throw new PreviewError(`Port ${plan.port} is already in use by another program. Stop it, or set "port": "auto" in launch.json.`);
 
-    const process = await this.deps.launcher.start({ command: plan.command, cwd: plan.cwd, env: { ...this.deps.launcher.baseEnvironment(), ...plan.env } });
-    const entry: Entry = { owner, plan, process, startedAt: this.deps.clock.now() };
+    const process = await launcher.start({ command: plan.command, cwd: plan.cwd, env: { ...launcher.baseEnvironment(), ...plan.env } });
+    const entry: Entry = { owner, plan, process, startedAt: this.deps.clock.now(), ports };
     this.entries.push(entry);
     const deadline = this.deps.clock.now() + Math.min(options.timeoutMs ?? PREVIEW_LIMITS.startTimeoutMs, PREVIEW_LIMITS.startTimeoutMs);
     try {
       for (;;) {
         if (options.signal?.aborted) throw new PreviewError('Starting the dev server was stopped.');
-        if (await this.deps.ports.isListening(plan.port)) return this.info(entry);
+        if (await ports.isListening(plan.port)) return this.info(entry);
         if (process.hasExited()) throw new PreviewError(`The dev server exited before it listened on port ${plan.port}.${this.portHint(plan)}\n${this.tail(process)}`);
         if (this.deps.clock.now() >= deadline) throw new PreviewError(`The dev server did not listen on port ${plan.port} in time.${this.portHint(plan)}\n${this.tail(process)}`);
         await this.deps.clock.sleep(PREVIEW_LIMITS.pollMs);

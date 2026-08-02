@@ -33,10 +33,11 @@ export function buildPreviewPlan(config: LaunchConfiguration, cwd: string, port:
 }
 
 /** What the user is shown before a dev server starts. */
-export function describePreviewPlan(plan: PreviewPlan, file: string): string {
+export function describePreviewPlan(plan: PreviewPlan, file: string, machine?: string): string {
   const env = Object.entries(plan.env).map(([key, value]) => `${key}=${value}`).join('\n  ');
   return [
     `Start the dev server "${plan.name}" from ${file}`,
+    ...(machine ? [`Runs on: ${machine} (not this computer); its port ${plan.port} is forwarded to localhost:${plan.port}`] : []),
     `Command: ${plan.command}`,
     `Folder: ${plan.cwd}`,
     `Port: ${plan.port}${plan.portChosen ? ' (chosen by FlexCrew, passed as PORT)' : ''}`,

@@ -19,6 +19,17 @@ export interface PreviewPorts {
   pickFreePort(): Promise<number>;
   /** True when something accepts connections on the loopback port. */
   isListening(port: number): Promise<boolean>;
+  /**
+   * Whether the port can be used for a new server. Defaults to "nothing listens"; a remote machine
+   * also checks its own side, because the forwarded local port is free while the remote one is not.
+   */
+  isFree?(port: number): Promise<boolean>;
+}
+
+/** Where a dev server runs: the launcher that starts it and the ports it listens on. */
+export interface PreviewTarget {
+  launcher: DevServerLauncher;
+  ports: PreviewPorts;
 }
 
 export interface PreviewClock {

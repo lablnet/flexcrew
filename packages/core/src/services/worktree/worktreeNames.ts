@@ -6,7 +6,10 @@ export * from './branchNames.js';
 /** Folder, inside the repository, that holds FlexCrew's worktrees. */
 export const WORKTREES_DIR = path.join('.flexcrew', 'worktrees');
 
+/** The same folder as path segments, so a machine with other path rules can join them itself. */
+export const WORKTREES_PARTS = ['.flexcrew', 'worktrees'] as const;
+
 /** Where a chat's worktree lives: `<repo>/.flexcrew/worktrees/<slug>`. */
-export function worktreePath(repoRoot: string, slug: string): string {
-  return path.join(repoRoot, WORKTREES_DIR, slug);
+export function worktreePath(repoRoot: string, slug: string, pathApi: Pick<typeof path, 'join'> = path): string {
+  return pathApi.join(repoRoot, ...WORKTREES_PARTS, slug);
 }

@@ -35,6 +35,10 @@ export interface RepoAccess {
   writeFileAtomic(file: string, data: Buffer): void;
   remove(file: string): void;
   mkdirp(directory: string): void;
+  /** Names of the entries of a folder (hidden ones included); empty when it cannot be read. */
+  listDir(directory: string): string[];
+  /** Copy a regular file to `to` unless something is already there. Returns whether it was copied. */
+  copyFileExclusive(from: string, to: string): boolean;
 }
 
 /** This computer. The path rules are the platform's own (Windows paths use backslashes). */
@@ -74,8 +78,20 @@ export const localRepoAccess: RepoAccess = {
       throw error;
     }
   },
-  remove: file => fs.unlinkSync(file),
+  remove: file => { fs.rmSync(file, { force: true }); },
   mkdirp: directory => { fs.mkdirSync(directory, { recursive: true }); },
+  listDir: directory => {
+    try {
+      return fs.readdirSync(directory);
+    } catch {
+      return [];
+    }
+  },
+  copyFileExclusive: (from, to) => {
+    if (fs.existsSync(to)) return false;
+    fs.copyFileSync(from, to, fs.constants.COPYFILE_EXCL);
+    return true;
+  },
 };
 
 const GIT_ENV = 'GIT_TERMINAL_PROMPT=0 GIT_OPTIONAL_LOCKS=0 LC_ALL=C';
@@ -159,6 +175,17 @@ export function remoteRepoAccess(run: SyncRemoteRun): RepoAccess {
     mkdirp(directory) {
       const result = ok(`mkdir -p -- ${shellQuote(directory)}`);
       if (result.code !== 0) throw fail(result, `Could not create ${directory}`);
+    },
+    listDir(directory) {
+      const result = ok(`ls -1A -- ${shellQuote(directory)}`);
+      return result.code === 0 ? result.stdout.toString('utf8').split('\n').filter(Boolean) : [];
+    },
+    copyFileExclusive(from, to) {
+      // Exit 4: something is already at the target. `cp` on a regular file only (the caller checked the kind).
+      const result = ok(`if [ -e ${shellQuote(to)} ] || [ -L ${shellQuote(to)} ]; then exit 4; fi; cp -- ${shellQuote(from)} ${shellQuote(to)}`);
+      if (result.code === 4) return false;
+      if (result.code !== 0) throw fail(result, `Could not copy ${from}`);
+      return true;
     },
   };
 }

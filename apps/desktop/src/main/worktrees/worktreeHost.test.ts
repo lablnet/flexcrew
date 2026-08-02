@@ -156,3 +156,84 @@ describe.runIf(hasGit)('worktree host', () => {
     expect(host.sweepIdle()).toEqual({ removed: [], needConfirmation: [] });
   });
 });
+
+describe.runIf(hasGit && process.platform !== 'win32')('worktree host: chat on a remote machine', () => {
+  let base: string;
+  let repo: string;
+  let asked: string[];
+  let reopened: Array<[string, string]>;
+  let removed: string[];
+  let chat: WorktreeChat;
+  let host: ReturnType<typeof createWorktreeHost>;
+  let index: WorktreeIndex;
+
+  beforeEach(async () => {
+    const { remoteRepoAccess } = await import('@flexcrew/core/services/review/repoAccess.js');
+    base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'flexcrew-wth-remote-')));
+    repo = path.join(base, 'project');
+    fs.mkdirSync(repo);
+    run(repo, 'init', '-q', '-b', 'main');
+    fs.writeFileSync(path.join(repo, 'a.txt'), 'one\n');
+    run(repo, 'add', '.');
+    run(repo, 'commit', '-q', '-m', 'first');
+    asked = [];
+    reopened = [];
+    removed = [];
+    // A local shell stands in for the machine; every command it is asked is recorded.
+    const access = remoteRepoAccess((command, input) => {
+      asked.push(command);
+      const result = spawnSync('sh', ['-c', command], { input, maxBuffer: 30_000_000, env: { ...process.env, GIT_AUTHOR_NAME: 'T', GIT_AUTHOR_EMAIL: 't@example.com', GIT_COMMITTER_NAME: 'T', GIT_COMMITTER_EMAIL: 't@example.com' } });
+      return { code: result.status ?? 1, stdout: result.stdout ?? Buffer.alloc(0), stderr: result.stderr?.toString('utf8') ?? '' };
+    });
+    chat = { sessionName: 'code-r', mode: 'build', codeFolder: repo, projectRoot: '/local/data', processing: false, started: false, remote: true };
+    index = new WorktreeIndex(path.join(base, 'home', 'worktrees.json'));
+    host = createWorktreeHost({
+      index,
+      current: () => chat,
+      branchPrefix: () => 'feat',
+      reopen: async (name, folder) => { reopened.push([name, folder]); },
+      isWorking: () => false,
+      accessOf: () => access,
+      isRemote: () => true,
+      onRemoved: name => removed.push(name),
+    });
+  });
+  afterEach(() => fs.rmSync(base, { recursive: true, force: true }));
+
+  it('offers the toggle for a chat that has not started, makes the worktree on the machine and remembers branch and start commit', async () => {
+    expect(host.state()).toEqual({ available: true, enabled: false, branch: null, path: null });
+    const state = await host.enable();
+    expect(state).toMatchObject({ available: true, enabled: true, branch: 'feat/code-r', path: path.join(repo, '.flexcrew', 'worktrees', 'code-r') });
+    expect(reopened).toEqual([['code-r', state.path]]);
+    expect(run(repo, 'branch', '--list', 'feat/code-r')).toContain('feat/code-r');
+    expect(index.get('code-r')).toMatchObject({ branch: 'feat/code-r', baseCommit: run(repo, 'rev-parse', 'HEAD') });
+  });
+
+  it('does not ask the machine for the state or the start commit once linked, and asks at most once a minute before', async () => {
+    await host.enable();
+    const before = asked.length;
+    for (let i = 0; i < 5; i += 1) host.state();
+    expect(host.baseCommit('code-r')).toBe(run(repo, 'rev-parse', 'HEAD'));
+    expect(asked.length).toBe(before);
+    // A chat that already worked is not offered the toggle, and nothing is asked for it.
+    index.remove('code-r');
+    chat = { ...chat, started: true };
+    expect(host.state().available).toBe(false);
+    expect(asked.length).toBe(before);
+  });
+
+  it('removes it only with the exact loss confirmed, tells the host and never sweeps a machine on its own', async () => {
+    const state = await host.enable();
+    fs.writeFileSync(path.join(state.path!, 'new.txt'), 'x');
+    chat = { ...chat, sessionName: 'code-other' };
+    const asked1 = host.cleanup('code-r');
+    expect(asked1).toMatchObject({ status: 'needs-confirmation' });
+    expect(fs.existsSync(state.path!)).toBe(true);
+    expect(host.sweepIdle()).toEqual({ removed: [], needConfirmation: [] });
+    const done = host.cleanup('code-r', (asked1 as { work: { uncommitted: string[]; unpushed: string[] } }).work);
+    expect(done).toEqual({ status: 'removed', branch: 'feat/code-r' });
+    expect(removed).toEqual(['code-r']);
+    expect(fs.existsSync(state.path!)).toBe(false);
+    expect(host.state().enabled).toBe(false);
+  });
+});

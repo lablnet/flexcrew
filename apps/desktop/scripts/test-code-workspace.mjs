@@ -1826,6 +1826,41 @@ esac
       assert.equal(await evaluate(`fetch('http://127.0.0.1:${remotePort}/').then(r => r.text())`), `served from ${remoteFolder}`, 'The page is reachable on localhost and is served from the remote folder');
       assert.deepEqual((await evaluate('window.agentApi.listDevServers()')).map(server => [server.name, server.running]), [['remote-web', true]]);
       assert.deepEqual(await evaluate(`window.agentApi.stopDevServer('remote-web')`), [], 'Stop ends the server on the machine');
+      // A worktree for a chat on the machine: made there, files land in it, the main folder stays clean, removal asks first.
+      gitRun(remoteFolder, 'checkout', '-q', 'main');
+      const wtChat = (await api('startRemoteChat', machine.id, remoteFolder)).sessionName;
+      assert.equal((await evaluate('window.agentApi.getState()')).worktree.available, true, 'The toggle is offered for a chat on a machine that is in a Git repository');
+      const wtState = (await api('enableWorktree')).worktree;
+      assert.equal(wtState.enabled, true);
+      const wtFolder = join(remoteFolder, '.flexcrew', 'worktrees', wtChat);
+      assert.equal(wtState.path, wtFolder, 'The worktree is made on the machine, inside the repository');
+      assert.deepEqual((await evaluate('window.agentApi.getState()')).remote, { machine: 'Fake box', folder: wtFolder }, 'The chat now works in the worktree');
+      assert.equal(gitRun(remoteFolder, 'branch', '--list', wtState.branch).includes(wtState.branch), true, 'The branch exists in the machine\'s repository');
+      await evaluate(`window.agentApi.setPermissionMode('act')`);
+      script = [{ tool: 'write_file', args: { path: 'in-worktree.txt', content: 'made in the remote worktree\n' } }, 'Wrote it.'];
+      await evaluate(`window.agentApi.sendMessage('write a file')`);
+      await waitFor(async () => !(await evaluate('window.agentApi.getState()')).processing && script.length === 0, 'The worktree turn did not end', 60000);
+      assert.equal(readFileSync(join(wtFolder, 'in-worktree.txt'), 'utf8'), 'made in the remote worktree\n', 'The file landed in the worktree on the machine');
+      assert.equal(existsSync(join(remoteFolder, 'in-worktree.txt')), false, 'The main folder on the machine is untouched');
+      assert.equal((await api('getSessionChanges')).files.some(file => file.path === 'in-worktree.txt'), true, 'Changes measures the worktree against its start commit');
+      // The worktree survives a reopen, and the chat finds it again.
+      await openChat(codeChat);
+      await openChat(wtChat);
+      assert.equal((await evaluate('window.agentApi.getState()')).remote.folder, wtFolder, 'The chat reopens in its worktree');
+      assert.equal((await evaluate('window.agentApi.getState()')).worktree.enabled, true);
+      // Removing it: refused while open, then the work is listed and removed only after exactly that is confirmed.
+      assert.match(await refused('cleanupWorktree', wtChat), /Open another chat first/);
+      await openChat(codeChat);
+      const wtAsked = await api('cleanupWorktree', wtChat);
+      assert.equal(wtAsked.status, 'needs-confirmation');
+      assert.ok(wtAsked.lines.join('\n').includes('in-worktree.txt'), 'The confirmation lists what would be lost');
+      assert.equal(existsSync(wtFolder), true, 'Nothing is removed before confirmation');
+      assert.deepEqual(await api('cleanupWorktree', wtChat, wtAsked.work), { status: 'removed', branch: wtState.branch });
+      assert.equal(existsSync(wtFolder), false, 'The worktree is gone from the machine');
+      assert.equal(gitRun(remoteFolder, 'branch', '--list', wtState.branch), '', 'Its branch is gone too');
+      await openChat(wtChat);
+      assert.equal((await evaluate('window.agentApi.getState()')).remote.folder, remoteFolder, 'The chat is back on the repository folder');
+      await openChat(remoteChat);
       // Removing the saved machine does not turn the chat into a local one.
       await api('deleteRemoteMachine', machine.id);
       await openChat(codeChat);

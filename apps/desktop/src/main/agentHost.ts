@@ -322,23 +322,39 @@ const worktrees = createWorktreeHost({
   current: () => {
     const config = agentSession.config;
     const agent = agentSession.boot?.agent;
-    // Worktrees, pull requests, issues, races and the timeline work on this computer's Git folders.
-    if (!config || !agent || config.remote) return null;
+    if (!config || !agent) return null;
     return {
       sessionName: config.sessionName || 'default',
       mode: config.agentMode ?? 'build',
-      codeFolder: getCodeWorkspaceFolder() ?? null,
+      // A chat on a machine works in a folder there; its worktree is made there too.
+      codeFolder: config.remote ? config.remote.folder : getCodeWorkspaceFolder() ?? null,
       projectRoot: config.projectRoot,
       processing: turns.processing,
       started: agent.context.state.messages.length > 0,
+      remote: !!config.remote,
     };
   },
+  accessOf: sessionName => {
+    const chat = remoteChats.get(sessionName);
+    return chat ? remoteRepoAccess(spawnSyncRemote(chat.connection, () => sshOptionsFor(chat.connection))) : localRepoAccess;
+  },
+  isRemote: sessionName => !!remoteChats.get(sessionName),
+  // The chat goes back to the repository folder on the machine once its worktree is gone.
+  onRemoved: (sessionName, worktree) => {
+    const chat = remoteChats.get(sessionName);
+    if (chat) remoteChats.set(sessionName, { connection: chat.connection, folder: worktree.repoRoot });
+  },
   branchPrefix: () => desktopSettings.store.read().preferences.worktreeBranchPrefix,
-  reopen: (sessionName, folder) => initAgent(folder, sessionName, 'build', {
+  reopen: (sessionName, folder) => {
+    const remote = remoteChats.get(sessionName);
+    // A chat on a machine continues in the worktree folder there; the chat is read from `remote-chats.json` when it boots.
+    if (remote) remoteChats.set(sessionName, { connection: remote.connection, folder });
+    return initAgent(remote ? agentSession.config?.projectRoot : folder, sessionName, 'build', {
     coworkProjectId: undefined,
     appendSystemPrompt: desktopSettings.agentConfig(folder).appendSystemPrompt,
     connectedDirs: [],
-  }),
+  });
+  },
   isWorking: sessionName => hosts.running().includes(sessionName),
 });
 

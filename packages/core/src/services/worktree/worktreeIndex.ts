@@ -6,6 +6,9 @@ export interface WorktreeLink {
   repoRoot: string;
   /** The worktree folder. */
   path: string;
+  /** Branch and start commit, kept here so a chat on a remote machine can show them without asking the machine. */
+  branch?: string;
+  baseCommit?: string;
 }
 
 /**
@@ -21,7 +24,7 @@ export class WorktreeIndex {
   }
 
   set(sessionName: string, link: WorktreeLink): void {
-    this.write({ ...this.read(), [sessionName]: { repoRoot: link.repoRoot, path: link.path } });
+    this.write({ ...this.read(), [sessionName]: { repoRoot: link.repoRoot, path: link.path, ...(link.branch ? { branch: link.branch } : {}), ...(link.baseCommit ? { baseCommit: link.baseCommit } : {}) } });
   }
 
   remove(sessionName: string): void {
@@ -48,8 +51,14 @@ export class WorktreeIndex {
     for (const [sessionName, value] of Object.entries(raw as Record<string, unknown>)) {
       const link = value as Partial<WorktreeLink> | null;
       if (!link || typeof link.repoRoot !== 'string' || typeof link.path !== 'string') continue;
-      if (!path.isAbsolute(link.repoRoot) || !path.isAbsolute(link.path)) continue;
-      links[sessionName] = { repoRoot: link.repoRoot, path: link.path };
+      // A folder on a remote machine is an absolute POSIX path, whatever this computer's rules are.
+      const absolute = (value: string) => path.isAbsolute(value) || path.posix.isAbsolute(value);
+      if (!absolute(link.repoRoot) || !absolute(link.path)) continue;
+      links[sessionName] = {
+        repoRoot: link.repoRoot, path: link.path,
+        ...(typeof link.branch === 'string' && link.branch ? { branch: link.branch } : {}),
+        ...(typeof link.baseCommit === 'string' && /^[0-9a-f]{7,64}$/.test(link.baseCommit) ? { baseCommit: link.baseCommit } : {}),
+      };
     }
     return links;
   }

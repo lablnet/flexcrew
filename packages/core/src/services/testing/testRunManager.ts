@@ -1,0 +1,166 @@
+/**
+ * Test runs started by the user from the Tests pane. One run at a time per chat; the output is
+ * read with `parseTestReport` when the command ends. A run starts only from the user's click (the
+ * host calls `start`), never from a tool, so like the terminal it is not wrapped in the protected
+ * shell; the agent has its own `run_tests` tool behind the `shell` approval.
+ *
+ * Process, clock and timers are injected so the rules are tested without a real process.
+ */
+import { LaunchConfigError } from '../preview/launchConfig.js';
+import { TerminalOutputBuffer, normalizeTerminalText } from '../terminal/outputBuffer.js';
+import type { TerminalProcess, TerminalProcessFactory } from '../terminal/ports.js';
+import { availableTestCommands, chooseTestCommand, type OfferedTestCommand } from './testCommands.js';
+import { parseTestReport, type TestReport } from './testReports.js';
+
+export const TEST_RUN_LIMITS = {
+  /** Output kept for parsing (the most recent part). */
+  bufferChars: 2_000_000,
+  /** Output shown when no format could be read. */
+  tailChars: 20_000,
+  /** A run that is still going after this long is stopped. */
+  maxMs: 15 * 60_000,
+  /** Chats with a remembered run. */
+  owners: 50,
+} as const;
+
+export type TestRunStatus = 'idle' | 'running' | 'passed' | 'failed' | 'stopped' | 'error';
+
+export interface TestRunState {
+  owner: string;
+  status: TestRunStatus;
+  /** The command that is running or ran last. */
+  command?: { name: string; command: string };
+  startedAt?: number;
+  finishedAt?: number;
+  exitCode?: number | null;
+  /** Read from the output when it is in a format we know; null means the output is shown as it is. */
+  report: TestReport | null;
+  /** The end of the output, for a run whose format could not be read. Plain text, untrusted. */
+  tail: string;
+  /** Why a run could not start or ended abnormally. */
+  message?: string;
+}
+
+export interface TestRunManagerDeps {
+  processes: TerminalProcessFactory;
+  environment(): NodeJS.ProcessEnv;
+  now(): number;
+  setTimer(action: () => void, ms: number): () => void;
+}
+
+export class TestRunError extends Error {}
+
+interface Entry {
+  state: TestRunState;
+  buffer: TerminalOutputBuffer;
+  process?: TerminalProcess;
+  cancelTimer?: () => void;
+  stopRequested: boolean;
+}
+
+export class TestRunManager {
+  private readonly entries = new Map<string, Entry>();
+  private readonly listeners = new Set<(state: TestRunState) => void>();
+
+  constructor(private readonly deps: TestRunManagerDeps) {}
+
+  subscribe(listener: (state: TestRunState) => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+
+  /** The commands this folder offers (launch.json, package scripts, detected); empty with a reason when unreadable. */
+  commands(cwd: string): { commands: OfferedTestCommand[]; problem?: string } {
+    try {
+      return { commands: availableTestCommands(cwd) };
+    } catch (error) {
+      if (error instanceof LaunchConfigError) return { commands: [], problem: error.message };
+      throw error;
+    }
+  }
+
+  snapshot(owner: string): TestRunState {
+    return this.entries.get(owner)?.state ?? { owner, status: 'idle', report: null, tail: '' };
+  }
+
+  /** Start `name` (or the default test command) in `cwd`. Throws `TestRunError` in words for the user. */
+  start(owner: string, cwd: string, name?: string): TestRunState {
+    if (this.entries.get(owner)?.state.status === 'running') throw new TestRunError('Tests are already running in this chat. Stop them first.');
+    const { commands, problem } = this.commands(cwd);
+    if (problem) throw new TestRunError(problem);
+    const choice = chooseTestCommand(commands, name);
+    if (!choice.ok) throw new TestRunError(choice.reason);
+    this.makeRoom(owner);
+
+    const entry: Entry = {
+      buffer: new TerminalOutputBuffer(TEST_RUN_LIMITS.bufferChars),
+      stopRequested: false,
+      state: { owner, status: 'running', command: { name: choice.command.name, command: choice.command.command }, startedAt: this.deps.now(), report: null, tail: '' },
+    };
+    this.entries.set(owner, entry);
+    try {
+      entry.process = this.deps.processes.spawn({ command: choice.command.command, cwd, env: this.deps.environment() });
+    } catch (error) {
+      this.finish(entry, 'error', null, error instanceof Error ? error.message : String(error));
+      return entry.state;
+    }
+    entry.process.onData(data => entry.buffer.append(data));
+    entry.process.onExit(code => this.finish(entry, undefined, code));
+    // A run that never ends must not hold the chat's slot forever.
+    entry.cancelTimer = this.deps.setTimer(() => {
+      if (entry.state.status !== 'running') return;
+      entry.stopRequested = true;
+      entry.state.message = `Stopped after ${Math.round(TEST_RUN_LIMITS.maxMs / 60_000)} minutes.`;
+      entry.process?.kill();
+    }, TEST_RUN_LIMITS.maxMs);
+    this.emit(entry.state);
+    return entry.state;
+  }
+
+  stop(owner: string): void {
+    const entry = this.entries.get(owner);
+    if (entry?.state.status !== 'running') return;
+    entry.stopRequested = true;
+    entry.process?.kill();
+  }
+
+  /** Forget a chat's run (chat deleted); a running one is stopped first. */
+  closeOwner(owner: string): void {
+    this.stop(owner);
+    this.entries.delete(owner);
+  }
+
+  shutdown(): void {
+    for (const owner of [...this.entries.keys()]) this.closeOwner(owner);
+  }
+
+  private makeRoom(owner: string): void {
+    if (this.entries.has(owner) || this.entries.size < TEST_RUN_LIMITS.owners) return;
+    // Drop the oldest finished run; running ones are never dropped.
+    const oldest = [...this.entries.entries()].find(([, entry]) => entry.state.status !== 'running');
+    if (oldest) this.entries.delete(oldest[0]);
+  }
+
+  private finish(entry: Entry, forced: TestRunStatus | undefined, code: number | null, message?: string): void {
+    if (entry.state.status !== 'running') return;
+    entry.cancelTimer?.();
+    const text = normalizeTerminalText(entry.buffer.raw());
+    const report = parseTestReport(text);
+    const status: TestRunStatus = forced ?? (entry.stopRequested ? 'stopped' : code === 0 && (report?.failed ?? 0) === 0 ? 'passed' : 'failed');
+    entry.state = {
+      ...entry.state,
+      status,
+      finishedAt: this.deps.now(),
+      exitCode: code,
+      report,
+      // Only worth showing when nothing could be read from it.
+      tail: report ? '' : text.slice(-TEST_RUN_LIMITS.tailChars),
+      ...(message ? { message } : {}),
+    };
+    this.emit(entry.state);
+  }
+
+  private emit(state: TestRunState): void {
+    for (const listener of this.listeners) listener(state);
+  }
+}

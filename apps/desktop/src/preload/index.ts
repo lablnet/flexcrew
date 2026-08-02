@@ -615,6 +615,15 @@ const agentApi = {
     ipcRenderer.on('terminal:event', sub);
     return () => ipcRenderer.removeListener('terminal:event', sub);
   },
+  testCommands: () => ipcRenderer.invoke('tests:commands'),
+  testRunState: () => ipcRenderer.invoke('tests:state'),
+  runTests: (name?: string) => ipcRenderer.invoke('tests:run', name),
+  stopTests: () => ipcRenderer.invoke('tests:stop'),
+  onTestRunEvent: (cb: (state: import('@flexcrew/core/services/testing/testRunManager.js').TestRunState) => void) => {
+    const sub = (_: unknown, state: import('@flexcrew/core/services/testing/testRunManager.js').TestRunState) => cb(state);
+    ipcRenderer.on('tests:event', sub);
+    return () => ipcRenderer.removeListener('tests:event', sub);
+  },
   /** A `flexcrew://` link the host has already validated (and, for a folder, confirmed). */
   onDeepLink: (cb: (action: import('../shared/deepLinks.js').DeepLinkAction) => void) => {
     const sub = (_: unknown, action: import('../shared/deepLinks.js').DeepLinkAction) => cb(action);

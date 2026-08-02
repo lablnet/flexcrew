@@ -33,6 +33,8 @@ import {
 } from './agentHost.js';
 import { handoffDesignToCode } from './designHandoff.js';
 import { registerTerminalHandlers } from './terminal/terminalService.js';
+import { registerTestRunHandlers } from './tests/testRunHost.js';
+import { getTestRunManager } from '@flexcrew/core/services/testing/runtime.js';
 import { registerScreenCaptureHandlers } from './capture/screenCapture.js';
 import { screenCaptureDeps } from './capture/captureHost.js';
 import { sendToPrimaryWindow } from './windowRegistry.js';
@@ -98,6 +100,17 @@ export function registerIpcHandlers(getPrimaryWindow?: () => BrowserWindow | nul
       const codeFolder = state.worktree?.enabled ? state.worktree.path : state.codeWorkspaceFolder;
       const folder = state.agentMode === 'cowork' ? state.coworkWorkspaceFolder : codeFolder;
       return { sessionName: state.sessionName, mode: state.agentMode, folder: folder ?? null };
+    },
+    send: sendToPrimaryWindow,
+  });
+  // The Tests pane: the user's own test runs for the open Code chat.
+  registerTestRunHandlers(handle, {
+    manager: getTestRunManager,
+    currentChat: () => {
+      const state = getCurrentState();
+      if (!state) return null;
+      const folder = state.worktree?.enabled ? state.worktree.path : state.codeWorkspaceFolder;
+      return { sessionName: state.sessionName, folder: folder ?? null, isCode: state.agentMode === 'build', remote: !!state.remote };
     },
     send: sendToPrimaryWindow,
   });

@@ -539,6 +539,11 @@ export interface AgentApi {
   terminalInput: (tabId: string, data: string) => Promise<void>;
   terminalStop: (tabId: string) => Promise<void>;
   terminalCloseTab: (tabId: string) => Promise<void>;
+  testCommands: () => Promise<{ commands: import('@flexcrew/core/services/testing/testCommands.js').OfferedTestCommand[]; problem?: string }>;
+  testRunState: () => Promise<import('@flexcrew/core/services/testing/testRunManager.js').TestRunState>;
+  runTests: (name?: string) => Promise<import('@flexcrew/core/services/testing/testRunManager.js').TestRunState>;
+  stopTests: () => Promise<import('@flexcrew/core/services/testing/testRunManager.js').TestRunState>;
+  onTestRunEvent: (cb: (state: import('@flexcrew/core/services/testing/testRunManager.js').TestRunState) => void) => () => void;
   onTerminalEvent: (cb: (event: import('@flexcrew/core/types/terminal.js').TerminalEvent) => void) => () => void;
   /** A `flexcrew://` link the host has already validated (and, for a folder, confirmed). */
   onDeepLink: (cb: (action: import('../deepLinks.js').DeepLinkAction) => void) => () => void;

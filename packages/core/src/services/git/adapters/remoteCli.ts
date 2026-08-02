@@ -1,4 +1,4 @@
-import { shellQuote, type RemoteConnection, type SshOptions } from '../../remote/connection.js';
+import { shellQuote, type RemoteConnection, type SshOptionsSource } from '../../remote/connection.js';
 import { nodeRemoteExec } from '../../remote/remoteExec.js';
 import type { CliRunner } from '../pullRequests.js';
 
@@ -13,7 +13,7 @@ const TIMEOUT_MS = 60_000;
  * machine as single quoted words. The tools never prompt (no terminal) and print no colour.
  * `missing` is set when the program is not installed there (exit code 127).
  */
-export function createRemoteCliRunner(connection: RemoteConnection, ssh: SshOptions = {}): CliRunner {
+export function createRemoteCliRunner(connection: RemoteConnection, ssh: SshOptionsSource = {}): CliRunner {
   return async (command, args, { cwd, input }) => {
     if (!PROGRAMS.has(command)) throw new Error(`${command} cannot be run on a remote machine from here.`);
     const line = `cd ${shellQuote(cwd)} && env GIT_TERMINAL_PROMPT=0 GH_PROMPT_DISABLED=1 GLAB_NO_PROMPT=1 NO_COLOR=1 ${command} ${args.map(shellQuote).join(' ')}`;

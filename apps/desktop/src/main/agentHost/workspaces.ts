@@ -1,6 +1,6 @@
 import { localRepoAccess, remoteRepoAccess, type RepoAccess } from '@flexcrew/core/services/review/repoAccess.js';
 import { spawnSyncRemote } from '@flexcrew/core/services/remote/remoteIo.js';
-import { remoteControlDir } from '@flexcrew/core/services/remote/controlDir.js';
+import { sshOptionsFor } from '@flexcrew/core/services/remote/askpass.js';
 import { openWorkspaceFile, saveWorkspaceFile, type EditableFileScope, type OpenedFile, type SaveResult } from '@flexcrew/core/services/workspace/fileEditing.js';
 import { isProtectedSkillPath } from '@flexcrew/core/services/skills/SkillProtection.js';
 import { desktopSettings } from '../settings/settingsService.js';
@@ -582,7 +582,7 @@ export function createDesktopWorkspaces({
   /** The disk the open chat's files are on: this computer's, or the machine it works on. */
   function fileAccess(): RepoAccess {
     const remote = agentSession.config?.remote;
-    return remote ? remoteRepoAccess(spawnSyncRemote(remote.connection, { controlDir: remoteControlDir() })) : localRepoAccess;
+    return remote ? remoteRepoAccess(spawnSyncRemote(remote.connection, () => sshOptionsFor(remote.connection))) : localRepoAccess;
   }
 
   /** Read a workspace file safely for viewing in the editor. */

@@ -1,6 +1,6 @@
 /** Node adapter: runs a command on a saved machine with `ssh` or `wsl.exe` (argument arrays, no local shell). */
 import { spawn } from 'node:child_process';
-import { remoteLaunch, type RemoteConnection, type SshOptions } from './connection.js';
+import { remoteLaunch, resolveSshOptions, sshChildEnvironment, type RemoteConnection, type SshOptionsSource } from './connection.js';
 import type { RemoteExec, RemoteExecResult } from './workspaceFs.js';
 
 export const REMOTE_EXEC_LIMITS = { outputBytes: 25_000_000, defaultTimeoutMs: 60_000 } as const;
@@ -8,22 +8,15 @@ export const REMOTE_EXEC_LIMITS = { outputBytes: 25_000_000, defaultTimeoutMs: 6
 export interface RemoteExecOptions {
   cwd?: string;
   timeoutMs?: number;
-  ssh?: SshOptions;
+  ssh?: SshOptionsSource;
   signal?: AbortSignal;
-}
-
-/** Environment for the child: only what ssh needs to find the user's agent and config; never the whole environment. */
-function childEnvironment(): NodeJS.ProcessEnv {
-  const keep = ['PATH', 'HOME', 'USER', 'LOGNAME', 'SSH_AUTH_SOCK', 'SystemRoot', 'USERPROFILE', 'TMPDIR', 'LANG'];
-  const env: NodeJS.ProcessEnv = {};
-  for (const key of keep) if (process.env[key] !== undefined) env[key] = process.env[key];
-  return env;
 }
 
 export function nodeRemoteExec(connection: RemoteConnection, options: RemoteExecOptions = {}): RemoteExec {
   return (command, input) => new Promise<RemoteExecResult>((resolve, reject) => {
-    const launch = remoteLaunch(connection, command, options.cwd, options.ssh);
-    const child = spawn(launch.executable, launch.args, { shell: false, windowsHide: true, env: childEnvironment(), stdio: ['pipe', 'pipe', 'pipe'] });
+    const ssh = resolveSshOptions(options.ssh);
+    const launch = remoteLaunch(connection, command, options.cwd, ssh);
+    const child = spawn(launch.executable, launch.args, { shell: false, windowsHide: true, env: sshChildEnvironment(process.env, ssh), stdio: ['pipe', 'pipe', 'pipe'] });
     const chunks: Buffer[] = [];
     let size = 0;
     let stderr = '';

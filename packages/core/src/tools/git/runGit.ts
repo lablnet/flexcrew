@@ -3,14 +3,14 @@ import { CoreTool } from '../base.js';
 import { getParentAgentContext } from '../../agent/parentContext.js';
 import { shellQuote } from '../../services/remote/connection.js';
 import { spawnSyncRemote } from '../../services/remote/remoteIo.js';
-import { remoteControlDir } from '../../services/remote/controlDir.js';
+import { sshOptionsFor } from '../../services/remote/askpass.js';
 
 export function runGit(args: string[], timeout: number = 15000): string {
   const ws = CoreTool.workspace;
   const remote = getParentAgentContext()?.agent.config.remote;
   if (ws.remote && remote) {
     // The repository is on the other machine: the same git arguments, quoted, run there.
-    const result = spawnSyncRemote(remote.connection, { controlDir: remoteControlDir() })(`cd ${shellQuote(ws.root)} && git ${args.map(shellQuote).join(' ')}`);
+    const result = spawnSyncRemote(remote.connection, () => sshOptionsFor(remote.connection))(`cd ${shellQuote(ws.root)} && git ${args.map(shellQuote).join(' ')}`);
     const combined = `${result.stdout.toString('utf8')}\n${result.stderr}`.trim();
     if (result.code === 255 || result.code === 127) return `[ERROR] git could not be run on the remote machine: ${combined.slice(0, 300)}`;
     return combined || `(git ${args.join(' ')} ${result.code === 0 ? 'completed successfully' : `exited ${result.code}`})`;

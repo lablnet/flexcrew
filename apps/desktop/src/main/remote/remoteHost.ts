@@ -14,6 +14,9 @@ import {
 import { nodeRemoteExec, testConnection } from '@flexcrew/core/services/remote/remoteExec.js';
 import { shellQuote } from '@flexcrew/core/services/remote/connection.js';
 import { RemoteFolderError, normalizeRemoteFolder } from './remoteChats.js';
+import { createRemotePasswords, type RemotePasswords } from './remotePasswords.js';
+import { sshOptionsFor } from '@flexcrew/core/services/remote/askpass.js';
+import { desktopSettings } from '../settings/settingsService.js';
 
 export interface RemoteHostDeps {
   file: string;
@@ -21,7 +24,12 @@ export interface RemoteHostDeps {
   test: (connection: RemoteConnection) => Promise<{ ok: true } | { ok: false; reason: string }>;
   /** Whether `folder` is a directory on the machine; a string is the reason it is not (or could not be checked). */
   checkFolder: (connection: RemoteConnection, folder: string) => Promise<true | string>;
+  /** Saved passwords; a machine's password is forgotten when the machine goes or its address changes. */
+  passwords?: RemotePasswords;
 }
+
+/** The parts of a machine a saved password is for: the same secret must never go to a different address. */
+const addressOf = (connection: RemoteConnection) => JSON.stringify([connection.kind, connection.host, connection.user ?? null, connection.port ?? null, connection.jumpHost ?? null]);
 
 export function createRemoteHost(deps: RemoteHostDeps) {
   async function read(): Promise<RemoteConnection[]> {
@@ -52,6 +60,8 @@ export function createRemoteHost(deps: RemoteHostDeps) {
       const list = await read();
       const index = list.findIndex(item => item.id === connection.id);
       if (index < 0 && list.length >= REMOTE_LIMITS.connections) throw new RemoteConnectionError(`You can save up to ${REMOTE_LIMITS.connections} machines.`);
+      // A password was saved for that address; pointing the machine elsewhere must not send it there.
+      if (index >= 0 && addressOf(list[index]!) !== addressOf(connection)) deps.passwords?.forget(connection.id);
       if (index >= 0) list[index] = connection; else list.push(connection);
       await write(list);
       return list;
@@ -60,7 +70,28 @@ export function createRemoteHost(deps: RemoteHostDeps) {
     async remove(id: unknown): Promise<RemoteConnection[]> {
       const list = (await read()).filter(connection => connection.id !== id);
       await write(list);
+      if (typeof id === 'string') deps.passwords?.forget(id);
       return list;
+    },
+
+    /** Which machines have a saved password, and whether one can be saved here at all. */
+    passwordState(): { available: boolean; saved: string[] } {
+      return { available: deps.passwords?.available() ?? false, saved: deps.passwords?.ids() ?? [] };
+    },
+
+    /** Save the password the user typed for an SSH machine. */
+    async setPassword(id: unknown, password: unknown): Promise<{ available: boolean; saved: string[] }> {
+      const connection = await find(id);
+      if (connection.kind !== 'ssh') throw new RemoteConnectionError('Only SSH machines use a password.');
+      if (!deps.passwords) throw new RemoteConnectionError('Saved passwords are not available.');
+      deps.passwords.set(connection.id, password);
+      return this.passwordState();
+    },
+
+    async forgetPassword(id: unknown): Promise<{ available: boolean; saved: string[] }> {
+      const connection = await find(id);
+      deps.passwords?.forget(connection.id);
+      return this.passwordState();
     },
 
     async test(id: unknown) {
@@ -85,7 +116,7 @@ export function createRemoteHost(deps: RemoteHostDeps) {
 
 async function checkRemoteFolder(connection: RemoteConnection, folder: string): Promise<true | string> {
   try {
-    const result = await nodeRemoteExec(connection, { timeoutMs: 20_000 })(`[ -d ${shellQuote(folder)} ]`);
+    const result = await nodeRemoteExec(connection, { timeoutMs: 20_000, ssh: () => sshOptionsFor(connection) })(`[ -d ${shellQuote(folder)} ]`);
     if (result.code === 0) return true;
     if (result.code === 1) return `${folder} is not a folder on ${connection.name}.`;
     return `${connection.name} could not be reached without a password prompt: ${result.stderr.trim().split('\n').slice(-1)[0]?.slice(0, 200) ?? 'unknown error'}`;
@@ -94,4 +125,11 @@ async function checkRemoteFolder(connection: RemoteConnection, folder: string): 
   }
 }
 
-export const remoteHost = createRemoteHost({ file: join(getFlexCrewHome(), 'remote-connections.json'), test: connection => testConnection(connection), checkFolder: checkRemoteFolder });
+export const remotePasswords = createRemotePasswords({ file: join(getFlexCrewHome(), 'remote-passwords.json'), vault: desktopSettings.credentialVault() });
+export const remoteHost = createRemoteHost({
+  file: join(getFlexCrewHome(), 'remote-connections.json'),
+  passwords: remotePasswords,
+  // A saved password is used here too, so "Test" says whether it works.
+  test: connection => testConnection(connection, { ssh: () => sshOptionsFor(connection) }),
+  checkFolder: checkRemoteFolder,
+});

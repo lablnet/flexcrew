@@ -51,6 +51,11 @@ export class DesktopSettingsService {
   get store(): SettingsStore {
     return this.suppliedStore ?? (this.resolvedStore ??= new SettingsStore());
   }
+  /** The OS-encrypted store, for secrets other parts of the app save on the user's behalf (SSH passwords). */
+  credentialVault(): CredentialStore {
+    return this.credentials;
+  }
+
   private get credentials(): CredentialStore {
     return (this.credentialStore ??= new CredentialStore(this.store.directory));
   }

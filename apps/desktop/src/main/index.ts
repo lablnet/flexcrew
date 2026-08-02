@@ -12,6 +12,8 @@ import { configureBrowserNetwork } from './browser/browserNetwork.js';
 import { dataHubBrowser } from './browser/datahubBrowser.js';
 import { chromeBridgeServer } from './browser/chromeBridgeServer.js';
 import { trustApplicationContents } from './ipcSecurity.js';
+import { setSshSecretProvider } from '@flexcrew/core/services/remote/askpass.js';
+import { remotePasswords } from './remote/remoteHost.js';
 import { createAgentBrowserBridge } from './browser/datahubAgentBridge.js';
 import { setDataHubBrowserBridge } from '@flexcrew/core/services/datahub/browserBridge.js';
 import { registerIpcHandlers } from './ipc.js';
@@ -149,6 +151,8 @@ function createWindow(logoPath: string): BrowserWindow {
   trustApplicationContents(mainWindow.webContents);
   dataHubBrowser.attachWindow(mainWindow);
   setDataHubBrowserBridge(createAgentBrowserBridge(dataHubBrowser));
+  // ssh asks for a saved password through its own helper; the secret stays in the main process.
+  setSshSecretProvider(id => remotePasswords.get(id));
   setBackgroundBrowser(backgroundBrowserHost);
   setDesignComparer(createDesktopDesignComparer());
 

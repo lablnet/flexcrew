@@ -64,7 +64,7 @@ import { SessionInbox, setSessionDirectory } from '@flexcrew/core/services/sessi
 import { localRepoAccess, remoteRepoAccess, type RepoAccess } from '@flexcrew/core/services/review/repoAccess.js';
 import { createRemoteCliRunner } from '@flexcrew/core/services/git/adapters/remoteCli.js';
 import { spawnSyncRemote } from '@flexcrew/core/services/remote/remoteIo.js';
-import { remoteControlDir } from '@flexcrew/core/services/remote/controlDir.js';
+import { sshOptionsFor } from '@flexcrew/core/services/remote/askpass.js';
 import type { RemoteConnection } from '@flexcrew/core/services/remote/connection.js';
 import { revertFileChange, sessionChanges, type FileChange, type RevertResult, type SessionChanges } from '@flexcrew/core/services/review/changes.js';
 import type { WorktreeCleanupResult } from '../shared/types/worktree.js';
@@ -374,7 +374,7 @@ function parseWorktreeWork(value: unknown): WorktreeWork | undefined {
 
 /** The disk and Git of the chat's folder: this computer, or the machine it works on over ssh. */
 function repoAccessFor(config: { remote?: { connection: RemoteConnection } } | null | undefined): RepoAccess {
-  return config?.remote ? remoteRepoAccess(spawnSyncRemote(config.remote.connection, { controlDir: remoteControlDir() })) : localRepoAccess;
+  return config?.remote ? remoteRepoAccess(spawnSyncRemote(config.remote.connection, () => sshOptionsFor(config.remote!.connection))) : localRepoAccess;
 }
 
 /** What the open chat changed, for the Changes pane (Code and Cowork chats). */
@@ -413,7 +413,7 @@ const gitHostDeps: PullRequestDeps = {
 
 /** Git and the host CLIs run on the machine a remote chat works on. */
 function remoteGitDeps(connection: RemoteConnection): PullRequestDeps {
-  const run = createRemoteCliRunner(connection, { controlDir: remoteControlDir() });
+  const run = createRemoteCliRunner(connection, () => sshOptionsFor(connection));
   return { ...gitHostDeps, run, adapter: (kind, remote) => gitHostAdapter(kind, remote, run) };
 }
 

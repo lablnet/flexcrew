@@ -11,7 +11,7 @@ import { getDevServerManager } from '../../services/preview/runtime.js';
 import { owningSessionName } from '../../utils/sessionNames.js';
 import { remoteRepoAccess, type RepoAccess } from '../../services/review/repoAccess.js';
 import { spawnSyncRemote } from '../../services/remote/remoteIo.js';
-import { remoteControlDir } from '../../services/remote/controlDir.js';
+import { sshOptionsFor } from '../../services/remote/askpass.js';
 import { createRemotePreviewTarget } from '../../services/preview/adapters/remotePreviewHost.js';
 import type { PreviewTarget } from '../../services/preview/ports.js';
 import { PREVIEW_LOGS_DESCRIPTION, PREVIEW_START_DESCRIPTION, PREVIEW_STOP_DESCRIPTION } from '../../prompts/tools/preview/previewTools.js';
@@ -29,7 +29,7 @@ function owner(tool: string): string {
 function whereOf(): { access?: RepoAccess; target?: PreviewTarget; machine?: string } {
   const remote = getParentAgentContext()?.agent.config.remote;
   if (!remote) return {};
-  const ssh = { controlDir: remoteControlDir() };
+  const ssh = () => sshOptionsFor(remote.connection);
   return { access: remoteRepoAccess(spawnSyncRemote(remote.connection, ssh)), target: createRemotePreviewTarget(remote.connection, ssh), machine: remote.connection.name };
 }
 

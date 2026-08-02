@@ -10,7 +10,7 @@
 import { spawnSync } from 'node:child_process';
 import * as path from 'node:path';
 import type { IoDetails, IoDirent, IoStat, WorkspaceIo } from '../../workspace/workspaceIo.js';
-import { remoteLaunch, shellQuote, type RemoteConnection, type SshOptions } from './connection.js';
+import { remoteLaunch, resolveSshOptions, shellQuote, sshChildEnvironment, type RemoteConnection, type SshOptionsSource } from './connection.js';
 
 export interface SyncResult {
   code: number;
@@ -26,16 +26,11 @@ export const REMOTE_IO_LIMITS = { fileBytes: 5_000_000, listLines: 20_000, timeo
 /** Folders that are never worth walking; the same defaults the local workspace ignores. */
 const PRUNED = ['node_modules', '.git', 'dist', 'build', '.venv', '__pycache__', '.idea', '.vscode'];
 
-function childEnvironment(): NodeJS.ProcessEnv {
-  const env: NodeJS.ProcessEnv = {};
-  for (const key of ['PATH', 'HOME', 'USER', 'LOGNAME', 'SSH_AUTH_SOCK', 'SystemRoot', 'USERPROFILE', 'TMPDIR', 'LANG']) if (process.env[key] !== undefined) env[key] = process.env[key];
-  return env;
-}
-
-export function spawnSyncRemote(connection: RemoteConnection, ssh: SshOptions = {}): SyncRemoteRun {
+export function spawnSyncRemote(connection: RemoteConnection, source: SshOptionsSource = {}): SyncRemoteRun {
   return (command, input) => {
+    const ssh = resolveSshOptions(source);
     const launch = remoteLaunch(connection, command, undefined, ssh);
-    const result = spawnSync(launch.executable, launch.args, { input, env: childEnvironment(), timeout: REMOTE_IO_LIMITS.timeoutMs, maxBuffer: REMOTE_IO_LIMITS.maxBuffer, windowsHide: true });
+    const result = spawnSync(launch.executable, launch.args, { input, env: sshChildEnvironment(process.env, ssh), timeout: REMOTE_IO_LIMITS.timeoutMs, maxBuffer: REMOTE_IO_LIMITS.maxBuffer, windowsHide: true });
     if (result.error) return { code: 255, stdout: Buffer.alloc(0), stderr: result.error.message };
     return { code: result.status ?? 1, stdout: result.stdout ?? Buffer.alloc(0), stderr: result.stderr?.toString('utf8') ?? '' };
   };

@@ -17,6 +17,18 @@ function StartChat({ onStart, busy }: { onStart: (folder: string) => void; busy:
   );
 }
 
+/** The password the user chooses to save for one SSH machine. It leaves this field when saved and is never shown again. */
+function PasswordField({ onSave, onCancel, busy }: { onSave: (password: string) => void; onCancel: () => void; busy: boolean }) {
+  const [password, setPassword] = useState('');
+  return (
+    <form className="mt-2 flex gap-2" onSubmit={event => { event.preventDefault(); if (password) onSave(password); }}>
+      <input type="password" autoComplete="off" aria-label="SSH password" placeholder="Password (kept in your system keyring)" value={password} onChange={event => setPassword(event.target.value)} className={field} />
+      <button type="submit" disabled={busy || !password} className={`${button} shrink-0 !border-brand/40 !bg-brand/20`}>Save</button>
+      <button type="button" onClick={onCancel} className={`${button} shrink-0`}>Cancel</button>
+    </form>
+  );
+}
+
 /** Saved SSH hosts and WSL distributions: add, test, and open a shell in the terminal. Markup only. */
 export function RemoteMachinesDialog({ open, machines, onClose }: { open: boolean; machines: RemoteMachinesController; onClose: () => void }) {
   if (!open) return null;
@@ -28,7 +40,7 @@ export function RemoteMachinesDialog({ open, machines, onClose }: { open: boolea
           <div className="grid size-8 shrink-0 place-items-center rounded-lg bg-indigo-500/15 text-indigo-300"><Server size={16} /></div>
           <div className="min-w-0 flex-1">
             <DialogTitle className="m-0 text-sm font-semibold text-white">Remote machines</DialogTitle>
-            <DialogDescription className="m-0 mt-0.5 text-[11px] text-subtle">SSH hosts and WSL distributions. Open shell types the connection into this chat&apos;s terminal, where a password is asked. A chat on a machine works in a folder there and needs a key or the SSH agent (no password prompt); FlexCrew never stores a password.</DialogDescription>
+            <DialogDescription className="m-0 mt-0.5 text-[11px] text-subtle">SSH hosts and WSL distributions. Open shell types the connection into this chat&apos;s terminal, where a password is asked. A chat on a machine works in a folder there with a key, the SSH agent or a password you choose to save here (kept in your system keyring, never shown again).</DialogDescription>
           </div>
           {!form && <button type="button" onClick={() => setForm({ ...EMPTY_REMOTE_FORM })} className={button}>Add machine</button>}
         </div>
@@ -70,10 +82,14 @@ export function RemoteMachinesDialog({ open, machines, onClose }: { open: boolea
                       <p className="m-0 truncate font-mono text-2xs text-subtle">{machine.kind === 'wsl' ? `WSL · ${machine.host}` : `${machine.user ? `${machine.user}@` : ''}${machine.host}${machine.port ? `:${machine.port}` : ''}`}</p>
                     </div>
                     <button type="button" onClick={() => machines.openShell(machine.id)} disabled={!machines.canOpenShell || machines.busy === machine.id} title={machines.canOpenShell ? 'Open a shell on this machine in the terminal' : 'Open a Code or Cowork chat first'} className={`${button} !border-brand/40 !bg-brand/20`}>Open shell</button>
+                    {machine.kind === 'ssh' && machines.passwords.available && (machines.passwords.saved.includes(machine.id)
+                      ? <button type="button" onClick={() => machines.forgetPassword(machine.id)} disabled={machines.busy === machine.id} title="Remove the saved password from your system keyring" className={button}>Forget password</button>
+                      : <button type="button" onClick={() => machines.setTyping(machine.id)} disabled={machines.busy === machine.id} title="Save a password for this machine in your system keyring, for chats that cannot use a key or the SSH agent" className={button}>Save password…</button>)}
                     <button type="button" onClick={() => machines.test(machine.id)} disabled={machines.busy === machine.id} title="Run one harmless command to see whether FlexCrew can reach it without a password" className={button}>Test</button>
                     <button type="button" onClick={() => setForm(formOf(machine))} className={button}>Edit</button>
                     <button type="button" onClick={() => machines.remove(machine.id)} disabled={machines.busy === machine.id} aria-label={`Remove ${machine.name}`} className={button}>Remove</button>
                   </div>
+                  {machines.typing === machine.id && <PasswordField busy={machines.busy === machine.id} onCancel={() => machines.setTyping(null)} onSave={password => machines.savePassword(machine.id, password)} />}
                   <StartChat busy={machines.busy === machine.id} onStart={folder => machines.startRemoteChat(machine.id, folder)} />
                   {machines.notes[machine.id] && <p className="m-0 mt-1.5 text-2xs text-subtle">{machines.notes[machine.id]}</p>}
                 </li>

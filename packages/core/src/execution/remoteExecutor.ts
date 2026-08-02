@@ -2,13 +2,14 @@
 import { currentToolSignal } from '../services/agent/interrupt.js';
 import type { RemoteConnection } from '../services/remote/connection.js';
 import { nodeRemoteExec } from '../services/remote/remoteExec.js';
+import { sshOptionsFor } from '../services/remote/askpass.js';
 import type { CommandResult, CommandRunOptions } from '../types/execution.js';
 
 const MAX_OUTPUT_CHARS = 1_000_000;
 
 export async function runOnRemote(command: string, opts: CommandRunOptions, connection: RemoteConnection): Promise<CommandResult> {
   try {
-    const result = await nodeRemoteExec(connection, { cwd: opts.cwd, timeoutMs: opts.timeout * 1000, signal: currentToolSignal() })(command);
+    const result = await nodeRemoteExec(connection, { cwd: opts.cwd, timeoutMs: opts.timeout * 1000, signal: currentToolSignal(), ssh: () => sshOptionsFor(connection) })(command);
     return {
       exitCode: result.code,
       stdout: result.stdout.toString('utf8').slice(0, MAX_OUTPUT_CHARS),

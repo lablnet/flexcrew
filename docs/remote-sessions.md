@@ -51,13 +51,12 @@ a Code chat that works in it:
 
 ## What is not done
 
-- Tools that still use the local disk directly answer "not available for a chat on a remote machine,
-  use run_shell": `file_info`, `create_directory`, `delete_path`, `move_path`, `detect_project_type`.
+(Done since the second slice: `file_info`, `create_directory`, `delete_path`, `move_path` and `detect_project_type` work on the machine through `WorkspaceIo`; the chat header shows a badge with the machine's name.)
+
 - The Changes pane, undo of a file, worktrees, pull requests, issues, model race, timeline and fork, the
   file pane's editor, dev-server preview with a port forward (`forward` in `SshOptions` already builds
   the argument) and the terminal pane opening the machine's shell as its own tab are local-only. They
-  are hidden or refuse for a remote chat. The chat header does not show the machine yet (the state
-  carries `remote: { machine, folder }`).
+  are hidden or refuse for a remote chat.
 - A saved password through the OS credential store and `SSH_ASKPASS`.
 - Large files: reads over 5 MB are refused.
 

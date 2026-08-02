@@ -1,6 +1,4 @@
-import { remoteUnavailable } from '../remoteUnavailable.js';
 import { z } from 'zod';
-import * as fs from 'fs';
 import { CoreTool } from '../base.js';
 import { requestApproval } from '../../services/agent/approval.js';
 
@@ -15,9 +13,9 @@ export class DeletePathTool extends CoreTool<typeof deletePathSchema> {
   schema = deletePathSchema;
 
   async _call({ path: targetPath, recursive = false }: z.infer<typeof deletePathSchema>): Promise<string> {
-    if (this.workspace.remote) return remoteUnavailable(this.name, 'rm <path>');
     const full = this.workspace.resolve(targetPath);
-    if (!fs.existsSync(full)) {
+    const io = this.workspace.io;
+    if (!io.existsSync(full)) {
       return `[ERROR] Path does not exist: ${targetPath}`;
     }
     if (this.workspace.isIgnored(full)) {
@@ -28,11 +26,7 @@ export class DeletePathTool extends CoreTool<typeof deletePathSchema> {
       return `[DENIED BY USER] Path deletion was denied: ${message || ''}`;
     }
     try {
-      if (fs.statSync(full).isDirectory()) {
-        fs.rmSync(full, { recursive, force: true });
-      } else {
-        fs.unlinkSync(full);
-      }
+      io.removeSync(full, recursive);
       return `[OK] Deleted: ${targetPath}`;
     } catch (e: any) {
       return `[ERROR] Delete failed: ${e.message || e}`;

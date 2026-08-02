@@ -1753,7 +1753,8 @@ try {
       assert.equal(readFileSync(join(remoteFolder, 'notes', 'made-there.txt'), 'utf8'), 'written through ssh\n', 'write_file wrote in the remote folder');
       assert.ok(told.includes(remoteFolder) && told.includes('Tier: ssh'), 'run_shell ran on the machine, in its folder');
       assert.ok(told.includes('hello.txt:1: hello from the other machine'), 'text_search searched the remote folder');
-      assert.ok(told.includes('not available for a chat on a remote machine'), 'A local-only tool says so and points to the shell');
+      assert.ok(/hello\.txt \| file \| \d+ bytes/.test(told), 'file_info reads the remote file');
+      assert.equal(await evaluate(`document.querySelector('[aria-label="Remote machine"]')?.textContent`), 'Fake box', 'The chat header names the machine');
       // The chat keeps working there after another chat was opened in between.
       await openChat(codeChat);
       assert.equal((await evaluate('window.agentApi.getState()')).remote, undefined, 'A local chat is not remote');

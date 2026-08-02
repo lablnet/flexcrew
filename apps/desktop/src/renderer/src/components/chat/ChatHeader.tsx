@@ -7,6 +7,7 @@ import { SideChatLauncher, SideChatLauncherContext } from '../sideChat/SideChatL
 import { useTokenUsageVisibility } from '../../hooks/useTokenUsageVisibility.js';
 import { useVmStatus } from '../../hooks/useVmStatus.js';
 import { BackgroundBrowserChip } from './BackgroundBrowserChip.js';
+import { RemoteMachineBadge } from './RemoteMachineBadge.js';
 import type { ContextUsage } from '@flexcrew/core/types/core.js';
 import type { AgentMode } from '@flexcrew/core/types/agent.js';
 
@@ -25,6 +26,7 @@ interface ChatHeaderProps {
   onToggleSidebar?: () => void;
   previewOpen?: boolean;
   onTogglePreview?: () => void;
+  remote?: { machine: string; folder: string };
 }
 
 /** Small circular gauge for context usage; color comes from the surrounding text color. */
@@ -66,6 +68,7 @@ export function ChatHeader({
   onToggleSidebar,
   previewOpen = false,
   onTogglePreview,
+  remote,
 }: ChatHeaderProps) {
   const { used, total, remaining, percent } = contextUsage;
   const showTokenUsage = useTokenUsageVisibility();
@@ -123,6 +126,7 @@ export function ChatHeader({
         </div>
       </div>
         <div className="flex items-center gap-2">
+          {remote && <RemoteMachineBadge machine={remote.machine} folder={remote.folder} />}
           <BackgroundBrowserChip sessionName={sessionName} />
           <SideChatLauncher />
           {!vm.ready && (

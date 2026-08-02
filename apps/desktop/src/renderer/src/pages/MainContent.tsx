@@ -343,6 +343,7 @@ export function MainContent(props: MainContentProps) {
           skills={skills ?? state?.skills ?? []}
           subagents={state.subagents}
           deliverables={state.deliverables}
+          remote={state.remote}
           permissionMode={props.permissionMode ?? state.permissionMode}
           worktree={state.worktree}
           onSetPermissionMode={props.onSetPermissionMode}

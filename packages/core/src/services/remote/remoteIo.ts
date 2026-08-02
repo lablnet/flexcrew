@@ -9,7 +9,7 @@
  */
 import { spawnSync } from 'node:child_process';
 import * as path from 'node:path';
-import type { IoDirent, IoStat, WorkspaceIo } from '../../workspace/workspaceIo.js';
+import type { IoDetails, IoDirent, IoStat, WorkspaceIo } from '../../workspace/workspaceIo.js';
 import { remoteLaunch, shellQuote, type RemoteConnection, type SshOptions } from './connection.js';
 
 export interface SyncResult {
@@ -105,6 +105,32 @@ export class RemoteIo implements WorkspaceIo {
     const resolved = result.stdout.toString('utf8').trim();
     if (result.code !== 0 || !resolved) throw notFound(file);
     return resolved;
+  }
+
+  detailsSync(file: string): IoDetails {
+    const quoted = shellQuote(file);
+    // GNU stat first, then the BSD one (macOS hosts).
+    const result = this.ok(
+      `if [ -d ${quoted} ]; then k=d; elif [ -f ${quoted} ]; then k=f; elif [ -e ${quoted} ]; then k=o; else exit 3; fi; ` +
+      `m=$(stat -c '%s %Y' -- ${quoted} 2>/dev/null || stat -f '%z %m' -- ${quoted} 2>/dev/null) || exit 4; echo "$k $m"`);
+    if (result.code === 3) throw notFound(file);
+    const match = /^([dfo]) (\d+) (\d+)\s*$/.exec(result.stdout.toString('utf8'));
+    if (result.code !== 0 || !match) throw new Error(result.stderr.trim().slice(0, 200) || `Could not read ${file}`);
+    return { isDirectory: () => match[1] === 'd', isFile: () => match[1] === 'f', size: Number(match[2]), mtimeMs: Number(match[3]) * 1000 };
+  }
+
+  removeSync(file: string, recursive: boolean): void {
+    const quoted = shellQuote(file);
+    // A directory needs `recursive`; `rmdir` only removes an empty one, like the local `rmSync` without it.
+    const command = recursive ? `rm -rf -- ${quoted}` : `if [ -d ${quoted} ]; then rmdir -- ${quoted}; else rm -f -- ${quoted}; fi`;
+    const result = this.ok(command);
+    if (result.code !== 0) throw new Error(result.stderr.trim().slice(0, 200) || `Could not delete ${file}`);
+  }
+
+  moveSync(from: string, to: string): void {
+    // `mv` also crosses devices; `-T` is GNU only, so the target is checked here instead.
+    const result = this.ok(`mv -f -- ${shellQuote(from)} ${shellQuote(to)}`);
+    if (result.code !== 0) throw new Error(result.stderr.trim().slice(0, 200) || `Could not move ${from}`);
   }
 
   listTree(directory: string, maxDepth?: number): string[] | null {

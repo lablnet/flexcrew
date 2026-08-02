@@ -51,7 +51,7 @@ a Code chat that works in it:
 
 ## What is not done
 
-(Done since the second slice: the Changes pane and rejecting a file read the machine's own Git and disk (`RepoAccess`, `services/review/repoAccess.ts`, one short command per call, the same rules and tests as the local form); `file_info`, `create_directory`, `delete_path`, `move_path` and `detect_project_type` work on the machine through `WorkspaceIo`; the chat header shows a badge with the machine's name.)
+(Done since the second slice: the file pane opens, edits and saves files on the machine (`openWorkspaceFile` / `saveWorkspaceFile` take a `RepoAccess`, so the revision check, conflict rule and view-only rules are the same);  the Changes pane and rejecting a file read the machine's own Git and disk (`RepoAccess`, `services/review/repoAccess.ts`, one short command per call, the same rules and tests as the local form); `file_info`, `create_directory`, `delete_path`, `move_path` and `detect_project_type` work on the machine through `WorkspaceIo`; the chat header shows a badge with the machine's name.)
 
 - Worktrees, pull requests, issues, model race, timeline and fork, the
   file pane's editor, dev-server preview with a port forward (`forward` in `SshOptions` already builds

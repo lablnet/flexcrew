@@ -26,6 +26,10 @@ export interface RepoAccess {
   kindOf(file: string): PathKind | null;
   /** Size in bytes of a regular file. */
   sizeOf(file: string): number;
+  /** Size, modification time (ms) and permission bits of a file (a symlink is followed). */
+  statOf(file: string): { size: number; mtimeMs: number; mode: number };
+  /** Whether this user may write to the file. */
+  isWritable(file: string): boolean;
   readFile(file: string): Buffer;
   /** Write through a temporary file next to the target and rename; keeps the mode of a file that was there. */
   writeFileAtomic(file: string, data: Buffer): void;
@@ -46,12 +50,29 @@ export const localRepoAccess: RepoAccess = {
     return !stat ? null : stat.isFile() ? 'file' : stat.isDirectory() ? 'directory' : stat.isSymbolicLink() ? 'symlink' : 'other';
   },
   sizeOf: file => fs.lstatSync(file).size,
+  statOf: file => {
+    const stat = fs.statSync(file);
+    return { size: stat.size, mtimeMs: stat.mtimeMs, mode: stat.mode & 0o777 };
+  },
+  isWritable: file => {
+    try {
+      fs.accessSync(file, fs.constants.W_OK);
+      return true;
+    } catch {
+      return false;
+    }
+  },
   readFile: file => fs.readFileSync(file),
   writeFileAtomic: (file, data) => {
     const existing = fs.lstatSync(file, { throwIfNoEntry: false });
     const temporary = `${file}.${process.pid}.revert.tmp`;
-    fs.writeFileSync(temporary, data, existing ? { mode: existing.mode & 0o777 } : undefined);
-    fs.renameSync(temporary, file);
+    try {
+      fs.writeFileSync(temporary, data, existing ? { mode: existing.mode & 0o777 } : undefined);
+      fs.renameSync(temporary, file);
+    } catch (error) {
+      fs.rmSync(temporary, { force: true });
+      throw error;
+    }
   },
   remove: file => fs.unlinkSync(file),
   mkdirp: directory => { fs.mkdirSync(directory, { recursive: true }); },
@@ -107,6 +128,15 @@ export function remoteRepoAccess(run: SyncRemoteRun): RepoAccess {
       if (result.code !== 0 || !Number.isFinite(size)) throw fail(result, `Could not read ${file}`);
       return size;
     },
+    statOf(file) {
+      const quoted = shellQuote(file);
+      // GNU stat first, then the BSD one (macOS hosts).
+      const result = ok(`stat -c '%s %Y %a' -- ${quoted} 2>/dev/null || stat -f '%z %m %Lp' -- ${quoted}`);
+      const match = /^(\d+) (\d+) ([0-7]+)\s*$/.exec(result.stdout.toString('utf8'));
+      if (result.code !== 0 || !match) throw fail(result, `Could not read ${file}`);
+      return { size: Number(match[1]), mtimeMs: Number(match[2]) * 1000, mode: parseInt(match[3]!, 8) };
+    },
+    isWritable: file => ok(`[ -w ${shellQuote(file)} ]`).code === 0,
     readFile(file) {
       const result = ok(`cat -- ${shellQuote(file)}`);
       if (result.code !== 0) throw fail(result, `Could not read ${file}`);

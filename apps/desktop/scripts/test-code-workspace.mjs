@@ -1722,7 +1722,8 @@ try {
   // ---- A Code chat whose folder is on another machine. A fake `ssh` (first on PATH) runs the remote
   // command with a local shell, so the real argument lists, quoting and spawning are exercised. -------
     const shimDir = mkdtempSync(join(tmpdir(), 'fake-ssh-'));
-    writeFileSync(join(shimDir, 'ssh'), '#!/bin/sh\nwhile [ "$1" != "--" ]; do shift; done\nshift\nshift\nexec sh -c "$1"\n', { mode: 0o755 });
+    // The port-forward process (`-N`) just stays alive: the fake machine is this computer, so the forwarded port is the server's port.
+    writeFileSync(join(shimDir, 'ssh'), '#!/bin/sh\ntunnel=0\nwhile [ "$1" != "--" ]; do [ "$1" = "-N" ] && tunnel=1; shift; done\nshift\nshift\n[ "$tunnel" = 1 ] && exec sleep 600\nexec sh -c "$1"\n', { mode: 0o755 });
     const originalPath = process.env.PATH;
     process.env.PATH = `${shimDir}:${originalPath}`;
     const remoteFolder = realpathSync(mkdtempSync(join(tmpdir(), 'remote-folder-')));
@@ -1801,6 +1802,24 @@ esac
       assert.equal(remotePr.branch, 'feat/remote', 'The branch is read from the machine\'s repository');
       assert.equal(remotePr.pullRequest?.number, 42, 'The pull request is found through the machine\'s own gh');
       assert.match(remotePr.checks.text, /1 check passed|All 1 check/);
+      // A dev server for a chat on the machine runs there and its page is forwarded to localhost.
+      mkdirSync(join(remoteFolder, '.flexcrew'), { recursive: true });
+      writeFileSync(join(remoteFolder, 'remote-server.js'), `require('http').createServer((q, r) => r.end('served from ' + process.cwd())).listen(process.env.PORT, '127.0.0.1', () => console.log('remote-listening-' + process.env.PORT));`);
+      writeFileSync(join(remoteFolder, '.flexcrew', 'launch.json'), JSON.stringify({ configurations: [{ name: 'remote-web', command: process.execPath, args: ['remote-server.js'], env: { ELECTRON_RUN_AS_NODE: '1' } }] }));
+      // Opening a chat starts it from the mode in Settings, so Act mode is chosen again here.
+      await evaluate(`window.agentApi.setPermissionMode('act')`);
+      toolResults.length = 0;
+      script = [{ tool: 'preview_start', args: { name: 'remote-web' } }, { tool: 'preview_logs', args: { name: 'remote-web' } }, 'Started it on the machine.'];
+      await evaluate(`window.agentApi.sendMessage('start the dev server on the machine')`);
+      await waitFor(async () => !(await evaluate('window.agentApi.getState()')).processing && script.length === 0, 'The remote preview turn did not end', 60000);
+      const remoteStarted = toolResults.find(result => result.includes('is running at http://localhost:'));
+      assert.ok(remoteStarted, `preview_start must start the server on the machine: ${toolResults.join(' | ').slice(0, 400)}`);
+      const remotePort = /port (\d+), chosen by FlexCrew/.exec(remoteStarted)?.[1];
+      assert.ok(remotePort, 'FlexCrew picks the port');
+      assert.ok(toolResults.some(result => result.includes(`remote-listening-${remotePort}`)), 'preview_logs shows the server output from the machine');
+      assert.equal(await evaluate(`fetch('http://127.0.0.1:${remotePort}/').then(r => r.text())`), `served from ${remoteFolder}`, 'The page is reachable on localhost and is served from the remote folder');
+      assert.deepEqual((await evaluate('window.agentApi.listDevServers()')).map(server => [server.name, server.running]), [['remote-web', true]]);
+      assert.deepEqual(await evaluate(`window.agentApi.stopDevServer('remote-web')`), [], 'Stop ends the server on the machine');
       // Removing the saved machine does not turn the chat into a local one.
       await api('deleteRemoteMachine', machine.id);
       await openChat(codeChat);

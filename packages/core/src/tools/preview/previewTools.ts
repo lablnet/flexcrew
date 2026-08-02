@@ -9,6 +9,11 @@ import { LaunchConfigError, readLaunchConfig, resolveLaunchCwd } from '../../ser
 import { describePreviewPlan } from '../../services/preview/previewPlan.js';
 import { getDevServerManager } from '../../services/preview/runtime.js';
 import { owningSessionName } from '../../utils/sessionNames.js';
+import { remoteRepoAccess, type RepoAccess } from '../../services/review/repoAccess.js';
+import { spawnSyncRemote } from '../../services/remote/remoteIo.js';
+import { remoteControlDir } from '../../services/remote/controlDir.js';
+import { createRemotePreviewTarget } from '../../services/preview/adapters/remotePreviewHost.js';
+import type { PreviewTarget } from '../../services/preview/ports.js';
 import { PREVIEW_LOGS_DESCRIPTION, PREVIEW_START_DESCRIPTION, PREVIEW_STOP_DESCRIPTION } from '../../prompts/tools/preview/previewTools.js';
 
 export const PREVIEW_TOOL_NAMES = ['preview_start', 'preview_logs', 'preview_stop'] as const;
@@ -18,6 +23,14 @@ function owner(tool: string): string {
   const agent = getParentAgentContext()?.agent;
   if (agent?.config.isSubagent) throw new PreviewError(`${tool} is available in primary Code and Cowork sessions only.`);
   return agent ? owningSessionName(agent) : 'default';
+}
+
+/** Where this chat's dev servers run: here, or on the machine its folder is on. */
+function whereOf(): { access?: RepoAccess; target?: PreviewTarget; machine?: string } {
+  const remote = getParentAgentContext()?.agent.config.remote;
+  if (!remote) return {};
+  const ssh = { controlDir: remoteControlDir() };
+  return { access: remoteRepoAccess(spawnSyncRemote(remote.connection, ssh)), target: createRemotePreviewTarget(remote.connection, ssh), machine: remote.connection.name };
 }
 
 function failure(error: unknown): string {
@@ -36,7 +49,8 @@ export class PreviewStartTool extends CoreTool<typeof startSchema> {
     try {
       const chat = owner(this.name);
       const root = this.workspace.root;
-      const loaded = readLaunchConfig(root);
+      const { access, target, machine } = whereOf();
+      const loaded = readLaunchConfig(root, access);
       if (!loaded) return '[INFO] This project has no .flexcrew/launch.json. Create one (see the tool description), then call preview_start again.';
       const manager = getDevServerManager();
       if (!input.name) {
@@ -51,10 +65,10 @@ export class PreviewStartTool extends CoreTool<typeof startSchema> {
       const live = manager.running(chat, config.name);
       if (live) return `[OK] "${live.name}" is already running at ${live.url} (port ${live.port}).`;
 
-      const plan = await manager.plan(chat, config, resolveLaunchCwd(root, config.cwd));
-      const [approved, reason] = await requestApproval('shell', describePreviewPlan(plan, loaded.file));
+      const plan = await manager.plan(chat, config, resolveLaunchCwd(root, config.cwd, access), target);
+      const [approved, reason] = await requestApproval('shell', describePreviewPlan(plan, loaded.file, machine));
       if (!approved) return `[DENIED BY USER] ${reason || 'Starting the dev server was denied.'}`;
-      const info = await manager.start(chat, plan, { signal: currentToolSignal() });
+      const info = await manager.start(chat, plan, { signal: currentToolSignal(), target });
       return `[OK] "${info.name}" is running at ${info.url} (port ${info.port}${plan.portChosen ? ', chosen by FlexCrew' : ''}, pid ${info.pid ?? 'unknown'}).\n` +
         'Open the page with web_browser to check it.' +
         (info.autoVerify ? ' After each change you make, reload it, check the console and network for errors and take a screenshot before you report that it works.' : '') +

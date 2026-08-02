@@ -121,13 +121,16 @@ describe('Finance agent evidence', () => {
 
   it('has a dedicated role and session namespace, separate from other modes', () => {
     expect(inferRoleFromMode('finance')).toBe('finance');
-    expect(ROLE_POLICIES.finance.allowedTools).toEqual(['finance_analyze', 'finance_propose_edit', 'ask_multiple_choice']);
+    expect(ROLE_POLICIES.finance.allowedTools).toEqual(['finance_analyze', 'finance_propose_edit', 'finance_market', 'ask_multiple_choice']);
     expect(sessionModeForName('finance-test')).toBe('finance');
     expect(defaultSessionName('finance')).toMatch(/^finance-/);
     expect(filterSessionsForTab('code', [{ name: 'finance-test' } as any])).toEqual([]);
     expect(filterSessionsForTab('finance', [{ name: 'finance-test' } as any])).toHaveLength(1);
-    const tools = getAgentTools({ role: 'finance', agentMode: 'finance', config: { allowedTools: ['finance_analyze', 'finance_propose_edit', 'ask_multiple_choice'] }, extraTools: [{ name: 'injected' }], mcpTools: [{ name: 'injected_mcp' }] } as any);
-    expect(tools.map((tool) => tool.name).sort()).toEqual(['ask_multiple_choice', 'finance_analyze', 'finance_propose_edit']);
+    const tools = getAgentTools({ role: 'finance', agentMode: 'finance', config: { allowedTools: ROLE_POLICIES.finance.allowedTools }, extraTools: [{ name: 'injected' }], mcpTools: [{ name: 'injected_mcp' }] } as any);
+    expect(tools.map((tool) => tool.name).sort()).toEqual(['ask_multiple_choice', 'finance_analyze', 'finance_market', 'finance_propose_edit']);
+    // The market tool reaches external providers, so agents outside Finance never receive it.
+    const coding = getAgentTools({ role: 'coding', agentMode: 'build', config: {}, extraTools: [], mcpTools: [] } as any);
+    expect(coding.map((tool) => tool.name)).not.toContain('finance_market');
   });
 });
 

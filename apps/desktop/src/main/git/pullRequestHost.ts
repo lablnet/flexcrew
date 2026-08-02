@@ -17,6 +17,8 @@ export interface OpenCodeChat {
   /** The chat's folder (its worktree when it has one). */
   folder: string;
   processing: boolean;
+  /** How to reach Git and the host's CLI for this chat; set for a chat on another machine, where they run there. */
+  git?: PullRequestDeps;
 }
 
 export interface PullRequestHostDeps {
@@ -39,6 +41,11 @@ export function createPullRequestHost(deps: PullRequestHostDeps) {
   const autoFix = new Map<string, AutoFixEntry>();
   let polling = false;
 
+  /** Git and the host CLI for this chat: this computer's, or its machine's. */
+  function gitOf(open: OpenCodeChat): PullRequestDeps {
+    return open.git ?? deps.git;
+  }
+
   function chat(): OpenCodeChat {
     const open = deps.current();
     if (!open) throw new Error('Pull requests are available in Code chats that have a project folder.');
@@ -47,13 +54,13 @@ export function createPullRequestHost(deps: PullRequestHostDeps) {
 
   async function view(open: OpenCodeChat): Promise<PullRequestView> {
     const entry = autoFix.get(open.sessionName);
-    return { ...(await pullRequestStatus(open.folder, deps.git)), autoFix: entry?.on === true, autoFixNote: entry?.note };
+    return { ...(await pullRequestStatus(open.folder, gitOf(open))), autoFix: entry?.on === true, autoFixNote: entry?.note };
   }
 
   return {
     status: async () => view(chat()),
 
-    suggest: async () => suggestPullRequestText(chat().folder, deps.git),
+    suggest: async () => { const open = chat(); return suggestPullRequestText(open.folder, gitOf(open)); },
 
     /**
      * The assistant's draft of the title and description, from the commits and a diff summary. It
@@ -62,7 +69,7 @@ export function createPullRequestHost(deps: PullRequestHostDeps) {
      */
     async draft(): Promise<{ title: string; body: string; fromModel: boolean }> {
       const open = chat();
-      const input = await pullRequestDraftInput(open.folder, deps.git);
+      const input = await pullRequestDraftInput(open.folder, gitOf(open));
       if (!deps.ask) return { ...parsePrDraft('', input) };
       try {
         return parsePrDraft(await deps.ask(prDraftPrompt(input)), input);
@@ -76,7 +83,7 @@ export function createPullRequestHost(deps: PullRequestHostDeps) {
       const open = chat();
       if (open.processing) throw new Error('Wait for the current task to finish before opening a pull request.');
       const raw = (input && typeof input === 'object' ? input : {}) as { title?: unknown; body?: unknown; draft?: unknown };
-      const result = await createPullRequest(open.folder, { title: raw.title, body: raw.body, draft: raw.draft }, deps.git);
+      const result = await createPullRequest(open.folder, { title: raw.title, body: raw.body, draft: raw.draft }, gitOf(open));
       // Only https pages of the repository's own host are ever opened.
       if (result.status === 'open-page' && result.url.startsWith('https://')) deps.openExternal(result.url);
       return { result, view: await view(open) };
@@ -92,7 +99,7 @@ export function createPullRequestHost(deps: PullRequestHostDeps) {
 
     async mergeWhenReady(): Promise<PullRequestView> {
       const open = chat();
-      await enableMergeWhenReady(open.folder, deps.git);
+      await enableMergeWhenReady(open.folder, gitOf(open));
       return view(open);
     },
 
@@ -118,11 +125,11 @@ export function createPullRequestHost(deps: PullRequestHostDeps) {
       if (!open || !entry?.on || open.processing || polling) return 'idle';
       polling = true;
       try {
-        const evidence = await pullRequestEvidence(open.folder, deps.git);
+        const evidence = await pullRequestEvidence(open.folder, gitOf(open));
         if (!evidence) {
           // Evidence exists only for an open pull request: a merged or closed one ends auto-fix and
           // tells the user (the chat is never archived for them; its worktree may hold work).
-          const ended = (await pullRequestStatus(open.folder, deps.git)).pullRequest;
+          const ended = (await pullRequestStatus(open.folder, gitOf(open))).pullRequest;
           if (ended && ended.state !== 'open') {
             entry.on = false;
             entry.note = ended.state === 'merged' ? 'The pull request was merged. You can archive this chat.' : 'The pull request was closed.';

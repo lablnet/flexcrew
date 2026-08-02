@@ -52,6 +52,36 @@ function setup(options: { remote?: string; ask?: (prompt: string) => Promise<str
   };
 }
 
+describe('pull request host: chat on another machine', () => {
+  it('uses the chat\'s own Git and host CLI (the machine\'s), not this computer\'s', async () => {
+    const asked: string[] = [];
+    const remoteRun: CliRunner = async (command, args) => {
+      const line = `${command} ${args.join(' ')}`;
+      asked.push(line);
+      if (line.includes('--is-inside-work-tree')) return { code: 0, stdout: 'true', stderr: '' };
+      if (line.includes('remote get-url')) return { code: 0, stdout: 'git@github.com:a/b.git', stderr: '' };
+      if (line.includes('symbolic-ref --short -q HEAD')) return { code: 0, stdout: 'feat/remote', stderr: '' };
+      return { code: 1, stdout: '', stderr: '' };
+    };
+    const adapter: GitHostPort = {
+      kind: 'github', capabilities: { checks: false, failedLog: false, reviewComments: false, autoMerge: false },
+      availability: async () => ({ ok: true }), findPullRequest: async () => ({ ...PR, number: 99 }), createPullRequest: async () => PR,
+      getChecks: async () => [], listReviewComments: async () => [], getFailedLog: async () => '', enableAutoMerge: async () => undefined,
+    };
+    const local = setup();
+    const host = createPullRequestHost({
+      git: { run: async () => { throw new Error('this computer must not be asked'); }, adapter: () => null },
+      current: () => ({ sessionName: 'code-r', folder: '/srv/app', processing: false, git: { run: remoteRun, adapter: () => adapter } }),
+      openExternal: () => undefined, rememberHostKind: () => undefined, sendToChat: () => undefined, notify: () => undefined,
+    });
+    const view = await host.status();
+    expect(view.pullRequest?.number).toBe(99);
+    expect(view.branch).toBe('feat/remote');
+    expect(asked.some(line => line.includes('remote get-url'))).toBe(true);
+    void local;
+  });
+});
+
 describe('pull request host: self-hosted servers', () => {
   it('saves a valid answer for a host name and refuses anything else', async () => {
     const { host, remembered } = setup();

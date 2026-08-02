@@ -62,6 +62,7 @@ import { freshSessionName, sessionModeForName } from '@flexcrew/core/utils/sessi
 import { gitHostAdapter, nodeCliRunner } from '@flexcrew/core/services/git/runtime.js';
 import { SessionInbox, setSessionDirectory } from '@flexcrew/core/services/sessions/sessionDirectory.js';
 import { localRepoAccess, remoteRepoAccess, type RepoAccess } from '@flexcrew/core/services/review/repoAccess.js';
+import { createRemoteCliRunner } from '@flexcrew/core/services/git/adapters/remoteCli.js';
 import { spawnSyncRemote } from '@flexcrew/core/services/remote/remoteIo.js';
 import { remoteControlDir } from '@flexcrew/core/services/remote/controlDir.js';
 import type { RemoteConnection } from '@flexcrew/core/services/remote/connection.js';
@@ -410,6 +411,12 @@ const gitHostDeps: PullRequestDeps = {
   knownHosts: () => desktopSettings.store.read().preferences.gitHostKinds,
 };
 
+/** Git and the host CLIs run on the machine a remote chat works on. */
+function remoteGitDeps(connection: RemoteConnection): PullRequestDeps {
+  const run = createRemoteCliRunner(connection, { controlDir: remoteControlDir() });
+  return { ...gitHostDeps, run, adapter: (kind, remote) => gitHostAdapter(kind, remote, run) };
+}
+
 /** Remember what kind of server a self-hosted name is; only the saved answers change. */
 function rememberGitHostKind(host: string, kind: Exclude<GitHostKind, 'unknown'>): void {
   const settings = desktopSettings.store.read();
@@ -423,8 +430,10 @@ export const pullRequests = createPullRequestHost({
   current: () => {
     const config = agentSession.config;
     const agent = agentSession.boot?.agent;
-    if (!config || !agent || config.remote || (config.agentMode ?? 'build') !== 'build' || schedules.viewingScheduleRun) return null;
-    return { sessionName: config.sessionName || 'default', folder: agent.workspace.root, processing: turns.processing };
+    if (!config || !agent || (config.agentMode ?? 'build') !== 'build' || schedules.viewingScheduleRun) return null;
+    // A chat on another machine pushes and opens its pull request from there, with that machine's sign-ins.
+    const git = config.remote ? remoteGitDeps(config.remote.connection) : undefined;
+    return { sessionName: config.sessionName || 'default', folder: agent.workspace.root, processing: turns.processing, ...(git ? { git } : {}) };
   },
   openExternal: url => { void shell.openExternal(url); },
   rememberHostKind: rememberGitHostKind,

@@ -187,3 +187,15 @@ export function recentTranscript(messages: readonly StoredMessageLike[], limit: 
   }
   return transcript.slice(-count);
 }
+
+/** A short label for a chat with no title: the start of its first user message, or null when there is none. */
+export function labelFromFirstMessage(messages: readonly StoredMessageLike[], maxLength = 40): string | null {
+  for (const message of messages) {
+    if (message.getType() !== 'human') continue;
+    const text = messageText(message.content).replace(/\s+/g, ' ').trim();
+    // A slash command or an empty message says nothing about the task.
+    if (!text || text.startsWith('/')) continue;
+    return text.length <= maxLength ? text : `${text.slice(0, maxLength - 1).trimEnd()}…`;
+  }
+  return null;
+}

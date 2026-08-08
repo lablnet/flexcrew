@@ -5,6 +5,7 @@ import type { TerminalController } from '../../hooks/useTerminal.js';
 import { canOpenShellTab } from '../../lib/terminal/terminalView.js';
 import { MONO_FONT_STACK } from '../../lib/displayPrefs.js';
 import { XtermView } from './XtermView.js';
+import { PaneWindowButton } from '../dock/PaneWindowButton.js';
 
 const iconButton = 'inline-flex h-6 w-6 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-subtle transition hover:bg-white/[0.08] hover:text-white';
 
@@ -15,9 +16,12 @@ interface DrawerProps {
   docked?: boolean;
   onDock?: () => void;
   onUndock?: () => void;
+  /** Move the pane to a window of its own, or back (docked panes only). */
+  onPopOut?: () => void;
+  onDockBack?: () => void;
 }
 
-function Drawer({ terminal, canOpenShell, docked, onDock, onUndock }: DrawerProps) {
+function Drawer({ terminal, canOpenShell, docked, onDock, onUndock, onPopOut, onDockBack }: DrawerProps) {
   const drawer = useTerminalDrawer(terminal);
   const { view } = terminal;
   return (
@@ -56,6 +60,7 @@ function Drawer({ terminal, canOpenShell, docked, onDock, onUndock }: DrawerProp
             <PanelRightOpen className="h-3.5 w-3.5" />
           </button>
         )}
+        {docked && <PaneWindowButton label="terminal" onPopOut={onPopOut} onDockBack={onDockBack} />}
         {docked ? (
           <button type="button" onClick={onUndock} title="Close this pane (commands keep running; the terminal goes back under the chat)" aria-label="Close terminal pane" className={iconButton}>
             <X className="h-3.5 w-3.5" />
@@ -103,10 +108,10 @@ export function TerminalDrawer() {
 }
 
 /** The same terminal as a pane in the dock beside the chat. It stays there with no tabs, ready for the next command. */
-export function TerminalPane() {
+export function TerminalPane({ onClose, onPopOut, onDockBack }: { onClose?: () => void; onPopOut?: () => void; onDockBack?: () => void }) {
   const terminal = useTerminalController();
   if (!terminal) return null;
-  return <Drawer terminal={terminal} canOpenShell={terminal.canOpenShell} docked onUndock={terminal.undock} />;
+  return <Drawer terminal={terminal} canOpenShell={terminal.canOpenShell} docked onUndock={onClose ?? terminal.undock} onPopOut={onPopOut} onDockBack={onDockBack} />;
 }
 
 /**

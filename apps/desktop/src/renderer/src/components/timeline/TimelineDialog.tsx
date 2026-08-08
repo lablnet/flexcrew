@@ -1,3 +1,4 @@
+import { PaneWindowButton } from '../dock/PaneWindowButton.js';
 import { guardDispose } from '../../lib/safeDispose.js';
 import { useTheme } from '@flexcrew/ui';
 import { DiffEditor } from '@monaco-editor/react';
@@ -19,10 +20,13 @@ interface TimelineDialogProps {
   docked?: boolean;
   /** Move the dialog into the dock. */
   onDock?: () => void;
+  /** Move the docked pane to a window of its own, or back. */
+  onPopOut?: () => void;
+  onDockBack?: () => void;
 }
 
 /** Turns of a Code chat, what each changed, and "fork from here". Markup only; state is in `useTimeline`. */
-export function TimelineDialog({ open, timeline, busy, onClose, docked, onDock }: TimelineDialogProps) {
+export function TimelineDialog({ open, timeline, busy, onClose, docked, onDock, onPopOut, onDockBack }: TimelineDialogProps) {
   const { resolvedMode } = useTheme();
   if (!open) return null;
   const turns = timeline.view?.turns ?? [];
@@ -41,6 +45,7 @@ export function TimelineDialog({ open, timeline, busy, onClose, docked, onDock }
             </PaneDescription>
           </div>
           <DockButton onDock={docked ? undefined : onDock} className={button} />
+          {docked && <PaneWindowButton label="timeline" onPopOut={onPopOut} onDockBack={onDockBack} />}
           {turn && timeline.changes.length > 0 && (
             <button type="button" onClick={() => void timeline.copyPatch()} title="Copy this turn's changes as a patch" className={button}>
               {timeline.copied ? 'Copied' : 'Copy patch'}

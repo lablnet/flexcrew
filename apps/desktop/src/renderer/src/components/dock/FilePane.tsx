@@ -1,12 +1,13 @@
 import { FileCode, X } from 'lucide-react';
 import { FileViewerModal } from '../modals/FileViewerModal.js';
 import { useFileTabs } from '../../hooks/useFileTabs.js';
+import { PaneWindowButton } from './PaneWindowButton.js';
 
 /**
  * The file viewer as a pane in the dock: every file opened from the chat is a tab. All tabs stay
  * mounted (the ones behind are only hidden), so each keeps its own text and unsaved changes.
  */
-export function FilePane({ onClose }: { onClose: () => void }) {
+export function FilePane({ onClose, onPopOut, onDockBack }: { onClose: () => void; onPopOut?: () => void; onDockBack?: () => void }) {
   const tabs = useFileTabs();
   if (tabs.paths.length === 0) {
     return (
@@ -34,6 +35,8 @@ export function FilePane({ onClose }: { onClose: () => void }) {
               className="mr-1 grid size-4 cursor-pointer place-items-center rounded border-0 bg-transparent text-subtle hover:bg-white/[0.1] hover:text-white"><X size={11} /></button>
           </div>
         ))}
+        <span className="flex-1" />
+        <PaneWindowButton label="file" onPopOut={onPopOut} onDockBack={onDockBack} />
       </div>
       <div className="relative min-h-0 flex-1">
         {tabs.paths.map(path => (

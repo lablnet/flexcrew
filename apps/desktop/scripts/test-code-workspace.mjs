@@ -1448,6 +1448,17 @@ try {
     assert.equal(await evaluate(`document.querySelectorAll('aside[aria-label="Docked panes"] .dv-tab').length`), 2, 'Plan and Browser are tabs');
     await evaluate(`document.querySelector('aside[aria-label="Docked panes"] button[aria-label="Close plan"]').click()`);
     await waitFor(() => evaluate(`!!document.querySelector('aside[aria-label="Docked panes"] section[aria-label="Browser"]')`), 'Closing the Plan must show the browser');
+    // The page can leave the pane for a window of its own (the host moves the native page) and come back.
+    await api('dataHubBrowserOpen', keptChat, `${endpoint.replace(/\/v1\/?$/, '')}/`);
+    const browserWindows = () => BrowserWindow.getAllWindows().filter(window => !window.isDestroyed() && window.getTitle().includes('FlexCrew Popout'));
+    await waitFor(() => evaluate(`!!document.querySelector('aside[aria-label="Docked panes"] button[aria-label="Pop out browser"]')`), 'The browser pane did not offer a window of its own');
+    await evaluate(`document.querySelector('aside[aria-label="Docked panes"] button[aria-label="Pop out browser"]').click()`);
+    await waitFor(async () => (await api('dataHubBrowserState', keptChat)).poppedOut === true && browserWindows().length === 1, 'The page did not move to its own window');
+    await waitFor(() => evaluate(`!!document.querySelector('aside[aria-label="Docked panes"] button[aria-label="Dock browser back"]')`), 'The pane did not offer to put the page back');
+    await evaluate(`document.querySelector('aside[aria-label="Docked panes"] button[aria-label="Dock browser back"]').click()`);
+    await waitFor(async () => (await api('dataHubBrowserState', keptChat)).poppedOut !== true && browserWindows().length === 0, 'The page did not come back to the pane');
+    await waitFor(() => evaluate(`!!document.querySelector('aside[aria-label="Docked panes"] button[aria-label="Pop out browser"]')`), 'The pane did not go back to offering a window');
+    step('dock: the browser page moves to a window of its own from the pane and back');
     await evaluate(`document.querySelector('button[aria-label="Close browser pane"]').click()`);
     await waitFor(async () => !(await dockExists()), 'Closing the browser pane must remove the dock');
     assert.equal(await evaluate(`document.querySelectorAll('section[aria-label="Browser"]').length`), 0, 'The closed browser pane is not drawn again in the side panel');
@@ -2134,7 +2145,6 @@ require('readline').createInterface({ input: process.stdin }).on('line', line =>
     await openChat(forked.sessionName);
     await openChat(keptChat);
     await waitFor(() => docked('Plan'), 'The Plan pane did not dock for the pop-out check');
-    assert.equal(await evaluate(`!!document.querySelector('aside[aria-label="Docked panes"] button[aria-label="Pop out terminal"], aside[aria-label="Docked panes"] button[aria-label="Pop out browser"]')`), false, 'Only panes that are plain content offer a window');
     await evaluate(`document.querySelector('aside[aria-label="Docked panes"] button[aria-label="Pop out plan"]').click()`);
     await waitFor(async () => !!popoutOf() && await inPopout(`!!document.querySelector('section[aria-label="Plan"]')`).catch(() => false), 'The Plan did not appear in its own window', 20000);
     await waitFor(async () => !(await dockExists()), 'A popped-out pane must leave the dock');
@@ -2151,6 +2161,82 @@ require('readline').createInterface({ input: process.stdin }).on('line', line =>
     await waitFor(async () => !popoutOf() && await docked('Plan'), 'Dock back did not return the pane to the dock', 20000);
     await evaluate(`document.querySelector('aside[aria-label="Docked panes"] button[aria-label="Close plan"]').click()`);
     await waitFor(async () => !(await dockExists()), 'Closing the Plan must remove the dock');
+    // The terminal in its own window: the shell is the same one, output reaches the new window, and it measures itself there.
+    await setDock(['terminal']);
+    await openChat(forked.sessionName);
+    await openChat(keptChat);
+    await waitFor(() => docked('Terminal'), 'The Terminal pane did not dock for the pop-out check');
+    const popTab = await api('terminalOpen', 80, 24);
+    await api('terminalInput', popTab.id, 'echo before-popout-marker\r');
+    await waitFor(() => evaluate(`document.querySelector('aside[aria-label="Docked panes"] [data-terminal-tab]')?.textContent.includes('before-popout-marker') ?? false`), 'The docked terminal did not show the shell output');
+    await evaluate(`document.querySelector('aside[aria-label="Docked panes"] button[aria-label="Pop out terminal"]').click()`);
+    await waitFor(async () => !!popoutOf() && await inPopout(`document.querySelector('[data-terminal-tab]')?.textContent.includes('before-popout-marker') ?? false`).catch(() => false), 'The terminal did not appear in its own window with what the shell printed before', 20000);
+    assert.equal(await evaluate(`!!document.querySelector('section[aria-label="Terminal"]')`), false, 'A popped-out terminal is not also a drawer under the chat');
+    await api('terminalInput', popTab.id, 'echo after-popout-marker\r');
+    await waitFor(() => inPopout(`document.querySelector('[data-terminal-tab]')?.textContent.includes('after-popout-marker') ?? false`), 'New shell output did not reach the terminal in its own window', 20000);
+    const termBox = await inPopout(`(() => { const el = document.querySelector('[data-terminal-tab] .xterm-screen'); const r = el.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height) }; })()`);
+    assert.ok(termBox.w > 200 && termBox.h > 100, `The terminal in its own window measured itself (${JSON.stringify(termBox)})`);
+    // Typing in the window reaches the shell (xterm's own textarea, in that window's document).
+    await inPopout(`(() => { const area = document.querySelector('[data-terminal-tab] textarea'); area.focus(); return true; })()`);
+    popoutOf().webContents.focus();
+    for (const character of 'echo typed-in-popout') popoutOf().webContents.sendInputEvent({ type: 'char', keyCode: character });
+    popoutOf().webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Return' });
+    popoutOf().webContents.sendInputEvent({ type: 'keyUp', keyCode: 'Return' });
+    await waitFor(() => inPopout(`(document.querySelector('[data-terminal-tab]')?.textContent.match(/typed-in-popout/g) ?? []).length >= 2`), 'Typing in the terminal window did not reach the shell', 20000);
+    await inPopout(`document.querySelector('button[aria-label="Dock terminal back"]').click()`).catch(() => undefined);
+    await waitFor(async () => !popoutOf() && await docked('Terminal'), 'Dock back did not return the terminal to the dock', 20000);
+    await waitFor(() => evaluate(`document.querySelector('aside[aria-label="Docked panes"] [data-terminal-tab]')?.textContent.includes('after-popout-marker') ?? false`), 'The terminal in the dock lost what the shell printed');
+    await evaluate(`document.querySelector('aside[aria-label="Docked panes"] button[aria-label="Close terminal pane"]').click()`);
+    await waitFor(async () => !(await dockExists()), 'Closing the Terminal must remove the dock');
+    step('pop-out: the terminal moves to its own window with its shell, keeps printing, takes typing and comes back');
+
+    // A file in its own window: Monaco draws and edits there.
+    await setDock(['files']);
+    await openChat(forked.sessionName);
+    await openChat(keptChat);
+    await waitFor(() => docked('File'), 'The File pane did not dock for the pop-out check');
+    assert.equal(await evaluate(`(() => { const button = Array.from(document.querySelectorAll('button')).filter(b => b.textContent.trim().endsWith('Open') && !b.closest('aside[aria-label="Docked panes"]')).at(-1); button?.click(); return !!button; })()`), true, 'A chat card opens a file');
+    await waitFor(() => evaluate(`!!document.querySelector('aside[aria-label="Docked panes"] .monaco-editor .view-line')`), 'The docked file did not show its text');
+    await evaluate(`document.querySelector('aside[aria-label="Docked panes"] button[aria-label="Pop out file"]').click()`);
+    await waitFor(async () => !!popoutOf() && await inPopout(`Array.from(document.querySelectorAll('.monaco-editor .view-line')).some(line => line.textContent.trim().length > 0)`).catch(() => false), 'The file did not appear in its own window with its text', 25000);
+    const editorBox = await inPopout(`(() => { const el = document.querySelector('.monaco-editor'); const r = el.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height) }; })()`);
+    assert.ok(editorBox.w > 250 && editorBox.h > 150, `The editor in its own window has a real size (${JSON.stringify(editorBox)})`);
+    // Monaco's own stylesheet reached the window: the editor has its line height and a visible gutter.
+    assert.ok(await inPopout(`(() => { const line = document.querySelector('.monaco-editor .view-line'); return line && getComputedStyle(line).position === 'absolute'; })()`), 'Monaco\'s styles are applied in its own window');
+    // Styles added to the main window after the window opened (Monaco's own) are copied too.
+    await evaluate(`(() => { const style = document.createElement('style'); style.id = 'late-style-probe'; style.textContent = '.late-probe { color: rgb(1, 2, 3); }'; document.head.appendChild(style); })()`);
+    await waitFor(() => inPopout(`!!document.getElementById('late-style-probe')`), 'A style added later did not reach the window');
+    await evaluate(`document.getElementById('late-style-probe').textContent = '.late-probe { color: rgb(4, 5, 6); }'`);
+    await waitFor(() => inPopout(`document.getElementById('late-style-probe').textContent.includes('rgb(4, 5, 6)')`), 'A style that changed was not copied again');
+    await evaluate(`document.getElementById('late-style-probe').remove()`);
+    await waitFor(() => inPopout(`!document.getElementById('late-style-probe')`), 'A removed style stayed in the window');
+    await shot('popout-file');
+    assert.equal(await evaluate(`!!document.querySelector('[role="dialog"] .monaco-editor')`), false, 'A popped-out file is not also a dialog');
+    await inPopout(`document.querySelector('button[aria-label="Dock file back"]').click()`).catch(() => undefined);
+    await waitFor(async () => !popoutOf() && await docked('File'), 'Dock back did not return the file to the dock', 20000);
+    await waitFor(() => evaluate(`!!document.querySelector('aside[aria-label="Docked panes"] .monaco-editor .view-line')`), 'The file lost its text after docking back');
+    await evaluate(`document.querySelector('aside[aria-label="Docked panes"] button[aria-label="Close file"], aside[aria-label="Docked panes"] [role="tab"] + button').click()`).catch(() => undefined);
+    await setDock([]);
+    await openChat(forked.sessionName);
+    await openChat(keptChat);
+    step('pop-out: a file moves to its own window where Monaco draws it with its styles, and comes back');
+
+    // Changes (a Monaco diff) in its own window.
+    await setDock(['changes']);
+    await openChat(forked.sessionName);
+    await openChat(keptChat);
+    await waitFor(() => docked('Changes'), 'The Changes pane did not dock for the pop-out check');
+    await waitFor(() => evaluate(`!!document.querySelector('aside[aria-label="Docked panes"] nav[aria-label="Changed files"] button')`), 'The docked Changes pane did not list files');
+    await evaluate(`document.querySelector('aside[aria-label="Docked panes"] button[aria-label="Pop out changes"]').click()`);
+    await waitFor(async () => !!popoutOf() && await inPopout(`!!document.querySelector('nav[aria-label="Changed files"] button') && !!document.querySelector('.monaco-diff-editor .view-line')`).catch(() => false), 'The changes did not appear in their own window with a diff', 25000);
+    assert.equal(await evaluate(`!!document.querySelector('[role="dialog"][aria-label="Changes"]')`), false, 'A popped-out pane is not also a dialog');
+    await inPopout(`document.querySelector('button[aria-label="Dock changes back"]').click()`).catch(() => undefined);
+    await waitFor(async () => !popoutOf() && await docked('Changes'), 'Dock back did not return the changes to the dock', 20000);
+    await setDock([]);
+    await openChat(forked.sessionName);
+    await openChat(keptChat);
+    step('pop-out: the changes (a Monaco diff) move to their own window and back');
+
     // Two panes can each have a window at the same time, and each window shows only its pane.
     const popoutsOf = () => BrowserWindow.getAllWindows().filter(window => !window.isDestroyed() && window.webContents.getURL().includes('popout.html'));
     const inWindowOf = (window, code) => Promise.race([window.webContents.executeJavaScript(code), sleep(3000).then(() => { throw new Error('popout did not answer'); })]);

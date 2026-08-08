@@ -21,12 +21,14 @@ export function useXterm(tabId: string, initialOutput: string) {
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
+    // The terminal may be drawn in a window of its own: measure and observe with that document's window.
+    const view = container.ownerDocument.defaultView ?? window;
     const terminal = new Terminal({
       cursorBlink: true,
       convertEol: false,
       scrollback: 5000,
-      fontFamily: getComputedStyle(container).fontFamily,
-      fontSize: Number.parseFloat(getComputedStyle(container).fontSize) || 12,
+      fontFamily: view.getComputedStyle(container).fontFamily,
+      fontSize: Number.parseFloat(view.getComputedStyle(container).fontSize) || 12,
       theme: themeFrom(container),
       allowProposedApi: false,
     });
@@ -50,7 +52,7 @@ export function useXterm(tabId: string, initialOutput: string) {
       void window.agentApi.terminalResize(tabId, terminal.cols, terminal.rows).catch(() => { /* the tab was closed */ });
     };
     syncSize();
-    const observer = new ResizeObserver(syncSize);
+    const observer = new view.ResizeObserver(syncSize);
     observer.observe(container);
 
     const offEvents = window.agentApi.onTerminalEvent(event => {

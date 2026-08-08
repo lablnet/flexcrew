@@ -26,6 +26,8 @@ import {
   isCoworkSessionName,
   projectIdFromCoworkSession,
   getCoworkPermissionMode,
+  buildCoworkProjectSystemPrompt,
+  isCoworkFolderGranted,
   getCoworkWorkspaceFolder,
   getCoworkConnectedDirs,
   clearCoworkWorkspace,
@@ -473,13 +475,36 @@ export function createDesktopSession(deps: SessionDependencies) {
    * host's own).
    */
   async function loadBesideChat(name: string): Promise<void> {
-    if (sessionModeForName(name) !== 'build') throw new Error('Only Code chats can be used beside another chat.');
+    const mode = sessionModeForName(name);
+    if (mode === 'cowork') return loadBesideCoworkChat(name);
+    if (mode !== 'build') throw new Error('Only Code and Cowork chats can be used beside another chat.');
     const workspace = resolveWorkspaceRoot('build');
     const linked = deps.resolveCodeFolder?.(name, workspace);
     const folder = linked?.repoRoot ? linked.folder : workspace;
     await initAgent(folder, name, 'build', {
       coworkProjectId: undefined,
       appendSystemPrompt: desktopSettings.agentConfig(folder).appendSystemPrompt,
+      connectedDirs: [],
+    });
+  }
+
+  /**
+   * Load a Cowork chat into this host to show it beside the open chat or in a window. Like
+   * `switchSession` for a Cowork chat, except that nothing process-wide changes: the selected Cowork
+   * project, the last project and the Cowork folder stay what they are, and a project folder the
+   * user never allowed is refused instead of asked about (a second host cannot show that question).
+   */
+  async function loadBesideCoworkChat(name: string): Promise<void> {
+    const projectId = projectIdFromCoworkSession(name);
+    const project = projectId ? listGlobalCoworkProjects().find(candidate => candidate.id === projectId) : undefined;
+    const workDir = project?.workDir ? path.resolve(project.workDir) : null;
+    if (workDir && !isCoworkFolderGranted(workDir)) throw new Error('This Cowork project works in a folder you have not allowed yet. Open the chat in the app first and allow its folder.');
+    const workspace = workDir ?? resolveWorkspaceRoot('cowork');
+    const base = desktopSettings.agentConfig(workspace).appendSystemPrompt;
+    const projectPrompt = project ? buildCoworkProjectSystemPrompt(workspace, project) : undefined;
+    await initAgent(workspace, name, 'cowork', {
+      coworkProjectId: project?.id,
+      appendSystemPrompt: [base, projectPrompt].filter(Boolean).join('\n\n') || undefined,
       connectedDirs: [],
     });
   }

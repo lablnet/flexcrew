@@ -20,12 +20,15 @@ export interface DecimalLimits {
   allowZero?: boolean;
 }
 
+/** Digits, optionally a point and more digits. Fixed, so no regex is ever built from arguments. */
+const DECIMAL_PATTERN = /^(\d+)(?:\.(\d+))?$/;
+
 /** Parse a non-negative decimal string such as "12", "0.5" or "243.4700". Throws on anything else. */
 export function parseDecimal(text: string, limits: DecimalLimits): Decimal {
   const integerDigits = limits.maxIntegerDigits ?? 15;
-  const pattern = new RegExp(`^(\\d{1,${integerDigits}})(?:\\.(\\d{1,${limits.maxScale}}))?$`);
-  const match = pattern.exec(text.trim());
-  if (!match) {
+  const match = DECIMAL_PATTERN.exec(text.trim());
+  // Digit counts are checked here rather than in the pattern.
+  if (!match || match[1].length > integerDigits || (match[2] ?? '').length > limits.maxScale) {
     throw new Error(`Use a positive number with at most ${limits.maxScale} decimal places.`);
   }
   const fraction = match[2] ?? '';

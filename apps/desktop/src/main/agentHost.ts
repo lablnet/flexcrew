@@ -609,8 +609,8 @@ setSessionDirectory(sessionNotes.directory);
 export async function listChatViews(): Promise<import('../shared/types/chatView.js').ChatViewListItem[]> {
   const from = hosts.active.sessionName();
   if (!from) return [];
-  // Between two Code chats the chat beside can be written to; any other is shown read only.
-  const writable = (name: string) => sessionModeForName(from) === 'build' && sessionModeForName(name) === 'build';
+  // Between two chats of the same kind (Code or Cowork) the chat beside can be written to; any other is shown read only.
+  const writable = (name: string) => canWriteBeside(from, name);
   return (await sessionNotes.directory.list(from)).map(({ name, title, working }) => ({ name, title, working, writable: writable(name) }));
 }
 
@@ -620,7 +620,13 @@ export async function readChatView(target: unknown): Promise<import('../shared/t
   const messages = await sessionNotes.directory.read(from, target, 20);
   if (!messages) return null;
   const entry = (await sessionNotes.directory.list(from)).find(item => item.name === target);
-  return entry ? { name: entry.name, title: entry.title, working: entry.working, writable: sessionModeForName(from) === 'build' && sessionModeForName(entry.name) === 'build', messages } : null;
+  return entry ? { name: entry.name, title: entry.title, working: entry.working, writable: canWriteBeside(from, entry.name), messages } : null;
+}
+
+/** Whether the chat `name` can be written to beside the open chat `from`: both Code chats, or both Cowork chats. */
+function canWriteBeside(from: string, name: string): boolean {
+  const mode = sessionModeForName(from);
+  return (mode === 'build' || mode === 'cowork') && sessionModeForName(name) === mode;
 }
 
 /** State of the chat shown beside the open one, from its own host. */
@@ -656,16 +662,16 @@ function besideHostFor(name: unknown): DesktopHost {
 }
 
 /**
- * Show a Code chat beside the open one and make it writable. It gets its own host, exactly like a
+ * Show a chat beside the open one and make it writable. It gets its own host, exactly like a
  * chat working in the background, so it never takes over the open chat's agent, folder, browser or
- * schedules (`isBeside` in the session module). Only between Code chats: Cowork chats keep
- * process-wide project state and are shown read only.
+ * schedules (`isBeside` in the session module). Between two Code chats or two Cowork chats; any
+ * other chat is shown read only.
  */
 export async function openBesideChat(name: unknown): Promise<DesktopAgentState> {
   const open = hosts.active.sessionName();
   if (!open) throw new Error('Open a chat first.');
   if (typeof name !== 'string' || !name || name.length > 255) throw new Error('Invalid chat name.');
-  if (sessionModeForName(open) !== 'build' || sessionModeForName(name) !== 'build') throw new Error('Only Code chats can be used beside another Code chat.');
+  if (!canWriteBeside(open, name)) throw new Error('Only a Code chat beside a Code chat, or a Cowork chat beside a Cowork chat, can be used.');
   if (!(await agentSession.listSessions()).some(chat => chat.name === name && !chat.archived)) throw new Error('That chat is not available.');
   const { host, reused } = hosts.openBeside(name);
   if (!reused) {
@@ -682,7 +688,7 @@ export async function openBesideChat(name: unknown): Promise<DesktopAgentState> 
 }
 
 /**
- * Show a Code chat in its own window. The window is bound to the chat here and writes to it through
+ * Show a Code or Cowork chat in its own window. The window is bound to the chat here and writes to it through
  * its own host, exactly like the chat beside the open one; the main window does not open it as well
  * while the window is up (opening it from the list brings the window forward). A chat the main
  * window has open has to be closed there first. Closing the window releases an idle chat and leaves
@@ -692,7 +698,7 @@ export async function openChatWindow(name: unknown): Promise<void> {
   const open = hosts.active.sessionName();
   if (!open) throw new Error('Open a chat first.');
   if (typeof name !== 'string' || !name || name.length > 255) throw new Error('Invalid chat name.');
-  if (sessionModeForName(name) !== 'build') throw new Error('Only Code chats can be shown in their own window.');
+  if (sessionModeForName(name) !== 'build' && sessionModeForName(name) !== 'cowork') throw new Error('Only Code and Cowork chats can be shown in their own window.');
   if (name === open) throw new Error('This chat is open here. Open another chat first, then show this one in its own window.');
   if (hosts.isDetachedName(name)) { chatWindows.focus(name); return; }
   const chat = (await agentSession.listSessions()).find(entry => entry.name === name && !entry.archived);

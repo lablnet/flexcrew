@@ -94,8 +94,8 @@ export function useSessionSidebar({ sessions, activeSession, activeTab, coworkPr
       ...(!isActive && !session.archived && (activeTab === 'code' || activeTab === 'cowork')
         ? [{ id: 'beside' as const, label: 'Show beside this chat', icon: 'beside' as const, run: () => dispatchAppCommand({ type: 'show-chat-beside', chat: session.name }) }]
         : []),
-      // A Code chat can work in a window of its own (not the one open here; not an archived one).
-      ...(!isActive && !session.archived && activeTab === 'code'
+      // A Code or Cowork chat can work in a window of its own (not the one open here; not an archived one).
+      ...(!isActive && !session.archived && (activeTab === 'code' || activeTab === 'cowork')
         ? [{ id: 'window' as const, label: 'Open in new window', icon: 'window' as const, run: () => void report(window.agentApi.openChatWindow(session.name).then(() => null, (error: unknown) => ipcErrorMessage(error, 'The window could not be opened.'))) }]
         : []),
       { id: 'rename', label: 'Rename', icon: 'rename', run: () => startEdit(session.name) },

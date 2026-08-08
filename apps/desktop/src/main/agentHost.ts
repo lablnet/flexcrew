@@ -60,7 +60,7 @@ import { canUseWorktree, findSessionWorktree } from '@flexcrew/core/services/wor
 import { gitChanges } from '@flexcrew/core/services/review/changes.js';
 import { freshSessionName, sessionModeForName } from '@flexcrew/core/utils/sessionNames.js';
 import { gitHostAdapter, nodeCliRunner } from '@flexcrew/core/services/git/runtime.js';
-import { SessionInbox, setSessionDirectory } from '@flexcrew/core/services/sessions/sessionDirectory.js';
+import { SessionInbox, labelFromFirstMessage, setSessionDirectory } from '@flexcrew/core/services/sessions/sessionDirectory.js';
 import { localRepoAccess, remoteRepoAccess, type RepoAccess } from '@flexcrew/core/services/review/repoAccess.js';
 import { createRemoteCliRunner } from '@flexcrew/core/services/git/adapters/remoteCli.js';
 import { spawnSyncRemote } from '@flexcrew/core/services/remote/remoteIo.js';
@@ -845,7 +845,15 @@ function publishSessionActivity(): void {
   const sequence = ++activitySequence;
   // The Crew words its notices with chat titles, so they are read before it hears the news; a newer update wins.
   void agentSession.listSessions()
-    .then(list => { for (const chat of list) chatTitles.set(chat.name, chat.title ?? ''); })
+    .then(async list => {
+      for (const chat of list) {
+        if (chat.title) { chatTitles.set(chat.name, chat.title); continue; }
+        // No title: the start of what the chat was asked, read once per chat.
+        if (chatTitles.get(chat.name) || chat.messageCount === 0) continue;
+        const label = labelFromFirstMessage(await agentSession.loadSessionMessages(chat.name).catch(() => []));
+        chatTitles.set(chat.name, label ?? '');
+      }
+    })
     .catch(() => undefined)
     .finally(() => {
       // Read when the titles are in, so an approval that arrived meanwhile is not lost.

@@ -1,13 +1,24 @@
 import { useEffect, useState } from 'react';
 import { MIRRORED_ROOT_ATTRIBUTES, popoutFeatures } from '../lib/popout.js';
 
-/** Copy the main window's styles and theme into the pop-out document, and keep the theme in step. */
+/** Whether a node of the document head carries styles (a stylesheet link or a style element). */
+const isStyleNode = (node: Node): node is HTMLElement => node instanceof HTMLElement && (node.tagName === 'STYLE' || (node.tagName === 'LINK' && node.getAttribute('rel') === 'stylesheet'));
+
+/**
+ * Copy the main window's styles and theme into the pop-out document and keep both in step. Styles
+ * added later (Monaco adds its own, and rewrites its token colours, when an editor is first
+ * created or the theme changes) are copied too; a style that changes is copied again.
+ */
 function mirrorAppearance(popup: Window): () => void {
   const source = document;
   const target = popup.document;
-  for (const node of Array.from(source.head.querySelectorAll('link[rel="stylesheet"], style'))) {
-    target.head.appendChild(node.cloneNode(true));
-  }
+  const copies = new Map<Node, Node>();
+  const copyStyle = (node: HTMLElement) => {
+    const clone = node.cloneNode(true);
+    copies.set(node, clone);
+    target.head.appendChild(clone);
+  };
+  for (const node of Array.from(source.head.children)) if (isStyleNode(node)) copyStyle(node);
   const copyRootAttributes = () => {
     for (const name of MIRRORED_ROOT_ATTRIBUTES) {
       const value = source.documentElement.getAttribute(name);
@@ -22,7 +33,29 @@ function mirrorAppearance(popup: Window): () => void {
   const observer = new MutationObserver(copyRootAttributes);
   observer.observe(source.documentElement, { attributes: true, attributeFilter: [...MIRRORED_ROOT_ATTRIBUTES] });
   observer.observe(source.body, { attributes: true });
-  return () => observer.disconnect();
+  const styles = new MutationObserver(records => {
+    const changed = new Set<HTMLElement>();
+    for (const record of records) {
+      if (record.type === 'childList' && record.target === source.head) {
+        for (const node of Array.from(record.addedNodes)) if (isStyleNode(node) && !copies.has(node)) copyStyle(node);
+        for (const node of Array.from(record.removedNodes)) {
+          const clone = copies.get(node);
+          if (clone) { clone.parentNode?.removeChild(clone); copies.delete(node); }
+        }
+      } else {
+        // The text of a style element changed (children of the element, or its characters).
+        const owner = record.target instanceof HTMLElement ? record.target : record.target.parentElement;
+        const style = owner?.closest('style');
+        if (style && copies.has(style)) changed.add(style);
+      }
+    }
+    for (const style of changed) {
+      const clone = copies.get(style) as HTMLElement | undefined;
+      if (clone) clone.textContent = style.textContent;
+    }
+  });
+  styles.observe(source.head, { childList: true, subtree: true, characterData: true });
+  return () => { observer.disconnect(); styles.disconnect(); };
 }
 
 /**

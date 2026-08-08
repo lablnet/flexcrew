@@ -1,3 +1,4 @@
+import { PaneWindowButton } from '../dock/PaneWindowButton.js';
 import { guardDispose } from '../../lib/safeDispose.js';
 import { useTheme } from '@flexcrew/ui';
 import { DiffEditor } from '@monaco-editor/react';
@@ -21,6 +22,9 @@ interface ChangesPaneProps {
   docked?: boolean;
   /** Move the dialog into the dock. */
   onDock?: () => void;
+  /** Move the docked pane to a window of its own, or back. */
+  onPopOut?: () => void;
+  onDockBack?: () => void;
   /** The chat is working: files cannot be reverted now. */
   busy: boolean;
   onClose: () => void;
@@ -30,7 +34,7 @@ interface ChangesPaneProps {
  * Changes pane: the files a chat changed, a side-by-side diff, and line comments that are sent
  * together as one message. Markup only; state and rules are in `useChangesPane`.
  */
-export function ChangesPane({ open, pane, pullRequest, busy, onClose, docked, onDock }: ChangesPaneProps) {
+export function ChangesPane({ open, pane, pullRequest, busy, onClose, docked, onDock, onPopOut, onDockBack }: ChangesPaneProps) {
   const { resolvedMode } = useTheme();
   if (!open) return null;
   const { changes, selected } = pane;
@@ -50,6 +54,7 @@ export function ChangesPane({ open, pane, pullRequest, busy, onClose, docked, on
           </div>
           <div className="flex shrink-0 items-center gap-1.5">
             <DockButton onDock={docked ? undefined : onDock} className={headerButton} />
+            {docked && <PaneWindowButton label="changes" onPopOut={onPopOut} onDockBack={onDockBack} />}
             <button type="button" onClick={() => void pane.refresh()} disabled={pane.loading} title="Load the changes again" className={headerButton}><RefreshCw size={13} />Refresh</button>
             <button type="button" onClick={() => void pane.copyPatch()} disabled={!changes?.files.length} title="Copy every change as one patch" className={headerButton}>
               {pane.copied ? <Check size={13} /> : <ClipboardCopy size={13} />}{pane.copied ? 'Copied' : 'Copy patch'}

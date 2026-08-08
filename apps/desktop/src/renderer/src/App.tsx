@@ -201,12 +201,13 @@ export function App() {
   /** Bring a pane up: a pane that has its own window is not opened a second time in the dock. */
   const showPane = useCallback((pane: PaneId) => { if (!isPopped(pane)) dock.open(pane); }, [isPopped, dock.open]);
   const dockAvailable = (isCodeChat || state?.agentMode === 'cowork') && (navigation.mainView === 'code' || navigation.mainView === 'cowork');
-  const changesDocked = dockAvailable && dock.isOpen('changes');
-  const timelineDocked = dockAvailable && isCodeChat && dock.isOpen('timeline');
-  const terminalDocked = dockAvailable && dock.isOpen('terminal');
-  const filesDocked = dockAvailable && dock.isOpen('files');
+  // "Docked" also covers a pane in a window of its own: it is shown there, not as a dialog or a drawer as well.
+  const changesDocked = dockAvailable && (dock.isOpen('changes') || isPopped('changes'));
+  const timelineDocked = dockAvailable && isCodeChat && (dock.isOpen('timeline') || isPopped('timeline'));
+  const terminalDocked = dockAvailable && (dock.isOpen('terminal') || isPopped('terminal'));
+  const filesDocked = dockAvailable && (dock.isOpen('files') || isPopped('files'));
   const dockTerminal = useCallback(() => dock.open('terminal'), [dock.open]);
-  const undockTerminal = useCallback(() => dock.close('terminal'), [dock.close]);
+  const undockTerminal = useCallback(() => { dock.close('terminal'); windowClosed('terminal'); }, [dock.close, windowClosed]);
   const browserDocked = dockAvailable && dock.isOpen('browser');
   const dockBrowser = useCallback(() => dock.open('browser'), [dock.open]);
   const undockBrowser = useCallback(() => dock.close('browser'), [dock.close]);
@@ -222,8 +223,8 @@ export function App() {
   useEffect(() => window.agentApi.onBesideTaken(event => { if (event.sessionName === showingChat) stopShowing(null); }), [showingChat, stopShowing]);
   // "Open in app" from a chat window: that chat becomes the open chat here.
   useEffect(() => window.agentApi.onOpenChatInMain(event => { void navigation.selectSession(event.sessionName); }), [navigation.selectSession]);
-  const dockFiles = useCallback(() => dock.open('files'), [dock.open]);
-  const undockFiles = useCallback(() => dock.close('files'), [dock.close]);
+  // Opening a file brings the file pane up where it is: in the dock, or in its own window (never a second copy).
+  const dockFiles = useCallback(() => showPane('files'), [showPane]);
   const changesPane = useChangesPane({ open: changesOpen || changesDocked, sessionName: state?.sessionName, send: sendReview, onClose: closeChanges });
   const pullRequest = usePullRequest({ active: (changesOpen || changesDocked) && isCodeChat, sessionName: state?.sessionName });
   const pullRequestEvents = usePullRequestEvents(state?.sessionName, sendReview);
@@ -364,10 +365,10 @@ export function App() {
     if (pane === 'tests') return <TestsPane sessionName={state?.sessionName} root={state?.worktree?.enabled ? state.worktree.path : state?.codeWorkspaceFolder} onClose={leave} />;
     if (pane === 'tasks') return <TasksPane visible={visible} onClose={leave} {...windowing} />;
     if (pane === 'plan') return <PlanPane todos={state?.todos ?? []} onClose={leave} {...windowing} />;
-    if (pane === 'changes') return <ChangesPane docked open pane={changesPane} pullRequest={isCodeChat ? pullRequest : undefined} busy={agent.processing} onClose={() => dock.close('changes')} />;
-    if (pane === 'timeline') return <TimelineDialog docked open timeline={timeline} busy={agent.processing} onClose={() => dock.close('timeline')} />;
-    if (pane === 'terminal') return <TerminalPane />;
-    return <FilePane onClose={undockFiles} />;
+    if (pane === 'changes') return <ChangesPane docked open pane={changesPane} pullRequest={isCodeChat ? pullRequest : undefined} busy={agent.processing} onClose={leave} {...windowing} />;
+    if (pane === 'timeline') return <TimelineDialog docked open timeline={timeline} busy={agent.processing} onClose={leave} {...windowing} />;
+    if (pane === 'terminal') return <TerminalPane onClose={leave} {...windowing} />;
+    return <FilePane onClose={leave} {...windowing} />;
   };
   const renderDockPane = (pane: PaneId, visible: boolean) => renderPane(pane, visible);
 

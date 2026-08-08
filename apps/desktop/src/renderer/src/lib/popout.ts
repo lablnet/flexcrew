@@ -1,12 +1,12 @@
 import type { PaneId } from './layout/paneLayout.js';
 
 /**
- * Panes that can be moved to a window of their own. These are plain React content that talks to the
- * app through the main window. Left out on purpose: the browser (a native page positioned over this
- * window), the terminal (xterm measures its own document) and the editors (Changes, Timeline and File
- * use Monaco, which sizes and focuses against the window it was created in).
+ * Panes that can be moved to a window of their own. These are React content that talks to the app
+ * through the main window and is drawn in the new document (the terminal and the Monaco editors
+ * measure and focus against the document of the element they are created in, so they work there).
+ * Left out on purpose: the browser, which is a native page positioned over the main window.
  */
-export const POPOUT_PANES: readonly PaneId[] = ['plan', 'tasks', 'chat'];
+export const POPOUT_PANES: readonly PaneId[] = ['plan', 'tasks', 'chat', 'terminal', 'files', 'changes', 'timeline'];
 
 export function canPopOut(pane: PaneId): boolean {
   return POPOUT_PANES.includes(pane);

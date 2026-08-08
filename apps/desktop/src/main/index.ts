@@ -260,6 +260,8 @@ app.on('before-quit', event => {
   shutdownDevServers();
   shutdownTerminals();
   shutdownTestRuns();
+  // Browser pages (and the window that holds them out of view) must not outlive the app.
+  dataHubBrowser.dispose();
   screenshotShortcut.dispose();
   disposeVoiceRuntimes();
   if (!nativeShutdownStarted && ['starting', 'running', 'error'].includes(getHypermachine().getStatus().state)) {

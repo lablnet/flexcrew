@@ -1,6 +1,6 @@
 # Remote machines: SSH and WSL
 
-Status: saved machines, shells and chats on a machine are shipped; the review, worktree and preview features are local-only. Written 2026-11-26.
+Status: saved machines, shells, chats on a machine, their Changes pane, file editor, pull requests, dev-server preview, worktrees and saved passwords are shipped. Written 2026-11-26.
 
 ## What a user can do today
 
@@ -53,10 +53,8 @@ a Code chat that works in it:
 
 (Done since the second slice: the Worktree toggle works for a chat on a machine that has not started: the worktree, its branch and `.worktreeinclude` copies are made on the machine (`createSessionWorktree({ access })`), the chat's folder in `remote-chats.json` becomes the worktree, branch and start commit are kept in the worktree link so state reads never ask the machine, removal needs the exact loss confirmed and puts the chat back on the repository folder, and a machine's worktrees are never swept automatically; a password can be saved for an SSH machine ("Save password…" in the Remote machines dialog): it goes into the OS keyring through the existing `CredentialStore` (`main/remote/remotePasswords.ts`; the file on disk holds only credential ids), is never sent back to the renderer, is forgotten when the machine is removed or its address (host, user, port, jump host, kind) changes, and reaches ssh only through `SSH_ASKPASS` (`services/remote/askpass.ts`): a private helper script that answers password and passphrase prompts and fails every other question (an unknown host key still fails), the value passed in the environment of that one ssh process, `BatchMode=no` with one password attempt. It is looked up when ssh runs, so a chat that is already open uses a password saved later. Needs OpenSSH 8.4 or newer (`SSH_ASKPASS_REQUIRE`); `preview_start` works for a chat on a machine: `launch.json` is read there (`readLaunchConfig(root, access)`), the approval says "Runs on: <machine>", the server runs there over ssh with a terminal (so ending the connection ends it) and a second `ssh -N -L` process forwards its port to the same port on localhost, so the page opens like a local one (`createRemotePreviewTarget`; WSL forwards localhost itself; readiness is a connection through the tunnel that stays open, free-port check looks at both ends); pull requests for a chat on a machine run `git` and the host CLI there (`createRemoteCliRunner`, `services/git/adapters/remoteCli.ts`: argument arrays quoted as single words, stdin for the description, exit 127 means not installed), so the push and the sign-in are the machine's own; the file pane opens, edits and saves files on the machine (`openWorkspaceFile` / `saveWorkspaceFile` take a `RepoAccess`, so the revision check, conflict rule and view-only rules are the same);  the Changes pane and rejecting a file read the machine's own Git and disk (`RepoAccess`, `services/review/repoAccess.ts`, one short command per call, the same rules and tests as the local form); `file_info`, `create_directory`, `delete_path`, `move_path` and `detect_project_type` work on the machine through `WorkspaceIo`; the chat header shows a badge with the machine's name.)
 
-- Worktrees, pull requests, issues, model race, timeline and fork, the
-  file pane's editor, dev-server preview with a port forward (`forward` in `SshOptions` already builds
-  the argument) and the terminal pane opening the machine's shell as its own tab are local-only. They
-  are hidden or refuse for a remote chat.
+- Still local-only (they refuse or are hidden for a chat on a machine): start from an issue, model race, timeline and fork, the Tests pane and `run_tests` (use `run_shell`), `app_control`, the terminal pane opening the machine's shell as its own tab (Open shell in this dialog types the ssh line into the chat's terminal), and a worktree for a chat that already has messages.
+- A machine's worktree link is trusted for state reads: if the worktree is deleted on the machine behind FlexCrew's back the toggle keeps showing it until the chat's next command fails.
 - Large files: reads over 5 MB are refused.
 
 Screenshot capture and desktop control stay on this computer.

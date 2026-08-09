@@ -214,3 +214,14 @@ export function testReportSummary(report: TestReport): string {
   const parts = [`${report.failed} failed`, `${report.passed} passed`, ...(report.skipped ? [`${report.skipped} skipped`] : [])];
   return parts.join(', ');
 }
+
+/** Counts from the most recent `run_tests` result in a chat's messages; null when the agent never ran the tests or the output is unreadable. */
+export function lastTestCounts(messages: ReadonlyArray<{ getType(): string; name?: unknown; content: unknown }>): { passed: number; failed: number } | null {
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index]!;
+    if (message.getType() !== 'tool' || message.name !== 'run_tests' || typeof message.content !== 'string') continue;
+    const report = parseTestReport(message.content);
+    return report ? { passed: report.passed, failed: report.failed } : null;
+  }
+  return null;
+}

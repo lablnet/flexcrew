@@ -31,9 +31,10 @@ export function formatElapsed(ms: number | null | undefined): string {
 }
 
 /** One candidate as the compare view shows it. */
-export function candidateSummary(candidate: CandidateReport): { state: string; changes: string; cost: string; time: string } {
+export function candidateSummary(candidate: CandidateReport): { state: string; changes: string; cost: string; time: string; tests: string } {
   return {
     time: formatElapsed(candidate.elapsedMs),
+    tests: !candidate.tests ? 'No test run' : candidate.tests.failed > 0 ? `Tests: ${candidate.tests.failed} failed, ${candidate.tests.passed} passed` : `Tests: ${candidate.tests.passed} passed`,
     state: !candidate.exists ? 'Deleted' : candidate.kept ? 'Kept' : STATE_TEXT[candidate.state],
     changes: candidate.filesChanged === 0 ? 'No changes yet' : `${candidate.filesChanged} file${candidate.filesChanged === 1 ? '' : 's'} · +${candidate.additions} −${candidate.deletions}`,
     cost: candidate.tokens === 0 ? '—' : `${candidate.tokens.toLocaleString()} tokens${candidate.costUsd > 0 ? ` · $${candidate.costUsd.toFixed(candidate.costUsd < 1 ? 3 : 2)}` : ''}`,

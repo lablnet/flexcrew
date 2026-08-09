@@ -84,7 +84,14 @@ export interface RecorderState {
   truncated: boolean;
 }
 
-const SENSITIVE_TITLE = /\b(password|passcode|passphrase|sign[ -]?in|log[ -]?in|2fa|two[- ]factor|verification code|one[- ]time|credit card|card number|cvv|secret|private key|recovery key|seed phrase)\b/i;
+const SENSITIVE_TITLE = /\b(passwords?|passcode|passphrase|pin code|sign[ -]?in|sign[ -]?up|log[ -]?in|log[ -]?on|authenticat\w*|2fa|mfa|two[- ]factor|verification|verify your|one[- ]time|otp|security code|credit card|debit card|card number|cvv|cvc|iban|routing number|account number|bank(ing)?|wallet|payment|checkout|billing|ssn|social security|tax id|secret|api[ -]?key|access token|private key|recovery (key|code)|seed phrase|keychain|credentials?)\b/i;
+
+/** App names that are about money or credentials whatever their window says. */
+const SENSITIVE_APP = /\b(wallet|bank(ing)?|authenticator|keychain|1password|bitwarden|lastpass|dashlane|keepass|ledger|metamask|coinbase|binance)\b/i;
+
+export function isSensitiveAppName(appName: string): boolean {
+  return SENSITIVE_APP.test(appName);
+}
 
 /**
  * Titles that suggest a credential or payment screen. Window titles are all the helper reports, so
@@ -108,7 +115,7 @@ export function decideObservation(input: {
   frames: number;
 }): { skip: SkipReason | null; changed: boolean; capture: boolean } {
   if (input.blocked) return { skip: 'blocked-app', changed: false, capture: false };
-  if (isSensitiveWindowTitle(input.current.title)) return { skip: 'sensitive-window', changed: false, capture: false };
+  if (isSensitiveWindowTitle(input.current.title) || isSensitiveAppName(input.current.appName)) return { skip: 'sensitive-window', changed: false, capture: false };
   const changed =
     !input.previous || input.previous.windowId !== input.current.windowId || input.previous.title !== input.current.title;
   const due = input.sinceLastFrameMs >= RECORDING_LIMITS.frameIntervalMs;
@@ -284,6 +291,11 @@ export class SkillRecorder {
     const dataUrl = await this.deps.capture.captureWindow(window.windowId);
     // The window may have been blocked or recording stopped while the capture ran.
     if (this.phase !== 'recording' || dataUrl.length > RECORDING_LIMITS.maxFrameChars) return undefined;
+    // A page can turn into a sign-in between the poll and the picture: look again and drop the picture if it did.
+    const after = await this.deps.capture.focusedWindow().catch(() => null);
+    if (!after || after.windowId !== window.windowId || after.title !== window.title
+      || isSensitiveWindowTitle(after.title) || this.deps.isBlockedApp({ appName: after.appName, appId: after.appId })) return undefined;
+    if (this.phase !== 'recording') return undefined;
     const id = this.deps.newId();
     this.frames.push({
       id,

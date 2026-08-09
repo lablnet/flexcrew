@@ -7,6 +7,7 @@ import {
   SkillRecorder,
   decideObservation,
   isSensitiveWindowTitle,
+  isSensitiveAppName,
   type RecorderWindow,
 } from '../../../src/services/skills/recording/skillRecorder.js';
 import {
@@ -71,6 +72,12 @@ describe('isSensitiveWindowTitle', () => {
     expect(isSensitiveWindowTitle('Enter password')).toBe(true);
     expect(isSensitiveWindowTitle('Card number - Checkout')).toBe(true);
     expect(isSensitiveWindowTitle('Quarterly budget')).toBe(false);
+  });
+  it('also flags banking, identity and token screens, and wallet or password-manager apps', () => {
+    for (const title of ['Bank transfer', 'Enter OTP', 'Verify your identity', 'Billing details', 'API key settings', 'Sign up for Acme']) expect(isSensitiveWindowTitle(title)).toBe(true);
+    for (const app of ['Ledger Live', 'Google Authenticator', 'Acme Banking']) expect(isSensitiveAppName(app)).toBe(true);
+    expect(isSensitiveAppName('Sheets')).toBe(false);
+    expect(decideObservation({ previous: null, current: win({ appName: 'MetaMask' }), blocked: false, sinceLastFrameMs: 0, frames: 0 }).skip).toBe('sensitive-window');
   });
 });
 
@@ -251,5 +258,27 @@ describe('saveUserSkill', () => {
   });
   it('refuses a skill without steps', () => {
     expect(saveUserSkill(dir(), 'a-skill', '---\nname: a-skill\ndescription: x y\n---\n')).toMatchObject({ saved: false, reason: 'invalid' });
+  });
+});
+
+describe('a page that turns into a sign-in while it is being captured', () => {
+  it('drops that picture', async () => {
+    let focused: RecorderWindow = win();
+    let tick: (() => void) | null = null;
+    const recorder = new SkillRecorder({
+      capture: {
+        focusedWindow: async () => focused,
+        // The sign-in appears while the picture is taken.
+        captureWindow: async () => { focused = win({ title: 'Sign in' }); return 'data:image/png;base64,AAAA'; },
+      },
+      timers: { now: () => 1000, every: (_ms, run) => { tick = run; return () => { tick = null; }; } },
+      isBlockedApp: () => false,
+      newId: () => 'f1',
+    });
+    recorder.start();
+    await new Promise(r => setTimeout(r, 0));
+    tick?.();
+    await new Promise(r => setTimeout(r, 0));
+    expect(recorder.stop().frames).toHaveLength(0);
   });
 });

@@ -103,3 +103,14 @@ describe('failed tests card actions', () => {
     expect(rerunFailedTestsMessage([])).toBe('');
   });
 });
+
+describe('lastTestCounts', () => {
+  const tool = (name: string, content: string) => ({ getType: () => 'tool', name, content });
+  it('reads the most recent run_tests result', async () => {
+    const { lastTestCounts } = await import('../../../src/services/testing/testReports.js');
+    const tap = (ok: number, bad: number) => [...Array(ok).fill('ok 1 - a'), ...Array(bad).fill('not ok 2 - b')].join('\n') + `\n1..${ok + bad}`;
+    const counts = lastTestCounts([tool('run_tests', tap(1, 1)), { getType: () => 'ai', content: 'x' }, tool('run_tests', tap(3, 0))]);
+    expect(counts).toEqual({ passed: 3, failed: 0 });
+    expect(lastTestCounts([tool('read_file', 'x')])).toBeNull();
+  });
+});

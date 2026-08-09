@@ -54,6 +54,7 @@ import { AUTOMATION_LIMITS, AutomationStore, type ScheduleAutomation } from '@fl
 import { MAX_SNAPSHOTS } from '@flexcrew/core/services/agent/editSnapshotStore.js';
 import { lstatSync, readFileSync } from 'node:fs';
 import { getStorageProvider } from '@flexcrew/core';
+import { lastTestCounts } from '@flexcrew/core/services/testing/testReports.js';
 import { RaceStore } from '@flexcrew/core/services/race/raceGroup.js';
 import { ChatModelStore, withChatModel } from '@flexcrew/core/services/settings/chatModel.js';
 import { canUseWorktree, findSessionWorktree } from '@flexcrew/core/services/worktree/sessionWorktrees.js';
@@ -505,6 +506,7 @@ export const races = createRaceHost({
     };
   },
   usage: name => sessionRuntimes().get(name)?.usage ?? { tokens: 0, usd: 0 },
+  tests: async name => lastTestCounts(await agentSession.loadSessionMessages(name)),
 });
 
 /** A chat name no race candidate or fork has taken (names carry a millisecond timestamp). */

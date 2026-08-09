@@ -15,7 +15,7 @@ afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
 
 const clock = { at: Date.parse('2026-01-01T00:00:00Z') };
 
-function setup(options: { git?: boolean; folder?: string | null; maxRunning?: number; failAt?: number; processing?: boolean } = {}) {
+function setup(options: { git?: boolean; folder?: string | null; maxRunning?: number; failAt?: number; processing?: boolean; usageLost?: boolean } = {}) {
   const models = new ChatModelStore(path.join(dir, 'models.json'));
   const races = new RaceStore(path.join(dir, 'races.json'));
   const log: string[] = [];
@@ -37,7 +37,8 @@ function setup(options: { git?: boolean; folder?: string | null; maxRunning?: nu
     chatExists: async () => true,
     archive: async name => { archived.push(name); },
     changes: (_folder, name) => (name === 'code-1' ? { files: 2, additions: 10, deletions: 3 } : null),
-    usage: name => (name === 'code-2' ? { tokens: 500, usd: 0.01 } : { tokens: 0, usd: 0 }),
+    tests: async name => (name === 'code-1' ? { passed: 7, failed: 1 } : null),
+    usage: name => (options.usageLost ? { tokens: 0, usd: 0 } : name === 'code-2' ? { tokens: 500, usd: 0.01 } : { tokens: 0, usd: 0 }),
     now: () => new Date(clock.at),
   });
   return { host, models, races, log, running, archived };
@@ -106,5 +107,23 @@ describe('race host', () => {
     const quick = await late.host.start({ models: ['openai:a', 'openai:b'], prompt: 'x' });
     late.running.length = 0;
     expect((await late.host.report(quick.id)).candidates.map(c => c.elapsedMs)).toEqual([null, null]);
+  });
+
+  it('remembers usage and time of finished candidates across a restart, and reports their test counts', async () => {
+    clock.at = Date.parse('2026-01-01T00:00:00Z');
+    const first = setup();
+    const group = await first.host.start({ models: ['openai:a', 'openai:b'], prompt: 'x' });
+    clock.at += 60_000;
+    await first.host.report(group.id);
+    first.running.length = 0;
+    clock.at += 30_000;
+    const seen = (await first.host.report(group.id)).candidates;
+    expect(seen.map(c => c.elapsedMs)).toEqual([90_000, 90_000]);
+    expect(seen[0]!.tests).toEqual({ passed: 7, failed: 1 });
+    expect(seen[1]!.tests).toBeNull();
+    // A new process: nothing in memory, no usage counted.
+    const restarted = setup({ usageLost: true });
+    const after = (await restarted.host.report(group.id)).candidates;
+    expect(after.map(c => [c.tokens, c.elapsedMs])).toEqual([[0, 90_000], [500, 90_000]]);
   });
 });

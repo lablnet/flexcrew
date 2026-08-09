@@ -7,7 +7,7 @@
 import { randomUUID } from 'node:crypto';
 import {
   RaceError, chatsToArchive, raceCapacityProblem, raceCostNotice, validateRaceRequest,
-  type CandidateReport, type RaceGroup, type RaceStore,
+  type CandidateReport, type RaceGroup, type RaceResult, type RaceStore,
 } from '@flexcrew/core/services/race/raceGroup.js';
 import { enabledModelChoices, type ChatModelStore } from '@flexcrew/core/services/settings/chatModel.js';
 import type { RaceOptions, RaceReport } from '../../shared/types/race.js';
@@ -36,6 +36,8 @@ export interface RaceHostDeps {
   /** Size of what a chat changed in its worktree; null when it cannot be read. */
   changes(folder: string, sessionName: string): { files: number; additions: number; deletions: number } | null;
   usage(sessionName: string): { tokens: number; usd: number };
+  /** Counts from the last test run the chat's agent made, if it made one. */
+  tests(sessionName: string): Promise<{ passed: number; failed: number } | null>;
   now?(): Date;
 }
 
@@ -101,9 +103,12 @@ export function createRaceHost(deps: RaceHostDeps) {
       const running = new Set(deps.running());
       const waiting = new Set(deps.waiting());
       const candidates: CandidateReport[] = [];
+      const results: Record<string, RaceResult> = { ...group.results };
+      let remembered = false;
       for (const candidate of group.candidates) {
         const changes = deps.changes(group.folder, candidate.sessionName);
-        const usage = deps.usage(candidate.sessionName);
+        const live = deps.usage(candidate.sessionName);
+        const stored = results[candidate.sessionName];
         const state = waiting.has(candidate.sessionName) ? 'waiting' : running.has(candidate.sessionName) ? 'working' : 'finished';
         const key = `${group.id}|${candidate.sessionName}`;
         const now = (deps.now?.() ?? new Date()).getTime();
@@ -118,16 +123,26 @@ export function createRaceHost(deps: RaceHostDeps) {
           finishedAt.delete(key);
           elapsedMs = Math.max(0, now - Date.parse(group.createdAt));
         }
+        // Usage is counted in memory, so after a restart it reads zero: what was saved takes over.
+        const usage = live.tokens === 0 && stored ? { tokens: stored.tokens, usd: stored.costUsd } : live;
+        if (state === 'finished' && elapsedMs === null && stored) elapsedMs = stored.elapsedMs;
+        if (state === 'finished' && (usage.tokens > 0 || elapsedMs !== null)
+          && (stored?.tokens !== usage.tokens || stored?.costUsd !== usage.usd || stored?.elapsedMs !== elapsedMs)) {
+          results[candidate.sessionName] = { tokens: usage.tokens, costUsd: usage.usd, elapsedMs };
+          remembered = true;
+        }
         candidates.push({
           ...candidate,
           state,
           elapsedMs,
           filesChanged: changes?.files ?? 0, additions: changes?.additions ?? 0, deletions: changes?.deletions ?? 0,
           tokens: usage.tokens, costUsd: usage.usd,
+          tests: await deps.tests(candidate.sessionName).catch(() => null),
           exists: await deps.chatExists(candidate.sessionName),
           kept: group.kept === candidate.sessionName,
         });
       }
+      if (remembered) deps.races.save({ ...group, results });
       return { group, candidates };
     },
 

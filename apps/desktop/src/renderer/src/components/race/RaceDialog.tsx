@@ -42,6 +42,7 @@ export function RaceDialog({ open, race, onClose }: RaceDialogProps) {
                     <p className="m-0 truncate text-sm font-medium text-white" title={candidate.model}>{modelName(candidate.model)}</p>
                     <p className="m-0 text-xs text-subtle">{summary.state}{summary.time !== '—' ? ` · ${summary.time}` : ''}</p>
                     <p className="m-0 text-xs text-white">{summary.changes}</p>
+                    <p className="m-0 text-2xs text-subtle">{summary.tests}</p>
                     <p className="m-0 text-2xs text-subtle">{summary.cost}</p>
                     <div className="mt-1 flex flex-wrap gap-1.5">
                       <button type="button" disabled={!candidate.exists} onClick={() => { race.openChat(candidate.sessionName); onClose(); }} title="Open this chat; its changes are in Changes" className={button}>Open</button>

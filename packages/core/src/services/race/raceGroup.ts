@@ -23,6 +23,15 @@ export interface RaceGroup {
   candidates: RaceCandidate[];
   /** The chat the user kept; the others were archived. */
   kept?: string;
+  /** What each finished candidate used and how long it took, kept so the comparison survives a restart. */
+  results?: Record<string, RaceResult>;
+}
+
+/** What is remembered of a candidate once it was seen finishing. */
+export interface RaceResult {
+  tokens: number;
+  costUsd: number;
+  elapsedMs: number | null;
 }
 
 export class RaceError extends Error {}
@@ -67,6 +76,8 @@ export interface CandidateReport extends RaceCandidate {
   costUsd: number;
   /** Time since the race started: still running, or until it was seen finishing. Null when it finished before anyone was looking (not known). */
   elapsedMs: number | null;
+  /** The last test run the candidate's agent made (its `run_tests` output), or null when it never ran any. */
+  tests: { passed: number; failed: number } | null;
   /** The chat still exists (it may have been deleted since). */
   exists: boolean;
   kept: boolean;

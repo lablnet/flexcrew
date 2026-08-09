@@ -18,7 +18,7 @@ import {
   collectSearchHits, collectSearchHitsFromContent, DEFAULT_SEARCH_LIMIT, hasNonAscii, likePatternForJsonContent,
   narrowingTerm, normalizeSearchQuery, SEARCH_ROW_CAP,
 } from './sessionSearch.js';
-import type { SessionSearchHit } from '../../types/session.js';
+import type { ImportedSessionMeta, SessionSearchHit } from '../../types/session.js';
 
 export { normalizeSessionTitle, MAX_SESSION_TITLE_LENGTH } from './sessionTitle.js';
 
@@ -415,6 +415,49 @@ export class SessionStore {
     }
 
     return out.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  }
+
+  /**
+   * Store a chat brought in from another app, with its own title and dates. Never replaces an
+   * existing chat: returns false when `name` is taken, so importing the same export twice adds
+   * nothing. Messages, title and dates are written in one transaction. Does not change the
+   * "last session" pointer, since the user did not open the chat.
+   */
+  importSession(name: string, messages: BaseMessage[], meta: ImportedSessionMeta): boolean {
+    if (!name || !messages.length) return false;
+    const serialized = serializeMessages(messages);
+    const title = normalizeSessionTitle(meta.title);
+    if (this.useSqlite && this.db) {
+      const insert = this.db.transaction((): boolean => {
+        if (this.sessionsRepo.findOne({ name })) return false;
+        this.sessionsRepo.insert({ name, title, mode: sessionModeForName(name), created_at: meta.createdAt, updated_at: meta.updatedAt, message_count: serialized.length } as SessionRow);
+        const session = this.sessionsRepo.findOne({ name });
+        if (!session) return false;
+        serialized.forEach((msg, seq) => this.messagesRepo.insert({
+          session_id: session.id, seq, type: msg.type, content_json: JSON.stringify(msg.content), name: msg.name ?? null,
+          tool_calls_json: null, tool_call_id: null, additional_kwargs_json: null,
+          created_at: meta.messageTimes?.[seq] ?? meta.createdAt,
+        }));
+        return true;
+      });
+      return insert();
+    }
+    this.ensureDir();
+    const filePath = this.sessionPath(name);
+    // 'wx' fails if the file exists, so a concurrent import of the same chat cannot overwrite it.
+    try {
+      fs.writeFileSync(filePath, JSON.stringify({ name, title, pinned: false, archived: false, createdAt: meta.createdAt, updatedAt: meta.updatedAt, messages: serialized }, null, 2), { encoding: 'utf-8', flag: 'wx' });
+      return true;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'EEXIST') return false;
+      throw error;
+    }
+  }
+
+  /** True when a chat with this name is stored. */
+  has(name: string): boolean {
+    if (this.useSqlite && this.db) return !!this.sessionsRepo.findOne({ name });
+    return fs.existsSync(this.sessionPath(name));
   }
 
   delete(name: string): boolean {

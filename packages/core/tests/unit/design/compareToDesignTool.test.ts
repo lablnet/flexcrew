@@ -93,6 +93,13 @@ describe('compare_to_design', () => {
   });
 });
 
+describe('compare_to_design all_screens', () => {
+  it('needs a running preview first and compares nothing without one', async () => {
+    expect(String(await call({ all_screens: true }))).toContain('Start the preview with preview_start');
+    expect(requests).toHaveLength(0);
+  });
+});
+
 describe('design card and auto-verify note', () => {
   it('rejects cards that do not validate', () => {
     for (const bad of [null, {}, { id: 'x' }, { id: '0123456789abcdef', width: 10, height: 10, differing: 2, regions: [], moreRegions: 0 }, { id: '0123456789abcdef', width: 10, height: 10, differing: 0.1, moreRegions: 0, regions: [{ x: 0, y: 0, width: 1, height: 1, designColor: 'red', buildColor: '#000000', delta: 1 }] }]) {

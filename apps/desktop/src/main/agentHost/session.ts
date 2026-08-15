@@ -554,6 +554,7 @@ export function createDesktopSession(deps: SessionDependencies) {
 
   return Object.assign(state, {
     initAgent,
+    sessionStore,
     listSessions,
     renameSession,
     setSessionPinned,

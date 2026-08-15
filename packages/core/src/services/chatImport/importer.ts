@@ -23,9 +23,16 @@ export function importedSourceOf(sessionName: string): ChatImportSource | null {
   return source === 'chatgpt' || source === 'claude' ? source : null;
 }
 
-/** The conversation as FlexCrew history: plain user and assistant messages, nothing executable. */
-export function toSessionMessages(conversation: ImportedConversation): BaseMessage[] {
-  return conversation.messages.map((message) => (message.role === 'user' ? new HumanMessage(message.text) : new AIMessage(message.text)));
+/**
+ * The conversation as FlexCrew history: plain user and assistant messages, nothing executable.
+ * Ids are stable (derived from the session name and position) so message editing and versions
+ * work on imported chats without new ids being made up on every load.
+ */
+export function toSessionMessages(conversation: ImportedConversation, sessionName: string): BaseMessage[] {
+  return conversation.messages.map((message, index) => {
+    const fields = { content: message.text, id: `${sessionName}:${index}` };
+    return message.role === 'user' ? new HumanMessage(fields) : new AIMessage(fields);
+  });
 }
 
 type ImportStore = Pick<SessionStorageProvider, 'importSession' | 'hasSession'>;
@@ -70,7 +77,7 @@ export async function importChatExport(parsed: ParsedChatExport, store: ImportSt
   let newest: { name: string; updatedAt: string } | null = null;
   for (const conversation of parsed.conversations) {
     const name = importedSessionName(conversation.source, conversation.sourceId);
-    const saved = await sessions.importSession(name, toSessionMessages(conversation), {
+    const saved = await sessions.importSession(name, toSessionMessages(conversation, name), {
       title: conversation.title,
       createdAt: conversation.createdAt,
       updatedAt: conversation.updatedAt,

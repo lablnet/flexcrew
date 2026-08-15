@@ -7,11 +7,11 @@ import { CHAT_IMPORT_LIMITS } from './limits.js';
 const NOTES: Record<ChatImportSource, string[]> = {
   chatgpt: [
     'Each chat is imported as the version you last saw. Earlier edits and regenerated answers are not imported.',
-    'Images, files, code runs and web browsing results are not imported, only the text of the conversation.',
+    'Images, files, code runs and web browsing results are not imported. Canvas documents are kept as text.',
   ],
   claude: [
-    'Claude exports do not include files you uploaded, so attachments are kept only as their names.',
-    'Thinking and tool steps are not imported, only the text of the conversation.',
+    'Claude exports do not include uploaded files. Pasted text and text Claude read from documents are kept, other files only by name.',
+    'Artifacts are kept as text. Thinking and other tool steps are not imported.',
   ],
 };
 

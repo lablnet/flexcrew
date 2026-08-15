@@ -51,15 +51,14 @@ describe('ChatGPT exports', () => {
 });
 
 describe('Claude exports', () => {
-  it('reads plain text and content blocks, follows the newest branch and keeps only attachment names', () => {
+  it('reads plain text and content blocks, follows the newest branch and keeps extracted attachment text', () => {
     const parsed = parseChatExport(json([claudeTextConversation, claudeBlocksConversation]), now);
     expect(parsed.source).toBe('claude');
     const [budget, haiku] = parsed.conversations;
-    expect(budget.messages[0].text).toBe('Help me budget\n\n[Attached in Claude, not included: bank.csv]');
-    expect(JSON.stringify(budget)).not.toContain('secret rows');
+    expect(budget.messages[0].text).toBe('Help me budget\n\n[Attached: bank.csv]\nsecret rows');
     expect(haiku.title).toBe('Write a haiku about rain');
     expect(haiku.messages.map((message) => message.text)).toEqual(['Write a haiku about rain', 'Soft rain on tin roofs']);
-    expect(parsed.notes.join(' ')).toMatch(/do not include files/);
+    expect(parsed.notes.join(' ')).toMatch(/do not include uploaded files/);
   });
 });
 

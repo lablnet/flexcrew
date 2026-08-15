@@ -37,6 +37,8 @@ const CONVERSATIONS_FILE = /(^|\/)conversations(?:[-_]?\d+)?\.json$/i;
 
 const ZIP_MAGIC = [0x50, 0x4b, 0x03, 0x04];
 
+const decoder = () => new TextDecoder('utf-8', { fatal: false });
+
 export function isZip(bytes: Uint8Array): boolean {
   return ZIP_MAGIC.every((byte, index) => bytes[index] === byte);
 }
@@ -44,11 +46,12 @@ export function isZip(bytes: Uint8Array): boolean {
 /** The conversation JSON files of an export, in a stable order. Throws a readable error otherwise. */
 export async function readExportFiles(fileName: string, bytes: Uint8Array, limits: ArchiveLimits = DEFAULT_ARCHIVE_LIMITS): Promise<ExportFile[]> {
   if (bytes.byteLength > limits.maxFileBytes) {
-    throw new Error(`This file is larger than ${Math.round(limits.maxFileBytes / 1024 / 1024)} MB. Extract conversations.json from the zip and import that file instead.`);
+    const size = `${Math.round(limits.maxFileBytes / 1024 / 1024)} MB`;
+    throw new Error(isZip(bytes) ? `This file is larger than ${size}. Extract conversations.json from the zip and import that file instead.` : `This file is larger than ${size}, which is more than FlexCrew can import at once.`);
   }
   if (!isZip(bytes)) {
     if (bytes.byteLength > limits.maxEntryBytes) throw new Error('This conversations file is too large to import.');
-    return [{ path: fileName, text: new TextDecoder('utf-8', { fatal: false }).decode(bytes) }];
+    return [{ path: fileName, text: decoder().decode(bytes) }];
   }
   let zip: JSZip;
   try {
@@ -64,15 +67,15 @@ export async function readExportFiles(fileName: string, bytes: Uint8Array, limit
   const files: ExportFile[] = [];
   let total = 0;
   for (const entry of entries) {
-    const text = await readCapped(entry, Math.min(limits.maxEntryBytes, limits.maxTotalBytes - total));
-    total += text.length;
+    const { text, bytes } = await readCapped(entry, Math.min(limits.maxEntryBytes, limits.maxTotalBytes - total));
+    total += bytes;
     files.push({ path: entry.name, text });
   }
   return files;
 }
 
 /** Decompress one entry, stopping (and discarding the stream) as soon as it grows past `cap` bytes. */
-function readCapped(entry: JSZip.JSZipObject, cap: number): Promise<string> {
+function readCapped(entry: JSZip.JSZipObject, cap: number): Promise<{ text: string; bytes: number }> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
     let size = 0;
@@ -89,6 +92,7 @@ function readCapped(entry: JSZip.JSZipObject, cap: number): Promise<string> {
       chunks.push(chunk);
     });
     stream.on('error', () => reject(new Error('Part of this zip is damaged. Download the export again.')));
-    stream.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
+    // TextDecoder drops a leading byte-order mark, which JSON.parse would otherwise reject.
+    stream.on('end', () => resolve({ text: decoder().decode(Buffer.concat(chunks)), bytes: size }));
   });
 }

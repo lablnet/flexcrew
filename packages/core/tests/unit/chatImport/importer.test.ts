@@ -50,7 +50,7 @@ describe('importChatExport', () => {
     ]);
     const messages = sessions.load(importedSessionName('claude', 'c-1'))!;
     expect(messages.map((message) => [message.getType(), message.content])).toEqual([
-      ['human', 'Help me budget\n\n[Attached in Claude, not included: bank.csv]'],
+      ['human', 'Help me budget\n\n[Attached: bank.csv]\nsecret rows'],
       ['ai', 'Sure, start with income.'],
     ]);
     // Importing does not move the "last opened chat" pointer.

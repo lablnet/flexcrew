@@ -37,6 +37,17 @@ export function toSessionMessages(conversation: ImportedConversation, sessionNam
 
 type ImportStore = Pick<SessionStorageProvider, 'importSession' | 'hasSession'>;
 
+/** Conversations handled between pauses, so a large import never blocks the app for long. */
+const BATCH_SIZE = 25;
+
+/** Let other work (rendering, a running chat) run between batches. */
+const pause = () => new Promise<void>((resolve) => setImmediate(resolve));
+
+/** Throws a readable error when the storage backend cannot import; call before reading any file. */
+export function assertCanImport(store: ImportStore): void {
+  requireImportStore(store);
+}
+
 function requireImportStore(store: ImportStore): Required<ImportStore> {
   if (!store.importSession || !store.hasSession) throw new Error('This chat history storage cannot import chats.');
   return store as Required<ImportStore>;
@@ -46,7 +57,8 @@ function requireImportStore(store: ImportStore): Required<ImportStore> {
 export async function buildChatImportPreview(parsed: ParsedChatExport, fileName: string, token: string, store: ImportStore): Promise<ChatImportPreview> {
   const sessions = requireImportStore(store);
   let alreadyImported = 0;
-  for (const conversation of parsed.conversations) {
+  for (const [index, conversation] of parsed.conversations.entries()) {
+    if (index && index % (BATCH_SIZE * 20) === 0) await pause();
     if (await sessions.hasSession(importedSessionName(conversation.source, conversation.sourceId))) alreadyImported++;
   }
   const dates = parsed.conversations.map((conversation) => conversation.createdAt.slice(0, 10)).sort();
@@ -75,7 +87,8 @@ export async function importChatExport(parsed: ParsedChatExport, store: ImportSt
   let imported = 0;
   let skipped = 0;
   let newest: { name: string; updatedAt: string } | null = null;
-  for (const conversation of parsed.conversations) {
+  for (const [index, conversation] of parsed.conversations.entries()) {
+    if (index && index % BATCH_SIZE === 0) await pause();
     const name = importedSessionName(conversation.source, conversation.sourceId);
     const saved = await sessions.importSession(name, toSessionMessages(conversation, name), {
       title: conversation.title,

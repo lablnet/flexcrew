@@ -10,6 +10,7 @@ Start with **[Agent skills: getting started](skills.md)** for the built-in libra
 ## Features
 
 - **[Finance](finance.md)** — cash analysis workspaces, imports, budgets, scenarios, records editing, and agent proposals.
+- **[Import chats from ChatGPT and Claude](chat-import.md)**, bringing your exported conversations into the Chat tab.
 - **[Voice, calls, Read aloud & Desktop Crew](voice.md)** — dictation, voice calls (your chat model or live OpenAI/Gemini), offline speech, the Desktop Crew, building the native speech helper, and troubleshooting.
 
 ## Architecture and setup

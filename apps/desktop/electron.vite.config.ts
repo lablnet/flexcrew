@@ -61,6 +61,10 @@ export default defineConfig({
   renderer: {
     resolve: {
       alias: [...workspaceAliases, { find: '@renderer', replacement: resolve('src/renderer/src') }],
+      // `@flexcrew/ui` is consumed as source and can resolve a different React version from its own
+      // folder. Two copies of React in one page break every hook (a blank window), so always use
+      // the desktop app's copy.
+      dedupe: ['react', 'react-dom'],
     },
     build: {
       rollupOptions: {

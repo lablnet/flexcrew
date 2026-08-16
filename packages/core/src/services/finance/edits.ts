@@ -224,6 +224,24 @@ export function removeHolding<T extends FinanceWorkspaceInput>(workspace: T, id:
   return { ...workspace, holdings: workspaceHoldings(workspace).filter((holding) => holding.id !== id) };
 }
 
+/**
+ * Apply positions from a brokerage statement. 'update' changes holdings whose symbol appears in
+ * the statement and adds the new ones, keeping the rest (other accounts). 'replace' makes the
+ * statement the full list. Existing ids are kept for matching symbols so proposals and
+ * citations stay valid. Validated exactly like manual edits.
+ */
+export function importHoldings<T extends FinanceWorkspaceInput>(workspace: T, positions: FinanceHoldingInput[], mode: 'update' | 'replace'): T {
+  const current = workspaceHoldings(workspace);
+  const bySymbol = new Map(current.map((holding) => [holding.symbol, holding]));
+  const incoming = positions.map(normalizeHolding);
+  if (new Set(incoming.map((holding) => holding.symbol)).size !== incoming.length) throw new Error('The statement lists a symbol more than once.');
+  const updated = incoming.map((holding): FinanceHolding => ({ ...holding, id: bySymbol.get(holding.symbol)?.id ?? globalThis.crypto.randomUUID() }));
+  const kept = mode === 'replace' ? [] : current.filter((holding) => !incoming.some((value) => value.symbol === holding.symbol));
+  const holdings = [...kept, ...updated];
+  if (holdings.length > FINANCE_MAX_HOLDINGS) throw new Error(`A workspace holds at most ${FINANCE_MAX_HOLDINGS} holdings.`);
+  return { ...workspace, holdings };
+}
+
 /** The latest month with transactions; budgets proposed without a month apply there. */
 export function latestFinanceMonth(records: CashRecord[]): string | null {
   return summarizeCash(records).at(-1)?.month ?? null;

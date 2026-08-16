@@ -48,3 +48,15 @@ describe('available test commands', () => {
     expect(chooseTestCommand(offered)).toMatchObject({ ok: true, command: { name: 'test' } });
   });
 });
+
+describe('singleTestCommand', () => {
+  it('narrows known runners and quotes the name', async () => {
+    const { singleTestCommand } = await import('../../../src/services/testing/testCommands.js');
+    expect(singleTestCommand('npx vitest run', { name: "it's ok" })).toBe(`npx vitest run -t 'it'\\''s ok'`);
+    expect(singleTestCommand('pytest -q', { name: 'test_a' })).toBe(`pytest -q -k 'test_a'`);
+    expect(singleTestCommand('go test ./...', { name: 'TestA/sub' })).toBe(`go test ./... -run '^TestA_sub$'`);
+    expect(singleTestCommand('npm run test', { name: 'a' }, 'vitest run')).toBe(`npm run test -- -t 'a'`);
+    expect(singleTestCommand('npm run test', { name: 'a' }, 'make check')).toBeNull();
+    expect(singleTestCommand('vitest', { name: 'a\nb' })).toBeNull();
+  });
+});

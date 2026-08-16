@@ -64,9 +64,11 @@ export function registerTestRunHandlers(handle: Handle, deps: TestRunHostDeps): 
     return manager().snapshot(chat?.sessionName ?? '');
   });
 
-  handle('tests:run', (_event, name: unknown): TestRunState => {
+  handle('tests:run', (_event, name: unknown, failure?: unknown): TestRunState => {
     const plan = planTestRun(deps.currentChat());
-    return manager().start(plan.owner, plan.cwd, requireName(name));
+    // Only a position in the last run's failures can be named: the command is built in core, never sent from here.
+    if (failure !== undefined && failure !== null && (typeof failure !== 'number' || !Number.isInteger(failure) || failure < 0 || failure > 1000)) throw new Error('Invalid failed test.');
+    return manager().start(plan.owner, plan.cwd, requireName(name), typeof failure === 'number' ? { failure } : undefined);
   });
 
   handle('tests:stop', (): TestRunState => {

@@ -139,3 +139,42 @@ describe('TestRunManager', () => {
     expect(manager.snapshot(`chat-${TEST_RUN_LIMITS.owners + 4}`).owner).toBe(`chat-${TEST_RUN_LIMITS.owners + 4}`);
   });
 });
+
+describe('running one failed test again and the history', () => {
+  it('narrows the last command to one failed test, refuses unknown positions and runners it cannot narrow', () => {
+    const { dir, manager, spawned } = setup({ test: 'vitest run' });
+    manager.start('c', dir);
+    spawned[0]!.process.data(FAILING_TAP);
+    spawned[0]!.process.exit(1);
+    expect(manager.snapshot('c').report?.failures.map(f => f.name)).toEqual(['subtracts']);
+    expect(() => manager.start('c', dir, undefined, { failure: 5 })).toThrow(/not in the last run/);
+    const state = manager.start('c', dir, undefined, { failure: 0 });
+    expect(spawned[1]!.request.command).toBe(`npm run test -- -t 'subtracts'`);
+    expect(state.command?.name).toContain('subtracts');
+    spawned[1]!.process.data('ok 1 - subtracts\n1..1\n');
+    spawned[1]!.process.exit(0);
+    expect(manager.snapshot('c').status).toBe('passed');
+
+    const other = setup({ test: 'make check' });
+    other.manager.start('c', other.dir);
+    other.spawned[0]!.process.data(FAILING_TAP);
+    other.spawned[0]!.process.exit(1);
+    expect(() => other.manager.start('c', other.dir, undefined, { failure: 0 })).toThrow(/cannot run one test/);
+  });
+
+  it('keeps the last finished runs, newest first and bounded, and forgets them with the chat', () => {
+    const { dir, manager, spawned } = setup();
+    for (let index = 0; index < TEST_RUN_LIMITS.history + 2; index += 1) {
+      manager.start('c', dir);
+      spawned[index]!.process.data(index % 2 ? FAILING_TAP : 'ok 1 - a\n1..1\n');
+      spawned[index]!.process.exit(index % 2 ? 1 : 0);
+    }
+    const history = manager.snapshot('c').history;
+    expect(history).toHaveLength(TEST_RUN_LIMITS.history);
+    expect(history[0]).toMatchObject({ status: 'failed', failed: 1, passed: 1 });
+    expect(history[1]).toMatchObject({ status: 'passed', failed: 0 });
+    manager.closeOwner('c');
+    expect(manager.snapshot('c').history).toEqual([]);
+  });
+});
+

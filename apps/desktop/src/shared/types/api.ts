@@ -544,7 +544,7 @@ export interface AgentApi {
   terminalCloseTab: (tabId: string) => Promise<void>;
   testCommands: () => Promise<{ commands: import('@flexcrew/core/services/testing/testCommands.js').OfferedTestCommand[]; problem?: string }>;
   testRunState: () => Promise<import('@flexcrew/core/services/testing/testRunManager.js').TestRunState>;
-  runTests: (name?: string) => Promise<import('@flexcrew/core/services/testing/testRunManager.js').TestRunState>;
+  runTests: (name?: string, failure?: number) => Promise<import('@flexcrew/core/services/testing/testRunManager.js').TestRunState>;
   stopTests: () => Promise<import('@flexcrew/core/services/testing/testRunManager.js').TestRunState>;
   onTestRunEvent: (cb: (state: import('@flexcrew/core/services/testing/testRunManager.js').TestRunState) => void) => () => void;
   onTerminalEvent: (cb: (event: import('@flexcrew/core/types/terminal.js').TerminalEvent) => void) => () => void;

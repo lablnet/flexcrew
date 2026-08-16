@@ -35,17 +35,26 @@ export function TestsPane({ sessionName, root, onClose }: { sessionName: string 
       <div className="min-h-0 flex-1 space-y-2 overflow-y-auto p-3">
         {(tests.error || tests.problem || view.message) && <p role="alert" className="m-0 text-[11px] text-amber-300">{tests.error ?? tests.problem ?? view.message}</p>}
         {tests.commands.length === 0 && !tests.problem && <p className="m-0 text-center text-xs text-subtle">No test command found. Add a "test" script to package.json or a "tests" entry to .flexcrew/launch.json.</p>}
-        {view.failures.map(finding => (
+        {view.failures.map((finding, index) => (
           <article key={finding.id} aria-label="Failed test" className="rounded-lg border border-red-400/20 bg-red-500/[0.05] p-2.5">
             <div className="flex items-start gap-2">
               <p className="m-0 min-w-0 flex-1 break-words text-xs font-medium text-white">{finding.summary.replace(/^Test failed: /, '')}</p>
               {tests.canOpen(finding) && <button type="button" onClick={() => tests.openFailure(finding)} title="Open the file" className="cursor-pointer border-0 bg-transparent p-0 text-[11px] text-indigo-300 hover:underline">{finding.file}{finding.line ? `:${finding.line}` : ''}</button>}
+              <button type="button" onClick={() => void tests.runOne(index)} disabled={!view.canRun} title="Run only this test again" className="cursor-pointer border-0 bg-transparent p-0 text-[11px] text-indigo-300 hover:underline disabled:cursor-default disabled:opacity-40">Run this one</button>
               <button type="button" onClick={() => tests.fix(finding)} className="cursor-pointer border-0 bg-transparent p-0 text-[11px] text-indigo-300 hover:underline">Fix this one</button>
             </div>
             <p className="m-0 mt-1 whitespace-pre-wrap break-words text-[11px] text-subtle">{finding.failureScenario}</p>
           </article>
         ))}
         {view.hiddenFailures > 0 && <p className="m-0 text-[11px] text-subtle">{view.hiddenFailures} more failed; the first ones are shown.</p>}
+        {view.history.length > 1 && (
+          <div aria-label="Earlier test runs" className="pt-1">
+            <p className="m-0 mb-1 text-[11px] font-medium text-subtle">Earlier runs</p>
+            <ul className="m-0 list-none space-y-0.5 p-0">
+              {view.history.slice(1).map((entry, index) => <li key={index} className={`text-[11px] ${tones[entry.tone]}`}>{entry.label}</li>)}
+            </ul>
+          </div>
+        )}
         {view.rawTail && <pre aria-label="Test output" className="m-0 max-h-80 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-black/30 p-2.5 text-[11px] text-subtle">{view.rawTail}</pre>}
       </div>
     </section>

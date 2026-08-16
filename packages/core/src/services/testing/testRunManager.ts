@@ -6,10 +6,11 @@
  *
  * Process, clock and timers are injected so the rules are tested without a real process.
  */
+import { readPackageScripts } from '../../utils/projectRunner.js';
 import { LaunchConfigError } from '../preview/launchConfig.js';
 import { TerminalOutputBuffer, normalizeTerminalText } from '../terminal/outputBuffer.js';
 import type { TerminalProcess, TerminalProcessFactory } from '../terminal/ports.js';
-import { availableTestCommands, chooseTestCommand, type OfferedTestCommand } from './testCommands.js';
+import { availableTestCommands, chooseTestCommand, singleTestCommand, type OfferedTestCommand } from './testCommands.js';
 import { parseTestReport, type TestReport } from './testReports.js';
 
 export const TEST_RUN_LIMITS = {
@@ -19,14 +20,28 @@ export const TEST_RUN_LIMITS = {
   tailChars: 20_000,
   /** A run that is still going after this long is stopped. */
   maxMs: 15 * 60_000,
+  /** Finished runs remembered per chat. */
+  history: 10,
   /** Chats with a remembered run. */
   owners: 50,
 } as const;
 
 export type TestRunStatus = 'idle' | 'running' | 'passed' | 'failed' | 'stopped' | 'error';
 
+/** One finished run, kept so the pane can show how the tests have been going. */
+export interface TestRunSummary {
+  name: string;
+  status: TestRunStatus;
+  startedAt: number;
+  durationMs: number;
+  passed: number | null;
+  failed: number | null;
+}
+
 export interface TestRunState {
   owner: string;
+  /** The last finished runs of this chat, newest first. */
+  history: TestRunSummary[];
   status: TestRunStatus;
   /** The command that is running or ran last. */
   command?: { name: string; command: string };
@@ -56,10 +71,13 @@ interface Entry {
   process?: TerminalProcess;
   cancelTimer?: () => void;
   stopRequested: boolean;
+  /** The command as offered, before any narrowing, and the package script behind it. */
+  base: { command: string; script?: string };
 }
 
 export class TestRunManager {
   private readonly entries = new Map<string, Entry>();
+  private readonly histories = new Map<string, TestRunSummary[]>();
   private readonly listeners = new Set<(state: TestRunState) => void>();
 
   constructor(private readonly deps: TestRunManagerDeps) {}
@@ -80,26 +98,42 @@ export class TestRunManager {
   }
 
   snapshot(owner: string): TestRunState {
-    return this.entries.get(owner)?.state ?? { owner, status: 'idle', report: null, tail: '' };
+    return this.entries.get(owner)?.state ?? { owner, history: this.histories.get(owner) ?? [], status: 'idle', report: null, tail: '' };
   }
 
   /** Start `name` (or the default test command) in `cwd`. Throws `TestRunError` in words for the user. */
-  start(owner: string, cwd: string, name?: string): TestRunState {
+  start(owner: string, cwd: string, name?: string, only?: { failure: number }): TestRunState {
     if (this.entries.get(owner)?.state.status === 'running') throw new TestRunError('Tests are already running in this chat. Stop them first.');
     const { commands, problem } = this.commands(cwd);
     if (problem) throw new TestRunError(problem);
     const choice = chooseTestCommand(commands, name);
     if (!choice.ok) throw new TestRunError(choice.reason);
+    let commandLine = choice.command.command;
+    let label = choice.command.name;
+    if (only) {
+      // Narrowed from the last run of this chat: the renderer names a failure's position, never a command.
+      const previous = this.entries.get(owner)?.state;
+      const failure = previous?.report?.failures[only.failure];
+      if (!failure) throw new TestRunError('That failed test is not in the last run any more. Run all the tests again.');
+      const base = this.entries.get(owner)!.base;
+      const narrowed = singleTestCommand(base.command, failure, base.script);
+      if (!narrowed) throw new TestRunError('This project\'s test runner cannot run one test on its own. Run all the tests again.');
+      commandLine = narrowed;
+      label = `${previous!.command?.name.split(': ')[0] ?? choice.command.name}: ${failure.name.slice(0, 60)}`;
+    }
     this.makeRoom(owner);
 
+    const previousBase = only ? this.entries.get(owner)!.base : undefined;
+    const script = choice.command.source === 'package.json' ? readPackageScripts(cwd)?.scripts[choice.command.name] : undefined;
     const entry: Entry = {
+      base: previousBase ?? { command: choice.command.command, script },
       buffer: new TerminalOutputBuffer(TEST_RUN_LIMITS.bufferChars),
       stopRequested: false,
-      state: { owner, status: 'running', command: { name: choice.command.name, command: choice.command.command }, startedAt: this.deps.now(), report: null, tail: '' },
+      state: { owner, history: this.histories.get(owner) ?? [], status: 'running', command: { name: label, command: commandLine }, startedAt: this.deps.now(), report: null, tail: '' },
     };
     this.entries.set(owner, entry);
     try {
-      entry.process = this.deps.processes.spawn({ command: choice.command.command, cwd, env: this.deps.environment() });
+      entry.process = this.deps.processes.spawn({ command: commandLine, cwd, env: this.deps.environment() });
     } catch (error) {
       this.finish(entry, 'error', null, error instanceof Error ? error.message : String(error));
       return entry.state;
@@ -128,6 +162,7 @@ export class TestRunManager {
   closeOwner(owner: string): void {
     this.stop(owner);
     this.entries.delete(owner);
+    this.histories.delete(owner);
   }
 
   shutdown(): void {
@@ -157,6 +192,16 @@ export class TestRunManager {
       tail: report ? '' : text.slice(-TEST_RUN_LIMITS.tailChars),
       ...(message ? { message } : {}),
     };
+    if (status !== 'error') {
+      const summary: TestRunSummary = {
+        name: entry.state.command?.name ?? 'tests', status, startedAt: entry.state.startedAt ?? 0,
+        durationMs: Math.max(0, (entry.state.finishedAt ?? 0) - (entry.state.startedAt ?? 0)),
+        passed: report?.passed ?? null, failed: report?.failed ?? null,
+      };
+      const history = [summary, ...(this.histories.get(entry.state.owner) ?? [])].slice(0, TEST_RUN_LIMITS.history);
+      this.histories.set(entry.state.owner, history);
+      entry.state = { ...entry.state, history };
+    }
     this.emit(entry.state);
   }
 

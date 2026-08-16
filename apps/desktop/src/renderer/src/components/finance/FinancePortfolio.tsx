@@ -7,6 +7,7 @@ import { usePortfolioValuation } from '../../hooks/usePortfolioValuation.js';
 import { needsMarketSettings, riskSummary, summaryTiles, type GainTone } from '../../lib/financePortfolioView.js';
 import { financeButton, financeCard, financeInput, financePrimaryButton } from './styles.js';
 import { PortfolioRiskPanel } from './PortfolioRiskPanel.js';
+import { HoldingsImportPanel } from './HoldingsImportPanel.js';
 
 const toneClass: Record<GainTone, string> = { up: 'text-emerald-300', down: 'text-rose-300', flat: 'text-zinc-300' };
 
@@ -72,6 +73,8 @@ export function FinancePortfolio({ holdings, currency, visible, disabled = false
             </button>
           )}
         </div>
+
+        <HoldingsImportPanel disabled={disabled} edits={edits} />
 
         {editing !== null && (
           <form aria-label={editing === 'new' ? 'New holding' : 'Edit holding'} onSubmit={(event) => { event.preventDefault(); editor.submit(); }} className="rounded-xl border border-indigo-500/20 bg-indigo-500/5 p-3 space-y-3">

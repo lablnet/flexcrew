@@ -87,7 +87,11 @@ ipcMain.handle('finance:delete', (_event, id, revision) => store.delete(id, revi
 let freshSessions = 0;
 ipcMain.handle('agent:new-session', (_event, mode) => { freshSessions++; state.agentMode = mode; state.sessionName = mode + '-fresh'; state.messages = []; return update(); });
 ipcMain.handle('finance:select', (_event, id) => { state.sessionName = `finance-${id}`; state.agentMode = 'finance'; return update(); });
-ipcMain.handle('finance:pick-import', () => parseFinanceFile('bank.csv', new TextEncoder().encode('Posted Date,Memo,Value\n2026-03-01,Client,1000\n2026-03-02,Hosting,-100')));
+// The next file the import picker returns: a bank export, or a brokerage positions statement.
+let nextPick = 'bank';
+ipcMain.handle('finance:pick-import', () => nextPick === 'positions'
+  ? parseFinanceFile('positions.csv', new TextEncoder().encode('Symbol,Shares,Total Cost,Currency\nMSFT,3,900.00,USD\nMSFT,1,"1,310.00",USD\n,Cash,500,USD'))
+  : parseFinanceFile('bank.csv', new TextEncoder().encode('Posted Date,Memo,Value\n2026-03-01,Client,1000\n2026-03-02,Hosting,-100')));
 let asked = false;
 ipcMain.handle('finance:ask', (_event, id, revision) => { const saved = store.load(id); if (saved.revision !== revision) throw new Error('Stale revision'); asked = true; return state; });
 const evaluate = (code) => win.webContents.executeJavaScript(code);
@@ -239,6 +243,19 @@ try {
   if (afterProposals.scenarios.length !== 2) throw new Error('Approved scenario was not saved');
   if (afterProposals.holdings?.[0]?.quantity !== '3' || afterProposals.holdings[0].costBasis !== 95000) throw new Error('Approved holding correction was not saved');
 
+  // Brokerage statement: lots of the same symbol are added together; other holdings are kept.
+  await click('Portfolio');
+  nextPick = 'positions';
+  await click('Import statement…');
+  await waitFor(`!!document.querySelector('[aria-label="Map statement columns"]') && document.body.innerText.includes('1 position, lots added together for MSFT, 1 row skipped.')`, 'Statement mapping did not show the positions');
+  await click('Add to draft');
+  await click('Save workspace');
+  await waitFor(`document.body.innerText.includes('Saved revision 6')`, 'Imported holdings did not save');
+  nextPick = 'bank';
+  const afterStatement = store.load(saved.id).holdings ?? [];
+  const msft = afterStatement.find((holding) => holding.symbol === 'MSFT');
+  if (afterStatement.length !== 2 || msft?.quantity !== '4' || msft.costBasis !== 221000) throw new Error(`Statement import not saved as expected: ${JSON.stringify(afterStatement)}`);
+
   // Deletion requires confirmation and leaves Finance usable for a new import.
   await click('Select finance workspace');
   await click('Delete workspace…');
@@ -252,7 +269,7 @@ try {
   await click('Import CSV / XLSX');
   await click('Use mapped data');
   await waitFor(`document.body.innerText.includes('bank.csv') && document.body.innerText.includes('Unsaved changes')`, 'Mapped import did not create a draft');
-  console.log('Finance renderer smoke passed: save/restore, budgets, scenarios, record add/edit/delete, portfolio holdings and valuation, agent proposal approval, workspace deletion, mapped import, and Ask Finance dispatch.');
+  console.log('Finance renderer smoke passed: save/restore, budgets, scenarios, record add/edit/delete, portfolio holdings, valuation, risk and statement import, agent proposal approval, workspace deletion, mapped import, and Ask Finance dispatch.');
   app.exit(0);
 } catch (error) {
   console.error(error);

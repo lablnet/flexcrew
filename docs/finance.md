@@ -154,6 +154,24 @@ Prices already fetched are kept, and the next refresh continues with the rest.
 return over that period, the annualized volatility (needs at least 21 prices) and the largest
 fall from a peak, with its dates. These describe past prices and are not a forecast.
 
+### Portfolio risk
+
+**Measure portfolio** replays the holdings you have today over the same 100 trading days. Each
+day's value is today's quantity of every holding times that day's closing price, converted at
+today's exchange rate, in exact money. The panel shows:
+
+- a small chart of that value over time, with the first and last value
+- the portfolio's return over the period, its annualized volatility and its largest fall
+- each holding's weight, return and volatility
+- how the holdings move together: the correlation of their daily returns, from 1 (always move
+  together) through 0 (unrelated) to -1 (move opposite ways)
+
+Only days every holding has a price for are used, so a missing day never looks like a fall.
+Holdings without usable history (an unknown symbol, a currency mismatch, no exchange rate) are
+listed with the reason and left out of every figure. This is not your actual past performance:
+it ignores when you bought or sold, and currency movements for holdings in other currencies.
+The Finance agent can run the same measurement (`finance_market` operation `portfolio_risk`).
+
 Answers are cached on this computer so free plan limits last. Quotes are kept for 30 minutes,
 daily history for 12 hours, latest rates for an hour, and rates for past dates for 30 days. An
 unknown symbol is remembered for 6 hours so it does not use up the daily limit.

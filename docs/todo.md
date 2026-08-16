@@ -55,7 +55,7 @@
 - [x] (in review: PR #69) Multi-currency holdings with cited exchange rates (no invented FX rates)
 - [ ] Fundamentals (company overview, earnings) through a price provider that offers them
 - [ ] Statements: import brokerage statements and positions from CSV/XLSX
-- [ ] Portfolio-level risk (correlation, portfolio volatility) and performance over time
+- [x] (in review) Portfolio-level risk (correlation, portfolio volatility) and value over time for today's holdings (see `docs/finance.md`)
 - [ ] Multi-currency transactions in one workspace (today cash records use one currency per workspace)
 - [ ] Read-heavy + connector APIs; delegate coding to Code agent
 

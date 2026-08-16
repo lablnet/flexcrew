@@ -6,6 +6,7 @@ import { useHoldingEditor, type HoldingEdits } from '../../hooks/useHoldingEdito
 import { usePortfolioValuation } from '../../hooks/usePortfolioValuation.js';
 import { needsMarketSettings, riskSummary, summaryTiles, type GainTone } from '../../lib/financePortfolioView.js';
 import { financeButton, financeCard, financeInput, financePrimaryButton } from './styles.js';
+import { PortfolioRiskPanel } from './PortfolioRiskPanel.js';
 
 const toneClass: Record<GainTone, string> = { up: 'text-emerald-300', down: 'text-rose-300', flat: 'text-zinc-300' };
 
@@ -160,6 +161,8 @@ export function FinancePortfolio({ holdings, currency, visible, disabled = false
         )}
         <p className="m-0 text-xs text-zinc-500">Prices come from the provider you choose in Settings and may be end-of-day. Risk figures describe past prices and are not a forecast or investment advice.</p>
       </section>
+
+      {!!holdings.length && <PortfolioRiskPanel holdings={holdings} currency={currency} onOpenSettings={market.openMarketSettings} />}
     </>
   );
 }

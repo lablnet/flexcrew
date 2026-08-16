@@ -105,6 +105,8 @@ const agentApi = {
   valueFinancePortfolio: (request: { holdings: import('@flexcrew/core/types/finance.js').FinanceHolding[]; currency: string; refresh?: boolean }) =>
     ipcRenderer.invoke('finance:portfolio-valuation', request),
   getFinanceMarketRisk: (request: { symbol: string; days: number }) => ipcRenderer.invoke('finance:market-risk', request),
+  getFinancePortfolioRisk: (request: { holdings: import('@flexcrew/core/types/finance.js').FinanceHolding[]; currency: string }) =>
+    ipcRenderer.invoke('finance:portfolio-risk', request),
   getDataHubQualitySettings: (id: string) => ipcRenderer.invoke('datahub:quality-settings', id),
   saveDataHubQualitySettings: (
     name: string,

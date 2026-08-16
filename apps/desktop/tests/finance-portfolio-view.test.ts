@@ -108,3 +108,21 @@ test('holding rows show value, gain, weight and the cited rate, or only what is 
   assert.match(formatPrice('USD', '0.00001234'), /0\.00001234/);
   assert.deepEqual(summaryTiles(portfolioSummary(valuation())).map((tile) => tile.label), ['Value', 'Cost', 'Gain or loss']);
 });
+
+test('portfolio risk view: headline, holdings, correlation table and chart', async () => {
+  const { portfolioRiskView, sparklinePath } = await import('../src/renderer/src/lib/portfolioRiskView.js');
+  const view = portfolioRiskView({
+    baseCurrency: 'USD', from: '2026-01-01', to: '2026-01-04', observations: 4, periodReturnPercent: 17.14, annualizedVolatilityPercent: null,
+    maxDrawdownPercent: 1.35, drawdownPeak: '2026-01-02', drawdownTrough: '2026-01-03',
+    holdings: [{ symbol: 'A', weightPercent: 26.83, periodReturnPercent: 10, annualizedVolatilityPercent: null }, { symbol: 'B', weightPercent: 73.17, periodReturnPercent: 20, annualizedVolatilityPercent: null }],
+    excluded: [{ symbol: 'X', reason: 'No history.' }], correlations: { symbols: ['A', 'B'], matrix: [[1, -0.25], [-0.25, 1]] },
+    valueHistory: [{ date: '2026-01-01', value: 7000 }, { date: '2026-01-04', value: 8200 }], priceProvider: 'Twelve Data', fxProvider: 'Frankfurter', notes: ['n'],
+  });
+  assert.equal(view.period, '2026-01-01 to 2026-01-04, 4 trading days');
+  assert.deepEqual(view.headline.map((item) => item.value), ['+17.14%', '–', '1.35% (2026-01-02 to 2026-01-03)']);
+  assert.deepEqual(view.correlation?.rows[0].cells, ['1.00', '-0.25']);
+  assert.deepEqual(view.excluded, ['X: No history.']);
+  assert.match(view.chart?.endLabel ?? '', /^2026-01-04: .*82\.00$/);
+  assert.equal(sparklinePath([1, 2], 10, 10), 'M0.0,10.0 L10.0,0.0');
+  assert.equal(sparklinePath([5]), '');
+});

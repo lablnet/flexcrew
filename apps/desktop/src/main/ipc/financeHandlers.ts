@@ -7,7 +7,7 @@ import { clearFinanceWorkspace } from '@flexcrew/core/services/finance/context.j
 import { getMarketDataService } from '@flexcrew/core/services/finance/markets/runtime.js';
 import { marketOutcome, parsePortfolioRequest, parseRiskRequest } from '@flexcrew/core/services/finance/markets/requests.js';
 import { computeRiskMetrics } from '@flexcrew/core/services/finance/markets/risk.js';
-import { valueHoldings } from '@flexcrew/core/services/finance/markets/valuation.js';
+import { measurePortfolioRisk, valueHoldings } from '@flexcrew/core/services/finance/markets/valuation.js';
 import type { FinanceWorkspaceInput } from '@flexcrew/core/types/finance.js';
 import { parentFromEvent } from '../dialogUtils.js';
 
@@ -35,6 +35,11 @@ export function registerFinanceHandlers(handle: Handle, isBusy: () => boolean): 
     marketOutcome(() => {
       const { holdings, currency, refresh } = parsePortfolioRequest(request);
       return valueHoldings(getMarketDataService(), holdings, currency, { fresh: refresh });
+    }));
+  handle('finance:portfolio-risk', (_event, request: unknown) =>
+    marketOutcome(() => {
+      const { holdings, currency } = parsePortfolioRequest(request);
+      return measurePortfolioRisk(getMarketDataService(), holdings, currency);
     }));
   handle('finance:market-risk', (_event, request: unknown) =>
     marketOutcome(async () => {

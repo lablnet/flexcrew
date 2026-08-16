@@ -1,0 +1,32 @@
+/**
+ * Access tokens for hosts that have no command-line sign-in (Bitbucket Cloud). The secret lives in
+ * the OS-encrypted credential store, through the same vault and index file format as saved SSH
+ * passwords; it is saved only from the user's own click, read only by the adapter that calls the
+ * host, and never returned to the renderer.
+ */
+import { RemotePasswordError, createRemotePasswords, type PasswordVault } from '../remote/remotePasswords.js';
+
+export type TokenHost = 'bitbucket-cloud';
+
+/** A token as one header value: no spaces, line breaks or null characters. Throws a message the user can read. */
+export function validateToken(value: unknown): string {
+  if (typeof value !== 'string' || !value.trim()) throw new RemotePasswordError('Paste the access token.');
+  const token = value.trim();
+  if (token.length > 1024) throw new RemotePasswordError('That is too long for an access token.');
+  if (/[\s\0]/.test(token)) throw new RemotePasswordError('An access token has no spaces or line breaks.');
+  return token;
+}
+
+export function createGitHostTokens(deps: { file: string; vault: PasswordVault; env?: () => NodeJS.ProcessEnv }) {
+  const store = createRemotePasswords({ file: deps.file, vault: deps.vault });
+  const environment = (host: TokenHost): string | undefined => (host === 'bitbucket-cloud' ? (deps.env?.() ?? process.env).BITBUCKET_ACCESS_TOKEN : undefined);
+  return {
+    available: () => store.available(),
+    /** The saved token, else the environment variable for that host. */
+    get: (host: TokenHost): string | undefined => store.get(host) ?? (environment(host) || undefined),
+    /** Whether a token is saved in the app (not just in the environment). */
+    saved: (host: TokenHost): boolean => store.ids().includes(host),
+    set: (host: TokenHost, token: unknown): void => store.set(host, validateToken(token)),
+    forget: (host: TokenHost): void => store.forget(host),
+  };
+}

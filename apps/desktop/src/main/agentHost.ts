@@ -61,6 +61,7 @@ import { ChatModelStore, withChatModel } from '@flexcrew/core/services/settings/
 import { canUseWorktree, findSessionWorktree } from '@flexcrew/core/services/worktree/sessionWorktrees.js';
 import { gitChanges } from '@flexcrew/core/services/review/changes.js';
 import { freshSessionName, sessionModeForName } from '@flexcrew/core/utils/sessionNames.js';
+import { gitHostTokens } from './git/gitHostTokensRuntime.js';
 import { gitHostAdapter, nodeCliRunner } from '@flexcrew/core/services/git/runtime.js';
 import { SessionInbox, labelFromFirstMessage, setSessionDirectory } from '@flexcrew/core/services/sessions/sessionDirectory.js';
 import { localRepoAccess, remoteRepoAccess, type RepoAccess } from '@flexcrew/core/services/review/repoAccess.js';
@@ -425,14 +426,14 @@ export function revertSessionFile(input: unknown): RevertResult {
 /** How Git hosts are reached: the user's CLIs, and the server kinds they told us for self-hosted names. */
 const gitHostDeps: PullRequestDeps = {
   run: nodeCliRunner,
-  adapter: (kind, remote) => gitHostAdapter(kind, remote),
+  adapter: (kind, remote) => gitHostAdapter(kind, remote, undefined, () => gitHostTokens.get('bitbucket-cloud')),
   knownHosts: () => desktopSettings.store.read().preferences.gitHostKinds,
 };
 
 /** Git and the host CLIs run on the machine a remote chat works on. */
 function remoteGitDeps(connection: RemoteConnection): PullRequestDeps {
   const run = createRemoteCliRunner(connection, () => sshOptionsFor(connection));
-  return { ...gitHostDeps, run, adapter: (kind, remote) => gitHostAdapter(kind, remote, run) };
+  return { ...gitHostDeps, run, adapter: (kind, remote) => gitHostAdapter(kind, remote, run, () => gitHostTokens.get('bitbucket-cloud')) };
 }
 
 /** Remember what kind of server a self-hosted name is; only the saved answers change. */

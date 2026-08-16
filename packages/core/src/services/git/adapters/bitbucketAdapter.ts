@@ -2,7 +2,7 @@ import { isSafeBranchName, type GitRemote } from '../gitHost.js';
 import { GitHostError, PR_LIMITS, type CheckRun, type CheckState, type CliRunner, type GitHostPort, type PullRequest, type ReviewComment } from '../pullRequests.js';
 
 const API = 'https://api.bitbucket.org/2.0';
-const NO_TOKEN = 'Bitbucket has no command-line sign-in FlexCrew can use. Create a repository or workspace access token (pull requests: read and write) and set it as BITBUCKET_ACCESS_TOKEN before starting FlexCrew.';
+const NO_TOKEN = 'Bitbucket has no command-line sign-in FlexCrew can use. Create a repository or workspace access token (pull requests: read and write) and paste it in the pull request bar, or set BITBUCKET_ACCESS_TOKEN before starting FlexCrew.';
 
 function parse(text: string, what: string): unknown {
   try {

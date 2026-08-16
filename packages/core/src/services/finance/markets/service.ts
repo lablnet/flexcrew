@@ -1,4 +1,4 @@
-import type { FxRate, MarketDataErrorCode, MarketQuote, PriceHistory } from '../../../types/financeMarkets.js';
+import type { CompanyFundamentals, FxRate, MarketDataErrorCode, MarketQuote, PriceHistory } from '../../../types/financeMarkets.js';
 import type { MarketDataCache } from './cache.js';
 import { isPermanentMarketFailure, MarketDataError } from './errors.js';
 import type { FxProvider, PriceProvider } from './ports.js';
@@ -11,6 +11,7 @@ export interface MarketCacheTtl {
   latestFxMs: number;
   datedFxMs: number;
   failureMs: number;
+  fundamentalsMs: number;
 }
 
 const MINUTE = 60_000;
@@ -22,6 +23,8 @@ export const DEFAULT_MARKET_CACHE_TTL: MarketCacheTtl = {
   // A published rate for a past date does not change.
   datedFxMs: 30 * 24 * HOUR,
   failureMs: 6 * HOUR,
+  // Company facts change slowly, and fundamentals cost several credits a call.
+  fundamentalsMs: 24 * HOUR,
 };
 
 /**
@@ -145,6 +148,15 @@ export class MarketDataService {
     const budget = options.pacing ?? this.newBudget();
     return this.cached(this.priceKey('history', `${symbol}:${days}`), this.ttl.historyMs, () =>
       this.paced(prices, budget, () => prices.dailyHistory(symbol, days)));
+  }
+
+  /** Company facts and recent earnings, as far as the provider and plan include them. */
+  async fundamentals(symbolInput: string): Promise<CompanyFundamentals> {
+    const prices = this.requirePrices();
+    const symbol = normalizeSymbol(symbolInput);
+    if (!prices.fundamentals) throw new MarketDataError('not_configured', `${prices.label} does not provide company details.`);
+    const lookup = prices.fundamentals.bind(prices);
+    return this.cached(this.priceKey('fundamentals', symbol), this.ttl.fundamentalsMs, () => this.paced(prices, this.newBudget(), () => lookup(symbol)));
   }
 
   /** Units of `quote` per one `base`, for `date` or the latest published rate. */

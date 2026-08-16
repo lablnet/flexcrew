@@ -67,6 +67,8 @@ export type MarketDataErrorCode =
   | 'invalid_key'
   | 'rate_limited'
   | 'not_found'
+  /** The key works, but the user's plan does not include this data. */
+  | 'plan_limited'
   | 'unavailable'
   | 'invalid_response';
 
@@ -162,4 +164,38 @@ export interface PortfolioRisk {
   priceProvider: string | null;
   fxProvider: string;
   notes: string[];
+}
+
+/** One reported quarter: earnings per share as reported and as analysts expected. */
+export interface EarningsReport {
+  /** Fiscal period end or report date (YYYY-MM-DD). */
+  date: string;
+  reportedEps: string | null;
+  estimatedEps: string | null;
+  surprisePercent: number | null;
+}
+
+/**
+ * Company facts for a symbol, as far as the user's plan provides them. Figures are the
+ * provider's own and are shown as reported; they are not used in any calculation.
+ */
+export interface CompanyFundamentals extends MarketSource {
+  symbol: string;
+  name: string | null;
+  sector: string | null;
+  industry: string | null;
+  currency: string | null;
+  /** Short company description, cut to a few hundred characters. */
+  description: string | null;
+  marketCapitalization: number | null;
+  peRatio: number | null;
+  epsTtm: string | null;
+  dividendYieldPercent: number | null;
+  profitMarginPercent: number | null;
+  week52High: string | null;
+  week52Low: string | null;
+  /** Most recent quarters first. */
+  earnings: EarningsReport[];
+  /** Parts the provider or plan did not include, in plain words. */
+  unavailable: string[];
 }

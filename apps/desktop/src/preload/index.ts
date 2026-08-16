@@ -563,6 +563,7 @@ const agentApi = {
   startRace: (input: { models: string[]; prompt: string }) => ipcRenderer.invoke('race:start', input),
   listRaces: () => ipcRenderer.invoke('race:list'),
   raceReport: (id: string) => ipcRenderer.invoke('race:report', id),
+  runRaceTests: (id: string) => ipcRenderer.invoke('race:run-tests', id),
   keepRaceCandidate: (id: string, sessionName: string) => ipcRenderer.invoke('race:keep', id, sessionName),
   // Start from an issue.
   issuesAvailability: () => ipcRenderer.invoke('issues:availability'),

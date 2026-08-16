@@ -38,6 +38,10 @@ export interface RaceHostDeps {
   usage(sessionName: string): { tokens: number; usd: number };
   /** Counts from the last test run the chat's agent made, if it made one. */
   tests(sessionName: string): Promise<{ passed: number; failed: number } | null>;
+  /** Start the project's tests in the candidate's worktree; returns why not when it cannot. */
+  startTests(folder: string, sessionName: string): string | null;
+  /** The run started from the race for this chat: running, or its last counts. */
+  testRun(sessionName: string): { running: boolean; counts: { passed: number; failed: number } | null } | null;
   now?(): Date;
 }
 
@@ -107,6 +111,7 @@ export function createRaceHost(deps: RaceHostDeps) {
       let remembered = false;
       for (const candidate of group.candidates) {
         const changes = deps.changes(group.folder, candidate.sessionName);
+        const run = deps.testRun(candidate.sessionName);
         const live = deps.usage(candidate.sessionName);
         const stored = results[candidate.sessionName];
         const state = waiting.has(candidate.sessionName) ? 'waiting' : running.has(candidate.sessionName) ? 'working' : 'finished';
@@ -137,13 +142,33 @@ export function createRaceHost(deps: RaceHostDeps) {
           elapsedMs,
           filesChanged: changes?.files ?? 0, additions: changes?.additions ?? 0, deletions: changes?.deletions ?? 0,
           tokens: usage.tokens, costUsd: usage.usd,
-          tests: await deps.tests(candidate.sessionName).catch(() => null),
+          tests: run && !run.running && run.counts ? run.counts : await deps.tests(candidate.sessionName).catch(() => null),
+          testsRunning: run?.running === true,
           exists: await deps.chatExists(candidate.sessionName),
           kept: group.kept === candidate.sessionName,
         });
       }
       if (remembered) deps.races.save({ ...group, results });
       return { group, candidates };
+    },
+
+    /**
+     * Run the project's tests in each finished candidate's own worktree, so the models can be compared on
+     * the same check. The user's click; nothing is sent to any chat. Returns what could not start.
+     */
+    async runTests(id: unknown): Promise<string[]> {
+      const group = typeof id === 'string' ? deps.races.get(id) : undefined;
+      if (!group) throw new RaceError('That race no longer exists.');
+      const working = new Set([...deps.running(), ...deps.waiting()]);
+      const problems: string[] = [];
+      for (const candidate of group.candidates) {
+        if (!(await deps.chatExists(candidate.sessionName))) continue;
+        // Files are still changing while the model works; the result would mean nothing.
+        if (working.has(candidate.sessionName)) { problems.push(`${candidate.model} is still working.`); continue; }
+        const problem = deps.startTests(group.folder, candidate.sessionName);
+        if (problem) problems.push(`${candidate.model}: ${problem}`);
+      }
+      return problems;
     },
 
     /** Keep one candidate and archive the others. Nothing is deleted: worktrees follow the normal cleanup rules. */

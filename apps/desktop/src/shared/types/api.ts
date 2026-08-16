@@ -498,6 +498,7 @@ export interface AgentApi {
   listRaces: () => Promise<import('@flexcrew/core/services/race/raceGroup.js').RaceGroup[]>;
   raceReport: (id: string) => Promise<import('./race.js').RaceReport>;
   /** Keep one candidate; the others are archived (nothing is deleted). */
+  runRaceTests: (id: string) => Promise<string[]>;
   keepRaceCandidate: (id: string, sessionName: string) => Promise<import('@flexcrew/core/services/race/raceGroup.js').RaceGroup>;
   /** Whether issues can be offered for the open Code chat's repository, and why not. */
   issuesAvailability: () => Promise<import('@flexcrew/core/services/git/issues.js').IssuesAvailability>;

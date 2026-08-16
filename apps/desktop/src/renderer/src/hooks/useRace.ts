@@ -54,7 +54,7 @@ export function useRace({ open, sessionName, onOpenChat, onRefreshSessions }: Ra
 
   // While candidates work, keep the comparison current.
   const reportId = report?.group.id;
-  const active = report?.candidates.some(candidate => candidate.state !== 'finished') === true;
+  const active = report?.candidates.some(candidate => candidate.state !== 'finished' || candidate.testsRunning) === true;
   useEffect(() => {
     if (!open || !reportId || !active) return;
     const timer = window.setInterval(() => void loadReport(reportId), REPORT_REFRESH_MS);
@@ -92,6 +92,22 @@ export function useRace({ open, sessionName, onOpenChat, onRefreshSessions }: Ra
     }
   }, [reportId, loadReport, onRefreshSessions]);
 
+  /** Run the tests in every finished candidate's worktree; what could not start is shown as the message. */
+  const runTests = useCallback(async () => {
+    if (!reportId) return;
+    setBusy(true);
+    setError(null);
+    try {
+      const problems = await window.agentApi.runRaceTests(reportId);
+      if (problems.length) setError(problems.join(' '));
+      await loadReport(reportId);
+    } catch (failure) {
+      setError(ipcErrorMessage(failure, 'The tests could not be started.'));
+    } finally {
+      setBusy(false);
+    }
+  }, [reportId, loadReport]);
+
   const maxModels = options?.maxModels ?? 4;
   return {
     options,
@@ -105,6 +121,7 @@ export function useRace({ open, sessionName, onOpenChat, onRefreshSessions }: Ra
     toggle: useCallback((model: string) => setSelected(current => toggleRaceModel(current, model, maxModels)), [maxModels]),
     start,
     keep,
+    runTests,
     openChat: onOpenChat,
     newRace: useCallback(() => { setReport(null); setError(null); }, []),
   };

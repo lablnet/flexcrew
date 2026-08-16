@@ -78,6 +78,8 @@ export interface CandidateReport extends RaceCandidate {
   elapsedMs: number | null;
   /** The last test run the candidate's agent made (its `run_tests` output), or null when it never ran any. */
   tests: { passed: number; failed: number } | null;
+  /** A test run started from the race is going in this candidate's worktree. */
+  testsRunning: boolean;
   /** The chat still exists (it may have been deleted since). */
   exists: boolean;
   kept: boolean;

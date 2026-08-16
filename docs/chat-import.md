@@ -43,41 +43,65 @@ you gave them.
 | Chat titles and dates | Yes | Yes |
 | Your messages and the replies | Yes, the version you last saw | Yes, the newest branch |
 | Earlier edits and regenerated answers | No | No |
-| Images and files | Shown as "[Image not included in import]" | Kept as their file names only (Claude exports do not include uploaded files) |
+| Images | Shown as "[Image not included in import]" | Not included in the export |
+| Files you attached | No | Pasted text and the text Claude read from documents are kept (up to 20,000 characters each); other files only by name |
+| Canvas documents (ChatGPT) and artifacts (Claude) | Yes, as text | Yes, as a titled code block |
 | Code runs, web browsing, tool steps, thinking | No | No |
+| Citation markers from web answers | Removed | Not applicable |
 | Custom instructions, memory, projects | No | No |
 
-Very long messages are shortened (over 200,000 characters), and chats with no visible messages
-are left out. Limits are 20,000 chats per import and 5,000 messages per chat. Files over 1 GB are
-refused; extract `conversations.json` from the zip and import that file instead.
+Messages over 50,000 characters are shortened, and chats with no visible messages are left out.
+Limits are 20,000 chats per import and 5,000 messages per chat (older messages beyond that are
+replaced by a short note). Files over 1 GB are refused; extract `conversations.json` from the
+zip and import that file instead.
 
-Continuing a very long imported chat works like any long chat. FlexCrew compacts older messages
-when the conversation no longer fits the model's context.
+### Continuing an imported chat
+
+You can keep talking in an imported chat with any model. FlexCrew treats it like any long chat.
+When a conversation no longer fits the model's context, FlexCrew summarises the older messages
+to make room, and **the summary replaces those older messages in the saved chat**. A long
+imported chat often needs this on its first new message. To keep the full imported transcript,
+read or search it without continuing it, and start a new chat for follow-up questions.
+
+### Searching
+
+Imported chats are searched like other chats. A search with accented or non-Latin letters (for
+example Urdu, Arabic or Chinese) looks through the most recent messages only, so very old
+imported chats may not show up for those searches.
 
 ## Privacy and safety
 
 - The export is opened only by the FlexCrew app on your computer, through the system file picker.
 - Only the conversation files inside the zip are read (`conversations.json` or the sharded
   `conversations-000.json` files). Images, `chat.html` and account files are not opened.
-- Sizes are checked before and while unpacking, so a damaged or malicious zip cannot fill memory.
+- The file is read in a separate background thread with its own memory limit, and sizes are
+  checked before and while unpacking. A damaged or oversized export fails with a message instead
+  of freezing or crashing the app. Saving happens in small batches, so the app stays responsive.
 - Imported text is stored as ordinary chat history. It is treated as conversation, never as
   instructions to run anything.
 
 ## For developers
 
 - Core: `packages/core/src/services/chatImport/`
-  - `archive.ts` reads conversation files from a zip or JSON file, with size caps during decompression.
-  - `chatgpt.ts` walks the `mapping` tree from `current_node` and keeps only visible user and
-    assistant text. `claude.ts` reads `text` or `content` blocks and follows `parent_message_uuid`
-    branches when present. Neither vendor publishes a schema, so both parse defensively.
+  - `archive.ts` reads conversation files from a zip or JSON file, with size caps (in bytes) during decompression.
+  - `parseWorker.ts` / `parseClient.ts` run reading and parsing in a worker thread with a heap
+    limit; only the reduced conversations come back. Desktop builds the worker as the
+    `chatImportWorker` main entry.
+  - `chatgpt.ts` walks the `mapping` tree from `current_node`, keeps visible user and assistant
+    text plus canvas documents, and strips citation markers. `claude.ts` reads `text` or `content`
+    blocks (including artifacts), keeps extracted attachment text, and follows
+    `current_leaf_message_uuid` or `parent_message_uuid` branches. Neither vendor publishes a
+    schema, so both parse defensively.
   - `parse.ts` detects the source from the data and applies the limits in `limits.ts`.
   - `importer.ts` names each chat `chat-import-<source>-<hash>` (stable, so re-imports skip
-    duplicates), builds the preview and saves chats through `SessionStorageProvider.importSession`.
-- `SessionStore.importSession` writes messages, title and original dates in one transaction and
-  never replaces an existing chat.
+    duplicates) with stable message ids, builds the preview and saves chats in batches through
+    `SessionStorageProvider.importSession`.
+- `SessionStore.importSession` writes messages, title and original dates in one transaction (or
+  a temporary file linked into place for the JSON fallback) and never replaces an existing chat.
 - Desktop: `main/ipc/chatImportHandlers.ts` routes `chat-import:pick`, `chat-import:confirm` and
-  `chat-import:cancel`. The parsed export stays in the host (`main/chatImport/pendingImports.ts`)
-  and the renderer only holds an opaque token. UI: `ChatImportCard` in Settings → Chat history,
+  `chat-import:cancel`. The parsed export stays in the host (`main/chatImport/pendingImports.ts`,
+  freed after 30 minutes if never confirmed) and the renderer only holds an opaque token. Importing
+  waits while an agent task is running. UI: `ChatImportCard` in Settings → Chat history,
   with `useChatImport` and copy in `lib/chatImportView.ts`.
 - Tests: `tests/unit/chatImport/` in core, `apps/desktop/tests/chat-import.test.ts`, and the
   Electron smoke test `pnpm --filter @flexcrew/desktop test:chat-import`.

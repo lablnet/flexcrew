@@ -1,5 +1,5 @@
 import { isSafeBranchName, type GitRemote } from '../gitHost.js';
-import { GitHostError, ISSUE_LIMITS, PR_LIMITS, type CheckRun, type CheckState, type CliRunner, type GitHostPort, type PullRequest } from '../pullRequests.js';
+import { GitHostError, ISSUE_LIMITS, PR_LIMITS, type CheckRun, type CheckState, type CliRunner, type GitHostPort, type PullRequest, type ReviewComment } from '../pullRequests.js';
 
 const INSTALL = 'The Gitea CLI (tea) is not installed. Install it from https://gitea.com/gitea/tea, then run "tea login add".';
 /** Gitea has no draft flag on older servers; a title prefix is its convention for "not ready". */
@@ -48,7 +48,7 @@ export function createGiteaAdapter(run: CliRunner, remote: Pick<GitRemote, 'owne
 
   return {
     kind: 'gitea',
-    capabilities: { issues: true, checks: true, failedLog: false, reviewComments: false, autoMerge: true },
+    capabilities: { issues: true, checks: true, failedLog: false, reviewComments: true, autoMerge: true },
 
     async availability(cwd) {
       const result = await run('tea', ['logins', 'list', '--output', 'json'], { cwd });
@@ -84,8 +84,45 @@ export function createGiteaAdapter(run: CliRunner, remote: Pick<GitRemote, 'owne
       });
     },
 
-    async listReviewComments() {
-      return [];
+    async listReviewComments(cwd, pr) {
+      const reviews = json(await api(cwd, [`${repo}/pulls/${pr.number}/reviews?limit=${PR_LIMITS.reviews}`], 'Could not read the reviews'), 'reviews');
+      const collaborators = new Map<string, boolean>();
+      // Whoever may be added as a collaborator can be asked; a 404 or any failure means "not one".
+      const isCollaborator = async (login: string): Promise<boolean> => {
+        if (!login) return false;
+        const known = collaborators.get(login);
+        if (known !== undefined) return known;
+        let result = false;
+        try {
+          const permission = json(await api(cwd, [`${repo}/collaborators/${encodeURIComponent(login)}/permission`], 'Could not read the collaborator'), 'a permission') as { permission?: unknown };
+          result = ['write', 'admin', 'owner'].includes(String(permission?.permission));
+        } catch { /* not a collaborator, or the host would not say */ }
+        collaborators.set(login, result);
+        return result;
+      };
+      const out: ReviewComment[] = [];
+      for (const review of (Array.isArray(reviews) ? reviews : []).slice(-PR_LIMITS.reviews)) {
+        const raw = (review ?? {}) as Record<string, unknown>;
+        const author = String((raw.user as { login?: unknown } | undefined)?.login ?? 'someone');
+        const trusted = await isCollaborator(author);
+        // A review's own text (a request for changes) comes before its line comments.
+        if (typeof raw.body === 'string' && raw.body.trim() && ['REQUEST_CHANGES', 'COMMENT'].includes(String(raw.state))) {
+          out.push({ id: `review:${String(raw.id)}`, author, fromCollaborator: trusted, body: raw.body.slice(0, PR_LIMITS.commentChars) });
+        }
+        if (typeof raw.comments_count === 'number' && raw.comments_count > 0 && typeof raw.id === 'number') {
+          const lines = json(await api(cwd, [`${repo}/pulls/${pr.number}/reviews/${raw.id}/comments`], 'Could not read the review comments'), 'review comments');
+          for (const entry of Array.isArray(lines) ? lines : []) {
+            const line = (entry ?? {}) as Record<string, unknown>;
+            out.push({
+              id: String(line.id), author, fromCollaborator: trusted,
+              body: String(line.body ?? '').slice(0, PR_LIMITS.commentChars),
+              file: typeof line.path === 'string' ? line.path : undefined,
+              line: typeof line.position === 'number' && line.position > 0 ? line.position : undefined,
+            });
+          }
+        }
+      }
+      return out.slice(-PR_LIMITS.comments);
     },
 
     async getFailedLog() {

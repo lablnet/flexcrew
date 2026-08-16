@@ -1,5 +1,5 @@
 import { isSafeBranchName, type GitRemote } from '../gitHost.js';
-import { GitHostError, PR_LIMITS, type CheckRun, type CheckState, type CliRunner, type GitHostPort, type PullRequest } from '../pullRequests.js';
+import { GitHostError, PR_LIMITS, type CheckRun, type CheckState, type CliRunner, type GitHostPort, type PullRequest, type ReviewComment } from '../pullRequests.js';
 
 const INSTALL = 'The Azure CLI (az) is not installed. Install it from https://learn.microsoft.com/cli/azure/install-azure-cli, add its DevOps extension ("az extension add --name azure-devops") and run "az login".';
 
@@ -49,7 +49,7 @@ export function createAzureAdapter(run: CliRunner, remote: Pick<GitRemote, 'owne
 
   return {
     kind: 'azure-devops',
-    capabilities: { checks: true, failedLog: false, reviewComments: false, autoMerge: true },
+    capabilities: { checks: true, failedLog: false, reviewComments: true, autoMerge: true },
 
     async availability(cwd) {
       const result = await run('az', ['account', 'show', '--output', 'none'], { cwd });
@@ -82,8 +82,43 @@ export function createAzureAdapter(run: CliRunner, remote: Pick<GitRemote, 'owne
       });
     },
 
-    async listReviewComments() {
-      return [];
+    async listReviewComments(cwd, pr) {
+      // The pull request names who may be asked: its author and its reviewers. Anyone else is shown, not obeyed.
+      const detail = (json(await az(cwd, ['repos', 'pr', 'show', '--id', String(pr.number)], 'Could not read the pull request'), 'a pull request') ?? {}) as {
+        createdBy?: { uniqueName?: unknown }; reviewers?: Array<{ uniqueName?: unknown }>;
+      };
+      const trusted = new Set([detail.createdBy?.uniqueName, ...(detail.reviewers ?? []).map(reviewer => reviewer?.uniqueName)].filter((name): name is string => typeof name === 'string'));
+      // `az devops invoke` has no --project; the project goes in the route.
+      const result = await run('az', [
+        'devops', 'invoke', '--area', 'git', '--resource', 'pullRequestThreads', '--api-version', '7.1',
+        '--route-parameters', `project=${project}`, `repositoryId=${remote.repo}`, `pullRequestId=${pr.number}`,
+        '--organization', `https://dev.azure.com/${org}`, '--output', 'json',
+      ], { cwd });
+      if (result.missing) throw new GitHostError(INSTALL);
+      if (result.code !== 0) throw new GitHostError(`Could not read the review comments: ${result.stderr.trim().split('\n').slice(-3).join(' ').slice(0, 400) || 'az failed.'}`);
+      const threads = ((json(result.stdout, 'review comments') ?? {}) as { value?: unknown[] }).value ?? [];
+      const out: ReviewComment[] = [];
+      for (const thread of threads) {
+        const raw = (thread ?? {}) as { id?: unknown; isDeleted?: unknown; comments?: unknown[]; threadContext?: { filePath?: unknown; rightFileStart?: { line?: unknown } } | null };
+        if (raw.isDeleted === true) continue;
+        for (const entry of raw.comments ?? []) {
+          const comment = (entry ?? {}) as { id?: unknown; content?: unknown; commentType?: unknown; isDeleted?: unknown; author?: { uniqueName?: unknown; displayName?: unknown } };
+          // System comments ("X voted", "policy updated") are not review.
+          if (comment.commentType === 'system' || comment.isDeleted === true || typeof comment.content !== 'string' || !comment.content.trim()) continue;
+          const unique = typeof comment.author?.uniqueName === 'string' ? comment.author.uniqueName : '';
+          const path = raw.threadContext?.filePath;
+          const line = raw.threadContext?.rightFileStart?.line;
+          out.push({
+            id: `${String(raw.id)}:${String(comment.id)}`,
+            author: String(comment.author?.displayName ?? (unique || 'someone')),
+            fromCollaborator: unique !== '' && trusted.has(unique),
+            body: comment.content.slice(0, PR_LIMITS.commentChars),
+            file: typeof path === 'string' ? path.replace(/^\//, '') : undefined,
+            line: typeof line === 'number' && line > 0 ? line : undefined,
+          });
+        }
+      }
+      return out.slice(-PR_LIMITS.comments);
     },
 
     async getFailedLog() {

@@ -7,7 +7,7 @@ import type { GitHostKind } from './gitHost.js';
 
 export const ISSUE_LIMITS = { list: 30, titleChars: 250, bodyChars: 12_000 } as const;
 
-export const PR_LIMITS = { titleChars: 250, bodyChars: 20_000, logChars: 6_000, checks: 100, comments: 100, commentChars: 2_000 } as const;
+export const PR_LIMITS = { titleChars: 250, bodyChars: 20_000, logChars: 6_000, checks: 100, comments: 100, reviews: 30, commentChars: 2_000 } as const;
 
 export interface PullRequest {
   number: number;

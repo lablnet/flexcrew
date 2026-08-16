@@ -1,5 +1,5 @@
 import { isSafeBranchName, type GitRemote } from '../gitHost.js';
-import { GitHostError, PR_LIMITS, type CheckRun, type CheckState, type CliRunner, type GitHostPort, type PullRequest } from '../pullRequests.js';
+import { GitHostError, PR_LIMITS, type CheckRun, type CheckState, type CliRunner, type GitHostPort, type PullRequest, type ReviewComment } from '../pullRequests.js';
 
 const API = 'https://api.bitbucket.org/2.0';
 const NO_TOKEN = 'Bitbucket has no command-line sign-in FlexCrew can use. Create a repository or workspace access token (pull requests: read and write) and set it as BITBUCKET_ACCESS_TOKEN before starting FlexCrew.';
@@ -44,10 +44,10 @@ const STATUS: Record<string, CheckState> = { SUCCESSFUL: 'passing', FAILED: 'fai
  */
 export function createBitbucketAdapter(run: CliRunner, remote: Pick<GitRemote, 'owner' | 'repo'>, token: () => string | undefined): GitHostPort {
   const repo = `${API}/repositories/${encodeURIComponent(remote.owner)}/${encodeURIComponent(remote.repo)}`;
-  const call = async (cwd: string, request: { url: string; method?: 'GET' | 'POST'; body?: unknown; query?: Record<string, string> }, what: string): Promise<string> => {
+  const call = async (cwd: string, request: { url: string; method?: 'GET' | 'POST'; body?: unknown; query?: Record<string, string>; accept?: string }, what: string): Promise<string> => {
     const secret = token();
     if (!secret) throw new GitHostError(NO_TOKEN);
-    const lines = [`url = ${curlQuote(request.url)}`, `header = ${curlQuote(`Authorization: Bearer ${secret}`)}`, `header = ${curlQuote('Accept: application/json')}`];
+    const lines = [`url = ${curlQuote(request.url)}`, `header = ${curlQuote(`Authorization: Bearer ${secret}`)}`, `header = ${curlQuote(`Accept: ${request.accept ?? 'application/json'}`)}`];
     if (request.method === 'POST') lines.push('request = "POST"', `header = ${curlQuote('Content-Type: application/json')}`, `data = ${curlQuote(JSON.stringify(request.body ?? {}))}`);
     for (const [key, value] of Object.entries(request.query ?? {})) lines.push(`data-urlencode = ${curlQuote(`${key}=${value}`)}`);
     if (request.query && request.method !== 'POST') lines.push('get');
@@ -60,7 +60,7 @@ export function createBitbucketAdapter(run: CliRunner, remote: Pick<GitRemote, '
 
   return {
     kind: 'bitbucket-cloud',
-    capabilities: { checks: true, failedLog: false, reviewComments: false, autoMerge: false },
+    capabilities: { checks: true, failedLog: true, reviewComments: true, autoMerge: false },
 
     async availability() {
       return token() ? { ok: true } : { ok: false, reason: NO_TOKEN };
@@ -99,12 +99,40 @@ export function createBitbucketAdapter(run: CliRunner, remote: Pick<GitRemote, '
       });
     },
 
-    async listReviewComments() {
-      return [];
+    async listReviewComments(cwd, pr) {
+      // Bitbucket has no "collaborator" label on a comment; the pull request's reviewers are who may be asked.
+      const detail = parse(await call(cwd, { url: `${repo}/pullrequests/${pr.number}` }, 'Could not read the pull request'), 'a pull request') as { participants?: Array<{ role?: unknown; user?: { uuid?: unknown } }> };
+      const trusted = new Set((detail.participants ?? []).filter(entry => entry?.role === 'REVIEWER').map(entry => String(entry.user?.uuid ?? '')));
+      const page = parse(await call(cwd, { url: `${repo}/pullrequests/${pr.number}/comments`, query: { pagelen: String(PR_LIMITS.comments), sort: '-created_on' } }, 'Could not read the review comments'), 'review comments') as { values?: unknown[] };
+      return (page.values ?? []).flatMap((entry): ReviewComment[] => {
+        const raw = (entry ?? {}) as { id?: unknown; deleted?: unknown; content?: { raw?: unknown }; user?: { uuid?: unknown; display_name?: unknown }; inline?: { path?: unknown; to?: unknown } };
+        if (raw.deleted === true || typeof raw.content?.raw !== 'string' || !raw.content.raw.trim()) return [];
+        return [{
+          id: String(raw.id),
+          author: String(raw.user?.display_name ?? 'someone'),
+          fromCollaborator: trusted.has(String(raw.user?.uuid ?? '')),
+          body: raw.content.raw.slice(0, PR_LIMITS.commentChars),
+          file: typeof raw.inline?.path === 'string' ? raw.inline.path : undefined,
+          line: typeof raw.inline?.to === 'number' ? raw.inline.to : undefined,
+        }];
+      }).reverse();
     },
 
-    async getFailedLog() {
-      return '';
+    /** The log of the failed step of a Pipelines build, found from the build number in the check's address. */
+    async getFailedLog(cwd, check) {
+      const build = /\/pipelines\/results\/(\d+)/.exec(check.url ?? '')?.[1];
+      if (!build) return '';
+      try {
+        const found = parse(await call(cwd, { url: `${repo}/pipelines`, query: { q: `build_number = ${build}`, pagelen: '1' } }, 'Could not find the pipeline'), 'a pipeline') as { values?: Array<{ uuid?: unknown }> };
+        const uuid = found.values?.[0]?.uuid;
+        if (typeof uuid !== 'string') return '';
+        const steps = parse(await call(cwd, { url: `${repo}/pipelines/${encodeURIComponent(uuid)}/steps`, query: { pagelen: '50' } }, 'Could not read the steps'), 'steps') as { values?: Array<{ uuid?: unknown; state?: { result?: { name?: unknown } } }> };
+        const failed = (steps.values ?? []).find(step => step?.state?.result?.name === 'FAILED');
+        if (typeof failed?.uuid !== 'string') return '';
+        return (await call(cwd, { url: `${repo}/pipelines/${encodeURIComponent(uuid)}/steps/${encodeURIComponent(failed.uuid)}/log`, accept: '*/*' }, 'Could not read the step log')).slice(-PR_LIMITS.logChars);
+      } catch {
+        return '';
+      }
     },
 
     async enableAutoMerge() {

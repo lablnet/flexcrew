@@ -110,5 +110,7 @@ describe('design card and auto-verify note', () => {
     const info = { name: 'web', owner: 'c', port: 1, url: 'http://localhost:1', running: true, autoVerify: true, startedAt: 0 };
     expect(previewPromptNote([info])).not.toContain('compare_to_design');
     expect(previewPromptNote([info], true)).toContain('compare_to_design');
+    // It asks for one check at the end of the edits, covering every remembered screen.
+    expect(previewPromptNote([info], true)).toContain('all_screens: true');
   });
 });

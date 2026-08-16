@@ -6,7 +6,12 @@
  */
 import { RemotePasswordError, createRemotePasswords, type PasswordVault } from '../remote/remotePasswords.js';
 
-export type TokenHost = 'bitbucket-cloud';
+export type TokenHost = 'bitbucket-cloud' | 'bitbucket-server';
+
+export function parseTokenHost(value: unknown): TokenHost {
+  if (value === 'bitbucket-cloud' || value === 'bitbucket-server') return value;
+  throw new RemotePasswordError('This kind of server does not use an access token.');
+}
 
 /** A token as one header value: no spaces, line breaks or null characters. Throws a message the user can read. */
 export function validateToken(value: unknown): string {
@@ -19,7 +24,7 @@ export function validateToken(value: unknown): string {
 
 export function createGitHostTokens(deps: { file: string; vault: PasswordVault; env?: () => NodeJS.ProcessEnv }) {
   const store = createRemotePasswords({ file: deps.file, vault: deps.vault });
-  const environment = (host: TokenHost): string | undefined => (host === 'bitbucket-cloud' ? (deps.env?.() ?? process.env).BITBUCKET_ACCESS_TOKEN : undefined);
+  const environment = (host: TokenHost): string | undefined => (host === 'bitbucket-server' ? (deps.env?.() ?? process.env).BITBUCKET_SERVER_TOKEN : (deps.env?.() ?? process.env).BITBUCKET_ACCESS_TOKEN);
   return {
     available: () => store.available(),
     /** The saved token, else the environment variable for that host. */

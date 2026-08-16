@@ -31,7 +31,7 @@ describe('pullRequestBarModel', () => {
   });
   it('asks what kind of server it is only when the host could not be named', () => {
     expect(pullRequestBarModel({ ...base, mode: 'browser', hostKind: 'unknown', host: 'git.example.com' }, false).askHostKind).toEqual({ host: 'git.example.com' });
-    expect(pullRequestBarModel({ ...base, mode: 'browser', hostKind: 'bitbucket-cloud', reason: 'Create a repository or workspace access token' }, false).askToken).toBe(true);
+    expect(pullRequestBarModel({ ...base, mode: 'browser', hostKind: 'bitbucket-cloud', reason: 'Create a repository or workspace access token' }, false).askToken).toBe('bitbucket-cloud');
     expect(pullRequestBarModel({ ...base, mode: 'browser', hostKind: 'github', reason: 'access token' }, false).askToken).toBeUndefined();
     expect(pullRequestBarModel({ ...base, mode: 'browser', hostKind: 'bitbucket-server', host: 'git.example.com' }, false).askHostKind).toBeUndefined();
   });

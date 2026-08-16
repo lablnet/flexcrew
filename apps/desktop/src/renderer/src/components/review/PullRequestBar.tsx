@@ -41,7 +41,7 @@ export function PullRequestBar({ pr }: { pr: PullRequestController }) {
           </select>
         </label>
       )}
-      {model.askToken && <TokenField busy={pr.busy} onSave={pr.saveToken} />}
+      {model.askToken && <TokenField busy={pr.busy} label={model.askToken === 'bitbucket-server' ? 'Bitbucket Server' : 'Bitbucket'} onSave={token => pr.saveToken(model.askToken!, token)} />}
       {model.failingChecks.length > 0 && <p aria-label="Failing checks" className="m-0 mt-1 truncate text-[11px] text-red-400" title={model.failingChecks.join(', ')}>Failing: {model.failingChecks.join(', ')}</p>}
       {(pr.error || model.hint) && <p className={`m-0 mt-1 text-[11px] ${pr.error ? 'text-amber-300' : 'text-subtle'}`}>{pr.error ?? model.hint}</p>}
       {pr.form && (
@@ -64,11 +64,11 @@ export function PullRequestBar({ pr }: { pr: PullRequestController }) {
 }
 
 /** Paste an access token for a host with no command-line sign-in. It is stored in the system keyring and never shown again. */
-function TokenField({ busy, onSave }: { busy: boolean; onSave: (token: string) => void }) {
+function TokenField({ busy, label, onSave }: { busy: boolean; label: string; onSave: (token: string) => void }) {
   const [token, setToken] = useState('');
   return (
     <form className="mt-1 flex items-center gap-2" onSubmit={event => { event.preventDefault(); if (token.trim()) { onSave(token); setToken(''); } }}>
-      <input type="password" aria-label="Bitbucket access token" autoComplete="off" value={token} placeholder="Paste a Bitbucket access token" onChange={event => setToken(event.target.value)} className={`${field} max-w-xs`} />
+      <input type="password" aria-label={`${label} access token`} autoComplete="off" value={token} placeholder={`Paste a ${label} access token`} onChange={event => setToken(event.target.value)} className={`${field} max-w-xs`} />
       <button type="submit" disabled={busy || !token.trim()} className={button}>Save token</button>
     </form>
   );

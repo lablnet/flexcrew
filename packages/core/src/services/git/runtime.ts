@@ -1,5 +1,6 @@
 import { createAzureAdapter } from './adapters/azureAdapter.js';
 import { createBitbucketAdapter } from './adapters/bitbucketAdapter.js';
+import { createBitbucketServerAdapter } from './adapters/bitbucketServerAdapter.js';
 import { createGiteaAdapter } from './adapters/giteaAdapter.js';
 import { createGhAdapter } from './adapters/ghAdapter.js';
 import { createGlabAdapter } from './adapters/glabAdapter.js';
@@ -15,7 +16,7 @@ export function gitHostAdapter(
   kind: GitHostKind,
   remote?: GitRemote,
   run: CliRunner = nodeCliRunner,
-  token: () => string | undefined = () => process.env.BITBUCKET_ACCESS_TOKEN,
+  token: (kind: GitHostKind) => string | undefined = kind => (kind === 'bitbucket-server' ? process.env.BITBUCKET_SERVER_TOKEN : process.env.BITBUCKET_ACCESS_TOKEN),
 ): GitHostPort | null {
   if (kind === 'github') return createGhAdapter(run);
   if (kind === 'gitlab') return createGlabAdapter(run);
@@ -23,7 +24,8 @@ export function gitHostAdapter(
   if (!remote) return null;
   if (kind === 'gitea') return createGiteaAdapter(run, remote);
   if (kind === 'azure-devops') return createAzureAdapter(run, remote);
-  if (kind === 'bitbucket-cloud') return createBitbucketAdapter(run, remote, token);
+  if (kind === 'bitbucket-cloud') return createBitbucketAdapter(run, remote, () => token(kind));
+  if (kind === 'bitbucket-server') return createBitbucketServerAdapter(run, remote, () => token(kind));
   return null;
 }
 

@@ -4,6 +4,7 @@ import { useChatImport } from '../../hooks/useChatImport.js';
 import { EXPORT_STEPS, SOURCE_LABELS } from '../../lib/chatImportView.js';
 
 interface ChatImportCardProps {
+  /** An agent turn is running; importing then would compete with it, so it waits. */
   disabled?: boolean;
   onImported: () => Promise<void> | void;
   onOpenChat: (name: string) => void;
@@ -43,6 +44,7 @@ export function ChatImportCard({ disabled, onImported, onOpenChat }: ChatImportC
         </div>
       )}
 
+      {disabled && <p role="status" className="m-0 text-xs text-amber-300">Importing is available when the current task finishes.</p>}
       {flow.error && <p role="alert" className="m-0 text-sm text-rose-300">{flow.error}</p>}
 
       {flow.preview && (
@@ -51,7 +53,7 @@ export function ChatImportCard({ disabled, onImported, onOpenChat }: ChatImportC
           {flow.summary.map((line) => <p key={line} className="m-0 text-sm text-white">{line}</p>)}
           {!!flow.preview.sampleTitles.length && (
             <ul className="m-0 list-none space-y-1 p-0 text-xs text-subtle-light">
-              {flow.preview.sampleTitles.map((title) => <li key={title} className="flex items-center gap-2"><MessageSquare className="h-3 w-3 shrink-0" />{title}</li>)}
+              {flow.preview.sampleTitles.map((title, index) => <li key={index} className="flex items-center gap-2"><MessageSquare className="h-3 w-3 shrink-0" />{title}</li>)}
             </ul>
           )}
           {flow.preview.notes.map((note) => <p key={note} className="m-0 text-xs text-muted-foreground">{note}</p>)}

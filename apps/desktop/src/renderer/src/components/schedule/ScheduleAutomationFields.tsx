@@ -37,6 +37,11 @@ export function ScheduleAutomationFields({ automation }: { automation: ScheduleA
         <input id="schedule-minutes" type="number" min={1} max={240} value={form.maxMinutes} onChange={event => change({ maxMinutes: event.target.valueAsNumber })} className={field} />
         <p className="m-0 mt-1 text-2xs text-muted-foreground">Applies when the run uses its own worktree or starts from an event.</p>
       </div>
+      <div>
+        <label htmlFor="schedule-usd" className="text-xs text-muted-foreground">Spending limit (dollars, optional)</label>
+        <input id="schedule-usd" type="number" min={0.01} max={100} step={0.01} value={form.maxUsd} placeholder="No limit" onChange={event => change({ maxUsd: event.target.value })} className={field} />
+        <p className="m-0 mt-1 text-2xs text-muted-foreground">The run is stopped when its estimated cost reaches this. Nobody is there to press Resume.</p>
+      </div>
       {automation.problem && <p role="alert" className="m-0 text-2xs text-amber-300">{automation.problem}</p>}
     </fieldset>
   );

@@ -11,9 +11,11 @@ export interface AutomationForm {
   worktree: boolean;
   draftPullRequest: boolean;
   maxMinutes: number;
+  /** Dollars; empty means no spending cap of its own. */
+  maxUsd: string;
 }
 
-export const EMPTY_AUTOMATION_FORM: AutomationForm = { trigger: 'time', branch: '', label: '', worktree: false, draftPullRequest: false, maxMinutes: 30 };
+export const EMPTY_AUTOMATION_FORM: AutomationForm = { trigger: 'time', branch: '', label: '', worktree: false, draftPullRequest: false, maxMinutes: 30, maxUsd: '' };
 
 export const TRIGGER_OPTIONS: ReadonlyArray<{ value: TriggerKind; label: string; hint: string }> = [
   { value: 'time', label: 'At the scheduled time', hint: 'Runs when the schedule above says.' },
@@ -30,6 +32,7 @@ export function automationToForm(automation: ScheduleAutomation | null): Automat
     worktree: automation.worktree,
     draftPullRequest: automation.draftPullRequest,
     maxMinutes: automation.maxMinutes,
+    maxUsd: automation.maxUsd ? String(automation.maxUsd) : '',
   };
 }
 
@@ -38,7 +41,8 @@ export function formToAutomation(form: AutomationForm): unknown {
   const trigger = form.trigger === 'failed-check' ? { kind: form.trigger, branch: form.branch.trim() }
     : form.trigger === 'issue-label' ? { kind: form.trigger, label: form.label.trim() }
     : { kind: 'time' };
-  return { trigger, worktree: form.worktree, draftPullRequest: form.worktree && form.draftPullRequest, maxMinutes: form.maxMinutes };
+  const usd = form.maxUsd.trim() === '' ? undefined : Number(form.maxUsd);
+  return { trigger, worktree: form.worktree, draftPullRequest: form.worktree && form.draftPullRequest, maxMinutes: form.maxMinutes, ...(usd !== undefined ? { maxUsd: usd } : {}) };
 }
 
 /** A change to the form, keeping it consistent: a pull request needs the worktree. */
@@ -54,5 +58,7 @@ export function automationFormProblem(form: AutomationForm): string | null {
   if (form.trigger === 'failed-check' && !form.branch.trim()) return 'Enter the branch whose checks should be watched.';
   if (form.trigger === 'issue-label' && !form.label.trim()) return 'Enter the issue label.';
   if (!Number.isInteger(form.maxMinutes) || form.maxMinutes < 1 || form.maxMinutes > 240) return 'The time limit must be 1 to 240 minutes.';
+  const usd = form.maxUsd.trim();
+  if (usd !== '' && !(Number(usd) >= 0.01 && Number(usd) <= 100)) return 'The spending limit must be $0.01 to $100, or empty for none.';
   return null;
 }

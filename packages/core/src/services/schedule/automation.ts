@@ -13,7 +13,7 @@ import { isSafeBranchName } from '../git/gitHost.js';
 import { repositoryInfo, createPullRequest, type PullRequestDeps } from '../git/pullRequestService.js';
 import { PR_LIMITS, type Issue, type IssueSummary } from '../git/pullRequests.js';
 
-export const AUTOMATION_LIMITS = { minMinutes: 1, maxMinutes: 240, defaultMinutes: 30, labelChars: 50, seen: 300, pollMs: 5 * 60_000 } as const;
+export const AUTOMATION_LIMITS = { minMinutes: 1, maxMinutes: 240, maxUsdLimit: 100, defaultMinutes: 30, labelChars: 50, seen: 300, pollMs: 5 * 60_000 } as const;
 
 export type ScheduleTrigger =
   | { kind: 'time' }
@@ -30,6 +30,8 @@ export interface ScheduleAutomation {
   draftPullRequest: boolean;
   /** The run is stopped after this many minutes. */
   maxMinutes: number;
+  /** The run is stopped when its estimated cost reaches this many dollars; absent means no cap of its own. */
+  maxUsd?: number;
 }
 
 export class AutomationError extends Error {}
@@ -61,8 +63,15 @@ export function normalizeAutomation(value: unknown): ScheduleAutomation | null {
   if (typeof minutes !== 'number' || !Number.isInteger(minutes) || minutes < AUTOMATION_LIMITS.minMinutes || minutes > AUTOMATION_LIMITS.maxMinutes) {
     throw new AutomationError(`The time limit must be ${AUTOMATION_LIMITS.minMinutes} to ${AUTOMATION_LIMITS.maxMinutes} minutes.`);
   }
+  let maxUsd: number | undefined;
+  if (raw.maxUsd !== undefined && raw.maxUsd !== null && raw.maxUsd !== 0) {
+    if (typeof raw.maxUsd !== 'number' || !Number.isFinite(raw.maxUsd) || raw.maxUsd < 0.01 || raw.maxUsd > AUTOMATION_LIMITS.maxUsdLimit) {
+      throw new AutomationError(`The spending limit must be $0.01 to $${AUTOMATION_LIMITS.maxUsdLimit}, or empty for none.`);
+    }
+    maxUsd = Math.round(raw.maxUsd * 100) / 100;
+  }
   if (trigger.kind === 'time' && !worktree) return null;
-  return { trigger, worktree, draftPullRequest, maxMinutes: minutes };
+  return { trigger, worktree, draftPullRequest, maxMinutes: minutes, ...(maxUsd !== undefined ? { maxUsd } : {}) };
 }
 
 /** What a trigger has already reacted to, so the same event never starts two runs. */

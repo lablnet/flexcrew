@@ -20,7 +20,7 @@ import type { PermissionMode } from '@flexcrew/core/types/agent.js';
 import { normalizePermissionMode } from '@flexcrew/core/services/agent/approvalPolicy.js';
 import { onPermissionModeChange } from '@flexcrew/core/services/agent/permissionMode.js';
 import { RATE_LIMIT_WAIT_MESSAGE } from '@flexcrew/core/services/llm/providerLimiter.js';
-import { onSessionRuntimeChange, raiseReachedLimit, sessionRuntimes } from './agentHost/sessionRuntimes.js';
+import { onSessionRuntimeChange, raiseReachedLimit, sessionRuntimes, sessionUsageUsd, setSessionCostCap } from './agentHost/sessionRuntimes.js';
 import { SessionHostRegistry, type SessionHostLike } from './agentHost/sessionHostRegistry.js';
 import { buildSessionActivity, type SessionActivity } from '../shared/sessionActivity.js';
 import { describeBudgetBreach } from '@flexcrew/core/services/budget/usageBudget.js';
@@ -941,6 +941,7 @@ const triggeredRuns = createTriggeredRuns({
   store: new AutomationStore(join(getFlexCrewHome(), 'schedule-automation.json')),
   git: gitHostDeps,
   enableWorktree: async () => (await worktrees.enable()).branch,
+  spend: { setCap: setSessionCostCap, usd: sessionUsageUsd },
 });
 
 const schedules = createDesktopSchedules({

@@ -27,7 +27,7 @@ export interface SessionRuntimeDeps {
   limiter?: ProviderLimiter;
   dayUsage: DayUsage;
   /** Current limits from Settings; read on every check so a change applies at once. */
-  limits(): UsageLimits;
+  limits(sessionName: string): UsageLimits;
   /** A chat's pause, provider wait or usage changed (the host refreshes what it shows). */
   onChange?(sessionName: string): void;
   /** A chat started waiting at a budget limit (the host may notify the user). */
@@ -49,7 +49,7 @@ export class SessionRuntimeRegistry {
 
     const changed = () => this.deps.onChange?.(sessionName);
     const gate = new BudgetGate({
-      limits: () => this.deps.limits(),
+      limits: () => this.deps.limits(sessionName),
       sessionUsage: () => runtime.usage,
       dayUsage: () => this.deps.dayUsage.today(),
       onChange: breach => {

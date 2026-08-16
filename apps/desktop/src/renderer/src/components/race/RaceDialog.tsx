@@ -27,6 +27,7 @@ export function RaceDialog({ open, race, onClose }: RaceDialogProps) {
               {report ? report.group.prompt : 'Each model works on the same task in its own chat and worktree. Compare them and keep one.'}
             </DialogDescription>
           </div>
+          {report && <button type="button" onClick={() => void race.runTests()} disabled={race.busy} title="Run the project's tests in each finished candidate's worktree" className={button}>Run tests in each</button>}
           {report && <button type="button" onClick={race.newRace} disabled={race.busy} className={button}>New race</button>}
         </div>
 

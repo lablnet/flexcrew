@@ -231,6 +231,7 @@ export function registerSessionIpcHandlers(
   handle('race:start', async (_e, input: unknown) => ({ group: await races.start(input), state: getCurrentState() }));
   handle('race:list', () => races.list());
   handle('race:report', (_e, id: unknown) => races.report(id));
+  handle('race:run-tests', (_e, id: unknown) => races.runTests(id));
   handle('race:keep', (_e, id: unknown, sessionName: unknown) => races.keep(id, sessionName));
 
   // Another chat shown beside the open one: read only.

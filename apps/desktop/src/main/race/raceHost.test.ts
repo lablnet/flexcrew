@@ -15,12 +15,13 @@ afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
 
 const clock = { at: Date.parse('2026-01-01T00:00:00Z') };
 
-function setup(options: { git?: boolean; folder?: string | null; maxRunning?: number; failAt?: number; processing?: boolean; usageLost?: boolean } = {}) {
+function setup(options: { git?: boolean; folder?: string | null; maxRunning?: number; failAt?: number; processing?: boolean; usageLost?: boolean; testRuns?: Record<string, { running: boolean; counts: { passed: number; failed: number } | null }> } = {}) {
   const models = new ChatModelStore(path.join(dir, 'models.json'));
   const races = new RaceStore(path.join(dir, 'races.json'));
   const log: string[] = [];
   const running: string[] = [];
   const archived: string[] = [];
+  const started: string[] = [];
   let open = 'code-0';
   let count = 0;
   const host = createRaceHost({
@@ -37,11 +38,13 @@ function setup(options: { git?: boolean; folder?: string | null; maxRunning?: nu
     chatExists: async () => true,
     archive: async name => { archived.push(name); },
     changes: (_folder, name) => (name === 'code-1' ? { files: 2, additions: 10, deletions: 3 } : null),
+    startTests: (_folder, name) => { started.push(name); return name === 'code-2' ? 'no test command found.' : null; },
+    testRun: name => options.testRuns?.[name] ?? null,
     tests: async name => (name === 'code-1' ? { passed: 7, failed: 1 } : null),
     usage: name => (options.usageLost ? { tokens: 0, usd: 0 } : name === 'code-2' ? { tokens: 500, usd: 0.01 } : { tokens: 0, usd: 0 }),
     now: () => new Date(clock.at),
   });
-  return { host, models, races, log, running, archived };
+  return { host, models, races, log, running, archived, started };
 }
 
 describe('race host', () => {
@@ -125,5 +128,17 @@ describe('race host', () => {
     const restarted = setup({ usageLost: true });
     const after = (await restarted.host.report(group.id)).candidates;
     expect(after.map(c => [c.tokens, c.elapsedMs])).toEqual([[0, 90_000], [500, 90_000]]);
+  });
+
+  it('runs the tests in finished candidates only, says what could not start, and prefers its own run for the counts', async () => {
+    const { host, running, started } = setup({ testRuns: { 'code-1': { running: false, counts: { passed: 9, failed: 0 } }, 'code-2': { running: true, counts: null } } });
+    const group = await host.start({ models: ['openai:a', 'openai:b', 'openai:c'], prompt: 'x' });
+    running.splice(0, running.length, 'code-3');
+    const problems = await host.runTests(group.id);
+    expect(started).toEqual(['code-1', 'code-2']);
+    expect(problems).toEqual(['openai:b: no test command found.', 'openai:c is still working.']);
+    const report = (await host.report(group.id)).candidates;
+    expect(report[0]).toMatchObject({ tests: { passed: 9, failed: 0 }, testsRunning: false });
+    expect(report[1]).toMatchObject({ testsRunning: true });
   });
 });

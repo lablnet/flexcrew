@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { CandidateReport } from '@flexcrew/core/services/race/raceGroup.js';
 import { candidateSummary, formatElapsed, modelName, raceStartProblem, toggleRaceModel } from './race.js';
 
-const candidate: CandidateReport = { sessionName: 'code-1', model: 'openai:gpt-a', state: 'working', filesChanged: 0, additions: 0, deletions: 0, tokens: 0, costUsd: 0, tests: null, exists: true, kept: false };
+const candidate: CandidateReport = { sessionName: 'code-1', model: 'openai:gpt-a', state: 'working', filesChanged: 0, additions: 0, deletions: 0, tokens: 0, costUsd: 0, tests: null, testsRunning: false, exists: true, kept: false };
 
 describe('race view rules', () => {
   it('toggles models and stops at the cap', () => {

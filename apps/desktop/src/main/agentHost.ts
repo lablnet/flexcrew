@@ -54,6 +54,7 @@ import { AUTOMATION_LIMITS, AutomationStore, type ScheduleAutomation } from '@fl
 import { MAX_SNAPSHOTS } from '@flexcrew/core/services/agent/editSnapshotStore.js';
 import { lstatSync, readFileSync } from 'node:fs';
 import { getStorageProvider } from '@flexcrew/core';
+import { getTestRunManager } from '@flexcrew/core/services/testing/runtime.js';
 import { lastTestCounts } from '@flexcrew/core/services/testing/testReports.js';
 import { RaceStore } from '@flexcrew/core/services/race/raceGroup.js';
 import { ChatModelStore, withChatModel } from '@flexcrew/core/services/settings/chatModel.js';
@@ -507,6 +508,21 @@ export const races = createRaceHost({
   },
   usage: name => sessionRuntimes().get(name)?.usage ?? { tokens: 0, usd: 0 },
   tests: async name => lastTestCounts(await agentSession.loadSessionMessages(name)),
+  startTests: (folder, name) => {
+    const worktree = findSessionWorktree(folder, name);
+    if (!worktree) return 'it has no worktree to test.';
+    try {
+      getTestRunManager().start(name, worktree.path);
+      return null;
+    } catch (error) {
+      return error instanceof Error ? error.message : String(error);
+    }
+  },
+  testRun: name => {
+    const state = getTestRunManager().snapshot(name);
+    if (state.status === 'idle') return null;
+    return { running: state.status === 'running', counts: state.report ? { passed: state.report.passed, failed: state.report.failed } : null };
+  },
 });
 
 /** A chat name no race candidate or fork has taken (names carry a millisecond timestamp). */

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useReducer, useState } from 'react';
 import type { DesktopAgentState } from '../../../shared/types/index.js';
 import type { PendingApproval } from '../../../shared/types/approval.js';
-import { BESIDE_IDLE, besideMessages, canSendBeside, reduceBeside, type BesideChatState } from '../lib/besideChat.js';
+import { BESIDE_IDLE, besideMessages, enqueueBeside, isBesideCommand, nextBesideMessage, reduceBeside, type BesideChatState } from '../lib/besideChat.js';
 import { ipcErrorMessage } from '../lib/ipcError.js';
 
 /**
@@ -37,9 +37,15 @@ export function useLiveChat(api: LiveChatApi | null) {
   const [chat, dispatch] = useReducer(reducer, BESIDE_IDLE);
   const [opening, setOpening] = useState(false);
   const [text, setText] = useState('');
+  // Messages written while the chat works; they go out one at a time, only to this chat, and wait after Stop or an error.
+  const [queue, setQueue] = useState<string[]>([]);
+  const [held, setHeld] = useState(false);
 
   useEffect(() => {
     dispatch({ type: 'reset' });
+    // What was waiting belongs to the chat that was shown; it is never sent to another.
+    setQueue([]);
+    setHeld(false);
     if (!api) return;
     let cancelled = false;
     const unsubscribe = api.onEvent(event => dispatch({ type: 'event', channel: event.channel, payload: event.payload }));
@@ -55,28 +61,63 @@ export function useLiveChat(api: LiveChatApi | null) {
     };
   }, [api]);
 
-  const send = useCallback(async () => {
-    if (!api || !canSendBeside(chat, text)) return;
-    const message = text;
-    setText('');
+  const deliver = useCallback(async (message: string): Promise<boolean> => {
+    if (!api) return false;
     dispatch({ type: 'sending' });
     try {
       const result = await api.send(message);
       if (result.state) dispatch({ type: 'event', channel: 'agent:state', payload: result.state });
-      if (!result.started) dispatch({ type: 'error', message: 'The message was not sent. Try again in a moment.' });
+      if (!result.started) {
+        dispatch({ type: 'error', message: 'The message was not sent. Try again in a moment.' });
+        return false;
+      }
+      return true;
     } catch (error) {
-      setText(message);
       dispatch({ type: 'error', message: ipcErrorMessage(error, 'The message could not be sent.') });
+      return false;
     }
-  }, [api, chat, text]);
+  }, [api]);
 
-  const stop = useCallback(() => api?.interrupt(), [api]);
+  const send = useCallback(async () => {
+    if (!api || !chat.state || chat.approval || chat.qa || !text.trim()) return;
+    const message = text;
+    // Busy: wait in line (commands cannot wait). Idle: go now, ahead of anything held.
+    if (chat.processing) {
+      const next = isBesideCommand(message) ? null : enqueueBeside(queue, message);
+      if (!next) { dispatch({ type: 'error', message: isBesideCommand(message) ? 'Commands cannot wait. Send it when the chat is idle.' : 'Too many messages are waiting.' }); return; }
+      setQueue(next);
+      setText('');
+      return;
+    }
+    setText('');
+    setHeld(false);
+    if (!(await deliver(message))) setText(message);
+  }, [api, chat, text, queue, deliver]);
+
+  // The next waiting message goes out when the chat is idle again.
+  useEffect(() => {
+    const next = nextBesideMessage(queue, chat, held);
+    if (next === null) return;
+    setQueue(current => current.slice(1));
+    void deliver(next).then(ok => { if (!ok) { setQueue(current => [next, ...current]); setHeld(true); } });
+  }, [queue, chat, held, deliver]);
+
+  // Stop ends the turn and holds what is waiting until the user sends again or resumes.
+  const stop = useCallback(() => { setHeld(true); api?.interrupt(); }, [api]);
   const answer = useCallback((approval: PendingApproval, choice: 'once' | 'always' | 'deny') => {
     api?.approve(approval.id, choice);
     dispatch({ type: 'answered' });
   }, [api]);
 
-  return { chat, messages: besideMessages(chat), opening, text, setText, canSend: canSendBeside(chat, text), send, stop, answer };
+  return {
+    chat, messages: besideMessages(chat), opening, text, setText,
+    // While the chat works a message may still be written: it waits in line.
+    canSend: !!chat.state && !chat.approval && !chat.qa && text.trim().length > 0 && (!chat.processing || !isBesideCommand(text)),
+    send, stop, answer,
+    queue, held,
+    removeQueued: (index: number) => setQueue(current => current.filter((_, position) => position !== index)),
+    resume: () => setHeld(false),
+  };
 }
 
 export type LiveChatController = ReturnType<typeof useLiveChat>;

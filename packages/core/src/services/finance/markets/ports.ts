@@ -1,4 +1,4 @@
-import type { FxRate, MarketQuote, PriceHistory } from '../../../types/financeMarkets.js';
+import type { CompanyFundamentals, FxRate, MarketQuote, PriceHistory } from '../../../types/financeMarkets.js';
 
 /**
  * Ports implemented by provider adapters. Inputs are already normalized (upper-case symbol,
@@ -13,6 +13,11 @@ export interface PriceProvider {
   quote(symbol: string): Promise<MarketQuote>;
   /** Most recent daily closes, oldest first; `days` is an upper bound, not a guarantee. */
   dailyHistory(symbol: string, days: number): Promise<PriceHistory>;
+  /**
+   * Company facts and recent earnings. Optional: a provider without them omits it. Parts the
+   * user's plan does not cover are listed in `unavailable` instead of failing the whole lookup.
+   */
+  fundamentals?(symbol: string): Promise<CompanyFundamentals>;
 }
 
 export interface FxProvider {

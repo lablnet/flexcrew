@@ -50,9 +50,9 @@
 - [ ] Webhook Dispatch for Scheduled Changes — optionally provide an HTTP POST Webhook URL in Schedule settings. When a run finishes with changes or quality failures, dispatches a compact JSON payload with run metrics and added/removed/updated item summaries to Slack, Discord, Zapier, or n8n.
 
 ### Finance
-- [x] Portfolios: holdings in a workspace, valued at live prices and converted to the workspace currency (see `docs/finance.md`)
-- [x] Finance tools: prices, daily history, FX rates, conversion and historical risk (`finance_market`; Twelve Data or Alpha Vantage with the user's key, Frankfurter for FX)
-- [x] Multi-currency holdings with cited exchange rates (no invented FX rates)
+- [x] (in review: PR #69) Portfolios: holdings in a workspace, valued at live prices and converted to the workspace currency (see `docs/finance.md`)
+- [x] (in review: PR #69) Finance tools: prices, daily history, FX rates, conversion and historical risk (`finance_market`; Twelve Data or Alpha Vantage with the user's key, Frankfurter for FX)
+- [x] (in review: PR #69) Multi-currency holdings with cited exchange rates (no invented FX rates)
 - [ ] Fundamentals (company overview, earnings) through a price provider that offers them
 - [ ] Statements: import brokerage statements and positions from CSV/XLSX
 - [ ] Portfolio-level risk (correlation, portfolio volatility) and performance over time

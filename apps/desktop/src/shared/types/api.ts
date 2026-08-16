@@ -123,6 +123,15 @@ export interface AgentApi {
       import('@flexcrew/core/types/financeMarkets.js').PortfolioValuation
     >
   >;
+  /** What today's holdings would have done over recent months (market data must be on). */
+  getFinancePortfolioRisk(request: {
+    holdings: import('@flexcrew/core/types/finance.js').FinanceHolding[];
+    currency: string;
+  }): Promise<
+    import('@flexcrew/core/services/finance/markets/requests.js').MarketOutcome<
+      import('@flexcrew/core/types/financeMarkets.js').PortfolioRisk
+    >
+  >;
   getFinanceMarketRisk(request: { symbol: string; days: number }): Promise<
     import('@flexcrew/core/services/finance/markets/requests.js').MarketOutcome<
       import('@flexcrew/core/types/financeMarkets.js').RiskMetrics

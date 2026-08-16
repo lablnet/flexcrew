@@ -31,7 +31,7 @@ const { FinanceProposeEditTool } = await core('tools/finance/proposeEdit.js');
 const { bindFinanceWorkspace, clearFinanceWorkspace, withFinanceContext } = await core('services/finance/context.js');
 const { getMarketDataService, setMarketDataConfigResolver } = await core('services/finance/markets/runtime.js');
 const { marketOutcome, parsePortfolioRequest, parseRiskRequest } = await core('services/finance/markets/requests.js');
-const { valueHoldings } = await core('services/finance/markets/valuation.js');
+const { measurePortfolioRisk, valueHoldings } = await core('services/finance/markets/valuation.js');
 const { computeRiskMetrics } = await core('services/finance/markets/risk.js');
 // Offline: market requests from this process get recorded provider answers, never the network.
 const closes = Array.from({ length: 30 }, (_, index) => ({ datetime: `2026-10-${String(index + 1).padStart(2, '0')}`, close: String(340 + (index % 5)) }));
@@ -70,6 +70,10 @@ ipcMain.handle('settings:get', () => ({
 ipcMain.handle('finance:portfolio-valuation', (_event, request) => marketOutcome(() => {
   const { holdings, currency, refresh } = parsePortfolioRequest(request);
   return valueHoldings(getMarketDataService(), holdings, currency, { fresh: refresh });
+}));
+ipcMain.handle('finance:portfolio-risk', (_event, request) => marketOutcome(() => {
+  const { holdings, currency } = parsePortfolioRequest(request);
+  return measurePortfolioRisk(getMarketDataService(), holdings, currency);
 }));
 ipcMain.handle('finance:market-risk', (_event, request) => marketOutcome(async () => {
   const { symbol, days } = parseRiskRequest(request);
@@ -184,6 +188,8 @@ try {
   await waitFor(`document.body.innerText.includes('711.16') && document.body.innerText.includes('111.16') && document.body.innerText.includes('Prices: Twelve Data, as of 2026-11-25')`, 'Portfolio was not valued');
   await click('Show risk');
   await waitFor(`document.body.innerText.includes('Largest fall:') && document.body.innerText.includes('Volatility (annualized):')`, 'Risk figures did not load');
+  await click('Measure portfolio');
+  await waitFor(`!!document.querySelector('[aria-label="Portfolio value over time"]') && document.body.innerText.includes('trading days') && document.body.innerText.includes('not your actual past performance')`, 'Portfolio risk did not load');
   await click('Save workspace');
   await waitFor(`document.body.innerText.includes('Saved revision 4')`, 'Holdings did not save');
   const savedHoldings = store.load(saved.id).holdings ?? [];

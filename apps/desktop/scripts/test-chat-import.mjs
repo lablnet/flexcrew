@@ -25,8 +25,7 @@ await app.whenReady();
 const core = (file) => import(pathToFileURL(resolve(desktop, '../../packages/core/dist', file)).href);
 // jszip is a core dependency; resolve it from there rather than adding it to the desktop app.
 const JSZip = createRequire(resolve(desktop, '../../packages/core/package.json'))('jszip');
-const { readExportFiles } = await core('services/chatImport/archive.js');
-const { parseChatExport } = await core('services/chatImport/parse.js');
+const { parseExportInWorker } = await core('services/chatImport/parseClient.js');
 const { buildChatImportPreview, importChatExport, importedSessionName } = await core('services/chatImport/importer.js');
 const { SqliteSessionAdapter } = await core('services/storage/providers/sqlite/sqliteProvider.js');
 const { preferencesSchema } = await core('services/settings/preferences.js');
@@ -44,7 +43,8 @@ const conversation = {
 const zip = new JSZip();
 zip.file('conversations.json', JSON.stringify([conversation]));
 zip.file('chat.html', '<html></html>');
-const exportBytes = await zip.generateAsync({ type: 'uint8array' });
+const exportFile = join(process.env.FLEXCREW_HOME, 'chatgpt-export.zip');
+writeFileSync(exportFile, await zip.generateAsync({ type: 'uint8array' }));
 
 const state = {
   sessionName: 'chat-smoke', agentMode: 'chat', model: 'offline-smoke', messages: [], processing: false, projectRoot: process.env.FLEXCREW_HOME,
@@ -65,7 +65,8 @@ ipcMain.handle('agent:switch-session', (_event, name) => { switchedTo = name; st
 // Same routing as main/ipc/chatImportHandlers.ts, against the real core parser and storage.
 let pending = null;
 ipcMain.handle('chat-import:pick', async () => {
-  const parsed = parseChatExport(await readExportFiles('chatgpt-export.zip', exportBytes));
+  // The real worker bundle the app ships (out/main/chatImportWorker.js), on a real file.
+  const parsed = await parseExportInWorker(resolve(desktop, 'out/main/chatImportWorker.js'), exportFile, 'chatgpt-export.zip');
   pending = { token: 'smoke-token', parsed };
   return buildChatImportPreview(parsed, 'chatgpt-export.zip', pending.token, sessions);
 });

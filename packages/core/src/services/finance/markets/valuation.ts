@@ -1,7 +1,8 @@
 import type { FinanceHolding } from '../../../types/finance.js';
-import type { FxRate, MarketQuote, PortfolioValuation } from '../../../types/financeMarkets.js';
+import type { FxRate, MarketQuote, PortfolioRisk, PortfolioValuation, PriceHistory } from '../../../types/financeMarkets.js';
 import { MarketDataError } from './errors.js';
 import { valuePortfolio, type Lookup } from './portfolio.js';
+import { computePortfolioRisk } from './portfolioRisk.js';
 import { FRESH_QUOTE_MAX_AGE_MS, type MarketDataService } from './service.js';
 
 /**
@@ -36,4 +37,35 @@ export async function valueHoldings(
     holdings, baseCurrency, quotes, rates,
     priceProvider: service.priceProviderLabel, fxProvider: service.fxProviderLabel, valuedAt: (options.now ?? (() => new Date()))().toISOString(),
   });
+}
+
+/** Trading days of history used for portfolio risk: about five months, within free plan limits. */
+export const PORTFOLIO_RISK_DAYS = 100;
+
+/**
+ * Fetch each holding's daily history and today's exchange rates, then measure the portfolio.
+ * All history requests share one pacing budget, so a large portfolio on a free plan reports
+ * the limit for the remaining holdings instead of waiting for many minutes.
+ */
+export async function measurePortfolioRisk(service: MarketDataService, holdings: FinanceHolding[], baseCurrency: string, days = PORTFOLIO_RISK_DAYS): Promise<PortfolioRisk> {
+  const pacing = service.newBudget();
+  const histories: Record<string, Lookup<PriceHistory>> = {};
+  for (const holding of holdings) {
+    try {
+      histories[holding.symbol] = { value: await service.history(holding.symbol, days, { pacing }) };
+    } catch (error) {
+      if (!(error instanceof MarketDataError)) throw error;
+      histories[holding.symbol] = { error: error.message };
+    }
+  }
+  const rates: Record<string, Lookup<FxRate>> = {};
+  for (const currency of new Set(holdings.map((holding) => holding.currency).filter((value) => value !== baseCurrency))) {
+    try {
+      rates[currency] = { value: await service.fxRate(currency, baseCurrency) };
+    } catch (error) {
+      if (!(error instanceof MarketDataError)) throw error;
+      rates[currency] = { error: error.message };
+    }
+  }
+  return computePortfolioRisk({ holdings, baseCurrency, histories, rates, priceProvider: service.priceProviderLabel, fxProvider: service.fxProviderLabel });
 }

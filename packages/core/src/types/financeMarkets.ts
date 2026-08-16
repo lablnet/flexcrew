@@ -136,3 +136,30 @@ export interface RiskMetrics {
   drawdownTrough: string | null;
   notes: string[];
 }
+
+/**
+ * What the holdings you have today would have done over a past period: today's quantities
+ * valued at each day's closing price, converted at today's exchange rates. Descriptive only.
+ */
+export interface PortfolioRisk {
+  baseCurrency: string;
+  from: string;
+  to: string;
+  /** Trading days every included holding has a price for. */
+  observations: number;
+  periodReturnPercent: number;
+  annualizedVolatilityPercent: number | null;
+  maxDrawdownPercent: number;
+  drawdownPeak: string | null;
+  drawdownTrough: string | null;
+  holdings: Array<{ symbol: string; weightPercent: number | null; periodReturnPercent: number; annualizedVolatilityPercent: number | null }>;
+  /** Holdings left out, with the reason (no history, a currency mismatch, no rate). */
+  excluded: Array<{ symbol: string; reason: string }>;
+  /** Correlation of daily returns between included holdings (-1 to 1); null when undefined. */
+  correlations: { symbols: string[]; matrix: Array<Array<number | null>> };
+  /** Portfolio value per day in minor units of the base currency. */
+  valueHistory: Array<{ date: string; value: number }>;
+  priceProvider: string | null;
+  fxProvider: string;
+  notes: string[];
+}

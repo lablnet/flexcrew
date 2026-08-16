@@ -59,7 +59,7 @@ export interface MarketDataServiceOptions {
 }
 
 /** Wait time still allowed for the current batch of lookups. */
-interface PacingBudget {
+export interface PacingBudget {
   remainingMs: number;
 }
 
@@ -136,13 +136,13 @@ export class MarketDataService {
     return results;
   }
 
-  async history(symbolInput: string, days: number): Promise<PriceHistory> {
+  async history(symbolInput: string, days: number, options: LookupOptions = {}): Promise<PriceHistory> {
     const prices = this.requirePrices();
     const symbol = normalizeSymbol(symbolInput);
     if (!Number.isSafeInteger(days) || days < 2 || days > MAX_HISTORY_DAYS) {
       throw new MarketDataError('invalid_input', `Ask for between 2 and ${MAX_HISTORY_DAYS} days of history.`);
     }
-    const budget = this.newBudget();
+    const budget = options.pacing ?? this.newBudget();
     return this.cached(this.priceKey('history', `${symbol}:${days}`), this.ttl.historyMs, () =>
       this.paced(prices, budget, () => prices.dailyHistory(symbol, days)));
   }
@@ -157,7 +157,8 @@ export class MarketDataService {
     return this.cached(`fx:${fx.id}:${base}:${quote}:${date ?? 'latest'}`, ttl, () => fx.rate(base, quote, date));
   }
 
-  private newBudget(): PacingBudget {
+  /** A wait budget shared by several lookups made for one answer (see DEFAULT_MAX_PACING_WAIT_MS). */
+  newBudget(): PacingBudget {
     return { remainingMs: this.options.maxPacingWaitMs ?? DEFAULT_MAX_PACING_WAIT_MS };
   }
 

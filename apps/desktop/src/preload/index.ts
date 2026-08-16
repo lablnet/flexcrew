@@ -620,7 +620,7 @@ const agentApi = {
   },
   testCommands: () => ipcRenderer.invoke('tests:commands'),
   testRunState: () => ipcRenderer.invoke('tests:state'),
-  runTests: (name?: string) => ipcRenderer.invoke('tests:run', name),
+  runTests: (name?: string, failure?: number) => ipcRenderer.invoke('tests:run', name, failure),
   stopTests: () => ipcRenderer.invoke('tests:stop'),
   onTestRunEvent: (cb: (state: import('@flexcrew/core/services/testing/testRunManager.js').TestRunState) => void) => {
     const sub = (_: unknown, state: import('@flexcrew/core/services/testing/testRunManager.js').TestRunState) => cb(state);

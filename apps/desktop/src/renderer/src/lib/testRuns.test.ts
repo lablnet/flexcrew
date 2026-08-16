@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { TestRunState } from '@flexcrew/core/services/testing/testRunManager.js';
 import { formatDuration, resolveFailurePath, testRunView } from './testRuns.js';
 
-const state = (over: Partial<TestRunState>): TestRunState => ({ owner: 'c', status: 'idle', report: null, tail: '', ...over });
+const state = (over: Partial<TestRunState>): TestRunState => ({ owner: 'c', history: [], status: 'idle', report: null, tail: '', ...over });
 
 describe('testRunView', () => {
   it('starts idle and offers Run only when a command exists', () => {
@@ -50,3 +50,14 @@ describe('resolveFailurePath', () => {
     expect(resolveFailurePath('/p/app', '/p/app')).toBeNull();
   });
 });
+
+describe('test history', () => {
+  it('describes earlier runs one line each', () => {
+    const view = testRunView(state({ status: 'passed', history: [
+      { name: 'test', status: 'passed', startedAt: 0, durationMs: 4000, passed: 5, failed: 0 },
+      { name: 'test', status: 'failed', startedAt: 0, durationMs: 65000, passed: 3, failed: 2 },
+    ] }), true);
+    expect(view.history[1]).toEqual({ label: 'Failed · test · 2 failed, 3 passed · 1 min 5 s', tone: 'bad' });
+  });
+});
+

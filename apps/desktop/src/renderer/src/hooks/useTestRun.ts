@@ -44,10 +44,10 @@ export function useTestRun({ sessionName, root }: { sessionName: string | undefi
   const chosen = selected ?? commands[0]?.name;
   const view = useMemo(() => testRunView(state, commands.length > 0), [state, commands.length]);
 
-  const run = useCallback(async () => {
+  const run = useCallback(async (failure?: number) => {
     setError(null);
     try {
-      setState(await window.agentApi.runTests(chosen));
+      setState(await window.agentApi.runTests(chosen, failure));
     } catch (failure) {
       setError(ipcErrorMessage(failure, 'The tests could not be started.'));
     }
@@ -69,6 +69,8 @@ export function useTestRun({ sessionName, root }: { sessionName: string | undefi
     view,
     error,
     run,
+    /** Run only the failed test at this position of the last run. */
+    runOne: useCallback((index: number) => run(index), [run]),
     stop,
     fix: useCallback((finding: Finding) => queue.submit(fixFindingMessage(finding)), [queue]),
     fixAll: useCallback(() => { if (view.failures.length) queue.submit(fixAllFindingsMessage(view.failures)); }, [queue, view.failures]),

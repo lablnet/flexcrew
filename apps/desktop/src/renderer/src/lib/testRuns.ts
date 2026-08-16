@@ -20,6 +20,8 @@ export interface TestRunView {
   /** The end of the output of a run whose format could not be read. */
   rawTail: string;
   message?: string;
+  /** Earlier runs of this chat, newest first, one line each. */
+  history: Array<{ label: string; tone: TestTone }>;
 }
 
 const HEADLINES: Record<TestRunStatus, string> = {
@@ -55,6 +57,10 @@ export function testRunView(state: TestRunState | null, hasCommand: boolean): Te
     failures,
     hiddenFailures: report ? Math.max(0, report.failed - report.failures.length) : 0,
     rawTail: state?.tail ?? '',
+    history: (state?.history ?? []).map(run => ({
+      label: `${HEADLINES[run.status]} · ${run.name}${run.passed !== null ? ` · ${run.failed ?? 0} failed, ${run.passed} passed` : ''}${formatDuration(0, run.durationMs) ? ` · ${formatDuration(0, run.durationMs)}` : ''}`,
+      tone: TONES[run.status],
+    })),
     ...(state?.message ? { message: state.message } : {}),
   };
 }

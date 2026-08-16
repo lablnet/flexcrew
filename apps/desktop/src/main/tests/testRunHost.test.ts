@@ -45,6 +45,8 @@ describe('test run handlers', () => {
     call('tests:run', undefined);
     expect(started).toEqual([['code-1', '/p', 'unit'], ['code-1', '/p', undefined]]);
     expect(() => call('tests:run', 5)).toThrow(/Invalid test name/);
+    expect(() => call('tests:run', undefined, -1)).toThrow(/Invalid failed test/);
+    expect(() => call('tests:run', undefined, 'x')).toThrow(/Invalid failed test/);
     expect(() => call('tests:run', 'x'.repeat(201))).toThrow(/Invalid test name/);
   });
 

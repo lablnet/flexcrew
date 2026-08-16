@@ -1,3 +1,4 @@
+import { shellQuote } from '../../utils/shellQuote.js';
 /**
  * Which test commands a project offers: the ones written in `launch.json` first, then the
  * `test*` / `e2e*` scripts of its package.json (named by script, run through its package manager).
@@ -44,4 +45,28 @@ export function chooseTestCommand(offered: OfferedTestCommand[], name?: string):
   }
   const found = offered.find(test => test.name.toLowerCase() === name.toLowerCase());
   return found ? { ok: true, command: found } : { ok: false, reason: `No test named "${name}". Known: ${offered.map(test => test.name).join(', ')}.` };
+}
+
+/**
+ * The command that runs only `failure` again, when the runner is one we know how to narrow:
+ * Vitest and Jest (`-t`, through `--` for package scripts), pytest (`-k`), Go (`-run`), Cargo
+ * (the name) and Mocha (`--grep`). The name is quoted for the shell; null means "run them all".
+ */
+export function singleTestCommand(command: string, failure: { name: string }, script?: string): string | null {
+  const name = failure.name.trim();
+  // A runner's own path or a suite heading in the name is not a filter; keep to a plain test title.
+  if (!name || name.length > 200 || /[\0\n\r]/.test(name)) return null;
+  const pattern = shellQuote(name);
+  const words = command.trim();
+  // A package script is narrowed by what the script runs; the filter goes after `--` to reach it.
+  const isScript = /^(npm|pnpm|yarn|bun)\s+(run\s+)?[\w:-]+\s*$/.test(words);
+  const runner = isScript ? script ?? '' : words;
+  const tail = isScript ? (words.startsWith('yarn') ? ' ' : ' -- ') : ' ';
+  if (/\b(vitest|jest)\b/.test(runner)) return `${words}${tail}-t ${pattern}`;
+  if (/\bmocha\b/.test(runner)) return `${words}${tail}--grep ${pattern}`;
+  if (/\bpytest\b/.test(runner)) return `${words}${tail}-k ${pattern}`;
+  if (isScript) return null;
+  if (/^go test\b/.test(words)) return `${words} -run ${shellQuote(`^${name.replace(/[^A-Za-z0-9_]/g, '_')}$`)}`;
+  if (/^cargo test\b/.test(words)) return `${words} ${pattern}`;
+  return null;
 }

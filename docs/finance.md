@@ -127,6 +127,26 @@ guesses it, because Alpha Vantage does not report one and a wrong currency would
 holding. Holdings are part of the workspace draft like everything else, so they are kept only
 after **Save workspace**. Up to 200 holdings per workspace.
 
+### Importing a brokerage statement
+
+**Import statement…** in the Portfolio tab reads the positions (or holdings) export from your
+broker, as CSV or XLSX. The file is read on your computer and formulas are never run.
+
+1. Choose the file, then the sheet if it has several.
+2. Match the columns. Symbol and quantity are required; total cost, currency and name are
+   optional. FlexCrew suggests columns from common header names, and you can change each one.
+3. Choose a currency for rows without one (or map a currency column).
+4. Choose what happens to your current holdings. **Update** changes holdings whose symbol is in
+   the statement and adds new ones, keeping the rest (useful with several accounts).
+   **Replace** makes the statement your full list.
+5. Choose **Add to draft**, then **Save workspace**.
+
+Rows for the same symbol (separate lots) are added together exactly. A total cost is kept only
+when every lot has one. Rows without a symbol (totals, cash lines), short positions (negative
+quantities) and rows FlexCrew cannot read are skipped, and the first few are listed with the
+reason. Amounts may include currency signs and comma thousands grouping, such as `$1,234.50`.
+Decimal commas such as `1,5` are refused rather than guessed.
+
 ### Valuation
 
 The Portfolio tab values each holding as quantity × latest price, then converts it into the

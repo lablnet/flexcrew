@@ -30,7 +30,7 @@ export function ChatHistorySettings(props: ChatHistoryOptions) {
         </div>
       </div>
 
-      <ChatImportCard onImported={props.onImported} onOpenChat={props.onOpenChat} />
+      <ChatImportCard disabled={props.deleteBlocked} onImported={props.onImported} onOpenChat={props.onOpenChat} />
 
       {h.notice && (
         <div role="status" className="flex items-center justify-between gap-3 rounded-xl border border-emerald-500/25 bg-emerald-500/[0.07] px-4 py-2.5 text-sm text-white">

@@ -4,7 +4,7 @@ import { EMPTY_AUTOMATION_FORM, automationFormProblem, automationToForm, formToA
 
 describe('schedule automation form', () => {
   it('round-trips through what the host accepts', () => {
-    const form = { trigger: 'issue-label' as const, branch: '', label: ' bug ', worktree: true, draftPullRequest: true, maxMinutes: 20 };
+    const form = { trigger: 'issue-label' as const, branch: '', label: ' bug ', worktree: true, draftPullRequest: true, maxMinutes: 20, maxUsd: '' };
     const saved = normalizeAutomation(formToAutomation(form))!;
     expect(saved).toEqual({ trigger: { kind: 'issue-label', label: 'bug' }, worktree: true, draftPullRequest: true, maxMinutes: 20 });
     expect(automationToForm(saved)).toEqual({ ...form, label: 'bug' });
@@ -24,3 +24,16 @@ describe('schedule automation form', () => {
     expect(automationFormProblem({ ...EMPTY_AUTOMATION_FORM, maxMinutes: 0 })).toContain('1 to 240');
   });
 });
+
+describe('spending limit field', () => {
+  it('is sent as a number only when filled in, and checked before saving', () => {
+    const form = { ...EMPTY_AUTOMATION_FORM, worktree: true };
+    expect(formToAutomation(form)).not.toHaveProperty('maxUsd');
+    expect(formToAutomation({ ...form, maxUsd: '2.5' })).toMatchObject({ maxUsd: 2.5 });
+    expect(automationFormProblem({ ...form, maxUsd: '0' })).toContain('$0.01 to $100');
+    expect(automationFormProblem({ ...form, maxUsd: '500' })).toContain('$0.01 to $100');
+    expect(automationFormProblem({ ...form, maxUsd: '3' })).toBeNull();
+    expect(automationToForm({ trigger: { kind: 'time' }, worktree: true, draftPullRequest: false, maxMinutes: 30, maxUsd: 4 }).maxUsd).toBe('4');
+  });
+});
+

@@ -9,6 +9,15 @@ import {
 import type { PullRequestDeps } from '../../../src/services/git/pullRequestService.js';
 import type { CliRunner, GitHostPort, PullRequest } from '../../../src/services/git/pullRequests.js';
 
+describe('spending cap of a triggered run', () => {
+  it('keeps a valid cap in whole cents and leaves it out when empty or zero', () => {
+    expect(normalizeAutomation({ worktree: true, maxUsd: 2.5 })).toMatchObject({ maxUsd: 2.5 });
+    expect(normalizeAutomation({ worktree: true, maxUsd: 1.234 })).toMatchObject({ maxUsd: 1.23 });
+    expect(normalizeAutomation({ worktree: true, maxUsd: 0 })).not.toHaveProperty('maxUsd');
+    expect(normalizeAutomation({ worktree: true })).not.toHaveProperty('maxUsd');
+  });
+});
+
 describe('normalizeAutomation', () => {
   it('returns null for a plain schedule and fills defaults', () => {
     for (const plain of [undefined, null, {}, { trigger: { kind: 'time' } }, { worktree: false }]) expect(normalizeAutomation(plain)).toBeNull();
@@ -25,6 +34,9 @@ describe('normalizeAutomation', () => {
     ['label list', { trigger: { kind: 'issue-label', label: 'a,b' } }],
     ['label flag', { trigger: { kind: 'issue-label', label: '--repo' } }],
     ['pull request without worktree', { draftPullRequest: true }],
+    ['spending limit too small', { worktree: true, maxUsd: 0.001 }],
+    ['spending limit too large', { worktree: true, maxUsd: 1000 }],
+    ['text spending limit', { worktree: true, maxUsd: '5' }],
     ['zero minutes', { worktree: true, maxMinutes: 0 }],
     ['too many minutes', { worktree: true, maxMinutes: 9999 }],
     ['text minutes', { worktree: true, maxMinutes: '30' }],

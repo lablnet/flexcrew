@@ -16,6 +16,10 @@ export interface TriggeredRunDeps {
   git: PullRequestDeps;
   /** Give the open (fresh) Code chat its own worktree; returns its branch. */
   enableWorktree(): Promise<string | null>;
+  /** The chat's own spending cap, and what it has used (estimated dollars). */
+  spend?: { setCap(sessionName: string, usd: number | null): void; usd(sessionName: string): number };
+  /** Injected so the check is tested without waiting. */
+  every?(action: () => void, ms: number): () => void;
 }
 
 export function createTriggeredRuns(deps: TriggeredRunDeps) {
@@ -52,6 +56,20 @@ export function createTriggeredRuns(deps: TriggeredRunDeps) {
     prompt(task: ScheduledTask, payload?: string): string | null {
       const automation = deps.store.get(task.id);
       return automation ? triggeredRunPrompt(task, automation, payload) : null;
+    },
+
+    /**
+     * Give the run's chat its own spending cap and stop it (`onOver`) when it is reached, because
+     * nobody is there to press Resume. Returns what to call when the run ends.
+     */
+    watchSpend(task: ScheduledTask, sessionName: string, onOver: () => void): () => void {
+      const cap = deps.store.get(task.id)?.maxUsd;
+      if (!cap || !deps.spend) return () => undefined;
+      deps.spend.setCap(sessionName, cap);
+      const stopTimer = (deps.every ?? ((action, ms) => { const id = setInterval(action, ms); return () => clearInterval(id); }))(() => {
+        if (deps.spend!.usd(sessionName) >= cap) onOver();
+      }, 2_000);
+      return () => { stopTimer(); deps.spend!.setCap(sessionName, null); };
     },
 
     capMs(task: ScheduledTask): number | null {

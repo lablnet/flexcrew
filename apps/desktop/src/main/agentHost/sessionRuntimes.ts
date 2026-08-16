@@ -8,7 +8,7 @@ import { Notification } from 'electron';
 import { getFlexCrewHome } from '@flexcrew/core/paths/flexcrewPaths.js';
 import { SessionRuntimeRegistry } from '@flexcrew/core/agent/sessionRuntime.js';
 import { DailyUsageStore } from '@flexcrew/core/services/budget/dailyUsageStore.js';
-import { describeBudgetBreach, raisedLimit, type BudgetKey, type UsageLimits } from '@flexcrew/core/services/budget/usageBudget.js';
+import { describeBudgetBreach, raisedLimit, withCostCap, type BudgetKey, type UsageLimits } from '@flexcrew/core/services/budget/usageBudget.js';
 import type { DesktopPreferences } from '@flexcrew/core/services/settings/preferences.js';
 import { desktopSettings } from '../settings/settingsService.js';
 import { getPrimaryWindow } from '../windowRegistry.js';
@@ -33,6 +33,18 @@ export function onSessionRuntimeChange(listener: (sessionName: string) => void):
 
 let registry: SessionRuntimeRegistry | null = null;
 let dayUsage: DailyUsageStore | null = null;
+/** Spending caps that belong to one chat (an unattended triggered run), on top of the Settings limits. */
+const costCaps = new Map<string, number>();
+
+/** Give a chat a cap of its own (null removes it). A chat at its cap waits at the gate like any chat at a limit. */
+export function setSessionCostCap(sessionName: string, usd: number | null): void {
+  if (usd && usd > 0) costCaps.set(sessionName, usd); else costCaps.delete(sessionName);
+}
+
+/** What the chat has used so far, in estimated dollars. */
+export function sessionUsageUsd(sessionName: string): number {
+  return sessionRuntimes().get(sessionName)?.usage.usd ?? 0;
+}
 
 /** Created on first use, after the app knows its data folder. */
 export function sessionRuntimes(): SessionRuntimeRegistry {
@@ -40,7 +52,7 @@ export function sessionRuntimes(): SessionRuntimeRegistry {
     dayUsage = new DailyUsageStore(join(getFlexCrewHome(), 'usage', 'daily.json'));
     registry = new SessionRuntimeRegistry({
       dayUsage,
-      limits: () => limitsFromPreferences(desktopSettings.store.read().preferences),
+      limits: sessionName => withCostCap(limitsFromPreferences(desktopSettings.store.read().preferences), costCaps.get(sessionName)),
       onChange: sessionName => listeners.forEach(listener => listener(sessionName)),
       onPaused: (_sessionName, breach) => {
         // The pause shows in the chat; a notification is only for when the app is not in front.

@@ -209,6 +209,8 @@ export function createDesktopSchedules(deps: ScheduleDependencies) {
     // A triggered run is stopped at its time cap; a plain schedule has none.
     const capMs = deps.automation?.capMs(task) ?? null;
     let timedOut = false;
+    let overBudget = false;
+    let stopWatchingSpend: () => void = () => undefined;
     const capTimer = capMs ? setTimeout(() => { timedOut = true; deps.interrupt?.(); }, capMs) : undefined;
 
     try {
@@ -224,6 +226,8 @@ export function createDesktopSchedules(deps: ScheduleDependencies) {
 
       // The fresh chat moves into its own worktree before anything is sent.
       await deps.automation?.prepareChat(task);
+      // An unattended run has its own spending cap: at the cap it is stopped, not left waiting for Resume.
+      stopWatchingSpend = deps.automation?.watchSpend(task, sessionName, () => { overBudget = true; deps.interrupt?.(); }) ?? stopWatchingSpend;
       // The run's permission mode is the one fixed by the schedule. It is set on the run's own
       // chat after it is (re)opened, because opening a chat starts from the mode in Settings.
       if (task.permissionMode && session.config && session.boot) {
@@ -237,6 +241,7 @@ export function createDesktopSchedules(deps: ScheduleDependencies) {
         throw new Error('Could not start the run. Select a workspace folder and try again.');
       }
       if (timedOut) throw new Error(`The run was stopped at its time limit (${Math.round(capMs! / 60_000)} minutes).`);
+      if (overBudget) throw new Error('The run was stopped at its spending limit.');
 
       const pullRequestNote = await deps.automation?.finish(task, session.boot!.agent.workspace.root);
       const summary = [extractLastAssistantSummary(session.boot!.agent), pullRequestNote].filter(Boolean).join('\n');
@@ -278,6 +283,7 @@ export function createDesktopSchedules(deps: ScheduleDependencies) {
       throw e;
     } finally {
       clearTimeout(capTimer);
+      stopWatchingSpend();
       if (snapshot && viewingScheduleRun?.runId !== runId) {
         try {
           await restoreSessionSnapshot(snapshot);

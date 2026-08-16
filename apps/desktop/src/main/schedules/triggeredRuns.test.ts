@@ -13,7 +13,9 @@ let dir: string;
 beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fc-trig-')); });
 afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
 
-function setup(options: { worktreeBranch?: string | null } = {}) {
+function setup(options: { worktreeBranch?: string | null; spend?: { setCap(name: string, usd: number | null): void; usd(name: string): number } } = {}) {
+  const timers: Array<() => void> = [];
+  let timerStopped = false;
   let issues: IssueSummary[] = [];
   let openPr: PullRequest | null = null;
   const created: boolean[] = [];
@@ -41,8 +43,10 @@ function setup(options: { worktreeBranch?: string | null } = {}) {
   const runs = createTriggeredRuns({
     store, git: { run, adapter: kind => (kind === 'github' ? adapter : null) },
     enableWorktree: async () => (options.worktreeBranch === undefined ? 'flexcrew/sched-x' : options.worktreeBranch),
+    spend: options.spend,
+    every: action => { timers.push(action); return () => { timerStopped = true; }; },
   });
-  return { runs, store, created, PR, setIssues: (next: IssueSummary[]) => { issues = next; }, setOpenPr: (next: PullRequest | null) => { openPr = next; } };
+  return { runs, store, created, timers, stopped: () => timerStopped, PR, setIssues: (next: IssueSummary[]) => { issues = next; }, setOpenPr: (next: PullRequest | null) => { openPr = next; } };
 }
 
 describe('triggered runs', () => {
@@ -102,3 +106,33 @@ describe('triggered runs', () => {
     expect(await runs.poll(tasks, () => false, start)).toBe(0);
   });
 });
+
+describe('spending cap of a run', () => {
+  it('gives the chat its cap, stops the run when the cap is reached, and takes the cap away at the end', () => {
+    const caps: Array<[string, number | null]> = [];
+    let used = 0;
+    const { runs, timers, stopped } = setup({ spend: { setCap: (name, usd) => caps.push([name, usd]), usd: () => used } });
+    runs.save('s1', { worktree: true, maxUsd: 2 });
+    let over = 0;
+    const done = runs.watchSpend(task('s1'), 'chat-1', () => { over += 1; });
+    expect(caps).toEqual([['chat-1', 2]]);
+    timers[0]!();
+    expect(over).toBe(0);
+    used = 2.01;
+    timers[0]!();
+    expect(over).toBe(1);
+    done();
+    expect(caps.at(-1)).toEqual(['chat-1', null]);
+    expect(stopped()).toBe(true);
+  });
+
+  it('does nothing without a cap', () => {
+    const caps: unknown[] = [];
+    const { runs, timers } = setup({ spend: { setCap: (...args) => caps.push(args), usd: () => 99 } });
+    runs.save('s2', { worktree: true });
+    runs.watchSpend(task('s2'), 'chat-2', () => undefined)();
+    expect(caps).toEqual([]);
+    expect(timers).toEqual([]);
+  });
+});
+

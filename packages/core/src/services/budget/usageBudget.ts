@@ -55,6 +55,13 @@ export function findBudgetBreach(limits: UsageLimits, session: UsageTotals, day:
   return null;
 }
 
+/** The tighter of the Settings chat limit and a cap of the chat's own, in dollars (an unattended run). */
+export function withCostCap(limits: UsageLimits, cap: number | undefined): UsageLimits {
+  if (!cap || cap <= 0) return limits;
+  const own = limits.sessionUsd && limits.sessionUsd > 0 ? Math.min(limits.sessionUsd, cap) : cap;
+  return { ...limits, sessionUsd: own };
+}
+
 /**
  * The allowance after Resume: the reached limit gets one more full limit of room (repeatedly, if
  * usage is already far past it), so a resumed chat stops again instead of running without bound.

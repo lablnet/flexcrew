@@ -196,3 +196,13 @@ describe('DailyUsageStore', () => {
     expect(Object.keys(JSON.parse(fs.readFileSync(file, 'utf8')))).toHaveLength(35);
   });
 });
+
+describe('withCostCap', () => {
+  it('uses the tighter of the Settings limit and the chat\'s own cap', async () => {
+    const { withCostCap } = await import('../../../src/services/budget/usageBudget.js');
+    expect(withCostCap({ dayUsd: 9 }, 2)).toEqual({ dayUsd: 9, sessionUsd: 2 });
+    expect(withCostCap({ sessionUsd: 1 }, 2).sessionUsd).toBe(1);
+    expect(withCostCap({ sessionUsd: 5 }, 2).sessionUsd).toBe(2);
+    expect(withCostCap({ sessionUsd: 5 }, undefined)).toEqual({ sessionUsd: 5 });
+  });
+});

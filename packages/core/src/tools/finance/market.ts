@@ -7,10 +7,10 @@ import { MarketDataError } from '../../services/finance/markets/errors.js';
 import { computeRiskMetrics } from '../../services/finance/markets/risk.js';
 import { getMarketDataService } from '../../services/finance/markets/runtime.js';
 import { MAX_HISTORY_DAYS, MAX_SYMBOLS_PER_REQUEST } from '../../services/finance/markets/service.js';
-import { valueHoldings } from '../../services/finance/markets/valuation.js';
+import { measurePortfolioRisk, valueHoldings } from '../../services/finance/markets/valuation.js';
 
 const schema = z.object({
-  operation: z.enum(['portfolio', 'quote', 'history', 'risk', 'fx', 'convert']),
+  operation: z.enum(['portfolio', 'portfolio_risk', 'quote', 'history', 'risk', 'fx', 'convert']),
   symbols: z.array(z.string().max(24)).min(1).max(MAX_SYMBOLS_PER_REQUEST).optional().describe('Ticker symbols for quote'),
   symbol: z.string().max(24).optional().describe('One ticker symbol for history / risk'),
   days: z.number().int().min(2).max(MAX_HISTORY_DAYS).optional().describe('Trading days of history (default 100)'),
@@ -33,7 +33,7 @@ const SOURCE_NOTE = 'Cite the provider, the as-of date of each price and the dat
 export class FinanceMarketTool extends CoreTool<typeof schema> {
   name = 'finance_market';
   description =
-    'Live market data for Finance (read-only). Operations: portfolio (value the saved workspace holdings at the latest prices, converted into the workspace currency), quote (latest price for up to 20 symbols), history (daily closes for one symbol), risk (historical return, annualized volatility and maximum drawdown for one symbol), fx (exchange rate base→quote, optionally for a date), convert (integer minor units from base to quote). Money is integer minor units; prices and rates are exact decimal strings. Only works when the user has turned on market data in Settings; never invent a price or rate when it returns an error.';
+    'Live market data for Finance (read-only). Operations: portfolio (value the saved workspace holdings at the latest prices, converted into the workspace currency), portfolio_risk (what the current holdings would have done over the last ~100 trading days: portfolio return, volatility, largest fall, correlations between holdings and value over time), quote (latest price for up to 20 symbols), history (daily closes for one symbol), risk (historical return, annualized volatility and maximum drawdown for one symbol), fx (exchange rate base→quote, optionally for a date), convert (integer minor units from base to quote). Money is integer minor units; prices and rates are exact decimal strings. Only works when the user has turned on market data in Settings; never invent a price or rate when it returns an error.';
   schema = schema;
 
   async _call(input: z.infer<typeof schema>): Promise<string> {
@@ -57,6 +57,17 @@ export class FinanceMarketTool extends CoreTool<typeof schema> {
           workspace: { id: workspace.id, revision: workspace.revision, name: workspace.name, currency: workspace.data.currency },
           units: 'integer minor units (100 = 1.00)',
           valuation: await valueHoldings(service, holdings, workspace.data.currency),
+        };
+      }
+      case 'portfolio_risk': {
+        const workspace = financeContext();
+        const holdings = workspaceHoldings(workspace);
+        if (!holdings.length) return { message: 'This saved workspace has no holdings to measure.' };
+        return {
+          workspace: { id: workspace.id, revision: workspace.revision, name: workspace.name, currency: workspace.data.currency },
+          units: 'valueHistory in integer minor units (100 = 1.00); percentages are plain numbers',
+          risk: await measurePortfolioRisk(service, holdings, workspace.data.currency, input.days),
+          formulas: { dayValue: 'Σ today’s quantity × that day’s close × today’s rate', correlation: 'Pearson correlation of daily returns' },
         };
       }
       case 'quote':

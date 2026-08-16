@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BESIDE_IDLE, besideMessages, canSendBeside, reduceBeside, type BesideChatState } from './besideChat.js';
+import { BESIDE_IDLE, MAX_BESIDE_QUEUE, besideMessages, canSendBeside, enqueueBeside, isBesideCommand, nextBesideMessage, reduceBeside, type BesideChatState } from './besideChat.js';
 
 const chatState = (extra: Record<string, unknown> = {}) => ({ sessionName: 'code-b', processing: false, messages: [{ id: 'm1', role: 'user', kind: 'text', content: 'hi', timestamp: 't' }], ...extra }) as never;
 const run = (events: Array<[string, unknown]>, start: BesideChatState = BESIDE_IDLE) => events.reduce((current, [channel, payload]) => reduceBeside(current, channel, payload), start);
@@ -47,3 +47,25 @@ describe('chat beside the open one: sending', () => {
     expect(canSendBeside(run([['agent:approval-needed', { id: 'a', type: 'shell', details: '' }]], idle), 'go')).toBe(false);
   });
 });
+
+describe('chat beside the open one: waiting messages', () => {
+  const idle = { ...BESIDE_IDLE, state: { sessionName: 'c' } as never };
+  it('queues in order up to the cap and ignores empty text', () => {
+    expect(enqueueBeside([], '  ')).toBeNull();
+    expect(enqueueBeside(['a'], 'b')).toEqual(['a', 'b']);
+    expect(enqueueBeside(Array(MAX_BESIDE_QUEUE).fill('x'), 'y')).toBeNull();
+  });
+  it('sends the next one only when the chat is idle, not held, and needs nothing from the user', () => {
+    expect(nextBesideMessage(['a', 'b'], idle, false)).toBe('a');
+    expect(nextBesideMessage([], idle, false)).toBeNull();
+    expect(nextBesideMessage(['a'], idle, true)).toBeNull();
+    expect(nextBesideMessage(['a'], { ...idle, processing: true }, false)).toBeNull();
+    expect(nextBesideMessage(['a'], BESIDE_IDLE, false)).toBeNull();
+    expect(nextBesideMessage(['a'], { ...idle, approval: { id: 'a', type: 'shell', details: '' } as never }, false)).toBeNull();
+  });
+  it('knows a slash command, which cannot wait', () => {
+    expect(isBesideCommand('  /context')).toBe(true);
+    expect(isBesideCommand('hello /x')).toBe(false);
+  });
+});
+

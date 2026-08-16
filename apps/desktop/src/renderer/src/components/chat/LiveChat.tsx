@@ -30,15 +30,30 @@ export function LiveChat({ live }: { live: LiveChatController }) {
           This chat is asking you a question. Open it in the app to answer.
         </p>
       )}
+      {live.queue.length > 0 && (
+        <div aria-label="Waiting messages" className="shrink-0 border-t border-white/[0.08] px-3 py-1.5">
+          <p className="m-0 mb-1 flex items-center gap-2 text-[11px] text-subtle">
+            {live.held ? 'Waiting messages are held.' : 'Sent when this chat is idle:'}
+            {live.held && <button type="button" onClick={live.resume} className="cursor-pointer border-0 bg-transparent p-0 text-[11px] text-indigo-300 hover:underline">Resume</button>}
+          </p>
+          <ul className="m-0 max-h-20 list-none space-y-0.5 overflow-y-auto p-0">
+            {live.queue.map((message, index) => (
+              <li key={index} className="flex items-center gap-2 text-xs text-white">
+                <span className="min-w-0 flex-1 truncate">{message}</span>
+                <button type="button" onClick={() => live.removeQueued(index)} aria-label="Remove waiting message" className="cursor-pointer border-0 bg-transparent p-0 text-[11px] text-subtle hover:text-white">Remove</button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <form onSubmit={event => { event.preventDefault(); void live.send(); }} className="flex shrink-0 items-end gap-2 border-t border-white/[0.08] p-2.5">
         <textarea aria-label="Message to this chat" value={live.text} onChange={event => live.setText(event.target.value)} rows={2} disabled={!chat.state}
           onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void live.send(); } }}
           placeholder="Message this chat" className="min-h-0 flex-1 resize-none rounded-lg border border-white/10 bg-surface-input px-2.5 py-2 text-xs text-white outline-none focus:border-brand/50" />
-        {chat.processing ? (
+        {chat.processing && (
           <button type="button" onClick={live.stop} aria-label="Stop this chat" title="Stop" className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg bg-white/[0.08] text-white hover:bg-white/[0.14]"><Square size={13} className="fill-current" /></button>
-        ) : (
-          <button type="submit" disabled={!live.canSend} aria-label="Send to this chat" title="Send" className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg bg-brand/30 text-white hover:bg-brand/40 disabled:cursor-default disabled:opacity-40"><ArrowUp size={15} /></button>
         )}
+        <button type="submit" disabled={!live.canSend} aria-label="Send to this chat" title={chat.processing ? 'Send when this chat is idle' : 'Send'} className="grid size-8 shrink-0 cursor-pointer place-items-center rounded-lg bg-brand/30 text-white hover:bg-brand/40 disabled:cursor-default disabled:opacity-40"><ArrowUp size={15} /></button>
       </form>
     </>
   );

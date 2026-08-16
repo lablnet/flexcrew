@@ -1,4 +1,5 @@
 import { gitHostTokens } from '../git/gitHostTokensRuntime.js';
+import { parseTokenHost } from '../git/gitHostTokens.js';
 import { type IpcMainInvokeEvent } from 'electron';
 import { validateExistingAttachments } from '../attachmentValidation.js';
 import {
@@ -216,8 +217,8 @@ export function registerSessionIpcHandlers(
   handle('pr:create', (_e, input: unknown) => pullRequests.create(input));
   handle('pr:set-host-kind', (_e, host: unknown, kind: unknown) => pullRequests.setHostKind(host, kind));
   // A host without a command-line sign-in (Bitbucket Cloud) takes an access token the user pastes; it is never returned.
-  handle('pr:token-save', (_e, token: unknown) => { gitHostTokens.set('bitbucket-cloud', token); return pullRequests.status(); });
-  handle('pr:token-forget', () => { gitHostTokens.forget('bitbucket-cloud'); return pullRequests.status(); });
+  handle('pr:token-save', (_e, host: unknown, token: unknown) => { gitHostTokens.set(parseTokenHost(host), token); return pullRequests.status(); });
+  handle('pr:token-forget', (_e, host: unknown) => { gitHostTokens.forget(parseTokenHost(host)); return pullRequests.status(); });
   handle('pr:merge-when-ready', () => pullRequests.mergeWhenReady());
   handle('pr:set-auto-fix', (_e, on: unknown) => pullRequests.setAutoFix(on));
 

@@ -1,5 +1,8 @@
+import { createCurlCaller, curlQuote } from './curlApi.js';
 import { isSafeBranchName, type GitRemote } from '../gitHost.js';
 import { GitHostError, PR_LIMITS, type CheckRun, type CheckState, type CliRunner, type GitHostPort, type PullRequest, type ReviewComment } from '../pullRequests.js';
+
+export { curlQuote };
 
 const API = 'https://api.bitbucket.org/2.0';
 const NO_TOKEN = 'Bitbucket has no command-line sign-in FlexCrew can use. Create a repository or workspace access token (pull requests: read and write) and paste it in the pull request bar, or set BITBUCKET_ACCESS_TOKEN before starting FlexCrew.';
@@ -10,11 +13,6 @@ function parse(text: string, what: string): unknown {
   } catch {
     throw new GitHostError(`Bitbucket returned ${what} FlexCrew could not read.`);
   }
-}
-
-/** A value inside a curl config file's double quotes (`-K -`), so the token and body never reach the process list. */
-export function curlQuote(value: string): string {
-  return `"${value.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/\n/g, '\\n').replace(/\r/g, '\\r').replace(/\t/g, '\\t')}"`;
 }
 
 function pullRequest(value: unknown): PullRequest {
@@ -44,19 +42,7 @@ const STATUS: Record<string, CheckState> = { SUCCESSFUL: 'passing', FAILED: 'fai
  */
 export function createBitbucketAdapter(run: CliRunner, remote: Pick<GitRemote, 'owner' | 'repo'>, token: () => string | undefined): GitHostPort {
   const repo = `${API}/repositories/${encodeURIComponent(remote.owner)}/${encodeURIComponent(remote.repo)}`;
-  const call = async (cwd: string, request: { url: string; method?: 'GET' | 'POST'; body?: unknown; query?: Record<string, string>; accept?: string }, what: string): Promise<string> => {
-    const secret = token();
-    if (!secret) throw new GitHostError(NO_TOKEN);
-    const lines = [`url = ${curlQuote(request.url)}`, `header = ${curlQuote(`Authorization: Bearer ${secret}`)}`, `header = ${curlQuote(`Accept: ${request.accept ?? 'application/json'}`)}`];
-    if (request.method === 'POST') lines.push('request = "POST"', `header = ${curlQuote('Content-Type: application/json')}`, `data = ${curlQuote(JSON.stringify(request.body ?? {}))}`);
-    for (const [key, value] of Object.entries(request.query ?? {})) lines.push(`data-urlencode = ${curlQuote(`${key}=${value}`)}`);
-    if (request.query && request.method !== 'POST') lines.push('get');
-    // `-f` makes an HTTP error fail the command; `-sS` keeps the message but hides the progress meter.
-    const result = await run('curl', ['-sS', '-f', '--max-time', '30', '-K', '-'], { cwd, input: `${lines.join('\n')}\n` });
-    if (result.missing) throw new GitHostError('curl is not installed, and FlexCrew needs it to talk to Bitbucket.');
-    if (result.code !== 0) throw new GitHostError(`${what}: ${result.stderr.trim().split('\n').slice(-2).join(' ').replace(secret, '***').slice(0, 300) || 'the request failed.'}`);
-    return result.stdout;
-  };
+  const call = createCurlCaller(run, token, NO_TOKEN);
 
   return {
     kind: 'bitbucket-cloud',

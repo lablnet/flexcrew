@@ -21,7 +21,7 @@ export interface PullRequestBarModel {
   /** FlexCrew could not tell what kind of server this is; the bar asks once and remembers the answer. */
   askHostKind?: { host: string };
   /** Bitbucket Cloud has no command-line sign-in: the bar offers a field for an access token. */
-  askToken?: boolean;
+  askToken?: 'bitbucket-cloud' | 'bitbucket-server';
 }
 
 /** What a person can pick for a server FlexCrew could not name (the same list core validates against). */
@@ -38,7 +38,7 @@ export function pullRequestBarModel(view: PullRequestView | null, loading: boole
   const host = HOST_NAMES[view.hostKind ?? ''] ?? view.host ?? 'the host';
   if (view.mode === 'browser') {
     const unnamed = view.hostKind === 'unknown' && view.host ? { askHostKind: { host: view.host } } : {};
-    const token = view.hostKind === 'bitbucket-cloud' && /access token/i.test(view.reason ?? '') ? { askToken: true } : {};
+    const token = (view.hostKind === 'bitbucket-cloud' || view.hostKind === 'bitbucket-server') && /access token/i.test(view.reason ?? '') ? { askToken: view.hostKind } : {};
     return { ...none, ...unnamed, ...token, text: `${view.branch} → ${view.base}`, hint: view.reason ?? `FlexCrew cannot create pull requests on ${host} yet. It pushes the branch and opens the page.`, canCreate: true, createLabel: 'Push and open page' };
   }
   const pr = view.pullRequest;

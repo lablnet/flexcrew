@@ -426,14 +426,14 @@ export function revertSessionFile(input: unknown): RevertResult {
 /** How Git hosts are reached: the user's CLIs, and the server kinds they told us for self-hosted names. */
 const gitHostDeps: PullRequestDeps = {
   run: nodeCliRunner,
-  adapter: (kind, remote) => gitHostAdapter(kind, remote, undefined, () => gitHostTokens.get('bitbucket-cloud')),
+  adapter: (kind, remote) => gitHostAdapter(kind, remote, undefined, kind => (kind === 'bitbucket-cloud' || kind === 'bitbucket-server' ? gitHostTokens.get(kind) : undefined)),
   knownHosts: () => desktopSettings.store.read().preferences.gitHostKinds,
 };
 
 /** Git and the host CLIs run on the machine a remote chat works on. */
 function remoteGitDeps(connection: RemoteConnection): PullRequestDeps {
   const run = createRemoteCliRunner(connection, () => sshOptionsFor(connection));
-  return { ...gitHostDeps, run, adapter: (kind, remote) => gitHostAdapter(kind, remote, run, () => gitHostTokens.get('bitbucket-cloud')) };
+  return { ...gitHostDeps, run, adapter: (kind, remote) => gitHostAdapter(kind, remote, run, kind => (kind === 'bitbucket-cloud' || kind === 'bitbucket-server' ? gitHostTokens.get(kind) : undefined)) };
 }
 
 /** Remember what kind of server a self-hosted name is; only the saved answers change. */

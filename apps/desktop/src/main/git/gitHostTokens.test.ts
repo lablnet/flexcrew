@@ -2,7 +2,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { createGitHostTokens, validateToken } from './gitHostTokens.js';
+import { createGitHostTokens, parseTokenHost, validateToken } from './gitHostTokens.js';
 
 let dir: string;
 beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fc-tokens-')); });
@@ -37,5 +37,14 @@ describe('git host tokens', () => {
   it('refuses empty, spaced and over-long tokens in words', () => {
     for (const bad of [undefined, '', '   ', 'a b', 'a\nb', 'x'.repeat(1025), 5]) expect(() => validateToken(bad)).toThrow();
     expect(validateToken('ok-token')).toBe('ok-token');
+  });
+
+  it('keeps a token per host and reads each host\'s environment variable', () => {
+    const tokens = createGitHostTokens({ file: path.join(dir, 't.json'), vault: vault(), env: () => ({ BITBUCKET_ACCESS_TOKEN: 'cloud', BITBUCKET_SERVER_TOKEN: 'server' }) });
+    expect(tokens.get('bitbucket-server')).toBe('server');
+    tokens.set('bitbucket-server', 'mine');
+    expect(tokens.get('bitbucket-server')).toBe('mine');
+    expect(tokens.get('bitbucket-cloud')).toBe('cloud');
+    expect(() => parseTokenHost('github')).toThrow(/does not use/);
   });
 });

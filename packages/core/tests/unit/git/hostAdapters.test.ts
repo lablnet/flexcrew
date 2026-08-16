@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createAzureAdapter } from '../../../src/services/git/adapters/azureAdapter.js';
 import { createBitbucketAdapter, curlQuote } from '../../../src/services/git/adapters/bitbucketAdapter.js';
+import { createBitbucketServerAdapter } from '../../../src/services/git/adapters/bitbucketServerAdapter.js';
 import { createGiteaAdapter } from '../../../src/services/git/adapters/giteaAdapter.js';
 import { gitHostAdapter } from '../../../src/services/git/runtime.js';
 import { GitHostError, type CliRunner } from '../../../src/services/git/pullRequests.js';
@@ -187,7 +188,7 @@ describe('gitHostAdapter', () => {
     expect(gitHostAdapter('gitea', remote)?.kind).toBe('gitea');
     expect(gitHostAdapter('azure-devops', { ...remote, kind: 'azure-devops', owner: 'o/p' })?.kind).toBe('azure-devops');
     expect(gitHostAdapter('bitbucket-cloud', { ...remote, kind: 'bitbucket-cloud' })?.kind).toBe('bitbucket-cloud');
-    expect(gitHostAdapter('bitbucket-server', remote)).toBeNull();
+    expect(gitHostAdapter('bitbucket-server', { ...remote, kind: 'bitbucket-server' })?.kind).toBe('bitbucket-server');
     expect(gitHostAdapter('unknown', remote)).toBeNull();
     expect(gitHostAdapter('gitea')).toBeNull();
   });
@@ -257,5 +258,44 @@ describe('review comments and failed logs on the other hosts', () => {
     const log = await adapter.getFailedLog('/r', { id: 'status:x', name: 'Pipeline', state: 'failing', url: 'https://bitbucket.org/acme/api/pipelines/results/42' });
     expect(log).toBe('npm ERR! test failed');
     expect(await adapter.getFailedLog('/r', { id: 'a', name: 'b', state: 'failing', url: 'https://example.com/x' })).toBe('');
+  });
+});
+
+describe('Bitbucket Server adapter (REST 1.0 through curl)', () => {
+  const remote = { owner: 'PROJ', repo: 'api', host: 'git.example.com' };
+  const pr = { id: 4, title: 'Fix', state: 'OPEN', links: { self: [{ href: 'https://git.example.com/projects/PROJ/repos/api/pull-requests/4' }] }, fromRef: { displayId: 'feat/x', latestCommit: 'abcdef1234' }, toRef: { displayId: 'main' }, reviewers: [{ user: { name: 'rev' } }] };
+
+  it('finds and creates pull requests with the project key, keeping the token on stdin', async () => {
+    const { run, calls } = fake([[/pull-requests\?|get/, JSON.stringify({ values: [pr] })], [/request = "POST"/, JSON.stringify(pr)]]);
+    const adapter = createBitbucketServerAdapter(run, remote, () => 'tok');
+    expect(await adapter.findPullRequest('/r', 'feat/x')).toMatchObject({ number: 4, head: 'feat/x', base: 'main', state: 'open' });
+    expect(calls[0]!.input).toContain('projects/PROJ/repos/api/pull-requests');
+    expect(calls[0]!.input).toContain('at=refs/heads/feat/x');
+    expect(calls[0]!.args.join(' ')).not.toContain('tok');
+    await adapter.createPullRequest('/r', { title: 'T', body: 'B', head: 'feat/x', base: 'main', draft: true });
+    expect(calls[1]!.input).toContain('refs/heads/feat/x');
+    expect(calls[1]!.input).toContain('\\"key\\":\\"PROJ\\"');
+  });
+
+  it('reads build statuses of the head commit and comments from the activities, reviewers trusted', async () => {
+    const { run } = fake([
+      [/\/pull-requests\/4\/activities/, JSON.stringify({ values: [
+        { action: 'COMMENTED', comment: { id: 1, text: 'rename', author: { name: 'rev', displayName: 'Rev' } }, commentAnchor: { path: 'a.ts', line: 7 } },
+        { action: 'APPROVED' },
+        { action: 'COMMENTED', comment: { id: 2, text: 'hmm', author: { name: 'x' } } },
+      ] })],
+      [/build-status\/1.0\/commits\/abcdef1234/, JSON.stringify({ values: [{ key: 'b', name: 'Build', state: 'FAILED', url: 'https://ci/1' }] })],
+      [/pull-requests\/4"|pull-requests\/4\b/, JSON.stringify(pr)],
+    ]);
+    const adapter = createBitbucketServerAdapter(run, remote, () => 'tok');
+    expect((await adapter.getChecks('/r', { number: 4 } as never)).map(c => [c.name, c.state])).toEqual([['Build', 'failing']]);
+    const comments = await adapter.listReviewComments('/r', { number: 4 } as never);
+    expect(comments.map(c => [c.author, c.fromCollaborator, c.file, c.line])).toEqual([['Rev', true, 'a.ts', 7], ['x', false, undefined, undefined]]);
+  });
+
+  it('asks for a token when there is none', async () => {
+    const adapter = createBitbucketServerAdapter(fake([]).run, remote, () => undefined);
+    expect(await adapter.availability('/r')).toMatchObject({ ok: false, reason: expect.stringContaining('personal access token') });
+    await expect(adapter.enableAutoMerge('/r', {} as never)).rejects.toThrow(/cannot merge/);
   });
 });

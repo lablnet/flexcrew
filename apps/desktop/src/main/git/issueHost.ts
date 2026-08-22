@@ -17,7 +17,7 @@ export interface IssueStart {
 export interface IssueHostDeps {
   git: PullRequestDeps;
   /** The open Code chat: its folder, and whether it has already been used. */
-  current(): { folder: string; started: boolean; processing: boolean } | null;
+  current(): { folder: string; started: boolean; processing: boolean; git?: PullRequestDeps } | null;
   /** Give the open chat a worktree on a branch named after the issue; returns the branch, or null when that is not possible here. */
   enableWorktree(branchSlug: string): Promise<string | null>;
 }
@@ -32,16 +32,16 @@ export function createIssueHost(deps: IssueHostDeps) {
   return {
     availability: async (): Promise<IssuesAvailability> => {
       const open = deps.current();
-      return open ? issuesAvailability(open.folder, deps.git) : { available: false, reason: 'Open a Code chat with a project folder first.' };
+      return open ? issuesAvailability(open.folder, open.git ?? deps.git) : { available: false, reason: 'Open a Code chat with a project folder first.' };
     },
 
-    list: async (): Promise<IssueSummary[]> => listIssues(chat().folder, deps.git),
+    list: async (): Promise<IssueSummary[]> => { const open = chat(); return listIssues(open.folder, open.git ?? deps.git); },
 
     /** Prepare the open chat for an issue. Only a chat that has not been used yet gets a worktree. */
     async start(number: unknown): Promise<IssueStart> {
       const open = chat();
       if (open.processing) throw new Error('Wait for the current task to finish first.');
-      const issue = await getIssue(open.folder, number, deps.git);
+      const issue = await getIssue(open.folder, number, open.git ?? deps.git);
       const branch = open.started ? null : await deps.enableWorktree(issueBranchSlug(issue)).catch(() => null);
       return { prompt: issueFirstMessage(issue), branch };
     },

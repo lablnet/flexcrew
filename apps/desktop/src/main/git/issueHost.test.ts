@@ -47,4 +47,13 @@ describe('issue host', () => {
     await expect(setup({ folder: '/r', started: false, processing: true }).host.start(42)).rejects.toThrow(/Wait/);
     await expect(setup({ folder: '/r', started: false, processing: false }).host.start('42')).rejects.toThrow(/issue number/);
   });
+
+  it('uses the chat\'s own git access (a chat on another machine) instead of the default one', async () => {
+    const remoteCalls: string[] = [];
+    const remote = { run: async (_c: string, args: readonly string[]) => { remoteCalls.push(args.join(' ')); return { code: 1, stdout: '', stderr: '' }; }, adapter: () => null };
+    const { host } = setup({ folder: '/srv/app', started: false, processing: false, git: remote as never });
+    expect(await host.availability()).toMatchObject({ available: false });
+    expect(remoteCalls.length).toBeGreaterThan(0);
+  });
 });
+

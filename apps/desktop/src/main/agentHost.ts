@@ -602,8 +602,11 @@ export const issues = createIssueHost({
   current: () => {
     const config = agentSession.config;
     const agent = agentSession.boot?.agent;
+    if (!config || !agent || (config.agentMode ?? 'build') !== 'build' || schedules.viewingScheduleRun) return null;
+    // A chat on another machine reads the issues from there, with that machine's sign-ins.
+    if (config.remote) return { folder: agent.workspace.root, started: agent.context.state.messages.length > 0, processing: turns.processing, git: remoteGitDeps(config.remote.connection) };
     const folder = getCodeWorkspaceFolder();
-    if (!config || !agent || !folder || config.remote || (config.agentMode ?? 'build') !== 'build' || schedules.viewingScheduleRun) return null;
+    if (!folder) return null;
     return { folder, started: agent.context.state.messages.length > 0, processing: turns.processing };
   },
   enableWorktree: async branchSlug => (await worktrees.enable({ branchSlug })).branch,

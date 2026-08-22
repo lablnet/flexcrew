@@ -41,6 +41,13 @@ export function parseRiskRequest(raw: unknown): { symbol: string; days: number }
   return { symbol: normalizeSymbol(parsed.data.symbol), days: parsed.data.days };
 }
 
+/** A single symbol from the renderer, normalized before any lookup. */
+export function parseSymbolRequest(raw: unknown): string {
+  const parsed = z.object({ symbol: z.string().max(24) }).safeParse(raw);
+  if (!parsed.success) throw new MarketDataError('invalid_input', 'The request is not valid.');
+  return normalizeSymbol(parsed.data.symbol);
+}
+
 /** A result the renderer can branch on (for example to offer "Open Settings") without parsing error text. */
 export type MarketOutcome<T> = { ok: true; value: T } | { ok: false; code: MarketDataErrorCode; message: string };
 

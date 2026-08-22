@@ -957,11 +957,17 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
     }, background);
   }
 
+  /** A saved template run for a chat whose pane is not showing: the same page, worked out of view. */
+  backgroundExecute(name: string, templates: TabTemplate[], signal?: AbortSignal): Promise<Array<Record<string, unknown>>> {
+    return this.execute(name, templates, signal, true);
+  }
+
   /** Replay declarative templates and publish progress, record previews, and a terminal outcome. */
   async execute(
     name: string,
     templates: TabTemplate[],
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    background = false
   ): Promise<Array<Record<string, unknown>>> {
     try {
       return await this.enqueue(name, signal, async (entry, check) => {
@@ -988,7 +994,7 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
           rowCount: rows.length,
         };
         return rows;
-      });
+      }, background);
     } catch (error) {
       const entry = this.entries.get(name);
       if (entry) {

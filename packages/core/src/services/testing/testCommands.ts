@@ -70,3 +70,38 @@ export function singleTestCommand(command: string, failure: { name: string }, sc
   if (/^cargo test\b/.test(words)) return `${words} ${pattern}`;
   return null;
 }
+
+export interface RemoteProjectFiles {
+  /** Text of package.json, or null when there is none. */
+  packageJson: string | null;
+  /** Names in the project folder. */
+  files: readonly string[];
+}
+
+/**
+ * The commands a project on another machine offers, from what was read there: its package scripts
+ * (the same `test*` / `e2e*` rule as here, watchers left out), else the detected command. Pure; the
+ * host does the reading.
+ */
+export function remoteTestCommands(project: RemoteProjectFiles): Array<OfferedTestCommand & { script?: string }> {
+  const has = (name: string) => project.files.includes(name);
+  const manager = has('pnpm-lock.yaml') ? 'pnpm' : has('yarn.lock') ? 'yarn' : has('bun.lockb') || has('bun.lock') ? 'bun' : 'npm';
+  const offered: Array<OfferedTestCommand & { script?: string }> = [];
+  let scripts: Record<string, unknown> = {};
+  try {
+    const parsed = project.packageJson ? (JSON.parse(project.packageJson) as { scripts?: Record<string, unknown> }) : null;
+    scripts = parsed?.scripts && typeof parsed.scripts === 'object' ? parsed.scripts : {};
+  } catch {
+    // An unreadable package.json offers nothing of its own; the detected command may still apply.
+  }
+  for (const [name, body] of Object.entries(scripts)) {
+    if (typeof body !== 'string' || !TEST_SCRIPT.test(name) || NEVER_ENDS.test(name)) continue;
+    offered.push({ name, command: buildPackageScriptCommand(manager, name), source: 'package.json', script: body });
+  }
+  if (offered.length === 0) {
+    const detected = scripts.test ? buildPackageScriptCommand(manager, 'test')
+      : has('Cargo.toml') ? 'cargo test' : has('go.mod') ? 'go test ./...' : has('pyproject.toml') ? 'pytest' : has('Makefile') ? 'make test' : null;
+    if (detected) offered.push({ name: 'tests', command: detected, source: 'detected' });
+  }
+  return offered;
+}

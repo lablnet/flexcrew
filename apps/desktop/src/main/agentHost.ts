@@ -1164,6 +1164,11 @@ export async function askOpenChatModel(content: Array<{ type: 'text'; text: stri
   return extractTextContent((await model.invoke([{ role: 'user', content }])).content);
 }
 
+/** The saved machine the open chat works on, or null for a chat on this computer. */
+export function currentRemoteConnection(): RemoteConnection | null {
+  return agentSession.config?.remote?.connection ?? null;
+}
+
 export function getCurrentState(): DesktopAgentState | null {
   if (!agentSession.boot || !agentSession.config) return null;
   return {

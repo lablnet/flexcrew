@@ -1876,6 +1876,15 @@ esac
       await openChat(wtChat);
       assert.equal((await evaluate('window.agentApi.getState()')).remote.folder, remoteFolder, 'The chat is back on the repository folder');
       await openChat(remoteChat);
+      // The Tests pane works for a chat on a machine: the commands are read there and the run happens there.
+      writeFileSync(join(remoteFolder, 'package.json'), JSON.stringify({ scripts: { test: `node -e "console.log('TAP version 13\\\\n1..2\\\\nok 1 - adds\\\\nnot ok 2 - divides'); console.log(process.cwd()); process.exit(1)"` } }));
+      const remoteOffered = await api('testCommands');
+      assert.deepEqual(remoteOffered.commands.map(command => command.name), ['test'], 'The test script of the project on the machine is offered');
+      await api('runTests');
+      await waitFor(async () => (await api('testRunState')).status === 'failed', 'The test run on the machine did not finish', 30000);
+      const remoteRun = await api('testRunState');
+      assert.equal(remoteRun.report?.failed, 1, 'The report of the run on the machine was read');
+      assert.equal(remoteRun.history.length, 1, 'The run is in the history');
       // Removing the saved machine does not turn the chat into a local one.
       await api('deleteRemoteMachine', machine.id);
       await openChat(codeChat);
@@ -1883,7 +1892,7 @@ esac
       assert.equal((await evaluate('window.agentApi.getState()')).remote?.folder, remoteFolder, 'The chat keeps its own copy of the machine');
       await evaluate(`window.agentApi.setPermissionMode('ask')`);
       await openChat(codeChat);
-      step('remote chat: a chat started on a saved machine reads, writes, searches and runs commands in the folder there through ssh, local-only tools say so, and it reopens on the machine');
+      step('remote chat: a chat started on a saved machine reads, writes, searches and runs commands (and its tests) in the folder there through ssh, local-only tools say so, and it reopens on the machine');
     } finally {
       process.env.PATH = originalPath;
     }

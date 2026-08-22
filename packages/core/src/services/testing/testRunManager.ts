@@ -108,8 +108,18 @@ export class TestRunManager {
     if (problem) throw new TestRunError(problem);
     const choice = chooseTestCommand(commands, name);
     if (!choice.ok) throw new TestRunError(choice.reason);
-    let commandLine = choice.command.command;
-    let label = choice.command.name;
+    const script = choice.command.source === 'package.json' ? readPackageScripts(cwd)?.scripts[choice.command.name] : undefined;
+    return this.startCommand(owner, cwd, { name: choice.command.name, command: choice.command.command, script }, only);
+  }
+
+  /**
+   * Start a command that was already chosen (by `start`, or by a host that found the commands
+   * somewhere this process cannot read, like a project on another machine).
+   */
+  startCommand(owner: string, cwd: string, chosen: { name: string; command: string; script?: string }, only?: { failure: number }): TestRunState {
+    if (this.entries.get(owner)?.state.status === 'running') throw new TestRunError('Tests are already running in this chat. Stop them first.');
+    let commandLine = chosen.command;
+    let label = chosen.name;
     if (only) {
       // Narrowed from the last run of this chat: the renderer names a failure's position, never a command.
       const previous = this.entries.get(owner)?.state;
@@ -119,14 +129,13 @@ export class TestRunManager {
       const narrowed = singleTestCommand(base.command, failure, base.script);
       if (!narrowed) throw new TestRunError('This project\'s test runner cannot run one test on its own. Run all the tests again.');
       commandLine = narrowed;
-      label = `${previous!.command?.name.split(': ')[0] ?? choice.command.name}: ${failure.name.slice(0, 60)}`;
+      label = `${previous!.command?.name.split(': ')[0] ?? chosen.name}: ${failure.name.slice(0, 60)}`;
     }
     this.makeRoom(owner);
 
     const previousBase = only ? this.entries.get(owner)!.base : undefined;
-    const script = choice.command.source === 'package.json' ? readPackageScripts(cwd)?.scripts[choice.command.name] : undefined;
     const entry: Entry = {
-      base: previousBase ?? { command: choice.command.command, script },
+      base: previousBase ?? { command: chosen.command, script: chosen.script },
       buffer: new TerminalOutputBuffer(TEST_RUN_LIMITS.bufferChars),
       stopRequested: false,
       state: { owner, history: this.histories.get(owner) ?? [], status: 'running', command: { name: label, command: commandLine }, startedAt: this.deps.now(), report: null, tail: '' },

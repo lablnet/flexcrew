@@ -60,3 +60,16 @@ describe('singleTestCommand', () => {
     expect(singleTestCommand('vitest', { name: 'a\nb' })).toBeNull();
   });
 });
+
+describe('remoteTestCommands', () => {
+  it('offers package test scripts through the machine\'s package manager, leaves watchers out, and falls back to the detected command', async () => {
+    const { remoteTestCommands } = await import('../../../src/services/testing/testCommands.js');
+    const pkg = JSON.stringify({ scripts: { test: 'vitest run', 'test:watch': 'vitest', e2e: 'playwright test', build: 'tsc' } });
+    expect(remoteTestCommands({ packageJson: pkg, files: ['package.json', 'pnpm-lock.yaml'] }).map(c => [c.name, c.command, c.script])).toEqual([
+      ['test', 'pnpm run test', 'vitest run'], ['e2e', 'pnpm run e2e', 'playwright test'],
+    ]);
+    expect(remoteTestCommands({ packageJson: null, files: ['Cargo.toml'] })).toEqual([{ name: 'tests', command: 'cargo test', source: 'detected' }]);
+    expect(remoteTestCommands({ packageJson: 'not json', files: ['go.mod'] })[0]?.command).toBe('go test ./...');
+    expect(remoteTestCommands({ packageJson: null, files: [] })).toEqual([]);
+  });
+});

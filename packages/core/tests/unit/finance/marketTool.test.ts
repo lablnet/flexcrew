@@ -83,6 +83,17 @@ describe('FinanceMarketTool', () => {
     expect(result.risk.valueHistory).toHaveLength(3);
   });
 
+  it('returns company details and says what the plan does not include', async () => {
+    enable();
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      const body = url.includes('/profile') ? { name: 'Apple Inc.', sector: 'Technology' } : { code: 403, status: 'error', message: 'Upgrade your plan' };
+      return { ok: true, status: 200, text: async () => JSON.stringify(body) };
+    }));
+    const result = JSON.parse(await run(() => new FinanceMarketTool()._call({ operation: 'fundamentals', symbol: 'AAPL' })));
+    expect(result.fundamentals).toMatchObject({ name: 'Apple Inc.', sector: 'Technology' });
+    expect(result.fundamentals.unavailable).toEqual(['Key statistics is not included in your plan.', 'Earnings history is not included in your plan.']);
+  });
+
   it('turns bad input into a readable error', async () => {
     enable();
     const tool = new FinanceMarketTool();

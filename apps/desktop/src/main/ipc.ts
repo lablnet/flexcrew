@@ -25,6 +25,7 @@ import {
   askFinance,
   selectFinanceWorkspace,
   getCurrentState,
+  currentRemoteConnection,
   resolveApproval,
   createSession,
   listSessions,
@@ -34,7 +35,10 @@ import {
 import { handoffDesignToCode } from './designHandoff.js';
 import { registerTerminalHandlers } from './terminal/terminalService.js';
 import { registerTestRunHandlers } from './tests/testRunHost.js';
-import { getTestRunManager } from '@flexcrew/core/services/testing/runtime.js';
+import { getRemoteTestRunManager, getTestRunManager } from '@flexcrew/core/services/testing/runtime.js';
+import { nodeRemoteExec } from '@flexcrew/core/services/remote/remoteExec.js';
+import { sshOptionsFor } from '@flexcrew/core/services/remote/askpass.js';
+import { readRemoteTestCommands } from './tests/remoteTestCommands.js';
 import { registerScreenCaptureHandlers } from './capture/screenCapture.js';
 import { screenCaptureDeps } from './capture/captureHost.js';
 import { sendToPrimaryWindow } from './windowRegistry.js';
@@ -110,7 +114,11 @@ export function registerIpcHandlers(getPrimaryWindow?: () => BrowserWindow | nul
       const state = getCurrentState();
       if (!state) return null;
       const folder = state.worktree?.enabled ? state.worktree.path : state.codeWorkspaceFolder;
-      return { sessionName: state.sessionName, folder: folder ?? null, isCode: state.agentMode === 'build', remote: !!state.remote };
+      return { sessionName: state.sessionName, folder: folder ?? null, isCode: state.agentMode === 'build', remote: !!state.remote, connection: currentRemoteConnection() };
+    },
+    remote: {
+      manager: connection => getRemoteTestRunManager(connection, () => sshOptionsFor(connection)),
+      commands: (connection, folder) => readRemoteTestCommands(nodeRemoteExec(connection, { ssh: () => sshOptionsFor(connection), timeoutMs: 20_000 }), folder),
     },
     send: sendToPrimaryWindow,
   });

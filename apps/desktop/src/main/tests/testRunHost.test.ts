@@ -11,8 +11,36 @@ describe('planTestRun', () => {
   it('says why it cannot: no chat, not Code, remote, no folder', () => {
     expect(() => planTestRun(null)).toThrow(/Open a chat/);
     expect(() => planTestRun(chat({ isCode: false }))).toThrow(/Code chats/);
-    expect(() => planTestRun(chat({ remote: true }))).toThrow(/another machine/);
+    expect(() => planTestRun(chat({ remote: true }))).toThrow(/not connected/);
     expect(() => planTestRun(chat({ folder: null }))).toThrow(/folder/);
+  });
+});
+
+describe('tests of a chat on another machine', () => {
+  const connection = { id: 'm1', name: 'box', kind: 'ssh', host: 'h' } as never;
+  it('plans the run on the machine, with the machine named', () => {
+    expect(planTestRun(chat({ remote: true, connection, folder: '/srv/app' }))).toEqual({ owner: 'code-1', cwd: '/srv/app', connection });
+  });
+
+  it('reads the commands there, runs the chosen one through that machine\'s manager and never the local one', async () => {
+    const handlers = new Map<string, (event: unknown, ...args: any[]) => any>();
+    const started: unknown[] = [];
+    const local: string[] = [];
+    registerTestRunHandlers((channel, handler) => handlers.set(channel, handler), {
+      manager: () => ({ subscribe: () => () => undefined, start: () => { local.push('start'); } }) as never,
+      remote: {
+        manager: () => ({ subscribe: () => () => undefined, startCommand: (...args: unknown[]) => { started.push(args); return { owner: 'code-1', status: 'running' }; } }) as never,
+        commands: async () => ({ commands: [{ name: 'test', command: 'pnpm run test', source: 'package.json' as const, script: 'vitest run' }] }),
+      },
+      currentChat: () => chat({ remote: true, connection, folder: '/srv/app' }),
+      send: () => undefined,
+    });
+    const offered = await handlers.get('tests:commands')!({});
+    expect(offered.commands).toHaveLength(1);
+    await handlers.get('tests:run')!({}, undefined, 2);
+    expect(started).toEqual([['code-1', '/srv/app', { name: 'test', command: 'pnpm run test', script: 'vitest run' }, { failure: 2 }]]);
+    expect(local).toEqual([]);
+    await expect(handlers.get('tests:run')!({}, 'nope')).rejects.toThrow(/No test named/);
   });
 });
 
@@ -39,23 +67,23 @@ describe('test run handlers', () => {
     return { call, started, stopped, listeners, sent };
   }
 
-  it('starts a named run for the open chat only, with a validated name', () => {
+  it('starts a named run for the open chat only, with a validated name', async () => {
     const { call, started } = setup(chat());
-    call('tests:run', 'unit');
-    call('tests:run', undefined);
+    await call('tests:run', 'unit');
+    await call('tests:run', undefined);
     expect(started).toEqual([['code-1', '/p', 'unit'], ['code-1', '/p', undefined]]);
-    expect(() => call('tests:run', 5)).toThrow(/Invalid test name/);
-    expect(() => call('tests:run', undefined, -1)).toThrow(/Invalid failed test/);
-    expect(() => call('tests:run', undefined, 'x')).toThrow(/Invalid failed test/);
-    expect(() => call('tests:run', 'x'.repeat(201))).toThrow(/Invalid test name/);
+    await expect(call('tests:run', 5)).rejects.toThrow(/Invalid test name/);
+    await expect(call('tests:run', undefined, -1)).rejects.toThrow(/Invalid failed test/);
+    await expect(call('tests:run', undefined, 'x')).rejects.toThrow(/Invalid failed test/);
+    await expect(call('tests:run', 'x'.repeat(201))).rejects.toThrow(/Invalid test name/);
   });
 
-  it('refuses to run in a chat that cannot, and offers no commands there', () => {
+  it('refuses to run in a chat that cannot, and offers no commands there', async () => {
     const remote = setup(chat({ remote: true }));
-    expect(() => remote.call('tests:run')).toThrow(/another machine/);
-    expect(remote.call('tests:commands')).toEqual({ commands: [] });
+    await expect(remote.call('tests:run')).rejects.toThrow(/another machine/);
+    expect(await remote.call('tests:commands')).toEqual({ commands: [] });
     expect(remote.started).toEqual([]);
-    expect(setup(null).call('tests:commands')).toEqual({ commands: [] });
+    expect(await setup(null).call('tests:commands')).toEqual({ commands: [] });
   });
 
   it('stops only the open chat\'s run and forwards events from the manager', () => {

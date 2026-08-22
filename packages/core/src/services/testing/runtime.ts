@@ -1,8 +1,11 @@
 import { pipeProcessFactory } from '../terminal/adapters/pipeProcess.js';
 import { terminalEnvironment } from '../terminal/terminalEnvironment.js';
+import type { RemoteConnection, SshOptionsSource } from '../remote/connection.js';
+import { createRemoteProcessFactory } from './adapters/remoteProcess.js';
 import { TestRunManager } from './testRunManager.js';
 
 let manager: TestRunManager | null = null;
+const remoteManagers = new Map<string, TestRunManager>();
 
 /** Composition root for user-started test runs: the one place that picks the process adapter. */
 export function getTestRunManager(): TestRunManager {
@@ -19,13 +22,36 @@ export function getTestRunManager(): TestRunManager {
   return manager;
 }
 
+/** The test runs of chats on one saved machine; created on first use. */
+export function getRemoteTestRunManager(connection: RemoteConnection, ssh: SshOptionsSource = {}): TestRunManager {
+  let existing = remoteManagers.get(connection.id);
+  if (!existing) {
+    existing = new TestRunManager({
+      processes: createRemoteProcessFactory(connection, ssh),
+      // The machine has its own environment; ssh takes what it needs itself.
+      environment: () => ({}),
+      now: () => Date.now(),
+      setTimer: (action, ms) => {
+        const handle = setTimeout(action, ms);
+        handle.unref();
+        return () => clearTimeout(handle);
+      },
+    });
+    remoteManagers.set(connection.id, existing);
+  }
+  return existing;
+}
+
 /** Stop and forget a chat's test run (chat deleted). */
 export function closeTestRunsForOwner(owner: string): void {
   manager?.closeOwner(owner);
+  for (const remote of remoteManagers.values()) remote.closeOwner(owner);
 }
 
 /** Stop every test run (app quit). */
 export function shutdownTestRuns(): void {
   manager?.shutdown();
   manager = null;
+  for (const remote of remoteManagers.values()) remote.shutdown();
+  remoteManagers.clear();
 }

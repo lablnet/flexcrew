@@ -6,7 +6,8 @@ function fake(showing: string | null) {
     isShowing: (name: string) => name === showing,
     command: vi.fn(async () => 'visible'),
     backgroundCommand: vi.fn(async () => 'background'),
-    execute: vi.fn(async () => []),
+    execute: vi.fn(async () => [{ from: 'visible' }]),
+    backgroundExecute: vi.fn(async () => [{ from: 'background' }]),
   };
 }
 
@@ -25,9 +26,12 @@ describe('createAgentBrowserBridge', () => {
     expect(service.command).not.toHaveBeenCalled();
   });
 
-  it('passes templates straight through', async () => {
-    const service = fake(null);
-    await createAgentBrowserBridge(service).execute('a', []);
-    expect(service.execute).toHaveBeenCalledWith('a', [], undefined);
+  it('runs a saved template in view while the pane shows the chat, and out of view otherwise', async () => {
+    const shown = fake('a');
+    expect(await createAgentBrowserBridge(shown).execute('a', [])).toEqual([{ from: 'visible' }]);
+    expect(shown.backgroundExecute).not.toHaveBeenCalled();
+    const hidden = fake(null);
+    expect(await createAgentBrowserBridge(hidden).execute('a', [])).toEqual([{ from: 'background' }]);
+    expect(hidden.execute).not.toHaveBeenCalled();
   });
 });

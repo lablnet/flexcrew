@@ -61,6 +61,7 @@ import { ChatModelStore, withChatModel } from '@flexcrew/core/services/settings/
 import { canUseWorktree, findSessionWorktree } from '@flexcrew/core/services/worktree/sessionWorktrees.js';
 import { gitChanges } from '@flexcrew/core/services/review/changes.js';
 import { freshSessionName, sessionModeForName } from '@flexcrew/core/utils/sessionNames.js';
+import { validateExistingAttachments } from './attachmentValidation.js';
 import { gitHostTokens } from './git/gitHostTokensRuntime.js';
 import { gitHostAdapter, nodeCliRunner } from '@flexcrew/core/services/git/runtime.js';
 import { SessionInbox, labelFromFirstMessage, setSessionDirectory } from '@flexcrew/core/services/sessions/sessionDirectory.js';
@@ -791,14 +792,16 @@ export function getBesideState(name: unknown): DesktopAgentState | null {
 }
 
 /** Send a message to the chat shown beside the open one. Refused at the cap on working chats. */
-export async function sendBesideMessage(name: unknown, text: unknown): Promise<boolean> {
+export async function sendBesideMessage(name: unknown, text: unknown, attachments?: unknown): Promise<boolean> {
   const host = besideHostFor(name);
-  if (typeof text !== 'string' || !text.trim() || text.length > MAX_EDIT_LENGTH_FOR_BESIDE) throw new Error('Invalid message.');
+  // Files must already be staged for exactly this chat; anything else is refused, never sent.
+  const staged = typeof name === 'string' ? validateExistingAttachments(attachments, name) : undefined;
+  if (typeof text !== 'string' || text.length > MAX_EDIT_LENGTH_FOR_BESIDE || (!text.trim() && !staged?.length)) throw new Error('Invalid message.');
   if (!hosts.canStart(host)) {
     const cap = desktopSettings.store.read().preferences.maxRunningSessions;
     throw new Error(`${cap} chats are already working. Wait for one to finish or stop it, then send again.`);
   }
-  return host.turns.sendUserMessage(text);
+  return host.turns.sendUserMessage(text, undefined, staged?.length ? staged : undefined);
 }
 
 export function interruptBesideChat(name: unknown): void {

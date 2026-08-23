@@ -55,11 +55,16 @@ export function canSendBeside(current: BesideChatState, text: string): boolean {
 /** Messages a chat shown beside the open one may hold while it works (the main queue's cap is the same). */
 export const MAX_BESIDE_QUEUE = 20;
 
-/** Add a message at the end of the waiting list; null when it is empty or the list is full. */
-export function enqueueBeside(queue: readonly string[], text: string): string[] | null {
-  const trimmed = text.trim();
-  if (!trimmed || queue.length >= MAX_BESIDE_QUEUE) return null;
-  return [...queue, text];
+/** A message waiting for the chat, with the files already staged for it. */
+export interface BesideQueued<A = unknown> {
+  text: string;
+  attachments: readonly A[];
+}
+
+/** Add a message at the end of the waiting list; null when there is nothing to send or the list is full. */
+export function enqueueBeside<A>(queue: readonly BesideQueued<A>[], text: string, attachments: readonly A[] = []): BesideQueued<A>[] | null {
+  if ((!text.trim() && attachments.length === 0) || queue.length >= MAX_BESIDE_QUEUE) return null;
+  return [...queue, { text, attachments }];
 }
 
 /** A slash command is run now or not at all; it would not mean the same after the reply it waits for. */
@@ -68,7 +73,7 @@ export function isBesideCommand(text: string): boolean {
 }
 
 /** Whether the next waiting message may go out: something waits, the chat is idle and nothing needs the user. */
-export function nextBesideMessage(queue: readonly string[], current: BesideChatState, held: boolean): string | null {
+export function nextBesideMessage<A>(queue: readonly BesideQueued<A>[], current: BesideChatState, held: boolean): BesideQueued<A> | null {
   if (held || queue.length === 0 || !current.state || current.processing || current.approval || current.qa) return null;
   return queue[0] ?? null;
 }

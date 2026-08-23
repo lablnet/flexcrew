@@ -52,16 +52,19 @@ describe('chat beside the open one: waiting messages', () => {
   const idle = { ...BESIDE_IDLE, state: { sessionName: 'c' } as never };
   it('queues in order up to the cap and ignores empty text', () => {
     expect(enqueueBeside([], '  ')).toBeNull();
-    expect(enqueueBeside(['a'], 'b')).toEqual(['a', 'b']);
-    expect(enqueueBeside(Array(MAX_BESIDE_QUEUE).fill('x'), 'y')).toBeNull();
+    expect(enqueueBeside([{ text: 'a', attachments: [] }], 'b')).toEqual([{ text: 'a', attachments: [] }, { text: 'b', attachments: [] }]);
+    expect(enqueueBeside(Array(MAX_BESIDE_QUEUE).fill({ text: 'x', attachments: [] }), 'y')).toBeNull();
+    // Files alone make a message.
+    expect(enqueueBeside([], '', ['file'])).toEqual([{ text: '', attachments: ['file'] }]);
   });
   it('sends the next one only when the chat is idle, not held, and needs nothing from the user', () => {
-    expect(nextBesideMessage(['a', 'b'], idle, false)).toBe('a');
+    const a = { text: 'a', attachments: [] };
+    expect(nextBesideMessage([a, { text: 'b', attachments: [] }], idle, false)).toBe(a);
     expect(nextBesideMessage([], idle, false)).toBeNull();
-    expect(nextBesideMessage(['a'], idle, true)).toBeNull();
-    expect(nextBesideMessage(['a'], { ...idle, processing: true }, false)).toBeNull();
-    expect(nextBesideMessage(['a'], BESIDE_IDLE, false)).toBeNull();
-    expect(nextBesideMessage(['a'], { ...idle, approval: { id: 'a', type: 'shell', details: '' } as never }, false)).toBeNull();
+    expect(nextBesideMessage([a], idle, true)).toBeNull();
+    expect(nextBesideMessage([a], { ...idle, processing: true }, false)).toBeNull();
+    expect(nextBesideMessage([a], BESIDE_IDLE, false)).toBeNull();
+    expect(nextBesideMessage([a], { ...idle, approval: { id: 'a', type: 'shell', details: '' } as never }, false)).toBeNull();
   });
   it('knows a slash command, which cannot wait', () => {
     expect(isBesideCommand('  /context')).toBe(true);

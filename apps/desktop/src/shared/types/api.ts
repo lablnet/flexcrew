@@ -481,7 +481,7 @@ export interface AgentApi {
   openChatWindow: (name: string) => Promise<void>;
   onOpenChatInMain: (cb: (event: { sessionName: string }) => void) => () => void;
   besideState: (name: string) => Promise<import('./agent.js').DesktopAgentState | null>;
-  besideSend: (name: string, text: string) => Promise<{ started: boolean; state: import('./agent.js').DesktopAgentState | null }>;
+  besideSend: (name: string, text: string, attachments?: import('@flexcrew/core/types/attachment.js').MessageAttachment[]) => Promise<{ started: boolean; state: import('./agent.js').DesktopAgentState | null }>;
   besideInterrupt: (name: string) => Promise<void>;
   besideApprove: (name: string, id: string, choice: 'once' | 'always' | 'deny') => Promise<void>;
   onBesideEvent: (cb: (event: { sessionName: string; channel: string; payload: unknown }) => void) => () => void;

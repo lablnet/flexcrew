@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useReducer, useState } from 'react';
 import type { DesktopAgentState } from '../../../shared/types/index.js';
+import type { MessageAttachment } from '@flexcrew/core/types/attachment.js';
 import type { PendingApproval } from '../../../shared/types/approval.js';
-import { BESIDE_IDLE, besideMessages, enqueueBeside, isBesideCommand, nextBesideMessage, reduceBeside, type BesideChatState } from '../lib/besideChat.js';
+import { BESIDE_IDLE, besideMessages, enqueueBeside, type BesideQueued, isBesideCommand, nextBesideMessage, reduceBeside, type BesideChatState } from '../lib/besideChat.js';
 import { ipcErrorMessage } from '../lib/ipcError.js';
 
 /**
@@ -12,7 +13,9 @@ export interface LiveChatApi {
   open(): Promise<DesktopAgentState | null>;
   /** The view stops showing the chat (the host releases it, or keeps a working one going). */
   close(): void;
-  send(text: string): Promise<{ started: boolean; state: DesktopAgentState | null }>;
+  send(text: string, attachments?: MessageAttachment[]): Promise<{ started: boolean; state: DesktopAgentState | null }>;
+  /** Stage files for this chat (when the view takes attachments); the result is sent with the next message. */
+  stage?(files: File[]): Promise<MessageAttachment[]>;
   interrupt(): void;
   approve(id: string, choice: 'once' | 'always' | 'deny'): void;
   onEvent(cb: (event: { channel: string; payload: unknown }) => void): () => void;
@@ -38,7 +41,9 @@ export function useLiveChat(api: LiveChatApi | null) {
   const [opening, setOpening] = useState(false);
   const [text, setText] = useState('');
   // Messages written while the chat works; they go out one at a time, only to this chat, and wait after Stop or an error.
-  const [queue, setQueue] = useState<string[]>([]);
+  const [queue, setQueue] = useState<Array<BesideQueued<MessageAttachment>>>([]);
+  const [attachments, setAttachments] = useState<MessageAttachment[]>([]);
+  const [attachError, setAttachError] = useState<string | null>(null);
   const [held, setHeld] = useState(false);
 
   useEffect(() => {
@@ -46,6 +51,8 @@ export function useLiveChat(api: LiveChatApi | null) {
     // What was waiting belongs to the chat that was shown; it is never sent to another.
     setQueue([]);
     setHeld(false);
+    setAttachments([]);
+    setAttachError(null);
     if (!api) return;
     let cancelled = false;
     const unsubscribe = api.onEvent(event => dispatch({ type: 'event', channel: event.channel, payload: event.payload }));
@@ -61,11 +68,11 @@ export function useLiveChat(api: LiveChatApi | null) {
     };
   }, [api]);
 
-  const deliver = useCallback(async (message: string): Promise<boolean> => {
+  const deliver = useCallback(async (message: string, files: readonly MessageAttachment[] = []): Promise<boolean> => {
     if (!api) return false;
     dispatch({ type: 'sending' });
     try {
-      const result = await api.send(message);
+      const result = await api.send(message, files.length ? [...files] : undefined);
       if (result.state) dispatch({ type: 'event', channel: 'agent:state', payload: result.state });
       if (!result.started) {
         dispatch({ type: 'error', message: 'The message was not sent. Try again in a moment.' });
@@ -79,27 +86,42 @@ export function useLiveChat(api: LiveChatApi | null) {
   }, [api]);
 
   const send = useCallback(async () => {
-    if (!api || !chat.state || chat.approval || chat.qa || !text.trim()) return;
+    if (!api || !chat.state || chat.approval || chat.qa || (!text.trim() && attachments.length === 0)) return;
     const message = text;
+    const files = attachments;
     // Busy: wait in line (commands cannot wait). Idle: go now, ahead of anything held.
     if (chat.processing) {
-      const next = isBesideCommand(message) ? null : enqueueBeside(queue, message);
+      const next = isBesideCommand(message) ? null : enqueueBeside(queue, message, files);
       if (!next) { dispatch({ type: 'error', message: isBesideCommand(message) ? 'Commands cannot wait. Send it when the chat is idle.' : 'Too many messages are waiting.' }); return; }
       setQueue(next);
       setText('');
+      setAttachments([]);
       return;
     }
     setText('');
+    setAttachments([]);
     setHeld(false);
-    if (!(await deliver(message))) setText(message);
-  }, [api, chat, text, queue, deliver]);
+    if (!(await deliver(message, files))) { setText(message); setAttachments([...files]); }
+  }, [api, chat, text, attachments, queue, deliver]);
+
+  /** Stage chosen files for this chat; they go out with the next message. */
+  const attach = useCallback(async (files: File[]) => {
+    if (!api?.stage || files.length === 0) return;
+    setAttachError(null);
+    try {
+      const staged = await api.stage(files);
+      setAttachments(current => [...current, ...staged].slice(0, 10));
+    } catch (error) {
+      setAttachError(ipcErrorMessage(error, 'The files could not be attached.'));
+    }
+  }, [api]);
 
   // The next waiting message goes out when the chat is idle again.
   useEffect(() => {
     const next = nextBesideMessage(queue, chat, held);
     if (next === null) return;
     setQueue(current => current.slice(1));
-    void deliver(next).then(ok => { if (!ok) { setQueue(current => [next, ...current]); setHeld(true); } });
+    void deliver(next.text, next.attachments).then(ok => { if (!ok) { setQueue(current => [next, ...current]); setHeld(true); } });
   }, [queue, chat, held, deliver]);
 
   // Stop ends the turn and holds what is waiting until the user sends again or resumes.
@@ -112,9 +134,11 @@ export function useLiveChat(api: LiveChatApi | null) {
   return {
     chat, messages: besideMessages(chat), opening, text, setText,
     // While the chat works a message may still be written: it waits in line.
-    canSend: !!chat.state && !chat.approval && !chat.qa && text.trim().length > 0 && (!chat.processing || !isBesideCommand(text)),
+    canSend: !!chat.state && !chat.approval && !chat.qa && (text.trim().length > 0 || attachments.length > 0) && (!chat.processing || !isBesideCommand(text)),
     send, stop, answer,
     queue, held,
+    attachments, attachError, attach, canAttach: !!api?.stage,
+    removeAttachment: (id: string) => setAttachments(current => current.filter(item => item.id !== id)),
     removeQueued: (index: number) => setQueue(current => current.filter((_, position) => position !== index)),
     resume: () => setHeld(false),
   };

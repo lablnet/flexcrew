@@ -1541,6 +1541,15 @@ try {
     assert.ok(besideEvents.includes(`agent:turn-end:${forked.sessionName}`), 'The chat beside streams its own events, tagged with its name');
     const openMessages = (await evaluate('window.agentApi.getState()')).messages;
     assert.equal(openMessages.some(message => message.content === 'hello beside' || message.content?.includes?.('Beside reply one.')), false, 'The open chat did not see the message');
+    // A file staged for the chat beside goes out with its message; a file staged for another chat is refused.
+    const besideFile = await api('stageAttachmentBlobs', forked.sessionName, [{ name: 'note.txt', mimeType: 'text/plain', data: Buffer.from('attached beside').toString('base64') }]);
+    assert.equal(besideFile.length, 1);
+    const otherFile = await api('stageAttachmentBlobs', keptChat, [{ name: 'other.txt', mimeType: 'text/plain', data: Buffer.from('not for you').toString('base64') }]);
+    assert.match(await refused('besideSend', forked.sessionName, 'with a file', otherFile), /not staged for this chat/, 'A file staged for another chat is refused');
+    reply = 'Beside reply with file.';
+    assert.deepEqual(await api('besideSend', forked.sessionName, 'with a file', besideFile).then(result => result.started), true);
+    await waitFor(async () => (await api('besideState', forked.sessionName)).messages.some(message => message.content?.includes?.('Beside reply with file.')), 'The chat beside did not answer the message with a file');
+    assert.equal((await api('besideState', forked.sessionName)).messages.some(message => message.role === 'user' && message.content === 'with a file' && message.attachments?.some(file => file.name === 'note.txt')), true, 'The file is on the message');
     await evaluate('window.__besideOff(); true');
     // Opening it as the main chat promotes the same host; it is no longer beside.
     await api('switchSession', forked.sessionName);

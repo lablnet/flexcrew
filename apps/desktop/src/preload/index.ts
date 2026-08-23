@@ -543,7 +543,7 @@ const agentApi = {
     return () => ipcRenderer.removeListener('chat-window:open-in-main', sub);
   },
   besideState: (name: string) => ipcRenderer.invoke('beside:state', name),
-  besideSend: (name: string, text: string) => ipcRenderer.invoke('beside:send', name, text),
+  besideSend: (name: string, text: string, attachments?: MessageAttachment[]) => ipcRenderer.invoke('beside:send', name, text, attachments),
   besideInterrupt: (name: string) => ipcRenderer.invoke('beside:interrupt', name),
   besideApprove: (name: string, id: string, choice: 'once' | 'always' | 'deny') => ipcRenderer.invoke('beside:approve', name, id, choice),
   onBesideEvent: (cb: (event: { sessionName: string; channel: string; payload: unknown }) => void) => {

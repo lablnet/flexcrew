@@ -247,7 +247,7 @@ export function registerSessionIpcHandlers(
   handle('beside:open', (_e, name: unknown) => openBesideChat(name));
   handle('beside:close', () => closeBesideChat());
   handle('beside:state', (_e, name: unknown) => getBesideState(name));
-  handle('beside:send', async (_e, name: unknown, text: unknown) => ({ started: await sendBesideMessage(name, text), state: getBesideState(name) }));
+  handle('beside:send', async (_e, name: unknown, text: unknown, attachments?: unknown) => ({ started: await sendBesideMessage(name, text, attachments), state: getBesideState(name) }));
   handle('beside:interrupt', (_e, name: unknown) => interruptBesideChat(name));
   handle('beside:approve', (_e, name: unknown, id: unknown, choice: unknown) => resolveBesideApproval(name, id, choice));
 

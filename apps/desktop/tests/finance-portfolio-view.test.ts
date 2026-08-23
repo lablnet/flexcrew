@@ -126,3 +126,19 @@ test('portfolio risk view: headline, holdings, correlation table and chart', asy
   assert.equal(sparklinePath([1, 2], 10, 10), 'M0.0,10.0 L10.0,0.0');
   assert.equal(sparklinePath([5]), '');
 });
+
+test('company details view: facts present, plan gaps listed, large numbers readable', async () => {
+  const { compactAmount, fundamentalsView } = await import('../src/renderer/src/lib/fundamentalsView.js');
+  const view = fundamentalsView({
+    symbol: 'AAPL', provider: 'twelvedata', fetchedAt: '', name: 'Apple Inc.', sector: 'Technology', industry: 'Consumer Electronics', currency: 'USD',
+    description: 'Makes phones.', marketCapitalization: 5167353130238, peRatio: 39.59688, epsTtm: '8.98', dividendYieldPercent: null, profitMarginPercent: 27.6,
+    week52High: '360.83', week52Low: '243.42', earnings: [{ date: '2026-11-02', reportedEps: '2.1', estimatedEps: '1.98', surprisePercent: 6.06 }],
+    unavailable: ['Earnings history is not included in your plan.'],
+  });
+  assert.equal(view.subtitle, 'Technology · Consumer Electronics');
+  assert.deepEqual(view.facts.map((fact) => fact.label), ['Market value', 'Price / earnings', 'Earnings per share (12 months)', 'Profit margin', '52-week range']);
+  assert.equal(view.facts[0].value, '5.17 trillion USD');
+  assert.equal(view.earnings[0].surprise, '+6.06%');
+  assert.equal(view.source, 'Twelve Data, as reported');
+  assert.equal(compactAmount(226_000_000_000, null), '226.0 billion');
+});

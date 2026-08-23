@@ -30,12 +30,15 @@ const { preferencesSchema } = await core('services/settings/preferences.js');
 const { FinanceProposeEditTool } = await core('tools/finance/proposeEdit.js');
 const { bindFinanceWorkspace, clearFinanceWorkspace, withFinanceContext } = await core('services/finance/context.js');
 const { getMarketDataService, setMarketDataConfigResolver } = await core('services/finance/markets/runtime.js');
-const { marketOutcome, parsePortfolioRequest, parseRiskRequest } = await core('services/finance/markets/requests.js');
+const { marketOutcome, parsePortfolioRequest, parseRiskRequest, parseSymbolRequest } = await core('services/finance/markets/requests.js');
 const { measurePortfolioRisk, valueHoldings } = await core('services/finance/markets/valuation.js');
 const { computeRiskMetrics } = await core('services/finance/markets/risk.js');
 // Offline: market requests from this process get recorded provider answers, never the network.
 const closes = Array.from({ length: 30 }, (_, index) => ({ datetime: `2026-10-${String(index + 1).padStart(2, '0')}`, close: String(340 + (index % 5)) }));
 globalThis.fetch = async (url) => {
+  // A Grow-style plan: the company profile is included, statistics and earnings are not.
+  if (url.includes('/profile')) return { ok: true, status: 200, text: async () => JSON.stringify({ symbol: 'AAPL', name: 'Apple Inc.', sector: 'Technology', industry: 'Consumer Electronics' }) };
+  if (url.includes('/statistics') || url.includes('/earnings')) return { ok: true, status: 200, text: async () => JSON.stringify({ code: 403, status: 'error', message: 'Upgrade your plan' }) };
   const body = url.includes('/quote') ? { symbol: 'AAPL', currency: 'USD', datetime: '2026-11-25', close: '355.57999' }
     : url.includes('/time_series') ? { meta: { currency: 'USD' }, values: [...closes].reverse() }
     : [{ date: '2026-11-26', base: 'USD', quote: 'PKR', rate: 276.99 }];
@@ -75,6 +78,7 @@ ipcMain.handle('finance:portfolio-risk', (_event, request) => marketOutcome(() =
   const { holdings, currency } = parsePortfolioRequest(request);
   return measurePortfolioRisk(getMarketDataService(), holdings, currency);
 }));
+ipcMain.handle('finance:fundamentals', (_event, request) => marketOutcome(() => getMarketDataService().fundamentals(parseSymbolRequest(request))));
 ipcMain.handle('finance:market-risk', (_event, request) => marketOutcome(async () => {
   const { symbol, days } = parseRiskRequest(request);
   return computeRiskMetrics(await getMarketDataService().history(symbol, days));
@@ -192,6 +196,8 @@ try {
   await waitFor(`document.body.innerText.includes('711.16') && document.body.innerText.includes('111.16') && document.body.innerText.includes('Prices: Twelve Data, as of 2026-11-25')`, 'Portfolio was not valued');
   await click('Show risk');
   await waitFor(`document.body.innerText.includes('Largest fall:') && document.body.innerText.includes('Volatility (annualized):')`, 'Risk figures did not load');
+  await click('Company details');
+  await waitFor(`document.body.innerText.includes('Technology · Consumer Electronics') && document.body.innerText.includes('Key statistics is not included in your plan.')`, 'Company details did not load');
   await click('Measure portfolio');
   await waitFor(`!!document.querySelector('[aria-label="Portfolio value over time"]') && document.body.innerText.includes('trading days') && document.body.innerText.includes('not your actual past performance')`, 'Portfolio risk did not load');
   await click('Save workspace');

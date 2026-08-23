@@ -5,7 +5,7 @@ import { getFinanceStore } from '@flexcrew/core/services/finance/store.js';
 import { parseFinanceFile } from '@flexcrew/core/services/finance/importFile.js';
 import { clearFinanceWorkspace } from '@flexcrew/core/services/finance/context.js';
 import { getMarketDataService } from '@flexcrew/core/services/finance/markets/runtime.js';
-import { marketOutcome, parsePortfolioRequest, parseRiskRequest } from '@flexcrew/core/services/finance/markets/requests.js';
+import { marketOutcome, parsePortfolioRequest, parseRiskRequest, parseSymbolRequest } from '@flexcrew/core/services/finance/markets/requests.js';
 import { computeRiskMetrics } from '@flexcrew/core/services/finance/markets/risk.js';
 import { measurePortfolioRisk, valueHoldings } from '@flexcrew/core/services/finance/markets/valuation.js';
 import type { FinanceWorkspaceInput } from '@flexcrew/core/types/finance.js';
@@ -41,6 +41,8 @@ export function registerFinanceHandlers(handle: Handle, isBusy: () => boolean): 
       const { holdings, currency } = parsePortfolioRequest(request);
       return measurePortfolioRisk(getMarketDataService(), holdings, currency);
     }));
+  handle('finance:fundamentals', (_event, request: unknown) =>
+    marketOutcome(() => getMarketDataService().fundamentals(parseSymbolRequest(request))));
   handle('finance:market-risk', (_event, request: unknown) =>
     marketOutcome(async () => {
       const { symbol, days } = parseRiskRequest(request);

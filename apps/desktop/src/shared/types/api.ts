@@ -132,6 +132,12 @@ export interface AgentApi {
       import('@flexcrew/core/types/financeMarkets.js').PortfolioRisk
     >
   >;
+  /** Company details and recent earnings for one symbol, as far as the plan includes them. */
+  getFinanceFundamentals(request: { symbol: string }): Promise<
+    import('@flexcrew/core/services/finance/markets/requests.js').MarketOutcome<
+      import('@flexcrew/core/types/financeMarkets.js').CompanyFundamentals
+    >
+  >;
   getFinanceMarketRisk(request: { symbol: string; days: number }): Promise<
     import('@flexcrew/core/services/finance/markets/requests.js').MarketOutcome<
       import('@flexcrew/core/types/financeMarkets.js').RiskMetrics

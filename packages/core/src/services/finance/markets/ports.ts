@@ -25,4 +25,6 @@ export interface FxProvider {
   readonly label: string;
   /** Rate for `date`, or the latest published rate when no date is given. */
   rate(base: string, quote: string, date?: string): Promise<FxRate>;
+  /** Every published rate between two dates (inclusive), oldest first; days without a rate are absent. */
+  rateSeries?(base: string, quote: string, from: string, to: string): Promise<FxRate[]>;
 }

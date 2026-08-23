@@ -18,6 +18,11 @@ const scenario = z.object({
   additionalMonthlyCost: money, oneTimeCost: money,
   incomeChangePercent: z.number().min(-100).max(1000),
 });
+/** A transaction converted from another currency on import: its original amount and the rate used. */
+const original = z.object({
+  amount: money.min(1), currency: z.enum(FINANCE_CURRENCIES),
+  rate: z.string().regex(/^\d{1,15}(\.\d{1,10})?$/), rateDate: date, source: z.string().min(1).max(40),
+});
 const holding = z.object({
   id: z.string().uuid(), symbol: z.string().min(1).max(20), name: z.string().max(120),
   quantity: z.string().min(1).max(30), currency: z.enum(FINANCE_CURRENCIES),
@@ -28,7 +33,7 @@ const inputSchema = z.object({
   data: z.object({ currency: z.enum(FINANCE_CURRENCIES),
     records: z.array(z.object({ sourceRow: z.number().int().min(2), date,
       description: z.string().max(2000), category: z.string().min(1).max(200),
-      type: z.enum(['income', 'expense']), amount: money.min(1), })).min(1).max(FINANCE_MAX_RECORDS),
+      type: z.enum(['income', 'expense']), amount: money.min(1), original: original.optional() })).min(1).max(FINANCE_MAX_RECORDS),
     duplicateRows: z.array(z.number().int().min(2)).max(FINANCE_MAX_RECORDS),
     nextSourceRow: z.number().int().min(3).max(Number.MAX_SAFE_INTEGER).optional(),
   }),

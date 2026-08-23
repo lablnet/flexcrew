@@ -159,6 +159,24 @@ export class MarketDataService {
     return this.cached(this.priceKey('fundamentals', symbol), this.ttl.fundamentalsMs, () => this.paced(prices, this.newBudget(), () => lookup(symbol)));
   }
 
+  /**
+   * Published daily rates between two past dates, oldest first. A range that has fully passed
+   * does not change, so it is cached like a dated rate.
+   */
+  async fxSeries(baseInput: string, quoteInput: string, fromInput: string, toInput: string): Promise<FxRate[]> {
+    const base = normalizeCurrency(baseInput);
+    const quote = normalizeCurrency(quoteInput);
+    const today = this.now().toISOString().slice(0, 10);
+    const from = normalizePastDate(fromInput, today);
+    const to = normalizePastDate(toInput, today);
+    if (from > to) throw new MarketDataError('invalid_input', 'The start date must not be after the end date.');
+    const fx = this.options.fx;
+    if (!fx.rateSeries) throw new MarketDataError('not_configured', `${fx.label} does not provide rate history.`);
+    const series = fx.rateSeries.bind(fx);
+    const ttl = to < today ? this.ttl.datedFxMs : this.ttl.latestFxMs;
+    return this.cached(`fx-series:${fx.id}:${base}:${quote}:${from}:${to}`, ttl, () => series(base, quote, from, to));
+  }
+
   /** Units of `quote` per one `base`, for `date` or the latest published rate. */
   async fxRate(baseInput: string, quoteInput: string, dateInput?: string, options: LookupOptions = {}): Promise<FxRate> {
     const base = normalizeCurrency(baseInput);

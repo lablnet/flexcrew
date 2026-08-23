@@ -174,6 +174,25 @@ Prices already fetched are kept, and the next refresh continues with the rest.
 return over that period, the annualized volatility (needs at least 21 prices) and the largest
 fall from a peak, with its dates. These describe past prices and are not a forecast.
 
+### Company details
+
+**Company details** on a holding shows what the price provider reports about the company: name,
+sector and industry, a short description, market value, price to earnings, earnings per share,
+dividend yield, profit margin, the 52-week range, and the last four quarters of reported versus
+expected earnings. Figures are shown as the provider reports them and are not used in any
+calculation. They are cached for a day.
+
+What you get depends on your plan (checked on the providers' pages, 26 Nov 2026):
+
+| Provider | Free plan | Paid plans |
+|---|---|---|
+| Alpha Vantage | Earnings history only. Company overview is a premium function. | Overview and earnings |
+| Twelve Data | None of these | Grow: profile and earnings. Pro and above: also key statistics. |
+
+Anything your plan does not include is listed under the details as "not included in your plan",
+and nothing is filled in for it. The Finance agent can read the same details (`finance_market`
+operation `fundamentals`).
+
 ### Portfolio risk
 
 **Measure portfolio** replays the holdings you have today over the same 100 trading days. Each

@@ -10,7 +10,7 @@
 - [x] Build custom theme
 
 ### Data Import
-- [ ] Copy data from ChatGPT and Claude
+- [x] Copy data from ChatGPT and Claude (in review: PR #70; import exports in Settings → Chat history, see `docs/chat-import.md`)
 - [x] Copy data from other browsers like ChatGPT
 
 ### Chat Management

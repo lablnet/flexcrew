@@ -1,7 +1,7 @@
 import type { BaseMessage } from '@langchain/core/messages';
 import type { RunnableConfig } from '@langchain/core/runnables';
 import type { Checkpoint, CheckpointMetadata, CheckpointTuple } from '@langchain/langgraph';
-import type { SessionMeta, SessionSearchHit } from '../../types/session.js';
+import type { ImportedSessionMeta, SessionMeta, SessionSearchHit } from '../../types/session.js';
 import type { BranchStore } from '../session/conversationBranches.js';
 import type { ScheduledTask, ScheduleRun } from '../../types/schedule.js';
 import type { CoworkProject } from '../../types/cowork.js';
@@ -45,6 +45,13 @@ export interface SessionStorageProvider {
   getBranches?(name: string, context?: StorageTenantContext): Promise<BranchStore> | BranchStore;
   /** Saves the transcript and its branch store together. Optional: not every backend supports it. */
   saveBranched?(name: string, messages: BaseMessage[], branches: BranchStore, context?: StorageTenantContext): Promise<void> | void;
+  /**
+   * Stores a chat imported from another app with its original title and dates; returns false
+   * (and changes nothing) when the name is already taken. Optional: not every backend supports it.
+   */
+  importSession?(name: string, messages: BaseMessage[], meta: ImportedSessionMeta, context?: StorageTenantContext): Promise<boolean> | boolean;
+  /** True when a chat with this name is stored. Optional, used with importSession. */
+  hasSession?(name: string, context?: StorageTenantContext): Promise<boolean> | boolean;
   /** Finds chats whose message content contains the query (one hit per chat, newest first). */
   searchContent?(query: string, limit?: number, context?: StorageTenantContext): Promise<SessionSearchHit[]> | SessionSearchHit[];
 }

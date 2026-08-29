@@ -11,7 +11,7 @@ import type {
   CheckpointSnapshotInfo,
   StorageTenantContext,
 } from '../../types.js';
-import type { SessionMeta, SessionSearchHit } from '../../../../types/session.js';
+import type { ImportedSessionMeta, SessionMeta, SessionSearchHit } from '../../../../types/session.js';
 import type { ScheduledTask, ScheduleRun } from '../../../../types/schedule.js';
 import type { CoworkProject } from '../../../../types/cowork.js';
 import type {
@@ -118,6 +118,14 @@ export class SqliteSessionAdapter implements SessionStorageProvider {
 
   searchContent(query: string, limit?: number, context?: StorageTenantContext): SessionSearchHit[] {
     return this.getStore(context?.workspaceId).search(query, limit);
+  }
+
+  importSession(name: string, messages: BaseMessage[], meta: ImportedSessionMeta, context?: StorageTenantContext): boolean {
+    return this.getStore(context?.workspaceId).importSession(name, messages, meta);
+  }
+
+  hasSession(name: string, context?: StorageTenantContext): boolean {
+    return this.getStore(context?.workspaceId).has(name);
   }
 }
 

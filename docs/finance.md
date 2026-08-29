@@ -21,8 +21,29 @@ A workspace holds one imported dataset in a single currency, plus its budgets an
   (ISO, day-first or month-first), and say whether amounts are signed or a type column
   marks income/expense. Spreadsheet formulas are rejected, never evaluated. Rows that look
   like duplicates are flagged but kept.
-- Supported currencies: USD, PKR, EUR, GBP, CAD, AUD — one per workspace.
+- Supported currencies are USD, PKR, EUR, GBP, CAD and AUD. Each workspace has one currency
+  that every figure is shown in. A file with rows in several of them can still be imported
+  (see below).
 - Limits: 5 MB per file, 20,000 transactions, 2,000 budgets and 50 scenarios per workspace.
+
+### Transactions in several currencies
+
+When an import has rows in more than one currency, the mapper shows the currencies it found and
+asks which one is the workspace currency (the one most rows use is suggested). Choose
+**Convert and use mapped data** to convert every other row to it at the rate published for
+that transaction's date, from Frankfurter. Weekends and holidays have no published rate, so the
+last business day before is used (at most a week back). This needs market data turned on in
+Settings → Market data. If a date has no published rate, the import stops and names the row.
+No rate is ever estimated.
+
+Each converted transaction keeps its original amount, currency, the rate and the rate's date.
+The Records tab shows them under the converted amount, for example "100.00 EUR at 1.1
+(2026-01-02)", **Export records** adds them as extra columns, and the Finance agent can cite
+them. All totals, budgets and scenarios use the converted amounts. Correcting only the
+category or description keeps the conversion record. Changing the date or amount keeps your new
+amount and clears the original, since it no longer applies. A row dated today (or later) uses the
+latest published rate. Possible duplicates are judged on the amounts as written, so a dollar row
+and a euro row that convert to the same amount are not flagged.
 
 ### Drafts and saving
 
@@ -127,6 +148,34 @@ guesses it, because Alpha Vantage does not report one and a wrong currency would
 holding. Holdings are part of the workspace draft like everything else, so they are kept only
 after **Save workspace**. Up to 200 holdings per workspace.
 
+### Importing a brokerage statement
+
+**Import statement…** in the Portfolio tab reads the positions (or holdings) export from your
+broker, as CSV or XLSX. The file is read on your computer and formulas are never run.
+
+1. Choose the file, then the sheet if it has several.
+2. Match the columns. Symbol and quantity are required; total cost, currency and name are
+   optional. FlexCrew suggests columns from common header names, and you can change each one.
+3. Choose a currency for rows without one (or map a currency column).
+4. Choose what happens to your current holdings. **Update** sets each symbol in the statement
+   to the statement's quantity and total cost, adds symbols you did not have, and keeps the rest.
+   **Replace** makes the statement your full list.
+5. Choose **Add to draft**, then **Save workspace**.
+
+A workspace keeps one holding per symbol. If you hold the same symbol in two accounts, that
+holding is the combined position, so updating from one account's statement sets it to that
+account's quantity only. Import a statement that covers all accounts, or correct that holding by
+hand afterwards.
+
+Rows for the same symbol (separate lots) are added together exactly, and the total cost is
+rounded to the cent once, at the end. A total cost is kept only when every lot has one. Rows
+without a symbol (totals, cash lines), short positions and rows FlexCrew cannot read are
+skipped, and the first few are listed with the reason. Negative numbers are recognised however
+the broker writes them: `-5`, `(5)`, `5-` or with a Unicode minus. Amounts may include currency
+signs or codes and comma thousands grouping, such as `$1,234.50` (so `1,234` always means one
+thousand two hundred and thirty four). Decimal commas such as `1,5`, and percentages, are
+refused rather than guessed.
+
 ### Valuation
 
 The Portfolio tab values each holding as quantity × latest price, then converts it into the
@@ -153,6 +202,48 @@ Prices already fetched are kept, and the next refresh continues with the rest.
 **Show risk** loads about 100 trading days of closing prices for one holding and shows the
 return over that period, the annualized volatility (needs at least 21 prices) and the largest
 fall from a peak, with its dates. These describe past prices and are not a forecast.
+
+### Company details
+
+**Company details** on a holding shows what the price provider reports about the company: name,
+sector and industry, a short description, market value, price to earnings, earnings per share,
+dividend yield, profit margin, the 52-week range, and the last four quarters of reported versus
+expected earnings. Figures are shown as the provider reports them and are not used in any
+calculation. They are cached for a day.
+
+What you get depends on your plan (checked on the providers' pages, 26 Nov 2026):
+
+| Provider | Free plan | Paid plans |
+|---|---|---|
+| Alpha Vantage | Earnings history only. Company overview is a premium function. | Overview and earnings |
+| Twelve Data | None of these | Grow: profile and earnings. Pro and above: also key statistics. |
+
+Anything your plan does not include is listed under the details as "not included in your plan",
+and nothing is filled in for it. That answer is remembered for 6 hours, so asking again does not
+use up your plan's requests; a new API key is asked again straight away. One lookup makes two
+requests (Alpha Vantage) or three (Twelve Data), and they count towards the per-minute pacing. The Finance agent can read the same details (`finance_market`
+operation `fundamentals`).
+
+### Portfolio risk
+
+**Measure portfolio** replays the holdings you have today over up to 100 trading days. Each
+day's value is today's quantity of every holding times that day's closing price, converted at
+today's exchange rate, in exact money. The panel shows:
+
+- a small chart of that value over time, with the first and last value
+- the portfolio's return over the period, its annualized volatility and its largest fall
+- each holding's weight, return and volatility
+- how the holdings move together: the correlation of their daily returns, from 1 (always move
+  together) through 0 (unrelated) to -1 (move opposite ways)
+
+Only days every holding has a price for are used, so a missing day never looks like a fall. A
+recently listed holding with a short price history shortens the whole period; the panel then
+says how many days were used and which holding limited them.
+Holdings without usable history (an unknown symbol, a currency mismatch, no exchange rate) are
+listed with the reason and left out of every figure. This is not your actual past performance:
+it ignores when you bought or sold, and currency movements for holdings in other currencies.
+The Finance agent can run the same measurement (`finance_market` operation `portfolio_risk`); for
+very large portfolios it sees correlations for the 12 largest holdings only.
 
 Answers are cached on this computer so free plan limits last. Quotes are kept for 30 minutes,
 daily history for 12 hours, latest rates for an hour, and rates for past dates for 30 days. An

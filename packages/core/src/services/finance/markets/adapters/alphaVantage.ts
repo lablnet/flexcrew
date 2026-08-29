@@ -1,7 +1,8 @@
 import { z } from 'zod';
-import type { MarketQuote, PriceHistory } from '../../../../types/financeMarkets.js';
+import type { CompanyFundamentals, MarketQuote, PriceHistory } from '../../../../types/financeMarkets.js';
 import { isCalendarDate } from '../../validation.js';
 import { providerPrice } from '../providerValues.js';
+import { collectParts, emptyFundamentals, newestEarnings, providerDecimal, providerDescription, providerNumber, providerText, ratioPercent } from '../fundamentals.js';
 import { MarketDataError } from '../errors.js';
 import { getJson, type FetchLike } from '../http.js';
 import type { PriceProvider } from '../ports.js';
@@ -22,6 +23,8 @@ const historySchema = z.object({ 'Time Series (Daily)': z.record(z.string(), z.o
 export class AlphaVantagePriceProvider implements PriceProvider {
   readonly id = 'alphavantage';
   readonly label = 'Alpha Vantage';
+  /** Overview and earnings. */
+  readonly fundamentalsRequests = 2;
 
   constructor(
     private readonly apiKey: string,
@@ -54,6 +57,41 @@ export class AlphaVantagePriceProvider implements PriceProvider {
     return { symbol, bars, provider: this.id, fetchedAt: this.now().toISOString() };
   }
 
+  /**
+   * Company Overview (a premium function on Alpha Vantage) and Earnings (on free keys), read
+   * independently so a free key still gets the earnings history.
+   */
+  async fundamentals(symbol: string): Promise<CompanyFundamentals> {
+    const result = emptyFundamentals(symbol, this.id, this.now().toISOString());
+    return collectParts(result, [
+      {
+        label: 'Company overview',
+        load: async () => {
+          const body = (await this.query({ function: 'OVERVIEW', symbol })) as Record<string, unknown>;
+          if (!body || typeof body !== 'object' || !providerText(body.Symbol)) throw new MarketDataError('not_found', `Alpha Vantage has no overview for ${symbol}.`);
+          Object.assign(result, {
+            name: providerText(body.Name), sector: providerText(body.Sector), industry: providerText(body.Industry),
+            currency: providerText(body.Currency, 3), description: providerDescription(body.Description),
+            marketCapitalization: providerNumber(body.MarketCapitalization), peRatio: providerNumber(body.PERatio),
+            epsTtm: providerDecimal(body.EPS), dividendYieldPercent: ratioPercent(body.DividendYield),
+            profitMarginPercent: ratioPercent(body.ProfitMargin), week52High: providerDecimal(body['52WeekHigh']), week52Low: providerDecimal(body['52WeekLow']),
+          });
+        },
+      },
+      {
+        label: 'Earnings history',
+        load: async () => {
+          const body = (await this.query({ function: 'EARNINGS', symbol })) as { quarterlyEarnings?: unknown };
+          if (!Array.isArray(body?.quarterlyEarnings)) throw new MarketDataError('not_found', `Alpha Vantage has no earnings for ${symbol}.`);
+          result.earnings = newestEarnings(body.quarterlyEarnings.map((row: Record<string, unknown>) => ({
+            date: String(row.fiscalDateEnding ?? ''), reportedEps: providerDecimal(row.reportedEPS), estimatedEps: providerDecimal(row.estimatedEPS),
+            surprisePercent: providerNumber(row.surprisePercentage),
+          })));
+        },
+      },
+    ]);
+  }
+
   private async query(params: Record<string, string>): Promise<unknown> {
     const search = new URLSearchParams({ ...params, apikey: this.apiKey });
     const body = await getJson(this.fetchImpl, { url: `${this.baseUrl}/query?${search}`, provider: this.label });
@@ -72,7 +110,7 @@ export class AlphaVantagePriceProvider implements PriceProvider {
       if (text.includes('rate limit') || text.includes('requests per day') || text.includes('call frequency')) {
         throw new MarketDataError('rate_limited', 'Alpha Vantage daily limit reached (25 requests a day on a free key). Try again tomorrow or use a paid key.');
       }
-      if (text.includes('premium')) throw new MarketDataError('unavailable', 'This Alpha Vantage request needs a premium plan.');
+      if (text.includes('premium')) throw new MarketDataError('plan_limited', 'This Alpha Vantage request needs a premium plan.');
       if (text.includes('api key') || text.includes('apikey')) throw new MarketDataError('invalid_key', 'Alpha Vantage rejected the API key. Check it in Settings.');
       throw new MarketDataError('unavailable', 'Alpha Vantage refused the request. Try again later.');
     }

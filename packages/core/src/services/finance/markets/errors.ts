@@ -14,7 +14,11 @@ export class MarketDataError extends Error {
   }
 }
 
-/** True for failures worth caching briefly, so a missing symbol does not burn a daily quota. */
+/**
+ * True for failures worth caching briefly, so asking again does not burn a daily quota: an
+ * unknown symbol, bad input, or data the plan does not include (cached per API key, so a new
+ * key is asked again).
+ */
 export function isPermanentMarketFailure(error: unknown): boolean {
-  return error instanceof MarketDataError && (error.code === 'not_found' || error.code === 'invalid_input');
+  return error instanceof MarketDataError && (error.code === 'not_found' || error.code === 'invalid_input' || error.code === 'plan_limited');
 }

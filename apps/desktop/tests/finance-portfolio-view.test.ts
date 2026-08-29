@@ -108,3 +108,37 @@ test('holding rows show value, gain, weight and the cited rate, or only what is 
   assert.match(formatPrice('USD', '0.00001234'), /0\.00001234/);
   assert.deepEqual(summaryTiles(portfolioSummary(valuation())).map((tile) => tile.label), ['Value', 'Cost', 'Gain or loss']);
 });
+
+test('portfolio risk view: headline, holdings, correlation table and chart', async () => {
+  const { portfolioRiskView, sparklinePath } = await import('../src/renderer/src/lib/portfolioRiskView.js');
+  const view = portfolioRiskView({
+    baseCurrency: 'USD', from: '2026-01-01', to: '2026-01-04', observations: 4, periodReturnPercent: 17.14, annualizedVolatilityPercent: null,
+    maxDrawdownPercent: 1.35, drawdownPeak: '2026-01-02', drawdownTrough: '2026-01-03',
+    holdings: [{ symbol: 'A', weightPercent: 26.83, periodReturnPercent: 10, annualizedVolatilityPercent: null }, { symbol: 'B', weightPercent: 73.17, periodReturnPercent: 20, annualizedVolatilityPercent: null }],
+    excluded: [{ symbol: 'X', reason: 'No history.' }], correlations: { symbols: ['A', 'B'], matrix: [[1, -0.25], [-0.25, 1]] },
+    valueHistory: [{ date: '2026-01-01', value: 7000 }, { date: '2026-01-04', value: 8200 }], priceProvider: 'Twelve Data', fxProvider: 'Frankfurter', notes: ['n'],
+  });
+  assert.equal(view.period, '2026-01-01 to 2026-01-04, 4 trading days');
+  assert.deepEqual(view.headline.map((item) => item.value), ['+17.14%', '–', '1.35% (2026-01-02 to 2026-01-03)']);
+  assert.deepEqual(view.correlation?.rows[0].cells, ['1.00', '-0.25']);
+  assert.deepEqual(view.excluded, ['X: No history.']);
+  assert.match(view.chart?.endLabel ?? '', /^2026-01-04: .*82\.00$/);
+  assert.equal(sparklinePath([1, 2], 10, 10), 'M0.0,10.0 L10.0,0.0');
+  assert.equal(sparklinePath([5]), '');
+});
+
+test('company details view: facts present, plan gaps listed, large numbers readable', async () => {
+  const { compactAmount, fundamentalsView } = await import('../src/renderer/src/lib/fundamentalsView.js');
+  const view = fundamentalsView({
+    symbol: 'AAPL', provider: 'twelvedata', fetchedAt: '', name: 'Apple Inc.', sector: 'Technology', industry: 'Consumer Electronics', currency: 'USD',
+    description: 'Makes phones.', marketCapitalization: 5167353130238, peRatio: 39.59688, epsTtm: '8.98', dividendYieldPercent: null, profitMarginPercent: 27.6,
+    week52High: '360.83', week52Low: '243.42', earnings: [{ date: '2026-11-02', reportedEps: '2.1', estimatedEps: '1.98', surprisePercent: 6.06 }],
+    unavailable: ['Earnings history is not included in your plan.'],
+  });
+  assert.equal(view.subtitle, 'Technology · Consumer Electronics');
+  assert.deepEqual(view.facts.map((fact) => fact.label), ['Market value', 'Price / earnings', 'Earnings per share (12 months)', 'Profit margin', '52-week range']);
+  assert.equal(view.facts[0].value, '5.17 trillion USD');
+  assert.equal(view.earnings[0].surprise, '+6.06%');
+  assert.equal(view.source, 'Twelve Data, as reported');
+  assert.equal(compactAmount(226_000_000_000, null), '226.0 billion');
+});

@@ -1,4 +1,4 @@
-import { Activity, Pencil, Plus, RefreshCw, Settings2, Trash2, X } from 'lucide-react';
+import { Activity, Building2, Pencil, Plus, RefreshCw, Settings2, Trash2, X } from 'lucide-react';
 import { ConfirmDialog } from '@flexcrew/ui';
 import { FINANCE_CURRENCIES } from '@flexcrew/core/services/finance/analysis.js';
 import type { FinanceHolding } from '@flexcrew/core/types/finance.js';
@@ -6,6 +6,10 @@ import { useHoldingEditor, type HoldingEdits } from '../../hooks/useHoldingEdito
 import { usePortfolioValuation } from '../../hooks/usePortfolioValuation.js';
 import { needsMarketSettings, riskSummary, summaryTiles, type GainTone } from '../../lib/financePortfolioView.js';
 import { financeButton, financeCard, financeInput, financePrimaryButton } from './styles.js';
+import { PortfolioRiskPanel } from './PortfolioRiskPanel.js';
+import { HoldingsImportPanel } from './HoldingsImportPanel.js';
+import { CompanyDetails } from './CompanyDetails.js';
+import { useCompanyDetails } from '../../hooks/useCompanyDetails.js';
 
 const toneClass: Record<GainTone, string> = { up: 'text-emerald-300', down: 'text-rose-300', flat: 'text-zinc-300' };
 
@@ -24,6 +28,7 @@ interface FinancePortfolioProps {
 export function FinancePortfolio({ holdings, currency, visible, disabled = false, edits }: FinancePortfolioProps) {
   const market = usePortfolioValuation(holdings, currency, visible);
   const editor = useHoldingEditor(edits);
+  const company = useCompanyDetails();
   const { editing, form, formError } = editor;
   const { summary } = market;
 
@@ -71,6 +76,8 @@ export function FinancePortfolio({ holdings, currency, visible, disabled = false
             </button>
           )}
         </div>
+
+        <HoldingsImportPanel disabled={disabled} edits={edits} />
 
         {editing !== null && (
           <form aria-label={editing === 'new' ? 'New holding' : 'Edit holding'} onSubmit={(event) => { event.preventDefault(); editor.submit(); }} className="rounded-xl border border-indigo-500/20 bg-indigo-500/5 p-3 space-y-3">
@@ -148,8 +155,10 @@ export function FinancePortfolio({ holdings, currency, visible, disabled = false
                   {line.issue && <p className="m-0 text-amber-300">{line.issue}</p>}
                   {risk && !risk.loading && 'metrics' in risk && <ul className="m-0 list-none space-y-0.5 p-0 text-zinc-400">{riskSummary(risk.metrics).map((text) => <li key={text}>{text}</li>)}</ul>}
                   {risk && !risk.loading && 'error' in risk && <p className="m-0 text-amber-300">{risk.error}</p>}
+                  {company.details[holding.symbol] && <CompanyDetails state={company.details[holding.symbol]} />}
                   <div className="flex flex-wrap gap-1">
                     <button type="button" disabled={risk?.loading} onClick={() => void market.loadRisk(holding.symbol)} className="inline-flex items-center gap-1 rounded px-2 py-1 text-zinc-400 hover:bg-white/5 hover:text-white disabled:opacity-40"><Activity size={12} />{risk?.loading ? 'Loading history…' : 'Show risk'}</button>
+                    <button type="button" aria-expanded={!!company.details[holding.symbol]} onClick={() => void company.toggle(holding.symbol)} className="inline-flex items-center gap-1 rounded px-2 py-1 text-zinc-400 hover:bg-white/5 hover:text-white"><Building2 size={12} />Company details</button>
                     {edits && <button type="button" aria-label={`Edit ${holding.symbol}`} title="Edit" disabled={disabled} onClick={() => editor.open(holding)} className="rounded p-1 text-zinc-400 hover:bg-white/5 hover:text-white disabled:opacity-40"><Pencil size={13} /></button>}
                     {edits && <button type="button" aria-label={`Remove ${holding.symbol}`} title="Remove" disabled={disabled} onClick={() => editor.requestRemove(holding)} className="rounded p-1 text-zinc-400 hover:bg-red-500/10 hover:text-red-300 disabled:opacity-40"><Trash2 size={13} /></button>}
                   </div>
@@ -160,6 +169,8 @@ export function FinancePortfolio({ holdings, currency, visible, disabled = false
         )}
         <p className="m-0 text-xs text-zinc-500">Prices come from the provider you choose in Settings and may be end-of-day. Risk figures describe past prices and are not a forecast or investment advice.</p>
       </section>
+
+      {!!holdings.length && <PortfolioRiskPanel holdings={holdings} currency={currency} onOpenSettings={market.openMarketSettings} />}
     </>
   );
 }

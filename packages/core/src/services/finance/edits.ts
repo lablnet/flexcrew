@@ -62,7 +62,11 @@ export function findDuplicateRows(records: CashRecord[]): number[] {
   const seen = new Set<string>();
   const duplicates: number[] = [];
   for (const record of [...records].sort((a, b) => a.sourceRow - b.sourceRow)) {
-    const key = JSON.stringify([record.date, record.description, record.category, record.type, record.amount]);
+    // A converted row is compared as it was written (original amount and currency), so two rows in
+    // different currencies that happen to convert to the same amount are not called duplicates.
+    const key = JSON.stringify(record.original
+      ? [record.date, record.description, record.category, record.type, record.original.amount, record.original.currency]
+      : [record.date, record.description, record.category, record.type, record.amount]);
     if (seen.has(key)) duplicates.push(record.sourceRow);
     seen.add(key);
   }
@@ -89,11 +93,18 @@ export function addTransaction<T extends FinanceWorkspaceInput>(workspace: T, in
   return withRecords(workspace, [...workspace.data.records, record], record.sourceRow + 1);
 }
 
-/** Corrections keep the row's identity so earlier citations still point at the same record. */
+/**
+ * Corrections keep the row's identity so earlier citations still point at the same record. A row
+ * converted from another currency keeps its conversion record while its date and amount are
+ * unchanged (a category or description fix); a new date or amount no longer matches it.
+ */
 export function updateTransaction<T extends FinanceWorkspaceInput>(workspace: T, sourceRow: number, input: FinanceTransactionInput): T {
   const index = findRecordIndex(workspace, sourceRow);
   const records = [...workspace.data.records];
-  records[index] = { sourceRow, ...normalizeTransaction(input) };
+  const previous = records[index];
+  const next = normalizeTransaction(input);
+  const keepOriginal = previous.original && previous.date === next.date && previous.amount === next.amount;
+  records[index] = { sourceRow, ...next, ...(keepOriginal ? { original: previous.original } : {}) };
   return withRecords(workspace, records);
 }
 
@@ -222,6 +233,25 @@ export function updateHolding<T extends FinanceWorkspaceInput>(workspace: T, id:
 export function removeHolding<T extends FinanceWorkspaceInput>(workspace: T, id: string): T {
   findHoldingIndex(workspace, id);
   return { ...workspace, holdings: workspaceHoldings(workspace).filter((holding) => holding.id !== id) };
+}
+
+/**
+ * Apply positions from a brokerage statement. 'update' changes holdings whose symbol appears in
+ * the statement and adds the new ones, keeping the rest (other accounts). 'replace' makes the
+ * statement the full list. Existing ids are kept for matching symbols so proposals and
+ * citations stay valid. Validated exactly like manual edits.
+ */
+export function importHoldings<T extends FinanceWorkspaceInput>(workspace: T, positions: FinanceHoldingInput[], mode: 'update' | 'replace'): T {
+  if (!positions.length) throw new Error('The statement has no positions to import.');
+  const current = workspaceHoldings(workspace);
+  const bySymbol = new Map(current.map((holding) => [holding.symbol, holding]));
+  const incoming = positions.map(normalizeHolding);
+  if (new Set(incoming.map((holding) => holding.symbol)).size !== incoming.length) throw new Error('The statement lists a symbol more than once.');
+  const updated = incoming.map((holding): FinanceHolding => ({ ...holding, id: bySymbol.get(holding.symbol)?.id ?? globalThis.crypto.randomUUID() }));
+  const kept = mode === 'replace' ? [] : current.filter((holding) => !incoming.some((value) => value.symbol === holding.symbol));
+  const holdings = [...kept, ...updated];
+  if (holdings.length > FINANCE_MAX_HOLDINGS) throw new Error(`A workspace holds at most ${FINANCE_MAX_HOLDINGS} holdings.`);
+  return { ...workspace, holdings };
 }
 
 /** The latest month with transactions; budgets proposed without a month apply there. */

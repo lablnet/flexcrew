@@ -8,7 +8,31 @@ export interface CashRecord {
   description: string;
   category: string;
   type: 'income' | 'expense';
+  /** Positive minor units in the workspace currency. */
   amount: number;
+  /** Set when the transaction happened in another currency and was converted on import. */
+  original?: OriginalAmount;
+}
+
+/** The amount as it appeared in the import, and the published rate used to convert it. */
+export interface OriginalAmount {
+  /** Positive minor units in `currency`. */
+  amount: number;
+  currency: string;
+  /** Units of the workspace currency per one unit of `currency`, as an exact decimal string. */
+  rate: string;
+  /** Date the rate was published for (the transaction date, or the last business day before it). */
+  rateDate: string;
+  /** Who published the rate, for example "frankfurter". */
+  source: string;
+}
+
+/** Records before conversion: each keeps the currency it was written in. */
+export interface MixedCashImport {
+  records: Array<CashRecord & { currency: string }>;
+  duplicateRows: number[];
+  /** Every currency that appears, most frequent first. */
+  currencies: string[];
 }
 
 export interface CashImport {
@@ -63,14 +87,27 @@ export const readCsv = (text: string, delimiter = ','): string[][] => parseCsv(t
 
 /** Validate parsed tabular cash rows before publishing any records; duplicate candidates remain visible. */
 export function validateCashRows(headers: string[], rows: string[][]): CashImport {
+  const mixed = validateMixedCashRows(headers, rows);
+  if (mixed.currencies.length > 1) {
+    const second = mixed.records.find((record) => record.currency !== mixed.records[0].currency)!;
+    throw new Error(`Row ${second.sourceRow}: Import one currency at a time.`);
+  }
+  return { currency: mixed.currencies[0], records: mixed.records.map(({ currency: _currency, ...record }) => record), duplicateRows: mixed.duplicateRows };
+}
+
+/**
+ * Validate rows that may be in several currencies. Each record keeps its own currency, so the
+ * caller can convert foreign rows to the workspace currency with published rates.
+ */
+export function validateMixedCashRows(headers: string[], rows: string[][]): MixedCashImport {
   const normalizedHeaders = headers.map((cell) => cell.toLowerCase().trim());
   const required = ['date', 'description', 'category', 'type', 'amount', 'currency'];
   if (!headers || headers.length !== required.length || new Set(normalizedHeaders).size !== headers.length || required.some((key) => !normalizedHeaders.includes(key))) {
     throw new Error(`CSV headers must be: ${required.join(',')}`);
   }
-  const records: CashRecord[] = [], duplicateRows: number[] = [];
+  const records: Array<CashRecord & { currency: string }> = [], duplicateRows: number[] = [];
   const seen = new Set<string>();
-  let currency = '';
+  const counts = new Map<string, number>();
   rows.forEach((cells, index) => {
     const sourceRow = index + 2;
     if (cells.every((cell) => !cell)) return;
@@ -83,20 +120,20 @@ export function validateCashRows(headers: string[], rows: string[][]): CashImpor
     if (type !== 'income' && type !== 'expense') fail('Type must be income or expense.');
     const rowCurrency = get('currency').toUpperCase();
     if (!FINANCE_CURRENCIES.some((supported) => supported === rowCurrency)) fail(`Supported currencies: ${FINANCE_CURRENCIES.join(', ')}.`);
-    if (currency && rowCurrency !== currency) fail('Import one currency at a time.');
-    currency = rowCurrency;
+    counts.set(rowCurrency, (counts.get(rowCurrency) ?? 0) + 1);
     let amount: number;
     try { amount = parseCashAmount(get('amount')); } catch (error) { return fail((error as Error).message); }
     if (amount === 0) fail('Amount must be greater than zero.');
-    const record: CashRecord = { sourceRow, date, description: get('description'), category: get('category') || 'Uncategorized', type: type as CashRecord['type'], amount };
-    const key = JSON.stringify([date, record.description, record.category, type, amount]);
+    const record = { sourceRow, date, description: get('description'), category: get('category') || 'Uncategorized', type: type as CashRecord['type'], amount, currency: rowCurrency };
+    const key = JSON.stringify([date, record.description, record.category, type, amount, rowCurrency]);
     if (seen.has(key)) duplicateRows.push(sourceRow);
     seen.add(key);
     records.push(record);
   });
   if (!records.length) throw new Error('CSV contains no transactions.');
   summarizeCash(records); // Reject overflow before the UI accepts the import.
-  return { currency, records, duplicateRows };
+  const currencies = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([value]) => value);
+  return { records, duplicateRows, currencies };
 }
 
 /** Validate the whole import before publishing any records; duplicate candidates remain visible. */

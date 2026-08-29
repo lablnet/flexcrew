@@ -263,7 +263,10 @@ export class AutomationStore {
       const data = empty();
       for (const key of ['automations', 'triggers', 'lastBranch'] as const) {
         const section = raw[key];
-        if (section && typeof section === 'object' && !Array.isArray(section)) Object.assign(data[key], section);
+        if (section && typeof section === 'object' && !Array.isArray(section)) {
+          // Copied key by key: a saved file can never set `__proto__` or `constructor` on the result.
+          for (const [name, value] of Object.entries(section)) if (name !== '__proto__' && name !== 'constructor' && name !== 'prototype') (data[key] as Record<string, unknown>)[name] = value;
+        }
       }
       return data;
     } catch {

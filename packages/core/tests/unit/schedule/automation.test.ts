@@ -175,3 +175,23 @@ describe('AutomationStore', () => {
     expect(store.get('s1')).toBeNull();
   });
 });
+
+describe('AutomationStore file reading', () => {
+  it('ignores prototype keys in a saved file', async () => {
+    const fs = await import('node:fs');
+    const os = await import('node:os');
+    const path = await import('node:path');
+    const { AutomationStore } = await import('../../../src/services/schedule/automation.js');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fc-auto-'));
+    try {
+      const file = path.join(dir, 'a.json');
+      fs.writeFileSync(file, '{"automations":{"__proto__":{"polluted":true},"s1":{"trigger":{"kind":"time"},"worktree":true,"draftPullRequest":false,"maxMinutes":5}}}');
+      const store = new AutomationStore(file);
+      expect(store.get('s1')).toMatchObject({ worktree: true });
+      expect(({} as Record<string, unknown>).polluted).toBeUndefined();
+      expect(store.get('__proto__')).toBeNull();
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

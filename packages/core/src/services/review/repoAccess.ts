@@ -125,7 +125,8 @@ export function remoteRepoAccess(run: SyncRemoteRun): RepoAccess {
     },
     realpath(file) {
       const quoted = shellQuote(file);
-      const result = ok(`readlink -f -- ${quoted} 2>/dev/null || realpath -- ${quoted} 2>/dev/null`);
+      // GNU `readlink -f` succeeds for a path whose last part does not exist; a real path must exist, as on macOS.
+      const result = ok(`[ -e ${quoted} ] && { readlink -f -- ${quoted} 2>/dev/null || realpath -- ${quoted} 2>/dev/null; }`);
       const resolved = result.stdout.toString('utf8').trim();
       if (result.code !== 0 || !resolved) throw Object.assign(new Error(`ENOENT: ${file}`), { code: 'ENOENT' });
       return resolved;

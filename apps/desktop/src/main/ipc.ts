@@ -4,6 +4,7 @@ import { assertApplicationSender } from './ipcSecurity.js';
 import { registerDataHubHandlers } from './ipc/datahubHandlers.js';
 import { registerDataHubScheduleHandlers } from './ipc/datahubScheduleHandlers.js';
 import { registerFinanceHandlers } from './ipc/financeHandlers.js';
+import { registerChatImportHandlers } from './ipc/chatImportHandlers.js';
 import { registerSettingsHandlers } from './ipc/settingsHandlers.js';
 import { registerWindowHandlers } from './ipc/windowHandlers.js';
 import { registerSkillHandlers } from './ipc/skillHandlers.js';
@@ -26,6 +27,7 @@ import {
   resolveApproval,
   createSession,
   listSessions,
+  sessionStore,
   loadSessionMessages,
   sendUserMessage,
 } from './agentHost.js';
@@ -68,6 +70,7 @@ export function registerIpcHandlers(getPrimaryWindow?: () => BrowserWindow | nul
   registerDataHubHandlers(handle, getCurrentState, undefined, () => getDataHubScheduleRunner().refresh());
   registerDataHubScheduleHandlers(handle, getCurrentState);
   registerFinanceHandlers(handle, () => !!getCurrentState()?.processing);
+  registerChatImportHandlers(handle, sessionStore);
   registerSettingsHandlers(handle);
   registerWindowHandlers(handle);
   registerSkillHandlers(handle);

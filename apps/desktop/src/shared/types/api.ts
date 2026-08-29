@@ -97,6 +97,11 @@ export interface AgentApi {
   addPluginDirectory(): Promise<import('./settings.js').IntegrationSnapshot>;
   openOllamaDownload(): Promise<void>;
   onSetupRequired(callback: () => void): () => void;
+  /** Pick a ChatGPT or Claude export and preview it; null when the picker was cancelled. */
+  pickChatImport(): Promise<import('@flexcrew/core/types/chatImport.js').ChatImportPreview | null>;
+  /** Import the previewed export (by its token) into Chat. */
+  confirmChatImport(token: string): Promise<import('@flexcrew/core/types/chatImport.js').ChatImportResult>;
+  cancelChatImport(token: string): Promise<void>;
   listFinanceWorkspaces(): Promise<
     import('@flexcrew/core/types/finance.js').FinanceWorkspaceSummary[]
   >;

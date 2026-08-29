@@ -2318,7 +2318,7 @@ require('readline').createInterface({ input: process.stdin }).on('line', line =>
     await api('openChatWindow', forked.sessionName);
     await waitFor(async () => !!chatWindowOf() && await inWindow(`!!document.querySelector('textarea[aria-label="Message to this chat"]:not([disabled])')`).catch(() => false), 'The chat window did not open with a composer', 20000);
     assert.equal(await inWindow('typeof window.agentApi'), 'undefined', 'A chat window has no access to the application API');
-    assert.deepEqual(await inWindow('Object.keys(window.chatWindowApi).sort()'), ['approve', 'getState', 'interrupt', 'onEvent', 'openInApp', 'send'], 'A chat window can only read, write to, stop and hand back its own chat');
+    assert.deepEqual(await inWindow('Object.keys(window.chatWindowApi).sort()'), ['approve', 'getState', 'interrupt', 'onEvent', 'openInApp', 'send', 'stage'], 'A chat window can only read, write to, stop and hand back its own chat');
     assert.ok(await inWindow(`document.querySelector('[aria-label="Messages"]').textContent.includes('write one')`), 'The window shows its chat');
     assert.equal((await evaluate('window.agentApi.getState()')).sessionName, keptChat, 'The main window keeps its chat');
     // Opening it from the list brings the window forward instead of opening a second copy.
@@ -2331,6 +2331,13 @@ require('readline').createInterface({ input: process.stdin }).on('line', line =>
     await inWindow(`document.querySelector('button[aria-label="Send to this chat"]').click()`);
     await waitFor(() => inWindow(`document.querySelector('[aria-label="Messages"]').textContent.includes('Window reply.')`), 'The window did not show the answer', 20000);
     assert.equal((await evaluate('window.agentApi.getState()')).messages.some(message => message.content === 'typed in the window'), false, 'The main window did not see what was said in the window');
+    // A file chosen in the window is staged for that window's chat only, and goes out with its message.
+    const windowFile = await inWindow(`window.chatWindowApi.stage([{ name: 'win.txt', mimeType: 'text/plain', data: ${JSON.stringify(Buffer.from('from the window').toString('base64'))} }])`);
+    assert.equal(windowFile.length, 1);
+    reply = 'Window reply with file.';
+    assert.equal(await inWindow(`window.chatWindowApi.send('window file', ${JSON.stringify(windowFile)}).then(result => result.started)`), true);
+    await waitFor(() => inWindow(`document.querySelector('[aria-label="Messages"]').textContent.includes('Window reply with file.')`), 'The window did not answer the message with a file', 20000);
+    assert.equal(await inWindow(`window.chatWindowApi.getState().then(state => state.messages.some(message => message.content === 'window file' && message.attachments?.some(file => file.name === 'win.txt')))`), true, 'The file is on the message');
     await shot('chat-window');
     if (process.env.FLEXCREW_TEST_SHOTS) {
       chatWindowOf().showInactive();

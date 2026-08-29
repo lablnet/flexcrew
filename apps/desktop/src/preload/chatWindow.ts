@@ -10,7 +10,8 @@ import type { ChatWindowApi } from '../shared/types/chatWindow.js';
  */
 const chatWindowApi: ChatWindowApi = {
   getState: () => ipcRenderer.invoke('chat-window:state'),
-  send: (text: string) => ipcRenderer.invoke('chat-window:send', text),
+  send: (text: string, attachments?: unknown[]) => ipcRenderer.invoke('chat-window:send', text, attachments),
+  stage: (blobs: Array<{ name: string; mimeType?: string; data: string }>) => ipcRenderer.invoke('chat-window:stage', blobs),
   interrupt: () => ipcRenderer.invoke('chat-window:interrupt'),
   approve: (id: string, choice: 'once' | 'always' | 'deny') => ipcRenderer.invoke('chat-window:approve', id, choice),
   openInApp: () => ipcRenderer.invoke('chat-window:open-in-app'),

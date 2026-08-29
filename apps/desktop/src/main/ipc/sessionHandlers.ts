@@ -41,6 +41,7 @@ import {
   closeBesideChat,
   getBesideState,
   sendBesideMessage,
+  stageChatWindowFiles,
   interruptBesideChat,
   resolveBesideApproval,
   openChatWindow,
@@ -255,7 +256,8 @@ export function registerSessionIpcHandlers(
   // bound to (`chat-window:*`, scope `chat-window`: the page never names a chat).
   handle('chat-window:open', (_e, name: unknown) => openChatWindow(name));
   handle('chat-window:state', e => getChatWindowState(e.sender));
-  handle('chat-window:send', (e, text: unknown) => sendChatWindowMessage(e.sender, text));
+  handle('chat-window:send', (e, text: unknown, attachments?: unknown) => sendChatWindowMessage(e.sender, text, attachments));
+  handle('chat-window:stage', (e, blobs: unknown) => stageChatWindowFiles(e.sender, blobs));
   handle('chat-window:interrupt', e => interruptChatWindow(e.sender));
   handle('chat-window:approve', (e, id: unknown, choice: unknown) => resolveChatWindowApproval(e.sender, id, choice));
   handle('chat-window:open-in-app', e => openChatWindowInApp(e.sender));

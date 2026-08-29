@@ -1,5 +1,6 @@
 import { DEFAULT_BRANCH_PREFIX, isValidBranchPrefix } from '../worktree/branchNames.js';
 import { z } from 'zod';
+import { MARKET_PRICE_PROVIDERS } from '../../types/financeMarkets.js';
 import { SPEECH_RATE_DEFAULT, SPEECH_RATE_MAX, SPEECH_RATE_MIN } from '../voice/speechRate.js';
 import { vmEnvironmentProfileSchema } from './vmEnvironments.js';
 import { vmProviderSchema, vmImageSchema, vmInstanceSchema, vmEnvironmentSchema } from '../../execution/vmConfiguration.js';
@@ -150,6 +151,12 @@ export const preferencesSchema = z.object({
   suggestionModel: z.string().trim().max(200).regex(/^$|^[A-Za-z0-9._-]+:[A-Za-z0-9._:\/-]+$/, 'Use provider:model, for example anthropic:claude-haiku-4-5, or leave empty.').default(''),
   /** Global shortcut that captures a screen region into the open chat; empty turns it off. */
   screenshotShortcut: acceleratorSchema('CommandOrControl+Alt+S', true),
+  /** Finance live market data. Off until the user opts in, so no symbol or currency leaves the machine before that. */
+  marketDataEnabled: z.boolean().default(false),
+  /** Where prices come from. 'none' keeps exchange rates (no key needed) without price lookups. */
+  marketPriceProvider: z.enum(['none', ...MARKET_PRICE_PROVIDERS]).default('none'),
+  /** Credential-store id of the price provider's API key; never sent to the renderer. */
+  marketApiKeyId: z.string().uuid().optional(),
 }).superRefine((preferences, context) => {
   const profiles = preferences.vmEnvironments;
   if (new Set(profiles.map(item => item.id)).size !== profiles.length) context.addIssue({ code: 'custom', path: ['vmEnvironments'], message: 'Environment IDs must be unique.' });
@@ -158,7 +165,16 @@ export const preferencesSchema = z.object({
   if (!profiles.length && preferences.vmActiveEnvironmentId !== null) context.addIssue({ code: 'custom', path: ['vmActiveEnvironmentId'], message: 'The active environment does not exist.' });
 });
 export type DesktopPreferences = z.infer<typeof preferencesSchema>;
-export type PreferencesInput = Omit<DesktopPreferences, 'proxyPasswordId'> & { proxyPassword?: string; removeProxyPassword?: boolean; revision: number };
+/** Preference fields that hold credential ids. They stay in the host and are never sent to the renderer. */
+export type PreferenceSecretIds = 'proxyPasswordId' | 'marketApiKeyId';
+export type PreferencesInput = Omit<DesktopPreferences, PreferenceSecretIds> & {
+  proxyPassword?: string;
+  removeProxyPassword?: boolean;
+  /** A new market price provider API key; omit to keep the saved one. */
+  marketApiKey?: string;
+  removeMarketApiKey?: boolean;
+  revision: number;
+};
 
 export const preferenceGroups = [
   { id: 'general', title: 'General', description: 'Make FlexCrew work the way you do.', fields: [

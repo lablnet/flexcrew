@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { CoreTool } from '../base.js';
 import { financeContext } from '../../services/finance/context.js';
-import { applyFinanceProposal, latestFinanceMonth, normalizeTransaction } from '../../services/finance/edits.js';
+import { applyFinanceProposal, latestFinanceMonth, normalizeHolding, normalizeTransaction, workspaceHoldings } from '../../services/finance/edits.js';
 import { MONTH_PATTERN } from '../../services/finance/validation.js';
 import type { FinanceProposal } from '../../types/finance.js';
 
@@ -30,14 +30,25 @@ const scenarioSchema = z.object({
   oneTimeCost: money,
 });
 
+const holdingSchema = z.object({
+  symbol: z.string().min(1).max(24).describe('Ticker symbol, e.g. AAPL'),
+  name: z.string().max(120).optional().describe('Optional label'),
+  quantity: z.string().min(1).max(30).describe('Units held as a decimal string, e.g. "10" or "0.5"'),
+  currency: z.string().length(3).describe('Currency the symbol trades in'),
+  costBasis: z.number().int().nonnegative().optional().describe('Total amount paid in minor units of that currency; omit when unknown'),
+  acquiredOn: z.string().optional().describe('YYYY-MM-DD'),
+});
+
 const schema = z.object({
-  type: z.enum(['add_transaction', 'update_transaction', 'delete_transaction', 'update_budget', 'add_scenario', 'rename_workspace']),
+  type: z.enum(['add_transaction', 'update_transaction', 'delete_transaction', 'update_budget', 'add_scenario', 'rename_workspace', 'add_holding', 'update_holding', 'remove_holding']),
   description: z.string().min(1).describe('Human-readable explanation of what this proposal changes and why'),
   sourceRow: z.number().int().min(2).optional().describe('Existing row to change for update_transaction / delete_transaction (from finance_analyze transactions)'),
   transaction: transactionSchema.optional().describe('Full transaction for add_transaction, or the corrected full transaction for update_transaction'),
   budget: budgetSchema.optional().describe('Details for adding or updating a category budget limit'),
   scenario: scenarioSchema.optional().describe('Assumptions for a new runway/growth scenario, all money in minor units'),
   workspaceName: z.string().min(1).max(120).optional().describe('New name for workspace'),
+  holdingId: z.string().optional().describe('Existing holding id for update_holding / remove_holding (from finance_analyze holdings)'),
+  holding: holdingSchema.optional().describe('Full holding for add_holding, or the corrected full holding for update_holding'),
 });
 
 /**
@@ -50,7 +61,7 @@ const schema = z.object({
 export class FinanceProposeEditTool extends CoreTool<typeof schema> {
   name = 'finance_propose_edit';
   description =
-    'Propose a Finance workspace edit for user approval: add_transaction, update_transaction (correct an existing sourceRow; send the full corrected transaction), delete_transaction (remove a sourceRow), update_budget (category limit for a month), add_scenario, or rename_workspace. Money is integer minor units (100 = 1.00). The change is validated against the saved workspace and shown as an Approve / Deny card; nothing is applied until the user approves and saves.';
+    'Propose a Finance workspace edit for user approval: add_transaction, update_transaction (correct an existing sourceRow; send the full corrected transaction), delete_transaction (remove a sourceRow), update_budget (category limit for a month), add_scenario, rename_workspace, add_holding, update_holding (correct a holdingId; send the full corrected holding) or remove_holding. Money is integer minor units (100 = 1.00); holding quantities are decimal strings. The change is validated against the saved workspace and shown as an Approve / Deny card; nothing is applied until the user approves and saves.';
   schema = schema;
 
   async _call(input: z.infer<typeof schema>): Promise<string> {
@@ -63,8 +74,14 @@ export class FinanceProposeEditTool extends CoreTool<typeof schema> {
     if (input.type === 'update_budget' && !input.budget) throw new Error('Supply budget details (category, amount in minor units).');
     if (input.type === 'add_scenario' && !input.scenario) throw new Error('Supply scenario assumptions.');
     if (input.type === 'rename_workspace' && !input.workspaceName) throw new Error('Supply new workspace name.');
+    const needsHolding = input.type === 'update_holding' || input.type === 'remove_holding';
+    if (needsHolding && !input.holdingId) throw new Error('Supply holdingId of the existing holding (from finance_analyze holdings).');
+    if ((input.type === 'add_holding' || input.type === 'update_holding') && !input.holding) {
+      throw new Error('Supply holding details (symbol, quantity, currency, and costBasis in minor units when known).');
+    }
 
     const previousRecord = needsRow ? workspace.data.records.find((record) => record.sourceRow === input.sourceRow) : undefined;
+    const previousHolding = needsHolding ? workspaceHoldings(workspace).find((holding) => holding.id === input.holdingId) : undefined;
     const budgetMonth = input.type === 'update_budget' && input.budget ? input.budget.month ?? latestFinanceMonth(workspace.data.records) ?? undefined : undefined;
 
     const proposal: FinanceProposal = {
@@ -83,6 +100,9 @@ export class FinanceProposeEditTool extends CoreTool<typeof schema> {
       budget: input.type === 'update_budget' ? { ...input.budget!, category: input.budget!.category.trim(), month: budgetMonth } : undefined,
       scenario: input.type === 'add_scenario' ? { ...input.scenario!, name: input.scenario!.name.trim(), id: globalThis.crypto.randomUUID() } : undefined,
       workspaceName: input.type === 'rename_workspace' ? input.workspaceName!.trim() : undefined,
+      holdingId: needsHolding ? input.holdingId : undefined,
+      previousHolding: previousHolding ? normalizeHolding(previousHolding) : undefined,
+      holding: input.type === 'add_holding' || input.type === 'update_holding' ? normalizeHolding({ ...input.holding!, name: input.holding!.name ?? '' }) : undefined,
     };
 
     // Throws a readable reason (missing row, invalid date, impossible scenario…) for the model to correct.

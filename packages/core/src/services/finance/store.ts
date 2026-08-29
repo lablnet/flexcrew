@@ -5,7 +5,8 @@ import { z } from 'zod';
 import { getFlexCrewHome } from '../../paths/flexcrewPaths.js';
 import { FINANCE_CURRENCIES } from './analysis.js';
 import { evaluateScenario, validateFinanceTotals } from './planning.js';
-import { FINANCE_MAX_BUDGETS, FINANCE_MAX_RECORDS, FINANCE_MAX_SCENARIOS, isCalendarDate, MONTH_PATTERN } from './validation.js';
+import { FINANCE_MAX_BUDGETS, FINANCE_MAX_HOLDINGS, FINANCE_MAX_RECORDS, FINANCE_MAX_SCENARIOS, isCalendarDate, MONTH_PATTERN } from './validation.js';
+import { normalizeHolding, sameHolding } from './edits.js';
 import type { FinanceWorkspace, FinanceWorkspaceInput, FinanceWorkspaceSummary } from '../../types/finance.js';
 
 const money = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
@@ -17,17 +18,29 @@ const scenario = z.object({
   additionalMonthlyCost: money, oneTimeCost: money,
   incomeChangePercent: z.number().min(-100).max(1000),
 });
+/** A transaction converted from another currency on import: its original amount and the rate used. */
+const original = z.object({
+  amount: money.min(1), currency: z.enum(FINANCE_CURRENCIES),
+  rate: z.string().regex(/^\d{1,15}(\.\d{1,10})?$/), rateDate: date, source: z.string().min(1).max(40),
+});
+const holding = z.object({
+  id: z.string().uuid(), symbol: z.string().min(1).max(20), name: z.string().max(120),
+  quantity: z.string().min(1).max(30), currency: z.enum(FINANCE_CURRENCIES),
+  costBasis: money.optional(), acquiredOn: date.optional(),
+});
 const inputSchema = z.object({
   name: z.string().trim().min(1).max(120), source: z.string().max(300),
   data: z.object({ currency: z.enum(FINANCE_CURRENCIES),
     records: z.array(z.object({ sourceRow: z.number().int().min(2), date,
       description: z.string().max(2000), category: z.string().min(1).max(200),
-      type: z.enum(['income', 'expense']), amount: money.min(1), })).min(1).max(FINANCE_MAX_RECORDS),
+      type: z.enum(['income', 'expense']), amount: money.min(1), original: original.optional() })).min(1).max(FINANCE_MAX_RECORDS),
     duplicateRows: z.array(z.number().int().min(2)).max(FINANCE_MAX_RECORDS),
     nextSourceRow: z.number().int().min(3).max(Number.MAX_SAFE_INTEGER).optional(),
   }),
   budgets: z.array(z.object({ month, category: z.string().trim().min(1).max(200), amount: money })).max(FINANCE_MAX_BUDGETS),
   scenarios: z.array(scenario).max(FINANCE_MAX_SCENARIOS),
+  // Optional so workspaces saved before holdings existed still load unchanged.
+  holdings: z.array(holding).max(FINANCE_MAX_HOLDINGS).optional(),
 });
 
 /** How long a lock file may exist before it is treated as left behind by a crashed process. */
@@ -69,11 +82,22 @@ export class FinanceStore {
     const parsed = inputSchema.parse(input);
     validateFinanceTotals(parsed.data.records);
     if (new Set(parsed.data.records.map((record) => record.sourceRow)).size !== parsed.data.records.length) throw new Error('Source row IDs must be unique.');
+    // A conversion record must describe a real conversion: another currency and a positive rate.
+    for (const record of parsed.data.records) {
+      if (record.original && (record.original.currency === parsed.data.currency || !/[1-9]/.test(record.original.rate))) throw new Error(`Row ${record.sourceRow}: invalid currency conversion record.`);
+    }
     const highestRow = parsed.data.records.reduce((max, record) => Math.max(max, record.sourceRow), 0);
     if (parsed.data.nextSourceRow !== undefined && parsed.data.nextSourceRow <= highestRow) throw new Error('Next row ID must follow the existing rows.');
     if (new Set(parsed.budgets.map((budget) => `${budget.month}\0${budget.category}`)).size !== parsed.budgets.length) throw new Error('Only one budget per category and month.');
     if (new Set(parsed.scenarios.map((value) => value.id)).size !== parsed.scenarios.length) throw new Error('Scenario IDs must be unique.');
     parsed.scenarios.forEach(evaluateScenario);
+    const holdings = parsed.holdings ?? [];
+    // The same rules as the edit service: a holding that is not already canonical was not made by it.
+    for (const value of holdings) {
+      if (!sameHolding(value, normalizeHolding(value))) throw new Error(`Holding ${value.symbol} is not valid.`);
+    }
+    if (new Set(holdings.map((value) => value.id)).size !== holdings.length) throw new Error('Holding IDs must be unique.');
+    if (new Set(holdings.map((value) => value.symbol)).size !== holdings.length) throw new Error('Only one holding per symbol.');
     const id = input.id ?? randomUUID();
     const target = this.file(id);
     fs.mkdirSync(this.root, { recursive: true, mode: 0o700 });

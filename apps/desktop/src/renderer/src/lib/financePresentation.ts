@@ -1,12 +1,15 @@
 import type { ChatMessage } from '../../../shared/types.js';
 import type { FinanceProposal, FinanceScenario, FinanceWorkspaceInput } from '@flexcrew/core/types/finance.js';
 import { evaluateScenario } from '@flexcrew/core/services/finance/planning.js';
+import { formatCashAmount, type CashRecord } from '@flexcrew/core/services/finance/analysis.js';
 
-export type FinancePanelTab = 'pulse' | 'budgets' | 'scenarios' | 'records' | 'workspace';
+export type FinancePanelTab = 'pulse' | 'budgets' | 'scenarios' | 'records' | 'portfolio' | 'workspace';
 
 const operationTabs: Record<string, FinancePanelTab> = {
   summary: 'pulse', transactions: 'records', budgets: 'budgets',
   scenarios: 'scenarios', scenario: 'scenarios',
+  // finance_analyze holdings and finance_market portfolio both describe the Portfolio tab.
+  holdings: 'portfolio', portfolio: 'portfolio',
 };
 
 /** Follow only structured tool evidence for the selected saved revision, never assistant prose. */
@@ -45,6 +48,7 @@ export function financeConversationMessages(messages: ChatMessage[]): ChatMessag
 const proposalTabs: Record<FinanceProposal['type'], FinancePanelTab> = {
   add_transaction: 'records', update_transaction: 'records', delete_transaction: 'records',
   update_budget: 'budgets', add_scenario: 'scenarios', rename_workspace: 'workspace',
+  add_holding: 'portfolio', update_holding: 'portfolio', remove_holding: 'portfolio',
 };
 
 /**
@@ -65,4 +69,10 @@ export function scenarioRunwayLabel(scenario: FinanceScenario): string {
   } catch (error) {
     return (error as Error).message;
   }
+}
+
+/** "100.00 EUR at 1.10 (2026-01-02)" for a transaction converted on import; empty otherwise. */
+export function originalAmountText(record: Pick<CashRecord, 'original'>): string {
+  const original = record.original;
+  return original ? `${formatCashAmount(original.amount)} ${original.currency} at ${original.rate} (${original.rateDate})` : '';
 }

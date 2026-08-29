@@ -3,6 +3,7 @@ import { setLocalAgentRunner } from '@flexcrew/core/llm/localAgent.js';
 import { runLocalAgent } from '../localAgents/runner.js';
 import { desktopSettings } from '../settings/settingsService.js';
 import { setProviderCredentialResolver } from '@flexcrew/core/llm/credentials.js';
+import { setMarketDataConfigResolver } from '@flexcrew/core/services/finance/markets/runtime.js';
 import { setFlexCrewSettingsResolver } from '@flexcrew/core/config/env.js';
 import { dataHubBrowser } from '../browser/datahubBrowser.js';
 import { desktopControlService } from '../desktopControl/desktopControlService.js';
@@ -154,6 +155,8 @@ export function createDesktopSession(deps: SessionDependencies) {
     setLocalAgentRunner(runLocalAgent);
     setFlexCrewSettingsResolver((key) => desktopSettings.runtimeValue(key));
     desktopSettings.installMcpCredentials();
+    // Read on each lookup so a key saved in Settings applies without restarting.
+    setMarketDataConfigResolver(() => desktopSettings.marketDataConfig());
     setProviderCredentialResolver((provider) => {
       const id = provider === 'google_genai' ? 'google' : provider;
       if (!providerCatalog.some((p) => p.id === id))
@@ -661,6 +664,7 @@ export function createDesktopSession(deps: SessionDependencies) {
 
   return Object.assign(state, {
     initAgent,
+    sessionStore,
     listSessions,
     renameSession,
     setSessionPinned,

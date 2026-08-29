@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { preferencesSchema, type DesktopPreferences } from './preferences.js';
+import { preferencesSchema, type DesktopPreferences, type PreferenceSecretIds } from './preferences.js';
 
 export const localAgentIds = ['codex-cli', 'claude-cli', 'cursor-cli', 'antigravity-cli', 'grok-cli'] as const;
 export type LocalAgentId = typeof localAgentIds[number];
@@ -80,6 +80,8 @@ export interface SettingsSnapshot {
   needsSetup: boolean;
   secureStorage: boolean;
   storagePath: string;
-  preferences: Omit<DesktopPreferences, 'proxyPasswordId'>;
+  preferences: Omit<DesktopPreferences, PreferenceSecretIds>;
   hasProxyPassword: boolean;
+  /** A market price provider key is saved (the key itself never leaves the host). */
+  hasMarketApiKey: boolean;
 }

@@ -26,7 +26,11 @@ export function groupByDate<T extends Dated>(items: T[], now = new Date()): Sess
   const buckets = new Map<string, T[]>();
   for (const item of items) {
     const label = bucketLabel(item.updatedAt, now);
-    buckets.set(label, [...(buckets.get(label) ?? []), item]);
+    // Push into the bucket rather than copying it: copying made grouping quadratic, which an
+    // imported history of thousands of chats turns into a visible delay on every refresh.
+    const bucket = buckets.get(label);
+    if (bucket) bucket.push(item);
+    else buckets.set(label, [item]);
   }
   return ORDER.filter(l => buckets.has(l)).map(label => ({
     label,

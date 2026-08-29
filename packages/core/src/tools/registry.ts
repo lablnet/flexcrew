@@ -27,6 +27,7 @@ import { ORCHESTRATION_TOOLS } from './orchestration/index.js';
 import { COWORK_TOOLS } from './cowork/index.js';
 import { FinanceAnalyzeTool } from './finance/analyze.js';
 import { FinanceProposeEditTool } from './finance/proposeEdit.js';
+import { FinanceMarketTool } from './finance/market.js';
 import { DESIGN_TOOLS } from './design/index.js';
 import { DIAGRAM_TOOLS } from './diagram/index.js';
 import { SKILL_TOOLS } from './skills/index.js';
@@ -46,7 +47,13 @@ import { Workspace } from '../workspace/Workspace.js';
 import { StructuredTool } from '@langchain/core/tools';
 
 export { DIAGRAM_TOOLS };
-export const FINANCE_TOOLS = [new FinanceAnalyzeTool(), new FinanceProposeEditTool()];
+/** Finance tools bound to the saved workspace snapshot of a Finance turn. */
+const FINANCE_WORKSPACE_TOOLS = [new FinanceAnalyzeTool(), new FinanceProposeEditTool()];
+/**
+ * Every Finance tool. The market tool reaches external providers, so it is only given to the
+ * Finance agent (agent/graph/builder.ts) and is deliberately not part of the global tool list.
+ */
+export const FINANCE_TOOLS = [...FINANCE_WORKSPACE_TOOLS, new FinanceMarketTool()];
 
 export const DATAHUB_TOOLS = [
   new DataHubBrowserTool(),
@@ -90,7 +97,7 @@ const ALL_TOOLS_RAW = [
   ...DESIGN_TOOLS,
   ...DIAGRAM_TOOLS,
   ...DATAHUB_TOOLS,
-  ...FINANCE_TOOLS,
+  ...FINANCE_WORKSPACE_TOOLS,
   ...SKILL_TOOLS,
   askMultipleChoiceTool,
 ];

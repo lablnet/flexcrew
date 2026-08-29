@@ -92,6 +92,9 @@ const agentApi = {
     ipcRenderer.on('agent:setup-required', listener);
     return () => ipcRenderer.removeListener('agent:setup-required', listener);
   },
+  pickChatImport: () => ipcRenderer.invoke('chat-import:pick'),
+  confirmChatImport: (token: string) => ipcRenderer.invoke('chat-import:confirm', token),
+  cancelChatImport: (token: string) => ipcRenderer.invoke('chat-import:cancel', token),
   listFinanceWorkspaces: () => ipcRenderer.invoke('finance:list'),
   loadFinanceWorkspace: (id: string) => ipcRenderer.invoke('finance:load', id),
   saveFinanceWorkspace: (input: import('@flexcrew/core/types/finance.js').FinanceWorkspaceInput) =>
@@ -102,6 +105,14 @@ const agentApi = {
   selectFinanceWorkspace: (id: string) => ipcRenderer.invoke('finance:select', id),
   askFinance: (id: string, revision: number, question: string) =>
     ipcRenderer.invoke('finance:ask', id, revision, question),
+  valueFinancePortfolio: (request: { holdings: import('@flexcrew/core/types/finance.js').FinanceHolding[]; currency: string; refresh?: boolean }) =>
+    ipcRenderer.invoke('finance:portfolio-valuation', request),
+  getFinanceMarketRisk: (request: { symbol: string; days: number }) => ipcRenderer.invoke('finance:market-risk', request),
+  getFinanceFundamentals: (request: { symbol: string }) => ipcRenderer.invoke('finance:fundamentals', request),
+  convertFinanceImport: (request: { data: import('@flexcrew/core/services/finance/analysis.js').MixedCashImport; currency: string }) =>
+    ipcRenderer.invoke('finance:convert-import', request),
+  getFinancePortfolioRisk: (request: { holdings: import('@flexcrew/core/types/finance.js').FinanceHolding[]; currency: string }) =>
+    ipcRenderer.invoke('finance:portfolio-risk', request),
   getDataHubQualitySettings: (id: string) => ipcRenderer.invoke('datahub:quality-settings', id),
   saveDataHubQualitySettings: (
     name: string,

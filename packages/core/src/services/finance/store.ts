@@ -82,6 +82,10 @@ export class FinanceStore {
     const parsed = inputSchema.parse(input);
     validateFinanceTotals(parsed.data.records);
     if (new Set(parsed.data.records.map((record) => record.sourceRow)).size !== parsed.data.records.length) throw new Error('Source row IDs must be unique.');
+    // A conversion record must describe a real conversion: another currency and a positive rate.
+    for (const record of parsed.data.records) {
+      if (record.original && (record.original.currency === parsed.data.currency || !/[1-9]/.test(record.original.rate))) throw new Error(`Row ${record.sourceRow}: invalid currency conversion record.`);
+    }
     const highestRow = parsed.data.records.reduce((max, record) => Math.max(max, record.sourceRow), 0);
     if (parsed.data.nextSourceRow !== undefined && parsed.data.nextSourceRow <= highestRow) throw new Error('Next row ID must follow the existing rows.');
     if (new Set(parsed.budgets.map((budget) => `${budget.month}\0${budget.category}`)).size !== parsed.budgets.length) throw new Error('Only one budget per category and month.');

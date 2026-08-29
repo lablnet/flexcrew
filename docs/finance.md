@@ -39,8 +39,11 @@ No rate is ever estimated.
 Each converted transaction keeps its original amount, currency, the rate and the rate's date.
 The Records tab shows them under the converted amount, for example "100.00 EUR at 1.1
 (2026-01-02)", **Export records** adds them as extra columns, and the Finance agent can cite
-them. All totals, budgets and scenarios use the converted amounts. Correcting a converted
-transaction by hand keeps your new amount and clears the original, since it no longer applies.
+them. All totals, budgets and scenarios use the converted amounts. Correcting only the
+category or description keeps the conversion record. Changing the date or amount keeps your new
+amount and clears the original, since it no longer applies. A row dated today (or later) uses the
+latest published rate. Possible duplicates are judged on the amounts as written, so a dollar row
+and a euro row that convert to the same amount are not flagged.
 
 ### Drafts and saving
 
@@ -154,16 +157,24 @@ broker, as CSV or XLSX. The file is read on your computer and formulas are never
 2. Match the columns. Symbol and quantity are required; total cost, currency and name are
    optional. FlexCrew suggests columns from common header names, and you can change each one.
 3. Choose a currency for rows without one (or map a currency column).
-4. Choose what happens to your current holdings. **Update** changes holdings whose symbol is in
-   the statement and adds new ones, keeping the rest (useful with several accounts).
+4. Choose what happens to your current holdings. **Update** sets each symbol in the statement
+   to the statement's quantity and total cost, adds symbols you did not have, and keeps the rest.
    **Replace** makes the statement your full list.
 5. Choose **Add to draft**, then **Save workspace**.
 
-Rows for the same symbol (separate lots) are added together exactly. A total cost is kept only
-when every lot has one. Rows without a symbol (totals, cash lines), short positions (negative
-quantities) and rows FlexCrew cannot read are skipped, and the first few are listed with the
-reason. Amounts may include currency signs and comma thousands grouping, such as `$1,234.50`.
-Decimal commas such as `1,5` are refused rather than guessed.
+A workspace keeps one holding per symbol. If you hold the same symbol in two accounts, that
+holding is the combined position, so updating from one account's statement sets it to that
+account's quantity only. Import a statement that covers all accounts, or correct that holding by
+hand afterwards.
+
+Rows for the same symbol (separate lots) are added together exactly, and the total cost is
+rounded to the cent once, at the end. A total cost is kept only when every lot has one. Rows
+without a symbol (totals, cash lines), short positions and rows FlexCrew cannot read are
+skipped, and the first few are listed with the reason. Negative numbers are recognised however
+the broker writes them: `-5`, `(5)`, `5-` or with a Unicode minus. Amounts may include currency
+signs or codes and comma thousands grouping, such as `$1,234.50` (so `1,234` always means one
+thousand two hundred and thirty four). Decimal commas such as `1,5`, and percentages, are
+refused rather than guessed.
 
 ### Valuation
 
@@ -208,12 +219,14 @@ What you get depends on your plan (checked on the providers' pages, 26 Nov 2026)
 | Twelve Data | None of these | Grow: profile and earnings. Pro and above: also key statistics. |
 
 Anything your plan does not include is listed under the details as "not included in your plan",
-and nothing is filled in for it. The Finance agent can read the same details (`finance_market`
+and nothing is filled in for it. That answer is remembered for 6 hours, so asking again does not
+use up your plan's requests; a new API key is asked again straight away. One lookup makes two
+requests (Alpha Vantage) or three (Twelve Data), and they count towards the per-minute pacing. The Finance agent can read the same details (`finance_market`
 operation `fundamentals`).
 
 ### Portfolio risk
 
-**Measure portfolio** replays the holdings you have today over the same 100 trading days. Each
+**Measure portfolio** replays the holdings you have today over up to 100 trading days. Each
 day's value is today's quantity of every holding times that day's closing price, converted at
 today's exchange rate, in exact money. The panel shows:
 
@@ -223,11 +236,14 @@ today's exchange rate, in exact money. The panel shows:
 - how the holdings move together: the correlation of their daily returns, from 1 (always move
   together) through 0 (unrelated) to -1 (move opposite ways)
 
-Only days every holding has a price for are used, so a missing day never looks like a fall.
+Only days every holding has a price for are used, so a missing day never looks like a fall. A
+recently listed holding with a short price history shortens the whole period; the panel then
+says how many days were used and which holding limited them.
 Holdings without usable history (an unknown symbol, a currency mismatch, no exchange rate) are
 listed with the reason and left out of every figure. This is not your actual past performance:
 it ignores when you bought or sold, and currency movements for holdings in other currencies.
-The Finance agent can run the same measurement (`finance_market` operation `portfolio_risk`).
+The Finance agent can run the same measurement (`finance_market` operation `portfolio_risk`); for
+very large portfolios it sees correlations for the 12 largest holdings only.
 
 Answers are cached on this computer so free plan limits last. Quotes are kept for 30 minutes,
 daily history for 12 hours, latest rates for an hour, and rates for past dates for 30 days. An

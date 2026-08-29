@@ -132,6 +132,15 @@ export interface AgentApi {
       import('@flexcrew/core/types/financeMarkets.js').PortfolioRisk
     >
   >;
+  /** Convert an import's foreign-currency rows into one workspace currency at each day's rate. */
+  convertFinanceImport(request: {
+    data: import('@flexcrew/core/services/finance/analysis.js').MixedCashImport;
+    currency: string;
+  }): Promise<
+    import('@flexcrew/core/services/finance/markets/requests.js').MarketOutcome<
+      import('@flexcrew/core/services/finance/analysis.js').CashImport
+    >
+  >;
   /** Company details and recent earnings for one symbol, as far as the plan includes them. */
   getFinanceFundamentals(request: { symbol: string }): Promise<
     import('@flexcrew/core/services/finance/markets/requests.js').MarketOutcome<

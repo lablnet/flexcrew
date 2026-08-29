@@ -8,6 +8,8 @@ import { getMarketDataService } from '@flexcrew/core/services/finance/markets/ru
 import { marketOutcome, parsePortfolioRequest, parseRiskRequest, parseSymbolRequest } from '@flexcrew/core/services/finance/markets/requests.js';
 import { computeRiskMetrics } from '@flexcrew/core/services/finance/markets/risk.js';
 import { measurePortfolioRisk, valueHoldings } from '@flexcrew/core/services/finance/markets/valuation.js';
+import { convertImportToCurrency } from '@flexcrew/core/services/finance/currencyImport.js';
+import type { MixedCashImport } from '@flexcrew/core/services/finance/analysis.js';
 import type { FinanceWorkspaceInput } from '@flexcrew/core/types/finance.js';
 import { parentFromEvent } from '../dialogUtils.js';
 
@@ -40,6 +42,13 @@ export function registerFinanceHandlers(handle: Handle, isBusy: () => boolean): 
     marketOutcome(() => {
       const { holdings, currency } = parsePortfolioRequest(request);
       return measurePortfolioRisk(getMarketDataService(), holdings, currency);
+    }));
+  // Converting an import's foreign rows needs dated exchange rates; core re-validates every row.
+  handle('finance:convert-import', (_event, request: { data?: MixedCashImport; currency?: unknown }) =>
+    marketOutcome(() => {
+      if (!request || typeof request.currency !== 'string' || !request.data) throw new Error('Invalid conversion request.');
+      const service = getMarketDataService();
+      return convertImportToCurrency(request.data, request.currency, (currency, base, from, to) => service.fxSeries(currency, base, from, to));
     }));
   handle('finance:fundamentals', (_event, request: unknown) =>
     marketOutcome(() => getMarketDataService().fundamentals(parseSymbolRequest(request))));

@@ -4,6 +4,7 @@ import { useTransactionEditor, type TransactionEdits } from '../../hooks/useTran
 import { useFinanceRecordsView } from '../../hooks/useFinanceRecordsView.js';
 import { ConfirmDialog } from '@flexcrew/ui';
 import { financeButton, financePrimaryButton, financeCard, financeInput, formatFinanceMoney } from './styles.js';
+import { originalAmountText } from '../../lib/financePresentation.js';
 
 interface FinanceRecordsProps {
   data: CashImport;
@@ -165,7 +166,10 @@ export function FinanceRecords({
                       {record.type}
                     </span>
                   </td>
-                  <td className="p-2 whitespace-nowrap font-medium">{money(record.amount)}</td>
+                  <td className="p-2 whitespace-nowrap font-medium">
+                    {money(record.amount)}
+                    {record.original && <span className="block text-[11px] font-normal text-zinc-500" title="Converted on import at the published rate for this date">{originalAmountText(record)}</span>}
+                  </td>
                   {canEdit && (
                     <td className="p-2">
                       <div className="flex gap-1">

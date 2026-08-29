@@ -1,6 +1,7 @@
 import type { ChatMessage } from '../../../shared/types.js';
 import type { FinanceProposal, FinanceScenario, FinanceWorkspaceInput } from '@flexcrew/core/types/finance.js';
 import { evaluateScenario } from '@flexcrew/core/services/finance/planning.js';
+import { formatCashAmount, type CashRecord } from '@flexcrew/core/services/finance/analysis.js';
 
 export type FinancePanelTab = 'pulse' | 'budgets' | 'scenarios' | 'records' | 'portfolio' | 'workspace';
 
@@ -68,4 +69,10 @@ export function scenarioRunwayLabel(scenario: FinanceScenario): string {
   } catch (error) {
     return (error as Error).message;
   }
+}
+
+/** "100.00 EUR at 1.10 (2026-01-02)" for a transaction converted on import; empty otherwise. */
+export function originalAmountText(record: Pick<CashRecord, 'original'>): string {
+  const original = record.original;
+  return original ? `${formatCashAmount(original.amount)} ${original.currency} at ${original.rate} (${original.rateDate})` : '';
 }

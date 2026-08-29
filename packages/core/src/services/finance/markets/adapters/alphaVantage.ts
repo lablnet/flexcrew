@@ -23,6 +23,8 @@ const historySchema = z.object({ 'Time Series (Daily)': z.record(z.string(), z.o
 export class AlphaVantagePriceProvider implements PriceProvider {
   readonly id = 'alphavantage';
   readonly label = 'Alpha Vantage';
+  /** Overview and earnings. */
+  readonly fundamentalsRequests = 2;
 
   constructor(
     private readonly apiKey: string,

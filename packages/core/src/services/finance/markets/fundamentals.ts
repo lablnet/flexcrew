@@ -22,8 +22,13 @@ export function providerNumber(value: unknown): number | null {
 export function providerDecimal(value: unknown): string | null {
   const number = providerNumber(value);
   if (number === null) return null;
-  const magnitude = decimalFromProviderNumber(Math.abs(number), 6);
-  return number < 0 ? `-${magnitude}` : magnitude;
+  try {
+    const magnitude = decimalFromProviderNumber(Math.abs(number), 6);
+    return number < 0 ? `-${magnitude}` : magnitude;
+  } catch {
+    // Values JavaScript writes in exponent form (1e-7) are not shown rather than failing the lookup.
+    return null;
+  }
 }
 
 /** A single-line text value, trimmed and cut to `max` characters; null when empty. */

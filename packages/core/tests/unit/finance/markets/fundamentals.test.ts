@@ -97,3 +97,27 @@ describe('MarketDataService.fundamentals', () => {
     await expect(none.fundamentals('AAPL')).rejects.toMatchObject({ code: 'not_configured' });
   });
 });
+
+describe('fundamentals review fixes', () => {
+  it('reserves one pacing slot per provider request and remembers a plan limit', async () => {
+    let time = Date.UTC(2026, 10, 26);
+    const sleeps: number[] = [];
+    const planError = { code: 403, status: 'error', message: 'Upgrade' };
+    const fetch = fakeFetch([['/quote', (url) => ({ body: { symbol: new URL(url).searchParams.get('symbol'), close: '1', datetime: '2026-11-25', currency: 'USD' } })], ['api', { body: planError }]]);
+    const { MarketDataService } = await import('../../../../src/services/finance/markets/service.js');
+    const { FrankfurterFxProvider } = await import('../../../../src/services/finance/markets/adapters/frankfurter.js');
+    const now = () => new Date(time);
+    const service = new MarketDataService({ prices: new TwelveDataPriceProvider('k', fetch, now), fx: new FrankfurterFxProvider(fetch), cache: new MarketDataCache(null, () => time), now, sleep: async (ms) => { sleeps.push(ms); time += ms; } });
+    await service.quotes(['A', 'B', 'C', 'D', 'E', 'F']);
+    // Six of eight slots used: company details (three requests) must wait for the minute to pass.
+    await expect(service.fundamentals('AAPL')).rejects.toMatchObject({ code: 'plan_limited' });
+    expect(sleeps).toEqual([60_000]);
+    const requests = fetch.requests.length;
+    await expect(service.fundamentals('AAPL')).rejects.toMatchObject({ code: 'plan_limited' });
+    expect(fetch.requests.length).toBe(requests);
+  });
+
+  it('drops a value written in exponent form instead of failing the lookup', () => {
+    expect(providerDecimal(1e-7)).toBeNull();
+  });
+});

@@ -26,6 +26,8 @@ export class TwelveDataPriceProvider implements PriceProvider {
   readonly label = 'Twelve Data';
   /** The free Basic plan allows 8 credits a minute (one per symbol). */
   readonly requestsPerMinute = 8;
+  /** Profile, statistics and earnings. */
+  readonly fundamentalsRequests = 3;
 
   constructor(
     private readonly apiKey: string,

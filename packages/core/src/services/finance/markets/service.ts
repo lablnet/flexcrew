@@ -156,7 +156,7 @@ export class MarketDataService {
     const symbol = normalizeSymbol(symbolInput);
     if (!prices.fundamentals) throw new MarketDataError('not_configured', `${prices.label} does not provide company details.`);
     const lookup = prices.fundamentals.bind(prices);
-    return this.cached(this.priceKey('fundamentals', symbol), this.ttl.fundamentalsMs, () => this.paced(prices, this.newBudget(), () => lookup(symbol)));
+    return this.cached(this.priceKey('fundamentals', symbol), this.ttl.fundamentalsMs, () => this.paced(prices, this.newBudget(), () => lookup(symbol), prices.fundamentalsRequests ?? 1));
   }
 
   /**
@@ -208,20 +208,23 @@ export class MarketDataService {
    * budget (a large portfolio on a free plan), report the limit instead; answers already
    * fetched stay cached, so the next refresh continues where this one stopped.
    */
-  private async paced<T>(prices: PriceProvider, budget: PacingBudget, request: () => Promise<T>): Promise<T> {
+  private async paced<T>(prices: PriceProvider, budget: PacingBudget, request: () => Promise<T>, requests = 1): Promise<T> {
     const limit = prices.requestsPerMinute;
     if (limit) {
+      // A lookup that makes several provider requests (company details) needs that many free slots.
+      const cost = Math.min(requests, limit);
       const now = this.now().getTime();
       while (this.recentPriceRequests.length && now - this.recentPriceRequests[0] >= MINUTE) this.recentPriceRequests.shift();
-      if (this.recentPriceRequests.length >= limit) {
-        const wait = MINUTE - (now - this.recentPriceRequests[this.recentPriceRequests.length - limit]);
+      if (this.recentPriceRequests.length > limit - cost) {
+        const wait = MINUTE - (now - this.recentPriceRequests[this.recentPriceRequests.length - (limit - cost) - 1]);
         if (wait > budget.remainingMs) {
           throw new MarketDataError('rate_limited', `${prices.label} allows ${limit} requests a minute on this plan. Prices fetched so far are kept; refresh again in a minute for the rest.`);
         }
         budget.remainingMs -= wait;
         await this.sleep(wait);
       }
-      this.recentPriceRequests.push(this.now().getTime());
+      const started = this.now().getTime();
+      for (let index = 0; index < cost; index++) this.recentPriceRequests.push(started);
     }
     return request();
   }

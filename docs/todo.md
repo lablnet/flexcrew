@@ -56,7 +56,7 @@
 - [x] (in review) Fundamentals: company profile, key statistics and earnings from the price provider, within the user's plan (see `docs/finance.md`)
 - [x] (in review) Statements: import brokerage statements and positions from CSV/XLSX into holdings (see `docs/finance.md`)
 - [x] (in review) Portfolio-level risk (correlation, portfolio volatility) and value over time for today's holdings (see `docs/finance.md`)
-- [ ] Multi-currency transactions in one workspace (today cash records use one currency per workspace)
+- [x] (in review) Multi-currency transactions: imports in several currencies are converted at each day's published rate, keeping the original amount (see `docs/finance.md`)
 - [ ] Read-heavy + connector APIs; delegate coding to Code agent
 
 ### Server

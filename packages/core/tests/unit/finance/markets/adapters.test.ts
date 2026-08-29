@@ -36,7 +36,7 @@ describe('AlphaVantagePriceProvider', () => {
     const provider = (body: unknown) => new AlphaVantagePriceProvider(SECRET, fakeFetch([['query', { body }]]), now);
     expect(await errorCode(provider(fixtures.alphaRateLimit).quote('IBM'))).toBe('rate_limited');
     expect(await errorCode(provider(fixtures.alphaDemoNotice).quote('IBM'))).toBe('invalid_key');
-    expect(await errorCode(provider({ Information: 'This is a premium endpoint.' }).quote('IBM'))).toBe('unavailable');
+    expect(await errorCode(provider({ Information: 'This is a premium endpoint.' }).quote('IBM'))).toBe('plan_limited');
     expect(await errorCode(provider({ 'Error Message': 'Invalid API call.' }).quote('NOPE'))).toBe('not_found');
     expect(await errorCode(provider({ 'Global Quote': {} }).quote('NOPE'))).toBe('not_found');
     expect(await errorCode(provider({ 'Global Quote': { '05. price': '1e5', '07. latest trading day': '2026-11-25' } }).quote('IBM'))).toBe('invalid_response');

@@ -1,4 +1,4 @@
-import type { FxRate, MarketDataErrorCode, MarketQuote, PriceHistory } from '../../../types/financeMarkets.js';
+import type { CompanyFundamentals, FxRate, MarketDataErrorCode, MarketQuote, PriceHistory } from '../../../types/financeMarkets.js';
 import type { MarketDataCache } from './cache.js';
 import { isPermanentMarketFailure, MarketDataError } from './errors.js';
 import type { FxProvider, PriceProvider } from './ports.js';
@@ -11,6 +11,7 @@ export interface MarketCacheTtl {
   latestFxMs: number;
   datedFxMs: number;
   failureMs: number;
+  fundamentalsMs: number;
 }
 
 const MINUTE = 60_000;
@@ -22,6 +23,8 @@ export const DEFAULT_MARKET_CACHE_TTL: MarketCacheTtl = {
   // A published rate for a past date does not change.
   datedFxMs: 30 * 24 * HOUR,
   failureMs: 6 * HOUR,
+  // Company facts change slowly, and fundamentals cost several credits a call.
+  fundamentalsMs: 24 * HOUR,
 };
 
 /**
@@ -59,7 +62,7 @@ export interface MarketDataServiceOptions {
 }
 
 /** Wait time still allowed for the current batch of lookups. */
-interface PacingBudget {
+export interface PacingBudget {
   remainingMs: number;
 }
 
@@ -136,15 +139,42 @@ export class MarketDataService {
     return results;
   }
 
-  async history(symbolInput: string, days: number): Promise<PriceHistory> {
+  async history(symbolInput: string, days: number, options: LookupOptions = {}): Promise<PriceHistory> {
     const prices = this.requirePrices();
     const symbol = normalizeSymbol(symbolInput);
     if (!Number.isSafeInteger(days) || days < 2 || days > MAX_HISTORY_DAYS) {
       throw new MarketDataError('invalid_input', `Ask for between 2 and ${MAX_HISTORY_DAYS} days of history.`);
     }
-    const budget = this.newBudget();
+    const budget = options.pacing ?? this.newBudget();
     return this.cached(this.priceKey('history', `${symbol}:${days}`), this.ttl.historyMs, () =>
       this.paced(prices, budget, () => prices.dailyHistory(symbol, days)));
+  }
+
+  /** Company facts and recent earnings, as far as the provider and plan include them. */
+  async fundamentals(symbolInput: string): Promise<CompanyFundamentals> {
+    const prices = this.requirePrices();
+    const symbol = normalizeSymbol(symbolInput);
+    if (!prices.fundamentals) throw new MarketDataError('not_configured', `${prices.label} does not provide company details.`);
+    const lookup = prices.fundamentals.bind(prices);
+    return this.cached(this.priceKey('fundamentals', symbol), this.ttl.fundamentalsMs, () => this.paced(prices, this.newBudget(), () => lookup(symbol), prices.fundamentalsRequests ?? 1));
+  }
+
+  /**
+   * Published daily rates between two past dates, oldest first. A range that has fully passed
+   * does not change, so it is cached like a dated rate.
+   */
+  async fxSeries(baseInput: string, quoteInput: string, fromInput: string, toInput: string): Promise<FxRate[]> {
+    const base = normalizeCurrency(baseInput);
+    const quote = normalizeCurrency(quoteInput);
+    const today = this.now().toISOString().slice(0, 10);
+    const from = normalizePastDate(fromInput, today);
+    const to = normalizePastDate(toInput, today);
+    if (from > to) throw new MarketDataError('invalid_input', 'The start date must not be after the end date.');
+    const fx = this.options.fx;
+    if (!fx.rateSeries) throw new MarketDataError('not_configured', `${fx.label} does not provide rate history.`);
+    const series = fx.rateSeries.bind(fx);
+    const ttl = to < today ? this.ttl.datedFxMs : this.ttl.latestFxMs;
+    return this.cached(`fx-series:${fx.id}:${base}:${quote}:${from}:${to}`, ttl, () => series(base, quote, from, to));
   }
 
   /** Units of `quote` per one `base`, for `date` or the latest published rate. */
@@ -157,7 +187,8 @@ export class MarketDataService {
     return this.cached(`fx:${fx.id}:${base}:${quote}:${date ?? 'latest'}`, ttl, () => fx.rate(base, quote, date));
   }
 
-  private newBudget(): PacingBudget {
+  /** A wait budget shared by several lookups made for one answer (see DEFAULT_MAX_PACING_WAIT_MS). */
+  newBudget(): PacingBudget {
     return { remainingMs: this.options.maxPacingWaitMs ?? DEFAULT_MAX_PACING_WAIT_MS };
   }
 
@@ -177,20 +208,23 @@ export class MarketDataService {
    * budget (a large portfolio on a free plan), report the limit instead; answers already
    * fetched stay cached, so the next refresh continues where this one stopped.
    */
-  private async paced<T>(prices: PriceProvider, budget: PacingBudget, request: () => Promise<T>): Promise<T> {
+  private async paced<T>(prices: PriceProvider, budget: PacingBudget, request: () => Promise<T>, requests = 1): Promise<T> {
     const limit = prices.requestsPerMinute;
     if (limit) {
+      // A lookup that makes several provider requests (company details) needs that many free slots.
+      const cost = Math.min(requests, limit);
       const now = this.now().getTime();
       while (this.recentPriceRequests.length && now - this.recentPriceRequests[0] >= MINUTE) this.recentPriceRequests.shift();
-      if (this.recentPriceRequests.length >= limit) {
-        const wait = MINUTE - (now - this.recentPriceRequests[this.recentPriceRequests.length - limit]);
+      if (this.recentPriceRequests.length > limit - cost) {
+        const wait = MINUTE - (now - this.recentPriceRequests[this.recentPriceRequests.length - (limit - cost) - 1]);
         if (wait > budget.remainingMs) {
           throw new MarketDataError('rate_limited', `${prices.label} allows ${limit} requests a minute on this plan. Prices fetched so far are kept; refresh again in a minute for the rest.`);
         }
         budget.remainingMs -= wait;
         await this.sleep(wait);
       }
-      this.recentPriceRequests.push(this.now().getTime());
+      const started = this.now().getTime();
+      for (let index = 0; index < cost; index++) this.recentPriceRequests.push(started);
     }
     return request();
   }

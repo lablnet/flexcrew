@@ -1,4 +1,4 @@
-import { validateCashRows, type CashImport } from './analysis.js';
+import { validateMixedCashRows, type CashImport, type MixedCashImport } from './analysis.js';
 import { validateFinanceTotals } from './planning.js';
 import { parseFormattedDate } from '../../utils/dateTime.js';
 import type { FinanceImportTable, FinanceMapping } from '../../types/finance.js';
@@ -20,6 +20,19 @@ export function suggestFinanceMapping(headers: string[]): FinanceMapping {
 
 /** Explicit mappings and date conventions avoid guessing the meaning of financial columns. */
 export function mapFinanceImport(table: FinanceImportTable, mapping: FinanceMapping): CashImport {
+  const mixed = mapFinanceImportRows(table, mapping);
+  if (mixed.currencies.length > 1) {
+    const second = mixed.records.find((record) => record.currency !== mixed.records[0].currency)!;
+    throw new Error(`Source row ${second.sourceRow}: Import one currency at a time.`);
+  }
+  return { currency: mixed.currencies[0], records: mixed.records.map(({ currency: _currency, ...record }) => record), duplicateRows: mixed.duplicateRows };
+}
+
+/**
+ * Map an import whose rows may be in several currencies; each record keeps its currency so the
+ * host can convert it (see currencyImport.ts). Same rules and limits as `mapFinanceImport`.
+ */
+export function mapFinanceImportRows(table: FinanceImportTable, mapping: FinanceMapping): MixedCashImport {
   for (const field of ['date', 'amount'] as const) {
     if (!Number.isInteger(mapping[field]) || mapping[field] < 0 || mapping[field] >= table.headers.length) throw new Error(`Choose the ${field} column.`);
   }
@@ -54,9 +67,9 @@ export function mapFinanceImport(table: FinanceImportTable, mapping: FinanceMapp
       sourceRows.push(sourceRow);
     } catch (error) { throw new Error(`Source row ${sourceRow}: ${(error as Error).message}`); }
   });
-  let result: CashImport;
+  let result: MixedCashImport;
   try {
-    result = validateCashRows(['date', 'description', 'category', 'type', 'amount', 'currency'], mappedRows);
+    result = validateMixedCashRows(['date', 'description', 'category', 'type', 'amount', 'currency'], mappedRows);
   }
   catch (error) {
     const message = (error as Error).message.replace(/Row (\d+):/, (_, row) => `Source row ${sourceRows[Number(row) - 2] ?? row}:`);

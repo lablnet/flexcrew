@@ -34,4 +34,19 @@ export class FrankfurterFxProvider implements FxProvider {
     if (!row) throw new MarketDataError('not_found', `Frankfurter has no ${base}/${quote} rate${date ? ` for ${date}` : ''}.`);
     return { base, quote, rate: decimalFromProviderNumber(row.rate, RATE_SCALE), date: row.date, provider: this.id, fetchedAt };
   }
+
+  /** Daily rates over a date range in one request (Frankfurter returns one row per published day). */
+  async rateSeries(base: string, quote: string, from: string, to: string): Promise<FxRate[]> {
+    const fetchedAt = this.now().toISOString();
+    const params = new URLSearchParams({ base, quotes: quote, from, to });
+    const body = await getJson(this.fetchImpl, { url: `${this.baseUrl}/v2/rates?${params}`, provider: this.label });
+    const parsed = rows.safeParse(body);
+    if (!parsed.success) throw new MarketDataError('invalid_response', 'Frankfurter sent rates in an unexpected format.');
+    const series = parsed.data
+      .filter((row) => row.base === base && row.quote === quote)
+      .map((row) => ({ base, quote, rate: decimalFromProviderNumber(row.rate, RATE_SCALE), date: row.date, provider: this.id, fetchedAt }))
+      .sort((a, b) => a.date.localeCompare(b.date));
+    if (!series.length) throw new MarketDataError('not_found', `Frankfurter has no ${base}/${quote} rates between ${from} and ${to}.`);
+    return series;
+  }
 }

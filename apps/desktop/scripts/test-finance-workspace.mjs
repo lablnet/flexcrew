@@ -30,12 +30,18 @@ const { preferencesSchema } = await core('services/settings/preferences.js');
 const { FinanceProposeEditTool } = await core('tools/finance/proposeEdit.js');
 const { bindFinanceWorkspace, clearFinanceWorkspace, withFinanceContext } = await core('services/finance/context.js');
 const { getMarketDataService, setMarketDataConfigResolver } = await core('services/finance/markets/runtime.js');
-const { marketOutcome, parsePortfolioRequest, parseRiskRequest } = await core('services/finance/markets/requests.js');
-const { valueHoldings } = await core('services/finance/markets/valuation.js');
+const { marketOutcome, parsePortfolioRequest, parseRiskRequest, parseSymbolRequest } = await core('services/finance/markets/requests.js');
+const { measurePortfolioRisk, valueHoldings } = await core('services/finance/markets/valuation.js');
 const { computeRiskMetrics } = await core('services/finance/markets/risk.js');
+const { convertImportToCurrency } = await core('services/finance/currencyImport.js');
 // Offline: market requests from this process get recorded provider answers, never the network.
 const closes = Array.from({ length: 30 }, (_, index) => ({ datetime: `2026-10-${String(index + 1).padStart(2, '0')}`, close: String(340 + (index % 5)) }));
 globalThis.fetch = async (url) => {
+  // A plan that includes the company profile but not statistics or earnings.
+  if (url.includes('/profile')) return { ok: true, status: 200, text: async () => JSON.stringify({ symbol: 'AAPL', name: 'Apple Inc.', sector: 'Technology', industry: 'Consumer Electronics' }) };
+  if (url.includes('/statistics') || url.includes('/earnings')) return { ok: true, status: 200, text: async () => JSON.stringify({ code: 403, status: 'error', message: 'Upgrade your plan' }) };
+  // EUR to USD daily rates for the mixed-currency import (Friday 2 Jan and Monday 5 Jan 2026).
+  if (url.includes('base=EUR') && url.includes('quotes=USD')) return { ok: true, status: 200, text: async () => JSON.stringify([{ date: '2026-01-02', base: 'EUR', quote: 'USD', rate: 1.1 }, { date: '2026-01-05', base: 'EUR', quote: 'USD', rate: 1.2 }]) };
   const body = url.includes('/quote') ? { symbol: 'AAPL', currency: 'USD', datetime: '2026-11-25', close: '355.57999' }
     : url.includes('/time_series') ? { meta: { currency: 'USD' }, values: [...closes].reverse() }
     : [{ date: '2026-11-26', base: 'USD', quote: 'PKR', rate: 276.99 }];
@@ -71,6 +77,15 @@ ipcMain.handle('finance:portfolio-valuation', (_event, request) => marketOutcome
   const { holdings, currency, refresh } = parsePortfolioRequest(request);
   return valueHoldings(getMarketDataService(), holdings, currency, { fresh: refresh });
 }));
+ipcMain.handle('finance:portfolio-risk', (_event, request) => marketOutcome(() => {
+  const { holdings, currency } = parsePortfolioRequest(request);
+  return measurePortfolioRisk(getMarketDataService(), holdings, currency);
+}));
+ipcMain.handle('finance:convert-import', (_event, request) => marketOutcome(() => {
+  const service = getMarketDataService();
+  return convertImportToCurrency(request.data, request.currency, (currency, base, from, to) => service.fxSeries(currency, base, from, to));
+}));
+ipcMain.handle('finance:fundamentals', (_event, request) => marketOutcome(() => getMarketDataService().fundamentals(parseSymbolRequest(request))));
 ipcMain.handle('finance:market-risk', (_event, request) => marketOutcome(async () => {
   const { symbol, days } = parseRiskRequest(request);
   return computeRiskMetrics(await getMarketDataService().history(symbol, days));
@@ -83,7 +98,14 @@ ipcMain.handle('finance:delete', (_event, id, revision) => store.delete(id, revi
 let freshSessions = 0;
 ipcMain.handle('agent:new-session', (_event, mode) => { freshSessions++; state.agentMode = mode; state.sessionName = mode + '-fresh'; state.messages = []; return update(); });
 ipcMain.handle('finance:select', (_event, id) => { state.sessionName = `finance-${id}`; state.agentMode = 'finance'; return update(); });
-ipcMain.handle('finance:pick-import', () => parseFinanceFile('bank.csv', new TextEncoder().encode('Posted Date,Memo,Value\n2026-03-01,Client,1000\n2026-03-02,Hosting,-100')));
+// The next file the import picker returns: a bank export, or a brokerage positions statement.
+let nextPick = 'bank';
+const pickFiles = {
+  positions: ['positions.csv', 'Symbol,Shares,Total Cost,Currency\nMSFT,3,900.00,USD\nMSFT,1,"1,310.00",USD\n,Cash,500,USD'],
+  mixed: ['travel.csv', 'Date,Description,Amount,Currency\n2026-01-02,US client,1000.00,USD\n2026-01-03,Berlin hotel,-100.00,EUR'],
+  bank: ['bank.csv', 'Posted Date,Memo,Value\n2026-03-01,Client,1000\n2026-03-02,Hosting,-100'],
+};
+ipcMain.handle('finance:pick-import', () => parseFinanceFile(pickFiles[nextPick][0], new TextEncoder().encode(pickFiles[nextPick][1])));
 let asked = false;
 ipcMain.handle('finance:ask', (_event, id, revision) => { const saved = store.load(id); if (saved.revision !== revision) throw new Error('Stale revision'); asked = true; return state; });
 const evaluate = (code) => win.webContents.executeJavaScript(code);
@@ -184,6 +206,10 @@ try {
   await waitFor(`document.body.innerText.includes('711.16') && document.body.innerText.includes('111.16') && document.body.innerText.includes('Prices: Twelve Data, as of 2026-11-25')`, 'Portfolio was not valued');
   await click('Show risk');
   await waitFor(`document.body.innerText.includes('Largest fall:') && document.body.innerText.includes('Volatility (annualized):')`, 'Risk figures did not load');
+  await click('Company details');
+  await waitFor(`document.body.innerText.includes('Technology · Consumer Electronics') && document.body.innerText.includes('Key statistics is not included in your plan.')`, 'Company details did not load');
+  await click('Measure portfolio');
+  await waitFor(`!!document.querySelector('[aria-label="Portfolio value over time"]') && document.body.innerText.includes('trading days') && document.body.innerText.includes('not your actual past performance')`, 'Portfolio risk did not load');
   await click('Save workspace');
   await waitFor(`document.body.innerText.includes('Saved revision 4')`, 'Holdings did not save');
   const savedHoldings = store.load(saved.id).holdings ?? [];
@@ -233,6 +259,19 @@ try {
   if (afterProposals.scenarios.length !== 2) throw new Error('Approved scenario was not saved');
   if (afterProposals.holdings?.[0]?.quantity !== '3' || afterProposals.holdings[0].costBasis !== 95000) throw new Error('Approved holding correction was not saved');
 
+  // Brokerage statement: lots of the same symbol are added together; other holdings are kept.
+  await click('Portfolio');
+  nextPick = 'positions';
+  await click('Import statement…');
+  await waitFor(`!!document.querySelector('[aria-label="Map statement columns"]') && document.body.innerText.includes('1 position, lots added together for MSFT, 1 row skipped.')`, 'Statement mapping did not show the positions');
+  await click('Add to draft');
+  await click('Save workspace');
+  await waitFor(`document.body.innerText.includes('Saved revision 6')`, 'Imported holdings did not save');
+  nextPick = 'bank';
+  const afterStatement = store.load(saved.id).holdings ?? [];
+  const msft = afterStatement.find((holding) => holding.symbol === 'MSFT');
+  if (afterStatement.length !== 2 || msft?.quantity !== '4' || msft.costBasis !== 221000) throw new Error(`Statement import not saved as expected: ${JSON.stringify(afterStatement)}`);
+
   // Deletion requires confirmation and leaves Finance usable for a new import.
   await click('Select finance workspace');
   await click('Delete workspace…');
@@ -243,10 +282,26 @@ try {
   await waitFor(`!document.body.innerText.includes('Proposed Budget Update') && document.body.innerText.includes('Explore sample business')`, 'Deleted workspace or its proposals still shown');
   if (freshSessions !== 1) throw new Error('Deleting the last workspace did not start a fresh Finance conversation');
 
+  // Mixed currencies: the EUR row is converted to USD at the rate published for its date.
+  nextPick = 'mixed';
+  await click('Import CSV / XLSX');
+  await waitFor(`document.body.innerText.includes('USD, EUR') && document.body.innerText.includes('will be converted to USD')`, 'Mixed currencies were not offered for conversion');
+  await click('Convert and use mapped data');
+  await waitFor(`document.body.innerText.includes('travel.csv') && document.body.innerText.includes('Unsaved changes')`, 'Converted import did not create a draft');
+  await click('Save workspace');
+  await waitFor(`document.body.innerText.includes('Saved revision 1')`, 'Converted import did not save');
+  const travel = store.list().find((entry) => entry.name.startsWith('travel'));
+  const hotel = store.load(travel.id).data.records.find((record) => record.description === 'Berlin hotel');
+  // Saturday 3 Jan uses Friday's rate: 100.00 EUR × 1.10 = 110.00 USD.
+  if (hotel?.amount !== 11000 || hotel.original?.currency !== 'EUR' || hotel.original.rateDate !== '2026-01-02') throw new Error(`Converted transaction not saved as expected: ${JSON.stringify(hotel)}`);
+  await click('Records');
+  await waitFor(`document.body.innerText.includes('100.00 EUR at 1.1 (2026-01-02)')`, 'Records did not show the original amount');
+  nextPick = 'bank';
+
   await click('Import CSV / XLSX');
   await click('Use mapped data');
   await waitFor(`document.body.innerText.includes('bank.csv') && document.body.innerText.includes('Unsaved changes')`, 'Mapped import did not create a draft');
-  console.log('Finance renderer smoke passed: save/restore, budgets, scenarios, record add/edit/delete, portfolio holdings and valuation, agent proposal approval, workspace deletion, mapped import, and Ask Finance dispatch.');
+  console.log('Finance renderer smoke passed: save/restore, budgets, scenarios, record add/edit/delete, portfolio holdings, valuation, risk and statement import, agent proposal approval, workspace deletion, mapped and multi-currency import, and Ask Finance dispatch.');
   app.exit(0);
 } catch (error) {
   console.error(error);

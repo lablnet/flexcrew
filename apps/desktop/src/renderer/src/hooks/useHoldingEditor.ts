@@ -4,7 +4,7 @@ import type { FinanceHolding } from '@flexcrew/core/types/finance.js';
 import type { FinanceDraftEdits } from './useFinanceWorkspace.js';
 
 /** The holding actions of the workspace draft; each throws a readable validation error. */
-export type HoldingEdits = Pick<FinanceDraftEdits, 'addHolding' | 'updateHolding' | 'removeHolding'>;
+export type HoldingEdits = Pick<FinanceDraftEdits, 'addHolding' | 'updateHolding' | 'removeHolding' | 'importHoldings'>;
 
 /**
  * Form state and actions for adding, correcting and removing Portfolio-tab holdings.

@@ -1,5 +1,6 @@
 import { useCallback, useState } from 'react';
 import type { SettingsSnapshot } from '@flexcrew/core/services/settings/types.js';
+import type { PreferencesInput } from '@flexcrew/core/services/settings/preferences.js';
 import { ipcErrorMessage } from '../lib/ipcError.js';
 
 export type Preferences = SettingsSnapshot['preferences'];
@@ -35,23 +36,39 @@ export function usePreferencesDraft({ snapshot, onSaved, onDirty, afterSave, sav
     [onDirty]
   );
 
-  const save = useCallback(async () => {
+  /** Mark the page changed for edits kept outside the draft (for example a write-only API key). */
+  const markChanged = useCallback(() => {
+    onDirty(true);
+    setChanged(true);
+    setSaved(false);
+  }, [onDirty]);
+
+  /**
+   * Save the draft plus write-only fields (new keys) that are never part of the draft itself.
+   * Resolves to true when the host accepted the save.
+   */
+  const saveWithSecrets = useCallback(async (secrets: Partial<Pick<PreferencesInput, 'marketApiKey' | 'removeMarketApiKey'>>) => {
     setBusy(true);
     setError('');
     try {
-      const result = await window.agentApi.savePreferences({ ...draft, revision: snapshot.revision });
+      const result = await window.agentApi.savePreferences({ ...draft, ...secrets, revision: snapshot.revision });
       setDraft(result.preferences);
       onSaved(result);
       onDirty(false);
       setChanged(false);
       setSaved(true);
       await afterSave?.();
+      return true;
     } catch (e: unknown) {
       setError(ipcErrorMessage(e, saveErrorFallback));
+      return false;
     } finally {
       setBusy(false);
     }
   }, [draft, onDirty, onSaved, afterSave, saveErrorFallback, snapshot.revision]);
 
-  return { draft, busy, changed, saved, error, setError, update, save };
+  /** Save the draft. Takes no arguments, so it is safe to pass straight to onClick. */
+  const save = useCallback(() => saveWithSecrets({}), [saveWithSecrets]);
+
+  return { draft, busy, changed, saved, error, setError, update, markChanged, save, saveWithSecrets };
 }

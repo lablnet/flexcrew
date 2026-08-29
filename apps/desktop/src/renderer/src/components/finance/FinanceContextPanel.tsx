@@ -8,12 +8,14 @@ import { BudgetGuard } from './BudgetGuard.js';
 import { WhatIfStudio } from './WhatIfStudio.js';
 import { FinanceRecords } from './FinanceRecords.js';
 import { RunwayScenario } from './RunwayScenario.js';
+import { FinancePortfolio } from './FinancePortfolio.js';
+import { workspaceHoldings } from '@flexcrew/core/services/finance/edits.js';
 import { financeButton, financeCard, financeInput, formatFinanceMoney } from './styles.js';
 
 const tabs: Array<{ id: FinancePanelTab; label: string }> = [
   { id: 'pulse', label: 'Cash Pulse' }, { id: 'budgets', label: 'Budgets' },
   { id: 'scenarios', label: 'Scenarios' }, { id: 'records', label: 'Records' },
-  { id: 'workspace', label: 'Workspace' },
+  { id: 'portfolio', label: 'Portfolio' }, { id: 'workspace', label: 'Workspace' },
 ];
 
 interface FinanceContextPanelProps {
@@ -52,7 +54,7 @@ export function FinanceContextPanel(props: FinanceContextPanelProps) {
         <div role="tablist" aria-label="Finance evidence views" className="flex gap-1 overflow-x-auto">
           {tabs.map((entry) => <button type="button" key={entry.id} role="tab" id={`finance-tab-${entry.id}`} aria-selected={tab === entry.id} aria-controls={`finance-panel-${entry.id}`} onClick={() => props.onTab(entry.id)} className={`shrink-0 rounded-lg px-2.5 py-2 text-[11px] font-medium transition ${tab === entry.id ? 'bg-indigo-500/15 text-indigo-300' : 'text-zinc-500 hover:bg-white/5 hover:text-zinc-200'}`}>{entry.label}</button>)}
         </div>
-        {workspace && tab !== 'workspace' && <label className="flex items-center gap-3 text-xs text-zinc-400"><span className="shrink-0">Analysis month</span><input type="month" aria-label="Analysis month" className={`${financeInput} min-w-0`} value={month} onChange={(event) => props.onMonth(event.target.value)} /></label>}
+        {workspace && tab !== 'workspace' && tab !== 'portfolio' && <label className="flex items-center gap-3 text-xs text-zinc-400"><span className="shrink-0">Analysis month</span><input type="month" aria-label="Analysis month" className={`${financeInput} min-w-0`} value={month} onChange={(event) => props.onMonth(event.target.value)} /></label>}
       </header>
       <div className="flex-1 min-h-0 overflow-y-auto p-4">
         {workspace ? <>
@@ -78,6 +80,16 @@ export function FinanceContextPanel(props: FinanceContextPanelProps) {
               month={month}
               source={workspace.source}
               highlightedRows={props.sourceRows}
+              disabled={props.disabled}
+              edits={props.edits}
+            />
+          </div>
+          <div hidden={tab !== 'portfolio'} role="tabpanel" id="finance-panel-portfolio" aria-labelledby="finance-tab-portfolio" className="space-y-4">
+            <FinancePortfolio
+              key={`portfolio:${workspace.id ?? workspace.source}`}
+              holdings={workspaceHoldings(workspace)}
+              currency={currency}
+              visible={tab === 'portfolio'}
               disabled={props.disabled}
               edits={props.edits}
             />

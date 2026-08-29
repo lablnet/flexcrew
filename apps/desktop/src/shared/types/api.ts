@@ -117,6 +117,22 @@ export interface AgentApi {
   >;
   selectFinanceWorkspace(id: string): Promise<DesktopAgentState>;
   askFinance(id: string, revision: number, question: string): Promise<DesktopAgentState | null>;
+  /** Value holdings at the latest prices (market data must be on in Settings). */
+  valueFinancePortfolio(request: {
+    holdings: import('@flexcrew/core/types/finance.js').FinanceHolding[];
+    currency: string;
+    /** The user pressed Refresh: reuse only very recent answers. */
+    refresh?: boolean;
+  }): Promise<
+    import('@flexcrew/core/services/finance/markets/requests.js').MarketOutcome<
+      import('@flexcrew/core/types/financeMarkets.js').PortfolioValuation
+    >
+  >;
+  getFinanceMarketRisk(request: { symbol: string; days: number }): Promise<
+    import('@flexcrew/core/services/finance/markets/requests.js').MarketOutcome<
+      import('@flexcrew/core/types/financeMarkets.js').RiskMetrics
+    >
+  >;
   getDataHubQualitySettings(
     id: string
   ): Promise<

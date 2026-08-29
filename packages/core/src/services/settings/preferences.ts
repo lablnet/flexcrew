@@ -146,6 +146,7 @@ export const preferencesSchema = z.object({
   /** After each answer, suggest the next message as ghost text in the composer (one extra small model call). */
   promptSuggestions: z.boolean().default(true),
   archiveMergedChats: z.boolean().default(false),
+  autoDesignCheck: z.boolean().default(false),
   suggestionModel: z.string().trim().max(200).regex(/^$|^[A-Za-z0-9._-]+:[A-Za-z0-9._:\/-]+$/, 'Use provider:model, for example anthropic:claude-haiku-4-5, or leave empty.').default(''),
   /** Global shortcut that captures a screen region into the open chat; empty turns it off. */
   screenshotShortcut: acceleratorSchema('CommandOrControl+Alt+S', true),
@@ -163,6 +164,7 @@ export const preferenceGroups = [
   { id: 'general', title: 'General', description: 'Make FlexCrew work the way you do.', fields: [
     { key: 'defaultMode', label: 'Start in', description: 'Choose the opening mode for the next app launch.', kind: 'select', choices: ['chat','cowork','build'] },
     { key: 'screenshotShortcut', label: 'Screenshot shortcut', description: 'Press these keys anywhere on your computer to select part of the screen and attach it to the open chat. Clear it to turn the shortcut off.', kind: 'shortcut' },
+    { key: 'autoDesignCheck', label: 'Check my build against the design after changes', description: 'In a project with a design handoff and a running preview, after a turn that changed files FlexCrew asks the assistant to compare every remembered screen with the design and fix real differences (at most twice in a row). Each check is a normal turn, so it uses your model and counts toward your limits.', kind: 'switch' },
     { key: 'archiveMergedChats', label: 'Archive a chat when its pull request is merged', description: 'When the pull request of the open Code chat is merged, the chat is archived (never deleted; its worktree is kept until you remove it). FlexCrew looks once a minute while that chat is open.', kind: 'switch' },
     { key: 'promptSuggestions', label: 'Suggest my next message', description: 'After each answer, FlexCrew suggests what you might ask next as grey text in the message box. Press Tab to use it. This asks your model one extra short question per answer.', kind: 'switch' },
     { key: 'suggestionModel', label: 'Model for suggestions', description: 'Leave empty to use the chat\'s own model, or name a smaller, cheaper one as provider:model. The last few messages of the chat are sent to that model.', kind: 'text' },

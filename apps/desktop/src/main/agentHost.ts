@@ -49,6 +49,10 @@ import { createIssueHost } from './git/issueHost.js';
 import { createRaceHost } from './race/raceHost.js';
 import { createVoiceTaskHost } from './voice/voiceTaskHost.js';
 import { createTimelineHost } from './timeline/timelineHost.js';
+import { decideAutoDesignCheck } from '@flexcrew/core/services/design/autoCheck.js';
+import { listHandoffPackages, readRoutes } from '@flexcrew/core/services/design/designRoutes.js';
+import { devServersOf } from '@flexcrew/core/services/preview/runtime.js';
+import { buildTimeline } from '@flexcrew/core/services/timeline/timeline.js';
 import { createTriggeredRuns } from './schedules/triggeredRuns.js';
 import { AUTOMATION_LIMITS, AutomationStore, type ScheduleAutomation } from '@flexcrew/core/services/schedule/automation.js';
 import { MAX_SNAPSHOTS } from '@flexcrew/core/services/agent/editSnapshotStore.js';
@@ -280,13 +284,51 @@ function hostEmit(host: DesktopHost, channel: string, payload: unknown): void {
   if (hosts.isActive(host)) {
     emit(channel, payload);
     if (channel === 'agent:processing' || channel === 'agent:turn-start') publishSessionActivity();
-    if (channel === 'agent:turn-complete') void suggestNextPrompt(host);
+    if (channel === 'agent:turn-complete') { void suggestNextPrompt(host); void autoDesignCheck(host); }
     return;
   }
   if (channel === 'agent:approval-needed' || channel === 'agent:qa-needed') notifyBackgroundWaiting(host);
   // Its turn ended: release the host once the turn has finished unwinding.
   if (!host.processing()) setImmediate(() => hosts.settle(host));
   publishSessionActivity();
+}
+
+/** Automatic design checks sent since the user last wrote in each chat. */
+const autoCheckAttempts = new Map<string, number>();
+
+/**
+ * After a turn that changed files, when the user turned it on: ask the open chat to check the
+ * build against the design (see core `services/design/autoCheck.ts`). The message goes through the
+ * renderer's normal queue, like a typed one. Quiet in every other case.
+ */
+async function autoDesignCheck(host: DesktopHost): Promise<void> {
+  try {
+    const agent = host.session.boot?.agent;
+    const sessionName = host.sessionName();
+    const config = host.session.config;
+    if (!agent || !sessionName || !config || config.remote || (config.agentMode ?? 'build') !== 'build') return;
+    if (!desktopSettings.store.read().preferences.autoDesignCheck || schedules.viewingScheduleRun) return;
+    const root = agent.workspace.root;
+    const packages = listHandoffPackages(root);
+    const routes = packages[0] ? readRoutes(packages[0].dir) : {};
+    const messages = agent.context.state.messages;
+    const lastTurn = buildTimeline(messages, agent.editSnapshots.all(), { snapshotsDropped: false }).at(-1);
+    const lastUser = messages.findLast(message => message.getType() === 'human');
+    const decision = decideAutoDesignCheck({
+      enabled: true,
+      hasHandoffPackage: packages.length > 0,
+      previewRunning: devServersOf(sessionName).some(server => server.running),
+      routedScreens: Object.keys(routes).length,
+      changedFiles: lastTurn?.files?.length ?? 0,
+      lastUserText: typeof lastUser?.content === 'string' ? lastUser.content : '',
+      attemptsSoFar: autoCheckAttempts.get(sessionName) ?? 0,
+    });
+    if (!decision || !hosts.isActive(host) || host.processing()) return;
+    autoCheckAttempts.set(sessionName, decision.attempts);
+    emit('pr:event', { kind: 'fix', sessionName, text: decision.text });
+  } catch {
+    // A check is a convenience; failing to start one is not an error the user needs to see.
+  }
 }
 
 /**

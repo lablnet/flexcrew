@@ -106,6 +106,8 @@ const agentApi = {
     ipcRenderer.invoke('finance:portfolio-valuation', request),
   getFinanceMarketRisk: (request: { symbol: string; days: number }) => ipcRenderer.invoke('finance:market-risk', request),
   getFinanceFundamentals: (request: { symbol: string }) => ipcRenderer.invoke('finance:fundamentals', request),
+  convertFinanceImport: (request: { data: import('@flexcrew/core/services/finance/analysis.js').MixedCashImport; currency: string }) =>
+    ipcRenderer.invoke('finance:convert-import', request),
   getFinancePortfolioRisk: (request: { holdings: import('@flexcrew/core/types/finance.js').FinanceHolding[]; currency: string }) =>
     ipcRenderer.invoke('finance:portfolio-risk', request),
   getDataHubQualitySettings: (id: string) => ipcRenderer.invoke('datahub:quality-settings', id),

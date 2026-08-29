@@ -1,7 +1,17 @@
 import { evaluateScenario, validateFinanceTotals } from './planning.js';
-import { FINANCE_MAX_BUDGETS, FINANCE_MAX_RECORDS, FINANCE_MAX_SCENARIOS, isCalendarDate, MONTH_PATTERN } from './validation.js';
+import { FINANCE_MAX_BUDGETS, FINANCE_MAX_HOLDINGS, FINANCE_MAX_RECORDS, FINANCE_MAX_SCENARIOS, HOLDING_QUANTITY_LIMITS, isCalendarDate, MONTH_PATTERN } from './validation.js';
 import { summarizeCash, type CashImport, type CashRecord } from './analysis.js';
-import type { FinanceBudget, FinanceProposal, FinanceScenario, FinanceTransactionInput, FinanceWorkspaceInput } from '../../types/finance.js';
+import { formatDecimal, parseDecimal } from './markets/decimal.js';
+import { normalizeCurrency, normalizeSymbol } from './markets/symbols.js';
+import type {
+  FinanceBudget,
+  FinanceHolding,
+  FinanceHoldingInput,
+  FinanceProposal,
+  FinanceScenario,
+  FinanceTransactionInput,
+  FinanceWorkspaceInput,
+} from '../../types/finance.js';
 
 /**
  * Pure draft edits shared by the desktop forms, agent proposals, and proposal approval.
@@ -11,7 +21,7 @@ import type { FinanceBudget, FinanceProposal, FinanceScenario, FinanceTransactio
  * these helpers only enforce the same limits before a save is attempted.
  */
 
-export { FINANCE_MAX_BUDGETS, FINANCE_MAX_RECORDS, FINANCE_MAX_SCENARIOS };
+export { FINANCE_MAX_BUDGETS, FINANCE_MAX_HOLDINGS, FINANCE_MAX_RECORDS, FINANCE_MAX_SCENARIOS };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -148,6 +158,72 @@ export function setWorkspaceName<T extends FinanceWorkspaceInput>(workspace: T, 
   return { ...workspace, name };
 }
 
+/** The workspace's holdings; workspaces saved before holdings existed have none. */
+export function workspaceHoldings(workspace: Pick<FinanceWorkspaceInput, 'holdings'>): FinanceHolding[] {
+  return workspace.holdings ?? [];
+}
+
+/**
+ * Normalize and validate a holding with the same limits FinanceStore enforces on save:
+ * an upper-case symbol, an exact decimal quantity, a supported currency and an optional
+ * non-negative cost basis in minor units.
+ */
+export function normalizeHolding(input: FinanceHoldingInput): FinanceHoldingInput {
+  const symbol = normalizeSymbol(String(input.symbol ?? ''));
+  const name = String(input.name ?? '').trim();
+  if (name.length > 120) throw new Error('Holding name must be 120 characters or fewer.');
+  let quantity: string;
+  try {
+    quantity = formatDecimal(parseDecimal(String(input.quantity ?? ''), HOLDING_QUANTITY_LIMITS));
+  } catch {
+    throw new Error(`Quantity must be a number greater than zero with at most ${HOLDING_QUANTITY_LIMITS.maxScale} decimal places.`);
+  }
+  const currency = normalizeCurrency(String(input.currency ?? ''));
+  const holding: FinanceHoldingInput = { symbol, name, quantity, currency };
+  if (input.costBasis !== undefined && input.costBasis !== null) holding.costBasis = nonNegativeMinorUnits(input.costBasis, 'Cost basis');
+  const acquiredOn = String(input.acquiredOn ?? '').trim();
+  if (acquiredOn) {
+    if (!isCalendarDate(acquiredOn)) throw new Error('Use a real calendar date in YYYY-MM-DD format for the purchase date.');
+    holding.acquiredOn = acquiredOn;
+  }
+  return holding;
+}
+
+function findHoldingIndex(workspace: FinanceWorkspaceInput, id: string): number {
+  const index = workspaceHoldings(workspace).findIndex((holding) => holding.id === id);
+  if (index < 0) throw new Error('That holding does not exist in this workspace.');
+  return index;
+}
+
+function assertUniqueSymbol(holdings: FinanceHolding[], symbol: string, exceptId?: string): void {
+  if (holdings.some((holding) => holding.symbol === symbol && holding.id !== exceptId)) {
+    throw new Error(`${symbol} is already a holding. Update its quantity and cost basis instead.`);
+  }
+}
+
+export function addHolding<T extends FinanceWorkspaceInput>(workspace: T, input: FinanceHoldingInput): T {
+  const holdings = workspaceHoldings(workspace);
+  if (holdings.length >= FINANCE_MAX_HOLDINGS) throw new Error(`A workspace holds at most ${FINANCE_MAX_HOLDINGS} holdings.`);
+  const holding: FinanceHolding = { id: globalThis.crypto.randomUUID(), ...normalizeHolding(input) };
+  assertUniqueSymbol(holdings, holding.symbol);
+  return { ...workspace, holdings: [...holdings, holding] };
+}
+
+/** Corrections keep the holding's ID so earlier proposals and citations still refer to it. */
+export function updateHolding<T extends FinanceWorkspaceInput>(workspace: T, id: string, input: FinanceHoldingInput): T {
+  const index = findHoldingIndex(workspace, id);
+  const holdings = [...workspaceHoldings(workspace)];
+  const holding: FinanceHolding = { id, ...normalizeHolding(input) };
+  assertUniqueSymbol(holdings, holding.symbol, id);
+  holdings[index] = holding;
+  return { ...workspace, holdings };
+}
+
+export function removeHolding<T extends FinanceWorkspaceInput>(workspace: T, id: string): T {
+  findHoldingIndex(workspace, id);
+  return { ...workspace, holdings: workspaceHoldings(workspace).filter((holding) => holding.id !== id) };
+}
+
 /** The latest month with transactions; budgets proposed without a month apply there. */
 export function latestFinanceMonth(records: CashRecord[]): string | null {
   return summarizeCash(records).at(-1)?.month ?? null;
@@ -158,9 +234,15 @@ function sameTransaction(record: CashRecord, expected: FinanceTransactionInput):
     && record.type === expected.type && record.amount === expected.amount;
 }
 
+/** Compare the fields a user can edit; the ID is checked separately. */
+export function sameHolding(holding: FinanceHoldingInput, expected: FinanceHoldingInput): boolean {
+  return holding.symbol === expected.symbol && holding.name === expected.name && holding.quantity === expected.quantity
+    && holding.currency === expected.currency && holding.costBasis === expected.costBasis && holding.acquiredOn === expected.acquiredOn;
+}
+
 /**
  * A proposal is only valid for the saved workspace it was made against, and a correction or
- * deletion only for the row exactly as the agent saw it; anything else would edit the wrong data.
+ * deletion only for the row or holding exactly as the agent saw it; anything else would edit the wrong data.
  */
 function assertProposalTarget(workspace: FinanceWorkspaceInput, proposal: FinanceProposal): void {
   if (proposal.workspaceId !== undefined && workspace.id !== proposal.workspaceId) {
@@ -175,6 +257,15 @@ function assertProposalTarget(workspace: FinanceWorkspaceInput, proposal: Financ
     const current = workspace.data.records.find((record) => record.sourceRow === proposal.sourceRow);
     if (current && !sameTransaction(current, proposal.previous)) {
       throw new Error(`Row ${proposal.sourceRow} has changed since this proposal was made. Ask Finance again for an up-to-date proposal.`);
+    }
+  }
+  if (proposal.type === 'update_holding' || proposal.type === 'remove_holding') {
+    const current = workspaceHoldings(workspace).find((holding) => holding.id === proposal.holdingId);
+    if (!current) throw new Error('That holding does not exist in this workspace.');
+    // Fail closed: without the holding the agent saw, a change could land on edited data.
+    if (!proposal.previousHolding) throw new Error('This proposal does not say which holding it was based on. Ask Finance again.');
+    if (!sameHolding(current, proposal.previousHolding)) {
+      throw new Error(`The ${current.symbol} holding has changed since this proposal was made. Ask Finance again for an up-to-date proposal.`);
     }
   }
 }
@@ -204,6 +295,15 @@ export function applyFinanceProposal<T extends FinanceWorkspaceInput>(workspace:
     case 'rename_workspace':
       if (!proposal.workspaceName) throw new Error('The proposal has no workspace name.');
       return renameWorkspace(workspace, proposal.workspaceName);
+    case 'add_holding':
+      if (!proposal.holding) throw new Error('The proposal has no holding details.');
+      return addHolding(workspace, proposal.holding);
+    case 'update_holding':
+      if (!proposal.holding || !proposal.holdingId) throw new Error('The proposal has no holding to update.');
+      return updateHolding(workspace, proposal.holdingId, proposal.holding);
+    case 'remove_holding':
+      if (!proposal.holdingId) throw new Error('The proposal has no holding to remove.');
+      return removeHolding(workspace, proposal.holdingId);
     default:
       throw new Error(`Unsupported Finance proposal: ${(proposal as { type: string }).type}`);
   }

@@ -124,6 +124,13 @@ retroactively. Existing saved chats are not deleted. Detailed diagnostics writes
 opt-in model timing/outcome metadata to `runtime-diagnostics.jsonl` in the project's global
 store, excluding prompts, answers, credentials, tool arguments, and raw errors.
 
+## Market data
+
+**Settings → Market data** turns on live prices and exchange rates for Finance. It is off by
+default. Exchange rates come from Frankfurter and need no key. Prices need your own Twelve Data
+or Alpha Vantage key, stored encrypted like model keys and never sent back to the renderer.
+See [Finance → Markets and portfolio](finance.md#markets-and-portfolio).
+
 ## Integrations
 
 Plugins reuse `PluginManager` and its reload lifecycle. Add a trusted plugin folder, reload,

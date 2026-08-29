@@ -2,11 +2,13 @@ import type { ChatMessage } from '../../../shared/types.js';
 import type { FinanceProposal, FinanceScenario, FinanceWorkspaceInput } from '@flexcrew/core/types/finance.js';
 import { evaluateScenario } from '@flexcrew/core/services/finance/planning.js';
 
-export type FinancePanelTab = 'pulse' | 'budgets' | 'scenarios' | 'records' | 'workspace';
+export type FinancePanelTab = 'pulse' | 'budgets' | 'scenarios' | 'records' | 'portfolio' | 'workspace';
 
 const operationTabs: Record<string, FinancePanelTab> = {
   summary: 'pulse', transactions: 'records', budgets: 'budgets',
   scenarios: 'scenarios', scenario: 'scenarios',
+  // finance_analyze holdings and finance_market portfolio both describe the Portfolio tab.
+  holdings: 'portfolio', portfolio: 'portfolio',
 };
 
 /** Follow only structured tool evidence for the selected saved revision, never assistant prose. */
@@ -45,6 +47,7 @@ export function financeConversationMessages(messages: ChatMessage[]): ChatMessag
 const proposalTabs: Record<FinanceProposal['type'], FinancePanelTab> = {
   add_transaction: 'records', update_transaction: 'records', delete_transaction: 'records',
   update_budget: 'budgets', add_scenario: 'scenarios', rename_workspace: 'workspace',
+  add_holding: 'portfolio', update_holding: 'portfolio', remove_holding: 'portfolio',
 };
 
 /**

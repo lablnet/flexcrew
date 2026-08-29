@@ -6,8 +6,8 @@ export type CompanyDetailsState = { loading: true } | { loading: false; view: Fu
 
 /**
  * Company details per holding, loaded when the user opens them (fundamentals cost extra
- * provider credits). Pressing the button again hides them; a late answer for a closed
- * holding is dropped.
+ * provider credits). Pressing the button again hides them once they have loaded; a press
+ * while they are still loading is ignored.
  */
 export function useCompanyDetails() {
   const [details, setDetails] = useState<Record<string, CompanyDetailsState>>({});

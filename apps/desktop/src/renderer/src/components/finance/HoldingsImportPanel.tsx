@@ -48,7 +48,7 @@ export function HoldingsImportPanel({ disabled, edits }: HoldingsImportPanelProp
           </div>
           <fieldset className="m-0 space-y-1 border-0 p-0">
             <legend className="text-zinc-400">What to do with your current holdings</legend>
-            <label className="flex items-center gap-2"><input type="radio" name="holdings-import-mode" checked={flow.mode === 'update'} onChange={() => flow.setMode('update')} />Update matching symbols and add new ones (keep others)</label>
+            <label className="flex items-center gap-2"><input type="radio" name="holdings-import-mode" checked={flow.mode === 'update'} onChange={() => flow.setMode('update')} />Set matching symbols to the statement's quantity, add new ones, keep the rest</label>
             <label className="flex items-center gap-2"><input type="radio" name="holdings-import-mode" checked={flow.mode === 'replace'} onChange={() => flow.setMode('replace')} />Replace all holdings with this statement</label>
           </fieldset>
           <div className="overflow-auto max-h-32">

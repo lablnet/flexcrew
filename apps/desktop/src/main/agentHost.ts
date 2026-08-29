@@ -62,6 +62,8 @@ import { canUseWorktree, findSessionWorktree } from '@flexcrew/core/services/wor
 import { gitChanges } from '@flexcrew/core/services/review/changes.js';
 import { freshSessionName, sessionModeForName } from '@flexcrew/core/utils/sessionNames.js';
 import { validateExistingAttachments } from './attachmentValidation.js';
+import { stageAttachmentBlobs } from './attachmentHandlers.js';
+import type { MessageAttachment } from '@flexcrew/core/types/attachment.js';
 import { gitHostTokens } from './git/gitHostTokensRuntime.js';
 import { gitHostAdapter, nodeCliRunner } from '@flexcrew/core/services/git/runtime.js';
 import { SessionInbox, labelFromFirstMessage, setSessionDirectory } from '@flexcrew/core/services/sessions/sessionDirectory.js';
@@ -754,14 +756,23 @@ export function getChatWindowState(contents: Electron.WebContents): DesktopAgent
   return besideStateOf(windowHostFor(contents));
 }
 
-export async function sendChatWindowMessage(contents: Electron.WebContents, text: unknown): Promise<{ started: boolean; state: DesktopAgentState | null }> {
+/** Stage files for the chat this window is bound to (the page never names a chat). */
+export function stageChatWindowFiles(contents: Electron.WebContents, blobs: unknown): MessageAttachment[] {
+  const name = windowHostFor(contents).sessionName();
+  if (!name) throw new Error('This window has no chat.');
+  return stageAttachmentBlobs(name, blobs);
+}
+
+export async function sendChatWindowMessage(contents: Electron.WebContents, text: unknown, attachments?: unknown): Promise<{ started: boolean; state: DesktopAgentState | null }> {
   const host = windowHostFor(contents);
-  if (typeof text !== 'string' || !text.trim() || text.length > MAX_EDIT_LENGTH_FOR_BESIDE) throw new Error('Invalid message.');
+  // Files must already be staged for the chat this window is bound to.
+  const staged = validateExistingAttachments(attachments, host.sessionName() ?? '');
+  if (typeof text !== 'string' || text.length > MAX_EDIT_LENGTH_FOR_BESIDE || (!text.trim() && !staged?.length)) throw new Error('Invalid message.');
   if (!hosts.canStart(host)) {
     const cap = desktopSettings.store.read().preferences.maxRunningSessions;
     throw new Error(`${cap} chats are already working. Wait for one to finish or stop it, then send again.`);
   }
-  return { started: await host.turns.sendUserMessage(text), state: besideStateOf(host) };
+  return { started: await host.turns.sendUserMessage(text, undefined, staged?.length ? staged : undefined), state: besideStateOf(host) };
 }
 
 export function interruptChatWindow(contents: Electron.WebContents): void {

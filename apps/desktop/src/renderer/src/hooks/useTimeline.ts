@@ -1,6 +1,7 @@
 import { turnChangesAsPatch } from '@flexcrew/core/services/timeline/turnPatch.js';
 import { useCallback, useEffect, useState } from 'react';
 import type { TimelineView, TurnChangeView } from '../../../shared/types/timeline.js';
+import { dispatchAppCommand } from '../lib/appCommands.js';
 import { ipcErrorMessage } from '../lib/ipcError.js';
 
 interface TimelineOptions {
@@ -67,6 +68,29 @@ export function useTimeline({ open, sessionName, onForked, onClose }: TimelineOp
     }
   }, [onForked, onClose]);
 
+  /** Two steps: the first click asks, the second restores. The host saves what it replaces. */
+  const [confirmRestore, setConfirmRestore] = useState<number | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const restore = useCallback(async (turn: number) => {
+    if (confirmRestore !== turn) { setConfirmRestore(turn); setNotice(null); return; }
+    setBusy(true);
+    setError(null);
+    try {
+      const result = await window.agentApi.restoreFilesToTurn(turn);
+      setConfirmRestore(null);
+      setNotice(`${result.restored + result.removed} file${result.restored + result.removed === 1 ? '' : 's'} restored.${result.backup ? ` What was replaced is saved in ${result.backup}.` : ''}`);
+      // The assistant does not see the disk change by itself: the note is put in the box, never sent.
+      dispatchAppCommand({ type: 'prefill-composer', text: result.note });
+      const next = await window.agentApi.timelineChanges(turn);
+      setChanges(next);
+    } catch (failure) {
+      setConfirmRestore(null);
+      setError(ipcErrorMessage(failure, 'The files could not be restored.'));
+    } finally {
+      setBusy(false);
+    }
+  }, [confirmRestore]);
+
   /** Copy the selected turn's changes as one patch. */
   const [copied, setCopied] = useState(false);
   const copyPatch = useCallback(async () => {
@@ -83,7 +107,8 @@ export function useTimeline({ open, sessionName, onForked, onClose }: TimelineOp
   return {
     copied, copyPatch,
     view, loading, busy, error,
-    selected, select: setSelected,
+    selected, select: (turn: number | null) => { setSelected(turn); setConfirmRestore(null); setNotice(null); },
+    confirmRestore, restore, notice, cancelRestore: () => setConfirmRestore(null),
     changes,
     change: changes.find(entry => entry.path === selectedPath) ?? null,
     selectPath: setSelectedPath,

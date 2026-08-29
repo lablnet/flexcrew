@@ -1357,6 +1357,13 @@ try {
     assert.ok(userTurns(forkState).includes('write one') && !userTurns(forkState).includes('write two'), 'The fork has the conversation up to that turn');
     await openChat(keptChat);
     assert.ok(userTurns(await evaluate('window.agentApi.getState()')).includes('write two'), 'The original conversation is intact');
+    // Restore files to here: the files go back, the conversation stays, and what was replaced is saved first.
+    const restored = await api('restoreFilesToTurn', turnOne.index);
+    assert.equal(restored.restored, 1);
+    assert.equal(readFileSync(join(sourceDir, 'tl.txt'), 'utf8').trim(), 'one', 'The file is back as it was after that turn');
+    assert.equal(readFileSync(join(restored.backup, 'tl.txt'), 'utf8').trim(), 'two', 'What was replaced is saved');
+    assert.ok(userTurns(await evaluate('window.agentApi.getState()')).includes('write two'), 'The conversation is not rewritten');
+    writeFileSync(join(sourceDir, 'tl.txt'), 'two');
     await evaluate(`window.agentApi.setPermissionMode('ask')`);
     step('timeline: turns list their files, a turn shows its own diff, and a fork gets that turn\'s files and history in a new worktree');
 

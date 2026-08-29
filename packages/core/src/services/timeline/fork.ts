@@ -10,7 +10,7 @@ import { createSessionWorktree, type SessionWorktree } from '../worktree/session
 export class ForkError extends Error {}
 
 /** A repository-relative path that stays inside the folder and outside FlexCrew's and Git's own data. */
-function safeRelative(file: string, access: RepoAccess): string | null {
+export function safeRelative(file: string, access: RepoAccess): string | null {
   if (!file || file.startsWith('/') || /^[A-Za-z]:[\\/]/.test(file) || file.includes('\0')) return null;
   const normal = access.path.normalize(file.replace(/\\/g, '/'));
   const parts = normal.split('/');
@@ -20,7 +20,7 @@ function safeRelative(file: string, access: RepoAccess): string | null {
 }
 
 /** Resolve `file` inside `root`, refusing a path whose existing parents leave it through a symlink. */
-function inside(root: string, file: string, access: RepoAccess): string | null {
+export function inside(root: string, file: string, access: RepoAccess): string | null {
   const relative = safeRelative(file, access);
   if (!relative) return null;
   const target = access.path.join(root, relative);

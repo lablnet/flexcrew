@@ -4,7 +4,8 @@ import { createPullRequestHost, type OpenCodeChat } from './pullRequestHost.js';
 
 const PR: PullRequest = { number: 3, url: 'https://github.com/a/b/pull/3', title: 't', state: 'open', draft: false, head: 'feat/x', base: 'main', autoMerge: false };
 
-function setup(options: { remote?: string; ask?: (prompt: string) => Promise<string> } = {}) {
+function setup(options: { remote?: string; ask?: (prompt: string) => Promise<string>; archiveOnMerge?: boolean } = {}) {
+  const archived: string[] = [];
   let open: OpenCodeChat | null = { sessionName: 'code-1', folder: '/r', processing: false };
   let checks: CheckRun[] = [];
   let existing: PullRequest | null = PR;
@@ -42,9 +43,11 @@ function setup(options: { remote?: string; ask?: (prompt: string) => Promise<str
     sendToChat: (name, text) => sent.push([name, text]),
     notify: (_name, text) => notes.push(text),
     ask: options.ask,
+    archiveOnMerge: () => options.archiveOnMerge === true,
+    archive: async name => { archived.push(name); },
   });
   return {
-    host, sent, notes, opened, pushes, remembered,
+    archived, host, sent, notes, opened, pushes, remembered,
     setOpen: (next: OpenCodeChat | null) => { open = next; },
     fail: (id: string) => { checks = [{ id, name: `build ${id}`, state: 'failing' }]; },
     noPullRequest: () => { existing = null; },
@@ -152,6 +155,28 @@ describe('pull request host', () => {
     expect(notes.at(-1)).toBe('The pull request was closed.');
     expect(sent).toEqual([]);
   });
+  it('archives the chat of a merged pull request only when that is turned on, with or without auto-fix, never for a closed one', async () => {
+    const off = setup();
+    off.finish('merged');
+    expect(await off.host.poll()).toBe('idle');
+    expect(off.archived).toEqual([]);
+
+    const only = setup({ archiveOnMerge: true });
+    expect(await only.host.poll()).toBe('idle');
+    only.finish('closed');
+    expect(await only.host.poll()).toBe('idle');
+    only.finish('merged');
+    expect(await only.host.poll()).toBe('stopped');
+    expect(only.archived).toEqual(['code-1']);
+    expect(only.notes[0]).toContain('archived');
+
+    const both = setup({ archiveOnMerge: true });
+    await both.host.setAutoFix(true);
+    both.finish('merged');
+    expect(await both.host.poll()).toBe('stopped');
+    expect(both.archived).toEqual(['code-1']);
+  });
+
   it('auto-fix stops after three tries, says so, and starts fresh when turned on again', async () => {
     const { host, sent, notes, fail } = setup();
     await host.setAutoFix(true);

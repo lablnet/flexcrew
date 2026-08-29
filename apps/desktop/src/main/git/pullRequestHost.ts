@@ -31,6 +31,10 @@ export interface PullRequestHostDeps {
   /** Hand a message to the open chat's queue (the renderer sends it like a typed message). */
   sendToChat(sessionName: string, text: string): void;
   notify(sessionName: string, text: string): void;
+  /** The "archive a chat when its pull request is merged" setting. */
+  archiveOnMerge?(): boolean;
+  /** Archive a chat (hide it from the list; nothing is deleted). */
+  archive?(sessionName: string): Promise<void>;
   /** Ask the open chat's model one question without tools (used to draft the text). */
   ask?(prompt: string): Promise<string>;
 }
@@ -122,17 +126,33 @@ export function createPullRequestHost(deps: PullRequestHostDeps) {
     async poll(): Promise<'idle' | 'sent' | 'stopped'> {
       const open = deps.current();
       const entry = open ? autoFix.get(open.sessionName) : undefined;
-      if (!open || !entry?.on || open.processing || polling) return 'idle';
+      const archiveOnMerge = deps.archiveOnMerge?.() === true && !!deps.archive;
+      if (!open || (!entry?.on && !archiveOnMerge) || open.processing || polling) return 'idle';
       polling = true;
       try {
-        const evidence = await pullRequestEvidence(open.folder, gitOf(open));
+        const evidence = entry?.on ? await pullRequestEvidence(open.folder, gitOf(open)) : null;
+        if (!entry?.on) {
+          // Only "archive on merge" is on: look at the pull request and nothing else.
+          const found = (await pullRequestStatus(open.folder, gitOf(open))).pullRequest;
+          if (found?.state === 'merged') {
+            await deps.archive!(open.sessionName);
+            deps.notify(open.sessionName, 'The pull request was merged, so this chat was archived. Its worktree is kept until you remove it.');
+            return 'stopped';
+          }
+          return 'idle';
+        }
         if (!evidence) {
           // Evidence exists only for an open pull request: a merged or closed one ends auto-fix and
           // tells the user (the chat is never archived for them; its worktree may hold work).
           const ended = (await pullRequestStatus(open.folder, gitOf(open))).pullRequest;
           if (ended && ended.state !== 'open') {
             entry.on = false;
-            entry.note = ended.state === 'merged' ? 'The pull request was merged. You can archive this chat.' : 'The pull request was closed.';
+            if (ended.state === 'merged' && archiveOnMerge) {
+              await deps.archive!(open.sessionName);
+              entry.note = 'The pull request was merged, so this chat was archived. Its worktree is kept until you remove it.';
+            } else {
+              entry.note = ended.state === 'merged' ? 'The pull request was merged. You can archive this chat.' : 'The pull request was closed.';
+            }
             deps.notify(open.sessionName, entry.note);
             return 'stopped';
           }

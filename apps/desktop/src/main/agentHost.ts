@@ -457,6 +457,8 @@ export const pullRequests = createPullRequestHost({
   },
   openExternal: url => { void shell.openExternal(url); },
   rememberHostKind: rememberGitHostKind,
+  archiveOnMerge: () => desktopSettings.store.read().preferences.archiveMergedChats,
+  archive: async name => { await agentSession.setSessionArchived(name, true); },
   // The renderer puts the message into the chat's normal queue, like a typed message.
   sendToChat: (sessionName, text) => emit('pr:event', { kind: 'fix', sessionName, text }),
   notify: (sessionName, text) => emit('pr:event', { kind: 'stopped', sessionName, text }),

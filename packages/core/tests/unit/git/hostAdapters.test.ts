@@ -298,4 +298,30 @@ describe('Bitbucket Server adapter (REST 1.0 through curl)', () => {
     expect(await adapter.availability('/r')).toMatchObject({ ok: false, reason: expect.stringContaining('personal access token') });
     await expect(adapter.enableAutoMerge('/r', {} as never)).rejects.toThrow(/cannot merge/);
   });
+
+  it('Gitea: the log of the first failed Actions job, nothing when the address has no run or the server is older', async () => {
+    const { run } = fake([
+      [/actions\/runs\/12\/jobs/, JSON.stringify({ jobs: [{ id: 90, conclusion: 'success' }, { id: 91, conclusion: 'failure' }] })],
+      [/actions\/jobs\/91\/logs/, 'step 3 failed: exit 1'],
+    ]);
+    const adapter = createGiteaAdapter(run, REMOTE);
+    const check = (url?: string) => ({ id: 'status:1', name: 'ci', state: 'failing' as const, url });
+    expect(await adapter.getFailedLog('/r', check('https://codeberg.org/team/app/actions/runs/12/jobs/0'))).toBe('step 3 failed: exit 1');
+    expect(await adapter.getFailedLog('/r', check('https://ci.example.com/build/5'))).toBe('');
+    expect(await createGiteaAdapter(fake([[/.*/, { code: 1, stderr: '404' }]]).run, REMOTE).getFailedLog('/r', check('https://x/actions/runs/12/jobs/0'))).toBe('');
+  });
+
+  it('Azure: a build policy names its build, and the last build log is read', async () => {
+    const { run } = fake([
+      [/repos pr policy list/, JSON.stringify([{ evaluationId: 'e1', status: 'rejected', context: { buildId: 77 }, configuration: { settings: { displayName: 'Build' } } }])],
+      [/logId=205/, JSON.stringify({ value: ['line one', 'Error: tests failed'] })],
+      [/devops invoke.*--resource logs.*buildId=77/, JSON.stringify({ value: [{ id: 200 }, { id: 205 }, { id: 101 }] })],
+    ]);
+    const adapter = createAzureAdapter(run, { owner: 'contoso/web', repo: 'site' });
+    const [check] = await adapter.getChecks('/r', { number: 12 } as never);
+    expect(check!.url).toBe('https://dev.azure.com/contoso/web/_build/results?buildId=77');
+    expect(await adapter.getFailedLog('/r', check!)).toBe('line one\nError: tests failed');
+    expect(await adapter.getFailedLog('/r', { id: 'p', name: 'Reviewers', state: 'failing' })).toBe('');
+  });
 });
+

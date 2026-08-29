@@ -48,7 +48,7 @@ export function createGiteaAdapter(run: CliRunner, remote: Pick<GitRemote, 'owne
 
   return {
     kind: 'gitea',
-    capabilities: { issues: true, checks: true, failedLog: false, reviewComments: true, autoMerge: true },
+    capabilities: { issues: true, checks: true, failedLog: true, reviewComments: true, autoMerge: true },
 
     async availability(cwd) {
       const result = await run('tea', ['logins', 'list', '--output', 'json'], { cwd });
@@ -125,8 +125,18 @@ export function createGiteaAdapter(run: CliRunner, remote: Pick<GitRemote, 'owne
       return out.slice(-PR_LIMITS.comments);
     },
 
-    async getFailedLog() {
-      return '';
+    /** Gitea Actions (1.24 or newer): the log of the first failed job of the run the check points to. Older servers give nothing. */
+    async getFailedLog(cwd, check) {
+      const run = /\/actions\/runs\/(\d+)/.exec(check.url ?? '')?.[1];
+      if (!run) return '';
+      try {
+        const jobs = json(await api(cwd, [`${repo}/actions/runs/${run}/jobs`], 'Could not read the jobs'), 'jobs') as { jobs?: Array<{ id?: unknown; conclusion?: unknown }> };
+        const failed = (jobs.jobs ?? []).find(job => job?.conclusion === 'failure');
+        if (typeof failed?.id !== 'number') return '';
+        return (await api(cwd, [`${repo}/actions/jobs/${failed.id}/logs`], 'Could not read the job log')).slice(-PR_LIMITS.logChars);
+      } catch {
+        return '';
+      }
     },
 
     async listIssues(cwd, options) {

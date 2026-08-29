@@ -49,7 +49,7 @@ export function createAzureAdapter(run: CliRunner, remote: Pick<GitRemote, 'owne
 
   return {
     kind: 'azure-devops',
-    capabilities: { checks: true, failedLog: false, reviewComments: true, autoMerge: true },
+    capabilities: { checks: true, failedLog: true, reviewComments: true, autoMerge: true },
 
     async availability(cwd) {
       const result = await run('az', ['account', 'show', '--output', 'none'], { cwd });
@@ -78,7 +78,9 @@ export function createAzureAdapter(run: CliRunner, remote: Pick<GitRemote, 'owne
         const raw = (entry ?? {}) as Record<string, unknown>;
         const configuration = (raw.configuration ?? {}) as { type?: { displayName?: unknown }; settings?: { displayName?: unknown } };
         const name = String(configuration.settings?.displayName ?? configuration.type?.displayName ?? 'policy');
-        return { id: `policy:${String(raw.evaluationId)}`, name, state: POLICY[String(raw.status)] ?? 'pending' };
+        // A build policy says which build it ran; its address is how the failed log is found later.
+        const buildId = (raw.context as { buildId?: unknown } | undefined)?.buildId;
+        return { id: `policy:${String(raw.evaluationId)}`, name, state: POLICY[String(raw.status)] ?? 'pending', ...(typeof buildId === 'number' ? { url: `https://dev.azure.com/${org}/${project}/_build/results?buildId=${buildId}` } : {}) };
       });
     },
 
@@ -121,8 +123,26 @@ export function createAzureAdapter(run: CliRunner, remote: Pick<GitRemote, 'owne
       return out.slice(-PR_LIMITS.comments);
     },
 
-    async getFailedLog() {
-      return '';
+    /** The last log of the build a failed policy ran (where a failing step ends up); nothing when the policy has no build. */
+    async getFailedLog(cwd, check) {
+      const buildId = /[?&]buildId=(\d+)/.exec(check.url ?? '')?.[1];
+      if (!buildId) return '';
+      const invoke = async (extra: string[]): Promise<string> => {
+        const result = await run('az', [
+          'devops', 'invoke', '--area', 'build', '--api-version', '7.1', '--organization', `https://dev.azure.com/${org}`, '--output', 'json', ...extra,
+        ], { cwd });
+        if (result.code !== 0) throw new GitHostError('The build log could not be read.');
+        return result.stdout;
+      };
+      try {
+        const list = json(await invoke(['--resource', 'logs', '--route-parameters', `project=${project}`, `buildId=${buildId}`]), 'build logs') as { value?: Array<{ id?: unknown }> };
+        const last = (list.value ?? []).map(entry => entry?.id).filter((id): id is number => typeof id === 'number').sort((a, b) => b - a)[0];
+        if (last === undefined) return '';
+        const lines = json(await invoke(['--resource', 'logs', '--route-parameters', `project=${project}`, `buildId=${buildId}`, `logId=${last}`]), 'a build log') as { value?: unknown[] };
+        return (Array.isArray(lines.value) ? lines.value.map(String).join('\n') : '').slice(-PR_LIMITS.logChars);
+      } catch {
+        return '';
+      }
     },
 
     async enableAutoMerge(cwd, pr) {

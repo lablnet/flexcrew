@@ -18,7 +18,7 @@ export interface RaceHostDeps {
   models: ChatModelStore;
   races: RaceStore;
   /** The Code folder of the open chat, when a Code chat is open and idle enough to leave. */
-  current(): { folder: string | null; mode: string; processing: boolean } | null;
+  current(): { folder: string | null; mode: string; processing: boolean; remote?: boolean } | null;
   canUseWorktree(folder: string): boolean;
   running(): readonly string[];
   waiting(): readonly string[];
@@ -39,7 +39,7 @@ export interface RaceHostDeps {
   /** Counts from the last test run the chat's agent made, if it made one. */
   tests(sessionName: string): Promise<{ passed: number; failed: number } | null>;
   /** Start the project's tests in the candidate's worktree; returns why not when it cannot. */
-  startTests(folder: string, sessionName: string): string | null;
+  startTests(folder: string, sessionName: string): string | null | Promise<string | null>;
   /** The run started from the race for this chat: running, or its last counts. */
   testRun(sessionName: string): { running: boolean; counts: { passed: number; failed: number } | null } | null;
   now?(): Date;
@@ -165,7 +165,7 @@ export function createRaceHost(deps: RaceHostDeps) {
         if (!(await deps.chatExists(candidate.sessionName))) continue;
         // Files are still changing while the model works; the result would mean nothing.
         if (working.has(candidate.sessionName)) { problems.push(`${candidate.model} is still working.`); continue; }
-        const problem = deps.startTests(group.folder, candidate.sessionName);
+        const problem = await deps.startTests(group.folder, candidate.sessionName);
         if (problem) problems.push(`${candidate.model}: ${problem}`);
       }
       return problems;

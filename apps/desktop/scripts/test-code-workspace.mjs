@@ -1894,6 +1894,17 @@ esac
       const remoteRun = await api('testRunState');
       assert.equal(remoteRun.report?.failed, 1, 'The report of the run on the machine was read');
       assert.equal(remoteRun.history.length, 1, 'The run is in the history');
+      // The timeline works for a chat on a machine, and "fork from here" makes a worktree there with its own chat on that machine.
+      const remoteTimeline = await api('timelineView');
+      assert.ok(remoteTimeline.turns.length >= 1, 'The timeline lists the turns of a chat on a machine');
+      assert.equal(remoteTimeline.forkProblem, undefined, 'A repository on the machine can be forked');
+      const remoteFork = await api('forkFromTurn', remoteTimeline.turns[0].index);
+      const forkState = await evaluate('window.agentApi.getState()');
+      assert.equal(forkState.sessionName, remoteFork.sessionName, 'The fork is the open chat');
+      assert.equal(forkState.remote?.machine, 'Fake box', 'The fork works on the same machine');
+      assert.ok(forkState.remote?.folder.includes('.flexcrew/worktrees/'), 'in its own worktree there');
+      assert.equal(existsSync(forkState.remote.folder), true, 'The worktree exists on the machine');
+      await openChat(remoteChat);
       // Removing the saved machine does not turn the chat into a local one.
       await api('deleteRemoteMachine', machine.id);
       await openChat(codeChat);

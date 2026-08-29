@@ -614,9 +614,12 @@ export const timeline = createTimelineHost({
   current: () => {
     const config = agentSession.config;
     const agent = agentSession.boot?.agent;
-    if (!config || !agent || config.remote || (config.agentMode ?? 'build') !== 'build' || schedules.viewingScheduleRun) return null;
+    if (!config || !agent || (config.agentMode ?? 'build') !== 'build' || schedules.viewingScheduleRun) return null;
     const snapshots = agent.editSnapshots.all();
+    const remote = config.remote;
+    const access = remote ? repoAccessFor(config) : undefined;
     return {
+      ...(remote && access ? { remote: { access, register: (name: string, folder: string) => { remoteChats.set(name, { connection: remote.connection, folder }); } } } : {}),
       sessionName: config.sessionName || 'default',
       folder: agent.workspace.root,
       processing: turns.processing,
@@ -625,6 +628,12 @@ export const timeline = createTimelineHost({
       snapshotsDropped: snapshots.length >= MAX_SNAPSHOTS,
       readFile: file => {
         try {
+          if (access) {
+            // On the machine: a plain relative path inside the folder, a regular file of reasonable size.
+            if (!file || file.startsWith('/') || file.split('/').includes('..')) return null;
+            const full = access.path.join(agent.workspace.root, file);
+            return access.kindOf(full) === 'file' && access.sizeOf(full) < 2_000_000 ? access.readFile(full).toString('utf8') : null;
+          }
           if (agent.workspace.isIgnored(file)) return null;
           // `resolve` refuses paths outside the chat's folders.
           const full = agent.workspace.resolve(file);

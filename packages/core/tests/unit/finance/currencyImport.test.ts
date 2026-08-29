@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { convertImportToCurrency, rateOnOrBefore } from '../../../src/services/finance/currencyImport.js';
 import { financeRecordsCsv } from '../../../src/services/finance/exports.js';
 import { mapFinanceImport, mapFinanceImportRows, suggestFinanceMapping } from '../../../src/services/finance/mappedImport.js';
-import { updateTransaction } from '../../../src/services/finance/edits.js';
+import { findDuplicateRows, updateTransaction } from '../../../src/services/finance/edits.js';
 import { FinanceStore } from '../../../src/services/finance/store.js';
 import { MarketDataCache } from '../../../src/services/finance/markets/cache.js';
 import { createMarketDataService } from '../../../src/services/finance/markets/runtime.js';
@@ -63,7 +63,7 @@ describe('mixed-currency imports', () => {
   it('refuses tampered rows from the renderer', async () => {
     const mixed = mapFinanceImportRows(table, mapping);
     const tampered = { ...mixed, records: [{ ...mixed.records[0], amount: -5 }] };
-    await expect(convertImportToCurrency(tampered, 'USD', async () => eurUsd)).rejects.toThrow(/invalid amount/);
+    await expect(convertImportToCurrency(tampered, 'USD', async () => eurUsd)).rejects.toThrow(/Row 2: Amount must be a positive/);
     await expect(convertImportToCurrency({ ...mixed, records: [{ ...mixed.records[0], currency: 'JPY' }] }, 'USD', async () => eurUsd)).rejects.toThrow(/unsupported currency/);
   });
 
@@ -98,5 +98,51 @@ describe('MarketDataService.fxSeries', () => {
     expect(fetch.requests).toHaveLength(1);
     expect(fetch.requests[0].url).toContain('from=2026-01-01');
     await expect(service.fxSeries('EUR', 'USD', '2026-02-01', '2026-01-01')).rejects.toMatchObject({ code: 'invalid_input' });
+  });
+});
+
+describe('conversion review fixes', () => {
+  it('rebuilds renderer rows from trusted fields: no made-up conversions, no extra keys, own duplicates', async () => {
+    const mixed = mapFinanceImportRows(table, mapping);
+    const forged = {
+      ...mixed,
+      duplicateRows: [-1, 'abc', { x: 1 }],
+      records: mixed.records.map((record, index) => (index === 0 ? { ...record, description: '  US client  ', original: { amount: 1, currency: 'EUR', rate: '999', rateDate: '2026-01-01', source: 'fake' }, evil: true } : record)),
+    };
+    const converted = await convertImportToCurrency(forged, 'USD', async () => eurUsd);
+    expect(converted.records[0]).toEqual({ sourceRow: 2, date: '2026-01-02', description: 'US client', category: 'Uncategorized', type: 'income', amount: 100000 });
+    expect(converted.duplicateRows).toEqual([]);
+    await expect(convertImportToCurrency({ records: 'x' }, 'USD', async () => eurUsd)).rejects.toMatchObject({ code: 'invalid_input' });
+  });
+
+  it('never asks for rates after today in UTC, so today-dated rows convert in any timezone', async () => {
+    const today = { ...table, rows: [['2026-01-06', 'Late', '10.00', 'EUR'], ['2026-01-02', 'US', '1', 'USD']] };
+    const asked: string[] = [];
+    const converted = await convertImportToCurrency(mapFinanceImportRows(today, mapping), 'USD', async (_c, _b, from, to) => { asked.push(`${from}..${to}`); return eurUsd; }, () => new Date('2026-01-05T21:30:00Z'));
+    expect(asked).toEqual(['2025-12-29..2026-01-05']);
+    expect(converted.records[0].original?.rateDate).toBe('2026-01-05');
+  });
+
+  it('compares converted rows as written when looking for duplicates', async () => {
+    const lookalike = { ...table, rows: [['2026-01-05', 'Fee', '-1.20', 'USD'], ['2026-01-05', 'Fee', '-1.00', 'EUR']] };
+    const converted = await convertImportToCurrency(mapFinanceImportRows(lookalike, mapping), 'USD', async () => eurUsd);
+    expect(converted.records.map((record) => record.amount)).toEqual([120, 120]);
+    expect(converted.duplicateRows).toEqual([]);
+    expect(findDuplicateRows(converted.records)).toEqual([]);
+  });
+
+  it('keeps the conversion record when a correction leaves date and amount alone', async () => {
+    const converted = await convertImportToCurrency(mapFinanceImportRows(table, mapping), 'USD', async () => eurUsd);
+    const draft = { name: 'M', source: 's', data: converted, budgets: [], scenarios: [] };
+    const recategorised = updateTransaction(draft, 3, { date: '2026-01-03', description: 'Berlin hotel', category: 'Travel', type: 'expense', amount: 11000 });
+    expect(recategorised.data.records[1].original?.currency).toBe('EUR');
+  });
+
+  it('refuses a stored conversion record that describes no conversion', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'flexcrew-fx-store-'));
+    dirs.push(dir);
+    const record = { sourceRow: 2, date: '2026-01-02', description: '', category: 'X', type: 'income' as const, amount: 100, original: { amount: 100, currency: 'USD', rate: '1', rateDate: '2026-01-02', source: 'frankfurter' } };
+    expect(() => new FinanceStore(dir).save({ name: 'M', source: 's', budgets: [], scenarios: [], data: { currency: 'USD', records: [record], duplicateRows: [] } })).toThrow(/invalid currency conversion/);
+    expect(() => new FinanceStore(dir).save({ name: 'M', source: 's', budgets: [], scenarios: [], data: { currency: 'USD', records: [{ ...record, original: { ...record.original, currency: 'EUR', rate: '0.000' } }], duplicateRows: [] } })).toThrow(/invalid currency conversion/);
   });
 });

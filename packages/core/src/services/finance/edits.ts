@@ -62,7 +62,11 @@ export function findDuplicateRows(records: CashRecord[]): number[] {
   const seen = new Set<string>();
   const duplicates: number[] = [];
   for (const record of [...records].sort((a, b) => a.sourceRow - b.sourceRow)) {
-    const key = JSON.stringify([record.date, record.description, record.category, record.type, record.amount]);
+    // A converted row is compared as it was written (original amount and currency), so two rows in
+    // different currencies that happen to convert to the same amount are not called duplicates.
+    const key = JSON.stringify(record.original
+      ? [record.date, record.description, record.category, record.type, record.original.amount, record.original.currency]
+      : [record.date, record.description, record.category, record.type, record.amount]);
     if (seen.has(key)) duplicates.push(record.sourceRow);
     seen.add(key);
   }
@@ -89,11 +93,18 @@ export function addTransaction<T extends FinanceWorkspaceInput>(workspace: T, in
   return withRecords(workspace, [...workspace.data.records, record], record.sourceRow + 1);
 }
 
-/** Corrections keep the row's identity so earlier citations still point at the same record. */
+/**
+ * Corrections keep the row's identity so earlier citations still point at the same record. A row
+ * converted from another currency keeps its conversion record while its date and amount are
+ * unchanged (a category or description fix); a new date or amount no longer matches it.
+ */
 export function updateTransaction<T extends FinanceWorkspaceInput>(workspace: T, sourceRow: number, input: FinanceTransactionInput): T {
   const index = findRecordIndex(workspace, sourceRow);
   const records = [...workspace.data.records];
-  records[index] = { sourceRow, ...normalizeTransaction(input) };
+  const previous = records[index];
+  const next = normalizeTransaction(input);
+  const keepOriginal = previous.original && previous.date === next.date && previous.amount === next.amount;
+  records[index] = { sourceRow, ...next, ...(keepOriginal ? { original: previous.original } : {}) };
   return withRecords(workspace, records);
 }
 

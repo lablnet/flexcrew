@@ -1,5 +1,5 @@
 import { isSafeBranchName } from '../gitHost.js';
-import { GitHostError, ISSUE_LIMITS, PR_LIMITS, type CheckRun, type CheckState, type CliRunner, type GitHostPort, type PullRequest } from '../pullRequests.js';
+import { GitHostError, ISSUE_LIMITS, PR_LIMITS, type CheckRun, type CheckState, type CliRunner, type GitHostPort, type PullRequest, type ReviewComment } from '../pullRequests.js';
 
 function json(text: string, what: string): unknown {
   try {
@@ -33,7 +33,8 @@ const JOB_STATES: Record<string, CheckState> = {
 /**
  * GitLab (gitlab.com and self-hosted) through the `glab` command-line tool. Every call uses
  * `glab api` with the project placeholder `:id`, so it does not depend on how glab prints things.
- * Merge request notes do not say whether their author can push, so they never trigger auto-fix.
+ * A merge request note does not say whether its author can push, so its author is looked up in the
+ * project's members: Developer access or more counts as a collaborator; anyone else is only shown.
  */
 export function createGlabAdapter(run: CliRunner): GitHostPort {
   const api = async (cwd: string, args: readonly string[], what: string) => {
@@ -45,7 +46,7 @@ export function createGlabAdapter(run: CliRunner): GitHostPort {
 
   return {
     kind: 'gitlab',
-    capabilities: { issues: true, checks: true, failedLog: true, reviewComments: false, autoMerge: true },
+    capabilities: { issues: true, checks: true, failedLog: true, reviewComments: true, autoMerge: true },
 
     async availability(cwd) {
       const result = await run('glab', ['auth', 'status'], { cwd });
@@ -84,8 +85,38 @@ export function createGlabAdapter(run: CliRunner): GitHostPort {
       });
     },
 
-    async listReviewComments() {
-      return [];
+    async listReviewComments(cwd, pr) {
+      const discussions = json(await api(cwd, [`projects/:id/merge_requests/${pr.number}/discussions?per_page=${PR_LIMITS.comments}`], 'Could not read the review comments'), 'review comments');
+      const members = new Map<number, boolean>();
+      // Developer (30) and above can push; 404 or any failure means "not a member".
+      const canPush = async (userId: number): Promise<boolean> => {
+        const known = members.get(userId);
+        if (known !== undefined) return known;
+        let result = false;
+        try {
+          const member = json(await api(cwd, [`projects/:id/members/all/${userId}`], 'Could not read the member'), 'a member') as { access_level?: unknown };
+          result = typeof member?.access_level === 'number' && member.access_level >= 30;
+        } catch { /* not a member, or the host would not say */ }
+        members.set(userId, result);
+        return result;
+      };
+      const out: ReviewComment[] = [];
+      for (const discussion of Array.isArray(discussions) ? discussions : []) {
+        for (const note of ((discussion as { notes?: unknown[] })?.notes ?? [])) {
+          const raw = (note ?? {}) as { id?: unknown; body?: unknown; system?: unknown; resolved?: unknown; author?: { id?: unknown; username?: unknown }; position?: { new_path?: unknown; new_line?: unknown } };
+          // System notes ("changed the description") are not review; resolved threads are done.
+          if (raw.system === true || raw.resolved === true || typeof raw.body !== 'string' || !raw.body.trim()) continue;
+          out.push({
+            id: String(raw.id),
+            author: String(raw.author?.username ?? 'someone'),
+            fromCollaborator: typeof raw.author?.id === 'number' ? await canPush(raw.author.id) : false,
+            body: raw.body.slice(0, PR_LIMITS.commentChars),
+            file: typeof raw.position?.new_path === 'string' ? raw.position.new_path : undefined,
+            line: typeof raw.position?.new_line === 'number' ? raw.position.new_line : undefined,
+          });
+        }
+      }
+      return out.slice(-PR_LIMITS.comments);
     },
 
     async getFailedLog(cwd, check) {

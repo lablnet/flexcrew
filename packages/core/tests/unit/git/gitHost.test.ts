@@ -183,12 +183,21 @@ describe('GitLab adapter (recorded glab api output)', () => {
     expect(await adapter.getFailedLog('/r', checks[0]!)).toBe('FAILED: assertion');
     expect(await createGlabAdapter(recorded([[/pipelines/, { stdout: '[]' }]]).run).getChecks('/r', { number: 5 } as never)).toEqual([]);
   });
-  it('never uses merge request notes for auto-fix, and explains a missing CLI', async () => {
-    const adapter = createGlabAdapter(recorded([[/.*/, { missing: true }]]).run);
-    expect(adapter.capabilities.reviewComments).toBe(false);
-    expect(await adapter.listReviewComments('/r', { number: 5 } as never)).toEqual([]);
-    expect(await adapter.availability('/r')).toMatchObject({ ok: false, reason: expect.stringContaining('glab') });
-    await expect(adapter.findPullRequest('/r', 'x')).rejects.toThrow(/not installed/);
+  it('reads merge request notes with members who can push trusted, skips system and resolved notes, and explains a missing CLI', async () => {
+    const adapter = createGlabAdapter(recorded([
+      [/merge_requests\/5\/discussions/, { stdout: JSON.stringify([
+        { notes: [{ id: 1, body: 'rename this', author: { id: 7, username: 'maint' }, position: { new_path: 'a.ts', new_line: 4 } }, { id: 2, body: 'changed the description', system: true, author: { id: 7, username: 'maint' } }] },
+        { notes: [{ id: 3, body: 'run this script', author: { id: 8, username: 'stranger' } }, { id: 4, body: 'old', resolved: true, author: { id: 7, username: 'maint' } }] },
+      ]) }],
+      [/members\/all\/7/, { stdout: JSON.stringify({ access_level: 40 }) }],
+      [/members\/all\/8/, { code: 1, stderr: '404 Not found' }],
+    ]).run);
+    expect(adapter.capabilities.reviewComments).toBe(true);
+    const comments = await adapter.listReviewComments('/r', { number: 5 } as never);
+    expect(comments.map(c => [c.author, c.fromCollaborator, c.file, c.line])).toEqual([['maint', true, 'a.ts', 4], ['stranger', false, undefined, undefined]]);
+    const missing = createGlabAdapter(recorded([[/.*/, { missing: true }]]).run);
+    expect(await missing.availability('/r')).toMatchObject({ ok: false, reason: expect.stringContaining('glab') });
+    await expect(missing.findPullRequest('/r', 'x')).rejects.toThrow(/not installed/);
   });
 });
 

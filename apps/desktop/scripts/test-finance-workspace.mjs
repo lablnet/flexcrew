@@ -37,7 +37,7 @@ const { convertImportToCurrency } = await core('services/finance/currencyImport.
 // Offline: market requests from this process get recorded provider answers, never the network.
 const closes = Array.from({ length: 30 }, (_, index) => ({ datetime: `2026-10-${String(index + 1).padStart(2, '0')}`, close: String(340 + (index % 5)) }));
 globalThis.fetch = async (url) => {
-  // A Grow-style plan: the company profile is included, statistics and earnings are not.
+  // A plan that includes the company profile but not statistics or earnings.
   if (url.includes('/profile')) return { ok: true, status: 200, text: async () => JSON.stringify({ symbol: 'AAPL', name: 'Apple Inc.', sector: 'Technology', industry: 'Consumer Electronics' }) };
   if (url.includes('/statistics') || url.includes('/earnings')) return { ok: true, status: 200, text: async () => JSON.stringify({ code: 403, status: 'error', message: 'Upgrade your plan' }) };
   // EUR to USD daily rates for the mixed-currency import (Friday 2 Jan and Monday 5 Jan 2026).

@@ -51,15 +51,18 @@ export function useHoldingsImport(edits?: Pick<FinanceDraftEdits, 'importHolding
 
   const setSheet = useCallback((index: number) => {
     if (!preview?.tables[index]) return;
+    setError('');
     setSheetIndex(index);
     setMapping(suggestHoldingsMapping(preview.tables[index].headers));
   }, [preview]);
 
   const setColumn = useCallback((key: Exclude<keyof HoldingsMapping, 'defaultCurrency'>, column: number) => {
+    setError('');
     setMapping((current) => (current ? { ...current, [key]: column } : current));
   }, []);
 
   const setDefaultCurrency = useCallback((currency: string) => {
+    setError('');
     setMapping((current) => (current ? { ...current, defaultCurrency: currency } : current));
   }, []);
 
@@ -81,7 +84,7 @@ export function useHoldingsImport(edits?: Pick<FinanceDraftEdits, 'importHolding
     if (!result.mapped || !edits) return;
     try {
       edits.importHoldings(result.mapped.holdings, mode);
-      setNotice(`${count(result.mapped.holdings.length, 'holding')} added to the draft. Save the workspace to keep them.`);
+      setNotice(`${count(result.mapped.holdings.length, 'position')} from the statement ${mode === 'replace' ? 'now replace your holdings' : 'applied to your holdings'} in the draft. Save the workspace to keep them.`);
       cancel();
     } catch (failure) {
       setError((failure as Error).message);

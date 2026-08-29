@@ -39,12 +39,26 @@ describe.runIf(posix)('the askpass helper', () => {
   });
 });
 
+describe('the Windows askpass helper', () => {
+  it('never reads the prompt text and never puts the secret in the file, so cmd.exe has nothing server-supplied to parse', () => {
+    const script = ensureAskpassScript(dir, 'win32')!;
+    const text = fs.readFileSync(script, 'utf8');
+    expect(path.basename(script)).toBe('askpass.cmd');
+    expect(text).not.toMatch(/%1|%\*|%~/);
+    expect(text).toContain('$env:FLEXCREW_ASKPASS_VALUE');
+    expect(text).not.toContain('findstr');
+  });
+});
+
 describe('ssh with a saved password', () => {
   const askpass = { script: '/private/ssh/askpass.sh', secret: 'pw' };
 
   it('lets ssh ask, once, instead of BatchMode, and keeps the secret out of the arguments', () => {
     const args = sshCommandArgs(ssh, 'echo hi', undefined, { askpass });
     expect(args).toEqual(expect.arrayContaining(['-o', 'BatchMode=no', 'NumberOfPasswordPrompts=1']));
+    // A server cannot send its own prompt text to the helper.
+    expect(args).toEqual(expect.arrayContaining(['KbdInteractiveAuthentication=no']));
+    expect(sshCommandArgs(ssh, 'echo hi')).not.toContain('KbdInteractiveAuthentication=no');
     expect(args).not.toContain('BatchMode=yes');
     expect(args.join(' ')).not.toContain('pw');
     expect(sshCommandArgs(ssh, 'echo hi')).toEqual(expect.arrayContaining(['BatchMode=yes']));

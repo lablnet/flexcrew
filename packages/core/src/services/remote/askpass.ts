@@ -26,7 +26,12 @@ case "$1" in
   *) exit 1 ;;
 esac
 `;
-const WINDOWS_SCRIPT = `@echo off\r\nsetlocal\r\necho %1 | findstr /i "password passphrase" >nul || exit /b 1\r\necho %FLEXCREW_ASKPASS_VALUE%\r\n`;
+// Windows: the prompt text (argument 1) comes from the server and cmd.exe would parse `&`, `|`, `>` or `%VAR%` in it,
+// so this script never reads it. The value is read from the environment inside PowerShell, so cmd never parses it
+// either. Server-supplied prompts cannot reach it anyway: keyboard-interactive is switched off for these calls
+// (`sshBaseArgs`), so the only questions left are the password and the key passphrase; a host-key question gets a
+// wrong answer and fails.
+const WINDOWS_SCRIPT = `@echo off\r\npowershell -NoProfile -NonInteractive -Command "[Console]::Out.WriteLine($env:FLEXCREW_ASKPASS_VALUE)"\r\n`;
 
 /** Write the helper next to the control sockets (a private folder) and return its path; null when there is no such folder. */
 export function ensureAskpassScript(directory: string | undefined = remoteControlDir(), platform: NodeJS.Platform = process.platform): string | null {

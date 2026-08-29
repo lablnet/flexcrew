@@ -58,7 +58,9 @@ import { AUTOMATION_LIMITS, AutomationStore, type ScheduleAutomation } from '@fl
 import { MAX_SNAPSHOTS } from '@flexcrew/core/services/agent/editSnapshotStore.js';
 import { lstatSync, readFileSync } from 'node:fs';
 import { getStorageProvider } from '@flexcrew/core';
-import { getTestRunManager } from '@flexcrew/core/services/testing/runtime.js';
+import { getRemoteTestRunManager, getTestRunManager } from '@flexcrew/core/services/testing/runtime.js';
+import { nodeRemoteExec } from '@flexcrew/core/services/remote/remoteExec.js';
+import { readRemoteTestCommands } from './tests/remoteTestCommands.js';
 import { lastTestCounts } from '@flexcrew/core/services/testing/testReports.js';
 import { RaceStore } from '@flexcrew/core/services/race/raceGroup.js';
 import { ChatModelStore, withChatModel } from '@flexcrew/core/services/settings/chatModel.js';
@@ -525,15 +527,27 @@ export const races = createRaceHost({
   races: new RaceStore(join(getFlexCrewHome(), 'races.json')),
   current: () => {
     const config = agentSession.config;
-    if (!config || config.remote || schedules.viewingScheduleRun) return null;
+    if (!config || schedules.viewingScheduleRun) return null;
+    // A chat on another machine races there: every candidate is a chat on the same machine and folder.
+    if (config.remote) return { folder: config.remote.folder, mode: config.agentMode ?? 'build', processing: turns.processing, remote: true };
     return { folder: getCodeWorkspaceFolder() ?? null, mode: config.agentMode ?? 'build', processing: turns.processing };
   },
-  canUseWorktree,
+  canUseWorktree: folder => canUseWorktree(folder, repoAccessFor(agentSession.config)),
   running: () => hosts.running(),
   waiting: () => getSessionActivity().waiting.map(item => item.sessionName),
   maxRunning: () => desktopSettings.store.read().preferences.maxRunningSessions,
   newChatName: () => uniqueCodeChatName(),
-  createChat: async name => { await agentSession.createSession('build', name, { keepWorkspace: true }); },
+  createChat: async name => {
+    // Written down before the chat is created so it boots on the machine (the model race's own order, like the model itself).
+    const remote = agentSession.config?.remote;
+    if (remote) remoteChats.set(name, { connection: remote.connection, folder: remote.folder });
+    try {
+      await agentSession.createSession('build', name, { keepWorkspace: true });
+    } catch (error) {
+      if (remote) remoteChats.delete(name);
+      throw error;
+    }
+  },
   enableWorktree: async () => { await worktrees.enable(); },
   // A turn resolves when it ends; a race only needs to know it is running before the next chat opens.
   startTurn: text => new Promise<boolean>(resolve => {
@@ -545,8 +559,9 @@ export const races = createRaceHost({
   chatExists: async name => (await agentSession.listSessions()).some(chat => chat.name === name),
   archive: async name => { await agentSession.setSessionArchived(name, true); },
   changes: (folder, name) => {
-    const worktree = findSessionWorktree(folder, name);
-    const changes = worktree ? gitChanges(worktree.path, worktree.baseCommit) : null;
+    const access = candidateAccess(name);
+    const worktree = findSessionWorktree(folder, name, access);
+    const changes = worktree ? gitChanges(worktree.path, worktree.baseCommit, access) : null;
     if (!changes) return null;
     return {
       files: changes.files.length + changes.moreFiles,
@@ -556,22 +571,39 @@ export const races = createRaceHost({
   },
   usage: name => sessionRuntimes().get(name)?.usage ?? { tokens: 0, usd: 0 },
   tests: async name => lastTestCounts(await agentSession.loadSessionMessages(name)),
-  startTests: (folder, name) => {
-    const worktree = findSessionWorktree(folder, name);
+  startTests: async (folder, name) => {
+    const chat = remoteChats.get(name);
+    const worktree = findSessionWorktree(folder, name, candidateAccess(name));
     if (!worktree) return 'it has no worktree to test.';
     try {
-      getTestRunManager().start(name, worktree.path);
+      if (!chat) {
+        getTestRunManager().start(name, worktree.path);
+        return null;
+      }
+      // On the machine: read its commands there, run the first one there.
+      const manager = getRemoteTestRunManager(chat.connection, () => sshOptionsFor(chat.connection));
+      const { commands, problem } = await readRemoteTestCommands(nodeRemoteExec(chat.connection, { ssh: () => sshOptionsFor(chat.connection), timeoutMs: 20_000 }), worktree.path);
+      const first = commands[0];
+      if (problem || !first) return problem ?? 'no test command found.';
+      manager.startCommand(name, worktree.path, { name: first.name, command: first.command, script: first.script });
       return null;
     } catch (error) {
       return error instanceof Error ? error.message : String(error);
     }
   },
   testRun: name => {
-    const state = getTestRunManager().snapshot(name);
+    const chat = remoteChats.get(name);
+    const state = (chat ? getRemoteTestRunManager(chat.connection, () => sshOptionsFor(chat.connection)) : getTestRunManager()).snapshot(name);
     if (state.status === 'idle') return null;
     return { running: state.status === 'running', counts: state.report ? { passed: state.report.passed, failed: state.report.failed } : null };
   },
 });
+
+/** How to reach a race candidate's files: on its machine when it has one, else here. */
+function candidateAccess(sessionName: string): RepoAccess {
+  const chat = remoteChats.get(sessionName);
+  return chat ? remoteRepoAccess(spawnSyncRemote(chat.connection, () => sshOptionsFor(chat.connection))) : localRepoAccess;
+}
 
 /** A chat name no race candidate or fork has taken (names carry a millisecond timestamp). */
 function uniqueCodeChatName(): string {

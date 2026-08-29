@@ -1905,6 +1905,29 @@ esac
       assert.ok(forkState.remote?.folder.includes('.flexcrew/worktrees/'), 'in its own worktree there');
       assert.equal(existsSync(forkState.remote.folder), true, 'The worktree exists on the machine');
       await openChat(remoteChat);
+      // A model race works for a chat on a machine: each candidate is a chat there in its own worktree, and the tests run there.
+      gitRun(remoteFolder, 'add', 'package.json');
+      gitRun(remoteFolder, 'commit', '-q', '-m', 'add tests');
+      await evaluate(`(async()=>{const s=await window.agentApi.getSettings();await window.agentApi.saveProvider({id:'compatible',model:'fixture-chat',endpoint:${JSON.stringify(endpoint)},apiKey:'local-fixture-key',sessionOnly:true,enabledModels:['fixture-chat','fixture-b'],revision:s.revision,makeDefault:true});return true;})()`);
+      await setLimits({ maxRunningSessions: 3 });
+      await openChat(remoteChat);
+      assert.equal((await api('raceOptions')).problem, undefined, 'A race can start from a chat on a machine');
+      script = [];
+      reply = 'Done by this model.';
+      const remoteRace = await api('startRace', { models: ['compatible:fixture-chat', 'compatible:fixture-b'], prompt: 'add a file' });
+      assert.equal(remoteRace.group.candidates.length, 2);
+      await waitFor(async () => (await activity()).running.length === 0, 'The remote race candidates did not finish', 60000);
+      for (const candidate of remoteRace.group.candidates) {
+        await openChat(candidate.sessionName);
+        const candidateState = await evaluate('window.agentApi.getState()');
+        assert.equal(candidateState.remote?.machine, 'Fake box', 'Each candidate works on the same machine');
+        assert.ok(candidateState.remote?.folder.includes('.flexcrew/worktrees/'), 'in its own worktree there');
+        assert.equal(candidateState.worktree.enabled, true);
+      }
+      await openChat(remoteChat);
+      assert.deepEqual(await api('runRaceTests', remoteRace.group.id), [], 'The tests start in every candidate\'s worktree on the machine');
+      await waitFor(async () => (await api('raceReport', remoteRace.group.id)).candidates.every(candidate => !candidate.testsRunning && candidate.tests), 'The tests on the machine did not finish', 60000);
+      assert.deepEqual((await api('raceReport', remoteRace.group.id)).candidates.map(candidate => candidate.tests), [{ passed: 1, failed: 1 }, { passed: 1, failed: 1 }], 'Their results are read from the machine');
       // Removing the saved machine does not turn the chat into a local one.
       await api('deleteRemoteMachine', machine.id);
       await openChat(codeChat);

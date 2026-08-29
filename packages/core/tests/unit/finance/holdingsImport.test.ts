@@ -77,3 +77,37 @@ describe('importHoldings', () => {
     expect(() => importHoldings(start, [positions[0], positions[0]], 'update')).toThrow(/more than once/);
   });
 });
+
+describe('statement review fixes', () => {
+  it('reads every common way of writing a negative, so short positions are never imported as long', () => {
+    expect(statementNumber('(10)')).toBe('-10');
+    expect(statementNumber('(1,234.00)')).toBe('-1234.00');
+    expect(statementNumber('−5')).toBe('-5');
+    expect(statementNumber('1,234.00-')).toBe('-1234.00');
+    expect(statementNumber('-$5.00')).toBe('-5.00');
+    expect(statementNumber('USD 1,000')).toBe('1000');
+    expect(statementNumber('10 shares')).toBe('10');
+    expect(statementNumber('12%')).toBe('12%');
+    const shorts = table(['Symbol', 'Quantity', 'Currency'], [['AAPL', '(10)', 'USD'], ['MSFT', '−5', 'USD'], ['IBM', '3', 'USD']]);
+    const result = mapHoldingsImport(shorts, suggestHoldingsMapping(shorts.headers));
+    expect(result.holdings.map((holding) => holding.symbol)).toEqual(['IBM']);
+    expect(result.skipped.map((entry) => entry.reason)).toEqual([expect.stringMatching(/Short positions/), expect.stringMatching(/Short positions/)]);
+  });
+
+  it('adds lot costs exactly and rounds once', () => {
+    const lots = table(['Symbol', 'Quantity', 'Cost', 'Currency'], [['A', '1', '0.005', 'USD'], ['A', '1', '0.005', 'USD']]);
+    // Rounding each lot first would give 0.01 + 0.01 = 0.02; the exact total is 0.01.
+    expect(mapHoldingsImport(lots, suggestHoldingsMapping(lots.headers)).holdings[0].costBasis).toBe(1);
+  });
+
+  it('skips a symbol whose lots add up past a limit instead of failing the file', () => {
+    const lots = table(['Symbol', 'Quantity', 'Currency'], [['BIG', '999999999999', 'USD'], ['BIG', '999999999999', 'USD'], ['OK', '1', 'USD']]);
+    const result = mapHoldingsImport(lots, suggestHoldingsMapping(lots.headers));
+    expect(result.holdings.map((holding) => holding.symbol)).toEqual(['OK']);
+    expect(result.skipped[0]).toMatchObject({ row: 2, reason: expect.stringMatching(/^BIG: /) });
+  });
+
+  it('refuses to replace holdings with an empty statement', () => {
+    expect(() => importHoldings(workspace(), [], 'replace')).toThrow(/no positions/);
+  });
+});

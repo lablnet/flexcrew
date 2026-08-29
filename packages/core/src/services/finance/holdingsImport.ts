@@ -1,6 +1,6 @@
 import type { FinanceHoldingInput, FinanceImportTable } from '../../types/finance.js';
 import { normalizeHolding } from './edits.js';
-import { formatDecimal, parseDecimal, toMinorUnits } from './markets/decimal.js';
+import { formatDecimal, parseDecimal, toMinorUnits, type Decimal } from './markets/decimal.js';
 import { normalizeCurrency } from './markets/symbols.js';
 import { FINANCE_MAX_HOLDINGS, HOLDING_QUANTITY_LIMITS } from './validation.js';
 
@@ -44,13 +44,38 @@ export function suggestHoldingsMapping(headers: string[]): HoldingsMapping {
 }
 
 /**
- * A statement number as an exact decimal string: currency symbols, spaces and comma thousands
- * grouping are removed. Decimal commas are never guessed, so "1,5" is refused rather than misread.
+ * A statement number as an exact decimal string, with "-" for negatives. Currency symbols and
+ * codes, spaces and comma thousands grouping are removed. Brokers write negatives several ways,
+ * "(1,234.00)", "1,234.00-" and the Unicode minus "−5", and all of them come back with a
+ * leading "-". Decimal commas are never guessed, so "1,5" is refused rather than misread, and
+ * anything else left over (for example "12%") is kept so it fails to parse.
  */
 export function statementNumber(value: string): string {
-  const cleaned = value.trim().replace(/^[^\d-]+/, '').replace(/[^\d.,-]+$/, '').trim();
-  if (/^-?\d{1,3}(,\d{3})+(\.\d+)?$/.test(cleaned)) return cleaned.replace(/,/g, '');
-  return cleaned;
+  let text = value.trim().replace(/−/g, '-');
+  let negative = false;
+  if (/^\(.*\)$/.test(text)) {
+    negative = true;
+    text = text.slice(1, -1).trim();
+  }
+  // Currency signs or codes before the number, and letters (codes, "shares") after it.
+  text = text.replace(/^[^\d.,-]+/, '').replace(/[a-zA-Z\s]+$/, '').trim();
+  if (/-$/.test(text)) {
+    negative = true;
+    text = text.slice(0, -1).trim();
+  }
+  if (text.startsWith('-')) {
+    negative = true;
+    // "-$5": the currency sign can follow the minus.
+    text = text.slice(1).replace(/^[^\d.,]+/, '').trim();
+  }
+  if (/^\d{1,3}(,\d{3})+(\.\d+)?$/.test(text)) text = text.replace(/,/g, '');
+  return negative && text ? `-${text}` : text;
+}
+
+/** Add two exact decimals. */
+function addDecimals(left: Decimal, right: Decimal): Decimal {
+  const scale = Math.max(left.scale, right.scale);
+  return { units: left.units * 10n ** BigInt(scale - left.scale) + right.units * 10n ** BigInt(scale - right.scale), scale };
 }
 
 /** Map a statement table to holdings, adding up lots of the same symbol. */
@@ -59,7 +84,8 @@ export function mapHoldingsImport(table: FinanceImportTable, mapping: HoldingsMa
     if (!Number.isInteger(mapping[field]) || mapping[field] < 0 || mapping[field] >= table.headers.length) throw new Error(`Choose the ${field} column.`);
   }
   const defaultCurrency = mapping.defaultCurrency ? normalizeCurrency(mapping.defaultCurrency) : '';
-  const bySymbol = new Map<string, { holding: FinanceHoldingInput; quantity: bigint; scale: number; cost: number | undefined; costKnown: boolean; rows: number }>();
+  // Lots are summed as exact decimals (quantity and cost) and rounded once, at the end.
+  const bySymbol = new Map<string, { holding: FinanceHoldingInput; quantity: Decimal; cost: Decimal | undefined; firstRow: number; rows: number }>();
   const skipped: MappedHoldings['skipped'] = [];
   table.rows.forEach((cells, index) => {
     const row = index + 2;
@@ -73,21 +99,19 @@ export function mapHoldingsImport(table: FinanceImportTable, mapping: HoldingsMa
       const quantityText = statementNumber(get(mapping.quantity));
       if (quantityText.startsWith('-')) return skipped.push({ row, reason: 'Short positions (negative quantities) are not supported.' });
       const costText = mapping.costBasis >= 0 ? statementNumber(get(mapping.costBasis)) : '';
-      const cost = costText ? toMinorUnits(parseDecimal(costText.replace(/^-/, ''), { maxScale: 8, allowZero: true })) : undefined;
-      const holding = normalizeHolding({ symbol, name: get(mapping.name).slice(0, 120), quantity: quantityText, currency: currencyText, costBasis: cost });
+      if (costText.startsWith('-')) return skipped.push({ row, reason: 'A negative total cost is not a position.' });
+      const cost = costText ? parseDecimal(costText, { maxScale: 8, allowZero: true }) : undefined;
+      const holding = normalizeHolding({ symbol, name: get(mapping.name).slice(0, 120), quantity: quantityText, currency: currencyText, costBasis: cost ? toMinorUnits(cost) : undefined });
       const quantity = parseDecimal(holding.quantity, HOLDING_QUANTITY_LIMITS);
       const existing = bySymbol.get(holding.symbol);
       if (!existing) {
-        bySymbol.set(holding.symbol, { holding, quantity: quantity.units, scale: quantity.scale, cost, costKnown: cost !== undefined, rows: 1 });
+        bySymbol.set(holding.symbol, { holding, quantity, cost, firstRow: row, rows: 1 });
         return;
       }
       if (existing.holding.currency !== holding.currency) return skipped.push({ row, reason: `${holding.symbol} appears in two currencies; keep one row per currency.` });
-      // Add lots exactly: bring both quantities to the same scale before summing.
-      const scale = Math.max(existing.scale, quantity.scale);
-      existing.quantity = existing.quantity * 10n ** BigInt(scale - existing.scale) + quantity.units * 10n ** BigInt(scale - quantity.scale);
-      existing.scale = scale;
-      existing.costKnown = existing.costKnown && cost !== undefined;
-      existing.cost = existing.costKnown ? (existing.cost ?? 0) + (cost ?? 0) : undefined;
+      existing.quantity = addDecimals(existing.quantity, quantity);
+      // The total cost is known only when every lot has one.
+      existing.cost = existing.cost && cost ? addDecimals(existing.cost, cost) : undefined;
       existing.rows++;
     } catch (error) {
       skipped.push({ row, reason: (error as Error).message });
@@ -96,12 +120,17 @@ export function mapHoldingsImport(table: FinanceImportTable, mapping: HoldingsMa
   const holdings: FinanceHoldingInput[] = [];
   const merged: string[] = [];
   for (const entry of bySymbol.values()) {
-    if (entry.rows > 1) merged.push(entry.holding.symbol);
-    holdings.push(normalizeHolding({
-      ...entry.holding,
-      quantity: formatDecimal({ units: entry.quantity, scale: entry.scale }),
-      costBasis: entry.costKnown ? entry.cost : undefined,
-    }));
+    try {
+      holdings.push(normalizeHolding({
+        ...entry.holding,
+        quantity: formatDecimal(entry.quantity),
+        costBasis: entry.cost ? toMinorUnits(entry.cost) : undefined,
+      }));
+      if (entry.rows > 1) merged.push(entry.holding.symbol);
+    } catch (error) {
+      // Lots that are fine alone can add up past a limit; skip that symbol, not the whole file.
+      skipped.push({ row: entry.firstRow, reason: `${entry.holding.symbol}: ${(error as Error).message}` });
+    }
   }
   if (!holdings.length) throw new Error('No positions were found. Check the symbol and quantity columns.');
   if (holdings.length > FINANCE_MAX_HOLDINGS) throw new Error(`A workspace holds at most ${FINANCE_MAX_HOLDINGS} holdings; this statement has ${holdings.length}.`);

@@ -92,6 +92,9 @@ const agentApi = {
     ipcRenderer.on('agent:setup-required', listener);
     return () => ipcRenderer.removeListener('agent:setup-required', listener);
   },
+  pickChatImport: () => ipcRenderer.invoke('chat-import:pick'),
+  confirmChatImport: (token: string) => ipcRenderer.invoke('chat-import:confirm', token),
+  cancelChatImport: (token: string) => ipcRenderer.invoke('chat-import:cancel', token),
   listFinanceWorkspaces: () => ipcRenderer.invoke('finance:list'),
   loadFinanceWorkspace: (id: string) => ipcRenderer.invoke('finance:load', id),
   saveFinanceWorkspace: (input: import('@flexcrew/core/types/finance.js').FinanceWorkspaceInput) =>

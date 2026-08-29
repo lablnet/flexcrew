@@ -20,6 +20,16 @@ export interface SessionMeta {
   archived?: boolean;
 }
 
+/** Original metadata kept when a chat is imported from another app. */
+export interface ImportedSessionMeta {
+  title: string;
+  /** ISO timestamps from the source app, so the chat sorts by when it really happened. */
+  createdAt: string;
+  updatedAt: string;
+  /** Per-message ISO timestamps, aligned with the messages; missing entries use createdAt. */
+  messageTimes?: Array<string | undefined>;
+}
+
 /** A chat whose message content matched a search, with a short excerpt around the match. */
 export interface SessionSearchHit {
   name: string;

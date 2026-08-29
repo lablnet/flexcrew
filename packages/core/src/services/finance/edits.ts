@@ -231,6 +231,7 @@ export function removeHolding<T extends FinanceWorkspaceInput>(workspace: T, id:
  * citations stay valid. Validated exactly like manual edits.
  */
 export function importHoldings<T extends FinanceWorkspaceInput>(workspace: T, positions: FinanceHoldingInput[], mode: 'update' | 'replace'): T {
+  if (!positions.length) throw new Error('The statement has no positions to import.');
   const current = workspaceHoldings(workspace);
   const bySymbol = new Map(current.map((holding) => [holding.symbol, holding]));
   const incoming = positions.map(normalizeHolding);

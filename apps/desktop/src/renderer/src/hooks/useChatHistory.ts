@@ -25,6 +25,8 @@ export interface ChatHistoryOptions extends ChatHistoryActions {
   deleteBlocked: boolean;
   /** Opens a chat (switching to its mode) and leaves Settings. */
   onOpenChat: (name: string) => void;
+  /** Reloads the chat list, for example after importing chats. */
+  onImported: () => Promise<void> | void;
 }
 
 export type HistoryConfirm = { kind: ConfirmKind; names: string[] } | null;

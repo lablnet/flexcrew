@@ -94,6 +94,7 @@ export function App() {
           removeMany: sessionActions.removeMany,
           // Open the chat in its own mode and leave Settings.
           onOpenChat: (name) => { settings.setOpen(false); navigation.selectSession(name); },
+          onImported: agent.refreshSessions,
         }}
         error={settings.error} processing={agent.processing} onClose={() => settings.setOpen(false)}
         onSaved={next => { settings.setSnapshot(next); if (!agent.state) void agent.retryInit(); }} onReload={() => void settings.refresh()} />

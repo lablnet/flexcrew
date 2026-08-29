@@ -1071,6 +1071,7 @@ const triggerTimer = setInterval(() => { void pollScheduleTriggers().catch(() =>
 triggerTimer.unref?.();
 
 
+export const sessionStore: SessionModule['sessionStore'] = (...args) => agentSession.sessionStore(...args);
 export const listSessions: SessionModule['listSessions'] = (...args) => agentSession.listSessions(...args);
 export const renameSession: SessionModule['renameSession'] = (...args) => agentSession.renameSession(...args);
 export const setSessionPinned: SessionModule['setSessionPinned'] = (...args) => agentSession.setSessionPinned(...args);

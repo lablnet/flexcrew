@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CashImport } from '@flexcrew/core/services/finance/analysis.js';
 import {
-  addTransaction, applyFinanceProposal, deleteTransaction, removeBudget, removeScenario,
-  setBudget, setWorkspaceName, updateTransaction, upsertScenario,
+  addHolding, addTransaction, applyFinanceProposal, deleteTransaction, importHoldings, removeBudget, removeHolding, removeScenario,
+  setBudget, setWorkspaceName, updateHolding, updateTransaction, upsertScenario,
 } from '@flexcrew/core/services/finance/edits.js';
 import type {
-  FinanceBudget, FinanceProposal, FinanceScenario, FinanceTransactionInput, FinanceWorkspaceInput, FinanceWorkspaceSummary,
+  FinanceBudget, FinanceHoldingInput, FinanceProposal, FinanceScenario, FinanceTransactionInput, FinanceWorkspaceInput, FinanceWorkspaceSummary,
 } from '@flexcrew/core/types/finance.js';
 
 /** Draft edit actions. Each applies a core edit service function, or throws a readable validation error. */
@@ -17,6 +17,11 @@ export interface FinanceDraftEdits {
   removeBudget(month: string, category: string): void;
   upsertScenario(scenario: FinanceScenario): void;
   removeScenario(id: string): void;
+  addHolding(input: FinanceHoldingInput): void;
+  updateHolding(id: string, input: FinanceHoldingInput): void;
+  removeHolding(id: string): void;
+  /** Positions from a brokerage statement: update matching symbols, or replace every holding. */
+  importHoldings(positions: FinanceHoldingInput[], mode: 'update' | 'replace'): void;
   setName(name: string): void;
 }
 
@@ -144,6 +149,10 @@ export function useFinanceWorkspace(active: boolean, sessionName: string) {
     removeBudget: (month, category) => edit((draft) => removeBudget(draft, month, category)),
     upsertScenario: (scenario) => edit((draft) => upsertScenario(draft, scenario)),
     removeScenario: (id) => edit((draft) => removeScenario(draft, id)),
+    addHolding: (input) => edit((draft) => addHolding(draft, input)),
+    updateHolding: (id, input) => edit((draft) => updateHolding(draft, id, input)),
+    removeHolding: (id) => edit((draft) => removeHolding(draft, id)),
+    importHoldings: (positions, mode) => edit((draft) => importHoldings(draft, positions, mode)),
     setName: (name) => edit((draft) => setWorkspaceName(draft, name)),
   };
 

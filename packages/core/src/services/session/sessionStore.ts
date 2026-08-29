@@ -18,7 +18,7 @@ import {
   collectSearchHits, collectSearchHitsFromContent, DEFAULT_SEARCH_LIMIT, hasNonAscii, likePatternForJsonContent,
   narrowingTerm, normalizeSearchQuery, SEARCH_ROW_CAP,
 } from './sessionSearch.js';
-import type { SessionSearchHit } from '../../types/session.js';
+import type { ImportedSessionMeta, SerializedMessage, SessionSearchHit } from '../../types/session.js';
 
 export { normalizeSessionTitle, MAX_SESSION_TITLE_LENGTH } from './sessionTitle.js';
 
@@ -39,6 +39,24 @@ type MessageRow = {
   created_at: string;
 };
 type StoreMetaRow = { key: string; value: string };
+
+/** The stored row for one serialized message; shared by ordinary saves and imports so both store the same data. */
+function toMessageRow(sessionId: number, msg: SerializedMessage, seq: number, createdAt: string): MessageRow {
+  return {
+    session_id: sessionId,
+    seq,
+    type: msg.type,
+    content_json: JSON.stringify(msg.content),
+    name: msg.name ?? null,
+    tool_calls_json: msg.tool_calls ? JSON.stringify(msg.tool_calls) : null,
+    tool_call_id: msg.tool_call_id ?? null,
+    additional_kwargs_json: msg.additional_kwargs ? JSON.stringify(msg.additional_kwargs) : null,
+    created_at: createdAt,
+  };
+}
+
+const INSERT_MESSAGE_SQL = `INSERT INTO messages (session_id, seq, type, content_json, name, tool_calls_json, tool_call_id, additional_kwargs_json, created_at)
+  VALUES (@session_id, @seq, @type, @content_json, @name, @tool_calls_json, @tool_call_id, @additional_kwargs_json, @created_at)`;
 
 export class SessionStore {
   private projectRoot: string;
@@ -129,17 +147,7 @@ export class SessionStore {
 
       this.messagesRepo.delete({ session_id: session.id });
 
-      const messageRecords: MessageRow[] = serialized.map((msg, seq) => ({
-        session_id: session.id,
-        seq,
-        type: msg.type,
-        content_json: JSON.stringify(msg.content),
-        name: msg.name ?? null,
-        tool_calls_json: msg.tool_calls ? JSON.stringify(msg.tool_calls) : null,
-        tool_call_id: msg.tool_call_id ?? null,
-        additional_kwargs_json: msg.additional_kwargs ? JSON.stringify(msg.additional_kwargs) : null,
-        created_at: now,
-      }));
+      const messageRecords = serialized.map((msg, seq) => toMessageRow(session.id, msg, seq, now));
 
       for (const rec of messageRecords) {
         this.messagesRepo.insert(rec);
@@ -415,6 +423,53 @@ export class SessionStore {
     }
 
     return out.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
+  }
+
+  /**
+   * Store a chat brought in from another app, with its own title and dates. Never replaces an
+   * existing chat: returns false when `name` is taken, so importing the same export twice adds
+   * nothing. Messages, title and dates are written in one transaction. Does not change the
+   * "last session" pointer, since the user did not open the chat.
+   */
+  importSession(name: string, messages: BaseMessage[], meta: ImportedSessionMeta): boolean {
+    if (!name || !messages.length) return false;
+    const serialized = serializeMessages(messages);
+    const title = normalizeSessionTitle(meta.title);
+    if (this.useSqlite && this.db) {
+      const insert = this.db.transaction((): boolean => {
+        if (this.sessionsRepo.findOne({ name })) return false;
+        this.sessionsRepo.insert({ name, title, mode: sessionModeForName(name), created_at: meta.createdAt, updated_at: meta.updatedAt, message_count: serialized.length } as SessionRow);
+        const session = this.sessionsRepo.findOne({ name });
+        if (!session) return false;
+        // One prepared statement for every row: an imported chat can have thousands of messages.
+        const insertMessage = this.db!.prepare(INSERT_MESSAGE_SQL);
+        serialized.forEach((msg, seq) => insertMessage.run(toMessageRow(session.id, msg, seq, meta.messageTimes?.[seq] ?? meta.createdAt)));
+        return true;
+      });
+      return insert();
+    }
+    this.ensureDir();
+    const filePath = this.sessionPath(name);
+    if (fs.existsSync(filePath)) return false;
+    // Write a temporary file first and then link it into place: a crash mid-write leaves no
+    // truncated chat behind, and linking fails if the name was taken meanwhile (no overwrite).
+    const temporary = `${filePath}.${process.pid}.${Date.now()}.tmp`;
+    try {
+      fs.writeFileSync(temporary, JSON.stringify({ name, title, pinned: false, archived: false, createdAt: meta.createdAt, updatedAt: meta.updatedAt, messages: serialized }, null, 2), { encoding: 'utf-8', flag: 'wx' });
+      fs.linkSync(temporary, filePath);
+      return true;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'EEXIST') return false;
+      throw error;
+    } finally {
+      fs.rmSync(temporary, { force: true });
+    }
+  }
+
+  /** True when a chat with this name is stored. */
+  has(name: string): boolean {
+    if (this.useSqlite && this.db) return !!this.sessionsRepo.findOne({ name });
+    return fs.existsSync(this.sessionPath(name));
   }
 
   delete(name: string): boolean {

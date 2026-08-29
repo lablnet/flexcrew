@@ -1,6 +1,6 @@
 import { LocalAgentsPanel } from './LocalAgentsPanel.js';
 import { Button } from '@lablnet/ui';
-import { ArrowLeft, Cpu, Plug, Blocks, Settings2, Sparkles, ShieldCheck, Globe, Monitor, Server, Paintbrush, Search, History, AudioLines, Smile } from 'lucide-react';
+import { ArrowLeft, Cpu, Plug, Blocks, Settings2, Sparkles, ShieldCheck, Globe, Monitor, Server, Paintbrush, Search, History, AudioLines, Smile, TrendingUp } from 'lucide-react';
 import type { SettingsSnapshot } from '@flexcrew/core/services/settings/types.js';
 import { ProviderSettings } from './ProviderSettings.js';
 import { IntegrationSettings } from './IntegrationSettings.js';
@@ -13,6 +13,7 @@ import { AppearanceSettings } from './AppearanceSettings.js';
 import { ChatHistorySettings } from './ChatHistorySettings.js';
 import { VoiceSettings } from './VoiceSettings.js';
 import { CrewSettings } from './CrewSettings.js';
+import { MarketDataSettings } from './MarketDataSettings.js';
 import { ConfirmDialog, InlineError, SkeletonList } from '@flexcrew/ui';
 import { useSettingsPage } from '../../hooks/useSettingsPage.js';
 import { filterNavGroups } from '../../lib/settingsNav.js';
@@ -34,6 +35,7 @@ const groups = [
     { id: 'permissions', name: 'Permissions & workspace', icon: ShieldCheck },
     { id: 'desktopControl', name: 'Desktop control', icon: Monitor },
     { id: 'network', name: 'Browser & network', icon: Globe },
+    { id: 'markets', name: 'Market data', icon: TrendingUp },
   ] },
   { title: 'Extensions', items: [
     { id: 'plugins', name: 'Plugins', icon: Blocks },
@@ -118,6 +120,7 @@ export function SettingsPage({ initialSection, chatHistory, snapshot, error, pro
               : section === 'virtual-machines' ? <VmSettings snapshot={snapshot} disabled={processing} onSaved={onSaved} onDirty={setDirty} onBusy={setSkillChecksBusy} />
               : section === 'voice' ? <VoiceSettings snapshot={snapshot} disabled={processing} onSaved={onSaved} onDirty={setDirty} />
               : section === 'crew' ? <CrewSettings snapshot={snapshot} disabled={processing} onSaved={onSaved} onDirty={setDirty} />
+              : section === 'markets' ? <MarketDataSettings snapshot={snapshot} disabled={processing} onSaved={onSaved} onDirty={setDirty} />
               : section === 'skills' ? <SkillsSettings disabled={processing} onCheckingChange={setSkillChecksBusy} />
               : <>
                   <PreferenceSettings key={section} section={section} snapshot={snapshot} disabled={processing} onSaved={onSaved} onDirty={setDirty} />

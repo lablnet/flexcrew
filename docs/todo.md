@@ -10,7 +10,7 @@
 - [x] Build custom theme
 
 ### Data Import
-- [ ] Copy data from ChatGPT and Claude
+- [x] Copy data from ChatGPT and Claude (in review: PR #70; import exports in Settings → Chat history, see `docs/chat-import.md`)
 - [x] Copy data from other browsers like ChatGPT
 
 ### Chat Management
@@ -50,11 +50,14 @@
 - [ ] Webhook Dispatch for Scheduled Changes — optionally provide an HTTP POST Webhook URL in Schedule settings. When a run finishes with changes or quality failures, dispatches a compact JSON payload with run metrics and added/removed/updated item summaries to Slack, Discord, Zapier, or n8n.
 
 ### Finance
-- [ ] Finance agent — financial-sector workflows (markets, portfolios, statements, reporting)
-- [ ] Finance tools — prices, fundamentals, FX, risk metrics (TBD per connector/API)
+- [x] (in review: PR #69) Portfolios: holdings in a workspace, valued at live prices and converted to the workspace currency (see `docs/finance.md`)
+- [x] (in review: PR #69) Finance tools: prices, daily history, FX rates, conversion and historical risk (`finance_market`; Twelve Data or Alpha Vantage with the user's key, Frankfurter for FX)
+- [x] (in review: PR #69) Multi-currency holdings with cited exchange rates (no invented FX rates)
+- [x] (in review) Fundamentals: company profile, key statistics and earnings from the price provider, within the user's plan (see `docs/finance.md`)
+- [x] (in review) Statements: import brokerage statements and positions from CSV/XLSX into holdings (see `docs/finance.md`)
+- [x] (in review) Portfolio-level risk (correlation, portfolio volatility) and value over time for today's holdings (see `docs/finance.md`)
+- [x] (in review) Multi-currency transactions: imports in several currencies are converted at each day's published rate, keeping the original amount (see `docs/finance.md`)
 - [ ] Read-heavy + connector APIs; delegate coding to Code agent
-- [ ] Multi-currency workspaces (today one currency per workspace; no invented FX rates)
-- [ ] Markets / portfolios / statements — prices, fundamentals, FX, risk metrics (needs connectors/APIs)
 
 ### Server
 - [ ] Server agent — install & configure software on remote/VPS hosts only

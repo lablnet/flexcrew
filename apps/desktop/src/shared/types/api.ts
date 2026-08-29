@@ -110,6 +110,11 @@ export interface AgentApi {
   addPluginDirectory(): Promise<import('./settings.js').IntegrationSnapshot>;
   openOllamaDownload(): Promise<void>;
   onSetupRequired(callback: () => void): () => void;
+  /** Pick a ChatGPT or Claude export and preview it; null when the picker was cancelled. */
+  pickChatImport(): Promise<import('@flexcrew/core/types/chatImport.js').ChatImportPreview | null>;
+  /** Import the previewed export (by its token) into Chat. */
+  confirmChatImport(token: string): Promise<import('@flexcrew/core/types/chatImport.js').ChatImportResult>;
+  cancelChatImport(token: string): Promise<void>;
   listFinanceWorkspaces(): Promise<
     import('@flexcrew/core/types/finance.js').FinanceWorkspaceSummary[]
   >;
@@ -125,6 +130,46 @@ export interface AgentApi {
   >;
   selectFinanceWorkspace(id: string): Promise<DesktopAgentState>;
   askFinance(id: string, revision: number, question: string): Promise<DesktopAgentState | null>;
+  /** Value holdings at the latest prices (market data must be on in Settings). */
+  valueFinancePortfolio(request: {
+    holdings: import('@flexcrew/core/types/finance.js').FinanceHolding[];
+    currency: string;
+    /** The user pressed Refresh: reuse only very recent answers. */
+    refresh?: boolean;
+  }): Promise<
+    import('@flexcrew/core/services/finance/markets/requests.js').MarketOutcome<
+      import('@flexcrew/core/types/financeMarkets.js').PortfolioValuation
+    >
+  >;
+  /** What today's holdings would have done over recent months (market data must be on). */
+  getFinancePortfolioRisk(request: {
+    holdings: import('@flexcrew/core/types/finance.js').FinanceHolding[];
+    currency: string;
+  }): Promise<
+    import('@flexcrew/core/services/finance/markets/requests.js').MarketOutcome<
+      import('@flexcrew/core/types/financeMarkets.js').PortfolioRisk
+    >
+  >;
+  /** Convert an import's foreign-currency rows into one workspace currency at each day's rate. */
+  convertFinanceImport(request: {
+    data: import('@flexcrew/core/services/finance/analysis.js').MixedCashImport;
+    currency: string;
+  }): Promise<
+    import('@flexcrew/core/services/finance/markets/requests.js').MarketOutcome<
+      import('@flexcrew/core/services/finance/analysis.js').CashImport
+    >
+  >;
+  /** Company details and recent earnings for one symbol, as far as the plan includes them. */
+  getFinanceFundamentals(request: { symbol: string }): Promise<
+    import('@flexcrew/core/services/finance/markets/requests.js').MarketOutcome<
+      import('@flexcrew/core/types/financeMarkets.js').CompanyFundamentals
+    >
+  >;
+  getFinanceMarketRisk(request: { symbol: string; days: number }): Promise<
+    import('@flexcrew/core/services/finance/markets/requests.js').MarketOutcome<
+      import('@flexcrew/core/types/financeMarkets.js').RiskMetrics
+    >
+  >;
   getDataHubQualitySettings(
     id: string
   ): Promise<

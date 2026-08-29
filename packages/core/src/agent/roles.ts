@@ -334,7 +334,7 @@ export const ROLE_POLICIES: Record<AgentRole, RolePolicy> = {
   finance: {
     role: 'finance',
     appendSystemPrompt: getFinanceRolePrompt(),
-    allowedTools: ['finance_analyze', 'finance_propose_edit', 'ask_multiple_choice'],
+    allowedTools: ['finance_analyze', 'finance_propose_edit', 'finance_market', 'ask_multiple_choice'],
     maxToolCalls: 25,
   },
   datahub: {

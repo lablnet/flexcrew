@@ -28,6 +28,7 @@ export default defineConfig({
           index: resolve('src/main/index.ts'),
           comparisonWorker: resolve('src/main/datahub/comparisonWorker.ts'),
           voiceOnnxWorker: resolve('src/main/voice/voiceOnnxWorker.ts'),
+          chatImportWorker: resolve('src/main/chatImport/chatImportWorker.ts'),
         },
         // Native / CJS-only modules — must not be bundled into ESM main output.
         external: [

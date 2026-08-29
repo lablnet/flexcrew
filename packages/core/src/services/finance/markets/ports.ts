@@ -18,6 +18,8 @@ export interface PriceProvider {
    * user's plan does not cover are listed in `unavailable` instead of failing the whole lookup.
    */
   fundamentals?(symbol: string): Promise<CompanyFundamentals>;
+  /** Provider requests one `fundamentals` call makes, so pacing reserves that many slots. */
+  readonly fundamentalsRequests?: number;
 }
 
 export interface FxProvider {

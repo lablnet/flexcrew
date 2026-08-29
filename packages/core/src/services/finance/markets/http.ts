@@ -39,7 +39,7 @@ export async function getJson(fetchImpl: FetchLike, request: JsonRequest): Promi
   if (response.status === 429) throw new MarketDataError('rate_limited', `${request.provider} rate limit reached. Try again later.`);
   if (response.status === 401) throw new MarketDataError('invalid_key', `${request.provider} rejected the API key. Check it in Settings.`);
   // 403 is "not allowed for this key": usually a plan that does not include the request.
-  if (response.status === 403) throw new MarketDataError('plan_limited', `${request.provider} refused this request. Your plan may not include it.`);
+  if (response.status === 403) throw new MarketDataError('plan_limited', `${request.provider} refused this request. If you use a paid plan, it may not include this; otherwise try again later.`);
   if (response.status === 404) throw new MarketDataError('not_found', `${request.provider} has no data for that request.`);
   if (!response.ok) throw new MarketDataError('unavailable', `${request.provider} returned HTTP ${response.status}. Try again later.`);
   // Refuse an announced oversized body before reading it; the length check below covers the rest.

@@ -3,7 +3,7 @@ import { guardDispose } from '../../lib/safeDispose.js';
 import { useTheme } from '@flexcrew/ui';
 import { DiffEditor } from '@monaco-editor/react';
 import { DockButton, PaneDescription, PaneFrame, PaneTitle } from '../dock/PaneFrame.js';
-import { GitFork, History, X } from 'lucide-react';
+import { GitFork, History, Undo2, X } from 'lucide-react';
 import type { TimelineController } from '../../hooks/useTimeline.js';
 import { editorLanguage } from '../../lib/fileEditor.js';
 import { changeLabel, forkDisabledReason, turnFilesLabel, turnTime } from '../../lib/timeline.js';
@@ -57,8 +57,20 @@ export function TimelineDialog({ open, timeline, busy, onClose, docked, onDock, 
               <GitFork size={13} />Fork from here
             </button>
           )}
+          {turn && turn.files !== null && (
+            <button type="button" onClick={() => void timeline.restore(turn.index)} disabled={busy || timeline.busy || !!turn.forkProblem}
+              title="Put the files that later turns changed back as they were after this turn. The conversation stays; what is replaced is saved first." className={button}>
+              <Undo2 size={13} />{timeline.confirmRestore === turn.index ? 'Confirm restore' : 'Restore files to here'}
+            </button>
+          )}
           {docked && <button type="button" onClick={onClose} aria-label="Close timeline" title="Close this pane" className="grid size-8 cursor-pointer place-items-center rounded-lg text-subtle transition hover:bg-white/[0.08] hover:text-white"><X size={17} /></button>}
         </div>
+        {timeline.confirmRestore !== null && turn && timeline.confirmRestore === turn.index && (
+          <p role="alert" className="m-0 shrink-0 border-b border-white/[0.08] px-4 py-1.5 text-[11px] text-amber-300">
+            This replaces files that later turns changed with how they were after turn {turn.index + 1}. Anything you edited yourself in those files since is replaced too; every replaced file is saved first in .flexcrew/rewind-backups. Press Confirm restore to go on.
+          </p>
+        )}
+        {timeline.notice && <p className="m-0 shrink-0 border-b border-white/[0.08] px-4 py-1.5 text-[11px] text-emerald-300">{timeline.notice}</p>}
         {(timeline.error || (turn && forkOff && !busy)) && (
           <p role={timeline.error ? 'alert' : undefined} className={`m-0 shrink-0 border-b border-white/[0.08] px-4 py-1.5 text-[11px] ${timeline.error ? 'text-amber-300' : 'text-subtle'}`}>{timeline.error ?? forkOff}</p>
         )}

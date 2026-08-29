@@ -490,6 +490,7 @@ export interface AgentApi {
   /** What one turn changed. */
   timelineChanges: (turn: number) => Promise<import('./timeline.js').TurnChangeView[]>;
   /** Fork the chat after a turn into a new chat with its own worktree; the original is untouched. */
+  restoreFilesToTurn: (turn: number) => Promise<{ restored: number; removed: number; backup: string | null; note: string }>;
   forkFromTurn: (turn: number) => Promise<{ sessionName: string; state: DesktopAgentState | null }>;
   /** Models that can race and why a race cannot run in the open chat's folder. */
   raceOptions: () => Promise<import('./race.js').RaceOptions>;

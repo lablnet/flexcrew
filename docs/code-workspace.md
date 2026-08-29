@@ -569,3 +569,19 @@ moves into a panel on the right of the chat and stays there while you keep worki
 
 Docking is offered in Code and Cowork chats (Timeline in Code chats only). You cannot type into a Cowork chat beside another chat or in a window, the browser, terminal and editor panes cannot be popped out yet, a second chat has no attachments or queued messages yet, and a
 pane cannot be moved to its own window.
+
+## Tests: one failed test, your own filter
+
+The Tests pane can re-run one failed test for Vitest, Jest, Mocha, pytest, Go and Cargo (also through a package script that uses one of them). For any other runner, say how in `.flexcrew/launch.json`:
+
+```json
+{ "tests": [{ "name": "check", "command": "make check", "filter": "make check ONLY={name}" }] }
+```
+
+`{name}` is replaced by the test's name, quoted for the shell.
+
+## Settings you can turn on
+
+- **Archive a chat when its pull request is merged** — only archives; the worktree is kept until you remove it.
+- **Check my build against the design after changes** — in a project with a design handoff and a running preview, the assistant is asked to compare every remembered screen after a turn that changed files (at most twice in a row).
+

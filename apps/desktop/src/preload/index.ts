@@ -557,6 +557,7 @@ const agentApi = {
     return () => ipcRenderer.removeListener('beside:taken', sub);
   },
   timelineChanges: (turn: number) => ipcRenderer.invoke('timeline:changes', turn),
+  restoreFilesToTurn: (turn: number) => ipcRenderer.invoke('timeline:restore', turn),
   forkFromTurn: (turn: number) => ipcRenderer.invoke('timeline:fork', turn),
   // Model race.
   raceOptions: () => ipcRenderer.invoke('race:options'),

@@ -128,3 +128,36 @@ describe('createForkWorktree', () => {
     fs.rmSync(plain, { recursive: true, force: true });
   });
 });
+
+describe('restoreFilesAfterTurn', () => {
+  it('writes files back, removes ones that did not exist, backs up what it replaces, and leaves unsafe paths and unchanged files', async () => {
+    const fs = await import('node:fs');
+    const os = await import('node:os');
+    const path = await import('node:path');
+    const { restoreFilesAfterTurn } = await import('../../../src/services/timeline/restore.js');
+    const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'fc-restore-')));
+    try {
+      fs.writeFileSync(path.join(dir, 'a.txt'), 'later');
+      fs.writeFileSync(path.join(dir, 'new.txt'), 'created later');
+      fs.writeFileSync(path.join(dir, 'same.txt'), 'same');
+      const result = restoreFilesAfterTurn({
+        folder: dir,
+        filesAfterTurn: new Map<string, string | null>([['a.txt', 'earlier'], ['new.txt', null], ['same.txt', 'same'], ['gone.txt', null], ['../escape.txt', 'x'], ['.flexcrew/x', 'y'], ['sub/deep.txt', 'was here']]),
+        now: () => new Date('2026-01-02T03:04:05.678Z'),
+      });
+      expect(fs.readFileSync(path.join(dir, 'a.txt'), 'utf8')).toBe('earlier');
+      expect(fs.existsSync(path.join(dir, 'new.txt'))).toBe(false);
+      expect(fs.readFileSync(path.join(dir, 'sub', 'deep.txt'), 'utf8')).toBe('was here');
+      expect(result.restored.sort()).toEqual(['a.txt', 'sub/deep.txt']);
+      expect(result.removed).toEqual(['new.txt']);
+      expect(result.skipped.sort()).toEqual(['.flexcrew/x', '../escape.txt', 'gone.txt', 'same.txt'].sort());
+      expect(fs.existsSync(path.join(dir, '..', 'escape.txt'))).toBe(false);
+      const backup = result.backup!;
+      expect(backup).toContain('rewind-backups');
+      expect(fs.readFileSync(path.join(backup, 'a.txt'), 'utf8')).toBe('later');
+      expect(fs.readFileSync(path.join(backup, 'new.txt'), 'utf8')).toBe('created later');
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

@@ -6,6 +6,7 @@
  */
 import type { EditSnapshot } from '@flexcrew/core/services/agent/editSnapshotStore.js';
 import { countLineChanges } from '@flexcrew/core/services/review/changes.js';
+import { restoreFilesAfterTurn } from '@flexcrew/core/services/timeline/restore.js';
 import { createForkWorktree } from '@flexcrew/core/services/timeline/fork.js';
 import { buildTimeline, filesAfterTurn, historyThroughTurn, turnChanges, type TimelineMessage } from '@flexcrew/core/services/timeline/timeline.js';
 import type { RepoAccess } from '@flexcrew/core/services/review/repoAccess.js';
@@ -67,6 +68,26 @@ export function createTimelineHost<M extends TimelineMessage>(deps: TimelineHost
       const turns = buildTimeline(open.messages, open.snapshots, { snapshotsDropped: open.snapshotsDropped });
       const index = turnIndex(turn, turns.length ? turns[turns.length - 1]!.index + 1 : 0);
       return turnChanges(open.messages, open.snapshots, index, open.readFile).map(change => ({ ...change, ...countLineChanges(change.before ?? '', change.after ?? '') }));
+    },
+
+    /**
+     * Put the files later turns changed back as they were after `turn`. The conversation stays. What is replaced
+     * is first saved under `.flexcrew/rewind-backups/`. Refused while the chat works or when old snapshots were dropped.
+     */
+    async restoreFiles(turn: unknown): Promise<{ restored: number; removed: number; backup: string | null; note: string }> {
+      const open = chat();
+      if (open.processing) throw new Error('Wait for the current task to finish before restoring files.');
+      const turns = buildTimeline(open.messages, open.snapshots, { snapshotsDropped: open.snapshotsDropped });
+      const index = turnIndex(turn, turns.length ? turns[turns.length - 1]!.index + 1 : 0);
+      const row = turns.find(entry => entry.index === index);
+      if (!row) throw new Error('That turn does not exist.');
+      if (row.forkProblem) throw new Error(row.forkProblem.replace(/fork/gi, 'restore'));
+      const result = restoreFilesAfterTurn({ folder: open.folder, filesAfterTurn: filesAfterTurn(open.messages, open.snapshots, index), access: open.remote?.access });
+      const total = result.restored.length + result.removed.length;
+      return {
+        restored: result.restored.length, removed: result.removed.length, backup: result.backup,
+        note: `I restored the project files to how they were after your turn ${index + 1} ("${row.title}"): ${total} file${total === 1 ? '' : 's'} changed back. Carry on from there; ignore edits you made after that turn.`,
+      };
     },
 
     /**

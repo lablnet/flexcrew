@@ -58,4 +58,26 @@ describe('timeline host', () => {
     expect(tooFar.saved).toEqual([]);
     expect(tooFar.opened).toEqual([]);
   });
+
+  it('restores the files after a turn (not the conversation), refusing while working or for a bad turn, and saves what it replaces', async () => {
+    const fs = await import('node:fs');
+    const os = await import('node:os');
+    const path = await import('node:path');
+    const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'fc-tl-restore-')));
+    try {
+      fs.writeFileSync(path.join(dir, 'a.txt'), 'one\ntwo\n');
+      const { host } = setup({ folder: dir });
+      await expect(setup({ folder: dir, processing: true }).host.restoreFiles(0)).rejects.toThrow(/Wait/);
+      await expect(host.restoreFiles(9)).rejects.toThrow(/does not exist/);
+      const result = await host.restoreFiles(0);
+      // After turn 0 the later turn changed a.txt: it goes back to the state the snapshot of that turn holds.
+      expect(fs.readFileSync(path.join(dir, 'a.txt'), 'utf8')).toBe('one\n');
+      expect(result).toMatchObject({ restored: 1, removed: 0 });
+      expect(result.note).toContain('turn 1');
+      expect(fs.readFileSync(path.join(result.backup!, 'a.txt'), 'utf8')).toBe('one\ntwo\n');
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
 });
+

@@ -8,6 +8,7 @@ import type { EditSnapshot } from '@flexcrew/core/services/agent/editSnapshotSto
 import { countLineChanges } from '@flexcrew/core/services/review/changes.js';
 import { createForkWorktree } from '@flexcrew/core/services/timeline/fork.js';
 import { buildTimeline, filesAfterTurn, historyThroughTurn, turnChanges, type TimelineMessage } from '@flexcrew/core/services/timeline/timeline.js';
+import type { RepoAccess } from '@flexcrew/core/services/review/repoAccess.js';
 import type { SessionWorktree } from '@flexcrew/core/services/worktree/sessionWorktrees.js';
 import type { TimelineView, TurnChangeView } from '../../shared/types/timeline.js';
 
@@ -21,12 +22,14 @@ export interface TimelineChat<M extends TimelineMessage = TimelineMessage> {
   snapshotsDropped: boolean;
   /** A file's text on disk now; null when it does not exist or may not be read. */
   readFile(file: string): string | null;
+  /** Set for a chat on another machine: where its folder is, and how to make the forked chat work there too. */
+  remote?: { access: RepoAccess; register(sessionName: string, worktreeFolder: string): void };
 }
 
 export interface TimelineHostDeps<M extends TimelineMessage = TimelineMessage> {
   /** The open chat when it is a Code chat with a folder; null otherwise. */
   current(): TimelineChat<M> | null;
-  canUseWorktree(folder: string): boolean;
+  canUseWorktree(folder: string, access?: RepoAccess): boolean;
   branchPrefix(): string | undefined;
   newChatName(): string;
   saveHistory(sessionName: string, messages: M[]): Promise<void>;
@@ -54,7 +57,7 @@ export function createTimelineHost<M extends TimelineMessage>(deps: TimelineHost
       const open = chat();
       return {
         turns: buildTimeline(open.messages, open.snapshots, { snapshotsDropped: open.snapshotsDropped }),
-        forkProblem: deps.canUseWorktree(open.folder) ? undefined : NOT_GIT,
+        forkProblem: deps.canUseWorktree(open.folder, open.remote?.access) ? undefined : NOT_GIT,
       };
     },
 
@@ -73,7 +76,7 @@ export function createTimelineHost<M extends TimelineMessage>(deps: TimelineHost
     async fork(turn: unknown): Promise<string> {
       const open = chat();
       if (open.processing) throw new Error('Wait for the current task to finish before forking.');
-      if (!deps.canUseWorktree(open.folder)) throw new Error(NOT_GIT);
+      if (!deps.canUseWorktree(open.folder, open.remote?.access)) throw new Error(NOT_GIT);
       const turns = buildTimeline(open.messages, open.snapshots, { snapshotsDropped: open.snapshotsDropped });
       const index = turnIndex(turn, turns.length ? turns[turns.length - 1]!.index + 1 : 0);
       const row = turns.find(entry => entry.index === index);
@@ -84,8 +87,11 @@ export function createTimelineHost<M extends TimelineMessage>(deps: TimelineHost
       const worktree = createForkWorktree({
         sourceFolder: open.folder, sessionName, branchPrefix: deps.branchPrefix(),
         filesAfterTurn: filesAfterTurn(open.messages, open.snapshots, index),
+        access: open.remote?.access,
       });
       deps.adoptWorktree(sessionName, worktree);
+      // The fork works on the same machine, in its new worktree.
+      open.remote?.register(sessionName, worktree.path);
       await deps.saveHistory(sessionName, historyThroughTurn(open.messages, index));
       await deps.openChat(sessionName);
       return sessionName;

@@ -27,3 +27,10 @@ describe('test commands in launch.json', () => {
     fs.rmSync(root, { recursive: true, force: true });
   });
 });
+
+describe('"filter" of a test command', () => {
+  it('is kept when it has {name} and refused otherwise', () => {
+    expect(parseTestCommands('{"tests":[{"name":"check","command":"make check","filter":" make check T={name} "}]}')).toEqual([{ name: 'check', command: 'make check', filter: 'make check T={name}' }]);
+    expect(() => parseTestCommands('{"tests":[{"name":"check","command":"make check","filter":"make check"}]}')).toThrow(/must contain \{name\}/);
+  });
+});

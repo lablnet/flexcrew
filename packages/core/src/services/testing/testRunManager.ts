@@ -72,7 +72,7 @@ interface Entry {
   cancelTimer?: () => void;
   stopRequested: boolean;
   /** The command as offered, before any narrowing, and the package script behind it. */
-  base: { command: string; script?: string };
+  base: { command: string; script?: string; filter?: string };
 }
 
 export class TestRunManager {
@@ -109,14 +109,14 @@ export class TestRunManager {
     const choice = chooseTestCommand(commands, name);
     if (!choice.ok) throw new TestRunError(choice.reason);
     const script = choice.command.source === 'package.json' ? readPackageScripts(cwd)?.scripts[choice.command.name] : undefined;
-    return this.startCommand(owner, cwd, { name: choice.command.name, command: choice.command.command, script }, only);
+    return this.startCommand(owner, cwd, { name: choice.command.name, command: choice.command.command, script, filter: choice.command.filter }, only);
   }
 
   /**
    * Start a command that was already chosen (by `start`, or by a host that found the commands
    * somewhere this process cannot read, like a project on another machine).
    */
-  startCommand(owner: string, cwd: string, chosen: { name: string; command: string; script?: string }, only?: { failure: number }): TestRunState {
+  startCommand(owner: string, cwd: string, chosen: { name: string; command: string; script?: string; filter?: string }, only?: { failure: number }): TestRunState {
     if (this.entries.get(owner)?.state.status === 'running') throw new TestRunError('Tests are already running in this chat. Stop them first.');
     let commandLine = chosen.command;
     let label = chosen.name;
@@ -126,7 +126,7 @@ export class TestRunManager {
       const failure = previous?.report?.failures[only.failure];
       if (!failure) throw new TestRunError('That failed test is not in the last run any more. Run all the tests again.');
       const base = this.entries.get(owner)!.base;
-      const narrowed = singleTestCommand(base.command, failure, base.script);
+      const narrowed = singleTestCommand(base.command, failure, base.script, base.filter);
       if (!narrowed) throw new TestRunError('This project\'s test runner cannot run one test on its own. Run all the tests again.');
       commandLine = narrowed;
       label = `${previous!.command?.name.split(': ')[0] ?? chosen.name}: ${failure.name.slice(0, 60)}`;
@@ -135,7 +135,7 @@ export class TestRunManager {
 
     const previousBase = only ? this.entries.get(owner)!.base : undefined;
     const entry: Entry = {
-      base: previousBase ?? { command: chosen.command, script: chosen.script },
+      base: previousBase ?? { command: chosen.command, script: chosen.script, filter: chosen.filter },
       buffer: new TerminalOutputBuffer(TEST_RUN_LIMITS.bufferChars),
       stopRequested: false,
       state: { owner, history: this.histories.get(owner) ?? [], status: 'running', command: { name: label, command: commandLine }, startedAt: this.deps.now(), report: null, tail: '' },

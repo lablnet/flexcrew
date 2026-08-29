@@ -73,3 +73,11 @@ describe('remoteTestCommands', () => {
     expect(remoteTestCommands({ packageJson: null, files: [] })).toEqual([]);
   });
 });
+
+describe('a project-supplied filter for one test', () => {
+  it('replaces {name} with the quoted test name and wins over guesses', async () => {
+    const { singleTestCommand } = await import('../../../src/services/testing/testCommands.js');
+    expect(singleTestCommand('make check', { name: "it's" }, undefined, 'make check ONLY={name}')).toBe(`make check ONLY='it'\\''s'`);
+    expect(singleTestCommand('vitest run', { name: 'a' }, undefined, 'my-runner --only {name}')).toBe(`my-runner --only 'a'`);
+  });
+});

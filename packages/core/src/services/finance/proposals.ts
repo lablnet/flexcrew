@@ -2,6 +2,7 @@ import type { FinanceProposal, FinanceProposalType } from '../../types/finance.j
 
 const FINANCE_PROPOSAL_TYPES: readonly string[] = [
   'add_transaction', 'update_transaction', 'delete_transaction', 'update_budget', 'add_scenario', 'rename_workspace',
+  'add_holding', 'update_holding', 'remove_holding',
 ] satisfies FinanceProposalType[];
 
 /**

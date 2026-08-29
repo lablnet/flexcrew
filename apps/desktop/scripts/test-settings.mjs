@@ -28,7 +28,7 @@ const state = {
 };
 let settings = { revision: 0, providers: [], preferences: preferencesSchema.parse({}), hasProxyPassword: false, needsSetup: true, secureStorage: true, storagePath: join(process.env.FLEXCREW_HOME, 'settings') };
 let integrations = { revision: '0', projectRoot: state.projectRoot, plugins: [{ name: 'Test plugin', root: '/test/plugin', enabled: true, tools: 2, skills: 1 }], servers: [] };
-const win = new BrowserWindow({ width: 1360, height: 1000, show: false, webPreferences: { preload: resolve(desktop, 'out/preload/index.mjs'), contextIsolation: true, sandbox: false } });
+const win = new BrowserWindow({ width: 1360, height: 1000, show: false, webPreferences: { preload: resolve(desktop, 'out/preload/index.cjs'), contextIsolation: true, sandbox: false } });
 const update = () => { win.webContents.send('agent:state', state); return state; };
 ipcMain.handle('agent:init', () => state);
 ipcMain.handle('agent:get-state', () => state);

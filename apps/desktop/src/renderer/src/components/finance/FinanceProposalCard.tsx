@@ -1,7 +1,8 @@
 import { Check, Clock, Save, Sparkles, X } from 'lucide-react';
-import type { FinanceProposal, FinanceTransactionInput } from '@flexcrew/core/types/finance.js';
+import type { FinanceHoldingInput, FinanceProposal, FinanceTransactionInput } from '@flexcrew/core/types/finance.js';
 import type { FinanceProposalStatus } from '@flexcrew/core/services/finance/proposals.js';
 import { scenarioRunwayLabel } from '../../lib/financePresentation.js';
+import { holdingNote } from '../../lib/financePortfolioView.js';
 import { formatFinanceMoney } from './styles.js';
 
 interface FinanceProposalCardProps {
@@ -21,6 +22,9 @@ const titles: Record<FinanceProposal['type'], string> = {
   update_budget: 'Proposed Budget Update',
   add_scenario: 'Proposed Scenario',
   rename_workspace: 'Proposed Workspace Rename',
+  add_holding: 'Proposed Holding',
+  update_holding: 'Proposed Holding Correction',
+  remove_holding: 'Proposed Holding Removal',
 };
 
 const label = 'text-2xs uppercase tracking-wider text-subtle';
@@ -51,6 +55,21 @@ function TransactionDetails({ transaction, currency, muted = false }: { transact
           <p className="m-0 mt-0.5 text-subtle-light">{transaction.description}</p>
         </div>
       )}
+    </div>
+  );
+}
+
+function HoldingDetails({ holding, muted = false }: { holding: FinanceHoldingInput; muted?: boolean }) {
+  const note = holdingNote(holding);
+  return (
+    <div className={muted ? 'opacity-60 line-through decoration-white/30' : ''}>
+      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+        <div><span className={label}>Symbol</span><p className="m-0 mt-0.5 font-medium text-white">{holding.symbol}</p></div>
+        <div><span className={label}>Quantity</span><p className="m-0 mt-0.5 font-medium text-white">{holding.quantity}</p></div>
+        <div><span className={label}>Currency</span><p className="m-0 mt-0.5 font-medium text-white">{holding.currency}</p></div>
+        <div><span className={label}>Total paid</span><p className="m-0 mt-0.5 font-medium text-white">{holding.costBasis === undefined ? 'Unknown' : formatFinanceMoney(holding.currency, holding.costBasis)}</p></div>
+      </div>
+      {note && <p className="m-0 mt-2 text-subtle-light">{note}</p>}
     </div>
   );
 }
@@ -163,6 +182,22 @@ export function FinanceProposalCard({
         )}
 
         {proposal.type === 'add_scenario' && proposal.scenario && <ScenarioDetails proposal={proposal} currency={currency} />}
+
+        {proposal.type === 'add_holding' && proposal.holding && <div className={box}><HoldingDetails holding={proposal.holding} /></div>}
+
+        {proposal.type === 'update_holding' && proposal.holding && (
+          <div className={`${box} space-y-3`}>
+            {proposal.previousHolding && <HoldingDetails holding={proposal.previousHolding} muted />}
+            <HoldingDetails holding={proposal.holding} />
+          </div>
+        )}
+
+        {proposal.type === 'remove_holding' && (
+          <div className={`${box} space-y-2`}>
+            <p className="m-0 text-2xs text-rose-300">Remove holding</p>
+            {proposal.previousHolding && <HoldingDetails holding={proposal.previousHolding} muted />}
+          </div>
+        )}
 
         {proposal.type === 'rename_workspace' && proposal.workspaceName && (
           <div className={box}>

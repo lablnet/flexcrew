@@ -1,6 +1,6 @@
 import { formatCashAmount, parseCashAmount } from './analysis.js';
-import { normalizeTransaction } from './edits.js';
-import type { FinanceBudget, FinanceScenario, FinanceTransactionInput } from '../../types/finance.js';
+import { normalizeHolding, normalizeTransaction } from './edits.js';
+import type { FinanceBudget, FinanceHoldingInput, FinanceScenario, FinanceTransactionInput } from '../../types/finance.js';
 
 /**
  * Conversions between what people type into Finance forms (decimal text) and validated domain
@@ -71,5 +71,41 @@ export function draftFromScenario(scenario: FinanceScenario): FinanceScenarioDra
     name: scenario.name, startingCash: formatCashAmount(scenario.startingCash), monthlyIncome: formatCashAmount(scenario.monthlyIncome),
     monthlyExpenses: formatCashAmount(scenario.monthlyExpenses), additionalMonthlyCost: formatCashAmount(scenario.additionalMonthlyCost),
     incomeChangePercent: String(scenario.incomeChangePercent), oneTimeCost: formatCashAmount(scenario.oneTimeCost),
+  };
+}
+
+/** A holding as typed in a form: the cost basis is decimal text and may be left blank. */
+export interface FinanceHoldingDraft {
+  symbol: string;
+  name: string;
+  quantity: string;
+  currency: string;
+  costBasis: string;
+  acquiredOn: string;
+}
+
+/**
+ * A new, empty holding form. The trading currency starts blank on purpose: a default such as
+ * the workspace currency would silently misvalue a holding whose provider reports no currency.
+ */
+export function emptyHoldingDraft(): FinanceHoldingDraft {
+  return { symbol: '', name: '', quantity: '', currency: '', costBasis: '', acquiredOn: '' };
+}
+
+/** Convert form text into a validated holding; a blank cost basis means "unknown", not zero. */
+export function holdingFromDraft(draft: FinanceHoldingDraft): FinanceHoldingInput {
+  if (!draft.currency.trim()) throw new Error('Choose the currency this investment trades in.');
+  const cost = draft.costBasis.trim();
+  return normalizeHolding({
+    symbol: draft.symbol, name: draft.name, quantity: draft.quantity, currency: draft.currency,
+    costBasis: cost ? parseCashAmount(cost) : undefined, acquiredOn: draft.acquiredOn,
+  });
+}
+
+/** The editable form view of an existing holding. */
+export function draftFromHolding(holding: FinanceHoldingInput): FinanceHoldingDraft {
+  return {
+    symbol: holding.symbol, name: holding.name, quantity: holding.quantity, currency: holding.currency,
+    costBasis: holding.costBasis === undefined ? '' : formatCashAmount(holding.costBasis), acquiredOn: holding.acquiredOn ?? '',
   };
 }

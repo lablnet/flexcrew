@@ -4,6 +4,10 @@ import { basename } from 'node:path';
 import { getFinanceStore } from '@flexcrew/core/services/finance/store.js';
 import { parseFinanceFile } from '@flexcrew/core/services/finance/importFile.js';
 import { clearFinanceWorkspace } from '@flexcrew/core/services/finance/context.js';
+import { getMarketDataService } from '@flexcrew/core/services/finance/markets/runtime.js';
+import { marketOutcome, parsePortfolioRequest, parseRiskRequest } from '@flexcrew/core/services/finance/markets/requests.js';
+import { computeRiskMetrics } from '@flexcrew/core/services/finance/markets/risk.js';
+import { valueHoldings } from '@flexcrew/core/services/finance/markets/valuation.js';
 import type { FinanceWorkspaceInput } from '@flexcrew/core/types/finance.js';
 import { parentFromEvent } from '../dialogUtils.js';
 
@@ -25,6 +29,18 @@ export function registerFinanceHandlers(handle: Handle, isBusy: () => boolean): 
     // Defensive: bindings normally exist only during a turn, which isBusy() already excludes.
     clearFinanceWorkspace(`finance-${id}`);
   });
+  // Market lookups are read-only and work on the open draft, so they are allowed while the agent runs.
+  // Core validates the renderer's request and returns an outcome the Portfolio tab can branch on.
+  handle('finance:portfolio-valuation', (_event, request: unknown) =>
+    marketOutcome(() => {
+      const { holdings, currency, refresh } = parsePortfolioRequest(request);
+      return valueHoldings(getMarketDataService(), holdings, currency, { fresh: refresh });
+    }));
+  handle('finance:market-risk', (_event, request: unknown) =>
+    marketOutcome(async () => {
+      const { symbol, days } = parseRiskRequest(request);
+      return computeRiskMetrics(await getMarketDataService().history(symbol, days));
+    }));
   handle('finance:pick-import', async (event) => {
     const parent = parentFromEvent(event);
     const options = { title: 'Import Finance data', properties: ['openFile'] as Array<'openFile'>, filters: [{ name: 'Finance data', extensions: ['csv', 'xlsx'] }] };

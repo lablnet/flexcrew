@@ -2,10 +2,12 @@
 
 Finance is a desktop workspace for business cash analysis and planning. Import bank or
 accounting exports, see where cash went, set category budgets, model what-if scenarios,
-and ask the Finance agent questions that are answered with calculations and cited rows.
+track investment holdings at live prices, and ask the Finance agent questions that are
+answered with calculations and cited rows, prices and exchange rates.
 
 Finance analyses **cash movement**, not accounting profit. It does not connect to banks,
-make payments, fetch exchange rates, or give tax advice.
+make payments, place trades, give investment advice, or give tax advice. Live prices and
+exchange rates are optional and off until you turn them on (see [Markets and portfolio](#markets-and-portfolio)).
 
 Open it from **Finance** in the sidebar.
 
@@ -48,6 +50,7 @@ conversation if none remain.
 | **Budgets** | Category limits for the selected month, actual spend and variance (positive = over budget). Budgets are per category **and** month. |
 | **Scenarios** | What-if Studio: starting cash, baseline cash in/out, extra monthly costs, cash-in change (%) and one-time costs, with the resulting runway. |
 | **Records** | Month-over-month expense changes, and the source transactions with their row numbers. **Add transaction**, edit or delete rows, and **Export records** (CSV). |
+| **Portfolio** | Investment holdings valued at the latest prices, converted into the workspace currency. **Add holding**, edit or remove holdings, **Refresh prices**, and **Show risk** for one holding. |
 | **Workspace** | Name, source file, transaction count, revision, and duplicate warnings. |
 
 With **Follow agent** on, the panel switches to the tab and month the agent just used and
@@ -64,10 +67,14 @@ row's number is never reused.
 Questions are answered against the **saved** revision shown under the message box; save or
 discard a draft first. The agent uses two tools:
 
-- `finance_analyze` — read-only summaries, filtered transactions, budget variance and
-  scenario calculations, always for the bound saved revision.
-- `finance_propose_edit` — proposes a change: add, correct or delete a transaction, set a
-  budget, add a scenario, or rename the workspace.
+- `finance_analyze` reads summaries, filtered transactions, budget variance, scenario
+  calculations and the saved holdings, always for the bound saved revision.
+- `finance_market` reads market data. It values the saved holdings and looks up quotes,
+  daily price history, historical risk, exchange rates and currency conversions. It works
+  only after you turn on market data, and it reports a reason instead of a number when a
+  lookup fails.
+- `finance_propose_edit` proposes one change. It can add, correct or delete a transaction,
+  set a budget, add a scenario, rename the workspace, or add, correct or remove a holding.
 
 The agent cannot change your data. Proposals appear as cards in the conversation:
 
@@ -83,12 +90,87 @@ Every proposal is validated before its card is shown, and again when you approve
 the same rules as manual edits and saving. Approving a correction or deletion is also refused,
 with an explanation, if that row was edited in the draft after the proposal was made.
 
+## Markets and portfolio
+
+### Turning on market data
+
+Open **Settings → Market data**.
+
+1. Switch on **Use live market data**. Nothing is sent to any market data service before this.
+2. Choose where prices come from. **Exchange rates only** needs no key. For prices, choose
+   Twelve Data or Alpha Vantage and paste your own API key from that provider's website.
+3. Choose **Save changes**.
+
+The key is stored encrypted on this computer, like model API keys, and is only sent to the
+provider you chose. Settings shows that a key is saved but never shows the key again. A key
+belongs to one provider, so switching provider asks for a new key, and choosing
+**Exchange rates only** forgets the saved key.
+
+| Service | Used for | Key | Free plan (checked 26 Nov 2026) |
+|---------|----------|-----|---------------------------------|
+| [Frankfurter](https://frankfurter.dev) | Exchange rates, including PKR | None | Free, including commercial use. No daily cap; caching allowed. |
+| [Twelve Data](https://twelvedata.com/pricing) | Prices and daily history | Your own | 800 requests a day, 8 a minute, for personal or test use. Reports each price's currency. |
+| [Alpha Vantage](https://www.alphavantage.co/premium/) | Prices and daily history | Your own | 25 requests a day, end-of-day prices, last 100 trading days, personal non-commercial use. Does not report a currency. |
+
+Your plan's terms apply. Free plans are for personal use; use a paid plan for business use.
+
+Finance sends only the ticker symbols and currency codes it needs. Transactions, amounts,
+cost basis and workspace names never leave your computer.
+
+### Holdings
+
+A holding is one investment you own. It has a ticker symbol, the quantity (up to 8 decimals,
+so fractional shares work), the currency it trades in, and optionally the total you paid, a name
+and the purchase date. There is one holding per symbol; when you buy more, update its
+quantity and total paid. Choose the currency the investment trades in yourself. Finance never
+guesses it, because Alpha Vantage does not report one and a wrong currency would misvalue the
+holding. Holdings are part of the workspace draft like everything else, so they are kept only
+after **Save workspace**. Up to 200 holdings per workspace.
+
+### Valuation
+
+The Portfolio tab values each holding as quantity × latest price, then converts it into the
+workspace currency with the latest exchange rate. Each figure shows the price provider and
+price date, and converted holdings also show the rate and its date.
+
+- Money is calculated with exact decimals and rounded once to the cent.
+- A holding that cannot be valued (unknown symbol, no rate, or the provider prices it in a
+  different currency than the holding) shows the reason and is left out of the totals. It is
+  never counted as zero.
+- Gain or loss is shown only for holdings with a total paid. For holdings in another currency,
+  the cost is converted at the same latest rate, so gains do not include currency movements.
+- Prices may be end-of-day, especially on free plans. They are not live trading quotes.
+- London prices quoted in pence (GBp) are converted to pounds exactly before valuing.
+
+Opening the Portfolio tab uses recent answers from the cache. **Refresh prices** asks the
+provider again for anything older than a minute (a second click within a minute changes
+nothing, so the button cannot use up a daily allowance).
+
+Requests are paced to the plan. Twelve Data's free plan allows 8 a minute, so a refresh waits
+for free slots for up to about a minute, then reports the limit for the remaining holdings.
+Prices already fetched are kept, and the next refresh continues with the rest.
+
+**Show risk** loads about 100 trading days of closing prices for one holding and shows the
+return over that period, the annualized volatility (needs at least 21 prices) and the largest
+fall from a peak, with its dates. These describe past prices and are not a forecast.
+
+Answers are cached on this computer so free plan limits last. Quotes are kept for 30 minutes,
+daily history for 12 hours, latest rates for an hour, and rates for past dates for 30 days. An
+unknown symbol is remembered for 6 hours so it does not use up the daily limit.
+
+### What Finance will not do
+
+Finance does not recommend buying or selling, does not place trades, and does not connect to
+brokerage accounts. When a price or rate is unavailable it says so rather than estimating one.
+
 ## Data and privacy
 
 Saved workspaces are JSON documents in `$FLEXCREW_HOME/finance/workspaces/` (normally
 `~/.flexcrew/finance/workspaces/`), written atomically with a per-workspace lock and private
 file permissions. Transaction text is treated as data, never as instructions to the agent.
-Proposal decisions (rejected/saved) are remembered on this device only.
+Proposal decisions (rejected/saved) are remembered on this device only. Cached market
+answers are kept in `$FLEXCREW_HOME/finance/market/cache.json` (private file permissions,
+because the symbols show what you hold). Deleting that file only means prices are fetched again.
 
 ## For developers
 
@@ -98,11 +180,24 @@ Proposal decisions (rejected/saved) are remembered on this device only.
   - `edits.ts` — every draft edit, shared by the UI, the proposal tool and approval
   - `proposals.ts` (proposal parsing and card status), `forms.ts` (form text ↔ minor units),
     `exports.ts` (CSV exports), `store.ts` (persistence), `context.ts` (per-turn snapshot binding)
-- Agent: `agent/FinanceAgent.ts`, tools in `tools/finance/`, role prompt in
-  `prompts/tools/roles/finance.ts`.
+- Markets: `services/finance/markets/`
+  - `decimal.ts` (exact decimal maths and rounding to minor units), `symbols.ts` (input
+    validation), `ports.ts` and `adapters/` (Twelve Data, Alpha Vantage, Frankfurter),
+    `cache.ts`, `service.ts` (validated, cached, shared lookups), `runtime.ts` (host-supplied
+    settings and key; disabled until turned on), `portfolio.ts` / `valuation.ts` (valuation),
+    `risk.ts` (historical risk) and `requests.ts` (renderer request validation)
+  - Holdings edits live in `edits.ts` with the other draft edits.
+- Agent: `agent/FinanceAgent.ts`, tools in `tools/finance/` (`finance_market` is given only to
+  the Finance agent, never to other modes), role prompt in `prompts/tools/roles/finance.ts`.
 - Desktop: `FinancePage` composes `useFinanceWorkspace` (catalog, draft, saves, deletion),
   `useFinancePageState` (panel and import UI state) and `useFinanceProposals` (cards);
   components under `components/finance/` are presentational.
-- Tests: `pnpm --filter @flexcrew/core test` (finance unit tests under `tests/unit/finance/`
-  and `tests/finance*.test.ts`) and `pnpm --filter @flexcrew/desktop test:finance`
-  (Electron UI smoke test).
+- Desktop: the Portfolio tab is `FinancePortfolio` with `usePortfolioValuation` and
+  `useHoldingEditor`; Settings → Market data is `MarketDataSettings` with
+  `useMarketDataSettings`. The host routes `finance:portfolio-valuation` and
+  `finance:market-risk` in `main/ipc/financeHandlers.ts`; the key is resolved by
+  `DesktopSettingsService.marketDataConfig()`.
+- Tests: `pnpm --filter @flexcrew/core test` (finance unit tests under `tests/unit/finance/`,
+  market tests under `tests/unit/finance/markets/`, and `tests/finance*.test.ts`) and
+  `pnpm --filter @flexcrew/desktop test:finance` (Electron UI smoke test, offline; market
+  answers come from recorded fixtures).

@@ -4,7 +4,7 @@ The FlexCrew desktop app (built on Electron, React, and Tailwind CSS) provides a
 
 ## Primary Desktop Tabs & Modes
 
-The sidebar tab switcher and workspace navigation provide four primary desktop modes (plus dedicated **Diagram**, **DataHub**, and **Finance** workspaces; see [Finance](finance.md) for the Finance workflow):
+The sidebar tab switcher and workspace navigation provide four primary desktop modes (plus dedicated **Diagram**, **DataHub**, and **Finance** workspaces; see [Finance](finance.md) for the Finance workflow, including the Portfolio tab and Settings → Market data):
 
 ### 1. Chat Tab (`chat`)
 - **Primary Agent:** `ChatAgent`

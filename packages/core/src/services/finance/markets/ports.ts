@@ -1,0 +1,23 @@
+import type { FxRate, MarketQuote, PriceHistory } from '../../../types/financeMarkets.js';
+
+/**
+ * Ports implemented by provider adapters. Inputs are already normalized (upper-case symbol,
+ * supported currency, past calendar date); adapters only translate to and from one API.
+ */
+export interface PriceProvider {
+  readonly id: string;
+  /** Human-readable name used in citations and errors. */
+  readonly label: string;
+  /** Live requests allowed per minute on the plan; the service paces to it. Absent means no pacing. */
+  readonly requestsPerMinute?: number;
+  quote(symbol: string): Promise<MarketQuote>;
+  /** Most recent daily closes, oldest first; `days` is an upper bound, not a guarantee. */
+  dailyHistory(symbol: string, days: number): Promise<PriceHistory>;
+}
+
+export interface FxProvider {
+  readonly id: string;
+  readonly label: string;
+  /** Rate for `date`, or the latest published rate when no date is given. */
+  rate(base: string, quote: string, date?: string): Promise<FxRate>;
+}

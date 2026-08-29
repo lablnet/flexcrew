@@ -143,6 +143,11 @@ export interface LaunchTestCommand {
   name: string;
   /** The whole command line, shown to the user in the approval exactly as it will run. */
   command: string;
+  /**
+   * How to run one test on its own, when the runner is not one FlexCrew knows: the same line with
+   * `{name}` where the test's name goes (it is quoted for the shell). Shown only in the Tests pane.
+   */
+  filter?: string;
 }
 
 /** Test commands of a launch file (`"tests": [{ "name", "command" }]`); a file without them has none. */
@@ -161,7 +166,11 @@ export function parseTestCommands(source: string): LaunchTestCommand[] {
     const raw = entry as Record<string, unknown>;
     const name = typeof raw.name === 'string' ? raw.name.trim() : '';
     if (!NAME.test(name)) throw new LaunchConfigError('Each test needs a "name" (letters, digits, spaces, . _ -; at most 64 characters).');
-    return { name, command: text(raw.command, `"command" of test "${name}"`, LAUNCH_LIMITS.argChars).trim() };
+    const command = text(raw.command, `"command" of test "${name}"`, LAUNCH_LIMITS.argChars).trim();
+    if (raw.filter === undefined) return { name, command };
+    const filter = text(raw.filter, `"filter" of test "${name}"`, LAUNCH_LIMITS.argChars).trim();
+    if (!filter.includes('{name}')) throw new LaunchConfigError(`"filter" of test "${name}" must contain {name}, where the test's name goes.`);
+    return { name, command, filter };
   });
   if (new Set(tests.map(test => test.name.toLowerCase())).size !== tests.length) throw new LaunchConfigError('Two tests have the same name.');
   return tests;

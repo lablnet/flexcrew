@@ -52,11 +52,13 @@ export function chooseTestCommand(offered: OfferedTestCommand[], name?: string):
  * Vitest and Jest (`-t`, through `--` for package scripts), pytest (`-k`), Go (`-run`), Cargo
  * (the name) and Mocha (`--grep`). The name is quoted for the shell; null means "run them all".
  */
-export function singleTestCommand(command: string, failure: { name: string }, script?: string): string | null {
+export function singleTestCommand(command: string, failure: { name: string }, script?: string, filter?: string): string | null {
   const name = failure.name.trim();
   // A runner's own path or a suite heading in the name is not a filter; keep to a plain test title.
   if (!name || name.length > 200 || /[\0\n\r]/.test(name)) return null;
   const pattern = shellQuote(name);
+  // The project said how: its own template wins over any guess.
+  if (filter) return filter.split('{name}').join(pattern);
   const words = command.trim();
   // A package script is narrowed by what the script runs; the filter goes after `--` to reach it.
   const isScript = /^(npm|pnpm|yarn|bun)\s+(run\s+)?[\w:-]+\s*$/.test(words);

@@ -23,7 +23,12 @@ const RATE_LIMITS = { maxScale: 10, maxIntegerDigits: 15 } as const;
 interface Included {
   holding: FinanceHolding;
   byDate: Map<string, { close: string; value: number }>;
+  /** The provider reported no currency for this history (Alpha Vantage). */
+  currencyUnknown: boolean;
 }
+
+/** Below this share of the longest history, the shortened period is worth pointing out. */
+const SHORT_PERIOD_SHARE = 0.8;
 
 /**
  * Risk and value over time for today's holdings, replayed over their shared price history.
@@ -49,7 +54,7 @@ export function computePortfolioRisk(inputs: PortfolioRiskInputs): PortfolioRisk
         const local = toMinorUnits(multiplyDecimals(quantity, parseDecimal(bar.close, PRICE_LIMITS)));
         return [bar.date, { close: bar.close, value: rate ? convertMinorUnits(local, rate) : local }];
       }));
-      included.push({ holding, byDate });
+      included.push({ holding, byDate, currencyUnknown: !history.currency });
     } catch (error) {
       excluded.push({ symbol: holding.symbol, reason: (error as Error).message });
     }
@@ -72,6 +77,12 @@ export function computePortfolioRisk(inputs: PortfolioRiskInputs): PortfolioRisk
   ];
   if (included.some((entry) => entry.holding.currency !== inputs.baseCurrency)) notes.push('Holdings in other currencies use the latest exchange rate for every day, so currency movements are not included.');
   if (excluded.length) notes.push('Holdings that could not be measured are left out of every figure.');
+  const shortest = included.reduce((least, entry) => (entry.byDate.size < least.byDate.size ? entry : least));
+  const longest = Math.max(...included.map((entry) => entry.byDate.size));
+  if (dates.length < longest * SHORT_PERIOD_SHARE) {
+    notes.push(`Measured over ${dates.length} trading days, the days every holding has a price for. ${shortest.holding.symbol} has the shortest price history (${shortest.byDate.size} days).`);
+  }
+  if (included.some((entry) => entry.currencyUnknown)) notes.push(`${inputs.priceProvider ?? 'The price provider'} does not report a currency, so prices are taken to be in each holding's currency.`);
 
   return {
     baseCurrency: inputs.baseCurrency,

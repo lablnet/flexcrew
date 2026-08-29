@@ -7,6 +7,7 @@ import { MarketDataError } from '../../services/finance/markets/errors.js';
 import { computeRiskMetrics } from '../../services/finance/markets/risk.js';
 import { getMarketDataService } from '../../services/finance/markets/runtime.js';
 import { MAX_HISTORY_DAYS, MAX_SYMBOLS_PER_REQUEST } from '../../services/finance/markets/service.js';
+import type { PortfolioRisk } from '../../types/financeMarkets.js';
 import { measurePortfolioRisk, valueHoldings } from '../../services/finance/markets/valuation.js';
 
 const schema = z.object({
@@ -21,6 +22,22 @@ const schema = z.object({
   date: z.string().optional().describe('YYYY-MM-DD for a historical rate; omit for the latest'),
   amount: z.number().int().optional().describe('Integer minor units to convert (100 = 1.00)'),
 });
+
+/** Largest correlation table sent to the model; bigger portfolios keep their largest holdings. */
+const MAX_CORRELATION_SYMBOLS = 12;
+
+/** Keep the model's input small: a 200-holding table would be 40,000 numbers. */
+function limitCorrelations(risk: PortfolioRisk): PortfolioRisk & { correlationNote?: string } {
+  const { symbols, matrix } = risk.correlations;
+  if (symbols.length <= MAX_CORRELATION_SYMBOLS) return risk;
+  const weight = new Map(risk.holdings.map((entry) => [entry.symbol, entry.weightPercent ?? 0]));
+  const keep = symbols.map((symbol, index) => ({ symbol, index })).sort((a, b) => (weight.get(b.symbol) ?? 0) - (weight.get(a.symbol) ?? 0)).slice(0, MAX_CORRELATION_SYMBOLS);
+  return {
+    ...risk,
+    correlations: { symbols: keep.map((entry) => entry.symbol), matrix: keep.map((row) => keep.map((column) => matrix[row.index][column.index])) },
+    correlationNote: `Correlations are shown for the ${MAX_CORRELATION_SYMBOLS} largest holdings only.`,
+  };
+}
 
 const SOURCE_NOTE = 'Cite the provider, the as-of date of each price and the date of each exchange rate. Prices may be end-of-day and are not live trading quotes.';
 
@@ -66,7 +83,7 @@ export class FinanceMarketTool extends CoreTool<typeof schema> {
         return {
           workspace: { id: workspace.id, revision: workspace.revision, name: workspace.name, currency: workspace.data.currency },
           units: 'valueHistory in integer minor units (100 = 1.00); percentages are plain numbers',
-          risk: await measurePortfolioRisk(service, holdings, workspace.data.currency, input.days),
+          risk: limitCorrelations(await measurePortfolioRisk(service, holdings, workspace.data.currency, input.days)),
           formulas: { dayValue: 'Σ today’s quantity × that day’s close × today’s rate', correlation: 'Pearson correlation of daily returns' },
         };
       }

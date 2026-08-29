@@ -78,3 +78,16 @@ describe('measurePortfolioRisk', () => {
     expect(fetch.requests).toHaveLength(2);
   });
 });
+
+describe('portfolio risk review fixes', () => {
+  it('says when one holding shortens the period, and when prices have no reported currency', () => {
+    const long = Array.from({ length: 20 }, (_, index) => String(10 + index));
+    const risk = computePortfolioRisk(inputs({
+      holdings: [holding('A'), holding('NEW')],
+      histories: { A: history('A', long), NEW: { value: { ...history('NEW', ['5', '6', '7'], 'USD', 18).value, currency: undefined } } },
+    }));
+    expect(risk.observations).toBe(3);
+    expect(risk.notes.join(' ')).toMatch(/Measured over 3 trading days.*NEW has the shortest price history \(3 days\)/);
+    expect(risk.notes.join(' ')).toMatch(/does not report a currency/);
+  });
+});

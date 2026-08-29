@@ -92,9 +92,16 @@ function parseJestJson(text: string): TestReport | null {
 
 const ENTITIES: Record<string, string> = { '&lt;': '<', '&gt;': '>', '&amp;': '&', '&quot;': '"', '&apos;': "'", '&#10;': '\n' };
 const unescapeXml = (text: string) => text.replace(/&(?:lt|gt|amp|quot|apos|#10);/g, entity => ENTITIES[entity]!);
+/** The value of `name="..."` in a tag, found by plain search (no pattern is built from the name). */
 const attribute = (tag: string, name: string): string | undefined => {
-  const match = new RegExp(`\\s${name}="([^"]*)"`).exec(tag);
-  return match ? unescapeXml(match[1]!) : undefined;
+  const marker = `${name}="`;
+  for (let from = tag.indexOf(marker); from !== -1; from = tag.indexOf(marker, from + 1)) {
+    // Must start an attribute, not end another one (`classname=` is not `name=`).
+    if (from > 0 && !/\s/.test(tag[from - 1]!)) continue;
+    const end = tag.indexOf('"', from + marker.length);
+    return end === -1 ? undefined : unescapeXml(tag.slice(from + marker.length, end));
+  }
+  return undefined;
 };
 
 /** JUnit XML, read with patterns (no XML parser, so no entities or external references to resolve). */

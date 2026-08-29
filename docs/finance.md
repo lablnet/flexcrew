@@ -21,8 +21,26 @@ A workspace holds one imported dataset in a single currency, plus its budgets an
   (ISO, day-first or month-first), and say whether amounts are signed or a type column
   marks income/expense. Spreadsheet formulas are rejected, never evaluated. Rows that look
   like duplicates are flagged but kept.
-- Supported currencies: USD, PKR, EUR, GBP, CAD, AUD — one per workspace.
+- Supported currencies are USD, PKR, EUR, GBP, CAD and AUD. Each workspace has one currency
+  that every figure is shown in. A file with rows in several of them can still be imported
+  (see below).
 - Limits: 5 MB per file, 20,000 transactions, 2,000 budgets and 50 scenarios per workspace.
+
+### Transactions in several currencies
+
+When an import has rows in more than one currency, the mapper shows the currencies it found and
+asks which one is the workspace currency (the one most rows use is suggested). Choose
+**Convert and use mapped data** to convert every other row to it at the rate published for
+that transaction's date, from Frankfurter. Weekends and holidays have no published rate, so the
+last business day before is used (at most a week back). This needs market data turned on in
+Settings → Market data. If a date has no published rate, the import stops and names the row.
+No rate is ever estimated.
+
+Each converted transaction keeps its original amount, currency, the rate and the rate's date.
+The Records tab shows them under the converted amount, for example "100.00 EUR at 1.1
+(2026-01-02)", **Export records** adds them as extra columns, and the Finance agent can cite
+them. All totals, budgets and scenarios use the converted amounts. Correcting a converted
+transaction by hand keeps your new amount and clears the original, since it no longer applies.
 
 ### Drafts and saving
 

@@ -1,3 +1,4 @@
+import { describe, expect, it } from 'vitest';
 
 describe('RaceStore results from disk', () => {
   it('drops a race whose saved results are not numbers', async () => {

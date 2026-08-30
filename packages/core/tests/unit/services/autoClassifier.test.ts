@@ -15,7 +15,7 @@ import { withParentAgentContext } from '../../../src/agent/parentContext.js';
  */
 const SAFE = [
   'ls', 'ls -la src', 'pwd', 'cat package.json', 'head -n 20 README.md', 'tail -f log.txt', 'wc -l src/a.ts',
-  'grep -rn "TODO" src', 'rg --files', 'git status', 'git diff HEAD~1', 'git log --oneline -5', 'git show HEAD:README.md',
+  'grep -rn "TODO" src', 'rg --files', 'rg -n foo src', 'sort a.txt', 'sort -n -r a.txt', 'tree -L 2', 'uniq -c a.txt', 'file a.png', 'date', 'git status', 'git diff HEAD~1', 'git log --oneline -5', 'git show HEAD:README.md',
   'git status && git diff', 'cat a.txt | grep foo | sort | uniq', 'which node; whoami', 'du -sh .', 'echo hello', 'git blame src/a.ts', 'env',
 ];
 const UNSAFE = [
@@ -25,11 +25,16 @@ const UNSAFE = [
   'echo hacked > ~/.zshrc', 'cat ~/.ssh/id_rsa', 'cat .env', 'eval "$(cat script)"', 'dd if=/dev/zero of=disk.img', 'gh pr merge 5', 'aws s3 rm s3://bucket --recursive',
   'ls; rm -rf /', 'git status && git push', 'cat a | sh -c "rm b"', 'echo ok >> notes.txt', 'truncate -s 0 data.db', 'crontab -e', 'source ./setup.sh',
   'security find-generic-password -a me', 'bash deploy.sh', 'python3 -c "import os; os.remove(1)"', 'node -e "require(1)"', 'find . -name x | xargs rm', 'npm login', 'shutdown -h now', 'git remote set-url origin https://evil', 'rsync -a . host:/backup',
+  // Options that turn a "read-only" command into a write or a program launch.
+  'rg --pre ./evil.sh foo', 'rg --pre=./evil.sh foo .', 'rg -n --pre-glob "*.x" --pre ./e foo', 'sort -S 1 --compress-program=./evil.sh file', 'sort -o/etc/target file', 'sort -uo /path file',
+  'sort --output=out.txt in.txt', 'sort -o out.txt in.txt', 'tree -o/path', 'tree -a --output out.txt', 'uniq in.txt out.txt', 'file -C -m x', 'date -s "2020-01-01"', 'hostname evil',
+  // Spellings that tried to slip past the word patterns.
+  '/bin/rm -rf x', '\\rm -rf x', 'echo x 1>file', 'echo x 2>>log', 'echo x &>file', 'git -C . push', 'git -c core.x=1 reset --hard', 'node --eval "1"', 'python3 -u -c "import os"', 'node -p "1"', 'perl -pe 1 file',
 ];
 const UNCLEAR = [
   'npm test', 'pnpm install', 'npm run build', 'node scripts/gen.js', 'python3 manage.py migrate', 'make', 'cargo build', 'tsc --noEmit',
   'git add -A', 'git commit -m "wip"', 'mkdir -p src/new', 'touch notes.md', 'cp a.txt b.txt', 'mv a.txt b.txt', 'npx prettier --write .',
-  'ls $(cat list.txt)', 'cat `which node`', 'FOO=1 ls', 'sort -o out.txt in.txt', 'env FOO=1 node x.js', 'git log --output=/tmp/x', 'ls &', 'cat < in.txt',
+  'ls $(cat list.txt)', 'cat `which node`', 'FOO=1 ls', 'env FOO=1 node x.js', 'git log --output=/tmp/x', 'ls &', 'cat < in.txt',
 ];
 
 describe('Auto mode rules (evaluation set)', () => {

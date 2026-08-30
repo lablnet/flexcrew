@@ -335,8 +335,11 @@ export function createDesktopSession(deps: SessionDependencies) {
       rememberLastSession(state.config.agentMode ?? 'build', state.config.sessionName);
     }
 
-    DesignCanvasStore.setContext(sessionStoreRoot(), state.config.sessionName || 'default');
-    DiagramStore.setContext(sessionStoreRoot(), state.config.sessionName || 'default');
+    // The one-agent fallback context belongs to the open chat; a chat beside it or in a window binds its canvas per tool call.
+    if (!deps.isBeside?.()) {
+      DesignCanvasStore.setContext(sessionStoreRoot(), state.config.sessionName || 'default');
+      DiagramStore.setContext(sessionStoreRoot(), state.config.sessionName || 'default');
+    }
 
     resetInteractions(state.config.projectRoot);
     state.store = getStorageProvider(sessionStoreRoot()).sessions;

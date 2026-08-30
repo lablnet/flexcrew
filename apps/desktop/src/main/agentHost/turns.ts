@@ -70,6 +70,8 @@ interface TurnDependencies {
   pushState(): void;
   hasWorkspaceFolder(mode: AgentMode): boolean;
   isReloadingSettings(): boolean;
+  /** This host shows a chat beside the open one or in a window: it must not take over process-wide handlers. */
+  isSecondary?(): boolean;
   /**
    * Brackets every main-conversation turn (including the time an interrupted run takes to settle),
    * so writers outside the turn — e.g. voice captions — can defer until history is final.
@@ -95,6 +97,7 @@ export function createDesktopTurns({
   pushState,
   hasWorkspaceFolder,
   isReloadingSettings,
+  isSecondary,
   trackTurn = (work) => work(),
 }: TurnDependencies) {
   let processing = false;
@@ -176,6 +179,9 @@ export function createDesktopTurns({
       scope.qaHandler = askQuestions;
       if (projectRoot) scope.approvalProjectRoot = projectRoot;
     }
+    // The process-wide handlers answer for the OPEN chat (code that runs without a scope): a chat beside it or in
+    // a window has its own scope handlers above and must not redirect the open chat's questions to itself.
+    if (isSecondary?.()) return;
     setQAHandler(askQuestions);
     setGlobalApprovalHandler(askApproval);
     if (projectRoot ?? session.config?.projectRoot) setApprovalProjectRoot((projectRoot ?? session.config?.projectRoot)!);

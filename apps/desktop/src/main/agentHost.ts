@@ -937,7 +937,7 @@ export function getSessionActivity(): SessionActivity {
     running: hosts.running(),
     finished: hosts.finished(),
     usage,
-    background: hosts.parked().map(host => ({
+    background: [...hosts.parked(), ...hosts.secondary()].map(host => ({
       sessionName: host.sessionName()!,
       interactions: host.turns.pendingInteractions(),
       budgetPause: paused.get(host.sessionName()!),
@@ -945,9 +945,19 @@ export function getSessionActivity(): SessionActivity {
   });
 }
 
+/** Release every chat host and window (app quit): connectors, timers and background tasks end with the app. */
+let hostsShutDown = false;
+export function shutdownHosts(): void {
+  if (hostsShutDown) return;
+  hostsShutDown = true;
+  for (const host of hosts.all()) void host.session.disposeBoot().catch(() => undefined);
+  for (const name of hosts.secondary().flatMap(host => host.sessionName() ?? [])) chatWindows.close(name);
+  clearInterval(triggerTimer);
+}
+
 /** Approvals waiting in every chat that has a host (the open one included), with the chat each belongs to. */
 function waitingApprovals(): Array<{ sessionName: string; id: string; type: string; details: string }> {
-  return [hosts.active, ...hosts.parked()].flatMap(host => host.turns.pendingInteractions().flatMap(item => (
+  return [hosts.active, ...hosts.parked(), ...hosts.secondary()].flatMap(host => host.turns.pendingInteractions().flatMap(item => (
     item.kind === 'approval' ? [{ sessionName: host.sessionName() ?? '', id: item.id, type: item.type, details: item.details }] : []
   )));
 }

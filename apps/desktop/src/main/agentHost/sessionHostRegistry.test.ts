@@ -404,4 +404,34 @@ describe('SessionHostRegistry', () => {
     show('code-a');
     expect(instance.finished()).toEqual([]);
   });
+
+  it('lists hosts that show a chat beside the open one or in a window, and every host it holds', () => {
+    const { instance, show } = registry();
+    const open = show('code-a');
+    const beside = instance.openBeside('code-b').host;
+    beside.name = 'code-b';
+    const windowed = instance.openDetached('code-c').host;
+    windowed.name = 'code-c';
+    expect(instance.secondary()).toEqual([beside, windowed]);
+    expect(instance.all()).toEqual([open, beside, windowed]);
+    instance.closeDetached('code-c');
+    expect(instance.secondary()).toEqual([beside]);
+  });
+
+  it('keeps a working window chat in the background when its window closes, and never leaves two hosts for one chat', () => {
+    const { instance, show } = registry();
+    show('code-a');
+    const windowed = instance.openDetached('code-c').host;
+    windowed.name = 'code-c';
+    windowed.busy = true;
+    instance.closeDetached('code-c');
+    expect(instance.parked()).toEqual([windowed]);
+    // A second, idle host for the same chat that ends up parked releases the old idle one instead of replacing it silently.
+    const again = instance.openDetached('code-c').host;
+    expect(again).toBe(windowed);
+    windowed.busy = false;
+    instance.closeDetached('code-c');
+    expect(windowed.disposed).toBe(1);
+  });
 });
+

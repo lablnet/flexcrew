@@ -7,6 +7,7 @@ import { app, BrowserWindow, Tray, Menu, nativeImage } from 'electron';
 import { openExternalSafe } from './safeExternal.js';
 import { isPopoutPage } from './popoutPage.js';
 import { agentReadiness } from './agentReadiness.js';
+import { shutdownHosts } from './agentHost.js';
 import { join, dirname } from 'path';
 import { existsSync } from 'fs';
 import { fileURLToPath } from 'url';
@@ -258,6 +259,7 @@ app.on('before-quit', event => {
   desktopControlService.dispose();
   shutdownAppControl();
   shutdownDevServers();
+  shutdownHosts();
   shutdownTerminals();
   shutdownTestRuns();
   // Browser pages (and the window that holds them out of view) must not outlive the app.

@@ -229,3 +229,11 @@ describe('rate limit helpers', () => {
     expect(limiterKey('ollama', undefined)).toBe('ollama:none');
   });
 });
+
+describe('Retry-After in a plain headers object', () => {
+  it('is found whatever the letter case of its name', () => {
+    for (const name of ['retry-after', 'Retry-After', 'RETRY-AFTER']) {
+      expect(retryAfterMs({ status: 429, headers: { [name]: '3' } }, 0)).toBe(3000);
+    }
+  });
+});

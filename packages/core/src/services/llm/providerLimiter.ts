@@ -58,7 +58,10 @@ export function limiterKey(provider: string, credential: string | undefined): st
 function headerValue(headers: unknown, name: string): string | undefined {
   if (!headers) return undefined;
   const getter = (headers as { get?: (key: string) => unknown }).get;
-  const value = typeof getter === 'function' ? getter.call(headers, name) : (headers as Record<string, unknown>)[name];
+  // A plain object keeps its names as the server wrote them (`Retry-After`): look names up without regard to case.
+  const plain = headers as Record<string, unknown>;
+  const key = typeof getter === 'function' ? undefined : Object.keys(plain).find(candidate => candidate.toLowerCase() === name.toLowerCase());
+  const value = typeof getter === 'function' ? getter.call(headers, name) : key === undefined ? undefined : plain[key];
   return typeof value === 'string' ? value : typeof value === 'number' ? String(value) : undefined;
 }
 

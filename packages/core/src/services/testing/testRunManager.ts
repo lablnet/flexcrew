@@ -73,6 +73,8 @@ interface Entry {
   process?: TerminalProcess;
   cancelTimer?: () => void;
   stopRequested: boolean;
+  /** The chat was forgotten; a late exit must not bring its history back. */
+  closed?: boolean;
   /** The command as offered, before any narrowing, and the package script behind it. */
   base: { command: string; script?: string; filter?: string };
 }
@@ -171,6 +173,10 @@ export class TestRunManager {
 
   /** Forget a chat's run (chat deleted); a running one is stopped first. */
   closeOwner(owner: string): void {
+    const entry = this.entries.get(owner);
+    // Forgotten first: when the killed process reports its exit, `finish` must find nobody to write a history for.
+    entry?.cancelTimer?.();
+    if (entry) entry.closed = true;
     this.stop(owner);
     this.entries.delete(owner);
     this.histories.delete(owner);
@@ -184,12 +190,13 @@ export class TestRunManager {
     if (this.entries.has(owner) || this.entries.size < TEST_RUN_LIMITS.owners) return;
     // Drop the oldest finished run; running ones are never dropped.
     const oldest = [...this.entries.entries()].find(([, entry]) => entry.state.status !== 'running');
-    if (oldest) this.entries.delete(oldest[0]);
+    if (oldest) { this.entries.delete(oldest[0]); this.histories.delete(oldest[0]); }
   }
 
   private finish(entry: Entry, forced: TestRunStatus | undefined, code: number | null, message?: string): void {
     if (entry.state.status !== 'running') return;
     entry.cancelTimer?.();
+    if (entry.closed) { entry.state = { ...entry.state, status: 'stopped' }; return; }
     const text = normalizeTerminalText(entry.buffer.raw());
     const report = parseTestReport(text);
     const status: TestRunStatus = forced ?? (entry.stopRequested ? 'stopped' : code === 0 && (report?.failed ?? 0) === 0 ? 'passed' : 'failed');

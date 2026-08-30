@@ -24,7 +24,9 @@ export function getTestRunManager(): TestRunManager {
 
 /** The test runs of chats on one saved machine; created on first use. */
 export function getRemoteTestRunManager(connection: RemoteConnection, ssh: SshOptionsSource = {}): TestRunManager {
-  let existing = remoteManagers.get(connection.id);
+  // Keyed by where it goes, not only by id: a machine edited to another address must not reuse the old one's manager.
+  const key = JSON.stringify([connection.id, connection.kind, connection.host, connection.port ?? null, connection.user ?? null, connection.jumpHost ?? null]);
+  let existing = remoteManagers.get(key);
   if (!existing) {
     existing = new TestRunManager({
       processes: createRemoteProcessFactory(connection, ssh),
@@ -38,7 +40,7 @@ export function getRemoteTestRunManager(connection: RemoteConnection, ssh: SshOp
         return () => clearTimeout(handle);
       },
     });
-    remoteManagers.set(connection.id, existing);
+    remoteManagers.set(key, existing);
   }
   return existing;
 }

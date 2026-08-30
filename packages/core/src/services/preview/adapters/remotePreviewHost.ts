@@ -80,12 +80,20 @@ export function createRemotePreviewTarget(connection: RemoteConnection, source: 
         tunnel?.stderr?.on('data', collect('[tunnel] '));
         let serverExited = false;
         let tunnelExited = false;
-        server.once('exit', () => { serverExited = true; });
-        tunnel?.once('exit', () => { tunnelExited = true; tail += '\n[tunnel] The port forward ended.'; });
+        // The manager drops a server as soon as either process has ended, so it never gets to kill the other one:
+        // each end stops its partner itself, or a surviving ssh would stay behind for good.
+        server.once('exit', () => { serverExited = true; if (tunnel && !tunnelExited) stopProcessTree(tunnel); });
+        tunnel?.once('exit', () => { tunnelExited = true; tail += '\n[tunnel] The port forward ended.'; if (!serverExited) stopProcessTree(server); });
         const failed = (error: Error) => { tail += `\n${error.message}`; };
         server.once('error', error => { serverExited = true; failed(error); });
         tunnel?.once('error', error => { tunnelExited = true; failed(error); });
-        await new Promise<void>((resolve, reject) => { server.once('spawn', resolve); server.once('error', reject); });
+        try {
+          await new Promise<void>((resolve, reject) => { server.once('spawn', resolve); server.once('error', reject); });
+        } catch (error) {
+          // The server never started: the tunnel that was already opened for it must not stay.
+          if (tunnel) stopProcessTree(tunnel);
+          throw error;
+        }
         // Neither may keep a CLI process alive; the manager kills them on shutdown.
         for (const child of [server, tunnel]) {
           child?.unref();

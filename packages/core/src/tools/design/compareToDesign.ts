@@ -48,7 +48,9 @@ export class CompareToDesignTool extends CoreTool<typeof schema> {
 
   async _call(input: z.infer<typeof schema>): Promise<MessageContent> {
     const agent = getParentAgentContext()?.agent;
-    if (agent?.config.isSubagent) return '[ERROR] compare_to_design is available in primary Code sessions only.';
+    if (agent?.config.isSubagent || (agent && agent.agentMode !== 'build')) return '[ERROR] compare_to_design is available in primary Code sessions only.';
+    // The design package and the page are files on this computer.
+    if (agent?.config.remote) return '[INFO] compare_to_design works on a project on this computer, not on another machine.';
     const owner = agent ? owningSessionName(agent) : 'default';
     const comparer = getDesignComparer();
     if (!comparer) return '[INFO] compare_to_design needs the FlexCrew desktop app.';

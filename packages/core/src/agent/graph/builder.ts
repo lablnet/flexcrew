@@ -284,6 +284,8 @@ export function getAgentTools(agent: AgentRuntime) {
   }
   // Plan mode exists where files and commands can change things: primary Code and Cowork chats.
   if (agent.config.isSubagent || !isCodeOrCoworkAgent(agent)) effectiveDisallowed.push(PRESENT_PLAN_TOOL_NAME, ...SESSION_TOOL_NAMES, ...PREVIEW_TOOL_NAMES, COMPARE_TO_DESIGN_TOOL_NAME);
+  // The design check needs a Code chat's design handoff and preview; Cowork has neither.
+  if (agent.agentMode !== 'build') effectiveDisallowed.push(COMPARE_TO_DESIGN_TOOL_NAME);
   const nativeComputerTool =
     desktopBlocked.length === 0 && agent.config.desktopControlAdapter === 'native'
       ? createScopedNativeComputerUseTool(

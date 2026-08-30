@@ -79,6 +79,23 @@ export class SessionHostRegistry<H extends SessionHostLike> {
     return this.detachedHosts.get(sessionName);
   }
 
+  /** Hosts showing a chat beside the open one or in a window of its own. */
+  secondary(): H[] {
+    return [...(this.besideHost ? [this.besideHost] : []), ...this.detachedHosts.values()];
+  }
+
+  /** Every host this registry holds (the open one, background ones and secondary ones). */
+  all(): H[] {
+    return [this.current, ...this.secondary(), ...this.parkedHosts.values()];
+  }
+
+  /** Keep a working host in the background. A different host already kept for that chat is released first, never silently replaced. */
+  private setParked(name: string, host: H): void {
+    const previous = this.parkedHosts.get(name);
+    if (previous && previous !== host && !previous.processing()) void previous.dispose().catch(() => {});
+    this.parkedHosts.set(name, host);
+  }
+
   /** Hosts working in the background, oldest first. */
   parked(): H[] {
     return [...this.parkedHosts.values()];
@@ -258,7 +275,7 @@ export class SessionHostRegistry<H extends SessionHostLike> {
     const name = this.besideTarget;
     this.besideHost = undefined;
     this.besideTarget = undefined;
-    if (host.processing() && name) this.parkedHosts.set(name, host);
+    if (host.processing() && name) this.setParked(name, host);
     else void host.dispose().catch(() => {});
   }
 
@@ -297,7 +314,7 @@ export class SessionHostRegistry<H extends SessionHostLike> {
     const host = this.detachedHosts.get(sessionName);
     if (!host) return;
     this.detachedHosts.delete(sessionName);
-    if (host.processing()) this.parkedHosts.set(sessionName, host);
+    if (host.processing()) this.setParked(sessionName, host);
     else void host.dispose().catch(() => {});
     this.changed();
   }
@@ -305,7 +322,7 @@ export class SessionHostRegistry<H extends SessionHostLike> {
   private park(host: H): void {
     const name = host.sessionName();
     if (!name) throw new Error('A chat without a name cannot run in the background.');
-    this.parkedHosts.set(name, host);
+    this.setParked(name, host);
   }
 
   private changed(): void {

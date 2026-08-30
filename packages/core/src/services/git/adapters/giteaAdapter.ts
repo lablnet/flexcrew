@@ -31,6 +31,15 @@ function pullRequest(value: unknown): PullRequest {
   };
 }
 
+/** The host name of an address (never a substring match, so `evilgitea.com` is not `gitea.com`). */
+function hostOf(address: string): string {
+  try {
+    return new URL(/^[a-z][a-z0-9+.-]*:\/\//i.test(address) ? address : `https://${address}`).hostname.toLowerCase();
+  } catch {
+    return '';
+  }
+}
+
 const STATUS: Record<string, CheckState> = { success: 'passing', failure: 'failing', error: 'failing', warning: 'failing', pending: 'pending' };
 
 /**
@@ -55,7 +64,7 @@ export function createGiteaAdapter(run: CliRunner, remote: Pick<GitRemote, 'owne
       if (result.missing) return { ok: false, reason: INSTALL };
       if (result.code !== 0) return { ok: false, reason: 'The Gitea CLI is not ready. Run "tea login add" in a terminal.' };
       const logins = json(result.stdout || '[]', 'its sign-ins');
-      const signedIn = Array.isArray(logins) && logins.some(entry => String((entry as { url?: unknown })?.url ?? '').toLowerCase().includes(remote.host));
+      const signedIn = Array.isArray(logins) && logins.some(entry => hostOf(String((entry as { url?: unknown })?.url ?? '')) === remote.host.toLowerCase());
       return signedIn ? { ok: true } : { ok: false, reason: `The Gitea CLI is not signed in to ${remote.host}. Run "tea login add" in a terminal.` };
     },
 

@@ -294,7 +294,7 @@ export class SkillRecorder {
     // A page can turn into a sign-in between the poll and the picture: look again and drop the picture if it did.
     const after = await this.deps.capture.focusedWindow().catch(() => null);
     if (!after || after.windowId !== window.windowId || after.title !== window.title
-      || isSensitiveWindowTitle(after.title) || this.deps.isBlockedApp({ appName: after.appName, appId: after.appId })) return undefined;
+      || isSensitiveWindowTitle(after.title) || isSensitiveAppName(after.appName) || this.deps.isBlockedApp({ appName: after.appName, appId: after.appId })) return undefined;
     if (this.phase !== 'recording') return undefined;
     const id = this.deps.newId();
     this.frames.push({

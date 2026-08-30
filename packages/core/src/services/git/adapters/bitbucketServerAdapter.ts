@@ -80,7 +80,8 @@ export function createBitbucketServerAdapter(run: CliRunner, remote: Pick<GitRem
 
     async listReviewComments(cwd, pr) {
       const detail = parse(await call(cwd, { url: `${repo}/pull-requests/${pr.number}` }, 'Could not read the pull request'), 'a pull request') as { reviewers?: Array<{ user?: { name?: unknown } }> };
-      const trusted = new Set((detail.reviewers ?? []).map(reviewer => String(reviewer?.user?.name ?? '')));
+      // A reviewer without a name must never make "no author" a trusted author.
+      const trusted = new Set((detail.reviewers ?? []).map(reviewer => String(reviewer?.user?.name ?? '')).filter(name => name !== ''));
       const page = parse(await call(cwd, { url: `${repo}/pull-requests/${pr.number}/activities`, query: { limit: String(PR_LIMITS.comments) } }, 'Could not read the review comments'), 'review comments') as { values?: unknown[] };
       const out: ReviewComment[] = [];
       for (const activity of page.values ?? []) {
@@ -89,7 +90,7 @@ export function createBitbucketServerAdapter(run: CliRunner, remote: Pick<GitRem
         out.push({
           id: String(raw.comment.id),
           author: String(raw.comment.author?.displayName ?? raw.comment.author?.name ?? 'someone'),
-          fromCollaborator: trusted.has(String(raw.comment.author?.name ?? '')),
+          fromCollaborator: typeof raw.comment.author?.name === 'string' && raw.comment.author.name !== '' && trusted.has(raw.comment.author.name),
           body: raw.comment.text.slice(0, PR_LIMITS.commentChars),
           file: typeof raw.commentAnchor?.path === 'string' ? raw.commentAnchor.path : undefined,
           line: typeof raw.commentAnchor?.line === 'number' ? raw.commentAnchor.line : undefined,

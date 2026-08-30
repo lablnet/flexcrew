@@ -6,11 +6,21 @@
  */
 import { RemotePasswordError, createRemotePasswords, type PasswordVault } from '../remote/remotePasswords.js';
 
-export type TokenHost = 'bitbucket-cloud' | 'bitbucket-server';
+export type TokenKind = 'bitbucket-cloud' | 'bitbucket-server';
 
-export function parseTokenHost(value: unknown): TokenHost {
+export function parseTokenKind(value: unknown): TokenKind {
   if (value === 'bitbucket-cloud' || value === 'bitbucket-server') return value;
   throw new RemotePasswordError('This kind of server does not use an access token.');
+}
+
+/**
+ * Where a token is kept. A Bitbucket Server token belongs to one server (its host name), so a token
+ * saved for one server is never sent to another; Bitbucket Cloud has one address.
+ */
+export function tokenKey(kind: TokenKind, host: unknown): string {
+  if (kind === 'bitbucket-cloud') return kind;
+  if (typeof host !== 'string' || !/^[A-Za-z0-9]([A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$/.test(host)) throw new RemotePasswordError('The server\'s address is needed to save its token.');
+  return `${kind}:${host.toLowerCase()}`;
 }
 
 /** A token as one header value: no spaces, line breaks or null characters. Throws a message the user can read. */
@@ -24,14 +34,18 @@ export function validateToken(value: unknown): string {
 
 export function createGitHostTokens(deps: { file: string; vault: PasswordVault; env?: () => NodeJS.ProcessEnv }) {
   const store = createRemotePasswords({ file: deps.file, vault: deps.vault });
-  const environment = (host: TokenHost): string | undefined => (host === 'bitbucket-server' ? (deps.env?.() ?? process.env).BITBUCKET_SERVER_TOKEN : (deps.env?.() ?? process.env).BITBUCKET_ACCESS_TOKEN);
+  const environment = (kind: TokenKind): string | undefined => (kind === 'bitbucket-server' ? (deps.env?.() ?? process.env).BITBUCKET_SERVER_TOKEN : (deps.env?.() ?? process.env).BITBUCKET_ACCESS_TOKEN);
   return {
     available: () => store.available(),
-    /** The saved token, else the environment variable for that host. */
-    get: (host: TokenHost): string | undefined => store.get(host) ?? (environment(host) || undefined),
-    /** Whether a token is saved in the app (not just in the environment). */
-    saved: (host: TokenHost): boolean => store.ids().includes(host),
-    set: (host: TokenHost, token: unknown): void => store.set(host, validateToken(token)),
-    forget: (host: TokenHost): void => store.forget(host),
+    /** The token saved for this server, else the environment variable for that kind of server. */
+    get: (kind: TokenKind, host?: string): string | undefined => {
+      let key: string;
+      try { key = tokenKey(kind, host); } catch { return environment(kind) || undefined; }
+      return store.get(key) ?? (environment(kind) || undefined);
+    },
+    /** Whether a token is saved in the app for this server (not just in the environment). */
+    saved: (kind: TokenKind, host?: string): boolean => store.ids().includes(tokenKey(kind, host)),
+    set: (kind: TokenKind, host: unknown, token: unknown): void => store.set(tokenKey(kind, host), validateToken(token)),
+    forget: (kind: TokenKind, host: unknown): void => store.forget(tokenKey(kind, host)),
   };
 }

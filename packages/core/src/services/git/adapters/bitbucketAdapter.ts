@@ -88,7 +88,8 @@ export function createBitbucketAdapter(run: CliRunner, remote: Pick<GitRemote, '
     async listReviewComments(cwd, pr) {
       // Bitbucket has no "collaborator" label on a comment; the pull request's reviewers are who may be asked.
       const detail = parse(await call(cwd, { url: `${repo}/pullrequests/${pr.number}` }, 'Could not read the pull request'), 'a pull request') as { participants?: Array<{ role?: unknown; user?: { uuid?: unknown } }> };
-      const trusted = new Set((detail.participants ?? []).filter(entry => entry?.role === 'REVIEWER').map(entry => String(entry.user?.uuid ?? '')));
+      // A reviewer without an id must never make "no author" a trusted author.
+      const trusted = new Set((detail.participants ?? []).filter(entry => entry?.role === 'REVIEWER').map(entry => String(entry.user?.uuid ?? '')).filter(id => id !== ''));
       const page = parse(await call(cwd, { url: `${repo}/pullrequests/${pr.number}/comments`, query: { pagelen: String(PR_LIMITS.comments), sort: '-created_on' } }, 'Could not read the review comments'), 'review comments') as { values?: unknown[] };
       return (page.values ?? []).flatMap((entry): ReviewComment[] => {
         const raw = (entry ?? {}) as { id?: unknown; deleted?: unknown; content?: { raw?: unknown }; user?: { uuid?: unknown; display_name?: unknown }; inline?: { path?: unknown; to?: unknown } };
@@ -96,7 +97,7 @@ export function createBitbucketAdapter(run: CliRunner, remote: Pick<GitRemote, '
         return [{
           id: String(raw.id),
           author: String(raw.user?.display_name ?? 'someone'),
-          fromCollaborator: trusted.has(String(raw.user?.uuid ?? '')),
+          fromCollaborator: typeof raw.user?.uuid === 'string' && raw.user.uuid !== '' && trusted.has(raw.user.uuid),
           body: raw.content.raw.slice(0, PR_LIMITS.commentChars),
           file: typeof raw.inline?.path === 'string' ? raw.inline.path : undefined,
           line: typeof raw.inline?.to === 'number' ? raw.inline.to : undefined,

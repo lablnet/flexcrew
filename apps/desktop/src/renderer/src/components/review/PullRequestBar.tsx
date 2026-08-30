@@ -41,7 +41,7 @@ export function PullRequestBar({ pr }: { pr: PullRequestController }) {
           </select>
         </label>
       )}
-      {model.askToken && <TokenField busy={pr.busy} label={model.askToken === 'bitbucket-server' ? 'Bitbucket Server' : 'Bitbucket'} onSave={token => pr.saveToken(model.askToken!, token)} />}
+      {model.askToken && <TokenField busy={pr.busy} label={model.askToken.kind === 'bitbucket-server' ? 'Bitbucket Server' : 'Bitbucket'} onSave={token => pr.saveToken(model.askToken!.kind, model.askToken!.host, token)} />}
       {model.failingChecks.length > 0 && <p aria-label="Failing checks" className="m-0 mt-1 truncate text-[11px] text-red-400" title={model.failingChecks.join(', ')}>Failing: {model.failingChecks.join(', ')}</p>}
       {(pr.error || model.hint) && <p className={`m-0 mt-1 text-[11px] ${pr.error ? 'text-amber-300' : 'text-subtle'}`}>{pr.error ?? model.hint}</p>}
       {pr.form && (

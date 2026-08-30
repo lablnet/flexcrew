@@ -559,8 +559,8 @@ export interface AgentApi {
   draftPullRequest: () => Promise<{ title: string; body: string; fromModel: boolean }>;
   /** Push the branch and open the pull request (or the host's page when FlexCrew cannot create it). */
   createPullRequest: (input: { title: string; body: string; draft: boolean }) => Promise<import('./pullRequest.js').CreatePullRequestOutcome>;
-  savePullRequestToken: (host: string, token: string) => Promise<import('./pullRequest.js').PullRequestView>;
-  forgetPullRequestToken: (host: string) => Promise<import('./pullRequest.js').PullRequestView>;
+  savePullRequestToken: (kind: string, host: string, token: string) => Promise<import('./pullRequest.js').PullRequestView>;
+  forgetPullRequestToken: (kind: string, host: string) => Promise<import('./pullRequest.js').PullRequestView>;
   setPullRequestHostKind: (host: string, kind: string) => Promise<import('./pullRequest.js').PullRequestView>;
   mergePullRequestWhenReady: () => Promise<import('./pullRequest.js').PullRequestView>;
   setPullRequestAutoFix: (on: boolean) => Promise<import('./pullRequest.js').PullRequestView>;

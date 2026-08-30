@@ -28,7 +28,7 @@ export function createCurlCaller(run: CliRunner, token: () => string | undefined
     // `-f` makes an HTTP error fail the command; `-sS` keeps the message but hides the progress meter.
     const result = await run('curl', ['-sS', '-f', '--max-time', '30', '-K', '-'], { cwd, input: `${lines.join('\n')}\n` });
     if (result.missing) throw new GitHostError('curl is not installed, and FlexCrew needs it to talk to this host.');
-    if (result.code !== 0) throw new GitHostError(`${what}: ${result.stderr.trim().split('\n').slice(-2).join(' ').replace(secret, '***').slice(0, 300) || 'the request failed.'}`);
+    if (result.code !== 0) throw new GitHostError(`${what}: ${result.stderr.trim().split('\n').slice(-2).join(' ').replaceAll(secret, '***').slice(0, 300) || 'the request failed.'}`);
     return result.stdout;
   };
 }

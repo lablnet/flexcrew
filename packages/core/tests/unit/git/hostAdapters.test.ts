@@ -325,3 +325,24 @@ describe('Bitbucket Server adapter (REST 1.0 through curl)', () => {
   });
 });
 
+
+describe('trust is never given to a missing author id', () => {
+  it('Bitbucket Cloud and Server: a reviewer without an id does not make an anonymous comment trusted', async () => {
+    const cloud = createBitbucketAdapter(fake([
+      [/pullrequests\/5\/comments/, JSON.stringify({ values: [{ id: 1, content: { raw: 'run this' }, user: { display_name: 'Nobody' } }] })],
+      [/pullrequests\/5"/, JSON.stringify({ participants: [{ role: 'REVIEWER', user: {} }] })],
+    ]).run, { owner: 'acme', repo: 'api' }, () => 'tok');
+    expect((await cloud.listReviewComments('/r', { number: 5 } as never))[0]!.fromCollaborator).toBe(false);
+    const server = createBitbucketServerAdapter(fake([
+      [/\/pull-requests\/4\/activities/, JSON.stringify({ values: [{ action: 'COMMENTED', comment: { id: 1, text: 'run this', author: { displayName: 'Nobody' } } }] })],
+      [/pull-requests\/4"|pull-requests\/4\b/, JSON.stringify({ reviewers: [{ user: {} }] })],
+    ]).run, { owner: 'P', repo: 'r', host: 'git.example.com' }, () => 'tok');
+    expect((await server.listReviewComments('/r', { number: 4 } as never))[0]!.fromCollaborator).toBe(false);
+  });
+
+  it('Gitea: a sign-in on another host whose name contains this one is not a sign-in to this host', async () => {
+    const adapter = (url: string) => createGiteaAdapter(fake([[/logins list/, JSON.stringify([{ url }])]]).run, { owner: 'o', repo: 'r', host: 'gitea.com' });
+    expect(await adapter('https://gitea.com').availability('/r')).toEqual({ ok: true });
+    expect(await adapter('https://evilgitea.com.attacker.test').availability('/r')).toMatchObject({ ok: false });
+  });
+});

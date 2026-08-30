@@ -6,6 +6,7 @@ setFlexCrewSettingsResolver(key => desktopSettings.runtimeValue(key));
 import { app, BrowserWindow, Tray, Menu, nativeImage } from 'electron';
 import { openExternalSafe } from './safeExternal.js';
 import { isPopoutPage } from './popoutPage.js';
+import { agentReadiness } from './agentReadiness.js';
 import { join, dirname } from 'path';
 import { existsSync } from 'fs';
 import { fileURLToPath } from 'url';
@@ -224,7 +225,8 @@ app.whenReady().then(() => {
   registerDeepLinkProtocol();
   const launchLink = process.platform === 'darwin' ? undefined : findDeepLinkArgument(process.argv);
   if (launchLink) deepLinks.push(launchLink);
-  deepLinks.markReady();
+  // A link that launched the app waits until the window's chat has started.
+  agentReadiness.whenReady(() => deepLinks.markReady());
   createTray(logoPath);
   try {
     // Shows the Crew only when enabled and not explicitly hidden by the user last time.

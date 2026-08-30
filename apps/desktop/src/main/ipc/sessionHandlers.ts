@@ -1,6 +1,7 @@
 import { gitHostTokens } from '../git/gitHostTokensRuntime.js';
 import { parseTokenKind } from '../git/gitHostTokens.js';
 import { type IpcMainInvokeEvent } from 'electron';
+import { agentReadiness } from '../agentReadiness.js';
 import { parseStagedBlobs, validateExistingAttachments } from '../attachmentValidation.js';
 import {
   initAgent,
@@ -82,6 +83,7 @@ export function registerSessionIpcHandlers(
     }
     await sideChat.detach();
     const state = await initAgent(projectRoot);
+    agentReadiness.markReady();
     // Once per window: tidy worktrees nobody has used for a month (never ones that hold work).
     if (!sweptWorktrees) {
       sweptWorktrees = true;

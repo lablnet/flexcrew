@@ -1,7 +1,7 @@
 import { gitHostTokens } from '../git/gitHostTokensRuntime.js';
 import { parseTokenHost } from '../git/gitHostTokens.js';
 import { type IpcMainInvokeEvent } from 'electron';
-import { validateExistingAttachments } from '../attachmentValidation.js';
+import { parseStagedBlobs, validateExistingAttachments } from '../attachmentValidation.js';
 import {
   initAgent,
   listSessions,
@@ -151,11 +151,14 @@ export function registerSessionIpcHandlers(
     'agent:send-message',
     async (
       _e,
-      text: string,
-      attachmentInputs?: StagedAttachmentInput[],
+      text: unknown,
+      attachmentInputs?: unknown,
       existingAttachments?: import('@flexcrew/core/types/attachment.js').MessageAttachment[],
       chat?: unknown
     ) => {
+      if (typeof text !== 'string') throw new Error('Invalid message.');
+      // Contents sent along with a message are untrusted like any pasted file: base64 only, never a path on this computer.
+      const staged: StagedAttachmentInput[] | undefined = attachmentInputs === undefined || attachmentInputs === null ? undefined : parseStagedBlobs(attachmentInputs);
       // Already-staged attachments come from the renderer: they must belong to this chat's store.
       const sessionName = getCurrentState()?.sessionName;
       // Written for a chat that is not open any more: refused, never sent to the wrong chat.
@@ -164,7 +167,7 @@ export function registerSessionIpcHandlers(
       // At the cap on working chats a message is not an error: the queue keeps it and offers it
       // again until a slot is free. A slash command never waits, so it still gets the explanation.
       if (isAtRunningCap() && !text.trimStart().startsWith('/')) return { started: false, waitingForSlot: true, state: getCurrentState() } satisfies SendMessageResult;
-      const started = await sendUserMessage(text, attachmentInputs, attachments);
+      const started = await sendUserMessage(text, staged?.length ? staged : undefined, attachments);
       return { started, state: getCurrentState() } satisfies SendMessageResult;
     }
   );

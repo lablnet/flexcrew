@@ -52,11 +52,13 @@ export function chooseTestCommand(offered: OfferedTestCommand[], name?: string):
  * Vitest and Jest (`-t`, through `--` for package scripts), pytest (`-k`), Go (`-run`), Cargo
  * (the name) and Mocha (`--grep`). The name is quoted for the shell; null means "run them all".
  */
-export function singleTestCommand(command: string, failure: { name: string }, script?: string, filter?: string): string | null {
+export function singleTestCommand(command: string, failure: { name: string }, script?: string, filter?: string, shell: 'posix' | 'cmd' = 'posix'): string | null {
   const name = failure.name.trim();
   // A runner's own path or a suite heading in the name is not a filter; keep to a plain test title.
   if (!name || name.length > 200 || /[\0\n\r]/.test(name)) return null;
-  const pattern = shellQuote(name);
+  // cmd.exe (a local run on Windows) ignores single quotes and acts on `& | < > ^ % !`: such a name is never put on a line.
+  if (shell === 'cmd' && /[&|<>^%!"'`]/.test(name)) return null;
+  const pattern = shell === 'cmd' ? `"${name}"` : shellQuote(name);
   // The project said how: its own template wins over any guess.
   if (filter) return filter.split('{name}').join(pattern);
   const words = command.trim();
@@ -69,7 +71,8 @@ export function singleTestCommand(command: string, failure: { name: string }, sc
   if (/\bpytest\b/.test(runner)) return `${words}${tail}-k ${pattern}`;
   if (isScript) return null;
   if (/^go test\b/.test(words)) return `${words} -run ${shellQuote(`^${name.replace(/[^A-Za-z0-9_]/g, '_')}$`)}`;
-  if (/^cargo test\b/.test(words)) return `${words} ${pattern}`;
+  // `--` so a name that starts with a dash is a filter for the test program, never an option of cargo.
+  if (/^cargo test\b/.test(words)) return `${words} -- ${pattern}`;
   return null;
 }
 

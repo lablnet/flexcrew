@@ -81,3 +81,16 @@ describe('a project-supplied filter for one test', () => {
     expect(singleTestCommand('vitest run', { name: 'a' }, undefined, 'my-runner --only {name}')).toBe(`my-runner --only 'a'`);
   });
 });
+
+describe('single test command on Windows and with cargo', () => {
+  it('quotes for cmd.exe and refuses names cmd would act on, while a POSIX shell keeps single quotes', async () => {
+    const { singleTestCommand } = await import('../../../src/services/testing/testCommands.js');
+    expect(singleTestCommand('npx vitest run', { name: 'adds up' }, undefined, undefined, 'cmd')).toBe('npx vitest run -t "adds up"');
+    for (const name of ['a & calc', 'a | b', 'x > y', '%PATH%', 'it^s', 'a!b', "it's"]) expect(singleTestCommand('npx vitest run', { name }, undefined, undefined, 'cmd')).toBeNull();
+    expect(singleTestCommand('npx vitest run', { name: 'a & b' }, undefined, undefined, 'posix')).toBe(`npx vitest run -t 'a & b'`);
+  });
+  it('puts -- before the cargo filter so a leading dash is not an option', async () => {
+    const { singleTestCommand } = await import('../../../src/services/testing/testCommands.js');
+    expect(singleTestCommand('cargo test', { name: '--help' })).toBe(`cargo test -- '--help'`);
+  });
+});

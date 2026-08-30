@@ -30,6 +30,7 @@ export function getRemoteTestRunManager(connection: RemoteConnection, ssh: SshOp
       processes: createRemoteProcessFactory(connection, ssh),
       // The machine has its own environment; ssh takes what it needs itself.
       environment: () => ({}),
+      posixShell: true,
       now: () => Date.now(),
       setTimer: (action, ms) => {
         const handle = setTimeout(action, ms);

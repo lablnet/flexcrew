@@ -61,6 +61,8 @@ export interface TestRunManagerDeps {
   environment(): NodeJS.ProcessEnv;
   now(): number;
   setTimer(action: () => void, ms: number): () => void;
+  /** The command line is run by a POSIX shell even when this process is on Windows (a machine reached over ssh or WSL). */
+  posixShell?: boolean;
 }
 
 export class TestRunError extends Error {}
@@ -126,7 +128,7 @@ export class TestRunManager {
       const failure = previous?.report?.failures[only.failure];
       if (!failure) throw new TestRunError('That failed test is not in the last run any more. Run all the tests again.');
       const base = this.entries.get(owner)!.base;
-      const narrowed = singleTestCommand(base.command, failure, base.script, base.filter);
+      const narrowed = singleTestCommand(base.command, failure, base.script, base.filter, this.deps.posixShell || process.platform !== 'win32' ? 'posix' : 'cmd');
       if (!narrowed) throw new TestRunError('This project\'s test runner cannot run one test on its own. Run all the tests again.');
       commandLine = narrowed;
       label = `${previous!.command?.name.split(': ')[0] ?? chosen.name}: ${failure.name.slice(0, 60)}`;

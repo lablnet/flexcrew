@@ -200,6 +200,8 @@ export function registerIpcHandlers(getPrimaryWindow?: () => BrowserWindow | nul
     const state = getCurrentState();
     const targetSession = patch.targetSessionName?.trim() || state?.sessionName;
     if (!targetSession) return null;
+    // The chat name is a storage key: a plain name only, never a path.
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(targetSession)) throw new Error('Invalid chat name.');
     return patchDiagramDocument(targetSession, patch);
   });
 
@@ -233,7 +235,12 @@ export function registerIpcHandlers(getPrimaryWindow?: () => BrowserWindow | nul
 
   handle('datahub:export-comparison', async (_e, options: import('@flexcrew/core/types/datahubComparison.js').ExportComparisonOptions) => {
     const state = getCurrentState();
-    const exportDir = options.outputDir || state?.projectRoot || process.cwd();
+    // A folder to write to is chosen by the host: the project folder, or a folder inside it.
+    const base = state?.projectRoot || process.cwd();
+    const requested = typeof options.outputDir === 'string' && options.outputDir ? path.resolve(options.outputDir) : base;
+    const relative = path.relative(base, requested);
+    if (relative.startsWith('..') || path.isAbsolute(relative)) throw new Error('Choose a folder inside the project folder.');
+    const exportDir = requested;
     return exportComparisonToFile({ ...options, outputDir: exportDir });
   });
 }

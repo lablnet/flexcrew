@@ -511,7 +511,8 @@ export function createDesktopWorkspaces({
     rootDir: string,
     relativePath?: string
   ): DesktopAgentState['workspaceFiles'] {
-    const root = path.resolve(rootDir);
+    // Only a folder the app is showing may be listed; the renderer's string is not trusted.
+    const root = resolveViewablePath(rootDir);
     return listFolderContents(root, relativePath ?? '').map((f) => ({
       name: f.name,
       path: f.path,

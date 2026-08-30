@@ -110,6 +110,15 @@ export interface SshOptions {
 /** Options, or a function that gives them when ssh is about to run (so a password saved later is used by chats that are already open). */
 export type SshOptionsSource = SshOptions | (() => SshOptions);
 
+/**
+ * Where a connection goes: kind, host, user, port and jump host. A saved password belongs to one such
+ * address; a copy of the machine kept by an older chat (same id, old host) must not get the password of
+ * the machine as it is now.
+ */
+export function connectionAddressKey(connection: RemoteConnection): string {
+  return JSON.stringify([connection.kind, connection.host, connection.user ?? null, connection.port ?? null, connection.jumpHost ?? null]);
+}
+
 export function resolveSshOptions(source: SshOptionsSource | undefined): SshOptions {
   return typeof source === 'function' ? source() : source ?? {};
 }

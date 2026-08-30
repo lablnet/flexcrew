@@ -146,7 +146,7 @@ function createWindow(logoPath: string): BrowserWindow {
   dataHubBrowser.attachWindow(mainWindow);
   setDataHubBrowserBridge(createAgentBrowserBridge(dataHubBrowser));
   // ssh asks for a saved password through its own helper; the secret stays in the main process.
-  setSshSecretProvider(id => remotePasswords.get(id));
+  setSshSecretProvider((id, addressKey) => remotePasswords.get(id, addressKey));
   setBackgroundBrowser(backgroundBrowserHost);
   setDesignComparer(createDesktopDesignComparer());
 

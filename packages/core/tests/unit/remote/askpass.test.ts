@@ -4,7 +4,7 @@ import * as path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ensureAskpassScript, setSshSecretProvider, sshOptionsFor } from '../../../src/services/remote/askpass.js';
-import { normalizeConnection, resolveSshOptions, sshChildEnvironment, sshCommandArgs } from '../../../src/services/remote/connection.js';
+import { connectionAddressKey, normalizeConnection, resolveSshOptions, sshChildEnvironment, sshCommandArgs } from '../../../src/services/remote/connection.js';
 import { nodeRemoteExec } from '../../../src/services/remote/remoteExec.js';
 
 const posix = process.platform !== 'win32';
@@ -75,7 +75,7 @@ describe('ssh with a saved password', () => {
   it('is used only for an ssh machine that has a saved password, and is looked up when ssh runs', () => {
     expect(sshOptionsFor(ssh).askpass).toBeUndefined();
     let saved: string | null = null;
-    setSshSecretProvider(id => (id === ssh.id ? saved : null));
+    setSshSecretProvider((id, addressKey) => (id === ssh.id && addressKey === connectionAddressKey(ssh) ? saved : null));
     const later = () => sshOptionsFor(ssh);
     expect(resolveSshOptions(later).askpass).toBeUndefined();
     saved = 'typed once';

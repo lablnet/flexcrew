@@ -53,23 +53,31 @@ export function createRemotePasswords(deps: { file: string; vault: PasswordVault
       try { return !!deps.vault.get(readIndex()[id]); } catch { return false; }
     }),
 
-    /** The password of a machine, or null. For the ssh helper only; never sent to the renderer. */
-    get(connectionId: string): string | null {
+    /**
+     * The password of a machine, or null. For the ssh helper only; never sent to the renderer. When the machine's
+     * address is given it must be the one the password was saved for.
+     */
+    get(connectionId: string, addressKey?: string): string | null {
       try {
-        return deps.vault.get(readIndex()[connectionId]) ?? null;
+        const stored = deps.vault.get(readIndex()[connectionId]);
+        if (stored === undefined) return null;
+        const split = stored.indexOf('\n');
+        // A password has no line break (see `validatePassword`), so a stored line break marks "address, then password".
+        if (split === -1) return stored;
+        return addressKey === undefined || stored.slice(0, split) === addressKey ? stored.slice(split + 1) : null;
       } catch {
         return null;
       }
     },
 
     /** Save (or replace) the password of a machine. */
-    set(connectionId: string, password: unknown): void {
+    set(connectionId: string, password: unknown, addressKey?: string): void {
       const secret = validatePassword(password);
       if (!deps.vault.available()) throw new RemotePasswordError('Secure storage is unavailable. Unlock your system keyring to save a password.');
       const index = readIndex();
       if (!(connectionId in index) && Object.keys(index).length >= PASSWORD_LIMITS.machines) throw new RemotePasswordError('Too many saved passwords.');
       const previous = index[connectionId];
-      index[connectionId] = deps.vault.put(secret, false);
+      index[connectionId] = deps.vault.put(addressKey === undefined ? secret : `${addressKey}\n${secret}`, false);
       writeIndex(index);
       if (previous) { try { deps.vault.remove(previous); } catch { /* the old secret is unreachable now either way */ } }
     },

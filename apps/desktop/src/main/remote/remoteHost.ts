@@ -12,7 +12,7 @@ import {
   REMOTE_LIMITS, RemoteConnectionError, interactiveShellLine, normalizeConnection, parseConnections, type RemoteConnection,
 } from '@flexcrew/core/services/remote/connection.js';
 import { nodeRemoteExec, testConnection } from '@flexcrew/core/services/remote/remoteExec.js';
-import { shellQuote } from '@flexcrew/core/services/remote/connection.js';
+import { connectionAddressKey, shellQuote } from '@flexcrew/core/services/remote/connection.js';
 import { RemoteFolderError, normalizeRemoteFolder } from './remoteChats.js';
 import { createRemotePasswords, type RemotePasswords } from './remotePasswords.js';
 import { sshOptionsFor } from '@flexcrew/core/services/remote/askpass.js';
@@ -29,7 +29,7 @@ export interface RemoteHostDeps {
 }
 
 /** The parts of a machine a saved password is for: the same secret must never go to a different address. */
-const addressOf = (connection: RemoteConnection) => JSON.stringify([connection.kind, connection.host, connection.user ?? null, connection.port ?? null, connection.jumpHost ?? null]);
+const addressOf = connectionAddressKey;
 
 export function createRemoteHost(deps: RemoteHostDeps) {
   async function read(): Promise<RemoteConnection[]> {
@@ -84,7 +84,7 @@ export function createRemoteHost(deps: RemoteHostDeps) {
       const connection = await find(id);
       if (connection.kind !== 'ssh') throw new RemoteConnectionError('Only SSH machines use a password.');
       if (!deps.passwords) throw new RemoteConnectionError('Saved passwords are not available.');
-      deps.passwords.set(connection.id, password);
+      deps.passwords.set(connection.id, password, addressOf(connection));
       return this.passwordState();
     },
 

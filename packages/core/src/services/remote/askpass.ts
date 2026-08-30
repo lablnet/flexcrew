@@ -8,10 +8,10 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { remoteControlDir } from './controlDir.js';
-import type { RemoteConnection, SshOptions } from './connection.js';
+import { connectionAddressKey, type RemoteConnection, type SshOptions } from './connection.js';
 
 /** The saved password of a machine, or null. Supplied by the host (the desktop keeps them OS-encrypted). */
-export type SshSecretProvider = (connectionId: string) => string | null;
+export type SshSecretProvider = (connectionId: string, addressKey: string) => string | null;
 
 let provider: SshSecretProvider | null = null;
 
@@ -56,7 +56,7 @@ export function ensureAskpassScript(directory: string | undefined = remoteContro
 export function sshOptionsFor(connection: RemoteConnection): SshOptions {
   const options: SshOptions = { controlDir: remoteControlDir() };
   if (connection.kind !== 'ssh' || !provider) return options;
-  const secret = provider(connection.id);
+  const secret = provider(connection.id, connectionAddressKey(connection));
   const script = secret ? ensureAskpassScript() : null;
   return secret && script ? { ...options, askpass: { script, secret } } : options;
 }

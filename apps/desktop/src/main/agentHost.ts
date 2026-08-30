@@ -873,6 +873,8 @@ export function openChatWindowInApp(contents: Electron.WebContents): void {
   const chat = chatWindows.chatOf(contents);
   if (!chat) throw new Error('This window is not showing a chat.');
   chatWindows.close(chat);
+  // The window reports closing a moment later; the chat must be released now, or the main window refuses to open it.
+  hosts.closeDetached(chat);
   focusPrimaryWindow();
   sendToPrimaryWindow('chat-window:open-in-main', { sessionName: chat });
 }

@@ -1,4 +1,5 @@
 import { PaneWindowButton } from '../dock/PaneWindowButton.js';
+import { useDiffModelPruning } from '../../hooks/useDiffModelPruning.js';
 import { guardDispose } from '../../lib/safeDispose.js';
 import { useTheme } from '@flexcrew/ui';
 import { DiffEditor } from '@monaco-editor/react';
@@ -28,6 +29,7 @@ interface TimelineDialogProps {
 /** Turns of a Code chat, what each changed, and "fork from here". Markup only; state is in `useTimeline`. */
 export function TimelineDialog({ open, timeline, busy, onClose, docked, onDock, onPopOut, onDockBack }: TimelineDialogProps) {
   const { resolvedMode } = useTheme();
+  useDiffModelPruning(open && timeline.change ? [`timeline-before/${timeline.selected}/${timeline.change.path}`, `timeline-after/${timeline.selected}/${timeline.change.path}`] : [], ['timeline-before/', 'timeline-after/']);
   if (!open) return null;
   const turns = timeline.view?.turns ?? [];
   const turn = turns.find(entry => entry.index === timeline.selected) ?? null;
@@ -124,7 +126,7 @@ export function TimelineDialog({ open, timeline, busy, onClose, docked, onDock, 
                   onMount={guardDispose}
                   originalModelPath={`timeline-before/${timeline.selected}/${change.path}`}
                   modifiedModelPath={`timeline-after/${timeline.selected}/${change.path}`}
-                  options={{ readOnly: true, renderSideBySide: true, minimap: { enabled: false }, scrollBeyondLastLine: false }}
+                  options={{ readOnly: true, renderSideBySide: true, minimap: { enabled: false }, scrollBeyondLastLine: false, automaticLayout: true }}
                 />
               )}
             </div>

@@ -4,7 +4,8 @@ import { FitAddon } from '@xterm/addon-fit';
 
 /** Colours for the terminal, read from the themed element it sits in (never hard-coded). */
 function themeFrom(element: HTMLElement) {
-  const style = getComputedStyle(element);
+  // The element's own window: a terminal popped out into a window of its own has that window's styles.
+  const style = (element.ownerDocument.defaultView ?? window).getComputedStyle(element);
   return { background: style.backgroundColor, foreground: style.color, cursor: style.color, selectionBackground: style.getPropertyValue('--terminal-selection').trim() || undefined };
 }
 
@@ -54,6 +55,9 @@ export function useXterm(tabId: string, initialOutput: string) {
     syncSize();
     const observer = new view.ResizeObserver(syncSize);
     observer.observe(container);
+    // A theme change (light/dark, a custom theme) changes the root's attributes; the terminal follows it.
+    const themeObserver = new view.MutationObserver(() => { terminal.options.theme = themeFrom(container); });
+    themeObserver.observe(container.ownerDocument.documentElement, { attributes: true, attributeFilter: ['class', 'style', 'data-theme'] });
 
     const offEvents = window.agentApi.onTerminalEvent(event => {
       if (event.kind === 'output' && event.tabId === tabId) terminal.write(event.data);
@@ -65,6 +69,7 @@ export function useXterm(tabId: string, initialOutput: string) {
 
     return () => {
       observer.disconnect();
+      themeObserver.disconnect();
       offEvents();
       typing.dispose();
       terminal.dispose();

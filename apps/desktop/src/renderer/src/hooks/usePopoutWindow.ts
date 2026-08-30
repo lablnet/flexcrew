@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { MIRRORED_ROOT_ATTRIBUTES, popoutFeatures } from '../lib/popout.js';
 
 /** Whether a node of the document head carries styles (a stylesheet link or a style element). */
@@ -85,11 +85,14 @@ const GIVE_UP_MS = 10_000;
  */
 export function usePopoutWindow(title: string, onClosed: () => void): HTMLElement | null {
   const [container, setContainer] = useState<HTMLElement | null>(null);
+  // The latest callback, so a parent that passes a new function each render never reopens the window.
+  const closedRef = useRef(onClosed);
+  closedRef.current = onClosed;
 
   useEffect(() => {
     const popup = window.open('./popout.html', '_blank', popoutFeatures());
     if (!popup) {
-      onClosed();
+      closedRef.current();
       return;
     }
     let finished = false;
@@ -98,10 +101,12 @@ export function usePopoutWindow(title: string, onClosed: () => void): HTMLElemen
     const finish = () => {
       if (finished) return;
       finished = true;
-      timers.forEach(window.clearInterval);
+      timers.forEach(id => window.clearInterval(id));
       stopMirroring?.();
+      // A window that never showed our page (or is still open after we gave up) must not stay on screen.
+      if (!popup.closed) popup.close();
       setContainer(null);
-      onClosed();
+      closedRef.current();
     };
     // The window starts blank and then loads the page, and the blank page's own "page hide" must not
     // count as closing; so wait for the real page, and notice a closed window by asking it.
@@ -124,7 +129,7 @@ export function usePopoutWindow(title: string, onClosed: () => void): HTMLElemen
     return () => {
       window.removeEventListener('beforeunload', closePopup);
       finished = true;
-      timers.forEach(window.clearInterval);
+      timers.forEach(id => window.clearInterval(id));
       stopMirroring?.();
       closePopup();
     };

@@ -52,7 +52,11 @@ export function useTimeline({ open, sessionName, onForked, onClose }: TimelineOp
       if (!stale) { setChanges([]); setError(ipcErrorMessage(failure, 'That turn\'s changes could not be loaded.')); }
     });
     return () => { stale = true; };
-  }, [open, selected]);
+    // `sessionName`: another chat may have a turn with the same number; its diff must be read again.
+  }, [open, selected, sessionName]);
+
+  // A pending "restore files" confirmation and its result belong to one chat.
+  useEffect(() => { setConfirmRestore(null); setNotice(null); }, [sessionName]);
 
   const fork = useCallback(async (turn: number) => {
     setBusy(true);

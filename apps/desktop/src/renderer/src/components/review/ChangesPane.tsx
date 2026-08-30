@@ -1,4 +1,5 @@
 import { PaneWindowButton } from '../dock/PaneWindowButton.js';
+import { useDiffModelPruning } from '../../hooks/useDiffModelPruning.js';
 import { guardDispose } from '../../lib/safeDispose.js';
 import { useTheme } from '@flexcrew/ui';
 import { DiffEditor } from '@monaco-editor/react';
@@ -36,8 +37,10 @@ interface ChangesPaneProps {
  */
 export function ChangesPane({ open, pane, pullRequest, busy, onClose, docked, onDock, onPopOut, onDockBack }: ChangesPaneProps) {
   const { resolvedMode } = useTheme();
-  if (!open) return null;
   const { changes, selected } = pane;
+  // Hooks stay above the early return. Models of files no longer shown are dropped.
+  useDiffModelPruning(open && selected ? [`changes-before/${selected.path}`, `changes-after/${selected.path}`] : [], ['changes-before/', 'changes-after/']);
+  if (!open) return null;
   const reason = selected ? omittedReason(selected) : null;
   return (
     <PaneFrame docked={docked} label="Changes" onClose={onClose}

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useReducer, useState } from 'react';
+import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import type { DesktopAgentState } from '../../../shared/types/index.js';
 import type { MessageAttachment } from '@flexcrew/core/types/attachment.js';
 import type { PendingApproval } from '../../../shared/types/approval.js';
@@ -45,6 +45,9 @@ export function useLiveChat(api: LiveChatApi | null) {
   const [attachments, setAttachments] = useState<MessageAttachment[]>([]);
   const [attachError, setAttachError] = useState<string | null>(null);
   const [held, setHeld] = useState(false);
+  // The chat that is shown now. An answer that arrives after another chat was shown belongs to the old one and is dropped.
+  const shown = useRef(api);
+  shown.current = api;
 
   useEffect(() => {
     dispatch({ type: 'reset' });
@@ -73,6 +76,7 @@ export function useLiveChat(api: LiveChatApi | null) {
     dispatch({ type: 'sending' });
     try {
       const result = await api.send(message, files.length ? [...files] : undefined);
+      if (shown.current !== api) return true;
       if (result.state) dispatch({ type: 'event', channel: 'agent:state', payload: result.state });
       if (!result.started) {
         dispatch({ type: 'error', message: 'The message was not sent. Try again in a moment.' });
@@ -80,6 +84,7 @@ export function useLiveChat(api: LiveChatApi | null) {
       }
       return true;
     } catch (error) {
+      if (shown.current !== api) return true;
       dispatch({ type: 'error', message: ipcErrorMessage(error, 'The message could not be sent.') });
       return false;
     }
@@ -101,7 +106,8 @@ export function useLiveChat(api: LiveChatApi | null) {
     setText('');
     setAttachments([]);
     setHeld(false);
-    if (!(await deliver(message, files))) { setText(message); setAttachments([...files]); }
+    // Put the text back only if it is still the same chat's box.
+    if (!(await deliver(message, files)) && shown.current === api) { setText(message); setAttachments([...files]); }
   }, [api, chat, text, attachments, queue, deliver]);
 
   /** Stage chosen files for this chat; they go out with the next message. */
@@ -110,9 +116,11 @@ export function useLiveChat(api: LiveChatApi | null) {
     setAttachError(null);
     try {
       const staged = await api.stage(files);
+      // Files staged for the chat that was shown before must not be attached to this one.
+      if (shown.current !== api) return;
       setAttachments(current => [...current, ...staged].slice(0, 10));
     } catch (error) {
-      setAttachError(ipcErrorMessage(error, 'The files could not be attached.'));
+      if (shown.current === api) setAttachError(ipcErrorMessage(error, 'The files could not be attached.'));
     }
   }, [api]);
 
@@ -121,8 +129,8 @@ export function useLiveChat(api: LiveChatApi | null) {
     const next = nextBesideMessage(queue, chat, held);
     if (next === null) return;
     setQueue(current => current.slice(1));
-    void deliver(next.text, next.attachments).then(ok => { if (!ok) { setQueue(current => [next, ...current]); setHeld(true); } });
-  }, [queue, chat, held, deliver]);
+    void deliver(next.text, next.attachments).then(ok => { if (!ok && shown.current === api) { setQueue(current => [next, ...current]); setHeld(true); } });
+  }, [queue, chat, held, deliver, api]);
 
   // Stop ends the turn and holds what is waiting until the user sends again or resumes.
   const stop = useCallback(() => { setHeld(true); api?.interrupt(); }, [api]);

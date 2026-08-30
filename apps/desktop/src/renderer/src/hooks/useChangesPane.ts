@@ -28,22 +28,28 @@ export function useChangesPane({ open, sessionName, send, onClose }: ChangesPane
   const [busyPath, setBusyPath] = useState<string | null>(null);
   const nextId = useRef(0);
 
+  // Only the newest request may show its answer: a slow one for the chat that was open before must not replace it.
+  const latest = useRef(0);
   const refresh = useCallback(async () => {
+    const ticket = ++latest.current;
     setLoading(true);
     setError(null);
     try {
       const next = await window.agentApi.getSessionChanges();
+      if (ticket !== latest.current) return;
       setChanges(next);
       setSelectedPath(current => (current && next.files.some(file => file.path === current) ? current : next.files[0]?.path ?? null));
     } catch (failure) {
+      if (ticket !== latest.current) return;
       setChanges(null);
       setError(ipcErrorMessage(failure, 'The changes could not be loaded.'));
     } finally {
-      setLoading(false);
+      if (ticket === latest.current) setLoading(false);
     }
   }, []);
 
-  useEffect(() => { if (open) void refresh(); }, [open, refresh]);
+  // Also when the open chat changes: its changes are loaded again, not left blank.
+  useEffect(() => { if (open) void refresh(); }, [open, refresh, sessionName]);
   // Comments are about one chat's changes; another chat starts clean.
   useEffect(() => { setComments([]); setNote(''); setSelection(null); setChanges(null); setSelectedPath(null); }, [sessionName]);
 

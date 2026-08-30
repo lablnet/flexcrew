@@ -35,7 +35,14 @@ function readDesign(file: string): DesignDocument | null {
   try {
     if (fs.statSync(file).size > MAX_DESIGN_BYTES) return null;
     const doc = JSON.parse(fs.readFileSync(file, 'utf8')) as DesignDocument;
-    return Array.isArray(doc?.artboards) && doc.artboards.length > 0 ? doc : null;
+    // A file on disk is data: every screen must have what the comparison reads from it.
+    const valid = Array.isArray(doc?.artboards) && doc.artboards.length > 0 && doc.artboards.every(board => (
+      !!board && typeof board.id === 'string' && typeof board.name === 'string'
+      && Number.isFinite(board.width) && board.width >= 16 && board.width <= 10_000
+      && Number.isFinite(board.height) && board.height >= 16 && board.height <= 10_000
+      && Array.isArray(board.elements)
+    ));
+    return valid ? doc : null;
   } catch {
     return null;
   }

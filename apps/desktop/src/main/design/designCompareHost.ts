@@ -38,6 +38,23 @@ export function rasterOfImage(image: NativeImage, width: number, height: number)
   return { width, height, data };
 }
 
+/** The origin of a web address (http or https only); null for anything else, including `file:` whose origin is the string "null". */
+export function webOriginOf(address: string): string | null {
+  try {
+    const parsed = new URL(address);
+    return (parsed.protocol === 'http:' || parsed.protocol === 'https:') && parsed.origin !== 'null' ? parsed.origin : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Reject after `ms`, and stop the timer once the work is over so nothing is left waiting. */
+function withTimeout<T>(work: Promise<T>, ms: number, message: string): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<never>((_resolve, reject) => { timer = setTimeout(() => reject(new Error(message)), ms); });
+  return Promise.race([work, timeout]).finally(() => { if (timer) clearTimeout(timer); });
+}
+
 /** Picture of `url` at `width`×`height`. `origin` is the only site it may load from (null: only the page itself). */
 async function capture(url: string, width: number, height: number, origin: string | null, signal?: AbortSignal): Promise<NativeImage> {
   const partition = `design-compare-${randomBytes(6).toString('hex')}`;
@@ -45,7 +62,7 @@ async function capture(url: string, width: number, height: number, origin: strin
   ses.webRequest.onBeforeRequest((details, callback) => {
     let allowed = details.url.startsWith('data:') || details.url.startsWith('blob:');
     if (!allowed && origin) {
-      try { allowed = new URL(details.url).origin === origin; } catch { allowed = false; }
+      allowed = webOriginOf(details.url) === origin;
     }
     callback({ cancel: !allowed });
   });
@@ -61,17 +78,14 @@ async function capture(url: string, width: number, height: number, origin: strin
     contents.setFrameRate(10);
     contents.setWindowOpenHandler(() => ({ action: 'deny' }));
     contents.on('will-navigate', (event, target) => {
-      if (!origin || new URL(target).origin !== origin) event.preventDefault();
+      if (!origin || webOriginOf(target) !== origin) event.preventDefault();
     });
-    await Promise.race([
-      win.loadURL(url),
-      new Promise((_resolve, reject) => setTimeout(() => reject(new Error('The page did not load in time.')), LOAD_TIMEOUT_MS)),
-    ]);
+    await withTimeout(win.loadURL(url), LOAD_TIMEOUT_MS, 'The page did not load in time.');
     // Fonts and first paint, then a short rest so transitions end.
     await Promise.race([contents.executeJavaScript('document.fonts ? document.fonts.ready.then(() => true) : true'), new Promise(resolve => setTimeout(resolve, 3000))]);
     await new Promise(resolve => setTimeout(resolve, SETTLE_MS));
     if (win.isDestroyed()) throw new Error('The check was stopped.');
-    return await Promise.race([contents.capturePage(), new Promise<never>((_resolve, reject) => setTimeout(() => reject(new Error('The picture could not be taken in time.')), 10_000))]);
+    return await withTimeout(contents.capturePage(), 10_000, 'The picture could not be taken in time.');
   } finally {
     signal?.removeEventListener('abort', abort);
     abort();
@@ -99,7 +113,9 @@ export function createDesktopDesignComparer(): DesignComparer {
       const width = Math.min(MAX_SIDE, Math.max(16, Math.round(request.width)));
       const height = Math.min(MAX_SIDE, Math.max(16, Math.round(request.height)));
       const design = await capture(`data:text/html;base64,${Buffer.from(request.designHtml).toString('base64')}`, width, height, null, signal);
-      const build = await capture(request.previewUrl, width, height, new URL(request.previewUrl).origin, signal);
+      const previewOrigin = webOriginOf(request.previewUrl);
+      if (!previewOrigin) throw new Error('The page to check must be a web address (http or https).');
+      const build = await capture(request.previewUrl, width, height, previewOrigin, signal);
       const comparison = compareRasters(rasterOfImage(design, width, height), rasterOfImage(build, width, height));
       const id = randomBytes(8).toString('hex');
       await fs.mkdir(folder(), { recursive: true });

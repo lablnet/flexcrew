@@ -114,3 +114,14 @@ describe('design card and auto-verify note', () => {
     expect(previewPromptNote([info], true)).toContain('all_screens: true');
   });
 });
+
+describe('a design.json that is not a design', () => {
+  it('is refused with a message instead of reaching the comparison', async () => {
+    const dir = path.join(root, '.flexcrew', 'design-handoff', 'design-1');
+    for (const bad of [{ artboards: [{ id: 'a', name: 'Home' }] }, { artboards: [{ id: 'a', name: 'Home', width: 'wide', height: 900, elements: [] }] }, { artboards: [{ id: 'a', name: 'Home', width: 1e9, height: 900, elements: [] }] }]) {
+      fs.writeFileSync(path.join(dir, 'design.json'), JSON.stringify(bad));
+      expect(String(await call({ url: 'http://localhost:5173/' }))).toContain('design.json cannot be read');
+    }
+    expect(requests).toHaveLength(0);
+  });
+});

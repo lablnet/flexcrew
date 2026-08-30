@@ -58,7 +58,7 @@ export function SkillRecorderDialog({ open, recorder, onClose }: { open: boolean
                   value={recorder.note}
                   rows={2}
                   onChange={event => recorder.setNote(event.target.value)}
-                  onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); void recorder.sendNote(); } }}
+                  onKeyDown={event => { if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) { event.preventDefault(); void recorder.sendNote(); } }}
                   className={`${field} resize-none`}
                 />
                 <VoiceInputButton {...recorder.dictation.button} />

@@ -1203,7 +1203,7 @@ try {
     previewRoot = (await evaluate('window.agentApi.getState()')).projectRoot;
     mkdirSync(join(previewRoot, '.flexcrew'), { recursive: true });
     writeFileSync(join(previewRoot, 'preview-server.js'), `require('http').createServer((q, r) => r.end('ok')).listen(process.env.PORT, '127.0.0.1', () => console.log('listening-' + process.env.PORT));`);
-    writeFileSync(join(previewRoot, '.flexcrew', 'launch.json'), JSON.stringify({ configurations: [{ name: 'web', command: process.execPath, args: ['preview-server.js'], env: { ELECTRON_RUN_AS_NODE: '1' } }] }));
+    writeFileSync(join(previewRoot, '.flexcrew', 'launch.json'), JSON.stringify({ configurations: [{ name: 'web', command: 'node', args: ['preview-server.js'] }] }));
     await evaluate(`window.agentApi.setPermissionMode('act')`);
     toolResults.length = 0;
     script = [{ tool: 'preview_start', args: { name: 'web' } }, { tool: 'preview_logs', args: { name: 'web' } }, 'Started and checked the preview.'];
@@ -1842,7 +1842,7 @@ esac
       // A dev server for a chat on the machine runs there and its page is forwarded to localhost.
       mkdirSync(join(remoteFolder, '.flexcrew'), { recursive: true });
       writeFileSync(join(remoteFolder, 'remote-server.js'), `require('http').createServer((q, r) => r.end('served from ' + process.cwd())).listen(process.env.PORT, '127.0.0.1', () => console.log('remote-listening-' + process.env.PORT));`);
-      writeFileSync(join(remoteFolder, '.flexcrew', 'launch.json'), JSON.stringify({ configurations: [{ name: 'remote-web', command: process.execPath, args: ['remote-server.js'], env: { ELECTRON_RUN_AS_NODE: '1' } }] }));
+      writeFileSync(join(remoteFolder, '.flexcrew', 'launch.json'), JSON.stringify({ configurations: [{ name: 'remote-web', command: 'node', args: ['remote-server.js'] }] }));
       // Opening a chat starts it from the mode in Settings, so Act mode is chosen again here.
       await evaluate(`window.agentApi.setPermissionMode('act')`);
       toolResults.length = 0;

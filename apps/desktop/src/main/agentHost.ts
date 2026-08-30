@@ -203,6 +203,7 @@ function createHost(): DesktopHost {
     pushState: pushIfOpen,
     hasWorkspaceFolder: mode => workspaces.hasWorkspaceFolder(mode),
     isReloadingSettings: () => settingsReloading,
+    isSecondary: () => hosts.isBeside(host) || hosts.isDetached(host),
     trackTurn: work => externalTurns.track(work),
   });
   return host;

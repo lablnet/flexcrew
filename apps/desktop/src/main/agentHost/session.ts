@@ -12,7 +12,8 @@ import { closeDevServersForOwner } from '@flexcrew/core/services/preview/runtime
 import { closeTerminalsForOwner } from '@flexcrew/core/services/terminal/runtime.js';
 import { closeTestRunsForOwner } from '@flexcrew/core/services/testing/runtime.js';
 import { getBrowserAccessPolicy } from '@flexcrew/core/services/browser/background/bridge.js';
-import { shell, clipboard, Notification } from 'electron';
+import { clipboard, Notification } from 'electron';
+import { openExternalSafe } from '../safeExternal.js';
 import {
   clearFinanceWorkspace,
   providerCatalog,
@@ -279,10 +280,7 @@ export function createDesktopSession(deps: SessionDependencies) {
     setDesktopControlBridge(desktopControlService);
 
     setDesktopBridge({
-      openUrl: async (url) => {
-        await shell.openExternal(url);
-        return true;
-      },
+      openUrl: async (url) => openExternalSafe(url),
       copyToClipboard: async (text) => {
         clipboard.writeText(text);
         return true;

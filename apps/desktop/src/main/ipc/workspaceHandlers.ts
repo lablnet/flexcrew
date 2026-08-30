@@ -23,6 +23,7 @@ import {
   applyWorkspaceFolder,
   listFolderFiles,
   readWorkspaceFile,
+  resolveViewablePath,
   openEditableFile,
   saveEditableFile,
 } from '../agentHost.js';
@@ -119,12 +120,13 @@ export function registerWorkspaceIpcHandlers(
     return artifactPreviewData(file.fullPath);
   });
 
-  handle('agent:open-path-external', async (_e, fullPath: string) => {
-    return shell.openPath(fullPath);
+  // Both hand a path to the operating system, so it must be a file or folder inside a folder the app is showing.
+  handle('agent:open-path-external', async (_e, fullPath: unknown) => {
+    return shell.openPath(resolveViewablePath(fullPath));
   });
 
-  handle('agent:show-item-in-folder', async (_e, fullPath: string) => {
-    shell.showItemInFolder(fullPath);
+  handle('agent:show-item-in-folder', async (_e, fullPath: unknown) => {
+    shell.showItemInFolder(resolveViewablePath(fullPath));
     return true;
   });
 

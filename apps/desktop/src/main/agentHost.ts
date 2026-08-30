@@ -1036,7 +1036,7 @@ export const {
   setCoworkWorkspaces, setCoworkWorkspace, addCoworkFolders, removeCoworkFolder, setCoworkPrimaryFolder,
   setCodeWorkspace, setDesignWorkspace, setDiagramWorkspace, applyWorkspaceFolder, addConnectedFolders, selectCoworkProject,
   createCoworkProject, updateCoworkProject, deleteCoworkProjectById, importCoworkFromChat, pickProjectRoot,
-  listFolderFiles, readWorkspaceFile, openEditableFile, saveEditableFile,
+  listFolderFiles, readWorkspaceFile, resolveViewablePath, openEditableFile, saveEditableFile,
 } = workspaces;
 /** Triggered runs: schedules that work in their own worktree, open a draft pull request, or start from an event. */
 const triggeredRuns = createTriggeredRuns({

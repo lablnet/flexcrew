@@ -585,17 +585,27 @@ export function createDesktopWorkspaces({
     return remote ? remoteRepoAccess(spawnSyncRemote(remote.connection, () => sshOptionsFor(remote.connection))) : localRepoAccess;
   }
 
-  /** Read a workspace file safely for viewing in the editor. */
-  async function readWorkspaceFile(filePath: string, metadataOnly = false): Promise<{ content: string; fullPath: string }> {
-    if (typeof filePath !== 'string' || !filePath || filePath.length > 4096) throw new Error('Enter a valid workspace file path.');
+  /**
+   * The real path of a file or folder inside a viewable root (symlinks resolved), or an error. The root itself counts,
+   * so "show the project folder" works. Used by everything that hands a path from the renderer to the operating system.
+   */
+  function resolveViewablePath(filePath: unknown): string {
+    if (typeof filePath !== 'string' || !filePath || filePath.length > 4096 || filePath.includes('\0')) throw new Error('Enter a valid workspace file path.');
     const roots = viewableRoots();
     const candidates = path.isAbsolute(filePath) ? [filePath] : roots.map(root => path.resolve(root, filePath));
     const resolved = candidates.filter(candidate => fs.existsSync(candidate)).map(candidate => fs.realpathSync(candidate))
       .find(candidate => roots.some(root => {
+        if (candidate === root) return true;
         const relative = path.relative(root, candidate);
         return relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative);
       }));
     if (!resolved) throw new Error(`File is missing or outside the connected workspace: ${filePath}`);
+    return resolved;
+  }
+
+  /** Read a workspace file safely for viewing in the editor. */
+  async function readWorkspaceFile(filePath: string, metadataOnly = false): Promise<{ content: string; fullPath: string }> {
+    const resolved = resolveViewablePath(filePath);
     if (isProtectedSkillPath(resolved)) throw new Error('Protected skill files cannot be opened through the general file viewer.');
     const stat = await fs.promises.stat(resolved);
     if (stat.isDirectory()) {
@@ -614,6 +624,6 @@ export function createDesktopWorkspaces({
     setCoworkPrimaryFolder, setCodeWorkspace, setDesignWorkspace, setDiagramWorkspace, applyWorkspaceFolder,
     addConnectedFolders, selectCoworkProject, createCoworkProject, updateCoworkProject,
     deleteCoworkProjectById, importCoworkFromChat, pickProjectRoot, listFolderFiles,
-    readWorkspaceFile, openEditableFile, saveEditableFile,
+    readWorkspaceFile, resolveViewablePath, openEditableFile, saveEditableFile,
   };
 }

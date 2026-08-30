@@ -67,7 +67,8 @@ describe.runIf(posix)('ptyShellFactory (real pty)', () => {
   it('Ctrl+C stops the running command and keeps the shell', async () => {
     const result = await session(output => output.includes('still-here-42'), shell => {
       shell.write('sleep 60\r');
-      setTimeout(() => { shell.write('\u0003'); shell.write('echo still-here-$((6*7))\r'); }, 600);
+      // Ctrl+C first, and the next command only once the shell has had time to take it: in one write zsh can swallow it.
+      setTimeout(() => { shell.write('\u0003'); setTimeout(() => shell.write('echo still-here-$((6*7))\r'), 500); }, 600);
     });
     expect(result.output).toContain('still-here-42');
     expect(result.code).toBe('open');

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { PullRequestView } from '../../../shared/types/pullRequest.js';
 import { ipcErrorMessage } from '../lib/ipcError.js';
+import { useLatestRequest } from './useLatestRequest.js';
 import { isOpenablePullRequestUrl, pullRequestBarModel } from '../lib/pullRequest.js';
 
 interface PullRequestOptions {
@@ -19,35 +20,41 @@ export function usePullRequest({ active, sessionName }: PullRequestOptions) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState<{ title: string; body: string; draft: boolean } | null>(null);
+  // An answer for the chat that was open before, or older than a newer check, is not shown.
+  const requests = useLatestRequest();
 
   const run = useCallback(async (action: () => Promise<PullRequestView | void>, failure: string) => {
+    const current = requests.begin();
     setBusy(true);
     setError(null);
     try {
       const next = await action();
-      if (next) setView(next);
+      if (current() && next) setView(next);
     } catch (problem) {
-      setError(ipcErrorMessage(problem, failure));
+      if (current()) setError(ipcErrorMessage(problem, failure));
     } finally {
-      setBusy(false);
+      if (current()) setBusy(false);
     }
-  }, []);
+  }, [requests]);
 
   const refresh = useCallback(async () => {
+    const current = requests.begin();
     setLoading(true);
     setError(null);
     try {
-      setView(await window.agentApi.pullRequestStatus());
+      const next = await window.agentApi.pullRequestStatus();
+      if (current()) setView(next);
     } catch (problem) {
+      if (!current()) return;
       setView(null);
       setError(ipcErrorMessage(problem, 'The pull request could not be checked.'));
     } finally {
-      setLoading(false);
+      if (current()) setLoading(false);
     }
-  }, []);
+  }, [requests]);
 
   useEffect(() => { if (active) void refresh(); }, [active, refresh, sessionName]);
-  useEffect(() => { setView(null); setForm(null); setError(null); }, [sessionName]);
+  useEffect(() => { requests.invalidate(); setView(null); setForm(null); setError(null); setBusy(false); setLoading(false); }, [sessionName, requests]);
 
   const startCreate = useCallback(() => void run(async () => {
     setForm({ ...(await window.agentApi.suggestPullRequest()), draft: false });

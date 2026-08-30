@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { RaceOptions, RaceReport } from '../../../shared/types/race.js';
 import { ipcErrorMessage } from '../lib/ipcError.js';
+import { useLatestRequest } from './useLatestRequest.js';
 import { raceStartProblem, toggleRaceModel } from '../lib/race.js';
 
 const REPORT_REFRESH_MS = 3000;
@@ -25,13 +26,17 @@ export function useRace({ open, sessionName, onOpenChat, onRefreshSessions }: Ra
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // A slow report for a race that is no longer the one shown must not replace the newer one.
+  const reports = useLatestRequest();
   const loadReport = useCallback(async (id: string) => {
+    const current = reports.begin();
     try {
-      setReport(await window.agentApi.raceReport(id));
+      const next = await window.agentApi.raceReport(id);
+      if (current()) setReport(next);
     } catch (failure) {
-      setError(ipcErrorMessage(failure, 'The race could not be read.'));
+      if (current()) setError(ipcErrorMessage(failure, 'The race could not be read.'));
     }
-  }, []);
+  }, [reports]);
 
   // On opening: show the race the open chat belongs to, otherwise the form.
   useEffect(() => {

@@ -68,4 +68,15 @@ describe('remote passwords', () => {
     store.set('conn-00000000', 'replaced');
     expect(store.get('conn-00000000')).toBe('replaced');
   });
+
+  it('hands a password only to the address it was saved for', () => {
+    const { store: p } = passwords();
+    p.set('m1', 'pw-for-new-host', '["ssh","new.example.com",null,null,null]');
+    expect(p.get('m1', '["ssh","new.example.com",null,null,null]')).toBe('pw-for-new-host');
+    // An older chat still holds the machine as it was (same id, old host): it gets nothing.
+    expect(p.get('m1', '["ssh","old.example.com",null,null,null]')).toBeNull();
+    // No address asked for (nothing that sends a password): the plain lookup still answers.
+    expect(p.get('m1')).toBe('pw-for-new-host');
+  });
 });
+

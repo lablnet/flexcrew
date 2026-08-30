@@ -109,11 +109,13 @@ function selectRegion(display: Display): Promise<Rect | null> {
   });
 }
 
-async function captureRegion(sessionName: string): Promise<CaptureResult> {
+async function captureRegion(sessionName: string, stillOpen: () => boolean): Promise<CaptureResult> {
   if (!permissionGranted()) return { status: 'permission-needed' };
   const display = screen.getDisplayNearestPoint(screen.getCursorScreenPoint());
   const region = normalizeRegion(await selectRegion(display), display.size);
   if (!region) return { status: 'cancelled' };
+  // The user may have opened another chat while choosing: a picture must not be filed under the one that was open before.
+  if (!stillOpen()) return { status: 'failed', message: 'The chat changed while you were choosing. Take the screenshot again.' };
   // Give the overlay a moment to leave the screen so it is not part of the picture.
   await new Promise(done => setTimeout(done, 150));
   const image = await captureDisplay(display);
@@ -143,10 +145,11 @@ async function listSources(): Promise<{ status: 'ok'; sources: CaptureSource[] }
 async function captureSource(sessionName: string, id: unknown): Promise<CaptureResult> {
   if (!isCaptureSourceId(id)) throw new Error('Choose a screen or window from the list.');
   if (!permissionGranted()) return { status: 'permission-needed' };
-  const primary = screen.getPrimaryDisplay();
+  // Asked at the size of the biggest display: a second screen can be larger than the primary one.
+  const sizes = screen.getAllDisplays().map(display => captureSizeFor(display.size, display.scaleFactor));
   const sources = await desktopCapturer.getSources({
     types: [id.startsWith('screen:') ? 'screen' : 'window'],
-    thumbnailSize: captureSizeFor(primary.size, primary.scaleFactor),
+    thumbnailSize: { width: Math.max(...sizes.map(size => size.width), 1), height: Math.max(...sizes.map(size => size.height), 1) },
     fetchWindowIcons: false,
   });
   const source = sources.find(candidate => candidate.id === id);
@@ -167,7 +170,7 @@ export function registerScreenCaptureHandlers(handle: Handle, deps: ScreenCaptur
 
   handle('capture:list-sources', event => { session(event); return listSources(); });
   handle('capture:source', (event, id: unknown) => captureSource(session(event), id));
-  handle('capture:region', event => captureRegion(session(event)));
+  handle('capture:region', event => { const name = session(event); return captureRegion(name, () => deps.currentSession() === name); });
   handle('capture:open-permission-settings', event => {
     session(event);
     return process.platform === 'darwin' ? shell.openExternal(MACOS_SCREEN_RECORDING_SETTINGS) : undefined;
@@ -194,7 +197,7 @@ export function createScreenshotShortcut(deps: ScreenCaptureDeps) {
     if (!sessionName) return;
     capturing = true;
     try {
-      const result = await captureRegion(sessionName);
+      const result = await captureRegion(sessionName, () => deps.currentSession() === sessionName);
       if (result.status === 'captured') deps.deliver(result.attachments);
       else if (result.status !== 'cancelled') deps.notify(result);
     } catch (error) {

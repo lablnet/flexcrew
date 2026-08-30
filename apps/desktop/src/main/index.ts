@@ -3,7 +3,9 @@ import { setFlexCrewSettingsResolver } from '@flexcrew/core/config/env.js';
 import { desktopSettings } from './settings/settingsService.js';
 import { getHypermachine } from '@flexcrew/core/execution/hypermachine/HypermachineManager.js';
 setFlexCrewSettingsResolver(key => desktopSettings.runtimeValue(key));
-import { app, shell, BrowserWindow, Tray, Menu, nativeImage } from 'electron';
+import { app, BrowserWindow, Tray, Menu, nativeImage } from 'electron';
+import { openExternalSafe } from './safeExternal.js';
+import { isPopoutPage } from './popoutPage.js';
 import { join, dirname } from 'path';
 import { existsSync } from 'fs';
 import { fileURLToPath } from 'url';
@@ -111,15 +113,7 @@ function createTray(logoPath: string) {
 }
 
 /** Our own bundled blank page that a popped-out pane is drawn into (`renderer/popout.html`). */
-function isPopoutPage(url: string): boolean {
-  try {
-    const parsed = new URL(url);
-    const bundled = parsed.protocol === 'file:' || (!!process.env.ELECTRON_RENDERER_URL && parsed.origin === new URL(process.env.ELECTRON_RENDERER_URL).origin);
-    return bundled && parsed.pathname.endsWith('/popout.html');
-  } catch {
-    return false;
-  }
-}
+const isOurPopoutPage = (url: string): boolean => isPopoutPage(url, { bundledFile: join(__dirname, '../renderer/popout.html'), devOrigin: process.env.ELECTRON_RENDERER_URL });
 
 function createWindow(logoPath: string): BrowserWindow {
   const mainWindow = new BrowserWindow({
@@ -162,24 +156,28 @@ function createWindow(logoPath: string): BrowserWindow {
 
   mainWindow.webContents.setWindowOpenHandler((details) => {
     // A pane popped out of the dock opens our own bundled blank page; anything else opens externally.
-    if (isPopoutPage(details.url)) {
+    if (isOurPopoutPage(details.url)) {
       return {
         action: 'allow',
-        overrideBrowserWindowOptions: { width: 460, height: 680, minWidth: 320, minHeight: 320, autoHideMenuBar: true, backgroundColor: '#0c0c0f' },
+        // The page only draws React content portalled in by the main window: no preload, no Node, sandboxed.
+        overrideBrowserWindowOptions: {
+          width: 460, height: 680, minWidth: 320, minHeight: 320, autoHideMenuBar: true, backgroundColor: '#0c0c0f',
+          webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, webviewTag: false, preload: undefined },
+        },
       };
     }
-    shell.openExternal(details.url);
+    // Only web and mail addresses go to the system; `file:`, `smb:` and app schemes do not.
+    void openExternalSafe(details.url);
     return { action: 'deny' };
   });
   // The pop-out window only ever shows that page: it cannot navigate or open windows, and it is not a
   // trusted renderer (the pane inside it is drawn by the main window and talks to the app from there).
   mainWindow.webContents.on('did-create-window', (child) => {
     child.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
-    // The first load is the bundled page itself; after it, nothing may navigate this window.
-    child.webContents.once('did-finish-load', () => {
-      child.webContents.on('will-navigate', (event) => event.preventDefault());
-      child.webContents.on('will-redirect', (event) => event.preventDefault());
-    });
+    // Only the page we opened may load; any other address, also during the first load, is cancelled.
+    const onlyOurPage = (event: { preventDefault(): void }, url: string) => { if (!isOurPopoutPage(url)) event.preventDefault(); };
+    child.webContents.on('will-navigate', onlyOurPage);
+    child.webContents.on('will-redirect', onlyOurPage);
   });
 
   if (is.dev && process.env.ELECTRON_RENDERER_URL) {

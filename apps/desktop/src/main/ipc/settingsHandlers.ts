@@ -4,6 +4,7 @@ import { verifyLocalAgent } from '../localAgents/runner.js';
 import { isLocalAgent, localAgentCatalog } from '@flexcrew/core/services/settings/types.js';
 import { getConnectorCatalog } from '@flexcrew/core';
 import { shell, type IpcMainInvokeEvent } from 'electron';
+import { openExternalSafe } from '../safeExternal.js';
 import { pickWorkspaceFolderDialog } from '../attachmentHandlers.js';
 import { parentFromEvent } from '../dialogUtils.js';
 import { desktopSettings } from '../settings/settingsService.js';
@@ -115,7 +116,7 @@ export function registerSettingsHandlers(
   });
   handle('settings:authorize-connector', async (_e, name: string, revision: string) => {
     assertSettingsIdle();
-    await integrations.authorize(name, revision, (url) => shell.openExternal(url));
+    await integrations.authorize(name, revision, async (url) => { if (!(await openExternalSafe(url))) throw new Error('The sign-in address is not a web page.'); });
     assertSettingsIdle();
     await reloadSettingsIntegrations();
     return integrations.snapshot();

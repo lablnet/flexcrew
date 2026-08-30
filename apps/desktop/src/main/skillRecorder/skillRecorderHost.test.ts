@@ -125,4 +125,28 @@ describe('SkillRecorderHost', () => {
     expect(t.host.narrate('ok')).toBe(true);
     expect(t.host.narrate(5)).toBe(false);
   });
+
+  it('a cancel while the readiness check runs ends that start: no recording and no indicator appear afterwards', async () => {
+    let release: () => void = () => undefined;
+    const t = setup({ readiness: () => new Promise(resolve => { release = () => resolve({ ok: true }); }) });
+    const starting = t.host.start();
+    t.host.cancel();
+    release();
+    expect(await starting).toMatchObject({ ok: false });
+    expect(t.host.view().phase).toBe('idle');
+    expect(t.log).not.toContain('show');
+  });
+
+  it('a cancel while the draft is written drops the draft, and does not tear down a recording started since', async () => {
+    let answer: (text: string) => void = () => undefined;
+    const t = setup({ ask: () => new Promise<string>(resolve => { answer = resolve; }) });
+    await t.host.start();
+    const stopping = t.host.stop();
+    await flush();
+    t.host.cancel();
+    expect(await t.host.start()).toEqual({ ok: true });
+    answer(GOOD);
+    expect(await stopping).toMatchObject({ ok: false, message: expect.stringContaining('cancelled') });
+    expect(t.host.view().phase).toBe('recording');
+  });
 });

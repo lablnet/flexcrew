@@ -41,6 +41,8 @@ export class SkillRecorderHost {
   private unsubscribe: (() => void) | null = null;
   private phase: SkillRecorderPhase = 'idle';
   private last: RecorderState | null = null;
+  /** Counts recordings and cancellations, so a step that was waiting when the user cancelled knows it must not carry on. */
+  private generation = 0;
 
   constructor(private readonly deps: SkillRecorderHostDeps) {}
 
@@ -54,7 +56,10 @@ export class SkillRecorderHost {
     if (this.phase !== 'idle') return { ok: false, reason: 'busy', message: 'A recording is already in progress.' };
     // Claim the slot first so two quick clicks cannot start two recordings.
     this.phase = 'recording';
+    const claim = ++this.generation;
     const ready = await this.deps.readiness();
+    // Cancelled (or cancelled and started again) while the readiness check ran: this start is over.
+    if (claim !== this.generation) return { ok: false, reason: 'unavailable', message: 'The recording was cancelled.' };
     if (!ready.ok) {
       this.phase = 'idle';
       return ready;
@@ -96,19 +101,23 @@ export class SkillRecorderHost {
       return { ok: false, message: 'There is no recording to finish.' };
     }
     this.phase = 'drafting';
+    const claim = this.generation;
     const timeline = recorder.stop();
     this.deps.indicator.hide();
     this.deps.publish(this.view());
     try {
       const result = await draftSkill({ ask: this.deps.ask }, timeline);
+      if (claim !== this.generation) return { ok: false, message: 'The recording was cancelled.' };
       if (!result.ok) return { ok: false, message: `The assistant could not write a skill from this recording: ${result.error}` };
       return { ok: true, draft: result.draft, usedImages: result.usedImages };
     } catch (error) {
       return { ok: false, message: error instanceof Error ? error.message : String(error) };
     } finally {
-      // Whatever happened, the raw capture goes now.
-      this.teardown();
-      this.deps.publish(this.view());
+      // Whatever happened, the raw capture goes now (unless a cancel already did and a new recording has begun since).
+      if (claim === this.generation) {
+        this.teardown();
+        this.deps.publish(this.view());
+      }
     }
   }
 
@@ -125,6 +134,7 @@ export class SkillRecorderHost {
   }
 
   private teardown(): void {
+    this.generation += 1;
     this.unsubscribe?.();
     this.unsubscribe = null;
     this.recorder?.discard();

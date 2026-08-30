@@ -95,7 +95,9 @@ function isGroup(value: unknown): value is RaceGroup {
   const raw = value as Partial<RaceGroup> | null;
   return !!raw && typeof raw.id === 'string' && typeof raw.prompt === 'string' && typeof raw.createdAt === 'string' && typeof raw.folder === 'string'
     && Array.isArray(raw.candidates) && raw.candidates.every(candidate => !!candidate && typeof candidate.sessionName === 'string' && typeof candidate.model === 'string')
-    && (raw.kept === undefined || typeof raw.kept === 'string');
+    && (raw.kept === undefined || typeof raw.kept === 'string')
+    && (raw.results === undefined || (!!raw.results && typeof raw.results === 'object' && !Array.isArray(raw.results) && Object.values(raw.results).every(result => (
+      !!result && Number.isFinite(result.tokens) && Number.isFinite(result.costUsd) && (result.elapsedMs === null || Number.isFinite(result.elapsedMs))))));
 }
 
 /** The most recent races, newest first, in one small file. */

@@ -76,7 +76,9 @@ export class RemoteIo implements WorkspaceIo {
   writeFileSync(file: string, content: string): void {
     const directory = shellQuote(path.posix.dirname(file));
     // Next to the target, then renamed: a dropped connection leaves the old file in place.
-    const result = this.ok(`t=$(mktemp ${directory}/.flexcrew-XXXXXX) && cat > "$t" && mv -f -- "$t" ${shellQuote(file)} || { rm -f -- "$t"; exit 5; }`, Buffer.from(content, 'utf8'));
+    // `mktemp` makes a private (0600) file: the mode of the file being replaced is copied onto it, so an edit keeps `755` on a script.
+    const target = shellQuote(file);
+    const result = this.ok(`t=$(mktemp ${directory}/.flexcrew-XXXXXX) && cat > "$t" && { [ ! -e ${target} ] || chmod --reference=${target} "$t" 2>/dev/null || chmod "$(stat -f %Lp ${target} 2>/dev/null || stat -c %a ${target} 2>/dev/null)" "$t" 2>/dev/null || true; } && mv -f -- "$t" ${target} || { rm -f -- "$t"; exit 5; }`, Buffer.from(content, 'utf8'));
     if (result.code !== 0) throw new Error(result.stderr.trim().slice(0, 200) || `Could not write ${file}`);
   }
 
@@ -96,7 +98,8 @@ export class RemoteIo implements WorkspaceIo {
 
   realpathSync(file: string): string {
     const quoted = shellQuote(file);
-    const result = this.ok(`readlink -f -- ${quoted} 2>/dev/null || realpath -- ${quoted} 2>/dev/null`);
+    // GNU `readlink -f` succeeds for a path whose last part does not exist; a real path must exist, as on macOS.
+    const result = this.ok(`[ -e ${quoted} ] && { readlink -f -- ${quoted} 2>/dev/null || realpath -- ${quoted} 2>/dev/null; }`);
     const resolved = result.stdout.toString('utf8').trim();
     if (result.code !== 0 || !resolved) throw notFound(file);
     return resolved;

@@ -178,3 +178,15 @@ describe('running one failed test again and the history', () => {
   });
 });
 
+
+describe('forgetting a chat while its tests run', () => {
+  it('cancels the timer and does not bring the chat\'s history back when the process then exits', () => {
+    const { dir, manager, spawned, timers } = setup();
+    manager.start('c', dir);
+    manager.closeOwner('c');
+    expect(timers[0]!.cancelled).toBe(true);
+    spawned[0]!.process.exit(null);
+    expect(manager.snapshot('c').history).toEqual([]);
+    expect(manager.snapshot('c').status).toBe('idle');
+  });
+});

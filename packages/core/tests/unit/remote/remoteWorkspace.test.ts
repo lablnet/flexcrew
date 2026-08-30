@@ -106,3 +106,24 @@ describe('a workspace on a remote machine', () => {
     expect(workspace.readFile("src/it's $(x) \"q\".txt")).toBe('ok');
   });
 });
+
+describe.runIf(process.platform !== 'win32')('RemoteIo writes and real paths', () => {
+  it('keeps the permission bits of a file it replaces, and creates a new file normally', () => {
+    const io = new RemoteIo(localShell);
+    const script = path.join(root, 'run.sh');
+    fs.writeFileSync(script, '#!/bin/sh\necho 1\n', { mode: 0o755 });
+    io.writeFileSync(script, '#!/bin/sh\necho 2\n');
+    expect(fs.readFileSync(script, 'utf8')).toBe('#!/bin/sh\necho 2\n');
+    expect(fs.statSync(script).mode & 0o777).toBe(0o755);
+    const fresh = path.join(root, 'new.txt');
+    io.writeFileSync(fresh, 'x');
+    expect(fs.readFileSync(fresh, 'utf8')).toBe('x');
+    expect(fs.readdirSync(root).filter(name => name.startsWith('.flexcrew-'))).toEqual([]);
+  });
+
+  it('says a path that does not exist is not a real path (GNU readlink -f would accept it)', () => {
+    const io = new RemoteIo(localShell);
+    expect(() => io.realpathSync(path.join(root, 'nope.ts'))).toThrow(/ENOENT|no such/i);
+    expect(io.realpathSync(path.join(root, 'src'))).toBe(path.join(root, 'src'));
+  });
+});

@@ -9,7 +9,7 @@ import { setParentAgentContext } from '../../../src/agent/parentContext.js';
 import { setGlobalApprovalHandler } from '../../../src/services/agent/approval.js';
 import { normalizeConnection } from '../../../src/services/remote/connection.js';
 import { RemoteIo, spawnSyncRemote } from '../../../src/services/remote/remoteIo.js';
-import { remoteListeningProbe } from '../../../src/services/preview/adapters/remotePreviewHost.js';
+import { createRemotePreviewTarget, remoteListeningProbe } from '../../../src/services/preview/adapters/remotePreviewHost.js';
 import { closeDevServersForOwner, devServersOf } from '../../../src/services/preview/runtime.js';
 import { CoreTool } from '../../../src/tools/base.js';
 import { PreviewStartTool, PreviewStopTool } from '../../../src/tools/preview/previewTools.js';
@@ -110,3 +110,22 @@ describe.runIf(posix)('a dev server for a chat on a remote machine', () => {
     expect(() => remoteListeningProbe(Number('3000; rm -rf /'))).toThrow();
   });
 });
+
+describe.runIf(posix)('the port forward of a remote preview', () => {
+  it('ends with its server: nothing is left running when the server exits on its own', async () => {
+    const pidFile = path.join(shimDir, 'tunnel.pid');
+    fs.writeFileSync(path.join(shimDir, 'ssh'), `#!/bin/sh\ntunnel=0\nwhile [ "$1" != "--" ]; do [ "$1" = "-N" ] && tunnel=1; shift; done\nshift\nshift\n[ "$tunnel" = 1 ] && { echo $$ > ${pidFile}; exec sleep 600; }\nexec sh -c "$1"\n`, { mode: 0o755 });
+    const target = createRemotePreviewTarget(connection);
+    const process = await target.launcher.start({ command: 'sleep 1.5', cwd: root, env: { PORT: '45123' } });
+    const alive = (pid: number) => { try { globalThis.process.kill(pid, 0); return true; } catch { return false; } };
+    for (let waited = 0; waited < 3000 && !fs.existsSync(pidFile); waited += 50) await new Promise(resolve => setTimeout(resolve, 50));
+    const tunnelPid = Number(fs.readFileSync(pidFile, 'utf8'));
+    expect(alive(tunnelPid)).toBe(true);
+    // The server ends by itself; the forward must not outlive it.
+    for (let waited = 0; waited < 4000 && process.hasExited() === false; waited += 50) await new Promise(resolve => setTimeout(resolve, 50));
+    for (let waited = 0; waited < 3000 && alive(tunnelPid); waited += 50) await new Promise(resolve => setTimeout(resolve, 50));
+    expect(process.hasExited()).toBe(true);
+    expect(alive(tunnelPid)).toBe(false);
+  });
+});
+

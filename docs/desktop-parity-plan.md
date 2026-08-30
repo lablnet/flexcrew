@@ -35,7 +35,6 @@ These pass with fakes (a fake `ssh`, fake CLI output, a fake model server) and n
 - [ ] Dev-server preview page pane (the page opens in the browser pane only).
 - [ ] The chat beside another chat has no slash commands (by design; revisit if wanted).
 - [ ] Record a skill: sign-in detection uses window titles and app names only.
-- [ ] Design check: one viewport per screen (a screen's own artboard size).
 
 ## 3. Test and tooling debt
 

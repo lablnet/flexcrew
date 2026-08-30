@@ -42,7 +42,7 @@ export function FilePane({ onClose, onPopOut, onDockBack }: { onClose: () => voi
         {tabs.paths.map(path => (
           <div key={path} hidden={path !== tabs.active} className="h-full">
             <FileViewerModal docked filePath={path} label={`File ${tabs.labels[path]}`} onClose={() => closeTab(path)}
-              onDirtyChange={dirty => tabs.markDirty(path, dirty)} />
+              onDirtyChange={tabs.dirtyHandler(path)} />
           </div>
         ))}
       </div>

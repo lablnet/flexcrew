@@ -55,7 +55,7 @@ export function TestsPane({ sessionName, root, onClose }: { sessionName: string 
             </ul>
           </div>
         )}
-        {view.rawTail && <pre aria-label="Test output" className="m-0 max-h-80 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-black/30 p-2.5 text-[11px] text-subtle">{view.rawTail}</pre>}
+        {view.rawTail && <pre aria-label="Test output" className="m-0 max-h-80 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-surface-code p-2.5 font-mono text-[11px] text-subtle">{view.rawTail}</pre>}
       </div>
     </section>
   );

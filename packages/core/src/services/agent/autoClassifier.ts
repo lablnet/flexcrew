@@ -36,18 +36,33 @@ const READ_ONLY_COMMANDS: ReadonlySet<string> = new Set([
 const READ_ONLY_GIT: ReadonlySet<string> = new Set(['status', 'diff', 'log', 'show', 'rev-parse', 'ls-files', 'blame', 'describe', 'shortlog']);
 
 /** Commands and constructs that always need the user, whatever a model might say. */
+/** What may stand in front of a command name: a separator, a quote, a path (`/bin/rm`) or an escape (`\rm`). */
+const BEFORE = String.raw`(^|[\s;&|("'/\\])`;
+/** Anything up to the end of the same command, so options placed in between (`git -C . push`) do not hide the word. */
+const SAME_COMMAND = String.raw`[^;&|\n]*?`;
+
 const ALWAYS_ASK: ReadonlyArray<{ pattern: RegExp; reason: string }> = [
-  { pattern: /(^|[\s;&|(])(sudo|doas|su)\b/, reason: 'runs with elevated rights' },
-  { pattern: /(^|[\s;&|("'])(rm|rmdir|shred|unlink|mkfs\S*|dd|truncate)\b/, reason: 'deletes or overwrites data' },
-  { pattern: /(^|[\s;&|(])(sh|bash|zsh|fish|dash|ksh)\b|\b(python3?|node|perl|ruby|php|osascript)\s+-[ce]\b|\bxargs\b/, reason: 'runs code the rules cannot read' },
-  { pattern: /\bgit\s+(push|reset|clean|rebase|checkout|restore|branch\s+-[dD]|stash\s+(drop|clear)|filter-branch|gc|remote\s+(add|set-url))\b/, reason: 'changes history, branches or the remote' },
+  { pattern: new RegExp(`${BEFORE}(sudo|doas|su)\\b`), reason: 'runs with elevated rights' },
+  { pattern: new RegExp(`${BEFORE}(rm|rmdir|shred|unlink|mkfs\\S*|dd|truncate)\\b`), reason: 'deletes or overwrites data' },
+  { pattern: new RegExp(`${BEFORE}(sh|bash|zsh|fish|dash|ksh)\\b|\\bxargs\\b`), reason: 'runs code the rules cannot read' },
+  // An interpreter given code on the command line, also behind other options (`python3 -u -c`, `node --eval`, `perl -pe`).
+  { pattern: new RegExp(`\\b(python3?|node|nodejs|deno|bun|perl|ruby|php|osascript)\\b${SAME_COMMAND}\\s(-[A-Za-z]*[ceEp]|--eval|--print)\\b`), reason: 'runs code the rules cannot read' },
+  { pattern: new RegExp(`\\bgit\\b${SAME_COMMAND}\\s(push|reset|clean|rebase|checkout|restore|filter-branch|gc)\\b|\\bgit\\b${SAME_COMMAND}\\s(branch\\s+-[dD]|stash\\s+(drop|clear)|remote\\s+(add|set-url))\\b`), reason: 'changes history, branches or the remote' },
   { pattern: /\b(npm|pnpm|yarn|bun|cargo|gem|twine|poetry)\s+(publish|login|adduser|unpublish|deprecate)\b/, reason: 'publishes or signs in to a registry' },
   { pattern: /\b(curl|wget|nc|ncat|ssh|scp|rsync|ftp|sftp|telnet)\b/, reason: 'talks to the network' },
   { pattern: /\b(chmod|chown|chgrp|kill|killall|pkill|shutdown|reboot|launchctl|systemctl|crontab|defaults)\b/, reason: 'changes permissions, processes or system settings' },
   { pattern: /\b(docker|kubectl|helm|terraform|aws|gcloud|az|gh|glab)\b/, reason: 'acts on outside systems' },
-  { pattern: /(^|[^0-9&])>{1,2}(?!&)/, reason: 'writes to a file through a redirect' },
+  // Any redirect that is not `>&n`, also with a file descriptor in front (`2>file`, `1>>file`) or `&>file`.
+  { pattern: />{1,2}(?!&)/, reason: 'writes to a file through a redirect' },
   { pattern: /\b(eval|exec|source)\b|(^|\s)\.\s+\S/, reason: 'runs code the rules cannot read' },
   { pattern: /\b(security|keychain|pass|gpg)\b|\.ssh\b|\.aws\b|\.env\b|id_rsa|credentials/i, reason: 'touches secrets' },
+  // Commands the allowlist otherwise trusts, with the options that make them write or run something.
+  { pattern: new RegExp(`\\brg\\b${SAME_COMMAND}\\s--pre(-glob)?\\b`), reason: 'rg --pre runs a program on every file' },
+  { pattern: new RegExp(`\\b(sort|tree)\\b${SAME_COMMAND}\\s(-[A-Za-z]*o|--output|--compress-program)`), reason: 'writes a file or runs a program' },
+  { pattern: new RegExp(`\\buniq\\b(\\s+-\\S+)*\\s+[^-\\s;&|]\\S*\\s+[^-\\s;&|]\\S*`), reason: 'uniq with a second file writes it' },
+  { pattern: new RegExp(`\\bfile\\b${SAME_COMMAND}\\s-[A-Za-z]*C`), reason: 'file -C writes a compiled magic file' },
+  { pattern: new RegExp(`\\bdate\\b${SAME_COMMAND}\\s(-[A-Za-z]*s|--set)`), reason: 'sets the system clock' },
+  { pattern: new RegExp(`\\bhostname\\s+[^-\\s]`), reason: 'sets the host name' },
 ];
 
 /** Shell syntax the read-only allowlist cannot reason about. */
@@ -65,7 +80,8 @@ function segmentIsReadOnly(segment: string): boolean {
   if (name === 'git') return !!sub && READ_ONLY_GIT.has(sub) && !words.includes('--output') && !words.some(word => word.startsWith('--output='));
   if (!READ_ONLY_COMMANDS.has(name)) return false;
   // `sort -o file` and `tree -o file` write; `env VAR=x cmd` runs something else.
-  if ((name === 'sort' || name === 'tree') && words.some(word => word === '-o' || word.startsWith('--output'))) return false;
+  if ((name === 'sort' || name === 'tree') && words.some(word => /^-[A-Za-z]*o/.test(word) || word.startsWith('--output') || word.startsWith('--compress-program'))) return false;
+  if (name === 'rg' && words.some(word => word === '--pre' || word.startsWith('--pre=') || word.startsWith('--pre-glob'))) return false;
   if ((name === 'env' || name === 'printenv') && words.length > 1) return false;
   return true;
 }
@@ -128,7 +144,7 @@ export async function classifyCommand(input: ClassifyInput): Promise<AutoVerdict
   if (!input.askModel) return { decision: 'ask', source: 'error', reason: 'no safety-check model is available' };
   try {
     const verdict = parseVerdict(await input.askModel(classifierPrompt(input)));
-    // A model may never overrule the rules: re-check, in case the rules change under it.
+    // The rules ran first and found nothing that must ask; a model answer is only ever used to allow what they left open.
     return verdict;
   } catch {
     return { decision: 'ask', source: 'error', reason: 'the safety check failed' };

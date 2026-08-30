@@ -180,7 +180,8 @@ export function registerSessionIpcHandlers(
     return getCurrentState();
   });
 
-  handle('agent:approve', (_e, id: string, choice: 'once' | 'always' | 'deny') => {
+  handle('agent:approve', (_e, id: unknown, choice: unknown) => {
+    if (typeof id !== 'string' || (choice !== 'once' && choice !== 'always' && choice !== 'deny')) throw new Error('Invalid answer.');
     resolveApproval(id, choice);
   });
 

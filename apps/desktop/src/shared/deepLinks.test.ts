@@ -100,3 +100,13 @@ describe('findDeepLinkArgument', () => {
     expect(findDeepLinkArgument(['FlexCrew.exe', '--flag'])).toBeUndefined();
   });
 });
+
+describe('network paths in a deep link', () => {
+  it('refuses a UNC-style folder, so nothing contacts that host before the user has agreed', () => {
+    for (const folder of ['//attacker/share', '\\\\attacker\\share']) {
+      expect(parseDeepLink(`flexcrew://code/new?folder=${encodeURIComponent(folder)}`)).toMatchObject({ ok: false });
+    }
+    expect(parseDeepLink(`flexcrew://code/new?folder=${encodeURIComponent('/Users/me/project')}`)).toMatchObject({ ok: true });
+  });
+});
+

@@ -40,7 +40,9 @@ const CONTROL_EXCEPT_WHITESPACE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f
 
 const reject = (reason: string): DeepLinkParseResult => ({ ok: false, reason });
 
+/** A full path on this computer. `//host/share` and `\\\\host\\share` are network paths: on Windows merely checking them would contact that host before the user has agreed. */
 function isAbsolutePath(value: string): boolean {
+  if (value.startsWith('//') || value.startsWith('\\\\')) return false;
   return value.startsWith('/') || /^[A-Za-z]:[\\/]/.test(value);
 }
 

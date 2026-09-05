@@ -66,7 +66,6 @@ import { ChatModelStore, withChatModel } from '@flexcrew/core/services/settings/
 import { canUseWorktree, findSessionWorktree } from '@flexcrew/core/services/worktree/sessionWorktrees.js';
 import { gitChanges } from '@flexcrew/core/services/review/changes.js';
 import { freshSessionName } from '@flexcrew/core/utils/sessionNames.js';
-import type { MessageAttachment } from '@flexcrew/core/types/attachment.js';
 import { gitHostTokens } from './git/gitHostTokensRuntime.js';
 import { gitHostAdapter, nodeCliRunner } from '@flexcrew/core/services/git/runtime.js';
 import { SessionInbox, labelFromFirstMessage, setSessionDirectory } from '@flexcrew/core/services/sessions/sessionDirectory.js';

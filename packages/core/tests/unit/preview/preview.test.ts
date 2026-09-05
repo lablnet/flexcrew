@@ -219,3 +219,13 @@ describe.skipIf(process.platform === 'win32')('real dev server', () => {
     }
   }, 30_000);
 });
+
+describe('preview plan quoting by shell', () => {
+  it('quotes for cmd.exe with double quotes and refuses a value cmd would act on, and for a POSIX shell with single quotes', async () => {
+    const { quoteFor } = await import('../../../src/utils/shellQuote.js');
+    expect(quoteFor('cmd', 'plain-arg_1.0')).toBe('plain-arg_1.0');
+    expect(quoteFor('cmd', 'has space')).toBe('"has space"');
+    for (const bad of ['a & b', 'x|y', '%PATH%', 'a^b', 'it\'s', 'say "hi"', 'a!b']) expect(() => quoteFor('cmd', bad)).toThrow(/cmd\.exe/);
+    expect(quoteFor('posix', "it's")).toBe(`'it'\\''s'`);
+  });
+});

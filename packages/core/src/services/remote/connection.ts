@@ -8,6 +8,7 @@
  * user's own `~/.ssh` setup; a password is typed into the terminal that runs `ssh`.
  */
 import * as path from 'node:path';
+import { localQuoteShell, quoteFor } from '../../utils/shellQuote.js';
 
 export type RemoteKind = 'ssh' | 'wsl';
 
@@ -169,7 +170,13 @@ export function sshCommandArgs(connection: RemoteConnection, command: string, cw
 export function sshInteractiveLine(connection: RemoteConnection): string {
   if (connection.kind !== 'ssh') throw new RemoteConnectionError('This is not an SSH connection.');
   const args = [...sshBaseArgs(connection, { batch: false }), '--', connectionTarget(connection)];
-  return ['ssh', ...args.map(arg => (/^[A-Za-z0-9@%_./:=+,-]+$/.test(arg) ? arg : shellQuote(arg)))].join(' ');
+  // Typed into the terminal on THIS computer: PowerShell or cmd.exe on Windows, where single quotes mean nothing.
+  const local = localQuoteShell();
+  try {
+    return ['ssh', ...args.map(arg => (/^[A-Za-z0-9@%_./:=+,-]+$/.test(arg) ? arg : quoteFor(local, arg)))].join(' ');
+  } catch {
+    throw new RemoteConnectionError('A value of this machine cannot be passed safely to the Windows command line. Use a simpler key file path or jump host.');
+  }
 }
 
 /** Arguments for `wsl.exe` that run `command` in the distribution. */
@@ -188,7 +195,7 @@ export function remoteLaunch(connection: RemoteConnection, command: string, cwd?
 /** The interactive shell line for any kind (typed into the terminal by the user's click). */
 export function interactiveShellLine(connection: RemoteConnection): string {
   if (connection.kind === 'ssh') return sshInteractiveLine(connection);
-  const name = /^[A-Za-z0-9._-]+$/.test(connection.host) ? connection.host : shellQuote(connection.host);
+  const name = /^[A-Za-z0-9._-]+$/.test(connection.host) ? connection.host : quoteFor(localQuoteShell(), connection.host);
   return `wsl.exe -d ${name}`;
 }
 

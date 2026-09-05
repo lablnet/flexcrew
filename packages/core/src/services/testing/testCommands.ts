@@ -1,4 +1,4 @@
-import { shellQuote } from '../../utils/shellQuote.js';
+import { quoteFor } from '../../utils/shellQuote.js';
 /**
  * Which test commands a project offers: the ones written in `launch.json` first, then the
  * `test*` / `e2e*` scripts of its package.json (named by script, run through its package manager).
@@ -58,7 +58,7 @@ export function singleTestCommand(command: string, failure: { name: string }, sc
   if (!name || name.length > 200 || /[\0\n\r]/.test(name)) return null;
   // cmd.exe (a local run on Windows) ignores single quotes and acts on `& | < > ^ % !`: such a name is never put on a line.
   if (shell === 'cmd' && /[&|<>^%!"'`]/.test(name)) return null;
-  const pattern = shell === 'cmd' ? `"${name}"` : shellQuote(name);
+  const pattern = quoteFor(shell, name);
   // The project said how: its own template wins over any guess.
   if (filter) return filter.split('{name}').join(pattern);
   const words = command.trim();
@@ -70,7 +70,7 @@ export function singleTestCommand(command: string, failure: { name: string }, sc
   if (/\bmocha\b/.test(runner)) return `${words}${tail}--grep ${pattern}`;
   if (/\bpytest\b/.test(runner)) return `${words}${tail}-k ${pattern}`;
   if (isScript) return null;
-  if (/^go test\b/.test(words)) return `${words} -run ${shellQuote(`^${name.replace(/[^A-Za-z0-9_]/g, '_')}$`)}`;
+  if (/^go test\b/.test(words)) return `${words} -run ${quoteFor(shell, shell === 'cmd' ? name.replace(/[^A-Za-z0-9_]/g, '_') : `^${name.replace(/[^A-Za-z0-9_]/g, '_')}$`)}`;
   // `--` so a name that starts with a dash is a filter for the test program, never an option of cargo.
   if (/^cargo test\b/.test(words)) return `${words} -- ${pattern}`;
   return null;

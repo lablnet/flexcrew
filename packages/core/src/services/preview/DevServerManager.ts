@@ -1,4 +1,5 @@
 import type { LaunchConfiguration } from './launchConfig.js';
+import { localQuoteShell, type QuoteShell } from '../../utils/shellQuote.js';
 import { buildPreviewPlan, type PreviewPlan } from './previewPlan.js';
 import type { DevServerLauncher, DevServerProcess, PreviewClock, PreviewPorts, PreviewTarget } from './ports.js';
 
@@ -77,8 +78,10 @@ export class DevServerManager {
     if (this.entries.filter(entry => entry.owner === owner).length >= PREVIEW_LIMITS.perOwner) throw new PreviewError(`This chat already runs ${PREVIEW_LIMITS.perOwner} dev servers. Stop one first.`);
     if (this.entries.length >= PREVIEW_LIMITS.total) throw new PreviewError('Too many dev servers are running across chats. Stop one first.');
     const taken = typeof config.port === 'number' && this.entries.some(entry => entry.plan.port === config.port);
-    if (typeof config.port === 'number' && !taken) return buildPreviewPlan(config, cwd, config.port, false);
-    return buildPreviewPlan(config, cwd, await (target?.ports ?? this.deps.ports).pickFreePort(), true);
+    // A machine reached over ssh or WSL runs the line with a POSIX shell, whatever this computer is.
+    const shellOf: QuoteShell = target ? 'posix' : localQuoteShell();
+    if (typeof config.port === 'number' && !taken) return buildPreviewPlan(config, cwd, config.port, false, shellOf);
+    return buildPreviewPlan(config, cwd, await (target?.ports ?? this.deps.ports).pickFreePort(), true, shellOf);
   }
 
   /** Start an approved plan and wait until its port answers. Nothing may be added to the plan here. */

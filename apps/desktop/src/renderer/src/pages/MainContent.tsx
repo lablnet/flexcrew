@@ -1,4 +1,5 @@
 import { useAppCommands } from '../hooks/useAppCommands.js';
+import { useSidebarBrowser } from '../hooks/useSidebarBrowser.js';
 import type { DesignCanvasPatch, DesignExportFormat } from '@flexcrew/core/types/design.js';
 import type { DiagramCanvasPatch, DiagramExportFormat } from '@flexcrew/core/types/diagram.js';
 import type { AgentMode } from '@flexcrew/core/types/agent.js';
@@ -20,7 +21,6 @@ import { ScheduleDetailPage } from './ScheduleDetailPage.js';
 import { AgentChatPage } from './AgentChatPage.js';
 import { RightSidebar } from '../components/cowork/RightSidebar.js';
 import { BuildSidebar } from '../components/code/BuildSidebar.js';
-import { useState, useEffect, useRef } from 'react';
 
 export interface ScheduleFormProps {
   schedules: ScheduledTask[];
@@ -148,29 +148,14 @@ export function MainContent(props: MainContentProps) {
   } = props;
 
   const activeProject = state.coworkProjects.find((p) => p.id === state.coworkProjectId);
-  const [browserOpen, setBrowserOpen] = useState(false);
-
   // A browser in the dock is the one browser of this chat: asking for it brings that pane forward.
-  const showBrowser = () => {
-    if (props.browserDocked) props.onShowDockedBrowser?.();
-    else setBrowserOpen(true);
-  };
-  const showBrowserRef = useRef(showBrowser);
-  showBrowserRef.current = showBrowser;
-  useEffect(() => {
-    const unsub = window.agentApi.onBrowserOpened?.((data) => {
-      if (!data.sessionName || data.sessionName === state.sessionName) {
-        showBrowserRef.current();
-      }
-    });
-    return () => unsub?.();
-  }, [state.sessionName]);
-
+  const sidebarBrowser = useSidebarBrowser({ sessionName: state.sessionName, docked: !!props.browserDocked, onShowDocked: props.onShowDockedBrowser });
+  const { open: browserOpen, show: showBrowser } = sidebarBrowser;
   useAppCommands((command) => {
     if (command.type === 'open-browser') showBrowser();
   });
   // Handing the browser to the dock: it leaves the side panel so only one of them shows the page.
-  const dockBrowser = props.onDockBrowser ? () => { setBrowserOpen(false); props.onDockBrowser?.(); } : undefined;
+  const dockBrowser = props.onDockBrowser ? () => { sidebarBrowser.close(); props.onDockBrowser?.(); } : undefined;
   const sidebarBrowserOpen = browserOpen && !props.browserDocked;
 
   return (
@@ -377,7 +362,7 @@ export function MainContent(props: MainContentProps) {
           onSetPrimaryFolder={setCoworkPrimaryFolder}
           sessionName={state.sessionName}
           browserOpen={sidebarBrowserOpen}
-          onToggleBrowser={() => setBrowserOpen((v) => !v)}
+          onToggleBrowser={sidebarBrowser.toggle}
           browserCovered={props.browserCovered}
           browserDocked={props.browserDocked}
           onDockBrowser={dockBrowser}
@@ -395,7 +380,7 @@ export function MainContent(props: MainContentProps) {
           onPickWorkspace={() => void onPickWorkspace('code')}
           sessionName={state.sessionName}
           browserOpen={sidebarBrowserOpen}
-          onToggleBrowser={() => setBrowserOpen((v) => !v)}
+          onToggleBrowser={sidebarBrowser.toggle}
           browserCovered={props.browserCovered}
           browserDocked={props.browserDocked}
           onDockBrowser={dockBrowser}

@@ -1,8 +1,7 @@
 import { PaneWindowButton } from '../dock/PaneWindowButton.js';
 import { useDiffModelPruning } from '../../hooks/useDiffModelPruning.js';
-import { guardDispose } from '../../lib/safeDispose.js';
 import { useTheme } from '@flexcrew/ui';
-import { DiffEditor } from '@monaco-editor/react';
+import { MonacoDiffView } from '../review/MonacoDiffView.js';
 import { DockButton, PaneDescription, PaneFrame, PaneTitle } from '../dock/PaneFrame.js';
 import { GitFork, History, Undo2, X } from 'lucide-react';
 import type { TimelineController } from '../../hooks/useTimeline.js';
@@ -112,21 +111,14 @@ export function TimelineDialog({ open, timeline, busy, onClose, docked, onDock, 
             <div className="min-h-0 flex-1">
               {!change && <p className="m-0 p-6 text-sm text-subtle">{turn ? (turn.files === null ? 'This turn is from before FlexCrew recorded file changes per turn.' : 'This turn changed no files with file tools.') : 'Select a turn.'}</p>}
               {change && (
-                <DiffEditor
-                  // A new editor per turn and file: reusing one while its models change throws "TextModel got disposed".
-                  key={`${timeline.selected}/${change.path}`}
-                  // The wrapper disposes the models before the widget lets go of them, which throws; the models are small and keyed by path.
-                  keepCurrentOriginalModel
-                  keepCurrentModifiedModel
-                  height="100%"
-                  theme={resolvedMode === 'dark' ? 'vs-dark' : 'light'}
+                <MonacoDiffView
+                  editorKey={`${timeline.selected}/${change.path}`}
+                  dark={resolvedMode === 'dark'}
                   language={editorLanguage(change.path)}
                   original={change.before ?? ''}
                   modified={change.after ?? ''}
-                  onMount={guardDispose}
                   originalModelPath={`timeline-before/${timeline.selected}/${change.path}`}
                   modifiedModelPath={`timeline-after/${timeline.selected}/${change.path}`}
-                  options={{ readOnly: true, renderSideBySide: true, minimap: { enabled: false }, scrollBeyondLastLine: false, automaticLayout: true }}
                 />
               )}
             </div>

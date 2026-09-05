@@ -18,5 +18,7 @@ function windowApi(): LiveChatApi {
 
 export function useChatWindow() {
   const api = useMemo(windowApi, []);
-  return useLiveChat(api);
+  const live = useLiveChat(api);
+  // Close this window and open the chat in the main window.
+  return { ...live, openInApp: () => { void window.chatWindowApi.openInApp(); } };
 }

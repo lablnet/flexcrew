@@ -5,6 +5,7 @@ import * as monaco from 'monaco-editor';
 import { ExternalLink, FolderSearch, X, Copy, Check, FileCode } from 'lucide-react';
 import { DockButton, PaneDescription, PaneFrame, PaneTitle } from '../dock/PaneFrame.js';
 import { useFileEditor } from '../../hooks/useFileEditor.js';
+import { useSystemFileActions } from '../../hooks/useSystemFileActions.js';
 import { conflictMessage, editorLanguage, fileStatus, type FileStatusTone } from '../../lib/fileEditor.js';
 
 // Configure monaco to use the local bundled instance instead of requesting remote CDN
@@ -32,6 +33,7 @@ const toneClass: Record<FileStatusTone, string> = { muted: 'text-subtle', ok: 't
 export function FileViewerModal({ filePath, onClose, docked, onDock, label = 'File', onDirtyChange }: FileViewerModalProps) {
   const { resolvedMode } = useTheme();
   const editor = useFileEditor(filePath);
+  const systemFiles = useSystemFileActions();
   const { copied, copy } = useCopyToClipboard();
   const { state } = editor;
 
@@ -85,11 +87,11 @@ export function FileViewerModal({ filePath, onClose, docked, onDock, label = 'Fi
               {copied ? <Check size={13} className="text-emerald-400" /> : <Copy size={13} />}
               <span>{copied ? 'Copied' : 'Copy'}</span>
             </button>
-            <button type="button" onClick={() => void window.agentApi.openPathExternal(ready?.fullPath || filePath)} disabled={state.status === 'loading'} title="Open with system default editor" className={headerButton}>
+            <button type="button" onClick={() => systemFiles.openWithDefault(ready?.fullPath || filePath)} disabled={state.status === 'loading'} title="Open with system default editor" className={headerButton}>
               <ExternalLink size={13} />
               <span>Open in Editor</span>
             </button>
-            <button type="button" onClick={() => void window.agentApi.showItemInFolder(ready?.fullPath || filePath)} disabled={state.status === 'loading'} aria-label="Show file in folder" title="Show this file in the file manager" className={headerButton}>
+            <button type="button" onClick={() => systemFiles.showInFolder(ready?.fullPath || filePath)} disabled={state.status === 'loading'} aria-label="Show file in folder" title="Show this file in the file manager" className={headerButton}>
               <FolderSearch size={13} />
               <span>Show in folder</span>
             </button>

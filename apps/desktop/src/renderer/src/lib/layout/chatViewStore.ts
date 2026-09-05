@@ -1,22 +1,13 @@
+import { createKeyedStore } from '../persistedByKey.js';
+
 /** Which chat each chat shows in its "Chat" pane, remembered across restarts. A bad value reads as none. */
-const PREFIX = 'flexcrew.chatview.v1.';
+const store = createKeyedStore<string>({
+  prefix: 'flexcrew.chatview.v1.',
+  parse: raw => (raw && raw.length <= 255 ? raw : null),
+  serialize: value => value,
+});
 
-export function readChatViewChoice(sessionName: string | undefined): string | null {
-  if (!sessionName) return null;
-  try {
-    const value = window.localStorage.getItem(`${PREFIX}${sessionName}`);
-    return value && value.length <= 255 ? value : null;
-  } catch {
-    return null;
-  }
-}
-
-export function writeChatViewChoice(sessionName: string | undefined, target: string | null): void {
-  if (!sessionName) return;
-  try {
-    if (target) window.localStorage.setItem(`${PREFIX}${sessionName}`, target);
-    else window.localStorage.removeItem(`${PREFIX}${sessionName}`);
-  } catch {
-    // Storage unavailable: the choice lasts for this session.
-  }
-}
+export const readChatViewChoice = (sessionName: string | undefined): string | null => store.read(sessionName);
+export const writeChatViewChoice = (sessionName: string | undefined, target: string | null): void => store.write(sessionName, target);
+export const forgetChatViewChoice = store.forget;
+export const pruneChatViewChoices = store.prune;

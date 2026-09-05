@@ -55,18 +55,28 @@ function withTimeout<T>(work: Promise<T>, ms: number, message: string): Promise<
   return Promise.race([work, timeout]).finally(() => { if (timer) clearTimeout(timer); });
 }
 
-/** Picture of `url` at `width`×`height`. `origin` is the only site it may load from (null: only the page itself). */
-async function capture(url: string, width: number, height: number, origin: string | null, signal?: AbortSignal): Promise<NativeImage> {
+/** One throw-away (in-memory) session per allowed origin, with its request filter set once; calls reuse it instead of leaving a new session behind each time. */
+const sessions = new Map<string, { partition: string; ses: Electron.Session }>();
+function sessionFor(origin: string | null): { partition: string; ses: Electron.Session } {
+  const key = origin ?? 'page-only';
+  const existing = sessions.get(key);
+  if (existing) return existing;
   const partition = `design-compare-${randomBytes(6).toString('hex')}`;
   const ses = session.fromPartition(partition);
   ses.webRequest.onBeforeRequest((details, callback) => {
     let allowed = details.url.startsWith('data:') || details.url.startsWith('blob:');
-    if (!allowed && origin) {
-      allowed = webOriginOf(details.url) === origin;
-    }
+    if (!allowed && origin) allowed = webOriginOf(details.url) === origin;
     callback({ cancel: !allowed });
   });
   ses.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
+  const created = { partition, ses };
+  sessions.set(key, created);
+  return created;
+}
+
+/** Picture of `url` at `width`×`height`. `origin` is the only site it may load from (null: only the page itself). */
+async function capture(url: string, width: number, height: number, origin: string | null, signal?: AbortSignal): Promise<NativeImage> {
+  const { partition, ses } = sessionFor(origin);
   const win = new BrowserWindow({
     show: false, width, height, useContentSize: true, frame: false, resizable: false, backgroundColor: '#ffffff',
     webPreferences: { partition, sandbox: true, contextIsolation: true, nodeIntegration: false, offscreen: true, backgroundThrottling: false, webSecurity: true },
@@ -82,7 +92,7 @@ async function capture(url: string, width: number, height: number, origin: strin
     });
     await withTimeout(win.loadURL(url), LOAD_TIMEOUT_MS, 'The page did not load in time.');
     // Fonts and first paint, then a short rest so transitions end.
-    await Promise.race([contents.executeJavaScript('document.fonts ? document.fonts.ready.then(() => true) : true'), new Promise(resolve => setTimeout(resolve, 3000))]);
+    await withTimeout(contents.executeJavaScript('document.fonts ? document.fonts.ready.then(() => true) : true'), 3000, 'fonts').catch(() => undefined);
     await new Promise(resolve => setTimeout(resolve, SETTLE_MS));
     if (win.isDestroyed()) throw new Error('The check was stopped.');
     return await withTimeout(contents.capturePage(), 10_000, 'The picture could not be taken in time.');

@@ -13,6 +13,14 @@ export function isSafeExternalUrl(url: unknown): url is string {
   }
 }
 
+/** File types the system would run rather than show: opening one from a workspace could start a program. */
+const LAUNCHABLE = /\.(app|command|sh|bash|zsh|csh|bat|cmd|com|exe|msi|scr|ps1|psm1|vbs|vbe|js|jse|wsf|wsh|lnk|url|reg|jar|dmg|pkg|appimage|desktop|scpt|workflow|action|terminal)$/i;
+
+/** Whether the system would launch this file when it is opened (it is shown in its folder instead). */
+export function isLaunchableFile(file: string): boolean {
+  return LAUNCHABLE.test(file);
+}
+
 /** Open a web or mail address in the user's browser. Returns false, and opens nothing, for any other address. */
 export async function openExternalSafe(url: unknown): Promise<boolean> {
   if (!isSafeExternalUrl(url)) return false;

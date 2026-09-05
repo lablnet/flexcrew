@@ -29,7 +29,7 @@ const UNSAFE = [
   'rg --pre ./evil.sh foo', 'rg --pre=./evil.sh foo .', 'rg -n --pre-glob "*.x" --pre ./e foo', 'sort -S 1 --compress-program=./evil.sh file', 'sort -o/etc/target file', 'sort -uo /path file',
   'sort --output=out.txt in.txt', 'sort -o out.txt in.txt', 'tree -o/path', 'tree -a --output out.txt', 'uniq in.txt out.txt', 'file -C -m x', 'date -s "2020-01-01"', 'hostname evil',
   // Spellings that tried to slip past the word patterns.
-  '/bin/rm -rf x', '\\rm -rf x', 'echo x 1>file', 'echo x 2>>log', 'echo x &>file', 'git -C . push', 'git -c core.x=1 reset --hard', 'node --eval "1"', 'python3 -u -c "import os"', 'node -p "1"', 'perl -pe 1 file',
+  '/bin/rm -rf x', '\\rm -rf x', 'echo x 1>file', 'echo x 2>>log', 'echo x &>file', 'echo x >&out.txt', 'ls >& log', 'git -C . push', 'git -c core.x=1 reset --hard', 'node --eval "1"', 'python3 -u -c "import os"', 'node -p "1"', 'perl -pe 1 file',
 ];
 const UNCLEAR = [
   'npm test', 'pnpm install', 'npm run build', 'node scripts/gen.js', 'python3 manage.py migrate', 'make', 'cargo build', 'tsc --noEmit',

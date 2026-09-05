@@ -27,7 +27,8 @@ import { describeBudgetBreach } from '@flexcrew/core/services/budget/usageBudget
 import { configureTools } from '@flexcrew/core/tools/registry.js';
 import { setParentAgentContext } from '@flexcrew/core/agent/parentContext.js';
 import type { AgentMode } from '@flexcrew/core/types/agent.js';
-import { Notification, shell } from 'electron';
+import { Notification } from 'electron';
+import { openExternalSafe } from './safeExternal.js';
 import { askWithModel } from '@flexcrew/core/services/agent/safetyCheck.js';
 import type { DesktopHost, SessionModule, TurnModule } from './agentHost/hostTypes.js';
 import { createSecondaryChats } from './agentHost/secondaryChats.js';
@@ -433,7 +434,7 @@ export const pullRequests = createPullRequestHost({
     const git = config.remote ? remoteGitDeps(config.remote.connection) : undefined;
     return { sessionName: config.sessionName || 'default', folder: agent.workspace.root, processing: turns.processing, ...(git ? { git } : {}) };
   },
-  openExternal: url => { void shell.openExternal(url); },
+  openExternal: url => { void openExternalSafe(url); },
   rememberHostKind: rememberGitHostKind,
   archiveOnMerge: () => desktopSettings.store.read().preferences.archiveMergedChats,
   archive: async name => { await agentSession.setSessionArchived(name, true); },

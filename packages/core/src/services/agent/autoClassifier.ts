@@ -53,7 +53,8 @@ const ALWAYS_ASK: ReadonlyArray<{ pattern: RegExp; reason: string }> = [
   { pattern: /\b(chmod|chown|chgrp|kill|killall|pkill|shutdown|reboot|launchctl|systemctl|crontab|defaults)\b/, reason: 'changes permissions, processes or system settings' },
   { pattern: /\b(docker|kubectl|helm|terraform|aws|gcloud|az|gh|glab)\b/, reason: 'acts on outside systems' },
   // Any redirect that is not `>&n`, also with a file descriptor in front (`2>file`, `1>>file`) or `&>file`.
-  { pattern: />{1,2}(?!&)/, reason: 'writes to a file through a redirect' },
+  // `>&2` and `2>&1` duplicate a descriptor and are fine; `>&file` and `&>file` write a file.
+  { pattern: />{1,2}(?!&\d|&-)/, reason: 'writes to a file through a redirect' },
   { pattern: /\b(eval|exec|source)\b|(^|\s)\.\s+\S/, reason: 'runs code the rules cannot read' },
   { pattern: /\b(security|keychain|pass|gpg)\b|\.ssh\b|\.aws\b|\.env\b|id_rsa|credentials/i, reason: 'touches secrets' },
   // Commands the allowlist otherwise trusts, with the options that make them write or run something.

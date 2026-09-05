@@ -44,7 +44,9 @@ export function createGitHostTokens(deps: { file: string; vault: PasswordVault; 
       return store.get(key) ?? (environment(kind) || undefined);
     },
     /** Whether a token is saved in the app for this server (not just in the environment). */
-    saved: (kind: TokenKind, host?: string): boolean => store.ids().includes(tokenKey(kind, host)),
+    saved: (kind: TokenKind, host?: string): boolean => {
+      try { return store.ids().includes(tokenKey(kind, host)); } catch { return false; }
+    },
     set: (kind: TokenKind, host: unknown, token: unknown): void => store.set(tokenKey(kind, host), validateToken(token)),
     forget: (kind: TokenKind, host: unknown): void => store.forget(tokenKey(kind, host)),
   };

@@ -1,5 +1,6 @@
 import { artifactPreviewData } from '../artifacts/artifactPreview.js';
 import { shell, type IpcMainInvokeEvent } from 'electron';
+import { isLaunchableFile } from '../safeExternal.js';
 import { parentFromEvent } from '../dialogUtils.js';
 import {
   pickWorkspaceFolderDialog,
@@ -122,7 +123,10 @@ export function registerWorkspaceIpcHandlers(
 
   // Both hand a path to the operating system, so it must be a file or folder inside a folder the app is showing.
   handle('agent:open-path-external', async (_e, fullPath: unknown) => {
-    return shell.openPath(resolveViewablePath(fullPath));
+    const resolved = resolveViewablePath(fullPath);
+    // A program, script or installer is shown in its folder, never started from here.
+    if (isLaunchableFile(resolved)) { shell.showItemInFolder(resolved); return ''; }
+    return shell.openPath(resolved);
   });
 
   handle('agent:show-item-in-folder', async (_e, fullPath: unknown) => {

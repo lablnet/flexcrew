@@ -21,15 +21,17 @@ import { normalizePermissionMode } from '@flexcrew/core/services/agent/approvalP
 import { onPermissionModeChange } from '@flexcrew/core/services/agent/permissionMode.js';
 import { RATE_LIMIT_WAIT_MESSAGE } from '@flexcrew/core/services/llm/providerLimiter.js';
 import { onSessionRuntimeChange, raiseReachedLimit, sessionRuntimes, sessionUsageUsd, setSessionCostCap } from './agentHost/sessionRuntimes.js';
-import { SessionHostRegistry, type SessionHostLike } from './agentHost/sessionHostRegistry.js';
+import { SessionHostRegistry } from './agentHost/sessionHostRegistry.js';
 import { buildSessionActivity, type SessionActivity } from '../shared/sessionActivity.js';
 import { describeBudgetBreach } from '@flexcrew/core/services/budget/usageBudget.js';
 import { configureTools } from '@flexcrew/core/tools/registry.js';
 import { setParentAgentContext } from '@flexcrew/core/agent/parentContext.js';
 import type { AgentMode } from '@flexcrew/core/types/agent.js';
 import { Notification, shell } from 'electron';
-import { cleanSuggestion, suggestionPrompt } from '@flexcrew/core/services/suggestions/promptSuggestion.js';
 import { askWithModel } from '@flexcrew/core/services/agent/safetyCheck.js';
+import type { DesktopHost, SessionModule, TurnModule } from './agentHost/hostTypes.js';
+import { createSecondaryChats } from './agentHost/secondaryChats.js';
+import { createPostTurnHooks } from './agentHost/postTurnHooks.js';
 import { createChatModel } from '@flexcrew/core/llm/factory.js';
 import { extractTextContent } from '@flexcrew/core/utils/messageContent.js';
 import { join } from 'node:path';
@@ -49,10 +51,6 @@ import { createIssueHost } from './git/issueHost.js';
 import { createRaceHost } from './race/raceHost.js';
 import { createVoiceTaskHost } from './voice/voiceTaskHost.js';
 import { createTimelineHost } from './timeline/timelineHost.js';
-import { decideAutoDesignCheck } from '@flexcrew/core/services/design/autoCheck.js';
-import { listHandoffPackages, readRoutes } from '@flexcrew/core/services/design/designRoutes.js';
-import { devServersOf } from '@flexcrew/core/services/preview/runtime.js';
-import { buildTimeline } from '@flexcrew/core/services/timeline/timeline.js';
 import { createTriggeredRuns } from './schedules/triggeredRuns.js';
 import { AUTOMATION_LIMITS, AutomationStore, type ScheduleAutomation } from '@flexcrew/core/services/schedule/automation.js';
 import { MAX_SNAPSHOTS } from '@flexcrew/core/services/agent/editSnapshotStore.js';
@@ -66,9 +64,7 @@ import { RaceStore } from '@flexcrew/core/services/race/raceGroup.js';
 import { ChatModelStore, withChatModel } from '@flexcrew/core/services/settings/chatModel.js';
 import { canUseWorktree, findSessionWorktree } from '@flexcrew/core/services/worktree/sessionWorktrees.js';
 import { gitChanges } from '@flexcrew/core/services/review/changes.js';
-import { freshSessionName, sessionModeForName } from '@flexcrew/core/utils/sessionNames.js';
-import { validateExistingAttachments } from './attachmentValidation.js';
-import { stageAttachmentBlobs } from './attachmentHandlers.js';
+import { freshSessionName } from '@flexcrew/core/utils/sessionNames.js';
 import type { MessageAttachment } from '@flexcrew/core/types/attachment.js';
 import { gitHostTokens } from './git/gitHostTokensRuntime.js';
 import { gitHostAdapter, nodeCliRunner } from '@flexcrew/core/services/git/runtime.js';
@@ -86,10 +82,6 @@ import { voicePresenceBus } from './voice/presenceBus.js';
 import { focusPrimaryWindow, getPrimaryWindow, sendToPrimaryWindow } from './windowRegistry.js';
 import { chatWindows } from './chatWindows/chatWindow.js';
 import { TURN_ALREADY_RUNNING } from '../shared/turnErrors.js';
-import { MAX_EDIT_LENGTH } from '../shared/limits.js';
-
-/** A message typed in the chat beside the open one is bounded like any other typed message. */
-const MAX_EDIT_LENGTH_FOR_BESIDE = MAX_EDIT_LENGTH;
 
 /** Whether a turn, side chat, scheduled run or settings reload is in progress. */
 export function isHostBusy(): boolean {
@@ -150,12 +142,6 @@ export type { ChatMessage, DesktopAgentState };
  * (`sessionHostRegistry.ts` has the rules). `agentSession` and `turns` below always mean the open
  * chat's, so the rest of this file reads as it did with a single agent.
  */
-type SessionModule = ReturnType<typeof createDesktopSession>;
-type TurnModule = ReturnType<typeof createDesktopTurns>;
-interface DesktopHost extends SessionHostLike {
-  session: SessionModule;
-  turns: TurnModule;
-}
 
 /** Modes whose chats can work in the background. Design and Diagram bind their canvas to the tool
  * call (`DesignCanvasStore.run`), Finance binds its workspace per chat and DataHub works on its page
@@ -287,7 +273,7 @@ function hostEmit(host: DesktopHost, channel: string, payload: unknown): void {
   if (hosts.isActive(host)) {
     emit(channel, payload);
     if (channel === 'agent:processing' || channel === 'agent:turn-start') publishSessionActivity();
-    if (channel === 'agent:turn-complete') { void suggestNextPrompt(host); void autoDesignCheck(host); }
+    if (channel === 'agent:turn-complete') postTurn.onTurnComplete(host);
     return;
   }
   if (channel === 'agent:approval-needed' || channel === 'agent:qa-needed') notifyBackgroundWaiting(host);
@@ -296,70 +282,15 @@ function hostEmit(host: DesktopHost, channel: string, payload: unknown): void {
   publishSessionActivity();
 }
 
-/** Automatic design checks sent since the user last wrote in each chat. */
-const autoCheckAttempts = new Map<string, number>();
-
-/**
- * After a turn that changed files, when the user turned it on: ask the open chat to check the
- * build against the design (see core `services/design/autoCheck.ts`). The message goes through the
- * renderer's normal queue, like a typed one. Quiet in every other case.
- */
-async function autoDesignCheck(host: DesktopHost): Promise<void> {
-  try {
-    const agent = host.session.boot?.agent;
-    const sessionName = host.sessionName();
-    const config = host.session.config;
-    if (!agent || !sessionName || !config || config.remote || (config.agentMode ?? 'build') !== 'build') return;
-    if (!desktopSettings.store.read().preferences.autoDesignCheck || schedules.viewingScheduleRun) return;
-    const root = agent.workspace.root;
-    const packages = listHandoffPackages(root);
-    const routes = packages[0] ? readRoutes(packages[0].dir) : {};
-    const messages = agent.context.state.messages;
-    const lastTurn = buildTimeline(messages, agent.editSnapshots.all(), { snapshotsDropped: false }).at(-1);
-    const lastUser = messages.findLast(message => message.getType() === 'human');
-    const decision = decideAutoDesignCheck({
-      enabled: true,
-      hasHandoffPackage: packages.length > 0,
-      previewRunning: devServersOf(sessionName).some(server => server.running),
-      routedScreens: Object.keys(routes).length,
-      changedFiles: lastTurn?.files?.length ?? 0,
-      lastUserText: typeof lastUser?.content === 'string' ? lastUser.content : '',
-      attemptsSoFar: autoCheckAttempts.get(sessionName) ?? 0,
-    });
-    if (!decision || !hosts.isActive(host) || host.processing()) return;
-    autoCheckAttempts.set(sessionName, decision.attempts);
-    emit('pr:event', { kind: 'fix', sessionName, text: decision.text });
-  } catch {
-    // A check is a convenience; failing to start one is not an error the user needs to see.
-  }
-}
-
-/**
- * After an answer, ask the chat's model what the user is likely to send next and offer it as ghost
- * text. Best effort: skipped when turned off, during a voice call, and whenever the chat has moved
- * on by the time the answer arrives. A slash command is not an answer and gets no suggestion.
- */
-async function suggestNextPrompt(host: DesktopHost): Promise<void> {
-  const agent = host.session.boot?.agent;
-  const sessionName = host.sessionName();
-  if (!agent || !sessionName) return;
-  try {
-    if (!desktopSettings.store.read().preferences.promptSuggestions || voicePresenceBus.snapshot().callActive) return;
-    const messages = agent.context.state.messages
-      .filter(message => message.getType() === 'human' || message.getType() === 'ai')
-      .map(message => ({ role: message.getType() === 'human' ? 'user' as const : 'assistant' as const, text: typeof message.content === 'string' ? message.content : '' }));
-    if (messages.findLast(message => message.role === 'user')?.text.trim().startsWith('/')) return;
-    const prompt = suggestionPrompt(messages);
-    if (!prompt) return;
-    const count = agent.context.state.messages.length;
-    const text = cleanSuggestion(await askWithModel(agent, desktopSettings.store.read().preferences.suggestionModel, prompt));
-    // Only for the chat that is still open, idle and where nothing new was said meanwhile.
-    if (!text || !hosts.isActive(host) || host.processing() || host.sessionName() !== sessionName || agent.context.state.messages.length !== count) return;
-    emit('agent:prompt-suggestion', { sessionName, text });
-  } catch {
-    // A suggestion is a convenience; failing to get one is not an error the user needs to see.
-  }
-}
+/** Ghost-text suggestions and the automatic design check after a turn (see `agentHost/postTurnHooks.ts`). */
+const postTurn = createPostTurnHooks<DesktopHost>({
+  preferences: () => desktopSettings.store.read().preferences,
+  callActive: () => voicePresenceBus.snapshot().callActive,
+  viewingScheduleRun: () => !!schedules.viewingScheduleRun,
+  isOpen: host => hosts.isActive(host),
+  emit,
+  ask: (agent, model, prompt) => askWithModel(agent as never, model, prompt),
+});
 
 function notifyBackgroundWaiting(host: DesktopHost): void {
   if (!Notification.isSupported()) return;
@@ -711,206 +642,20 @@ const sessionNotes = createSessionNotesHost({
 });
 setSessionDirectory(sessionNotes.directory);
 
-/**
- * Chats the user can show beside the open one. This is the cross-chat directory (same kind of
- * chat, not archived, bounded text of the last messages), so a chat shown beside another is exactly
- * what an agent could read with `read_session`. Read only: the open chat stays the only one that
- * can be written to.
- */
-export async function listChatViews(): Promise<import('../shared/types/chatView.js').ChatViewListItem[]> {
-  const from = hosts.active.sessionName();
-  if (!from) return [];
-  // Between two chats of the same kind (Code or Cowork) the chat beside can be written to; any other is shown read only.
-  const writable = (name: string) => canWriteBeside(from, name);
-  return (await sessionNotes.directory.list(from)).map(({ name, title, working }) => ({ name, title, working, writable: writable(name) }));
-}
-
-export async function readChatView(target: unknown): Promise<import('../shared/types/chatView.js').ChatViewSnapshot | null> {
-  const from = hosts.active.sessionName();
-  if (!from || typeof target !== 'string' || !target || target.length > 255) return null;
-  const messages = await sessionNotes.directory.read(from, target, 20);
-  if (!messages) return null;
-  const entry = (await sessionNotes.directory.list(from)).find(item => item.name === target);
-  return entry ? { name: entry.name, title: entry.title, working: entry.working, writable: canWriteBeside(from, entry.name), messages } : null;
-}
-
-/** Whether the chat `name` can be written to beside the open chat `from`: both Code chats, or both Cowork chats. */
-function canWriteBeside(from: string, name: string): boolean {
-  const mode = sessionModeForName(from);
-  return (mode === 'build' || mode === 'cowork') && sessionModeForName(name) === mode;
-}
-
-/** State of the chat shown beside the open one, from its own host. */
-function besideStateOf(host: DesktopHost): DesktopAgentState | null {
-  const { boot, config } = host.session;
-  if (!boot || !config) return null;
-  return {
-    ...projectAgentState(boot.agent, config, sessionStoreRoot(), undefined, host.session.branches),
-    processing: host.turns.processing,
-  };
-}
-
-function pushWindowState(host: DesktopHost): void {
-  const state = besideStateOf(host);
-  if (state) chatWindows.send(state.sessionName, 'agent:state', state);
-}
-
-function pushBesideState(host: DesktopHost): void {
-  const state = besideStateOf(host);
-  if (state) sendToWindow('beside:event', { sessionName: state.sessionName, channel: 'agent:state', payload: state });
-}
-
-/** The chat shown beside the open one was taken (opened here, or moved to its own window): the pane stops showing it. */
-function besideTaken(name: string): void {
-  sendToWindow('beside:taken', { sessionName: name });
-}
-
-/** The chat shown beside the open one, for a call addressed to `name`; anything else is refused. */
-function besideHostFor(name: unknown): DesktopHost {
-  const host = hosts.beside;
-  if (!host || typeof name !== 'string' || host.sessionName() !== name) throw new Error('That chat is not shown beside this one.');
-  return host;
-}
-
-/**
- * Show a chat beside the open one and make it writable. It gets its own host, exactly like a
- * chat working in the background, so it never takes over the open chat's agent, folder, browser or
- * schedules (`isBeside` in the session module). Between two Code chats or two Cowork chats; any
- * other chat is shown read only.
- */
-export async function openBesideChat(name: unknown): Promise<DesktopAgentState> {
-  const open = hosts.active.sessionName();
-  if (!open) throw new Error('Open a chat first.');
-  if (typeof name !== 'string' || !name || name.length > 255) throw new Error('Invalid chat name.');
-  if (!canWriteBeside(open, name)) throw new Error('Only a Code chat beside a Code chat, or a Cowork chat beside a Cowork chat, can be used.');
-  if (!(await agentSession.listSessions()).some(chat => chat.name === name && !chat.archived)) throw new Error('That chat is not available.');
-  const { host, reused } = hosts.openBeside(name);
-  if (!reused) {
-    try {
-      await host.session.loadBesideChat(name);
-    } catch (error) {
-      hosts.closeBeside();
-      throw error;
-    }
-  }
-  const state = besideStateOf(host);
-  if (!state) throw new Error('That chat could not be opened.');
-  return state;
-}
-
-/**
- * Show a Code or Cowork chat in its own window. The window is bound to the chat here and writes to it through
- * its own host, exactly like the chat beside the open one; the main window does not open it as well
- * while the window is up (opening it from the list brings the window forward). A chat the main
- * window has open has to be closed there first. Closing the window releases an idle chat and leaves
- * a working one running in the background.
- */
-export async function openChatWindow(name: unknown): Promise<void> {
-  const open = hosts.active.sessionName();
-  if (!open) throw new Error('Open a chat first.');
-  if (typeof name !== 'string' || !name || name.length > 255) throw new Error('Invalid chat name.');
-  if (sessionModeForName(name) !== 'build' && sessionModeForName(name) !== 'cowork') throw new Error('Only Code and Cowork chats can be shown in their own window.');
-  if (name === open) throw new Error('This chat is open here. Open another chat first, then show this one in its own window.');
-  if (hosts.isDetachedName(name)) { chatWindows.focus(name); return; }
-  const chat = (await agentSession.listSessions()).find(entry => entry.name === name && !entry.archived);
-  if (!chat) throw new Error('That chat is not available.');
-  const fromBeside = hosts.besideName() === name;
-  const { host, reused } = hosts.openDetached(name);
-  if (fromBeside) besideTaken(name);
-  if (!reused) {
-    try {
-      await host.session.loadBesideChat(name);
-    } catch (error) {
-      hosts.closeDetached(name);
-      throw error;
-    }
-  }
-  chatWindows.open(name, chat.title || name.replace(/-/g, ' '), () => hosts.closeDetached(name));
-}
-
-/** The chat a chat window is bound to; any other sender has none. */
-function windowHostFor(contents: Electron.WebContents): DesktopHost {
-  const chat = chatWindows.chatOf(contents);
-  const host = chat ? hosts.detached(chat) : undefined;
-  if (!host) throw new Error('This window is not showing a chat.');
-  return host;
-}
-
-export function getChatWindowState(contents: Electron.WebContents): DesktopAgentState | null {
-  return besideStateOf(windowHostFor(contents));
-}
-
-/** Stage files for the chat this window is bound to (the page never names a chat). */
-export function stageChatWindowFiles(contents: Electron.WebContents, blobs: unknown): MessageAttachment[] {
-  const name = windowHostFor(contents).sessionName();
-  if (!name) throw new Error('This window has no chat.');
-  return stageAttachmentBlobs(name, blobs);
-}
-
-export async function sendChatWindowMessage(contents: Electron.WebContents, text: unknown, attachments?: unknown): Promise<{ started: boolean; state: DesktopAgentState | null }> {
-  const host = windowHostFor(contents);
-  // Files must already be staged for the chat this window is bound to.
-  const staged = validateExistingAttachments(attachments, host.sessionName() ?? '');
-  if (typeof text !== 'string' || text.length > MAX_EDIT_LENGTH_FOR_BESIDE || (!text.trim() && !staged?.length)) throw new Error('Invalid message.');
-  if (!hosts.canStart(host)) {
-    const cap = desktopSettings.store.read().preferences.maxRunningSessions;
-    throw new Error(`${cap} chats are already working. Wait for one to finish or stop it, then send again.`);
-  }
-  return { started: await host.turns.sendUserMessage(text, undefined, staged?.length ? staged : undefined), state: besideStateOf(host) };
-}
-
-export function interruptChatWindow(contents: Electron.WebContents): void {
-  windowHostFor(contents).turns.interruptAgent();
-}
-
-export function resolveChatWindowApproval(contents: Electron.WebContents, id: unknown, choice: unknown): void {
-  if (typeof id !== 'string' || (choice !== 'once' && choice !== 'always' && choice !== 'deny')) throw new Error('Invalid answer.');
-  windowHostFor(contents).turns.resolveApproval(id, choice);
-}
-
-/** "Open in the app" from a chat window: close the window and open the chat in the main window. */
-export function openChatWindowInApp(contents: Electron.WebContents): void {
-  const chat = chatWindows.chatOf(contents);
-  if (!chat) throw new Error('This window is not showing a chat.');
-  chatWindows.close(chat);
-  // The window reports closing a moment later; the chat must be released now, or the main window refuses to open it.
-  hosts.closeDetached(chat);
-  focusPrimaryWindow();
-  sendToPrimaryWindow('chat-window:open-in-main', { sessionName: chat });
-}
-
-/** Stop showing the chat beside the open one. A working chat keeps going in the background. */
-export function closeBesideChat(): void {
-  hosts.closeBeside();
-}
-
-/** The chat shown beside the open one, as it stands now. */
-export function getBesideState(name: unknown): DesktopAgentState | null {
-  const host = hosts.beside;
-  return host && host.sessionName() === name ? besideStateOf(host) : null;
-}
-
-/** Send a message to the chat shown beside the open one. Refused at the cap on working chats. */
-export async function sendBesideMessage(name: unknown, text: unknown, attachments?: unknown): Promise<boolean> {
-  const host = besideHostFor(name);
-  // Files must already be staged for exactly this chat; anything else is refused, never sent.
-  const staged = typeof name === 'string' ? validateExistingAttachments(attachments, name) : undefined;
-  if (typeof text !== 'string' || text.length > MAX_EDIT_LENGTH_FOR_BESIDE || (!text.trim() && !staged?.length)) throw new Error('Invalid message.');
-  if (!hosts.canStart(host)) {
-    const cap = desktopSettings.store.read().preferences.maxRunningSessions;
-    throw new Error(`${cap} chats are already working. Wait for one to finish or stop it, then send again.`);
-  }
-  return host.turns.sendUserMessage(text, undefined, staged?.length ? staged : undefined);
-}
-
-export function interruptBesideChat(name: unknown): void {
-  besideHostFor(name).turns.interruptAgent();
-}
-
-export function resolveBesideApproval(name: unknown, id: unknown, choice: unknown): void {
-  if (typeof id !== 'string' || (choice !== 'once' && choice !== 'always' && choice !== 'deny')) throw new Error('Invalid answer.');
-  besideHostFor(name).turns.resolveApproval(id, choice);
-}
+/** Chats shown beside the open one or in a window of their own (see `agentHost/secondaryChats.ts`). */
+const secondary = createSecondaryChats({
+  hosts,
+  agentSession: { listSessions: () => agentSession.listSessions() },
+  directory: sessionNotes.directory,
+  chatWindows,
+  sendToWindow,
+  sendToPrimaryWindow,
+  focusPrimaryWindow,
+  sessionStoreRoot,
+  maxRunningSessions: () => desktopSettings.store.read().preferences.maxRunningSessions,
+});
+export const { listChatViews, readChatView, openBesideChat, openChatWindow, getChatWindowState, stageChatWindowFiles, sendChatWindowMessage, interruptChatWindow, resolveChatWindowApproval, openChatWindowInApp, closeBesideChat, getBesideState, sendBesideMessage, interruptBesideChat, resolveBesideApproval } = secondary;
+const { pushWindowState, pushBesideState, besideTaken } = secondary;
 
 /** Remove a note from the open chat's inbox (read, or passed on to the assistant). */
 export function dismissSessionNote(noteId: unknown): DesktopAgentState | null {

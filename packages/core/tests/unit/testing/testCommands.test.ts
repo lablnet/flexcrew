@@ -94,3 +94,11 @@ describe('single test command on Windows and with cargo', () => {
     expect(singleTestCommand('cargo test', { name: '--help' })).toBe(`cargo test -- '--help'`);
   });
 });
+
+describe('Go filters on Windows', () => {
+  it('has no anchors on cmd.exe, where ^ is the escape character', async () => {
+    const { singleTestCommand } = await import('../../../src/services/testing/testCommands.js');
+    expect(singleTestCommand('go test ./...', { name: 'TestA/sub' }, undefined, undefined, 'cmd')).toBe('go test ./... -run TestA_sub');
+    expect(singleTestCommand('go test ./...', { name: 'TestA' }, undefined, undefined, 'posix')).toBe(`go test ./... -run '^TestA$'`);
+  });
+});

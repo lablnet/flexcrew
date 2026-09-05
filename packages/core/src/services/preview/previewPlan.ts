@@ -1,4 +1,4 @@
-import { shellQuote } from '../../utils/shellQuote.js';
+import { localQuoteShell, quoteFor, type QuoteShell } from '../../utils/shellQuote.js';
 import type { LaunchConfiguration } from './launchConfig.js';
 
 /** Exactly what will be started; shown to the user for approval and then run unchanged. */
@@ -19,10 +19,10 @@ export interface PreviewPlan {
 const fill = (value: string, port: number) => value.split('{port}').join(String(port));
 
 /** Pure: turn a configuration and a decided port into the plan. */
-export function buildPreviewPlan(config: LaunchConfiguration, cwd: string, port: number, portChosen: boolean): PreviewPlan {
+export function buildPreviewPlan(config: LaunchConfiguration, cwd: string, port: number, portChosen: boolean, shell: QuoteShell = localQuoteShell()): PreviewPlan {
   return {
     name: config.name,
-    command: [config.command, ...config.args.map(arg => fill(arg, port))].map(shellQuote).join(' '),
+    command: [config.command, ...config.args.map(arg => fill(arg, port))].map(part => quoteFor(shell, part)).join(' '),
     cwd,
     port,
     portChosen,

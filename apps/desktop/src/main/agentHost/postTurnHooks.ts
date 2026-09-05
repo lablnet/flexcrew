@@ -100,6 +100,8 @@ export function createPostTurnHooks<H extends PostTurnHost>(deps: PostTurnDeps<H
   }
 
   return {
+    /** The chat was deleted: its count of automatic checks goes too. */
+    forget(sessionName: string): void { attempts.delete(sessionName); },
     /** Called when the open chat's turn is complete. */
     onTurnComplete(host: H): void {
       void suggestNextPrompt(host);

@@ -32,6 +32,8 @@ import { openExternalSafe } from './safeExternal.js';
 import { askWithModel } from '@flexcrew/core/services/agent/safetyCheck.js';
 import type { DesktopHost, SessionModule, TurnModule } from './agentHost/hostTypes.js';
 import { createSecondaryChats } from './agentHost/secondaryChats.js';
+import { assertChatName } from '../shared/chatName.js';
+import { clearAutoDecisions } from '@flexcrew/core/services/agent/autoClassifier.js';
 import { createPostTurnHooks } from './agentHost/postTurnHooks.js';
 import { createChatModel } from '@flexcrew/core/llm/factory.js';
 import { extractTextContent } from '@flexcrew/core/utils/messageContent.js';
@@ -318,10 +320,7 @@ const worktrees = createWorktreeHost({
       remote: !!config.remote,
     };
   },
-  accessOf: sessionName => {
-    const chat = remoteChats.get(sessionName);
-    return chat ? remoteRepoAccess(spawnSyncRemote(chat.connection, () => sshOptionsFor(chat.connection))) : localRepoAccess;
-  },
+  accessOf: sessionName => accessFor(remoteChats.get(sessionName)?.connection),
   isRemote: sessionName => !!remoteChats.get(sessionName),
   // The chat goes back to the repository folder on the machine once its worktree is gone.
   onRemoved: (sessionName, worktree) => {
@@ -350,7 +349,7 @@ export async function enableWorktree(): Promise<DesktopAgentState> {
 
 /** Remove a chat's worktree; with work in it, only after the user confirmed exactly that loss. */
 export function cleanupWorktree(sessionName: unknown, confirmedLoss?: unknown): WorktreeCleanupResult {
-  if (typeof sessionName !== 'string' || !sessionName || sessionName.length > 255) throw new Error('Invalid chat name.');
+  assertChatName(sessionName);
   return worktrees.cleanup(sessionName, parseWorktreeWork(confirmedLoss));
 }
 
@@ -373,8 +372,13 @@ function parseWorktreeWork(value: unknown): WorktreeWork | undefined {
 }
 
 /** The disk and Git of the chat's folder: this computer, or the machine it works on over ssh. */
+/** How to reach files and Git: on the machine of a chat that works on one, else on this computer. */
+function accessFor(connection: RemoteConnection | null | undefined): RepoAccess {
+  return connection ? remoteRepoAccess(spawnSyncRemote(connection, () => sshOptionsFor(connection))) : localRepoAccess;
+}
+
 function repoAccessFor(config: { remote?: { connection: RemoteConnection } } | null | undefined): RepoAccess {
-  return config?.remote ? remoteRepoAccess(spawnSyncRemote(config.remote.connection, () => sshOptionsFor(config.remote!.connection))) : localRepoAccess;
+  return accessFor(config?.remote?.connection);
 }
 
 /** What the open chat changed, for the Changes pane (Code and Cowork chats). */
@@ -484,12 +488,7 @@ export const races = createRaceHost({
   },
   enableWorktree: async () => { await worktrees.enable(); },
   // A turn resolves when it ends; a race only needs to know it is running before the next chat opens.
-  startTurn: text => new Promise<boolean>(resolve => {
-    let settled = false;
-    const done = (started: boolean) => { if (settled) return; settled = true; clearInterval(timer); resolve(started); };
-    const timer = setInterval(() => { if (turns.processing) done(true); }, 50);
-    void sendUserMessage(text).then(started => done(started === true), () => done(false));
-  }),
+  startTurn: text => startedTurn(() => sendUserMessage(text)),
   chatExists: async name => (await agentSession.listSessions()).some(chat => chat.name === name),
   archive: async name => { await agentSession.setSessionArchived(name, true); },
   changes: (folder, name) => {
@@ -533,10 +532,22 @@ export const races = createRaceHost({
   },
 });
 
+/**
+ * Start a turn and resolve once it is running (true), or as soon as the send says it did not start (false).
+ * A turn resolves when it ends, which is too late for callers that only need to open the next chat.
+ */
+function startedTurn(send: () => Promise<unknown>): Promise<boolean> {
+  return new Promise<boolean>(resolve => {
+    let settled = false;
+    const done = (started: boolean) => { if (settled) return; settled = true; clearInterval(timer); resolve(started); };
+    const timer = setInterval(() => { if (turns.processing) done(true); }, 50);
+    void send().then(started => done(started === true), () => done(false));
+  });
+}
+
 /** How to reach a race candidate's files: on its machine when it has one, else here. */
 function candidateAccess(sessionName: string): RepoAccess {
-  const chat = remoteChats.get(sessionName);
-  return chat ? remoteRepoAccess(spawnSyncRemote(chat.connection, () => sshOptionsFor(chat.connection))) : localRepoAccess;
+  return accessFor(remoteChats.get(sessionName)?.connection);
 }
 
 /** A chat name no race candidate or fork has taken (names carry a millisecond timestamp). */
@@ -564,12 +575,7 @@ export const voiceTasks = createVoiceTaskHost({
   newChatName: mode => uniqueChatName(mode as AgentMode),
   createChat: async (mode, name) => { await agentSession.createSession(mode as AgentMode, name, { keepWorkspace: true }); },
   // A turn resolves when it ends; the voice task only needs to know it is running.
-  startTurn: text => new Promise<boolean>(resolve => {
-    let settled = false;
-    const done = (started: boolean) => { if (settled) return; settled = true; clearInterval(timer); resolve(started); };
-    const timer = setInterval(() => { if (turns.processing) done(true); }, 50);
-    void sendMessage(text).then(started => done(started === true), () => done(false));
-  }),
+  startTurn: text => startedTurn(() => sendMessage(text)),
   openChat: async name => { await agentSession.switchSession(name); },
   working: () => turns.processing,
   markFinished: name => hosts.markFinished(name),
@@ -846,7 +852,11 @@ export const deleteSession: SessionModule['deleteSession'] = async name => {
   const live = hosts.find(name);
   if (live && !hosts.isActive(live) && live.processing()) throw new Error('This chat is still working. Stop it before deleting it.');
   const removed = await agentSession.deleteSession(name);
-  if (removed) { chatWindows.close(name); hosts.forget(name); sessionNotes.forget(name); pullRequests.forget(name); chatModels.remove(name); remoteChats.delete(name); }
+  if (removed) {
+    chatWindows.close(name); hosts.forget(name); sessionNotes.forget(name); pullRequests.forget(name); chatModels.remove(name); remoteChats.delete(name);
+    // What is remembered in memory about the chat goes with it.
+    takenChatNames.delete(name); chatTitles.delete(name); postTurn.forget(name); clearAutoDecisions(name);
+  }
   return removed;
 };
 export { initAgent, setAgentMode, sendMessage, sendUserMessage, editMessage };

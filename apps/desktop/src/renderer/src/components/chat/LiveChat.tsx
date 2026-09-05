@@ -39,10 +39,10 @@ export function LiveChat({ live }: { live: LiveChatController }) {
             {live.held && <button type="button" onClick={live.resume} className="cursor-pointer border-0 bg-transparent p-0 text-[11px] text-indigo-300 hover:underline">Resume</button>}
           </p>
           <ul className="m-0 max-h-20 list-none space-y-0.5 overflow-y-auto p-0">
-            {live.queue.map((message, index) => (
-              <li key={index} className="flex items-center gap-2 text-xs text-white">
+            {live.queue.map(message => (
+              <li key={message.id} className="flex items-center gap-2 text-xs text-white">
                 <span className="min-w-0 flex-1 truncate">{message.text || `${message.attachments.length} file(s)`}</span>
-                <button type="button" onClick={() => live.removeQueued(index)} aria-label="Remove waiting message" className="cursor-pointer border-0 bg-transparent p-0 text-[11px] text-subtle hover:text-white">Remove</button>
+                <button type="button" onClick={() => live.removeQueued(message.id)} aria-label="Remove waiting message" className="cursor-pointer border-0 bg-transparent p-0 text-[11px] text-subtle hover:text-white">Remove</button>
               </li>
             ))}
           </ul>

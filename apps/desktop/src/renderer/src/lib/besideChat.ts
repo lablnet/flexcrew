@@ -52,28 +52,15 @@ export function canSendBeside(current: BesideChatState, text: string): boolean {
   return !!current.state && !current.processing && !current.approval && !current.qa && text.trim().length > 0;
 }
 
-/** Messages a chat shown beside the open one may hold while it works (the main queue's cap is the same). */
-export const MAX_BESIDE_QUEUE = 20;
-
-/** A message waiting for the chat, with the files already staged for it. */
-export interface BesideQueued<A = unknown> {
-  text: string;
-  attachments: readonly A[];
-}
-
-/** Add a message at the end of the waiting list; null when there is nothing to send or the list is full. */
-export function enqueueBeside<A>(queue: readonly BesideQueued<A>[], text: string, attachments: readonly A[] = []): BesideQueued<A>[] | null {
-  if ((!text.trim() && attachments.length === 0) || queue.length >= MAX_BESIDE_QUEUE) return null;
-  return [...queue, { text, attachments }];
-}
-
 /** A slash command is run now or not at all; it would not mean the same after the reply it waits for. */
 export function isBesideCommand(text: string): boolean {
   return text.trimStart().startsWith('/');
 }
 
-/** Whether the next waiting message may go out: something waits, the chat is idle and nothing needs the user. */
-export function nextBesideMessage<A>(queue: readonly BesideQueued<A>[], current: BesideChatState, held: boolean): BesideQueued<A> | null {
-  if (held || queue.length === 0 || !current.state || current.processing || current.approval || current.qa) return null;
-  return queue[0] ?? null;
+/**
+ * Whether a waiting message may go out now: the chat is known, idle, and needs nothing from the user.
+ * (What waits, and in which order, follows the shared queue rules of `@flexcrew/ui`.)
+ */
+export function besideCanDispatch(current: BesideChatState): boolean {
+  return !!current.state && !current.processing && !current.approval && !current.qa;
 }

@@ -16,8 +16,8 @@ import type { PendingApproval } from '../../../shared/types/approval.js';
 import type { SendMessageResult } from '../../../shared/types/api.js';
 import type { SendOutcome } from '@flexcrew/ui';
 import type { PendingQA } from '../../../shared/types/qa.js';
-import {
 import { pruneChatState } from '../lib/layout/chatStateCleanup.js';
+import {
   ensureWorkspaceForTab,
   pickAndApplyWorkspace,
   type WorkspaceTab,

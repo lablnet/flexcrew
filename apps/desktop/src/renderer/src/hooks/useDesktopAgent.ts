@@ -17,6 +17,7 @@ import type { SendMessageResult } from '../../../shared/types/api.js';
 import type { SendOutcome } from '@flexcrew/ui';
 import type { PendingQA } from '../../../shared/types/qa.js';
 import {
+import { pruneChatState } from '../lib/layout/chatStateCleanup.js';
   ensureWorkspaceForTab,
   pickAndApplyWorkspace,
   type WorkspaceTab,
@@ -41,6 +42,7 @@ export function useDesktopAgent() {
   const [commands, setCommands] = useState<SlashCommandInfo[]>([]);
   const [skills, setSkills] = useState<SkillInfo[]>([]);
   const skillRequest = useRef(0);
+  const prunedChatState = useRef(false);
   const [pickingWorkspace, setPickingWorkspace] = useState(false);
 
   const displayMessages = useMemo(
@@ -51,6 +53,11 @@ export function useDesktopAgent() {
   const refreshSessions = useCallback(async () => {
     const list = await window.agentApi.listSessions();
     setSessions(list);
+    // Once per run, with the full list: what the dock remembered about chats that no longer exist is dropped.
+    if (!prunedChatState.current && list.length > 0) {
+      prunedChatState.current = true;
+      pruneChatState(list.map(chat => chat.name));
+    }
   }, []);
 
   const refreshCommands = useCallback(async () => {

@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import type { WorktreeCleanupResult } from '../../../shared/types/worktree.js';
 import { ipcErrorMessage } from '../lib/ipcError.js';
+import { forgetChatState } from '../lib/layout/chatStateCleanup.js';
 
 interface SessionActionsOptions {
   refreshSessions: () => Promise<void>;
@@ -82,6 +83,7 @@ export function useSessionActions({ refreshSessions, activeSession, onActiveDele
   const remove = useCallback(async (name: string): Promise<string | null> => {
     try {
       const removed = await window.agentApi.deleteSession(name);
+      if (removed) forgetChatState(name);
       await refresh();
       if (!removed) return 'That chat could not be found. It may already have been deleted.';
       if (name === activeSession) onActiveDeleted();
@@ -110,7 +112,7 @@ export function useSessionActions({ refreshSessions, activeSession, onActiveDele
     const failed: Array<{ name: string; message: string }> = [];
     for (const name of names) {
       try {
-        if (await window.agentApi.deleteSession(name)) { deleted += 1; if (name === activeSession) activeDeleted = true; }
+        if (await window.agentApi.deleteSession(name)) { forgetChatState(name); deleted += 1; if (name === activeSession) activeDeleted = true; }
         else failed.push({ name, message: 'Not found (it may already be deleted).' });
       } catch (error) {
         failed.push({ name, message: ipcErrorMessage(error, 'Could not delete.') });

@@ -39,7 +39,7 @@ export function ChangesPane({ open, pane, pullRequest, busy, onClose, docked, on
   const { resolvedMode } = useTheme();
   const { changes, selected } = pane;
   // Hooks stay above the early return. Models of files no longer shown are dropped.
-  useDiffModelPruning(open && selected ? [`changes-before/${selected.path}`, `changes-after/${selected.path}`] : [], ['changes-before/', 'changes-after/']);
+  useDiffModelPruning(open, selected ? [`changes-before/${selected.path}`, `changes-after/${selected.path}`] : [], ['changes-before/', 'changes-after/']);
   if (!open) return null;
   const reason = selected ? omittedReason(selected) : null;
   return (

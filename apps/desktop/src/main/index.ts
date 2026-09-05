@@ -115,7 +115,7 @@ function createTray(logoPath: string) {
 }
 
 /** Our own bundled blank page that a popped-out pane is drawn into (`renderer/popout.html`). */
-const isOurPopoutPage = (url: string): boolean => isPopoutPage(url, { bundledFile: join(__dirname, '../renderer/popout.html'), devOrigin: process.env.ELECTRON_RENDERER_URL });
+const isOurPopoutPage = (url: string): boolean => isPopoutPage(url, { bundledFile: join(__dirname, '../renderer/popout.html'), devOrigin: is.dev ? process.env.ELECTRON_RENDERER_URL : undefined });
 
 function createWindow(logoPath: string): BrowserWindow {
   const mainWindow = new BrowserWindow({

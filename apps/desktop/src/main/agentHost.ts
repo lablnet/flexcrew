@@ -853,7 +853,7 @@ export const resolveQA: TurnModule['resolveQA'] = (...args) => turns.resolveQA(.
 export const cancelQA: TurnModule['cancelQA'] = (...args) => turns.cancelQA(...args);
 export function resolveApproval(id: string, choice: 'once' | 'always' | 'deny'): void {
   // The approval may belong to a chat working in the background (the Crew answers those too).
-  const owner = [hosts.active, ...hosts.parked()].find(host => host.turns.pendingInteractions().some(item => item.kind === 'approval' && item.id === id));
+  const owner = [hosts.active, ...hosts.parked(), ...hosts.secondary()].find(host => host.turns.pendingInteractions().some(item => item.kind === 'approval' && item.id === id));
   (owner ?? hosts.active).turns.resolveApproval(id, choice);
   voicePresenceBus.clearPendingApproval(id);
   publishSessionActivity();

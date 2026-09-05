@@ -125,7 +125,6 @@ export function createDesktopTurns({
 
   function resetInteractions(projectRoot: string): void {
     cancelPendingInteractions();
-    setApprovalProjectRoot(projectRoot);
     approvalSession = createApprovalSessionState();
 
     installHandlers(projectRoot);

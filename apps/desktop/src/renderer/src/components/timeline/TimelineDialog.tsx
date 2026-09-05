@@ -29,7 +29,7 @@ interface TimelineDialogProps {
 /** Turns of a Code chat, what each changed, and "fork from here". Markup only; state is in `useTimeline`. */
 export function TimelineDialog({ open, timeline, busy, onClose, docked, onDock, onPopOut, onDockBack }: TimelineDialogProps) {
   const { resolvedMode } = useTheme();
-  useDiffModelPruning(open && timeline.change ? [`timeline-before/${timeline.selected}/${timeline.change.path}`, `timeline-after/${timeline.selected}/${timeline.change.path}`] : [], ['timeline-before/', 'timeline-after/']);
+  useDiffModelPruning(open, timeline.change ? [`timeline-before/${timeline.selected}/${timeline.change.path}`, `timeline-after/${timeline.selected}/${timeline.change.path}`] : [], ['timeline-before/', 'timeline-after/']);
   if (!open) return null;
   const turns = timeline.view?.turns ?? [];
   const turn = turns.find(entry => entry.index === timeline.selected) ?? null;

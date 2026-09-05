@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { FileChange, SessionChanges } from '@flexcrew/core/services/review/changes.js';
 import { changesAsDiff } from '@flexcrew/core/services/review/reviewDiff.js';
+import { useCopyToClipboard } from '@flexcrew/ui';
 import { addComment, commentCounts, commentProblem, formatReviewMessage, removeComment, type ReviewComment } from '../lib/reviewComments.js';
 import { ipcErrorMessage } from '../lib/ipcError.js';
 
@@ -63,17 +64,11 @@ export function useChangesPane({ open, sessionName, send, onClose }: ChangesPane
   const show = useCallback((path: string) => setWanted(path), []);
 
   /** Copy what the chat changed as one unified diff (a patch `git apply` reads). */
-  const [copied, setCopied] = useState(false);
+  const { copied, copy } = useCopyToClipboard();
   const copyPatch = useCallback(async () => {
     if (!changes || changes.files.length === 0) return;
-    try {
-      await navigator.clipboard.writeText(changesAsDiff(changes, 5_000_000));
-      setCopied(true);
-      window.setTimeout(() => setCopied(false), 1500);
-    } catch {
-      setError('The patch could not be copied.');
-    }
-  }, [changes]);
+    await copy(changesAsDiff(changes, 5_000_000));
+  }, [changes, copy]);
 
   const select = useCallback((path: string) => { setSelectedPath(path); setSelection(null); setError(null); }, []);
 

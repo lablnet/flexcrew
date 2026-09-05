@@ -17,7 +17,7 @@ export function ChatWindowApp() {
           <h1 className="m-0 truncate text-sm font-semibold">{chat.state?.sessionName.replace(/-/g, ' ') ?? 'Chat'}</h1>
           <p role="status" className="m-0 truncate text-[11px] text-subtle">{chat.error ?? (live.opening ? 'Loading…' : chat.processing ? chat.status || 'Working…' : 'Ready')}</p>
         </div>
-        <button type="button" onClick={() => void window.chatWindowApi.openInApp()} title="Close this window and open the chat in the main window"
+        <button type="button" onClick={live.openInApp} title="Close this window and open the chat in the main window"
           className="inline-flex h-7 cursor-pointer items-center rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 text-xs text-white transition hover:bg-white/[0.08]">Open in app</button>
       </header>
       <LiveChat live={live} />

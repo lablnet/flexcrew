@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import type { DesignCompareCard as DesignCompare } from '@flexcrew/core/services/design/compareCard.js';
 import { useDesignComparePictures } from '../../hooks/useDesignComparePictures.js';
+import { differingPercent, regionBox } from '../../lib/designCompare.js';
 
 const tab = 'cursor-pointer rounded-md border border-white/10 px-2 py-1 text-2xs text-white transition';
 
@@ -13,7 +14,7 @@ export function DesignCompareCard({ card }: { card: DesignCompare }) {
   const [view, setView] = useState<'side' | 'slider'>('side');
   const [split, setSplit] = useState(50);
   const ready = pictures !== 'loading' && pictures.design && pictures.build ? pictures : null;
-  const percent = Math.round(card.differing * 1000) / 10;
+  const percent = differingPercent(card.differing);
   return (
     <section aria-label="Design check" className="my-3 rounded-xl border border-white/[0.08] bg-surface-code p-4">
       <header className="flex flex-wrap items-center justify-between gap-2">
@@ -42,7 +43,7 @@ export function DesignCompareCard({ card }: { card: DesignCompare }) {
             <img src={ready.build!} alt="Build" className="absolute inset-0 block w-full" style={{ clipPath: `inset(0 0 0 ${split}%)` }} />
             {card.regions.map((region, index) => (
               <span key={index} aria-hidden="true" className="pointer-events-none absolute border border-amber-300/80"
-                style={{ left: `${(region.x / card.width) * 100}%`, top: `${(region.y / card.height) * 100}%`, width: `${(region.width / card.width) * 100}%`, height: `${(region.height / card.height) * 100}%` }} />
+                style={regionBox(region, card)} />
             ))}
           </div>
           <input type="range" min={0} max={100} value={split} aria-label="Slider between design and build" onChange={event => setSplit(Number(event.target.value))} className="mt-2 w-full" />

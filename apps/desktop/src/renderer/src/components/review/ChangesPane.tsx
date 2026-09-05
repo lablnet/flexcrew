@@ -1,8 +1,8 @@
 import { PaneWindowButton } from '../dock/PaneWindowButton.js';
 import { useDiffModelPruning } from '../../hooks/useDiffModelPruning.js';
-import { guardDispose } from '../../lib/safeDispose.js';
 import { useTheme } from '@flexcrew/ui';
-import { DiffEditor } from '@monaco-editor/react';
+import { MonacoDiffView } from './MonacoDiffView.js';
+import { reportModifiedSelection } from '../../lib/diffEditorBinding.js';
 import { DockButton, PaneDescription, PaneFrame, PaneTitle } from '../dock/PaneFrame.js';
 import { Check, ClipboardCopy, GitCompare, MessageSquarePlus, RefreshCw, Trash2, Undo2, X } from 'lucide-react';
 import type { ChangesPaneController } from '../../hooks/useChangesPane.js';
@@ -101,33 +101,17 @@ export function ChangesPane({ open, pane, pullRequest, busy, onClose, docked, on
               {!selected && <p className="m-0 p-6 text-sm text-subtle">{pane.loading ? 'Loading…' : 'Select a file to see what changed.'}</p>}
               {selected && reason && <p className="m-0 p-6 text-sm text-subtle">{reason}</p>}
               {selected && !reason && (
-                <DiffEditor
-                  key={selected.path}
-                  // The wrapper disposes the models before the widget lets go of them, which throws; the models are small and keyed by path.
-                  keepCurrentOriginalModel
-                  keepCurrentModifiedModel
-                  height="100%"
-                  theme={resolvedMode === 'dark' ? 'vs-dark' : 'light'}
+                <MonacoDiffView
+                  editorKey={selected.path}
+                  dark={resolvedMode === 'dark'}
                   language={editorLanguage(selected.path)}
                   original={selected.before ?? ''}
                   modified={selected.after ?? ''}
                   originalModelPath={`changes-before/${selected.path}`}
                   modifiedModelPath={`changes-after/${selected.path}`}
-                  onMount={editor => {
-                    guardDispose(editor);
-                    // The comment is about the lines selected in the changed (right-hand) file.
-                    const modified = editor.getModifiedEditor();
-                    const report = () => {
-                      const range = modified.getSelection();
-                      if (range) pane.setSelection({ startLine: range.startLineNumber, endLine: range.endLineNumber });
-                    };
-                    modified.onDidChangeCursorSelection(report);
-                    // A click on the line the cursor is already on changes no selection, so
-                    // clicking and focusing report the line too.
-                    modified.onMouseUp(report);
-                    modified.onDidFocusEditorText(report);
-                  }}
-                  options={{ readOnly: true, originalEditable: false, renderSideBySide: true, fontSize: 13, minimap: { enabled: false }, scrollBeyondLastLine: false, automaticLayout: true }}
+                  fontSize={13}
+                  // The comment is about the lines selected in the changed (right-hand) file.
+                  onEditor={editor => reportModifiedSelection(editor, pane.setSelection)}
                 />
               )}
             </div>

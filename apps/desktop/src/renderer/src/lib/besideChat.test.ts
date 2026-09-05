@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BESIDE_IDLE, MAX_BESIDE_QUEUE, besideMessages, canSendBeside, enqueueBeside, isBesideCommand, nextBesideMessage, reduceBeside, type BesideChatState } from './besideChat.js';
+import { BESIDE_IDLE, besideCanDispatch, besideMessages, canSendBeside, isBesideCommand, reduceBeside, type BesideChatState } from './besideChat.js';
 
 const chatState = (extra: Record<string, unknown> = {}) => ({ sessionName: 'code-b', processing: false, messages: [{ id: 'm1', role: 'user', kind: 'text', content: 'hi', timestamp: 't' }], ...extra }) as never;
 const run = (events: Array<[string, unknown]>, start: BesideChatState = BESIDE_IDLE) => events.reduce((current, [channel, payload]) => reduceBeside(current, channel, payload), start);
@@ -50,25 +50,15 @@ describe('chat beside the open one: sending', () => {
 
 describe('chat beside the open one: waiting messages', () => {
   const idle = { ...BESIDE_IDLE, state: { sessionName: 'c' } as never };
-  it('queues in order up to the cap and ignores empty text', () => {
-    expect(enqueueBeside([], '  ')).toBeNull();
-    expect(enqueueBeside([{ text: 'a', attachments: [] }], 'b')).toEqual([{ text: 'a', attachments: [] }, { text: 'b', attachments: [] }]);
-    expect(enqueueBeside(Array(MAX_BESIDE_QUEUE).fill({ text: 'x', attachments: [] }), 'y')).toBeNull();
-    // Files alone make a message.
-    expect(enqueueBeside([], '', ['file'])).toEqual([{ text: '', attachments: ['file'] }]);
-  });
-  it('sends the next one only when the chat is idle, not held, and needs nothing from the user', () => {
-    const a = { text: 'a', attachments: [] };
-    expect(nextBesideMessage([a, { text: 'b', attachments: [] }], idle, false)).toBe(a);
-    expect(nextBesideMessage([], idle, false)).toBeNull();
-    expect(nextBesideMessage([a], idle, true)).toBeNull();
-    expect(nextBesideMessage([a], { ...idle, processing: true }, false)).toBeNull();
-    expect(nextBesideMessage([a], BESIDE_IDLE, false)).toBeNull();
-    expect(nextBesideMessage([a], { ...idle, approval: { id: 'a', type: 'shell', details: '' } as never }, false)).toBeNull();
+  it('may dispatch only when the chat is known, idle and needs nothing from the user', () => {
+    expect(besideCanDispatch(idle)).toBe(true);
+    expect(besideCanDispatch(BESIDE_IDLE)).toBe(false);
+    expect(besideCanDispatch({ ...idle, processing: true })).toBe(false);
+    expect(besideCanDispatch({ ...idle, approval: { id: 'a', type: 'shell', details: '' } as never })).toBe(false);
+    expect(besideCanDispatch({ ...idle, qa: { id: 'q' } as never })).toBe(false);
   });
   it('knows a slash command, which cannot wait', () => {
     expect(isBesideCommand('  /context')).toBe(true);
     expect(isBesideCommand('hello /x')).toBe(false);
   });
 });
-

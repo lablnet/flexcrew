@@ -2,7 +2,8 @@ import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import type { DesktopAgentState } from '../../../shared/types/index.js';
 import type { MessageAttachment } from '@flexcrew/core/types/attachment.js';
 import type { PendingApproval } from '../../../shared/types/approval.js';
-import { BESIDE_IDLE, besideMessages, enqueueBeside, type BesideQueued, isBesideCommand, nextBesideMessage, reduceBeside, type BesideChatState } from '../lib/besideChat.js';
+import { messageQueueRules as queueRules, QUEUE_REJECTION_TEXT, type MessageQueueState, type QueuedMessage } from '@flexcrew/ui';
+import { BESIDE_IDLE, besideCanDispatch, besideMessages, isBesideCommand, reduceBeside, type BesideChatState } from '../lib/besideChat.js';
 import { ipcErrorMessage } from '../lib/ipcError.js';
 
 /**
@@ -20,6 +21,10 @@ export interface LiveChatApi {
   approve(id: string, choice: 'once' | 'always' | 'deny'): void;
   onEvent(cb: (event: { channel: string; payload: unknown }) => void): () => void;
 }
+
+/** A view shows one chat, so its queue has one id; the rules are the shared ones of `@flexcrew/ui`. */
+const QUEUE_CHAT = 'shown-chat';
+type LiveQueue = MessageQueueState<QueuedMessage<MessageAttachment>>;
 
 type Action = { type: 'event'; channel: string; payload: unknown } | { type: 'reset' } | { type: 'error'; message: string } | { type: 'sending' } | { type: 'answered' };
 
@@ -41,10 +46,10 @@ export function useLiveChat(api: LiveChatApi | null) {
   const [opening, setOpening] = useState(false);
   const [text, setText] = useState('');
   // Messages written while the chat works; they go out one at a time, only to this chat, and wait after Stop or an error.
-  const [queue, setQueue] = useState<Array<BesideQueued<MessageAttachment>>>([]);
+  const [queue, setQueue] = useState<LiveQueue>(queueRules.EMPTY_QUEUE);
+  const queueIds = useRef(0);
   const [attachments, setAttachments] = useState<MessageAttachment[]>([]);
   const [attachError, setAttachError] = useState<string | null>(null);
-  const [held, setHeld] = useState(false);
   // The chat that is shown now. An answer that arrives after another chat was shown belongs to the old one and is dropped.
   const shown = useRef(api);
   shown.current = api;
@@ -52,8 +57,7 @@ export function useLiveChat(api: LiveChatApi | null) {
   useEffect(() => {
     dispatch({ type: 'reset' });
     // What was waiting belongs to the chat that was shown; it is never sent to another.
-    setQueue([]);
-    setHeld(false);
+    setQueue(queueRules.EMPTY_QUEUE);
     setAttachments([]);
     setAttachError(null);
     if (!api) return;
@@ -96,16 +100,17 @@ export function useLiveChat(api: LiveChatApi | null) {
     const files = attachments;
     // Busy: wait in line (commands cannot wait). Idle: go now, ahead of anything held.
     if (chat.processing) {
-      const next = isBesideCommand(message) ? null : enqueueBeside(queue, message, files);
-      if (!next) { dispatch({ type: 'error', message: isBesideCommand(message) ? 'Commands cannot wait. Send it when the chat is idle.' : 'Too many messages are waiting.' }); return; }
-      setQueue(next);
+      const submission = { chatId: QUEUE_CHAT, text: message, attachmentCount: files.length, mustWait: true, isCommand: isBesideCommand(message) };
+      const rejection = queueRules.rejectionFor(queue, submission);
+      if (rejection) { dispatch({ type: 'error', message: QUEUE_REJECTION_TEXT[rejection] }); return; }
+      setQueue(queueRules.enqueue(queue, { id: `queued-${++queueIds.current}`, chatId: QUEUE_CHAT, text: message, attachments: files }));
       setText('');
       setAttachments([]);
       return;
     }
     setText('');
     setAttachments([]);
-    setHeld(false);
+    setQueue(current => queueRules.resume(current, QUEUE_CHAT));
     // Put the text back only if it is still the same chat's box.
     if (!(await deliver(message, files)) && shown.current === api) { setText(message); setAttachments([...files]); }
   }, [api, chat, text, attachments, queue, deliver]);
@@ -124,16 +129,20 @@ export function useLiveChat(api: LiveChatApi | null) {
     }
   }, [api]);
 
-  // The next waiting message goes out when the chat is idle again.
+  // The next waiting message goes out when the chat is idle again (never while the queue is held after Stop or an error).
   useEffect(() => {
-    const next = nextBesideMessage(queue, chat, held);
-    if (next === null) return;
-    setQueue(current => current.slice(1));
-    void deliver(next.text, next.attachments).then(ok => { if (!ok && shown.current === api) { setQueue(current => [next, ...current]); setHeld(true); } });
-  }, [queue, chat, held, deliver, api]);
+    if (!besideCanDispatch(chat)) return;
+    const next = queueRules.nextFor(queue, QUEUE_CHAT);
+    if (!next) return;
+    setQueue(current => queueRules.remove(current, next.id));
+    void deliver(next.text, next.attachments).then(ok => {
+      // A failure puts it back at the front and holds the rest, as the main queue does.
+      if (!ok && shown.current === api) setQueue(current => queueRules.pause(queueRules.restore(current, next), QUEUE_CHAT));
+    });
+  }, [queue, chat, deliver, api]);
 
   // Stop ends the turn and holds what is waiting until the user sends again or resumes.
-  const stop = useCallback(() => { setHeld(true); api?.interrupt(); }, [api]);
+  const stop = useCallback(() => { setQueue(current => queueRules.pause(current, QUEUE_CHAT)); api?.interrupt(); }, [api]);
   const answer = useCallback((approval: PendingApproval, choice: 'once' | 'always' | 'deny') => {
     api?.approve(approval.id, choice);
     dispatch({ type: 'answered' });
@@ -144,11 +153,11 @@ export function useLiveChat(api: LiveChatApi | null) {
     // While the chat works a message may still be written: it waits in line.
     canSend: !!chat.state && !chat.approval && !chat.qa && (text.trim().length > 0 || attachments.length > 0) && (!chat.processing || !isBesideCommand(text)),
     send, stop, answer,
-    queue, held,
+    queue: queueRules.queuedFor(queue, QUEUE_CHAT), held: queueRules.isPaused(queue, QUEUE_CHAT),
     attachments, attachError, attach, canAttach: !!api?.stage,
     removeAttachment: (id: string) => setAttachments(current => current.filter(item => item.id !== id)),
-    removeQueued: (index: number) => setQueue(current => current.filter((_, position) => position !== index)),
-    resume: () => setHeld(false),
+    removeQueued: (id: string) => setQueue(current => queueRules.remove(current, id)),
+    resume: () => setQueue(current => queueRules.resume(current, QUEUE_CHAT)),
   };
 }
 

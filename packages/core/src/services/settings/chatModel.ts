@@ -7,6 +7,7 @@ import * as path from 'node:path';
 import type { AgentConfig } from '../../types/core.js';
 import { resolveModelContext } from '../../config/modelContext.js';
 import { isLocalAgent, type AppSettings, type ProviderSettings } from './types.js';
+import { writeFileAtomicSync } from '../../utils/atomicFile.js';
 
 const MODEL_ID = /^[a-z][a-z0-9_-]{0,40}:[^\s:][^\s]{0,200}$/;
 
@@ -89,9 +90,6 @@ export class ChatModelStore {
   }
 
   private write(data: Record<string, string>): void {
-    fs.mkdirSync(path.dirname(this.file), { recursive: true });
-    const temporary = `${this.file}.${process.pid}.tmp`;
-    fs.writeFileSync(temporary, JSON.stringify(data));
-    fs.renameSync(temporary, this.file);
+    writeFileAtomicSync(this.file, JSON.stringify(data));
   }
 }

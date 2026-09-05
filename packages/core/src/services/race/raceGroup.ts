@@ -5,6 +5,7 @@
  */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { writeFileAtomicSync } from '../../utils/atomicFile.js';
 
 export const RACE_LIMITS = { minModels: 2, maxModels: 4, promptChars: 8000, groups: 20 } as const;
 
@@ -124,9 +125,6 @@ export class RaceStore {
 
   save(group: RaceGroup): void {
     const next = [group, ...this.list().filter(existing => existing.id !== group.id)].slice(0, RACE_LIMITS.groups);
-    fs.mkdirSync(path.dirname(this.file), { recursive: true });
-    const temporary = `${this.file}.${process.pid}.tmp`;
-    fs.writeFileSync(temporary, JSON.stringify(next));
-    fs.renameSync(temporary, this.file);
+    writeFileAtomicSync(this.file, JSON.stringify(next));
   }
 }

@@ -12,6 +12,7 @@ import { untrustedPageContent } from '../agent/untrustedContent.js';
 import { isSafeBranchName } from '../git/gitHost.js';
 import { repositoryInfo, createPullRequest, type PullRequestDeps } from '../git/pullRequestService.js';
 import { PR_LIMITS, type Issue, type IssueSummary } from '../git/pullRequests.js';
+import { writeFileAtomicSync } from '../../utils/atomicFile.js';
 
 export const AUTOMATION_LIMITS = { minMinutes: 1, maxMinutes: 240, maxUsdLimit: 100, defaultMinutes: 30, labelChars: 50, seen: 300, pollMs: 5 * 60_000 } as const;
 
@@ -275,9 +276,6 @@ export class AutomationStore {
   }
 
   private write(data: AutomationFile): void {
-    fs.mkdirSync(path.dirname(this.file), { recursive: true });
-    const temporary = `${this.file}.${process.pid}.tmp`;
-    fs.writeFileSync(temporary, JSON.stringify(data));
-    fs.renameSync(temporary, this.file);
+    writeFileAtomicSync(this.file, JSON.stringify(data));
   }
 }

@@ -1,5 +1,6 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { writeFileAtomicSync } from '../../utils/atomicFile.js';
 
 export interface WorktreeLink {
   /** Repository the chat's worktree belongs to. */
@@ -64,9 +65,6 @@ export class WorktreeIndex {
   }
 
   private write(links: Record<string, WorktreeLink>): void {
-    fs.mkdirSync(path.dirname(this.file), { recursive: true });
-    const temporary = `${this.file}.${process.pid}.tmp`;
-    fs.writeFileSync(temporary, JSON.stringify(links, null, 2));
-    fs.renameSync(temporary, this.file);
+    writeFileAtomicSync(this.file, JSON.stringify(links, null, 2));
   }
 }

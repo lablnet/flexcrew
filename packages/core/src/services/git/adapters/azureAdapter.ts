@@ -1,15 +1,10 @@
-import { isSafeBranchName, type GitRemote } from '../gitHost.js';
+import { type GitRemote } from '../gitHost.js';
+import { jsonParserFor, assertSafeBranch, cliFailureText } from './adapterUtils.js';
 import { GitHostError, PR_LIMITS, type CheckRun, type CheckState, type CliRunner, type GitHostPort, type PullRequest, type ReviewComment } from '../pullRequests.js';
 
 const INSTALL = 'The Azure CLI (az) is not installed. Install it from https://learn.microsoft.com/cli/azure/install-azure-cli, add its DevOps extension ("az extension add --name azure-devops") and run "az login".';
 
-function json(text: string, what: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    throw new GitHostError(`Azure DevOps returned ${what} FlexCrew could not read.`);
-  }
-}
+const json = jsonParserFor('Azure DevOps');
 
 const branchName = (ref: unknown) => String(ref ?? '').replace(/^refs\/heads\//, '');
 
@@ -43,7 +38,7 @@ export function createAzureAdapter(run: CliRunner, remote: Pick<GitRemote, 'owne
   const az = async (cwd: string, args: readonly string[], what: string) => {
     const result = await run('az', [...args, ...scope], { cwd });
     if (result.missing) throw new GitHostError(INSTALL);
-    if (result.code !== 0) throw new GitHostError(`${what}: ${result.stderr.trim().split('\n').slice(-3).join(' ').slice(0, 400) || 'az failed.'}`);
+    if (result.code !== 0) throw new GitHostError(cliFailureText(what, result.stderr, 'az failed.'));
     return result.stdout;
   };
 
@@ -58,13 +53,14 @@ export function createAzureAdapter(run: CliRunner, remote: Pick<GitRemote, 'owne
     },
 
     async findPullRequest(cwd, branch) {
-      if (!isSafeBranchName(branch)) throw new GitHostError('That branch name cannot be used.');
+      assertSafeBranch(branch);
       const list = json(await az(cwd, ['repos', 'pr', 'list', '--repository', remote.repo, '--source-branch', branch, '--status', 'all', '--top', '1'], 'Could not look up the pull request'), 'pull requests');
       return Array.isArray(list) && list.length ? pullRequest(list[0]) : null;
     },
 
     async createPullRequest(cwd, draft) {
-      if (!isSafeBranchName(draft.head) || !isSafeBranchName(draft.base)) throw new GitHostError('That branch name cannot be used.');
+      assertSafeBranch(draft.head);
+      assertSafeBranch(draft.base);
       const created = await az(cwd, [
         'repos', 'pr', 'create', '--repository', remote.repo, '--source-branch', draft.head, '--target-branch', draft.base,
         '--title', draft.title, '--description', draft.body, '--draft', draft.draft ? 'true' : 'false',
@@ -97,7 +93,7 @@ export function createAzureAdapter(run: CliRunner, remote: Pick<GitRemote, 'owne
         '--organization', `https://dev.azure.com/${org}`, '--output', 'json',
       ], { cwd });
       if (result.missing) throw new GitHostError(INSTALL);
-      if (result.code !== 0) throw new GitHostError(`Could not read the review comments: ${result.stderr.trim().split('\n').slice(-3).join(' ').slice(0, 400) || 'az failed.'}`);
+      if (result.code !== 0) throw new GitHostError(cliFailureText('Could not read the review comments', result.stderr, 'az failed.'));
       const threads = ((json(result.stdout, 'review comments') ?? {}) as { value?: unknown[] }).value ?? [];
       const out: ReviewComment[] = [];
       for (const thread of threads) {

@@ -1,16 +1,11 @@
-import { isSafeBranchName, type GitRemote } from '../gitHost.js';
+import { type GitRemote } from '../gitHost.js';
+import { jsonParserFor, assertSafeBranch } from './adapterUtils.js';
 import { GitHostError, PR_LIMITS, type CheckRun, type CheckState, type CliRunner, type GitHostPort, type PullRequest, type ReviewComment } from '../pullRequests.js';
 import { createCurlCaller } from './curlApi.js';
 
 const NO_TOKEN = 'Bitbucket Server has no command-line sign-in FlexCrew can use. Create a personal access token (projects and repositories: read and write) and paste it in the pull request bar, or set BITBUCKET_SERVER_TOKEN before starting FlexCrew.';
 
-function parse(text: string, what: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    throw new GitHostError(`Bitbucket Server returned ${what} FlexCrew could not read.`);
-  }
-}
+const parse = jsonParserFor('Bitbucket Server');
 
 const STATUS: Record<string, CheckState> = { SUCCESSFUL: 'passing', FAILED: 'failing', INPROGRESS: 'pending' };
 
@@ -46,7 +41,7 @@ export function createBitbucketServerAdapter(run: CliRunner, remote: Pick<GitRem
     },
 
     async findPullRequest(cwd, branch) {
-      if (!isSafeBranchName(branch)) throw new GitHostError('That branch name cannot be used.');
+      assertSafeBranch(branch);
       const page = parse(await call(cwd, {
         url: `${repo}/pull-requests`,
         query: { at: `refs/heads/${branch}`, direction: 'OUTGOING', state: 'ALL', order: 'NEWEST', limit: '1' },
@@ -55,7 +50,8 @@ export function createBitbucketServerAdapter(run: CliRunner, remote: Pick<GitRem
     },
 
     async createPullRequest(cwd, draft) {
-      if (!isSafeBranchName(draft.head) || !isSafeBranchName(draft.base)) throw new GitHostError('That branch name cannot be used.');
+      assertSafeBranch(draft.head);
+      assertSafeBranch(draft.base);
       const repository = { slug: remote.repo, project: { key: remote.owner } };
       const created = await call(cwd, {
         url: `${repo}/pull-requests`, method: 'POST',

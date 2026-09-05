@@ -1,13 +1,7 @@
-import { isSafeBranchName } from '../gitHost.js';
+import { jsonParserFor, assertSafeBranch, cliFailureText, mapLimited } from './adapterUtils.js';
 import { GitHostError, ISSUE_LIMITS, PR_LIMITS, type CheckRun, type CheckState, type CliRunner, type GitHostPort, type PullRequest, type ReviewComment } from '../pullRequests.js';
 
-function json(text: string, what: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    throw new GitHostError(`GitLab returned ${what} FlexCrew could not read.`);
-  }
-}
+const json = jsonParserFor('GitLab');
 
 function mergeRequest(value: unknown): PullRequest {
   const raw = (value ?? {}) as Record<string, unknown>;
@@ -40,7 +34,7 @@ export function createGlabAdapter(run: CliRunner): GitHostPort {
   const api = async (cwd: string, args: readonly string[], what: string) => {
     const result = await run('glab', ['api', ...args], { cwd });
     if (result.missing) throw new GitHostError('The GitLab CLI (glab) is not installed. Install it from https://gitlab.com/gitlab-org/cli, then run "glab auth login".');
-    if (result.code !== 0) throw new GitHostError(`${what}: ${result.stderr.trim().split('\n').slice(-3).join(' ').slice(0, 400) || 'glab failed.'}`);
+    if (result.code !== 0) throw new GitHostError(cliFailureText(what, result.stderr, 'glab failed.'));
     return result.stdout;
   };
 
@@ -55,13 +49,14 @@ export function createGlabAdapter(run: CliRunner): GitHostPort {
     },
 
     async findPullRequest(cwd, branch) {
-      if (!isSafeBranchName(branch)) throw new GitHostError('That branch name cannot be used.');
+      assertSafeBranch(branch);
       const list = json(await api(cwd, [`projects/:id/merge_requests?source_branch=${encodeURIComponent(branch)}&order_by=updated_at&per_page=1`], 'Could not look up the merge request'), 'merge requests');
       return Array.isArray(list) && list.length ? mergeRequest(list[0]) : null;
     },
 
     async createPullRequest(cwd, draft) {
-      if (!isSafeBranchName(draft.head) || !isSafeBranchName(draft.base)) throw new GitHostError('That branch name cannot be used.');
+      assertSafeBranch(draft.head);
+      assertSafeBranch(draft.base);
       // `-f` sends the value as a literal string field; it is never read as a file or a flag.
       const created = await api(cwd, [
         '-X', 'POST', 'projects/:id/merge_requests',
@@ -87,35 +82,30 @@ export function createGlabAdapter(run: CliRunner): GitHostPort {
 
     async listReviewComments(cwd, pr) {
       const discussions = json(await api(cwd, [`projects/:id/merge_requests/${pr.number}/discussions?per_page=${PR_LIMITS.comments}`], 'Could not read the review comments'), 'review comments');
-      const members = new Map<number, boolean>();
-      // Developer (30) and above can push; 404 or any failure means "not a member".
-      const canPush = async (userId: number): Promise<boolean> => {
-        const known = members.get(userId);
-        if (known !== undefined) return known;
+      type Note = { id?: unknown; body?: unknown; system?: unknown; resolved?: unknown; author?: { id?: unknown; username?: unknown }; position?: { new_path?: unknown; new_line?: unknown } };
+      // System notes ("changed the description") are not review; resolved threads are done.
+      const notes = (Array.isArray(discussions) ? discussions : [])
+        .flatMap(discussion => ((discussion as { notes?: unknown[] })?.notes ?? []) as Note[])
+        .filter(raw => raw && raw.system !== true && raw.resolved !== true && typeof raw.body === 'string' && raw.body.trim() !== '');
+      // Developer (30) and above can push; 404 or any failure means "not a member". Each author is asked once, a few at a time.
+      const authors = [...new Set(notes.flatMap(raw => (typeof raw.author?.id === 'number' ? [raw.author.id] : [])))];
+      const canPush = new Map<number, boolean>();
+      await mapLimited(authors, 4, async userId => {
         let result = false;
         try {
           const member = json(await api(cwd, [`projects/:id/members/all/${userId}`], 'Could not read the member'), 'a member') as { access_level?: unknown };
           result = typeof member?.access_level === 'number' && member.access_level >= 30;
         } catch { /* not a member, or the host would not say */ }
-        members.set(userId, result);
-        return result;
-      };
-      const out: ReviewComment[] = [];
-      for (const discussion of Array.isArray(discussions) ? discussions : []) {
-        for (const note of ((discussion as { notes?: unknown[] })?.notes ?? [])) {
-          const raw = (note ?? {}) as { id?: unknown; body?: unknown; system?: unknown; resolved?: unknown; author?: { id?: unknown; username?: unknown }; position?: { new_path?: unknown; new_line?: unknown } };
-          // System notes ("changed the description") are not review; resolved threads are done.
-          if (raw.system === true || raw.resolved === true || typeof raw.body !== 'string' || !raw.body.trim()) continue;
-          out.push({
-            id: String(raw.id),
-            author: String(raw.author?.username ?? 'someone'),
-            fromCollaborator: typeof raw.author?.id === 'number' ? await canPush(raw.author.id) : false,
-            body: raw.body.slice(0, PR_LIMITS.commentChars),
-            file: typeof raw.position?.new_path === 'string' ? raw.position.new_path : undefined,
-            line: typeof raw.position?.new_line === 'number' ? raw.position.new_line : undefined,
-          });
-        }
-      }
+        canPush.set(userId, result);
+      });
+      const out: ReviewComment[] = notes.map(raw => ({
+        id: String(raw.id),
+        author: String(raw.author?.username ?? 'someone'),
+        fromCollaborator: typeof raw.author?.id === 'number' && canPush.get(raw.author.id) === true,
+        body: (raw.body as string).slice(0, PR_LIMITS.commentChars),
+        file: typeof raw.position?.new_path === 'string' ? raw.position.new_path : undefined,
+        line: typeof raw.position?.new_line === 'number' ? raw.position.new_line : undefined,
+      }));
       return out.slice(-PR_LIMITS.comments);
     },
 

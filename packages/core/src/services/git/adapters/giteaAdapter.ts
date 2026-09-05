@@ -1,17 +1,12 @@
-import { isSafeBranchName, type GitRemote } from '../gitHost.js';
+import { type GitRemote } from '../gitHost.js';
+import { jsonParserFor, assertSafeBranch, cliFailureText, mapLimited } from './adapterUtils.js';
 import { GitHostError, ISSUE_LIMITS, PR_LIMITS, type CheckRun, type CheckState, type CliRunner, type GitHostPort, type PullRequest, type ReviewComment } from '../pullRequests.js';
 
 const INSTALL = 'The Gitea CLI (tea) is not installed. Install it from https://gitea.com/gitea/tea, then run "tea login add".';
 /** Gitea has no draft flag on older servers; a title prefix is its convention for "not ready". */
 const DRAFT_PREFIX = 'WIP: ';
 
-function json(text: string, what: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    throw new GitHostError(`Gitea returned ${what} FlexCrew could not read.`);
-  }
-}
+const json = jsonParserFor('Gitea');
 
 function pullRequest(value: unknown): PullRequest {
   const raw = (value ?? {}) as Record<string, unknown>;
@@ -51,7 +46,7 @@ export function createGiteaAdapter(run: CliRunner, remote: Pick<GitRemote, 'owne
   const api = async (cwd: string, args: readonly string[], what: string) => {
     const result = await run('tea', ['api', ...args], { cwd });
     if (result.missing) throw new GitHostError(INSTALL);
-    if (result.code !== 0) throw new GitHostError(`${what}: ${result.stderr.trim().split('\n').slice(-3).join(' ').slice(0, 400) || 'tea failed.'}`);
+    if (result.code !== 0) throw new GitHostError(cliFailureText(what, result.stderr, 'tea failed.'));
     return result.stdout;
   };
 
@@ -69,14 +64,15 @@ export function createGiteaAdapter(run: CliRunner, remote: Pick<GitRemote, 'owne
     },
 
     async findPullRequest(cwd, branch) {
-      if (!isSafeBranchName(branch)) throw new GitHostError('That branch name cannot be used.');
+      assertSafeBranch(branch);
       const list = json(await api(cwd, [`${repo}/pulls?state=all&sort=recentupdate&limit=50`], 'Could not look up the pull request'), 'pull requests');
       const match = (Array.isArray(list) ? list : []).find(entry => ((entry as { head?: { ref?: unknown } })?.head?.ref) === branch);
       return match ? pullRequest(match) : null;
     },
 
     async createPullRequest(cwd, draft) {
-      if (!isSafeBranchName(draft.head) || !isSafeBranchName(draft.base)) throw new GitHostError('That branch name cannot be used.');
+      assertSafeBranch(draft.head);
+      assertSafeBranch(draft.base);
       // `-f` sends a literal string field; the value is never read as a file or a flag.
       const created = await api(cwd, ['-X', 'POST', `${repo}/pulls`, '-f', `head=${draft.head}`, '-f', `base=${draft.base}`, '-f', `title=${draft.draft ? DRAFT_PREFIX : ''}${draft.title}`, '-f', `body=${draft.body}`], 'The pull request was not created');
       return pullRequest(json(created, 'a pull request'));
@@ -95,34 +91,39 @@ export function createGiteaAdapter(run: CliRunner, remote: Pick<GitRemote, 'owne
 
     async listReviewComments(cwd, pr) {
       const reviews = json(await api(cwd, [`${repo}/pulls/${pr.number}/reviews?limit=${PR_LIMITS.reviews}`], 'Could not read the reviews'), 'reviews');
-      const collaborators = new Map<string, boolean>();
-      // Whoever may be added as a collaborator can be asked; a 404 or any failure means "not one".
-      const isCollaborator = async (login: string): Promise<boolean> => {
-        if (!login) return false;
-        const known = collaborators.get(login);
-        if (known !== undefined) return known;
-        let result = false;
-        try {
-          const permission = json(await api(cwd, [`${repo}/collaborators/${encodeURIComponent(login)}/permission`], 'Could not read the collaborator'), 'a permission') as { permission?: unknown };
-          result = ['write', 'admin', 'owner'].includes(String(permission?.permission));
-        } catch { /* not a collaborator, or the host would not say */ }
-        collaborators.set(login, result);
-        return result;
+      // Whoever may be added as a collaborator can be asked; a 404 or any failure means "not one". One question per person.
+      const collaborators = new Map<string, Promise<boolean>>();
+      const isCollaborator = (login: string): Promise<boolean> => {
+        if (!login) return Promise.resolve(false);
+        let known = collaborators.get(login);
+        if (!known) {
+          known = (async () => {
+            try {
+              const permission = json(await api(cwd, [`${repo}/collaborators/${encodeURIComponent(login)}/permission`], 'Could not read the collaborator'), 'a permission') as { permission?: unknown };
+              return ['write', 'admin', 'owner'].includes(String(permission?.permission));
+            } catch {
+              return false;
+            }
+          })();
+          collaborators.set(login, known);
+        }
+        return known;
       };
-      const out: ReviewComment[] = [];
-      for (const review of (Array.isArray(reviews) ? reviews : []).slice(-PR_LIMITS.reviews)) {
+      // Reviews are read a few at a time (each is a round trip over ssh); the order of the result is the order of the reviews.
+      const perReview = await mapLimited((Array.isArray(reviews) ? reviews : []).slice(-PR_LIMITS.reviews), 4, async (review): Promise<ReviewComment[]> => {
         const raw = (review ?? {}) as Record<string, unknown>;
         const author = String((raw.user as { login?: unknown } | undefined)?.login ?? 'someone');
         const trusted = await isCollaborator(author);
+        const found: ReviewComment[] = [];
         // A review's own text (a request for changes) comes before its line comments.
         if (typeof raw.body === 'string' && raw.body.trim() && ['REQUEST_CHANGES', 'COMMENT'].includes(String(raw.state))) {
-          out.push({ id: `review:${String(raw.id)}`, author, fromCollaborator: trusted, body: raw.body.slice(0, PR_LIMITS.commentChars) });
+          found.push({ id: `review:${String(raw.id)}`, author, fromCollaborator: trusted, body: raw.body.slice(0, PR_LIMITS.commentChars) });
         }
         if (typeof raw.comments_count === 'number' && raw.comments_count > 0 && typeof raw.id === 'number') {
           const lines = json(await api(cwd, [`${repo}/pulls/${pr.number}/reviews/${raw.id}/comments`], 'Could not read the review comments'), 'review comments');
           for (const entry of Array.isArray(lines) ? lines : []) {
             const line = (entry ?? {}) as Record<string, unknown>;
-            out.push({
+            found.push({
               id: String(line.id), author, fromCollaborator: trusted,
               body: String(line.body ?? '').slice(0, PR_LIMITS.commentChars),
               file: typeof line.path === 'string' ? line.path : undefined,
@@ -130,7 +131,9 @@ export function createGiteaAdapter(run: CliRunner, remote: Pick<GitRemote, 'owne
             });
           }
         }
-      }
+        return found;
+      });
+      const out = perReview.flat();
       return out.slice(-PR_LIMITS.comments);
     },
 

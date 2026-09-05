@@ -346,3 +346,27 @@ describe('trust is never given to a missing author id', () => {
     expect(await adapter('https://evilgitea.com.attacker.test').availability('/r')).toMatchObject({ ok: false });
   });
 });
+
+describe('adapter helpers', () => {
+  it('mapLimited keeps order, never runs more than the limit at once, and handles no items', async () => {
+    const { mapLimited } = await import('../../../src/services/git/adapters/adapterUtils.js');
+    let running = 0;
+    let peak = 0;
+    const result = await mapLimited([1, 2, 3, 4, 5, 6, 7], 3, async item => {
+      running += 1; peak = Math.max(peak, running);
+      await new Promise(resolve => setTimeout(resolve, 5 * (8 - item)));
+      running -= 1;
+      return item * 10;
+    });
+    expect(result).toEqual([10, 20, 30, 40, 50, 60, 70]);
+    expect(peak).toBeLessThanOrEqual(3);
+    expect(await mapLimited([], 3, async () => 1)).toEqual([]);
+  });
+  it('cliFailureText keeps the last lines, clips them, and falls back when the tool said nothing', async () => {
+    const { cliFailureText, assertSafeBranch, jsonParserFor } = await import('../../../src/services/git/adapters/adapterUtils.js');
+    expect(cliFailureText('Could not do it', 'a\nb\nc\nd\n', 'x failed.')).toBe('Could not do it: b c d');
+    expect(cliFailureText('Could not do it', '   ', 'x failed.')).toBe('Could not do it: x failed.');
+    expect(() => assertSafeBranch('--exec=evil')).toThrow(GitHostError);
+    expect(() => jsonParserFor('Gitea')('not json', 'pull requests')).toThrow(/Gitea returned pull requests/);
+  });
+});

@@ -40,6 +40,8 @@ export function useRace({ open, sessionName, onOpenChat, onRefreshSessions }: Ra
 
   // On opening: show the race the open chat belongs to, otherwise the form.
   useEffect(() => {
+    // Closed, or another chat: whatever was being loaded is no longer wanted.
+    reports.invalidate();
     if (!open) return;
     let stale = false;
     setError(null);
@@ -55,7 +57,7 @@ export function useRace({ open, sessionName, onOpenChat, onRefreshSessions }: Ra
       }
     })();
     return () => { stale = true; };
-  }, [open, sessionName, loadReport]);
+  }, [open, sessionName, loadReport, reports]);
 
   // While candidates work, keep the comparison current.
   const reportId = report?.group.id;
@@ -128,7 +130,8 @@ export function useRace({ open, sessionName, onOpenChat, onRefreshSessions }: Ra
     keep,
     runTests,
     openChat: onOpenChat,
-    newRace: useCallback(() => { setReport(null); setError(null); }, []),
+    // An answer still on its way must not bring the old race back.
+    newRace: useCallback(() => { reports.invalidate(); setReport(null); setError(null); }, [reports]),
   };
 }
 

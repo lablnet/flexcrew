@@ -23,12 +23,12 @@ export function usePullRequest({ active, sessionName }: PullRequestOptions) {
   // An answer for the chat that was open before, or older than a newer check, is not shown.
   const requests = useLatestRequest();
 
-  const run = useCallback(async (action: () => Promise<PullRequestView | void>, failure: string) => {
+  const run = useCallback(async (action: (isCurrent: () => boolean) => Promise<PullRequestView | void>, failure: string) => {
     const current = requests.begin();
     setBusy(true);
     setError(null);
     try {
-      const next = await action();
+      const next = await action(current);
       if (current() && next) setView(next);
     } catch (problem) {
       if (current()) setError(ipcErrorMessage(problem, failure));
@@ -56,22 +56,25 @@ export function usePullRequest({ active, sessionName }: PullRequestOptions) {
   useEffect(() => { if (active) void refresh(); }, [active, refresh, sessionName]);
   useEffect(() => { requests.invalidate(); setView(null); setForm(null); setError(null); setBusy(false); setLoading(false); }, [sessionName, requests]);
 
-  const startCreate = useCallback(() => void run(async () => {
-    setForm({ ...(await window.agentApi.suggestPullRequest()), draft: false });
+  const startCreate = useCallback(() => void run(async isCurrent => {
+    const suggestion = await window.agentApi.suggestPullRequest();
+    if (isCurrent()) setForm({ ...suggestion, draft: false });
   }, 'A title could not be suggested.'), [run]);
 
   /** Fill the open form with the assistant's draft; what the user typed is replaced only by this click. */
-  const draftWithAssistant = useCallback(() => void run(async () => {
+  const draftWithAssistant = useCallback(() => void run(async isCurrent => {
     const draft = await window.agentApi.draftPullRequest();
+    // The chat may have changed while the assistant wrote: its draft must not fill another chat's form.
+    if (!isCurrent()) return;
     setForm(current => (current ? { ...current, title: draft.title, body: draft.body } : current));
     if (!draft.fromModel) setError('The assistant could not write a draft, so this one comes from the commits.');
   }, 'The draft could not be written.'), [run]);
 
   const submit = useCallback(() => {
     if (!form) return;
-    void run(async () => {
+    void run(async isCurrent => {
       const { view: next } = await window.agentApi.createPullRequest(form);
-      setForm(null);
+      if (isCurrent()) setForm(null);
       return next;
     }, 'The pull request was not created.');
   }, [form, run]);

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { TimelineView, TurnChangeView } from '../../../shared/types/timeline.js';
 import { dispatchAppCommand } from '../lib/appCommands.js';
 import { ipcErrorMessage } from '../lib/ipcError.js';
+import { useLatestRequest } from './useLatestRequest.js';
 
 interface TimelineOptions {
   open: boolean;
@@ -58,42 +59,52 @@ export function useTimeline({ open, sessionName, onForked, onClose }: TimelineOp
   // A pending "restore files" confirmation and its result belong to one chat.
   useEffect(() => { setConfirmRestore(null); setNotice(null); }, [sessionName]);
 
+  // An answer that arrives after another chat was opened belongs to the old chat's timeline.
+  const requests = useLatestRequest();
+  useEffect(() => { requests.invalidate(); }, [sessionName, requests]);
+
   const fork = useCallback(async (turn: number) => {
+    const current = requests.begin();
     setBusy(true);
     setError(null);
     try {
       const { sessionName: forked } = await window.agentApi.forkFromTurn(turn);
+      // The fork exists whatever happened meanwhile, so it is still opened.
       onForked(forked);
       onClose();
     } catch (failure) {
-      setError(ipcErrorMessage(failure, 'The fork could not be created.'));
+      if (current()) setError(ipcErrorMessage(failure, 'The fork could not be created.'));
     } finally {
-      setBusy(false);
+      if (current()) setBusy(false);
     }
-  }, [onForked, onClose]);
+  }, [onForked, onClose, requests]);
 
   /** Two steps: the first click asks, the second restores. The host saves what it replaces. */
   const [confirmRestore, setConfirmRestore] = useState<number | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const restore = useCallback(async (turn: number) => {
     if (confirmRestore !== turn) { setConfirmRestore(turn); setNotice(null); return; }
+    const current = requests.begin();
     setBusy(true);
     setError(null);
     try {
       const result = await window.agentApi.restoreFilesToTurn(turn);
+      // The files were restored in the chat that was open; another chat's box and notice are left alone.
+      if (!current()) return;
       setConfirmRestore(null);
       setNotice(`${result.restored + result.removed} file${result.restored + result.removed === 1 ? '' : 's'} restored.${result.backup ? ` What was replaced is saved in ${result.backup}.` : ''}`);
       // The assistant does not see the disk change by itself: the note is put in the box, never sent.
       dispatchAppCommand({ type: 'prefill-composer', text: result.note });
       const next = await window.agentApi.timelineChanges(turn);
-      setChanges(next);
+      if (current()) setChanges(next);
     } catch (failure) {
+      if (!current()) return;
       setConfirmRestore(null);
       setError(ipcErrorMessage(failure, 'The files could not be restored.'));
     } finally {
-      setBusy(false);
+      if (current()) setBusy(false);
     }
-  }, [confirmRestore]);
+  }, [confirmRestore, requests]);
 
   /** Copy the selected turn's changes as one patch. */
   const [copied, setCopied] = useState(false);

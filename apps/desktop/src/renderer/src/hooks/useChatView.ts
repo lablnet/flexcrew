@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ChatViewListItem, ChatViewSnapshot } from '../../../shared/types/chatView.js';
 import { chatToShow, chatViewPollMs } from '../lib/chatView.js';
 import { readChatViewChoice, writeChatViewChoice } from '../lib/layout/chatViewStore.js';
+import { useLatestRequest } from './useLatestRequest.js';
 import { ipcErrorMessage } from '../lib/ipcError.js';
 
 /**
@@ -18,15 +19,23 @@ export function useChatView(sessionName: string | undefined, active: boolean) {
   const shown = chatToShow(chats, remembered);
   // A chat that can be written to is shown live by its own host (`useBesideChat`), not read by polling.
   const live = chats.find(chat => chat.name === shown)?.writable ? shown : null;
+  // Only the newest list request, for the chat that is open now, may show its answer.
+  const lists = useLatestRequest();
   const working = useRef(false);
   working.current = snapshot?.working ?? false;
 
   // Another open chat has its own choice.
-  useEffect(() => { setRemembered(readChatViewChoice(sessionName)); setSnapshot(null); }, [sessionName]);
+  useEffect(() => { lists.invalidate(); setRemembered(readChatViewChoice(sessionName)); setSnapshot(null); }, [sessionName, lists]);
 
   const refreshList = useCallback(async () => {
-    try { setChats(await window.agentApi.chatViewList()); } catch (e) { setError(ipcErrorMessage(e, 'The chats could not be listed.')); }
-  }, []);
+    const current = lists.begin();
+    try {
+      const next = await window.agentApi.chatViewList();
+      if (current()) setChats(next);
+    } catch (e) {
+      if (current()) setError(ipcErrorMessage(e, 'The chats could not be listed.'));
+    }
+  }, [lists]);
 
   useEffect(() => {
     if (!active) return;

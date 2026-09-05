@@ -1,7 +1,15 @@
 /** Node adapter: runs a command on a saved machine with `ssh` or `wsl.exe` (argument arrays, no local shell). */
 import { spawn } from 'node:child_process';
 import { remoteLaunch, resolveSshOptions, sshChildEnvironment, type RemoteConnection, type SshOptionsSource } from './connection.js';
-import type { RemoteExec, RemoteExecResult } from './workspaceFs.js';
+
+export interface RemoteExecResult {
+  code: number;
+  stdout: Buffer;
+  stderr: string;
+}
+
+/** Runs one shell command line on the machine, optionally feeding it standard input. */
+export type RemoteExec = (command: string, input?: Buffer) => Promise<RemoteExecResult>;
 
 export const REMOTE_EXEC_LIMITS = { outputBytes: 25_000_000, defaultTimeoutMs: 60_000 } as const;
 

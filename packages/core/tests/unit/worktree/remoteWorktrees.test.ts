@@ -3,7 +3,7 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { remoteRepoAccess } from '../../../src/services/review/repoAccess.js';
+import { remoteRepoAccess } from '../../../src/services/remote/repoAccess.js';
 import type { SyncRemoteRun } from '../../../src/services/remote/remoteIo.js';
 import {
   canUseWorktree, createSessionWorktree, findSessionWorktree, hasWork, listSessionWorktrees, removeSessionWorktree, touchSessionWorktree, worktreeWork,

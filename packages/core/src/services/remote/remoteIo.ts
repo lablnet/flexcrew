@@ -11,6 +11,7 @@ import { spawnSync } from 'node:child_process';
 import * as path from 'node:path';
 import type { IoDetails, IoDirent, IoStat, WorkspaceIo } from '../../workspace/workspaceIo.js';
 import { remoteLaunch, resolveSshOptions, shellQuote, sshChildEnvironment, type RemoteConnection, type SshOptionsSource } from './connection.js';
+import { atomicWriteLine, fileSizeLine, realpathLine, transportProblem } from './remotePosix.js';
 
 export interface SyncResult {
   code: number;
@@ -45,9 +46,8 @@ export class RemoteIo implements WorkspaceIo {
 
   private ok(command: string, input?: Buffer): SyncResult {
     const result = this.run(command, input);
-    if (result.code === 255 && /ssh|connect|resolve|refused|timed out|denied/i.test(result.stderr)) {
-      throw new Error(`The remote machine could not be reached: ${result.stderr.trim().split('\n').slice(-1)[0]?.slice(0, 200) ?? 'unknown error'}`);
-    }
+    const unreachable = transportProblem(result);
+    if (unreachable) throw new Error(unreachable);
     return result;
   }
 
@@ -65,7 +65,7 @@ export class RemoteIo implements WorkspaceIo {
 
   readFileSync(file: string): string {
     const quoted = shellQuote(file);
-    const size = this.ok(`wc -c < ${quoted}`);
+    const size = this.ok(fileSizeLine(quoted));
     if (size.code !== 0) throw notFound(file);
     if (Number(size.stdout.toString('utf8').trim()) > REMOTE_IO_LIMITS.fileBytes) throw new Error(`The file is larger than ${REMOTE_IO_LIMITS.fileBytes} bytes.`);
     const result = this.ok(`cat -- ${quoted}`);
@@ -74,11 +74,8 @@ export class RemoteIo implements WorkspaceIo {
   }
 
   writeFileSync(file: string, content: string): void {
-    const directory = shellQuote(path.posix.dirname(file));
-    // Next to the target, then renamed: a dropped connection leaves the old file in place.
-    // `mktemp` makes a private (0600) file: the mode of the file being replaced is copied onto it, so an edit keeps `755` on a script.
-    const target = shellQuote(file);
-    const result = this.ok(`t=$(mktemp ${directory}/.flexcrew-XXXXXX) && cat > "$t" && { [ ! -e ${target} ] || chmod --reference=${target} "$t" 2>/dev/null || chmod "$(stat -f %Lp ${target} 2>/dev/null || stat -c %a ${target} 2>/dev/null)" "$t" 2>/dev/null || true; } && mv -f -- "$t" ${target} || { rm -f -- "$t"; exit 5; }`, Buffer.from(content, 'utf8'));
+    // Next to the target, then renamed: a dropped connection leaves the old file in place; its mode is kept.
+    const result = this.ok(atomicWriteLine(shellQuote(file), shellQuote(path.posix.dirname(file))), Buffer.from(content, 'utf8'));
     if (result.code !== 0) throw new Error(result.stderr.trim().slice(0, 200) || `Could not write ${file}`);
   }
 
@@ -98,8 +95,7 @@ export class RemoteIo implements WorkspaceIo {
 
   realpathSync(file: string): string {
     const quoted = shellQuote(file);
-    // GNU `readlink -f` succeeds for a path whose last part does not exist; a real path must exist, as on macOS.
-    const result = this.ok(`[ -e ${quoted} ] && { readlink -f -- ${quoted} 2>/dev/null || realpath -- ${quoted} 2>/dev/null; }`);
+    const result = this.ok(realpathLine(quoted));
     const resolved = result.stdout.toString('utf8').trim();
     if (result.code !== 0 || !resolved) throw notFound(file);
     return resolved;

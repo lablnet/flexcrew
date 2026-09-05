@@ -9,7 +9,7 @@ import { countLineChanges } from '@flexcrew/core/services/review/changes.js';
 import { restoreFilesAfterTurn } from '@flexcrew/core/services/timeline/restore.js';
 import { createForkWorktree } from '@flexcrew/core/services/timeline/fork.js';
 import { buildTimeline, filesAfterTurn, historyThroughTurn, turnChanges, type TimelineMessage } from '@flexcrew/core/services/timeline/timeline.js';
-import type { RepoAccess } from '@flexcrew/core/services/review/repoAccess.js';
+import type { RepoAccess } from '@flexcrew/core/services/remote/repoAccess.js';
 import type { SessionWorktree } from '@flexcrew/core/services/worktree/sessionWorktrees.js';
 import type { TimelineView, TurnChangeView } from '../../shared/types/timeline.js';
 

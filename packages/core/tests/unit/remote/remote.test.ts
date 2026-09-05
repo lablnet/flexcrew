@@ -1,12 +1,7 @@
-import { spawn } from 'node:child_process';
-import * as fs from 'node:fs';
-import * as os from 'node:os';
-import * as path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   RemoteConnectionError, interactiveShellLine, normalizeConnection, parseConnections, remoteLaunch, shellQuote, sshCommandArgs, sshInteractiveLine,
 } from '../../../src/services/remote/connection.js';
-import { LocalWorkspaceFs, RemoteWorkspaceFs, type RemoteExec } from '../../../src/services/remote/workspaceFs.js';
 
 const ssh = (extra: Record<string, unknown> = {}) => normalizeConnection({ kind: 'ssh', name: 'Dev box', host: 'dev.example.com', ...extra }, () => 'conn-00000001');
 
@@ -64,59 +59,5 @@ describe('connections', () => {
     ]);
     expect(list.map(item => item.id)).toEqual(['conn-aaaaaaaa']);
     expect(parseConnections('x')).toEqual([]);
-  });
-});
-
-/** A local shell stands in for the remote machine: the same command lines run, so quoting and flow are tested for real. */
-const localShell: RemoteExec = (command, input) => new Promise(resolve => {
-  const child = spawn('sh', ['-c', command], { stdio: ['pipe', 'pipe', 'pipe'] });
-  const out: Buffer[] = [];
-  let stderr = '';
-  child.stdout.on('data', chunk => out.push(chunk));
-  child.stderr.on('data', chunk => { stderr += String(chunk); });
-  child.on('close', code => resolve({ code: code ?? 1, stdout: Buffer.concat(out), stderr }));
-  child.stdin.on('error', () => undefined);
-  child.stdin.end(input);
-});
-
-describe('remote workspace filesystem (over a local shell)', () => {
-  it('behaves like the local one for stat, read, write and list, including awkward names and binary data', async () => {
-    const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'remote-fs-')));
-    const remote = new RemoteWorkspaceFs(localShell);
-    const local = new LocalWorkspaceFs();
-    const awkward = path.join(root, "it's a file $(x).txt");
-    const bytes = Buffer.from([0, 1, 2, 255, 254, 10, 13, 0]);
-
-    expect(await remote.stat(path.join(root, 'missing'))).toBeNull();
-    await remote.writeFile(awkward, bytes);
-    expect(fs.readFileSync(awkward)).toEqual(bytes);
-    expect(await remote.readFile(awkward)).toEqual(bytes);
-    const info = await remote.stat(awkward);
-    expect(info).toMatchObject({ kind: 'file', size: bytes.length });
-    expect(Math.abs(info!.mtimeMs - (await local.stat(awkward))!.mtimeMs)).toBeLessThan(2000);
-    expect(await remote.stat(root)).toMatchObject({ kind: 'directory' });
-
-    fs.mkdirSync(path.join(root, 'sub'));
-    fs.writeFileSync(path.join(root, '.hidden'), 'x');
-    const listed = (await remote.list(root)).sort((a, b) => a.name.localeCompare(b.name));
-    expect(listed).toEqual((await local.list(root)).sort((a, b) => a.name.localeCompare(b.name)));
-    expect(listed.find(entry => entry.name === 'sub')?.kind).toBe('directory');
-
-    // Overwrite replaces the file; no temporary file is left behind.
-    await remote.writeFile(awkward, Buffer.from('second'));
-    expect(fs.readFileSync(awkward, 'utf8')).toBe('second');
-    expect(fs.readdirSync(root).filter(name => name.startsWith('.flexcrew-'))).toEqual([]);
-    fs.rmSync(root, { recursive: true, force: true });
-  });
-
-  it('refuses to read a folder or a file over the limit, and reports a failed write without leaving a temp file', async () => {
-    const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'remote-fs-')));
-    const remote = new RemoteWorkspaceFs(localShell);
-    fs.writeFileSync(path.join(root, 'big.txt'), 'x'.repeat(100));
-    await expect(remote.readFile(root)).rejects.toThrow(/not a file/);
-    await expect(remote.readFile(path.join(root, 'big.txt'), 10)).rejects.toThrow(/larger than/);
-    await expect(remote.writeFile(path.join(root, 'no-such-dir', 'f.txt'), Buffer.from('x'))).rejects.toThrow(/Could not write/);
-    expect(fs.readdirSync(root)).toEqual(['big.txt']);
-    fs.rmSync(root, { recursive: true, force: true });
   });
 });

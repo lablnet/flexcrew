@@ -7,7 +7,7 @@
  * change made by the agent, another tool or another editor.
  */
 import { createHash } from 'node:crypto';
-import { localRepoAccess, type RepoAccess } from '../review/repoAccess.js';
+import { localRepoAccess, type RepoAccess } from '../remote/repoAccess.js';
 
 /** Largest file the pane will open for editing; larger files stay view-only. */
 export const MAX_EDITABLE_BYTES = 2 * 1024 * 1024;

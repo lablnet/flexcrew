@@ -4,7 +4,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { gitChanges, revertFileChange, sessionChanges, snapshotChanges } from '../../../src/services/review/changes.js';
-import { localRepoAccess, remoteRepoAccess } from '../../../src/services/review/repoAccess.js';
+import { localRepoAccess, remoteRepoAccess } from '../../../src/services/remote/repoAccess.js';
 import type { SyncRemoteRun } from '../../../src/services/remote/remoteIo.js';
 import type { EditSnapshot } from '../../../src/services/agent/editSnapshotStore.js';
 

@@ -9,7 +9,7 @@ import { LaunchConfigError, readLaunchConfig, resolveLaunchCwd } from '../../ser
 import { describePreviewPlan } from '../../services/preview/previewPlan.js';
 import { getDevServerManager } from '../../services/preview/runtime.js';
 import { owningSessionName } from '../../utils/sessionNames.js';
-import { remoteRepoAccess, type RepoAccess } from '../../services/review/repoAccess.js';
+import { remoteRepoAccess, type RepoAccess } from '../../services/remote/repoAccess.js';
 import { spawnSyncRemote } from '../../services/remote/remoteIo.js';
 import { sshOptionsFor } from '../../services/remote/askpass.js';
 import { createRemotePreviewTarget } from '../../services/preview/adapters/remotePreviewHost.js';

@@ -4,7 +4,7 @@
  * corrections from `filesAfterTurn`. The source folder is only read. Everything goes through a
  * `RepoAccess`, so a chat on another machine forks on that machine.
  */
-import { localRepoAccess, type RepoAccess } from '../review/repoAccess.js';
+import { localRepoAccess, type RepoAccess } from '../remote/repoAccess.js';
 import { createSessionWorktree, type SessionWorktree } from '../worktree/sessionWorktrees.js';
 
 export class ForkError extends Error {}

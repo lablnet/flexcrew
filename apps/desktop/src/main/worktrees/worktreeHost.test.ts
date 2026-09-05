@@ -168,7 +168,7 @@ describe.runIf(hasGit && process.platform !== 'win32')('worktree host: chat on a
   let index: WorktreeIndex;
 
   beforeEach(async () => {
-    const { remoteRepoAccess } = await import('@flexcrew/core/services/review/repoAccess.js');
+    const { remoteRepoAccess } = await import('@flexcrew/core/services/remote/repoAccess.js');
     base = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'flexcrew-wth-remote-')));
     repo = path.join(base, 'project');
     fs.mkdirSync(repo);

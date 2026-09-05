@@ -73,7 +73,7 @@ import type { MessageAttachment } from '@flexcrew/core/types/attachment.js';
 import { gitHostTokens } from './git/gitHostTokensRuntime.js';
 import { gitHostAdapter, nodeCliRunner } from '@flexcrew/core/services/git/runtime.js';
 import { SessionInbox, labelFromFirstMessage, setSessionDirectory } from '@flexcrew/core/services/sessions/sessionDirectory.js';
-import { localRepoAccess, remoteRepoAccess, type RepoAccess } from '@flexcrew/core/services/review/repoAccess.js';
+import { localRepoAccess, remoteRepoAccess, type RepoAccess } from '@flexcrew/core/services/remote/repoAccess.js';
 import { createRemoteCliRunner } from '@flexcrew/core/services/git/adapters/remoteCli.js';
 import { spawnSyncRemote } from '@flexcrew/core/services/remote/remoteIo.js';
 import { sshOptionsFor } from '@flexcrew/core/services/remote/askpass.js';

@@ -4,7 +4,7 @@
  * Only files that are both listed there and ignored by Git are copied, and never anything
  * outside the repository or inside another worktree.
  */
-import { localRepoAccess, type RepoAccess } from '../review/repoAccess.js';
+import { localRepoAccess, type RepoAccess } from '../remote/repoAccess.js';
 import { WORKTREES_PARTS } from './worktreeNames.js';
 
 export const WORKTREE_INCLUDE_FILE = '.worktreeinclude';

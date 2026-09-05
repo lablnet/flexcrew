@@ -4,7 +4,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { MAX_EDITABLE_BYTES, openWorkspaceFile, saveWorkspaceFile, type EditableFileScope } from '../../../src/services/workspace/fileEditing.js';
-import { remoteRepoAccess } from '../../../src/services/review/repoAccess.js';
+import { remoteRepoAccess } from '../../../src/services/remote/repoAccess.js';
 import type { SyncRemoteRun } from '../../../src/services/remote/remoteIo.js';
 
 const posix = process.platform !== 'win32';

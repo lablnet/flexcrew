@@ -6,7 +6,7 @@
  * that exists nowhere else (uncommitted changes, or commits that are on no remote and were made
  * after the worktree was created) unless the caller passes the loss the user confirmed.
  */
-import { localRepoAccess, type RepoAccess } from '../review/repoAccess.js';
+import { localRepoAccess, type RepoAccess } from '../remote/repoAccess.js';
 import { copyIncludedFiles } from './worktreeInclude.js';
 import { WORKTREES_PARTS, worktreeBranch, worktreePath, worktreeSlug } from './worktreeNames.js';
 

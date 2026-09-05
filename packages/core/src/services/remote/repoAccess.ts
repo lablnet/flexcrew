@@ -8,8 +8,9 @@ import * as fs from 'node:fs';
 import * as nodePath from 'node:path';
 import { git, gitBytes, repositoryRoot } from '../worktree/git.js';
 import type { GitResult } from '../worktree/git.js';
-import { shellQuote } from '../remote/connection.js';
-import type { SyncRemoteRun } from '../remote/remoteIo.js';
+import { shellQuote } from './connection.js';
+import { atomicWriteLine, fileSizeLine, realpathLine, remoteDirname, transportProblem } from './remotePosix.js';
+import type { SyncRemoteRun } from './remoteIo.js';
 
 export type PathKind = 'file' | 'directory' | 'symlink' | 'other';
 
@@ -100,9 +101,8 @@ const GIT_ENV = 'GIT_TERMINAL_PROMPT=0 GIT_OPTIONAL_LOCKS=0 LC_ALL=C';
 export function remoteRepoAccess(run: SyncRemoteRun): RepoAccess {
   const ok = (command: string, input?: Buffer) => {
     const result = run(command, input);
-    if (result.code === 255 && /ssh|connect|resolve|refused|timed out|denied/i.test(result.stderr)) {
-      throw new Error(`The remote machine could not be reached: ${result.stderr.trim().split('\n').slice(-1)[0]?.slice(0, 200) ?? 'unknown error'}`);
-    }
+    const unreachable = transportProblem(result);
+    if (unreachable) throw new Error(unreachable);
     return result;
   };
   const gitLine = (cwd: string, args: readonly string[]) => `cd ${shellQuote(cwd)} && env ${GIT_ENV} git ${args.map(shellQuote).join(' ')}`;
@@ -125,8 +125,7 @@ export function remoteRepoAccess(run: SyncRemoteRun): RepoAccess {
     },
     realpath(file) {
       const quoted = shellQuote(file);
-      // GNU `readlink -f` succeeds for a path whose last part does not exist; a real path must exist, as on macOS.
-      const result = ok(`[ -e ${quoted} ] && { readlink -f -- ${quoted} 2>/dev/null || realpath -- ${quoted} 2>/dev/null; }`);
+      const result = ok(realpathLine(quoted));
       const resolved = result.stdout.toString('utf8').trim();
       if (result.code !== 0 || !resolved) throw Object.assign(new Error(`ENOENT: ${file}`), { code: 'ENOENT' });
       return resolved;
@@ -140,7 +139,7 @@ export function remoteRepoAccess(run: SyncRemoteRun): RepoAccess {
       return kind === 'f' ? 'file' : kind === 'd' ? 'directory' : kind === 'l' ? 'symlink' : 'other';
     },
     sizeOf(file) {
-      const result = ok(`wc -c < ${shellQuote(file)}`);
+      const result = ok(fileSizeLine(shellQuote(file)));
       const size = Number(result.stdout.toString('utf8').trim());
       if (result.code !== 0 || !Number.isFinite(size)) throw fail(result, `Could not read ${file}`);
       return size;
@@ -160,13 +159,7 @@ export function remoteRepoAccess(run: SyncRemoteRun): RepoAccess {
       return result.stdout;
     },
     writeFileAtomic(file, data) {
-      const quoted = shellQuote(file);
-      const directory = shellQuote(nodePath.posix.dirname(file));
-      // The temporary file is created 0600; a file that existed keeps the mode it had (GNU stat, then BSD).
-      const result = ok(
-        `t=$(mktemp ${directory}/.flexcrew-XXXXXX) && cat > "$t" && ` +
-        `{ if [ -f ${quoted} ]; then m=$(stat -c %a -- ${quoted} 2>/dev/null || stat -f %Lp -- ${quoted} 2>/dev/null); [ -n "$m" ] && chmod "$m" "$t"; else chmod 644 "$t"; fi; true; } && ` +
-        `mv -f -- "$t" ${quoted} || { rm -f -- "$t"; exit 5; }`, data);
+      const result = ok(atomicWriteLine(shellQuote(file), shellQuote(remoteDirname(file))), data);
       if (result.code !== 0) throw fail(result, `Could not write ${file}`);
     },
     remove(file) {

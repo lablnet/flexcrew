@@ -11,7 +11,7 @@
  */
 import { createHash } from 'node:crypto';
 import type { EditSnapshot } from '../agent/editSnapshotStore.js';
-import { localRepoAccess, type RepoAccess } from './repoAccess.js';
+import { localRepoAccess, type RepoAccess } from '../remote/repoAccess.js';
 
 export const CHANGE_LIMITS = {
   /** Files listed; more are counted but not loaded. */

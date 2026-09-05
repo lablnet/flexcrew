@@ -8,7 +8,7 @@ import {
   canUseWorktree, createSessionWorktree, describeWorktreeLoss, findSessionWorktree, hasWork, idleWorktrees,
   removeSessionWorktree, touchSessionWorktree, worktreeWork, type SessionWorktree, type WorktreeWork,
 } from '@flexcrew/core/services/worktree/sessionWorktrees.js';
-import { localRepoAccess, type RepoAccess } from '@flexcrew/core/services/review/repoAccess.js';
+import { localRepoAccess, type RepoAccess } from '@flexcrew/core/services/remote/repoAccess.js';
 import type { WorktreeIndex } from '@flexcrew/core/services/worktree/worktreeIndex.js';
 import type { AgentMode } from '@flexcrew/core/types/agent.js';
 import type { WorktreeCleanupResult, WorktreeState } from '../../shared/types/worktree.js';

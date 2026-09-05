@@ -1,6 +1,7 @@
 import { gitHostTokens } from '../git/gitHostTokensRuntime.js';
 import { parseTokenKind } from '../git/gitHostTokens.js';
 import { type IpcMainInvokeEvent } from 'electron';
+import { parseChatName } from '../../shared/chatName.js';
 import { agentReadiness } from '../agentReadiness.js';
 import { parseStagedBlobs, validateExistingAttachments } from '../attachmentValidation.js';
 import {
@@ -96,8 +97,7 @@ export function registerSessionIpcHandlers(
 
   /** Validate at the IPC boundary: renderer input is never trusted. */
   const requireId = (value: unknown, label: string): string => {
-    if (typeof value !== 'string' || !value || value.length > 255) throw new Error(`Invalid ${label}.`);
-    return value;
+    return parseChatName(value, label);
   };
   const requireName = (name: unknown): string => requireId(name, 'chat name');
   /** Throws when the call was made for a chat that is no longer the open one. */

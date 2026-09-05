@@ -8,6 +8,7 @@ import { sessionModeForName } from '@flexcrew/core/utils/sessionNames.js';
 import type { MessageAttachment } from '@flexcrew/core/types/attachment.js';
 import type { DesktopAgentState } from '../../shared/types.js';
 import { MAX_EDIT_LENGTH } from '../../shared/limits.js';
+import { assertChatName, chatNameOrNull } from '../../shared/chatName.js';
 import { validateExistingAttachments } from '../attachmentValidation.js';
 import { stageAttachmentBlobs } from '../attachmentHandlers.js';
 import { buildAgentState as projectAgentState } from './state.js';
@@ -59,10 +60,11 @@ export function createSecondaryChats(deps: SecondaryChatsDeps) {
 
   async function readChatView(target: unknown): Promise<import('../../shared/types/chatView.js').ChatViewSnapshot | null> {
     const from = hosts.active.sessionName();
-    if (!from || typeof target !== 'string' || !target || target.length > 255) return null;
-    const messages = await sessionNotes.directory.read(from, target, 20);
+    const targetName = chatNameOrNull(target);
+    if (!from || !targetName) return null;
+    const messages = await sessionNotes.directory.read(from, targetName, 20);
     if (!messages) return null;
-    const entry = (await sessionNotes.directory.list(from)).find(item => item.name === target);
+    const entry = (await sessionNotes.directory.list(from)).find(item => item.name === targetName);
     return entry ? { name: entry.name, title: entry.title, working: entry.working, writable: canWriteBeside(from, entry.name), messages } : null;
   }
 
@@ -113,7 +115,7 @@ export function createSecondaryChats(deps: SecondaryChatsDeps) {
   async function openBesideChat(name: unknown): Promise<DesktopAgentState> {
     const open = hosts.active.sessionName();
     if (!open) throw new Error('Open a chat first.');
-    if (typeof name !== 'string' || !name || name.length > 255) throw new Error('Invalid chat name.');
+    assertChatName(name);
     if (!canWriteBeside(open, name)) throw new Error('Only a Code chat beside a Code chat, or a Cowork chat beside a Cowork chat, can be used.');
     if (!(await agentSession.listSessions()).some(chat => chat.name === name && !chat.archived)) throw new Error('That chat is not available.');
     const { host, reused } = hosts.openBeside(name);
@@ -140,7 +142,7 @@ export function createSecondaryChats(deps: SecondaryChatsDeps) {
   async function openChatWindow(name: unknown): Promise<void> {
     const open = hosts.active.sessionName();
     if (!open) throw new Error('Open a chat first.');
-    if (typeof name !== 'string' || !name || name.length > 255) throw new Error('Invalid chat name.');
+    assertChatName(name);
     if (sessionModeForName(name) !== 'build' && sessionModeForName(name) !== 'cowork') throw new Error('Only Code and Cowork chats can be shown in their own window.');
     if (name === open) throw new Error('This chat is open here. Open another chat first, then show this one in its own window.');
     if (hosts.isDetachedName(name)) { chatWindows.focus(name); return; }

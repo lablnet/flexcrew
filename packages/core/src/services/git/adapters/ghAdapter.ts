@@ -1,17 +1,11 @@
-import { isSafeBranchName } from '../gitHost.js';
+import { jsonParserFor, assertSafeBranch, cliFailureText } from './adapterUtils.js';
 import { GitHostError, ISSUE_LIMITS, PR_LIMITS, type CheckRun, type CheckState, type CliRunner, type GitHostPort, type PullRequest, type ReviewComment } from '../pullRequests.js';
 
 const PR_FIELDS = 'number,url,title,state,isDraft,headRefName,baseRefName,autoMergeRequest';
 /** GitHub's own word for "this person can push to the repository". */
 const COLLABORATOR = new Set(['OWNER', 'MEMBER', 'COLLABORATOR']);
 
-function json(text: string, what: string): unknown {
-  try {
-    return JSON.parse(text);
-  } catch {
-    throw new GitHostError(`GitHub returned ${what} FlexCrew could not read.`);
-  }
-}
+const json = jsonParserFor('GitHub');
 
 function pullRequest(value: unknown): PullRequest {
   const raw = (value ?? {}) as Record<string, unknown>;
@@ -38,7 +32,7 @@ export function createGhAdapter(run: CliRunner): GitHostPort {
     if (result.missing) throw new GitHostError('The GitHub CLI (gh) is not installed. Install it from https://cli.github.com, then run "gh auth login".');
     return result;
   };
-  const failed = (stderr: string, what: string) => new GitHostError(`${what}: ${stderr.trim().split('\n').slice(-3).join(' ').slice(0, 400) || 'gh failed.'}`);
+  const failed = (stderr: string, what: string) => new GitHostError(cliFailureText(what, stderr, 'gh failed.'));
 
   return {
     kind: 'github',
@@ -51,7 +45,7 @@ export function createGhAdapter(run: CliRunner): GitHostPort {
     },
 
     async findPullRequest(cwd, branch) {
-      if (!isSafeBranchName(branch)) throw new GitHostError('That branch name cannot be used.');
+      assertSafeBranch(branch);
       const result = await gh(cwd, ['pr', 'view', branch, '--json', PR_FIELDS]);
       if (result.code !== 0) {
         if (/no pull requests found/i.test(result.stderr)) return null;
@@ -61,7 +55,8 @@ export function createGhAdapter(run: CliRunner): GitHostPort {
     },
 
     async createPullRequest(cwd, draft) {
-      if (!isSafeBranchName(draft.head) || !isSafeBranchName(draft.base)) throw new GitHostError('That branch name cannot be used.');
+      assertSafeBranch(draft.head);
+      assertSafeBranch(draft.base);
       // The body goes in on stdin so it is never part of a command line.
       const args = ['pr', 'create', '--title', draft.title, '--body-file', '-', '--base', draft.base, '--head', draft.head, ...(draft.draft ? ['--draft'] : [])];
       const created = await gh(cwd, args, draft.body);

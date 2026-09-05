@@ -31,7 +31,7 @@ esac
 // either. Server-supplied prompts cannot reach it anyway: keyboard-interactive is switched off for these calls
 // (`sshBaseArgs`), so the only questions left are the password and the key passphrase; a host-key question gets a
 // wrong answer and fails.
-const WINDOWS_SCRIPT = `@echo off\r\npowershell -NoProfile -NonInteractive -Command "[Console]::Out.WriteLine($env:FLEXCREW_ASKPASS_VALUE)"\r\n`;
+const WINDOWS_SCRIPT = `@echo off\r\n"%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -NoProfile -NonInteractive -Command "[Console]::Out.WriteLine($env:FLEXCREW_ASKPASS_VALUE)"\r\n`;
 
 /** Write the helper next to the control sockets (a private folder) and return its path; null when there is no such folder. */
 export function ensureAskpassScript(directory: string | undefined = remoteControlDir(), platform: NodeJS.Platform = process.platform): string | null {

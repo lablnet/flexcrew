@@ -1,4 +1,5 @@
 import * as path from 'path';
+import { isInsideFolder } from './pathContainment.js';
 import { ipcMain, type IpcMainInvokeEvent } from 'electron';
 import { assertApplicationSender } from './ipcSecurity.js';
 import { registerDataHubHandlers } from './ipc/datahubHandlers.js';
@@ -236,11 +237,11 @@ export function registerIpcHandlers(getPrimaryWindow?: () => BrowserWindow | nul
   handle('datahub:export-comparison', async (_e, options: import('@flexcrew/core/types/datahubComparison.js').ExportComparisonOptions) => {
     const state = getCurrentState();
     // A folder to write to is chosen by the host: the project folder, or a folder inside it.
+    if (!options || typeof options !== 'object') throw new Error('Invalid export request.');
     const base = state?.projectRoot || process.cwd();
     const requested = typeof options.outputDir === 'string' && options.outputDir ? path.resolve(options.outputDir) : base;
-    const relative = path.relative(base, requested);
-    if (relative.startsWith('..') || path.isAbsolute(relative)) throw new Error('Choose a folder inside the project folder.');
-    const exportDir = requested;
-    return exportComparisonToFile({ ...options, outputDir: exportDir });
+    // Compared after symlinks are resolved: a link inside the project that leads elsewhere does not count as inside it.
+    if (!isInsideFolder(base, requested)) throw new Error('Choose a folder inside the project folder.');
+    return exportComparisonToFile({ ...options, outputDir: requested });
   });
 }

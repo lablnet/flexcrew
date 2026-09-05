@@ -9,6 +9,8 @@ class FakeHost implements SessionHostLike {
   sessionName() { return this.name; }
   processing() { return this.busy; }
   canPark() { return this.parkable; }
+  stopped = 0;
+  stop() { this.stopped += 1; }
   async dispose() { this.disposed += 1; }
 }
 
@@ -432,6 +434,19 @@ describe('SessionHostRegistry', () => {
     windowed.busy = false;
     instance.closeDetached('code-c');
     expect(windowed.disposed).toBe(1);
+  });
+
+  it('stops and releases a working window chat that cannot continue in the background, instead of leaving it running unseen', () => {
+    const { instance, show } = registry();
+    show('code-a');
+    const windowed = instance.openDetached('code-c').host;
+    windowed.name = 'code-c';
+    windowed.busy = true;
+    windowed.parkable = false;
+    instance.closeDetached('code-c');
+    expect(windowed.stopped).toBe(1);
+    expect(windowed.disposed).toBe(1);
+    expect(instance.parked()).toEqual([]);
   });
 });
 

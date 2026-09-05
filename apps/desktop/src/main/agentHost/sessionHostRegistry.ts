@@ -22,6 +22,8 @@ export interface SessionHostLike {
   processing(): boolean;
   /** Whether this host may keep working while another chat is shown. */
   canPark(): boolean;
+  /** Stop the running turn (used when a working chat cannot be kept in the background). */
+  stop?(): void;
   /** Release everything the host holds (connectors, timers). Called once, when it is idle. */
   dispose(): Promise<void>;
 }
@@ -87,6 +89,17 @@ export class SessionHostRegistry<H extends SessionHostLike> {
   /** Every host this registry holds (the open one, background ones and secondary ones). */
   all(): H[] {
     return [this.current, ...this.secondary(), ...this.parkedHosts.values()];
+  }
+
+  /**
+   * A chat that lost its view (the pane closed, the window closed): a working chat that can continue in the
+   * background does; one that cannot (it holds something only one chat can) is stopped and released, never left
+   * running unseen; an idle one is released.
+   */
+  private keepOrRelease(host: H, name: string | undefined): void {
+    if (host.processing() && name && host.canPark()) { this.setParked(name, host); return; }
+    if (host.processing()) host.stop?.();
+    void host.dispose().catch(() => {});
   }
 
   /** Keep a working host in the background. A different host already kept for that chat is released first, never silently replaced. */
@@ -275,8 +288,7 @@ export class SessionHostRegistry<H extends SessionHostLike> {
     const name = this.besideTarget;
     this.besideHost = undefined;
     this.besideTarget = undefined;
-    if (host.processing() && name) this.setParked(name, host);
-    else void host.dispose().catch(() => {});
+    this.keepOrRelease(host, name);
   }
 
   /**
@@ -314,8 +326,7 @@ export class SessionHostRegistry<H extends SessionHostLike> {
     const host = this.detachedHosts.get(sessionName);
     if (!host) return;
     this.detachedHosts.delete(sessionName);
-    if (host.processing()) this.setParked(sessionName, host);
-    else void host.dispose().catch(() => {});
+    this.keepOrRelease(host, sessionName);
     this.changed();
   }
 

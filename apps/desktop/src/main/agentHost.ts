@@ -85,7 +85,8 @@ import { TURN_ALREADY_RUNNING } from '../shared/turnErrors.js';
 
 /** Whether a turn, side chat, scheduled run or settings reload is in progress. */
 export function isHostBusy(): boolean {
-  return turns.processing || turns.sideTurnActive || schedules.hasActiveRuns || settingsReloading;
+  // A chat working in the background, beside the open one or in a window is a task in progress too.
+  return turns.processing || turns.sideTurnActive || schedules.hasActiveRuns || settingsReloading || hosts.running().length > 0;
 }
 
 export function assertSettingsIdle(): void {
@@ -157,6 +158,7 @@ function createHost(): DesktopHost {
       BACKGROUND_MODES.has(host.session.config?.agentMode ?? 'build') &&
       // A local CLI turn, a side chat and a scheduled run each use something only one chat can hold.
       !host.turns.localToolTurn && !host.turns.sideTurnActive && !schedules.hasActiveRuns && !settingsReloading,
+    stop: () => host.turns.interruptAgent(),
     dispose: () => host.session.disposeBoot(),
   } as DesktopHost;
   // The open chat's state goes to the window; the chat shown beside it has its own push.

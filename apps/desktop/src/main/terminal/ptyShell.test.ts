@@ -65,10 +65,23 @@ describe.runIf(posix)('ptyShellFactory (real pty)', () => {
   }, 20_000);
 
   it('Ctrl+C stops the running command and keeps the shell', async () => {
-    const result = await session(output => output.includes('still-here-42'), shell => {
-      shell.write('sleep 60\r');
-      // Ctrl+C first, and the next command only once the shell has had time to take it: in one write zsh can swallow it.
-      setTimeout(() => { shell.write('\u0003'); setTimeout(() => shell.write('echo still-here-$((6*7))\r'), 500); }, 600);
+    let stage: 'start' | 'sleeping' | 'interrupted' = 'start';
+    let shellRef: ReturnType<typeof ptyShellFactory.spawn> | undefined;
+    const result = await session(output => {
+      // Each step waits for the shell to show the one before it, so nothing depends on how fast the shell starts.
+      if (stage === 'start' && output.includes('ready-42')) {
+        stage = 'sleeping';
+        shellRef!.write('sleep 60\r');
+        setTimeout(() => {
+          shellRef!.write('\u0003');
+          stage = 'interrupted';
+          setTimeout(() => shellRef!.write('echo still-here-$((6*7))\r'), 400);
+        }, 500);
+      }
+      return output.includes('still-here-42');
+    }, shell => {
+      shellRef = shell;
+      shell.write('echo ready-$((6*7))\r');
     });
     expect(result.output).toContain('still-here-42');
     expect(result.code).toBe('open');

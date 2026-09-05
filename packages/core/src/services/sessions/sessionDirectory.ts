@@ -7,6 +7,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import type { SessionNote } from './noteMessage.js';
+import { writeFileAtomicSync } from '../../utils/atomicFile.js';
 
 export { NOTE_CLOSE, NOTE_OPEN, forwardNoteMessage, type SessionNote } from './noteMessage.js';
 
@@ -153,10 +154,7 @@ export class SessionInbox {
   }
 
   private write(data: InboxFile): void {
-    fs.mkdirSync(path.dirname(this.file), { recursive: true });
-    const temporary = `${this.file}.${process.pid}.tmp`;
-    fs.writeFileSync(temporary, JSON.stringify(data));
-    fs.renameSync(temporary, this.file);
+    writeFileAtomicSync(this.file, JSON.stringify(data));
   }
 }
 

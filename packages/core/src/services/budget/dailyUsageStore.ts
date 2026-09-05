@@ -1,6 +1,7 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { ZERO_USAGE, addUsage, type UsageTotals } from './usageBudget.js';
+import { writeFileAtomicSync } from '../../utils/atomicFile.js';
 
 /** Days of history kept on disk. */
 const KEEP_DAYS = 35;
@@ -63,10 +64,7 @@ export class DailyUsageStore {
 
   private write(): void {
     try {
-      fs.mkdirSync(path.dirname(this.file), { recursive: true });
-      const temporary = `${this.file}.${process.pid}.tmp`;
-      fs.writeFileSync(temporary, JSON.stringify(this.days));
-      fs.renameSync(temporary, this.file);
+      writeFileAtomicSync(this.file, JSON.stringify(this.days));
     } catch {
       // Usage tracking must never break a turn; the totals stay correct in memory.
     }

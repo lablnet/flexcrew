@@ -56,7 +56,14 @@ export function useXterm(tabId: string, initialOutput: string) {
     const observer = new view.ResizeObserver(syncSize);
     observer.observe(container);
     // A theme change (light/dark, a custom theme) changes the root's attributes; the terminal follows it.
-    const themeObserver = new view.MutationObserver(() => { terminal.options.theme = themeFrom(container); });
+    const themeObserver = new view.MutationObserver(() => {
+      terminal.options.theme = themeFrom(container);
+      // The display size and code font change the same way; the grid is measured again with the new font.
+      const style = view.getComputedStyle(container);
+      terminal.options.fontFamily = style.fontFamily;
+      terminal.options.fontSize = Number.parseFloat(style.fontSize) || 12;
+      syncSize();
+    });
     themeObserver.observe(container.ownerDocument.documentElement, { attributes: true, attributeFilter: ['class', 'style', 'data-theme'] });
 
     const offEvents = window.agentApi.onTerminalEvent(event => {

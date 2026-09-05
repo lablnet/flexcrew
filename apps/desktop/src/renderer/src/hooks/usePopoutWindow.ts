@@ -58,12 +58,6 @@ function mirrorAppearance(popup: Window): () => void {
   return () => { observer.disconnect(); styles.disconnect(); };
 }
 
-/**
- * A window of its own for one pane. The pane is still drawn by this window's React (a portal into
- * the new document), so it keeps talking to the app exactly as it did in the dock. Returns the
- * element to draw into, or null while the window is opening. `onClosed` runs once when the window
- * goes away (closed by the user, blocked from opening, or because this window is closing).
- */
 /** Whether the new window already shows our bundled page (it starts as a blank page and then navigates). */
 function loadedPage(popup: Window): HTMLElement | null {
   try {

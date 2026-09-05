@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { ipcErrorMessage } from '../lib/ipcError.js';
 import {
   applyTerminalEvent,
   EMPTY_TERMINAL_VIEW,
@@ -44,7 +45,7 @@ export function useTerminal(sessionName: string | undefined) {
     try {
       await action();
     } catch (failure) {
-      setError(failure instanceof Error ? failure.message.replace(/^Error invoking remote method '[^']*':\s*(Error:\s*)?/, '') : 'The terminal could not do that.');
+      setError(ipcErrorMessage(failure, 'The terminal could not do that.'));
     }
   }, []);
 

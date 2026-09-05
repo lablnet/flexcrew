@@ -45,6 +45,9 @@ export function getRemoteTestRunManager(connection: RemoteConnection, ssh: SshOp
   return existing;
 }
 
+// A test process must not outlive the app: ending this process ends the runs.
+process.once('exit', () => { shutdownTestRuns(); });
+
 /** Stop and forget a chat's test run (chat deleted). */
 export function closeTestRunsForOwner(owner: string): void {
   manager?.closeOwner(owner);

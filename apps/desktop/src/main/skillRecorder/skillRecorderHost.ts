@@ -34,6 +34,8 @@ export interface SkillRecorderHostDeps {
   publishResult(result: StopResult): void;
 }
 
+const CANCELLED = 'The recording was cancelled.';
+
 const IDLE: SkillRecorderView = { phase: 'idle', elapsedMs: 0, frames: 0, notes: 0, currentApp: null, truncated: false };
 
 export class SkillRecorderHost {
@@ -91,7 +93,8 @@ export class SkillRecorderHost {
   /** End the recording and draft the skill. The result also goes to `publishResult`, so a stop from the indicator or the time limit reaches the window too. */
   async stop(): Promise<StopResult> {
     const result = await this.finish();
-    this.deps.publishResult(result);
+    // A cancelled recording has nothing to report: the window already closed it.
+    if (result.ok || result.message !== CANCELLED) this.deps.publishResult(result);
     return result;
   }
 
@@ -107,10 +110,12 @@ export class SkillRecorderHost {
     this.deps.publish(this.view());
     try {
       const result = await draftSkill({ ask: this.deps.ask }, timeline);
-      if (claim !== this.generation) return { ok: false, message: 'The recording was cancelled.' };
+      if (claim !== this.generation) return { ok: false, message: CANCELLED };
       if (!result.ok) return { ok: false, message: `The assistant could not write a skill from this recording: ${result.error}` };
       return { ok: true, draft: result.draft, usedImages: result.usedImages };
     } catch (error) {
+      // Cancelled while the draft was being written: that is the answer, whatever the model call then did.
+      if (claim !== this.generation) return { ok: false, message: CANCELLED };
       return { ok: false, message: error instanceof Error ? error.message : String(error) };
     } finally {
       // Whatever happened, the raw capture goes now (unless a cancel already did and a new recording has begun since).

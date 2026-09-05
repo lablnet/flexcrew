@@ -86,7 +86,7 @@ export function createRemotePreviewTarget(connection: RemoteConnection, source: 
         tunnel?.once('exit', () => { tunnelExited = true; tail += '\n[tunnel] The port forward ended.'; if (!serverExited) stopProcessTree(server); });
         const failed = (error: Error) => { tail += `\n${error.message}`; };
         server.once('error', error => { serverExited = true; failed(error); });
-        tunnel?.once('error', error => { tunnelExited = true; failed(error); });
+        tunnel?.once('error', error => { tunnelExited = true; failed(error); if (!serverExited) stopProcessTree(server); });
         try {
           await new Promise<void>((resolve, reject) => { server.once('spawn', resolve); server.once('error', reject); });
         } catch (error) {

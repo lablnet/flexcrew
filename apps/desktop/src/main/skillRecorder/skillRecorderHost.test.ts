@@ -147,6 +147,8 @@ describe('SkillRecorderHost', () => {
     expect(await t.host.start()).toEqual({ ok: true });
     answer(GOOD);
     expect(await stopping).toMatchObject({ ok: false, message: expect.stringContaining('cancelled') });
+    // Nothing is published for a recording that was cancelled.
+    expect(t.results).toEqual([]);
     expect(t.host.view().phase).toBe('recording');
   });
 });

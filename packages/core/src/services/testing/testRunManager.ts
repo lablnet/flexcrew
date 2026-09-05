@@ -224,6 +224,9 @@ export class TestRunManager {
   }
 
   private emit(state: TestRunState): void {
-    for (const listener of this.listeners) listener(state);
+    // One listener failing must not stop the others or leave a run unfinished.
+    for (const listener of this.listeners) {
+      try { listener(state); } catch { /* a listener's own problem */ }
+    }
   }
 }

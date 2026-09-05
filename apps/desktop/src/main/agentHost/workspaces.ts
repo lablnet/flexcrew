@@ -1,4 +1,4 @@
-import { localRepoAccess, remoteRepoAccess, type RepoAccess } from '@flexcrew/core/services/review/repoAccess.js';
+import { localRepoAccess, remoteRepoAccess, type RepoAccess } from '@flexcrew/core/services/remote/repoAccess.js';
 import { spawnSyncRemote } from '@flexcrew/core/services/remote/remoteIo.js';
 import { sshOptionsFor } from '@flexcrew/core/services/remote/askpass.js';
 import { openWorkspaceFile, saveWorkspaceFile, type EditableFileScope, type OpenedFile, type SaveResult } from '@flexcrew/core/services/workspace/fileEditing.js';

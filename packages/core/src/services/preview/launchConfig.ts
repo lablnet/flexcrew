@@ -4,7 +4,7 @@
  * message that says what to fix. `.claude/launch.json` is read when ours is absent.
  */
 import * as path from 'node:path';
-import { localRepoAccess, type RepoAccess } from '../review/repoAccess.js';
+import { localRepoAccess, type RepoAccess } from '../remote/repoAccess.js';
 
 export const LAUNCH_FILES = ['.flexcrew/launch.json', '.claude/launch.json'] as const;
 export const LAUNCH_LIMITS = { fileBytes: 64_000, configurations: 20, args: 50, argChars: 2_000, envVars: 50, envChars: 4_000 } as const;

@@ -4,7 +4,7 @@
  * are core's `remoteTestCommands`.
  */
 import { shellQuote } from '@flexcrew/core/services/remote/connection.js';
-import type { RemoteExec } from '@flexcrew/core/services/remote/workspaceFs.js';
+import type { RemoteExec } from '@flexcrew/core/services/remote/remoteExec.js';
 import { remoteTestCommands, type OfferedTestCommand } from '@flexcrew/core/services/testing/testCommands.js';
 
 export async function readRemoteTestCommands(exec: RemoteExec, folder: string): Promise<{ commands: Array<OfferedTestCommand & { script?: string }>; problem?: string }> {

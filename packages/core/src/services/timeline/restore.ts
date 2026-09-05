@@ -4,7 +4,7 @@
  * removed is first copied to `<folder>/.flexcrew/rewind-backups/<time>/`. Works on this computer or
  * on another machine through a `RepoAccess`.
  */
-import { localRepoAccess, type RepoAccess } from '../review/repoAccess.js';
+import { localRepoAccess, type RepoAccess } from '../remote/repoAccess.js';
 import { inside, safeRelative } from './fork.js';
 
 export interface RestoreResult {

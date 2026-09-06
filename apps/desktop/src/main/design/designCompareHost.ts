@@ -56,11 +56,14 @@ function withTimeout<T>(work: Promise<T>, ms: number, message: string): Promise<
 }
 
 /** One throw-away (in-memory) session per allowed origin, with its request filter set once; calls reuse it instead of leaving a new session behind each time. */
+const MAX_ORIGIN_SESSIONS = 8;
 const sessions = new Map<string, { partition: string; ses: Electron.Session }>();
 function sessionFor(origin: string | null): { partition: string; ses: Electron.Session } {
   const key = origin ?? 'page-only';
   const existing = sessions.get(key);
   if (existing) return existing;
+  // Bounded: the oldest origin's session is dropped (a new one is made if it comes back).
+  if (sessions.size >= MAX_ORIGIN_SESSIONS) sessions.delete(sessions.keys().next().value as string);
   const partition = `design-compare-${randomBytes(6).toString('hex')}`;
   const ses = session.fromPartition(partition);
   ses.webRequest.onBeforeRequest((details, callback) => {
@@ -99,7 +102,8 @@ async function capture(url: string, width: number, height: number, origin: strin
   } finally {
     signal?.removeEventListener('abort', abort);
     abort();
-    void ses.clearStorageData().catch(() => undefined);
+    // Awaited: the next screen of the same origin reuses this session and must not load into a clearing store.
+    await ses.clearStorageData().catch(() => undefined);
   }
 }
 

@@ -140,6 +140,8 @@ describe('editing workspace files', () => {
 
     const settings = openWorkspaceFile(scope, '.flexcrew/mcp.json');
     expect(settings.readOnlyReason).toMatch(/view-only/);
+    // On a disk that ignores case the same file can be named in other letters.
+    if (fs.existsSync(file('.FLEXCREW', 'mcp.json'))) expect(openWorkspaceFile(scope, '.FLEXCREW/mcp.json').readOnlyReason).toMatch(/view-only/);
     expect(openWorkspaceFile(scope, 'image.bin').readOnlyReason).toMatch(/not a text file/);
     expect(openWorkspaceFile(scope, 'big.txt').readOnlyReason).toMatch(/too large/);
     expect(() => saveWorkspaceFile(scope, { filePath: settings.fullPath, content: '{"x":1}', baseRevision: settings.revision })).toThrow(/view-only/);

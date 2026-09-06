@@ -75,7 +75,8 @@ function realRoots(roots: readonly string[], access: RepoAccess): string[] {
 
 /** FlexCrew's own settings folders are shown but never edited from the file pane. */
 function isSettingsPath(access: RepoAccess, root: string, file: string): boolean {
-  return access.path.relative(root, file).split(access.path.sep).includes('.flexcrew');
+  // A case-insensitive disk treats `.FlexCrew` as the same folder.
+  return access.path.relative(root, file).split(access.path.sep).some(part => part.toLowerCase() === '.flexcrew');
 }
 
 interface Located {

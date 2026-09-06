@@ -173,7 +173,7 @@ export function sshInteractiveLine(connection: RemoteConnection): string {
   // Typed into the terminal on THIS computer: PowerShell or cmd.exe on Windows, where single quotes mean nothing.
   const local = localQuoteShell();
   try {
-    return ['ssh', ...args.map(arg => (/^[A-Za-z0-9@%_./:=+,-]+$/.test(arg) ? arg : quoteFor(local, arg)))].join(' ');
+    return ['ssh', ...args.map(arg => (/^[A-Za-z0-9@_./:=+,-]+$/.test(arg) ? arg : quoteFor(local, arg)))].join(' ');
   } catch {
     throw new RemoteConnectionError('A value of this machine cannot be passed safely to the Windows command line. Use a simpler key file path or jump host.');
   }

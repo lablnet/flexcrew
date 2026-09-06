@@ -15,6 +15,7 @@ export const localQuoteShell = (platform: NodeJS.Platform = process.platform): Q
  */
 export function quoteFor(shell: QuoteShell, value: string): string {
   if (shell === 'posix') return shellQuote(value);
-  if (/[&|<>^%!"'`\r\n\0]/.test(value)) throw new Error('This value has a character that cannot be passed safely to cmd.exe.');
+  // `$` and the backtick are live inside double quotes in PowerShell, and a trailing `\` would escape the closing quote.
+  if (/[&|<>^%!"'`$\r\n\0]/.test(value) || value.endsWith('\\')) throw new Error('This value has a character that cannot be passed safely to cmd.exe.');
   return /^[A-Za-z0-9_./:=@+,-]+$/.test(value) ? value : `"${value}"`;
 }

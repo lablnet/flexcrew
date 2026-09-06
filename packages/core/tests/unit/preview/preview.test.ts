@@ -225,6 +225,8 @@ describe('preview plan quoting by shell', () => {
     const { quoteFor } = await import('../../../src/utils/shellQuote.js');
     expect(quoteFor('cmd', 'plain-arg_1.0')).toBe('plain-arg_1.0');
     expect(quoteFor('cmd', 'has space')).toBe('"has space"');
+    expect(() => quoteFor('cmd', '$(calc)')).toThrow();
+    expect(() => quoteFor('cmd', 'C:\\dir\\')).toThrow();
     for (const bad of ['a & b', 'x|y', '%PATH%', 'a^b', 'it\'s', 'say "hi"', 'a!b']) expect(() => quoteFor('cmd', bad)).toThrow(/cmd\.exe/);
     expect(quoteFor('posix', "it's")).toBe(`'it'\\''s'`);
   });

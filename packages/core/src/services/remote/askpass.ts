@@ -55,7 +55,8 @@ export function ensureAskpassScript(directory: string | undefined = remoteContro
  */
 export function sshOptionsFor(connection: RemoteConnection): SshOptions {
   const options: SshOptions = { controlDir: remoteControlDir() };
-  if (connection.kind !== 'ssh' || !provider) return options;
+  // With a jump host, the password prompts of the jump host and of the target look alike: the saved one is for the target only, so it is not offered.
+  if (connection.kind !== 'ssh' || !provider || connection.jumpHost) return options;
   const secret = provider(connection.id, connectionAddressKey(connection));
   const script = secret ? ensureAskpassScript() : null;
   return secret && script ? { ...options, askpass: { script, secret } } : options;

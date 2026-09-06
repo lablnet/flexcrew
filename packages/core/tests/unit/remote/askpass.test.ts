@@ -57,7 +57,7 @@ describe('ssh with a saved password', () => {
     const args = sshCommandArgs(ssh, 'echo hi', undefined, { askpass });
     expect(args).toEqual(expect.arrayContaining(['-o', 'BatchMode=no', 'NumberOfPasswordPrompts=1']));
     // A server cannot send its own prompt text to the helper.
-    expect(args).toEqual(expect.arrayContaining(['KbdInteractiveAuthentication=no']));
+    expect(args).toEqual(expect.arrayContaining(['KbdInteractiveAuthentication=no', 'StrictHostKeyChecking=yes']));
     expect(sshCommandArgs(ssh, 'echo hi')).not.toContain('KbdInteractiveAuthentication=no');
     expect(args).not.toContain('BatchMode=yes');
     expect(args.join(' ')).not.toContain('pw');
@@ -81,6 +81,8 @@ describe('ssh with a saved password', () => {
     saved = 'typed once';
     if (posix) expect(resolveSshOptions(later).askpass).toMatchObject({ secret: 'typed once' });
     expect(sshOptionsFor(wsl).askpass).toBeUndefined();
+    // The saved password is the target's, never offered to a jump host's prompt.
+    if (posix) expect(sshOptionsFor({ ...ssh, jumpHost: 'jump.example.com' }).askpass).toBeUndefined();
   });
 });
 

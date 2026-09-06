@@ -109,6 +109,19 @@ describe.runIf(hasGit)('session worktrees (real repository)', () => {
     expect(listSessionWorktrees(repo).map(w => w.sessionName)).toEqual(['code-chat-1']);
   });
 
+  it('ignores a metadata file that was edited to point elsewhere or to an unsafe branch', () => {
+    const first = create();
+    const file = path.join(repo, '.flexcrew', 'worktrees', 'code-chat-1.json');
+    const original = fs.readFileSync(file, 'utf8');
+    for (const change of [{ path: path.join(os.tmpdir(), 'elsewhere') }, { branch: '-D' }, { branch: 'a..b' }, { baseCommit: '--force' }, { repoRoot: '/somewhere/else' }]) {
+      fs.writeFileSync(file, JSON.stringify({ ...JSON.parse(original), ...change }));
+      expect(findSessionWorktree(repo, 'code-chat-1')).toBeNull();
+      expect(listSessionWorktrees(repo)).toEqual([]);
+    }
+    fs.writeFileSync(file, original);
+    expect(findSessionWorktree(repo, 'code-chat-1')?.path).toBe(first.path);
+  });
+
   it('gives two chats separate files', () => {
     const one = create('code-chat-1');
     const two = create('code-chat-2');

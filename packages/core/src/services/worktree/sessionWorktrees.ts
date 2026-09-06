@@ -7,6 +7,7 @@
  * after the worktree was created) unless the caller passes the loss the user confirmed.
  */
 import { localRepoAccess, type RepoAccess } from '../remote/repoAccess.js';
+import { isSafeBranchName } from '../git/gitHost.js';
 import { copyIncludedFiles } from './worktreeInclude.js';
 import { WORKTREES_PARTS, worktreeBranch, worktreePath, worktreeSlug } from './worktreeNames.js';
 
@@ -48,12 +49,21 @@ export interface CreateWorktreeOptions {
 
 const metaFile = (access: RepoAccess, repoRoot: string, slug: string) => access.path.join(repoRoot, ...WORKTREES_PARTS, `${slug}.json`);
 
-function readMeta(access: RepoAccess, file: string): SessionWorktree | null {
+/**
+ * The metadata file sits inside the repository, so its content is not trusted: the folder is recomputed from the
+ * repository and the file's own name, the branch must be a safe name and the commit a hash. Anything else is ignored.
+ */
+function readMeta(access: RepoAccess, repoRoot: string, slug: string): SessionWorktree | null {
   try {
+    const file = metaFile(access, repoRoot, slug);
     if (access.kindOf(file) !== 'file') return null;
     const raw = JSON.parse(access.readFile(file).toString('utf8')) as Partial<SessionWorktree>;
     const fields: Array<keyof SessionWorktree> = ['sessionName', 'repoRoot', 'path', 'branch', 'baseCommit', 'createdAt', 'lastUsedAt'];
-    return fields.every(field => typeof raw[field] === 'string' && raw[field]) ? (raw as SessionWorktree) : null;
+    if (!fields.every(field => typeof raw[field] === 'string' && raw[field])) return null;
+    const meta = raw as SessionWorktree;
+    if (meta.repoRoot !== repoRoot || meta.path !== worktreePath(repoRoot, slug, access.path)) return null;
+    if (!isSafeBranchName(meta.branch) || !/^[0-9a-f]{7,64}$/i.test(meta.baseCommit)) return null;
+    return meta;
   } catch {
     return null;
   }
@@ -91,7 +101,7 @@ export function canUseWorktree(folder: string, access: RepoAccess = localRepoAcc
 export function findSessionWorktree(folder: string, sessionName: string, access: RepoAccess = localRepoAccess): SessionWorktree | null {
   const repoRoot = mainRepositoryRoot(folder, access);
   if (!repoRoot) return null;
-  const meta = readMeta(access, metaFile(access, repoRoot, worktreeSlug(sessionName)));
+  const meta = readMeta(access, repoRoot, worktreeSlug(sessionName));
   return meta && meta.sessionName === sessionName && access.exists(meta.path) ? meta : null;
 }
 
@@ -155,7 +165,7 @@ export function listSessionWorktrees(folder: string, access: RepoAccess = localR
   if (!repoRoot) return [];
   const files = access.listDir(access.path.join(repoRoot, ...WORKTREES_PARTS)).filter(name => name.endsWith('.json'));
   return files
-    .map(name => readMeta(access, access.path.join(repoRoot, ...WORKTREES_PARTS, name)))
+    .map(name => readMeta(access, repoRoot, name.slice(0, -'.json'.length)))
     .filter((meta): meta is SessionWorktree => !!meta && access.exists(meta.path))
     .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
@@ -213,7 +223,7 @@ export function removeSessionWorktree(worktree: SessionWorktree, confirmedLoss?:
   }
   git(worktree.repoRoot, ['worktree', 'prune']);
   // The branch goes with the worktree; by now the user has confirmed any commits only it had.
-  git(worktree.repoRoot, ['branch', '-D', worktree.branch]);
+  git(worktree.repoRoot, ['branch', '-D', '--', worktree.branch]);
   access.remove(metaFile(access, worktree.repoRoot, access.path.basename(worktree.path)));
   return { status: 'removed' };
 }

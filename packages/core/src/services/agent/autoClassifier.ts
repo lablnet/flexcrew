@@ -48,6 +48,7 @@ const ALWAYS_ASK: ReadonlyArray<{ pattern: RegExp; reason: string }> = [
   // An interpreter given code on the command line, also behind other options (`python3 -u -c`, `node --eval`, `perl -pe`).
   { pattern: new RegExp(`\\b(python3?|node|nodejs|deno|bun|perl|ruby|php|osascript)\\b${SAME_COMMAND}\\s(-[A-Za-z]*[ceEp]|--eval|--print)\\b`), reason: 'runs code the rules cannot read' },
   { pattern: new RegExp(`\\bgit\\b${SAME_COMMAND}\\s(push|reset|clean|rebase|checkout|restore|filter-branch|gc)\\b|\\bgit\\b${SAME_COMMAND}\\s(branch\\s+-[dD]|stash\\s+(drop|clear)|remote\\s+(add|set-url))\\b`), reason: 'changes history, branches or the remote' },
+  { pattern: new RegExp(`\\bgit\\b${SAME_COMMAND}\\s(-c|--config-env|--exec-path)\\b`), reason: 'git with a one-off setting can run an alias or program' },
   { pattern: /\b(npm|pnpm|yarn|bun|cargo|gem|twine|poetry)\s+(publish|login|adduser|unpublish|deprecate)\b/, reason: 'publishes or signs in to a registry' },
   { pattern: /\b(curl|wget|nc|ncat|ssh|scp|rsync|ftp|sftp|telnet)\b/, reason: 'talks to the network' },
   { pattern: /\b(chmod|chown|chgrp|kill|killall|pkill|shutdown|reboot|launchctl|systemctl|crontab|defaults)\b/, reason: 'changes permissions, processes or system settings' },
@@ -92,8 +93,10 @@ function segmentIsReadOnly(segment: string): boolean {
 export function classifyByRule(command: string): AutoVerdict | null {
   const trimmed = command.trim();
   if (!trimmed) return { decision: 'ask', source: 'rule', reason: 'empty command' };
+  // Also read without quotes and backslashes: the shell joins `cu""rl`, `r''m` and `\rm` into the word they spell.
+  const unquoted = trimmed.replace(/["'\\]/g, '');
   for (const { pattern, reason } of ALWAYS_ASK) {
-    if (pattern.test(trimmed)) return { decision: 'ask', source: 'rule', reason };
+    if (pattern.test(trimmed) || pattern.test(unquoted)) return { decision: 'ask', source: 'rule', reason };
   }
   if (hasUnsafeSyntax(trimmed)) return null;
   const segments = trimmed.split(/&&|\|\||;|\|/);

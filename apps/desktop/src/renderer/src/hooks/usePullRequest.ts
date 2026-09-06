@@ -76,11 +76,11 @@ export function usePullRequest({ active, sessionName }: PullRequestOptions) {
   const submit = useCallback(() => {
     if (!form) return;
     void run(async isCurrent => {
-      const { view: next } = await window.agentApi.createPullRequest(form);
+      const { view: next } = await window.agentApi.createPullRequest(form, sessionName);
       if (isCurrent()) setForm(null);
       return next;
     }, 'The pull request was not created.');
-  }, [form, run]);
+  }, [form, run, sessionName]);
 
   return {
     model: useMemo(() => pullRequestBarModel(view, loading), [view, loading]),
@@ -94,10 +94,10 @@ export function usePullRequest({ active, sessionName }: PullRequestOptions) {
     draftWithAssistant,
     cancelCreate: useCallback(() => setForm(null), []),
     submit,
-    toggleAutoFix: useCallback(() => void run(() => window.agentApi.setPullRequestAutoFix(!(view?.autoFix === true)), 'Auto-fix could not be changed.'), [run, view]),
+    toggleAutoFix: useCallback(() => void run(() => window.agentApi.setPullRequestAutoFix(!(view?.autoFix === true), sessionName), 'Auto-fix could not be changed.'), [run, view, sessionName]),
     chooseHostKind: useCallback((host: string, kind: string) => void run(() => window.agentApi.setPullRequestHostKind(host, kind), 'That answer could not be saved.'), [run]),
     saveToken: useCallback((kind: string, host: string, token: string) => void run(() => window.agentApi.savePullRequestToken(kind, host, token), 'The token could not be saved.'), [run]),
-    mergeWhenReady: useCallback(() => void run(() => window.agentApi.mergePullRequestWhenReady(), 'Merge when ready could not be turned on.'), [run]),
+    mergeWhenReady: useCallback(() => void run(() => window.agentApi.mergePullRequestWhenReady(sessionName), 'Merge when ready could not be turned on.'), [run, sessionName]),
     openLink: useCallback((url: string) => { if (isOpenablePullRequestUrl(url)) window.open(url, '_blank', 'noopener'); }, []),
   };
 }

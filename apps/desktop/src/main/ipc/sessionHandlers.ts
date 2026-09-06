@@ -207,10 +207,10 @@ export function registerSessionIpcHandlers(
 
   // Changes pane: what the open chat changed, and rejecting one file's change.
   handle('review:changes', () => getSessionChanges());
-  handle('review:revert-file', (_e, change: unknown) => revertSessionFile(change));
+  handle('review:revert-file', (_e, change: unknown, chat?: unknown) => { assertOpenChat(chat); return revertSessionFile(change); });
 
   // Per-chat Git worktrees (Code chats). The host validates everything and never deletes work unconfirmed.
-  handle('worktree:enable', () => enableWorktree());
+  handle('worktree:enable', (_e, chat?: unknown) => { assertOpenChat(chat); return enableWorktree(); });
   handle('worktree:cleanup', (_e, name: unknown, confirmedLoss: unknown) => cleanupWorktree(name, confirmedLoss));
 
   // Chats working in the background: what the sidebar and the approvals inbox show.
@@ -221,13 +221,13 @@ export function registerSessionIpcHandlers(
   handle('pr:status', () => pullRequests.status());
   handle('pr:suggest', () => pullRequests.suggest());
   handle('pr:draft', () => pullRequests.draft());
-  handle('pr:create', (_e, input: unknown) => pullRequests.create(input));
+  handle('pr:create', (_e, input: unknown, chat?: unknown) => { assertOpenChat(chat); return pullRequests.create(input); });
   handle('pr:set-host-kind', (_e, host: unknown, kind: unknown) => pullRequests.setHostKind(host, kind));
   // A host without a command-line sign-in (Bitbucket Cloud) takes an access token the user pastes; it is never returned.
   handle('pr:token-save', (_e, kind: unknown, host: unknown, token: unknown) => { gitHostTokens.set(parseTokenKind(kind), host, token); return pullRequests.status(); });
   handle('pr:token-forget', (_e, kind: unknown, host: unknown) => { gitHostTokens.forget(parseTokenKind(kind), host); return pullRequests.status(); });
-  handle('pr:merge-when-ready', () => pullRequests.mergeWhenReady());
-  handle('pr:set-auto-fix', (_e, on: unknown) => pullRequests.setAutoFix(on));
+  handle('pr:merge-when-ready', (_e, chat?: unknown) => { assertOpenChat(chat); return pullRequests.mergeWhenReady(); });
+  handle('pr:set-auto-fix', (_e, on: unknown, chat?: unknown) => { assertOpenChat(chat); return pullRequests.setAutoFix(on); });
 
   // Triggered runs: the options of a schedule (for its form) and a manual look at the event triggers.
   handle('schedule:automation', (_e, taskId: unknown) => getScheduleAutomation(taskId));
@@ -236,8 +236,8 @@ export function registerSessionIpcHandlers(
   // Timeline of the open Code chat. A fork opens the new chat, so the new state is returned.
   handle('timeline:view', () => timeline.view());
   handle('timeline:changes', (_e, turn: unknown) => timeline.changes(turn));
-  handle('timeline:restore', (_e, turn: unknown) => timeline.restoreFiles(turn));
-  handle('timeline:fork', async (_e, turn: unknown) => ({ sessionName: await timeline.fork(turn), state: getCurrentState() }));
+  handle('timeline:restore', (_e, turn: unknown, chat?: unknown) => { assertOpenChat(chat); return timeline.restoreFiles(turn); });
+  handle('timeline:fork', async (_e, turn: unknown, chat?: unknown) => { assertOpenChat(chat); return { sessionName: await timeline.fork(turn), state: getCurrentState() }; });
 
   // Model race (Code): the user's own request. Starting pushes the new state, since the open chat changes.
   handle('race:options', () => races.options());

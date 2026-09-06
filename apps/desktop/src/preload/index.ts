@@ -503,9 +503,9 @@ const agentApi = {
   },
   // Changes pane.
   getSessionChanges: () => ipcRenderer.invoke('review:changes'),
-  revertSessionFile: (change: unknown) => ipcRenderer.invoke('review:revert-file', change),
+  revertSessionFile: (change: unknown, chat?: string) => ipcRenderer.invoke('review:revert-file', change, chat),
   // Per-chat Git worktrees for Code chats.
-  enableWorktree: () => ipcRenderer.invoke('worktree:enable'),
+  enableWorktree: (chat?: string) => ipcRenderer.invoke('worktree:enable', chat),
   cleanupWorktree: (sessionName: string, confirmedLoss?: unknown) => ipcRenderer.invoke('worktree:cleanup', sessionName, confirmedLoss),
   /** A suggested next message for the open chat (ghost text; never sent by itself). */
   onPromptSuggestion: (cb: (data: { sessionName: string; text: string }) => void) => {
@@ -568,8 +568,8 @@ const agentApi = {
     return () => ipcRenderer.removeListener('beside:taken', sub);
   },
   timelineChanges: (turn: number) => ipcRenderer.invoke('timeline:changes', turn),
-  restoreFilesToTurn: (turn: number) => ipcRenderer.invoke('timeline:restore', turn),
-  forkFromTurn: (turn: number) => ipcRenderer.invoke('timeline:fork', turn),
+  restoreFilesToTurn: (turn: number, chat?: string) => ipcRenderer.invoke('timeline:restore', turn, chat),
+  forkFromTurn: (turn: number, chat?: string) => ipcRenderer.invoke('timeline:fork', turn, chat),
   // Model race.
   raceOptions: () => ipcRenderer.invoke('race:options'),
   startRace: (input: { models: string[]; prompt: string }) => ipcRenderer.invoke('race:start', input),
@@ -585,12 +585,12 @@ const agentApi = {
   pullRequestStatus: () => ipcRenderer.invoke('pr:status'),
   suggestPullRequest: () => ipcRenderer.invoke('pr:suggest'),
   draftPullRequest: () => ipcRenderer.invoke('pr:draft'),
-  createPullRequest: (input: { title: string; body: string; draft: boolean }) => ipcRenderer.invoke('pr:create', input),
+  createPullRequest: (input: { title: string; body: string; draft: boolean }, chat?: string) => ipcRenderer.invoke('pr:create', input, chat),
   savePullRequestToken: (kind: string, host: string, token: string) => ipcRenderer.invoke('pr:token-save', kind, host, token),
   forgetPullRequestToken: (kind: string, host: string) => ipcRenderer.invoke('pr:token-forget', kind, host),
   setPullRequestHostKind: (host: string, kind: string) => ipcRenderer.invoke('pr:set-host-kind', host, kind),
-  mergePullRequestWhenReady: () => ipcRenderer.invoke('pr:merge-when-ready'),
-  setPullRequestAutoFix: (on: boolean) => ipcRenderer.invoke('pr:set-auto-fix', on),
+  mergePullRequestWhenReady: (chat?: string) => ipcRenderer.invoke('pr:merge-when-ready', chat),
+  setPullRequestAutoFix: (on: boolean, chat?: string) => ipcRenderer.invoke('pr:set-auto-fix', on, chat),
   onPullRequestEvent: (cb: (event: { kind: 'fix' | 'stopped'; sessionName: string; text: string }) => void) => {
     const sub = (_: unknown, event: { kind: 'fix' | 'stopped'; sessionName: string; text: string }) => cb(event);
     ipcRenderer.on('pr:event', sub);

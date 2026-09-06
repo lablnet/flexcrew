@@ -8,8 +8,8 @@ import { worktreeToggleView } from '../../lib/worktree.js';
  * once on it shows the branch and cannot be turned off here (removing a worktree is a deliberate,
  * confirmed step when the chat is archived).
  */
-export function WorktreeToggle({ state }: { state: WorktreeState | undefined }) {
-  const toggle = useWorktreeToggle();
+export function WorktreeToggle({ state, chat }: { state: WorktreeState | undefined; chat?: string }) {
+  const toggle = useWorktreeToggle(chat);
   const view = worktreeToggleView(state, toggle.busy);
   if (!view.visible) return null;
   return (

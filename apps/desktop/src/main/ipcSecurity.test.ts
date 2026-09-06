@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 vi.mock('electron', () => ({}));
-const { CAPTURE_ALLOWED_CHANNELS, CHAT_WINDOW_ALLOWED_CHANNELS, CREW_ALLOWED_CHANNELS, isChannelAllowedForScope } = await import('./ipcSecurity.js');
+const { CAPTURE_ALLOWED_CHANNELS, CHAT_WINDOW_ALLOWED_CHANNELS, CREW_ALLOWED_CHANNELS, isChannelAllowedForScope, isFrameUrlTrusted } = await import('./ipcSecurity.js');
 
 /** Channels a preload file invokes, read from its source. */
 function invokedChannels(file: string): string[] {
@@ -45,5 +45,13 @@ describe('IPC trust scopes', () => {
   it('unknown senders may call nothing', () => {
     expect(isChannelAllowedForScope(null, 'capture:region-done')).toBe(false);
     expect(isChannelAllowedForScope(null, 'settings:get')).toBe(false);
+  });
+});
+
+describe('isFrameUrlTrusted', () => {
+  it('trusts bundled pages and the dev origin, not a page the window was sent to', () => {
+    expect(isFrameUrlTrusted('file:///app/out/renderer/index.html')).toBe(true);
+    expect(isFrameUrlTrusted('http://localhost:5173/', 'http://localhost:5173')).toBe(true);
+    for (const url of [undefined, '', 'https://evil.example/', 'about:blank', 'http://localhost:5173/']) expect(isFrameUrlTrusted(url)).toBe(false);
   });
 });

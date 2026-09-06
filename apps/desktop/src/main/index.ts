@@ -5,7 +5,7 @@ import { getHypermachine } from '@flexcrew/core/execution/hypermachine/Hypermach
 setFlexCrewSettingsResolver(key => desktopSettings.runtimeValue(key));
 import { app, BrowserWindow, Tray, Menu, nativeImage } from 'electron';
 import { openExternalSafe } from './safeExternal.js';
-import { isPopoutPage } from './popoutPage.js';
+import { isApplicationPage, isPopoutPage } from './popoutPage.js';
 import { agentReadiness } from './agentReadiness.js';
 import { shutdownHosts } from './agentHost.js';
 import { join, dirname } from 'path';
@@ -115,6 +115,7 @@ function createTray(logoPath: string) {
 }
 
 /** Our own bundled blank page that a popped-out pane is drawn into (`renderer/popout.html`). */
+const isOurApplicationPage = (url: string): boolean => isApplicationPage(url, { bundledDir: join(__dirname, '../renderer'), devOrigin: is.dev ? process.env.ELECTRON_RENDERER_URL : undefined });
 const isOurPopoutPage = (url: string): boolean => isPopoutPage(url, { bundledFile: join(__dirname, '../renderer/popout.html'), devOrigin: is.dev ? process.env.ELECTRON_RENDERER_URL : undefined });
 
 function createWindow(logoPath: string): BrowserWindow {
@@ -156,6 +157,11 @@ function createWindow(logoPath: string): BrowserWindow {
     mainWindow.show();
   });
 
+  // The application's own pages only: a navigation or redirect elsewhere (a link, a script, a 30x) is cancelled,
+  // so a remote page can never load into a window that has the application's preload.
+  const onlyApplicationPages = (event: { preventDefault(): void }, url: string) => { if (!isOurApplicationPage(url)) event.preventDefault(); };
+  mainWindow.webContents.on('will-navigate', onlyApplicationPages);
+  mainWindow.webContents.on('will-redirect', onlyApplicationPages);
   mainWindow.webContents.setWindowOpenHandler((details) => {
     // A pane popped out of the dock opens our own bundled blank page; anything else opens externally.
     if (isOurPopoutPage(details.url)) {

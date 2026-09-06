@@ -63,6 +63,17 @@ export function isTrustedFlexCrewContents(contents: WebContents | null | undefin
   return trustScopeOf(contents) !== null;
 }
 
+/** Whether a frame's address is one of our bundled pages (`file:`) or the development server's origin. */
+export function isFrameUrlTrusted(url: string | undefined, devOrigin?: string): boolean {
+  if (!url) return false;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === 'file:' || (!!devOrigin && parsed.origin === new URL(devOrigin).origin);
+  } catch {
+    return false;
+  }
+}
+
 /** Pure channel policy: the application may use every route, the Crew only its allowlist. */
 export function isChannelAllowedForScope(scope: TrustScope | null, channel: string | undefined): boolean {
   if (scope === 'application') return true;
@@ -80,6 +91,10 @@ export function assertApplicationSender(event: IpcMainInvokeEvent, channel?: str
   const scope = trustScopeOf(event.sender);
   if (!scope || event.senderFrame !== event.sender.mainFrame) {
     throw new Error('IPC is available only to the application main frame.');
+  }
+  // The frame must still show one of our pages: a window that was navigated away is not trusted any more.
+  if (!isFrameUrlTrusted(event.senderFrame?.url, process.env.ELECTRON_RENDERER_URL)) {
+    throw new Error('IPC is available only to the application pages.');
   }
   if (!isChannelAllowedForScope(scope, channel)) {
     throw new Error(`IPC channel ${channel ?? '(unknown)'} is not available to this window.`);

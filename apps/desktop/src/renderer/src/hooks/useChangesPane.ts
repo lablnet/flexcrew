@@ -94,7 +94,7 @@ export function useChangesPane({ open, sessionName, send, onClose }: ChangesPane
     setBusyPath(file.path);
     setError(null);
     try {
-      const result = await window.agentApi.revertSessionFile(file);
+      const result = await window.agentApi.revertSessionFile(file, sessionName);
       if (result.status === 'stale') setError(`${file.path} changed after it was loaded, so it was not reverted. The list has been refreshed.`);
       else setComments(current => current.filter(comment => comment.file !== file.path));
       await refresh();
@@ -103,7 +103,7 @@ export function useChangesPane({ open, sessionName, send, onClose }: ChangesPane
     } finally {
       setBusyPath(null);
     }
-  }, [refresh]);
+  }, [refresh, sessionName]);
 
   return {
     changes, loading, error, selected, selection, note, comments, busyPath,

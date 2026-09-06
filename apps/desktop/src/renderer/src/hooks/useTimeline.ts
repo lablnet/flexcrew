@@ -70,7 +70,7 @@ export function useTimeline({ open, sessionName, onForked, onClose }: TimelineOp
     setBusy(true);
     setError(null);
     try {
-      const { sessionName: forked } = await window.agentApi.forkFromTurn(turn);
+      const { sessionName: forked } = await window.agentApi.forkFromTurn(turn, sessionName);
       // The fork exists whatever happened meanwhile, so it is still opened.
       onForked(forked);
       onClose();
@@ -79,7 +79,7 @@ export function useTimeline({ open, sessionName, onForked, onClose }: TimelineOp
     } finally {
       if (current()) setBusy(false);
     }
-  }, [onForked, onClose, requests]);
+  }, [onForked, onClose, requests, sessionName]);
 
   /** Two steps: the first click asks, the second restores. The host saves what it replaces. */
   const [confirmRestore, setConfirmRestore] = useState<number | null>(null);
@@ -90,7 +90,7 @@ export function useTimeline({ open, sessionName, onForked, onClose }: TimelineOp
     setBusy(true);
     setError(null);
     try {
-      const result = await window.agentApi.restoreFilesToTurn(turn);
+      const result = await window.agentApi.restoreFilesToTurn(turn, sessionName);
       // The files were restored in the chat that was open; another chat's box and notice are left alone.
       if (!current()) return;
       setConfirmRestore(null);
@@ -106,7 +106,7 @@ export function useTimeline({ open, sessionName, onForked, onClose }: TimelineOp
     } finally {
       if (current()) setBusy(false);
     }
-  }, [confirmRestore, requests]);
+  }, [confirmRestore, requests, sessionName]);
 
   /** Copy the selected turn's changes as one patch. */
   const { copied, copy } = useCopyToClipboard();

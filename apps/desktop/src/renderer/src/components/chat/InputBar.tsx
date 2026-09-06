@@ -297,7 +297,7 @@ export function InputBar({
                   </span>
                 </button>
 
-                <WorktreeToggle state={worktree} />
+                <WorktreeToggle state={worktree} chat={sessionName} />
                 <StartFromButtons state={worktree} />
 
                 <PermissionModeMenu

@@ -492,9 +492,9 @@ export interface AgentApi {
   /** What the open chat changed, one before/after pair per file. */
   getSessionChanges: () => Promise<import('@flexcrew/core/services/review/changes.js').SessionChanges>;
   /** Put one file back as it was. `stale` means it changed after it was shown and nothing was written. */
-  revertSessionFile: (change: import('@flexcrew/core/services/review/changes.js').FileChange) => Promise<import('@flexcrew/core/services/review/changes.js').RevertResult>;
+  revertSessionFile: (change: import('@flexcrew/core/services/review/changes.js').FileChange, chat?: string) => Promise<import('@flexcrew/core/services/review/changes.js').RevertResult>;
   /** Give the open Code chat its own Git worktree and continue there. */
-  enableWorktree: () => Promise<DesktopAgentState>;
+  enableWorktree: (chat?: string) => Promise<DesktopAgentState>;
   /** Remove a chat's worktree. With work in it, call again with the `work` that was shown to confirm. */
   cleanupWorktree: (sessionName: string, confirmedLoss?: unknown) => Promise<import('./worktree.js').WorktreeCleanupResult>;
   /** A suggested next message for the open chat (ghost text; never sent by itself). */
@@ -535,8 +535,8 @@ export interface AgentApi {
   /** What one turn changed. */
   timelineChanges: (turn: number) => Promise<import('./timeline.js').TurnChangeView[]>;
   /** Fork the chat after a turn into a new chat with its own worktree; the original is untouched. */
-  restoreFilesToTurn: (turn: number) => Promise<{ restored: number; removed: number; backup: string | null; note: string }>;
-  forkFromTurn: (turn: number) => Promise<{ sessionName: string; state: DesktopAgentState | null }>;
+  restoreFilesToTurn: (turn: number, chat?: string) => Promise<{ restored: number; removed: number; backup: string | null; note: string }>;
+  forkFromTurn: (turn: number, chat?: string) => Promise<{ sessionName: string; state: DesktopAgentState | null }>;
   /** Models that can race and why a race cannot run in the open chat's folder. */
   raceOptions: () => Promise<import('./race.js').RaceOptions>;
   /** Start the same task in one new Code chat per model, each in its own worktree. */
@@ -558,12 +558,12 @@ export interface AgentApi {
   /** The assistant's draft (the plain draft from the commits when it cannot write one). */
   draftPullRequest: () => Promise<{ title: string; body: string; fromModel: boolean }>;
   /** Push the branch and open the pull request (or the host's page when FlexCrew cannot create it). */
-  createPullRequest: (input: { title: string; body: string; draft: boolean }) => Promise<import('./pullRequest.js').CreatePullRequestOutcome>;
+  createPullRequest: (input: { title: string; body: string; draft: boolean }, chat?: string) => Promise<import('./pullRequest.js').CreatePullRequestOutcome>;
   savePullRequestToken: (kind: string, host: string, token: string) => Promise<import('./pullRequest.js').PullRequestView>;
   forgetPullRequestToken: (kind: string, host: string) => Promise<import('./pullRequest.js').PullRequestView>;
   setPullRequestHostKind: (host: string, kind: string) => Promise<import('./pullRequest.js').PullRequestView>;
-  mergePullRequestWhenReady: () => Promise<import('./pullRequest.js').PullRequestView>;
-  setPullRequestAutoFix: (on: boolean) => Promise<import('./pullRequest.js').PullRequestView>;
+  mergePullRequestWhenReady: (chat?: string) => Promise<import('./pullRequest.js').PullRequestView>;
+  setPullRequestAutoFix: (on: boolean, chat?: string) => Promise<import('./pullRequest.js').PullRequestView>;
   onPullRequestEvent: (cb: (event: import('./pullRequest.js').PullRequestEvent) => void) => () => void;
   /** Remove a message another chat left for the open chat. */
   dismissSessionNote: (noteId: string) => Promise<DesktopAgentState | null>;

@@ -21,10 +21,12 @@ export function usePullRequest({ active, sessionName }: PullRequestOptions) {
   const [error, setError] = useState<string | null>(null);
   const [form, setForm] = useState<{ title: string; body: string; draft: boolean } | null>(null);
   // An answer for the chat that was open before, or older than a newer check, is not shown.
+  // Separate trackers: a background refresh must not invalidate an action in flight (that would leave `busy` set).
   const requests = useLatestRequest();
+  const runs = useLatestRequest();
 
   const run = useCallback(async (action: (isCurrent: () => boolean) => Promise<PullRequestView | void>, failure: string) => {
-    const current = requests.begin();
+    const current = runs.begin();
     setBusy(true);
     setError(null);
     try {
@@ -35,7 +37,7 @@ export function usePullRequest({ active, sessionName }: PullRequestOptions) {
     } finally {
       if (current()) setBusy(false);
     }
-  }, [requests]);
+  }, [runs]);
 
   const refresh = useCallback(async () => {
     const current = requests.begin();
@@ -53,8 +55,9 @@ export function usePullRequest({ active, sessionName }: PullRequestOptions) {
     }
   }, [requests]);
 
+  // The reset runs first: it invalidates older answers, then the refresh below starts a new one that stays valid.
+  useEffect(() => { requests.invalidate(); runs.invalidate(); setView(null); setForm(null); setError(null); setBusy(false); setLoading(false); }, [sessionName, requests, runs]);
   useEffect(() => { if (active) void refresh(); }, [active, refresh, sessionName]);
-  useEffect(() => { requests.invalidate(); setView(null); setForm(null); setError(null); setBusy(false); setLoading(false); }, [sessionName, requests]);
 
   const startCreate = useCallback(() => void run(async isCurrent => {
     const suggestion = await window.agentApi.suggestPullRequest();

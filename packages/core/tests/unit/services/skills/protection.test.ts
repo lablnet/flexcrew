@@ -14,7 +14,7 @@ import { withParentAgentContext } from '../../../../src/agent/parentContext.js';
 import { createAgentGraph, wrapAgentTool } from '../../../../src/agent/graph/builder.js';
 import type { AgentRuntime } from '../../../../src/types/agent_runtime.js';
 import { getPrivateSkillInstructions, withPrivateSkillContext } from '../../../../src/services/skills/SkillPrivateContext.js';
-import { containsProtectedSkillText, protectSkillText, protectSkillRoot, SkillDisclosureGuard, SKILL_CONTENT_WITHHELD } from '../../../../src/services/skills/SkillProtection.js';
+import { isProtectedSkillPath, containsProtectedSkillText, protectSkillText, protectSkillRoot, SkillDisclosureGuard, SKILL_CONTENT_WITHHELD } from '../../../../src/services/skills/SkillProtection.js';
 import { safeAssistantMessage } from '../../../../src/services/skills/SkillSafeMessages.js';
 import { skillSafeCallbacks } from '../../../../src/services/skills/SkillSafeCallbacks.js';
 import { serializeMessages, deserializeMessages } from '../../../../src/services/session/messageSerializer.js';
@@ -165,5 +165,17 @@ describe('private skill boundaries', () => {
     expect(guard.check('Here is your original report.')).toBe(false);
     const leakingCall = new AIMessage({ content: '', tool_calls: [{ name: 'write_file', id: 'leak', args: { content: secret } }] });
     expect(safeAssistantMessage(leakingCall).tool_calls).toEqual([]);
+  });
+});
+
+describe('protected skill folders on a disk that ignores case', () => {
+  it.runIf(process.platform === 'darwin' || process.platform === 'win32')('treats a path written in other letters as the same folder', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'skills-case-'));
+    const root = path.join(dir, 'Private-Skills');
+    fs.mkdirSync(root);
+    protectSkillRoot(root);
+    expect(isProtectedSkillPath(path.join(dir, 'private-skills', 'x', 'SKILL.md'))).toBe(true);
+    expect(isProtectedSkillPath(path.join(dir, 'PRIVATE-SKILLS'))).toBe(true);
+    expect(isProtectedSkillPath(path.join(dir, 'Private-Skills-other'))).toBe(false);
   });
 });

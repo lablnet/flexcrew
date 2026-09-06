@@ -28,4 +28,12 @@ describe('isInsideFolder', () => {
     expect(isInsideFolder(root, path.join(root, 'link'))).toBe(false);
     expect(isInsideFolder(root, path.join(root, 'link', 'new'))).toBe(false);
   });
+  it.runIf(process.platform !== 'win32')('refuses a broken symlink that points out of the folder, and accepts a name that only starts with two dots', () => {
+    const root = path.join(base, 'root');
+    fs.mkdirSync(root);
+    fs.symlinkSync(path.join(base, 'outside-missing'), path.join(root, 'dangling'));
+    expect(isInsideFolder(root, path.join(root, 'dangling'))).toBe(false);
+    expect(isInsideFolder(root, path.join(root, 'dangling', 'new'))).toBe(false);
+    expect(isInsideFolder(root, path.join(root, '..foo'))).toBe(true);
+  });
 });

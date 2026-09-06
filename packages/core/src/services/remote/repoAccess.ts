@@ -4,6 +4,7 @@
  * POSIX command per call (like `RemoteIo`) and needs only `git`, `cat`, `wc`, `mv`, `rm`, `mktemp`.
  * Paths are passed to the machine as single quoted words, never spliced into a command.
  */
+import { randomBytes } from 'node:crypto';
 import * as fs from 'node:fs';
 import * as nodePath from 'node:path';
 import { git, gitBytes, repositoryRoot } from '../worktree/git.js';
@@ -70,9 +71,15 @@ export const localRepoAccess: RepoAccess = {
   readFile: file => fs.readFileSync(file),
   writeFileAtomic: (file, data) => {
     const existing = fs.lstatSync(file, { throwIfNoEntry: false });
-    const temporary = `${file}.${process.pid}.revert.tmp`;
+    // A name nobody can guess, created exclusively: a link planted at the old fixed name cannot be followed.
+    const temporary = `${file}.${process.pid}.${randomBytes(6).toString('hex')}.revert.tmp`;
     try {
-      fs.writeFileSync(temporary, data, existing ? { mode: existing.mode & 0o777 } : undefined);
+      const descriptor = fs.openSync(temporary, 'wx', existing ? existing.mode & 0o777 : 0o644);
+      try {
+        fs.writeSync(descriptor, data);
+      } finally {
+        fs.closeSync(descriptor);
+      }
       fs.renameSync(temporary, file);
     } catch (error) {
       fs.rmSync(temporary, { force: true });

@@ -62,7 +62,8 @@ export function useTimeline({ open, sessionName, onForked, onClose }: TimelineOp
 
   // An answer that arrives after another chat was opened belongs to the old chat's timeline.
   const requests = useLatestRequest();
-  useEffect(() => { requests.invalidate(); }, [sessionName, requests]);
+  // The invalidated fork/restore can no longer clear `busy` itself, so the switch does.
+  useEffect(() => { requests.invalidate(); setBusy(false); setError(null); }, [sessionName, requests]);
 
   const fork = useCallback(async (turn: number) => {
     const current = requests.begin();

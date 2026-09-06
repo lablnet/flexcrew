@@ -142,8 +142,9 @@ function sshBaseArgs(connection: RemoteConnection, options: SshOptions): string[
   const args: string[] = [];
   if (options.tty) args.push('-tt');
   // A saved password needs ssh to be allowed to ask; the helper answers password prompts only, once.
+  // A host key is never accepted for the user (the Windows helper cannot read the prompt to refuse it, so ssh must not ask).
   // The server cannot send its own prompt text to the helper: keyboard-interactive is off, so only the password and passphrase questions remain.
-  if (options.askpass) args.push('-o', 'BatchMode=no', '-o', 'NumberOfPasswordPrompts=1', '-o', 'KbdInteractiveAuthentication=no');
+  if (options.askpass) args.push('-o', 'BatchMode=no', '-o', 'NumberOfPasswordPrompts=1', '-o', 'KbdInteractiveAuthentication=no', '-o', 'StrictHostKeyChecking=yes');
   else if (options.batch) args.push('-o', 'BatchMode=yes');
   args.push('-o', `ConnectTimeout=${options.connectTimeoutSeconds ?? 15}`, '-o', 'ServerAliveInterval=30');
   if (options.controlDir) args.push('-o', 'ControlMaster=auto', '-o', 'ControlPersist=120', '-o', `ControlPath=${path.join(options.controlDir, '%C')}`);

@@ -83,6 +83,7 @@ export default defineConfig({
           crew: resolve('src/preload/crew.ts'),
           chatWindow: resolve('src/preload/chatWindow.ts'),
           capture: resolve('src/preload/capture.ts'),
+          popout: resolve('src/preload/popout.ts'),
         },
         // All preloads are emitted as CommonJS (`[name].cjs`). The sandboxed Desktop Crew window cannot
         // load an ES-module preload, and electron-vite supports only a single preload output, so every

@@ -55,7 +55,7 @@ import { resolve } from 'node:path';
 import type { DesktopSessionState } from './session.js';
 import type { AgentInstance } from '@flexcrew/core/types/agent_instance.js';
 import type { SideChatUpdate } from '../../shared/types/sideChat.js';
-import { PLAN_MODE_DENIAL, permissionModeDecision } from '@flexcrew/core/services/agent/approvalPolicy.js';
+import { PLAN_MODE_DENIAL, canAlwaysAllow, permissionModeDecision } from '@flexcrew/core/services/agent/approvalPolicy.js';
 import { closeAppControlForOwner } from '@flexcrew/core/services/appControl/runtime.js';
 
 export interface SideTurn {
@@ -279,9 +279,11 @@ export function createDesktopTurns({
     if (!pending || !session.config) return;
     pendingApprovals.delete(id);
     notifyInteractionChange();
+    // The same rule as the buttons: a kind that does not offer "Always allow" never gets it, whoever answers (a window, the Crew, a stale page).
+    const effective = choice === 'always' && !canAlwaysAllow(pending.type) ? 'once' : choice;
 
     const result = applyApprovalChoice(
-      choice,
+      effective,
       pending.type,
       pending.details,
       session.config,

@@ -24,7 +24,9 @@ export function registerTaskAndScheduleHandlers(
   handle: (channel: string, handler: (event: IpcMainInvokeEvent, ...args: any[]) => any) => void
 ): void {
   // Background task management
-  handle('tasks:list', () => listBackgroundTasks());
+  // The open chat's folder only: another chat's tasks are neither listed nor stoppable from this window.
+  const openRoot = (): string => getCurrentState()?.projectRoot ?? '';
+  handle('tasks:list', () => listBackgroundTasks(openRoot()));
 
   // The end of a task's log, for the user. The host checks the id against its own tasks.
   handle('tasks:output', (_e, taskId: unknown) => {
@@ -32,11 +34,12 @@ export function registerTaskAndScheduleHandlers(
     return root && typeof taskId === 'string' ? readBackgroundTaskOutput(root, taskId) : '';
   });
 
-  handle('tasks:clear-finished', () => clearFinishedBackgroundTasks());
+  handle('tasks:clear-finished', () => clearFinishedBackgroundTasks(openRoot()));
 
-  handle('tasks:stop', (_e, taskId: string) => {
-    stopBackgroundTaskById(taskId);
-    return listBackgroundTasks();
+  handle('tasks:stop', (_e, taskId: unknown) => {
+    if (typeof taskId !== 'string') throw new Error('Invalid task id.');
+    stopBackgroundTaskById(taskId, openRoot());
+    return listBackgroundTasks(openRoot());
   });
 
   // Dev servers the agent started with preview_start, for the open chat only. Stopping one is the

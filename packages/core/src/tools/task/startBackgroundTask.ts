@@ -48,6 +48,7 @@ export class StartBackgroundTaskTool extends CoreTool<typeof startBackgroundTask
         id: taskId,
         command,
         pid: child.pid,
+        root: ws.root,
         status: 'running'
       };
 

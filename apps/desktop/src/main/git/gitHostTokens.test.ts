@@ -40,11 +40,13 @@ describe('git host tokens', () => {
   });
 
   it('keeps a token per host and reads each host\'s environment variable', () => {
-    const tokens = createGitHostTokens({ file: path.join(dir, 't.json'), vault: vault(), env: () => ({ BITBUCKET_ACCESS_TOKEN: 'cloud', BITBUCKET_SERVER_TOKEN: 'server' }) });
-    expect(tokens.get('bitbucket-server')).toBe('server');
+    const tokens = createGitHostTokens({ file: path.join(dir, 't.json'), vault: vault(), env: () => ({ BITBUCKET_ACCESS_TOKEN: 'cloud', BITBUCKET_SERVER_TOKEN: 'server', BITBUCKET_SERVER_HOST: 'git.two.example' }) });
+    // The environment token belongs to the one server named beside it, not to any host a repository points at.
+    expect(tokens.get('bitbucket-server')).toBeUndefined();
+    expect(tokens.get('bitbucket-server', 'evil.example')).toBeUndefined();
     tokens.set('bitbucket-server', 'git.one.example', 'mine');
     expect(tokens.get('bitbucket-server', 'git.one.example')).toBe('mine');
-    // A token saved for one server is not sent to another: that one falls back to the environment.
+    // A token saved for one server is not sent to another: that one falls back to the environment, if it is the confirmed host.
     expect(tokens.get('bitbucket-server', 'git.two.example')).toBe('server');
     expect(tokens.get('bitbucket-cloud')).toBe('cloud');
     expect(() => parseTokenKind('github')).toThrow(/does not use/);

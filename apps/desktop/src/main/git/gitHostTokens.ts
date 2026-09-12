@@ -34,14 +34,21 @@ export function validateToken(value: unknown): string {
 
 export function createGitHostTokens(deps: { file: string; vault: PasswordVault; env?: () => NodeJS.ProcessEnv }) {
   const store = createRemotePasswords({ file: deps.file, vault: deps.vault });
-  const environment = (kind: TokenKind): string | undefined => (kind === 'bitbucket-server' ? (deps.env?.() ?? process.env).BITBUCKET_SERVER_TOKEN : (deps.env?.() ?? process.env).BITBUCKET_ACCESS_TOKEN);
+  // The server's address comes from a repository's remote URL, so a token in the environment is sent only to the
+  // server the user named next to it (`BITBUCKET_SERVER_HOST`), never to whatever host a cloned repository points at.
+  const environment = (kind: TokenKind, host?: string): string | undefined => {
+    const env = deps.env?.() ?? process.env;
+    if (kind !== 'bitbucket-server') return env.BITBUCKET_ACCESS_TOKEN;
+    const confirmed = env.BITBUCKET_SERVER_HOST?.trim().toLowerCase();
+    return confirmed && host && host.toLowerCase() === confirmed ? env.BITBUCKET_SERVER_TOKEN : undefined;
+  };
   return {
     available: () => store.available(),
     /** The token saved for this server, else the environment variable for that kind of server. */
     get: (kind: TokenKind, host?: string): string | undefined => {
       let key: string;
-      try { key = tokenKey(kind, host); } catch { return environment(kind) || undefined; }
-      return store.get(key) ?? (environment(kind) || undefined);
+      try { key = tokenKey(kind, host); } catch { return environment(kind, host) || undefined; }
+      return store.get(key) ?? (environment(kind, host) || undefined);
     },
     /** Whether a token is saved in the app for this server (not just in the environment). */
     saved: (kind: TokenKind, host?: string): boolean => {

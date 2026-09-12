@@ -170,7 +170,7 @@ function createWindow(logoPath: string): BrowserWindow {
         // The page only draws React content portalled in by the main window: no preload, no Node, sandboxed.
         overrideBrowserWindowOptions: {
           width: 460, height: 680, minWidth: 320, minHeight: 320, autoHideMenuBar: true, backgroundColor: '#0c0c0f',
-          webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, webviewTag: false, preload: undefined },
+          webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, webviewTag: false, preload: join(__dirname, '../preload/popout.cjs') },
         },
       };
     }

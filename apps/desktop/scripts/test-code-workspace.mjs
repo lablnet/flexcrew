@@ -2217,7 +2217,7 @@ require('readline').createInterface({ input: process.stdin }).on('line', line =>
     assert.ok(planBox.text.includes('No active plan'), 'The pane shows the chat\'s plan');
     // The window is not a trusted renderer: its own preload copy cannot call the app.
     const popoutCall = await inPopout(`(() => { const api = window.agentApi; if (!api?.getState) return Promise.resolve('no-api'); return Promise.race([api.getState().then(() => 'allowed', () => 'refused'), new Promise(resolve => setTimeout(() => resolve('no-answer'), 1500))]); })()`);
-    assert.notEqual(popoutCall, 'allowed', 'The popped-out window cannot call the app itself (its own copy of the API is refused)');
+    assert.equal(popoutCall, 'no-api', 'The popped-out window has no copy of the app API at all (it gets an empty preload, not the parent\'s)');
     // Put it back.
     // The click closes the window it runs in, so its result never comes back.
     await inPopout(`document.querySelector('button[aria-label="Dock plan back"]').click()`).catch(() => undefined);

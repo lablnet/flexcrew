@@ -59,6 +59,8 @@ const ALWAYS_ASK: ReadonlyArray<{ pattern: RegExp; reason: string }> = [
   { pattern: />{1,2}(?!&(?:\d+|-)(?=[\s;|&)]|$))/, reason: 'writes to a file through a redirect' },
   { pattern: /\b(eval|exec|source)\b|(^|\s)\.\s+\S/, reason: 'runs code the rules cannot read' },
   { pattern: /\b(security|keychain|pass|gpg)\b|\.ssh\b|\.aws\b|\.env\b|id_rsa|credentials/i, reason: 'touches secrets' },
+  // Other files that hold tokens: package registries, netrc, git credentials, cluster and database logins, CLI sign-ins.
+  { pattern: /\.npmrc|\.yarnrc|\.pypirc|\.netrc|_netrc|\.git-credentials|\.kube\b|\.pgpass|\.my\.cnf|\.docker\/config|\.gnupg|\.config\/(gh|glab|gcloud|hub)\b|hosts\.yml|\.terraformrc|\.cargo\/credentials|\.gem\/credentials|\.vault-token|\.azure\b|\.boto\b/i, reason: 'touches secrets' },
   // Commands the allowlist otherwise trusts, with the options that make them write or run something.
   { pattern: new RegExp(`\\brg\\b${SAME_COMMAND}\\s--pre(-glob)?\\b`), reason: 'rg --pre runs a program on every file' },
   { pattern: new RegExp(`\\b(sort|tree)\\b${SAME_COMMAND}\\s(-[A-Za-z]*o|--output|--compress-program)`), reason: 'writes a file or runs a program' },
@@ -80,7 +82,8 @@ function segmentIsReadOnly(segment: string): boolean {
   const words = segment.trim().split(/\s+/).filter(Boolean);
   const [name, sub] = words;
   if (!name) return false;
-  if (name === 'git') return !!sub && READ_ONLY_GIT.has(sub) && !words.includes('--output') && !words.some(word => word.startsWith('--output='));
+  // `--ext-diff` and `--textconv` run a program named in the repository's configuration.
+  if (name === 'git') return !!sub && READ_ONLY_GIT.has(sub) && !words.some(word => word === '--output' || word.startsWith('--output=') || word === '--ext-diff' || word === '--textconv');
   if (!READ_ONLY_COMMANDS.has(name)) return false;
   // `sort -o file` and `tree -o file` write; `env VAR=x cmd` runs something else.
   if ((name === 'sort' || name === 'tree') && words.some(word => /^-[A-Za-z]*o/.test(word) || word.startsWith('--output') || word.startsWith('--compress-program'))) return false;

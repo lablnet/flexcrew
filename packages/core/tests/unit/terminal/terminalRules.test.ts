@@ -82,4 +82,9 @@ describe('terminal environment and shell', () => {
     expect(shellInvocation('npm test', {}, 'linux')).toEqual({ executable: '/bin/sh', args: ['-l', '-c', 'npm test'] });
     expect(shellInvocation('dir', { ComSpec: 'C:\\Windows\\cmd.exe' }, 'win32')).toEqual({ executable: 'C:\\Windows\\cmd.exe', args: ['/d', '/s', '/c', 'dir'] });
   });
+
+  it('refuses commands with hidden or reordering characters, and still allows a tab', () => {
+    for (const hidden of ['\u202e', '\u200b', '\u0085', '\u2028', '\u2066']) expect(isValidCommandLine(`ls ${hidden}-la`)).toBe(false);
+    expect(isValidCommandLine('ls\t-la')).toBe(true);
+  });
 });

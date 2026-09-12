@@ -1,5 +1,6 @@
-/** Quote one POSIX shell argument without permitting expansion or command substitution. */
+/** Quote one POSIX shell argument without permitting expansion or command substitution. The one copy: a null character is refused. */
 export function shellQuote(value: string): string {
+  if (value.includes('\0')) throw new Error('A value contains a null character.');
   return `'${value.replace(/'/g, `'\\''`)}'`;
 }
 

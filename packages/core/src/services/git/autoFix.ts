@@ -34,7 +34,9 @@ const tail = (text: string, max: number) => (text.length > max ? `…${text.slic
 export function autoFixMessage(pullRequestUrl: string, evidence: AutoFixEvidence): string {
   const parts: string[] = [`The pull request ${pullRequestUrl} needs attention. Fix the cause in the code, run the relevant checks locally, then commit and push.`];
   for (const { check, log } of evidence.failing) {
-    parts.push(untrustedPageContent(`The check "${check.name.slice(0, 200)}" failed. End of its log:`, tail(log.trim(), PR_LIMITS.logChars) || '(the host returned no log)'));
+    // The name comes from the pull request's own configuration, so it sits inside the fence with the log.
+    const body = tail(log.trim(), PR_LIMITS.logChars) || '(the host returned no log)';
+    parts.push(untrustedPageContent('A check of the pull request failed. Its name, then the end of its log:', `check: ${check.name.replace(/\s+/g, ' ').slice(0, 200)}\n\n${body}`));
   }
   if (evidence.comments.length) {
     parts.push(untrustedPageContent(

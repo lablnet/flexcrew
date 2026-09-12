@@ -4,6 +4,7 @@
  * Only files that are both listed there and ignored by Git are copied, and never anything
  * outside the repository or inside another worktree.
  */
+import { isInsidePath } from '../../utils/isInsidePath.js';
 import { localRepoAccess, type RepoAccess } from '../remote/repoAccess.js';
 import { WORKTREES_PARTS } from './worktreeNames.js';
 
@@ -23,8 +24,7 @@ export function parseWorktreeInclude(text: string): string[] {
 }
 
 function isInside(access: RepoAccess, root: string, candidate: string): boolean {
-  const relative = access.path.relative(root, candidate);
-  return !!relative && !relative.startsWith('..') && !access.path.isAbsolute(relative);
+  return isInsidePath(access.path, root, candidate);
 }
 
 /**

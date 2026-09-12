@@ -31,7 +31,7 @@ const NAME = /^[A-Za-z0-9][A-Za-z0-9 ._-]{0,63}$/;
 const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
 /** Variables that change how programs are loaded; a launch file must not set them. */
 // Case-insensitive: Windows variable names are. The second group is what changes how a program or Git starts.
-const REFUSED_ENV = /^(?:LD_|DYLD_)|^(?:NODE_OPTIONS|NODE_PATH|PATH|HOME|SHELL|BASH_ENV|ENV|PYTHONSTARTUP|PYTHONPATH|PYTHONHOME|RUBYOPT|RUBYLIB|PERL5OPT|PERL5LIB|GIT_SSH|GIT_SSH_COMMAND|GIT_EXEC_PATH|GIT_ASKPASS|SSH_ASKPASS|ELECTRON_RUN_AS_NODE|JAVA_TOOL_OPTIONS|_JAVA_OPTIONS|PORT)$/i;
+const REFUSED_ENV = /^(?:LD_|DYLD_|GIT_|NPM_CONFIG_|YARN_|PIP_|BUNDLE_|CARGO_|RUSTC|GEM_|COMPOSER_|PYTHON|PERL5|RUBY|JAVA_|XDG_|SSL_|CURL_|REQUESTS_)|^(?:NODE_OPTIONS|NODE_PATH|NODE_EXTRA_CA_CERTS|NODE_TLS_REJECT_UNAUTHORIZED|PATH|PATHEXT|COMSPEC|HOME|USERPROFILE|APPDATA|LOCALAPPDATA|TMPDIR|TEMP|TMP|SHELL|ZDOTDIR|BASH_ENV|ENV|ELECTRON_RUN_AS_NODE|HTTP_PROXY|HTTPS_PROXY|ALL_PROXY|NO_PROXY|GOFLAGS|GOPROXY|GOPATH|SSH_ASKPASS|SSH_AUTH_SOCK|PORT)$/i;
 
 function text(value: unknown, what: string, max: number): string {
   if (typeof value !== 'string' || !value.trim() || value.length > max || value.includes('\0')) throw new LaunchConfigError(`${what} must be text of at most ${max} characters.`);

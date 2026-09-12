@@ -8,7 +8,7 @@
  * user's own `~/.ssh` setup; a password is typed into the terminal that runs `ssh`.
  */
 import * as path from 'node:path';
-import { localQuoteShell, quoteFor } from '../../utils/shellQuote.js';
+import { localQuoteShell, quoteFor, shellQuote as posixQuote } from '../../utils/shellQuote.js';
 
 export type RemoteKind = 'ssh' | 'wsl';
 
@@ -157,8 +157,11 @@ function sshBaseArgs(connection: RemoteConnection, options: SshOptions): string[
 
 /** Quote a value for the remote POSIX shell: single quotes, with embedded quotes closed and escaped. */
 export function shellQuote(value: string): string {
-  if (value.includes('\0')) throw new RemoteConnectionError('A value contains a null character.');
-  return `'${value.replace(/'/g, `'\\''`)}'`;
+  try {
+    return posixQuote(value);
+  } catch {
+    throw new RemoteConnectionError('A value contains a null character.');
+  }
 }
 
 /** Arguments for `ssh` that run `command` on the machine in `cwd`. The host comes after `--`. */

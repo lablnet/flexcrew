@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { shellQuote } from '@flexcrew/core/utils/shellQuote.js';
 import { chmodSync, existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -169,7 +170,7 @@ export function allowedExtensionIds(env: NodeJS.ProcessEnv = process.env): strin
 
 /** Quote a value for POSIX `sh`: wrap in single quotes; an embedded `'` becomes `'\''`. */
 export function quotePosixShellArg(value: string): string {
-  return `'${value.replace(/'/g, `'\\''`)}'`;
+  return shellQuote(value);
 }
 
 /**

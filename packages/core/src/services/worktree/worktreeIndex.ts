@@ -1,3 +1,4 @@
+import { setAsideCorruptFile } from '../workspace/jsonFileStore.js';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { writeFileAtomicSync } from '../../utils/atomicFile.js';
@@ -41,10 +42,18 @@ export class WorktreeIndex {
   }
 
   private read(): Record<string, WorktreeLink> {
+    let text: string;
+    try {
+      text = fs.readFileSync(this.file, 'utf8');
+    } catch {
+      return {};
+    }
     let raw: unknown;
     try {
-      raw = JSON.parse(fs.readFileSync(this.file, 'utf8'));
+      raw = JSON.parse(text);
     } catch {
+      // The next `set` would write over it: keep what was there.
+      setAsideCorruptFile(this.file);
       return {};
     }
     const links: Record<string, WorktreeLink> = Object.create(null);

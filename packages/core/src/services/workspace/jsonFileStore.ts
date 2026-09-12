@@ -14,6 +14,20 @@ export function desktopStorePath(filename: string): string {
   return path.join(dir, filename);
 }
 
+/**
+ * Move a file that could not be parsed out of the way (`<file>.corrupt-<time>`) so that the empty value a reader falls back to
+ * is not written over it: the user's data stays on disk to be recovered by hand. Never throws; returns where it went, or null.
+ */
+export function setAsideCorruptFile(filePath: string): string | null {
+  try {
+    const target = `${filePath}.corrupt-${new Date().toISOString().replace(/[:.]/g, '-')}`;
+    fs.renameSync(filePath, target);
+    return target;
+  } catch {
+    return null;
+  }
+}
+
 export interface ReadJsonOptions<T> {
   fallback?: T;
   schema?: ZodType<T>;
@@ -52,7 +66,14 @@ export function readJsonFile<T>(filePath: string, fallbackOrOptions?: T | ReadJs
 
   try {
     const raw = fs.readFileSync(filePath, 'utf-8');
-    const parsed = JSON.parse(raw) as T;
+    let parsed: T;
+    try {
+      parsed = JSON.parse(raw) as T;
+    } catch (error) {
+      // Not JSON at all: keep the bytes before a fallback gets saved over them (a caller that wants the error still gets it).
+      if (!options.throwOnCorrupt) setAsideCorruptFile(filePath);
+      throw error;
+    }
     if (options.schema) {
       return options.schema.parse(parsed);
     }

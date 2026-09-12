@@ -27,6 +27,10 @@ describe('WorktreeIndex', () => {
     fs.mkdirSync(path.dirname(file), { recursive: true });
     fs.writeFileSync(file, '{broken');
     expect(new WorktreeIndex(file).entries()).toEqual([]);
+    // The broken file is kept beside the new one, not written over.
+    const kept = fs.readdirSync(path.dirname(file)).filter(name => name.includes('.corrupt-'));
+    expect(kept).toHaveLength(1);
+    expect(fs.readFileSync(path.join(path.dirname(file), kept[0]!), 'utf8')).toBe('{broken');
     fs.writeFileSync(file, JSON.stringify({ ok: { repoRoot: '/r', path: '/r/w' }, relative: { repoRoot: 'r', path: 'w' }, half: { repoRoot: '/r' }, nope: 5, __proto__: { repoRoot: '/x', path: '/y' } }));
     const index = new WorktreeIndex(file);
     expect(index.entries()).toEqual([{ sessionName: 'ok', repoRoot: '/r', path: '/r/w' }]);

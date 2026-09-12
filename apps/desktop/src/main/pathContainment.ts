@@ -1,5 +1,6 @@
 import * as fs from 'node:fs';
 import * as path from 'node:path';
+import { isInsidePath } from '@flexcrew/core/utils/isInsidePath.js';
 
 /** Whether something (a link included, even a broken one) is at `target`. Only "not there" counts as missing. */
 function entryExists(target: string): boolean {
@@ -35,8 +36,7 @@ function realPathOrParent(target: string): string {
 export function isInsideFolder(base: string, target: string): boolean {
   try {
     const realBase = fs.realpathSync(path.resolve(base));
-    const relative = path.relative(realBase, realPathOrParent(target));
-    return relative === '' || (relative !== '..' && !relative.startsWith(`..${path.sep}`) && !path.isAbsolute(relative));
+    return isInsidePath(path, realBase, realPathOrParent(target), { allowEqual: true });
   } catch {
     return false;
   }

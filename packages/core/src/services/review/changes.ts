@@ -9,6 +9,7 @@
  * Read-only apart from `revertFileChange`, which puts one file back to its "before" state and
  * refuses when the file no longer matches what the user was shown.
  */
+import { isInsidePath } from '../../utils/isInsidePath.js';
 import { createHash } from 'node:crypto';
 import type { EditSnapshot } from '../agent/editSnapshotStore.js';
 import { localRepoAccess, type RepoAccess } from '../remote/repoAccess.js';
@@ -52,8 +53,7 @@ const toPosix = (access: RepoAccess, file: string) => file.split(access.path.sep
 const hashOf = (bytes: Buffer | null) => (bytes ? createHash('sha256').update(bytes).digest('hex') : '');
 
 function isInside(access: RepoAccess, root: string, candidate: string): boolean {
-  const relative = access.path.relative(root, candidate);
-  return !!relative && !relative.startsWith('..') && !access.path.isAbsolute(relative);
+  return isInsidePath(access.path, root, candidate);
 }
 
 function readDisk(access: RepoAccess, root: string, relative: string): Buffer | null {

@@ -6,6 +6,7 @@
  * written and the caller gets the current contents, so an edit can never silently overwrite a
  * change made by the agent, another tool or another editor.
  */
+import { isInsidePath } from '../../utils/isInsidePath.js';
 import { createHash } from 'node:crypto';
 import { localRepoAccess, type RepoAccess } from '../remote/repoAccess.js';
 
@@ -55,8 +56,7 @@ export function isFileRevision(value: unknown): value is FileRevision {
 }
 
 function isInside(access: RepoAccess, root: string, candidate: string): boolean {
-  const relative = access.path.relative(root, candidate);
-  return relative === '' || (relative !== '..' && !relative.startsWith(`..${access.path.sep}`) && !access.path.isAbsolute(relative));
+  return isInsidePath(access.path, root, candidate, { allowEqual: true });
 }
 
 function realRoots(roots: readonly string[], access: RepoAccess): string[] {

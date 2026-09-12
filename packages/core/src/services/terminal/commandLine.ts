@@ -6,7 +6,9 @@ export const MAX_COMMAND_LENGTH = 4000;
 export const RUNNABLE_SHELL_LANGUAGES: readonly string[] = ['bash', 'sh', 'zsh', 'shell', 'console'];
 
 // C0 controls and DEL except tab: a "single line" with an escape or carriage return is not one.
-const CONTROL = /[\u0000-\u0008\u000a-\u001f\u007f]/;
+// Also C1 controls, line/paragraph separators and format characters (bidi overrides, zero-width): what the user
+// reads on the button is not what would run.
+const CONTROL = /[\p{Cc}\p{Cf}\u2028\u2029]/u;
 
 /**
  * The command a code block may run, or null when the block gets Copy only. A block is runnable
@@ -24,5 +26,5 @@ export function runnableCommand(language: string | undefined, code: string): str
 
 /** Host-side check of a command line received from a renderer or client. */
 export function isValidCommandLine(value: unknown): value is string {
-  return typeof value === 'string' && value.trim() !== '' && value.length <= MAX_COMMAND_LENGTH && !CONTROL.test(value);
+  return typeof value === 'string' && value.trim() !== '' && value.length <= MAX_COMMAND_LENGTH && !CONTROL.test(value.replace(/\t/g, ' '));
 }

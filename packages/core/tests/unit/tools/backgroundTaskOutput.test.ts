@@ -3,7 +3,7 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { activeTasks } from '../../../src/tools/task/activeTasks.js';
-import { readBackgroundTaskOutput } from '../../../src/tools/task/taskManager.js';
+import { clearFinishedBackgroundTasks, listBackgroundTasks, readBackgroundTaskOutput, stopBackgroundTaskById } from '../../../src/tools/task/taskManager.js';
 import { getTasksDir } from '../../../src/paths/flexcrewPaths.js';
 
 let root: string;
@@ -48,5 +48,19 @@ describe('clearing finished tasks', () => {
     activeTasks.set('bad', { id: 'bad', command: 'x', status: 'failed' });
     activeTasks.set('stop', { id: 'stop', command: 'y', status: 'stopped' });
     expect(clearFinishedBackgroundTasks().map(task => task.id)).toEqual(['run']);
+  });
+});
+
+describe('background tasks scoped to a folder', () => {
+  it('lists, stops, clears and reads only the tasks of the folder asked for', () => {
+    activeTasks.set('mine', { id: 'mine', command: 'a', root, status: 'completed' });
+    activeTasks.set('theirs', { id: 'theirs', command: 'b', root: '/other/project', status: 'completed' });
+    activeTasks.set('legacy', { id: 'legacy', command: 'c', status: 'completed' });
+    fs.writeFileSync(path.join(getTasksDir(root), 'theirs.log'), 'secret');
+    expect(listBackgroundTasks(root).map(task => task.id).sort()).toEqual(['legacy', 'mine']);
+    expect(readBackgroundTaskOutput(root, 'theirs')).toBe('');
+    expect(stopBackgroundTaskById('theirs', root).message).toMatch(/not found/);
+    clearFinishedBackgroundTasks(root);
+    expect([...activeTasks.keys()]).toEqual(['theirs']);
   });
 });

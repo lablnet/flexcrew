@@ -45,8 +45,11 @@ export function loadPersistedBackgroundTasks(): void {
   persistBackgroundTasks();
 }
 
-/** List all background tasks, reconciling running ones against live PIDs. */
-export function listBackgroundTasks(): BackgroundTask[] {
+/** A task a caller scoped to `root` may see: started in that folder, or without a recorded folder (older tasks, app sessions). */
+const inScope = (task: BackgroundTask, root?: string): boolean => root === undefined || task.root === undefined || task.root === root;
+
+/** List all background tasks (those of `root` when given), reconciling running ones against live PIDs. */
+export function listBackgroundTasks(root?: string): BackgroundTask[] {
   let changed = false;
   for (const task of activeTasks.values()) {
     if (task.status === 'running' && !isPidAlive(task.pid)) {
@@ -55,13 +58,14 @@ export function listBackgroundTasks(): BackgroundTask[] {
     }
   }
   if (changed) persistBackgroundTasks();
-  return Array.from(activeTasks.values());
+  return Array.from(activeTasks.values()).filter(task => inScope(task, root));
 }
 
 /** Stop (kill) a running background task by id. Shared by the agent tool and the desktop UI. */
-export function stopBackgroundTaskById(taskId: string): { ok: boolean; message: string } {
+export function stopBackgroundTaskById(taskId: string, root?: string): { ok: boolean; message: string } {
   const task = activeTasks.get(taskId);
-  if (!task) {
+  // A task of another folder looks exactly like a missing one.
+  if (!task || !inScope(task, root)) {
     return { ok: false, message: `Task not found: ${taskId}` };
   }
   if (task.status !== 'running' || !task.pid) {
@@ -93,7 +97,7 @@ export const TASK_OUTPUT_MAX_CHARS = 20_000;
  * project's tasks folder, and at most `TASK_OUTPUT_MAX_CHARS` come back. Empty when there is none.
  */
 export function readBackgroundTaskOutput(projectRoot: string, taskId: string, maxChars: number = TASK_OUTPUT_MAX_CHARS): string {
-  if (!activeTasks.has(taskId) || !/^[A-Za-z0-9._-]{1,100}$/.test(taskId) || taskId.includes('..')) return '';
+  if (!activeTasks.has(taskId) || !inScope(activeTasks.get(taskId)!, projectRoot) || !/^[A-Za-z0-9._-]{1,100}$/.test(taskId) || taskId.includes('..')) return '';
   try {
     const file = path.join(getTasksDir(projectRoot), `${taskId}.log`);
     const stat = fs.lstatSync(file);
@@ -113,9 +117,9 @@ export function readBackgroundTaskOutput(projectRoot: string, taskId: string, ma
 }
 
 /** Forget the tasks that are no longer running (their logs stay on disk). Returns the tasks that are left. */
-export function clearFinishedBackgroundTasks(): BackgroundTask[] {
+export function clearFinishedBackgroundTasks(root?: string): BackgroundTask[] {
   listBackgroundTasks();
-  for (const [id, task] of [...activeTasks]) if (task.status !== 'running') activeTasks.delete(id);
+  for (const [id, task] of [...activeTasks]) if (task.status !== 'running' && inScope(task, root)) activeTasks.delete(id);
   persistBackgroundTasks();
-  return Array.from(activeTasks.values());
+  return listBackgroundTasks(root);
 }

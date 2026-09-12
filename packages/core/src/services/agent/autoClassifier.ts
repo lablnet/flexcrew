@@ -59,6 +59,7 @@ const ALWAYS_ASK: ReadonlyArray<{ pattern: RegExp; reason: string }> = [
   { pattern: />{1,2}(?!&(?:\d+|-)(?=[\s;|&)]|$))/, reason: 'writes to a file through a redirect' },
   { pattern: /\b(eval|exec|source)\b|(^|\s)\.\s+\S/, reason: 'runs code the rules cannot read' },
   { pattern: /\b(security|keychain|pass|gpg)\b|\.ssh\b|\.aws\b|\.env\b|id_rsa|credentials/i, reason: 'touches secrets' },
+  { pattern: new RegExp(`\\bgit\\b${SAME_COMMAND}\\s--(ext-diff|textconv)\\b`), reason: 'runs a program named in the repository configuration' },
   // Other files that hold tokens: package registries, netrc, git credentials, cluster and database logins, CLI sign-ins.
   { pattern: /\.npmrc|\.yarnrc|\.pypirc|\.netrc|_netrc|\.git-credentials|\.kube\b|\.pgpass|\.my\.cnf|\.docker\/config|\.gnupg|\.config\/(gh|glab|gcloud|hub)\b|hosts\.yml|\.terraformrc|\.cargo\/credentials|\.gem\/credentials|\.vault-token|\.azure\b|\.boto\b/i, reason: 'touches secrets' },
   // Commands the allowlist otherwise trusts, with the options that make them write or run something.

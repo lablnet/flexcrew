@@ -16,3 +16,8 @@ export function isStaleChat(requested: string | undefined, open: string | undefi
 }
 
 export const STALE_CHAT_MESSAGE = 'That chat is no longer open. Open it again and retry.';
+
+/** Throws when the call named a chat and it is not the one open now (`openName`). */
+export function assertOpenChat(value: unknown, openName: string | undefined): void {
+  if (isStaleChat(requestedChat(value), openName)) throw new Error(STALE_CHAT_MESSAGE);
+}

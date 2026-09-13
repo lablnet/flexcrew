@@ -1,3 +1,4 @@
+import type { MessageAttachment } from '@flexcrew/core/types/attachment.js';
 import type { ChatMessage } from './chat.js';
 
 export interface SideChatRequest {
@@ -5,6 +6,8 @@ export interface SideChatRequest {
   sessionName: string;
   projectRoot: string;
   text: string;
+  /** Files already staged for the conversation this side chat branches from (`attachments:stage-blobs` / the pickers). */
+  attachments?: MessageAttachment[];
 }
 
 export type SideChatUpdate =

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { BaseAgent } from '@flexcrew/core/agent/BaseAgent.js';
 import { bindFinanceWorkspace, clearFinanceWorkspace, getFinanceStore } from '@flexcrew/core';
 import type { SideChatEvent, SideChatRequest } from '../../shared/types/sideChat.js';
+import { validateExistingAttachments } from '../attachmentValidation.js';
 import type { DesktopSessionState } from './session.js';
 import type { createDesktopTurns } from './turns.js';
 
@@ -22,9 +23,11 @@ export function createSideChat(session: DesktopSessionState, turns: ReturnType<t
     if (!['build', 'cowork', 'design', 'diagram', 'datahub', 'finance'].includes(parent.agentMode)) {
       throw new Error('Side Chat is unavailable in this view.');
     }
+    // Files must already be staged for the conversation this branches from; anything else is refused, never sent.
+    const attachments = validateExistingAttachments(request?.attachments, parent.sessionName);
     if (typeof request.id !== 'string' || !request.id || request.id.length > 64 ||
-        typeof request.text !== 'string' || !request.text.trim() || request.text.length > 20_000) {
-      throw new Error('Enter a message up to 20,000 characters.');
+        typeof request.text !== 'string' || (!request.text.trim() && !attachments?.length) || request.text.length > 20_000) {
+      throw new Error('Enter a message up to 20,000 characters, or attach a file.');
     }
 
     const existing = drafts.get(request.id);
@@ -45,7 +48,7 @@ export function createSideChat(session: DesktopSessionState, turns: ReturnType<t
         agent,
         input,
         publish: update => publish({ id: request.id, ...update }),
-      });
+      }, attachments?.length ? attachments : undefined);
       await running;
     } finally {
       runningId = undefined;

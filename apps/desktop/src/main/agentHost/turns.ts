@@ -758,7 +758,7 @@ export function createDesktopTurns({
       await trackTurn(() => runTurn(text, staged, attachments, undefined, undefined, undefined, () => { accepted = true; }));
       return accepted;
     },
-    sendSideMessage: (text: string, side: SideTurn) => runTurn(text, undefined, undefined, side),
+    sendSideMessage: (text: string, side: SideTurn, attachments?: MessageAttachment[]) => runTurn(text, undefined, attachments, side),
     editMessage,
     interruptAgent,
     requestCoworkFolderPermission,

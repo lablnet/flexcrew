@@ -45,6 +45,7 @@ export function ChatPage() {
             status={session.status}
             error={null}
             onRetry={page.onRetry}
+            timerKey={page.timerKey}
           />
           </MessageBranchingProvider>
         )}

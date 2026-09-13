@@ -146,7 +146,7 @@ export function SideChatPanel({ chat, mode, model, mainBusy, sessionName }: Side
         )}
         <ChatHostProvider value={sideHost}>
           <ChatTranscript model={model} messages={chat.messages} streamText={chat.stream} processing={chat.busy}
-            status="Working…" error={chat.error} compact />
+            status="Working…" error={chat.error} compact timerKey={`side-chat:${chat.id ?? 'none'}`} />
         </ChatHostProvider>
       </div>
 

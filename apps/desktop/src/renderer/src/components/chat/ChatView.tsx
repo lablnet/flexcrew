@@ -39,6 +39,7 @@ interface ChatViewProps {
 export function ChatView({
   model,
   activeTab,
+  sessionName,
   messages,
   streamText,
   processing,
@@ -65,6 +66,7 @@ export function ChatView({
             error={error}
             renderToolOutput={renderToolOutput}
             onRetry={onSend ? (prompt) => onSend(prompt) : undefined}
+            timerKey={`chat:${sessionName}`}
           />
         )}
       </div>

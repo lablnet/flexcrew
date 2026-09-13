@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useNavigate, useOutletContext, useParams } from 'react-router-dom';
-import { useMessageQueue, type MessageBranchingApi, type QueuedMessage, type SendOutcome } from '@flexcrew/ui';
+import { rekeyTurnTimer, useMessageQueue, type MessageBranchingApi, type QueuedMessage, type SendOutcome } from '@flexcrew/ui';
 import type { ShellContext } from '../components/layout/AppShell.js';
 import { useApi } from './useApi.js';
 import { useLoader } from './useAsync.js';
@@ -27,7 +27,7 @@ export function useChatPage() {
     chatId,
     onTitle: chatList.setTitleLocal,
     onChanged: () => void chatList.refresh(),
-    onCreated: (id) => { queue.rekey(NEW_CHAT, id); navigate(`/c/${id}`, { replace: true }); },
+    onCreated: (id) => { queue.rekey(NEW_CHAT, id); rekeyTurnTimer(NEW_CHAT, id); navigate(`/c/${id}`, { replace: true }); },
   });
   const attachments = useAttachments();
   const choice = useModelChoice(keys.keys, session.chat?.model);
@@ -72,6 +72,7 @@ export function useChatPage() {
 
   return {
     title: chatList.chats.find((entry) => entry.id === chatId)?.title ?? session.chat?.title ?? 'New chat',
+    timerKey: chatId ?? NEW_CHAT,
     session, choice, workspace, workspaces: workspaces.data ?? [], attachments, branching, scroller, queue,
     noModel, blockedReason,
     empty: session.messages.length === 0 && !session.processing,

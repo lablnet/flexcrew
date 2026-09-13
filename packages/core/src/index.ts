@@ -93,5 +93,5 @@ export * from './agent/lifecycle/executeGraph.js';
 export * from './agent/lifecycle/externalTurns.js';
 export { HumanMessage, AIMessage, SystemMessage } from '@langchain/core/messages';
 export * from './tools/registry.js';
-export * from './tools/task/taskManager.js';
+export * from './services/tasks/taskManager.js';
 export * from './config/loader.js';

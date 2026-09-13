@@ -32,7 +32,7 @@ import { setDesignComparer } from '@flexcrew/core/services/design/compareBridge.
 import { createDesktopDesignComparer } from './design/designCompareHost.js';
 import { setBackgroundBrowser } from '@flexcrew/core/services/browser/background/bridge.js';
 import { backgroundBrowserHost } from './browser/backgroundBrowserHost.js';
-import { loadPersistedBackgroundTasks } from '@flexcrew/core/tools/task/taskManager.js';
+import { loadPersistedBackgroundTasks } from '@flexcrew/core/services/tasks/taskManager.js';
 import { installMediaPermissionHandlers } from './voice/voicePermissions.js';
 import { crewWindowManager } from './crew/crewWindow.js';
 import { disposeVoiceRuntimes } from './ipc/voiceHandlers.js';

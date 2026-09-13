@@ -11,7 +11,7 @@ import { setApprovalProjectRoot, setGlobalApprovalHandler } from '../../../src/s
 import { savePermissionRules } from '../../../src/services/agent/permissionRules.js';
 import { setAppControlManager } from '../../../src/services/appControl/runtime.js';
 import { PAGE_CONTENT_CLOSE, PAGE_CONTENT_OPEN } from '../../../src/services/appControl/pageContent.js';
-import { activeTasks } from '../../../src/tools/task/activeTasks.js';
+import { activeTasks } from '../../../src/services/tasks/activeTasks.js';
 import { DEFAULT_AGENT_CONFIG } from '../../../src/agent/constants.js';
 import { createFakeWorld, type FakeWorld } from './fakes.js';
 

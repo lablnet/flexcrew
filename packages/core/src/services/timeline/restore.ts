@@ -4,6 +4,7 @@
  * removed is first copied to `<folder>/.flexcrew/rewind-backups/<time>/`. Works on this computer or
  * on another machine through a `RepoAccess`.
  */
+import { excludeFromGitStatus } from '../git/excludeEntry.js';
 import { localRepoAccess, type RepoAccess } from '../remote/repoAccess.js';
 import { inside, safeRelative } from './fork.js';
 
@@ -29,6 +30,25 @@ export interface RestoreOptions {
 /** Name of a backup folder: sortable, no characters a file system dislikes. */
 export function backupFolderName(now: Date): string {
   return now.toISOString().replace(/[:.]/g, '-');
+}
+
+/** How many restore backups are kept; older ones are deleted after a restore. */
+export const KEEP_REWIND_BACKUPS = 10;
+
+/** Delete the oldest backup folders beyond `keep` (names sort by time). Never throws: a backup that stays is only disk space. */
+export function pruneRewindBackups(root: string, access: RepoAccess, keep = KEEP_REWIND_BACKUPS): string[] {
+  const base = access.path.join(root, '.flexcrew', 'rewind-backups');
+  const removed: string[] = [];
+  try {
+    const names = access.listDir(base).filter(name => /^[0-9T-]+Z?$/.test(name)).sort();
+    for (const name of names.slice(0, Math.max(0, names.length - keep))) {
+      access.removeTree(access.path.join(base, name));
+      removed.push(name);
+    }
+  } catch {
+    // Nothing to prune, or the machine cannot be reached right now.
+  }
+  return removed;
 }
 
 export function restoreFilesAfterTurn(options: RestoreOptions): RestoreResult {
@@ -61,6 +81,10 @@ export function restoreFilesAfterTurn(options: RestoreOptions): RestoreResult {
       access.writeFileAtomic(target, Buffer.from(wanted, 'utf8'));
       result.restored.push(file);
     }
+  }
+  if (result.backup) {
+    excludeFromGitStatus(access, root, '/.flexcrew/rewind-backups/');
+    pruneRewindBackups(root, access);
   }
   return result;
 }

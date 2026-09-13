@@ -37,6 +37,8 @@ export interface RepoAccess {
   writeFileAtomic(file: string, data: Buffer): void;
   remove(file: string): void;
   mkdirp(directory: string): void;
+  /** Delete a folder and everything in it (a symlink inside is removed, never followed). */
+  removeTree(directory: string): void;
   /** Names of the entries of a folder (hidden ones included); empty when it cannot be read. */
   listDir(directory: string): string[];
   /** Copy a regular file to `to` unless something is already there. Returns whether it was copied. */
@@ -88,6 +90,7 @@ export const localRepoAccess: RepoAccess = {
   },
   remove: file => { fs.rmSync(file, { force: true }); },
   mkdirp: directory => { fs.mkdirSync(directory, { recursive: true }); },
+  removeTree: directory => { fs.rmSync(directory, { recursive: true, force: true }); },
   listDir: directory => {
     try {
       return fs.readdirSync(directory);
@@ -176,6 +179,10 @@ export function remoteRepoAccess(run: SyncRemoteRun): RepoAccess {
     mkdirp(directory) {
       const result = ok(`mkdir -p -- ${shellQuote(directory)}`);
       if (result.code !== 0) throw fail(result, `Could not create ${directory}`);
+    },
+    removeTree(directory) {
+      const result = ok(`rm -rf -- ${shellQuote(directory)}`);
+      if (result.code !== 0) throw fail(result, `Could not delete ${directory}`);
     },
     listDir(directory) {
       const result = ok(`ls -1A -- ${shellQuote(directory)}`);

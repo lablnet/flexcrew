@@ -2,13 +2,12 @@ import { CHAT_COLUMN_WIDTH } from '../lib/chatLayout.js';
 import { Fragment, useContext, useMemo } from 'react';
 import { MessageBranchingContext } from '../contexts/MessageBranchingContext.js';
 import { findRetryTarget, runRetry, type RetryTarget } from '../lib/messageEditing.js';
-import { useTurnTimer } from '../hooks/useTurnTimer.js';
 import type { ReactNode } from 'react';
 import type { ChatMessage } from '@flexcrew/client/types/chat.js';
 import { groupToolMessages, isToolOutputItem, type ToolOutputItem } from '../utils/groupToolMessages.js';
 import { MessageBubble } from './MessageBubble.js';
 import { ToolOutputBlock } from './ToolOutputBlock.js';
-import { TurnStatusLine } from './TurnStatusLine.js';
+import { TurnStatus } from './TurnStatusLine.js';
 
 interface ChatTranscriptProps {
   model?: string;
@@ -29,7 +28,6 @@ interface ChatTranscriptProps {
 export function ChatTranscript({
   model, messages, streamText, processing, status, error, compact = false, renderToolOutput, onRetry, timerKey,
 }: ChatTranscriptProps) {
-  const timer = useTurnTimer(processing, timerKey);
   const displayItems = useMemo(
     () => groupToolMessages(messages, { processing }),
     [messages, processing],
@@ -78,7 +76,7 @@ export function ChatTranscript({
         )}
 
         {/* Status text only before the reply starts streaming; the elapsed time stays for the whole turn. */}
-        <TurnStatusLine timer={timer} status={streamText ? undefined : status} />
+        <TurnStatus processing={processing} timerKey={timerKey} status={streamText ? undefined : status} />
 
         {error && (
           <div className="my-3 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300 text-left">

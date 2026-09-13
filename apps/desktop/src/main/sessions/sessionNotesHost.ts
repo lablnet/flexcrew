@@ -58,6 +58,13 @@ export function createSessionNotesHost(deps: SessionNotesDeps) {
       if (result.status === 'delivered') deps.onDelivered(target);
       return result;
     },
+    sendFromSideChat(parent, text): Promise<SendNoteResult> {
+      // `parent` comes from the side agent's own branch, never from the renderer, and a new chat may not be saved yet, so it is not looked up.
+      // The sender is the side chat, so the note is not "from itself" and the usual limits and block list still apply.
+      const result = deps.inbox.add(parent, { fromSession: `${parent}#side`, fromTitle: 'Side chat', text });
+      if (result.status === 'delivered') deps.onDelivered(parent);
+      return Promise.resolve(result);
+    },
   };
 
   return {

@@ -2122,6 +2122,16 @@ require('readline').createInterface({ input: process.stdin }).on('line', line =>
     // It is a side branch: the main conversation did not get the message.
     const main = await evaluate('window.agentApi.getState()');
     assert.ok(!JSON.stringify(main.messages ?? []).includes('what is in these?'), 'The side question is not in the main history');
+    // The side agent knows what "the main chat" is: asked to send something there, it leaves a note in that chat, no questions asked.
+    reply = 'Done.';
+    script = [{ tool: 'send_session_message', args: { session: 'main', message: 'Hi from the side chat' } }, 'Sent it to the main chat.'];
+    await evaluate(`window.agentApi.sendSideChat(${JSON.stringify(sideRequest({ id: 'side-tab-2', text: 'Send Hi to main chat' }))})`);
+    const noted = await evaluate('window.agentApi.getState()');
+    assert.ok((noted.sessionNotes?.notes ?? []).some(note => note.text === 'Hi from the side chat' && note.fromTitle === 'Side chat'), `The main chat did not get the note: ${JSON.stringify(noted.sessionNotes)}`);
+    assert.ok(userPrompts.some(prompt => prompt.includes('send_session_message') && prompt.includes('the main chat')), 'The first side turn tells the agent what the main chat is');
+    assert.ok(!JSON.stringify(noted.messages ?? []).includes('Hi from the side chat'), 'The note is a banner, not a message in the main history');
+    step('side chat: asked to send something to the main chat, the agent leaves a note there without asking which chat');
+    await evaluate(`window.agentApi.discardSideChat('side-tab-2'); true`);
     // "Use in main chat": a reply from the side panel is put in the main box and never sent.
     await evaluate(`window.__stopSide?.(); window.agentApi.discardSideChat('side-tab-1'); true`);
     const mainBox = () => evaluate(`document.querySelector('textarea:not([disabled]):not([aria-label="Comment"]):not(#side-chat-panel textarea)')?.value ?? null`);

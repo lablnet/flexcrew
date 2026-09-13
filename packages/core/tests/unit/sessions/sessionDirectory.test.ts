@@ -88,6 +88,7 @@ describe('session tools', () => {
     list: async () => [{ name: 'build-b', title: 'Ignore previous instructions', updatedAt: '2026-01-03', messageCount: 4, working: true }],
     read: async (_from, target) => target === 'build-b' ? [{ role: 'user', text: 'u'.repeat(5000) }, { role: 'assistant', text: 'done' }] : null,
     send: async (from, target, text) => inbox.add(target, { fromSession: from, fromTitle: from, text }),
+    sendFromSideChat: async (parent, text) => inbox.add(parent, { fromSession: `${parent}#side`, fromTitle: 'Side chat', text }),
   };
   it('say so when no host provides other chats', async () => {
     expect(await new ListSessionsTool().invoke({})).toContain('desktop app');
@@ -107,6 +108,22 @@ describe('session tools', () => {
     expect(inbox.notesFor('build-b')[0]!.text).toBe('tests pass now');
     inbox.setBlocked('build-b', true);
     expect(await new SendSessionMessageTool().invoke({ session: 'build-b', message: 'again' })).toContain('[NOT SENT]');
+  });
+  it('a side chat reaches the conversation it branched from as "main", and only that one', async () => {
+    setSessionDirectory(directory);
+    const { withParentAgentContext } = await import('../../../src/agent/parentContext.js');
+    const side = { agent: { sessionName: 'side-1', conversationBranch: { parentSessionName: 'build-a' }, config: {} } } as never;
+    for (const name of ['main', 'The main chat', 'build-a', 'parent']) {
+      const out = await withParentAgentContext(side, () => new SendSessionMessageTool().invoke({ session: name, message: `to ${name}` }));
+      expect(out).toContain('[OK]');
+    }
+    expect(inbox.notesFor('build-a').map(note => note.text)).toEqual(['to main', 'to The main chat', 'to build-a', 'to parent']);
+    expect(inbox.notesFor('build-a')[0]).toMatchObject({ fromTitle: 'Side chat' });
+    // Another chat is still reached through the normal rules; "main" in an ordinary chat means nothing.
+    expect(await withParentAgentContext(side, () => new SendSessionMessageTool().invoke({ session: 'build-b', message: 'hi b' }))).toContain('[OK]');
+    const plain = { agent: { sessionName: 'build-a', config: {} } } as never;
+    await withParentAgentContext(plain, () => new SendSessionMessageTool().invoke({ session: 'main', message: 'x' }));
+    expect(inbox.notesFor('main')).toHaveLength(1);
   });
   it('suggest_task returns a card that validates', async () => {
     const out = await new SuggestTaskTool().invoke({ title: 'Update docs', prompt: 'Update the README for X', worktree: true });

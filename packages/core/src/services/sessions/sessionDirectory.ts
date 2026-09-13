@@ -45,7 +45,15 @@ export interface SessionDirectory {
   read(fromSession: string, target: string, limit: number): Promise<SessionTranscriptMessage[] | null>;
   /** Leave a note for another chat's user. */
   send(fromSession: string, target: string, text: string): Promise<SendNoteResult>;
+  /**
+   * A side chat leaves a note for the conversation it branched from (`parent`, which `list` leaves out because it is the
+   * caller's own chat). The same note as `send`: a card its user decides about, never delivered to the assistant by itself.
+   */
+  sendFromSideChat(parent: string, text: string): Promise<SendNoteResult>;
 }
+
+/** Words a side chat's agent may use for the conversation it branched from. */
+export const SIDE_CHAT_PARENT_ALIASES = /^(main|the main|parent)( chat| conversation)?$/i;
 
 export type SendNoteResult =
   | { status: 'delivered' }

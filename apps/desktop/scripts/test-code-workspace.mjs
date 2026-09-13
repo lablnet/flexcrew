@@ -2122,7 +2122,20 @@ require('readline').createInterface({ input: process.stdin }).on('line', line =>
     // It is a side branch: the main conversation did not get the message.
     const main = await evaluate('window.agentApi.getState()');
     assert.ok(!JSON.stringify(main.messages ?? []).includes('what is in these?'), 'The side question is not in the main history');
-    await evaluate(`window.__stopSide?.(); window.agentApi.discardSideChat('side-tab-1'); document.querySelector('button[aria-label="Close side chat"]')?.click(); true`);
+    // "Use in main chat": a reply from the side panel is put in the main box and never sent.
+    await evaluate(`window.__stopSide?.(); window.agentApi.discardSideChat('side-tab-1'); true`);
+    const mainBox = () => evaluate(`document.querySelector('textarea:not([disabled]):not([aria-label="Comment"]):not(#side-chat-panel textarea)')?.value ?? null`);
+    reply = 'Idea from the side: use a queue.';
+    await evaluate(`(() => { const box = document.querySelector('#side-chat-panel textarea'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(box, 'give me an idea'); box.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+    await waitFor(() => evaluate(`!document.querySelector('#side-chat-panel button[aria-label="Send side chat message"]').disabled`), 'The side chat Send button stayed disabled');
+    await evaluate(`document.querySelector('#side-chat-panel button[aria-label="Send side chat message"]').click()`);
+    await waitFor(() => evaluate(`!!document.querySelector('#side-chat-panel button[aria-label="Use in main chat"]')`), 'The side reply has no Use in main chat button');
+    const historyBefore = JSON.stringify((await evaluate('window.agentApi.getState()')).messages ?? []);
+    await evaluate(`document.querySelector('#side-chat-panel button[aria-label="Use in main chat"]').click()`);
+    await waitFor(async () => (await mainBox()) === 'Idea from the side: use a queue.', `The reply was not put in the main box: ${await mainBox()}`);
+    assert.equal(JSON.stringify((await evaluate('window.agentApi.getState()')).messages ?? []), historyBefore, 'Nothing was sent to the main chat');
+    step('side chat: Use in main chat puts a reply in the main message box and sends nothing');
+    await evaluate(`document.querySelector('button[aria-label="Close side chat"]')?.click(); true`);
   });
 
   group('crew', ['deep-links'], async () => {

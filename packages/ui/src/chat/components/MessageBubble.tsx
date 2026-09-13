@@ -50,7 +50,7 @@ export function MessageBubble({ message, streaming, compact = false, onRetry }: 
   const controls = useUserMessageControls(message, compact ? null : branching);
   // Assistant replies light up the sentence being read aloud; the ref is only attached to their body.
   const readAloudBodyRef = useRef<HTMLDivElement>(null);
-  const { modelLabel, ReadAloudHighlight } = useChatHost();
+  const { modelLabel, ReadAloudHighlight, ReplyAction } = useChatHost();
 
   const body = (() => {
     if (message.kind === 'diff' || (message.role === 'tool' && isFileChangeResult(message.content))) {
@@ -141,7 +141,8 @@ export function MessageBubble({ message, streaming, compact = false, onRetry }: 
           {streaming && <span className="ml-2 text-brand-light">typing…</span>}
         </p>
         {body}
-        {!compact && !streaming && (isUser || message.role === 'assistant') && displayContent.trim() && !(isUser && controls.showVersions) && (
+        {/* Compact transcripts (side and beside chats) show a toolbar only on a reply, and only when the host adds its own button. */}
+        {(!compact || (!isUser && message.role === 'assistant' && ReplyAction)) && !streaming && (isUser || message.role === 'assistant') && displayContent.trim() && !(isUser && controls.showVersions) && (
           <MessageActions
             text={displayContent}
             align={isUser ? 'right' : 'left'}

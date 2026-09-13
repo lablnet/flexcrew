@@ -22,7 +22,7 @@ interface MessageActionsProps {
 /** Floating toolbar under a message (overlays, takes no layout space). Revealed on hover or keyboard focus. */
 export function MessageActions({ text, align = 'left', floating = true, onEdit, onRetry, readAloud }: MessageActionsProps) {
   const { copied, copy } = useCopyToClipboard();
-  const { ReadAloudButton } = useChatHost();
+  const { ReadAloudButton, ReplyAction } = useChatHost();
   return (
     <div
       className={floating
@@ -33,6 +33,7 @@ export function MessageActions({ text, align = 'left', floating = true, onEdit, 
         {copied ? <><Check className="h-3 w-3 text-emerald-400" />Copied</> : <><Copy className="h-3 w-3" />Copy</>}
       </button>
       {readAloud && ReadAloudButton && <ReadAloudButton text={text} />}
+      {readAloud && ReplyAction && <ReplyAction text={text} />}
       {onEdit && <button type="button" onClick={onEdit} className={messageActionButtonClass} aria-label="Edit message"><Pencil className="h-3 w-3" />Edit</button>}
       {onRetry && <button type="button" onClick={onRetry} className={messageActionButtonClass} aria-label="Retry reply"><RotateCcw className="h-3 w-3" />Retry</button>}
     </div>

@@ -27,6 +27,8 @@ export interface ChatHostApi {
   modelLabel?: (model: string) => string;
   /** Resolves a stored image attachment to a data URL for preview. */
   readAttachmentPreview?: (storedPath: string) => Promise<string | null>;
+  /** An extra button for the host under assistant replies (for example "Use in main chat"). Gets the reply's text. */
+  ReplyAction?: ComponentType<{ text: string }>;
   /** "Read aloud" button shown under assistant replies. */
   ReadAloudButton?: ComponentType<{ text: string }>;
   /** Mounted beside an assistant reply to highlight the sentence being read aloud. */

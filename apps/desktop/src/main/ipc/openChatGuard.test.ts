@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isStaleChat, requestedChat } from './openChatGuard.js';
+import { assertOpenChat, isStaleChat, requestedChat } from './openChatGuard.js';
 
 describe('open chat guard', () => {
   it('accepts a missing name as "the open chat"', () => {
@@ -18,5 +18,14 @@ describe('open chat guard', () => {
     expect(isStaleChat('chat-a', 'chat-a')).toBe(false);
     expect(isStaleChat('chat-a', 'chat-b')).toBe(true);
     expect(isStaleChat('chat-a', undefined)).toBe(true);
+  });
+});
+
+describe('assertOpenChat', () => {
+  it('passes for no name or the open chat, and throws for another chat', () => {
+    expect(() => assertOpenChat(undefined, 'chat-a')).not.toThrow();
+    expect(() => assertOpenChat('chat-a', 'chat-a')).not.toThrow();
+    expect(() => assertOpenChat('chat-a', 'chat-b')).toThrow(/no longer open/);
+    expect(() => assertOpenChat(5, 'chat-a')).toThrow();
   });
 });

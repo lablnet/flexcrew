@@ -1,5 +1,3 @@
-import { gitHostTokens } from '../git/gitHostTokensRuntime.js';
-import { parseTokenKind } from '../git/gitHostTokens.js';
 import { type IpcMainInvokeEvent } from 'electron';
 import { parseChatName } from '../../shared/chatName.js';
 import { agentReadiness } from '../agentReadiness.js';
@@ -27,31 +25,12 @@ import {
   listSkills,
   setAgentMode,
   setPermissionMode,
-  resumeBudget, dismissSessionNote, setSessionNotesBlocked, pullRequests, issues, races, timeline, getScheduleAutomation, pollScheduleTriggers,
-  getSessionChanges,
-  revertSessionFile,
-  enableWorktree,
-  cleanupWorktree,
+  resumeBudget, dismissSessionNote, setSessionNotesBlocked, getScheduleAutomation, pollScheduleTriggers,
   sweepIdleWorktrees,
   getSessionActivity,
   interruptSession,
   raiseBudgetLimit,
   sideChat,
-  listChatViews,
-  readChatView,
-  openBesideChat,
-  closeBesideChat,
-  getBesideState,
-  sendBesideMessage,
-  stageChatWindowFiles,
-  interruptBesideChat,
-  resolveBesideApproval,
-  openChatWindow,
-  getChatWindowState,
-  sendChatWindowMessage,
-  interruptChatWindow,
-  resolveChatWindowApproval,
-  openChatWindowInApp,
 } from '../agentHost.js';
 import type { StagedAttachmentInput } from '@flexcrew/core/types/attachment.js';
 import type { AgentMode, PermissionMode } from '@flexcrew/core/types/agent.js';
@@ -205,74 +184,13 @@ export function registerSessionIpcHandlers(
     return setAgentMode(mode);
   });
 
-  // Changes pane: what the open chat changed, and rejecting one file's change.
-  handle('review:changes', () => getSessionChanges());
-  handle('review:revert-file', (_e, change: unknown, chat?: unknown) => { assertOpenChat(chat); return revertSessionFile(change); });
-
-  // Per-chat Git worktrees (Code chats). The host validates everything and never deletes work unconfirmed.
-  handle('worktree:enable', (_e, chat?: unknown) => { assertOpenChat(chat); return enableWorktree(); });
-  handle('worktree:cleanup', (_e, name: unknown, confirmedLoss: unknown) => cleanupWorktree(name, confirmedLoss));
-
   // Chats working in the background: what the sidebar and the approvals inbox show.
   handle('agent:session-activity', () => getSessionActivity());
   handle('agent:stop-session', (_e, name: unknown) => interruptSession(requireName(name)));
 
-  // Pull request of the open Code chat. Every call is the user's own click.
-  handle('pr:status', () => pullRequests.status());
-  handle('pr:suggest', () => pullRequests.suggest());
-  handle('pr:draft', () => pullRequests.draft());
-  handle('pr:create', (_e, input: unknown, chat?: unknown) => { assertOpenChat(chat); return pullRequests.create(input); });
-  handle('pr:set-host-kind', (_e, host: unknown, kind: unknown) => pullRequests.setHostKind(host, kind));
-  // A host without a command-line sign-in (Bitbucket Cloud) takes an access token the user pastes; it is never returned.
-  handle('pr:token-save', (_e, kind: unknown, host: unknown, token: unknown) => { gitHostTokens.set(parseTokenKind(kind), host, token); return pullRequests.status(); });
-  handle('pr:token-forget', (_e, kind: unknown, host: unknown) => { gitHostTokens.forget(parseTokenKind(kind), host); return pullRequests.status(); });
-  handle('pr:merge-when-ready', (_e, chat?: unknown) => { assertOpenChat(chat); return pullRequests.mergeWhenReady(); });
-  handle('pr:set-auto-fix', (_e, on: unknown, chat?: unknown) => { assertOpenChat(chat); return pullRequests.setAutoFix(on); });
-
   // Triggered runs: the options of a schedule (for its form) and a manual look at the event triggers.
   handle('schedule:automation', (_e, taskId: unknown) => getScheduleAutomation(taskId));
   handle('schedule:poll-triggers', () => pollScheduleTriggers());
-
-  // Timeline of the open Code chat. A fork opens the new chat, so the new state is returned.
-  handle('timeline:view', () => timeline.view());
-  handle('timeline:changes', (_e, turn: unknown) => timeline.changes(turn));
-  handle('timeline:restore', (_e, turn: unknown, chat?: unknown) => { assertOpenChat(chat); return timeline.restoreFiles(turn); });
-  handle('timeline:fork', async (_e, turn: unknown, chat?: unknown) => { assertOpenChat(chat); return { sessionName: await timeline.fork(turn), state: getCurrentState() }; });
-
-  // Model race (Code): the user's own request. Starting pushes the new state, since the open chat changes.
-  handle('race:options', () => races.options());
-  handle('race:start', async (_e, input: unknown) => ({ group: await races.start(input), state: getCurrentState() }));
-  handle('race:list', () => races.list());
-  handle('race:report', (_e, id: unknown) => races.report(id));
-  handle('race:run-tests', (_e, id: unknown) => races.runTests(id));
-  handle('race:keep', (_e, id: unknown, sessionName: unknown) => races.keep(id, sessionName));
-
-  // Another chat shown beside the open one: read only.
-  handle('chat-view:list', () => listChatViews());
-  handle('chat-view:read', (_e, name: unknown) => readChatView(name));
-
-  // A Code chat shown beside the open one, with its own composer. Every call names the chat it is for.
-  handle('beside:open', (_e, name: unknown) => openBesideChat(name));
-  handle('beside:close', () => closeBesideChat());
-  handle('beside:state', (_e, name: unknown) => getBesideState(name));
-  handle('beside:send', async (_e, name: unknown, text: unknown, attachments?: unknown) => ({ started: await sendBesideMessage(name, text, attachments), state: getBesideState(name) }));
-  handle('beside:interrupt', (_e, name: unknown) => interruptBesideChat(name));
-  handle('beside:approve', (_e, name: unknown, id: unknown, choice: unknown) => resolveBesideApproval(name, id, choice));
-
-  // A chat in its own window. The main window opens it; the window itself acts only on the chat it is
-  // bound to (`chat-window:*`, scope `chat-window`: the page never names a chat).
-  handle('chat-window:open', (_e, name: unknown) => openChatWindow(name));
-  handle('chat-window:state', e => getChatWindowState(e.sender));
-  handle('chat-window:send', (e, text: unknown, attachments?: unknown) => sendChatWindowMessage(e.sender, text, attachments));
-  handle('chat-window:stage', (e, blobs: unknown) => stageChatWindowFiles(e.sender, blobs));
-  handle('chat-window:interrupt', e => interruptChatWindow(e.sender));
-  handle('chat-window:approve', (e, id: unknown, choice: unknown) => resolveChatWindowApproval(e.sender, id, choice));
-  handle('chat-window:open-in-app', e => openChatWindowInApp(e.sender));
-
-  // Start from an issue (open Code chat). The issue text is only placed in the composer.
-  handle('issues:availability', () => issues.availability());
-  handle('issues:list', () => issues.list());
-  handle('issues:start', async (_e, number: unknown) => ({ ...(await issues.start(number)), state: getCurrentState() }));
 
   // Messages from other chats. Both act only on the chat that is open.
   handle('session-notes:dismiss', (_e, noteId: unknown) => dismissSessionNote(noteId));

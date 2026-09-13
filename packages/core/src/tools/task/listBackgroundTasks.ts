@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { CoreTool } from '../base.js';
-import { listBackgroundTasks } from './taskManager.js';
+import { listBackgroundTasks } from '../../services/tasks/taskManager.js';
 
 const listBackgroundTasksSchema = z.object({});
 

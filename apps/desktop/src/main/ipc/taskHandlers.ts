@@ -4,7 +4,7 @@ import {
   listBackgroundTasks,
   readBackgroundTaskOutput,
   stopBackgroundTaskById,
-} from '@flexcrew/core/tools/task/taskManager.js';
+} from '@flexcrew/core/services/tasks/taskManager.js';
 import {
   saveScheduledTask,
   removeScheduledTask,

@@ -2,8 +2,8 @@ import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { activeTasks } from '../../../src/tools/task/activeTasks.js';
-import { clearFinishedBackgroundTasks, listBackgroundTasks, readBackgroundTaskOutput, stopBackgroundTaskById } from '../../../src/tools/task/taskManager.js';
+import { activeTasks } from '../../../src/services/tasks/activeTasks.js';
+import { clearFinishedBackgroundTasks, listBackgroundTasks, readBackgroundTaskOutput, stopBackgroundTaskById } from '../../../src/services/tasks/taskManager.js';
 import { getTasksDir } from '../../../src/paths/flexcrewPaths.js';
 
 let root: string;
@@ -42,7 +42,7 @@ describe('background task output', () => {
 
 describe('clearing finished tasks', () => {
   it('forgets tasks that are not running and keeps the running one', async () => {
-    const { clearFinishedBackgroundTasks } = await import('../../../src/tools/task/taskManager.js');
+    const { clearFinishedBackgroundTasks } = await import('../../../src/services/tasks/taskManager.js');
     activeTasks.set('run', { id: 'run', command: 'sleep', status: 'running', pid: process.pid });
     activeTasks.set('done', { id: 'done', command: 'ls', status: 'completed' });
     activeTasks.set('bad', { id: 'bad', command: 'x', status: 'failed' });

@@ -35,8 +35,8 @@ export interface LocalSpeechPaths {
   packaged: boolean;
   /** `process.resourcesPath` (packaged builds). */
   resourcesPath?: string;
-  /** `app.getAppPath()` — `apps/desktop` in development. */
-  appPath?: string;
+  /** Development builds: the folder that holds the built helpers (`native/voice-stt/bin`). The host knows its own repository layout; core does not. */
+  devBinRoot?: string;
 }
 
 let speechPaths: LocalSpeechPaths | null = null;
@@ -142,10 +142,9 @@ function findNativeSpeechHelper(): string | null {
   if (!speechPaths) return null;
   const binName = process.platform === 'win32' ? 'flexcrew-stt.exe' : 'flexcrew-stt';
   // Packaged: electron-builder copies native/voice-stt/bin to resources/voice-stt-bin.
-  // Development: the repository's native/voice-stt/bin next to apps/desktop.
   const binRoot = speechPaths.packaged
     ? speechPaths.resourcesPath && path.join(speechPaths.resourcesPath, 'voice-stt-bin')
-    : speechPaths.appPath && path.resolve(speechPaths.appPath, '..', '..', 'native', 'voice-stt', 'bin');
+    : speechPaths.devBinRoot;
   if (!binRoot) return null;
   const candidate = path.join(binRoot, platformDir, binName);
   try {

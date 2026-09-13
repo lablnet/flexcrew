@@ -106,3 +106,12 @@ describe.runIf(posix)('a real ssh process', () => {
     }
   });
 });
+
+describe('askpass folder for Windows', () => {
+  it('uses the folder the caller passes in, and nothing when there is none', () => {
+    const base = fs.mkdtempSync(path.join(os.tmpdir(), 'askpass-win-'));
+    const script = ensureAskpassScript(null, 'win32', base);
+    expect(script).toBe(path.join(base, 'FlexCrew', 'ssh', 'askpass.cmd'));
+    expect(ensureAskpassScript(null, 'win32', undefined)).toBeNull();
+  });
+});

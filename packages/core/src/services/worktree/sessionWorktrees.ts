@@ -7,6 +7,7 @@
  * after the worktree was created) unless the caller passes the loss the user confirmed.
  */
 import { localRepoAccess, type RepoAccess } from '../remote/repoAccess.js';
+import { excludeFromGitStatus } from '../git/excludeEntry.js';
 import { isSafeBranchName } from '../git/gitHost.js';
 import { copyIncludedFiles } from './worktreeInclude.js';
 import { WORKTREES_PARTS, worktreeBranch, worktreePath, worktreeSlug } from './worktreeNames.js';
@@ -75,22 +76,6 @@ function writeMeta(access: RepoAccess, worktree: SessionWorktree): void {
   access.writeFileAtomic(file, Buffer.from(JSON.stringify(worktree, null, 2), 'utf8'));
 }
 
-/** Keep FlexCrew's worktrees out of the project's own status without editing its `.gitignore`. */
-function excludeWorktreesDir(access: RepoAccess, repoRoot: string): void {
-  const common = access.git(repoRoot, ['rev-parse', '--git-common-dir']);
-  if (!common.ok) return;
-  const exclude = access.path.resolve(repoRoot, common.stdout.trim(), 'info', 'exclude');
-  const line = `/${WORKTREES_PARTS.join('/')}/`;
-  try {
-    const current = access.kindOf(exclude) === 'file' ? access.readFile(exclude).toString('utf8') : '';
-    if (current.split(/\r?\n/).includes(line)) return;
-    access.mkdirp(access.path.dirname(exclude));
-    access.writeFileAtomic(exclude, Buffer.from(`${current}${current && !current.endsWith('\n') ? '\n' : ''}${line}\n`, 'utf8'));
-  } catch {
-    // Not being able to hide the folder does not stop the worktree from working.
-  }
-}
-
 /** Whether a worktree can be offered for `folder` (it is inside a Git repository with a commit). */
 export function canUseWorktree(folder: string, access: RepoAccess = localRepoAccess): boolean {
   const root = access.repositoryRoot(folder);
@@ -138,7 +123,7 @@ export function createSessionWorktree(options: CreateWorktreeOptions): SessionWo
     throw new Error(`The branch ${branch} already exists. Delete it or choose another branch prefix in Settings.`);
   }
 
-  excludeWorktreesDir(access, repoRoot);
+  excludeFromGitStatus(access, repoRoot, `/${WORKTREES_PARTS.join('/')}/`);
   access.mkdirp(access.path.dirname(target));
   const added = git(repoRoot, ['worktree', 'add', '-b', branch, target, head.stdout.trim()]);
   if (!added.ok) throw new Error(`Git could not create the worktree: ${added.stderr.trim() || 'unknown error'}`);

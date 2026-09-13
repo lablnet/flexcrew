@@ -161,3 +161,24 @@ describe('restoreFilesAfterTurn', () => {
     }
   });
 });
+
+describe('pruneRewindBackups', () => {
+  it('keeps the newest backups and deletes the older folders with their files', async () => {
+    const fs = await import('node:fs');
+    const os = await import('node:os');
+    const path = await import('node:path');
+    const { pruneRewindBackups } = await import('../../../src/services/timeline/restore.js');
+    const { localRepoAccess } = await import('../../../src/services/remote/repoAccess.js');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'fc-prune-'));
+    try {
+      const base = path.join(dir, '.flexcrew', 'rewind-backups');
+      const names = ['2026-01-01T00-00-00-000Z', '2026-01-02T00-00-00-000Z', '2026-01-03T00-00-00-000Z', '2026-01-04T00-00-00-000Z'];
+      for (const name of names) { fs.mkdirSync(path.join(base, name, 'sub'), { recursive: true }); fs.writeFileSync(path.join(base, name, 'sub', 'f.txt'), name); }
+      fs.mkdirSync(path.join(base, 'notes'));
+      expect(pruneRewindBackups(dir, localRepoAccess, 2)).toEqual(names.slice(0, 2));
+      expect(fs.readdirSync(base).sort()).toEqual(['2026-01-03T00-00-00-000Z', '2026-01-04T00-00-00-000Z', 'notes']);
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

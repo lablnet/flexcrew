@@ -10,18 +10,19 @@ interface TurnStatusLineProps {
 
 /**
  * The line under the transcript: "Working… · 12s" with a spinner while a turn runs, then a
- * quiet "Took 1m 05s" once it has finished.
+ * quiet "Took 1m 05s" once it has finished. Only the status text is a live region; the
+ * seconds change too often to be read out, so screen readers hear the final duration instead.
  */
 export function TurnStatusLine({ timer, status }: TurnStatusLineProps) {
   if (!timer) return null;
   if (!timer.running) {
-    return <div className="px-2 py-2 text-[11px] text-subtle/80" data-testid="turn-duration">{timer.text}</div>;
+    return <div className="px-2 py-2 text-[11px] text-subtle/80" role="status" data-testid="turn-duration">{timer.text}</div>;
   }
   return (
-    <div className="flex items-center gap-2 px-2 py-3 text-xs text-subtle" role="status" data-testid="turn-timer">
+    <div className="flex items-center gap-2 px-2 py-3 text-xs text-subtle" data-testid="turn-timer">
       <Loader2 className="h-3.5 w-3.5 animate-spin text-brand-light" aria-hidden="true" />
-      {status !== undefined && <span>{status || 'Working...'}</span>}
-      <span className="tabular-nums text-subtle/80" aria-label={`Elapsed ${timer.text}`}>
+      {status !== undefined && <span role="status">{status || 'Working...'}</span>}
+      <span className="tabular-nums text-subtle/80" aria-hidden="true">
         {status !== undefined ? '· ' : ''}{timer.text}
       </span>
     </div>

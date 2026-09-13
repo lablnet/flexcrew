@@ -35,3 +35,17 @@ describe('Side Chat attachments', () => {
     expect(sendSideMessage).not.toHaveBeenCalled();
   });
 });
+
+describe('Side Chat knows what the main chat is', () => {
+  it('tells the agent on the first turn only, without changing the visible question', async () => {
+    const { sideChat, sendSideMessage, request } = setup();
+    await sideChat.send(1, request({ text: 'Send Hi to main chat' }), () => undefined);
+    const first = sendSideMessage.mock.calls[0]![1] as { input?: string };
+    expect(first.input).toContain('"code-chat-1"');
+    expect(first.input).toContain('send_session_message');
+    expect(first.input).toContain('Send Hi to main chat');
+    expect(sendSideMessage.mock.calls[0]![0]).toBe('Send Hi to main chat');
+    await sideChat.send(1, request({ text: 'and again' }), () => undefined);
+    expect((sendSideMessage.mock.calls[1]![1] as { input?: string }).input).toBeUndefined();
+  });
+});

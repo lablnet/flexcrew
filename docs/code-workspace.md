@@ -576,7 +576,7 @@ Side Chat has a paperclip button, and you can paste an image into its box, like 
 saved for the chat you branched from, shown on your question, and a side question may be only a file with no text.
 Images go to the model with the question; other files are read by the assistant when it needs them. A file that
 was not added through the button or paste is refused. Nothing from a side chat is added to the main chat by itself.
-Under each reply, **Use in main chat** puts the reply in the main chat's message box. It is never sent: read it,
+Under each reply, a side chat also knows which chat it came from: ask it to "send this to the main chat" and it leaves a note there (a banner in that chat; you choose whether to pass it on, nothing is sent for you). **Use in main chat** puts the reply in the main chat's message box. It is never sent: read it,
 change it if you like, and press send yourself.
 
 ## Tests: one failed test, your own filter

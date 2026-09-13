@@ -3,7 +3,7 @@ import { CoreTool } from '../base.js';
 import { getParentAgentContext } from '../../agent/parentContext.js';
 import { untrustedPageContent } from '../../services/agent/untrustedContent.js';
 import { SUGGESTED_TASK_CARD, encodeChatCard } from '../../services/cards/chatCards.js';
-import { SESSION_TOOL_LIMITS, clipMessage, getSessionDirectory } from '../../services/sessions/sessionDirectory.js';
+import { SESSION_TOOL_LIMITS, SIDE_CHAT_PARENT_ALIASES, clipMessage, getSessionDirectory } from '../../services/sessions/sessionDirectory.js';
 import { normalizeSuggestedTask } from '../../services/sessions/suggestedTask.js';
 import { owningSessionName } from '../../utils/sessionNames.js';
 import {
@@ -78,7 +78,10 @@ export class SendSessionMessageTool extends CoreTool<typeof sendSchema> {
     if ('error' in from) return from.error;
     const directory = getSessionDirectory();
     if (!directory) return UNAVAILABLE;
-    const result = await directory.send(from.session, input.session, input.message);
+    // A side chat's own parent is not in list_sessions (it is the caller's chat): "main" or its name reaches it as a note.
+    const parent = getParentAgentContext()?.agent?.conversationBranch?.parentSessionName;
+    const toParent = !!parent && (input.session === parent || SIDE_CHAT_PARENT_ALIASES.test(input.session.trim()));
+    const result = toParent ? await directory.sendFromSideChat(parent, input.message) : await directory.send(from.session, input.session, input.message);
     return result.status === 'delivered'
       ? '[OK] The message was left for that chat. Its user will see it as a card and decides what to do with it; do not wait for a reply.'
       : `[NOT SENT] ${result.reason}`;

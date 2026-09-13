@@ -34,11 +34,17 @@ export function createSideChat(session: DesktopSessionState, turns: ReturnType<t
     const previous = existing?.parent === parent && existing.owner === owner ? existing.agent : undefined;
     const agent = parent.forkConversation(previous?.sessionName ?? `side-${randomUUID()}`, previous);
     let input: string | undefined;
-    if (parent.agentMode === 'finance') {
+    const financeBound = parent.agentMode === 'finance';
+    if (financeBound) {
       const workspaceId = parent.sessionName.slice('finance-'.length);
       const workspace = loadFinanceWorkspace(workspaceId);
       bindFinanceWorkspace(agent.sessionName, workspace);
       input = `[Finance workspace ${workspace.name}; ID ${workspace.id}; revision ${workspace.revision}]\n${request.text.trim()}`;
+    }
+
+    // The first turn tells the agent what "the main chat" is; later turns already have it in their history.
+    if (!previous) {
+      input = `[This is a Side Chat: a temporary branch of the conversation "${parent.sessionName}", which the user calls "the main chat". To pass something to it, call send_session_message with session "main": it appears there as a note its user decides about. You cannot do anything else in it.]\n${input ?? request.text.trim()}`;
     }
 
     drafts.set(request.id, { id: request.id, owner, parent, agent });
@@ -53,7 +59,7 @@ export function createSideChat(session: DesktopSessionState, turns: ReturnType<t
     } finally {
       runningId = undefined;
       running = undefined;
-      if (input) clearFinanceWorkspace(agent.sessionName);
+      if (financeBound) clearFinanceWorkspace(agent.sessionName);
     }
   }
 

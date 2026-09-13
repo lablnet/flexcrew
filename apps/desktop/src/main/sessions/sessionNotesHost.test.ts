@@ -28,6 +28,15 @@ describe('session notes host', () => {
   it('lists only chats of the same kind, without the caller or archived ones', async () => {
     expect(await host.directory.list('build-a')).toEqual([{ name: 'build-b', title: 'Title build-b', updatedAt: '3', messageCount: 2, working: true }]);
   });
+  it('lets a side chat leave a note for the chat it branched from, which is not in its own list', async () => {
+    expect((await host.directory.list('build-a')).map(chat => chat.name)).not.toContain('build-a');
+    expect((await host.directory.sendFromSideChat('build-a', 'Hi from the side')).status).toBe('delivered');
+    expect(delivered).toEqual(['build-a']);
+    expect(host.state('build-a').notes).toMatchObject([{ fromTitle: 'Side chat', text: 'Hi from the side' }]);
+    // A note to a side chat's own parent still obeys the block list.
+    host.setBlocked('build-a', true);
+    expect((await host.directory.sendFromSideChat('build-a', 'again')).status).toBe('refused');
+  });
   it('reads text messages of a visible chat and nothing of another kind', async () => {
     expect(await host.directory.read('build-a', 'build-b', 10)).toEqual([{ role: 'user', text: 'hi' }, { role: 'assistant', text: 'hello' }]);
     expect(await host.directory.read('build-a', 'chat-private', 10)).toBeNull();

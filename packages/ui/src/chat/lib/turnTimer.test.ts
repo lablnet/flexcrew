@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TurnStatusLine } from '../components/TurnStatusLine.js';
 import { rekeyTurnTimer, resetTurnTimers, useTurnTimer } from '../hooks/useTurnTimer.js';
-import { IDLE_CLOCK, UNSEEN_GAP_MS, formatElapsed, nextClock, turnTimerText } from './turnTimer.js';
+import { IDLE_CLOCK, formatElapsed, leaveClock, nextClock, turnTimerText } from './turnTimer.js';
 
 describe('formatElapsed', () => {
   it('shows seconds, then minutes and seconds, then hours and minutes', () => {
@@ -21,22 +21,28 @@ describe('nextClock', () => {
     const started = nextClock(IDLE_CLOCK, true, 1000);
     expect(started.startedAt).toBe(1000);
     const later = nextClock(started, true, 2000);
-    expect(later).toMatchObject({ startedAt: 1000, seenAt: 2000 });
-    expect(nextClock(later, true, 2000)).toBe(later);
+    expect(later).toBe(started);
   });
 
   it('records how long a watched turn took', () => {
     let clock = nextClock(IDLE_CLOCK, true, 0);
     clock = nextClock(clock, true, 64_000);
     clock = nextClock(clock, false, 65_000);
-    expect(clock).toEqual({ startedAt: null, seenAt: null, lastDurationMs: 65_000 });
+    expect(clock).toEqual({ startedAt: null, away: false, lastDurationMs: 65_000 });
     expect(turnTimerText(clock, 99_000)).toEqual({ running: false, text: 'Took 1m 05s' });
   });
 
   it('gives no duration to a turn that ended while its chat was off screen', () => {
-    const clock = nextClock(nextClock(IDLE_CLOCK, true, 0), false, UNSEEN_GAP_MS + 1);
+    const away = leaveClock(nextClock(IDLE_CLOCK, true, 0));
+    const clock = nextClock(away, false, 90_000);
     expect(clock.lastDurationMs).toBeNull();
-    expect(turnTimerText(clock, UNSEEN_GAP_MS + 1)).toBeNull();
+    expect(turnTimerText(clock, 90_000)).toBeNull();
+  });
+
+  it('keeps an exact duration when the chat came back before the turn ended, however long it was away', () => {
+    const back = nextClock(leaveClock(nextClock(IDLE_CLOCK, true, 0)), true, 120_000);
+    expect(nextClock(back, false, 125_000).lastDurationMs).toBe(125_000);
+    expect(leaveClock(IDLE_CLOCK)).toBe(IDLE_CLOCK);
   });
 
   it('keeps the previous duration while the next turn runs, and ignores idle observations', () => {

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import type { BaseAgent } from '@flexcrew/core/agent/BaseAgent.js';
 import { bindFinanceWorkspace, clearFinanceWorkspace, getFinanceStore } from '@flexcrew/core';
 import type { SideChatEvent, SideChatRequest } from '../../shared/types/sideChat.js';
+import { validateExistingAttachments } from '../attachmentValidation.js';
 import type { DesktopSessionState } from './session.js';
 import type { createDesktopTurns } from './turns.js';
 
@@ -22,20 +23,28 @@ export function createSideChat(session: DesktopSessionState, turns: ReturnType<t
     if (!['build', 'cowork', 'design', 'diagram', 'datahub', 'finance'].includes(parent.agentMode)) {
       throw new Error('Side Chat is unavailable in this view.');
     }
+    // Files must already be staged for the conversation this branches from; anything else is refused, never sent.
+    const attachments = validateExistingAttachments(request?.attachments, parent.sessionName);
     if (typeof request.id !== 'string' || !request.id || request.id.length > 64 ||
-        typeof request.text !== 'string' || !request.text.trim() || request.text.length > 20_000) {
-      throw new Error('Enter a message up to 20,000 characters.');
+        typeof request.text !== 'string' || (!request.text.trim() && !attachments?.length) || request.text.length > 20_000) {
+      throw new Error('Enter a message up to 20,000 characters, or attach a file.');
     }
 
     const existing = drafts.get(request.id);
     const previous = existing?.parent === parent && existing.owner === owner ? existing.agent : undefined;
     const agent = parent.forkConversation(previous?.sessionName ?? `side-${randomUUID()}`, previous);
     let input: string | undefined;
-    if (parent.agentMode === 'finance') {
+    const financeBound = parent.agentMode === 'finance';
+    if (financeBound) {
       const workspaceId = parent.sessionName.slice('finance-'.length);
       const workspace = loadFinanceWorkspace(workspaceId);
       bindFinanceWorkspace(agent.sessionName, workspace);
       input = `[Finance workspace ${workspace.name}; ID ${workspace.id}; revision ${workspace.revision}]\n${request.text.trim()}`;
+    }
+
+    // The first turn tells the agent what "the main chat" is; later turns already have it in their history.
+    if (!previous) {
+      input = `[This is a Side Chat: a temporary branch of the conversation "${parent.sessionName}", which the user calls "the main chat". To pass something to it, call send_session_message with session "main": it appears there as a note its user decides about. You cannot do anything else in it.]\n${input ?? request.text.trim()}`;
     }
 
     drafts.set(request.id, { id: request.id, owner, parent, agent });
@@ -45,12 +54,12 @@ export function createSideChat(session: DesktopSessionState, turns: ReturnType<t
         agent,
         input,
         publish: update => publish({ id: request.id, ...update }),
-      });
+      }, attachments?.length ? attachments : undefined);
       await running;
     } finally {
       runningId = undefined;
       running = undefined;
-      if (input) clearFinanceWorkspace(agent.sessionName);
+      if (financeBound) clearFinanceWorkspace(agent.sessionName);
     }
   }
 

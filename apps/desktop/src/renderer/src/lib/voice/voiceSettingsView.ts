@@ -118,6 +118,13 @@ export const CALL_SUMMARY_SETTING = {
     'After you hang up, FlexCrew writes a short note in the chat: what you talked about, any decisions, and follow-up tasks. Very short calls are skipped.',
 } as const;
 
+/** Copy for the "say when other chats finish" switch in the Voice calls card. */
+export const CHAT_ANNOUNCE_SETTING = {
+  label: 'Tell me during a call when other chats finish',
+  description:
+    'While you talk, FlexCrew says in one short sentence when another chat finishes or needs your answer. It only tells you: approvals are still decided in the app.',
+} as const;
+
 export type CallEngineChoice ='auto' | 'cascade' | 'pinned';
 
 export const CALL_ENGINE_CHOICES: ReadonlyArray<ExplainedOption<CallEngineChoice>> = [

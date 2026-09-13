@@ -1,23 +1,30 @@
-import { useEffect, useRef } from 'react';
-import { ArrowUp, GitFork, Plus, Square, X } from 'lucide-react';
+import { useEffect, useMemo, useRef } from 'react';
+import { ArrowUp, GitFork, Paperclip, Plus, Square, X } from 'lucide-react';
 import type { useSideChat } from '../../hooks/useSideChat.js';
-import { ChatTranscript } from '@flexcrew/ui';
+import { ChatHostProvider, ChatTranscript, useChatHost } from '@flexcrew/ui';
 import { useSideChatComposer } from '../../hooks/useSideChatComposer.js';
 import { VoiceInputButton } from '../chat/attachments/VoiceInputButton.js';
 import { DictationStatusStrip } from '../chat/attachments/DictationStatusStrip.js';
+import { UseInMainChatButton } from './UseInMainChatButton.js';
+import { AttachmentStrip } from '../chat/attachments/AttachmentStrip.js';
 
 interface SideChatPanelProps {
   chat: ReturnType<typeof useSideChat>;
   mode: string;
   model: string;
   mainBusy: boolean;
+  /** The conversation this side chat branches from: attached files are staged for it. */
+  sessionName: string;
 }
 
 const iconButton = 'grid size-8 shrink-0 place-items-center rounded-lg text-subtle transition hover:bg-white/[0.07] hover:text-white disabled:opacity-35 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-400';
 
-export function SideChatPanel({ chat, mode, model, mainBusy }: SideChatPanelProps) {
-  const { text, setText, input, dictation, submit: submitComposer } = useSideChatComposer(chat, mainBusy);
+export function SideChatPanel({ chat, mode, model, mainBusy, sessionName }: SideChatPanelProps) {
+  const { text, setText, input, dictation, submit: submitComposer, pending, removeAttachment, hasAttachments, pickFiles, onPaste, attachError } = useSideChatComposer(chat, mainBusy, sessionName);
   const scroller = useRef<HTMLDivElement>(null);
+  // The app's own chat host (file links, cards) plus one more button under each reply.
+  const host = useChatHost();
+  const sideHost = useMemo(() => ({ ...host, ReplyAction: UseInMainChatButton }), [host]);
   const follow = useRef(true);
 
   useEffect(() => {
@@ -137,12 +144,16 @@ export function SideChatPanel({ chat, mode, model, mainBusy }: SideChatPanelProp
             </p>
           </div>
         )}
-        <ChatTranscript model={model} messages={chat.messages} streamText={chat.stream} processing={chat.busy}
-          status="Working…" error={chat.error} compact />
+        <ChatHostProvider value={sideHost}>
+          <ChatTranscript model={model} messages={chat.messages} streamText={chat.stream} processing={chat.busy}
+            status="Working…" error={chat.error} compact />
+        </ChatHostProvider>
       </div>
 
       <form className="shrink-0 px-3.5 pb-3.5 pt-2" onSubmit={event => { event.preventDefault(); submit(); }}>
         <div className="rounded-2xl border border-white/[0.08] bg-surface-input p-2 shadow-sm focus-within:border-brand/50">
+          <AttachmentStrip attachments={pending} onRemove={removeAttachment} className="px-1" />
+          {attachError && <p role="alert" className="m-0 mb-1 px-2 text-[11px] text-amber-300">{attachError}</p>}
           <DictationStatusStrip {...dictation.strip} compact className="mb-1" />
           <textarea
             ref={input}
@@ -152,6 +163,7 @@ export function SideChatPanel({ chat, mode, model, mainBusy }: SideChatPanelProp
             placeholder="Ask a side question…"
             value={text}
             onChange={event => setText(event.target.value)}
+            onPaste={onPaste}
             onKeyDown={event => {
               if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
                 event.preventDefault();
@@ -163,6 +175,9 @@ export function SideChatPanel({ chat, mode, model, mainBusy }: SideChatPanelProp
           <div className="flex items-center justify-between gap-2 pl-2">
             <span className="text-[11px] text-subtle">{dictation.listening ? 'Listening…' : mainBusy ? 'Main chat is working…' : 'Separate from main history'}</span>
             <div className="flex items-center gap-1.5">
+              <button type="button" aria-label="Attach files or images" title="Attach files or images" onClick={pickFiles} disabled={chat.busy || mainBusy} className={iconButton}>
+                <Paperclip size={16} />
+              </button>
               <VoiceInputButton {...dictation.button} />
               {chat.busy ? (
                 <button type="button" aria-label="Stop side chat reply" title="Stop reply" onClick={chat.stop}
@@ -170,7 +185,7 @@ export function SideChatPanel({ chat, mode, model, mainBusy }: SideChatPanelProp
                   <Square size={11} fill="currentColor" />
                 </button>
               ) : (
-                <button type="submit" aria-label="Send side chat message" title="Send message" disabled={!text.trim() || mainBusy}
+                <button type="submit" aria-label="Send side chat message" title="Send message" disabled={(!text.trim() && !hasAttachments) || mainBusy}
                   className="grid size-8 shrink-0 place-items-center rounded-full bg-brand text-brand-on hover:bg-brand-hover disabled:bg-white/10 disabled:text-subtle">
                   <ArrowUp size={17} strokeWidth={2.5} />
                 </button>

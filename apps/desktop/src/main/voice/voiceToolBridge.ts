@@ -1,11 +1,9 @@
-import { appendExternalTurn, getIntegrationRuntime, sendMessage } from '../agentHost.js';
+import { appendExternalTurn, getIntegrationRuntime, sendMessage, voiceTasks } from '../agentHost.js';
+import type { VoiceAgentTaskResult } from './voiceTaskHost.js';
 
 const MAX_TOOL_RESULT_CHARS = 4_000;
 
-/** Structured outcome returned to the realtime model as the `run_flexcrew_task` function output. */
-export type VoiceAgentTaskResult =
-  | { ok: true; result: string }
-  | { ok: false; error: string };
+export type { VoiceAgentTaskResult };
 
 function truncate(text: string): string {
   return text.length > MAX_TOOL_RESULT_CHARS
@@ -20,13 +18,15 @@ function truncate(text: string): string {
  * Never rejects: failures (busy agent, setup needed, thrown errors) come back as `{ ok: false }`
  * serialized to JSON, which is what the realtime model receives as the tool output.
  */
-export async function runVoiceAgentTask(task: string): Promise<string> {
-  return JSON.stringify(await executeVoiceAgentTask(task));
+export async function runVoiceAgentTask(task: string, options: { newSession?: boolean } = {}): Promise<string> {
+  return JSON.stringify(await executeVoiceAgentTask(task, options));
 }
 
-async function executeVoiceAgentTask(task: string): Promise<VoiceAgentTaskResult> {
+async function executeVoiceAgentTask(task: string, options: { newSession?: boolean }): Promise<VoiceAgentTaskResult> {
   const trimmed = task.trim();
   if (!trimmed) return { ok: false, error: 'No task was provided.' };
+  // A new chat works in the background: the call is told it started, not what the result was.
+  if (options.newSession) return voiceTasks.startInNewChat(trimmed);
 
   const runtime = getIntegrationRuntime();
   if (!runtime) return { ok: false, error: 'FlexCrew agent is not initialized yet.' };

@@ -2,11 +2,14 @@ import { SKILL_CONFIDENTIALITY_POLICY, skillDisclosureGuard } from '../services/
 import { safeAssistantMessage } from '../services/skills/SkillSafeMessages.js';
 import { skillSafeCallbacks } from '../services/skills/SkillSafeCallbacks.js';
 import { StructuredTool } from '@langchain/core/tools';
+import { RemoteIo, spawnSyncRemote } from '../services/remote/remoteIo.js';
+import { sshOptionsFor } from '../services/remote/askpass.js';
 import { Workspace } from '../workspace/Workspace.js';
 import { AgentConfig, ContextUsage } from '../types/core.js';
 import { ContextManager } from '../context/manager.js';
 import { createChatModel, getModelDisplayName } from '../llm/factory.js';
 import { configureTools } from '../tools/registry.js';
+import { withAgentScope, type AgentScope } from './scope.js';
 import { BudgetTracker } from '../services/agent/budget.js';
 import { setParentAgentContext } from './parentContext.js';
 import { AgentMode, AgentRole } from '../types/agent.js';
@@ -20,7 +23,7 @@ import { McpManager } from '../services/mcp/manager.js';
 import { resolveSessionName } from '../services/session/sessionResolver.js';
 import { DEFAULT_AGENT_CONFIG } from './constants.js';
 import type { AgentGraph, AgentRuntime, ConversationBranch } from '../types/agent_runtime.js';
-import { buildSystemPrompt } from './prompt/builder.js';
+import { buildSkillsPromptSection, buildSystemPrompt } from './prompt/builder.js';
 import { createAgentGraph } from './graph/builder.js';
 import { mapStoredMessagesToChatMessages } from '@langchain/core/messages';
 import { applyExtensions as applyPluginExtensions, applyMcpTools as applyMcpToolSet } from './extensions.js';
@@ -60,6 +63,8 @@ export class BaseAgent implements AgentRuntime {
   sessionStore: SessionStorageProvider | SessionStore;
   storageProvider: StorageProvider;
   editSnapshots: EditSnapshotStore;
+  /** Set by a host that runs several agents at once; absent for one agent per process (CLI). */
+  scope?: AgentScope;
   checkpointer: FileCheckpointSaver;
   hookManager: HookManager;
   extraTools: StructuredTool[] = [];
@@ -92,12 +97,15 @@ export class BaseAgent implements AgentRuntime {
 
     this.workspace =
       workspace ||
-      new Workspace(
-        this.config.projectRoot,
-        this.config.respectGitignore,
-        undefined,
-        this.config.connectedDirs
-      );
+      (this.config.remote
+        // The folder is on another machine: files go through ssh/wsl, and the root is the remote path.
+        ? new Workspace(this.config.remote.folder, this.config.respectGitignore, undefined, [], new RemoteIo(spawnSyncRemote(this.config.remote.connection, () => sshOptionsFor(this.config.remote!.connection))))
+        : new Workspace(
+            this.config.projectRoot,
+            this.config.respectGitignore,
+            undefined,
+            this.config.connectedDirs
+          ));
 
     if (!branch) configureTools(this.workspace);
 
@@ -138,6 +146,8 @@ export class BaseAgent implements AgentRuntime {
       this.mcpTools = parent.mcpTools;
       this.pluginSkillPrompt = parent.pluginSkillPrompt;
       this.pluginSkills = parent.pluginSkills;
+      // A branch (side chat) acts for its parent chat: same approvals, stop signal and limits.
+      this.scope = parent.scope;
       this.budget = previous?.budget ?? this.budget;
       this.context.state.messages = previous ? [...previous.context.state.messages] : mapStoredMessagesToChatMessages(
         structuredClone(parent.context.state.messages.map(message => message.toDict()))
@@ -147,7 +157,7 @@ export class BaseAgent implements AgentRuntime {
     }
 
     const systemPrompt = buildSystemPrompt(this);
-    this.context.setSystemPrompt(systemPrompt);
+    this.context.setSystemPrompt(systemPrompt, buildSkillsPromptSection(this));
     this.graph = createAgentGraph(this, systemPrompt);
 
     if (!branch) {
@@ -188,6 +198,7 @@ export class BaseAgent implements AgentRuntime {
       this.llm = nextLlm;
       const modelName = this.modelName = getModelDisplayName(nextLlm);
       const prompt = buildSystemPrompt(this);
+      const skillsSection = buildSkillsPromptSection(this);
       const graph = createAgentGraph(this, prompt);
       const overhead = this.context.state.toolsTokenOverhead;
       const applyPersistence = this.checkpointer.preparePersistence(nextConfig.persistHistory);
@@ -200,7 +211,7 @@ export class BaseAgent implements AgentRuntime {
         this.context.contextWindow = nextConfig.contextWindow;
         this.context.modelHint = nextConfig.model;
         this.context.setToolsTokenOverhead(overhead);
-        this.context.setSystemPrompt(prompt);
+        this.context.setSystemPrompt(prompt, skillsSection);
       };
     } finally {
       Object.assign(this, previous);
@@ -262,7 +273,9 @@ export class BaseAgent implements AgentRuntime {
     maxToolCalls?: number,
     runConfig?: any
   ): Promise<any> {
-    return invokeAgent(this, userInput, attachedContext, maxToolCalls, runConfig);
+    // A scoped agent runs its whole turn (model calls, tools, approvals) inside its chat's scope.
+    const run = () => invokeAgent(this, userInput, attachedContext, maxToolCalls, runConfig);
+    return this.scope ? withAgentScope(this.scope, run) : run();
   }
 
   /**

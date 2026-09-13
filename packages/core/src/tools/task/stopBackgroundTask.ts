@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { CoreTool } from '../base.js';
-import { stopBackgroundTaskById } from './taskManager.js';
+import { stopBackgroundTaskById } from '../../services/tasks/taskManager.js';
 
 const stopBackgroundTaskSchema = z.object({
   task_id: z.string().describe('The unique task ID to terminate')

@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { useSettings } from './hooks/useSettings.js';
 import { SettingsPage } from './components/settings/SettingsPage.js';
 import { OnboardingFlow } from './components/settings/OnboardingFlow.js';
@@ -6,8 +6,11 @@ import type { DesignExportFormat } from '@flexcrew/core/types/design.js';
 import type { DiagramExportFormat } from '@flexcrew/core/types/diagram.js';
 import { useDesktopAgent } from './hooks/useDesktopAgent.js';
 import { useAppNavigation } from './hooks/useAppNavigation.js';
-import { useAppCommands } from './hooks/useAppCommands.js';
+import { useOverlayFlags } from './hooks/useOverlayFlags.js';
+import { useWorkspaceCommands } from './hooks/useWorkspaceCommands.js';
+import { useWorkspacePopouts } from './hooks/useWorkspacePopouts.js';
 import { useGlobalShortcuts } from './hooks/useGlobalShortcuts.js';
+import { useDeepLinks } from './hooks/useDeepLinks.js';
 import { AppErrorScreen, AppLoadingScreen, CommandPalette, useTheme } from '@flexcrew/ui';
 import { useSessionTitles } from './hooks/useSessionTitles.js';
 import { useSessionActions } from './hooks/useSessionActions.js';
@@ -26,6 +29,40 @@ import { AppShell } from './layouts/AppShell.js';
 import { MainContent } from './pages/MainContent.js';
 import { SessionSidebar } from './components/shell/SessionSidebar.js';
 import { ShellRail } from './components/shell/ShellRail.js';
+import { BudgetPauseBanner } from './components/shell/BudgetPauseBanner.js';
+import { SessionNotesBanner } from './components/shell/SessionNotesBanner.js';
+import { useStartTask } from './hooks/useStartTask.js';
+import { WaitingInbox } from './components/shell/WaitingInbox.js';
+import { ChangesPane } from './components/review/ChangesPane.js';
+import { useChangesPane } from './hooks/useChangesPane.js';
+import { usePullRequest } from './hooks/usePullRequest.js';
+import { usePullRequestEvents } from './hooks/usePullRequestEvents.js';
+import { useIssuePicker } from './hooks/useIssuePicker.js';
+import { useRace } from './hooks/useRace.js';
+import { useTimeline } from './hooks/useTimeline.js';
+import { TimelineDialog } from './components/timeline/TimelineDialog.js';
+import { useWorkspaceDock } from './hooks/useWorkspaceDock.js';
+import { WorkspaceDock } from './components/dock/WorkspaceDock.js';
+import { FilePane } from './components/dock/FilePane.js';
+import { BrowserPane } from './components/dock/BrowserPane.js';
+import { PlanPane } from './components/dock/PlanPane.js';
+import { TasksPane } from './components/dock/TasksPane.js';
+import { TestsPane } from './components/dock/TestsPane.js';
+import { PopoutHost } from './components/dock/PopoutHost.js';
+import { canPopOut } from './lib/popout.js';
+import { PANE_TITLES } from './lib/layout/paneLayout.js';
+import { ChatViewPane } from './components/dock/ChatViewPane.js';
+import { useChatView } from './hooks/useChatView.js';
+import { useBesideChat } from './hooks/useBesideChat.js';
+import { TerminalPane } from './components/terminal/TerminalDrawer.js';
+import type { PaneId } from './lib/layout/paneLayout.js';
+import { RemoteMachinesPanel } from './components/remote/RemoteMachinesPanel.js';
+import { SkillRecorderDialog } from './components/skills/SkillRecorderDialog.js';
+import { useSkillRecorder } from './hooks/useSkillRecorder.js';
+import { RaceDialog } from './components/race/RaceDialog.js';
+import { IssuePicker } from './components/review/IssuePicker.js';
+import { WorktreeLossDialog } from './components/shell/WorktreeLossDialog.js';
+import { useSessionActivity } from './hooks/useSessionActivity.js';
 import { ApprovalModal } from './components/modals/ApprovalModal.js';
 import { QAModal } from './components/modals/QAModal.js';
 import { ScheduleDialog } from './components/schedule/ScheduleDialog.js';
@@ -34,6 +71,8 @@ import { SideChatLauncherContext } from './components/sideChat/SideChatLauncher.
 import { SideChatPanel } from './components/sideChat/SideChatPanel.js';
 import { FileViewerProvider } from './contexts/FileViewerContext.js';
 import { DesktopChatHost } from './components/chat/DesktopChatHost.js';
+import { TerminalProvider } from './contexts/TerminalContext.js';
+import { modeRunsCommands } from './lib/terminal/terminalView.js';
 import { isCallSupportedForMode } from '@flexcrew/core/services/voice/index.js';
 import { useCrewWindowState } from './hooks/useCrewWindowState.js';
 import { VoiceCallProvider } from './components/voice/VoiceCallProvider.js';
@@ -56,6 +95,9 @@ function subscribeToWindowSize(onChange: () => void) {
 const isCompactWindow = () => window.matchMedia(compactWindow).matches;
 const describeSendFailure = (failure: unknown) => ipcErrorMessage(failure, 'The message could not be sent.');
 
+/** The dialogs and overlays of the shell that are only open or closed. */
+const OVERLAY_NAMES = ['palette', 'inbox', 'changes', 'issues', 'timeline', 'skillRecorder', 'remote', 'race'] as const;
+
 export function App() {
   const agent = useDesktopAgent();
   const dataHub = useDataHubSchedules();
@@ -67,7 +109,7 @@ export function App() {
     setMode: agent.setMode,
     clearViewingScheduleRun: agent.clearViewingScheduleRun,
   });
-  const messageBranching = useMessageBranching(agent.processing);
+  const messageBranching = useMessageBranching(agent.processing, agent.state?.sessionName);
   const sessionActions = useSessionActions({
     refreshSessions: agent.refreshSessions,
     activeSession: agent.state?.sessionName,
@@ -116,7 +158,8 @@ export function App() {
     context: sendTabFor(navigation.mainView),
     processing: agent.processing,
     // The agent is waiting on the user, showing a past scheduled run, or lent to a side chat.
-    blocked: !!agent.pendingApproval || !!agent.pendingQA || !!state?.viewingScheduleRun || sideChat.anyBusy,
+    // A chat held at a spending limit keeps its queued messages; they go out after Resume.
+    blocked: !!agent.pendingApproval || !!agent.pendingQA || !!state?.viewingScheduleRun || sideChat.anyBusy || !!state?.budgetPause,
     error: agent.error,
     send: useCallback((message: DesktopQueuedMessage) => sendMessage(message.text, message.context, [...message.attachments]), [sendMessage]),
     interrupt,
@@ -145,7 +188,49 @@ export function App() {
     setMainView: navigation.setMainView,
   });
 
-  const [paletteOpen, setPaletteOpen] = useState(false);
+  // Dialogs and overlays: one open/closed flag each, with stable open and close callbacks.
+  const overlays = useOverlayFlags(OVERLAY_NAMES);
+  const { changes: changesOpen, issues: issuesOpen, timeline: timelineOpen, skillRecorder: skillRecorderOpen, remote: remoteOpen, race: raceOpen, palette: paletteOpen, inbox: inboxOpen } = overlays.flags;
+  const { changes: closeChanges, issues: closeIssues, timeline: closeTimeline, skillRecorder: closeSkillRecorder, remote: closeRemote, race: closeRace } = overlays.close;
+  const activity = useSessionActivity();
+  const sendReview = useCallback((text: string) => messageQueue.submit(text), [messageQueue.submit]);
+  const isCodeChat = state?.agentMode === 'build';
+  // Panes docked beside the chat (Code and Cowork chats). A docked pane is not also shown as a dialog.
+  const dock = useWorkspaceDock(state?.sessionName);
+  // Panes moved out of the dock into a window of their own (this session only; a closed window just closes the pane).
+  const { popped, isPopped, popOut, windowClosed, dockBack, showPane, closeAllWindows } = useWorkspacePopouts(dock);
+  const dockAvailable = (isCodeChat || state?.agentMode === 'cowork') && (navigation.mainView === 'code' || navigation.mainView === 'cowork');
+  // "Docked" also covers a pane in a window of its own: it is shown there, not as a dialog or a drawer as well.
+  const changesDocked = dockAvailable && (dock.isOpen('changes') || isPopped('changes'));
+  const timelineDocked = dockAvailable && isCodeChat && (dock.isOpen('timeline') || isPopped('timeline'));
+  const terminalDocked = dockAvailable && (dock.isOpen('terminal') || isPopped('terminal'));
+  const filesDocked = dockAvailable && (dock.isOpen('files') || isPopped('files'));
+  const dockTerminal = useCallback(() => dock.open('terminal'), [dock.open]);
+  const undockTerminal = useCallback(() => { dock.close('terminal'); windowClosed('terminal'); }, [dock.close, windowClosed]);
+  const browserDocked = dockAvailable && dock.isOpen('browser');
+  const dockBrowser = useCallback(() => dock.open('browser'), [dock.open]);
+  const undockBrowser = useCallback(() => dock.close('browser'), [dock.close]);
+  const dockPlan = useCallback(() => showPane('plan'), [showPane]);
+  const dockTasks = useCallback(() => showPane('tasks'), [showPane]);
+  // "Shown" means in the dock or in its own window: either way the chat beside this one is live.
+  const chatDocked = dockAvailable && (dock.isOpen('chat') || isPopped('chat'));
+  const chatView = useChatView(state?.sessionName, chatDocked);
+  const besideChat = useBesideChat(chatDocked ? chatView.live : null);
+  // The chat beside this one was taken (opened here, or shown in its own window): stop showing it.
+  const stopShowing = chatView.choose;
+  const showingChat = chatDocked ? chatView.live : null;
+  useEffect(() => window.agentApi.onBesideTaken(event => { if (event.sessionName === showingChat) stopShowing(null); }), [showingChat, stopShowing]);
+  // "Open in app" from a chat window: that chat becomes the open chat here.
+  useEffect(() => window.agentApi.onOpenChatInMain(event => { void navigation.selectSession(event.sessionName); }), [navigation.selectSession]);
+  // Opening a file brings the file pane up where it is: in the dock, or in its own window (never a second copy).
+  const dockFiles = useCallback(() => showPane('files'), [showPane]);
+  const changesPane = useChangesPane({ open: changesOpen || changesDocked, sessionName: state?.sessionName, send: sendReview, onClose: closeChanges });
+  const pullRequest = usePullRequest({ active: (changesOpen || changesDocked) && isCodeChat, sessionName: state?.sessionName });
+  const pullRequestEvents = usePullRequestEvents(state?.sessionName, sendReview);
+  const issuePicker = useIssuePicker({ open: issuesOpen, newSession: agent.newSession, onClose: closeIssues });
+  const timeline = useTimeline({ open: timelineOpen || timelineDocked, sessionName: state?.sessionName, onForked: navigation.selectSession, onClose: closeTimeline });
+  const skillRecorder = useSkillRecorder(skillRecorderOpen);
+  const race = useRace({ open: raceOpen, sessionName: state?.sessionName, onOpenChat: navigation.selectSession, onRefreshSessions: agent.refreshSessions });
   const theme = useTheme();
   const titleApi = useSessionTitles(agent.sessions, agent.refreshSessions);
   const { titleFor } = titleApi;
@@ -156,15 +241,26 @@ export function App() {
   const [callCovering, setCallCovering] = useState(false);
   const openVoiceSettings = useCallback(() => settings.show('voice'), [settings.show]);
   useGlobalShortcuts();
-  useAppCommands(command => {
-    if (command.type === 'open-settings') settings.show(command.section);
-    else if (command.type === 'toggle-chats') {
-      if (navigation.sessionSidebarOpen) navigation.collapseSessionSidebar(); else navigation.expandSessionSidebar();
-    } else if (command.type === 'open-palette') {
-      setPaletteOpen(true);
-    } else if (command.type === 'toggle-crew') {
-      crewWindow.toggle();
-    }
+  useDeepLinks(navigation.selectSession);
+  const startTask = useStartTask({ mode: agent.state?.agentMode ?? 'build', newSession: agent.newSession });
+  useWorkspaceCommands({
+    sessionName: state?.sessionName,
+    dockAvailable,
+    isCodeChat,
+    changesDocked,
+    timelineDocked,
+    worktreeFolder: state?.worktree?.path ?? state?.codeWorkspaceFolder ?? undefined,
+    showSettings: settings.show,
+    toggleChats: () => { if (navigation.sessionSidebarOpen) navigation.collapseSessionSidebar(); else navigation.expandSessionSidebar(); },
+    openPalette: overlays.open.palette,
+    toggleCrew: crewWindow.toggle,
+    openDockPane: dock.open,
+    showPane,
+    resetLayout: () => { dock.reset(); closeAllWindows(); },
+    showChangesFile: changesPane.show,
+    chooseChatBeside: chatView.choose,
+    startTask: command => { void startTask(command); },
+    open: { changes: overlays.open.changes, timeline: overlays.open.timeline, skillRecorder: overlays.open.skillRecorder, remote: overlays.open.remote, race: overlays.open.race, issues: overlays.open.issues },
   });
 
   const navigateToPage = useCallback(
@@ -199,6 +295,7 @@ export function App() {
   );
 
   const coworkProjects = agent.state?.coworkProjects ?? [];
+  const chatTitleOf = useCallback((name: string) => titleFor(name, sessionTitle(name, coworkProjects)), [titleFor, coworkProjects]);
   // Palette recents: archived chats are left out, pinned chats come first.
   const paletteSessions = useMemo(
     () => agent.sessions
@@ -208,6 +305,8 @@ export function App() {
     [agent.sessions, coworkProjects, titleFor],
   );
   const paletteItems = usePaletteItems({
+    sessionNotesBlocked: state?.sessionNotes?.blocked,
+    folderToReveal: isCodeChat ? state?.worktree?.path ?? state?.codeWorkspaceFolder ?? undefined : undefined,
     sessions: paletteSessions,
     onSelectSession: navigation.selectSession,
     onNewChat: navigation.createSession,
@@ -220,6 +319,27 @@ export function App() {
     onSetTheme: theme.setPreference,
     voiceCallSupported: isCallSupportedForMode(agent.state?.agentMode),
   });
+
+  // Timeline belongs to Code chats; in a Cowork chat a remembered Timeline pane is simply not shown.
+  const dockPanes = dock.panes.filter(pane => (pane !== 'timeline' && pane !== 'tests') || isCodeChat);
+  const dockShown = dockAvailable && dockPanes.length > 0;
+  // Anything covering the app hides the native browser page; so does a browser tab behind another tab.
+  const appCovers = !!agent.pendingApproval || !!agent.pendingQA || schedule.dialogOpen || settings.open || callCovering;
+  /** The content of a pane, drawn in the dock or (`inWindow`) in a window of its own. */
+  const renderPane = (pane: PaneId, visible: boolean, inWindow = false) => {
+    const leave = () => (inWindow ? windowClosed(pane) : dock.close(pane));
+    const windowing = canPopOut(pane) ? (inWindow ? { onDockBack: () => dockBack(pane) } : { onPopOut: () => popOut(pane) }) : {};
+    if (pane === 'browser') return state?.sessionName ? <BrowserPane sessionName={state.sessionName} covered={appCovers || !visible} onClose={undockBrowser} /> : null;
+    if (pane === 'chat') return <ChatViewPane view={chatView} live={besideChat} onOpenChat={navigation.selectSession} onClose={leave} {...windowing} />;
+    if (pane === 'tests') return <TestsPane sessionName={state?.sessionName} root={state?.worktree?.enabled ? state.worktree.path : state?.codeWorkspaceFolder} onClose={leave} />;
+    if (pane === 'tasks') return <TasksPane visible={visible} onClose={leave} {...windowing} />;
+    if (pane === 'plan') return <PlanPane todos={state?.todos ?? []} onClose={leave} {...windowing} />;
+    if (pane === 'changes') return <ChangesPane docked open pane={changesPane} pullRequest={isCodeChat ? pullRequest : undefined} busy={agent.processing} onClose={leave} {...windowing} />;
+    if (pane === 'timeline') return <TimelineDialog docked open timeline={timeline} busy={agent.processing} onClose={leave} {...windowing} />;
+    if (pane === 'terminal') return <TerminalPane onClose={leave} {...windowing} />;
+    return <FilePane onClose={leave} {...windowing} />;
+  };
+  const renderDockPane = (pane: PaneId, visible: boolean) => renderPane(pane, visible);
 
   if (!agent.ready) return <><AppLoadingScreen />{settingsPage}</>;
   if (!agent.state) return <><AppErrorScreen message={agent.error ?? 'Agent did not initialize.'} onRetry={() => void agent.retryInit()} onOpenSettings={() => settings.show()} />{settingsPage}</>;
@@ -235,6 +355,9 @@ export function App() {
       preferredCameraDeviceId={voicePrefs?.voiceCameraDeviceId || undefined}
       interruptBySpeaking={!!voicePrefs?.voiceInterruptBySpeaking}
       callSummary={voicePrefs?.voiceCallSummary !== false}
+      announceChats={voicePrefs?.voiceAnnounceChats !== false}
+      chatActivity={activity}
+      chatTitle={chatTitleOf}
       pushToTalkKey={voicePrefs?.voicePushToTalkKey ?? 'Alt+Space'}
       inputDeviceId={voicePrefs?.voiceInputDeviceId ?? ''}
       toggleCrew={crewWindow.toggle}
@@ -246,8 +369,11 @@ export function App() {
       onApprove={agent.approve}
     >
     <SideChatLauncherContext.Provider value={anchor ? sideChat : null}>
-      <FileViewerProvider>
-      <DesktopChatHost>
+      <FileViewerProvider docked={filesDocked} onDock={dockAvailable ? dockFiles : undefined} onShowDocked={dockFiles} sessionName={agent.state.sessionName}>
+      <TerminalProvider sessionName={agent.state.sessionName}
+        canOpenShell={agent.state.agentMode === 'build' && !agent.state.viewingScheduleRun && !!(agent.state.worktree?.path ?? agent.state.codeWorkspaceFolder)}
+        docked={terminalDocked} onDock={dockAvailable ? dockTerminal : undefined} onUndock={undockTerminal}>
+      <DesktopChatHost canRunCommands={modeRunsCommands(agent.state.agentMode) && !agent.state.viewingScheduleRun}>
       <SessionTitlesProvider value={titleApi}>
       <MessageBranchingProvider value={messageBranching}>
       <MessageQueueProvider value={messageQueue}>
@@ -271,6 +397,8 @@ export function App() {
               onOpenSettings={() => settings.show()}
               crewVisible={crewWindow.visible}
               onToggleCrew={crewWindow.toggle}
+              waitingCount={activity.waiting.length}
+              onOpenInbox={overlays.open.inbox}
             />
             {navigation.sessionSidebarOpen && !compactDock && (
               <SessionSidebar
@@ -281,6 +409,7 @@ export function App() {
                 onTabChange={navigation.changeTab}
                 onSelect={navigation.selectSession}
                 onNew={navigation.createSession}
+                activity={activity}
                 deleteBlocked={agent.processing}
                 onPin={sessionActions.pin}
                 onArchive={sessionActions.archive}
@@ -296,7 +425,13 @@ export function App() {
           isDesignPage={navigation.isDesignPage}
           isDiagramPage={navigation.isDiagramPage}
           isDatahubPage={navigation.isDatahubPage}
-          browserCovered={!!agent.pendingApproval || !!agent.pendingQA || schedule.dialogOpen || settings.open || callCovering}
+          browserCovered={appCovers}
+          browserDocked={browserDocked}
+          onDockBrowser={dockAvailable ? dockBrowser : undefined}
+          onCloseDockedBrowser={undockBrowser}
+          onShowDockedBrowser={dockBrowser}
+          onDockPlan={dockAvailable ? dockPlan : undefined}
+          onDockTasks={dockAvailable ? dockTasks : undefined}
           compactDock={compactDock}
           dedicatedPage={navigation.dedicatedPage}
           state={agent.state}
@@ -345,14 +480,38 @@ export function App() {
           openScheduleDialog={schedule.openDialog}
           openSchedulePage={() => navigateToPage('schedule')}
         />
+        {dockShown && <WorkspaceDock layout={dock.layout} panes={dockPanes} onLayout={dock.setLayout} renderPane={renderDockPane} />}
         {mode && sideChat.open && (
           <SideChatPanel chat={sideChat} mode={mode.label} model={agent.state.model}
-            mainBusy={agent.processing || (!!agent.state.processing && !sideChat.busy)} />
+            mainBusy={agent.processing || (!!agent.state.processing && !sideChat.busy)} sessionName={agent.state.sessionName ?? ''} />
         )}
       </AppShell>
       </div>
       {settingsPage}
-      <CommandPalette open={paletteOpen} items={paletteItems} onClose={() => setPaletteOpen(false)} />
+      <ChangesPane open={changesOpen && !changesDocked} pane={changesPane} pullRequest={isCodeChat ? pullRequest : undefined} busy={agent.processing} onClose={closeChanges}
+        onDock={dockAvailable ? () => { dock.open('changes'); closeChanges(); } : undefined} />
+      {pullRequestEvents.note && (
+        <div role="status" className="fixed bottom-6 left-1/2 z-40 flex max-w-[min(92vw,640px)] -translate-x-1/2 items-center gap-3 rounded-xl border border-amber-400/30 bg-surface-menu px-4 py-2.5 text-xs text-white shadow-xl">
+          <span className="min-w-0 flex-1">{pullRequestEvents.note}</span>
+          <button type="button" onClick={pullRequestEvents.dismiss} className="cursor-pointer rounded-lg border border-white/10 bg-white/[0.06] px-2.5 py-1 text-xs text-white hover:bg-white/[0.12]">OK</button>
+        </div>
+      )}
+      <IssuePicker open={issuesOpen} picker={issuePicker} onClose={closeIssues} />
+      <SkillRecorderDialog open={skillRecorderOpen} recorder={skillRecorder} onClose={closeSkillRecorder} />
+      <RemoteMachinesPanel open={remoteOpen} onClose={closeRemote} startChat={agent.startRemoteChat} />
+      <RaceDialog open={raceOpen} race={race} onClose={closeRace} />
+      <TimelineDialog open={timelineOpen && !timelineDocked} timeline={timeline} busy={agent.processing} onClose={closeTimeline}
+        onDock={dockAvailable && isCodeChat ? () => { dock.open('timeline'); closeTimeline(); } : undefined} />
+      {dockAvailable && popped.map(pane => (
+        <PopoutHost key={pane} title={`FlexCrew · ${PANE_TITLES[pane]}`} onClosed={() => windowClosed(pane)}>{renderPane(pane, true, true)}</PopoutHost>
+      ))}
+      <BudgetPauseBanner pause={agent.state.budgetPause} sessionName={agent.state.sessionName} />
+      <SessionNotesBanner notes={agent.state.sessionNotes?.notes ?? []} />
+      <WorktreeLossDialog pending={sessionActions.worktreeLoss.pending} busy={sessionActions.worktreeLoss.busy} error={sessionActions.worktreeLoss.error}
+        onConfirm={() => void sessionActions.worktreeLoss.confirm()} onKeep={sessionActions.worktreeLoss.keep} />
+      <WaitingInbox open={inboxOpen} activity={activity} onClose={overlays.close.inbox} onOpenChat={navigation.selectSession}
+        titleFor={name => titleFor(name, sessionTitle(name, coworkProjects))} />
+      <CommandPalette open={paletteOpen} items={paletteItems} onClose={overlays.close.palette} />
 
       <ScheduleDialog
         open={schedule.dialogOpen}
@@ -373,6 +532,7 @@ export function App() {
       </MessageBranchingProvider>
       </SessionTitlesProvider>
       </DesktopChatHost>
+      </TerminalProvider>
       </FileViewerProvider>
     </SideChatLauncherContext.Provider>
     </VoiceCallProvider>

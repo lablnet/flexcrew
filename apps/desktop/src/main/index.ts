@@ -3,7 +3,11 @@ import { setFlexCrewSettingsResolver } from '@flexcrew/core/config/env.js';
 import { desktopSettings } from './settings/settingsService.js';
 import { getHypermachine } from '@flexcrew/core/execution/hypermachine/HypermachineManager.js';
 setFlexCrewSettingsResolver(key => desktopSettings.runtimeValue(key));
-import { app, shell, BrowserWindow, Tray, Menu, nativeImage } from 'electron';
+import { app, BrowserWindow, Tray, Menu, nativeImage } from 'electron';
+import { openExternalSafe } from './safeExternal.js';
+import { isApplicationPage, isPopoutPage } from './popoutPage.js';
+import { agentReadiness } from './agentReadiness.js';
+import { shutdownHosts } from './agentHost.js';
 import { join, dirname } from 'path';
 import { existsSync } from 'fs';
 import { fileURLToPath } from 'url';
@@ -12,25 +16,40 @@ import { configureBrowserNetwork } from './browser/browserNetwork.js';
 import { dataHubBrowser } from './browser/datahubBrowser.js';
 import { chromeBridgeServer } from './browser/chromeBridgeServer.js';
 import { trustApplicationContents } from './ipcSecurity.js';
+import { setSshSecretProvider } from '@flexcrew/core/services/remote/askpass.js';
+import { remotePasswords } from './remote/remoteHost.js';
+import { createAgentBrowserBridge } from './browser/datahubAgentBridge.js';
 import { setDataHubBrowserBridge } from '@flexcrew/core/services/datahub/browserBridge.js';
 import { registerIpcHandlers } from './ipc.js';
 import { registerDiagramRenderBridge } from './diagramHandlers.js';
 import { desktopControlService } from './desktopControl/desktopControlService.js';
+import { skillRecorder } from './skillRecorder/skillRecorderRuntime.js';
 import { shutdownAppControl } from '@flexcrew/core/services/appControl/runtime.js';
+import { shutdownDevServers } from '@flexcrew/core/services/preview/runtime.js';
+import { shutdownTerminals } from '@flexcrew/core/services/terminal/runtime.js';
+import { shutdownTestRuns } from '@flexcrew/core/services/testing/runtime.js';
+import { setDesignComparer } from '@flexcrew/core/services/design/compareBridge.js';
+import { createDesktopDesignComparer } from './design/designCompareHost.js';
 import { setBackgroundBrowser } from '@flexcrew/core/services/browser/background/bridge.js';
 import { backgroundBrowserHost } from './browser/backgroundBrowserHost.js';
-import { loadPersistedBackgroundTasks } from '@flexcrew/core/tools/task/taskManager.js';
+import { loadPersistedBackgroundTasks } from '@flexcrew/core/services/tasks/taskManager.js';
 import { installMediaPermissionHandlers } from './voice/voicePermissions.js';
 import { crewWindowManager } from './crew/crewWindow.js';
 import { disposeVoiceRuntimes } from './ipc/voiceHandlers.js';
 import { voicePresenceBus } from './voice/presenceBus.js';
 import { configureLocalSpeechPaths } from '@flexcrew/core/services/voice/server/index.js';
 import {
+  focusPrimaryWindow,
   getPrimaryWebContents,
   getPrimaryWindow,
   registerPrimaryWindow,
+  sendToPrimaryWindow,
   setPrimaryWindowFactory,
 } from './windowRegistry.js';
+import { createDeepLinkQueue, openDeepLink } from './deepLinks.js';
+import { screenshotShortcut, syncScreenshotShortcut } from './capture/captureHost.js';
+import { createDesktopDeepLinkDeps } from './deepLinkHost.js';
+import { DEEP_LINK_SCHEME, findDeepLinkArgument } from '../shared/deepLinks.js';
 
 configureBrowserNetwork(app);
 
@@ -39,9 +58,30 @@ let tray: Tray | null = null;
 let scheduleRuntime: DataHubScheduleRunner | undefined;
 const ownsInstance = app.requestSingleInstanceLock();
 if (!ownsInstance) app.quit();
-app.on('second-instance', () => {
+
+// `flexcrew://` links. Links that arrive before the window exists wait in the queue.
+const deepLinks = createDeepLinkQueue(raw =>
+  openDeepLink(raw, createDesktopDeepLinkDeps({ focus: focusPrimaryWindow, send: sendToPrimaryWindow, window: getPrimaryWindow })),
+);
+/** In development the executable is Electron itself, so the app path must be passed along. */
+function registerDeepLinkProtocol(): void {
+  if (process.defaultApp && process.argv[1]) {
+    app.setAsDefaultProtocolClient(DEEP_LINK_SCHEME, process.execPath, [process.argv[1]]);
+  } else {
+    app.setAsDefaultProtocolClient(DEEP_LINK_SCHEME);
+  }
+}
+// macOS delivers links through `open-url`, also when the link launches the app.
+app.on('open-url', (event, url) => {
+  event.preventDefault();
+  deepLinks.push(url);
+});
+// Windows and Linux start a second instance with the link in its arguments.
+app.on('second-instance', (_event, argv) => {
   getPrimaryWindow()?.show();
   getPrimaryWindow()?.focus();
+  const link = findDeepLinkArgument(argv);
+  if (link) deepLinks.push(link);
 });
 
 function createTray(logoPath: string) {
@@ -74,6 +114,10 @@ function createTray(logoPath: string) {
   tray.setContextMenu(contextMenu);
 }
 
+/** Our own bundled blank page that a popped-out pane is drawn into (`renderer/popout.html`). */
+const isOurApplicationPage = (url: string): boolean => isApplicationPage(url, { bundledDir: join(__dirname, '../renderer'), devOrigin: is.dev ? process.env.ELECTRON_RENDERER_URL : undefined });
+const isOurPopoutPage = (url: string): boolean => isPopoutPage(url, { bundledFile: join(__dirname, '../renderer/popout.html'), devOrigin: is.dev ? process.env.ELECTRON_RENDERER_URL : undefined });
+
 function createWindow(logoPath: string): BrowserWindow {
   const mainWindow = new BrowserWindow({
     width: 1280,
@@ -103,16 +147,45 @@ function createWindow(logoPath: string): BrowserWindow {
   });
   trustApplicationContents(mainWindow.webContents);
   dataHubBrowser.attachWindow(mainWindow);
-  setDataHubBrowserBridge(dataHubBrowser);
+  setDataHubBrowserBridge(createAgentBrowserBridge(dataHubBrowser));
+  // ssh asks for a saved password through its own helper; the secret stays in the main process.
+  setSshSecretProvider((id, addressKey) => remotePasswords.get(id, addressKey));
   setBackgroundBrowser(backgroundBrowserHost);
+  setDesignComparer(createDesktopDesignComparer());
 
   mainWindow.on('ready-to-show', () => {
     mainWindow.show();
   });
 
+  // The application's own pages only: a navigation or redirect elsewhere (a link, a script, a 30x) is cancelled,
+  // so a remote page can never load into a window that has the application's preload.
+  const onlyApplicationPages = (event: { preventDefault(): void }, url: string) => { if (!isOurApplicationPage(url)) event.preventDefault(); };
+  mainWindow.webContents.on('will-navigate', onlyApplicationPages);
+  mainWindow.webContents.on('will-redirect', onlyApplicationPages);
   mainWindow.webContents.setWindowOpenHandler((details) => {
-    shell.openExternal(details.url);
+    // A pane popped out of the dock opens our own bundled blank page; anything else opens externally.
+    if (isOurPopoutPage(details.url)) {
+      return {
+        action: 'allow',
+        // The page only draws React content portalled in by the main window: no preload, no Node, sandboxed.
+        overrideBrowserWindowOptions: {
+          width: 460, height: 680, minWidth: 320, minHeight: 320, autoHideMenuBar: true, backgroundColor: '#0c0c0f',
+          webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, webviewTag: false, preload: join(__dirname, '../preload/popout.cjs') },
+        },
+      };
+    }
+    // Only web and mail addresses go to the system; `file:`, `smb:` and app schemes do not.
+    void openExternalSafe(details.url);
     return { action: 'deny' };
+  });
+  // The pop-out window only ever shows that page: it cannot navigate or open windows, and it is not a
+  // trusted renderer (the pane inside it is drawn by the main window and talks to the app from there).
+  mainWindow.webContents.on('did-create-window', (child) => {
+    child.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    // Only the page we opened may load; any other address, also during the first load, is cancelled.
+    const onlyOurPage = (event: { preventDefault(): void }, url: string) => { if (!isOurPopoutPage(url)) event.preventDefault(); };
+    child.webContents.on('will-navigate', onlyOurPage);
+    child.webContents.on('will-redirect', onlyOurPage);
   });
 
   if (is.dev && process.env.ELECTRON_RENDERER_URL) {
@@ -136,7 +209,7 @@ app.whenReady().then(() => {
   if (!ownsInstance) return;
   electronApp.setAppUserModelId('com.flexcrew.desktop');
   installMediaPermissionHandlers();
-  configureLocalSpeechPaths({ packaged: app.isPackaged, resourcesPath: process.resourcesPath, appPath: app.getAppPath() });
+  configureLocalSpeechPaths({ packaged: app.isPackaged, resourcesPath: process.resourcesPath, devBinRoot: join(app.getAppPath(), '..', '..', 'native', 'voice-stt', 'bin') });
   voicePresenceBus.setTargetProvider(() => [getPrimaryWebContents(), crewWindowManager.webContents]);
   registerDiagramRenderBridge();
   registerIpcHandlers(getPrimaryWindow);
@@ -156,6 +229,11 @@ app.whenReady().then(() => {
 
   setPrimaryWindowFactory(() => createWindow(logoPath));
   createWindow(logoPath);
+  registerDeepLinkProtocol();
+  const launchLink = process.platform === 'darwin' ? undefined : findDeepLinkArgument(process.argv);
+  if (launchLink) deepLinks.push(launchLink);
+  // A link that launched the app waits until the window's chat has started.
+  agentReadiness.whenReady(() => deepLinks.markReady());
   createTray(logoPath);
   try {
     // Shows the Crew only when enabled and not explicitly hidden by the user last time.
@@ -163,6 +241,7 @@ app.whenReady().then(() => {
   } catch (error) {
     console.error('Desktop Crew could not start:', error);
   }
+  syncScreenshotShortcut();
   try {
     scheduleRuntime = getDataHubScheduleRunner();
     scheduleRuntime.start();
@@ -179,16 +258,38 @@ app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
 });
 let nativeShutdownStarted = false;
+/** How long quitting waits for the VM to stop before it quits anyway. */
+const VM_STOP_TIMEOUT_MS = 8000;
+let shutdownsDone = false;
+
 app.on('before-quit', event => {
-  scheduleRuntime?.stop();
-  chromeBridgeServer.stop();
-  desktopControlService.dispose();
-  shutdownAppControl();
-  disposeVoiceRuntimes();
+  // Quitting again after the VM stopped fires this event a second time: the shutdowns below run once.
+  if (!shutdownsDone) {
+    shutdownsDone = true;
+    runShutdowns();
+  }
   if (!nativeShutdownStarted && ['starting', 'running', 'error'].includes(getHypermachine().getStatus().state)) {
     event.preventDefault();
     nativeShutdownStarted = true;
     getHypermachine().cancelCommands();
-    void getHypermachine().stop().finally(() => app.quit());
+    // A VM that does not stop in time must not keep the app from quitting.
+    const timeout = new Promise<void>(resolve => setTimeout(resolve, VM_STOP_TIMEOUT_MS).unref?.());
+    void Promise.race([getHypermachine().stop().catch(() => undefined), timeout]).finally(() => app.quit());
   }
 });
+
+function runShutdowns(): void {
+  scheduleRuntime?.stop();
+  chromeBridgeServer.stop();
+  skillRecorder.dispose();
+  desktopControlService.dispose();
+  shutdownAppControl();
+  shutdownDevServers();
+  shutdownHosts();
+  shutdownTerminals();
+  shutdownTestRuns();
+  // Browser pages (and the window that holds them out of view) must not outlive the app.
+  dataHubBrowser.dispose();
+  screenshotShortcut.dispose();
+  disposeVoiceRuntimes();
+}

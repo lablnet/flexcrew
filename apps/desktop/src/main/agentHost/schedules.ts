@@ -39,6 +39,10 @@ interface ScheduleDependencies {
   isProcessing(): boolean;
   pushState(): void;
   emit(channel: string, payload: unknown): void;
+  /** Stop the turn of the open chat (a run that reached its time cap). */
+  interrupt?(): void;
+  /** Triggered-run options: own worktree, draft pull request, event triggers, time cap. */
+  automation?: import('../schedules/triggeredRuns.js').TriggeredRuns;
 }
 
 export function createDesktopSchedules(deps: ScheduleDependencies) {
@@ -195,12 +199,19 @@ export function createDesktopSchedules(deps: ScheduleDependencies) {
     task: ScheduledTask,
     storeRoot: string,
     ctx: { runId: string; runAt: string; started: number; sessionName: string },
-    snapshot: SessionSnapshot | null
+    snapshot: SessionSnapshot | null,
+    payload?: string
   ): Promise<void> {
     const { runId, runAt, started, sessionName } = ctx;
     const mode = task.agentMode === 'build' ? 'build' : 'cowork';
-    const promptText = `[Scheduled: ${task.name}] ${task.prompt}`;
+    const promptText = deps.automation?.prompt(task, payload) ?? `[Scheduled: ${task.name}] ${task.prompt}`;
     const workspace = scheduleWorkspace(task, mode);
+    // A triggered run is stopped at its time cap; a plain schedule has none.
+    const capMs = deps.automation?.capMs(task) ?? null;
+    let timedOut = false;
+    let overBudget = false;
+    let stopWatchingSpend: () => void = () => undefined;
+    const capTimer = capMs ? setTimeout(() => { timedOut = true; deps.interrupt?.(); }, capMs) : undefined;
 
     try {
       if (task.permissionMode) {
@@ -213,13 +224,27 @@ export function createDesktopSchedules(deps: ScheduleDependencies) {
         connectedDirs: [],
       });
 
+      // The fresh chat moves into its own worktree before anything is sent.
+      await deps.automation?.prepareChat(task);
+      // An unattended run has its own spending cap: at the cap it is stopped, not left waiting for Resume.
+      stopWatchingSpend = deps.automation?.watchSpend(task, sessionName, () => { overBudget = true; deps.interrupt?.(); }) ?? stopWatchingSpend;
+      // The run's permission mode is the one fixed by the schedule. It is set on the run's own
+      // chat after it is (re)opened, because opening a chat starts from the mode in Settings.
+      if (task.permissionMode && session.config && session.boot) {
+        session.config.permissionMode = task.permissionMode;
+        session.boot.agent.config.permissionMode = task.permissionMode;
+      }
+
       emit('agent:scheduled-run', { name: task.name, taskId: task.id, runId });
       const sent = await sendMessage(promptText);
       if (!sent) {
         throw new Error('Could not start the run. Select a workspace folder and try again.');
       }
+      if (timedOut) throw new Error(`The run was stopped at its time limit (${Math.round(capMs! / 60_000)} minutes).`);
+      if (overBudget) throw new Error('The run was stopped at its spending limit.');
 
-      const summary = extractLastAssistantSummary(session.boot!.agent);
+      const pullRequestNote = await deps.automation?.finish(task, session.boot!.agent.workspace.root);
+      const summary = [extractLastAssistantSummary(session.boot!.agent), pullRequestNote].filter(Boolean).join('\n');
       const durationMs = Date.now() - started;
       const finishedAt = new Date().toISOString();
       const provider = getStorageProvider(storeRoot);
@@ -257,6 +282,8 @@ export function createDesktopSchedules(deps: ScheduleDependencies) {
       emit('agent:error', { message });
       throw e;
     } finally {
+      clearTimeout(capTimer);
+      stopWatchingSpend();
       if (snapshot && viewingScheduleRun?.runId !== runId) {
         try {
           await restoreSessionSnapshot(snapshot);
@@ -270,7 +297,7 @@ export function createDesktopSchedules(deps: ScheduleDependencies) {
   }
 
   /** Both cron and manual runs reserve the same session and release it even if setup fails. */
-  function launchScheduledTurn(task: ScheduledTask, storeRoot: string): Promise<void> {
+  function launchScheduledTurn(task: ScheduledTask, storeRoot: string, payload?: string): Promise<void> {
     const sessionName = `sched-${task.id.slice(0, 24)}-${Date.now()}`;
     const snapshot = captureSessionSnapshot();
     activeScheduleRuns.add(task.id);
@@ -278,7 +305,7 @@ export function createDesktopSchedules(deps: ScheduleDependencies) {
     try {
       const ctx = beginScheduleRunRecord(task, storeRoot, sessionName);
       liveScheduleRunSessions.set(ctx.runId, { taskId: task.id, sessionName });
-      return executeScheduleAgentTurn(task, storeRoot, { ...ctx, sessionName }, snapshot)
+      return executeScheduleAgentTurn(task, storeRoot, { ...ctx, sessionName }, snapshot, payload)
         .finally(() => {
           liveScheduleRunSessions.delete(ctx.runId);
           activeScheduleRuns.delete(task.id);
@@ -289,11 +316,17 @@ export function createDesktopSchedules(deps: ScheduleDependencies) {
     }
   }
 
+  /** A run in its own worktree is a Code run, whatever mode the schedule was created in. */
+  function effectiveTask(task: ScheduledTask): ScheduledTask {
+    return deps.automation?.get(task.id)?.worktree ? { ...task, agentMode: 'build' } : task;
+  }
+
   async function executeScheduledTask(
-    task: ScheduledTask,
+    storedTask: ScheduledTask,
     storeRoot: string,
-    options?: { manual?: boolean }
+    options?: { manual?: boolean; payload?: string }
   ): Promise<void> {
+    const task = effectiveTask(storedTask);
     if (!session.boot || !session.config) {
       if (options?.manual) throw new Error('Agent not initialized');
       return;
@@ -307,6 +340,19 @@ export function createDesktopSchedules(deps: ScheduleDependencies) {
         lastRunSummary: 'Agent is busy with another task.',
       }, storeRoot);
       if (options?.manual) throw new Error('Agent is busy — wait for the current task to finish');
+      pushState();
+      return;
+    }
+
+    // A triggered run does not start over the open pull request of its previous run.
+    const blocked = await deps.automation?.blockedReason(task);
+    if (blocked) {
+      getStorageProvider(storeRoot).schedules.updateScheduleRunMeta(task.id, {
+        lastRunAt: new Date().toISOString(),
+        lastRunStatus: 'skipped',
+        lastRunSummary: blocked,
+      }, storeRoot);
+      if (options?.manual) throw new Error(blocked);
       pushState();
       return;
     }
@@ -325,7 +371,7 @@ export function createDesktopSchedules(deps: ScheduleDependencies) {
     }
 
     try {
-      await launchScheduledTurn(task, storeRoot);
+      await launchScheduledTurn(task, storeRoot, options?.payload);
     } catch {
       // Cron runs record errors in history; no rethrow.
     }
@@ -361,16 +407,23 @@ export function createDesktopSchedules(deps: ScheduleDependencies) {
       throw new Error('Agent is busy — wait for the current task to finish');
     }
 
-    const ready = await ensureScheduleWorkspace(found.task, { promptIfMissing: true });
+    const task = effectiveTask(found.task);
+    // "Run now" follows the same rule as a timed run: not over the previous run's open pull request.
+    const blocked = await deps.automation?.blockedReason(task);
+    if (blocked) throw new Error(blocked);
+
+    const ready = await ensureScheduleWorkspace(task, { promptIfMissing: true });
     if (!ready) {
       throw new Error('A workspace folder is required to run this schedule');
     }
 
-    void launchScheduledTurn(found.task, found.storeRoot).catch(() => {
+    // Read before the run starts: opening the run's chat replaces the open one for a moment.
+    const before = readState();
+    void launchScheduledTurn(task, found.storeRoot).catch(() => {
       // Errors are persisted on the run record and emitted via agent:error.
     });
 
-    return readState();
+    return before;
   }
 
   function getScheduleRuns(scheduleId: string): ScheduleRun[] {
@@ -455,6 +508,8 @@ export function createDesktopSchedules(deps: ScheduleDependencies) {
       createdWith: input.createdWith ?? existing?.createdWith ?? 'manual',
     };
 
+    // Validated before anything is saved, so a bad option leaves the schedule as it was.
+    if (input.automation !== undefined) deps.automation?.save(task.id, input.automation);
     saveGlobalSchedule(task);
     startScheduleRunner(storeRoot, runScheduledTask);
     pushState();
@@ -464,9 +519,19 @@ export function createDesktopSchedules(deps: ScheduleDependencies) {
   async function removeScheduledTask(taskId: string): Promise<DesktopAgentState> {
     if (!session.config || !session.boot) throw new Error('Agent not initialized');
     deleteGlobalSchedule(taskId);
+    deps.automation?.remove(taskId);
     startScheduleRunner(globalScheduleStoreRoot(), runScheduledTask);
     pushState();
     return readState();
+  }
+
+  /** Start a schedule because its event happened; resolves when the run has finished. */
+  async function runTriggeredTask(task: ScheduledTask, payload: string): Promise<void> {
+    await executeScheduledTask(task, globalScheduleStoreRoot(), { payload });
+  }
+
+  function isScheduleRunning(taskId: string): boolean {
+    return activeScheduleRuns.has(taskId);
   }
 
   function getSchedules(): ScheduledTask[] {
@@ -476,6 +541,7 @@ export function createDesktopSchedules(deps: ScheduleDependencies) {
   return {
     runScheduleById, getScheduleRuns, viewScheduleRunById, clearViewingScheduleRun,
     saveScheduledTask, removeScheduledTask, getSchedules,
+    runTriggeredTask, isScheduleRunning,
     get viewingScheduleRun() { return viewingScheduleRun; },
     get hasActiveRuns() { return activeScheduleRuns.size > 0; },
     resetView() { viewingScheduleRun = null; },

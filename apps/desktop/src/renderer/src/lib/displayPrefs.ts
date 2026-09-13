@@ -15,8 +15,11 @@ export const INTERFACE_SIZE_PX: Record<InterfaceSize, number> = { compact: 14, d
 
 export const CODE_SIZE_RANGE = { min: 11, max: 16 } as const;
 
+/** Fixed-width stack. A terminal draws a character grid, so it always uses this one, whatever the code font setting says. */
+export const MONO_FONT_STACK = "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace";
+
 const FONT_STACKS: Record<CodeFont, string> = {
-  mono: "ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', monospace",
+  mono: MONO_FONT_STACK,
   system: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif",
 };
 

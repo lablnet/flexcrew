@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { DesktopControlBridge } from '../../types/desktopControl.js';
+import { currentAgentScope } from '../../agent/scope.js';
 
 const context = new AsyncLocalStorage<{
   sessionName: string;
@@ -16,7 +17,8 @@ export function setDesktopControlBridge(next: DesktopControlBridge | null): void
 
 /** Return the currently installed host desktop control adapter, if one is available. */
 export function getDesktopControlBridge(): DesktopControlBridge | null {
-  return context.getStore()?.bridge ?? bridge;
+  const scoped = currentAgentScope()?.bridges.desktopControl;
+  return context.getStore()?.bridge ?? (scoped !== undefined ? scoped : bridge);
 }
 
 /** Read the session identity and cancellation signal scoped to the current async tool call. */

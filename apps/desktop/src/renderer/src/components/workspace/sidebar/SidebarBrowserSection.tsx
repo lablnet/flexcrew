@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
-import { ChevronDown, ChevronUp, Globe, Maximize2, Minimize2, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, Globe, Maximize2, Minimize2, PanelRightOpen, X } from 'lucide-react';
 import { cn } from '@lablnet/ui';
 import { DataHubBrowserPane } from '../../datahub/DataHubBrowserPane.js';
 import { useResizablePanel } from '../../../hooks/useResizablePanel.js';
@@ -21,6 +21,8 @@ interface SidebarBrowserSectionProps {
   browserOpen: boolean;
   browserCovered?: boolean;
   onToggleBrowser?: () => void;
+  /** Move the browser into the dock beside the chat. */
+  onDockBrowser?: () => void;
   defaultHeight?: number;
 }
 
@@ -37,6 +39,7 @@ export function SidebarBrowserSection({
   browserOpen,
   browserCovered = false,
   onToggleBrowser,
+  onDockBrowser,
   defaultHeight = 560,
 }: SidebarBrowserSectionProps) {
   const sectionRef = useRef<HTMLDivElement>(null);
@@ -59,6 +62,11 @@ export function SidebarBrowserSection({
 
   const windowControls = (
     <>
+      {onDockBrowser && (
+        <button type="button" onClick={onDockBrowser} title="Keep the browser open beside the chat" aria-label="Dock browser beside chat" className={windowButton}>
+          <PanelRightOpen className="h-3.5 w-3.5" />
+        </button>
+      )}
       <button
         type="button"
         onClick={panel.toggleMaximize}

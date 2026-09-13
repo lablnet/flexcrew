@@ -1,8 +1,10 @@
 import { type IpcMainInvokeEvent } from 'electron';
 import {
+  clearFinishedBackgroundTasks,
   listBackgroundTasks,
+  readBackgroundTaskOutput,
   stopBackgroundTaskById,
-} from '@flexcrew/core/tools/task/taskManager.js';
+} from '@flexcrew/core/services/tasks/taskManager.js';
 import {
   saveScheduledTask,
   removeScheduledTask,
@@ -11,19 +13,71 @@ import {
   viewScheduleRunById,
   clearViewingScheduleRun,
   getCurrentState,
+  startRemoteChat,
 } from '../agentHost.js';
+import { devServersOf, getDevServerManager } from '@flexcrew/core/services/preview/runtime.js';
+import { remoteHost } from '../remote/remoteHost.js';
+import { readComparePicture } from '../design/designCompareHost.js';
 import type { ScheduleInput } from '../../shared/types/workspace.js';
 
 export function registerTaskAndScheduleHandlers(
   handle: (channel: string, handler: (event: IpcMainInvokeEvent, ...args: any[]) => any) => void
 ): void {
   // Background task management
-  handle('tasks:list', () => listBackgroundTasks());
+  // The open chat's folder only: another chat's tasks are neither listed nor stoppable from this window.
+  const openRoot = (): string => getCurrentState()?.projectRoot ?? '';
+  handle('tasks:list', () => listBackgroundTasks(openRoot()));
 
-  handle('tasks:stop', (_e, taskId: string) => {
-    stopBackgroundTaskById(taskId);
-    return listBackgroundTasks();
+  // The end of a task's log, for the user. The host checks the id against its own tasks.
+  handle('tasks:output', (_e, taskId: unknown) => {
+    const root = getCurrentState()?.projectRoot;
+    return root && typeof taskId === 'string' ? readBackgroundTaskOutput(root, taskId) : '';
   });
+
+  handle('tasks:clear-finished', () => clearFinishedBackgroundTasks(openRoot()));
+
+  handle('tasks:stop', (_e, taskId: unknown) => {
+    if (typeof taskId !== 'string') throw new Error('Invalid task id.');
+    stopBackgroundTaskById(taskId, openRoot());
+    return listBackgroundTasks(openRoot());
+  });
+
+  // Dev servers the agent started with preview_start, for the open chat only. Stopping one is the
+  // user's click on a process this chat started; the chat can never reach another chat's servers.
+  handle('preview:list', () => {
+    const chat = getCurrentState()?.sessionName;
+    return chat ? devServersOf(chat) : [];
+  });
+
+  handle('preview:logs', (_e, name: unknown) => {
+    const chat = getCurrentState()?.sessionName;
+    if (!chat || typeof name !== 'string' || name.length > 100) return '';
+    try {
+      return getDevServerManager().logs(chat, name).output;
+    } catch {
+      return '';
+    }
+  });
+
+  handle('preview:stop', (_e, name: unknown) => {
+    const chat = getCurrentState()?.sessionName;
+    if (chat && typeof name === 'string' && name.length <= 100) getDevServerManager().stop(chat, name);
+    return chat ? devServersOf(chat) : [];
+  });
+
+  // A picture kept by compare_to_design, for its card (the id and side are validated by the host).
+  handle('design-compare:image', (_e, id: unknown, side: unknown) => readComparePicture(id, side));
+
+  // Saved remote machines (SSH, WSL). Each call is the user's own action; the host validates everything.
+  handle('remote:list', () => remoteHost.list());
+  handle('remote:save', (_e, input: unknown) => remoteHost.save(input));
+  handle('remote:delete', (_e, id: unknown) => remoteHost.remove(id));
+  handle('remote:passwords', () => remoteHost.passwordState());
+  handle('remote:set-password', (_e, id: unknown, password: unknown) => remoteHost.setPassword(id, password));
+  handle('remote:forget-password', (_e, id: unknown) => remoteHost.forgetPassword(id));
+  handle('remote:test', (_e, id: unknown) => remoteHost.test(id));
+  handle('remote:start-chat', (_e, id: unknown, folder: unknown) => startRemoteChat(id, folder));
+  handle('remote:shell-line', (_e, id: unknown) => remoteHost.shellLine(id));
 
   // Schedule task management
   handle('agent:save-schedule', async (_e, input: ScheduleInput) => {

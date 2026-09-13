@@ -3,7 +3,7 @@ import { Button, cn } from '@lablnet/ui';
 import type { SettingsSnapshot } from '@flexcrew/core/services/settings/types.js';
 import { useVoiceSettings } from '../../hooks/useVoiceSettings.js';
 import { dispatchAppCommand } from '../../lib/appCommands.js';
-import { CALL_SUMMARY_SETTING, dictationLanguageOptions, optionLabel } from '../../lib/voice/voiceSettingsView.js';
+import { CALL_SUMMARY_SETTING, CHAT_ANNOUNCE_SETTING, dictationLanguageOptions, optionLabel } from '../../lib/voice/voiceSettingsView.js';
 import { OfflineVoiceModelsCard } from './OfflineVoiceModelsCard.js';
 import { SettingsSwitch } from './ModelList.js';
 import { settingsInputClass } from './ProviderSettings.js';
@@ -189,6 +189,14 @@ export function VoiceSettings({ snapshot, disabled, onSaved, onDirty }: VoiceSet
               disabled={locked}
               label={CALL_SUMMARY_SETTING.label}
               onChange={(checked) => vm.update('voiceCallSummary', checked)}
+            />
+          </SettingsRow>
+          <SettingsRow label={CHAT_ANNOUNCE_SETTING.label} description={CHAT_ANNOUNCE_SETTING.description}>
+            <SettingsSwitch
+              checked={vm.announceChatsEnabled}
+              disabled={locked}
+              label={CHAT_ANNOUNCE_SETTING.label}
+              onChange={(checked) => vm.update('voiceAnnounceChats', checked)}
             />
           </SettingsRow>
           <SettingsRow

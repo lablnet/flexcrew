@@ -21,6 +21,10 @@ export type { ApprovalChoice };
  */
 export interface SendMessageResult {
   started: boolean;
+  /** Not started because "Maximum running chats" is reached; the queue offers the message again until a slot is free. */
+  waitingForSlot?: boolean;
+  /** Not started because the call was made for a chat that is no longer the open one. */
+  staleChat?: boolean;
   state: DesktopAgentState | null;
 }
 
@@ -33,6 +37,15 @@ export interface VoiceCallSummaryInput {
 
 /** Outcome of a call summary; `added: false` covers skipped (setting off, too short, chat changed) and failed. */
 export type VoiceCallSummaryResult = import('@flexcrew/core/services/voice/callSummary.js').CallSummaryResult;
+
+/** A save from the editable file pane; `baseRevision` is the revision the edit started from. */
+export interface SaveFileRequest {
+  filePath: string;
+  content: string;
+  baseRevision: import('@flexcrew/core/services/workspace/fileEditing.js').FileRevision;
+  /** The user chose to keep their text over a newer version on disk. */
+  override?: boolean;
+}
 
 export interface AgentApi {
   getVmStatus(): Promise<DesktopAgentState['vmStatus']>;
@@ -310,19 +323,22 @@ export interface AgentApi {
    * Replaces a sent message with edited text and asks the agent again. The previous version stays as an
    * alternative (see ChatMessage.branch). Resolves false if a turn is running or a guard stopped it.
    */
-  editMessage: (messageId: string, text: string) => Promise<boolean>;
+  editMessage: (messageId: string, text: string, sessionName?: string) => Promise<boolean>;
   /** Shows another version of an edited message and the conversation that followed it. */
-  switchMessageVersion: (forkId: string, index: number) => Promise<boolean>;
+  switchMessageVersion: (forkId: string, index: number, sessionName?: string) => Promise<boolean>;
   /** Finds chats whose message text contains the query (min 2 chars), one hit per chat. */
   searchSessions: (query: string) => Promise<SessionSearchHit[]>;
   switchSession: (name: string) => Promise<DesktopAgentState>;
+  /** `keepWorkspace` opens the new chat in the folder the current one uses (follow-up tasks, issues). */
   newSession: (
-    mode?: import('@flexcrew/core/types/agent.js').AgentMode
+    mode?: import('@flexcrew/core/types/agent.js').AgentMode,
+    options?: { keepWorkspace?: boolean }
   ) => Promise<DesktopAgentState>;
   sendMessage: (
     text: string,
     attachmentInputs?: StagedAttachmentInput[],
-    existingAttachments?: MessageAttachment[]
+    existingAttachments?: MessageAttachment[],
+    sessionName?: string
   ) => Promise<SendMessageResult>;
   pickAttachmentFiles: (sessionName: string) => Promise<MessageAttachment[]>;
   pickAttachmentDirectory: (sessionName: string) => Promise<MessageAttachment | null>;
@@ -333,7 +349,7 @@ export interface AgentApi {
   readAttachmentPreview: (
     storedPath: string
   ) => Promise<{ dataUrl?: string; text?: string; isImage: boolean }>;
-  interrupt: () => Promise<DesktopAgentState | null>;
+  interrupt: (sessionName?: string) => Promise<DesktopAgentState | null>;
   approve: (id: string, choice: ApprovalChoice) => void;
   submitQA: (id: string, answers: Record<string, string>) => void;
   cancelQA: (id: string) => void;
@@ -393,6 +409,26 @@ export interface AgentApi {
   stopBackgroundTask: (
     taskId: string
   ) => Promise<import('@flexcrew/core/types/task.js').BackgroundTask[]>;
+  /** The end of a background task's log (bounded text; empty when there is none). */
+  clearFinishedBackgroundTasks: () => Promise<import('@flexcrew/core/types/task.js').BackgroundTask[]>;
+  /** A picture kept by compare_to_design (`design` or `build`), as a data URL; null when it is gone. */
+  listRemoteMachines: () => Promise<import('@flexcrew/core/services/remote/connection.js').RemoteConnection[]>;
+  saveRemoteMachine: (input: unknown) => Promise<import('@flexcrew/core/services/remote/connection.js').RemoteConnection[]>;
+  deleteRemoteMachine: (id: string) => Promise<import('@flexcrew/core/services/remote/connection.js').RemoteConnection[]>;
+  remotePasswordState: () => Promise<{ available: boolean; saved: string[] }>;
+  saveRemotePassword: (id: string, password: string) => Promise<{ available: boolean; saved: string[] }>;
+  forgetRemotePassword: (id: string) => Promise<{ available: boolean; saved: string[] }>;
+  testRemoteMachine: (id: string) => Promise<{ ok: true } | { ok: false; reason: string }>;
+  /** Start a Code chat whose folder is on a saved machine (the folder is checked there first). */
+  startRemoteChat: (id: string, folder: string) => Promise<DesktopAgentState | null>;
+  /** The line that opens a shell on a saved machine; the terminal runs it from the user's click. */
+  remoteShellLine: (id: string) => Promise<string>;
+  designComparePicture: (id: string, side: 'design' | 'build') => Promise<string | null>;
+  backgroundTaskOutput: (taskId: string) => Promise<string>;
+  listDevServers: () => Promise<import('@flexcrew/core/services/preview/DevServerManager.js').PreviewInfo[]>;
+  /** Recent output of one of the open chat's dev servers (bounded text; empty when there is none). */
+  devServerLogs: (name: string) => Promise<string>;
+  stopDevServer: (name: string) => Promise<import('@flexcrew/core/services/preview/DevServerManager.js').PreviewInfo[]>;
   onCanvasUpdated: (
     cb: (data: {
       designDocument: import('@flexcrew/core/types/design.js').DesignDocument | null;
@@ -412,7 +448,7 @@ export interface AgentApi {
   updateCoworkProject: (project: CoworkProject) => Promise<DesktopAgentState>;
   deleteCoworkProject: (id: string) => Promise<DesktopAgentState>;
   importCoworkFromChat: (sessionName?: string) => Promise<DesktopAgentState>;
-  setPermissionMode: (mode: PermissionMode) => Promise<DesktopAgentState>;
+  setPermissionMode: (mode: PermissionMode, sessionName?: string) => Promise<DesktopAgentState>;
   saveSchedule: (input: ScheduleInput) => Promise<DesktopAgentState>;
   deleteSchedule: (id: string) => Promise<DesktopAgentState>;
   runSchedule: (id: string) => Promise<DesktopAgentState>;
@@ -453,6 +489,116 @@ export interface AgentApi {
   onStreamStart: (cb: () => void) => () => void;
   onStreamEnd: (cb: (data: { text: string }) => void) => () => void;
   onToolStart: (cb: (data: { action: string; target: string }) => void) => () => void;
+  /** What the open chat changed, one before/after pair per file. */
+  getSessionChanges: () => Promise<import('@flexcrew/core/services/review/changes.js').SessionChanges>;
+  /** Put one file back as it was. `stale` means it changed after it was shown and nothing was written. */
+  revertSessionFile: (change: import('@flexcrew/core/services/review/changes.js').FileChange, chat?: string) => Promise<import('@flexcrew/core/services/review/changes.js').RevertResult>;
+  /** Give the open Code chat its own Git worktree and continue there. */
+  enableWorktree: (chat?: string) => Promise<DesktopAgentState>;
+  /** Remove a chat's worktree. With work in it, call again with the `work` that was shown to confirm. */
+  cleanupWorktree: (sessionName: string, confirmedLoss?: unknown) => Promise<import('./worktree.js').WorktreeCleanupResult>;
+  /** A suggested next message for the open chat (ghost text; never sent by itself). */
+  onPromptSuggestion: (cb: (data: { sessionName: string; text: string }) => void) => () => void;
+  skillRecorderState: () => Promise<import('./skillRecorder.js').SkillRecorderView>;
+  skillRecorderStart: () => Promise<import('./skillRecorder.js').SkillRecorderStart>;
+  skillRecorderNarrate: (text: string) => Promise<boolean>;
+  skillRecorderStop: () => Promise<import('./skillRecorder.js').SkillRecorderResult>;
+  skillRecorderCancel: () => Promise<void>;
+  skillRecorderSave: (name: string, content: string) => Promise<import('./skillRecorder.js').SkillRecorderSave>;
+  onSkillRecorderState: (cb: (view: import('./skillRecorder.js').SkillRecorderView) => void) => () => void;
+  onSkillRecorderResult: (cb: (result: import('./skillRecorder.js').SkillRecorderResult) => void) => () => void;
+  /** Which chats are working, finished in the background, or waiting for the user. */
+  getSessionActivity: () => Promise<import('../sessionActivity.js').SessionActivity>;
+  /** Stop a chat's task by name (the open chat or one working in the background). */
+  stopSession: (name: string) => Promise<import('../sessionActivity.js').SessionActivity>;
+  onSessionActivity: (cb: (activity: import('../sessionActivity.js').SessionActivity) => void) => () => void;
+  /** Continue the open chat past the spending limit that paused it. */
+  /** A schedule's triggered-run options (own worktree, draft pull request, event trigger, time limit); null for a plain schedule. */
+  scheduleAutomation: (taskId: string) => Promise<import('@flexcrew/core/services/schedule/automation.js').ScheduleAutomation | null>;
+  /** Look at the event triggers now; resolves with how many runs were started (after they finished). */
+  pollScheduleTriggers: () => Promise<number>;
+  /** The open Code chat's turns, with the files each changed. */
+  timelineView: () => Promise<import('./timeline.js').TimelineView>;
+  chatViewList: () => Promise<import('./chatView.js').ChatViewListItem[]>;
+  chatViewRead: (name: string) => Promise<import('./chatView.js').ChatViewSnapshot | null>;
+  besideOpen: (name: string) => Promise<import('./agent.js').DesktopAgentState>;
+  besideClose: () => Promise<void>;
+  openChatWindow: (name: string) => Promise<void>;
+  onOpenChatInMain: (cb: (event: { sessionName: string }) => void) => () => void;
+  besideState: (name: string) => Promise<import('./agent.js').DesktopAgentState | null>;
+  besideSend: (name: string, text: string, attachments?: import('@flexcrew/core/types/attachment.js').MessageAttachment[]) => Promise<{ started: boolean; state: import('./agent.js').DesktopAgentState | null }>;
+  besideInterrupt: (name: string) => Promise<void>;
+  besideApprove: (name: string, id: string, choice: 'once' | 'always' | 'deny') => Promise<void>;
+  onBesideEvent: (cb: (event: { sessionName: string; channel: string; payload: unknown }) => void) => () => void;
+  /** The chat shown beside the open one was opened in the main window or moved to its own window. */
+  onBesideTaken: (cb: (event: { sessionName: string }) => void) => () => void;
+  /** What one turn changed. */
+  timelineChanges: (turn: number) => Promise<import('./timeline.js').TurnChangeView[]>;
+  /** Fork the chat after a turn into a new chat with its own worktree; the original is untouched. */
+  restoreFilesToTurn: (turn: number, chat?: string) => Promise<{ restored: number; removed: number; backup: string | null; note: string }>;
+  forkFromTurn: (turn: number, chat?: string) => Promise<{ sessionName: string; state: DesktopAgentState | null }>;
+  /** Models that can race and why a race cannot run in the open chat's folder. */
+  raceOptions: () => Promise<import('./race.js').RaceOptions>;
+  /** Start the same task in one new Code chat per model, each in its own worktree. */
+  startRace: (input: { models: string[]; prompt: string }) => Promise<{ group: import('@flexcrew/core/services/race/raceGroup.js').RaceGroup; state: DesktopAgentState | null }>;
+  listRaces: () => Promise<import('@flexcrew/core/services/race/raceGroup.js').RaceGroup[]>;
+  raceReport: (id: string) => Promise<import('./race.js').RaceReport>;
+  /** Keep one candidate; the others are archived (nothing is deleted). */
+  runRaceTests: (id: string) => Promise<string[]>;
+  keepRaceCandidate: (id: string, sessionName: string) => Promise<import('@flexcrew/core/services/race/raceGroup.js').RaceGroup>;
+  /** Whether issues can be offered for the open Code chat's repository, and why not. */
+  issuesAvailability: () => Promise<import('@flexcrew/core/services/git/issues.js').IssuesAvailability>;
+  listIssues: () => Promise<import('@flexcrew/core/services/git/pullRequests.js').IssueSummary[]>;
+  /** Prepare the open chat for an issue (worktree when it is fresh) and get the first message for the composer. */
+  startFromIssue: (number: number) => Promise<{ prompt: string; branch: string | null; state: DesktopAgentState | null }>;
+  /** Pull request of the open Code chat: what can be done, its state and checks. */
+  pullRequestStatus: () => Promise<import('./pullRequest.js').PullRequestView>;
+  /** A title and description suggested from the branch's commits. */
+  suggestPullRequest: () => Promise<{ title: string; body: string }>;
+  /** The assistant's draft (the plain draft from the commits when it cannot write one). */
+  draftPullRequest: () => Promise<{ title: string; body: string; fromModel: boolean }>;
+  /** Push the branch and open the pull request (or the host's page when FlexCrew cannot create it). */
+  createPullRequest: (input: { title: string; body: string; draft: boolean }, chat?: string) => Promise<import('./pullRequest.js').CreatePullRequestOutcome>;
+  savePullRequestToken: (kind: string, host: string, token: string) => Promise<import('./pullRequest.js').PullRequestView>;
+  forgetPullRequestToken: (kind: string, host: string) => Promise<import('./pullRequest.js').PullRequestView>;
+  setPullRequestHostKind: (host: string, kind: string) => Promise<import('./pullRequest.js').PullRequestView>;
+  mergePullRequestWhenReady: (chat?: string) => Promise<import('./pullRequest.js').PullRequestView>;
+  setPullRequestAutoFix: (on: boolean, chat?: string) => Promise<import('./pullRequest.js').PullRequestView>;
+  onPullRequestEvent: (cb: (event: import('./pullRequest.js').PullRequestEvent) => void) => () => void;
+  /** Remove a message another chat left for the open chat. */
+  dismissSessionNote: (noteId: string) => Promise<DesktopAgentState | null>;
+  /** Let the open chat refuse (or accept again) messages from other chats. */
+  setSessionNotesBlocked: (blocked: boolean) => Promise<DesktopAgentState | null>;
+  resumeBudget: (sessionName?: string) => Promise<DesktopAgentState | null>;
+  /** Raise the limit that paused the open chat (saved in Settings) and continue. */
+  raiseBudgetLimit: (sessionName?: string) => Promise<DesktopAgentState | null>;
+  listCaptureSources: () => Promise<import('./capture.js').CaptureSourceList>;
+  captureSource: (id: string) => Promise<import('./capture.js').CaptureResult>;
+  /** Shows the region overlay and resolves when the user has dragged an area or cancelled. */
+  captureRegion: () => Promise<import('./capture.js').CaptureResult>;
+  openCapturePermissionSettings: () => Promise<void>;
+  /** A screenshot taken with the global shortcut, already staged for the open chat. */
+  onScreenshotCaptured: (cb: (attachments: MessageAttachment[]) => void) => () => void;
+  onScreenshotProblem: (cb: (result: import('./capture.js').CaptureResult) => void) => () => void;
+  openEditableFile: (filePath: string) => Promise<import('@flexcrew/core/services/workspace/fileEditing.js').OpenedFile>;
+  saveEditableFile: (request: SaveFileRequest) => Promise<import('@flexcrew/core/services/workspace/fileEditing.js').SaveResult>;
+  /** Run one command line in the open chat's terminal (Code: this computer, Cowork: the VM). */
+  terminalRun: (command: string, tabId?: string) => Promise<import('@flexcrew/core/types/terminal.js').TerminalTabInfo>;
+  /** Open another shell tab for the open Code chat. */
+  terminalOpen: (cols?: number, rows?: number) => Promise<import('@flexcrew/core/types/terminal.js').TerminalTabInfo>;
+  terminalResize: (tabId: string, cols: number, rows: number) => Promise<void>;
+  terminalSnapshot: () => Promise<import('@flexcrew/core/types/terminal.js').TerminalSnapshot>;
+  terminalInput: (tabId: string, data: string) => Promise<void>;
+  terminalStop: (tabId: string) => Promise<void>;
+  terminalCloseTab: (tabId: string) => Promise<void>;
+  testCommands: () => Promise<{ commands: import('@flexcrew/core/services/testing/testCommands.js').OfferedTestCommand[]; problem?: string }>;
+  testRunState: () => Promise<import('@flexcrew/core/services/testing/testRunManager.js').TestRunState>;
+  runTests: (name?: string, failure?: number) => Promise<import('@flexcrew/core/services/testing/testRunManager.js').TestRunState>;
+  stopTests: () => Promise<import('@flexcrew/core/services/testing/testRunManager.js').TestRunState>;
+  onTestRunEvent: (cb: (state: import('@flexcrew/core/services/testing/testRunManager.js').TestRunState) => void) => () => void;
+  onTerminalEvent: (cb: (event: import('@flexcrew/core/types/terminal.js').TerminalEvent) => void) => () => void;
+  /** A `flexcrew://` link the host has already validated (and, for a folder, confirmed). */
+  onDeepLink: (cb: (action: import('../deepLinks.js').DeepLinkAction) => void) => () => void;
   onBrowserOpened: (cb: (data: { sessionName?: string }) => void) => () => void;
   onApprovalNeeded: (
     cb: (data: { id: string; type: string; details: string }) => void
@@ -529,7 +675,7 @@ export interface AgentApi {
   sendGeminiLiveToolResponse: (callId: string, name: string, output: string) => Promise<boolean>;
   stopGeminiLive: () => Promise<boolean>;
   onGeminiLiveEvent: (cb: (event: import('./voice.js').GeminiLiveEvent) => void) => () => void;
-  runVoiceAgentTask: (task: string) => Promise<string>;
+  runVoiceAgentTask: (task: string, options?: { newSession?: boolean }) => Promise<string>;
   sendVoiceCascadeTurn: (input: {
     text: string;
     attachments?: MessageAttachment[];
@@ -630,5 +776,7 @@ declare global {
   interface Window {
     agentApi: AgentApi;
     crewApi?: import('./voice.js').CrewWindowApi;
+    /** Present only in a window that shows one chat (`preload/chatWindow.ts`). */
+    chatWindowApi: import('./chatWindow.js').ChatWindowApi;
   }
 }

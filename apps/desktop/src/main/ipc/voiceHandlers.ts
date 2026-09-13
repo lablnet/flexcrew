@@ -37,6 +37,7 @@ import { focusPrimaryWindow, getPrimaryWindow, sendToPrimaryWindow } from '../wi
 import { validateExistingAttachments } from '../attachmentValidation.js';
 import {
   parseAgentTask,
+  parseAgentTaskOptions,
   parseCallSummaryInput,
   parseCapabilitiesOverride,
   parseCascadeTurn,
@@ -234,7 +235,7 @@ export function registerVoiceAndCrewHandlers(handle: HandleFn): void {
   });
 
   // ---- Agent tool bridge, Cascade voice turns & unified transcript persistence ----
-  handle('voice:run-agent-task', (_e, task: unknown) => {
+  handle('voice:run-agent-task', (_e, task: unknown, options?: unknown) => {
     let parsed: string;
     try {
       parsed = parseAgentTask(task);
@@ -242,7 +243,7 @@ export function registerVoiceAndCrewHandlers(handle: HandleFn): void {
       // The realtime model gets a structured error instead of an IPC rejection.
       return JSON.stringify({ ok: false, error: error instanceof Error ? error.message : 'Invalid task.' });
     }
-    return runVoiceAgentTask(parsed);
+    return runVoiceAgentTask(parsed, parseAgentTaskOptions(options));
   });
 
   handle('voice:send-cascade-turn', async (_e, rawInput: unknown) => {

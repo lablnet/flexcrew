@@ -7,6 +7,7 @@ import type { MainView } from '../../../shared/types/workspace.js';
 import type { DeliverableFile } from '../../../shared/types/chat.js';
 import { ChatHeader } from '../components/chat/ChatHeader.js';
 import { ChatView } from '../components/chat/ChatView.js';
+import { TerminalDrawer, TerminalToggle } from '../components/terminal/TerminalDrawer.js';
 import { InputBar } from '../components/chat/InputBar.js';
 import { SubagentPanel } from '../components/chat/SubagentPanel.js';
 import { ScheduleRunBanner } from '../components/shell/ScheduleRunBanner.js';
@@ -41,7 +42,11 @@ interface AgentChatPageProps {
   skills?: SkillInfo[];
   subagents: SubagentEntry[];
   deliverables?: DeliverableFile[];
+  /** The machine this chat works on, when its folder is on another computer. */
+  remote?: { machine: string; folder: string };
   permissionMode?: PermissionMode;
+  /** The Worktree toggle of the open chat. */
+  worktree?: import('../../../shared/types/worktree.js').WorktreeState;
   onSetPermissionMode?: (mode: PermissionMode) => void;
   viewingScheduleRun?: ViewingScheduleRun | null;
   onModeChange: (mode: AgentMode) => void;
@@ -78,6 +83,7 @@ export function AgentChatPage({
   skills,
   subagents,
   permissionMode,
+  worktree,
   onSetPermissionMode,
   viewingScheduleRun,
   onModeChange,
@@ -92,6 +98,7 @@ export function AgentChatPage({
   onPickWorkspace,
   pickingWorkspace,
   deliverables = [],
+  remote,
 }: AgentChatPageProps) {
   const { showPreview, togglePreview, activeArtifactUrl, setActiveArtifactUrl } = useChatLayout(deliverables, `${projectRoot}:${sessionName}`);
 
@@ -110,6 +117,7 @@ export function AgentChatPage({
         onConnectFolders={onConnectFolders}
         previewOpen={showPreview}
         onTogglePreview={togglePreview}
+        remote={remote}
       />
 
       {viewingScheduleRun && (
@@ -160,11 +168,14 @@ export function AgentChatPage({
               commands={commands}
               skills={skills}
               permissionMode={permissionMode}
+              worktree={worktree}
               onSetPermissionMode={onSetPermissionMode}
               onInterrupt={onInterrupt}
               onPickWorkspace={onPickWorkspace}
               pickingWorkspace={pickingWorkspace}
             />
+          <TerminalToggle />
+          <TerminalDrawer />
         </div>
 
         {showPreview && (

@@ -10,7 +10,8 @@
     "dev": "node scripts/ensure-electron.mjs --required && electron-vite dev",
     "build": "electron-vite build",
     "start": "node scripts/ensure-electron.mjs --required && electron-vite preview",
-    "test": "pnpm --filter @flexcrew/core exec node --import tsx --test ../../apps/desktop/tests/voice-and-crews.test.ts ../../apps/desktop/tests/voice-security.test.ts ../../apps/desktop/tests/voice-renderer-units.test.ts ../../apps/desktop/tests/voice-settings-view.test.ts ../../apps/desktop/tests/voice-read-aloud.test.ts ../../apps/desktop/tests/voice-mic-test.test.ts ../../apps/desktop/tests/voice-cascade-hangup.test.ts ../../apps/desktop/tests/voice-call-summary.test.ts ../../apps/desktop/tests/voice-text-highlight.test.ts ../../apps/desktop/tests/voice-crew-approvals.test.ts ../../apps/desktop/tests/attachment-validation.test.ts ../../apps/desktop/tests/chat-import.test.ts ../../apps/desktop/tests/finance-portfolio-view.test.ts",
+    "test:unit": "pnpm --filter @flexcrew/core exec vitest run --root ../../apps/desktop",
+    "test": "pnpm run test:unit && pnpm --filter @flexcrew/core exec node --import tsx --test ../../apps/desktop/tests/voice-and-crews.test.ts ../../apps/desktop/tests/voice-security.test.ts ../../apps/desktop/tests/voice-renderer-units.test.ts ../../apps/desktop/tests/voice-settings-view.test.ts ../../apps/desktop/tests/voice-read-aloud.test.ts ../../apps/desktop/tests/voice-mic-test.test.ts ../../apps/desktop/tests/voice-cascade-hangup.test.ts ../../apps/desktop/tests/voice-call-summary.test.ts ../../apps/desktop/tests/voice-text-highlight.test.ts ../../apps/desktop/tests/voice-crew-approvals.test.ts ../../apps/desktop/tests/attachment-validation.test.ts ../../apps/desktop/tests/chat-import.test.ts ../../apps/desktop/tests/finance-portfolio-view.test.ts",
     "test:runtime": "node --test scripts/ensure-electron.test.mjs",
     "build:native-helper": "node scripts/build-native-helper.mjs",
     "build:native-helper:mac": "mkdir -p ../../native/desktop-control/bin/darwin && swiftc -O -framework AppKit -framework ApplicationServices -framework CoreGraphics -framework ScreenCaptureKit ../../native/desktop-control/mac/Sources/main.swift -o ../../native/desktop-control/bin/darwin/flexcrew-desktop-helper",
@@ -23,6 +24,7 @@
     "test:background-browser": "pnpm --filter @flexcrew/core build && node scripts/test-background-browser.mjs",
     "test:datahub-browser": "pnpm --filter @flexcrew/core build && pnpm build && node scripts/test-datahub-browser.mjs",
     "test:finance": "pnpm --filter @flexcrew/core build && pnpm build && node scripts/test-finance-workspace.mjs",
+    "test:code-workspace": "pnpm --filter @flexcrew/core build && pnpm build && node scripts/test-code-workspace.mjs",
     "test:chat-import": "pnpm --filter @flexcrew/core build && pnpm build && node scripts/test-chat-import.mjs",
     "test:settings": "pnpm --filter @flexcrew/core build && pnpm build && node scripts/test-settings.mjs",
     "test:general-settings": "pnpm --filter @flexcrew/core build && pnpm build && node scripts/test-general-settings.mjs",
@@ -44,12 +46,16 @@
     "@huggingface/transformers": "^3.8.1",
     "@lablnet/ui": "^1.0.1",
     "@monaco-editor/react": "^4.7.0",
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/xterm": "6.0.0",
     "better-sqlite3": "^12.11.1",
+    "dockview": "^8.9.1",
     "kokoro-js": "^1.2.1",
     "lucide-react": "^0.562.0",
     "mermaid": "^12.3.0",
     "monaco-editor": "^0.57.0",
     "node-cron": "^3.0.3",
+    "node-pty": "1.1.0",
     "playwright-core": "^1.65.1",
     "react": "^19.2.7",
     "react-dom": "^19.2.7",
@@ -77,6 +83,14 @@
   "build": {
     "appId": "com.flexcrew.desktop",
     "productName": "FlexCrew",
+    "protocols": [
+      {
+        "name": "FlexCrew",
+        "schemes": [
+          "flexcrew"
+        ]
+      }
+    ],
     "mac": {
       "hardenedRuntime": true,
       "entitlements": "build/entitlements.mac.plist",
@@ -93,6 +107,7 @@
       "**/@flexcrew/core/skills/**",
       "**/node_modules/onnxruntime-node/**",
       "**/node_modules/sharp/**",
+      "**/node_modules/node-pty/**",
       "**/node_modules/@img/**"
     ],
     "extraResources": [

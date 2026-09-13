@@ -1,6 +1,4 @@
 import { z } from 'zod';
-import * as fs from 'fs';
-import * as path from 'path';
 import { CoreTool } from '../base.js';
 import { ProjectMatch } from '../../types/system.js';
 
@@ -32,8 +30,7 @@ export class DetectProjectTypeTool extends CoreTool<typeof detectProjectTypeSche
     const detected: ProjectMatch[] = [];
 
     for (const ind of indicators) {
-      const fullPath = path.join(ws.root, ind.file);
-      if (fs.existsSync(fullPath)) {
+      if (ws.io.existsSync(ws.path.join(ws.root, ind.file))) {
         detected.push(ind);
       }
     }

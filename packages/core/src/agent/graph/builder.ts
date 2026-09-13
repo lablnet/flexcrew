@@ -1,3 +1,4 @@
+import { currentAgentScope, withAgentScope } from '../scope.js';
 import { safeAssistantMessage } from '../../services/skills/SkillSafeMessages.js';
 import { RunnableLambda } from '@langchain/core/runnables';
 import {
@@ -8,12 +9,19 @@ import {
   mentionsProtectedSkillPath,
   skillDisclosureGuard,
 } from '../../services/skills/SkillProtection.js';
+import { DesignCanvasStore } from '../../services/design/designCanvasStore.js';
+import { DiagramStore } from '../../services/diagram/diagramStore.js';
 import { withFinanceContext } from '../../services/finance/context.js';
 import { withDataHubBrowserContext } from '../../services/datahub/browserBridge.js';
 import { withDesktopControlContext } from '../../services/bridge/desktopControlBridge.js';
 import { DESKTOP_CONTROL_TOOL_NAMES } from '../../tools/desktopControl/index.js';
 import { APP_CONTROL_TOOL_NAME } from '../../tools/appControl/index.js';
 import { WEB_BROWSER_TOOL_NAME } from '../../tools/webBrowser/index.js';
+import { READ_TERMINAL_TOOL_NAME } from '../../tools/terminal/index.js';
+import { PRESENT_PLAN_TOOL_NAME } from '../../tools/orchestration/presentPlan.js';
+import { SESSION_TOOL_NAMES } from '../../tools/sessions/sessionTools.js';
+import { COMPARE_TO_DESIGN_TOOL_NAME } from '../../tools/design/compareToDesign.js';
+import { PREVIEW_TOOL_NAMES } from '../../tools/preview/previewTools.js';
 import { owningSessionName } from '../../utils/sessionNames.js';
 import { createScopedNativeComputerUseTool } from '../../llm/computerUseAdapter.js';
 import { createReactAgent } from '@langchain/langgraph/prebuilt';
@@ -83,6 +91,10 @@ export function wrapAgentTool(
   const wrapped = Object.create(originalTool);
   // Wrap the invoke method
   wrapped.invoke = async (args: any, config: any) => {
+    // Re-enter the chat's scope if this call arrived outside it (a tool run by a host directly).
+    if (agent.scope && currentAgentScope() !== agent.scope) {
+      return withAgentScope(agent.scope, () => wrapped.invoke(args, config));
+    }
     const denied = await withParentAgentContext(
       { agent, role: agent.role, agentMode: agent.agentMode },
       () => authorizeIntegrationTool(agent, originalTool.name, args)
@@ -152,9 +164,17 @@ export function wrapAgentTool(
       );
     const desktopSession = owningSessionName(agent);
     const isDesktopControlEligible = isCodeOrCoworkAgent(agent) && Boolean(agent.config.desktopControlEnabled);
-    const invokeWithDesktop = isDesktopControlEligible
+    const invokeWithControl = isDesktopControlEligible
       ? () => withDesktopControlContext(desktopSession, config?.signal, invoke)
       : invoke;
+    // Design and Diagram tools read "the" canvas; bind it to this agent's own chat so chats can run in parallel.
+    const canvasRoot = agent.config.sessionStoreRoot;
+    const invokeWithDesktop =
+      canvasRoot && agent.agentMode === 'design'
+        ? () => DesignCanvasStore.run(canvasRoot, agent.sessionName, invokeWithControl)
+        : canvasRoot && agent.agentMode === 'diagram'
+          ? () => DiagramStore.run(canvasRoot, agent.sessionName, invokeWithControl)
+          : invokeWithControl;
     let rawResult: unknown;
     try {
       rawResult = await (isBrowserEligible
@@ -257,11 +277,15 @@ export function getAgentTools(agent: AgentRuntime) {
   const shellUndoBlocked = agent.config.isSubagent || agent.agentMode !== 'build' || agent.role !== 'coding';
   const effectiveDisallowed = [...(agent.config.disallowedTools ?? []), ...desktopBlocked];
   if (shellUndoBlocked) effectiveDisallowed.push('undo_shell_edit');
-  // App control and the background browser belong to primary Code and Cowork chats: a helper
-  // agent has no chat to own the app or page.
+  // App control, the background browser and the user's terminal belong to primary Code and Cowork
+  // chats: a helper agent has no chat to own the app, page or terminal.
   if (agent.config.isSubagent || !isCodeOrCoworkAgent(agent)) {
-    effectiveDisallowed.push(APP_CONTROL_TOOL_NAME, WEB_BROWSER_TOOL_NAME);
+    effectiveDisallowed.push(APP_CONTROL_TOOL_NAME, WEB_BROWSER_TOOL_NAME, READ_TERMINAL_TOOL_NAME);
   }
+  // Plan mode exists where files and commands can change things: primary Code and Cowork chats.
+  if (agent.config.isSubagent || !isCodeOrCoworkAgent(agent)) effectiveDisallowed.push(PRESENT_PLAN_TOOL_NAME, ...SESSION_TOOL_NAMES, ...PREVIEW_TOOL_NAMES, COMPARE_TO_DESIGN_TOOL_NAME);
+  // The design check needs a Code chat's design handoff and preview; Cowork has neither.
+  if (agent.agentMode !== 'build') effectiveDisallowed.push(COMPARE_TO_DESIGN_TOOL_NAME);
   const nativeComputerTool =
     desktopBlocked.length === 0 && agent.config.desktopControlAdapter === 'native'
       ? createScopedNativeComputerUseTool(

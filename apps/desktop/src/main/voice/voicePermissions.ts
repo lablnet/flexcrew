@@ -22,6 +22,8 @@ const APPLICATION_PERMISSIONS = new Set([
   'display-capture',
   'mediaKeySystem',
   'notifications',
+  // Copy buttons (`navigator.clipboard.writeText`). Writing only; reading the clipboard stays denied.
+  'clipboard-sanitized-write',
 ]);
 
 /** The Desktop Crew only records microphone audio for quick dictation. */

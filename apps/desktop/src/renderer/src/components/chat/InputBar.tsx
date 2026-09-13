@@ -3,6 +3,8 @@ import { CHAT_COLUMN_WIDTH } from '@flexcrew/ui';
 import { useSlashCommandMenu } from '../../hooks/useSlashCommandMenu.js';
 import { useSkillMentionMenu } from '../../hooks/useSkillMentionMenu.js';
 import { PermissionModeMenu } from './PermissionModeMenu.js';
+import { WorktreeToggle } from './WorktreeToggle.js';
+import { StartFromButtons } from './StartFromButtons.js';
 import { workspaceFolderLabel } from './workspaceFolderLabel.js';
 import { useState, useRef, useEffect, useMemo, useCallback } from 'react';
 import { ModelPicker } from '../settings/ModelPicker.js';
@@ -16,6 +18,10 @@ import { useDesktopChatInput } from '../../hooks/useDesktopChatInput.js';
 import { useVoiceCallLauncher } from '../../contexts/VoiceCallContext.js';
 import { AttachmentStrip } from './attachments/AttachmentStrip.js';
 import { AddAttachmentMenu } from './attachments/AddAttachmentMenu.js';
+import { ScreenshotDialog } from './attachments/ScreenshotDialog.js';
+import { useScreenshotCapture } from '../../hooks/useScreenshotCapture.js';
+import { usePromptSuggestion } from '../../hooks/usePromptSuggestion.js';
+import { SUGGESTION_HINT } from '../../lib/promptSuggestion.js';
 import { VoiceInputButton } from './attachments/VoiceInputButton.js';
 import { DictationStatusStrip } from './attachments/DictationStatusStrip.js';
 import type { WorkspaceTab } from '../../lib/workspacePicker.js';
@@ -45,6 +51,8 @@ interface InputBarProps {
   commands: SlashCommandInfo[];
   skills?: SkillInfo[];
   permissionMode?: PermissionMode;
+  /** The Worktree toggle of the open chat (Code chats in a Git folder). */
+  worktree?: import('../../../../shared/types/worktree.js').WorktreeState;
   onSetPermissionMode?: (mode: PermissionMode) => void;
   onInterrupt: () => void;
   onPickWorkspace?: (tab: WorkspaceTab) => void;
@@ -62,6 +70,7 @@ export function InputBar({
   commands,
   skills = [],
   permissionMode,
+  worktree,
   onSetPermissionMode,
   onInterrupt,
   onPickWorkspace,
@@ -102,6 +111,7 @@ export function InputBar({
     showAddMenu,
     setShowAddMenu,
     pendingAttachments,
+    addAttachments,
     removeAttachment,
     pickFiles,
     pickDirectory,
@@ -117,6 +127,8 @@ export function InputBar({
     busy: processing || sideBusy,
     onSend: queue.submit,
   });
+
+  const screenshot = useScreenshotCapture({ addAttachments, fieldRef: textareaRef });
 
   const composer = useQueueingComposer({
     queue,
@@ -170,6 +182,8 @@ export function InputBar({
     el.focus();
   });
 
+  const suggestion = usePromptSuggestion({ sessionName, draft: text, processing, setDraft: setText, baseKeyDown: onKeyDown });
+
   const onInput = () => {
     const el = textareaRef.current;
     if (!el) return;
@@ -214,10 +228,11 @@ export function InputBar({
           ref={textareaRef}
           value={text}
           onChange={(e) => setText(e.target.value)}
-          onKeyDown={onKeyDown}
+          onKeyDown={suggestion.onKeyDown}
           onPaste={(e) => void onPaste(e)}
           onInput={onInput}
-          placeholder={queue.waiting ? composer.waitingPlaceholder : PLACEHOLDER[activeTab]}
+          placeholder={queue.waiting ? composer.waitingPlaceholder : suggestion.text ? `${suggestion.text}   (${SUGGESTION_HINT})` : PLACEHOLDER[activeTab]}
+          aria-description={suggestion.text ? `Suggested message: ${suggestion.text}. Press Tab to use it.` : undefined}
           rows={1}
           className="max-h-40 min-h-[24px] w-full resize-none bg-transparent text-sm leading-relaxed text-white placeholder:text-subtle/60 focus:outline-none disabled:opacity-50 mb-3"
         />
@@ -230,6 +245,7 @@ export function InputBar({
                   open={showAddMenu}
                   onOpenChange={setShowAddMenu}
                   onAddFiles={() => void pickFiles()}
+                  onScreenshot={screenshot.open}
                   onSetWorkspace={pickWorkspaceFolder}
                   showSetWorkspace
                   setWorkspaceLabel="Add workspace folders"
@@ -262,6 +278,7 @@ export function InputBar({
                   open={showAddMenu}
                   onOpenChange={setShowAddMenu}
                   onAddFiles={() => void pickFiles()}
+                  onScreenshot={screenshot.open}
                   onSetWorkspace={pickWorkspaceFolder}
                   onAddDirectory={() => void pickDirectory()}
                   showSetWorkspace
@@ -280,6 +297,9 @@ export function InputBar({
                   </span>
                 </button>
 
+                <WorktreeToggle state={worktree} chat={sessionName} />
+                <StartFromButtons state={worktree} />
+
                 <PermissionModeMenu
                   askMode={askMode}
                   setAskMode={handleSetAskMode}
@@ -293,6 +313,7 @@ export function InputBar({
                   open={showAddMenu}
                   onOpenChange={setShowAddMenu}
                   onAddFiles={() => void pickFiles()}
+                  onScreenshot={screenshot.open}
                   onSetWorkspace={pickWorkspaceFolder}
                   showSetWorkspace
                   setWorkspaceLabel="Choose design folder"
@@ -321,6 +342,7 @@ export function InputBar({
                   open={showAddMenu}
                   onOpenChange={setShowAddMenu}
                   onAddFiles={() => void pickFiles()}
+                  onScreenshot={screenshot.open}
                   onSetWorkspace={pickWorkspaceFolder}
                   showSetWorkspace
                   setWorkspaceLabel="Attach codebase folder"
@@ -348,6 +370,7 @@ export function InputBar({
                 open={showAddMenu}
                 onOpenChange={setShowAddMenu}
                 onAddFiles={() => void pickFiles()}
+                onScreenshot={screenshot.open}
               />
             )}
           </div>
@@ -400,6 +423,7 @@ export function InputBar({
         </div>
       </div>
 
+      <ScreenshotDialog screenshot={screenshot} />
     </div>
   );
 }

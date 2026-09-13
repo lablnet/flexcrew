@@ -1,3 +1,4 @@
+import { sessionRuntimes } from './sessionRuntimes.js';
 import { setLocalAgentRunner } from '@flexcrew/core/llm/localAgent.js';
 import { runLocalAgent } from '../localAgents/runner.js';
 import { desktopSettings } from '../settings/settingsService.js';
@@ -7,8 +8,12 @@ import { setFlexCrewSettingsResolver } from '@flexcrew/core/config/env.js';
 import { dataHubBrowser } from '../browser/datahubBrowser.js';
 import { desktopControlService } from '../desktopControl/desktopControlService.js';
 import { closeAppControlForOwner } from '@flexcrew/core/services/appControl/runtime.js';
+import { closeDevServersForOwner } from '@flexcrew/core/services/preview/runtime.js';
+import { closeTerminalsForOwner } from '@flexcrew/core/services/terminal/runtime.js';
+import { closeTestRunsForOwner } from '@flexcrew/core/services/testing/runtime.js';
 import { getBrowserAccessPolicy } from '@flexcrew/core/services/browser/background/bridge.js';
-import { shell, clipboard, Notification } from 'electron';
+import { clipboard, Notification } from 'electron';
+import { openExternalSafe } from '../safeExternal.js';
 import {
   clearFinanceWorkspace,
   providerCatalog,
@@ -23,6 +28,8 @@ import {
   isCoworkSessionName,
   projectIdFromCoworkSession,
   getCoworkPermissionMode,
+  buildCoworkProjectSystemPrompt,
+  isCoworkFolderGranted,
   getCoworkWorkspaceFolder,
   getCoworkConnectedDirs,
   clearCoworkWorkspace,
@@ -35,6 +42,7 @@ import {
   clearSessionTodos,
 } from '@flexcrew/core';
 import { createVmBridge } from '../vm/vmService.js';
+import { setCodeWorkspaceFolder } from '@flexcrew/core/services/workspace/codeWorkspace.js';
 import type { AgentMode } from '@flexcrew/core/types/agent.js';
 import type { BootstrappedAgent } from '@flexcrew/core/types/bootstrap.js';
 import { AgentConfig } from '@flexcrew/core/types/core.js';
@@ -90,6 +98,30 @@ interface SessionDependencies {
   startSchedules(): void;
   stopSchedules(): void;
   selectCoworkProject(id: string): Promise<DesktopAgentState>;
+  /** "Last chat per mode", shared by every host so a new host remembers what the others opened. */
+  lastSessions?: Partial<Record<AgentMode, string>>;
+  /**
+   * Lets the host registry answer a request to show another chat: by bringing back that chat's
+   * own live host, or by loading it into a new host while this one keeps working. Returns
+   * undefined when this host should load the chat itself, as it always did.
+   */
+  routeInit?(
+    self: DesktopSessionState,
+    args: [projectRoot?: string, sessionName?: string, agentMode?: AgentMode, overrides?: InitAgentOverrides]
+  ): Promise<DesktopAgentState> | undefined;
+  /** Whether the running turn may continue in the background when another chat is opened. */
+  canContinueInBackground?(): boolean;
+  /**
+   * This host shows a chat beside the open one. Loading it must not touch what belongs to the open
+   * chat: the Side Chat, the browser pane, the schedules, the "last chat" memory.
+   */
+  isBeside?(): boolean;
+  /** Where a Code chat opens: its own worktree (with the project it belongs to) or `fallback`. */
+  resolveCodeFolder?(sessionName: string, fallback: string): { folder: string; repoRoot: string | null };
+  /** Apply the chat's own model, if it has one, to the configuration built from Settings. */
+  withChatModel?(config: AgentConfig): AgentConfig;
+  /** A chat whose folder is on another machine: its remote settings and the local folder that holds its own data. */
+  withRemote?(config: AgentConfig): { remote: NonNullable<AgentConfig['remote']>; projectRoot: string } | undefined;
 }
 
 export function createDesktopSession(deps: SessionDependencies) {
@@ -113,7 +145,7 @@ export function createDesktopSession(deps: SessionDependencies) {
     config: null,
     store: null,
     branches: emptyBranchStore(),
-    lastSessions: {},
+    lastSessions: deps.lastSessions ?? {},
     get initializing() {
       return initializations > 0;
     },
@@ -192,13 +224,25 @@ export function createDesktopSession(deps: SessionDependencies) {
 
   async function shutdownBoot(): Promise<void> {
     if (state.config?.sessionName) clearFinanceWorkspace(state.config.sessionName);
-    dataHubBrowser.hide();
-    stopSchedules();
+    if (!deps.isBeside?.()) {
+      dataHubBrowser.hide();
+      stopSchedules();
+    }
     if (state.boot) {
       const previous = state.boot;
       state.boot = null;
       await previous.mcpHost.shutdown();
     }
+  }
+
+  /**
+   * Release this host's agent (its connectors) without touching anything shared. Used for a chat
+   * that finished in the background; the open chat is shut down by `shutdownBoot` instead.
+   */
+  async function disposeBoot(): Promise<void> {
+    const previous = state.boot;
+    state.boot = null;
+    await previous?.mcpHost.shutdown();
   }
 
   async function initAgent(
@@ -213,7 +257,9 @@ export function createDesktopSession(deps: SessionDependencies) {
       throw new Error(
         'Wait for the current CLI turn to finish before switching workspaces or chats.'
       );
-    deps.clearSideChat();
+    const routed = deps.routeInit?.(state, [projectRoot, sessionName, agentMode, overrides]);
+    if (routed) return routed;
+    if (!deps.isBeside?.()) deps.clearSideChat();
     initializations++;
     try {
       return await initializeAgent(projectRoot, sessionName, agentMode, overrides);
@@ -234,10 +280,7 @@ export function createDesktopSession(deps: SessionDependencies) {
     setDesktopControlBridge(desktopControlService);
 
     setDesktopBridge({
-      openUrl: async (url) => {
-        await shell.openExternal(url);
-        return true;
-      },
+      openUrl: async (url) => openExternalSafe(url),
       copyToClipboard: async (text) => {
         clipboard.writeText(text);
         return true;
@@ -266,6 +309,12 @@ export function createDesktopSession(deps: SessionDependencies) {
               ?? (mode === 'diagram' ? (DiagramStore.latestSessionName(sessionStoreRoot()) ?? undefined) : undefined))
           : undefined;
     state.config.sessionName = sessionName || preservedSession || defaultSessionName(mode);
+    // A chat with its own model (a race candidate) boots with it instead of the default.
+    // (Only the model fields change; the object is updated in place so later code sees one config.)
+    Object.assign(state.config, deps.withChatModel?.(state.config) ?? {});
+    const remoteChat = deps.withRemote?.(state.config);
+    state.config.remote = remoteChat?.remote;
+    if (remoteChat) state.config.projectRoot = remoteChat.projectRoot;
     state.config.agentMode = mode;
     state.config.role = inferRoleFromMode(state.config.agentMode ?? 'build');
     if (state.config.agentMode === 'cowork' && !state.config.permissionMode) {
@@ -282,12 +331,15 @@ export function createDesktopSession(deps: SessionDependencies) {
         state.config.connectedDirs = overrides.connectedDirs;
     }
 
-    if (state.config.sessionName) {
+    if (state.config.sessionName && !deps.isBeside?.()) {
       rememberLastSession(state.config.agentMode ?? 'build', state.config.sessionName);
     }
 
-    DesignCanvasStore.setContext(sessionStoreRoot(), state.config.sessionName || 'default');
-    DiagramStore.setContext(sessionStoreRoot(), state.config.sessionName || 'default');
+    // The one-agent fallback context belongs to the open chat; a chat beside it or in a window binds its canvas per tool call.
+    if (!deps.isBeside?.()) {
+      DesignCanvasStore.setContext(sessionStoreRoot(), state.config.sessionName || 'default');
+      DiagramStore.setContext(sessionStoreRoot(), state.config.sessionName || 'default');
+    }
 
     resetInteractions(state.config.projectRoot);
     state.store = getStorageProvider(sessionStoreRoot()).sessions;
@@ -295,9 +347,11 @@ export function createDesktopSession(deps: SessionDependencies) {
     ensureDesktopGlobalDataMigrated();
     state.branches = emptyBranchStore();
     state.boot = await bootstrapAgent(state.config, { backgroundMcp: true });
+    // The chat's own scope: its todos, usage, budget gate and the shared provider limiter.
+    state.boot.agent.scope = sessionRuntimes().for(state.config.sessionName).scope;
     // Versions saved with this chat; a read failure just means the chat opens without them.
     state.branches = await state.boot.agent.getBranchStore().catch(() => emptyBranchStore());
-    startSchedules();
+    if (!deps.isBeside?.()) startSchedules();
     setIdle();
     pushState();
     return readState();
@@ -366,6 +420,10 @@ export function createDesktopSession(deps: SessionDependencies) {
     clearFinanceWorkspace(name);
     // Apps launched for testing belong to the chat and must not outlive it.
     void closeAppControlForOwner(name);
+    closeTerminalsForOwner(name);
+    closeTestRunsForOwner(name);
+    closeDevServersForOwner(name);
+    sessionRuntimes().forget(name);
     // What the user approved for the agent's browser use goes with the chat.
     getBrowserAccessPolicy().forget(name);
     return true;
@@ -397,11 +455,60 @@ export function createDesktopSession(deps: SessionDependencies) {
       return selectCoworkProject(projectId);
     }
     const mode = sessionModeForName(name);
-    const workspace = resolveWorkspaceRoot(mode);
+    let workspace = resolveWorkspaceRoot(mode);
+    if (mode === 'build') {
+      // A chat that works in its own worktree opens there, and its project becomes the Code folder.
+      const linked = deps.resolveCodeFolder?.(name, workspace);
+      if (linked?.repoRoot) {
+        setCodeWorkspaceFolder(linked.repoRoot);
+        workspace = linked.folder;
+      }
+    }
     const fresh = desktopSettings.agentConfig(workspace);
     return initAgent(workspace, name, mode, {
       coworkProjectId: undefined,
       appendSystemPrompt: fresh.appendSystemPrompt,
+      connectedDirs: [],
+    });
+  }
+
+  /**
+   * Load a Code chat into this host to show it beside the open chat. Like `switchSession` for a
+   * Code chat, except that nothing process-wide changes: the Code folder stays what it is (a chat
+   * in its own worktree opens there), and the returned state is not used (the caller reads this
+   * host's own).
+   */
+  async function loadBesideChat(name: string): Promise<void> {
+    const mode = sessionModeForName(name);
+    if (mode === 'cowork') return loadBesideCoworkChat(name);
+    if (mode !== 'build') throw new Error('Only Code and Cowork chats can be used beside another chat.');
+    const workspace = resolveWorkspaceRoot('build');
+    const linked = deps.resolveCodeFolder?.(name, workspace);
+    const folder = linked?.repoRoot ? linked.folder : workspace;
+    await initAgent(folder, name, 'build', {
+      coworkProjectId: undefined,
+      appendSystemPrompt: desktopSettings.agentConfig(folder).appendSystemPrompt,
+      connectedDirs: [],
+    });
+  }
+
+  /**
+   * Load a Cowork chat into this host to show it beside the open chat or in a window. Like
+   * `switchSession` for a Cowork chat, except that nothing process-wide changes: the selected Cowork
+   * project, the last project and the Cowork folder stay what they are, and a project folder the
+   * user never allowed is refused instead of asked about (a second host cannot show that question).
+   */
+  async function loadBesideCoworkChat(name: string): Promise<void> {
+    const projectId = projectIdFromCoworkSession(name);
+    const project = projectId ? listGlobalCoworkProjects().find(candidate => candidate.id === projectId) : undefined;
+    const workDir = project?.workDir ? path.resolve(project.workDir) : null;
+    if (workDir && !isCoworkFolderGranted(workDir)) throw new Error('This Cowork project works in a folder you have not allowed yet. Open the chat in the app first and allow its folder.');
+    const workspace = workDir ?? resolveWorkspaceRoot('cowork');
+    const base = desktopSettings.agentConfig(workspace).appendSystemPrompt;
+    const projectPrompt = project ? buildCoworkProjectSystemPrompt(workspace, project) : undefined;
+    await initAgent(workspace, name, 'cowork', {
+      coworkProjectId: project?.id,
+      appendSystemPrompt: [base, projectPrompt].filter(Boolean).join('\n\n') || undefined,
       connectedDirs: [],
     });
   }
@@ -415,7 +522,8 @@ export function createDesktopSession(deps: SessionDependencies) {
     if (deps.isSideTurnActive())
       throw new Error('Stop Side Chat before starting a new conversation.');
 
-    if (isProcessing()) {
+    // A turn that can go on in the background is left running; any other is stopped, as before.
+    if (isProcessing() && !deps.canContinueInBackground?.()) {
       interruptAgent();
     }
 
@@ -566,9 +674,11 @@ export function createDesktopSession(deps: SessionDependencies) {
     deleteSession,
     switchMessageVersion,
     switchSession,
+    loadBesideChat,
     createSession,
     loadSessionMessages,
     setAgentMode,
     resolveWorkspaceRoot,
+    disposeBoot,
   });
 }

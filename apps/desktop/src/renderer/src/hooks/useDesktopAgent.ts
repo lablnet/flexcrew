@@ -16,6 +16,7 @@ import type { PendingApproval } from '../../../shared/types/approval.js';
 import type { SendMessageResult } from '../../../shared/types/api.js';
 import type { SendOutcome } from '@flexcrew/ui';
 import type { PendingQA } from '../../../shared/types/qa.js';
+import { pruneChatState } from '../lib/layout/chatStateCleanup.js';
 import {
   ensureWorkspaceForTab,
   pickAndApplyWorkspace,
@@ -33,12 +34,15 @@ export function useDesktopAgent() {
   const [liveMessages, setLiveMessages] = useState<ChatMessage[]>([]);
   const [pendingApproval, setPendingApproval] = useState<PendingApproval | null>(null);
   const [pendingQA, setPendingQA] = useState<PendingQA | null>(null);
+  /** The chat whose state is on screen, to notice when another chat is opened. */
+  const shownSession = useRef<string | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
   const [ready, setReady] = useState(false);
   const startupAttempt = useRef(0);
   const [commands, setCommands] = useState<SlashCommandInfo[]>([]);
   const [skills, setSkills] = useState<SkillInfo[]>([]);
   const skillRequest = useRef(0);
+  const prunedChatState = useRef(false);
   const [pickingWorkspace, setPickingWorkspace] = useState(false);
 
   const displayMessages = useMemo(
@@ -49,6 +53,11 @@ export function useDesktopAgent() {
   const refreshSessions = useCallback(async () => {
     const list = await window.agentApi.listSessions();
     setSessions(list);
+    // Once per run, with the full list: what the dock remembered about chats that no longer exist is dropped.
+    if (!prunedChatState.current && list.length > 0) {
+      prunedChatState.current = true;
+      pruneChatState(list.map(chat => chat.name));
+    }
   }, []);
 
   const refreshCommands = useCallback(async () => {
@@ -106,12 +115,12 @@ export function useDesktopAgent() {
   );
 
   const newSession = useCallback(
-    async (mode?: import('@flexcrew/core/types/agent.js').AgentMode) => {
+    async (mode?: import('@flexcrew/core/types/agent.js').AgentMode, options?: { keepWorkspace?: boolean }) => {
       setError(null);
       setPendingApproval(null);
       setPendingQA(null);
       try {
-        const s = await window.agentApi.newSession(mode);
+        const s = await window.agentApi.newSession(mode, options);
         setState(s);
         setStreamText('');
         setLiveMessages([]);
@@ -124,6 +133,19 @@ export function useDesktopAgent() {
     },
     [refreshSessions]
   );
+
+  /** Start a Code chat in a folder on a saved machine; throws the host's message when it cannot. */
+  const startRemoteChat = useCallback(async (id: string, folder: string) => {
+    setError(null);
+    const next = await window.agentApi.startRemoteChat(id, folder);
+    if (!next) throw new Error('The chat could not be started.');
+    setState(next);
+    setStreamText('');
+    setLiveMessages([]);
+    setProcessing(false);
+    setStatus('');
+    await refreshSessions();
+  }, [refreshSessions]);
 
   const pickWorkspaceForTab = useCallback(
     async (tab: WorkspaceTab) => {
@@ -172,7 +194,7 @@ export function useDesktopAgent() {
       setProcessing(true);
       let result: SendMessageResult;
       try {
-        result = await window.agentApi.sendMessage(text, undefined, attachments);
+        result = await window.agentApi.sendMessage(text, undefined, attachments, state?.sessionName);
       } catch (failure) {
         // The host refused the request outright (e.g. an attachment from another chat):
         // nothing is running, so the composer must not stay locked.
@@ -188,6 +210,10 @@ export function useDesktopAgent() {
       }
       await refreshSessions();
       if (result.started) return 'started';
+      // Written for a chat that is not open now: keep it and hold it, never send it to this one.
+      if (result.staleChat) return 'not-started';
+      // Every slot is taken: keep the message and offer it again until one frees.
+      if (result.waitingForSlot) return 'busy';
       // Refused while another turn (voice, schedule, one still winding down) holds the agent.
       return next?.processing ? 'busy' : 'not-started';
     },
@@ -195,8 +221,8 @@ export function useDesktopAgent() {
   );
 
   const interrupt = useCallback(async () => {
-    await window.agentApi.interrupt();
-  }, []);
+    await window.agentApi.interrupt(state?.sessionName);
+  }, [state?.sessionName]);
 
   const approve = useCallback(
     (choice: ApprovalChoice) => {
@@ -335,9 +361,9 @@ export function useDesktopAgent() {
   );
 
   const setPermissionMode = useCallback(async (mode: PermissionMode) => {
-    const s = await window.agentApi.setPermissionMode(mode);
+    const s = await window.agentApi.setPermissionMode(mode, state?.sessionName);
     setState(s);
-  }, []);
+  }, [state?.sessionName]);
 
   const saveSchedule = useCallback(async (input: ScheduleInput) => {
     const s = await window.agentApi.saveSchedule(input);
@@ -389,6 +415,17 @@ export function useDesktopAgent() {
       window.agentApi.onState((next) => {
         skillRequest.current++;
         setSkills(next.skills ?? []);
+        // Another chat is now open: what was live in the previous one (its dialog, its stream,
+        // its error) belongs to that chat. A chat that is still working shows them again itself.
+        if (shownSession.current !== undefined && shownSession.current !== next.sessionName) {
+          setLiveMessages([]);
+          setStreamText('');
+          setPendingApproval(null);
+          setPendingQA(null);
+          setError(null);
+          setProcessing(!!next.processing);
+        }
+        shownSession.current = next.sessionName;
         setState(next);
         setReady(true);
         if (!next.processing) setLiveMessages([]);
@@ -522,6 +559,7 @@ export function useDesktopAgent() {
     refreshSkills,
     switchSession,
     newSession,
+    startRemoteChat,
     sendMessage,
     interrupt,
     approve,

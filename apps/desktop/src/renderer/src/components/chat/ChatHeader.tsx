@@ -1,4 +1,4 @@
-import { PanelRight, Split } from 'lucide-react';
+import { GitCompare, PanelRight, Split } from 'lucide-react';
 import { useChatTitles } from '../../hooks/useChatTitles.js';
 import { useInlineEdit } from '../../hooks/useInlineEdit.js';
 import { dispatchAppCommand } from '../../lib/appCommands.js';
@@ -7,6 +7,7 @@ import { SideChatLauncher, SideChatLauncherContext } from '../sideChat/SideChatL
 import { useTokenUsageVisibility } from '../../hooks/useTokenUsageVisibility.js';
 import { useVmStatus } from '../../hooks/useVmStatus.js';
 import { BackgroundBrowserChip } from './BackgroundBrowserChip.js';
+import { RemoteMachineBadge } from './RemoteMachineBadge.js';
 import type { ContextUsage } from '@flexcrew/core/types/core.js';
 import type { AgentMode } from '@flexcrew/core/types/agent.js';
 
@@ -25,6 +26,7 @@ interface ChatHeaderProps {
   onToggleSidebar?: () => void;
   previewOpen?: boolean;
   onTogglePreview?: () => void;
+  remote?: { machine: string; folder: string };
 }
 
 /** Small circular gauge for context usage; color comes from the surrounding text color. */
@@ -56,6 +58,7 @@ export function ChatHeader({
   sessionName,
   model,
   contextUsage,
+  agentMode,
   projectRoot,
   connectedDirs,
   coworkProjectName,
@@ -65,6 +68,7 @@ export function ChatHeader({
   onToggleSidebar,
   previewOpen = false,
   onTogglePreview,
+  remote,
 }: ChatHeaderProps) {
   const { used, total, remaining, percent } = contextUsage;
   const showTokenUsage = useTokenUsageVisibility();
@@ -122,6 +126,7 @@ export function ChatHeader({
         </div>
       </div>
         <div className="flex items-center gap-2">
+          {remote && <RemoteMachineBadge machine={remote.machine} folder={remote.folder} />}
           <BackgroundBrowserChip sessionName={sessionName} />
           <SideChatLauncher />
           {!vm.ready && (
@@ -144,6 +149,12 @@ export function ChatHeader({
             >
               <UsageRing percent={percent} className={usageColor(percent)} />
             </div>
+          )}
+          {(agentMode === 'build' || agentMode === 'cowork') && (
+            <button type="button" onClick={() => dispatchAppCommand({ type: 'open-changes' })} aria-label="Changes" title="See what this chat changed and comment on it"
+              className="cursor-pointer rounded-lg border-0 bg-transparent p-1.5 text-subtle transition hover:bg-white/[0.06] hover:text-white">
+              <GitCompare className="h-4 w-4" />
+            </button>
           )}
           {onTogglePreview && (
             <button

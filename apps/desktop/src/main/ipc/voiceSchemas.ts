@@ -134,6 +134,11 @@ export function parseToolResponse(callId: unknown, name: unknown, output: unknow
 
 export const parseAgentTask = (raw: unknown) => boundedText(raw, MAX_TASK_CHARS, 'Task').trim();
 
+/** Options of `run_flexcrew_task`. Anything but a plain `{ newSession: true }` means the current chat. */
+export function parseAgentTaskOptions(raw: unknown): { newSession: boolean } {
+  return { newSession: typeof raw === 'object' && raw !== null && (raw as { newSession?: unknown }).newSession === true };
+}
+
 export function parseTranscript(
   role: unknown,
   text: unknown,

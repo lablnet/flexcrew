@@ -9,7 +9,7 @@ import { CoreTool } from '../../../src/tools/base.js';
 import { Workspace } from '../../../src/workspace/Workspace.js';
 import { setApprovalProjectRoot, setGlobalApprovalHandler } from '../../../src/services/agent/approval.js';
 import { getAppControlManager, setAppControlManager } from '../../../src/services/appControl/runtime.js';
-import { activeTasks } from '../../../src/tools/task/activeTasks.js';
+import { activeTasks } from '../../../src/services/tasks/activeTasks.js';
 
 /**
  * End-to-end check against a real Electron app through the real adapters (protected shell launch,

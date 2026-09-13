@@ -257,22 +257,24 @@ const agentApi = {
   setSessionArchived: (name: string, archived: boolean): Promise<boolean> =>
     ipcRenderer.invoke('agent:set-session-archived', name, archived),
   deleteSession: (name: string): Promise<boolean> => ipcRenderer.invoke('agent:delete-session', name),
-  editMessage: (messageId: string, text: string): Promise<boolean> =>
-    ipcRenderer.invoke('agent:edit-message', messageId, text),
-  switchMessageVersion: (forkId: string, index: number): Promise<boolean> =>
-    ipcRenderer.invoke('agent:switch-message-version', forkId, index),
+  editMessage: (messageId: string, text: string, sessionName?: string): Promise<boolean> =>
+    ipcRenderer.invoke('agent:edit-message', messageId, text, sessionName),
+  switchMessageVersion: (forkId: string, index: number, sessionName?: string): Promise<boolean> =>
+    ipcRenderer.invoke('agent:switch-message-version', forkId, index, sessionName),
   searchSessions: (query: string): Promise<SessionSearchHit[]> => ipcRenderer.invoke('agent:search-sessions', query),
   switchSession: (name: string): Promise<DesktopAgentState> =>
     ipcRenderer.invoke('agent:switch-session', name),
   newSession: (
-    mode?: import('@flexcrew/core/types/agent.js').AgentMode
-  ): Promise<DesktopAgentState> => ipcRenderer.invoke('agent:new-session', mode),
+    mode?: import('@flexcrew/core/types/agent.js').AgentMode,
+    options?: { keepWorkspace?: boolean }
+  ): Promise<DesktopAgentState> => ipcRenderer.invoke('agent:new-session', mode, options),
   sendMessage: (
     text: string,
     attachmentInputs?: StagedAttachmentInput[],
-    existingAttachments?: MessageAttachment[]
+    existingAttachments?: MessageAttachment[],
+    sessionName?: string
   ): Promise<SendMessageResult> =>
-    ipcRenderer.invoke('agent:send-message', text, attachmentInputs, existingAttachments),
+    ipcRenderer.invoke('agent:send-message', text, attachmentInputs, existingAttachments, sessionName),
   pickAttachmentFiles: (sessionName: string): Promise<MessageAttachment[]> =>
     ipcRenderer.invoke('attachments:pick-files', sessionName),
   pickAttachmentDirectory: (sessionName: string): Promise<MessageAttachment | null> =>
@@ -286,7 +288,7 @@ const agentApi = {
     storedPath: string
   ): Promise<{ dataUrl?: string; text?: string; isImage: boolean }> =>
     ipcRenderer.invoke('attachments:read-preview', storedPath),
-  interrupt: (): Promise<DesktopAgentState | null> => ipcRenderer.invoke('agent:interrupt'),
+  interrupt: (sessionName?: string): Promise<DesktopAgentState | null> => ipcRenderer.invoke('agent:interrupt', sessionName),
   approve: (id: string, choice: ApprovalChoice): void => {
     void ipcRenderer.invoke('agent:approve', id, choice);
   },
@@ -356,6 +358,23 @@ const agentApi = {
     taskId: string
   ): Promise<import('@flexcrew/core/types/task.js').BackgroundTask[]> =>
     ipcRenderer.invoke('tasks:stop', taskId),
+  clearFinishedBackgroundTasks: (): Promise<import('@flexcrew/core/types/task.js').BackgroundTask[]> => ipcRenderer.invoke('tasks:clear-finished'),
+  listRemoteMachines: (): Promise<import('@flexcrew/core/services/remote/connection.js').RemoteConnection[]> => ipcRenderer.invoke('remote:list'),
+  saveRemoteMachine: (input: unknown): Promise<import('@flexcrew/core/services/remote/connection.js').RemoteConnection[]> => ipcRenderer.invoke('remote:save', input),
+  deleteRemoteMachine: (id: string): Promise<import('@flexcrew/core/services/remote/connection.js').RemoteConnection[]> => ipcRenderer.invoke('remote:delete', id),
+  remotePasswordState: (): Promise<{ available: boolean; saved: string[] }> => ipcRenderer.invoke('remote:passwords'),
+  saveRemotePassword: (id: string, password: string): Promise<{ available: boolean; saved: string[] }> => ipcRenderer.invoke('remote:set-password', id, password),
+  forgetRemotePassword: (id: string): Promise<{ available: boolean; saved: string[] }> => ipcRenderer.invoke('remote:forget-password', id),
+  testRemoteMachine: (id: string): Promise<{ ok: true } | { ok: false; reason: string }> => ipcRenderer.invoke('remote:test', id),
+  startRemoteChat: (id: string, folder: string): Promise<DesktopAgentState | null> => ipcRenderer.invoke('remote:start-chat', id, folder),
+  remoteShellLine: (id: string): Promise<string> => ipcRenderer.invoke('remote:shell-line', id),
+  designComparePicture: (id: string, side: 'design' | 'build'): Promise<string | null> => ipcRenderer.invoke('design-compare:image', id, side),
+  backgroundTaskOutput: (taskId: string): Promise<string> => ipcRenderer.invoke('tasks:output', taskId),
+  listDevServers: (): Promise<import('@flexcrew/core/services/preview/DevServerManager.js').PreviewInfo[]> =>
+    ipcRenderer.invoke('preview:list'),
+  devServerLogs: (name: string): Promise<string> => ipcRenderer.invoke('preview:logs', name),
+  stopDevServer: (name: string): Promise<import('@flexcrew/core/services/preview/DevServerManager.js').PreviewInfo[]> =>
+    ipcRenderer.invoke('preview:stop', name),
   addConnectedFolders: (folders: string[]): Promise<DesktopAgentState> =>
     ipcRenderer.invoke('agent:add-connected-folders', folders),
   selectCoworkProject: (id: string): Promise<DesktopAgentState> =>
@@ -375,8 +394,8 @@ const agentApi = {
     ipcRenderer.invoke('agent:delete-cowork-project', id),
   importCoworkFromChat: (sessionName?: string): Promise<DesktopAgentState> =>
     ipcRenderer.invoke('agent:import-cowork-from-chat', sessionName),
-  setPermissionMode: (mode: PermissionMode): Promise<DesktopAgentState> =>
-    ipcRenderer.invoke('agent:set-permission-mode', mode),
+  setPermissionMode: (mode: PermissionMode, sessionName?: string): Promise<DesktopAgentState> =>
+    ipcRenderer.invoke('agent:set-permission-mode', mode, sessionName),
   saveSchedule: (input: ScheduleInput): Promise<DesktopAgentState> =>
     ipcRenderer.invoke('agent:save-schedule', input),
   deleteSchedule: (id: string): Promise<DesktopAgentState> =>
@@ -481,6 +500,153 @@ const agentApi = {
     const sub = (_: unknown, data: { action: string; target: string }) => cb(data);
     ipcRenderer.on('agent:tool-start', sub);
     return () => ipcRenderer.removeListener('agent:tool-start', sub);
+  },
+  // Changes pane.
+  getSessionChanges: () => ipcRenderer.invoke('review:changes'),
+  revertSessionFile: (change: unknown, chat?: string) => ipcRenderer.invoke('review:revert-file', change, chat),
+  // Per-chat Git worktrees for Code chats.
+  enableWorktree: (chat?: string) => ipcRenderer.invoke('worktree:enable', chat),
+  cleanupWorktree: (sessionName: string, confirmedLoss?: unknown) => ipcRenderer.invoke('worktree:cleanup', sessionName, confirmedLoss),
+  /** A suggested next message for the open chat (ghost text; never sent by itself). */
+  onPromptSuggestion: (cb: (data: { sessionName: string; text: string }) => void) => {
+    const sub = (_: unknown, data: { sessionName: string; text: string }) => cb(data);
+    ipcRenderer.on('agent:prompt-suggestion', sub);
+    return () => ipcRenderer.removeListener('agent:prompt-suggestion', sub);
+  },
+  // Record a skill.
+  skillRecorderState: () => ipcRenderer.invoke('skill-recorder:state'),
+  skillRecorderStart: () => ipcRenderer.invoke('skill-recorder:start'),
+  skillRecorderNarrate: (text: string) => ipcRenderer.invoke('skill-recorder:narrate', text),
+  skillRecorderStop: () => ipcRenderer.invoke('skill-recorder:stop'),
+  skillRecorderCancel: () => ipcRenderer.invoke('skill-recorder:cancel'),
+  skillRecorderSave: (name: string, content: string) => ipcRenderer.invoke('skill-recorder:save', name, content),
+  onSkillRecorderState: (cb: (view: unknown) => void) => {
+    const sub = (_: unknown, view: unknown) => cb(view);
+    ipcRenderer.on('skill-recorder:state', sub);
+    return () => ipcRenderer.removeListener('skill-recorder:state', sub);
+  },
+  onSkillRecorderResult: (cb: (result: unknown) => void) => {
+    const sub = (_: unknown, result: unknown) => cb(result);
+    ipcRenderer.on('skill-recorder:result', sub);
+    return () => ipcRenderer.removeListener('skill-recorder:result', sub);
+  },
+  // Chats working in the background.
+  getSessionActivity: () => ipcRenderer.invoke('agent:session-activity'),
+  stopSession: (name: string) => ipcRenderer.invoke('agent:stop-session', name),
+  onSessionActivity: (cb: (activity: import('../shared/sessionActivity.js').SessionActivity) => void) => {
+    const sub = (_: unknown, activity: import('../shared/sessionActivity.js').SessionActivity) => cb(activity);
+    ipcRenderer.on('agent:session-activity', sub);
+    return () => ipcRenderer.removeListener('agent:session-activity', sub);
+  },
+  // Triggered runs.
+  scheduleAutomation: (taskId: string) => ipcRenderer.invoke('schedule:automation', taskId),
+  pollScheduleTriggers: () => ipcRenderer.invoke('schedule:poll-triggers'),
+  // Timeline.
+  timelineView: () => ipcRenderer.invoke('timeline:view'),
+  chatViewList: () => ipcRenderer.invoke('chat-view:list'),
+  chatViewRead: (name: string) => ipcRenderer.invoke('chat-view:read', name),
+  besideOpen: (name: string) => ipcRenderer.invoke('beside:open', name),
+  besideClose: () => ipcRenderer.invoke('beside:close'),
+  openChatWindow: (name: string) => ipcRenderer.invoke('chat-window:open', name),
+  onOpenChatInMain: (cb: (event: { sessionName: string }) => void) => {
+    const sub = (_: unknown, event: { sessionName: string }) => cb(event);
+    ipcRenderer.on('chat-window:open-in-main', sub);
+    return () => ipcRenderer.removeListener('chat-window:open-in-main', sub);
+  },
+  besideState: (name: string) => ipcRenderer.invoke('beside:state', name),
+  besideSend: (name: string, text: string, attachments?: MessageAttachment[]) => ipcRenderer.invoke('beside:send', name, text, attachments),
+  besideInterrupt: (name: string) => ipcRenderer.invoke('beside:interrupt', name),
+  besideApprove: (name: string, id: string, choice: 'once' | 'always' | 'deny') => ipcRenderer.invoke('beside:approve', name, id, choice),
+  onBesideEvent: (cb: (event: { sessionName: string; channel: string; payload: unknown }) => void) => {
+    const sub = (_: unknown, event: { sessionName: string; channel: string; payload: unknown }) => cb(event);
+    ipcRenderer.on('beside:event', sub);
+    return () => ipcRenderer.removeListener('beside:event', sub);
+  },
+  onBesideTaken: (cb: (event: { sessionName: string }) => void) => {
+    const sub = (_: unknown, event: { sessionName: string }) => cb(event);
+    ipcRenderer.on('beside:taken', sub);
+    return () => ipcRenderer.removeListener('beside:taken', sub);
+  },
+  timelineChanges: (turn: number) => ipcRenderer.invoke('timeline:changes', turn),
+  restoreFilesToTurn: (turn: number, chat?: string) => ipcRenderer.invoke('timeline:restore', turn, chat),
+  forkFromTurn: (turn: number, chat?: string) => ipcRenderer.invoke('timeline:fork', turn, chat),
+  // Model race.
+  raceOptions: () => ipcRenderer.invoke('race:options'),
+  startRace: (input: { models: string[]; prompt: string }) => ipcRenderer.invoke('race:start', input),
+  listRaces: () => ipcRenderer.invoke('race:list'),
+  raceReport: (id: string) => ipcRenderer.invoke('race:report', id),
+  runRaceTests: (id: string) => ipcRenderer.invoke('race:run-tests', id),
+  keepRaceCandidate: (id: string, sessionName: string) => ipcRenderer.invoke('race:keep', id, sessionName),
+  // Start from an issue.
+  issuesAvailability: () => ipcRenderer.invoke('issues:availability'),
+  listIssues: () => ipcRenderer.invoke('issues:list'),
+  startFromIssue: (number: number) => ipcRenderer.invoke('issues:start', number),
+  // Pull request of the open Code chat.
+  pullRequestStatus: () => ipcRenderer.invoke('pr:status'),
+  suggestPullRequest: () => ipcRenderer.invoke('pr:suggest'),
+  draftPullRequest: () => ipcRenderer.invoke('pr:draft'),
+  createPullRequest: (input: { title: string; body: string; draft: boolean }, chat?: string) => ipcRenderer.invoke('pr:create', input, chat),
+  savePullRequestToken: (kind: string, host: string, token: string) => ipcRenderer.invoke('pr:token-save', kind, host, token),
+  forgetPullRequestToken: (kind: string, host: string) => ipcRenderer.invoke('pr:token-forget', kind, host),
+  setPullRequestHostKind: (host: string, kind: string) => ipcRenderer.invoke('pr:set-host-kind', host, kind),
+  mergePullRequestWhenReady: (chat?: string) => ipcRenderer.invoke('pr:merge-when-ready', chat),
+  setPullRequestAutoFix: (on: boolean, chat?: string) => ipcRenderer.invoke('pr:set-auto-fix', on, chat),
+  onPullRequestEvent: (cb: (event: { kind: 'fix' | 'stopped'; sessionName: string; text: string }) => void) => {
+    const sub = (_: unknown, event: { kind: 'fix' | 'stopped'; sessionName: string; text: string }) => cb(event);
+    ipcRenderer.on('pr:event', sub);
+    return () => ipcRenderer.removeListener('pr:event', sub);
+  },
+  // Messages other chats left for the open chat.
+  dismissSessionNote: (noteId: string) => ipcRenderer.invoke('session-notes:dismiss', noteId),
+  setSessionNotesBlocked: (blocked: boolean) => ipcRenderer.invoke('session-notes:set-blocked', blocked),
+  // A chat held at a spending limit: continue once, or raise the limit that was reached.
+  resumeBudget: (sessionName?: string) => ipcRenderer.invoke('agent:budget-resume', sessionName),
+  raiseBudgetLimit: (sessionName?: string) => ipcRenderer.invoke('agent:budget-raise', sessionName),
+  // Screenshots into chat. The host stages the image for the open chat and returns the attachment.
+  listCaptureSources: () => ipcRenderer.invoke('capture:list-sources'),
+  captureSource: (id: string) => ipcRenderer.invoke('capture:source', id),
+  captureRegion: () => ipcRenderer.invoke('capture:region'),
+  openCapturePermissionSettings: () => ipcRenderer.invoke('capture:open-permission-settings'),
+  onScreenshotCaptured: (cb: (attachments: MessageAttachment[]) => void) => {
+    const sub = (_: unknown, attachments: MessageAttachment[]) => cb(attachments);
+    ipcRenderer.on('capture:attached', sub);
+    return () => ipcRenderer.removeListener('capture:attached', sub);
+  },
+  onScreenshotProblem: (cb: (result: import('../shared/types/capture.js').CaptureResult) => void) => {
+    const sub = (_: unknown, result: import('../shared/types/capture.js').CaptureResult) => cb(result);
+    ipcRenderer.on('capture:problem', sub);
+    return () => ipcRenderer.removeListener('capture:problem', sub);
+  },
+  // Editable file pane: the host checks the path, the scope and the revision a save is based on.
+  openEditableFile: (filePath: string) => ipcRenderer.invoke('files:open', filePath),
+  saveEditableFile: (request: import('../shared/types/api.js').SaveFileRequest) => ipcRenderer.invoke('files:write', request),
+  // The user's terminal for the open chat. The host decides the chat, folder and target.
+  terminalRun: (command: string, tabId?: string) => ipcRenderer.invoke('terminal:run', command, tabId),
+  terminalOpen: (cols?: number, rows?: number) => ipcRenderer.invoke('terminal:open', cols, rows),
+  terminalResize: (tabId: string, cols: number, rows: number) => ipcRenderer.invoke('terminal:resize', tabId, cols, rows),
+  terminalSnapshot: () => ipcRenderer.invoke('terminal:snapshot'),
+  terminalInput: (tabId: string, data: string) => ipcRenderer.invoke('terminal:input', tabId, data),
+  terminalStop: (tabId: string) => ipcRenderer.invoke('terminal:stop', tabId),
+  terminalCloseTab: (tabId: string) => ipcRenderer.invoke('terminal:close-tab', tabId),
+  onTerminalEvent: (cb: (event: import('@flexcrew/core/types/terminal.js').TerminalEvent) => void) => {
+    const sub = (_: unknown, event: import('@flexcrew/core/types/terminal.js').TerminalEvent) => cb(event);
+    ipcRenderer.on('terminal:event', sub);
+    return () => ipcRenderer.removeListener('terminal:event', sub);
+  },
+  testCommands: () => ipcRenderer.invoke('tests:commands'),
+  testRunState: () => ipcRenderer.invoke('tests:state'),
+  runTests: (name?: string, failure?: number) => ipcRenderer.invoke('tests:run', name, failure),
+  stopTests: () => ipcRenderer.invoke('tests:stop'),
+  onTestRunEvent: (cb: (state: import('@flexcrew/core/services/testing/testRunManager.js').TestRunState) => void) => {
+    const sub = (_: unknown, state: import('@flexcrew/core/services/testing/testRunManager.js').TestRunState) => cb(state);
+    ipcRenderer.on('tests:event', sub);
+    return () => ipcRenderer.removeListener('tests:event', sub);
+  },
+  /** A `flexcrew://` link the host has already validated (and, for a folder, confirmed). */
+  onDeepLink: (cb: (action: import('../shared/deepLinks.js').DeepLinkAction) => void) => {
+    const sub = (_: unknown, action: import('../shared/deepLinks.js').DeepLinkAction) => cb(action);
+    ipcRenderer.on('deep-link:open', sub);
+    return () => ipcRenderer.removeListener('deep-link:open', sub);
   },
   onBrowserOpened: (cb: (data: { sessionName?: string }) => void) => {
     const sub = (_: unknown, data: { sessionName?: string }) => cb(data);
@@ -612,7 +778,7 @@ const agentApi = {
     ipcRenderer.on('voice:gemini-live-event', sub);
     return () => ipcRenderer.removeListener('voice:gemini-live-event', sub);
   },
-  runVoiceAgentTask: (task: string) => ipcRenderer.invoke('voice:run-agent-task', task),
+  runVoiceAgentTask: (task: string, options?: { newSession?: boolean }) => ipcRenderer.invoke('voice:run-agent-task', task, options),
   sendVoiceCascadeTurn: (input: {
     text: string;
     attachments?: MessageAttachment[];

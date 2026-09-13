@@ -1,3 +1,4 @@
+import type { UsageTotals } from '@flexcrew/core/services/budget/usageBudget.js';
 import type { ContextUsage } from '@flexcrew/core/types/core.js';
 import type { AgentMode, PermissionMode } from '@flexcrew/core/types/agent.js';
 import type { SubagentEntry } from '@flexcrew/core/types/subagent.js';
@@ -46,6 +47,16 @@ export interface DesktopAgentState {
   contextFiles: ContextFile[];
   /** Live task steps from plan_task / update_todos; empty when no plan exists. */
   todos: TaskTodo[];
+  /** What this chat has used since it was opened, and everything used today across chats. */
+  usage: { session: UsageTotals; day: UsageTotals };
+  /** The Worktree toggle of this chat (filled in by the host for Code chats). */
+  worktree?: import('./worktree.js').WorktreeState;
+  /** The chat works in a folder on another machine (name of the machine and the folder there). */
+  remote?: { machine: string; folder: string };
+  /** Messages other chats left for this one, and whether this chat refuses them. */
+  sessionNotes?: { notes: import('@flexcrew/core/services/sessions/noteMessage.js').SessionNote[]; blocked: boolean };
+  /** Set while the chat is held at a spending limit, waiting for Resume or a raised limit. */
+  budgetPause: { key: string; message: string } | null;
   /** Available skills for quick mention and loading via @mentions. */
   skills?: SkillInfo[];
   /** Live design canvas for the active design session. */

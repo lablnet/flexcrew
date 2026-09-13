@@ -1,23 +1,7 @@
 import { useMemo } from 'react';
 import type { AttachmentAdapter } from '@flexcrew/client/hooks/usePendingAttachments.js';
+import { fileToBase64 } from '../lib/fileToBase64.js';
 import type { StagedAttachmentInput } from '../../../shared/types.js';
-
-function fileToBase64(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      const result = reader.result;
-      if (typeof result !== 'string') {
-        reject(new Error('Failed to read file'));
-        return;
-      }
-      const comma = result.indexOf(',');
-      resolve(comma >= 0 ? result.slice(comma + 1) : result);
-    };
-    reader.onerror = () => reject(reader.error ?? new Error('Failed to read file'));
-    reader.readAsDataURL(file);
-  });
-}
 
 export function useDesktopAttachments(
   sessionName: string,

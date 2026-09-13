@@ -1,3 +1,4 @@
+import { AutoLogCommand } from './autoLog.js';
 import { HelpCommand } from './help.js';
 import { ContextCommand } from './context.js';
 import { FilesCommand } from './files.js';
@@ -58,6 +59,7 @@ export const BUILTIN_COMMANDS = [
   new SkillsCommand(),
   new ConfigCommand(),
   new ReviewCommand(),
+  new AutoLogCommand(),
   new PluginsCommand(),
   new EffortCommand(),
   new SubagentCommand(),

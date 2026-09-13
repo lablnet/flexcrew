@@ -1,10 +1,11 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import { ArrowUp, GitFork, Paperclip, Plus, Square, X } from 'lucide-react';
 import type { useSideChat } from '../../hooks/useSideChat.js';
-import { ChatTranscript } from '@flexcrew/ui';
+import { ChatHostProvider, ChatTranscript, useChatHost } from '@flexcrew/ui';
 import { useSideChatComposer } from '../../hooks/useSideChatComposer.js';
 import { VoiceInputButton } from '../chat/attachments/VoiceInputButton.js';
 import { DictationStatusStrip } from '../chat/attachments/DictationStatusStrip.js';
+import { UseInMainChatButton } from './UseInMainChatButton.js';
 import { AttachmentStrip } from '../chat/attachments/AttachmentStrip.js';
 
 interface SideChatPanelProps {
@@ -21,6 +22,9 @@ const iconButton = 'grid size-8 shrink-0 place-items-center rounded-lg text-subt
 export function SideChatPanel({ chat, mode, model, mainBusy, sessionName }: SideChatPanelProps) {
   const { text, setText, input, dictation, submit: submitComposer, pending, removeAttachment, hasAttachments, pickFiles, onPaste, attachError } = useSideChatComposer(chat, mainBusy, sessionName);
   const scroller = useRef<HTMLDivElement>(null);
+  // The app's own chat host (file links, cards) plus one more button under each reply.
+  const host = useChatHost();
+  const sideHost = useMemo(() => ({ ...host, ReplyAction: UseInMainChatButton }), [host]);
   const follow = useRef(true);
 
   useEffect(() => {
@@ -140,8 +144,10 @@ export function SideChatPanel({ chat, mode, model, mainBusy, sessionName }: Side
             </p>
           </div>
         )}
-        <ChatTranscript model={model} messages={chat.messages} streamText={chat.stream} processing={chat.busy}
-          status="Working…" error={chat.error} compact />
+        <ChatHostProvider value={sideHost}>
+          <ChatTranscript model={model} messages={chat.messages} streamText={chat.stream} processing={chat.busy}
+            status="Working…" error={chat.error} compact />
+        </ChatHostProvider>
       </div>
 
       <form className="shrink-0 px-3.5 pb-3.5 pt-2" onSubmit={event => { event.preventDefault(); submit(); }}>

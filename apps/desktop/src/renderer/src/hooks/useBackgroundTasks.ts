@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
+import { ipcErrorMessage } from '../lib/ipcError.js';
+import { useLatestRequest } from './useLatestRequest.js';
 import type { BackgroundTask } from '@flexcrew/core/types/task.js';
 
 /**
@@ -9,13 +11,21 @@ export function useBackgroundTasks(active = true) {
   const [tasks, setTasks] = useState<BackgroundTask[]>([]);
   const [stopping, setStopping] = useState<string | null>(null);
 
+  const [error, setError] = useState<string | null>(null);
+  // Only the newest answer is shown: a slow poll must not undo a Stop or Clear that was answered after it.
+  const requests = useLatestRequest();
+
   const refresh = useCallback(async () => {
+    const current = requests.begin();
     try {
-      setTasks(await window.agentApi.listBackgroundTasks());
-    } catch {
-      /* the list is a convenience; the next read tries again */
+      const next = await window.agentApi.listBackgroundTasks();
+      if (!current()) return;
+      setTasks(next);
+      setError(null);
+    } catch (failure) {
+      if (current()) setError(ipcErrorMessage(failure, 'The tasks could not be listed.'));
     }
-  }, []);
+  }, [requests]);
 
   useEffect(() => {
     if (!active) return;
@@ -25,24 +35,30 @@ export function useBackgroundTasks(active = true) {
   }, [active, refresh]);
 
   const stop = useCallback(async (taskId: string) => {
+    const current = requests.begin();
     setStopping(taskId);
     try {
-      setTasks(await window.agentApi.stopBackgroundTask(taskId));
+      const next = await window.agentApi.stopBackgroundTask(taskId);
+      if (current()) { setTasks(next); setError(null); }
+    } catch (failure) {
+      if (current()) setError(ipcErrorMessage(failure, 'The task could not be stopped.'));
     } finally {
       setStopping(null);
     }
-  }, []);
+  }, [requests]);
 
   const clearFinished = useCallback(async () => {
+    const current = requests.begin();
     try {
-      setTasks(await window.agentApi.clearFinishedBackgroundTasks());
-    } catch {
-      /* the next read shows how things stand */
+      const next = await window.agentApi.clearFinishedBackgroundTasks();
+      if (current()) { setTasks(next); setError(null); }
+    } catch (failure) {
+      if (current()) setError(ipcErrorMessage(failure, 'The finished tasks could not be cleared.'));
     }
-  }, []);
+  }, [requests]);
 
   const running = tasks.filter(task => task.status === 'running').length;
-  return { tasks, running, stopping, stop, clearFinished, finished: tasks.length - running };
+  return { tasks, running, stopping, stop, clearFinished, finished: tasks.length - running, error };
 }
 
 export type BackgroundTasksController = ReturnType<typeof useBackgroundTasks>;

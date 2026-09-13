@@ -7,7 +7,7 @@ import { PaneWindowButton } from './PaneWindowButton.js';
 
 /** Commands the agent started in the background, as a pane in the dock. Polls only while it is in front. */
 export function TasksPane({ visible, onClose, onPopOut, onDockBack }: { visible: boolean; onClose: () => void; onPopOut?: () => void; onDockBack?: () => void }) {
-  const { tasks, running, stopping, stop, clearFinished, finished } = useBackgroundTasks(visible);
+  const { tasks, running, stopping, stop, clearFinished, finished, error: tasksError } = useBackgroundTasks(visible);
   const devServers = useDevServers(visible);
   return (
     <section aria-label="Tasks" data-docked="true" className="flex h-full min-h-0 flex-col bg-surface-sidebar text-white">
@@ -21,6 +21,7 @@ export function TasksPane({ visible, onClose, onPopOut, onDockBack }: { visible:
         <PaneWindowButton label="tasks" onPopOut={onPopOut} onDockBack={onDockBack} />
         <button type="button" onClick={onClose} aria-label="Close tasks" title="Close this pane" className="grid size-8 cursor-pointer place-items-center rounded-lg text-subtle transition hover:bg-white/[0.08] hover:text-white"><X size={17} /></button>
       </div>
+      {(tasksError || devServers.error) && <p role="alert" className="m-0 border-b border-amber-400/20 bg-amber-400/5 px-4 py-2 text-2xs text-amber-300">{tasksError ?? devServers.error}</p>}
       {tasks.length === 0 && devServers.servers.length === 0
         ? <p className="m-0 p-4 text-center text-xs text-subtle">No background tasks. Commands and dev servers the agent starts appear here.</p>
         : (

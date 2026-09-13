@@ -34,8 +34,8 @@ esac
 const WINDOWS_SCRIPT = `@echo off\r\n"%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -NoProfile -NonInteractive -Command "[Console]::Out.WriteLine($env:FLEXCREW_ASKPASS_VALUE)"\r\n`;
 
 /** Write the helper next to the control sockets (a private folder) and return its path; null when there is no such folder. */
-export function ensureAskpassScript(directory: string | undefined = remoteControlDir(), platform: NodeJS.Platform = process.platform): string | null {
-  const dir = directory ?? (platform === 'win32' ? process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, 'FlexCrew', 'ssh') : undefined);
+export function ensureAskpassScript(directory: string | null | undefined = remoteControlDir(), platform: NodeJS.Platform = process.platform, localAppData: string | undefined = process.env.LOCALAPPDATA): string | null {
+  const dir = directory ?? (platform === 'win32' && localAppData ? path.join(localAppData, 'FlexCrew', 'ssh') : undefined);
   if (!dir) return null;
   try {
     fs.mkdirSync(dir, { recursive: true, mode: 0o700 });

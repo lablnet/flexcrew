@@ -209,7 +209,7 @@ app.whenReady().then(() => {
   if (!ownsInstance) return;
   electronApp.setAppUserModelId('com.flexcrew.desktop');
   installMediaPermissionHandlers();
-  configureLocalSpeechPaths({ packaged: app.isPackaged, resourcesPath: process.resourcesPath, appPath: app.getAppPath() });
+  configureLocalSpeechPaths({ packaged: app.isPackaged, resourcesPath: process.resourcesPath, devBinRoot: join(app.getAppPath(), '..', '..', 'native', 'voice-stt', 'bin') });
   voicePresenceBus.setTargetProvider(() => [getPrimaryWebContents(), crewWindowManager.webContents]);
   registerDiagramRenderBridge();
   registerIpcHandlers(getPrimaryWindow);

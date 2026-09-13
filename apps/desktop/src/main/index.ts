@@ -258,7 +258,27 @@ app.on('window-all-closed', () => {
   if (process.platform !== 'darwin') app.quit();
 });
 let nativeShutdownStarted = false;
+/** How long quitting waits for the VM to stop before it quits anyway. */
+const VM_STOP_TIMEOUT_MS = 8000;
+let shutdownsDone = false;
+
 app.on('before-quit', event => {
+  // Quitting again after the VM stopped fires this event a second time: the shutdowns below run once.
+  if (!shutdownsDone) {
+    shutdownsDone = true;
+    runShutdowns();
+  }
+  if (!nativeShutdownStarted && ['starting', 'running', 'error'].includes(getHypermachine().getStatus().state)) {
+    event.preventDefault();
+    nativeShutdownStarted = true;
+    getHypermachine().cancelCommands();
+    // A VM that does not stop in time must not keep the app from quitting.
+    const timeout = new Promise<void>(resolve => setTimeout(resolve, VM_STOP_TIMEOUT_MS).unref?.());
+    void Promise.race([getHypermachine().stop().catch(() => undefined), timeout]).finally(() => app.quit());
+  }
+});
+
+function runShutdowns(): void {
   scheduleRuntime?.stop();
   chromeBridgeServer.stop();
   skillRecorder.dispose();
@@ -272,10 +292,4 @@ app.on('before-quit', event => {
   dataHubBrowser.dispose();
   screenshotShortcut.dispose();
   disposeVoiceRuntimes();
-  if (!nativeShutdownStarted && ['starting', 'running', 'error'].includes(getHypermachine().getStatus().state)) {
-    event.preventDefault();
-    nativeShutdownStarted = true;
-    getHypermachine().cancelCommands();
-    void getHypermachine().stop().finally(() => app.quit());
-  }
-});
+}

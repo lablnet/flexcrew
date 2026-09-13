@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { IDLE_CLOCK, nextClock, turnTimerText, type TurnClock } from '../lib/turnTimer.js';
+import { IDLE_CLOCK, leaveClock, nextClock, turnTimerText, type TurnClock } from '../lib/turnTimer.js';
 
 /**
  * One clock per chat, kept outside React so switching chats (which remounts the transcript)
@@ -9,13 +9,16 @@ import { IDLE_CLOCK, nextClock, turnTimerText, type TurnClock } from '../lib/tur
 const clocks = new Map<string, TurnClock>();
 const MAX_CLOCKS = 200;
 
-function observe(key: string, processing: boolean, now: number): TurnClock {
-  const next = nextClock(clocks.get(key) ?? IDLE_CLOCK, processing, now);
+function store(key: string, next: TurnClock): TurnClock {
   clocks.delete(key);
   clocks.set(key, next);
   // Oldest chats first in the Map; a long session cannot grow it without bound.
   while (clocks.size > MAX_CLOCKS) clocks.delete(clocks.keys().next().value as string);
   return next;
+}
+
+function observe(key: string, processing: boolean, now: number): TurnClock {
+  return store(key, nextClock(clocks.get(key) ?? IDLE_CLOCK, processing, now));
 }
 
 /**
@@ -28,6 +31,12 @@ export function useTurnTimer(processing: boolean, key = 'default') {
   const [, setTick] = useState(0);
   const now = Date.now();
   const clock = observe(key, processing, now);
+
+  // When this view stops showing the chat, a turn that ends meanwhile has no exact end time.
+  useEffect(() => () => {
+    const clock = clocks.get(key);
+    if (clock) clocks.set(key, leaveClock(clock));
+  }, [key]);
 
   useEffect(() => {
     if (!processing) return;

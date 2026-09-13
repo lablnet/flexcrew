@@ -18,34 +18,33 @@ export function formatElapsed(ms: number): string {
 export interface TurnClock {
   /** When the running turn started (epoch ms), or null while idle. */
   startedAt: number | null;
-  /** When a running turn was last observed; a turn that ended unseen has no exact duration. */
-  seenAt: number | null;
+  /** The running turn's chat left the screen; if it ends before it is seen again, its end time is unknown. */
+  away: boolean;
   /** How long the last finished turn took, or null when none has finished (or it ended unseen). */
   lastDurationMs: number | null;
 }
 
-export const IDLE_CLOCK: TurnClock = { startedAt: null, seenAt: null, lastDurationMs: null };
-
-/**
- * Longest gap between two observations of a running turn that still counts as watching it.
- * The view ticks every second; a larger gap means the user was looking at another chat.
- */
-export const UNSEEN_GAP_MS = 5000;
+export const IDLE_CLOCK: TurnClock = { startedAt: null, away: false, lastDurationMs: null };
 
 /**
  * The clock after `processing` is observed at time `now`. A turn starts the first time
  * processing is seen and ends the first time it is seen false again, so re-renders and
- * remounts never restart a running turn. A turn that finished while its chat was not on
- * screen gets no duration rather than one that includes the time away.
+ * remounts never restart a running turn. A turn that finished while its chat was off screen
+ * gets no duration rather than one that includes the time away. Only leaving the chat counts:
+ * a window in the background (whose timers the browser slows down) keeps exact times.
  */
 export function nextClock(clock: TurnClock, processing: boolean, now: number): TurnClock {
   if (processing) {
-    if (clock.startedAt === null) return { startedAt: now, seenAt: now, lastDurationMs: clock.lastDurationMs };
-    return clock.seenAt === now ? clock : { ...clock, seenAt: now };
+    if (clock.startedAt === null) return { startedAt: now, away: false, lastDurationMs: clock.lastDurationMs };
+    return clock.away ? { ...clock, away: false } : clock;
   }
   if (clock.startedAt === null) return clock;
-  const watched = clock.seenAt !== null && now - clock.seenAt <= UNSEEN_GAP_MS;
-  return { startedAt: null, seenAt: null, lastDurationMs: watched ? Math.max(0, now - clock.startedAt) : null };
+  return { startedAt: null, away: false, lastDurationMs: clock.away ? null : Math.max(0, now - clock.startedAt) };
+}
+
+/** The clock once its chat is no longer on screen. */
+export function leaveClock(clock: TurnClock): TurnClock {
+  return clock.startedAt === null || clock.away ? clock : { ...clock, away: true };
 }
 
 /** Text for the line under the transcript, or null when nothing should be shown. */

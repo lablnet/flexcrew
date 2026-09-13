@@ -16,6 +16,7 @@
 ### Chat Management
 - [x] Chat rename, delete, and pin
 - [x] Allow to edit message and start new message just like the ChatGPT
+- [x] (in review) Show how long the agent has been working on a turn, like Claude Code (see `docs/desktop_modes.md`, Turn timer)
 
 ### Voice & Interactive Features
 - [x] Interactive call mode like ChatGPT

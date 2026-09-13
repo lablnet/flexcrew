@@ -66,6 +66,7 @@ The desktop application shell integrates dedicated functional views:
 |-----------|------|---------|
 | `ChatHeader` | `ChatHeader.tsx` | Active mode header, model picker, context token progress, connected folder manager |
 | `ChatView` | `ChatView.tsx` | Virtualized/scrollable message stream, streaming tokens, live tool badges, diff views |
+| `TurnStatusLine` | `@flexcrew/ui` `TurnStatusLine.tsx` | Running turn time under the transcript ("Working... · 1m 05s"), then "Took 1m 05s" until the next turn. See "Turn timer" below |
 | `InputBar` | `InputBar.tsx` | Multiline prompt input, file attachment picker, slash command autocomplete (`/`) |
 | `ApprovalModal` | `ApprovalModal.tsx` | Permission confirmation prompt (*Once*, *Always*, *Deny*) for shell and file modifications |
 | `QAModal` | `QAModal.tsx` | Clarification modal for agent multi-choice questions and user input |
@@ -76,6 +77,14 @@ The desktop application shell integrates dedicated functional views:
 | `DiagramStudio` | `DiagramStudio.tsx` | Mermaid workbench with Canvas/Split/Code views, Monaco editor, pan/zoom canvas, Rough.js sketch styling, 50-snapshot history, and full-bounds exports |
 
 ---
+
+## Turn timer
+
+Every chat transcript (desktop chats in all modes, Side Chat tabs and the web app) shows how long the agent has been working on the current turn, like Claude Code does. The line under the transcript reads "Working... · 12s" while the turn runs, and the time keeps counting while the reply streams in. When the turn ends it changes to a quiet "Took 1m 05s" that stays until the next turn. Turns under a second show nothing afterwards.
+
+- Rules live in `packages/ui/src/chat/lib/turnTimer.ts` (`formatElapsed`, `nextClock`, `turnTimerText`). The React binding is `useTurnTimer(processing, key)` and the markup is `TurnStatusLine`. `ChatTranscript` wires them up, so hosts only pass a `timerKey`.
+- Each chat has its own clock, kept outside React, so switching chats or remounting the transcript never restarts a running turn. Desktop keys it by session name, Side Chat by tab id, and web by chat id. A new web chat moves its clock to the real id with `rekeyTurnTimer` when the chat is created.
+- A turn that finished while its chat was not on screen gets no "Took" line, because the exact end was not seen (`UNSEEN_GAP_MS`). Durations are kept in memory only and are not saved with the chat.
 
 ## IPC Communication Architecture
 

@@ -483,7 +483,7 @@ export function App() {
         {dockShown && <WorkspaceDock layout={dock.layout} panes={dockPanes} onLayout={dock.setLayout} renderPane={renderDockPane} />}
         {mode && sideChat.open && (
           <SideChatPanel chat={sideChat} mode={mode.label} model={agent.state.model}
-            mainBusy={agent.processing || (!!agent.state.processing && !sideChat.busy)} />
+            mainBusy={agent.processing || (!!agent.state.processing && !sideChat.busy)} sessionName={agent.state.sessionName ?? ''} />
         )}
       </AppShell>
       </div>

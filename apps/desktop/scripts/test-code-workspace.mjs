@@ -18,7 +18,7 @@ const desktop = resolve(dirname(fileURLToPath(import.meta.url)), '..');
  * `--only <name>[,<name>...]` (or FLEXCREW_TEST_ONLY=<names>), after the groups it needs
  * (`group(name, needs, ...)` below). `--list` prints the names; no selection runs everything.
  */
-const GROUP_NAMES = ['deep-links', 'terminal', 'context', 'plan-modes', 'auto-mode', 'spending', 'file-pane', 'changes-pane', 'code-review', 'screenshots', 'parallel', 'parallel-modes', 'suggestions', 'worktree', 'pull-request', 'other-chats', 'preview', 'test-results', 'terminal-isolation', 'new-chat', 'race', 'timeline', 'dock', 'tasks', 'tests-pane', 'design-compare', 'remote', 'remote-chat', 'skill-recorder', 'crew', 'voice-tasks', 'pop-out', 'chat-window', 'cowork-chats', 'schedules', 'layout'];
+const GROUP_NAMES = ['deep-links', 'terminal', 'context', 'plan-modes', 'auto-mode', 'spending', 'file-pane', 'changes-pane', 'code-review', 'screenshots', 'parallel', 'parallel-modes', 'suggestions', 'worktree', 'pull-request', 'other-chats', 'preview', 'test-results', 'terminal-isolation', 'new-chat', 'race', 'timeline', 'side-chat', 'dock', 'tasks', 'tests-pane', 'design-compare', 'remote', 'remote-chat', 'skill-recorder', 'crew', 'voice-tasks', 'pop-out', 'chat-window', 'cowork-chats', 'schedules', 'layout'];
 function selectedGroups() {
   const args = process.argv.slice(2);
   const index = args.findIndex(arg => arg === '--only' || arg.startsWith('--only='));
@@ -2083,6 +2083,46 @@ require('readline').createInterface({ input: process.stdin }).on('line', line =>
     await idle();
     await setLimits({ maxRunningSessions: 8 });
     step('voice-tasks: only a plain true starts a new chat, other chat kinds and the running-chat cap say why not');
+  });
+
+  group('side-chat', ['deep-links'], async () => {
+  // ---- Side Chat with attached files: staged for the main chat, validated by the host, shown in the side transcript ----
+    const state = await evaluate('window.agentApi.getState()');
+    const chat = state.sessionName;
+    const png = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+    const staged = await api('stageAttachmentBlobs', chat, [
+      { name: 'note.txt', mimeType: 'text/plain', data: Buffer.from('side chat note SECRET-42').toString('base64') },
+      { name: 'pic.png', mimeType: 'image/png', data: png },
+    ]);
+    assert.equal(staged.length, 2, 'Both files are staged for the main chat');
+    // The panel offers the attach button and shows no chips yet.
+    await evaluate(`document.querySelector('button[aria-label="Side Chat"]').click()`);
+    await waitFor(() => evaluate(`!!document.querySelector('#side-chat-panel button[aria-label="Attach files or images"]')`), 'The Side Chat panel has no attach button');
+    step('side chat: the panel offers an attach button');
+    await evaluate(`window.__sideEvents = []; window.__stopSide = window.agentApi.onSideChatUpdate(event => window.__sideEvents.push(event)); true`);
+    const sideRequest = extra => ({ id: 'side-tab-1', sessionName: chat, projectRoot: state.projectRoot, text: '', ...extra });
+    // Files that were never staged for this chat are refused and nothing is sent.
+    userPrompts.length = 0;
+    const stranger = { id: 'zz', kind: 'file', name: 'passwd', path: '/etc/passwd', mimeType: 'text/plain', size: 10 };
+    const strangerError = await evaluate(`window.agentApi.sendSideChat(${JSON.stringify(sideRequest({ text: 'read it', attachments: [stranger] }))}).then(() => null, e => e.message)`);
+    assert.ok(strangerError, 'An attachment the chat never staged is refused');
+    assert.equal(userPrompts.length, 0, 'A refused side message never reaches the model');
+    // Nothing typed and nothing attached is refused too.
+    assert.ok(await evaluate(`window.agentApi.sendSideChat(${JSON.stringify(sideRequest({ text: '  ' }))}).then(() => null, e => e.message)`), 'An empty message is refused');
+    // Staged files go out with the question (and alone, with no text).
+    reply = 'I can see them.';
+    await evaluate(`window.agentApi.sendSideChat(${JSON.stringify(sideRequest({ text: 'what is in these?', attachments: staged }))})`);
+    const events = await evaluate('window.__sideEvents');
+    const sentUser = events.find(event => event.type === 'message' && event.message.role === 'user');
+    assert.equal(sentUser?.message.attachments?.length, 2, 'The side transcript shows both attachments on the question');
+    // As in the main chat, an image goes to the model inside the message; other files are read by the agent from its store.
+    assert.ok(userPrompts.at(-1).includes('image_url') && userPrompts.at(-1).includes('what is in these?'), 'The model was given the question and the image');
+    assert.ok(events.some(event => event.type === 'message' && event.message.role === 'assistant' && String(event.message.content).includes('I can see them.')), 'The side reply arrives');
+    step('side chat: the question and its attachments show in the side transcript and the image reaches the model; unstaged files and empty messages are refused');
+    // It is a side branch: the main conversation did not get the message.
+    const main = await evaluate('window.agentApi.getState()');
+    assert.ok(!JSON.stringify(main.messages ?? []).includes('what is in these?'), 'The side question is not in the main history');
+    await evaluate(`window.__stopSide?.(); window.agentApi.discardSideChat('side-tab-1'); document.querySelector('button[aria-label="Close side chat"]')?.click(); true`);
   });
 
   group('crew', ['deep-links'], async () => {

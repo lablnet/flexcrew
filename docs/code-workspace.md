@@ -570,6 +570,13 @@ moves into a panel on the right of the chat and stays there while you keep worki
 Docking is offered in Code and Cowork chats (Timeline in Code chats only). You cannot type into a Cowork chat beside another chat or in a window, the browser, terminal and editor panes cannot be popped out yet, a second chat has no attachments or queued messages yet, and a
 pane cannot be moved to its own window.
 
+## Files and images in Side Chat
+
+Side Chat has a paperclip button, and you can paste an image into its box, like the main composer. The files are
+saved for the chat you branched from, shown on your question, and a side question may be only a file with no text.
+Images go to the model with the question; other files are read by the assistant when it needs them. A file that
+was not added through the button or paste is refused. Nothing from a side chat is added to the main chat.
+
 ## Tests: one failed test, your own filter
 
 The Tests pane can re-run one failed test for Vitest, Jest, Mocha, pytest, Go and Cargo (also through a package script that uses one of them). For any other runner, say how in `.flexcrew/launch.json`:

@@ -22,6 +22,8 @@ import { onPermissionModeChange } from '@flexcrew/core/services/agent/permission
 import { RATE_LIMIT_WAIT_MESSAGE } from '@flexcrew/core/services/llm/providerLimiter.js';
 import { onSessionRuntimeChange, raiseReachedLimit, sessionRuntimes, sessionUsageUsd, setSessionCostCap } from './agentHost/sessionRuntimes.js';
 import { SessionHostRegistry } from './agentHost/sessionHostRegistry.js';
+import { createActivityPublisher } from './agentHost/activityPublisher.js';
+import { approvalOwner, waitingApprovals as waitingApprovalsOf } from './agentHost/approvalOwners.js';
 import { buildSessionActivity, type SessionActivity } from '../shared/sessionActivity.js';
 import { describeBudgetBreach } from '@flexcrew/core/services/budget/usageBudget.js';
 import { configureTools } from '@flexcrew/core/tools/registry.js';
@@ -70,7 +72,7 @@ import { gitChanges } from '@flexcrew/core/services/review/changes.js';
 import { freshSessionName } from '@flexcrew/core/utils/sessionNames.js';
 import { gitHostTokens } from './git/gitHostTokensRuntime.js';
 import { gitHostAdapter, nodeCliRunner } from '@flexcrew/core/services/git/runtime.js';
-import { SessionInbox, labelFromFirstMessage, setSessionDirectory } from '@flexcrew/core/services/sessions/sessionDirectory.js';
+import { SessionInbox, setSessionDirectory } from '@flexcrew/core/services/sessions/sessionDirectory.js';
 import { localRepoAccess, remoteRepoAccess, type RepoAccess } from '@flexcrew/core/services/remote/repoAccess.js';
 import { createRemoteCliRunner } from '@flexcrew/core/services/git/adapters/remoteCli.js';
 import { spawnSyncRemote } from '@flexcrew/core/services/remote/remoteIo.js';
@@ -708,45 +710,18 @@ export function shutdownHosts(): void {
   clearInterval(triggerTimer);
 }
 
-/** Approvals waiting in every chat that has a host (the open one included), with the chat each belongs to. */
-function waitingApprovals(): Array<{ sessionName: string; id: string; type: string; details: string }> {
-  return [hosts.active, ...hosts.parked(), ...hosts.secondary()].flatMap(host => host.turns.pendingInteractions().flatMap(item => (
-    item.kind === 'approval' ? [{ sessionName: host.sessionName() ?? '', id: item.id, type: item.type, details: item.details }] : []
-  )));
-}
+const waitingApprovals = () => waitingApprovalsOf(hosts);
 
-/** Chat titles for the Crew's notices (it has no session list of its own); refreshed whenever activity is published. */
-const chatTitles = new Map<string, string>();
-voicePresenceBus.setChatLabeler(name => chatTitles.get(name) || untitledChatLabel(name));
-let activitySequence = 0;
-
-/** What the Crew calls a chat that has no title yet (names are timestamps, which say nothing). */
-function untitledChatLabel(name: string): string {
-  if (name.startsWith('cowork')) return 'Cowork chat';
-  if (name.startsWith('chat')) return 'Chat';
-  return 'Code chat';
-}
-
-function publishSessionActivity(): void {
-  emit('agent:session-activity', getSessionActivity());
-  const sequence = ++activitySequence;
-  // The Crew words its notices with chat titles, so they are read before it hears the news; a newer update wins.
-  void agentSession.listSessions()
-    .then(async list => {
-      for (const chat of list) {
-        if (chat.title) { chatTitles.set(chat.name, chat.title); continue; }
-        // No title: the start of what the chat was asked, read once per chat.
-        if (chatTitles.get(chat.name) || chat.messageCount === 0) continue;
-        const label = labelFromFirstMessage(await agentSession.loadSessionMessages(chat.name).catch(() => []));
-        chatTitles.set(chat.name, label ?? '');
-      }
-    })
-    .catch(() => undefined)
-    .finally(() => {
-      // Read when the titles are in, so an approval that arrived meanwhile is not lost.
-      if (sequence === activitySequence) voicePresenceBus.setChatActivity(getSessionActivity(), waitingApprovals(), hosts.active.sessionName());
-    });
-}
+const activity = createActivityPublisher({
+  emitActivity: value => emit('agent:session-activity', value),
+  getActivity: () => getSessionActivity(),
+  waitingApprovals: () => waitingApprovals(),
+  openChatName: () => hosts.active.sessionName(),
+  listSessions: () => agentSession.listSessions(),
+  loadMessages: name => agentSession.loadSessionMessages(name),
+  crew: voicePresenceBus,
+});
+const publishSessionActivity = (): void => activity.publish();
 
 /** Stop a chat's turn by name (the open chat or one working in the background). */
 export function interruptSession(sessionName: unknown): SessionActivity {
@@ -855,7 +830,7 @@ export const deleteSession: SessionModule['deleteSession'] = async name => {
   if (removed) {
     chatWindows.close(name); hosts.forget(name); sessionNotes.forget(name); pullRequests.forget(name); chatModels.remove(name); remoteChats.delete(name);
     // What is remembered in memory about the chat goes with it.
-    takenChatNames.delete(name); chatTitles.delete(name); postTurn.forget(name); clearAutoDecisions(name);
+    takenChatNames.delete(name); activity.forget(name); postTurn.forget(name); clearAutoDecisions(name);
   }
   return removed;
 };
@@ -865,8 +840,7 @@ export const resolveQA: TurnModule['resolveQA'] = (...args) => turns.resolveQA(.
 export const cancelQA: TurnModule['cancelQA'] = (...args) => turns.cancelQA(...args);
 export function resolveApproval(id: string, choice: 'once' | 'always' | 'deny'): void {
   // The approval may belong to a chat working in the background (the Crew answers those too).
-  const owner = [hosts.active, ...hosts.parked(), ...hosts.secondary()].find(host => host.turns.pendingInteractions().some(item => item.kind === 'approval' && item.id === id));
-  (owner ?? hosts.active).turns.resolveApproval(id, choice);
+  approvalOwner(hosts, id).turns.resolveApproval(id, choice);
   voicePresenceBus.clearPendingApproval(id);
   publishSessionActivity();
 }

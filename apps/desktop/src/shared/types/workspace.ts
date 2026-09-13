@@ -34,6 +34,8 @@ export interface ScheduleInput {
   permissionMode?: PermissionMode;
   createdWith?: ScheduledTask['createdWith'];
   enabled?: boolean;
+  /** Triggered-run options (own worktree, draft pull request, event trigger, time limit); validated by the host. */
+  automation?: unknown;
 }
 
 /** Main content area view (tabs + dedicated management pages). */

@@ -1,4 +1,6 @@
+import { CircleDot } from 'lucide-react';
 import { dispatchAppCommand } from '../../lib/appCommands.js';
+import { useNewChatIssues } from '../../hooks/useNewChatIssues.js';
 
 interface EmptyContent {
   title: string;
@@ -45,6 +47,7 @@ const FALLBACK = CONTENT.chat!;
 /** Quiet start screen: one heading, one line of context, a few suggestion chips. */
 export function ChatEmptyState({ activeTab, error }: { activeTab: string; error?: string | null }) {
   const content = CONTENT[activeTab] ?? FALLBACK;
+  const issues = useNewChatIssues(activeTab === 'code');
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-1 flex-col items-center justify-center px-6 py-12 text-center">
       <h1 className="m-0 text-2xl font-semibold text-white">{content.title}</h1>
@@ -57,6 +60,24 @@ export function ChatEmptyState({ activeTab, error }: { activeTab: string; error?
           </button>
         ))}
       </div>
+      {issues.issues.length > 0 && (
+        <div aria-label="Open issues" className="mt-6 w-full max-w-md text-left">
+          <p className="m-0 mb-1.5 text-center text-2xs uppercase tracking-wide text-subtle">Or start from an open issue</p>
+          <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
+            {issues.issues.map(issue => (
+              <li key={issue.number}>
+                <button type="button" onClick={() => void issues.choose(issue)} disabled={issues.starting !== null}
+                  className="flex w-full cursor-pointer items-center gap-2 rounded-lg border-0 bg-transparent px-2 py-1.5 text-left text-xs text-subtle-light transition hover:bg-white/[0.06] hover:text-white disabled:cursor-default disabled:opacity-50">
+                  <CircleDot size={12} className="shrink-0 text-emerald-400" />
+                  <span className="shrink-0 font-mono text-2xs text-subtle">#{issue.number}</span>
+                  <span className="min-w-0 flex-1 truncate">{issue.title}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          {issues.error && <p role="alert" className="m-0 mt-1 text-2xs text-amber-300">{issues.error}</p>}
+        </div>
+      )}
       {error && <div role="alert" className="mt-6 w-full rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-left text-sm text-red-300">{error}</div>}
     </div>
   );

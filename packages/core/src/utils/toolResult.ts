@@ -147,6 +147,10 @@ export function toolActionLabel(name: string): string {
   if (name === 'desktop_act') return 'Control desktop';
   if (name === 'app_control') return 'Test app';
   if (name === 'web_browser') return 'Browse in background';
+  if (name === 'compare_to_design') return 'Compare to design';
+  if (name === 'read_terminal') return 'Read terminal';
+  if (name === 'present_plan') return 'Present plan';
+  if (name === 'report_findings') return 'Report findings';
   if (name === 'list_mcp_servers') return 'List MCP servers';
   if (name === 'ask_multiple_choice') return 'Questions for you';
   if (name === 'read_diagram') return 'Read diagram';

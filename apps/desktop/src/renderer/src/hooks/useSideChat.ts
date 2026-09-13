@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import type { MessageAttachment } from '@flexcrew/core/types/attachment.js';
 import type { ChatMessage } from '../../../shared/types/chat.js';
 
 interface SideChatAnchor {
@@ -120,9 +121,9 @@ export function useSideChat(anchor: SideChatAnchor | null) {
     });
   }
 
-  async function send(text: string): Promise<boolean> {
+  async function send(text: string, attachments?: MessageAttachment[]): Promise<boolean> {
     const currentId = activeTabIdRef.current;
-    if (!anchor || !currentId || !text.trim()) return false;
+    if (!anchor || !currentId || (!text.trim() && !attachments?.length)) return false;
     const tab = tabsRef.current.find(t => t.id === currentId);
     if (!tab || tab.busy) return false;
 
@@ -134,6 +135,7 @@ export function useSideChat(anchor: SideChatAnchor | null) {
         sessionName: anchor.sessionName,
         projectRoot: anchor.projectRoot,
         text,
+        attachments: attachments?.length ? attachments : undefined,
       });
       return true;
     } catch (failure) {

@@ -169,6 +169,14 @@ export function listFolderContents(
   const resolved = relativePath ? path.resolve(root, relativePath) : root;
   if (resolved !== root && !resolved.startsWith(root + path.sep)) return [];
   if (!fs.existsSync(resolved)) return [];
+  // A symlink inside the folder must not lead out of it: compare the real paths.
+  try {
+    const real = fs.realpathSync(resolved);
+    const realRoot = fs.realpathSync(root);
+    if (real !== realRoot && !real.startsWith(realRoot + path.sep)) return [];
+  } catch {
+    return [];
+  }
 
   const out: WorkspaceFileEntry[] = [];
   const skip = new Set(['node_modules', '.git', '.flexcrew', '.agentbuild', 'dist', 'out']);

@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from 'node:async_hooks';
 import * as fs from 'fs';
 import * as path from 'path';
 import { randomUUID } from 'crypto';
@@ -154,6 +155,13 @@ export class DiagramStore {
 
   // --- Static Context Delegation ---
   private static defaultContext: DiagramStore | null = null;
+  /** The chat a tool call belongs to; wins over `defaultContext` so parallel chats cannot see each other. */
+  private static readonly scoped = new AsyncLocalStorage<DiagramStore>();
+
+  /** Run `action` (and everything it awaits) against one chat's store, never the process-wide default. */
+  static run<T>(sessionStoreRoot: string, sessionName: string, action: () => T): T {
+    return DiagramStore.scoped.run(new DiagramStore(sessionStoreRoot, sessionName), action);
+  }
 
   static setContext(sessionStoreRoot: string, sessionName: string): void {
     DiagramStore.defaultContext = new DiagramStore(sessionStoreRoot, sessionName);
@@ -168,6 +176,8 @@ export class DiagramStore {
   }
 
   private static requireContext(): DiagramStore {
+    const scoped = DiagramStore.scoped.getStore();
+    if (scoped) return scoped;
     if (!DiagramStore.defaultContext) {
       throw new Error('Diagram store context not configured. Call DiagramStore.setContext() first.');
     }

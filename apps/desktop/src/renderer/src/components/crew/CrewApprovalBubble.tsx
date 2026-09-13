@@ -1,17 +1,20 @@
 import { ExternalLink, ShieldAlert } from 'lucide-react';
+import { moreApprovalsText } from '@flexcrew/core/services/crew/index.js';
 import type { useCrewCompanion } from '../../hooks/useCrewCompanion.js';
 
 interface CrewApprovalBubbleProps {
   approval: ReturnType<typeof useCrewCompanion>['approval'];
   onHover: () => void;
   onOpenMain: () => void;
+  /** Approvals waiting besides this one (in any chat); they are answered in the app. */
+  more?: number;
 }
 
 /**
  * Approval card above the Crew. Safe approvals (host-flagged `crewCanAnswer`) get "Allow once" and
  * "Deny"; everything else points the user to the full approval dialog in the main window.
  */
-export function CrewApprovalBubble({ approval, onHover, onOpenMain }: CrewApprovalBubbleProps) {
+export function CrewApprovalBubble({ approval, onHover, onOpenMain, more = 0 }: CrewApprovalBubbleProps) {
   const pending = approval.approval;
   if (!pending) return null;
   return (
@@ -25,6 +28,7 @@ export function CrewApprovalBubble({ approval, onHover, onOpenMain }: CrewApprov
         <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
         <div className="min-w-0 flex-1">
           <div className="font-semibold text-amber-300">Needs your approval · {approval.typeLabel}</div>
+          {pending.chat && <div className="mt-0.5 truncate text-[11px] text-subtle" title={pending.chat}>In “{pending.chat}”</div>}
           <p className="mt-1 mb-0 max-h-24 overflow-y-auto whitespace-pre-wrap break-words text-[11px] leading-relaxed text-white">
             {pending.details}
           </p>
@@ -60,6 +64,15 @@ export function CrewApprovalBubble({ approval, onHover, onOpenMain }: CrewApprov
           >
             <ExternalLink className="h-3 w-3" />
             Open FlexCrew
+          </button>
+        </div>
+      )}
+
+      {moreApprovalsText(more) && (
+        <div className="flex items-center justify-between gap-2 border-t border-white/10 pt-2">
+          <span className="text-[11px] text-subtle">{moreApprovalsText(more)}</span>
+          <button type="button" onClick={onOpenMain} className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/[0.08] px-2 py-0.5 text-[11px] text-white hover:bg-white/[0.14] cursor-pointer">
+            <ExternalLink className="h-3 w-3" />Open
           </button>
         </div>
       )}

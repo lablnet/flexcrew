@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import * as fs from 'fs';
 import { CoreTool } from '../base.js';
 import { requestApproval } from '../../services/agent/approval.js';
 
@@ -22,7 +21,7 @@ export class CreateDirectoryTool extends CoreTool<typeof createDirectorySchema> 
       return `[DENIED BY USER] Directory creation was denied: ${message || ''}`;
     }
     try {
-      fs.mkdirSync(full, { recursive: true });
+      this.workspace.io.mkdirSync(full);
       return `[OK] Created directory: ${this.workspace.relative(full)}`;
     } catch (e: any) {
       return `[ERROR] mkdir failed: ${e.message || e}`;

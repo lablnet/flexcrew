@@ -1,4 +1,5 @@
 import * as path from 'path';
+import { isInsideFolder } from './pathContainment.js';
 import { ipcMain, type IpcMainInvokeEvent } from 'electron';
 import { assertApplicationSender } from './ipcSecurity.js';
 import { registerDataHubHandlers } from './ipc/datahubHandlers.js';
@@ -8,7 +9,12 @@ import { registerChatImportHandlers } from './ipc/chatImportHandlers.js';
 import { registerSettingsHandlers } from './ipc/settingsHandlers.js';
 import { registerWindowHandlers } from './ipc/windowHandlers.js';
 import { registerSkillHandlers } from './ipc/skillHandlers.js';
+import { registerSkillRecorderHandlers } from './ipc/skillRecorderHandlers.js';
+import { skillRecorder } from './skillRecorder/skillRecorderRuntime.js';
 import { registerSessionIpcHandlers } from './ipc/sessionHandlers.js';
+import { registerCodeReviewIpcHandlers } from './ipc/codeReviewHandlers.js';
+import { registerGitHostIpcHandlers } from './ipc/gitHostHandlers.js';
+import { registerParallelChatIpcHandlers } from './ipc/parallelChatHandlers.js';
 import { registerWorkspaceIpcHandlers } from './ipc/workspaceHandlers.js';
 import { registerTaskAndScheduleHandlers } from './ipc/taskHandlers.js';
 import { registerDesktopControlHandlers } from './ipc/desktopControlHandlers.js';
@@ -24,6 +30,7 @@ import {
   askFinance,
   selectFinanceWorkspace,
   getCurrentState,
+  currentRemoteConnection,
   resolveApproval,
   createSession,
   listSessions,
@@ -32,6 +39,15 @@ import {
   sendUserMessage,
 } from './agentHost.js';
 import { handoffDesignToCode } from './designHandoff.js';
+import { registerTerminalHandlers } from './terminal/terminalService.js';
+import { registerTestRunHandlers } from './tests/testRunHost.js';
+import { getRemoteTestRunManager, getTestRunManager } from '@flexcrew/core/services/testing/runtime.js';
+import { nodeRemoteExec } from '@flexcrew/core/services/remote/remoteExec.js';
+import { sshOptionsFor } from '@flexcrew/core/services/remote/askpass.js';
+import { readRemoteTestCommands } from './tests/remoteTestCommands.js';
+import { registerScreenCaptureHandlers } from './capture/screenCapture.js';
+import { screenCaptureDeps } from './capture/captureHost.js';
+import { sendToPrimaryWindow } from './windowRegistry.js';
 import { getCodeWorkspaceFolder, setCodeWorkspaceFolder } from '@flexcrew/core/services/workspace/codeWorkspace.js';
 import { pickDirectoryWithParent } from './dialogUtils.js';
 import {
@@ -74,7 +90,11 @@ export function registerIpcHandlers(getPrimaryWindow?: () => BrowserWindow | nul
   registerSettingsHandlers(handle);
   registerWindowHandlers(handle);
   registerSkillHandlers(handle);
+  registerSkillRecorderHandlers(handle, skillRecorder);
   registerSessionIpcHandlers(handle);
+  registerCodeReviewIpcHandlers(handle);
+  registerGitHostIpcHandlers(handle);
+  registerParallelChatIpcHandlers(handle);
   registerWorkspaceIpcHandlers(handle);
   registerTaskAndScheduleHandlers(handle);
   registerDesktopControlHandlers(handle, () => getCurrentState()?.sessionName || 'default');
@@ -85,6 +105,33 @@ export function registerIpcHandlers(getPrimaryWindow?: () => BrowserWindow | nul
   });
   registerBrowserHandlers(handle, getPrimaryWindow);
   registerBackgroundBrowserHandlers(handle, backgroundBrowserHost);
+  registerScreenCaptureHandlers(handle, screenCaptureDeps);
+  registerTerminalHandlers(handle, {
+    currentChat: () => {
+      const state = getCurrentState();
+      if (!state) return null;
+      // A Code chat in its own worktree runs commands there, not in the project folder.
+      const codeFolder = state.worktree?.enabled ? state.worktree.path : state.codeWorkspaceFolder;
+      const folder = state.agentMode === 'cowork' ? state.coworkWorkspaceFolder : codeFolder;
+      return { sessionName: state.sessionName, mode: state.agentMode, folder: folder ?? null };
+    },
+    send: sendToPrimaryWindow,
+  });
+  // The Tests pane: the user's own test runs for the open Code chat.
+  registerTestRunHandlers(handle, {
+    manager: getTestRunManager,
+    currentChat: () => {
+      const state = getCurrentState();
+      if (!state) return null;
+      const folder = state.worktree?.enabled ? state.worktree.path : state.codeWorkspaceFolder;
+      return { sessionName: state.sessionName, folder: folder ?? null, isCode: state.agentMode === 'build', remote: !!state.remote, connection: currentRemoteConnection() };
+    },
+    remote: {
+      manager: connection => getRemoteTestRunManager(connection, () => sshOptionsFor(connection)),
+      commands: (connection, folder) => readRemoteTestCommands(nodeRemoteExec(connection, { ssh: () => sshOptionsFor(connection), timeoutMs: 20_000 }), folder),
+    },
+    send: sendToPrimaryWindow,
+  });
 
   // Finance context actions
   handle('finance:select', (_event, id: string) => selectFinanceWorkspace(id));
@@ -160,6 +207,8 @@ export function registerIpcHandlers(getPrimaryWindow?: () => BrowserWindow | nul
     const state = getCurrentState();
     const targetSession = patch.targetSessionName?.trim() || state?.sessionName;
     if (!targetSession) return null;
+    // The chat name is a storage key: a plain name only, never a path.
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(targetSession)) throw new Error('Invalid chat name.');
     return patchDiagramDocument(targetSession, patch);
   });
 
@@ -193,7 +242,12 @@ export function registerIpcHandlers(getPrimaryWindow?: () => BrowserWindow | nul
 
   handle('datahub:export-comparison', async (_e, options: import('@flexcrew/core/types/datahubComparison.js').ExportComparisonOptions) => {
     const state = getCurrentState();
-    const exportDir = options.outputDir || state?.projectRoot || process.cwd();
-    return exportComparisonToFile({ ...options, outputDir: exportDir });
+    // A folder to write to is chosen by the host: the project folder, or a folder inside it.
+    if (!options || typeof options !== 'object') throw new Error('Invalid export request.');
+    const base = state?.projectRoot || process.cwd();
+    const requested = typeof options.outputDir === 'string' && options.outputDir ? path.resolve(options.outputDir) : base;
+    // Compared after symlinks are resolved: a link inside the project that leads elsewhere does not count as inside it.
+    if (!isInsideFolder(base, requested)) throw new Error('Choose a folder inside the project folder.');
+    return exportComparisonToFile({ ...options, outputDir: requested });
   });
 }

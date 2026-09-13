@@ -1,3 +1,4 @@
+import { chatCardBlockIn } from '@flexcrew/core/services/cards/chatCards.js';
 import type { AgentInstance } from '@flexcrew/core/types/agent_instance.js';
 import { isLocalAgent, stageAttachment } from '@flexcrew/core';
 import type { MessageAttachment } from '@flexcrew/core/types/attachment.js';
@@ -123,6 +124,9 @@ interface ToolResultProjection {
   transient?: boolean;
 }
 
+/** Tools whose result ends with a card meant for the user. */
+const CARD_TOOLS: ReadonlySet<string> = new Set(['report_findings', 'suggest_task', 'run_tests', 'compare_to_design']);
+
 /** Use the same display rules for a live tool result and restored history. */
 export function projectToolResult({
   toolName, content, rawOutput, label, sessionRoot, sessionName, transient = false,
@@ -136,6 +140,10 @@ export function projectToolResult({
       meta: label,
     };
   }
+  // The few tools whose result is a card for the user: draw the card, not the raw text. Other
+  // tools never get this, so a file that merely contains a card block stays plain output.
+  const cardBlock = CARD_TOOLS.has(toolName) ? chatCardBlockIn(content) : null;
+  if (cardBlock) return { role: 'assistant', kind: 'markdown', content: cardBlock };
   if (shouldShowFileDiff(toolName, content)) {
     return { role: 'tool', kind: 'diff', content, meta: parseFileChange(content).filePath };
   }

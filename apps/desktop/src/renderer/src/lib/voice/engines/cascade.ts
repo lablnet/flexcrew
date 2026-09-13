@@ -119,6 +119,14 @@ export class CascadeEngine implements CallEngine {
     void this.dispatchTurn(text).catch((e: unknown) => this.fail(e, 'Could not send your message.'));
   }
 
+  /** Speak a status notice (another chat finished) with the reply voice, without involving the chat model or the transcript. */
+  announce(text: string): boolean {
+    if (this.disposed || !this.speech || this.speech.isBusy) return false;
+    this.speech.beginTurn();
+    this.speech.enqueue(text);
+    return true;
+  }
+
   sendFrame(): void {
     // Cascade has no live vision stream; frames are attached per turn instead.
   }

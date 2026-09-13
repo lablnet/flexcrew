@@ -826,6 +826,11 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
     return this.runCommand(name, command, signal, false);
   }
 
+  /** True while the browser pane is showing this chat's page. */
+  isShowing(name: string): boolean {
+    return this.active === name;
+  }
+
   /**
    * Run a command on the chat's page without needing the browser pane: if the pane is not showing
    * this chat, the page is used out of view. Always the in-app browser, never the user's Chrome.
@@ -952,11 +957,17 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
     }, background);
   }
 
+  /** A saved template run for a chat whose pane is not showing: the same page, worked out of view. */
+  backgroundExecute(name: string, templates: TabTemplate[], signal?: AbortSignal): Promise<Array<Record<string, unknown>>> {
+    return this.execute(name, templates, signal, true);
+  }
+
   /** Replay declarative templates and publish progress, record previews, and a terminal outcome. */
   async execute(
     name: string,
     templates: TabTemplate[],
-    signal?: AbortSignal
+    signal?: AbortSignal,
+    background = false
   ): Promise<Array<Record<string, unknown>>> {
     try {
       return await this.enqueue(name, signal, async (entry, check) => {
@@ -983,7 +994,7 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
           rowCount: rows.length,
         };
         return rows;
-      });
+      }, background);
     } catch (error) {
       const entry = this.entries.get(name);
       if (entry) {

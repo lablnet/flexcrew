@@ -12,7 +12,7 @@ export function desktopAgentConfig(settings: AppSettings, projectRoot: string): 
   return {
     ...DEFAULT_AGENT_CONFIG, model, projectRoot,
     stream: p.stream, showTokenUsage: p.showTokenUsage, persistHistory: p.persistHistory,
-    verbose: p.verbose, respectGitignore: p.respectGitignore, permissionMode: p.permissionMode,
+    verbose: p.verbose, respectGitignore: p.respectGitignore, permissionMode: p.permissionMode, safetyCheckModel: p.safetyCheckModel || undefined,
     autoApproveEdits: p.autoApproveEdits, autoApproveShell: p.autoApproveShell,
     supervisorEnabled: p.supervisorEnabled && !(provider && isLocalAgent(provider.id)), autoCompact: p.autoCompact,
     autoCompactThreshold: p.autoCompactThreshold, extraDirs: p.extraDirs,

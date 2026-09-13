@@ -1,5 +1,6 @@
 import { artifactPreviewData } from '../artifacts/artifactPreview.js';
 import { shell, type IpcMainInvokeEvent } from 'electron';
+import { isLaunchableFile } from '../safeExternal.js';
 import { parentFromEvent } from '../dialogUtils.js';
 import {
   pickWorkspaceFolderDialog,
@@ -23,6 +24,9 @@ import {
   applyWorkspaceFolder,
   listFolderFiles,
   readWorkspaceFile,
+  resolveViewablePath,
+  openEditableFile,
+  saveEditableFile,
 } from '../agentHost.js';
 import type { CoworkProject } from '@flexcrew/core/types/cowork.js';
 import type { AgentMode } from '@flexcrew/core/types/agent.js';
@@ -108,17 +112,25 @@ export function registerWorkspaceIpcHandlers(
     return readWorkspaceFile(filePath, metadataOnly === true);
   });
 
+  // Editable file pane. Both routes validate the path, scope and revision in the host.
+  handle('files:open', (_e, filePath: unknown) => openEditableFile(filePath));
+  handle('files:write', (_e, request: unknown) => saveEditableFile(request));
+
   handle('agent:artifact-preview', async (_e, filePath: string) => {
     const file = await readWorkspaceFile(filePath, true);
     return artifactPreviewData(file.fullPath);
   });
 
-  handle('agent:open-path-external', async (_e, fullPath: string) => {
-    return shell.openPath(fullPath);
+  // Both hand a path to the operating system, so it must be a file or folder inside a folder the app is showing.
+  handle('agent:open-path-external', async (_e, fullPath: unknown) => {
+    const resolved = resolveViewablePath(fullPath);
+    // A program, script or installer is shown in its folder, never started from here.
+    if (isLaunchableFile(resolved)) { shell.showItemInFolder(resolved); return ''; }
+    return shell.openPath(resolved);
   });
 
-  handle('agent:show-item-in-folder', async (_e, fullPath: string) => {
-    shell.showItemInFolder(fullPath);
+  handle('agent:show-item-in-folder', async (_e, fullPath: unknown) => {
+    shell.showItemInFolder(resolveViewablePath(fullPath));
     return true;
   });
 

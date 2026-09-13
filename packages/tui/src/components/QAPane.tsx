@@ -64,6 +64,13 @@ export const QAPane: React.FC<QAPaneProps> = ({ questions, onSubmit }) => {
         <Text dimColor>Waiting on answers for {questions.length} questions</Text>
       </Box>
 
+      {/* Longer text to read before choosing, such as a plan to approve. */}
+      {currentQuestion.detail ? (
+        <Box marginBottom={1}>
+          <Text>{currentQuestion.detail}</Text>
+        </Box>
+      ) : null}
+
       <Box marginBottom={1}>
         <Text bold color="yellow">Question [{qIdx + 1}/{questions.length}]: {currentQuestion.question}</Text>
       </Box>

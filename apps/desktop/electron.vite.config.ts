@@ -14,6 +14,36 @@ const workspaceAliases = [
   },
   { find: /^@flexcrew\/client$/, replacement: resolve('../../packages/client/src/index.ts') },
 ];
+/**
+ * A Content-Security-Policy for the pages we ship, added to the built pages only (the dev server needs
+ * inline scripts for hot reload). Scripts may come from the app itself (and `blob:`, which the microphone
+ * worklet and Monaco's workers are created from) and nowhere else, plugins and
+ * `<base>` are off, and the page cannot post a form anywhere.
+ */
+const PAGE_CSP = [
+  "default-src 'self'",
+  "script-src 'self' blob:",
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https:",
+  "font-src 'self' data:",
+  "media-src 'self' blob: data:",
+  "worker-src 'self' blob:",
+  "connect-src 'self' https: wss: http://localhost:* http://127.0.0.1:* ws://localhost:* ws://127.0.0.1:*",
+  "frame-src 'self' about: data: blob:",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'none'",
+].join('; ');
+
+const contentSecurityPolicy = {
+  name: 'flexcrew-page-csp',
+  apply: 'build' as const,
+  transformIndexHtml: {
+    order: 'post' as const,
+    handler: (html: string) => (html.includes('Content-Security-Policy') ? html : html.replace('<head>', `<head>\n    <meta http-equiv="Content-Security-Policy" content="${PAGE_CSP}" />`)),
+  },
+};
+
 export default defineConfig({
   main: {
     resolve: { alias: workspaceAliases },
@@ -39,6 +69,7 @@ export default defineConfig({
           'kokoro-js',
           'onnxruntime-node',
           'sharp',
+          'node-pty',
         ],
       },
     },
@@ -50,6 +81,9 @@ export default defineConfig({
           index: resolve('src/preload/index.ts'),
           datahubMonitor: resolve('src/preload/datahubMonitor.ts'),
           crew: resolve('src/preload/crew.ts'),
+          chatWindow: resolve('src/preload/chatWindow.ts'),
+          capture: resolve('src/preload/capture.ts'),
+          popout: resolve('src/preload/popout.ts'),
         },
         // All preloads are emitted as CommonJS (`[name].cjs`). The sandboxed Desktop Crew window cannot
         // load an ES-module preload, and electron-vite supports only a single preload output, so every
@@ -72,9 +106,11 @@ export default defineConfig({
         input: {
           index: resolve('src/renderer/index.html'),
           crew: resolve('src/renderer/crew.html'),
+          chatWindow: resolve('src/renderer/chatWindow.html'),
+          popout: resolve('src/renderer/popout.html'),
         },
       },
     },
-    plugins: [react()],
+    plugins: [react(), contentSecurityPolicy],
   },
 });

@@ -1,4 +1,5 @@
 import { DesktopBridge } from '../../types/bridge.js';
+import { currentAgentScope } from '../../agent/scope.js';
 
 export type { DesktopBridge } from '../../types/bridge.js';
 
@@ -9,7 +10,8 @@ export function setDesktopBridge(next: DesktopBridge | null): void {
 }
 
 export function getDesktopBridge(): DesktopBridge | null {
-  return bridge;
+  const scoped = currentAgentScope()?.bridges.desktop;
+  return scoped !== undefined ? scoped : bridge;
 }
 
 export function desktopUnavailable(tool: string): string {

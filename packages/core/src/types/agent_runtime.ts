@@ -1,3 +1,4 @@
+import type { AgentScope } from '../agent/scope.js';
 import type { BaseChatModel } from '@langchain/core/language_models/chat_models';
 import type { BaseMessage } from '@langchain/core/messages';
 import type { RunnableConfig } from '@langchain/core/runnables';
@@ -51,6 +52,8 @@ export interface AgentRuntime {
   hookManager: HookManager;
   budget: BudgetTracker;
   sessionName: string;
+  /** Per-session state (approvals, stop signal, todos, bridges) when the host runs several agents. */
+  scope?: AgentScope;
   conversationBranch?: ConversationBranch;
   lastAutoCompact?: string;
   onToolStart?: (name: string, input: unknown) => void;

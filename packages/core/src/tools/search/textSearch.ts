@@ -16,6 +16,11 @@ export class TextSearchTool extends CoreTool<typeof textSearchSchema> {
 
   async _call({ query, glob = '*', max_results = 50 }: z.infer<typeof textSearchSchema>): Promise<string> {
     const ws = this.workspace;
+    if (ws.remote) {
+      // On a remote machine the workspace searches in one command over ssh.
+      const hits = ws.search(query, glob, max_results);
+      return hits.length ? hits.join('\n') : `No matches for text search: '${query}'`;
+    }
     const textAdapter = await getBestSearchAdapter();
     let results;
     try {

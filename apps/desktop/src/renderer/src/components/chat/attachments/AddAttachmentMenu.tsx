@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Paperclip, Folder, FolderOpen, Plus } from 'lucide-react';
+import { Camera, Paperclip, Folder, FolderOpen, Plus } from 'lucide-react';
 import { cn } from '@lablnet/ui';
 
 interface AddAttachmentMenuProps {
@@ -7,6 +7,8 @@ interface AddAttachmentMenuProps {
   onOpenChange: (open: boolean) => void;
   onAddFiles: () => void;
   onAddDirectory?: () => void;
+  /** Opens the screenshot picker; the item is hidden without it. */
+  onScreenshot?: () => void;
   onSetWorkspace?: () => void;
   showDirectory?: boolean;
   showSetWorkspace?: boolean;
@@ -20,6 +22,7 @@ export function AddAttachmentMenu({
   onOpenChange,
   onAddFiles,
   onAddDirectory,
+  onScreenshot,
   onSetWorkspace,
   showDirectory = false,
   showSetWorkspace = false,
@@ -83,6 +86,21 @@ export function AddAttachmentMenu({
             </div>
             <span className="text-2xs text-muted-foreground opacity-60">⌘U</span>
           </button>
+
+          {onScreenshot && (
+            <button
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                onOpenChange(false);
+                onScreenshot();
+              }}
+              className="flex items-center gap-2 text-left px-3 py-2 text-xs font-medium text-white hover:bg-white/[0.04] rounded-lg transition bg-transparent border-0 cursor-pointer"
+            >
+              <Camera className="h-3.5 w-3.5 text-muted-foreground" />
+              <span>Take a screenshot</span>
+            </button>
+          )}
 
           {showSetWorkspace && onSetWorkspace && (
             <button

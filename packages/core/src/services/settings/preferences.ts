@@ -1,3 +1,4 @@
+import { DEFAULT_BRANCH_PREFIX, isValidBranchPrefix } from '../worktree/branchNames.js';
 import { z } from 'zod';
 import { MARKET_PRICE_PROVIDERS } from '../../types/financeMarkets.js';
 import { SPEECH_RATE_DEFAULT, SPEECH_RATE_MAX, SPEECH_RATE_MIN } from '../voice/speechRate.js';
@@ -67,6 +68,18 @@ export const preferencesSchema = z.object({
   contextWindow: optionalCount.default(null),
   maxTurns: optionalCount.default(null),
   maxBudgetUsd: z.number().positive().nullable().default(null),
+  /** Pause a chat before its next step once it has used this much; empty means no limit. */
+  chatTokenLimit: optionalCount.default(null),
+  chatCostLimitUsd: z.number().positive().nullable().default(null),
+  /** The same, for everything used today across all chats. */
+  dailyTokenLimit: optionalCount.default(null),
+  dailyCostLimitUsd: z.number().positive().nullable().default(null),
+  /** First part of the branch a chat's worktree gets, as in `flexcrew/<chat>`. */
+  worktreeBranchPrefix: z.string().trim().refine(isValidBranchPrefix, { message: 'Use letters, digits, dots, dashes and underscores, with / between parts (for example flexcrew or feat/ai).' }).default(DEFAULT_BRANCH_PREFIX),
+  /** Chats that may work at the same time; further ones wait. Protects memory and tokens. */
+  maxRunningSessions: z.number().int().min(1).max(32).default(8),
+  /** What kind of Git server a self-hosted host name is (host to kind), asked once from the pull request bar. */
+  gitHostKinds: z.record(z.string().regex(/^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$/), z.enum(['github', 'gitlab', 'bitbucket-cloud', 'bitbucket-server', 'azure-devops', 'gitea'])).refine(value => Object.keys(value).length <= 50, { message: 'Too many saved hosts.' }).default({}),
   autoCompact: z.boolean().default(true),
   autoCompactThreshold: z.number().min(0.1).max(1).default(0.85),
   stream: z.boolean().default(true),
@@ -74,7 +87,9 @@ export const preferencesSchema = z.object({
   persistHistory: z.boolean().default(true),
   verbose: z.boolean().default(false),
   respectGitignore: z.boolean().default(true),
-  permissionMode: z.enum(['ask', 'act']).default('ask'),
+  permissionMode: z.enum(['ask', 'accept-edits', 'plan', 'auto', 'act']).default('ask'),
+  /** Model that checks commands in Auto mode, as `provider:model`; empty uses the chat's own model. */
+  safetyCheckModel: z.string().trim().max(200).regex(/^$|^[A-Za-z0-9._-]+:[A-Za-z0-9._:\/-]+$/, 'Use provider:model, for example anthropic:claude-haiku-4-5, or leave empty.').default(''),
   autoApproveEdits: z.boolean().default(false),
   autoApproveShell: z.boolean().default(false),
   supervisorEnabled: z.boolean().default(false),
@@ -119,12 +134,23 @@ export const preferencesSchema = z.object({
   voiceInterruptBySpeaking: z.boolean().default(false),
   /** After a voice call ends, add a short assistant note to the chat (topics, decisions, follow-ups). Very short calls are skipped. */
   voiceCallSummary: z.boolean().default(true),
+  /** During a call, say when another chat finishes or needs the user. */
+  voiceAnnounceChats: z.boolean().default(true),
+  /** The Desktop Crew says when another chat finishes or needs the user (not during a call: the call voice does). */
+  crewAnnounceChats: z.boolean().default(true),
   crewEnabled: z.boolean().default(false),
   crewCharacterId: z.enum(['spark', 'bolt', 'hoot', 'sprout', 'custom']).default('spark'),
   crewFollowAgentMode: z.boolean().default(false),
   crewCustomAvatarPath: z.string().trim().max(1024).refine(value => value === '' || AVATAR_PATH_PATTERN.test(value), { message: 'Choose an absolute path to a PNG, JPEG, GIF or WebP image.' }).default(''),
   crewAlwaysOnTop: z.boolean().default(true),
   crewGlobalShortcut: acceleratorSchema('CommandOrControl+Shift+Space'),
+  /** After each answer, suggest the next message as ghost text in the composer (one extra small model call). */
+  promptSuggestions: z.boolean().default(true),
+  archiveMergedChats: z.boolean().default(false),
+  autoDesignCheck: z.boolean().default(false),
+  suggestionModel: z.string().trim().max(200).regex(/^$|^[A-Za-z0-9._-]+:[A-Za-z0-9._:\/-]+$/, 'Use provider:model, for example anthropic:claude-haiku-4-5, or leave empty.').default(''),
+  /** Global shortcut that captures a screen region into the open chat; empty turns it off. */
+  screenshotShortcut: acceleratorSchema('CommandOrControl+Alt+S', true),
   /** Finance live market data. Off until the user opts in, so no symbol or currency leaves the machine before that. */
   marketDataEnabled: z.boolean().default(false),
   /** Where prices come from. 'none' keeps exchange rates (no key needed) without price lookups. */
@@ -153,6 +179,11 @@ export type PreferencesInput = Omit<DesktopPreferences, PreferenceSecretIds> & {
 export const preferenceGroups = [
   { id: 'general', title: 'General', description: 'Make FlexCrew work the way you do.', fields: [
     { key: 'defaultMode', label: 'Start in', description: 'Choose the opening mode for the next app launch.', kind: 'select', choices: ['chat','cowork','build'] },
+    { key: 'screenshotShortcut', label: 'Screenshot shortcut', description: 'Press these keys anywhere on your computer to select part of the screen and attach it to the open chat. Clear it to turn the shortcut off.', kind: 'shortcut' },
+    { key: 'autoDesignCheck', label: 'Check my build against the design after changes', description: 'In a project with a design handoff and a running preview, after a turn that changed files FlexCrew asks the assistant to compare every remembered screen with the design and fix real differences (at most twice in a row). Each check is a normal turn, so it uses your model and counts toward your limits.', kind: 'switch' },
+    { key: 'archiveMergedChats', label: 'Archive a chat when its pull request is merged', description: 'When the pull request of the open Code chat is merged, the chat is archived (never deleted; its worktree is kept until you remove it). FlexCrew looks once a minute while that chat is open.', kind: 'switch' },
+    { key: 'promptSuggestions', label: 'Suggest my next message', description: 'After each answer, FlexCrew suggests what you might ask next as grey text in the message box. Press Tab to use it. This asks your model one extra short question per answer.', kind: 'switch' },
+    { key: 'suggestionModel', label: 'Model for suggestions', description: 'Leave empty to use the chat\'s own model, or name a smaller, cheaper one as provider:model. The last few messages of the chat are sent to that model.', kind: 'text' },
     { key: 'stream', label: 'Stream responses', description: 'Show answers as they are generated.', kind: 'switch' },
     { key: 'showTokenUsage', label: 'Show token usage', description: 'Display conversation context usage.', kind: 'switch' },
     { key: 'persistHistory', label: 'Save conversation history', description: 'Turning off stops saving immediately. Turning on applies to new chats, so private messages are not saved retroactively. Previously saved chats remain.', kind: 'switch' },
@@ -165,13 +196,20 @@ export const preferenceGroups = [
     { key: 'contextWindow', label: 'Context window override', description: 'Leave empty to use model defaults.', kind: 'number', min: 1 },
     { key: 'maxTurns', label: 'Maximum task turns', kind: 'number', min: 1 },
     { key: 'maxBudgetUsd', label: 'Task budget (USD)', kind: 'number', min: 0.01, step: 0.01 },
+    { key: 'chatTokenLimit', label: 'Pause a chat after (tokens)', description: 'When a chat has used this many tokens it pauses before its next step and asks whether to continue. Leave empty for no limit.', kind: 'number', min: 1 },
+    { key: 'chatCostLimitUsd', label: 'Pause a chat after (estimated USD)', description: 'The same, by estimated cost. Costs are estimates, not your provider\'s bill.', kind: 'number', min: 0.01, step: 0.01 },
+    { key: 'dailyTokenLimit', label: 'Daily limit (tokens)', description: 'Counts everything FlexCrew uses today, across all chats. Chats pause when it is reached.', kind: 'number', min: 1 },
+    { key: 'dailyCostLimitUsd', label: 'Daily limit (estimated USD)', kind: 'number', min: 0.01, step: 0.01 },
+    { key: 'maxRunningSessions', label: 'Maximum running chats', description: 'How many chats may work at the same time. Others wait their turn.', kind: 'number', min: 1, max: 32 },
     { key: 'autoCompact', label: 'Automatically compact context', kind: 'switch' },
     { key: 'autoCompactThreshold', label: 'Compact at context fraction', kind: 'number', min: 0.1, max: 1, step: 0.05 },
     { key: 'supervisorEnabled', label: 'Task supervisor', description: 'Run the existing task router before agent execution.', kind: 'switch' },
     { key: 'appendSystemPrompt', label: 'Additional instructions', kind: 'textarea' },
   ] },
   { id: 'permissions', title: 'Permissions & workspace', description: 'Choose approval defaults and workspace access.', fields: [
-    { key: 'permissionMode', label: 'Default approval mode', kind: 'select', choices: ['ask','act'] },
+    { key: 'worktreeBranchPrefix', label: 'Worktree branch prefix', description: 'A Code chat that uses its own worktree works on a branch named <prefix>/<chat>.', kind: 'text' },
+    { key: 'permissionMode', label: 'Default approval mode', kind: 'select', choices: ['ask','accept-edits','plan','auto','act'] },
+    { key: 'safetyCheckModel', label: 'Safety check model (Auto mode)', description: 'In Auto mode a model decides whether each command may run without asking. Leave empty to use the chat\'s own model, or name another as provider:model. Each command, the folder and your last request are sent to that model.', kind: 'text' },
     { key: 'autoApproveEdits', label: 'Automatically approve file edits', kind: 'switch' },
     { key: 'autoApproveShell', label: 'Automatically approve shell commands', kind: 'switch' },
     { key: 'respectGitignore', label: 'Respect .gitignore', description: 'Keep ignored files out of workspace tools.', kind: 'switch' },
@@ -193,4 +231,4 @@ export const preferenceGroups = [
     { key: 'desktopControlAllowAnyApp', label: 'Allow any non-blocked app without prompting', description: 'Skips first-use per-app prompts while keeping credential and security apps blocked.', kind: 'switch' },
     { key: 'desktopControlAdapter', label: 'Model tool adapter', description: 'Controls how your selected model interacts with desktop apps. Auto and Unified work with any model; Native uses built-in computer-use formatting on supported Claude and OpenAI models without switching your model.', kind: 'select', choices: ['auto', 'unified', 'native'] },
   ] },
-] satisfies Array<{ id: string; title: string; description: string; fields: Array<{ key: keyof DesktopPreferences; label: string; description?: string; kind: 'switch'|'select'|'number'|'text'|'textarea'|'lines'; choices?: string[]; min?: number; max?: number; step?: number }> }>;
+] satisfies Array<{ id: string; title: string; description: string; fields: Array<{ key: keyof DesktopPreferences; label: string; description?: string; kind: 'switch'|'select'|'number'|'text'|'textarea'|'lines'|'shortcut'; choices?: string[]; min?: number; max?: number; step?: number }> }>;

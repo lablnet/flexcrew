@@ -4,6 +4,7 @@
 
 import { APP_CONTROL_COWORK_RULE } from '../appControl/appControl.js';
 import { WEB_BROWSER_ROLE_RULE } from '../webBrowser/webBrowser.js';
+import { RUNNABLE_COMMAND_RULE } from '../terminal/readTerminal.js';
 
 /** Primary Cowork agent role system prompt. */
 export const COWORK_ROLE_PROMPT =
@@ -22,7 +23,8 @@ export const COWORK_ROLE_PROMPT =
   '9. When reviewing web resources, designs, or online documentation, you can use datahub_browser to navigate to URLs, inspect live pages, and capture screenshots.\n' +
   '10. When Desktop Computer Use tools (desktop_observe, desktop_accessibility, desktop_act) are available, prefer desktop_accessibility for standard UI controls, use desktop_observe + desktop_act when visual coordinates are required, verify outcomes from returned screenshots, and respect user takeover pauses.\n' +
   `11. ${APP_CONTROL_COWORK_RULE}\n` +
-  `12. ${WEB_BROWSER_ROLE_RULE}\n\n` +
+  `12. ${WEB_BROWSER_ROLE_RULE}\n` +
+  `13. ${RUNNABLE_COMMAND_RULE}\n\n` +
   'Available: filesystem read/list/move, web tools, browser inspection, memory, desktop notify, orchestration (plan_task, update_todos, spawn_subagent, delegate_to_coding).';
 
 /**

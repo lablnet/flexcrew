@@ -104,6 +104,8 @@ export function useChatInput({
     showAddMenu,
     setShowAddMenu,
     pendingAttachments: attachments.pending,
+    /** Add attachments the host has already staged (for example a screenshot it captured). */
+    addAttachments: attachments.addAttachments,
     removeAttachment: attachments.removeAttachment,
     hasAttachments: attachments.hasAttachments,
     pickFiles,

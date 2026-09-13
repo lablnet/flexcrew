@@ -5,6 +5,7 @@ import { cn } from '@lablnet/ui';
 import { DiffBlock } from './DiffBlock.js';
 import { useChatHost } from '../contexts/ChatHostContext.js';
 import { parseFileChange } from '@flexcrew/client/utils/formatFileChange.js';
+import { parseChatCard } from '@flexcrew/core/services/cards/chatCards.js';
 
 interface MarkdownContentProps {
   content: string;
@@ -12,7 +13,7 @@ interface MarkdownContentProps {
 }
 
 export function MarkdownContent({ content, className }: MarkdownContentProps) {
-  const { renderMermaid } = useChatHost();
+  const { renderMermaid, renderCard } = useChatHost();
   return (
     <div className={cn('chat-markdown text-sm leading-relaxed', className)}>
       <ReactMarkdown
@@ -59,11 +60,15 @@ export function MarkdownContent({ content, className }: MarkdownContentProps) {
           ),
           code: ({ className: codeClass, children }) => {
             const text = String(children).replace(/\n$/, '');
-            const lang = /language-(\w+)/.exec(codeClass || '')?.[1];
+            const lang = /language-([\w-]+)/.exec(codeClass || '')?.[1];
 
             if (lang === 'mermaid' && renderMermaid) {
               return <>{renderMermaid(text)}</>;
             }
+
+            const card = renderCard ? parseChatCard(lang, text) : null;
+            const drawn = card ? renderCard!(card) : null;
+            if (drawn) return <>{drawn}</>;
 
             if (lang === 'diff') {
               const parsed = parseFileChange(`\`\`\`diff\n${text}\n\`\`\``);

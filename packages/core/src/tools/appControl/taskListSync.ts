@@ -1,6 +1,6 @@
 import type { AppControlManager } from '../../services/appControl/AppControlManager.js';
-import { activeTasks } from '../task/activeTasks.js';
-import { persistBackgroundTasks } from '../task/taskManager.js';
+import { activeTasks } from '../../services/tasks/activeTasks.js';
+import { persistBackgroundTasks } from '../../services/tasks/taskManager.js';
 
 const synced = new WeakSet<AppControlManager>();
 

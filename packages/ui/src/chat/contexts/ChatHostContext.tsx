@@ -1,4 +1,5 @@
 import { createContext, useContext, type ComponentType, type ReactNode, type RefObject } from 'react';
+import type { ChatCard } from '@flexcrew/core/services/cards/chatCards.js';
 
 /**
  * Capabilities a host (desktop, web) can give the shared chat components. Every one is optional:
@@ -10,10 +11,24 @@ export interface ChatHostApi {
   openFile?: (filePath: string) => void;
   /** Renders a ```mermaid block. Without it, the source is shown as a code block. */
   renderMermaid?: (source: string) => ReactNode;
+  /**
+   * Runs one shell command line where this host runs the user's commands (its terminal) and
+   * resolves once the command has started; rejects with a reason the user can read. Called only
+   * from the user's click on Run. Without it, command blocks offer Copy only.
+   */
+  runCommand?: (command: string) => Promise<void>;
+  /**
+   * Draws a chat card (a ```flexcrew-card block, see core `services/cards/chatCards.ts`). Return
+   * null for a type or data this host does not accept; the block is then shown as code. Card data
+   * comes from message text, so it is untrusted: validate it and never let a card grant anything.
+   */
+  renderCard?: (card: ChatCard) => ReactNode | null;
   /** Friendly name for a `provider:model` id shown on assistant replies. */
   modelLabel?: (model: string) => string;
   /** Resolves a stored image attachment to a data URL for preview. */
   readAttachmentPreview?: (storedPath: string) => Promise<string | null>;
+  /** An extra button for the host under assistant replies (for example "Use in main chat"). Gets the reply's text. */
+  ReplyAction?: ComponentType<{ text: string }>;
   /** "Read aloud" button shown under assistant replies. */
   ReadAloudButton?: ComponentType<{ text: string }>;
   /** Mounted beside an assistant reply to highlight the sentence being read aloud. */

@@ -19,7 +19,8 @@ export class BudgetTracker {
   }
 }
 
-function estimateCostUsd(input: number, output: number, model: string): number {
+/** Rough cost of a model call from its token counts (estimate; real prices vary by provider and plan). */
+export function estimateCostUsd(input: number, output: number, model: string): number {
   const m = model.toLowerCase();
   // Rough blended $/1M tokens (input, output)
   let inRate = 3;

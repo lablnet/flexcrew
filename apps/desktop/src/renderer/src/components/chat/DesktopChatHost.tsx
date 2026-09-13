@@ -3,9 +3,11 @@ import { Loader2, Square, Volume2, VolumeX } from 'lucide-react';
 import { localAgentCatalog } from '@flexcrew/core/services/settings/types.js';
 import { ChatHostProvider, messageActionButtonClass, type ChatHostApi } from '@flexcrew/ui';
 import { useFileViewer } from '../../contexts/FileViewerContext.js';
+import { useTerminalController } from '../../contexts/TerminalContext.js';
 import { useReadAloud } from '../../hooks/useReadAloud.js';
 import { useReadAloudHighlight } from '../../hooks/useReadAloudHighlight.js';
 import { InlineMermaidBlock } from '../diagram/InlineMermaidBlock.js';
+import { renderChatCard } from '../cards/renderChatCard.js';
 
 /** Speaker button: reads the message aloud, or stops it while it's playing. */
 function ReadAloudButton({ text }: { text: string }) {
@@ -34,12 +36,17 @@ const modelLabel = (model: string) =>
 
 const readAttachmentPreview = async (storedPath: string) => (await window.agentApi.readAttachmentPreview(storedPath)).dataUrl ?? null;
 
-/** Gives the shared chat components the desktop's file viewer, diagrams, voice and attachment previews. */
-export function DesktopChatHost({ children }: { children: ReactNode }) {
+/**
+ * Gives the shared chat components the desktop's file viewer, diagrams, voice, attachment previews
+ * and, in chats that have a terminal (`canRunCommands`), the Run button on command blocks.
+ */
+export function DesktopChatHost({ canRunCommands = false, children }: { canRunCommands?: boolean; children: ReactNode }) {
   const { openFile } = useFileViewer();
+  const run = useTerminalController()?.run;
+  const runCommand = canRunCommands ? run : undefined;
   const value = useMemo<ChatHostApi>(
-    () => ({ openFile, renderMermaid, modelLabel, readAttachmentPreview, ReadAloudButton, ReadAloudHighlight }),
-    [openFile],
+    () => ({ openFile, runCommand, renderMermaid, renderCard: renderChatCard, modelLabel, readAttachmentPreview, ReadAloudButton, ReadAloudHighlight }),
+    [openFile, runCommand],
   );
   return <ChatHostProvider value={value}>{children}</ChatHostProvider>;
 }

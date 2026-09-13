@@ -8,8 +8,31 @@ export type AppCommand =
   | { type: 'prefill-composer'; text: string }
   | { type: 'start-voice-call' }
   | { type: 'toggle-crew' }
+  /** Open a new chat of the current kind with this prompt in the composer (not sent). */
+  | { type: 'start-task'; prompt: string; worktree: boolean }
+  /** Open the timeline of the current Code chat. */
+  | { type: 'open-timeline' }
+  /** Open the model race dialog (Code chats). */
+  | { type: 'open-race' }
+  /** Open the issue picker (Code chats). */
+  | { type: 'open-issues' }
+  /** Open the Changes pane (what this chat changed, with line comments). */
+  /** Open the Changes view; with `file` it opens on that file (a finding's file). */
+  | { type: 'open-changes'; file?: string }
   /** Open the browser pane of the current chat (it shows the page the agent is using). */
-  | { type: 'open-browser' };
+  | { type: 'open-browser' }
+  /** Show a pane in the dock beside the chat (Code and Cowork chats), or bring it to the front. */
+  | { type: 'open-pane'; pane: 'browser' | 'plan' | 'tasks' | 'tests' | 'terminal' | 'files' | 'changes' | 'timeline' }
+  /** Record a skill by doing a task while narrating it. */
+  | { type: 'open-skill-recorder' }
+  /** Open the saved remote machines (SSH, WSL). */
+  | { type: 'open-remote' }
+  /** Show the chat's worktree (or its project folder) in the file manager. */
+  | { type: 'reveal-folder' }
+  /** Close every pane of this chat's dock (and the windows panes were popped out into). */
+  | { type: 'reset-layout' }
+  /** Show another chat beside the open one (read only); `chat` picks which. */
+  | { type: 'show-chat-beside'; chat?: string };
 
 const bus = new EventTarget();
 const EVENT = 'flexcrew:command';

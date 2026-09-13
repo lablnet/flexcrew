@@ -84,9 +84,11 @@ export function persistUserTurn(
   const content = buildUserMessageContent(userInput, attachments);
   // Every user message gets a stable id so edited versions of it can be tracked (see conversationBranches).
   const id = messageId || randomUUID();
+  // When the turn started: the timeline matches file snapshots to turns by this time.
+  const timestamp = new Date().toISOString();
   const userMessage = attachments?.length
-    ? new HumanMessage({ content: content as any, id, additional_kwargs: { attachments } })
-    : new HumanMessage({ content: userInput, id });
+    ? new HumanMessage({ content: content as any, id, additional_kwargs: { attachments, timestamp } })
+    : new HumanMessage({ content: userInput, id, additional_kwargs: { timestamp } });
 
   agent.context.state.messages.push(userMessage);
   saveHistory(agent);

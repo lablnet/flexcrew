@@ -3,7 +3,10 @@ import { evaluatePermission, loadPermissionRules } from './permissionRules.js';
 import { currentToolSignal } from './interrupt.js';
 import { getParentAgentContext } from '../../agent/parentContext.js';
 import { isIntegrationConfig } from '../connectors/agentPolicy.js';
-import { requiresExplicitDecision } from './approvalPolicy.js';
+import { currentAgentScope } from '../../agent/scope.js';
+import { classifyCommand, recordAutoDecision } from './autoClassifier.js';
+import { askSafetyCheck, lastUserRequest } from './safetyCheck.js';
+import { PLAN_MODE_DENIAL, permissionModeDecision, requiresExplicitDecision } from './approvalPolicy.js';
 
 let _handler: ApprovalHandler | null = null;
 let _projectRoot: string | null = null;
@@ -30,7 +33,15 @@ export async function requestApproval(
   const explicit = requiresExplicitDecision(type) || integration;
   if (type === 'skill_network' && parentCtx?.agent.config.isSubagent)
     return [false, 'Skill network access requires a human decision.'];
-  const projectRoot = parentCtx?.agent.config.projectRoot ?? _projectRoot;
+  // The chat's permission mode comes first: Plan mode blocks before any saved rule can allow, and
+  // a helper agent inherits the mode it was started in.
+  const mode = permissionModeDecision(parentCtx?.agent.config.permissionMode, type);
+  if (mode === 'block') return [false, PLAN_MODE_DENIAL];
+  const scope = currentAgentScope();
+  // The scope's own values when it sets them; the module-level ones are the single-agent fallback.
+  const handler = scope?.approvalHandler !== undefined ? scope.approvalHandler : _handler;
+  const fallbackRoot = scope?.approvalProjectRoot !== undefined ? scope.approvalProjectRoot : _projectRoot;
+  const projectRoot = parentCtx?.agent.config.projectRoot ?? fallbackRoot;
   if (projectRoot) {
     const rules = loadPermissionRules(projectRoot);
     const decisions = targets
@@ -44,14 +55,28 @@ export async function requestApproval(
   if (!explicit && parentCtx?.agent.config.isSubagent) {
     return [true, 'auto-approved for subagent'];
   }
+  // Checked after permissions.json so a saved "deny" rule still wins over the mode.
+  if (!explicit && mode === 'allow') return [true, 'allowed by permission mode'];
+  // Auto mode: rules first, then the safety-check model; anything but a clear "allow" asks below.
+  if (!explicit && mode === 'classify' && parentCtx) {
+    const verdict = await classifyCommand({
+      command: details,
+      folder: parentCtx.agent.config.projectRoot,
+      request: lastUserRequest(parentCtx.agent),
+      askModel: prompt => askSafetyCheck(parentCtx.agent, prompt),
+    });
+    recordAutoDecision(parentCtx.agent.sessionName, details, verdict);
+    if (signal?.aborted) return [false, 'interrupted'];
+    if (verdict.decision === 'allow') return [true, `allowed by Auto mode (${verdict.reason})`];
+  }
 
-  if (!_handler) {
+  if (!handler) {
     return explicit ? [false, 'No human approval handler is available.'] : [true, 'auto-approved'];
   }
 
   try {
     const handlerType = integration && type !== 'filesystem_access' ? 'integration_action' : type;
-    const [approved, message] = await _handler(
+    const [approved, message] = await handler(
       handlerType,
       integration ? `[${type}] ${details}` : details
     );

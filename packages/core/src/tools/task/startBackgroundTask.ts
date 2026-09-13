@@ -5,8 +5,8 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { CoreTool } from '../base.js';
 import { getTasksDir } from '../../paths/flexcrewPaths.js';
-import { activeTasks } from './activeTasks.js';
-import { persistBackgroundTasks } from './taskManager.js';
+import { activeTasks } from '../../services/tasks/activeTasks.js';
+import { persistBackgroundTasks } from '../../services/tasks/taskManager.js';
 import { BackgroundTask } from '../../types/task.js';
 
 const startBackgroundTaskSchema = z.object({
@@ -48,6 +48,7 @@ export class StartBackgroundTaskTool extends CoreTool<typeof startBackgroundTask
         id: taskId,
         command,
         pid: child.pid,
+        root: ws.root,
         status: 'running'
       };
 

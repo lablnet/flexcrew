@@ -81,6 +81,17 @@ export function CrewSettings({ snapshot, disabled, onSaved, onDirty }: CrewSetti
             />
           </SettingsRow>
           <SettingsRow
+            label="Tell me when other chats finish"
+            description="The Crew shows a short note when another chat finishes or needs you, and a count of working chats under its name. During a voice call the call voice says it instead."
+          >
+            <SettingsSwitch
+              checked={vm.draft.crewAnnounceChats !== false}
+              disabled={locked}
+              label="Tell me when other chats finish"
+              onChange={(checked) => vm.update('crewAnnounceChats', checked)}
+            />
+          </SettingsRow>
+          <SettingsRow
             label="Show or hide shortcut"
             description="Press these keys anywhere on your computer to show or hide the Crew."
             htmlFor="setting-crewGlobalShortcut"

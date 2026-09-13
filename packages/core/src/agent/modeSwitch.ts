@@ -1,5 +1,5 @@
 import { applyRolePolicy, inferRoleFromMode } from './roles.js';
-import { buildSystemPrompt } from './prompt/builder.js';
+import { buildSkillsPromptSection, buildSystemPrompt } from './prompt/builder.js';
 import { createAgentGraph } from './graph/builder.js';
 import type { AgentMode, AgentRole } from '../types/agent.js';
 import type { AgentRuntime } from '../types/agent_runtime.js';
@@ -26,7 +26,7 @@ export function switchAgentMode(agent: AgentRuntime, mode: AgentMode): AgentRole
   agent.agentMode = mode;
 
   const systemPrompt = buildSystemPrompt(agent);
-  agent.context.setSystemPrompt(systemPrompt);
+  agent.context.setSystemPrompt(systemPrompt, buildSkillsPromptSection(agent));
   agent.setGraph(createAgentGraph(agent, systemPrompt));
   return role;
 }

@@ -1,3 +1,4 @@
+import { isInsidePath } from '@flexcrew/core/utils/isInsidePath.js';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { getAttachmentsRoot } from '@flexcrew/core/services/attachment/attachmentStore.js';
@@ -32,8 +33,7 @@ function realpathOrNull(target: string): string | null {
 }
 
 function isInside(child: string, parent: string): boolean {
-  const relative = path.relative(parent, child);
-  return !!relative && !relative.startsWith('..') && !path.isAbsolute(relative);
+  return isInsidePath(path, parent, child);
 }
 
 /**

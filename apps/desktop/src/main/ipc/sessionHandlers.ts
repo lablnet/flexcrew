@@ -1,5 +1,7 @@
 import { type IpcMainInvokeEvent } from 'electron';
-import { validateExistingAttachments } from '../attachmentValidation.js';
+import { parseChatName } from '../../shared/chatName.js';
+import { agentReadiness } from '../agentReadiness.js';
+import { parseStagedBlobs, validateExistingAttachments } from '../attachmentValidation.js';
 import {
   initAgent,
   listSessions,
@@ -18,10 +20,16 @@ import {
   resolveQA,
   cancelQA,
   getCurrentState,
+  isAtRunningCap,
   listSlashCommands,
   listSkills,
   setAgentMode,
   setPermissionMode,
+  resumeBudget, dismissSessionNote, setSessionNotesBlocked, getScheduleAutomation, pollScheduleTriggers,
+  sweepIdleWorktrees,
+  getSessionActivity,
+  interruptSession,
+  raiseBudgetLimit,
   sideChat,
 } from '../agentHost.js';
 import type { StagedAttachmentInput } from '@flexcrew/core/types/attachment.js';
@@ -29,11 +37,13 @@ import type { AgentMode, PermissionMode } from '@flexcrew/core/types/agent.js';
 import type { SideChatRequest } from '../../shared/types/sideChat.js';
 import type { SendMessageResult } from '../../shared/types/api.js';
 import { MAX_EDIT_LENGTH } from '../../shared/limits.js';
+import { isStaleChat, requestedChat, STALE_CHAT_MESSAGE } from './openChatGuard.js';
 
 export function registerSessionIpcHandlers(
   handle: (channel: string, handler: (event: IpcMainInvokeEvent, ...args: any[]) => any) => void
 ): void {
   const watchedSideChatOwners = new WeakSet<IpcMainInvokeEvent['sender']>();
+  let sweptWorktrees = false;
 
   handle('side-chat:send', (event, request: SideChatRequest) =>
     sideChat.send(event.sender.id, request, update => {
@@ -52,24 +62,36 @@ export function registerSessionIpcHandlers(
       sender.once('destroyed', () => void sideChat.detach(owner));
     }
     await sideChat.detach();
-    return initAgent(projectRoot);
+    const state = await initAgent(projectRoot);
+    agentReadiness.markReady();
+    // Once per window: tidy worktrees nobody has used for a month (never ones that hold work).
+    if (!sweptWorktrees) {
+      sweptWorktrees = true;
+      setTimeout(sweepIdleWorktrees, 5000).unref();
+    }
+    return state;
   });
 
   handle('agent:list-sessions', () => listSessions());
 
   /** Validate at the IPC boundary: renderer input is never trusted. */
   const requireId = (value: unknown, label: string): string => {
-    if (typeof value !== 'string' || !value || value.length > 255) throw new Error(`Invalid ${label}.`);
-    return value;
+    return parseChatName(value, label);
   };
   const requireName = (name: unknown): string => requireId(name, 'chat name');
-  handle('agent:edit-message', (_e, messageId: unknown, text: unknown) => {
+  /** Throws when the call was made for a chat that is no longer the open one. */
+  const assertOpenChat = (value: unknown): void => {
+    if (isStaleChat(requestedChat(value), getCurrentState()?.sessionName)) throw new Error(STALE_CHAT_MESSAGE);
+  };
+  handle('agent:edit-message', (_e, messageId: unknown, text: unknown, chat?: unknown) => {
     if (typeof text !== 'string' || !text.trim() || text.length > MAX_EDIT_LENGTH) throw new Error('Invalid message text.');
+    if (isStaleChat(requestedChat(chat), getCurrentState()?.sessionName)) return false;
     return editMessage(requireId(messageId, 'message id'), text);
   });
 
-  handle('agent:switch-message-version', (_e, forkId: unknown, index: unknown) => {
+  handle('agent:switch-message-version', (_e, forkId: unknown, index: unknown, chat?: unknown) => {
     if (typeof index !== 'number' || !Number.isInteger(index)) throw new Error('Invalid version.');
+    if (isStaleChat(requestedChat(chat), getCurrentState()?.sessionName)) return false;
     return switchMessageVersion(requireId(forkId, 'version group id'), index);
   });
 
@@ -100,32 +122,47 @@ export function registerSessionIpcHandlers(
     return switchSession(requireName(name));
   });
 
-  handle('agent:new-session', async (_e, mode?: AgentMode) => {
-    return createSession(mode);
+  handle('agent:new-session', async (_e, mode?: AgentMode, options?: unknown) => {
+    // A follow-up chat (suggested task, issue) stays in the folder the current chat uses.
+    const keepWorkspace = !!options && typeof options === 'object' && (options as { keepWorkspace?: unknown }).keepWorkspace === true;
+    return createSession(mode, undefined, { keepWorkspace });
   });
 
   handle(
     'agent:send-message',
     async (
       _e,
-      text: string,
-      attachmentInputs?: StagedAttachmentInput[],
-      existingAttachments?: import('@flexcrew/core/types/attachment.js').MessageAttachment[]
+      text: unknown,
+      attachmentInputs?: unknown,
+      existingAttachments?: import('@flexcrew/core/types/attachment.js').MessageAttachment[],
+      chat?: unknown
     ) => {
+      if (typeof text !== 'string') throw new Error('Invalid message.');
+      // Contents sent along with a message are untrusted like any pasted file: base64 only, never a path on this computer.
+      const staged: StagedAttachmentInput[] | undefined = attachmentInputs === undefined || attachmentInputs === null ? undefined : parseStagedBlobs(attachmentInputs);
       // Already-staged attachments come from the renderer: they must belong to this chat's store.
       const sessionName = getCurrentState()?.sessionName;
+      // Written for a chat that is not open any more: refused, never sent to the wrong chat.
+      if (isStaleChat(requestedChat(chat), sessionName)) return { started: false, staleChat: true, state: getCurrentState() } satisfies SendMessageResult;
       const attachments = sessionName ? validateExistingAttachments(existingAttachments, sessionName) : undefined;
-      const started = await sendUserMessage(text, attachmentInputs, attachments);
+      // At the cap on working chats a message is not an error: the queue keeps it and offers it
+      // again until a slot is free. A slash command never waits, so it still gets the explanation.
+      if (isAtRunningCap() && !text.trimStart().startsWith('/')) return { started: false, waitingForSlot: true, state: getCurrentState() } satisfies SendMessageResult;
+      const started = await sendUserMessage(text, staged?.length ? staged : undefined, attachments);
       return { started, state: getCurrentState() } satisfies SendMessageResult;
     }
   );
 
-  handle('agent:interrupt', () => {
-    interruptAgent();
+  handle('agent:interrupt', (_e, chat?: unknown) => {
+    const named = requestedChat(chat);
+    // Stop is addressed to a chat: when another one is open now, stop that one by name.
+    if (isStaleChat(named, getCurrentState()?.sessionName) && named) interruptSession(named);
+    else interruptAgent();
     return getCurrentState();
   });
 
-  handle('agent:approve', (_e, id: string, choice: 'once' | 'always' | 'deny') => {
+  handle('agent:approve', (_e, id: unknown, choice: unknown) => {
+    if (typeof id !== 'string' || (choice !== 'once' && choice !== 'always' && choice !== 'deny')) throw new Error('Invalid answer.');
     resolveApproval(id, choice);
   });
 
@@ -147,7 +184,29 @@ export function registerSessionIpcHandlers(
     return setAgentMode(mode);
   });
 
-  handle('agent:set-permission-mode', async (_e, mode: PermissionMode) => {
+  // Chats working in the background: what the sidebar and the approvals inbox show.
+  handle('agent:session-activity', () => getSessionActivity());
+  handle('agent:stop-session', (_e, name: unknown) => interruptSession(requireName(name)));
+
+  // Triggered runs: the options of a schedule (for its form) and a manual look at the event triggers.
+  handle('schedule:automation', (_e, taskId: unknown) => getScheduleAutomation(taskId));
+  handle('schedule:poll-triggers', () => pollScheduleTriggers());
+
+  // Messages from other chats. Both act only on the chat that is open.
+  handle('session-notes:dismiss', (_e, noteId: unknown) => dismissSessionNote(noteId));
+  handle('session-notes:set-blocked', (_e, blocked: unknown) => setSessionNotesBlocked(blocked));
+
+  // A chat held at a spending limit. Both act only on the chat that is open.
+  handle('agent:budget-resume', (_e, chat?: unknown) => { assertOpenChat(chat); return resumeBudget(); });
+  handle('agent:budget-raise', (event, chat?: unknown) => {
+    assertOpenChat(chat);
+    const state = raiseBudgetLimit();
+    event.sender.send('settings:changed');
+    return state;
+  });
+
+  handle('agent:set-permission-mode', async (_e, mode: PermissionMode, chat?: unknown) => {
+    assertOpenChat(chat);
     return setPermissionMode(mode);
   });
 }

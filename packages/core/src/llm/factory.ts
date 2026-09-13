@@ -1,3 +1,4 @@
+import { limiterKey } from '../services/llm/providerLimiter.js';
 import { LocalAgentModel } from './localAgent.js';
 import { isLocalAgent } from '../services/settings/types.js';
 import { getFlexCrewEnv } from '../config/env.js';
@@ -132,7 +133,8 @@ export function createChatModel(config: AgentConfig, modelString?: string): Base
           ...(fallbackBaseURL ? { configuration: { baseURL: fallbackBaseURL } } : {}),
         });
     }
-    wrapModelRequests(model, modelName.includes(':') ? modelName : `${provider}:${name}`);
+    // The limiter key names the provider and a fingerprint of the credential, never the key itself.
+    wrapModelRequests(model, modelName.includes(':') ? modelName : `${provider}:${name}`, limiterKey(provider, credentials?.apiKey));
     return model;
   } catch (e: unknown) {
     // Provide hints for debugging

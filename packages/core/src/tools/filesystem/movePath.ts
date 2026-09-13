@@ -1,6 +1,4 @@
 import { z } from 'zod';
-import * as fs from 'fs';
-import * as path from 'path';
 import { CoreTool } from '../base.js';
 import { requestApproval } from '../../services/agent/approval.js';
 
@@ -18,7 +16,8 @@ export class MovePathTool extends CoreTool<typeof movePathSchema> {
     const fullSrc = this.workspace.resolve(src);
     const fullDst = this.workspace.resolve(dst);
 
-    if (!fs.existsSync(fullSrc)) {
+    const io = this.workspace.io;
+    if (!io.existsSync(fullSrc)) {
       return `[ERROR] Source does not exist: ${src}`;
     }
     if (this.workspace.isIgnored(fullSrc) || this.workspace.isIgnored(fullDst)) {
@@ -30,14 +29,9 @@ export class MovePathTool extends CoreTool<typeof movePathSchema> {
     }
 
     try {
-      fs.mkdirSync(path.dirname(fullDst), { recursive: true });
-      // Using rename or copy+unlink fallback for cross-device moves
-      try {
-        fs.renameSync(fullSrc, fullDst);
-      } catch (err) {
-        fs.cpSync(fullSrc, fullDst, { recursive: true });
-        fs.rmSync(fullSrc, { recursive: true, force: true });
-      }
+      io.mkdirSync(this.workspace.path.dirname(fullDst));
+      // The disk (or the remote machine) moves it, across devices if it has to.
+      io.moveSync(fullSrc, fullDst);
       return `[OK] Moved ${src} -> ${dst}`;
     } catch (e: any) {
       return `[ERROR] Move failed: ${e.message || e}`;

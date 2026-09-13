@@ -1,14 +1,18 @@
 import type { WebContents } from 'electron';
-import { crewCharacterForMode, type CrewCharacterId } from '@flexcrew/core/services/crew/index.js';
+import { crewCharacterForMode, pickShownApproval, type CrewCharacterId } from '@flexcrew/core/services/crew/index.js';
 import {
+  announcementText,
+  announcementsBetween,
   derivePresenceMood,
   shortModelLabel,
   type PresenceApprovalSummary,
+  type PresenceChatCounts,
   type VoiceCallPhase,
   type VoicePresenceSnapshot,
 } from '@flexcrew/core/services/voice/index.js';
 import type { AgentMode } from '@flexcrew/core/types/agent.js';
 import type { VoicePresenceWire } from '../../shared/types/voice.js';
+import { NO_SESSION_ACTIVITY, type SessionActivity } from '../../shared/sessionActivity.js';
 import { desktopSettings } from '../settings/settingsService.js';
 import { loadManagedAvatarDataUrl } from '../crew/crewAvatar.js';
 import { sanitizePresencePatch } from './presencePatch.js';
@@ -40,6 +44,7 @@ interface PresencePreferences {
   configuredCharacter: CrewCharacterId;
   followAgentMode: boolean;
   avatarDataUrl: string | undefined;
+  announceChats: boolean;
 }
 
 /** Renderers that receive presence broadcasts (primary window + Desktop Crew). */
@@ -47,6 +52,8 @@ export type PresenceTargetProvider = () => Array<WebContents | null | undefined>
 
 /** At most ~15 broadcasts per second; bursts collapse into one trailing send. */
 const MIN_BROADCAST_INTERVAL_MS = 66;
+/** How long a notice such as "Fix login finished" stays up. */
+const NOTICE_MS = 7000;
 
 /**
  * Single host-side presence bus synchronizing agent turns, tool activity, approvals,
@@ -77,8 +84,16 @@ class VoicePresenceBus {
     crewVisible: false,
   };
 
-  /** Outstanding approvals in arrival order; the first one is shown. */
+  /** Outstanding approvals of the open chat, in arrival order. */
   private readonly pendingApprovals = new Map<string, PresenceApprovalSummary>();
+  /** Approvals of every chat, as the host last listed them (authoritative; the open chat's own events only bridge the gap). */
+  private backgroundApprovals = new Map<string, PresenceApprovalSummary>();
+  /** When each outstanding approval was first seen, so "oldest" means the same across chats. */
+  private readonly firstSeen = new Map<string, number>();
+  private activity: SessionActivity = NO_SESSION_ACTIVITY;
+  private notice: string | undefined;
+  private noticeTimer: ReturnType<typeof setTimeout> | null = null;
+  private chatLabel: (sessionName: string) => string | undefined = () => undefined;
   /** Which approval is currently first and since when; drives the Crew arm delay. */
   private shown: { id: string; at: number } | null = null;
   private completionTimer: ReturnType<typeof setTimeout> | null = null;
@@ -105,13 +120,32 @@ class VoicePresenceBus {
     return {
       configuredCharacter,
       followAgentMode: !!prefs.crewFollowAgentMode,
+      announceChats: prefs.crewAnnounceChats !== false,
       avatarDataUrl: configuredCharacter === 'custom' ? loadManagedAvatarDataUrl(prefs.crewCustomAvatarPath) : undefined,
     };
   }
 
+  /** Every approval waiting anywhere, with when it was first seen. */
+  private approvalCandidates(): Array<PresenceApprovalSummary & { since: number }> {
+    const now = Date.now();
+    // The host's entry wins: it knows which chat the approval belongs to.
+    const all = [...new Map([...this.pendingApprovals, ...this.backgroundApprovals]).values()];
+    const live = new Set(all.map(item => item.id));
+    for (const id of [...this.firstSeen.keys()]) if (!live.has(id)) this.firstSeen.delete(id);
+    for (const item of all) if (!this.firstSeen.has(item.id)) this.firstSeen.set(item.id, now);
+    return all.map(item => ({ ...item, since: this.firstSeen.get(item.id)! }));
+  }
+
+  /** The approval presence shows: the oldest one the Crew may answer, else the oldest (see `pickShownApproval`). */
   private currentApproval(): PresenceApprovalSummary | null {
-    const first = this.pendingApprovals.values().next();
-    return first.done ? null : first.value;
+    const { shown } = pickShownApproval(this.approvalCandidates());
+    if (!shown) return null;
+    const { since: _since, ...summary } = shown;
+    return summary;
+  }
+
+  private moreApprovals(): number {
+    return pickShownApproval(this.approvalCandidates()).others;
   }
 
   /** Re-stamp `shown` whenever a different approval becomes the first outstanding one. */
@@ -131,6 +165,62 @@ class VoicePresenceBus {
     return { approval: { ...current }, shownAt: this.shown.at };
   }
 
+  /** Chats by state. A chat waiting counts once, whether it is the open one or in the background. */
+  private chatCounts(): PresenceChatCounts {
+    const waiting = new Set(this.activity.waiting.map(item => item.sessionName));
+    // An approval without a chat label belongs to the open chat (the host labels every other chat's).
+    if (this.approvalCandidates().some(item => !item.chat)) waiting.add(this.state.sessionName);
+    return { running: this.activity.running.length, waiting: waiting.size, finished: this.activity.finished.length };
+  }
+
+  /** How the Crew names a chat in a notice or an approval (the host supplies the titles). */
+  setChatLabeler(labeler: (sessionName: string) => string | undefined): void {
+    this.chatLabel = labeler;
+  }
+
+  /**
+   * The host's view of the other chats: who works, who waits and what they wait for, who finished.
+   * Their approvals join the open chat's, and what changed since last time may become a short
+   * notice (not during a call, where the call voice says it, and only if the Crew setting is on).
+   */
+  setChatActivity(
+    activity: SessionActivity,
+    approvals: ReadonlyArray<{ sessionName: string; id: string; type: string; details: string }>,
+    openSession: string | undefined
+  ): void {
+    const previous = this.activity;
+    this.activity = activity;
+    // The host's list is the truth about who waits for what: an approval the open chat showed earlier
+    // but no longer holds (the chat was left, or it was answered elsewhere) is dropped here.
+    const known = new Set(approvals.map(item => item.id));
+    for (const id of [...this.pendingApprovals.keys()]) if (!known.has(id)) this.pendingApprovals.delete(id);
+    this.backgroundApprovals = new Map(approvals.map(item => {
+      const summary: PresenceApprovalSummary = summarizeApproval({ id: item.id, type: item.type, details: item.details });
+      // Only an approval of another chat needs to say which chat it is in.
+      if (item.sessionName !== openSession) summary.chat = this.chatLabel(item.sessionName) ?? 'Another chat';
+      return [summary.id, summary] as const;
+    }));
+    if (this.preferences().announceChats && !this.state.callActive) {
+      const text = announcementText(
+        announcementsBetween(previous, activity, openSession ?? this.state.sessionName),
+        name => this.chatLabel(name) ?? 'Another chat'
+      );
+      if (text) this.showNotice(text);
+    }
+    this.trackShownApproval();
+    this.broadcast();
+  }
+
+  private showNotice(text: string): void {
+    this.notice = text;
+    if (this.noticeTimer) clearTimeout(this.noticeTimer);
+    this.noticeTimer = setTimeout(() => {
+      this.notice = undefined;
+      this.noticeTimer = null;
+      this.broadcast();
+    }, NOTICE_MS);
+  }
+
   /** Full snapshot (including the avatar) for request/response callers. */
   snapshot(): VoicePresenceSnapshot {
     const prefs = this.preferences();
@@ -139,6 +229,7 @@ class VoicePresenceBus {
         ? crewCharacterForMode(this.state.activeMode)
         : prefs.configuredCharacter;
     const pendingApproval = this.currentApproval();
+    const chats = this.chatCounts();
 
     const mood = derivePresenceMood({
       callActive: this.state.callActive,
@@ -181,6 +272,9 @@ class VoicePresenceBus {
       crewCharacterId,
       crewCustomAvatarDataUrl: crewCharacterId === 'custom' ? prefs.avatarDataUrl : undefined,
       pendingApproval,
+      moreApprovals: this.moreApprovals(),
+      chats,
+      notice: this.notice,
       lastReplyPreview: this.state.lastReplyPreview,
       crewVisible: this.state.crewVisible,
       updatedAt: Date.now(),
@@ -311,7 +405,8 @@ class VoicePresenceBus {
 
   /** Remove one resolved approval; the next outstanding approval (if any) is shown instead. */
   clearPendingApproval(id: string): void {
-    if (!this.pendingApprovals.delete(id)) return;
+    const removed = this.pendingApprovals.delete(id) || this.backgroundApprovals.delete(id);
+    if (!removed) return;
     this.trackShownApproval();
     this.broadcast();
   }

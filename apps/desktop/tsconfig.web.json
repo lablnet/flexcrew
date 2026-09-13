@@ -12,5 +12,5 @@
     "skipLibCheck": true
   },
   "include": ["src/renderer/src/**/*", "src/preload/index.d.ts", "src/shared/**/*"],
-  "exclude": ["src/renderer/src/**/*.test.ts", "src/renderer/src/**/*.spec.ts"]
+  "exclude": ["src/renderer/src/**/*.test.ts", "src/renderer/src/**/*.spec.ts", "src/shared/**/*.test.ts"]
 }

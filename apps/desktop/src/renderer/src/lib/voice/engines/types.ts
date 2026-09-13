@@ -42,6 +42,11 @@ export interface CallEngine {
   start: (mic: MediaStream, sink: CallEngineSink, signal: AbortSignal) => Promise<void>;
   /** Send a typed message while staying on the call. */
   sendText: (text: string) => void;
+  /**
+   * Say a short status notice from FlexCrew (not the user's words, never saved as a transcript).
+   * Cascade speaks it directly and drops it while busy; live engines ask the model to relay it.
+   */
+  announce?: (text: string) => boolean;
   /** Stream a changed live camera/screen frame (no-op for engines without live vision). */
   sendFrame: (frame: SampledVideoFrame, source: VisualSource) => void;
   /** Ask about a freshly captured frame right now ("Snap & Ask"). */

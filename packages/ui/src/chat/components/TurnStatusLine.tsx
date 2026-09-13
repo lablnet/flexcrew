@@ -1,4 +1,5 @@
 import { Loader2 } from 'lucide-react';
+import { useTurnTimer } from '../hooks/useTurnTimer.js';
 
 interface TurnStatusLineProps {
   /** Elapsed or final time text from `useTurnTimer`, or null when there is none. */
@@ -25,4 +26,20 @@ export function TurnStatusLine({ timer, status }: TurnStatusLineProps) {
       </span>
     </div>
   );
+}
+
+interface TurnStatusProps {
+  processing: boolean;
+  /** Identifies the chat whose clock to show (see `useTurnTimer`). */
+  timerKey?: string;
+  status?: string;
+}
+
+/**
+ * `TurnStatusLine` bound to the chat's clock. Kept as its own component so the once-a-second
+ * tick re-renders only this line, never the transcript above it.
+ */
+export function TurnStatus({ processing, timerKey, status }: TurnStatusProps) {
+  const timer = useTurnTimer(processing, timerKey);
+  return <TurnStatusLine timer={timer} status={status} />;
 }

@@ -653,13 +653,13 @@ const agentApi = {
     ipcRenderer.on('agent:browser-opened', sub);
     return () => ipcRenderer.removeListener('agent:browser-opened', sub);
   },
-  onApprovalNeeded: (cb: (data: { id: string; type: string; details: string }) => void) => {
-    const sub = (_: unknown, data: { id: string; type: string; details: string }) => cb(data);
+  onApprovalNeeded: (cb: (data: { id: string; type: string; details: string; sideChat?: boolean }) => void) => {
+    const sub = (_: unknown, data: { id: string; type: string; details: string; sideChat?: boolean }) => cb(data);
     ipcRenderer.on('agent:approval-needed', sub);
     return () => ipcRenderer.removeListener('agent:approval-needed', sub);
   },
-  onQANeeded: (cb: (data: { id: string; questions: Question[] }) => void) => {
-    const sub = (_: unknown, data: { id: string; questions: Question[] }) => cb(data);
+  onQANeeded: (cb: (data: { id: string; questions: Question[]; sideChat?: boolean }) => void) => {
+    const sub = (_: unknown, data: { id: string; questions: Question[]; sideChat?: boolean }) => cb(data);
     ipcRenderer.on('agent:qa-needed', sub);
     return () => ipcRenderer.removeListener('agent:qa-needed', sub);
   },

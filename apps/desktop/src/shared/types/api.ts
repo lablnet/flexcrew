@@ -600,10 +600,11 @@ export interface AgentApi {
   /** A `flexcrew://` link the host has already validated (and, for a folder, confirmed). */
   onDeepLink: (cb: (action: import('../deepLinks.js').DeepLinkAction) => void) => () => void;
   onBrowserOpened: (cb: (data: { sessionName?: string }) => void) => () => void;
+  /** `sideChat` is set when a Side Chat turn asked. */
   onApprovalNeeded: (
-    cb: (data: { id: string; type: string; details: string }) => void
+    cb: (data: { id: string; type: string; details: string; sideChat?: boolean }) => void
   ) => () => void;
-  onQANeeded: (cb: (data: { id: string; questions: Question[] }) => void) => () => void;
+  onQANeeded: (cb: (data: { id: string; questions: Question[]; sideChat?: boolean }) => void) => () => void;
   onError: (cb: (data: { message: string }) => void) => () => void;
   onScheduleRun: (
     cb: (data: { taskId: string; runId: string; name: string; status: string }) => void

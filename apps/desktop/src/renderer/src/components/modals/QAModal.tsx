@@ -1,8 +1,8 @@
-import { useState } from 'react';
 import { HelpCircle } from 'lucide-react';
 import { Button } from '@lablnet/ui';
 import { AppDialog, MarkdownContent } from '@flexcrew/ui';
 import type { PendingQA } from '../../../../shared/types/qa.js';
+import { useQuestionFlow } from '../../hooks/useQuestionFlow.js';
 
 export type { PendingQA } from '../../../../shared/types/qa.js';
 
@@ -12,32 +12,15 @@ interface QAModalProps {
   onCancel: () => void;
 }
 
+/**
+ * The agent's questions as a dialog, used only when the conversation that asked is not on screen
+ * (`lib/pendingPrompts.ts`); otherwise `InlineQuestionCard` shows them in the chat. Key it by
+ * `qa.id` so a new set of questions starts at the first one.
+ */
 export function QAModal({ qa, onSubmit, onCancel }: QAModalProps) {
-  const [qIdx, setQIdx] = useState(0);
-  const [answers, setAnswers] = useState<Record<string, string>>({});
-
-  const current = qa.questions[qIdx];
+  const flow = useQuestionFlow(qa, onSubmit);
+  const current = flow.current;
   if (!current) return null;
-
-  const selectOption = (option: string) => {
-    const next = { ...answers, [current.id]: option };
-    setAnswers(next);
-
-    if (qIdx < qa.questions.length - 1) {
-      setQIdx((i) => i + 1);
-      return;
-    }
-
-    const final: Record<string, string> = { ...next };
-    for (const q of qa.questions) {
-      if (!final[q.id] && q.options[0]) {
-        final[q.id] = q.options[0];
-      }
-    }
-    onSubmit(final);
-  };
-
-  const allAnswered = qa.questions.every((q) => q.id in answers || q.id === current.id);
 
   return (
     <AppDialog
@@ -45,17 +28,13 @@ export function QAModal({ qa, onSubmit, onCancel }: QAModalProps) {
       onOpenChange={(open) => { if (!open) onCancel(); }}
       icon={HelpCircle}
       title={current.detail ? 'Review before continuing' : 'Quick questions'}
-      description={qa.questions.length > 1 ? `Question ${qIdx + 1} of ${qa.questions.length}` : undefined}
+      description={flow.total > 1 ? `Question ${flow.index + 1} of ${flow.total}` : undefined}
       footerStart={<Button variant="outline" onClick={onCancel}>Cancel</Button>}
       footer={
         <>
-          <Button variant="outline" disabled={qIdx === 0} onClick={() => setQIdx((i) => Math.max(0, i - 1))}>Back</Button>
-          {answers[current.id] && qIdx < qa.questions.length - 1 && (
-            <Button variant="primary" onClick={() => setQIdx((i) => i + 1)}>Next</Button>
-          )}
-          {allAnswered && qIdx === qa.questions.length - 1 && answers[current.id] && (
-            <Button variant="primary" onClick={() => selectOption(answers[current.id])}>Done</Button>
-          )}
+          <Button variant="outline" disabled={!flow.canBack} onClick={flow.back}>Back</Button>
+          {flow.canNext && <Button variant="primary" onClick={flow.next}>Next</Button>}
+          {flow.canFinish && <Button variant="primary" onClick={flow.finish}>Done</Button>}
         </>
       }
     >
@@ -68,12 +47,13 @@ export function QAModal({ qa, onSubmit, onCancel }: QAModalProps) {
       <p className="mb-3 mt-0 text-sm font-medium text-white">{current.question}</p>
       <div className="flex flex-col gap-2">
         {current.options.map((opt) => {
-          const selected = answers[current.id] === opt;
+          const selected = flow.selected === opt;
           return (
             <button
               key={opt}
               type="button"
-              onClick={() => selectOption(opt)}
+              aria-pressed={selected}
+              onClick={() => flow.choose(opt)}
               className={`cursor-pointer rounded-lg border px-4 py-3 text-left text-sm transition-colors ${
                 selected
                   ? 'border-brand/50 bg-brand/10 text-white'

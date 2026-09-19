@@ -604,19 +604,22 @@ try {
     // The pane itself: open the file the agent wrote, type, and let auto-save write it.
     await evaluate(`Array.from(document.querySelectorAll('button')).filter(b => b.textContent.trim() === 'Open').at(-1).click()`);
     await waitFor(() => evaluate(`!!document.querySelector('.monaco-editor textarea, .monaco-editor .native-edit-context')`), 'The file pane did not open the editor');
-    await waitFor(() => evaluate(`document.querySelector('[role="dialog"] [role="status"]')?.textContent === 'Saved'`), 'A freshly opened file must show Saved');
-    assert.equal(await evaluate(`document.querySelector('[role="dialog"] input[type="checkbox"]').checked`), true, 'Auto-save must be on by default');
+    // The file opens as a full page over the app, like Settings, not as a popup.
+    assert.equal(await evaluate(`!!document.querySelector('[role="dialog"]')`), false, 'A file must not open as a dialog');
+    assert.ok(await evaluate(`document.querySelector('[role="region"][aria-label="Files"] nav[aria-label="Open files"]').innerText.includes('planned.txt')`), 'The Files page must list the open file');
+    await waitFor(() => evaluate(`document.querySelector('[role="region"][aria-label="Files"] [role="status"]')?.textContent === 'Saved'`), 'A freshly opened file must show Saved');
+    assert.equal(await evaluate(`document.querySelector('[role="region"][aria-label="Files"] input[type="checkbox"]').checked`), true, 'Auto-save must be on by default');
     await typeInEditor('EDITED ');
     await waitFor(() => readFileSync(planned, 'utf8').includes('EDITED '), 'Auto-save did not write the edit', 6000);
-    await waitFor(() => evaluate(`document.querySelector('[role="dialog"] [role="status"]')?.textContent === 'Saved'`), 'The pane must return to Saved');
+    await waitFor(() => evaluate(`document.querySelector('[role="region"][aria-label="Files"] [role="status"]')?.textContent === 'Saved'`), 'The pane must return to Saved');
     await shot('file-pane');
     step('file pane: typing in the editor is auto-saved to disk');
 
     // The agent changes the file while it is open: the next edit shows the conflict bar.
     writeFileSync(planned, 'rewritten by the agent\n');
     await typeInEditor('MORE ');
-    await waitFor(() => evaluate(`!!document.querySelector('[role="dialog"] [role="alert"]')`), 'A conflict must be shown').catch(async error => {
-      console.error('file pane status:', await evaluate(`document.querySelector('[role="dialog"] [role="status"]')?.textContent`), '| editor:', JSON.stringify(await editorText()), '| disk:', JSON.stringify(readFileSync(planned, 'utf8')));
+    await waitFor(() => evaluate(`!!document.querySelector('[role="region"][aria-label="Files"] [role="alert"]')`), 'A conflict must be shown').catch(async error => {
+      console.error('file pane status:', await evaluate(`document.querySelector('[role="region"][aria-label="Files"] [role="status"]')?.textContent`), '| editor:', JSON.stringify(await editorText()), '| disk:', JSON.stringify(readFileSync(planned, 'utf8')));
       throw error;
     });
     assert.equal(readFileSync(planned, 'utf8'), 'rewritten by the agent\n', 'The conflicting auto-save must write nothing');
@@ -624,10 +627,14 @@ try {
     assert.equal(readFileSync(planned, 'utf8'), 'rewritten by the agent\n', 'Auto-save must stop while a conflict is open');
     await shot('file-pane-conflict');
     await clickButton('Discard');
-    await waitFor(() => evaluate(`document.querySelector('[role="dialog"] [role="status"]')?.textContent === 'Saved'`), 'Discard must take the disk version');
+    await waitFor(() => evaluate(`document.querySelector('[role="region"][aria-label="Files"] [role="status"]')?.textContent === 'Saved'`), 'Discard must take the disk version');
     assert.equal(readFileSync(planned, 'utf8'), 'rewritten by the agent\n');
-    await evaluate(`document.querySelector('button[aria-label="Close viewer"]').click()`);
-    await waitFor(() => evaluate(`!document.querySelector('.monaco-editor')`), 'The file pane did not close');
+    // Escape inside the editor belongs to the editor; outside it, it leaves the page.
+    await evaluate(`document.querySelector('.monaco-editor textarea, .monaco-editor .native-edit-context').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+    await sleep(200);
+    assert.ok(await evaluate(`!!document.querySelector('[role="region"][aria-label="Files"]')`), 'Escape in the editor must not leave the Files page');
+    await evaluate(`document.querySelector('[role="region"][aria-label="Files"] button[aria-label="Back to app"]').click()`);
+    await waitFor(() => evaluate(`!document.querySelector('.monaco-editor')`), 'Back to app did not close the Files page');
     step('file pane: a change on disk stops auto-save and offers Override or Discard');
 
   });

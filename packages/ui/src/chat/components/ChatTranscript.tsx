@@ -21,10 +21,12 @@ interface ChatTranscriptProps {
   renderToolOutput?: (item: ToolOutputItem) => ReactNode | null;
   /** Re-sends a previous prompt; enables Retry on the latest assistant reply. */
   onRetry?: (prompt: string) => void;
+  /** Drawn after the last message, such as the host's approval or question waiting for an answer. */
+  footer?: ReactNode;
 }
 
 export function ChatTranscript({
-  model, messages, streamText, processing, status, error, compact = false, renderToolOutput, onRetry,
+  model, messages, streamText, processing, status, error, compact = false, renderToolOutput, onRetry, footer,
 }: ChatTranscriptProps) {
   const displayItems = useMemo(
     () => groupToolMessages(messages, { processing }),
@@ -79,6 +81,8 @@ export function ChatTranscript({
             <span>{status || 'Working...'}</span>
           </div>
         )}
+
+        {footer}
 
         {error && (
           <div className="my-3 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300 text-left">

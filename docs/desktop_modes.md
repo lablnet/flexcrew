@@ -67,8 +67,9 @@ The desktop application shell integrates dedicated functional views:
 | `ChatHeader` | `ChatHeader.tsx` | Active mode header, model picker, context token progress, connected folder manager |
 | `ChatView` | `ChatView.tsx` | Virtualized/scrollable message stream, streaming tokens, live tool badges, diff views |
 | `InputBar` | `InputBar.tsx` | Multiline prompt input, file attachment picker, slash command autocomplete (`/`) |
-| `ApprovalModal` | `ApprovalModal.tsx` | Permission confirmation prompt (*Once*, *Always*, *Deny*) for shell and file modifications |
-| `QAModal` | `QAModal.tsx` | Clarification modal for agent multi-choice questions and user input |
+| `InlineApprovalCard` | `InlineApprovalCard.tsx` | Permission request (*Allow once*, *Always allow*, *Deny*) drawn at the end of the conversation that asked. See "Approvals and questions in the chat" below |
+| `InlineQuestionCard` | `InlineQuestionCard.tsx` | The agent's multiple-choice questions (and plan review), one at a time, at the end of the conversation |
+| `ApprovalModal` / `QAModal` | `ApprovalModal.tsx`, `QAModal.tsx` | Dialog fallback, used only when the conversation that asked is not on screen |
 | `SubagentPanel` | `SubagentPanel.tsx` | Real-time status cards for spawned specialist subagents |
 | `SideChatPanel` | `SideChatPanel.tsx` | Multi-tab parallel branch panel available across Cowork, Code, Design, Diagram, DataHub, and Finance |
 | `SideChatLauncher` | `SideChatLauncher.tsx` | Consistent launcher in workspace headers with live activity pulse indicator |
@@ -76,6 +77,15 @@ The desktop application shell integrates dedicated functional views:
 | `DiagramStudio` | `DiagramStudio.tsx` | Mermaid workbench with Canvas/Split/Code views, Monaco editor, pan/zoom canvas, Rough.js sketch styling, 50-snapshot history, and full-bounds exports |
 
 ---
+
+## Approvals and questions in the chat
+
+Approvals and the agent's questions show inside the conversation that asked, like a message, the way Claude does it. The card sits under the last message with the same choices the dialog had. It scrolls into view and takes keyboard focus, unless you are typing a message. Escape answers Deny or Cancel, as closing the dialog did.
+
+- Placement rules live in `lib/pendingPrompts.ts` (`promptPlacement`). A prompt shows inline when its conversation is on screen. It falls back to the old dialog when Settings covers the app, when the open page has no chat, or when a Side Chat prompt arrives while Side Chat is closed. During a full-screen call the call view shows approvals itself, and questions use the dialog.
+- `usePendingPrompts` (App) decides the placement and feeds `InlinePromptsContext`. Each conversation view mounts `InlinePrompts`, which registers itself through `useInlinePrompts`, as the `ChatTranscript` `footer`. The main chat uses surface `chat`, and Side Chat uses `side-chat`. Finance's page stays mounted while hidden, so its chat registers only while Finance is the open page (`ChatView` `showPrompts`).
+- Prompts raised by a Side Chat turn carry `sideChat: true` from the host (`agentHost/turns.ts`, kept on replay), so they appear in the Side Chat panel and never in the main chat.
+- The question steps (`lib/questionFlow.ts`, `useQuestionFlow`) are shared by the card and the dialog. A chat shown beside the open one keeps its own approval strip (`LiveChat`), and a chat that is not open still waits in the inbox.
 
 ## IPC Communication Architecture
 

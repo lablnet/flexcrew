@@ -154,6 +154,6 @@ sequenceDiagram
 ```
 
 ### C. Interactive Approval & Question-Answering Modals
-* **Approval Flow:** When shell commands or destructive file operations execute, tools trigger an approval hook. In Desktop mode, this emits `agent:approval-needed`, triggering the `ApprovalModal`. The agent suspends execution until the user selects *Once*, *Always*, or *Deny*.
-* **QA Flow:** When the agent needs user clarification (e.g., via `ask_multiple_choice`), it triggers `agent:qa-needed`, rendering the `QAModal` with interactive multi-choice options or open text responses before resuming execution.
+* **Approval Flow:** When shell commands or destructive file operations execute, tools trigger an approval hook. In Desktop mode, this emits `agent:approval-needed`, shown as an `InlineApprovalCard` in the conversation that asked (or the `ApprovalModal` when that conversation is not on screen; see `docs/desktop_modes.md`). The agent suspends execution until the user selects *Once*, *Always*, or *Deny*.
+* **QA Flow:** When the agent needs user clarification (e.g., via `ask_multiple_choice`), it triggers `agent:qa-needed`, rendering an `InlineQuestionCard` in the conversation (or the `QAModal` fallback) with interactive multi-choice options or open text responses before resuming execution.
 * **Live State Push:** After tool runs that mutate workspace state (such as `plan_task`, `update_todos`, or design canvas tools), `pushState()` broadcasts the updated state to the UI to keep session sidebars, todo checklists, and canvas views in sync.

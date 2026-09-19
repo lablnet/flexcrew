@@ -16,6 +16,7 @@
 ### Chat Management
 - [x] Chat rename, delete, and pin
 - [x] Allow to edit message and start new message just like the ChatGPT
+- [x] (in review) Approvals and questions show inside the chat instead of a popup, like Claude (see `docs/desktop_modes.md`)
 
 ### Voice & Interactive Features
 - [x] Interactive call mode like ChatGPT

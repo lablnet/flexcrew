@@ -87,9 +87,10 @@ function resolveSkillPrompt(input: string, agent: AgentInstance): string {
 }
 
 /** An approval or question a chat is waiting on. */
+/** `sideChat` marks a prompt raised by a Side Chat turn, so the app shows it in that panel, not in the chat. */
 export type PendingInteraction =
-  | { kind: 'approval'; id: string; type: string; details: string }
-  | { kind: 'question'; id: string; questions: Question[] };
+  | { kind: 'approval'; id: string; type: string; details: string; sideChat?: true }
+  | { kind: 'question'; id: string; questions: Question[]; sideChat?: true };
 
 export function createDesktopTurns({
   session,
@@ -134,9 +135,10 @@ export function createDesktopTurns({
   const askQuestions = async (questions: Question[]) => {
     const qaId = msgId();
     return new Promise<Record<string, string>>((resolve) => {
-      pendingQA.set(qaId, { questions, resolve });
+      const origin = promptOrigin();
+      pendingQA.set(qaId, { questions, resolve, ...origin });
       notifyInteractionChange();
-      emit('agent:qa-needed', { id: qaId, questions });
+      emit('agent:qa-needed', { id: qaId, questions, ...origin });
     });
   };
 
@@ -153,9 +155,10 @@ export function createDesktopTurns({
 
       const approvalId = msgId();
       return new Promise<[boolean, string, boolean]>((resolve) => {
-        pendingApprovals.set(approvalId, { type, details, resolve });
+        const origin = promptOrigin();
+        pendingApprovals.set(approvalId, { type, details, resolve, ...origin });
         notifyInteractionChange();
-        emit('agent:approval-needed', { id: approvalId, type, details });
+        emit('agent:approval-needed', { id: approvalId, type, details, ...origin });
       });
     }
   };
@@ -205,16 +208,16 @@ export function createDesktopTurns({
   /** What is waiting for the user in this chat (for the approvals inbox). */
   function pendingInteractions(): PendingInteraction[] {
     return [
-      ...[...pendingApprovals].map(([id, pending]) => ({ kind: 'approval' as const, id, type: pending.type, details: pending.details })),
-      ...[...pendingQA].map(([id, pending]) => ({ kind: 'question' as const, id, questions: pending.questions })),
+      ...[...pendingApprovals].map(([id, pending]) => ({ kind: 'approval' as const, id, type: pending.type, details: pending.details, ...originOf(pending) })),
+      ...[...pendingQA].map(([id, pending]) => ({ kind: 'question' as const, id, questions: pending.questions, ...originOf(pending) })),
     ];
   }
 
   /** Show this chat's waiting approvals and questions again (it just became the open chat). */
   function replayPendingInteractions(): void {
     for (const item of pendingInteractions()) {
-      if (item.kind === 'approval') emit('agent:approval-needed', { id: item.id, type: item.type, details: item.details });
-      else emit('agent:qa-needed', { id: item.id, questions: item.questions });
+      if (item.kind === 'approval') emit('agent:approval-needed', { id: item.id, type: item.type, details: item.details, ...originOf(item) });
+      else emit('agent:qa-needed', { id: item.id, questions: item.questions, ...originOf(item) });
     }
   }
 
@@ -224,6 +227,7 @@ export function createDesktopTurns({
       type: ApprovalType;
       details: string;
       resolve: (value: [boolean, string, boolean]) => void;
+      sideChat?: true;
     }
   >();
 
@@ -232,8 +236,18 @@ export function createDesktopTurns({
     {
       questions: Question[];
       resolve: (answers: Record<string, string>) => void;
+      sideChat?: true;
     }
   >();
+
+  /** Where a new prompt comes from: the Side Chat turn running now, or the chat itself. */
+  function promptOrigin(): { sideChat?: true } {
+    return sideTurnActive ? { sideChat: true } : {};
+  }
+
+  function originOf(pending: { sideChat?: true }): { sideChat?: true } {
+    return pending.sideChat ? { sideChat: true } : {};
+  }
 
   function notifyInteractionChange(): void {
     interactionListener?.(pendingApprovals.size > 0 || pendingQA.size > 0);

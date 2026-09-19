@@ -16,6 +16,7 @@
 ### Chat Management
 - [x] Chat rename, delete, and pin
 - [x] Allow to edit message and start new message just like the ChatGPT
+- [x] (in review) Files open on an in-app page like Settings instead of a popup (see `docs/code-workspace.md`)
 
 ### Voice & Interactive Features
 - [x] Interactive call mode like ChatGPT

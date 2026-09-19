@@ -5,6 +5,7 @@ import type { AgentMode, PermissionMode } from '@flexcrew/core/types/agent.js';
 import type { ChatMessage, MessageAttachment, SkillInfo, SlashCommandInfo } from '../../../../shared/types.js';
 import { ChatTranscript, type ToolOutputItem } from '@flexcrew/ui';
 import { ChatEmptyState } from './ChatEmptyState.js';
+import { InlinePrompts } from './InlinePrompts.js';
 
 interface ChatViewProps {
   model?: string;
@@ -30,6 +31,8 @@ interface ChatViewProps {
   onSetCoworkPrimaryFolder?: (path: string) => void;
   onCreateCoworkProject?: () => void;
   renderToolOutput?: (item: ToolOutputItem) => ReactNode | null;
+  /** Show the open chat's approvals and questions here. Off for a view that may be hidden (Finance's page stays mounted). */
+  showPrompts?: boolean;
 }
 
 /**
@@ -46,6 +49,7 @@ export function ChatView({
   error,
   renderToolOutput,
   onSend,
+  showPrompts = true,
 }: ChatViewProps) {
   const showEmpty = messages.length === 0 && !processing && !streamText;
   const scroll = useStickToBottom([messages, streamText, processing], processing ? messages.findLast((message) => message.role === 'user')?.id : undefined);
@@ -65,6 +69,7 @@ export function ChatView({
             error={error}
             renderToolOutput={renderToolOutput}
             onRetry={onSend ? (prompt) => onSend(prompt) : undefined}
+            footer={showPrompts ? <InlinePrompts surface="chat" /> : undefined}
           />
         )}
       </div>

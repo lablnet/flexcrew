@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
+import { InlinePrompts } from '../chat/InlinePrompts.js';
 import { ArrowUp, GitFork, Paperclip, Plus, Square, X } from 'lucide-react';
 import type { useSideChat } from '../../hooks/useSideChat.js';
 import { ChatHostProvider, ChatTranscript, useChatHost } from '@flexcrew/ui';
@@ -146,7 +147,7 @@ export function SideChatPanel({ chat, mode, model, mainBusy, sessionName }: Side
         )}
         <ChatHostProvider value={sideHost}>
           <ChatTranscript model={model} messages={chat.messages} streamText={chat.stream} processing={chat.busy}
-            status="Working…" error={chat.error} compact />
+            status="Working…" error={chat.error} compact footer={<InlinePrompts surface="side-chat" compact />} />
         </ChatHostProvider>
       </div>
 

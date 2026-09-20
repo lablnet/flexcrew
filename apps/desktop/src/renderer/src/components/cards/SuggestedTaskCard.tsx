@@ -3,8 +3,7 @@ import type { SuggestedTask } from '@flexcrew/core/services/sessions/suggestedTa
 import { useSuggestedTask, type SuggestedTaskState } from '../../hooks/useSuggestedTask.js';
 
 const button = 'cursor-pointer rounded-md border border-white/10 bg-white/[0.04] px-2 py-1 text-2xs text-white transition hover:bg-white/[0.1]';
-const DONE: Record<Exclude<SuggestedTaskState, 'open'>, string> = {
-  here: 'Sent to this chat',
+const DONE: Record<Exclude<SuggestedTaskState, 'open' | 'here'>, string> = {
   started: 'Opened in a new chat. Press Send there to start it.',
   dismissed: 'Dismissed',
 };
@@ -25,11 +24,11 @@ export function SuggestedTaskCard({ task }: { task: SuggestedTask }) {
           <button type="button" onClick={card.startNew} title={task.worktree ? 'Open a new chat in its own worktree with this task ready to send' : 'Open a new chat with this task ready to send'} className={button}>
             Start in a new chat
           </button>
-          <button type="button" onClick={card.doHere} title="Send this task to the current chat" className={button}>Do it here</button>
+          <button type="button" onClick={card.doHere} title={card.here.title} className={button}>{card.here.label}</button>
           <button type="button" onClick={card.dismiss} className={button}>Dismiss</button>
         </div>
       ) : (
-        <p className="m-0 mt-3 text-2xs text-subtle">{DONE[card.state]}</p>
+        <p className="m-0 mt-3 text-2xs text-subtle">{card.state === 'here' ? card.here.done : DONE[card.state]}</p>
       )}
     </section>
   );

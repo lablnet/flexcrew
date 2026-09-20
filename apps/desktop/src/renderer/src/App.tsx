@@ -330,7 +330,7 @@ export function App() {
   const prompts = usePendingPrompts({
     approval: agent.pendingApproval, qa: agent.pendingQA,
     approve: agent.approve, submitQA: agent.submitQA, cancelQA: agent.cancelQA,
-    covered: settings.open, inCall: callCovering,
+    covered: settings.open, inCall: callCovering, sideChatTab: sideChat.open ? sideChat.activeTabId ?? null : null,
   });
   const appCovers = !!prompts.dialogApproval || !!prompts.dialogQA || schedule.dialogOpen || settings.open || callCovering;
   /** The content of a pane, drawn in the dock or (`inWindow`) in a window of its own. */

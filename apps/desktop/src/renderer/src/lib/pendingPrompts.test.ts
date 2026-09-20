@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { NO_SURFACES, countSurface, promptPlacement, promptSurface } from './pendingPrompts.js';
 
 const shown = countSurface(NO_SURFACES, 'chat', 1);
-const context = { mounted: shown, covered: false, inCall: false };
+const context = { mounted: shown, covered: false, inCall: false, sideChatTab: null };
 
 describe('promptPlacement', () => {
   it('shows a prompt inside the chat that asked when that chat is on screen', () => {
@@ -26,6 +26,14 @@ describe('promptPlacement', () => {
     expect(promptSurface({ sideChat: true })).toBe('side-chat');
     expect(promptPlacement('question', { sideChat: true }, { ...context, mounted: side })).toBe('inline');
     expect(promptPlacement('question', {}, { ...context, mounted: side })).toBe('dialog');
+  });
+});
+
+describe('Side Chat tabs', () => {
+  it("shows a tab's prompt only while that tab is in front", () => {
+    const side = { ...context, mounted: countSurface(NO_SURFACES, 'side-chat', 1) };
+    expect(promptPlacement('approval', { sideChat: true, sideChatId: 't1' }, { ...side, sideChatTab: 't1' })).toBe('inline');
+    expect(promptPlacement('approval', { sideChat: true, sideChatId: 't1' }, { ...side, sideChatTab: 't2' })).toBe('dialog');
   });
 });
 

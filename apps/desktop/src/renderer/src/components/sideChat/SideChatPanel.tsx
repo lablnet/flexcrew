@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { InlinePrompts } from '../chat/InlinePrompts.js';
 import { ArrowUp, GitFork, Paperclip, Plus, Square, X } from 'lucide-react';
 import type { useSideChat } from '../../hooks/useSideChat.js';
 import { ChatHostProvider, ChatTranscript, useChatHost } from '@flexcrew/ui';
+import { InlinePrompts } from '../chat/InlinePrompts.js';
 import { useSideChatComposer } from '../../hooks/useSideChatComposer.js';
 import { VoiceInputButton } from '../chat/attachments/VoiceInputButton.js';
 import { DictationStatusStrip } from '../chat/attachments/DictationStatusStrip.js';
@@ -49,6 +49,7 @@ export function SideChatPanel({ chat, mode, model, mainBusy, sessionName }: Side
 
   return (
     <aside
+      data-prompt-surface="side-chat"
       id="side-chat-panel"
       aria-labelledby="side-chat-title"
       className={`${chat.open ? 'flex' : 'hidden'} h-full min-h-0 w-[clamp(280px,29vw,420px)] shrink-0 flex-col border-l border-white/[0.06] bg-surface-sidebar text-white`}

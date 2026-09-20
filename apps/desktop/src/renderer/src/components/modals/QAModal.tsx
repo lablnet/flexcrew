@@ -2,6 +2,7 @@ import { HelpCircle } from 'lucide-react';
 import { Button } from '@lablnet/ui';
 import { AppDialog, MarkdownContent } from '@flexcrew/ui';
 import type { PendingQA } from '../../../../shared/types/qa.js';
+import type { QuestionProgress } from '../../contexts/InlinePromptsContext.js';
 import { useQuestionFlow } from '../../hooks/useQuestionFlow.js';
 
 export type { PendingQA } from '../../../../shared/types/qa.js';
@@ -10,15 +11,16 @@ interface QAModalProps {
   qa: PendingQA;
   onSubmit: (answers: Record<string, string>) => void;
   onCancel: () => void;
+  progress: QuestionProgress;
 }
 
 /**
  * The agent's questions as a dialog, used only when the conversation that asked is not on screen
- * (`lib/pendingPrompts.ts`); otherwise `InlineQuestionCard` shows them in the chat. Key it by
- * `qa.id` so a new set of questions starts at the first one.
+ * (`lib/pendingPrompts.ts`); otherwise `InlineQuestionCard` shows them in the chat. Both read
+ * the same progress, so moving between them keeps the answers given so far.
  */
-export function QAModal({ qa, onSubmit, onCancel }: QAModalProps) {
-  const flow = useQuestionFlow(qa, onSubmit);
+export function QAModal({ qa, onSubmit, onCancel, progress }: QAModalProps) {
+  const flow = useQuestionFlow(qa, onSubmit, progress);
   const current = flow.current;
   if (!current) return null;
 

@@ -1,13 +1,14 @@
-import { useState } from 'react';
 import type { PendingQA } from '../../../shared/types/qa.js';
-import { START_QUESTION_FLOW, chooseOption, goToQuestion } from '../lib/questionFlow.js';
+import type { QuestionProgress } from '../contexts/InlinePromptsContext.js';
+import { chooseOption, goToQuestion } from '../lib/questionFlow.js';
 
 /**
- * Stepping through one set of agent questions (shared by the inline card and the dialog).
- * Mount it once per question set (key the component by `qa.id`) so a new set starts fresh.
+ * Stepping through one set of agent questions (shared by the inline card and the dialog). The
+ * progress lives in `usePendingPrompts`, keyed by question set, so moving between card and
+ * dialog keeps the answers given so far.
  */
-export function useQuestionFlow(qa: PendingQA, onSubmit: (answers: Record<string, string>) => void) {
-  const [state, setState] = useState(START_QUESTION_FLOW);
+export function useQuestionFlow(qa: PendingQA, onSubmit: (answers: Record<string, string>) => void, progress: QuestionProgress) {
+  const { state, setState } = progress;
   const total = qa.questions.length;
   const current = qa.questions[state.index] ?? null;
   const selected = current ? state.answers[current.id] : undefined;
@@ -26,9 +27,9 @@ export function useQuestionFlow(qa: PendingQA, onSubmit: (answers: Record<string
     selected,
     choose,
     canBack: state.index > 0,
-    back: () => setState(previous => goToQuestion(qa.questions, previous, previous.index - 1)),
+    back: () => setState(goToQuestion(qa.questions, state, state.index - 1)),
     canNext: !!selected && !isLast,
-    next: () => setState(previous => goToQuestion(qa.questions, previous, previous.index + 1)),
+    next: () => setState(goToQuestion(qa.questions, state, state.index + 1)),
     canFinish: !!selected && isLast,
     finish: () => { if (selected) choose(selected); },
   };

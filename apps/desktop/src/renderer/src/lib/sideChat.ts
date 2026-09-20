@@ -11,3 +11,14 @@ export function textForMainComposer(reply: unknown): string | null {
   if (!text) return null;
   return text.length > MAX_MAIN_COMPOSER_TEXT ? text.slice(0, MAX_MAIN_COMPOSER_TEXT) : text;
 }
+
+/**
+ * The second button on a suggested-task card. In the main chat it runs the task "here"; in Side
+ * Chat "here" is a temporary branch, so the same button hands the task to the main chat instead.
+ * Either way it sends only through the main chat's own queue, as if the user had typed it there.
+ */
+export function suggestedTaskHereAction(inSideChat: boolean): { label: string; title: string; done: string } {
+  return inSideChat
+    ? { label: 'Send to main chat', title: 'Send this task to the main chat, which starts on it (it waits if that chat is busy)', done: 'Sent to the main chat' }
+    : { label: 'Do it here', title: 'Send this task to the current chat', done: 'Sent to this chat' };
+}

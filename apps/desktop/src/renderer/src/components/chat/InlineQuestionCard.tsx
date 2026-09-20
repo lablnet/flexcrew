@@ -2,6 +2,7 @@ import { HelpCircle } from 'lucide-react';
 import { Button } from '@lablnet/ui';
 import { MarkdownContent } from '@flexcrew/ui';
 import type { PendingQA } from '../../../../shared/types/qa.js';
+import type { QuestionProgress } from '../../contexts/InlinePromptsContext.js';
 import { useQuestionFlow } from '../../hooks/useQuestionFlow.js';
 import { useRevealOnMount } from '../../hooks/useRevealOnMount.js';
 import { onEscape } from '../../lib/promptKeys.js';
@@ -10,13 +11,14 @@ interface InlineQuestionCardProps {
   qa: PendingQA;
   onSubmit: (answers: Record<string, string>) => void;
   onCancel: () => void;
+  progress: QuestionProgress;
   compact?: boolean;
 }
 
 /** The agent's multiple-choice questions, one at a time, at the end of the conversation. */
-export function InlineQuestionCard({ qa, onSubmit, onCancel, compact = false }: InlineQuestionCardProps) {
+export function InlineQuestionCard({ qa, onSubmit, onCancel, progress, compact = false }: InlineQuestionCardProps) {
   const ref = useRevealOnMount<HTMLDivElement>();
-  const flow = useQuestionFlow(qa, onSubmit);
+  const flow = useQuestionFlow(qa, onSubmit, progress);
   const current = flow.current;
   if (!current) return null;
   return (

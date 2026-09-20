@@ -16,6 +16,7 @@ export function useInlinePrompts(surface: PromptSurface) {
   return {
     approval: mine(api?.approval),
     qa: mine(api?.qa),
+    progress: api?.progress,
     approve: api?.approve,
     submitQA: api?.submitQA,
     cancelQA: api?.cancelQA,

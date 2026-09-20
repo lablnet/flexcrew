@@ -535,7 +535,7 @@ export function App() {
       )}
 
       {prompts.dialogQA && (
-        <QAModal key={prompts.dialogQA.id} qa={prompts.dialogQA} onSubmit={agent.submitQA} onCancel={agent.cancelQA} />
+        <QAModal qa={prompts.dialogQA} onSubmit={agent.submitQA} onCancel={agent.cancelQA} progress={prompts.progress} />
       )}
       </MessageQueueProvider>
       </MessageBranchingProvider>

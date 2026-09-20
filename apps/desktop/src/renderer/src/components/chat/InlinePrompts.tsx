@@ -11,8 +11,8 @@ export function InlinePrompts({ surface, compact = false }: { surface: PromptSur
       {prompts.approval && prompts.approve && (
         <InlineApprovalCard key={prompts.approval.id} approval={prompts.approval} onApprove={prompts.approve} compact={compact} />
       )}
-      {prompts.qa && prompts.submitQA && prompts.cancelQA && (
-        <InlineQuestionCard key={prompts.qa.id} qa={prompts.qa} onSubmit={prompts.submitQA} onCancel={prompts.cancelQA} compact={compact} />
+      {prompts.qa && prompts.submitQA && prompts.cancelQA && prompts.progress && (
+        <InlineQuestionCard key={prompts.qa.id} qa={prompts.qa} onSubmit={prompts.submitQA} onCancel={prompts.cancelQA} progress={prompts.progress} compact={compact} />
       )}
     </>
   );

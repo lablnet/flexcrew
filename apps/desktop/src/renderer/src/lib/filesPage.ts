@@ -1,20 +1,26 @@
 /**
- * Rules for the Files page, the full-window form of the file viewer (like Settings). Leaving it
- * closes every open file; each editor saves pending auto-save text as it closes, but changes
- * made with Auto-save off would be lost, so leaving asks first when any are left.
+ * Rules for the Files page, the full-window form of the file viewer (like Settings). Leaving it,
+ * docking the files or closing one file unmounts editors. Each editor saves pending Auto-save
+ * text as it closes, so only files whose changes would still be lost (`wouldLoseChanges`: Auto-save
+ * off, a conflict) make these ask first.
  */
 
-export type LeaveDecision = 'leave' | 'confirm';
+/** What the user asked for: leave the page, move the files to the dock, or close one file. */
+export type FilesPageAction = { kind: 'leave' } | { kind: 'dock' } | { kind: 'close'; path: string };
 
-export function leaveDecision(unsaved: readonly string[]): LeaveDecision {
-  return unsaved.length > 0 ? 'confirm' : 'leave';
+/** The files whose changes `action` would lose (an empty list: do it at once). */
+export function filesLostBy(action: FilesPageAction, atRisk: readonly string[]): readonly string[] {
+  return action.kind === 'close' ? atRisk.filter(path => path === action.path) : atRisk;
 }
 
+const ACTION_WORD: Record<FilesPageAction['kind'], string> = { leave: 'Leave', dock: 'Dock them', close: 'Close it' };
+
 /** The question shown before unsaved changes are dropped. */
-export function unsavedChangesText(unsaved: readonly string[], labels: Readonly<Record<string, string>>): string {
-  const names = unsaved.map(path => labels[path] ?? path);
-  if (names.length === 1) return `${names[0]} has changes that are not saved. Leave and drop them?`;
-  return `${names.length} files have changes that are not saved (${names.join(', ')}). Leave and drop them?`;
+export function unsavedChangesText(action: FilesPageAction, lost: readonly string[], labels: Readonly<Record<string, string>>): string {
+  const names = lost.map(path => labels[path] ?? path);
+  const question = `${ACTION_WORD[action.kind]} and drop the changes?`;
+  if (names.length === 1) return `${names[0]} has changes that are not saved. ${question}`;
+  return `${names.length} files have changes that are not saved (${names.join(', ')}). ${question}`;
 }
 
 interface EscapeEvent {
@@ -25,10 +31,11 @@ interface EscapeEvent {
 
 /**
  * Escape leaves the page, as it leaves Settings, unless something inside used it: the editor
- * (Escape closes its find box and suggestions), or a dialog that closes itself on Escape.
+ * (Escape closes its find box and suggestions), a dialog that closes itself on Escape, or a
+ * layer drawn over the page (`covered`: Settings, a call), which owns the key.
  */
-export function leavesOnEscape(event: EscapeEvent, dialogOpen: boolean): boolean {
-  if (event.key !== 'Escape' || event.defaultPrevented || dialogOpen) return false;
+export function leavesOnEscape(event: EscapeEvent, dialogOpen: boolean, covered = false): boolean {
+  if (event.key !== 'Escape' || event.defaultPrevented || dialogOpen || covered) return false;
   const target = event.target as { closest?: (selector: string) => unknown } | null;
   return !target?.closest?.('.monaco-editor');
 }

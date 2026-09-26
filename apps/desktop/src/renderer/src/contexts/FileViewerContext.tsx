@@ -1,6 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { FilesPage } from '../components/files/FilesPage.js';
-import { NO_FILES, activateFile, closeFile as closeTab, openFile as openTab, type OpenFiles } from '../lib/openFiles.js';
+import { NO_FILES, activateFile, closeFile as closeTab, onlyOpen, openFile as openTab, type OpenFiles } from '../lib/openFiles.js';
+
+/** What an open file's editor reports: unsaved text, and whether closing it now would lose that text. */
+export interface FileChangesState {
+  dirty: boolean;
+  atRisk: boolean;
+}
 
 interface FileViewerContextValue {
   openFile: (filePath: string) => void;
@@ -13,9 +19,16 @@ interface FileViewerContextValue {
   activeFilePath: string | null;
   /** Every open file, as tabs (in the dock or on the Files page). */
   openFiles: readonly string[];
+  /** Open files with unsaved changes, and those whose changes a close would lose (`wouldLoseChanges`). */
+  dirtyFiles: readonly string[];
+  atRiskFiles: readonly string[];
+  /** An editor's report about its file. */
+  reportFile: (filePath: string, changes: FileChangesState) => void;
 }
 
 const FileViewerContext = createContext<FileViewerContextValue | null>(null);
+
+const NO_PATHS: readonly string[] = [];
 
 export function useFileViewer(): FileViewerContextValue {
   const ctx = useContext(FileViewerContext);
@@ -26,7 +39,10 @@ export function useFileViewer(): FileViewerContextValue {
       closeAll: () => {},
       activate: () => {},
       activeFilePath: null,
-      openFiles: [],
+      openFiles: NO_PATHS,
+      dirtyFiles: NO_PATHS,
+      atRiskFiles: NO_PATHS,
+      reportFile: () => {},
     };
   }
   return ctx;
@@ -43,22 +59,39 @@ interface FileViewerProviderProps {
   sessionName?: string;
   /** The Files page opened or closed (it covers the app, as Settings does). */
   onPageShownChange?: (shown: boolean) => void;
+  /** Something is drawn over the Files page (Settings, a call), so its keys belong to that. */
+  pageCovered?: boolean;
   children: ReactNode;
 }
 
-export function FileViewerProvider({ docked = false, onDock, onShowDocked, sessionName, onPageShownChange, children }: FileViewerProviderProps) {
+export function FileViewerProvider({ docked = false, onDock, onShowDocked, sessionName, onPageShownChange, pageCovered = false, children }: FileViewerProviderProps) {
   const [files, setFiles] = useState<OpenFiles>(NO_FILES);
+  const [changes, setChanges] = useState<Readonly<Record<string, FileChangesState>>>({});
 
-  // Docked files stay on screen, so they must not follow the user into another chat (the Files
-  // page covers the app and is left by hand).
-  const wasDocked = useRef(docked);
-  wasDocked.current = docked;
-  useEffect(() => { if (wasDocked.current) setFiles(NO_FILES); }, [sessionName]);
+  // Files belong to one chat: another chat starts with none open.
+  const firstSession = useRef(true);
+  useEffect(() => {
+    if (firstSession.current) { firstSession.current = false; return; }
+    setFiles(NO_FILES);
+  }, [sessionName]);
+
+  // Files that leave the dock for any reason but a new open (another mode without a dock, the
+  // pane closed) are closed, rather than jumping onto the Files page over the app.
+  const previousDocked = useRef(docked);
+  useEffect(() => {
+    if (previousDocked.current && !docked) setFiles(NO_FILES);
+    previousDocked.current = docked;
+  }, [docked]);
+
+  const dirtyFiles = useMemo(() => onlyOpen(files.paths.filter(path => changes[path]?.dirty), files.paths), [files.paths, changes]);
+  const atRiskFiles = useMemo(() => onlyOpen(files.paths.filter(path => changes[path]?.atRisk), files.paths), [files.paths, changes]);
+  const atRiskRef = useRef(atRiskFiles);
+  atRiskRef.current = atRiskFiles;
 
   const openFile = useCallback((filePath: string) => {
     if (!filePath || filePath === '/dev/null') return;
-    // The dock and the Files page both keep every open file as a tab.
-    setFiles(current => openTab(current, filePath));
+    // The dock and the Files page both keep every open file as a tab; the cap never closes unsaved work.
+    setFiles(current => openTab(current, filePath, atRiskRef.current));
     if (docked) onShowDocked?.();
   }, [docked, onShowDocked]);
 
@@ -67,10 +100,25 @@ export function FileViewerProvider({ docked = false, onDock, onShowDocked, sessi
   }, []);
   const closeAll = useCallback(() => setFiles(NO_FILES), []);
   const activate = useCallback((filePath: string) => setFiles(current => activateFile(current, filePath)), []);
+  const reportFile = useCallback((filePath: string, next: FileChangesState) => {
+    setChanges(current => {
+      const known = current[filePath];
+      if (known && known.dirty === next.dirty && known.atRisk === next.atRisk) return current;
+      return { ...current, [filePath]: next };
+    });
+  }, []);
+
+  // Reports of closed files are dropped; a file opened again reports afresh from its editor.
+  useEffect(() => {
+    setChanges(current => {
+      const kept = Object.fromEntries(Object.entries(current).filter(([path]) => files.paths.includes(path)));
+      return Object.keys(kept).length === Object.keys(current).length ? current : kept;
+    });
+  }, [files.paths]);
 
   const value = useMemo(
-    () => ({ openFile, closeFile, closeAll, activate, activeFilePath: files.active, openFiles: files.paths }),
-    [openFile, closeFile, closeAll, activate, files],
+    () => ({ openFile, closeFile, closeAll, activate, activeFilePath: files.active, openFiles: files.paths, dirtyFiles, atRiskFiles, reportFile }),
+    [openFile, closeFile, closeAll, activate, files, dirtyFiles, atRiskFiles, reportFile],
   );
 
   const pageShown = !docked && files.paths.length > 0;
@@ -79,7 +127,7 @@ export function FileViewerProvider({ docked = false, onDock, onShowDocked, sessi
   return (
     <FileViewerContext.Provider value={value}>
       {children}
-      {pageShown && <FilesPage onDock={onDock} />}
+      {pageShown && <FilesPage onDock={onDock} covered={pageCovered} />}
     </FileViewerContext.Provider>
   );
 }

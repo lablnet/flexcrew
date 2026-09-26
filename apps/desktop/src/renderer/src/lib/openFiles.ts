@@ -9,13 +9,18 @@ export const NO_FILES: OpenFiles = { paths: [], active: null };
 /** More than this and the oldest tab that is not in front is closed to make room. */
 export const MAX_OPEN_FILES = 8;
 
-/** Open a file: an open one comes to the front, a new one is added after the others. */
-export function openFile(state: OpenFiles, path: string): OpenFiles {
+/**
+ * Open a file: an open one comes to the front, a new one is added after the others. To stay within
+ * the cap the oldest tab is closed, but never one in `keep` (files whose changes would be lost);
+ * when every other tab is kept, the cap is exceeded rather than losing work.
+ */
+export function openFile(state: OpenFiles, path: string, keep: readonly string[] = []): OpenFiles {
   if (!path) return state;
   if (state.paths.includes(path)) return state.active === path ? state : { ...state, active: path };
   const paths = [...state.paths, path];
   while (paths.length > MAX_OPEN_FILES) {
-    const drop = paths.findIndex(item => item !== path);
+    const drop = paths.findIndex(item => item !== path && !keep.includes(item));
+    if (drop === -1) break;
     paths.splice(drop, 1);
   }
   return { paths, active: path };
@@ -34,11 +39,6 @@ export function closeFile(state: OpenFiles, path: string): OpenFiles {
   return { paths, active: paths[index] ?? paths[index - 1] ?? null };
 }
 
-/** Only one file, as in the dialog form of the viewer. */
-export function onlyFile(path: string): OpenFiles {
-  return path ? { paths: [path], active: path } : NO_FILES;
-}
-
 const baseName = (path: string): string => path.split(/[/\\]/).filter(Boolean).pop() ?? path;
 
 /** Tab names: the file name, plus its folder when two open files share a name. */
@@ -55,9 +55,7 @@ export function tabLabels(paths: readonly string[]): Record<string, string> {
   return labels;
 }
 
-/** Remember which files have changes that are not saved yet. */
-export function withDirty(dirty: readonly string[], path: string, isDirty: boolean): readonly string[] {
-  const has = dirty.includes(path);
-  if (isDirty === has) return dirty;
-  return isDirty ? [...dirty, path] : dirty.filter(item => item !== path);
+/** The entries of `list` that are still open (a closed file's editor never reports again). */
+export function onlyOpen(list: readonly string[], paths: readonly string[]): readonly string[] {
+  return list.every(item => paths.includes(item)) ? list : list.filter(item => paths.includes(item));
 }

@@ -6,7 +6,8 @@ import { ExternalLink, FolderSearch, X, Copy, Check, FileCode } from 'lucide-rea
 import { DockButton, PaneDescription, PaneFrame, PaneTitle } from '../dock/PaneFrame.js';
 import { useFileEditor } from '../../hooks/useFileEditor.js';
 import { useSystemFileActions } from '../../hooks/useSystemFileActions.js';
-import { conflictMessage, editorLanguage, fileStatus, type FileStatusTone } from '../../lib/fileEditor.js';
+import type { FileChangesState } from '../../contexts/FileViewerContext.js';
+import { conflictMessage, editorLanguage, fileStatus, wouldLoseChanges, type FileStatusTone } from '../../lib/fileEditor.js';
 
 // Configure monaco to use the local bundled instance instead of requesting remote CDN
 loader.config({ monaco });
@@ -19,8 +20,8 @@ interface FileViewerModalProps {
   onDock?: () => void;
   /** Accessible name of the region when several viewers share the pane (tabs). */
   label?: string;
-  /** The file has (or no longer has) changes that are not saved. */
-  onDirtyChange?: (dirty: boolean) => void;
+  /** The file has (or no longer has) unsaved changes, and whether closing it now would lose them. */
+  onChangesState?: (changes: FileChangesState) => void;
 }
 
 const headerButton = 'inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 text-xs text-subtle transition hover:bg-white/[0.08] hover:text-white disabled:opacity-40 cursor-pointer';
@@ -30,7 +31,7 @@ const toneClass: Record<FileStatusTone, string> = { muted: 'text-subtle', ok: 't
  * File pane: opens a workspace file in Monaco and lets the user edit it. Auto-save is on by
  * default; with it off the header shows Save and Cancel. All logic lives in `useFileEditor`.
  */
-export function FileViewerModal({ filePath, onClose, docked, onDock, label = 'File', onDirtyChange }: FileViewerModalProps) {
+export function FileViewerModal({ filePath, onClose, docked, onDock, label = 'File', onChangesState }: FileViewerModalProps) {
   const { resolvedMode } = useTheme();
   const editor = useFileEditor(filePath);
   const systemFiles = useSystemFileActions();
@@ -38,7 +39,8 @@ export function FileViewerModal({ filePath, onClose, docked, onDock, label = 'Fi
   const { state } = editor;
 
   const { dirty } = editor;
-  useEffect(() => { onDirtyChange?.(dirty); }, [dirty, onDirtyChange]);
+  const atRisk = wouldLoseChanges(state, editor.autoSave);
+  useEffect(() => { onChangesState?.({ dirty, atRisk }); }, [dirty, atRisk, onChangesState]);
 
   if (!filePath) return null;
 

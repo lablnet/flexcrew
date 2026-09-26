@@ -17,7 +17,7 @@ export function OpenFileEditors({ tabs, onClose }: OpenFileEditorsProps) {
       {tabs.paths.map(path => (
         <div key={path} hidden={path !== tabs.active} className="h-full">
           <FileViewerModal docked filePath={path} label={`File ${tabs.labels[path]}`} onClose={() => onClose(path)}
-            onDirtyChange={tabs.dirtyHandler(path)} />
+            onChangesState={tabs.changesHandler(path)} />
         </div>
       ))}
     </div>

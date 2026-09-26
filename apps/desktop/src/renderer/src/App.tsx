@@ -371,7 +371,7 @@ export function App() {
       onApprove={agent.approve}
     >
     <SideChatLauncherContext.Provider value={anchor ? sideChat : null}>
-      <FileViewerProvider docked={filesDocked} onDock={dockAvailable ? dockFiles : undefined} onShowDocked={dockFiles} sessionName={agent.state.sessionName} onPageShownChange={setFilesPageShown}>
+      <FileViewerProvider docked={filesDocked} onDock={dockAvailable ? dockFiles : undefined} onShowDocked={dockFiles} sessionName={agent.state.sessionName} onPageShownChange={setFilesPageShown} pageCovered={settings.open || callCovering}>
       <TerminalProvider sessionName={agent.state.sessionName}
         canOpenShell={agent.state.agentMode === 'build' && !agent.state.viewingScheduleRun && !!(agent.state.worktree?.path ?? agent.state.codeWorkspaceFolder)}
         docked={terminalDocked} onDock={dockAvailable ? dockTerminal : undefined} onUndock={undockTerminal}>
@@ -379,7 +379,7 @@ export function App() {
       <SessionTitlesProvider value={titleApi}>
       <MessageBranchingProvider value={messageBranching}>
       <MessageQueueProvider value={messageQueue}>
-      <div className="h-full" inert={settings.open}>
+      <div className="h-full" inert={settings.open || filesPageShown}>
       <AppShell
         sidebarDisabled={sideChat.anyBusy}
         sidebar={

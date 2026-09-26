@@ -69,6 +69,7 @@ import { ScheduleDialog } from './components/schedule/ScheduleDialog.js';
 import { useSideChat } from './hooks/useSideChat.js';
 import { SideChatLauncherContext } from './components/sideChat/SideChatLauncher.js';
 import { SideChatPanel } from './components/sideChat/SideChatPanel.js';
+import { rightSidebarFits } from './lib/layout/sidePanels.js';
 import { FileViewerProvider } from './contexts/FileViewerContext.js';
 import { DesktopChatHost } from './components/chat/DesktopChatHost.js';
 import { TerminalProvider } from './contexts/TerminalContext.js';
@@ -432,7 +433,7 @@ export function App() {
           onShowDockedBrowser={dockBrowser}
           onDockPlan={dockAvailable ? dockPlan : undefined}
           onDockTasks={dockAvailable ? dockTasks : undefined}
-          compactDock={compactDock}
+          showRightSidebar={rightSidebarFits({ compact, sideChatOpen: sideChat.open, dockShown })}
           dedicatedPage={navigation.dedicatedPage}
           state={agent.state}
           permissionMode={agent.state.permissionMode}

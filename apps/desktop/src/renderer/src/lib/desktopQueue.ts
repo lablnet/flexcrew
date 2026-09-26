@@ -20,7 +20,5 @@ export type DesktopQueueHost = MessageQueueHost<MessageAttachment, ActiveTab>;
 export const useDesktopQueue = (): DesktopQueueApi => useMessageQueueApi<MessageAttachment, ActiveTab>();
 export const useDesktopQueueHost = (host: DesktopQueueHost | null): void => useMessageQueueHost(host);
 
-/** Slash commands can switch or clear the chat, so the queue never makes them wait. */
-export function isSlashCommand(text: string): boolean {
-  return text.trimStart().startsWith('/');
-}
+// Kept in its own module so pure rules can use it without loading the UI package.
+export { isSlashCommand } from './slashCommands.js';

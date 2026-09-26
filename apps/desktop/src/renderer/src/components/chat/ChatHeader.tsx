@@ -2,8 +2,7 @@ import { GitCompare, PanelRight, Split } from 'lucide-react';
 import { useChatTitles } from '../../hooks/useChatTitles.js';
 import { useInlineEdit } from '../../hooks/useInlineEdit.js';
 import { dispatchAppCommand } from '../../lib/appCommands.js';
-import { useContext } from 'react';
-import { SideChatLauncher, SideChatLauncherContext } from '../sideChat/SideChatLauncher.js';
+import { SideChatLauncher } from '../sideChat/SideChatLauncher.js';
 import { useTokenUsageVisibility } from '../../hooks/useTokenUsageVisibility.js';
 import { useVmStatus } from '../../hooks/useVmStatus.js';
 import { BackgroundBrowserChip } from './BackgroundBrowserChip.js';
@@ -76,7 +75,6 @@ export function ChatHeader({
   const fallbackTitle = sessionName.replace(/-/g, ' ');
   const title = useInlineEdit(titleFor(sessionName, fallbackTitle), next => { void rename(sessionName, next === fallbackTitle ? '' : next); });
   const vm = useVmStatus(vmStatus);
-  const sideOpen = useContext(SideChatLauncherContext)?.open ?? false;
   const windowSource = contextUsage.contextWindowSource;
   const sourceDescription = windowSource === 'provider' ? 'Provider-reported context limit'
     : windowSource === 'override' ? 'Context limit from Settings override'
@@ -91,10 +89,10 @@ export function ChatHeader({
   void folderLabel;
 
   return (
-    <header className="app-drag flex shrink-0 items-center justify-between gap-4 px-6 py-3">
-      <div className="min-w-0">
-        <div className="flex items-center gap-4">
-          <div>
+    <header className="chat-header app-drag flex shrink-0 items-center justify-between gap-4 px-6 py-3">
+      <div className="min-w-[6rem] flex-1">
+        <div className="flex min-w-0 items-center gap-4">
+          <div className="min-w-0">
             {coworkProjectName ? (
               <h2 className="text-sm font-semibold text-white">{coworkProjectName}</h2>
             ) : title.editing ? (
@@ -125,7 +123,7 @@ export function ChatHeader({
           </div>
         </div>
       </div>
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           {remote && <RemoteMachineBadge machine={remote.machine} folder={remote.folder} />}
           <BackgroundBrowserChip sessionName={sessionName} />
           <SideChatLauncher />
@@ -137,7 +135,7 @@ export function ChatHeader({
               className="inline-flex cursor-pointer items-center gap-2 rounded-lg border-0 bg-transparent px-2 py-1 text-xs font-medium text-red-400 transition hover:bg-red-500/10"
             >
               <span className="h-2 w-2 rounded-full bg-red-400" />
-              <span className={sideOpen ? 'hidden xl:inline' : ''}>VM offline</span>
+              <span className="chat-header-wide whitespace-nowrap">VM offline</span>
             </button>
           )}
           {showTokenUsage && (

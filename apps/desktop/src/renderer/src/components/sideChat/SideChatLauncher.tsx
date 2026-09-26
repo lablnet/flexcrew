@@ -31,7 +31,7 @@ export function SideChatLauncher() {
         <MessagesSquare size={16} />
         {chat.busy && <span className="absolute -right-0.5 -top-0.5 size-2 rounded-full bg-indigo-400 ring-2 ring-surface-sidebar" />}
       </span>
-      <span className={chat.open ? 'hidden 2xl:inline' : 'hidden min-[1200px]:inline'}>Side Chat</span>
+      <span className={`chat-header-wide ${chat.open ? 'hidden 2xl:inline' : 'hidden min-[1200px]:inline'}`}>Side Chat</span>
     </button>
   );
 }

@@ -4,6 +4,20 @@
 /* Desktop-only rules (Electron window chrome, Crew companion, read-aloud highlight). */
 
 /*
+ * The chat header answers to its own width, not the window's: with the dock or Side Chat open the chat
+ * column can be narrow in a wide window. Below this width the buttons drop their labels and keep their
+ * icons (each has a tooltip and an aria-label), so the title never runs under them.
+ */
+.chat-header {
+  container-type: inline-size;
+}
+@container (max-width: 760px) {
+  .chat-header-wide {
+    display: none !important;
+  }
+}
+
+/*
  * Window dragging. The macOS window has a hidden title bar, so the app must declare where it can be
  * dragged: a strip along the top edge plus any element marked .app-drag (e.g. page headers).
  * Interactive elements opt out so they stay clickable inside drag regions.

@@ -9,12 +9,12 @@ export function BackgroundBrowserChip({ sessionName }: { sessionName: string }) 
     <div
       role="status"
       title={chip.detail}
-      className={`inline-flex items-center gap-2 rounded-lg px-2 py-1 text-xs font-medium ${
+      className={`inline-flex shrink-0 items-center gap-2 rounded-lg px-2 py-1 text-xs font-medium ${
         chip.needsAttention ? 'bg-amber-500/15 text-amber-300' : 'bg-brand/10 text-brand-lightest'
       }`}
     >
       <Globe className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-      <span className="hidden truncate lg:inline">{chip.label}</span>
+      <span className="chat-header-wide truncate whitespace-nowrap">{chip.label}</span>
       <button
         type="button"
         onClick={show}

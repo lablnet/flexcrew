@@ -10,6 +10,7 @@ import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import assert from 'node:assert/strict';
+import { TEXT_FIT_PROBE, formatTextFit } from './lib/textFitProbe.mjs';
 
 const desktop = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -18,7 +19,7 @@ const desktop = resolve(dirname(fileURLToPath(import.meta.url)), '..');
  * `--only <name>[,<name>...]` (or FLEXCREW_TEST_ONLY=<names>), after the groups it needs
  * (`group(name, needs, ...)` below). `--list` prints the names; no selection runs everything.
  */
-const GROUP_NAMES = ['deep-links', 'terminal', 'context', 'plan-modes', 'auto-mode', 'spending', 'file-pane', 'changes-pane', 'code-review', 'screenshots', 'parallel', 'parallel-modes', 'suggestions', 'worktree', 'pull-request', 'other-chats', 'preview', 'test-results', 'terminal-isolation', 'new-chat', 'race', 'timeline', 'side-chat', 'dock', 'tasks', 'tests-pane', 'design-compare', 'remote', 'remote-chat', 'skill-recorder', 'crew', 'voice-tasks', 'pop-out', 'chat-window', 'cowork-chats', 'schedules', 'layout'];
+const GROUP_NAMES = ['deep-links', 'terminal', 'context', 'plan-modes', 'auto-mode', 'spending', 'file-pane', 'changes-pane', 'code-review', 'screenshots', 'parallel', 'parallel-modes', 'suggestions', 'worktree', 'pull-request', 'other-chats', 'preview', 'test-results', 'terminal-isolation', 'new-chat', 'race', 'timeline', 'side-chat', 'dock', 'tasks', 'tests-pane', 'design-compare', 'remote', 'remote-chat', 'skill-recorder', 'crew', 'voice-tasks', 'pop-out', 'chat-window', 'cowork-chats', 'schedules', 'layout', 'text-fit'];
 function selectedGroups() {
   const args = process.argv.slice(2);
   const index = args.findIndex(arg => arg === '--only' || arg.startsWith('--only='));
@@ -176,6 +177,7 @@ const step = name => say(`  ✓ ${name}`);
  * and launched apps are shut down, and leaving a live pty to process teardown can abort.
  */
 const leave = async code => {
+  if (process.env.FLEXCREW_TEST_TEXT_FIT) writeFileSync(process.env.FLEXCREW_TEST_TEXT_FIT, JSON.stringify(Object.fromEntries(textFitSeen), null, 2));
   server.close();
   app.emit('before-quit', { preventDefault() {} });
   await sleep(300);
@@ -184,8 +186,16 @@ const leave = async code => {
 /** Call a host API from the app window; `refused` returns the error message, or null when it worked. */
 const api = (method, ...args) => evaluate(`window.agentApi.${method}(...${JSON.stringify(args)})`);
 const refused = (method, ...args) => evaluate(`window.agentApi.${method}(...${JSON.stringify(args)}).then(() => null, e => e.message)`);
+/** Text that does not fit on the current screen (`lib/textFitProbe.mjs`). */
+const textFit = () => win.webContents.executeJavaScript(TEXT_FIT_PROBE);
+/** With FLEXCREW_TEST_TEXT_FIT=<file>, every screen a check takes a picture of is also probed, and the findings are written there. */
+const textFitSeen = new Map();
 /** With FLEXCREW_TEST_SHOTS=<folder>, saves a screenshot per feature for a visual check. */
 const shot = async name => {
+  if (process.env.FLEXCREW_TEST_TEXT_FIT) {
+    const findings = await textFit().catch(() => []);
+    if (findings.length) textFitSeen.set(name, findings);
+  }
   const folder = process.env.FLEXCREW_TEST_SHOTS;
   if (!folder) return;
   // An occluded window stops painting, so a capture would show an old frame.
@@ -2700,6 +2710,55 @@ esac
     }
     await api('setMode', 'build');
     step('layout: an empty Code chat keeps its header on top and the terminal at the bottom in a monospace grid; Chat and Design do not scroll the page');
+  });
+
+  group('text-fit', ['deep-links'], async () => {
+  // ---- Text fits where it is drawn: nothing spills over its neighbours, is cut off without an ellipsis, or runs off the window ----
+    const problems = [];
+    const check = async screen => {
+      await sleep(250);
+      const findings = await textFit();
+      if (findings.length) problems.push(formatTextFit(screen, findings));
+      await shot(`text-fit-${screen}`);
+    };
+    // The probe itself: text made to spill and text cut without an ellipsis must both be found.
+    await evaluate(`(() => { const d = document.createElement('div'); d.id = 'text-fit-check'; d.style.cssText = 'position:fixed;left:10px;top:10px;z-index:99999'; d.innerHTML = '<div style="width:40px;white-space:nowrap">spilling text far too long</div><div style="width:40px;overflow:hidden;white-space:nowrap">clipped text far too long</div>'; document.body.appendChild(d); return true; })()`);
+    const selfCheck = await textFit();
+    await evaluate(`document.getElementById('text-fit-check')?.remove(); true`);
+    assert.ok(selfCheck.some(f => f.kind === 'spills out' && f.text.startsWith('spilling')) && selfCheck.some(f => f.kind === 'cut off' && f.text.startsWith('clipped')), `The text-fit probe missed a planted problem: ${JSON.stringify(selfCheck)}`);
+    const clickLabel = label => evaluate(`(() => { const b = document.querySelector(${JSON.stringify(`button[aria-label="${label}"]`)}); if (!b) return false; b.click(); return true; })()`);
+    const sizes = [[900, 600], [1280, 820]];
+    for (const [width, height] of sizes) {
+      win.setSize(width, height);
+      await sleep(300);
+      const size = `${width}x${height}`;
+      for (const mode of ['build', 'cowork', 'chat']) {
+        await api('setMode', mode);
+        await waitFor(async () => (await evaluate('window.agentApi.getState()')).agentMode === mode, `${mode} mode did not open`);
+        await check(`${size}-${mode}`);
+      }
+      // Side Chat open beside the chat.
+      if (await clickLabel('Side Chat')) {
+        await waitFor(() => evaluate(`!!document.querySelector('#side-chat-panel')`), 'Side Chat did not open');
+        await check(`${size}-side-chat`);
+        await evaluate(`document.querySelector('button[aria-label="Close side chat"]')?.click(); true`);
+      }
+      // Every Settings section.
+      assert.ok(await clickLabel('Settings'), 'The rail has no Settings button');
+      await waitFor(() => evaluate(`!!document.querySelector('nav[aria-label="Settings sections"]')`), 'Settings did not open');
+      const sections = await evaluate(`Array.from(document.querySelectorAll('nav[aria-label="Settings sections"] button')).map(b => b.textContent.trim())`);
+      for (const name of sections) {
+        await evaluate(`Array.from(document.querySelectorAll('nav[aria-label="Settings sections"] button')).find(b => b.textContent.trim() === ${JSON.stringify(name)})?.click()`);
+        await check(`${size}-settings-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`);
+      }
+      await evaluate(`document.querySelector('button[aria-label="Back to app"]')?.click(); true`);
+      await waitFor(() => evaluate(`!document.querySelector('nav[aria-label="Settings sections"]')`), 'Settings did not close');
+    }
+    win.setSize(1280, 820);
+    await api('setMode', 'build');
+    if (process.env.FLEXCREW_TEST_TEXT_FIT_REPORT_ONLY) { if (problems.length) say(`text-fit findings:\n${problems.join('\n')}`); }
+    else assert.equal(problems.length, 0, `Text does not fit:\n${problems.join('\n')}`);
+    step('text fit: in Code, Cowork and Chat, Side Chat and every Settings section, at the smallest and the default window size, no text spills, is cut off or runs off the window');
   });
 
   for (const name of GROUP_NAMES) if (!registry.has(name)) throw new Error(`Group ${name} is not defined`);

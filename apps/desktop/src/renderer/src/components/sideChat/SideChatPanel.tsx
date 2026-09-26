@@ -16,12 +16,14 @@ interface SideChatPanelProps {
   mainBusy: boolean;
   /** The conversation this side chat branches from: attached files are staged for it. */
   sessionName: string;
+  /** Whether that chat can take files handed over with a draft (Finance cannot). */
+  mainTakesFiles: boolean;
 }
 
 const iconButton = 'grid size-8 shrink-0 place-items-center rounded-lg text-subtle transition hover:bg-white/[0.07] hover:text-white disabled:opacity-35 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-400';
 
-export function SideChatPanel({ chat, mode, model, mainBusy, sessionName }: SideChatPanelProps) {
-  const { text, setText, input, dictation, submit: submitComposer, sendToMain, pending, removeAttachment, hasAttachments, pickFiles, onPaste, attachError } = useSideChatComposer(chat, mainBusy, sessionName);
+export function SideChatPanel({ chat, mode, model, mainBusy, sessionName, mainTakesFiles }: SideChatPanelProps) {
+  const { text, setText, input, dictation, submit: submitComposer, sendToMain, canSendToMain, handOverError, pending, removeAttachment, hasAttachments, pickFiles, onPaste, attachError } = useSideChatComposer(chat, mainBusy, sessionName, mainTakesFiles);
   const scroller = useRef<HTMLDivElement>(null);
   // The app's own chat host (file links, cards) plus one more button under each reply.
   const host = useChatHost();
@@ -157,6 +159,7 @@ export function SideChatPanel({ chat, mode, model, mainBusy, sessionName }: Side
         <div className="rounded-2xl border border-white/[0.08] bg-surface-input p-2 shadow-sm focus-within:border-brand/50">
           <AttachmentStrip attachments={pending} onRemove={removeAttachment} className="px-1" />
           {attachError && <p role="alert" className="m-0 mb-1 px-2 text-[11px] text-amber-300">{attachError}</p>}
+          {handOverError && <p role="alert" className="m-0 mb-1 px-2 text-[11px] text-amber-300">{handOverError}</p>}
           <DictationStatusStrip {...dictation.strip} compact className="mb-1" />
           <textarea
             ref={input}
@@ -182,8 +185,8 @@ export function SideChatPanel({ chat, mode, model, mainBusy, sessionName }: Side
                 <Paperclip size={16} />
               </button>
               <VoiceInputButton {...dictation.button} />
-              <button type="button" aria-label="Send to main chat" title="Hand this to the main chat instead: it starts on it (or waits until it is free)"
-                onClick={() => void sendToMain()} disabled={!text.trim() && !hasAttachments} className={iconButton}>
+              <button type="button" aria-label="Send draft to main chat" title="Send what you typed to the main chat instead. It starts on it, or waits until it is free."
+                onClick={sendToMain} disabled={!canSendToMain} className={iconButton}>
                 <Send size={15} />
               </button>
               {chat.busy ? (

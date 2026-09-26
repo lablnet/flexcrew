@@ -69,6 +69,7 @@ import { ScheduleDialog } from './components/schedule/ScheduleDialog.js';
 import { useSideChat } from './hooks/useSideChat.js';
 import { SideChatLauncherContext } from './components/sideChat/SideChatLauncher.js';
 import { SideChatPanel } from './components/sideChat/SideChatPanel.js';
+import { mainChatTakesFiles } from './lib/sideChat.js';
 import { FileViewerProvider } from './contexts/FileViewerContext.js';
 import { DesktopChatHost } from './components/chat/DesktopChatHost.js';
 import { TerminalProvider } from './contexts/TerminalContext.js';
@@ -483,7 +484,8 @@ export function App() {
         {dockShown && <WorkspaceDock layout={dock.layout} panes={dockPanes} onLayout={dock.setLayout} renderPane={renderDockPane} />}
         {mode && sideChat.open && (
           <SideChatPanel chat={sideChat} mode={mode.label} model={agent.state.model}
-            mainBusy={agent.processing || (!!agent.state.processing && !sideChat.busy)} sessionName={agent.state.sessionName ?? ''} />
+            mainBusy={agent.processing || (!!agent.state.processing && !sideChat.busy)} sessionName={agent.state.sessionName ?? ''}
+            mainTakesFiles={mainChatTakesFiles(agent.state.agentMode)} />
         )}
       </AppShell>
       </div>

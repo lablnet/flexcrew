@@ -23,7 +23,7 @@ interface FileViewerModalProps {
   onDirtyChange?: (dirty: boolean) => void;
 }
 
-const headerButton = 'inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 text-xs text-subtle transition hover:bg-white/[0.08] hover:text-white disabled:opacity-40 cursor-pointer';
+const headerButton = 'inline-flex shrink-0 whitespace-nowrap h-8 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 text-xs text-subtle transition hover:bg-white/[0.08] hover:text-white disabled:opacity-40 cursor-pointer';
 const toneClass: Record<FileStatusTone, string> = { muted: 'text-subtle', ok: 'text-emerald-400', warn: 'text-amber-300', error: 'text-red-400' };
 
 /**
@@ -51,8 +51,8 @@ export function FileViewerModal({ filePath, onClose, docked, onDock, label = 'Fi
   return (
     <PaneFrame docked={docked} label={label} onClose={close}
       dialogClassName="!max-w-5xl w-[94vw] h-[86vh] !p-0 overflow-hidden flex flex-col gap-0 bg-surface-sidebar border-white/10 text-white shadow-2xl [&>button[aria-label=Close]]:hidden [&>button:last-child]:hidden">
-        <div className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-white/[0.08] bg-surface-elevated px-4">
-          <div className="flex min-w-0 items-center gap-2.5">
+        <div className="flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1.5 py-2 border-b border-white/[0.08] bg-surface-elevated px-4">
+          <div className="flex min-w-[10rem] flex-1 items-center gap-2.5">
             <div className="grid size-8 shrink-0 place-items-center rounded-lg bg-indigo-500/15 text-indigo-300">
               <FileCode size={18} />
             </div>
@@ -67,7 +67,7 @@ export function FileViewerModal({ filePath, onClose, docked, onDock, label = 'Fi
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-1.5">
             <DockButton onDock={docked ? undefined : onDock} className={headerButton} />
             {ready && !ready.readOnlyReason && (
               <>

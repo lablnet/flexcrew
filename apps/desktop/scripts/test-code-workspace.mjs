@@ -633,6 +633,14 @@ try {
     await evaluate(`document.querySelector('.monaco-editor textarea, .monaco-editor .native-edit-context').dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
     await sleep(200);
     assert.ok(await evaluate(`!!document.querySelector('[role="region"][aria-label="Files"]')`), 'Escape in the editor must not leave the Files page');
+    // Outside the editor, Escape leaves the page as it leaves Settings.
+    await evaluate(`document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+    await waitFor(() => evaluate(`!document.querySelector('[role="region"][aria-label="Files"]')`), 'Escape outside the editor did not leave the Files page');
+    // Opened again, Back to app leaves it too; the chat behind it is not reachable while it is open.
+    await evaluate(`Array.from(document.querySelectorAll('button')).filter(b => b.textContent.trim() === 'Open').at(-1).click()`);
+    await waitFor(() => evaluate(`!!document.querySelector('[role="region"][aria-label="Files"]')`), 'The Files page did not open again');
+    assert.equal(await evaluate(`document.activeElement?.getAttribute('aria-label')`), 'Back to app', 'The page takes focus when it opens');
+    assert.equal(await evaluate(`!!document.querySelector('[inert] textarea')`), true, 'The app behind the Files page must be inert');
     await evaluate(`document.querySelector('[role="region"][aria-label="Files"] button[aria-label="Back to app"]').click()`);
     await waitFor(() => evaluate(`!document.querySelector('.monaco-editor')`), 'Back to app did not close the Files page');
     step('file pane: a change on disk stops auto-save and offers Override or Discard');

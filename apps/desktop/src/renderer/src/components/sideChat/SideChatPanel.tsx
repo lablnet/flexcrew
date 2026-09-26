@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { ArrowUp, GitFork, Paperclip, Plus, Square, X } from 'lucide-react';
+import { ArrowUp, GitFork, Paperclip, Plus, Send, Square, X } from 'lucide-react';
 import type { useSideChat } from '../../hooks/useSideChat.js';
 import { ChatHostProvider, ChatTranscript, useChatHost } from '@flexcrew/ui';
 import { useSideChatComposer } from '../../hooks/useSideChatComposer.js';
 import { VoiceInputButton } from '../chat/attachments/VoiceInputButton.js';
 import { DictationStatusStrip } from '../chat/attachments/DictationStatusStrip.js';
-import { UseInMainChatButton } from './UseInMainChatButton.js';
+import { SideChatReplyActions } from './SideChatReplyActions.js';
+import { InSideChatContext } from '../../contexts/InSideChatContext.js';
 import { AttachmentStrip } from '../chat/attachments/AttachmentStrip.js';
 
 interface SideChatPanelProps {
@@ -20,11 +21,11 @@ interface SideChatPanelProps {
 const iconButton = 'grid size-8 shrink-0 place-items-center rounded-lg text-subtle transition hover:bg-white/[0.07] hover:text-white disabled:opacity-35 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-400';
 
 export function SideChatPanel({ chat, mode, model, mainBusy, sessionName }: SideChatPanelProps) {
-  const { text, setText, input, dictation, submit: submitComposer, pending, removeAttachment, hasAttachments, pickFiles, onPaste, attachError } = useSideChatComposer(chat, mainBusy, sessionName);
+  const { text, setText, input, dictation, submit: submitComposer, sendToMain, pending, removeAttachment, hasAttachments, pickFiles, onPaste, attachError } = useSideChatComposer(chat, mainBusy, sessionName);
   const scroller = useRef<HTMLDivElement>(null);
   // The app's own chat host (file links, cards) plus one more button under each reply.
   const host = useChatHost();
-  const sideHost = useMemo(() => ({ ...host, ReplyAction: UseInMainChatButton }), [host]);
+  const sideHost = useMemo(() => ({ ...host, ReplyAction: SideChatReplyActions }), [host]);
   const follow = useRef(true);
 
   useEffect(() => {
@@ -145,8 +146,10 @@ export function SideChatPanel({ chat, mode, model, mainBusy, sessionName }: Side
           </div>
         )}
         <ChatHostProvider value={sideHost}>
-          <ChatTranscript model={model} messages={chat.messages} streamText={chat.stream} processing={chat.busy}
-            status="Working…" error={chat.error} compact />
+          <InSideChatContext.Provider value={true}>
+            <ChatTranscript model={model} messages={chat.messages} streamText={chat.stream} processing={chat.busy}
+              status="Working…" error={chat.error} compact />
+          </InSideChatContext.Provider>
         </ChatHostProvider>
       </div>
 
@@ -179,6 +182,10 @@ export function SideChatPanel({ chat, mode, model, mainBusy, sessionName }: Side
                 <Paperclip size={16} />
               </button>
               <VoiceInputButton {...dictation.button} />
+              <button type="button" aria-label="Send to main chat" title="Hand this to the main chat instead: it starts on it (or waits until it is free)"
+                onClick={() => void sendToMain()} disabled={!text.trim() && !hasAttachments} className={iconButton}>
+                <Send size={15} />
+              </button>
               {chat.busy ? (
                 <button type="button" aria-label="Stop side chat reply" title="Stop reply" onClick={chat.stop}
                   className="grid size-8 shrink-0 place-items-center rounded-full bg-brand text-brand-on hover:bg-brand-hover">

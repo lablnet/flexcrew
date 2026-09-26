@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ClipboardEvent } from 'react';
 import { usePendingAttachments } from '@flexcrew/client/hooks/usePendingAttachments.js';
+import { useMessageQueueApi } from '@flexcrew/ui';
+import { textForMainComposer } from '../lib/sideChat.js';
 import type { useSideChat } from './useSideChat.js';
 import { useComposerDictation } from './useComposerDictation.js';
 import { useDesktopAttachments } from './useDesktopAttachments.js';
@@ -9,7 +11,9 @@ type SideChat = ReturnType<typeof useSideChat>;
 /**
  * Side Chat composer: draft text, attached files, dictation, and submit. Files are staged for the conversation the
  * side chat branches from. Submitting waits for dictation's final phrase; a failed send restores the question and
- * the files so nothing typed, spoken or attached is lost.
+ * the files so nothing typed, spoken or attached is lost. `sendToMain` hands the draft to the main chat instead:
+ * it goes through the main chat's queue (waiting while that chat is busy), files included, since they were staged
+ * for that chat.
  */
 export function useSideChatComposer(chat: SideChat, mainBusy: boolean, sessionName: string) {
   const [text, setText] = useState('');
@@ -19,6 +23,7 @@ export function useSideChatComposer(chat: SideChat, mainBusy: boolean, sessionNa
   const adapter = useDesktopAttachments(sessionName);
   const attachments = usePendingAttachments(adapter);
   const [attachError, setAttachError] = useState<string | null>(null);
+  const queue = useMessageQueueApi();
   const latest = useRef({ chat, busy, finish: dictation.finish, attachments });
   latest.current = { chat, busy, finish: dictation.finish, attachments };
 
@@ -62,8 +67,19 @@ export function useSideChatComposer(chat: SideChat, mainBusy: boolean, sessionNa
     return true;
   }, []);
 
+  /** Returns false when nothing was handed over (an empty draft, or the main chat refused it). */
+  const sendToMain = useCallback(async (): Promise<boolean> => {
+    const task = textForMainComposer(await latest.current.finish()) ?? '';
+    const files = latest.current.attachments.stageForSend();
+    if (!task && files.length === 0) return false;
+    if (!queue.submit(task, files)) return false;
+    setText('');
+    latest.current.attachments.clearAttachments();
+    return true;
+  }, [queue]);
+
   return {
-    text, setText, input, dictation, submit,
+    text, setText, input, dictation, submit, sendToMain,
     pending: attachments.pending, removeAttachment: attachments.removeAttachment, hasAttachments,
     pickFiles, onPaste, attachError,
   };

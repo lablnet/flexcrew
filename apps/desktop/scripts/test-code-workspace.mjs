@@ -2147,23 +2147,34 @@ require('readline').createInterface({ input: process.stdin }).on('line', line =>
     step('side chat: Use in main chat puts a reply in the main message box and sends nothing');
     // "Send to main chat" under a reply: the main chat gets it as a new message and starts on it.
     const mainHas = text => evaluate('window.agentApi.getState()').then(s => (s.messages ?? []).some(m => m.role === 'user' && String(m.content).includes(text)));
-    const sendReplyButton = `[...document.querySelectorAll('#side-chat-panel button[aria-label="Send to main chat"]')].find(b => !b.closest('form'))`;
+    const sendReplyButton = `[...document.querySelectorAll('#side-chat-panel button')].find(b => !b.closest('form') && b.textContent.trim() === 'Send to main chat')`;
     reply = 'Main chat took the idea.';
     await evaluate(`${sendReplyButton}.click()`);
     await waitFor(() => mainHas('Idea from the side: use a queue.'), 'Send to main chat did not send the reply to the main chat');
     await idle();
     assert.ok((await evaluate('window.agentApi.getState()')).messages.some(m => String(m.content).includes('Main chat took the idea.')), 'The main chat answered the handed-over message');
-    assert.equal(await evaluate(`${sendReplyButton}.textContent.trim()`), 'Sent to main chat', 'The button says it was sent');
+    assert.ok(await evaluate(`[...document.querySelectorAll('#side-chat-panel button')].some(b => b.textContent.trim() === 'Sent to main chat' && b.disabled)`), 'The button says it was sent');
     step('side chat: Send to main chat under a reply sends it to the main chat, which starts on it');
     // The draft in the side box can be handed over too, instead of asked on the side.
     reply = 'Main chat did the task.';
     await evaluate(`(() => { const box = document.querySelector('#side-chat-panel textarea'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(box, 'rename the helper please'); box.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
-    await waitFor(() => evaluate(`!document.querySelector('#side-chat-panel form button[aria-label="Send to main chat"]').disabled`), 'The side box offers no Send to main chat');
-    await evaluate(`document.querySelector('#side-chat-panel form button[aria-label="Send to main chat"]').click()`);
+    await waitFor(() => evaluate(`!document.querySelector('#side-chat-panel form button[aria-label="Send draft to main chat"]').disabled`), 'The side box offers no Send to main chat');
+    await evaluate(`document.querySelector('#side-chat-panel form button[aria-label="Send draft to main chat"]').click()`);
     await waitFor(() => mainHas('rename the helper please'), 'The side draft did not reach the main chat');
     await idle();
     assert.equal(await evaluate(`document.querySelector('#side-chat-panel textarea').value`), '', 'The side box is cleared once it was handed over');
     step('side chat: the draft in the side box can be sent to the main chat instead');
+    // A command is not handed over: it would act on the main chat. The reason is shown and the draft stays.
+    const countBeforeCommand = ((await evaluate('window.agentApi.getState()')).messages ?? []).length;
+    await evaluate(`(() => { const box = document.querySelector('#side-chat-panel textarea'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(box, '/clear'); box.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+    await waitFor(() => evaluate(`!document.querySelector('#side-chat-panel form button[aria-label="Send draft to main chat"]').disabled`), 'The side box offers no Send draft to main chat for the command check');
+    await evaluate(`document.querySelector('#side-chat-panel form button[aria-label="Send draft to main chat"]').click()`);
+    await waitFor(() => evaluate(`[...document.querySelectorAll('#side-chat-panel [role="alert"]')].some(a => a.textContent.includes('Commands run in the chat'))`), 'A command handed over was not refused with a reason');
+    assert.equal(await evaluate(`document.querySelector('#side-chat-panel textarea').value`), '/clear', 'A refused draft stays in the box');
+    const afterCommand = (await evaluate('window.agentApi.getState()')).messages ?? [];
+    assert.ok(afterCommand.length >= countBeforeCommand && !afterCommand.some(m => m.role === 'user' && String(m.content).trim() === '/clear'), 'The command did not act on the main chat');
+    await evaluate(`(() => { const box = document.querySelector('#side-chat-panel textarea'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(box, ''); box.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+    step('side chat: a command is never handed to the main chat; the reason shows and the draft stays');
     // A task the side agent suggests shows a card whose button hands it to the main chat; nothing runs until it is clicked.
     script = [{ tool: 'suggest_task', args: { title: 'Add tests', prompt: 'Write tests for the queue helper' } }, 'I suggested it.'];
     await evaluate(`(() => { const box = document.querySelector('#side-chat-panel textarea'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(box, 'what should main do next?'); box.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);

@@ -46,7 +46,7 @@ function OpenSidebarFrame({
       key="open"
       style={resizable ? { width: panel.size } : undefined}
       className={cn(
-        'animate-slide-in-right relative flex h-full min-h-0 shrink-0 select-none flex-col border-l border-white/[0.06] bg-surface-elevated text-white',
+        'animate-slide-in-right relative flex h-full min-h-0 min-w-[240px] shrink select-none flex-col border-l border-white/[0.06] bg-surface-elevated text-white',
         !resizable && 'w-80',
         className
       )}

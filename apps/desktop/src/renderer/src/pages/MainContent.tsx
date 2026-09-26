@@ -46,7 +46,8 @@ export interface MainContentProps extends SidebarDockProps {
   isDiagramPage: boolean;
   isDatahubPage: boolean;
   browserCovered?: boolean;
-  compactDock?: boolean;
+  /** Whether the right sidebar fits beside the chat (`rightSidebarFits`). */
+  showRightSidebar?: boolean;
   dedicatedPage: boolean;
   state: DesktopAgentState;
   displayMessages: ChatMessage[];
@@ -176,7 +177,7 @@ export function MainContent(props: MainContentProps) {
         />
       </div>
       {mainView === 'projects' && (
-        <main className="chat-main flex min-h-0 min-w-0 flex-1 flex-col">
+        <main className="chat-main flex min-h-0 min-w-[360px] flex-1 flex-col">
           <ProjectsPage
             projects={state.coworkProjects}
             activeProjectId={state.coworkProjectId}
@@ -190,7 +191,7 @@ export function MainContent(props: MainContentProps) {
       )}
 
       {mainView === 'schedule' && selectedSchedule && (
-        <main className="chat-main flex min-h-0 min-w-0 flex-1 flex-col">
+        <main className="chat-main flex min-h-0 min-w-[360px] flex-1 flex-col">
           <ScheduleDetailPage
             schedule={selectedSchedule}
             runs={scheduleRuns}
@@ -219,7 +220,7 @@ export function MainContent(props: MainContentProps) {
       )}
 
       {mainView === 'schedule' && !selectedSchedule && (
-        <main className="chat-main flex min-h-0 min-w-0 flex-1 flex-col">
+        <main className="chat-main flex min-h-0 min-w-[360px] flex-1 flex-col">
           <SchedulePage
             {...scheduleFormProps}
             onSave={onSaveSchedule}
@@ -347,7 +348,7 @@ export function MainContent(props: MainContentProps) {
         />
       )}
 
-      {mainView === 'cowork' && (!props.compactDock || sidebarBrowserOpen) && (
+      {mainView === 'cowork' && (props.showRightSidebar !== false || sidebarBrowserOpen) && (
         <RightSidebar
           activeProject={activeProject}
           schedules={state.schedules ?? []}
@@ -372,7 +373,7 @@ export function MainContent(props: MainContentProps) {
         />
       )}
 
-      {mainView === 'code' && (!props.compactDock || sidebarBrowserOpen) && (
+      {mainView === 'code' && (props.showRightSidebar !== false || sidebarBrowserOpen) && (
         <BuildSidebar
           codeWorkspaceFolder={state.codeWorkspaceFolder}
           contextFiles={state.contextFiles ?? []}

@@ -16,6 +16,7 @@
 ### Chat Management
 - [x] Chat rename, delete, and pin
 - [x] Allow to edit message and start new message just like the ChatGPT
+- [x] (in review) Hand a task from Side Chat to the main chat with one click (see `docs/code-workspace.md`)
 
 ### Voice & Interactive Features
 - [x] Interactive call mode like ChatGPT

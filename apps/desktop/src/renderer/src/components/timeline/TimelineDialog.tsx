@@ -8,7 +8,7 @@ import type { TimelineController } from '../../hooks/useTimeline.js';
 import { editorLanguage } from '../../lib/fileEditor.js';
 import { changeLabel, forkDisabledReason, turnFilesLabel, turnTime } from '../../lib/timeline.js';
 
-const button = 'inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 text-xs text-white transition hover:bg-white/[0.08] disabled:cursor-default disabled:opacity-40';
+const button = 'inline-flex shrink-0 whitespace-nowrap h-7 cursor-pointer items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 text-xs text-white transition hover:bg-white/[0.08] disabled:cursor-default disabled:opacity-40';
 
 interface TimelineDialogProps {
   open: boolean;
@@ -37,9 +37,9 @@ export function TimelineDialog({ open, timeline, busy, onClose, docked, onDock, 
   return (
     <PaneFrame docked={docked} label="Timeline" onClose={onClose}
       dialogClassName="!max-w-[min(96vw,1400px)] w-[96vw] h-[86vh] !p-0 overflow-hidden flex flex-col gap-0 bg-surface-sidebar border-white/10 text-white shadow-2xl">
-        <div className="flex h-14 shrink-0 items-center gap-2.5 border-b border-white/[0.08] bg-surface-elevated px-4">
+        <div className="flex min-h-14 shrink-0 flex-wrap items-center gap-x-2.5 gap-y-1.5 py-2 border-b border-white/[0.08] bg-surface-elevated px-4">
           <div className="grid size-8 shrink-0 place-items-center rounded-lg bg-indigo-500/15 text-indigo-300"><History size={17} /></div>
-          <div className="min-w-0 flex-1">
+          <div className="min-w-[8rem] flex-1">
             <PaneTitle docked={docked} className="m-0 text-sm font-semibold text-white">Timeline</PaneTitle>
             <PaneDescription docked={docked} className="m-0 mt-0.5 truncate text-[11px] text-subtle">
               Each turn and the files it changed with file tools. Changes made by commands are not recorded here.

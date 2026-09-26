@@ -12,7 +12,7 @@ import { CHANGE_STATUS_CLASS, changeStatusLabel, changesSummary, omittedReason, 
 import { editorLanguage } from '../../lib/fileEditor.js';
 import { commentLocation } from '../../lib/reviewComments.js';
 
-const headerButton = 'inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 text-xs text-subtle transition hover:bg-white/[0.08] hover:text-white disabled:cursor-default disabled:opacity-40 cursor-pointer';
+const headerButton = 'inline-flex shrink-0 whitespace-nowrap h-8 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 text-xs text-subtle transition hover:bg-white/[0.08] hover:text-white disabled:cursor-default disabled:opacity-40 cursor-pointer';
 
 interface ChangesPaneProps {
   open: boolean;
@@ -45,8 +45,8 @@ export function ChangesPane({ open, pane, pullRequest, busy, onClose, docked, on
   return (
     <PaneFrame docked={docked} label="Changes" onClose={onClose}
       dialogClassName="!max-w-[min(96vw,1500px)] w-[96vw] h-[90vh] !p-0 overflow-hidden flex flex-col gap-0 bg-surface-sidebar border-white/10 text-white shadow-2xl [&>button[aria-label=Close]]:hidden [&>button:last-child]:hidden">
-        <div className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-white/[0.08] bg-surface-elevated px-4">
-          <div className="flex min-w-0 items-center gap-2.5">
+        <div className="flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1.5 py-2 border-b border-white/[0.08] bg-surface-elevated px-4">
+          <div className="flex min-w-[10rem] flex-1 items-center gap-2.5">
             <div className="grid size-8 shrink-0 place-items-center rounded-lg bg-indigo-500/15 text-indigo-300"><GitCompare size={18} /></div>
             <div className="min-w-0">
               <PaneTitle docked={docked} className="m-0 text-sm font-semibold text-white">Changes</PaneTitle>
@@ -55,7 +55,7 @@ export function ChangesPane({ open, pane, pullRequest, busy, onClose, docked, on
               </PaneDescription>
             </div>
           </div>
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             <DockButton onDock={docked ? undefined : onDock} className={headerButton} />
             {docked && <PaneWindowButton label="changes" onPopOut={onPopOut} onDockBack={onDockBack} />}
             <button type="button" onClick={() => void pane.refresh()} disabled={pane.loading} title="Load the changes again" className={headerButton}><RefreshCw size={13} />Refresh</button>

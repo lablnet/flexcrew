@@ -44,7 +44,11 @@ export function createSideChat(session: DesktopSessionState, turns: ReturnType<t
 
     // The first turn tells the agent what "the main chat" is; later turns already have it in their history.
     if (!previous) {
-      input = `[This is a Side Chat: a temporary branch of the conversation "${parent.sessionName}", which the user calls "the main chat". To pass something to it, call send_session_message with session "main": it appears there as a note its user decides about. To hand it a task to do, call suggest_task: in a Side Chat its card offers "Send to main chat", and the main chat starts on it only when the user clicks. You cannot do anything else in it.]\n${input ?? request.text.trim()}`;
+      // Only Code and Cowork agents have the session tools (graph builder), so only they are told about them.
+      const tools = parent.agentMode === 'build' || parent.agentMode === 'cowork'
+        ? ' To pass something to it, call send_session_message with session "main". It appears there as a note its user decides about. To hand it a task to do, call suggest_task. In a Side Chat its card offers "Send to main chat", and the main chat starts on it only when the user clicks.'
+        : '';
+      input = `[This is a Side Chat, a temporary branch of the conversation "${parent.sessionName}", which the user calls "the main chat".${tools} You cannot do anything else in it.]\n${input ?? request.text.trim()}`;
     }
 
     drafts.set(request.id, { id: request.id, owner, parent, agent });

@@ -8,6 +8,7 @@ export function BackgroundBrowserChip({ sessionName }: { sessionName: string }) 
   return (
     <div
       role="status"
+      aria-label={chip.label}
       title={chip.detail}
       className={`inline-flex shrink-0 items-center gap-2 rounded-lg px-2 py-1 text-xs font-medium ${
         chip.needsAttention ? 'bg-amber-500/15 text-amber-300' : 'bg-brand/10 text-brand-lightest'

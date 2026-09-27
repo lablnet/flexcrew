@@ -150,6 +150,8 @@ export function useLiveChat(api: LiveChatApi | null) {
 
   return {
     chat, messages: besideMessages(chat), opening, text, setText,
+    // Same key as the main chat view, so a chat moved beside the open one keeps its running clock.
+    timerKey: `chat:${chat.state?.sessionName ?? 'none'}`,
     // While the chat works a message may still be written: it waits in line.
     canSend: !!chat.state && !chat.approval && !chat.qa && (text.trim().length > 0 || attachments.length > 0) && (!chat.processing || !isBesideCommand(text)),
     send, stop, answer,

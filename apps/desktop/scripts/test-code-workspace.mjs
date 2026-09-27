@@ -2713,10 +2713,10 @@ esac
   });
 
   group('text-fit', ['deep-links'], async () => {
-  // ---- Text fits where it is drawn: nothing spills over its neighbours, is cut off without an ellipsis, or runs off the window ----
+  // ---- Text fits where it is drawn: nothing spills over its neighbours, is cut off without an ellipsis, runs off the window or sits under another panel ----
     const problems = [];
     const check = async screen => {
-      await sleep(250);
+      await sleep(300);
       const findings = await textFit();
       if (findings.length) problems.push(formatTextFit(screen, findings));
       await shot(`text-fit-${screen}`);
@@ -2727,38 +2727,67 @@ esac
     await evaluate(`document.getElementById('text-fit-check')?.remove(); true`);
     assert.ok(selfCheck.some(f => f.kind === 'spills out' && f.text.startsWith('spilling')) && selfCheck.some(f => f.kind === 'cut off' && f.text.startsWith('clipped')), `The text-fit probe missed a planted problem: ${JSON.stringify(selfCheck)}`);
     const clickLabel = label => evaluate(`(() => { const b = document.querySelector(${JSON.stringify(`button[aria-label="${label}"]`)}); if (!b) return false; b.click(); return true; })()`);
-    const sizes = [[900, 600], [1280, 820]];
-    for (const [width, height] of sizes) {
-      win.setSize(width, height);
-      await sleep(300);
-      const size = `${width}x${height}`;
-      for (const mode of ['build', 'cowork', 'chat']) {
-        await api('setMode', mode);
-        await waitFor(async () => (await evaluate('window.agentApi.getState()')).agentMode === mode, `${mode} mode did not open`);
-        await check(`${size}-${mode}`);
-      }
-      // Side Chat open beside the chat.
-      if (await clickLabel('Side Chat')) {
-        await waitFor(() => evaluate(`!!document.querySelector('#side-chat-panel')`), 'Side Chat did not open');
+    const sectionButtons = `Array.from(document.querySelectorAll('nav[aria-label="Settings sections"] button:not([aria-label="Back to app"])'))`;
+    const state = await evaluate('window.agentApi.getState()');
+    const chat = state.sessionName;
+    const original = win.getSize();
+    try {
+      for (const [width, height] of [[900, 600], [1280, 820], [1440, 900]]) {
+        win.setSize(width, height);
+        await sleep(300);
+        const size = `${width}x${height}`;
+        for (const mode of ['build', 'cowork', 'chat']) {
+          await api('setMode', mode);
+          await waitFor(async () => (await evaluate('window.agentApi.getState()')).agentMode === mode, `${mode} mode did not open`);
+          await check(`${size}-${mode}`);
+        }
+        await api('setMode', 'build');
+        await waitFor(async () => (await evaluate('window.agentApi.getState()')).agentMode === 'build', 'Code mode did not open again');
+        await openChat(chat);
+        const openSideChat = async () => {
+          assert.ok(await clickLabel('Side Chat'), 'The chat header has no Side Chat button');
+          await waitFor(() => evaluate(`!!document.querySelector('#side-chat-panel')`), 'Side Chat did not open');
+        };
+        // The right sidebar, when it fits, then Side Chat beside it.
+        await clickLabel('Open sidebar');
+        await check(`${size}-right-sidebar`);
+        await openSideChat();
         await check(`${size}-side-chat`);
         await evaluate(`document.querySelector('button[aria-label="Close side chat"]')?.click(); true`);
+        // The dock (Plan and Tasks need no Git), then Side Chat too: the most crowded the window gets.
+        // Opening another chat and coming back loads the dock layout (and closes Side Chat, which belongs to one visit).
+        await evaluate(`localStorage.setItem(${JSON.stringify(`flexcrew.dock.v1.${chat}`)}, JSON.stringify({ root: { kind: 'group', id: 'g1', panes: ['plan', 'tasks'], active: 'plan' } }))`);
+        await api('newSession', 'build', { keepWorkspace: true });
+        await openChat(chat);
+        await waitFor(() => evaluate(`!!document.querySelector('aside[aria-label="Docked panes"]')`), 'The dock did not open');
+        await check(`${size}-dock`);
+        await openSideChat();
+        await check(`${size}-side-chat-and-dock`);
+        await evaluate(`document.querySelector('button[aria-label="Close side chat"]')?.click(); true`);
+        await evaluate(`localStorage.removeItem(${JSON.stringify(`flexcrew.dock.v1.${chat}`)}); true`);
+        await api('newSession', 'build', { keepWorkspace: true });
+        await openChat(chat);
+        // Every Settings section.
+        assert.ok(await clickLabel('Settings'), 'The rail has no Settings button');
+        await waitFor(() => evaluate(`!!document.querySelector('nav[aria-label="Settings sections"]')`), 'Settings did not open');
+        const sections = await evaluate(`${sectionButtons}.map(b => b.textContent.trim())`);
+        assert.ok(sections.length > 10, `Settings lists its sections: ${JSON.stringify(sections)}`);
+        for (const name of sections) {
+          await evaluate(`${sectionButtons}.find(b => b.textContent.trim() === ${JSON.stringify(name)})?.click()`);
+          await waitFor(() => evaluate(`${sectionButtons}.find(b => b.textContent.trim() === ${JSON.stringify(name)})?.getAttribute('aria-current') === 'page'`), `Settings did not show ${name}`);
+          await check(`${size}-settings-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`);
+        }
+        await evaluate(`document.querySelector('nav[aria-label="Settings sections"] button[aria-label="Back to app"]').click()`);
+        await waitFor(() => evaluate(`!document.querySelector('nav[aria-label="Settings sections"]')`), 'Settings did not close');
       }
-      // Every Settings section.
-      assert.ok(await clickLabel('Settings'), 'The rail has no Settings button');
-      await waitFor(() => evaluate(`!!document.querySelector('nav[aria-label="Settings sections"]')`), 'Settings did not open');
-      const sections = await evaluate(`Array.from(document.querySelectorAll('nav[aria-label="Settings sections"] button')).map(b => b.textContent.trim())`);
-      for (const name of sections) {
-        await evaluate(`Array.from(document.querySelectorAll('nav[aria-label="Settings sections"] button')).find(b => b.textContent.trim() === ${JSON.stringify(name)})?.click()`);
-        await check(`${size}-settings-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`);
-      }
-      await evaluate(`document.querySelector('button[aria-label="Back to app"]')?.click(); true`);
-      await waitFor(() => evaluate(`!document.querySelector('nav[aria-label="Settings sections"]')`), 'Settings did not close');
+    } finally {
+      win.setSize(original[0], original[1]);
+      await evaluate(`localStorage.removeItem(${JSON.stringify(`flexcrew.dock.v1.${chat}`)}); true`).catch(() => {});
+      await api('setMode', 'build').catch(() => {});
     }
-    win.setSize(1280, 820);
-    await api('setMode', 'build');
     if (process.env.FLEXCREW_TEST_TEXT_FIT_REPORT_ONLY) { if (problems.length) say(`text-fit findings:\n${problems.join('\n')}`); }
     else assert.equal(problems.length, 0, `Text does not fit:\n${problems.join('\n')}`);
-    step('text fit: in Code, Cowork and Chat, Side Chat and every Settings section, at the smallest and the default window size, no text spills, is cut off or runs off the window');
+    step('text fit: Code, Cowork and Chat, the right sidebar, Side Chat, the dock and every Settings section, at 900x600, 1280x820 and 1440x900: no text spills, is cut off, runs off the window or sits under another panel');
   });
 
   for (const name of GROUP_NAMES) if (!registry.has(name)) throw new Error(`Group ${name} is not defined`);

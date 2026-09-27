@@ -592,6 +592,28 @@ was not added through the button or paste is refused. Nothing from a side chat i
 Under each reply, a side chat also knows which chat it came from: ask it to "send this to the main chat" and it leaves a note there (a banner in that chat; you choose whether to pass it on, nothing is sent for you). **Use in main chat** puts the reply in the main chat's message box. It is never sent: read it,
 change it if you like, and press send yourself.
 
+### Handing a task to the main chat
+
+Three ways send work from Side Chat to the main chat, so the main chat starts on it. Each one is your click,
+never the side agent's, and goes through the main chat's message queue, so it waits while that chat is busy.
+
+- **Send to main chat** under a side reply sends that reply to the main chat as a new message.
+- The **Send draft to main chat** button in the Side Chat box (beside the microphone) sends what you typed, and
+  any attached files, to the main chat instead of asking it on the side. The box is cleared. A draft it cannot
+  send whole stays in the box with the reason. That covers one over 20,000 characters, a slash command (it runs
+  in the chat you type it in), and files for a Finance chat, which takes text only.
+- When the side agent suggests a task (`suggest_task`, in Code and Cowork chats), its card in Side Chat offers
+  **Send to main chat** in place of "Do it here", plus **Start in a new chat** and **Dismiss**. Nothing runs
+  until you click.
+- A reply or a suggested task that is a slash command gets no send button, so text written by an assistant can
+  never clear or switch the main chat. A reply that was sent stays marked as sent while the app is open.
+
+Code: `SideChatReplyActions` (`UseInMainChatButton` and `SendToMainChatButton`, `useSendToMainChat`),
+`useSideChatComposer().sendToMain`, and `InSideChatContext`, which `useSuggestedTask` reads to choose the
+label (`suggestedTaskHereAction` in `lib/sideChat.ts`). The rules are `canHandOver`, `handOverProblem` and
+`mainChatTakesFiles` in the same file. In Code and Cowork chats the side agent's first-turn note tells it about
+the card; other modes have no session tools, so their note leaves them out.
+
 ## Tests: one failed test, your own filter
 
 The Tests pane can re-run one failed test for Vitest, Jest, Mocha, pytest, Go and Cargo (also through a package script that uses one of them). For any other runner, say how in `.flexcrew/launch.json`:

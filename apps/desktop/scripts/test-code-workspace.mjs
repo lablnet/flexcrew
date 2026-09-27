@@ -2168,10 +2168,12 @@ require('readline').createInterface({ input: process.stdin }).on('line', line =>
     await waitFor(() => evaluate(`!document.querySelector('#side-chat-panel button[aria-label="Send side chat message"]').disabled`), 'The side chat Send button stayed disabled');
     await evaluate(`document.querySelector('#side-chat-panel button[aria-label="Send side chat message"]').click()`);
     await waitFor(() => evaluate(`!!document.querySelector('#side-chat-panel button[aria-label="Use in main chat"]')`), 'The side reply has no Use in main chat button');
-    const historyBefore = JSON.stringify((await evaluate('window.agentApi.getState()')).messages ?? []);
+    // Without times: a restored message that was saved without one gets the time of each read.
+    const mainHistory = async () => JSON.stringify(((await evaluate('window.agentApi.getState()')).messages ?? []).map(({ timestamp, ...message }) => message));
+    const historyBefore = await mainHistory();
     await evaluate(`document.querySelector('#side-chat-panel button[aria-label="Use in main chat"]').click()`);
     await waitFor(async () => (await mainBox()) === 'Idea from the side: use a queue.', `The reply was not put in the main box: ${await mainBox()}`);
-    assert.equal(JSON.stringify((await evaluate('window.agentApi.getState()')).messages ?? []), historyBefore, 'Nothing was sent to the main chat');
+    assert.equal(await mainHistory(), historyBefore, 'Nothing was sent to the main chat');
     step('side chat: Use in main chat puts a reply in the main message box and sends nothing');
     // "Send to main chat" under a reply: the main chat gets it as a new message and starts on it.
     const mainHas = text => evaluate('window.agentApi.getState()').then(s => (s.messages ?? []).some(m => m.role === 'user' && String(m.content).includes(text)));

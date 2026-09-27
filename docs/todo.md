@@ -16,6 +16,7 @@
 ### Chat Management
 - [x] Chat rename, delete, and pin
 - [x] Allow to edit message and start new message just like the ChatGPT
+- [x] (in review) Text fits in every panel and window size; a real-app check catches overflow (see `docs/desktop_modes.md`)
 
 ### Voice & Interactive Features
 - [x] Interactive call mode like ChatGPT

@@ -77,6 +77,28 @@ The desktop application shell integrates dedicated functional views:
 
 ---
 
+## Layout: text that fits
+
+Text must fit where it is drawn, in every panel and at every window size the app allows (900×600 and up).
+
+- **The chat column keeps a readable width.** `chat-main` has a 360px floor. The right sidebar (Progress,
+  session context) may shrink to 240px and the dock to 300px, so they give way before the chat does. In a compact
+  window (under 1400px) Side Chat or the dock takes the place of the right sidebar (`rightSidebarFits` in
+  `lib/layout/sidePanels.ts`), since its Plan and Tasks can be docked.
+- **The chat header answers to its own width.** It is a CSS size container (`.chat-header` in `index.css`).
+  Below 760px its buttons drop their labels (`.chat-header-wide`) and keep their icons, tooltips and aria-labels,
+  so the chat title truncates instead of running under them. Window-width breakpoints are not enough here,
+  because a docked pane makes the chat narrow in a wide window.
+- **Rows of controls wrap.** The composer's folder, branch and mode controls, and the header of every docked pane
+  (Changes, Timeline, File, Plan, Tasks, Tests, a chat beside), wrap onto a second row when narrow. Button labels
+  stay on one line (`whitespace-nowrap`), and titles keep room for a few words.
+- **How it is checked.** `apps/desktop/scripts/lib/textFitProbe.mjs` finds text that spills past its box, is cut
+  off without an ellipsis, or runs off the window. Scrolling areas, deliberate truncation, editors, terminals,
+  hidden and screen-reader-only text are skipped. The `text-fit` group of `test-code-workspace.mjs` runs it over
+  Code, Cowork and Chat, Side Chat and every Settings section at 900×600 and 1280×820, and fails on any finding.
+  With `FLEXCREW_TEST_TEXT_FIT=<file>` every screen any group takes a picture of is probed too, and the findings
+  are written to that file. Use it after changing a panel.
+
 ## IPC Communication Architecture
 
 The Desktop UI communicates with the Node.js agent host via typed Electron IPC bridges (`apps/desktop/src/preload/index.ts`):

@@ -109,7 +109,11 @@ Text must fit where it is drawn, in every panel and at every window size the app
   once there is room (or closes Side Chat to make room). Last, when Side Chat and the dock still do not both fit,
   the dock steps aside while Side Chat is open and comes back when it closes. The dock and Side Chat are what you
   opened, so they win. Each panel's minimum is part of the row's own minimum width, so the dock shrinks before
-  anything is painted under it.
+  anything is painted under it. A dock that steps aside, or whose chat is behind another page (Schedule,
+  Projects), is hidden and never unmounted (`WorkspaceDock` `hidden`), so its panes keep what they hold, such
+  as a docked file's unsaved text. While the browser is open in the right sidebar, the sidebar counts as part
+  of the chat: the chat list and the dock (beside Side Chat) give way for it, and it closes only when it still
+  does not fit (`sidebarBrowserOpen`).
 - **Headers answer to their own width.** The chat header (`.chat-header`, below 760px) and the header of every
   docked or popped-out pane (`.pane-header`, below 520px) are CSS size containers in `index.css`. When narrow,
   their buttons drop their labels (`.chat-header-wide`, `.pane-header-label`) and keep their icons, tooltips and

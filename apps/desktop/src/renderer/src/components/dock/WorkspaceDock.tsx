@@ -16,22 +16,28 @@ interface WorkspaceDockProps {
   onLayout: (layout: PaneLayout) => void;
   /** `visible` is false while another tab of the same group is in front. */
   renderPane: (pane: PaneId, visible: boolean) => ReactNode;
+  /**
+   * Out of view (another page of the chat is in front, or Side Chat needs the room). The panes stay
+   * mounted at their size, so editors keep unsaved text and nothing is laid out again on return.
+   */
+  hidden?: boolean;
 }
 
 /**
  * The dock beside the chat: panes as tabs that can be dragged into splits, resized and closed.
  * Markup only; `useDockview` keeps the library and our layout model in step.
  */
-export function WorkspaceDock({ layout, panes, onLayout, renderPane }: WorkspaceDockProps) {
+export function WorkspaceDock({ layout, panes, onLayout, renderPane, hidden = false }: WorkspaceDockProps) {
   const container = useRef<HTMLDivElement | null>(null);
   const { hosts, visible } = useDockview(container, layout, onLayout);
   const panel = useResizablePanel({ storageKey: 'flexcrew.dock.width.v1', defaultSize: 620, min: MIN_WIDTH, max: maxDockWidth, axis: 'x', direction: -1 });
   return (
-    <aside aria-label="Docked panes" style={{ width: panel.size, minWidth: DOCK_MIN_WIDTH, maxWidth: `calc(100% - ${CHAT_MIN_WIDTH}px)` }} className="relative flex h-full min-h-0 shrink flex-col border-l border-white/[0.06] bg-surface-sidebar">
+    <aside aria-label="Docked panes" inert={hidden} aria-hidden={hidden || undefined} style={{ width: panel.size, minWidth: DOCK_MIN_WIDTH, maxWidth: `calc(100% - ${CHAT_MIN_WIDTH}px)` }}
+      className={cn('flex h-full min-h-0 shrink flex-col border-l border-white/[0.06] bg-surface-sidebar', hidden ? 'invisible absolute right-0 top-0 -z-10' : 'relative')}>
       <div {...panel.handleProps} aria-label="Resize docked panes" title="Drag to resize · Double-click to maximize"
         className={cn('absolute inset-y-0 -left-1 z-20 w-2 cursor-col-resize touch-none outline-none transition-colors hover:bg-brand/40 focus-visible:bg-brand/40', panel.resizing && 'bg-brand/50')} />
       <div ref={container} className="flexcrew-dock min-h-0 flex-1" />
-      {panes.map(pane => (hosts[pane] ? createPortal(renderPane(pane, visible[pane] !== false), hosts[pane]!, pane) : null))}
+      {panes.map(pane => (hosts[pane] ? createPortal(renderPane(pane, !hidden && visible[pane] !== false), hosts[pane]!, pane) : null))}
     </aside>
   );
 }

@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { useAppCommands } from '../hooks/useAppCommands.js';
 import { CHAT_MIN_WIDTH, RIGHT_SIDEBAR_MIN_WIDTH } from '../lib/layout/sidePanels.js';
 import { useSidebarBrowser } from '../hooks/useSidebarBrowser.js';
@@ -49,6 +50,8 @@ export interface MainContentProps extends SidebarDockProps {
   browserCovered?: boolean;
   /** Whether the right sidebar fits beside the chat (`rightSidebarFits`). */
   showRightSidebar?: boolean;
+  /** The browser opened or closed in the right sidebar, so the layout can make room for it. */
+  onSidebarBrowserChange?: (open: boolean) => void;
   dedicatedPage: boolean;
   state: DesktopAgentState;
   displayMessages: ChatMessage[];
@@ -159,7 +162,11 @@ export function MainContent(props: MainContentProps) {
   // Handing the browser to the dock: it leaves the side panel so only one of them shows the page.
   const dockBrowser = props.onDockBrowser ? () => { sidebarBrowser.close(); props.onDockBrowser?.(); } : undefined;
   const sidebarBrowserOpen = browserOpen && !props.browserDocked;
-  const rightSidebarShown = (mainView === 'cowork' || mainView === 'code') && (props.showRightSidebar !== false || sidebarBrowserOpen);
+  // The layout already made what room it could for a sidebar that holds the browser (`sidePanelLayout`).
+  const rightSidebarShown = (mainView === 'cowork' || mainView === 'code') && props.showRightSidebar !== false;
+  const wantsSidebarForBrowser = sidebarBrowserOpen && (mainView === 'cowork' || mainView === 'code');
+  const { onSidebarBrowserChange } = props;
+  useEffect(() => { onSidebarBrowserChange?.(wantsSidebarForBrowser); }, [wantsSidebarForBrowser, onSidebarBrowserChange]);
 
   return (
     <div className="flex flex-1 min-h-0" style={{ minWidth: CHAT_MIN_WIDTH + (rightSidebarShown ? RIGHT_SIDEBAR_MIN_WIDTH : 0) }}>

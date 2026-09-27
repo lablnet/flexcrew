@@ -122,7 +122,10 @@ Clicking a file name in a diff (or **Open** on a change) opens the file. You can
   page or docking the files asks first only when changes would be lost: Auto-save is off, or the file has a
   conflict. With Auto-save on, pending text is saved as the file closes. **Dock beside chat** moves the files into
   the dock instead, where the chat has one. When files leave the dock for another reason (a mode without a dock,
-  the pane closed) they are closed, not moved onto this page. The tab limit never closes a file with such changes.
+  the pane closed) they are closed, not moved onto this page. Going to another page of the same chat (Schedule,
+  Projects) only hides the dock, so docked files stay open with their text. If the chat changes while the Files
+  page is open (a link, a scheduled run), files whose changes would be lost stay open. The tab limit never
+  closes a file with such changes.
   Code: `components/files/FilesPage.tsx`, `hooks/useFilesPage.ts`, rules in `lib/filesPage.ts`
   (`filesLostBy`) and `lib/fileEditor.ts` (`wouldLoseChanges`). The page and the docked File pane share the
   editors (`components/files/OpenFileEditors.tsx`), and each editor reports its changes to `FileViewerProvider`,

@@ -54,5 +54,13 @@ export function handOverProblem(draft: string, fileCount: number, takesFiles: bo
   return null;
 }
 
+/**
+ * What remembers that a reply was sent: the main chat it went to and its text. The same words in
+ * another chat (a short "Done.") are a different reply and can still be sent there.
+ */
+export function sentReplyKey(mainSession: string, text: string): string {
+  return `${mainSession}\n${text}`;
+}
+
 /** Shown when the main chat's queue would not take a hand-off (it is full, or busy with a command). */
 export const HAND_OVER_REFUSED = 'The main chat cannot take this right now. Try again in a moment.';

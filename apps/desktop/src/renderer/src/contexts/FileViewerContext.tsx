@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { FilesPage } from '../components/files/FilesPage.js';
-import { NO_FILES, activateFile, closeFile as closeTab, onlyOpen, openFile as openTab, type OpenFiles } from '../lib/openFiles.js';
+import { NO_FILES, activateFile, closeFile as closeTab, keepFiles, onlyOpen, openFile as openTab, type OpenFiles } from '../lib/openFiles.js';
 
 /** What an open file's editor reports: unsaved text, and whether closing it now would lose that text. */
 export interface FileChangesState {
@@ -68,11 +68,20 @@ export function FileViewerProvider({ docked = false, onDock, onShowDocked, sessi
   const [files, setFiles] = useState<OpenFiles>(NO_FILES);
   const [changes, setChanges] = useState<Readonly<Record<string, FileChangesState>>>({});
 
-  // Files belong to one chat: another chat starts with none open.
+  const dirtyFiles = useMemo(() => onlyOpen(files.paths.filter(path => changes[path]?.dirty), files.paths), [files.paths, changes]);
+  const atRiskFiles = useMemo(() => onlyOpen(files.paths.filter(path => changes[path]?.atRisk), files.paths), [files.paths, changes]);
+  const atRiskRef = useRef(atRiskFiles);
+  atRiskRef.current = atRiskFiles;
+
+  // Files belong to one chat: another chat starts with none open. On the Files page, a file whose
+  // changes would be lost stays open (its editor keeps the text), so a chat that changes underneath
+  // (a deep link, a scheduled run) cannot drop them unasked. Docked files go with their chat's dock.
   const firstSession = useRef(true);
+  const dockedRef = useRef(docked);
+  dockedRef.current = docked;
   useEffect(() => {
     if (firstSession.current) { firstSession.current = false; return; }
-    setFiles(NO_FILES);
+    setFiles(current => (dockedRef.current ? NO_FILES : keepFiles(current, atRiskRef.current)));
   }, [sessionName]);
 
   // Files that leave the dock for any reason but a new open (another mode without a dock, the
@@ -83,10 +92,6 @@ export function FileViewerProvider({ docked = false, onDock, onShowDocked, sessi
     previousDocked.current = docked;
   }, [docked]);
 
-  const dirtyFiles = useMemo(() => onlyOpen(files.paths.filter(path => changes[path]?.dirty), files.paths), [files.paths, changes]);
-  const atRiskFiles = useMemo(() => onlyOpen(files.paths.filter(path => changes[path]?.atRisk), files.paths), [files.paths, changes]);
-  const atRiskRef = useRef(atRiskFiles);
-  atRiskRef.current = atRiskFiles;
 
   const openFile = useCallback((filePath: string) => {
     if (!filePath || filePath === '/dev/null') return;

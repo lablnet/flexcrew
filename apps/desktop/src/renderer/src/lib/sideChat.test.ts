@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_MAIN_COMPOSER_TEXT, canHandOver, handOverProblem, mainChatTakesFiles, suggestedTaskHereAction, textForMainComposer } from './sideChat.js';
+import { MAX_MAIN_COMPOSER_TEXT, canHandOver, handOverProblem, mainChatTakesFiles, sentReplyKey, suggestedTaskHereAction, textForMainComposer } from './sideChat.js';
 
 describe('textForMainComposer', () => {
   it('trims a reply and refuses nothing-to-send', () => {
@@ -37,5 +37,12 @@ describe('handing work to the main chat', () => {
   it('knows which main chats take files', () => {
     expect(mainChatTakesFiles('build')).toBe(true);
     expect(mainChatTakesFiles('finance')).toBe(false);
+  });
+});
+
+describe('sentReplyKey', () => {
+  it('tells the same words in two chats apart', () => {
+    expect(sentReplyKey('code-1', 'Done.')).toBe(sentReplyKey('code-1', 'Done.'));
+    expect(sentReplyKey('code-1', 'Done.')).not.toBe(sentReplyKey('code-2', 'Done.'));
   });
 });

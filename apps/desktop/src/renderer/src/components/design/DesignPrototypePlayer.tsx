@@ -14,7 +14,7 @@ interface DesignPrototypePlayerProps {
  */
 export function DesignPrototypePlayer({ html, frameRef, onClose }: DesignPrototypePlayerProps) {
   return (
-    <div className="fixed inset-0 z-50 flex flex-col bg-surface-canvas">
+    <div data-covers-app className="fixed inset-0 z-50 flex flex-col bg-surface-canvas">
       <div className="flex shrink-0 items-center justify-between border-b border-white/[0.06] px-4 py-2">
         <span className="text-xs font-semibold text-white">Prototype preview</span>
         <button

@@ -109,6 +109,7 @@ export function AskFinance(props: FinanceConversationProps) {
           status={props.status}
           error={null}
           onSend={(text) => { ask(text); }}
+          showPrompts={props.agentReady}
           renderToolOutput={props.financeProposals ? financeToolOutputRenderer(props.financeProposals, working) : undefined}
         />
       )}

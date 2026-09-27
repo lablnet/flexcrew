@@ -51,6 +51,7 @@ export function createSideChat(session: DesktopSessionState, turns: ReturnType<t
     runningId = request.id;
     try {
       running = turns.sendSideMessage(request.text, {
+        id: request.id,
         agent,
         input,
         publish: update => publish({ id: request.id, ...update }),

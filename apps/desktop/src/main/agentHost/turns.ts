@@ -59,6 +59,8 @@ import { PLAN_MODE_DENIAL, canAlwaysAllow, permissionModeDecision } from '@flexc
 import { closeAppControlForOwner } from '@flexcrew/core/services/appControl/runtime.js';
 
 export interface SideTurn {
+  /** The Side Chat tab this turn belongs to; its approvals and questions show in that tab. */
+  id?: string;
   agent: AgentInstance;
   input?: string;
   publish(event: SideChatUpdate): void;
@@ -86,10 +88,19 @@ function resolveSkillPrompt(input: string, agent: AgentInstance): string {
   return names.length ? withSkillPreamble(input, names) : input;
 }
 
+/**
+ * Where a prompt came from. `sideChat` marks one raised by a Side Chat turn (and `sideChatId` its
+ * tab), so the app shows it in that panel, not in the chat.
+ */
+export interface PromptOrigin {
+  sideChat?: true;
+  sideChatId?: string;
+}
+
 /** An approval or question a chat is waiting on. */
 export type PendingInteraction =
-  | { kind: 'approval'; id: string; type: string; details: string }
-  | { kind: 'question'; id: string; questions: Question[] };
+  | ({ kind: 'approval'; id: string; type: string; details: string } & PromptOrigin)
+  | ({ kind: 'question'; id: string; questions: Question[] } & PromptOrigin);
 
 export function createDesktopTurns({
   session,
@@ -103,6 +114,7 @@ export function createDesktopTurns({
   let processing = false;
   let localToolTurn = false;
   let sideTurnActive = false;
+  let sideTurnId: string | undefined;
   let interactionListener: ((waiting: boolean) => void) | undefined;
   let approvalSession = createApprovalSessionState();
   const sessionStoreRoot = getDesktopAppRoot;
@@ -134,9 +146,10 @@ export function createDesktopTurns({
   const askQuestions = async (questions: Question[]) => {
     const qaId = msgId();
     return new Promise<Record<string, string>>((resolve) => {
-      pendingQA.set(qaId, { questions, resolve });
+      const origin = promptOrigin();
+      pendingQA.set(qaId, { questions, resolve, ...origin });
       notifyInteractionChange();
-      emit('agent:qa-needed', { id: qaId, questions });
+      emit('agent:qa-needed', { id: qaId, questions, ...origin });
     });
   };
 
@@ -153,9 +166,10 @@ export function createDesktopTurns({
 
       const approvalId = msgId();
       return new Promise<[boolean, string, boolean]>((resolve) => {
-        pendingApprovals.set(approvalId, { type, details, resolve });
+        const origin = promptOrigin();
+        pendingApprovals.set(approvalId, { type, details, resolve, ...origin });
         notifyInteractionChange();
-        emit('agent:approval-needed', { id: approvalId, type, details });
+        emit('agent:approval-needed', { id: approvalId, type, details, ...origin });
       });
     }
   };
@@ -205,16 +219,16 @@ export function createDesktopTurns({
   /** What is waiting for the user in this chat (for the approvals inbox). */
   function pendingInteractions(): PendingInteraction[] {
     return [
-      ...[...pendingApprovals].map(([id, pending]) => ({ kind: 'approval' as const, id, type: pending.type, details: pending.details })),
-      ...[...pendingQA].map(([id, pending]) => ({ kind: 'question' as const, id, questions: pending.questions })),
+      ...[...pendingApprovals].map(([id, pending]) => ({ kind: 'approval' as const, id, type: pending.type, details: pending.details, ...originOf(pending) })),
+      ...[...pendingQA].map(([id, pending]) => ({ kind: 'question' as const, id, questions: pending.questions, ...originOf(pending) })),
     ];
   }
 
   /** Show this chat's waiting approvals and questions again (it just became the open chat). */
   function replayPendingInteractions(): void {
     for (const item of pendingInteractions()) {
-      if (item.kind === 'approval') emit('agent:approval-needed', { id: item.id, type: item.type, details: item.details });
-      else emit('agent:qa-needed', { id: item.id, questions: item.questions });
+      if (item.kind === 'approval') emit('agent:approval-needed', { id: item.id, type: item.type, details: item.details, ...originOf(item) });
+      else emit('agent:qa-needed', { id: item.id, questions: item.questions, ...originOf(item) });
     }
   }
 
@@ -224,7 +238,7 @@ export function createDesktopTurns({
       type: ApprovalType;
       details: string;
       resolve: (value: [boolean, string, boolean]) => void;
-    }
+    } & PromptOrigin
   >();
 
   const pendingQA = new Map<
@@ -232,8 +246,20 @@ export function createDesktopTurns({
     {
       questions: Question[];
       resolve: (answers: Record<string, string>) => void;
-    }
+    } & PromptOrigin
   >();
+
+  /** Where a new prompt comes from: the Side Chat turn running now, or the chat itself. */
+  function promptOrigin(): PromptOrigin {
+    if (!sideTurnActive) return {};
+    return sideTurnId ? { sideChat: true, sideChatId: sideTurnId } : { sideChat: true };
+  }
+
+  /** Only the origin fields of a stored prompt, for the events that show it again. */
+  function originOf(pending: PromptOrigin): PromptOrigin {
+    if (!pending.sideChat) return {};
+    return pending.sideChatId ? { sideChat: true, sideChatId: pending.sideChatId } : { sideChat: true };
+  }
 
   function notifyInteractionChange(): void {
     interactionListener?.(pendingApprovals.size > 0 || pendingQA.size > 0);
@@ -371,6 +397,7 @@ export function createDesktopTurns({
     session.boot.mcpHost.applyAvailableTools(side?.agent ?? session.boot.agent);
     processing = true;
     sideTurnActive = !!side;
+    sideTurnId = side?.id;
     onAccepted?.();
     if (!side) {
       emit('agent:turn-start', {});
@@ -386,6 +413,7 @@ export function createDesktopTurns({
       } catch (error) {
         processing = false;
         sideTurnActive = false;
+        sideTurnId = undefined;
         emit('agent:processing', { processing: false });
         emit('agent:turn-end', {});
         // Rethrown (not emitted) so the editor shows the real reason, e.g. the version limit.
@@ -666,6 +694,7 @@ export function createDesktopTurns({
       localToolTurn = false;
       processing = false;
       sideTurnActive = false;
+      sideTurnId = undefined;
       if (session.config?.sessionName) {
         void desktopControlService.stop(session.config.sessionName);
       }
@@ -728,7 +757,9 @@ export function createDesktopTurns({
       'The agent will read and write files here. Allow access?';
 
     return new Promise<boolean>((resolve) => {
+      const origin = promptOrigin();
       pendingApprovals.set(approvalId, {
+        ...origin,
         type: 'dir_create',
         details,
         resolve: ([approved, , always]) => {
@@ -737,7 +768,7 @@ export function createDesktopTurns({
         },
       });
       notifyInteractionChange();
-      emit('agent:approval-needed', { id: approvalId, type: 'dir_create', details });
+      emit('agent:approval-needed', { id: approvalId, type: 'dir_create', details, ...origin });
     });
   }
 

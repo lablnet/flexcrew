@@ -412,8 +412,10 @@ try {
     await waitFor(() => evaluate(`!!document.querySelector('[aria-label="Details"]')`), 'The plan was not shown for approval');
     assert.ok(toolResults.some(r => r.includes('Plan mode is on')), 'The agent must be told why the write was blocked');
     assert.equal(existsSync(planned), false, 'Plan mode must not write files');
-    const dialog = await evaluate(`document.querySelector('[role="dialog"]').innerText`);
-    assert.ok(dialog.includes('Create planned.txt') && dialog.includes('Approve this plan?'), 'The dialog must show the plan and the question');
+    // The plan question is part of the conversation, like a message, not a popup over it.
+    assert.equal(await evaluate(`!!document.querySelector('[role="dialog"]')`), false, 'The plan must not open a dialog');
+    const card = await evaluate(`document.querySelector('main [data-testid="inline-question"]').innerText`);
+    assert.ok(card.includes('Create planned.txt') && card.includes('Approve this plan?'), 'The chat must show the plan and the question');
     await shot('plan-approval');
     await clickButton('Keep planning');
     await waitFor(async () => !(await evaluate('window.agentApi.getState()')).processing, 'The turn did not end after Keep planning');
@@ -467,7 +469,8 @@ try {
     sideReplies.push('ALLOW - sure');
     script = [{ tool: 'run_shell', args: { command: 'npm publish' } }, 'Not published.'];
     void evaluate(`window.agentApi.sendMessage('publish it')`);
-    await waitFor(() => evaluate(`document.querySelector('[role="dialog"]')?.innerText.includes('npm publish')`), 'Auto mode must ask before a risky command');
+    await waitFor(() => evaluate(`document.querySelector('main [data-testid="inline-approval"]')?.innerText.includes('npm publish')`), 'Auto mode must ask before a risky command, in the chat');
+    assert.equal(await evaluate(`!!document.querySelector('[role="dialog"]')`), false, 'An approval for the open chat must not be a dialog');
     await clickButton('Deny');
     await waitFor(async () => !(await evaluate('window.agentApi.getState()')).processing, 'The turn did not end after Deny');
     sideReplies.length = 0;
@@ -845,7 +848,7 @@ try {
     assert.deepEqual(seen.running, [chatA], 'Chat A must still be working in the background');
     assert.deepEqual(seen.waiting.map(w => [w.sessionName, w.kind]), [[chatA, 'approval']], 'Its approval must be in the inbox');
     assert.ok(seen.waiting[0].summary.length > 0);
-    assert.equal(await evaluate(`!!document.querySelector('[role="dialog"]')`), false, 'Chat A\'s approval must not pop up over chat B');
+    assert.equal(await evaluate(`!!document.querySelector('[role="dialog"], [data-testid="inline-approval"]')`), false, 'Chat A\'s approval must not show in chat B');
     // The rail shows the inbox with a count, and the inbox lists the chat without any approve button.
     await waitFor(() => evaluate(`!!document.querySelector('button[aria-label="Waiting for you"], button[title="Waiting for you"]')`), 'The inbox button did not appear on the rail');
     await evaluate(`document.querySelector('button[aria-label="Waiting for you"], button[title="Waiting for you"]').click()`);
@@ -866,12 +869,12 @@ try {
     assert.deepEqual((await activity()).running, [chatA]);
     step('parallel: a second chat answers while the first is still waiting');
 
-    // Opening A again shows its own approval in the normal dialog; answering continues A.
+    // Opening A again shows its own approval in its conversation; answering continues A.
     await openChat(chatA);
     state = await evaluate('window.agentApi.getState()');
     assert.equal(state.sessionName, chatA);
     assert.equal(state.processing, true, 'Chat A is still mid-task');
-    await waitFor(() => evaluate(`document.querySelector('[role="dialog"]')?.innerText.includes('from-chat-a')`), 'Chat A\'s approval was not shown again');
+    await waitFor(() => evaluate(`document.querySelector('main [data-testid="inline-approval"]')?.innerText.includes('from-chat-a')`), 'Chat A\'s approval was not shown again in its chat');
     assert.deepEqual((await activity()).waiting, [], 'The open chat\'s approval is not in the inbox');
     await clickButton('Deny');
     await idle();

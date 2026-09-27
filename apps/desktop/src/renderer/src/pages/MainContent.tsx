@@ -1,4 +1,5 @@
 import { useAppCommands } from '../hooks/useAppCommands.js';
+import { CHAT_MIN_WIDTH, RIGHT_SIDEBAR_MIN_WIDTH } from '../lib/layout/sidePanels.js';
 import { useSidebarBrowser } from '../hooks/useSidebarBrowser.js';
 import type { DesignCanvasPatch, DesignExportFormat } from '@flexcrew/core/types/design.js';
 import type { DiagramCanvasPatch, DiagramExportFormat } from '@flexcrew/core/types/diagram.js';
@@ -158,9 +159,10 @@ export function MainContent(props: MainContentProps) {
   // Handing the browser to the dock: it leaves the side panel so only one of them shows the page.
   const dockBrowser = props.onDockBrowser ? () => { sidebarBrowser.close(); props.onDockBrowser?.(); } : undefined;
   const sidebarBrowserOpen = browserOpen && !props.browserDocked;
+  const rightSidebarShown = (mainView === 'cowork' || mainView === 'code') && (props.showRightSidebar !== false || sidebarBrowserOpen);
 
   return (
-    <div className="flex flex-1 min-w-0 min-h-0">
+    <div className="flex flex-1 min-h-0" style={{ minWidth: CHAT_MIN_WIDTH + (rightSidebarShown ? RIGHT_SIDEBAR_MIN_WIDTH : 0) }}>
       <div hidden={mainView !== 'finance'} className={mainView === 'finance' ? 'flex-1 min-w-0 min-h-0' : 'hidden'}>
         <FinancePage
           active={mainView === 'finance'}
@@ -177,7 +179,7 @@ export function MainContent(props: MainContentProps) {
         />
       </div>
       {mainView === 'projects' && (
-        <main className="chat-main flex min-h-0 min-w-[360px] flex-1 flex-col">
+        <main className="chat-main flex min-h-0 flex-1 flex-col" style={{ minWidth: CHAT_MIN_WIDTH }}>
           <ProjectsPage
             projects={state.coworkProjects}
             activeProjectId={state.coworkProjectId}
@@ -191,7 +193,7 @@ export function MainContent(props: MainContentProps) {
       )}
 
       {mainView === 'schedule' && selectedSchedule && (
-        <main className="chat-main flex min-h-0 min-w-[360px] flex-1 flex-col">
+        <main className="chat-main flex min-h-0 flex-1 flex-col" style={{ minWidth: CHAT_MIN_WIDTH }}>
           <ScheduleDetailPage
             schedule={selectedSchedule}
             runs={scheduleRuns}
@@ -220,7 +222,7 @@ export function MainContent(props: MainContentProps) {
       )}
 
       {mainView === 'schedule' && !selectedSchedule && (
-        <main className="chat-main flex min-h-0 min-w-[360px] flex-1 flex-col">
+        <main className="chat-main flex min-h-0 flex-1 flex-col" style={{ minWidth: CHAT_MIN_WIDTH }}>
           <SchedulePage
             {...scheduleFormProps}
             onSave={onSaveSchedule}
@@ -348,7 +350,7 @@ export function MainContent(props: MainContentProps) {
         />
       )}
 
-      {mainView === 'cowork' && (props.showRightSidebar !== false || sidebarBrowserOpen) && (
+      {mainView === 'cowork' && rightSidebarShown && (
         <RightSidebar
           activeProject={activeProject}
           schedules={state.schedules ?? []}
@@ -373,7 +375,7 @@ export function MainContent(props: MainContentProps) {
         />
       )}
 
-      {mainView === 'code' && (props.showRightSidebar !== false || sidebarBrowserOpen) && (
+      {mainView === 'code' && rightSidebarShown && (
         <BuildSidebar
           codeWorkspaceFolder={state.codeWorkspaceFolder}
           contextFiles={state.contextFiles ?? []}

@@ -37,7 +37,7 @@ export function TimelineDialog({ open, timeline, busy, onClose, docked, onDock, 
   return (
     <PaneFrame docked={docked} label="Timeline" onClose={onClose}
       dialogClassName="!max-w-[min(96vw,1400px)] w-[96vw] h-[86vh] !p-0 overflow-hidden flex flex-col gap-0 bg-surface-sidebar border-white/10 text-white shadow-2xl">
-        <div className="flex min-h-14 shrink-0 flex-wrap items-center gap-x-2.5 gap-y-1.5 py-2 border-b border-white/[0.08] bg-surface-elevated px-4">
+        <div className="pane-header flex min-h-14 shrink-0 flex-wrap items-center gap-x-2.5 gap-y-1.5 py-2 border-b border-white/[0.08] bg-surface-elevated px-4">
           <div className="grid size-8 shrink-0 place-items-center rounded-lg bg-indigo-500/15 text-indigo-300"><History size={17} /></div>
           <div className="min-w-[8rem] flex-1">
             <PaneTitle docked={docked} className="m-0 text-sm font-semibold text-white">Timeline</PaneTitle>
@@ -54,14 +54,14 @@ export function TimelineDialog({ open, timeline, busy, onClose, docked, onDock, 
           )}
           {turn && (
             <button type="button" onClick={() => void timeline.fork(turn.index)} disabled={forkOff !== null}
-              title={forkOff ?? 'Open a new chat with the conversation up to this turn, in its own worktree with the files as they were then. This chat is not changed.'} className={button}>
-              <GitFork size={13} />Fork from here
+              title={forkOff ?? 'Open a new chat with the conversation up to this turn, in its own worktree with the files as they were then. This chat is not changed.'} aria-label="Fork from here" className={button}>
+              <GitFork size={13} /><span className="pane-header-label">Fork from here</span>
             </button>
           )}
           {turn && turn.files !== null && (
             <button type="button" onClick={() => void timeline.restore(turn.index)} disabled={busy || timeline.busy || !!turn.forkProblem}
-              title="Put the files that later turns changed back as they were after this turn. The conversation stays; what is replaced is saved first." className={button}>
-              <Undo2 size={13} />{timeline.confirmRestore === turn.index ? 'Confirm restore' : 'Restore files to here'}
+              title="Put the files that later turns changed back as they were after this turn. The conversation stays; what is replaced is saved first." aria-label={timeline.confirmRestore === turn.index ? 'Confirm restore' : 'Restore files to here'} className={button}>
+              <Undo2 size={13} /><span className="pane-header-label">{timeline.confirmRestore === turn.index ? 'Confirm restore' : 'Restore files to here'}</span>
             </button>
           )}
           {docked && <button type="button" onClick={onClose} aria-label="Close timeline" title="Close this pane" className="grid size-8 cursor-pointer place-items-center rounded-lg text-subtle transition hover:bg-white/[0.08] hover:text-white"><X size={17} /></button>}

@@ -22,7 +22,7 @@ export function ChatViewPane({ view, live, onOpenChat, onClose, onPopOut, onDock
   const writing = !!view.live;
   return (
     <section aria-label="Chat beside" data-docked="true" className="flex h-full min-h-0 flex-col bg-surface-sidebar text-white">
-      <div className="flex min-h-14 shrink-0 flex-wrap items-center gap-x-2.5 gap-y-1.5 py-2 border-b border-white/[0.08] bg-surface-elevated px-4">
+      <div className="pane-header flex min-h-14 shrink-0 flex-wrap items-center gap-x-2.5 gap-y-1.5 py-2 border-b border-white/[0.08] bg-surface-elevated px-4">
         <div className="grid size-8 shrink-0 place-items-center rounded-lg bg-indigo-500/15 text-indigo-300"><MessagesSquare size={17} /></div>
         <div className="min-w-0 flex-1">
           <select aria-label="Chat to show" value={view.shown ?? ''} onChange={event => view.choose(event.target.value || null)}

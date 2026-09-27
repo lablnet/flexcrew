@@ -7,7 +7,7 @@ import { PaneWindowButton } from './PaneWindowButton.js';
 export function PlanPane({ todos, onClose, onPopOut, onDockBack }: { todos: TaskTodo[]; onClose: () => void; onPopOut?: () => void; onDockBack?: () => void }) {
   return (
     <section aria-label="Plan" data-docked="true" className="flex h-full min-h-0 flex-col bg-surface-sidebar text-white">
-      <div className="flex min-h-14 shrink-0 flex-wrap items-center gap-x-2.5 gap-y-1.5 py-2 border-b border-white/[0.08] bg-surface-elevated px-4">
+      <div className="pane-header flex min-h-14 shrink-0 flex-wrap items-center gap-x-2.5 gap-y-1.5 py-2 border-b border-white/[0.08] bg-surface-elevated px-4">
         <div className="grid size-8 shrink-0 place-items-center rounded-lg bg-indigo-500/15 text-indigo-300"><ListChecks size={17} /></div>
         <div className="min-w-0 flex-1">
           <h2 className="m-0 text-sm font-semibold text-white">Plan</h2>

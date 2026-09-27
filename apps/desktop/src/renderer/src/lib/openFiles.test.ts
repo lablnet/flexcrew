@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_OPEN_FILES, NO_FILES, activateFile, closeFile, onlyFile, openFile, tabLabels, withDirty } from './openFiles.js';
+import { MAX_OPEN_FILES, NO_FILES, activateFile, closeFile, onlyOpen, openFile, tabLabels } from './openFiles.js';
 
 describe('open files', () => {
   it('adds a file as the front tab and brings an open one forward instead of duplicating it', () => {
@@ -24,7 +24,7 @@ describe('open files', () => {
     expect(closeFile(three, '/b')).toEqual({ paths: ['/a', '/c'], active: '/c' });
     expect(closeFile({ ...three, active: '/c' }, '/c')).toEqual({ paths: ['/a', '/b'], active: '/b' });
     expect(closeFile(three, '/a')).toEqual({ paths: ['/b', '/c'], active: '/b' });
-    expect(closeFile(onlyFile('/a'), '/a')).toEqual(NO_FILES);
+    expect(closeFile({ paths: ['/a'], active: '/a' }, '/a')).toEqual(NO_FILES);
     expect(closeFile(three, '/zzz')).toBe(three);
   });
 
@@ -41,11 +41,22 @@ describe('open files', () => {
     expect(tabLabels(['C:\\p\\a.ts'])).toEqual({ 'C:\\p\\a.ts': 'a.ts' });
   });
 
-  it('tracks unsaved files without repeating them', () => {
-    let dirty: readonly string[] = [];
-    dirty = withDirty(dirty, '/a', true);
-    expect(withDirty(dirty, '/a', true)).toBe(dirty);
-    dirty = withDirty(dirty, '/b', true);
-    expect(withDirty(dirty, '/a', false)).toEqual(['/b']);
+});
+
+describe('keeping unsaved work', () => {
+  it('never closes a file with changes that would be lost to make room', () => {
+    let state = NO_FILES;
+    for (let i = 0; i < MAX_OPEN_FILES; i += 1) state = openFile(state, `/p/f${i}.ts`);
+    const next = openFile(state, '/p/new.ts', ['/p/f0.ts']);
+    expect(next.paths).toContain('/p/f0.ts');
+    expect(next.paths).not.toContain('/p/f1.ts');
+    const all = openFile(state, '/p/new.ts', state.paths);
+    expect(all.paths).toHaveLength(MAX_OPEN_FILES + 1);
+  });
+
+  it('forgets files that were closed', () => {
+    const list = ['/a', '/b'];
+    expect(onlyOpen(list, ['/a', '/b', '/c'])).toBe(list);
+    expect(onlyOpen(list, ['/b'])).toEqual(['/b']);
   });
 });

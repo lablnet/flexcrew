@@ -241,6 +241,8 @@ export function App() {
   // Whether the full-screen call view covers the app; reported by VoiceCallProvider, which owns
   // the call state so live call updates (levels, captions) never re-render App.
   const [callCovering, setCallCovering] = useState(false);
+  // The Files page covers the app like Settings (it is drawn by FileViewerProvider).
+  const [filesPageShown, setFilesPageShown] = useState(false);
   const openVoiceSettings = useCallback(() => settings.show('voice'), [settings.show]);
   useGlobalShortcuts();
   useDeepLinks(navigation.selectSession);
@@ -330,9 +332,9 @@ export function App() {
   const prompts = usePendingPrompts({
     approval: agent.pendingApproval, qa: agent.pendingQA,
     approve: agent.approve, submitQA: agent.submitQA, cancelQA: agent.cancelQA,
-    covered: settings.open, inCall: callCovering, sideChatTab: sideChat.open ? sideChat.activeTabId ?? null : null,
+    covered: settings.open || filesPageShown, inCall: callCovering, sideChatTab: sideChat.open ? sideChat.activeTabId ?? null : null,
   });
-  const appCovers = !!prompts.dialogApproval || !!prompts.dialogQA || schedule.dialogOpen || settings.open || callCovering;
+  const appCovers = !!prompts.dialogApproval || !!prompts.dialogQA || schedule.dialogOpen || settings.open || callCovering || filesPageShown;
   /** The content of a pane, drawn in the dock or (`inWindow`) in a window of its own. */
   const renderPane = (pane: PaneId, visible: boolean, inWindow = false) => {
     const leave = () => (inWindow ? windowClosed(pane) : dock.close(pane));
@@ -377,7 +379,7 @@ export function App() {
       onApprove={agent.approve}
     >
     <SideChatLauncherContext.Provider value={anchor ? sideChat : null}>
-      <FileViewerProvider docked={filesDocked} onDock={dockAvailable ? dockFiles : undefined} onShowDocked={dockFiles} sessionName={agent.state.sessionName}>
+      <FileViewerProvider docked={filesDocked} onDock={dockAvailable ? dockFiles : undefined} onShowDocked={dockFiles} sessionName={agent.state.sessionName} onPageShownChange={setFilesPageShown} pageCovered={settings.open || callCovering}>
       <TerminalProvider sessionName={agent.state.sessionName}
         canOpenShell={agent.state.agentMode === 'build' && !agent.state.viewingScheduleRun && !!(agent.state.worktree?.path ?? agent.state.codeWorkspaceFolder)}
         docked={terminalDocked} onDock={dockAvailable ? dockTerminal : undefined} onUndock={undockTerminal}>
@@ -386,7 +388,7 @@ export function App() {
       <InlinePromptsProvider value={prompts.inline}>
       <MessageBranchingProvider value={messageBranching}>
       <MessageQueueProvider value={messageQueue}>
-      <div className="h-full" inert={settings.open}>
+      <div className="h-full" inert={settings.open || filesPageShown}>
       <AppShell
         sidebarDisabled={sideChat.anyBusy}
         sidebar={

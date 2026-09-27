@@ -115,6 +115,19 @@ folders. Deleting a file is not an edit and still asks.
 
 Clicking a file name in a diff (or **Open** on a change) opens the file. You can now edit it there.
 
+- **Files open on a page of their own**, like Settings, not in a popup. The open files are listed
+  on the left (a dot marks unsaved changes) and the editor fills the rest. **Back to app** (or
+  Escape, when the cursor is not in the editor) closes them and returns to the chat, which keeps
+  working underneath (and cannot be clicked or typed into until you come back). Closing a file, leaving the
+  page or docking the files asks first only when changes would be lost: Auto-save is off, or the file has a
+  conflict. With Auto-save on, pending text is saved as the file closes. **Dock beside chat** moves the files into
+  the dock instead, where the chat has one. When files leave the dock for another reason (a mode without a dock,
+  the pane closed) they are closed, not moved onto this page. The tab limit never closes a file with such changes.
+  Code: `components/files/FilesPage.tsx`, `hooks/useFilesPage.ts`, rules in `lib/filesPage.ts`
+  (`filesLostBy`) and `lib/fileEditor.ts` (`wouldLoseChanges`). The page and the docked File pane share the
+  editors (`components/files/OpenFileEditors.tsx`), and each editor reports its changes to `FileViewerProvider`,
+  so both see the same state.
+
 - **Auto-save** is on by default: changes are written a moment after you stop typing, and once
   more when you close the pane. The status beside the file name reads *Saving soon…*, *Saving…*
   or *Saved*.

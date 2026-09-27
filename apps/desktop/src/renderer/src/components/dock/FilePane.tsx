@@ -1,11 +1,11 @@
 import { FileCode, X } from 'lucide-react';
-import { FileViewerModal } from '../modals/FileViewerModal.js';
+import { OpenFileEditors } from '../files/OpenFileEditors.js';
 import { useFileTabs } from '../../hooks/useFileTabs.js';
 import { PaneWindowButton } from './PaneWindowButton.js';
 
 /**
- * The file viewer as a pane in the dock: every file opened from the chat is a tab. All tabs stay
- * mounted (the ones behind are only hidden), so each keeps its own text and unsaved changes.
+ * The file viewer as a pane in the dock: every file opened from the chat is a tab (the editors
+ * are `OpenFileEditors`, shared with the Files page).
  */
 export function FilePane({ onClose, onPopOut, onDockBack }: { onClose: () => void; onPopOut?: () => void; onDockBack?: () => void }) {
   const tabs = useFileTabs();
@@ -38,14 +38,7 @@ export function FilePane({ onClose, onPopOut, onDockBack }: { onClose: () => voi
         <span className="flex-1" />
         <PaneWindowButton label="file" onPopOut={onPopOut} onDockBack={onDockBack} />
       </div>
-      <div className="relative min-h-0 flex-1">
-        {tabs.paths.map(path => (
-          <div key={path} hidden={path !== tabs.active} className="h-full">
-            <FileViewerModal docked filePath={path} label={`File ${tabs.labels[path]}`} onClose={() => closeTab(path)}
-              onDirtyChange={tabs.dirtyHandler(path)} />
-          </div>
-        ))}
-      </div>
+      <OpenFileEditors tabs={tabs} onClose={closeTab} />
     </section>
   );
 }

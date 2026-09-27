@@ -18,6 +18,7 @@
 - [x] Allow to edit message and start new message just like the ChatGPT
 - [x] (in review) Show how long the agent has been working on a turn, like Claude Code (see `docs/desktop_modes.md`, Turn timer)
 - [x] (in review) Approvals and questions show inside the chat instead of a popup, like Claude (see `docs/desktop_modes.md`)
+- [x] (in review) Files open on an in-app page like Settings instead of a popup (see `docs/code-workspace.md`)
 
 ### Voice & Interactive Features
 - [x] Interactive call mode like ChatGPT

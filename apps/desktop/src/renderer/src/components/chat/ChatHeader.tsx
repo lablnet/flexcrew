@@ -123,7 +123,7 @@ export function ChatHeader({
           </div>
         </div>
       </div>
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex max-w-full shrink-0 flex-wrap items-center justify-end gap-2">
           {remote && <RemoteMachineBadge machine={remote.machine} folder={remote.folder} />}
           <BackgroundBrowserChip sessionName={sessionName} />
           <SideChatLauncher />
@@ -131,6 +131,7 @@ export function ChatHeader({
             <button
               type="button"
               onClick={() => dispatchAppCommand({ type: 'open-settings', section: 'virtual-machines' })}
+              aria-label="VM offline. Open virtual machine settings"
               title={`${vm.message}\nOpen virtual machine settings`}
               className="inline-flex cursor-pointer items-center gap-2 rounded-lg border-0 bg-transparent px-2 py-1 text-xs font-medium text-red-400 transition hover:bg-red-500/10"
             >

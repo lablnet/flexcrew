@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSettings } from './hooks/useSettings.js';
 import { SettingsPage } from './components/settings/SettingsPage.js';
 import { OnboardingFlow } from './components/settings/OnboardingFlow.js';
@@ -69,7 +69,9 @@ import { ScheduleDialog } from './components/schedule/ScheduleDialog.js';
 import { useSideChat } from './hooks/useSideChat.js';
 import { SideChatLauncherContext } from './components/sideChat/SideChatLauncher.js';
 import { SideChatPanel } from './components/sideChat/SideChatPanel.js';
-import { rightSidebarFits } from './lib/layout/sidePanels.js';
+import { sidePanelLayout } from './lib/layout/sidePanels.js';
+import { useWindowWidth } from './hooks/useWindowWidth.js';
+import { useRailLabels } from './hooks/useRailLabels.js';
 import { FileViewerProvider } from './contexts/FileViewerContext.js';
 import { DesktopChatHost } from './components/chat/DesktopChatHost.js';
 import { TerminalProvider } from './contexts/TerminalContext.js';
@@ -87,13 +89,6 @@ const sideChatModes = {
   diagram: { agent: 'diagram', label: 'Diagram' },
 } as const;
 
-const compactWindow = '(max-width: 1399px)';
-function subscribeToWindowSize(onChange: () => void) {
-  const media = window.matchMedia(compactWindow);
-  media.addEventListener('change', onChange);
-  return () => media.removeEventListener('change', onChange);
-}
-const isCompactWindow = () => window.matchMedia(compactWindow).matches;
 const describeSendFailure = (failure: unknown) => ipcErrorMessage(failure, 'The message could not be sent.');
 
 /** The dialogs and overlays of the shell that are only open or closed. */
@@ -167,8 +162,8 @@ export function App() {
     isCommand: isSlashCommand,
     describeFailure: describeSendFailure,
   });
-  const compact = useSyncExternalStore(subscribeToWindowSize, isCompactWindow);
-  const compactDock = sideChat.open && compact;
+  const windowWidth = useWindowWidth();
+  const [railWide] = useRailLabels();
 
   const schedule = useScheduleController({
     schedules: agent.state?.schedules,
@@ -324,6 +319,10 @@ export function App() {
   // Timeline belongs to Code chats; in a Cowork chat a remembered Timeline pane is simply not shown.
   const dockPanes = dock.panes.filter(pane => (pane !== 'timeline' && pane !== 'tests') || isCodeChat);
   const dockShown = dockAvailable && dockPanes.length > 0;
+  // What fits beside the chat at this width (`lib/layout/sidePanels.ts`): the chat list and the right sidebar give way.
+  const panels = sidePanelLayout({ windowWidth, railWide, listOpen: navigation.sessionSidebarOpen, sideChatOpen: sideChat.open, dockShown });
+  // The list is wanted but there is no room: its toggle closes Side Chat to make room, or closes the list.
+  const listCrowdedOut = navigation.sessionSidebarOpen && !panels.showChatList;
   // Anything covering the app hides the native browser page; so does a browser tab behind another tab.
   const appCovers = !!agent.pendingApproval || !!agent.pendingQA || schedule.dialogOpen || settings.open || callCovering;
   /** The content of a pane, drawn in the dock or (`inWindow`) in a window of its own. */
@@ -385,10 +384,10 @@ export function App() {
           <div className="flex h-full">
             <ShellRail
               mainView={navigation.mainView}
-              panelOpen={navigation.sessionSidebarOpen && !compactDock}
+              panelOpen={panels.showChatList}
               deliverables={agent.state.deliverables}
               schedulesCount={(agent.state.schedules?.length ?? 0) + dataHub.schedules.length}
-              onTogglePanel={compactDock ? sideChat.close : navigation.sessionSidebarOpen ? navigation.collapseSessionSidebar : navigation.expandSessionSidebar}
+              onTogglePanel={listCrowdedOut && sideChat.open ? sideChat.close : navigation.sessionSidebarOpen ? navigation.collapseSessionSidebar : navigation.expandSessionSidebar}
               onShowChats={() => navigation.changeTab(navigation.agentTab)}
               onOpenDesign={navigation.openDesign}
               onOpenDiagram={navigation.openDiagram}
@@ -401,7 +400,7 @@ export function App() {
               waitingCount={activity.waiting.length}
               onOpenInbox={overlays.open.inbox}
             />
-            {navigation.sessionSidebarOpen && !compactDock && (
+            {panels.showChatList && (
               <SessionSidebar
                 sessions={agent.sessions}
                 activeSession={agent.state.sessionName}
@@ -433,7 +432,7 @@ export function App() {
           onShowDockedBrowser={dockBrowser}
           onDockPlan={dockAvailable ? dockPlan : undefined}
           onDockTasks={dockAvailable ? dockTasks : undefined}
-          showRightSidebar={rightSidebarFits({ compact, sideChatOpen: sideChat.open, dockShown })}
+          showRightSidebar={panels.showRightSidebar}
           dedicatedPage={navigation.dedicatedPage}
           state={agent.state}
           permissionMode={agent.state.permissionMode}
@@ -481,7 +480,7 @@ export function App() {
           openScheduleDialog={schedule.openDialog}
           openSchedulePage={() => navigateToPage('schedule')}
         />
-        {dockShown && <WorkspaceDock layout={dock.layout} panes={dockPanes} onLayout={dock.setLayout} renderPane={renderDockPane} />}
+        {dockShown && panels.showDock && <WorkspaceDock layout={dock.layout} panes={dockPanes} onLayout={dock.setLayout} renderPane={renderDockPane} />}
         {mode && sideChat.open && (
           <SideChatPanel chat={sideChat} mode={mode.label} model={agent.state.model}
             mainBusy={agent.processing || (!!agent.state.processing && !sideChat.busy)} sessionName={agent.state.sessionName ?? ''} />

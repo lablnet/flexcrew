@@ -81,23 +81,29 @@ The desktop application shell integrates dedicated functional views:
 
 Text must fit where it is drawn, in every panel and at every window size the app allows (900×600 and up).
 
-- **The chat column keeps a readable width.** `chat-main` has a 360px floor. The right sidebar (Progress,
-  session context) may shrink to 240px and the dock to 300px, so they give way before the chat does. In a compact
-  window (under 1400px) Side Chat or the dock takes the place of the right sidebar (`rightSidebarFits` in
-  `lib/layout/sidePanels.ts`), since its Plan and Tasks can be docked.
-- **The chat header answers to its own width.** It is a CSS size container (`.chat-header` in `index.css`).
-  Below 760px its buttons drop their labels (`.chat-header-wide`) and keep their icons, tooltips and aria-labels,
-  so the chat title truncates instead of running under them. Window-width breakpoints are not enough here,
-  because a docked pane makes the chat narrow in a wide window.
-- **Rows of controls wrap.** The composer's folder, branch and mode controls, and the header of every docked pane
-  (Changes, Timeline, File, Plan, Tasks, Tests, a chat beside), wrap onto a second row when narrow. Button labels
-  stay on one line (`whitespace-nowrap`), and titles keep room for a few words.
+- **The chat column keeps a readable width.** It never gets narrower than 360px (`CHAT_MIN_WIDTH` in
+  `lib/layout/sidePanels.ts`, shared by the chat, the dock and the right sidebar). `sidePanelLayout` decides from
+  the window's width what fits beside it. First the right sidebar (Progress, session context) shrinks to 240px and
+  then closes, since its Plan and Tasks can be docked. Then the chat list closes, and its rail toggle brings it back
+  once there is room (or closes Side Chat to make room). Last, when Side Chat and the dock still do not both fit,
+  the dock steps aside while Side Chat is open and comes back when it closes. The dock and Side Chat are what you
+  opened, so they win. Each panel's minimum is part of the row's own minimum width, so the dock shrinks before
+  anything is painted under it.
+- **Headers answer to their own width.** The chat header (`.chat-header`, below 760px) and the header of every
+  docked or popped-out pane (`.pane-header`, below 520px) are CSS size containers in `index.css`. When narrow,
+  their buttons drop their labels (`.chat-header-wide`, `.pane-header-label`) and keep their icons, tooltips and
+  aria-labels. Window-width breakpoints are not enough, because a docked pane makes the chat narrow in a wide
+  window. Rows of controls (the composer's folder, branch and mode, pane headers) wrap rather than run off the
+  edge, and the file editor keeps at least 160px of height whatever its header does.
 - **How it is checked.** `apps/desktop/scripts/lib/textFitProbe.mjs` finds text that spills past its box, is cut
-  off without an ellipsis, or runs off the window. Scrolling areas, deliberate truncation, editors, terminals,
-  hidden and screen-reader-only text are skipped. The `text-fit` group of `test-code-workspace.mjs` runs it over
-  Code, Cowork and Chat, Side Chat and every Settings section at 900×600 and 1280×820, and fails on any finding.
-  With `FLEXCREW_TEST_TEXT_FIT=<file>` every screen any group takes a picture of is probed too, and the findings
-  are written to that file. Use it after changing a panel.
+  off by any box that clips it without an ellipsis, runs off the window, or sits under another panel. Scrolling
+  areas (per axis), deliberate truncation, editors, terminals, hidden, inert and screen-reader-only text, closed
+  `<details>`, and popovers, menus and dialogs are skipped. The `text-fit` group of `test-code-workspace.mjs`
+  plants two problems to prove the probe sees them. It then probes Code, Cowork and Chat, the right sidebar, Side
+  Chat, the dock, Side Chat with the dock, and every Settings section at 900×600, 1280×820 and 1440×900, and fails
+  on any finding. With `FLEXCREW_TEST_TEXT_FIT=<file>` every screen any group takes a picture of is probed too, and
+  the findings are written to that file. `FLEXCREW_TEST_TEXT_FIT_REPORT_ONLY=1` lists the `text-fit` group's
+  findings instead of failing, for a first look after changing a panel.
 
 ## IPC Communication Architecture
 

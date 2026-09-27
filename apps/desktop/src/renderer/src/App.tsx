@@ -65,6 +65,8 @@ import { WorktreeLossDialog } from './components/shell/WorktreeLossDialog.js';
 import { useSessionActivity } from './hooks/useSessionActivity.js';
 import { ApprovalModal } from './components/modals/ApprovalModal.js';
 import { QAModal } from './components/modals/QAModal.js';
+import { InlinePromptsProvider } from './contexts/InlinePromptsContext.js';
+import { usePendingPrompts } from './hooks/usePendingPrompts.js';
 import { ScheduleDialog } from './components/schedule/ScheduleDialog.js';
 import { useSideChat } from './hooks/useSideChat.js';
 import { SideChatLauncherContext } from './components/sideChat/SideChatLauncher.js';
@@ -324,7 +326,13 @@ export function App() {
   const dockPanes = dock.panes.filter(pane => (pane !== 'timeline' && pane !== 'tests') || isCodeChat);
   const dockShown = dockAvailable && dockPanes.length > 0;
   // Anything covering the app hides the native browser page; so does a browser tab behind another tab.
-  const appCovers = !!agent.pendingApproval || !!agent.pendingQA || schedule.dialogOpen || settings.open || callCovering;
+  // Approvals and questions show inside the conversation that asked; a dialog only when it is not on screen.
+  const prompts = usePendingPrompts({
+    approval: agent.pendingApproval, qa: agent.pendingQA,
+    approve: agent.approve, submitQA: agent.submitQA, cancelQA: agent.cancelQA,
+    covered: settings.open, inCall: callCovering, sideChatTab: sideChat.open ? sideChat.activeTabId ?? null : null,
+  });
+  const appCovers = !!prompts.dialogApproval || !!prompts.dialogQA || schedule.dialogOpen || settings.open || callCovering;
   /** The content of a pane, drawn in the dock or (`inWindow`) in a window of its own. */
   const renderPane = (pane: PaneId, visible: boolean, inWindow = false) => {
     const leave = () => (inWindow ? windowClosed(pane) : dock.close(pane));
@@ -375,6 +383,7 @@ export function App() {
         docked={terminalDocked} onDock={dockAvailable ? dockTerminal : undefined} onUndock={undockTerminal}>
       <DesktopChatHost canRunCommands={modeRunsCommands(agent.state.agentMode) && !agent.state.viewingScheduleRun}>
       <SessionTitlesProvider value={titleApi}>
+      <InlinePromptsProvider value={prompts.inline}>
       <MessageBranchingProvider value={messageBranching}>
       <MessageQueueProvider value={messageQueue}>
       <div className="h-full" inert={settings.open}>
@@ -520,16 +529,17 @@ export function App() {
         onSave={schedule.save}
       />
 
-      {/* While the full-screen call view is open it shows the approval inline instead (one approval UI at a time). */}
-      {agent.pendingApproval && !callCovering && (
-        <ApprovalModal approval={agent.pendingApproval} onApprove={agent.approve} />
+      {/* Only when the conversation that asked is not on screen; the call view shows approvals itself. */}
+      {prompts.dialogApproval && (
+        <ApprovalModal approval={prompts.dialogApproval} onApprove={agent.approve} />
       )}
 
-      {agent.pendingQA && (
-        <QAModal qa={agent.pendingQA} onSubmit={agent.submitQA} onCancel={agent.cancelQA} />
+      {prompts.dialogQA && (
+        <QAModal qa={prompts.dialogQA} onSubmit={agent.submitQA} onCancel={agent.cancelQA} progress={prompts.progress} />
       )}
       </MessageQueueProvider>
       </MessageBranchingProvider>
+      </InlinePromptsProvider>
       </SessionTitlesProvider>
       </DesktopChatHost>
       </TerminalProvider>

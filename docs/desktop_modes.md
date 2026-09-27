@@ -68,8 +68,9 @@ The desktop application shell integrates dedicated functional views:
 | `ChatView` | `ChatView.tsx` | Virtualized/scrollable message stream, streaming tokens, live tool badges, diff views |
 | `TurnStatusLine` | `@flexcrew/ui` `TurnStatusLine.tsx` | Running turn time under the transcript ("Working... · 1m 05s"), then "Took 1m 05s" until the next turn. See "Turn timer" below |
 | `InputBar` | `InputBar.tsx` | Multiline prompt input, file attachment picker, slash command autocomplete (`/`) |
-| `ApprovalModal` | `ApprovalModal.tsx` | Permission confirmation prompt (*Once*, *Always*, *Deny*) for shell and file modifications |
-| `QAModal` | `QAModal.tsx` | Clarification modal for agent multi-choice questions and user input |
+| `InlineApprovalCard` | `InlineApprovalCard.tsx` | Permission request (*Allow once*, *Always allow*, *Deny*) drawn at the end of the conversation that asked. See "Approvals and questions in the chat" below |
+| `InlineQuestionCard` | `InlineQuestionCard.tsx` | The agent's multiple-choice questions (and plan review), one at a time, at the end of the conversation |
+| `ApprovalModal` / `QAModal` | `ApprovalModal.tsx`, `QAModal.tsx` | Dialog fallback, used only when the conversation that asked is not on screen |
 | `SubagentPanel` | `SubagentPanel.tsx` | Real-time status cards for spawned specialist subagents |
 | `SideChatPanel` | `SideChatPanel.tsx` | Multi-tab parallel branch panel available across Cowork, Code, Design, Diagram, DataHub, and Finance |
 | `SideChatLauncher` | `SideChatLauncher.tsx` | Consistent launcher in workspace headers with live activity pulse indicator |
@@ -86,6 +87,16 @@ Every chat transcript (desktop chats in all modes, Side Chat tabs and the web ap
 - Each chat has its own clock, kept outside React, so switching chats or remounting the transcript never restarts a running turn. Desktop keys it by session name (the open chat and chats shown beside it share the `chat:<name>` key, so moving a chat keeps its clock), Side Chat by tab id, and web by chat id. A new web chat moves its clock to the real id with `rekeyTurnTimer` when the chat is created. A chat in its own window has its own renderer and so its own clocks.
 - A turn that finished while its chat was off screen gets no "Took" line, because its exact end was not seen (`leaveClock`). A window or tab in the background keeps exact times. Durations are kept in memory only and are not saved with the chat.
 - Only the status line re-renders each second (`TurnStatus`), not the transcript. The seconds are hidden from screen readers, which hear the status text and the final "Took" line instead.
+
+## Approvals and questions in the chat
+
+Approvals and the agent's questions show inside the conversation that asked, like a message, the way Claude does it. The card sits under the last message with the same choices the dialog had. It scrolls into view and takes keyboard focus, unless you are typing a message. Escape answers Deny or Cancel, as closing the dialog did.
+
+- Placement rules live in `lib/pendingPrompts.ts` (`promptPlacement`). A prompt shows inline when its conversation is on screen. It falls back to the old dialog when Settings or any dialog covers the app, when a full-screen layer is open (Design and Diagram full screen, the prototype player, all marked `data-covers-app`), when the open page has no chat, or when a Side Chat prompt arrives while Side Chat is closed or another tab is in front. `useAppCovered` watches the page for open dialogs (`COVERING_SELECTOR`, popovers excluded), so a new dialog needs no extra wiring. A prompt shown as a dialog stays one until it is answered. During a full-screen call the call view shows approvals itself, and questions use the dialog.
+- `usePendingPrompts` (App) decides the placement and feeds `InlinePromptsContext`. Each conversation view mounts `InlinePrompts`, which registers itself through `useInlinePrompts`, as the `ChatTranscript` `footer`. The main chat uses surface `chat`, and Side Chat uses `side-chat`. Finance's page stays mounted while hidden, so its chat registers only while Finance is the open page (`ChatView` `showPrompts`).
+- Prompts raised by a Side Chat turn carry `sideChat: true` and the tab's `sideChatId` from the host (`agentHost/turns.ts`, kept on replay), so they appear under that Side Chat tab and never in the main chat.
+- How far you got through a set of questions is kept in `usePendingPrompts` by question set, so moving between card and dialog keeps your answers. A card takes keyboard focus only when nothing has focus or focus is in its own conversation (`data-prompt-surface`, `shouldTakeFocus`).
+- The question steps (`lib/questionFlow.ts`, `useQuestionFlow`) are shared by the card and the dialog. A chat shown beside the open one keeps its own approval strip (`LiveChat`), and a chat that is not open still waits in the inbox.
 
 ## IPC Communication Architecture
 

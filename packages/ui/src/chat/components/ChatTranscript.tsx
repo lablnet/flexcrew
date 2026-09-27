@@ -23,10 +23,12 @@ interface ChatTranscriptProps {
   onRetry?: (prompt: string) => void;
   /** Identifies the chat so its turn timer survives switching chats. Defaults to one shared clock. */
   timerKey?: string;
+  /** Drawn after the last message, such as the host's approval or question waiting for an answer. */
+  footer?: ReactNode;
 }
 
 export function ChatTranscript({
-  model, messages, streamText, processing, status, error, compact = false, renderToolOutput, onRetry, timerKey,
+  model, messages, streamText, processing, status, error, compact = false, renderToolOutput, onRetry, timerKey, footer,
 }: ChatTranscriptProps) {
   const displayItems = useMemo(
     () => groupToolMessages(messages, { processing }),
@@ -77,6 +79,8 @@ export function ChatTranscript({
 
         {/* Status text only before the reply starts streaming; the elapsed time stays for the whole turn. */}
         <TurnStatus processing={processing} timerKey={timerKey} status={streamText ? undefined : status} />
+
+        {footer}
 
         {error && (
           <div className="my-3 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300 text-left">

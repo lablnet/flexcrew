@@ -12,7 +12,7 @@ import { CHANGE_STATUS_CLASS, changeStatusLabel, changesSummary, omittedReason, 
 import { editorLanguage } from '../../lib/fileEditor.js';
 import { commentLocation } from '../../lib/reviewComments.js';
 
-const headerButton = 'inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 text-xs text-subtle transition hover:bg-white/[0.08] hover:text-white disabled:cursor-default disabled:opacity-40 cursor-pointer';
+const headerButton = 'inline-flex shrink-0 whitespace-nowrap h-8 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 text-xs text-subtle transition hover:bg-white/[0.08] hover:text-white disabled:cursor-default disabled:opacity-40 cursor-pointer';
 
 interface ChangesPaneProps {
   open: boolean;
@@ -45,8 +45,8 @@ export function ChangesPane({ open, pane, pullRequest, busy, onClose, docked, on
   return (
     <PaneFrame docked={docked} label="Changes" onClose={onClose}
       dialogClassName="!max-w-[min(96vw,1500px)] w-[96vw] h-[90vh] !p-0 overflow-hidden flex flex-col gap-0 bg-surface-sidebar border-white/10 text-white shadow-2xl [&>button[aria-label=Close]]:hidden [&>button:last-child]:hidden">
-        <div className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-white/[0.08] bg-surface-elevated px-4">
-          <div className="flex min-w-0 items-center gap-2.5">
+        <div className="pane-header flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1.5 py-2 border-b border-white/[0.08] bg-surface-elevated px-4">
+          <div className="flex min-w-[10rem] flex-1 items-center gap-2.5">
             <div className="grid size-8 shrink-0 place-items-center rounded-lg bg-indigo-500/15 text-indigo-300"><GitCompare size={18} /></div>
             <div className="min-w-0">
               <PaneTitle docked={docked} className="m-0 text-sm font-semibold text-white">Changes</PaneTitle>
@@ -55,16 +55,17 @@ export function ChangesPane({ open, pane, pullRequest, busy, onClose, docked, on
               </PaneDescription>
             </div>
           </div>
-          <div className="flex shrink-0 items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-1.5">
             <DockButton onDock={docked ? undefined : onDock} className={headerButton} />
             {docked && <PaneWindowButton label="changes" onPopOut={onPopOut} onDockBack={onDockBack} />}
-            <button type="button" onClick={() => void pane.refresh()} disabled={pane.loading} title="Load the changes again" className={headerButton}><RefreshCw size={13} />Refresh</button>
-            <button type="button" onClick={() => void pane.copyPatch()} disabled={!changes?.files.length} title="Copy every change as one patch" className={headerButton}>
-              {pane.copied ? <Check size={13} /> : <ClipboardCopy size={13} />}{pane.copied ? 'Copied' : 'Copy patch'}
+            <button type="button" onClick={() => void pane.refresh()} disabled={pane.loading} title="Load the changes again" aria-label="Refresh" className={headerButton}><RefreshCw size={13} /><span className="pane-header-label">Refresh</span></button>
+            <button type="button" onClick={() => void pane.copyPatch()} disabled={!changes?.files.length} title="Copy every change as one patch" aria-label={pane.copied ? 'Copied' : 'Copy patch'} className={headerButton}>
+              {pane.copied ? <Check size={13} /> : <ClipboardCopy size={13} />}<span className="pane-header-label">{pane.copied ? 'Copied' : 'Copy patch'}</span>
             </button>
             <button type="button" onClick={pane.sendAll} disabled={pane.comments.length === 0} title="Send all comments to the chat as one message"
+              aria-label={pane.comments.length ? `Send ${pane.comments.length} comment${pane.comments.length === 1 ? '' : 's'}` : 'Send comments'}
               className={`${headerButton} ${pane.comments.length ? '!border-brand/40 !bg-brand/20 !text-white' : ''}`}>
-              <MessageSquarePlus size={13} />{pane.comments.length ? `Send ${pane.comments.length} comment${pane.comments.length === 1 ? '' : 's'}` : 'Send comments'}
+              <MessageSquarePlus size={13} /><span className="pane-header-label">{pane.comments.length ? `Send ${pane.comments.length} comment${pane.comments.length === 1 ? '' : 's'}` : 'Send comments'}</span>
             </button>
             <button type="button" onClick={onClose} aria-label="Close changes" title={docked ? 'Close this pane' : 'Close (Esc)'} className="grid size-8 cursor-pointer place-items-center rounded-lg text-subtle transition hover:bg-white/[0.08] hover:text-white"><X size={17} /></button>
           </div>

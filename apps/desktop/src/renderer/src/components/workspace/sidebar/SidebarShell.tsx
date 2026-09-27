@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { RIGHT_SIDEBAR_MIN_WIDTH } from '../../../lib/layout/sidePanels.js';
 import { PanelRightClose, PanelRightOpen, X } from 'lucide-react';
 import { cn } from '@lablnet/ui';
 import { useSidebarCollapse } from '../../../hooks/useSidebarCollapse.js';
@@ -44,9 +45,9 @@ function OpenSidebarFrame({
   return (
     <aside
       key="open"
-      style={resizable ? { width: panel.size } : undefined}
+      style={resizable ? { width: panel.size, minWidth: RIGHT_SIDEBAR_MIN_WIDTH } : { minWidth: RIGHT_SIDEBAR_MIN_WIDTH }}
       className={cn(
-        'animate-slide-in-right relative flex h-full min-h-0 shrink-0 select-none flex-col border-l border-white/[0.06] bg-surface-elevated text-white',
+        'animate-slide-in-right relative flex h-full min-h-0 shrink select-none flex-col border-l border-white/[0.06] bg-surface-elevated text-white',
         !resizable && 'w-80',
         className
       )}

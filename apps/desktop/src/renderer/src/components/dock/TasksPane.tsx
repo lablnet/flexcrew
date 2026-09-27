@@ -11,7 +11,7 @@ export function TasksPane({ visible, onClose, onPopOut, onDockBack }: { visible:
   const devServers = useDevServers(visible);
   return (
     <section aria-label="Tasks" data-docked="true" className="flex h-full min-h-0 flex-col bg-surface-sidebar text-white">
-      <div className="flex h-14 shrink-0 items-center gap-2.5 border-b border-white/[0.08] bg-surface-elevated px-4">
+      <div className="pane-header flex min-h-14 shrink-0 flex-wrap items-center gap-x-2.5 gap-y-1.5 py-2 border-b border-white/[0.08] bg-surface-elevated px-4">
         <div className="grid size-8 shrink-0 place-items-center rounded-lg bg-indigo-500/15 text-indigo-300"><ListTodo size={17} /></div>
         <div className="min-w-0 flex-1">
           <h2 className="m-0 text-sm font-semibold text-white">Tasks</h2>

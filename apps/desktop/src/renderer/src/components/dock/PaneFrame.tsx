@@ -32,5 +32,5 @@ export function PaneDescription({ docked, className, children }: { docked?: bool
 /** "Dock beside chat", offered in the dialog form of a pane. */
 export function DockButton({ onDock, className }: { onDock?: () => void; className: string }) {
   if (!onDock) return null;
-  return <button type="button" onClick={onDock} aria-label="Dock beside chat" title="Keep this open beside the chat" className={className}><PanelRightOpen size={13} />Dock</button>;
+  return <button type="button" onClick={onDock} aria-label="Dock beside chat" title="Keep this open beside the chat" className={className}><PanelRightOpen size={13} /><span className="pane-header-label">Dock</span></button>;
 }

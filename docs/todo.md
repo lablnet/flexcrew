@@ -20,6 +20,7 @@
 - [x] (in review) Approvals and questions show inside the chat instead of a popup, like Claude (see `docs/desktop_modes.md`)
 - [x] (in review) Files open on an in-app page like Settings instead of a popup (see `docs/code-workspace.md`)
 - [x] (in review) Hand a task from Side Chat to the main chat with one click (see `docs/code-workspace.md`)
+- [x] (in review) Text fits in every panel and window size; a real-app check catches overflow (see `docs/desktop_modes.md`)
 
 ### Voice & Interactive Features
 - [x] Interactive call mode like ChatGPT

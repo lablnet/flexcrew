@@ -24,7 +24,7 @@ interface FileViewerModalProps {
   onChangesState?: (changes: FileChangesState) => void;
 }
 
-const headerButton = 'inline-flex h-8 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 text-xs text-subtle transition hover:bg-white/[0.08] hover:text-white disabled:opacity-40 cursor-pointer';
+const headerButton = 'inline-flex shrink-0 whitespace-nowrap h-8 items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 text-xs text-subtle transition hover:bg-white/[0.08] hover:text-white disabled:opacity-40 cursor-pointer';
 const toneClass: Record<FileStatusTone, string> = { muted: 'text-subtle', ok: 'text-emerald-400', warn: 'text-amber-300', error: 'text-red-400' };
 
 /**
@@ -53,8 +53,8 @@ export function FileViewerModal({ filePath, onClose, docked, onDock, label = 'Fi
   return (
     <PaneFrame docked={docked} label={label} onClose={close}
       dialogClassName="!max-w-5xl w-[94vw] h-[86vh] !p-0 overflow-hidden flex flex-col gap-0 bg-surface-sidebar border-white/10 text-white shadow-2xl [&>button[aria-label=Close]]:hidden [&>button:last-child]:hidden">
-        <div className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-white/[0.08] bg-surface-elevated px-4">
-          <div className="flex min-w-0 items-center gap-2.5">
+        <div className="pane-header flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1.5 py-2 border-b border-white/[0.08] bg-surface-elevated px-4">
+          <div className="flex min-w-[10rem] flex-1 items-center gap-2.5">
             <div className="grid size-8 shrink-0 place-items-center rounded-lg bg-indigo-500/15 text-indigo-300">
               <FileCode size={18} />
             </div>
@@ -69,13 +69,13 @@ export function FileViewerModal({ filePath, onClose, docked, onDock, label = 'Fi
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex flex-wrap items-center gap-1.5">
             <DockButton onDock={docked ? undefined : onDock} className={headerButton} />
             {ready && !ready.readOnlyReason && (
               <>
                 <label className="mr-1 flex cursor-pointer items-center gap-1.5 text-xs text-subtle" title="Save changes automatically a moment after you stop typing">
-                  <input type="checkbox" checked={editor.autoSave} onChange={(event) => editor.setAutoSave(event.target.checked)} className="cursor-pointer accent-indigo-500" />
-                  Auto-save
+                  <input type="checkbox" aria-label="Auto-save" checked={editor.autoSave} onChange={(event) => editor.setAutoSave(event.target.checked)} className="cursor-pointer accent-indigo-500" />
+                  <span className="pane-header-label">Auto-save</span>
                 </label>
                 {!editor.autoSave && (
                   <>
@@ -85,17 +85,17 @@ export function FileViewerModal({ filePath, onClose, docked, onDock, label = 'Fi
                 )}
               </>
             )}
-            <button type="button" onClick={() => ready && void copy(ready.draft)} disabled={!ready} title="Copy file contents" className={headerButton}>
+            <button type="button" onClick={() => ready && void copy(ready.draft)} disabled={!ready} title="Copy file contents" aria-label={copied ? 'Copied' : 'Copy file contents'} className={headerButton}>
               {copied ? <Check size={13} className="text-emerald-400" /> : <Copy size={13} />}
-              <span>{copied ? 'Copied' : 'Copy'}</span>
+              <span className="pane-header-label">{copied ? 'Copied' : 'Copy'}</span>
             </button>
-            <button type="button" onClick={() => systemFiles.openWithDefault(ready?.fullPath || filePath)} disabled={state.status === 'loading'} title="Open with system default editor" className={headerButton}>
+            <button type="button" onClick={() => systemFiles.openWithDefault(ready?.fullPath || filePath)} disabled={state.status === 'loading'} title="Open with system default editor" aria-label="Open in Editor" className={headerButton}>
               <ExternalLink size={13} />
-              <span>Open in Editor</span>
+              <span className="pane-header-label">Open in Editor</span>
             </button>
             <button type="button" onClick={() => systemFiles.showInFolder(ready?.fullPath || filePath)} disabled={state.status === 'loading'} aria-label="Show file in folder" title="Show this file in the file manager" className={headerButton}>
               <FolderSearch size={13} />
-              <span>Show in folder</span>
+              <span className="pane-header-label">Show in folder</span>
             </button>
             <button type="button" onClick={close} aria-label="Close viewer" title={docked ? 'Close this pane' : 'Close viewer (Esc)'} className="grid size-8 place-items-center rounded-lg text-subtle hover:bg-white/[0.08] hover:text-white transition cursor-pointer">
               <X size={17} />
@@ -119,7 +119,7 @@ export function FileViewerModal({ filePath, onClose, docked, onDock, label = 'Fi
         )}
         {ready?.saveError && <p role="alert" className="m-0 shrink-0 border-b border-white/[0.06] px-4 py-1.5 text-xs text-red-400">{ready.saveError}</p>}
 
-        <div className="relative min-h-0 flex-1 bg-surface-code">
+        <div className="relative min-h-[160px] flex-1 bg-surface-code">
           {state.status === 'loading' && (
             <div className="absolute inset-0 z-10 flex items-center justify-center bg-surface-sidebar/80 backdrop-blur-xs">
               <span className="text-xs text-subtle">Loading file…</span>

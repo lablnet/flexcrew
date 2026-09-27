@@ -98,6 +98,34 @@ Approvals and the agent's questions show inside the conversation that asked, lik
 - How far you got through a set of questions is kept in `usePendingPrompts` by question set, so moving between card and dialog keeps your answers. A card takes keyboard focus only when nothing has focus or focus is in its own conversation (`data-prompt-surface`, `shouldTakeFocus`).
 - The question steps (`lib/questionFlow.ts`, `useQuestionFlow`) are shared by the card and the dialog. A chat shown beside the open one keeps its own approval strip (`LiveChat`), and a chat that is not open still waits in the inbox.
 
+## Layout: text that fits
+
+Text must fit where it is drawn, in every panel and at every window size the app allows (900×600 and up).
+
+- **The chat column keeps a readable width.** It never gets narrower than 360px (`CHAT_MIN_WIDTH` in
+  `lib/layout/sidePanels.ts`, shared by the chat, the dock and the right sidebar). `sidePanelLayout` decides from
+  the window's width what fits beside it. First the right sidebar (Progress, session context) shrinks to 240px and
+  then closes, since its Plan and Tasks can be docked. Then the chat list closes, and its rail toggle brings it back
+  once there is room (or closes Side Chat to make room). Last, when Side Chat and the dock still do not both fit,
+  the dock steps aside while Side Chat is open and comes back when it closes. The dock and Side Chat are what you
+  opened, so they win. Each panel's minimum is part of the row's own minimum width, so the dock shrinks before
+  anything is painted under it.
+- **Headers answer to their own width.** The chat header (`.chat-header`, below 760px) and the header of every
+  docked or popped-out pane (`.pane-header`, below 520px) are CSS size containers in `index.css`. When narrow,
+  their buttons drop their labels (`.chat-header-wide`, `.pane-header-label`) and keep their icons, tooltips and
+  aria-labels. Window-width breakpoints are not enough, because a docked pane makes the chat narrow in a wide
+  window. Rows of controls (the composer's folder, branch and mode, pane headers) wrap rather than run off the
+  edge, and the file editor keeps at least 160px of height whatever its header does.
+- **How it is checked.** `apps/desktop/scripts/lib/textFitProbe.mjs` finds text that spills past its box, is cut
+  off by any box that clips it without an ellipsis, runs off the window, or sits under another panel. Scrolling
+  areas (per axis), deliberate truncation, editors, terminals, hidden, inert and screen-reader-only text, closed
+  `<details>`, and popovers, menus and dialogs are skipped. The `text-fit` group of `test-code-workspace.mjs`
+  plants two problems to prove the probe sees them. It then probes Code, Cowork and Chat, the right sidebar, Side
+  Chat, the dock, Side Chat with the dock, and every Settings section at 900×600, 1280×820 and 1440×900, and fails
+  on any finding. With `FLEXCREW_TEST_TEXT_FIT=<file>` every screen any group takes a picture of is probed too, and
+  the findings are written to that file. `FLEXCREW_TEST_TEXT_FIT_REPORT_ONLY=1` lists the `text-fit` group's
+  findings instead of failing, for a first look after changing a panel.
+
 ## IPC Communication Architecture
 
 The Desktop UI communicates with the Node.js agent host via typed Electron IPC bridges (`apps/desktop/src/preload/index.ts`):

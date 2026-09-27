@@ -17,6 +17,16 @@
   }
 }
 
+/* The same for the header of a docked or popped-out pane (Changes, Timeline, File, Plan, Tasks, Tests). */
+.pane-header {
+  container-type: inline-size;
+}
+@container (max-width: 520px) {
+  .pane-header-label {
+    display: none !important;
+  }
+}
+
 /*
  * Window dragging. The macOS window has a hidden title bar, so the app must declare where it can be
  * dragged: a strip along the top edge plus any element marked .app-drag (e.g. page headers).

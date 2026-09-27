@@ -7,7 +7,7 @@ import { useSideChatComposer } from '../../hooks/useSideChatComposer.js';
 import { VoiceInputButton } from '../chat/attachments/VoiceInputButton.js';
 import { DictationStatusStrip } from '../chat/attachments/DictationStatusStrip.js';
 import { SideChatReplyActions } from './SideChatReplyActions.js';
-import { InSideChatContext } from '../../contexts/InSideChatContext.js';
+import { InSideChatContext, MainChatSessionContext } from '../../contexts/InSideChatContext.js';
 import { AttachmentStrip } from '../chat/attachments/AttachmentStrip.js';
 
 interface SideChatPanelProps {
@@ -151,9 +151,11 @@ export function SideChatPanel({ chat, mode, model, mainBusy, sessionName, mainTa
         )}
         <ChatHostProvider value={sideHost}>
           <InSideChatContext.Provider value={true}>
+          <MainChatSessionContext.Provider value={sessionName}>
             <ChatTranscript model={model} messages={chat.messages} streamText={chat.stream} processing={chat.busy}
               status="Working…" error={chat.error} compact timerKey={`side-chat:${chat.id ?? 'none'}`}
               footer={<InlinePrompts surface="side-chat" compact />} />
+          </MainChatSessionContext.Provider>
           </InSideChatContext.Provider>
         </ChatHostProvider>
       </div>

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_OPEN_FILES, NO_FILES, activateFile, closeFile, onlyOpen, openFile, tabLabels } from './openFiles.js';
+import { MAX_OPEN_FILES, NO_FILES, activateFile, closeFile, keepFiles, onlyOpen, openFile, tabLabels } from './openFiles.js';
 
 describe('open files', () => {
   it('adds a file as the front tab and brings an open one forward instead of duplicating it', () => {
@@ -52,6 +52,14 @@ describe('keeping unsaved work', () => {
     expect(next.paths).not.toContain('/p/f1.ts');
     const all = openFile(state, '/p/new.ts', state.paths);
     expect(all.paths).toHaveLength(MAX_OPEN_FILES + 1);
+  });
+
+  it('keeps only the named files, with the front one in front when it stays', () => {
+    const state = { paths: ['/a', '/b', '/c'], active: '/b' };
+    expect(keepFiles(state, ['/c', '/b'])).toEqual({ paths: ['/b', '/c'], active: '/b' });
+    expect(keepFiles(state, ['/c'])).toEqual({ paths: ['/c'], active: '/c' });
+    expect(keepFiles(state, [])).toBe(NO_FILES);
+    expect(keepFiles(state, ['/a', '/b', '/c'])).toBe(state);
   });
 
   it('forgets files that were closed', () => {

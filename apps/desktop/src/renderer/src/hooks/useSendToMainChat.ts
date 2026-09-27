@@ -1,8 +1,9 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useContext, useEffect, useState } from 'react';
+import { MainChatSessionContext } from '../contexts/InSideChatContext.js';
 import { useDesktopQueue } from '../lib/desktopQueue.js';
-import { canHandOver, textForMainComposer } from '../lib/sideChat.js';
+import { canHandOver, sentReplyKey, textForMainComposer } from '../lib/sideChat.js';
 
-// Replies already sent, so reopening Side Chat (which remounts the transcript) does not offer them again.
+// Replies already sent, by main chat (`sentReplyKey`), so reopening Side Chat (which remounts the transcript) does not offer them again.
 const sentReplies = new Set<string>();
 
 /**
@@ -13,11 +14,14 @@ const sentReplies = new Set<string>();
 export function useSendToMainChat(reply: string) {
   const queue = useDesktopQueue();
   const text = textForMainComposer(reply);
-  const [sent, setSent] = useState(() => !!text && sentReplies.has(text));
+  const key = text ? sentReplyKey(useContext(MainChatSessionContext), text) : null;
+  const [sent, setSent] = useState(() => !!key && sentReplies.has(key));
+  // The same view can come to show another chat's reply.
+  useEffect(() => { setSent(!!key && sentReplies.has(key)); }, [key]);
   const send = useCallback(() => {
-    if (!text || sentReplies.has(text) || !queue.submit(text)) return;
-    sentReplies.add(text);
+    if (!text || !key || sentReplies.has(key) || !queue.submit(text)) return;
+    sentReplies.add(key);
     setSent(true);
-  }, [queue, text]);
+  }, [queue, text, key]);
   return { available: canHandOver(reply), sent, send };
 }

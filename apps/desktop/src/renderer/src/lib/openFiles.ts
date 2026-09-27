@@ -39,6 +39,14 @@ export function closeFile(state: OpenFiles, path: string): OpenFiles {
   return { paths, active: paths[index] ?? paths[index - 1] ?? null };
 }
 
+/** Only the open files in `keep`, in their order; the one in front stays in front when it is kept. */
+export function keepFiles(state: OpenFiles, keep: readonly string[]): OpenFiles {
+  const paths = state.paths.filter(path => keep.includes(path));
+  if (paths.length === 0) return NO_FILES;
+  if (paths.length === state.paths.length) return state;
+  return { paths, active: state.active && paths.includes(state.active) ? state.active : paths[0]! };
+}
+
 const baseName = (path: string): string => path.split(/[/\\]/).filter(Boolean).pop() ?? path;
 
 /** Tab names: the file name, plus its folder when two open files share a name. */

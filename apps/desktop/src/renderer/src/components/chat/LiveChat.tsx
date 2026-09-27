@@ -15,7 +15,7 @@ export function LiveChat({ live }: { live: LiveChatController }) {
     <>
       <div aria-label="Messages" role="log" className="flex min-h-0 flex-1 flex-col overflow-y-auto">
         <ChatTranscript model={chat.state?.model} messages={live.messages} streamText={chat.streamText} processing={chat.processing}
-          status={chat.status} error={chat.error} compact />
+          status={chat.status} error={chat.error} compact timerKey={live.timerKey} />
       </div>
       {chat.approval && (
         <div role="alert" aria-label="Approval needed" className="shrink-0 border-t border-white/[0.08] bg-amber-500/10 px-3 py-2">

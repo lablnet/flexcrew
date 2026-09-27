@@ -33,7 +33,7 @@ pnpm --filter @flexcrew/server dev:fake-llm # optional: fake OpenAI-compatible m
 | Chats | Create, rename, pin, archive, delete, full-text search, history persisted in Postgres |
 | Editing | Edit a sent message into a new version, flip between versions (“‹ 2 / 3 ›”), Retry creates a new version of the prompt |
 | Attachments | Images (sent to vision models) and text files (inlined) with magic-byte checks, quotas, owner-only download |
-| Runs | Streaming replies over SSE, tool steps, cancel, resume after reload, history trimming to a budget, one run per chat |
+| Runs | Streaming replies over SSE, tool steps, cancel, resume after reload, history trimming to a budget, one run per chat, a running turn timer with "Took 1m 05s" afterwards (see `docs/desktop_modes.md`, Turn timer) |
 | Scale-out | Run events, heartbeats, cancellation and admission limits live in Postgres, so any API instance can serve any run |
 | BYOK | Per-user provider keys, encrypted at rest, write-only; endpoints guarded against SSRF (DNS-pinned, no redirects) |
 | Workspaces | Files in S3-compatible storage with path guard and quotas; editor in the web UI |

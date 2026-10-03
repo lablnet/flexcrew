@@ -15,12 +15,10 @@ import { AppErrorScreen, AppLoadingScreen, CommandPalette, useTheme } from '@fle
 import { useSessionTitles } from './hooks/useSessionTitles.js';
 import { useSessionActions } from './hooks/useSessionActions.js';
 import { useMessageBranching } from './hooks/useMessageBranching.js';
-import { MessageQueueProvider, useMessageQueue } from '@flexcrew/ui';
+import { useMessageQueue } from '@flexcrew/ui';
 import { sendTabFor } from './lib/navigation.js';
 import { isSlashCommand, type DesktopQueuedMessage } from './lib/desktopQueue.js';
 import { ipcErrorMessage } from './lib/ipcError.js';
-import { MessageBranchingProvider } from '@flexcrew/ui';
-import { SessionTitlesProvider } from './contexts/SessionTitlesContext.js';
 import { usePaletteItems } from './hooks/usePaletteItems.js';
 import { sessionTitle } from './lib/sessionTitle.js';
 import { useScheduleController } from './hooks/useScheduleController.js';
@@ -43,18 +41,12 @@ import { useTimeline } from './hooks/useTimeline.js';
 import { TimelineDialog } from './components/timeline/TimelineDialog.js';
 import { useWorkspaceDock } from './hooks/useWorkspaceDock.js';
 import { WorkspaceDock } from './components/dock/WorkspaceDock.js';
-import { FilePane } from './components/dock/FilePane.js';
-import { BrowserPane } from './components/dock/BrowserPane.js';
-import { PlanPane } from './components/dock/PlanPane.js';
-import { TasksPane } from './components/dock/TasksPane.js';
-import { TestsPane } from './components/dock/TestsPane.js';
 import { PopoutHost } from './components/dock/PopoutHost.js';
-import { canPopOut } from './lib/popout.js';
 import { PANE_TITLES } from './lib/layout/paneLayout.js';
-import { ChatViewPane } from './components/dock/ChatViewPane.js';
+import { DockPane, type DockPaneContent } from './components/dock/DockPane.js';
+import { AppProviders } from './components/shell/AppProviders.js';
 import { useChatView } from './hooks/useChatView.js';
 import { useBesideChat } from './hooks/useBesideChat.js';
-import { TerminalPane } from './components/terminal/TerminalDrawer.js';
 import type { PaneId } from './lib/layout/paneLayout.js';
 import { RemoteMachinesPanel } from './components/remote/RemoteMachinesPanel.js';
 import { SkillRecorderDialog } from './components/skills/SkillRecorderDialog.js';
@@ -65,23 +57,16 @@ import { WorktreeLossDialog } from './components/shell/WorktreeLossDialog.js';
 import { useSessionActivity } from './hooks/useSessionActivity.js';
 import { ApprovalModal } from './components/modals/ApprovalModal.js';
 import { QAModal } from './components/modals/QAModal.js';
-import { InlinePromptsProvider } from './contexts/InlinePromptsContext.js';
-import { MainChatSessionContext } from './contexts/InSideChatContext.js';
 import { usePendingPrompts } from './hooks/usePendingPrompts.js';
 import { ScheduleDialog } from './components/schedule/ScheduleDialog.js';
 import { useSideChat } from './hooks/useSideChat.js';
-import { SideChatLauncherContext } from './components/sideChat/SideChatLauncher.js';
 import { SideChatPanel } from './components/sideChat/SideChatPanel.js';
 import { mainChatTakesFiles } from './lib/sideChat.js';
 import { dockPlacement } from './lib/layout/dockPlacement.js';
 import { useSidePanels } from './hooks/useSidePanels.js';
-import { FileViewerProvider } from './contexts/FileViewerContext.js';
-import { DesktopChatHost } from './components/chat/DesktopChatHost.js';
-import { TerminalProvider } from './contexts/TerminalContext.js';
 import { modeRunsCommands } from './lib/terminal/terminalView.js';
 import { isCallSupportedForMode } from '@flexcrew/core/services/voice/index.js';
 import { useCrewWindowState } from './hooks/useCrewWindowState.js';
-import { VoiceCallProvider } from './components/voice/VoiceCallProvider.js';
 
 const sideChatModes = {
   cowork: { agent: 'cowork', label: 'Cowork' },
@@ -331,60 +316,65 @@ export function App() {
     covered: settings.open || filesPageShown, inCall: callCovering, sideChatTab: sideChat.open ? sideChat.activeTabId ?? null : null,
   });
   const appCovers = !!prompts.dialogApproval || !!prompts.dialogQA || schedule.dialogOpen || settings.open || callCovering || filesPageShown;
-  /** The content of a pane, drawn in the dock or (`inWindow`) in a window of its own. */
-  const renderPane = (pane: PaneId, visible: boolean, inWindow = false) => {
-    const leave = () => (inWindow ? windowClosed(pane) : dock.close(pane));
-    const windowing = canPopOut(pane) ? (inWindow ? { onDockBack: () => dockBack(pane) } : { onPopOut: () => popOut(pane) }) : {};
-    if (pane === 'browser') return state?.sessionName ? <BrowserPane sessionName={state.sessionName} covered={appCovers || !visible} onClose={undockBrowser} /> : null;
-    if (pane === 'chat') return <ChatViewPane view={chatView} live={besideChat} onOpenChat={navigation.selectSession} onClose={leave} {...windowing} />;
-    if (pane === 'tests') return <TestsPane sessionName={state?.sessionName} root={state?.worktree?.enabled ? state.worktree.path : state?.codeWorkspaceFolder} onClose={leave} />;
-    if (pane === 'tasks') return <TasksPane visible={visible} onClose={leave} {...windowing} />;
-    if (pane === 'plan') return <PlanPane todos={state?.todos ?? []} onClose={leave} {...windowing} />;
-    if (pane === 'changes') return <ChangesPane docked open pane={changesPane} pullRequest={isCodeChat ? pullRequest : undefined} busy={agent.processing} onClose={leave} {...windowing} />;
-    if (pane === 'timeline') return <TimelineDialog docked open timeline={timeline} busy={agent.processing} onClose={leave} {...windowing} />;
-    if (pane === 'terminal') return <TerminalPane onClose={leave} {...windowing} />;
-    return <FilePane onClose={leave} {...windowing} />;
+  /** What the panes show, in the dock or (`inWindow`) in a window of their own (`DockPane`). */
+  const paneContent: DockPaneContent = {
+    sessionName: state?.sessionName,
+    testsRoot: (state?.worktree?.enabled ? state.worktree.path : state?.codeWorkspaceFolder) ?? undefined,
+    todos: state?.todos ?? [],
+    busy: agent.processing,
+    appCovers,
+    chat: { view: chatView, live: besideChat, onOpenChat: navigation.selectSession },
+    changes: { pane: changesPane, pullRequest: isCodeChat ? pullRequest : undefined },
+    timeline,
+    onCloseBrowser: undockBrowser,
+    onClose: dock.close,
+    onWindowClosed: windowClosed,
+    onPopOut: popOut,
+    onDockBack: dockBack,
   };
+  const renderPane = (pane: PaneId, visible: boolean, inWindow = false) => <DockPane {...paneContent} pane={pane} visible={visible} inWindow={inWindow} />;
   const renderDockPane = (pane: PaneId, visible: boolean) => renderPane(pane, visible);
 
   if (!agent.ready) return <><AppLoadingScreen />{settingsPage}</>;
   if (!agent.state) return <><AppErrorScreen message={agent.error ?? 'Agent did not initialize.'} onRetry={() => void agent.retryInit()} onOpenSettings={() => settings.show()} />{settingsPage}</>;
 
   return (
-    <VoiceCallProvider
-      sessionName={agent.state.sessionName}
-      activeModel={agent.state.model ?? ''}
-      activeMode={agent.state.agentMode}
-      agentProcessing={agent.processing}
-      pendingApproval={agent.pendingApproval}
-      preferredInputDeviceId={voicePrefs?.voiceInputDeviceId || undefined}
-      preferredCameraDeviceId={voicePrefs?.voiceCameraDeviceId || undefined}
-      interruptBySpeaking={!!voicePrefs?.voiceInterruptBySpeaking}
-      callSummary={voicePrefs?.voiceCallSummary !== false}
-      announceChats={voicePrefs?.voiceAnnounceChats !== false}
-      chatActivity={activity}
-      chatTitle={chatTitleOf}
-      pushToTalkKey={voicePrefs?.voicePushToTalkKey ?? 'Alt+Space'}
-      inputDeviceId={voicePrefs?.voiceInputDeviceId ?? ''}
-      toggleCrew={crewWindow.toggle}
-      onInterrupt={agent.interrupt}
-      onOpenSettings={openVoiceSettings}
-      onCoveringChange={setCallCovering}
-      character={crewWindow.character}
-      customAvatarDataUrl={crewWindow.customAvatarDataUrl}
-      onApprove={agent.approve}
+    <AppProviders
+      sessionName={agent.state.sessionName ?? ''}
+      voice={{
+        sessionName: agent.state.sessionName,
+        activeModel: agent.state.model ?? '',
+        activeMode: agent.state.agentMode,
+        agentProcessing: agent.processing,
+        pendingApproval: agent.pendingApproval,
+        preferredInputDeviceId: voicePrefs?.voiceInputDeviceId || undefined,
+        preferredCameraDeviceId: voicePrefs?.voiceCameraDeviceId || undefined,
+        interruptBySpeaking: !!voicePrefs?.voiceInterruptBySpeaking,
+        callSummary: voicePrefs?.voiceCallSummary !== false,
+        announceChats: voicePrefs?.voiceAnnounceChats !== false,
+        chatActivity: activity,
+        chatTitle: chatTitleOf,
+        pushToTalkKey: voicePrefs?.voicePushToTalkKey ?? 'Alt+Space',
+        inputDeviceId: voicePrefs?.voiceInputDeviceId ?? '',
+        toggleCrew: crewWindow.toggle,
+        onInterrupt: agent.interrupt,
+        onOpenSettings: openVoiceSettings,
+        onCoveringChange: setCallCovering,
+        character: crewWindow.character,
+        customAvatarDataUrl: crewWindow.customAvatarDataUrl,
+        onApprove: agent.approve,
+      }}
+      sideChatLauncher={anchor ? sideChat : null}
+      files={{ docked: filesDocked, onDock: dockAvailable ? dockFiles : undefined, onShowDocked: dockFiles, sessionName: agent.state.sessionName, onPageShownChange: setFilesPageShown, pageCovered: settings.open || callCovering }}
+      terminal={{
+        sessionName: agent.state.sessionName, canOpenShell: agent.state.agentMode === 'build' && !agent.state.viewingScheduleRun && !!(agent.state.worktree?.path ?? agent.state.codeWorkspaceFolder), docked: terminalDocked, onDock: dockAvailable ? dockTerminal : undefined, onUndock: undockTerminal,
+      }}
+      canRunCommands={modeRunsCommands(agent.state.agentMode) && !agent.state.viewingScheduleRun}
+      titles={titleApi}
+      prompts={prompts.inline}
+      branching={messageBranching}
+      queue={messageQueue}
     >
-    <SideChatLauncherContext.Provider value={anchor ? sideChat : null}>
-      <FileViewerProvider docked={filesDocked} onDock={dockAvailable ? dockFiles : undefined} onShowDocked={dockFiles} sessionName={agent.state.sessionName} onPageShownChange={setFilesPageShown} pageCovered={settings.open || callCovering}>
-      <TerminalProvider sessionName={agent.state.sessionName}
-        canOpenShell={agent.state.agentMode === 'build' && !agent.state.viewingScheduleRun && !!(agent.state.worktree?.path ?? agent.state.codeWorkspaceFolder)}
-        docked={terminalDocked} onDock={dockAvailable ? dockTerminal : undefined} onUndock={undockTerminal}>
-      <DesktopChatHost canRunCommands={modeRunsCommands(agent.state.agentMode) && !agent.state.viewingScheduleRun}>
-      <SessionTitlesProvider value={titleApi}>
-      <InlinePromptsProvider value={prompts.inline}>
-      <MainChatSessionContext.Provider value={agent.state.sessionName ?? ''}>
-      <MessageBranchingProvider value={messageBranching}>
-      <MessageQueueProvider value={messageQueue}>
       <div className="h-full" inert={settings.open || filesPageShown}>
       <AppShell
         sidebarDisabled={sideChat.anyBusy}
@@ -428,66 +418,84 @@ export function App() {
         }
       >
         <MainContent
-          mainView={navigation.mainView}
-          activeTab={navigation.activeTab}
-          isDesignPage={navigation.isDesignPage}
-          isDiagramPage={navigation.isDiagramPage}
-          isDatahubPage={navigation.isDatahubPage}
-          browserCovered={appCovers}
-          browserDocked={browserDocked}
-          onDockBrowser={dockAvailable ? dockBrowser : undefined}
-          onCloseDockedBrowser={undockBrowser}
-          onShowDockedBrowser={dockBrowser}
-          onDockPlan={dockAvailable ? dockPlan : undefined}
-          onDockTasks={dockAvailable ? dockTasks : undefined}
-          showRightSidebar={panels.showRightSidebar}
-          onSidebarBrowserChange={panels.setSidebarBrowserOpen}
-          dedicatedPage={navigation.dedicatedPage}
           state={agent.state}
-          permissionMode={agent.state.permissionMode}
-          onSetPermissionMode={agent.setPermissionMode}
-          displayMessages={agent.displayMessages}
-          streamText={agent.streamText}
-          processing={agent.processing}
-          status={agent.status}
-          error={agent.error}
-          commands={agent.commands}
-          skills={agent.skills}
-          scheduleFormProps={schedule.formProps}
-          selectedSchedule={schedule.selected}
-          scheduleRuns={schedule.runs}
-          runsLoading={schedule.runsLoading}
-          runningScheduleIds={schedule.runningIds}
-          onSend={messageQueue.submit}
-          onInterrupt={messageQueue.stop}
-          onExportDesign={(format) => void exportDesign(format)}
-          onPatchCanvas={(patch) => void agent.patchDesignCanvas(patch)}
-          onExportDiagram={(format, options) => exportDiagram(format, options)}
-          onPatchDiagram={(patch) => void agent.patchDiagramDocument(patch)}
-          onRestoreDiagramRevision={(pageId, revisionId) => void agent.restoreDiagramRevision(pageId, revisionId)}
-          onPickWorkspace={(tab) => void agent.pickWorkspaceForTab(tab)}
-          pickingWorkspace={agent.pickingWorkspace}
-          onNavigateProjects={() => navigateToPage('projects')}
-          onSelectSchedule={schedule.setSelectedId}
-          onBackFromScheduleDetail={() => schedule.setSelectedId(null)}
-          onSaveSchedule={schedule.save}
-          onRunSchedule={schedule.run}
-          onRefreshRuns={() => {
-            if (schedule.selectedId) void schedule.refreshRuns(schedule.selectedId);
+          view={{
+            mainView: navigation.mainView,
+            activeTab: navigation.activeTab,
+            isDesignPage: navigation.isDesignPage,
+            isDiagramPage: navigation.isDiagramPage,
+            isDatahubPage: navigation.isDatahubPage,
+            dedicatedPage: navigation.dedicatedPage,
           }}
-          onViewScheduleRun={schedule.viewRun}
-          setMode={agent.setMode}
-          connectFolders={agent.connectFolders}
-          clearViewingScheduleRun={agent.clearViewingScheduleRun}
-          pickCoworkFolder={agent.pickCoworkFolder}
-          removeCoworkFolder={agent.removeCoworkFolder}
-          setCoworkPrimaryFolder={agent.setCoworkPrimaryFolder}
-          selectCoworkProject={agent.selectCoworkProject}
-          createCoworkProject={createCoworkProject}
-          updateCoworkProject={agent.updateCoworkProject}
-          deleteCoworkProject={agent.deleteCoworkProject}
-          openScheduleDialog={schedule.openDialog}
-          openSchedulePage={() => navigateToPage('schedule')}
+          layout={{
+            browserCovered: appCovers,
+            showRightSidebar: panels.showRightSidebar,
+            onSidebarBrowserChange: panels.setSidebarBrowserOpen,
+          }}
+          chat={{
+            displayMessages: agent.displayMessages,
+            streamText: agent.streamText,
+            processing: agent.processing,
+            status: agent.status,
+            error: agent.error,
+            commands: agent.commands,
+            skills: agent.skills,
+            onSend: messageQueue.submit,
+            onInterrupt: messageQueue.stop,
+            permissionMode: agent.state.permissionMode,
+            onSetPermissionMode: agent.setPermissionMode,
+          }}
+          workspace={{
+            onPickWorkspace: (tab) => void agent.pickWorkspaceForTab(tab),
+            pickingWorkspace: agent.pickingWorkspace,
+            setMode: agent.setMode,
+            connectFolders: agent.connectFolders,
+          }}
+          cowork={{
+            pickCoworkFolder: agent.pickCoworkFolder,
+            removeCoworkFolder: agent.removeCoworkFolder,
+            setCoworkPrimaryFolder: agent.setCoworkPrimaryFolder,
+            selectCoworkProject: agent.selectCoworkProject,
+            createCoworkProject,
+            updateCoworkProject: agent.updateCoworkProject,
+            deleteCoworkProject: agent.deleteCoworkProject,
+            onNavigateProjects: () => navigateToPage('projects'),
+          }}
+          schedules={{
+            scheduleFormProps: schedule.formProps,
+            selectedSchedule: schedule.selected,
+            scheduleRuns: schedule.runs,
+            runsLoading: schedule.runsLoading,
+            runningScheduleIds: schedule.runningIds,
+            onSelectSchedule: schedule.setSelectedId,
+            onBackFromScheduleDetail: () => schedule.setSelectedId(null),
+            onSaveSchedule: schedule.save,
+            onRunSchedule: schedule.run,
+            onRefreshRuns: () => {
+            if (schedule.selectedId) void schedule.refreshRuns(schedule.selectedId);
+          },
+            onViewScheduleRun: schedule.viewRun,
+            clearViewingScheduleRun: agent.clearViewingScheduleRun,
+            openScheduleDialog: schedule.openDialog,
+            openSchedulePage: () => navigateToPage('schedule'),
+          }}
+          design={{
+            onExportDesign: (format) => void exportDesign(format),
+            onPatchCanvas: (patch) => void agent.patchDesignCanvas(patch),
+          }}
+          diagram={{
+            onExportDiagram: (format, options) => exportDiagram(format, options),
+            onPatchDiagram: (patch) => void agent.patchDiagramDocument(patch),
+            onRestoreDiagramRevision: (pageId, revisionId) => void agent.restoreDiagramRevision(pageId, revisionId),
+          }}
+          dock={{
+            browserDocked,
+            onDockBrowser: dockAvailable ? dockBrowser : undefined,
+            onCloseDockedBrowser: undockBrowser,
+            onShowDockedBrowser: dockBrowser,
+            onDockPlan: dockAvailable ? dockPlan : undefined,
+            onDockTasks: dockAvailable ? dockTasks : undefined,
+          }}
         />
         {dockMounted && <WorkspaceDock hidden={!dockShown || !panels.showDock} layout={dock.layout} panes={dockPanes} onLayout={dock.setLayout} renderPane={renderDockPane} />}
         {mode && sideChat.open && (
@@ -538,15 +546,6 @@ export function App() {
       {prompts.dialogQA && (
         <QAModal qa={prompts.dialogQA} onSubmit={agent.submitQA} onCancel={agent.cancelQA} progress={prompts.progress} />
       )}
-      </MessageQueueProvider>
-      </MessageBranchingProvider>
-      </MainChatSessionContext.Provider>
-      </InlinePromptsProvider>
-      </SessionTitlesProvider>
-      </DesktopChatHost>
-      </TerminalProvider>
-      </FileViewerProvider>
-    </SideChatLauncherContext.Provider>
-    </VoiceCallProvider>
+    </AppProviders>
   );
 }

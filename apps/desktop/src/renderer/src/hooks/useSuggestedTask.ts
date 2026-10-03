@@ -1,8 +1,9 @@
 import { useCallback, useContext, useState } from 'react';
 import type { SuggestedTask } from '@flexcrew/core/services/sessions/suggestedTask.js';
-import { InSideChatContext } from '../contexts/InSideChatContext.js';
+import { InSideChatContext, MainChatSessionContext } from '../contexts/InSideChatContext.js';
 import { dispatchAppCommand } from '../lib/appCommands.js';
 import { useDesktopQueue } from '../lib/desktopQueue.js';
+import { createSessionMemory } from '../lib/sessionMemory.js';
 import { canHandOver, suggestedTaskHereAction } from '../lib/sideChat.js';
 
 export type SuggestedTaskState = 'open' | 'here' | 'started' | 'dismissed';
@@ -11,7 +12,8 @@ const DONE: Record<Exclude<SuggestedTaskState, 'open' | 'here'>, string> = {
   started: 'Opened in a new chat. Press Send there to start it.',
   dismissed: 'Dismissed',
 };
-const remembered = new Map<string, SuggestedTaskState>();
+// What was chosen on a card, by chat, so a transcript that remounts does not offer it again.
+const remembered = createSessionMemory<SuggestedTaskState>();
 
 /**
  * Actions of a suggested-task card. Both do only what the user could do by hand: "Do it here"
@@ -23,9 +25,10 @@ const remembered = new Map<string, SuggestedTaskState>();
 export function useSuggestedTask(task: SuggestedTask) {
   const queue = useDesktopQueue();
   const key = `${task.title}\n${task.prompt}`;
-  const [state, setLocal] = useState<SuggestedTaskState>(() => remembered.get(key) ?? 'open');
+  const chat = useContext(MainChatSessionContext);
+  const [state, setLocal] = useState<SuggestedTaskState>(() => remembered.get(chat, key) ?? 'open');
   const here = suggestedTaskHereAction(useContext(InSideChatContext));
-  const set = useCallback((next: SuggestedTaskState) => { remembered.set(key, next); setLocal(next); }, [key]);
+  const set = useCallback((next: SuggestedTaskState) => { remembered.set(chat, key, next); setLocal(next); }, [chat, key]);
 
   const canDoHere = canHandOver(task.prompt);
   return {

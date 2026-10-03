@@ -63,7 +63,31 @@ export function tabLabels(paths: readonly string[]): Record<string, string> {
   return labels;
 }
 
-/** The entries of `list` that are still open (a closed file's editor never reports again). */
-export function onlyOpen(list: readonly string[], paths: readonly string[]): readonly string[] {
-  return list.every(item => paths.includes(item)) ? list : list.filter(item => paths.includes(item));
+/** What an open file's editor reports: unsaved text, and whether closing it now would lose that text. */
+export interface FileChangesState {
+  dirty: boolean;
+  atRisk: boolean;
+}
+
+/** The latest report of each open file, by path. */
+export type FileChanges = Readonly<Record<string, FileChangesState>>;
+
+export const NO_CHANGES: FileChanges = {};
+
+/** `changes` with one editor's report; the same object when nothing changed. */
+export function recordChanges(changes: FileChanges, path: string, next: FileChangesState): FileChanges {
+  const known = changes[path];
+  if (known && known.dirty === next.dirty && known.atRisk === next.atRisk) return changes;
+  return { ...changes, [path]: next };
+}
+
+/** Only the reports of files that are still open; the same object when none was closed. */
+export function changesOfOpen(changes: FileChanges, paths: readonly string[]): FileChanges {
+  const kept = Object.entries(changes).filter(([path]) => paths.includes(path));
+  return kept.length === Object.keys(changes).length ? changes : Object.fromEntries(kept);
+}
+
+/** The open files whose report has `flag` set, in tab order. */
+export function filesWith(paths: readonly string[], changes: FileChanges, flag: keyof FileChangesState): readonly string[] {
+  return paths.filter(path => changes[path]?.[flag]);
 }

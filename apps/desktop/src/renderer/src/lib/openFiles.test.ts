@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_OPEN_FILES, NO_FILES, activateFile, closeFile, keepFiles, onlyOpen, openFile, tabLabels } from './openFiles.js';
+import { MAX_OPEN_FILES, NO_FILES, activateFile, closeFile, changesOfOpen, filesWith, keepFiles, openFile, recordChanges, tabLabels } from './openFiles.js';
 
 describe('open files', () => {
   it('adds a file as the front tab and brings an open one forward instead of duplicating it', () => {
@@ -62,9 +62,18 @@ describe('keeping unsaved work', () => {
     expect(keepFiles(state, ['/a', '/b', '/c'])).toBe(state);
   });
 
-  it('forgets files that were closed', () => {
-    const list = ['/a', '/b'];
-    expect(onlyOpen(list, ['/a', '/b', '/c'])).toBe(list);
-    expect(onlyOpen(list, ['/b'])).toEqual(['/b']);
+  it('records what editors report, and keeps the same object when nothing changed', () => {
+    const one = recordChanges({}, '/a', { dirty: true, atRisk: false });
+    expect(one).toEqual({ '/a': { dirty: true, atRisk: false } });
+    expect(recordChanges(one, '/a', { dirty: true, atRisk: false })).toBe(one);
+    expect(recordChanges(one, '/a', { dirty: true, atRisk: true })['/a']).toEqual({ dirty: true, atRisk: true });
+  });
+
+  it('forgets the reports of closed files and lists files by what they report', () => {
+    const changes = { '/a': { dirty: true, atRisk: true }, '/b': { dirty: true, atRisk: false } };
+    expect(changesOfOpen(changes, ['/a', '/b', '/c'])).toBe(changes);
+    expect(changesOfOpen(changes, ['/b'])).toEqual({ '/b': { dirty: true, atRisk: false } });
+    expect(filesWith(['/b', '/a', '/c'], changes, 'dirty')).toEqual(['/b', '/a']);
+    expect(filesWith(['/b', '/a', '/c'], changes, 'atRisk')).toEqual(['/a']);
   });
 });

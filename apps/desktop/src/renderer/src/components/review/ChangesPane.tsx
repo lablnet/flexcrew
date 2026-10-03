@@ -3,7 +3,7 @@ import { useDiffModelPruning } from '../../hooks/useDiffModelPruning.js';
 import { useTheme } from '@flexcrew/ui';
 import { MonacoDiffView } from './MonacoDiffView.js';
 import { reportModifiedSelection } from '../../lib/diffEditorBinding.js';
-import { DockButton, PaneDescription, PaneFrame, PaneTitle } from '../dock/PaneFrame.js';
+import { DockButton, PaneDescription, PaneFrame, PaneHeader, PaneIcon, PaneTitle } from '../dock/PaneFrame.js';
 import { Check, ClipboardCopy, GitCompare, MessageSquarePlus, RefreshCw, Trash2, Undo2, X } from 'lucide-react';
 import type { ChangesPaneController } from '../../hooks/useChangesPane.js';
 import type { PullRequestController } from '../../hooks/usePullRequest.js';
@@ -45,9 +45,9 @@ export function ChangesPane({ open, pane, pullRequest, busy, onClose, docked, on
   return (
     <PaneFrame docked={docked} label="Changes" onClose={onClose}
       dialogClassName="!max-w-[min(96vw,1500px)] w-[96vw] h-[90vh] !p-0 overflow-hidden flex flex-col gap-0 bg-surface-sidebar border-white/10 text-white shadow-2xl [&>button[aria-label=Close]]:hidden [&>button:last-child]:hidden">
-        <div className="pane-header flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1.5 py-2 border-b border-white/[0.08] bg-surface-elevated px-4">
+        <PaneHeader spread>
           <div className="flex min-w-[10rem] flex-1 items-center gap-2.5">
-            <div className="grid size-8 shrink-0 place-items-center rounded-lg bg-indigo-500/15 text-indigo-300"><GitCompare size={18} /></div>
+            <PaneIcon><GitCompare size={18} /></PaneIcon>
             <div className="min-w-0">
               <PaneTitle docked={docked} className="m-0 text-sm font-semibold text-white">Changes</PaneTitle>
               <PaneDescription docked={docked} className="m-0 mt-0.5 truncate text-[11px] text-subtle">
@@ -69,7 +69,7 @@ export function ChangesPane({ open, pane, pullRequest, busy, onClose, docked, on
             </button>
             <button type="button" onClick={onClose} aria-label="Close changes" title={docked ? 'Close this pane' : 'Close (Esc)'} className="grid size-8 cursor-pointer place-items-center rounded-lg text-subtle transition hover:bg-white/[0.08] hover:text-white"><X size={17} /></button>
           </div>
-        </div>
+        </PaneHeader>
         {pullRequest && <PullRequestBar pr={pullRequest} />}
 
         {pane.error && <p role="alert" className="m-0 shrink-0 border-b border-white/[0.06] bg-amber-500/10 px-4 py-1.5 text-xs text-amber-300">{pane.error}</p>}

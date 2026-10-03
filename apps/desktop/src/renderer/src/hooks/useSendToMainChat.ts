@@ -1,10 +1,12 @@
 import { useCallback, useContext, useEffect, useState } from 'react';
 import { MainChatSessionContext } from '../contexts/InSideChatContext.js';
 import { useDesktopQueue } from '../lib/desktopQueue.js';
-import { canHandOver, sentReplyKey, textForMainComposer } from '../lib/sideChat.js';
+import { createSessionMemory } from '../lib/sessionMemory.js';
+import { canHandOver, textForMainComposer } from '../lib/sideChat.js';
 
-// Replies already sent, by main chat (`sentReplyKey`), so reopening Side Chat (which remounts the transcript) does not offer them again.
-const sentReplies = new Set<string>();
+// Replies already sent, by the main chat they went to, so reopening Side Chat (which remounts the transcript)
+// does not offer them again. The same words in another chat are a different reply and can still be sent there.
+const sentReplies = createSessionMemory<true>();
 
 /**
  * Sends a Side Chat reply to the main chat as a new message, through the main chat's queue (so it
@@ -14,14 +16,15 @@ const sentReplies = new Set<string>();
 export function useSendToMainChat(reply: string) {
   const queue = useDesktopQueue();
   const text = textForMainComposer(reply);
-  const key = text ? sentReplyKey(useContext(MainChatSessionContext), text) : null;
-  const [sent, setSent] = useState(() => !!key && sentReplies.has(key));
+  const mainChat = useContext(MainChatSessionContext);
+  const wasSent = !!text && sentReplies.get(mainChat, text) === true;
+  const [sent, setSent] = useState(wasSent);
   // The same view can come to show another chat's reply.
-  useEffect(() => { setSent(!!key && sentReplies.has(key)); }, [key]);
+  useEffect(() => { setSent(wasSent); }, [wasSent]);
   const send = useCallback(() => {
-    if (!text || !key || sentReplies.has(key) || !queue.submit(text)) return;
-    sentReplies.add(key);
+    if (!text || sentReplies.get(mainChat, text) || !queue.submit(text)) return;
+    sentReplies.set(mainChat, text, true);
     setSent(true);
-  }, [queue, text, key]);
+  }, [queue, text, mainChat]);
   return { available: canHandOver(reply), sent, send };
 }

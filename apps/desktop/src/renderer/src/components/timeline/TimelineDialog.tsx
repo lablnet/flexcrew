@@ -2,7 +2,7 @@ import { PaneWindowButton } from '../dock/PaneWindowButton.js';
 import { useDiffModelPruning } from '../../hooks/useDiffModelPruning.js';
 import { useTheme } from '@flexcrew/ui';
 import { MonacoDiffView } from '../review/MonacoDiffView.js';
-import { DockButton, PaneDescription, PaneFrame, PaneTitle } from '../dock/PaneFrame.js';
+import { DockButton, PaneDescription, PaneFrame, PaneHeader, PaneIcon, PaneTitle } from '../dock/PaneFrame.js';
 import { GitFork, History, Undo2, X } from 'lucide-react';
 import type { TimelineController } from '../../hooks/useTimeline.js';
 import { editorLanguage } from '../../lib/fileEditor.js';
@@ -37,8 +37,8 @@ export function TimelineDialog({ open, timeline, busy, onClose, docked, onDock, 
   return (
     <PaneFrame docked={docked} label="Timeline" onClose={onClose}
       dialogClassName="!max-w-[min(96vw,1400px)] w-[96vw] h-[86vh] !p-0 overflow-hidden flex flex-col gap-0 bg-surface-sidebar border-white/10 text-white shadow-2xl">
-        <div className="pane-header flex min-h-14 shrink-0 flex-wrap items-center gap-x-2.5 gap-y-1.5 py-2 border-b border-white/[0.08] bg-surface-elevated px-4">
-          <div className="grid size-8 shrink-0 place-items-center rounded-lg bg-indigo-500/15 text-indigo-300"><History size={17} /></div>
+        <PaneHeader>
+          <PaneIcon><History size={17} /></PaneIcon>
           <div className="min-w-[8rem] flex-1">
             <PaneTitle docked={docked} className="m-0 text-sm font-semibold text-white">Timeline</PaneTitle>
             <PaneDescription docked={docked} className="m-0 mt-0.5 truncate text-[11px] text-subtle">
@@ -65,7 +65,7 @@ export function TimelineDialog({ open, timeline, busy, onClose, docked, onDock, 
             </button>
           )}
           {docked && <button type="button" onClick={onClose} aria-label="Close timeline" title="Close this pane" className="grid size-8 cursor-pointer place-items-center rounded-lg text-subtle transition hover:bg-white/[0.08] hover:text-white"><X size={17} /></button>}
-        </div>
+        </PaneHeader>
         {timeline.confirmRestore !== null && turn && timeline.confirmRestore === turn.index && (
           <p role="alert" className="m-0 shrink-0 border-b border-white/[0.08] px-4 py-1.5 text-[11px] text-amber-300">
             This replaces files that later turns changed with how they were after turn {turn.index + 1}. Anything you edited yourself in those files since is replaced too; every replaced file is saved first in .flexcrew/rewind-backups. Press Confirm restore to go on.

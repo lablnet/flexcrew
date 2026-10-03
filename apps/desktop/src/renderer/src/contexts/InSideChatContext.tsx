@@ -6,5 +6,8 @@ import { createContext } from 'react';
  */
 export const InSideChatContext = createContext(false);
 
-/** The conversation a Side Chat branches from (its "main chat"); empty outside Side Chat. */
+/**
+ * The open chat: the conversation cards in its transcript act on, and the "main chat" a Side Chat
+ * branches from. Empty where no chat is open (a chat in its own window keeps its own memory).
+ */
 export const MainChatSessionContext = createContext('');

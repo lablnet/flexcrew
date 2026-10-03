@@ -1,12 +1,9 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'react';
 import { FilesPage } from '../components/files/FilesPage.js';
-import { NO_FILES, activateFile, closeFile as closeTab, keepFiles, onlyOpen, openFile as openTab, type OpenFiles } from '../lib/openFiles.js';
+import { useOpenFiles } from '../hooks/useOpenFiles.js';
+import type { FileChangesState } from '../lib/openFiles.js';
 
-/** What an open file's editor reports: unsaved text, and whether closing it now would lose that text. */
-export interface FileChangesState {
-  dirty: boolean;
-  atRisk: boolean;
-}
+export type { FileChangesState } from '../lib/openFiles.js';
 
 interface FileViewerContextValue {
   openFile: (filePath: string) => void;
@@ -65,61 +62,7 @@ interface FileViewerProviderProps {
 }
 
 export function FileViewerProvider({ docked = false, onDock, onShowDocked, sessionName, onPageShownChange, pageCovered = false, children }: FileViewerProviderProps) {
-  const [files, setFiles] = useState<OpenFiles>(NO_FILES);
-  const [changes, setChanges] = useState<Readonly<Record<string, FileChangesState>>>({});
-
-  const dirtyFiles = useMemo(() => onlyOpen(files.paths.filter(path => changes[path]?.dirty), files.paths), [files.paths, changes]);
-  const atRiskFiles = useMemo(() => onlyOpen(files.paths.filter(path => changes[path]?.atRisk), files.paths), [files.paths, changes]);
-  const atRiskRef = useRef(atRiskFiles);
-  atRiskRef.current = atRiskFiles;
-
-  // Files belong to one chat: another chat starts with none open. On the Files page, a file whose
-  // changes would be lost stays open (its editor keeps the text), so a chat that changes underneath
-  // (a deep link, a scheduled run) cannot drop them unasked. Docked files go with their chat's dock.
-  const firstSession = useRef(true);
-  const dockedRef = useRef(docked);
-  dockedRef.current = docked;
-  useEffect(() => {
-    if (firstSession.current) { firstSession.current = false; return; }
-    setFiles(current => (dockedRef.current ? NO_FILES : keepFiles(current, atRiskRef.current)));
-  }, [sessionName]);
-
-  // Files that leave the dock for any reason but a new open (another mode without a dock, the
-  // pane closed) are closed, rather than jumping onto the Files page over the app.
-  const previousDocked = useRef(docked);
-  useEffect(() => {
-    if (previousDocked.current && !docked) setFiles(NO_FILES);
-    previousDocked.current = docked;
-  }, [docked]);
-
-
-  const openFile = useCallback((filePath: string) => {
-    if (!filePath || filePath === '/dev/null') return;
-    // The dock and the Files page both keep every open file as a tab; the cap never closes unsaved work.
-    setFiles(current => openTab(current, filePath, atRiskRef.current));
-    if (docked) onShowDocked?.();
-  }, [docked, onShowDocked]);
-
-  const closeFile = useCallback((filePath?: string) => {
-    setFiles(current => (filePath ?? current.active ? closeTab(current, (filePath ?? current.active)!) : current));
-  }, []);
-  const closeAll = useCallback(() => setFiles(NO_FILES), []);
-  const activate = useCallback((filePath: string) => setFiles(current => activateFile(current, filePath)), []);
-  const reportFile = useCallback((filePath: string, next: FileChangesState) => {
-    setChanges(current => {
-      const known = current[filePath];
-      if (known && known.dirty === next.dirty && known.atRisk === next.atRisk) return current;
-      return { ...current, [filePath]: next };
-    });
-  }, []);
-
-  // Reports of closed files are dropped; a file opened again reports afresh from its editor.
-  useEffect(() => {
-    setChanges(current => {
-      const kept = Object.fromEntries(Object.entries(current).filter(([path]) => files.paths.includes(path)));
-      return Object.keys(kept).length === Object.keys(current).length ? current : kept;
-    });
-  }, [files.paths]);
+  const { files, dirtyFiles, atRiskFiles, openFile, closeFile, closeAll, activate, reportFile } = useOpenFiles({ docked, onShowDocked, sessionName });
 
   const value = useMemo(
     () => ({ openFile, closeFile, closeAll, activate, activeFilePath: files.active, openFiles: files.paths, dirtyFiles, atRiskFiles, reportFile }),

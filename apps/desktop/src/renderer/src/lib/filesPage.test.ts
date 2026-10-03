@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { filesLostBy, leavesOnEscape, unsavedChangesText } from './filesPage.js';
+import { dropChangesLabel, filesLostBy, leavesOnEscape, unsavedChangesText } from './filesPage.js';
 
 const key = (target: unknown, extra: Partial<{ key: string; defaultPrevented: boolean }> = {}) =>
   ({ key: 'Escape', defaultPrevented: false, target: target as EventTarget, ...extra });
@@ -32,5 +32,11 @@ describe('leavesOnEscape', () => {
     expect(leavesOnEscape(key(inside(null)), false, true)).toBe(false);
     expect(leavesOnEscape(key(inside(null), { defaultPrevented: true }), false)).toBe(false);
     expect(leavesOnEscape(key(inside(null), { key: 'Enter' }), false)).toBe(false);
+  });
+
+  it('names the button after what would be done', () => {
+    expect(dropChangesLabel({ kind: 'leave' })).toBe('Leave and drop changes');
+    expect(dropChangesLabel({ kind: 'dock' })).toBe('Dock and drop changes');
+    expect(dropChangesLabel({ kind: 'close', path: '/a' })).toBe('Close and drop changes');
   });
 });

@@ -21,11 +21,18 @@ export const RIGHT_SIDEBAR_MIN_WIDTH = 240;
 /** The narrowest the dock gets. */
 export const DOCK_MIN_WIDTH = 300;
 
-const RAIL_WIDTH = 56;
-const RAIL_WIDE_WIDTH = 192;
-const CHAT_LIST_WIDTH = 256;
-/** Side Chat is `clamp(280px, 29vw, 420px)` wide. */
-const sideChatWidth = (windowWidth: number) => Math.min(420, Math.max(280, Math.round(windowWidth * 0.29)));
+// The widths below are the ones the panels are drawn with: each component takes its width from
+// here, so this rule and the page cannot disagree.
+/** The icon rail, and the rail with names beside its icons. */
+export const RAIL_WIDTH = 56;
+export const RAIL_WIDE_WIDTH = 192;
+/** The chat list. */
+export const CHAT_LIST_WIDTH = 256;
+/** Side Chat takes a share of the window, within limits. */
+const SIDE_CHAT = { min: 280, percent: 29, max: 420 };
+/** Side Chat's width as CSS. */
+export const SIDE_CHAT_WIDTH_CSS = `clamp(${SIDE_CHAT.min}px, ${SIDE_CHAT.percent}vw, ${SIDE_CHAT.max}px)`;
+const sideChatWidth = (windowWidth: number) => Math.min(SIDE_CHAT.max, Math.max(SIDE_CHAT.min, Math.round((windowWidth * SIDE_CHAT.percent) / 100)));
 /** Borders and the shell's own spacing. */
 const GUTTER = 16;
 

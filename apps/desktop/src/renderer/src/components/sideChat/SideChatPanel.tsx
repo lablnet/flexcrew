@@ -7,8 +7,9 @@ import { useSideChatComposer } from '../../hooks/useSideChatComposer.js';
 import { VoiceInputButton } from '../chat/attachments/VoiceInputButton.js';
 import { DictationStatusStrip } from '../chat/attachments/DictationStatusStrip.js';
 import { SideChatReplyActions } from './SideChatReplyActions.js';
-import { InSideChatContext, MainChatSessionContext } from '../../contexts/InSideChatContext.js';
+import { InSideChatContext } from '../../contexts/InSideChatContext.js';
 import { AttachmentStrip } from '../chat/attachments/AttachmentStrip.js';
+import { SIDE_CHAT_WIDTH_CSS } from '../../lib/layout/sidePanels.js';
 
 interface SideChatPanelProps {
   chat: ReturnType<typeof useSideChat>;
@@ -54,8 +55,9 @@ export function SideChatPanel({ chat, mode, model, mainBusy, sessionName, mainTa
     <aside
       data-prompt-surface="side-chat"
       id="side-chat-panel"
+      style={{ width: SIDE_CHAT_WIDTH_CSS }}
       aria-labelledby="side-chat-title"
-      className={`${chat.open ? 'flex' : 'hidden'} h-full min-h-0 w-[clamp(280px,29vw,420px)] shrink-0 flex-col border-l border-white/[0.06] bg-surface-sidebar text-white`}
+      className={`${chat.open ? 'flex' : 'hidden'} h-full min-h-0 shrink-0 flex-col border-l border-white/[0.06] bg-surface-sidebar text-white`}
       onKeyDown={event => {
         if (event.key === 'Escape' && !event.defaultPrevented) { event.stopPropagation(); close(); }
       }}
@@ -151,11 +153,9 @@ export function SideChatPanel({ chat, mode, model, mainBusy, sessionName, mainTa
         )}
         <ChatHostProvider value={sideHost}>
           <InSideChatContext.Provider value={true}>
-          <MainChatSessionContext.Provider value={sessionName}>
             <ChatTranscript model={model} messages={chat.messages} streamText={chat.stream} processing={chat.busy}
               status="Working…" error={chat.error} compact timerKey={`side-chat:${chat.id ?? 'none'}`}
               footer={<InlinePrompts surface="side-chat" compact />} />
-          </MainChatSessionContext.Provider>
           </InSideChatContext.Provider>
         </ChatHostProvider>
       </div>

@@ -3,6 +3,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TurnStatusLine } from '../components/TurnStatusLine.js';
 import { rekeyTurnTimer, resetTurnTimers, useTurnTimer } from '../hooks/useTurnTimer.js';
+import { createTurnClockStore } from './turnClockStore.js';
 import { IDLE_CLOCK, formatElapsed, leaveClock, nextClock, turnTimerText } from './turnTimer.js';
 
 describe('formatElapsed', () => {
@@ -91,5 +92,36 @@ describe('useTurnTimer', () => {
     rekeyTurnTimer('new', 'chat-1');
     expect(render(true, 'chat-1')).toContain('>2s<');
     expect(render(false, 'new')).toBe('');
+  });
+});
+
+describe('turn clock store', () => {
+  it('keeps one clock per chat, forgets a deleted one and moves one to a new key', () => {
+    const store = createTurnClockStore();
+    store.observe('a', true, 1000);
+    store.observe('b', true, 2000);
+    expect(store.observe('a', true, 5000).startedAt).toBe(1000);
+    store.forget('a');
+    expect(store.observe('a', true, 6000).startedAt).toBe(6000);
+    store.rekey('b', 'c');
+    expect(store.observe('c', true, 7000).startedAt).toBe(2000);
+    expect(store.observe('b', false, 7000)).toEqual(IDLE_CLOCK);
+  });
+
+  it('drops the chat seen longest ago when it is full', () => {
+    const store = createTurnClockStore(2);
+    store.observe('a', true, 1);
+    store.observe('b', true, 2);
+    store.observe('a', true, 3);
+    store.observe('c', true, 4);
+    expect(store.observe('a', true, 5).startedAt).toBe(1);
+    expect(store.observe('b', true, 6).startedAt).toBe(6);
+  });
+
+  it('marks a running turn as away when its chat leaves the screen', () => {
+    const store = createTurnClockStore();
+    store.observe('a', true, 1000);
+    store.leave('a');
+    expect(store.observe('a', false, 9000).lastDurationMs).toBeNull();
   });
 });

@@ -1,4 +1,3 @@
-import { useEffect } from 'react';
 import { useAppCommands } from '../hooks/useAppCommands.js';
 import { CHAT_MIN_WIDTH, RIGHT_SIDEBAR_MIN_WIDTH } from '../lib/layout/sidePanels.js';
 import { useSidebarBrowser } from '../hooks/useSidebarBrowser.js';
@@ -154,19 +153,17 @@ export function MainContent(props: MainContentProps) {
 
   const activeProject = state.coworkProjects.find((p) => p.id === state.coworkProjectId);
   // A browser in the dock is the one browser of this chat: asking for it brings that pane forward.
-  const sidebarBrowser = useSidebarBrowser({ sessionName: state.sessionName, docked: !!props.browserDocked, onShowDocked: props.onShowDockedBrowser });
-  const { open: browserOpen, show: showBrowser } = sidebarBrowser;
+  const hasSidePanel = mainView === 'cowork' || mainView === 'code';
+  const sidebarBrowser = useSidebarBrowser({ sessionName: state.sessionName, docked: !!props.browserDocked, onShowDocked: props.onShowDockedBrowser, active: hasSidePanel, onShownChange: props.onSidebarBrowserChange });
+  const { show: showBrowser } = sidebarBrowser;
   useAppCommands((command) => {
     if (command.type === 'open-browser') showBrowser();
   });
   // Handing the browser to the dock: it leaves the side panel so only one of them shows the page.
   const dockBrowser = props.onDockBrowser ? () => { sidebarBrowser.close(); props.onDockBrowser?.(); } : undefined;
-  const sidebarBrowserOpen = browserOpen && !props.browserDocked;
+  const sidebarBrowserOpen = sidebarBrowser.shown;
   // The layout already made what room it could for a sidebar that holds the browser (`sidePanelLayout`).
-  const rightSidebarShown = (mainView === 'cowork' || mainView === 'code') && props.showRightSidebar !== false;
-  const wantsSidebarForBrowser = sidebarBrowserOpen && (mainView === 'cowork' || mainView === 'code');
-  const { onSidebarBrowserChange } = props;
-  useEffect(() => { onSidebarBrowserChange?.(wantsSidebarForBrowser); }, [wantsSidebarForBrowser, onSidebarBrowserChange]);
+  const rightSidebarShown = hasSidePanel && props.showRightSidebar !== false;
 
   return (
     <div className="flex flex-1 min-h-0" style={{ minWidth: CHAT_MIN_WIDTH + (rightSidebarShown ? RIGHT_SIDEBAR_MIN_WIDTH : 0) }}>

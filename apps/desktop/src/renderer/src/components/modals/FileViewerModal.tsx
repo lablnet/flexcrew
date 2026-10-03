@@ -1,13 +1,12 @@
-import { useEffect } from 'react';
 import { useTheme, useCopyToClipboard } from '@flexcrew/ui';
 import Editor, { loader } from '@monaco-editor/react';
 import * as monaco from 'monaco-editor';
 import { ExternalLink, FolderSearch, X, Copy, Check, FileCode } from 'lucide-react';
-import { DockButton, PaneDescription, PaneFrame, PaneTitle } from '../dock/PaneFrame.js';
+import { DockButton, PaneDescription, PaneFrame, PaneHeader, PaneIcon, PaneTitle } from '../dock/PaneFrame.js';
 import { useFileEditor } from '../../hooks/useFileEditor.js';
 import { useSystemFileActions } from '../../hooks/useSystemFileActions.js';
 import type { FileChangesState } from '../../contexts/FileViewerContext.js';
-import { conflictMessage, editorLanguage, fileStatus, wouldLoseChanges, type FileStatusTone } from '../../lib/fileEditor.js';
+import { conflictMessage, editorLanguage, fileStatus, type FileStatusTone } from '../../lib/fileEditor.js';
 
 // Configure monaco to use the local bundled instance instead of requesting remote CDN
 loader.config({ monaco });
@@ -33,14 +32,11 @@ const toneClass: Record<FileStatusTone, string> = { muted: 'text-subtle', ok: 't
  */
 export function FileViewerModal({ filePath, onClose, docked, onDock, label = 'File', onChangesState }: FileViewerModalProps) {
   const { resolvedMode } = useTheme();
-  const editor = useFileEditor(filePath);
+  const editor = useFileEditor(filePath, onChangesState);
   const systemFiles = useSystemFileActions();
   const { copied, copy } = useCopyToClipboard();
   const { state } = editor;
 
-  const { dirty } = editor;
-  const atRisk = wouldLoseChanges(state, editor.autoSave);
-  useEffect(() => { onChangesState?.({ dirty, atRisk }); }, [dirty, atRisk, onChangesState]);
 
   if (!filePath) return null;
 
@@ -53,11 +49,11 @@ export function FileViewerModal({ filePath, onClose, docked, onDock, label = 'Fi
   return (
     <PaneFrame docked={docked} label={label} onClose={close}
       dialogClassName="!max-w-5xl w-[94vw] h-[86vh] !p-0 overflow-hidden flex flex-col gap-0 bg-surface-sidebar border-white/10 text-white shadow-2xl [&>button[aria-label=Close]]:hidden [&>button:last-child]:hidden">
-        <div className="pane-header flex min-h-14 shrink-0 flex-wrap items-center justify-between gap-x-3 gap-y-1.5 py-2 border-b border-white/[0.08] bg-surface-elevated px-4">
+        <PaneHeader spread>
           <div className="flex min-w-[10rem] flex-1 items-center gap-2.5">
-            <div className="grid size-8 shrink-0 place-items-center rounded-lg bg-indigo-500/15 text-indigo-300">
+            <PaneIcon>
               <FileCode size={18} />
-            </div>
+            </PaneIcon>
             <div className="min-w-0 flex-1">
               <PaneTitle docked={docked} className="m-0 flex items-center gap-2 truncate text-sm font-semibold text-white">
                 <span className="truncate">{fileName}</span>
@@ -101,7 +97,7 @@ export function FileViewerModal({ filePath, onClose, docked, onDock, label = 'Fi
               <X size={17} />
             </button>
           </div>
-        </div>
+        </PaneHeader>
 
         {ready?.readOnlyReason && (
           <p className="m-0 shrink-0 border-b border-white/[0.06] bg-white/[0.02] px-4 py-1.5 text-xs text-subtle">{ready.readOnlyReason}</p>

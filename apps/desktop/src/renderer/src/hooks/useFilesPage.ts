@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useFileViewer } from '../contexts/FileViewerContext.js';
-import { filesLostBy, leavesOnEscape, unsavedChangesText, type FilesPageAction } from '../lib/filesPage.js';
+import { dropChangesLabel, filesLostBy, leavesOnEscape, unsavedChangesText, type FilesPageAction } from '../lib/filesPage.js';
 import { useFileTabs } from './useFileTabs.js';
 
 interface FilesPageOptions {
@@ -61,7 +61,7 @@ export function useFilesPage({ onDock, covered }: FilesPageOptions) {
     leave: () => request({ kind: 'leave' }),
     dock: onDock ? () => request({ kind: 'dock' }) : undefined,
     close: (path: string) => request({ kind: 'close', path }),
-    pending: pending ? { text: unsavedChangesText(pending.action, pending.lost, tabs.labels), label: pending.action.kind === 'close' ? 'Close and drop changes' : pending.action.kind === 'dock' ? 'Dock and drop changes' : 'Leave and drop changes' } : null,
+    pending: pending ? { text: unsavedChangesText(pending.action, pending.lost, tabs.labels), label: dropChangesLabel(pending.action) } : null,
     keepEditing: () => setPending(null),
     dropChanges: () => { if (pending) run(pending.action); setPending(null); },
   };

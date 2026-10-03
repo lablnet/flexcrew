@@ -13,6 +13,13 @@ export function filesLostBy(action: FilesPageAction, atRisk: readonly string[]):
   return action.kind === 'close' ? atRisk.filter(path => path === action.path) : atRisk;
 }
 
+const DROP_LABEL: Record<FilesPageAction['kind'], string> = { leave: 'Leave and drop changes', dock: 'Dock and drop changes', close: 'Close and drop changes' };
+
+/** The button that goes ahead with `action` and loses the changes. */
+export function dropChangesLabel(action: FilesPageAction): string {
+  return DROP_LABEL[action.kind];
+}
+
 const ACTION_WORD: Record<FilesPageAction['kind'], string> = { leave: 'Leave', dock: 'Dock them', close: 'Close it' };
 
 /** The question shown before unsaved changes are dropped. */

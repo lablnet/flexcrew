@@ -66,15 +66,15 @@ import { useSessionActivity } from './hooks/useSessionActivity.js';
 import { ApprovalModal } from './components/modals/ApprovalModal.js';
 import { QAModal } from './components/modals/QAModal.js';
 import { InlinePromptsProvider } from './contexts/InlinePromptsContext.js';
+import { MainChatSessionContext } from './contexts/InSideChatContext.js';
 import { usePendingPrompts } from './hooks/usePendingPrompts.js';
 import { ScheduleDialog } from './components/schedule/ScheduleDialog.js';
 import { useSideChat } from './hooks/useSideChat.js';
 import { SideChatLauncherContext } from './components/sideChat/SideChatLauncher.js';
 import { SideChatPanel } from './components/sideChat/SideChatPanel.js';
 import { mainChatTakesFiles } from './lib/sideChat.js';
-import { sidePanelLayout } from './lib/layout/sidePanels.js';
-import { useWindowWidth } from './hooks/useWindowWidth.js';
-import { useRailLabels } from './hooks/useRailLabels.js';
+import { dockPlacement } from './lib/layout/dockPlacement.js';
+import { useSidePanels } from './hooks/useSidePanels.js';
 import { FileViewerProvider } from './contexts/FileViewerContext.js';
 import { DesktopChatHost } from './components/chat/DesktopChatHost.js';
 import { TerminalProvider } from './contexts/TerminalContext.js';
@@ -165,8 +165,6 @@ export function App() {
     isCommand: isSlashCommand,
     describeFailure: describeSendFailure,
   });
-  const windowWidth = useWindowWidth();
-  const [railWide] = useRailLabels();
 
   const schedule = useScheduleController({
     schedules: agent.state?.schedules,
@@ -197,27 +195,24 @@ export function App() {
   // Panes docked beside the chat (Code and Cowork chats). A docked pane is not also shown as a dialog.
   const dock = useWorkspaceDock(state?.sessionName);
   // Panes moved out of the dock into a window of their own (this session only; a closed window just closes the pane).
-  const { popped, isPopped, popOut, windowClosed, dockBack, showPane, closeAllWindows } = useWorkspacePopouts(dock);
-  // The open chat can have a dock (Code and Cowork chats); it is on screen only while that chat's page is.
-  const dockChat = isCodeChat || state?.agentMode === 'cowork';
-  const dockAvailable = dockChat && (navigation.mainView === 'code' || navigation.mainView === 'cowork');
-  // A pane stays in the dock while another page of the same chat is in front (the dock is only hidden then,
-  // so a docked file keeps its unsaved text); a pane in a window of its own exists only with the chat's page.
-  const inDock = (pane: PaneId) => (dockChat && dock.isOpen(pane)) || (dockAvailable && isPopped(pane));
-  // "Docked" also covers a pane in a window of its own: it is shown there, not as a dialog or a drawer as well.
-  const changesDocked = inDock('changes');
-  const timelineDocked = isCodeChat && inDock('timeline');
-  const terminalDocked = inDock('terminal');
-  const filesDocked = inDock('files');
+  const { popped, popOut, windowClosed, dockBack, showPane, closeAllWindows } = useWorkspacePopouts(dock);
+  // Where the dock is and which panes are in it (`lib/layout/dockPlacement.ts`). "Docked" also covers a pane
+  // in a window of its own: it is shown there, not as a dialog or a drawer as well.
+  const placement = dockPlacement({ agentMode: state?.agentMode, mainView: navigation.mainView, open: dock.panes, popped });
+  const { available: dockAvailable, panes: dockPanes, shown: dockShown, mounted: dockMounted } = placement;
+  const changesDocked = placement.isDocked('changes');
+  const timelineDocked = placement.isDocked('timeline');
+  const terminalDocked = placement.isDocked('terminal');
+  const filesDocked = placement.isDocked('files');
   const dockTerminal = useCallback(() => dock.open('terminal'), [dock.open]);
   const undockTerminal = useCallback(() => { dock.close('terminal'); windowClosed('terminal'); }, [dock.close, windowClosed]);
-  const browserDocked = dockChat && dock.isOpen('browser');
+  const browserDocked = placement.isDocked('browser');
   const dockBrowser = useCallback(() => dock.open('browser'), [dock.open]);
   const undockBrowser = useCallback(() => dock.close('browser'), [dock.close]);
   const dockPlan = useCallback(() => showPane('plan'), [showPane]);
   const dockTasks = useCallback(() => showPane('tasks'), [showPane]);
   // "Shown" means in the dock or in its own window: either way the chat beside this one is live.
-  const chatDocked = inDock('chat');
+  const chatDocked = placement.isDocked('chat');
   const chatView = useChatView(state?.sessionName, chatDocked);
   const besideChat = useBesideChat(chatDocked ? chatView.live : null);
   // The chat beside this one was taken (opened here, or shown in its own window): stop showing it.
@@ -245,8 +240,6 @@ export function App() {
   const [callCovering, setCallCovering] = useState(false);
   // The Files page covers the app like Settings (it is drawn by FileViewerProvider).
   const [filesPageShown, setFilesPageShown] = useState(false);
-  // The browser is open in the right sidebar (reported by MainContent), so that sidebar must fit.
-  const [sidebarBrowserOpen, setSidebarBrowserOpen] = useState(false);
   const openVoiceSettings = useCallback(() => settings.show('voice'), [settings.show]);
   useGlobalShortcuts();
   useDeepLinks(navigation.selectSession);
@@ -328,15 +321,8 @@ export function App() {
     voiceCallSupported: isCallSupportedForMode(agent.state?.agentMode),
   });
 
-  // Timeline belongs to Code chats; in a Cowork chat a remembered Timeline pane is simply not shown.
-  const dockPanes = dock.panes.filter(pane => (pane !== 'timeline' && pane !== 'tests') || isCodeChat);
-  const dockShown = dockAvailable && dockPanes.length > 0;
-  // Mounted for as long as the chat has docked panes; hidden (never unmounted) while it is not on screen.
-  const dockMounted = dockChat && dockPanes.length > 0;
   // What fits beside the chat at this width (`lib/layout/sidePanels.ts`): the chat list and the right sidebar give way.
-  const panels = sidePanelLayout({ windowWidth, railWide, listOpen: navigation.sessionSidebarOpen, sideChatOpen: sideChat.open, dockShown, sidebarBrowserOpen });
-  // The list is wanted but there is no room: its toggle closes Side Chat to make room, or closes the list.
-  const listCrowdedOut = navigation.sessionSidebarOpen && !panels.showChatList;
+  const panels = useSidePanels({ listOpen: navigation.sessionSidebarOpen, sideChatOpen: sideChat.open, dockShown });
   // Anything covering the app hides the native browser page; so does a browser tab behind another tab.
   // Approvals and questions show inside the conversation that asked; a dialog only when it is not on screen.
   const prompts = usePendingPrompts({
@@ -396,6 +382,7 @@ export function App() {
       <DesktopChatHost canRunCommands={modeRunsCommands(agent.state.agentMode) && !agent.state.viewingScheduleRun}>
       <SessionTitlesProvider value={titleApi}>
       <InlinePromptsProvider value={prompts.inline}>
+      <MainChatSessionContext.Provider value={agent.state.sessionName ?? ''}>
       <MessageBranchingProvider value={messageBranching}>
       <MessageQueueProvider value={messageQueue}>
       <div className="h-full" inert={settings.open || filesPageShown}>
@@ -408,7 +395,7 @@ export function App() {
               panelOpen={panels.showChatList}
               deliverables={agent.state.deliverables}
               schedulesCount={(agent.state.schedules?.length ?? 0) + dataHub.schedules.length}
-              onTogglePanel={listCrowdedOut && sideChat.open ? sideChat.close : navigation.sessionSidebarOpen ? navigation.collapseSessionSidebar : navigation.expandSessionSidebar}
+              onTogglePanel={panels.listCrowdedOut && sideChat.open ? sideChat.close : navigation.sessionSidebarOpen ? navigation.collapseSessionSidebar : navigation.expandSessionSidebar}
               onShowChats={() => navigation.changeTab(navigation.agentTab)}
               onOpenDesign={navigation.openDesign}
               onOpenDiagram={navigation.openDiagram}
@@ -454,7 +441,7 @@ export function App() {
           onDockPlan={dockAvailable ? dockPlan : undefined}
           onDockTasks={dockAvailable ? dockTasks : undefined}
           showRightSidebar={panels.showRightSidebar}
-          onSidebarBrowserChange={setSidebarBrowserOpen}
+          onSidebarBrowserChange={panels.setSidebarBrowserOpen}
           dedicatedPage={navigation.dedicatedPage}
           state={agent.state}
           permissionMode={agent.state.permissionMode}
@@ -553,6 +540,7 @@ export function App() {
       )}
       </MessageQueueProvider>
       </MessageBranchingProvider>
+      </MainChatSessionContext.Provider>
       </InlinePromptsProvider>
       </SessionTitlesProvider>
       </DesktopChatHost>

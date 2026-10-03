@@ -6,6 +6,7 @@ import { ConfirmDialog, ContextMenu, EmptyState, ModeSelect, SessionRow, type Co
 import { AGENT_MODE_OPTIONS } from './agentModeOptions.js';
 import { useSessionSidebar, type SessionMenuIcon } from '../../hooks/useSessionSidebar.js';
 import type { AgentTab } from '../../lib/navigation.js';
+import { CHAT_LIST_WIDTH } from '../../lib/layout/sidePanels.js';
 
 interface SessionSidebarProps {
   sessions: SessionMeta[];
@@ -70,7 +71,7 @@ export function SessionSidebar({ sessions, activeSession, coworkProjects, active
   const nothingToShow = partition.pinned.length === 0 && partition.groups.length === 0;
 
   return (
-    <aside className="flex h-full w-64 shrink-0 select-none flex-col overflow-hidden bg-surface-sidebar pt-9 text-subtle-light">
+    <aside style={{ width: CHAT_LIST_WIDTH }} className="flex h-full shrink-0 select-none flex-col overflow-hidden bg-surface-sidebar pt-9 text-subtle-light">
       <div className="flex items-center justify-between gap-2 px-3 pb-2">
         <ModeSelect options={AGENT_MODE_OPTIONS} value={activeTab} onChange={onTabChange} />
         <button type="button" aria-label={ui.searching ? 'Close search' : 'Search chats'} aria-pressed={ui.searching} onClick={ui.toggleSearch}

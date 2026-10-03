@@ -1,12 +1,15 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useContext, useMemo, useState } from 'react';
 import { useMessageQueueApi } from '@flexcrew/ui';
 import { fixAllFindingsMessage, fixFindingMessage, groupFindingsByFile, type Finding, type ReviewFindings } from '@flexcrew/core/services/review/findings.js';
 import { isTestRunReview, rerunFailedTestsMessage } from '@flexcrew/core/services/testing/testFindings.js';
+import { MainChatSessionContext } from '../contexts/InSideChatContext.js';
 import { dispatchAppCommand } from '../lib/appCommands.js';
+import { createSessionMemory } from '../lib/sessionMemory.js';
 
 export type FindingState = 'open' | 'dismissed' | 'sent';
 type ClosedState = Record<string, 'dismissed' | 'sent'>;
-const remembered = new Map<string, ClosedState>();
+// What was dismissed or sent on a review, by chat; forgotten when the chat is deleted.
+const remembered = createSessionMemory<ClosedState>();
 
 /**
  * Actions of a review-findings card. "Fix" sends an ordinary message through the chat's queue,
@@ -18,12 +21,13 @@ export function useFindingsCard(review: ReviewFindings) {
   // The transcript re-renders (and remounts cards) as messages arrive, so what was dismissed or
   // sent is kept per review for as long as the app is open, not per mounted card.
   const key = useMemo(() => review.findings.map(finding => `${finding.id}|${finding.file}|${finding.line}|${finding.summary}`).join('\n'), [review.findings]);
-  const [closed, setClosedState] = useState<ClosedState>(() => remembered.get(key) ?? {});
+  const chat = useContext(MainChatSessionContext);
+  const [closed, setClosedState] = useState<ClosedState>(() => remembered.get(chat, key) ?? {});
   const setClosed = useCallback((update: (current: ClosedState) => ClosedState) => setClosedState(current => {
     const next = update(current);
-    remembered.set(key, next);
+    remembered.set(chat, key, next);
     return next;
-  }), [key]);
+  }), [chat, key]);
   const open = useMemo(() => review.findings.filter(finding => !closed[finding.id]), [review.findings, closed]);
 
   const mark = useCallback((ids: readonly string[], state: 'dismissed' | 'sent') =>

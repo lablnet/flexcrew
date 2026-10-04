@@ -34,4 +34,15 @@ describe('/context', () => {
     expect(parseUsageTotals((card!.data as { usage: unknown }).usage)).toEqual({ tokens: 1000, usd: 0.0123 });
     for (const bad of [null, 'x', {}, { tokens: -1, usd: 0 }, { tokens: 1, usd: NaN }, { tokens: '1', usd: 0 }]) expect(parseUsageTotals(bad)).toBeNull();
   });
+
+  it('shows the chat\'s tracked total when the host keeps one, not this run\'s estimate', async () => {
+    // After a restart the agent's own estimate is zero again; the chat's total is not.
+    const restarted = { ...agent(), budget: { inputTokens: 0, outputTokens: 0, spentUsd: 0 }, scope: { sessionUsage: () => ({ tokens: 250_000, usd: 1.5 }) } };
+    const text = await new ContextCommand().execute({ agent: restarted, ui: {}, args: [], rawInput: '/context' });
+    expect(text).toContain('250,000 tokens · about $1.50');
+    const block = await new ContextCommand().execute({ agent: restarted, ui: { supportsCards: true }, args: [], rawInput: '/context' });
+    const card = parseChatCard(CHAT_CARD_LANGUAGE, block.split('\n').slice(1, -1).join('\n'));
+    expect(parseUsageTotals((card!.data as { usage: unknown }).usage)).toEqual({ tokens: 250_000, usd: 1.5 });
+  });
 });
+

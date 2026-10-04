@@ -1,6 +1,6 @@
 /**
  * The desktop's per-chat runtimes: each chat's `AgentScope`, usage and budget gate, with one
- * provider limiter and one per-day usage file for the whole app. The scope is attached to the
+ * provider limiter, one per-day usage file and one per-chat usage file for the whole app. The scope is attached to the
  * chat's agent when it is booted (`session.ts`).
  */
 import { join } from 'node:path';
@@ -8,6 +8,7 @@ import { Notification } from 'electron';
 import { getFlexCrewHome } from '@flexcrew/core/paths/flexcrewPaths.js';
 import { SessionRuntimeRegistry } from '@flexcrew/core/agent/sessionRuntime.js';
 import { DailyUsageStore } from '@flexcrew/core/services/budget/dailyUsageStore.js';
+import { SessionUsageStore } from '@flexcrew/core/services/budget/sessionUsageStore.js';
 import { describeBudgetBreach, raisedLimit, withCostCap, type BudgetKey, type UsageLimits } from '@flexcrew/core/services/budget/usageBudget.js';
 import type { DesktopPreferences } from '@flexcrew/core/services/settings/preferences.js';
 import { desktopSettings } from '../settings/settingsService.js';
@@ -52,6 +53,8 @@ export function sessionRuntimes(): SessionRuntimeRegistry {
     dayUsage = new DailyUsageStore(join(getFlexCrewHome(), 'usage', 'daily.json'));
     registry = new SessionRuntimeRegistry({
       dayUsage,
+      // Kept on disk so "used by this chat" and the per-chat limits do not start again at zero after a restart.
+      sessionUsage: new SessionUsageStore(join(getFlexCrewHome(), 'usage', 'sessions.json')),
       limits: sessionName => withCostCap(limitsFromPreferences(desktopSettings.store.read().preferences), costCaps.get(sessionName)),
       onChange: sessionName => listeners.forEach(listener => listener(sessionName)),
       onPaused: (_sessionName, breach) => {

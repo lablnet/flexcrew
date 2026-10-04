@@ -49,6 +49,8 @@ export interface AgentScope {
   beforeModelCall?: (signal?: AbortSignal) => Promise<void>;
   /** Told what each model call used, so limits can act between calls of one long turn. */
   onModelUsage?: (usage: ModelCallUsage) => void;
+  /** What this chat has used in total: every model call made for it, its helpers' included. */
+  sessionUsage?: () => { tokens: number; usd: number };
 }
 
 export interface ModelCallUsage {

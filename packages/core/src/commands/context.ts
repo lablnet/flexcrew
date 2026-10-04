@@ -12,10 +12,12 @@ export class ContextCommand extends Command {
   async execute(ctx: CommandContext): Promise<string> {
     const breakdown: ContextBreakdown = ctx.agent.context.getContextBreakdown();
     // What this chat has used so far (all turns), next to what is in the window right now.
+    // A host that tracks the chat (desktop) knows the real total: every model call, helpers
+    // included, kept across restarts. Otherwise this agent's own estimate for this run is shown.
     const budget = ctx.agent.budget;
-    const usage: UsageTotals | null = budget
+    const usage: UsageTotals | null = ctx.agent.scope?.sessionUsage?.() ?? (budget
       ? { tokens: (budget.inputTokens ?? 0) + (budget.outputTokens ?? 0), usd: budget.spentUsd ?? 0 }
-      : null;
+      : null);
     // Hosts that draw cards (desktop) get the numbers; the card lays them out.
     if (ctx.ui?.supportsCards) return encodeChatCard(CONTEXT_USAGE_CARD, usage ? { ...breakdown, usage } : breakdown);
 

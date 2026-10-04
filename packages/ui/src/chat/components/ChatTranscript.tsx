@@ -2,12 +2,12 @@ import { CHAT_COLUMN_WIDTH } from '../lib/chatLayout.js';
 import { Fragment, useContext, useMemo } from 'react';
 import { MessageBranchingContext } from '../contexts/MessageBranchingContext.js';
 import { findRetryTarget, runRetry, type RetryTarget } from '../lib/messageEditing.js';
-import { Loader2 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { ChatMessage } from '@flexcrew/client/types/chat.js';
 import { groupToolMessages, isToolOutputItem, type ToolOutputItem } from '../utils/groupToolMessages.js';
 import { MessageBubble } from './MessageBubble.js';
 import { ToolOutputBlock } from './ToolOutputBlock.js';
+import { TurnStatus } from './TurnStatusLine.js';
 
 interface ChatTranscriptProps {
   model?: string;
@@ -21,10 +21,14 @@ interface ChatTranscriptProps {
   renderToolOutput?: (item: ToolOutputItem) => ReactNode | null;
   /** Re-sends a previous prompt; enables Retry on the latest assistant reply. */
   onRetry?: (prompt: string) => void;
+  /** Identifies the chat so its turn timer survives switching chats. Defaults to one shared clock. */
+  timerKey?: string;
+  /** Drawn after the last message, such as the host's approval or question waiting for an answer. */
+  footer?: ReactNode;
 }
 
 export function ChatTranscript({
-  model, messages, streamText, processing, status, error, compact = false, renderToolOutput, onRetry,
+  model, messages, streamText, processing, status, error, compact = false, renderToolOutput, onRetry, timerKey, footer,
 }: ChatTranscriptProps) {
   const displayItems = useMemo(
     () => groupToolMessages(messages, { processing }),
@@ -73,12 +77,10 @@ export function ChatTranscript({
           />
         )}
 
-        {processing && !streamText && (
-          <div className="flex items-center gap-2 px-2 py-3 text-xs text-subtle">
-            <Loader2 className="h-3.5 w-3.5 animate-spin text-brand-light" />
-            <span>{status || 'Working...'}</span>
-          </div>
-        )}
+        {/* Status text only before the reply starts streaming; the elapsed time stays for the whole turn. */}
+        <TurnStatus processing={processing} timerKey={timerKey} status={streamText ? undefined : status} />
+
+        {footer}
 
         {error && (
           <div className="my-3 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300 text-left">

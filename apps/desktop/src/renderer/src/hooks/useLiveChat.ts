@@ -5,6 +5,7 @@ import type { PendingApproval } from '../../../shared/types/approval.js';
 import { messageQueueRules as queueRules, QUEUE_REJECTION_TEXT, type MessageQueueState, type QueuedMessage } from '@flexcrew/ui';
 import { BESIDE_IDLE, besideCanDispatch, besideMessages, isBesideCommand, reduceBeside, type BesideChatState } from '../lib/besideChat.js';
 import { ipcErrorMessage } from '../lib/ipcError.js';
+import { chatTimerKey } from '../lib/turnTimerKeys.js';
 
 /**
  * How one chat is reached from a view that shows it (the pane beside the open chat, or a window of
@@ -150,6 +151,8 @@ export function useLiveChat(api: LiveChatApi | null) {
 
   return {
     chat, messages: besideMessages(chat), opening, text, setText,
+    // Same key as the main chat view, so a chat moved beside the open one keeps its running clock.
+    timerKey: chatTimerKey(chat.state?.sessionName),
     // While the chat works a message may still be written: it waits in line.
     canSend: !!chat.state && !chat.approval && !chat.qa && (text.trim().length > 0 || attachments.length > 0) && (!chat.processing || !isBesideCommand(text)),
     send, stop, answer,

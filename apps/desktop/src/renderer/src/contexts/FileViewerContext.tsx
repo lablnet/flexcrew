@@ -1,19 +1,31 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { FileViewerModal } from '../components/modals/FileViewerModal.js';
-import { NO_FILES, activateFile, closeFile as closeTab, onlyFile, openFile as openTab, type OpenFiles } from '../lib/openFiles.js';
+import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'react';
+import { FilesPage } from '../components/files/FilesPage.js';
+import { useOpenFiles } from '../hooks/useOpenFiles.js';
+import type { FileChangesState } from '../lib/openFiles.js';
+
+export type { FileChangesState } from '../lib/openFiles.js';
 
 interface FileViewerContextValue {
   openFile: (filePath: string) => void;
   /** Close a tab (the one in front when no path is given). */
   closeFile: (filePath?: string) => void;
+  /** Close every open file (leaving the Files page). */
+  closeAll: () => void;
   activate: (filePath: string) => void;
   /** The file in front. */
   activeFilePath: string | null;
-  /** Every open file, as tabs (one at a time in the dialog form). */
+  /** Every open file, as tabs (in the dock or on the Files page). */
   openFiles: readonly string[];
+  /** Open files with unsaved changes, and those whose changes a close would lose (`wouldLoseChanges`). */
+  dirtyFiles: readonly string[];
+  atRiskFiles: readonly string[];
+  /** An editor's report about its file. */
+  reportFile: (filePath: string, changes: FileChangesState) => void;
 }
 
 const FileViewerContext = createContext<FileViewerContextValue | null>(null);
+
+const NO_PATHS: readonly string[] = [];
 
 export function useFileViewer(): FileViewerContextValue {
   const ctx = useContext(FileViewerContext);
@@ -21,16 +33,20 @@ export function useFileViewer(): FileViewerContextValue {
     return {
       openFile: () => {},
       closeFile: () => {},
+      closeAll: () => {},
       activate: () => {},
       activeFilePath: null,
-      openFiles: [],
+      openFiles: NO_PATHS,
+      dirtyFiles: NO_PATHS,
+      atRiskFiles: NO_PATHS,
+      reportFile: () => {},
     };
   }
   return ctx;
 }
 
 interface FileViewerProviderProps {
-  /** The files are shown in the dock beside the chat (by `FilePane`), so no dialog is drawn here. */
+  /** The files are shown in the dock beside the chat (by `FilePane`), so the Files page is not drawn here. */
   docked?: boolean;
   /** Move the open file into the dock. Absent where the chat has no dock. */
   onDock?: () => void;
@@ -38,39 +54,28 @@ interface FileViewerProviderProps {
   onShowDocked?: () => void;
   /** The files belong to this chat; another chat starts with none open. */
   sessionName?: string;
+  /** The Files page opened or closed (it covers the app, as Settings does). */
+  onPageShownChange?: (shown: boolean) => void;
+  /** Something is drawn over the Files page (Settings, a call), so its keys belong to that. */
+  pageCovered?: boolean;
   children: ReactNode;
 }
 
-export function FileViewerProvider({ docked = false, onDock, onShowDocked, sessionName, children }: FileViewerProviderProps) {
-  const [files, setFiles] = useState<OpenFiles>(NO_FILES);
-
-  // Docked files stay on screen, so they must not follow the user into another chat (the dialog
-  // form covers the app and is closed by hand, as before).
-  const wasDocked = useRef(docked);
-  wasDocked.current = docked;
-  useEffect(() => { if (wasDocked.current) setFiles(NO_FILES); }, [sessionName]);
-
-  const openFile = useCallback((filePath: string) => {
-    if (!filePath || filePath === '/dev/null') return;
-    // The dialog shows one file at a time; the dock keeps every file as a tab.
-    setFiles(current => (docked ? openTab(current, filePath) : onlyFile(filePath)));
-    if (docked) onShowDocked?.();
-  }, [docked, onShowDocked]);
-
-  const closeFile = useCallback((filePath?: string) => {
-    setFiles(current => (filePath ?? current.active ? closeTab(current, (filePath ?? current.active)!) : current));
-  }, []);
-  const activate = useCallback((filePath: string) => setFiles(current => activateFile(current, filePath)), []);
+export function FileViewerProvider({ docked = false, onDock, onShowDocked, sessionName, onPageShownChange, pageCovered = false, children }: FileViewerProviderProps) {
+  const { files, dirtyFiles, atRiskFiles, openFile, closeFile, closeAll, activate, reportFile } = useOpenFiles({ docked, onShowDocked, sessionName });
 
   const value = useMemo(
-    () => ({ openFile, closeFile, activate, activeFilePath: files.active, openFiles: files.paths }),
-    [openFile, closeFile, activate, files],
+    () => ({ openFile, closeFile, closeAll, activate, activeFilePath: files.active, openFiles: files.paths, dirtyFiles, atRiskFiles, reportFile }),
+    [openFile, closeFile, closeAll, activate, files, dirtyFiles, atRiskFiles, reportFile],
   );
+
+  const pageShown = !docked && files.paths.length > 0;
+  useEffect(() => { onPageShownChange?.(pageShown); }, [pageShown, onPageShownChange]);
 
   return (
     <FileViewerContext.Provider value={value}>
       {children}
-      {!docked && <FileViewerModal filePath={files.active} onClose={() => closeFile()} onDock={onDock} />}
+      {pageShown && <FilesPage onDock={onDock} covered={pageCovered} />}
     </FileViewerContext.Provider>
   );
 }

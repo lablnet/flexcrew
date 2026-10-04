@@ -1,5 +1,6 @@
 import { FlaskConical, Play, Square, X } from 'lucide-react';
 import type { TestTone } from '../../lib/testRuns.js';
+import { PaneHeader, PaneIcon } from './PaneFrame.js';
 import { useTestRun } from '../../hooks/useTestRun.js';
 
 const tones: Record<TestTone, string> = { good: 'text-emerald-400', bad: 'text-red-400', busy: 'text-amber-300', quiet: 'text-subtle' };
@@ -11,14 +12,14 @@ export function TestsPane({ sessionName, root, onClose }: { sessionName: string 
   const { view } = tests;
   return (
     <section aria-label="Tests" data-docked="true" className="flex h-full min-h-0 flex-col bg-surface-sidebar text-white">
-      <div className="flex h-14 shrink-0 items-center gap-2.5 border-b border-white/[0.08] bg-surface-elevated px-4">
-        <div className="grid size-8 shrink-0 place-items-center rounded-lg bg-indigo-500/15 text-indigo-300"><FlaskConical size={17} /></div>
+      <PaneHeader>
+        <PaneIcon><FlaskConical size={17} /></PaneIcon>
         <div className="min-w-0 flex-1">
           <h2 className="m-0 text-sm font-semibold text-white">Tests</h2>
           <p aria-label="Test status" className={`m-0 mt-0.5 truncate text-[11px] ${tones[view.tone]}`}>{view.headline}{view.counts ? ` · ${view.counts}` : ''}</p>
         </div>
         <button type="button" onClick={onClose} aria-label="Close tests" title="Close this pane" className="grid size-8 cursor-pointer place-items-center rounded-lg text-subtle transition hover:bg-white/[0.08] hover:text-white"><X size={17} /></button>
-      </div>
+      </PaneHeader>
       <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-white/[0.08] px-4 py-2">
         {tests.commands.length > 1 && (
           <select aria-label="Test command" value={tests.chosen} onChange={event => tests.choose(event.target.value)} disabled={view.canStop} className="max-w-[12rem] rounded-lg border border-white/10 bg-surface-input px-2 py-1 text-xs text-white">

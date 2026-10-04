@@ -89,7 +89,7 @@ export function DesignPage({
 
   if (fullscreen) {
     return (
-      <div className="fixed inset-0 z-50 bg-surface-canvas">
+      <div data-covers-app className="fixed inset-0 z-50 bg-surface-canvas">
         <DesignCanvas
           document={designDocument}
           processing={processing}

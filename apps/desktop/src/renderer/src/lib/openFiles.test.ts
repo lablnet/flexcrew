@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_OPEN_FILES, NO_FILES, activateFile, closeFile, onlyFile, openFile, tabLabels, withDirty } from './openFiles.js';
+import { MAX_OPEN_FILES, NO_FILES, activateFile, closeFile, changesOfOpen, filesWith, keepFiles, openFile, recordChanges, tabLabels } from './openFiles.js';
 
 describe('open files', () => {
   it('adds a file as the front tab and brings an open one forward instead of duplicating it', () => {
@@ -24,7 +24,7 @@ describe('open files', () => {
     expect(closeFile(three, '/b')).toEqual({ paths: ['/a', '/c'], active: '/c' });
     expect(closeFile({ ...three, active: '/c' }, '/c')).toEqual({ paths: ['/a', '/b'], active: '/b' });
     expect(closeFile(three, '/a')).toEqual({ paths: ['/b', '/c'], active: '/b' });
-    expect(closeFile(onlyFile('/a'), '/a')).toEqual(NO_FILES);
+    expect(closeFile({ paths: ['/a'], active: '/a' }, '/a')).toEqual(NO_FILES);
     expect(closeFile(three, '/zzz')).toBe(three);
   });
 
@@ -41,11 +41,39 @@ describe('open files', () => {
     expect(tabLabels(['C:\\p\\a.ts'])).toEqual({ 'C:\\p\\a.ts': 'a.ts' });
   });
 
-  it('tracks unsaved files without repeating them', () => {
-    let dirty: readonly string[] = [];
-    dirty = withDirty(dirty, '/a', true);
-    expect(withDirty(dirty, '/a', true)).toBe(dirty);
-    dirty = withDirty(dirty, '/b', true);
-    expect(withDirty(dirty, '/a', false)).toEqual(['/b']);
+});
+
+describe('keeping unsaved work', () => {
+  it('never closes a file with changes that would be lost to make room', () => {
+    let state = NO_FILES;
+    for (let i = 0; i < MAX_OPEN_FILES; i += 1) state = openFile(state, `/p/f${i}.ts`);
+    const next = openFile(state, '/p/new.ts', ['/p/f0.ts']);
+    expect(next.paths).toContain('/p/f0.ts');
+    expect(next.paths).not.toContain('/p/f1.ts');
+    const all = openFile(state, '/p/new.ts', state.paths);
+    expect(all.paths).toHaveLength(MAX_OPEN_FILES + 1);
+  });
+
+  it('keeps only the named files, with the front one in front when it stays', () => {
+    const state = { paths: ['/a', '/b', '/c'], active: '/b' };
+    expect(keepFiles(state, ['/c', '/b'])).toEqual({ paths: ['/b', '/c'], active: '/b' });
+    expect(keepFiles(state, ['/c'])).toEqual({ paths: ['/c'], active: '/c' });
+    expect(keepFiles(state, [])).toBe(NO_FILES);
+    expect(keepFiles(state, ['/a', '/b', '/c'])).toBe(state);
+  });
+
+  it('records what editors report, and keeps the same object when nothing changed', () => {
+    const one = recordChanges({}, '/a', { dirty: true, atRisk: false });
+    expect(one).toEqual({ '/a': { dirty: true, atRisk: false } });
+    expect(recordChanges(one, '/a', { dirty: true, atRisk: false })).toBe(one);
+    expect(recordChanges(one, '/a', { dirty: true, atRisk: true })['/a']).toEqual({ dirty: true, atRisk: true });
+  });
+
+  it('forgets the reports of closed files and lists files by what they report', () => {
+    const changes = { '/a': { dirty: true, atRisk: true }, '/b': { dirty: true, atRisk: false } };
+    expect(changesOfOpen(changes, ['/a', '/b', '/c'])).toBe(changes);
+    expect(changesOfOpen(changes, ['/b'])).toEqual({ '/b': { dirty: true, atRisk: false } });
+    expect(filesWith(['/b', '/a', '/c'], changes, 'dirty')).toEqual(['/b', '/a']);
+    expect(filesWith(['/b', '/a', '/c'], changes, 'atRisk')).toEqual(['/a']);
   });
 });

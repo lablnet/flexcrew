@@ -5,7 +5,7 @@ export type AppCommand =
   | { type: 'open-settings'; section?: SectionId }
   | { type: 'toggle-chats' }
   | { type: 'open-palette' }
-  | { type: 'prefill-composer'; text: string }
+  | { type: 'prefill-composer'; text: string; /** Leave a message the user is already writing alone (the box is only focused). */ keepDraft?: boolean }
   | { type: 'start-voice-call' }
   | { type: 'toggle-crew' }
   /** Open a new chat of the current kind with this prompt in the composer (not sent). */

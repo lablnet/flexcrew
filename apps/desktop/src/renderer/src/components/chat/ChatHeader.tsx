@@ -7,6 +7,7 @@ import { useTokenUsageVisibility } from '../../hooks/useTokenUsageVisibility.js'
 import { useVmStatus } from '../../hooks/useVmStatus.js';
 import { BackgroundBrowserChip } from './BackgroundBrowserChip.js';
 import { RemoteMachineBadge } from './RemoteMachineBadge.js';
+import { COMPACT_COMMAND } from '../../lib/slashCommands.js';
 import type { ContextUsage } from '@flexcrew/core/types/core.js';
 import type { AgentMode } from '@flexcrew/core/types/agent.js';
 
@@ -140,14 +141,15 @@ export function ChatHeader({
             </button>
           )}
           {showTokenUsage && (
-            <div
-              role="img"
-              aria-label={`Context ${percent.toFixed(0)}% used`}
-              className="flex items-center"
-              title={`${model}\nEstimated context usage: ${used.toLocaleString()} used · ${remaining.toLocaleString()} remaining · ${total.toLocaleString()} total (${percent.toFixed(0)}%)\n${sourceDescription}\nIncludes conversation, system instructions and tool definitions. This is not billing usage.`}
+            <button
+              type="button"
+              onClick={() => dispatchAppCommand({ type: 'prefill-composer', text: COMPACT_COMMAND, keepDraft: true })}
+              aria-label={`Context ${percent.toFixed(0)}% used. Put ${COMPACT_COMMAND} in the message box`}
+              className="flex cursor-pointer items-center rounded-lg border-0 bg-transparent p-1 transition hover:bg-white/[0.06]"
+              title={`${model}\nEstimated context usage: ${used.toLocaleString()} used · ${remaining.toLocaleString()} remaining · ${total.toLocaleString()} total (${percent.toFixed(0)}%)\n${sourceDescription}\nIncludes conversation, system instructions and tool definitions. This is not billing usage.\nClick to put ${COMPACT_COMMAND} in the message box (it shortens the conversation to free up context).`}
             >
               <UsageRing percent={percent} className={usageColor(percent)} />
-            </div>
+            </button>
           )}
           {(agentMode === 'build' || agentMode === 'cowork') && (
             <button type="button" onClick={() => dispatchAppCommand({ type: 'open-changes' })} aria-label="Changes" title="See what this chat changed and comment on it"

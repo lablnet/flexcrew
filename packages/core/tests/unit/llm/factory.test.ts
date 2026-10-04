@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { getModelDisplayName, anthropicSupportsTemperature } from '../../../src/llm/factory.js';
+import { getModelDisplayName, anthropicSupportsTemperature, anthropicMaxTokens } from '../../../src/llm/factory.js';
 
 describe('getModelDisplayName', () => {
   it('prefers model property', () => {
@@ -30,5 +30,22 @@ describe('anthropicSupportsTemperature', () => {
     expect(anthropicSupportsTemperature('claude-sonnet-5-5')).toBe(false);
     expect(anthropicSupportsTemperature('claude-opus-5-5')).toBe(false);
     expect(anthropicSupportsTemperature('claude-haiku-5-5')).toBe(false);
+  });
+});
+
+describe('anthropicMaxTokens', () => {
+  it('uses the user setting when there is one', () => {
+    expect(anthropicMaxTokens('claude-haiku-5-5', 2000)).toBe(2000);
+    expect(anthropicMaxTokens('claude-3-haiku', 2000)).toBe(2000);
+  });
+
+  it('gives current models room for thinking plus a long answer, also ones newer than the client library', () => {
+    expect(anthropicMaxTokens('claude-haiku-5-5')).toBe(16_384);
+    expect(anthropicMaxTokens('claude-fable-5-2')).toBe(16_384);
+    expect(anthropicMaxTokens('claude-sonnet-4-6')).toBe(16_384);
+  });
+
+  it('leaves Claude 3 models to the smaller limits the library knows', () => {
+    expect(anthropicMaxTokens('claude-3-5-haiku-20241022')).toBeUndefined();
   });
 });

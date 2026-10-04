@@ -49,6 +49,7 @@ import coworkChatsGroup from './code-workspace/cowork-chats.mjs';
 import schedulesGroup from './code-workspace/schedules.mjs';
 import layoutGroup from './code-workspace/layout.mjs';
 import textFitGroup from './code-workspace/text-fit.mjs';
+import subagentsGroup from './code-workspace/subagents.mjs';
 
 const desktop = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -64,7 +65,7 @@ const S = {};
  * `--only <name>[,<name>...]` (or FLEXCREW_TEST_ONLY=<names>), after the groups it needs
  * (`group(name, needs, ...)` below). `--list` prints the names; no selection runs everything.
  */
-const GROUP_NAMES = ['deep-links', 'terminal', 'context', 'plan-modes', 'auto-mode', 'spending', 'file-pane', 'changes-pane', 'code-review', 'screenshots', 'parallel', 'parallel-modes', 'suggestions', 'worktree', 'pull-request', 'other-chats', 'preview', 'test-results', 'terminal-isolation', 'new-chat', 'race', 'timeline', 'side-chat', 'dock', 'tasks', 'tests-pane', 'design-compare', 'remote', 'remote-chat', 'skill-recorder', 'crew', 'voice-tasks', 'pop-out', 'chat-window', 'cowork-chats', 'schedules', 'layout', 'text-fit'];
+const GROUP_NAMES = ['deep-links', 'terminal', 'context', 'plan-modes', 'auto-mode', 'spending', 'file-pane', 'changes-pane', 'code-review', 'screenshots', 'parallel', 'parallel-modes', 'suggestions', 'subagents', 'worktree', 'pull-request', 'other-chats', 'preview', 'test-results', 'terminal-isolation', 'new-chat', 'race', 'timeline', 'side-chat', 'dock', 'tasks', 'tests-pane', 'design-compare', 'remote', 'remote-chat', 'skill-recorder', 'crew', 'voice-tasks', 'pop-out', 'chat-window', 'cowork-chats', 'schedules', 'layout', 'text-fit'];
 function selectedGroups() {
   const args = process.argv.slice(2);
   const index = args.findIndex(arg => arg === '--only' || arg.startsWith('--only='));
@@ -124,7 +125,9 @@ dialog.showMessageBox = async (...args) => {
 
 /**
  * What the model fixture answers. `reply` is the default text. `script` holds scripted steps for
- * the next requests, in order: a string is a text reply, `{ tool, args }` is one tool call.
+ * the next requests, in order: a string is a text reply, `{ tool, args }` is one tool call,
+ * `{ calls: [{ tool, args }, …] }` is several tool calls in ONE reply (they run at the same time),
+ * and `{ hold: text }` is a text reply kept back until `S.releaseHeld()`.
  */
 S.reply = 'ok';
 S.script = [];
@@ -153,7 +156,10 @@ const server = createServer((request, response) => {
     requestModels.push(input.model);
     const lastUser = input.messages?.filter(message => message.role === 'user').at(-1);
     if (lastUser) userPrompts.push(typeof lastUser.content === 'string' ? lastUser.content : JSON.stringify(lastUser.content));
-    if (last?.role === 'tool') toolResults.push(typeof last.content === 'string' ? last.content : JSON.stringify(last.content));
+    // Every result of the last reply's tool calls, in order (several calls in one reply each have one).
+    const trailing = [];
+    for (let index = (input.messages?.length ?? 0) - 1; index >= 0 && input.messages[index].role === 'tool'; index--) trailing.unshift(input.messages[index]);
+    for (const result of trailing) toolResults.push(typeof result.content === 'string' ? result.content : JSON.stringify(result.content));
     // Side requests (chat titles, summaries) carry no tools and must not use up scripted steps.
     // "What will the user ask next?" has its own answer, so it never uses up another scripted reply.
     const lastText = typeof last?.content === 'string' ? last.content : JSON.stringify(last?.content ?? '');
@@ -161,21 +167,23 @@ const server = createServer((request, response) => {
     const next = S.script.length && input.tools?.length ? S.script.shift() : !input.tools?.length && sideReplies.length ? sideReplies.shift() : S.reply;
     // A held reply keeps its chat "working" until the test releases it.
     if (typeof next === 'object' && next.hold) {
-      await new Promise(release => { S.releaseHeld = release; });
+      await new Promise(release => { held.push(release); });
       return respond(input, response, next.hold);
     }
     return respond(input, response, next);
   });
 });
 
-/** Releases the reply the fixture is holding, if any. */
-S.releaseHeld = () => {};
+/** Replies the fixture is holding back; several requests can be held at once (parallel subagents). */
+const held = [];
+/** Releases every reply the fixture is holding, if any. */
+S.releaseHeld = () => { for (const release of held.splice(0)) release(); };
 
 function respond(input, response, next) {
   {
     const message = typeof next === 'string'
       ? { role: 'assistant', content: next }
-      : { role: 'assistant', content: '', tool_calls: [{ index: 0, id: `call_${++callSeq}`, type: 'function', function: { name: next.tool, arguments: JSON.stringify(next.args) } }] };
+      : { role: 'assistant', content: '', tool_calls: (next.calls ?? [next]).map((call, index) => ({ index, id: `call_${++callSeq}`, type: 'function', function: { name: call.tool, arguments: JSON.stringify(call.args) } })) };
     const finish = message.tool_calls ? 'tool_calls' : 'stop';
     // A response id becomes the message id; reusing one would replace an earlier reply in the chat.
     const responseId = `fixture-${++callSeq}`;
@@ -188,11 +196,12 @@ function respond(input, response, next) {
     const chunk = delta => response.write(`data: ${JSON.stringify({ id: responseId, object: 'chat.completion.chunk', model: 'fixture-chat', choices: [{ index: 0, delta, finish_reason: null }] })}\n\n`);
     if (message.tool_calls) {
       // As real servers stream a tool call: the name first, then the arguments in pieces.
-      const call = message.tool_calls[0];
-      chunk({ role: 'assistant', content: null, tool_calls: [{ index: 0, id: call.id, type: 'function', function: { name: call.function.name, arguments: '' } }] });
-      const text = call.function.arguments;
-      const half = Math.ceil(text.length / 2);
-      for (const piece of [text.slice(0, half), text.slice(half)]) chunk({ tool_calls: [{ index: 0, function: { arguments: piece } }] });
+      for (const call of message.tool_calls) {
+        chunk({ role: 'assistant', content: null, tool_calls: [{ index: call.index, id: call.id, type: 'function', function: { name: call.function.name, arguments: '' } }] });
+        const text = call.function.arguments;
+        const half = Math.ceil(text.length / 2);
+        for (const piece of [text.slice(0, half), text.slice(half)]) chunk({ tool_calls: [{ index: call.index, function: { arguments: piece } }] });
+      }
     } else {
       chunk(message);
     }
@@ -382,6 +391,8 @@ try {
   group('parallel-modes', ['parallel'], () => parallelModesGroup(t));
 
   group('suggestions', ['deep-links'], () => suggestionsGroup(t));
+
+  group('subagents', ['deep-links'], () => subagentsGroup(t));
 
   group('worktree', ['deep-links'], () => worktreeGroup(t));
 

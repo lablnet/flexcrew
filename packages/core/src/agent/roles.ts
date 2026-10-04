@@ -20,6 +20,7 @@ import {
   getDatahubRolePrompt,
   getFinanceRolePrompt,
   getResearchRolePrompt,
+  getExploreRolePrompt,
   getReviewRolePrompt,
   getTestRunnerRolePrompt,
 } from '../prompts/tools/roles/index.js';
@@ -152,6 +153,30 @@ const RESEARCH_ALLOWED = [
   ...SKILL_READ_TOOL_NAMES,
 ];
 
+/** Read-only navigation: find and read, never write, run or reach the network. */
+const EXPLORE_ALLOWED = [
+  'read_file',
+  'text_search',
+  'filename_search',
+  'symbol_search',
+  'glob_find',
+  'list_files',
+  'project_tree',
+  'file_info',
+  'git_status',
+  'git_diff',
+  'git_log',
+  'git_show',
+  'git_blame',
+  'read_project_memory',
+];
+
+/**
+ * Tool rounds a read-only specialist gets. Reviewing or mapping a whole app needs far more than
+ * a dozen reads; the chat's own spending limits still apply to every model call it makes.
+ */
+const READ_ONLY_SPECIALIST_ROUNDS = 40;
+
 const REVIEW_ALLOWED = [
   'report_findings',
   'read_file',
@@ -198,6 +223,7 @@ export const ROLE_PRIVILEGE: Record<AgentRole, number> = {
   crm: 2,
   chat: 1,
   research: 1,
+  explore: 1,
   review: 1,
   finance: 1,
   datahub: 2,
@@ -317,19 +343,25 @@ export const ROLE_POLICIES: Record<AgentRole, RolePolicy> = {
     role: 'research',
     appendSystemPrompt: getResearchRolePrompt(),
     allowedTools: RESEARCH_ALLOWED,
-    maxToolCalls: 12,
+    maxToolCalls: READ_ONLY_SPECIALIST_ROUNDS,
+  },
+  explore: {
+    role: 'explore',
+    appendSystemPrompt: getExploreRolePrompt(),
+    allowedTools: EXPLORE_ALLOWED,
+    maxToolCalls: READ_ONLY_SPECIALIST_ROUNDS,
   },
   review: {
     role: 'review',
     appendSystemPrompt: getReviewRolePrompt(),
     allowedTools: REVIEW_ALLOWED,
-    maxToolCalls: 12,
+    maxToolCalls: READ_ONLY_SPECIALIST_ROUNDS,
   },
   'test-runner': {
     role: 'test-runner',
     appendSystemPrompt: getTestRunnerRolePrompt(),
     allowedTools: TEST_RUNNER_ALLOWED,
-    maxToolCalls: 15,
+    maxToolCalls: 25,
   },
   finance: {
     role: 'finance',

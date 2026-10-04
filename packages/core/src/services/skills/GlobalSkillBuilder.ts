@@ -17,6 +17,7 @@ const ROLE_PURPOSE: Record<AgentRole, string> = {
   design: 'Design canvas, layout and visual assets.',
   diagram: 'Mermaid diagram studio: architecture, flowcharts, sequence, ER, and state diagrams.',
   research: 'Read-only web/file research subagent.',
+  explore: 'Read-only subagent that finds and reads code and files and reports where things are.',
   review: 'Read-only code-review subagent (diffs, history, diagnostics).',
   'test-runner': 'Runs tests, lint and typecheck; cannot edit files.',
   datahub: 'Structured web data extraction through the isolated browser; no filesystem or shell.',

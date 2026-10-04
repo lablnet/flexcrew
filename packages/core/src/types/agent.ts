@@ -15,6 +15,7 @@ export type AgentRole =
   | 'design'
   | 'diagram'
   | 'research'
+  | 'explore'
   | 'review'
   | 'test-runner'
   | 'datahub'

@@ -31,6 +31,26 @@ export function anthropicSupportsTemperature(name: string): boolean {
 }
 
 /**
+ * Output allowance for Claude models the client library has no entry for. The library gives an
+ * unknown model 4096 tokens, and a model that thinks before answering spends part of that on
+ * thinking, so a long answer from a model newer than the library stopped mid-sentence.
+ */
+const ANTHROPIC_DEFAULT_MAX_TOKENS = 16_384;
+
+/**
+ * Output tokens to request from a Claude model.
+ *
+ * @param name Anthropic model name without provider prefix
+ * @param configured The user's "Maximum output tokens" setting, if any
+ * @returns The setting when there is one; undefined for Claude 3 models, whose smaller limits the
+ *   library already knows; otherwise the default for current models
+ */
+export function anthropicMaxTokens(name: string, configured?: number): number | undefined {
+  if (configured) return configured;
+  return name.toLowerCase().startsWith('claude-3') ? undefined : ANTHROPIC_DEFAULT_MAX_TOKENS;
+}
+
+/**
  * Create a chat model for the given configuration.
  * 
  * @param config Agent configuration
@@ -92,6 +112,7 @@ export function createChatModel(config: AgentConfig, modelString?: string): Base
           apiKey: anthropicApiKey,
           anthropicApiKey: anthropicApiKey,
           ...(anthropicSupportsTemperature(name) ? commonParams : anthropicParams),
+          maxTokens: anthropicMaxTokens(name, config.maxTokens),
           ...(Object.keys(clientOptions).length > 0 ? { clientOptions } : {}),
         });
         break;

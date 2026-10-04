@@ -586,6 +586,38 @@ moves into a panel on the right of the chat and stays there while you keep worki
 Docking is offered in Code and Cowork chats (Timeline in Code chats only). You cannot type into a Cowork chat beside another chat or in a window, the browser, terminal and editor panes cannot be popped out yet, a second chat has no attachments or queued messages yet, and a
 pane cannot be moved to its own window.
 
+## Specialists: parts of a task done at the same time
+
+For a broad request, such as reviewing a backend and a web app or comparing an old version with a new
+one, the agent can hand each part to a **specialist** (a subagent). Each specialist is a separate
+agent with its own context. It does its part and reports back; the agent you are talking to reads
+every report and writes the answer.
+
+**What you see**
+
+- Each handoff appears in the conversation as a card with the specialist's role, the name of its
+  part and what it is doing right now.
+- Click a card to open **Specialists** beside the chat. It shows the task
+  the specialist was given, every step it takes as it happens, the text it is writing, and its final
+  report. With several specialists, the tabs at the top switch between them.
+- The pane is read only. A specialist works for the agent, so you steer through the chat as usual.
+
+**How it behaves**
+
+- Up to 4 specialists of one chat work at the same time. If the agent asks for more, the rest show
+  "Waiting for a free slot" and start as others finish.
+- Roles: *explore* (find and read code, read only), *review* (read-only audit), *research* (web),
+  *test-runner* (run tests), plus *coding* and *cowork* for parts that change things.
+- A specialist cannot start specialists of its own.
+- Approvals, **Stop**, and your spending limits apply to specialists exactly as they do to the chat.
+  Stop ends all of them.
+- A specialist that runs out of steps still returns what it found, marked as incomplete, so the
+  agent knows what was not checked.
+- The list is for the current turn; it is cleared when you send the next message.
+
+Specialists are available in Code and Cowork chats. To ask for them explicitly, say so: "use
+specialists for the backend and the web app".
+
 ## Files and images in Side Chat, and sending a reply to the main chat
 
 Side Chat has a paperclip button, and you can paste an image into its box, like the main composer. The files are

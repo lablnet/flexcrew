@@ -56,8 +56,9 @@ export interface AgentRuntime {
   scope?: AgentScope;
   conversationBranch?: ConversationBranch;
   lastAutoCompact?: string;
-  onToolStart?: (name: string, input: unknown) => void;
-  onToolEnd?: (name: string, output: unknown) => void;
+  /** `callId` identifies the call, so a host can pair a start with its end when calls run at the same time. */
+  onToolStart?: (name: string, input: unknown, callId?: string) => void;
+  onToolEnd?: (name: string, output: unknown, callId?: string) => void;
   onSupervisorDelegate?: (event: { fromRole: AgentRole; toRole: AgentRole }) => void;
   extraTools: StructuredTool[];
   mcpTools: StructuredTool[];

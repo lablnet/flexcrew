@@ -321,6 +321,7 @@ export function App() {
     sessionName: state?.sessionName,
     testsRoot: (state?.worktree?.enabled ? state.worktree.path : state?.codeWorkspaceFolder) ?? undefined,
     todos: state?.todos ?? [],
+    subagents: state?.subagents ?? [],
     busy: agent.processing,
     appCovers,
     chat: { view: chatView, live: besideChat, onOpenChat: navigation.selectSession },

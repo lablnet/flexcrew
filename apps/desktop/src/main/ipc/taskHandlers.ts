@@ -15,6 +15,7 @@ import {
   getCurrentState,
   startRemoteChat,
 } from '../agentHost.js';
+import { getSubagentDetailFor } from '@flexcrew/core/services/agent/subagentRegistry.js';
 import { devServersOf, getDevServerManager } from '@flexcrew/core/services/preview/runtime.js';
 import { remoteHost } from '../remote/remoteHost.js';
 import { readComparePicture } from '../design/designCompareHost.js';
@@ -63,6 +64,13 @@ export function registerTaskAndScheduleHandlers(
     const chat = getCurrentState()?.sessionName;
     if (chat && typeof name === 'string' && name.length <= 100) getDevServerManager().stop(chat, name);
     return chat ? devServersOf(chat) : [];
+  });
+
+  // One of the open chat's specialists with what it has done so far, for the pane that follows it.
+  // Read only, and only the open chat's own: another chat's specialist looks like a missing one.
+  handle('subagents:detail', (_e, id: unknown) => {
+    const chat = getCurrentState()?.sessionName;
+    return chat && typeof id === 'string' && id.length <= 80 ? getSubagentDetailFor(chat, id) : null;
   });
 
   // A picture kept by compare_to_design, for its card (the id and side are validated by the host).

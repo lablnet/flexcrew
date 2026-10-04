@@ -122,6 +122,8 @@ export function wrapAgentTool(
     }
     const toolName = normalizeToolName(originalTool.name);
     const toolArgs = normalizeToolInput(args);
+    // The graph hands a tool the model's whole call; its id tells parallel calls of one tool apart.
+    const callId = typeof args?.id === 'string' ? args.id : typeof config?.toolCall?.id === 'string' ? config.toolCall.id : undefined;
     const reportsWrites = ['apply_proposed_edit', 'undo_shell_edit'].includes(toolName)
       || (toolName === 'run_shell' && Array.isArray(toolArgs.track_files));
     const legacyPath = !reportsWrites && EDIT_TOOLS.some((name) => name === toolName)
@@ -140,7 +142,7 @@ export function wrapAgentTool(
 
     if (agent.onToolStart) {
       try {
-        agent.onToolStart(toolName, toolArgs);
+        agent.onToolStart(toolName, toolArgs, callId);
       } catch {
         // ignore
       }
@@ -209,7 +211,7 @@ export function wrapAgentTool(
     // Publish only checked results; preserve safe attachment envelopes.
     if (agent.onToolEnd) {
       try {
-        agent.onToolEnd(toolName, res);
+        agent.onToolEnd(toolName, res, callId);
       } catch {
         // ignore
       }
@@ -282,6 +284,8 @@ export function getAgentTools(agent: AgentRuntime) {
   if (agent.config.isSubagent || !isCodeOrCoworkAgent(agent)) {
     effectiveDisallowed.push(APP_CONTROL_TOOL_NAME, WEB_BROWSER_TOOL_NAME, READ_TERMINAL_TOOL_NAME);
   }
+  // Subagents are one level deep: a helper never starts helpers of its own.
+  if (agent.config.isSubagent) effectiveDisallowed.push('spawn_subagent');
   // Plan mode exists where files and commands can change things: primary Code and Cowork chats.
   if (agent.config.isSubagent || !isCodeOrCoworkAgent(agent)) effectiveDisallowed.push(PRESENT_PLAN_TOOL_NAME, ...SESSION_TOOL_NAMES, ...PREVIEW_TOOL_NAMES, COMPARE_TO_DESIGN_TOOL_NAME);
   // The design check needs a Code chat's design handoff and preview; Cowork has neither.

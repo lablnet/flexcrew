@@ -10,7 +10,7 @@ import { ChatHeader } from '../components/chat/ChatHeader.js';
 import { ChatView } from '../components/chat/ChatView.js';
 import { TerminalDrawer, TerminalToggle } from '../components/terminal/TerminalDrawer.js';
 import { InputBar } from '../components/chat/InputBar.js';
-import { SubagentPanel } from '../components/chat/SubagentPanel.js';
+import { useSubagentCards } from '../hooks/useSubagentCards.js';
 import { ScheduleRunBanner } from '../components/shell/ScheduleRunBanner.js';
 import { ArtifactPreviewPane } from '../components/chat/ArtifactPreviewPane.js';
 import { useChatLayout } from '../hooks/useChatLayout.js';
@@ -103,6 +103,7 @@ export function AgentChatPage({
 }: AgentChatPageProps) {
   const { showPreview, togglePreview, activeArtifactUrl, setActiveArtifactUrl } = useChatLayout(deliverables, `${projectRoot}:${sessionName}`);
 
+  const renderSubagentCard = useSubagentCards(messages, subagents);
   return (
     <main className="chat-main flex min-h-0 flex-1 flex-col" style={{ minWidth: CHAT_MIN_WIDTH }}>
       <ChatHeader
@@ -130,8 +131,6 @@ export function AgentChatPage({
         />
       )}
 
-      <SubagentPanel subagents={subagents} />
-
       <div className="flex-1 flex min-h-0 min-w-0 relative">
         <div className="flex-1 flex flex-col min-h-0 min-w-0">
           <ChatView
@@ -156,6 +155,7 @@ export function AgentChatPage({
             onRemoveCoworkFolder={onRemoveCoworkFolder}
             onSetCoworkPrimaryFolder={onSetCoworkPrimaryFolder}
             onCreateCoworkProject={onOpenProjects}
+            renderToolOutput={renderSubagentCard}
           />
 
           <InputBar

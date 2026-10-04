@@ -1,5 +1,6 @@
 import { abortScopeRun, beginScopeRun, endScopeRun, type AgentScope } from '@flexcrew/core/agent/scope.js';
 import { sessionRuntimes } from './sessionRuntimes.js';
+import { clearFinishedSubagentsFor } from '@flexcrew/core/services/agent/subagentRegistry.js';
 import { randomUUID } from 'node:crypto';
 import { mentionedSkillNames } from '@flexcrew/core/services/skills/SkillMentions.js';
 import { skillInfoForRole } from '@flexcrew/core/services/skills/SkillAccess.js';
@@ -322,6 +323,8 @@ export function createDesktopTurns({
     sideTurnId = side?.id;
     onAccepted?.();
     if (!side) {
+      // Helpers that finished in an earlier turn are no longer news.
+      clearFinishedSubagentsFor(session.config.sessionName || 'default');
       emit('agent:turn-start', {});
       emit('agent:processing', { processing: true, status: 'thinking...' });
     }
@@ -442,13 +445,16 @@ export function createDesktopTurns({
         publishTurn('agent:tool-start', { action: 'Supervisor', target: `delegating to ${toRole}` });
       };
 
-      agent.onToolStart = (name: unknown, input: unknown) => {
+      // Calls of one model reply run at the same time, so each result is labelled by its own call.
+      const labelsByCall = new Map<string, string>();
+      agent.onToolStart = (name: unknown, input: unknown, callId?: string) => {
         // Clear any partial streamed tokens from before the tool call so stale text doesn't linger
         publishTurn('agent:stream-end', { text: '' });
 
         const toolName = normalizeToolName(name);
         const label = toolActivityLabel(toolName, input);
         lastToolLabel = label;
+        if (callId) labelsByCall.set(callId, label);
         appendToolMessage({
           id: msgId(),
           role: 'activity',
@@ -463,14 +469,16 @@ export function createDesktopTurns({
         }
       };
 
-      agent.onToolEnd = (name: unknown, output: unknown) => {
+      agent.onToolEnd = (name: unknown, output: unknown, callId?: string) => {
         const toolName = normalizeToolName(name);
+        const callLabel = (callId && labelsByCall.get(callId)) || lastToolLabel;
+        if (callId) labelsByCall.delete(callId);
         const content = normalizeToolResult(output);
         const result = projectToolResult({
           toolName,
           content,
           rawOutput: output,
-          label: lastToolLabel,
+          label: callLabel,
           sessionRoot: sessionStoreRoot(),
           sessionName: session.config?.sessionName || 'default',
           transient: !!side,

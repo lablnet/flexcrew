@@ -35,7 +35,7 @@ export function toolInputLabel(input: unknown): string {
   const candidates = [
     'path', 'command', 'task_id', 'script', 'url', 'symbol', 'old_name',
     'module', 'ref', 'query', 'instruction', 'file_path', 'pattern', 'message', 'title',
-    'page_name', 'document_name', 'page_id', 'format',
+    'page_name', 'document_name', 'page_id', 'format', 'label',
   ];
   const port = args.port;
   if (typeof port === 'number') return `port ${port}`;

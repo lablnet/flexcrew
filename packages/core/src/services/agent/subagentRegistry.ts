@@ -2,8 +2,10 @@
  * In-memory registry tracking spawned specialist subagents and their lifecycle.
  */
 import { AgentRole } from '../../types/agent.js';
-import { SubagentEntry, SubagentPhase } from '../../types/subagent.js';
+import { SubagentDetail, SubagentEntry, SubagentPhase } from '../../types/subagent.js';
+import { getSubagentActivity } from './subagentActivity.js';
 import { getParentAgentContext } from '../../agent/parentContext.js';
+import { owningSessionName } from '../../utils/sessionNames.js';
 
 export type { SubagentEntry, SubagentPhase } from '../../types/subagent.js';
 
@@ -11,6 +13,33 @@ export type { SubagentEntry, SubagentPhase } from '../../types/subagent.js';
 const mainEntries = new Map<string, SubagentEntry>();
 function entries() {
   return getParentAgentContext()?.agent.conversationBranch?.subagents ?? mainEntries;
+}
+
+/** Finished entries kept per registry; older ones are dropped so a long-lived host stays bounded. */
+const MAX_FINISHED_ENTRIES = 40;
+
+function isFinished(entry: SubagentEntry): boolean {
+  return entry.phase === 'done' || entry.phase === 'error';
+}
+
+function pruneFinished(current: Map<string, SubagentEntry>): void {
+  const finished = [...current.values()].filter(isFinished);
+  for (const entry of finished.slice(0, Math.max(0, finished.length - MAX_FINISHED_ENTRIES))) {
+    current.delete(entry.id);
+  }
+}
+
+/** The chat the calling agent works for, when the call runs inside an agent's tool. */
+function currentOwner(): string | undefined {
+  const parent = getParentAgentContext();
+  return parent ? owningSessionName(parent.agent) : undefined;
+}
+
+export interface RegisterSubagentOptions {
+  /** Short display name for the subtask. */
+  label?: string;
+  /** Register as waiting for a free slot; `markSubagentRunning` starts it. */
+  waiting?: boolean;
 }
 
 type SubagentChangeListener = () => void;
@@ -37,18 +66,37 @@ function notifySubagentChange(): void {
  * @param id Subagent identifier
  * @param role Specialist role
  * @param task Task description (truncated for display)
+ * @param options Display label, and whether it starts out waiting for a slot
  * @since 0.1.0
  * @author Muhammad Umer Farooq<umer@lablnet.com>
  */
-export function registerSubagent(id: string, role: AgentRole, task: string): void {
-  entries().set(id, {
+export function registerSubagent(id: string, role: AgentRole, task: string, options: RegisterSubagentOptions = {}): void {
+  const current = entries();
+  const label = options.label?.trim().slice(0, 60);
+  current.set(id, {
     id,
     role,
     task: task.slice(0, 120),
-    phase: 'running',
+    ...(label ? { label } : {}),
+    owner: currentOwner(),
+    phase: options.waiting ? 'idle' : 'running',
     startedAt: new Date().toISOString(),
   });
+  pruneFinished(current);
   notifySubagentChange();
+}
+
+/**
+ * Move a waiting subagent to running once it has a slot.
+ *
+ * @param id Subagent identifier
+ */
+export function markSubagentRunning(id: string): void {
+  const e = entries().get(id);
+  if (e && e.phase === 'idle') {
+    entries().set(id, { ...e, phase: 'running', startedAt: new Date().toISOString() });
+    notifySubagentChange();
+  }
 }
 
 /**
@@ -109,7 +157,7 @@ export function markSubagentError(id: string): void {
  * @author Muhammad Umer Farooq<umer@lablnet.com>
  */
 export function getActiveSubagents(): SubagentEntry[] {
-  return [...entries().values()].filter((e) => e.phase === 'running');
+  return [...entries().values()].filter((e) => e.phase === 'running' || e.phase === 'idle');
 }
 
 /**
@@ -124,6 +172,45 @@ export function getAllSubagentEntries(): SubagentEntry[] {
 }
 
 /**
+ * Subagents of one chat. A host that runs several chats must use this, never the whole list:
+ * another chat's subagents are not this chat's to show. Entries without an owner come from
+ * one-agent hosts and commands, and belong to whichever chat is asking.
+ *
+ * @param owner The chat's session name
+ */
+export function getSubagentEntriesFor(owner: string): SubagentEntry[] {
+  return getAllSubagentEntries().filter((entry) => !entry.owner || entry.owner === owner);
+}
+
+/**
+ * One of a chat's subagents with what it has done so far, or null when the chat has no such
+ * subagent. Another chat's subagent looks exactly like a missing one.
+ *
+ * @param owner The chat's session name
+ * @param id Subagent identifier
+ */
+export function getSubagentDetailFor(owner: string, id: string): SubagentDetail | null {
+  const entry = getSubagentEntriesFor(owner).find((candidate) => candidate.id === id);
+  return entry ? { entry, ...getSubagentActivity(id) } : null;
+}
+
+/**
+ * Forget one chat's finished subagents (a new turn starts with a clean list).
+ *
+ * @param owner The chat's session name
+ */
+export function clearFinishedSubagentsFor(owner: string): void {
+  let changed = false;
+  for (const [id, entry] of mainEntries) {
+    if (isFinished(entry) && (!entry.owner || entry.owner === owner)) {
+      mainEntries.delete(id);
+      changed = true;
+    }
+  }
+  if (changed) notifySubagentChange();
+}
+
+/**
  * Remove finished or errored subagents from the registry.
  *
  * @since 0.1.0
@@ -132,7 +219,7 @@ export function getAllSubagentEntries(): SubagentEntry[] {
 export function clearFinishedSubagents(): void {
   const current = entries();
   for (const [id, e] of current) {
-    if (e.phase === 'done' || e.phase === 'error') current.delete(id);
+    if (isFinished(e)) current.delete(id);
   }
   notifySubagentChange();
 }

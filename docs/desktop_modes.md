@@ -66,9 +66,11 @@ The desktop application shell integrates dedicated functional views:
 |-----------|------|---------|
 | `ChatHeader` | `ChatHeader.tsx` | Active mode header, model picker, context token progress, connected folder manager |
 | `ChatView` | `ChatView.tsx` | Virtualized/scrollable message stream, streaming tokens, live tool badges, diff views |
+| `TurnStatusLine` | `@flexcrew/ui` `TurnStatusLine.tsx` | Running turn time under the transcript ("Working... · 1m 05s"), then "Took 1m 05s" until the next turn. See "Turn timer" below |
 | `InputBar` | `InputBar.tsx` | Multiline prompt input, file attachment picker, slash command autocomplete (`/`) |
-| `ApprovalModal` | `ApprovalModal.tsx` | Permission confirmation prompt (*Once*, *Always*, *Deny*) for shell and file modifications |
-| `QAModal` | `QAModal.tsx` | Clarification modal for agent multi-choice questions and user input |
+| `InlineApprovalCard` | `InlineApprovalCard.tsx` | Permission request (*Allow once*, *Always allow*, *Deny*) drawn at the end of the conversation that asked. See "Approvals and questions in the chat" below |
+| `InlineQuestionCard` | `InlineQuestionCard.tsx` | The agent's multiple-choice questions (and plan review), one at a time, at the end of the conversation |
+| `ApprovalModal` / `QAModal` | `ApprovalModal.tsx`, `QAModal.tsx` | Dialog fallback, used only when the conversation that asked is not on screen |
 | `SubagentPanel` | `SubagentPanel.tsx` | Real-time status cards for spawned specialist subagents |
 | `SideChatPanel` | `SideChatPanel.tsx` | Multi-tab parallel branch panel available across Cowork, Code, Design, Diagram, DataHub, and Finance |
 | `SideChatLauncher` | `SideChatLauncher.tsx` | Consistent launcher in workspace headers with live activity pulse indicator |
@@ -76,6 +78,57 @@ The desktop application shell integrates dedicated functional views:
 | `DiagramStudio` | `DiagramStudio.tsx` | Mermaid workbench with Canvas/Split/Code views, Monaco editor, pan/zoom canvas, Rough.js sketch styling, 50-snapshot history, and full-bounds exports |
 
 ---
+
+## Turn timer
+
+Every chat transcript (desktop chats in all modes, Side Chat tabs and the web app) shows how long the agent has been working on the current turn, like Claude Code does. The line under the transcript reads "Working... · 12s" while the turn runs, and the time keeps counting while the reply streams in. When the turn ends it changes to a quiet "Took 1m 05s" that stays until the next turn. Turns under a second show nothing afterwards.
+
+- Rules live in `packages/ui/src/chat/lib/turnTimer.ts` (`formatElapsed`, `nextClock`, `turnTimerText`). The React binding is `useTurnTimer(processing, key)` and the markup is `TurnStatusLine`. `ChatTranscript` wires them up, so hosts only pass a `timerKey`.
+- Each chat has its own clock, kept outside React, so switching chats or remounting the transcript never restarts a running turn. Desktop keys it by session name (the open chat and chats shown beside it share the `chat:<name>` key, so moving a chat keeps its clock), Side Chat by tab id, and web by chat id. A new web chat moves its clock to the real id with `rekeyTurnTimer` when the chat is created. A chat in its own window has its own renderer and so its own clocks.
+- A turn that finished while its chat was off screen gets no "Took" line, because its exact end was not seen (`leaveClock`). A window or tab in the background keeps exact times. Durations are kept in memory only and are not saved with the chat.
+- Only the status line re-renders each second (`TurnStatus`), not the transcript. The seconds are hidden from screen readers, which hear the status text and the final "Took" line instead.
+
+## Approvals and questions in the chat
+
+Approvals and the agent's questions show inside the conversation that asked, like a message, the way Claude does it. The card sits under the last message with the same choices the dialog had. It scrolls into view and takes keyboard focus, unless you are typing a message. Escape answers Deny or Cancel, as closing the dialog did.
+
+- Placement rules live in `lib/pendingPrompts.ts` (`promptPlacement`). A prompt shows inline when its conversation is on screen. It falls back to the old dialog when Settings or any dialog covers the app, when a full-screen layer is open (Design and Diagram full screen, the prototype player, all marked `data-covers-app`), when the open page has no chat, or when a Side Chat prompt arrives while Side Chat is closed or another tab is in front. `useAppCovered` watches the page for open dialogs (`COVERING_SELECTOR`, popovers excluded), so a new dialog needs no extra wiring. A prompt shown as a dialog stays one until it is answered. During a full-screen call the call view shows approvals itself, and questions use the dialog.
+- `usePendingPrompts` (App) decides the placement and feeds `InlinePromptsContext`. Each conversation view mounts `InlinePrompts`, which registers itself through `useInlinePrompts`, as the `ChatTranscript` `footer`. The main chat uses surface `chat`, and Side Chat uses `side-chat`. Finance's page stays mounted while hidden, so its chat registers only while Finance is the open page (`ChatView` `showPrompts`).
+- Prompts raised by a Side Chat turn carry `sideChat: true` and the tab's `sideChatId` from the host (`agentHost/turns.ts`, kept on replay), so they appear under that Side Chat tab and never in the main chat.
+- How far you got through a set of questions is kept in `usePendingPrompts` by question set, so moving between card and dialog keeps your answers. A card takes keyboard focus only when nothing has focus or focus is in its own conversation (`data-prompt-surface`, `shouldTakeFocus`).
+- The question steps (`lib/questionFlow.ts`, `useQuestionFlow`) are shared by the card and the dialog. A chat shown beside the open one keeps its own approval strip (`LiveChat`), and a chat that is not open still waits in the inbox.
+
+## Layout: text that fits
+
+Text must fit where it is drawn, in every panel and at every window size the app allows (900×600 and up).
+
+- **The chat column keeps a readable width.** It never gets narrower than 360px (`CHAT_MIN_WIDTH` in
+  `lib/layout/sidePanels.ts`, shared by the chat, the dock and the right sidebar). `sidePanelLayout` decides from
+  the window's width what fits beside it. First the right sidebar (Progress, session context) shrinks to 240px and
+  then closes, since its Plan and Tasks can be docked. Then the chat list closes, and its rail toggle brings it back
+  once there is room (or closes Side Chat to make room). Last, when Side Chat and the dock still do not both fit,
+  the dock steps aside while Side Chat is open and comes back when it closes. The dock and Side Chat are what you
+  opened, so they win. Each panel's minimum is part of the row's own minimum width, so the dock shrinks before
+  anything is painted under it. A dock that steps aside, or whose chat is behind another page (Schedule,
+  Projects), is hidden and never unmounted (`WorkspaceDock` `hidden`), so its panes keep what they hold, such
+  as a docked file's unsaved text. While the browser is open in the right sidebar, the sidebar counts as part
+  of the chat: the chat list and the dock (beside Side Chat) give way for it, and it closes only when it still
+  does not fit (`sidebarBrowserOpen`).
+- **Headers answer to their own width.** The chat header (`.chat-header`, below 760px) and the header of every
+  docked or popped-out pane (`.pane-header`, below 520px) are CSS size containers in `index.css`. When narrow,
+  their buttons drop their labels (`.chat-header-wide`, `.pane-header-label`) and keep their icons, tooltips and
+  aria-labels. Window-width breakpoints are not enough, because a docked pane makes the chat narrow in a wide
+  window. Rows of controls (the composer's folder, branch and mode, pane headers) wrap rather than run off the
+  edge, and the file editor keeps at least 160px of height whatever its header does.
+- **How it is checked.** `apps/desktop/scripts/lib/textFitProbe.mjs` finds text that spills past its box, is cut
+  off by any box that clips it without an ellipsis, runs off the window, or sits under another panel. Scrolling
+  areas (per axis), deliberate truncation, editors, terminals, hidden, inert and screen-reader-only text, closed
+  `<details>`, and popovers, menus and dialogs are skipped. The `text-fit` group of `test-code-workspace.mjs`
+  plants two problems to prove the probe sees them. It then probes Code, Cowork and Chat, the right sidebar, Side
+  Chat, the dock, Side Chat with the dock, and every Settings section at 900×600, 1280×820 and 1440×900, and fails
+  on any finding. With `FLEXCREW_TEST_TEXT_FIT=<file>` every screen any group takes a picture of is probed too, and
+  the findings are written to that file. `FLEXCREW_TEST_TEXT_FIT_REPORT_ONLY=1` lists the `text-fit` group's
+  findings instead of failing, for a first look after changing a panel.
 
 ## IPC Communication Architecture
 

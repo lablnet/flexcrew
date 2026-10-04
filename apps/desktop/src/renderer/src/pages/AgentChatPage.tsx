@@ -1,4 +1,5 @@
 import type { AgentMode, PermissionMode } from '@flexcrew/core/types/agent.js';
+import { CHAT_MIN_WIDTH } from '../lib/layout/sidePanels.js';
 import type { ContextUsage } from '@flexcrew/core/types/core.js';
 import type { SubagentEntry } from '../../../shared/types/agent.js';
 import type { ChatMessage, MessageAttachment, SkillInfo, SlashCommandInfo } from '../../../shared/types.js';
@@ -103,7 +104,7 @@ export function AgentChatPage({
   const { showPreview, togglePreview, activeArtifactUrl, setActiveArtifactUrl } = useChatLayout(deliverables, `${projectRoot}:${sessionName}`);
 
   return (
-    <main className="chat-main flex min-h-0 min-w-0 flex-1 flex-col">
+    <main className="chat-main flex min-h-0 flex-1 flex-col" style={{ minWidth: CHAT_MIN_WIDTH }}>
       <ChatHeader
         sessionName={sessionName}
         model={model}

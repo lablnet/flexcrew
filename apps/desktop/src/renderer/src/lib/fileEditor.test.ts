@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  FILE_EDITOR_IDLE, canSave, conflictMessage, editorLanguage, fileEditorReducer, fileStatus, isDirty, shouldAutoSave,
+  FILE_EDITOR_IDLE, canSave, conflictMessage, editorLanguage, fileEditorReducer, fileStatus, isDirty, shouldAutoSave, wouldLoseChanges,
   type FileEditorEvent, type FileEditorState,
 } from './fileEditor.js';
 
@@ -114,5 +114,21 @@ describe('file editor state', () => {
     expect(editorLanguage('src/a.tsx')).toBe('typescript');
     expect(editorLanguage('run.SH')).toBe('shell');
     expect(editorLanguage('notes')).toBe('plaintext');
+  });
+});
+
+describe('wouldLoseChanges', () => {
+  const ready = (fields: Record<string, unknown>) => ({ status: 'ready', fullPath: '/a', draft: 'new', saved: 'old', revision: { mtimeMs: 1, hash: 'h' }, saving: false, ...fields }) as never;
+
+  it('is false when Auto-save will write the text as the file closes', () => {
+    expect(wouldLoseChanges(ready({}), true)).toBe(false);
+    expect(wouldLoseChanges(ready({ saving: true }), true)).toBe(false);
+    expect(wouldLoseChanges(ready({ draft: 'old' }), false)).toBe(false);
+  });
+
+  it('is true for changes nothing will save: Auto-save off, a conflict, a view-only file', () => {
+    expect(wouldLoseChanges(ready({}), false)).toBe(true);
+    expect(wouldLoseChanges(ready({ conflict: { current: null } }), true)).toBe(true);
+    expect(wouldLoseChanges(ready({ readOnlyReason: 'view-only' }), true)).toBe(true);
   });
 });

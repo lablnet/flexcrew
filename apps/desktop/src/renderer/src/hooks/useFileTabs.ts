@@ -1,19 +1,24 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
-import { useFileViewer } from '../contexts/FileViewerContext.js';
-import { tabLabels, withDirty } from '../lib/openFiles.js';
+import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useFileViewer, type FileChangesState } from '../contexts/FileViewerContext.js';
+import { tabLabels } from '../lib/openFiles.js';
 
-/** The tabs of the File pane: their names, which have unsaved changes, and opening, switching and closing. */
+/**
+ * The open files as tabs: their names, which have unsaved changes (and which would lose them if
+ * closed), and opening, switching and closing. The changes come from the provider, so the dock
+ * and the Files page see the same state.
+ */
 export function useFileTabs() {
-  const { openFiles, activeFilePath, activate, closeFile } = useFileViewer();
-  const [dirty, setDirty] = useState<readonly string[]>([]);
+  const { openFiles, activeFilePath, activate, closeFile, dirtyFiles, atRiskFiles, reportFile } = useFileViewer();
   const labels = useMemo(() => tabLabels(openFiles), [openFiles]);
-  const markDirty = useCallback((path: string, isDirty: boolean) => setDirty(current => withDirty(current, path, isDirty)), []);
   // One callback per open file that keeps its identity, so a tab's editor is not told about a "new" handler on every render.
-  const handlers = useRef(new Map<string, (isDirty: boolean) => void>());
-  const dirtyHandler = useCallback((path: string) => {
+  const handlers = useRef(new Map<string, (changes: FileChangesState) => void>());
+  useEffect(() => {
+    for (const path of handlers.current.keys()) if (!openFiles.includes(path)) handlers.current.delete(path);
+  }, [openFiles]);
+  const changesHandler = useCallback((path: string) => {
     let handler = handlers.current.get(path);
-    if (!handler) { handler = (isDirty: boolean) => markDirty(path, isDirty); handlers.current.set(path, handler); }
+    if (!handler) { handler = (changes: FileChangesState) => reportFile(path, changes); handlers.current.set(path, handler); }
     return handler;
-  }, [markDirty]);
-  return { paths: openFiles, active: activeFilePath, labels, dirty, markDirty, dirtyHandler, activate, close: closeFile };
+  }, [reportFile]);
+  return { paths: openFiles, active: activeFilePath, labels, dirty: dirtyFiles, atRisk: atRiskFiles, changesHandler, activate, close: closeFile };
 }

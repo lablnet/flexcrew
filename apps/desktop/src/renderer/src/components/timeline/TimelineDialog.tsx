@@ -2,13 +2,13 @@ import { PaneWindowButton } from '../dock/PaneWindowButton.js';
 import { useDiffModelPruning } from '../../hooks/useDiffModelPruning.js';
 import { useTheme } from '@flexcrew/ui';
 import { MonacoDiffView } from '../review/MonacoDiffView.js';
-import { DockButton, PaneDescription, PaneFrame, PaneTitle } from '../dock/PaneFrame.js';
+import { DockButton, PaneDescription, PaneFrame, PaneHeader, PaneIcon, PaneTitle } from '../dock/PaneFrame.js';
 import { GitFork, History, Undo2, X } from 'lucide-react';
 import type { TimelineController } from '../../hooks/useTimeline.js';
 import { editorLanguage } from '../../lib/fileEditor.js';
 import { changeLabel, forkDisabledReason, turnFilesLabel, turnTime } from '../../lib/timeline.js';
 
-const button = 'inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 text-xs text-white transition hover:bg-white/[0.08] disabled:cursor-default disabled:opacity-40';
+const button = 'inline-flex shrink-0 whitespace-nowrap h-7 cursor-pointer items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 text-xs text-white transition hover:bg-white/[0.08] disabled:cursor-default disabled:opacity-40';
 
 interface TimelineDialogProps {
   open: boolean;
@@ -37,9 +37,9 @@ export function TimelineDialog({ open, timeline, busy, onClose, docked, onDock, 
   return (
     <PaneFrame docked={docked} label="Timeline" onClose={onClose}
       dialogClassName="!max-w-[min(96vw,1400px)] w-[96vw] h-[86vh] !p-0 overflow-hidden flex flex-col gap-0 bg-surface-sidebar border-white/10 text-white shadow-2xl">
-        <div className="flex h-14 shrink-0 items-center gap-2.5 border-b border-white/[0.08] bg-surface-elevated px-4">
-          <div className="grid size-8 shrink-0 place-items-center rounded-lg bg-indigo-500/15 text-indigo-300"><History size={17} /></div>
-          <div className="min-w-0 flex-1">
+        <PaneHeader>
+          <PaneIcon><History size={17} /></PaneIcon>
+          <div className="min-w-[8rem] flex-1">
             <PaneTitle docked={docked} className="m-0 text-sm font-semibold text-white">Timeline</PaneTitle>
             <PaneDescription docked={docked} className="m-0 mt-0.5 truncate text-[11px] text-subtle">
               Each turn and the files it changed with file tools. Changes made by commands are not recorded here.
@@ -54,18 +54,18 @@ export function TimelineDialog({ open, timeline, busy, onClose, docked, onDock, 
           )}
           {turn && (
             <button type="button" onClick={() => void timeline.fork(turn.index)} disabled={forkOff !== null}
-              title={forkOff ?? 'Open a new chat with the conversation up to this turn, in its own worktree with the files as they were then. This chat is not changed.'} className={button}>
-              <GitFork size={13} />Fork from here
+              title={forkOff ?? 'Open a new chat with the conversation up to this turn, in its own worktree with the files as they were then. This chat is not changed.'} aria-label="Fork from here" className={button}>
+              <GitFork size={13} /><span className="pane-header-label">Fork from here</span>
             </button>
           )}
           {turn && turn.files !== null && (
             <button type="button" onClick={() => void timeline.restore(turn.index)} disabled={busy || timeline.busy || !!turn.forkProblem}
-              title="Put the files that later turns changed back as they were after this turn. The conversation stays; what is replaced is saved first." className={button}>
-              <Undo2 size={13} />{timeline.confirmRestore === turn.index ? 'Confirm restore' : 'Restore files to here'}
+              title="Put the files that later turns changed back as they were after this turn. The conversation stays; what is replaced is saved first." aria-label={timeline.confirmRestore === turn.index ? 'Confirm restore' : 'Restore files to here'} className={button}>
+              <Undo2 size={13} /><span className="pane-header-label">{timeline.confirmRestore === turn.index ? 'Confirm restore' : 'Restore files to here'}</span>
             </button>
           )}
           {docked && <button type="button" onClick={onClose} aria-label="Close timeline" title="Close this pane" className="grid size-8 cursor-pointer place-items-center rounded-lg text-subtle transition hover:bg-white/[0.08] hover:text-white"><X size={17} /></button>}
-        </div>
+        </PaneHeader>
         {timeline.confirmRestore !== null && turn && timeline.confirmRestore === turn.index && (
           <p role="alert" className="m-0 shrink-0 border-b border-white/[0.08] px-4 py-1.5 text-[11px] text-amber-300">
             This replaces files that later turns changed with how they were after turn {turn.index + 1}. Anything you edited yourself in those files since is replaced too; every replaced file is saved first in .flexcrew/rewind-backups. Press Confirm restore to go on.

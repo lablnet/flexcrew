@@ -1,15 +1,17 @@
 import { useCallback, useEffect, useReducer, useRef, useSyncExternalStore } from 'react';
 import {
-  AUTO_SAVE_DELAY_MS, FILE_EDITOR_IDLE, canSave, fileAutoSave, fileEditorReducer, isDirty, shouldAutoSave,
+  AUTO_SAVE_DELAY_MS, FILE_EDITOR_IDLE, canSave, fileAutoSave, fileEditorReducer, isDirty, shouldAutoSave, wouldLoseChanges,
 } from '../lib/fileEditor.js';
 import { ipcErrorMessage } from '../lib/ipcError.js';
+import type { FileChangesState } from '../lib/openFiles.js';
 
 /**
  * The editable file pane: loads the file, tracks edits, auto-saves after a pause (or saves on
  * request), and stops at a conflict until the user picks Override or Discard. The host validates
- * every path and compares revisions; nothing here is trusted by it.
+ * every path and compares revisions; nothing here is trusted by it. `onChangesState` hears whether
+ * the file has unsaved changes and whether closing it now would lose them.
  */
-export function useFileEditor(filePath: string | null) {
+export function useFileEditor(filePath: string | null, onChangesState?: (changes: FileChangesState) => void) {
   const [state, dispatch] = useReducer(fileEditorReducer, FILE_EDITOR_IDLE);
   const autoSave = useSyncExternalStore(fileAutoSave.subscribe, fileAutoSave.get);
   const latest = useRef(state);
@@ -61,10 +63,14 @@ export function useFileEditor(filePath: string | null) {
   // A file replaced by another one (docked pane) is saved the same way a closed one is.
   useEffect(() => () => { void flush(); }, [flush]);
 
+  const dirty = isDirty(state);
+  const atRisk = wouldLoseChanges(state, autoSave);
+  useEffect(() => { onChangesState?.({ dirty, atRisk }); }, [dirty, atRisk, onChangesState]);
+
   return {
     state,
     autoSave,
-    dirty: isDirty(state),
+    dirty,
     canSave: canSave(state),
     setAutoSave: fileAutoSave.set,
     edit: useCallback((text: string) => dispatch({ type: 'edit', text }), []),

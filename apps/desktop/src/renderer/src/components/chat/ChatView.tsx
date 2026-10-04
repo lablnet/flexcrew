@@ -5,6 +5,8 @@ import type { AgentMode, PermissionMode } from '@flexcrew/core/types/agent.js';
 import type { ChatMessage, MessageAttachment, SkillInfo, SlashCommandInfo } from '../../../../shared/types.js';
 import { ChatTranscript, type ToolOutputItem } from '@flexcrew/ui';
 import { ChatEmptyState } from './ChatEmptyState.js';
+import { InlinePrompts } from './InlinePrompts.js';
+import { chatTimerKey } from '../../lib/turnTimerKeys.js';
 
 interface ChatViewProps {
   model?: string;
@@ -30,6 +32,8 @@ interface ChatViewProps {
   onSetCoworkPrimaryFolder?: (path: string) => void;
   onCreateCoworkProject?: () => void;
   renderToolOutput?: (item: ToolOutputItem) => ReactNode | null;
+  /** Show the open chat's approvals and questions here. Off for a view that may be hidden (Finance's page stays mounted). */
+  showPrompts?: boolean;
 }
 
 /**
@@ -39,6 +43,7 @@ interface ChatViewProps {
 export function ChatView({
   model,
   activeTab,
+  sessionName,
   messages,
   streamText,
   processing,
@@ -46,12 +51,13 @@ export function ChatView({
   error,
   renderToolOutput,
   onSend,
+  showPrompts = true,
 }: ChatViewProps) {
   const showEmpty = messages.length === 0 && !processing && !streamText;
   const scroll = useStickToBottom([messages, streamText, processing], processing ? messages.findLast((message) => message.role === 'user')?.id : undefined);
 
   return (
-    <div className="relative flex min-h-0 flex-1 flex-col">
+    <div data-prompt-surface="chat" className="relative flex min-h-0 flex-1 flex-col">
       <div ref={scroll.ref} onScroll={scroll.onScroll} className="flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden overflow-y-auto bg-background text-white">
         {showEmpty ? (
           <ChatEmptyState activeTab={activeTab} error={error} />
@@ -65,6 +71,8 @@ export function ChatView({
             error={error}
             renderToolOutput={renderToolOutput}
             onRetry={onSend ? (prompt) => onSend(prompt) : undefined}
+            timerKey={chatTimerKey(sessionName)}
+            footer={showPrompts ? <InlinePrompts surface="chat" /> : undefined}
           />
         )}
       </div>

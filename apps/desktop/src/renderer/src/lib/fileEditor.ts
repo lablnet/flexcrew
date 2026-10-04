@@ -113,6 +113,16 @@ export function canSave(state: FileEditorState): boolean {
   return state.status === 'ready' && !state.readOnlyReason && !state.saving && !state.conflict && isDirty(state);
 }
 
+/**
+ * Whether closing the file now would lose changes. Closing saves pending text when Auto-save is on
+ * (`flush`), so only text that cannot be saved that way is at risk: Auto-save off, a conflict
+ * waiting for the user, or a view-only file.
+ */
+export function wouldLoseChanges(state: FileEditorState, autoSave: boolean): boolean {
+  if (!isDirty(state) || state.status !== 'ready') return false;
+  return !(autoSave && (canSave(state) || state.saving));
+}
+
 /** Whether auto-save should schedule a save for the current text. */
 export function shouldAutoSave(state: FileEditorState, autoSave: boolean): boolean {
   return autoSave && canSave(state);

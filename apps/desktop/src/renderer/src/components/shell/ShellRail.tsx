@@ -6,6 +6,7 @@ import { isAgentTab } from '../../lib/navigation.js';
 import { RailButton } from '@flexcrew/ui';
 import { useRailLabels } from '../../hooks/useRailLabels.js';
 import { cn } from '@lablnet/ui';
+import { RAIL_WIDE_WIDTH, RAIL_WIDTH } from '../../lib/layout/sidePanels.js';
 
 interface ShellRailProps {
   mainView: MainView;
@@ -38,7 +39,7 @@ export function ShellRail(props: ShellRailProps) {
   const [wide, setWide] = useRailLabels();
   const rb = { expanded: wide } as const;
   return (
-    <aside aria-label="Workspaces" className={cn('flex h-full shrink-0 select-none flex-col gap-1 bg-surface-sidebar pb-3 pt-10', wide ? 'w-48 items-stretch px-2' : 'w-14 items-center')}>
+    <aside aria-label="Workspaces" style={{ width: wide ? RAIL_WIDE_WIDTH : RAIL_WIDTH }} className={cn('flex h-full shrink-0 select-none flex-col gap-1 bg-surface-sidebar pb-3 pt-10', wide ? 'items-stretch px-2' : 'items-center')}>
       <RailButton {...rb} icon={PanelLeft} label={props.panelOpen ? 'Hide chats' : 'Show chats'} onClick={props.onTogglePanel} />
       <div className={cn('my-1 h-px bg-white/[0.08]', wide ? 'mx-2' : 'w-6')} />
       <RailButton {...rb} icon={MessageSquare} label="Chats" active={isAgentTab(mainView)} onClick={props.onShowChats} />

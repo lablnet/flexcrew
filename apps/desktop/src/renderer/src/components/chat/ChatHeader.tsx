@@ -7,8 +7,8 @@ import { useTokenUsageVisibility } from '../../hooks/useTokenUsageVisibility.js'
 import { useVmStatus } from '../../hooks/useVmStatus.js';
 import { BackgroundBrowserChip } from './BackgroundBrowserChip.js';
 import { RemoteMachineBadge } from './RemoteMachineBadge.js';
-import { COMPACT_COMMAND } from '../../lib/slashCommands.js';
-import { useCompactContext } from '../../hooks/useCompactContext.js';
+import { CONTEXT_COMMAND } from '../../lib/slashCommands.js';
+import { useShowContext } from '../../hooks/useShowContext.js';
 import type { ContextUsage } from '@flexcrew/core/types/core.js';
 import type { AgentMode } from '@flexcrew/core/types/agent.js';
 
@@ -77,7 +77,7 @@ export function ChatHeader({
   const fallbackTitle = sessionName.replace(/-/g, ' ');
   const title = useInlineEdit(titleFor(sessionName, fallbackTitle), next => { void rename(sessionName, next === fallbackTitle ? '' : next); });
   const vm = useVmStatus(vmStatus);
-  const compaction = useCompactContext();
+  const contextCard = useShowContext();
   const windowSource = contextUsage.contextWindowSource;
   const sourceDescription = windowSource === 'provider' ? 'Provider-reported context limit'
     : windowSource === 'override' ? 'Context limit from Settings override'
@@ -145,11 +145,11 @@ export function ChatHeader({
           {showTokenUsage && (
             <button
               type="button"
-              onClick={compaction.compact}
-              disabled={!compaction.available}
-              aria-label={`Context ${percent.toFixed(0)}% used. Run ${COMPACT_COMMAND}`}
+              onClick={contextCard.show}
+              disabled={!contextCard.available}
+              aria-label={`Context ${percent.toFixed(0)}% used. Show what is using it`}
               className="flex cursor-pointer items-center rounded-lg border-0 bg-transparent p-1 transition hover:bg-white/[0.06] disabled:cursor-default disabled:hover:bg-transparent"
-              title={`${model}\nEstimated context usage: ${used.toLocaleString()} used · ${remaining.toLocaleString()} remaining · ${total.toLocaleString()} total (${percent.toFixed(0)}%)\n${sourceDescription}\nIncludes conversation, system instructions and tool definitions. This is not billing usage.\n${compaction.available ? `Click to run ${COMPACT_COMMAND}: it shortens the conversation to free up context.` : `${COMPACT_COMMAND} is available when the chat is not working.`}`}
+              title={`${model}\nEstimated context usage: ${used.toLocaleString()} used · ${remaining.toLocaleString()} remaining · ${total.toLocaleString()} total (${percent.toFixed(0)}%)\n${sourceDescription}\nIncludes conversation, system instructions and tool definitions. This is not billing usage.\n${contextCard.available ? `Click to run ${CONTEXT_COMMAND}: it shows what is using the context.` : `${CONTEXT_COMMAND} is available when the chat is not working.`}`}
             >
               <UsageRing percent={percent} className={usageColor(percent)} />
             </button>

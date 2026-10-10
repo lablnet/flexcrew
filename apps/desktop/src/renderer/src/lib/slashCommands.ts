@@ -3,5 +3,5 @@ export function isSlashCommand(text: string): boolean {
   return text.trimStart().startsWith('/');
 }
 
-/** The command that shortens the conversation to free up context; the context ring runs it. */
-export const COMPACT_COMMAND = '/compact';
+/** The command that shows what is using the context window; the context ring runs it. */
+export const CONTEXT_COMMAND = '/context';

@@ -10,7 +10,7 @@ import { BaseCallbackHandler } from '@langchain/core/callbacks/base';
 import type { AgentRole } from '../../types/agent.js';
 import type { AgentInstance } from '../../types/agent_instance.js';
 import { isTurnLimitError } from '../../agent/lifecycle/executeGraph.js';
-import { SUBAGENT_FINAL_REPORT_REQUEST } from '../../prompts/tools/orchestration/spawnSubagent.js';
+import { SUBAGENT_FINAL_REPORT_REQUEST, VERIFICATION_FAILED_HEADING, VERIFICATION_HEADING } from '../../prompts/tools/orchestration/spawnSubagent.js';
 import { beginBackgroundWork, endBackgroundWork } from '../../services/agent/backgroundWork.js';
 import { currentToolSignal, withToolCancellation } from '../../services/agent/interrupt.js';
 import { appendSubagentText, recordSubagentReport, recordSubagentStep } from '../../services/agent/subagentActivity.js';
@@ -43,6 +43,20 @@ export interface SpecialistJob {
    * means the specialist cannot take a follow-up (its folder is gone).
    */
   finish?(): SpecialistFinish;
+  /**
+   * A second, independent specialist that checks the report before it is handed back (the caller
+   * asked for `verify`). It runs in the same slot, right after the report is written.
+   */
+  verify?: SpecialistVerification;
+}
+
+export interface SpecialistVerification {
+  /** The checking agent: a fresh one that has seen nothing of the first one's work. */
+  agent(): AgentInstance;
+  /** What it is told, given the report to check. */
+  prompt(report: string): string;
+  /** Tool rounds it may use. */
+  rounds: number;
 }
 
 export interface SpecialistResult {
@@ -92,6 +106,32 @@ async function runToReport(subagent: AgentInstance, job: SpecialistJob, run: { s
   }
 }
 
+/**
+ * Have a second specialist check a report. Its verdicts are appended to the report; when it cannot
+ * finish, the report is handed back marked as unchecked, never dropped: the first specialist's
+ * work stands either way. A stop is passed on, so a stopped run stays stopped.
+ */
+async function verifyReport(
+  job: SpecialistJob,
+  verification: SpecialistVerification,
+  report: string,
+  wiring: Pick<AgentInstance, 'onToolStart' | 'onToolEnd'>,
+  run: { signal?: AbortSignal; callbacks?: BaseCallbackHandler[] },
+): Promise<string> {
+  recordSubagentStep(job.id, 'Checking the report with a second specialist');
+  try {
+    const checker = verification.agent();
+    // Its steps and text show under the same specialist, after the first one's.
+    checker.onToolStart = wiring.onToolStart;
+    checker.onToolEnd = wiring.onToolEnd;
+    const verdicts = await runToReport(checker, { ...job, rounds: verification.rounds, prompt: verification.prompt(report) }, run);
+    return `${VERIFICATION_HEADING}\n${verdicts}`;
+  } catch (error) {
+    if (run.signal?.aborted) throw error;
+    return `${VERIFICATION_FAILED_HEADING} ${error instanceof Error ? error.message : String(error)}`;
+  }
+}
+
 /** Run one job to its result, then let it close what it opened. Never throws: a failure and a stop are results. */
 async function runSpecialist(job: SpecialistJob, signal: AbortSignal | undefined): Promise<SpecialistResult> {
   const { result, subagent } = await runToResult(job, signal);
@@ -131,7 +171,9 @@ async function runToResult(job: SpecialistJob, signal: AbortSignal | undefined):
       },
     });
 
-    const report = await runToReport(subagent, job, { signal, callbacks: [watch] });
+    const wiring = { onToolStart: subagent.onToolStart, onToolEnd: subagent.onToolEnd };
+    const own = await runToReport(subagent, job, { signal, callbacks: [watch] });
+    const report = job.verify ? `${own}\n\n${await verifyReport(job, job.verify, own, wiring, { signal, callbacks: [watch] })}` : own;
     recordSubagentReport(job.id, report);
     markSubagentDone(job.id);
     return { result: { outcome: 'finished', text: report }, subagent };

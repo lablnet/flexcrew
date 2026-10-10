@@ -250,6 +250,7 @@ const agentApi = {
   init: (projectRoot?: string): Promise<DesktopAgentState> =>
     ipcRenderer.invoke('agent:init', projectRoot),
   listSessions: (): Promise<SessionMeta[]> => ipcRenderer.invoke('agent:list-sessions'),
+  listChatPlaces: (): Promise<import('../shared/chatPlaces.js').ChatPlaces> => ipcRenderer.invoke('chat-list:places'),
   renameSession: (name: string, title: string | null): Promise<boolean> =>
     ipcRenderer.invoke('agent:rename-session', name, title),
   setSessionPinned: (name: string, pinned: boolean): Promise<boolean> =>

@@ -37,6 +37,8 @@ export interface TimelineHostDeps<M extends TimelineMessage = TimelineMessage> {
   /** Remember which worktree the new chat works in. */
   adoptWorktree(sessionName: string, worktree: SessionWorktree): void;
   openChat(sessionName: string): Promise<void>;
+  /** A fork was made: lets the host remember which chat it came from. */
+  onForked?(parent: string, child: string): void;
 }
 
 const NOT_GIT = 'Forking needs a Git repository with at least one commit, because the fork gets its own worktree.';
@@ -114,6 +116,7 @@ export function createTimelineHost<M extends TimelineMessage>(deps: TimelineHost
       // The fork works on the same machine, in its new worktree.
       open.remote?.register(sessionName, worktree.path);
       await deps.saveHistory(sessionName, historyThroughTurn(open.messages, index));
+      deps.onForked?.(open.sessionName, sessionName);
       await deps.openChat(sessionName);
       return sessionName;
     },

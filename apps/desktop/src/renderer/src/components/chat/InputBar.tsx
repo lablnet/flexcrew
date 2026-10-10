@@ -1,4 +1,3 @@
-import { shouldPrefill } from '../../lib/slashCommands.js';
 import { useAppCommands } from '../../hooks/useAppCommands.js';
 import { CHAT_COLUMN_WIDTH } from '@flexcrew/ui';
 import { useSlashCommandMenu } from '../../hooks/useSlashCommandMenu.js';
@@ -179,8 +178,6 @@ export function InputBar({
     if (command.type !== 'prefill-composer') return;
     const el = textareaRef.current;
     if (!el || el.offsetParent === null) return;
-    // A shortcut (the context ring's /compact) must not wipe a message that is being written.
-    if (!shouldPrefill(el.value, command.keepDraft)) { el.focus(); return; }
     setText(command.text);
     el.focus();
   });

@@ -46,6 +46,9 @@ import { WorktreeIndex } from '@flexcrew/core/services/worktree/worktreeIndex.js
 import type { WorktreeWork } from '@flexcrew/core/services/worktree/sessionWorktrees.js';
 import { createWorktreeHost } from './worktrees/worktreeHost.js';
 import { createSessionNotesHost } from './sessions/sessionNotesHost.js';
+import { createNestedSessionHost } from './sessions/nestedSessionHost.js';
+import { setNestedSessionStarter } from '@flexcrew/core/services/sessions/nestedSession.js';
+import { recentTranscript } from '@flexcrew/core/services/sessions/sessionDirectory.js';
 import { createRemoteChats } from './remote/remoteChats.js';
 import { remoteHost } from './remote/remoteHost.js';
 import { createPullRequestHost } from './git/pullRequestHost.js';
@@ -271,6 +274,11 @@ function hostEmit(host: DesktopHost, channel: string, payload: unknown): void {
   if (channel === 'agent:turn-start') {
     const config = host.session.config;
     if (config) chatPlaces.record(config.sessionName || 'default', config.agentMode ?? 'build', config.projectRoot);
+  }
+  // A nested chat's first turn ended, wherever the chat is shown: tell the chat that started it.
+  if (channel === 'agent:turn-end') {
+    const name = host.sessionName();
+    if (name) void nestedSessions.turnEnded(name);
   }
   // The chat shown beside the open one streams to its own pane, tagged with its name.
   const windowed = hosts.isDetached(host) ? host.sessionName() : undefined;
@@ -584,15 +592,22 @@ function uniqueChatName(mode: AgentMode): string {
 }
 const takenChatNames = new Set<string>();
 
+/** The chat open in the main window, for features that start another chat from it; null when none is ready or a scheduled run is shown. */
+function openChatFacts(): { name: string; mode: string; remote: boolean } | null {
+  const config = agentSession.config;
+  if (!config || schedules.viewingScheduleRun) return null;
+  return { name: config.sessionName || 'default', mode: config.agentMode ?? 'build', remote: !!config.remote };
+}
+
+/** Whether one more chat may start working: a new chat needs a free slot of its own, and the open chat's slot (if it works) is not free. */
+function atRunningCap(): boolean {
+  return hosts.running().length >= desktopSettings.store.read().preferences.maxRunningSessions;
+}
+
 /** "In a new chat" for a task spoken in a voice call: starts in the background and the call stays where it is. */
 export const voiceTasks = createVoiceTaskHost({
-  current: () => {
-    const config = agentSession.config;
-    if (!config || schedules.viewingScheduleRun) return null;
-    return { name: config.sessionName || 'default', mode: config.agentMode ?? 'build', remote: !!config.remote };
-  },
-  // A new chat needs a free slot of its own; the open chat's slot (if it works) is not free.
-  atCap: () => hosts.running().length >= desktopSettings.store.read().preferences.maxRunningSessions,
+  current: openChatFacts,
+  atCap: atRunningCap,
   newChatName: mode => uniqueChatName(mode as AgentMode),
   createChat: async (mode, name) => { await agentSession.createSession(mode as AgentMode, name, { keepWorkspace: true }); },
   // A turn resolves when it ends; the voice task only needs to know it is running.
@@ -672,6 +687,38 @@ const sessionNotes = createSessionNotesHost({
 });
 setSessionDirectory(sessionNotes.directory);
 
+/** `start_session`: a task an agent starts in a chat of its own, listed under the chat that started it. */
+const nestedSessions = createNestedSessionHost({
+  open: openChatFacts,
+  isNested: name => chatPlaces.isNested(name),
+  atCap: atRunningCap,
+  newChatName: mode => uniqueChatName(mode as AgentMode),
+  createChat: async (mode, name) => { await agentSession.createSession(mode as AgentMode, name, { keepWorkspace: true }); },
+  canUseWorktree: () => {
+    const folder = getCodeWorkspaceFolder();
+    return !!folder && canUseWorktree(folder, repoAccessFor(agentSession.config));
+  },
+  enableWorktree: async () => { await worktrees.enable(); },
+  // A turn resolves when it ends; starting a nested chat only needs to know it is running.
+  startTurn: text => startedTurn(() => sendMessage(text)),
+  openChat: async name => { await agentSession.switchSession(name); },
+  working: () => turns.processing,
+  markFinished: name => hosts.markFinished(name),
+  recordNested: (parent, child) => chatPlaces.recordNested(parent, child),
+  forgetChat: name => { chatPlaces.forget(name); takenChatNames.delete(name); },
+  setTitle: async (name, title) => { await agentSession.renameSession(name, title); },
+  // Read from the live agent while it is still there (the save of the last message may not have landed yet).
+  lastReply: async name => {
+    const live = hosts.active.sessionName() === name ? hosts.active : hosts.find(name);
+    const messages = live?.session.boot?.agent.context.state.messages ?? await agentSession.loadSessionMessages(name);
+    return recentTranscript(messages, 20).filter(message => message.role === 'assistant').at(-1)?.text ?? null;
+  },
+  leaveNote: (parent, note) => { sessionNotes.deliverFromNested(parent, note); },
+});
+setNestedSessionStarter(nestedSessions.starter);
+/** "Start in a new chat" on a suggested task of the open chat: one click starts it as a nested chat. */
+export const startNestedSessionFromCard = (input: unknown) => nestedSessions.startFromCard(input);
+
 /** Chats shown beside the open one or in a window of their own (see `agentHost/secondaryChats.ts`). */
 const secondary = createSecondaryChats({
   hosts,
@@ -690,12 +737,15 @@ const { pushWindowState, pushBesideState, besideTaken } = secondary;
 /** Remove a note from the open chat's inbox (read, or passed on to the assistant). */
 export function dismissSessionNote(noteId: unknown): DesktopAgentState | null {
   sessionNotes.dismiss(agentSession.config?.sessionName, noteId);
+  // The window draws the banner from the chat's state: without this it would keep showing the note.
+  pushState();
   return readState();
 }
 
 /** Let the open chat refuse (or accept again) messages from other chats. */
 export function setSessionNotesBlocked(blocked: unknown): DesktopAgentState | null {
   sessionNotes.setBlocked(agentSession.config?.sessionName, blocked);
+  pushState();
   return readState();
 }
 
@@ -848,7 +898,7 @@ export const deleteSession: SessionModule['deleteSession'] = async name => {
   if (live && !hosts.isActive(live) && live.processing()) throw new Error('This chat is still working. Stop it before deleting it.');
   const removed = await agentSession.deleteSession(name);
   if (removed) {
-    chatWindows.close(name); hosts.forget(name); sessionNotes.forget(name); pullRequests.forget(name); chatModels.remove(name); remoteChats.delete(name); chatPlaces.forget(name);
+    chatWindows.close(name); hosts.forget(name); sessionNotes.forget(name); nestedSessions.forget(name); pullRequests.forget(name); chatModels.remove(name); remoteChats.delete(name); chatPlaces.forget(name);
     // What is remembered in memory about the chat goes with it.
     takenChatNames.delete(name); activity.forget(name); postTurn.forget(name); clearAutoDecisions(name);
   }

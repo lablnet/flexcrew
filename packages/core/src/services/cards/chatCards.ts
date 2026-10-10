@@ -19,9 +19,10 @@ export const CONTEXT_USAGE_CARD = 'context-usage';
 export const REVIEW_FINDINGS_CARD = 'review-findings';
 export const SUGGESTED_TASK_CARD = 'suggested-task';
 export const DESIGN_COMPARE_CARD_TYPE = 'design-compare';
+export const NESTED_SESSION_CARD = 'nested-session';
 
 /** Card types hosts may draw. A type is added here together with its validator. */
-export const CHAT_CARD_TYPES: readonly string[] = [CONTEXT_USAGE_CARD, REVIEW_FINDINGS_CARD, SUGGESTED_TASK_CARD, DESIGN_COMPARE_CARD_TYPE];
+export const CHAT_CARD_TYPES: readonly string[] = [CONTEXT_USAGE_CARD, REVIEW_FINDINGS_CARD, SUGGESTED_TASK_CARD, DESIGN_COMPARE_CARD_TYPE, NESTED_SESSION_CARD];
 
 const MAX_CARD_CHARS = 20_000;
 

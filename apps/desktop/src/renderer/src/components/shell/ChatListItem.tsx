@@ -10,7 +10,7 @@ interface ChatListItemProps {
   snippet?: string;
   /** The row sits under the "Pinned" heading, so it needs no pin icon. */
   inPinnedSection?: boolean;
-  /** Chats forked from this one, listed under it. */
+  /** Chats forked from this one or started by it as nested chats, listed under it. */
   forks?: SessionMeta[];
 }
 
@@ -27,7 +27,7 @@ export function ChatListItem({ session, rows, snippet, inPinnedSection = false, 
         forks={forks.length > 0 ? { count: forks.length, expanded, onToggle: () => rows.toggleForks(session.name) } : undefined}
       />
       {expanded && (
-        <ul aria-label={`Chats forked from ${row.title}`} className="m-0 ml-3 mt-0.5 space-y-0.5 border-0 border-l border-solid border-white/[0.08] p-0 pl-1.5">
+        <ul aria-label={`Chats under ${row.title}`} className="m-0 ml-3 mt-0.5 space-y-0.5 border-0 border-l border-solid border-white/[0.08] p-0 pl-1.5">
           {forks.map(fork => <ChatListItem key={fork.name} session={fork} rows={rows} />)}
         </ul>
       )}

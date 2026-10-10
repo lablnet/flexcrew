@@ -246,6 +246,8 @@ export function App() {
     resetLayout: () => { dock.reset(); closeAllWindows(); },
     showChangesFile: changesPane.show,
     chooseChatBeside: chatView.choose,
+    // The name can come from a card, which is message text: only a chat that exists is opened.
+    openChat: chat => { if (titleApi.has(chat) && chat !== state?.sessionName) navigation.selectSession(chat); },
     startTask: command => { void startTask(command); },
     open: { changes: overlays.open.changes, timeline: overlays.open.timeline, skillRecorder: overlays.open.skillRecorder, remote: overlays.open.remote, race: overlays.open.race, issues: overlays.open.issues },
   });
@@ -373,6 +375,7 @@ export function App() {
       }}
       canRunCommands={modeRunsCommands(agent.state.agentMode) && !agent.state.viewingScheduleRun}
       titles={titleApi}
+      activity={activity}
       prompts={prompts.inline}
       branching={messageBranching}
       queue={messageQueue}

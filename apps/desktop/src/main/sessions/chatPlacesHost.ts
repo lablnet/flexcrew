@@ -15,7 +15,7 @@ export interface ChatPlacesDeps {
     get(sessionName: string): ChatPlace | null;
     all(): Record<string, ChatPlace>;
     setFolder(sessionName: string, folder: string): void;
-    setParent(child: string, parent: string): void;
+    setParent(child: string, parent: string, options?: { nested?: boolean }): void;
     remove(sessionName: string): void;
   };
   /** FlexCrew's own folder: a chat that works there has no project. */
@@ -57,6 +57,16 @@ export function createChatPlacesHost(deps: ChatPlacesDeps) {
     /** `child` was forked from `parent`. Never throws, for the same reason. */
     recordFork(parent: string, child: string): void {
       try { deps.store.setParent(child, parent); } catch { /* the fork is listed on its own */ }
+    },
+
+    /** `child` was started by `parent` as a nested chat. Never throws. */
+    recordNested(parent: string, child: string): void {
+      try { deps.store.setParent(child, parent, { nested: true }); } catch { /* the chat is listed on its own */ }
+    },
+
+    /** Whether a chat was started by another chat as a nested chat. */
+    isNested(sessionName: string): boolean {
+      try { return deps.store.get(sessionName)?.nested === true; } catch { return false; }
     },
 
     /** The folder a chat should open in again, when it is still there. */

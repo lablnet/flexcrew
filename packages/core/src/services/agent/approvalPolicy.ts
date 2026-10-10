@@ -24,6 +24,7 @@ export const KNOWN_APPROVAL_TYPES: readonly ApprovalType[] = [
   'desktop_control',
   'app_control',
   'web_browser',
+  'start_session',
 ] as const;
 
 // Fails to compile if `ApprovalType` gains a member that is missing from the list above.
@@ -192,6 +193,8 @@ export function approvalTypeLabel(type: string): string {
       return 'Launch and test app';
     case 'web_browser':
       return 'Background browser';
+    case 'start_session':
+      return 'Start a nested chat';
     default:
       return 'Action';
   }

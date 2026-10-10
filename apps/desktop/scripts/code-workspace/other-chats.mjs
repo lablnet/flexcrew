@@ -38,6 +38,8 @@ export default async function otherChats(t) {
   assert.equal((await evaluate('window.agentApi.getState()')).messages.length, beforeNote, 'A note must not become a message by itself');
   await evaluate(`[...document.querySelectorAll('aside[aria-label="Message from another chat"] button')].find(b => b.textContent === 'Dismiss').click()`);
   await waitFor(async () => (await evaluate('window.agentApi.getState()')).sessionNotes.notes.length === 0, 'Dismiss did not remove the note');
+  // The banner itself must go, not only the host's copy of the note.
+  await waitFor(() => evaluate(`!document.querySelector('aside[aria-label="Message from another chat"]')`), 'The note stayed on screen after Dismiss');
   await openChat(noteSender);
   await waitFor(async () => (await evaluate('window.agentApi.getState()')).sessionName === noteSender, 'Could not return to the sending chat');
   step('other chats: an agent lists and reads Code chats, leaves a note the other chat shows (never sends), and suggests a task as a card');

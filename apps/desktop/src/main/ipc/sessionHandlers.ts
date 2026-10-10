@@ -27,7 +27,7 @@ import {
   listSkills,
   setAgentMode,
   setPermissionMode,
-  resumeBudget, dismissSessionNote, setSessionNotesBlocked, getScheduleAutomation, pollScheduleTriggers,
+  resumeBudget, startNestedSessionFromCard, dismissSessionNote, setSessionNotesBlocked, getScheduleAutomation, pollScheduleTriggers,
   sweepIdleWorktrees,
   getSessionActivity,
   interruptSession,
@@ -200,6 +200,8 @@ export function registerSessionIpcHandlers(
   // Messages from other chats. Both act only on the chat that is open.
   handle('session-notes:dismiss', (_e, noteId: unknown) => dismissSessionNote(noteId));
   handle('session-notes:set-blocked', (_e, blocked: unknown) => setSessionNotesBlocked(blocked));
+  // A suggested task started as a nested chat by the user's click; it acts on the open chat, which the caller names.
+  handle('nested-session:start', (_e, chat: unknown, task: unknown) => { assertOpenChat(chat); return startNestedSessionFromCard(task); });
 
   // A chat held at a spending limit. Both act only on the chat that is open.
   handle('agent:budget-resume', (_e, chat?: unknown) => { assertOpenChat(chat); return resumeBudget(); });

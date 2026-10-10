@@ -83,6 +83,15 @@ export function createSessionNotesHost(deps: SessionNotesDeps) {
       if (typeof blocked !== 'boolean') throw new Error('Invalid setting.');
       deps.inbox.setBlocked(openSession, blocked);
     },
+    /**
+     * A nested chat's first turn ended: its report goes to the chat that started it. Both names come from the host's
+     * own record of who started whom, so they are not looked up; the usual limits and block list still apply.
+     */
+    deliverFromNested(parent: string, note: { fromSession: string; fromTitle: string; text: string }): SendNoteResult {
+      const result = deps.inbox.add(parent, note);
+      if (result.status === 'delivered') deps.onDelivered(parent);
+      return result;
+    },
     forget(sessionName: string): void {
       deps.inbox.forget(sessionName);
     },

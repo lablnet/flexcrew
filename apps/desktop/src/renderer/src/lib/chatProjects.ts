@@ -55,30 +55,10 @@ export interface ChatProject {
 
 interface Listed { name: string; updatedAt: string; archived?: boolean }
 
+/** A project as a chat resolves to it: its key, and how it is shown. */
+interface ResolvedProject { key: string; name: string; detail?: string }
+
 const COWORK_CHAT = /^cowork-(.+)$/;
-
-/** Folder and machine of a chat: the open chat's live folder wins, except that a worktree chat keeps its repository. */
-function placeOf(name: string, ctx: ProjectContext): { folder?: string; machine?: string } {
-  const recorded = ctx.places[name];
-  if (ctx.open?.name !== name || recorded?.worktree) return recorded ?? {};
-  return { folder: ctx.open.folder ?? undefined, machine: ctx.open.machine ?? recorded?.machine };
-}
-
-const folderKey = (place: { folder?: string; machine?: string }): string =>
-  !place.folder ? NO_PROJECT : place.machine ? `remote:${place.machine}:${place.folder}` : `folder:${place.folder}`;
-
-export function projectKeyOf(name: string, ctx: ProjectContext): string {
-  const kind = projectKind(ctx.tab);
-  if (kind === 'none') return NO_PROJECT;
-  if (kind === 'finance') return `finance:${name}`;
-  const place = placeOf(name, ctx);
-  if (kind === 'folder') return folderKey(place);
-  const own = COWORK_CHAT.exec(name)?.[1];
-  if (own && ctx.coworkProjects.some(project => project.id === own)) return `cowork:${own}`;
-  if (!place.folder) return NO_PROJECT;
-  const owners = ctx.coworkProjects.filter(project => project.workDir === place.folder);
-  return owners.length === 1 ? `cowork:${owners[0]!.id}` : folderKey(place);
-}
 
 /** The last part of a path, whichever separator it uses. */
 export function folderName(folder: string): string {
@@ -91,23 +71,41 @@ const parentName = (folder: string): string => {
   return parts[parts.length - 2] ?? '';
 };
 
-function describe(key: string, ctx: ProjectContext): { name: string; detail?: string } {
-  if (key === NO_PROJECT) return { name: projectKind(ctx.tab) === 'cowork' ? 'No project' : 'No folder' };
-  if (key.startsWith('cowork:')) {
-    const project = ctx.coworkProjects.find(candidate => candidate.id === key.slice('cowork:'.length));
-    return { name: project?.name ?? 'Project', detail: project?.workDir };
-  }
-  if (key.startsWith('finance:')) return { name: ctx.titleOf(key.slice('finance:'.length)) };
-  if (key.startsWith('remote:')) {
-    const rest = key.slice('remote:'.length);
-    const cut = rest.indexOf(':');
-    const machine = rest.slice(0, cut);
-    const folder = rest.slice(cut + 1);
-    return { name: `${folderName(folder)} (${machine})`, detail: `${machine}: ${folder}` };
-  }
-  const folder = key.slice('folder:'.length);
-  return { name: folderName(folder), detail: folder };
+/** Folder and machine of a chat: the open chat's live folder wins, except that a worktree chat keeps its repository. */
+function placeOf(name: string, ctx: ProjectContext): { folder?: string; machine?: string } {
+  const recorded = ctx.places[name];
+  if (ctx.open?.name !== name || recorded?.worktree) return recorded ?? {};
+  return { folder: ctx.open.folder ?? undefined, machine: ctx.open.machine ?? recorded?.machine };
 }
+
+const noProject = (kind: ProjectKind): ResolvedProject => ({ key: NO_PROJECT, name: kind === 'cowork' ? 'No project' : 'No folder' });
+
+function folderProject(place: { folder?: string; machine?: string }, kind: ProjectKind): ResolvedProject {
+  if (!place.folder) return noProject(kind);
+  return place.machine
+    ? { key: `remote:${place.machine}:${place.folder}`, name: `${folderName(place.folder)} (${place.machine})`, detail: `${place.machine}: ${place.folder}` }
+    : { key: `folder:${place.folder}`, name: folderName(place.folder), detail: place.folder };
+}
+
+const coworkProject = (project: { id: string; name: string; workDir?: string }): ResolvedProject =>
+  ({ key: `cowork:${project.id}`, name: project.name, detail: project.workDir });
+
+/** The project a chat belongs to: the one place that decides it, so a key never has to be read back apart. */
+function resolveProject(name: string, ctx: ProjectContext): ResolvedProject {
+  const kind = projectKind(ctx.tab);
+  if (kind === 'none') return noProject(kind);
+  if (kind === 'finance') return { key: `finance:${name}`, name: ctx.titleOf(name) };
+  const place = placeOf(name, ctx);
+  if (kind === 'folder') return folderProject(place, kind);
+  const ownId = COWORK_CHAT.exec(name)?.[1];
+  const own = ownId ? ctx.coworkProjects.find(project => project.id === ownId) : undefined;
+  if (own) return coworkProject(own);
+  if (!place.folder) return noProject(kind);
+  const owners = ctx.coworkProjects.filter(project => project.workDir === place.folder);
+  return owners.length === 1 ? coworkProject(owners[0]!) : folderProject(place, kind);
+}
+
+export const projectKeyOf = (name: string, ctx: ProjectContext): string => resolveProject(name, ctx).key;
 
 /**
  * The projects of a list, newest first, chats without one last. The open chat's project is always
@@ -117,18 +115,18 @@ function describe(key: string, ctx: ProjectContext): { name: string; detail?: st
 export function listProjects(sessions: readonly Listed[], ctx: ProjectContext): ChatProject[] {
   if (projectKind(ctx.tab) === 'none') return [];
   const byKey = new Map<string, ChatProject>();
-  const touch = (key: string): ChatProject => {
-    let project = byKey.get(key);
-    if (!project) { project = { key, ...describe(key, ctx), count: 0, updatedAt: '' }; byKey.set(key, project); }
+  const touch = (resolved: ResolvedProject): ChatProject => {
+    let project = byKey.get(resolved.key);
+    if (!project) { project = { ...resolved, count: 0, updatedAt: '' }; byKey.set(resolved.key, project); }
     return project;
   };
   for (const session of sessions) {
     if (session.archived && session.name !== ctx.open?.name) continue;
-    const project = touch(projectKeyOf(session.name, ctx));
+    const project = touch(resolveProject(session.name, ctx));
     project.count += 1;
     if (session.updatedAt > project.updatedAt) project.updatedAt = session.updatedAt;
   }
-  if (ctx.open) touch(projectKeyOf(ctx.open.name, ctx));
+  if (ctx.open) touch(resolveProject(ctx.open.name, ctx));
   const projects = [...byKey.values()];
   const sameName = (project: ChatProject) => projects.filter(other => other.name === project.name).length > 1;
   const named = projects.map(project => (
@@ -198,4 +196,9 @@ export function openChatPlace(tab: ChatListTab, state: OpenChatState): { folder?
   if (tab === 'diagram') return { folder: state.diagramWorkspaceFolder };
   if (tab === 'cowork') return { folder: state.coworkWorkspaceFolder };
   return {};
+}
+
+/** Finance chats by name, each with the name of its workspace (a workspace's chat is `finance-<id>`). */
+export function financeChatNames(workspaces: ReadonlyArray<{ id: string; name: string }>): Record<string, string> {
+  return Object.fromEntries(workspaces.map(workspace => [`finance-${workspace.id}`, workspace.name]));
 }

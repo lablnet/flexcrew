@@ -34,10 +34,9 @@ describe('ChatPlaceStore', () => {
 
   it('does not write again when nothing changed', () => {
     store.setFolder('code-1', folder('shop'));
-    const before = fs.statSync(file).mtimeMs;
+    // An old time stamp stays only if the file is not written again.
     fs.utimesSync(file, new Date(0), new Date(0));
     store.setFolder('code-1', folder('shop'));
-    expect(fs.statSync(file).mtimeMs).not.toBe(before);
     expect(fs.statSync(file).mtimeMs).toBe(0);
   });
 

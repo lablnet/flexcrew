@@ -59,12 +59,8 @@ import { createTimelineHost } from './timeline/timelineHost.js';
 import { createTriggeredRuns } from './schedules/triggeredRuns.js';
 import { AUTOMATION_LIMITS, AutomationStore, type ScheduleAutomation } from '@flexcrew/core/services/schedule/automation.js';
 import { MAX_SNAPSHOTS } from '@flexcrew/core/services/agent/editSnapshotStore.js';
-import { existsSync, lstatSync, readFileSync, statSync, writeFileSync } from 'node:fs';
-import { resolve as resolvePath } from 'node:path';
-import { findChatFolders } from '@flexcrew/core/services/sessions/chatPlaceBackfill.js';
-import { listProjectStores } from '@flexcrew/core/paths/flexcrewPaths.js';
-import { ChatPlaceStore } from '@flexcrew/core/services/sessions/chatPlaces.js';
-import { createChatPlacesHost } from './sessions/chatPlacesHost.js';
+import { lstatSync, readFileSync } from 'node:fs';
+import { createChatPlaces } from './sessions/chatPlacesRuntime.js';
 import type { ChatPlaces } from '../shared/chatPlaces.js';
 import { getStorageProvider } from '@flexcrew/core';
 import { getRemoteTestRunManager, getTestRunManager } from '@flexcrew/core/services/testing/runtime.js';
@@ -75,7 +71,7 @@ import { RaceStore } from '@flexcrew/core/services/race/raceGroup.js';
 import { ChatModelStore, withChatModel } from '@flexcrew/core/services/settings/chatModel.js';
 import { canUseWorktree, findSessionWorktree } from '@flexcrew/core/services/worktree/sessionWorktrees.js';
 import { gitChanges } from '@flexcrew/core/services/review/changes.js';
-import { freshSessionName, sessionModeForName } from '@flexcrew/core/utils/sessionNames.js';
+import { freshSessionName } from '@flexcrew/core/utils/sessionNames.js';
 import { gitHostTokens } from './git/gitHostTokensRuntime.js';
 import { gitHostAdapter, nodeCliRunner } from '@flexcrew/core/services/git/runtime.js';
 import { SessionInbox, setSessionDirectory } from '@flexcrew/core/services/sessions/sessionDirectory.js';
@@ -472,29 +468,15 @@ startPullRequestMonitor(pullRequests);
 
 /** Chats that have their own model (race candidates); every other chat uses the default from Settings. */
 const remoteChats = createRemoteChats(join(getFlexCrewHome(), 'remote-chats.json'), getFlexCrewHome());
-const isExistingFolder = (folder: string): boolean => { try { return statSync(folder).isDirectory(); } catch { return false; } };
-/** Exists once chats from before `chat-places.json` have been given their project. */
-const chatPlacesBackfilled = join(getFlexCrewHome(), 'chat-places.backfilled');
-/** Which project each chat belongs to, for the chat list (rules in `sessions/chatPlacesHost.ts`). */
-const chatPlaces = createChatPlacesHost({
-  store: new ChatPlaceStore(join(getFlexCrewHome(), 'chat-places.json')),
-  appRoot: getDesktopAppRoot,
+/** Which project each chat belongs to, for the chat list (rules in `sessions/chatPlacesHost.ts`, adapters in `sessions/chatPlacesRuntime.ts`). */
+const chatPlaces = createChatPlaces({
   worktrees: () => worktreeIndex.entries(),
   remotes: () => Object.fromEntries(Object.entries(remoteChats.all()).map(([name, chat]) => [name, { machine: chat.connection.name, folder: chat.folder }])),
-  isDirectory: isExistingFolder,
-  modeOf: sessionModeForName,
-  findFolders: wanted => findChatFolders(wanted, {
-    stores: () => listProjectStores().map(store => ({ projectRoot: store.projectRoot, updatedAt: store.updatedAt, stateFile: join(getFlexCrewHome(), 'projects', store.slug, 'langgraph', 'checkpoints.json') })),
-    ignore: folder => folder === resolvePath(getDesktopAppRoot()),
-    isDirectory: isExistingFolder,
-  }),
-  backfilled: () => existsSync(chatPlacesBackfilled),
-  markBackfilled: () => writeFileSync(chatPlacesBackfilled, new Date().toISOString()),
 });
-export const listChatPlaces = async (): Promise<ChatPlaces> => {
-  await chatPlaces.backfillOnce((await agentSession.listSessions()).map(session => session.name));
-  return chatPlaces.list();
-};
+/** What the chat list reads. */
+export const listChatPlaces = (): ChatPlaces => chatPlaces.list();
+/** Once per computer: chats from before the record get the project they worked in. */
+export const backfillChatPlaces = async (): Promise<void> => chatPlaces.backfillOnce((await agentSession.listSessions()).map(session => session.name));
 const chatModels = new ChatModelStore(join(getFlexCrewHome(), 'chat-models.json'));
 
 /** Model race: the same task in one Code chat per model, each in its own worktree. */

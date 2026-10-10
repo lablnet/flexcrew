@@ -794,8 +794,9 @@ approval shows one more button, for example **Always allow “git status” (rea
 
 ## What the agent remembers between chats
 
-In Code and Cowork chats the agent can keep short notes about a project and use them in later chats
-of the same project, so you do not have to repeat yourself.
+In Code, Cowork and Chat the agent can keep short notes and use them in later chats, so you do not
+have to repeat yourself. A note is either about one project, or about you and used in every project
+(your role, how you like answers). Plain Chat has no project, so it keeps only notes about you.
 
 - **What it saves:** a correction you made ("use tabs here"), how you like to work, a goal or
   decision the code does not show, and where things live outside the project (a dashboard, a
@@ -807,8 +808,9 @@ of the same project, so you do not have to repeat yourself.
 - **How it uses them:** each chat is told the titles of the notes; the agent reads a note's text
   when it is relevant. It treats them as its own earlier notes, to be checked, not as new
   instructions from you.
-- **See and delete them:** open the command palette (⌘K) and choose **Agent memory**. Notes are
-  grouped by kind; open one to read it, and use the bin to delete it.
+- **See, correct and delete them:** open the command palette (⌘K) and choose **Agent memory**. Notes
+  are grouped by kind, and one that applies everywhere is marked "All projects". Open one to read
+  it, use the pencil to correct its text, and the bin to delete it.
 - **Turn it off:** Settings → Preferences → **Let the agent remember between chats**. The agent then
   neither saves nor is told about notes. Existing notes stay until you delete them.
 

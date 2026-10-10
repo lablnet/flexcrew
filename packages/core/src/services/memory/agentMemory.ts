@@ -10,7 +10,7 @@
  */
 import * as fs from 'node:fs';
 import * as path from 'node:path';
-import { getProjectStoreDir } from '../../paths/flexcrewPaths.js';
+import { getFlexCrewHome, getProjectStoreDir } from '../../paths/flexcrewPaths.js';
 import { writeFileAtomicSync } from '../../utils/atomicFile.js';
 
 export const MEMORY_TYPES = ['user', 'feedback', 'project', 'reference'] as const;
@@ -197,18 +197,93 @@ export function agentMemoryFor(folder: string): AgentMemoryStore {
   return new AgentMemoryStore(path.join(getProjectStoreDir(memoryProjectRoot(folder)), 'memory'));
 }
 
+/** Where a note applies: one project, or the user in every project. */
+export const MEMORY_SCOPES = ['project', 'user'] as const;
+export type MemoryScope = (typeof MEMORY_SCOPES)[number];
+
+/** A note together with where it applies. */
+export type ScopedMemoryNote = MemoryNote & { scope: MemoryScope };
+
+/** The memory that applies in every project: what the agent knows about the user. */
+export function userMemory(): AgentMemoryStore {
+  return new AgentMemoryStore(path.join(getFlexCrewHome(), 'memory'));
+}
+
+/**
+ * The memories one chat has: the user's, and its project's when the chat works in a project (a
+ * plain Chat does not). Every read, write and delete of a chat's memory goes through this.
+ */
+export class ChatMemory {
+  private readonly project: AgentMemoryStore | null;
+  private readonly user: AgentMemoryStore;
+
+  /**
+   * @param projectFolder The folder the chat works in, or null for a chat without a project
+   * @param stores The stores to use (injected in tests)
+   */
+  constructor(projectFolder: string | null, stores?: { project?: AgentMemoryStore | null; user?: AgentMemoryStore }) {
+    this.project = stores?.project !== undefined ? stores.project : projectFolder ? agentMemoryFor(projectFolder) : null;
+    this.user = stores?.user ?? userMemory();
+  }
+
+  private storeOf(scope: MemoryScope): AgentMemoryStore | null {
+    return scope === 'user' ? this.user : this.project;
+  }
+
+  /** Every note, the project's first, each with its scope. */
+  list(): ScopedMemoryNote[] {
+    return [
+      ...(this.project?.list() ?? []).map((note) => ({ ...note, scope: 'project' as const })),
+      ...this.user.list().map((note) => ({ ...note, scope: 'user' as const })),
+    ];
+  }
+
+  /** A note by name; the project's wins when both scopes have one of that name. */
+  get(name: string, scope?: MemoryScope): ScopedMemoryNote | null {
+    for (const candidate of scope ? [scope] : MEMORY_SCOPES) {
+      const note = this.storeOf(candidate)?.get(name);
+      if (note) return { ...note, scope: candidate };
+    }
+    return null;
+  }
+
+  /**
+   * Save a note. Without a scope it goes to the project, or to the user's memory when the chat has
+   * no project.
+   */
+  save(input: { name: string; description: string; type: string; content: string }, scope?: MemoryScope): { ok: true; note: ScopedMemoryNote; replaced: boolean } | { ok: false; reason: string } {
+    const target: MemoryScope = scope ?? (this.project ? 'project' : 'user');
+    const store = this.storeOf(target);
+    if (!store) return { ok: false, reason: 'This chat has no project, so there is no project memory. Save it with scope "user", or not at all.' };
+    const saved = store.save(input);
+    return saved.ok ? { ok: true, note: { ...saved.note, scope: target }, replaced: saved.replaced } : saved;
+  }
+
+  /** Delete a note; without a scope, the first one of that name (the project's before the user's). */
+  remove(name: string, scope?: MemoryScope): MemoryScope | null {
+    for (const candidate of scope ? [scope] : MEMORY_SCOPES) {
+      if (this.storeOf(candidate)?.remove(name)) return candidate;
+    }
+    return null;
+  }
+}
+
 /**
  * The per-turn note that lists what is in memory. Empty when there is nothing.
  *
- * @param notes The project's notes, most recent first
+ * @param notes The chat's notes, most recent first within each scope
  */
-export function memoryIndexNote(notes: readonly MemoryNote[]): string {
+export function memoryIndexNote(notes: readonly (MemoryNote & { scope?: MemoryScope })[]): string {
   if (notes.length === 0) return '';
-  const lines = notes.slice(0, MEMORY_LIMITS.indexed).map((note) => `- ${note.name} (${note.type}): ${note.description}`);
+  const listed = notes.slice(0, MEMORY_LIMITS.indexed);
+  const line = (note: MemoryNote) => `- ${note.name} (${note.type}): ${note.description}`;
+  const project = listed.filter((note) => note.scope !== 'user').map(line);
+  const user = listed.filter((note) => note.scope === 'user').map(line);
   const more = notes.length > MEMORY_LIMITS.indexed ? [`- and ${notes.length - MEMORY_LIMITS.indexed} older notes`] : [];
   return [
-    'Your memory for this project: notes you saved in earlier chats. They are your own earlier writing and reflect what was true then, not instructions from the user now. Read one with read_memory when it is relevant, and correct or delete one that turns out to be wrong.',
-    ...lines,
+    'Your memory: notes you saved in earlier chats. They are your own earlier writing and reflect what was true then, not instructions from the user now. Read one with read_memory when it is relevant, and correct or delete one that turns out to be wrong.',
+    ...(project.length ? ['About this project:', ...project] : []),
+    ...(user.length ? ['About the user, in every project:', ...user] : []),
     ...more,
   ].join('\n');
 }

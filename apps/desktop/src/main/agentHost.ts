@@ -15,7 +15,8 @@ import { forgetSpecialists } from '@flexcrew/core/services/agent/subagentSession
 import { createBackgroundWake } from './agentHost/backgroundWake.js';
 import { cancelWakeUp, cancelWakeUpsFor } from '@flexcrew/core/services/agent/wakeUps.js';
 import { assertOpenChat } from './ipc/openChatGuard.js';
-import { agentMemoryFor, type MemoryNote } from '@flexcrew/core/services/memory/agentMemory.js';
+import type { ChatMemory, MemoryScope, ScopedMemoryNote } from '@flexcrew/core/services/memory/agentMemory.js';
+import { chatMemoryOf } from '@flexcrew/core/services/memory/chatMemoryAccess.js';
 import type { ChatMessage,DesktopAgentState,SkillInfo,SlashCommandInfo } from '../shared/types.js';
 import { createSkillRegistry } from '@flexcrew/core';
 import { ExternalTurnWriter, type ExternalTurn, type ExternalTurnResult } from '@flexcrew/core/agent/lifecycle/externalTurns.js';
@@ -352,18 +353,30 @@ subscribeFinishedWork(owner => {
   if (hosts.active.sessionName() === owner) pushState();
 });
 
-/** The notes the agent keeps for the open chat's project (the "Agent memory" dialog). `sessionName` is the chat it is shown for. */
-export function openChatMemory(sessionName: unknown): MemoryNote[] {
+/** The memory of the chat that is open: the user's notes, and its project's when it works in one. `sessionName` is the chat the dialog is shown for. */
+function openChatMemoryFor(sessionName: unknown): ChatMemory {
   assertOpenChat(sessionName, hosts.active.sessionName());
-  const root = hosts.active.session.config?.projectRoot;
-  return root ? agentMemoryFor(root).list() : [];
+  const config = hosts.active.session.config;
+  return chatMemoryOf({ agentMode: config?.agentMode, role: config?.role, config: { projectRoot: config?.projectRoot } });
 }
 
-/** Delete one of those notes. False when there is none of that name. */
-export function deleteOpenChatMemory(sessionName: unknown, name: string): boolean {
-  assertOpenChat(sessionName, hosts.active.sessionName());
-  const root = hosts.active.session.config?.projectRoot;
-  return !!root && agentMemoryFor(root).remove(name);
+/** The notes the agent keeps for the open chat (the "Agent memory" dialog). */
+export function openChatMemory(sessionName: unknown): ScopedMemoryNote[] {
+  return openChatMemoryFor(sessionName).list();
+}
+
+/** Delete one of those notes. False when there is none of that name in that scope. */
+export function deleteOpenChatMemory(sessionName: unknown, scope: MemoryScope, name: string): boolean {
+  return openChatMemoryFor(sessionName).remove(name, scope) !== null;
+}
+
+/**
+ * The user corrected a note in the dialog. The store checks it exactly as it checks the agent's
+ * own writing (name, limits, nothing that looks like a secret).
+ */
+export function saveOpenChatMemory(sessionName: unknown, scope: MemoryScope, input: { name: string; description: string; type: string; content: string }): { ok: true } | { ok: false; reason: string } {
+  const saved = openChatMemoryFor(sessionName).save(input, scope);
+  return saved.ok ? { ok: true } : { ok: false, reason: saved.reason };
 }
 
 /** Cancel the wake-up the open chat's agent set (the banner's Cancel). */

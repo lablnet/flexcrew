@@ -24,7 +24,8 @@ import { buildSkillCatalogPrompt } from '../services/skills/SkillCatalogPrompt.j
 import { withPrivateSkillContext } from '../services/skills/SkillPrivateContext.js';
 import { withTurnContext, withTurnSkillPrompt } from './prompt/turn.js';
 import { isIntegrationConfig } from '../services/connectors/agentPolicy.js';
-import { agentMemoryFor, memoryIndexNote } from '../services/memory/agentMemory.js';
+import { memoryIndexNote } from '../services/memory/agentMemory.js';
+import { chatMemoryOf, hasAgentMemory } from '../services/memory/chatMemoryAccess.js';
 import { canStartSubagents, loadSpecialistDefinitions, specialistCatalogNote, specialistFolders } from '../services/specialists/specialistDefinitions.js';
 
 /**
@@ -125,7 +126,7 @@ export async function invokeAgent(
   const specialistNote = canStartSubagents(agent) ? specialistCatalogNote(loadSpecialistDefinitions(specialistFolders(agent.config.remote ? undefined : (agent.workspace?.root ?? agent.config.projectRoot)))) : '';
   if (specialistNote) contextBlock = (contextBlock + '\n\n' + specialistNote).trim();
   // What the agent saved in earlier chats of this project: the list only, a note's text is read on demand.
-  const memoryNote = canStartSubagents(agent) && agent.config.agentMemory !== false ? memoryIndexNote(agentMemoryFor(agent.config.projectRoot).list()) : '';
+  const memoryNote = hasAgentMemory(agent) ? memoryIndexNote(chatMemoryOf(agent).list()) : '';
   if (memoryNote) contextBlock = (contextBlock + '\n\n' + memoryNote).trim();
   if (attachedContext) {
     // Append attached context to context block

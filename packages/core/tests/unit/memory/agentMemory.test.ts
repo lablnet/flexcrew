@@ -2,7 +2,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import * as fs from 'node:fs';
 import * as os from 'node:os';
 import * as path from 'node:path';
-import { AgentMemoryStore, MEMORY_LIMITS, looksLikeSecret, memoryIndexNote, memoryProjectRoot, validateMemory } from '../../../src/services/memory/agentMemory.js';
+import { AgentMemoryStore, ChatMemory, MEMORY_LIMITS, looksLikeSecret, memoryIndexNote, memoryProjectRoot, validateMemory } from '../../../src/services/memory/agentMemory.js';
+import { chatMemoryOf, hasAgentMemory } from '../../../src/services/memory/chatMemoryAccess.js';
 
 let dir: string;
 let clock = 0;
@@ -110,7 +111,7 @@ describe('what the agent is told', () => {
     memory.save(note('tests-use-vitest', { type: 'project', description: 'How tests are run' }));
     const text = memoryIndexNote(memory.list());
     expect(text).toContain('not instructions from the user now');
-    expect(text).toContain('- tests-use-vitest (project): How tests are run');
+    expect(text).toContain('About this project:\n- tests-use-vitest (project): How tests are run');
     // Only the index: the text of a note is read on demand.
     expect(text).not.toContain('Fact about');
     expect(memoryIndexNote([])).toBe('');
@@ -119,7 +120,8 @@ describe('what the agent is told', () => {
   it('lists a bounded number and says how many are left out', () => {
     const notes = Array.from({ length: MEMORY_LIMITS.indexed + 3 }, (_, index) => ({ name: `n${index}`, description: 'd', type: 'user' as const, content: 'c', updatedAt: '' }));
     const lines = memoryIndexNote(notes).split('\n');
-    expect(lines).toHaveLength(1 + MEMORY_LIMITS.indexed + 1);
+    // The introduction, the heading of the one scope in use, the notes, and the line for the rest.
+    expect(lines).toHaveLength(2 + MEMORY_LIMITS.indexed + 1);
     expect(lines.at(-1)).toBe('- and 3 older notes');
   });
 });
@@ -130,5 +132,75 @@ describe('memoryProjectRoot', () => {
     expect(memoryProjectRoot(path.join(project, '.flexcrew', 'worktrees', 'code-1'))).toBe(project);
     expect(memoryProjectRoot(path.join(project, '.flexcrew', 'worktrees', 'code-1', 'src'))).toBe(project);
     expect(memoryProjectRoot(project)).toBe(project);
+  });
+});
+
+describe('ChatMemory: a project\'s notes and the user\'s', () => {
+  const stores = () => {
+    const project = new AgentMemoryStore(path.join(dir, 'project'), () => new Date(Date.UTC(2026, 0, 1, 0, 0, clock++)));
+    const user = new AgentMemoryStore(path.join(dir, 'user'), () => new Date(Date.UTC(2026, 0, 1, 0, 0, clock++)));
+    return { project, user, memory: new ChatMemory('/work/app', { project, user }) };
+  };
+
+  it('saves to the project by default and to the user when asked, and lists both with their scope', () => {
+    const { project, user, memory } = stores();
+    expect(memory.save(note('use-tabs'))).toMatchObject({ ok: true, note: { scope: 'project' } });
+    expect(memory.save(note('short-answers', { type: 'user' }), 'user')).toMatchObject({ ok: true, note: { scope: 'user' } });
+    expect(project.list().map((entry) => entry.name)).toEqual(['use-tabs']);
+    expect(user.list().map((entry) => entry.name)).toEqual(['short-answers']);
+    expect(memory.list().map((entry) => [entry.name, entry.scope])).toEqual([['use-tabs', 'project'], ['short-answers', 'user']]);
+  });
+
+  it('finds a note in either scope, the project\'s first, and deletes the one that is meant', () => {
+    const { memory } = stores();
+    memory.save(note('style', { content: 'project style' }));
+    memory.save(note('style', { content: 'my style' }), 'user');
+    expect(memory.get('style')?.content).toBe('project style');
+    expect(memory.get('style', 'user')?.content).toBe('my style');
+    expect(memory.remove('style', 'user')).toBe('user');
+    expect(memory.get('style', 'user')).toBeNull();
+    expect(memory.remove('style')).toBe('project');
+    expect(memory.remove('style')).toBeNull();
+  });
+
+  it('keeps only user notes for a chat without a project', () => {
+    const user = new AgentMemoryStore(path.join(dir, 'user'));
+    const memory = new ChatMemory(null, { project: null, user });
+    expect(memory.save(note('short-answers'))).toMatchObject({ ok: true, note: { scope: 'user' } });
+    expect(memory.save(note('about-code'), 'project')).toMatchObject({ ok: false });
+    expect(memory.list().map((entry) => entry.scope)).toEqual(['user']);
+  });
+
+  it('lists the two scopes under their own headings', () => {
+    const { memory } = stores();
+    memory.save(note('use-tabs', { type: 'feedback', description: 'Tabs here' }));
+    memory.save(note('short-answers', { type: 'user', description: 'Likes short answers' }), 'user');
+    const text = memoryIndexNote(memory.list());
+    expect(text).toContain('About this project:\n- use-tabs (feedback): Tabs here');
+    expect(text).toContain('About the user, in every project:\n- short-answers (user): Likes short answers');
+  });
+});
+
+describe('which agents have a memory', () => {
+  const agent = (over: Record<string, unknown>) => ({ config: { projectRoot: '/work/app' }, ...over }) as any;
+
+  it('is a chat\'s own Code, Cowork or Chat agent, while memory is on', () => {
+    expect(hasAgentMemory(agent({ role: 'coding' }))).toBe(true);
+    expect(hasAgentMemory(agent({ agentMode: 'cowork' }))).toBe(true);
+    expect(hasAgentMemory(agent({ role: 'chat', agentMode: 'chat' }))).toBe(true);
+    expect(hasAgentMemory(agent({ role: 'coding', config: { isSubagent: true } }))).toBe(false);
+    expect(hasAgentMemory(agent({ role: 'coding', config: { agentMemory: false } }))).toBe(false);
+    for (const role of ['finance', 'datahub', 'design', 'diagram', 'explore']) expect(hasAgentMemory(agent({ role, agentMode: role }))).toBe(false);
+  });
+
+  it('gives a plain Chat no project memory', () => {
+    const saved = process.env.FLEXCREW_HOME;
+    process.env.FLEXCREW_HOME = dir;
+    try {
+      expect(chatMemoryOf(agent({ role: 'chat', agentMode: 'chat' })).save(note('x'), 'project').ok).toBe(false);
+      expect(chatMemoryOf(agent({ role: 'coding', agentMode: 'build', config: { projectRoot: path.join(dir, 'app') } })).save(note('x')).ok).toBe(true);
+    } finally {
+      if (saved === undefined) delete process.env.FLEXCREW_HOME; else process.env.FLEXCREW_HOME = saved;
+    }
   });
 });

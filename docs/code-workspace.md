@@ -748,6 +748,10 @@ Each waiting text message now has a third action next to **Send now** and **Remo
   right after. It is never sent twice.
 - **Send now** still stops the current reply and sends the message next. Use it when the agent is
   going the wrong way; use **Add to this turn** to add a detail or a correction.
+- From the message box, **⌥Enter** (Alt+Enter on Windows and Linux) does both steps at once: the
+  draft is queued and added to the running turn.
+- A chat shown beside the open one, and a chat in its own window, have the same **Add to this turn**
+  on their waiting messages.
 - Only plain text can be added to a turn. Messages with files and slash commands wait their turn
   or use Send now.
 

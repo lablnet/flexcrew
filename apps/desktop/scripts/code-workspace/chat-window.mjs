@@ -16,7 +16,8 @@ export default async function chatWindow(t) {
   await api('openChatWindow', S.forked.sessionName);
   await waitFor(async () => !!chatWindowOf() && await inWindow(`!!document.querySelector('textarea[aria-label="Message to this chat"]:not([disabled])')`).catch(() => false), 'The chat window did not open with a composer', 20000);
   assert.equal(await inWindow('typeof window.agentApi'), 'undefined', 'A chat window has no access to the application API');
-  assert.deepEqual(await inWindow('Object.keys(window.chatWindowApi).sort()'), ['approve', 'getState', 'interrupt', 'onEvent', 'openInApp', 'send', 'stage'], 'A chat window can only read, write to, stop and hand back its own chat');
+  assert.deepEqual(await inWindow('Object.keys(window.chatWindowApi).sort()'), ['approve', 'getState', 'interrupt', 'onEvent', 'openInApp', 'send', 'stage', 'steer', 'withdrawSteer'], 'A chat window can only read, write to, stop and hand back its own chat');
+  assert.equal(await inWindow(`window.chatWindowApi.steer('some-id', 'hello')`), false, 'Nothing can be added to a turn when the window\'s chat is idle');
   assert.ok(await inWindow(`document.querySelector('[aria-label="Messages"]').textContent.includes('write one')`), 'The window shows its chat');
   assert.equal((await evaluate('window.agentApi.getState()')).sessionName, S.keptChat, 'The main window keeps its chat');
   // Opening it from the list brings the window forward instead of opening a second copy.

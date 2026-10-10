@@ -42,6 +42,10 @@ export function LiveChat({ live }: { live: LiveChatController }) {
             {live.queue.map(message => (
               <li key={message.id} className="flex items-center gap-2 text-xs text-white">
                 <span className="min-w-0 flex-1 truncate">{message.text || `${message.attachments.length} file(s)`}</span>
+                {message.steering && <span className="shrink-0 whitespace-nowrap text-[11px] text-indigo-300" title="The agent takes this at its next step. If the reply ends first, it is sent as usual.">Joining this turn</span>}
+                {live.canSteer(message) && (
+                  <button type="button" onClick={() => live.steerQueued(message.id)} title="The agent reads it at its next step; the reply is not stopped." className="shrink-0 cursor-pointer whitespace-nowrap border-0 bg-transparent p-0 text-[11px] text-indigo-300 hover:underline">Add to this turn</button>
+                )}
                 <button type="button" onClick={() => live.removeQueued(message.id)} aria-label="Remove waiting message" className="cursor-pointer border-0 bg-transparent p-0 text-[11px] text-subtle hover:text-white">Remove</button>
               </li>
             ))}

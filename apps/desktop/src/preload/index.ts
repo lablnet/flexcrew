@@ -560,6 +560,8 @@ const agentApi = {
   },
   besideState: (name: string) => ipcRenderer.invoke('beside:state', name),
   besideSend: (name: string, text: string, attachments?: MessageAttachment[]) => ipcRenderer.invoke('beside:send', name, text, attachments),
+  besideSteer: (name: string, id: string, text: string): Promise<boolean> => ipcRenderer.invoke('beside:steer', name, id, text),
+  besideWithdrawSteer: (name: string, id: string): Promise<boolean> => ipcRenderer.invoke('beside:withdraw-steer', name, id),
   besideInterrupt: (name: string) => ipcRenderer.invoke('beside:interrupt', name),
   besideApprove: (name: string, id: string, choice: 'once' | 'always' | 'deny') => ipcRenderer.invoke('beside:approve', name, id, choice),
   onBesideEvent: (cb: (event: { sessionName: string; channel: string; payload: unknown }) => void) => {

@@ -104,6 +104,21 @@ export default async function steering(t) {
     assert.equal((await state()).processing, false, 'Nothing further must start');
     await t.api('deleteSession', elsewhere);
 
+    // ---- Alt+Enter: written and added to the turn in one step ------------------------------------
+    // Opening the chat again put it back on the mode from Settings; the command below must not wait for a click.
+    await evaluate(`window.agentApi.setPermissionMode('act')`);
+    S.script = [{ tool: 'run_shell', args: { command: 'sleep 2; echo shortcut-step' } }, 'Finished with the shortcut message.'];
+    from = userPrompts.length;
+    void evaluate(`window.agentApi.sendMessage('one more slow thing')`);
+    await waitFor(async () => (await state()).processing, 'The fifth turn did not start');
+    await setComposer('sent with the shortcut');
+    await evaluate(`document.querySelector('textarea:not([disabled]):not([aria-label="Comment"])').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', altKey: true, bubbles: true, cancelable: true }))`);
+    await waitFor(async () => (await rows()).some(row => row.includes('sent with the shortcut') && row.includes('Joining this turn')), 'Alt+Enter must queue the draft and add it to the turn in one step');
+    await idle();
+    await sleep(900);
+    assert.equal(userPrompts.slice(from).filter(prompt => prompt.startsWith('sent with the shortcut') && prompt.includes('The user sent this while you were working')).length, 1, 'The shortcut message must reach the agent in the running turn');
+    assert.equal(await countOf('sent with the shortcut'), 1, 'It must be in the conversation once');
+
     // ---- Refused for another chat ---------------------------------------------------------------
     assert.ok(await evaluate(`window.agentApi.steerMessage('code-some-other-chat', 'x1', 'hello').then(() => false, () => true)`), 'A message for another chat must be refused');
     assert.equal(await evaluate(`window.agentApi.steerMessage(${JSON.stringify(S.codeChat)}, 'x2', 'hello')`), false, 'Nothing can be added when no turn is running');
@@ -112,6 +127,7 @@ export default async function steering(t) {
     await setComposer('');
     await evaluate(`window.agentApi.setPermissionMode(${JSON.stringify(modeBefore)})`);
   }
+  step('steering shortcut: Alt+Enter queues the draft and adds it to the running turn in one step');
   step('steering edge cases: a message cleared while joining is not delivered, and one taken while another chat is open is not sent again');
   step('steering: "Add to this turn" hands a waiting message to the running turn before its next step without stopping it; one the turn never reaches is sent the normal way; each exactly once');
 }

@@ -34,6 +34,8 @@ export const CAPTURE_ALLOWED_CHANNELS: ReadonlySet<string> = new Set(['capture:r
 export const CHAT_WINDOW_ALLOWED_CHANNELS: ReadonlySet<string> = new Set([
   'chat-window:state',
   'chat-window:send',
+  'chat-window:steer',
+  'chat-window:withdraw-steer',
   'chat-window:stage',
   'chat-window:interrupt',
   'chat-window:approve',

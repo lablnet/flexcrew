@@ -306,13 +306,6 @@ function hostEmit(host: DesktopHost, channel: string, payload: unknown): void {
     // Background work that ended during the turn is told now (queued before a background host is released below).
     if (name) setImmediate(() => { backgroundWake.check(name); backgroundWake.retryWaiting(); });
   }
-  // The running turn took a message the user added to it. The window's queue holds that message
-  // until it hears this, whichever chat is open by now (the user may have switched away meanwhile);
-  // a dropped report would have the queue send the message a second time.
-  if (channel === 'agent:steered') {
-    emit(channel, payload);
-    return;
-  }
   // The chat shown beside the open one streams to its own pane, tagged with its name.
   const windowed = hosts.isDetached(host) ? host.sessionName() : undefined;
   if (windowed) {
@@ -331,6 +324,11 @@ function hostEmit(host: DesktopHost, channel: string, payload: unknown): void {
     if (channel === 'agent:turn-complete') postTurn.onTurnComplete(host);
     return;
   }
+  // A chat working in the background took a message the user added to its turn. The main window's
+  // queue holds that message until it hears this (the user switched away meanwhile); a dropped
+  // report would have the queue send the message a second time. A chat beside the open one or in
+  // a window got the same event through its own channel above.
+  if (channel === 'agent:steered') emit(channel, payload);
   if (channel === 'agent:approval-needed' || channel === 'agent:qa-needed') notifyBackgroundWaiting(host);
   // Its turn ended: release the host once the turn has finished unwinding.
   if (!host.processing()) setImmediate(() => hosts.settle(host));
@@ -810,7 +808,7 @@ const secondary = createSecondaryChats({
   sessionStoreRoot,
   maxRunningSessions: () => desktopSettings.store.read().preferences.maxRunningSessions,
 });
-export const { listChatViews, readChatView, openBesideChat, openChatWindow, getChatWindowState, stageChatWindowFiles, sendChatWindowMessage, interruptChatWindow, resolveChatWindowApproval, openChatWindowInApp, closeBesideChat, getBesideState, sendBesideMessage, interruptBesideChat, resolveBesideApproval } = secondary;
+export const { listChatViews, readChatView, openBesideChat, openChatWindow, getChatWindowState, stageChatWindowFiles, sendChatWindowMessage, steerChatWindow, withdrawChatWindowSteer, steerBesideChat, withdrawBesideSteer, interruptChatWindow, resolveChatWindowApproval, openChatWindowInApp, closeBesideChat, getBesideState, sendBesideMessage, interruptBesideChat, resolveBesideApproval } = secondary;
 const { pushWindowState, pushBesideState, besideTaken } = secondary;
 
 /** Remove a note from the open chat's inbox (read, or passed on to the assistant). */

@@ -533,6 +533,9 @@ export interface AgentApi {
   onOpenChatInMain: (cb: (event: { sessionName: string }) => void) => () => void;
   besideState: (name: string) => Promise<import('./agent.js').DesktopAgentState | null>;
   besideSend: (name: string, text: string, attachments?: import('@flexcrew/core/types/attachment.js').MessageAttachment[]) => Promise<{ started: boolean; state: import('./agent.js').DesktopAgentState | null }>;
+  /** Add a waiting message to the running turn of the chat shown beside the open one. */
+  besideSteer: (name: string, id: string, text: string) => Promise<boolean>;
+  besideWithdrawSteer: (name: string, id: string) => Promise<boolean>;
   besideInterrupt: (name: string) => Promise<void>;
   besideApprove: (name: string, id: string, choice: 'once' | 'always' | 'deny') => Promise<void>;
   onBesideEvent: (cb: (event: { sessionName: string; channel: string; payload: unknown }) => void) => () => void;

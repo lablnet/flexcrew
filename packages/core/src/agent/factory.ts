@@ -50,7 +50,7 @@ export function createAgent(
 export interface SubagentCustomization {
   /** `provider:model` to run with instead of the parent's. */
   model?: string;
-  /** The only tools it may use, already limited to what the role allows. */
+  /** The tools its definition names: of what the role and the user's settings allow, only these. Empty means none. */
   tools?: string[];
   /** Instructions added after the role's own. */
   prompt?: string;
@@ -85,8 +85,8 @@ export function createSubagent(
   return createAgent(
     {
       ...subConfig,
-      // `tools` was already cut down to what the role allows; it can only narrow.
-      ...(custom.tools ? { allowedTools: custom.tools } : {}),
+      // A limit on top of the role's and the user's rules (`AgentConfig.onlyTools`): it only takes tools away.
+      ...(custom.tools ? { onlyTools: custom.tools } : {}),
       ...(custom.prompt ? { appendSystemPrompt: [subConfig.appendSystemPrompt, custom.prompt].filter(Boolean).join('\n\n') } : {}),
     },
     workspace

@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { CoreTool } from '../base.js';
 import { getParentAgentContext } from '../../agent/parentContext.js';
 import { createSubagent, type SubagentCustomization } from '../../agent/factory.js';
-import { loadSpecialistDefinitions, resolveSpecialistModel, specialistFolders, specialistTools } from '../../services/specialists/specialistDefinitions.js';
+import { loadSpecialistDefinitions, resolveSpecialistModel, specialistFolders } from '../../services/specialists/specialistDefinitions.js';
 import { AgentRole } from '../../types/agent.js';
 import { ROLE_POLICIES } from '../../agent/roles.js';
 import { registerSubagent } from '../../services/agent/subagentRegistry.js';
@@ -129,7 +129,7 @@ export class SpawnSubagentTool extends CoreTool<typeof spawnSubagentSchema> {
     });
     const custom: SubagentCustomization = {
       model: model.model,
-      ...(definition ? { tools: specialistTools(definition, ROLE_POLICIES[resolvedRole].allowedTools), prompt: definition.prompt } : {}),
+      ...(definition ? { tools: definition.tools, prompt: definition.prompt } : {}),
     };
 
     const job: SpecialistJob = {

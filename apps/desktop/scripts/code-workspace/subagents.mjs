@@ -115,9 +115,10 @@ export default async function subagents(t) {
   await evaluate(`window.agentApi.sendMessage('search everything in the background')`);
   await idle();
   const slow = (await evaluate('window.agentApi.getState()')).subagents.find(entry => entry.label === 'Slow search');
-  assert.equal(await evaluate(`window.agentApi.stopSubagent('not-a-specialist')`), false, 'Stopping an unknown specialist must do nothing');
-  assert.equal(await evaluate(`window.agentApi.stopSubagent(${JSON.stringify(slow.id)})`), true, 'The background specialist must stop');
+  assert.equal(await evaluate(`window.agentApi.stopSubagent(${JSON.stringify(S.codeChat)}, 'not-a-specialist')`), false, 'Stopping an unknown specialist must do nothing');
+  assert.equal(await evaluate(`window.agentApi.stopSubagent(${JSON.stringify(S.codeChat)}, ${JSON.stringify(slow.id)})`), true, 'The background specialist must stop');
   await waitFor(async () => (await evaluate('window.agentApi.getState()')).subagents.find(entry => entry.id === slow.id)?.phase === 'error', 'A stopped specialist must be marked as ended');
+  assert.ok(await evaluate(`window.agentApi.stopSubagent('code-some-other-chat', ${JSON.stringify(slow.id)}).then(() => false, () => true)`), 'A stop that names another chat must be refused');
   S.releaseHeld();
   const messagesAfterStop = (await evaluate('window.agentApi.getState()')).messages.length;
   await sleep(600);

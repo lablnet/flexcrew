@@ -6,11 +6,10 @@ import * as path from 'path';
 import { CoreTool } from '../base.js';
 import { getTasksDir } from '../../paths/flexcrewPaths.js';
 import { activeTasks } from '../../services/tasks/activeTasks.js';
-import { persistBackgroundTasks } from '../../services/tasks/taskManager.js';
 import { BackgroundTask } from '../../types/task.js';
 import { getParentAgentContext } from '../../agent/parentContext.js';
-import { endBackgroundWork } from '../../services/agent/backgroundWork.js';
-import { readBackgroundTaskOutput } from '../../services/tasks/taskManager.js';
+import { beginBackgroundWork, endBackgroundWork } from '../../services/agent/backgroundWork.js';
+import { persistBackgroundTasks, readBackgroundTaskOutput } from '../../services/tasks/taskManager.js';
 import { owningSessionName } from '../../utils/sessionNames.js';
 
 const startBackgroundTaskSchema = z.object({
@@ -61,6 +60,8 @@ export class StartBackgroundTaskTool extends CoreTool<typeof startBackgroundTask
 
       activeTasks.set(taskId, task);
       persistBackgroundTasks();
+      // Tracked so its end can be told to the chat; a command does not make the chat count as working.
+      if (owner) beginBackgroundWork(owner, taskId, { keepsChatBusy: false });
 
       child.on('close', (code) => {
         const t = activeTasks.get(taskId);
@@ -71,9 +72,8 @@ export class StartBackgroundTaskTool extends CoreTool<typeof startBackgroundTask
         }
         persistBackgroundTasks();
         fs.closeSync(logStream);
-        if (owner && endedByItself) {
-          endBackgroundWork(owner, taskId, { kind: 'task', title: command, outcome: code === 0 ? 'finished' : 'failed', text: readBackgroundTaskOutput(ws.root, taskId) });
-        }
+        // A command that was stopped ends without a report, like a stopped specialist.
+        if (owner) endBackgroundWork(owner, taskId, endedByItself ? { kind: 'task', title: command, outcome: code === 0 ? 'finished' : 'failed', text: readBackgroundTaskOutput(ws.root, taskId) } : undefined);
       });
 
       return `[OK] Started background task: ${taskId} (PID: ${child.pid}). Logs are stored in ~/.flexcrew/projects/.../tasks/${taskId}.log`;

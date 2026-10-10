@@ -39,9 +39,15 @@ export const BACKGROUND_WORK_LIMITS = {
 /** First line of the message a host sends for finished work. Hosts use it to recognise such a message. */
 export const WAKE_PREFIX = '[Background work finished]';
 
+interface RunningWork {
+  /** Stops it, when it can be stopped from here. */
+  controller?: AbortController;
+  /** Whether the chat counts as working while this runs. A command can run for days (a dev server) and does not. */
+  keepsChatBusy: boolean;
+}
+
 interface ChatWork {
-  /** Running work by id, with the controller that stops it when it has one. */
-  running: Map<string, AbortController | undefined>;
+  running: Map<string, RunningWork>;
   pending: FinishedWork[];
 }
 
@@ -91,10 +97,10 @@ export function hostWakesChats(): boolean {
  *
  * @param owner The chat it works for
  * @param id Its identifier
- * @param controller Stops it, when it can be stopped
+ * @param options Its stop controller, and whether the chat counts as working while it runs (default: yes)
  */
-export function beginBackgroundWork(owner: string, id: string, controller?: AbortController): void {
-  workOf(owner).running.set(id, controller);
+export function beginBackgroundWork(owner: string, id: string, options: { controller?: AbortController; keepsChatBusy?: boolean } = {}): void {
+  workOf(owner).running.set(id, { controller: options.controller, keepsChatBusy: options.keepsChatBusy ?? true });
 }
 
 /**
@@ -106,8 +112,9 @@ export function beginBackgroundWork(owner: string, id: string, controller?: Abor
  * @param result What to tell the agent
  */
 export function endBackgroundWork(owner: string, id: string, result?: Omit<FinishedWork, 'id' | 'at'>): void {
-  const work = workOf(owner);
-  work.running.delete(id);
+  const work = chats.get(owner);
+  // Work that is not known as running belongs to a chat that was deleted meanwhile: nobody is left to tell.
+  if (!work?.running.delete(id)) return;
   if (result) {
     work.pending.push({ ...result, id, at: new Date().toISOString() });
     if (work.pending.length > BACKGROUND_WORK_LIMITS.pendingPerChat) work.pending.splice(0, work.pending.length - BACKGROUND_WORK_LIMITS.pendingPerChat);
@@ -115,9 +122,14 @@ export function endBackgroundWork(owner: string, id: string, result?: Omit<Finis
   notify(owner);
 }
 
-/** Whether the chat has background work that can still report (running specialists). */
+/** Whether the chat counts as working because of what it runs in the background (specialists, not commands). */
 export function hasBackgroundWork(owner: string): boolean {
-  return (chats.get(owner)?.running.size ?? 0) > 0;
+  return [...(chats.get(owner)?.running.values() ?? [])].some((work) => work.keepsChatBusy);
+}
+
+/** Chats with finished work their agent has not been told about yet. */
+export function chatsWithFinishedWork(): string[] {
+  return [...chats].filter(([, work]) => work.pending.length > 0).map(([owner]) => owner);
 }
 
 /** Whether this piece of the chat's background work is still running. */
@@ -152,7 +164,7 @@ export function restoreFinishedWork(owner: string, items: readonly FinishedWork[
  * @returns Whether something was stopped
  */
 export function stopBackgroundWork(owner: string, id: string): boolean {
-  const controller = chats.get(owner)?.running.get(id);
+  const controller = chats.get(owner)?.running.get(id)?.controller;
   if (!controller) return false;
   controller.abort();
   return true;
@@ -160,7 +172,7 @@ export function stopBackgroundWork(owner: string, id: string): boolean {
 
 /** Stop everything a chat has running in the background (Stop, delete). */
 export function stopBackgroundWorkFor(owner: string): void {
-  for (const controller of chats.get(owner)?.running.values() ?? []) controller?.abort();
+  for (const work of chats.get(owner)?.running.values() ?? []) work.controller?.abort();
 }
 
 /** Stop every chat's background work (the host is quitting). */

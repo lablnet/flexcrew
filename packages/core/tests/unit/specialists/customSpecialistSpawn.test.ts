@@ -12,7 +12,6 @@ import { configureTools } from '../../../src/tools/registry.js';
 import { spawnSubagentTool as tool } from '../../../src/tools/subagent/index.js';
 import { withParentAgentContext } from '../../../src/agent/parentContext.js';
 import { clearAllSubagents, getSubagentEntriesFor } from '../../../src/services/agent/subagentRegistry.js';
-import { ROLE_POLICIES } from '../../../src/agent/roles.js';
 
 let root: string;
 let home: string;
@@ -57,9 +56,8 @@ describe('spawn_subagent with a custom specialist', () => {
     expect(role).toBe('review');
     expect(custom.prompt).toBe('Look for table locks.');
     expect(custom.model).toBe('anthropic:claude-haiku-5-5');
-    // run_shell is not something the review role may use, so the definition cannot add it.
-    expect(custom.tools).toEqual(['read_file']);
-    expect(ROLE_POLICIES.review.allowedTools).not.toContain('run_shell');
+    // The tool passes on what the file names; the factory narrows it (see the factory test below).
+    expect(custom.tools).toEqual(['read_file', 'run_shell']);
     expect(getSubagentEntriesFor('code-1')[0]).toMatchObject({ role: 'review', label: 'sql-review' });
   });
 

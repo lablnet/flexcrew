@@ -12,8 +12,8 @@
  *   ---
  *   What the specialist is told, in addition to its role's own instructions.
  *
- * A definition can only narrow what its base role may do: `tools` is intersected with the role's
- * own list, and everything the calling chat is not allowed stays not allowed. The model is used
+ * A definition can only narrow what its base role may do: `tools` becomes `AgentConfig.onlyTools`,
+ * a limit applied after the role's and the user's own rules, so it never brings a tool back. The model is used
  * only when the host offers it (see `resolveSpecialistModel`). Files are read fresh for every
  * turn, so an edit applies at once; everything is bounded and a bad file is skipped, never fatal.
  */
@@ -32,8 +32,11 @@ export interface SpecialistDefinition {
   description: string;
   /** The built-in role it starts from. */
   base: DelegableRole;
-  /** Tools it may use, lower case; empty means everything its base role allows. */
-  tools: string[];
+  /**
+   * Of the tools its base role allows, the only ones it may use (lower case). Absent when the file
+   * names none: everything the role allows. Empty when it names tools but no usable one: nothing.
+   */
+  tools?: string[];
   /** A `provider:model` id, or undefined for the default. */
   model?: string;
   /** Instructions added to the base role's own. */
@@ -77,12 +80,15 @@ export function parseSpecialistDefinition(fileName: string, content: string, tie
   if (!NAME.test(name) || isRole(name) || !description) return null;
   const base = (asString(fields.get('base')) ?? '').trim().toLowerCase();
   const model = (asString(fields.get('model')) ?? '').trim();
-  const tools = [...new Set(asList(fields.get('tools')).map((tool) => tool.trim().toLowerCase()).filter((tool) => TOOL_NAME.test(tool)))];
+  const named = asList(fields.get('tools'));
+  const usable = [...new Set(named.map((tool) => tool.trim().toLowerCase()).filter((tool) => TOOL_NAME.test(tool)))];
+  // A list with nothing usable in it (a typo, odd names) limits the specialist to nothing; it never means "no limit".
+  const tools = named.length > 0 ? usable.slice(0, SPECIALIST_DEFINITION_LIMITS.tools) : undefined;
   return {
     name,
     description: description.slice(0, SPECIALIST_DEFINITION_LIMITS.descriptionChars),
     base: isRole(base) ? base : DEFAULT_BASE,
-    tools: tools.slice(0, SPECIALIST_DEFINITION_LIMITS.tools),
+    ...(tools ? { tools } : {}),
     ...(MODEL_ID.test(model) ? { model } : {}),
     prompt: body,
     tier,
@@ -138,23 +144,6 @@ export function loadSpecialistDefinitions(folders: SpecialistFolders): Specialis
   const project = folders.project ? readFolder(folders.project, 'project') : [];
   const user = readFolder(folders.user, 'user').filter((definition) => !project.some((other) => other.name === definition.name));
   return [...project, ...user];
-}
-
-/**
- * The tools a custom specialist may use: its own list, cut down to what its base role allows.
- * Undefined means "no further limit": the definition names no tools, or none its role allows. It
- * is never an empty list, because an empty allow list means "everything" to the tool registry and
- * would give the specialist more than its role.
- *
- * @param definition The custom specialist
- * @param roleAllowed The base role's own allow list, when it has one
- */
-export function specialistTools(definition: Pick<SpecialistDefinition, 'tools'>, roleAllowed: readonly string[] | undefined): string[] | undefined {
-  if (definition.tools.length === 0) return undefined;
-  if (!roleAllowed) return definition.tools;
-  const allowed = new Set(roleAllowed.map((tool) => tool.toLowerCase()));
-  const narrowed = definition.tools.filter((tool) => allowed.has(tool));
-  return narrowed.length > 0 ? narrowed : undefined;
 }
 
 export interface SpecialistModelChoice {

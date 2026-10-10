@@ -80,10 +80,11 @@ export function finishSpecialistWorktree(worktree: SessionWorktree, title: strin
   const { git } = localRepoAccess;
   try {
     let work = worktreeWork(worktree);
-    if (!hasWork(work)) {
-      removeSessionWorktree(worktree);
+    // Removal checks for work again; if some appeared in between, the worktree stays and is reported below.
+    if (!hasWork(work) && removeSessionWorktree(worktree).status === 'removed') {
       return { kept: false, note: '[WORKTREE] The specialist changed no files, so its worktree and branch were removed.' };
     }
+    work = worktreeWork(worktree);
     let uncommittedNote = '';
     if (work.uncommitted.length > 0) {
       const staged = git(worktree.path, ['add', '--all']);

@@ -2,10 +2,8 @@ import { z } from 'zod';
 import { CoreTool } from '../base.js';
 import { requestApproval } from '../../services/agent/approval.js';
 import { defaultLintCommand } from '../../utils/projectRunner.js';
-import {
-  executeToolCommand,
-  formatWorkflowCommandResult,
-} from '../../execution/toolContext.js';
+import { formatWorkflowCommandResult } from '../../execution/toolContext.js';
+import { runKeepingLongCommand } from './longCommand.js';
 
 const lintSchema = z.object({
   timeout_seconds: z.number().optional().describe('Command timeout in seconds, defaults to 120'),
@@ -28,7 +26,8 @@ export class LintTool extends CoreTool<typeof lintSchema> {
       return `[DENIED BY USER] ${message || 'Lint was denied.'}`;
     }
 
-    const result = await executeToolCommand(command, this.workspace, timeout_seconds);
+    const { result, moved } = await runKeepingLongCommand(command, this.workspace, timeout_seconds);
+    if (moved) return moved;
     const summary = result.exitCode === 0 ? 'Lint passed' : 'Lint failed';
     return formatWorkflowCommandResult(summary, command, result);
   }

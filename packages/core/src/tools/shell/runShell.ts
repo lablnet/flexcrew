@@ -6,11 +6,8 @@ import { requestApproval } from '../../services/agent/approval.js';
 import { formatCommandResult, resolveExecutionTier } from '../../execution/executionRouter.js';
 import { executeToolCommand, resolveToolAgentConfig } from '../../execution/toolContext.js';
 import { getScopedParentAgentContext } from '../../agent/parentContext.js';
-import { hostWakesChats } from '../../services/agent/backgroundWork.js';
-import { adoptRunningCommand, startBackgroundCommand } from '../../services/tasks/backgroundCommands.js';
-import { RUN_SHELL_TOOL_DESCRIPTION, movedToBackgroundText, startedInBackgroundText } from '../../prompts/tools/shell/runShell.js';
-import type { CommandResult, RunningCommand } from '../../types/execution.js';
-import { owningSessionName } from '../../utils/sessionNames.js';
+import { RUN_SHELL_TOOL_DESCRIPTION } from '../../prompts/tools/shell/runShell.js';
+import { runKeepingLongCommand, runsOnHost, startInBackground } from '../workflow/longCommand.js';
 import { beginShellTracking, captureShellTargets, recordShellEdits } from '../../services/workspace/shellEdits.js';
 
 const runShellSchema = z.object({
@@ -39,8 +36,7 @@ export class RunShellTool extends CoreTool<typeof runShellSchema> {
       return '[ERROR] Shell edit tracking requires host execution.';
     }
 
-    const onHost = resolveExecutionTier(config) === 'host';
-    if (run_in_background && (!onHost || track_files)) {
+    if (run_in_background && (!runsOnHost(ws) || track_files)) {
       return '[ERROR] run_in_background is for host commands without track_files. Run this command normally.';
     }
 
@@ -94,26 +90,12 @@ export class RunShellTool extends CoreTool<typeof runShellSchema> {
         endTracking?.();
       }
     }
-    // The chat that is told when a background command ends; a subagent's command reports to the chat it works for.
-    const background = { command, root: ws.root, owner: context ? owningSessionName(context.agent) : undefined };
-    if (run_in_background) {
-      try {
-        return startedInBackgroundText((await startBackgroundCommand(background)).id, hostWakesChats());
-      } catch (error) {
-        return `[ERROR] Shell execution failed: ${error instanceof Error ? error.message : String(error)}`;
-      }
-    }
-    // Where the agent can be told later, a command that outlasts its timeout is kept, not stopped.
-    const keepRunning = onHost && background.owner && hostWakesChats()
-      ? (running: RunningCommand): CommandResult => ({ exitCode: 0, stdout: running.stdout, stderr: running.stderr, tier: 'host', backgroundTaskId: adoptRunningCommand(background, running).id })
-      : undefined;
-    const result = await executeToolCommand(command, ws, timeout, undefined, network, keepRunning);
+    if (run_in_background) return startInBackground(command, ws);
+    const { result, moved } = await runKeepingLongCommand(command, ws, timeout, network);
     if (result.tier === 'vm-unavailable') {
       return result.stderr;
     }
-    if (result.backgroundTaskId) {
-      return redactSkillText(movedToBackgroundText({ taskId: result.backgroundTaskId, timeoutSeconds: timeout, output: [result.stdout, result.stderr].filter(Boolean).join('\n') }));
-    }
+    if (moved) return redactSkillText(moved);
     return redactSkillText(formatCommandResult(command, result));
   }
 }

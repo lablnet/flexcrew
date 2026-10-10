@@ -125,7 +125,7 @@ interface ToolResultProjection {
 }
 
 /** Tools whose result ends with a card meant for the user. */
-const CARD_TOOLS: ReadonlySet<string> = new Set(['report_findings', 'suggest_task', 'run_tests', 'compare_to_design']);
+const CARD_TOOLS: ReadonlySet<string> = new Set(['report_findings', 'suggest_task', 'run_tests', 'compare_to_design', 'start_session']);
 
 /** Use the same display rules for a live tool result and restored history. */
 export function projectToolResult({

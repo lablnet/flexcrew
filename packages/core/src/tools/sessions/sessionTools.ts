@@ -5,12 +5,20 @@ import { untrustedPageContent } from '../../services/agent/untrustedContent.js';
 import { SUGGESTED_TASK_CARD, encodeChatCard } from '../../services/cards/chatCards.js';
 import { SESSION_TOOL_LIMITS, SIDE_CHAT_PARENT_ALIASES, clipMessage, getSessionDirectory } from '../../services/sessions/sessionDirectory.js';
 import { normalizeSuggestedTask } from '../../services/sessions/suggestedTask.js';
+import { NESTED_SESSION_CARD } from '../../services/cards/chatCards.js';
+import {
+  getNestedSessionStarter, nestedSessionApprovalText, nestedSessionStarted, normalizeNestedSessionRequest,
+  type NestedSessionCardData,
+} from '../../services/sessions/nestedSession.js';
+import { requestApproval } from '../../services/agent/approval.js';
+import { withoutAgentScope } from '../../agent/scope.js';
+import { withoutParentAgentContext } from '../../agent/parentContext.js';
 import { owningSessionName } from '../../utils/sessionNames.js';
 import {
-  LIST_SESSIONS_DESCRIPTION, READ_SESSION_DESCRIPTION, SEND_SESSION_MESSAGE_DESCRIPTION, SUGGEST_TASK_DESCRIPTION,
+  LIST_SESSIONS_DESCRIPTION, READ_SESSION_DESCRIPTION, SEND_SESSION_MESSAGE_DESCRIPTION, START_SESSION_DESCRIPTION, SUGGEST_TASK_DESCRIPTION,
 } from '../../prompts/tools/sessions/sessionTools.js';
 
-export const SESSION_TOOL_NAMES = ['list_sessions', 'read_session', 'send_session_message', 'suggest_task'] as const;
+export const SESSION_TOOL_NAMES = ['list_sessions', 'read_session', 'send_session_message', 'suggest_task', 'start_session'] as const;
 
 const UNAVAILABLE = '[INFO] Other chats are only reachable in the FlexCrew desktop app.';
 
@@ -105,5 +113,38 @@ export class SuggestTaskTool extends CoreTool<typeof suggestSchema> {
     const task = normalizeSuggestedTask(input);
     if (!task) return '[ERROR] A suggested task needs a title and a prompt.';
     return `Suggested to the user: "${task.title}". They choose whether to start it in a new chat or here; carry on with your current work.\n\n${encodeChatCard(SUGGESTED_TASK_CARD, task)}`;
+  }
+}
+
+const startSchema = z.object({
+  title: z.string().min(1).max(200).describe('Short name of the task; it becomes the nested chat\'s title'),
+  prompt: z.string().min(1).max(8000).describe('Complete instructions, understandable without this conversation: the goal, the files or area, and what done looks like'),
+  worktree: z.boolean().optional().describe('Give the nested chat its own Git worktree (Code chats in a Git repository), so its edits do not touch this chat\'s files'),
+});
+
+export class StartSessionTool extends CoreTool<typeof startSchema> {
+  name = 'start_session';
+  description = START_SESSION_DESCRIPTION;
+  schema = startSchema;
+
+  async _call(input: z.infer<typeof startSchema>): Promise<string> {
+    const from = caller(this.name);
+    if ('error' in from) return from.error;
+    // A side chat is a temporary branch of a conversation, not a chat that can have chats under it.
+    if (getParentAgentContext()?.agent?.conversationBranch) return '[ERROR] start_session is not available in Side Chat. Use suggest_task instead.';
+    const starter = getNestedSessionStarter();
+    if (!starter) return '[INFO] Nested chats are only available in the FlexCrew desktop app. Use suggest_task, or do the task here.';
+    const request = normalizeNestedSessionRequest(input);
+    if (!request) return '[ERROR] A nested chat needs a title and a prompt, and the prompt cannot be a slash command.';
+    // Checked before asking, so the user is never asked about something that cannot happen.
+    const refusal = starter.refusal(from.session);
+    if (refusal) return `[NOT STARTED] ${refusal}`;
+    const [approved, reason] = await requestApproval('start_session', nestedSessionApprovalText(request));
+    if (!approved) return `[DENIED BY USER] The nested chat was not started${reason ? ` (${reason})` : ''}.`;
+    // The new chat's first turn belongs to that chat: nothing it awaits may run inside this chat's scope.
+    const result = await withoutAgentScope(() => withoutParentAgentContext(() => starter.start(from.session, request)));
+    if (result.status === 'refused') return `[NOT STARTED] ${result.reason}`;
+    const card: NestedSessionCardData = { sessionName: result.sessionName, title: result.title };
+    return `${nestedSessionStarted(result)}\n\n${encodeChatCard(NESTED_SESSION_CARD, card)}`;
   }
 }

@@ -5,9 +5,11 @@ export interface SessionTitlesApi {
   titleFor: (name: string, fallback: string) => string;
   /** Saves a new title (blank clears it). Resolves false if it could not be saved. */
   rename: (name: string, title: string) => Promise<boolean>;
+  /** Whether a chat of this name is saved (a name read from message text may belong to no chat). */
+  has: (name: string) => boolean;
 }
 
-const NOOP: SessionTitlesApi = { titleFor: (_name, fallback) => fallback, rename: async () => false };
+const NOOP: SessionTitlesApi = { titleFor: (_name, fallback) => fallback, rename: async () => false, has: () => false };
 
 export const SessionTitlesContext = createContext<SessionTitlesApi>(NOOP);
 

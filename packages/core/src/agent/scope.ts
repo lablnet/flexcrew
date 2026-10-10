@@ -74,6 +74,14 @@ export function withAgentScope<T>(scope: AgentScope, operation: () => T): T {
   return storage.run(scope, operation);
 }
 
+/**
+ * Run `operation` outside any scope. For work a tool starts on behalf of ANOTHER chat (a nested chat's
+ * first turn): what it awaits must not see the calling chat's approvals, stop signal or bridges.
+ */
+export function withoutAgentScope<T>(operation: () => T): T {
+  return storage.exit(operation);
+}
+
 /** The scope of the turn this code is running in, or undefined outside any scope (the CLI). */
 export function currentAgentScope(): AgentScope | undefined {
   return storage.getStore();

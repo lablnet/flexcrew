@@ -95,7 +95,8 @@ export type ApprovalType =
   | 'filesystem_access'
   | 'desktop_control'
   | 'app_control'
-  | 'web_browser';
+  | 'web_browser'
+  | 'start_session';
 
 export type ApprovalChoice = 'once' | 'always' | 'deny';
 

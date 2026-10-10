@@ -9,8 +9,10 @@ export interface ChatPlaceInfo {
   machine?: string;
   /** The chat works in a worktree of its own, on its own branch. */
   worktree?: boolean;
-  /** The chat this one was forked from. */
+  /** The chat this one was forked from, or that started it as a nested chat. */
   parent?: string;
+  /** Started by `parent` as a nested chat (not a fork). */
+  nested?: boolean;
 }
 
 /** By chat name. A chat that is not listed has no known project. */

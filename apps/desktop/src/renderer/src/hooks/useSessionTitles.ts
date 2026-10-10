@@ -13,6 +13,8 @@ export function useSessionTitles(sessions: SessionMeta[], refreshSessions: () =>
 
   const titleFor = useCallback((name: string, fallback: string) => titles.get(name) || fallback, [titles]);
 
+  const has = useCallback((name: string) => titles.has(name), [titles]);
+
   const rename = useCallback(async (name: string, title: string) => {
     try {
       const ok = await window.agentApi.renameSession(name, title.trim() ? title : null);
@@ -37,5 +39,5 @@ export function useSessionTitles(sessions: SessionMeta[], refreshSessions: () =>
     })();
   }, [sessions, refreshSessions]);
 
-  return useMemo(() => ({ titleFor, rename }), [titleFor, rename]);
+  return useMemo(() => ({ titleFor, rename, has }), [titleFor, rename, has]);
 }

@@ -21,6 +21,8 @@ export interface WorkspaceCommandContext {
   resetLayout(): void;
   showChangesFile(file: string): void;
   chooseChatBeside(chat: string): void;
+  /** Open a chat by name; the shell ignores names that belong to no saved chat. */
+  openChat(chat: string): void;
   startTask(command: Extract<AppCommand, { type: 'start-task' }>): void;
   open: { changes(): void; timeline(): void; skillRecorder(): void; remote(): void; race(): void; issues(): void };
 }
@@ -47,6 +49,7 @@ export function useWorkspaceCommands(context: WorkspaceCommandContext): void {
         if (command.chat) { context.chooseChatBeside(command.chat); writeChatViewChoice(context.sessionName, command.chat); }
         context.showPane('chat');
         return;
+      case 'open-chat': context.openChat(command.chat); return;
       case 'open-pane':
         if (context.dockAvailable) context.showPane(command.pane);
         return;

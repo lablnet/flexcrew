@@ -61,6 +61,7 @@ describe('decideFinishCheck', () => {
     expect(decideFinishCheck({ ...open, isCodeChat: false })).toBeNull();
     expect(decideFinishCheck({ ...open, planMode: true })).toBeNull();
     expect(decideFinishCheck({ ...open, turnMessage: '/compact' })).toBeNull();
+    expect(decideFinishCheck({ ...open, turnMessage: '[Automatic design check] Run compare_to_design.' })).toBeNull();
     expect(decideFinishCheck({ ...open, finalReply: 'Which database should I use?  ' })).toBeNull();
     expect(decideFinishCheck(open)).not.toBeNull();
   });
@@ -78,6 +79,7 @@ describe('how an automatic message is shown', () => {
     expect(isAutomaticMessage('[Background work finished]\nx')).toBe(true);
     expect(isAutomaticMessage('please do a finish check')).toBe(false);
     expect(automaticMessageSummary('hello')).toBeNull();
+    expect(automaticMessageSummary('[Automatic design check] Run compare_to_design.')).toBe('Design check: asked the agent to compare the build with the design');
     expect(automaticMessageSummary('[Background work finished]\nSpecialist "A" (sub-1) finished.')).toBe('Background work finished: A');
   });
 });

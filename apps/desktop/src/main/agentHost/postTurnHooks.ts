@@ -39,6 +39,26 @@ export interface PostTurnDeps<H extends PostTurnHost> {
   emit(channel: string, payload: unknown): void;
   /** Ask the chat's model one question without tools (`undefined` model: the chat's own). */
   ask(agent: PostTurnAgent, model: string, prompt: string): Promise<string>;
+  /** What the design check needs to know about the project; the default reads the disk and the running previews. */
+  designState?(agent: PostTurnAgent, sessionName: string): DesignCheckState;
+}
+
+/** Whether a project is set up for the automatic design check. */
+export interface DesignCheckState {
+  hasHandoffPackage: boolean;
+  previewRunning: boolean;
+  /** Screens whose page is remembered. */
+  routedScreens: number;
+}
+
+function readDesignState(agent: PostTurnAgent, sessionName: string): DesignCheckState {
+  const packages = listHandoffPackages(agent.workspace.root);
+  const routes = packages[0] ? readRoutes(packages[0].dir) : {};
+  return {
+    hasHandoffPackage: packages.length > 0,
+    previewRunning: devServersOf(sessionName).some(server => server.running),
+    routedScreens: Object.keys(routes).length,
+  };
 }
 
 export function createPostTurnHooks<H extends PostTurnHost>(deps: PostTurnDeps<H>) {
@@ -56,21 +76,21 @@ export function createPostTurnHooks<H extends PostTurnHost>(deps: PostTurnDeps<H
       const config = host.session.config;
       if (!agent || !sessionName || !config || config.remote || (config.agentMode ?? 'build') !== 'build') return;
       if (!deps.preferences().autoDesignCheck || deps.viewingScheduleRun()) return;
-      const packages = listHandoffPackages(agent.workspace.root);
-      const routes = packages[0] ? readRoutes(packages[0].dir) : {};
+      const design = (deps.designState ?? readDesignState)(agent, sessionName);
       const messages = agent.context.state.messages;
       const lastTurn = buildTimeline(messages as never, agent.editSnapshots.all(), { snapshotsDropped: false }).at(-1);
       const lastUser = messages.findLast(message => message.getType() === 'human');
       const decision = decideAutoDesignCheck({
         enabled: true,
-        hasHandoffPackage: packages.length > 0,
-        previewRunning: devServersOf(sessionName).some(server => server.running),
-        routedScreens: Object.keys(routes).length,
+        ...design,
         changedFiles: lastTurn?.files?.length ?? 0,
         lastUserText: typeof lastUser?.content === 'string' ? lastUser.content : '',
         attemptsSoFar: attempts.get(sessionName) ?? 0,
       });
-      if (!decision || !deps.isOpen(host) || host.processing()) return;
+      // This runs when the turn reports it is complete, which is before it has finished unwinding, so
+      // the chat still counts as working here. The message goes through the window's queue, which
+      // sends it once the chat is free; asking for an idle chat at this point would never be true.
+      if (!decision || !deps.isOpen(host)) return;
       attempts.set(sessionName, decision.attempts);
       deps.emit('pr:event', { kind: 'fix', sessionName, text: decision.text });
     } catch {

@@ -11,6 +11,7 @@
  */
 import { EDIT_TOOLS } from '../../agent/constants.js';
 import type { TaskTodo } from '../../types/taskTodo.js';
+import { isAutoCheckMessage } from '../design/autoCheck.js';
 
 /** Marks the message as ours, so it is shown as a notice and never answered with another check. */
 export const FINISH_CHECK_PREFIX = '[Finish check]';
@@ -67,7 +68,8 @@ export function changedWithoutChecking(toolCalls: readonly string[]): boolean {
 export function decideFinishCheck(input: FinishCheckInput): string | null {
   if (!input.enabled || !input.isCodeChat || input.planMode) return null;
   // One check per message of the user: the turn our own message started is never checked again.
-  if (isFinishCheckMessage(input.turnMessage) || input.turnMessage.trimStart().startsWith('/')) return null;
+  // Nor is a turn another automatic message started (the design check): one nudge per message of the user in all.
+  if (isFinishCheckMessage(input.turnMessage) || isAutoCheckMessage(input.turnMessage) || input.turnMessage.trimStart().startsWith('/')) return null;
   // The agent ended on a question: it is waiting for the user, not finished.
   if (/\?\s*$/.test(input.finalReply.trim())) return null;
 

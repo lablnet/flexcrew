@@ -46,6 +46,7 @@ import testsPaneGroup from './code-workspace/tests-pane.mjs';
 import popOutGroup from './code-workspace/pop-out.mjs';
 import chatWindowGroup from './code-workspace/chat-window.mjs';
 import coworkChatsGroup from './code-workspace/cowork-chats.mjs';
+import chatListGroup from './code-workspace/chat-list.mjs';
 import schedulesGroup from './code-workspace/schedules.mjs';
 import layoutGroup from './code-workspace/layout.mjs';
 import textFitGroup from './code-workspace/text-fit.mjs';
@@ -65,7 +66,7 @@ const S = {};
  * `--only <name>[,<name>...]` (or FLEXCREW_TEST_ONLY=<names>), after the groups it needs
  * (`group(name, needs, ...)` below). `--list` prints the names; no selection runs everything.
  */
-const GROUP_NAMES = ['deep-links', 'terminal', 'context', 'plan-modes', 'auto-mode', 'spending', 'file-pane', 'changes-pane', 'code-review', 'screenshots', 'parallel', 'parallel-modes', 'suggestions', 'subagents', 'worktree', 'pull-request', 'other-chats', 'preview', 'test-results', 'terminal-isolation', 'new-chat', 'race', 'timeline', 'side-chat', 'dock', 'tasks', 'tests-pane', 'design-compare', 'remote', 'remote-chat', 'skill-recorder', 'crew', 'voice-tasks', 'pop-out', 'chat-window', 'cowork-chats', 'schedules', 'layout', 'text-fit'];
+const GROUP_NAMES = ['deep-links', 'terminal', 'context', 'plan-modes', 'auto-mode', 'spending', 'file-pane', 'changes-pane', 'code-review', 'screenshots', 'parallel', 'parallel-modes', 'suggestions', 'subagents', 'worktree', 'pull-request', 'other-chats', 'preview', 'test-results', 'terminal-isolation', 'new-chat', 'race', 'timeline', 'side-chat', 'dock', 'tasks', 'tests-pane', 'design-compare', 'remote', 'remote-chat', 'skill-recorder', 'crew', 'voice-tasks', 'pop-out', 'chat-window', 'cowork-chats', 'chat-list', 'schedules', 'layout', 'text-fit'];
 function selectedGroups() {
   const args = process.argv.slice(2);
   const index = args.findIndex(arg => arg === '--only' || arg.startsWith('--only='));
@@ -437,6 +438,8 @@ try {
   group('chat-window', ['timeline'], () => chatWindowGroup(t));
 
   group('cowork-chats', ['deep-links'], () => coworkChatsGroup(t));
+
+  group('chat-list', ['worktree'], () => chatListGroup(t));
 
   group('schedules', ['worktree'], () => schedulesGroup(t));
 

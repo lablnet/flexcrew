@@ -5,6 +5,7 @@ import { parseStagedBlobs, validateExistingAttachments } from '../attachmentVali
 import {
   initAgent,
   listSessions,
+  listChatPlaces,
   renameSession,
   setSessionPinned,
   setSessionArchived,
@@ -73,6 +74,8 @@ export function registerSessionIpcHandlers(
   });
 
   handle('agent:list-sessions', () => listSessions());
+  // Which project each chat belongs to (read only; the renderer shows it, nothing is decided from it).
+  handle('chat-list:places', () => listChatPlaces());
 
   /** Validate at the IPC boundary: renderer input is never trusted. */
   const requireId = (value: unknown, label: string): string => {

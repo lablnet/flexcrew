@@ -13,6 +13,12 @@ import { isAutomaticMessage } from '@flexcrew/core/services/agent/automaticMessa
 import { decideFinishCheck } from '@flexcrew/core/services/agent/finishCheck.js';
 import { extractTextContent } from '@flexcrew/core/utils/messageContent.js';
 
+/**
+ * The event that asks the window to send a message FlexCrew wrote itself (a finish check, a design
+ * check) through the chat's normal queue, like a typed one. `{ sessionName, text }`.
+ */
+export const AUTO_MESSAGE_CHANNEL = 'agent:auto-message';
+
 /** The part of a chat's host these hooks read. */
 export interface PostTurnHost {
   sessionName(): string | undefined;
@@ -92,7 +98,7 @@ export function createPostTurnHooks<H extends PostTurnHost>(deps: PostTurnDeps<H
       // sends it once the chat is free; asking for an idle chat at this point would never be true.
       if (!decision || !deps.isOpen(host)) return;
       attempts.set(sessionName, decision.attempts);
-      deps.emit('pr:event', { kind: 'fix', sessionName, text: decision.text });
+      deps.emit(AUTO_MESSAGE_CHANNEL, { sessionName, text: decision.text });
     } catch {
       // A check is a convenience; failing to start one is not an error the user needs to see.
     }
@@ -125,7 +131,7 @@ export function createPostTurnHooks<H extends PostTurnHost>(deps: PostTurnDeps<H
       });
       if (!text) return false;
       // Through the window's queue, like a typed message: it waits for the turn to finish unwinding.
-      deps.emit('pr:event', { kind: 'fix', sessionName, text });
+      deps.emit(AUTO_MESSAGE_CHANNEL, { sessionName, text });
       return true;
     } catch {
       // A check is a convenience; failing to start one is not an error the user needs to see.

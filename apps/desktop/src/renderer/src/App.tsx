@@ -40,6 +40,7 @@ import { ChangesPane } from './components/review/ChangesPane.js';
 import { useChangesPane } from './hooks/useChangesPane.js';
 import { usePullRequest } from './hooks/usePullRequest.js';
 import { usePullRequestEvents } from './hooks/usePullRequestEvents.js';
+import { useAutomaticMessages } from './hooks/useAutomaticMessages.js';
 import { useIssuePicker } from './hooks/useIssuePicker.js';
 import { useRace } from './hooks/useRace.js';
 import { useTimeline } from './hooks/useTimeline.js';
@@ -222,6 +223,7 @@ export function App() {
   const changesPane = useChangesPane({ open: changesOpen || changesDocked, sessionName: state?.sessionName, send: sendReview, onClose: closeChanges });
   const pullRequest = usePullRequest({ active: (changesOpen || changesDocked) && isCodeChat, sessionName: state?.sessionName });
   const pullRequestEvents = usePullRequestEvents(state?.sessionName, sendReview);
+  useAutomaticMessages(state?.sessionName, sendReview);
   const issuePicker = useIssuePicker({ open: issuesOpen, newSession: agent.newSession, onClose: closeIssues });
   const timeline = useTimeline({ open: timelineOpen || timelineDocked, sessionName: state?.sessionName, onForked: navigation.selectSession, onClose: closeTimeline });
   const skillRecorder = useSkillRecorder(skillRecorderOpen);

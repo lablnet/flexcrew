@@ -24,7 +24,8 @@ describe('VM shell network approval', () => {
   it('keeps ordinary commands offline without a network permission prompt', async () => {
     await new RunShellTool()._call({ command: 'local work' });
     expect(requestApproval).not.toHaveBeenCalled();
-    expect(executeToolCommand).toHaveBeenCalledWith('local work', expect.anything(), 30, undefined, false);
+    // The last argument is the hand-over at the time limit: a VM command never gets one, it is stopped at its timeout.
+    expect(executeToolCommand).toHaveBeenCalledWith('local work', expect.anything(), 30, undefined, false, undefined);
   });
 
   it('does not dispatch an internet command when approval is denied', async () => {
@@ -37,6 +38,6 @@ describe('VM shell network approval', () => {
   it('passes networking to execution only after explicit approval', async () => {
     vi.mocked(requestApproval).mockResolvedValue([true, 'approved']);
     await new RunShellTool()._call({ command: 'download', network: true });
-    expect(executeToolCommand).toHaveBeenCalledWith('download', expect.anything(), 30, undefined, true);
+    expect(executeToolCommand).toHaveBeenCalledWith('download', expect.anything(), 30, undefined, true, undefined);
   });
 });

@@ -12,7 +12,7 @@ export interface SessionRuntime {
   readonly sessionName: string;
   readonly scope: AgentScope;
   readonly gate: BudgetGate;
-  /** What this chat has used since the host started it. */
+  /** What this chat has used in total (kept across restarts when the host supplies `sessionUsage`). */
   usage: UsageTotals;
   /** Set while the chat waits for the provider (queue or rate limit). */
   providerWait: LimiterWait | null;
@@ -23,9 +23,18 @@ export interface DayUsage {
   add(usage: UsageTotals): UsageTotals;
 }
 
+/** Where a host keeps each chat's total, so it survives a restart. */
+export interface SessionUsage {
+  get(sessionName: string): UsageTotals;
+  set(sessionName: string, usage: UsageTotals): void;
+  forget(sessionName: string): void;
+}
+
 export interface SessionRuntimeDeps {
   limiter?: ProviderLimiter;
   dayUsage: DayUsage;
+  /** Without it a chat's total lives only as long as the host process (tests, one-off hosts). */
+  sessionUsage?: SessionUsage;
   /** Current limits from Settings; read on every check so a change applies at once. */
   limits(sessionName: string): UsageLimits;
   /** A chat's pause, provider wait or usage changed (the host refreshes what it shows). */
@@ -68,14 +77,17 @@ export class SessionRuntimeRegistry {
       // Stop must end a wait at the gate even when the model call itself carries no signal: fall
       // back to the turn's own signal (this scope's, or the host's process-wide one).
       beforeModelCall: signal => gate.beforeModelCall(signal ?? currentToolSignal()),
+      sessionUsage: () => runtime.usage,
       onModelUsage: call => {
         const used = { tokens: call.inputTokens + call.outputTokens, usd: call.usd };
         runtime.usage = addUsage(runtime.usage, used);
+        this.deps.sessionUsage?.set(sessionName, runtime.usage);
         this.deps.dayUsage.add(used);
         changed();
       },
     });
-    const runtime: SessionRuntime = { sessionName, scope, gate, usage: ZERO_USAGE, providerWait: null };
+    // A chat opened again after a restart continues from what it had already used.
+    const runtime: SessionRuntime = { sessionName, scope, gate, usage: this.deps.sessionUsage?.get(sessionName) ?? ZERO_USAGE, providerWait: null };
     this.runtimes.set(sessionName, runtime);
     return runtime;
   }
@@ -97,5 +109,6 @@ export class SessionRuntimeRegistry {
   /** Drop a chat's runtime (the chat was deleted). Its turn, if any, must be stopped first. */
   forget(sessionName: string): void {
     this.runtimes.delete(sessionName);
+    this.deps.sessionUsage?.forget(sessionName);
   }
 }

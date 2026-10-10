@@ -30,6 +30,8 @@ export interface ToolOutputItem {
   timestamp: string;
   pending?: boolean;
   attachments?: MessageAttachment[];
+  /** Id of the activity message that announced this tool call, when there was one. Stable before and after the result arrives. */
+  activityId?: string;
 }
 
 export type DisplayChatItem = ChatMessage | ToolOutputItem;

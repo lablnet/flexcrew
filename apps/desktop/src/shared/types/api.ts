@@ -425,6 +425,8 @@ export interface AgentApi {
   remoteShellLine: (id: string) => Promise<string>;
   designComparePicture: (id: string, side: 'design' | 'build') => Promise<string | null>;
   backgroundTaskOutput: (taskId: string) => Promise<string>;
+  /** One of the open chat's specialists with its steps, live text and report; null when it has none by that id. */
+  subagentDetail: (id: string) => Promise<import('@flexcrew/core/types/subagent.js').SubagentDetail | null>;
   listDevServers: () => Promise<import('@flexcrew/core/services/preview/DevServerManager.js').PreviewInfo[]>;
   /** Recent output of one of the open chat's dev servers (bounded text; empty when there is none). */
   devServerLogs: (name: string) => Promise<string>;

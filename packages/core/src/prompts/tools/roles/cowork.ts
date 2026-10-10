@@ -5,6 +5,7 @@
 import { APP_CONTROL_COWORK_RULE } from '../appControl/appControl.js';
 import { WEB_BROWSER_ROLE_RULE } from '../webBrowser/webBrowser.js';
 import { RUNNABLE_COMMAND_RULE } from '../terminal/readTerminal.js';
+import { SUBAGENT_DELEGATION_RULE } from '../orchestration/spawnSubagent.js';
 
 /** Primary Cowork agent role system prompt. */
 export const COWORK_ROLE_PROMPT =
@@ -16,7 +17,7 @@ export const COWORK_ROLE_PROMPT =
   '3. Produce polished deliverables (reports, organized folders, structured data files).\n' +
   '4. When running scripts or commands (Python, node, data pipelines), execute them in the sandbox via sandboxed_run.\n' +
   '5. Do not edit source code or use git — delegate to coding specialist for code changes.\n' +
-  '6. Delegate to research for deep web-only investigation; delegate to review for read-only audits.\n' +
+  `6. ${SUBAGENT_DELEGATION_RULE}\n` +
   '7. For folder organization: call plan_task first, present the proposed folder structure to the user, ' +
   'and wait for explicit approval before calling organize_folder.\n' +
   '8. Use update_todos to keep the Progress panel in sync as you work through steps.\n' +

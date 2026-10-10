@@ -31,6 +31,45 @@ export function anthropicSupportsTemperature(name: string): boolean {
 }
 
 /**
+ * Output allowance for current Claude models while streaming. They accept up to 128K (Haiku 4.5:
+ * 64K), and a model that thinks before answering spends part of the allowance on thinking, so a
+ * long report needs room. The cap costs nothing by itself: only tokens actually written are billed.
+ */
+const ANTHROPIC_STREAMING_MAX_TOKENS = 30_000;
+
+/**
+ * Output allowance without streaming. The Anthropic SDK refuses a non-streaming request whose
+ * `max_tokens` could run past ten minutes (above 21,333: "Streaming is required..."), so the
+ * allowance must stay under that when the user has turned streaming off.
+ */
+const ANTHROPIC_NONSTREAMING_MAX_TOKENS = 16_384;
+
+/**
+ * Older Claude models with smaller output limits, which the client library already knows:
+ * Claude 3.x, Opus 4 / 4.1 / 4.5 and Sonnet 4 / 4.5 (with or without a date suffix). Anything
+ * else, including a model newer than the library, is treated as current.
+ */
+const LEGACY_ANTHROPIC_MODEL = /^claude-(3|opus-4(-[015])?(-\d{8})?$|sonnet-4(-[05])?(-\d{8})?$)/;
+
+/**
+ * Output tokens to request from a Claude model.
+ *
+ * Without this, a model missing from the client library's table gets the library's 4096-token
+ * fallback, and a long answer stops mid-sentence (`stop_reason: max_tokens`).
+ *
+ * @param name Anthropic model name without provider prefix
+ * @param configured The user's "Maximum output tokens" setting, if any
+ * @param streaming Whether replies are streamed
+ * @returns The setting when there is one; undefined for older models, whose limits the library
+ *   knows; otherwise the allowance that fits the way the request is sent
+ */
+export function anthropicMaxTokens(name: string, configured: number | undefined, streaming: boolean): number | undefined {
+  if (configured) return configured;
+  if (LEGACY_ANTHROPIC_MODEL.test(name.toLowerCase())) return undefined;
+  return streaming ? ANTHROPIC_STREAMING_MAX_TOKENS : ANTHROPIC_NONSTREAMING_MAX_TOKENS;
+}
+
+/**
  * Create a chat model for the given configuration.
  * 
  * @param config Agent configuration
@@ -92,6 +131,7 @@ export function createChatModel(config: AgentConfig, modelString?: string): Base
           apiKey: anthropicApiKey,
           anthropicApiKey: anthropicApiKey,
           ...(anthropicSupportsTemperature(name) ? commonParams : anthropicParams),
+          maxTokens: anthropicMaxTokens(name, config.maxTokens, config.stream !== false),
           ...(Object.keys(clientOptions).length > 0 ? { clientOptions } : {}),
         });
         break;

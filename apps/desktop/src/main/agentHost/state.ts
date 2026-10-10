@@ -10,7 +10,7 @@ import type { AgentMode } from '@flexcrew/core/types/agent.js';
 import type { DesignDocument } from '@flexcrew/core/types/design.js';
 import type { DiagramDocument } from '@flexcrew/core/types/diagram.js';
 import {
-  getAllSubagentEntries,
+  getSubagentEntriesFor,
   getSessionTodos,
   listWorkspaceFiles,
   getCoworkPermissionMode,
@@ -186,7 +186,8 @@ export function buildAgentState(agent: AgentInstance, config: AgentConfig, sessi
     role: agent.role,
     messages,
     contextUsage: getAgentContextUsage(agent),
-    subagents: getAllSubagentEntries(),
+    // Only this chat's helpers: several chats run at once and each shows its own.
+    subagents: getSubagentEntriesFor(config.sessionName || 'default'),
     vmStatus: checkVmReadiness(),
     coworkProjects: listGlobalCoworkProjects(),
     coworkProjectId: config.coworkProjectId,

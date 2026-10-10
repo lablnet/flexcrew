@@ -6,7 +6,7 @@ import type { PaneId } from './layout/paneLayout.js';
  * measure and focus against the document of the element they are created in, so they work there).
  * Left out on purpose: the browser, which is a native page positioned over the main window.
  */
-export const POPOUT_PANES: readonly PaneId[] = ['plan', 'tasks', 'chat', 'terminal', 'files', 'changes', 'timeline'];
+export const POPOUT_PANES: readonly PaneId[] = ['plan', 'tasks', 'chat', 'terminal', 'files', 'changes', 'timeline', 'subagent'];
 
 export function canPopOut(pane: PaneId): boolean {
   return POPOUT_PANES.includes(pane);

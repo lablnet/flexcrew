@@ -6,6 +6,58 @@ export function isToolOutputItem(item: DisplayChatItem): item is ToolOutputItem 
   return 'type' in item && item.type === 'tool-output';
 }
 
+/** How far past an activity its result is looked for; a batch of parallel calls fits well inside. */
+const RESULT_LOOKAHEAD = 16;
+
+const isActivity = (message: ChatMessage): boolean => message.role === 'activity';
+const isResult = (message: ChatMessage): boolean => message.role === 'tool' || message.kind === 'output' || message.kind === 'diff';
+
+/** How far an unlabelled result may sit from its activity (a notice can come between them). */
+const UNLABELLED_LOOKAHEAD = 3;
+
+/**
+ * The result that belongs to the activity at `index`, or -1.
+ *
+ * Tool calls of one model reply run at the same time, so the transcript can hold several
+ * activities in a row followed by their results in any order. A result carrying a label (`meta`)
+ * belongs to the activity with that label, wherever it is in the batch; a result without one
+ * belongs to the nearest activity before it, so it is never taken across another activity.
+ */
+function findResult(messages: ChatMessage[], index: number, consumed: Set<number>): number {
+  const label = messages[index].content;
+  let passedAnotherActivity = false;
+  for (let j = index + 1; j < Math.min(messages.length, index + 1 + RESULT_LOOKAHEAD); j++) {
+    const candidate = messages[j];
+    if (isActivity(candidate)) {
+      passedAnotherActivity = true;
+      continue;
+    }
+    if (!isResult(candidate) || consumed.has(j)) continue;
+    if (candidate.meta ? candidate.meta === label : !passedAnotherActivity && j - index <= UNLABELLED_LOOKAHEAD) return j;
+  }
+  return -1;
+}
+
+/**
+ * Whether an activity without a result is still running. It is while the turn works, nothing but
+ * tool messages follow it, and no new activity started after a result: the model only asks for
+ * more tools once every call of the previous batch has returned.
+ */
+function stillRunning(messages: ChatMessage[], index: number): boolean {
+  let sawResult = false;
+  for (let j = index + 1; j < messages.length; j++) {
+    const later = messages[j];
+    if (isActivity(later)) {
+      if (sawResult) return false;
+    } else if (isResult(later)) {
+      sawResult = true;
+    } else {
+      return false;
+    }
+  }
+  return true;
+}
+
 export function groupToolMessages(
   messages: ChatMessage[],
   options?: { processing?: boolean },
@@ -18,28 +70,14 @@ export function groupToolMessages(
     if (consumed.has(i)) continue;
     const msg = messages[i];
 
-    if (msg.role === 'activity') {
-      // Find the corresponding tool output (immediate next or within following 3 messages)
-      let outputMsg: ChatMessage | undefined;
-      let outputIdx = -1;
-
-      for (let j = i + 1; j < Math.min(messages.length, i + 4); j++) {
-        if (consumed.has(j)) continue;
-        const candidate = messages[j];
-        if (candidate.role === 'tool' || candidate.kind === 'output' || candidate.kind === 'diff') {
-          if (!candidate.meta || candidate.meta === msg.content) {
-            outputMsg = candidate;
-            outputIdx = j;
-            break;
-          }
-        }
-        if (candidate.role === 'activity') break;
-      }
-
-      if (outputMsg) {
+    if (isActivity(msg)) {
+      const outputIdx = findResult(messages, i, consumed);
+      if (outputIdx >= 0) {
+        const outputMsg = messages[outputIdx];
         result.push({
           type: 'tool-output',
           id: outputMsg.id,
+          activityId: msg.id,
           label: msg.content,
           content: outputMsg.content || '',
           timestamp: outputMsg.timestamp,
@@ -49,14 +87,14 @@ export function groupToolMessages(
         continue;
       }
 
-      const isLast = i === messages.length - 1;
       result.push({
         type: 'tool-output',
         id: msg.id,
+        activityId: msg.id,
         label: msg.content,
         content: '',
         timestamp: msg.timestamp,
-        pending: processing && isLast,
+        pending: processing && stillRunning(messages, i),
         attachments: msg.attachments,
       });
       continue;

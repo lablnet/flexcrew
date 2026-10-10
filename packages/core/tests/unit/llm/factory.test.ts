@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { getModelDisplayName, anthropicSupportsTemperature } from '../../../src/llm/factory.js';
+import { getModelDisplayName, anthropicSupportsTemperature, anthropicMaxTokens } from '../../../src/llm/factory.js';
 
 describe('getModelDisplayName', () => {
   it('prefers model property', () => {
@@ -30,5 +30,31 @@ describe('anthropicSupportsTemperature', () => {
     expect(anthropicSupportsTemperature('claude-sonnet-5-5')).toBe(false);
     expect(anthropicSupportsTemperature('claude-opus-5-5')).toBe(false);
     expect(anthropicSupportsTemperature('claude-haiku-5-5')).toBe(false);
+  });
+});
+
+describe('anthropicMaxTokens', () => {
+  it('uses the user setting when there is one', () => {
+    expect(anthropicMaxTokens('claude-haiku-5-5', 2000, true)).toBe(2000);
+    expect(anthropicMaxTokens('claude-3-haiku', 2000, false)).toBe(2000);
+  });
+
+  it('gives current models room for thinking plus a long answer while streaming, also ones newer than the client library', () => {
+    for (const model of ['claude-haiku-5-5', 'claude-fable-5-2', 'claude-opus-5-5', 'claude-sonnet-4-6', 'claude-opus-4-7', 'claude-haiku-4-5', 'claude-opus-6']) {
+      expect(anthropicMaxTokens(model, undefined, true)).toBe(30_000);
+    }
+  });
+
+  it('stays under the SDK limit for non-streaming requests', () => {
+    // Above 21,333 the SDK throws "Streaming is required" before sending anything.
+    const allowance = anthropicMaxTokens('claude-haiku-5-5', undefined, false);
+    expect(allowance).toBe(16_384);
+    expect((60 * 60 * allowance!) / 128_000).toBeLessThanOrEqual(10 * 60);
+  });
+
+  it('leaves older models to the smaller limits the library knows', () => {
+    for (const model of ['claude-3-5-haiku-20241022', 'claude-opus-4-1', 'claude-opus-4-1-20250805', 'claude-opus-4-20250514', 'claude-opus-4-5', 'claude-sonnet-4-5-20250929', 'claude-sonnet-4-0']) {
+      expect(anthropicMaxTokens(model, undefined, true)).toBeUndefined();
+    }
   });
 });

@@ -132,4 +132,37 @@ describe('SessionRuntimeRegistry', () => {
     expect(a.providerWait).toBeNull();
     expect(state.changes).toEqual(['code-a', 'code-a']);
   });
+
+  it('continues a chat from what it had used before a restart, and forgets it when the chat is deleted', async () => {
+    const saved = new Map<string, UsageTotals>([['code-a', { tokens: 900, usd: 0.5 }]]);
+    const sessionUsage = {
+      get: (name: string) => saved.get(name) ?? ZERO_USAGE,
+      set: (name: string, usage: UsageTotals) => void saved.set(name, usage),
+      forget: (name: string) => void saved.delete(name),
+    };
+    const registry = new SessionRuntimeRegistry({ dayUsage: { today: () => ZERO_USAGE, add: used => used }, limits: () => ({}), sessionUsage });
+
+    const a = registry.for('code-a');
+    expect(a.usage).toEqual({ tokens: 900, usd: 0.5 });
+    expect(registry.for('code-b').usage).toEqual(ZERO_USAGE);
+
+    // Each model call is written through, so a crash loses nothing.
+    a.scope.onModelUsage?.({ model: 'm', inputTokens: 60, outputTokens: 40, usd: 0.25 });
+    expect(saved.get('code-a')).toEqual({ tokens: 1000, usd: 0.75 });
+
+    registry.forget('code-a');
+    expect(saved.has('code-a')).toBe(false);
+  });
+
+  it('holds a chat that was already over its limit before the restart', async () => {
+    const sessionUsage = { get: () => ({ tokens: 5000, usd: 0 }), set: () => {}, forget: () => {} };
+    const registry = new SessionRuntimeRegistry({ dayUsage: { today: () => ZERO_USAGE, add: used => used }, limits: () => ({ sessionTokens: 1000 }), sessionUsage });
+    const runtime = registry.for('code-a');
+    let passed = false;
+    void runtime.gate.beforeModelCall().then(() => { passed = true; });
+    await settle();
+    expect(passed).toBe(false);
+    expect(runtime.gate.paused?.key).toBe('sessionTokens');
+  });
 });
+

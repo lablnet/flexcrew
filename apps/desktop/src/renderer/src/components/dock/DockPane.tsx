@@ -11,6 +11,8 @@ import { FilePane } from './FilePane.js';
 import { PlanPane } from './PlanPane.js';
 import { TasksPane } from './TasksPane.js';
 import { TestsPane } from './TestsPane.js';
+import { SubagentPane } from './SubagentPane.js';
+import type { SubagentEntry } from '@flexcrew/core/types/subagent.js';
 
 /** What the panes show and do, the same whether a pane is in the dock or in a window of its own. */
 export interface DockPaneContent {
@@ -18,6 +20,8 @@ export interface DockPaneContent {
   /** The folder the Tests pane runs in (the chat's worktree, or its code folder). */
   testsRoot: string | undefined;
   todos: TaskTodo[];
+  /** The chat's specialists (subagents) of the current turn. */
+  subagents: SubagentEntry[];
   /** The chat is working (Changes and Timeline hold some actions back). */
   busy: boolean;
   /** Something covers the app, so the native browser page must hide. */
@@ -54,6 +58,7 @@ export function DockPane({ pane, visible, inWindow = false, ...content }: DockPa
     case 'chat': return <ChatViewPane {...content.chat} onClose={leave} {...windowing} />;
     case 'tests': return <TestsPane sessionName={content.sessionName} root={content.testsRoot} onClose={leave} />;
     case 'tasks': return <TasksPane visible={visible} onClose={leave} {...windowing} />;
+    case 'subagent': return <SubagentPane sessionName={content.sessionName} subagents={content.subagents} visible={visible} onClose={leave} {...windowing} />;
     case 'plan': return <PlanPane todos={content.todos} onClose={leave} {...windowing} />;
     case 'changes': return <ChangesPane docked open {...content.changes} busy={content.busy} onClose={leave} {...windowing} />;
     case 'timeline': return <TimelineDialog docked open timeline={content.timeline} busy={content.busy} onClose={leave} {...windowing} />;

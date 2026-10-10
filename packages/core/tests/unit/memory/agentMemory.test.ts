@@ -30,13 +30,23 @@ describe('validateMemory', () => {
   });
 
   it('never saves something that looks like a secret', () => {
-    for (const secret of ['api_key = abcdef123456', 'password: hunter2hunter2', 'ghp_abcdefghijklmnopqrstuvwxyz0123456789', 'AKIAABCDEFGHIJKLMNOP', '-----BEGIN RSA PRIVATE KEY-----', 'sk-ant-abcdefghijklmnopqrstuvwx']) {
+    // Made-up values in the shape of real credentials. They are put together here, not written out,
+    // so that secret scanners do not mistake this test for a leaked key.
+    const madeUp = [
+      'api_key = abcdef123456',
+      'password: hunter2hunter2',
+      `ghp_${'abcdefghijklmnopqrstuvwxyz0123456789'}`,
+      `AKIA${'ABCDEFGHIJKLMNOP'}`,
+      `-----BEGIN RSA ${'PRIVATE KEY'}-----`,
+      `sk-ant-${'abcdefghijklmnopqrstuvwx'}`,
+    ];
+    for (const secret of madeUp) {
       expect(looksLikeSecret(secret)).toBe(true);
       const refused = validateMemory(note('creds', { content: `The deploy uses ${secret}` }));
       expect(refused.ok).toBe(false);
     }
     // A key used as the note's name is refused as well.
-    expect(validateMemory(note('sk-live-abcdefghijklmnopqrstuvwx')).ok).toBe(false);
+    expect(validateMemory(note(`sk-live-${'abcdefghijklmnopqrstuvwx'}`)).ok).toBe(false);
     expect(looksLikeSecret('The API key lives in 1Password under "deploy".')).toBe(false);
     expect(looksLikeSecret('Never commit passwords.')).toBe(false);
   });

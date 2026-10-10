@@ -83,7 +83,8 @@ function serialize(note: MemoryNote): string {
 
 /** A header value as it was written: the description is a JSON string, so any text survives the round trip. */
 function headerValue(header: string, key: string): string {
-  const raw = new RegExp(`^${key}: (.*)$`, 'm').exec(header)?.[1]?.trim() ?? '';
+  const prefix = `${key}: `;
+  const raw = header.split(/\r?\n/).find((line) => line.startsWith(prefix))?.slice(prefix.length).trim() ?? '';
   if (!raw.startsWith('"')) return raw;
   try {
     const value: unknown = JSON.parse(raw);

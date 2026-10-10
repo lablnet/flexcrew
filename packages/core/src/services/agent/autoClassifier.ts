@@ -91,9 +91,14 @@ function isLongOption(word: string, full: string): boolean {
   return name.length > 2 && name.startsWith('--') && full.startsWith(name);
 }
 
+/** The letters of a bundle of short options (`-la` gives "la"); empty for anything else, long options included. */
+function shortOptionLetters(word: string): string {
+  return /^-([A-Za-z]+)/.exec(word)?.[1] ?? '';
+}
+
 /** Whether any word is one of the long options, or a bundle of short options containing `short`. */
 function hasOption(words: readonly string[], long: readonly string[], short?: string): boolean {
-  return words.some(word => long.some(full => isLongOption(word, full)) || (!!short && !word.startsWith('--') && new RegExp(`^-[A-Za-z]*${short}`).test(word)));
+  return words.some(word => long.some(full => isLongOption(word, full)) || (!!short && shortOptionLetters(word).includes(short)));
 }
 
 function segmentIsReadOnly(segment: string): boolean {

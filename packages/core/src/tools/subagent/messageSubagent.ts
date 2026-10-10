@@ -56,6 +56,7 @@ export class MessageSubagentTool extends CoreTool<typeof messageSubagentSchema> 
       rounds: specialist.rounds,
       prompt: subagentFollowUp(message, specialist.rounds),
       agent: () => specialist.agent,
+      finish: specialist.finish,
     };
     // A host that cannot tell the agent later (the CLI) waits for the report instead.
     return run_in_background && hostWakesChats() ? runSpecialistInBackground(job) : runSpecialistNow(job);

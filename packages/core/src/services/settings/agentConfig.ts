@@ -16,7 +16,7 @@ export function desktopAgentConfig(settings: AppSettings, projectRoot: string): 
     verbose: p.verbose, respectGitignore: p.respectGitignore, permissionMode: p.permissionMode, safetyCheckModel: p.safetyCheckModel || undefined,
     exploreModel: p.exploreModel || undefined, offeredModels: enabledModelChoices(settings).map(choice => choice.id),
     autoApproveEdits: p.autoApproveEdits, autoApproveShell: p.autoApproveShell,
-    supervisorEnabled: p.supervisorEnabled && !(provider && isLocalAgent(provider.id)), autoCompact: p.autoCompact, toolsOnDemand: p.toolsOnDemand,
+    supervisorEnabled: p.supervisorEnabled && !(provider && isLocalAgent(provider.id)), autoCompact: p.autoCompact, worktreeBranchPrefix: p.worktreeBranchPrefix, toolsOnDemand: p.toolsOnDemand,
     autoCompactThreshold: p.autoCompactThreshold, extraDirs: p.extraDirs,
     connectedDirs: p.connectedDirs,
     temperature: effortToTemperature(p.effort ?? undefined) ?? p.temperature,

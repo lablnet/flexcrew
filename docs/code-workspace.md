@@ -684,6 +684,22 @@ every report and writes the answer.
 - The agent can ask a specialist that has reported a follow-up question; the specialist remembers
   what it read. The newest 8 specialists of a chat are kept for this.
 
+**Several specialists changing code at once**
+
+When specialists only read, they can share the chat's folder. When several of them change code,
+the agent can give each *coding* specialist its own Git worktree:
+
+- Each one works in its own copy of the repository, on its own branch (named after its task, under
+  your worktree branch prefix), starting from the last commit. Changes you or the agent have not
+  committed are not in it.
+- When it finishes, what it changed is committed on that branch and the agent is told the branch
+  and the files. A specialist that changed nothing leaves nothing behind.
+- Nothing is merged for you. The agent reviews each branch and merges the ones it accepts with an
+  ordinary `git merge`, which asks for your approval like any other command. Until then your
+  folder and branch are exactly as they were.
+- This needs a Git folder with at least one commit and is not available yet for chats on another
+  machine.
+
 **Your own specialists**
 
 Define a specialist in a Markdown file and the agent can start it by name:

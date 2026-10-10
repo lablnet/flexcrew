@@ -25,6 +25,8 @@ export interface NestedSessionHostDeps {
   canUseWorktree(): boolean;
   /** Give the open chat its own worktree. */
   enableWorktree(): Promise<void>;
+  /** Give the open chat (the new one) a copy of `from`'s conversation, before its first turn. */
+  copyConversation(from: string): Promise<void>;
   /** Start the turn in the open chat; resolves true once it is running (not when it ends). */
   startTurn(text: string): Promise<boolean>;
   /** Make a chat the open one again. */
@@ -77,6 +79,8 @@ export function createNestedSessionHost(deps: NestedSessionHostDeps) {
       // Without Git there is no worktree to give: the chat works in the same folder and the agent is told so.
       const worktree = request.worktree && open.mode === 'build' && deps.canUseWorktree();
       if (worktree) await deps.enableWorktree();
+      // Asked for by the starting agent only: the new chat begins knowing what was said there.
+      if (request.inheritConversation) await deps.copyConversation(fromSession);
       awaited.set(name, { parent: fromSession, title: request.title });
       if (!(await deps.startTurn(request.prompt))) {
         abandon(name);

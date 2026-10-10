@@ -42,6 +42,10 @@ These pass with fakes (a fake `ssh`, fake CLI output, a fake model server) and n
 - [ ] `pnpm audit --prod` reports about 90 advisories (3 critical, 50 high, e.g. `dompurify` through `monaco-editor`). Upgrade the ones that are safe and check the app still builds.
 - [ ] Run the whole real-app suite in one go on the follow-up branch before merging.
 
+## 3b. Done since this list was written
+
+- A nested chat can start with a copy of the conversation it was started from.
+
 ## 4. Decided not to do
 
 - "Rewind to here" only restores files (with backups); it never rewrites a chat's history. "Fork from here" is the way to go back in the conversation.

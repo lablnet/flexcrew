@@ -16,14 +16,27 @@ When to use:
 
 When not to use: the task takes a few tool calls, the file or symbol is already known, or the step needs the result of another step. Do those yourself.
 
-Running several: put every independent spawn_subagent call in the SAME message. They run at the same time (${MAX_PARALLEL_SUBAGENTS} at once; more than that wait their turn). When they return, read every report and write the combined answer yourself: the user does not see the reports. Subagents that edit files must each work on different files.
+Running several: put every independent spawn_subagent call in the SAME message. They run at the same time (${MAX_PARALLEL_SUBAGENTS} at once; more than that wait their turn). When they return, read every report and write the combined answer yourself: the user does not see the reports. Subagents that edit files must each work on different files, or each get its own worktree (see below).
+
+In the background: with run_in_background the call returns at once and the subagent keeps working after your turn. You are told when it finishes, in a message that starts with "[Background work finished]" and carries its report. Use it when you have other work to do meanwhile or the user should not wait; do not use it when your next step needs the report. Never wait for, poll or repeat the work of a background subagent.
+
+Own worktree: with isolation "worktree" a coding subagent works in its own Git worktree on its own branch, starting at the last commit (your uncommitted changes are not in it). Use it when several subagents change code at the same time. Each report ends with the branch that holds the work; nothing is merged for you. Review each branch (git diff HEAD...<branch>), then merge the ones you accept, one at a time, and resolve conflicts yourself.
+
+Follow-ups: a finished subagent keeps its context. Ask it more with message_subagent and its id instead of starting a new one for the same area.
 
 Writing the task: the subagent sees nothing of this conversation. State the goal, the exact folders or files to look at, what is already known or ruled out, and what the report must contain (for example each finding with the file path and line that shows it).
 
 Roles:
 ${ROLE_LINES}
 
+Custom specialists: when the context lists custom specialists, start one by its name with agent instead of role. It is a built-in role with its own instructions and often fewer tools.
+
 In a connector chat only integration, email, calendar, meetings and crm are permitted; they inherit workspace access and tool restrictions.`;
+
+/** Tool description for message_subagent. */
+export const MESSAGE_SUBAGENT_TOOL_DESCRIPTION = `Ask a subagent that has already reported a follow-up question or give it a next step. It remembers its task and everything it read, so this is cheaper and better informed than a new subagent for the same area.
+
+Use it to go deeper on something its report raised, to have it check a claim, or to continue work it left unfinished. Give the id from its report. Only this chat's newest subagents are kept; one that is still working cannot be messaged until it finishes. It still sees nothing of this conversation: say what you want in full.`;
 
 /**
  * The delegation rule in the Code and Cowork role prompts. A tool description alone is read only
@@ -49,6 +62,22 @@ export function subagentBrief(task: string, rounds: number): string {
     '',
     'Task:',
     task,
+  ].join('\n');
+}
+
+/**
+ * What a subagent is told around a follow-up from the agent it works for.
+ *
+ * @param message The follow-up the parent wrote
+ * @param rounds Tool rounds the subagent may use for it
+ */
+export function subagentFollowUp(message: string, rounds: number): string {
+  return [
+    'A follow-up from the agent you work for. You keep everything you found earlier; use it, and use your tools again where you need to.',
+    `You have about ${rounds} tool rounds for this. End with one report that answers the follow-up on its own, each claim with the file path that shows it.`,
+    '',
+    'Follow-up:',
+    message,
   ].join('\n');
 }
 

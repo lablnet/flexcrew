@@ -40,6 +40,8 @@ export interface RegisterSubagentOptions {
   label?: string;
   /** Register as waiting for a free slot; `markSubagentRunning` starts it. */
   waiting?: boolean;
+  /** The parent does not wait for it; it can be stopped by the user. */
+  background?: boolean;
 }
 
 type SubagentChangeListener = () => void;
@@ -78,6 +80,7 @@ export function registerSubagent(id: string, role: AgentRole, task: string, opti
     role,
     task: task.slice(0, 120),
     ...(label ? { label } : {}),
+    ...(options.background ? { background: true } : {}),
     owner: currentOwner(),
     phase: options.waiting ? 'idle' : 'running',
     startedAt: new Date().toISOString(),

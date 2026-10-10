@@ -21,6 +21,9 @@ import filePaneGroup from './code-workspace/file-pane.mjs';
 import changesPaneGroup from './code-workspace/changes-pane.mjs';
 import codeReviewGroup from './code-workspace/code-review.mjs';
 import screenshotsGroup from './code-workspace/screenshots.mjs';
+import toolsOnDemandGroup from './code-workspace/tools-on-demand.mjs';
+import backgroundCommandsGroup from './code-workspace/background-commands.mjs';
+import specialistWorktreeGroup from './code-workspace/specialist-worktree.mjs';
 import parallelGroup from './code-workspace/parallel.mjs';
 import parallelModesGroup from './code-workspace/parallel-modes.mjs';
 import suggestionsGroup from './code-workspace/suggestions.mjs';
@@ -67,7 +70,7 @@ const S = {};
  * `--only <name>[,<name>...]` (or FLEXCREW_TEST_ONLY=<names>), after the groups it needs
  * (`group(name, needs, ...)` below). `--list` prints the names; no selection runs everything.
  */
-const GROUP_NAMES = ['deep-links', 'terminal', 'context', 'plan-modes', 'auto-mode', 'spending', 'file-pane', 'changes-pane', 'code-review', 'screenshots', 'parallel', 'parallel-modes', 'suggestions', 'subagents', 'worktree', 'pull-request', 'other-chats', 'preview', 'test-results', 'terminal-isolation', 'new-chat', 'race', 'timeline', 'side-chat', 'dock', 'tasks', 'tests-pane', 'design-compare', 'remote', 'remote-chat', 'skill-recorder', 'crew', 'voice-tasks', 'nested-session', 'pop-out', 'chat-window', 'cowork-chats', 'chat-list', 'schedules', 'layout', 'text-fit'];
+const GROUP_NAMES = ['deep-links', 'terminal', 'context', 'plan-modes', 'auto-mode', 'spending', 'file-pane', 'changes-pane', 'code-review', 'screenshots', 'parallel', 'parallel-modes', 'suggestions', 'subagents', 'tools-on-demand', 'background-commands', 'worktree', 'specialist-worktree', 'pull-request', 'other-chats', 'preview', 'test-results', 'terminal-isolation', 'new-chat', 'race', 'timeline', 'side-chat', 'dock', 'tasks', 'tests-pane', 'design-compare', 'remote', 'remote-chat', 'skill-recorder', 'crew', 'voice-tasks', 'nested-session', 'pop-out', 'chat-window', 'cowork-chats', 'chat-list', 'schedules', 'layout', 'text-fit'];
 function selectedGroups() {
   const args = process.argv.slice(2);
   const index = args.findIndex(arg => arg === '--only' || arg.startsWith('--only='));
@@ -133,6 +136,12 @@ dialog.showMessageBox = async (...args) => {
  */
 S.reply = 'ok';
 S.script = [];
+/**
+ * Scripted steps for specialists (subagents) only, in order. A specialist left in the background
+ * asks the model at the same time as the agent that started it, so the two cannot share `script`.
+ * While this list has steps, a specialist's request takes from it; otherwise from `script` as before.
+ */
+S.specialistScript = [];
 /** Scripted answers for requests without tools (side questions such as a review), in order. */
 const sideReplies = [];
 /** The fixture's answer to a prompt-suggestion request; NONE means no suggestion. */
@@ -142,6 +151,10 @@ let callSeq = 0;
 const toolResults = [];
 /** The model named by each request, so tests can check which model a chat used. */
 const requestModels = [];
+/** The system text of each request (instructions and the per-turn context), so tests can check what an agent was told about itself. */
+const systemPrompts = [];
+/** The names of the tools each request carried, so tests can check which tools the model was shown. */
+const requestTools = [];
 /** The last user message of each request, so tests can check what a triggered run was told. */
 const userPrompts = [];
 const server = createServer((request, response) => {
@@ -156,6 +169,8 @@ const server = createServer((request, response) => {
     const input = JSON.parse(body);
     const last = input.messages?.at(-1);
     requestModels.push(input.model);
+    requestTools.push((input.tools ?? []).map(tool => tool.function?.name ?? tool.name));
+    systemPrompts.push((input.messages ?? []).filter(message => message.role === 'system').map(message => (typeof message.content === 'string' ? message.content : JSON.stringify(message.content))).join('\n'));
     const lastUser = input.messages?.filter(message => message.role === 'user').at(-1);
     if (lastUser) userPrompts.push(typeof lastUser.content === 'string' ? lastUser.content : JSON.stringify(lastUser.content));
     // Every result of the last reply's tool calls, in order (several calls in one reply each have one).
@@ -166,7 +181,10 @@ const server = createServer((request, response) => {
     // "What will the user ask next?" has its own answer, so it never uses up another scripted reply.
     const lastText = typeof last?.content === 'string' ? last.content : JSON.stringify(last?.content ?? '');
     if (lastText.includes('Predict the single most likely next message')) return respond(input, response, S.suggestionReply);
-    const next = S.script.length && input.tools?.length ? S.script.shift() : !input.tools?.length && sideReplies.length ? sideReplies.shift() : S.reply;
+    // A specialist's own conversation starts with its brief; a follow-up is the last thing it was told.
+    const users = (input.messages ?? []).filter(message => message.role === 'user').map(message => (typeof message.content === 'string' ? message.content : JSON.stringify(message.content)));
+    const fromSpecialist = users.some(text => text.startsWith('You are a subagent working for another agent'));
+    const next = fromSpecialist && S.specialistScript.length && input.tools?.length ? S.specialistScript.shift() : S.script.length && input.tools?.length ? S.script.shift() : !input.tools?.length && sideReplies.length ? sideReplies.shift() : S.reply;
     // A held reply keeps its chat "working" until the test releases it.
     if (typeof next === 'object' && next.hold) {
       await new Promise(release => { held.push(release); });
@@ -395,9 +413,12 @@ try {
   group('suggestions', ['deep-links'], () => suggestionsGroup(t));
 
   group('subagents', ['deep-links'], () => subagentsGroup(t));
+  group('tools-on-demand', ['deep-links'], () => toolsOnDemandGroup(t));
+  group('background-commands', ['deep-links'], () => backgroundCommandsGroup(t));
 
   group('worktree', ['deep-links'], () => worktreeGroup(t));
 
+  group('specialist-worktree', ['worktree'], () => specialistWorktreeGroup(t));
   group('pull-request', ['parallel', 'worktree'], () => pullRequestGroup(t));
 
   group('other-chats', ['parallel', 'worktree'], () => otherChatsGroup(t));
@@ -455,8 +476,8 @@ try {
     S, BrowserWindow, activity, api, captureScale, clickButton, clipboard, composer, desktop,
     desktopCapturer, dialogs, dockExists, dockKey, docked, endpoint, evaluate, gitRun,
     hello, home, idle, ipcMain, modeOf, nativeImage, openChat, openLink,
-    planned, project, refused, requestModels, say, setComposer, setDock, setLimits,
-    shot, showCodeChat, sideReplies, sleep, step, systemPreferences, textFit, toggleSelector, toolResults,
+    planned, project, refused, requestModels, requestTools, say, setComposer, setDock, setLimits,
+    shot, showCodeChat, sideReplies, sleep, step, systemPreferences, systemPrompts, textFit, toggleSelector, toolResults,
     userPrompts, waitFor,
   };
 

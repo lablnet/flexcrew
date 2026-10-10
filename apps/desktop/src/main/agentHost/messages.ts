@@ -8,6 +8,7 @@ import { parseFileChange } from '@flexcrew/client/utils/formatFileChange.js';
 import type { ChatMessage } from '../../shared/types.js';
 import { branchInfo, emptyBranchStore, type BranchStore } from '@flexcrew/core/services/session/conversationBranches.js';
 import { extractTextContent } from '@flexcrew/core/utils/messageContent.js';
+import { isWakeMessage, wakeMessageSummary } from '@flexcrew/core/services/agent/backgroundWork.js';
 import { transientPngAttachment } from '../transientAttachment.js';
 
 export { toolActivityLabel };
@@ -176,6 +177,13 @@ export function messagesFromAgent(agent: AgentInstance, sessionRoot: string, bra
       const attachments = (m as { additional_kwargs?: { attachments?: MessageAttachment[] } })
         .additional_kwargs?.attachments;
       const fallbackId = `hist-${index++}`;
+      // A message FlexCrew sent for finished background work is shown as one line, never as
+      // something the user wrote (and so it cannot be edited); the agent's answer follows it.
+      const humanText = extractTextContent(m.content).trim();
+      if (isWakeMessage(humanText)) {
+        out.push({ id: m.id ?? fallbackId, role: 'system', content: wakeMessageSummary(humanText), kind: 'text', timestamp });
+        continue;
+      }
       out.push({
         id: m.id ?? fallbackId,
         role: 'user',

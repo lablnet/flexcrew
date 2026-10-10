@@ -6,6 +6,7 @@ import { APP_CONTROL_CODING_RULE } from '../appControl/appControl.js';
 import { WEB_BROWSER_ROLE_RULE } from '../webBrowser/webBrowser.js';
 import { RUNNABLE_COMMAND_RULE } from '../terminal/readTerminal.js';
 import { SUBAGENT_DELEGATION_RULE } from '../orchestration/spawnSubagent.js';
+import { LONG_COMMAND_RULE } from '../shell/runShell.js';
 
 /** Primary Coding agent role system prompt. */
 export const CODING_ROLE_PROMPT =
@@ -20,7 +21,8 @@ export const CODING_ROLE_PROMPT =
   '7. When Desktop Computer Use tools (desktop_observe, desktop_accessibility, desktop_act) are available, prefer desktop_accessibility for standard native UI controls and use desktop_observe + desktop_act for custom-rendered canvases (such as Unity Game View). Always verify actions with the returned screenshot and stop immediately if paused by the user.\n' +
   `8. ${APP_CONTROL_CODING_RULE}\n` +
   `9. ${WEB_BROWSER_ROLE_RULE}\n` +
-  `10. ${RUNNABLE_COMMAND_RULE}`;
+  `10. ${RUNNABLE_COMMAND_RULE}\n` +
+  `11. ${LONG_COMMAND_RULE}`;
 
 /**
  * Build the Coding specialist system prompt.

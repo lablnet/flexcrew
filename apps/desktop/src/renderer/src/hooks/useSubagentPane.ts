@@ -12,7 +12,7 @@ const FOLLOW_INTERVAL_MS = 700;
  * the host only while the pane is in front, again and again while the specialist works, and once
  * more when it finishes (for the report).
  */
-export function useSubagentPane(sessionName: string | undefined, subagents: readonly SubagentEntry[], visible: boolean): { view: SubagentPaneView; select: (id: string) => void } {
+export function useSubagentPane(sessionName: string | undefined, subagents: readonly SubagentEntry[], visible: boolean): { view: SubagentPaneView; select: (id: string) => void; stop: (id: string) => void } {
   const session = sessionName ?? '';
   const chosen = useSyncExternalStore(subscribeSubagentChoice, () => chosenSubagent(session));
   const shown = pickSubagent(subagents, chosen);
@@ -41,5 +41,7 @@ export function useSubagentPane(sessionName: string | undefined, subagents: read
 
   const view = useMemo(() => subagentPaneView(subagents, chosen, detail), [subagents, chosen, detail]);
   const select = useCallback((id: string) => { if (session) chooseSubagent(session, id); }, [session]);
-  return { view, select };
+  // Stopping is a request: the row changes when the host reports the specialist as ended.
+  const stop = useCallback((id: string) => { if (session) void window.agentApi.stopSubagent(session, id).catch(() => undefined); }, [session]);
+  return { view, select, stop };
 }

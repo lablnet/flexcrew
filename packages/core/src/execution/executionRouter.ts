@@ -8,7 +8,7 @@ import { runInDocker, isDockerAvailable } from './dockerExecutor.js';
 import { runOnHost } from './hostExecutor.js';
 import { runInVm } from './vmExecutor.js';
 import { runOnRemote } from './remoteExecutor.js';
-import { CommandResult } from '../types/execution.js';
+import { CommandResult, CommandRunOptions } from '../types/execution.js';
 
 /**
  * Resolve the execution tier for an agent (explicit override or mode default).
@@ -43,7 +43,8 @@ export async function executeCommand(
   cwd: string,
   config: AgentConfig,
   timeout = 30,
-  network = false
+  network = false,
+  atTimeLimit?: CommandRunOptions['atTimeLimit']
 ): Promise<CommandResult> {
   // Evaluate command policy
   const policyError = evaluateCommandPolicy(command, {
@@ -82,7 +83,7 @@ export async function executeCommand(
     case 'host':
     default:
       // Run command on host
-      return runOnHost(command, opts);
+      return runOnHost(command, { ...opts, atTimeLimit });
   }
 }
 

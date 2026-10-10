@@ -55,16 +55,17 @@ const toMenuItems = (items: ProjectMenuItem[]): ContextMenuItem[] => items.map((
  */
 export function SessionSidebar({ sessions, activeSession, coworkProjects, activeTab, activity = NO_SESSION_ACTIVITY, deleteBlocked = false, openPlace, onTabChange, onSelect, onNew, onManageProjects, onPin, onArchive, onDelete }: SessionSidebarProps) {
   const ui = useSessionSidebar({ sessions, activeSession, activeTab, coworkProjects, deleteBlocked, openPlace, onSelect, onNew, onManageProjects, onPin, onArchive, onDelete });
-  const { list, results, projects } = ui;
+  const { results, projects, view } = ui;
+  const { list } = view;
 
   const row = (session: SessionMeta, options: { snippet?: string; inPinnedSection?: boolean; forks?: SessionMeta[] } = {}) => {
     const { snippet, inPinnedSection = false, forks = [] } = options;
-    const expanded = ui.forksShown(session.name, forks);
+    const expanded = view.forksShown(session.name, forks);
     return (
     <li key={session.name} className="list-none">
       <SessionRow
         branch={projects.onOwnBranch(session.name) ? 'Works on its own branch' : undefined}
-        forks={forks.length > 0 ? { count: forks.length, expanded, onToggle: () => ui.toggleForks(session.name) } : undefined}
+        forks={forks.length > 0 ? { count: forks.length, expanded, onToggle: () => view.toggleForks(session.name) } : undefined}
         title={ui.display(session.name)}
         active={session.name === activeSession}
         pinned={session.pinned}
@@ -116,7 +117,7 @@ export function SessionSidebar({ sessions, activeSession, coworkProjects, active
         hasSwitcher={projects.header.hasSwitcher}
         switcherOpen={projects.menu !== null}
         onOpenSwitcher={projects.openMenu}
-        onOpenViewMenu={ui.openViewMenu}
+        onOpenViewMenu={view.openMenu}
         onNew={projects.newChat}
       />
 
@@ -172,12 +173,12 @@ export function SessionSidebar({ sessions, activeSession, coworkProjects, active
             )}
             {list.archived.length > 0 && (
               <section aria-label="Archived" className="mb-3">
-                <button type="button" onClick={ui.toggleArchived} aria-expanded={ui.showArchived}
+                <button type="button" onClick={view.toggleArchived} aria-expanded={view.showArchived}
                   className="flex w-full cursor-pointer items-center gap-1.5 rounded-lg border-0 bg-transparent px-2.5 py-1.5 text-left text-2xs font-medium text-subtle-dim transition hover:bg-white/[0.05] hover:text-white">
-                  <ChevronRight className={`h-3 w-3 transition ${ui.showArchived ? 'rotate-90' : ''}`} />
+                  <ChevronRight className={`h-3 w-3 transition ${view.showArchived ? 'rotate-90' : ''}`} />
                   <Archive className="h-3 w-3" />Archived ({list.archived.length})
                 </button>
-                {ui.showArchived && <ul className="m-0 mt-1 space-y-0.5 p-0">{list.archived.map(s => row(s))}</ul>}
+                {view.showArchived && <ul className="m-0 mt-1 space-y-0.5 p-0">{list.archived.map(s => row(s))}</ul>}
               </section>
             )}
           </>
@@ -197,8 +198,8 @@ export function SessionSidebar({ sessions, activeSession, coworkProjects, active
       {projects.menu && (
         <ContextMenu x={projects.menu.x} y={projects.menu.y} label="Projects" onClose={projects.closeMenu} items={toMenuItems(projects.menuItems)} />
       )}
-      {ui.viewMenu && (
-        <ContextMenu x={ui.viewMenu.x} y={ui.viewMenu.y} label="Sort and filter chats" onClose={ui.closeViewMenu} items={toMenuItems(ui.viewMenuItems)} />
+      {view.menu && (
+        <ContextMenu x={view.menu.x} y={view.menu.y} label="Sort and filter chats" onClose={view.closeMenu} items={toMenuItems(view.menuItems)} />
       )}
 
       <ConfirmDialog

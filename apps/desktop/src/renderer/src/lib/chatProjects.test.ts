@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { NO_PROJECT, chatsInScope, folderName, openChatPlace, latestChatOf, listProjects, projectHeader, projectKeyOf, projectKind, type ProjectContext } from './chatProjects.js';
+import { NO_PROJECT, chatsInScope, financeChatNames, folderName, openChatPlace, latestChatOf, listProjects, projectHeader, projectKeyOf, projectKind, type ProjectContext } from './chatProjects.js';
 
 const chat = (name: string, updatedAt: string, archived = false) => ({ name, updatedAt, archived });
 const base: ProjectContext = { tab: 'code', places: {}, coworkProjects: [], titleOf: name => name };
@@ -157,5 +157,11 @@ describe('openChatPlace', () => {
   });
   it('reads the machine of a chat that works elsewhere', () => {
     expect(openChatPlace('code', { ...state, remote: { machine: 'box', folder: '/srv/app' } })).toEqual({ folder: '/srv/app', machine: 'box', worktree: false });
+  });
+});
+
+describe('financeChatNames', () => {
+  it('names each workspace\'s chat after the workspace', () => {
+    expect(financeChatNames([{ id: 'a1', name: 'Household' }, { id: 'b2', name: 'Shop' }])).toEqual({ 'finance-a1': 'Household', 'finance-b2': 'Shop' });
   });
 });

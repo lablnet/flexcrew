@@ -2,9 +2,8 @@ import { useCallback, useMemo, useState } from 'react';
 import type { SessionMeta } from '@flexcrew/core/types/session.js';
 import { projectIdFromCoworkSession, type CoworkProject } from '@flexcrew/core/types/cowork.js';
 import { filterSessionsForTab } from '@flexcrew/core/utils/sessionNames.js';
-import { CHAT_LIST_ORDERS, CHAT_LIST_ORDER_LABELS, buildChatList, showsChildren, type ChatListOrder } from '../lib/chatList.js';
-import { readChatListOrder, writeChatListOrder } from '../lib/chatListPrefs.js';
-import { useChatProjects, type OpenChatPlace, type ProjectMenuItem } from './useChatProjects.js';
+import { useChatProjects, type OpenChatPlace } from './useChatProjects.js';
+import { useChatListView } from './useChatListView.js';
 import { mergeSearchResults } from '../lib/sessionSearchResults.js';
 import { sessionTitle } from '../lib/sessionTitle.js';
 import { useChatTitles } from './useChatTitles.js';
@@ -52,7 +51,6 @@ export function useSessionSidebar({ sessions, activeSession, activeTab, coworkPr
   const { titleFor, rename } = useChatTitles();
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState('');
-  const [showArchived, setShowArchived] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const [menu, setMenu] = useState<{ name: string; x: number; y: number } | null>(null);
@@ -72,29 +70,7 @@ export function useSessionSidebar({ sessions, activeSession, activeTab, coworkPr
   const tabSessions = useMemo(() => filterSessionsForTab(activeTab, sessions), [activeTab, sessions]);
   const projects = useChatProjects({ tab: activeTab, sessions: tabSessions, activeSession, coworkProjects, openPlace, display, onSelect, onNew, onManageProjects });
 
-  const [order, setOrderState] = useState<ChatListOrder>(readChatListOrder);
-  const setOrder = useCallback((next: ChatListOrder) => { setOrderState(next); writeChatListOrder(next); }, []);
-  const { parentOf } = projects;
-  const list = useMemo(
-    () => buildChatList(projects.sessions, { activeName: activeSession, order, parentOf, titleOf: display, projects: projects.sections }),
-    // `parentOf` is a new function each render, but the record it reads also rebuilds `projects.sessions`.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [projects.sessions, projects.sections, activeSession, order, display],
-  );
-
-  /** Parents whose forks the user folded away (for as long as the app is open). */
-  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
-  const forksShown = useCallback(
-    (parent: string, children: ReadonlyArray<{ name: string }>) => showsChildren(parent, children, collapsed, activeSession),
-    [collapsed, activeSession],
-  );
-  const toggleForks = useCallback((parent: string) => setCollapsed(current => {
-    const next = new Set(current);
-    if (!next.delete(parent)) next.add(parent);
-    return next;
-  }), []);
-
-  const [viewMenu, setViewMenu] = useState<{ x: number; y: number } | null>(null);
+  const view = useChatListView({ sessions: projects.sessions, activeSession, parentOf: projects.parentOf, titleOf: display, projects: projects.sections });
 
   const content = useSessionContentSearch(query);
   const results = useMemo(
@@ -150,24 +126,15 @@ export function useSessionSidebar({ sessions, activeSession, activeTab, coworkPr
     if (error) setDeleteError(error); else setDeleteTarget(null);
   };
 
-  const viewMenuItems: ProjectMenuItem[] = [
-    ...CHAT_LIST_ORDERS.map(id => ({ id, label: CHAT_LIST_ORDER_LABELS[id], checked: order === id, run: () => setOrder(id) })),
-    { id: 'archived', label: 'Show archived chats', checked: showArchived, separatorBefore: true, run: () => setShowArchived(value => !value) },
-  ];
-
   return {
     // project header
     projects,
-    // order and archive menu
-    viewMenu, openViewMenu: (x: number, y: number) => setViewMenu({ x, y }), closeViewMenu: () => setViewMenu(null), viewMenuItems,
-    // forks under a chat
-    forksShown, toggleForks,
+    // order, forks and the archive (see `useChatListView`)
+    view,
     // list
-    list, results, isSearching, searchLoading: content.loading, searchActive: content.active, display,
+    results, isSearching, searchLoading: content.loading, searchActive: content.active, display,
     // search
     searching, query, setQuery, toggleSearch,
-    // archive visibility
-    showArchived, toggleArchived: () => setShowArchived(value => !value),
     // inline rename
     editing, draft, setDraft, startEdit, commitEdit, cancelEdit,
     // row menu

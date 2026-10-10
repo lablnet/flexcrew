@@ -4,7 +4,7 @@ import type { CoworkProject } from '@flexcrew/core/types/cowork.js';
 import { filterSessionsForTab } from '@flexcrew/core/utils/sessionNames.js';
 import type { ChatPlaces } from '../../../shared/chatPlaces.js';
 import {
-  NO_PROJECT, allProjectsLabel, chatsInScope, latestChatOf, listProjects, narrowsList, projectHeader, projectKeyOf, projectKind,
+  NO_PROJECT, allProjectsLabel, financeChatNames, chatsInScope, latestChatOf, listProjects, narrowsList, projectHeader, projectKeyOf, projectKind,
   type ChatListTab, type ProjectContext,
 } from '../lib/chatProjects.js';
 import { showAllProjectsFlag } from '../lib/chatListPrefs.js';
@@ -65,8 +65,8 @@ export function useChatProjects({ tab, sessions, activeSession, coworkProjects, 
   useEffect(() => {
     if (kind !== 'finance') return undefined;
     let current = true;
-    void window.agentApi.listFinanceWorkspaces().then((list: Array<{ id: string; name: string }>) => {
-      if (current) setFinanceNames(Object.fromEntries(list.map(workspace => [`finance-${workspace.id}`, workspace.name])));
+    void window.agentApi.listFinanceWorkspaces().then(list => {
+      if (current) setFinanceNames(financeChatNames(list));
     }, () => undefined);
     return () => { current = false; };
   }, [kind, sessions]);
@@ -128,12 +128,16 @@ export function useChatProjects({ tab, sessions, activeSession, coworkProjects, 
     [kind, header.currentKey, projects, context],
   );
 
+  /** The chat works on a branch of its own. */
+  const onOwnBranch = useCallback(
+    (name: string) => !!places[name]?.worktree || (name === activeSession && !!openPlace?.worktree),
+    [places, activeSession, openPlace?.worktree],
+  );
+  /** The chat a chat was forked from, if the host knows. */
+  const parentOf = useCallback((name: string) => places[name]?.parent, [places]);
+
   return {
     header, projects, sections, sessions: scoped, narrowed: narrowsList(kind) && header.currentKey !== null,
-    menu, openMenu, closeMenu, menuItems, newChat,
-    /** The chat works on a branch of its own. */
-    onOwnBranch: (name: string) => !!places[name]?.worktree || (name === activeSession && !!openPlace?.worktree),
-    parentOf: (name: string) => places[name]?.parent,
-    titleOf: context.titleOf,
+    menu, openMenu, closeMenu, menuItems, newChat, onOwnBranch, parentOf,
   };
 }

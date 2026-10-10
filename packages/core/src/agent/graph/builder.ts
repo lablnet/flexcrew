@@ -291,6 +291,16 @@ function isCodeOrCoworkAgent(agent: Pick<AgentRuntime, 'role' | 'agentMode'>): b
 
 /** DataHub receives only built-in capabilities, including after extension reloads. */
 export function getAgentTools(agent: AgentRuntime) {
+  const tools = toolsForRole(agent);
+  const only = agent.config.onlyTools;
+  if (!only) return tools;
+  // Applied last, so it can take tools away and never bring one back.
+  const permitted = new Set(only.map((name) => name.toLowerCase()));
+  return tools.filter((tool) => permitted.has(tool.name.toLowerCase()));
+}
+
+/** The tools an agent has by its role, mode and settings, before a custom specialist's own limit. */
+function toolsForRole(agent: AgentRuntime) {
   if (isIntegrationConfig(agent.config)) {
     return filterTools(
       [...getAllTools(INTEGRATION_TOOLS), ...agent.mcpTools],

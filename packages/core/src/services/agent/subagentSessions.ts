@@ -8,6 +8,16 @@ import type { AgentRole } from '../../types/agent.js';
 
 /** Specialists kept per chat for follow-ups. */
 export const MAX_KEPT_SPECIALISTS = 8;
+/** Chats whose specialists are kept at once; the chat that kept one longest ago is released first. */
+export const MAX_CHATS_WITH_KEPT_SPECIALISTS = 12;
+
+/** What closing a specialist's run reports (see `SpecialistJob.finish`). */
+export interface SpecialistFinish {
+  /** Added to the result the calling agent reads. */
+  note?: string;
+  /** False when the specialist cannot take a follow-up (what it worked in is gone). */
+  reusable?: boolean;
+}
 
 export interface KeptSpecialist {
   agent: AgentInstance;
@@ -17,7 +27,7 @@ export interface KeptSpecialist {
   /** Tool rounds it may use for one message. */
   rounds: number;
   /** What closes its run (see `SpecialistJob.finish`); a follow-up ends with the same step. */
-  finish?: () => { note?: string; reusable?: boolean };
+  finish?: () => SpecialistFinish;
 }
 
 const kept = new Map<string, Map<string, KeptSpecialist>>();
@@ -34,7 +44,10 @@ export function keepSpecialist(owner: string, id: string, specialist: KeptSpecia
   ofChat.delete(id);
   ofChat.set(id, specialist);
   for (const oldest of [...ofChat.keys()].slice(0, Math.max(0, ofChat.size - MAX_KEPT_SPECIALISTS))) ofChat.delete(oldest);
+  // Re-inserting moves the chat to the newest position, so the map's order is "least recently used first".
+  kept.delete(owner);
   kept.set(owner, ofChat);
+  for (const oldest of [...kept.keys()].slice(0, Math.max(0, kept.size - MAX_CHATS_WITH_KEPT_SPECIALISTS))) kept.delete(oldest);
 }
 
 /** A chat's kept specialist, or undefined. Another chat's specialist looks like a missing one. */

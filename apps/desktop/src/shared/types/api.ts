@@ -429,8 +429,8 @@ export interface AgentApi {
   backgroundTaskOutput: (taskId: string) => Promise<string>;
   /** One of the open chat's specialists with its steps, live text and report; null when it has none by that id. */
   subagentDetail: (id: string) => Promise<import('@flexcrew/core/types/subagent.js').SubagentDetail | null>;
-  /** Stop a specialist of the open chat that works in the background. Resolves false when there is none to stop. */
-  stopSubagent: (id: string) => Promise<boolean>;
+  /** Stop a specialist of the open chat that works in the background. `sessionName` is the chat it is shown for; it is refused when another chat is open. Resolves false when there is none to stop. */
+  stopSubagent: (sessionName: string, id: string) => Promise<boolean>;
   listDevServers: () => Promise<import('@flexcrew/core/services/preview/DevServerManager.js').PreviewInfo[]>;
   /** Recent output of one of the open chat's dev servers (bounded text; empty when there is none). */
   devServerLogs: (name: string) => Promise<string>;

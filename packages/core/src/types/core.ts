@@ -38,12 +38,18 @@ export interface AgentConfig {
   extraDirs?: string[];
   allowedTools?: string[];
   disallowedTools?: string[];
+  /**
+   * A further limit on top of every other rule: of the tools the agent would have, only these
+   * (a custom specialist's `tools`). Absent means no further limit; an empty list means no tools.
+   * Unlike `allowedTools`, a role's policy never replaces it.
+   */
+  onlyTools?: string[];
   worktree?: string;
   /** Extra plugin roots (like claude --plugin-dir). Loaded at startup and on /reload-plugins. */
   pluginDirs?: string[];
-  /** Auto-compact conversation when context usage crosses the threshold (default: true). */
   /** "Worktree branch prefix" setting, for worktrees a specialist is given. */
   worktreeBranchPrefix?: string;
+  /** Auto-compact conversation when context usage crosses the threshold (default: true). */
   autoCompact?: boolean;
   /** Show the model many connector and plugin tools by name only and let it load them (default on). */
   toolsOnDemand?: boolean;

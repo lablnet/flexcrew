@@ -42,6 +42,6 @@ export function useSubagentPane(sessionName: string | undefined, subagents: read
   const view = useMemo(() => subagentPaneView(subagents, chosen, detail), [subagents, chosen, detail]);
   const select = useCallback((id: string) => { if (session) chooseSubagent(session, id); }, [session]);
   // Stopping is a request: the row changes when the host reports the specialist as ended.
-  const stop = useCallback((id: string) => { void window.agentApi.stopSubagent(id).catch(() => undefined); }, []);
+  const stop = useCallback((id: string) => { if (session) void window.agentApi.stopSubagent(session, id).catch(() => undefined); }, [session]);
   return { view, select, stop };
 }

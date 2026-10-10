@@ -8,7 +8,6 @@ import {
   parseSpecialistDefinition,
   resolveSpecialistModel,
   specialistCatalogNote,
-  specialistTools,
   SPECIALIST_DEFINITION_LIMITS,
 } from '../../../src/services/specialists/specialistDefinitions.js';
 
@@ -29,7 +28,8 @@ describe('parseSpecialistDefinition', () => {
   });
 
   it('defaults to the read-only explore role and no tool limit', () => {
-    expect(parseSpecialistDefinition('finder.md', file('description: Finds things.'), 'user')).toMatchObject({ name: 'finder', base: 'explore', tools: [] });
+    expect(parseSpecialistDefinition('finder.md', file('description: Finds things.'), 'user')).toMatchObject({ name: 'finder', base: 'explore' });
+    expect(parseSpecialistDefinition('finder.md', file('description: Finds things.'), 'user')?.tools).toBeUndefined();
     expect(parseSpecialistDefinition('finder.md', file('description: Finds things.\nbase: root'), 'user')?.base).toBe('explore');
   });
 
@@ -49,6 +49,10 @@ describe('parseSpecialistDefinition', () => {
     const definition = parseSpecialistDefinition('a.md', file('description: x\nmodel: $(rm -rf)\ntools: [read_file, "bad tool", ../x]'), 'user')!;
     expect(definition.model).toBeUndefined();
     expect(definition.tools).toEqual(['read_file']);
+  });
+
+  it('limits the specialist to nothing when its tools line names no usable tool', () => {
+    expect(parseSpecialistDefinition('a.md', file('description: x\ntools: "read file", ../x'), 'user')!.tools).toEqual([]);
   });
 
   it('bounds the description', () => {
@@ -96,18 +100,6 @@ describe('loadSpecialistDefinitions', () => {
   });
 });
 
-describe('specialistTools', () => {
-  it('only narrows what the role allows', () => {
-    expect(specialistTools({ tools: ['read_file', 'run_shell'] }, ['read_file', 'text_search'])).toEqual(['read_file']);
-    expect(specialistTools({ tools: ['read_file'] }, undefined)).toEqual(['read_file']);
-  });
-
-  it('never returns an empty list, which would mean every tool', () => {
-    expect(specialistTools({ tools: [] }, ['read_file'])).toBeUndefined();
-    expect(specialistTools({ tools: ['run_shell'] }, ['read_file'])).toBeUndefined();
-  });
-});
-
 describe('resolveSpecialistModel', () => {
   const chatModel = 'anthropic:claude-opus-5-5';
   const offered = ['anthropic:claude-opus-5-5', 'anthropic:claude-haiku-5-5'];
@@ -142,7 +134,7 @@ describe('resolveSpecialistModel', () => {
 describe('what the agent is told', () => {
   it('lists each custom specialist with its base role, and says nothing when there are none', () => {
     expect(specialistCatalogNote([])).toBe('');
-    const note = specialistCatalogNote([{ name: 'sql', description: 'Reviews SQL.', base: 'review', tools: [], prompt: '', tier: 'project' }]);
+    const note = specialistCatalogNote([{ name: 'sql', description: 'Reviews SQL.', base: 'review', prompt: '', tier: 'project' }]);
     expect(note).toContain('spawn_subagent');
     expect(note).toContain('- sql: Reviews SQL. (review)');
   });

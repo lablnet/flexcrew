@@ -15,7 +15,7 @@ import { beginBackgroundWork, endBackgroundWork } from '../../services/agent/bac
 import { currentToolSignal, withToolCancellation } from '../../services/agent/interrupt.js';
 import { appendSubagentText, recordSubagentReport, recordSubagentStep } from '../../services/agent/subagentActivity.js';
 import { markSubagentDone, markSubagentError, markSubagentRunning, updateSubagentTool } from '../../services/agent/subagentRegistry.js';
-import { keepSpecialist } from '../../services/agent/subagentSessions.js';
+import { keepSpecialist, type SpecialistFinish } from '../../services/agent/subagentSessions.js';
 import { acquireSubagentSlot } from '../../services/agent/subagentSlots.js';
 import { extractTextContent } from '../../utils/messageContent.js';
 import { toolActivityLabel } from '../../utils/toolResult.js';
@@ -43,11 +43,6 @@ export interface SpecialistJob {
    * means the specialist cannot take a follow-up (its folder is gone).
    */
   finish?(): SpecialistFinish;
-}
-
-export interface SpecialistFinish {
-  note?: string;
-  reusable?: boolean;
 }
 
 export interface SpecialistResult {
@@ -171,7 +166,7 @@ export async function runSpecialistNow(job: SpecialistJob): Promise<string> {
  */
 export function runSpecialistInBackground(job: SpecialistJob): string {
   const controller = new AbortController();
-  beginBackgroundWork(job.owner, job.id, controller);
+  beginBackgroundWork(job.owner, job.id, { controller });
   // Its tools read the stop signal from here, so they follow this specialist's own signal and not
   // the turn's, which ends long before the specialist does.
   void withToolCancellation(controller.signal, () => runSpecialist(job, controller.signal)).then((result) => {

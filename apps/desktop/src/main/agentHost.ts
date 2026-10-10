@@ -13,6 +13,7 @@ import { subscribeSubagentChanges } from '@flexcrew/core/services/agent/subagent
 import { forgetBackgroundWork, hasBackgroundWork, pendingFinishedWork, restoreFinishedWork, stopAllBackgroundWork, stopBackgroundWork, stopBackgroundWorkFor, subscribeFinishedWork, takeFinishedWork, wakeMessage } from '@flexcrew/core/services/agent/backgroundWork.js';
 import { forgetSpecialists } from '@flexcrew/core/services/agent/subagentSessions.js';
 import { createBackgroundWake } from './agentHost/backgroundWake.js';
+import { assertOpenChat } from './ipc/openChatGuard.js';
 import type { ChatMessage,DesktopAgentState,SkillInfo,SlashCommandInfo } from '../shared/types.js';
 import { createSkillRegistry } from '@flexcrew/core';
 import { ExternalTurnWriter, type ExternalTurn, type ExternalTurnResult } from '@flexcrew/core/agent/lifecycle/externalTurns.js';
@@ -172,7 +173,7 @@ function createHost(): DesktopHost {
       !host.turns.localToolTurn && !host.turns.sideTurnActive && !schedules.hasActiveRuns && !settingsReloading,
     backgroundWork: () => {
       const name = host.sessionName();
-      return !!name && (hasBackgroundWork(name) || backgroundWake.starting(name));
+      return !!name && (hasBackgroundWork(name) || backgroundWake.holdsHost(name));
     },
     stop: () => {
       host.turns.interruptAgent();
@@ -299,7 +300,7 @@ function hostEmit(host: DesktopHost, channel: string, payload: unknown): void {
     const name = host.sessionName();
     if (name) void nestedSessions.turnEnded(name);
     // Background work that ended during the turn is told now (queued before a background host is released below).
-    if (name) setImmediate(() => backgroundWake.check(name));
+    if (name) setImmediate(() => { backgroundWake.check(name); backgroundWake.retryWaiting(); });
   }
   // The chat shown beside the open one streams to its own pane, tagged with its name.
   const windowed = hosts.isDetached(host) ? host.sessionName() : undefined;
@@ -338,9 +339,11 @@ const backgroundWake = createBackgroundWake<DesktopHost>({
 });
 subscribeFinishedWork(owner => backgroundWake.check(owner));
 
-/** Stop one background specialist of the open chat (the Specialists pane's Stop). */
-export function stopOpenChatSubagent(id: string): boolean {
+/** Stop one background specialist of the open chat (the Specialists pane's Stop). `sessionName` is the chat the pane was showing. */
+export function stopOpenChatSubagent(sessionName: unknown, id: string): boolean {
   const name = hosts.active.sessionName();
+  // A pane left over from another chat must never stop something in the chat that is open now.
+  assertOpenChat(sessionName, name);
   return !!name && stopBackgroundWork(name, id);
 }
 

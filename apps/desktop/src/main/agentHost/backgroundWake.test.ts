@@ -5,6 +5,7 @@ import { createBackgroundWake } from './backgroundWake.js';
 const work = (id: string): FinishedWork => ({ id, kind: 'specialist', title: id, outcome: 'finished', text: 'report', at: '2026-01-01T00:00:00.000Z' });
 
 function setup(options: { accept?: boolean; canStart?: boolean } = {}) {
+  const limits = { canStart: options.canStart ?? true };
   const host = { busy: false, processing() { return this.busy; } };
   const pending = new Map<string, FinishedWork[]>();
   const sent: string[] = [];
@@ -12,7 +13,7 @@ function setup(options: { accept?: boolean; canStart?: boolean } = {}) {
   let hasHost = true;
   const wake = createBackgroundWake({
     findHost: () => (hasHost ? host : undefined),
-    canStart: () => options.canStart ?? true,
+    canStart: () => limits.canStart,
     send: async (_host, text) => { sent.push(text); return options.accept ?? true; },
     settle: (settledHost) => { settled.push(settledHost); },
     pending: (owner) => pending.get(owner) ?? [],
@@ -22,7 +23,7 @@ function setup(options: { accept?: boolean; canStart?: boolean } = {}) {
   });
   const finish = (owner: string, id: string) => pending.set(owner, [...(pending.get(owner) ?? []), work(id)]);
   const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
-  return { wake, host, pending, sent, settled, finish, flush, dropHost: () => { hasHost = false; } };
+  return { wake, host, pending, sent, settled, finish, flush, limits, dropHost: () => { hasHost = false; } };
 }
 
 describe('waking a chat for finished background work', () => {
@@ -31,11 +32,11 @@ describe('waking a chat for finished background work', () => {
     t.finish('code-1', 'a');
     t.finish('code-1', 'b');
     t.wake.check('code-1');
-    expect(t.wake.starting('code-1')).toBe(true);
+    expect(t.wake.holdsHost('code-1')).toBe(true);
     await t.flush();
     expect(t.sent).toEqual(['a+b']);
     expect(t.pending.get('code-1')).toEqual([]);
-    expect(t.wake.starting('code-1')).toBe(false);
+    expect(t.wake.holdsHost('code-1')).toBe(false);
   });
 
   it('waits while the chat works and tells it when the turn ends', async () => {
@@ -69,13 +70,47 @@ describe('waking a chat for finished background work', () => {
     expect(t.settled).toEqual([t.host]);
   });
 
-  it('holds at the cap on working chats without taking the reports', async () => {
+  it('at the cap on working chats keeps the host and the reports, and wakes when a slot frees', async () => {
     const t = setup({ canStart: false });
     t.finish('code-1', 'a');
     t.wake.check('code-1');
     await t.flush();
     expect(t.sent).toEqual([]);
     expect(t.pending.get('code-1')).toHaveLength(1);
+    // The host is not released while its wake waits for a slot.
+    expect(t.settled).toEqual([]);
+    expect(t.wake.holdsHost('code-1')).toBe(true);
+
+    t.limits.canStart = true;
+    t.wake.retryWaiting();
+    await t.flush();
+    expect(t.sent).toEqual(['a']);
+    expect(t.wake.holdsHost('code-1')).toBe(false);
+  });
+
+  it('does not count a refused turn toward the limit of turns in a row', async () => {
+    const t = setup({ accept: false });
+    for (let index = 0; index < BACKGROUND_WORK_LIMITS.wakesInARow + 3; index++) {
+      t.finish('code-1', `w${index}`);
+      t.wake.check('code-1');
+      await t.flush();
+    }
+    // Every attempt was made: none of them used up the allowance.
+    expect(t.sent).toHaveLength(BACKGROUND_WORK_LIMITS.wakesInARow + 3);
+  });
+
+  it('after Stop starts nothing until the user writes', async () => {
+    const t = setup();
+    t.wake.hold('code-1');
+    t.finish('code-1', 'a');
+    t.wake.check('code-1');
+    await t.flush();
+    expect(t.sent).toEqual([]);
+    expect(t.wake.holdsHost('code-1')).toBe(false);
+    t.wake.userWrote('code-1');
+    t.wake.check('code-1');
+    await t.flush();
+    expect(t.sent).toEqual(['a']);
   });
 
   it('stops starting turns by itself after the limit, until the user writes', async () => {

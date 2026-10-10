@@ -4,6 +4,10 @@ import { clearFinishedSubagentsFor } from '@flexcrew/core/services/agent/subagen
 import { isWakeMessage } from '@flexcrew/core/services/agent/backgroundWork.js';
 import { isAutomaticMessage } from '@flexcrew/core/services/agent/automaticMessages.js';
 import { addSteering, takeSteering, withdrawSteering, type SteeringTarget } from '@flexcrew/core/services/agent/steering.js';
+import { createLiveTurn } from './liveTurn.js';
+
+/** How long after a chat is shown its states carry the running turn's items (long enough for the window to take them once). */
+const NEW_VIEWER_MS = 2_000;
 import { approvalHistory, saveReadOnlyFamilies, type AllowSuggestion } from '@flexcrew/core/services/agent/allowSuggestions.js';
 import { loadPermissionRules } from '@flexcrew/core/services/agent/permissionRules.js';
 import { randomUUID } from 'node:crypto';
@@ -128,7 +132,18 @@ export function createDesktopTurns({
     return Date.now() + '-' + Math.random().toString(36).slice(2, 9);
   }
 
+  /**
+   * What the running turn has shown so far (tool activity, results, notices) and the text it is
+   * writing now. These reach the window as events; a window that was showing another chat missed
+   * them, so they are kept here and sent again when this chat is shown (`replayLiveTurn`). Bounded,
+   * and emptied when the turn starts and ends.
+   */
+  const liveTurn = createLiveTurn();
+  /** When a window last started showing this chat. */
+  let shownAt = 0;
+
   function appendLiveMessage(message: ChatMessage): void {
+    liveTurn.append(message);
     emit('agent:append-message', message);
   }
 
@@ -370,6 +385,7 @@ export function createDesktopTurns({
       const wake = isWakeMessage(text);
       // Helpers that finished in an earlier turn are no longer news.
       if (!wake) clearFinishedSubagentsFor(session.config.sessionName || 'default');
+      liveTurn.reset();
       // `automatic`: FlexCrew sent this message itself, so it is not the user speaking.
       emit('agent:turn-start', { wake, automatic: isAutomaticMessage(text) });
       emit('agent:processing', { processing: true, status: 'thinking...' });
@@ -466,6 +482,7 @@ export function createDesktopTurns({
     const previousAnswer = side ? agent.getLastAiContent() : '';
     const publishTurn = (channel: string, payload: unknown) => {
       if (!side) {
+        liveTurn.stream(channel, payload);
         emit(channel, payload);
       } else if (channel.startsWith('agent:stream-')) {
         partial = channel === 'agent:stream-token' ? (payload as { full: string }).full : '';
@@ -675,6 +692,7 @@ export function createDesktopTurns({
       delete agent.onSupervisorDelegate;
       delete agent.onSteered;
       dropUntakenSteering(agent);
+      if (!side) liveTurn.reset();
       endRun();
       localToolTurn = false;
       processing = false;
@@ -788,6 +806,18 @@ export function createDesktopTurns({
     cancelQA,
     resetInteractions,
     installHandlers: () => installHandlers(),
+    /** A window has just started showing this chat: its next states carry what the running turn did so far. */
+    markShown(): void {
+      shownAt = Date.now();
+    },
+    /**
+     * What the running turn has shown so far, for a window that has just started showing the chat.
+     * Only for a short while after `markShown`: a window that already shows the chat gets the items
+     * as events, and sending them with every state would repeat a long turn's output over and over.
+     */
+    liveTurnForNewViewer(): { items: ChatMessage[]; streaming: string } | undefined {
+      return processing && !sideTurnActive && Date.now() - shownAt < NEW_VIEWER_MS ? liveTurn.snapshot() : undefined;
+    },
     pendingInteractions: prompts.list,
     replayPendingInteractions: prompts.replay,
     get processing() {

@@ -21,6 +21,7 @@ import filePaneGroup from './code-workspace/file-pane.mjs';
 import changesPaneGroup from './code-workspace/changes-pane.mjs';
 import codeReviewGroup from './code-workspace/code-review.mjs';
 import screenshotsGroup from './code-workspace/screenshots.mjs';
+import toolsOnDemandGroup from './code-workspace/tools-on-demand.mjs';
 import parallelGroup from './code-workspace/parallel.mjs';
 import parallelModesGroup from './code-workspace/parallel-modes.mjs';
 import suggestionsGroup from './code-workspace/suggestions.mjs';
@@ -67,7 +68,7 @@ const S = {};
  * `--only <name>[,<name>...]` (or FLEXCREW_TEST_ONLY=<names>), after the groups it needs
  * (`group(name, needs, ...)` below). `--list` prints the names; no selection runs everything.
  */
-const GROUP_NAMES = ['deep-links', 'terminal', 'context', 'plan-modes', 'auto-mode', 'spending', 'file-pane', 'changes-pane', 'code-review', 'screenshots', 'parallel', 'parallel-modes', 'suggestions', 'subagents', 'worktree', 'pull-request', 'other-chats', 'preview', 'test-results', 'terminal-isolation', 'new-chat', 'race', 'timeline', 'side-chat', 'dock', 'tasks', 'tests-pane', 'design-compare', 'remote', 'remote-chat', 'skill-recorder', 'crew', 'voice-tasks', 'nested-session', 'pop-out', 'chat-window', 'cowork-chats', 'chat-list', 'schedules', 'layout', 'text-fit'];
+const GROUP_NAMES = ['deep-links', 'terminal', 'context', 'plan-modes', 'auto-mode', 'spending', 'file-pane', 'changes-pane', 'code-review', 'screenshots', 'parallel', 'parallel-modes', 'suggestions', 'subagents', 'tools-on-demand', 'worktree', 'pull-request', 'other-chats', 'preview', 'test-results', 'terminal-isolation', 'new-chat', 'race', 'timeline', 'side-chat', 'dock', 'tasks', 'tests-pane', 'design-compare', 'remote', 'remote-chat', 'skill-recorder', 'crew', 'voice-tasks', 'nested-session', 'pop-out', 'chat-window', 'cowork-chats', 'chat-list', 'schedules', 'layout', 'text-fit'];
 function selectedGroups() {
   const args = process.argv.slice(2);
   const index = args.findIndex(arg => arg === '--only' || arg.startsWith('--only='));
@@ -150,6 +151,8 @@ const toolResults = [];
 const requestModels = [];
 /** The system text of each request (instructions and the per-turn context), so tests can check what an agent was told about itself. */
 const systemPrompts = [];
+/** The names of the tools each request carried, so tests can check which tools the model was shown. */
+const requestTools = [];
 /** The last user message of each request, so tests can check what a triggered run was told. */
 const userPrompts = [];
 const server = createServer((request, response) => {
@@ -164,6 +167,7 @@ const server = createServer((request, response) => {
     const input = JSON.parse(body);
     const last = input.messages?.at(-1);
     requestModels.push(input.model);
+    requestTools.push((input.tools ?? []).map(tool => tool.function?.name ?? tool.name));
     systemPrompts.push((input.messages ?? []).filter(message => message.role === 'system').map(message => (typeof message.content === 'string' ? message.content : JSON.stringify(message.content))).join('\n'));
     const lastUser = input.messages?.filter(message => message.role === 'user').at(-1);
     if (lastUser) userPrompts.push(typeof lastUser.content === 'string' ? lastUser.content : JSON.stringify(lastUser.content));
@@ -407,6 +411,7 @@ try {
   group('suggestions', ['deep-links'], () => suggestionsGroup(t));
 
   group('subagents', ['deep-links'], () => subagentsGroup(t));
+  group('tools-on-demand', ['deep-links'], () => toolsOnDemandGroup(t));
 
   group('worktree', ['deep-links'], () => worktreeGroup(t));
 
@@ -467,7 +472,7 @@ try {
     S, BrowserWindow, activity, api, captureScale, clickButton, clipboard, composer, desktop,
     desktopCapturer, dialogs, dockExists, dockKey, docked, endpoint, evaluate, gitRun,
     hello, home, idle, ipcMain, modeOf, nativeImage, openChat, openLink,
-    planned, project, refused, requestModels, say, setComposer, setDock, setLimits,
+    planned, project, refused, requestModels, requestTools, say, setComposer, setDock, setLimits,
     shot, showCodeChat, sideReplies, sleep, step, systemPreferences, systemPrompts, textFit, toggleSelector, toolResults,
     userPrompts, waitFor,
   };

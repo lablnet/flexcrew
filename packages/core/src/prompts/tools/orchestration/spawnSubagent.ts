@@ -27,6 +27,8 @@ Writing the task: the subagent sees nothing of this conversation. State the goal
 Roles:
 ${ROLE_LINES}
 
+Custom specialists: when the context lists custom specialists, start one by its name with agent instead of role. It is a built-in role with its own instructions and often fewer tools.
+
 In a connector chat only integration, email, calendar, meetings and crm are permitted; they inherit workspace access and tool restrictions.`;
 
 /** Tool description for message_subagent. */

@@ -57,6 +57,10 @@ export interface AgentConfig {
   permissionMode?: PermissionMode;
   /** Model that checks commands in Auto mode (`provider:model`); empty or absent uses the chat's model. */
   safetyCheckModel?: string;
+  /** `provider:model` for the find-and-read specialists (explore, research); empty means the chat's own model. */
+  exploreModel?: string;
+  /** Every model the host lets a specialist run with (`provider:model`). Absent where the host keeps no such list (the CLI). */
+  offeredModels?: string[];
   /** The chat works in a folder on another machine: files and shell commands go there (`projectRoot` stays a local folder for the chat's own data). */
   remote?: { connection: import('../services/remote/connection.js').RemoteConnection; folder: string };
   /** Override execution tier for shell commands. */

@@ -26,6 +26,7 @@ import { withPrivateSkillContext } from '../services/skills/SkillPrivateContext.
 import { withTurnSkillPrompt } from './prompt/turn.js';
 import { PROJECT_CONTEXT_PREFIX } from '../services/session/transientMessages.js';
 import { isIntegrationConfig } from '../services/connectors/agentPolicy.js';
+import { canStartSubagents, loadSpecialistDefinitions, specialistCatalogNote, specialistFolders } from '../services/specialists/specialistDefinitions.js';
 
 /**
  * Invoke the agent with the given input.
@@ -121,6 +122,9 @@ export async function invokeAgent(
   // A running preview with auto-verify on: remind the agent to check the page after edits.
   const previewNote = agent.config.isSubagent ? '' : previewPromptNote(devServersOf(owningSessionName(agent)), !agent.config.remote && listHandoffPackages(agent.workspace?.root ?? agent.config.projectRoot ?? '').length > 0);
   if (previewNote) contextBlock = (contextBlock + '\n\n' + previewNote).trim();
+  // Custom specialists are files the user can edit at any time, so they are listed per turn.
+  const specialistNote = canStartSubagents(agent) ? specialistCatalogNote(loadSpecialistDefinitions(specialistFolders(agent.config.remote ? undefined : (agent.workspace?.root ?? agent.config.projectRoot)))) : '';
+  if (specialistNote) contextBlock = (contextBlock + '\n\n' + specialistNote).trim();
   if (attachedContext) {
     // Append attached context to context block
     contextBlock = (contextBlock + '\n\n' + attachedContext).trim();

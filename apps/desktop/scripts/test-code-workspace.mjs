@@ -148,6 +148,8 @@ let callSeq = 0;
 const toolResults = [];
 /** The model named by each request, so tests can check which model a chat used. */
 const requestModels = [];
+/** The system text of each request (instructions and the per-turn context), so tests can check what an agent was told about itself. */
+const systemPrompts = [];
 /** The last user message of each request, so tests can check what a triggered run was told. */
 const userPrompts = [];
 const server = createServer((request, response) => {
@@ -162,6 +164,7 @@ const server = createServer((request, response) => {
     const input = JSON.parse(body);
     const last = input.messages?.at(-1);
     requestModels.push(input.model);
+    systemPrompts.push((input.messages ?? []).filter(message => message.role === 'system').map(message => (typeof message.content === 'string' ? message.content : JSON.stringify(message.content))).join('\n'));
     const lastUser = input.messages?.filter(message => message.role === 'user').at(-1);
     if (lastUser) userPrompts.push(typeof lastUser.content === 'string' ? lastUser.content : JSON.stringify(lastUser.content));
     // Every result of the last reply's tool calls, in order (several calls in one reply each have one).
@@ -465,7 +468,7 @@ try {
     desktopCapturer, dialogs, dockExists, dockKey, docked, endpoint, evaluate, gitRun,
     hello, home, idle, ipcMain, modeOf, nativeImage, openChat, openLink,
     planned, project, refused, requestModels, say, setComposer, setDock, setLimits,
-    shot, showCodeChat, sideReplies, sleep, step, systemPreferences, textFit, toggleSelector, toolResults,
+    shot, showCodeChat, sideReplies, sleep, step, systemPreferences, systemPrompts, textFit, toggleSelector, toolResults,
     userPrompts, waitFor,
   };
 

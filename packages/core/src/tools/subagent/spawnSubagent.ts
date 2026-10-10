@@ -4,7 +4,8 @@
 import { z } from 'zod';
 import { CoreTool } from '../base.js';
 import { getParentAgentContext } from '../../agent/parentContext.js';
-import { createSubagent } from '../../agent/factory.js';
+import { createSubagent, type SubagentCustomization } from '../../agent/factory.js';
+import { loadSpecialistDefinitions, resolveSpecialistModel, specialistFolders, specialistTools } from '../../services/specialists/specialistDefinitions.js';
 import { AgentRole } from '../../types/agent.js';
 import { ROLE_POLICIES } from '../../agent/roles.js';
 import { registerSubagent } from '../../services/agent/subagentRegistry.js';
@@ -30,6 +31,11 @@ const spawnSubagentSchema = z.object({
     .enum(DELEGABLE_ROLES)
     .optional()
     .describe('Specialist role. Defaults to coding in Build mode, cowork in Cowork mode.'),
+  agent: z
+    .string()
+    .max(40)
+    .optional()
+    .describe('The name of a custom specialist defined for this project or user (listed in the context when any exist). Use it instead of role.'),
   label: z
     .string()
     .max(60)
@@ -60,7 +66,7 @@ export class SpawnSubagentTool extends CoreTool<typeof spawnSubagentSchema> {
   description = SPAWN_SUBAGENT_TOOL_DESCRIPTION;
   schema = spawnSubagentSchema;
 
-  async _call({ task, role, label, files = [], run_in_background = false }: z.infer<typeof spawnSubagentSchema>): Promise<string> {
+  async _call({ task, role, agent, label, files = [], run_in_background = false }: z.infer<typeof spawnSubagentSchema>): Promise<string> {
     const ws = this.workspace;
     const parent = getParentAgentContext();
     if (!parent) {
@@ -72,7 +78,15 @@ export class SpawnSubagentTool extends CoreTool<typeof spawnSubagentSchema> {
       return '[DENIED] A subagent cannot start subagents. Do the task yourself and report back.';
     }
 
+    // A custom specialist is a built-in role with its own instructions, fewer tools and maybe its own model.
+    const definitions = agent ? loadSpecialistDefinitions(specialistFolders(parent.agent.config.remote ? undefined : ws.root)) : [];
+    const definition = agent ? definitions.find((candidate) => candidate.name === agent.trim().toLowerCase()) : undefined;
+    if (agent && !definition) {
+      return `[ERROR] No custom specialist is named "${agent}". ${definitions.length ? `Available: ${definitions.map((candidate) => candidate.name).join(', ')}.` : 'None is defined.'} Use role for a built-in specialist.`;
+    }
+
     const resolvedRole: AgentRole =
+      definition?.base ??
       role ??
       (isIntegrationConfig(parent.agent.config)
         ? 'integration'
@@ -86,17 +100,29 @@ export class SpawnSubagentTool extends CoreTool<typeof spawnSubagentSchema> {
 
     const subId = `sub-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     const rounds = ROLE_POLICIES[resolvedRole].maxToolCalls ?? DEFAULT_SUBAGENT_ROUNDS;
-    registerSubagent(subId, resolvedRole, task, { label, waiting: true, background: run_in_background });
+    const title = label?.trim() || definition?.name || task.trim().slice(0, 60);
+    registerSubagent(subId, resolvedRole, task, { label: label?.trim() || definition?.name, waiting: true, background: run_in_background });
+    const model = resolveSpecialistModel({
+      role: resolvedRole,
+      definition,
+      exploreModel: parent.agent.config.exploreModel,
+      offered: parent.agent.config.offeredModels,
+      chatModel: parent.agent.config.model,
+    });
+    const custom: SubagentCustomization = {
+      model: model.model,
+      ...(definition ? { tools: specialistTools(definition, ROLE_POLICIES[resolvedRole].allowedTools), prompt: definition.prompt } : {}),
+    };
 
     const job: SpecialistJob = {
       id: subId,
       owner: owningSessionName(parent.agent),
       role: resolvedRole,
-      title: label?.trim() || task.trim().slice(0, 60),
+      title,
       rounds,
       prompt: subagentBrief(task, rounds),
       agent: () => {
-        const subagent = createSubagent(parent.agent.config, resolvedRole, ws);
+        const subagent = createSubagent(parent.agent.config, resolvedRole, ws, custom);
         if (isIntegrationConfig(subagent.config)) {
           const permitted = new Set(getAgentTools(parent.agent).map((tool) => tool.name));
           subagent.mcpTools = parent.agent.mcpTools.filter((tool) => permitted.has(tool.name));
@@ -114,6 +140,7 @@ export class SpawnSubagentTool extends CoreTool<typeof spawnSubagentSchema> {
       },
     };
     // A host that cannot tell the agent later (the CLI) waits for the report instead.
-    return run_in_background && hostWakesChats() ? runSpecialistInBackground(job) : runSpecialistNow(job);
+    const result = run_in_background && hostWakesChats() ? runSpecialistInBackground(job) : await runSpecialistNow(job);
+    return model.note ? `${result}\n\n[NOTE] ${model.note}` : result;
   }
 }

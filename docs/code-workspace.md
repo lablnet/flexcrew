@@ -418,6 +418,8 @@ in its own chat", "start a session for the docs update"). It uses `start_session
 - You are asked first. The approval shows the title and the whole task. In Act mode it starts
   without asking, like other ordinary approvals.
 - The new chat is of the same kind, in the same project, and gets the task as its first message.
+  The assistant can also start it with a copy of this conversation, when the task leans on what
+  was said here; the approval tells you when it does.
   For Code work the assistant can ask for a Git worktree, so the nested chat does not change the
   files this chat is working on (without Git it works in the same folder).
 - It works in the background with its own approvals and spending limits, and counts toward
@@ -669,6 +671,14 @@ every report and writes the answer.
 - A specialist that runs out of steps still returns what it found, marked as incomplete, so the
   agent knows what was not checked.
 - The list is for the current turn; it is cleared when you send the next message.
+
+**A second opinion on a report**
+
+For work where a wrong claim is costly (an audit, a bug hunt, "what is missing"), the agent can ask
+for a checked report. A second specialist, which saw nothing of the first one's work, then opens
+the files and marks each claim of the report as confirmed, not confirmed, or not checkable. Both
+come back to the agent, which tells you what held up. It costs a second specialist, so the agent
+uses it when you ask it to double-check or when the stakes call for it.
 
 **In the background**
 

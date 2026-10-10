@@ -9,7 +9,7 @@ import { loadSpecialistDefinitions, resolveSpecialistModel, specialistFolders } 
 import { AgentRole } from '../../types/agent.js';
 import { ROLE_POLICIES } from '../../agent/roles.js';
 import { registerSubagent } from '../../services/agent/subagentRegistry.js';
-import { SPAWN_SUBAGENT_TOOL_DESCRIPTION, subagentBrief } from '../../prompts/tools/orchestration/spawnSubagent.js';
+import { SPAWN_SUBAGENT_TOOL_DESCRIPTION, subagentBrief, verificationBrief } from '../../prompts/tools/orchestration/spawnSubagent.js';
 import { hostWakesChats } from '../../services/agent/backgroundWork.js';
 import { createSpecialistWorktree, finishSpecialistWorktree, specialistWorktreeBrief, specialistWorktreeRefusal } from '../../services/worktree/specialistWorktree.js';
 import type { SessionWorktree } from '../../services/worktree/sessionWorktrees.js';
@@ -19,6 +19,9 @@ import { createAgentGraph, getAgentTools } from '../../agent/graph/builder.js';
 import { buildSystemPrompt } from '../../agent/prompt/builder.js';
 import { DELEGABLE_ROLES } from '../../agent/delegableRoles.js';
 import { owningSessionName } from '../../utils/sessionNames.js';
+
+/** Tool rounds for the specialist that checks a report (`verify`). */
+const VERIFIER_ROUNDS = 25;
 
 /** Tool rounds for a role whose policy sets no limit of its own (coding, cowork). */
 const DEFAULT_SUBAGENT_ROUNDS = 30;
@@ -47,6 +50,10 @@ const spawnSubagentSchema = z.object({
     .array(z.string())
     .optional()
     .describe("Optional workspace files to preload into the specialist's context"),
+  verify: z
+    .boolean()
+    .optional()
+    .describe('Have a second, independent read-only specialist check every claim of the report against the files before it comes back. For audits, bug hunts and comparisons, where a wrong claim is costly.'),
   isolation: z
     .enum(['worktree'])
     .optional()
@@ -72,7 +79,7 @@ export class SpawnSubagentTool extends CoreTool<typeof spawnSubagentSchema> {
   description = SPAWN_SUBAGENT_TOOL_DESCRIPTION;
   schema = spawnSubagentSchema;
 
-  async _call({ task, role, agent, label, files = [], isolation, run_in_background = false }: z.infer<typeof spawnSubagentSchema>): Promise<string> {
+  async _call({ task, role, agent, label, files = [], isolation, verify = false, run_in_background = false }: z.infer<typeof spawnSubagentSchema>): Promise<string> {
     const ws = this.workspace;
     const parent = getParentAgentContext();
     if (!parent) {
@@ -103,6 +110,8 @@ export class SpawnSubagentTool extends CoreTool<typeof spawnSubagentSchema> {
     if (isIntegrationConfig(parent.agent.config) && !INTEGRATION_ROLES.includes(resolvedRole)) {
       return '[DENIED] Connector helpers cannot hand off to broader roles or delegate recursively.';
     }
+    // The checker is a read-only code specialist; a connector chat has no such role to hand off to.
+    if (verify && isIntegrationConfig(parent.agent.config)) return '[ERROR] verify is not available in a connector chat.';
 
     const subId = `sub-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     const rounds = ROLE_POLICIES[resolvedRole].maxToolCalls ?? DEFAULT_SUBAGENT_ROUNDS;
@@ -139,6 +148,14 @@ export class SpawnSubagentTool extends CoreTool<typeof spawnSubagentSchema> {
       title,
       rounds,
       prompt: worktree ? `${subagentBrief(task, rounds)}\n\n${specialistWorktreeBrief(worktree)}` : subagentBrief(task, rounds),
+      // The checker is a fresh read-only specialist in the same folder; it inherits what the chat may not do.
+      verify: verify
+        ? {
+            rounds: VERIFIER_ROUNDS,
+            prompt: (report) => verificationBrief(task, report, VERIFIER_ROUNDS),
+            agent: () => createSubagent(worktree ? { ...parent.agent.config, projectRoot: worktree.path, connectedDirs: [], extraDirs: [] } : parent.agent.config, 'review', worktree ? undefined : ws),
+          }
+        : undefined,
       finish: worktree
         ? () => {
             const closed = finishSpecialistWorktree(worktree, title);

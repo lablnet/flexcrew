@@ -31,25 +31,38 @@ function runInterruptible(launch: CommandLaunch, opts: CommandRunOptions, signal
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   const stop = () => stopProcessTree(child);
-  const timer = setTimeout(stop, opts.timeout * 1000);
   signal?.addEventListener('abort', stop, { once: true });
   return new Promise(resolve => {
     let stdout = '';
     let stderr = '';
     const maxBuffer = 1024 * 1024;
-    child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
+    const onStdout = (chunk: string) => {
       stdout += chunk;
       if (stdout.length > maxBuffer) { stdout = stdout.slice(0, maxBuffer); stop(); }
-    });
-    child.stderr.setEncoding('utf8').on('data', (chunk: string) => {
+    };
+    const onStderr = (chunk: string) => {
       stderr += chunk;
       if (stderr.length > maxBuffer) { stderr = stderr.slice(0, maxBuffer); stop(); }
-    });
-    child.once('error', error => { stderr = error.message; });
-    child.once('close', status => {
+    };
+    const onClose = (status: number | null) => {
       clearTimeout(timer);
       signal?.removeEventListener('abort', stop);
       resolve({ exitCode: status ?? 1, stdout, stderr, tier: opts.tier });
-    });
+    };
+    const timer = setTimeout(() => {
+      // Still running at the time limit: hand it over when the caller takes it, stop it otherwise.
+      const takenOver = child.exitCode === null && child.signalCode === null ? opts.atTimeLimit?.({ child, stdout, stderr }) : null;
+      if (!takenOver) { stop(); return; }
+      // The process is the new owner's now: this run no longer buffers its output, stops it or waits for it.
+      child.stdout.off('data', onStdout);
+      child.stderr.off('data', onStderr);
+      child.off('close', onClose);
+      signal?.removeEventListener('abort', stop);
+      resolve(takenOver);
+    }, opts.timeout * 1000);
+    child.stdout.setEncoding('utf8').on('data', onStdout);
+    child.stderr.setEncoding('utf8').on('data', onStderr);
+    child.once('error', error => { stderr = error.message; });
+    child.once('close', onClose);
   });
 }

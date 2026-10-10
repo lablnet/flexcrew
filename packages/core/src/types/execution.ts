@@ -9,6 +9,16 @@ export interface CommandResult {
   stdout: string;
   stderr: string;
   tier: string;
+  /** Set when the command was still running at its time limit and now continues as this background task; `stdout`/`stderr` hold its output so far and `exitCode` means nothing yet. */
+  backgroundTaskId?: string;
+}
+
+/** A host command that reached its time limit while still running. */
+export interface RunningCommand {
+  child: import('node:child_process').ChildProcess;
+  /** Output collected so far. */
+  stdout: string;
+  stderr: string;
 }
 
 /**
@@ -23,6 +33,12 @@ export interface CommandRunOptions {
   cwd: string;
   timeout: number;
   tier: string;
+  /**
+   * Host tier only. Called when the command is still running at its time limit. Returning a result
+   * takes the process over (the executor stops watching it and resolves with that result);
+   * returning null stops the command, as without this option.
+   */
+  atTimeLimit?: (running: RunningCommand) => CommandResult | null;
 }
 
 /**

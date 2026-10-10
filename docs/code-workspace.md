@@ -735,6 +735,24 @@ answer. Leave it empty to use the chat's model everywhere.
 Specialists are available in Code and Cowork chats. To ask for them explicitly, say so: "use
 specialists for the backend and the web app".
 
+## Long commands keep running in the background
+
+In a Code chat the agent no longer has to sit and wait for a slow command (an install, a build, a
+full test run), and a slow command is no longer cut off when it takes longer than expected.
+
+- The agent can start a command in the background on purpose. Its turn ends or it carries on with
+  other work, and you can keep writing.
+- A command that is still running when its time limit passes is **not stopped**. It moves to the
+  background and the agent is told what it printed so far.
+- Either way, when the command ends, a line "Background work finished: …" appears in the chat and
+  the agent continues by itself with the end of the command's output (and whether it failed).
+- Background commands are listed in the **Tasks** pane, where you can read their output and stop
+  them. A command you stop reports nothing. **Stop** on a turn does not end a command that already
+  moved to the background.
+- After you press Stop, nothing starts by itself until you write again.
+- This applies to commands on this computer. In Cowork chats (commands run in the VM) and in chats
+  on another machine, a command is still stopped at its time limit.
+
 ## Connector tools loaded when needed
 
 Every connector and plugin adds tools, and each tool's full description is normally sent to the

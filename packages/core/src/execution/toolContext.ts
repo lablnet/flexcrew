@@ -4,7 +4,7 @@
 import { getParentAgentContext } from '../agent/parentContext.js';
 import { DEFAULT_AGENT_CONFIG } from '../agent/constants.js';
 import { AgentConfig } from '../types/core.js';
-import { CommandResult } from '../types/execution.js';
+import { CommandResult, CommandRunOptions } from '../types/execution.js';
 import { Workspace } from '../workspace/Workspace.js';
 import { executeCommand, formatCommandResult } from './executionRouter.js';
 
@@ -44,13 +44,14 @@ export async function executeToolCommand(
   workspace: Workspace,
   timeoutSeconds: number,
   configOverride?: Partial<AgentConfig>,
-  network = false
+  network = false,
+  atTimeLimit?: CommandRunOptions['atTimeLimit']
 ): Promise<CommandResult> {
   const config: AgentConfig = {
     ...resolveToolAgentConfig(workspace),
     ...configOverride,
   };
-  return executeCommand(command, workspace.root, config, timeoutSeconds, network);
+  return executeCommand(command, workspace.root, config, timeoutSeconds, network, atTimeLimit);
 }
 
 /**

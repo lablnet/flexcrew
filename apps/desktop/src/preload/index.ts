@@ -372,8 +372,9 @@ const agentApi = {
   designComparePicture: (id: string, side: 'design' | 'build'): Promise<string | null> => ipcRenderer.invoke('design-compare:image', id, side),
   backgroundTaskOutput: (taskId: string): Promise<string> => ipcRenderer.invoke('tasks:output', taskId),
   subagentDetail: (id: string): Promise<import('@flexcrew/core/types/subagent.js').SubagentDetail | null> => ipcRenderer.invoke('subagents:detail', id),
-  listAgentMemory: (sessionName: string): Promise<import('@flexcrew/core/services/memory/agentMemory.js').MemoryNote[]> => ipcRenderer.invoke('memory:list', sessionName),
-  deleteAgentMemory: (sessionName: string, name: string): Promise<boolean> => ipcRenderer.invoke('memory:delete', sessionName, name),
+  listAgentMemory: (sessionName: string): Promise<import('@flexcrew/core/services/memory/agentMemory.js').ScopedMemoryNote[]> => ipcRenderer.invoke('memory:list', sessionName),
+  deleteAgentMemory: (sessionName: string, scope: 'project' | 'user', name: string): Promise<boolean> => ipcRenderer.invoke('memory:delete', sessionName, scope, name),
+  saveAgentMemory: (sessionName: string, scope: 'project' | 'user', note: { name: string; description: string; type: string; content: string }): Promise<{ ok: true } | { ok: false; reason: string }> => ipcRenderer.invoke('memory:save', sessionName, scope, note),
   stopSubagent: (sessionName: string, id: string): Promise<boolean> => ipcRenderer.invoke('subagents:stop', sessionName, id),
   listDevServers: (): Promise<import('@flexcrew/core/services/preview/DevServerManager.js').PreviewInfo[]> =>
     ipcRenderer.invoke('preview:list'),

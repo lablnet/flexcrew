@@ -11,7 +11,7 @@
 import type { AgentRole } from '../../types/agent.js';
 import { localRepoAccess } from '../remote/repoAccess.js';
 import { worktreeSlug } from './branchNames.js';
-import { canUseWorktree, createSessionWorktree, hasWork, removeSessionWorktree, worktreeWork, type SessionWorktree } from './sessionWorktrees.js';
+import { canUseWorktree, createSessionWorktree, hasWork, listSessionWorktrees, removeSessionWorktree, worktreeWork, type RemoveWorktreeResult, type SessionWorktree, type WorktreeWork } from './sessionWorktrees.js';
 
 /** Roles that change files with their own tools; only they gain anything from a worktree. */
 const WRITING_ROLES: ReadonlySet<AgentRole> = new Set<AgentRole>(['coding']);
@@ -107,4 +107,54 @@ export function finishSpecialistWorktree(worktree: SessionWorktree, title: strin
   } catch (error) {
     return { kept: true, note: `[WORKTREE] The specialist worked in ${worktree.path} on the branch ${worktree.branch}. Its state could not be read (${error instanceof Error ? error.message : String(error)}); look at that folder before merging.` };
   }
+}
+
+/** Ids of specialists start with this; their worktrees are named after the id. */
+const SPECIALIST_PREFIX = 'sub-';
+
+/** A specialist's worktree that still exists, with what it holds. */
+export interface SpecialistBranch {
+  /** The specialist's id; names the worktree. */
+  id: string;
+  branch: string;
+  path: string;
+  createdAt: string;
+  /** Commits and uncommitted files that exist only there. */
+  work: WorktreeWork;
+}
+
+/**
+ * The specialist worktrees of the repository `folder` belongs to, newest first. They stay until
+ * the user removes them, because each holds work nobody has merged yet.
+ *
+ * @param folder A folder of the repository
+ */
+export function listSpecialistBranches(folder: string): SpecialistBranch[] {
+  if (!canUseWorktree(folder)) return [];
+  return listSessionWorktrees(folder)
+    .filter((worktree) => worktree.sessionName.startsWith(SPECIALIST_PREFIX))
+    .map((worktree) => {
+      let work: WorktreeWork = { uncommitted: [], unpushed: [] };
+      try {
+        work = worktreeWork(worktree);
+      } catch {
+        // A worktree Git cannot read is still listed, so it can be removed.
+      }
+      return { id: worktree.sessionName, branch: worktree.branch, path: worktree.path, createdAt: worktree.createdAt, work };
+    })
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+/**
+ * Remove a specialist's worktree and branch. With work in it nothing is removed until the caller
+ * passes back, as `confirmedLoss`, exactly the work the user was shown.
+ *
+ * @param folder A folder of the repository
+ * @param id The specialist's id
+ * @param confirmedLoss The work the user agreed to lose
+ */
+export function removeSpecialistBranch(folder: string, id: string, confirmedLoss?: WorktreeWork): RemoveWorktreeResult | { status: 'missing' } {
+  if (!id.startsWith(SPECIALIST_PREFIX)) return { status: 'missing' };
+  const worktree = listSessionWorktrees(folder).find((candidate) => candidate.sessionName === id);
+  return worktree ? removeSessionWorktree(worktree, confirmedLoss) : { status: 'missing' };
 }

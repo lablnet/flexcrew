@@ -59,6 +59,22 @@ export default async function allowSuggestions(t) {
     assert.equal(await run('cat package.json'), true, 'Another read-only command must still ask until it has been allowed often enough');
     await clickInCard('Deny');
     await idle();
+    // ---- The saved rule is listed, and removing it makes the command ask again ------------------
+    const dialog = `document.querySelector('[aria-label="Project housekeeping"]')`;
+    const entry = `Array.from(document.querySelectorAll('[role="option"], [cmdk-item]')).find(item => item.textContent.includes('Approval rules and specialist branches'))`;
+    await evaluate(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true, ctrlKey: true, bubbles: true })); true`);
+    await waitFor(() => evaluate(`!!${entry}`), 'The command palette must offer the approval rules');
+    await evaluate(`${entry}.click(); true`);
+    await waitFor(() => evaluate(`!!${dialog} && ${dialog}.querySelectorAll('[data-testid="saved-rule"]').length === 1`), 'The dialog must list the saved rule');
+    assert.ok(await evaluate(`${dialog}.querySelector('[data-testid="saved-rule"]').textContent.includes('ls') && ${dialog}.querySelector('[data-testid="saved-rule"]').textContent.includes('Always allowed while it only reads')`), 'The rule must say what it allows');
+    assert.ok(await evaluate(`window.agentApi.savedRules('code-some-other-chat').then(() => false, () => true)`), 'Another chat\'s rules must not be readable');
+    await evaluate(`${dialog}.querySelector('button[aria-label="Remove the rule for ls"]').click(); true`);
+    await waitFor(() => evaluate(`${dialog}.querySelectorAll('[data-testid="saved-rule"]').length === 0`), 'Removing must take the rule off the list');
+    await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+    await waitFor(() => evaluate(`!${dialog}`), 'The dialog did not close');
+    assert.equal(await run('ls'), true, 'Once the rule is removed the command must ask again');
+    await clickInCard('Deny');
+    await idle();
     // The offer cannot be taken for an approval that has none, or that does not exist.
     assert.equal(await evaluate(`window.agentApi.approveReadOnlyAlways('no-such-approval')`), false);
     assert.equal(await evaluate(`window.agentApi.approvalSuggestion('no-such-approval')`), null);
@@ -73,5 +89,6 @@ export default async function allowSuggestions(t) {
     }
     await evaluate(`window.agentApi.setPermissionMode(${JSON.stringify(modeBefore)})`);
   }
+  step('saved rules: the rule is listed in the dialog, and removing it makes the command ask again');
   step('allow suggestions: after three approvals of a read-only command the card offers to always allow that kind; taking it runs later ones without asking, while commands that write still ask');
 }

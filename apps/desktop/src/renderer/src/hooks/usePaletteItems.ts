@@ -42,6 +42,7 @@ export function usePaletteItems(d: PaletteDeps): PaletteItem[] {
       item('Actions', 'dock-terminal', 'Dock the terminal beside the chat', () => dispatchAppCommand({ type: 'open-pane', pane: 'terminal' }), { keywords: ['pane', 'shell', 'console', 'command', 'code', 'cowork'] }),
       item('Actions', 'dock-changes', 'Dock the changes beside the chat', () => dispatchAppCommand({ type: 'open-pane', pane: 'changes' }), { keywords: ['pane', 'diff', 'review', 'code', 'cowork'] }),
       item('Actions', 'dock-files', 'Dock the file viewer beside the chat', () => dispatchAppCommand({ type: 'open-pane', pane: 'files' }), { keywords: ['pane', 'editor', 'open', 'code', 'cowork'] }),
+      item('Actions', 'dock-specialists', 'Show the specialists beside the chat', () => dispatchAppCommand({ type: 'open-pane', pane: 'subagent' }), { keywords: ['pane', 'subagent', 'agents', 'parallel', 'helpers', 'code', 'cowork'] }),
       item('Actions', 'dock-plan', 'Dock the plan beside the chat', () => dispatchAppCommand({ type: 'open-pane', pane: 'plan' }), { keywords: ['pane', 'todo', 'progress', 'steps', 'code', 'cowork'] }),
       ...(d.sessionNotesBlocked === undefined ? [] : [item('Actions', 'session-notes',
         d.sessionNotesBlocked ? 'Allow messages from other chats in this chat' : 'Stop other chats leaving messages in this chat',

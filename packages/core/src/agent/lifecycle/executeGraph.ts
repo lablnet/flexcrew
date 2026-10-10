@@ -13,6 +13,14 @@ import { graphConfig } from '../graph/config.js';
 import { saveHistory } from './history.js';
 import { recordModelDiagnostic } from '../../services/agent/diagnostics.js';
 
+/** Start of the error a turn throws when it runs out of model/tool rounds. */
+const TURN_LIMIT_PREFIX = 'This turn reached its execution limit.';
+
+/** Whether `error` is a turn that ran out of rounds (its messages and completed work were kept). */
+export function isTurnLimitError(error: unknown): boolean {
+  return error instanceof Error && error.message.startsWith(TURN_LIMIT_PREFIX);
+}
+
 type GraphTurnOptions = RunnableConfig & { invokeOptions?: unknown };
 
 /**
@@ -118,7 +126,7 @@ export async function executeGraphTurn(
         failure?.lc_error_code === 'GRAPH_RECURSION_LIMIT')
     ) {
       throw new Error(
-        'This turn reached its execution limit. Generated messages and completed work were retained. Send “continue” to proceed; if the same step keeps failing, fix that error before retrying.',
+        `${TURN_LIMIT_PREFIX} Generated messages and completed work were retained. Send “continue” to proceed; if the same step keeps failing, fix that error before retrying.`,
         { cause: error }
       );
     }

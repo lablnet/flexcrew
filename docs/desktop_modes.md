@@ -71,7 +71,7 @@ The desktop application shell integrates dedicated functional views:
 | `InlineApprovalCard` | `InlineApprovalCard.tsx` | Permission request (*Allow once*, *Always allow*, *Deny*) drawn at the end of the conversation that asked. See "Approvals and questions in the chat" below |
 | `InlineQuestionCard` | `InlineQuestionCard.tsx` | The agent's multiple-choice questions (and plan review), one at a time, at the end of the conversation |
 | `ApprovalModal` / `QAModal` | `ApprovalModal.tsx`, `QAModal.tsx` | Dialog fallback, used only when the conversation that asked is not on screen |
-| `SubagentPanel` | `SubagentPanel.tsx` | Real-time status cards for spawned specialist subagents |
+| `SubagentToolCard` | `SubagentToolCard.tsx` | Live card in the conversation for each specialist (subagent); a click opens it in the Specialists pane |
 | `SideChatPanel` | `SideChatPanel.tsx` | Multi-tab parallel branch panel available across Cowork, Code, Design, Diagram, DataHub, and Finance |
 | `SideChatLauncher` | `SideChatLauncher.tsx` | Consistent launcher in workspace headers with live activity pulse indicator |
 | `DesignCanvas` | `DesignCanvas.tsx` | Vector canvas renderer supporting agent patches, layer tree, and artboards |

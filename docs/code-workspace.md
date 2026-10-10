@@ -237,6 +237,30 @@ A Code chat keeps the folder it was started in, even if you choose another folde
 While a chat works in the background its new messages are not drawn live; opening it shows what
 has been saved so far and then follows along.
 
+## The chat list: folders with their chats
+
+The chat list shows your chats under the folder (project) they work in.
+
+- The bar at the top names what is listed. It starts on **All folders** (**All projects** in
+  Cowork): every folder is a small heading with its chats under it.
+- Click the name to choose one folder. The list then shows only that folder's chats and opens its
+  newest chat. Choose **All folders** to see everything again. The number beside a folder is how
+  many chats it has.
+- **+** starts a chat in the folder of the chat you are in. **New chat in another folder** (in the
+  same menu) starts one without a folder; pick the folder in the message box.
+- The filter button changes the order: **Newest first**, **Group by date** (date headings instead
+  of folder headings) or **Name (A to Z)**, and **Show archived chats**.
+- A branch icon marks a chat that works in its own worktree. A dot at the end of a row means the
+  chat is working (green), waiting for you (amber) or finished while you were away (blue).
+- A chat forked from the Timeline is listed under the chat it came from; the arrow on that chat
+  folds its forks away.
+- A chat reopens in the folder it last worked in. **No folder** holds chats that never worked in a
+  folder, or whose folder no longer exists.
+
+What a project is: the folder for Code, Design and Diagram chats; the Cowork project for Cowork
+chats (a chat outside a project is listed under its folder); the workspace in Finance. Chat and
+DataHub chats do not belong to a folder, so their list has no folder headings.
+
 ## A worktree per chat
 
 When several Code chats work on the same project, each can have its own copy of it: a Git

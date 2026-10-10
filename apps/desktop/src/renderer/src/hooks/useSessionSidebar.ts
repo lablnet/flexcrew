@@ -2,7 +2,8 @@ import { useCallback, useMemo, useState } from 'react';
 import type { SessionMeta } from '@flexcrew/core/types/session.js';
 import { projectIdFromCoworkSession, type CoworkProject } from '@flexcrew/core/types/cowork.js';
 import { filterSessionsForTab } from '@flexcrew/core/utils/sessionNames.js';
-import { partitionSessions } from '../lib/sessionGroups.js';
+import { useChatProjects, type OpenChatPlace } from './useChatProjects.js';
+import { useChatListView } from './useChatListView.js';
 import { mergeSearchResults } from '../lib/sessionSearchResults.js';
 import { sessionTitle } from '../lib/sessionTitle.js';
 import { useChatTitles } from './useChatTitles.js';
@@ -11,6 +12,7 @@ import { useSessionContentSearch } from './useSessionContentSearch.js';
 /** Icon names for row-menu actions; the component maps them to actual icons (keeps this hook UI-free). */
 import { dispatchAppCommand } from '../lib/appCommands.js';
 import { ipcErrorMessage } from '../lib/ipcError.js';
+import { sessionRowStatus, type SessionActivity } from '../../../shared/sessionActivity.js';
 
 export type SessionMenuIcon = 'rename' | 'pin' | 'unpin' | 'archive' | 'restore' | 'delete' | 'beside' | 'window';
 
@@ -30,8 +32,16 @@ interface Options {
   activeSession: string;
   activeTab: Parameters<typeof filterSessionsForTab>[0];
   coworkProjects: CoworkProject[];
+  /** Which chats are working, waiting or finished in the background (dots on their rows). */
+  activity: SessionActivity;
   /** The agent is working: the open chat cannot be deleted right now. */
   deleteBlocked: boolean;
+  /** Where the open chat works right now (its project is the one the header names). */
+  openPlace?: OpenChatPlace;
+  onSelect: (name: string) => void;
+  onNew: (options?: { keepWorkspace?: boolean }) => void;
+  /** Opens the page where Cowork projects are managed. */
+  onManageProjects?: () => void;
   /** Each resolves to an error message, or null on success. */
   onPin: (name: string, pinned: boolean) => Promise<string | null>;
   onArchive: (name: string, archived: boolean) => Promise<string | null>;
@@ -39,12 +49,11 @@ interface Options {
   onDelete: (name: string) => Promise<string | null>;
 }
 
-/** State and behaviour for the chats panel: search, inline rename, row menu, delete confirmation, archive visibility. */
-export function useSessionSidebar({ sessions, activeSession, activeTab, coworkProjects, deleteBlocked, onPin, onArchive, onDelete }: Options) {
+/** State and behaviour for the chats panel: the project header, search, order, forks, inline rename, row menu, delete confirmation, archive visibility. */
+export function useSessionSidebar({ sessions, activeSession, activeTab, coworkProjects, activity, deleteBlocked, openPlace, onSelect, onNew, onManageProjects, onPin, onArchive, onDelete }: Options) {
   const { titleFor, rename } = useChatTitles();
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState('');
-  const [showArchived, setShowArchived] = useState(false);
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState('');
   const [menu, setMenu] = useState<{ name: string; x: number; y: number } | null>(null);
@@ -62,7 +71,9 @@ export function useSessionSidebar({ sessions, activeSession, activeTab, coworkPr
 
   const display = useCallback((name: string) => titleFor(name, sessionTitle(name, coworkProjects)), [titleFor, coworkProjects]);
   const tabSessions = useMemo(() => filterSessionsForTab(activeTab, sessions), [activeTab, sessions]);
-  const partition = useMemo(() => partitionSessions(tabSessions, activeSession), [tabSessions, activeSession]);
+  const projects = useChatProjects({ tab: activeTab, sessions: tabSessions, activeSession, coworkProjects, openPlace, display, onSelect, onNew, onManageProjects });
+
+  const view = useChatListView({ sessions: projects.sessions, activeSession, parentOf: projects.parentOf, titleOf: display, projects: projects.sections });
 
   const content = useSessionContentSearch(query);
   const results = useMemo(
@@ -118,13 +129,35 @@ export function useSessionSidebar({ sessions, activeSession, activeTab, coworkPr
     if (error) setDeleteError(error); else setDeleteTarget(null);
   };
 
+  /** Everything one chat's row shows and does, apart from where it sits in the list. */
+  const rowOf = (session: SessionMeta) => ({
+    title: display(session.name),
+    active: session.name === activeSession,
+    pinned: session.pinned,
+    archived: session.archived,
+    status: sessionRowStatus(activity, session.name),
+    branch: projects.onOwnBranch(session.name) ? 'Works on its own branch' : undefined,
+    editing: editing === session.name,
+    draft,
+    onDraftChange: setDraft,
+    onCommitEdit: commitEdit,
+    onCancelEdit: cancelEdit,
+    onSelect: () => onSelect(session.name),
+    onStartEdit: () => startEdit(session.name),
+    onOpenMenu: (x: number, y: number) => openMenu(session.name, x, y),
+  });
+
   return {
+    // one chat's row
+    rowOf,
+    // project header
+    projects,
+    // order, forks and the archive (see `useChatListView`)
+    view,
     // list
-    partition, results, isSearching, searchLoading: content.loading, searchActive: content.active, display,
+    results, isSearching, searchLoading: content.loading, searchActive: content.active, display,
     // search
     searching, query, setQuery, toggleSearch,
-    // archive visibility
-    showArchived, toggleArchived: () => setShowArchived(value => !value),
     // inline rename
     editing, draft, setDraft, startEdit, commitEdit, cancelEdit,
     // row menu
@@ -135,3 +168,6 @@ export function useSessionSidebar({ sessions, activeSession, activeTab, coworkPr
     isCoworkProjectChat: deleteTarget ? !!projectIdFromCoworkSession(deleteTarget) : false,
   };
 }
+
+/** What `ChatListItem` needs from the chats panel to draw a chat and the forks under it. */
+export type ChatListRows = Pick<ReturnType<typeof useSessionSidebar>, 'rowOf'> & Pick<ReturnType<typeof useSessionSidebar>['view'], 'forksShown' | 'toggleForks'>;

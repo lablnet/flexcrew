@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildSessionActivity, sessionIndicator, sessionIndicatorLabel, sessionIndicatorTitle, waitKindLabel, waitingChats } from './sessionActivity.js';
+import { buildSessionActivity, sessionIndicator, sessionIndicatorLabel, sessionIndicatorTitle, sessionRowStatus, waitKindLabel, waitingChats } from './sessionActivity.js';
 
 const facts = () => ({
   open: 'code-open',
@@ -66,5 +66,14 @@ describe('usage on a row', () => {
     expect(sessionIndicatorTitle(activity, 'a')).toMatch(/^Working · .*tokens/);
     expect(sessionIndicatorTitle(activity, 'b')).toBe('Working');
     expect(sessionIndicatorTitle(activity, 'nobody')).toBe('');
+  });
+});
+
+describe('sessionRowStatus', () => {
+  const activity = { running: ['code-a'], finished: ['code-b'], waiting: [], usage: { 'code-b': '1.2k tokens' } };
+  it('gives a row its dot and a name for it, and nothing for an idle chat', () => {
+    expect(sessionRowStatus(activity, 'code-a')).toEqual({ tone: 'running', label: 'Working' });
+    expect(sessionRowStatus(activity, 'code-b')).toEqual({ tone: 'finished', label: 'Finished while you were away · 1.2k tokens' });
+    expect(sessionRowStatus(activity, 'code-c')).toBeUndefined();
   });
 });

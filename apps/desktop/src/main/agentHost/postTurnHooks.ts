@@ -20,7 +20,7 @@ export interface PostTurnHost {
   session: { boot?: { agent: PostTurnAgent } | null; config?: { remote?: unknown; agentMode?: string; permissionMode?: string } | null };
 }
 
-type Message = { getType(): string; content: unknown; tool_calls?: Array<{ name: string }> };
+type Message = { getType(): string; content: unknown; tool_calls?: Array<{ name: string }>; additional_kwargs?: Record<string, unknown> };
 
 export interface PostTurnAgent {
   workspace: { root: string };
@@ -90,7 +90,8 @@ export function createPostTurnHooks<H extends PostTurnHost>(deps: PostTurnDeps<H
       const config = host.session.config;
       if (!agent || !sessionName || !config || deps.viewingScheduleRun() || deps.callActive() || !deps.isOpen(host)) return false;
       const messages = agent.context.state.messages;
-      const turnStart = messages.findLastIndex(message => message.getType() === 'human');
+      // The message that started the turn: one the user added while it ran is part of the turn, not its start.
+      const turnStart = messages.findLastIndex(message => message.getType() === 'human' && message.additional_kwargs?.steered !== true);
       if (turnStart < 0) return false;
       const turn = messages.slice(turnStart + 1);
       const text = decideFinishCheck({

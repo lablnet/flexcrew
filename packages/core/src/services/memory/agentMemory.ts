@@ -72,7 +72,8 @@ export function validateMemory(input: { name: string; description: string; type:
   if (!(MEMORY_TYPES as readonly string[]).includes(input.type)) return { ok: false, reason: `The type must be one of: ${MEMORY_TYPES.join(', ')}.` };
   if (!description || description.length > MEMORY_LIMITS.descriptionChars) return { ok: false, reason: `Give a one-line description of up to ${MEMORY_LIMITS.descriptionChars} characters.` };
   if (!content || content.length > MEMORY_LIMITS.contentChars) return { ok: false, reason: `The note must have text, up to ${MEMORY_LIMITS.contentChars} characters. Keep one fact per note.` };
-  if (looksLikeSecret(`${description}\n${content}`)) return { ok: false, reason: 'This looks like a password, key or token. Secrets are never saved to memory.' };
+  // The name is checked too: it is stored and listed like the rest.
+  if (looksLikeSecret(`${input.name}\n${description}\n${content}`)) return { ok: false, reason: 'This looks like a password, key or token. Secrets are never saved to memory.' };
   return { ok: true, note: { name, description, type: input.type as MemoryType, content } };
 }
 

@@ -9,8 +9,6 @@ export interface AgentMemoryView {
   summary: string;
   loading: boolean;
   error: string | null;
-  /** The note whose text is shown; null when all are folded. */
-  expanded: string | null;
   toggle(name: string): void;
   remove(name: string): void;
 }
@@ -53,6 +51,6 @@ export function useAgentMemory(open: boolean, sessionName: string | undefined): 
   }, [sessionName, load]);
 
   const toggle = useCallback((name: string) => setExpanded(current => (current === name ? null : name)), []);
-  const groups = useMemo(() => memoryGroups(notes), [notes]);
-  return { groups, summary: memorySummary(notes.length), loading, error, expanded, toggle, remove };
+  const groups = useMemo(() => memoryGroups(notes, expanded), [notes, expanded]);
+  return { groups, summary: memorySummary(notes.length), loading, error, toggle, remove };
 }

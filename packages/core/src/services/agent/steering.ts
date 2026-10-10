@@ -7,7 +7,8 @@
  * host's: it clears what is left when the turn ends and sends the message the normal way. So a
  * message is delivered exactly once, by one of the two routes.
  *
- * State is kept per agent object and is empty outside a turn.
+ * The waiting messages live on the agent itself (`pendingSteering`), so they belong to exactly one
+ * chat's agent and go when it does. The list is empty outside a turn.
  */
 
 export interface SteeringMessage {
@@ -22,8 +23,10 @@ export const STEERING_LIMITS = {
   textChars: 20_000,
 } as const;
 
-/** Keyed by the agent object, so nothing outlives the chat's agent. */
-const waiting = new WeakMap<object, SteeringMessage[]>();
+/** What steering needs of an agent: the place its waiting messages are kept. */
+export interface SteeringTarget {
+  pendingSteering?: SteeringMessage[];
+}
 
 /**
  * Hand a message to an agent's running turn.
@@ -32,34 +35,34 @@ const waiting = new WeakMap<object, SteeringMessage[]>();
  * @param message The message
  * @returns False when it cannot be taken (empty, too long, too many waiting, or already waiting)
  */
-export function addSteering(agent: object, message: SteeringMessage): boolean {
+export function addSteering(agent: SteeringTarget, message: SteeringMessage): boolean {
   const text = message.text.trim();
-  const current = waiting.get(agent) ?? [];
+  const current = agent.pendingSteering ?? [];
   if (!message.id || !text || text.length > STEERING_LIMITS.textChars) return false;
   if (current.length >= STEERING_LIMITS.waiting || current.some((item) => item.id === message.id)) return false;
-  waiting.set(agent, [...current, { id: message.id, text }]);
+  agent.pendingSteering = [...current, { id: message.id, text }];
   return true;
 }
 
 /** Take everything waiting for an agent, oldest first; nothing is left waiting afterwards. */
-export function takeSteering(agent: object): SteeringMessage[] {
-  const taken = waiting.get(agent) ?? [];
-  waiting.delete(agent);
+export function takeSteering(agent: SteeringTarget): SteeringMessage[] {
+  const taken = agent.pendingSteering ?? [];
+  agent.pendingSteering = undefined;
   return taken;
 }
 
 /** Withdraw one waiting message (the user removed it). True when it was still waiting. */
-export function withdrawSteering(agent: object, id: string): boolean {
-  const current = waiting.get(agent) ?? [];
+export function withdrawSteering(agent: SteeringTarget, id: string): boolean {
+  const current = agent.pendingSteering ?? [];
   const left = current.filter((item) => item.id !== id);
   if (left.length === current.length) return false;
-  waiting.set(agent, left);
+  agent.pendingSteering = left;
   return true;
 }
 
 /** Whether anything is waiting for the agent's next step. */
-export function hasSteering(agent: object): boolean {
-  return (waiting.get(agent)?.length ?? 0) > 0;
+export function hasSteering(agent: SteeringTarget): boolean {
+  return (agent.pendingSteering?.length ?? 0) > 0;
 }
 
 /** The note the model gets with a steered message, so it reads it as a change of course and not as a new task. */

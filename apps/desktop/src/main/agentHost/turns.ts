@@ -3,7 +3,7 @@ import { sessionRuntimes } from './sessionRuntimes.js';
 import { clearFinishedSubagentsFor } from '@flexcrew/core/services/agent/subagentRegistry.js';
 import { isWakeMessage } from '@flexcrew/core/services/agent/backgroundWork.js';
 import { isAutomaticMessage } from '@flexcrew/core/services/agent/automaticMessages.js';
-import { addSteering, takeSteering, withdrawSteering } from '@flexcrew/core/services/agent/steering.js';
+import { addSteering, takeSteering, withdrawSteering, type SteeringTarget } from '@flexcrew/core/services/agent/steering.js';
 import { approvalHistory, saveReadOnlyFamilies, type AllowSuggestion } from '@flexcrew/core/services/agent/allowSuggestions.js';
 import { loadPermissionRules } from '@flexcrew/core/services/agent/permissionRules.js';
 import { randomUUID } from 'node:crypto';
@@ -112,6 +112,17 @@ export function createDesktopTurns({
   let sideTurnId: string | undefined;
   let approvalSession = createApprovalSessionState();
   const sessionStoreRoot = getDesktopAppRoot;
+
+  /** A slash command is running (it holds the chat like a turn, but is not one the user can add to). */
+  let commandTurn = false;
+
+  /**
+   * Every way a turn ends goes through here: what it did not take is not delivered by the host.
+   * The window still holds those messages and sends them the normal way, so each arrives once.
+   */
+  function dropUntakenSteering(agent: SteeringTarget): void {
+    takeSteering(agent);
+  }
 
   function msgId(): string {
     return Date.now() + '-' + Math.random().toString(36).slice(2, 9);
@@ -412,6 +423,8 @@ export function createDesktopTurns({
       );
 
       const signal = beginRun();
+      // A command is an action, not a conversation the user can add to: nothing is steered into it.
+      commandTurn = true;
       try {
         const ctx = buildCommandContext(
           session.boot,
@@ -432,6 +445,8 @@ export function createDesktopTurns({
         }
       } finally {
         session.boot.agent.saveHistory();
+        commandTurn = false;
+        dropUntakenSteering(session.boot.agent);
         endRun();
         processing = false;
         emit('agent:processing', { processing: false });
@@ -659,8 +674,7 @@ export function createDesktopTurns({
       delete agent.onToolEnd;
       delete agent.onSupervisorDelegate;
       delete agent.onSteered;
-      // What the turn did not take is not delivered here: the window still holds it and sends it the normal way.
-      takeSteering(agent);
+      dropUntakenSteering(agent);
       endRun();
       localToolTurn = false;
       processing = false;
@@ -750,11 +764,12 @@ export function createDesktopTurns({
     },
     /**
      * Add a message to the turn that is running, without stopping it. False when there is no turn
-     * of this chat's own agent to add it to (idle, a side chat's turn, a local CLI agent's turn).
+     * of this chat's own agent to add it to (idle, a side chat's turn, a local CLI agent's turn, a
+     * slash command, which may run a turn of its own that reports nothing back to the window).
      */
     steer(id: string, text: string): boolean {
       const agent = session.boot?.agent;
-      if (!agent || !processing || sideTurnActive || localToolTurn) return false;
+      if (!agent || !processing || sideTurnActive || localToolTurn || commandTurn) return false;
       return addSteering(agent, { id, text });
     },
     /** Take back a message added to the running turn that the agent has not taken yet. */

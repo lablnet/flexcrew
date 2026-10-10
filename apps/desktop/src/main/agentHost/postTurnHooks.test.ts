@@ -99,4 +99,19 @@ describe('post-turn hooks', () => {
     await settle();
     expect(emitted).toEqual([]);
   });
+
+  it('reads the whole turn when the user added a message to it', async () => {
+    const steered = { getType: () => 'human', content: 'use tabs', additional_kwargs: { steered: true } };
+    // The edit came before the steered message; it still belongs to this turn and was never checked.
+    const { hooks, host, emitted } = setup({ messages: [human('add a login page'), ai('', ['edit_file']), steered, ai('Done.')] });
+    hooks.onTurnComplete(host);
+    await settle();
+    expect((emitted[0][1] as { text: string }).text).toContain('ran nothing afterwards');
+
+    // A turn the finish check started stays "ours" even with a message added to it: no second check.
+    const again = setup({ suggestions: false, messages: [human('[Finish check] You changed files and ran nothing afterwards to check the change.'), ai('', ['edit_file']), steered, ai('Done.')] });
+    again.hooks.onTurnComplete(again.host);
+    await settle();
+    expect(again.emitted).toEqual([]);
+  });
 });

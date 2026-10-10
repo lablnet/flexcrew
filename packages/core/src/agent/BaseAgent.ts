@@ -81,6 +81,7 @@ export class BaseAgent implements AgentRuntime {
   onToolStart?: AgentRuntime['onToolStart'];
   onToolEnd?: AgentRuntime['onToolEnd'];
   onSteered?: AgentRuntime['onSteered'];
+  pendingSteering?: AgentRuntime['pendingSteering'];
   onSupervisorDelegate?: AgentRuntime['onSupervisorDelegate'];
 
   /**

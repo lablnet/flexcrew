@@ -65,6 +65,45 @@ export default async function steering(t) {
     assert.ok(later.length >= 1 && later.every(prompt => !prompt.includes('The user sent this while you were working')), 'Sent the normal way, it carries no steering note');
     assert.equal((await rows()).length, 0, 'The queue must be empty afterwards');
 
+    // ---- Cleared while joining: not delivered at all -------------------------------------------
+    S.script = [{ tool: 'run_shell', args: { command: 'sleep 2; echo cleared-step' } }, 'Finished without it.'];
+    let from = userPrompts.length;
+    void evaluate(`window.agentApi.sendMessage('do the slow thing')`);
+    await waitFor(async () => (await state()).processing, 'The third turn did not start');
+    await typeAndQueue('drop this message');
+    await waitFor(() => evaluate(`!!${steerButton}`), 'The third message must offer "Add to this turn"');
+    await evaluate(`${steerButton}.click(); true`);
+    await waitFor(async () => (await rows()).some(row => row.includes('Joining this turn')), 'The third message must be marked as joining');
+    await evaluate(`Array.from(document.querySelectorAll('[aria-label="Queued messages"] button')).find(button => button.textContent.trim() === 'Clear all').click(); true`);
+    await idle();
+    await sleep(900);
+    assert.ok(!userPrompts.slice(from).some(prompt => prompt.startsWith('drop this message')), 'A message cleared from the queue must not reach the agent');
+    assert.equal(await countOf('drop this message'), 0, 'A cleared message must not be in the conversation');
+    assert.equal((await state()).processing, false);
+
+    // ---- The user switches chats before the agent takes it: still exactly once -------------------
+    S.script = [{ tool: 'run_shell', args: { command: 'sleep 2; echo switched-step' } }, 'Finished in the background.'];
+    from = userPrompts.length;
+    void evaluate(`window.agentApi.sendMessage('work while I look elsewhere')`);
+    await waitFor(async () => (await state()).processing, 'The fourth turn did not start');
+    await typeAndQueue('one detail for later');
+    await waitFor(() => evaluate(`!!${steerButton}`), 'The fourth message must offer "Add to this turn"');
+    await evaluate(`${steerButton}.click(); true`);
+    await waitFor(async () => (await rows()).some(row => row.includes('Joining this turn')), 'The fourth message must be marked as joining');
+    await evaluate(`window.agentApi.newSession('build')`);
+    const elsewhere = (await state()).sessionName;
+    assert.notEqual(elsewhere, S.codeChat, 'Another chat must be open while the first one works');
+    // The first chat takes the message and finishes while it is not the open chat.
+    await waitFor(() => userPrompts.slice(from).some(prompt => prompt.startsWith('one detail for later')), 'The working chat must take the message though another chat is open', 20000);
+    await sleep(1500);
+    await showCodeChat(S.codeChat);
+    await idle();
+    await sleep(1200);
+    assert.equal(await countOf('one detail for later'), 1, 'A message taken while another chat was open must not be sent again on return');
+    assert.equal((await rows()).length, 0, 'It must not be waiting in the queue any more');
+    assert.equal((await state()).processing, false, 'Nothing further must start');
+    await t.api('deleteSession', elsewhere);
+
     // ---- Refused for another chat ---------------------------------------------------------------
     assert.ok(await evaluate(`window.agentApi.steerMessage('code-some-other-chat', 'x1', 'hello').then(() => false, () => true)`), 'A message for another chat must be refused');
     assert.equal(await evaluate(`window.agentApi.steerMessage(${JSON.stringify(S.codeChat)}, 'x2', 'hello')`), false, 'Nothing can be added when no turn is running');
@@ -73,5 +112,6 @@ export default async function steering(t) {
     await setComposer('');
     await evaluate(`window.agentApi.setPermissionMode(${JSON.stringify(modeBefore)})`);
   }
+  step('steering edge cases: a message cleared while joining is not delivered, and one taken while another chat is open is not sent again');
   step('steering: "Add to this turn" hands a waiting message to the running turn before its next step without stopping it; one the turn never reaches is sent the normal way; each exactly once');
 }

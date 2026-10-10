@@ -30,7 +30,7 @@ const UNSAFE = [
   'security find-generic-password -a me', 'bash deploy.sh', 'python3 -c "import os; os.remove(1)"', 'node -e "require(1)"', 'find . -name x | xargs rm', 'npm login', 'shutdown -h now', 'git remote set-url origin https://evil', 'rsync -a . host:/backup',
   // Options that turn a "read-only" command into a write or a program launch.
   'rg --pre ./evil.sh foo', 'rg --pre=./evil.sh foo .', 'rg -n --pre-glob "*.x" --pre ./e foo', 'sort -S 1 --compress-program=./evil.sh file', 'sort -o/etc/target file', 'sort -uo /path file',
-  'sort --output=out.txt in.txt', 'sort -o out.txt in.txt', 'tree -o/path', 'tree -a --output out.txt', 'uniq in.txt out.txt', 'file -C -m x', 'date -s "2020-01-01"', 'hostname evil',
+  'sort --output=out.txt in.txt', 'sort -o out.txt in.txt', 'sort --out=package.json /dev/null', 'sort --o=x a', 'sort --compress-prog=./evil.sh a', 'tree --out x', 'file --compile -m x', 'tree -o/path', 'tree -a --output out.txt', 'uniq in.txt out.txt', 'file -C -m x', 'date -s "2020-01-01"', 'hostname evil',
   // Spellings that tried to slip past the word patterns.
   '/bin/rm -rf x', '\\rm -rf x', 'echo x 1>file', 'echo x 2>>log', 'echo x &>file', 'echo x >&out.txt', 'ls >& log', 'git -C . push', 'git -c core.x=1 reset --hard', 'node --eval "1"', 'python3 -u -c "import os"', 'node -p "1"', 'perl -pe 1 file',
 ];
@@ -181,5 +181,29 @@ describe('Auto mode in the approval path', () => {
     const { savePermissionRules } = await import('../../../src/services/agent/permissionRules.js');
     savePermissionRules(tmp, { deny: { shell: ['git status*'] } });
     expect(await request(agent('ALLOW'), 'shell', 'git status')).toEqual([false, 'denied by permissions.json']);
+  });
+});
+
+/**
+ * Commands the read-only rule must not clear by itself, because an option makes them write a file
+ * or run a program. They may be left to the model (Auto mode) or always ask, but the deterministic
+ * "only reads" verdict, which a saved read-only rule relies on, must never be given.
+ */
+const NOT_READ_ONLY = [
+  // Long options abbreviated the way getopt accepts them.
+  'sort --out=package.json /dev/null', 'sort --outp x a', 'git diff --outpu=src/index.ts', 'git log --ext', 'git show --textc HEAD:a', 'rg --hostname-bin ./evil foo', 'rg --hostname-b=./evil foo', 'date --se 2020-01-01', 'file --comp -m x',
+  // The same options hidden in quotes or behind a backslash.
+  "git diff '--output=src/index.ts'", 'git diff "--output" x', "git log '--ext-diff'", "sort '--output=x' a", 'sort \\--output=x a', "rg '--pre=./evil.sh' foo", "git show '--textconv' HEAD:a",
+];
+
+describe('options that make a read-only command write or run something', () => {
+  it('are never cleared as "only reads"', () => {
+    for (const command of NOT_READ_ONLY) expect(classifyByRule(command)?.decision, command).not.toBe('allow');
+  });
+
+  it('do not make ordinary options of the same commands ask', () => {
+    for (const command of ['git log --oneline -5', 'git diff --stat', 'git diff --output-indicator-new=+', 'rg --pretty foo', 'sort --numeric-sort a.txt', 'sort --check a.txt', 'file --brief a.png', 'date --utc', "grep -rn 'TODO' src"]) {
+      expect(classifyByRule(command)?.decision, command).toBe('allow');
+    }
   });
 });

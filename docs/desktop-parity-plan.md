@@ -18,7 +18,7 @@ These pass with fakes (a fake `ssh`, fake CLI output, a fake model server) and n
 
 **Runs and chats**
 - [ ] Triggered runs take over the open chat; they should run in a background host without touching what you are looking at.
-- [ ] Live transcript events for a chat working in the background (the main window catches up from saved history when it is opened).
+- [x] A chat that is working in the background shows its running turn (the steps so far and the text being written) when it is opened.
 - [ ] `sessionName` on every `agent:*` call; `switchSession` and `setMode` are navigation and do not name chats.
 - [ ] VM and desktop-control: say that other chats wait for their turn.
 - [ ] Monitoring the pull request of a chat that is not open.

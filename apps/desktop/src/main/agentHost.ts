@@ -277,6 +277,8 @@ function routeInit(host: DesktopHost, args: Parameters<SessionModule['initAgent'
 /** A host became the open chat again: point shared fallbacks at it and show where it stands. */
 function showHost(host: DesktopHost): void {
   const agent = host.session.boot?.agent;
+  // The window missed what this chat's turn did while another chat was shown: its state carries that for a moment.
+  host.turns.markShown();
   host.turns.installHandlers();
   if (agent) {
     // Code that runs without a tool-call context falls back to these process-wide values.
@@ -286,6 +288,7 @@ function showHost(host: DesktopHost): void {
   pushState();
   emit('agent:processing', { processing: host.processing(), status: host.processing() ? 'working...' : undefined });
   host.turns.replayPendingInteractions();
+
   tellOpenChatWhatFinished();
 }
 
@@ -1271,6 +1274,7 @@ export function getCurrentState(): DesktopAgentState | null {
   return {
     ...projectAgentState(agentSession.boot.agent, agentSession.config, sessionStoreRoot(), schedules.viewingScheduleRun, agentSession.branches),
     processing: turns.processing,
+    liveTurn: turns.liveTurnForNewViewer(),
     sideChatGeneration: sideChat.generation,
     worktree: worktrees.state(),
     remote: agentSession.config?.remote ? { machine: agentSession.config.remote.connection.name, folder: agentSession.config.remote.folder } : undefined,

@@ -33,3 +33,15 @@ export function mergeLiveMessages(persisted: ChatMessage[], live: ChatMessage[])
   const leading = live.slice(0, liveUserIndex).filter((message) => !persistedIds.has(message.id));
   return [...persisted.slice(0, persistedIndex), ...leading, ...persisted.slice(persistedIndex), ...remaining];
 }
+
+/**
+ * The live items of a turn after a window that just opened the chat was given what the turn had
+ * shown so far: those first, then whatever arrived since, each item once (by id).
+ *
+ * @param earlier What the turn showed before this window was watching
+ * @param current What this window has received as events
+ */
+export function joinLiveItems(earlier: readonly ChatMessage[], current: readonly ChatMessage[]): ChatMessage[] {
+  const known = new Set(earlier.map((message) => message.id));
+  return [...earlier, ...current.filter((message) => !known.has(message.id))];
+}

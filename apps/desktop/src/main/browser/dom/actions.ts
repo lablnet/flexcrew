@@ -65,8 +65,35 @@ export function createDomActions(
     return ((node instanceof HTMLElement ? node.innerText : '') || node.textContent || '').trim();
   }
 
+  /**
+   * Choose a `<select>` option by value or visible text. Native dropdown popups are drawn outside
+   * the page, so neither clicks nor typing can reliably pick an option; setting it directly can.
+   */
+  function selectOption(element: HTMLSelectElement, value: string | undefined) {
+    const wanted = (value ?? '').trim();
+    const options = [...element.options];
+    const text = (option: HTMLOptionElement) => (option.textContent ?? '').trim();
+    const match =
+      options.find((option) => option.value === wanted) ??
+      options.find((option) => text(option) === wanted) ??
+      options.find((option) => text(option).toLowerCase() === wanted.toLowerCase()) ??
+      options.find((option) => wanted !== '' && text(option).toLowerCase().includes(wanted.toLowerCase()));
+    if (!match || match.disabled) {
+      const available = options.map((option) => '"' + text(option) + '"').slice(0, 30).join(', ');
+      throw new Error('No enabled option matches "' + wanted + '". Available options: ' + available);
+    }
+    element.focus();
+    const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set;
+    if (!setter) throw new Error('Target does not expose a native value setter.');
+    setter.call(element, match.value);
+    element.dispatchEvent(new Event('input', { bubbles: true }));
+    element.dispatchEvent(new Event('change', { bubbles: true }));
+    return { selector: selectors.selector(element), recordable: !selectors.sensitive(element) };
+  }
+
   /** Set the native input value and notify framework listeners without recording synthetic events. */
   function fill(element: Element, value: string | undefined) {
+    if (element instanceof HTMLSelectElement) return selectOption(element, value);
     if (!(element instanceof HTMLInputElement || element instanceof HTMLTextAreaElement)) {
       throw new Error('Target must be an input or textarea.');
     }

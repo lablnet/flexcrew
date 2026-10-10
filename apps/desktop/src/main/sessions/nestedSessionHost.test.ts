@@ -19,6 +19,7 @@ function setup(overrides: Partial<NestedSessionHostDeps> = {}) {
     working: () => true,
     markFinished: name => { log.push(`finished ${name}`); },
     recordNested: (parent, child) => { log.push(`nested ${child} under ${parent}`); },
+    forgetChat: name => { log.push(`forget ${name}`); },
     setTitle: async (name, title) => { log.push(`title ${name}: ${title}`); },
     lastReply: async () => 'All done.',
     leaveNote: (parent, note) => { notes.push({ parent, ...note }); },
@@ -59,10 +60,10 @@ describe('nested session host', () => {
   it('reopens the starting chat when the turn does not start or a step fails', async () => {
     const notStarted = setup({ startTurn: async () => false });
     expect(await notStarted.host.starter.start('code-1', request)).toMatchObject({ status: 'refused' });
-    expect(notStarted.log.at(-1)).toBe('open code-1');
+    expect(notStarted.log.slice(-2)).toEqual(['forget code-2', 'open code-1']);
     const failing = setup({ enableWorktree: async () => { throw new Error('no commits yet'); } });
     expect(await failing.host.starter.start('code-1', request)).toEqual({ status: 'refused', reason: 'no commits yet' });
-    expect(failing.log.at(-1)).toBe('open code-1');
+    expect(failing.log.slice(-2)).toEqual(['forget code-2', 'open code-1']);
     // Nothing is reported for a chat that never ran.
     await failing.host.turnEnded('code-2');
     expect(failing.notes).toEqual([]);

@@ -592,15 +592,22 @@ function uniqueChatName(mode: AgentMode): string {
 }
 const takenChatNames = new Set<string>();
 
+/** The chat open in the main window, for features that start another chat from it; null when none is ready or a scheduled run is shown. */
+function openChatFacts(): { name: string; mode: string; remote: boolean } | null {
+  const config = agentSession.config;
+  if (!config || schedules.viewingScheduleRun) return null;
+  return { name: config.sessionName || 'default', mode: config.agentMode ?? 'build', remote: !!config.remote };
+}
+
+/** Whether one more chat may start working: a new chat needs a free slot of its own, and the open chat's slot (if it works) is not free. */
+function atRunningCap(): boolean {
+  return hosts.running().length >= desktopSettings.store.read().preferences.maxRunningSessions;
+}
+
 /** "In a new chat" for a task spoken in a voice call: starts in the background and the call stays where it is. */
 export const voiceTasks = createVoiceTaskHost({
-  current: () => {
-    const config = agentSession.config;
-    if (!config || schedules.viewingScheduleRun) return null;
-    return { name: config.sessionName || 'default', mode: config.agentMode ?? 'build', remote: !!config.remote };
-  },
-  // A new chat needs a free slot of its own; the open chat's slot (if it works) is not free.
-  atCap: () => hosts.running().length >= desktopSettings.store.read().preferences.maxRunningSessions,
+  current: openChatFacts,
+  atCap: atRunningCap,
   newChatName: mode => uniqueChatName(mode as AgentMode),
   createChat: async (mode, name) => { await agentSession.createSession(mode as AgentMode, name, { keepWorkspace: true }); },
   // A turn resolves when it ends; the voice task only needs to know it is running.
@@ -682,14 +689,9 @@ setSessionDirectory(sessionNotes.directory);
 
 /** `start_session`: a task an agent starts in a chat of its own, listed under the chat that started it. */
 const nestedSessions = createNestedSessionHost({
-  open: () => {
-    const config = agentSession.config;
-    if (!config || schedules.viewingScheduleRun) return null;
-    return { name: config.sessionName || 'default', mode: config.agentMode ?? 'build', remote: !!config.remote };
-  },
+  open: openChatFacts,
   isNested: name => chatPlaces.isNested(name),
-  // A new chat needs a free slot of its own; the starting chat keeps the one it has.
-  atCap: () => hosts.running().length >= desktopSettings.store.read().preferences.maxRunningSessions,
+  atCap: atRunningCap,
   newChatName: mode => uniqueChatName(mode as AgentMode),
   createChat: async (mode, name) => { await agentSession.createSession(mode as AgentMode, name, { keepWorkspace: true }); },
   canUseWorktree: () => {
@@ -703,6 +705,7 @@ const nestedSessions = createNestedSessionHost({
   working: () => turns.processing,
   markFinished: name => hosts.markFinished(name),
   recordNested: (parent, child) => chatPlaces.recordNested(parent, child),
+  forgetChat: name => { chatPlaces.forget(name); takenChatNames.delete(name); },
   setTitle: async (name, title) => { await agentSession.renameSession(name, title); },
   // Read from the live agent while it is still there (the save of the last message may not have landed yet).
   lastReply: async name => {

@@ -375,6 +375,7 @@ export function App() {
       }}
       canRunCommands={modeRunsCommands(agent.state.agentMode) && !agent.state.viewingScheduleRun}
       titles={titleApi}
+      activity={activity}
       prompts={prompts.inline}
       branching={messageBranching}
       queue={messageQueue}

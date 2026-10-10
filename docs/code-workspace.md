@@ -769,6 +769,25 @@ full test run), and a slow command is no longer cut off when it takes longer tha
 - This applies to commands on this computer. In Cowork chats (commands run in the VM) and in chats
   on another machine, a command is still stopped at its time limit.
 
+## The agent can come back to something later
+
+Some things are not ready when the agent looks: a deploy still rolling out, a CI run, a server that
+is still starting. The agent no longer has to wait inside its turn or ask you to remind it.
+
+- **A wake-up.** The agent sets a time between 1 and 60 minutes and writes itself a note. Its turn
+  ends and the chat is free. A notice under the chat's header says when FlexCrew will continue by
+  itself and shows the note. When the time comes, the agent continues with its note. **Cancel** on
+  the notice drops it. A chat has one wake-up at a time.
+- **A watch.** For a command running in the background, the agent can ask to be told when it prints
+  a certain text ("ready on port 3000"), without waiting for the command to end. It gives a time
+  limit and is told if the text has not appeared by then.
+- **Stop** cancels both. A new message from you does not: if you have sent the agent somewhere else
+  by the time it is woken, it reports what the check found in a line and carries on with your
+  request.
+- While a wake-up or a watch is pending the chat counts as working (it shows as running in the chat
+  list and uses one of your "maximum running chats").
+- FlexCrew starts at most 5 turns in a row by itself before you write again.
+
 ## Connector tools loaded when needed
 
 Every connector and plugin adds tools, and each tool's full description is normally sent to the

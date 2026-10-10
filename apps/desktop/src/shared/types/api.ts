@@ -570,6 +570,8 @@ export interface AgentApi {
   setPullRequestHostKind: (host: string, kind: string) => Promise<import('./pullRequest.js').PullRequestView>;
   mergePullRequestWhenReady: (chat?: string) => Promise<import('./pullRequest.js').PullRequestView>;
   setPullRequestAutoFix: (on: boolean, chat?: string) => Promise<import('./pullRequest.js').PullRequestView>;
+  /** Cancel the wake-up the agent of this (open) chat set. Resolves false when there was none. */
+  cancelWakeUp: (sessionName: string) => Promise<boolean>;
   /** Add a waiting message to the running turn of the chat it was written in. Resolves false when the turn cannot take it. */
   steerMessage: (sessionName: string, id: string, text: string) => Promise<boolean>;
   /** Take back a message added to the running turn that the agent has not taken yet. */

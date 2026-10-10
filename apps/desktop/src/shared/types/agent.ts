@@ -55,6 +55,8 @@ export interface DesktopAgentState {
   remote?: { machine: string; folder: string };
   /** Messages other chats left for this one, and whether this chat refuses them. */
   sessionNotes?: { notes: import('@flexcrew/core/services/sessions/noteMessage.js').SessionNote[]; blocked: boolean };
+  /** A wake-up the chat's agent set and that has not fired yet (it will continue by itself then). */
+  wakeUp?: import('@flexcrew/core/services/agent/wakeUps.js').PendingWakeUp | null;
   /** Set while the chat is held at a spending limit, waiting for Resume or a raised limit. */
   budgetPause: { key: string; message: string } | null;
   /** Available skills for quick mention and loading via @mentions. */

@@ -17,6 +17,7 @@ import { useSessionActions } from './hooks/useSessionActions.js';
 import { useMessageBranching } from './hooks/useMessageBranching.js';
 import { useMessageQueue } from '@flexcrew/ui';
 import { useSteering } from './hooks/useSteering.js';
+import { WakeUpBanner } from './components/shell/WakeUpBanner.js';
 import { sendTabFor } from './lib/navigation.js';
 import { isSlashCommand, type DesktopQueuedMessage } from './lib/desktopQueue.js';
 import { ipcErrorMessage } from './lib/ipcError.js';
@@ -538,6 +539,8 @@ export function App() {
         <PopoutHost key={pane} title={`FlexCrew · ${PANE_TITLES[pane]}`} onClosed={() => windowClosed(pane)}>{renderPane(pane, true, true)}</PopoutHost>
       ))}
       <BudgetPauseBanner pause={agent.state.budgetPause} sessionName={agent.state.sessionName} />
+      {/* The spending-limit banner uses the same place and matters more: only one of the two shows. */}
+      {!agent.state.budgetPause && <WakeUpBanner wakeUp={agent.state.wakeUp} sessionName={agent.state.sessionName} />}
       <SessionNotesBanner notes={agent.state.sessionNotes?.notes ?? []} />
       <WorktreeLossDialog pending={sessionActions.worktreeLoss.pending} busy={sessionActions.worktreeLoss.busy} error={sessionActions.worktreeLoss.error}
         onConfirm={() => void sessionActions.worktreeLoss.confirm()} onKeep={sessionActions.worktreeLoss.keep} />

@@ -611,6 +611,7 @@ const agentApi = {
   startNestedSession: (sessionName: string, task: { title: string; prompt: string; worktree: boolean }) => ipcRenderer.invoke('nested-session:start', sessionName, task),
   setSessionNotesBlocked: (blocked: boolean) => ipcRenderer.invoke('session-notes:set-blocked', blocked),
   // A chat held at a spending limit: continue once, or raise the limit that was reached.
+  cancelWakeUp: (sessionName: string): Promise<boolean> => ipcRenderer.invoke('agent:cancel-wake-up', sessionName),
   resumeBudget: (sessionName?: string) => ipcRenderer.invoke('agent:budget-resume', sessionName),
   raiseBudgetLimit: (sessionName?: string) => ipcRenderer.invoke('agent:budget-raise', sessionName),
   // Screenshots into chat. The host stages the image for the open chat and returns the attachment.

@@ -5,14 +5,13 @@ import {
   buildPackageScriptCommand,
   readPackageScripts,
 } from '../../utils/projectRunner.js';
-import {
-  executeToolCommand,
-  formatWorkflowCommandResult,
-} from '../../execution/toolContext.js';
+import { formatWorkflowCommandResult } from '../../execution/toolContext.js';
+import { runKeepingLongCommand, startInBackground } from './longCommand.js';
 
 const runProjectScriptSchema = z.object({
   script: z.string().describe('Script name from package.json (e.g. dev, build, test) or Makefile target'),
-  timeout_seconds: z.number().optional().describe('Command timeout in seconds, defaults to 120'),
+  timeout_seconds: z.number().optional().describe('Command timeout in seconds, defaults to 120. On this computer, a script still running then continues in the background and you are told when it ends.'),
+  run_in_background: z.boolean().optional().describe('Start the script and return at once (a dev server, a watcher, a long build). You are told when it ends. Only for scripts that run on this computer.'),
 });
 
 export class RunProjectScriptTool extends CoreTool<typeof runProjectScriptSchema> {
@@ -25,6 +24,7 @@ export class RunProjectScriptTool extends CoreTool<typeof runProjectScriptSchema
   async _call({
     script,
     timeout_seconds = 120,
+    run_in_background = false,
   }: z.infer<typeof runProjectScriptSchema>): Promise<string> {
     const root = this.workspace.root;
     const pkg = readPackageScripts(root);
@@ -43,7 +43,9 @@ export class RunProjectScriptTool extends CoreTool<typeof runProjectScriptSchema
       return `[DENIED BY USER] ${message || 'Command execution was denied.'}`;
     }
 
-    const result = await executeToolCommand(command, this.workspace, timeout_seconds);
+    if (run_in_background) return startInBackground(command, this.workspace);
+    const { result, moved } = await runKeepingLongCommand(command, this.workspace, timeout_seconds);
+    if (moved) return moved;
     return formatWorkflowCommandResult(`Ran script "${script}"`, command, result);
   }
 }

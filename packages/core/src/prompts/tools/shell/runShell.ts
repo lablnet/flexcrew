@@ -14,7 +14,7 @@ export const RUN_SHELL_TOOL_DESCRIPTION =
  */
 export const LONG_COMMAND_RULE =
   'Do not sit and wait on long commands. Give run_shell a timeout that fits the command (a few minutes for an install, a build or a full test run), or set run_in_background when you can do other work meanwhile or the command never ends by itself (a dev server, a watcher). ' +
-  'A host command that passes its timeout keeps running in the background. Either way you are told when it ends, in a message that starts with "[Background work finished]" and carries the end of its output: never poll it, sleep or run it again. ' +
+  'run_tests and run_project_script take run_in_background as well, and like typecheck and lint they are not cut off at their timeout. A host command that passes its timeout keeps running in the background. Either way you are told when it ends, in a message that starts with "[Background work finished]" and carries the end of its output: never poll it, sleep or run it again. ' +
   'Carry on with other work, or tell the user what is running and end your turn. Read its output so far with get_background_task_output only when you need it to go on, and stop it with stop_background_task when it is no longer needed. To continue when a background command prints something (a server saying it is ready), use watch_background_task; to look at something outside your control again later (a deploy, a CI run), use wake_me_later.';
 
 /** How the agent learns what a background command printed, depending on whether the host can tell it. */

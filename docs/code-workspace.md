@@ -766,6 +766,8 @@ full test run), and a slow command is no longer cut off when it takes longer tha
   them. A command you stop reports nothing. **Stop** on a turn does not end a command that already
   moved to the background.
 - After you press Stop, nothing starts by itself until you write again.
+- The same holds for the agent's test runs, typecheck, lint and project scripts. A test run that
+  moved to the background reports the end of its output when it finishes, not the results card.
 - This applies to commands on this computer. In Cowork chats (commands run in the VM) and in chats
   on another machine, a command is still stopped at its time limit.
 

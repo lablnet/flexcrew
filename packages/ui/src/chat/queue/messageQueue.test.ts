@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import {
   EMPTY_QUEUE,
   MAX_QUEUED_PER_CHAT,
+  canSteer,
   clearChat,
+  clearSteering,
   enqueue,
   isSendNowKey,
   moveUp,
@@ -15,6 +17,7 @@ import {
   remove,
   restore,
   resume,
+  setSteering,
   type MessageQueueState,
   type QueuedMessage,
 } from './messageQueue.js';
@@ -130,5 +133,33 @@ describe('message queue admission', () => {
     expect(isSendNowKey({ ...key, ctrlKey: true })).toBe(true);
     expect(isSendNowKey({ ...key, ctrlKey: true, shiftKey: true })).toBe(false);
     expect(isSendNowKey({ ...key, key: 'a', metaKey: true })).toBe(false);
+  });
+});
+
+describe('adding a waiting message to the running turn', () => {
+  it('allows plain text only, never a command, a file or a message already handed over', () => {
+    expect(canSteer(message('a'), false)).toBe(true);
+    expect(canSteer(message('a'), true)).toBe(false);
+    expect(canSteer(message('a', 'chat-a', { attachments: ['file'] }), false)).toBe(false);
+    expect(canSteer(message('a', 'chat-a', { text: '   ' }), false)).toBe(false);
+    expect(canSteer(message('a', 'chat-a', { steering: true }), false)).toBe(false);
+  });
+
+  it('marks one message and keeps its place in the queue', () => {
+    const state = setSteering(queue(message('a'), message('b')), 'b', true);
+    expect(queuedFor(state, 'chat-a').map(item => [item.id, !!item.steering])).toEqual([['a', false], ['b', true]]);
+    // Taking the mark off again, and marking an unknown message, change nothing else.
+    expect(queuedFor(setSteering(state, 'b', false), 'chat-a').some(item => item.steering)).toBe(false);
+    expect(setSteering(state, 'missing', true)).toBe(state);
+  });
+
+  it('makes what the turn did not take an ordinary waiting message again, for that chat only', () => {
+    let state = queue(message('a'), message('b', 'chat-b'));
+    state = setSteering(setSteering(state, 'a', true), 'b', true);
+    state = clearSteering(state, 'chat-a');
+    expect(queuedFor(state, 'chat-a')[0].steering).toBeUndefined();
+    expect(queuedFor(state, 'chat-b')[0].steering).toBe(true);
+    // Still first in line: it goes out the normal way.
+    expect(nextFor(state, 'chat-a')?.id).toBe('a');
   });
 });

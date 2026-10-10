@@ -1,3 +1,4 @@
+import { pendingWakeUp } from '@flexcrew/core/services/agent/wakeUps.js';
 import { sessionRuntimes, todayUsage } from './sessionRuntimes.js';
 import { ZERO_USAGE, describeBudgetBreach } from '@flexcrew/core/services/budget/usageBudget.js';
 import type { BranchStore } from '@flexcrew/core/services/session/conversationBranches.js';
@@ -205,6 +206,7 @@ export function buildAgentState(agent: AgentInstance, config: AgentConfig, sessi
     todos: agent.scope ? [...agent.scope.todos] : getSessionTodos(),
     usage: sessionUsage(config.sessionName),
     budgetPause: budgetPause(config.sessionName),
+    wakeUp: pendingWakeUp(config.sessionName || 'default'),
     skills: listSkillsForState(workspaceDir, config, agent),
     designDocument: mode === 'design' ? loadDesignDocument(config, sessionRoot) : null,
     diagramDocument: mode === 'diagram' ? loadDiagramDocument(config, sessionRoot) : null,

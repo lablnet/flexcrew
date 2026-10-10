@@ -13,9 +13,12 @@ export function getPermissionsPath(projectRoot: string): string {
 export function loadPermissionRules(projectRoot: string): PermissionRules {
   const filePath = getPermissionsPath(projectRoot);
   const parsed = readJsonFile<Partial<PermissionRules>>(filePath, DEFAULT_RULES);
+  // The file can be edited by hand: only short strings are kept as read-only families.
+  const families = Array.isArray(parsed.allowReadOnly) ? parsed.allowReadOnly.filter((family): family is string => typeof family === 'string' && family.length > 0 && family.length <= 60).slice(0, 200) : [];
   return {
     allow: parsed.allow || {},
     deny: parsed.deny || {},
+    ...(families.length > 0 ? { allowReadOnly: families } : {}),
   };
 }
 

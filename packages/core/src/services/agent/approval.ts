@@ -6,6 +6,7 @@ import { isIntegrationConfig } from '../connectors/agentPolicy.js';
 import { currentAgentScope } from '../../agent/scope.js';
 import { classifyCommand, recordAutoDecision } from './autoClassifier.js';
 import { askSafetyCheck, lastUserRequest } from './safetyCheck.js';
+import { allowedByReadOnlyFamilies } from './allowSuggestions.js';
 import { PLAN_MODE_DENIAL, permissionModeDecision, requiresExplicitDecision } from './approvalPolicy.js';
 
 let _handler: ApprovalHandler | null = null;
@@ -48,6 +49,8 @@ export async function requestApproval(
       ? targets.map((target) => evaluatePermission(type, target, rules, true))
       : [evaluatePermission(type, details, rules)];
     if (decisions.includes('deny')) return [false, 'denied by permissions.json'];
+    // A read-only family the user chose to always allow; the command is checked as read-only again right here.
+    if (!explicit && type === 'shell' && allowedByReadOnlyFamilies(details, rules)) return [true, 'allowed by a saved rule for read-only commands'];
     if (!explicit && decisions.length && decisions.every((decision) => decision === 'allow')) {
       return [true, 'allowed by permissions.json'];
     }

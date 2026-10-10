@@ -49,6 +49,8 @@ export interface AgentConfig {
   pluginDirs?: string[];
   /** "Worktree branch prefix" setting, for worktrees a specialist is given. */
   worktreeBranchPrefix?: string;
+  /** The agent keeps notes between chats of a project (default on); off removes its memory tools and the list of notes. */
+  agentMemory?: boolean;
   /** Auto-compact conversation when context usage crosses the threshold (default: true). */
   autoCompact?: boolean;
   /** Show the model many connector and plugin tools by name only and let it load them (default on). */

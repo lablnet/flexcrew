@@ -9,18 +9,21 @@
  */
 import { truncateText, untrustedPageContent } from './untrustedContent.js';
 
-export type FinishedWorkKind = 'specialist' | 'task';
+export type FinishedWorkKind = 'specialist' | 'task' | 'reminder' | 'watch';
 export type FinishedWorkOutcome = 'finished' | 'failed';
 
 /** One piece of background work that ended. */
 export interface FinishedWork {
   id: string;
   kind: FinishedWorkKind;
-  /** The specialist's name or the command that ran. */
+  /** The specialist's name, the command that ran, or a short name for a wake-up. */
   title: string;
+  /** For a watch: `finished` means the text appeared, `failed` that the time ran out first. */
   outcome: FinishedWorkOutcome;
-  /** A specialist's report, or the end of a command's output. */
+  /** A specialist's report, the end of a command's output, or the agent's note to itself. */
   text: string;
+  /** For a watch: the text that was waited for. */
+  detail?: string;
   /** When it ended, as an ISO time. */
   at: string;
 }
@@ -186,14 +189,29 @@ export function forgetBackgroundWork(owner: string): void {
   chats.delete(owner);
 }
 
+/** Command output is whatever the program printed; it is data, never an instruction. */
+function fencedOutput(head: string, output: string): string {
+  return output.trim() ? untrustedPageContent(`${head} The end of its output:`, truncateText(output.slice(-BACKGROUND_WORK_LIMITS.outputChars), BACKGROUND_WORK_LIMITS.outputChars)) : `${head} It printed nothing.`;
+}
+
 function describe(item: FinishedWork): string {
-  if (item.kind === 'specialist') {
-    const head = `Specialist "${item.title}" (${item.id}) ${item.outcome === 'finished' ? 'finished' : 'failed'}.`;
-    return `${head} Its report:\n\n${truncateText(item.text, BACKGROUND_WORK_LIMITS.reportChars)}`;
+  const command = `\`${truncateText(item.title, 200)}\``;
+  switch (item.kind) {
+    case 'specialist':
+      return `Specialist "${item.title}" (${item.id}) ${item.outcome === 'finished' ? 'finished' : 'failed'}. Its report:\n\n${truncateText(item.text, BACKGROUND_WORK_LIMITS.reportChars)}`;
+    case 'task':
+      return fencedOutput(`Background command ${item.id} (${command}) ${item.outcome === 'finished' ? 'finished' : 'failed'}.`, item.text);
+    case 'reminder':
+      // The note is the agent's own words to itself, written earlier in this chat.
+      return `The wake-up you set (${item.id}) is due. Your note to yourself:\n\n${truncateText(item.text, BACKGROUND_WORK_LIMITS.reportChars)}`;
+    case 'watch':
+      return fencedOutput(
+        item.outcome === 'finished'
+          ? `Watch ${item.id}: the command ${command} printed the text you were waiting for ("${item.detail ?? ''}"). It is still running unless its output says otherwise.`
+          : `Watch ${item.id}: the command ${command} did not print "${item.detail ?? ''}" in the time you gave. It may still be running.`,
+        item.text,
+      );
   }
-  const head = `Background command ${item.id} (\`${truncateText(item.title, 200)}\`) ${item.outcome === 'finished' ? 'finished' : 'failed'}.`;
-  // Command output is whatever the program printed; it is data, never an instruction.
-  return item.text.trim() ? untrustedPageContent(`${head} The end of its output:`, truncateText(item.text.slice(-BACKGROUND_WORK_LIMITS.outputChars), BACKGROUND_WORK_LIMITS.outputChars)) : `${head} It printed nothing.`;
 }
 
 /**
@@ -220,7 +238,8 @@ export function isWakeMessage(text: string): boolean {
 
 /** One line for the user in place of a wake message's full text. */
 export function wakeMessageSummary(text: string): string {
-  const titles = [...text.matchAll(/^(?:Specialist "(.+?)" \(|Background command \S+ \(`(.+?)`\) )/gm)].map((match) => match[1] ?? match[2]);
+  const titles = [...text.matchAll(/^(?:Specialist "(.+?)" \(|Background command \S+ \(`(.+?)`\) |(The wake-up you set) |Watch \S+: the command `(.+?)` )/gm)]
+    .map((match) => match[1] ?? match[2] ?? (match[3] ? 'a wake-up the agent set' : match[4]));
   if (titles.length === 0) return 'Background work finished';
   return `Background work finished: ${titles.slice(0, 3).join(', ')}${titles.length > 3 ? ` and ${titles.length - 3} more` : ''}`;
 }

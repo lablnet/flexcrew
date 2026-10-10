@@ -2,6 +2,10 @@ import { abortScopeRun, beginScopeRun, endScopeRun, type AgentScope } from '@fle
 import { sessionRuntimes } from './sessionRuntimes.js';
 import { clearFinishedSubagentsFor } from '@flexcrew/core/services/agent/subagentRegistry.js';
 import { isWakeMessage } from '@flexcrew/core/services/agent/backgroundWork.js';
+import { isAutomaticMessage } from '@flexcrew/core/services/agent/automaticMessages.js';
+import { addSteering, takeSteering, withdrawSteering, type SteeringTarget } from '@flexcrew/core/services/agent/steering.js';
+import { approvalHistory, saveReadOnlyFamilies, type AllowSuggestion } from '@flexcrew/core/services/agent/allowSuggestions.js';
+import { loadPermissionRules } from '@flexcrew/core/services/agent/permissionRules.js';
 import { randomUUID } from 'node:crypto';
 import { mentionedSkillNames } from '@flexcrew/core/services/skills/SkillMentions.js';
 import { skillInfoForRole } from '@flexcrew/core/services/skills/SkillAccess.js';
@@ -108,6 +112,17 @@ export function createDesktopTurns({
   let sideTurnId: string | undefined;
   let approvalSession = createApprovalSessionState();
   const sessionStoreRoot = getDesktopAppRoot;
+
+  /** A slash command is running (it holds the chat like a turn, but is not one the user can add to). */
+  let commandTurn = false;
+
+  /**
+   * Every way a turn ends goes through here: what it did not take is not delivered by the host.
+   * The window still holds those messages and sends them the normal way, so each arrives once.
+   */
+  function dropUntakenSteering(agent: SteeringTarget): void {
+    takeSteering(agent);
+  }
 
   function msgId(): string {
     return Date.now() + '-' + Math.random().toString(36).slice(2, 9);
@@ -244,7 +259,34 @@ export function createDesktopTurns({
       approvalSession,
       session.config.projectRoot
     );
+    // Counted so a read-only command the user keeps allowing can be offered as a saved rule.
+    if (result[0] && pending.type === 'shell') approvalHistory.record(session.config.projectRoot, pending.details);
     pending.settle(result);
+  }
+
+  /** The shell command a waiting approval asks about, or undefined when there is no such approval. */
+  function waitingShellCommand(id: string): string | undefined {
+    const pending = prompts.list().find(item => item.kind === 'approval' && item.id === id);
+    return pending?.kind === 'approval' && pending.type === 'shell' ? pending.details : undefined;
+  }
+
+  /** What "always allow" can be offered for a waiting approval (a read-only command allowed often enough), or null. */
+  function allowSuggestion(id: string): AllowSuggestion | null {
+    const command = waitingShellCommand(id);
+    if (!command || !session.config) return null;
+    return approvalHistory.suggestion(session.config.projectRoot, command, loadPermissionRules(session.config.projectRoot));
+  }
+
+  /**
+   * The user took the suggestion: save the read-only families of the waiting command and allow it.
+   * What is saved is worked out here again from the command itself; the window names only the approval.
+   */
+  function allowReadOnlyAlways(id: string): boolean {
+    const command = waitingShellCommand(id);
+    if (!command || !session.config || !allowSuggestion(id)) return false;
+    if (!saveReadOnlyFamilies(session.config.projectRoot, command)) return false;
+    resolveApproval(id, 'once');
+    return true;
   }
 
   function resolveQA(id: string, answers: Record<string, string>): void {
@@ -328,7 +370,8 @@ export function createDesktopTurns({
       const wake = isWakeMessage(text);
       // Helpers that finished in an earlier turn are no longer news.
       if (!wake) clearFinishedSubagentsFor(session.config.sessionName || 'default');
-      emit('agent:turn-start', { wake });
+      // `automatic`: FlexCrew sent this message itself, so it is not the user speaking.
+      emit('agent:turn-start', { wake, automatic: isAutomaticMessage(text) });
       emit('agent:processing', { processing: true, status: 'thinking...' });
     }
 
@@ -380,6 +423,8 @@ export function createDesktopTurns({
       );
 
       const signal = beginRun();
+      // A command is an action, not a conversation the user can add to: nothing is steered into it.
+      commandTurn = true;
       try {
         const ctx = buildCommandContext(
           session.boot,
@@ -400,6 +445,8 @@ export function createDesktopTurns({
         }
       } finally {
         session.boot.agent.saveHistory();
+        commandTurn = false;
+        dropUntakenSteering(session.boot.agent);
         endRun();
         processing = false;
         emit('agent:processing', { processing: false });
@@ -447,6 +494,15 @@ export function createDesktopTurns({
         });
         publishTurn('agent:tool-start', { action: 'Supervisor', target: `delegating to ${toRole}` });
       };
+
+      // A message the user added to this turn was just handed to the model: show it where it landed
+      // and tell the window, which stops treating it as waiting.
+      if (!side) {
+        agent.onSteered = (steered) => {
+          for (const message of steered) appendLiveMessage({ id: message.id, role: 'user', content: message.text, kind: 'text', timestamp: new Date().toISOString() });
+          emit('agent:steered', { sessionName: session.config?.sessionName, ids: steered.map((message) => message.id) });
+        };
+      }
 
       // Calls of one model reply run at the same time, so each result is labelled by its own call.
       const labelsByCall = new Map<string, string>();
@@ -617,6 +673,8 @@ export function createDesktopTurns({
       delete agent.onToolStart;
       delete agent.onToolEnd;
       delete agent.onSupervisorDelegate;
+      delete agent.onSteered;
+      dropUntakenSteering(agent);
       endRun();
       localToolTurn = false;
       processing = false;
@@ -704,11 +762,28 @@ export function createDesktopTurns({
       await trackTurn(() => runTurn(text, staged, attachments, undefined, undefined, undefined, () => { accepted = true; }));
       return accepted;
     },
+    /**
+     * Add a message to the turn that is running, without stopping it. False when there is no turn
+     * of this chat's own agent to add it to (idle, a side chat's turn, a local CLI agent's turn, a
+     * slash command, which may run a turn of its own that reports nothing back to the window).
+     */
+    steer(id: string, text: string): boolean {
+      const agent = session.boot?.agent;
+      if (!agent || !processing || sideTurnActive || localToolTurn || commandTurn) return false;
+      return addSteering(agent, { id, text });
+    },
+    /** Take back a message added to the running turn that the agent has not taken yet. */
+    withdrawSteer(id: string): boolean {
+      const agent = session.boot?.agent;
+      return !!agent && withdrawSteering(agent, id);
+    },
     sendSideMessage: (text: string, side: SideTurn, attachments?: MessageAttachment[]) => runTurn(text, undefined, attachments, side),
     editMessage,
     interruptAgent,
     requestCoworkFolderPermission,
     resolveApproval,
+    allowSuggestion,
+    allowReadOnlyAlways,
     resolveQA,
     cancelQA,
     resetInteractions,

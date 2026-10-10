@@ -281,6 +281,7 @@ function showHost(host: DesktopHost): void {
   pushState();
   emit('agent:processing', { processing: host.processing(), status: host.processing() ? 'working...' : undefined });
   host.turns.replayPendingInteractions();
+  tellOpenChatWhatFinished();
 }
 
 /** Events of the open chat go to the window; a background chat only updates the activity summary. */
@@ -880,7 +881,20 @@ export function interruptSession(sessionName: unknown): SessionActivity {
 }
 
 // Forwarders: each call goes to the chat that is open at that moment.
-const initAgent: SessionModule['initAgent'] = (...args) => agentSession.initAgent(...args);
+const initAgent: SessionModule['initAgent'] = async (...args) => {
+  const state = await agentSession.initAgent(...args);
+  tellOpenChatWhatFinished();
+  return state;
+};
+
+/**
+ * A chat was opened: if work it left in the background ended while it had no live agent (the app
+ * was closed, or the chat was), it is told now. A chat with nothing waiting is left alone.
+ */
+function tellOpenChatWhatFinished(): void {
+  const name = hosts.active.sessionName();
+  if (name) setImmediate(() => backgroundWake.check(name));
+}
 const setAgentMode: SessionModule['setAgentMode'] = (...args) => agentSession.setAgentMode(...args);
 /** Turns produced outside agent runs (voice captions); deferred while a turn runs, then published. */
 const externalTurns = new ExternalTurnWriter({
@@ -967,7 +981,11 @@ export const renameSession: SessionModule['renameSession'] = (...args) => agentS
 export const setSessionPinned: SessionModule['setSessionPinned'] = (...args) => agentSession.setSessionPinned(...args);
 export const setSessionArchived: SessionModule['setSessionArchived'] = (...args) => agentSession.setSessionArchived(...args);
 export const searchSessions: SessionModule['searchSessions'] = (...args) => agentSession.searchSessions(...args);
-export const switchSession: SessionModule['switchSession'] = (...args) => agentSession.switchSession(...args);
+export const switchSession: SessionModule['switchSession'] = async (...args) => {
+  const state = await agentSession.switchSession(...args);
+  tellOpenChatWhatFinished();
+  return state;
+};
 export const createSession: SessionModule['createSession'] = (...args) => agentSession.createSession(...args);
 export const loadSessionMessages: SessionModule['loadSessionMessages'] = (...args) => agentSession.loadSessionMessages(...args);
 export const switchMessageVersion: SessionModule['switchMessageVersion'] = (...args) => agentSession.switchMessageVersion(...args);

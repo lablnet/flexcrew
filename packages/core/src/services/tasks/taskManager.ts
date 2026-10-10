@@ -1,9 +1,10 @@
-import { activeTasks } from './activeTasks.js';
+import { activeTasks, watchedTasks } from './activeTasks.js';
 import { BackgroundTask } from '../../types/task.js';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { getBackgroundTasksFile, getTasksDir } from '../../paths/flexcrewPaths.js';
 import { readJsonFile, writeJsonFile } from '../../services/workspace/jsonFileStore.js';
+import { reportFinishedWork } from '../agent/backgroundWork.js';
 
 /** True if a process with this pid is currently alive. */
 function isPidAlive(pid?: number): boolean {
@@ -36,13 +37,51 @@ export function loadPersistedBackgroundTasks(): void {
 
   for (const task of parsed) {
     if (activeTasks.has(task.id)) continue;
-    if (task.status === 'running') {
-      // The process may have died while the app was closed — verify.
-      task.status = isPidAlive(task.pid) ? 'running' : 'stopped';
-    }
+    const wasRunning = task.status === 'running';
     activeTasks.set(task.id, task);
+    // A command that was running when the app closed is not watched by a child handle any more:
+    // one that has ended is reported now, one that still runs is watched by its process id.
+    if (wasRunning) { recovered.add(task.id); watchedTasks.add(task.id); }
   }
+  settleRecoveredTasks();
   persistBackgroundTasks();
+  if (recovered.size > 0 && !recoveryTimer) {
+    recoveryTimer = setInterval(settleRecoveredTasks, RECOVERY_POLL_MS);
+    recoveryTimer.unref?.();
+  }
+}
+
+/** Running commands this run of the app did not start, so their end is seen only by their process id going away. */
+const recovered = new Set<string>();
+let recoveryTimer: ReturnType<typeof setInterval> | undefined;
+const RECOVERY_POLL_MS = 2_000;
+
+/** What the chat is told about a command whose end nobody was watching. */
+export const UNWATCHED_EXIT_NOTE = 'FlexCrew was not running it any more when it ended, so whether it succeeded is not known: read its output.';
+
+/**
+ * Mark recovered commands whose process is gone as ended and tell their chat. The exit status of
+ * such a command cannot be known, so it is reported as ended, never as succeeded.
+ */
+function settleRecoveredTasks(): void {
+  let changed = false;
+  for (const id of [...recovered]) {
+    const task = activeTasks.get(id);
+    if (!task || task.status !== 'running') { recovered.delete(id); watchedTasks.delete(id); continue; }
+    if (isPidAlive(task.pid)) continue;
+    recovered.delete(id);
+    watchedTasks.delete(id);
+    task.status = 'stopped';
+    changed = true;
+    if (task.owner && task.root) {
+      reportFinishedWork(task.owner, { id: task.id, kind: 'task', title: task.command, outcome: 'finished', text: readBackgroundTaskOutput(task.root, task.id), detail: UNWATCHED_EXIT_NOTE });
+    }
+  }
+  if (changed) persistBackgroundTasks();
+  if (recovered.size === 0 && recoveryTimer) {
+    clearInterval(recoveryTimer);
+    recoveryTimer = undefined;
+  }
 }
 
 /** A task a caller scoped to `root` may see: started in that folder, or without a recorded folder (older tasks, app sessions). */
@@ -52,7 +91,8 @@ const inScope = (task: BackgroundTask, root?: string): boolean => root === undef
 export function listBackgroundTasks(root?: string): BackgroundTask[] {
   let changed = false;
   for (const task of activeTasks.values()) {
-    if (task.status === 'running' && !isPidAlive(task.pid)) {
+    // A watched task is settled by its watcher, which also reports its end to the chat.
+    if (task.status === 'running' && !watchedTasks.has(task.id) && !isPidAlive(task.pid)) {
       task.status = 'stopped';
       changed = true;
     }

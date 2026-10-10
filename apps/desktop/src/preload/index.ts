@@ -610,6 +610,11 @@ const agentApi = {
     ipcRenderer.on('agent:steered', sub);
     return () => ipcRenderer.removeListener('agent:steered', sub);
   },
+  onAutoMessage: (cb: (event: { sessionName: string; text: string }) => void) => {
+    const sub = (_: unknown, event: { sessionName: string; text: string }) => cb(event);
+    ipcRenderer.on('agent:auto-message', sub);
+    return () => ipcRenderer.removeListener('agent:auto-message', sub);
+  },
   onPullRequestEvent: (cb: (event: { kind: 'fix' | 'stopped'; sessionName: string; text: string }) => void) => {
     const sub = (_: unknown, event: { kind: 'fix' | 'stopped'; sessionName: string; text: string }) => cb(event);
     ipcRenderer.on('pr:event', sub);

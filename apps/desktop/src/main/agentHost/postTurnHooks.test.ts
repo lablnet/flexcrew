@@ -62,9 +62,9 @@ describe('post-turn hooks', () => {
     hooks.onTurnComplete(host);
     await settle();
     expect(emitted).toHaveLength(1);
-    const [channel, payload] = emitted[0] as [string, { kind: string; sessionName: string; text: string }];
-    expect(channel).toBe('pr:event');
-    expect(payload).toMatchObject({ kind: 'fix', sessionName: 'code-1' });
+    const [channel, payload] = emitted[0] as [string, { sessionName: string; text: string }];
+    expect(channel).toBe('agent:auto-message');
+    expect(payload).toMatchObject({ sessionName: 'code-1' });
     expect(payload.text).toMatch(/^\[Finish check\] You changed files and ran nothing afterwards/);
     expect(asked).toEqual([]);
   });
@@ -124,7 +124,7 @@ describe('post-turn hooks', () => {
     hooks.onTurnComplete(host);
     await settle();
     expect(emitted).toHaveLength(1);
-    expect(emitted[0][0]).toBe('pr:event');
+    expect(emitted[0][0]).toBe('agent:auto-message');
     expect((emitted[0][1] as { text: string }).text).toMatch(/^\[Automatic design check\]/);
   });
 

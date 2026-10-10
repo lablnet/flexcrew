@@ -599,6 +599,8 @@ export interface AgentApi {
   withdrawSteer: (sessionName: string, id: string) => Promise<boolean>;
   /** The running turn took these messages: they are in the conversation now. */
   onSteered: (cb: (event: { sessionName: string; ids: string[] }) => void) => () => void;
+  /** FlexCrew asks the window to send a message it wrote itself (a finish check, a design check) through the chat's queue. */
+  onAutoMessage: (cb: (event: { sessionName: string; text: string }) => void) => () => void;
   onPullRequestEvent: (cb: (event: import('./pullRequest.js').PullRequestEvent) => void) => () => void;
   /** Remove a message another chat left for the open chat. */
   dismissSessionNote: (noteId: string) => Promise<DesktopAgentState | null>;

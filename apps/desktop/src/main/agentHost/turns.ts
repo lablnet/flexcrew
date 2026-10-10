@@ -2,6 +2,7 @@ import { abortScopeRun, beginScopeRun, endScopeRun, type AgentScope } from '@fle
 import { sessionRuntimes } from './sessionRuntimes.js';
 import { clearFinishedSubagentsFor } from '@flexcrew/core/services/agent/subagentRegistry.js';
 import { isWakeMessage } from '@flexcrew/core/services/agent/backgroundWork.js';
+import { addSteering, takeSteering, withdrawSteering } from '@flexcrew/core/services/agent/steering.js';
 import { randomUUID } from 'node:crypto';
 import { mentionedSkillNames } from '@flexcrew/core/services/skills/SkillMentions.js';
 import { skillInfoForRole } from '@flexcrew/core/services/skills/SkillAccess.js';
@@ -448,6 +449,15 @@ export function createDesktopTurns({
         publishTurn('agent:tool-start', { action: 'Supervisor', target: `delegating to ${toRole}` });
       };
 
+      // A message the user added to this turn was just handed to the model: show it where it landed
+      // and tell the window, which stops treating it as waiting.
+      if (!side) {
+        agent.onSteered = (steered) => {
+          for (const message of steered) appendLiveMessage({ id: message.id, role: 'user', content: message.text, kind: 'text', timestamp: new Date().toISOString() });
+          emit('agent:steered', { sessionName: session.config?.sessionName, ids: steered.map((message) => message.id) });
+        };
+      }
+
       // Calls of one model reply run at the same time, so each result is labelled by its own call.
       const labelsByCall = new Map<string, string>();
       agent.onToolStart = (name: unknown, input: unknown, callId?: string) => {
@@ -617,6 +627,9 @@ export function createDesktopTurns({
       delete agent.onToolStart;
       delete agent.onToolEnd;
       delete agent.onSupervisorDelegate;
+      delete agent.onSteered;
+      // What the turn did not take is not delivered here: the window still holds it and sends it the normal way.
+      takeSteering(agent);
       endRun();
       localToolTurn = false;
       processing = false;
@@ -703,6 +716,20 @@ export function createDesktopTurns({
       let accepted = false;
       await trackTurn(() => runTurn(text, staged, attachments, undefined, undefined, undefined, () => { accepted = true; }));
       return accepted;
+    },
+    /**
+     * Add a message to the turn that is running, without stopping it. False when there is no turn
+     * of this chat's own agent to add it to (idle, a side chat's turn, a local CLI agent's turn).
+     */
+    steer(id: string, text: string): boolean {
+      const agent = session.boot?.agent;
+      if (!agent || !processing || sideTurnActive || localToolTurn) return false;
+      return addSteering(agent, { id, text });
+    },
+    /** Take back a message added to the running turn that the agent has not taken yet. */
+    withdrawSteer(id: string): boolean {
+      const agent = session.boot?.agent;
+      return !!agent && withdrawSteering(agent, id);
     },
     sendSideMessage: (text: string, side: SideTurn, attachments?: MessageAttachment[]) => runTurn(text, undefined, attachments, side),
     editMessage,

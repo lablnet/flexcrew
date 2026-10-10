@@ -17,6 +17,8 @@ import {
   switchSession,
   createSession,
   sendUserMessage,
+  steerOpenChat,
+  withdrawOpenChatSteer,
   interruptAgent,
   resolveApproval,
   resolveQA,
@@ -157,6 +159,14 @@ export function registerSessionIpcHandlers(
       return { started, state: getCurrentState() } satisfies SendMessageResult;
     }
   );
+
+  // "Add to this turn": a waiting message joins the turn that is running. Text only, bounded, and
+  // only for the chat that is open; false means the turn cannot take it and the queue sends it as usual.
+  handle('agent:steer', (_e, chat: unknown, id: unknown, text: unknown) => {
+    if (typeof id !== 'string' || !id || id.length > 80 || typeof text !== 'string' || text.length > MAX_EDIT_LENGTH) throw new Error('Invalid message.');
+    return steerOpenChat(chat, id, text);
+  });
+  handle('agent:withdraw-steer', (_e, chat: unknown, id: unknown) => typeof id === 'string' && id.length <= 80 && withdrawOpenChatSteer(chat, id));
 
   handle('agent:interrupt', (_e, chat?: unknown) => {
     const named = requestedChat(chat);

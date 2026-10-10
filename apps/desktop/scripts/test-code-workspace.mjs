@@ -23,6 +23,7 @@ import codeReviewGroup from './code-workspace/code-review.mjs';
 import screenshotsGroup from './code-workspace/screenshots.mjs';
 import toolsOnDemandGroup from './code-workspace/tools-on-demand.mjs';
 import backgroundCommandsGroup from './code-workspace/background-commands.mjs';
+import steeringGroup from './code-workspace/steering.mjs';
 import specialistWorktreeGroup from './code-workspace/specialist-worktree.mjs';
 import parallelGroup from './code-workspace/parallel.mjs';
 import parallelModesGroup from './code-workspace/parallel-modes.mjs';
@@ -70,7 +71,7 @@ const S = {};
  * `--only <name>[,<name>...]` (or FLEXCREW_TEST_ONLY=<names>), after the groups it needs
  * (`group(name, needs, ...)` below). `--list` prints the names; no selection runs everything.
  */
-const GROUP_NAMES = ['deep-links', 'terminal', 'context', 'plan-modes', 'auto-mode', 'spending', 'file-pane', 'changes-pane', 'code-review', 'screenshots', 'parallel', 'parallel-modes', 'suggestions', 'subagents', 'tools-on-demand', 'background-commands', 'worktree', 'specialist-worktree', 'pull-request', 'other-chats', 'preview', 'test-results', 'terminal-isolation', 'new-chat', 'race', 'timeline', 'side-chat', 'dock', 'tasks', 'tests-pane', 'design-compare', 'remote', 'remote-chat', 'skill-recorder', 'crew', 'voice-tasks', 'nested-session', 'pop-out', 'chat-window', 'cowork-chats', 'chat-list', 'schedules', 'layout', 'text-fit'];
+const GROUP_NAMES = ['deep-links', 'terminal', 'context', 'plan-modes', 'auto-mode', 'spending', 'file-pane', 'changes-pane', 'code-review', 'screenshots', 'parallel', 'parallel-modes', 'suggestions', 'subagents', 'tools-on-demand', 'background-commands', 'steering', 'worktree', 'specialist-worktree', 'pull-request', 'other-chats', 'preview', 'test-results', 'terminal-isolation', 'new-chat', 'race', 'timeline', 'side-chat', 'dock', 'tasks', 'tests-pane', 'design-compare', 'remote', 'remote-chat', 'skill-recorder', 'crew', 'voice-tasks', 'nested-session', 'pop-out', 'chat-window', 'cowork-chats', 'chat-list', 'schedules', 'layout', 'text-fit'];
 function selectedGroups() {
   const args = process.argv.slice(2);
   const index = args.findIndex(arg => arg === '--only' || arg.startsWith('--only='));
@@ -415,6 +416,7 @@ try {
   group('subagents', ['deep-links'], () => subagentsGroup(t));
   group('tools-on-demand', ['deep-links'], () => toolsOnDemandGroup(t));
   group('background-commands', ['deep-links'], () => backgroundCommandsGroup(t));
+  group('steering', ['deep-links'], () => steeringGroup(t));
 
   group('worktree', ['deep-links'], () => worktreeGroup(t));
 

@@ -80,6 +80,7 @@ export class BaseAgent implements AgentRuntime {
   conversationBranch?: ConversationBranch;
   onToolStart?: AgentRuntime['onToolStart'];
   onToolEnd?: AgentRuntime['onToolEnd'];
+  onSteered?: AgentRuntime['onSteered'];
   onSupervisorDelegate?: AgentRuntime['onSupervisorDelegate'];
 
   /**

@@ -59,6 +59,8 @@ export interface AgentRuntime {
   /** `callId` identifies the call, so a host can pair a start with its end when calls run at the same time. */
   onToolStart?: (name: string, input: unknown, callId?: string) => void;
   onToolEnd?: (name: string, output: unknown, callId?: string) => void;
+  /** Messages the user sent mid-turn were just handed to the model (`services/agent/steering.ts`). */
+  onSteered?: (messages: Array<{ id: string; text: string }>) => void;
   onSupervisorDelegate?: (event: { fromRole: AgentRole; toRole: AgentRole }) => void;
   extraTools: StructuredTool[];
   mcpTools: StructuredTool[];

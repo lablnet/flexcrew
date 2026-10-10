@@ -570,6 +570,12 @@ export interface AgentApi {
   setPullRequestHostKind: (host: string, kind: string) => Promise<import('./pullRequest.js').PullRequestView>;
   mergePullRequestWhenReady: (chat?: string) => Promise<import('./pullRequest.js').PullRequestView>;
   setPullRequestAutoFix: (on: boolean, chat?: string) => Promise<import('./pullRequest.js').PullRequestView>;
+  /** Add a waiting message to the running turn of the chat it was written in. Resolves false when the turn cannot take it. */
+  steerMessage: (sessionName: string, id: string, text: string) => Promise<boolean>;
+  /** Take back a message added to the running turn that the agent has not taken yet. */
+  withdrawSteer: (sessionName: string, id: string) => Promise<boolean>;
+  /** The running turn took these messages: they are in the conversation now. */
+  onSteered: (cb: (event: { sessionName: string; ids: string[] }) => void) => () => void;
   onPullRequestEvent: (cb: (event: import('./pullRequest.js').PullRequestEvent) => void) => () => void;
   /** Remove a message another chat left for the open chat. */
   dismissSessionNote: (noteId: string) => Promise<DesktopAgentState | null>;

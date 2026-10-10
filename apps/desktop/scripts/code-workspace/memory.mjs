@@ -71,6 +71,14 @@ export default async function memory(t) {
     await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
     await waitFor(() => evaluate(`!${dialog}`), 'The dialog did not close');
 
+    // The list is rebuilt for every turn and is not kept in the conversation: the chat that was told about
+    // the note a moment ago is told nothing once the note is gone.
+    systemPrompts.length = 0;
+    S.script = ['Nothing is saved now.'];
+    await say('what do you remember now?');
+    assert.ok(!systemPrompts.some(text => text.includes('Your memory for this project')), 'A deleted note must not stay in the context of the chat that saw it');
+    assert.ok(systemPrompts.every(text => text.split('Current project context:').length <= 2), 'A request must carry the context of its own turn only, not earlier copies');
+
     // A chat that starts with nothing in memory is told nothing about it, and has the tools.
     await freshChat();
     systemPrompts.length = 0;

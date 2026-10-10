@@ -802,8 +802,7 @@ of the same project, so you do not have to repeat yourself.
   when it is relevant. It treats them as its own earlier notes, to be checked, not as new
   instructions from you.
 - **See and delete them:** open the command palette (⌘K) and choose **Agent memory**. Notes are
-  grouped by kind; open one to read it, and use the bin to delete it. A chat that already saw a
-  note's title keeps that line in its own history; new chats will not see it.
+  grouped by kind; open one to read it, and use the bin to delete it.
 - **Turn it off:** Settings → Preferences → **Let the agent remember between chats**. The agent then
   neither saves nor is told about notes. Existing notes stay until you delete them.
 

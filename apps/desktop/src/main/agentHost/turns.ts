@@ -1,6 +1,7 @@
 import { abortScopeRun, beginScopeRun, endScopeRun, type AgentScope } from '@flexcrew/core/agent/scope.js';
 import { sessionRuntimes } from './sessionRuntimes.js';
 import { clearFinishedSubagentsFor } from '@flexcrew/core/services/agent/subagentRegistry.js';
+import { isWakeMessage } from '@flexcrew/core/services/agent/backgroundWork.js';
 import { randomUUID } from 'node:crypto';
 import { mentionedSkillNames } from '@flexcrew/core/services/skills/SkillMentions.js';
 import { skillInfoForRole } from '@flexcrew/core/services/skills/SkillAccess.js';
@@ -323,9 +324,11 @@ export function createDesktopTurns({
     sideTurnId = side?.id;
     onAccepted?.();
     if (!side) {
+      // A turn FlexCrew started for finished background work: its specialists are exactly the news.
+      const wake = isWakeMessage(text);
       // Helpers that finished in an earlier turn are no longer news.
-      clearFinishedSubagentsFor(session.config.sessionName || 'default');
-      emit('agent:turn-start', {});
+      if (!wake) clearFinishedSubagentsFor(session.config.sessionName || 'default');
+      emit('agent:turn-start', { wake });
       emit('agent:processing', { processing: true, status: 'thinking...' });
     }
 

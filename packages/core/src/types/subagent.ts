@@ -23,6 +23,8 @@ export interface SubagentEntry {
   label?: string;
   /** The chat this subagent works for; absent in one-agent hosts (CLI). */
   owner?: string;
+  /** The parent did not wait for it: it runs on after the turn and the user can stop it. */
+  background?: boolean;
   phase: SubagentPhase;
   startedAt: string;
   finishedAt?: string;

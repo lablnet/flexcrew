@@ -40,6 +40,10 @@ export function clearRunSignal(): void {
 
 export function isRunAborted(signal?: AbortSignal): boolean {
   if (signal?.aborted === true) return true;
+  // Work with a stop signal of its own (a background specialist) outlives the turn that started
+  // it: only that signal ends it, not a later turn of the chat being stopped.
+  const own = toolSignal.getStore();
+  if (own) return own.aborted;
   // A turn that owns a scoped controller is never "aborted" because some other chat was stopped.
   // A scope whose host still drives the process-wide controller falls back to it.
   const scoped = currentAgentScope()?.runController;

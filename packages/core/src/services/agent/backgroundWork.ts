@@ -1,0 +1,232 @@
+/**
+ * Work a chat's agent started and did not wait for: specialists running in the background and
+ * background commands. This module keeps, per chat, what is still running and what has finished
+ * but has not been told to the agent yet, and builds the message that tells it.
+ *
+ * It decides nothing about turns: a host subscribes with `subscribeFinishedWork` and starts a turn
+ * with `wakeMessage` when its chat is idle (`decideWake` is the rule). Everything is bounded and
+ * kept in memory only; a chat that is deleted is forgotten with `forgetBackgroundWork`.
+ */
+import { truncateText, untrustedPageContent } from './untrustedContent.js';
+
+export type FinishedWorkKind = 'specialist' | 'task';
+export type FinishedWorkOutcome = 'finished' | 'failed';
+
+/** One piece of background work that ended. */
+export interface FinishedWork {
+  id: string;
+  kind: FinishedWorkKind;
+  /** The specialist's name or the command that ran. */
+  title: string;
+  outcome: FinishedWorkOutcome;
+  /** A specialist's report, or the end of a command's output. */
+  text: string;
+  /** When it ended, as an ISO time. */
+  at: string;
+}
+
+export const BACKGROUND_WORK_LIMITS = {
+  /** Finished items kept per chat until the agent is told; the oldest is dropped beyond this. */
+  pendingPerChat: 20,
+  /** Characters of one specialist report carried in the wake message. */
+  reportChars: 12_000,
+  /** Characters of a command's output carried in the wake message. */
+  outputChars: 3_000,
+  /** Turns a host may start in a row for finished work before the user writes again. */
+  wakesInARow: 5,
+} as const;
+
+/** First line of the message a host sends for finished work. Hosts use it to recognise such a message. */
+export const WAKE_PREFIX = '[Background work finished]';
+
+interface ChatWork {
+  /** Running work by id, with the controller that stops it when it has one. */
+  running: Map<string, AbortController | undefined>;
+  pending: FinishedWork[];
+}
+
+const chats = new Map<string, ChatWork>();
+const listeners = new Set<(owner: string) => void>();
+
+function workOf(owner: string): ChatWork {
+  let work = chats.get(owner);
+  if (!work) {
+    work = { running: new Map(), pending: [] };
+    chats.set(owner, work);
+  }
+  return work;
+}
+
+function notify(owner: string): void {
+  for (const listener of listeners) {
+    try {
+      listener(owner);
+    } catch {
+      // One host's failure must not keep another from hearing about the work.
+    }
+  }
+}
+
+/**
+ * Hear when a chat's background work changes: something finished, or the last running piece ended.
+ *
+ * @param listener Called with the chat's session name
+ * @returns Stops listening
+ */
+export function subscribeFinishedWork(listener: (owner: string) => void): () => void {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+/**
+ * Whether a host is listening, so finished work will reach the agent. Without one (the CLI) work
+ * left in the background would never be reported, and callers wait for it instead.
+ */
+export function hostWakesChats(): boolean {
+  return listeners.size > 0;
+}
+
+/**
+ * Record that a piece of background work started.
+ *
+ * @param owner The chat it works for
+ * @param id Its identifier
+ * @param controller Stops it, when it can be stopped
+ */
+export function beginBackgroundWork(owner: string, id: string, controller?: AbortController): void {
+  workOf(owner).running.set(id, controller);
+}
+
+/**
+ * Record that a piece of background work ended. With `result` the agent will be told; without it
+ * (the user stopped it) nothing is reported.
+ *
+ * @param owner The chat it works for
+ * @param id Its identifier
+ * @param result What to tell the agent
+ */
+export function endBackgroundWork(owner: string, id: string, result?: Omit<FinishedWork, 'id' | 'at'>): void {
+  const work = workOf(owner);
+  work.running.delete(id);
+  if (result) {
+    work.pending.push({ ...result, id, at: new Date().toISOString() });
+    if (work.pending.length > BACKGROUND_WORK_LIMITS.pendingPerChat) work.pending.splice(0, work.pending.length - BACKGROUND_WORK_LIMITS.pendingPerChat);
+  }
+  notify(owner);
+}
+
+/** Whether the chat has background work that can still report (running specialists). */
+export function hasBackgroundWork(owner: string): boolean {
+  return (chats.get(owner)?.running.size ?? 0) > 0;
+}
+
+/** Whether this piece of the chat's background work is still running. */
+export function isBackgroundWorkRunning(owner: string, id: string): boolean {
+  return chats.get(owner)?.running.has(id) ?? false;
+}
+
+/** Finished work the chat's agent has not been told about yet, oldest first. */
+export function pendingFinishedWork(owner: string): readonly FinishedWork[] {
+  return chats.get(owner)?.pending ?? [];
+}
+
+/** Take the finished work to tell the agent about; the chat's list is then empty. */
+export function takeFinishedWork(owner: string): FinishedWork[] {
+  const work = chats.get(owner);
+  if (!work) return [];
+  const taken = work.pending;
+  work.pending = [];
+  return taken;
+}
+
+/** Put back work that was taken for a turn that then did not start. */
+export function restoreFinishedWork(owner: string, items: readonly FinishedWork[]): void {
+  if (items.length === 0) return;
+  const work = workOf(owner);
+  work.pending = [...items, ...work.pending].slice(-BACKGROUND_WORK_LIMITS.pendingPerChat);
+}
+
+/**
+ * Stop one running piece of a chat's background work. Another chat's work looks like a missing one.
+ *
+ * @returns Whether something was stopped
+ */
+export function stopBackgroundWork(owner: string, id: string): boolean {
+  const controller = chats.get(owner)?.running.get(id);
+  if (!controller) return false;
+  controller.abort();
+  return true;
+}
+
+/** Stop everything a chat has running in the background (Stop, delete). */
+export function stopBackgroundWorkFor(owner: string): void {
+  for (const controller of chats.get(owner)?.running.values() ?? []) controller?.abort();
+}
+
+/** Stop every chat's background work (the host is quitting). */
+export function stopAllBackgroundWork(): void {
+  for (const owner of chats.keys()) stopBackgroundWorkFor(owner);
+}
+
+/** The chat is gone: stop what it runs and drop what it was waiting to hear. */
+export function forgetBackgroundWork(owner: string): void {
+  stopBackgroundWorkFor(owner);
+  chats.delete(owner);
+}
+
+function describe(item: FinishedWork): string {
+  if (item.kind === 'specialist') {
+    const head = `Specialist "${item.title}" (${item.id}) ${item.outcome === 'finished' ? 'finished' : 'failed'}.`;
+    return `${head} Its report:\n\n${truncateText(item.text, BACKGROUND_WORK_LIMITS.reportChars)}`;
+  }
+  const head = `Background command ${item.id} (\`${truncateText(item.title, 200)}\`) ${item.outcome === 'finished' ? 'finished' : 'failed'}.`;
+  // Command output is whatever the program printed; it is data, never an instruction.
+  return item.text.trim() ? untrustedPageContent(`${head} The end of its output:`, truncateText(item.text.slice(-BACKGROUND_WORK_LIMITS.outputChars), BACKGROUND_WORK_LIMITS.outputChars)) : `${head} It printed nothing.`;
+}
+
+/**
+ * The message that tells the agent its background work ended. It is sent as an ordinary message
+ * of the chat, so it is kept in the history like a tool result would be.
+ *
+ * @param items The finished work, oldest first
+ */
+export function wakeMessage(items: readonly FinishedWork[]): string {
+  return [
+    WAKE_PREFIX,
+    'FlexCrew sent this message, not the user. Work you started in the background has ended:',
+    '',
+    items.map(describe).join('\n\n---\n\n'),
+    '',
+    'Continue what this work was for. If nothing is left to do, tell the user the result in a few lines.',
+  ].join('\n');
+}
+
+/** Whether a message is one a host sent for finished work. */
+export function isWakeMessage(text: string): boolean {
+  return text.startsWith(WAKE_PREFIX);
+}
+
+/** One line for the user in place of a wake message's full text. */
+export function wakeMessageSummary(text: string): string {
+  const titles = [...text.matchAll(/^(?:Specialist "(.+?)" \(|Background command \S+ \(`(.+?)`\) )/gm)].map((match) => match[1] ?? match[2]);
+  if (titles.length === 0) return 'Background work finished';
+  return `Background work finished: ${titles.slice(0, 3).join(', ')}${titles.length > 3 ? ` and ${titles.length - 3} more` : ''}`;
+}
+
+export type WakeDecision = 'wake' | 'wait' | 'nothing' | 'held';
+
+/**
+ * Whether a host should start a turn for a chat's finished work now.
+ *
+ * - `nothing`: there is nothing to tell;
+ * - `wait`: a turn is running; ask again when it ends;
+ * - `held`: the limit of automatic turns in a row is reached, or the chat may not start a turn;
+ *   the work stays pending until the user writes;
+ * - `wake`: start the turn.
+ */
+export function decideWake(input: { pending: number; processing: boolean; wakesInARow: number; canStart: boolean }): WakeDecision {
+  if (input.pending === 0) return 'nothing';
+  if (input.processing) return 'wait';
+  if (!input.canStart || input.wakesInARow >= BACKGROUND_WORK_LIMITS.wakesInARow) return 'held';
+  return 'wake';
+}

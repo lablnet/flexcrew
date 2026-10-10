@@ -133,6 +133,12 @@ dialog.showMessageBox = async (...args) => {
  */
 S.reply = 'ok';
 S.script = [];
+/**
+ * Scripted steps for specialists (subagents) only, in order. A specialist left in the background
+ * asks the model at the same time as the agent that started it, so the two cannot share `script`.
+ * While this list has steps, a specialist's request takes from it; otherwise from `script` as before.
+ */
+S.specialistScript = [];
 /** Scripted answers for requests without tools (side questions such as a review), in order. */
 const sideReplies = [];
 /** The fixture's answer to a prompt-suggestion request; NONE means no suggestion. */
@@ -166,7 +172,10 @@ const server = createServer((request, response) => {
     // "What will the user ask next?" has its own answer, so it never uses up another scripted reply.
     const lastText = typeof last?.content === 'string' ? last.content : JSON.stringify(last?.content ?? '');
     if (lastText.includes('Predict the single most likely next message')) return respond(input, response, S.suggestionReply);
-    const next = S.script.length && input.tools?.length ? S.script.shift() : !input.tools?.length && sideReplies.length ? sideReplies.shift() : S.reply;
+    // A specialist's own conversation starts with its brief; a follow-up is the last thing it was told.
+    const users = (input.messages ?? []).filter(message => message.role === 'user').map(message => (typeof message.content === 'string' ? message.content : JSON.stringify(message.content)));
+    const fromSpecialist = users.some(text => text.startsWith('You are a subagent working for another agent'));
+    const next = fromSpecialist && S.specialistScript.length && input.tools?.length ? S.specialistScript.shift() : S.script.length && input.tools?.length ? S.script.shift() : !input.tools?.length && sideReplies.length ? sideReplies.shift() : S.reply;
     // A held reply keeps its chat "working" until the test releases it.
     if (typeof next === 'object' && next.hold) {
       await new Promise(release => { held.push(release); });

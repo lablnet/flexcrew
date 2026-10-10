@@ -665,10 +665,24 @@ every report and writes the answer.
   *test-runner* (run tests), plus *coding* and *cowork* for parts that change things.
 - A specialist cannot start specialists of its own.
 - Approvals, **Stop**, and your spending limits apply to specialists exactly as they do to the chat.
-  Stop ends all of them.
+  Stop ends every specialist the agent is waiting for.
 - A specialist that runs out of steps still returns what it found, marked as incomplete, so the
   agent knows what was not checked.
 - The list is for the current turn; it is cleared when you send the next message.
+
+**In the background**
+
+- The agent can also start a specialist and not wait for it. The agent's turn ends, you can keep
+  writing, and the specialist's card stays live. Its status starts with "In the background".
+- When it reports, FlexCrew tells the agent by itself: a line "Background work finished: …" appears
+  in the chat and the agent answers with the result. The same happens when a command the agent
+  started in the background ends.
+- A background specialist is not ended by **Stop**. Open it in the Specialists pane and press
+  **Stop** there; a stopped specialist reports nothing.
+- After you press Stop on a turn, nothing starts by itself until you write again. FlexCrew also
+  starts at most 5 such turns in a row.
+- The agent can ask a specialist that has reported a follow-up question; the specialist remembers
+  what it read. The newest 8 specialists of a chat are kept for this.
 
 Specialists are available in Code and Cowork chats. To ask for them explicitly, say so: "use
 specialists for the backend and the web app".

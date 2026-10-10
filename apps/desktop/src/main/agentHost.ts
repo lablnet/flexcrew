@@ -992,6 +992,24 @@ export function withdrawOpenChatSteer(sessionName: unknown, id: string): boolean
 }
 export const resolveQA: TurnModule['resolveQA'] = (...args) => turns.resolveQA(...args);
 export const cancelQA: TurnModule['cancelQA'] = (...args) => turns.cancelQA(...args);
+/** What "always allow" can be offered for a waiting approval, whichever chat is waiting on it. */
+export function approvalSuggestion(id: string): { label: string } | null {
+  const suggestion = approvalOwner(hosts, id).turns.allowSuggestion(id);
+  // The window gets the button's text only; what would be saved is worked out by the host when it is clicked.
+  return suggestion ? { label: suggestion.label } : null;
+}
+
+/** The user took that suggestion. False when the approval is gone or has nothing to offer. */
+export function approveReadOnlyAlways(id: string): boolean {
+  const allowed = approvalOwner(hosts, id).turns.allowReadOnlyAlways(id);
+  // The approval is answered: everything that shows it as waiting is told, as for any other answer.
+  if (allowed) {
+    voicePresenceBus.clearPendingApproval(id);
+    publishSessionActivity();
+  }
+  return allowed;
+}
+
 export function resolveApproval(id: string, choice: 'once' | 'always' | 'deny'): void {
   // The approval may belong to a chat working in the background (the Crew answers those too).
   approvalOwner(hosts, id).turns.resolveApproval(id, choice);

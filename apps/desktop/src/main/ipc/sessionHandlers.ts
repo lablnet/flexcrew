@@ -18,6 +18,8 @@ import {
   createSession,
   sendUserMessage,
   steerOpenChat,
+  approvalSuggestion,
+  approveReadOnlyAlways,
   cancelOpenChatWakeUp,
   withdrawOpenChatSteer,
   interruptAgent,
@@ -181,6 +183,11 @@ export function registerSessionIpcHandlers(
     if (typeof id !== 'string' || (choice !== 'once' && choice !== 'always' && choice !== 'deny')) throw new Error('Invalid answer.');
     resolveApproval(id, choice);
   });
+
+  // A read-only command the user keeps allowing: the approval can offer to always allow its family.
+  // The window names only the approval; the host decides what is offered and what is saved.
+  handle('agent:approval-suggestion', (_e, id: unknown) => (typeof id === 'string' && id.length <= 80 ? approvalSuggestion(id) : null));
+  handle('agent:approve-read-only', (_e, id: unknown) => typeof id === 'string' && id.length <= 80 && approveReadOnlyAlways(id));
 
   handle('agent:qa-submit', (_e, id: string, answers: Record<string, string>) => {
     resolveQA(id, answers);

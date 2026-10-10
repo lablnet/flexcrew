@@ -108,6 +108,16 @@ export function classifyByRule(command: string): AutoVerdict | null {
   return null;
 }
 
+/**
+ * The parts of a command the deterministic rules accept as only reading, each as its words, or
+ * null when the rules do not clear the whole command (it writes, it is on the always-ask list, or
+ * it uses syntax the rules cannot read).
+ */
+export function readOnlyParts(command: string): string[][] | null {
+  if (classifyByRule(command)?.decision !== 'allow') return null;
+  return command.trim().split(/&&|\|\||;|\|/).map((segment) => segment.trim().split(/\s+/).filter(Boolean));
+}
+
 const MAX_PROMPT_CHARS = 2000;
 const clip = (text: string) => (text.length > MAX_PROMPT_CHARS ? `${text.slice(0, MAX_PROMPT_CHARS)}…` : text);
 

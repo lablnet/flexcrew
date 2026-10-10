@@ -25,6 +25,8 @@ export type AppCommand =
   | { type: 'open-pane'; pane: 'browser' | 'plan' | 'tasks' | 'tests' | 'terminal' | 'files' | 'changes' | 'timeline' | 'subagent' }
   /** Record a skill by doing a task while narrating it. */
   | { type: 'open-skill-recorder' }
+  /** Open the notes the agent keeps for this chat's project. */
+  | { type: 'open-memory' }
   /** Open the saved remote machines (SSH, WSL). */
   | { type: 'open-remote' }
   /** Show the chat's worktree (or its project folder) in the file manager. */

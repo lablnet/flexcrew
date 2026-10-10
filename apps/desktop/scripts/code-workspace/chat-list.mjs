@@ -85,10 +85,10 @@ export default async function chatList(t) {
   const fork = S.forked.sessionName;
   assert.equal((await api('listChatPlaces'))[fork]?.parent, S.keptChat, 'The host remembers which chat a fork came from');
   await showCodeChat(S.keptChat);
-  const forksUnderParent = () => evaluate(`document.querySelector('[data-chat-list-header]').closest('aside').querySelectorAll('ul[aria-label^="Chats forked from"] > li').length`);
+  const forksUnderParent = () => evaluate(`document.querySelector('[data-chat-list-header]').closest('aside').querySelectorAll('ul[aria-label^="Chats under"] > li').length`);
   const forkToggle = expanded => `document.querySelector('[data-chat-list-header]').closest('aside').querySelector('button[aria-expanded="${expanded}"][aria-label*="forked from"]')`;
   await waitFor(async () => (await forksUnderParent()) === 1, 'The fork is not listed under its parent');
-  assert.equal(await evaluate(`!!document.querySelector('ul[aria-label^="Chats forked from"] [aria-label="Works on its own branch"]')`), true, 'The fork works in its own worktree, so it has the branch icon');
+  assert.equal(await evaluate(`!!document.querySelector('ul[aria-label^="Chats under"] [aria-label="Works on its own branch"]')`), true, 'The fork works in its own worktree, so it has the branch icon');
   await shot('chat-list-forks');
   await evaluate(`${forkToggle(true)}.click(); true`);
   await waitFor(async () => (await forksUnderParent()) === 0, 'The arrow did not fold the forks away');

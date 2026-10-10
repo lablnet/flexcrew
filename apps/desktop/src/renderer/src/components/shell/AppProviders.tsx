@@ -3,6 +3,7 @@ import { MessageBranchingProvider, MessageQueueProvider } from '@flexcrew/ui';
 import { FileViewerProvider } from '../../contexts/FileViewerContext.js';
 import { InlinePromptsProvider } from '../../contexts/InlinePromptsContext.js';
 import { MainChatSessionContext } from '../../contexts/InSideChatContext.js';
+import { SessionActivityContext } from '../../contexts/SessionActivityContext.js';
 import { SessionTitlesProvider } from '../../contexts/SessionTitlesContext.js';
 import { TerminalProvider } from '../../contexts/TerminalContext.js';
 import { DesktopChatHost } from '../chat/DesktopChatHost.js';
@@ -21,6 +22,8 @@ interface AppProvidersProps {
   /** Command blocks in replies get a Run button. */
   canRunCommands: boolean;
   titles: ComponentProps<typeof SessionTitlesProvider>['value'];
+  /** What the other chats are doing, for cards that show a chat's state. */
+  activity: ComponentProps<typeof SessionActivityContext.Provider>['value'];
   prompts: ComponentProps<typeof InlinePromptsProvider>['value'];
   branching: ComponentProps<typeof MessageBranchingProvider>['value'];
   queue: ComponentProps<typeof MessageQueueProvider>['value'];
@@ -32,7 +35,7 @@ interface AppProvidersProps {
  * each other (the call owns its state; files, terminal and the chat host sit above the chat's
  * own providers). Markup only: `App` builds the values.
  */
-export function AppProviders({ sessionName, voice, sideChatLauncher, files, terminal, canRunCommands, titles, prompts, branching, queue, children }: AppProvidersProps) {
+export function AppProviders({ sessionName, voice, sideChatLauncher, files, terminal, canRunCommands, titles, activity, prompts, branching, queue, children }: AppProvidersProps) {
   return (
     <VoiceCallProvider {...voice}>
       <SideChatLauncherContext.Provider value={sideChatLauncher}>
@@ -40,6 +43,7 @@ export function AppProviders({ sessionName, voice, sideChatLauncher, files, term
           <TerminalProvider {...terminal}>
             <DesktopChatHost canRunCommands={canRunCommands}>
               <SessionTitlesProvider value={titles}>
+                <SessionActivityContext.Provider value={activity}>
                 <InlinePromptsProvider value={prompts}>
                   <MainChatSessionContext.Provider value={sessionName}>
                     <MessageBranchingProvider value={branching}>
@@ -49,6 +53,7 @@ export function AppProviders({ sessionName, voice, sideChatLauncher, files, term
                     </MessageBranchingProvider>
                   </MainChatSessionContext.Provider>
                 </InlinePromptsProvider>
+                </SessionActivityContext.Provider>
               </SessionTitlesProvider>
             </DesktopChatHost>
           </TerminalProvider>

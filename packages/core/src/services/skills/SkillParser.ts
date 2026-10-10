@@ -49,14 +49,25 @@ function readFrontmatterFields(block: string): Map<string, string | string[]> {
   return fields;
 }
 
-function asList(value: string | string[] | undefined): string[] {
+export function asList(value: string | string[] | undefined): string[] {
   if (value === undefined) return [];
   return Array.isArray(value) ? value : parseInlineList(value);
 }
 
-function asString(value: string | string[] | undefined): string | undefined {
+export function asString(value: string | string[] | undefined): string | undefined {
   if (value === undefined) return undefined;
   return Array.isArray(value) ? value.join(', ') : value;
+}
+
+/**
+ * Split a Markdown document into its front matter fields and body. Null when it has no front
+ * matter. Shared by every `.md` definition FlexCrew reads (skills, custom specialists).
+ *
+ * @param content Raw file contents
+ */
+export function readFrontmatter(content: string): { fields: Map<string, string | string[]>; body: string } | null {
+  const match = content.match(FRONTMATTER_RE);
+  return match ? { fields: readFrontmatterFields(match[1]), body: match[2].trim() } : null;
 }
 
 function firstLine(text: string, fallback: string): string {
@@ -70,8 +81,8 @@ function firstLine(text: string, fallback: string): string {
  * @param content Raw file contents
  */
 export function parseSkillDocument(content: string): SkillDocument {
-  const match = content.match(FRONTMATTER_RE);
-  if (!match) {
+  const parsed = readFrontmatter(content);
+  if (!parsed) {
     return {
       description: firstLine(content, 'Custom skill'),
       body: content,
@@ -83,8 +94,7 @@ export function parseSkillDocument(content: string): SkillDocument {
     };
   }
 
-  const fields = readFrontmatterFields(match[1]);
-  const body = match[2].trim();
+  const { fields, body } = parsed;
   const runtimeRaw = asString(fields.get('runtime'))?.toLowerCase() as SkillRuntime | undefined;
 
   return {

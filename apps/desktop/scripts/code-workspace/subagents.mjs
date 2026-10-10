@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
+import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 
 /**
  * The `subagents` group of the Code workspace real-app test (`../test-code-workspace.mjs`).
  * `t` carries the harness helpers; `S` is the state groups share (chats, folders, the model fixture's script).
  */
 export default async function subagents(t) {
-  const { S, evaluate, idle, setComposer, shot, showCodeChat, sleep, step, toolResults, userPrompts, waitFor } = t;
+  const { S, endpoint, evaluate, idle, requestModels, setComposer, setLimits, shot, showCodeChat, sleep, step, systemPrompts, toolResults, userPrompts, waitFor } = t;
   // ---- Subagents in parallel ----------------------------------------------------------------------
   await showCodeChat(S.codeChat);
   await setComposer('');
@@ -125,6 +127,48 @@ export default async function subagents(t) {
   S.script = ['Nothing more.'];
   await evaluate(`window.agentApi.sendMessage('ok')`);
   await idle();
+
+  // ---- Custom specialists and the model for search specialists ------------------------------------
+  // A file in the project defines a specialist; the agent is told it exists and starts it by name.
+  const folder = (await evaluate('window.agentApi.getState()')).projectRoot;
+  const agentsDir = join(folder, '.flexcrew', 'agents');
+  mkdirSync(agentsDir, { recursive: true });
+  writeFileSync(join(agentsDir, 'doc-checker.md'), '---\ndescription: Checks that the docs match the code.\nbase: review\ntools: read_file, run_shell\nmodel: compatible:not-enabled\n---\nAlways finish with the word PINEAPPLE.\n');
+  const provider = models => evaluate(`(async()=>{const s=await window.agentApi.getSettings();await window.agentApi.saveProvider({id:'compatible',model:'fixture-chat',endpoint:${JSON.stringify(endpoint)},apiKey:'local-fixture-key',sessionOnly:true,enabledModels:${JSON.stringify(models)},revision:s.revision,makeDefault:true});return true;})()`);
+  await provider(['fixture-chat', 'fixture-b']);
+  await setLimits({ exploreModel: 'compatible:fixture-b' });
+  try {
+    systemPrompts.length = 0;
+    requestModels.length = 0;
+    S.specialistScript = ['Docs report: README is current.', 'Search report: found it.'];
+    S.script = [
+      { tool: 'spawn_subagent', args: { agent: 'doc-checker', task: 'Check the README.' } },
+      { tool: 'spawn_subagent', args: { role: 'explore', label: 'Quick search', task: 'Find the entry point.' } },
+      'Both specialists reported.',
+    ];
+    const customBefore = toolResults.length;
+    await evaluate(`window.agentApi.sendMessage('check the docs, then find the entry point')`);
+    await idle();
+    assert.ok(systemPrompts[0].includes('Custom specialists defined') && systemPrompts[0].includes('- doc-checker: Checks that the docs match the code. (review)'), 'The agent must be told which custom specialists exist');
+    assert.ok(systemPrompts.some(text => text.includes('Always finish with the word PINEAPPLE.')), 'The custom specialist must get its own instructions');
+    const customResults = toolResults.slice(customBefore).join('\n');
+    assert.ok(customResults.includes('[OK] Specialist (review) finished.') && customResults.includes('Docs report: README is current.'), 'The custom specialist\'s report must reach the agent');
+    assert.ok(customResults.includes('asks for the model compatible:not-enabled, which is not enabled in Settings'), 'A model Settings does not offer must be refused, and the agent told');
+    // The doc checker ran on the chat's model (its own was refused); the explore specialist on the cheaper one.
+    assert.equal(requestModels.filter(model => model === 'fixture-b').length, 1, `Only the explore specialist must use the search model: ${requestModels}`);
+    assert.ok(!systemPrompts.some(text => text.includes('PINEAPPLE') && text.includes('Custom specialists defined')), 'A specialist must not be told about custom specialists');
+
+    S.script = [{ tool: 'spawn_subagent', args: { agent: 'no-such-agent', task: 'x' } }, 'No such specialist.'];
+    await evaluate(`window.agentApi.sendMessage('use the missing one')`);
+    await idle();
+    assert.ok(toolResults.some(result => result.startsWith('[ERROR] No custom specialist is named "no-such-agent". Available: doc-checker.')), 'An unknown custom specialist must be refused with the list of known ones');
+  } finally {
+    // Leave settings and the project as they were found.
+    rmSync(agentsDir, { recursive: true, force: true });
+    await setLimits({ exploreModel: '' });
+    await provider(['fixture-chat']);
+  }
+  step('custom specialists: a project file defines one, the agent is told and starts it by name with its instructions; a model Settings does not offer is refused; explore runs on the search model');
 
   // Leave the dock as it was found.
   await evaluate(`document.querySelector('section[aria-label="Specialists"] button[aria-label="Close specialists"]')?.click(); true`);

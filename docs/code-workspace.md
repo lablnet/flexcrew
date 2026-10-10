@@ -684,6 +684,38 @@ every report and writes the answer.
 - The agent can ask a specialist that has reported a follow-up question; the specialist remembers
   what it read. The newest 8 specialists of a chat are kept for this.
 
+**Your own specialists**
+
+Define a specialist in a Markdown file and the agent can start it by name:
+
+- `<project>/.flexcrew/agents/<name>.md` for one project (commit it to share it with the team), or
+  `~/.flexcrew/agents/<name>.md` for all your projects. A project file wins over yours of the same
+  name.
+
+```markdown
+---
+description: Reviews SQL migrations for locking and data loss.
+base: review
+tools: read_file, text_search
+model: anthropic:claude-haiku-4-5
+---
+Check every migration for long table locks and for columns dropped without a backfill.
+```
+
+- `description` is required: it tells the agent when to use the specialist.
+- `base` is the built-in role it starts from (`explore` when left out). `tools` can only take tools
+  away from that role, never add any.
+- `model` is used only if that model is enabled in Settings; otherwise the specialist runs on the
+  chat's model and the agent is told.
+- The text under the front matter is added to the specialist's instructions.
+- Changes apply to the next message; there is nothing to reload.
+
+**A faster model for search**
+
+Settings → Preferences → **Model for search specialists** names a model (`provider:model`) for the
+specialists that only find and read (*explore*, *research*). The chat keeps its own model for the
+answer. Leave it empty to use the chat's model everywhere.
+
 Specialists are available in Code and Cowork chats. To ask for them explicitly, say so: "use
 specialists for the backend and the web app".
 

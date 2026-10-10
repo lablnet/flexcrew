@@ -3,6 +3,7 @@ import { DEFAULT_AGENT_CONFIG } from '../../agent/constants.js';
 import { effortToTemperature } from '../../config/effort.js';
 import { resolveModelContext } from '../../config/modelContext.js';
 import { isLocalAgent, type AppSettings } from './types.js';
+import { enabledModelChoices } from './chatModel.js';
 
 /** Desktop configuration is exclusively saved settings. CLI env loading remains independent. */
 export function desktopAgentConfig(settings: AppSettings, projectRoot: string): AgentConfig {
@@ -13,6 +14,7 @@ export function desktopAgentConfig(settings: AppSettings, projectRoot: string): 
     ...DEFAULT_AGENT_CONFIG, model, projectRoot,
     stream: p.stream, showTokenUsage: p.showTokenUsage, persistHistory: p.persistHistory,
     verbose: p.verbose, respectGitignore: p.respectGitignore, permissionMode: p.permissionMode, safetyCheckModel: p.safetyCheckModel || undefined,
+    exploreModel: p.exploreModel || undefined, offeredModels: enabledModelChoices(settings).map(choice => choice.id),
     autoApproveEdits: p.autoApproveEdits, autoApproveShell: p.autoApproveShell,
     supervisorEnabled: p.supervisorEnabled && !(provider && isLocalAgent(provider.id)), autoCompact: p.autoCompact,
     autoCompactThreshold: p.autoCompactThreshold, extraDirs: p.extraDirs,

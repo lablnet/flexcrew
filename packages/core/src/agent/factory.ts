@@ -46,12 +46,23 @@ export function createAgent(
   return new BaseAgent(merged, workspace, extraTools);
 }
 
+/** What a custom specialist changes about its base role (see `services/specialists/specialistDefinitions.ts`). */
+export interface SubagentCustomization {
+  /** `provider:model` to run with instead of the parent's. */
+  model?: string;
+  /** The only tools it may use, already limited to what the role allows. */
+  tools?: string[];
+  /** Instructions added after the role's own. */
+  prompt?: string;
+}
+
 /**
  * Spawn an isolated specialist agent (separate session, no parent history).
  *
  * @param parent Parent agent configuration
  * @param role Specialist role
  * @param workspace Optional workspace override
+ * @param custom What a custom specialist changes about the role
  * @returns Specialist agent instance
  *
  * @since 0.1.0
@@ -60,14 +71,24 @@ export function createAgent(
 export function createSubagent(
   parent: AgentConfig,
   role: AgentRole,
-  workspace?: Workspace
+  workspace?: Workspace,
+  custom: SubagentCustomization = {}
 ): AgentInstance {
   const subConfig = applyRolePolicy(role, {
     ...parent,
+    ...(custom.model ? { model: custom.model } : {}),
     sessionName: `sub-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
     isSubagent: true,
     persistHistory: false,
     role,
   });
-  return createAgent(subConfig, workspace);
+  return createAgent(
+    {
+      ...subConfig,
+      // `tools` was already cut down to what the role allows; it can only narrow.
+      ...(custom.tools ? { allowedTools: custom.tools } : {}),
+      ...(custom.prompt ? { appendSystemPrompt: [subConfig.appendSystemPrompt, custom.prompt].filter(Boolean).join('\n\n') } : {}),
+    },
+    workspace
+  );
 }

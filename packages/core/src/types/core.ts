@@ -43,6 +43,8 @@ export interface AgentConfig {
   pluginDirs?: string[];
   /** Auto-compact conversation when context usage crosses the threshold (default: true). */
   autoCompact?: boolean;
+  /** Show the model many connector and plugin tools by name only and let it load them (default on). */
+  toolsOnDemand?: boolean;
   /** Fraction of context window (0–1) that triggers auto-compact (default: 0.85). */
   autoCompactThreshold?: number;
   /** Agent role preset (coding, cowork, research, review, test-runner). */

@@ -719,6 +719,24 @@ answer. Leave it empty to use the chat's model everywhere.
 Specialists are available in Code and Cowork chats. To ask for them explicitly, say so: "use
 specialists for the backend and the web app".
 
+## Connector tools loaded when needed
+
+Every connector and plugin adds tools, and each tool's full description is normally sent to the
+model with every message. With many connectors that uses a large part of the context before you
+have typed anything.
+
+When a chat has 12 or more connector and plugin tools (or fewer, very large ones), FlexCrew sends
+the model only their names with one line each. The model asks for the full details of a tool when
+it wants to use it, and can call it in the same turn. A tool that was loaded stays loaded for that
+chat.
+
+- Nothing changes about what a tool may do: approvals and connector permissions are checked when
+  the tool is used, exactly as before. Loading a tool does not run it.
+- `/context` shows the smaller tools share.
+- Built-in tools (files, shell, search and so on) are always loaded.
+- If your model has trouble finding its tools, turn this off in Settings → Preferences →
+  **Load connector tools when needed**.
+
 ## Files and images in Side Chat, and sending a reply to the main chat
 
 Side Chat has a paperclip button, and you can paste an image into its box, like the main composer. The files are

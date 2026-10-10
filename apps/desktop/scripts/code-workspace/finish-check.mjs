@@ -39,7 +39,8 @@ export default async function finishCheck(t) {
     assert.ok(checks(from)[0].includes('You changed files and ran nothing afterwards to check the change.'), 'The check must say what was left open');
     const now = await state();
     assert.equal(now.processing, false, 'Nothing further must start');
-    const notice = now.messages.find(message => message.content === 'Finish check: asked the agent to check its change');
+    // Earlier groups may have left items on this chat's task list; then the same check also names those.
+    const notice = now.messages.find(message => message.content.startsWith('Finish check: asked the agent to') && message.content.endsWith('check its change'));
     assert.ok(notice && notice.role === 'system', 'The check must show as a one-line notice, not as something the user wrote');
     assert.ok(!now.messages.some(message => message.role === 'user' && message.content.startsWith('[Finish check]')), 'The raw message must not be shown as a user message');
 

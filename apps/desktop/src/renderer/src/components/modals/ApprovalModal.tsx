@@ -2,6 +2,7 @@ import { Shield } from 'lucide-react';
 import { Button } from '@lablnet/ui';
 import { AppDialog } from '@flexcrew/ui';
 import type { PendingApproval } from '../../../../shared/types/approval.js';
+import { useAllowSuggestion } from '../../hooks/useAllowSuggestion.js';
 import { alwaysAllowLabel, approvalTypeLabel, canAlwaysAllow } from '../../lib/approvals.js';
 
 interface ApprovalModalProps {
@@ -10,6 +11,7 @@ interface ApprovalModalProps {
 }
 
 export function ApprovalModal({ approval, onApprove }: ApprovalModalProps) {
+  const suggestion = useAllowSuggestion(approval);
   return (
     <AppDialog
       open
@@ -17,6 +19,9 @@ export function ApprovalModal({ approval, onApprove }: ApprovalModalProps) {
       icon={Shield}
       title="Approval required"
       description={approvalTypeLabel(approval.type)}
+      footerStart={suggestion.label ? (
+        <Button variant="outline" onClick={suggestion.accept} data-testid="allow-suggestion" title="You have allowed this kind of command several times. It only reads; FlexCrew checks that every time before running it without asking.">{suggestion.label}</Button>
+      ) : undefined}
       footer={
         <>
           <Button variant="outline" onClick={() => onApprove('deny')}>Deny</Button>

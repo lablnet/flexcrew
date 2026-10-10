@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   EMPTY_QUEUE,
   QUEUE_REJECTION_TEXT,
+  canSteer as canSteerMessage,
   clearChat,
+  clearSteering,
   enqueue,
   isPaused,
   moveUp as moveUpInQueue,
@@ -15,6 +17,7 @@ import {
   remove as removeFromQueue,
   restore,
   resume as resumeQueue,
+  setSteering,
   type MessageQueueState,
   type QueuedMessage,
   type SendOutcome,
@@ -54,6 +57,12 @@ export interface MessageQueueApi<A = unknown, C = unknown> {
   sendNow(text: string, attachments?: readonly A[]): boolean;
   /** Stop the current turn and send an already queued message next. */
   sendQueuedNow(id: string): void;
+  /** Whether this waiting message can be added to the running turn right now (the host supports it and a turn is running). */
+  canSteer(message: QueuedMessage<A, C>): boolean;
+  /** Add a waiting message to the running turn without stopping it. */
+  steerQueued(id: string): void;
+  /** The host reports that the running turn took this message: it is no longer waiting. */
+  steered(id: string): void;
   remove(id: string): void;
   moveUp(id: string): void;
   resume(): void;
@@ -82,6 +91,13 @@ export interface MessageQueueOptions<A = unknown, C = unknown> {
   send(message: QueuedMessage<A, C>): Promise<SendOutcome>;
   /** Stop the running turn. */
   interrupt(): unknown;
+  /**
+   * Hand a message to the running turn without stopping it. Resolves false when the turn cannot
+   * take it (it just ended, or the host does not allow it now). Omit where the host cannot do this.
+   */
+  steer?(message: QueuedMessage<A, C>): Promise<boolean>;
+  /** Take back a message handed to the running turn (the user removed it). */
+  unsteer?(message: QueuedMessage<A, C>): void;
   /** Whether the host treats this text as a command; commands are never made to wait. */
   isCommand?(text: string): boolean;
   /** Readable text for a thrown send failure. */
@@ -172,6 +188,11 @@ export function useMessageQueue<A = unknown, C = unknown>(options: MessageQueueO
     setQueue(current => (queuedFor(current, chatId).length > 0 ? pause(current, chatId) : current));
   }, [error, chatId]);
 
+  // The turn is over: what it did not take waits like any other message (and is sent by the dispatcher).
+  useEffect(() => {
+    if (!processing && chatId) setQueue(current => clearSteering(current, chatId));
+  }, [processing, chatId]);
+
   const accept = useCallback(
     (text: string, attachments: readonly A[], urgent: boolean): boolean => {
       const { chatId: chat, context, isCommand } = latest.current;
@@ -221,7 +242,31 @@ export function useMessageQueue<A = unknown, C = unknown>(options: MessageQueueO
     interruptIfRunning();
   }, [interruptIfRunning]);
 
-  const remove = useCallback((id: string) => setQueue(current => removeFromQueue(current, id)), []);
+  const canSteer = useCallback(
+    (message: Message) => !!latest.current.steer && processing && canSteerMessage(message, latest.current.isCommand?.(message.text) ?? false),
+    [processing],
+  );
+
+  const steerQueued = useCallback((id: string) => {
+    const message = queueRef.current.items.find(item => item.id === id);
+    const { steer } = latest.current;
+    if (!message || !steer || !canSteer(message)) return;
+    setQueue(current => setSteering(current, id, true));
+    setNotice(null);
+    // Refused (the turn just ended): the message simply keeps waiting and goes out the normal way.
+    void steer(message).then(accepted => accepted, () => false).then(accepted => {
+      if (!accepted) setQueue(current => setSteering(current, id, false));
+    });
+  }, [canSteer]);
+
+  const steered = useCallback((id: string) => setQueue(current => removeFromQueue(current, id)), []);
+
+  const remove = useCallback((id: string) => {
+    const message = queueRef.current.items.find(item => item.id === id);
+    // A message already handed to the turn is taken back first, so it cannot still be delivered.
+    if (message?.steering) latest.current.unsteer?.(message);
+    setQueue(current => removeFromQueue(current, id));
+  }, []);
   const moveUp = useCallback((id: string) => setQueue(current => moveUpInQueue(current, id)), []);
 
   const resume = useCallback(() => {
@@ -234,6 +279,8 @@ export function useMessageQueue<A = unknown, C = unknown>(options: MessageQueueO
   const clear = useCallback(() => {
     const chat = latest.current.chatId;
     if (!chat) return;
+    // Messages already handed to the running turn are taken back first, so none of them is still delivered.
+    for (const message of queuedFor(queueRef.current, chat)) if (message.steering) latest.current.unsteer?.(message);
     setQueue(current => clearChat(current, chat));
     setNotice(null);
   }, []);
@@ -260,8 +307,8 @@ export function useMessageQueue<A = unknown, C = unknown>(options: MessageQueueO
   return useMemo(
     () => ({
       items, paused, waiting: cannotSend || items.length > 0, notice,
-      submit, sendNow, sendQueuedNow, remove, moveUp, resume, clear, stop, dismissNotice, rekey, registerHost,
+      submit, sendNow, sendQueuedNow, canSteer, steerQueued, steered, remove, moveUp, resume, clear, stop, dismissNotice, rekey, registerHost,
     }),
-    [items, paused, cannotSend, notice, submit, sendNow, sendQueuedNow, remove, moveUp, resume, clear, stop, dismissNotice, rekey, registerHost],
+    [items, paused, cannotSend, notice, submit, sendNow, sendQueuedNow, canSteer, steerQueued, steered, remove, moveUp, resume, clear, stop, dismissNotice, rekey, registerHost],
   );
 }

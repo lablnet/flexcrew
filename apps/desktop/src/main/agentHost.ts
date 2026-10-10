@@ -13,7 +13,9 @@ import { subscribeSubagentChanges } from '@flexcrew/core/services/agent/subagent
 import { forgetBackgroundWork, hasBackgroundWork, pendingFinishedWork, restoreFinishedWork, stopAllBackgroundWork, stopBackgroundWork, stopBackgroundWorkFor, subscribeFinishedWork, takeFinishedWork, wakeMessage } from '@flexcrew/core/services/agent/backgroundWork.js';
 import { forgetSpecialists } from '@flexcrew/core/services/agent/subagentSessions.js';
 import { createBackgroundWake } from './agentHost/backgroundWake.js';
+import { cancelWakeUp, cancelWakeUpsFor } from '@flexcrew/core/services/agent/wakeUps.js';
 import { assertOpenChat } from './ipc/openChatGuard.js';
+import { agentMemoryFor, type MemoryNote } from '@flexcrew/core/services/memory/agentMemory.js';
 import type { ChatMessage,DesktopAgentState,SkillInfo,SlashCommandInfo } from '../shared/types.js';
 import { createSkillRegistry } from '@flexcrew/core';
 import { ExternalTurnWriter, type ExternalTurn, type ExternalTurnResult } from '@flexcrew/core/agent/lifecycle/externalTurns.js';
@@ -288,12 +290,13 @@ function hostEmit(host: DesktopHost, channel: string, payload: unknown): void {
     const config = host.session.config;
     if (config) chatPlaces.record(config.sessionName || 'default', config.agentMode ?? 'build', config.projectRoot);
     // A turn the user started: turns for finished background work may follow it again.
-    if (config && !(payload as { wake?: boolean } | undefined)?.wake) backgroundWake.userWrote(config.sessionName || 'default');
+    if (config && !(payload as { automatic?: boolean } | undefined)?.automatic) backgroundWake.userWrote(config.sessionName || 'default');
   }
   // The user pressed Stop: nothing starts by itself until they write again.
   if (channel === 'agent:interrupted') {
     const name = host.sessionName();
-    if (name) backgroundWake.hold(name);
+    // Stop also ends what the agent asked to be woken for; a new message does not (the agent still has the context to judge a late wake-up).
+    if (name) { backgroundWake.hold(name); cancelWakeUpsFor(name); }
   }
   // A nested chat's first turn ended, wherever the chat is shown: tell the chat that started it.
   if (channel === 'agent:turn-end') {
@@ -301,6 +304,13 @@ function hostEmit(host: DesktopHost, channel: string, payload: unknown): void {
     if (name) void nestedSessions.turnEnded(name);
     // Background work that ended during the turn is told now (queued before a background host is released below).
     if (name) setImmediate(() => { backgroundWake.check(name); backgroundWake.retryWaiting(); });
+  }
+  // The running turn took a message the user added to it. The window's queue holds that message
+  // until it hears this, whichever chat is open by now (the user may have switched away meanwhile);
+  // a dropped report would have the queue send the message a second time.
+  if (channel === 'agent:steered') {
+    emit(channel, payload);
+    return;
   }
   // The chat shown beside the open one streams to its own pane, tagged with its name.
   const windowed = hosts.isDetached(host) ? host.sessionName() : undefined;
@@ -337,7 +347,32 @@ const backgroundWake = createBackgroundWake<DesktopHost>({
   restore: restoreFinishedWork,
   message: wakeMessage,
 });
-subscribeFinishedWork(owner => backgroundWake.check(owner));
+subscribeFinishedWork(owner => {
+  backgroundWake.check(owner);
+  // What the open chat waits for is part of its state (the wake-up banner).
+  if (hosts.active.sessionName() === owner) pushState();
+});
+
+/** The notes the agent keeps for the open chat's project (the "Agent memory" dialog). `sessionName` is the chat it is shown for. */
+export function openChatMemory(sessionName: unknown): MemoryNote[] {
+  assertOpenChat(sessionName, hosts.active.sessionName());
+  const root = hosts.active.session.config?.projectRoot;
+  return root ? agentMemoryFor(root).list() : [];
+}
+
+/** Delete one of those notes. False when there is none of that name. */
+export function deleteOpenChatMemory(sessionName: unknown, name: string): boolean {
+  assertOpenChat(sessionName, hosts.active.sessionName());
+  const root = hosts.active.session.config?.projectRoot;
+  return !!root && agentMemoryFor(root).remove(name);
+}
+
+/** Cancel the wake-up the open chat's agent set (the banner's Cancel). */
+export function cancelOpenChatWakeUp(sessionName: unknown): boolean {
+  const name = hosts.active.sessionName();
+  assertOpenChat(sessionName, name);
+  return !!name && cancelWakeUp(name);
+}
 
 /** Stop one background specialist of the open chat (the Specialists pane's Stop). `sessionName` is the chat the pane was showing. */
 export function stopOpenChatSubagent(sessionName: unknown, id: string): boolean {
@@ -951,8 +986,37 @@ export const deleteSession: SessionModule['deleteSession'] = async name => {
 };
 export { initAgent, setAgentMode, sendMessage, sendUserMessage, editMessage };
 export const interruptAgent: TurnModule['interruptAgent'] = (...args) => turns.interruptAgent(...args);
+/** Add a message to the open chat's running turn ("Add to this turn"). `sessionName` is the chat the message was written in. */
+export function steerOpenChat(sessionName: unknown, id: string, text: string): boolean {
+  // A message is only ever delivered to the chat it was written in.
+  assertOpenChat(sessionName, hosts.active.sessionName());
+  return turns.steer(id, text);
+}
+/** Take back a message added to the open chat's running turn. */
+export function withdrawOpenChatSteer(sessionName: unknown, id: string): boolean {
+  assertOpenChat(sessionName, hosts.active.sessionName());
+  return turns.withdrawSteer(id);
+}
 export const resolveQA: TurnModule['resolveQA'] = (...args) => turns.resolveQA(...args);
 export const cancelQA: TurnModule['cancelQA'] = (...args) => turns.cancelQA(...args);
+/** What "always allow" can be offered for a waiting approval, whichever chat is waiting on it. */
+export function approvalSuggestion(id: string): { label: string } | null {
+  const suggestion = approvalOwner(hosts, id).turns.allowSuggestion(id);
+  // The window gets the button's text only; what would be saved is worked out by the host when it is clicked.
+  return suggestion ? { label: suggestion.label } : null;
+}
+
+/** The user took that suggestion. False when the approval is gone or has nothing to offer. */
+export function approveReadOnlyAlways(id: string): boolean {
+  const allowed = approvalOwner(hosts, id).turns.allowReadOnlyAlways(id);
+  // The approval is answered: everything that shows it as waiting is told, as for any other answer.
+  if (allowed) {
+    voicePresenceBus.clearPendingApproval(id);
+    publishSessionActivity();
+  }
+  return allowed;
+}
+
 export function resolveApproval(id: string, choice: 'once' | 'always' | 'deny'): void {
   // The approval may belong to a chat working in the background (the Crew answers those too).
   approvalOwner(hosts, id).turns.resolveApproval(id, choice);

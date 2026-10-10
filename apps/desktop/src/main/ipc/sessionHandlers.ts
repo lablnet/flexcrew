@@ -17,6 +17,11 @@ import {
   switchSession,
   createSession,
   sendUserMessage,
+  steerOpenChat,
+  approvalSuggestion,
+  approveReadOnlyAlways,
+  cancelOpenChatWakeUp,
+  withdrawOpenChatSteer,
   interruptAgent,
   resolveApproval,
   resolveQA,
@@ -158,6 +163,14 @@ export function registerSessionIpcHandlers(
     }
   );
 
+  // "Add to this turn": a waiting message joins the turn that is running. Text only, bounded, and
+  // only for the chat that is open; false means the turn cannot take it and the queue sends it as usual.
+  handle('agent:steer', (_e, chat: unknown, id: unknown, text: unknown) => {
+    if (typeof id !== 'string' || !id || id.length > 80 || typeof text !== 'string' || text.length > MAX_EDIT_LENGTH) throw new Error('Invalid message.');
+    return steerOpenChat(chat, id, text);
+  });
+  handle('agent:withdraw-steer', (_e, chat: unknown, id: unknown) => typeof id === 'string' && id.length <= 80 && withdrawOpenChatSteer(chat, id));
+
   handle('agent:interrupt', (_e, chat?: unknown) => {
     const named = requestedChat(chat);
     // Stop is addressed to a chat: when another one is open now, stop that one by name.
@@ -170,6 +183,11 @@ export function registerSessionIpcHandlers(
     if (typeof id !== 'string' || (choice !== 'once' && choice !== 'always' && choice !== 'deny')) throw new Error('Invalid answer.');
     resolveApproval(id, choice);
   });
+
+  // A read-only command the user keeps allowing: the approval can offer to always allow its family.
+  // The window names only the approval; the host decides what is offered and what is saved.
+  handle('agent:approval-suggestion', (_e, id: unknown) => (typeof id === 'string' && id.length <= 80 ? approvalSuggestion(id) : null));
+  handle('agent:approve-read-only', (_e, id: unknown) => typeof id === 'string' && id.length <= 80 && approveReadOnlyAlways(id));
 
   handle('agent:qa-submit', (_e, id: string, answers: Record<string, string>) => {
     resolveQA(id, answers);
@@ -204,6 +222,8 @@ export function registerSessionIpcHandlers(
   handle('nested-session:start', (_e, chat: unknown, task: unknown) => { assertOpenChat(chat); return startNestedSessionFromCard(task); });
 
   // A chat held at a spending limit. Both act only on the chat that is open.
+  // The banner's Cancel for a wake-up the open chat's agent set. Refused for any other chat.
+  handle('agent:cancel-wake-up', (_e, chat: unknown) => cancelOpenChatWakeUp(chat));
   handle('agent:budget-resume', (_e, chat?: unknown) => { assertOpenChat(chat); return resumeBudget(); });
   handle('agent:budget-raise', (event, chat?: unknown) => {
     assertOpenChat(chat);

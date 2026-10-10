@@ -1,4 +1,4 @@
-import { ArrowUp, Paperclip, Pencil, Play, X, Zap } from 'lucide-react';
+import { ArrowUp, CornerDownRight, Paperclip, Pencil, Play, X, Zap } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { QueuedMessage } from './messageQueue.js';
 import type { MessageQueueApi } from './useMessageQueue.js';
@@ -6,7 +6,7 @@ import type { MessageQueueApi } from './useMessageQueue.js';
 /** The part of the queue this list shows and acts on. */
 type QueueView<A, C> = Pick<
   MessageQueueApi<A, C>,
-  'items' | 'paused' | 'notice' | 'sendQueuedNow' | 'moveUp' | 'remove' | 'resume' | 'clear' | 'dismissNotice'
+  'items' | 'paused' | 'notice' | 'sendQueuedNow' | 'canSteer' | 'steerQueued' | 'moveUp' | 'remove' | 'resume' | 'clear' | 'dismissNotice'
 >;
 
 interface QueuedMessagesProps<A, C> {
@@ -71,12 +71,20 @@ export function QueuedMessages<A = unknown, C = unknown>({ queue, onEdit, classN
                 <span className="min-w-0 flex-1 truncate text-xs text-subtle-light" title={message.text}>
                   {message.text || 'Attachments only'}
                 </span>
+                {message.steering && (
+                  <span className="shrink-0 whitespace-nowrap rounded-md bg-brand/15 px-1.5 py-0.5 text-2xs font-medium text-brand-lighter" title="The agent takes this at its next step. If the reply ends first, it is sent as usual.">
+                    Joining this turn
+                  </span>
+                )}
                 {message.attachments.length > 0 && (
                   <span className="flex shrink-0 items-center gap-0.5 text-2xs text-subtle" title={`${message.attachments.length} attached`}>
                     <Paperclip className="h-3 w-3" />{message.attachments.length}
                   </span>
                 )}
                 <span className="flex shrink-0 items-center opacity-60 transition group-hover:opacity-100 group-focus-within:opacity-100">
+                  {queue.canSteer(message) && (
+                    <RowAction label="Add to this turn (does not stop the reply)" onClick={() => queue.steerQueued(message.id)}><CornerDownRight className="h-3.5 w-3.5" /></RowAction>
+                  )}
                   <RowAction label="Send now (stops the current reply)" onClick={() => queue.sendQueuedNow(message.id)}><Zap className="h-3.5 w-3.5" /></RowAction>
                   {index > 0 && <RowAction label="Move up" onClick={() => queue.moveUp(message.id)}><ArrowUp className="h-3.5 w-3.5" /></RowAction>}
                   {onEdit && message.attachments.length === 0 && (

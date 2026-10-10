@@ -372,6 +372,8 @@ const agentApi = {
   designComparePicture: (id: string, side: 'design' | 'build'): Promise<string | null> => ipcRenderer.invoke('design-compare:image', id, side),
   backgroundTaskOutput: (taskId: string): Promise<string> => ipcRenderer.invoke('tasks:output', taskId),
   subagentDetail: (id: string): Promise<import('@flexcrew/core/types/subagent.js').SubagentDetail | null> => ipcRenderer.invoke('subagents:detail', id),
+  listAgentMemory: (sessionName: string): Promise<import('@flexcrew/core/services/memory/agentMemory.js').MemoryNote[]> => ipcRenderer.invoke('memory:list', sessionName),
+  deleteAgentMemory: (sessionName: string, name: string): Promise<boolean> => ipcRenderer.invoke('memory:delete', sessionName, name),
   stopSubagent: (sessionName: string, id: string): Promise<boolean> => ipcRenderer.invoke('subagents:stop', sessionName, id),
   listDevServers: (): Promise<import('@flexcrew/core/services/preview/DevServerManager.js').PreviewInfo[]> =>
     ipcRenderer.invoke('preview:list'),
@@ -594,6 +596,13 @@ const agentApi = {
   setPullRequestHostKind: (host: string, kind: string) => ipcRenderer.invoke('pr:set-host-kind', host, kind),
   mergePullRequestWhenReady: (chat?: string) => ipcRenderer.invoke('pr:merge-when-ready', chat),
   setPullRequestAutoFix: (on: boolean, chat?: string) => ipcRenderer.invoke('pr:set-auto-fix', on, chat),
+  steerMessage: (sessionName: string, id: string, text: string): Promise<boolean> => ipcRenderer.invoke('agent:steer', sessionName, id, text),
+  withdrawSteer: (sessionName: string, id: string): Promise<boolean> => ipcRenderer.invoke('agent:withdraw-steer', sessionName, id),
+  onSteered: (cb: (event: { sessionName: string; ids: string[] }) => void) => {
+    const sub = (_: unknown, event: { sessionName: string; ids: string[] }) => cb(event);
+    ipcRenderer.on('agent:steered', sub);
+    return () => ipcRenderer.removeListener('agent:steered', sub);
+  },
   onPullRequestEvent: (cb: (event: { kind: 'fix' | 'stopped'; sessionName: string; text: string }) => void) => {
     const sub = (_: unknown, event: { kind: 'fix' | 'stopped'; sessionName: string; text: string }) => cb(event);
     ipcRenderer.on('pr:event', sub);
@@ -604,6 +613,9 @@ const agentApi = {
   startNestedSession: (sessionName: string, task: { title: string; prompt: string; worktree: boolean }) => ipcRenderer.invoke('nested-session:start', sessionName, task),
   setSessionNotesBlocked: (blocked: boolean) => ipcRenderer.invoke('session-notes:set-blocked', blocked),
   // A chat held at a spending limit: continue once, or raise the limit that was reached.
+  approvalSuggestion: (id: string): Promise<{ label: string } | null> => ipcRenderer.invoke('agent:approval-suggestion', id),
+  approveReadOnlyAlways: (id: string): Promise<boolean> => ipcRenderer.invoke('agent:approve-read-only', id),
+  cancelWakeUp: (sessionName: string): Promise<boolean> => ipcRenderer.invoke('agent:cancel-wake-up', sessionName),
   resumeBudget: (sessionName?: string) => ipcRenderer.invoke('agent:budget-resume', sessionName),
   raiseBudgetLimit: (sessionName?: string) => ipcRenderer.invoke('agent:budget-raise', sessionName),
   // Screenshots into chat. The host stages the image for the open chat and returns the attachment.

@@ -149,6 +149,8 @@ export const preferencesSchema = z.object({
   promptSuggestions: z.boolean().default(true),
   archiveMergedChats: z.boolean().default(false),
   autoDesignCheck: z.boolean().default(false),
+  finishCheck: z.boolean().default(true),
+  agentMemory: z.boolean().default(true),
   exploreModel: z.string().trim().max(200).regex(/^$|^[A-Za-z0-9._-]+:[A-Za-z0-9._:\/-]+$/, 'Use provider:model, for example anthropic:claude-haiku-4-5, or leave empty.').default(''),
   suggestionModel: z.string().trim().max(200).regex(/^$|^[A-Za-z0-9._-]+:[A-Za-z0-9._:\/-]+$/, 'Use provider:model, for example anthropic:claude-haiku-4-5, or leave empty.').default(''),
   /** Global shortcut that captures a screen region into the open chat; empty turns it off. */
@@ -182,6 +184,8 @@ export const preferenceGroups = [
   { id: 'general', title: 'General', description: 'Make FlexCrew work the way you do.', fields: [
     { key: 'defaultMode', label: 'Start in', description: 'Choose the opening mode for the next app launch.', kind: 'select', choices: ['chat','cowork','build'] },
     { key: 'screenshotShortcut', label: 'Screenshot shortcut', description: 'Press these keys anywhere on your computer to select part of the screen and attach it to the open chat. Clear it to turn the shortcut off.', kind: 'shortcut' },
+    { key: 'agentMemory', label: 'Let the agent remember between chats', description: 'In Code and Cowork chats the agent can save small notes about how you like to work and about the project (a correction you made, a preference, where something lives) and sees their titles in later chats of the same project. Notes are kept on this computer, outside the project folder; passwords and keys are never saved. See and delete them with "Agent memory" in the command palette.', kind: 'switch' },
+    { key: 'finishCheck', label: 'Check the work before finishing', description: 'In a Code chat, when the agent stops with items left on its task list, or after changing files without running anything to check them, FlexCrew asks it once to finish and verify. This can add one extra turn after a message.', kind: 'switch' },
     { key: 'autoDesignCheck', label: 'Check my build against the design after changes', description: 'In a project with a design handoff and a running preview, after a turn that changed files FlexCrew asks the assistant to compare every remembered screen with the design and fix real differences (at most twice in a row). Each check is a normal turn, so it uses your model and counts toward your limits.', kind: 'switch' },
     { key: 'archiveMergedChats', label: 'Archive a chat when its pull request is merged', description: 'When the pull request of the open Code chat is merged, the chat is archived (never deleted; its worktree is kept until you remove it). FlexCrew looks once a minute while that chat is open.', kind: 'switch' },
     { key: 'promptSuggestions', label: 'Suggest my next message', description: 'After each answer, FlexCrew suggests what you might ask next as grey text in the message box. Press Tab to use it. This asks your model one extra short question per answer.', kind: 'switch' },

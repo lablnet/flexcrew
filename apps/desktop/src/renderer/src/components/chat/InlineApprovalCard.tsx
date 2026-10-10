@@ -3,6 +3,7 @@ import { Button } from '@lablnet/ui';
 import type { ApprovalChoice } from '@flexcrew/core/types/core.js';
 import type { PendingApproval } from '../../../../shared/types/approval.js';
 import { useRevealOnMount } from '../../hooks/useRevealOnMount.js';
+import { useAllowSuggestion } from '../../hooks/useAllowSuggestion.js';
 import { alwaysAllowLabel, approvalTypeLabel, canAlwaysAllow } from '../../lib/approvals.js';
 import { onEscape } from '../../lib/promptKeys.js';
 
@@ -15,6 +16,7 @@ interface InlineApprovalCardProps {
 /** An approval request shown at the end of the conversation that asked for it. */
 export function InlineApprovalCard({ approval, onApprove, compact = false }: InlineApprovalCardProps) {
   const ref = useRevealOnMount<HTMLDivElement>();
+  const suggestion = useAllowSuggestion(approval);
   return (
     <div
       ref={ref}
@@ -36,6 +38,9 @@ export function InlineApprovalCard({ approval, onApprove, compact = false }: Inl
         {approval.details}
       </pre>
       <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
+        {suggestion.label && (
+          <Button variant="outline" size="sm" onClick={suggestion.accept} data-testid="allow-suggestion" title="You have allowed this kind of command several times. It only reads; FlexCrew checks that every time before running it without asking.">{suggestion.label}</Button>
+        )}
         <Button variant="outline" size="sm" onClick={() => onApprove('deny')}>Deny</Button>
         {canAlwaysAllow(approval.type) && (
           <Button variant="secondary" size="sm" onClick={() => onApprove('always')}>{alwaysAllowLabel(approval.type)}</Button>

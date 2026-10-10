@@ -15,6 +15,8 @@ import {
   getCurrentState,
   startRemoteChat,
   stopOpenChatSubagent,
+  openChatMemory,
+  deleteOpenChatMemory,
 } from '../agentHost.js';
 import { getSubagentDetailFor } from '@flexcrew/core/services/agent/subagentRegistry.js';
 import { devServersOf, getDevServerManager } from '@flexcrew/core/services/preview/runtime.js';
@@ -76,6 +78,11 @@ export function registerTaskAndScheduleHandlers(
 
   // Stop a specialist the open chat's agent left working in the background. Only the open chat's
   // own, and only one that is still running; anything else is a no-op that reports false.
+  // The agent's own notes for the open chat's project: listed for the user, who may delete any of them.
+  // Read and delete only; the agent is the only writer. The note name is checked again by the store.
+  handle('memory:list', (_e, sessionName: unknown) => openChatMemory(sessionName));
+  handle('memory:delete', (_e, sessionName: unknown, name: unknown) => typeof name === 'string' && name.length <= 60 && deleteOpenChatMemory(sessionName, name));
+
   handle('subagents:stop', (_e, sessionName: unknown, id: unknown) => typeof id === 'string' && id.length <= 80 && stopOpenChatSubagent(sessionName, id));
 
   // A picture kept by compare_to_design, for its card (the id and side are validated by the host).

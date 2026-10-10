@@ -17,6 +17,10 @@ import { cancelWakeUp, cancelWakeUpsFor } from '@flexcrew/core/services/agent/wa
 import { assertOpenChat } from './ipc/openChatGuard.js';
 import type { ChatMemory, MemoryScope, ScopedMemoryNote } from '@flexcrew/core/services/memory/agentMemory.js';
 import { chatMemoryOf } from '@flexcrew/core/services/memory/chatMemoryAccess.js';
+import { listSavedRules, removeSavedRule, type SavedRule } from '@flexcrew/core/services/agent/savedRules.js';
+import { loadPermissionRules, savePermissionRules } from '@flexcrew/core/services/agent/permissionRules.js';
+import { listSpecialistBranches, removeSpecialistBranch, type SpecialistBranch } from '@flexcrew/core/services/worktree/specialistWorktree.js';
+import { describeWorktreeLoss } from '@flexcrew/core/services/worktree/sessionWorktrees.js';
 import type { ChatMessage,DesktopAgentState,SkillInfo,SlashCommandInfo } from '../shared/types.js';
 import { createSkillRegistry } from '@flexcrew/core';
 import { ExternalTurnWriter, type ExternalTurn, type ExternalTurnResult } from '@flexcrew/core/agent/lifecycle/externalTurns.js';
@@ -352,6 +356,44 @@ subscribeFinishedWork(owner => {
   // What the open chat waits for is part of its state (the wake-up banner).
   if (hosts.active.sessionName() === owner) pushState();
 });
+
+/** The project folder of the chat that is open. `sessionName` is the chat the dialog is shown for. */
+function openChatProjectRoot(sessionName: unknown): string | undefined {
+  assertOpenChat(sessionName, hosts.active.sessionName());
+  return hosts.active.session.config?.projectRoot;
+}
+
+/** The approval rules saved for the open chat's project ("Always allow" answers and the like). */
+export function openChatSavedRules(sessionName: unknown): SavedRule[] {
+  const root = openChatProjectRoot(sessionName);
+  return root ? listSavedRules(loadPermissionRules(root)) : [];
+}
+
+/** Remove one saved rule; the agent asks again from then on. False when the rule is not there any more. */
+export function removeOpenChatSavedRule(sessionName: unknown, id: string): boolean {
+  const root = openChatProjectRoot(sessionName);
+  const next = root ? removeSavedRule(loadPermissionRules(root), id) : null;
+  if (!root || !next) return false;
+  savePermissionRules(root, next);
+  return true;
+}
+
+/** What removing a specialist's branch answers: gone, or what would be lost (shown to the user, then passed back). */
+export type SpecialistBranchRemoval = { status: 'removed' | 'missing' } | { status: 'needs-confirmation'; work: WorktreeWork; lines: string[] };
+
+/** The worktrees specialists left in the open chat's repository, each with the work it holds. */
+export function openChatSpecialistBranches(sessionName: unknown): SpecialistBranch[] {
+  const root = openChatProjectRoot(sessionName);
+  return root ? listSpecialistBranches(root) : [];
+}
+
+/** Remove one of them. With work in it nothing is removed until exactly that work was confirmed. */
+export function removeOpenChatSpecialistBranch(sessionName: unknown, id: string, confirmedLoss?: WorktreeWork): SpecialistBranchRemoval {
+  const root = openChatProjectRoot(sessionName);
+  if (!root) return { status: 'missing' };
+  const result = removeSpecialistBranch(root, id, confirmedLoss);
+  return result.status === 'needs-confirmation' ? { ...result, lines: describeWorktreeLoss(result.work) } : result;
+}
 
 /** The memory of the chat that is open: the user's notes, and its project's when it works in one. `sessionName` is the chat the dialog is shown for. */
 function openChatMemoryFor(sessionName: unknown): ChatMemory {

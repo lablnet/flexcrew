@@ -44,6 +44,18 @@ export default async function specialistWorktree(t) {
     assert.equal(gitRun(S.repoProject, 'rev-parse', 'HEAD'), headBefore, 'The chat\'s branch must not move');
     assert.equal(gitRun(S.repoProject, 'status', '--porcelain'), statusBefore, 'The chat\'s folder must show no new change');
 
+    // ---- The branch is listed for cleanup; removing it asks first because it holds work -----------
+    const listed = await api('specialistBranches', chat);
+    assert.deepEqual(listed.map(item => [item.branch, item.work.unpushed.length]), [[branch, 1]], 'The specialist\'s branch must be listed with the work it holds');
+    assert.ok(await evaluate(`window.agentApi.specialistBranches('code-some-other-chat').then(() => false, () => true)`), 'Another chat\'s branches must not be readable');
+    const asked = await api('removeSpecialistBranch', chat, listed[0].id);
+    assert.equal(asked.status, 'needs-confirmation', 'A branch that holds work must not be removed without confirmation');
+    assert.ok(asked.lines.join('\n').includes('1 commit'), 'The confirmation must say what would be lost');
+    assert.equal(gitRun(S.repoProject, 'branch', '--list', branch).includes(branch), true, 'Nothing is removed before confirmation');
+    assert.deepEqual(await api('removeSpecialistBranch', chat, listed[0].id, asked.work), { status: 'removed' });
+    assert.equal(gitRun(S.repoProject, 'branch', '--list', branch), '', 'The confirmed removal must delete the branch');
+    assert.deepEqual(await api('specialistBranches', chat), [], 'The list must be empty afterwards');
+
     // A read-only specialist is refused a worktree, and nothing is created for it.
     const worktreesBefore = gitRun(S.repoProject, 'worktree', 'list');
     S.script = [{ tool: 'spawn_subagent', args: { role: 'review', task: 'Audit.', isolation: 'worktree' } }, 'Refused.'];
@@ -59,5 +71,6 @@ export default async function specialistWorktree(t) {
     if (cameFrom) await openChat(cameFrom);
     await api('deleteSession', chat);
   }
+  step('specialist branches: listed with the work they hold; removal asks first and deletes only after that work is confirmed');
   step('specialist worktree: a coding specialist writes in its own worktree, its work is committed on its own branch and reported, nothing is merged, and a read-only specialist is refused one');
 }

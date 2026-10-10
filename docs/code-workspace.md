@@ -697,6 +697,8 @@ the agent can give each *coding* specialist its own Git worktree:
 - Nothing is merged for you. The agent reviews each branch and merges the ones it accepts with an
   ordinary `git merge`, which asks for your approval like any other command. Until then your
   folder and branch are exactly as they were.
+- Branches that specialists left are listed under **Approval rules and specialist branches** in the
+  command palette (⌘K). Removing one that still holds work first shows what would be lost.
 - This needs a Git folder with at least one commit and is not available yet for chats on another
   machine.
 
@@ -788,8 +790,9 @@ approval shows one more button, for example **Always allow “git status” (rea
   `git status` followed by something else, a command that writes to a file, or anything on the
   list of commands that always ask, still asks.
 - Commands that change things are never offered this button.
-- The rule is saved for the project in FlexCrew's own folder (`permissions.json`, `allowReadOnly`).
-  Remove a line there to be asked again.
+- To see what you have saved and take a rule back, open the command palette (⌘K) and choose
+  **Approval rules and specialist branches**. It lists every "Always allow" rule of the project;
+  the bin removes one, and FlexCrew asks again from then on.
 - The existing **Always allow** button is unchanged.
 
 ## What the agent remembers between chats

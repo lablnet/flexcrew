@@ -573,6 +573,14 @@ export interface AgentApi {
   setPullRequestHostKind: (host: string, kind: string) => Promise<import('./pullRequest.js').PullRequestView>;
   mergePullRequestWhenReady: (chat?: string) => Promise<import('./pullRequest.js').PullRequestView>;
   setPullRequestAutoFix: (on: boolean, chat?: string) => Promise<import('./pullRequest.js').PullRequestView>;
+  /** The approval rules saved for the project of this (open) chat. */
+  savedRules: (sessionName: string) => Promise<import('@flexcrew/core/services/agent/savedRules.js').SavedRule[]>;
+  /** Remove one of them, so the agent asks again. Resolves false when it is not there any more. */
+  removeSavedRule: (sessionName: string, id: string) => Promise<boolean>;
+  /** The worktrees specialists left in this chat's repository. */
+  specialistBranches: (sessionName: string) => Promise<import('@flexcrew/core/services/worktree/specialistWorktree.js').SpecialistBranch[]>;
+  /** Remove one. With work in it, the answer lists the work; pass that back as `confirmedLoss` to remove it. */
+  removeSpecialistBranch: (sessionName: string, id: string, confirmedLoss?: { uncommitted: string[]; unpushed: string[] }) => Promise<{ status: 'removed' | 'missing' } | { status: 'needs-confirmation'; work: { uncommitted: string[]; unpushed: string[] }; lines: string[] }>;
   /** The notes the agent keeps for this (open) chat: its project's, and the ones about the user that apply everywhere. */
   listAgentMemory: (sessionName: string) => Promise<import('@flexcrew/core/services/memory/agentMemory.js').ScopedMemoryNote[]>;
   /** Delete one of those notes. Resolves false when there was none of that name in that scope. */

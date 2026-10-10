@@ -600,6 +600,7 @@ const agentApi = {
   },
   // Messages other chats left for the open chat.
   dismissSessionNote: (noteId: string) => ipcRenderer.invoke('session-notes:dismiss', noteId),
+  startNestedSession: (sessionName: string, task: { title: string; prompt: string; worktree: boolean }) => ipcRenderer.invoke('nested-session:start', sessionName, task),
   setSessionNotesBlocked: (blocked: boolean) => ipcRenderer.invoke('session-notes:set-blocked', blocked),
   // A chat held at a spending limit: continue once, or raise the limit that was reached.
   resumeBudget: (sessionName?: string) => ipcRenderer.invoke('agent:budget-resume', sessionName),

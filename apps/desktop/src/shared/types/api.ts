@@ -571,6 +571,8 @@ export interface AgentApi {
   onPullRequestEvent: (cb: (event: import('./pullRequest.js').PullRequestEvent) => void) => () => void;
   /** Remove a message another chat left for the open chat. */
   dismissSessionNote: (noteId: string) => Promise<DesktopAgentState | null>;
+  /** Start a suggested task of the open chat (named by `sessionName`) as a nested chat under it. */
+  startNestedSession: (sessionName: string, task: { title: string; prompt: string; worktree: boolean }) => Promise<import('../nestedSession.js').NestedCardStart>;
   /** Let the open chat refuse (or accept again) messages from other chats. */
   setSessionNotesBlocked: (blocked: boolean) => Promise<DesktopAgentState | null>;
   resumeBudget: (sessionName?: string) => Promise<DesktopAgentState | null>;

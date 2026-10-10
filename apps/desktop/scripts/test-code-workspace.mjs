@@ -40,6 +40,7 @@ import remoteGroup from './code-workspace/remote.mjs';
 import remoteChatGroup from './code-workspace/remote-chat.mjs';
 import skillRecorderGroup from './code-workspace/skill-recorder.mjs';
 import voiceTasksGroup from './code-workspace/voice-tasks.mjs';
+import nestedSessionGroup from './code-workspace/nested-session.mjs';
 import sideChatGroup from './code-workspace/side-chat.mjs';
 import crewGroup from './code-workspace/crew.mjs';
 import testsPaneGroup from './code-workspace/tests-pane.mjs';
@@ -66,7 +67,7 @@ const S = {};
  * `--only <name>[,<name>...]` (or FLEXCREW_TEST_ONLY=<names>), after the groups it needs
  * (`group(name, needs, ...)` below). `--list` prints the names; no selection runs everything.
  */
-const GROUP_NAMES = ['deep-links', 'terminal', 'context', 'plan-modes', 'auto-mode', 'spending', 'file-pane', 'changes-pane', 'code-review', 'screenshots', 'parallel', 'parallel-modes', 'suggestions', 'subagents', 'worktree', 'pull-request', 'other-chats', 'preview', 'test-results', 'terminal-isolation', 'new-chat', 'race', 'timeline', 'side-chat', 'dock', 'tasks', 'tests-pane', 'design-compare', 'remote', 'remote-chat', 'skill-recorder', 'crew', 'voice-tasks', 'pop-out', 'chat-window', 'cowork-chats', 'chat-list', 'schedules', 'layout', 'text-fit'];
+const GROUP_NAMES = ['deep-links', 'terminal', 'context', 'plan-modes', 'auto-mode', 'spending', 'file-pane', 'changes-pane', 'code-review', 'screenshots', 'parallel', 'parallel-modes', 'suggestions', 'subagents', 'worktree', 'pull-request', 'other-chats', 'preview', 'test-results', 'terminal-isolation', 'new-chat', 'race', 'timeline', 'side-chat', 'dock', 'tasks', 'tests-pane', 'design-compare', 'remote', 'remote-chat', 'skill-recorder', 'crew', 'voice-tasks', 'nested-session', 'pop-out', 'chat-window', 'cowork-chats', 'chat-list', 'schedules', 'layout', 'text-fit'];
 function selectedGroups() {
   const args = process.argv.slice(2);
   const index = args.findIndex(arg => arg === '--only' || arg.startsWith('--only='));
@@ -426,6 +427,8 @@ try {
   group('skill-recorder', ['deep-links'], () => skillRecorderGroup(t));
 
   group('voice-tasks', ['parallel'], () => voiceTasksGroup(t));
+
+  group('nested-session', ['deep-links'], () => nestedSessionGroup(t));
 
   group('side-chat', ['deep-links'], () => sideChatGroup(t));
 

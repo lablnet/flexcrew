@@ -31,6 +31,8 @@ export type AppCommand =
   | { type: 'reveal-folder' }
   /** Close every pane of this chat's dock (and the windows panes were popped out into). */
   | { type: 'reset-layout' }
+  /** Make a saved chat the open one, as choosing it in the chat list does. An unknown name does nothing. */
+  | { type: 'open-chat'; chat: string }
   /** Show another chat beside the open one (read only); `chat` picks which. */
   | { type: 'show-chat-beside'; chat?: string };
 

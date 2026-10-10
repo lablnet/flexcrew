@@ -17,8 +17,10 @@ export const CHAT_PLACE_LIMITS = { entries: 5000, nameChars: 255, folderChars: 2
 export interface ChatPlace {
   /** The project folder the chat last worked in (the repository, for a chat in its own worktree). */
   folder?: string;
-  /** The chat this one was forked from. */
+  /** The chat this one was forked from, or that started it as a nested chat. */
   parent?: string;
+  /** Started by `parent` as a nested chat (not a fork). Such a chat cannot start nested chats itself. */
+  nested?: true;
 }
 
 const isName = (value: unknown): value is string =>
@@ -48,12 +50,17 @@ export class ChatPlaceStore {
     this.write(data);
   }
 
-  /** Remember that `child` was forked from `parent`. A chat is never its own parent. */
-  setParent(child: string, parent: string): void {
+  /**
+   * Remember that `child` came from `parent`: forked from it, or (`nested`) started by it as a
+   * nested chat. A chat is never its own parent.
+   */
+  setParent(child: string, parent: string, options: { nested?: boolean } = {}): void {
     if (!isName(child) || !isName(parent) || child === parent) throw new Error('Invalid chat link.');
     const data = this.read();
-    if (data[child]?.parent === parent) return;
-    data[child] = { ...data[child], parent };
+    const nested = options.nested === true;
+    if (data[child]?.parent === parent && !!data[child]?.nested === nested) return;
+    const { nested: _was, ...rest } = data[child] ?? {};
+    data[child] = { ...rest, parent, ...(nested ? { nested: true as const } : {}) };
     this.write(data);
   }
 
@@ -65,7 +72,8 @@ export class ChatPlaceStore {
     for (const [name, place] of Object.entries(data)) {
       if (place.parent !== sessionName) continue;
       const { parent: _gone, ...rest } = place;
-      if (rest.folder) data[name] = rest; else delete data[name];
+      // A nested chat stays marked: it still may not start nested chats of its own.
+      if (rest.folder || rest.nested) data[name] = rest; else delete data[name];
       changed = true;
     }
     if (changed) this.write(data);
@@ -90,12 +98,13 @@ export class ChatPlaceStore {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return places;
     for (const [name, value] of Object.entries(raw as Record<string, unknown>)) {
       if (!isName(name) || !value || typeof value !== 'object') continue;
-      const entry = value as { folder?: unknown; parent?: unknown };
+      const entry = value as { folder?: unknown; parent?: unknown; nested?: unknown };
       const place: ChatPlace = {
         ...(isFolder(entry.folder) ? { folder: entry.folder } : {}),
         ...(isName(entry.parent) && entry.parent !== name ? { parent: entry.parent } : {}),
+        ...(entry.nested === true ? { nested: true as const } : {}),
       };
-      if (place.folder || place.parent) places[name] = place;
+      if (place.folder || place.parent || place.nested) places[name] = place;
     }
     return places;
   }

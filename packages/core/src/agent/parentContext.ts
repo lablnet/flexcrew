@@ -14,6 +14,11 @@ export function withParentAgentContext<T>(context: ParentAgentContext, operation
   return scopedParent.run(context, operation);
 }
 
+/** Run `operation` without the calling tool's context, for work started on behalf of another chat. */
+export function withoutParentAgentContext<T>(operation: () => T): T {
+  return scopedParent.exit(operation);
+}
+
 /** Tool workspaces use only call-scoped context; direct host calls retain their configured workspace. */
 export function getScopedParentAgentContext(): ParentAgentContext | null {
   return scopedParent.getStore() ?? null;

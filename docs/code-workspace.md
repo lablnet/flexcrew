@@ -397,13 +397,40 @@ Such a message cannot answer an approval or a question, and it starts nothing.
 When the assistant notices work that does not belong in the current conversation, it can suggest
 it as a **Suggested task** card:
 
-- **Start in a new chat** opens a new chat of the same kind with the task in the message box (in
-  its own worktree when the assistant suggested one and the folder is a Git repository). Press
-  Send to start it.
+- **Start in a new chat** starts the task straight away in a nested chat (see below): it works in
+  the background under this chat, in its own worktree when the assistant suggested one and the
+  folder is a Git repository, and you stay where you are. The card then shows that chat and what
+  it is doing. Your click is the decision, so you are not asked again. Where this chat cannot have
+  nested chats (it is a nested chat itself, it works on another machine, or too many chats are
+  running), the button opens an ordinary new chat with the task in the message box instead, and
+  you press Send to start it.
 - **Do it here** sends the task to the current chat.
 - **Dismiss** closes the suggestion.
 
 Nothing starts until you choose.
+
+
+## Nested chats
+
+In Code and Cowork chats you can ask the assistant to do something in a chat of its own ("do that
+in its own chat", "start a session for the docs update"). It uses `start_session`:
+
+- You are asked first. The approval shows the title and the whole task. In Act mode it starts
+  without asking, like other ordinary approvals.
+- The new chat is of the same kind, in the same project, and gets the task as its first message.
+  For Code work the assistant can ask for a Git worktree, so the nested chat does not change the
+  files this chat is working on (without Git it works in the same folder).
+- It works in the background with its own approvals and spending limits, and counts toward
+  "Maximum running chats".
+- In the chat list it is shown under the chat that started it, like a fork. In the conversation a
+  card shows its title and whether it is working, needs you or finished; click the card to open it.
+- When its first turn ends, its last reply is left in the starting chat as a message from another
+  chat (see above): you choose whether to send it to the assistant. The assistant is not told by
+  itself; when you ask how it went, it can read the nested chat.
+
+Limits: only the chat open in the main window can start one (not a chat beside it, in its own
+window or in Side Chat), a nested chat cannot start nested chats, and a chat on another machine
+cannot start one yet.
 
 ## Dev-server preview
 

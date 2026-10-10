@@ -50,7 +50,7 @@ export * from './chat/components/UserMessageEditor.js';
 export * from './chat/components/UserMessageText.js';
 export * from './chat/components/VersionSwitcher.js';
 // Message queue: messages sent while the agent works wait and go out in order (rules, hook, list).
-export { MAX_QUEUED_PER_CHAT, QUEUE_REJECTION_TEXT, isSendNowKey } from './chat/queue/messageQueue.js';
+export { MAX_QUEUED_PER_CHAT, QUEUE_REJECTION_TEXT, isAddToTurnKey, isSendNowKey } from './chat/queue/messageQueue.js';
 // The pure queue rules (enqueue, nextFor, pause, ...) for hosts that keep a queue of their own, such as a chat shown beside another.
 export * as messageQueueRules from './chat/queue/messageQueue.js';
 export type { MessageQueueState, QueuedMessage, SendOutcome } from './chat/queue/messageQueue.js';

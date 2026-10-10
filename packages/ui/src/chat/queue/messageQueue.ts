@@ -186,6 +186,11 @@ export function isSendNowKey(event: { key: string; metaKey: boolean; ctrlKey: bo
   return event.key === 'Enter' && !event.shiftKey && (event.metaKey || event.ctrlKey);
 }
 
+/** ⌥Enter / Alt+Enter in a composer: add the draft to the turn that is running, without stopping it. */
+export function isAddToTurnKey(event: { key: string; altKey: boolean; metaKey: boolean; ctrlKey: boolean; shiftKey: boolean }): boolean {
+  return event.key === 'Enter' && event.altKey && !event.shiftKey && !event.metaKey && !event.ctrlKey;
+}
+
 function placeFirstInChat<M extends QueuedMessage>(items: readonly M[], message: M): M[] {
   const first = items.findIndex(item => item.chatId === message.chatId);
   if (first < 0) return [...items, message];

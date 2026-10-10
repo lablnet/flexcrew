@@ -57,6 +57,14 @@ export interface MessageQueueApi<A = unknown, C = unknown> {
   sendNow(text: string, attachments?: readonly A[]): boolean;
   /** Stop the current turn and send an already queued message next. */
   sendQueuedNow(id: string): void;
+  /** The host can add messages to a running turn at all (it supplied `steer`). */
+  steerAvailable: boolean;
+  /**
+   * Send a draft to the turn that is running: it is queued and handed to the turn in one step.
+   * When that is not possible (no turn is running, it has files, it is a command) it is sent or
+   * queued like any other message. False when it was not accepted.
+   */
+  addToTurn(text: string, attachments?: readonly A[]): boolean;
   /** Whether this waiting message can be added to the running turn right now (the host supports it and a turn is running). */
   canSteer(message: QueuedMessage<A, C>): boolean;
   /** Add a waiting message to the running turn without stopping it. */
@@ -194,9 +202,9 @@ export function useMessageQueue<A = unknown, C = unknown>(options: MessageQueueO
   }, [processing, chatId]);
 
   const accept = useCallback(
-    (text: string, attachments: readonly A[], urgent: boolean): boolean => {
+    (text: string, attachments: readonly A[], urgent: boolean): string | null => {
       const { chatId: chat, context, isCommand } = latest.current;
-      if (!chat) return false;
+      if (!chat) return null;
       const current = queueRef.current;
       const mustWait = !urgent && (cannotSend || queuedFor(current, chat).length > 0);
       const rejection = rejectionFor(current, {
@@ -204,7 +212,7 @@ export function useMessageQueue<A = unknown, C = unknown>(options: MessageQueueO
       });
       if (rejection) {
         if (rejection !== 'empty') setNotice(QUEUE_REJECTION_TEXT[rejection]);
-        return false;
+        return null;
       }
       // With the queue held and the agent free, a new message is a fresh instruction: it goes
       // out now and the held messages stay held.
@@ -216,7 +224,7 @@ export function useMessageQueue<A = unknown, C = unknown>(options: MessageQueueO
       queueRef.current = next;
       setQueue(next);
       setNotice(null);
-      return true;
+      return message.id;
     },
     [cannotSend],
   );
@@ -225,11 +233,11 @@ export function useMessageQueue<A = unknown, C = unknown>(options: MessageQueueO
     if (latest.current.processing) void latest.current.interrupt();
   }, []);
 
-  const submit = useCallback((text: string, attachments: readonly A[] = []) => accept(text, attachments, false), [accept]);
+  const submit = useCallback((text: string, attachments: readonly A[] = []) => accept(text, attachments, false) !== null, [accept]);
 
   const sendNow = useCallback(
     (text: string, attachments: readonly A[] = []) => {
-      if (!accept(text, attachments, true)) return false;
+      if (accept(text, attachments, true) === null) return false;
       interruptIfRunning();
       return true;
     },
@@ -260,6 +268,14 @@ export function useMessageQueue<A = unknown, C = unknown>(options: MessageQueueO
   }, [canSteer]);
 
   const steered = useCallback((id: string) => setQueue(current => removeFromQueue(current, id)), []);
+
+  const addToTurn = useCallback((text: string, attachments: readonly A[] = []) => {
+    const id = accept(text, attachments, false);
+    if (id === null) return false;
+    // `steerQueued` does nothing for a message that cannot join the turn; it then simply waits its turn.
+    steerQueued(id);
+    return true;
+  }, [accept, steerQueued]);
 
   const remove = useCallback((id: string) => {
     const message = queueRef.current.items.find(item => item.id === id);
@@ -307,8 +323,9 @@ export function useMessageQueue<A = unknown, C = unknown>(options: MessageQueueO
   return useMemo(
     () => ({
       items, paused, waiting: cannotSend || items.length > 0, notice,
-      submit, sendNow, sendQueuedNow, canSteer, steerQueued, steered, remove, moveUp, resume, clear, stop, dismissNotice, rekey, registerHost,
+      steerAvailable: !!options.steer,
+      submit, sendNow, sendQueuedNow, addToTurn, canSteer, steerQueued, steered, remove, moveUp, resume, clear, stop, dismissNotice, rekey, registerHost,
     }),
-    [items, paused, cannotSend, notice, submit, sendNow, sendQueuedNow, canSteer, steerQueued, steered, remove, moveUp, resume, clear, stop, dismissNotice, rekey, registerHost],
+    [items, paused, cannotSend, notice, options.steer, submit, sendNow, sendQueuedNow, addToTurn, canSteer, steerQueued, steered, remove, moveUp, resume, clear, stop, dismissNotice, rekey, registerHost],
   );
 }

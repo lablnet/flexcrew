@@ -6,7 +6,6 @@ import { devServersOf } from '../services/preview/runtime.js';
 import { randomUUID } from 'node:crypto';
 import { skillDisclosureGuard } from '../services/skills/SkillProtection.js';
 import { executeGraphTurn } from './lifecycle/executeGraph.js';
-import { SystemMessage } from '@langchain/core/messages';
 import { isRunAborted } from '../services/agent/interrupt.js';
 import { estimateTokens } from '../utils/tokens.js';
 import { extractTextContent } from '../utils/messageContent.js';
@@ -23,8 +22,7 @@ import { getSkillAccess } from '../services/skills/SkillAccess.js';
 import { rankSkills } from '../services/skills/SkillRanking.js';
 import { buildSkillCatalogPrompt } from '../services/skills/SkillCatalogPrompt.js';
 import { withPrivateSkillContext } from '../services/skills/SkillPrivateContext.js';
-import { withTurnSkillPrompt } from './prompt/turn.js';
-import { PROJECT_CONTEXT_PREFIX } from '../services/session/transientMessages.js';
+import { withTurnContext, withTurnSkillPrompt } from './prompt/turn.js';
 import { isIntegrationConfig } from '../services/connectors/agentPolicy.js';
 import { agentMemoryFor, memoryIndexNote } from '../services/memory/agentMemory.js';
 import { canStartSubagents, loadSpecialistDefinitions, specialistCatalogNote, specialistFolders } from '../services/specialists/specialistDefinitions.js';
@@ -134,10 +132,6 @@ export async function invokeAgent(
     contextBlock = (contextBlock + '\n\n' + attachedContext).trim();
   }
 
-  // Add context block to messages if provided
-  if (contextBlock) {
-    messages.push(new SystemMessage({ content: `${PROJECT_CONTEXT_PREFIX}${contextBlock}` }));
-  }
 
   const attachments = invokeOptions?.attachments ?? runOptions?.attachments;
 
@@ -158,7 +152,8 @@ export async function invokeAgent(
 
   const result = await withPrivateSkillContext(agent, agent.sessionName, () =>
     withTurnSkillPrompt(skillPrompt, () =>
-      executeGraphTurn(agent, messages, maxToolCalls, runConfig)
+      // The context is for this turn's requests only; it is never part of the graph's input (see `withTurnContext`).
+      withTurnContext(contextBlock, () => executeGraphTurn(agent, messages, maxToolCalls, runConfig))
     )
   );
 

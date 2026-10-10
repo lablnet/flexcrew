@@ -47,7 +47,7 @@ import { estimateTokens } from '../../utils/tokens.js';
 import { graphConfig } from './config.js';
 import { sanitizeMessageHistory } from '../../services/session/sanitizeMessageHistory.js';
 import { withParentAgentContext } from '../parentContext.js';
-import { buildTurnModelMessages, getTurnSkillPrompt } from '../prompt/turn.js';
+import { buildTurnModelMessages, getTurnContext, getTurnSkillPrompt } from '../prompt/turn.js';
 import {
   INTEGRATION_TOOLS,
   integrationToolAllowed,
@@ -120,7 +120,7 @@ export function createAgentGraph(agent: AgentRuntime, systemPrompt: string): Age
     tools: wrappedTools,
     // Messages the user sent while the turn runs join the conversation right before the next model call.
     preModelHook: () => steeredMessages(agent),
-    prompt: (state) => buildTurnModelMessages(prompt, withSteeringNotes(state.messages), getTurnSkillPrompt()),
+    prompt: (state) => buildTurnModelMessages(prompt, withSteeringNotes(state.messages), getTurnSkillPrompt(), getTurnContext()),
     checkpointer: agent.checkpointer,
   });
 }

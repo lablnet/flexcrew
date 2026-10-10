@@ -10,6 +10,10 @@ import { bindFinanceWorkspace, clearFinanceWorkspace } from '@flexcrew/core/serv
 import { desktopSettings } from './settings/settingsService.js';
 import { getFinanceStore } from '@flexcrew/core/services/finance/store.js';
 import { subscribeSubagentChanges } from '@flexcrew/core/services/agent/subagentRegistry.js';
+import { forgetBackgroundWork, hasBackgroundWork, pendingFinishedWork, restoreFinishedWork, stopAllBackgroundWork, stopBackgroundWork, stopBackgroundWorkFor, subscribeFinishedWork, takeFinishedWork, wakeMessage } from '@flexcrew/core/services/agent/backgroundWork.js';
+import { forgetSpecialists } from '@flexcrew/core/services/agent/subagentSessions.js';
+import { createBackgroundWake } from './agentHost/backgroundWake.js';
+import { assertOpenChat } from './ipc/openChatGuard.js';
 import type { ChatMessage,DesktopAgentState,SkillInfo,SlashCommandInfo } from '../shared/types.js';
 import { createSkillRegistry } from '@flexcrew/core';
 import { ExternalTurnWriter, type ExternalTurn, type ExternalTurnResult } from '@flexcrew/core/agent/lifecycle/externalTurns.js';
@@ -167,7 +171,16 @@ function createHost(): DesktopHost {
       BACKGROUND_MODES.has(host.session.config?.agentMode ?? 'build') &&
       // A local CLI turn, a side chat and a scheduled run each use something only one chat can hold.
       !host.turns.localToolTurn && !host.turns.sideTurnActive && !schedules.hasActiveRuns && !settingsReloading,
-    stop: () => host.turns.interruptAgent(),
+    backgroundWork: () => {
+      const name = host.sessionName();
+      return !!name && (hasBackgroundWork(name) || backgroundWake.holdsHost(name));
+    },
+    stop: () => {
+      host.turns.interruptAgent();
+      // A host that is released cannot answer its specialists' approvals: they stop with it.
+      const name = host.sessionName();
+      if (name) stopBackgroundWorkFor(name);
+    },
     dispose: () => host.session.disposeBoot(),
   } as DesktopHost;
   // The open chat's state goes to the window; the chat shown beside it has its own push.
@@ -237,7 +250,7 @@ function routeInit(host: DesktopHost, args: Parameters<SessionModule['initAgent'
     chatWindows.focus(sessionName);
     return Promise.resolve(readState());
   }
-  if (!host.processing() && !hosts.find(sessionName)) return undefined;
+  if (!hosts.isBusy(host) && !hosts.find(sessionName)) return undefined;
   let opened: { host: DesktopHost; reused: boolean };
   const fromBeside = hosts.besideName() === sessionName;
   try {
@@ -274,11 +287,20 @@ function hostEmit(host: DesktopHost, channel: string, payload: unknown): void {
   if (channel === 'agent:turn-start') {
     const config = host.session.config;
     if (config) chatPlaces.record(config.sessionName || 'default', config.agentMode ?? 'build', config.projectRoot);
+    // A turn the user started: turns for finished background work may follow it again.
+    if (config && !(payload as { wake?: boolean } | undefined)?.wake) backgroundWake.userWrote(config.sessionName || 'default');
+  }
+  // The user pressed Stop: nothing starts by itself until they write again.
+  if (channel === 'agent:interrupted') {
+    const name = host.sessionName();
+    if (name) backgroundWake.hold(name);
   }
   // A nested chat's first turn ended, wherever the chat is shown: tell the chat that started it.
   if (channel === 'agent:turn-end') {
     const name = host.sessionName();
     if (name) void nestedSessions.turnEnded(name);
+    // Background work that ended during the turn is told now (queued before a background host is released below).
+    if (name) setImmediate(() => { backgroundWake.check(name); backgroundWake.retryWaiting(); });
   }
   // The chat shown beside the open one streams to its own pane, tagged with its name.
   const windowed = hosts.isDetached(host) ? host.sessionName() : undefined;
@@ -302,6 +324,27 @@ function hostEmit(host: DesktopHost, channel: string, payload: unknown): void {
   // Its turn ended: release the host once the turn has finished unwinding.
   if (!host.processing()) setImmediate(() => hosts.settle(host));
   publishSessionActivity();
+}
+
+/** Starts a turn for a chat whose background specialists or commands ended (see `agentHost/backgroundWake.ts`). */
+const backgroundWake = createBackgroundWake<DesktopHost>({
+  findHost: owner => hosts.find(owner),
+  canStart: host => hosts.canStart(host),
+  send: (host, text) => host.turns.sendUserMessage(text),
+  settle: host => { if (!hosts.isActive(host)) hosts.settle(host); },
+  pending: pendingFinishedWork,
+  take: takeFinishedWork,
+  restore: restoreFinishedWork,
+  message: wakeMessage,
+});
+subscribeFinishedWork(owner => backgroundWake.check(owner));
+
+/** Stop one background specialist of the open chat (the Specialists pane's Stop). `sessionName` is the chat the pane was showing. */
+export function stopOpenChatSubagent(sessionName: unknown, id: string): boolean {
+  const name = hosts.active.sessionName();
+  // A pane left over from another chat must never stop something in the chat that is open now.
+  assertOpenChat(sessionName, name);
+  return !!name && stopBackgroundWork(name, id);
 }
 
 /** Ghost-text suggestions and the automatic design check after a turn (see `agentHost/postTurnHooks.ts`). */
@@ -775,6 +818,7 @@ let hostsShutDown = false;
 export function shutdownHosts(): void {
   if (hostsShutDown) return;
   hostsShutDown = true;
+  stopAllBackgroundWork();
   for (const host of hosts.all()) void host.session.disposeBoot().catch(() => undefined);
   for (const name of hosts.secondary().flatMap(host => host.sessionName() ?? [])) chatWindows.close(name);
   clearInterval(triggerTimer);
@@ -901,6 +945,7 @@ export const deleteSession: SessionModule['deleteSession'] = async name => {
     chatWindows.close(name); hosts.forget(name); sessionNotes.forget(name); nestedSessions.forget(name); pullRequests.forget(name); chatModels.remove(name); remoteChats.delete(name); chatPlaces.forget(name);
     // What is remembered in memory about the chat goes with it.
     takenChatNames.delete(name); activity.forget(name); postTurn.forget(name); clearAutoDecisions(name);
+    forgetBackgroundWork(name); forgetSpecialists(name); backgroundWake.forget(name);
   }
   return removed;
 };

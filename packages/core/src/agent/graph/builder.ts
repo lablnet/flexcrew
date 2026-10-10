@@ -1,4 +1,7 @@
 import { currentAgentScope, withAgentScope } from '../scope.js';
+import { SUBAGENT_TOOL_NAMES } from '../delegableRoles.js';
+import { deferredToolCatalog, loadedDeferredTools, setDeferredTools, shouldDeferTools } from '../../services/tools/deferredTools.js';
+import { loadToolsTool } from '../../tools/toolLoading/loadTools.js';
 import { safeAssistantMessage } from '../../services/skills/SkillSafeMessages.js';
 import { RunnableLambda } from '@langchain/core/runnables';
 import {
@@ -35,6 +38,7 @@ import {
   normalizeToolResult,
 } from '../../utils/toolResult.js';
 import { estimateToolsTokenOverhead } from '../../utils/toolTokens.js';
+import { estimateTokens } from '../../utils/tokens.js';
 import { graphConfig } from './config.js';
 import { sanitizeMessageHistory } from '../../services/session/sanitizeMessageHistory.js';
 import { withParentAgentContext } from '../parentContext.js';
@@ -60,24 +64,56 @@ export function createAgentGraph(agent: AgentRuntime, systemPrompt: string): Age
   // Get all tools
   const tools = getAgentTools(agent);
 
-  agent.context.setToolsTokenOverhead(estimateToolsTokenOverhead(tools, agent.config.model));
+  // Many connector and plugin tools: the model is shown their names only and loads what it needs
+  // (`services/tools/deferredTools.ts`). Every tool stays in the graph, so a loaded tool runs
+  // through the same wrapped call, with the same access checks, as one that was never deferred.
+  const discovered = new Set(agent.mcpTools.map((tool) => tool.name));
+  const deferrable = tools.filter((tool) => discovered.has(tool.name));
+  const defer = shouldDeferTools({
+    enabled: agent.config.toolsOnDemand !== false && !!agent.llm.bindTools,
+    discovered: deferrable.length,
+    tokens: estimateToolsTokenOverhead(deferrable, agent.config.model),
+  });
+  const deferredNames = new Set(defer ? deferrable.map((tool) => tool.name) : []);
+  setDeferredTools(agent, defer ? deferrable : []);
 
-  const wrappedTools = tools.map((tool) => wrapAgentTool(agent, tool));
+  const graphTools = defer ? [...tools, loadToolsTool] : tools;
+  const wrappedTools = graphTools.map((tool) => wrapAgentTool(agent, tool));
 
-  const model =
-    wrappedTools.length && agent.llm.bindTools ? agent.llm.bindTools(wrappedTools) : agent.llm;
   // Sanitize before the model response enters graph state or checkpoints.
-  const guardedModel = model.pipe(
-    RunnableLambda.from((message) =>
-      safeAssistantMessage(message, skillDisclosureGuard(agent, agent.sessionName))
-    )
-  );
+  const guard = (model: typeof agent.llm) =>
+    model.pipe(
+      RunnableLambda.from((message) =>
+        safeAssistantMessage(message, skillDisclosureGuard(agent, agent.sessionName))
+      )
+    );
+  /** The model bound to the tools the agent is shown now; one binding per set of loaded tools. */
+  const bindings = new Map<string, ReturnType<typeof guard>>();
+  const catalog = defer ? deferredToolCatalog(deferrable) : '';
+  const catalogTokens = catalog ? estimateTokens(catalog, agent.config.model) : 0;
+  const modelForNow = () => {
+    const loaded = defer ? loadedDeferredTools(agent) : [];
+    const key = loaded.join('\n');
+    let bound = bindings.get(key);
+    if (!bound) {
+      const shown = wrappedTools.filter((tool) => !deferredNames.has(tool.name) || loaded.includes(tool.name));
+      // The catalog of names is part of what the deferred tools cost, so it is counted with them.
+      agent.context.setToolsTokenOverhead(estimateToolsTokenOverhead(shown, agent.config.model) + catalogTokens);
+      bound = guard(shown.length && agent.llm.bindTools ? (agent.llm.bindTools(shown) as typeof agent.llm) : agent.llm);
+      bindings.set(key, bound);
+    }
+    return bound;
+  };
+  // Bind once now, so the context estimate is right before the first request.
+  modelForNow();
+  const prompt = catalog ? `${systemPrompt}\n\n${catalog}` : systemPrompt;
 
-  // Dynamic selection avoids asking LangGraph to bind the already-bound guarded pipeline again.
+  // Dynamic selection avoids asking LangGraph to bind the already-bound guarded pipeline again,
+  // and lets the tools shown to the model grow within a turn when it loads some.
   return createReactAgent({
-    llm: async () => guardedModel,
+    llm: async () => modelForNow(),
     tools: wrappedTools,
-    prompt: (state) => buildTurnModelMessages(systemPrompt, state.messages, getTurnSkillPrompt()),
+    prompt: (state) => buildTurnModelMessages(prompt, state.messages, getTurnSkillPrompt()),
     checkpointer: agent.checkpointer,
   });
 }
@@ -255,6 +291,16 @@ function isCodeOrCoworkAgent(agent: Pick<AgentRuntime, 'role' | 'agentMode'>): b
 
 /** DataHub receives only built-in capabilities, including after extension reloads. */
 export function getAgentTools(agent: AgentRuntime) {
+  const tools = toolsForRole(agent);
+  const only = agent.config.onlyTools;
+  if (!only) return tools;
+  // Applied last, so it can take tools away and never bring one back.
+  const permitted = new Set(only.map((name) => name.toLowerCase()));
+  return tools.filter((tool) => permitted.has(tool.name.toLowerCase()));
+}
+
+/** The tools an agent has by its role, mode and settings, before a custom specialist's own limit. */
+function toolsForRole(agent: AgentRuntime) {
   if (isIntegrationConfig(agent.config)) {
     return filterTools(
       [...getAllTools(INTEGRATION_TOOLS), ...agent.mcpTools],
@@ -285,7 +331,7 @@ export function getAgentTools(agent: AgentRuntime) {
     effectiveDisallowed.push(APP_CONTROL_TOOL_NAME, WEB_BROWSER_TOOL_NAME, READ_TERMINAL_TOOL_NAME);
   }
   // Subagents are one level deep: a helper never starts helpers of its own.
-  if (agent.config.isSubagent) effectiveDisallowed.push('spawn_subagent');
+  if (agent.config.isSubagent) effectiveDisallowed.push(...SUBAGENT_TOOL_NAMES);
   // Plan mode exists where files and commands can change things: primary Code and Cowork chats.
   if (agent.config.isSubagent || !isCodeOrCoworkAgent(agent)) effectiveDisallowed.push(PRESENT_PLAN_TOOL_NAME, ...SESSION_TOOL_NAMES, ...PREVIEW_TOOL_NAMES, COMPARE_TO_DESIGN_TOOL_NAME);
   // The design check needs a Code chat's design handoff and preview; Cowork has neither.

@@ -665,13 +665,111 @@ every report and writes the answer.
   *test-runner* (run tests), plus *coding* and *cowork* for parts that change things.
 - A specialist cannot start specialists of its own.
 - Approvals, **Stop**, and your spending limits apply to specialists exactly as they do to the chat.
-  Stop ends all of them.
+  Stop ends every specialist the agent is waiting for.
 - A specialist that runs out of steps still returns what it found, marked as incomplete, so the
   agent knows what was not checked.
 - The list is for the current turn; it is cleared when you send the next message.
 
+**In the background**
+
+- The agent can also start a specialist and not wait for it. The agent's turn ends, you can keep
+  writing, and the specialist's card stays live. Its status starts with "In the background".
+- When it reports, FlexCrew tells the agent by itself: a line "Background work finished: …" appears
+  in the chat and the agent answers with the result. The same happens when a command the agent
+  started in the background ends.
+- A background specialist is not ended by **Stop**. Open it in the Specialists pane and press
+  **Stop** there; a stopped specialist reports nothing.
+- After you press Stop on a turn, nothing starts by itself until you write again. FlexCrew also
+  starts at most 5 such turns in a row.
+- The agent can ask a specialist that has reported a follow-up question; the specialist remembers
+  what it read. The newest 8 specialists of a chat are kept for this.
+
+**Several specialists changing code at once**
+
+When specialists only read, they can share the chat's folder. When several of them change code,
+the agent can give each *coding* specialist its own Git worktree:
+
+- Each one works in its own copy of the repository, on its own branch (named after its task, under
+  your worktree branch prefix), starting from the last commit. Changes you or the agent have not
+  committed are not in it.
+- When it finishes, what it changed is committed on that branch and the agent is told the branch
+  and the files. A specialist that changed nothing leaves nothing behind.
+- Nothing is merged for you. The agent reviews each branch and merges the ones it accepts with an
+  ordinary `git merge`, which asks for your approval like any other command. Until then your
+  folder and branch are exactly as they were.
+- This needs a Git folder with at least one commit and is not available yet for chats on another
+  machine.
+
+**Your own specialists**
+
+Define a specialist in a Markdown file and the agent can start it by name:
+
+- `<project>/.flexcrew/agents/<name>.md` for one project (commit it to share it with the team), or
+  `~/.flexcrew/agents/<name>.md` for all your projects. A project file wins over yours of the same
+  name.
+
+```markdown
+---
+description: Reviews SQL migrations for locking and data loss.
+base: review
+tools: read_file, text_search
+model: anthropic:claude-haiku-4-5
+---
+Check every migration for long table locks and for columns dropped without a backfill.
+```
+
+- `description` is required: it tells the agent when to use the specialist.
+- `base` is the built-in role it starts from (`explore` when left out). `tools` can only take tools
+  away from that role, never add any.
+- `model` is used only if that model is enabled in Settings; otherwise the specialist runs on the
+  chat's model and the agent is told.
+- The text under the front matter is added to the specialist's instructions.
+- Changes apply to the next message; there is nothing to reload.
+
+**A faster model for search**
+
+Settings → Preferences → **Model for search specialists** names a model (`provider:model`) for the
+specialists that only find and read (*explore*, *research*). The chat keeps its own model for the
+answer. Leave it empty to use the chat's model everywhere.
+
 Specialists are available in Code and Cowork chats. To ask for them explicitly, say so: "use
 specialists for the backend and the web app".
+
+## Long commands keep running in the background
+
+In a Code chat the agent no longer has to sit and wait for a slow command (an install, a build, a
+full test run), and a slow command is no longer cut off when it takes longer than expected.
+
+- The agent can start a command in the background on purpose. Its turn ends or it carries on with
+  other work, and you can keep writing.
+- A command that is still running when its time limit passes is **not stopped**. It moves to the
+  background and the agent is told what it printed so far.
+- Either way, when the command ends, a line "Background work finished: …" appears in the chat and
+  the agent continues by itself with the end of the command's output (and whether it failed).
+- Background commands are listed in the **Tasks** pane, where you can read their output and stop
+  them. A command you stop reports nothing. **Stop** on a turn does not end a command that already
+  moved to the background.
+- After you press Stop, nothing starts by itself until you write again.
+- This applies to commands on this computer. In Cowork chats (commands run in the VM) and in chats
+  on another machine, a command is still stopped at its time limit.
+
+## Connector tools loaded when needed
+
+Every connector and plugin adds tools, and each tool's full description is normally sent to the
+model with every message. With many connectors that uses a large part of the context before you
+have typed anything.
+
+When a chat has 12 or more connector and plugin tools (or fewer, very large ones), FlexCrew sends
+the model only their names with one line each. The model asks for the full details of a tool when
+it wants to use it, and can call it in the same turn. A tool that was loaded stays loaded for that
+chat.
+
+- Nothing changes about what a tool may do: approvals and connector permissions are checked when
+  the tool is used, exactly as before. Loading a tool does not run it.
+- `/context` shows the smaller tools share.
+- Built-in tools (files, shell, search and so on) are always loaded.
+- If your model has trouble finding its tools, turn this off in Settings → Preferences →
+  **Load connector tools when needed**.
 
 ## Files and images in Side Chat, and sending a reply to the main chat
 

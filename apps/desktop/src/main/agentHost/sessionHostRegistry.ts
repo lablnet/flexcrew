@@ -5,7 +5,8 @@
  * rules are tested with fakes.
  *
  * Rules:
- * - an idle chat is never parked: its host is reused in place (or disposed) as before;
+ * - an idle chat is never parked: its host is reused in place (or disposed) as before. A chat with
+ *   work running in the background (`backgroundWork`) is not idle, with or without a turn;
  * - a parked host is disposed when its turn ends, and the chat is reported as finished until opened;
  * - a chat has at most one host: opening a parked chat brings that host back;
  * - no more than `maxRunning` chats work at once;
@@ -20,6 +21,8 @@ export interface SessionHostLike {
   sessionName(): string | undefined;
   /** A turn is running (including one waiting for an approval or at a spending limit). */
   processing(): boolean;
+  /** Work the chat left running without a turn (background specialists); its host must be kept for it. */
+  backgroundWork?(): boolean;
   /** Whether this host may keep working while another chat is shown. */
   canPark(): boolean;
   /** Stop the running turn (used when a working chat cannot be kept in the background). */
@@ -47,6 +50,11 @@ export class SessionHostRegistry<H extends SessionHostLike> {
 
   constructor(private readonly deps: SessionHostRegistryDeps<H>) {
     this.current = deps.create();
+  }
+
+  /** A turn is running, or the chat has work in the background: either way the host is in use. */
+  isBusy(host: H): boolean {
+    return host.processing() || host.backgroundWork?.() === true;
   }
 
   /** The host of the chat that is open. */
@@ -97,15 +105,15 @@ export class SessionHostRegistry<H extends SessionHostLike> {
    * running unseen; an idle one is released.
    */
   private keepOrRelease(host: H, name: string | undefined): void {
-    if (host.processing() && name && host.canPark()) { this.setParked(name, host); return; }
-    if (host.processing()) host.stop?.();
+    if (this.isBusy(host) && name && host.canPark()) { this.setParked(name, host); return; }
+    if (this.isBusy(host)) host.stop?.();
     void host.dispose().catch(() => {});
   }
 
   /** Keep a working host in the background. A different host already kept for that chat is released first, never silently replaced. */
   private setParked(name: string, host: H): void {
     const previous = this.parkedHosts.get(name);
-    if (previous && previous !== host && !previous.processing()) void previous.dispose().catch(() => {});
+    if (previous && previous !== host && !this.isBusy(previous)) void previous.dispose().catch(() => {});
     this.parkedHosts.set(name, host);
   }
 
@@ -128,7 +136,7 @@ export class SessionHostRegistry<H extends SessionHostLike> {
   /** Chats with a turn in progress, the open one included. */
   running(): string[] {
     return [this.current, ...(this.besideHost ? [this.besideHost] : []), ...this.detachedHosts.values(), ...this.parkedHosts.values()]
-      .filter(host => host.processing())
+      .filter(host => this.isBusy(host))
       .flatMap(host => host.sessionName() ?? []);
   }
 
@@ -157,7 +165,7 @@ export class SessionHostRegistry<H extends SessionHostLike> {
     if (sessionName && this.besideHost && this.besideTarget === sessionName) {
       const promoted = this.besideHost;
       const replaced = this.current;
-      if (replaced.processing()) {
+      if (this.isBusy(replaced)) {
         if (!replaced.canPark()) throw new Error('This chat is still working and cannot continue in the background. Wait for it to finish or stop it first.');
         this.park(replaced);
       } else {
@@ -173,7 +181,7 @@ export class SessionHostRegistry<H extends SessionHostLike> {
 
     const parked = sessionName ? this.parkedHosts.get(sessionName) : undefined;
     const previous = this.current;
-    if (previous.processing()) {
+    if (this.isBusy(previous)) {
       if (!previous.canPark()) throw new Error('This chat is still working and cannot continue in the background. Wait for it to finish or stop it first.');
       this.park(previous);
     }
@@ -182,14 +190,14 @@ export class SessionHostRegistry<H extends SessionHostLike> {
       this.parkedHosts.delete(sessionName!);
       this.current = parked;
       // The chat we came from was idle and is not needed any more.
-      if (!previous.processing()) void previous.dispose().catch(() => {});
+      if (!this.isBusy(previous)) void previous.dispose().catch(() => {});
       this.acknowledge(sessionName!);
       this.changed();
       return { host: parked, reused: true };
     }
 
     // An idle host is reused in place; a parked one needs a fresh host for the new chat.
-    if (previous.processing()) this.current = this.deps.create();
+    if (this.isBusy(previous)) this.current = this.deps.create();
     if (sessionName) this.finishedChats.delete(sessionName);
     this.changed();
     return { host: this.current, reused: false };
@@ -201,7 +209,7 @@ export class SessionHostRegistry<H extends SessionHostLike> {
    */
   settle(host: H): void {
     const name = host.sessionName();
-    if (host === this.current || host === this.besideHost || this.isDetached(host) || host.processing()) {
+    if (host === this.current || host === this.besideHost || this.isDetached(host) || this.isBusy(host)) {
       this.changed();
       return;
     }

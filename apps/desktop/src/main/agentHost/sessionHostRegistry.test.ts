@@ -11,6 +11,9 @@ class FakeHost implements SessionHostLike {
   canPark() { return this.parkable; }
   stopped = 0;
   stop() { this.stopped += 1; }
+  /** Specialists left working in the background, without a turn. */
+  inBackground = false;
+  backgroundWork() { return this.inBackground; }
   async dispose() { this.disposed += 1; }
 }
 
@@ -448,5 +451,26 @@ describe('SessionHostRegistry', () => {
     expect(windowed.disposed).toBe(1);
     expect(instance.parked()).toEqual([]);
   });
-});
 
+  it('keeps the host of a chat that has work in the background, though no turn is running', () => {
+    const { instance, created, show } = registry();
+    const a = show('code-a');
+    a.inBackground = true;
+    expect(instance.running()).toEqual(['code-a']);
+
+    // Opening another chat must not reuse the host the background work belongs to.
+    const b = show('code-b');
+    expect(b).not.toBe(a);
+    expect(created).toHaveLength(2);
+    expect(a.disposed).toBe(0);
+    expect(instance.find('code-a')).toBe(a);
+
+    // A turn ending does not release it while the work goes on; the end of the work does.
+    instance.settle(a);
+    expect(a.disposed).toBe(0);
+    a.inBackground = false;
+    instance.settle(a);
+    expect(a.disposed).toBe(1);
+    expect(instance.finished()).toEqual(['code-a']);
+  });
+});

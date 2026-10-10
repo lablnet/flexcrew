@@ -38,11 +38,21 @@ export interface AgentConfig {
   extraDirs?: string[];
   allowedTools?: string[];
   disallowedTools?: string[];
+  /**
+   * A further limit on top of every other rule: of the tools the agent would have, only these
+   * (a custom specialist's `tools`). Absent means no further limit; an empty list means no tools.
+   * Unlike `allowedTools`, a role's policy never replaces it.
+   */
+  onlyTools?: string[];
   worktree?: string;
   /** Extra plugin roots (like claude --plugin-dir). Loaded at startup and on /reload-plugins. */
   pluginDirs?: string[];
+  /** "Worktree branch prefix" setting, for worktrees a specialist is given. */
+  worktreeBranchPrefix?: string;
   /** Auto-compact conversation when context usage crosses the threshold (default: true). */
   autoCompact?: boolean;
+  /** Show the model many connector and plugin tools by name only and let it load them (default on). */
+  toolsOnDemand?: boolean;
   /** Fraction of context window (0–1) that triggers auto-compact (default: 0.85). */
   autoCompactThreshold?: number;
   /** Agent role preset (coding, cowork, research, review, test-runner). */
@@ -57,6 +67,10 @@ export interface AgentConfig {
   permissionMode?: PermissionMode;
   /** Model that checks commands in Auto mode (`provider:model`); empty or absent uses the chat's model. */
   safetyCheckModel?: string;
+  /** `provider:model` for the find-and-read specialists (explore, research); empty means the chat's own model. */
+  exploreModel?: string;
+  /** Every model the host lets a specialist run with (`provider:model`). Absent where the host keeps no such list (the CLI). */
+  offeredModels?: string[];
   /** The chat works in a folder on another machine: files and shell commands go there (`projectRoot` stays a local folder for the chat's own data). */
   remote?: { connection: import('../services/remote/connection.js').RemoteConnection; folder: string };
   /** Override execution tier for shell commands. */

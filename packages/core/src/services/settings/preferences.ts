@@ -81,6 +81,7 @@ export const preferencesSchema = z.object({
   /** What kind of Git server a self-hosted host name is (host to kind), asked once from the pull request bar. */
   gitHostKinds: z.record(z.string().regex(/^[a-z0-9]([a-z0-9.-]{0,251}[a-z0-9])?$/), z.enum(['github', 'gitlab', 'bitbucket-cloud', 'bitbucket-server', 'azure-devops', 'gitea'])).refine(value => Object.keys(value).length <= 50, { message: 'Too many saved hosts.' }).default({}),
   autoCompact: z.boolean().default(true),
+  toolsOnDemand: z.boolean().default(true),
   autoCompactThreshold: z.number().min(0.1).max(1).default(0.85),
   stream: z.boolean().default(true),
   showTokenUsage: z.boolean().default(true),
@@ -148,6 +149,7 @@ export const preferencesSchema = z.object({
   promptSuggestions: z.boolean().default(true),
   archiveMergedChats: z.boolean().default(false),
   autoDesignCheck: z.boolean().default(false),
+  exploreModel: z.string().trim().max(200).regex(/^$|^[A-Za-z0-9._-]+:[A-Za-z0-9._:\/-]+$/, 'Use provider:model, for example anthropic:claude-haiku-4-5, or leave empty.').default(''),
   suggestionModel: z.string().trim().max(200).regex(/^$|^[A-Za-z0-9._-]+:[A-Za-z0-9._:\/-]+$/, 'Use provider:model, for example anthropic:claude-haiku-4-5, or leave empty.').default(''),
   /** Global shortcut that captures a screen region into the open chat; empty turns it off. */
   screenshotShortcut: acceleratorSchema('CommandOrControl+Alt+S', true),
@@ -184,6 +186,7 @@ export const preferenceGroups = [
     { key: 'archiveMergedChats', label: 'Archive a chat when its pull request is merged', description: 'When the pull request of the open Code chat is merged, the chat is archived (never deleted; its worktree is kept until you remove it). FlexCrew looks once a minute while that chat is open.', kind: 'switch' },
     { key: 'promptSuggestions', label: 'Suggest my next message', description: 'After each answer, FlexCrew suggests what you might ask next as grey text in the message box. Press Tab to use it. This asks your model one extra short question per answer.', kind: 'switch' },
     { key: 'suggestionModel', label: 'Model for suggestions', description: 'Leave empty to use the chat\'s own model, or name a smaller, cheaper one as provider:model. The last few messages of the chat are sent to that model.', kind: 'text' },
+    { key: 'exploreModel', label: 'Model for search specialists', description: 'Specialists that only find and read (explore, research) can use a smaller, faster model while the chat keeps its own. Name one of your enabled models as provider:model, or leave empty to use the chat\'s model.', kind: 'text' },
     { key: 'stream', label: 'Stream responses', description: 'Show answers as they are generated.', kind: 'switch' },
     { key: 'showTokenUsage', label: 'Show token usage', description: 'Display conversation context usage.', kind: 'switch' },
     { key: 'persistHistory', label: 'Save conversation history', description: 'Turning off stops saving immediately. Turning on applies to new chats, so private messages are not saved retroactively. Previously saved chats remain.', kind: 'switch' },
@@ -202,6 +205,7 @@ export const preferenceGroups = [
     { key: 'dailyCostLimitUsd', label: 'Daily limit (estimated USD)', kind: 'number', min: 0.01, step: 0.01 },
     { key: 'maxRunningSessions', label: 'Maximum running chats', description: 'How many chats may work at the same time. Others wait their turn.', kind: 'number', min: 1, max: 32 },
     { key: 'autoCompact', label: 'Automatically compact context', kind: 'switch' },
+    { key: 'toolsOnDemand', label: 'Load connector tools when needed', description: 'With many connector or plugin tools, FlexCrew tells the model only their names and loads a tool\'s details when the model asks for it. This leaves more room for the conversation. Turn it off if your model has trouble finding its tools.', kind: 'switch' },
     { key: 'autoCompactThreshold', label: 'Compact at context fraction', kind: 'number', min: 0.1, max: 1, step: 0.05 },
     { key: 'supervisorEnabled', label: 'Task supervisor', description: 'Run the existing task router before agent execution.', kind: 'switch' },
     { key: 'appendSystemPrompt', label: 'Additional instructions', kind: 'textarea' },

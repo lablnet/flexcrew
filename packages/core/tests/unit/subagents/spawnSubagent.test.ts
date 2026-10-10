@@ -79,7 +79,9 @@ describe('spawn_subagent', () => {
     ]);
 
     created[1].finish('web findings');
-    expect(await b).toBe('[OK] Specialist (explore) finished.\n\nweb findings');
+    const result = await b;
+    expect(result).toMatch(/^\[OK\] Specialist \(explore\) finished\. Its id is sub-\S+;/);
+    expect(result.endsWith('\n\nweb findings')).toBe(true);
     created[0].finish('backend findings');
     expect(await a).toContain('backend findings');
     expect(getSubagentEntriesFor('code-1').every((entry) => entry.phase === 'done')).toBe(true);

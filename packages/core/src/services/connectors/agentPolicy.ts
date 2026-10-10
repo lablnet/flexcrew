@@ -18,6 +18,7 @@ export const INTEGRATION_TOOLS = [
   'file_info',
   'ask_multiple_choice',
   'spawn_subagent',
+  'message_subagent',
   'plan_task',
   'update_todos',
   'run_shell',
@@ -59,7 +60,7 @@ export function integrationToolAllowed(
 ): boolean {
   const normalized = name.toLowerCase();
   if (!INTEGRATION_TOOLS.includes(normalized) && !connectorNames.includes(name)) return false;
-  if (config.isSubagent && normalized === 'spawn_subagent') return false;
+  if (config.isSubagent && (normalized === 'spawn_subagent' || normalized === 'message_subagent')) return false;
   return toolPolicyAllows(config, name);
 }
 

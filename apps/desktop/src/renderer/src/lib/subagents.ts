@@ -23,6 +23,8 @@ export interface SubagentRow {
   statusText: string;
   /** Recent tool activity, oldest first; empty when there is nothing to expand. */
   recentTools: string[];
+  /** It works in the background and has not ended, so the user can stop it. */
+  canStop: boolean;
 }
 
 const ROLE_BADGES: Partial<Record<SubagentEntry['role'], { role: string; tone: SubagentTone }>> = {
@@ -41,7 +43,7 @@ function statusOf(entry: SubagentEntry): SubagentRowStatus {
 
 function statusText(entry: SubagentEntry, status: SubagentRowStatus): string {
   if (status === 'waiting') return 'Waiting for a free slot';
-  if (status === 'running') return entry.currentTool || 'Thinking…';
+  if (status === 'running') return `${entry.background ? 'In the background · ' : ''}${entry.currentTool || 'Thinking…'}`;
   if (status === 'failed') return 'Stopped or failed';
   const steps = entry.toolCount ?? 0;
   return steps > 0 ? `Done · ${steps} ${steps === 1 ? 'step' : 'steps'}` : 'Done';
@@ -59,14 +61,17 @@ export function subagentRow(entry: SubagentEntry): SubagentRow {
     status,
     statusText: statusText(entry, status),
     recentTools: entry.recentTools ?? [],
+    canStop: !!entry.background && (status === 'running' || status === 'waiting'),
   };
 }
 
 /** The transcript label of a `spawn_subagent` call (core `toolActivityLabel`), with or without the subtask's name. */
 const SPAWN_LABEL = 'Spawn subagent';
+/** The label of a follow-up to a specialist (`message_subagent`); it runs the same specialist again. */
+const MESSAGE_LABEL = 'Message subagent';
 
 function isSpawnActivity(message: ChatMessage): boolean {
-  return message.role === 'activity' && (message.content === SPAWN_LABEL || message.content.startsWith(`${SPAWN_LABEL} · `));
+  return message.role === 'activity' && [SPAWN_LABEL, MESSAGE_LABEL].some((label) => message.content === label || message.content.startsWith(`${label} · `));
 }
 
 /**

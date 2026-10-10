@@ -17,6 +17,13 @@ describe('subagentRow', () => {
     expect(subagentRow(entry({ role: 'email' }))).toMatchObject({ title: 'Review the backend folder for gaps', statusText: 'Thinking…', role: 'email', tone: 'default' });
   });
 
+  it('offers Stop only for a background specialist that has not ended', () => {
+    expect(subagentRow(entry({ background: true, currentTool: 'Read · a.ts' }))).toMatchObject({ canStop: true, statusText: 'In the background · Read · a.ts' });
+    expect(subagentRow(entry({ background: true, phase: 'idle' })).canStop).toBe(true);
+    expect(subagentRow(entry({ background: true, phase: 'done' })).canStop).toBe(false);
+    expect(subagentRow(entry({})).canStop).toBe(false);
+  });
+
   it('describes waiting, finished and failed specialists', () => {
     expect(subagentRow(entry({ phase: 'idle' }))).toMatchObject({ status: 'waiting', statusText: 'Waiting for a free slot' });
     expect(subagentRow(entry({ phase: 'done', toolCount: 7 })).statusText).toBe('Done · 7 steps');
@@ -31,6 +38,11 @@ describe('linkSubagentCards', () => {
   const message = (id: string, role: ChatMessage['role'], content: string): ChatMessage => ({ id, role, content, kind: 'text', timestamp: at });
   const linked = (messages: ChatMessage[], subagents: SubagentEntry[]) =>
     [...linkSubagentCards(messages, subagents)].map(([card, linkedEntry]) => [card, linkedEntry.id]);
+
+  it('links the card of a follow-up to the specialist it messaged', () => {
+    const messages = [message('u', 'user', 'more'), message('a1', 'activity', 'Message subagent')];
+    expect(linked(messages, [entry({ id: 'sub-1', label: 'Backend' })])).toEqual([['a1', 'sub-1']]);
+  });
 
   it('links each card to the specialist with its name, whatever order they registered in', () => {
     const messages = [message('u', 'user', 'review'), message('a1', 'activity', 'Spawn subagent · Backend'), message('a2', 'activity', 'Spawn subagent · Web')];

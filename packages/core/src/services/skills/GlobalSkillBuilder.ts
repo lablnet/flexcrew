@@ -30,6 +30,7 @@ const HANDOFF_TOOLS = [
   'delegate_to_coding',
   'delegate_to_cowork',
   'spawn_subagent',
+  'message_subagent',
 ];
 const SKILL_TOOLS = ['use_skill', 'read_skill_resource', 'search_skills', 'run_skill_script'];
 

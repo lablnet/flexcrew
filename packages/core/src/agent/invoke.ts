@@ -26,6 +26,7 @@ import { withPrivateSkillContext } from '../services/skills/SkillPrivateContext.
 import { withTurnSkillPrompt } from './prompt/turn.js';
 import { PROJECT_CONTEXT_PREFIX } from '../services/session/transientMessages.js';
 import { isIntegrationConfig } from '../services/connectors/agentPolicy.js';
+import { agentMemoryFor, memoryIndexNote } from '../services/memory/agentMemory.js';
 import { canStartSubagents, loadSpecialistDefinitions, specialistCatalogNote, specialistFolders } from '../services/specialists/specialistDefinitions.js';
 
 /**
@@ -125,6 +126,9 @@ export async function invokeAgent(
   // Custom specialists are files the user can edit at any time, so they are listed per turn.
   const specialistNote = canStartSubagents(agent) ? specialistCatalogNote(loadSpecialistDefinitions(specialistFolders(agent.config.remote ? undefined : (agent.workspace?.root ?? agent.config.projectRoot)))) : '';
   if (specialistNote) contextBlock = (contextBlock + '\n\n' + specialistNote).trim();
+  // What the agent saved in earlier chats of this project: the list only, a note's text is read on demand.
+  const memoryNote = canStartSubagents(agent) && agent.config.agentMemory !== false ? memoryIndexNote(agentMemoryFor(agent.config.projectRoot).list()) : '';
+  if (memoryNote) contextBlock = (contextBlock + '\n\n' + memoryNote).trim();
   if (attachedContext) {
     // Append attached context to context block
     contextBlock = (contextBlock + '\n\n' + attachedContext).trim();

@@ -769,6 +769,27 @@ full test run), and a slow command is no longer cut off when it takes longer tha
 - This applies to commands on this computer. In Cowork chats (commands run in the VM) and in chats
   on another machine, a command is still stopped at its time limit.
 
+## What the agent remembers between chats
+
+In Code and Cowork chats the agent can keep short notes about a project and use them in later chats
+of the same project, so you do not have to repeat yourself.
+
+- **What it saves:** a correction you made ("use tabs here"), how you like to work, a goal or
+  decision the code does not show, and where things live outside the project (a dashboard, a
+  ticket). One fact per note.
+- **What it does not save:** what the code or Git history already shows, the status of the task at
+  hand, and anything that looks like a password, key or token (those are refused).
+- **Where notes are kept:** on this computer, in FlexCrew's own folder for the project, not inside
+  the project folder. They are not committed and not shared with your team.
+- **How it uses them:** each chat is told the titles of the notes; the agent reads a note's text
+  when it is relevant. It treats them as its own earlier notes, to be checked, not as new
+  instructions from you.
+- **See and delete them:** open the command palette (⌘K) and choose **Agent memory**. Notes are
+  grouped by kind; open one to read it, and use the bin to delete it. A chat that already saw a
+  note's title keeps that line in its own history; new chats will not see it.
+- **Turn it off:** Settings → Preferences → **Let the agent remember between chats**. The agent then
+  neither saves nor is told about notes. Existing notes stay until you delete them.
+
 ## Check the work before finishing
 
 In a Code chat, FlexCrew holds the agent to two things when it stops:

@@ -1,0 +1,122 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import * as fs from 'node:fs';
+import * as os from 'node:os';
+import * as path from 'node:path';
+import { AgentMemoryStore, MEMORY_LIMITS, looksLikeSecret, memoryIndexNote, memoryProjectRoot, validateMemory } from '../../../src/services/memory/agentMemory.js';
+
+let dir: string;
+let clock = 0;
+const store = () => new AgentMemoryStore(dir, () => new Date(Date.UTC(2026, 0, 1, 0, 0, clock++)));
+const note = (name: string, extra: Record<string, string> = {}) => ({ name, description: `About ${name}`, type: 'feedback', content: `Fact about ${name}.`, ...extra });
+
+beforeEach(() => { dir = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'agent-memory-')), 'memory'); clock = 0; });
+afterEach(() => fs.rmSync(path.dirname(dir), { recursive: true, force: true }));
+
+describe('validateMemory', () => {
+  it('cleans a good note', () => {
+    expect(validateMemory({ name: ' Tests-Use-Vitest ', description: 'How  tests\nrun', type: 'project', content: ' Run pnpm test. ' })).toEqual({
+      ok: true, note: { name: 'tests-use-vitest', description: 'How tests run', type: 'project', content: 'Run pnpm test.' },
+    });
+  });
+
+  it('refuses a bad name, type, description or text', () => {
+    expect(validateMemory(note('Bad Name')).ok).toBe(false);
+    expect(validateMemory(note('../escape')).ok).toBe(false);
+    expect(validateMemory(note('a', { type: 'secret' })).ok).toBe(false);
+    expect(validateMemory(note('a', { description: ' ' })).ok).toBe(false);
+    expect(validateMemory(note('a', { description: 'x'.repeat(MEMORY_LIMITS.descriptionChars + 1) })).ok).toBe(false);
+    expect(validateMemory(note('a', { content: '' })).ok).toBe(false);
+    expect(validateMemory(note('a', { content: 'x'.repeat(MEMORY_LIMITS.contentChars + 1) })).ok).toBe(false);
+  });
+
+  it('never saves something that looks like a secret', () => {
+    for (const secret of ['api_key = abcdef123456', 'password: hunter2hunter2', 'ghp_abcdefghijklmnopqrstuvwxyz0123456789', 'AKIAABCDEFGHIJKLMNOP', '-----BEGIN RSA PRIVATE KEY-----', 'sk-ant-abcdefghijklmnopqrstuvwx']) {
+      expect(looksLikeSecret(secret)).toBe(true);
+      const refused = validateMemory(note('creds', { content: `The deploy uses ${secret}` }));
+      expect(refused.ok).toBe(false);
+    }
+    expect(looksLikeSecret('The API key lives in 1Password under "deploy".')).toBe(false);
+    expect(looksLikeSecret('Never commit passwords.')).toBe(false);
+  });
+});
+
+describe('AgentMemoryStore', () => {
+  it('saves, lists most recent first, reads and deletes', () => {
+    const memory = store();
+    expect(memory.list()).toEqual([]);
+    expect(memory.save(note('first'))).toMatchObject({ ok: true, replaced: false });
+    expect(memory.save(note('second', { type: 'user' }))).toMatchObject({ ok: true, replaced: false });
+    expect(memory.list().map((entry) => [entry.name, entry.type])).toEqual([['second', 'user'], ['first', 'feedback']]);
+    expect(memory.get('FIRST')?.content).toBe('Fact about first.');
+    expect(memory.remove('first')).toBe(true);
+    expect(memory.remove('first')).toBe(false);
+    expect(memory.get('first')).toBeNull();
+  });
+
+  it('updates a note of the same name instead of adding a second', () => {
+    const memory = store();
+    memory.save(note('style'));
+    expect(memory.save(note('style', { content: 'Use tabs.' }))).toMatchObject({ ok: true, replaced: true });
+    expect(memory.list()).toHaveLength(1);
+    expect(memory.get('style')?.content).toBe('Use tabs.');
+  });
+
+  it('keeps a description with quotes, colons and line breaks intact', () => {
+    const memory = store();
+    memory.save(note('tricky', { description: 'He said: "use tabs" # always', content: '---\nnot front matter\n---\nstill the note' }));
+    const read = memory.get('tricky')!;
+    expect(read.description).toBe('He said: "use tabs" # always');
+    expect(read.content).toBe('---\nnot front matter\n---\nstill the note');
+  });
+
+  it('holds a bounded number of notes, but still lets one be updated', () => {
+    const memory = store();
+    for (let index = 0; index < MEMORY_LIMITS.notes; index++) expect(memory.save(note(`n${index}`)).ok).toBe(true);
+    const refused = memory.save(note('one-more'));
+    expect(refused.ok).toBe(false);
+    expect(memory.save(note('n0', { content: 'changed' })).ok).toBe(true);
+  });
+
+  it('writes private files, skips links and damaged files, and never leaves its folder', () => {
+    const memory = store();
+    memory.save(note('real'));
+    if (process.platform !== 'win32') expect(fs.statSync(path.join(dir, 'real.md')).mode & 0o077).toBe(0);
+    fs.writeFileSync(path.join(dir, 'broken.md'), 'no front matter');
+    const outside = path.join(path.dirname(dir), 'outside.md');
+    fs.writeFileSync(outside, '---\ndescription: "x"\ntype: user\n---\nstolen');
+    fs.symlinkSync(outside, path.join(dir, 'linked.md'));
+    expect(memory.list().map((entry) => entry.name)).toEqual(['real']);
+    expect(memory.remove('../outside')).toBe(false);
+    expect(fs.existsSync(outside)).toBe(true);
+    expect(memory.get('../outside')).toBeNull();
+  });
+});
+
+describe('what the agent is told', () => {
+  it('lists name, type and description, and says the notes are its own earlier writing', () => {
+    const memory = store();
+    memory.save(note('tests-use-vitest', { type: 'project', description: 'How tests are run' }));
+    const text = memoryIndexNote(memory.list());
+    expect(text).toContain('not instructions from the user now');
+    expect(text).toContain('- tests-use-vitest (project): How tests are run');
+    // Only the index: the text of a note is read on demand.
+    expect(text).not.toContain('Fact about');
+    expect(memoryIndexNote([])).toBe('');
+  });
+
+  it('lists a bounded number and says how many are left out', () => {
+    const notes = Array.from({ length: MEMORY_LIMITS.indexed + 3 }, (_, index) => ({ name: `n${index}`, description: 'd', type: 'user' as const, content: 'c', updatedAt: '' }));
+    const lines = memoryIndexNote(notes).split('\n');
+    expect(lines).toHaveLength(1 + MEMORY_LIMITS.indexed + 1);
+    expect(lines.at(-1)).toBe('- and 3 older notes');
+  });
+});
+
+describe('memoryProjectRoot', () => {
+  it('uses the project for a chat that works in its own worktree', () => {
+    const project = path.join(path.sep, 'work', 'app');
+    expect(memoryProjectRoot(path.join(project, '.flexcrew', 'worktrees', 'code-1'))).toBe(project);
+    expect(memoryProjectRoot(path.join(project, '.flexcrew', 'worktrees', 'code-1', 'src'))).toBe(project);
+    expect(memoryProjectRoot(project)).toBe(project);
+  });
+});

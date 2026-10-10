@@ -15,6 +15,7 @@ import { forgetSpecialists } from '@flexcrew/core/services/agent/subagentSession
 import { createBackgroundWake } from './agentHost/backgroundWake.js';
 import { cancelWakeUp, cancelWakeUpsFor } from '@flexcrew/core/services/agent/wakeUps.js';
 import { assertOpenChat } from './ipc/openChatGuard.js';
+import { agentMemoryFor, type MemoryNote } from '@flexcrew/core/services/memory/agentMemory.js';
 import type { ChatMessage,DesktopAgentState,SkillInfo,SlashCommandInfo } from '../shared/types.js';
 import { createSkillRegistry } from '@flexcrew/core';
 import { ExternalTurnWriter, type ExternalTurn, type ExternalTurnResult } from '@flexcrew/core/agent/lifecycle/externalTurns.js';
@@ -344,6 +345,20 @@ subscribeFinishedWork(owner => {
   // What the open chat waits for is part of its state (the wake-up banner).
   if (hosts.active.sessionName() === owner) pushState();
 });
+
+/** The notes the agent keeps for the open chat's project (the "Agent memory" dialog). `sessionName` is the chat it is shown for. */
+export function openChatMemory(sessionName: unknown): MemoryNote[] {
+  assertOpenChat(sessionName, hosts.active.sessionName());
+  const root = hosts.active.session.config?.projectRoot;
+  return root ? agentMemoryFor(root).list() : [];
+}
+
+/** Delete one of those notes. False when there is none of that name. */
+export function deleteOpenChatMemory(sessionName: unknown, name: string): boolean {
+  assertOpenChat(sessionName, hosts.active.sessionName());
+  const root = hosts.active.session.config?.projectRoot;
+  return !!root && agentMemoryFor(root).remove(name);
+}
 
 /** Cancel the wake-up the open chat's agent set (the banner's Cancel). */
 export function cancelOpenChatWakeUp(sessionName: unknown): boolean {

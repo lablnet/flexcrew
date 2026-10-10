@@ -570,6 +570,10 @@ export interface AgentApi {
   setPullRequestHostKind: (host: string, kind: string) => Promise<import('./pullRequest.js').PullRequestView>;
   mergePullRequestWhenReady: (chat?: string) => Promise<import('./pullRequest.js').PullRequestView>;
   setPullRequestAutoFix: (on: boolean, chat?: string) => Promise<import('./pullRequest.js').PullRequestView>;
+  /** The notes the agent keeps for the project of this (open) chat. */
+  listAgentMemory: (sessionName: string) => Promise<import('@flexcrew/core/services/memory/agentMemory.js').MemoryNote[]>;
+  /** Delete one of those notes. Resolves false when there was none of that name. */
+  deleteAgentMemory: (sessionName: string, name: string) => Promise<boolean>;
   /** Cancel the wake-up the agent of this (open) chat set. Resolves false when there was none. */
   cancelWakeUp: (sessionName: string) => Promise<boolean>;
   /** Add a waiting message to the running turn of the chat it was written in. Resolves false when the turn cannot take it. */

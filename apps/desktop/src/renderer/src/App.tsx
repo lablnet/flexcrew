@@ -18,6 +18,7 @@ import { useMessageBranching } from './hooks/useMessageBranching.js';
 import { useMessageQueue } from '@flexcrew/ui';
 import { useSteering } from './hooks/useSteering.js';
 import { WakeUpBanner } from './components/shell/WakeUpBanner.js';
+import { AgentMemoryDialog } from './components/memory/AgentMemoryDialog.js';
 import { sendTabFor } from './lib/navigation.js';
 import { isSlashCommand, type DesktopQueuedMessage } from './lib/desktopQueue.js';
 import { ipcErrorMessage } from './lib/ipcError.js';
@@ -83,7 +84,7 @@ const sideChatModes = {
 const describeSendFailure = (failure: unknown) => ipcErrorMessage(failure, 'The message could not be sent.');
 
 /** The dialogs and overlays of the shell that are only open or closed. */
-const OVERLAY_NAMES = ['palette', 'inbox', 'changes', 'issues', 'timeline', 'skillRecorder', 'remote', 'race'] as const;
+const OVERLAY_NAMES = ['palette', 'inbox', 'changes', 'issues', 'timeline', 'skillRecorder', 'remote', 'race', 'memory'] as const;
 
 export function App() {
   const agent = useDesktopAgent();
@@ -181,8 +182,8 @@ export function App() {
 
   // Dialogs and overlays: one open/closed flag each, with stable open and close callbacks.
   const overlays = useOverlayFlags(OVERLAY_NAMES);
-  const { changes: changesOpen, issues: issuesOpen, timeline: timelineOpen, skillRecorder: skillRecorderOpen, remote: remoteOpen, race: raceOpen, palette: paletteOpen, inbox: inboxOpen } = overlays.flags;
-  const { changes: closeChanges, issues: closeIssues, timeline: closeTimeline, skillRecorder: closeSkillRecorder, remote: closeRemote, race: closeRace } = overlays.close;
+  const { changes: changesOpen, issues: issuesOpen, timeline: timelineOpen, skillRecorder: skillRecorderOpen, remote: remoteOpen, race: raceOpen, palette: paletteOpen, inbox: inboxOpen, memory: memoryOpen } = overlays.flags;
+  const { changes: closeChanges, issues: closeIssues, timeline: closeTimeline, skillRecorder: closeSkillRecorder, remote: closeRemote, race: closeRace, memory: closeMemory } = overlays.close;
   const activity = useSessionActivity();
   const sendReview = useCallback((text: string) => messageQueue.submit(text), [messageQueue.submit]);
   const isCodeChat = state?.agentMode === 'build';
@@ -257,7 +258,7 @@ export function App() {
     // The name can come from a card, which is message text: only a chat that exists is opened.
     openChat: chat => { if (titleApi.has(chat) && chat !== state?.sessionName) navigation.selectSession(chat); },
     startTask: command => { void startTask(command); },
-    open: { changes: overlays.open.changes, timeline: overlays.open.timeline, skillRecorder: overlays.open.skillRecorder, remote: overlays.open.remote, race: overlays.open.race, issues: overlays.open.issues },
+    open: { changes: overlays.open.changes, timeline: overlays.open.timeline, skillRecorder: overlays.open.skillRecorder, remote: overlays.open.remote, race: overlays.open.race, issues: overlays.open.issues, memory: overlays.open.memory },
   });
 
   const navigateToPage = useCallback(
@@ -532,6 +533,7 @@ export function App() {
       <IssuePicker open={issuesOpen} picker={issuePicker} onClose={closeIssues} />
       <SkillRecorderDialog open={skillRecorderOpen} recorder={skillRecorder} onClose={closeSkillRecorder} />
       <RemoteMachinesPanel open={remoteOpen} onClose={closeRemote} startChat={agent.startRemoteChat} />
+      <AgentMemoryDialog open={memoryOpen} onClose={closeMemory} sessionName={agent.state.sessionName} />
       <RaceDialog open={raceOpen} race={race} onClose={closeRace} />
       <TimelineDialog open={timelineOpen && !timelineDocked} timeline={timeline} busy={agent.processing} onClose={closeTimeline}
         onDock={dockAvailable && isCodeChat ? () => { dock.open('timeline'); closeTimeline(); } : undefined} />

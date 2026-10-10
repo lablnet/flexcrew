@@ -279,6 +279,8 @@ export function useMessageQueue<A = unknown, C = unknown>(options: MessageQueueO
   const clear = useCallback(() => {
     const chat = latest.current.chatId;
     if (!chat) return;
+    // Messages already handed to the running turn are taken back first, so none of them is still delivered.
+    for (const message of queuedFor(queueRef.current, chat)) if (message.steering) latest.current.unsteer?.(message);
     setQueue(current => clearChat(current, chat));
     setNotice(null);
   }, []);

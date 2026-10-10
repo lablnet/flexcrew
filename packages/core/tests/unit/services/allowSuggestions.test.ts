@@ -32,6 +32,10 @@ describe('allowedByReadOnlyFamilies', () => {
   });
 
   it('never allows something that is not read-only, however it is written', () => {
+    const saved = { allowReadOnly: ['git status', 'ls', 'sort', 'git diff', 'rg', 'file'] };
+    for (const command of ['sort --out=package.json /dev/null', "git diff '--output=src/index.ts'", 'git diff --outpu=x', 'rg --hostname-bin ./evil foo', 'file --compile -m x', "sort '-o' x a"]) {
+      expect(allowedByReadOnlyFamilies(command, saved), command).toBe(false);
+    }
     for (const command of ['git status; rm -rf x', 'git status && git push', 'ls > /etc/hosts', 'ls `rm x`', 'git status --output=/tmp/x', 'l""s; rm x', 'ls\nrm x']) {
       expect(allowedByReadOnlyFamilies(command, rules), command).toBe(false);
     }

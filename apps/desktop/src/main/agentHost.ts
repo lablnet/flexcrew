@@ -305,6 +305,13 @@ function hostEmit(host: DesktopHost, channel: string, payload: unknown): void {
     // Background work that ended during the turn is told now (queued before a background host is released below).
     if (name) setImmediate(() => { backgroundWake.check(name); backgroundWake.retryWaiting(); });
   }
+  // The running turn took a message the user added to it. The window's queue holds that message
+  // until it hears this, whichever chat is open by now (the user may have switched away meanwhile);
+  // a dropped report would have the queue send the message a second time.
+  if (channel === 'agent:steered') {
+    emit(channel, payload);
+    return;
+  }
   // The chat shown beside the open one streams to its own pane, tagged with its name.
   const windowed = hosts.isDetached(host) ? host.sessionName() : undefined;
   if (windowed) {

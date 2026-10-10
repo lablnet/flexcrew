@@ -64,9 +64,10 @@ const ALWAYS_ASK: ReadonlyArray<{ pattern: RegExp; reason: string }> = [
   { pattern: /\.npmrc|\.yarnrc|\.pypirc|\.netrc|_netrc|\.git-credentials|\.kube\b|\.pgpass|\.my\.cnf|\.docker\/config|\.gnupg|\.config\/(gh|glab|gcloud|hub)\b|hosts\.yml|\.terraformrc|\.cargo\/credentials|\.gem\/credentials|\.vault-token|\.azure\b|\.boto\b/i, reason: 'touches secrets' },
   // Commands the allowlist otherwise trusts, with the options that make them write or run something.
   { pattern: new RegExp(`\\brg\\b${SAME_COMMAND}\\s--pre(-glob)?\\b`), reason: 'rg --pre runs a program on every file' },
-  { pattern: new RegExp(`\\b(sort|tree)\\b${SAME_COMMAND}\\s(-[A-Za-z]*o|--output|--compress-program)`), reason: 'writes a file or runs a program' },
+  // Long options are also caught abbreviated (`--out=x`), which getopt accepts.
+  { pattern: new RegExp(`\\b(sort|tree)\\b${SAME_COMMAND}\\s(-[A-Za-z]*o|--o[\\w-]*|--co[\\w-]*)`), reason: 'writes a file or runs a program' },
   { pattern: new RegExp(`\\buniq\\b(\\s+-\\S+)*\\s+[^-\\s;&|]\\S*\\s+[^-\\s;&|]\\S*`), reason: 'uniq with a second file writes it' },
-  { pattern: new RegExp(`\\bfile\\b${SAME_COMMAND}\\s-[A-Za-z]*C`), reason: 'file -C writes a compiled magic file' },
+  { pattern: new RegExp(`\\bfile\\b${SAME_COMMAND}\\s(-[A-Za-z]*C|--comp[\\w-]*)`), reason: 'file -C writes a compiled magic file' },
   { pattern: new RegExp(`\\bdate\\b${SAME_COMMAND}\\s(-[A-Za-z]*s|--set)`), reason: 'sets the system clock' },
   { pattern: new RegExp(`\\bhostname\\s+[^-\\s]`), reason: 'sets the host name' },
 ];
@@ -79,16 +80,38 @@ function hasUnsafeSyntax(command: string): boolean {
   return /\$\(|`|<\(|>\(|[<>]|(^|[^&])&($|[^&])|\\$|[\u0000-\u0008\u000a-\u001f\u007f]|(^|[\s;&|])[A-Za-z_][A-Za-z0-9_]*=/.test(command);
 }
 
+/**
+ * Whether a word is the long option `full`, written out or abbreviated. Programs that parse
+ * options with getopt accept any unambiguous prefix (`--out=x` for `--output=x`), so an exact
+ * match alone would miss it. A prefix that is too short to be accepted by the program is still
+ * treated as the option: asking once too often is the safe side.
+ */
+function isLongOption(word: string, full: string): boolean {
+  const name = word.split('=')[0];
+  return name.length > 2 && name.startsWith('--') && full.startsWith(name);
+}
+
+/** Whether any word is one of the long options, or a bundle of short options containing `short`. */
+function hasOption(words: readonly string[], long: readonly string[], short?: string): boolean {
+  return words.some(word => long.some(full => isLongOption(word, full)) || (!!short && !word.startsWith('--') && new RegExp(`^-[A-Za-z]*${short}`).test(word)));
+}
+
 function segmentIsReadOnly(segment: string): boolean {
-  const words = segment.trim().split(/\s+/).filter(Boolean);
+  // Read as the shell does: quotes and backslashes only group characters, so `'--output=x'` is the option `--output=x`.
+  const words = segment.replace(/["'\\]/g, '').trim().split(/\s+/).filter(Boolean);
   const [name, sub] = words;
   if (!name) return false;
-  // `--ext-diff` and `--textconv` run a program named in the repository's configuration.
-  if (name === 'git') return !!sub && READ_ONLY_GIT.has(sub) && !words.some(word => word === '--output' || word.startsWith('--output=') || word === '--ext-diff' || word === '--textconv');
+  // `--output` writes a file; `--ext-diff` and `--textconv` run a program named in the repository's configuration.
+  if (name === 'git') return !!sub && READ_ONLY_GIT.has(sub) && !hasOption(words, ['--output', '--ext-diff', '--textconv']);
   if (!READ_ONLY_COMMANDS.has(name)) return false;
-  // `sort -o file` and `tree -o file` write; `env VAR=x cmd` runs something else.
-  if ((name === 'sort' || name === 'tree') && words.some(word => /^-[A-Za-z]*o/.test(word) || word.startsWith('--output') || word.startsWith('--compress-program'))) return false;
-  if (name === 'rg' && words.some(word => word === '--pre' || word.startsWith('--pre=') || word.startsWith('--pre-glob'))) return false;
+  // `sort -o file` and `tree -o file` write; `--compress-program` runs a program.
+  if ((name === 'sort' || name === 'tree') && hasOption(words, ['--output', '--compress-program'], 'o')) return false;
+  // `--pre` and `--hostname-bin` run a program.
+  if (name === 'rg' && hasOption(words, ['--pre', '--pre-glob', '--hostname-bin'])) return false;
+  // `file -C` writes a compiled magic file; `date -s` sets the clock.
+  if (name === 'file' && hasOption(words, ['--compile'], 'C')) return false;
+  if (name === 'date' && hasOption(words, ['--set'], 's')) return false;
+  // `env VAR=x cmd` runs something else.
   if ((name === 'env' || name === 'printenv') && words.length > 1) return false;
   return true;
 }

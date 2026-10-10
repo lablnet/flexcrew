@@ -35,6 +35,8 @@ describe('validateMemory', () => {
       const refused = validateMemory(note('creds', { content: `The deploy uses ${secret}` }));
       expect(refused.ok).toBe(false);
     }
+    // A key used as the note's name is refused as well.
+    expect(validateMemory(note('sk-live-abcdefghijklmnopqrstuvwx')).ok).toBe(false);
     expect(looksLikeSecret('The API key lives in 1Password under "deploy".')).toBe(false);
     expect(looksLikeSecret('Never commit passwords.')).toBe(false);
   });

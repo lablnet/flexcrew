@@ -10,6 +10,8 @@ export interface MemoryRow {
   content: string;
   /** When it was last written, for display; empty when unknown. */
   written: string;
+  /** Its text is shown (the user opened it). */
+  open: boolean;
 }
 
 export interface MemoryGroup {
@@ -36,12 +38,13 @@ function writtenOn(iso: string): string {
  * The notes grouped by kind, in a fixed order; kinds without notes are left out.
  *
  * @param notes The project's notes, most recent first
+ * @param expanded The name of the note whose text is shown, if any
  */
-export function memoryGroups(notes: readonly MemoryNote[]): MemoryGroup[] {
+export function memoryGroups(notes: readonly MemoryNote[], expanded: string | null = null): MemoryGroup[] {
   return GROUPS
     .map(group => ({
       ...group,
-      rows: notes.filter(note => note.type === group.type).map(note => ({ name: note.name, description: note.description, content: note.content, written: writtenOn(note.updatedAt) })),
+      rows: notes.filter(note => note.type === group.type).map(note => ({ name: note.name, description: note.description, content: note.content, written: writtenOn(note.updatedAt), open: note.name === expanded })),
     }))
     .filter(group => group.rows.length > 0);
 }

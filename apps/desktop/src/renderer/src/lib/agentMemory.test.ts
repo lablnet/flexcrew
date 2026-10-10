@@ -14,6 +14,11 @@ describe('memoryGroups', () => {
     expect(groups[0].title).toBe('How you want it to work');
   });
 
+  it('marks the one note the user opened', () => {
+    const rows = memoryGroups([note('a', 'user'), note('b', 'user')], 'b')[0].rows;
+    expect(rows.map(row => [row.name, row.open])).toEqual([['a', false], ['b', true]]);
+  });
+
   it('shows when a note was written, and nothing for a time it cannot read', () => {
     expect(memoryGroups([note('a', 'user')])[0].rows[0].written).not.toBe('');
     expect(memoryGroups([note('a', 'user', '')])[0].rows[0].written).toBe('');

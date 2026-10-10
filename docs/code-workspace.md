@@ -769,6 +769,24 @@ full test run), and a slow command is no longer cut off when it takes longer tha
 - This applies to commands on this computer. In Cowork chats (commands run in the VM) and in chats
   on another machine, a command is still stopped at its time limit.
 
+## Check the work before finishing
+
+In a Code chat, FlexCrew holds the agent to two things when it stops:
+
+- **Its own task list.** If items are still open, the agent is asked once to finish them, or to
+  cancel the ones that no longer apply and say why.
+- **Checking what it changed.** If it changed files and ran nothing afterwards (no tests, no
+  typecheck, no look at the page), it is asked once to run the smallest check that shows the change
+  works, fix what that finds, and report.
+
+You see this as a line "Finish check: …" in the chat, followed by the agent's answer.
+
+- It happens at most once after each message you write, so it cannot keep a chat going by itself.
+- It does not happen when the agent ended on a question to you, after you pressed Stop, when the
+  turn failed, in Plan mode, or after a slash command.
+- It can add one extra turn after a message. Turn it off in Settings → Preferences → **Check the
+  work before finishing**.
+
 ## The agent can come back to something later
 
 Some things are not ready when the agent looks: a deploy still rolling out, a CI run, a server that

@@ -90,6 +90,12 @@ export function sessionIndicatorTitle(activity: SessionActivity, sessionName: st
   return used ? `${label} · ${used}` : label;
 }
 
+/** The dot of a chat's row in the list, with its name for screen readers; undefined for an idle chat. */
+export function sessionRowStatus(activity: SessionActivity, sessionName: string): { tone: Exclude<SessionIndicator, null>; label: string } | undefined {
+  const tone = sessionIndicator(activity, sessionName);
+  return tone ? { tone, label: sessionIndicatorTitle(activity, sessionName) } : undefined;
+}
+
 export function sessionIndicatorLabel(indicator: SessionIndicator): string {
   if (indicator === 'waiting') return 'Waiting for you';
   if (indicator === 'running') return 'Working';

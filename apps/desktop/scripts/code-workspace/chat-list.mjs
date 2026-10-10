@@ -81,7 +81,70 @@ export default async function chatList(t) {
   await waitFor(() => evaluate(`!!document.querySelector('[data-chat-list-header]').closest('aside').querySelector('button[aria-current="true"] [aria-label="Works on its own branch"]')`), 'The worktree chat has no branch icon');
   step('chat list: + starts a chat in the project, and a worktree chat shows a branch icon under its repository');
 
+  // ---- A fork is listed under the chat it came from ---------------------------------------------------
+  const fork = S.forked.sessionName;
+  assert.equal((await api('listChatPlaces'))[fork]?.parent, S.keptChat, 'The host remembers which chat a fork came from');
+  await showCodeChat(S.keptChat);
+  const forksUnderParent = () => evaluate(`document.querySelector('[data-chat-list-header]').closest('aside').querySelectorAll('ul[aria-label^="Chats forked from"] > li').length`);
+  const forkToggle = expanded => `document.querySelector('[data-chat-list-header]').closest('aside').querySelector('button[aria-expanded="${expanded}"][aria-label*="forked from"]')`;
+  await waitFor(async () => (await forksUnderParent()) === 1, 'The fork is not listed under its parent');
+  assert.equal(await evaluate(`!!document.querySelector('ul[aria-label^="Chats forked from"] [aria-label="Works on its own branch"]')`), true, 'The fork works in its own worktree, so it has the branch icon');
+  await shot('chat-list-forks');
+  await evaluate(`${forkToggle(true)}.click(); true`);
+  await waitFor(async () => (await forksUnderParent()) === 0, 'The arrow did not fold the forks away');
+  await evaluate(`${forkToggle(false)}.click(); true`);
+  await waitFor(async () => (await forksUnderParent()) === 1, 'The arrow did not show the forks again');
+  // Open the fork with its parent folded: the list never hides the chat you are in.
+  await evaluate(`${forkToggle(true)}.click(); true`);
+  await openChat(fork);
+  await waitFor(async () => (await forksUnderParent()) === 1, 'The open fork must stay visible under a folded parent');
+  await evaluate(`${forkToggle(true)}?.click(); true`);
+  step('chat list: a fork is listed under the chat it came from, and the arrow folds it away');
+
+  // ---- Design and Diagram: the folder; Finance: the workspace -----------------------------------------
+  const made = [];
+  for (const [mode, setFolder, allLabel] of [['design', 'setDesignWorkspace', 'All folders'], ['diagram', 'setDiagramWorkspace', 'All folders']]) {
+    const flag = `flexcrew.chatList.allProjects.v1.${mode}`;
+    await evaluate(`localStorage.removeItem(${JSON.stringify(flag)}); true`);
+    const folder = realpathSync(mkdtempSync(join(home, `${mode}-`)));
+    await evaluate(`window.agentApi.newSession(${JSON.stringify(mode)})`);
+    await waitFor(async () => (await state()).agentMode === mode, `The ${mode} chat did not open`);
+    await api(setFolder, folder);
+    made.push((await state()).sessionName);
+    S.reply = `Reply in the ${mode} folder.`;
+    S.script = [];
+    await evaluate(`window.agentApi.sendMessage('a turn in the ${mode} folder')`);
+    await idle();
+    await waitFor(async () => (await header()) === allLabel, `The ${mode} list does not start with every folder`);
+    await waitFor(() => evaluate(`document.querySelector('section[aria-label=${JSON.stringify(basename(folder))}]')?.querySelectorAll('li').length === 1`), `The ${mode} chat is not listed under its folder`);
+    await openSwitcher();
+    assert.equal(await pick(basename(folder)), true, `The ${mode} switcher lists the folder`);
+    await waitFor(async () => (await header()) === basename(folder), `The ${mode} header did not name the chosen folder`);
+    assert.equal(await rowCount(), 1, `Only that folder's ${mode} chat is listed`);
+    await shot(`chat-list-${mode}`);
+    await evaluate(`localStorage.removeItem(${JSON.stringify(flag)}); true`);
+    step(`chat list: a ${mode} chat is listed under its folder, and the switcher narrows the list to it`);
+  }
+
+  const workspace = await evaluate(`window.agentApi.saveFinanceWorkspace({
+    name: 'Household budget', source: 'fixture.csv', data: { currency: 'USD',
+      records: [{ sourceRow: 2, date: '2026-01-01', description: 'Test sale', category: 'Sales', type: 'income', amount: 10000 }],
+      duplicateRows: [] }, budgets: [], scenarios: []
+  })`);
+  await api('selectFinanceWorkspace', workspace.id);
+  await waitFor(async () => (await state()).sessionName === `finance-${workspace.id}`, 'The Finance workspace chat did not open');
+  await waitFor(async () => (await header()) === 'Household budget', 'The Finance header did not name the open workspace');
+  await openSwitcher();
+  const financeOffered = await evaluate(`[...document.querySelectorAll('[role="menu"][aria-label="Projects"] button')].map(b => b.textContent.trim())`);
+  assert.ok(financeOffered.some(text => text.startsWith('Household budget')), `The Finance switcher lists the workspace: ${financeOffered.join(' | ')}`);
+  assert.equal(financeOffered.some(text => text.startsWith('All')), false, 'Finance has no "all" entry: its list is never narrowed');
+  await shot('chat-list-finance');
+  await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); document.body.click(); true`);
+  step('chat list: Finance names the open workspace and lists the workspaces');
+
   await evaluate(`localStorage.removeItem(${JSON.stringify(allFlag)}); true`);
+  await showCodeChat(S.codeChat);
+  for (const name of made) await api('deleteSession', name);
   await api('deleteSession', secondChat);
   await api('deleteSession', fresh.sessionName);
   await showCodeChat(S.codeChat);

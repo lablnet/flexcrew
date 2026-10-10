@@ -439,7 +439,7 @@ try {
 
   group('cowork-chats', ['deep-links'], () => coworkChatsGroup(t));
 
-  group('chat-list', ['worktree'], () => chatListGroup(t));
+  group('chat-list', ['timeline'], () => chatListGroup(t));
 
   group('schedules', ['worktree'], () => schedulesGroup(t));
 

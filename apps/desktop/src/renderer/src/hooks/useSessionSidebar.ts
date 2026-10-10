@@ -12,6 +12,7 @@ import { useSessionContentSearch } from './useSessionContentSearch.js';
 /** Icon names for row-menu actions; the component maps them to actual icons (keeps this hook UI-free). */
 import { dispatchAppCommand } from '../lib/appCommands.js';
 import { ipcErrorMessage } from '../lib/ipcError.js';
+import { sessionRowStatus, type SessionActivity } from '../../../shared/sessionActivity.js';
 
 export type SessionMenuIcon = 'rename' | 'pin' | 'unpin' | 'archive' | 'restore' | 'delete' | 'beside' | 'window';
 
@@ -31,6 +32,8 @@ interface Options {
   activeSession: string;
   activeTab: Parameters<typeof filterSessionsForTab>[0];
   coworkProjects: CoworkProject[];
+  /** Which chats are working, waiting or finished in the background (dots on their rows). */
+  activity: SessionActivity;
   /** The agent is working: the open chat cannot be deleted right now. */
   deleteBlocked: boolean;
   /** Where the open chat works right now (its project is the one the header names). */
@@ -47,7 +50,7 @@ interface Options {
 }
 
 /** State and behaviour for the chats panel: the project header, search, order, forks, inline rename, row menu, delete confirmation, archive visibility. */
-export function useSessionSidebar({ sessions, activeSession, activeTab, coworkProjects, deleteBlocked, openPlace, onSelect, onNew, onManageProjects, onPin, onArchive, onDelete }: Options) {
+export function useSessionSidebar({ sessions, activeSession, activeTab, coworkProjects, activity, deleteBlocked, openPlace, onSelect, onNew, onManageProjects, onPin, onArchive, onDelete }: Options) {
   const { titleFor, rename } = useChatTitles();
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState('');
@@ -126,7 +129,27 @@ export function useSessionSidebar({ sessions, activeSession, activeTab, coworkPr
     if (error) setDeleteError(error); else setDeleteTarget(null);
   };
 
+  /** Everything one chat's row shows and does, apart from where it sits in the list. */
+  const rowOf = (session: SessionMeta) => ({
+    title: display(session.name),
+    active: session.name === activeSession,
+    pinned: session.pinned,
+    archived: session.archived,
+    status: sessionRowStatus(activity, session.name),
+    branch: projects.onOwnBranch(session.name) ? 'Works on its own branch' : undefined,
+    editing: editing === session.name,
+    draft,
+    onDraftChange: setDraft,
+    onCommitEdit: commitEdit,
+    onCancelEdit: cancelEdit,
+    onSelect: () => onSelect(session.name),
+    onStartEdit: () => startEdit(session.name),
+    onOpenMenu: (x: number, y: number) => openMenu(session.name, x, y),
+  });
+
   return {
+    // one chat's row
+    rowOf,
     // project header
     projects,
     // order, forks and the archive (see `useChatListView`)
@@ -145,3 +168,6 @@ export function useSessionSidebar({ sessions, activeSession, activeTab, coworkPr
     isCoworkProjectChat: deleteTarget ? !!projectIdFromCoworkSession(deleteTarget) : false,
   };
 }
+
+/** What `ChatListItem` needs from the chats panel to draw a chat and the forks under it. */
+export type ChatListRows = Pick<ReturnType<typeof useSessionSidebar>, 'rowOf'> & Pick<ReturnType<typeof useSessionSidebar>['view'], 'forksShown' | 'toggleForks'>;

@@ -1,10 +1,11 @@
-import { NO_SESSION_ACTIVITY, sessionIndicator, sessionIndicatorTitle, type SessionActivity } from '../../../../shared/sessionActivity.js';
+import { NO_SESSION_ACTIVITY, type SessionActivity } from '../../../../shared/sessionActivity.js';
 import { AppWindow, Archive, ArchiveRestore, ChevronRight, Folder, Pencil, PanelRight, Pin, PinOff, Search, Trash2, X } from 'lucide-react';
 import type { SessionMeta } from '@flexcrew/core/types/session.js';
 import type { CoworkProject } from '@flexcrew/core/types/cowork.js';
-import { ConfirmDialog, ContextMenu, EmptyState, ModeSelect, SessionRow, type ContextMenuItem } from '@flexcrew/ui';
+import { ConfirmDialog, ContextMenu, EmptyState, ModeSelect, type ContextMenuItem } from '@flexcrew/ui';
 import { AGENT_MODE_OPTIONS } from './agentModeOptions.js';
-import { useSessionSidebar, type SessionMenuIcon } from '../../hooks/useSessionSidebar.js';
+import { useSessionSidebar, type ChatListRows, type SessionMenuIcon } from '../../hooks/useSessionSidebar.js';
+import { ChatListItem } from './ChatListItem.js';
 import type { OpenChatPlace, ProjectMenuItem } from '../../hooks/useChatProjects.js';
 import type { ChatRow } from '../../lib/chatList.js';
 import { ChatListHeader } from './ChatListHeader.js';
@@ -40,12 +41,6 @@ const MENU_ICONS: Record<SessionMenuIcon, ContextMenuItem['icon']> = {
 
 const sectionLabel = 'm-0 mb-1 px-2.5 text-2xs font-medium text-subtle-dim';
 
-/** The dot a row shows for a chat that is working, waiting for the user or finished in the background. */
-function rowStatus(activity: SessionActivity, sessionName: string) {
-  const tone = sessionIndicator(activity, sessionName);
-  return tone ? { tone, label: sessionIndicatorTitle(activity, sessionName) } : undefined;
-}
-
 const toMenuItems = (items: ProjectMenuItem[]): ContextMenuItem[] => items.map(({ run, ...item }) => ({ ...item, onSelect: run }));
 
 /**
@@ -54,43 +49,15 @@ const toMenuItems = (items: ProjectMenuItem[]): ContextMenuItem[] => items.map((
  * conversation text, and per-chat actions (rename, pin, archive, delete) from a "⋯" button or right-click.
  */
 export function SessionSidebar({ sessions, activeSession, coworkProjects, activeTab, activity = NO_SESSION_ACTIVITY, deleteBlocked = false, openPlace, onTabChange, onSelect, onNew, onManageProjects, onPin, onArchive, onDelete }: SessionSidebarProps) {
-  const ui = useSessionSidebar({ sessions, activeSession, activeTab, coworkProjects, deleteBlocked, openPlace, onSelect, onNew, onManageProjects, onPin, onArchive, onDelete });
+  const ui = useSessionSidebar({ sessions, activeSession, activeTab, coworkProjects, activity, deleteBlocked, openPlace, onSelect, onNew, onManageProjects, onPin, onArchive, onDelete });
   const { results, projects, view } = ui;
   const { list } = view;
 
-  const row = (session: SessionMeta, options: { snippet?: string; inPinnedSection?: boolean; forks?: SessionMeta[] } = {}) => {
-    const { snippet, inPinnedSection = false, forks = [] } = options;
-    const expanded = view.forksShown(session.name, forks);
-    return (
-    <li key={session.name} className="list-none">
-      <SessionRow
-        branch={projects.onOwnBranch(session.name) ? 'Works on its own branch' : undefined}
-        forks={forks.length > 0 ? { count: forks.length, expanded, onToggle: () => view.toggleForks(session.name) } : undefined}
-        title={ui.display(session.name)}
-        active={session.name === activeSession}
-        pinned={session.pinned}
-        hidePinIcon={inPinnedSection}
-        archived={session.archived}
-        snippet={snippet}
-        status={rowStatus(activity, session.name)}
-        editing={ui.editing === session.name}
-        draft={ui.draft}
-        onDraftChange={ui.setDraft}
-        onCommitEdit={ui.commitEdit}
-        onCancelEdit={ui.cancelEdit}
-        onSelect={() => onSelect(session.name)}
-        onStartEdit={() => ui.startEdit(session.name)}
-        onOpenMenu={(x, y) => ui.openMenu(session.name, x, y)}
-      />
-      {expanded && (
-        <ul aria-label={`Chats forked from ${ui.display(session.name)}`} className="m-0 ml-3 mt-0.5 space-y-0.5 border-0 border-l border-solid border-white/[0.08] p-0 pl-1.5">
-          {forks.map(fork => row(fork))}
-        </ul>
-      )}
-    </li>
-    );
-  };
-  const rows = (items: ChatRow<SessionMeta>[], inPinnedSection = false) => items.map(item => row(item.session, { inPinnedSection, forks: item.children }));
+  const rowBindings: ChatListRows = { rowOf: ui.rowOf, forksShown: view.forksShown, toggleForks: view.toggleForks };
+  const rows = (items: ChatRow<SessionMeta>[], inPinnedSection = false) => items.map(item => (
+    <ChatListItem key={item.session.name} session={item.session} rows={rowBindings} inPinnedSection={inPinnedSection} forks={item.children} />
+  ));
+  const plainRows = (items: SessionMeta[]) => items.map(session => <ChatListItem key={session.name} session={session} rows={rowBindings} />);
 
   const nothingToShow = list.pinned.length === 0 && list.sections.length === 0;
 
@@ -134,13 +101,13 @@ export function SessionSidebar({ sessions, activeSession, coworkProjects, active
             {results.titleMatches.length > 0 && (
               <section aria-label="Matching chats" className="mb-3">
                 <h3 className={sectionLabel}>Chats</h3>
-                <ul className="m-0 space-y-0.5 p-0">{results.titleMatches.map(s => row(s))}</ul>
+                <ul className="m-0 space-y-0.5 p-0">{plainRows(results.titleMatches)}</ul>
               </section>
             )}
             {results.contentMatches.length > 0 && (
               <section aria-label="Matches in conversations" className="mb-3">
                 <h3 className={sectionLabel}>In conversations</h3>
-                <ul className="m-0 space-y-0.5 p-0">{results.contentMatches.map(m => row(m.session, { snippet: m.snippet }))}</ul>
+                <ul className="m-0 space-y-0.5 p-0">{results.contentMatches.map(m => <ChatListItem key={m.session.name} session={m.session} rows={rowBindings} snippet={m.snippet} />)}</ul>
               </section>
             )}
             {ui.searchActive && ui.searchLoading && <p role="status" className="m-0 px-2.5 py-2 text-xs text-subtle-dim">Searching conversations…</p>}
@@ -178,7 +145,7 @@ export function SessionSidebar({ sessions, activeSession, coworkProjects, active
                   <ChevronRight className={`h-3 w-3 transition ${view.showArchived ? 'rotate-90' : ''}`} />
                   <Archive className="h-3 w-3" />Archived ({list.archived.length})
                 </button>
-                {view.showArchived && <ul className="m-0 mt-1 space-y-0.5 p-0">{list.archived.map(s => row(s))}</ul>}
+                {view.showArchived && <ul className="m-0 mt-1 space-y-0.5 p-0">{plainRows(list.archived)}</ul>}
               </section>
             )}
           </>

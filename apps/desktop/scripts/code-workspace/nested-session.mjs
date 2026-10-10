@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
  * `t` carries the harness helpers; `S` is the state groups share (chats, folders, the model fixture's script).
  */
 export default async function nestedSession(t) {
-  const { S, activity, api, evaluate, idle, modeOf, showCodeChat, shot, step, toolResults, waitFor } = t;
+  const { requestHistories, S, activity, api, evaluate, idle, modeOf, openChat, showCodeChat, shot, step, toolResults, waitFor } = t;
   // ---- start_session: the agent starts a task in a chat of its own, listed under the chat that started it ----
   const state = () => evaluate('window.agentApi.getState()');
   const chatNames = async () => (await evaluate('window.agentApi.listSessions()')).map(chat => chat.name);
@@ -98,6 +98,37 @@ export default async function nestedSession(t) {
   await waitFor(async () => !(await activity()).running.includes(cardChat), 'The nested chat did not finish');
   await shot('nested-session-from-card');
   step('nested-session: "Start in a new chat" on a suggested task starts it as a nested chat with one click, and the user stays where they are');
+
+  // ---- A nested chat that inherits the conversation --------------------------------------------
+  // Asked for by the agent: the new chat starts with a copy of what was said here, and the user is told so.
+  await evaluate('window.__nestedApprovals.length = 0; true');
+  S.script = ['The secret word is PERIWINKLE.'];
+  await evaluate(`window.agentApi.sendMessage('remember the secret word')`);
+  await idle();
+  const namesBefore = await chatNames();
+  const requestsBefore = requestHistories.length;
+  S.script = [
+    { tool: 'start_session', args: { title: 'Uses the conversation', prompt: 'Use what we discussed.', context: 'conversation' } },
+    'Reply with the conversation in hand.',
+    'Reply with the conversation in hand.',
+  ];
+  await evaluate(`window.agentApi.sendMessage('do it in its own chat, with what we discussed')`);
+  await idle();
+  const inheritAsked = (await evaluate('window.__nestedApprovals')).find(item => item.type === 'start_session');
+  assert.ok(inheritAsked && inheritAsked.details.includes('It starts with a copy of this conversation'), 'The user must be told the new chat gets a copy of the conversation');
+  const [inherited] = (await chatNames()).filter(name => !namesBefore.includes(name));
+  assert.ok(inherited, 'The nested chat was made');
+  await waitFor(async () => !(await activity()).running.includes(inherited), 'The inheriting nested chat did not finish', 30000);
+  // Its first request carried the earlier conversation, then the task.
+  const inheritedRequest = requestHistories.slice(requestsBefore).find(history => history.at(-1) === 'Use what we discussed.');
+  assert.ok(inheritedRequest, 'The nested chat must be given its task as the last message');
+  assert.ok(inheritedRequest.includes('remember the secret word') && inheritedRequest.includes('The secret word is PERIWINKLE.'), `The nested chat must start with the conversation it came from: ${JSON.stringify(inheritedRequest.slice(-6))}`);
+  // The earlier nested chat, started without it, knew only its prompt.
+  await openChat(inherited);
+  assert.ok((await state()).messages.some(message => message.content === 'The secret word is PERIWINKLE.'), 'The copy is part of the nested chat\'s own history');
+  await openChat(parent);
+  await api('deleteSession', inherited);
+  step('nested-session: with context "conversation" the nested chat starts with a copy of the conversation, and the user is told before it starts');
 
   // Leave things as they were for the groups that follow.
   await api('deleteSession', cardChat);

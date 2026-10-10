@@ -157,6 +157,8 @@ const toolResults = [];
 const requestModels = [];
 /** The system text of each request (instructions and the per-turn context), so tests can check what an agent was told about itself. */
 const systemPrompts = [];
+/** The text of the user and assistant messages of each request with tools, in order, so tests can check what conversation an agent was given. */
+const requestHistories = [];
 /** The names of the tools each request carried, so tests can check which tools the model was shown. */
 const requestTools = [];
 /** The last user message of each request, so tests can check what a triggered run was told. */
@@ -174,6 +176,7 @@ const server = createServer((request, response) => {
     const last = input.messages?.at(-1);
     requestModels.push(input.model);
     requestTools.push((input.tools ?? []).map(tool => tool.function?.name ?? tool.name));
+    if (input.tools?.length) requestHistories.push((input.messages ?? []).filter(message => (message.role === 'user' || message.role === 'assistant') && typeof message.content === 'string' && message.content).map(message => message.content));
     systemPrompts.push((input.messages ?? []).filter(message => message.role === 'system').map(message => (typeof message.content === 'string' ? message.content : JSON.stringify(message.content))).join('\n'));
     const lastUser = input.messages?.filter(message => message.role === 'user').at(-1);
     if (lastUser) userPrompts.push(typeof lastUser.content === 'string' ? lastUser.content : JSON.stringify(lastUser.content));
@@ -488,7 +491,7 @@ try {
     S, BrowserWindow, activity, api, captureScale, clickButton, clipboard, composer, desktop,
     desktopCapturer, dialogs, dockExists, dockKey, docked, endpoint, evaluate, gitRun,
     hello, home, idle, ipcMain, modeOf, nativeImage, openChat, openLink,
-    planned, project, refused, requestModels, requestTools, say, setComposer, setDock, setLimits,
+    planned, project, refused, requestHistories, requestModels, requestTools, say, setComposer, setDock, setLimits,
     shot, showCodeChat, sideReplies, sleep, step, systemPreferences, systemPrompts, textFit, toggleSelector, toolResults,
     userPrompts, waitFor,
   };

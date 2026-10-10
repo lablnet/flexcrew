@@ -17,6 +17,7 @@ import { cancelWakeUp, cancelWakeUpsFor } from '@flexcrew/core/services/agent/wa
 import { assertOpenChat } from './ipc/openChatGuard.js';
 import type { ChatMemory, MemoryScope, ScopedMemoryNote } from '@flexcrew/core/services/memory/agentMemory.js';
 import { chatMemoryOf } from '@flexcrew/core/services/memory/chatMemoryAccess.js';
+import { inheritedConversation } from '@flexcrew/core/services/sessions/inheritedConversation.js';
 import { listSavedRules, removeSavedRule, type SavedRule } from '@flexcrew/core/services/agent/savedRules.js';
 import { loadPermissionRules, savePermissionRules } from '@flexcrew/core/services/agent/permissionRules.js';
 import { listSpecialistBranches, removeSpecialistBranch, type SpecialistBranch } from '@flexcrew/core/services/worktree/specialistWorktree.js';
@@ -834,6 +835,15 @@ const nestedSessions = createNestedSessionHost({
     return !!folder && canUseWorktree(folder, repoAccessFor(agentSession.config));
   },
   enableWorktree: async () => { await worktrees.enable(); },
+  copyConversation: async from => {
+    // The starting chat is working, so it has a live agent; its conversation does not hold the running turn's own steps yet.
+    const source = hosts.find(from)?.session.boot?.agent.context.state.messages ?? await agentSession.loadSessionMessages(from);
+    const target = agentSession.boot?.agent;
+    if (!target) throw new Error('The new chat is not ready.');
+    target.context.state.messages = inheritedConversation(source);
+    target.saveHistory();
+    pushState();
+  },
   // A turn resolves when it ends; starting a nested chat only needs to know it is running.
   startTurn: text => startedTurn(() => sendMessage(text)),
   openChat: async name => { await agentSession.switchSession(name); },

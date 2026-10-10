@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
  * `t` carries the harness helpers; `S` is the state groups share (chats, folders, the model fixture's script).
  */
 export default async function context(t) {
-  const { composer, evaluate, setComposer, shot, sleep, step, waitFor } = t;
+  const { S, composer, evaluate, idle, setComposer, shot, sleep, step, waitFor } = t;
   // ---- /context card ----------------------------------------------------------------------------
   await evaluate(`window.agentApi.sendMessage('/context')`);
   await waitFor(() => evaluate(`!!document.querySelector('section[aria-label="Context usage"]')`), '/context did not draw a card');
@@ -21,20 +21,29 @@ export default async function context(t) {
   step('/context: draws a per-category card with the real window size');
 
   // ---- Context ring ------------------------------------------------------------------------------
-  // Clicking the ring in the header puts /compact in the message box; it is not sent.
+  // Clicking the ring in the header runs /compact, exactly as typing it would. A message that is
+  // being written stays in the box.
   const ring = `document.querySelector('header.chat-header button[aria-label^="Context "]')`;
   assert.ok(await evaluate(`!!${ring}`), 'The context ring must be a button in the chat header');
-  const sentBefore = (await evaluate('window.agentApi.getState()')).messages.length;
-  await setComposer('');
-  await evaluate(`${ring}.click(); true`);
-  await waitFor(async () => (await composer()).value === '/compact', 'Clicking the context ring did not put /compact in the message box');
-  await sleep(300);
-  assert.equal((await evaluate('window.agentApi.getState()')).messages.length, sentBefore, 'Clicking the ring must not send anything');
-  // A message that is being written is never replaced.
+  const compactsSent = async () => (await evaluate('window.agentApi.getState()')).messages.filter(message => message.role === 'user' && message.content === '/compact').length;
+  const before = await compactsSent();
   await setComposer('half a message');
   await evaluate(`${ring}.click(); true`);
-  await sleep(200);
-  assert.equal((await composer()).value, 'half a message', 'The ring must not overwrite a draft');
+  await waitFor(async () => (await compactsSent()) === before + 1, 'Clicking the context ring did not run /compact');
+  await idle();
+  assert.equal((await composer()).value, 'half a message', 'Running /compact from the ring must not touch a draft');
   await setComposer('');
-  step('context ring: a click puts /compact in the message box without sending, and leaves a draft alone');
+
+  // While the chat is working the ring does nothing: compacting would rewrite a conversation in use.
+  S.script = [{ hold: 'Held while the ring is tried.' }];
+  void evaluate(`window.agentApi.sendMessage('a long task')`);
+  await waitFor(() => evaluate(`${ring}.disabled`), 'The ring must be unavailable while the chat is working');
+  const duringTurn = await compactsSent();
+  await evaluate(`${ring}.click(); true`);
+  await sleep(300);
+  assert.equal(await compactsSent(), duringTurn, 'The ring must not run /compact while the chat is working');
+  S.releaseHeld();
+  await idle();
+  await waitFor(() => evaluate(`!${ring}.disabled`), 'The ring must be available again when the turn ends');
+  step('context ring: a click runs /compact and leaves a draft alone; it is unavailable while the chat is working');
 }

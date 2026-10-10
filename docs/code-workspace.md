@@ -81,9 +81,9 @@ The numbers are estimates made on your computer, the same ones the header's usag
 the rows always add up to the "used" total. In the terminal app `/context` prints the same table
 as text.
 
-The ring in the chat header shows how full the context is. Click it to put `/compact` in the message
-box; press Enter to shorten the conversation and free up context. Nothing is sent by the click, and a
-message you are already writing is left as it is.
+The ring in the chat header shows how full the context is. Click it to run `/compact`, which shortens
+the conversation to free up context. A message you are already writing stays in the box. The ring does
+nothing while the chat is working.
 
 ## Permission modes: Ask, Accept edits, Plan, Act
 

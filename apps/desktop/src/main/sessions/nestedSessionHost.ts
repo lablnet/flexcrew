@@ -35,6 +35,8 @@ export interface NestedSessionHostDeps {
   markFinished(name: string): void;
   /** Remember that `child` was started by `parent`, for the chat list and the one-level rule. */
   recordNested(parent: string, child: string): void;
+  /** Drop what is remembered about a chat that never ran (it was never saved, so nothing else knows it). */
+  forgetChat(name: string): void;
   setTitle(name: string, title: string): Promise<void>;
   /** The text of a chat's last assistant message, or null. */
   lastReply(name: string): Promise<string | null>;
@@ -52,6 +54,12 @@ export function createNestedSessionHost(deps: NestedSessionHostDeps) {
     return nestedSessionRefusal({ open: deps.open() ?? undefined, fromSession, fromNested: deps.isNested(fromSession), atCap: deps.atCap() });
   }
 
+  /** The chat never ran: no report is expected from it and its link is not kept. */
+  function abandon(name: string): void {
+    awaited.delete(name);
+    try { deps.forgetChat(name); } catch { /* a leftover link to a chat that does not exist shows nothing */ }
+  }
+
   async function start(fromSession: string, request: NestedSessionRequest): Promise<NestedSessionResult> {
     // Asked again: the user may have taken a while to answer, or an earlier start took the last slot.
     const reason = refusal(fromSession);
@@ -59,6 +67,7 @@ export function createNestedSessionHost(deps: NestedSessionHostDeps) {
     if (reason || !open) return { status: 'refused', reason: reason ?? 'FlexCrew is not ready yet.' };
     const name = deps.newChatName(open.mode);
     let created = false;
+    let started = false;
     let endedAlready = false;
     try {
       await deps.createChat(open.mode, name);
@@ -70,15 +79,17 @@ export function createNestedSessionHost(deps: NestedSessionHostDeps) {
       if (worktree) await deps.enableWorktree();
       awaited.set(name, { parent: fromSession, title: request.title });
       if (!(await deps.startTurn(request.prompt))) {
-        awaited.delete(name);
-        return { status: 'refused', reason: 'The nested chat was created but could not start the task. Open it to see why.' };
+        abandon(name);
+        return { status: 'refused', reason: 'The task could not be started in a new chat right now. Do it here, or try again.' };
       }
+      started = true;
       // A quick task can end before we leave: it would never be parked, so it is marked below.
       endedAlready = !deps.working();
       await deps.setTitle(name, request.title).catch(() => undefined);
       return { status: 'started', sessionName: name, title: request.title, worktree };
     } catch (error) {
-      awaited.delete(name);
+      // A failure after the turn began (naming the chat) leaves a working chat: only one that never ran is dropped.
+      if (!started) abandon(name);
       return { status: 'refused', reason: error instanceof Error ? error.message : String(error) };
     } finally {
       // The starting chat is still working: it must be the open chat again whatever happened.

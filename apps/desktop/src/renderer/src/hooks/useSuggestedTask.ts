@@ -71,6 +71,10 @@ export function useSuggestedTask(task: SuggestedTask) {
 
   return {
     state,
+    /** The user has not chosen yet (the buttons show). */
+    choosing: state === 'open' || state === 'starting',
+    /** A start is on its way: the buttons wait. */
+    starting: state === 'starting',
     here,
     canDoHere,
     error,

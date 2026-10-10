@@ -769,6 +769,23 @@ full test run), and a slow command is no longer cut off when it takes longer tha
 - This applies to commands on this computer. In Cowork chats (commands run in the VM) and in chats
   on another machine, a command is still stopped at its time limit.
 
+## Fewer approval prompts for commands that only read
+
+In Ask mode every command asks first, including ones that only look at things (`git status`, `ls`,
+`grep`). After you have allowed the same kind of read-only command three times in a project, its
+approval shows one more button, for example **Always allow “git status” (read only)**.
+
+- Taking it runs the command that is waiting and, from then on, runs commands of that kind in this
+  project without asking.
+- "That kind" means the program (`ls`) or, for Git, the program and its subcommand (`git status`).
+  It is not a text match: each time, FlexCrew first checks that the whole command only reads. So
+  `git status` followed by something else, a command that writes to a file, or anything on the
+  list of commands that always ask, still asks.
+- Commands that change things are never offered this button.
+- The rule is saved for the project in FlexCrew's own folder (`permissions.json`, `allowReadOnly`).
+  Remove a line there to be asked again.
+- The existing **Always allow** button is unchanged.
+
 ## What the agent remembers between chats
 
 In Code and Cowork chats the agent can keep short notes about a project and use them in later chats

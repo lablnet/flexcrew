@@ -574,6 +574,10 @@ export interface AgentApi {
   listAgentMemory: (sessionName: string) => Promise<import('@flexcrew/core/services/memory/agentMemory.js').MemoryNote[]>;
   /** Delete one of those notes. Resolves false when there was none of that name. */
   deleteAgentMemory: (sessionName: string, name: string) => Promise<boolean>;
+  /** What "always allow" can be offered for a waiting approval: a read-only command the user has allowed several times. Null when nothing is offered. */
+  approvalSuggestion: (id: string) => Promise<{ label: string } | null>;
+  /** Take that offer: the command's read-only family is always allowed in this project from now on, and this command runs. */
+  approveReadOnlyAlways: (id: string) => Promise<boolean>;
   /** Cancel the wake-up the agent of this (open) chat set. Resolves false when there was none. */
   cancelWakeUp: (sessionName: string) => Promise<boolean>;
   /** Add a waiting message to the running turn of the chat it was written in. Resolves false when the turn cannot take it. */

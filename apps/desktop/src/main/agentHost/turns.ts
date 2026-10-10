@@ -4,6 +4,8 @@ import { clearFinishedSubagentsFor } from '@flexcrew/core/services/agent/subagen
 import { isWakeMessage } from '@flexcrew/core/services/agent/backgroundWork.js';
 import { isAutomaticMessage } from '@flexcrew/core/services/agent/automaticMessages.js';
 import { addSteering, takeSteering, withdrawSteering } from '@flexcrew/core/services/agent/steering.js';
+import { approvalHistory, saveReadOnlyFamilies, type AllowSuggestion } from '@flexcrew/core/services/agent/allowSuggestions.js';
+import { loadPermissionRules } from '@flexcrew/core/services/agent/permissionRules.js';
 import { randomUUID } from 'node:crypto';
 import { mentionedSkillNames } from '@flexcrew/core/services/skills/SkillMentions.js';
 import { skillInfoForRole } from '@flexcrew/core/services/skills/SkillAccess.js';
@@ -246,7 +248,34 @@ export function createDesktopTurns({
       approvalSession,
       session.config.projectRoot
     );
+    // Counted so a read-only command the user keeps allowing can be offered as a saved rule.
+    if (result[0] && pending.type === 'shell') approvalHistory.record(session.config.projectRoot, pending.details);
     pending.settle(result);
+  }
+
+  /** The shell command a waiting approval asks about, or undefined when there is no such approval. */
+  function waitingShellCommand(id: string): string | undefined {
+    const pending = prompts.list().find(item => item.kind === 'approval' && item.id === id);
+    return pending?.kind === 'approval' && pending.type === 'shell' ? pending.details : undefined;
+  }
+
+  /** What "always allow" can be offered for a waiting approval (a read-only command allowed often enough), or null. */
+  function allowSuggestion(id: string): AllowSuggestion | null {
+    const command = waitingShellCommand(id);
+    if (!command || !session.config) return null;
+    return approvalHistory.suggestion(session.config.projectRoot, command, loadPermissionRules(session.config.projectRoot));
+  }
+
+  /**
+   * The user took the suggestion: save the read-only families of the waiting command and allow it.
+   * What is saved is worked out here again from the command itself; the window names only the approval.
+   */
+  function allowReadOnlyAlways(id: string): boolean {
+    const command = waitingShellCommand(id);
+    if (!command || !session.config || !allowSuggestion(id)) return false;
+    if (!saveReadOnlyFamilies(session.config.projectRoot, command)) return false;
+    resolveApproval(id, 'once');
+    return true;
   }
 
   function resolveQA(id: string, answers: Record<string, string>): void {
@@ -738,6 +767,8 @@ export function createDesktopTurns({
     interruptAgent,
     requestCoworkFolderPermission,
     resolveApproval,
+    allowSuggestion,
+    allowReadOnlyAlways,
     resolveQA,
     cancelQA,
     resetInteractions,

@@ -22,6 +22,12 @@ export interface QueuedMessage<TAttachment = unknown, TContext = unknown> {
   context?: TContext;
   /** Sent ahead of everything else, even while the chat's queue is paused. */
   urgent?: boolean;
+  /**
+   * Handed to the turn that is running ("Add to this turn"): the agent takes it at its next step.
+   * It stays in the queue until the host says it was taken; if the turn ends first, it is an
+   * ordinary waiting message again and goes out the normal way.
+   */
+  steering?: boolean;
 }
 
 export interface MessageQueueState<M extends QueuedMessage = QueuedMessage> {
@@ -99,6 +105,26 @@ export function promote<M extends QueuedMessage>(state: MessageQueueState<M>, id
   const message = state.items.find(item => item.id === id);
   if (!message) return state;
   return restore(state, { ...message, urgent: true });
+}
+
+/**
+ * Whether a waiting message can be added to the running turn: plain text only, since files are
+ * staged for a turn of their own, and never a command, which is an action and not something to say.
+ */
+export function canSteer(message: Pick<QueuedMessage, 'text' | 'attachments' | 'steering'>, isCommand: boolean): boolean {
+  return !message.steering && !isCommand && message.attachments.length === 0 && message.text.trim().length > 0;
+}
+
+/** Mark a message as handed to the running turn, or take the mark off again. */
+export function setSteering<M extends QueuedMessage>(state: MessageQueueState<M>, id: string, steering: boolean): MessageQueueState<M> {
+  if (!state.items.some(item => item.id === id && !!item.steering !== steering)) return state;
+  return { ...state, items: state.items.map(item => (item.id === id ? { ...item, steering: steering || undefined } : item)) };
+}
+
+/** The turn is over: whatever it did not take is an ordinary waiting message again. */
+export function clearSteering<M extends QueuedMessage>(state: MessageQueueState<M>, chatId: string): MessageQueueState<M> {
+  if (!state.items.some(item => item.chatId === chatId && item.steering)) return state;
+  return { ...state, items: state.items.map(item => (item.chatId === chatId && item.steering ? { ...item, steering: undefined } : item)) };
 }
 
 /** Swap a message with the one before it in the same chat. */

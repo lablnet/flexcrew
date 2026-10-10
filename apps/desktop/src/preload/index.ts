@@ -594,6 +594,13 @@ const agentApi = {
   setPullRequestHostKind: (host: string, kind: string) => ipcRenderer.invoke('pr:set-host-kind', host, kind),
   mergePullRequestWhenReady: (chat?: string) => ipcRenderer.invoke('pr:merge-when-ready', chat),
   setPullRequestAutoFix: (on: boolean, chat?: string) => ipcRenderer.invoke('pr:set-auto-fix', on, chat),
+  steerMessage: (sessionName: string, id: string, text: string): Promise<boolean> => ipcRenderer.invoke('agent:steer', sessionName, id, text),
+  withdrawSteer: (sessionName: string, id: string): Promise<boolean> => ipcRenderer.invoke('agent:withdraw-steer', sessionName, id),
+  onSteered: (cb: (event: { sessionName: string; ids: string[] }) => void) => {
+    const sub = (_: unknown, event: { sessionName: string; ids: string[] }) => cb(event);
+    ipcRenderer.on('agent:steered', sub);
+    return () => ipcRenderer.removeListener('agent:steered', sub);
+  },
   onPullRequestEvent: (cb: (event: { kind: 'fix' | 'stopped'; sessionName: string; text: string }) => void) => {
     const sub = (_: unknown, event: { kind: 'fix' | 'stopped'; sessionName: string; text: string }) => cb(event);
     ipcRenderer.on('pr:event', sub);

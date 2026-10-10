@@ -735,6 +735,22 @@ answer. Leave it empty to use the chat's model everywhere.
 Specialists are available in Code and Cowork chats. To ask for them explicitly, say so: "use
 specialists for the backend and the web app".
 
+## Changing course without stopping the agent
+
+A message you send while the agent is working waits in the queue above the message box, as before.
+Each waiting text message now has a third action next to **Send now** and **Remove**:
+
+- **Add to this turn** hands the message to the agent while it works. The agent reads it at its next
+  step (after the tool it is running now) and adjusts, without starting over. The reply is not
+  stopped. The row shows "Joining this turn" until the agent has taken it, then the message appears
+  in the conversation where it landed.
+- If the agent finishes before it gets to the message, the message is sent as an ordinary message
+  right after. It is never sent twice.
+- **Send now** still stops the current reply and sends the message next. Use it when the agent is
+  going the wrong way; use **Add to this turn** to add a detail or a correction.
+- Only plain text can be added to a turn. Messages with files and slash commands wait their turn
+  or use Send now.
+
 ## Long commands keep running in the background
 
 In a Code chat the agent no longer has to sit and wait for a slow command (an install, a build, a

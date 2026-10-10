@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSettings } from './hooks/useSettings.js';
 import { SettingsPage } from './components/settings/SettingsPage.js';
 import { OnboardingFlow } from './components/settings/OnboardingFlow.js';
@@ -16,6 +16,7 @@ import { useSessionTitles } from './hooks/useSessionTitles.js';
 import { useSessionActions } from './hooks/useSessionActions.js';
 import { useMessageBranching } from './hooks/useMessageBranching.js';
 import { useMessageQueue } from '@flexcrew/ui';
+import { useSteering } from './hooks/useSteering.js';
 import { sendTabFor } from './lib/navigation.js';
 import { isSlashCommand, type DesktopQueuedMessage } from './lib/desktopQueue.js';
 import { ipcErrorMessage } from './lib/ipcError.js';
@@ -138,6 +139,9 @@ export function App() {
     : null;
   const sideChat = useSideChat(anchor);
   const { sendMessage, interrupt } = agent;
+  // The queue is created below; the steering hook reports to whatever it is by then.
+  const steeredRef = useRef<(id: string) => void>(() => undefined);
+  const steering = useSteering(useCallback((id: string) => steeredRef.current(id), []));
   const messageQueue = useMessageQueue({
     chatId: state?.sessionName,
     context: sendTabFor(navigation.mainView),
@@ -148,9 +152,12 @@ export function App() {
     error: agent.error,
     send: useCallback((message: DesktopQueuedMessage) => sendMessage(message.text, message.context, [...message.attachments]), [sendMessage]),
     interrupt,
+    steer: steering.steer,
+    unsteer: steering.unsteer,
     isCommand: isSlashCommand,
     describeFailure: describeSendFailure,
   });
+  steeredRef.current = messageQueue.steered;
 
   const schedule = useScheduleController({
     schedules: agent.state?.schedules,

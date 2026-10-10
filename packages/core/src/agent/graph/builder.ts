@@ -1,5 +1,8 @@
 import { currentAgentScope, withAgentScope } from '../scope.js';
 import { SUBAGENT_TOOL_NAMES } from '../delegableRoles.js';
+import { HumanMessage, type BaseMessage } from '@langchain/core/messages';
+import { STEERING_NOTE, takeSteering } from '../../services/agent/steering.js';
+import { extractTextContent } from '../../utils/messageContent.js';
 import { deferredToolCatalog, loadedDeferredTools, setDeferredTools, shouldDeferTools } from '../../services/tools/deferredTools.js';
 import { loadToolsTool } from '../../tools/toolLoading/loadTools.js';
 import { safeAssistantMessage } from '../../services/skills/SkillSafeMessages.js';
@@ -113,9 +116,52 @@ export function createAgentGraph(agent: AgentRuntime, systemPrompt: string): Age
   return createReactAgent({
     llm: async () => modelForNow(),
     tools: wrappedTools,
-    prompt: (state) => buildTurnModelMessages(prompt, state.messages, getTurnSkillPrompt()),
+    // Messages the user sent while the turn runs join the conversation right before the next model call.
+    preModelHook: () => steeredMessages(agent),
+    prompt: (state) => buildTurnModelMessages(prompt, withSteeringNotes(state.messages), getTurnSkillPrompt()),
     checkpointer: agent.checkpointer,
   });
+}
+
+/**
+ * The state update for messages the user sent mid-turn: each becomes a user message of the
+ * conversation, placed after whatever the agent has done so far. Nothing waiting: no update.
+ */
+function steeredMessages(agent: AgentRuntime): { messages: HumanMessage[] } | Record<string, never> {
+  const steered = takeSteering(agent);
+  if (steered.length === 0) return {};
+  try {
+    agent.onSteered?.(steered);
+  } catch {
+    // A host that fails to show the message must not stop the agent from getting it.
+  }
+  const timestamp = new Date().toISOString();
+  return {
+    messages: steered.map((message) => new HumanMessage({
+      id: message.id,
+      content: message.text,
+      // The note is for the model only; the conversation keeps the user's own words.
+      additional_kwargs: { timestamp, steered: true },
+    })),
+  };
+}
+
+/**
+ * What the model is sent for messages steered into the turn that is running: the user's words
+ * plus a note on how to read them. Only this turn's are marked (those after the message that
+ * started the turn); in later turns a steered message is plain history. The stored conversation
+ * is never changed.
+ */
+function withSteeringNotes(messages: BaseMessage[]): BaseMessage[] {
+  const isSteered = (message: BaseMessage) => message.getType() === 'human' && message.additional_kwargs?.steered === true;
+  let turnStart = -1;
+  for (let index = messages.length - 1; index >= 0; index--) {
+    if (messages[index].getType() === 'human' && !isSteered(messages[index])) { turnStart = index; break; }
+  }
+  if (!messages.some((message, index) => index > turnStart && isSteered(message))) return messages;
+  return messages.map((message, index) => (index > turnStart && isSteered(message)
+    ? new HumanMessage({ id: message.id, content: `${extractTextContent(message.content)}\n\n[${STEERING_NOTE}]`, additional_kwargs: message.additional_kwargs })
+    : message));
 }
 
 /** Share tool lifecycle hooks and scoped domain context with non-graph callers. */

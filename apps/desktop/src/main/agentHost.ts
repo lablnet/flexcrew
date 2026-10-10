@@ -951,6 +951,17 @@ export const deleteSession: SessionModule['deleteSession'] = async name => {
 };
 export { initAgent, setAgentMode, sendMessage, sendUserMessage, editMessage };
 export const interruptAgent: TurnModule['interruptAgent'] = (...args) => turns.interruptAgent(...args);
+/** Add a message to the open chat's running turn ("Add to this turn"). `sessionName` is the chat the message was written in. */
+export function steerOpenChat(sessionName: unknown, id: string, text: string): boolean {
+  // A message is only ever delivered to the chat it was written in.
+  assertOpenChat(sessionName, hosts.active.sessionName());
+  return turns.steer(id, text);
+}
+/** Take back a message added to the open chat's running turn. */
+export function withdrawOpenChatSteer(sessionName: unknown, id: string): boolean {
+  assertOpenChat(sessionName, hosts.active.sessionName());
+  return turns.withdrawSteer(id);
+}
 export const resolveQA: TurnModule['resolveQA'] = (...args) => turns.resolveQA(...args);
 export const cancelQA: TurnModule['cancelQA'] = (...args) => turns.cancelQA(...args);
 export function resolveApproval(id: string, choice: 'once' | 'always' | 'deny'): void {

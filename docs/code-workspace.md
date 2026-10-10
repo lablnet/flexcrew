@@ -842,6 +842,11 @@ is still starting. The agent no longer has to wait inside its turn or ask you to
 - While a wake-up or a watch is pending the chat counts as working (it shows as running in the chat
   list and uses one of your "maximum running chats").
 - FlexCrew starts at most 5 turns in a row by itself before you write again.
+- Closing FlexCrew does not lose any of this. A wake-up that came due while it was closed is
+  delivered when you open that chat again; a later one fires at its original time. A background
+  command that ended meanwhile is reported too, as "ended" with its output, because FlexCrew cannot
+  know whether it succeeded. Watches are not kept across a restart.
+- A result for a chat that is not open waits for it and is delivered when you open the chat.
 
 ## Connector tools loaded when needed
 

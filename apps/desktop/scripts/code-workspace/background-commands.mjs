@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
  * FlexCrew wakes it with the command's output when the command ends.
  */
 export default async function backgroundCommands(t) {
-  const { S, evaluate, idle, shot, showCodeChat, step, systemPrompts, toolResults, userPrompts, waitFor } = t;
+  const { S, evaluate, idle, shot, showCodeChat, sleep, step, systemPrompts, toolResults, userPrompts, waitFor } = t;
   await showCodeChat(S.codeChat);
   const state = () => evaluate('window.agentApi.getState()');
   const modeBefore = (await state()).permissionMode ?? 'ask';
@@ -98,11 +98,31 @@ export default async function backgroundCommands(t) {
     await idle();
     assert.ok(toolResults.at(-1).startsWith('[ERROR] Choose between 1 and 60 minutes.'), 'A delay outside the bounds must be refused');
     assert.equal((await state()).wakeUp ?? null, null, 'A refused wake-up must set nothing');
+
+    // ---- The result waits for a chat that is not open -------------------------------------------
+    // The chat starts a command and is then left: nothing of it is running, so it has no live agent.
+    // When the command ends, the result is kept, and the chat is told as soon as it is opened again.
+    S.script = [{ tool: 'run_shell', args: { command: 'sleep 2; echo ended-while-away', run_in_background: true } }, 'Started it; I will report.'];
+    await evaluate(`window.agentApi.sendMessage('start it and I will come back')`);
+    await idle();
+    promptsBefore = userPrompts.length;
+    await evaluate(`window.agentApi.newSession('build')`);
+    const away = (await state()).sessionName;
+    assert.notEqual(away, S.codeChat);
+    await sleep(3500);
+    assert.ok(!userPrompts.slice(promptsBefore).some(prompt => prompt.startsWith('[Background work finished]')), 'Nothing must be sent to a chat that is not open and has no live agent');
+    S.script = ['It ended while you were away: ended-while-away.'];
+    await showCodeChat(S.codeChat);
+    await waitFor(async () => (await lastReply()).includes('It ended while you were away'), 'A chat must be told what finished as soon as it is opened again', 20000);
+    await idle();
+    assert.ok(userPrompts.slice(promptsBefore).some(prompt => prompt.startsWith('[Background work finished]') && prompt.includes('ended-while-away')), 'The result must reach the chat it belongs to');
+    await evaluate(`window.agentApi.deleteSession(${JSON.stringify(away)})`);
   } finally {
     // Leave the mode as it was found.
     S.script = [];
     await evaluate(`window.agentApi.setPermissionMode(${JSON.stringify(modeBefore)})`);
   }
+  step('background results: a command that ends while its chat is not open is told to that chat when it is opened again');
   step('wake-ups: a watch wakes the chat when a running command prints a text; a wake-up the agent sets shows a banner, can be cancelled, and is bounded');
   step('background commands: a command that passes its timeout keeps running and wakes the chat with its output when it ends; run_in_background returns at once and reports a failure the same way');
 }

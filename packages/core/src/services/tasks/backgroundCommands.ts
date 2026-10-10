@@ -12,7 +12,7 @@ import { getTasksDir } from '../../paths/flexcrewPaths.js';
 import type { RunningCommand } from '../../types/execution.js';
 import type { BackgroundTask } from '../../types/task.js';
 import { beginBackgroundWork, endBackgroundWork } from '../agent/backgroundWork.js';
-import { activeTasks } from './activeTasks.js';
+import { activeTasks, watchedTasks } from './activeTasks.js';
 import { persistBackgroundTasks, readBackgroundTaskOutput } from './taskManager.js';
 
 export interface BackgroundCommandRequest {
@@ -39,10 +39,12 @@ function logFileFor(root: string, taskId: string): string {
 /** List the task, and tell its chat when it ends by itself (a task someone stopped is not news). */
 function track(task: BackgroundTask, child: ChildProcess, owner: string | undefined, afterClose: () => void): void {
   activeTasks.set(task.id, task);
+  watchedTasks.add(task.id);
   persistBackgroundTasks();
   // Tracked so its end can be told to the chat; a command does not make the chat count as working.
   if (owner) beginBackgroundWork(owner, task.id, { keepsChatBusy: false });
   child.once('close', (code) => {
+    watchedTasks.delete(task.id);
     const current = activeTasks.get(task.id);
     const endedByItself = !!current && current.status === 'running';
     if (current && endedByItself) current.status = code === 0 ? 'completed' : 'failed';
@@ -70,7 +72,7 @@ export async function startBackgroundCommand(request: BackgroundCommandRequest):
     const child = spawn(launch.executable, launch.args, { cwd: request.root, shell: false, detached: true, stdio: ['ignore', log, log] });
     await new Promise<void>((resolve, reject) => { child.once('spawn', resolve); child.once('error', reject); });
     child.unref();
-    const task: BackgroundTask = { id: taskId, command: request.command, pid: child.pid, root: request.root, status: 'running' };
+    const task: BackgroundTask = { id: taskId, command: request.command, pid: child.pid, root: request.root, owner: request.owner, status: 'running' };
     track(task, child, request.owner, () => fs.closeSync(log));
     return task;
   } catch (error) {
@@ -95,7 +97,7 @@ export function adoptRunningCommand(request: BackgroundCommandRequest, running: 
   if (running.stderr) log.write(running.stderr);
   running.child.stdout?.pipe(log, { end: false });
   running.child.stderr?.pipe(log, { end: false });
-  const task: BackgroundTask = { id: taskId, command: request.command, pid: running.child.pid, root: request.root, status: 'running' };
+  const task: BackgroundTask = { id: taskId, command: request.command, pid: running.child.pid, root: request.root, owner: request.owner, status: 'running' };
   track(task, running.child, request.owner, () => log.end());
   return task;
 }

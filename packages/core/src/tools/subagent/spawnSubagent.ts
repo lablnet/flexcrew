@@ -11,6 +11,8 @@ import { ROLE_POLICIES } from '../../agent/roles.js';
 import { registerSubagent } from '../../services/agent/subagentRegistry.js';
 import { SPAWN_SUBAGENT_TOOL_DESCRIPTION, subagentBrief } from '../../prompts/tools/orchestration/spawnSubagent.js';
 import { hostWakesChats } from '../../services/agent/backgroundWork.js';
+import { createSpecialistWorktree, finishSpecialistWorktree, specialistWorktreeBrief, specialistWorktreeRefusal } from '../../services/worktree/specialistWorktree.js';
+import type { SessionWorktree } from '../../services/worktree/sessionWorktrees.js';
 import { runSpecialistInBackground, runSpecialistNow, type SpecialistJob } from './specialistRun.js';
 import { INTEGRATION_ROLES, isIntegrationConfig } from '../../services/connectors/agentPolicy.js';
 import { createAgentGraph, getAgentTools } from '../../agent/graph/builder.js';
@@ -45,6 +47,10 @@ const spawnSubagentSchema = z.object({
     .array(z.string())
     .optional()
     .describe("Optional workspace files to preload into the specialist's context"),
+  isolation: z
+    .enum(['worktree'])
+    .optional()
+    .describe('"worktree" gives a coding specialist its own Git worktree and branch, so several can change the same repository at once. Its work comes back as a branch for you to review and merge.'),
   run_in_background: z
     .boolean()
     .optional()
@@ -66,7 +72,7 @@ export class SpawnSubagentTool extends CoreTool<typeof spawnSubagentSchema> {
   description = SPAWN_SUBAGENT_TOOL_DESCRIPTION;
   schema = spawnSubagentSchema;
 
-  async _call({ task, role, agent, label, files = [], run_in_background = false }: z.infer<typeof spawnSubagentSchema>): Promise<string> {
+  async _call({ task, role, agent, label, files = [], isolation, run_in_background = false }: z.infer<typeof spawnSubagentSchema>): Promise<string> {
     const ws = this.workspace;
     const parent = getParentAgentContext();
     if (!parent) {
@@ -101,6 +107,18 @@ export class SpawnSubagentTool extends CoreTool<typeof spawnSubagentSchema> {
     const subId = `sub-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
     const rounds = ROLE_POLICIES[resolvedRole].maxToolCalls ?? DEFAULT_SUBAGENT_ROUNDS;
     const title = label?.trim() || definition?.name || task.trim().slice(0, 60);
+
+    // Its own worktree is made before anything is registered, so a refusal leaves nothing behind.
+    let worktree: SessionWorktree | undefined;
+    if (isolation === 'worktree') {
+      const refusal = specialistWorktreeRefusal({ role: resolvedRole, folder: ws.root, remote: !!parent.agent.config.remote });
+      if (refusal) return `[ERROR] ${refusal}`;
+      try {
+        worktree = createSpecialistWorktree({ folder: ws.root, id: subId, title, branchPrefix: parent.agent.config.worktreeBranchPrefix });
+      } catch (error) {
+        return `[ERROR] ${error instanceof Error ? error.message : String(error)}`;
+      }
+    }
     registerSubagent(subId, resolvedRole, task, { label: label?.trim() || definition?.name, waiting: true, background: run_in_background });
     const model = resolveSpecialistModel({
       role: resolvedRole,
@@ -120,9 +138,19 @@ export class SpawnSubagentTool extends CoreTool<typeof spawnSubagentSchema> {
       role: resolvedRole,
       title,
       rounds,
-      prompt: subagentBrief(task, rounds),
+      prompt: worktree ? `${subagentBrief(task, rounds)}\n\n${specialistWorktreeBrief(worktree)}` : subagentBrief(task, rounds),
+      finish: worktree
+        ? () => {
+            const closed = finishSpecialistWorktree(worktree, title);
+            return { note: closed.note, reusable: closed.kept };
+          }
+        : undefined,
       agent: () => {
-        const subagent = createSubagent(parent.agent.config, resolvedRole, ws, custom);
+        // In a worktree the specialist gets a workspace of its own, rooted there: its file and
+        // shell tools cannot reach the chat's folder by a relative path.
+        const subagent = worktree
+          ? createSubagent({ ...parent.agent.config, projectRoot: worktree.path, connectedDirs: [], extraDirs: [] }, resolvedRole, undefined, custom)
+          : createSubagent(parent.agent.config, resolvedRole, ws, custom);
         if (isIntegrationConfig(subagent.config)) {
           const permitted = new Set(getAgentTools(parent.agent).map((tool) => tool.name));
           subagent.mcpTools = parent.agent.mcpTools.filter((tool) => permitted.has(tool.name));

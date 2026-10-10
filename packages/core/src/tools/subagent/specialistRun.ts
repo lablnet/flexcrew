@@ -37,6 +37,17 @@ export interface SpecialistJob {
   agent(): AgentInstance;
   /** What it is told. */
   prompt: string;
+  /**
+   * Runs once when the specialist has ended, however it ended (a specialist with its own worktree
+   * closes it here). `note` is added to the result the calling agent reads; `reusable: false`
+   * means the specialist cannot take a follow-up (its folder is gone).
+   */
+  finish?(): SpecialistFinish;
+}
+
+export interface SpecialistFinish {
+  note?: string;
+  reusable?: boolean;
 }
 
 export interface SpecialistResult {
@@ -86,8 +97,24 @@ async function runToReport(subagent: AgentInstance, job: SpecialistJob, run: { s
   }
 }
 
-/** Run one job to its result. Never throws: a failure and a stop are results. */
+/** Run one job to its result, then let it close what it opened. Never throws: a failure and a stop are results. */
 async function runSpecialist(job: SpecialistJob, signal: AbortSignal | undefined): Promise<SpecialistResult> {
+  const { result, subagent } = await runToResult(job, signal);
+  let finish: SpecialistFinish = {};
+  try {
+    finish = job.finish?.() ?? {};
+  } catch {
+    // Closing up must not turn a finished run into a failed one.
+  }
+  // Kept for follow-ups, with the same closing step, unless what it worked in no longer exists.
+  if (subagent && result.outcome === 'finished' && finish.reusable !== false) {
+    keepSpecialist(job.owner, job.id, { agent: subagent, role: job.role, title: job.title, rounds: job.rounds, finish: job.finish });
+  }
+  // A stopped run reports nothing; a finished or failed one says what it left behind.
+  return finish.note && result.outcome !== 'stopped' ? { ...result, text: `${result.text}\n\n${finish.note}` } : result;
+}
+
+async function runToResult(job: SpecialistJob, signal: AbortSignal | undefined): Promise<{ result: SpecialistResult; subagent?: AgentInstance }> {
   let release: (() => void) | undefined;
   try {
     release = await acquireSubagentSlot(job.owner, signal);
@@ -112,12 +139,11 @@ async function runSpecialist(job: SpecialistJob, signal: AbortSignal | undefined
     const report = await runToReport(subagent, job, { signal, callbacks: [watch] });
     recordSubagentReport(job.id, report);
     markSubagentDone(job.id);
-    keepSpecialist(job.owner, job.id, { agent: subagent, role: job.role, title: job.title, rounds: job.rounds });
-    return { outcome: 'finished', text: report };
+    return { result: { outcome: 'finished', text: report }, subagent };
   } catch (error) {
     markSubagentError(job.id);
-    if (signal?.aborted) return { outcome: 'stopped', text: '' };
-    return { outcome: 'failed', text: error instanceof Error ? error.message : String(error) };
+    if (signal?.aborted) return { result: { outcome: 'stopped', text: '' } };
+    return { result: { outcome: 'failed', text: error instanceof Error ? error.message : String(error) } };
   } finally {
     release?.();
   }

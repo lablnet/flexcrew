@@ -16,9 +16,11 @@ When to use:
 
 When not to use: the task takes a few tool calls, the file or symbol is already known, or the step needs the result of another step. Do those yourself.
 
-Running several: put every independent spawn_subagent call in the SAME message. They run at the same time (${MAX_PARALLEL_SUBAGENTS} at once; more than that wait their turn). When they return, read every report and write the combined answer yourself: the user does not see the reports. Subagents that edit files must each work on different files.
+Running several: put every independent spawn_subagent call in the SAME message. They run at the same time (${MAX_PARALLEL_SUBAGENTS} at once; more than that wait their turn). When they return, read every report and write the combined answer yourself: the user does not see the reports. Subagents that edit files must each work on different files, or each get its own worktree (see below).
 
 In the background: with run_in_background the call returns at once and the subagent keeps working after your turn. You are told when it finishes, in a message that starts with "[Background work finished]" and carries its report. Use it when you have other work to do meanwhile or the user should not wait; do not use it when your next step needs the report. Never wait for, poll or repeat the work of a background subagent.
+
+Own worktree: with isolation "worktree" a coding subagent works in its own Git worktree on its own branch, starting at the last commit (your uncommitted changes are not in it). Use it when several subagents change code at the same time. Each report ends with the branch that holds the work; nothing is merged for you. Review each branch (git diff HEAD...<branch>), then merge the ones you accept, one at a time, and resolve conflicts yourself.
 
 Follow-ups: a finished subagent keeps its context. Ask it more with message_subagent and its id instead of starting a new one for the same area.
 

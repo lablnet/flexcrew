@@ -42,6 +42,8 @@ export interface AgentConfig {
   /** Extra plugin roots (like claude --plugin-dir). Loaded at startup and on /reload-plugins. */
   pluginDirs?: string[];
   /** Auto-compact conversation when context usage crosses the threshold (default: true). */
+  /** "Worktree branch prefix" setting, for worktrees a specialist is given. */
+  worktreeBranchPrefix?: string;
   autoCompact?: boolean;
   /** Show the model many connector and plugin tools by name only and let it load them (default on). */
   toolsOnDemand?: boolean;

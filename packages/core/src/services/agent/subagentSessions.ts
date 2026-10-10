@@ -16,6 +16,8 @@ export interface KeptSpecialist {
   title: string;
   /** Tool rounds it may use for one message. */
   rounds: number;
+  /** What closes its run (see `SpecialistJob.finish`); a follow-up ends with the same step. */
+  finish?: () => { note?: string; reusable?: boolean };
 }
 
 const kept = new Map<string, Map<string, KeptSpecialist>>();

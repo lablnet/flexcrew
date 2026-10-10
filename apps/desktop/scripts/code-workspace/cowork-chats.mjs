@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { mkdtempSync, realpathSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 
 /**
  * The `cowork-chats` group of the Code workspace real-app test (`../test-code-workspace.mjs`).
  * `t` carries the harness helpers; `S` is the state groups share (chats, folders, the model fixture's script).
  */
 export default async function coworkChats(t) {
-  const { S, BrowserWindow, api, evaluate, home, idle, openChat, refused, step, waitFor } = t;
+  const { S, BrowserWindow, api, evaluate, home, idle, openChat, refused, shot, step, waitFor } = t;
   // ---- A Cowork chat can be typed into beside another Cowork chat and in a window of its own ----------
   // The project folder is allowed up front (the question cannot be shown by a second host).
   const core = await import('@flexcrew/core');
@@ -27,6 +27,10 @@ export default async function coworkChats(t) {
   await evaluate(`window.agentApi.sendMessage('second cowork chat')`);
   await idle();
   await openChat(coworkA);
+  // The chat list names the folder both chats work in, with the two chats under it.
+  await waitFor(() => evaluate(`document.querySelector('section[aria-label=${JSON.stringify(basename(coworkFolder))}]')?.querySelectorAll('li').length === 2`), 'The Cowork chat list did not list both chats under the folder they work in');
+  assert.equal(await evaluate(`document.querySelector('[data-chat-list-header] [data-project-name]').textContent`), 'All projects', 'Every project is listed by default');
+  await shot('chat-list-cowork');
   // The list offers the other Cowork chat as writable.
   const views = await api('chatViewList');
   assert.equal(views.find(view => view.name === coworkB)?.writable, true, 'Another Cowork chat can be written to beside this one');

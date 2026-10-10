@@ -36,7 +36,9 @@ import {
   getCodeWorkspaceFolder,
   clearCodeWorkspace,
   getDesignWorkspaceFolder,
+  setDesignWorkspaceFolder,
   getDiagramWorkspaceFolder,
+  setDiagramWorkspaceFolder,
   DesignCanvasStore,
   DiagramStore,
   clearSessionTodos,
@@ -118,6 +120,8 @@ interface SessionDependencies {
   isBeside?(): boolean;
   /** Where a Code chat opens: its own worktree (with the project it belongs to) or `fallback`. */
   resolveCodeFolder?(sessionName: string, fallback: string): { folder: string; repoRoot: string | null };
+  /** The project folder a chat last worked in, when it is still there (the chat reopens in it). */
+  chatFolder?(sessionName: string): string | null;
   /** Apply the chat's own model, if it has one, to the configuration built from Settings. */
   withChatModel?(config: AgentConfig): AgentConfig;
   /** A chat whose folder is on another machine: its remote settings and the local folder that holds its own data. */
@@ -455,6 +459,14 @@ export function createDesktopSession(deps: SessionDependencies) {
       return selectCoworkProject(projectId);
     }
     const mode = sessionModeForName(name);
+    // A chat reopens in the project it worked in, which becomes the folder of its mode. Cowork is
+    // left alone: its folders need the user's permission and can be several.
+    const remembered = deps.chatFolder?.(name);
+    if (remembered) {
+      if (mode === 'build') setCodeWorkspaceFolder(remembered);
+      else if (mode === 'design') setDesignWorkspaceFolder(remembered);
+      else if (mode === 'diagram') setDiagramWorkspaceFolder(remembered);
+    }
     let workspace = resolveWorkspaceRoot(mode);
     if (mode === 'build') {
       // A chat that works in its own worktree opens there, and its project becomes the Code folder.

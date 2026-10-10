@@ -54,6 +54,8 @@ export function createRemoteChats(file: string, home: string) {
   };
   return {
     get: (sessionName: string): RemoteChat | undefined => read()[sessionName],
+    /** Every remote chat, by name. */
+    all: (): Record<string, RemoteChat> => read(),
     set(sessionName: string, chat: RemoteChat): void { write({ ...read(), [sessionName]: chat }); },
     delete(sessionName: string): void {
       const chats = read();

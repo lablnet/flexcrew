@@ -8,7 +8,7 @@ import { type AgentTab, isAgentTab, isDedicatedPage, resolveActiveTab } from '..
 interface UseAppNavigationOptions {
   agentMode?: AgentMode;
   switchSession: (name: string) => Promise<unknown>;
-  newSession: (mode?: AgentMode) => Promise<unknown>;
+  newSession: (mode?: AgentMode, options?: { keepWorkspace?: boolean }) => Promise<unknown>;
   setMode: (mode: AgentMode) => Promise<unknown>;
   clearViewingScheduleRun: () => Promise<unknown>;
 }
@@ -116,21 +116,23 @@ export function useAppNavigation({
     [switchSession]
   );
 
-  const createSession = useCallback(() => {
+  const createSession = useCallback((request?: { keepWorkspace?: boolean }) => {
+    // Only the one known option goes to the host, whatever a caller hands over (a click event, for one).
+    const options = request?.keepWorkspace === true ? { keepWorkspace: true } : undefined;
     if (mainView === 'finance') {
-      void newSession('finance');
+      void newSession('finance', options);
       return;
     }
     if (mainView === 'design') {
-      void newSession('design');
+      void newSession('design', options);
       return;
     }
     if (mainView === 'diagram') {
-      void newSession('diagram');
+      void newSession('diagram', options);
       return;
     }
     if (mainView === 'datahub') {
-      void newSession('datahub');
+      void newSession('datahub', options);
       return;
     }
 
@@ -142,7 +144,7 @@ export function useAppNavigation({
       setAgentTab(tab);
     }
 
-    void newSession(mode);
+    void newSession(mode, options);
   }, [mainView, agentTab, newSession]);
 
   const collapseSessionSidebar = useCallback(() => setSessionSidebarOpen(false), []);

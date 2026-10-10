@@ -60,6 +60,8 @@ import { createTriggeredRuns } from './schedules/triggeredRuns.js';
 import { AUTOMATION_LIMITS, AutomationStore, type ScheduleAutomation } from '@flexcrew/core/services/schedule/automation.js';
 import { MAX_SNAPSHOTS } from '@flexcrew/core/services/agent/editSnapshotStore.js';
 import { lstatSync, readFileSync } from 'node:fs';
+import { createChatPlaces } from './sessions/chatPlacesRuntime.js';
+import type { ChatPlaces } from '../shared/chatPlaces.js';
 import { getStorageProvider } from '@flexcrew/core';
 import { getRemoteTestRunManager, getTestRunManager } from '@flexcrew/core/services/testing/runtime.js';
 import { nodeRemoteExec } from '@flexcrew/core/services/remote/remoteExec.js';
@@ -184,6 +186,7 @@ function createHost(): DesktopHost {
     lastSessions,
     canContinueInBackground: () => host.canPark(),
     resolveCodeFolder: (name, fallback) => worktrees.resolveFolder(name, fallback),
+    chatFolder: name => chatPlaces.folderToRestore(name),
     withRemote: config => remoteChats.resolve(config.sessionName || 'default'),
     withChatModel: config => withChatModel(config, desktopSettings.store.read(), chatModels.get(config.sessionName || 'default')),
     routeInit: (_self, args) => routeInit(host, args),
@@ -264,6 +267,11 @@ function showHost(host: DesktopHost): void {
 
 /** Events of the open chat go to the window; a background chat only updates the activity summary. */
 function hostEmit(host: DesktopHost, channel: string, payload: unknown): void {
+  // Whichever chat starts a turn (open, beside, in a window, in the background): remember its project for the chat list.
+  if (channel === 'agent:turn-start') {
+    const config = host.session.config;
+    if (config) chatPlaces.record(config.sessionName || 'default', config.agentMode ?? 'build', config.projectRoot);
+  }
   // The chat shown beside the open one streams to its own pane, tagged with its name.
   const windowed = hosts.isDetached(host) ? host.sessionName() : undefined;
   if (windowed) {
@@ -304,9 +312,11 @@ function notifyBackgroundWaiting(host: DesktopHost): void {
   void host;
 }
 
+/** Which chats work in a worktree of their own (shared by the worktree rules and the chat list). */
+const worktreeIndex = new WorktreeIndex(join(getFlexCrewHome(), 'worktrees.json'));
 /** Per-chat Git worktrees for Code chats (rules in `worktrees/worktreeHost.ts`). */
 const worktrees = createWorktreeHost({
-  index: new WorktreeIndex(join(getFlexCrewHome(), 'worktrees.json')),
+  index: worktreeIndex,
   current: () => {
     const config = agentSession.config;
     const agent = agentSession.boot?.agent;
@@ -458,6 +468,15 @@ startPullRequestMonitor(pullRequests);
 
 /** Chats that have their own model (race candidates); every other chat uses the default from Settings. */
 const remoteChats = createRemoteChats(join(getFlexCrewHome(), 'remote-chats.json'), getFlexCrewHome());
+/** Which project each chat belongs to, for the chat list (rules in `sessions/chatPlacesHost.ts`, adapters in `sessions/chatPlacesRuntime.ts`). */
+const chatPlaces = createChatPlaces({
+  worktrees: () => worktreeIndex.entries(),
+  remotes: () => Object.fromEntries(Object.entries(remoteChats.all()).map(([name, chat]) => [name, { machine: chat.connection.name, folder: chat.folder }])),
+});
+/** What the chat list reads. */
+export const listChatPlaces = (): ChatPlaces => chatPlaces.list();
+/** Once per computer: chats from before the record get the project they worked in. */
+export const backfillChatPlaces = async (): Promise<void> => chatPlaces.backfillOnce((await agentSession.listSessions()).map(session => session.name));
 const chatModels = new ChatModelStore(join(getFlexCrewHome(), 'chat-models.json'));
 
 /** Model race: the same task in one Code chat per model, each in its own worktree. */
@@ -623,6 +642,7 @@ export const timeline = createTimelineHost({
   newChatName: uniqueCodeChatName,
   saveHistory: async (name, messages) => { await getStorageProvider(sessionStoreRoot()).sessions.save(name, [...messages]); },
   adoptWorktree: (name, worktree) => worktrees.adopt(name, worktree),
+  onForked: (parent, child) => chatPlaces.recordFork(parent, child),
   openChat: async name => { await agentSession.switchSession(name); },
 });
 
@@ -828,7 +848,7 @@ export const deleteSession: SessionModule['deleteSession'] = async name => {
   if (live && !hosts.isActive(live) && live.processing()) throw new Error('This chat is still working. Stop it before deleting it.');
   const removed = await agentSession.deleteSession(name);
   if (removed) {
-    chatWindows.close(name); hosts.forget(name); sessionNotes.forget(name); pullRequests.forget(name); chatModels.remove(name); remoteChats.delete(name);
+    chatWindows.close(name); hosts.forget(name); sessionNotes.forget(name); pullRequests.forget(name); chatModels.remove(name); remoteChats.delete(name); chatPlaces.forget(name);
     // What is remembered in memory about the chat goes with it.
     takenChatNames.delete(name); activity.forget(name); postTurn.forget(name); clearAutoDecisions(name);
   }

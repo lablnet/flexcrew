@@ -1,10 +1,14 @@
-import { NO_SESSION_ACTIVITY, sessionIndicator, sessionIndicatorTitle, type SessionActivity } from '../../../../shared/sessionActivity.js';
-import { AppWindow, Archive, ArchiveRestore, ChevronRight, Pencil, PanelRight, Pin, PinOff, Search, SquarePen, Trash2, X } from 'lucide-react';
+import { NO_SESSION_ACTIVITY, type SessionActivity } from '../../../../shared/sessionActivity.js';
+import { AppWindow, Archive, ArchiveRestore, ChevronRight, Folder, Pencil, PanelRight, Pin, PinOff, Search, Trash2, X } from 'lucide-react';
 import type { SessionMeta } from '@flexcrew/core/types/session.js';
 import type { CoworkProject } from '@flexcrew/core/types/cowork.js';
-import { ConfirmDialog, ContextMenu, EmptyState, ModeSelect, SessionRow, type ContextMenuItem } from '@flexcrew/ui';
+import { ConfirmDialog, ContextMenu, EmptyState, ModeSelect, type ContextMenuItem } from '@flexcrew/ui';
 import { AGENT_MODE_OPTIONS } from './agentModeOptions.js';
-import { useSessionSidebar, type SessionMenuIcon } from '../../hooks/useSessionSidebar.js';
+import { useSessionSidebar, type ChatListRows, type SessionMenuIcon } from '../../hooks/useSessionSidebar.js';
+import { ChatListItem } from './ChatListItem.js';
+import type { OpenChatPlace, ProjectMenuItem } from '../../hooks/useChatProjects.js';
+import type { ChatRow } from '../../lib/chatList.js';
+import { ChatListHeader } from './ChatListHeader.js';
 import type { AgentTab } from '../../lib/navigation.js';
 import { CHAT_LIST_WIDTH } from '../../lib/layout/sidePanels.js';
 
@@ -18,8 +22,13 @@ interface SessionSidebarProps {
   /** The agent is working, so the open chat can't be deleted. */
   deleteBlocked?: boolean;
   onTabChange: (tab: AgentTab) => void;
+  /** Where the open chat works right now: its project is the one the header names. */
+  openPlace?: OpenChatPlace;
   onSelect: (name: string) => void;
-  onNew: () => void;
+  /** `keepWorkspace` starts the chat in the open chat's project. */
+  onNew: (options?: { keepWorkspace?: boolean }) => void;
+  /** Opens the page where Cowork projects are managed. */
+  onManageProjects?: () => void;
   /** Each resolves to an error message, or null on success. */
   onPin: (name: string, pinned: boolean) => Promise<string | null>;
   onArchive: (name: string, archived: boolean) => Promise<string | null>;
@@ -32,43 +41,25 @@ const MENU_ICONS: Record<SessionMenuIcon, ContextMenuItem['icon']> = {
 
 const sectionLabel = 'm-0 mb-1 px-2.5 text-2xs font-medium text-subtle-dim';
 
-/** The dot a row shows for a chat that is working, waiting for the user or finished in the background. */
-function rowStatus(activity: SessionActivity, sessionName: string) {
-  const tone = sessionIndicator(activity, sessionName);
-  return tone ? { tone, label: sessionIndicatorTitle(activity, sessionName) } : undefined;
-}
+const toMenuItems = (items: ProjectMenuItem[]): ContextMenuItem[] => items.map(({ run, ...item }) => ({ ...item, onSelect: run }));
 
 /**
- * Chats panel for every mode: pinned chats, date-grouped history, an archive, search across titles and
+ * Chats panel for every mode: the project on top with its chats under it (pinned first, then one
+ * list or date groups, forks under the chat they came from), an archive, search across titles and
  * conversation text, and per-chat actions (rename, pin, archive, delete) from a "⋯" button or right-click.
  */
-export function SessionSidebar({ sessions, activeSession, coworkProjects, activeTab, activity = NO_SESSION_ACTIVITY, deleteBlocked = false, onTabChange, onSelect, onNew, onPin, onArchive, onDelete }: SessionSidebarProps) {
-  const ui = useSessionSidebar({ sessions, activeSession, activeTab, coworkProjects, deleteBlocked, onPin, onArchive, onDelete });
-  const { partition, results } = ui;
+export function SessionSidebar({ sessions, activeSession, coworkProjects, activeTab, activity = NO_SESSION_ACTIVITY, deleteBlocked = false, openPlace, onTabChange, onSelect, onNew, onManageProjects, onPin, onArchive, onDelete }: SessionSidebarProps) {
+  const ui = useSessionSidebar({ sessions, activeSession, activeTab, coworkProjects, activity, deleteBlocked, openPlace, onSelect, onNew, onManageProjects, onPin, onArchive, onDelete });
+  const { results, projects, view } = ui;
+  const { list } = view;
 
-  const row = (session: SessionMeta, snippet?: string, inPinnedSection = false) => (
-    <li key={session.name} className="list-none">
-      <SessionRow
-        title={ui.display(session.name)}
-        active={session.name === activeSession}
-        pinned={session.pinned}
-        hidePinIcon={inPinnedSection}
-        archived={session.archived}
-        snippet={snippet}
-        status={rowStatus(activity, session.name)}
-        editing={ui.editing === session.name}
-        draft={ui.draft}
-        onDraftChange={ui.setDraft}
-        onCommitEdit={ui.commitEdit}
-        onCancelEdit={ui.cancelEdit}
-        onSelect={() => onSelect(session.name)}
-        onStartEdit={() => ui.startEdit(session.name)}
-        onOpenMenu={(x, y) => ui.openMenu(session.name, x, y)}
-      />
-    </li>
-  );
+  const rowBindings: ChatListRows = { rowOf: ui.rowOf, forksShown: view.forksShown, toggleForks: view.toggleForks };
+  const rows = (items: ChatRow<SessionMeta>[], inPinnedSection = false) => items.map(item => (
+    <ChatListItem key={item.session.name} session={item.session} rows={rowBindings} inPinnedSection={inPinnedSection} forks={item.children} />
+  ));
+  const plainRows = (items: SessionMeta[]) => items.map(session => <ChatListItem key={session.name} session={session} rows={rowBindings} />);
 
-  const nothingToShow = partition.pinned.length === 0 && partition.groups.length === 0;
+  const nothingToShow = list.pinned.length === 0 && list.sections.length === 0;
 
   return (
     <aside style={{ width: CHAT_LIST_WIDTH }} className="flex h-full shrink-0 select-none flex-col overflow-hidden bg-surface-sidebar pt-9 text-subtle-light">
@@ -87,12 +78,15 @@ export function SessionSidebar({ sessions, activeSession, coworkProjects, active
         </div>
       )}
 
-      <div className="px-3 pb-2">
-        <button type="button" onClick={onNew}
-          className="flex w-full cursor-pointer items-center gap-2.5 rounded-lg border-0 bg-transparent px-2.5 py-1.5 text-left text-[13px] text-white transition hover:bg-white/[0.06]">
-          <SquarePen className="h-4 w-4 text-subtle" />New chat
-        </button>
-      </div>
+      <ChatListHeader
+        title={projects.header.title}
+        detail={projects.header.detail}
+        hasSwitcher={projects.header.hasSwitcher}
+        switcherOpen={projects.menu !== null}
+        onOpenSwitcher={projects.openMenu}
+        onOpenViewMenu={view.openMenu}
+        onNew={projects.newChat}
+      />
 
       {ui.actionError && (
         <div role="alert" className="mx-3 mb-2 flex items-start gap-2 rounded-lg border border-red-500/25 bg-red-500/[0.06] px-2.5 py-2 text-2xs leading-snug text-subtle-light">
@@ -107,13 +101,13 @@ export function SessionSidebar({ sessions, activeSession, coworkProjects, active
             {results.titleMatches.length > 0 && (
               <section aria-label="Matching chats" className="mb-3">
                 <h3 className={sectionLabel}>Chats</h3>
-                <ul className="m-0 space-y-0.5 p-0">{results.titleMatches.map(s => row(s))}</ul>
+                <ul className="m-0 space-y-0.5 p-0">{plainRows(results.titleMatches)}</ul>
               </section>
             )}
             {results.contentMatches.length > 0 && (
               <section aria-label="Matches in conversations" className="mb-3">
                 <h3 className={sectionLabel}>In conversations</h3>
-                <ul className="m-0 space-y-0.5 p-0">{results.contentMatches.map(m => row(m.session, m.snippet))}</ul>
+                <ul className="m-0 space-y-0.5 p-0">{results.contentMatches.map(m => <ChatListItem key={m.session.name} session={m.session} rows={rowBindings} snippet={m.snippet} />)}</ul>
               </section>
             )}
             {ui.searchActive && ui.searchLoading && <p role="status" className="m-0 px-2.5 py-2 text-xs text-subtle-dim">Searching conversations…</p>}
@@ -123,29 +117,35 @@ export function SessionSidebar({ sessions, activeSession, coworkProjects, active
           </>
         ) : (
           <>
-            {partition.pinned.length > 0 && (
+            {list.pinned.length > 0 && (
               <section aria-label="Pinned" className="mb-3">
                 <h3 className={`${sectionLabel} flex items-center gap-1`}><Pin className="h-3 w-3" />Pinned</h3>
-                <ul className="m-0 space-y-0.5 p-0">{partition.pinned.map(s => row(s, undefined, true))}</ul>
+                <ul className="m-0 space-y-0.5 p-0">{rows(list.pinned, true)}</ul>
               </section>
             )}
-            {partition.groups.map(group => (
-              <section key={group.label} aria-label={group.label} className="mb-3">
-                <h3 className={sectionLabel}>{group.label}</h3>
-                <ul className="m-0 space-y-0.5 p-0">{group.items.map(s => row(s))}</ul>
+            {list.sections.map(section => (
+              <section key={section.label ?? 'chats'} aria-label={section.label ?? 'Chats'} className="mb-3">
+                {section.label && (
+                  <h3 title={section.detail ?? section.label} className={`${sectionLabel} flex min-w-0 items-center gap-1.5`}>
+                    {projects.sections && <Folder className="h-3 w-3 shrink-0" />}
+                    <span className="min-w-0 truncate">{section.label}</span>
+                  </h3>
+                )}
+                <ul className="m-0 space-y-0.5 p-0">{rows(section.rows)}</ul>
               </section>
             ))}
             {nothingToShow && (
-              <EmptyState compact title={`No ${activeTab} chats yet`} hint={partition.archived.length ? 'Your other chats are in the archive below.' : 'Start one with New chat.'} />
+              <EmptyState compact title={projects.narrowed ? 'No chats in this project yet' : `No ${activeTab} chats yet`}
+                hint={list.archived.length ? 'Your other chats are in the archive below.' : 'Start one with the + button.'} />
             )}
-            {partition.archived.length > 0 && (
+            {list.archived.length > 0 && (
               <section aria-label="Archived" className="mb-3">
-                <button type="button" onClick={ui.toggleArchived} aria-expanded={ui.showArchived}
+                <button type="button" onClick={view.toggleArchived} aria-expanded={view.showArchived}
                   className="flex w-full cursor-pointer items-center gap-1.5 rounded-lg border-0 bg-transparent px-2.5 py-1.5 text-left text-2xs font-medium text-subtle-dim transition hover:bg-white/[0.05] hover:text-white">
-                  <ChevronRight className={`h-3 w-3 transition ${ui.showArchived ? 'rotate-90' : ''}`} />
-                  <Archive className="h-3 w-3" />Archived ({partition.archived.length})
+                  <ChevronRight className={`h-3 w-3 transition ${view.showArchived ? 'rotate-90' : ''}`} />
+                  <Archive className="h-3 w-3" />Archived ({list.archived.length})
                 </button>
-                {ui.showArchived && <ul className="m-0 mt-1 space-y-0.5 p-0">{partition.archived.map(s => row(s))}</ul>}
+                {view.showArchived && <ul className="m-0 mt-1 space-y-0.5 p-0">{plainRows(list.archived)}</ul>}
               </section>
             )}
           </>
@@ -160,6 +160,13 @@ export function SessionSidebar({ sessions, activeSession, coworkProjects, active
           onClose={ui.closeMenu}
           items={ui.menuActions.map(({ run, icon, ...action }): ContextMenuItem => ({ ...action, icon: MENU_ICONS[icon], onSelect: run }))}
         />
+      )}
+
+      {projects.menu && (
+        <ContextMenu x={projects.menu.x} y={projects.menu.y} label="Projects" onClose={projects.closeMenu} items={toMenuItems(projects.menuItems)} />
+      )}
+      {view.menu && (
+        <ContextMenu x={view.menu.x} y={view.menu.y} label="Sort and filter chats" onClose={view.closeMenu} items={toMenuItems(view.menuItems)} />
       )}
 
       <ConfirmDialog

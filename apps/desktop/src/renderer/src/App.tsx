@@ -26,6 +26,7 @@ import { useDataHubSchedules } from './hooks/useDataHubSchedules.js';
 import { AppShell } from './layouts/AppShell.js';
 import { MainContent } from './pages/MainContent.js';
 import { SessionSidebar } from './components/shell/SessionSidebar.js';
+import { openChatPlace } from './lib/chatProjects.js';
 import { ShellRail } from './components/shell/ShellRail.js';
 import { BudgetPauseBanner } from './components/shell/BudgetPauseBanner.js';
 import { SessionNotesBanner } from './components/shell/SessionNotesBanner.js';
@@ -295,7 +296,7 @@ export function App() {
     folderToReveal: isCodeChat ? state?.worktree?.path ?? state?.codeWorkspaceFolder ?? undefined : undefined,
     sessions: paletteSessions,
     onSelectSession: navigation.selectSession,
-    onNewChat: navigation.createSession,
+    onNewChat: () => navigation.createSession(),
     onChangeTab: navigation.changeTab,
     onOpenDesign: navigation.openDesign,
     onOpenDiagram: navigation.openDiagram,
@@ -408,6 +409,8 @@ export function App() {
                 onTabChange={navigation.changeTab}
                 onSelect={navigation.selectSession}
                 onNew={navigation.createSession}
+                openPlace={openChatPlace(navigation.mainView === 'finance' ? 'finance' : navigation.activeTab, agent.state)}
+                onManageProjects={() => navigateToPage('projects')}
                 activity={activity}
                 deleteBlocked={agent.processing}
                 onPin={sessionActions.pin}

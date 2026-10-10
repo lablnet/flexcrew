@@ -2,6 +2,7 @@ import { abortScopeRun, beginScopeRun, endScopeRun, type AgentScope } from '@fle
 import { sessionRuntimes } from './sessionRuntimes.js';
 import { clearFinishedSubagentsFor } from '@flexcrew/core/services/agent/subagentRegistry.js';
 import { isWakeMessage } from '@flexcrew/core/services/agent/backgroundWork.js';
+import { isAutomaticMessage } from '@flexcrew/core/services/agent/automaticMessages.js';
 import { addSteering, takeSteering, withdrawSteering } from '@flexcrew/core/services/agent/steering.js';
 import { randomUUID } from 'node:crypto';
 import { mentionedSkillNames } from '@flexcrew/core/services/skills/SkillMentions.js';
@@ -329,7 +330,8 @@ export function createDesktopTurns({
       const wake = isWakeMessage(text);
       // Helpers that finished in an earlier turn are no longer news.
       if (!wake) clearFinishedSubagentsFor(session.config.sessionName || 'default');
-      emit('agent:turn-start', { wake });
+      // `automatic`: FlexCrew sent this message itself, so it is not the user speaking.
+      emit('agent:turn-start', { wake, automatic: isAutomaticMessage(text) });
       emit('agent:processing', { processing: true, status: 'thinking...' });
     }
 

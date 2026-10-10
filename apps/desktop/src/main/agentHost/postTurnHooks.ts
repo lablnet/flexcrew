@@ -9,24 +9,29 @@ import { listHandoffPackages, readRoutes } from '@flexcrew/core/services/design/
 import { devServersOf } from '@flexcrew/core/services/preview/runtime.js';
 import { cleanSuggestion, suggestionPrompt } from '@flexcrew/core/services/suggestions/promptSuggestion.js';
 import { buildTimeline } from '@flexcrew/core/services/timeline/timeline.js';
+import { isAutomaticMessage } from '@flexcrew/core/services/agent/automaticMessages.js';
+import { decideFinishCheck } from '@flexcrew/core/services/agent/finishCheck.js';
+import { extractTextContent } from '@flexcrew/core/utils/messageContent.js';
 
 /** The part of a chat's host these hooks read. */
 export interface PostTurnHost {
   sessionName(): string | undefined;
   processing(): boolean;
-  session: { boot?: { agent: PostTurnAgent } | null; config?: { remote?: unknown; agentMode?: string } | null };
+  session: { boot?: { agent: PostTurnAgent } | null; config?: { remote?: unknown; agentMode?: string; permissionMode?: string } | null };
 }
 
-type Message = { getType(): string; content: unknown };
+type Message = { getType(): string; content: unknown; tool_calls?: Array<{ name: string }> };
 
 export interface PostTurnAgent {
   workspace: { root: string };
   editSnapshots: { all(): Parameters<typeof buildTimeline>[1] };
   context: { state: { messages: Message[] } };
+  /** The chat's own task list, when it has a scope. */
+  scope?: { todos: ReadonlyArray<{ content: string; status: 'pending' | 'in_progress' | 'completed' | 'cancelled' }> } | null;
 }
 
 export interface PostTurnDeps<H extends PostTurnHost> {
-  preferences(): { promptSuggestions: boolean; autoDesignCheck: boolean; suggestionModel: string };
+  preferences(): { promptSuggestions: boolean; autoDesignCheck: boolean; suggestionModel: string; finishCheck: boolean };
   callActive(): boolean;
   /** A schedule's run is what the window shows: nothing is suggested or checked for it. */
   viewingScheduleRun(): boolean;
@@ -74,6 +79,40 @@ export function createPostTurnHooks<H extends PostTurnHost>(deps: PostTurnDeps<H
   }
 
   /**
+   * After a Code turn that left its task list unfinished or changed files without checking them:
+   * send the open chat one ordinary message that holds the agent to it (core
+   * `services/agent/finishCheck.ts`). Returns whether a check was sent, so nothing else is added on top.
+   */
+  function finishCheck(host: H): boolean {
+    try {
+      const agent = host.session.boot?.agent;
+      const sessionName = host.sessionName();
+      const config = host.session.config;
+      if (!agent || !sessionName || !config || deps.viewingScheduleRun() || deps.callActive() || !deps.isOpen(host)) return false;
+      const messages = agent.context.state.messages;
+      const turnStart = messages.findLastIndex(message => message.getType() === 'human');
+      if (turnStart < 0) return false;
+      const turn = messages.slice(turnStart + 1);
+      const text = decideFinishCheck({
+        enabled: deps.preferences().finishCheck,
+        isCodeChat: (config.agentMode ?? 'build') === 'build',
+        todos: agent.scope?.todos ?? [],
+        toolCalls: turn.flatMap(message => (message.getType() === 'ai' ? (message.tool_calls ?? []).map(call => call.name) : [])),
+        turnMessage: extractTextContent(messages[turnStart].content as never),
+        finalReply: extractTextContent((turn.findLast(message => message.getType() === 'ai')?.content ?? '') as never),
+        planMode: config.permissionMode === 'plan',
+      });
+      if (!text) return false;
+      // Through the window's queue, like a typed message: it waits for the turn to finish unwinding.
+      deps.emit('pr:event', { kind: 'fix', sessionName, text });
+      return true;
+    } catch {
+      // A check is a convenience; failing to start one is not an error the user needs to see.
+      return false;
+    }
+  }
+
+  /**
    * After an answer, ask the chat's model what the user is likely to send next and offer it as ghost text. Skipped when
    * turned off, during a voice call, after a slash command, and whenever the chat has moved on by the time the answer arrives.
    */
@@ -86,7 +125,8 @@ export function createPostTurnHooks<H extends PostTurnHost>(deps: PostTurnDeps<H
       const messages = agent.context.state.messages
         .filter(message => message.getType() === 'human' || message.getType() === 'ai')
         .map(message => ({ role: message.getType() === 'human' ? 'user' as const : 'assistant' as const, text: typeof message.content === 'string' ? message.content : '' }));
-      if (messages.findLast(message => message.role === 'user')?.text.trim().startsWith('/')) return;
+      const lastUser = messages.findLast(message => message.role === 'user')?.text.trim() ?? '';
+      if (lastUser.startsWith('/') || isAutomaticMessage(lastUser)) return;
       const prompt = suggestionPrompt(messages);
       if (!prompt) return;
       const count = agent.context.state.messages.length;
@@ -104,6 +144,8 @@ export function createPostTurnHooks<H extends PostTurnHost>(deps: PostTurnDeps<H
     forget(sessionName: string): void { attempts.delete(sessionName); },
     /** Called when the open chat's turn is complete. */
     onTurnComplete(host: H): void {
+      // A finish check starts another turn right away: a suggestion or a design check now would be for the wrong moment.
+      if (finishCheck(host)) return;
       void suggestNextPrompt(host);
       void autoDesignCheck(host);
     },

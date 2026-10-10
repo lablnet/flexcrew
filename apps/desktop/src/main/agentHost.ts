@@ -289,7 +289,7 @@ function hostEmit(host: DesktopHost, channel: string, payload: unknown): void {
     const config = host.session.config;
     if (config) chatPlaces.record(config.sessionName || 'default', config.agentMode ?? 'build', config.projectRoot);
     // A turn the user started: turns for finished background work may follow it again.
-    if (config && !(payload as { wake?: boolean } | undefined)?.wake) backgroundWake.userWrote(config.sessionName || 'default');
+    if (config && !(payload as { automatic?: boolean } | undefined)?.automatic) backgroundWake.userWrote(config.sessionName || 'default');
   }
   // The user pressed Stop: nothing starts by itself until they write again.
   if (channel === 'agent:interrupted') {

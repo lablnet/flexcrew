@@ -24,6 +24,7 @@ import screenshotsGroup from './code-workspace/screenshots.mjs';
 import toolsOnDemandGroup from './code-workspace/tools-on-demand.mjs';
 import backgroundCommandsGroup from './code-workspace/background-commands.mjs';
 import steeringGroup from './code-workspace/steering.mjs';
+import finishCheckGroup from './code-workspace/finish-check.mjs';
 import specialistWorktreeGroup from './code-workspace/specialist-worktree.mjs';
 import parallelGroup from './code-workspace/parallel.mjs';
 import parallelModesGroup from './code-workspace/parallel-modes.mjs';
@@ -71,7 +72,7 @@ const S = {};
  * `--only <name>[,<name>...]` (or FLEXCREW_TEST_ONLY=<names>), after the groups it needs
  * (`group(name, needs, ...)` below). `--list` prints the names; no selection runs everything.
  */
-const GROUP_NAMES = ['deep-links', 'terminal', 'context', 'plan-modes', 'auto-mode', 'spending', 'file-pane', 'changes-pane', 'code-review', 'screenshots', 'parallel', 'parallel-modes', 'suggestions', 'subagents', 'tools-on-demand', 'background-commands', 'steering', 'worktree', 'specialist-worktree', 'pull-request', 'other-chats', 'preview', 'test-results', 'terminal-isolation', 'new-chat', 'race', 'timeline', 'side-chat', 'dock', 'tasks', 'tests-pane', 'design-compare', 'remote', 'remote-chat', 'skill-recorder', 'crew', 'voice-tasks', 'nested-session', 'pop-out', 'chat-window', 'cowork-chats', 'chat-list', 'schedules', 'layout', 'text-fit'];
+const GROUP_NAMES = ['deep-links', 'terminal', 'context', 'plan-modes', 'auto-mode', 'spending', 'file-pane', 'changes-pane', 'code-review', 'screenshots', 'parallel', 'parallel-modes', 'suggestions', 'subagents', 'tools-on-demand', 'background-commands', 'steering', 'finish-check', 'worktree', 'specialist-worktree', 'pull-request', 'other-chats', 'preview', 'test-results', 'terminal-isolation', 'new-chat', 'race', 'timeline', 'side-chat', 'dock', 'tasks', 'tests-pane', 'design-compare', 'remote', 'remote-chat', 'skill-recorder', 'crew', 'voice-tasks', 'nested-session', 'pop-out', 'chat-window', 'cowork-chats', 'chat-list', 'schedules', 'layout', 'text-fit'];
 function selectedGroups() {
   const args = process.argv.slice(2);
   const index = args.findIndex(arg => arg === '--only' || arg.startsWith('--only='));
@@ -309,6 +310,10 @@ try {
   await evaluate(`Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim() === 'Skip setup')?.click()`);
   await sleep(200);
 
+  // The finish check sends a message of its own after a turn that edits without checking, which most
+  // groups do on purpose. It is off here and turned on only by the group that tests it (`finish-check`).
+  await evaluate(`(async()=>{const s=await window.agentApi.getSettings();await window.agentApi.savePreferences({...s.preferences,finishCheck:false,revision:s.revision});return true;})()`);
+
   // ---- Shared state and helpers ------------------------------------------------------------------
   // Chats and folders that several groups use. A group that needs one asks for the group that makes it
   // (see `group(name, needs, ...)` below), so a group can run alone.
@@ -417,6 +422,7 @@ try {
   group('tools-on-demand', ['deep-links'], () => toolsOnDemandGroup(t));
   group('background-commands', ['deep-links'], () => backgroundCommandsGroup(t));
   group('steering', ['deep-links'], () => steeringGroup(t));
+  group('finish-check', ['deep-links'], () => finishCheckGroup(t));
 
   group('worktree', ['deep-links'], () => worktreeGroup(t));
 

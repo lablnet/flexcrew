@@ -1,4 +1,5 @@
 import { currentAgentScope, withAgentScope } from '../scope.js';
+import { SUBAGENT_TOOL_NAMES } from '../delegableRoles.js';
 import { safeAssistantMessage } from '../../services/skills/SkillSafeMessages.js';
 import { RunnableLambda } from '@langchain/core/runnables';
 import {
@@ -285,7 +286,7 @@ export function getAgentTools(agent: AgentRuntime) {
     effectiveDisallowed.push(APP_CONTROL_TOOL_NAME, WEB_BROWSER_TOOL_NAME, READ_TERMINAL_TOOL_NAME);
   }
   // Subagents are one level deep: a helper never starts helpers of its own.
-  if (agent.config.isSubagent) effectiveDisallowed.push('spawn_subagent');
+  if (agent.config.isSubagent) effectiveDisallowed.push(...SUBAGENT_TOOL_NAMES);
   // Plan mode exists where files and commands can change things: primary Code and Cowork chats.
   if (agent.config.isSubagent || !isCodeOrCoworkAgent(agent)) effectiveDisallowed.push(PRESENT_PLAN_TOOL_NAME, ...SESSION_TOOL_NAMES, ...PREVIEW_TOOL_NAMES, COMPARE_TO_DESIGN_TOOL_NAME);
   // The design check needs a Code chat's design handoff and preview; Cowork has neither.

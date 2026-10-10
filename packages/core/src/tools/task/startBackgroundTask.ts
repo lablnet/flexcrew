@@ -8,6 +8,10 @@ import { getTasksDir } from '../../paths/flexcrewPaths.js';
 import { activeTasks } from '../../services/tasks/activeTasks.js';
 import { persistBackgroundTasks } from '../../services/tasks/taskManager.js';
 import { BackgroundTask } from '../../types/task.js';
+import { getParentAgentContext } from '../../agent/parentContext.js';
+import { endBackgroundWork } from '../../services/agent/backgroundWork.js';
+import { readBackgroundTaskOutput } from '../../services/tasks/taskManager.js';
+import { owningSessionName } from '../../utils/sessionNames.js';
 
 const startBackgroundTaskSchema = z.object({
   command: z.string().describe('The shell command to execute in the background')
@@ -15,7 +19,7 @@ const startBackgroundTaskSchema = z.object({
 
 export class StartBackgroundTaskTool extends CoreTool<typeof startBackgroundTaskSchema> {
   name = 'start_background_task';
-  description = 'Run a shell command in the background (detached). Logs output to ~/.flexcrew/projects/<project>/tasks/<task_id>.log. Returns the task ID.';
+  description = 'Run a shell command in the background (detached). Logs output to ~/.flexcrew/projects/<project>/tasks/<task_id>.log. Returns the task ID. When the command ends by itself you are told, in a message that starts with "[Background work finished]" and carries the end of its output, so do not poll it or wait for it.';
   schema = startBackgroundTaskSchema;
 
   async _call({ command }: z.infer<typeof startBackgroundTaskSchema>): Promise<string> {
@@ -24,6 +28,9 @@ export class StartBackgroundTaskTool extends CoreTool<typeof startBackgroundTask
     try { launch = protectedCommand(command, { cwd: ws.root }); }
     catch (error) { return `[ERROR] ${error instanceof Error ? error.message : String(error)}`; }
     const taskId = `task_${Date.now()}`;
+    // The chat to tell when the command ends; a subagent's command reports to the chat it works for.
+    const parent = getParentAgentContext();
+    const owner = parent ? owningSessionName(parent.agent) : undefined;
     const logDir = getTasksDir(ws.root);
     if (!fs.existsSync(logDir)) {
       fs.mkdirSync(logDir, { recursive: true });
@@ -57,11 +64,16 @@ export class StartBackgroundTaskTool extends CoreTool<typeof startBackgroundTask
 
       child.on('close', (code) => {
         const t = activeTasks.get(taskId);
-        if (t) {
+        // A task the user or the agent stopped is not news; one that ended by itself is.
+        const endedByItself = !!t && t.status === 'running';
+        if (t && endedByItself) {
           t.status = code === 0 ? 'completed' : 'failed';
         }
         persistBackgroundTasks();
         fs.closeSync(logStream);
+        if (owner && endedByItself) {
+          endBackgroundWork(owner, taskId, { kind: 'task', title: command, outcome: code === 0 ? 'finished' : 'failed', text: readBackgroundTaskOutput(ws.root, taskId) });
+        }
       });
 
       return `[OK] Started background task: ${taskId} (PID: ${child.pid}). Logs are stored in ~/.flexcrew/projects/.../tasks/${taskId}.log`;

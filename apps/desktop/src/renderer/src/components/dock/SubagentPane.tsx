@@ -23,7 +23,7 @@ const SECTION_TITLE = 'm-0 mb-1.5 text-2xs font-semibold uppercase tracking-wide
  * writing and its final report. Read only: a specialist works for the chat's agent, not the user.
  */
 export function SubagentPane({ sessionName, subagents, visible, onClose, onPopOut, onDockBack }: SubagentPaneProps) {
-  const { view, select } = useSubagentPane(sessionName, subagents, visible);
+  const { view, select, stop } = useSubagentPane(sessionName, subagents, visible);
   // Follows new steps and text unless the reader has scrolled up (the chat's own rule).
   const scroller = useStickToBottom([view.selected?.id, view.steps.length, view.liveText.length, view.report?.length ?? 0]);
   const { selected } = view;
@@ -68,7 +68,12 @@ export function SubagentPane({ sessionName, subagents, visible, onClose, onPopOu
                 <span className={`inline-flex shrink-0 items-center rounded-md border px-1.5 py-0.5 text-2xs font-medium uppercase tracking-wider ${SUBAGENT_TONE_CLASSES[selected.tone]}`}>{selected.role}</span>
                 <span className="min-w-0 truncate text-sm font-medium text-white" title={selected.title}>{selected.title}</span>
               </div>
-              <p className="m-0 text-2xs text-subtle" data-testid="subagent-pane-status">{selected.statusText}</p>
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="m-0 min-w-0 flex-1 truncate text-2xs text-subtle" data-testid="subagent-pane-status" title={selected.statusText}>{selected.statusText}</p>
+                {selected.canStop && (
+                  <button type="button" onClick={() => stop(selected.id)} title="Stop this specialist. It reports nothing." className="shrink-0 cursor-pointer whitespace-nowrap rounded-md border border-red-400/30 bg-red-500/10 px-2 py-0.5 text-2xs font-medium text-red-300 transition hover:bg-red-500/20">Stop</button>
+                )}
+              </div>
             </div>
 
             <div>

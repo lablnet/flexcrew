@@ -14,6 +14,7 @@ import {
   clearViewingScheduleRun,
   getCurrentState,
   startRemoteChat,
+  stopOpenChatSubagent,
 } from '../agentHost.js';
 import { getSubagentDetailFor } from '@flexcrew/core/services/agent/subagentRegistry.js';
 import { devServersOf, getDevServerManager } from '@flexcrew/core/services/preview/runtime.js';
@@ -72,6 +73,10 @@ export function registerTaskAndScheduleHandlers(
     const chat = getCurrentState()?.sessionName;
     return chat && typeof id === 'string' && id.length <= 80 ? getSubagentDetailFor(chat, id) : null;
   });
+
+  // Stop a specialist the open chat's agent left working in the background. Only the open chat's
+  // own, and only one that is still running; anything else is a no-op that reports false.
+  handle('subagents:stop', (_e, id: unknown) => typeof id === 'string' && id.length <= 80 && stopOpenChatSubagent(id));
 
   // A picture kept by compare_to_design, for its card (the id and side are validated by the host).
   handle('design-compare:image', (_e, id: unknown, side: unknown) => readComparePicture(id, side));

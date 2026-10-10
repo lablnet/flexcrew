@@ -44,3 +44,6 @@ export const DELEGABLE_ROLE_GUIDE: Record<DelegableRole, string> = {
   meetings: 'meeting notes and recordings through the connected meeting app.',
   crm: 'contacts, deals and records through the connected CRM.',
 };
+
+/** The tools that start or continue a subagent. A subagent never gets them (one level only). */
+export const SUBAGENT_TOOL_NAMES = ['spawn_subagent', 'message_subagent'] as const;

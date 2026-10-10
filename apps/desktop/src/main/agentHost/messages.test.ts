@@ -47,6 +47,19 @@ describe('messagesFromAgent: editing support', () => {
   });
 });
 
+describe('messagesFromAgent: finished background work', () => {
+  it('shows a wake message as a one-line notice that cannot be edited', () => {
+    const wake = '[Background work finished]\nFlexCrew sent this message, not the user.\n\nSpecialist "Backend review" (sub-1) finished. Its report:\n\nA very long report';
+    const shown = messagesFromAgent(agentWith([human('h1', 'review it'), ai('a1', 'started'), human('h2', wake), ai('a2', 'done')]), '/tmp');
+    expect(shown.map(m => [m.role, m.content, m.sourceId])).toEqual([
+      ['user', 'review it', 'h1'],
+      ['assistant', 'started', undefined],
+      ['system', 'Background work finished: Backend review', undefined],
+      ['assistant', 'done', undefined],
+    ]);
+  });
+});
+
 describe('messagesFromAgent: multimodal commands', () => {
   it('does not offer editing for a slash command sent as content blocks', () => {
     const cmd = { id: 'h1', content: [{ type: 'text', text: '/compact' }], additional_kwargs: {}, getType: () => 'human' };

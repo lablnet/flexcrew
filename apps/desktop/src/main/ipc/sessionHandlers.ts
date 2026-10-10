@@ -18,6 +18,7 @@ import {
   createSession,
   sendUserMessage,
   steerOpenChat,
+  cancelOpenChatWakeUp,
   withdrawOpenChatSteer,
   interruptAgent,
   resolveApproval,
@@ -214,6 +215,8 @@ export function registerSessionIpcHandlers(
   handle('nested-session:start', (_e, chat: unknown, task: unknown) => { assertOpenChat(chat); return startNestedSessionFromCard(task); });
 
   // A chat held at a spending limit. Both act only on the chat that is open.
+  // The banner's Cancel for a wake-up the open chat's agent set. Refused for any other chat.
+  handle('agent:cancel-wake-up', (_e, chat: unknown) => cancelOpenChatWakeUp(chat));
   handle('agent:budget-resume', (_e, chat?: unknown) => { assertOpenChat(chat); return resumeBudget(); });
   handle('agent:budget-raise', (event, chat?: unknown) => {
     assertOpenChat(chat);

@@ -1,5 +1,6 @@
 import { currentAgentScope, withAgentScope } from '../scope.js';
 import { SUBAGENT_TOOL_NAMES } from '../delegableRoles.js';
+import { WAKE_TOOL_NAMES } from '../../tools/task/index.js';
 import { HumanMessage, type BaseMessage } from '@langchain/core/messages';
 import { STEERING_NOTE, takeSteering } from '../../services/agent/steering.js';
 import { extractTextContent } from '../../utils/messageContent.js';
@@ -379,7 +380,7 @@ function toolsForRole(agent: AgentRuntime) {
   // Subagents are one level deep: a helper never starts helpers of its own.
   if (agent.config.isSubagent) effectiveDisallowed.push(...SUBAGENT_TOOL_NAMES);
   // Plan mode exists where files and commands can change things: primary Code and Cowork chats.
-  if (agent.config.isSubagent || !isCodeOrCoworkAgent(agent)) effectiveDisallowed.push(PRESENT_PLAN_TOOL_NAME, ...SESSION_TOOL_NAMES, ...PREVIEW_TOOL_NAMES, COMPARE_TO_DESIGN_TOOL_NAME);
+  if (agent.config.isSubagent || !isCodeOrCoworkAgent(agent)) effectiveDisallowed.push(PRESENT_PLAN_TOOL_NAME, ...SESSION_TOOL_NAMES, ...PREVIEW_TOOL_NAMES, COMPARE_TO_DESIGN_TOOL_NAME, ...WAKE_TOOL_NAMES);
   // The design check needs a Code chat's design handoff and preview; Cowork has neither.
   if (agent.agentMode !== 'build') effectiveDisallowed.push(COMPARE_TO_DESIGN_TOOL_NAME);
   const nativeComputerTool =

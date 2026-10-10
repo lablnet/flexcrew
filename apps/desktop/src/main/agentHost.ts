@@ -13,6 +13,7 @@ import { subscribeSubagentChanges } from '@flexcrew/core/services/agent/subagent
 import { forgetBackgroundWork, hasBackgroundWork, pendingFinishedWork, restoreFinishedWork, stopAllBackgroundWork, stopBackgroundWork, stopBackgroundWorkFor, subscribeFinishedWork, takeFinishedWork, wakeMessage } from '@flexcrew/core/services/agent/backgroundWork.js';
 import { forgetSpecialists } from '@flexcrew/core/services/agent/subagentSessions.js';
 import { createBackgroundWake } from './agentHost/backgroundWake.js';
+import { cancelWakeUp, cancelWakeUpsFor } from '@flexcrew/core/services/agent/wakeUps.js';
 import { assertOpenChat } from './ipc/openChatGuard.js';
 import type { ChatMessage,DesktopAgentState,SkillInfo,SlashCommandInfo } from '../shared/types.js';
 import { createSkillRegistry } from '@flexcrew/core';
@@ -293,7 +294,8 @@ function hostEmit(host: DesktopHost, channel: string, payload: unknown): void {
   // The user pressed Stop: nothing starts by itself until they write again.
   if (channel === 'agent:interrupted') {
     const name = host.sessionName();
-    if (name) backgroundWake.hold(name);
+    // Stop also ends what the agent asked to be woken for; a new message does not (the agent still has the context to judge a late wake-up).
+    if (name) { backgroundWake.hold(name); cancelWakeUpsFor(name); }
   }
   // A nested chat's first turn ended, wherever the chat is shown: tell the chat that started it.
   if (channel === 'agent:turn-end') {
@@ -337,7 +339,18 @@ const backgroundWake = createBackgroundWake<DesktopHost>({
   restore: restoreFinishedWork,
   message: wakeMessage,
 });
-subscribeFinishedWork(owner => backgroundWake.check(owner));
+subscribeFinishedWork(owner => {
+  backgroundWake.check(owner);
+  // What the open chat waits for is part of its state (the wake-up banner).
+  if (hosts.active.sessionName() === owner) pushState();
+});
+
+/** Cancel the wake-up the open chat's agent set (the banner's Cancel). */
+export function cancelOpenChatWakeUp(sessionName: unknown): boolean {
+  const name = hosts.active.sessionName();
+  assertOpenChat(sessionName, name);
+  return !!name && cancelWakeUp(name);
+}
 
 /** Stop one background specialist of the open chat (the Specialists pane's Stop). `sessionName` is the chat the pane was showing. */
 export function stopOpenChatSubagent(sessionName: unknown, id: string): boolean {

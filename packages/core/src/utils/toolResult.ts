@@ -120,6 +120,8 @@ export function toolActionLabel(name: string): string {
   if (name === 'list_files') return 'List files';
   if (name === 'start_background_task') return 'Start background task';
   if (name === 'stop_background_task') return 'Stop background task';
+  if (name === 'wake_me_later') return 'Set a wake-up';
+  if (name === 'watch_background_task') return 'Watch background task';
   if (name === 'get_background_task_output') return 'Get task output';
   if (name === 'list_background_tasks') return 'List background tasks';
   if (name === 'wait_for_port') return 'Wait for port';

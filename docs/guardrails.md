@@ -28,6 +28,7 @@ Per-role policies in `packages/core/src/agent/roles.ts`:
 - **Research** — web + read only
 - **Review** — read + search only
 - **Coding** — full dev toolkit; no `delegate_to_coding`
+- **Server** — only its server tools and `run_shell` on the chat's machine, never this computer's files; every change asks through the sensitive `server_change` approval ([Server agent](server-agent.md))
 
 ### 3. Path scope
 

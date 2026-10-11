@@ -211,6 +211,16 @@ apps/
 - While a page works out of view, `BackgroundBrowserChip` in the chat header says so and Show opens the pane (`open-browser` app command; rules in `lib/backgroundBrowser.ts`). A sign-in or CAPTCHA opens the pane automatically. Renderer IPC exposes only `background-browser:state`.
 - Tests: core `tests/unit/backgroundBrowser/`; desktop `backgroundSurface.test.ts`, `lib/backgroundBrowser.test.ts`, and `pnpm --filter @flexcrew/desktop test:background-browser`, which runs the browser in real Electron (macOS verified; the out-of-view presentation is not verified on Windows or Linux).
 
+## Server agent architecture
+
+- A `server` chat mode (`server-*` chats, a fourth entry in the chat list's mode menu) and a `server` role that Code, Cowork and DataHub reach through `delegate_to_server`. User-facing behaviour and the full design: `docs/server-agent.md`.
+- A Server chat is a remote chat (`remote-chats.json`, `config.remote`) whose folder is the user's home on a saved machine (`homeFolderOf`, `services/server/machineHome.ts`). The desktop starts one with `startServerChat` (`server:start-chat`); delegation resolves machines through the `ServerMachines` port (`services/server/machines.ts`, desktop `main/server/serverMachines.ts`). Never let core read the saved-machine file itself.
+- The Server role gets only `SERVER_TOOLS` (`tools/server/`, given only to it in `agent/graph/builder.ts`, like the Finance tools) plus `SERVER_ALLOWED` in `agent/roles.ts`. Without `config.remote` it has neither `run_shell` nor memory, so a Server chat can never run anything on this computer. Never give it local file, Git, MCP, plugin or subagent tools.
+- Command lines are built only in `services/server/serverCommands.ts` and `packageManagers.ts` from values checked by `serverInput.ts` and quoted with `shellQuote`. `sudo` is always `sudo -n` (`withSudo`); never prompt for or store a password.
+- Every change on a machine asks through the sensitive `server_change` approval kind (`approvalPolicy.ts`; asked every time, never remembered, never auto-approved, never from the Crew), naming the machine and the exact command (`ServerTool.approveChange`). A Server helper's other approvals are never auto-approved for being a helper (`approval.ts`), and `delegate_to_server` starts it in Ask mode (`onMachine` in `services/agent/delegation.ts`).
+- Text read from a machine goes to the model only through `ServerTool.fromMachine` (`maskSecrets`, `untrustedPageContent`). `isSecretPath` files are never read or watched; `isProtectedFromWriting` files are never written. `server_write_file` applies edits to the real text (`serverEdits.ts`), refuses `[hidden]` values in new text, keeps a `cp -p` backup and the file's owner and mode.
+- Log watches: rules, cursors, store and runner in `services/server/logWatch/`; matching is plain phrases, never regular expressions; the store is changed only by synchronous read-change-write (`LogWatchStore`). The desktop host is `main/server/logWatchHost.ts` (one-minute timer, started and stopped in `main/index.ts`); the renderer never sees cursors. Tests: `packages/core/tests/unit/server/`, `main/server/*.test.ts`, the `server` real-app group.
+
 ## Finance architecture
 
 - Finance is a dedicated `finance` mode with `finance-*` sessions. Its built-in tools are limited to `finance_analyze`, `finance_propose_edit`, and multiple-choice questions; injected MCP/plugin tools and general filesystem/shell tools are excluded.
@@ -229,7 +239,7 @@ apps/
 
 ## DataHub architecture
 
-- DataHub is a dedicated agent mode. Its tools are limited to the built-in DataHub tools, web search, URL reading, and multiple-choice questions; Git, shell, general filesystem, delegation, and injected MCP/plugin tools are excluded.
+- DataHub is a dedicated agent mode. Its tools are limited to the built-in DataHub tools, web search, URL reading, multiple-choice questions and `delegate_to_server`; Git, shell, general filesystem, every other delegation, and injected MCP/plugin tools are excluded.
 - Desktop workflows execute the supported StepWright template subset through the same visible Electron browser. The native adapter does not use Playwright or the full StepWright runtime. Non-desktop execution requires a separately installed StepWright runtime.
 - Browser lifetime and serialized ownership checks live in `apps/desktop/src/main/browser/datahubBrowser.ts`. Browser events, isolated DOM operations, page actions, and screenshot capture are separate modules beside it. Remote pages receive no application preload, Node, or IPC access.
 - Browser-side DOM logic is authored as TypeScript in `main/browser/dom/` (selectors, recording, actions, runtime, and protocol types). Keep serialized factories self-contained: pass runtime dependencies explicitly rather than capturing module imports. `datahubDom.ts` is the only script-serialization boundary; agent arguments remain JSON data.

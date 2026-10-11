@@ -4,7 +4,9 @@ import { getFlexCrewHome, getProjectSlug } from '../../paths/flexcrewPaths.js';
 import type { Workspace } from '../../workspace/Workspace.js';
 import { CodeIndexService } from './indexing/CodeIndexService.js';
 import { SqliteCodeIndexStore } from './store/sqliteStore.js';
-import type { CodeIndexAction, CodeIndexStatus } from './types.js';
+import { SYMBOL_CATEGORIES, type SymbolCategory } from './catalog/symbolKinds.js';
+import { INDEX_LANGUAGES } from './catalog/languages.js';
+import type { CodeIndexAction, CodeIndexStatus, SymbolFilters, SymbolHit } from './types.js';
 import { writePrivateFile } from '../workspace/jsonFileStore.js';
 import { getFlexCrewEnv } from '../../config/env.js';
 
@@ -52,16 +54,29 @@ export async function syncCodeIndexSettings(): Promise<void> {
       if (!service) { entries.delete(ref); continue; }
       if (!service.status().enabled) await service.stop();
       else { service.watch(); void service.refresh().catch(() => undefined); }
+      // A setting changed what the status says even if the index did not.
+      service.announce();
     }
     if (!entries.size) active.delete(key);
   }
 }
 
-function statusFor(ws: Workspace): CodeIndexStatus {
-  return { ...codeIndexFor(ws).status(), globalEnabled: codeIndexGloballyEnabled(), projectEnabled: !ws.remote && projectEnabled(ws) };
+/** What the index's cache takes on disk: the database and its journal files. Zero when there is none. */
+function diskBytes(ws: Workspace): number {
+  let total = 0;
+  for (const suffix of ['', '-wal', '-shm']) {
+    try { total += fs.statSync(path.join(directory(ws), 'index.sqlite' + suffix)).size; } catch { /* Not there. */ }
+  }
+  return total;
 }
 
-export function codeIndexFor(ws: Workspace): CodeIndexService {
+/** The status as the user sees it: the service's, plus the settings that gate it and what it takes on disk. Reading it keeps nothing running. */
+function statusFor(ws: Workspace): CodeIndexStatus {
+  return { ...serviceOf(ws).status(), globalEnabled: codeIndexGloballyEnabled(), projectEnabled: !ws.remote && projectEnabled(ws), diskBytes: diskBytes(ws) };
+}
+
+/** The index of a workspace, created and registered on first use. Does not start watching. */
+function serviceOf(ws: Workspace): CodeIndexService {
   let service = services.get(ws);
   if (!service) {
     service = new CodeIndexService({ workspace: ws, enabled: () => codeIndexEnabled(ws), openStore: () => new SqliteCodeIndexStore(path.join(directory(ws), 'index.sqlite')) });
@@ -73,6 +88,12 @@ export function codeIndexFor(ws: Workspace): CodeIndexService {
     entries.add(new WeakRef(service));
     active.set(key, entries);
   }
+  return service;
+}
+
+/** The index of a workspace, kept watching: what tools and the agent use. */
+export function codeIndexFor(ws: Workspace): CodeIndexService {
+  const service = serviceOf(ws);
   service.watch();
   return service;
 }
@@ -96,5 +117,67 @@ export async function controlCodeIndex(ws: Workspace, action: CodeIndexAction): 
   }
   const service = codeIndexFor(ws);
   if (action === 'enable' || action === 'rebuild' || (action === 'status' && service.status().state === 'idle')) void service.refresh(action === 'rebuild').catch(() => undefined);
+  // Anyone watching this project hears of the change, not only the one who asked.
+  if (action !== 'status') service.announce();
   return statusFor(ws);
+}
+
+const SEARCH_LIMIT = 50;
+const DEFAULT_SEARCH_LIMIT = 20;
+
+/**
+ * A symbol search as the window may ask for it: checked field by field, because the window is not
+ * trusted. A wrong type is an error; a field out of range is brought into range.
+ */
+export function parseCodeIndexSearch(value: unknown): { query: string; limit: number; filters: SymbolFilters } {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new Error('Invalid symbol search.');
+  const request = value as Record<string, unknown>;
+  const text = (field: unknown, max: number): string | undefined => {
+    if (field === undefined) return undefined;
+    if (typeof field !== 'string' || field.length > max || field.includes('\0')) throw new Error('Invalid symbol search.');
+    return field;
+  };
+  const list = <T extends string>(field: unknown, allowed: readonly T[], max: number): T[] | undefined => {
+    if (field === undefined) return undefined;
+    if (!Array.isArray(field) || field.length > max || field.some(item => typeof item !== 'string' || !allowed.includes(item as T))) throw new Error('Invalid symbol search.');
+    return field as T[];
+  };
+  const limit = request.limit === undefined ? DEFAULT_SEARCH_LIMIT : typeof request.limit === 'number' && Number.isFinite(request.limit) ? Math.max(1, Math.min(SEARCH_LIMIT, Math.floor(request.limit))) : NaN;
+  if (Number.isNaN(limit) || (request.exportedOnly !== undefined && typeof request.exportedOnly !== 'boolean')) throw new Error('Invalid symbol search.');
+  return {
+    query: (text(request.query, 200) ?? '').trim(), limit,
+    filters: {
+      categories: list<SymbolCategory>(request.categories, SYMBOL_CATEGORIES, SYMBOL_CATEGORIES.length),
+      languages: list(request.languages, INDEX_LANGUAGES.map(language => language.id), INDEX_LANGUAGES.length),
+      pathPrefix: text(request.pathPrefix, 500) || undefined,
+      exportedOnly: request.exportedOnly === true ? true : undefined,
+    },
+  };
+}
+
+/** Search the project's symbols for a person to look through. Empty when indexing is off or the query has no words. */
+export async function searchCodeIndex(ws: Workspace, request: unknown): Promise<SymbolHit[]> {
+  const { query, limit, filters } = parseCodeIndexSearch(request);
+  if (!query || !codeIndexEnabled(ws)) return [];
+  return (await codeIndexFor(ws).search(query, limit, filters)).map(symbol => ({
+    id: symbol.id, name: symbol.qualifiedName, kind: symbol.category, language: symbol.language, path: symbol.path,
+    line: symbol.line, endLine: symbol.endLine, signature: symbol.signature.slice(0, 200), exported: symbol.exported,
+  }));
+}
+
+/** How often a watched index is told it is still wanted, so its idle timer never stops it while someone is looking. */
+const KEEP_ALIVE_MS = 30_000;
+
+/**
+ * Follow a project's index: `listener` gets the status whenever it changes (indexing progress, a
+ * finished pass, a setting). Returns the status now and a function that stops following. While
+ * followed the index is kept running, so what is shown is what is true.
+ */
+export async function watchCodeIndex(ws: Workspace, listener: (status: CodeIndexStatus) => void): Promise<{ status: CodeIndexStatus; unsubscribe: () => void }> {
+  const service = serviceOf(ws);
+  const unsubscribe = service.onStatus(() => listener(statusFor(ws)));
+  const keepAlive = setInterval(() => service.watch(), KEEP_ALIVE_MS);
+  keepAlive.unref();
+  const status = await controlCodeIndex(ws, 'status');
+  return { status, unsubscribe: () => { clearInterval(keepAlive); unsubscribe(); } };
 }

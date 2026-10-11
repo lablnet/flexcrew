@@ -79,6 +79,40 @@ export interface IndexedFile extends FileStamp {
   identifiers?: string[];
 }
 
+/** How much of a language the index holds, and how well it could read it. */
+export interface LanguageCoverage {
+  id: string;
+  name: string;
+  files: number;
+  symbols: number;
+  /** The parser that read most of its symbols: `structural` is the simpler built-in one and may miss declarations. */
+  parser: 'typescript' | 'tree-sitter' | 'structural';
+}
+
+/** What the window may ask a symbol search for. The host checks every field (`parseCodeIndexSearch`). */
+export interface SymbolSearchInput {
+  query: string;
+  limit?: number;
+  categories?: SymbolCategory[];
+  languages?: string[];
+  pathPrefix?: string;
+  exportedOnly?: boolean;
+}
+
+/** A symbol as a person looks at it in a list: what it is and where, without offsets or ranking data. */
+export interface SymbolHit {
+  id: string;
+  /** The qualified name, for example `Queue.push`. */
+  name: string;
+  kind: SymbolCategory;
+  language: string;
+  path: string;
+  line: number;
+  endLine: number;
+  signature: string;
+  exported: boolean;
+}
+
 export interface CodeIndexStatus {
   globalEnabled?: boolean;
   projectEnabled?: boolean;
@@ -95,6 +129,10 @@ export interface CodeIndexStatus {
   failed: number;
   /** The first of the skipped and failed files with the reason, for the project pane. */
   problems: IndexProblem[];
+  /** Files and symbols per language, most files first. */
+  languages: LanguageCoverage[];
+  /** Size of the index's cache on disk. Added by the host that owns the files, not by the service. */
+  diskBytes?: number;
   updatedAt?: string;
   error?: string;
 }
@@ -157,6 +195,8 @@ export interface CodeIndexStore {
   /** Test files that sit beside a source file called `stem` (`stem.test.*`, `stem.spec.*`), at most `limit`. */
   testFilesFor(stem: string, limit: number): string[];
   symbolCount(): number;
+  /** Symbols per language and parser, for the coverage shown to the user. */
+  languageStats(): Array<{ language: string; parser: CodeSymbol['parser']; symbols: number }>;
   close(): void;
 }
 

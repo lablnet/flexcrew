@@ -47,5 +47,15 @@ export class MemoryStore implements CodeIndexStore {
   }
 
   symbolCount(): number { return this.rows.reduce((sum, file) => sum + file.symbols.length, 0); }
+  languageStats(): Array<{ language: string; parser: CodeSymbol['parser']; symbols: number }> {
+    const counts = new Map<string, { language: string; parser: CodeSymbol['parser']; symbols: number }>();
+    for (const symbol of this.rows.flatMap(file => file.symbols)) {
+      const key = `${symbol.language}\0${symbol.parser}`;
+      const entry = counts.get(key) ?? counts.set(key, { language: symbol.language, parser: symbol.parser, symbols: 0 }).get(key)!;
+      entry.symbols++;
+    }
+    return [...counts.values()].sort((a, b) => (a.language < b.language ? -1 : a.language > b.language ? 1 : a.parser < b.parser ? -1 : 1));
+  }
+
   close(): void {}
 }

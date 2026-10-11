@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { watch, type FSWatcher } from 'node:fs';
 import { Workspace } from '../../../workspace/Workspace.js';
 import { estimateTokens } from '../../../utils/tokens.js';
-import { languageForPath } from '../catalog/languages.js';
+import { INDEX_LANGUAGES, languageForPath } from '../catalog/languages.js';
 import { CodeIndexPolicy } from '../discovery/indexPolicy.js';
 import { discoverCodeFiles } from '../discovery/walker.js';
 import { FileParseError, ParserWorker } from '../parsing/parserWorker.js';
@@ -11,7 +11,7 @@ import { rankCandidates, type RankingQuery } from '../search/ranker.js';
 import { queryTerms } from '../search/terms.js';
 import { buildImportGraph, type ImportGraph } from '../resolution/graph.js';
 import { findWordLines, isPlainName } from '../resolution/references.js';
-import type { CodeIndexStatus, CodeIndexStore, CodeSymbol, FileStamp, IndexedFile, IndexProblem, ParsedCode, StoreChanges, SymbolFilters } from '../types.js';
+import type { CodeIndexStatus, CodeIndexStore, CodeSymbol, FileStamp, IndexedFile, IndexProblem, LanguageCoverage, ParsedCode, StoreChanges, SymbolFilters } from '../types.js';
 import { classifyChange, normalizeChangedPath } from './changes.js';
 import { enrichSymbols } from './enrichSymbols.js';
 import { statUnchanged } from './fileStamp.js';
@@ -29,6 +29,8 @@ const MAX_INCREMENTAL_PATHS = 200;
 const FULL_CHECK_WITH_WATCHER_MS = 30_000;
 const FULL_CHECK_WITHOUT_WATCHER_MS = 5_000;
 const MAX_REPORTED_PROBLEMS = 50;
+/** Progress is announced at most this often; a state change is announced at once. */
+const PROGRESS_ANNOUNCE_MS = 250;
 /** The enabled flag is read from disk, so a long run looks at it every so many files, not at every one. */
 const ENABLED_CHECK_EVERY = 64;
 const MAX_TEST_FILES = 5;
@@ -113,9 +115,32 @@ export class CodeIndexService {
   private stopping?: Promise<void>;
   /** Who imports whom, derived from what the store holds; dropped whenever the store changes. */
   private graph?: ImportGraph;
+  private readonly listeners = new Set<(status: CodeIndexStatus) => void>();
+  private announcedAt = 0;
 
   constructor(private readonly deps: CodeIndexDependencies) {
-    this.statusValue = { root: deps.workspace.root, enabled: deps.enabled(), state: 'idle', files: 0, symbols: 0, processed: 0, total: 0, skipped: 0, failed: 0, problems: [] };
+    this.statusValue = { root: deps.workspace.root, enabled: deps.enabled(), state: 'idle', files: 0, symbols: 0, processed: 0, total: 0, skipped: 0, failed: 0, problems: [], languages: [] };
+  }
+
+  /**
+   * Be told whenever the status changes: a state change at once, progress a few times a second. The
+   * listener is not called for the status the index has already; read `status()` for that.
+   */
+  onStatus(listener: (status: CodeIndexStatus) => void): () => void {
+    this.listeners.add(listener);
+    return () => { this.listeners.delete(listener); };
+  }
+
+  /** Tell the listeners the status now, for a change the service does not make itself (a setting). */
+  announce(): void {
+    this.announcedAt = Date.now();
+    if (!this.listeners.size) return;
+    const status = this.status();
+    for (const listener of this.listeners) { try { listener(status); } catch { /* A listener must not stop indexing. */ } }
+  }
+
+  private announceProgress(): void {
+    if (Date.now() - this.announcedAt >= PROGRESS_ANNOUNCE_MS) this.announce();
   }
 
   private now(): number { return this.deps.now?.() ?? Date.now(); }
@@ -197,6 +222,7 @@ export class CodeIndexService {
         this.statusValue = { ...this.statusValue, state: 'error', error: error instanceof Error ? error.message : String(error) };
         // A failed pass over a few paths may have left the index behind: the next look is a full one.
         if (!full) this.needFull = true;
+        this.announce();
       }
       throw error;
     }).finally(() => {
@@ -244,6 +270,7 @@ export class CodeIndexService {
   private async reconcile(force: boolean, signal: AbortSignal): Promise<void> {
     const ws = this.deps.workspace;
     this.statusValue = { ...this.statusValue, state: 'indexing', processed: 0, total: 0, skipped: 0, failed: 0, problems: [], error: undefined };
+    this.announce();
     const store = this.store ??= this.deps.openStore();
     this.pending.clear();
     this.needFull = false;
@@ -252,6 +279,7 @@ export class CodeIndexService {
     const policy = new CodeIndexPolicy(ws);
     const candidates = await discoverCodeFiles(ws, policy, signal);
     this.statusValue = { ...this.statusValue, total: candidates.length };
+    this.announce();
     const next = new Map<string, FileStamp>();
     const changes: StoreChanges = { upserts: [], restamps: [], removals: [] };
     const skipped = new Map<string, IndexProblem>();
@@ -265,6 +293,7 @@ export class CodeIndexService {
       else if (outcome.kind === 'skipped') skipped.set(path, outcome.problem);
       this.statusValue.processed++;
       this.statusValue.skipped = skipped.size;
+      this.announceProgress();
       // Yield even on unchanged files so a large reconciliation can be cancelled.
       await new Promise<void>(resolve => setImmediate(resolve));
     }
@@ -326,7 +355,28 @@ export class CodeIndexService {
       ...this.statusValue, state: 'ready', error: undefined, updatedAt: new Date().toISOString(),
       files: stamps.size - recorded.length, symbols: this.store!.symbolCount(),
       skipped: problems.length - failed.length, failed: failed.length, problems: problems.slice(0, MAX_REPORTED_PROBLEMS),
+      languages: this.coverage(stamps),
     };
+    this.announce();
+  }
+
+  /** Files and symbols per language, with how the language was read. */
+  private coverage(stamps: Map<string, FileStamp>): LanguageCoverage[] {
+    const rows = new Map<string, LanguageCoverage>();
+    const entry = (id: string): LanguageCoverage | undefined => {
+      const language = INDEX_LANGUAGES.find(item => item.id === id);
+      return language && (rows.get(id) ?? rows.set(id, { id, name: language.name, files: 0, symbols: 0, parser: language.parser }).get(id)!);
+    };
+    for (const stamp of stamps.values()) { const row = stamp.problem ? undefined : entry(languageForPath(stamp.path)?.id ?? ''); if (row) row.files++; }
+    // The parser that read most of a language's symbols, which is the structural one wherever a grammar was missing.
+    const best = new Map<string, number>();
+    for (const stat of this.store!.languageStats()) {
+      const row = entry(stat.language);
+      if (!row) continue;
+      row.symbols += stat.symbols;
+      if (stat.symbols > (best.get(stat.language) ?? -1)) { best.set(stat.language, stat.symbols); row.parser = stat.parser; }
+    }
+    return [...rows.values()].sort((a, b) => b.files - a.files || a.name.localeCompare(b.name));
   }
 
   /**
@@ -578,6 +628,7 @@ export class CodeIndexService {
     this.pending.clear();
     this.needFull = false;
     this.statusValue = { ...this.statusValue, state: 'idle' };
+    this.announce();
   }
 }
 

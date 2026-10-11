@@ -16,7 +16,8 @@ import { createBackgroundWake } from './agentHost/backgroundWake.js';
 import { cancelWakeUp, cancelWakeUpsFor } from '@flexcrew/core/services/agent/wakeUps.js';
 import { assertOpenChat } from './ipc/openChatGuard.js';
 import type { ChatMemory, MemoryScope, ScopedMemoryNote } from '@flexcrew/core/services/memory/agentMemory.js';
-import { controlCodeIndex, parseCodeIndexAction, syncCodeIndexSettings } from '@flexcrew/core/services/codeIndex/runtime.js';
+import { controlCodeIndex, parseCodeIndexAction, searchCodeIndex, syncCodeIndexSettings, watchCodeIndex } from '@flexcrew/core/services/codeIndex/runtime.js';
+import type { CodeIndexStatus } from '@flexcrew/core/services/codeIndex/types.js';
 import { chatMemoryOf } from '@flexcrew/core/services/memory/chatMemoryAccess.js';
 import { inheritedConversation } from '@flexcrew/core/services/sessions/inheritedConversation.js';
 import { listSavedRules, removeSavedRule, type SavedRule } from '@flexcrew/core/services/agent/savedRules.js';
@@ -1303,11 +1304,23 @@ export function currentRemoteConnection(): RemoteConnection | null {
   return agentSession.config?.remote?.connection ?? null;
 }
 
-/** Index controls always target the host's open Code workspace, never a renderer-supplied path. */
-export async function manageOpenCodeIndex(action: unknown, sessionName: unknown) {
+/** The workspace of the open Code chat when it is the chat that asked; index calls never take a path from the window. */
+function openCodeWorkspace(sessionName: unknown) {
   if (agentSession.config?.agentMode !== 'build' || !agentSession.boot) throw new Error('Open a Code chat in a project folder first.');
   if (typeof sessionName !== 'string' || sessionName !== agentSession.boot.agent.sessionName) throw new Error('The open chat changed. Open the project panel again.');
-  return controlCodeIndex(agentSession.boot.agent.workspace, parseCodeIndexAction(action));
+  return agentSession.boot.agent.workspace;
+}
+
+export async function manageOpenCodeIndex(action: unknown, sessionName: unknown) {
+  return controlCodeIndex(openCodeWorkspace(sessionName), parseCodeIndexAction(action));
+}
+
+export async function searchOpenCodeIndex(request: unknown, sessionName: unknown) {
+  return searchCodeIndex(openCodeWorkspace(sessionName), request);
+}
+
+export function watchOpenCodeIndex(sessionName: unknown, listener: (status: CodeIndexStatus) => void) {
+  return watchCodeIndex(openCodeWorkspace(sessionName), listener);
 }
 
 export function getCurrentState(): DesktopAgentState | null {

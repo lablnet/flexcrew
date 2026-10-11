@@ -54,7 +54,7 @@ export abstract class ServerTool<S extends z.ZodObject<any>> extends CoreTool<S>
   /** The `[ERROR]` line for a failed command, or null when it worked. */
   protected failure(shell: ServerShell, result: ServerShellResult): string | null {
     const reason = describeFailure(result, shell.machine);
-    return reason ? `[ERROR] ${maskSecrets(reason)}` : null;
+    return reason ? `[ERROR] ${reason}` : null;
   }
 
   /**

@@ -42,7 +42,7 @@ export class ServerServiceTool extends ServerTool<typeof serviceSchema> {
       if (refused) return refused;
     }
     const result = await this.run(shell, line, sudo, { change: input.action !== 'status' });
-    if (result.code === NO_SYSTEMD_EXIT) return `[ERROR] ${result.stderr.trim()} Use run_shell with the machine's own service tool instead.`;
+    if (result.code === NO_SYSTEMD_EXIT) return `[ERROR] ${maskSecrets(result.stderr.trim())} Use run_shell with the machine's own service tool instead.`;
     const output = this.fromMachine(shell, `${unit} after ${input.action}`, result.stdout.trim() || '(no output)');
     if (input.action === 'status') return output;
     const failed = this.failure(shell, result);

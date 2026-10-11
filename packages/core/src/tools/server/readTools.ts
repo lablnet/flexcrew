@@ -6,7 +6,7 @@ import {
   NO_SYSTEMD_EXIT, logsLine, overviewLine, processesLine, readFileLine, type LogSource,
 } from '../../services/server/serverCommands.js';
 import { ServerInputError, absolutePath, grepPattern, lineCount, sinceValue, unitName } from '../../services/server/serverInput.js';
-import { SECRET_PATH_REFUSAL, isSecretPath } from '../../services/server/serverSecrets.js';
+import { SECRET_PATH_REFUSAL, isSecretPath, maskSecrets } from '../../services/server/serverSecrets.js';
 import { summarizeOverview } from '../../services/server/serverParsers.js';
 import {
   SERVER_LOGS_DESCRIPTION, SERVER_OVERVIEW_DESCRIPTION, SERVER_PROCESSES_DESCRIPTION, SERVER_READ_FILE_DESCRIPTION,
@@ -61,7 +61,7 @@ export class ServerLogsTool extends ServerTool<typeof logsSchema> {
     const result = await this.run(shell, line, input.sudo);
     // grep exits 1 when nothing matched; with a pattern that is an answer, not a failure.
     if (input.pattern && result.code === 1 && !result.stdout.trim() && !result.stderr.trim()) return `No lines matching "${input.pattern}".`;
-    if (result.code === NO_SYSTEMD_EXIT) return `[ERROR] ${result.stderr.trim()} Use run_shell with the machine's own tools instead.`;
+    if (result.code === NO_SYSTEMD_EXIT) return `[ERROR] ${maskSecrets(result.stderr.trim())} Use run_shell with the machine's own tools instead.`;
     const failed = this.failure(shell, result);
     if (failed && !result.stdout.trim()) return failed;
     const where = 'unit' in source ? `Logs of ${source.unit}` : `Last lines of ${source.file}`;

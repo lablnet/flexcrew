@@ -17,7 +17,9 @@ import { applyServerEdits } from '../../../src/services/server/serverEdits.js';
 import { homeFolderOf } from '../../../src/services/server/machineHome.js';
 import { sessionModeForName, freshSessionName } from '../../../src/utils/sessionNames.js';
 import { normalizeAgentMode } from '../../../src/utils/agentModes.js';
-import { actModeMustAsk, canAlwaysAllow, permissionModeDecision, requiresExplicitDecision } from '../../../src/services/agent/approvalPolicy.js';
+import { actModeMustAsk, canAlwaysAllow, effectivePermissionMode, permissionModeDecision, requiresExplicitDecision } from '../../../src/services/agent/approvalPolicy.js';
+import { shouldAutoApprove } from '../../../src/services/agent/approvalChoice.js';
+import { DEFAULT_AGENT_CONFIG } from '../../../src/agent/constants.js';
 
 type Handler = (line: string, input?: string) => Partial<ServerShellResult> | undefined;
 
@@ -328,5 +330,20 @@ describe('the home folder on a machine', () => {
     await expect(homeFolderOf(shell({ stdout: '/\n' }))).rejects.toThrow(/home folder of this user on Web box is \//);
     await expect(homeFolderOf(shell({ stdout: 'home\n' }))).rejects.toThrow(/did not say where/);
     await expect(homeFolderOf(shell({ code: 255, stderr: 'ssh: connect to host web port 22: Connection refused' }))).rejects.toThrow(/could not be reached/);
+  });
+});
+
+describe('permission modes in a Server chat', () => {
+  it('count as Ask, except Plan, which blocks commands and server changes', () => {
+    for (const mode of ['act', 'auto', 'accept-edits', 'ask'] as const) expect(effectivePermissionMode('server', mode)).toBe('ask');
+    expect(effectivePermissionMode('server', 'plan')).toBe('plan');
+    expect(effectivePermissionMode('coding', 'act')).toBe('act');
+    expect(permissionModeDecision('plan', 'server_change')).toBe('block');
+    expect(permissionModeDecision(effectivePermissionMode('server', 'act'), 'shell')).toBe('ask');
+  });
+
+  it('never approve by a flag, also for a Server helper', () => {
+    const config = { ...DEFAULT_AGENT_CONFIG, role: 'server' as const, autoApproveShell: true, isSubagent: true };
+    expect(shouldAutoApprove('shell', config, { autoApproveShell: true, autoApproveEdits: true } as any)).toBe(false);
   });
 });

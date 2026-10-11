@@ -50,9 +50,9 @@ describe('permissionModeDecision', () => {
     for (const type of ['file_delete', 'desktop_control']) expect(permissionModeDecision('act', type)).toBe('ask');
   });
 
-  it('sensitive and unknown kinds ask in every mode', () => {
+  it('sensitive and unknown kinds ask in every mode, except a server change, which Plan mode blocks', () => {
     for (const mode of PERMISSION_MODES) {
-      for (const type of SENSITIVE_APPROVAL_TYPES) expect(permissionModeDecision(mode, type)).toBe('ask');
+      for (const type of SENSITIVE_APPROVAL_TYPES) expect(permissionModeDecision(mode, type)).toBe(mode === 'plan' && type === 'server_change' ? 'block' : 'ask');
       for (const type of ['', 'SHELL', 'made_up', '__proto__', 'constructor']) expect(permissionModeDecision(mode, type)).toBe('ask');
     }
   });

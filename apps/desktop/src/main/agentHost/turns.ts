@@ -66,7 +66,8 @@ import { resolve } from 'node:path';
 import type { DesktopSessionState } from './session.js';
 import type { AgentInstance } from '@flexcrew/core/types/agent_instance.js';
 import type { SideChatUpdate } from '../../shared/types/sideChat.js';
-import { PLAN_MODE_DENIAL, canAlwaysAllow, permissionModeDecision } from '@flexcrew/core/services/agent/approvalPolicy.js';
+import { PLAN_MODE_DENIAL, canAlwaysAllow, effectivePermissionMode, permissionModeDecision } from '@flexcrew/core/services/agent/approvalPolicy.js';
+import { getScopedParentAgentContext } from '@flexcrew/core/agent/parentContext.js';
 import { closeAppControlForOwner } from '@flexcrew/core/services/appControl/runtime.js';
 
 export interface SideTurn {
@@ -171,12 +172,14 @@ export function createDesktopTurns({
 
   const askApproval = async (type: ApprovalType, details: string): Promise<[boolean, string, boolean]> => {
     {
-      // The chat's permission mode (approvalPolicy.ts). Core applies the same rule before it gets
-      // here; this covers requests made without an agent context.
-      const byMode = permissionModeDecision(session.config?.permissionMode, type);
+      // The permission mode (approvalPolicy.ts) of the agent that asks: the chat's own, or a helper's
+      // (a Server helper works in Ask mode whatever the chat's mode is). Core applies the same rule
+      // before it gets here; this also covers requests made without an agent context.
+      const asking = getScopedParentAgentContext()?.agent.config ?? session.config;
+      const byMode = permissionModeDecision(effectivePermissionMode(asking?.role, asking?.permissionMode), type);
       if (byMode === 'allow') return [true, 'allowed by permission mode', false];
       if (byMode === 'block') return [false, PLAN_MODE_DENIAL, false];
-      if (session.config && shouldAutoApprove(type, session.config, approvalSession)) {
+      if (asking && shouldAutoApprove(type, asking, approvalSession)) {
         return [true, 'auto-approved', false];
       }
 

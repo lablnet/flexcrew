@@ -108,9 +108,10 @@ export const ACCEPT_EDITS_APPROVAL_TYPES: ReadonlySet<ApprovalType> = new Set<Ap
   'path_move',
 ]);
 
-/** What Plan mode blocks outright: every change to files and every shell command. */
+/** What Plan mode blocks outright: every change to files, every shell command and every change on a server. */
 export const PLAN_BLOCKED_APPROVAL_TYPES: ReadonlySet<ApprovalType> = new Set<ApprovalType>([
   'shell',
+  'server_change',
   'file_write',
   'file_edit',
   'file_delete',
@@ -127,8 +128,9 @@ export type ModeDecision = 'allow' | 'ask' | 'block' | 'classify';
 
 /**
  * What a permission mode does with an approval request. The single rule for all modes:
+ * - `plan` blocks file changes, commands and server changes (before anything else, so a sensitive
+ *   kind it blocks is blocked, not asked);
  * - sensitive kinds, and any kind core does not know, ask in every mode;
- * - `plan` blocks file changes and commands;
  * - `accept-edits` allows the four edit kinds;
  * - `auto` allows the four edit kinds and has shell commands classified; everything else asks;
  * - `act` allows everything Act mode may skip (`actModeMustAsk`);
@@ -136,10 +138,11 @@ export type ModeDecision = 'allow' | 'ask' | 'block' | 'classify';
  * An unknown mode behaves like `ask`.
  */
 export function permissionModeDecision(mode: PermissionMode | undefined, type: string): ModeDecision {
+  if (mode === 'plan' && isKnownApprovalType(type) && PLAN_BLOCKED_APPROVAL_TYPES.has(type)) return 'block';
   if (!isKnownApprovalType(type) || SENSITIVE_APPROVAL_TYPES.has(type)) return 'ask';
   switch (mode) {
     case 'plan':
-      return PLAN_BLOCKED_APPROVAL_TYPES.has(type) ? 'block' : 'ask';
+      return 'ask';
     case 'accept-edits':
       return ACCEPT_EDITS_APPROVAL_TYPES.has(type) ? 'allow' : 'ask';
     case 'auto':
@@ -150,6 +153,16 @@ export function permissionModeDecision(mode: PermissionMode | undefined, type: s
     default:
       return 'ask';
   }
+}
+
+/**
+ * The mode an agent's approvals follow. A Server chat or helper works on a machine other people may
+ * depend on, so Act, Auto and Accept-edits count as Ask there (Plan still blocks); every other role
+ * keeps its mode. `docs/server-agent.md`.
+ */
+export function effectivePermissionMode(role: string | undefined, mode: PermissionMode | undefined): PermissionMode | undefined {
+  if (role !== 'server') return mode;
+  return mode === 'plan' ? 'plan' : 'ask';
 }
 
 /** Short name of a mode for menus and messages. */

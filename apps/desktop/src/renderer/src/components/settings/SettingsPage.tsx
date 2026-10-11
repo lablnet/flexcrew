@@ -1,4 +1,5 @@
 import { LocalAgentsPanel } from './LocalAgentsPanel.js';
+import { CodeIndexSettings } from './CodeIndexSettings.js';
 import { Button } from '@lablnet/ui';
 import { ArrowLeft, Cpu, Plug, Blocks, Settings2, Sparkles, ShieldCheck, Globe, Monitor, Server, Paintbrush, Search, History, AudioLines, Smile, TrendingUp } from 'lucide-react';
 import type { SettingsSnapshot } from '@flexcrew/core/services/settings/types.js';
@@ -32,6 +33,7 @@ const groups = [
     { id: 'agent', name: 'Agent & generation', icon: Sparkles },
   ] },
   { title: 'Workspace', items: [
+    { id: 'code-index', name: 'Code indexing', icon: Search },
     { id: 'permissions', name: 'Permissions & workspace', icon: ShieldCheck },
     { id: 'desktopControl', name: 'Desktop control', icon: Monitor },
     { id: 'network', name: 'Browser & network', icon: Globe },
@@ -121,6 +123,7 @@ export function SettingsPage({ initialSection, chatHistory, snapshot, error, pro
               : section === 'voice' ? <VoiceSettings snapshot={snapshot} disabled={processing} onSaved={onSaved} onDirty={setDirty} />
               : section === 'crew' ? <CrewSettings snapshot={snapshot} disabled={processing} onSaved={onSaved} onDirty={setDirty} />
               : section === 'markets' ? <MarketDataSettings snapshot={snapshot} disabled={processing} onSaved={onSaved} onDirty={setDirty} />
+              : section === 'code-index' ? <CodeIndexSettings snapshot={snapshot} disabled={processing} onSaved={onSaved} onDirty={setDirty} />
               : section === 'skills' ? <SkillsSettings disabled={processing} onCheckingChange={setSkillChecksBusy} />
               : <>
                   <PreferenceSettings key={section} section={section} snapshot={snapshot} disabled={processing} onSaved={onSaved} onDirty={setDirty} />

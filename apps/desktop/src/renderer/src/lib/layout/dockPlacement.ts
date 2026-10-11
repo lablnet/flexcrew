@@ -30,7 +30,7 @@ export interface DockPlacement {
 }
 
 /** Timeline and Tests belong to Code chats; in a Cowork chat a remembered one is simply not shown. */
-const CODE_ONLY: readonly PaneId[] = ['timeline', 'tests'];
+const CODE_ONLY: readonly PaneId[] = ['timeline', 'tests', 'project'];
 
 export function dockPlacement({ agentMode, mainView, open, popped }: DockPlacementInput): DockPlacement {
   const isCodeChat = agentMode === 'build';

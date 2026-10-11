@@ -621,6 +621,7 @@ export interface AgentApi {
   onScreenshotCaptured: (cb: (attachments: MessageAttachment[]) => void) => () => void;
   onScreenshotProblem: (cb: (result: import('./capture.js').CaptureResult) => void) => () => void;
   openEditableFile: (filePath: string) => Promise<import('@flexcrew/core/services/workspace/fileEditing.js').OpenedFile>;
+  codeIndex: (action: import('@flexcrew/core/services/codeIndex/types.js').CodeIndexAction, sessionName: string) => Promise<import('@flexcrew/core/services/codeIndex/types.js').CodeIndexStatus>;
   saveEditableFile: (request: SaveFileRequest) => Promise<import('@flexcrew/core/services/workspace/fileEditing.js').SaveResult>;
   /** Run one command line in the open chat's terminal (Code: this computer, Cowork: the VM). */
   terminalRun: (command: string, tabId?: string) => Promise<import('@flexcrew/core/types/terminal.js').TerminalTabInfo>;

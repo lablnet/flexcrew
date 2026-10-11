@@ -652,6 +652,7 @@ const agentApi = {
   },
   // Editable file pane: the host checks the path, the scope and the revision a save is based on.
   openEditableFile: (filePath: string) => ipcRenderer.invoke('files:open', filePath),
+  codeIndex: (action: import('@flexcrew/core/services/codeIndex/types.js').CodeIndexAction, sessionName: string) => ipcRenderer.invoke('code-index:control', action, sessionName),
   saveEditableFile: (request: import('../shared/types/api.js').SaveFileRequest) => ipcRenderer.invoke('files:write', request),
   // The user's terminal for the open chat. The host decides the chat, folder and target.
   terminalRun: (command: string, tabId?: string) => ipcRenderer.invoke('terminal:run', command, tabId),

@@ -1,4 +1,4 @@
-import { GitCompare, PanelRight, Split } from 'lucide-react';
+import { GitCompare, PanelRight, Split, FolderCog } from 'lucide-react';
 import { useChatTitles } from '../../hooks/useChatTitles.js';
 import { useInlineEdit } from '../../hooks/useInlineEdit.js';
 import { dispatchAppCommand } from '../../lib/appCommands.js';
@@ -130,6 +130,7 @@ export function ChatHeader({
           {remote && <RemoteMachineBadge machine={remote.machine} folder={remote.folder} />}
           <BackgroundBrowserChip sessionName={sessionName} />
           <SideChatLauncher />
+          {agentMode === 'build' && <button type="button" onClick={() => dispatchAppCommand({ type: 'open-pane', pane: 'project' })} aria-label="Project" title="Project settings and code index" className="inline-flex cursor-pointer items-center gap-2 rounded-lg border-0 bg-transparent px-2 py-1 text-xs text-subtle hover:bg-white/[0.06] hover:text-white"><FolderCog size={16} /><span className="chat-header-wide whitespace-nowrap">Project</span></button>}
           {!vm.ready && (
             <button
               type="button"

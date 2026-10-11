@@ -1,4 +1,5 @@
 import { artifactPreviewData } from '../artifacts/artifactPreview.js';
+import { manageOpenCodeIndex } from '../agentHost.js';
 import { shell, type IpcMainInvokeEvent } from 'electron';
 import { isLaunchableFile } from '../safeExternal.js';
 import { parentFromEvent } from '../dialogUtils.js';
@@ -35,6 +36,7 @@ export function registerWorkspaceIpcHandlers(
   handle: (channel: string, handler: (event: IpcMainInvokeEvent, ...args: any[]) => any) => void
 ): void {
   // Folder pickers & assignments
+  handle('code-index:control', (_event, action: unknown, sessionName: unknown) => manageOpenCodeIndex(action, sessionName));
   handle('dialog:pick-project', async (event) => {
     const folder = await pickWorkspaceFolderDialog(parentFromEvent(event), 'Select project folder');
     if (!folder) return null;

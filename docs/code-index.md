@@ -1,0 +1,62 @@
+# Local code indexing
+
+**Settings → Code indexing → Enable code indexing** is the global master switch. It works without opening a chat or choosing a project. It defaults to off; turning it on lets Code chats index their projects automatically.
+
+Open a Code chat and click **Project** in the chat header to manage its index in the right-side dock. The pane shows the actual project/worktree folder, progress, file and symbol counts, a project pause switch, **Rebuild index**, and **Delete project index**. The command palette also offers “Show project settings and code index.” Project overrides and caches are separate for each canonical workspace root, so worktrees keep separate caches while sharing the global master switch.
+
+The capabilities catalog is `services/codeIndex/languages.ts`; discovery and the Settings list share it.
+
+| Parsing level | Languages |
+| --- | --- |
+| TypeScript syntax tree | TypeScript, JavaScript, TSX, JSX, MTS, CTS, MJS, CJS |
+| Conservative structural declarations | Python, PHP, Ruby, Swift, Dart, Rust, C, C++, Go, Haskell, R, Java, C#, Kotlin, Scala, Lua |
+
+Source is parsed as data, never imported or executed. Parsing runs in a bounded worker thread. SQLite holds signatures, locations, imports and content hashes; implementations are read from the current files when requested. No Python/PHP/Ruby/etc. installation or API key is required. TypeScript is a runtime dependency of core and desktop, including packaged builds.
+
+Structural indexing uses a local tokenizer with balanced delimiters, indentation and keyword-block boundaries. Comments and strings are skipped, including supported raw strings, Python triple quotes, Lua long strings and Ruby/PHP heredocs. It extracts common named functions, methods, classes, structs, interfaces and enums. Results carry `parser: structural`: they are navigation hints, not a full language grammar, type checker or reference resolver. Macros, metaprogramming, operator definitions and unusual declaration forms may be omitted; use ordinary search when a declaration is missing. Ambiguous `.h` files are treated as C; `.hpp`/`.hh`/`.hxx` use C++. Haskell literate sources and embedded PHP templates are not advertised as fully parsed languages.
+
+Turning global indexing off cancels work, closes live watchers and databases across projects, and routes symbol lookup through the existing search adapter. It does not delete caches. A project's pause switch only affects that project. **Delete project index** removes its cached metadata and pauses that project. **Rebuild index** replaces that project's cache. Remote projects continue using ordinary search. Project controls are bound to their chat: a delayed request cannot be redirected into a newly opened chat's project.
+
+The CLI uses `FLEXCREW_CODE_INDEX_ENABLED=true` for its global gate; the desktop reads the saved preference. Benchmark commands set their own isolated global gate and never change the application's saved preference.
+
+## Retrieval and freshness
+
+- `symbol_search` returns concise symbol ids, signatures and locations for supported source when enabled. An empty or failed index falls back to ordinary search.
+- `code_index` supports `status`, `outline`, `source` and `context`. The context action adds types mentioned in the signature, import module names and likely test paths within `max_tokens`, counted with cl100k_base. Relationships are lexical and filename hints, not compiler-resolved references. Large implementations return an explicit budget warning rather than an incomplete function.
+- `text_search` and `read_file` remain available for configuration, literals, unsupported languages and wider context.
+
+Filesystem events trigger incremental reconciliation. Active projects reuse metadata between queries, with a periodic full reconciliation to catch missed events. Returned symbol files are checked against current source hashes and current ignore policies; source reads check their revision again. Edits, deletions and branch changes invalidate affected ids. Cached implementations are never served after their source hash changes. Unused watchers and database connections close after a minute.
+
+Index discovery applies workspace boundaries, private skill protection, root and nested `.gitignore` rules, default ignores and file-size limits. Symlinks are not traversed. Files over 1 MB, binary files and unreadable files are excluded. An index is a navigation aid, not proof that an absent search result has no implementation.
+
+## Automated checks and reports
+
+From the repository root:
+
+```sh
+pnpm --filter @flexcrew/core run test:code-index
+```
+
+This runs correctness tests, native SQLite persistence/rollback checks and paired retrieval benchmarks. No model key or model call is required. The benchmark wrapper uses Electron's Node runtime if the installed SQLite native module was built for Electron, preserving the desktop dependency instead of rebuilding it.
+
+```sh
+# Fixture corpus, three repeated runs per mode by default
+pnpm --filter @flexcrew/core run benchmark:code-index
+
+# Read-only retrieval against this FlexCrew repository
+pnpm --filter @flexcrew/core run benchmark:code-index --repo ../.. --repeat 3 --out ../../artifacts/code-index-benchmark/repository
+
+# Paired retrieval checks across the additional languages
+pnpm --filter @flexcrew/core run benchmark:code-index --languages --repeat 3 --out ../../artifacts/code-index-benchmark/languages
+
+# Actual model coding runs, with hidden behavioral acceptance checks
+pnpm --filter @flexcrew/core run benchmark:code-index --agent --model openai:YOUR_MODEL --repeat 3
+```
+
+The agent command requires provider credentials in the environment and incurs model usage. It operates only on fresh fixture copies, with bounded turns, a per-run budget and a timeout; it does not change the working repository. Two tasks cover JavaScript queue behavior and TypeScript billing behavior. The hidden checks live outside the agent's workspace, and its tools are limited to search, reading and editing.
+
+Outputs are `artifacts/code-index-benchmark/results.json` and `results.md`; `--out` chooses another directory. The CI **Code index comparison** job runs TypeScript/JavaScript fixtures, multi-language fixtures and FlexCrew repository retrieval and uploads the reports, including failures. The multilingual baseline falls back from symbol search to text search where the existing regex adapter cannot identify a definition. Small files can cost more tokens with index metadata than with direct reads; negative savings stay visible in the report.
+
+Reports include individual successes/failures, response tokens, tool counts, query latency, initial indexing time, fixture update time, environment and corpus hashes. Mode order alternates across repetitions. The baseline uses actual `symbol_search` and `read_file` with a 60-line window, not entire-file or entire-repository reads. Token counts include the serialized responses from both calls.
+
+Agent results additionally include model usage, tool traces, hidden-check results and cache counts where the provider exposes them. Missing usage is `null`, not zero. Costs are estimates, not provider bills, and provider cache isolation is not guaranteed. The small deterministic suite is a regression signal; it does not establish an end-to-end cost reduction or measure every kind of code search. CI fails on correctness failures, not on a promised savings percentage or machine-dependent timing threshold.

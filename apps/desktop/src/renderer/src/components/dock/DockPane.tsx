@@ -11,6 +11,7 @@ import { FilePane } from './FilePane.js';
 import { PlanPane } from './PlanPane.js';
 import { TasksPane } from './TasksPane.js';
 import { TestsPane } from './TestsPane.js';
+import { ProjectPane } from './ProjectPane.js';
 import { SubagentPane } from './SubagentPane.js';
 import type { SubagentEntry } from '@flexcrew/core/types/subagent.js';
 
@@ -57,6 +58,7 @@ export function DockPane({ pane, visible, inWindow = false, ...content }: DockPa
     case 'browser': return content.sessionName ? <BrowserPane sessionName={content.sessionName} covered={content.appCovers || !visible} onClose={content.onCloseBrowser} /> : null;
     case 'chat': return <ChatViewPane {...content.chat} onClose={leave} {...windowing} />;
     case 'tests': return <TestsPane sessionName={content.sessionName} root={content.testsRoot} onClose={leave} />;
+    case 'project': return <ProjectPane key={content.sessionName} sessionName={content.sessionName} visible={visible} onClose={leave} />;
     case 'tasks': return <TasksPane visible={visible} onClose={leave} {...windowing} />;
     case 'subagent': return <SubagentPane sessionName={content.sessionName} subagents={content.subagents} visible={visible} onClose={leave} {...windowing} />;
     case 'plan': return <PlanPane todos={content.todos} onClose={leave} {...windowing} />;

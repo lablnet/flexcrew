@@ -306,6 +306,7 @@ export function App() {
     [agent.sessions, coworkProjects, titleFor],
   );
   const paletteItems = usePaletteItems({
+    isCodeChat,
     sessionNotesBlocked: state?.sessionNotes?.blocked,
     folderToReveal: isCodeChat ? state?.worktree?.path ?? state?.codeWorkspaceFolder ?? undefined : undefined,
     sessions: paletteSessions,

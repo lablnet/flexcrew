@@ -1,0 +1,23 @@
+import assert from 'node:assert/strict';
+import { join } from 'node:path';
+import { SqliteCodeIndexStore } from '../src/services/codeIndex/sqliteStore.js';
+import type { IndexedFile } from '../src/services/codeIndex/types.js';
+
+/** Native integration checks use the same ABI as the benchmark; no in-memory substitute. */
+export function verifyCodeIndexSqlite(temporary: string): void {
+  const filename = join(temporary, 'sqlite-check', 'index.sqlite');
+  const first: IndexedFile = { path: 'a.ts', hash: 'first', symbols: [], imports: ['./b.js'] };
+  let store = new SqliteCodeIndexStore(filename);
+  try { store.replace([first]); } finally { store.close(); }
+  store = new SqliteCodeIndexStore(filename);
+  try {
+    assert.deepEqual(store.files(), [first], 'Metadata must survive closing and reopening SQLite');
+    const second = { ...first, hash: 'second' };
+    store.replace([second]);
+    assert.deepEqual(store.files(), [second], 'Changed file hashes must replace metadata');
+    assert.throws(() => store.replace([{ ...first, path: undefined } as unknown as IndexedFile]));
+    assert.deepEqual(store.files(), [second], 'A failed transaction must preserve the last valid snapshot');
+    store.replace([]);
+    assert.deepEqual(store.files(), [], 'Deleted source files must be removed from SQLite');
+  } finally { store.close(); }
+}

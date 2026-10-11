@@ -116,6 +116,12 @@ const related = feature.related
               {section.paragraphs.map((paragraph: string) => (
                 <p>{paragraph}</p>
               ))}
+              {section.link && <a class="button" href={section.link.href}>{section.link.label}</a>}
+              {section.steps && (
+                <ol class="feature-workflow">
+                  {section.steps.map((step: string) => <li>{step}</li>)}
+                </ol>
+              )}
               {section.example && (
                 <div class="feature-example">
                   <span>{feature.slug === 'terminal' ? 'EXAMPLE COMMAND' : 'AN EXAMPLE REQUEST'}</span>

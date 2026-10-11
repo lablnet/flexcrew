@@ -22,6 +22,7 @@ export interface ActivityPublisherDeps<Activity, Approvals> {
 /** What the Crew calls a chat that has no title yet (names are timestamps, which say nothing). */
 export function untitledChatLabel(name: string): string {
   if (name.startsWith('cowork')) return 'Cowork chat';
+  if (name.startsWith('server-')) return 'Server chat';
   if (name.startsWith('chat')) return 'Chat';
   return 'Code chat';
 }

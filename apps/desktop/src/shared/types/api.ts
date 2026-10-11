@@ -8,6 +8,7 @@ import type { ScheduleRun } from '@flexcrew/core/types/schedule.js';
 import type { DesktopAgentState, SkillInfo } from './agent.js';
 import type { SlashCommandInfo } from './commands.js';
 import type { ScheduleInput, WorkspaceFile } from './workspace.js';
+import type { LogWatchesView } from './server.js';
 import type { SideChatEvent, SideChatRequest } from './sideChat.js';
 
 export type { ApprovalChoice };
@@ -425,6 +426,16 @@ export interface AgentApi {
   startRemoteChat: (id: string, folder: string) => Promise<DesktopAgentState | null>;
   /** The line that opens a shell on a saved machine; the terminal runs it from the user's click. */
   remoteShellLine: (id: string) => Promise<string>;
+  /** Start a Server chat on a saved machine, in the user's home there (`docs/server-agent.md`). */
+  startServerChat: (id: string) => Promise<DesktopAgentState | null>;
+  /** Log watches on the saved machines and their alerts (no cursors). */
+  listLogWatches: () => Promise<LogWatchesView>;
+  setLogWatchEnabled: (id: string, enabled: boolean) => Promise<LogWatchesView>;
+  removeLogWatch: (id: string) => Promise<LogWatchesView>;
+  dismissLogWatchAlert: (id: string) => Promise<LogWatchesView>;
+  onLogWatchesChanged: (callback: () => void) => () => void;
+  /** A log watch notification was clicked. */
+  onOpenLogWatches: (callback: () => void) => () => void;
   designComparePicture: (id: string, side: 'design' | 'build') => Promise<string | null>;
   backgroundTaskOutput: (taskId: string) => Promise<string>;
   /** One of the open chat's specialists with its steps, live text and report; null when it has none by that id. */

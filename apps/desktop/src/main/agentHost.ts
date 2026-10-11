@@ -61,7 +61,11 @@ import { createSessionNotesHost } from './sessions/sessionNotesHost.js';
 import { createNestedSessionHost } from './sessions/nestedSessionHost.js';
 import { setNestedSessionStarter } from '@flexcrew/core/services/sessions/nestedSession.js';
 import { recentTranscript } from '@flexcrew/core/services/sessions/sessionDirectory.js';
-import { createRemoteChats } from './remote/remoteChats.js';
+import { createRemoteChats, remoteDataFolder } from './remote/remoteChats.js';
+import { createServerMachines } from './server/serverMachines.js';
+import { setServerMachines } from '@flexcrew/core/services/server/machines.js';
+import { homeFolderOf } from '@flexcrew/core/services/server/machineHome.js';
+import { serverShellForConnection } from '@flexcrew/core/services/server/serverShell.js';
 import { remoteHost } from './remote/remoteHost.js';
 import { createPullRequestHost } from './git/pullRequestHost.js';
 import type { PullRequestDeps } from '@flexcrew/core/services/git/pullRequestService.js';
@@ -168,7 +172,7 @@ export type { ChatMessage, DesktopAgentState };
 /** Modes whose chats can work in the background. Design and Diagram bind their canvas to the tool
  * call (`DesignCanvasStore.run`), Finance binds its workspace per chat and DataHub works on its page
  * out of view (`createAgentBrowserBridge`), so every chat kind keeps nothing process-wide. */
-const BACKGROUND_MODES: ReadonlySet<AgentMode> = new Set<AgentMode>(['build', 'cowork', 'chat', 'design', 'diagram', 'finance', 'datahub']);
+const BACKGROUND_MODES: ReadonlySet<AgentMode> = new Set<AgentMode>(['build', 'cowork', 'chat', 'design', 'diagram', 'finance', 'datahub', 'server']);
 const lastSessions: Partial<Record<AgentMode, string>> = {};
 
 function createHost(): DesktopHost {
@@ -631,6 +635,16 @@ startPullRequestMonitor(pullRequests);
 
 /** Chats that have their own model (race candidates); every other chat uses the default from Settings. */
 const remoteChats = createRemoteChats(join(getFlexCrewHome(), 'remote-chats.json'), getFlexCrewHome());
+/**
+ * Server mode (`docs/server-agent.md`): the saved machines a Server chat or `delegate_to_server` works
+ * on, in the signed-in user's home there, with the chat's own data in a local folder per machine.
+ */
+const serverMachines = createServerMachines({
+  connections: () => remoteHost.list(),
+  home: connection => homeFolderOf(serverShellForConnection(connection)),
+  dataFolder: (connection, folder) => remoteDataFolder(getFlexCrewHome(), { connection, folder }),
+});
+setServerMachines(serverMachines);
 /** Which project each chat belongs to, for the chat list (rules in `sessions/chatPlacesHost.ts`, adapters in `sessions/chatPlacesRuntime.ts`). */
 const chatPlaces = createChatPlaces({
   worktrees: () => worktreeIndex.entries(),
@@ -1309,6 +1323,23 @@ export function getCurrentState(): DesktopAgentState | null {
     remote: agentSession.config?.remote ? { machine: agentSession.config.remote.connection.name, folder: agentSession.config.remote.folder } : undefined,
     sessionNotes: sessionNotes.state(agentSession.config.sessionName),
   };
+}
+
+/**
+ * Start a Server chat on a saved machine, in the user's home there (read on the machine first). The
+ * machine is copied into the chat, like a remote Code chat's, so editing the saved entry never moves it.
+ */
+export async function startServerChat(id: unknown): Promise<DesktopAgentState | null> {
+  const { connection, folder } = await serverMachines.byId(id);
+  const name = uniqueChatName('server');
+  remoteChats.set(name, { connection, folder });
+  try {
+    await agentSession.createSession('server', name, { keepWorkspace: true });
+  } catch (error) {
+    remoteChats.delete(name);
+    throw error;
+  }
+  return getCurrentState();
 }
 
 /**

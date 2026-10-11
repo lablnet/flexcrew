@@ -1,3 +1,4 @@
+import { wholeWordPattern } from '../search/wholeWord.js';
 import { languageForPath } from '../catalog/languages.js';
 
 /** One line that uses a name. */
@@ -24,7 +25,6 @@ export function isCommentLine(language: string, line: string): boolean {
   return (COMMENT_PREFIXES[language] ?? C_LIKE).some(prefix => trimmed.startsWith(prefix));
 }
 
-const escape = (name: string): string => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 /**
  * The lines of a file where `name` appears as a whole word, in this exact case. Lines that are only
@@ -35,7 +35,7 @@ const escape = (name: string): string => name.replace(/[.*+?^${}()|[\]\\]/g, '\\
 export function findWordLines(path: string, text: string, name: string, skipLine?: number): WordLine[] {
   if (!text.includes(name)) return [];
   const language = languageForPath(path)?.id ?? '';
-  const word = new RegExp(`(?<![\\p{L}\\p{N}_$])${escape(name)}(?![\\p{L}\\p{N}_$])`, 'u');
+  const word = wholeWordPattern(name);
   const found: WordLine[] = [];
   text.split('\n').forEach((line, index) => {
     if (index + 1 === skipLine || !word.test(line) || isCommentLine(language, line)) return;

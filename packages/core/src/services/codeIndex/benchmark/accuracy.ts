@@ -1,3 +1,4 @@
+import { wholeWordPattern } from '../search/wholeWord.js';
 import { SYMBOL_CATEGORIES, categoryOfKind, type SymbolCategory } from '../catalog/symbolKinds.js';
 import type { RawSymbol } from '../types.js';
 
@@ -89,8 +90,7 @@ export function parseAnnotatedSource(text: string): AnnotatedSource {
  */
 export function nameLineOf(source: string, symbol: Pick<RawSymbol, 'name' | 'start' | 'end' | 'line'>): number {
   const span = source.slice(symbol.start, symbol.end);
-  const escaped = symbol.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const match = new RegExp(`(?<![\\p{L}\\p{N}_$])${escaped}(?![\\p{L}\\p{N}_$])`, 'u').exec(span);
+  const match = wholeWordPattern(symbol.name).exec(span);
   if (!match) return symbol.line;
   return symbol.line + (span.slice(0, match.index).match(/\n/g)?.length ?? 0);
 }

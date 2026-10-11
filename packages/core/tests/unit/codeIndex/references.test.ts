@@ -117,3 +117,22 @@ describe('where a name is used', () => {
     expect(result.sites.map(site => [site.path, site.via])).toEqual([['B.cs', 'same-name']]);
   });
 });
+
+describe('references as an agent reads them', () => {
+  it('says each path and reason once and keeps every line', async () => {
+    const { referencesForAgent } = await import('../../../src/services/codeIndex/indexing/queryHelpers.js');
+    const result = referencesForAgent({
+      name: 'run', definition: { id: 'x', path: 'a.ts', line: 3 },
+      sites: [{ path: 'a.ts', line: 3, text: 'function run()', via: 'same-file' }, { path: 'b.ts', line: 1, text: 'run()', via: 'imports-definition' }, { path: 'b.ts', line: 9, text: 'run(1)', via: 'imports-definition' }],
+      totalSites: 3, filesRead: 2, moreFiles: false, basis: 'long',
+    });
+    expect(result.definition).toBe('a.ts:3');
+    expect(result.files).toEqual([
+      { path: 'a.ts', via: 'same-file', lines: [[3, 'function run()']] },
+      { path: 'b.ts', via: 'imports-definition', lines: [[1, 'run()'], [9, 'run(1)']] },
+    ]);
+    expect(result).not.toHaveProperty('totalSites');
+    expect(result).not.toHaveProperty('more');
+    expect(referencesForAgent({ name: 'run', sites: [], totalSites: 7, filesRead: 1, moreFiles: true, basis: '' })).toEqual({ files: [], totalSites: 7, more: true });
+  });
+});

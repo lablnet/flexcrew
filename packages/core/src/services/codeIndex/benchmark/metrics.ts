@@ -23,9 +23,6 @@ export function rankStats(ranks: readonly number[]): RankStats {
   return { asked: ranks.length, top1: found(1), top5: found(5), top10: found(10), mrr: ranks.length ? reciprocal / ranks.length : 0 };
 }
 
-/** A fraction of the queries asked, 0 when none were. */
-export const recall = (hits: number, asked: number): number => (asked ? hits / asked : 0);
-
 /** The 1-based position of the first result that is the target, or 0. */
 export function rankOf<T>(results: readonly T[], isTarget: (result: T) => boolean): number {
   return results.findIndex(isTarget) + 1;

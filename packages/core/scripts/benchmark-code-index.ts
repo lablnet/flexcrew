@@ -13,12 +13,14 @@ import { LANGUAGE_FIXTURES } from '../tests/unit/codeIndex/languageFixtures.js';
 import { CodeIndexTool } from '../src/tools/search/codeIndex.js';
 import { codeIndexFor, controlCodeIndex } from '../src/services/codeIndex/runtime.js';
 import { retrievalMarkdown, summarizeRetrieval, type RetrievalMeasurement } from '../src/services/codeIndex/benchmark/benchmarkReport.js';
+import { commandLine } from './lib/args.js';
 import { agentMarkdown, type AgentRun } from '../src/services/codeIndex/benchmark/agentReport.js';
 import { verifyCodeIndexSqlite } from './code-index-sqlite-check.js';
 import { getProjectSlug } from '../src/paths/flexcrewPaths.js';
 
+const cli = commandLine();
 const args = process.argv.slice(2);
-const option = (name: string, fallback: string) => args.includes(name) ? args[args.indexOf(name) + 1] ?? fallback : fallback;
+const option = cli.option;
 const repetitions = Number(option('--repeat', '3'));
 if (!Number.isInteger(repetitions) || repetitions < 1 || repetitions > 20) throw new Error('--repeat must be between 1 and 20');
 const output = path.resolve(option('--out', '../../artifacts/code-index-benchmark'));

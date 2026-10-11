@@ -93,6 +93,8 @@ jobs:
         run: pnpm --filter @flexcrew/core run benchmark:code-index --languages --out ../../artifacts/code-index-benchmark/languages
       - name: Find symbols with the index and with the regex search
         run: pnpm --filter @flexcrew/core run benchmark:code-index:retrieval --repo ../.. --out ../../artifacts/code-index-benchmark/retrieval
+      - name: Count the tokens an agent reads with and without the index
+        run: pnpm --filter @flexcrew/core run benchmark:code-index:tokens --repo ../.. --out ../../artifacts/code-index-benchmark/tokens
       - name: Measure indexing at 1,000 and 5,000 files
         run: pnpm --filter @flexcrew/core run benchmark:code-index:scale --sizes 1000,5000 --out ../../artifacts/code-index-benchmark/scale
       - name: Measure extraction accuracy per language

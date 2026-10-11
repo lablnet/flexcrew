@@ -189,6 +189,18 @@ Asks for declarations of this repository the ways people ask, and scores the ind
 
 Measured on this repository (2,531 files): both find an exact or lower-case name at rank 1 every time; only the index finds a name given as words or in the other naming style (100% against 0%); for a prefix or a middle piece the index ranks the right file first more often (82% and 86% against 70% and 65%); a median query takes 0.6 ms against 614 ms; neither corrects a typo. The gates are in `benchmark/retrievalReport.ts` (`retrievalFailures`): exact recall@1 at least 99%, words and other style recall@10 at least 95%, absent names at most 2% false positives, and no way of asking where the index ranks worse than the regex search (typos excepted). Time is reported and never gated.
 
+### Tokens an agent reads
+
+```sh
+pnpm --filter @flexcrew/core run benchmark:code-index:tokens --repo ../.. --out ../../artifacts/code-index-benchmark/tokens
+```
+
+Three jobs an agent does constantly, each done with the index off and on, on this repository, counting cl100k_base tokens over everything the tools returned: finding a function and reading all of it (30 functions), seeing what a file contains (12 files), and finding where a name is used (15 names). The targets come from parsing the sources, and each answer is checked for completeness against them: a line from the end of the function is in the reply, every top-level name of the file is listed, every file that uses the name is named. Without the index the agent uses what it would use: regex symbol search then a 60-line read, the whole file, or a text search.
+
+Measured here: finding and reading a function returns 26% fewer tokens, and the index's answer is complete for 30 of 30 functions where the 60-line read is complete for 27 (the baseline stops early on long functions, so a cheap baseline answer is not always a whole one); seeing what a file contains returns 59% fewer (the outline instead of the file); finding where a name is used returns 4% fewer, which is the weak spot: for a name used in one or two places the index's answer costs about what a text search does, and it wins only on names used widely. What the index adds there is not tokens but correctness (no matches in comments, the files that import the definition first) and speed.
+
+The first run of this benchmark showed the index returning 20% more tokens for "where is this used". The agent-facing output of `references` is now grouped by file and drops what is the usual case (`referencesForAgent` in `indexing/queryHelpers.ts`; the service's own result is unchanged). Gates (`tokenFailures`): the index is never less complete than the baseline, is complete for at least 90% of targets, and never returns more than 10% more tokens in total for a job. These are model-free; they do not say what an agent saves in a whole task, which needs the paid runs below.
+
 ### Scale
 
 ```sh

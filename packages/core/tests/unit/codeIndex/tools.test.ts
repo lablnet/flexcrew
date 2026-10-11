@@ -83,7 +83,8 @@ describe('CodeIndexTool and SymbolSearchTool', () => {
     expect(importers.importers.map((r: { path: string }) => r.path)).toContain('caller.ts');
 
     const references = JSON.parse(await indexTool._call({ action: 'references', symbol_id: id, max_chars: 24000, max_tokens: 3000 }));
-    expect(references.sites.some((s: { path: string; via: string }) => s.path === 'caller.ts' && s.via === 'imports-definition')).toBe(true);
+    expect(references.files.some((f: { path: string; via: string; lines: unknown[] }) => f.path === 'caller.ts' && f.via === 'imports-definition' && f.lines.length > 0)).toBe(true);
+    expect(references.definition).toMatch(/^math\.ts:\d+$/);
   });
 
   it('falls back to regex search in SymbolSearchTool when indexing is disabled', async () => {

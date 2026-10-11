@@ -7,6 +7,7 @@
  * one edited file must cost one parse, reopening must cost none, and retrieval and imports must be
  * as accurate as the project was built to be. Times and memory are written to the report.
  */
+import { commandLine } from './lib/args.js';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -14,7 +15,7 @@ import { fileBytes, runScale } from '../src/services/codeIndex/benchmark/scaleRu
 import { scaleFailures, scaleMarkdown, type ScaleResult } from '../src/services/codeIndex/benchmark/scaleReport.js';
 import { SqliteCodeIndexStore } from '../src/services/codeIndex/store/sqliteStore.js';
 
-const argument = (name: string): string | undefined => { const i = process.argv.indexOf(name); return i >= 0 ? process.argv[i + 1] : undefined; };
+const argument = commandLine().value;
 const sizes = (argument('--sizes') ?? '1000,5000').split(',').map(Number).filter(n => Number.isInteger(n) && n > 0);
 const out = argument('--out');
 if (!sizes.length) throw new Error('--sizes needs a comma-separated list of file counts.');

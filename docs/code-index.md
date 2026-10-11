@@ -58,6 +58,25 @@ The CLI uses `FLEXCREW_CODE_INDEX_ENABLED=true` for its global gate; the desktop
 - `code_index` supports `status`, `outline`, `source` and `context`. The context action adds types mentioned in the signature, import module names and likely test paths within `max_tokens`, counted with cl100k_base. Relationships are lexical and filename hints, not compiler-resolved references. Large implementations return an explicit budget warning rather than an incomplete function.
 - `text_search` and `read_file` remain available for configuration, literals, unsupported languages and wider context.
 
+### Storage and search
+
+SQLite holds one row per file (`files`: content hash, size, modification time, when it was read, imports, any recorded problem) and one row per symbol (`symbols`: name, qualified name, kind, a category shared by all languages, language, parser, signature, offsets, lines, whether it looks exported, how deeply it is nested). A project's symbols are never all held in memory: a search, a read of one symbol or an outline is a query, and only a small stamp per file stays in memory for refreshes.
+
+Each symbol also has a row in a full-text index (SQLite FTS5 with the `trigram` tokenizer) over its search keys: the name and the qualified name with every separator removed and lower-cased (`pauseQueue`, `PauseQueue` and `pause_queue` all become `pausequeue`), and the path as separate words. A trigram index stores every three-letter piece of every key, so finding the symbols whose key contains a piece of a name (`essageQue`) reads the index instead of every row. A search piece shorter than three characters cannot use it and is looked for directly. If a SQLite build lacks the tokenizer, every search scans the table; results are the same, only slower.
+
+How a search works (`search/`):
+
+1. The query is split at spaces into terms, each reduced to lower-case letters and digits. A name written in any style is one term, so it must appear whole: `pauseQueue` and `pause_queue` find `pauseQueue`, `PauseQueue` and `pause_queue`, and do not find a symbol that merely has `pause` in its name and `queue` in its folder. Words separated by spaces may appear anywhere in the name, qualified name or path, so `queue pause` finds both. `User.name` finds the member `name` of `User`.
+2. The store returns up to 1,000 candidates in which every term appears, cut by a cheap order (exact name, name prefix, shorter name). A query of several words that finds nothing is retried needing just one of them; a single name is not, because a symbol holding only part of a name is a different thing.
+3. The ranker scores those candidates in one pure function (`search/ranker.ts`): the whole name (with a bonus when typed in the same case), then the start of the name, then a word of the name, then somewhere in the name, then the container, the path and the signature. Small adjustments prefer definitions over variables, exported over private, top-level over nested, source over tests and shorter names over longer ones.
+4. `symbol_search` can narrow a search with `kind` (function, class, interface, enum, type, variable, module), `language`, `path_prefix` and `exported`.
+
+"Exported" is a heuristic per language (an `export` keyword in TypeScript, `pub` in Rust, a capital letter in Go, no leading underscore in Python, no `private`/`protected`/`internal` in Java, C#, Kotlin, Scala, Swift and PHP, not `static` in C and C++). It is used to rank and to filter, never as a statement about what other code can reach. There is no typo tolerance: a misspelled name finds nothing.
+
+Symbol ids are stable: a hash of the file, the kind and the qualified name, with nothing about position or content. Editing a function's body, or moving it, keeps its id, so an id from a search stays usable while the agent edits; `code_index` reads the symbol from the file as it is now (looking at the file again if it changed since it was indexed). Renaming or removing the declaration ends the id, and reading it then says so instead of returning another function. Declarations of one kind and name in a file (overloads) are told apart by their signature, so adding a second overload ends the id of a lone first one.
+
+The TypeScript and JavaScript parser reports functions, methods, constructors, accessors, classes, interfaces, enums, type aliases, namespaces, class properties, and constants and properties that hold a function (as functions). A variable is reported only at the top of a file or a namespace, not inside a function, a block or a loop header, so a search for `result` does not find every local called that.
+
 ### Keeping the index current
 
 There are two kinds of pass, and only one runs at a time.
@@ -135,6 +154,8 @@ pnpm --filter @flexcrew/core run benchmark:code-index --agent --model openai:YOU
 The agent command requires provider credentials in the environment and incurs model usage. It operates only on fresh fixture copies, with bounded turns, a per-run budget and a timeout; it does not change the working repository. Two tasks cover JavaScript queue behavior and TypeScript billing behavior. The hidden checks live outside the agent's workspace, and its tools are limited to search, reading and editing.
 
 Outputs are `artifacts/code-index-benchmark/results.json` and `results.md`; `--out` chooses another directory. The CI **Code index comparison** job runs TypeScript/JavaScript fixtures, multi-language fixtures and FlexCrew repository retrieval and uploads the reports, including failures. The multilingual baseline falls back from symbol search to text search where the existing regex adapter cannot identify a definition. Small files can cost more tokens with index metadata than with direct reads; negative savings stay visible in the report.
+
+`pnpm --filter @flexcrew/core run test:code-index` also runs the store contract (`tests/unit/codeIndex/storeContract.ts`) against the real SQLite store under Electron, with the trigram index and without it. The same cases run against an in-memory store in the unit tests, and a battery of queries must give the same candidates from both, so ranking cannot depend on where the index is kept. `tests/unit/codeIndex/searchQuality.test.ts` asks for the hand-marked declarations of the accuracy corpus in five ways (exact, lower-case, as words, in another naming style, by a prefix or a middle piece) and requires the previous search to be beaten where naming style matters.
 
 Reports include individual successes/failures, response tokens, tool counts, query latency, initial indexing time, the time of a refresh of an unchanged project, fixture update times (through a query and through one changed path), skipped and failed file counts, environment and corpus hashes. Mode order alternates across repetitions. The baseline uses actual `symbol_search` and `read_file` with a 60-line window, not entire-file or entire-repository reads. Token counts include the serialized responses from both calls.
 

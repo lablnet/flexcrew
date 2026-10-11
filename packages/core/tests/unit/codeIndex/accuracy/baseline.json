@@ -1,14 +1,14 @@
 {
   "TypeScript": {
-    "recall": 0.842,
-    "precision": 0.818,
-    "kindAccuracy": 0.889,
+    "recall": 1,
+    "precision": 1,
+    "kindAccuracy": 1,
     "spanAccuracy": 1
   },
   "JavaScript": {
-    "recall": 0.846,
-    "precision": 0.857,
-    "kindAccuracy": 0.917,
+    "recall": 1,
+    "precision": 1,
+    "kindAccuracy": 1,
     "spanAccuracy": 1
   },
   "Python": {

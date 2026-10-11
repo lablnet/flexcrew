@@ -1,4 +1,4 @@
-import type { ParsedCode, CodeSymbol } from '../../types.js';
+import type { ParsedCode, RawSymbol } from '../../types.js';
 import { tokenizeSource, type SourceToken } from './lexer.js';
 
 /**
@@ -8,7 +8,7 @@ import { tokenizeSource, type SourceToken } from './lexer.js';
  */
 export function parseStructuralCode(language: string, filename: string, source: string): ParsedCode {
   const tokens = tokenizeSource(language, source);
-  const symbols: CodeSymbol[] = [];
+  const symbols: RawSymbol[] = [];
   const imports: string[] = [];
   const pairs = new Map<number, number>();
   const stack: number[] = [];
@@ -29,7 +29,7 @@ export function parseStructuralCode(language: string, filename: string, source: 
     const name = tokens[nameIndex]; const first = tokens[startIndex]; const last = tokens[endIndex];
     if (!name || !first || !last || occupied.has(name.start) || !identifier(name)) return;
     occupied.add(name.start);
-    let parent: CodeSymbol | undefined;
+    let parent: RawSymbol | undefined;
     for (const symbol of symbols) if (symbol.start < first.start && symbol.end >= last.end && (!parent || symbol.start > parent.start)) parent = symbol;
     const qualifiedName = parent ? parent.qualifiedName + '.' + name.text : name.text;
     symbols.push({ id: filename + ':' + qualifiedName + ':' + first.start, path: filename, name: name.text, qualifiedName, kind, start: first.start, end: last.end, line: first.line, endLine: last.line, signature: source.slice(first.start, signatureEnd ?? last.end).replace(/\s+/g, ' ').trim().slice(0, 400), language, parser: 'structural' });

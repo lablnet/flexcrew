@@ -6,9 +6,12 @@ import { languageForPath } from '../catalog/languages.js';
 import { CodeIndexPolicy } from '../discovery/indexPolicy.js';
 import { discoverCodeFiles } from '../discovery/walker.js';
 import { FileParseError, ParserWorker } from '../parsing/parserWorker.js';
-import { rankSymbols } from '../search/ranker.js';
-import type { CodeIndexStatus, CodeIndexStore, CodeSymbol, IndexedFile, IndexProblem, ParsedCode } from '../types.js';
+import { CANDIDATE_LIMIT } from '../search/query.js';
+import { rankCandidates, type RankingQuery } from '../search/ranker.js';
+import { queryTerms } from '../search/terms.js';
+import type { CodeIndexStatus, CodeIndexStore, CodeSymbol, FileStamp, IndexedFile, IndexProblem, ParsedCode, StoreChanges, SymbolFilters } from '../types.js';
 import { classifyChange, normalizeChangedPath } from './changes.js';
+import { enrichSymbols } from './enrichSymbols.js';
 import { statUnchanged } from './fileStamp.js';
 
 export const sourceHash = (source: string): string => createHash('sha256').update(source).digest('hex');
@@ -24,7 +27,7 @@ const FULL_CHECK_WITHOUT_WATCHER_MS = 5_000;
 const MAX_REPORTED_PROBLEMS = 50;
 /** The enabled flag is read from disk, so a long run looks at it every so many files, not at every one. */
 const ENABLED_CHECK_EVERY = 64;
-const TYPE_KINDS = ['ClassDeclaration', 'InterfaceDeclaration', 'TypeAliasDeclaration', 'EnumDeclaration'];
+const MAX_TEST_FILES = 5;
 
 export interface CodeIndexDependencies {
   workspace: Workspace;
@@ -38,8 +41,10 @@ export interface CodeIndexDependencies {
 /** What looking at one file found. */
 type FileOutcome =
   /** Its stat proves it unchanged: nothing was read and there is nothing to write. */
-  | { kind: 'kept'; file: IndexedFile }
-  /** New, changed, or the same content with a newer stamp: write it. */
+  | { kind: 'kept'; stamp: FileStamp }
+  /** The same content under a newer stamp: only the stamp is written. */
+  | { kind: 'restamped'; stamp: FileStamp }
+  /** New or changed content, parsed: write it with its symbols. */
   | { kind: 'indexed'; file: IndexedFile }
   /** Present but not searchable and not stored: too large, or unreadable. */
   | { kind: 'skipped'; problem: IndexProblem }
@@ -52,7 +57,8 @@ type FileOutcome =
  * Two ways of keeping the index current, both through one run at a time: a full pass walks the
  * project and looks at every file (stat first, so an unchanged file is never read), and a path
  * pass looks only at the files a watcher event named. A parser failure on one file is recorded
- * and the file skipped; it never stops the pass.
+ * and the file skipped; it never stops the pass. Symbols live in the store and are fetched by
+ * query; only a small stamp per file is kept in memory.
  */
 export class CodeIndexService {
   private store?: CodeIndexStore;
@@ -63,8 +69,8 @@ export class CodeIndexService {
   private watcher?: FSWatcher;
   private debounce?: ReturnType<typeof setTimeout>;
   private idle?: ReturnType<typeof setTimeout>;
-  private snapshot?: IndexedFile[];
-  private byPath = new Map<string, IndexedFile>();
+  /** What is known of each file, without its symbols. Undefined until the first pass has finished. */
+  private stamps?: Map<string, FileStamp>;
   /** Files left out of the index (too large, unreadable), by path. */
   private skippedProblems = new Map<string, IndexProblem>();
   /** Changed paths a watcher reported and no pass has looked at yet. */
@@ -120,7 +126,7 @@ export class CodeIndexService {
   /** Look at what changed: the named paths when there are few, otherwise the whole project. */
   private flush(): Promise<void> {
     const paths = [...this.pending];
-    const full = this.needFull || !this.snapshot || paths.length > MAX_INCREMENTAL_PATHS;
+    const full = this.needFull || !this.stamps || paths.length > MAX_INCREMENTAL_PATHS;
     this.pending.clear();
     this.needFull = false;
     return full ? this.refresh() : this.refreshPaths(paths);
@@ -145,7 +151,7 @@ export class CodeIndexService {
     if (this.stopping) await this.stopping;
     if (!this.deps.enabled() || this.deps.workspace.remote) return;
     while (this.run) await this.run.promise.catch(() => undefined);
-    if (!this.snapshot) return this.refresh();
+    if (!this.stamps) return this.refresh();
     return this.begin(false, signal => this.applyPaths(paths, signal));
   }
 
@@ -172,7 +178,7 @@ export class CodeIndexService {
    * Decide what is true of one file. The ignore rules and the stat come first; the file is read
    * only when the stat does not prove it unchanged, and parsed only when its content did change.
    */
-  private async indexFile(path: string, old: IndexedFile | undefined, policy: CodeIndexPolicy, force: boolean, signal: AbortSignal): Promise<FileOutcome> {
+  private async indexFile(path: string, old: FileStamp | undefined, policy: CodeIndexPolicy, force: boolean, signal: AbortSignal): Promise<FileOutcome> {
     const ws = this.deps.workspace;
     if (!policy.allows(path)) return { kind: 'gone' };
     let stat;
@@ -180,23 +186,23 @@ export class CodeIndexService {
     catch (error) { return (error as NodeJS.ErrnoException).code === 'ENOENT' ? { kind: 'gone' } : { kind: 'skipped', problem: { path, reason: 'unreadable' } }; }
     if (!stat.isFile()) return { kind: 'gone' };
     if (stat.size > MAX_FILE_BYTES) return { kind: 'skipped', problem: { path, reason: 'too-large' } };
-    if (!force && old && statUnchanged(old, stat)) return { kind: 'kept', file: old };
+    if (!force && old && statUnchanged(old, stat)) return { kind: 'kept', stamp: old };
     // Taken before the read, so an edit made after it always has a later modification time.
     const indexedAt = this.now();
     const source = ws.readFile(path);
     if (source.startsWith('[ERROR]')) return { kind: 'skipped', problem: { path, reason: 'unreadable' } };
     const hash = sourceHash(source);
-    const stamp = { size: stat.size, mtimeMs: stat.mtimeMs, indexedAt };
+    const stamp: FileStamp = { path, hash, size: stat.size, mtimeMs: stat.mtimeMs, indexedAt };
     // The same content under a new stamp: only the stamp moves, so the file is not parsed again.
-    if (!force && old && old.hash === hash) return { kind: 'indexed', file: { ...old, ...stamp } };
-    if (source.includes('\0')) return { kind: 'indexed', file: { path, hash, ...stamp, symbols: [], imports: [], problem: { reason: 'binary' } } };
+    if (!force && old && old.hash === hash) return { kind: 'restamped', stamp: { ...old, ...stamp } };
+    if (source.includes('\0')) return { kind: 'indexed', file: { ...stamp, symbols: [], imports: [], problem: { reason: 'binary' } } };
     try {
       const parsed = await (this.deps.parse ?? this.parser.parse.bind(this.parser))(path, source, signal);
-      return { kind: 'indexed', file: { path, hash, ...stamp, imports: parsed.imports, symbols: parsed.symbols.map(symbol => ({ ...symbol, id: sourceHash(`${symbol.id}:${hash}`).slice(0, 24) })) } };
+      return { kind: 'indexed', file: { ...stamp, imports: parsed.imports, symbols: enrichSymbols(path, parsed.symbols) } };
     } catch (error) {
       // One file the parser cannot read is a fact about that file. Keep it, without symbols, so it
       // is not read and parsed again until it changes; anything else (cancelled, no worker) is not.
-      if (error instanceof FileParseError) return { kind: 'indexed', file: { path, hash, ...stamp, symbols: [], imports: [], problem: { reason: 'parse-failed', detail: error.reason } } };
+      if (error instanceof FileParseError) return { kind: 'indexed', file: { ...stamp, symbols: [], imports: [], problem: { reason: 'parse-failed', detail: error.reason } } };
       throw error;
     }
   }
@@ -204,23 +210,24 @@ export class CodeIndexService {
   private async reconcile(force: boolean, signal: AbortSignal): Promise<void> {
     const ws = this.deps.workspace;
     this.statusValue = { ...this.statusValue, state: 'indexing', processed: 0, total: 0, skipped: 0, failed: 0, problems: [], error: undefined };
-    this.store ??= this.deps.openStore();
+    const store = this.store ??= this.deps.openStore();
     this.pending.clear();
     this.needFull = false;
     // What the index already knows: the last pass's result, or the store's rows after a restart.
-    const previous = this.snapshot ? this.byPath : new Map(this.store.files().map(file => [file.path, file]));
+    const previous = this.stamps ?? new Map(store.stamps().map(stamp => [stamp.path, stamp] as const));
     const policy = new CodeIndexPolicy(ws);
     const candidates = await discoverCodeFiles(ws, policy, signal);
     this.statusValue = { ...this.statusValue, total: candidates.length };
-    const next: IndexedFile[] = [];
-    const upserts: IndexedFile[] = [];
+    const next = new Map<string, FileStamp>();
+    const changes: StoreChanges = { upserts: [], restamps: [], removals: [] };
     const skipped = new Map<string, IndexProblem>();
     for (const path of candidates) {
       signal.throwIfAborted();
       if (this.statusValue.processed % ENABLED_CHECK_EVERY === 0 && !this.deps.enabled()) throw new Error('Code indexing disabled');
       const outcome = await this.indexFile(path, previous.get(path), policy, force, signal);
-      if (outcome.kind === 'kept') next.push(outcome.file);
-      else if (outcome.kind === 'indexed') { next.push(outcome.file); upserts.push(outcome.file); }
+      if (outcome.kind === 'kept') next.set(path, outcome.stamp);
+      else if (outcome.kind === 'restamped') { next.set(path, outcome.stamp); changes.restamps.push(outcome.stamp); }
+      else if (outcome.kind === 'indexed') { next.set(path, stampOf(outcome.file)); changes.upserts.push(outcome.file); }
       else if (outcome.kind === 'skipped') skipped.set(path, outcome.problem);
       this.statusValue.processed++;
       this.statusValue.skipped = skipped.size;
@@ -229,21 +236,21 @@ export class CodeIndexService {
     }
     signal.throwIfAborted();
     if (!this.deps.enabled()) throw new Error('Code indexing disabled');
-    const kept = new Set(next.map(file => file.path));
-    const removals = [...previous.keys()].filter(path => !kept.has(path));
-    if (upserts.length || removals.length) this.store.update(upserts, removals);
+    changes.removals = [...previous.keys()].filter(path => !next.has(path));
+    if (changes.upserts.length || changes.restamps.length || changes.removals.length) store.update(changes);
     this.publish(next, skipped, true);
   }
 
   /** The files these events named, and nothing else. Anything it cannot judge from a path alone is left to a full pass. */
   private async applyPaths(paths: readonly string[], signal: AbortSignal): Promise<void> {
     const ws = this.deps.workspace;
+    const store = this.store!;
     const policy = new CodeIndexPolicy(ws);
-    const files = new Map(this.byPath);
+    const stamps = new Map(this.stamps);
     const skipped = new Map(this.skippedProblems);
-    const upserts: IndexedFile[] = [];
+    const changes: StoreChanges = { upserts: [], restamps: [], removals: [] };
     const removals = new Set<string>();
-    const forget = (path: string) => { if (files.delete(path)) removals.add(path); skipped.delete(path); };
+    const forget = (path: string) => { if (stamps.delete(path)) removals.add(path); skipped.delete(path); };
     for (const path of new Set(paths)) {
       signal.throwIfAborted();
       if (!languageForPath(path)) {
@@ -252,85 +259,109 @@ export class CodeIndexService {
         let isDirectory: boolean | undefined;
         try { isDirectory = ws.io.detailsSync(ws.resolve(path)).isDirectory(); } catch { /* It is gone. */ }
         if (isDirectory) return this.reconcile(false, signal);
-        if (isDirectory === undefined) for (const known of [...files.keys(), ...skipped.keys()]) if (known.startsWith(path + '/')) forget(known);
+        if (isDirectory === undefined) for (const known of [...stamps.keys(), ...skipped.keys()]) if (known.startsWith(path + '/')) forget(known);
         continue;
       }
-      const outcome = await this.indexFile(path, files.get(path), policy, false, signal);
+      const outcome = await this.indexFile(path, stamps.get(path), policy, false, signal);
       if (outcome.kind === 'gone') forget(path);
       else if (outcome.kind === 'skipped') { forget(path); skipped.set(path, outcome.problem); }
-      else { skipped.delete(path); if (outcome.kind === 'indexed') { files.set(path, outcome.file); upserts.push(outcome.file); } }
+      else {
+        skipped.delete(path);
+        if (outcome.kind === 'restamped') { stamps.set(path, outcome.stamp); changes.restamps.push(outcome.stamp); }
+        else if (outcome.kind === 'indexed') { stamps.set(path, stampOf(outcome.file)); changes.upserts.push(outcome.file); }
+      }
     }
     signal.throwIfAborted();
     if (!this.deps.enabled()) throw new Error('Code indexing disabled');
     // A file that came back after being forgotten in the same pass is an upsert, not a removal.
-    for (const file of upserts) removals.delete(file.path);
-    if (upserts.length || removals.size) this.store!.update(upserts, [...removals]);
-    this.publish([...files.values()].sort((a, b) => a.path.localeCompare(b.path)), skipped, false);
+    for (const path of stamps.keys()) removals.delete(path);
+    changes.removals = [...removals];
+    if (changes.upserts.length || changes.restamps.length || changes.removals.length) store.update(changes);
+    this.publish(stamps, skipped, false);
   }
 
   /** Make a finished pass the state of the index. `full` also marks the time of the last complete walk. */
-  private publish(files: IndexedFile[], skipped: Map<string, IndexProblem>, full: boolean): void {
-    this.snapshot = files;
-    this.byPath = new Map(files.map(file => [file.path, file]));
+  private publish(stamps: Map<string, FileStamp>, skipped: Map<string, IndexProblem>, full: boolean): void {
+    this.stamps = stamps;
     this.skippedProblems = skipped;
     if (full) this.fullCheckedAt = this.now();
-    const recorded = files.filter(file => file.problem);
-    const failed = recorded.filter(file => file.problem!.reason === 'parse-failed');
-    const problems = [...skipped.values(), ...recorded.map(file => ({ path: file.path, ...file.problem! }))].sort((a, b) => a.path.localeCompare(b.path));
+    const recorded = [...stamps.values()].filter(stamp => stamp.problem);
+    const failed = recorded.filter(stamp => stamp.problem!.reason === 'parse-failed');
+    const problems = [...skipped.values(), ...recorded.map(stamp => ({ path: stamp.path, ...stamp.problem! }))].sort((a, b) => a.path.localeCompare(b.path));
     this.statusValue = {
       ...this.statusValue, state: 'ready', error: undefined, updatedAt: new Date().toISOString(),
-      files: files.length - recorded.length, symbols: files.reduce((sum, file) => sum + file.symbols.length, 0),
+      files: stamps.size - recorded.length, symbols: this.store!.symbolCount(),
       skipped: problems.length - failed.length, failed: failed.length, problems: problems.slice(0, MAX_REPORTED_PROBLEMS),
     };
   }
 
-  async search(query: string, limit = 30): Promise<CodeSymbol[]> {
+  /**
+   * Find symbols. The words of the query are matched against names (whatever the naming style),
+   * qualified names and paths, and the best of what matches is ranked. `filters` narrow the
+   * search to some kinds, languages, a folder or the exported symbols.
+   */
+  async search(query: string, limit = 30, filters: SymbolFilters = {}): Promise<CodeSymbol[]> {
     if (!this.deps.enabled()) return [];
     await this.ensureReady();
     if (!this.deps.enabled()) return [];
-    if (!query.trim()) return [];
-    let results = rankSymbols(this.snapshot ?? [], query, limit);
+    const terms = queryTerms(query);
+    if (!terms.length) return [];
+    const ranking: RankingQuery = { terms, raw: query };
+    let results = this.rank(ranking, limit, filters);
     if (!results.length) {
       // Nothing found may mean a file nobody was told about: one full look settles it.
       await this.refresh();
-      return rankSymbols(this.snapshot ?? [], query, limit);
+      return this.rank(ranking, limit, filters);
     }
     const stale = this.staleFiles(results.map(symbol => symbol.path));
     if (stale.length) {
       await this.refreshPaths(stale);
-      results = rankSymbols(this.snapshot ?? [], query, limit);
+      results = this.rank(ranking, limit, filters);
     }
     return results;
+  }
+
+  /**
+   * Every term must match. A query of several separate words (`queue pause`) that finds nothing
+   * is retried needing only one of them; a single name (`pauseQueue`) is not, since a symbol
+   * that holds only part of a name is a different thing, and finding none is the honest answer.
+   */
+  private rank(query: RankingQuery, limit: number, filters: SymbolFilters): CodeSymbol[] {
+    const store = this.store;
+    if (!store) return [];
+    let candidates = store.search({ ...filters, terms: query.terms, mode: 'all', limit: CANDIDATE_LIMIT });
+    if (!candidates.length && query.terms.length > 1) candidates = store.search({ ...filters, terms: query.terms, mode: 'any', limit: CANDIDATE_LIMIT });
+    return rankCandidates(candidates, query, limit);
   }
 
   private async ensureReady(): Promise<void> {
     const interval = this.watcher ? FULL_CHECK_WITH_WATCHER_MS : FULL_CHECK_WITHOUT_WATCHER_MS;
     // Without OS watching every query reconciles. A periodic full check also bounds missed events.
     if (this.run) await this.run.promise;
-    else if (!this.snapshot || this.needFull || !this.watcher || this.now() - this.fullCheckedAt > interval) await this.refresh();
+    else if (!this.stamps || this.needFull || !this.watcher || this.now() - this.fullCheckedAt > interval) await this.refresh();
     if (this.needFull || this.pending.size) await this.flush();
   }
 
   /** The paths among these whose file is not what the index read. */
   private staleFiles(paths: readonly string[]): string[] {
     const policy = new CodeIndexPolicy(this.deps.workspace);
-    return [...new Set(paths)].filter(path => !this.isCurrent(this.byPath.get(path), policy));
+    return [...new Set(paths)].filter(path => !this.isCurrent(this.stamps?.get(path), policy));
   }
 
   /** Whether the file on disk is the one the index read. A stat that proves it spares the read. */
-  private isCurrent(file: IndexedFile | undefined, policy: CodeIndexPolicy): boolean {
-    if (!file || !policy.allows(file.path)) return false;
+  private isCurrent(stamp: FileStamp | undefined, policy: CodeIndexPolicy): boolean {
+    if (!stamp || !policy.allows(stamp.path)) return false;
     const ws = this.deps.workspace;
-    try { if (statUnchanged(file, ws.io.detailsSync(ws.resolve(file.path)))) return true; }
+    try { if (statUnchanged(stamp, ws.io.detailsSync(ws.resolve(stamp.path)))) return true; }
     catch { return false; }
-    return this.readCurrent(file, policy) !== undefined;
+    return this.readCurrent(stamp, policy) !== undefined;
   }
 
   /** The file's source if it is exactly what the index read, otherwise undefined. */
-  private readCurrent(file: IndexedFile, policy: CodeIndexPolicy): string | undefined {
-    if (!policy.allows(file.path)) return undefined;
-    const source = this.deps.workspace.readFile(file.path);
-    return !source.startsWith('[ERROR]') && sourceHash(source) === file.hash ? source : undefined;
+  private readCurrent(stamp: FileStamp, policy: CodeIndexPolicy): string | undefined {
+    if (!policy.allows(stamp.path)) return undefined;
+    const source = this.deps.workspace.readFile(stamp.path);
+    return !source.startsWith('[ERROR]') && sourceHash(source) === stamp.hash ? source : undefined;
   }
 
   async outline(path: string): Promise<CodeSymbol[]> {
@@ -339,52 +370,60 @@ export class CodeIndexService {
     const ws = this.deps.workspace;
     const clean = normalizeChangedPath(ws.path.normalize(path));
     if (ws.path.isAbsolute(clean) || clean === '..' || clean.startsWith('../')) return [];
-    if (!this.isCurrent(this.byPath.get(clean), new CodeIndexPolicy(ws))) await this.refreshPaths([clean]);
-    return this.deps.enabled() ? this.byPath.get(clean)?.symbols ?? [] : [];
+    if (!this.isCurrent(this.stamps?.get(clean), new CodeIndexPolicy(ws))) await this.refreshPaths([clean]);
+    return this.deps.enabled() ? this.store?.symbolsOf(clean) ?? [] : [];
   }
 
-  /** An outdated id fails explicitly: shifted offsets must never retrieve a different function. */
+  /**
+   * The exact source of a symbol, from the file as it is now. An id outlives edits that leave the
+   * declaration where it is by name, so a file changed since it was indexed is looked at again
+   * and the symbol is read at its new place. An id whose declaration was renamed or removed fails
+   * explicitly: shifted offsets must never retrieve a different function.
+   */
   async source(id: string): Promise<{ symbol: CodeSymbol; source: string; hash: string }> {
     if (!this.deps.enabled()) throw new Error('Code indexing is disabled. Use read_file.');
     await this.ensureReady();
     if (!this.deps.enabled()) throw new Error('Code indexing is disabled.');
     const policy = new CodeIndexPolicy(this.deps.workspace);
-    for (const file of this.snapshot ?? []) {
-      const symbol = file.symbols.find(item => item.id === id);
-      if (!symbol) continue;
-      const source = this.readCurrent(file, policy);
+    let symbol = this.store?.symbolById(id);
+    if (!symbol) throw new Error('Symbol no longer exists. Search again.');
+    let stamp = this.stamps?.get(symbol.path);
+    let source = stamp && this.readCurrent(stamp, policy);
+    if (source === undefined) {
+      await this.refreshPaths([symbol.path]);
+      symbol = this.store?.symbolById(id);
+      if (!symbol) throw new Error('Symbol no longer exists. Search again.');
+      stamp = this.stamps?.get(symbol.path);
+      source = stamp && this.readCurrent(stamp, policy);
       if (source === undefined) throw new Error('Source changed. Search again before reading this symbol.');
-      return { symbol, source: source.slice(symbol.start, symbol.end), hash: file.hash };
     }
-    throw new Error('Symbol no longer exists. Search again.');
+    return { symbol, source: source.slice(symbol.start, symbol.end), hash: stamp!.hash };
   }
 
   /** Bounded, source-attributed context. Related types are lexical hints, not resolved references. */
   async context(id: string, maxTokens: number): Promise<string> {
     const anchor = await this.source(id);
-    const files = this.snapshot!;
-    const file = files.find(file => file.path === anchor.symbol.path)!;
+    const store = this.store!;
+    const path = anchor.symbol.path;
     const names = new Set(anchor.symbol.signature.match(/\b[A-Z][A-Za-z0-9_]*\b/g) ?? []);
     const snippets = [anchor];
-    const stem = this.deps.workspace.path.basename(file.path).replace(/\.[^.]+$/, '');
-    const testCandidates = files.filter(candidate => {
-      const name = this.deps.workspace.path.basename(candidate.path);
-      return name.startsWith(stem + '.test.') || name.startsWith(stem + '.spec.');
-    }).slice(0, 5).map(candidate => candidate.path);
-    const bundle = { anchor: id, relationBasis: 'signature names and test filenames; verify ambiguous relationships', imports: file.imports, testCandidates, snippets, omitted: 0 };
+    const stem = this.deps.workspace.path.basename(path).replace(/\.[^.]+$/, '');
+    const bundle = { anchor: id, relationBasis: 'signature names and test filenames; verify ambiguous relationships', imports: store.importsOf(path) ?? [], testCandidates: store.testFilesFor(stem, MAX_TEST_FILES), snippets, omitted: 0 };
     if (estimateTokens(JSON.stringify(bundle), 'openai') > maxTokens - 16) {
-      return JSON.stringify({ anchor: id, path: file.path, exceedsBudget: true, message: 'Implementation exceeds the context budget. Use source or read_file with line ranges.' });
+      return JSON.stringify({ anchor: id, path, exceedsBudget: true, message: 'Implementation exceeds the context budget. Use source or read_file with line ranges.' });
     }
     const policy = new CodeIndexPolicy(this.deps.workspace);
-    for (const candidate of files) {
-      for (const symbol of candidate.symbols) {
-        if (!names.has(symbol.name) || !TYPE_KINDS.includes(symbol.kind) || symbol.id === id) continue;
-        const source = this.readCurrent(candidate, policy);
-        if (source === undefined) { bundle.omitted++; continue; }
-        const item = { symbol, source: source.slice(symbol.start, symbol.end), hash: candidate.hash };
-        snippets.push(item);
-        if (estimateTokens(JSON.stringify(bundle), 'openai') > maxTokens - 16) { snippets.pop(); bundle.omitted++; }
+    const sources = new Map<string, string | undefined>();
+    for (const symbol of store.typesNamed([...names])) {
+      if (symbol.id === id) continue;
+      if (!sources.has(symbol.path)) {
+        const stamp = this.stamps?.get(symbol.path);
+        sources.set(symbol.path, stamp && this.readCurrent(stamp, policy));
       }
+      const source = sources.get(symbol.path);
+      if (source === undefined) { bundle.omitted++; continue; }
+      snippets.push({ symbol, source: source.slice(symbol.start, symbol.end), hash: this.stamps!.get(symbol.path)!.hash });
+      if (estimateTokens(JSON.stringify(bundle), 'openai') > maxTokens - 16) { snippets.pop(); bundle.omitted++; }
     }
     return JSON.stringify(bundle);
   }
@@ -406,11 +445,16 @@ export class CodeIndexService {
     this.parser.close();
     this.store?.close();
     this.store = undefined;
-    this.snapshot = undefined;
-    this.byPath = new Map();
+    this.stamps = undefined;
     this.skippedProblems = new Map();
     this.pending.clear();
     this.needFull = false;
     this.statusValue = { ...this.statusValue, state: 'idle' };
   }
+}
+
+/** The stamp of a file that was just parsed. */
+function stampOf(file: IndexedFile): FileStamp {
+  const { symbols: _symbols, imports: _imports, ...stamp } = file;
+  return stamp;
 }

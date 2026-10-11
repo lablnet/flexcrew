@@ -1,5 +1,11 @@
-/** Source offsets are UTF-16 offsets, matching TypeScript and String.slice, never byte offsets. */
-export interface CodeSymbol {
+import type { SymbolCategory } from './catalog/symbolKinds.js';
+
+/**
+ * A declaration as a parser reports it. Source offsets are UTF-16 offsets, matching TypeScript
+ * and String.slice, never byte offsets. The `id` is the parser's own and is replaced by a stable
+ * one before the symbol is stored.
+ */
+export interface RawSymbol {
   language?: string;
   /** The parser that actually read the file, which can be the structural fallback. */
   parser?: 'typescript' | 'tree-sitter' | 'structural';
@@ -16,8 +22,25 @@ export interface CodeSymbol {
 }
 
 export interface ParsedCode {
-  symbols: CodeSymbol[];
+  symbols: RawSymbol[];
   imports: string[];
+}
+
+/** A symbol as the index stores and returns it. */
+export interface CodeSymbol extends RawSymbol {
+  language: string;
+  parser: 'typescript' | 'tree-sitter' | 'structural';
+  /**
+   * Names the same declaration across edits: it depends on the file, the kind and the qualified
+   * name, never on offsets or content, so a body edit keeps the id and a rename ends it.
+   */
+  id: string;
+  /** The kind, grouped the same way for every language. */
+  category: SymbolCategory;
+  /** Whether it is likely part of the file's public surface. A heuristic per language, used to rank. */
+  exported: boolean;
+  /** How many declarations contain it: 0 for a top-level one. */
+  depth: number;
 }
 
 /** Why a file is not searchable. `too-large` and `unreadable` files are not stored; the others are. */
@@ -31,18 +54,24 @@ export interface IndexProblem {
 }
 
 /**
- * What the index remembers about one file. `size`, `mtimeMs` and `indexedAt` (when its content
- * was read) let a later check skip reading a file whose stat has not changed. A file that could
- * not be parsed or is binary is kept with no symbols and a `problem`, so it is not read and
- * parsed again until its content changes.
+ * What the index remembers about a file besides its symbols. `size`, `mtimeMs` and `indexedAt`
+ * (when its content was read) let a later check skip reading a file whose stat has not changed.
+ * A file that could not be parsed or is binary is kept with no symbols and a `problem`, so it is
+ * not read and parsed again until its content changes.
  */
-export interface IndexedFile extends ParsedCode {
+export interface FileStamp {
   path: string;
   hash: string;
   size: number;
   mtimeMs: number;
   indexedAt: number;
   problem?: Pick<IndexProblem, 'reason' | 'detail'>;
+}
+
+/** A file with everything found in it, as it is written to the store. */
+export interface IndexedFile extends FileStamp {
+  symbols: CodeSymbol[];
+  imports: string[];
 }
 
 export interface CodeIndexStatus {
@@ -65,12 +94,57 @@ export interface CodeIndexStatus {
   error?: string;
 }
 
+/** Limits on what a search returns. Every set given must match: a symbol is in all of them. */
+export interface SymbolFilters {
+  categories?: readonly SymbolCategory[];
+  languages?: readonly string[];
+  /** A folder or file path relative to the project root. */
+  pathPrefix?: string;
+  exportedOnly?: boolean;
+}
+
+/**
+ * Which symbols to fetch for ranking. `terms` are lower-case letters and digits only (see
+ * `search/terms.ts`). A term matches a symbol that holds it inside its name, its qualified name
+ * or its path. `all` needs every term, `any` needs one.
+ */
+export interface SymbolQuery extends SymbolFilters {
+  terms: readonly string[];
+  mode: 'all' | 'any';
+  /** The most symbols to return: a pre-ranked cut, finished by the ranker. */
+  limit: number;
+}
+
+/** A change to the store, applied as one transaction. */
+export interface StoreChanges {
+  /** New or changed files, with their symbols; any symbols the store held for them are replaced. */
+  upserts: IndexedFile[];
+  /** Files whose content is unchanged and only their stamp moved. */
+  restamps: FileStamp[];
+  /** Files to forget, with their symbols. */
+  removals: string[];
+}
+
+/**
+ * Where the index keeps what it found. Everything a search, a read or a refresh needs is a query
+ * here, so a project's symbols never have to be held in memory all at once.
+ */
 export interface CodeIndexStore {
-  files(): IndexedFile[];
-  /** Make the store hold exactly these files. */
-  replace(files: IndexedFile[]): void;
-  /** Add or change some files and forget others, in one transaction. */
-  update(upserts: IndexedFile[], removals: string[]): void;
+  /** Every file the store knows, without its symbols. */
+  stamps(): FileStamp[];
+  /** The imports of one file. */
+  importsOf(path: string): string[] | undefined;
+  update(changes: StoreChanges): void;
+  /** Candidates for a query, best first by a cheap order: exact name, name prefix, shorter name. */
+  search(query: SymbolQuery): CodeSymbol[];
+  symbolById(id: string): CodeSymbol | undefined;
+  /** The symbols of a file, in source order. */
+  symbolsOf(path: string): CodeSymbol[];
+  /** Type-like symbols (classes, interfaces, enums, type aliases) with one of these names. */
+  typesNamed(names: readonly string[]): CodeSymbol[];
+  /** Test files that sit beside a source file called `stem` (`stem.test.*`, `stem.spec.*`), at most `limit`. */
+  testFilesFor(stem: string, limit: number): string[];
+  symbolCount(): number;
   close(): void;
 }
 

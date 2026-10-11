@@ -1,4 +1,7 @@
-import type { CodeSymbol } from '../types.js';
+import { SYMBOL_CATEGORIES, categoryOfKind, type SymbolCategory } from '../catalog/symbolKinds.js';
+import type { RawSymbol } from '../types.js';
+
+export { SYMBOL_CATEGORIES, categoryOfKind, type SymbolCategory };
 
 /**
  * Extraction accuracy: how many of the declarations a person marked in a source file the parser
@@ -18,8 +21,6 @@ import type { CodeSymbol } from '../types.js';
  * Haskell type signature above its definition). Marks are removed before the parser sees the file;
  * line numbers do not change.
  */
-export const SYMBOL_CATEGORIES = ['function', 'class', 'interface', 'enum', 'type', 'variable', 'module'] as const;
-export type SymbolCategory = typeof SYMBOL_CATEGORIES[number];
 
 export interface ExpectedSymbol {
   name: string;
@@ -82,22 +83,11 @@ export function parseAnnotatedSource(text: string): AnnotatedSource {
   return { source: lines.join('\n'), expected };
 }
 
-const CATEGORY_OF_KIND: Record<string, SymbolCategory> = {
-  FunctionDeclaration: 'function', MethodDeclaration: 'function', GetAccessor: 'function', SetAccessor: 'function', Constructor: 'function',
-  ClassDeclaration: 'class', InterfaceDeclaration: 'interface', EnumDeclaration: 'enum', TypeAliasDeclaration: 'type',
-  VariableDeclaration: 'variable', PropertyDeclaration: 'variable', ModuleDeclaration: 'module',
-};
-
-/** The category a parser's kind belongs to; a kind it does not know is its own lower-cased name. */
-export function categoryOfKind(kind: string): string {
-  return CATEGORY_OF_KIND[kind] ?? kind.toLowerCase();
-}
-
 /**
  * The line a reported symbol's name is on. Parsers disagree about where a declaration starts
  * (a decorator, `export`, a return type on the line above), but not about where its name is.
  */
-export function nameLineOf(source: string, symbol: Pick<CodeSymbol, 'name' | 'start' | 'end' | 'line'>): number {
+export function nameLineOf(source: string, symbol: Pick<RawSymbol, 'name' | 'start' | 'end' | 'line'>): number {
   const span = source.slice(symbol.start, symbol.end);
   const escaped = symbol.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const match = new RegExp(`(?<![\\p{L}\\p{N}_$])${escaped}(?![\\p{L}\\p{N}_$])`, 'u').exec(span);
@@ -126,7 +116,7 @@ export interface FileAccuracy {
 }
 
 /** Compare what a parser reported for one file with the file's marks. */
-export function scoreFile(annotated: AnnotatedSource, symbols: readonly CodeSymbol[]): FileAccuracy {
+export function scoreFile(annotated: AnnotatedSource, symbols: readonly RawSymbol[]): FileAccuracy {
   const result: FileAccuracy = { required: annotated.expected.filter(item => !item.optional).length, found: 0, reported: symbols.length, correct: 0, kindCorrect: 0, spanChecked: 0, spanCorrect: 0, missed: [], unexpected: [], wrongKind: [], wrongSpan: [] };
   const unmatched = new Set(annotated.expected);
   for (const symbol of symbols) {

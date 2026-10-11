@@ -20,9 +20,12 @@ export function watchCheckLine(watch: LogWatch): string {
     const base = `command -v journalctl >/dev/null 2>&1 || { echo 'This machine has no journald (journalctl).' >&2; exit ${NO_SYSTEMD_EXIT}; }; journalctl -u ${unit} --no-pager -o short-iso --show-cursor`;
     const cursor = watch.cursor?.kind === 'journal' ? watch.cursor.cursor : null;
     // `tail -c` keeps the end, where journalctl prints the cursor of the last entry shown.
-    if (cursor) return `${base} --after-cursor ${shellQuote(cursor)} | tail -c ${max}`;
+    // journalctl runs first on its own, so its exit code (a cursor the journal no longer has, no
+    // permission) is the check's, not that of the `tail` it is piped into.
+    const run = (args: string) => `out=$(${base} ${args}) || exit $?; printf '%s\\n' "$out" | tail -c ${max}`;
+    if (cursor) return run(`--after-cursor ${shellQuote(cursor)}`);
     // Checked before but the journal had no entry to take a cursor from: everything since then.
-    if (watch.lastCheckedAt) return `${base} --since @${Math.floor(Date.parse(watch.lastCheckedAt) / 1000)} | tail -c ${max}`;
+    if (watch.lastCheckedAt) return run(`--since @${Math.floor(Date.parse(watch.lastCheckedAt) / 1000)}`);
     // First check: the newest entry only, to learn where the journal ends now.
     return `${base} -n 1`;
   }
@@ -62,7 +65,7 @@ export function readCheck(watch: LogWatch, output: string): CheckReading | null 
     // Nothing new prints no cursor: the previous one still holds.
     const cursor: WatchCursor | undefined = last ? { kind: 'journal', cursor: last[1]! } : watch.cursor;
     const first = !watch.cursor && !watch.lastCheckedAt;
-    return { lines: first ? [] : entries, cursor, skipped: text.length >= LOG_WATCH_LIMITS.bytesPerCheck };
+    return { lines: first ? [] : entries, cursor, skipped: Buffer.byteLength(text, 'utf8') >= LOG_WATCH_LIMITS.bytesPerCheck };
   }
   const newline = text.indexOf('\n');
   const head = FILE_HEADER.exec(newline < 0 ? text : text.slice(0, newline));

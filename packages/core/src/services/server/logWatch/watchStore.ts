@@ -27,16 +27,36 @@ export const defaultLogWatchStore = (): LogWatchStore => new LogWatchStore(path.
 export class LogWatchStore {
   constructor(private readonly file: string) {}
 
+  /**
+   * The watches and alerts. A missing file is an empty list; a damaged file reads as empty and is
+   * set aside on the next change (`damaged`); any other failure to read (a lock from a virus scanner,
+   * say) throws, so a change can never overwrite the watches with an empty list.
+   */
   read(): WatchFile {
+    return this.load().data;
+  }
+
+  private load(): { data: WatchFile; damaged: boolean } {
+    let text: string;
     try {
-      const raw = JSON.parse(fs.readFileSync(this.file, 'utf8')) as { watches?: unknown[]; alerts?: unknown[] };
-      return {
+      text = fs.readFileSync(this.file, 'utf8');
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { data: { watches: [], alerts: [] }, damaged: false };
+      throw new Error(`The log watches could not be read: ${(error as Error).message}`);
+    }
+    let raw: { watches?: unknown[]; alerts?: unknown[] };
+    try {
+      raw = JSON.parse(text) as { watches?: unknown[]; alerts?: unknown[] };
+    } catch {
+      return { data: { watches: [], alerts: [] }, damaged: true };
+    }
+    return {
+      data: {
         watches: (Array.isArray(raw.watches) ? raw.watches : []).map(parseStoredWatch).filter((w): w is LogWatch => !!w).slice(0, LOG_WATCH_LIMITS.watches),
         alerts: (Array.isArray(raw.alerts) ? raw.alerts : []).map(parseStoredAlert).filter((a): a is LogWatchAlert => !!a).slice(-LOG_WATCH_LIMITS.alerts),
-      };
-    } catch {
-      return { watches: [], alerts: [] };
-    }
+      },
+      damaged: false,
+    };
   }
 
   private write(data: WatchFile): void {
@@ -48,7 +68,9 @@ export class LogWatchStore {
 
   /** Read, change and write in one synchronous step. */
   private change<T>(edit: (data: WatchFile) => T): T {
-    const data = this.read();
+    const { data, damaged } = this.load();
+    // A file that is not JSON any more is kept for the user to look at, not overwritten.
+    if (damaged) fs.renameSync(this.file, `${this.file}.damaged-${Date.now()}`);
     const result = edit(data);
     data.alerts = data.alerts.slice(-LOG_WATCH_LIMITS.alerts);
     this.write(data);
@@ -65,7 +87,7 @@ export class LogWatchStore {
   }
 
   /** Changes one watch; returns false when it is gone. */
-  update(id: string, patch: Partial<Pick<LogWatch, 'enabled' | 'cursor' | 'lastCheckedAt' | 'lastError'>>): boolean {
+  update(id: string, patch: Partial<Pick<LogWatch, 'enabled' | 'cursor' | 'lastCheckedAt' | 'lastAttemptAt' | 'lastError'>>): boolean {
     return this.change(data => {
       const watch = data.watches.find(w => w.id === id);
       if (!watch) return false;

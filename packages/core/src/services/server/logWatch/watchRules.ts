@@ -40,7 +40,10 @@ export interface LogWatch {
   sudo: boolean;
   createdAt: string;
   cursor?: WatchCursor;
+  /** The last check that worked: where a journal without a cursor starts reading again. */
   lastCheckedAt?: string;
+  /** The last check, worked or not: when the next one is due. */
+  lastAttemptAt?: string;
   /** Why the last check failed, in words; cleared by the next check that works. */
   lastError?: string;
 }
@@ -163,6 +166,7 @@ export function parseStoredWatch(value: unknown): LogWatch | null {
     const cursor = readCursor(raw.cursor);
     if (cursor) watch.cursor = cursor;
     if (isIso(raw.lastCheckedAt)) watch.lastCheckedAt = raw.lastCheckedAt;
+    if (isIso(raw.lastAttemptAt)) watch.lastAttemptAt = raw.lastAttemptAt;
     if (typeof raw.lastError === 'string') watch.lastError = raw.lastError.slice(0, 300);
     return watch;
   } catch {
@@ -192,7 +196,8 @@ export function parseStoredAlert(value: unknown): LogWatchAlert | null {
 /** Whether a watch should be checked now. A watch never checked is due at once. */
 export function isDue(watch: LogWatch, now: Date): boolean {
   if (!watch.enabled) return false;
-  if (!watch.lastCheckedAt) return true;
+  const last = watch.lastAttemptAt ?? watch.lastCheckedAt;
+  if (!last) return true;
   // Half a minute of slack: checks run on a one-minute tick, which would otherwise push each one a minute late.
-  return now.getTime() - Date.parse(watch.lastCheckedAt) >= watch.everyMinutes * 60_000 - 30_000;
+  return now.getTime() - Date.parse(last) >= watch.everyMinutes * 60_000 - 30_000;
 }

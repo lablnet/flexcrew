@@ -2,6 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseAnnotatedSource } from '../../../src/services/codeIndex/benchmark/accuracy.js';
+import { askedVariants } from '../../../src/services/codeIndex/benchmark/queryVariants.js';
 import { languageForPath } from '../../../src/services/codeIndex/catalog/languages.js';
 import { enrichSymbols } from '../../../src/services/codeIndex/indexing/enrichSymbols.js';
 import { createSourceParser } from '../../../src/services/codeIndex/parsing/parseWorker.js';
@@ -39,17 +40,10 @@ async function corpusSymbols(): Promise<{ all: CodeSymbol[]; targets: Target[] }
   return { all, targets };
 }
 
-function asked(name: string): Record<Variant, string | undefined> {
-  const words = subwords(name);
-  const hasUpper = /[A-Z]/.test(name);
-  return {
-    exact: name,
-    lowercase: name.toLowerCase(),
-    words: words.length > 1 ? words.join(' ') : undefined,
-    'other style': hasUpper && words.length > 1 ? words.join('_') : name.includes('_') && words.length > 1 ? words.map((word, i) => (i ? word[0]!.toUpperCase() + word.slice(1) : word)).join('') : undefined,
-    prefix: name.length >= 6 ? name.slice(0, Math.ceil(name.length * 0.6)) : undefined,
-    inside: name.length >= 8 ? name.slice(Math.floor(name.length / 4), name.length - Math.floor(name.length / 4)) : undefined,
-  };
+/** The shared ways of asking, without the typo, which is reported by the benchmark and never gated. */
+function asked(name: string): Partial<Record<Variant, string>> {
+  const { typo: _typo, ...variants } = askedVariants(name);
+  return variants;
 }
 
 function search(all: CodeSymbol[], query: string): CodeSymbol[] {

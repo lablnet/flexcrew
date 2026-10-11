@@ -28,6 +28,14 @@ const MAX_INCREMENTAL_PATHS = 200;
 /** How long an index may go without a full walk. A live watcher makes missed events unlikely, not impossible. */
 const FULL_CHECK_WITH_WATCHER_MS = 30_000;
 const FULL_CHECK_WITHOUT_WATCHER_MS = 5_000;
+/**
+ * An empty answer asks for another full look (a file may have appeared that nobody reported). In a
+ * project with more files than this the look costs tens of milliseconds and more, and a search for
+ * a typo would pay it every time, so there it is made only when the last full look is older than
+ * `EMPTY_RESULT_RECHECK_MS`.
+ */
+const CHEAP_FULL_LOOK_FILES = 1_000;
+const EMPTY_RESULT_RECHECK_MS = 2_000;
 const MAX_REPORTED_PROBLEMS = 50;
 /** Progress is announced at most this often; a state change is announced at once. */
 const PROGRESS_ANNOUNCE_MS = 250;
@@ -393,7 +401,8 @@ export class CodeIndexService {
     const ranking: RankingQuery = { terms, raw: query };
     let results = this.rank(ranking, limit, filters);
     if (!results.length) {
-      // Nothing found may mean a file nobody was told about: one full look settles it.
+      // Nothing found may mean a file nobody was told about: one full look settles it, unless the project is big and one has just been made.
+      if ((this.stamps?.size ?? 0) > CHEAP_FULL_LOOK_FILES && this.now() - this.fullCheckedAt <= EMPTY_RESULT_RECHECK_MS) return results;
       await this.refresh();
       return this.rank(ranking, limit, filters);
     }

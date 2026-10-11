@@ -320,3 +320,26 @@ describe('ignore rules compiled once', () => {
     expect([policy.allows('secret.ts'), policy.allows('secret.ts'), policy.allows('open.ts'), policy.allows('open.ts')]).toEqual([false, false, true, true]);
   });
 });
+
+describe('a search that finds nothing', () => {
+  const empty = async () => ({ symbols: [], imports: [] });
+
+  it('looks at the whole project once more in a small one, where that is cheap', async () => {
+    const k = kit();
+    k.write('a.ts', 'export function alpha() {}', 60);
+    await k.service.refresh();
+    const refresh = vi.spyOn(k.service, 'refresh');
+    expect(await k.service.search('nothinglikethis')).toEqual([]);
+    // The look every search makes, and the extra one an empty answer asks for.
+    expect(refresh).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not walk a big project a second time right after it was walked', async () => {
+    const k = kit({ parse: empty });
+    for (let i = 0; i < 1_100; i++) k.write(`src/f${i}.ts`, `export const v${i} = ${i};`, 60);
+    await k.service.refresh();
+    const refresh = vi.spyOn(k.service, 'refresh');
+    expect(await k.service.search('nothinglikethis')).toEqual([]);
+    expect(refresh).toHaveBeenCalledTimes(1);
+  });
+});

@@ -24,17 +24,30 @@ export interface LogWatchRunnerDeps {
 
 export class LogWatchRunner {
   private running = false;
+  /** Watches asked to be checked at once (resumed) while a round was running: checked right after it. */
+  private readonly forced = new Set<string>();
 
   constructor(private readonly deps: LogWatchRunnerDeps) {}
 
-  /** Check every due watch. A call while a round is still running does nothing. */
-  async runDue(): Promise<void> {
+  /**
+   * Check every due watch, and the enabled ones in `now` whatever their time (a watch just resumed).
+   * A call while a round is still running does nothing.
+   */
+  async runDue(now: ReadonlySet<string> = new Set()): Promise<void> {
+    for (const id of now) this.forced.add(id);
     if (this.running) return;
     this.running = true;
     try {
-      const due = this.deps.store.read().watches.filter(watch => isDue(watch, this.deps.now()));
-      for (const watch of due) await this.check(watch);
-      if (due.length) this.deps.onChanged();
+      let checked = 0;
+      // Another round when a watch was resumed during this one.
+      for (let round = 0; round < 2 && (round === 0 || this.forced.size); round += 1) {
+        const forced = new Set(this.forced);
+        this.forced.clear();
+        const due = this.deps.store.read().watches.filter(watch => isDue(watch, this.deps.now()) || (watch.enabled && forced.has(watch.id)));
+        for (const watch of due) await this.check(watch);
+        checked += due.length;
+      }
+      if (checked) this.deps.onChanged();
     } finally {
       this.running = false;
     }
@@ -47,26 +60,29 @@ export class LogWatchRunner {
     try {
       shell = await this.deps.shellFor(watch.machineId);
     } catch (error) {
-      store.update(watch.id, { lastCheckedAt: checkedAt, lastError: error instanceof Error ? error.message : String(error) });
+      store.update(watch.id, { lastAttemptAt: checkedAt, lastError: error instanceof Error ? error.message : String(error) });
       return;
     }
     const result = await shell.run(withSudo(watchCheckLine(watch), watch.sudo), { timeoutMs: SERVER_TIMEOUTS.readMs });
     if (result.code !== 0) {
       // A vacuumed journal no longer has the saved cursor: start over from its end, quietly.
       if ('unit' in watch.source && watch.cursor && cursorLost(result.stderr)) {
-        store.update(watch.id, { cursor: undefined, lastCheckedAt: undefined, lastError: 'The journal was cleaned up since the last check; watching again from now.' });
+        store.update(watch.id, { cursor: undefined, lastCheckedAt: undefined, lastAttemptAt: undefined, lastError: 'The journal was cleaned up since the last check; watching again from now.' });
         return;
       }
-      store.update(watch.id, { lastCheckedAt: checkedAt, lastError: describeFailure(result, shell.machine) ?? `The check ended with exit code ${result.code}.` });
+      // A failed check keeps where the last good one stopped, so nothing written meanwhile is skipped.
+      store.update(watch.id, { lastAttemptAt: checkedAt, lastError: describeFailure(result, shell.machine) ?? `The check ended with exit code ${result.code}.` });
       return;
     }
     const reading = readCheck(watch, result.stdout);
     if (!reading) {
-      store.update(watch.id, { lastCheckedAt: checkedAt, lastError: 'The machine answered in a form FlexCrew could not read; the check will be tried again.' });
+      store.update(watch.id, { lastAttemptAt: checkedAt, lastError: 'The machine answered in a form FlexCrew could not read; the check will be tried again.' });
       return;
     }
     // The cursor moves first: an alert is about lines that will not be read again.
-    if (!store.update(watch.id, { cursor: reading.cursor, lastCheckedAt: checkedAt, lastError: undefined })) return;
+    if (!store.update(watch.id, { cursor: reading.cursor, lastCheckedAt: checkedAt, lastAttemptAt: checkedAt, lastError: undefined })) return;
+    // Paused or removed while this check ran: the cursor moved, but the user asked for no more alerts.
+    if (!store.read().watches.find(entry => entry.id === watch.id)?.enabled) return;
     const found = matchLines(reading.lines, watch.phrases);
     if (found.matches === 0) return;
     const alert: LogWatchAlert = {

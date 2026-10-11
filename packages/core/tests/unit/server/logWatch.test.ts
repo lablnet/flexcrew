@@ -65,7 +65,7 @@ describe('log watch rules', () => {
 describe('one check', () => {
   it('reads journald from the saved cursor, or only learns the end on the first check', () => {
     expect(watchCheckLine(watch({ unit: 'api' }))).toMatch(/journalctl -u 'api' --no-pager -o short-iso --show-cursor -n 1$/);
-    expect(watchCheckLine(watch({ unit: 'api' }, { cursor: { kind: 'journal', cursor: "s=ab;i=1'x" } }))).toContain(`--after-cursor 's=ab;i=1'\\''x' | tail -c ${LOG_WATCH_LIMITS.bytesPerCheck}`);
+    expect(watchCheckLine(watch({ unit: 'api' }, { cursor: { kind: 'journal', cursor: "s=ab;i=1'x" } }))).toContain(`--after-cursor 's=ab;i=1'\\''x') || exit $?; printf '%s\\n' "$out" | tail -c ${LOG_WATCH_LIMITS.bytesPerCheck}`);
     expect(watchCheckLine(watch({ unit: 'api' }, { lastCheckedAt: NOW.toISOString() }))).toContain(`--since @${NOW.getTime() / 1000}`);
   });
 
@@ -316,3 +316,85 @@ describe('server_watch_logs', () => {
 });
 
 vi.setConfig({ testTimeout: 20_000 });
+
+describe.skipIf(!hasSh)('a journal check in a real shell', () => {
+  /** A fake `journalctl` first on PATH that prints `out` and exits with `code`. */
+  const withJournal = (out: string, code: number) => {
+    const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'fake-journal-'));
+    fs.writeFileSync(path.join(bin, 'journalctl'), `#!/bin/sh\nprintf '%b' ${JSON.stringify(out)}\n[ ${code} = 0 ] || echo 'Failed to seek to cursor: Invalid argument' >&2\nexit ${code}\n`, { mode: 0o755 });
+    return (line: string) => {
+      const result = spawnSync('sh', ['-c', `PATH=${JSON.stringify(posixPath(bin))}:"$PATH"; ${line}`], { encoding: 'utf8' });
+      return { code: result.status ?? 1, stdout: result.stdout, stderr: result.stderr };
+    };
+  };
+  const known = watch({ unit: 'api' }, { cursor: { kind: 'journal', cursor: 's=1' } });
+
+  it('passes on journalctl\'s exit code, not tail\'s, so a lost cursor is noticed', () => {
+    const lost = withJournal('', 1)(watchCheckLine(known));
+    expect(lost.code).toBe(1);
+    expect(cursorLost(lost.stderr)).toBe(true);
+  });
+
+  it('reads new entries and the cursor through the pipeline', () => {
+    const ok = withJournal('2026-12-02 api: out of memory\n-- cursor: s=2', 0)(watchCheckLine(known));
+    expect(ok.code).toBe(0);
+    expect(readCheck(known, ok.stdout)).toEqual({ lines: ['2026-12-02 api: out of memory'], cursor: { kind: 'journal', cursor: 's=2' }, skipped: false });
+  });
+});
+
+describe('the watch store when reading fails', () => {
+  it('never overwrites watches it could not read, and keeps a damaged file aside', () => {
+    const file = path.join(dir, 'server-watches.json');
+    // A folder where the file should be: reading fails with something other than "not there".
+    fs.mkdirSync(file);
+    const blocked = new LogWatchStore(file);
+    expect(() => blocked.read()).toThrow(/could not be read/);
+    expect(() => blocked.add(watch({ unit: 'api' }))).toThrow(/could not be read/);
+    fs.rmdirSync(file);
+
+    fs.writeFileSync(file, '{ not json');
+    const damaged = new LogWatchStore(file);
+    expect(damaged.read()).toEqual({ watches: [], alerts: [] });
+    damaged.add(watch({ unit: 'api' }));
+    expect(fs.readdirSync(dir).some(name => name.startsWith('server-watches.json.damaged-'))).toBe(true);
+    expect(damaged.read().watches).toHaveLength(1);
+  });
+});
+
+describe('the watch runner, after the review', () => {
+  it('keeps the last good check time when a check fails, and is due again by the attempt time', async () => {
+    const store = new LogWatchStore(path.join(dir, 'w.json'));
+    let now = NOW;
+    const failing: ServerShell = { machine: 'Web box', machineId: MACHINE.id, address: 'web', run: async () => ({ code: 255, stdout: '', stderr: 'ssh: connect to host web port 22: Connection refused' }) };
+    const runner = new LogWatchRunner({ store, shellFor: async () => failing, now: () => now, newAlertId: () => 'alert-00000001', onAlert: () => {}, onChanged: () => {} });
+    store.add(watch({ unit: 'api' }, { lastCheckedAt: '2026-12-02T09:00:00.000Z' }));
+    now = new Date('2026-12-02T09:20:00Z');
+    await runner.runDue();
+    const after = store.read().watches[0]!;
+    expect(after.lastCheckedAt).toBe('2026-12-02T09:00:00.000Z');
+    expect(after.lastAttemptAt).toBe('2026-12-02T09:20:00.000Z');
+    expect(isDue(after, new Date('2026-12-02T09:25:00Z'))).toBe(false);
+  });
+
+  it('does not alert for a watch paused while its check ran, and checks a resumed one at once', async () => {
+    const store = new LogWatchStore(path.join(dir, 'w.json'));
+    const alerts: string[] = [];
+    const shell: ServerShell = {
+      machine: 'Web box', machineId: MACHINE.id, address: 'web',
+      run: async () => { store.update('watch-00000001', { enabled: false }); return { code: 0, stdout: 'segfault\n-- cursor: s=2\n', stderr: '' }; },
+    };
+    const runner = new LogWatchRunner({ store, shellFor: async () => shell, now: () => NOW, newAlertId: () => 'alert-00000001', onAlert: a => alerts.push(a.id), onChanged: () => {} });
+    store.add(watch({ unit: 'api' }, { cursor: { kind: 'journal', cursor: 's=1' } }));
+    await runner.runDue();
+    expect(alerts).toEqual([]);
+    expect(store.read().watches[0]!.cursor).toEqual({ kind: 'journal', cursor: 's=2' });
+
+    store.update('watch-00000001', { enabled: true, lastAttemptAt: NOW.toISOString() });
+    let runs = 0;
+    const counting = new LogWatchRunner({ store, shellFor: async () => ({ ...shell, run: async () => { runs += 1; return { code: 0, stdout: '', stderr: '' }; } }), now: () => NOW, newAlertId: () => 'x', onAlert: () => {}, onChanged: () => {} });
+    await counting.runDue();
+    expect(runs).toBe(0);
+    await counting.runDue(new Set(['watch-00000001']));
+    expect(runs).toBe(1);
+  });
+});

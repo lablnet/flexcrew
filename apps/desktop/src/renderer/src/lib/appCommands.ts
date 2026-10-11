@@ -27,6 +27,8 @@ export type AppCommand =
   | { type: 'open-skill-recorder' }
   /** Open the saved approval rules and the specialist branches of this chat's project. */
   | { type: 'open-housekeeping' }
+  /** The open chat's pull request was created or its Auto-fix switch changed: views of it read it again. */
+  | { type: 'pull-request-changed' }
   /** Open the notes the agent keeps for this chat's project. */
   | { type: 'open-memory' }
   /** Open the saved remote machines (SSH, WSL). */

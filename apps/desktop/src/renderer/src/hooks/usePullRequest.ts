@@ -2,6 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { PullRequestView } from '../../../shared/types/pullRequest.js';
 import { ipcErrorMessage } from '../lib/ipcError.js';
 import { useLatestRequest } from './useLatestRequest.js';
+import { useAppCommands } from './useAppCommands.js';
+import { dispatchAppCommand } from '../lib/appCommands.js';
 import { isOpenablePullRequestUrl, pullRequestBarModel } from '../lib/pullRequest.js';
 
 interface PullRequestOptions {
@@ -25,13 +27,15 @@ export function usePullRequest({ active, sessionName }: PullRequestOptions) {
   const requests = useLatestRequest();
   const runs = useLatestRequest();
 
-  const run = useCallback(async (action: (isCurrent: () => boolean) => Promise<PullRequestView | void>, failure: string) => {
+  const run = useCallback(async (action: (isCurrent: () => boolean) => Promise<PullRequestView | void>, failure: string, announce = false) => {
     const current = runs.begin();
     setBusy(true);
     setError(null);
     try {
       const next = await action(current);
       if (current() && next) setView(next);
+      // The offer in the chat reads the pull request again (it may be new, or Auto-fix may have changed).
+      if (current() && next && announce) dispatchAppCommand({ type: 'pull-request-changed' });
     } catch (problem) {
       if (current()) setError(ipcErrorMessage(problem, failure));
     } finally {
@@ -59,6 +63,9 @@ export function usePullRequest({ active, sessionName }: PullRequestOptions) {
   useEffect(() => { requests.invalidate(); runs.invalidate(); setView(null); setForm(null); setError(null); setBusy(false); setLoading(false); }, [sessionName, requests, runs]);
   useEffect(() => { if (active) void refresh(); }, [active, refresh, sessionName]);
 
+  // The offer in the chat turned Auto-fix on: the bar shows the switch as it is now.
+  useAppCommands(command => { if (command.type === 'pull-request-changed' && active && !busy) void refresh(); });
+
   const startCreate = useCallback(() => void run(async isCurrent => {
     const suggestion = await window.agentApi.suggestPullRequest();
     if (isCurrent()) setForm({ ...suggestion, draft: false });
@@ -79,7 +86,7 @@ export function usePullRequest({ active, sessionName }: PullRequestOptions) {
       const { view: next } = await window.agentApi.createPullRequest(form, sessionName);
       if (isCurrent()) setForm(null);
       return next;
-    }, 'The pull request was not created.');
+    }, 'The pull request was not created.', true);
   }, [form, run, sessionName]);
 
   return {
@@ -94,7 +101,7 @@ export function usePullRequest({ active, sessionName }: PullRequestOptions) {
     draftWithAssistant,
     cancelCreate: useCallback(() => setForm(null), []),
     submit,
-    toggleAutoFix: useCallback(() => void run(() => window.agentApi.setPullRequestAutoFix(!(view?.autoFix === true), sessionName), 'Auto-fix could not be changed.'), [run, view, sessionName]),
+    toggleAutoFix: useCallback(() => void run(() => window.agentApi.setPullRequestAutoFix(!(view?.autoFix === true), sessionName), 'Auto-fix could not be changed.', true), [run, view, sessionName]),
     chooseHostKind: useCallback((host: string, kind: string) => void run(() => window.agentApi.setPullRequestHostKind(host, kind), 'That answer could not be saved.'), [run]),
     saveToken: useCallback((kind: string, host: string, token: string) => void run(() => window.agentApi.savePullRequestToken(kind, host, token), 'The token could not be saved.'), [run]),
     mergeWhenReady: useCallback(() => void run(() => window.agentApi.mergePullRequestWhenReady(sessionName), 'Merge when ready could not be turned on.'), [run, sessionName]),

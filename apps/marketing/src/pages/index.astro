@@ -1,4 +1,5 @@
 ---
+import { chromeStoreUrl } from '../../content/browser.mjs';
 import BaseLayout from '../layouts/BaseLayout.astro';
 ---
 
@@ -32,6 +33,15 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       <span>Model agnostic</span>
       <span>Terminal & desktop</span>
     </div>
+
+    <section class="soon-more" aria-labelledby="bridge-title">
+      <div>
+        <h2 id="bridge-title">FlexCrew Browser Bridge</h2>
+        <p>Give FlexCrew Desktop its own tab group in the Chrome profile you already use. Watch it work on sites where you’re signed in.</p>
+        <a class="soon-feature-link" href="/features/browser/#connect-chrome">How to connect Chrome</a>
+      </div>
+      <a class="button" href={chromeStoreUrl}>Add to Chrome <span aria-hidden="true">↗</span></a>
+    </section>
 
     <section class="soon-features" aria-labelledby="features-title">
       <div class="soon-features-heading">

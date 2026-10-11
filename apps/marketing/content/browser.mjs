@@ -1,4 +1,6 @@
 /** Agent browser and Chrome bridge guide, shared by Astro and the static page generator. */
+export const chromeStoreUrl = 'https://chromewebstore.google.com/detail/flexcrew-browser-bridge/hjbdconmpggikfplejakokjodfehngkb';
+
 /** @type {import('../src/components/FeatureDirectory.js').Feature} */
 export const browser = {
   slug: 'browser',
@@ -30,6 +32,21 @@ export const browser = {
       'Add a desktop capture of a chat with the browser panel open: tabs, address bar, bookmarks bar and the agent status bar. Use a public demo site.',
   },
   sections: [
+    {
+      id: 'connect-chrome',
+      title: 'Connect Chrome to FlexCrew Desktop',
+      paragraphs: [
+        'Open FlexCrew Desktop on the same computer as Chrome. Install the extension in the Chrome profile you want to use for your tasks.',
+      ],
+      link: { label: 'Get FlexCrew Browser Bridge on the Chrome Web Store', href: chromeStoreUrl },
+      steps: [
+        'On the store page, click Add to Chrome, then Add extension.',
+        'In FlexCrew Desktop, open Settings → Browser & network. Under Browser Engine & Connected Chrome Bridge, click Install Native Host. This sets up the local connection between Chrome and the desktop app.',
+        'In Chrome, open the Extensions menu (the puzzle piece), choose FlexCrew Browser Bridge and click Reconnect to Desktop. The popup should say “Connected to FlexCrew Desktop”.',
+        'Back in FlexCrew’s browser settings, select Connected Chrome (Extension). Open DataHub and try the request below. Look for a blue FlexCrew tab group in Chrome and the heading “Example Domain” in the reply.',
+      ],
+      example: 'Open example.com in my Chrome and tell me the main heading.',
+    },
     {
       id: 'real-browser',
       title: 'It looks and works like a browser',
@@ -120,13 +137,12 @@ export const browser = {
     'Open the browser from the globe button in a Cowork or Code chat, or use it in DataHub.',
     'Browse yourself, or ask the agent to do a task on a website and follow along.',
     'Set site permissions and profiles in Settings → Browser & network.',
-    'To use your own Chrome, add the FlexCrew Browser Bridge extension, set it up in Settings → Browser & network, and choose "Use my Chrome".',
     'Click in the page whenever you want to take over; choose "Let agent continue" to hand it back.',
   ],
   notes: [
     'Cookie import from other browsers is available on macOS. On Windows and Linux, use the Chrome bridge or import a cookie file.',
     'The Chrome bridge works with Chromium-based browsers (Chrome, Arc, Brave, Edge, Vivaldi, Chromium). Firefox and Safari are not supported for the bridge.',
-    'The FlexCrew Browser Bridge extension is being prepared for the Chrome Web Store.',
+    'If the popup says Disconnected, keep FlexCrew Desktop open, check that its browser settings show the host installed for Chrome, then click Reconnect to Desktop in the extension.',
   ],
   related: ['datahub', 'permissions', 'desktop-control'],
 };

@@ -10,6 +10,8 @@ export interface FeatureSection {
   id: string;
   title: string;
   paragraphs: string[];
+  link?: { label: string; href: string };
+  steps?: string[];
   example?: string;
   image?: FeatureImage;
 }

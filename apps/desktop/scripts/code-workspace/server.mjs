@@ -59,7 +59,8 @@ export default async function server(t) {
     const told = toolResults.join('\n');
     assert.ok(told.includes('DB_PASSWORD=[hidden]') && !told.includes('hunter2'), `Secrets are masked before the model sees them: ${told.slice(0, 300)}`);
     assert.equal(readFileSync(join(home, 'app.env'), 'utf8'), 'PORT=8080\nDB_PASSWORD=hunter2\n', 'The edit landed and kept the hidden value');
-    assert.ok(readdirSync(home).some(name => name.startsWith('app.env.flexcrew-bak-')), 'The previous version is kept beside the file');
+    assert.ok(readdirSync(join(home, '.flexcrew-backups')).some(name => name.includes('app.env.')), 'The previous version is kept in the backup folder');
+    assert.deepEqual(readdirSync(home).filter(name => name.startsWith('app.env')), ['app.env'], 'Nothing is left beside the file');
     assert.ok(told.includes('[DENIED BY USER]') && told.includes('Nothing was changed on Fake server'), 'A denied restart changes nothing');
     assert.ok(told.includes('started'), 'Log lines are read from the machine');
     const approvals = await evaluate('window.__serverApprovals');

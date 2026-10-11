@@ -4,7 +4,7 @@ export type HistoryStatus = 'all' | 'active' | 'pinned' | 'archived';
 export type HistoryMode = 'all' | SessionTab;
 
 export const MODE_LABELS: Record<SessionTab, string> = {
-  chat: 'Chat', cowork: 'Cowork', code: 'Code', design: 'Design', diagram: 'Diagram', datahub: 'DataHub', finance: 'Finance',
+  chat: 'Chat', cowork: 'Cowork', code: 'Code', design: 'Design', diagram: 'Diagram', datahub: 'DataHub', finance: 'Finance', server: 'Server',
 };
 
 export interface HistorySession {

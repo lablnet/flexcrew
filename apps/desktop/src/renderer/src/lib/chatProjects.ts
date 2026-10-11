@@ -13,7 +13,7 @@
  */
 import type { ChatPlaces } from '../../../shared/chatPlaces.js';
 
-export type ChatListTab = 'chat' | 'cowork' | 'code' | 'design' | 'diagram' | 'datahub' | 'finance';
+export type ChatListTab = 'chat' | 'cowork' | 'code' | 'design' | 'diagram' | 'datahub' | 'finance' | 'server';
 export type ProjectKind = 'folder' | 'cowork' | 'finance' | 'none';
 
 /** The key of chats that have no project. */

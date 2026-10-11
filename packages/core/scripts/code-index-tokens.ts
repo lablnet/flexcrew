@@ -36,22 +36,24 @@ const tokenizer = getEncoding('cl100k_base');
 const symbols = new SymbolSearchTool(); const textSearch = new TextSearchTool(); const read = new ReadFileTool(); const index = new CodeIndexTool();
 const count = (text: string) => tokenizer.encode(text).length;
 /** The index tool with the limits an agent gets by default. */
-const codeIndex = (input: { action: 'source' | 'outline' | 'references'; symbol_id?: string; path?: string; name?: string; max_results?: number }) => index._call({ max_chars: 24000, max_tokens: 3000, ...input });
+const codeIndex = (input: { action: 'definition' | 'source' | 'outline' | 'references'; symbol_id?: string; path?: string; name?: string; max_results?: number }) => index._call({ max_chars: 24000, max_tokens: 3000, ...input });
 type Mode = 'off' | 'on';
 type Measured = Pick<TokenObservation, 'tokens' | 'toolCalls' | 'complete'>;
 
-/** Locate a function and read it. Without the index: symbol search, then a 60-line window from the match. */
+/**
+ * Locate a function and read it. Without the index: symbol search, then a 60-line window from the
+ * match. With it: one `definition` call, which is how an agent that knows the name asks.
+ */
 async function readDefinition(target: DefinitionTarget, mode: Mode): Promise<Measured> {
+  if (mode === 'on') {
+    const payload = await codeIndex({ action: 'definition', name: target.name });
+    return { tokens: count(payload), toolCalls: 1, complete: payload.includes(target.needle) };
+  }
   let payload = ''; let toolCalls = 0;
   const found = await symbols._call({ query: target.name, max_results: 5 }); payload += found; toolCalls++;
-  if (mode === 'on') {
-    const hit = (JSON.parse(found).symbols as Array<{ id: string; name: string; location: string }> | undefined)?.find(item => item.name.split('.').pop() === target.name && item.location.startsWith(target.path + ':'));
-    if (hit) { payload += await codeIndex({ action: 'source', symbol_id: hit.id }); toolCalls++; }
-  } else {
-    let match = found.match(/^(.+?):(\d+):/m);
-    if (!match) { const fallback = await textSearch._call({ query: target.name, max_results: 5 }); payload += fallback; toolCalls++; match = fallback.match(/^(.+?):(\d+):/m); }
-    if (match) { const line = Number(match[2]); payload += await read._call({ path: match[1]!, start_line: line, end_line: line + 59 }); toolCalls++; }
-  }
+  let match = found.match(/^(.+?):(\d+):/m);
+  if (!match) { const fallback = await textSearch._call({ query: target.name, max_results: 5 }); payload += fallback; toolCalls++; match = fallback.match(/^(.+?):(\d+):/m); }
+  if (match) { const line = Number(match[2]); payload += await read._call({ path: match[1]!, start_line: line, end_line: line + 59 }); toolCalls++; }
   return { tokens: count(payload), toolCalls, complete: payload.includes(target.needle) };
 }
 

@@ -1,7 +1,7 @@
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
-import { loadBetterSqlite3, type SqliteDatabase } from '../../db/sqliteLoader.js';
-import type { CodeIndexStore, IndexedFile } from './types.js';
+import { loadBetterSqlite3, type SqliteDatabase } from '../../../db/sqliteLoader.js';
+import type { CodeIndexStore, IndexedFile } from '../types.js';
 
 /** Dedicated cache database: failure never changes session/history databases. */
 export class SqliteCodeIndexStore implements CodeIndexStore {

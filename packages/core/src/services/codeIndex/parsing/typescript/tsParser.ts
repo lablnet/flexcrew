@@ -1,12 +1,10 @@
 import type * as TypeScript from 'typescript';
-import type { ParsedCode, CodeSymbol } from './types.js';
-import { INDEX_LANGUAGES } from './languages.js';
-
-export const CODE_EXTENSIONS = new RegExp(`\\.(?:${INDEX_LANGUAGES.flatMap(language => [...language.extensions]).join('|')})$`, 'i');
+import type { ParsedCode, CodeSymbol } from '../../types.js';
 
 /**
- * A closure-free parser, also serialized into an isolated worker. It only traverses declarations:
- * source is parsed as data, never imported or executed. Keep all collaborators explicit.
+ * TypeScript and JavaScript declarations from the compiler's syntax tree. It only traverses
+ * declarations: source is parsed as data, never imported or executed. The compiler is passed in so
+ * the worker can load it on first use and tests can call this directly.
  */
 export function parseCode(ts: typeof TypeScript, filename: string, source: string): ParsedCode {
   const file = ts.createSourceFile(filename, source, ts.ScriptTarget.Latest, true);

@@ -1,10 +1,12 @@
 import { createHash } from 'node:crypto';
 import { watch, type FSWatcher } from 'node:fs';
-import { Workspace } from '../../workspace/Workspace.js';
-import { CodeIndexPolicy, discoverCodeFiles } from './discovery.js';
-import { ParserWorker } from './parserWorker.js';
-import type { CodeIndexStatus, CodeIndexStore, CodeSymbol, IndexedFile, ParsedCode } from './types.js';
-import { estimateTokens } from '../../utils/tokens.js';
+import { Workspace } from '../../../workspace/Workspace.js';
+import { estimateTokens } from '../../../utils/tokens.js';
+import { CodeIndexPolicy } from '../discovery/indexPolicy.js';
+import { discoverCodeFiles } from '../discovery/walker.js';
+import { ParserWorker } from '../parsing/parserWorker.js';
+import { rankSymbols } from '../search/ranker.js';
+import type { CodeIndexStatus, CodeIndexStore, CodeSymbol, IndexedFile, ParsedCode } from '../types.js';
 
 export const sourceHash = (source: string): string => createHash('sha256').update(source).digest('hex');
 const MAX_FILE_BYTES = 1_000_000;
@@ -117,23 +119,13 @@ export class CodeIndexService {
     if (!this.deps.enabled()) return [];
     await this.ensureReady();
     if (!this.deps.enabled()) return [];
-    const terms = query.toLowerCase().split(/\s+/).filter(Boolean);
-    if (!terms.length) return [];
-    let results = this.rank(query, terms, limit);
+    if (!query.trim()) return [];
+    let results = rankSymbols(this.snapshot ?? [], query, limit);
     if (!results.length || results.some(symbol => !this.isCurrent(symbol.path))) {
       await this.refresh();
-      results = this.rank(query, terms, limit);
+      results = rankSymbols(this.snapshot ?? [], query, limit);
     }
     return results;
-  }
-
-  private rank(query: string, terms: string[], limit: number): CodeSymbol[] {
-    return (this.snapshot ?? []).flatMap(file => file.symbols).map(symbol => {
-      const name = symbol.name.toLowerCase();
-      const text = `${symbol.qualifiedName} ${symbol.signature} ${symbol.path}`.toLowerCase();
-      const score = (name === query.toLowerCase() ? 100 : 0) + terms.reduce((sum, term) => sum + (name.includes(term) ? 10 : text.includes(term) ? 1 : 0), 0);
-      return { symbol, score };
-    }).filter(hit => hit.score > 0).sort((a, b) => b.score - a.score || a.symbol.id.localeCompare(b.symbol.id)).slice(0, Math.max(1, Math.min(100, limit))).map(hit => hit.symbol);
   }
 
   private async ensureReady(): Promise<void> {

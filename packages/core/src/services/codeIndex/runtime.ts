@@ -2,11 +2,14 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { getFlexCrewHome, getProjectSlug } from '../../paths/flexcrewPaths.js';
 import type { Workspace } from '../../workspace/Workspace.js';
-import { CodeIndexService } from './CodeIndexService.js';
-import { SqliteCodeIndexStore } from './sqliteStore.js';
+import { CodeIndexService } from './indexing/CodeIndexService.js';
+import { SqliteCodeIndexStore } from './store/sqliteStore.js';
 import type { CodeIndexAction, CodeIndexStatus } from './types.js';
 import { writePrivateFile } from '../workspace/jsonFileStore.js';
 import { getFlexCrewEnv } from '../../config/env.js';
+
+// Hosts that bundle core name their built parse worker here, the one module they import for wiring.
+export { configureCodeIndexParseWorker } from './parsing/workerFile.js';
 
 const services = new WeakMap<Workspace, CodeIndexService>();
 const active = new Map<string, Set<WeakRef<CodeIndexService>>>();

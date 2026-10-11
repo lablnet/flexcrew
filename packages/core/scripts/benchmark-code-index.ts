@@ -12,7 +12,7 @@ import { TextSearchTool } from '../src/tools/search/textSearch.js';
 import { LANGUAGE_FIXTURES } from '../tests/unit/codeIndex/languageFixtures.js';
 import { CodeIndexTool } from '../src/tools/search/codeIndex.js';
 import { codeIndexFor, controlCodeIndex } from '../src/services/codeIndex/runtime.js';
-import { retrievalMarkdown, summarizeRetrieval, type RetrievalMeasurement } from '../src/services/codeIndex/benchmarkReport.js';
+import { retrievalMarkdown, summarizeRetrieval, type RetrievalMeasurement } from '../src/services/codeIndex/benchmark/benchmarkReport.js';
 import { verifyCodeIndexSqlite } from './code-index-sqlite-check.js';
 import { getProjectSlug } from '../src/paths/flexcrewPaths.js';
 

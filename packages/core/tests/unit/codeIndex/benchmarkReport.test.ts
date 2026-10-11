@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { retrievalMarkdown, summarizeRetrieval, type RetrievalMeasurement } from '../../../src/services/codeIndex/benchmarkReport.js';
+import { retrievalMarkdown, summarizeRetrieval, type RetrievalMeasurement } from '../../../src/services/codeIndex/benchmark/benchmarkReport.js';
 
 describe('benchmark reporting', () => {
   it('reports regressions and failed tasks without turning them into savings', () => {

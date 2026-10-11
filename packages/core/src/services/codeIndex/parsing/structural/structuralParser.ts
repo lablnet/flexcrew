@@ -1,13 +1,13 @@
-import type { ParsedCode, CodeSymbol } from './types.js';
-import type { SourceToken, tokenizeSource } from './structuralLexer.js';
+import type { ParsedCode, CodeSymbol } from '../../types.js';
+import { tokenizeSource, type SourceToken } from './lexer.js';
 
 /**
  * Balanced-token / indentation declaration extraction. It deliberately skips uncertain forms;
  * macros, metaprogramming, operator declarations and compiler-resolved references need ordinary
  * search or a future full grammar adapter. No project interpreter is invoked.
  */
-export function parseStructuralCode(tokenize: typeof tokenizeSource, language: string, filename: string, source: string): ParsedCode {
-  const tokens = tokenize(language, source);
+export function parseStructuralCode(language: string, filename: string, source: string): ParsedCode {
+  const tokens = tokenizeSource(language, source);
   const symbols: CodeSymbol[] = [];
   const imports: string[] = [];
   const pairs = new Map<number, number>();

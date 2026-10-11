@@ -21,6 +21,8 @@ export function isSecretPath(file: string): boolean {
   if (SECRET_NAMES.has(name) || SECRET_EXTENSIONS.some(ext => name.endsWith(ext))) return true;
   // SSH private keys: `~/.ssh/id_*` and the host keys, but not their `.pub` halves.
   if (!name.endsWith('.pub') && (/^id_/.test(name) && file.includes('/.ssh/') || /^ssh_host_.*_key$/.test(name))) return true;
+  // Another process's view of the filesystem: `/proc/<pid>/root/etc/shadow` is `/etc/shadow`.
+  if (/^\/proc\/[^/]+\/(?:root|cwd)(?:\/|$)/.test(file)) return true;
   // A process environment, also per thread (`/proc/<pid>/task/<tid>/environ`).
   if (/^\/proc\/.+\/environ$/.test(file)) return true;
   return false;

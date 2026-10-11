@@ -66,6 +66,8 @@ export class ServerWatchLogsTool extends ServerTool<typeof schema> {
       newWatchId(),
       this.now(),
     );
+    // A file is watched at its real path, checked like a read: a link can never lead a watch to a secret.
+    if ('file' in watch.source) watch.source = { file: await this.readablePath(shell, watch.source.file, watch.sudo) };
     if (watches.length >= LOG_WATCH_LIMITS.watches) throw new ServerInputError(`There are already ${LOG_WATCH_LIMITS.watches} log watches. Remove one first.`);
     if (mine.some(other => JSON.stringify(other.source) === JSON.stringify(watch.source) && other.phrases.join('\n') === watch.phrases.join('\n'))) {
       throw new ServerInputError('The same watch already exists on this machine. Use list to see it.');

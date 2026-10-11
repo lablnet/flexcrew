@@ -27,6 +27,7 @@ import { MEMORY_SCOPES, type MemoryScope } from '@flexcrew/core/services/memory/
 import { getSubagentDetailFor } from '@flexcrew/core/services/agent/subagentRegistry.js';
 import { devServersOf, getDevServerManager } from '@flexcrew/core/services/preview/runtime.js';
 import { remoteHost } from '../remote/remoteHost.js';
+import { logWatchHost } from '../server/logWatchRuntime.js';
 import { readComparePicture } from '../design/designCompareHost.js';
 import type { ScheduleInput } from '../../shared/types/workspace.js';
 
@@ -131,6 +132,13 @@ export function registerTaskAndScheduleHandlers(
   handle('remote:test', (_e, id: unknown) => remoteHost.test(id));
   handle('remote:start-chat', (_e, id: unknown, folder: unknown) => startRemoteChat(id, folder));
   handle('remote:shell-line', (_e, id: unknown) => remoteHost.shellLine(id));
+
+  // Log watches (Server mode). The agent adds them through its tool after the user's approval; here
+  // the user lists, pauses, removes them and dismisses alerts. The host checks every id.
+  handle('server:watches', () => logWatchHost.list());
+  handle('server:watch-enabled', (_e, id: unknown, enabled: unknown) => logWatchHost.setEnabled(id, enabled));
+  handle('server:watch-remove', (_e, id: unknown) => logWatchHost.remove(id));
+  handle('server:alert-dismiss', (_e, id: unknown) => logWatchHost.dismiss(id));
 
   // Schedule task management
   handle('agent:save-schedule', async (_e, input: ScheduleInput) => {

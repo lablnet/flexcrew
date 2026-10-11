@@ -1,3 +1,4 @@
+import { wholeWordPattern } from '../src/services/codeIndex/search/wholeWord.js';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { tmpdir } from 'node:os';
@@ -40,7 +41,7 @@ const textSearch = new TextSearchTool();
 const multilingual = args.includes('--languages') && !repository;
 const languageCases = LANGUAGE_FIXTURES.map(fixture => {
   const name = fixture.name + '_' + fixture.language + '_lookup';
-  const replace = (source: string) => source.replace(new RegExp('\\b' + fixture.name + '\\b', 'g'), name);
+  const replace = (source: string) => source.replace(wholeWordPattern(fixture.name, 'gu'), name);
   return { file: fixture.file, name, expected: replace(fixture.target), source: ('prefix' in fixture ? fixture.prefix : '') + replace(fixture.target) + fixture.suffix };
 });
 const tasks = repository ? [

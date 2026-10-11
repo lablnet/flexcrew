@@ -70,7 +70,9 @@ export function tokenizeSource(language: string, source: string): SourceToken[] 
     }
     const heredoc = ['ruby', 'php'].includes(language) ? source.slice(offset).match(language === 'php' ? /^<<<['"]?([A-Za-z_]\w*)['"]?/ : /^<<[-~]?['"]?([A-Za-z_]\w*)['"]?/) : null;
     if (heredoc) {
-      const terminator = new RegExp('^\\s*' + heredoc[1] + ';?\\s*$');
+      // A heredoc ends on a line holding only its marker, with an optional `;`. Compared as text, not as a pattern built from the file's own words.
+      const marker = heredoc[1]!;
+      const terminator = { test: (line: string): boolean => { const text = line.trim(); return text === marker || text === marker + ';'; } };
       let end = source.indexOf('\n', offset);
       while (end >= 0 && end < source.length) {
         const nextLine = source.indexOf('\n', end + 1);

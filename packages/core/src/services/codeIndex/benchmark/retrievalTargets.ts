@@ -9,23 +9,32 @@ import type { RetrievalTarget } from './retrievalRun.js';
 const KINDS = new Set(['FunctionDeclaration', 'ClassDeclaration', 'InterfaceDeclaration', 'TypeAliasDeclaration', 'EnumDeclaration']);
 const SKIPPED_FOLDERS = new Set(['node_modules', 'dist', 'build']);
 
-/** Name -> the files that declare it at the top level, read straight from the compiler's tree, never from the index. */
+/**
+ * Name -> the files that declare it, read straight from the compiler's tree, never from the index.
+ * Top-level functions, classes, interfaces, types and enums are the askable names. The index also
+ * lists members, variables and JavaScript files, so a file that declares the same name in any of
+ * those ways counts too: otherwise a search could rightly answer with it first and be marked wrong.
+ */
 export function collectDeclarations(root: string, isIgnored: (absolutePath: string) => boolean): Map<string, Set<string>> {
   const declarations = new Map<string, Set<string>>();
+  const elsewhere = new Map<string, Set<string>>();
   const visit = (directory: string) => {
     for (const entry of readdirSync(directory, { withFileTypes: true })) {
       const full = join(directory, entry.name);
       if (entry.name.startsWith('.') || SKIPPED_FOLDERS.has(entry.name) || isIgnored(full)) continue;
       if (entry.isDirectory()) { visit(full); continue; }
-      if (!/\.(ts|tsx)$/.test(entry.name) || entry.name.endsWith('.d.ts')) continue;
+      if (!/\.(ts|tsx|js|jsx|mjs|cjs)$/.test(entry.name) || entry.name.endsWith('.d.ts')) continue;
       const path = relative(root, full).replace(/\\/g, '/');
       for (const symbol of parseCode(typescript, path, readFileSync(full, 'utf8')).symbols) {
-        if (symbol.qualifiedName !== symbol.name || !KINDS.has(symbol.kind) || symbol.name.length < 6 || symbol.name === 'default') continue;
-        (declarations.get(symbol.name) ?? declarations.set(symbol.name, new Set()).get(symbol.name)!).add(path);
+        if (symbol.name.length < 6 || symbol.name === 'default') continue;
+        const askable = symbol.qualifiedName === symbol.name && KINDS.has(symbol.kind) && /\.(ts|tsx)$/.test(path);
+        const into = askable ? declarations : elsewhere;
+        (into.get(symbol.name) ?? into.set(symbol.name, new Set()).get(symbol.name)!).add(path);
       }
     }
   };
   visit(root);
+  for (const [name, paths] of declarations) for (const path of elsewhere.get(name) ?? []) paths.add(path);
   return declarations;
 }
 

@@ -374,7 +374,9 @@ function toolsForRole(agent: AgentRuntime) {
   // computer's files, MCP or plugin tools (`docs/server-agent.md`).
   if (agent.role === 'server' || agent.agentMode === 'server')
     return filterTools(
-      [...SERVER_TOOLS, ...getAllTools(SERVER_ALLOWED)],
+      // Without a machine (a new Server chat before one is chosen) a shell or memory would be this
+      // computer's: only tools that need the machine (and refuse without it) and questions remain.
+      agent.config.remote ? [...SERVER_TOOLS, ...getAllTools(SERVER_ALLOWED)] : [...SERVER_TOOLS, ...getAllTools(['ask_multiple_choice'])],
       agent.config.allowedTools,
       agent.config.disallowedTools
     );

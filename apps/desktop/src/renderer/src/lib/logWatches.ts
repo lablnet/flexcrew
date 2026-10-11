@@ -44,3 +44,43 @@ export function alertPrompt(alert: LogWatchAlert): string {
   const count = `${alert.matches} new log line${alert.matches === 1 ? '' : 's'}`;
   return `A log watch found ${count} in ${alert.source} on ${alert.machine} at ${alert.at}. Find out what caused it and whether anything needs fixing. Do not change anything before telling me what you found.\n\nThe matching lines (from the machine):\n${fence}\n${lines}\n${fence}`;
 }
+
+/** What one alert row says. */
+export interface AlertRow {
+  title: string;
+  detail: string;
+  /** The watch still exists, so a Server chat can be started on its machine. */
+  canLookInto: boolean;
+  lookIntoTitle: string;
+  lines: string;
+}
+
+export function alertRow(alert: LogWatchAlert, now: Date, canLookInto: boolean): AlertRow {
+  const count = `${alert.matches} matching line${alert.matches === 1 ? '' : 's'}`;
+  return {
+    title: `${alert.machine} · ${alert.source}`,
+    detail: [count, timeAgo(alert.at, now), alert.skipped ? 'more was written than one check reads' : ''].filter(Boolean).join(' · '),
+    canLookInto,
+    lookIntoTitle: canLookInto ? 'Start a Server chat on this machine with the alert in the message box' : 'The watch was removed',
+    lines: alert.lines.join('\n'),
+  };
+}
+
+/** What one watch row says. */
+export interface WatchRow {
+  title: string;
+  phrases: string;
+  status: { text: string; tone: 'muted' | 'warning' };
+  toggleLabel: 'Pause' | 'Resume';
+  removeLabel: string;
+}
+
+export function watchRow(watch: LogWatchView, now: Date): WatchRow {
+  return {
+    title: `${watch.machine} · ${watch.source}`,
+    phrases: `Looks for ${watch.phrases.map(phrase => `“${phrase}”`).join(', ')}`,
+    status: watchStatus(watch, now),
+    toggleLabel: watch.enabled ? 'Pause' : 'Resume',
+    removeLabel: `Remove the watch on ${watch.source}`,
+  };
+}

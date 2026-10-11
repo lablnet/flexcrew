@@ -72,6 +72,27 @@ const cacheDirectory = path.join(temporary, 'home', 'projects', getProjectSlug(w
 const unchangedTimes: number[] = [];
 for (let run = 0; run < 3; run++) { const unchangedStart = performance.now(); await codeIndexFor(ws).refresh(); unchangedTimes.push(performance.now() - unchangedStart); }
 const unchangedRefreshMs = unchangedTimes.sort((a, b) => a - b)[1]!;
+// What the index knows about how the project's files import each other, and where a name is used.
+const importStats = await codeIndexFor(ws).importStats();
+const referenceCases: Array<{ name: string; file: string; milliseconds: number; sites: number; fileRecall: number; groundTruthFiles: number; returnedFiles: number }> = [];
+if (repository) {
+  const service = codeIndexFor(ws);
+  for (const task of tasks) {
+    const symbol = (await service.search(task.name, 5, { pathPrefix: task.file }))[0];
+    if (!symbol) continue;
+    const referencesStart = performance.now();
+    const found = await service.references({ id: symbol.id }, { limit: 100 });
+    const milliseconds = performance.now() - referencesStart;
+    // The truth, found without the index: parse every TypeScript and JavaScript file again and keep
+    // those that use the name as an identifier. (A name inside a string or a comment is not a use.)
+    const { default: typescript } = await import('typescript');
+    const { parseCode } = await import('../src/services/codeIndex/parsing/typescript/tsParser.js');
+    const truth = new Set<string>();
+    for (const file of ws.listFiles('.', false)) { if (/\.[cm]?[jt]sx?$/.test(file) && parseCode(typescript, file, ws.readFile(file)).identifiers?.includes(task.name) && file !== symbol.path) truth.add(file); }
+    const returned = new Set(found.sites.map(site => site.path));
+    referenceCases.push({ name: task.name, file: task.file, milliseconds, sites: found.totalSites, groundTruthFiles: truth.size, returnedFiles: returned.size, fileRecall: truth.size ? [...truth].filter(file => returned.has(file)).length / truth.size : 1 });
+  }
+}
 const indexDiskBytes = fs.readdirSync(cacheDirectory).reduce((sum, file) => sum + fs.statSync(path.join(cacheDirectory, file)).size, 0);
 
 try {
@@ -120,7 +141,7 @@ try {
   const pathUpdateMs = performance.now() - pathStart;
   const pathUpdated = repository ? null : await codeIndexFor(ws).search('addedThroughPath');
   const summary = summarizeRetrieval(rows);
-  const report: Record<string, unknown> = { kind: 'deterministic-retrieval', corpus: repository ? 'FlexCrew working repository (read only)' : multilingual ? 'multi-language declaration fixtures' : 'generated fixture', createdAt: new Date().toISOString(), environment: { node: process.versions.node, electron: process.versions.electron, platform: process.platform, arch: process.arch }, corpusHash, repetitions, tokenizer: 'cl100k_base', baseline: 'Actual symbol_search, text_search fallback when needed, and read_file with a 60-line window', coldIndexMs, indexedFiles: indexed.files, indexedSymbols: indexed.symbols, skippedFiles: indexed.skipped, failedFiles: indexed.failed, unchangedRefreshMs, pathUpdateMs: repository ? null : pathUpdateMs, pathUpdatePassed: pathUpdated ? pathUpdated.length === 1 : null, indexDiskBytes, processRssBytes: process.memoryUsage().rss, memoryBasis: 'Whole benchmark process snapshot, including tokenizer and tools; not isolated index overhead.', incrementalUpdateMs: repository ? null : incrementalUpdateMs, incrementalUpdatePassed: updated ? updated.length === 1 : null, summary, rows };
+  const report: Record<string, unknown> = { kind: 'deterministic-retrieval', corpus: repository ? 'FlexCrew working repository (read only)' : multilingual ? 'multi-language declaration fixtures' : 'generated fixture', createdAt: new Date().toISOString(), environment: { node: process.versions.node, electron: process.versions.electron, platform: process.platform, arch: process.arch }, corpusHash, repetitions, tokenizer: 'cl100k_base', baseline: 'Actual symbol_search, text_search fallback when needed, and read_file with a 60-line window', coldIndexMs, indexedFiles: indexed.files, indexedSymbols: indexed.symbols, importStats, referenceCases, skippedFiles: indexed.skipped, failedFiles: indexed.failed, unchangedRefreshMs, pathUpdateMs: repository ? null : pathUpdateMs, pathUpdatePassed: pathUpdated ? pathUpdated.length === 1 : null, indexDiskBytes, processRssBytes: process.memoryUsage().rss, memoryBasis: 'Whole benchmark process snapshot, including tokenizer and tools; not isolated index overhead.', incrementalUpdateMs: repository ? null : incrementalUpdateMs, incrementalUpdatePassed: updated ? updated.length === 1 : null, summary, rows };
   if (args.includes('--agent')) {
     const { runAgentBenchmarks } = await import('./code-index-agent-benchmark.js');
     report.agent = await runAgentBenchmarks(temporary, repetitions, option('--model', ''));

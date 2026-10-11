@@ -17,7 +17,7 @@ function populate(store: CodeIndexStore): CodeSymbol[] {
       sym('src/queue/messageQueue.ts', 'MessageQueue', { kind: 'ClassDeclaration', category: 'class', start: 100, end: 400 }),
       sym('src/queue/messageQueue.ts', 'push', { qualifiedName: 'MessageQueue.push', depth: 1, start: 120, end: 160 }),
       sym('src/queue/messageQueue.ts', 'internalHelper', { exported: false, start: 410, end: 450 }),
-    ], { imports: ['./types.js', 'node:fs'] }),
+    ], { imports: ['./types.js', 'node:fs'], identifiers: ['pauseQueue', 'pause_queue', 'MessageQueue', 'fs'] }),
     stored('src/queue/messageQueue.test.ts', [sym('src/queue/messageQueue.test.ts', 'testPause')]),
     stored('src/billing/invoice.ts', [
       sym('src/billing/invoice.ts', 'totalDue'),
@@ -26,9 +26,9 @@ function populate(store: CodeIndexStore): CodeSymbol[] {
       sym('src/billing/invoice.ts', 'userId', { category: 'variable', kind: 'VariableDeclaration', start: 95, end: 110 }),
       sym('src/billing/invoice.ts', 'Mode', { kind: 'EnumDeclaration', category: 'enum', start: 120, end: 150 }),
       sym('src/billing/invoice.ts', 'Handler', { kind: 'TypeAliasDeclaration', category: 'type', start: 160, end: 190 }),
-    ]),
-    stored('lib/billing_tools.py', [sym('lib/billing_tools.py', 'compute_total', { language: 'python', parser: 'tree-sitter' }), sym('lib/billing_tools.py', 'naïve_total', { language: 'python', parser: 'tree-sitter' })]),
-    stored('main.go', [sym('main.go', 'Run', { language: 'go', parser: 'tree-sitter' })]),
+    ], { imports: ['./messageQueue.js'], identifiers: ['totalDue', 'User', 'userId'] }),
+    stored('lib/billing_tools.py', [sym('lib/billing_tools.py', 'compute_total', { language: 'python', parser: 'tree-sitter' }), sym('lib/billing_tools.py', 'naïve_total', { language: 'python', parser: 'tree-sitter' })], { identifiers: ['compute_total', 'user', 'Total'] }),
+    stored('main.go', [sym('main.go', 'Run', { language: 'go', parser: 'tree-sitter' })], { identifiers: ['Run', 'main'] }),
     stored('src/Sample.User.test.ts', []),
     stored('docs/stem.spec.md', []),
     stored('stem.test.ts', []),
@@ -144,6 +144,31 @@ export function storeContract(make: () => CodeIndexStore): ContractCase[] {
     assert.deepEqual(store.testFilesFor('Stem', 10), ['a/Stem.test.ts']);
     assert.deepEqual(store.testFilesFor('messageQueue', 10), ['src/queue/messageQueue.test.ts']);
     assert.deepEqual(store.testFilesFor('st*m', 10), []);
+  });
+
+  add('finds the files that use a name: the whole word, in any case', ({ store }) => {
+    assert.deepEqual(store.filesWithWord('User', 10), ['lib/billing_tools.py', 'src/billing/invoice.ts']);
+    assert.deepEqual(store.filesWithWord('user', 10), ['lib/billing_tools.py', 'src/billing/invoice.ts']);
+    assert.deepEqual(store.filesWithWord('pause_queue', 10), ['src/queue/messageQueue.ts']);
+    assert.deepEqual(store.filesWithWord('pause', 10), [], 'a piece of a name is not the name');
+    assert.deepEqual(store.filesWithWord('Queue', 10), [], 'MessageQueue is another word');
+    assert.deepEqual(store.filesWithWord('User', 1), ['lib/billing_tools.py']);
+    assert.deepEqual(store.filesWithWord('nothing', 10), []);
+  });
+
+  add('replaces the words of an upserted file, forgets those of a removed one, and keeps them when only the stamp moves', ({ store }) => {
+    store.update({ upserts: [stored('src/billing/invoice.ts', [], { identifiers: ['other'] })], restamps: [], removals: [] });
+    assert.deepEqual(store.filesWithWord('User', 10), ['lib/billing_tools.py']);
+    assert.deepEqual(store.filesWithWord('other', 10), ['src/billing/invoice.ts']);
+    store.update({ upserts: [], restamps: [{ path: 'main.go', hash: 'new', size: 5, mtimeMs: 7, indexedAt: 9 }], removals: ['lib/billing_tools.py'] });
+    assert.deepEqual(store.filesWithWord('Run', 10), ['main.go']);
+    assert.deepEqual(store.filesWithWord('User', 10), []);
+    store.update({ upserts: [stored('main.go', [], { identifiers: [] })], restamps: [], removals: [] });
+    assert.deepEqual(store.filesWithWord('Run', 10), []);
+  });
+
+  add('lists what each file that imports anything imports', ({ store }) => {
+    assert.deepEqual(store.allImports(), [{ path: 'src/billing/invoice.ts', imports: ['./messageQueue.js'] }, { path: 'src/queue/messageQueue.ts', imports: ['./types.js', 'node:fs'] }]);
   });
 
   add('counts its symbols', ({ store, all }) => {

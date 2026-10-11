@@ -1,4 +1,5 @@
 import type { ParsedCode, RawSymbol } from '../../types.js';
+import { IdentifierCollector } from '../identifiers.js';
 import { tokenizeSource, type SourceToken } from './lexer.js';
 
 /**
@@ -155,5 +156,8 @@ export function parseStructuralCode(language: string, filename: string, source: 
       emit(name, start, indentedEnd(start), 'FunctionDeclaration', tokens[close]!.end);
     }
   }
-  return { symbols, imports: [...new Set(imports)] };
+  // Its tokens already leave out comments and strings, so what is left that looks like a name is one.
+  const identifiers = new IdentifierCollector();
+  for (const token of tokens) if (!token.literal) identifiers.add(token.text);
+  return { symbols, imports: [...new Set(imports)], identifiers: identifiers.toArray() };
 }

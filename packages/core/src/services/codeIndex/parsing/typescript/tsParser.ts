@@ -1,5 +1,6 @@
 import type * as TypeScript from 'typescript';
 import type { ParsedCode, RawSymbol } from '../../types.js';
+import { IdentifierCollector } from '../identifiers.js';
 
 /**
  * TypeScript and JavaScript declarations from the compiler's syntax tree. It only traverses
@@ -17,6 +18,7 @@ export function parseCode(ts: typeof TypeScript, filename: string, source: strin
   const file = ts.createSourceFile(filename, source, ts.ScriptTarget.Latest, true);
   const symbols: RawSymbol[] = [];
   const imports: string[] = [];
+  const identifiers = new IdentifierCollector();
   const pending: Array<{ node: TypeScript.Node; parent: string; insideFunction: boolean }> = [{ node: file, parent: '', insideFunction: false }];
   const isFunctionLike = (node: TypeScript.Node) =>
     ts.isFunctionDeclaration(node) || ts.isFunctionExpression(node) || ts.isArrowFunction(node) || ts.isMethodDeclaration(node) ||
@@ -45,6 +47,10 @@ export function parseCode(ts: typeof TypeScript, filename: string, source: strin
     if ((ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) && node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier)) {
       imports.push(node.moduleSpecifier.text);
     }
+    if (ts.isIdentifier(node) || ts.isPrivateIdentifier(node)) identifiers.add(node.text);
+    // `require('x')` and `import('x')` import too, wherever they appear.
+    if (ts.isCallExpression(node) && node.arguments.length && ts.isStringLiteralLike(node.arguments[0]!)
+      && (node.expression.kind === ts.SyntaxKind.ImportKeyword || (ts.isIdentifier(node.expression) && node.expression.text === 'require'))) imports.push(node.arguments[0].text);
     const name = nameOf(node, item.insideFunction);
     if (name !== undefined) {
       const qualifiedName = parent ? parent + '.' + name : name;
@@ -78,5 +84,5 @@ export function parseCode(ts: typeof TypeScript, filename: string, source: strin
     const children = node.getChildren(file);
     for (let i = children.length - 1; i >= 0; i--) pending.push({ node: children[i]!, parent, insideFunction });
   }
-  return { symbols, imports };
+  return { symbols, imports, identifiers: identifiers.toArray() };
 }

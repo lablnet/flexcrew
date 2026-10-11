@@ -9,9 +9,10 @@ import type { CodeIndexStore, CodeSymbol, FileStamp, StoreChanges, SymbolQuery }
  * changed kinds or ranges), symbol identity changes or the tables change: an existing cache is then
  * rebuilt, because unchanged files are otherwise never parsed again. 5: tree-sitter grammars for 13
  * languages. 6: file stamps and recorded problems. 7: one row per symbol with a search index,
- * stable ids, and a TypeScript parser that skips locals.
+ * stable ids, and a TypeScript parser that skips locals. 8: the names each file uses, and more
+ * imports (require calls, Lua, Rust modules).
  */
-const CACHE_VERSION = 7;
+const CACHE_VERSION = 8;
 
 const SYMBOL_COLUMNS = 's.id, s.path, s.name, s.qualified_name, s.kind, s.category, s.language, s.parser, s.signature, s.start_offset, s.end_offset, s.line, s.end_line, s.exported, s.depth';
 const TYPE_CATEGORIES = ['class', 'interface', 'enum', 'type'];
@@ -50,6 +51,7 @@ export interface SqliteStoreOptions {
 export class SqliteCodeIndexStore implements CodeIndexStore {
   private readonly db: SqliteDatabase;
   private readonly hasIndex: boolean;
+  private readonly hasWords: boolean;
   private readonly searchWithIndex: boolean;
   /** Whether searches use the trigram index (false when it was switched off or this SQLite lacks it). */
   get usesIndex(): boolean { return this.searchWithIndex; }
@@ -62,6 +64,7 @@ export class SqliteCodeIndexStore implements CodeIndexStore {
     this.db.pragma('busy_timeout = 5000');
     if (this.db.pragma('user_version', { simple: true }) !== CACHE_VERSION) this.createTables(options.trigram !== false);
     this.hasIndex = !!this.db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'symbol_keys'").get();
+    this.hasWords = !!this.db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'file_words'").get();
     this.searchWithIndex = this.hasIndex && options.trigram !== false;
   }
 
@@ -69,7 +72,7 @@ export class SqliteCodeIndexStore implements CodeIndexStore {
   private createTables(withIndex: boolean): void {
     this.db.transaction(() => {
       this.db.exec(`
-        DROP TABLE IF EXISTS code_files; DROP TABLE IF EXISTS symbol_keys; DROP TABLE IF EXISTS symbols; DROP TABLE IF EXISTS files;
+        DROP TABLE IF EXISTS code_files; DROP TABLE IF EXISTS file_words; DROP TABLE IF EXISTS symbol_keys; DROP TABLE IF EXISTS symbols; DROP TABLE IF EXISTS files;
         CREATE TABLE files (path TEXT PRIMARY KEY NOT NULL, hash TEXT NOT NULL, size INTEGER NOT NULL, mtime_ms REAL NOT NULL, indexed_at INTEGER NOT NULL, imports TEXT NOT NULL, problem_reason TEXT, problem_detail TEXT);
         CREATE TABLE symbols (
           sid INTEGER PRIMARY KEY, id TEXT NOT NULL UNIQUE, path TEXT NOT NULL, name TEXT NOT NULL, qualified_name TEXT NOT NULL, kind TEXT NOT NULL,
@@ -81,6 +84,9 @@ export class SqliteCodeIndexStore implements CodeIndexStore {
         try { this.db.exec("CREATE VIRTUAL TABLE symbol_keys USING fts5(keys, tokenize = 'trigram')"); }
         catch { /* This SQLite has no trigram tokenizer: searches scan instead. */ }
       }
+      // One row per file holding every name it uses; `_` and `$` belong to a name, so `pause_queue` is one word.
+      try { this.db.exec(`CREATE VIRTUAL TABLE file_words USING fts5(words, tokenize = "unicode61 tokenchars '_$'")`); }
+      catch { /* No FTS5 at all: references fall back to the files that import the definition. */ }
       this.db.pragma(`user_version = ${CACHE_VERSION}`);
     })();
   }
@@ -97,22 +103,40 @@ export class SqliteCodeIndexStore implements CodeIndexStore {
     return row ? JSON.parse(row.imports) as string[] : undefined;
   }
 
+  allImports(): Array<{ path: string; imports: string[] }> {
+    return (this.db.prepare("SELECT path, imports FROM files WHERE imports != '[]' ORDER BY path").all() as Array<{ path: string; imports: string }>).map(row => ({ path: row.path, imports: JSON.parse(row.imports) as string[] }));
+  }
+
+  filesWithWord(word: string, limit: number): string[] | undefined {
+    if (!this.hasWords) return undefined;
+    const rows = this.db.prepare('SELECT path FROM files WHERE rowid IN (SELECT rowid FROM file_words WHERE file_words MATCH ?) ORDER BY path LIMIT ?').all(`"${word.replace(/"/g, '""')}"`, Math.max(1, limit)) as Array<{ path: string }>;
+    return rows.map(row => row.path);
+  }
+
   update(changes: StoreChanges): void {
     this.db.transaction(() => {
       const dropSymbols = this.db.prepare('DELETE FROM symbols WHERE path = ?');
       const dropIndexRows = this.hasIndex ? this.db.prepare('DELETE FROM symbol_keys WHERE rowid IN (SELECT sid FROM symbols WHERE path = ?)') : undefined;
       const drop = (path: string) => { dropIndexRows?.run(path); dropSymbols.run(path); };
       const deleteFile = this.db.prepare('DELETE FROM files WHERE path = ?');
-      for (const path of changes.removals) { drop(path); deleteFile.run(path); }
+      const rowOf = this.db.prepare('SELECT rowid FROM files WHERE path = ?');
+      const dropWords = this.hasWords ? this.db.prepare('DELETE FROM file_words WHERE rowid = ?') : undefined;
+      const forgetWords = (path: string) => { const row = rowOf.get(path) as { rowid: number } | undefined; if (row) dropWords?.run(row.rowid); };
+      for (const path of changes.removals) { drop(path); forgetWords(path); deleteFile.run(path); }
       const restamp = this.db.prepare('UPDATE files SET hash = ?, size = ?, mtime_ms = ?, indexed_at = ?, problem_reason = ?, problem_detail = ? WHERE path = ?');
       for (const stamp of changes.restamps) restamp.run(stamp.hash, stamp.size, stamp.mtimeMs, stamp.indexedAt, stamp.problem?.reason ?? null, stamp.problem?.detail ?? null, stamp.path);
-      const insertFile = this.db.prepare('INSERT OR REPLACE INTO files (path, hash, size, mtime_ms, indexed_at, imports, problem_reason, problem_detail) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+      // An upsert, not a replace: the file keeps its rowid, which is what its word row is filed under.
+      const insertFile = this.db.prepare(`INSERT INTO files (path, hash, size, mtime_ms, indexed_at, imports, problem_reason, problem_detail) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(path) DO UPDATE SET hash = excluded.hash, size = excluded.size, mtime_ms = excluded.mtime_ms, indexed_at = excluded.indexed_at, imports = excluded.imports, problem_reason = excluded.problem_reason, problem_detail = excluded.problem_detail`);
+      const insertWords = this.hasWords ? this.db.prepare('INSERT INTO file_words (rowid, words) VALUES (?, ?)') : undefined;
       const insertSymbol = this.db.prepare(`INSERT INTO symbols (id, path, name, qualified_name, kind, category, language, parser, signature, start_offset, end_offset, line, end_line, exported, depth, name_key, keys)
         VALUES (@id, @path, @name, @qualifiedName, @kind, @category, @language, @parser, @signature, @start, @end, @line, @endLine, @exported, @depth, @nameKey, @keys)`);
       const insertKeys = this.hasIndex ? this.db.prepare('INSERT INTO symbol_keys (rowid, keys) VALUES (?, ?)') : undefined;
       for (const file of changes.upserts) {
         drop(file.path);
+        forgetWords(file.path);
         insertFile.run(file.path, file.hash, file.size, file.mtimeMs, file.indexedAt, JSON.stringify(file.imports), file.problem?.reason ?? null, file.problem?.detail ?? null);
+        if (file.identifiers?.length) insertWords?.run((rowOf.get(file.path) as { rowid: number }).rowid, file.identifiers.join(' '));
         for (const symbol of file.symbols) {
           const { nameKey, keys } = symbolKeys(symbol);
           const result = insertSymbol.run({ ...symbol, exported: symbol.exported ? 1 : 0, nameKey, keys });

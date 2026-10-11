@@ -9,10 +9,14 @@ import { FileParseError, ParserWorker } from '../parsing/parserWorker.js';
 import { CANDIDATE_LIMIT } from '../search/query.js';
 import { rankCandidates, type RankingQuery } from '../search/ranker.js';
 import { queryTerms } from '../search/terms.js';
+import { buildImportGraph, type ImportGraph } from '../resolution/graph.js';
+import { findWordLines, isPlainName } from '../resolution/references.js';
 import type { CodeIndexStatus, CodeIndexStore, CodeSymbol, FileStamp, IndexedFile, IndexProblem, ParsedCode, StoreChanges, SymbolFilters } from '../types.js';
 import { classifyChange, normalizeChangedPath } from './changes.js';
 import { enrichSymbols } from './enrichSymbols.js';
 import { statUnchanged } from './fileStamp.js';
+
+const REFERENCE_BASIS = 'Lines of current source that contain the name as a whole word, in the same case, outside comment lines. Not resolved by scope or type: a file that does not import the definition may use an unrelated symbol of the same name.';
 
 export const sourceHash = (source: string): string => createHash('sha256').update(source).digest('hex');
 
@@ -28,6 +32,12 @@ const MAX_REPORTED_PROBLEMS = 50;
 /** The enabled flag is read from disk, so a long run looks at it every so many files, not at every one. */
 const ENABLED_CHECK_EVERY = 64;
 const MAX_TEST_FILES = 5;
+/** Files that mention a name which a reference search reads: the definition's own file and its importers first, then others. */
+const MAX_REFERENCE_FILES = 200;
+const WORD_FILE_LIMIT = 300;
+const SITES_PER_FILE = 5;
+const DEFAULT_REFERENCES = 30;
+const MAX_REFERENCES = 100;
 
 export interface CodeIndexDependencies {
   workspace: Workspace;
@@ -36,6 +46,28 @@ export interface CodeIndexDependencies {
   parse?(path: string, source: string, signal?: AbortSignal): Promise<ParsedCode>;
   /** The clock, in milliseconds since the epoch. */
   now?(): number;
+}
+
+/** A place a name is used. */
+export interface ReferenceSite {
+  path: string;
+  line: number;
+  text: string;
+  /** Why the file is listed: it is the definition's own file, it imports that file, or it only uses the same name. */
+  via: 'same-file' | 'imports-definition' | 'same-name';
+}
+
+export interface ReferencesResult {
+  name: string;
+  /** The symbol the search began from, when it began from one. */
+  definition?: { id: string; path: string; line: number };
+  sites: ReferenceSite[];
+  /** How many matching lines there are in the files that were read, whatever was returned. */
+  totalSites: number;
+  filesRead: number;
+  /** True when more files use the name than were read. */
+  moreFiles: boolean;
+  basis: string;
 }
 
 /** What looking at one file found. */
@@ -79,6 +111,8 @@ export class CodeIndexService {
   private needFull = false;
   private fullCheckedAt = 0;
   private stopping?: Promise<void>;
+  /** Who imports whom, derived from what the store holds; dropped whenever the store changes. */
+  private graph?: ImportGraph;
 
   constructor(private readonly deps: CodeIndexDependencies) {
     this.statusValue = { root: deps.workspace.root, enabled: deps.enabled(), state: 'idle', files: 0, symbols: 0, processed: 0, total: 0, skipped: 0, failed: 0, problems: [] };
@@ -198,7 +232,7 @@ export class CodeIndexService {
     if (source.includes('\0')) return { kind: 'indexed', file: { ...stamp, symbols: [], imports: [], problem: { reason: 'binary' } } };
     try {
       const parsed = await (this.deps.parse ?? this.parser.parse.bind(this.parser))(path, source, signal);
-      return { kind: 'indexed', file: { ...stamp, imports: parsed.imports, symbols: enrichSymbols(path, parsed.symbols) } };
+      return { kind: 'indexed', file: { ...stamp, imports: parsed.imports, identifiers: parsed.identifiers, symbols: enrichSymbols(path, parsed.symbols) } };
     } catch (error) {
       // One file the parser cannot read is a fact about that file. Keep it, without symbols, so it
       // is not read and parsed again until it changes; anything else (cancelled, no worker) is not.
@@ -237,7 +271,7 @@ export class CodeIndexService {
     signal.throwIfAborted();
     if (!this.deps.enabled()) throw new Error('Code indexing disabled');
     changes.removals = [...previous.keys()].filter(path => !next.has(path));
-    if (changes.upserts.length || changes.restamps.length || changes.removals.length) store.update(changes);
+    if (changes.upserts.length || changes.restamps.length || changes.removals.length) { store.update(changes); this.graph = undefined; }
     this.publish(next, skipped, true);
   }
 
@@ -276,7 +310,7 @@ export class CodeIndexService {
     // A file that came back after being forgotten in the same pass is an upsert, not a removal.
     for (const path of stamps.keys()) removals.delete(path);
     changes.removals = [...removals];
-    if (changes.upserts.length || changes.restamps.length || changes.removals.length) store.update(changes);
+    if (changes.upserts.length || changes.restamps.length || changes.removals.length) { store.update(changes); this.graph = undefined; }
     this.publish(stamps, skipped, false);
   }
 
@@ -428,6 +462,99 @@ export class CodeIndexService {
     return JSON.stringify(bundle);
   }
 
+  /** The import graph, built from the store when first needed after a change. */
+  private importGraph(): ImportGraph {
+    return this.graph ??= buildImportGraph(this.store?.allImports() ?? [], this.stamps?.keys() ?? []);
+  }
+
+  private cleanPath(path: string): string | undefined {
+    const ws = this.deps.workspace;
+    const clean = normalizeChangedPath(ws.path.normalize(path));
+    return ws.path.isAbsolute(clean) || clean === '..' || clean.startsWith('../') ? undefined : clean;
+  }
+
+  /** What a file imports: the project files it names, and the rest as written. Only languages whose imports can be matched to files are resolved. */
+  async imports(path: string): Promise<{ path: string; resolved: Array<{ path: string; spec: string; kind: 'relative' | 'inferred' }>; external: string[] }> {
+    if (!this.deps.enabled()) return { path, resolved: [], external: [] };
+    await this.ensureReady();
+    const clean = this.cleanPath(path);
+    if (clean === undefined || !this.stamps?.has(clean)) return { path, resolved: [], external: [] };
+    return { path: clean, ...this.importGraph().imports(clean) };
+  }
+
+  /**
+   * How well imports are matched to files, per language: how many import edges are exact paths,
+   * how many were matched by name, and how many imports stayed external. A measure of the index,
+   * used by the benchmark; an external import is usually a library, not a failure.
+   */
+  async importStats(): Promise<Record<string, { files: number; relative: number; inferred: number; external: number }>> {
+    if (!this.deps.enabled()) return {};
+    await this.ensureReady();
+    const graph = this.importGraph();
+    const stats: Record<string, { files: number; relative: number; inferred: number; external: number }> = {};
+    for (const path of this.stamps?.keys() ?? []) {
+      const { resolved, external } = graph.imports(path);
+      if (!resolved.length && !external.length) continue;
+      const entry = stats[languageForPath(path)?.id ?? 'other'] ??= { files: 0, relative: 0, inferred: 0, external: 0 };
+      entry.files++;
+      entry.relative += resolved.filter(item => item.kind === 'relative').length;
+      entry.inferred += resolved.filter(item => item.kind === 'inferred').length;
+      entry.external += external.length;
+    }
+    return stats;
+  }
+
+  /** The project files that import a file (for a package or folder import, any file of the package). */
+  async importers(path: string): Promise<{ path: string; importers: Array<{ path: string; spec: string; kind: 'relative' | 'inferred' }> }> {
+    if (!this.deps.enabled()) return { path, importers: [] };
+    await this.ensureReady();
+    const clean = this.cleanPath(path);
+    if (clean === undefined || !this.stamps?.has(clean)) return { path, importers: [] };
+    return { path: clean, importers: this.importGraph().importers(clean) };
+  }
+
+  /**
+   * Where a name is used. Starting from a symbol, the files read are its own, those that import its
+   * file, and then others that use the same name; starting from a bare name, any file that uses it.
+   * The match is on lines of current source (whole word, same case, not comment lines): it does
+   * not know scopes or types, so a result in a file that does not import the definition may be an
+   * unrelated symbol of the same name, and `via` says which is which.
+   */
+  async references(target: { id?: string; name?: string }, options: { limit?: number } = {}): Promise<ReferencesResult> {
+    if (!this.deps.enabled()) throw new Error('Code indexing is disabled. Use text_search.');
+    const anchor = target.id ? await this.source(target.id) : undefined;
+    await this.ensureReady();
+    const name = anchor?.symbol.name ?? target.name?.trim() ?? '';
+    if (!isPlainName(name)) throw new Error('Give a symbol id or a plain name (letters, digits, _ and $).');
+    const store = this.store;
+    if (!store) return { name, sites: [], totalSites: 0, filesRead: 0, moreFiles: false, basis: REFERENCE_BASIS };
+    const limit = Math.max(1, Math.min(MAX_REFERENCES, options.limit ?? DEFAULT_REFERENCES));
+    const definition = anchor?.symbol;
+    const importers = new Set(definition ? this.importGraph().importers(definition.path).map(importer => importer.path) : []);
+    const mentioning = store.filesWithWord(name, WORD_FILE_LIMIT) ?? [];
+    const via = (path: string): ReferenceSite['via'] => (path === definition?.path ? 'same-file' : importers.has(path) ? 'imports-definition' : 'same-name');
+    const candidates = [...new Set([...(definition ? [definition.path] : []), ...importers, ...mentioning])].filter(path => this.stamps?.has(path));
+    const order = { 'same-file': 0, 'imports-definition': 1, 'same-name': 2 } as const;
+    candidates.sort((a, b) => order[via(a)] - order[via(b)] || a.localeCompare(b));
+    const policy = new CodeIndexPolicy(this.deps.workspace);
+    const sites: ReferenceSite[] = [];
+    let totalSites = 0;
+    let filesRead = 0;
+    for (const path of candidates.slice(0, MAX_REFERENCE_FILES)) {
+      if (!policy.allows(path)) continue;
+      const text = this.deps.workspace.readFile(path);
+      if (text.startsWith('[ERROR]')) continue;
+      filesRead++;
+      const lines = findWordLines(path, text, name, path === definition?.path ? definition.line : undefined);
+      totalSites += lines.length;
+      for (const line of lines.slice(0, SITES_PER_FILE)) sites.push({ path, line: line.line, text: line.text, via: via(path) });
+    }
+    return {
+      name, ...(definition ? { definition: { id: definition.id, path: definition.path, line: definition.line } } : {}),
+      sites: sites.slice(0, limit), totalSites, filesRead, moreFiles: candidates.length > MAX_REFERENCE_FILES || mentioning.length >= WORD_FILE_LIMIT, basis: REFERENCE_BASIS,
+    };
+  }
+
   stop(): Promise<void> {
     if (this.stopping) return this.stopping;
     this.stopping = this.closeResources().finally(() => { this.stopping = undefined; });
@@ -446,6 +573,7 @@ export class CodeIndexService {
     this.store?.close();
     this.store = undefined;
     this.stamps = undefined;
+    this.graph = undefined;
     this.skippedProblems = new Map();
     this.pending.clear();
     this.needFull = false;

@@ -23,7 +23,10 @@ export interface RawSymbol {
 
 export interface ParsedCode {
   symbols: RawSymbol[];
+  /** What the file imports, as written: a module specifier, or the import statement's text. */
   imports: string[];
+  /** The distinct names the file uses (see `parsing/identifiers.ts`). Absent for a parser that does not report them. */
+  identifiers?: string[];
 }
 
 /** A symbol as the index stores and returns it. */
@@ -72,6 +75,8 @@ export interface FileStamp {
 export interface IndexedFile extends FileStamp {
   symbols: CodeSymbol[];
   imports: string[];
+  /** The distinct names the file uses, so a search can ask which files mention a name. */
+  identifiers?: string[];
 }
 
 export interface CodeIndexStatus {
@@ -134,6 +139,13 @@ export interface CodeIndexStore {
   stamps(): FileStamp[];
   /** The imports of one file. */
   importsOf(path: string): string[] | undefined;
+  /** What every file that imports anything imports, as written. */
+  allImports(): Array<{ path: string; imports: string[] }>;
+  /**
+   * The files that use a name: the whole identifier, whatever its case, at most `limit`, in path
+   * order. Undefined when this store has no word index, and the caller does without.
+   */
+  filesWithWord(word: string, limit: number): string[] | undefined;
   update(changes: StoreChanges): void;
   /** Candidates for a query, best first by a cheap order: exact name, name prefix, shorter name. */
   search(query: SymbolQuery): CodeSymbol[];

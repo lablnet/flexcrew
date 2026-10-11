@@ -7,7 +7,7 @@ constexpr int kMaxRetries = 3; //@ variable kMaxRetries end
 
 using Id = unsigned long; //@ type Id end
 
-enum class Mode { Idle, Busy }; //@ enum Mode end
+enum class Mode { Idle, Busy }; //@ enum Mode end ; variable Idle end optional ; variable Busy end optional
 
 struct Point { //@ class Point
     double x = 0; //@ variable x end optional

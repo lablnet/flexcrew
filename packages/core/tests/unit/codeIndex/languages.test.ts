@@ -3,7 +3,7 @@ import { parseInWorker } from '../../../src/services/codeIndex/parsing/parserWor
 import { CODE_EXTENSIONS, INDEX_LANGUAGES, languageForPath } from '../../../src/services/codeIndex/catalog/languages.js';
 import { LANGUAGE_FIXTURES } from './languageFixtures.js';
 
-describe('multi-language structural indexing', () => {
+describe('multi-language indexing', () => {
   it.each(LANGUAGE_FIXTURES)('$language: retrieves exact source and skips strings containing fake declarations', async fixture => {
     const prefix = 'prefix' in fixture ? fixture.prefix : '';
     const source = prefix + fixture.target + fixture.suffix;
@@ -11,7 +11,7 @@ describe('multi-language structural indexing', () => {
     const symbol = parsed.symbols.find(symbol => symbol.name === fixture.name);
     expect(symbol, JSON.stringify(parsed)).toBeDefined();
     expect(source.slice(symbol!.start, symbol!.end)).toBe(fixture.target);
-    expect(symbol!.parser).toBe('structural');
+    expect(symbol!.parser).toBe(languageForPath(fixture.file)!.parser);
     expect(symbol!.language).toBe(fixture.language);
     expect(parsed.symbols.some(symbol => symbol.name.toLowerCase() === 'fake')).toBe(false);
   });
@@ -40,7 +40,7 @@ describe('multi-language structural indexing', () => {
 
   it('recognizes Go structs and receiver methods', async () => {
     const parsed = await parseInWorker('sample.go', 'type Worker struct { Name string }\nfunc (w Worker) Run() string { return w.Name }');
-    expect(parsed.symbols.map(symbol => symbol.name)).toEqual(['Worker', 'Run']);
+    expect(parsed.symbols.map(symbol => symbol.qualifiedName)).toEqual(['Worker', 'Worker.Name', 'Run']);
   });
 
   it('does not turn calls inside control flow into function definitions', async () => {

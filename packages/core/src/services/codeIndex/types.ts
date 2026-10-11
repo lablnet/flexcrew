@@ -1,7 +1,8 @@
 /** Source offsets are UTF-16 offsets, matching TypeScript and String.slice, never byte offsets. */
 export interface CodeSymbol {
   language?: string;
-  parser?: 'typescript' | 'structural';
+  /** The parser that actually read the file, which can be the structural fallback. */
+  parser?: 'typescript' | 'tree-sitter' | 'structural';
   id: string;
   path: string;
   name: string;

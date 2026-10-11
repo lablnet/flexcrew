@@ -3,6 +3,13 @@ import { dirname } from 'node:path';
 import { loadBetterSqlite3, type SqliteDatabase } from '../../../db/sqliteLoader.js';
 import type { CodeIndexStore, IndexedFile } from '../types.js';
 
+/**
+ * Bump when a parser reports different symbols for the same source (a new parser for a language,
+ * changed kinds or ranges) or symbol identity changes: an existing cache is then rebuilt, because
+ * unchanged files are otherwise never parsed again. 5: tree-sitter grammars for 13 languages.
+ */
+const CACHE_VERSION = 5;
+
 /** Dedicated cache database: failure never changes session/history databases. */
 export class SqliteCodeIndexStore implements CodeIndexStore {
   private readonly db: SqliteDatabase;
@@ -13,9 +20,8 @@ export class SqliteCodeIndexStore implements CodeIndexStore {
     this.db = new Database(filename);
     this.db.pragma('journal_mode = WAL');
     this.db.pragma('busy_timeout = 5000');
-    // Bump this cache-only version when parser metadata or symbol identity changes.
-    if (this.db.pragma('user_version', { simple: true }) !== 4) {
-      this.db.transaction(() => this.db.exec('DROP TABLE IF EXISTS code_files; CREATE TABLE code_files (path TEXT PRIMARY KEY NOT NULL, hash TEXT NOT NULL, metadata TEXT NOT NULL); PRAGMA user_version = 4'))();
+    if (this.db.pragma('user_version', { simple: true }) !== CACHE_VERSION) {
+      this.db.transaction(() => this.db.exec(`DROP TABLE IF EXISTS code_files; CREATE TABLE code_files (path TEXT PRIMARY KEY NOT NULL, hash TEXT NOT NULL, metadata TEXT NOT NULL); PRAGMA user_version = ${CACHE_VERSION}`))();
     }
   }
 

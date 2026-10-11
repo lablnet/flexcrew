@@ -111,9 +111,9 @@ describe('extraction accuracy of the real parsers', () => {
     expect(languagesWithoutCorpus()).toEqual([]);
   });
 
-  it('never falls below the recorded baseline', () => {
+  it('never falls below the recorded baseline', async () => {
     const baseline = JSON.parse(readFileSync(BASELINE_FILE, 'utf8')) as AccuracyBaseline;
     // After a real improvement: pnpm --filter @flexcrew/core run benchmark:code-index:accuracy --update-baseline
-    expect(accuracyRegressions(measureCorpus(), baseline)).toEqual([]);
+    expect(accuracyRegressions(await measureCorpus(), baseline)).toEqual([]);
   });
 });

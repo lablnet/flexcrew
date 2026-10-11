@@ -12,22 +12,22 @@
     "spanAccuracy": 1
   },
   "Python": {
-    "recall": 0.7,
+    "recall": 1,
     "precision": 1,
     "kindAccuracy": 1,
     "spanAccuracy": 1
   },
   "PHP": {
-    "recall": 0.75,
+    "recall": 1,
     "precision": 1,
     "kindAccuracy": 1,
     "spanAccuracy": 1
   },
   "Ruby": {
-    "recall": 0.778,
+    "recall": 1,
     "precision": 1,
     "kindAccuracy": 1,
-    "spanAccuracy": 0.714
+    "spanAccuracy": 1
   },
   "Swift": {
     "recall": 0.571,
@@ -42,31 +42,31 @@
     "spanAccuracy": 1
   },
   "Rust": {
-    "recall": 0.529,
+    "recall": 1,
     "precision": 1,
     "kindAccuracy": 1,
     "spanAccuracy": 1
   },
   "C": {
-    "recall": 0.4,
-    "precision": 0.8,
+    "recall": 1,
+    "precision": 1,
     "kindAccuracy": 1,
     "spanAccuracy": 1
   },
   "C++": {
-    "recall": 0.75,
-    "precision": 0.818,
-    "kindAccuracy": 0.889,
+    "recall": 1,
+    "precision": 1,
+    "kindAccuracy": 1,
     "spanAccuracy": 1
   },
   "Go": {
-    "recall": 0.455,
-    "precision": 0.833,
+    "recall": 1,
+    "precision": 1,
     "kindAccuracy": 1,
     "spanAccuracy": 1
   },
   "Haskell": {
-    "recall": 0.111,
+    "recall": 1,
     "precision": 1,
     "kindAccuracy": 1,
     "spanAccuracy": 1
@@ -78,31 +78,31 @@
     "spanAccuracy": 1
   },
   "Java": {
-    "recall": 0.833,
+    "recall": 1,
     "precision": 1,
-    "kindAccuracy": 0.909,
+    "kindAccuracy": 1,
     "spanAccuracy": 1
   },
   "C#": {
-    "recall": 0.538,
+    "recall": 1,
     "precision": 1,
     "kindAccuracy": 1,
     "spanAccuracy": 1
   },
   "Kotlin": {
-    "recall": 0.714,
-    "precision": 0.909,
-    "kindAccuracy": 0.9,
-    "spanAccuracy": 0.9
-  },
-  "Scala": {
-    "recall": 0.615,
+    "recall": 1,
     "precision": 1,
     "kindAccuracy": 1,
-    "spanAccuracy": 0.75
+    "spanAccuracy": 1
+  },
+  "Scala": {
+    "recall": 1,
+    "precision": 1,
+    "kindAccuracy": 1,
+    "spanAccuracy": 1
   },
   "Lua": {
-    "recall": 0.571,
+    "recall": 1,
     "precision": 1,
     "kindAccuracy": 1,
     "spanAccuracy": 1

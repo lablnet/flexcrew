@@ -16,7 +16,7 @@ const args = process.argv.slice(2);
 const option = (name: string, fallback: string) => args.includes(name) ? args[args.indexOf(name) + 1] ?? fallback : fallback;
 const output = path.resolve(option('--out', '../../artifacts/code-index-benchmark/accuracy'));
 
-const results = measureCorpus();
+const results = await measureCorpus();
 const uncovered = languagesWithoutCorpus();
 if (args.includes('--update-baseline')) fs.writeFileSync(BASELINE_FILE, JSON.stringify(baselineOf(results), null, 2) + '\n');
 const baseline = JSON.parse(fs.readFileSync(BASELINE_FILE, 'utf8')) as AccuracyBaseline;

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { LogWatchAlert } from '@flexcrew/core/services/server/logWatch/watchRules.js';
 import type { LogWatchView } from '../../../shared/types/server.js';
-import { alertPrompt, machineOfAlert, openAlerts, timeAgo, watchStatus } from './logWatches.js';
+import { alertPrompt, alertRow, machineOfAlert, openAlerts, timeAgo, watchRow, watchStatus } from './logWatches.js';
 
 const NOW = new Date('2026-12-02T10:00:00Z');
 const watch: LogWatchView = { id: 'watch-00000001', machineId: 'conn-0000000a', machine: 'Web box', source: 'nginx', kind: 'service', phrases: ['error'], everyMinutes: 15, enabled: true };
@@ -34,5 +34,21 @@ describe('log watches view', () => {
     expect(text).toContain('A log watch found 2 new log lines in nginx on Web box');
     expect(text).toContain('Do not change anything before telling me what you found.');
     expect(text).toContain('````\nupstream timed out\nsee ```code```\n````');
+  });
+});
+
+describe('dialog rows', () => {
+  it('say everything the dialog shows, so the component only draws it', () => {
+    expect(alertRow({ ...alert, skipped: true }, NOW, true)).toEqual({
+      title: 'Web box · nginx',
+      detail: '2 matching lines · 5 min ago · more was written than one check reads',
+      canLookInto: true,
+      lookIntoTitle: 'Start a Server chat on this machine with the alert in the message box',
+      lines: 'upstream timed out\nsee ```code```',
+    });
+    expect(alertRow({ ...alert, matches: 1 }, NOW, false)).toMatchObject({ detail: '1 matching line · 5 min ago', lookIntoTitle: 'The watch was removed' });
+    expect(watchRow({ ...watch, phrases: ['error', 'crit'], enabled: false }, NOW)).toEqual({
+      title: 'Web box · nginx', phrases: 'Looks for “error”, “crit”', status: { text: 'Paused', tone: 'muted' }, toggleLabel: 'Resume', removeLabel: 'Remove the watch on nginx',
+    });
   });
 });

@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { latestRequest } from '../lib/latestRequest.js';
 import type { RemoteConnection } from '@flexcrew/core/services/remote/connection.js';
 import { dispatchAppCommand } from '../lib/appCommands.js';
 import { ipcErrorMessage } from '../lib/ipcError.js';
@@ -13,17 +14,27 @@ export function useServerMachinePicker(startServerChat: (machineId: string) => P
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const requests = useRef(latestRequest()).current;
+
+  /** Only the newest list is shown, never one that arrives after the picker went away. */
   const load = useCallback(() => {
-    void window.agentApi.listRemoteMachines().then(setMachines, failure => {
+    const current = requests.begin();
+    void window.agentApi.listRemoteMachines().then(list => {
+      if (!current()) return;
+      setMachines(list);
+      setError(null);
+    }, failure => {
+      if (!current()) return;
       setMachines([]);
       setError(ipcErrorMessage(failure, 'The machines could not be loaded.'));
     });
-  }, []);
+  }, [requests]);
 
   useEffect(() => {
     load();
-    return subscribeRemoteMachinesChanged(load);
-  }, [load]);
+    const stop = subscribeRemoteMachinesChanged(load);
+    return () => { stop(); requests.cancel(); };
+  }, [load, requests]);
 
   const start = useCallback(async (id: string) => {
     setBusy(id);

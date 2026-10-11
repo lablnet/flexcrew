@@ -23,6 +23,8 @@
     "test:integration:native": "node --test tests/native/integration.node.mjs",
     "benchmark:code-index": "node scripts/run-code-index-benchmark.mjs",
     "benchmark:code-index:accuracy": "tsx scripts/code-index-accuracy.ts",
+    "benchmark:code-index:scale": "node scripts/run-code-index-benchmark.mjs --script scale",
+    "benchmark:code-index:retrieval": "node scripts/run-code-index-benchmark.mjs --script retrieval",
     "test:code-index": "vitest run tests/unit/codeIndex && node scripts/run-code-index-benchmark.mjs"
   },
   "dependencies": {

@@ -170,11 +170,46 @@ pnpm --filter @flexcrew/core run benchmark:code-index --languages --repeat 3 --o
 pnpm --filter @flexcrew/core run benchmark:code-index --agent --model openai:YOUR_MODEL --repeat 3
 ```
 
-The agent command requires provider credentials in the environment and incurs model usage. It operates only on fresh fixture copies, with bounded turns, a per-run budget and a timeout; it does not change the working repository. Two tasks cover JavaScript queue behavior and TypeScript billing behavior. The hidden checks live outside the agent's workspace, and its tools are limited to search, reading and editing.
+The agent command requires provider credentials in the environment and incurs model usage. It operates only on fresh fixture copies, with bounded turns, a per-run budget and a timeout; it does not change the working repository. Three tasks need more than one file, each hidden among 60 generated filler files: find and fix a discount bug without being told where it is, rename a function across its definition and three importers, and add a parameter to a formatter and thread it through two callers. The request never names a file. The hidden check compiles the result and runs it (and, for the rename, requires that no mention of the old name remains); it lives outside the agent's workspace, and the agent's tools are limited to search, reading and editing.
+
+The tasks themselves are tested without a model (`tests/unit/codeIndex/agentTasks.test.ts`): every task carries an `oracle`, the files a correct solution leaves, and the test requires that the project as given fails its check while the oracle's version passes, so a task that cannot be failed or cannot be solved is caught before any money is spent. Results are summarized per task and mode by `benchmark/agentReport.ts`.
 
 Outputs are `artifacts/code-index-benchmark/results.json` and `results.md`; `--out` chooses another directory. The CI **Code index comparison** job runs TypeScript/JavaScript fixtures, multi-language fixtures and FlexCrew repository retrieval and uploads the reports, including failures. The multilingual baseline falls back from symbol search to text search where the existing regex adapter cannot identify a definition. Small files can cost more tokens with index metadata than with direct reads; negative savings stay visible in the report.
 
 `pnpm --filter @flexcrew/core run test:code-index` also runs the store contract (`tests/unit/codeIndex/storeContract.ts`) against the real SQLite store under Electron, with the trigram index and without it. The same cases run against an in-memory store in the unit tests, and a battery of queries must give the same candidates from both, so ranking cannot depend on where the index is kept. `tests/unit/codeIndex/searchQuality.test.ts` asks for the hand-marked declarations of the accuracy corpus in five ways (exact, lower-case, as words, in another naming style, by a prefix or a middle piece) and requires the previous search to be beaten where naming style matters.
+
+### Retrieval against the regex search
+
+```sh
+pnpm --filter @flexcrew/core run benchmark:code-index:retrieval --repo ../.. --out ../../artifacts/code-index-benchmark/retrieval
+```
+
+Asks for declarations of this repository the ways people ask, and scores the index and the regex `symbol_search` it replaced against the same answers. The answer for each query is the file a declaration lives in, taken by parsing the sources with the TypeScript compiler, never from the index. Queries: the exact name, lower-case, as words (`parse config file`), in the other naming style (`parse_config_file`), a prefix, a piece from the middle, and a one-letter swap (typo). It also asks for names that exist nowhere (false positives) and for names declared in several files (how many of their files appear in the first ten results). 300 declarations are asked for with the index and 20 with the regex search, because the regex search reads the whole project on every query (about 0.6 s here).
+
+Measured on this repository (2,531 files): both find an exact or lower-case name at rank 1 every time; only the index finds a name given as words or in the other naming style (100% against 0%); for a prefix or a middle piece the index ranks the right file first more often (82% and 86% against 70% and 65%); a median query takes 0.6 ms against 614 ms; neither corrects a typo. The gates are in `benchmark/retrievalReport.ts` (`retrievalFailures`): exact recall@1 at least 99%, words and other style recall@10 at least 95%, absent names at most 2% false positives, and no way of asking where the index ranks worse than the regex search (typos excepted). Time is reported and never gated.
+
+### Scale
+
+```sh
+pnpm --filter @flexcrew/core run benchmark:code-index:scale --sizes 1000,5000,10000 --out ../../artifacts/code-index-benchmark/scale
+```
+
+Builds a generated project of the given sizes (`benchmark/projectGenerator.ts`: seeded, so the same project every time; every function and class has a name no other file has; each file imports 0 to 3 earlier files of its own language and calls what it imports; about 10% is Python) and measures the index on the real SQLite store, phase by phase:
+
+1. **Cold index**: time, files parsed and read, peak memory, the longest stretch the main thread was blocked, database size.
+2. **Reopen**: a new service over the stored index, as the app starts. Nothing may be parsed or read.
+3. **Queries**: p50 and p95 for each way of asking, recall@1/@10 for each, searches for absent names, and who imports a file (precision and recall against how the project was generated), and the share of the relative imports that resolved.
+4. **Refresh with nothing changed** (three times): nothing may be parsed or read.
+5. **One edited file** refreshed by path: exactly one parse and one read.
+6. **A batch**: 5% of the files edited, 1% added, 1% deleted: parses must equal edited plus added.
+
+The gates count work (`scaleFailures` in `benchmark/scaleReport.ts`), never time, so a slow machine cannot fail them. The answers are known from how the project was built, so the index is checked against something it did not produce. The change phases use explicit refresh calls with the watcher off, because a running watcher would apply the edits first and the counters would not say which call paid.
+
+Measured at 1,000 / 5,000 / 10,000 files (cold index 0.6 / 1.7 / 3.2 s, database 2.5 / 23.6 / 47.3 MB, refresh with no change 69 / 340 / 692 ms and zero files read, one edited file 3 / 6 / 12 ms, query median about 0.3 ms at every size). Peak memory is the whole process, including the runtime, so it says little about the index alone. The scale run found one real cost: a search that returns nothing (a typo, an absent name) walked the whole project once more before answering, about 67 ms at 1,000 files and growing with size (about 0.7 s at 10,000). In a project of more than 1,000 files it now does so only when the last full look is older than two seconds (`CHEAP_FULL_LOOK_FILES`, `EMPTY_RESULT_RECHECK_MS`; tested in `incremental.test.ts`): the watcher and the periodic full check keep the index fresh, and the extra look only mattered for a file that appeared a moment ago and whose event had not arrived. Smaller projects keep the extra look because it is cheap. At 50,000 files (200,000 symbols) a cold index took 20 s, the database 242 MB, a refresh with nothing changed 3.5 s with no file read, one edited file 67 ms, and a query 0.8 ms at the median.
+
+CI runs 1,000 and 5,000 files and the repository retrieval in the **Code index comparison** job. `.github/workflows/code-index-scale.yml` runs 1,000, 10,000 and 50,000 files weekly or on demand and posts the table to the run summary.
+
+`tests/unit/codeIndex/scaleRun.test.ts` runs the same measurement on 120 files against the in-memory store inside the unit tests, so the runner and its gates are tested without Electron.
 
 Reports include individual successes/failures, response tokens, tool counts, query latency, initial indexing time, the time of a refresh of an unchanged project, fixture update times (through a query and through one changed path), skipped and failed file counts, environment and corpus hashes. Mode order alternates across repetitions. The baseline uses actual `symbol_search` and `read_file` with a 60-line window, not entire-file or entire-repository reads. Token counts include the serialized responses from both calls.
 

@@ -15,7 +15,11 @@ try {
   // the dependency and breaking the desktop app's next launch.
   executable = require(path.resolve(root, '../../apps/desktop/node_modules/electron'));
 }
-const result = spawnSync(executable, ['--import', 'tsx', 'scripts/benchmark-code-index.ts', ...process.argv.slice(2)], {
+// `--script scale` (or `retrieval`, `agent`) picks another benchmark; the default is the comparison.
+const args = process.argv.slice(2);
+const named = args.indexOf('--script');
+const script = named >= 0 ? `scripts/code-index-${args.splice(named, 2)[1]}.ts` : 'scripts/benchmark-code-index.ts';
+const result = spawnSync(executable, ['--import', 'tsx', script, ...args], {
   cwd: root, stdio: 'inherit', env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
 });
 if (result.error) throw result.error;

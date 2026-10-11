@@ -13,6 +13,7 @@ import { LANGUAGE_FIXTURES } from '../tests/unit/codeIndex/languageFixtures.js';
 import { CodeIndexTool } from '../src/tools/search/codeIndex.js';
 import { codeIndexFor, controlCodeIndex } from '../src/services/codeIndex/runtime.js';
 import { retrievalMarkdown, summarizeRetrieval, type RetrievalMeasurement } from '../src/services/codeIndex/benchmark/benchmarkReport.js';
+import { agentMarkdown, type AgentRun } from '../src/services/codeIndex/benchmark/agentReport.js';
 import { verifyCodeIndexSqlite } from './code-index-sqlite-check.js';
 import { getProjectSlug } from '../src/paths/flexcrewPaths.js';
 
@@ -148,7 +149,7 @@ try {
   }
   fs.mkdirSync(output, { recursive: true });
   fs.writeFileSync(path.join(output, 'results.json'), JSON.stringify(report, null, 2));
-  fs.writeFileSync(path.join(output, 'results.md'), retrievalMarkdown(rows).replace('a generated fixture corpus', repository ? 'the FlexCrew working repository' : 'a generated fixture corpus') + `\nInitial index: ${coldIndexMs.toFixed(2)} ms. Refresh of an unchanged project: ${unchangedRefreshMs.toFixed(2)} ms (median of 3). Incremental update: ${repository ? 'not run on the working repository' : incrementalUpdateMs.toFixed(2) + ' ms, one changed path: ' + pathUpdateMs.toFixed(2) + ' ms'}.\nFiles skipped: ${indexed.skipped}, files the parser failed on: ${indexed.failed}.\n` + (report.agent ? `\n## Agent coding runs\n\nProvider-reported token counts and estimated costs, plus hidden acceptance results, are recorded per run in results.json.\n\n\`\`\`json\n${JSON.stringify(report.agent, null, 2)}\n\`\`\`\n` : ''));
+  fs.writeFileSync(path.join(output, 'results.md'), retrievalMarkdown(rows).replace('a generated fixture corpus', repository ? 'the FlexCrew working repository' : 'a generated fixture corpus') + `\nInitial index: ${coldIndexMs.toFixed(2)} ms. Refresh of an unchanged project: ${unchangedRefreshMs.toFixed(2)} ms (median of 3). Incremental update: ${repository ? 'not run on the working repository' : incrementalUpdateMs.toFixed(2) + ' ms, one changed path: ' + pathUpdateMs.toFixed(2) + ' ms'}.\nFiles skipped: ${indexed.skipped}, files the parser failed on: ${indexed.failed}.\n` + (report.agent ? '\n' + agentMarkdown(report.agent as AgentRun[], option('--model', '')) + '\n' : ''));
   console.log(JSON.stringify({ output, summary, coldIndexMs, unchangedRefreshMs, incrementalUpdateMs, pathUpdateMs }, null, 2));
   const agents = report.agent as Array<{ success: boolean }> | undefined;
   if (rows.some(row => !row.success) || (updated && updated.length !== 1) || (pathUpdated && pathUpdated.length !== 1) || agents?.some(row => !row.success)) process.exitCode = 1;

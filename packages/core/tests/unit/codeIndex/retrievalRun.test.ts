@@ -1,0 +1,43 @@
+import { afterEach, describe, expect, it } from 'vitest';
+import { SymbolSearchAdapter } from '../../../src/tools/search/adapters/filename.js';
+import { generateProject } from '../../../src/services/codeIndex/benchmark/projectGenerator.js';
+import { measureSearcher } from '../../../src/services/codeIndex/benchmark/retrievalRun.js';
+import { retrievalFailures, retrievalMarkdown, type RetrievalComparison } from '../../../src/services/codeIndex/benchmark/retrievalReport.js';
+import { rankStats } from '../../../src/services/codeIndex/benchmark/metrics.js';
+import { cleanupKits, kit, realParser } from './kit.js';
+
+afterEach(cleanupKits);
+
+describe('retrieval benchmark', () => {
+  it('scores the index and the regex search against the files a generated project declares', async () => {
+    const k = kit({ parse: realParser() });
+    const project = generateProject(60).filter(file => file.language === 'typescript');
+    for (const file of project) k.write(file.path, file.source, 3600);
+    await k.service.refresh();
+    const targets = project.slice(0, 10).map(file => ({ name: file.functionName, path: file.path }));
+    const index = await measureSearcher(targets, [], async query => (await k.service.search(query, 10)).map(symbol => symbol.path), 10);
+    const adapter = new SymbolSearchAdapter();
+    const baseline = await measureSearcher(targets, [], async query => (await adapter.search(query, k.root, '*', 100, false, k.workspace)).map(result => result.path), 10);
+    // The index finds the file whatever the style; the regex search only a substring of the name.
+    expect(index.variants.exact!.stats.top1).toBe(targets.length);
+    expect(index.variants.words!.stats.top10).toBe(index.variants.words!.stats.asked);
+    expect(baseline.variants.words?.stats.top10 ?? 0).toBe(0);
+    expect(baseline.variants.exact!.stats.top10).toBeGreaterThan(0);
+    expect(index.falsePositives).toBe(0);
+    const comparison: RetrievalComparison = { repository: 'generated', targets: 10, baselineTargets: 10, ambiguousNames: 0, index, baseline };
+    expect(retrievalMarkdown(comparison)).toContain('words');
+  }, 60_000);
+
+  it('gates a weak index and passes a strong one', () => {
+    const row = (ranks: number[]) => ({ stats: rankStats(ranks), latency: { count: ranks.length, p50: 1, p95: 2, max: 3 } });
+    const strong = { variants: { exact: row([1, 1, 1]), lowercase: row([1, 1, 1]), words: row([1, 2, 1]), 'other style': row([1, 1, 2]), prefix: row([1, 3, 2]), inside: row([2, 1, 4]) }, falsePositives: 0, ambiguousRecall: 1 };
+    const weak = { variants: { exact: row([1, 1, 1]), lowercase: row([1, 1, 1]), words: row([0, 0, 0]), 'other style': row([0, 0, 0]), prefix: row([1, 1, 1]), inside: row([1, 1, 1]) }, falsePositives: 0, ambiguousRecall: 1 };
+    const base = { variants: { exact: row([1, 1, 1]), lowercase: row([1, 1, 1]), words: row([0, 0, 0]), 'other style': row([0, 0, 0]), prefix: row([5, 6, 7]), inside: row([5, 6, 7]) }, falsePositives: 0, ambiguousRecall: 1 };
+    const comparison = (index: typeof strong): RetrievalComparison => ({ repository: 'x', targets: 3, baselineTargets: 3, ambiguousNames: 0, index, baseline: base });
+    expect(retrievalFailures(comparison(strong))).toEqual([]);
+    expect(retrievalFailures(comparison(weak)).join('\n')).toMatch(/words recall@10/);
+    // Worse than the search it replaces is a failure even when the numbers look fine alone.
+    expect(retrievalFailures({ ...comparison(strong), baseline: { ...base, variants: { ...base.variants, prefix: row([1, 1, 1]) } } }).join('\n')).toMatch(/prefix: the index/);
+    expect(retrievalFailures(comparison({ ...strong, falsePositives: 0.3 })).join('\n')).toMatch(/absent names/);
+  });
+});

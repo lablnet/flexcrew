@@ -10,7 +10,6 @@ export interface SourceToken {
 /**
  * Conservative lexical scanner: comments and quoted contents cannot create declarations or braces.
  * This is structural navigation, not a replacement for a language compiler or semantic index.
- * Closure-free entry is serialized into the parser worker alongside its consumer.
  */
 export function tokenizeSource(language: string, source: string): SourceToken[] {
   const tokens: SourceToken[] = [];

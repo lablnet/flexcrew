@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { parseInWorker } from '../../../src/services/codeIndex/parserWorker.js';
-import { INDEX_LANGUAGES, languageForPath } from '../../../src/services/codeIndex/languages.js';
-import { CODE_EXTENSIONS } from '../../../src/services/codeIndex/parser.js';
+import { parseInWorker } from '../../../src/services/codeIndex/parsing/parserWorker.js';
+import { CODE_EXTENSIONS, INDEX_LANGUAGES, languageForPath } from '../../../src/services/codeIndex/catalog/languages.js';
 import { LANGUAGE_FIXTURES } from './languageFixtures.js';
 
 describe('multi-language structural indexing', () => {

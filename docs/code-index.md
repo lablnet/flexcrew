@@ -4,7 +4,25 @@
 
 Open a Code chat and click **Project** in the chat header to manage its index in the right-side dock. The pane shows the actual project/worktree folder, progress, file and symbol counts, a project pause switch, **Rebuild index**, and **Delete project index**. The command palette also offers “Show project settings and code index.” Project overrides and caches are separate for each canonical workspace root, so worktrees keep separate caches while sharing the global master switch.
 
-The capabilities catalog is `services/codeIndex/languages.ts`; discovery and the Settings list share it.
+The capabilities catalog is `services/codeIndex/catalog/languages.ts`; discovery and the Settings list share it.
+
+## Code layout
+
+`packages/core/src/services/codeIndex/` has one concern per folder:
+
+| Folder | Holds |
+| --- | --- |
+| `catalog/` | The languages, their file extensions and which parser each uses |
+| `discovery/` | Which files may be indexed (`indexPolicy.ts`) and the folder walk (`walker.ts`) |
+| `parsing/` | `typescript/` (compiler syntax tree), `structural/` (tokenizer and declaration extraction), and the worker thread |
+| `store/` | The SQLite cache |
+| `indexing/` | `CodeIndexService`: reconciling the cache with the files, watching, freshness checks |
+| `search/` | Ranking of symbols for a query (pure) |
+| `benchmark/` | Report shaping for the benchmark scripts |
+
+`types.ts` and `runtime.ts` stay at the top; `runtime.ts` is the only module that picks adapters and the one hosts import.
+
+Parsing runs in a worker thread that is an ordinary file, `parsing/parseWorker.ts`. Every request carries an id that the worker echoes, so a late reply can never answer another file. Core finds the worker beside itself (`parseWorkerEntry`, built or run from source). The desktop app bundles core into one file, so it builds its own entry (`apps/desktop/src/main/codeIndex/codeIndexWorker.ts`) and names it at startup with `configureCodeIndexParseWorker`. Any other host that bundles core must do the same.
 
 | Parsing level | Languages |
 | --- | --- |

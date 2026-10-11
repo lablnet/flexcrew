@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { join } from 'node:path';
-import { SqliteCodeIndexStore } from '../src/services/codeIndex/sqliteStore.js';
+import { SqliteCodeIndexStore } from '../src/services/codeIndex/store/sqliteStore.js';
 import type { IndexedFile } from '../src/services/codeIndex/types.js';
 
 /** Native integration checks use the same ABI as the benchmark; no in-memory substitute. */

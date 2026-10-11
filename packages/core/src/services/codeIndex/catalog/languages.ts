@@ -23,6 +23,9 @@ export const INDEX_LANGUAGES = [
 export type IndexLanguage = typeof INDEX_LANGUAGES[number]['id'];
 export const INDEX_LANGUAGE_NAMES = INDEX_LANGUAGES.map(language => language.name).join(', ');
 
+/** Matches every file extension the catalog lists; discovery uses it to skip other files early. */
+export const CODE_EXTENSIONS = new RegExp(`\\.(?:${INDEX_LANGUAGES.flatMap(language => [...language.extensions]).join('|')})$`, 'i');
+
 export function languageForPath(path: string): typeof INDEX_LANGUAGES[number] | undefined {
   const name = path.replace(/\\/g, '/').split('/').pop() ?? '';
   const extension = name.includes('.') ? name.slice(name.lastIndexOf('.') + 1).toLowerCase() : '';

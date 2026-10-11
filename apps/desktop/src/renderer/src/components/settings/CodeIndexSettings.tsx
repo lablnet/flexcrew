@@ -1,6 +1,6 @@
 import { Database } from 'lucide-react';
 import type { SettingsSnapshot } from '@flexcrew/core/services/settings/types.js';
-import { INDEX_LANGUAGE_NAMES } from '@flexcrew/core/services/codeIndex/languages.js';
+import { INDEX_LANGUAGE_NAMES } from '@flexcrew/core/services/codeIndex/catalog/languages.js';
 import { usePreferencesDraft } from '../../hooks/usePreferencesDraft.js';
 import { SettingsSwitch } from './ModelList.js';
 import { SettingsPageHeader, SettingsCard, SettingsRow, SettingsSaveBar } from './SettingsCard.js';

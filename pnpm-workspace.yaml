@@ -24,10 +24,12 @@ allowBuilds:
   sharp: false
   # Code index grammars: only their prebuilt .wasm file is used, never the native binding.
   "@tree-sitter-grammars/tree-sitter-kotlin": false
+  "@davisvaughan/tree-sitter-r": false
   "@tree-sitter-grammars/tree-sitter-lua": false
   "tree-sitter-c": false
   "tree-sitter-c-sharp": false
   "tree-sitter-cpp": false
+  "tree-sitter-dart": false
   "tree-sitter-go": false
   "tree-sitter-haskell": false
   "tree-sitter-java": false

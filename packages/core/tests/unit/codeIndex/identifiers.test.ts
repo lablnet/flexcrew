@@ -37,8 +37,8 @@ describe('the names a parser reports for real code', () => {
       const annotated = parseAnnotatedSource(readFileSync(join(CORPUS_DIRECTORY, file), 'utf8'));
       const names = new Set((await parse({ path: file, source: annotated.source, language: language.id, parser: language.parser })).identifiers);
       for (const expected of annotated.expected) {
-        // `constructor` and an unnamed default export are reported under a name the source never writes.
-        if (expected.optional || ['constructor', 'default'].includes(expected.name) || expected.name.length < 3 || !/^[\p{L}_$][\p{L}\p{N}_$]*$/u.test(expected.name)) continue;
+        // `constructor`, Swift's `init` and an unnamed default export are reported under a name the source never writes as an identifier.
+        if (expected.optional || ['constructor', 'default', 'init'].includes(expected.name) || expected.name.length < 3 || !/^[\p{L}_$][\p{L}\p{N}_$]*$/u.test(expected.name)) continue;
         expect(names.has(expected.name), `${file}: ${expected.name}`).toBe(true);
         checked++;
       }

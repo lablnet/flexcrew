@@ -23,7 +23,7 @@ describe('what the status says about languages', () => {
       { id: 'typescript', name: 'TypeScript', files: 2, symbols: 3, parser: 'typescript' },
       { id: 'go', name: 'Go', files: 1, symbols: 1, parser: 'tree-sitter' },
       { id: 'python', name: 'Python', files: 1, symbols: 2, parser: 'tree-sitter' },
-      { id: 'swift', name: 'Swift', files: 1, symbols: 1, parser: 'structural' },
+      { id: 'swift', name: 'Swift', files: 1, symbols: 1, parser: 'tree-sitter' },
     ]);
   });
 

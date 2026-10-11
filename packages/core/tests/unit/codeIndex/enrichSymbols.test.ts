@@ -50,7 +50,7 @@ describe('what is stored about a symbol', () => {
     expect(symbol).toMatchObject({ language: 'python', parser: 'tree-sitter', category: 'function', depth: 1, exported: true, name: 'total', qualifiedName: 'Invoice.total' });
     expect(symbol!.id).toMatch(/^[0-9a-f]{24}$/);
     const [variable] = enrichSymbols('a.swift', [raw('a.swift', 'x', { kind: 'VariableDeclaration' })]);
-    expect(variable).toMatchObject({ language: 'swift', parser: 'structural', category: 'variable' });
+    expect(variable).toMatchObject({ language: 'swift', parser: 'tree-sitter', category: 'variable' });
     expect(enrichSymbols('a.ts', [raw('a.ts', 'f', { language: 'javascript', parser: 'typescript' })])[0]).toMatchObject({ language: 'javascript', parser: 'typescript' });
   });
 });

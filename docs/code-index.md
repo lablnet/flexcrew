@@ -7,7 +7,7 @@ Open a Code chat and click **Project** in the chat header to see and manage its 
 - **Code index**: a state pill (Ready, Indexing with a progress bar and "1,200 of 2,500 files", Paused, Off in Settings, Error with the message, Not available for remote projects), the project folder, when the index was last updated, the project switch, three tiles (files, symbols, size of the cache on disk), a bar per language with its file count and a **Full** or **Basic** label, the files that were skipped or could not be parsed with the reason for each (a list you open), **Rebuild index**, and **Delete index**, which asks first because it also pauses indexing for the project.
 - **Find a symbol**: a box that finds functions, classes and types by name in any style (`pauseQueue`, `pause_queue` and `pause queue` are the same search), with filters for kind, language and exported-only. Pressing a result opens its file.
 
-**Full** means the language was read completely, with the TypeScript compiler or the language's own grammar; **Basic** means the simpler built-in parser read it (Swift, Dart and R, or a language whose grammar is missing in this build), and some declarations may be missing; ordinary search still finds them. The pane does not poll: the host pushes the status when it changes (a few times a second while indexing, at once when a pass ends, when a setting changes, or when the project switch is used), and the pane follows the project only while it is open. Its search runs after a short pause in typing and again when the index finishes a pass. The command palette also offers “Show project settings and code index.” Project overrides and caches are separate for each canonical workspace root, so worktrees keep separate caches while sharing the global master switch.
+**Full** means the language was read completely, with the TypeScript compiler or the language's own grammar; **Basic** means the simpler built-in parser read it (only for a language whose grammar is missing in this build), and some declarations may be missing; ordinary search still finds them. The pane does not poll: the host pushes the status when it changes (a few times a second while indexing, at once when a pass ends, when a setting changes, or when the project switch is used), and the pane follows the project only while it is open. Its search runs after a short pause in typing and again when the index finishes a pass. The command palette also offers “Show project settings and code index.” Project overrides and caches are separate for each canonical workspace root, so worktrees keep separate caches while sharing the global master switch.
 
 The capabilities catalog is `services/codeIndex/catalog/languages.ts`; discovery and the Settings list share it.
 
@@ -19,7 +19,7 @@ The capabilities catalog is `services/codeIndex/catalog/languages.ts`; discovery
 | --- | --- |
 | `catalog/` | The languages, their file extensions and which parser each uses |
 | `discovery/` | Which files may be indexed (`indexPolicy.ts`) and the folder walk (`walker.ts`) |
-| `parsing/` | `typescript/` (compiler syntax tree), `treeSitter/` (13 WASM grammars + queries), `structural/` (tokenizer fallback), and the worker thread |
+| `parsing/` | `typescript/` (compiler syntax tree), `treeSitter/` (16 WASM grammars + queries), `structural/` (tokenizer fallback), and the worker thread |
 | `resolution/` | Per-language import resolution (`imports.ts`), path suffix index (`pathIndex.ts`), import graph (`graph.ts`), and lexical references (`references.ts`) |
 | `store/` | `sqliteStore.ts` (SQLite + FTS5 trigram/word cache) and `memoryStore.ts` (in-memory fallback when native SQLite is unavailable) |
 | `indexing/` | `CodeIndexService`, `IndexWatcher`, `fileAccess.ts`, `queryHelpers.ts`: reconciling the cache with files, watching, freshness checks |
@@ -33,8 +33,8 @@ Parsing runs in a worker thread that is an ordinary file, `parsing/parseWorker.t
 | Parser | Languages |
 | --- | --- |
 | TypeScript compiler syntax tree | TypeScript, JavaScript, TSX, JSX, MTS, CTS, MJS, CJS |
-| tree-sitter grammar of the language | Python, PHP, Ruby, Rust, C, C++, Go, Haskell, Java, C#, Kotlin, Scala, Lua |
-| Structural fallback (our own tokenizer) | Swift, Dart, R |
+| tree-sitter grammar of the language | Python, PHP, Ruby, Rust, C, C++, Go, Haskell, Java, C#, Kotlin, Scala, Lua, Swift, Dart, R |
+| Structural fallback (our own tokenizer) | Any of the above whose grammar file a build lacks |
 
 Source is parsed as data, never imported or executed. Parsing runs in a bounded worker thread. SQLite holds signatures, locations, imports and content hashes; implementations are read from the current files when requested. No Python/PHP/Ruby/etc. installation or API key is required. TypeScript and the tree-sitter engine are runtime dependencies of core and desktop, including packaged builds.
 
@@ -48,7 +48,7 @@ When a build has no grammar file for a language (the optional package is not ins
 
 The desktop app bundles core into one file, so its build copies the engine and every installed grammar into `out/main/code-index-grammars/` (the `codeIndexGrammars` plugin in `electron.vite.config.ts`, about 28 MB) and its parse worker tells core to look there.
 
-To add a language: add its grammar package (it must ship a `.wasm` that the installed `web-tree-sitter` can load), write its file in `languages/`, register it in `languages/index.ts`, set `parser: 'tree-sitter'` in the catalog, add a marked sample file and run the accuracy benchmark. Swift, Dart and R have no prebuilt grammar that the current engine loads; they need a grammar compiled with the tree-sitter command-line tool first.
+To add a language: add its grammar package (it must ship a `.wasm` that the installed `web-tree-sitter` can load), write its file in `languages/`, register it in `languages/index.ts`, set `parser: 'tree-sitter'` in the catalog, add a marked sample file and run the accuracy benchmark. Swift and Dart have no npm package that ships a `.wasm` the engine loads, so their grammars are compiled from the grammars' own generated sources and committed in `packages/core/grammars/` (`GrammarSource.bundled`); `grammars/README.md` records each source version and checksum and how to rebuild, and a test fails when a file no longer matches. R uses the `.wasm` its npm package ships. Dart's grammar keeps a method's body beside its signature, so its queries end in `@extent` and the declaration runs to the end of the body.
 
 ### Structural fallback
 

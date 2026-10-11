@@ -10,14 +10,14 @@ export const INDEX_LANGUAGES = [
   { id: 'python', name: 'Python', extensions: ['py', 'pyi'], parser: 'tree-sitter' },
   { id: 'php', name: 'PHP', extensions: ['php', 'phtml'], parser: 'tree-sitter' },
   { id: 'ruby', name: 'Ruby', extensions: ['rb', 'rake', 'gemspec'], parser: 'tree-sitter' },
-  { id: 'swift', name: 'Swift', extensions: ['swift'], parser: 'structural' },
-  { id: 'dart', name: 'Dart', extensions: ['dart'], parser: 'structural' },
+  { id: 'swift', name: 'Swift', extensions: ['swift'], parser: 'tree-sitter' },
+  { id: 'dart', name: 'Dart', extensions: ['dart'], parser: 'tree-sitter' },
   { id: 'rust', name: 'Rust', extensions: ['rs'], parser: 'tree-sitter' },
   { id: 'c', name: 'C', extensions: ['c', 'h'], parser: 'tree-sitter' },
   { id: 'cpp', name: 'C++', extensions: ['cc', 'cpp', 'cxx', 'hh', 'hpp', 'hxx'], parser: 'tree-sitter' },
   { id: 'go', name: 'Go', extensions: ['go'], parser: 'tree-sitter' },
   { id: 'haskell', name: 'Haskell', extensions: ['hs'], parser: 'tree-sitter' },
-  { id: 'r', name: 'R', extensions: ['r'], parser: 'structural' },
+  { id: 'r', name: 'R', extensions: ['r'], parser: 'tree-sitter' },
   { id: 'java', name: 'Java', extensions: ['java'], parser: 'tree-sitter' },
   { id: 'csharp', name: 'C#', extensions: ['cs'], parser: 'tree-sitter' },
   { id: 'kotlin', name: 'Kotlin', extensions: ['kt', 'kts'], parser: 'tree-sitter' },
@@ -28,10 +28,6 @@ export const INDEX_LANGUAGES = [
 export type IndexLanguage = typeof INDEX_LANGUAGES[number]['id'];
 export type IndexParser = typeof INDEX_LANGUAGES[number]['parser'];
 export const INDEX_LANGUAGE_NAMES = INDEX_LANGUAGES.map(language => language.name).join(', ');
-export const STRUCTURAL_LANGUAGE_NAMES = (() => {
-  const names = INDEX_LANGUAGES.filter(language => language.parser === 'structural').map(language => language.name);
-  return names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
-})();
 
 /** Matches every file extension the catalog lists; discovery uses it to skip other files early. */
 export const CODE_EXTENSIONS = new RegExp(`\\.(?:${INDEX_LANGUAGES.flatMap(language => [...language.extensions]).join('|')})$`, 'i');

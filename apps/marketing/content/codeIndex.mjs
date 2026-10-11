@@ -43,8 +43,8 @@ export const codeIndex = {
       id: 'languages',
       title: 'Eighteen languages, read by real parsers',
       paragraphs: [
-        'TypeScript and JavaScript are read with the TypeScript compiler\'s own syntax tree. Thirteen more languages use tree-sitter grammars, one per language: Python, Go, Rust, Java, C, C++, C#, PHP, Ruby, Kotlin, Scala, Lua and Haskell. Swift, Dart and R use a simpler built-in reader, and the pane says which parser read each language, so a simpler reading is never passed off as a full one.',
-        'Accuracy is measured against sample files in every language where each declaration was marked by hand, so the answer never comes from the parser being tested: 91.7% of the marked declarations are found, and 100% of what is reported is a real declaration.',
+        'TypeScript and JavaScript are read with the TypeScript compiler\'s own syntax tree. Sixteen more languages use tree-sitter grammars, one per language: Python, Go, Rust, Java, C, C++, C#, PHP, Ruby, Kotlin, Scala, Lua, Haskell, Swift, Dart and R. If a build ever lacks one of them, a simpler built-in reader is used, and the pane says which parser read each language, so a simpler reading is never passed off as a full one.',
+        'Accuracy is measured against sample files in every language where each declaration was marked by hand, so the answer never comes from the parser being tested: all 272 hand-marked declarations are found, and everything reported is a real declaration. The samples are a few dozen lines per language, so this shows the parsers work rather than how they do on your whole project.',
       ],
     },
     {
@@ -93,7 +93,7 @@ export const codeIndex = {
   notes: [
     'Part of the FlexCrew desktop app and CLI; off until you turn it on.',
     'Timings come from one developer machine; yours will differ. Token counts use the cl100k tokenizer and measure the tools\' replies, not a model\'s whole bill.',
-    'Languages read by the simpler built-in reader (Swift, Dart, R) can miss declarations; the project pane shows them as Basic.',
+    'If a language\'s grammar is missing from a build, the simpler built-in reader is used, can miss declarations, and is shown as Basic in the project pane.',
     'Where used results are text matches, not a type-aware analysis.',
   ],
   related: ['code', 'review-and-ship', 'parallel-chats'],

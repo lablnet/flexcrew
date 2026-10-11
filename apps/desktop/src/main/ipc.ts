@@ -45,6 +45,7 @@ import { getRemoteTestRunManager, getTestRunManager } from '@flexcrew/core/servi
 import { nodeRemoteExec } from '@flexcrew/core/services/remote/remoteExec.js';
 import { sshOptionsFor } from '@flexcrew/core/services/remote/askpass.js';
 import { readRemoteTestCommands } from './tests/remoteTestCommands.js';
+import { testFolderOf } from './tests/testFolder.js';
 import { registerScreenCaptureHandlers } from './capture/screenCapture.js';
 import { screenCaptureDeps } from './capture/captureHost.js';
 import { sendToPrimaryWindow } from './windowRegistry.js';
@@ -123,8 +124,7 @@ export function registerIpcHandlers(getPrimaryWindow?: () => BrowserWindow | nul
     currentChat: () => {
       const state = getCurrentState();
       if (!state) return null;
-      const folder = state.worktree?.enabled ? state.worktree.path : state.codeWorkspaceFolder;
-      return { sessionName: state.sessionName, folder: folder ?? null, isCode: state.agentMode === 'build', remote: !!state.remote, connection: currentRemoteConnection() };
+      return { sessionName: state.sessionName, folder: testFolderOf(state), isCode: state.agentMode === 'build', remote: !!state.remote, connection: currentRemoteConnection() };
     },
     remote: {
       manager: connection => getRemoteTestRunManager(connection, () => sshOptionsFor(connection)),

@@ -22,6 +22,7 @@ export const START_SESSION_DESCRIPTION =
   'It is listed under this chat, has its own approvals and spending limits, and the user can open, steer or stop it. The user is asked before it starts. ' +
   'Use it when the user asks for separate, parallel or background work ("do that in its own chat", "start a session for X"), or for a large independent task that should not fill this conversation. ' +
   'Do not use it for a piece of the task at hand whose result you need now (use spawn_subagent or do it yourself), and when the user has not asked for it, prefer suggest_task, which lets them choose. ' +
-  'The nested chat knows nothing of this conversation: give a short title and a complete prompt (goal, files or area, what done looks like). ' +
+  'By default the nested chat knows nothing of this conversation: give a short title and a complete prompt (goal, files or area, what done looks like). ' +
+  'With context "conversation" it starts with a copy of this conversation, for a task that depends on what was said and found here; the prompt must still say what to do. ' +
   'Set worktree for Code work that edits files, so it does not change the files you are working on. ' +
   'You are not told when it finishes; its last reply is left for the user as a note in this chat, and read_session reads it.';

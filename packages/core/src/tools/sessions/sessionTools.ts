@@ -120,6 +120,7 @@ const startSchema = z.object({
   title: z.string().min(1).max(200).describe('Short name of the task; it becomes the nested chat\'s title'),
   prompt: z.string().min(1).max(8000).describe('Complete instructions, understandable without this conversation: the goal, the files or area, and what done looks like'),
   worktree: z.boolean().optional().describe('Give the nested chat its own Git worktree (Code chats in a Git repository), so its edits do not touch this chat\'s files'),
+  context: z.enum(['fresh', 'conversation']).optional().describe('"fresh" (default): the nested chat knows only your prompt. "conversation": it also starts with a copy of this conversation, for a task that leans on what was said and found here; the prompt still has to say what to do.'),
 });
 
 export class StartSessionTool extends CoreTool<typeof startSchema> {

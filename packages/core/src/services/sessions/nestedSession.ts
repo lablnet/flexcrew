@@ -19,11 +19,19 @@ export const NESTED_SESSION_LIMITS = {
 /** Chat kinds that may start a nested chat (the kinds whose primary agent has the tool). */
 const NESTING_KINDS: readonly string[] = ['build', 'cowork'];
 
-/** The same shape as a suggested task: a short title, complete instructions, and "in its own worktree". */
-export type NestedSessionRequest = SuggestedTask;
+/**
+ * The same shape as a suggested task (a short title, complete instructions, "in its own worktree"),
+ * plus whether the new chat starts with a copy of the conversation it was started from.
+ */
+export type NestedSessionRequest = SuggestedTask & { inheritConversation?: boolean };
 
 /** A tool argument as a request, or null when it has no title, no prompt, or the prompt is a slash command. */
-export const normalizeNestedSessionRequest = (value: unknown): NestedSessionRequest | null => normalizeSuggestedTask(value);
+export function normalizeNestedSessionRequest(value: unknown): NestedSessionRequest | null {
+  const task = normalizeSuggestedTask(value);
+  if (!task) return null;
+  // Only the agent's own `context: "conversation"` asks for it; a card (message text) never does.
+  return (value as { context?: unknown } | null)?.context === 'conversation' ? { ...task, inheritConversation: true } : task;
+}
 
 export type NestedSessionResult =
   | { status: 'started'; sessionName: string; title: string; worktree: boolean }
@@ -78,6 +86,7 @@ export function nestedSessionApprovalText(request: NestedSessionRequest): string
   return [
     `[start nested chat] ${request.title}`,
     request.worktree ? 'It works in the background in its own Git worktree, with its own approvals and spending limits.' : 'It works in the background in this chat\'s folder, with its own approvals and spending limits.',
+    ...(request.inheritConversation ? ['It starts with a copy of this conversation, so it knows what was said and found here.'] : []),
     '',
     prompt,
   ].join('\n');

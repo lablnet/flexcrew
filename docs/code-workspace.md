@@ -418,6 +418,8 @@ in its own chat", "start a session for the docs update"). It uses `start_session
 - You are asked first. The approval shows the title and the whole task. In Act mode it starts
   without asking, like other ordinary approvals.
 - The new chat is of the same kind, in the same project, and gets the task as its first message.
+  The assistant can also start it with a copy of this conversation, when the task leans on what
+  was said here; the approval tells you when it does.
   For Code work the assistant can ask for a Git worktree, so the nested chat does not change the
   files this chat is working on (without Git it works in the same folder).
 - It works in the background with its own approvals and spending limits, and counts toward
@@ -670,6 +672,14 @@ every report and writes the answer.
   agent knows what was not checked.
 - The list is for the current turn; it is cleared when you send the next message.
 
+**A second opinion on a report**
+
+For work where a wrong claim is costly (an audit, a bug hunt, "what is missing"), the agent can ask
+for a checked report. A second specialist, which saw nothing of the first one's work, then opens
+the files and marks each claim of the report as confirmed, not confirmed, or not checkable. Both
+come back to the agent, which tells you what held up. It costs a second specialist, so the agent
+uses it when you ask it to double-check or when the stakes call for it.
+
 **In the background**
 
 - The agent can also start a specialist and not wait for it. The agent's turn ends, you can keep
@@ -697,6 +707,8 @@ the agent can give each *coding* specialist its own Git worktree:
 - Nothing is merged for you. The agent reviews each branch and merges the ones it accepts with an
   ordinary `git merge`, which asks for your approval like any other command. Until then your
   folder and branch are exactly as they were.
+- Branches that specialists left are listed under **Approval rules and specialist branches** in the
+  command palette (⌘K). Removing one that still holds work first shows what would be lost.
 - This needs a Git folder with at least one commit and is not available yet for chats on another
   machine.
 
@@ -748,6 +760,10 @@ Each waiting text message now has a third action next to **Send now** and **Remo
   right after. It is never sent twice.
 - **Send now** still stops the current reply and sends the message next. Use it when the agent is
   going the wrong way; use **Add to this turn** to add a detail or a correction.
+- From the message box, **⌥Enter** (Alt+Enter on Windows and Linux) does both steps at once: the
+  draft is queued and added to the running turn.
+- A chat shown beside the open one, and a chat in its own window, have the same **Add to this turn**
+  on their waiting messages.
 - Only plain text can be added to a turn. Messages with files and slash commands wait their turn
   or use Send now.
 
@@ -766,6 +782,8 @@ full test run), and a slow command is no longer cut off when it takes longer tha
   them. A command you stop reports nothing. **Stop** on a turn does not end a command that already
   moved to the background.
 - After you press Stop, nothing starts by itself until you write again.
+- The same holds for the agent's test runs, typecheck, lint and project scripts. A test run that
+  moved to the background reports the end of its output when it finishes, not the results card.
 - This applies to commands on this computer. In Cowork chats (commands run in the VM) and in chats
   on another machine, a command is still stopped at its time limit.
 
@@ -782,14 +800,16 @@ approval shows one more button, for example **Always allow “git status” (rea
   `git status` followed by something else, a command that writes to a file, or anything on the
   list of commands that always ask, still asks.
 - Commands that change things are never offered this button.
-- The rule is saved for the project in FlexCrew's own folder (`permissions.json`, `allowReadOnly`).
-  Remove a line there to be asked again.
+- To see what you have saved and take a rule back, open the command palette (⌘K) and choose
+  **Approval rules and specialist branches**. It lists every "Always allow" rule of the project;
+  the bin removes one, and FlexCrew asks again from then on.
 - The existing **Always allow** button is unchanged.
 
 ## What the agent remembers between chats
 
-In Code and Cowork chats the agent can keep short notes about a project and use them in later chats
-of the same project, so you do not have to repeat yourself.
+In Code, Cowork and Chat the agent can keep short notes and use them in later chats, so you do not
+have to repeat yourself. A note is either about one project, or about you and used in every project
+(your role, how you like answers). Plain Chat has no project, so it keeps only notes about you.
 
 - **What it saves:** a correction you made ("use tabs here"), how you like to work, a goal or
   decision the code does not show, and where things live outside the project (a dashboard, a
@@ -801,9 +821,9 @@ of the same project, so you do not have to repeat yourself.
 - **How it uses them:** each chat is told the titles of the notes; the agent reads a note's text
   when it is relevant. It treats them as its own earlier notes, to be checked, not as new
   instructions from you.
-- **See and delete them:** open the command palette (⌘K) and choose **Agent memory**. Notes are
-  grouped by kind; open one to read it, and use the bin to delete it. A chat that already saw a
-  note's title keeps that line in its own history; new chats will not see it.
+- **See, correct and delete them:** open the command palette (⌘K) and choose **Agent memory**. Notes
+  are grouped by kind, and one that applies everywhere is marked "All projects". Open one to read
+  it, use the pencil to correct its text, and the bin to delete it.
 - **Turn it off:** Settings → Preferences → **Let the agent remember between chats**. The agent then
   neither saves nor is told about notes. Existing notes stay until you delete them.
 
@@ -843,6 +863,11 @@ is still starting. The agent no longer has to wait inside its turn or ask you to
 - While a wake-up or a watch is pending the chat counts as working (it shows as running in the chat
   list and uses one of your "maximum running chats").
 - FlexCrew starts at most 5 turns in a row by itself before you write again.
+- Closing FlexCrew does not lose any of this. A wake-up that came due while it was closed is
+  delivered when you open that chat again; a later one fires at its original time. A background
+  command that ended meanwhile is reported too, as "ended" with its output, because FlexCrew cannot
+  know whether it succeeded. Watches are not kept across a restart.
+- A result for a chat that is not open waits for it and is delivered when you open the chat.
 
 ## Connector tools loaded when needed
 

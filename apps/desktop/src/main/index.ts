@@ -33,6 +33,7 @@ import { createDesktopDesignComparer } from './design/designCompareHost.js';
 import { setBackgroundBrowser } from '@flexcrew/core/services/browser/background/bridge.js';
 import { backgroundBrowserHost } from './browser/backgroundBrowserHost.js';
 import { loadPersistedBackgroundTasks } from '@flexcrew/core/services/tasks/taskManager.js';
+import { persistBackgroundWork } from '@flexcrew/core/services/agent/backgroundWorkFiles.js';
 import { installMediaPermissionHandlers } from './voice/voicePermissions.js';
 import { crewWindowManager } from './crew/crewWindow.js';
 import { disposeVoiceRuntimes } from './ipc/voiceHandlers.js';
@@ -215,6 +216,9 @@ app.whenReady().then(() => {
   registerIpcHandlers(getPrimaryWindow);
   chromeBridgeServer.start();
   // Reconcile background tasks from a previous run so still-running ones reappear.
+  // What chats were still to be told, and the wake-ups they were waiting for, when the app last closed.
+  // Restored before the commands of that run are settled, so a command that ended meanwhile is saved too.
+  persistBackgroundWork();
   loadPersistedBackgroundTasks();
 
   app.on('browser-window-created', (_, window) => {

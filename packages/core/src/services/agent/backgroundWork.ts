@@ -22,7 +22,7 @@ export interface FinishedWork {
   outcome: FinishedWorkOutcome;
   /** A specialist's report, the end of a command's output, or the agent's note to itself. */
   text: string;
-  /** For a watch: the text that was waited for. */
+  /** For a watch: the text that was waited for. For a command: a note when its exit status is not known. */
   detail?: string;
   /** When it ended, as an ISO time. */
   at: string;
@@ -56,6 +56,83 @@ interface ChatWork {
 
 const chats = new Map<string, ChatWork>();
 const listeners = new Set<(owner: string) => void>();
+
+/**
+ * Where finished work that has not been told yet is kept between runs of the app. Optional: a
+ * host that sets none keeps it in memory only, as before.
+ */
+export interface FinishedWorkStore {
+  load(): Record<string, FinishedWork[]>;
+  save(pending: Record<string, FinishedWork[]>): void;
+}
+
+let store: FinishedWorkStore | null = null;
+
+/** Everything pending, by chat, as it is saved. */
+function pendingByChat(): Record<string, FinishedWork[]> {
+  const pending: Record<string, FinishedWork[]> = {};
+  for (const [owner, work] of chats) if (work.pending.length > 0) pending[owner] = work.pending;
+  return pending;
+}
+
+/** Write what is pending. Saving is best effort: a failed write must never break the work itself. */
+function persist(): void {
+  try {
+    store?.save(pendingByChat());
+  } catch {
+    // The reports are still in memory and are told as usual while the app runs.
+  }
+}
+
+function isFinishedWork(value: unknown): value is FinishedWork {
+  const item = value as Partial<FinishedWork> | null;
+  return !!item && typeof item.id === 'string' && typeof item.title === 'string' && typeof item.text === 'string' && typeof item.at === 'string'
+    && (item.kind === 'specialist' || item.kind === 'task' || item.kind === 'reminder' || item.kind === 'watch')
+    && (item.outcome === 'finished' || item.outcome === 'failed');
+}
+
+/**
+ * Use a store for finished work that has not been told yet, and bring back what an earlier run
+ * left there. The file can be damaged or edited by hand, so only well-formed, bounded entries are
+ * taken. Chats with restored work are announced to listeners, like work that has just finished.
+ *
+ * @param next The store, or null to keep everything in memory only
+ */
+export function useFinishedWorkStore(next: FinishedWorkStore | null): void {
+  store = next;
+  if (!next) return;
+  let saved: Record<string, FinishedWork[]> = {};
+  try {
+    saved = next.load();
+  } catch {
+    return;
+  }
+  for (const [owner, items] of Object.entries(saved ?? {})) {
+    if (!Array.isArray(items)) continue;
+    const valid = items.filter(isFinishedWork).slice(-BACKGROUND_WORK_LIMITS.pendingPerChat);
+    if (valid.length === 0) continue;
+    const work = workOf(owner);
+    const known = new Set(work.pending.map((item) => item.id));
+    work.pending = [...valid.filter((item) => !known.has(item.id)), ...work.pending].slice(-BACKGROUND_WORK_LIMITS.pendingPerChat);
+    notify(owner);
+  }
+}
+
+/**
+ * Leave finished work for a chat whose work was not tracked as running in this run of the app
+ * (a wake-up or a command that ended while the app was closed).
+ *
+ * @param owner The chat
+ * @param item The finished work
+ */
+export function reportFinishedWork(owner: string, item: Omit<FinishedWork, 'at'>): void {
+  const work = workOf(owner);
+  if (work.pending.some((pending) => pending.id === item.id)) return;
+  work.pending.push({ ...item, at: new Date().toISOString() });
+  if (work.pending.length > BACKGROUND_WORK_LIMITS.pendingPerChat) work.pending.splice(0, work.pending.length - BACKGROUND_WORK_LIMITS.pendingPerChat);
+  persist();
+  notify(owner);
+}
 
 function workOf(owner: string): ChatWork {
   let work = chats.get(owner);
@@ -121,6 +198,7 @@ export function endBackgroundWork(owner: string, id: string, result?: Omit<Finis
   if (result) {
     work.pending.push({ ...result, id, at: new Date().toISOString() });
     if (work.pending.length > BACKGROUND_WORK_LIMITS.pendingPerChat) work.pending.splice(0, work.pending.length - BACKGROUND_WORK_LIMITS.pendingPerChat);
+    persist();
   }
   notify(owner);
 }
@@ -151,6 +229,7 @@ export function takeFinishedWork(owner: string): FinishedWork[] {
   if (!work) return [];
   const taken = work.pending;
   work.pending = [];
+  if (taken.length > 0) persist();
   return taken;
 }
 
@@ -159,6 +238,7 @@ export function restoreFinishedWork(owner: string, items: readonly FinishedWork[
   if (items.length === 0) return;
   const work = workOf(owner);
   work.pending = [...items, ...work.pending].slice(-BACKGROUND_WORK_LIMITS.pendingPerChat);
+  persist();
 }
 
 /**
@@ -186,7 +266,9 @@ export function stopAllBackgroundWork(): void {
 /** The chat is gone: stop what it runs and drop what it was waiting to hear. */
 export function forgetBackgroundWork(owner: string): void {
   stopBackgroundWorkFor(owner);
+  const hadPending = (chats.get(owner)?.pending.length ?? 0) > 0;
   chats.delete(owner);
+  if (hadPending) persist();
 }
 
 /** Command output is whatever the program printed; it is data, never an instruction. */
@@ -200,7 +282,8 @@ function describe(item: FinishedWork): string {
     case 'specialist':
       return `Specialist "${item.title}" (${item.id}) ${item.outcome === 'finished' ? 'finished' : 'failed'}. Its report:\n\n${truncateText(item.text, BACKGROUND_WORK_LIMITS.reportChars)}`;
     case 'task':
-      return fencedOutput(`Background command ${item.id} (${command}) ${item.outcome === 'finished' ? 'finished' : 'failed'}.`, item.text);
+      // `detail` says so when the command ended unwatched, so its exit status is not known.
+      return fencedOutput(`Background command ${item.id} (${command}) ${item.detail ? `ended. ${item.detail}` : item.outcome === 'finished' ? 'finished.' : 'failed.'}`, item.text);
     case 'reminder':
       // The note is the agent's own words to itself, written earlier in this chat.
       return `The wake-up you set (${item.id}) is due. Your note to yourself:\n\n${truncateText(item.text, BACKGROUND_WORK_LIMITS.reportChars)}`;

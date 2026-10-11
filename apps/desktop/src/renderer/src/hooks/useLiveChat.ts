@@ -18,6 +18,10 @@ export interface LiveChatApi {
   send(text: string, attachments?: MessageAttachment[]): Promise<{ started: boolean; state: DesktopAgentState | null }>;
   /** Stage files for this chat (when the view takes attachments); the result is sent with the next message. */
   stage?(files: File[]): Promise<MessageAttachment[]>;
+  /** Add a waiting message to the chat's running turn; resolves false when the turn cannot take it. Omit where the view cannot do this. */
+  steer?(id: string, text: string): Promise<boolean>;
+  /** Take back a message added to the running turn. */
+  unsteer?(id: string): void;
   interrupt(): void;
   approve(id: string, choice: 'once' | 'always' | 'deny'): void;
   onEvent(cb: (event: { channel: string; payload: unknown }) => void): () => void;
@@ -48,7 +52,6 @@ export function useLiveChat(api: LiveChatApi | null) {
   const [text, setText] = useState('');
   // Messages written while the chat works; they go out one at a time, only to this chat, and wait after Stop or an error.
   const [queue, setQueue] = useState<LiveQueue>(queueRules.EMPTY_QUEUE);
-  const queueIds = useRef(0);
   const [attachments, setAttachments] = useState<MessageAttachment[]>([]);
   const [attachError, setAttachError] = useState<string | null>(null);
   // The chat that is shown now. An answer that arrives after another chat was shown belongs to the old one and is dropped.
@@ -63,7 +66,15 @@ export function useLiveChat(api: LiveChatApi | null) {
     setAttachError(null);
     if (!api) return;
     let cancelled = false;
-    const unsubscribe = api.onEvent(event => dispatch({ type: 'event', channel: event.channel, payload: event.payload }));
+    const unsubscribe = api.onEvent(event => {
+      // The running turn took messages the user added to it: they are in the conversation now, not waiting.
+      if (event.channel === 'agent:steered') {
+        const ids = (event.payload as { ids?: unknown } | null)?.ids;
+        if (Array.isArray(ids)) setQueue(current => ids.reduce<LiveQueue>((queue, id) => (typeof id === 'string' ? queueRules.remove(queue, id) : queue), current));
+        return;
+      }
+      dispatch({ type: 'event', channel: event.channel, payload: event.payload });
+    });
     setOpening(true);
     api.open().then(
       state => { if (!cancelled && state) dispatch({ type: 'event', channel: 'agent:state', payload: state }); },
@@ -104,7 +115,8 @@ export function useLiveChat(api: LiveChatApi | null) {
       const submission = { chatId: QUEUE_CHAT, text: message, attachmentCount: files.length, mustWait: true, isCommand: isBesideCommand(message) };
       const rejection = queueRules.rejectionFor(queue, submission);
       if (rejection) { dispatch({ type: 'error', message: QUEUE_REJECTION_TEXT[rejection] }); return; }
-      setQueue(queueRules.enqueue(queue, { id: `queued-${++queueIds.current}`, chatId: QUEUE_CHAT, text: message, attachments: files }));
+      // The id becomes the message's id in the conversation when it is added to the running turn, so it must be unique for good.
+      setQueue(queueRules.enqueue(queue, { id: crypto.randomUUID(), chatId: QUEUE_CHAT, text: message, attachments: files }));
       setText('');
       setAttachments([]);
       return;
@@ -142,6 +154,34 @@ export function useLiveChat(api: LiveChatApi | null) {
     });
   }, [queue, chat, deliver, api]);
 
+  // The turn is over: what it did not take waits like any other message and goes out the normal way.
+  useEffect(() => {
+    if (!chat.processing) setQueue(current => queueRules.clearSteering(current, QUEUE_CHAT));
+  }, [chat.processing]);
+
+  /** Whether a waiting message can join the running turn now (text only, never a command). */
+  const canSteer = useCallback(
+    (message: QueuedMessage<MessageAttachment>) => !!api?.steer && chat.processing && queueRules.canSteer(message, isBesideCommand(message.text)),
+    [api, chat.processing],
+  );
+
+  /** "Add to this turn": hand a waiting message to the running turn without stopping it. */
+  const steerQueued = useCallback((id: string) => {
+    const message = queueRules.queuedFor(queue, QUEUE_CHAT).find(item => item.id === id);
+    if (!api?.steer || !message || !canSteer(message)) return;
+    setQueue(current => queueRules.setSteering(current, id, true));
+    // Refused (the turn just ended): the message keeps waiting and goes out the normal way.
+    void api.steer(id, message.text).then(accepted => accepted, () => false).then(accepted => {
+      if (!accepted && shown.current === api) setQueue(current => queueRules.setSteering(current, id, false));
+    });
+  }, [api, queue, canSteer]);
+
+  /** Remove a waiting message; one already handed to the turn is taken back first. */
+  const removeQueued = useCallback((id: string) => {
+    if (queueRules.queuedFor(queue, QUEUE_CHAT).find(item => item.id === id)?.steering) api?.unsteer?.(id);
+    setQueue(current => queueRules.remove(current, id));
+  }, [api, queue]);
+
   // Stop ends the turn and holds what is waiting until the user sends again or resumes.
   const stop = useCallback(() => { setQueue(current => queueRules.pause(current, QUEUE_CHAT)); api?.interrupt(); }, [api]);
   const answer = useCallback((approval: PendingApproval, choice: 'once' | 'always' | 'deny') => {
@@ -159,7 +199,7 @@ export function useLiveChat(api: LiveChatApi | null) {
     queue: queueRules.queuedFor(queue, QUEUE_CHAT), held: queueRules.isPaused(queue, QUEUE_CHAT),
     attachments, attachError, attach, canAttach: !!api?.stage,
     removeAttachment: (id: string) => setAttachments(current => current.filter(item => item.id !== id)),
-    removeQueued: (id: string) => setQueue(current => queueRules.remove(current, id)),
+    removeQueued, canSteer, steerQueued,
     resume: () => setQueue(current => queueRules.resume(current, QUEUE_CHAT)),
   };
 }

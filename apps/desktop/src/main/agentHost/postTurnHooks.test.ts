@@ -5,7 +5,7 @@ const human = (text: string) => ({ getType: () => 'human', content: text });
 const ai = (text: string, tools: string[] = []) => ({ getType: () => 'ai', content: text, tool_calls: tools.map(name => ({ name })) });
 
 type Todo = { content: string; status: 'pending' | 'in_progress' | 'completed' | 'cancelled' };
-function setup(over: { suggestions?: boolean; call?: boolean; answer?: string; busy?: boolean; open?: boolean; finishCheck?: boolean; todos?: Todo[]; mode?: string; permissionMode?: string; messages?: Array<{ getType(): string; content: unknown }> } = {}) {
+function setup(over: { suggestions?: boolean; call?: boolean; answer?: string; busy?: boolean; open?: boolean; finishCheck?: boolean; designCheck?: boolean; snapshots?: unknown[]; todos?: Todo[]; mode?: string; permissionMode?: string; messages?: Array<{ getType(): string; content: unknown }> } = {}) {
   const emitted: Array<[string, unknown]> = [];
   const asked: string[] = [];
   const host: PostTurnHost = {
@@ -13,11 +13,12 @@ function setup(over: { suggestions?: boolean; call?: boolean; answer?: string; b
     processing: () => over.busy === true,
     session: {
       config: { agentMode: over.mode ?? 'build', permissionMode: over.permissionMode },
-      boot: { agent: { workspace: { root: '/nowhere' }, editSnapshots: { all: () => [] }, scope: { todos: over.todos ?? [] }, context: { state: { messages: over.messages ?? [human('add a login page'), ai('Done.')] } } } },
+      boot: { agent: { workspace: { root: '/nowhere' }, editSnapshots: { all: () => (over.snapshots ?? []) as never }, scope: { todos: over.todos ?? [] }, context: { state: { messages: over.messages ?? [human('add a login page'), ai('Done.')] } } } },
     },
   };
   const hooks = createPostTurnHooks({
-    preferences: () => ({ promptSuggestions: over.suggestions !== false, autoDesignCheck: false, suggestionModel: '', finishCheck: over.finishCheck !== false }),
+    preferences: () => ({ promptSuggestions: over.suggestions !== false, autoDesignCheck: over.designCheck === true, suggestionModel: '', finishCheck: over.finishCheck !== false }),
+    designState: () => ({ hasHandoffPackage: true, previewRunning: true, routedScreens: 2 }),
     callActive: () => over.call === true,
     viewingScheduleRun: () => false,
     isOpen: () => over.open !== false,
@@ -61,9 +62,9 @@ describe('post-turn hooks', () => {
     hooks.onTurnComplete(host);
     await settle();
     expect(emitted).toHaveLength(1);
-    const [channel, payload] = emitted[0] as [string, { kind: string; sessionName: string; text: string }];
-    expect(channel).toBe('pr:event');
-    expect(payload).toMatchObject({ kind: 'fix', sessionName: 'code-1' });
+    const [channel, payload] = emitted[0] as [string, { sessionName: string; text: string }];
+    expect(channel).toBe('agent:auto-message');
+    expect(payload).toMatchObject({ sessionName: 'code-1' });
     expect(payload.text).toMatch(/^\[Finish check\] You changed files and ran nothing afterwards/);
     expect(asked).toEqual([]);
   });
@@ -113,5 +114,28 @@ describe('post-turn hooks', () => {
     again.hooks.onTurnComplete(again.host);
     await settle();
     expect(again.emitted).toEqual([]);
+  });
+
+  it('sends the design check for a turn that changed files, though the turn has not finished unwinding', async () => {
+    // The turn reports "complete" while the chat still counts as working; the check must not wait for an idle chat here.
+    const started = { getType: () => 'human', content: 'restyle the header', additional_kwargs: { timestamp: '2026-01-01T10:00:00.000Z' } };
+    const snapshots = [{ createdAt: '2026-01-01T10:00:05.000Z', files: { 'src/Header.tsx': 'old' } }];
+    const { hooks, host, emitted } = setup({ suggestions: false, finishCheck: false, designCheck: true, busy: true, snapshots, messages: [started, ai('', ['edit_file', 'run_tests']), ai('Restyled.')] });
+    hooks.onTurnComplete(host);
+    await settle();
+    expect(emitted).toHaveLength(1);
+    expect(emitted[0][0]).toBe('agent:auto-message');
+    expect((emitted[0][1] as { text: string }).text).toMatch(/^\[Automatic design check\]/);
+  });
+
+  it('sends no design check when the turn changed no files or the setting is off', async () => {
+    const started = { getType: () => 'human', content: 'explain the header', additional_kwargs: { timestamp: '2026-01-01T10:00:00.000Z' } };
+    const snapshots = [{ createdAt: '2026-01-01T10:00:05.000Z', files: { 'src/Header.tsx': 'old' } }];
+    for (const over of [{ designCheck: true, snapshots: [] }, { designCheck: false, snapshots }]) {
+      const { hooks, host, emitted } = setup({ suggestions: false, finishCheck: false, messages: [started, ai('It is a header.')], ...over });
+      hooks.onTurnComplete(host);
+      await settle();
+      expect(emitted).toEqual([]);
+    }
   });
 });

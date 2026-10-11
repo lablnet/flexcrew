@@ -55,6 +55,11 @@ export interface DesktopAgentState {
   remote?: { machine: string; folder: string };
   /** Messages other chats left for this one, and whether this chat refuses them. */
   sessionNotes?: { notes: import('@flexcrew/core/services/sessions/noteMessage.js').SessionNote[]; blocked: boolean };
+  /**
+   * Set for a moment when a chat that is working starts being shown: what its turn has shown so far
+   * (the window missed those events while another chat was open) and the text it is writing.
+   */
+  liveTurn?: { items: import('../types.js').ChatMessage[]; streaming: string };
   /** A wake-up the chat's agent set and that has not fired yet (it will continue by itself then). */
   wakeUp?: import('@flexcrew/core/services/agent/wakeUps.js').PendingWakeUp | null;
   /** Set while the chat is held at a spending limit, waiting for Resume or a raised limit. */

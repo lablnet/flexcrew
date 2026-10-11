@@ -1,4 +1,4 @@
-import { mergeLiveMessages } from '../lib/liveMessages.js';
+import { joinLiveItems, mergeLiveMessages } from '../lib/liveMessages.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { requestDesktopStartup, withStartupDeadline } from '../lib/startup.js';
 import type { SessionMeta } from '@flexcrew/core/types/session.js';
@@ -44,6 +44,15 @@ export function useDesktopAgent() {
   const skillRequest = useRef(0);
   const prunedChatState = useRef(false);
   const [pickingWorkspace, setPickingWorkspace] = useState(false);
+
+  // A chat that is working was just opened: take what its turn has shown so far (once; later items
+  // arrive as events). It runs after the state is in place, so a reset that came with the switch does not undo it.
+  const liveTurn = state?.liveTurn;
+  useEffect(() => {
+    if (!liveTurn) return;
+    setLiveMessages(current => joinLiveItems(liveTurn.items, current));
+    if (liveTurn.streaming) setStreamText(text => text || liveTurn.streaming);
+  }, [liveTurn]);
 
   const displayMessages = useMemo(
     () => mergeLiveMessages(state?.messages ?? [], liveMessages),

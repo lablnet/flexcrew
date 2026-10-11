@@ -129,6 +129,22 @@ export default async function subagents(t) {
   await evaluate(`window.agentApi.sendMessage('ok')`);
   await idle();
 
+  // ---- A checked report: a second specialist verifies the first one's claims ----------------------
+  S.specialistScript = ['Audit report: src/api.ts has no rate limit.', 'CONFIRMED: no rate limit in src/api.ts.'];
+  S.script = [{ tool: 'spawn_subagent', args: { role: 'explore', label: 'Audit the API', task: 'Find missing rate limits.', verify: true } }, 'The audit is confirmed.'];
+  const checkedBefore = toolResults.length;
+  const checkedPrompts = userPrompts.length;
+  await evaluate(`window.agentApi.sendMessage('audit the API and double-check it')`);
+  await idle();
+  const checked = toolResults.slice(checkedBefore).find(result => result.includes('[VERIFICATION]'));
+  assert.ok(checked, `The report must come back with a verification: ${toolResults.slice(checkedBefore).join(' | ').slice(0, 400)}`);
+  assert.ok(checked.includes('Audit report: src/api.ts has no rate limit.') && checked.includes('CONFIRMED: no rate limit in src/api.ts.'), 'Both the report and the second specialist\'s verdicts must reach the agent');
+  assert.ok(checked.indexOf('Audit report') < checked.indexOf('[VERIFICATION]'), 'The verdicts come after the report they check');
+  const checkerBrief = userPrompts.slice(checkedPrompts).find(prompt => prompt.includes('Your job is to check the report, not to redo the task.'));
+  assert.ok(checkerBrief && checkerBrief.includes('Audit report: src/api.ts has no rate limit.') && checkerBrief.includes('Find missing rate limits.'), 'The second specialist must be given the task and the report to check');
+  assert.equal((await evaluate('window.agentApi.getState()')).subagents.length, 1, 'The check shows under the same specialist, not as a second one');
+  step('verified report: with verify a second specialist checks the report and its verdicts come back under it');
+
   // ---- Custom specialists and the model for search specialists ------------------------------------
   // A file in the project defines a specialist; the agent is told it exists and starts it by name.
   const folder = (await evaluate('window.agentApi.getState()')).projectRoot;

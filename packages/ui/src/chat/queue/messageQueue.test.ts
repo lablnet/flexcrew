@@ -6,6 +6,7 @@ import {
   clearChat,
   clearSteering,
   enqueue,
+  isAddToTurnKey,
   isSendNowKey,
   moveUp,
   nextFor,
@@ -161,5 +162,18 @@ describe('adding a waiting message to the running turn', () => {
     expect(queuedFor(state, 'chat-b')[0].steering).toBe(true);
     // Still first in line: it goes out the normal way.
     expect(nextFor(state, 'chat-a')?.id).toBe('a');
+  });
+});
+
+describe('composer shortcuts', () => {
+  const key = (extra: Partial<{ key: string; altKey: boolean; metaKey: boolean; ctrlKey: boolean; shiftKey: boolean }> = {}) => ({ key: 'Enter', altKey: false, metaKey: false, ctrlKey: false, shiftKey: false, ...extra });
+  it('reads Alt+Enter as "add to this turn" and nothing else as that', () => {
+    expect(isAddToTurnKey(key({ altKey: true }))).toBe(true);
+    expect(isAddToTurnKey(key())).toBe(false);
+    expect(isAddToTurnKey(key({ altKey: true, shiftKey: true }))).toBe(false);
+    expect(isAddToTurnKey(key({ altKey: true, metaKey: true }))).toBe(false);
+    expect(isAddToTurnKey(key({ altKey: true, key: 'a' }))).toBe(false);
+    // "Send now" keeps its own key.
+    expect(isSendNowKey(key({ altKey: true }))).toBe(false);
   });
 });

@@ -6,7 +6,7 @@ import {
   NO_SYSTEMD_EXIT, logsLine, overviewLine, processesLine, readFileLine, type LogSource,
 } from '../../services/server/serverCommands.js';
 import { ServerInputError, absolutePath, grepPattern, lineCount, sinceValue, unitName } from '../../services/server/serverInput.js';
-import { SECRET_PATH_REFUSAL, isSecretPath, maskSecrets } from '../../services/server/serverSecrets.js';
+import { maskSecrets } from '../../services/server/serverSecrets.js';
 import { summarizeOverview } from '../../services/server/serverParsers.js';
 import {
   SERVER_LOGS_DESCRIPTION, SERVER_OVERVIEW_DESCRIPTION, SERVER_PROCESSES_DESCRIPTION, SERVER_READ_FILE_DESCRIPTION,
@@ -47,10 +47,8 @@ export class ServerLogsTool extends ServerTool<typeof logsSchema> {
     if (input.service) {
       source = { unit: unitName(input.service) };
     } else {
-      const file = absolutePath(input.file);
-      if (isSecretPath(file)) return `[ERROR] ${SECRET_PATH_REFUSAL}`;
       if (input.since) throw new ServerInputError('since works with a service. For a file, use lines and pattern.');
-      source = { file };
+      source = { file: await this.readablePath(shell, absolutePath(input.file), input.sudo) };
     }
     const line = logsLine({
       source,
@@ -108,10 +106,7 @@ export class ServerReadFileTool extends ServerTool<typeof readSchema> {
 
   protected async work(input: z.infer<typeof readSchema>, shell: ServerShell): Promise<string> {
     const file = absolutePath(input.path);
-    if (isSecretPath(file)) return `[ERROR] ${SECRET_PATH_REFUSAL}`;
-    const real = (await this.realPath(shell, file, input.sudo)) ?? file;
-    // A link to a key is as secret as the key.
-    if (isSecretPath(real)) return `[ERROR] ${SECRET_PATH_REFUSAL}`;
+    const real = await this.readablePath(shell, file, input.sudo);
     const result = await this.run(shell, readFileLine(real), input.sudo);
     const failed = this.failure(shell, result);
     if (failed) return failed;

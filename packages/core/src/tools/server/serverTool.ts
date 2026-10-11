@@ -10,7 +10,7 @@ import { requestApproval } from '../../services/agent/approval.js';
 import { untrustedPageContent } from '../../services/agent/untrustedContent.js';
 import { withSudo } from '../../services/server/serverCommands.js';
 import { ServerInputError } from '../../services/server/serverInput.js';
-import { maskSecrets } from '../../services/server/serverSecrets.js';
+import { SECRET_PATH_REFUSAL, isSecretPath, maskSecrets } from '../../services/server/serverSecrets.js';
 import { realpathLine } from '../../services/remote/remotePosix.js';
 import { shellQuote } from '../../utils/shellQuote.js';
 import {
@@ -49,6 +49,17 @@ export abstract class ServerTool<S extends z.ZodObject<any>> extends CoreTool<S>
     const result = await this.run(shell, realpathLine(shellQuote(file)), sudo);
     const real = result.code === 0 ? result.stdout.trim().split('\n')[0] : '';
     return real && real.startsWith('/') ? real : null;
+  }
+
+  /**
+   * The path to read for a file the agent asked for: its real path (links followed). Refused when
+   * the path, or what it links to, holds secrets, so a link cannot reach a key or a password file.
+   */
+  protected async readablePath(shell: ServerShell, asked: string, sudo = false): Promise<string> {
+    if (isSecretPath(asked)) throw new ServerInputError(SECRET_PATH_REFUSAL);
+    const real = (await this.realPath(shell, asked, sudo)) ?? asked;
+    if (isSecretPath(real)) throw new ServerInputError(SECRET_PATH_REFUSAL);
+    return real;
   }
 
   /** The `[ERROR]` line for a failed command, or null when it worked. */

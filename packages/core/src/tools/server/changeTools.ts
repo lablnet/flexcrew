@@ -3,6 +3,7 @@
  * user first through the sensitive `server_change` approval (machine, exact command, and for a file
  * the difference), and reading actions of the same tools never ask.
  */
+import * as path from 'node:path';
 import { z } from 'zod';
 import { createTwoFilesPatch } from 'diff';
 import { ServerTool } from './serverTool.js';
@@ -125,8 +126,15 @@ export class ServerWriteFileTool extends ServerTool<typeof writeSchema> {
     if ((input.edits === undefined) === (input.content === undefined)) throw new ServerInputError('Give either edits or content.');
     const sudo = input.sudo ?? false;
 
-    // Follow a link so the real file changes and the link stays a link.
-    const file = (await this.realPath(shell, asked, sudo)) ?? asked;
+    // Follow a link so the real file changes and the link stays a link. A new file is placed by the
+    // real path of its folder, so a linked folder cannot lead a write into a protected one.
+    const existing = await this.realPath(shell, asked, sudo);
+    let file = existing;
+    if (!file) {
+      const folder = await this.realPath(shell, path.posix.dirname(asked), sudo);
+      if (!folder) return '[ERROR] The folder does not exist on the machine.';
+      file = path.posix.join(folder, path.posix.basename(asked));
+    }
     if (isProtectedFromWriting(file)) return `[ERROR] ${PROTECTED_WRITE_REFUSAL}`;
     const kind = await this.run(shell, pathKindLine(file), sudo);
     const kindFailed = this.failure(shell, kind);
@@ -161,7 +169,8 @@ export class ServerWriteFileTool extends ServerTool<typeof writeSchema> {
     const line = writeFileLine(file, backup);
     // The user sees the real difference; the model only ever sees it masked.
     const diff = diffBody(file, before ?? '', after);
-    const action = before === null ? `Create the file ${file}` : `Change the file ${file}${file === asked ? '' : ` (the link ${asked} points to it)`}`;
+    const via = file === asked ? '' : ` (you asked for ${asked}, which leads there)`;
+    const action = before === null ? `Create the file ${file}${via}` : `Change the file ${file}${via}`;
     const refused = await this.approveChange(shell, action, line, sudo, `${backup ? `The current file is kept as ${backup}.\n\n` : ''}${diff}`);
     if (refused) return refused;
     const result = await this.run(shell, line, sudo, { input: after, change: true });

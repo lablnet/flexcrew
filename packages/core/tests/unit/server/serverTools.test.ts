@@ -347,3 +347,34 @@ describe('permission modes in a Server chat', () => {
     expect(shouldAutoApprove('shell', config, { autoApproveShell: true, autoApproveEdits: true } as any)).toBe(false);
   });
 });
+
+describe('links on the machine', () => {
+  /** A machine where `readlink -f` maps paths as given, and everything else answers `answer`. */
+  /** The line as the machine's shell runs it, with a `sudo -n sh -c '…'` wrapper taken off. */
+  const unwrap = (line: string) => (line.startsWith('sudo -n sh -c ') ? line.slice(15, -1).split(String.raw`'\''`).join("'") : line);
+  const linked = (links: Record<string, string>, answer: Handler = () => undefined) => fakeMachine((raw, input) => {
+    const line = unwrap(raw);
+    const asked = /readlink -f -- '([^']+)'/.exec(line)?.[1];
+    if (asked !== undefined) return asked in links ? { stdout: `${links[asked]}\n` } : { code: 1 };
+    return answer(line, input);
+  });
+
+  it('never lets server_logs or a watch reach a secret through a link', async () => {
+    const machine = linked({ '/home/u/app.log': '/etc/shadow', '/proc/self/root/etc/x': '/etc/x' });
+    expect(await new ServerLogsTool(machine.factory).invoke({ file: '/home/u/app.log', sudo: true })).toMatch(/holds secrets/);
+    expect(await new ServerLogsTool(machine.factory).invoke({ file: '/proc/self/root/etc/shadow' })).toMatch(/holds secrets/);
+    expect(machine.lines.some(line => line.includes('tail'))).toBe(false);
+  });
+
+  it('places a new file by the real path of its folder, and refuses a linked protected folder', async () => {
+    const sneaky = linked({ '/home/u/sd': '/etc/sudoers.d' });
+    expect(await new ServerWriteFileTool(sneaky.factory).invoke({ path: '/home/u/sd/x', content: 'u ALL=(ALL) NOPASSWD: ALL\n', sudo: true })).toMatch(/visudo/);
+    expect(approvals).toEqual([]);
+
+    const plain = linked({ '/home/u/conf': '/srv/conf' }, line => (line.includes("echo file") ? { stdout: 'none\n' } : undefined));
+    await new ServerWriteFileTool(plain.factory).invoke({ path: '/home/u/conf/new.conf', content: 'x\n' });
+    expect(approvals[0]!.details).toContain('Create the file /srv/conf/new.conf (you asked for /home/u/conf/new.conf, which leads there)');
+    const missing = linked({});
+    expect(await new ServerWriteFileTool(missing.factory).invoke({ path: '/nope/x.conf', content: 'x' })).toMatch(/folder does not exist/);
+  });
+});

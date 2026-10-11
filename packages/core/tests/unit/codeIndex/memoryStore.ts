@@ -1,15 +1,44 @@
-import type { CodeIndexStore, IndexedFile } from '../../../src/services/codeIndex/types.js';
+import { selectCandidates } from '../../../src/services/codeIndex/search/query.js';
+import type { CodeIndexStore, CodeSymbol, FileStamp, IndexedFile, StoreChanges, SymbolQuery } from '../../../src/services/codeIndex/types.js';
 
-/** A store that keeps its rows in memory, for tests of the service that do not need SQLite. */
+const stampOf = (file: IndexedFile): FileStamp => ({ path: file.path, hash: file.hash, size: file.size, mtimeMs: file.mtimeMs, indexedAt: file.indexedAt, ...(file.problem ? { problem: file.problem } : {}) });
+const byStart = (a: CodeSymbol, b: CodeSymbol) => a.start - b.start || b.end - a.end || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+const TYPE_CATEGORIES = ['class', 'interface', 'enum', 'type'];
+
+/**
+ * A store that keeps everything in memory, for tests of the service that do not need SQLite. Its
+ * search is the reference definition (`selectCandidates`), which the SQLite store must agree with.
+ */
 export class MemoryStore implements CodeIndexStore {
-  rows: IndexedFile[] = [];
-  files() { return structuredClone(this.rows); }
-  replace(rows: IndexedFile[]) { this.rows = structuredClone(rows); }
-  update(upserts: IndexedFile[], removals: string[]) {
-    const byPath = new Map(this.rows.map(row => [row.path, row]));
-    for (const path of removals) byPath.delete(path);
-    for (const file of upserts) byPath.set(file.path, structuredClone(file));
-    this.rows = [...byPath.values()].sort((a, b) => a.path.localeCompare(b.path));
+  private files = new Map<string, IndexedFile>();
+
+  /** The stored files in path order, with their symbols, for assertions. */
+  get rows(): IndexedFile[] { return [...this.files.values()].sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)); }
+
+  stamps(): FileStamp[] { return this.rows.map(stampOf); }
+  importsOf(path: string): string[] | undefined { return this.files.get(path)?.imports; }
+
+  update(changes: StoreChanges): void {
+    for (const path of changes.removals) this.files.delete(path);
+    for (const stamp of changes.restamps) {
+      const file = this.files.get(stamp.path);
+      if (file) this.files.set(stamp.path, { ...file, ...stamp, problem: stamp.problem });
+    }
+    for (const file of changes.upserts) this.files.set(file.path, structuredClone(file));
   }
-  close() {}
+
+  search(query: SymbolQuery): CodeSymbol[] { return structuredClone(selectCandidates(this.rows.flatMap(file => file.symbols), query)); }
+  symbolById(id: string): CodeSymbol | undefined { return structuredClone(this.rows.flatMap(file => file.symbols).find(symbol => symbol.id === id)); }
+  symbolsOf(path: string): CodeSymbol[] { return structuredClone([...(this.files.get(path)?.symbols ?? [])].sort(byStart)); }
+
+  typesNamed(names: readonly string[]): CodeSymbol[] {
+    return structuredClone(this.rows.flatMap(file => [...file.symbols].sort(byStart)).filter(symbol => names.includes(symbol.name) && TYPE_CATEGORIES.includes(symbol.category)));
+  }
+
+  testFilesFor(stem: string, limit: number): string[] {
+    return this.rows.map(file => file.path).filter(path => { const name = path.slice(path.lastIndexOf('/') + 1); return name.startsWith(`${stem}.test.`) || name.startsWith(`${stem}.spec.`); }).slice(0, limit);
+  }
+
+  symbolCount(): number { return this.rows.reduce((sum, file) => sum + file.symbols.length, 0); }
+  close(): void {}
 }

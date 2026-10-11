@@ -28,17 +28,3 @@ export interface TreeSitterLanguage {
   grammar: GrammarSource;
   query: string;
 }
-
-export const DEFINITION_CATEGORIES = ['function', 'class', 'interface', 'enum', 'type', 'variable', 'module'] as const;
-export type DefinitionCategory = typeof DEFINITION_CATEGORIES[number];
-
-/** The symbol kind each category is stored as, shared with the TypeScript and structural parsers. */
-export const KIND_OF_CATEGORY: Record<DefinitionCategory, string> = {
-  function: 'FunctionDeclaration',
-  class: 'ClassDeclaration',
-  interface: 'InterfaceDeclaration',
-  enum: 'EnumDeclaration',
-  type: 'TypeAliasDeclaration',
-  variable: 'VariableDeclaration',
-  module: 'ModuleDeclaration',
-};

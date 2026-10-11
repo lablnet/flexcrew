@@ -23,7 +23,8 @@ export class CodeIndexTool extends CoreTool<typeof schema> {
       if (input.action === 'outline') {
         if (!input.path) return 'Specify path.';
         const symbols = await service.outline(input.path);
-        return JSON.stringify({ symbols: symbols.slice(0, 100), truncated: symbols.length > 100 });
+        // Only what a reader needs: the offsets and the file are implied by the id and the path asked for.
+        return JSON.stringify({ symbols: symbols.slice(0, 100).map(symbol => ({ id: symbol.id, name: symbol.qualifiedName, kind: symbol.category, line: symbol.line, endLine: symbol.endLine, signature: symbol.signature })), truncated: symbols.length > 100 });
       }
       if (!input.symbol_id) return 'Specify symbol_id.';
       if (input.action === 'context') return await service.context(input.symbol_id, input.max_tokens);

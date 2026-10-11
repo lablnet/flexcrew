@@ -1,5 +1,5 @@
-import type { CodeSymbol, ParsedCode } from '../../types.js';
-import { DEFINITION_CATEGORIES, KIND_OF_CATEGORY, type DefinitionCategory } from './types.js';
+import { KIND_OF_CATEGORY, SYMBOL_CATEGORIES, type SymbolCategory } from '../../catalog/symbolKinds.js';
+import type { ParsedCode, RawSymbol } from '../../types.js';
 
 /** The part of a syntax-tree node extraction reads. Offsets are UTF-16, rows and columns 0-based. */
 export interface SyntaxNode {
@@ -27,14 +27,14 @@ interface Found {
   name: string;
   nameStart: number;
   /** Undefined for a scope: it qualifies names but is not reported. */
-  category?: DefinitionCategory;
+  category?: SymbolCategory;
   bodyStart?: number;
   patternIndex: number;
 }
 
-function categoryOf(capture: string): DefinitionCategory | undefined {
+function categoryOf(capture: string): SymbolCategory | undefined {
   const name = capture.startsWith('definition.') ? capture.slice('definition.'.length) : '';
-  return (DEFINITION_CATEGORIES as readonly string[]).includes(name) ? name as DefinitionCategory : undefined;
+  return (SYMBOL_CATEGORIES as readonly string[]).includes(name) ? name as SymbolCategory : undefined;
 }
 
 /**
@@ -100,7 +100,7 @@ export function extractSymbols(matches: readonly QueryMatch[], source: string, f
   // Outer declarations first, so every container is known before what it contains.
   const ordered = [...byName.values()].sort((a, b) => a.node.startIndex - b.node.startIndex || b.node.endIndex - a.node.endIndex || a.nameStart - b.nameStart);
   const containers: Array<{ found: Found; qualifiedName: string }> = [];
-  const symbols: CodeSymbol[] = [];
+  const symbols: RawSymbol[] = [];
   for (const found of ordered) {
     while (containers.length && !contains(containers[containers.length - 1]!.found.node, found.node)) containers.pop();
     const parent = containers[containers.length - 1];

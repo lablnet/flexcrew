@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import ts from 'typescript';
+import { typescript } from './typescriptModule.js';
 import { parseCode } from '../parsing/typescript/tsParser.js';
 
 const SKIPPED_FOLDERS = new Set(['node_modules', 'dist', 'build']);
@@ -41,7 +41,7 @@ export function collectTokenTargets(root: string, isIgnored: (absolutePath: stri
       const path = relative(root, full).replace(/\\/g, '/');
       const source = readFileSync(full, 'utf8');
       const lines = source.split('\n');
-      const parsed = parseCode(ts, path, source);
+      const parsed = parseCode(typescript, path, source);
       identifiers.set(path, new Set(parsed.identifiers ?? []));
       const top = parsed.symbols.filter(symbol => symbol.qualifiedName === symbol.name && symbol.name !== 'default');
       if (lines.length >= 150 && top.length >= 6 && top.length <= 40) overviews.push({ path, names: top.map(symbol => symbol.name) });
@@ -62,4 +62,38 @@ export function collectTokenTargets(root: string, isIgnored: (absolutePath: stri
     if (files.length >= 1 && files.length <= 30) uses.push({ name: definition.name, path: definition.path, files });
   }
   return { definitions, overviews: overviews.sort((a, b) => a.path.localeCompare(b.path)), uses };
+}
+
+/** The names a token benchmark asks for, kept in a file so a run on a later version of the repository asks the same questions. */
+export interface PinnedTokenTargets { definitions: string[]; overviews: string[]; uses: string[] }
+
+/** Choose what to pin: a reproducible sample of each kind. */
+export function pinTokenTargets(all: TokenTargets, pick: <T>(items: readonly T[], count: number, seed: number) => T[], sizes = { definitions: 30, overviews: 12, uses: 15 }): PinnedTokenTargets {
+  return {
+    definitions: pick(all.definitions, sizes.definitions, 5).map(target => target.name).sort(),
+    overviews: pick(all.overviews, sizes.overviews, 6).map(target => target.path).sort(),
+    uses: pick(all.uses, sizes.uses, 7).map(target => target.name).sort(),
+  };
+}
+
+/**
+ * The pinned names, with their answers read from the sources as they are now. A pinned name that
+ * is no longer a valid target (removed, renamed, no longer unique) is returned in `missing`, never
+ * dropped silently, so a run says how far it has drifted from the questions it was meant to ask.
+ */
+export function resolvePinnedTokenTargets(all: TokenTargets, pinned: PinnedTokenTargets): { targets: TokenTargets; missing: string[] } {
+  const missing: string[] = [];
+  const find = <T>(items: readonly T[], key: (item: T) => string, names: readonly string[]): T[] => names.flatMap(name => {
+    const item = items.find(candidate => key(candidate) === name);
+    if (!item) missing.push(name);
+    return item ? [item] : [];
+  });
+  return {
+    targets: {
+      definitions: find(all.definitions, item => item.name, pinned.definitions),
+      overviews: find(all.overviews, item => item.path, pinned.overviews),
+      uses: find(all.uses, item => item.name, pinned.uses),
+    },
+    missing,
+  };
 }

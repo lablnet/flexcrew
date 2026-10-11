@@ -37,6 +37,33 @@ const ENABLED_CHECK_EVERY = 64;
 /** Flush reconciled upserts/restamps to the store in batches to bound memory on large repositories. */
 const BATCH_FLUSH_SIZE = 200;
 
+/** Changes waiting to be written to the store in one transaction. Both kinds of pass fill one and write it. */
+class ChangeBatch implements StoreChanges {
+  upserts: IndexedFile[] = [];
+  restamps: FileStamp[] = [];
+  removals: string[] = [];
+
+  /** Files to write, which is what bounds memory during a long pass. */
+  get pending(): number { return this.upserts.length + this.restamps.length; }
+  get isEmpty(): boolean { return !this.pending && !this.removals.length; }
+
+  /** Record what looking at a file found: the stamp the index keeps for it, or undefined when it keeps none. */
+  add(outcome: FileOutcome): FileStamp | undefined {
+    if (outcome.kind === 'kept') return outcome.stamp;
+    if (outcome.kind === 'restamped') { this.restamps.push(outcome.stamp); return outcome.stamp; }
+    if (outcome.kind === 'indexed') { this.upserts.push(outcome.file); return stampOf(outcome.file); }
+    return undefined;
+  }
+
+  /** Write everything waiting and start again empty; true when something was written. */
+  flushTo(store: CodeIndexStore): boolean {
+    if (this.isEmpty) return false;
+    store.update(this);
+    this.upserts = []; this.restamps = []; this.removals = [];
+    return true;
+  }
+}
+
 class CodeIndexDisabledError extends Error {
   constructor() {
     super('Code indexing disabled');
@@ -240,25 +267,17 @@ export class CodeIndexService {
     this.statusValue = { ...this.statusValue, total: candidates.length };
     this.announce();
     const next = new Map<string, FileStamp>();
-    const changes: StoreChanges = { upserts: [], restamps: [], removals: [] };
+    const batch = new ChangeBatch();
     const skipped = new Map<string, IndexProblem>();
-    const flushBatch = () => {
-      if (!changes.upserts.length && !changes.restamps.length && !changes.removals.length) return;
-      store.update(changes);
-      this.graph = undefined;
-      changes.upserts = [];
-      changes.restamps = [];
-      changes.removals = [];
-    };
+    const flushBatch = () => { if (batch.flushTo(store)) this.graph = undefined; };
     for (const path of candidates) {
       signal.throwIfAborted();
       if (this.statusValue.processed % ENABLED_CHECK_EVERY === 0 && !this.deps.enabled()) throw new CodeIndexDisabledError();
       const outcome = await this.indexFile(path, previous.get(path), policy, force, signal);
-      if (outcome.kind === 'kept') next.set(path, outcome.stamp);
-      else if (outcome.kind === 'restamped') { next.set(path, outcome.stamp); changes.restamps.push(outcome.stamp); }
-      else if (outcome.kind === 'indexed') { next.set(path, stampOf(outcome.file)); changes.upserts.push(outcome.file); }
+      const stamp = batch.add(outcome);
+      if (stamp) next.set(path, stamp);
       else if (outcome.kind === 'skipped') skipped.set(path, outcome.problem);
-      if (changes.upserts.length + changes.restamps.length >= BATCH_FLUSH_SIZE) flushBatch();
+      if (batch.pending >= BATCH_FLUSH_SIZE) flushBatch();
       this.statusValue.processed++;
       this.statusValue.skipped = skipped.size;
       this.announceProgress();
@@ -267,7 +286,7 @@ export class CodeIndexService {
     }
     signal.throwIfAborted();
     if (!this.deps.enabled()) throw new CodeIndexDisabledError();
-    changes.removals = [...previous.keys()].filter(path => !next.has(path));
+    batch.removals = [...previous.keys()].filter(path => !next.has(path));
     flushBatch();
     this.publish(next, skipped, true);
   }
@@ -279,7 +298,7 @@ export class CodeIndexService {
     const policy = new CodeIndexPolicy(ws);
     const stamps = new Map(this.stamps);
     const skipped = new Map(this.skippedProblems);
-    const changes: StoreChanges = { upserts: [], restamps: [], removals: [] };
+    const batch = new ChangeBatch();
     const removals = new Set<string>();
     const forget = (path: string) => { if (stamps.delete(path)) removals.add(path); skipped.delete(path); };
     for (const rawPath of new Set(paths)) {
@@ -303,16 +322,16 @@ export class CodeIndexService {
       else if (outcome.kind === 'skipped') { forget(path); skipped.set(path, outcome.problem); }
       else {
         skipped.delete(path);
-        if (outcome.kind === 'restamped') { stamps.set(path, outcome.stamp); changes.restamps.push(outcome.stamp); }
-        else if (outcome.kind === 'indexed') { stamps.set(path, stampOf(outcome.file)); changes.upserts.push(outcome.file); }
+        const stamp = batch.add(outcome);
+        if (stamp) stamps.set(path, stamp);
       }
     }
     signal.throwIfAborted();
     if (!this.deps.enabled()) throw new CodeIndexDisabledError();
     // A file that came back after being forgotten in the same pass is an upsert, not a removal.
     for (const path of stamps.keys()) removals.delete(path);
-    changes.removals = [...removals];
-    if (changes.upserts.length || changes.restamps.length || changes.removals.length) { store.update(changes); this.graph = undefined; }
+    batch.removals = [...removals];
+    if (batch.flushTo(store)) this.graph = undefined;
     this.publish(stamps, skipped, false);
   }
 

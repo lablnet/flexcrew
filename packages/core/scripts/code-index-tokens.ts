@@ -19,7 +19,7 @@ import { ReadFileTool } from '../src/tools/filesystem/readFile.js';
 import { CodeIndexTool } from '../src/tools/search/codeIndex.js';
 import { codeIndexFor, controlCodeIndex } from '../src/services/codeIndex/runtime.js';
 import { sample } from '../src/services/codeIndex/benchmark/retrievalTargets.js';
-import { collectTokenTargets, type DefinitionTarget, type OverviewTarget, type UsesTarget } from '../src/services/codeIndex/benchmark/tokenTargets.js';
+import { collectTokenTargets, pinTokenTargets, resolvePinnedTokenTargets, type DefinitionTarget, type OverviewTarget, type PinnedTokenTargets, type UsesTarget } from '../src/services/codeIndex/benchmark/tokenTargets.js';
 import { summarizeTokens, tokenFailures, tokenMarkdown, type TokenObservation } from '../src/services/codeIndex/benchmark/tokenReport.js';
 
 const cli = commandLine();
@@ -35,6 +35,8 @@ CoreTool.setWorkspace(ws);
 const tokenizer = getEncoding('cl100k_base');
 const symbols = new SymbolSearchTool(); const textSearch = new TextSearchTool(); const read = new ReadFileTool(); const index = new CodeIndexTool();
 const count = (text: string) => tokenizer.encode(text).length;
+/** The index tool with the limits an agent gets by default. */
+const codeIndex = (input: { action: 'source' | 'outline' | 'references'; symbol_id?: string; path?: string; name?: string; max_results?: number }) => index._call({ max_chars: 24000, max_tokens: 3000, ...input });
 type Mode = 'off' | 'on';
 type Measured = Pick<TokenObservation, 'tokens' | 'toolCalls' | 'complete'>;
 
@@ -44,7 +46,7 @@ async function readDefinition(target: DefinitionTarget, mode: Mode): Promise<Mea
   const found = await symbols._call({ query: target.name, max_results: 5 }); payload += found; toolCalls++;
   if (mode === 'on') {
     const hit = (JSON.parse(found).symbols as Array<{ id: string; name: string; location: string }> | undefined)?.find(item => item.name.split('.').pop() === target.name && item.location.startsWith(target.path + ':'));
-    if (hit) { payload += await index._call({ action: 'source', symbol_id: hit.id, max_chars: 24000, max_tokens: 3000 }); toolCalls++; }
+    if (hit) { payload += await codeIndex({ action: 'source', symbol_id: hit.id }); toolCalls++; }
   } else {
     let match = found.match(/^(.+?):(\d+):/m);
     if (!match) { const fallback = await textSearch._call({ query: target.name, max_results: 5 }); payload += fallback; toolCalls++; match = fallback.match(/^(.+?):(\d+):/m); }
@@ -55,21 +57,27 @@ async function readDefinition(target: DefinitionTarget, mode: Mode): Promise<Mea
 
 /** See what a file declares. Without the index the agent reads the file. */
 async function fileOverview(target: OverviewTarget, mode: Mode): Promise<Measured> {
-  const payload = mode === 'on' ? await index._call({ action: 'outline', path: target.path }) : await read._call({ path: target.path });
+  const payload = mode === 'on' ? await codeIndex({ action: 'outline', path: target.path }) : await read._call({ path: target.path });
   return { tokens: count(payload), toolCalls: 1, complete: target.names.every(name => payload.includes(name)) };
 }
 
 /** Find where a name is used. Without the index: a text search of the whole project. */
 async function findUses(target: UsesTarget, mode: Mode): Promise<Measured> {
-  const payload = mode === 'on' ? await index._call({ action: 'references', name: target.name, max_results: 100 }) : await textSearch._call({ query: target.name, max_results: 100 });
+  const payload = mode === 'on' ? await codeIndex({ action: 'references', name: target.name, max_results: 100 }) : await textSearch._call({ query: target.name, max_results: 100 });
   return { tokens: count(payload), toolCalls: 1, complete: target.files.every(file => payload.includes(file)) };
 }
 
 try {
   const all = collectTokenTargets(root, file => ws.isIgnored(file));
-  const definitions = sample(all.definitions, Number(cli.option('--definitions', '30')), 5);
-  const overviews = sample(all.overviews, 12, 6);
-  const uses = sample(all.uses, 15, 7);
+  // The same names are asked on every run, so a change between two runs is the index's and not the questions'.
+  const pinnedFile = path.resolve(import.meta.dirname, 'code-index-token-targets.json');
+  if (cli.has('--update-targets') || !fs.existsSync(pinnedFile)) {
+    fs.writeFileSync(pinnedFile, JSON.stringify(pinTokenTargets(all, sample), null, 2) + '\n');
+    console.log(`pinned the targets in ${path.relative(process.cwd(), pinnedFile)}`);
+  }
+  const { targets, missing } = resolvePinnedTokenTargets(all, JSON.parse(fs.readFileSync(pinnedFile, 'utf8')) as PinnedTokenTargets);
+  const { definitions, overviews, uses } = targets;
+  if (missing.length) console.warn(`${missing.length} pinned targets are no longer valid (run with --update-targets to choose again): ${missing.join(', ')}`);
   console.log(`${definitions.length} functions, ${overviews.length} files, ${uses.length} names`);
   const observations: TokenObservation[] = [];
   for (const mode of ['off', 'on'] as const) {
@@ -89,6 +97,7 @@ try {
     fs.writeFileSync(path.join(path.resolve(out), 'tokens.json'), JSON.stringify({ summary, observations }, null, 2));
   }
   const failures = tokenFailures(summary);
+  if (missing.length > 0.2 * (definitions.length + overviews.length + uses.length + missing.length)) failures.push(`${missing.length} of the pinned targets no longer exist; run with --update-targets`);
   if (failures.length) { console.error('\nToken gates failed:\n' + failures.map(f => '  - ' + f).join('\n')); process.exitCode = 1; }
 } finally {
   await codeIndexFor(ws).stop();

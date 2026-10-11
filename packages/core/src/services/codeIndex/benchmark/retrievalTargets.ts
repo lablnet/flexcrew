@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
-import ts from 'typescript';
+import { typescript } from './typescriptModule.js';
 import { parseCode } from '../parsing/typescript/tsParser.js';
 import { squash } from '../search/terms.js';
 import { seeded } from './projectGenerator.js';
@@ -19,7 +19,7 @@ export function collectDeclarations(root: string, isIgnored: (absolutePath: stri
       if (entry.isDirectory()) { visit(full); continue; }
       if (!/\.(ts|tsx)$/.test(entry.name) || entry.name.endsWith('.d.ts')) continue;
       const path = relative(root, full).replace(/\\/g, '/');
-      for (const symbol of parseCode(ts, path, readFileSync(full, 'utf8')).symbols) {
+      for (const symbol of parseCode(typescript, path, readFileSync(full, 'utf8')).symbols) {
         if (symbol.qualifiedName !== symbol.name || !KINDS.has(symbol.kind) || symbol.name.length < 6 || symbol.name === 'default') continue;
         (declarations.get(symbol.name) ?? declarations.set(symbol.name, new Set()).get(symbol.name)!).add(path);
       }
@@ -50,8 +50,13 @@ export function selectTargets(declarations: ReadonlyMap<string, ReadonlySet<stri
   return { unique, ambiguous };
 }
 
-/** A reproducible sample of `count` items. */
+/** A reproducible, uniform sample of `count` items (a Fisher-Yates shuffle with a seeded generator). */
 export function sample<T>(items: readonly T[], count: number, seed: number): T[] {
   const random = seeded(seed);
-  return [...items].sort(() => random() - 0.5).slice(0, count);
+  const shuffled = [...items];
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [shuffled[i], shuffled[j]] = [shuffled[j]!, shuffled[i]!];
+  }
+  return shuffled.slice(0, count);
 }

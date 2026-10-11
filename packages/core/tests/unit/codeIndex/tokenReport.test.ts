@@ -34,3 +34,28 @@ describe('token report', () => {
     expect(text).toContain('**90%**');
   });
 });
+
+describe('pinned token targets', () => {
+  const all = {
+    definitions: [{ name: 'alpha', path: 'a.ts', line: 1, needle: 'x' }, { name: 'beta', path: 'b.ts', line: 1, needle: 'y' }],
+    overviews: [{ path: 'a.ts', names: ['alpha'] }],
+    uses: [{ name: 'alpha', path: 'a.ts', files: ['c.ts'] }],
+  };
+  it('asks for the same names later and says which ones are gone', async () => {
+    const { pinTokenTargets, resolvePinnedTokenTargets } = await import('../../../src/services/codeIndex/benchmark/tokenTargets.js');
+    const { sample } = await import('../../../src/services/codeIndex/benchmark/retrievalTargets.js');
+    const pinned = pinTokenTargets(all, sample, { definitions: 2, overviews: 1, uses: 1 });
+    expect(pinned).toEqual({ definitions: ['alpha', 'beta'], overviews: ['a.ts'], uses: ['alpha'] });
+    // beta is deleted later and the file a.ts changes its names: the answers follow the sources, the questions stay.
+    const later = { ...all, definitions: [all.definitions[0]!], overviews: [{ path: 'a.ts', names: ['alpha', 'gamma'] }] };
+    const { targets, missing } = resolvePinnedTokenTargets(later, pinned);
+    expect(missing).toEqual(['beta']);
+    expect(targets.definitions.map(d => d.name)).toEqual(['alpha']);
+    expect(targets.overviews[0]!.names).toEqual(['alpha', 'gamma']);
+  });
+  it('needleOf takes the last distinctive line', async () => {
+    const { needleOf } = await import('../../../src/services/codeIndex/benchmark/tokenTargets.js');
+    expect(needleOf(['  const total = sum(items);', '  return total + extra;', '  }'])).toBe('return total + extra;');
+    expect(needleOf(['}', ');'])).toBeUndefined();
+  });
+});

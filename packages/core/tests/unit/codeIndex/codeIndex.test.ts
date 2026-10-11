@@ -9,15 +9,8 @@ import { parseInWorker } from '../../../src/services/codeIndex/parsing/parserWor
 import { CodeIndexService } from '../../../src/services/codeIndex/indexing/CodeIndexService.js';
 import { codeIndexEnabled, codeIndexFor, controlCodeIndex, syncCodeIndexSettings } from '../../../src/services/codeIndex/runtime.js';
 import { preferencesSchema } from '../../../src/services/settings/preferences.js';
-import type { CodeIndexStore, IndexedFile } from '../../../src/services/codeIndex/types.js';
+import { MemoryStore } from './memoryStore.js';
 import { estimateTokens } from '../../../src/utils/tokens.js';
-
-class MemoryStore implements CodeIndexStore {
-  rows: IndexedFile[] = [];
-  files() { return structuredClone(this.rows); }
-  replace(rows: IndexedFile[]) { this.rows = structuredClone(rows); }
-  close() {}
-}
 
 const roots: string[] = [];
 const services: CodeIndexService[] = [];

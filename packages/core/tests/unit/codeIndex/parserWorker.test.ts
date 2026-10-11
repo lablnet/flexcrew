@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
-import { ParserWorker } from '../../../src/services/codeIndex/parsing/parserWorker.js';
+import { FileParseError, ParserWorker } from '../../../src/services/codeIndex/parsing/parserWorker.js';
 import { createSourceParser } from '../../../src/services/codeIndex/parsing/parseWorker.js';
 import { configureCodeIndexParseWorker, parseWorkerLaunch } from '../../../src/services/codeIndex/parsing/workerFile.js';
 
@@ -74,6 +74,18 @@ describe('ParserWorker', () => {
     await expect(worker.parse('bad.ts', '')).rejects.toThrow('Unexpected token');
     // A fresh thread would count from one again.
     expect((await worker.parse('b.ts', '')).imports).toEqual(['2']);
+  });
+
+  it('names a failure of one file, and only that kind, a FileParseError', async () => {
+    const worker = standIn(`parentPort.on('message', request => {
+      if (request.path === 'crash.ts') process.exit(3);
+      parentPort.postMessage({ id: request.id, error: 'Unexpected token' });
+    });`);
+    const parseError = await worker.parse('bad.ts', '').catch(error => error);
+    expect(parseError).toBeInstanceOf(FileParseError);
+    expect(parseError).toMatchObject({ reason: 'Unexpected token', message: 'bad.ts: Unexpected token' });
+    // A worker that dies says nothing about the file it was given.
+    expect(await worker.parse('crash.ts', '').catch(error => error)).not.toBeInstanceOf(FileParseError);
   });
 
   it('starts a fresh thread after the worker dies', async () => {

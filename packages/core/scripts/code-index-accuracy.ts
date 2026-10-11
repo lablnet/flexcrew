@@ -1,3 +1,4 @@
+import { commandLine } from './lib/args.js';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { accuracyImprovements, accuracyMarkdown, accuracyRegressions, baselineOf, summarizeLanguage, type AccuracyBaseline } from '../src/services/codeIndex/benchmark/accuracy.js';
@@ -12,8 +13,9 @@ import { BASELINE_FILE, languagesWithoutCorpus, measureCorpus } from '../tests/u
  * Exits 1 when a rate fell below the baseline or a cataloged language has no sample file.
  * No model, network or SQLite is used, so the numbers are the same on every machine.
  */
+const cli = commandLine();
 const args = process.argv.slice(2);
-const option = (name: string, fallback: string) => args.includes(name) ? args[args.indexOf(name) + 1] ?? fallback : fallback;
+const option = cli.option;
 const output = path.resolve(option('--out', '../../artifacts/code-index-benchmark/accuracy'));
 
 const results = await measureCorpus();

@@ -15,10 +15,11 @@ try {
   // the dependency and breaking the desktop app's next launch.
   executable = require(path.resolve(root, '../../apps/desktop/node_modules/electron'));
 }
-// `--script scale` or `--script retrieval` picks another benchmark; the default is the comparison.
+// `--script scale`, `retrieval` or `tokens` picks another benchmark; the default is the comparison.
 const ALLOWED_SCRIPTS = {
   scale: 'scripts/code-index-scale.ts',
   retrieval: 'scripts/code-index-retrieval.ts',
+  tokens: 'scripts/code-index-tokens.ts',
 };
 const args = process.argv.slice(2);
 const named = args.indexOf('--script');

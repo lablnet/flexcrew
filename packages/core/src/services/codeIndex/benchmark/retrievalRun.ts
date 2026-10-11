@@ -12,6 +12,10 @@ export interface RetrievalRow { stats: RankStats; latency: LatencySummary }
 
 export interface SearcherReport {
   variants: Partial<Record<QueryVariant, RetrievalRow>>;
+  /** Every query asked for a name that exists, in every way. */
+  latency: LatencySummary;
+  /** Queries for names that exist nowhere. */
+  absentLatency: LatencySummary;
   /** Share of absent names that returned anything. */
   falsePositives: number;
   /** Of the files that declare an ambiguous name, how many were among the first ten. */
@@ -27,11 +31,14 @@ export async function measureSearcher(
 ): Promise<SearcherReport> {
   const ranks = new Map<QueryVariant, number[]>();
   const times = new Map<QueryVariant, number[]>();
+  const allTimes: number[] = [];
   for (const target of targets) {
     for (const [variant, query] of Object.entries(askedVariants(target.name)) as Array<[QueryVariant, string]>) {
       const started = performance.now();
       const paths = await search(query);
-      (times.get(variant) ?? times.set(variant, []).get(variant)!).push(performance.now() - started);
+      const elapsed = performance.now() - started;
+      allTimes.push(elapsed);
+      (times.get(variant) ?? times.set(variant, []).get(variant)!).push(elapsed);
       (ranks.get(variant) ?? ranks.set(variant, []).get(variant)!).push(rankOf(paths, path => path === target.path));
     }
   }
@@ -42,11 +49,16 @@ export async function measureSearcher(
   }
   let falsePositives = 0;
   const absent = absentNames(absentCount);
-  for (const name of absent) if ((await search(name)).length) falsePositives++;
+  const absentTimes: number[] = [];
+  for (const name of absent) {
+    const started = performance.now();
+    if ((await search(name)).length) falsePositives++;
+    absentTimes.push(performance.now() - started);
+  }
   let recallSum = 0;
   for (const item of ambiguous) {
     const top = new Set((await search(item.name)).slice(0, 10));
     recallSum += item.paths.filter(path => top.has(path)).length / item.paths.length;
   }
-  return { variants, falsePositives: absent.length ? falsePositives / absent.length : 0, ambiguousRecall: ambiguous.length ? recallSum / ambiguous.length : 1 };
+  return { variants, latency: summarizeLatency(allTimes), absentLatency: summarizeLatency(absentTimes), falsePositives: absent.length ? falsePositives / absent.length : 0, ambiguousRecall: ambiguous.length ? recallSum / ambiguous.length : 1 };
 }

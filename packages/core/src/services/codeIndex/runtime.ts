@@ -14,6 +14,7 @@ import { getFlexCrewEnv } from '../../config/env.js';
 
 // Hosts that bundle core name their built parse worker here, the one module they import for wiring.
 export { configureCodeIndexParseWorker } from './parsing/workerFile.js';
+export { referencesForAgent } from './indexing/queryHelpers.js';
 
 const services = new WeakMap<Workspace, CodeIndexService>();
 const active = new Map<string, Set<WeakRef<CodeIndexService>>>();

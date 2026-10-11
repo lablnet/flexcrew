@@ -4,6 +4,7 @@ import { generateProject } from '../../../src/services/codeIndex/benchmark/proje
 import { measureSearcher } from '../../../src/services/codeIndex/benchmark/retrievalRun.js';
 import { retrievalFailures, retrievalMarkdown, type RetrievalComparison } from '../../../src/services/codeIndex/benchmark/retrievalReport.js';
 import { rankStats } from '../../../src/services/codeIndex/benchmark/metrics.js';
+import { sample, selectTargets } from '../../../src/services/codeIndex/benchmark/retrievalTargets.js';
 import { cleanupKits, kit, realParser } from './kit.js';
 
 afterEach(cleanupKits);
@@ -29,15 +30,35 @@ describe('retrieval benchmark', () => {
   }, 60_000);
 
   it('gates a weak index and passes a strong one', () => {
+    const lat = { count: 1, p50: 1, p95: 1, max: 1 };
     const row = (ranks: number[]) => ({ stats: rankStats(ranks), latency: { count: ranks.length, p50: 1, p95: 2, max: 3 } });
-    const strong = { variants: { exact: row([1, 1, 1]), lowercase: row([1, 1, 1]), words: row([1, 2, 1]), 'other style': row([1, 1, 2]), prefix: row([1, 3, 2]), inside: row([2, 1, 4]) }, falsePositives: 0, ambiguousRecall: 1 };
-    const weak = { variants: { exact: row([1, 1, 1]), lowercase: row([1, 1, 1]), words: row([0, 0, 0]), 'other style': row([0, 0, 0]), prefix: row([1, 1, 1]), inside: row([1, 1, 1]) }, falsePositives: 0, ambiguousRecall: 1 };
-    const base = { variants: { exact: row([1, 1, 1]), lowercase: row([1, 1, 1]), words: row([0, 0, 0]), 'other style': row([0, 0, 0]), prefix: row([5, 6, 7]), inside: row([5, 6, 7]) }, falsePositives: 0, ambiguousRecall: 1 };
+    const strong = { variants: { exact: row([1, 1, 1]), lowercase: row([1, 1, 1]), words: row([1, 2, 1]), 'other style': row([1, 1, 2]), prefix: row([1, 3, 2]), inside: row([2, 1, 4]) }, falsePositives: 0, ambiguousRecall: 1, latency: lat, absentLatency: lat };
+    const weak = { variants: { exact: row([1, 1, 1]), lowercase: row([1, 1, 1]), words: row([0, 0, 0]), 'other style': row([0, 0, 0]), prefix: row([1, 1, 1]), inside: row([1, 1, 1]) }, falsePositives: 0, ambiguousRecall: 1, latency: lat, absentLatency: lat };
+    const base = { variants: { exact: row([1, 1, 1]), lowercase: row([1, 1, 1]), words: row([0, 0, 0]), 'other style': row([0, 0, 0]), prefix: row([5, 6, 7]), inside: row([5, 6, 7]) }, falsePositives: 0, ambiguousRecall: 1, latency: lat, absentLatency: lat };
     const comparison = (index: typeof strong): RetrievalComparison => ({ repository: 'x', targets: 3, baselineTargets: 3, ambiguousNames: 0, index, baseline: base });
     expect(retrievalFailures(comparison(strong))).toEqual([]);
     expect(retrievalFailures(comparison(weak)).join('\n')).toMatch(/words recall@10/);
     // Worse than the search it replaces is a failure even when the numbers look fine alone.
     expect(retrievalFailures({ ...comparison(strong), baseline: { ...base, variants: { ...base.variants, prefix: row([1, 1, 1]) } } }).join('\n')).toMatch(/prefix: the index/);
     expect(retrievalFailures(comparison({ ...strong, falsePositives: 0.3 })).join('\n')).toMatch(/absent names/);
+  });
+});
+
+describe('retrieval targets', () => {
+  it('keeps names with one answer and names that need several, and drops names that collide in another style', () => {
+    const declarations = new Map<string, Set<string>>([
+      ['parseConfig', new Set(['a.ts'])], ['parse_config', new Set(['b.ts'])],
+      ['loadSession', new Set(['c.ts'])],
+      ['createStore', new Set(['d.ts', 'e.ts'])],
+      ['everywhere', new Set(['1.ts', '2.ts', '3.ts', '4.ts', '5.ts', '6.ts'])],
+    ]);
+    const { unique, ambiguous } = selectTargets(declarations);
+    expect(unique).toEqual([{ name: 'loadSession', path: 'c.ts' }]);
+    expect(ambiguous).toEqual([{ name: 'createStore', paths: ['d.ts', 'e.ts'] }]);
+  });
+  it('samples the same items for the same seed', () => {
+    const items = Array.from({ length: 50 }, (_, i) => i);
+    expect(sample(items, 10, 1)).toEqual(sample(items, 10, 1));
+    expect(sample(items, 10, 1)).not.toEqual(sample(items, 10, 2));
   });
 });

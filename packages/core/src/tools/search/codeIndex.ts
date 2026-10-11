@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { CoreTool } from '../base.js';
-import { codeIndexEnabled, codeIndexFor, codeIndexStatusFor } from '../../services/codeIndex/runtime.js';
+import { codeIndexEnabled, codeIndexFor, codeIndexStatusFor, referencesForAgent } from '../../services/codeIndex/runtime.js';
 
 const schema = z.object({
   action: z.enum(['status', 'outline', 'source', 'context', 'imports', 'importers', 'references']),
@@ -14,7 +14,7 @@ const schema = z.object({
 
 export class CodeIndexTool extends CoreTool<typeof schema> {
   name = 'code_index';
-  description = 'Read local code index status, file outlines, exact symbol source, or token-budgeted context with supporting types and imports. imports lists what a file imports (project files, and the rest as written); importers lists the project files that import a file; references lists lines that use a symbol (symbol_id) or a name, starting with its own file and the files that import it. References and inferred imports are lexical, not resolved by scope or type: read the via and kind fields. Use symbol_search to find ids. Structural-parser results are declaration hints, not compiler analysis. When disabled or unavailable use text_search and read_file; never infer absence from an incomplete index.';
+  description = 'Read local code index status, file outlines, exact symbol source, or token-budgeted context with supporting types and imports. imports lists what a file imports (project files, and the rest as written); importers lists the project files that import a file; references lists lines that use a symbol (symbol_id) or a name, grouped by file, starting with its own file and the files that import it; matches are whole words on non-comment lines and are not scope-aware, and `via` says how each file relates to the definition (same-file, imports-definition, same-name); totalSites appears when more lines match than are listed and more when more files use the name than were read. References and inferred imports are lexical, not resolved by scope or type: read the via and kind fields. Use symbol_search to find ids. Structural-parser results are declaration hints, not compiler analysis. When disabled or unavailable use text_search and read_file; never infer absence from an incomplete index.';
   schema = schema;
 
   async _call(input: z.infer<typeof schema>): Promise<string> {
@@ -39,7 +39,7 @@ export class CodeIndexTool extends CoreTool<typeof schema> {
       }
       if (input.action === 'references') {
         if (!input.symbol_id && !input.name) return 'Specify symbol_id or name.';
-        return JSON.stringify(await service.references({ id: input.symbol_id, name: input.name }, { limit: input.max_results }));
+        return JSON.stringify(referencesForAgent(await service.references({ id: input.symbol_id, name: input.name }, { limit: input.max_results })));
       }
       if (!input.symbol_id) return 'Specify symbol_id.';
       if (input.action === 'context') return await service.context(input.symbol_id, input.max_tokens);

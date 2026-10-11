@@ -6,9 +6,9 @@ import { Workspace } from '../../../workspace/Workspace.js';
 import { CodeIndexService } from '../indexing/CodeIndexService.js';
 import { ParserWorker } from '../parsing/parserWorker.js';
 import type { CodeIndexStore, ParsedCode } from '../types.js';
-import { rankOf, rankStats, setScore, summarizeLatency } from './metrics.js';
+import { setScore } from './metrics.js';
 import { generateProject, importersOf, mutate, seeded, type GeneratedFile } from './projectGenerator.js';
-import { absentNames, askedVariants, QUERY_VARIANTS, type QueryVariant } from './queryVariants.js';
+import { measureSearcher } from './retrievalRun.js';
 import type { PhaseCounters, ScaleResult } from './scaleReport.js';
 
 export interface ScaleOptions {
@@ -20,18 +20,13 @@ export interface ScaleOptions {
   diskBytes?: () => number;
   /** Replaces the real parser worker (tests use a lighter one). */
   parse?: (path: string, source: string) => Promise<ParsedCode>;
-  /** How many symbols are asked for, in each way. */
+  /** How many declarations are asked for, in each way. */
   queries?: number;
   log?: (message: string) => void;
 }
 
 /** Every file's mtime is set this far back so the stat check may trust it (the racy window is 2 s). */
 const AGE_SECONDS = 3600;
-
-function age(root: string, path: string, extraSeconds = 0): void {
-  const when = Date.now() / 1000 - AGE_SECONDS - extraSeconds;
-  utimesSync(join(root, path), when, when);
-}
 
 /** Samples what a long phase does to the process: peak memory and the longest the event loop was blocked. */
 function sampler() {
@@ -47,6 +42,74 @@ function sampler() {
   return { stop: () => { clearInterval(timer); peak = Math.max(peak, process.memoryUsage().rss); return { peakRssMb: peak / 1048576, maxLoopLagMs: Math.max(0, maxLag) }; } };
 }
 
+/** A generated project on disk, with counters for what the index parses and reads of it. */
+class ScaleProject {
+  readonly root = mkdtempSync(join(tmpdir(), 'flexcrew-scale-'));
+  readonly counts = { parses: 0, reads: 0 };
+
+  constructor(private readonly openStore: () => CodeIndexStore, private readonly parse: (path: string, source: string) => Promise<ParsedCode>) {}
+
+  /** A new service over the same folder and store. */
+  open(): CodeIndexService {
+    const workspace = new Workspace(this.root);
+    const readFile = workspace.readFile.bind(workspace);
+    workspace.readFile = (...args: Parameters<Workspace['readFile']>) => { this.counts.reads++; return readFile(...args); };
+    return new CodeIndexService({ workspace, openStore: this.openStore, enabled: () => true, parse: async (path, source) => { this.counts.parses++; return this.parse(path, source); } });
+  }
+
+  /** Write a file with an old modification time; `extraAge` keeps each edit's time distinct from the one before. */
+  write(file: GeneratedFile, source: string, extraAge = 0): void {
+    mkdirSync(dirname(join(this.root, file.path)), { recursive: true });
+    writeFileSync(join(this.root, file.path), source);
+    const when = Date.now() / 1000 - AGE_SECONDS - extraAge;
+    utimesSync(join(this.root, file.path), when, when);
+  }
+
+  remove(file: GeneratedFile): void { unlinkSync(join(this.root, file.path)); }
+
+  /** Run one phase and report what it cost. */
+  async phase(work: () => Promise<void>): Promise<PhaseCounters> {
+    this.counts.parses = 0; this.counts.reads = 0;
+    const started = performance.now();
+    await work();
+    return { parses: this.counts.parses, reads: this.counts.reads, ms: performance.now() - started };
+  }
+
+  dispose(): void { rmSync(this.root, { recursive: true, force: true }); }
+}
+
+/** Who imports a file, asked of the index and compared with how the project was generated. */
+async function measureImporters(service: CodeIndexService, project: readonly GeneratedFile[], sample: readonly GeneratedFile[]): Promise<ScaleResult['importers']> {
+  let precision = 0; let recall = 0; let checked = 0;
+  for (const file of sample) {
+    const index = project.indexOf(file);
+    const users = importersOf(project, index);
+    if (!users.length) continue;
+    const found = (await service.importers(file.path)).importers.map(item => item.path);
+    const score = setScore(found, users.map(user => project[user]!.path));
+    precision += score.precision; recall += score.recall; checked++;
+  }
+  return { precision: checked ? precision / checked : 1, recall: checked ? recall / checked : 1, checked };
+}
+
+/** The share of the relative imports the project was generated with that the index resolved to a file. */
+async function measureResolution(service: CodeIndexService, project: readonly GeneratedFile[]): Promise<number> {
+  const resolved = Object.values(await service.importStats()).reduce((sum, entry) => sum + entry.relative + entry.inferred, 0);
+  const wanted = project.reduce((sum, file) => sum + file.imports.length, 0);
+  return wanted ? Math.min(1, resolved / wanted) : 1;
+}
+
+/** Pick `count` files nobody picked before. */
+function pickUnused(files: readonly GeneratedFile[], used: Set<number>, count: number, random: () => number): GeneratedFile[] {
+  const chosen: GeneratedFile[] = [];
+  while (chosen.length < count) {
+    const index = Math.floor(random() * files.length);
+    if (used.has(index)) continue;
+    used.add(index); chosen.push(files[index]!);
+  }
+  return chosen;
+}
+
 /**
  * Builds a generated project on disk and measures one index over it, phase by phase. The
  * deterministic counters (files parsed, files read) are what a gate may rely on; times and memory
@@ -55,154 +118,71 @@ function sampler() {
 export async function runScale(options: ScaleOptions): Promise<ScaleResult> {
   const log = options.log ?? (() => undefined);
   const seed = options.seed ?? 1;
-  const sampleSize = options.queries ?? 200;
+  const random = seeded(seed + 99);
   const added = Math.max(1, Math.floor(options.files * 0.01));
   // Generated together so the files added later are the project's next files.
-  const project = generateProject(options.files + added, { seed });
-  const initial = project.slice(0, options.files);
-  const root = mkdtempSync(join(tmpdir(), 'flexcrew-scale-'));
-  const counts = { parses: 0, reads: 0 };
+  const all = generateProject(options.files + added, { seed });
+  const initial = all.slice(0, options.files);
   const worker = options.parse ? undefined : new ParserWorker();
-  const parseFile = options.parse ?? ((path: string, source: string) => worker!.parse(path, source));
-  const open = () => {
-    const workspace = new Workspace(root);
-    const readFile = workspace.readFile.bind(workspace);
-    workspace.readFile = (...args: Parameters<Workspace['readFile']>) => { counts.reads++; return readFile(...args); };
-    return new CodeIndexService({ workspace, openStore: options.openStore, enabled: () => true, parse: async (path, source) => { counts.parses++; return parseFile(path, source); } });
-  };
-  const write = (file: GeneratedFile, source: string, extraAge = 0) => {
-    mkdirSync(dirname(join(root, file.path)), { recursive: true });
-    writeFileSync(join(root, file.path), source);
-    age(root, file.path, extraAge);
-  };
-  /** Run one phase and report what it cost. */
-  const phase = async (work: () => Promise<void>): Promise<PhaseCounters> => {
-    counts.parses = 0; counts.reads = 0;
-    const started = performance.now();
-    await work();
-    return { parses: counts.parses, reads: counts.reads, ms: performance.now() - started };
-  };
-  if (options.files < 3) throw new Error('runScale requires at least 3 files.');
-  let service = open();
+  const project = new ScaleProject(options.openStore, options.parse ?? ((path, source) => worker!.parse(path, source)));
+  let service = project.open();
   try {
-    for (const file of initial) write(file, file.source);
+    for (const file of initial) project.write(file, file.source);
     log(`  wrote ${initial.length} files`);
 
     const watch = sampler();
-    let coldPhase: PhaseCounters;
-    let peakRssMb: number;
-    let maxLoopLagMs: number;
-    try {
-      coldPhase = await phase(() => service.refresh());
-    } finally {
-      ({ peakRssMb, maxLoopLagMs } = watch.stop());
-    }
-    const status = service.status();
-    const cold = { ...coldPhase, peakRssMb, maxLoopLagMs, dbBytes: options.diskBytes?.() };
-    log(`  cold index ${(cold.ms / 1000).toFixed(1)} s, ${status.files} files, ${status.symbols} symbols`);
+    const coldPhase = await project.phase(() => service.refresh());
+    const cold = { ...coldPhase, ...watch.stop(), dbBytes: options.diskBytes?.() };
+    const { files, symbols } = service.status();
+    log(`  cold index ${(cold.ms / 1000).toFixed(1)} s, ${files} files, ${symbols} symbols`);
 
     // Reopen the way the app does: a new service over the stored index, watching the folder. Nothing changed, so nothing may be read.
     await service.stop();
-    service = open();
-    const warm = await phase(async () => { await service.refresh(); service.watch(); });
-    if (service.status().files !== status.files) throw new Error(`Reopening found ${service.status().files} files, not ${status.files}`);
+    service = project.open();
+    const warm = await project.phase(async () => { await service.refresh(); service.watch(); });
+    if (service.status().files !== files) throw new Error(`Reopening found ${service.status().files} files, not ${files}`);
     log(`  reopened in ${warm.ms.toFixed(0)} ms (${warm.parses} parsed, ${warm.reads} read)`);
 
-    // Retrieval and relationships next, while the project is as generated and the folder is watched.
-    const random = seeded(seed + 99);
-    const sample = Array.from({ length: Math.min(sampleSize, initial.length) }, () => initial[Math.floor(random() * initial.length)]!);
-    const ranksByVariant = new Map<QueryVariant, number[]>();
-    const times: number[] = [];
-    for (const file of sample) {
-      for (const [variant, query] of Object.entries(askedVariants(file.functionName)) as Array<[QueryVariant, string]>) {
-        const started = performance.now();
-        const results = await service.search(query, 10);
-        times.push(performance.now() - started);
-        const rank = rankOf(results, symbol => symbol.path === file.path && symbol.name === file.functionName);
-        (ranksByVariant.get(variant) ?? ranksByVariant.set(variant, []).get(variant)!).push(rank);
-      }
-    }
-    const retrieval: ScaleResult['retrieval'] = {};
-    for (const variant of QUERY_VARIANTS) { const ranks = ranksByVariant.get(variant); if (ranks) retrieval[variant] = rankStats(ranks); }
-    const absent = absentNames(30);
-    const absentTimes: number[] = [];
-    let falsePositives = 0;
-    for (const name of absent) {
-      const started = performance.now();
-      if ((await service.search(name, 10)).length) falsePositives++;
-      absentTimes.push(performance.now() - started);
-    }
-
-    const imported = sample.map(file => initial.indexOf(file)).filter(i => importersOf(initial, i).length);
-    let precision = 0;
-    let recallSum = 0;
-    for (const i of imported) {
-      const truth = importersOf(initial, i).map(user => initial[user]!.path);
-      const found = (await service.importers(initial[i]!.path)).importers.map(item => item.path);
-      const score = setScore(found, truth);
-      precision += score.precision; recallSum += score.recall;
-    }
-    const stats = await service.importStats();
-    const resolved = Object.values(stats).reduce((sum, entry) => sum + entry.relative + entry.inferred, 0);
-    const wanted = initial.reduce((sum, file) => sum + file.imports.length, 0);
-    log(`  queries p50 ${summarizeLatency(times).p50.toFixed(2)} ms over ${times.length}`);
+    // Retrieval and relationships while the project is as generated and the folder is watched.
+    const sample = Array.from({ length: Math.min(options.queries ?? 200, initial.length) }, () => initial[Math.floor(random() * initial.length)]!);
+    const targets = sample.map(file => ({ name: file.functionName, path: file.path }));
+    // Using the index keeps its watcher alive, as every tool call does in the app; one that is left alone stops after a minute.
+    const asked = await measureSearcher(targets, [], async query => { service.watch(); return (await service.search(query, 10)).map(symbol => symbol.path); }, 30);
+    const importers = await measureImporters(service, initial, sample);
+    const importsResolved = await measureResolution(service, initial);
+    log(`  queries p50 ${asked.latency.p50.toFixed(2)} ms over ${asked.latency.count}`);
 
     // The changes below are applied by explicit calls, so the watcher is off: it would apply them first and the counters would not say which call paid.
     await service.stop();
-    service = open();
+    service = project.open();
     await service.refresh();
+    const unchanged = await (async () => { let last!: PhaseCounters; for (let i = 0; i < 3; i++) last = await project.phase(() => service.refresh()); return last; })();
 
-    // Phases that change the project, in order. Each file touched is aged to a distinct old time so the next look sees a changed stat but is not held back by the racy window.
-    let round = 0;
-    const unchanged = await (async (): Promise<PhaseCounters> => {
-      const runs: PhaseCounters[] = [];
-      for (let i = 0; i < 3; i++) runs.push(await phase(() => service.refresh()));
-      const sortedMs = runs.map(run => run.ms).sort((a, b) => a - b);
-      return {
-        ms: sortedMs[1]!,
-        parses: runs.reduce((sum, run) => sum + run.parses, 0),
-        reads: runs.reduce((sum, run) => sum + run.reads, 0),
-      };
-    })();
+    // Each edited file gets its own old time, so the next look sees a changed stat but the racy window does not hold it back.
+    const used = new Set<number>();
+    const [one] = pickUnused(initial, used, 1, random);
+    project.write(one!, mutate(one!, all, 1), 10);
+    const single = await project.phase(() => service.refreshPaths([one!.path]));
 
-    const one = initial[Math.floor(initial.length / 2)]!;
-    write(one, mutate(one, project, ++round), round * 10);
-    const single = await phase(() => service.refreshPaths([one.path]));
-
-    const touched = new Set<number>([initial.indexOf(one)]);
-    const choose = (count: number): GeneratedFile[] => {
-      const chosen: GeneratedFile[] = [];
-      while (chosen.length < count) {
-        const index = Math.floor(random() * initial.length);
-        if (touched.has(index)) continue;
-        touched.add(index); chosen.push(initial[index]!);
-      }
-      return chosen;
-    };
-    const changedFiles = choose(Math.max(1, Math.floor(options.files * 0.05)));
-    const removedFiles = choose(Math.max(1, Math.floor(options.files * 0.01)));
-    ++round;
-    for (const file of changedFiles) write(file, mutate(file, project, round), round * 10);
-    for (const file of removedFiles) unlinkSync(join(root, file.path));
-    const newFiles = project.slice(options.files);
-    for (const file of newFiles) write(file, file.source);
-    const batch = { ...(await phase(() => service.refresh())), changed: changedFiles.length, added: newFiles.length, removed: removedFiles.length };
-
-    const afterCount = service.status().files;
-    const expectedFiles = options.files + newFiles.length - removedFiles.length;
-    if (afterCount !== expectedFiles) throw new Error(`The index holds ${afterCount} files, expected ${expectedFiles} after the batch change`);
+    const changedFiles = pickUnused(initial, used, Math.max(1, Math.floor(options.files * 0.05)), random);
+    const removedFiles = pickUnused(initial, used, Math.max(1, Math.floor(options.files * 0.01)), random);
+    changedFiles.forEach(file => project.write(file, mutate(file, all, 2), 20));
+    removedFiles.forEach(file => project.remove(file));
+    const newFiles = all.slice(options.files);
+    newFiles.forEach(file => project.write(file, file.source));
+    const batch = { ...(await project.phase(() => service.refresh())), changed: changedFiles.length, added: newFiles.length, removed: removedFiles.length };
+    const expected = options.files + newFiles.length - removedFiles.length;
+    if (service.status().files !== expected) throw new Error(`The index holds ${service.status().files} files, expected ${expected} after the batch change`);
 
     return {
-      files: status.files, symbols: status.symbols, cold, unchanged, single, batch, warm,
-      query: summarizeLatency(times), absentQuery: summarizeLatency(absentTimes), retrieval,
-      negativeFalsePositives: falsePositives / absent.length,
-      importers: { precision: imported.length ? precision / imported.length : 1, recall: imported.length ? recallSum / imported.length : 1, checked: imported.length },
-      importsResolved: wanted ? resolved / wanted : 1,
+      files, symbols, cold, unchanged, single, batch, warm,
+      query: asked.latency, absentQuery: asked.absentLatency, retrieval: Object.fromEntries(Object.entries(asked.variants).map(([variant, row]) => [variant, row.stats])),
+      negativeFalsePositives: asked.falsePositives, importers, importsResolved,
     };
   } finally {
     await service.stop().catch(() => undefined);
     worker?.close();
-    rmSync(root, { recursive: true, force: true });
+    project.dispose();
   }
 }
 

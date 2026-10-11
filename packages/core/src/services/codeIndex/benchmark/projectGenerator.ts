@@ -71,7 +71,7 @@ function render(file: GeneratedFile, targets: GeneratedFile[], variant = 0): str
     lines.push(`  return parts.join(':');`, '}', '');
     lines.push(`export class ${file.className} {`, `  private items: string[] = [];`, `  add(value: string): number {`, `    this.items.push(${file.functionName}(value));`, `    return this.items.length;`, `  }`, '}', '');
   } else {
-    for (const target of targets) lines.push(`from ${relativeModule(file.path, target.path)} import ${target.functionName}`);
+    for (const target of targets) lines.push(`from ${moduleOf(target.path)} import ${target.functionName}`);
     lines.push('', '', `def ${file.functionName}(value, count=${variant}):`, `    parts = [value, str(count)]`);
     for (const target of targets) lines.push(`    parts.append(${target.functionName}(value))`);
     lines.push(`    return ':'.join(parts)`, '', '', `class ${file.className}:`, `    def __init__(self):`, `        self.items = []`, '', `    def add(self, value):`, `        self.items.append(${file.functionName}(value))`, `        return len(self.items)`, '');
@@ -91,7 +91,7 @@ export function relativeSpecifier(from: string, to: string): string {
 }
 
 /** Python imports are by module path from the project root; `src/net/mod3.py` is `src.net.mod3`. */
-function relativeModule(_from: string, to: string): string {
+function moduleOf(to: string): string {
   return to.replace(/\.py$/, '').replaceAll('/', '.');
 }
 

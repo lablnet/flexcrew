@@ -127,3 +127,30 @@ export function collectReferences(
     basis: REFERENCE_BASIS,
   };
 }
+
+/**
+ * What an agent reads for a references answer: the same facts as `ReferencesResult`, grouped by
+ * file so each path and reason is said once, and with everything that is the usual case left out
+ * (`totalSites` only when more lines match than are listed, `more` only when more files use the
+ * name than were read). What the matches mean is said once, in the tool's description.
+ */
+export interface AgentReferences {
+  definition?: string;
+  files: Array<{ path: string; via: ReferenceSite['via']; lines: Array<[number, string]> }>;
+  totalSites?: number;
+  more?: true;
+}
+
+export function referencesForAgent(result: ReferencesResult): AgentReferences {
+  const files = new Map<string, AgentReferences['files'][number]>();
+  for (const site of result.sites) {
+    const entry = files.get(site.path) ?? files.set(site.path, { path: site.path, via: site.via, lines: [] }).get(site.path)!;
+    entry.lines.push([site.line, site.text]);
+  }
+  return {
+    ...(result.definition ? { definition: `${result.definition.path}:${result.definition.line}` } : {}),
+    files: [...files.values()],
+    ...(result.totalSites > result.sites.length ? { totalSites: result.totalSites } : {}),
+    ...(result.moreFiles ? { more: true as const } : {}),
+  };
+}

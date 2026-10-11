@@ -112,7 +112,8 @@ export type ApprovalType =
   | 'desktop_control'
   | 'app_control'
   | 'web_browser'
-  | 'start_session';
+  | 'start_session'
+  | 'server_change';
 
 export type ApprovalChoice = 'once' | 'always' | 'deny';
 

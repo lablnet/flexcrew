@@ -55,7 +55,9 @@ export async function requestApproval(
       return [true, 'allowed by permissions.json'];
     }
   }
-  if (!explicit && parentCtx?.agent.config.isSubagent) {
+  // A Server helper (`delegate_to_server`) works on a machine other people may depend on: its
+  // commands are asked like the user's own chat's, never approved because it is a helper.
+  if (!explicit && parentCtx?.agent.config.isSubagent && parentCtx.agent.config.role !== 'server') {
     return [true, 'auto-approved for subagent'];
   }
   // Checked after permissions.json so a saved "deny" rule still wins over the mode.

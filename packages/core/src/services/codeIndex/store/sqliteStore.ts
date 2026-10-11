@@ -12,7 +12,7 @@ import type { CodeIndexStore, CodeSymbol, FileStamp, StoreChanges, SymbolQuery }
  * stable ids, and a TypeScript parser that skips locals. 8: the names each file uses, and more
  * imports (require calls, Lua, Rust modules).
  */
-const CACHE_VERSION = 8;
+const CACHE_VERSION = 9;
 
 const SYMBOL_COLUMNS = 's.id, s.path, s.name, s.qualified_name, s.kind, s.category, s.language, s.parser, s.signature, s.start_offset, s.end_offset, s.line, s.end_line, s.exported, s.depth';
 const TYPE_CATEGORIES = ['class', 'interface', 'enum', 'type'];

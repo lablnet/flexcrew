@@ -17,7 +17,7 @@ export default async function projectPane(t) {
   const results = () => evaluate(`[...document.querySelectorAll('${pane} ul[aria-label="Matching symbols"] li')].map(li => li.textContent.replace(/\\s+/g, ' ').trim())`);
   const savePreference = enabled => evaluate(`(async()=>{const s=await window.agentApi.getSettings();await window.agentApi.savePreferences({...s.preferences,codeIndexEnabled:${enabled},revision:s.revision});return true;})()`);
 
-  // A small project: TypeScript and Python (read completely), Swift (read with the simpler parser), a binary file and a file over 1 MB.
+  // A small project: TypeScript, Python and Swift (all read with their own parser), a binary file and a file over 1 MB.
   const dir = join(project, 'idx');
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, 'queue.ts'), 'export function pauseQueue() {\n  return 1;\n}\nexport class MessageQueue {\n  push() {}\n}\n');
@@ -43,13 +43,14 @@ export default async function projectPane(t) {
   const languages = await evaluate(`[...document.querySelectorAll('${pane} section[aria-label="Languages"] li')].map(li => li.textContent.replace(/\\s+/g, ' ').trim())`);
   assert.ok(languages.some(row => row.startsWith('TypeScript') && row.endsWith('Full')), `TypeScript is read completely: ${JSON.stringify(languages)}`);
   assert.ok(languages.some(row => row.startsWith('Python') && row.endsWith('Full')), `Python is read completely: ${JSON.stringify(languages)}`);
-  assert.ok(languages.some(row => row.startsWith('Swift') && row.endsWith('Basic')), `Swift is read with the simpler parser: ${JSON.stringify(languages)}`);
+  assert.ok(languages.some(row => row.startsWith('Swift') && row.endsWith('Full')), `Swift is read completely, with its own grammar: ${JSON.stringify(languages)}`);
+  assert.ok(!languages.some(row => row.endsWith('Basic')), `No language is read with the simpler parser when every grammar is present: ${JSON.stringify(languages)}`);
   assert.ok(shown.includes('2 files skipped'), `The binary and the oversized file are counted as skipped: ${shown}`);
   await evaluate(`document.querySelector('${pane} details > summary').click(); true`);
   const problems = await evaluate(`document.querySelector('${pane} details').textContent`);
   assert.ok(problems.includes('idx/blob.ts') && problems.includes('Not text') && problems.includes('idx/huge.ts') && problems.includes('Too large'), `Each skipped file is listed with its reason: ${problems}`);
   await shot('project-pane');
-  step('project pane: state, real stats, per-language coverage with Full and Basic, and the skipped files with their reasons');
+  step('project pane: state, real stats, per-language coverage (all Full), and the skipped files with their reasons');
 
   // ---- Updates are pushed ---------------------------------------------------------------------------
   const symbolsBefore = Number((await tiles)[1]?.replace(/\D/g, '') ?? 0) || Number(tiles[1].replace(/\D/g, ''));

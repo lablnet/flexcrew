@@ -30,13 +30,13 @@
     "spanAccuracy": 1
   },
   "Swift": {
-    "recall": 0.571,
+    "recall": 1,
     "precision": 1,
     "kindAccuracy": 1,
     "spanAccuracy": 1
   },
   "Dart": {
-    "recall": 0.471,
+    "recall": 1,
     "precision": 1,
     "kindAccuracy": 1,
     "spanAccuracy": 1
@@ -72,7 +72,7 @@
     "spanAccuracy": 1
   },
   "R": {
-    "recall": 0.5,
+    "recall": 1,
     "precision": 1,
     "kindAccuracy": 1,
     "spanAccuracy": 1

@@ -24,6 +24,8 @@ const MAX_IMPORT = 500;
 
 interface Found {
   node: SyntaxNode;
+  /** The node the declaration really ends with, when the grammar leaves it beside the declaration instead of inside it. */
+  extent?: SyntaxNode;
   name: string;
   nameStart: number;
   /** Undefined for a scope: it qualifies names but is not reported. */
@@ -49,7 +51,11 @@ function hasTrustedExtent(node: SyntaxNode): boolean {
   return !node.children.some(child => broken(child) || (!!child && child.hasError && child.children.some(inner => !!inner && inner.isMissing)));
 }
 
-const contains = (outer: SyntaxNode, inner: SyntaxNode): boolean =>
+/** Where a declaration begins and ends: its node, widened to its `@extent` when it has one. */
+const rangeOf = (found: Found) => ({ startIndex: found.node.startIndex, endIndex: (found.extent ?? found.node).endIndex });
+type Range = { startIndex: number; endIndex: number };
+
+const contains = (outer: Range, inner: Range): boolean =>
   outer.startIndex <= inner.startIndex && outer.endIndex >= inner.endIndex && (outer.startIndex < inner.startIndex || outer.endIndex > inner.endIndex);
 
 /** The 1-based last line of a node. A node that ends at the start of a line ends on the line before. */
@@ -77,6 +83,7 @@ export function extractSymbols(matches: readonly QueryMatch[], source: string, f
   for (const match of matches) {
     const name = match.captures.find(capture => capture.name === 'name');
     const body = match.captures.find(capture => capture.name === 'body');
+    const extent = match.captures.find(capture => capture.name === 'extent');
     for (const capture of match.captures) {
       if (capture.name === 'import') {
         const text = source.slice(capture.node.startIndex, capture.node.endIndex).replace(/\s+/g, ' ').trim();
@@ -84,25 +91,25 @@ export function extractSymbols(matches: readonly QueryMatch[], source: string, f
         continue;
       }
       const category = categoryOf(capture.name);
-      if ((!category && capture.name !== 'scope') || !name || !hasTrustedExtent(capture.node)) continue;
+      if ((!category && capture.name !== 'scope') || !name || !hasTrustedExtent(capture.node) || (extent && !hasTrustedExtent(extent.node))) continue;
       // A name written as a symbol (Ruby's `attr_reader :total`) is stored without its colon.
       const text = source.slice(name.node.startIndex, name.node.endIndex).replace(/^:/, '');
       if (!text || /\s/.test(text)) continue;
-      const found: Found = { node: capture.node, name: text, nameStart: name.node.startIndex, category, bodyStart: body?.node.startIndex, patternIndex: match.patternIndex };
+      const found: Found = { node: capture.node, extent: extent?.node, name: text, nameStart: name.node.startIndex, category, bodyStart: body?.node.startIndex, patternIndex: match.patternIndex };
       // One name is one declaration. The wider range wins (a decorated function includes its
       // decorators); for the same range the later pattern does, so a query lists general
       // patterns first and the special cases after them.
       const earlier = byName.get(found.nameStart);
-      const sameRange = earlier && earlier.node.startIndex === found.node.startIndex && earlier.node.endIndex === found.node.endIndex;
-      if (!earlier || contains(found.node, earlier.node) || (sameRange && found.patternIndex > earlier.patternIndex)) byName.set(found.nameStart, found);
+      const sameRange = earlier && rangeOf(earlier).startIndex === rangeOf(found).startIndex && rangeOf(earlier).endIndex === rangeOf(found).endIndex;
+      if (!earlier || contains(rangeOf(found), rangeOf(earlier)) || (sameRange && found.patternIndex > earlier.patternIndex)) byName.set(found.nameStart, found);
     }
   }
   // Outer declarations first, so every container is known before what it contains.
-  const ordered = [...byName.values()].sort((a, b) => a.node.startIndex - b.node.startIndex || b.node.endIndex - a.node.endIndex || a.nameStart - b.nameStart);
+  const ordered = [...byName.values()].sort((a, b) => rangeOf(a).startIndex - rangeOf(b).startIndex || rangeOf(b).endIndex - rangeOf(a).endIndex || a.nameStart - b.nameStart);
   const containers: Array<{ found: Found; qualifiedName: string }> = [];
   const symbols: RawSymbol[] = [];
   for (const found of ordered) {
-    while (containers.length && !contains(containers[containers.length - 1]!.found.node, found.node)) containers.pop();
+    while (containers.length && !contains(rangeOf(containers[containers.length - 1]!.found), rangeOf(found))) containers.pop();
     const parent = containers[containers.length - 1];
     const qualifiedName = parent ? `${parent.qualifiedName}.${found.name}` : found.name;
     // A variable holds nothing that needs qualifying; everything else can.
@@ -112,8 +119,8 @@ export function extractSymbols(matches: readonly QueryMatch[], source: string, f
       id: `${filename}:${qualifiedName}:${found.node.startIndex}`,
       path: filename, name: found.name, qualifiedName, kind: KIND_OF_CATEGORY[found.category],
       signature: signatureOf(source, found),
-      start: found.node.startIndex, end: found.node.endIndex,
-      line: found.node.startPosition.row + 1, endLine: lastLine(found.node),
+      start: found.node.startIndex, end: rangeOf(found).endIndex,
+      line: found.node.startPosition.row + 1, endLine: lastLine(found.extent ?? found.node),
       language, parser: 'tree-sitter',
     });
   }

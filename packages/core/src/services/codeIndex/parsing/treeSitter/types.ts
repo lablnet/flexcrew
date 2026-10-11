@@ -1,7 +1,12 @@
-/** The npm package a grammar comes from and the prebuilt WebAssembly file inside it. */
+/**
+ * Where a grammar's prebuilt WebAssembly file is: inside an installed npm package, or, with
+ * `bundled`, in this package's own `grammars/` folder (for a grammar no package ships a usable
+ * file for; see `grammars/README.md` for how each was built).
+ */
 export interface GrammarSource {
   package: string;
   file: string;
+  bundled?: boolean;
 }
 
 /**
@@ -14,6 +19,8 @@ export interface GrammarSource {
  *                 (a Rust `impl`, a Swift `extension`)
  *   @name         the declaration's (or scope's) name; required in every pattern
  *   @body         where the body starts; the signature is the text before it
+ *   @extent       a node that ends the declaration but sits beside it in the tree (Dart puts a
+ *                 function's body next to its signature); the declaration then runs to its end
  *   @import       an import, kept as text
  *
  * When several patterns capture the same name, the widest declaration wins, and for the same

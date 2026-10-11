@@ -45,6 +45,7 @@ export function ChatView({
   model,
   activeTab,
   sessionName,
+  codeWorkspaceFolder,
   messages,
   streamText,
   processing,
@@ -76,7 +77,7 @@ export function ChatView({
             footer={showPrompts ? (
               <>
                 <InlinePrompts surface="chat" />
-                <AutoFixOfferCard sessionName={sessionName} enabled={activeTab === 'code'} processing={processing} />
+                <AutoFixOfferCard sessionName={sessionName} enabled={activeTab === 'code' && !!codeWorkspaceFolder} processing={processing} />
               </>
             ) : undefined}
           />

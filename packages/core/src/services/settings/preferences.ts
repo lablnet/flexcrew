@@ -1,3 +1,4 @@
+import type { BrowserProxyChanges } from './browserProxies.js';
 import { DEFAULT_BRANCH_PREFIX, isValidBranchPrefix } from '../worktree/branchNames.js';
 import { z } from 'zod';
 import { MARKET_PRICE_PROVIDERS } from '../../types/financeMarkets.js';
@@ -172,6 +173,7 @@ export type DesktopPreferences = z.infer<typeof preferencesSchema>;
 /** Preference fields that hold credential ids. They stay in the host and are never sent to the renderer. */
 export type PreferenceSecretIds = 'proxyPasswordId' | 'marketApiKeyId';
 export type PreferencesInput = Omit<DesktopPreferences, PreferenceSecretIds> & {
+  browserProxies?: BrowserProxyChanges;
   proxyPassword?: string;
   removeProxyPassword?: boolean;
   /** A new market price provider API key; omit to keep the saved one. */
@@ -229,9 +231,6 @@ export const preferenceGroups = [
   { id: 'network', title: 'Browser & network', description: 'Browser deadlines and DataHub proxy settings.', fields: [
     { key: 'datahubRunTimeoutMs', label: 'Browser run timeout (milliseconds)', kind: 'number', min: 100, max: 3600000 },
     { key: 'datahubHandoffTimeoutMs', label: 'Sign-in handoff timeout (milliseconds)', kind: 'number', min: 100, max: 3600000 },
-    { key: 'proxyUrl', label: 'DataHub proxy URL', description: 'HTTP, HTTPS, or SOCKS5 host and port. Applies to newly opened browser tabs.', kind: 'text' },
-    { key: 'proxyUsername', label: 'Proxy username', kind: 'text' },
-    { key: 'proxyBypass', label: 'Proxy bypass rules', kind: 'text' },
   ] },
   { id: 'desktopControl', title: 'Desktop Computer Use', description: 'Allow Code and Cowork agents to inspect and control desktop apps.', fields: [
     { key: 'desktopControlEnabled', label: 'Enable Desktop Computer Use', description: 'Exposes desktop_observe, desktop_accessibility, and desktop_act in Code and Cowork modes.', kind: 'switch' },

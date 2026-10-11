@@ -1,3 +1,4 @@
+import { publicProxies, savedProxies, updateProxies } from './browserProxyProfiles.js';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { activeVmEnvironment } from '@flexcrew/core/services/settings/vmEnvironments.js';
@@ -160,6 +161,7 @@ export class DesktopSettingsService {
       providers,
       preferences,
       hasProxyPassword: this.credentials.has(proxyPasswordId),
+      browserProxies: publicProxies(savedProxies(settings)),
       hasMarketApiKey: this.credentials.has(marketApiKeyId),
       needsSetup:
         !selected?.model ||
@@ -378,49 +380,53 @@ export class DesktopSettingsService {
       marketApiKeyId: settings.preferences.marketApiKeyId,
     });
     const marketKey = this.nextMarketApiKey(settings.preferences, preferences, input);
-    if (preferences.proxyUrl) {
-      const url = new URL(preferences.proxyUrl);
-      if (
-        !['http:', 'https:', 'socks5:'].includes(url.protocol) ||
-        url.username ||
-        url.password ||
-        url.search ||
-        url.hash ||
-        url.pathname !== '/'
-      )
-        throw new Error('Enter a proxy host and port without embedded credentials or a path.');
-      if (url.protocol === 'socks5:' && (preferences.proxyUsername || input.proxyPassword))
-        throw new Error('SOCKS5 authentication is not supported.');
-    } else if (preferences.proxyUsername || input.proxyPassword || preferences.proxyBypass)
-      throw new Error('Enter a proxy URL before setting authentication or bypass rules.');
-    if (input.proxyPassword && !preferences.proxyUsername)
-      throw new Error('Proxy passwords require a username.');
-    if (
-      preferences.proxyUrl &&
-      preferences.proxyPasswordId &&
-      !input.removeProxyPassword &&
-      !preferences.proxyUsername
-    )
-      throw new Error('Remove the saved proxy password or supply a username.');
     if (preferences.vmReleaseUrl && new URL(preferences.vmReleaseUrl).protocol !== 'https:')
       throw new Error('VM image release URL must use HTTPS.');
-    let newId: string | undefined;
-    let newMarketKeyId: string | undefined;
-    if (input.removeProxyPassword || !preferences.proxyUrl) preferences.proxyPasswordId = undefined;
-    else if (input.proxyPassword)
-      newId = preferences.proxyPasswordId = this.credentials.put(input.proxyPassword, false);
+
+    const previous = savedProxies(settings);
+    let catalog = settings.browserProxies;
+    const newIds: string[] = [];
+    const storeSecret = (value: string) => {
+      const id = this.credentials.put(value, false);
+      newIds.push(id);
+      return id;
+    };
     try {
+      if (input.browserProxies !== undefined) {
+        catalog = updateProxies(previous, input.browserProxies, storeSecret);
+      } else if (!catalog && (
+        preferences.proxyUrl !== settings.preferences.proxyUrl ||
+        preferences.proxyUsername !== settings.preferences.proxyUsername ||
+        preferences.proxyBypass !== settings.preferences.proxyBypass ||
+        input.proxyPassword || input.removeProxyPassword
+      )) {
+        // Accept an edit from the older single-proxy settings form.
+        if (!preferences.proxyUrl && (preferences.proxyUsername || preferences.proxyBypass || input.proxyPassword))
+          throw new Error('Enter a proxy URL before setting authentication or bypass rules.');
+        const legacy = savedProxies({ ...settings, preferences });
+        catalog = updateProxies(previous, {
+          activeId: legacy.activeId,
+          profiles: legacy.profiles.map(profile => ({
+            ...profile, password: input.proxyPassword, removePassword: input.removeProxyPassword,
+          })),
+        }, storeSecret);
+      }
+      if (catalog) {
+        preferences.proxyUrl = preferences.proxyUsername = preferences.proxyBypass = '';
+        preferences.proxyPasswordId = undefined;
+      }
       if (marketKey.action === 'clear') preferences.marketApiKeyId = undefined;
-      else if (marketKey.action === 'replace')
-        newMarketKeyId = preferences.marketApiKeyId = this.credentials.put(marketKey.value, false);
-      this.commit({ ...settings, preferences }, prepare);
+      else if (marketKey.action === 'replace') preferences.marketApiKeyId = storeSecret(marketKey.value);
+      this.commit({ ...settings, preferences, browserProxies: catalog }, prepare);
     } catch (error) {
-      this.removeCredential(newId);
-      this.removeCredential(newMarketKeyId);
+      for (const id of newIds) this.removeCredential(id);
       throw error;
     }
-    if (settings.preferences.proxyPasswordId !== preferences.proxyPasswordId) {
-      this.removeCredential(settings.preferences.proxyPasswordId);
+    if (catalog) {
+      const retained = new Set(catalog.profiles.map(profile => profile.passwordId));
+      for (const { passwordId } of previous.profiles) {
+        if (passwordId && !retained.has(passwordId)) this.removeCredential(passwordId);
+      }
     }
     if (settings.preferences.marketApiKeyId !== preferences.marketApiKeyId) {
       this.removeCredential(settings.preferences.marketApiKeyId);
@@ -461,13 +467,12 @@ export class DesktopSettingsService {
   }
 
   proxySettings() {
-    const p = this.read().preferences;
-    return {
-      url: p.proxyUrl,
-      username: p.proxyUsername,
-      password: this.credentials.get(p.proxyPasswordId),
-      bypass: p.proxyBypass,
-    };
+    const catalog = savedProxies(this.read());
+    const active = catalog.profiles.find(profile => profile.id === catalog.activeId);
+    return active ? {
+      url: active.url, username: active.username, bypass: active.bypass,
+      password: this.credentials.get(active.passwordId),
+    } : {};
   }
 
   runtimeValue(key: string): string | undefined {

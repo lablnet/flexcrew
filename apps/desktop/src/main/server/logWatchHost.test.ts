@@ -68,7 +68,7 @@ describe('log watch host', () => {
     expect(host.setEnabled('watch-00000001', false).watches[0]!.enabled).toBe(false);
     const resumed = host.setEnabled('watch-00000001', true).watches[0]!;
     expect(resumed.enabled).toBe(true);
-    expect(resumed.lastCheckedAt).toBeUndefined();
+    expect(resumed.lastCheckedAt).toBe(NOW.toISOString()); // kept: the resumed check starts where the last good one stopped
     expect(host.dismiss('alert-00000001').alerts[0]!.dismissed).toBe(true);
     expect(() => host.setEnabled('../x', true)).toThrow(/Invalid watch/);
     expect(() => host.setEnabled('watch-00000001', 'yes')).toThrow(/Invalid watch/);

@@ -16,6 +16,7 @@ import { createBackgroundWake } from './agentHost/backgroundWake.js';
 import { cancelWakeUp, cancelWakeUpsFor } from '@flexcrew/core/services/agent/wakeUps.js';
 import { assertOpenChat } from './ipc/openChatGuard.js';
 import type { ChatMemory, MemoryScope, ScopedMemoryNote } from '@flexcrew/core/services/memory/agentMemory.js';
+import { controlCodeIndex, parseCodeIndexAction, syncCodeIndexSettings } from '@flexcrew/core/services/codeIndex/runtime.js';
 import { chatMemoryOf } from '@flexcrew/core/services/memory/chatMemoryAccess.js';
 import { inheritedConversation } from '@flexcrew/core/services/sessions/inheritedConversation.js';
 import { listSavedRules, removeSavedRule, type SavedRule } from '@flexcrew/core/services/agent/savedRules.js';
@@ -137,7 +138,11 @@ export function prepareProviderSettings(): (() => void) | undefined {
   return () => { activate(); agentSession.config = effective; };
 }
 
-export function publishSettingsState(): void { pushState(); }
+export function publishSettingsState(): void {
+  void syncCodeIndexSettings().catch(() => undefined);
+  if (agentSession.config?.agentMode === 'build' && agentSession.boot) void controlCodeIndex(agentSession.boot.agent.workspace, 'status').catch(() => undefined);
+  pushState();
+}
 
 export function getIntegrationRuntime() {
   return agentSession.boot;
@@ -1296,6 +1301,13 @@ export async function askOpenChatModel(content: Array<{ type: 'text'; text: stri
 /** The saved machine the open chat works on, or null for a chat on this computer. */
 export function currentRemoteConnection(): RemoteConnection | null {
   return agentSession.config?.remote?.connection ?? null;
+}
+
+/** Index controls always target the host's open Code workspace, never a renderer-supplied path. */
+export async function manageOpenCodeIndex(action: unknown, sessionName: unknown) {
+  if (agentSession.config?.agentMode !== 'build' || !agentSession.boot) throw new Error('Open a Code chat in a project folder first.');
+  if (typeof sessionName !== 'string' || sessionName !== agentSession.boot.agent.sessionName) throw new Error('The open chat changed. Open the project panel again.');
+  return controlCodeIndex(agentSession.boot.agent.workspace, parseCodeIndexAction(action));
 }
 
 export function getCurrentState(): DesktopAgentState | null {

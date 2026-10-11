@@ -4,10 +4,10 @@
  * `dockview` library's saved layout, so the library only draws it and reports what the user did.
  */
 
-export const PANE_IDS = ['changes', 'timeline', 'terminal', 'files', 'browser', 'plan', 'chat', 'tasks', 'tests', 'subagent'] as const;
+export const PANE_IDS = ['changes', 'timeline', 'terminal', 'files', 'browser', 'plan', 'chat', 'tasks', 'tests', 'subagent', 'project'] as const;
 export type PaneId = typeof PANE_IDS[number];
 
-export const PANE_TITLES: Record<PaneId, string> = { changes: 'Changes', timeline: 'Timeline', terminal: 'Terminal', files: 'File', browser: 'Browser', plan: 'Plan', chat: 'Chat', tasks: 'Tasks', tests: 'Tests', subagent: 'Specialists' };
+export const PANE_TITLES: Record<PaneId, string> = { changes: 'Changes', timeline: 'Timeline', terminal: 'Terminal', files: 'File', browser: 'Browser', plan: 'Plan', chat: 'Chat', tasks: 'Tasks', tests: 'Tests', subagent: 'Specialists', project: 'Project' };
 
 export interface PaneGroup {
   kind: 'group';

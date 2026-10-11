@@ -20,7 +20,9 @@
     "validate:skills": "python3 -B skills/skill-creator/scripts/validate_skill.py skills --all",
     "test:skill-scripts:full": "python3 -B tests/skills/run_tests.py --require-runtime",
     "test:integration": "vitest run tests/unit/integration",
-    "test:integration:native": "node --test tests/native/integration.node.mjs"
+    "test:integration:native": "node --test tests/native/integration.node.mjs",
+    "benchmark:code-index": "node scripts/run-code-index-benchmark.mjs",
+    "test:code-index": "vitest run tests/unit/codeIndex && node scripts/run-code-index-benchmark.mjs"
   },
   "dependencies": {
     "@langchain/anthropic": "^1.5.1",
@@ -39,14 +41,14 @@
     "jszip": "^3.10.1",
     "minimatch": "^11.0.1",
     "playwright-core": "^1.65.1",
-    "zod": "^4.4.3"
+    "zod": "^4.4.3",
+    "typescript": "^6.0.3"
   },
   "devDependencies": {
     "@types/better-sqlite3": "^7.6.13",
     "@types/diff": "^8.0.0",
     "@types/node": "^26.0.1",
     "tsx": "^4.22.4",
-    "typescript": "^6.0.3",
     "vitest": "^4.1.9"
   }
 }

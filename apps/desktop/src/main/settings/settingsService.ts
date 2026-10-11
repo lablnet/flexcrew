@@ -479,6 +479,7 @@ export class DesktopSettingsService {
     const p = this.read().preferences;
     const vm = activeVmEnvironment(p);
     const values: Record<string, string> = {
+      CODE_INDEX_ENABLED: String(p.codeIndexEnabled),
       DATAHUB_RUN_TIMEOUT_MS: String(p.datahubRunTimeoutMs),
       DATAHUB_HANDOFF_TIMEOUT_MS: String(p.datahubHandoffTimeoutMs),
       VM_KVM_RUNNER: vm.kvmRunner,

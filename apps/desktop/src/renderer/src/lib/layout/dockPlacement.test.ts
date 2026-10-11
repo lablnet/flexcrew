@@ -28,4 +28,9 @@ describe('dockPlacement', () => {
     expect(cowork.panes).toEqual(['plan']);
     expect(cowork.isDocked('timeline')).toBe(false);
   });
+
+  it('keeps project indexing controls beside Code chats only', () => {
+    expect(dockPlacement({ ...base, open: ['project'] }).panes).toEqual(['project']);
+    expect(dockPlacement({ ...base, agentMode: 'cowork', mainView: 'cowork', open: ['project'] }).panes).toEqual([]);
+  });
 });

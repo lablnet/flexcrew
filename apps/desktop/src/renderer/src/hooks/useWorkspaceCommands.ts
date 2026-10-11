@@ -51,6 +51,7 @@ export function useWorkspaceCommands(context: WorkspaceCommandContext): void {
         return;
       case 'open-chat': context.openChat(command.chat); return;
       case 'open-pane':
+        if (command.pane === 'project' && !context.isCodeChat) return;
         if (context.dockAvailable) context.showPane(command.pane);
         return;
       case 'reveal-folder':

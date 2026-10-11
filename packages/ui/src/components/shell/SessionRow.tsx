@@ -82,13 +82,13 @@ export function SessionRow({ title, active, pinned, hidePinIcon, archived, snipp
         <span className="flex items-center gap-1.5">
           {pinned && !hidePinIcon && <Pin className="h-3 w-3 shrink-0 text-subtle" aria-label="Pinned" />}
           {pullRequest && <PullRequestBadge {...pullRequest} />}
-          <span className="min-w-0 flex-1 truncate text-[13px]">{title}</span>
-          {archived && <span className="shrink-0 text-3xs uppercase tracking-wide text-subtle-dim">Archived</span>}
           {branch && (
             <span role="img" aria-label={branch} title={branch} className="flex shrink-0 text-brand-lighter">
               <GitBranch className="h-3.5 w-3.5" />
             </span>
           )}
+          <span className="min-w-0 flex-1 truncate text-[13px]">{title}</span>
+          {archived && <span className="shrink-0 text-3xs uppercase tracking-wide text-subtle-dim">Archived</span>}
         </span>
         {snippet && <span className="mt-0.5 line-clamp-2 break-words text-2xs leading-snug text-subtle">{snippet}</span>}
       </button>

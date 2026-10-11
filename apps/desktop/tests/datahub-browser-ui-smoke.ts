@@ -5,6 +5,7 @@ import { DataHubScheduleRunner } from '../src/main/datahub/scheduleRunner.js';
 import { verifyBrowserTabs } from './datahub-browser-tabs-smoke.js';
 import { verifyTemplateBuilder } from './datahub-browser-builder-smoke.js';
 import { verifyMaintenanceUi } from './datahub-browser-ui-maintenance.js';
+import { verifyBrowserOverlayVisibility } from './datahub-browser-overlay-smoke.js';
 import { ipcMain, type BrowserWindow, type WebContentsView } from 'electron';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -146,6 +147,7 @@ export async function verifyDataHubUi({
   await chooseLayout('Both');
   await pause(150);
   assert.equal(view.getVisible(), true);
+  await verifyBrowserOverlayVisibility(window, view, browser);
   await window.webContents.executeJavaScript(
     `document.querySelector('[aria-label="Resize DataHub sidebar"]').dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowLeft',bubbles:true}))`
   );

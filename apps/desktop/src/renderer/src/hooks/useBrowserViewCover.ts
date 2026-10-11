@@ -1,13 +1,18 @@
 import { useEffect, useSyncExternalStore } from 'react';
+import { useAppCovered } from './useAppCovered.js';
 import {
   isBrowserViewCovered,
   setBrowserViewCover,
   subscribeBrowserViewCover,
 } from '../lib/browserViewCover.js';
 
-/** True while anything has asked for the native browser page to be hidden. */
+/** Hide native pages beneath app dialogs as well as transient menus and drags. */
 export function useBrowserViewCovered(): boolean {
-  return useSyncExternalStore(subscribeBrowserViewCover, isBrowserViewCovered);
+  const appCovered = useAppCovered();
+  const transientCovered = useSyncExternalStore(subscribeBrowserViewCover, isBrowserViewCovered);
+  // Native views sit above every DOM z-index. Observe dialogs centrally so new
+  // overlays cannot accidentally leave the page drawing over their content.
+  return appCovered || transientCovered;
 }
 
 /** Hide the native browser page while `active` (e.g. a menu that overlaps it is open). */

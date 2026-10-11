@@ -13,7 +13,7 @@ import { messageSubagentTool, spawnSubagentTool } from '../../../src/tools/subag
 import { withParentAgentContext } from '../../../src/agent/parentContext.js';
 import { clearAllSubagents } from '../../../src/services/agent/subagentRegistry.js';
 import { forgetSpecialists } from '../../../src/services/agent/subagentSessions.js';
-import { createSpecialistWorktree, finishSpecialistWorktree, specialistWorktreeRefusal } from '../../../src/services/worktree/specialistWorktree.js';
+import { createSpecialistWorktree, finishSpecialistWorktree, listSpecialistBranches, removeSpecialistBranch, specialistWorktreeRefusal } from '../../../src/services/worktree/specialistWorktree.js';
 
 let repo: string;
 const run = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8' }).trim();
@@ -98,6 +98,48 @@ describe('a specialist\'s own worktree', () => {
     expect(specialistWorktreeRefusal({ role: 'coding', folder: repo, remote: true })).toContain('another machine');
     const plain = fs.mkdtempSync(path.join(os.tmpdir(), 'no-git-'));
     expect(specialistWorktreeRefusal({ role: 'coding', folder: plain, remote: false })).toContain('not a Git repository');
+    fs.rmSync(plain, { recursive: true, force: true });
+  });
+});
+
+describe('specialist branches the user can clean up', () => {
+  it('lists the worktrees specialists left, with what each holds, and not a chat\'s own worktree', () => {
+    const kept = createSpecialistWorktree({ folder: repo, id: 'sub-7-ggggg', title: 'Kept work' });
+    fs.writeFileSync(path.join(kept.path, 'kept.ts'), 'x');
+    finishSpecialistWorktree(kept, 'Kept work');
+    createSpecialistWorktree({ folder: repo, id: 'code-chat-1', title: 'A chat' });
+    const branches = listSpecialistBranches(repo);
+    expect(branches.map((branch) => branch.id)).toEqual(['sub-7-ggggg']);
+    expect(branches[0]).toMatchObject({ branch: kept.branch, path: kept.path });
+    expect(branches[0].work.unpushed).toHaveLength(1);
+    expect(branches[0].work.uncommitted).toEqual([]);
+  });
+
+  it('removes one only after exactly the listed work was confirmed', () => {
+    const worktree = createSpecialistWorktree({ folder: repo, id: 'sub-8-hhhhh', title: 'To remove' });
+    fs.writeFileSync(path.join(worktree.path, 'gone.ts'), 'x');
+    finishSpecialistWorktree(worktree, 'To remove');
+    const asked = removeSpecialistBranch(repo, 'sub-8-hhhhh');
+    expect(asked.status).toBe('needs-confirmation');
+    expect(fs.existsSync(worktree.path)).toBe(true);
+    // Agreeing to something else than what is there removes nothing.
+    expect(removeSpecialistBranch(repo, 'sub-8-hhhhh', { uncommitted: [], unpushed: [] }).status).toBe('needs-confirmation');
+    const work = (asked as { work: { uncommitted: string[]; unpushed: string[] } }).work;
+    expect(removeSpecialistBranch(repo, 'sub-8-hhhhh', work)).toEqual({ status: 'removed' });
+    expect(fs.existsSync(worktree.path)).toBe(false);
+    expect(run(repo, 'branch', '--list', worktree.branch)).toBe('');
+  });
+
+  it('never removes a chat\'s worktree, and reports an unknown id as missing', () => {
+    const chat = createSpecialistWorktree({ folder: repo, id: 'code-chat-2', title: 'A chat' });
+    expect(removeSpecialistBranch(repo, 'code-chat-2')).toEqual({ status: 'missing' });
+    expect(removeSpecialistBranch(repo, 'sub-nope')).toEqual({ status: 'missing' });
+    expect(fs.existsSync(chat.path)).toBe(true);
+  });
+
+  it('is empty outside a Git repository', () => {
+    const plain = fs.mkdtempSync(path.join(os.tmpdir(), 'no-git-'));
+    expect(listSpecialistBranches(plain)).toEqual([]);
     fs.rmSync(plain, { recursive: true, force: true });
   });
 });

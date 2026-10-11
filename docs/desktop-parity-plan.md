@@ -18,7 +18,7 @@ These pass with fakes (a fake `ssh`, fake CLI output, a fake model server) and n
 
 **Runs and chats**
 - [ ] Triggered runs take over the open chat; they should run in a background host without touching what you are looking at.
-- [ ] Live transcript events for a chat working in the background (the main window catches up from saved history when it is opened).
+- [x] A chat that is working in the background shows its running turn (the steps so far and the text being written) when it is opened.
 - [ ] `sessionName` on every `agent:*` call; `switchSession` and `setMode` are navigation and do not name chats.
 - [ ] VM and desktop-control: say that other chats wait for their turn.
 - [ ] Monitoring the pull request of a chat that is not open.
@@ -41,6 +41,10 @@ These pass with fakes (a fake `ssh`, fake CLI output, a fake model server) and n
 - [ ] Order-dependent real-app groups: `parallel` fails after `screenshots` (also before this work), `crew` after `voice-tasks`, `layout` in the sequence `new-chat,layout,pull-request`. Each passes alone; make each group set up what it needs.
 - [ ] `pnpm audit --prod` reports about 90 advisories (3 critical, 50 high, e.g. `dompurify` through `monaco-editor`). Upgrade the ones that are safe and check the app still builds.
 - [ ] Run the whole real-app suite in one go on the follow-up branch before merging.
+
+## 3b. Done since this list was written
+
+- A nested chat can start with a copy of the conversation it was started from.
 
 ## 4. Decided not to do
 

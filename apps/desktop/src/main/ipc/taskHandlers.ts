@@ -17,12 +17,28 @@ import {
   stopOpenChatSubagent,
   openChatMemory,
   deleteOpenChatMemory,
+  saveOpenChatMemory,
+  openChatSavedRules,
+  removeOpenChatSavedRule,
+  openChatSpecialistBranches,
+  removeOpenChatSpecialistBranch,
 } from '../agentHost.js';
+import { MEMORY_SCOPES, type MemoryScope } from '@flexcrew/core/services/memory/agentMemory.js';
 import { getSubagentDetailFor } from '@flexcrew/core/services/agent/subagentRegistry.js';
 import { devServersOf, getDevServerManager } from '@flexcrew/core/services/preview/runtime.js';
 import { remoteHost } from '../remote/remoteHost.js';
 import { readComparePicture } from '../design/designCompareHost.js';
 import type { ScheduleInput } from '../../shared/types/workspace.js';
+
+/** The work a user confirmed losing, as the renderer passes it back: two bounded lists of strings, nothing else. */
+function parseWorktreeWork(value: unknown): { uncommitted: string[]; unpushed: string[] } {
+  const work = value as { uncommitted?: unknown; unpushed?: unknown } | null;
+  const strings = (list: unknown): list is string[] => Array.isArray(list) && list.length <= 5000 && list.every(item => typeof item === 'string' && item.length <= 2000);
+  if (!work || !strings(work.uncommitted) || !strings(work.unpushed)) throw new Error('Invalid confirmation.');
+  return { uncommitted: work.uncommitted, unpushed: work.unpushed };
+}
+
+const isMemoryScope = (value: unknown): value is MemoryScope => (MEMORY_SCOPES as readonly unknown[]).includes(value);
 
 export function registerTaskAndScheduleHandlers(
   handle: (channel: string, handler: (event: IpcMainInvokeEvent, ...args: any[]) => any) => void
@@ -79,9 +95,26 @@ export function registerTaskAndScheduleHandlers(
   // Stop a specialist the open chat's agent left working in the background. Only the open chat's
   // own, and only one that is still running; anything else is a no-op that reports false.
   // The agent's own notes for the open chat's project: listed for the user, who may delete any of them.
-  // Read and delete only; the agent is the only writer. The note name is checked again by the store.
+  // The note name and contents are checked again by the store.
   handle('memory:list', (_e, sessionName: unknown) => openChatMemory(sessionName));
-  handle('memory:delete', (_e, sessionName: unknown, name: unknown) => typeof name === 'string' && name.length <= 60 && deleteOpenChatMemory(sessionName, name));
+  handle('memory:delete', (_e, sessionName: unknown, scope: unknown, name: unknown) => isMemoryScope(scope) && typeof name === 'string' && name.length <= 60 && deleteOpenChatMemory(sessionName, scope, name));
+  // The user corrects a note. Only short strings are passed on; the store validates the note itself.
+  handle('memory:save', (_e, sessionName: unknown, scope: unknown, input: unknown) => {
+    const note = input as Partial<Record<'name' | 'description' | 'type' | 'content', unknown>> | null;
+    const fields = [note?.name, note?.description, note?.type, note?.content];
+    if (!isMemoryScope(scope) || !fields.every((field): field is string => typeof field === 'string' && field.length <= 4000)) throw new Error('Invalid note.');
+    return saveOpenChatMemory(sessionName, scope, { name: fields[0], description: fields[1], type: fields[2], content: fields[3] });
+  });
+
+  // Housekeeping for the open chat's project: the approval rules the user saved, and the branches
+  // specialists left. Both only list and remove; removing a branch that holds work needs the listed work confirmed.
+  handle('project:saved-rules', (_e, sessionName: unknown) => openChatSavedRules(sessionName));
+  handle('project:remove-rule', (_e, sessionName: unknown, id: unknown) => typeof id === 'string' && id.length <= 2000 && removeOpenChatSavedRule(sessionName, id));
+  handle('project:specialist-branches', (_e, sessionName: unknown) => openChatSpecialistBranches(sessionName));
+  handle('project:remove-specialist-branch', (_e, sessionName: unknown, id: unknown, confirmedLoss?: unknown) => {
+    if (typeof id !== 'string' || id.length > 80) throw new Error('Invalid branch.');
+    return removeOpenChatSpecialistBranch(sessionName, id, confirmedLoss === undefined || confirmedLoss === null ? undefined : parseWorktreeWork(confirmedLoss));
+  });
 
   handle('subagents:stop', (_e, sessionName: unknown, id: unknown) => typeof id === 'string' && id.length <= 80 && stopOpenChatSubagent(sessionName, id));
 

@@ -124,6 +124,10 @@ const CHAT_ALLOWED = [
   'file_info',
   'read_env_example',
   'read_project_memory',
+  // Its own notes about the user (`services/memory/`); a plain Chat has no project memory.
+  'save_memory',
+  'read_memory',
+  'delete_memory',
   'list_mcp_servers',
   'system_info',
   'detect_project_type',

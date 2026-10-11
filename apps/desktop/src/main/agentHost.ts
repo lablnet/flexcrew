@@ -15,7 +15,13 @@ import { forgetSpecialists } from '@flexcrew/core/services/agent/subagentSession
 import { createBackgroundWake } from './agentHost/backgroundWake.js';
 import { cancelWakeUp, cancelWakeUpsFor } from '@flexcrew/core/services/agent/wakeUps.js';
 import { assertOpenChat } from './ipc/openChatGuard.js';
-import { agentMemoryFor, type MemoryNote } from '@flexcrew/core/services/memory/agentMemory.js';
+import type { ChatMemory, MemoryScope, ScopedMemoryNote } from '@flexcrew/core/services/memory/agentMemory.js';
+import { chatMemoryOf } from '@flexcrew/core/services/memory/chatMemoryAccess.js';
+import { inheritedConversation } from '@flexcrew/core/services/sessions/inheritedConversation.js';
+import { listSavedRules, removeSavedRule, type SavedRule } from '@flexcrew/core/services/agent/savedRules.js';
+import { loadPermissionRules, savePermissionRules } from '@flexcrew/core/services/agent/permissionRules.js';
+import { listSpecialistBranches, removeSpecialistBranch, type SpecialistBranch } from '@flexcrew/core/services/worktree/specialistWorktree.js';
+import { describeWorktreeLoss } from '@flexcrew/core/services/worktree/sessionWorktrees.js';
 import type { ChatMessage,DesktopAgentState,SkillInfo,SlashCommandInfo } from '../shared/types.js';
 import { createSkillRegistry } from '@flexcrew/core';
 import { ExternalTurnWriter, type ExternalTurn, type ExternalTurnResult } from '@flexcrew/core/agent/lifecycle/externalTurns.js';
@@ -32,8 +38,7 @@ import { createActivityPublisher } from './agentHost/activityPublisher.js';
 import { approvalOwner, waitingApprovals as waitingApprovalsOf } from './agentHost/approvalOwners.js';
 import { buildSessionActivity, type SessionActivity } from '../shared/sessionActivity.js';
 import { describeBudgetBreach } from '@flexcrew/core/services/budget/usageBudget.js';
-import { configureTools } from '@flexcrew/core/tools/registry.js';
-import { setParentAgentContext } from '@flexcrew/core/agent/parentContext.js';
+import { useAsFallbackAgent } from '@flexcrew/core/agent/processFallbacks.js';
 import type { AgentMode } from '@flexcrew/core/types/agent.js';
 import { Notification } from 'electron';
 import { openExternalSafe } from './safeExternal.js';
@@ -272,15 +277,16 @@ function routeInit(host: DesktopHost, args: Parameters<SessionModule['initAgent'
 /** A host became the open chat again: point shared fallbacks at it and show where it stands. */
 function showHost(host: DesktopHost): void {
   const agent = host.session.boot?.agent;
+  // The window missed what this chat's turn did while another chat was shown: its state carries that for a moment.
+  host.turns.markShown();
   host.turns.installHandlers();
-  if (agent) {
-    // Code that runs without a tool-call context falls back to these process-wide values.
-    configureTools(agent.workspace);
-    setParentAgentContext({ agent, role: agent.role, agentMode: agent.agentMode });
-  }
+  // Code that runs without a tool-call context falls back to this chat's agent.
+  if (agent) useAsFallbackAgent(agent);
   pushState();
   emit('agent:processing', { processing: host.processing(), status: host.processing() ? 'working...' : undefined });
   host.turns.replayPendingInteractions();
+
+  tellOpenChatWhatFinished();
 }
 
 /** Events of the open chat go to the window; a background chat only updates the activity summary. */
@@ -305,13 +311,6 @@ function hostEmit(host: DesktopHost, channel: string, payload: unknown): void {
     // Background work that ended during the turn is told now (queued before a background host is released below).
     if (name) setImmediate(() => { backgroundWake.check(name); backgroundWake.retryWaiting(); });
   }
-  // The running turn took a message the user added to it. The window's queue holds that message
-  // until it hears this, whichever chat is open by now (the user may have switched away meanwhile);
-  // a dropped report would have the queue send the message a second time.
-  if (channel === 'agent:steered') {
-    emit(channel, payload);
-    return;
-  }
   // The chat shown beside the open one streams to its own pane, tagged with its name.
   const windowed = hosts.isDetached(host) ? host.sessionName() : undefined;
   if (windowed) {
@@ -330,6 +329,11 @@ function hostEmit(host: DesktopHost, channel: string, payload: unknown): void {
     if (channel === 'agent:turn-complete') postTurn.onTurnComplete(host);
     return;
   }
+  // A chat working in the background took a message the user added to its turn. The main window's
+  // queue holds that message until it hears this (the user switched away meanwhile); a dropped
+  // report would have the queue send the message a second time. A chat beside the open one or in
+  // a window got the same event through its own channel above.
+  if (channel === 'agent:steered') emit(channel, payload);
   if (channel === 'agent:approval-needed' || channel === 'agent:qa-needed') notifyBackgroundWaiting(host);
   // Its turn ended: release the host once the turn has finished unwinding.
   if (!host.processing()) setImmediate(() => hosts.settle(host));
@@ -353,18 +357,68 @@ subscribeFinishedWork(owner => {
   if (hosts.active.sessionName() === owner) pushState();
 });
 
-/** The notes the agent keeps for the open chat's project (the "Agent memory" dialog). `sessionName` is the chat it is shown for. */
-export function openChatMemory(sessionName: unknown): MemoryNote[] {
+/** The project folder of the chat that is open. `sessionName` is the chat the dialog is shown for. */
+function openChatProjectRoot(sessionName: unknown): string | undefined {
   assertOpenChat(sessionName, hosts.active.sessionName());
-  const root = hosts.active.session.config?.projectRoot;
-  return root ? agentMemoryFor(root).list() : [];
+  return hosts.active.session.config?.projectRoot;
 }
 
-/** Delete one of those notes. False when there is none of that name. */
-export function deleteOpenChatMemory(sessionName: unknown, name: string): boolean {
+/** The approval rules saved for the open chat's project ("Always allow" answers and the like). */
+export function openChatSavedRules(sessionName: unknown): SavedRule[] {
+  const root = openChatProjectRoot(sessionName);
+  return root ? listSavedRules(loadPermissionRules(root)) : [];
+}
+
+/** Remove one saved rule; the agent asks again from then on. False when the rule is not there any more. */
+export function removeOpenChatSavedRule(sessionName: unknown, id: string): boolean {
+  const root = openChatProjectRoot(sessionName);
+  const next = root ? removeSavedRule(loadPermissionRules(root), id) : null;
+  if (!root || !next) return false;
+  savePermissionRules(root, next);
+  return true;
+}
+
+/** What removing a specialist's branch answers: gone, or what would be lost (shown to the user, then passed back). */
+export type SpecialistBranchRemoval = { status: 'removed' | 'missing' } | { status: 'needs-confirmation'; work: WorktreeWork; lines: string[] };
+
+/** The worktrees specialists left in the open chat's repository, each with the work it holds. */
+export function openChatSpecialistBranches(sessionName: unknown): SpecialistBranch[] {
+  const root = openChatProjectRoot(sessionName);
+  return root ? listSpecialistBranches(root) : [];
+}
+
+/** Remove one of them. With work in it nothing is removed until exactly that work was confirmed. */
+export function removeOpenChatSpecialistBranch(sessionName: unknown, id: string, confirmedLoss?: WorktreeWork): SpecialistBranchRemoval {
+  const root = openChatProjectRoot(sessionName);
+  if (!root) return { status: 'missing' };
+  const result = removeSpecialistBranch(root, id, confirmedLoss);
+  return result.status === 'needs-confirmation' ? { ...result, lines: describeWorktreeLoss(result.work) } : result;
+}
+
+/** The memory of the chat that is open: the user's notes, and its project's when it works in one. `sessionName` is the chat the dialog is shown for. */
+function openChatMemoryFor(sessionName: unknown): ChatMemory {
   assertOpenChat(sessionName, hosts.active.sessionName());
-  const root = hosts.active.session.config?.projectRoot;
-  return !!root && agentMemoryFor(root).remove(name);
+  const config = hosts.active.session.config;
+  return chatMemoryOf({ agentMode: config?.agentMode, role: config?.role, config: { projectRoot: config?.projectRoot } });
+}
+
+/** The notes the agent keeps for the open chat (the "Agent memory" dialog). */
+export function openChatMemory(sessionName: unknown): ScopedMemoryNote[] {
+  return openChatMemoryFor(sessionName).list();
+}
+
+/** Delete one of those notes. False when there is none of that name in that scope. */
+export function deleteOpenChatMemory(sessionName: unknown, scope: MemoryScope, name: string): boolean {
+  return openChatMemoryFor(sessionName).remove(name, scope) !== null;
+}
+
+/**
+ * The user corrected a note in the dialog. The store checks it exactly as it checks the agent's
+ * own writing (name, limits, nothing that looks like a secret).
+ */
+export function saveOpenChatMemory(sessionName: unknown, scope: MemoryScope, input: { name: string; description: string; type: string; content: string }): { ok: true } | { ok: false; reason: string } {
+  const saved = openChatMemoryFor(sessionName).save(input, scope);
+  return saved.ok ? { ok: true } : { ok: false, reason: saved.reason };
 }
 
 /** Cancel the wake-up the open chat's agent set (the banner's Cancel). */
@@ -777,6 +831,15 @@ const nestedSessions = createNestedSessionHost({
     return !!folder && canUseWorktree(folder, repoAccessFor(agentSession.config));
   },
   enableWorktree: async () => { await worktrees.enable(); },
+  copyConversation: async from => {
+    // The starting chat is working, so it has a live agent; its conversation does not hold the running turn's own steps yet.
+    const source = hosts.find(from)?.session.boot?.agent.context.state.messages ?? await agentSession.loadSessionMessages(from);
+    const target = agentSession.boot?.agent;
+    if (!target) throw new Error('The new chat is not ready.');
+    target.context.state.messages = inheritedConversation(source);
+    target.saveHistory();
+    pushState();
+  },
   // A turn resolves when it ends; starting a nested chat only needs to know it is running.
   startTurn: text => startedTurn(() => sendMessage(text)),
   openChat: async name => { await agentSession.switchSession(name); },
@@ -809,7 +872,7 @@ const secondary = createSecondaryChats({
   sessionStoreRoot,
   maxRunningSessions: () => desktopSettings.store.read().preferences.maxRunningSessions,
 });
-export const { listChatViews, readChatView, openBesideChat, openChatWindow, getChatWindowState, stageChatWindowFiles, sendChatWindowMessage, interruptChatWindow, resolveChatWindowApproval, openChatWindowInApp, closeBesideChat, getBesideState, sendBesideMessage, interruptBesideChat, resolveBesideApproval } = secondary;
+export const { listChatViews, readChatView, openBesideChat, openChatWindow, getChatWindowState, stageChatWindowFiles, sendChatWindowMessage, steerChatWindow, withdrawChatWindowSteer, steerBesideChat, withdrawBesideSteer, interruptChatWindow, resolveChatWindowApproval, openChatWindowInApp, closeBesideChat, getBesideState, sendBesideMessage, interruptBesideChat, resolveBesideApproval } = secondary;
 const { pushWindowState, pushBesideState, besideTaken } = secondary;
 
 /** Remove a note from the open chat's inbox (read, or passed on to the assistant). */
@@ -880,7 +943,20 @@ export function interruptSession(sessionName: unknown): SessionActivity {
 }
 
 // Forwarders: each call goes to the chat that is open at that moment.
-const initAgent: SessionModule['initAgent'] = (...args) => agentSession.initAgent(...args);
+const initAgent: SessionModule['initAgent'] = async (...args) => {
+  const state = await agentSession.initAgent(...args);
+  tellOpenChatWhatFinished();
+  return state;
+};
+
+/**
+ * A chat was opened: if work it left in the background ended while it had no live agent (the app
+ * was closed, or the chat was), it is told now. A chat with nothing waiting is left alone.
+ */
+function tellOpenChatWhatFinished(): void {
+  const name = hosts.active.sessionName();
+  if (name) setImmediate(() => backgroundWake.check(name));
+}
 const setAgentMode: SessionModule['setAgentMode'] = (...args) => agentSession.setAgentMode(...args);
 /** Turns produced outside agent runs (voice captions); deferred while a turn runs, then published. */
 const externalTurns = new ExternalTurnWriter({
@@ -967,7 +1043,11 @@ export const renameSession: SessionModule['renameSession'] = (...args) => agentS
 export const setSessionPinned: SessionModule['setSessionPinned'] = (...args) => agentSession.setSessionPinned(...args);
 export const setSessionArchived: SessionModule['setSessionArchived'] = (...args) => agentSession.setSessionArchived(...args);
 export const searchSessions: SessionModule['searchSessions'] = (...args) => agentSession.searchSessions(...args);
-export const switchSession: SessionModule['switchSession'] = (...args) => agentSession.switchSession(...args);
+export const switchSession: SessionModule['switchSession'] = async (...args) => {
+  const state = await agentSession.switchSession(...args);
+  tellOpenChatWhatFinished();
+  return state;
+};
 export const createSession: SessionModule['createSession'] = (...args) => agentSession.createSession(...args);
 export const loadSessionMessages: SessionModule['loadSessionMessages'] = (...args) => agentSession.loadSessionMessages(...args);
 export const switchMessageVersion: SessionModule['switchMessageVersion'] = (...args) => agentSession.switchMessageVersion(...args);
@@ -1200,6 +1280,7 @@ export function getCurrentState(): DesktopAgentState | null {
   return {
     ...projectAgentState(agentSession.boot.agent, agentSession.config, sessionStoreRoot(), schedules.viewingScheduleRun, agentSession.branches),
     processing: turns.processing,
+    liveTurn: turns.liveTurnForNewViewer(),
     sideChatGeneration: sideChat.generation,
     worktree: worktrees.state(),
     remote: agentSession.config?.remote ? { machine: agentSession.config.remote.connection.name, folder: agentSession.config.remote.folder } : undefined,

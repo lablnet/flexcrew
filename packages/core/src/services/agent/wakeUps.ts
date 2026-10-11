@@ -4,7 +4,7 @@
  * prints it is ready"). Both are background work of the chat (`backgroundWork.ts`): when they are
  * due the chat's agent is told, and a host that wakes chats starts a turn for it.
  *
- * Both are bounded, kept in memory only, and end without a report when they are cancelled (the
+ * Both are bounded and end without a report when they are cancelled (the
  * user stopped the chat, or the chat was deleted). Time and file reads are
  * injected, so the rules are tested without waiting.
  */
@@ -12,7 +12,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { getTasksDir } from '../../paths/flexcrewPaths.js';
 import { activeTasks } from '../tasks/activeTasks.js';
-import { beginBackgroundWork, endBackgroundWork, stopBackgroundWork } from './backgroundWork.js';
+import { beginBackgroundWork, endBackgroundWork, reportFinishedWork, stopBackgroundWork } from './backgroundWork.js';
 
 export const WAKE_UP_LIMITS = {
   minMinutes: 1,
@@ -79,21 +79,79 @@ export function scheduleWakeUp(input: { owner: string; minutes: number; note: st
   if (note.length > WAKE_UP_LIMITS.noteChars) return { ok: false, reason: `Keep the note under ${WAKE_UP_LIMITS.noteChars} characters.` };
 
   const replaced = cancelWakeUp(input.owner);
-  const id = nextId('wake');
+  const wakeUp: PendingWakeUp = { id: nextId('wake'), dueAt: new Date(now() + input.minutes * 60_000).toISOString(), note };
+  arm(input.owner, wakeUp, input.minutes * 60_000, clock);
+  return { ok: true, id: wakeUp.id, replaced };
+}
+
+/** Start the timer of a wake-up and track it as the chat's background work. */
+function arm(owner: string, wakeUp: PendingWakeUp, delayMs: number, clock: WakeUpClock): void {
+  const { id, note } = wakeUp;
+  const forget = () => {
+    if (wakeUps.get(owner)?.id === id) wakeUps.delete(owner);
+    persistWakeUps();
+  };
   const controller = new AbortController();
   const timer = clock.setTimeout(() => {
-    if (wakeUps.get(input.owner)?.id === id) wakeUps.delete(input.owner);
-    endBackgroundWork(input.owner, id, { kind: 'reminder', title: 'wake-up', outcome: 'finished', text: note });
-  }, input.minutes * 60_000);
+    forget();
+    endBackgroundWork(owner, id, { kind: 'reminder', title: 'wake-up', outcome: 'finished', text: note });
+  }, Math.max(0, delayMs));
   controller.signal.addEventListener('abort', () => {
     clock.clearTimeout(timer);
-    if (wakeUps.get(input.owner)?.id === id) wakeUps.delete(input.owner);
-    endBackgroundWork(input.owner, id);
+    forget();
+    endBackgroundWork(owner, id);
   }, { once: true });
   // The chat counts as working while it waits, so its host is kept and can be woken.
-  beginBackgroundWork(input.owner, id, { controller });
-  wakeUps.set(input.owner, { id, dueAt: new Date(now() + input.minutes * 60_000).toISOString(), note });
-  return { ok: true, id, replaced };
+  beginBackgroundWork(owner, id, { controller });
+  wakeUps.set(owner, wakeUp);
+  persistWakeUps();
+}
+
+/** Where pending wake-ups are kept between runs of the app. Optional: without one they last only as long as the app runs. */
+export interface WakeUpStore {
+  load(): Record<string, PendingWakeUp>;
+  save(pending: Record<string, PendingWakeUp>): void;
+}
+
+let wakeUpStore: WakeUpStore | null = null;
+
+function persistWakeUps(): void {
+  try {
+    wakeUpStore?.save(Object.fromEntries(wakeUps));
+  } catch {
+    // The wake-up still fires while the app runs; only surviving a restart is lost.
+  }
+}
+
+/**
+ * Use a store for pending wake-ups and bring back what an earlier run left there: one that came
+ * due while the app was closed is reported now, a later one is armed again for its original time.
+ * The file can be damaged or edited by hand, so only well-formed entries within the limits are taken.
+ *
+ * @param next The store, or null to keep wake-ups in memory only
+ * @param clock Timers (injected in tests)
+ * @param now The current time in milliseconds (injected in tests)
+ */
+export function useWakeUpStore(next: WakeUpStore | null, clock: WakeUpClock = systemClock, now: () => number = Date.now): void {
+  wakeUpStore = next;
+  if (!next) return;
+  let saved: Record<string, PendingWakeUp> = {};
+  try {
+    saved = next.load();
+  } catch {
+    return;
+  }
+  for (const [owner, wakeUp] of Object.entries(saved ?? {})) {
+    const due = typeof wakeUp?.dueAt === 'string' ? Date.parse(wakeUp.dueAt) : Number.NaN;
+    const valid = !!wakeUp && typeof wakeUp.id === 'string' && typeof wakeUp.note === 'string' && wakeUp.note.length <= WAKE_UP_LIMITS.noteChars && !Number.isNaN(due);
+    if (!valid || wakeUps.has(owner)) continue;
+    const delay = due - now();
+    // Never armed for longer than a wake-up can be set for, whatever the file says.
+    if (delay > WAKE_UP_LIMITS.maxMinutes * 60_000) continue;
+    if (delay <= 0) reportFinishedWork(owner, { id: wakeUp.id, kind: 'reminder', title: 'wake-up', outcome: 'finished', text: wakeUp.note });
+    else arm(owner, wakeUp, delay, clock);
+  }
+  persistWakeUps();
 }
 
 /** Cancel the chat's pending wake-up. True when there was one. */

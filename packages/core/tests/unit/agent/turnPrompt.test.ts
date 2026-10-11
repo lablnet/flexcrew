@@ -3,7 +3,8 @@ import { AIMessage, HumanMessage, SystemMessage, ToolMessage, type BaseMessage }
 import { FakeListChatModel } from '@langchain/core/utils/testing';
 import { MemorySaver } from '@langchain/langgraph';
 import { createReactAgent } from '@langchain/langgraph/prebuilt';
-import { buildTurnModelMessages, getTurnSkillPrompt, withTurnSkillPrompt, LEGACY_SKILL_PROMPT_PREFIX } from '../../../src/agent/prompt/turn.js';
+import { buildTurnModelMessages, getTurnContext, getTurnSkillPrompt, withTurnContext, withTurnSkillPrompt, LEGACY_SKILL_PROMPT_PREFIX } from '../../../src/agent/prompt/turn.js';
+import { PROJECT_CONTEXT_PREFIX } from '../../../src/services/session/transientMessages.js';
 import { sanitizeMessageHistory } from '../../../src/services/session/sanitizeMessageHistory.js';
 
 describe('transient skill prompt context', () => {
@@ -55,5 +56,48 @@ describe('transient skill prompt context', () => {
     const result = new ToolMessage({ content: 'actual file contents', tool_call_id: 'read' });
     const legacy = new SystemMessage(`${LEGACY_SKILL_PROMPT_PREFIX}- docx: old`);
     expect(sanitizeMessageHistory([call, legacy, result])).toEqual([call, result]);
+  });
+});
+
+describe('per-turn project context', () => {
+  const contextsIn = (messages: BaseMessage[]) => messages.filter(message => String(message.content).startsWith(PROJECT_CONTEXT_PREFIX)).map(message => String(message.content).slice(PROJECT_CONTEXT_PREFIX.length));
+
+  it('gives the model only this turn\'s context and never checkpoints it, however many turns a chat has', async () => {
+    const captured: BaseMessage[][] = [];
+    const graph = createReactAgent({
+      llm: new FakeListChatModel({ responses: ['one', 'two', 'three'] }),
+      tools: [],
+      checkpointer: new MemorySaver(),
+      prompt: state => {
+        const input = buildTurnModelMessages('Base system policy', state.messages, getTurnSkillPrompt(), getTurnContext());
+        captured.push(input);
+        return input;
+      },
+    });
+    const config = { configurable: { thread_id: 'turn-context-test' } };
+    for (const [index, mode] of ['Ask mode', 'Plan mode', 'Act mode'].entries()) {
+      await withTurnContext(`You are in ${mode}.`, () => graph.invoke({ messages: [new HumanMessage(`message ${index}`)] }, config));
+    }
+    // Each request carried exactly one context: its own.
+    expect(captured.map(contextsIn)).toEqual([['You are in Ask mode.'], ['You are in Plan mode.'], ['You are in Act mode.']]);
+    // The conversation grew by the user's messages and the answers only.
+    const stored = (await graph.getState(config)).values.messages as BaseMessage[];
+    expect(stored.map(message => message.getType())).toEqual(['human', 'ai', 'human', 'ai', 'human', 'ai']);
+  });
+
+  it('adds nothing when the turn has no context, and keeps concurrent turns apart', async () => {
+    expect(contextsIn(buildTurnModelMessages('Base', [new HumanMessage('hi')], '', ''))).toEqual([]);
+    await Promise.all(['first', 'second'].map(context => withTurnContext(context, async () => {
+      await Promise.resolve();
+      expect(getTurnContext()).toBe(context);
+    })));
+    expect(getTurnContext()).toBe('');
+  });
+
+  it('drops the copies an earlier build left in a chat\'s checkpoint', () => {
+    const stale = new SystemMessage({ content: `${PROJECT_CONTEXT_PREFIX}You are in Plan mode.` });
+    const input = buildTurnModelMessages('Base', [stale, new HumanMessage('first'), new AIMessage('a'), stale, new HumanMessage('second')], '', 'You are in Ask mode.');
+    expect(contextsIn(input)).toEqual(['You are in Ask mode.']);
+    expect(input.filter(message => message.getType() === 'human')).toHaveLength(2);
   });
 });

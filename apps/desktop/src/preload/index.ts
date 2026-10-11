@@ -372,8 +372,13 @@ const agentApi = {
   designComparePicture: (id: string, side: 'design' | 'build'): Promise<string | null> => ipcRenderer.invoke('design-compare:image', id, side),
   backgroundTaskOutput: (taskId: string): Promise<string> => ipcRenderer.invoke('tasks:output', taskId),
   subagentDetail: (id: string): Promise<import('@flexcrew/core/types/subagent.js').SubagentDetail | null> => ipcRenderer.invoke('subagents:detail', id),
-  listAgentMemory: (sessionName: string): Promise<import('@flexcrew/core/services/memory/agentMemory.js').MemoryNote[]> => ipcRenderer.invoke('memory:list', sessionName),
-  deleteAgentMemory: (sessionName: string, name: string): Promise<boolean> => ipcRenderer.invoke('memory:delete', sessionName, name),
+  savedRules: (sessionName: string) => ipcRenderer.invoke('project:saved-rules', sessionName),
+  removeSavedRule: (sessionName: string, id: string): Promise<boolean> => ipcRenderer.invoke('project:remove-rule', sessionName, id),
+  specialistBranches: (sessionName: string) => ipcRenderer.invoke('project:specialist-branches', sessionName),
+  removeSpecialistBranch: (sessionName: string, id: string, confirmedLoss?: { uncommitted: string[]; unpushed: string[] }) => ipcRenderer.invoke('project:remove-specialist-branch', sessionName, id, confirmedLoss),
+  listAgentMemory: (sessionName: string): Promise<import('@flexcrew/core/services/memory/agentMemory.js').ScopedMemoryNote[]> => ipcRenderer.invoke('memory:list', sessionName),
+  deleteAgentMemory: (sessionName: string, scope: 'project' | 'user', name: string): Promise<boolean> => ipcRenderer.invoke('memory:delete', sessionName, scope, name),
+  saveAgentMemory: (sessionName: string, scope: 'project' | 'user', note: { name: string; description: string; type: string; content: string }): Promise<{ ok: true } | { ok: false; reason: string }> => ipcRenderer.invoke('memory:save', sessionName, scope, note),
   stopSubagent: (sessionName: string, id: string): Promise<boolean> => ipcRenderer.invoke('subagents:stop', sessionName, id),
   listDevServers: (): Promise<import('@flexcrew/core/services/preview/DevServerManager.js').PreviewInfo[]> =>
     ipcRenderer.invoke('preview:list'),
@@ -560,6 +565,8 @@ const agentApi = {
   },
   besideState: (name: string) => ipcRenderer.invoke('beside:state', name),
   besideSend: (name: string, text: string, attachments?: MessageAttachment[]) => ipcRenderer.invoke('beside:send', name, text, attachments),
+  besideSteer: (name: string, id: string, text: string): Promise<boolean> => ipcRenderer.invoke('beside:steer', name, id, text),
+  besideWithdrawSteer: (name: string, id: string): Promise<boolean> => ipcRenderer.invoke('beside:withdraw-steer', name, id),
   besideInterrupt: (name: string) => ipcRenderer.invoke('beside:interrupt', name),
   besideApprove: (name: string, id: string, choice: 'once' | 'always' | 'deny') => ipcRenderer.invoke('beside:approve', name, id, choice),
   onBesideEvent: (cb: (event: { sessionName: string; channel: string; payload: unknown }) => void) => {
@@ -602,6 +609,11 @@ const agentApi = {
     const sub = (_: unknown, event: { sessionName: string; ids: string[] }) => cb(event);
     ipcRenderer.on('agent:steered', sub);
     return () => ipcRenderer.removeListener('agent:steered', sub);
+  },
+  onAutoMessage: (cb: (event: { sessionName: string; text: string }) => void) => {
+    const sub = (_: unknown, event: { sessionName: string; text: string }) => cb(event);
+    ipcRenderer.on('agent:auto-message', sub);
+    return () => ipcRenderer.removeListener('agent:auto-message', sub);
   },
   onPullRequestEvent: (cb: (event: { kind: 'fix' | 'stopped'; sessionName: string; text: string }) => void) => {
     const sub = (_: unknown, event: { kind: 'fix' | 'stopped'; sessionName: string; text: string }) => cb(event);

@@ -533,6 +533,9 @@ export interface AgentApi {
   onOpenChatInMain: (cb: (event: { sessionName: string }) => void) => () => void;
   besideState: (name: string) => Promise<import('./agent.js').DesktopAgentState | null>;
   besideSend: (name: string, text: string, attachments?: import('@flexcrew/core/types/attachment.js').MessageAttachment[]) => Promise<{ started: boolean; state: import('./agent.js').DesktopAgentState | null }>;
+  /** Add a waiting message to the running turn of the chat shown beside the open one. */
+  besideSteer: (name: string, id: string, text: string) => Promise<boolean>;
+  besideWithdrawSteer: (name: string, id: string) => Promise<boolean>;
   besideInterrupt: (name: string) => Promise<void>;
   besideApprove: (name: string, id: string, choice: 'once' | 'always' | 'deny') => Promise<void>;
   onBesideEvent: (cb: (event: { sessionName: string; channel: string; payload: unknown }) => void) => () => void;
@@ -570,10 +573,20 @@ export interface AgentApi {
   setPullRequestHostKind: (host: string, kind: string) => Promise<import('./pullRequest.js').PullRequestView>;
   mergePullRequestWhenReady: (chat?: string) => Promise<import('./pullRequest.js').PullRequestView>;
   setPullRequestAutoFix: (on: boolean, chat?: string) => Promise<import('./pullRequest.js').PullRequestView>;
-  /** The notes the agent keeps for the project of this (open) chat. */
-  listAgentMemory: (sessionName: string) => Promise<import('@flexcrew/core/services/memory/agentMemory.js').MemoryNote[]>;
-  /** Delete one of those notes. Resolves false when there was none of that name. */
-  deleteAgentMemory: (sessionName: string, name: string) => Promise<boolean>;
+  /** The approval rules saved for the project of this (open) chat. */
+  savedRules: (sessionName: string) => Promise<import('@flexcrew/core/services/agent/savedRules.js').SavedRule[]>;
+  /** Remove one of them, so the agent asks again. Resolves false when it is not there any more. */
+  removeSavedRule: (sessionName: string, id: string) => Promise<boolean>;
+  /** The worktrees specialists left in this chat's repository. */
+  specialistBranches: (sessionName: string) => Promise<import('@flexcrew/core/services/worktree/specialistWorktree.js').SpecialistBranch[]>;
+  /** Remove one. With work in it, the answer lists the work; pass that back as `confirmedLoss` to remove it. */
+  removeSpecialistBranch: (sessionName: string, id: string, confirmedLoss?: { uncommitted: string[]; unpushed: string[] }) => Promise<{ status: 'removed' | 'missing' } | { status: 'needs-confirmation'; work: { uncommitted: string[]; unpushed: string[] }; lines: string[] }>;
+  /** The notes the agent keeps for this (open) chat: its project's, and the ones about the user that apply everywhere. */
+  listAgentMemory: (sessionName: string) => Promise<import('@flexcrew/core/services/memory/agentMemory.js').ScopedMemoryNote[]>;
+  /** Delete one of those notes. Resolves false when there was none of that name in that scope. */
+  deleteAgentMemory: (sessionName: string, scope: import('@flexcrew/core/services/memory/agentMemory.js').MemoryScope, name: string) => Promise<boolean>;
+  /** Save the user's correction of a note. The host validates it like a note the agent writes. */
+  saveAgentMemory: (sessionName: string, scope: import('@flexcrew/core/services/memory/agentMemory.js').MemoryScope, note: { name: string; description: string; type: string; content: string }) => Promise<{ ok: true } | { ok: false; reason: string }>;
   /** What "always allow" can be offered for a waiting approval: a read-only command the user has allowed several times. Null when nothing is offered. */
   approvalSuggestion: (id: string) => Promise<{ label: string } | null>;
   /** Take that offer: the command's read-only family is always allowed in this project from now on, and this command runs. */
@@ -586,6 +599,8 @@ export interface AgentApi {
   withdrawSteer: (sessionName: string, id: string) => Promise<boolean>;
   /** The running turn took these messages: they are in the conversation now. */
   onSteered: (cb: (event: { sessionName: string; ids: string[] }) => void) => () => void;
+  /** FlexCrew asks the window to send a message it wrote itself (a finish check, a design check) through the chat's queue. */
+  onAutoMessage: (cb: (event: { sessionName: string; text: string }) => void) => () => void;
   onPullRequestEvent: (cb: (event: import('./pullRequest.js').PullRequestEvent) => void) => () => void;
   /** Remove a message another chat left for the open chat. */
   dismissSessionNote: (noteId: string) => Promise<DesktopAgentState | null>;

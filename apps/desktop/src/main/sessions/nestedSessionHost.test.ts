@@ -14,6 +14,7 @@ function setup(overrides: Partial<NestedSessionHostDeps> = {}) {
     createChat: async (mode, name) => { log.push(`create ${mode} ${name}`); open = { name, mode, remote: false }; },
     canUseWorktree: () => true,
     enableWorktree: async () => { log.push(`worktree ${open.name}`); },
+    copyConversation: async from => { log.push(`copy ${from} into ${open.name}`); },
     startTurn: async text => { log.push(`turn ${open.name}: ${text}`); return true; },
     openChat: async name => { log.push(`open ${name}`); open = { name, mode: 'build', remote: false }; },
     working: () => true,
@@ -37,6 +38,22 @@ describe('nested session host', () => {
     expect(log).toEqual([
       'create build code-2', 'nested code-2 under code-1', 'worktree code-2', 'turn code-2: Fix it.', 'title code-2: Fix login', 'open code-1',
     ]);
+  });
+
+  it('gives the new chat a copy of the conversation before its first turn, only when the agent asked for it', async () => {
+    const { host, log } = setup();
+    await host.starter.start('code-1', { ...request, worktree: false, inheritConversation: true });
+    expect(log).toEqual(['create build code-2', 'nested code-2 under code-1', 'copy code-1 into code-2', 'turn code-2: Fix it.', 'title code-2: Fix login', 'open code-1']);
+    const plain = setup();
+    await plain.host.starter.start('code-1', { ...request, worktree: false });
+    expect(plain.log.some(line => line.startsWith('copy'))).toBe(false);
+  });
+
+  it('starts nothing, and reopens the starting chat, when the conversation cannot be copied', async () => {
+    const { host, log } = setup({ copyConversation: async () => { throw new Error('The new chat is not ready.'); } });
+    expect(await host.starter.start('code-1', { ...request, inheritConversation: true })).toEqual({ status: 'refused', reason: 'The new chat is not ready.' });
+    expect(log.some(line => line.startsWith('turn'))).toBe(false);
+    expect(log.at(-1)).toBe('open code-1');
   });
 
   it('works without a worktree when the folder has no Git, or none was asked for', async () => {

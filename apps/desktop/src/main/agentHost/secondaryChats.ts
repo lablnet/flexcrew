@@ -193,6 +193,32 @@ export function createSecondaryChats(deps: SecondaryChatsDeps) {
     return { started: await host.turns.sendUserMessage(text, undefined, staged?.length ? staged : undefined), state: besideStateOf(host) };
   }
 
+  /** A waiting message's id and text, as the steering calls take them: bounded strings only. */
+  function steeringInput(id: unknown, text: unknown): { id: string; text: string } {
+    if (typeof id !== 'string' || !id || id.length > 80 || typeof text !== 'string' || text.length > MAX_EDIT_LENGTH_FOR_BESIDE) throw new Error('Invalid message.');
+    return { id, text };
+  }
+
+  /** "Add to this turn" for the chat a window is bound to. False when its turn cannot take the message. */
+  function steerChatWindow(contents: WebContents, id: unknown, text: unknown): boolean {
+    const message = steeringInput(id, text);
+    return windowHostFor(contents).turns.steer(message.id, message.text);
+  }
+
+  function withdrawChatWindowSteer(contents: WebContents, id: unknown): boolean {
+    return typeof id === 'string' && id.length <= 80 && windowHostFor(contents).turns.withdrawSteer(id);
+  }
+
+  /** "Add to this turn" for the chat shown beside the open one. False when its turn cannot take the message. */
+  function steerBesideChat(name: unknown, id: unknown, text: unknown): boolean {
+    const message = steeringInput(id, text);
+    return besideHostFor(name).turns.steer(message.id, message.text);
+  }
+
+  function withdrawBesideSteer(name: unknown, id: unknown): boolean {
+    return typeof id === 'string' && id.length <= 80 && besideHostFor(name).turns.withdrawSteer(id);
+  }
+
   function interruptChatWindow(contents: WebContents): void {
     windowHostFor(contents).turns.interruptAgent();
   }
@@ -254,6 +280,10 @@ export function createSecondaryChats(deps: SecondaryChatsDeps) {
     getChatWindowState,
     stageChatWindowFiles,
     sendChatWindowMessage,
+    steerChatWindow,
+    withdrawChatWindowSteer,
+    steerBesideChat,
+    withdrawBesideSteer,
     interruptChatWindow,
     resolveChatWindowApproval,
     openChatWindowInApp,

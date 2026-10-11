@@ -9,6 +9,8 @@ function besideApi(name: string): LiveChatApi {
     close: () => { void window.agentApi.besideClose().catch(() => undefined); },
     send: (text, attachments) => window.agentApi.besideSend(name, text, attachments),
     stage: async files => window.agentApi.stageAttachmentBlobs(name, await Promise.all(files.map(async file => ({ name: file.name, mimeType: file.type || undefined, data: await fileToBase64(file) })))),
+    steer: (id, text) => window.agentApi.besideSteer(name, id, text),
+    unsteer: id => { void window.agentApi.besideWithdrawSteer(name, id).catch(() => undefined); },
     interrupt: () => { void window.agentApi.besideInterrupt(name); },
     approve: (id, choice) => { void window.agentApi.besideApprove(name, id, choice); },
     onEvent: cb => window.agentApi.onBesideEvent(event => { if (event.sessionName === name) cb(event); }),

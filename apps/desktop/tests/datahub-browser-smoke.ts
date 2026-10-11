@@ -76,7 +76,7 @@ const server = createServer((req, res) => {
       : `<!doctype html><title>DataHub fixture</title>
     <button id="reveal" onclick="document.querySelector('#cards').hidden=false">Reveal companies</button>
     <input id="search" value="initial"><textarea id="notes"></textarea><input id="password" type="password" value="secret">
-    <select id="session"><option value="56">2026 - Fifty-sixth</option><option value="57">2026 - Fifty-seventh</option><option value="58">2027 - Fifty-eighth</option><option value="59" disabled>2028 - Disabled</option></select>
+    <select id="session"><option value="56">2026 - Fifty-sixth</option><option value="57">2026 - Fifty-seventh</option><option value="58" label="2027 - Fifty-eighth">Upcoming session</option><option value="59" disabled>2028 - Disabled</option></select>
     <script>window.sessionChanges = []; document.querySelector('#session').addEventListener('change', (e) => window.sessionChanges.push(e.target.value));</script>
     <a id="link" href="/second">Second page</a>
     <div id="cards" hidden><article class="company"><h2>Alpha</h2><span class="price">$10</span></article><article class="company"><h2>Beta</h2><span class="price">$20</span></article></div>`
@@ -238,7 +238,20 @@ async function main() {
       view.webContents.executeJavaScript(
         '[document.querySelector("#session").value, window.sessionChanges.join(",")]'
       );
-    await browser.command('chat-a', { action: 'fill', selector: '#session', value: '2027' });
+    const beforeSelection = (await browser.command('chat-a', { action: 'snapshot' })) as any;
+    const dropdown = beforeSelection.nodes.find((node: any) => node.selector === '#session');
+    assert.equal(dropdown.action, 'fill');
+    assert.deepEqual(dropdown.selectedLabels, ['2026 - Fifty-sixth']);
+    const label = dropdown.optionLabels.find((option: string) => option.startsWith('2027'));
+    assert.equal(label, '2027 - Fifty-eighth');
+    const afterSelection = (await browser.command('chat-a', {
+      action: dropdown.action,
+      ref: dropdown.ref,
+      snapshot_id: beforeSelection.snapshot_id,
+      value: label,
+    })) as any;
+    const updated = afterSelection.nodes.find((node: any) => node.selector === '#session');
+    assert.deepEqual(updated.selectedLabels, [label]);
     assert.deepEqual(await readSession(), ['58', '58']);
     await browser.command('chat-a', { action: 'fill', selector: '#session', value: '56' });
     assert.deepEqual(await readSession(), ['56', '58,56']);

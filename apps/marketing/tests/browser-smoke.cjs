@@ -12,7 +12,7 @@ async function until(check,label) {const end=Date.now()+6000;while(!await check(
     window=new BrowserWindow({width:1440,height:1050,show:false,webPreferences:{contextIsolation:true,nodeIntegration:false,backgroundThrottling:false}});
     await window.loadURL(process.env.MARKETING_TEST_URL+'/features/');
     await until(async()=>await window.webContents.executeJavaScript('!document.querySelector("astro-island[ssr]")'),'directory hydration');
-    assert.equal(await window.webContents.executeJavaScript('document.querySelectorAll("[data-feature-card]").length'),20);
+    assert.equal(await window.webContents.executeJavaScript('document.querySelectorAll("[data-feature-card]").length'),26);
     assert.equal(await window.webContents.executeJavaScript('document.documentElement.scrollWidth<=innerWidth'),true);
     await window.webContents.executeJavaScript(`(()=>{const input=document.querySelector('[aria-label="Search features"]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'verified extraction');input.dispatchEvent(new Event('input',{bubbles:true}));})()`);
     await until(async()=>await window.webContents.executeJavaScript('document.querySelectorAll("[data-feature-card]").length===1'),'React search');

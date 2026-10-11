@@ -40,6 +40,11 @@ export async function snapshot(tab) {
             ref,
             tag: el.tagName.toLowerCase(),
             role: el.getAttribute('role') || undefined,
+            ...(el instanceof HTMLSelectElement && {
+              action: 'fill',
+              selectedLabels: Array.from(el.selectedOptions).slice(0, 30).map((option) => option.label.slice(0, 200)),
+              optionLabels: Array.from(el.options).slice(0, 30).map((option) => option.label.slice(0, 200)),
+            }),
             text: (el.innerText || el.getAttribute('aria-label') || el.getAttribute('placeholder') || '').trim().slice(0, 120),
             visible: rect.width > 0 && rect.height > 0,
           };
@@ -82,9 +87,23 @@ export async function fill(tab, req) {
     func: (sel, val) => {
       const el = document.querySelector(sel);
       if (!el) return { filled: false, error: `Element not found: ${sel}` };
+      let optionIndex;
+      if (el instanceof HTMLSelectElement) {
+        const options = Array.from(el.options);
+        const label = val.trim().toLowerCase();
+        const match = options.find((option) => option.value === val) ??
+          options.find((option) => option.label.trim() === val.trim()) ??
+          options.find((option) => option.label.trim().toLowerCase() === label) ??
+          options.find((option) => label && option.label.toLowerCase().includes(label));
+        if (el.matches(':disabled') || !match || match.matches(':disabled')) {
+          return { filled: false, error: 'No enabled option matches the requested choice.' };
+        }
+        optionIndex = match.index;
+      }
       el.focus();
       if ('value' in el) {
-        el.value = val;
+        if (optionIndex !== undefined) el.selectedIndex = optionIndex;
+        else el.value = val;
         el.dispatchEvent(new Event('input', { bubbles: true }));
         el.dispatchEvent(new Event('change', { bubbles: true }));
       } else if (el.isContentEditable) {

@@ -57,6 +57,8 @@ Specialists get isolated `sessionName` (`sub-<id>`), `persistHistory: false`, an
 | `delegate_to_coding({ task })` | Cowork primary |
 | `plan_task({ goal })` | Primary agents |
 
+`spawn_subagent` also takes `agent` (a custom specialist by name, in place of `role`), `run_in_background`, `isolation: "worktree"` (a Git worktree for a `coding` specialist) and `verify` (a second, read-only specialist checks the report). `message_subagent` asks a finished specialist a follow-up. Up to 4 specialists of one chat work at once, and a specialist cannot start specialists. The `explore` role (find and read, read only) joins the roles above. What the user sees is described in [Code workspace → Specialists](code-workspace.md#specialists-parts-of-a-task-done-at-the-same-time).
+
 ## Slash commands
 
 - `/subagent <task>` — spawn specialist (coding default in Build)

@@ -54,6 +54,7 @@ capabilities and planned directions are labeled separately; the public homepage 
 - Edit the extensive DataHub walkthrough in `content/datahub.mjs`.
 - Edit the Diagram Studio guide in `content/diagrams.mjs` and the Finance Workspace guide in `content/finance.mjs`.
 - Edit the Voice guide (dictation, voice calls, Read aloud, offline voice) in `content/voice.mjs` and the Desktop Crew guide in `content/crew.mjs`. The user guide lives at `docs/voice.md` in the repository root.
+- Edit the Code workspace guides in `content/codeWorkspace.mjs` (terminal, panes, files, preview, remote machines), `content/parallel.mjs` (parallel chats, worktrees, model race, nested chats), `content/review.mjs` (Changes, `/code-review`, tests, pull requests) and `content/specialists.mjs` (specialists and background work). Their source of truth is `docs/code-workspace.md` and `docs/remote-sessions.md`; when a feature there changes, change the guide too.
 - Edit the agent skills walkthrough in `content/skills.mjs`; it is shared by Astro and the static generator. Keep native VM availability explicit. The user guide lives at `docs/skills.md` in the repository root.
 - Edit shared page structure in `feature-pages.mjs`, styling in `features.css`, and progressive
   enhancements in `features.js`.

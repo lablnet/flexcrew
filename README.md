@@ -33,6 +33,24 @@ Inspired by Claude Code and Grok Build — an agent that can read, edit, search,
 - **Real-Time Streaming & Activity:** Streaming markdown tokens, live tool badges, diff blocks, and specialist subagent panels
 - Same agent core, tools, and session files as the CLI
 
+### Code workspace (desktop)
+Everything below is described for users in **[docs/code-workspace.md](docs/code-workspace.md)**.
+
+- **Several chats at once:** a chat keeps working when you open another; dots in the chat list show working, waiting for you and finished; an inbox collects the chats that need you. The chat list groups chats under their project folder.
+- **A worktree per chat:** each Code chat can work on its own Git branch and copy of the project, so chats never overwrite each other.
+- **Race models:** give one task to two to four models at once, each in its own worktree; compare changes, time, usage and test results, then keep one.
+- **Nested chats and suggested tasks:** the agent can start a task in a chat of its own under the current one, after you approve it.
+- **Specialists:** parts of a task done in parallel (up to 4), in the background, each coding specialist in its own worktree if needed, with an optional second specialist that checks a report. Define your own in `.flexcrew/agents/<name>.md`.
+- **Permission modes:** Ask, Accept edits, Plan, Auto (every command is checked before it runs) and Act. Approvals and questions appear inside the chat.
+- **Terminal and panes:** a real terminal per chat, Run on command blocks, and Changes, Timeline, Files, Browser, Plan, Tasks, Tests, Specialists and a second chat docked beside the chat or popped out into windows.
+- **Review and ship:** Changes with line comments and per-file undo, `/code-review`, pull requests with Auto-fix and merge when ready (GitHub, GitLab, Gitea, Azure DevOps, Bitbucket), start from an issue, the Tests pane, timeline with fork and restore.
+- **Keeps going without you:** long commands move to the background, the agent can set a wake-up or watch a command's output, and a finish check asks it to verify its changes before it stops.
+- **Add to this turn:** hand a message to the agent while it works, without stopping it (⌥Enter).
+- **Agent memory:** notes the agent keeps between chats of a project, which you can read, correct and delete.
+- **Spending limits:** per-chat and daily limits pause a chat instead of ending it.
+- **Remote machines:** Code chats that work in a folder over SSH or in WSL ([docs/remote-sessions.md](docs/remote-sessions.md)).
+- **Also:** dev-server preview, screenshots into chat, `flexcrew://` links, schedules that run on their own branch and open a draft pull request, schedules started by a failed check or an issue label.
+
 ### Models
 - Universal provider prefix: `openai:gpt-4o`, `anthropic:claude-3-5-sonnet`, `google_genai:gemini-1.5-pro`, `ollama:llama3`, etc.
 - OpenAI-compatible endpoints: `openai:your-model` + `OPENAI_BASE_URL=http://host:port/v1` (e.g. vLLM, LM Studio)
@@ -210,6 +228,8 @@ cat package.json | pnpm start -- -p "summarize dependencies" --output-format jso
 | `/resume [name]` | List or resume saved sessions |
 | `/rewind [id\|list]` | Restore checkpoint (undo edits + conversation) |
 | `/permissions` | Show permission allow/deny rules |
+| `/code-review [PR number]` | Review this chat's changes (or a pull request) for bugs; `--fix` also fixes them |
+| `/auto-log` | Show every command Auto mode decided in this chat, and why |
 | `/skillify <name>` | Save workflow as a custom skill |
 
 ## Keyboard shortcuts

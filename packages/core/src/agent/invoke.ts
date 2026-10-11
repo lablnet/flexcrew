@@ -1,4 +1,5 @@
 import { permissionModePromptNote } from '../services/agent/permissionMode.js';
+import { effectivePermissionMode } from '../services/agent/approvalPolicy.js';
 import { owningSessionName } from '../utils/sessionNames.js';
 import { listHandoffPackages } from '../services/design/designRoutes.js';
 import { previewPromptNote } from '../services/preview/autoVerify.js';
@@ -117,7 +118,7 @@ export async function invokeAgent(
   }
   let contextBlock = agent.context.getContextForPrompt();
   // The mode can change between turns, so it is stated per turn instead of in the system prompt.
-  const modeNote = permissionModePromptNote(agent.config.permissionMode);
+  const modeNote = permissionModePromptNote(effectivePermissionMode(agent.config.role, agent.config.permissionMode));
   if (modeNote) contextBlock = (contextBlock + '\n\n' + modeNote).trim();
   // A running preview with auto-verify on: remind the agent to check the page after edits.
   const previewNote = agent.config.isSubagent ? '' : previewPromptNote(devServersOf(owningSessionName(agent)), !agent.config.remote && listHandoffPackages(agent.workspace?.root ?? agent.config.projectRoot ?? '').length > 0);

@@ -90,6 +90,9 @@ jobs:
         run: pnpm --filter @flexcrew/core run benchmark:code-index --repo ../.. --out ../../artifacts/code-index-benchmark/repository
       - name: Compare multi-language retrieval
         run: pnpm --filter @flexcrew/core run benchmark:code-index --languages --out ../../artifacts/code-index-benchmark/languages
+      - name: Measure extraction accuracy per language
+        if: always()
+        run: pnpm --filter @flexcrew/core run benchmark:code-index:accuracy
       - name: Publish comparison reports
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

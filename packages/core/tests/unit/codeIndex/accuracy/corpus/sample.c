@@ -12,11 +12,11 @@ struct node { //@ class node
 }; //@end node
 
 typedef struct {
-    int x;
-    int y;
+    int x; //@ variable x end optional
+    int y; //@ variable y end optional
 } Point; //@ class Point end
 
-enum mode { MODE_IDLE, MODE_BUSY }; //@ enum mode end
+enum mode { MODE_IDLE, MODE_BUSY }; //@ enum mode end ; variable MODE_IDLE end optional ; variable MODE_BUSY end optional
 
 static int counter = 0; //@ variable counter end
 

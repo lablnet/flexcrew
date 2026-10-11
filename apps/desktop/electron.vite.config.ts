@@ -1,6 +1,10 @@
 import { resolve } from 'path';
 import { defineConfig, externalizeDepsPlugin } from 'electron-vite';
 import react from '@vitejs/plugin-react';
+import { readFileSync } from 'node:fs';
+import type { Plugin } from 'vite';
+import { grammarFilesToShip } from '../../packages/core/src/services/codeIndex/parsing/treeSitter/grammarFiles.js';
+import { TREE_SITTER_LANGUAGES } from '../../packages/core/src/services/codeIndex/parsing/treeSitter/languages/index.js';
 // Resolve workspace sources so dev reloads include core & client changes, rather than stale dist files.
 const workspaceAliases = [
   {
@@ -44,6 +48,22 @@ const contentSecurityPolicy = {
   },
 };
 
+/**
+ * The code index parses with tree-sitter grammars, which are WebAssembly files inside npm packages
+ * that core depends on. Core is bundled into the main process, so the files are copied beside the
+ * parse worker (`out/main/code-index-grammars/`), where `codeIndexWorker.ts` tells core to look.
+ * A grammar package that is not installed is skipped; that language then uses the fallback parser.
+ */
+const codeIndexGrammars: Plugin = {
+  name: 'flexcrew-code-index-grammars',
+  generateBundle() {
+    const grammars = Object.values(TREE_SITTER_LANGUAGES).map(language => language.grammar);
+    for (const file of grammarFilesToShip(grammars, resolve('../../packages/core/package.json'))) {
+      this.emitFile({ type: 'asset', fileName: `code-index-grammars/${file.name}`, source: readFileSync(file.path) });
+    }
+  },
+};
+
 export default defineConfig({
   main: {
     resolve: { alias: workspaceAliases },
@@ -51,6 +71,7 @@ export default defineConfig({
       externalizeDepsPlugin({
         exclude: ['@flexcrew/core', '@flexcrew/client'],
       }),
+      codeIndexGrammars,
     ],
     build: {
       rollupOptions: {

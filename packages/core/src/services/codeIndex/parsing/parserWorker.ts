@@ -65,8 +65,13 @@ export class ParserWorker {
   }
 
   private start(): Worker {
-    const { file, execArgv } = this.launch();
-    return new Worker(file, { execArgv, resourceLimits: { maxOldGenerationSizeMb: WORKER_HEAP_MB } });
+    const { file, sourceLoader } = this.launch();
+    const options = { execArgv: [], resourceLimits: { maxOldGenerationSizeMb: WORKER_HEAP_MB } };
+    if (!sourceLoader) return new Worker(file, options);
+    // Registering the loader from inside the worker works on every Node version we run on; passing
+    // it as a Node option does not reach the worker under Electron's Node.
+    const bootstrap = `import(${JSON.stringify(sourceLoader.href)}).then(loader => { loader.register(); return import(${JSON.stringify(file.href)}); });`;
+    return new Worker(bootstrap, { ...options, eval: true });
   }
 }
 

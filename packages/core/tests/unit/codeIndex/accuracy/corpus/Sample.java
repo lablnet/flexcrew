@@ -10,7 +10,7 @@ interface Repository<T> { //@ interface Repository
 record Pair(int left, int right) {} //@ class Pair end
 
 enum Mode { //@ enum Mode
-    IDLE, BUSY;
+    IDLE, BUSY; //@ variable IDLE end optional ; variable BUSY end optional
     boolean active() { return this == BUSY; } //@ function active end
 } //@end Mode
 

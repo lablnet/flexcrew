@@ -18,7 +18,7 @@ export function CodeIndexSettings({ snapshot, disabled, onSaved, onDirty }: {
         <SettingsSwitch label="Enable code indexing" checked={draft.draft.codeIndexEnabled} disabled={disabled || draft.busy} onChange={value => draft.update('codeIndexEnabled', value)} />
       </SettingsRow>
     </SettingsCard>
-    <details className="text-xs leading-relaxed text-subtle"><summary className="cursor-pointer">Supported languages</summary><p>{INDEX_LANGUAGE_NAMES}. TypeScript and JavaScript include TSX and JSX. Other languages use structural declaration indexing; advanced syntax may require ordinary search.</p></details>
+    <details className="text-xs leading-relaxed text-subtle"><summary className="cursor-pointer">Supported languages</summary><p>{INDEX_LANGUAGE_NAMES}. TypeScript and JavaScript include TSX and JSX. Swift, Dart and R are read with a simpler built-in parser that can miss some declarations; ordinary search still covers them.</p></details>
     <SettingsSaveBar changed={draft.changed} busy={draft.busy} disabled={disabled} saved={draft.saved} error={draft.error} savedText="Code indexing settings saved." onSave={() => void draft.save()} />
   </section>;
 }

@@ -9,7 +9,7 @@ protocol Greeter { //@ interface Greeter
 } //@end Greeter
 
 enum Mode: String { //@ enum Mode
-    case idle, busy
+    case idle, busy //@ variable idle end optional ; variable busy end optional
     var label: String { rawValue.capitalized } //@ variable label end
 } //@end Mode
 

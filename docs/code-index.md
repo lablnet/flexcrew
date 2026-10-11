@@ -24,12 +24,27 @@ The capabilities catalog is `services/codeIndex/catalog/languages.ts`; discovery
 
 Parsing runs in a worker thread that is an ordinary file, `parsing/parseWorker.ts`. Every request carries an id that the worker echoes, so a late reply can never answer another file. Core finds the worker beside itself (`parseWorkerEntry`, built or run from source). The desktop app bundles core into one file, so it builds its own entry (`apps/desktop/src/main/codeIndex/codeIndexWorker.ts`) and names it at startup with `configureCodeIndexParseWorker`. Any other host that bundles core must do the same.
 
-| Parsing level | Languages |
+| Parser | Languages |
 | --- | --- |
-| TypeScript syntax tree | TypeScript, JavaScript, TSX, JSX, MTS, CTS, MJS, CJS |
-| Conservative structural declarations | Python, PHP, Ruby, Swift, Dart, Rust, C, C++, Go, Haskell, R, Java, C#, Kotlin, Scala, Lua |
+| TypeScript compiler syntax tree | TypeScript, JavaScript, TSX, JSX, MTS, CTS, MJS, CJS |
+| tree-sitter grammar of the language | Python, PHP, Ruby, Rust, C, C++, Go, Haskell, Java, C#, Kotlin, Scala, Lua |
+| Structural fallback (our own tokenizer) | Swift, Dart, R |
 
-Source is parsed as data, never imported or executed. Parsing runs in a bounded worker thread. SQLite holds signatures, locations, imports and content hashes; implementations are read from the current files when requested. No Python/PHP/Ruby/etc. installation or API key is required. TypeScript is a runtime dependency of core and desktop, including packaged builds.
+Source is parsed as data, never imported or executed. Parsing runs in a bounded worker thread. SQLite holds signatures, locations, imports and content hashes; implementations are read from the current files when requested. No Python/PHP/Ruby/etc. installation or API key is required. TypeScript and the tree-sitter engine are runtime dependencies of core and desktop, including packaged builds.
+
+### tree-sitter languages
+
+Each of these languages is read with its own grammar, the one its community maintains, so its real lexing and syntax rules apply (Ruby heredocs, Rust raw strings, Python indentation, Haskell names ending in a prime). A grammar is a prebuilt WebAssembly file inside the grammar's npm package, pinned to an exact version in `packages/core/package.json` (`optionalDependencies`) and by integrity in the lockfile. Nothing is compiled on install: `pnpm-workspace.yaml` turns the packages' native build scripts off, because only the `.wasm` file is used. The engine is `web-tree-sitter`.
+
+One file per language in `services/codeIndex/parsing/treeSitter/languages/` holds its grammar and a query that says which syntax-tree nodes are declarations (functions and methods, classes, structs, interfaces and traits, enums and their members, type aliases, modules and namespaces, constants, fields and properties). Queries match top-level and member declarations only; variables inside a function body are never indexed. `extract.ts` turns the matches into symbols: names are qualified by what contains them (a Rust `impl` qualifies its functions without being a symbol itself), a decorated or templated declaration includes its decorators or `template` line, and a declaration whose extent a syntax error makes uncertain (a broken header, an unclosed body) is left out so a partial body is never returned. An error deep inside a declaration does not remove it.
+
+When a build has no grammar file for a language (the optional package is not installed), that language is read by the structural fallback instead and its symbols carry `parser: structural`. Indexing never stops because a grammar is missing.
+
+The desktop app bundles core into one file, so its build copies the engine and every installed grammar into `out/main/code-index-grammars/` (the `codeIndexGrammars` plugin in `electron.vite.config.ts`, about 28 MB) and its parse worker tells core to look there.
+
+To add a language: add its grammar package (it must ship a `.wasm` that the installed `web-tree-sitter` can load), write its file in `languages/`, register it in `languages/index.ts`, set `parser: 'tree-sitter'` in the catalog, add a marked sample file and run the accuracy benchmark. Swift, Dart and R have no prebuilt grammar that the current engine loads; they need a grammar compiled with the tree-sitter command-line tool first.
+
+### Structural fallback
 
 Structural indexing uses a local tokenizer with balanced delimiters, indentation and keyword-block boundaries. Comments and strings are skipped, including supported raw strings, Python triple quotes, Lua long strings and Ruby/PHP heredocs. It extracts common named functions, methods, classes, structs, interfaces and enums. Results carry `parser: structural`: they are navigation hints, not a full language grammar, type checker or reference resolver. Macros, metaprogramming, operator definitions and unusual declaration forms may be omitted; use ordinary search when a declaration is missing. Ambiguous `.h` files are treated as C; `.hpp`/`.hh`/`.hxx` use C++. Haskell literate sources and embedded PHP templates are not advertised as fully parsed languages.
 

@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ParserWorker } from '../../../src/services/codeIndex/parsing/parserWorker.js';
-import { parseSource } from '../../../src/services/codeIndex/parsing/parseWorker.js';
+import { createSourceParser } from '../../../src/services/codeIndex/parsing/parseWorker.js';
 import { configureCodeIndexParseWorker, parseWorkerLaunch } from '../../../src/services/codeIndex/parsing/workerFile.js';
 
 const dirs: string[] = [];
@@ -20,7 +20,7 @@ function standIn(body: string): ParserWorker {
   const dir = mkdtempSync(join(tmpdir(), 'flexcrew-parse-worker-')); dirs.push(dir);
   const file = join(dir, 'worker.mjs');
   writeFileSync(file, `import { parentPort } from 'node:worker_threads';\n${body}`);
-  const worker = new ParserWorker(() => ({ file: pathToFileURL(file), execArgv: [] }));
+  const worker = new ParserWorker(() => ({ file: pathToFileURL(file) }));
   workers.push(worker);
   return worker;
 }
@@ -30,20 +30,22 @@ describe('parse worker file', () => {
   it('runs the source entry through a loader when core is not built', () => {
     const launch = parseWorkerLaunch();
     expect(launch.file.pathname).toMatch(/parseWorkerEntry\.(ts|js)$/);
-    if (launch.file.pathname.endsWith('.ts')) expect(launch.execArgv[0]).toBe('--import');
+    expect(launch.sourceLoader !== undefined).toBe(launch.file.pathname.endsWith('.ts'));
   });
 
   it('prefers the entry a bundling host configured', () => {
     const file = new URL('file:///app/out/main/codeIndexWorker.js');
     configureCodeIndexParseWorker(file);
-    expect(parseWorkerLaunch()).toEqual({ file, execArgv: [] });
+    expect(parseWorkerLaunch()).toEqual({ file });
   });
 });
 
 describe('parse requests', () => {
-  it('routes each language to the parser it is cataloged under', () => {
-    expect(parseSource({ path: 'a.ts', source: 'export function load() {}', language: 'typescript', parser: 'typescript' }).symbols[0]?.name).toBe('load');
-    expect(parseSource({ path: 'a.py', source: 'def load():\n    return 1', language: 'python', parser: 'structural' }).symbols[0]).toMatchObject({ name: 'load', parser: 'structural' });
+  it('routes each language to the parser it is cataloged under', async () => {
+    const parse = createSourceParser();
+    expect((await parse({ path: 'a.ts', source: 'export function load() {}', language: 'typescript', parser: 'typescript' })).symbols[0]?.name).toBe('load');
+    expect((await parse({ path: 'a.py', source: 'def load():\n    return 1', language: 'python', parser: 'tree-sitter' })).symbols[0]).toMatchObject({ name: 'load', parser: 'tree-sitter' });
+    expect((await parse({ path: 'a.swift', source: 'func load() -> Int { return 1 }', language: 'swift', parser: 'structural' })).symbols[0]).toMatchObject({ name: 'load', parser: 'structural' });
   });
 });
 

@@ -9,7 +9,7 @@ namespace Billing //@ module Billing
         T Find(string id); //@ function Find end
     } //@end IRepository
 
-    public enum Mode { Idle, Busy } //@ enum Mode end
+    public enum Mode { Idle, Busy } //@ enum Mode end ; variable Idle end optional ; variable Busy end optional
 
     public struct Point //@ class Point
     {

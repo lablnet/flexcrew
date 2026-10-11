@@ -27,7 +27,7 @@ class Circle(radius: Double) extends Shape { //@ class Circle
 } //@end Circle
 
 enum Mode { //@ enum Mode
-  case Idle, Busy
+  case Idle, Busy //@ variable Idle end optional ; variable Busy end optional
 } //@end Mode
 
 type Listener = String => Unit //@ type Listener end

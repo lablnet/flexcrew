@@ -14,7 +14,7 @@ import type { CodeSymbol } from '../types.js';
  * `//@`, `#@` and `--@` are accepted, so every cataloged language can carry marks. Words after the
  * name: `end` (the declaration ends on this same line) and `optional` (reporting it is correct,
  * leaving it out is not a miss: fields, enum members, nested helpers). `@end a b` closes the most
- * recent open `a` and `b`. `@alt name` marks another line that may hold the name instead (a
+ * recent open `a` and `b`. `@ a ; b` marks two declarations on one line. `@alt name` marks another line that may hold the name instead (a
  * Haskell type signature above its definition). Marks are removed before the parser sees the file;
  * line numbers do not change.
  */
@@ -60,13 +60,16 @@ export function parseAnnotatedSource(text: string): AnnotatedSource {
     } else if (match[1] === 'alt') {
       for (const name of words) alternatives.push({ name, line });
     } else {
-      const [category, name, ...flags] = words;
-      if (!name || !(SYMBOL_CATEGORIES as readonly string[]).includes(category ?? '')) throw new Error(`Line ${line}: expected "@ <category> <name>", got "${match[2]}".`);
-      const unknown = flags.find(flag => flag !== 'end' && flag !== 'optional');
-      if (unknown) throw new Error(`Line ${line}: unknown word "${unknown}" after ${name}.`);
-      const symbol: ExpectedSymbol = { name, category: category as SymbolCategory, line, alternativeLines: [], optional: flags.includes('optional') };
-      if (flags.includes('end')) symbol.endLine = line; else open.push(symbol);
-      expected.push(symbol);
+      // Several declarations can share a line (`enum Mode { Idle, Busy }`): `@ a ; b ; c`.
+      for (const mark of match[2]!.split(/\s+;\s+/)) {
+        const [category, name, ...flags] = mark.trim().split(/\s+/);
+        if (!name || !(SYMBOL_CATEGORIES as readonly string[]).includes(category ?? '')) throw new Error(`Line ${line}: expected "@ <category> <name>", got "${mark}".`);
+        const unknown = flags.find(flag => flag !== 'end' && flag !== 'optional');
+        if (unknown) throw new Error(`Line ${line}: unknown word "${unknown}" after ${name}.`);
+        const symbol: ExpectedSymbol = { name, category: category as SymbolCategory, line, alternativeLines: [], optional: flags.includes('optional') };
+        if (flags.includes('end')) symbol.endLine = line; else open.push(symbol);
+        expected.push(symbol);
+      }
     }
     return raw.slice(0, match.index);
   });

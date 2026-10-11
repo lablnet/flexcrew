@@ -8,7 +8,7 @@ typealias Listener = (String) -> Unit //@ type Listener end
 
 data class User(val name: String, val age: Int) //@ class User end
 
-enum class Mode { IDLE, BUSY } //@ enum Mode end
+enum class Mode { IDLE, BUSY } //@ enum Mode end ; variable IDLE end optional ; variable BUSY end optional
 
 sealed interface Shape { //@ interface Shape
     fun area(): Double //@ function area end

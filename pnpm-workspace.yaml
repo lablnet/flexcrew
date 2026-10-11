@@ -22,6 +22,20 @@ allowBuilds:
   onnxruntime-node: true
   protobufjs: false
   sharp: false
+  # Code index grammars: only their prebuilt .wasm file is used, never the native binding.
+  "@tree-sitter-grammars/tree-sitter-kotlin": false
+  "@tree-sitter-grammars/tree-sitter-lua": false
+  "tree-sitter-c": false
+  "tree-sitter-c-sharp": false
+  "tree-sitter-cpp": false
+  "tree-sitter-go": false
+  "tree-sitter-haskell": false
+  "tree-sitter-java": false
+  "tree-sitter-php": false
+  "tree-sitter-python": false
+  "tree-sitter-ruby": false
+  "tree-sitter-rust": false
+  "tree-sitter-scala": false
 
 permissions:
   dotenv:

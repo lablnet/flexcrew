@@ -4,7 +4,7 @@ const maxRetries = 3; //@ variable maxRetries end
 
 typedef Listener = void Function(String event); //@ type Listener end
 
-enum Mode { idle, busy } //@ enum Mode end
+enum Mode { idle, busy } //@ enum Mode end ; variable idle end optional ; variable busy end optional
 
 mixin Logs { //@ class Logs
   void log(String message) => print(message); //@ function log end

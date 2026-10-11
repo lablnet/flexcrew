@@ -1,4 +1,4 @@
-local json = require("json")
+local json = require("json") --@ variable json end optional
 
 local MAX_RETRIES = 3 --@ variable MAX_RETRIES end
 

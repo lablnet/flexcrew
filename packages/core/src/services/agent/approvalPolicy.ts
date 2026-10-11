@@ -25,6 +25,7 @@ export const KNOWN_APPROVAL_TYPES: readonly ApprovalType[] = [
   'app_control',
   'web_browser',
   'start_session',
+  'server_change',
 ] as const;
 
 // Fails to compile if `ApprovalType` gains a member that is missing from the list above.
@@ -37,8 +38,10 @@ const KNOWN_SET: ReadonlySet<string> = new Set(KNOWN_APPROVAL_TYPES);
 /**
  * Approvals that must be confirmed every time, in the full approval dialog: network access from the
  * VM, connected-app actions, access to paths outside the workspace, and launching or attaching to
- * an app for `app_control` (the user must see the exact command and environment each time), and
- * starting the background browser or pointing it at a local address (`web_browser`). They
+ * an app for `app_control` (the user must see the exact command and environment each time),
+ * starting the background browser or pointing it at a local address (`web_browser`), and a change
+ * on a server (`server_change`: a service, a package, a config file or a log watch on a machine
+ * other people may depend on). They
  * are never remembered as "always allow", never auto-approved (Act mode, permissions.json,
  * subagents) and never answerable from the Desktop Crew.
  */
@@ -48,6 +51,7 @@ export const SENSITIVE_APPROVAL_TYPES: ReadonlySet<ApprovalType> = new Set<Appro
   'filesystem_access',
   'app_control',
   'web_browser',
+  'server_change',
 ]);
 
 /**
@@ -195,6 +199,8 @@ export function approvalTypeLabel(type: string): string {
       return 'Background browser';
     case 'start_session':
       return 'Start a nested chat';
+    case 'server_change':
+      return 'Change on a server';
     default:
       return 'Action';
   }

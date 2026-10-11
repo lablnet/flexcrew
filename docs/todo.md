@@ -65,8 +65,8 @@
 - [ ] Read-heavy + connector APIs; delegate coding to Code agent
 
 ### Server
-- [ ] Server agent — install & configure software on remote/VPS hosts only
-- [ ] Debug errors via logs, process status, service restarts
-- [ ] Scheduled log monitoring (tail, pattern alerts, reports)
-- [ ] Remote shell tier only (SSH); no local filesystem
-- [ ] Delegate from Code/Cowork/Datahub (`delegate_to_server`)
+- [x] (in review) Server agent: install and configure software on remote/VPS hosts only (see `docs/server-agent.md`)
+- [x] (in review) Debug errors via logs, process status, service restarts
+- [x] (in review) Log watches with alerts (deterministic, no model per check); scheduled model runs on a Server chat are not built
+- [x] (in review) Remote shell tier only (SSH, WSL); no local filesystem
+- [x] (in review) Delegate from Code/Cowork/Datahub (`delegate_to_server`)

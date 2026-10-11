@@ -29,6 +29,7 @@ export function isCodeSessionName(name: string): boolean {
     /** Identify DataHub chats without matching code, cowork, or design session namespaces. */
     isDatahubSessionName(name) ||
     isFinanceSessionName(name) ||
+    isServerSessionName(name) ||
     name.startsWith('integration-')
   )
     return false;
@@ -43,6 +44,7 @@ export function sessionModeForName(name: string): AgentMode {
   if (isDiagramSessionName(name)) return 'diagram';
   if (isDatahubSessionName(name)) return 'datahub';
   if (isFinanceSessionName(name)) return 'finance';
+  if (isServerSessionName(name)) return 'server';
   // Preserve earlier connector conversations without renaming their persisted history.
   if (name.startsWith('integration-')) return 'cowork';
   return 'build';
@@ -52,7 +54,12 @@ export function isFinanceSessionName(name: string): boolean {
   return name.startsWith('finance-');
 }
 
-export type SessionTab = 'chat' | 'cowork' | 'code' | 'design' | 'diagram' | 'datahub' | 'finance';
+/** Server chats: one saved remote machine each (`docs/server-agent.md`). */
+export function isServerSessionName(name: string): boolean {
+  return name.startsWith('server-');
+}
+
+export type SessionTab = 'chat' | 'cowork' | 'code' | 'design' | 'diagram' | 'datahub' | 'finance' | 'server';
 
 /** Filter recents by their persisted session namespace rather than the current UI mode. */
 export function filterSessionsForTab(tab: SessionTab, sessions: SessionMeta[]): SessionMeta[] {
@@ -63,6 +70,7 @@ export function filterSessionsForTab(tab: SessionTab, sessions: SessionMeta[]): 
     if (tab === 'diagram') return isDiagramSessionName(s.name);
     if (tab === 'finance') return isFinanceSessionName(s.name);
     if (tab === 'datahub') return isDatahubSessionName(s.name);
+    if (tab === 'server') return isServerSessionName(s.name);
     return isCodeSessionName(s.name);
   });
 }
@@ -76,6 +84,7 @@ export function defaultSessionName(mode: AgentMode): string {
   if (mode === 'diagram') return `diagram-${ts}`;
   if (mode === 'datahub') return `datahub-${ts}`;
   if (mode === 'finance') return `finance-${ts}`;
+  if (mode === 'server') return `server-${ts}`;
   return `code-${ts}`;
 }
 
@@ -88,6 +97,7 @@ export function freshSessionName(mode: AgentMode): string {
   if (mode === 'diagram') return `diagram-${ts}`;
   if (mode === 'datahub') return `datahub-${ts}`;
   if (mode === 'finance') return `finance-${ts}`;
+  if (mode === 'server') return `server-${ts}`;
   return `code-${ts}`;
 }
 

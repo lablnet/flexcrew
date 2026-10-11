@@ -23,7 +23,9 @@ import {
   getExploreRolePrompt,
   getReviewRolePrompt,
   getTestRunnerRolePrompt,
+  getServerRolePrompt,
 } from '../prompts/tools/roles/index.js';
+import { SERVER_TOOL_NAMES } from '../tools/server/serverToolNames.js';
 
 const GIT_TOOLS = [
   'git_status',
@@ -214,6 +216,23 @@ const TEST_RUNNER_ALLOWED = [
 ];
 
 /**
+ * The Server agent's whole toolset: its own server tools (given only to it, `agent/graph/builder.ts`),
+ * `run_shell` on the machine, web lookups, questions, planning and its notes about this machine. No
+ * tool reaches this computer's files, Git, connectors, plugins or other agents.
+ */
+export const SERVER_ALLOWED = [
+  ...SERVER_TOOL_NAMES,
+  'run_shell',
+  'web_search',
+  'read_url',
+  'ask_multiple_choice',
+  'plan_task',
+  'update_todos',
+  'read_project_memory',
+  'write_project_memory',
+];
+
+/**
  * Relative capability of each role (higher = more powerful). Handing work to a
  * higher-privilege role than the caller's needs explicit user approval.
  *
@@ -236,6 +255,8 @@ export const ROLE_PRIVILEGE: Record<AgentRole, number> = {
   'test-runner': 2,
   cowork: 3,
   coding: 4,
+  // It changes machines other people may depend on, so handing work to it always asks (`delegate_to_server`).
+  server: 4,
 };
 
 /**
@@ -402,6 +423,12 @@ export const ROLE_POLICIES: Record<AgentRole, RolePolicy> = {
     ],
     maxToolCalls: 25,
   },
+  server: {
+    role: 'server',
+    appendSystemPrompt: getServerRolePrompt(),
+    allowedTools: SERVER_ALLOWED,
+    maxToolCalls: 60,
+  },
 };
 
 /**
@@ -419,6 +446,7 @@ export function inferRoleFromMode(mode: AgentMode): AgentRole {
   if (mode === 'diagram') return 'diagram';
   if (mode === 'datahub') return 'datahub';
   if (mode === 'finance') return 'finance';
+  if (mode === 'server') return 'server';
   return 'coding';
 }
 

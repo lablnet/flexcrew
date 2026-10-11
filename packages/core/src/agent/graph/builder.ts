@@ -34,7 +34,8 @@ import { PREVIEW_TOOL_NAMES } from '../../tools/preview/previewTools.js';
 import { owningSessionName } from '../../utils/sessionNames.js';
 import { createScopedNativeComputerUseTool } from '../../llm/computerUseAdapter.js';
 import { createReactAgent } from '@langchain/langgraph/prebuilt';
-import { FINANCE_TOOLS, DATAHUB_TOOLS, filterTools, getAllTools } from '../../tools/registry.js';
+import { FINANCE_TOOLS, DATAHUB_TOOLS, SERVER_TOOLS, filterTools, getAllTools } from '../../tools/registry.js';
+import { SERVER_ALLOWED } from '../roles.js';
 import { EDIT_TOOLS } from '../constants.js';
 import type { AgentGraph, AgentRuntime } from '../../types/agent_runtime.js';
 import { currentGraphCheckpointId } from './config.js';
@@ -366,6 +367,14 @@ function toolsForRole(agent: AgentRuntime) {
   if (agent.role === 'finance' || agent.agentMode === 'finance')
     return filterTools(
       [...FINANCE_TOOLS, ...getAllTools(['ask_multiple_choice'])],
+      agent.config.allowedTools,
+      agent.config.disallowedTools
+    );
+  // A Server chat or helper: its own tools on the machine plus a few shared ones, never this
+  // computer's files, MCP or plugin tools (`docs/server-agent.md`).
+  if (agent.role === 'server' || agent.agentMode === 'server')
+    return filterTools(
+      [...SERVER_TOOLS, ...getAllTools(SERVER_ALLOWED)],
       agent.config.allowedTools,
       agent.config.disallowedTools
     );

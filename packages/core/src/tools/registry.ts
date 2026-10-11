@@ -55,6 +55,9 @@ const FINANCE_WORKSPACE_TOOLS = [new FinanceAnalyzeTool(), new FinanceProposeEdi
  */
 export const FINANCE_TOOLS = [...FINANCE_WORKSPACE_TOOLS, new FinanceMarketTool()];
 
+/** The Server agent's tools; like the market tool, only that agent gets them (agent/graph/builder.ts). */
+export { SERVER_TOOLS } from './server/index.js';
+
 export const DATAHUB_TOOLS = [
   new DataHubBrowserTool(),
   new SaveTemplateTool(),

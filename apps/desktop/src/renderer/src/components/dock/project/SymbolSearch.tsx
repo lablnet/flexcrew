@@ -2,7 +2,7 @@ import { Search } from 'lucide-react';
 import type { CodeIndexStatus, SymbolHit } from '@flexcrew/core/services/codeIndex/types.js';
 import { KIND_FILTERS, KIND_LABEL, hitLocation, searchHint, type SearchFilters } from '../../../lib/codeIndexView.js';
 
-const CHIP = 'cursor-pointer rounded-md border px-2 py-0.5 text-xs';
+const CHIP = 'cursor-pointer whitespace-nowrap rounded-md border px-2 py-0.5 text-xs';
 
 /** Find a function, class or type by name in any style, narrow by kind and language, and open it. */
 export function SymbolSearch({ status, canSearch, filters, hits, searching, failed, onChange, onOpen }: {
@@ -32,7 +32,7 @@ export function SymbolSearch({ status, canSearch, filters, hits, searching, fail
           <option value="all">All languages</option>
           {status.languages.map(language => <option key={language.id} value={language.id}>{language.name}</option>)}
         </select>
-        <label className="flex cursor-pointer items-center gap-1.5 text-subtle">
+        <label className="flex cursor-pointer items-center gap-1.5 whitespace-nowrap text-subtle">
           <input type="checkbox" checked={filters.exportedOnly} disabled={!canSearch} onChange={event => onChange({ exportedOnly: event.target.checked })} />
           Exported only
         </label>
@@ -45,7 +45,7 @@ export function SymbolSearch({ status, canSearch, filters, hits, searching, fail
               <button type="button" onClick={() => onOpen(hit)} title={`${hit.signature}\n${hitLocation(hit)}`} className="block w-full min-w-0 cursor-pointer border-0 bg-transparent px-3 py-2 text-left text-white hover:bg-white/[0.06]">
                 <span className="flex min-w-0 items-center gap-2">
                   <span className="min-w-0 flex-1 truncate font-mono text-xs font-medium">{hit.name}</span>
-                  <span className="shrink-0 rounded bg-white/10 px-1.5 text-[11px] text-subtle">{KIND_LABEL[hit.kind]}</span>
+                  <span className="shrink-0 whitespace-nowrap rounded bg-white/10 px-1.5 text-[11px] text-subtle">{KIND_LABEL[hit.kind]}</span>
                 </span>
                 <span className="block truncate text-xs text-subtle">{hitLocation(hit)}</span>
               </button>

@@ -90,6 +90,7 @@ export class Workspace {
             if (patternLine.startsWith('/')) {
               const patterns = isNegated ? this.negatePatterns : this.ignorePatterns;
               const clean = patternLine.endsWith('/') ? patternLine.slice(0, -1) : patternLine;
+              if (clean.length <= 1) continue;
               patterns.add(clean);
               patterns.add(clean + '/**');
               continue;

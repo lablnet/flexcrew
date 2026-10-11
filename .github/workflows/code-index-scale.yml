@@ -18,6 +18,14 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: code-index-scale-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # onnxruntime-node auto-downloads optional CUDA binaries on Linux x64 during install; that download 404s in CI.
+  ONNXRUNTIME_NODE_INSTALL_CUDA: skip
+
 jobs:
   scale:
     name: Scale report

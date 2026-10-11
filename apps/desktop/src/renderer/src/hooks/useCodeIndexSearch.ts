@@ -7,12 +7,17 @@ import { NO_FILTERS, SEARCH_DEBOUNCE_MS, searchRequest, type SearchFilters } fro
  * and one that is overtaken (by more typing, another chat, or the pane closing) is dropped. It runs
  * again when the index finishes a pass (`refreshKey` changes), so results are never older than the index.
  */
-export function useCodeIndexSearch(sessionName: string | undefined, active: boolean, refreshKey: string | undefined) {
+export function useCodeIndexSearch(sessionName: string | undefined, active: boolean, refreshKey: string | undefined, availableLanguages: readonly string[] = []) {
   const [filters, setFilters] = useState<SearchFilters>(NO_FILTERS);
   const [hits, setHits] = useState<SymbolHit[]>([]);
   const [searching, setSearching] = useState(false);
   const [failed, setFailed] = useState(false);
   useEffect(() => { setFilters(NO_FILTERS); }, [sessionName]);
+  useEffect(() => {
+    if (filters.language !== 'all' && availableLanguages.length > 0 && !availableLanguages.includes(filters.language)) {
+      setFilters(current => ({ ...current, language: 'all' }));
+    }
+  }, [availableLanguages, filters.language]);
   useEffect(() => {
     const request = searchRequest(filters);
     if (!active || !sessionName || !request) { setHits([]); setSearching(false); setFailed(false); return; }

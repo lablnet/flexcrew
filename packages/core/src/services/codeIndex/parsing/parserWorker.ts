@@ -24,27 +24,48 @@ export class FileParseError extends Error {
  * running out of memory ends only the worker. A reconciliation reuses the worker, so starting it
  * and loading a parser is paid once, not once per file.
  */
+/** Minimal environment passed to parser workers so host secrets never leak into untrusted parsing. */
+function workerEnvironment(): Record<string, string> {
+  const env: Record<string, string> = {};
+  for (const key of ['PATH', 'NODE_ENV', 'TZ', 'LANG', 'LC_ALL']) {
+    const value = process.env[key];
+    if (value !== undefined) env[key] = value;
+  }
+  return env;
+}
+
 export class ParserWorker {
   private worker?: Worker;
   private lastId = 0;
+  private tail: Promise<unknown> = Promise.resolve();
 
   /** `launch` is injectable so tests can run a stand-in worker file. */
   constructor(private readonly launch: () => ParseWorkerLaunch = parseWorkerLaunch) {}
 
   /**
-   * Parse one file. Rejects when the language is not cataloged, the parser fails, the worker dies,
-   * the time limit passes or `signal` aborts; every failure but a parser error also stops the
-   * worker, and the next call starts a fresh one. A failure that belongs to this file alone is a
-   * `FileParseError`.
+   * Parse one file. Requests are serialized on the worker so an abort or timeout on one file never
+   * tears down another in-flight parse. Rejects when the language is not cataloged, the parser
+   * fails, the worker dies, the time limit passes or `signal` aborts; every failure but a parser
+   * error also stops the worker, and the next call starts a fresh one. A failure that belongs to
+   * this file alone is a `FileParseError`.
    */
-  async parse(path: string, source: string, signal?: AbortSignal): Promise<ParsedCode> {
+  parse(path: string, source: string, signal?: AbortSignal): Promise<ParsedCode> {
+    const run = this.tail.then(() => this.parseSerial(path, source, signal));
+    this.tail = run.catch(() => undefined);
+    return run;
+  }
+
+  private async parseSerial(path: string, source: string, signal?: AbortSignal): Promise<ParsedCode> {
     signal?.throwIfAborted();
     const language = languageForPath(path);
     if (!language) throw new Error(`Unsupported source language: ${path}`);
     const worker = this.worker ??= this.start();
     const id = ++this.lastId;
     return new Promise((resolve, reject) => {
+      let settled = false;
       const finish = (error?: unknown, value?: ParsedCode, keepWorker = false) => {
+        if (settled) return;
+        settled = true;
         clearTimeout(timer);
         signal?.removeEventListener('abort', abort);
         worker.removeListener('message', message);
@@ -68,7 +89,11 @@ export class ParserWorker {
       worker.once('exit', exited);
       signal?.addEventListener('abort', abort, { once: true });
       const request: ParseRequest = { id, path, source, language: language.id, parser: language.parser };
-      worker.postMessage(request);
+      try {
+        worker.postMessage(request);
+      } catch (error) {
+        finish(error);
+      }
     });
   }
 
@@ -79,14 +104,16 @@ export class ParserWorker {
 
   private start(): Worker {
     const { file, sourceLoader } = this.launch();
-    const options = { execArgv: [], resourceLimits: { maxOldGenerationSizeMb: WORKER_HEAP_MB } };
+    const options = { execArgv: [], env: workerEnvironment(), resourceLimits: { maxOldGenerationSizeMb: WORKER_HEAP_MB } };
     const worker = this.create(file, sourceLoader, options);
+    // If a kept-warm worker dies while idle, drop the dead handle immediately so the next parse starts fresh.
+    worker.once('exit', () => { if (this.worker === worker) this.worker = undefined; });
     // A parser that is kept warm between runs must never keep the process alive on its own.
     worker.unref();
     return worker;
   }
 
-  private create(file: URL, sourceLoader: URL | undefined, options: { execArgv: string[]; resourceLimits: { maxOldGenerationSizeMb: number } }): Worker {
+  private create(file: URL, sourceLoader: URL | undefined, options: { execArgv: string[]; env: Record<string, string>; resourceLimits: { maxOldGenerationSizeMb: number } }): Worker {
     if (!sourceLoader) return new Worker(file, options);
     // Registering the loader from inside the worker works on every Node version we run on; passing
     // it as a Node option does not reach the worker under Electron's Node.

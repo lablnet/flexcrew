@@ -197,7 +197,12 @@ const resolveRust: Resolver = (spec, from, index) => {
 const dartSpecs = (raw: string): string[] => { const match = /^\s*(?:import|export|part)\s+['"]([^'"]+)['"]/.exec(raw); return match ? [match[1]!] : []; };
 const resolveDart: Resolver = (spec, from, index) => {
   if (spec.startsWith('dart:')) return undefined;
-  if (spec.startsWith('package:')) { const rest = spec.slice(spec.indexOf('/') + 1); return byName(from, index, `lib/${rest}`, rest); }
+  if (spec.startsWith('package:')) {
+    const slash = spec.indexOf('/');
+    if (slash < 0) return undefined;
+    const rest = spec.slice(slash + 1);
+    return byName(from, index, `lib/${rest}`, rest);
+  }
   return one(first([joinPath(dirname(from), spec)], index), 'relative');
 };
 

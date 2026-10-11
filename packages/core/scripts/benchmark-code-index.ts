@@ -23,6 +23,8 @@ const repetitions = Number(option('--repeat', '3'));
 if (!Number.isInteger(repetitions) || repetitions < 1 || repetitions > 20) throw new Error('--repeat must be between 1 and 20');
 const output = path.resolve(option('--out', '../../artifacts/code-index-benchmark'));
 const temporary = fs.mkdtempSync(path.join(tmpdir(), 'flexcrew-code-benchmark-'));
+let ws: Workspace | undefined;
+try {
 // Every invocation gets isolated preferences and cache, never a developer's actual index.
 process.env.FLEXCREW_HOME = path.join(temporary, 'home');
 process.env.FLEXCREW_CODE_INDEX_ENABLED = 'true';
@@ -62,7 +64,7 @@ for (let i = 0; !repository && i < tasks.length; i++) {
   fs.writeFileSync(path.join(root, tasks[i]!.file), sources[i] + '\n\n' + filler);
 }
 const corpusHash = createHash('sha256').update(tasks.map(task => fs.readFileSync(path.join(root, task.file), 'utf8')).join('\0')).digest('hex');
-const ws = new Workspace(root); CoreTool.setWorkspace(ws);
+ws = new Workspace(root); CoreTool.setWorkspace(ws);
 const rows: RetrievalMeasurement[] = [];
 const start = performance.now();
 await controlCodeIndex(ws, 'enable'); await codeIndexFor(ws).refresh();
@@ -78,25 +80,32 @@ const importStats = await codeIndexFor(ws).importStats();
 const referenceCases: Array<{ name: string; file: string; milliseconds: number; sites: number; fileRecall: number; groundTruthFiles: number; returnedFiles: number }> = [];
 if (repository) {
   const service = codeIndexFor(ws);
+  // The truth, found without the index: parse every TypeScript and JavaScript file once and keep
+  // each file's identifier set. (A name inside a string or a comment is not a use.)
+  const { default: typescript } = await import('typescript');
+  const { parseCode } = await import('../src/services/codeIndex/parsing/typescript/tsParser.js');
+  const fileIdentifiers = new Map<string, Set<string>>();
+  for (const file of ws.listFiles('.', false)) {
+    if (/\.[cm]?[jt]sx?$/.test(file)) {
+      fileIdentifiers.set(file, new Set(parseCode(typescript, file, ws.readFile(file)).identifiers ?? []));
+    }
+  }
   for (const task of tasks) {
     const symbol = (await service.search(task.name, 5, { pathPrefix: task.file }))[0];
     if (!symbol) continue;
     const referencesStart = performance.now();
     const found = await service.references({ id: symbol.id }, { limit: 100 });
     const milliseconds = performance.now() - referencesStart;
-    // The truth, found without the index: parse every TypeScript and JavaScript file again and keep
-    // those that use the name as an identifier. (A name inside a string or a comment is not a use.)
-    const { default: typescript } = await import('typescript');
-    const { parseCode } = await import('../src/services/codeIndex/parsing/typescript/tsParser.js');
     const truth = new Set<string>();
-    for (const file of ws.listFiles('.', false)) { if (/\.[cm]?[jt]sx?$/.test(file) && parseCode(typescript, file, ws.readFile(file)).identifiers?.includes(task.name) && file !== symbol.path) truth.add(file); }
+    for (const [file, identifiers] of fileIdentifiers) {
+      if (file !== symbol.path && identifiers.has(task.name)) truth.add(file);
+    }
     const returned = new Set(found.sites.map(site => site.path));
     referenceCases.push({ name: task.name, file: task.file, milliseconds, sites: found.totalSites, groundTruthFiles: truth.size, returnedFiles: returned.size, fileRecall: truth.size ? [...truth].filter(file => returned.has(file)).length / truth.size : 1 });
   }
 }
 const indexDiskBytes = fs.readdirSync(cacheDirectory).reduce((sum, file) => sum + fs.statSync(path.join(cacheDirectory, file)).size, 0);
 
-try {
   for (let iteration = 1; iteration <= repetitions; iteration++) {
     // Alternate order to reduce systematic filesystem/parser warming bias.
     for (const mode of iteration % 2 ? ['off', 'on'] as const : ['on', 'off'] as const) {
@@ -154,6 +163,6 @@ try {
   const agents = report.agent as Array<{ success: boolean }> | undefined;
   if (rows.some(row => !row.success) || (updated && updated.length !== 1) || (pathUpdated && pathUpdated.length !== 1) || agents?.some(row => !row.success)) process.exitCode = 1;
 } finally {
-  await codeIndexFor(ws).stop();
+  if (ws) await codeIndexFor(ws).stop().catch(() => undefined);
   fs.rmSync(temporary, { recursive: true, force: true });
 }

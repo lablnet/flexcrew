@@ -58,6 +58,8 @@ export interface CoverageRow {
   symbols: number;
   /** This language's share of all indexed files, 0 to 1, for the bar. */
   share: number;
+  /** Bar width percentage (2..100) precomputed for presentational rendering. */
+  widthPercent: number;
   quality: 'full' | 'basic';
   qualityLabel: string;
   /** Plain words for the label: what was used to read the language. */
@@ -72,13 +74,17 @@ const QUALITY_HINT: Record<LanguageCoverage['parser'], string> = {
 
 export function coverageRows(languages: readonly LanguageCoverage[]): CoverageRow[] {
   const total = languages.reduce((sum, language) => sum + language.files, 0);
-  return languages.map(language => ({
-    id: language.id, name: language.name, files: language.files, symbols: language.symbols,
-    share: total ? language.files / total : 0,
-    quality: language.parser === 'structural' ? 'basic' : 'full',
-    qualityLabel: language.parser === 'structural' ? 'Basic' : 'Full',
-    qualityHint: QUALITY_HINT[language.parser],
-  }));
+  return languages.map(language => {
+    const share = total ? language.files / total : 0;
+    return {
+      id: language.id, name: language.name, files: language.files, symbols: language.symbols,
+      share,
+      widthPercent: Math.max(2, Math.round(share * 100)),
+      quality: language.parser === 'structural' ? 'basic' : 'full',
+      qualityLabel: language.parser === 'structural' ? 'Basic' : 'Full',
+      qualityHint: QUALITY_HINT[language.parser],
+    };
+  });
 }
 
 const REASON_LABEL: Record<IndexProblem['reason'], string> = {
@@ -106,6 +112,20 @@ export function problemSummary(status: Pick<CodeIndexStatus, 'skipped' | 'failed
   if (status.skipped) parts.push(`${status.skipped.toLocaleString()} ${status.skipped === 1 ? 'file' : 'files'} skipped`);
   if (status.failed) parts.push(`${status.failed.toLocaleString()} could not be parsed`);
   return parts.join(', ');
+}
+
+export interface ProblemsView {
+  summary: string;
+  rows: ProblemRow[];
+  hidden: number;
+}
+
+/** Precomputed view model for `IndexProblems`, or null when every file was read cleanly. */
+export function problemsView(status: Pick<CodeIndexStatus, 'skipped' | 'failed' | 'problems'>): ProblemsView | null {
+  const summary = problemSummary(status);
+  if (!summary) return null;
+  const rows = problemRows(status.problems);
+  return { summary, rows, hidden: Math.max(0, status.skipped + status.failed - rows.length) };
 }
 
 /** What the user may press, given the status and whether a request is already running. */

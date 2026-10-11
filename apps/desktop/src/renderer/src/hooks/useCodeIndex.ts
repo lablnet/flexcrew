@@ -12,8 +12,10 @@ export function useCodeIndex(sessionName: string | undefined, visible: boolean) 
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const generation = useRef(0);
+  const busyRef = useRef(false);
   useEffect(() => {
     const current = ++generation.current;
+    busyRef.current = false;
     setStatus(null); setError(''); setBusy(false);
     if (!sessionName || !visible) return;
     const live = () => generation.current === current;
@@ -21,18 +23,21 @@ export function useCodeIndex(sessionName: string | undefined, visible: boolean) 
     window.agentApi.codeIndexWatch(sessionName)
       .then(next => { if (live()) { setStatus(next); setError(''); } })
       .catch(failure => { if (live()) setError(ipcErrorMessage(failure, 'Could not read the project index.')); });
-    return () => { generation.current++; stop(); void window.agentApi.codeIndexUnwatch().catch(() => undefined); };
+    return () => { generation.current++; busyRef.current = false; stop(); void window.agentApi.codeIndexUnwatch().catch(() => undefined); };
   }, [sessionName, visible]);
   const act = async (action: CodeIndexAction) => {
-    if (!sessionName || !visible) return;
+    if (!sessionName || !visible || busyRef.current) return;
     const current = generation.current;
+    busyRef.current = true;
     setBusy(true); setError('');
     try {
       const next = await window.agentApi.codeIndex(action, sessionName);
       if (generation.current === current) setStatus(next);
     } catch (failure) {
       if (generation.current === current) setError(ipcErrorMessage(failure, 'Could not update the project index.'));
-    } finally { if (generation.current === current) setBusy(false); }
+    } finally {
+      if (generation.current === current) { busyRef.current = false; setBusy(false); }
+    }
   };
   return { status, busy, error, toggle: () => act(status?.projectEnabled ? 'disable' : 'enable'), rebuild: () => act('rebuild'), remove: () => act('delete') };
 }

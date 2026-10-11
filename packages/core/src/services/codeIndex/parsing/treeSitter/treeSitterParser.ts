@@ -46,7 +46,10 @@ export class TreeSitterParser {
   private load(languageId: string): Promise<LoadedLanguage | undefined> {
     let loading = this.languages.get(languageId);
     if (!loading) {
-      loading = this.loadLanguage(languageId);
+      loading = this.loadLanguage(languageId).catch(error => {
+        this.languages.delete(languageId);
+        throw error;
+      });
       this.languages.set(languageId, loading);
     }
     return loading;
@@ -56,7 +59,10 @@ export class TreeSitterParser {
     const definition = TREE_SITTER_LANGUAGES[languageId];
     const file = definition && grammarFile(definition.grammar, this.grammarDirectory);
     if (!definition || !file) return undefined;
-    const engine = await (this.engine ??= this.loadEngine());
+    const engine = await (this.engine ??= this.loadEngine().catch(error => {
+      this.engine = undefined;
+      throw error;
+    }));
     if (!engine) return undefined;
     const language = await engine.Language.load(file);
     // A query that does not fit the grammar is our bug, not a missing grammar: fail loudly.

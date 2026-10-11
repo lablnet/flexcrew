@@ -28,6 +28,10 @@ export const INDEX_LANGUAGES = [
 export type IndexLanguage = typeof INDEX_LANGUAGES[number]['id'];
 export type IndexParser = typeof INDEX_LANGUAGES[number]['parser'];
 export const INDEX_LANGUAGE_NAMES = INDEX_LANGUAGES.map(language => language.name).join(', ');
+export const STRUCTURAL_LANGUAGE_NAMES = (() => {
+  const names = INDEX_LANGUAGES.filter(language => language.parser === 'structural').map(language => language.name);
+  return names.length <= 1 ? (names[0] ?? '') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+})();
 
 /** Matches every file extension the catalog lists; discovery uses it to skip other files early. */
 export const CODE_EXTENSIONS = new RegExp(`\\.(?:${INDEX_LANGUAGES.flatMap(language => [...language.extensions]).join('|')})$`, 'i');

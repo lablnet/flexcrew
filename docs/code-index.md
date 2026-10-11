@@ -19,11 +19,12 @@ The capabilities catalog is `services/codeIndex/catalog/languages.ts`; discovery
 | --- | --- |
 | `catalog/` | The languages, their file extensions and which parser each uses |
 | `discovery/` | Which files may be indexed (`indexPolicy.ts`) and the folder walk (`walker.ts`) |
-| `parsing/` | `typescript/` (compiler syntax tree), `structural/` (tokenizer and declaration extraction), and the worker thread |
-| `store/` | The SQLite cache |
-| `indexing/` | `CodeIndexService`: reconciling the cache with the files, watching, freshness checks |
-| `search/` | Ranking of symbols for a query (pure) |
-| `benchmark/` | Report shaping for the benchmark scripts |
+| `parsing/` | `typescript/` (compiler syntax tree), `treeSitter/` (13 WASM grammars + queries), `structural/` (tokenizer fallback), and the worker thread |
+| `resolution/` | Per-language import resolution (`imports.ts`), path suffix index (`pathIndex.ts`), import graph (`graph.ts`), and lexical references (`references.ts`) |
+| `store/` | `sqliteStore.ts` (SQLite + FTS5 trigram/word cache) and `memoryStore.ts` (in-memory fallback when native SQLite is unavailable) |
+| `indexing/` | `CodeIndexService`, `IndexWatcher`, `fileAccess.ts`, `queryHelpers.ts`: reconciling the cache with files, watching, freshness checks |
+| `search/` | Query terms, candidate selection, and ranking of symbols (pure) |
+| `benchmark/` | Report shaping and benchmark runners (excluded from `@flexcrew/core` `dist/` builds) |
 
 `types.ts` and `runtime.ts` stay at the top; `runtime.ts` is the only module that picks adapters and the one hosts import.
 

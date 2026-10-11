@@ -13,8 +13,12 @@ import { storeContract } from '../tests/unit/codeIndex/storeContract.js';
 export function verifyCodeIndexSqlite(temporary: string): void {
   let counter = 0;
   const open = (trigram: boolean) => () => new SqliteCodeIndexStore(join(temporary, 'sqlite-check', `contract-${trigram}-${counter++}.sqlite`), { trigram });
-  assert.equal(open(true)().usesIndex, true, 'This SQLite must have the FTS5 trigram tokenizer, or searches fall back to scanning');
-  assert.equal(open(false)().usesIndex, false);
+  const probeWithIndex = open(true)();
+  try { assert.equal(probeWithIndex.usesIndex, true, 'This SQLite must have the FTS5 trigram tokenizer, or searches fall back to scanning'); }
+  finally { probeWithIndex.close(); }
+  const probeWithoutIndex = open(false)();
+  try { assert.equal(probeWithoutIndex.usesIndex, false); }
+  finally { probeWithoutIndex.close(); }
   for (const trigram of [true, false]) {
     for (const contractCase of storeContract(open(trigram))) {
       try { contractCase.run(); }

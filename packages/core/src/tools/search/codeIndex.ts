@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { CoreTool } from '../base.js';
-import { codeIndexEnabled, codeIndexFor } from '../../services/codeIndex/runtime.js';
+import { codeIndexEnabled, codeIndexFor, codeIndexStatusFor } from '../../services/codeIndex/runtime.js';
 
 const schema = z.object({
   action: z.enum(['status', 'outline', 'source', 'context', 'imports', 'importers', 'references']),
@@ -18,9 +18,9 @@ export class CodeIndexTool extends CoreTool<typeof schema> {
   schema = schema;
 
   async _call(input: z.infer<typeof schema>): Promise<string> {
-    const service = codeIndexFor(this.workspace);
-    if (input.action === 'status') return JSON.stringify(service.status());
+    if (input.action === 'status') return JSON.stringify(codeIndexStatusFor(this.workspace));
     if (!codeIndexEnabled(this.workspace)) return 'Code indexing is disabled. Use text_search and read_file.';
+    const service = codeIndexFor(this.workspace);
     try {
       if (input.action === 'outline') {
         if (!input.path) return 'Specify path.';

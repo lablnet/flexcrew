@@ -90,6 +90,41 @@ describe('CodeIndexTool and SymbolSearchTool', () => {
     expect(references.definition).toMatch(/^math\.ts:\d+$/);
   });
 
+  describe('definition: a function by name in one call', () => {
+    const ask = (input: { name?: string; path?: string }) => new CodeIndexTool()._call({ action: 'definition', max_chars: 24000, max_tokens: 3000, ...input });
+
+    it('returns the best match with its source and nothing else when the name is declared once', async () => {
+      await controlCodeIndex(ws, 'enable');
+      const reply = await ask({ name: 'computeInvoiceTotal' });
+      expect(reply).toMatch(/^math\.ts:2-4 revision:[0-9a-f]{16}\n/);
+      expect(reply).toContain('export function computeInvoiceTotal');
+      expect(reply).not.toContain('Also declared');
+      expect(reply).not.toContain('Closest match');
+    });
+
+    it('finds it by another way of writing the name and says it was the closest match', async () => {
+      await controlCodeIndex(ws, 'enable');
+      const reply = await ask({ name: 'compute invoice total' });
+      expect(reply).toContain('export function computeInvoiceTotal');
+      expect(reply).toContain("Closest match for 'compute invoice total'.");
+    });
+
+    it('lists the other places the same name is declared', async () => {
+      writeFileSync(join(root, 'copy.ts'), 'export function computeInvoiceTotal(): number { return 0; }\n');
+      await controlCodeIndex(ws, 'enable');
+      const reply = await ask({ name: 'computeInvoiceTotal' });
+      expect(reply).toMatch(/Also declared: (math|copy)\.ts:\d+\./);
+      const narrowed = await ask({ name: 'computeInvoiceTotal', path: 'copy.ts' });
+      expect(narrowed).toMatch(/^copy\.ts:1-1 /);
+    });
+
+    it('says so when nothing matches, and when no name was given', async () => {
+      await controlCodeIndex(ws, 'enable');
+      expect(await ask({ name: 'qzxvwjk' })).toBe("No symbol found for 'qzxvwjk'. Use text_search.");
+      expect(await ask({})).toBe('Specify name.');
+    });
+  });
+
   it('falls back to regex search in SymbolSearchTool when indexing is disabled', async () => {
     process.env.FLEXCREW_CODE_INDEX_ENABLED = 'false';
     const searchTool = new SymbolSearchTool();

@@ -57,6 +57,39 @@ pnpm --filter @flexcrew/core run test:code-index
 
 This runs correctness tests, native SQLite persistence/rollback checks and paired retrieval benchmarks. No model key or model call is required. The benchmark wrapper uses Electron's Node runtime if the installed SQLite native module was built for Electron, preserving the desktop dependency instead of rebuilding it.
 
+### Extraction accuracy
+
+```sh
+pnpm --filter @flexcrew/core run benchmark:code-index:accuracy
+```
+
+This measures how well each language's parser finds declarations. `packages/core/tests/unit/codeIndex/accuracy/corpus/` holds one realistic sample file per cataloged language. Every declaration in it is marked by hand in a trailing comment on the line of its name, so the expected answer never comes from a parser:
+
+```rust
+pub fn load() -> usize {     //@ function load
+    0
+}                            //@end load
+pub const MAX: u32 = 3;      //@ variable MAX end
+    id: Id,                  //@ variable id end optional
+```
+
+`//@`, `#@` and `--@` all work. The categories are `function`, `class`, `interface`, `enum`, `type`, `variable` and `module`. `end` means the declaration ends on the same line; `optional` means reporting it is right but leaving it out is not a miss (fields, enum members, nested helpers); `@end a b` closes the most recent open `a` and `b`; `@alt name` marks a second line the name may be reported on. A malformed mark fails the run. Marks are removed before parsing and line numbers do not change.
+
+The report (`artifacts/code-index-benchmark/accuracy/results.md`) gives, per language:
+
+- **Recall**: the share of marked declarations that were found.
+- **Precision**: the share of reported symbols that are marked. Function-local variables are not marked, so they lower it.
+- **Kind**: the share of matched symbols reported in the right category.
+- **End line**: the share of matched symbols whose marked last line is right.
+
+It also lists every missed declaration, every reported symbol that is not one, and every wrong kind or end.
+
+`tests/unit/codeIndex/accuracy/baseline.json` holds the current rates as a floor. The unit tests (and so CI) fail when any rate of any language falls below it, or when a cataloged language has no sample file. After a real improvement, raise the floor with `--update-baseline` and commit the file. To cover more syntax, add marked code to a sample file (or another file of that language in the folder) and update the baseline.
+
+The numbers involve no model, network, timing or SQLite, so they are identical on every machine.
+
+### Retrieval comparison
+
 ```sh
 # Fixture corpus, three repeated runs per mode by default
 pnpm --filter @flexcrew/core run benchmark:code-index

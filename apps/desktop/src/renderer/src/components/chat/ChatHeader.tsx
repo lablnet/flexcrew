@@ -1,4 +1,4 @@
-import { GitCompare, PanelRight, Split } from 'lucide-react';
+import { Activity, GitCompare, PanelRight, Split } from 'lucide-react';
 import { useChatTitles } from '../../hooks/useChatTitles.js';
 import { useInlineEdit } from '../../hooks/useInlineEdit.js';
 import { dispatchAppCommand } from '../../lib/appCommands.js';
@@ -130,7 +130,8 @@ export function ChatHeader({
           {remote && <RemoteMachineBadge machine={remote.machine} folder={remote.folder} />}
           <BackgroundBrowserChip sessionName={sessionName} />
           <SideChatLauncher />
-          {!vm.ready && (
+          {/* A Server chat runs everything on its machine, never in the VM. */}
+          {!vm.ready && agentMode !== 'server' && (
             <button
               type="button"
               onClick={() => dispatchAppCommand({ type: 'open-settings', section: 'virtual-machines' })}
@@ -158,6 +159,12 @@ export function ChatHeader({
             <button type="button" onClick={() => dispatchAppCommand({ type: 'open-changes' })} aria-label="Changes" title="See what this chat changed and comment on it"
               className="cursor-pointer rounded-lg border-0 bg-transparent p-1.5 text-subtle transition hover:bg-white/[0.06] hover:text-white">
               <GitCompare className="h-4 w-4" />
+            </button>
+          )}
+          {agentMode === 'server' && (
+            <button type="button" onClick={() => dispatchAppCommand({ type: 'open-log-watches' })} aria-label="Log watches" title="Log watches on your machines and the alerts they raised"
+              className="cursor-pointer rounded-lg border-0 bg-transparent p-1.5 text-subtle transition hover:bg-white/[0.06] hover:text-white">
+              <Activity className="h-4 w-4" />
             </button>
           )}
           {onTogglePreview && (

@@ -8,11 +8,12 @@ import { ChatEmptyState } from './ChatEmptyState.js';
 import { InlinePrompts } from './InlinePrompts.js';
 import { AutoFixOfferCard } from './AutoFixOfferCard.js';
 import { chatTimerKey } from '../../lib/turnTimerKeys.js';
+import type { ActiveTab } from '../../lib/navigation.js';
 
 interface ChatViewProps {
   model?: string;
   agentMode?: AgentMode;
-  activeTab: 'chat' | 'cowork' | 'code' | 'design' | 'diagram' | 'datahub';
+  activeTab: ActiveTab;
   sessionName: string;
   coworkWorkspaceFolder?: string;
   coworkConnectedDirs?: string[];

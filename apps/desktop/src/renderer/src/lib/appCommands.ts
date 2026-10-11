@@ -35,6 +35,8 @@ export type AppCommand =
   | { type: 'open-memory' }
   /** Open the saved remote machines (SSH, WSL). */
   | { type: 'open-remote' }
+  /** Open the log watches on the saved machines and their alerts (Server mode). */
+  | { type: 'open-log-watches' }
   /** Show the chat's worktree (or its project folder) in the file manager. */
   | { type: 'reveal-folder' }
   /** Close every pane of this chat's dock (and the windows panes were popped out into). */

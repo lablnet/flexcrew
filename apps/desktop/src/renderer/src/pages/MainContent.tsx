@@ -78,6 +78,8 @@ export interface MainContentWorkspace {
   pickingWorkspace: boolean;
   setMode: (mode: AgentMode) => void;
   connectFolders: () => void;
+  /** Start a Server chat on a saved machine (the picker of a Server chat without one). */
+  startServerChat: (machineId: string) => Promise<void>;
 }
 
 /** Cowork folders and projects. */
@@ -152,7 +154,7 @@ export interface MainContentProps {
 export function MainContent({ state, view, layout, dock, chat, workspace, cowork, schedules, design, diagram }: MainContentProps) {
   const { mainView, activeTab, isDesignPage, isDiagramPage, isDatahubPage, dedicatedPage } = view;
   const { displayMessages, streamText, processing, status, error, commands, skills, onSend, onInterrupt } = chat;
-  const { onPickWorkspace, pickingWorkspace, setMode, connectFolders } = workspace;
+  const { onPickWorkspace, pickingWorkspace, setMode, connectFolders, startServerChat } = workspace;
   const { pickCoworkFolder, removeCoworkFolder, setCoworkPrimaryFolder, selectCoworkProject, createCoworkProject, updateCoworkProject, deleteCoworkProject, onNavigateProjects } = cowork;
   const { scheduleFormProps, selectedSchedule, scheduleRuns, runsLoading, runningScheduleIds, onSelectSchedule, onBackFromScheduleDetail, onSaveSchedule, onRunSchedule, onRefreshRuns, onViewScheduleRun, clearViewingScheduleRun, openScheduleDialog, openSchedulePage } = schedules;
   const { onExportDesign, onPatchCanvas } = design;
@@ -343,6 +345,7 @@ export function MainContent({ state, view, layout, dock, chat, workspace, cowork
           subagents={state.subagents}
           deliverables={state.deliverables}
           remote={state.remote}
+          startServerChat={startServerChat}
           permissionMode={chat.permissionMode ?? state.permissionMode}
           worktree={state.worktree}
           onSetPermissionMode={chat.onSetPermissionMode}

@@ -3,7 +3,7 @@ import type { AgentMode } from '@flexcrew/core/types/agent.js';
 import { dispatchAppCommand } from '../lib/appCommands.js';
 
 /** Long enough for the new chat's composer to mount before it is pre-filled. */
-const PREFILL_DELAY_MS = 250;
+export const PREFILL_DELAY_MS = 250;
 
 interface StartTaskOptions {
   mode: AgentMode;

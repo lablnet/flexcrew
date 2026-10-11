@@ -60,10 +60,13 @@ export function parseOsRelease(text: string | undefined): string | null {
 /** Memory and swap from `/proc/meminfo` lines (values in kB). */
 export function parseMemory(text: string | undefined): { total: number; available: number; swapTotal: number; swapFree: number } | null {
   if (!text) return null;
-  const kb = (name: string) => {
-    const match = new RegExp(`^${name}:\\s+(\\d+)\\s*kB`, 'm').exec(text);
-    return match ? Number(match[1]) * 1024 : null;
-  };
+  // `Name:   1234 kB` lines, read once into bytes by name.
+  const values = new Map<string, number>();
+  for (const line of text.split('\n')) {
+    const match = /^([A-Za-z]+):\s+(\d+)\s*kB/.exec(line.trim());
+    if (match) values.set(match[1]!, Number(match[2]) * 1024);
+  }
+  const kb = (name: string) => values.get(name) ?? null;
   const total = kb('MemTotal');
   const available = kb('MemAvailable');
   if (total === null || available === null) return null;
@@ -87,7 +90,7 @@ export function parseDisks(text: string | undefined): DiskUse[] {
     if (NOT_DISKS.test(fs!) || mount.startsWith('/snap/') || !mount.startsWith('/')) continue;
     const kSize = Number(size);
     if (!Number.isFinite(kSize) || kSize === 0) continue;
-    disks.push({ mount, size: kSize * 1024, used: Number(used) * 1024, percent: Number(String(percent).replace('%', '')) });
+    disks.push({ mount, size: kSize * 1024, used: Number(used) * 1024, percent: Number.parseInt(String(percent), 10) });
   }
   return disks.sort((a, b) => b.percent - a.percent);
 }

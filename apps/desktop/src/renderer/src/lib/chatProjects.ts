@@ -14,7 +14,7 @@
 import type { ChatPlaces } from '../../../shared/chatPlaces.js';
 
 export type ChatListTab = 'chat' | 'cowork' | 'code' | 'design' | 'diagram' | 'datahub' | 'finance' | 'server';
-export type ProjectKind = 'folder' | 'cowork' | 'finance' | 'none';
+export type ProjectKind = 'folder' | 'cowork' | 'finance' | 'machine' | 'none';
 
 /** The key of chats that have no project. */
 export const NO_PROJECT = 'none';
@@ -23,14 +23,15 @@ export function projectKind(tab: ChatListTab): ProjectKind {
   if (tab === 'code' || tab === 'design' || tab === 'diagram') return 'folder';
   if (tab === 'cowork') return 'cowork';
   if (tab === 'finance') return 'finance';
+  if (tab === 'server') return 'machine';
   return 'none';
 }
 
 /** What the list is called while every project is shown. */
-export const allProjectsLabel = (kind: ProjectKind): string => (kind === 'folder' ? 'All folders' : kind === 'cowork' ? 'All projects' : 'All chats');
+export const allProjectsLabel = (kind: ProjectKind): string => (kind === 'folder' ? 'All folders' : kind === 'cowork' ? 'All projects' : kind === 'machine' ? 'All machines' : 'All chats');
 
 /** Whether choosing a project narrows the list (Finance only names the open workspace). */
-export const narrowsList = (kind: ProjectKind): boolean => kind === 'folder' || kind === 'cowork';
+export const narrowsList = (kind: ProjectKind): boolean => kind === 'folder' || kind === 'cowork' || kind === 'machine';
 
 export interface ProjectContext {
   tab: ChatListTab;
@@ -78,7 +79,7 @@ function placeOf(name: string, ctx: ProjectContext): { folder?: string; machine?
   return { folder: ctx.open.folder ?? undefined, machine: ctx.open.machine ?? recorded?.machine };
 }
 
-const noProject = (kind: ProjectKind): ResolvedProject => ({ key: NO_PROJECT, name: kind === 'cowork' ? 'No project' : 'No folder' });
+const noProject = (kind: ProjectKind): ResolvedProject => ({ key: NO_PROJECT, name: kind === 'cowork' ? 'No project' : kind === 'machine' ? 'No machine' : 'No folder' });
 
 function folderProject(place: { folder?: string; machine?: string }, kind: ProjectKind): ResolvedProject {
   if (!place.folder) return noProject(kind);
@@ -97,6 +98,8 @@ function resolveProject(name: string, ctx: ProjectContext): ResolvedProject {
   if (kind === 'finance') return { key: `finance:${name}`, name: ctx.titleOf(name) };
   const place = placeOf(name, ctx);
   if (kind === 'folder') return folderProject(place, kind);
+  // A Server chat belongs to its machine; the folder there is always the user's home.
+  if (kind === 'machine') return place.machine ? { key: `machine:${place.machine}`, name: place.machine, detail: place.folder } : noProject(kind);
   const ownId = COWORK_CHAT.exec(name)?.[1];
   const own = ownId ? ctx.coworkProjects.find(project => project.id === ownId) : undefined;
   if (own) return coworkProject(own);
@@ -195,6 +198,7 @@ export function openChatPlace(tab: ChatListTab, state: OpenChatState): { folder?
   if (tab === 'design') return { folder: state.designWorkspaceFolder };
   if (tab === 'diagram') return { folder: state.diagramWorkspaceFolder };
   if (tab === 'cowork') return { folder: state.coworkWorkspaceFolder };
+  if (tab === 'server') return state.remote ? { folder: state.remote.folder, machine: state.remote.machine } : {};
   return {};
 }
 

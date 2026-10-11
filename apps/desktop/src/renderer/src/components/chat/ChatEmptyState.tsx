@@ -35,6 +35,11 @@ const CONTENT: Record<string, EmptyContent> = {
     subtitle: 'Flowcharts, sequence diagrams, ER schemas or system architecture, or attach a codebase.',
     suggestions: ['A system architecture diagram', 'An ER diagram of the database', 'A sequence diagram of login'],
   },
+  server: {
+    title: 'What should I look at on this machine?',
+    subtitle: 'I read logs, services, processes and config files there, and change nothing without asking you first.',
+    suggestions: ['Give me an overview of this server', 'Why is my site returning 502 errors?', 'What is using the most disk space?'],
+  },
   datahub: {
     title: 'What data do you want to extract?',
     subtitle: 'Give me a URL and the fields you need. I’ll build a reusable extraction template.',

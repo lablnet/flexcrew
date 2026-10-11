@@ -25,6 +25,7 @@ import { SUGGESTION_HINT } from '../../lib/promptSuggestion.js';
 import { VoiceInputButton } from './attachments/VoiceInputButton.js';
 import { DictationStatusStrip } from './attachments/DictationStatusStrip.js';
 import type { WorkspaceTab } from '../../lib/workspacePicker.js';
+import type { ActiveTab } from '../../lib/navigation.js';
 import { useSideChatBusy } from '../sideChat/SideChatLauncher.js';
 import { QueuedMessages, useQueueingComposer } from '@flexcrew/ui';
 import { useDesktopQueue } from '../../lib/desktopQueue.js';
@@ -36,11 +37,12 @@ const PLACEHOLDER = {
   design: 'Describe your design or attach a reference image…',
   diagram: 'Describe a flowchart, sequence, ER, or architecture diagram…',
   datahub: 'Describe what data to extract…',
+  server: 'Ask about this machine: a service, a log, a package, a config file…',
 };
 
 interface InputBarProps {
   agentMode?: AgentMode;
-  activeTab: 'chat' | 'cowork' | 'code' | 'design' | 'diagram' | 'datahub';
+  activeTab: ActiveTab;
   sessionName: string;
   codeWorkspaceFolder?: string;
   coworkWorkspaceFolder?: string;

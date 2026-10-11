@@ -9,14 +9,14 @@ import { ChatListItem } from './ChatListItem.js';
 import type { OpenChatPlace, ProjectMenuItem } from '../../hooks/useChatProjects.js';
 import type { ChatRow } from '../../lib/chatList.js';
 import { ChatListHeader } from './ChatListHeader.js';
-import type { AgentTab } from '../../lib/navigation.js';
+import type { ActiveTab, AgentTab } from '../../lib/navigation.js';
 import { CHAT_LIST_WIDTH } from '../../lib/layout/sidePanels.js';
 
 interface SessionSidebarProps {
   sessions: SessionMeta[];
   activeSession: string;
   coworkProjects: CoworkProject[];
-  activeTab: 'chat' | 'cowork' | 'code' | 'design' | 'diagram' | 'datahub' | 'finance';
+  activeTab: ActiveTab | 'finance';
   /** Which chats are working, waiting or finished in the background (dots on their rows). */
   activity?: SessionActivity;
   /** The agent is working, so the open chat can't be deleted. */

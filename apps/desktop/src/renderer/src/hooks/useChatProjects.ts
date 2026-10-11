@@ -108,8 +108,8 @@ export function useChatProjects({ tab, sessions, activeSession, coworkProjects, 
     if (items[1]) items[1] = { ...items[1], separatorBefore: true };
     items.push({
       id: 'new-elsewhere', separatorBefore: true,
-      label: kind === 'cowork' ? 'New chat outside a project' : 'New chat in another folder',
-      title: kind === 'cowork' ? 'Start a chat that belongs to no project' : 'Start a chat and choose its folder in the message box',
+      label: kind === 'cowork' ? 'New chat outside a project' : kind === 'machine' ? 'New chat on another machine' : 'New chat in another folder',
+      title: kind === 'cowork' ? 'Start a chat that belongs to no project' : kind === 'machine' ? 'Start a chat and choose its machine' : 'Start a chat and choose its folder in the message box',
       run: () => onNew(),
     });
     if (kind === 'cowork' && onManageProjects) items.push({ id: 'manage', label: 'Manage projects…', run: onManageProjects });

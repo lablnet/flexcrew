@@ -29,6 +29,8 @@ export type AppCommand =
   | { type: 'open-housekeeping' }
   /** The open chat's pull request was created or its Auto-fix switch changed: views of it read it again. */
   | { type: 'pull-request-changed' }
+  /** A successful PR lookup updated the saved icon of this chat. */
+  | { type: 'chat-pull-request-changed'; sessionName: string }
   /** Open the notes the agent keeps for this chat's project. */
   | { type: 'open-memory' }
   /** Open the saved remote machines (SSH, WSL). */

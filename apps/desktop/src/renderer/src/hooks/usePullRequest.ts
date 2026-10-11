@@ -4,6 +4,7 @@ import { ipcErrorMessage } from '../lib/ipcError.js';
 import { useLatestRequest } from './useLatestRequest.js';
 import { useAppCommands } from './useAppCommands.js';
 import { dispatchAppCommand } from '../lib/appCommands.js';
+import { rememberChatPullRequest } from '../lib/chatPullRequests.js';
 import { isOpenablePullRequestUrl, pullRequestBarModel } from '../lib/pullRequest.js';
 
 interface PullRequestOptions {
@@ -33,7 +34,7 @@ export function usePullRequest({ active, sessionName }: PullRequestOptions) {
     setError(null);
     try {
       const next = await action(current);
-      if (current() && next) setView(next);
+      if (current() && next) { setView(next); rememberChatPullRequest(sessionName, next); }
       // The offer in the chat reads the pull request again (it may be new, or Auto-fix may have changed).
       if (current() && next && announce) dispatchAppCommand({ type: 'pull-request-changed' });
     } catch (problem) {
@@ -41,15 +42,15 @@ export function usePullRequest({ active, sessionName }: PullRequestOptions) {
     } finally {
       if (current()) setBusy(false);
     }
-  }, [runs]);
+  }, [runs, sessionName]);
 
   const refresh = useCallback(async () => {
     const current = requests.begin();
     setLoading(true);
     setError(null);
     try {
-      const next = await window.agentApi.pullRequestStatus();
-      if (current()) setView(next);
+      const next = await window.agentApi.pullRequestStatus(sessionName);
+      if (current()) { setView(next); rememberChatPullRequest(sessionName, next); }
     } catch (problem) {
       if (!current()) return;
       setView(null);
@@ -57,7 +58,7 @@ export function usePullRequest({ active, sessionName }: PullRequestOptions) {
     } finally {
       if (current()) setLoading(false);
     }
-  }, [requests]);
+  }, [requests, sessionName]);
 
   // The reset runs first: it invalidates older answers, then the refresh below starts a new one that stays valid.
   useEffect(() => { requests.invalidate(); runs.invalidate(); setView(null); setForm(null); setError(null); setBusy(false); setLoading(false); }, [sessionName, requests, runs]);

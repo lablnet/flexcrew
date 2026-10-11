@@ -1,5 +1,10 @@
-import { ChevronDown, GitBranch, MoreHorizontal, Pin } from 'lucide-react';
+import { ChevronDown, GitBranch, GitMerge, GitPullRequest, GitPullRequestClosed, GitPullRequestDraft, MoreHorizontal, Pin } from 'lucide-react';
 import { cn } from '@lablnet/ui';
+
+export interface SessionPullRequestBadge {
+  state: 'open' | 'draft' | 'merged' | 'closed';
+  label: string;
+}
 
 interface SessionRowProps {
   title: string;
@@ -14,6 +19,8 @@ interface SessionRowProps {
   status?: { tone: 'running' | 'waiting' | 'finished'; label: string };
   /** The chat works on a branch of its own: a branch icon with this text as its name. */
   branch?: string;
+  /** Last known pull-request state, supplied by the host. */
+  pullRequest?: SessionPullRequestBadge;
   /** Chats forked from this one are listed under it: a button shows or hides them. */
   forks?: { count: number; expanded: boolean; onToggle: () => void };
   editing: boolean;
@@ -28,9 +35,20 @@ interface SessionRowProps {
 }
 
 const STATUS_DOT = { running: 'animate-pulse bg-emerald-400', waiting: 'bg-amber-400', finished: 'bg-sky-400' } as const;
+const PR_ICONS = {
+  open: { Icon: GitPullRequest, color: 'text-emerald-400' },
+  draft: { Icon: GitPullRequestDraft, color: 'text-subtle' },
+  merged: { Icon: GitMerge, color: 'text-purple-400' },
+  closed: { Icon: GitPullRequestClosed, color: 'text-red-400' },
+};
+
+function PullRequestBadge({ state, label }: SessionPullRequestBadge) {
+  const { Icon, color } = PR_ICONS[state];
+  return <span role="img" aria-label={label} title={label} className={cn('flex shrink-0', color)}><Icon className="h-3.5 w-3.5" aria-hidden="true" /></span>;
+}
 
 /** One chat in the list: click to open, double-click to rename, "⋯" or right-click for more. */
-export function SessionRow({ title, active, pinned, hidePinIcon, archived, snippet, status, branch, forks, editing, draft, onDraftChange, onCommitEdit, onCancelEdit, onSelect, onStartEdit, onOpenMenu }: SessionRowProps) {
+export function SessionRow({ title, active, pinned, hidePinIcon, archived, snippet, status, branch, pullRequest, forks, editing, draft, onDraftChange, onCommitEdit, onCancelEdit, onSelect, onStartEdit, onOpenMenu }: SessionRowProps) {
   if (editing) {
     return (
       <input
@@ -63,6 +81,7 @@ export function SessionRow({ title, active, pinned, hidePinIcon, archived, snipp
       >
         <span className="flex items-center gap-1.5">
           {pinned && !hidePinIcon && <Pin className="h-3 w-3 shrink-0 text-subtle" aria-label="Pinned" />}
+          {pullRequest && <PullRequestBadge {...pullRequest} />}
           <span className="min-w-0 flex-1 truncate text-[13px]">{title}</span>
           {archived && <span className="shrink-0 text-3xs uppercase tracking-wide text-subtle-dim">Archived</span>}
           {branch && (

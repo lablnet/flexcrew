@@ -6,6 +6,7 @@ import { LocalAgentsPanel } from './LocalAgentsPanel.js';
 import { ProviderSettings, type ProviderSettingsHandle } from './ProviderSettings.js';
 import { InlineError, SkeletonList } from '@flexcrew/ui';
 import { useOnboardingSteps } from '../../hooks/useOnboardingSteps.js';
+import { ChatNamingSetup } from './ChatNamingSetup.js';
 import { dispatchAppCommand } from '../../lib/appCommands.js';
 import { cn } from '@lablnet/ui';
 
@@ -61,7 +62,7 @@ export function OnboardingFlow({ snapshot, error, processing, onSaved, onReload,
             {flow.step === 'welcome' && (
               <div className="py-8 text-center">
                 <h1 className="m-0 text-3xl font-semibold text-white">Welcome to FlexCrew</h1>
-                <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-subtle">Your AI crew for chat, documents, code, data and design. Two quick steps and you’re ready.</p>
+                <p className="mx-auto mt-3 max-w-md text-sm leading-relaxed text-subtle">Your AI crew for chat, documents, code, data and design. Connect a model, choose your preferences, and you’re ready.</p>
                 <ul className="mx-auto mt-8 grid max-w-md list-none gap-3 p-0 text-left">
                   {[[Plug, 'Connect a model', 'Use an installed agent, an API key, or Ollama.'], [MessageSquare, 'Try a first prompt', 'Start a chat and see it work.'], [Sparkles, 'Make it yours', 'Themes, shortcuts and connectors live in Settings.']].map(([Icon, title, text]: any) => (
                     <li key={title} className="flex items-start gap-3 rounded-xl border border-white/[0.08] p-3.5">
@@ -89,6 +90,7 @@ export function OnboardingFlow({ snapshot, error, processing, onSaved, onReload,
               </div>
             )}
 
+            {flow.step === 'preferences' && snapshot && <ChatNamingSetup snapshot={snapshot} onSaved={onSaved} onContinue={flow.next} disabled={processing || saving} />}
             {flow.step === 'try' && (
               <div className="py-8 text-center">
                 <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-500/15"><Check className="h-6 w-6 text-emerald-400" /></div>

@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
+import { enabledModelChoices } from '@flexcrew/core/services/settings/chatModel.js';
 import { preferenceGroups } from '@flexcrew/core/services/settings/preferences.js';
 import type { BrowserProxyChanges } from '@flexcrew/core/services/settings/browserProxies.js';
 import type { SettingsSnapshot } from '@flexcrew/core/services/settings/types.js';
@@ -12,6 +13,7 @@ function proxyDraft(snapshot: SettingsSnapshot): BrowserProxyChanges {
 export function usePreferenceSettings({ section, snapshot, onSaved, onDirty }: {
   section: string; snapshot: SettingsSnapshot; onSaved: (value: SettingsSnapshot) => void; onDirty: (value: boolean) => void;
 }) {
+  const modelChoices = useMemo(() => enabledModelChoices(snapshot), [snapshot]);
   const [draft, setDraft] = useState(snapshot.preferences);
   const [proxies, setProxies] = useState(() => proxyDraft(snapshot));
   const [busy, setBusy] = useState(false);
@@ -44,5 +46,5 @@ export function usePreferenceSettings({ section, snapshot, onSaved, onDirty }: {
   };
   const savedPasswords = new Set(snapshot.browserProxies?.profiles.filter(profile => profile.hasPassword).map(profile => profile.id));
   const view = { ...proxies, profiles: proxies.profiles.map(profile => ({ ...profile, hasPassword: savedPasswords.has(profile.id) })) };
-  return { draft, group: preferenceGroups.find(group => group.id === section)!, busy, error, saved, changed, proxies: view, update, save, addProxy, updateProxy, removeProxy, selectProxy };
+  return { draft, modelChoices, group: preferenceGroups.find(group => group.id === section)!, busy, error, saved, changed, proxies: view, update, save, addProxy, updateProxy, removeProxy, selectProxy };
 }

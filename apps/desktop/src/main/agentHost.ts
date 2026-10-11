@@ -49,6 +49,7 @@ import { assertChatName } from '../shared/chatName.js';
 import { clearAutoDecisions } from '@flexcrew/core/services/agent/autoClassifier.js';
 import { createPostTurnHooks } from './agentHost/postTurnHooks.js';
 import { createChatModel } from '@flexcrew/core/llm/factory.js';
+import { createAutomaticChatTitles } from '@flexcrew/core/services/session/automaticChatTitle.js';
 import { extractTextContent } from '@flexcrew/core/utils/messageContent.js';
 import { join } from 'node:path';
 import { getFlexCrewHome } from '@flexcrew/core/paths/flexcrewPaths.js';
@@ -216,6 +217,26 @@ function createHost(): DesktopHost {
     isBeside: () => hosts.isBeside(host) || hosts.isDetached(host),
   });
   host.turns = createDesktopTurns({
+    onFirstMessage: (text, agent) => {
+      const sessionName = agent.config.sessionName || 'default';
+      void automaticChatTitles.generate({
+        sessionName, text, model: agent.config.model, persistHistory: agent.config.persistHistory !== false,
+        readTitle: async () => (await host.session.listSessions()).find(item => item.name === sessionName)?.title ?? null,
+        saveTitle: async title => {
+          const saved = await host.session.renameSession(sessionName, title);
+          if (saved) {
+            emit('agent:session-title-changed', { sessionName, title });
+            chatWindows.setTitle(sessionName, title);
+          }
+          return saved;
+        },
+        ask: async (model, prompt) => {
+          const llm = createChatModel({ ...agent.config, temperature: 1, stream: false, maxTokens: 1024, appendSystemPrompt: '' }, model);
+          const reply = await llm.invoke([{ role: 'user', content: prompt }], { signal: AbortSignal.timeout(15_000) });
+          return extractTextContent(reply.content);
+        },
+      });
+    },
     session: host.session,
     emit: (channel, payload) => hostEmit(host, channel, payload),
     pushState: pushIfOpen,
@@ -445,6 +466,8 @@ const postTurn = createPostTurnHooks<DesktopHost>({
   emit,
   ask: (agent, model, prompt) => askWithModel(agent as never, model, prompt),
 });
+
+const automaticChatTitles = createAutomaticChatTitles(() => desktopSettings.store.read().preferences);
 
 function notifyBackgroundWaiting(host: DesktopHost): void {
   if (!Notification.isSupported()) return;
@@ -1059,7 +1082,7 @@ export const deleteSession: SessionModule['deleteSession'] = async name => {
   if (removed) {
     chatWindows.close(name); hosts.forget(name); sessionNotes.forget(name); nestedSessions.forget(name); pullRequests.forget(name); chatModels.remove(name); remoteChats.delete(name); chatPlaces.forget(name);
     // What is remembered in memory about the chat goes with it.
-    takenChatNames.delete(name); activity.forget(name); postTurn.forget(name); clearAutoDecisions(name);
+    takenChatNames.delete(name); activity.forget(name); postTurn.forget(name); automaticChatTitles.forget(name); clearAutoDecisions(name);
     forgetBackgroundWork(name); forgetSpecialists(name); backgroundWake.forget(name);
   }
   return removed;

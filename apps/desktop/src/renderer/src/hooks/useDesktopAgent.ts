@@ -421,6 +421,7 @@ export function useDesktopAgent() {
     void init();
 
     const unsubs = [
+      window.agentApi.onSessionTitleChanged(() => { void refreshSessions(); }),
       window.agentApi.onState((next) => {
         skillRequest.current++;
         setSkills(next.skills ?? []);

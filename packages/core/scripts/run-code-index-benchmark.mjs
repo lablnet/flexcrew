@@ -15,10 +15,21 @@ try {
   // the dependency and breaking the desktop app's next launch.
   executable = require(path.resolve(root, '../../apps/desktop/node_modules/electron'));
 }
-// `--script scale` (or `retrieval`, `agent`) picks another benchmark; the default is the comparison.
+// `--script scale` or `--script retrieval` picks another benchmark; the default is the comparison.
+const ALLOWED_SCRIPTS = {
+  scale: 'scripts/code-index-scale.ts',
+  retrieval: 'scripts/code-index-retrieval.ts',
+};
 const args = process.argv.slice(2);
 const named = args.indexOf('--script');
-const script = named >= 0 ? `scripts/code-index-${args.splice(named, 2)[1]}.ts` : 'scripts/benchmark-code-index.ts';
+let script = 'scripts/benchmark-code-index.ts';
+if (named >= 0) {
+  const name = args.splice(named, 2)[1];
+  if (!name || !(name in ALLOWED_SCRIPTS)) {
+    throw new Error(`Unknown --script value "${name ?? ''}". Allowed: ${Object.keys(ALLOWED_SCRIPTS).join(', ')}`);
+  }
+  script = ALLOWED_SCRIPTS[name];
+}
 const result = spawnSync(executable, ['--import', 'tsx', script, ...args], {
   cwd: root, stdio: 'inherit', env: { ...process.env, ELECTRON_RUN_AS_NODE: '1' },
 });

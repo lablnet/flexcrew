@@ -5,6 +5,7 @@ import { manageOpenCodeIndex, searchOpenCodeIndex, watchOpenCodeIndex } from '..
 /** Where a window is following the project index, so one window follows one project at a time. */
 interface Following {
   stop?: () => void;
+  cleanupDestroyed?: () => void;
 }
 
 export const CODE_INDEX_STATUS_CHANNEL = 'code-index:status';
@@ -16,7 +17,13 @@ export const CODE_INDEX_STATUS_CHANNEL = 'code-index:status';
  */
 export function registerCodeIndexIpcHandlers(handle: (channel: string, handler: (event: IpcMainInvokeEvent, ...args: any[]) => any) => void): void {
   const following = new Map<number, Following>();
-  const stopFollowing = (windowId: number) => { following.get(windowId)?.stop?.(); following.delete(windowId); };
+  const stopFollowing = (windowId: number) => {
+    const current = following.get(windowId);
+    if (!current) return;
+    following.delete(windowId);
+    current.cleanupDestroyed?.();
+    current.stop?.();
+  };
 
   handle('code-index:control', (_event, action: unknown, sessionName: unknown) => manageOpenCodeIndex(action, sessionName));
   handle('code-index:search', (_event, request: unknown, sessionName: unknown) => searchOpenCodeIndex(request, sessionName));
@@ -26,13 +33,31 @@ export function registerCodeIndexIpcHandlers(handle: (channel: string, handler: 
     stopFollowing(windowId);
     const entry: Following = {};
     following.set(windowId, entry);
-    const { status, unsubscribe } = await watchOpenCodeIndex(sessionName, next => {
-      if (!event.sender.isDestroyed()) event.sender.send(CODE_INDEX_STATUS_CHANNEL, { sessionName, status: next });
-    });
-    // Another watch or an unwatch came in while this one was starting: this one is not wanted.
-    if (following.get(windowId) !== entry) { unsubscribe(); return status; }
+    let result: { status: CodeIndexStatus; unsubscribe: () => void };
+    try {
+      result = await watchOpenCodeIndex(sessionName, next => {
+        if (!event.sender.isDestroyed()) event.sender.send(CODE_INDEX_STATUS_CHANNEL, { sessionName, status: next });
+      });
+    } catch (error) {
+      if (following.get(windowId) === entry) following.delete(windowId);
+      throw error;
+    }
+    const { status, unsubscribe } = result;
+    // Another watch, an unwatch, or window destruction came in while this one was starting: drop it.
+    if (event.sender.isDestroyed() || following.get(windowId) !== entry) {
+      unsubscribe();
+      if (following.get(windowId) === entry) following.delete(windowId);
+      return status;
+    }
+    const onDestroyed = () => {
+      if (following.get(windowId) === entry) stopFollowing(windowId);
+      else unsubscribe();
+    };
     entry.stop = unsubscribe;
-    event.sender.once('destroyed', () => { if (following.get(windowId) === entry) stopFollowing(windowId); else unsubscribe(); });
+    entry.cleanupDestroyed = () => {
+      if (!event.sender.isDestroyed()) event.sender.removeListener('destroyed', onDestroyed);
+    };
+    event.sender.once('destroyed', onDestroyed);
     return status;
   });
 

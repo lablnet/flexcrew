@@ -59,10 +59,18 @@ for (const [name, paths] of [...declarations.entries()].sort(([a], [b]) => a.loc
   else if (paths.size <= 5) ambiguous.push({ name, paths: [...paths] });
 }
 const random = seeded(42);
-const shuffled = [...unique].sort(() => random() - 0.5);
+function shuffle<T>(items: readonly T[]): T[] {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j]!, copy[i]!];
+  }
+  return copy;
+}
+const shuffled = shuffle(unique);
 const indexTargets = shuffled.slice(0, INDEX_TARGETS);
 const baselineTargets = indexTargets.slice(0, BASELINE_TARGETS);
-const ambiguousSample = ambiguous.sort(() => random() - 0.5).slice(0, 25);
+const ambiguousSample = shuffle(ambiguous).slice(0, 25);
 console.log(`${unique.length} uniquely named declarations, ${ambiguous.length} names declared in several files`);
 
 const directory = mkdtempSync(join(tmpdir(), 'flexcrew-retrieval-'));

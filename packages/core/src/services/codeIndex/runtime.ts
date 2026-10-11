@@ -2,7 +2,9 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { getFlexCrewHome, getProjectSlug } from '../../paths/flexcrewPaths.js';
 import type { Workspace } from '../../workspace/Workspace.js';
+import { isSqliteAvailable } from '../../db/sqliteDatabase.js';
 import { CodeIndexService } from './indexing/CodeIndexService.js';
+import { MemoryCodeIndexStore } from './store/memoryStore.js';
 import { SqliteCodeIndexStore } from './store/sqliteStore.js';
 import { SYMBOL_CATEGORIES, type SymbolCategory } from './catalog/symbolKinds.js';
 import { INDEX_LANGUAGES } from './catalog/languages.js';
@@ -61,6 +63,20 @@ export async function syncCodeIndexSettings(): Promise<void> {
   }
 }
 
+/** Stop every live index (on app quit), releasing file watchers, SQLite handles and parse workers. */
+export async function shutdownCodeIndexes(): Promise<void> {
+  const stops: Promise<void>[] = [];
+  for (const [key, entries] of active) {
+    for (const ref of entries) {
+      const service = ref.deref();
+      if (!service) { entries.delete(ref); continue; }
+      stops.push(service.stop().catch(() => undefined));
+    }
+    if (!entries.size) active.delete(key);
+  }
+  await Promise.all(stops);
+}
+
 /** What the index's cache takes on disk: the database and its journal files. Zero when there is none. */
 function diskBytes(ws: Workspace): number {
   let total = 0;
@@ -75,11 +91,20 @@ function statusFor(ws: Workspace): CodeIndexStatus {
   return { ...serviceOf(ws).status(), globalEnabled: codeIndexGloballyEnabled(), projectEnabled: !ws.remote && projectEnabled(ws), diskBytes: diskBytes(ws) };
 }
 
+/** Read-only status accessor that never starts a file watcher or background worker. */
+export function codeIndexStatusFor(ws: Workspace): CodeIndexStatus {
+  return serviceOf(ws).status();
+}
+
 /** The index of a workspace, created and registered on first use. Does not start watching. */
 function serviceOf(ws: Workspace): CodeIndexService {
   let service = services.get(ws);
   if (!service) {
-    service = new CodeIndexService({ workspace: ws, enabled: () => codeIndexEnabled(ws), openStore: () => new SqliteCodeIndexStore(path.join(directory(ws), 'index.sqlite')) });
+    service = new CodeIndexService({
+      workspace: ws,
+      enabled: () => codeIndexEnabled(ws),
+      openStore: () => (isSqliteAvailable() ? new SqliteCodeIndexStore(path.join(directory(ws), 'index.sqlite')) : new MemoryCodeIndexStore()),
+    });
     services.set(ws, service);
     if (ws.remote) return service;
     const key = directory(ws);
@@ -102,8 +127,7 @@ export function codeIndexFor(ws: Workspace): CodeIndexService {
 export async function controlCodeIndex(ws: Workspace, action: CodeIndexAction): Promise<CodeIndexStatus> {
   if (ws.remote) return statusFor(ws);
   const dir = directory(ws);
-  const wasEnabled = projectEnabled(ws);
-  if (action === 'enable' || action === 'disable' || action === 'delete' || action === 'rebuild') {
+  if (action === 'enable' || action === 'disable' || action === 'delete') {
     writePrivateFile(path.join(dir, 'settings.json'), JSON.stringify({ enabled: action === 'enable' }));
   }
   if (action === 'disable' || action === 'delete' || action === 'rebuild') {
@@ -112,13 +136,12 @@ export async function controlCodeIndex(ws: Workspace, action: CodeIndexAction): 
       for (const suffix of ['', '-wal', '-shm']) fs.rmSync(path.join(dir, 'index.sqlite' + suffix), { force: true });
     }
   }
-  if (action === 'rebuild' && wasEnabled) {
-    writePrivateFile(path.join(dir, 'settings.json'), JSON.stringify({ enabled: true }));
-  }
   const service = codeIndexFor(ws);
   if (action === 'enable' || action === 'rebuild' || (action === 'status' && service.status().state === 'idle')) void service.refresh(action === 'rebuild').catch(() => undefined);
   // Anyone watching this project hears of the change, not only the one who asked.
-  if (action !== 'status') service.announce();
+  if (action !== 'status') {
+    for (const ref of active.get(dir) ?? []) ref.deref()?.announce();
+  }
   return statusFor(ws);
 }
 
@@ -178,6 +201,12 @@ export async function watchCodeIndex(ws: Workspace, listener: (status: CodeIndex
   const unsubscribe = service.onStatus(() => listener(statusFor(ws)));
   const keepAlive = setInterval(() => service.watch(), KEEP_ALIVE_MS);
   keepAlive.unref();
-  const status = await controlCodeIndex(ws, 'status');
-  return { status, unsubscribe: () => { clearInterval(keepAlive); unsubscribe(); } };
+  const cleanup = () => { clearInterval(keepAlive); unsubscribe(); };
+  try {
+    const status = await controlCodeIndex(ws, 'status');
+    return { status, unsubscribe: cleanup };
+  } catch (error) {
+    cleanup();
+    throw error;
+  }
 }

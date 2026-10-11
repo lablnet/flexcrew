@@ -6,11 +6,13 @@ import { projectMigrations } from './migrations/project.js';
 
 let sqliteProbe: boolean | null = null;
 
-/** Whether the native SQLite driver loaded successfully. */
+/** Whether the native SQLite driver can actually open a database in this runtime. */
 export function isSqliteAvailable(): boolean {
   if (sqliteProbe !== null) return sqliteProbe;
   try {
-    loadBetterSqlite3();
+    const Database = loadBetterSqlite3();
+    const db = new Database(':memory:');
+    db.close();
     sqliteProbe = true;
   } catch {
     sqliteProbe = false;

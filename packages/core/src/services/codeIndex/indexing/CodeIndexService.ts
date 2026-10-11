@@ -1,7 +1,5 @@
-import { createHash } from 'node:crypto';
-import { watch, type FSWatcher } from 'node:fs';
 import { Workspace } from '../../../workspace/Workspace.js';
-import { estimateTokens } from '../../../utils/tokens.js';
+import { isProtectedSkillPath } from '../../skills/SkillProtection.js';
 import { INDEX_LANGUAGES, languageForPath } from '../catalog/languages.js';
 import { CodeIndexPolicy } from '../discovery/indexPolicy.js';
 import { discoverCodeFiles } from '../discovery/walker.js';
@@ -10,21 +8,16 @@ import { CANDIDATE_LIMIT } from '../search/query.js';
 import { rankCandidates, type RankingQuery } from '../search/ranker.js';
 import { queryTerms } from '../search/terms.js';
 import { buildImportGraph, type ImportGraph } from '../resolution/graph.js';
-import { findWordLines, isPlainName } from '../resolution/references.js';
+import { isPlainName } from '../resolution/references.js';
 import type { CodeIndexStatus, CodeIndexStore, CodeSymbol, FileStamp, IndexedFile, IndexProblem, LanguageCoverage, ParsedCode, StoreChanges, SymbolFilters } from '../types.js';
-import { classifyChange, normalizeChangedPath } from './changes.js';
 import { enrichSymbols } from './enrichSymbols.js';
+import { cleanRelativePath, isFileCurrent, MAX_FILE_BYTES, readCurrentSource, sourceHash } from './fileAccess.js';
 import { statUnchanged } from './fileStamp.js';
+import { IndexWatcher } from './indexWatcher.js';
+import { buildContextBundle, collectReferences, REFERENCE_BASIS, type ReferenceSite, type ReferencesResult } from './queryHelpers.js';
 
-const REFERENCE_BASIS = 'Lines of current source that contain the name as a whole word, in the same case, outside comment lines. Not resolved by scope or type: a file that does not import the definition may use an unrelated symbol of the same name.';
+export { sourceHash, type ReferenceSite, type ReferencesResult };
 
-export const sourceHash = (source: string): string => createHash('sha256').update(source).digest('hex');
-
-const MAX_FILE_BYTES = 1_000_000;
-/** Events collected before the watcher looks at them together, so a save that writes twice is one look. */
-const CHANGE_DEBOUNCE_MS = 300;
-/** More changed paths than this (a branch switch, a generator) are cheaper to find by walking the tree. */
-const MAX_INCREMENTAL_PATHS = 200;
 /** How long an index may go without a full walk. A live watcher makes missed events unlikely, not impossible. */
 const FULL_CHECK_WITH_WATCHER_MS = 30_000;
 const FULL_CHECK_WITHOUT_WATCHER_MS = 5_000;
@@ -41,43 +34,25 @@ const MAX_REPORTED_PROBLEMS = 50;
 const PROGRESS_ANNOUNCE_MS = 250;
 /** The enabled flag is read from disk, so a long run looks at it every so many files, not at every one. */
 const ENABLED_CHECK_EVERY = 64;
-const MAX_TEST_FILES = 5;
-/** Files that mention a name which a reference search reads: the definition's own file and its importers first, then others. */
-const MAX_REFERENCE_FILES = 200;
-const WORD_FILE_LIMIT = 300;
-const SITES_PER_FILE = 5;
-const DEFAULT_REFERENCES = 30;
-const MAX_REFERENCES = 100;
+/** Flush reconciled upserts/restamps to the store in batches to bound memory on large repositories. */
+const BATCH_FLUSH_SIZE = 200;
+
+class CodeIndexDisabledError extends Error {
+  constructor() {
+    super('Code indexing disabled');
+    this.name = 'CodeIndexDisabledError';
+  }
+}
 
 export interface CodeIndexDependencies {
   workspace: Workspace;
   openStore(): CodeIndexStore;
   enabled(): boolean;
   parse?(path: string, source: string, signal?: AbortSignal): Promise<ParsedCode>;
+  /** Injectable parser worker for testing/DI; defaults to a dedicated `ParserWorker`. */
+  parser?: ParserWorker;
   /** The clock, in milliseconds since the epoch. */
   now?(): number;
-}
-
-/** A place a name is used. */
-export interface ReferenceSite {
-  path: string;
-  line: number;
-  text: string;
-  /** Why the file is listed: it is the definition's own file, it imports that file, or it only uses the same name. */
-  via: 'same-file' | 'imports-definition' | 'same-name';
-}
-
-export interface ReferencesResult {
-  name: string;
-  /** The symbol the search began from, when it began from one. */
-  definition?: { id: string; path: string; line: number };
-  sites: ReferenceSite[];
-  /** How many matching lines there are in the files that were read, whatever was returned. */
-  totalSites: number;
-  filesRead: number;
-  /** True when more files use the name than were read. */
-  moreFiles: boolean;
-  basis: string;
 }
 
 /** What looking at one file found. */
@@ -107,18 +82,12 @@ export class CodeIndexService {
   private run?: { promise: Promise<void>; full: boolean };
   private controller?: AbortController;
   private statusValue: CodeIndexStatus;
-  private readonly parser = new ParserWorker();
-  private watcher?: FSWatcher;
-  private debounce?: ReturnType<typeof setTimeout>;
-  private idle?: ReturnType<typeof setTimeout>;
+  private readonly parser: ParserWorker;
+  private readonly watcher: IndexWatcher;
   /** What is known of each file, without its symbols. Undefined until the first pass has finished. */
   private stamps?: Map<string, FileStamp>;
   /** Files left out of the index (too large, unreadable), by path. */
   private skippedProblems = new Map<string, IndexProblem>();
-  /** Changed paths a watcher reported and no pass has looked at yet. */
-  private readonly pending = new Set<string>();
-  /** Something changed that only a full pass can sort out. */
-  private needFull = false;
   private fullCheckedAt = 0;
   private stopping?: Promise<void>;
   /** Who imports whom, derived from what the store holds; dropped whenever the store changes. */
@@ -127,6 +96,11 @@ export class CodeIndexService {
   private announcedAt = 0;
 
   constructor(private readonly deps: CodeIndexDependencies) {
+    this.parser = deps.parser ?? new ParserWorker();
+    this.watcher = new IndexWatcher(
+      () => { void this.flush().catch(() => undefined); },
+      () => { void this.stop(); },
+    );
     this.statusValue = { root: deps.workspace.root, enabled: deps.enabled(), state: 'idle', files: 0, symbols: 0, processed: 0, total: 0, skipped: 0, failed: 0, problems: [], languages: [] };
   }
 
@@ -141,14 +115,14 @@ export class CodeIndexService {
 
   /** Tell the listeners the status now, for a change the service does not make itself (a setting). */
   announce(): void {
-    this.announcedAt = Date.now();
+    this.announcedAt = this.now();
     if (!this.listeners.size) return;
     const status = this.status();
     for (const listener of this.listeners) { try { listener(status); } catch { /* A listener must not stop indexing. */ } }
   }
 
   private announceProgress(): void {
-    if (Date.now() - this.announcedAt >= PROGRESS_ANNOUNCE_MS) this.announce();
+    if (this.now() - this.announcedAt >= PROGRESS_ANNOUNCE_MS) this.announce();
   }
 
   private now(): number { return this.deps.now?.() ?? Date.now(); }
@@ -161,41 +135,12 @@ export class CodeIndexService {
   /** Watch only recently used projects; idle handles close so abandoned chats do not leak workers. */
   watch(): void {
     if (!this.deps.enabled() || this.deps.workspace.remote || this.stopping) return;
-    clearTimeout(this.idle);
-    this.idle = setTimeout(() => void this.stop(), 60_000);
-    this.idle.unref();
-    if (this.watcher) return;
-    try {
-      this.watcher = watch(this.deps.workspace.root, { recursive: true }, (_event, filename) => this.noteChange(filename));
-      this.watcher.unref();
-      this.watcher.on('error', () => { this.watcher?.close(); this.watcher = undefined; });
-    } catch { /* Retrieval still reconciles on every request if OS watching is unavailable. */ }
-  }
-
-  /** Remember what a file system event touched and look at it shortly, together with its neighbours. */
-  private noteChange(filename: string | null): void {
-    if (filename === null) this.needFull = true;
-    else {
-      const kind = classifyChange(String(filename));
-      if (kind === 'ignore') return;
-      if (kind === 'rules') this.needFull = true;
-      else this.pending.add(normalizeChangedPath(String(filename)));
-    }
-    this.scheduleFlush();
-  }
-
-  private scheduleFlush(): void {
-    clearTimeout(this.debounce);
-    this.debounce = setTimeout(() => void this.flush().catch(() => undefined), CHANGE_DEBOUNCE_MS);
-    this.debounce.unref();
+    this.watcher.start(this.deps.workspace.root);
   }
 
   /** Look at what changed: the named paths when there are few, otherwise the whole project. */
   private flush(): Promise<void> {
-    const paths = [...this.pending];
-    const full = this.needFull || !this.stamps || paths.length > MAX_INCREMENTAL_PATHS;
-    this.pending.clear();
-    this.needFull = false;
+    const { paths, full } = this.watcher.takeBatch(this.stamps !== undefined);
     return full ? this.refresh() : this.refreshPaths(paths);
   }
 
@@ -226,17 +171,22 @@ export class CodeIndexService {
     const controller = new AbortController();
     this.controller = controller;
     const promise: Promise<void> = task(controller.signal).catch(error => {
+      if (error instanceof CodeIndexDisabledError) {
+        this.statusValue = { ...this.statusValue, state: 'idle', error: undefined };
+        this.announce();
+        return;
+      }
       if (!controller.signal.aborted) {
         this.statusValue = { ...this.statusValue, state: 'error', error: error instanceof Error ? error.message : String(error) };
         // A failed pass over a few paths may have left the index behind: the next look is a full one.
-        if (!full) this.needFull = true;
+        if (!full) this.watcher.markNeedFull();
         this.announce();
       }
       throw error;
     }).finally(() => {
       if (this.run?.promise === promise) { this.run = undefined; this.controller = undefined; }
       // Events that arrived while this pass ran may not be in it.
-      if (this.watcher && !this.stopping && (this.pending.size || this.needFull)) this.scheduleFlush();
+      if (this.watcher.active && !this.stopping && this.watcher.hasPending) this.watcher.scheduleFlush();
     });
     this.run = { promise, full };
     return promise;
@@ -249,8 +199,10 @@ export class CodeIndexService {
   private async indexFile(path: string, old: FileStamp | undefined, policy: CodeIndexPolicy, force: boolean, signal: AbortSignal): Promise<FileOutcome> {
     const ws = this.deps.workspace;
     if (!policy.allows(path)) return { kind: 'gone' };
+    const resolved = ws.resolve(path);
+    if (isProtectedSkillPath(resolved)) return { kind: 'gone' };
     let stat;
-    try { stat = ws.io.detailsSync(ws.resolve(path)); }
+    try { stat = ws.io.detailsSync(resolved); }
     catch (error) { return (error as NodeJS.ErrnoException).code === 'ENOENT' ? { kind: 'gone' } : { kind: 'skipped', problem: { path, reason: 'unreadable' } }; }
     if (!stat.isFile()) return { kind: 'gone' };
     if (stat.size > MAX_FILE_BYTES) return { kind: 'skipped', problem: { path, reason: 'too-large' } };
@@ -280,8 +232,7 @@ export class CodeIndexService {
     this.statusValue = { ...this.statusValue, state: 'indexing', processed: 0, total: 0, skipped: 0, failed: 0, problems: [], error: undefined };
     this.announce();
     const store = this.store ??= this.deps.openStore();
-    this.pending.clear();
-    this.needFull = false;
+    this.watcher.clearPending();
     // What the index already knows: the last pass's result, or the store's rows after a restart.
     const previous = this.stamps ?? new Map(store.stamps().map(stamp => [stamp.path, stamp] as const));
     const policy = new CodeIndexPolicy(ws);
@@ -291,14 +242,23 @@ export class CodeIndexService {
     const next = new Map<string, FileStamp>();
     const changes: StoreChanges = { upserts: [], restamps: [], removals: [] };
     const skipped = new Map<string, IndexProblem>();
+    const flushBatch = () => {
+      if (!changes.upserts.length && !changes.restamps.length && !changes.removals.length) return;
+      store.update(changes);
+      this.graph = undefined;
+      changes.upserts = [];
+      changes.restamps = [];
+      changes.removals = [];
+    };
     for (const path of candidates) {
       signal.throwIfAborted();
-      if (this.statusValue.processed % ENABLED_CHECK_EVERY === 0 && !this.deps.enabled()) throw new Error('Code indexing disabled');
+      if (this.statusValue.processed % ENABLED_CHECK_EVERY === 0 && !this.deps.enabled()) throw new CodeIndexDisabledError();
       const outcome = await this.indexFile(path, previous.get(path), policy, force, signal);
       if (outcome.kind === 'kept') next.set(path, outcome.stamp);
       else if (outcome.kind === 'restamped') { next.set(path, outcome.stamp); changes.restamps.push(outcome.stamp); }
       else if (outcome.kind === 'indexed') { next.set(path, stampOf(outcome.file)); changes.upserts.push(outcome.file); }
       else if (outcome.kind === 'skipped') skipped.set(path, outcome.problem);
+      if (changes.upserts.length + changes.restamps.length >= BATCH_FLUSH_SIZE) flushBatch();
       this.statusValue.processed++;
       this.statusValue.skipped = skipped.size;
       this.announceProgress();
@@ -306,9 +266,9 @@ export class CodeIndexService {
       await new Promise<void>(resolve => setImmediate(resolve));
     }
     signal.throwIfAborted();
-    if (!this.deps.enabled()) throw new Error('Code indexing disabled');
+    if (!this.deps.enabled()) throw new CodeIndexDisabledError();
     changes.removals = [...previous.keys()].filter(path => !next.has(path));
-    if (changes.upserts.length || changes.restamps.length || changes.removals.length) { store.update(changes); this.graph = undefined; }
+    flushBatch();
     this.publish(next, skipped, true);
   }
 
@@ -322,14 +282,19 @@ export class CodeIndexService {
     const changes: StoreChanges = { upserts: [], restamps: [], removals: [] };
     const removals = new Set<string>();
     const forget = (path: string) => { if (stamps.delete(path)) removals.add(path); skipped.delete(path); };
-    for (const path of new Set(paths)) {
+    for (const rawPath of new Set(paths)) {
       signal.throwIfAborted();
+      const path = cleanRelativePath(ws, rawPath);
+      if (path === undefined) continue;
       if (!languageForPath(path)) {
         // A folder that appeared may hold source files nobody has been told about; one that went
         // takes its files with it. A file of another kind is none of the index's business.
         let isDirectory: boolean | undefined;
         try { isDirectory = ws.io.detailsSync(ws.resolve(path)).isDirectory(); } catch { /* It is gone. */ }
-        if (isDirectory) return this.reconcile(false, signal);
+        if (isDirectory) {
+          if (this.run) this.run.full = true;
+          return this.reconcile(false, signal);
+        }
         if (isDirectory === undefined) for (const known of [...stamps.keys(), ...skipped.keys()]) if (known.startsWith(path + '/')) forget(known);
         continue;
       }
@@ -343,7 +308,7 @@ export class CodeIndexService {
       }
     }
     signal.throwIfAborted();
-    if (!this.deps.enabled()) throw new Error('Code indexing disabled');
+    if (!this.deps.enabled()) throw new CodeIndexDisabledError();
     // A file that came back after being forgotten in the same pass is an upsert, not a removal.
     for (const path of stamps.keys()) removals.delete(path);
     changes.removals = [...removals];
@@ -360,7 +325,7 @@ export class CodeIndexService {
     const failed = recorded.filter(stamp => stamp.problem!.reason === 'parse-failed');
     const problems = [...skipped.values(), ...recorded.map(stamp => ({ path: stamp.path, ...stamp.problem! }))].sort((a, b) => a.path.localeCompare(b.path));
     this.statusValue = {
-      ...this.statusValue, state: 'ready', error: undefined, updatedAt: new Date().toISOString(),
+      ...this.statusValue, state: 'ready', error: undefined, updatedAt: new Date(this.now()).toISOString(),
       files: stamps.size - recorded.length, symbols: this.store!.symbolCount(),
       skipped: problems.length - failed.length, failed: failed.length, problems: problems.slice(0, MAX_REPORTED_PROBLEMS),
       languages: this.coverage(stamps),
@@ -428,42 +393,26 @@ export class CodeIndexService {
   }
 
   private async ensureReady(): Promise<void> {
-    const interval = this.watcher ? FULL_CHECK_WITH_WATCHER_MS : FULL_CHECK_WITHOUT_WATCHER_MS;
+    const interval = this.watcher.active ? FULL_CHECK_WITH_WATCHER_MS : FULL_CHECK_WITHOUT_WATCHER_MS;
     // Without OS watching every query reconciles. A periodic full check also bounds missed events.
     if (this.run) await this.run.promise;
-    else if (!this.stamps || this.needFull || !this.watcher || this.now() - this.fullCheckedAt > interval) await this.refresh();
-    if (this.needFull || this.pending.size) await this.flush();
+    else if (!this.stamps || this.watcher.requiresFull || !this.watcher.active || this.now() - this.fullCheckedAt > interval) await this.refresh();
+    if (this.watcher.hasPending) await this.flush();
   }
 
   /** The paths among these whose file is not what the index read. */
   private staleFiles(paths: readonly string[]): string[] {
     const policy = new CodeIndexPolicy(this.deps.workspace);
-    return [...new Set(paths)].filter(path => !this.isCurrent(this.stamps?.get(path), policy));
-  }
-
-  /** Whether the file on disk is the one the index read. A stat that proves it spares the read. */
-  private isCurrent(stamp: FileStamp | undefined, policy: CodeIndexPolicy): boolean {
-    if (!stamp || !policy.allows(stamp.path)) return false;
-    const ws = this.deps.workspace;
-    try { if (statUnchanged(stamp, ws.io.detailsSync(ws.resolve(stamp.path)))) return true; }
-    catch { return false; }
-    return this.readCurrent(stamp, policy) !== undefined;
-  }
-
-  /** The file's source if it is exactly what the index read, otherwise undefined. */
-  private readCurrent(stamp: FileStamp, policy: CodeIndexPolicy): string | undefined {
-    if (!policy.allows(stamp.path)) return undefined;
-    const source = this.deps.workspace.readFile(stamp.path);
-    return !source.startsWith('[ERROR]') && sourceHash(source) === stamp.hash ? source : undefined;
+    return [...new Set(paths)].filter(path => !isFileCurrent(this.deps.workspace, this.stamps?.get(path), policy));
   }
 
   async outline(path: string): Promise<CodeSymbol[]> {
     if (!this.deps.enabled()) return [];
     await this.ensureReady();
     const ws = this.deps.workspace;
-    const clean = normalizeChangedPath(ws.path.normalize(path));
-    if (ws.path.isAbsolute(clean) || clean === '..' || clean.startsWith('../')) return [];
-    if (!this.isCurrent(this.stamps?.get(clean), new CodeIndexPolicy(ws))) await this.refreshPaths([clean]);
+    const clean = cleanRelativePath(ws, path);
+    if (clean === undefined) return [];
+    if (!isFileCurrent(ws, this.stamps?.get(clean), new CodeIndexPolicy(ws))) await this.refreshPaths([clean]);
     return this.deps.enabled() ? this.store?.symbolsOf(clean) ?? [] : [];
   }
 
@@ -477,17 +426,18 @@ export class CodeIndexService {
     if (!this.deps.enabled()) throw new Error('Code indexing is disabled. Use read_file.');
     await this.ensureReady();
     if (!this.deps.enabled()) throw new Error('Code indexing is disabled.');
-    const policy = new CodeIndexPolicy(this.deps.workspace);
+    const ws = this.deps.workspace;
+    const policy = new CodeIndexPolicy(ws);
     let symbol = this.store?.symbolById(id);
     if (!symbol) throw new Error('Symbol no longer exists. Search again.');
     let stamp = this.stamps?.get(symbol.path);
-    let source = stamp && this.readCurrent(stamp, policy);
+    let source = stamp && readCurrentSource(ws, stamp, policy);
     if (source === undefined) {
       await this.refreshPaths([symbol.path]);
       symbol = this.store?.symbolById(id);
       if (!symbol) throw new Error('Symbol no longer exists. Search again.');
       stamp = this.stamps?.get(symbol.path);
-      source = stamp && this.readCurrent(stamp, policy);
+      source = stamp && readCurrentSource(ws, stamp, policy);
       if (source === undefined) throw new Error('Source changed. Search again before reading this symbol.');
     }
     return { symbol, source: source.slice(symbol.start, symbol.end), hash: stamp!.hash };
@@ -496,29 +446,10 @@ export class CodeIndexService {
   /** Bounded, source-attributed context. Related types are lexical hints, not resolved references. */
   async context(id: string, maxTokens: number): Promise<string> {
     const anchor = await this.source(id);
-    const store = this.store!;
-    const path = anchor.symbol.path;
-    const names = new Set(anchor.symbol.signature.match(/\b[A-Z][A-Za-z0-9_]*\b/g) ?? []);
-    const snippets = [anchor];
-    const stem = this.deps.workspace.path.basename(path).replace(/\.[^.]+$/, '');
-    const bundle = { anchor: id, relationBasis: 'signature names and test filenames; verify ambiguous relationships', imports: store.importsOf(path) ?? [], testCandidates: store.testFilesFor(stem, MAX_TEST_FILES), snippets, omitted: 0 };
-    if (estimateTokens(JSON.stringify(bundle), 'openai') > maxTokens - 16) {
-      return JSON.stringify({ anchor: id, path, exceedsBudget: true, message: 'Implementation exceeds the context budget. Use source or read_file with line ranges.' });
-    }
-    const policy = new CodeIndexPolicy(this.deps.workspace);
-    const sources = new Map<string, string | undefined>();
-    for (const symbol of store.typesNamed([...names])) {
-      if (symbol.id === id) continue;
-      if (!sources.has(symbol.path)) {
-        const stamp = this.stamps?.get(symbol.path);
-        sources.set(symbol.path, stamp && this.readCurrent(stamp, policy));
-      }
-      const source = sources.get(symbol.path);
-      if (source === undefined) { bundle.omitted++; continue; }
-      snippets.push({ symbol, source: source.slice(symbol.start, symbol.end), hash: this.stamps!.get(symbol.path)!.hash });
-      if (estimateTokens(JSON.stringify(bundle), 'openai') > maxTokens - 16) { snippets.pop(); bundle.omitted++; }
-    }
-    return JSON.stringify(bundle);
+    const store = this.store;
+    const stamps = this.stamps;
+    if (!store || !stamps) throw new Error('Code index is no longer open. Search again.');
+    return buildContextBundle(this.deps.workspace, store, stamps, anchor, maxTokens);
   }
 
   /** The import graph, built from the store when first needed after a change. */
@@ -526,17 +457,11 @@ export class CodeIndexService {
     return this.graph ??= buildImportGraph(this.store?.allImports() ?? [], this.stamps?.keys() ?? []);
   }
 
-  private cleanPath(path: string): string | undefined {
-    const ws = this.deps.workspace;
-    const clean = normalizeChangedPath(ws.path.normalize(path));
-    return ws.path.isAbsolute(clean) || clean === '..' || clean.startsWith('../') ? undefined : clean;
-  }
-
   /** What a file imports: the project files it names, and the rest as written. Only languages whose imports can be matched to files are resolved. */
   async imports(path: string): Promise<{ path: string; resolved: Array<{ path: string; spec: string; kind: 'relative' | 'inferred' }>; external: string[] }> {
     if (!this.deps.enabled()) return { path, resolved: [], external: [] };
     await this.ensureReady();
-    const clean = this.cleanPath(path);
+    const clean = cleanRelativePath(this.deps.workspace, path);
     if (clean === undefined || !this.stamps?.has(clean)) return { path, resolved: [], external: [] };
     return { path: clean, ...this.importGraph().imports(clean) };
   }
@@ -567,7 +492,7 @@ export class CodeIndexService {
   async importers(path: string): Promise<{ path: string; importers: Array<{ path: string; spec: string; kind: 'relative' | 'inferred' }> }> {
     if (!this.deps.enabled()) return { path, importers: [] };
     await this.ensureReady();
-    const clean = this.cleanPath(path);
+    const clean = cleanRelativePath(this.deps.workspace, path);
     if (clean === undefined || !this.stamps?.has(clean)) return { path, importers: [] };
     return { path: clean, importers: this.importGraph().importers(clean) };
   }
@@ -586,32 +511,9 @@ export class CodeIndexService {
     const name = anchor?.symbol.name ?? target.name?.trim() ?? '';
     if (!isPlainName(name)) throw new Error('Give a symbol id or a plain name (letters, digits, _ and $).');
     const store = this.store;
-    if (!store) return { name, sites: [], totalSites: 0, filesRead: 0, moreFiles: false, basis: REFERENCE_BASIS };
-    const limit = Math.max(1, Math.min(MAX_REFERENCES, options.limit ?? DEFAULT_REFERENCES));
-    const definition = anchor?.symbol;
-    const importers = new Set(definition ? this.importGraph().importers(definition.path).map(importer => importer.path) : []);
-    const mentioning = store.filesWithWord(name, WORD_FILE_LIMIT) ?? [];
-    const via = (path: string): ReferenceSite['via'] => (path === definition?.path ? 'same-file' : importers.has(path) ? 'imports-definition' : 'same-name');
-    const candidates = [...new Set([...(definition ? [definition.path] : []), ...importers, ...mentioning])].filter(path => this.stamps?.has(path));
-    const order = { 'same-file': 0, 'imports-definition': 1, 'same-name': 2 } as const;
-    candidates.sort((a, b) => order[via(a)] - order[via(b)] || a.localeCompare(b));
-    const policy = new CodeIndexPolicy(this.deps.workspace);
-    const sites: ReferenceSite[] = [];
-    let totalSites = 0;
-    let filesRead = 0;
-    for (const path of candidates.slice(0, MAX_REFERENCE_FILES)) {
-      if (!policy.allows(path)) continue;
-      const text = this.deps.workspace.readFile(path);
-      if (text.startsWith('[ERROR]')) continue;
-      filesRead++;
-      const lines = findWordLines(path, text, name, path === definition?.path ? definition.line : undefined);
-      totalSites += lines.length;
-      for (const line of lines.slice(0, SITES_PER_FILE)) sites.push({ path, line: line.line, text: line.text, via: via(path) });
-    }
-    return {
-      name, ...(definition ? { definition: { id: definition.id, path: definition.path, line: definition.line } } : {}),
-      sites: sites.slice(0, limit), totalSites, filesRead, moreFiles: candidates.length > MAX_REFERENCE_FILES || mentioning.length >= WORD_FILE_LIMIT, basis: REFERENCE_BASIS,
-    };
+    const stamps = this.stamps;
+    if (!store || !stamps) return { name, sites: [], totalSites: 0, filesRead: 0, moreFiles: false, basis: REFERENCE_BASIS };
+    return collectReferences(this.deps.workspace, store, stamps, this.importGraph(), name, anchor?.symbol, options.limit);
   }
 
   stop(): Promise<void> {
@@ -621,10 +523,7 @@ export class CodeIndexService {
   }
 
   private async closeResources(): Promise<void> {
-    clearTimeout(this.idle);
-    clearTimeout(this.debounce);
-    this.watcher?.close();
-    this.watcher = undefined;
+    this.watcher.stop();
     this.controller?.abort();
     await this.run?.promise.catch(() => undefined);
     // The parser is kept between runs so its start-up is paid once; it goes with the rest.
@@ -634,8 +533,6 @@ export class CodeIndexService {
     this.stamps = undefined;
     this.graph = undefined;
     this.skippedProblems = new Map();
-    this.pending.clear();
-    this.needFull = false;
     this.statusValue = { ...this.statusValue, state: 'idle' };
     this.announce();
   }

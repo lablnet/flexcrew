@@ -60,12 +60,17 @@ export class SqliteCodeIndexStore implements CodeIndexStore {
     mkdirSync(dirname(filename), { recursive: true, mode: 0o700 });
     const Database = loadBetterSqlite3();
     this.db = new Database(filename);
-    this.db.pragma('journal_mode = WAL');
-    this.db.pragma('busy_timeout = 5000');
-    if (this.db.pragma('user_version', { simple: true }) !== CACHE_VERSION) this.createTables(options.trigram !== false);
-    this.hasIndex = !!this.db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'symbol_keys'").get();
-    this.hasWords = !!this.db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'file_words'").get();
-    this.searchWithIndex = this.hasIndex && options.trigram !== false;
+    try {
+      this.db.pragma('journal_mode = WAL');
+      this.db.pragma('busy_timeout = 5000');
+      if (this.db.pragma('user_version', { simple: true }) !== CACHE_VERSION) this.createTables(options.trigram !== false);
+      this.hasIndex = !!this.db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'symbol_keys'").get();
+      this.hasWords = !!this.db.prepare("SELECT 1 FROM sqlite_master WHERE name = 'file_words'").get();
+      this.searchWithIndex = this.hasIndex && options.trigram !== false;
+    } catch (error) {
+      try { this.db.close(); } catch { /* Best-effort cleanup on failed init. */ }
+      throw error;
+    }
   }
 
   /** Replace whatever an older version left with empty tables. The trigram index is optional: an old SQLite without it still works, only slower. */
@@ -185,11 +190,14 @@ export class SqliteCodeIndexStore implements CodeIndexStore {
     return (this.db.prepare(`SELECT ${SYMBOL_COLUMNS} FROM symbols s WHERE s.path = ? ORDER BY s.start_offset, s.end_offset DESC, s.id`).all(path) as SymbolRow[]).map(toSymbol);
   }
 
-  typesNamed(names: readonly string[]): CodeSymbol[] {
-    if (!names.length) return [];
-    const marks = names.map(() => '?').join(', ');
+  typesNamed(names: readonly string[], limit?: number): CodeSymbol[] {
+    const capped = names.slice(0, 200);
+    if (!capped.length) return [];
+    const marks = capped.map(() => '?').join(', ');
     const categories = TYPE_CATEGORIES.map(() => '?').join(', ');
-    return (this.db.prepare(`SELECT ${SYMBOL_COLUMNS} FROM symbols s WHERE s.name IN (${marks}) AND s.category IN (${categories}) ORDER BY s.path, s.start_offset, s.id`).all(...names, ...TYPE_CATEGORIES) as SymbolRow[]).map(toSymbol);
+    const limitClause = limit !== undefined ? ' LIMIT ?' : '';
+    const args: Array<string | number> = [...capped, ...TYPE_CATEGORIES, ...(limit !== undefined ? [Math.max(1, limit)] : [])];
+    return (this.db.prepare(`SELECT ${SYMBOL_COLUMNS} FROM symbols s WHERE s.name IN (${marks}) AND s.category IN (${categories}) ORDER BY s.path, s.start_offset, s.id${limitClause}`).all(...args) as SymbolRow[]).map(toSymbol);
   }
 
   testFilesFor(stem: string, limit: number): string[] {

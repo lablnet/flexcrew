@@ -191,7 +191,7 @@ export interface CodeIndexStore {
   /** The symbols of a file, in source order. */
   symbolsOf(path: string): CodeSymbol[];
   /** Type-like symbols (classes, interfaces, enums, type aliases) with one of these names. */
-  typesNamed(names: readonly string[]): CodeSymbol[];
+  typesNamed(names: readonly string[], limit?: number): CodeSymbol[];
   /** Test files that sit beside a source file called `stem` (`stem.test.*`, `stem.spec.*`), at most `limit`. */
   testFilesFor(stem: string, limit: number): string[];
   symbolCount(): number;

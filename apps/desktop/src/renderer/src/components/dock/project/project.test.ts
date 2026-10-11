@@ -3,7 +3,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { CodeIndexStatus, SymbolHit } from '@flexcrew/core/services/codeIndex/types.js';
-import { NO_FILTERS, controls, coverageRows, stateView } from '../../../lib/codeIndexView.js';
+import { NO_FILTERS, controls, coverageRows, problemsView, stateView } from '../../../lib/codeIndexView.js';
 import { IndexActions } from './IndexActions.js';
 import { IndexHeader } from './IndexHeader.js';
 import { IndexProblems } from './IndexProblems.js';
@@ -80,11 +80,11 @@ describe('language coverage', () => {
 
 describe('files that were not read', () => {
   it('is not drawn when everything was read', () => {
-    expect(html(createElement(IndexProblems, { status: status() }))).toBe('');
+    expect(html(createElement(IndexProblems, { view: problemsView(status()) }))).toBe('');
   });
 
   it('lists each file with its reason, and counts those it does not list', () => {
-    const markup = html(createElement(IndexProblems, { status: status({ skipped: 60, failed: 1, problems: [{ path: 'a/huge.ts', reason: 'too-large' }, { path: 'b/slow.py', reason: 'parse-failed', detail: 'the parser timed out' }] }) }));
+    const markup = html(createElement(IndexProblems, { view: problemsView(status({ skipped: 60, failed: 1, problems: [{ path: 'a/huge.ts', reason: 'too-large' }, { path: 'b/slow.py', reason: 'parse-failed', detail: 'the parser timed out' }] })) }));
     expect(markup).toContain('60 files skipped, 1 could not be parsed');
     expect(markup).toContain('a/huge.ts');
     expect(markup).toContain('Too large (over 1 MB)');

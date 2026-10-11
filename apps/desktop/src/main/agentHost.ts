@@ -16,7 +16,7 @@ import { createBackgroundWake } from './agentHost/backgroundWake.js';
 import { cancelWakeUp, cancelWakeUpsFor } from '@flexcrew/core/services/agent/wakeUps.js';
 import { assertOpenChat } from './ipc/openChatGuard.js';
 import type { ChatMemory, MemoryScope, ScopedMemoryNote } from '@flexcrew/core/services/memory/agentMemory.js';
-import { controlCodeIndex, parseCodeIndexAction, searchCodeIndex, syncCodeIndexSettings, watchCodeIndex } from '@flexcrew/core/services/codeIndex/runtime.js';
+import { codeIndexGloballyEnabled, controlCodeIndex, parseCodeIndexAction, searchCodeIndex, syncCodeIndexSettings, watchCodeIndex } from '@flexcrew/core/services/codeIndex/runtime.js';
 import type { CodeIndexStatus } from '@flexcrew/core/services/codeIndex/types.js';
 import { chatMemoryOf } from '@flexcrew/core/services/memory/chatMemoryAccess.js';
 import { inheritedConversation } from '@flexcrew/core/services/sessions/inheritedConversation.js';
@@ -140,8 +140,10 @@ export function prepareProviderSettings(): (() => void) | undefined {
 }
 
 export function publishSettingsState(): void {
-  void syncCodeIndexSettings().catch(() => undefined);
-  if (agentSession.config?.agentMode === 'build' && agentSession.boot) void controlCodeIndex(agentSession.boot.agent.workspace, 'status').catch(() => undefined);
+  const openCodeWs = agentSession.config?.agentMode === 'build' ? agentSession.boot?.agent.workspace : undefined;
+  void syncCodeIndexSettings()
+    .then(() => (openCodeWs && codeIndexGloballyEnabled() ? controlCodeIndex(openCodeWs, 'status') : undefined))
+    .catch(() => undefined);
   pushState();
 }
 

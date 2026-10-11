@@ -82,14 +82,21 @@ export async function runScale(options: ScaleOptions): Promise<ScaleResult> {
     await work();
     return { parses: counts.parses, reads: counts.reads, ms: performance.now() - started };
   };
+  if (options.files < 3) throw new Error('runScale requires at least 3 files.');
   let service = open();
   try {
     for (const file of initial) write(file, file.source);
     log(`  wrote ${initial.length} files`);
 
     const watch = sampler();
-    const coldPhase = await phase(() => service.refresh());
-    const { peakRssMb, maxLoopLagMs } = watch.stop();
+    let coldPhase: PhaseCounters;
+    let peakRssMb: number;
+    let maxLoopLagMs: number;
+    try {
+      coldPhase = await phase(() => service.refresh());
+    } finally {
+      ({ peakRssMb, maxLoopLagMs } = watch.stop());
+    }
     const status = service.status();
     const cold = { ...coldPhase, peakRssMb, maxLoopLagMs, dbBytes: options.diskBytes?.() };
     log(`  cold index ${(cold.ms / 1000).toFixed(1)} s, ${status.files} files, ${status.symbols} symbols`);
@@ -147,7 +154,16 @@ export async function runScale(options: ScaleOptions): Promise<ScaleResult> {
 
     // Phases that change the project, in order. Each file touched is aged to a distinct old time so the next look sees a changed stat but is not held back by the racy window.
     let round = 0;
-    const unchanged = await (async () => { let last!: PhaseCounters; for (let i = 0; i < 3; i++) last = await phase(() => service.refresh()); return last; })();
+    const unchanged = await (async (): Promise<PhaseCounters> => {
+      const runs: PhaseCounters[] = [];
+      for (let i = 0; i < 3; i++) runs.push(await phase(() => service.refresh()));
+      const sortedMs = runs.map(run => run.ms).sort((a, b) => a - b);
+      return {
+        ms: sortedMs[1]!,
+        parses: runs.reduce((sum, run) => sum + run.parses, 0),
+        reads: runs.reduce((sum, run) => sum + run.reads, 0),
+      };
+    })();
 
     const one = initial[Math.floor(initial.length / 2)]!;
     write(one, mutate(one, project, ++round), round * 10);
@@ -181,7 +197,7 @@ export async function runScale(options: ScaleOptions): Promise<ScaleResult> {
       query: summarizeLatency(times), absentQuery: summarizeLatency(absentTimes), retrieval,
       negativeFalsePositives: falsePositives / absent.length,
       importers: { precision: imported.length ? precision / imported.length : 1, recall: imported.length ? recallSum / imported.length : 1, checked: imported.length },
-      importsResolved: wanted ? Math.min(1, resolved / wanted) : 1,
+      importsResolved: wanted ? resolved / wanted : 1,
     };
   } finally {
     await service.stop().catch(() => undefined);

@@ -38,8 +38,7 @@ import { createActivityPublisher } from './agentHost/activityPublisher.js';
 import { approvalOwner, waitingApprovals as waitingApprovalsOf } from './agentHost/approvalOwners.js';
 import { buildSessionActivity, type SessionActivity } from '../shared/sessionActivity.js';
 import { describeBudgetBreach } from '@flexcrew/core/services/budget/usageBudget.js';
-import { configureTools } from '@flexcrew/core/tools/registry.js';
-import { setParentAgentContext } from '@flexcrew/core/agent/parentContext.js';
+import { useAsFallbackAgent } from '@flexcrew/core/agent/processFallbacks.js';
 import type { AgentMode } from '@flexcrew/core/types/agent.js';
 import { Notification } from 'electron';
 import { openExternalSafe } from './safeExternal.js';
@@ -281,11 +280,8 @@ function showHost(host: DesktopHost): void {
   // The window missed what this chat's turn did while another chat was shown: its state carries that for a moment.
   host.turns.markShown();
   host.turns.installHandlers();
-  if (agent) {
-    // Code that runs without a tool-call context falls back to these process-wide values.
-    configureTools(agent.workspace);
-    setParentAgentContext({ agent, role: agent.role, agentMode: agent.agentMode });
-  }
+  // Code that runs without a tool-call context falls back to this chat's agent.
+  if (agent) useAsFallbackAgent(agent);
   pushState();
   emit('agent:processing', { processing: host.processing(), status: host.processing() ? 'working...' : undefined });
   host.turns.replayPendingInteractions();

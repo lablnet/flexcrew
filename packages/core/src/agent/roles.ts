@@ -300,6 +300,7 @@ export const ROLE_POLICIES: Record<AgentRole, RolePolicy> = {
       'message_subagent',
       'delegate_to_coding',
       'delegate_to_cowork',
+      'delegate_to_server',
       'write_project_memory',
       'organize_folder',
       'export_deliverable',
@@ -336,6 +337,7 @@ export const ROLE_POLICIES: Record<AgentRole, RolePolicy> = {
       'message_subagent',
       'delegate_to_coding',
       'delegate_to_cowork',
+      'delegate_to_server',
       'organize_folder',
       'export_deliverable',
       'create_spreadsheet',
@@ -359,6 +361,7 @@ export const ROLE_POLICIES: Record<AgentRole, RolePolicy> = {
       'message_subagent',
       'delegate_to_coding',
       'delegate_to_cowork',
+      'delegate_to_server',
       'organize_folder',
       'export_deliverable',
       'create_spreadsheet',
@@ -413,6 +416,8 @@ export const ROLE_POLICIES: Record<AgentRole, RolePolicy> = {
       'web_search',
       'read_url',
       'ask_multiple_choice',
+      // Hand a task on a saved machine (say, the server that hosts the scraped data) to the Server agent.
+      'delegate_to_server',
     ],
     disallowedTools: [
       ...GIT_TOOLS,

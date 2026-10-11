@@ -420,7 +420,7 @@ function toolsForRole(agent: AgentRuntime) {
   }
   return agent.role === 'datahub' || agent.agentMode === 'datahub'
     ? filterTools(
-        [...DATAHUB_TOOLS, ...getAllTools(['web_search', 'read_url', 'ask_multiple_choice'])],
+        [...DATAHUB_TOOLS, ...getAllTools(['web_search', 'read_url', 'ask_multiple_choice', 'delegate_to_server'])],
         agent.config.allowedTools,
         effectiveDisallowed
       )

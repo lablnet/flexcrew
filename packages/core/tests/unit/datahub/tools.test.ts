@@ -20,7 +20,7 @@ import type { AgentRuntime } from '../../../src/types/agent_runtime.js';
 afterEach(() => vi.restoreAllMocks());
 
 describe('DataHub capabilities', () => {
-  it('excludes filesystem, Git, shell, delegation and extension tools even with permissive configuration', () => {
+  it('excludes filesystem, Git, shell, extension tools and every delegation but delegate_to_server, even with permissive configuration', () => {
     const fake = {
       role: 'datahub',
       agentMode: 'datahub',
@@ -35,6 +35,7 @@ describe('DataHub capabilities', () => {
     ).toEqual([
       'ask_multiple_choice',
       'datahub_browser',
+      'delegate_to_server',
       'diff_datasets',
       'discover_and_extract',
       'export_dataset',

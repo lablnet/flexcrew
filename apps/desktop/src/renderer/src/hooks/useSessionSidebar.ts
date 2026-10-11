@@ -4,6 +4,7 @@ import { projectIdFromCoworkSession, type CoworkProject } from '@flexcrew/core/t
 import { filterSessionsForTab } from '@flexcrew/core/utils/sessionNames.js';
 import { useChatProjects, type OpenChatPlace } from './useChatProjects.js';
 import { useChatListView } from './useChatListView.js';
+import { useChatPullRequests } from './useChatPullRequests.js';
 import { mergeSearchResults } from '../lib/sessionSearchResults.js';
 import { sessionTitle } from '../lib/sessionTitle.js';
 import { useChatTitles } from './useChatTitles.js';
@@ -52,6 +53,7 @@ interface Options {
 /** State and behaviour for the chats panel: the project header, search, order, forks, inline rename, row menu, delete confirmation, archive visibility. */
 export function useSessionSidebar({ sessions, activeSession, activeTab, coworkProjects, activity, deleteBlocked, openPlace, onSelect, onNew, onManageProjects, onPin, onArchive, onDelete }: Options) {
   const { titleFor, rename } = useChatTitles();
+  const pullRequests = useChatPullRequests(sessions);
   const [searching, setSearching] = useState(false);
   const [query, setQuery] = useState('');
   const [editing, setEditing] = useState<string | null>(null);
@@ -137,6 +139,7 @@ export function useSessionSidebar({ sessions, activeSession, activeTab, coworkPr
     archived: session.archived,
     status: sessionRowStatus(activity, session.name),
     branch: projects.onOwnBranch(session.name) ? 'Works on its own branch' : undefined,
+    pullRequest: pullRequests.get(session.name),
     editing: editing === session.name,
     draft,
     onDraftChange: setDraft,

@@ -29,8 +29,10 @@ It is not meant as any of the following.
 - **Approvals.** Reading never asks. Every change asks, every time, with the machine's name and the
   exact command, also in Act mode: restarting or stopping a service, installing or removing a
   package, changing a file (you see the difference first), adding or removing a log watch. These
-  approvals are never remembered and the Desktop Crew cannot answer them. Other commands the agent
-  runs go through the normal shell approval and your permission mode.
+  approvals are never remembered and the Desktop Crew cannot answer them. Any other command the
+  agent runs asks too: a Server chat always works in Ask mode, whatever mode Settings chooses, and
+  no "always allow commands" setting applies to it. Plan mode blocks commands and changes. The
+  output of those commands is masked and marked as text from the machine, like the tools' own.
 - **Files** it changes keep their owner and mode, and the previous version is kept in
   `~/.flexcrew-backups/` on the machine (named after the file's path and the time). Not beside the
   file, because services such as nginx load every file in their config folders. Private keys and password files are never read. Values that look
@@ -67,11 +69,11 @@ It is not meant as any of the following.
 | Working folder | The user's home on the machine (`cd ~ && pwd -P`). `/` is refused | `config.remote` needs a folder |
 | Files outside home | Only through `server_read_file` and `server_write_file` (absolute paths, secret rules, backups) | Config files get backups, diffs and masking |
 | Tools | A fixed set given only to the Server role, like Finance's. No local files, Git, connectors, plugins, MCP or subagents. A Server chat without a machine yet has no shell and no memory, so nothing can run on this computer | Least privilege |
-| Approvals | New sensitive kind `server_change` in `approvalPolicy.ts`: asked every time in every mode, never remembered, never auto-approved, never from the Crew. A Server helper's ordinary approvals (shell) are not auto-approved the way other helpers' are (`approval.ts`), and the helper starts in Ask mode | A production server is the most expensive place to be wrong |
+| Approvals | New sensitive kind `server_change` in `approvalPolicy.ts`: asked every time, never remembered, never auto-approved, never from the Crew, blocked in Plan mode. For the Server role Act, Auto and Accept-edits count as Ask (`effectivePermissionMode`, used by core and the desktop host alike), and no auto-approve flag applies (`shouldAutoApprove`). A Server helper's approvals are never approved for being a helper (`approval.ts`) | A production server is the most expensive place to be wrong |
 | Secrets | `serverSecrets.ts` refuses key and password files (`isSecretPath`) and masks credential values, private key blocks, passwords in URLs and authorization headers (`maskSecrets`). `sudoers`, `passwd` and `group` are never written | What the model reads goes to the provider |
 | Untrusted output | Everything read from the machine is wrapped with `untrustedPageContent` | A log line can say "ignore your instructions" |
 | Log watch matching | Plain phrases matched without case, never regular expressions | Matching runs in the app on every new line; a bad expression could stall it |
-| Log watch cursors | journald `--after-cursor`/`--show-cursor`; a file's inode and size. The first check only sets the cursor. A rotated or truncated file is read from its start; a vacuumed journal starts over quietly. A failed check keeps the cursor | No missed lines and no repeated alerts |
+| Log watch cursors | journald `--after-cursor`/`--show-cursor` (journalctl runs on its own first, so its exit code counts); a file's inode and size. The first check only sets the cursor. A rotated or truncated file is read from its start; a vacuumed journal starts over quietly. A failed check keeps the cursor and the last good check time (`lastAttemptAt` decides when the next is due). Files are watched at their real path. A store that cannot be read is never overwritten; a damaged one is set aside | No missed lines, no repeated alerts, no lost watches |
 
 ## Code map
 
@@ -111,5 +113,9 @@ It is not meant as any of the following.
 - Scheduled runs of a Server chat (a model turn on a timer). Log watches cover alerting without the model.
 - Fleet work (one task on many machines), container platforms (Docker, Kubernetes) as their own
   tools, and Windows servers. `run_shell` still works for one-off Docker commands on a Linux machine.
+- A journal watch that has never had an entry starts from the time of its last good check, read by
+  this computer's clock; a large clock difference with the machine can skip or repeat lines.
+- `server_read_file` checks the real path and then reads it in a second command; someone who can
+  change links on the machine in between could swap the target.
 - Real servers: like the rest of the remote work, this is tested with a fake `ssh` that runs commands
   on this computer. A check against a real VPS is a manual release step.

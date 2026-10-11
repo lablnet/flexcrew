@@ -171,6 +171,14 @@ export function storeContract(make: () => CodeIndexStore): ContractCase[] {
     assert.deepEqual(store.allImports(), [{ path: 'src/billing/invoice.ts', imports: ['./messageQueue.js'] }, { path: 'src/queue/messageQueue.ts', imports: ['./types.js', 'node:fs'] }]);
   });
 
+  add('counts symbols per language and parser', ({ store }) => {
+    assert.deepEqual(store.languageStats(), [
+      { language: 'go', parser: 'tree-sitter', symbols: 1 },
+      { language: 'python', parser: 'tree-sitter', symbols: 2 },
+      { language: 'typescript', parser: 'typescript', symbols: 12 },
+    ]);
+  });
+
   add('counts its symbols', ({ store, all }) => {
     assert.equal(store.symbolCount(), all.length);
   });

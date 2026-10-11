@@ -204,6 +204,11 @@ export class SqliteCodeIndexStore implements CodeIndexStore {
     return (this.db.prepare('SELECT COUNT(*) AS count FROM symbols').get() as { count: number }).count;
   }
 
+  languageStats(): Array<{ language: string; parser: CodeSymbol['parser']; symbols: number }> {
+    return (this.db.prepare('SELECT language, parser, COUNT(*) AS symbols FROM symbols GROUP BY language, parser ORDER BY language, parser').all() as Array<{ language: string; parser: string; symbols: number }>)
+      .map(row => ({ language: row.language, parser: row.parser as CodeSymbol['parser'], symbols: row.symbols }));
+  }
+
   close(): void { this.db.close(); }
 }
 

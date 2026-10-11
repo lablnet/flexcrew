@@ -2,7 +2,12 @@
 
 **Settings → Code indexing → Enable code indexing** is the global master switch. It works without opening a chat or choosing a project. It defaults to off; turning it on lets Code chats index their projects automatically.
 
-Open a Code chat and click **Project** in the chat header to manage its index in the right-side dock. The pane shows the actual project/worktree folder, progress, file and symbol counts, a project pause switch, **Rebuild index**, and **Delete project index**. The command palette also offers “Show project settings and code index.” Project overrides and caches are separate for each canonical workspace root, so worktrees keep separate caches while sharing the global master switch.
+Open a Code chat and click **Project** in the chat header to see and manage its index in the right-side dock. The pane has two cards.
+
+- **Code index**: a state pill (Ready, Indexing with a progress bar and "1,200 of 2,500 files", Paused, Off in Settings, Error with the message, Not available for remote projects), the project folder, when the index was last updated, the project switch, three tiles (files, symbols, size of the cache on disk), a bar per language with its file count and a **Full** or **Basic** label, the files that were skipped or could not be parsed with the reason for each (a list you open), **Rebuild index**, and **Delete index**, which asks first because it also pauses indexing for the project.
+- **Find a symbol**: a box that finds functions, classes and types by name in any style (`pauseQueue`, `pause_queue` and `pause queue` are the same search), with filters for kind, language and exported-only. Pressing a result opens its file.
+
+**Full** means the language was read completely, with the TypeScript compiler or the language's own grammar; **Basic** means the simpler built-in parser read it (Swift, Dart and R, or a language whose grammar is missing in this build), and some declarations may be missing; ordinary search still finds them. The pane does not poll: the host pushes the status when it changes (a few times a second while indexing, at once when a pass ends, when a setting changes, or when the project switch is used), and the pane follows the project only while it is open. Its search runs after a short pause in typing and again when the index finishes a pass. The command palette also offers “Show project settings and code index.” Project overrides and caches are separate for each canonical workspace root, so worktrees keep separate caches while sharing the global master switch.
 
 The capabilities catalog is `services/codeIndex/catalog/languages.ts`; discovery and the Settings list share it.
 

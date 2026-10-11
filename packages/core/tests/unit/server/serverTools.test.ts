@@ -27,6 +27,7 @@ function fakeMachine(handler: Handler = () => undefined) {
   const shell: ServerShell = {
     machine: 'Web box',
     address: 'deploy@web.example.com',
+    machineId: 'conn-0000000a',
     async run(line, options = {}) {
       lines.push(line);
       inputs.push(options.input);
@@ -187,6 +188,7 @@ function localMachine(): { factory: ServerShellFactory; lines: string[] } {
   const shell: ServerShell = {
     machine: 'Local box',
     address: 'me@local',
+    machineId: 'conn-0000000c',
     async run(line, options = {}) {
       lines.push(line);
       const result = spawnSync('sh', ['-c', line], { input: options.input, encoding: 'utf8' });

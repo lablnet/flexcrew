@@ -1,8 +1,8 @@
 import { usePreferenceSettings } from '../../hooks/usePreferenceSettings.js';
 import { BrowserProxyEditor } from './BrowserProxyEditor.js';
+import { ChatNamingFields } from './ChatNamingFields.js';
 import { Button } from '@lablnet/ui';
 import { Settings2, Save } from 'lucide-react';
-import { enabledModelChoices } from '@flexcrew/core/services/settings/chatModel.js';
 import { type DesktopPreferences } from '@flexcrew/core/services/settings/preferences.js';
 import type { SettingsSnapshot } from '@flexcrew/core/services/settings/types.js';
 import { SettingsSwitch } from './ModelList.js';
@@ -17,12 +17,13 @@ const MODEL_FIELDS: ReadonlySet<string> = new Set(['safetyCheckModel', 'suggesti
 export function PreferenceSettings({ section, snapshot, disabled, onSaved, onDirty }: {
   section: string; snapshot: SettingsSnapshot; disabled?: boolean; onSaved: (snapshot: SettingsSnapshot) => void; onDirty: (dirty: boolean) => void;
 }) {
-  const { draft, group, busy, error, saved, changed, proxies, update, save, addProxy, updateProxy, removeProxy, selectProxy } = usePreferenceSettings({ section, snapshot, onSaved, onDirty });
+  const { draft, modelChoices, group, busy, error, saved, changed, proxies, update, save, addProxy, updateProxy, removeProxy, selectProxy } = usePreferenceSettings({ section, snapshot, onSaved, onDirty });
   return <div className="space-y-6">
     {/* Models Settings already offers, as suggestions for a provider:model field (anything valid may still be typed). */}
-    <datalist id="setting-model-choices">{enabledModelChoices(snapshot).map(choice => <option key={choice.id} value={choice.id}>{choice.label}</option>)}</datalist>
+    <datalist id="setting-model-choices">{modelChoices.map(choice => <option key={choice.id} value={choice.id}>{choice.label}</option>)}</datalist>
     <div className="flex gap-4 items-start"><div className="rounded-2xl bg-indigo-500/10 p-3 ring-1 ring-indigo-500/20"><Settings2 className="h-6 w-6 text-indigo-300" /></div><div><h2 className="text-xl font-semibold text-white">{group.title}</h2><p className="mt-2 text-sm text-muted-foreground">{group.description}</p></div></div>
     <fieldset disabled={busy || disabled} className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.02] divide-y divide-white/[0.06]">
+      {section === 'general' && <ChatNamingFields preferences={draft} choices={modelChoices} onEnabled={value => update('autoChatTitles', value)} onModel={value => update('chatTitleModel', value)} />}
       {(group.fields as Field[]).map(field => {
         const value = draft[field.key as keyof typeof draft];
         return <div key={field.key} className={`p-5 ${field.kind === 'switch' ? 'flex items-center justify-between gap-5' : 'space-y-3'}`}>

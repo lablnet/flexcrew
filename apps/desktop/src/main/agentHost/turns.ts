@@ -78,6 +78,8 @@ export interface SideTurn {
 }
 
 interface TurnDependencies {
+  /** Background naming for the first real message of a new main conversation. */
+  onFirstMessage?(text: string, agent: AgentInstance): void;
   session: DesktopSessionState;
   emit(channel: string, payload: unknown): void;
   pushState(): void;
@@ -102,6 +104,7 @@ function resolveSkillPrompt(input: string, agent: AgentInstance): string {
 export type { PendingInteraction, PromptOrigin } from './pendingPrompts.js';
 
 export function createDesktopTurns({
+  onFirstMessage,
   session,
   emit,
   pushState,
@@ -473,6 +476,9 @@ export function createDesktopTurns({
     }
 
     const agent = side?.agent ?? session.boot.agent;
+    if (!side && !edit && trimmed && !isAutomaticMessage(trimmed) && !agent.context.state.messages.some(message => message.getType() === 'human')) {
+      onFirstMessage?.(trimmed, agent);
+    }
     const signal = beginRun();
     localToolTurn = bridgeTools;
     let bridge: Awaited<ReturnType<typeof openTurnToolServer>> | undefined;

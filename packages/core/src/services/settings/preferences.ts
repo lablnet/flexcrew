@@ -62,6 +62,8 @@ const LANGUAGE_TAG_PATTERN = /^(?:auto|[A-Za-z]{2,3}(?:-[A-Za-z0-9]{1,8}){0,4})$
  */
 const AVATAR_PATH_PATTERN = /^(?:\/|[A-Za-z]:[\\/]|\\\\)[^\u0000-\u001f]*\.(?:png|jpe?g|gif|webp)$/i;
 export const preferencesSchema = z.object({
+  autoChatTitles: z.boolean().default(true),
+  chatTitleModel: z.string().trim().max(200).regex(/^$|^[A-Za-z0-9._-]+:[A-Za-z0-9._:\/-]+$/, 'Choose a provider:model or leave empty for automatic.').default(''),
   defaultMode: z.enum(['chat', 'cowork', 'build']).default('cowork'),
   temperature: z.number().min(0).max(2).default(0.2),
   effort: z.enum(['low', 'medium', 'high']).nullable().default(null),

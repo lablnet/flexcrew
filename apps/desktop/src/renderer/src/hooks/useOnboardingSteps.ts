@@ -1,6 +1,6 @@
 import { useCallback, useState } from 'react';
 
-export const ONBOARDING_STEPS = ['welcome', 'connect', 'try'] as const;
+export const ONBOARDING_STEPS = ['welcome', 'connect', 'preferences', 'try'] as const;
 export type OnboardingStep = typeof ONBOARDING_STEPS[number];
 
 /** Step navigation for the first-run flow. Clamped so it can never leave the known steps. */

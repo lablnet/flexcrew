@@ -169,3 +169,19 @@ waiting for discovery so its first prompt includes the available MCP tools.
 Cloud discovery tests use mocked responses; UI smoke tests use isolated temporary storage
 and mocked IPC. Native credential protection and Ollama installation detection should also
 be exercised on release builds for each operating system.
+
+### Automatic chat names
+
+General → **Automatically name new chats** is on by default. After the first text
+message in a new chat, a separate background request generates a short title and
+updates the sidebar immediately. A custom title is never overwritten. Slash commands,
+automatic follow-ups, Side Chat turns and chats with history off do not trigger naming.
+Only the first 2,000 characters of that first message are used, with no attachments,
+conversation history or tools. A failed naming request leaves the existing title intact.
+
+When enabled, **Model for chat names** offers your enabled API models. Leaving it on
+Automatic uses `openai:gpt-5.4-nano`, `anthropic:claude-haiku-5-5`, or
+`google:gemini-3.5-flash-lite`, according to the chat's provider. Ollama, local CLI agents
+and OpenAI-compatible providers use the chat's configured model. Automatic naming never
+switches to another provider after a failure. This setting is also shown during onboarding,
+after connecting a model and before the first-prompt screen.

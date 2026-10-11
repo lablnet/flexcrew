@@ -505,6 +505,7 @@ export interface AgentApi {
   cleanupWorktree: (sessionName: string, confirmedLoss?: unknown) => Promise<import('./worktree.js').WorktreeCleanupResult>;
   /** A suggested next message for the open chat (ghost text; never sent by itself). */
   onPromptSuggestion: (cb: (data: { sessionName: string; text: string }) => void) => () => void;
+  onSessionTitleChanged: (cb: (data: { sessionName: string; title: string }) => void) => () => void;
   skillRecorderState: () => Promise<import('./skillRecorder.js').SkillRecorderView>;
   skillRecorderStart: () => Promise<import('./skillRecorder.js').SkillRecorderStart>;
   skillRecorderNarrate: (text: string) => Promise<boolean>;

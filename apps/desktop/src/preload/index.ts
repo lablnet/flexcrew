@@ -518,6 +518,11 @@ const agentApi = {
   enableWorktree: (chat?: string) => ipcRenderer.invoke('worktree:enable', chat),
   cleanupWorktree: (sessionName: string, confirmedLoss?: unknown) => ipcRenderer.invoke('worktree:cleanup', sessionName, confirmedLoss),
   /** A suggested next message for the open chat (ghost text; never sent by itself). */
+  onSessionTitleChanged: (cb: (data: { sessionName: string; title: string }) => void) => {
+    const sub = (_: unknown, data: { sessionName: string; title: string }) => cb(data);
+    ipcRenderer.on('agent:session-title-changed', sub);
+    return () => ipcRenderer.removeListener('agent:session-title-changed', sub);
+  },
   onPromptSuggestion: (cb: (data: { sessionName: string; text: string }) => void) => {
     const sub = (_: unknown, data: { sessionName: string; text: string }) => cb(data);
     ipcRenderer.on('agent:prompt-suggestion', sub);

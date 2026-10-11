@@ -28,6 +28,13 @@ export class MemoryStore implements CodeIndexStore {
   }
 
   search(query: SymbolQuery): CodeSymbol[] { return structuredClone(selectCandidates(this.rows.flatMap(file => file.symbols), query)); }
+  allImports(): Array<{ path: string; imports: string[] }> { return this.rows.filter(file => file.imports.length).map(file => ({ path: file.path, imports: file.imports })); }
+
+  filesWithWord(word: string, limit: number): string[] {
+    const wanted = word.toLowerCase();
+    return this.rows.filter(file => file.identifiers?.some(name => name.toLowerCase() === wanted)).map(file => file.path).slice(0, Math.max(1, limit));
+  }
+
   symbolById(id: string): CodeSymbol | undefined { return structuredClone(this.rows.flatMap(file => file.symbols).find(symbol => symbol.id === id)); }
   symbolsOf(path: string): CodeSymbol[] { return structuredClone([...(this.files.get(path)?.symbols ?? [])].sort(byStart)); }
 

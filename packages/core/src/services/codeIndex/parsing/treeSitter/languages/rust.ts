@@ -6,6 +6,7 @@ export const rust: TreeSitterLanguage = {
   grammar: { package: 'tree-sitter-rust', file: 'tree-sitter-rust.wasm' },
   query: `
 (use_declaration) @import
+(mod_item name: (identifier) !body) @import
 
 (source_file (const_item name: (identifier) @name) @definition.variable)
 (declaration_list (const_item name: (identifier) @name) @definition.variable)

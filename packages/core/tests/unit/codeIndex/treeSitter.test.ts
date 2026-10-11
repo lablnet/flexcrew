@@ -105,7 +105,7 @@ describe('grammars', () => {
   it.each(cataloged)('%s: the installed grammar loads and accepts its query', async id => {
     expect(grammarFile(TREE_SITTER_LANGUAGES[id]!.grammar)).toBeDefined();
     // An empty file parses to no symbols; a query that names a node the grammar lacks would throw.
-    await expect(new TreeSitterParser().parse(id, 'empty', '')).resolves.toEqual({ symbols: [], imports: [] });
+    await expect(new TreeSitterParser().parse(id, 'empty', '')).resolves.toEqual({ symbols: [], imports: [], identifiers: [] });
   });
 
   it('lists the engine and every grammar for a host to ship', () => {

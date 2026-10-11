@@ -8,6 +8,8 @@ export const lua: TreeSitterLanguage = {
   id: 'lua',
   grammar: { package: '@tree-sitter-grammars/tree-sitter-lua', file: 'tree-sitter-lua.wasm' },
   query: `
+((function_call name: (identifier) @_function arguments: (arguments (string) @import)) (#eq? @_function "require"))
+
 (chunk (variable_declaration (assignment_statement (variable_list name: (identifier) @name))) @definition.variable)
 (chunk (assignment_statement (variable_list name: (identifier) @name)) @definition.variable)
 (chunk (variable_declaration (assignment_statement (variable_list name: (identifier) @name) (expression_list value: (function_definition)))) @definition.function)

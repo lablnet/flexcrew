@@ -77,6 +77,20 @@ Symbol ids are stable: a hash of the file, the kind and the qualified name, with
 
 The TypeScript and JavaScript parser reports functions, methods, constructors, accessors, classes, interfaces, enums, type aliases, namespaces, class properties, and constants and properties that hold a function (as functions). A variable is reported only at the top of a file or a namespace, not inside a function, a block or a loop header, so a search for `result` does not find every local called that.
 
+### Imports and references
+
+`code_index` can answer three more questions, all from what the index already holds:
+
+- `imports` (a path): what a file imports. Imports that name a file of the project are listed with that file (`kind: relative` when the path says exactly where, `inferred` when it was matched by name); the rest (libraries, the standard library, anything ambiguous) are listed as written.
+- `importers` (a path): the project files that import it. For a Go package or a Java or Scala wildcard import, any file of the package counts.
+- `references` (a `symbol_id`, or a plain `name`): lines that use a name, with the file, line and the line's text.
+
+**Imports** (`resolution/imports.ts`). Each parser reports what a file imports as written (a module specifier, or the import statement's text), including `require('x')` and `import('x')` calls in TypeScript and JavaScript, `require` in Lua and `mod x;` in Rust. A resolver per language turns that into project files: TypeScript and JavaScript (`./a.js` finds `a.ts`, a folder finds its `index`, a workspace path such as `@scope/pkg/sub/file.js` is matched by its path inside the project), Python (relative imports, packages, and a name imported from a package that is a module), Go (a package is all its non-test files, matched from the end of the import path), Java, Kotlin and Scala (classes, wildcards, Scala's braces), C and C++ (beside the file first, then by the end of the path), Ruby, PHP (a namespace without its vendor and source folders), Lua, Rust (`mod` and `crate::` paths), Dart and Haskell. C#, Swift and R imports name namespaces or modules, not files, so they stay as written. A name matched against the project's files is used only when one file is clearly the one (the nearest if several share the name, nothing if two are equally near), so an inferred import can be wrong but never guesses between equals. The graph in both directions is built from the stored imports when first asked for and dropped whenever the index changes, so it cannot disagree with the files.
+
+On this repository (about 2,500 source files): 5,999 TypeScript import edges are exact paths, 1,136 more are matched by workspace path, and 2,815 stay external (libraries and `node:` modules).
+
+**References** (`references`). Every file's index entry includes the distinct names it uses (3 or more characters; taken from the syntax tree, so names inside strings and comments are not included, and keywords are not names), kept in an FTS5 word index with underscores and `$` as part of a word. A reference search for a symbol reads, in this order, its own file (`via: same-file`), the files that import it (`imports-definition`), and the other files that use the same name (`same-name`), up to 200 files, and lists the lines of their current source that contain the name as a whole word in the same case, skipping comment-only lines and the declaration line. It does not know scopes or types: a `same-name` result may be an unrelated symbol that shares the name, and `imports-definition` is the safer signal. At most five lines per file and 30 in all are returned unless more are asked for (up to 100), and the total is reported. The benchmark checks the files it reads against the files found by parsing every file again: on four symbols of this repository every file that uses the name is found (recall 100%), in 3 to 25 ms.
+
 ### Keeping the index current
 
 There are two kinds of pass, and only one runs at a time.

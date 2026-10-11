@@ -1,6 +1,7 @@
 import type * as TreeSitter from 'web-tree-sitter';
 import type { ParsedCode } from '../../types.js';
 import { extractSymbols } from './extract.js';
+import { collectIdentifiers } from './identifiers.js';
 import { engineFile, grammarFile } from './grammarFiles.js';
 import { TREE_SITTER_LANGUAGES } from './languages/index.js';
 
@@ -33,8 +34,12 @@ export class TreeSitterParser {
       parser.setLanguage(loaded.language);
       const tree = parser.parse(source);
       if (!tree) return undefined;
-      try { return extractSymbols(loaded.query.matches(tree.rootNode), source, filename, languageId); }
-      finally { tree.delete(); }
+      try {
+        const parsed = extractSymbols(loaded.query.matches(tree.rootNode), source, filename, languageId);
+        const cursor = tree.walk();
+        try { return { ...parsed, identifiers: collectIdentifiers(cursor, source) }; }
+        finally { cursor.delete(); }
+      } finally { tree.delete(); }
     } finally { parser.delete(); }
   }
 

@@ -8,6 +8,7 @@ import { currentToolSignal } from '../agent/interrupt.js';
 import { sshOptionsFor } from '../remote/askpass.js';
 import { nodeRemoteExec } from '../remote/remoteExec.js';
 import { transportProblem } from '../remote/remotePosix.js';
+import type { RemoteConnection } from '../remote/connection.js';
 
 export interface ServerShellResult {
   code: number;
@@ -20,6 +21,8 @@ export interface ServerShell {
   readonly machine: string;
   /** Where it is: `user@host` for ssh, `WSL <distro>` for WSL. */
   readonly address: string;
+  /** The saved machine's id (`conn-…`), for what is kept per machine such as log watches. */
+  readonly machineId: string;
   run(line: string, options?: { input?: string; timeoutMs?: number }): Promise<ServerShellResult>;
 }
 
@@ -32,13 +35,14 @@ const OUTPUT_CHARS = 200_000;
 
 export const NO_MACHINE = '[ERROR] This chat is not connected to a machine. Start a Server chat on one of your saved machines.';
 
-/** Runs on the machine in `config.remote` (in its home folder), with the chat's stop signal. */
-export const remoteServerShell: ServerShellFactory = (config) => {
-  const remote = config.remote;
-  if (!remote) return null;
-  const { connection } = remote;
+/**
+ * Runs on a saved machine, in the signed-in user's home, with the running tool's stop signal (none
+ * outside a tool, for instance in a log watch check).
+ */
+export function serverShellForConnection(connection: RemoteConnection): ServerShell {
   return {
     machine: connection.name,
+    machineId: connection.id,
     address: connection.kind === 'wsl' ? `WSL ${connection.host}` : `${connection.user ? `${connection.user}@` : ''}${connection.host}`,
     async run(line, options = {}) {
       try {
@@ -55,7 +59,10 @@ export const remoteServerShell: ServerShellFactory = (config) => {
       }
     },
   };
-};
+}
+
+/** The shell for the machine in `config.remote`, or null for a chat on this computer. */
+export const remoteServerShell: ServerShellFactory = (config) => (config.remote ? serverShellForConnection(config.remote.connection) : null);
 
 /** Told when `sudo -n` refuses because it would have to ask for a password. */
 export const SUDO_NEEDS_PASSWORD =

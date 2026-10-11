@@ -42,3 +42,10 @@ export const SERVER_WRITE_FILE_DESCRIPTION =
   'and the file keeps its owner and mode. Symbolic links are followed, so the real file is changed and the link stays. ' +
   'The folder must exist. Private keys, password files, sudoers, passwd and group are refused. ' +
   'Check the program\'s config afterwards (for example nginx -t) before reloading it. ' + SUDO;
+
+export const SERVER_WATCH_LOGS_DESCRIPTION =
+  'Log watches for this machine: FlexCrew checks a service\'s journal or a log file at a fixed interval, without using the model, ' +
+  'and alerts the user (a notification and a list in the app) when a new line contains one of the phrases. ' +
+  'list shows this machine\'s watches and their recent alerts. add needs service or file, phrases (1 to 10 plain-text phrases, matched without case, ' +
+  'for example ["out of memory", "segfault"]) and optionally every_minutes (5 to 1440, default 15); the user approves it, ' +
+  'and only lines written after it is added are checked. remove needs id. ' + SUDO;

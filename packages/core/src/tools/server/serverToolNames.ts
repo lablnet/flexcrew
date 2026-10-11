@@ -11,4 +11,5 @@ export const SERVER_TOOL_NAMES = [
   'server_packages',
   'server_read_file',
   'server_write_file',
+  'server_watch_logs',
 ] as const;

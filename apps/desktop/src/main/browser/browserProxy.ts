@@ -67,7 +67,12 @@ export async function configureDataHubProxy(
   config?: DataHubProxyConfig,
   onAuthFailure: (error: Error) => void = () => {}
 ): Promise<void> {
-  if (!config) return;
+  if (!config) {
+    // A reopened browser may reuse a partition previously configured with a proxy.
+    await contents.session.setProxy({ mode: 'direct' });
+    await contents.session.closeAllConnections();
+    return;
+  }
   const attempts = new Map<string, number>();
   contents.on('did-start-navigation', (_event, _url, inPlace, mainFrame) => {
     if (mainFrame && !inPlace) attempts.clear();

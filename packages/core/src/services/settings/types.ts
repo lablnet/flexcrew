@@ -1,3 +1,4 @@
+import { storedBrowserProxies, type BrowserProxyList } from './browserProxies.js';
 import { z } from 'zod';
 import { preferencesSchema, type DesktopPreferences, type PreferenceSecretIds } from './preferences.js';
 
@@ -46,6 +47,7 @@ export const providerSettingsSchema = z.object({
 export type ProviderSettings = z.infer<typeof providerSettingsSchema>;
 export const settingsSchema = z.object({
   version: z.literal(1),
+  browserProxies: storedBrowserProxies.optional(),
   revision: z.number().int().nonnegative(),
   defaultProvider: z.enum(providerIds).optional(),
   providers: z.array(providerSettingsSchema).max(providerIds.length),
@@ -82,6 +84,7 @@ export interface SettingsSnapshot {
   storagePath: string;
   preferences: Omit<DesktopPreferences, PreferenceSecretIds>;
   hasProxyPassword: boolean;
+  browserProxies?: BrowserProxyList;
   /** A market price provider key is saved (the key itself never leaves the host). */
   hasMarketApiKey: boolean;
 }

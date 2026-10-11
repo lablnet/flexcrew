@@ -112,7 +112,11 @@ General, Agent & generation, Permissions & workspace, Browser & network, and Adv
 sections expose saved configuration for generation limits, context compaction, instruction
 prompts, tool allow/block lists, workspace access, browser timeouts, encrypted proxy
 authentication, and native VM paths. Generation changes apply between turns. Workspace
-access changes apply to newly opened chats; proxy changes apply to newly opened tabs.
+access changes apply to newly opened chats. In Browser & network, save any number of named
+proxy profiles, choose one active proxy, or select No proxy while retaining the saved list.
+Passwords are encrypted and existing single-proxy settings are retained as an Existing proxy
+profile. Proxies apply only to DataHub’s built-in browser; Connected Chrome uses Chrome’s
+own proxy settings. Close and reopen the built-in browser after saving proxy changes.
 
 General controls are exercised by `test:general-settings` against actual Electron startup
 and model turns using an isolated local API fixture. Start in applies on the next launch.

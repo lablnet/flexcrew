@@ -282,3 +282,49 @@ describe('Desktop credentials', () => {
     ).toThrow();
   });
 });
+
+describe('Saved browser proxies', () => {
+  const first = { id: 'a2379e4b-52d8-41a9-9dba-37248f9b26a1', name: 'Research', url: 'http://proxy.example:8080', username: 'user', bypass: 'localhost' };
+  const second = { ...first, id: 'c6e51b1e-f63e-4718-81f2-bd789b1f84df', name: 'Backup', url: 'https://backup.example:443' };
+  it('saves multiple profiles, switches and disables routing, and keeps secrets out of snapshots', () => {
+    const service = makeService();
+    let snapshot = service.snapshot();
+    snapshot = service.savePreferences({ ...snapshot.preferences, revision: snapshot.revision, browserProxies: { activeId: first.id, profiles: [{ ...first, password: 'secret-one' }, { ...second, password: 'secret-two' }] } });
+    expect(service.proxySettings()).toMatchObject({ url: first.url, password: 'secret-one' });
+    expect(JSON.stringify(snapshot)).not.toContain('secret-one');
+    expect(snapshot.browserProxies?.profiles).toHaveLength(2);
+    const profiles = snapshot.browserProxies!.profiles;
+    snapshot = service.savePreferences({ ...snapshot.preferences, revision: snapshot.revision, browserProxies: { activeId: second.id, profiles } });
+    const restored = new DesktopSettingsService(service.store, new CredentialStore(service.store.directory, backend));
+    expect(restored.proxySettings()).toMatchObject({ url: second.url, password: 'secret-two' });
+    snapshot = restored.savePreferences({ ...snapshot.preferences, revision: snapshot.revision, browserProxies: { activeId: null, profiles } });
+    expect(restored.proxySettings()).toEqual({});
+    expect(snapshot.browserProxies?.profiles).toHaveLength(2);
+  });
+  it('migrates a legacy proxy without losing its password and clears it on address edits', () => {
+    const service = makeService();
+    let snapshot = service.snapshot();
+    const passwordId = service.credentialVault().put('legacy-secret', false);
+    service.store.save({ ...service.read(), preferences: { ...service.read().preferences, proxyUrl: first.url, proxyUsername: first.username, proxyPasswordId: passwordId } }, snapshot.revision);
+    snapshot = service.snapshot();
+    const catalog = snapshot.browserProxies!;
+    snapshot = service.savePreferences({ ...snapshot.preferences, revision: snapshot.revision, browserProxies: catalog });
+    expect(service.proxySettings().password).toBe('legacy-secret');
+    expect(service.read().preferences.proxyPasswordId).toBeUndefined();
+    service.savePreferences({ ...snapshot.preferences, revision: snapshot.revision, browserProxies: { ...catalog, profiles: catalog.profiles.map(profile => ({ ...profile, url: second.url })) } });
+    expect(service.proxySettings().password).toBeUndefined();
+    expect(service.credentialVault().has(passwordId)).toBe(false);
+  });
+  it('rejects invalid selections and duplicate ids and rolls back failed secret writes', () => {
+    const service = makeService();
+    const snapshot = service.snapshot();
+    const save = (browserProxies: NonNullable<Parameters<typeof service.savePreferences>[0]['browserProxies']>) => service.savePreferences({ ...snapshot.preferences, revision: snapshot.revision, browserProxies });
+    expect(() => save({ activeId: second.id, profiles: [first] })).toThrow();
+    expect(() => save({ activeId: first.id, profiles: [first, first] })).toThrow();
+    const remove = vi.spyOn(service.credentialVault(), 'remove');
+    expect(() => save({ activeId: first.id, profiles: [{ ...first, password: 'new-secret' }, { ...second, username: '', password: 'invalid' }] })).toThrow('username');
+    expect(remove).toHaveBeenCalledOnce();
+    expect(service.snapshot().revision).toBe(snapshot.revision);
+    expect(service.proxySettings()).toEqual({});
+  });
+});

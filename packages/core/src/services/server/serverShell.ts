@@ -24,6 +24,8 @@ export interface ServerShell {
   readonly address: string;
   /** The saved machine's id (`conn-…`), for what is kept per machine such as log watches. */
   readonly machineId: string;
+  /** The signed-in user's home there, when the chat knows it (backups of changed files go under it). */
+  readonly home?: string;
   run(line: string, options?: { input?: string; timeoutMs?: number }): Promise<ServerShellResult>;
 }
 
@@ -40,9 +42,10 @@ export const NO_MACHINE = '[ERROR] This chat is not connected to a machine. Star
  * Runs on a saved machine, in the signed-in user's home, with the running tool's stop signal (none
  * outside a tool, for instance in a log watch check).
  */
-export function serverShellForConnection(connection: RemoteConnection): ServerShell {
+export function serverShellForConnection(connection: RemoteConnection, home?: string): ServerShell {
   return {
     machine: connection.name,
+    ...(home ? { home } : {}),
     machineId: connection.id,
     address: connection.kind === 'wsl' ? `WSL ${connection.host}` : `${connection.user ? `${connection.user}@` : ''}${connection.host}`,
     async run(line, options = {}) {
@@ -63,7 +66,7 @@ export function serverShellForConnection(connection: RemoteConnection): ServerSh
 }
 
 /** The shell for the machine in `config.remote`, or null for a chat on this computer. */
-export const remoteServerShell: ServerShellFactory = (config) => (config.remote ? serverShellForConnection(config.remote.connection) : null);
+export const remoteServerShell: ServerShellFactory = (config) => (config.remote ? serverShellForConnection(config.remote.connection, config.remote.folder) : null);
 
 /** Told when `sudo -n` refuses because it would have to ask for a password. */
 export const SUDO_NEEDS_PASSWORD =

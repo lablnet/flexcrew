@@ -186,12 +186,13 @@ describe('packages', () => {
 const hasSh = spawnSync('sh', ['-c', 'command -v mktemp'], { encoding: 'utf8' }).status === 0;
 
 /** A machine that is this computer's shell, so the file lines really run. */
-function localMachine(): { factory: ServerShellFactory; lines: string[] } {
+function localMachine(home?: string): { factory: ServerShellFactory; lines: string[] } {
   const lines: string[] = [];
   const shell: ServerShell = {
     machine: 'Local box',
     address: 'me@local',
     machineId: 'conn-0000000c',
+    ...(home ? { home } : {}),
     async run(line, options = {}) {
       lines.push(line);
       const result = spawnSync('sh', ['-c', line], { input: options.input, encoding: 'utf8' });
@@ -216,7 +217,7 @@ describe.skipIf(!hasSh)('server_write_file in a real shell', () => {
   const at = (name: string) => path.join(local, name);
 
   const tool = () => {
-    const machine = localMachine();
+    const machine = localMachine(`${dir}/home`);
     const write = new ServerWriteFileTool(machine.factory);
     write.now = () => new Date('2026-12-02T10:00:00Z');
     return { write, lines: machine.lines };
@@ -228,7 +229,10 @@ describe.skipIf(!hasSh)('server_write_file in a real shell', () => {
     const { write } = tool();
     const result = await write.invoke({ path: file, edits: [{ find: 'PORT=3000', replace: 'PORT=8080' }] });
     expect(fs.readFileSync(at('app.env'), 'utf8')).toBe('PORT=8080\nDB_PASSWORD=hunter2\n');
-    expect(fs.readFileSync(at('app.env.flexcrew-bak-20261202-100000'), 'utf8')).toBe('PORT=3000\nDB_PASSWORD=hunter2\n');
+    const kept = fs.readdirSync(path.join(local, 'home', '.flexcrew-backups'));
+    expect(kept).toHaveLength(1);
+    expect(kept[0]).toMatch(/app\.env\.20261202-100000$/);
+    expect(fs.readFileSync(path.join(local, 'home', '.flexcrew-backups', kept[0]!), 'utf8')).toBe('PORT=3000\nDB_PASSWORD=hunter2\n');
     expect(approvals[0]!.type).toBe('server_change');
     expect(approvals[0]!.details).toContain(`Change the file ${file} on Local box`);
     expect(approvals[0]!.details).toContain('-PORT=3000');

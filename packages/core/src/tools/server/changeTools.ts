@@ -165,7 +165,8 @@ export class ServerWriteFileTool extends ServerTool<typeof writeSchema> {
     if (Buffer.byteLength(after, 'utf8') > SERVER_FILE_LIMIT_BYTES) throw new ServerInputError(`The new file would be larger than ${SERVER_FILE_LIMIT_BYTES / 1024} KB.`);
     if (before === after) return `No change: ${file} already has that content.`;
 
-    const backup = before === null ? null : backupPath(file, this.now());
+    if (before !== null && !shell.home) return '[ERROR] The home folder on this machine is not known, so no backup of the file can be kept. Nothing was written.';
+    const backup = before === null ? null : backupPath(file, this.now(), shell.home!);
     const line = writeFileLine(file, backup);
     // The user sees the real difference; the model only ever sees it masked.
     const diff = diffBody(file, before ?? '', after);

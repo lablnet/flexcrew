@@ -113,10 +113,17 @@ export function pathKindLine(file: string): string {
   return `if [ -f ${f} ]; then echo file; elif [ -e ${f} ]; then echo other; else echo none; fi`;
 }
 
-/** Where `server_write_file` keeps the previous version: beside the file, named after the time of the change. */
-export function backupPath(file: string, now: Date): string {
+/** The folder in the user's home on the machine where `server_write_file` keeps previous versions. */
+export const BACKUP_FOLDER = '.flexcrew-backups';
+
+/**
+ * Where `server_write_file` keeps the previous version: in `~/.flexcrew-backups/`, never beside the
+ * file, because services load whole folders (nginx `sites-enabled/*`, `logrotate.d/*`) and would read
+ * a backup there as a second config. The name is the file's path with `/` as `%`, then the time.
+ */
+export function backupPath(file: string, now: Date, home: string): string {
   const stamp = now.toISOString().replace(/[-:]/g, '').replace(/\..*$/, '').replace('T', '-');
-  return `${file}.flexcrew-bak-${stamp}`;
+  return `${home}/${BACKUP_FOLDER}/${file.slice(1).replace(/\//g, '%')}.${stamp}`;
 }
 
 /**
@@ -131,7 +138,9 @@ export function backupPath(file: string, now: Date): string {
 export function writeFileLine(file: string, backup: string | null): string {
   const f = shellQuote(file);
   const dir = shellQuote(path.posix.dirname(file));
-  const keep = backup ? `cp -p -- ${f} ${shellQuote(backup)} || { echo 'Could not keep a backup of the file, so nothing was written.' >&2; exit 6; }; ` : '';
+  const keep = backup
+    ? `{ (umask 077 && mkdir -p -- ${shellQuote(path.posix.dirname(backup))}) && cp -p -- ${f} ${shellQuote(backup)}; } || { echo 'Could not keep a backup of the file, so nothing was written.' >&2; exit 6; }; `
+    : '';
   const write = `t=$(mktemp ${dir}/.flexcrew-XXXXXX) && { if [ -f ${f} ]; then cp -p -- ${f} "$t"; else chmod 644 "$t"; fi; } && ` +
     `cat > "$t" && mv -f -- "$t" ${f} || { rm -f -- "$t"; exit 5; }`;
   return `[ -d ${dir} ] || { echo 'The folder does not exist on the machine.' >&2; exit 2; }; ${keep}${write}`;

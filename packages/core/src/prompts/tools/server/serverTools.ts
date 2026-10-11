@@ -38,7 +38,7 @@ export const SERVER_WRITE_FILE_DESCRIPTION =
   'Change a text file on the machine by its full path. Prefer edits: a list of { find, replace } pairs, each find copied exactly from the file and found exactly once; ' +
   'they are applied to the real file, so values shown to you as [hidden] are kept as they are. ' +
   'Use content (the whole new file) only for a new file or a short file you have read in full and that has no [hidden] values. ' +
-  'The user approves the change after seeing the difference. The previous version is kept next to the file as <file>.flexcrew-bak-<time>, ' +
+  'The user approves the change after seeing the difference. The previous version is kept in ~/.flexcrew-backups/ on the machine (the path with / as %, then the time), ' +
   'and the file keeps its owner and mode. Symbolic links are followed, so the real file is changed and the link stays. ' +
   'The folder must exist. Private keys, password files, sudoers, passwd and group are refused. ' +
   'Check the program\'s config afterwards (for example nginx -t) before reloading it. ' + SUDO;

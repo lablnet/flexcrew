@@ -170,8 +170,8 @@ describe('server command lines', () => {
     expect(processesLine({ sort: 'cpu', limit: 5, ports: true })).toContain("echo '### ports'");
   });
 
-  it('names backups after the time of the change', () => {
-    expect(backupPath('/etc/nginx/nginx.conf', new Date('2026-12-02T09:08:07.123Z'))).toBe('/etc/nginx/nginx.conf.flexcrew-bak-20261202-090807');
+  it('keeps backups in a folder of the home, never beside the file (services load whole folders), named after the path and time', () => {
+    expect(backupPath('/etc/nginx/nginx.conf', new Date('2026-12-02T09:08:07.123Z'), '/home/deploy')).toBe('/home/deploy/.flexcrew-backups/etc%nginx%nginx.conf.20261202-090807');
   });
 });
 
@@ -187,13 +187,14 @@ describe.skipIf(!hasSh)('server file lines in a real shell', () => {
     const file = `${dir}/site.conf`;
     fs.writeFileSync(file, 'old\n');
     fs.chmodSync(file, 0o640);
-    const backup = `${file}.flexcrew-bak-1`;
+    const backup = `${dir}/home/.flexcrew-backups/site.conf.1`;
     const result = sh(writeFileLine(file, backup), 'new\n');
     expect(result.status, result.stderr).toBe(0);
     expect(fs.readFileSync(file, 'utf8')).toBe('new\n');
     expect(fs.readFileSync(backup, 'utf8')).toBe('old\n');
     if (process.platform !== 'win32') expect(fs.statSync(file).mode & 0o777).toBe(0o640);
     expect(fs.readdirSync(dir).filter(name => name.startsWith('.flexcrew-'))).toEqual([]);
+    expect(fs.readdirSync(dir).sort()).toEqual(['home', 'site.conf'], 'Nothing is left beside the file');
   });
 
   it('creates a new file and refuses a folder that does not exist', () => {

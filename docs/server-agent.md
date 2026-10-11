@@ -31,8 +31,9 @@ It is not meant as any of the following.
   package, changing a file (you see the difference first), adding or removing a log watch. These
   approvals are never remembered and the Desktop Crew cannot answer them. Other commands the agent
   runs go through the normal shell approval and your permission mode.
-- **Files** it changes keep their owner and mode, and the previous version stays next to the file as
-  `<file>.flexcrew-bak-<time>`. Private keys and password files are never read. Values that look
+- **Files** it changes keep their owner and mode, and the previous version is kept in
+  `~/.flexcrew-backups/` on the machine (named after the file's path and the time). Not beside the
+  file, because services such as nginx load every file in their config folders. Private keys and password files are never read. Values that look
   like passwords or tokens are shown to the agent as `[hidden]`, and edits are applied to the real
   file, so those values stay as they are.
 - **Root.** The agent tries without sudo first and asks for sudo only when a command lacks rights.

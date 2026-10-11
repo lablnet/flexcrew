@@ -8,6 +8,18 @@ const PARSE_TIMEOUT_MS = 15_000;
 const WORKER_HEAP_MB = 128;
 
 /**
+ * The parser could not read this one file: it reported an error, ran out of time or memory. The
+ * same file always fails the same way, so the index records it and moves on. Any other failure
+ * (the worker cannot start, it dies) says nothing about one file and is thrown as it is.
+ */
+export class FileParseError extends Error {
+  constructor(path: string, readonly reason: string) {
+    super(`${path}: ${reason}`);
+    this.name = 'FileParseError';
+  }
+}
+
+/**
  * Parses files in one worker thread, so a slow or huge file never blocks the caller's thread and
  * running out of memory ends only the worker. A reconciliation reuses the worker, so starting it
  * and loading a parser is paid once, not once per file.
@@ -22,7 +34,8 @@ export class ParserWorker {
   /**
    * Parse one file. Rejects when the language is not cataloged, the parser fails, the worker dies,
    * the time limit passes or `signal` aborts; every failure but a parser error also stops the
-   * worker, and the next call starts a fresh one.
+   * worker, and the next call starts a fresh one. A failure that belongs to this file alone is a
+   * `FileParseError`.
    */
   async parse(path: string, source: string, signal?: AbortSignal): Promise<ParsedCode> {
     signal?.throwIfAborted();
@@ -41,14 +54,14 @@ export class ParserWorker {
         if (error) reject(error); else resolve(value!);
       };
       const abort = () => finish(signal?.reason ?? new Error('Indexing cancelled'));
-      const timer = setTimeout(() => finish(new Error(`Parser timed out: ${path}`)), PARSE_TIMEOUT_MS);
+      const timer = setTimeout(() => finish(new FileParseError(path, 'the parser timed out')), PARSE_TIMEOUT_MS);
       const message = (response: ParseResponse) => {
         // A reply to an earlier request that was given up on must not answer this one.
         if (response.id !== id) return;
-        if ('error' in response) finish(new Error(response.error), undefined, true);
+        if ('error' in response) finish(new FileParseError(path, response.error), undefined, true);
         else finish(undefined, response.value);
       };
-      const failure = (error: Error) => finish(error);
+      const failure = (error: Error & { code?: string }) => finish(error.code === 'ERR_WORKER_OUT_OF_MEMORY' ? new FileParseError(path, 'the parser ran out of memory') : error);
       const exited = (code: number) => finish(new Error(`Parser exited (${code})`));
       worker.on('message', message);
       worker.once('error', failure);
@@ -67,6 +80,13 @@ export class ParserWorker {
   private start(): Worker {
     const { file, sourceLoader } = this.launch();
     const options = { execArgv: [], resourceLimits: { maxOldGenerationSizeMb: WORKER_HEAP_MB } };
+    const worker = this.create(file, sourceLoader, options);
+    // A parser that is kept warm between runs must never keep the process alive on its own.
+    worker.unref();
+    return worker;
+  }
+
+  private create(file: URL, sourceLoader: URL | undefined, options: { execArgv: string[]; resourceLimits: { maxOldGenerationSizeMb: number } }): Worker {
     if (!sourceLoader) return new Worker(file, options);
     // Registering the loader from inside the worker works on every Node version we run on; passing
     // it as a Node option does not reach the worker under Electron's Node.

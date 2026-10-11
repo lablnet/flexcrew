@@ -68,6 +68,10 @@ await controlCodeIndex(ws, 'enable'); await codeIndexFor(ws).refresh();
 const coldIndexMs = performance.now() - start;
 const indexed = codeIndexFor(ws).status();
 const cacheDirectory = path.join(temporary, 'home', 'projects', getProjectSlug(ws.canonicalPath(ws.root)), 'code-index');
+// An unchanged project is the common case: every query and every watcher event ends in one of these.
+const unchangedTimes: number[] = [];
+for (let run = 0; run < 3; run++) { const unchangedStart = performance.now(); await codeIndexFor(ws).refresh(); unchangedTimes.push(performance.now() - unchangedStart); }
+const unchangedRefreshMs = unchangedTimes.sort((a, b) => a - b)[1]!;
 const indexDiskBytes = fs.readdirSync(cacheDirectory).reduce((sum, file) => sum + fs.statSync(path.join(cacheDirectory, file)).size, 0);
 
 try {
@@ -109,18 +113,24 @@ try {
   if (!repository) fs.appendFileSync(path.join(root, multilingual ? 'added.ts' : 'queue.ts'), '\nexport function addedAfterIndexing() { return true; }\n');
   const updated = repository ? null : await codeIndexFor(ws).search('addedAfterIndexing');
   const incrementalUpdateMs = performance.now() - updateStart;
+  // The same kind of edit followed by a watcher's way: look at the one path that changed.
+  const pathFile = multilingual ? 'added.ts' : 'queue.ts';
+  const pathStart = performance.now();
+  if (!repository) { fs.appendFileSync(path.join(root, pathFile), '\nexport function addedThroughPath() { return true; }\n'); await codeIndexFor(ws).refreshPaths([pathFile]); }
+  const pathUpdateMs = performance.now() - pathStart;
+  const pathUpdated = repository ? null : await codeIndexFor(ws).search('addedThroughPath');
   const summary = summarizeRetrieval(rows);
-  const report: Record<string, unknown> = { kind: 'deterministic-retrieval', corpus: repository ? 'FlexCrew working repository (read only)' : multilingual ? 'multi-language declaration fixtures' : 'generated fixture', createdAt: new Date().toISOString(), environment: { node: process.versions.node, electron: process.versions.electron, platform: process.platform, arch: process.arch }, corpusHash, repetitions, tokenizer: 'cl100k_base', baseline: 'Actual symbol_search, text_search fallback when needed, and read_file with a 60-line window', coldIndexMs, indexedFiles: indexed.files, indexedSymbols: indexed.symbols, indexDiskBytes, processRssBytes: process.memoryUsage().rss, memoryBasis: 'Whole benchmark process snapshot, including tokenizer and tools; not isolated index overhead.', incrementalUpdateMs: repository ? null : incrementalUpdateMs, incrementalUpdatePassed: updated ? updated.length === 1 : null, summary, rows };
+  const report: Record<string, unknown> = { kind: 'deterministic-retrieval', corpus: repository ? 'FlexCrew working repository (read only)' : multilingual ? 'multi-language declaration fixtures' : 'generated fixture', createdAt: new Date().toISOString(), environment: { node: process.versions.node, electron: process.versions.electron, platform: process.platform, arch: process.arch }, corpusHash, repetitions, tokenizer: 'cl100k_base', baseline: 'Actual symbol_search, text_search fallback when needed, and read_file with a 60-line window', coldIndexMs, indexedFiles: indexed.files, indexedSymbols: indexed.symbols, skippedFiles: indexed.skipped, failedFiles: indexed.failed, unchangedRefreshMs, pathUpdateMs: repository ? null : pathUpdateMs, pathUpdatePassed: pathUpdated ? pathUpdated.length === 1 : null, indexDiskBytes, processRssBytes: process.memoryUsage().rss, memoryBasis: 'Whole benchmark process snapshot, including tokenizer and tools; not isolated index overhead.', incrementalUpdateMs: repository ? null : incrementalUpdateMs, incrementalUpdatePassed: updated ? updated.length === 1 : null, summary, rows };
   if (args.includes('--agent')) {
     const { runAgentBenchmarks } = await import('./code-index-agent-benchmark.js');
     report.agent = await runAgentBenchmarks(temporary, repetitions, option('--model', ''));
   }
   fs.mkdirSync(output, { recursive: true });
   fs.writeFileSync(path.join(output, 'results.json'), JSON.stringify(report, null, 2));
-  fs.writeFileSync(path.join(output, 'results.md'), retrievalMarkdown(rows).replace('a generated fixture corpus', repository ? 'the FlexCrew working repository' : 'a generated fixture corpus') + `\nInitial index: ${coldIndexMs.toFixed(2)} ms. Incremental update: ${repository ? 'not run on the working repository' : incrementalUpdateMs.toFixed(2) + ' ms'}.\n` + (report.agent ? `\n## Agent coding runs\n\nProvider-reported token counts and estimated costs, plus hidden acceptance results, are recorded per run in results.json.\n\n\`\`\`json\n${JSON.stringify(report.agent, null, 2)}\n\`\`\`\n` : ''));
-  console.log(JSON.stringify({ output, summary, coldIndexMs, incrementalUpdateMs }, null, 2));
+  fs.writeFileSync(path.join(output, 'results.md'), retrievalMarkdown(rows).replace('a generated fixture corpus', repository ? 'the FlexCrew working repository' : 'a generated fixture corpus') + `\nInitial index: ${coldIndexMs.toFixed(2)} ms. Refresh of an unchanged project: ${unchangedRefreshMs.toFixed(2)} ms (median of 3). Incremental update: ${repository ? 'not run on the working repository' : incrementalUpdateMs.toFixed(2) + ' ms, one changed path: ' + pathUpdateMs.toFixed(2) + ' ms'}.\nFiles skipped: ${indexed.skipped}, files the parser failed on: ${indexed.failed}.\n` + (report.agent ? `\n## Agent coding runs\n\nProvider-reported token counts and estimated costs, plus hidden acceptance results, are recorded per run in results.json.\n\n\`\`\`json\n${JSON.stringify(report.agent, null, 2)}\n\`\`\`\n` : ''));
+  console.log(JSON.stringify({ output, summary, coldIndexMs, unchangedRefreshMs, incrementalUpdateMs, pathUpdateMs }, null, 2));
   const agents = report.agent as Array<{ success: boolean }> | undefined;
-  if (rows.some(row => !row.success) || (updated && updated.length !== 1) || agents?.some(row => !row.success)) process.exitCode = 1;
+  if (rows.some(row => !row.success) || (updated && updated.length !== 1) || (pathUpdated && pathUpdated.length !== 1) || agents?.some(row => !row.success)) process.exitCode = 1;
 } finally {
   await codeIndexFor(ws).stop();
   fs.rmSync(temporary, { recursive: true, force: true });

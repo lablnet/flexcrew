@@ -29,6 +29,7 @@ export function ProjectPane({ sessionName, visible, onClose }: { sessionName: st
           {status.error && <p role="alert" className="text-xs text-rose-300">{status.error}</p>}
           {status.state === 'unsupported' && <p className="text-xs text-subtle">Remote projects use ordinary search.</p>}
           {status.skipped > 0 && <p className="text-xs text-subtle">{status.skipped} files were skipped. Ordinary search remains available.</p>}
+          {status.failed > 0 && <p className="text-xs text-subtle">{status.failed} files could not be parsed and have no symbols. Ordinary search still finds them.</p>}
           <div className="flex flex-wrap gap-2"><Button disabled={busy || !status.enabled || status.state === 'indexing'} onClick={() => void rebuild()}>Rebuild index</Button><Button disabled={busy || status.state === 'unsupported'} onClick={() => void remove()}>Delete project index</Button></div>
           <p className="m-0 text-xs text-subtle">Deleting the index pauses indexing for this project. Other projects are unaffected.</p>
         </div>

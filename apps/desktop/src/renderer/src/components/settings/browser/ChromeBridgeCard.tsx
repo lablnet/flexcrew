@@ -49,7 +49,7 @@ export function ChromeBridgeCard({
           }`}
         >
           <span className={`h-2 w-2 rounded-full ${connected ? 'bg-emerald-400' : 'bg-subtle-dim'}`} />
-          {connected ? 'Chrome connected' : 'Chrome disconnected'}
+          {status === null ? 'Checking Chrome connection…' : connected ? 'Chrome connected' : 'Chrome disconnected'}
         </span>
       </div>
 
@@ -89,7 +89,7 @@ export function ChromeBridgeCard({
 
       <div className="rounded-lg border border-white/[0.08] bg-surface-input p-3.5 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-medium text-white">Native Messaging Host Setup</span>
+          <span className="text-xs font-medium text-white">Native Messaging Host</span>
           {status?.nativeHostInstalled && (
             <span className="text-xs text-emerald-300">
               Installed for {status.installedBrowsers.join(', ')}
@@ -97,23 +97,35 @@ export function ChromeBridgeCard({
           )}
         </div>
 
-        <ol className="m-0 list-decimal pl-4 text-xs text-subtle space-y-1">
-          <li>
-            Add{' '}
+        {status && !connected && (
+          <div className="space-y-1 text-xs text-subtle">
+            <p className="m-0">
+              {status.nativeHostInstalled
+                ? 'Open FlexCrew Browser Bridge in Chrome and choose Reconnect to Desktop.'
+                : 'Install the native host, then choose Reconnect to Desktop in the extension.'}
+            </p>
             <a
               href={CHROME_BRIDGE_STORE_URL}
               target="_blank"
               rel="noreferrer"
               className="text-brand-light underline-offset-2 hover:underline"
             >
-              FlexCrew Browser Bridge from the Chrome Web Store
+              Need the extension? Get it from the Chrome Web Store
             </a>
-            .
-          </li>
-          <li>Click Install Native Host, then Reconnect to Desktop in the extension’s popup.</li>
-        </ol>
+          </div>
+        )}
 
-        <div className="flex flex-wrap items-center gap-2">
+        {status && (status.nativeHostInstalled ? (
+          <button
+            type="button"
+            disabled={busyAction !== null}
+            onClick={onUninstallHost}
+            className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-white/10 bg-transparent px-2 py-1.5 text-xs text-subtle-light hover:text-white disabled:opacity-40"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            Uninstall
+          </button>
+        ) : (
           <button
             type="button"
             disabled={busyAction !== null}
@@ -123,18 +135,7 @@ export function ChromeBridgeCard({
             <Plug className="h-3.5 w-3.5" />
             {busyAction === 'install-host' ? 'Installing…' : 'Install Native Host'}
           </button>
-          {status?.nativeHostInstalled && (
-            <button
-              type="button"
-              disabled={busyAction !== null}
-              onClick={onUninstallHost}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-white/10 bg-transparent px-2.5 py-1.5 text-xs text-subtle-light hover:text-white disabled:opacity-40"
-            >
-              <Trash2 className="h-3.5 w-3.5" />
-              Uninstall
-            </button>
-          )}
-        </div>
+        ))}
       </div>
 
       {connected && (

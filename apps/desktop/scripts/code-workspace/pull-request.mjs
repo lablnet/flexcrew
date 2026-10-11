@@ -21,6 +21,9 @@ export default async function pullRequest(t) {
   await evaluate(`document.querySelector('button[aria-label="Changes"]').click()`);
   await waitFor(() => evaluate(`document.querySelector('section[aria-label="Pull request"]')?.innerText.includes('Push and open page') ?? false`), 'The pull request bar did not appear in Changes');
   await shot('pull-request-bar');
+  // The Auto-fix offer is only for an open pull request: none here, so no card; and the status call serves only the chat it names.
+  assert.equal(await evaluate(`!!document.querySelector('[data-testid="auto-fix-offer"]')`), false, 'Without an open pull request Auto-fix must not be offered');
+  assert.match(await refused('pullRequestStatus', 'some-other-chat'), /no longer open/);
   // The assistant drafts the text into the form; nothing is pushed or created by that.
   await evaluate(`[...document.querySelectorAll('section[aria-label="Pull request"] button')].find(b => b.textContent.includes('Push and open page')).click()`);
   await waitFor(() => evaluate(`!!document.querySelector('input[aria-label="Pull request title"]')`), 'The create form did not open');

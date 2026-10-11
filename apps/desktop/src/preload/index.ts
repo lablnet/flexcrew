@@ -594,7 +594,7 @@ const agentApi = {
   listIssues: () => ipcRenderer.invoke('issues:list'),
   startFromIssue: (number: number) => ipcRenderer.invoke('issues:start', number),
   // Pull request of the open Code chat.
-  pullRequestStatus: () => ipcRenderer.invoke('pr:status'),
+  pullRequestStatus: (chat?: string) => ipcRenderer.invoke('pr:status', chat),
   suggestPullRequest: () => ipcRenderer.invoke('pr:suggest'),
   draftPullRequest: () => ipcRenderer.invoke('pr:draft'),
   createPullRequest: (input: { title: string; body: string; draft: boolean }, chat?: string) => ipcRenderer.invoke('pr:create', input, chat),

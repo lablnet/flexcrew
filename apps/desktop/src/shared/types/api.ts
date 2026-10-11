@@ -561,7 +561,7 @@ export interface AgentApi {
   /** Prepare the open chat for an issue (worktree when it is fresh) and get the first message for the composer. */
   startFromIssue: (number: number) => Promise<{ prompt: string; branch: string | null; state: DesktopAgentState | null }>;
   /** Pull request of the open Code chat: what can be done, its state and checks. */
-  pullRequestStatus: () => Promise<import('./pullRequest.js').PullRequestView>;
+  pullRequestStatus: (chat?: string) => Promise<import('./pullRequest.js').PullRequestView>;
   /** A title and description suggested from the branch's commits. */
   suggestPullRequest: () => Promise<{ title: string; body: string }>;
   /** The assistant's draft (the plain draft from the commits when it cannot write one). */

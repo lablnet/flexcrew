@@ -481,6 +481,9 @@ you are on.
   open and idle, a failed check (with the end of its log) or a review comment from someone who
   can push to the repository is sent to the chat so the assistant fixes it. It tries at most
   three times, then turns itself off and tells you.
+  When a chat's branch has an open pull request and Auto-fix is off, the chat asks you once, under
+  its last message: **Yes, turn it on** or **Not now**. Yes does the same as the switch in
+  Changes. Either answer is remembered for that pull request, so you are not asked again.
 - **Merge when ready** asks the host to merge the pull request by itself once its checks pass.
   Only you can turn it on; the assistant cannot.
 

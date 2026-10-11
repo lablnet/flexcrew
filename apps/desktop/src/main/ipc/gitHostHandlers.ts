@@ -15,7 +15,8 @@ export function registerGitHostIpcHandlers(
   const assertOpenChat = (value: unknown): void => assertChat(value, getCurrentState()?.sessionName);
 
   // Pull request of the open Code chat. Every call is the user's own click.
-  handle('pr:status', () => pullRequests.status());
+  // A caller that names its chat gets the status of that chat only, never of one opened meanwhile.
+  handle('pr:status', (_e, chat?: unknown) => { assertOpenChat(chat); return pullRequests.status(); });
   handle('pr:suggest', () => pullRequests.suggest());
   handle('pr:draft', () => pullRequests.draft());
   handle('pr:create', (_e, input: unknown, chat?: unknown) => { assertOpenChat(chat); return pullRequests.create(input); });

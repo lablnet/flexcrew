@@ -6,6 +6,7 @@ import type { ChatMessage, MessageAttachment, SkillInfo, SlashCommandInfo } from
 import { ChatTranscript, type ToolOutputItem } from '@flexcrew/ui';
 import { ChatEmptyState } from './ChatEmptyState.js';
 import { InlinePrompts } from './InlinePrompts.js';
+import { AutoFixOfferCard } from './AutoFixOfferCard.js';
 import { chatTimerKey } from '../../lib/turnTimerKeys.js';
 
 interface ChatViewProps {
@@ -72,7 +73,12 @@ export function ChatView({
             renderToolOutput={renderToolOutput}
             onRetry={onSend ? (prompt) => onSend(prompt) : undefined}
             timerKey={chatTimerKey(sessionName)}
-            footer={showPrompts ? <InlinePrompts surface="chat" /> : undefined}
+            footer={showPrompts ? (
+              <>
+                <InlinePrompts surface="chat" />
+                <AutoFixOfferCard sessionName={sessionName} enabled={activeTab === 'code'} processing={processing} />
+              </>
+            ) : undefined}
           />
         )}
       </div>

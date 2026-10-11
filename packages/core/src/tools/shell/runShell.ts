@@ -9,6 +9,7 @@ import { getScopedParentAgentContext } from '../../agent/parentContext.js';
 import { RUN_SHELL_TOOL_DESCRIPTION } from '../../prompts/tools/shell/runShell.js';
 import { runKeepingLongCommand, runsOnHost, startInBackground } from '../workflow/longCommand.js';
 import { beginShellTracking, captureShellTargets, recordShellEdits } from '../../services/workspace/shellEdits.js';
+import { shellOutputForRole } from '../../services/server/serverSecrets.js';
 
 const runShellSchema = z.object({
   network: z.boolean().optional().describe('Request internet for this VM command; requires explicit user approval. Defaults to offline.'),
@@ -95,7 +96,8 @@ export class RunShellTool extends CoreTool<typeof runShellSchema> {
     if (result.tier === 'vm-unavailable') {
       return result.stderr;
     }
-    if (moved) return redactSkillText(moved);
-    return redactSkillText(formatCommandResult(command, result));
+    const machine = config.remote?.connection.name;
+    if (moved) return shellOutputForRole(config.role, machine, redactSkillText(moved));
+    return shellOutputForRole(config.role, machine, redactSkillText(formatCommandResult(command, result)));
   }
 }

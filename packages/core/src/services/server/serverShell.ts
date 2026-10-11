@@ -9,6 +9,7 @@ import { sshOptionsFor } from '../remote/askpass.js';
 import { nodeRemoteExec } from '../remote/remoteExec.js';
 import { transportProblem } from '../remote/remotePosix.js';
 import type { RemoteConnection } from '../remote/connection.js';
+import { maskSecrets } from './serverSecrets.js';
 
 export interface ServerShellResult {
   code: number;
@@ -79,7 +80,8 @@ export function describeFailure(result: ServerShellResult, machine: string): str
   if (transport) return transport;
   if (result.code === 124) return `The command took too long on ${machine} and was stopped.`;
   if (/sudo: (a password is required|a terminal is required)/i.test(result.stderr)) return SUDO_NEEDS_PASSWORD;
-  const tail = result.stderr.trim().split('\n').slice(-6).join('\n');
+  // The machine's own words may hold a secret; FlexCrew's sentences above do not.
+  const tail = maskSecrets(result.stderr.trim().split('\n').slice(-6).join('\n'));
   const denied = /permission denied|access denied|not permitted|must be root|are you root|interactive authentication required/i.test(result.stderr);
   return `${tail || `The command ended with exit code ${result.code}.`}${denied ? '\nThis needs more rights. Try again with sudo: true.' : ''}`;
 }

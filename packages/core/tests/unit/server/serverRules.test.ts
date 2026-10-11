@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ServerInputError, absolutePath, grepPattern, lineCount, packageName, packageNames, sinceValue, unitName,
 } from '../../../src/services/server/serverInput.js';
-import { isProtectedFromWriting, isSecretPath, maskSecrets } from '../../../src/services/server/serverSecrets.js';
+import { isProtectedFromWriting, isSecretPath, maskSecrets, shellOutputForRole } from '../../../src/services/server/serverSecrets.js';
 import { PACKAGE_ACTIONS, PACKAGE_MANAGERS, packageCommand, parsePackageManager } from '../../../src/services/server/packageManagers.js';
 import {
   OVERVIEW_SECTIONS, SERVER_FILE_LIMIT_BYTES, backupPath, logsLine, overviewLine, processesLine, readFileLine, serviceLine, withSudo, writeFileLine,
@@ -53,7 +53,7 @@ describe('server input checks', () => {
 describe('secrets on a server', () => {
   it('refuses private keys and password stores, not their public halves', () => {
     for (const secret of ['/etc/shadow', '/etc/gshadow', '/etc/ssl/private/site.key', '/home/me/.ssh/id_ed25519', '/root/.ssh/id_rsa',
-      '/etc/ssh/ssh_host_ed25519_key', '/srv/app/tls.key', '/home/me/.git-credentials', '/root/.pgpass', '/proc/123/environ', '/proc/self/environ']) {
+      '/etc/ssh/ssh_host_ed25519_key', '/srv/app/tls.key', '/home/me/.git-credentials', '/root/.pgpass', '/proc/123/environ', '/proc/self/environ', '/proc/1/task/1/environ']) {
       expect(isSecretPath(secret), secret).toBe(true);
     }
     for (const fine of ['/etc/passwd', '/home/me/.ssh/id_ed25519.pub', '/etc/ssh/ssh_host_ed25519_key.pub', '/etc/ssh/sshd_config', '/var/log/syslog', '/etc/nginx/nginx.conf', '/home/me/.ssh/authorized_keys']) {
@@ -89,6 +89,29 @@ describe('secrets on a server', () => {
     expect(masked).toContain('postgres://app:[hidden]@db.local');
     expect(masked).toContain('[private key hidden]');
     expect(masked).toContain('max_connections = 100');
+  });
+
+  it('masks credentials in JSON, PHP, Laravel arrays, YAML and XML too', () => {
+    const text = [
+      '{ "database": { "password": "jsonpass", "port": 5432, "api_key": "jsonkey" } }',
+      "define('DB_PASSWORD', 'phppass');",
+      "'password' => 'arraypass',",
+      'smtp_password: yamlpass',
+      '<password>xmlpass</password><user>bob</user>',
+      'token=abc&next=/',
+    ].join('\n');
+    const masked = maskSecrets(text);
+    for (const secret of ['jsonpass', 'jsonkey', 'phppass', 'arraypass', 'yamlpass', 'xmlpass']) expect(masked, secret).not.toContain(secret);
+    expect(masked).toContain('"port": 5432');
+    expect(masked).toContain('<user>bob</user>');
+    expect(masked).toContain('<password>[hidden]</password>');
+  });
+
+  it('masks and fences run_shell output only in a Server chat', () => {
+    expect(shellOutputForRole('coding', 'box', 'DB_PASSWORD=x')).toBe('DB_PASSWORD=x');
+    const server = shellOutputForRole('server', 'Web box', 'DB_PASSWORD=x');
+    expect(server).toContain('Command output (from Web box)');
+    expect(server).toContain('DB_PASSWORD=[hidden]');
   });
 });
 

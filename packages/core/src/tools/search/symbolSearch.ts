@@ -7,6 +7,9 @@ import { SYMBOL_CATEGORIES } from '../../services/codeIndex/catalog/symbolKinds.
 
 const symbolAdapter = new SymbolSearchAdapter();
 
+
+/** A signature longer than this is cut: it is there to tell similar names apart, and `source` returns the rest. */
+const SIGNATURE_CHARS = 200;
 const symbolSearchSchema = z.object({
   query: z.string().describe('Symbol name or fragment to find'),
   max_results: z.number().int().min(1).max(100).optional().describe('Maximum results, defaults to 30'),
@@ -26,7 +29,7 @@ export class SymbolSearchTool extends CoreTool<typeof symbolSearchSchema> {
     if (codeIndexEnabled(ws)) {
       try {
         const indexed = await codeIndexFor(ws).search(query, max_results, { categories: kind ? [kind] : undefined, languages: language ? [language.toLowerCase()] : undefined, pathPrefix: path_prefix, exportedOnly: exported });
-        if (indexed.length) return JSON.stringify({ engine: 'index', symbols: indexed.map(symbol => ({ id: symbol.id, name: symbol.qualifiedName, location: `${symbol.path}:${symbol.line}`, kind: symbol.category, signature: symbol.signature, parser: symbol.parser })) });
+        if (indexed.length) return JSON.stringify({ engine: 'index', symbols: indexed.map(symbol => ({ id: symbol.id, name: symbol.qualifiedName, location: `${symbol.path}:${symbol.line}`, kind: symbol.category, signature: symbol.signature.slice(0, SIGNATURE_CHARS), ...(symbol.parser === 'structural' ? { parser: symbol.parser } : {}) })) });
       } catch { /* Index failure must not prevent ordinary code exploration. */ }
     }
     const results = await symbolAdapter.search(query, ws.root, '*', max_results, false, ws);

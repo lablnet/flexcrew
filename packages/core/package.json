@@ -26,7 +26,8 @@
     "benchmark:code-index:scale": "node scripts/run-code-index-benchmark.mjs --script scale",
     "benchmark:code-index:retrieval": "node scripts/run-code-index-benchmark.mjs --script retrieval",
     "benchmark:code-index:tokens": "node scripts/run-code-index-benchmark.mjs --script tokens",
-    "test:code-index": "vitest run tests/unit/codeIndex && node scripts/run-code-index-benchmark.mjs"
+    "typecheck:code-index": "tsc -p tsconfig.scripts.json",
+    "test:code-index": "tsc -p tsconfig.scripts.json && vitest run tests/unit/codeIndex && node scripts/run-code-index-benchmark.mjs"
   },
   "dependencies": {
     "@langchain/anthropic": "^1.5.1",

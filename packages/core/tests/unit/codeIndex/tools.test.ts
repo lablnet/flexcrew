@@ -63,6 +63,9 @@ describe('CodeIndexTool and SymbolSearchTool', () => {
     const search = JSON.parse(searchRaw);
     expect(search.engine).toBe('index');
     expect(search.symbols[0]?.name).toBe('computeInvoiceTotal');
+    // The parser is named only when it is the simpler one: that is the case a reader must know about.
+    expect(search.symbols[0]).not.toHaveProperty('parser');
+    expect(search.symbols[0].signature.length).toBeLessThanOrEqual(200);
     const id = search.symbols[0].id as string;
 
     const outline = JSON.parse(await indexTool._call({ action: 'outline', path: 'math.ts', max_chars: 24000, max_tokens: 3000 }));

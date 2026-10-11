@@ -60,5 +60,10 @@ describe('retrieval targets', () => {
     const items = Array.from({ length: 50 }, (_, i) => i);
     expect(sample(items, 10, 1)).toEqual(sample(items, 10, 1));
     expect(sample(items, 10, 1)).not.toEqual(sample(items, 10, 2));
+    // Uniform: over many seeds, every item is about equally likely to be picked first.
+    const firsts = new Array(10).fill(0);
+    for (let seed = 1; seed <= 4000; seed++) firsts[sample([0, 1, 2, 3, 4, 5, 6, 7, 8, 9], 1, seed)[0]!]++;
+    for (const count of firsts) expect(count).toBeGreaterThan(300);
+    expect(sample(items, 50, 3).slice().sort((a, b) => a - b)).toEqual(items);
   });
 });

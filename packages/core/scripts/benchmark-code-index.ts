@@ -84,7 +84,7 @@ if (repository) {
   const service = codeIndexFor(ws);
   // The truth, found without the index: parse every TypeScript and JavaScript file once and keep
   // each file's identifier set. (A name inside a string or a comment is not a use.)
-  const { default: typescript } = await import('typescript');
+  const { typescript } = await import('../src/services/codeIndex/benchmark/typescriptModule.js');
   const { parseCode } = await import('../src/services/codeIndex/parsing/typescript/tsParser.js');
   const fileIdentifiers = new Map<string, Set<string>>();
   for (const file of ws.listFiles('.', false)) {

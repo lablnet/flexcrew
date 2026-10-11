@@ -14,6 +14,7 @@ import { getAgentTools } from '../../../src/agent/graph/builder.js';
 import { ROLE_POLICIES, SERVER_ALLOWED, inferRoleFromMode } from '../../../src/agent/roles.js';
 import { SERVER_TOOL_NAMES } from '../../../src/tools/server/serverToolNames.js';
 import { applyServerEdits } from '../../../src/services/server/serverEdits.js';
+import { homeFolderOf } from '../../../src/services/server/machineHome.js';
 import { sessionModeForName, freshSessionName } from '../../../src/utils/sessionNames.js';
 import { normalizeAgentMode } from '../../../src/utils/agentModes.js';
 import { actModeMustAsk, canAlwaysAllow, permissionModeDecision, requiresExplicitDecision } from '../../../src/services/agent/approvalPolicy.js';
@@ -285,9 +286,17 @@ describe('the Server agent', () => {
     expect(sessionModeForName(freshSessionName('server'))).toBe('server');
   });
 
+  const remote = { connection: { id: 'conn-0000000a', kind: 'ssh', name: 'Web box', host: 'web' }, folder: '/home/deploy' };
+
+  it('without a machine has no shell or memory, so nothing can run on this computer', () => {
+    const tools = getAgentTools({ role: 'server', agentMode: 'server', config: { allowedTools: ROLE_POLICIES.server.allowedTools }, extraTools: [], mcpTools: [] } as any).map(tool => tool.name);
+    for (const name of ['run_shell', 'read_project_memory', 'write_project_memory', 'web_search']) expect(tools, name).not.toContain(name);
+    expect(tools).toContain('server_overview');
+  });
+
   it('gets only its own tools: nothing on this computer, no MCP, plugins or helpers', () => {
     const tools = getAgentTools({
-      role: 'server', agentMode: 'server', config: { allowedTools: ROLE_POLICIES.server.allowedTools },
+      role: 'server', agentMode: 'server', config: { allowedTools: ROLE_POLICIES.server.allowedTools, remote },
       extraTools: [{ name: 'injected' }], mcpTools: [{ name: 'injected_mcp' }],
     } as any).map(tool => tool.name).sort();
     for (const name of SERVER_TOOL_NAMES) expect(tools).toContain(name);
@@ -308,5 +317,16 @@ describe('the Server agent', () => {
     expect(canAlwaysAllow('server_change')).toBe(false);
     expect(actModeMustAsk('server_change')).toBe(true);
     for (const mode of ['ask', 'accept-edits', 'auto', 'act'] as const) expect(permissionModeDecision(mode, 'server_change')).toBe('ask');
+  });
+});
+
+describe('the home folder on a machine', () => {
+  const shell = (answer: Partial<ServerShellResult>): ServerShell => ({ machine: 'Web box', address: 'web', machineId: 'conn-0000000a', run: async () => ({ code: 0, stdout: '', stderr: '', ...answer }) });
+
+  it('is read on the machine, and refused when it is not a clean folder or is the root', async () => {
+    expect(await homeFolderOf(shell({ stdout: '/home/deploy\n' }))).toBe('/home/deploy');
+    await expect(homeFolderOf(shell({ stdout: '/\n' }))).rejects.toThrow(/home folder of this user on Web box is \//);
+    await expect(homeFolderOf(shell({ stdout: 'home\n' }))).rejects.toThrow(/did not say where/);
+    await expect(homeFolderOf(shell({ code: 255, stderr: 'ssh: connect to host web port 22: Connection refused' }))).rejects.toThrow(/could not be reached/);
   });
 });

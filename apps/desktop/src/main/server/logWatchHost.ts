@@ -43,13 +43,13 @@ export function createLogWatchHost(deps: LogWatchHostDeps) {
     onChanged: () => deps.changed(),
   });
   let stop: (() => void) | null = null;
-  const tick = () => { void runner.runDue().catch(error => console.error('Log watch check failed:', error)); };
+  const tick = (now?: ReadonlySet<string>) => { void runner.runDue(now).catch(error => console.error('Log watch check failed:', error)); };
 
   return {
     /** Start checking; the first round runs at once. */
     start(): void {
       if (stop) return;
-      stop = deps.every(LOG_WATCH_TICK_MS, tick);
+      stop = deps.every(LOG_WATCH_TICK_MS, () => tick());
       tick();
     },
     stop(): void {
@@ -77,9 +77,9 @@ export function createLogWatchHost(deps: LogWatchHostDeps) {
     },
     setEnabled(id: unknown, enabled: unknown): LogWatchesView {
       if (!isWatchId(id) || typeof enabled !== 'boolean') throw new Error('Invalid watch.');
-      // Resuming checks soon, from where it stopped: lines written while paused are still new.
-      deps.store.update(id, enabled ? { enabled, lastCheckedAt: undefined } : { enabled });
-      if (enabled) tick();
+      deps.store.update(id, { enabled });
+      // Resuming checks at once, from where it stopped: lines written while paused are still new.
+      if (enabled) tick(new Set([id]));
       deps.changed();
       return this.list();
     },

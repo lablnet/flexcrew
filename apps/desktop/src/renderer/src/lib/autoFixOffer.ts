@@ -1,5 +1,6 @@
 import type { PullRequestView } from '../../../shared/types/pullRequest.js';
 import { createKeyedStore } from './persistedByKey.js';
+import { normalizeSessionTitle } from '@flexcrew/core/services/session/sessionTitle.js';
 
 /**
  * The offer to turn Auto-fix on, shown once per pull request at the end of the chat that has it.
@@ -16,6 +17,12 @@ export interface AutoFixOffer {
 
 /** A pull request is not looked up for the same chat more often than this (each look asks the Git host). */
 export const OFFER_CHECK_INTERVAL_MS = 60_000;
+
+/** An untitled chat adopts its open PR's title; a user-chosen name is never replaced. */
+export function pullRequestChatTitle(view: PullRequestView | null, currentTitle: string): string | null {
+  if (currentTitle.trim() || view?.pullRequest?.state !== 'open') return null;
+  return normalizeSessionTitle(view.pullRequest.title);
+}
 
 const MAX_URL = 2000;
 const MAX_TITLE = 120;
@@ -42,8 +49,6 @@ export interface OfferCheckInput {
   now: number;
   /** When this chat's pull request was last looked up; null when it never was. */
   lastCheckedAt: number | null;
-  /** The last look found the pull request the user already answered for: nothing new to offer. */
-  settled: boolean;
   /** Something changed the pull request just now (created, Auto-fix switched): look regardless of the interval. */
   forced?: boolean;
 }
@@ -52,7 +57,6 @@ export interface OfferCheckInput {
 export function shouldCheckOffer(input: OfferCheckInput): boolean {
   if (!input.enabled || input.processing) return false;
   if (input.forced || input.lastCheckedAt === null) return true;
-  if (input.settled) return false;
   return input.now - input.lastCheckedAt >= OFFER_CHECK_INTERVAL_MS;
 }
 

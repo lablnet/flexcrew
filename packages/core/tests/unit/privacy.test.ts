@@ -196,6 +196,7 @@ describe('Node network boundary', () => {
     configurePrivacy(privateConfig());
     const connect = vi.spyOn(net.Socket.prototype, 'connect').mockImplementation(() => { throw new Error('fixture transport reached'); });
     restore = installPrivateNodeBoundary();
+    // nosemgrep: typescript.react.security.react-insecure-request.react-insecure-request -- loopback fixture; the test spies on the socket
     await expect(fetch('http://127.0.0.1:11434/api/tags')).rejects.toThrow();
     expect(connect).toHaveBeenCalled();
     const localCalls = connect.mock.calls.length;

@@ -35,6 +35,7 @@ describe('private browser sessions', () => {
     configure();
     const fake = fakeSession();
     guardPrivateSession(fake.session);
+    // nosemgrep: javascript.lang.security.detect-insecure-websocket.detect-insecure-websocket -- fixture URLs that the guard must cancel
     for (const url of ['http://93.184.216.34/', 'https://[2606:4700:4700::1111]/', 'ws://10.0.0.5:8080/']) {
       expect(await fake.request(url)).toEqual({ cancel: true });
     }

@@ -181,7 +181,7 @@ function createWindow(logoPath: string): BrowserWindow {
       };
     }
     // Only web and mail addresses go to the system; `file:`, `smb:` and app schemes do not.
-    void openExternalSafe(details.url);
+    void openExternalSafe(details.url).catch(() => false);
     return { action: 'deny' };
   });
   // The pop-out window only ever shows that page: it cannot navigate or open windows, and it is not a

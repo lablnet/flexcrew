@@ -122,7 +122,8 @@ describe('reading a file only when its stat cannot vouch for it', () => {
     await k.service.refresh();
     k.write('a.ts', 'export function two() { return 2; }');
     utimesSync(join(k.root, 'a.ts'), atime, mtime);
-    expect(statSync(join(k.root, 'a.ts')).mtimeMs).toBe(mtime.getTime());
+    // utimes goes through fractional seconds, so the restored time can differ from the original by float rounding below a millisecond.
+    expect(Math.abs(statSync(join(k.root, 'a.ts')).mtimeMs - mtime.getTime())).toBeLessThan(1);
     await k.service.refresh();
     expect((await k.service.search('two'))[0]?.name).toBe('two');
     expect(await k.service.search('one')).toEqual([]);

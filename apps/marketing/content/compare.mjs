@@ -64,7 +64,7 @@ export const categories = [
       {
         id: 'local',
         label: 'Run fully local models (Ollama, LM Studio, vLLM)',
-        help: 'No cloud model at all, so code never leaves the machine.',
+        help: 'Run model inference on your computer. Network access for tools is a separate control.',
         cells: {
           flexcrew: y('Ollama needs no key. LM Studio or vLLM work through an OpenAI-compatible URL.'),
           codex: p('Possible in the CLI through a compatible provider setting.'),
@@ -73,6 +73,20 @@ export const categories = [
           antigravity: p('Local models work in the Antigravity SDK, not in the IDE.'),
           windsurf: no('Hosted models only. No local or custom endpoint in its docs.'),
           copilot: p('Bring-your-own-model options exist in VS Code.'),
+        },
+      },
+      {
+        id: 'private-mode',
+        label: 'Offline private mode',
+        help: 'One desktop setting that requires local AI and blocks app-managed internet access by default. Browser and shell exceptions are optional. This compares offline enforcement, not cloud data-retention policies.',
+        cells: {
+          flexcrew: y('Local AI only. Internet blocked by default, with optional browser and shell exceptions.'),
+          codex: no(),
+          claude: no(),
+          cursor: no(),
+          antigravity: no(),
+          windsurf: no(),
+          copilot: no(),
         },
       },
       {
@@ -621,6 +635,10 @@ export const categories = [
 ];
 
 export const sources = [
+  { label: 'Codex local-model integration and online-service limits', href: 'https://docs.ollama.com/integrations/chatgpt' },
+  { label: 'Cursor: data use and Privacy Mode', href: 'https://prod.cursor.com/en-US/data-use' },
+  { label: 'Claude Cowork: cloud execution and connection requirements', href: 'https://support.claude.com/en/articles/13345190-get-started-with-claude-cowork' },
+  { label: 'Copilot app: local-model options', href: 'https://docs.github.com/en/copilot/how-tos/github-copilot-app/add-llm-models' },
   { label: 'Codex CLI docs', href: 'https://developers.openai.com/codex/cli' },
   { label: 'Codex app features', href: 'https://developers.openai.com/codex/app/features' },
   { label: 'Claude Code on desktop', href: 'https://code.claude.com/docs/en/desktop' },

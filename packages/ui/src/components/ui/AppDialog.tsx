@@ -38,9 +38,9 @@ export function AppDialog({ open, onOpenChange, title, description, icon: Icon, 
         </DialogHeader>
         <div className="min-w-0">{children}</div>
         {(footer || footerStart) && (
-          <div className="flex items-center justify-between gap-2">
-            <div className="flex items-center gap-2">{footerStart}</div>
-            <div className="flex items-center justify-end gap-2">{footer}</div>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">{footerStart}</div>
+            <div className="flex flex-wrap items-center justify-end gap-2">{footer}</div>
           </div>
         )}
       </DialogContent>

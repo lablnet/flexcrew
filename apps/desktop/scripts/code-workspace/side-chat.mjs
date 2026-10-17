@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
  * `t` carries the harness helpers; `S` is the state groups share (chats, folders, the model fixture's script).
  */
 export default async function sideChat(t) {
-  const { S, api, evaluate, idle, step, userPrompts, waitFor } = t;
+  const { S, api, evaluate, idle, openInPanel, step, userPrompts, waitFor } = t;
   // ---- Side Chat with attached files: staged for the main chat, validated by the host, shown in the side transcript ----
   const state = await evaluate('window.agentApi.getState()');
   const chat = state.sessionName;
@@ -16,7 +16,7 @@ export default async function sideChat(t) {
   ]);
   assert.equal(staged.length, 2, 'Both files are staged for the main chat');
   // The panel offers the attach button and shows no chips yet.
-  await evaluate(`document.querySelector('button[aria-label="Side Chat"]').click()`);
+  await openInPanel('Side chat');
   await waitFor(() => evaluate(`!!document.querySelector('#side-chat-panel button[aria-label="Attach files or images"]')`), 'The Side Chat panel has no attach button');
   step('side chat: the panel offers an attach button');
   await evaluate(`window.__sideEvents = []; window.__stopSide = window.agentApi.onSideChatUpdate(event => window.__sideEvents.push(event)); true`);

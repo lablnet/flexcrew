@@ -17,6 +17,8 @@ export interface WorkspaceCommandContext {
   openPalette(): void;
   toggleCrew(): void;
   openDockPane(pane: PaneId): void;
+  /** Open the panel beside the chat if it is closed, or close it. */
+  togglePanel(): void;
   showPane(pane: PaneId): void;
   resetLayout(): void;
   showChangesFile(file: string): void;
@@ -50,7 +52,11 @@ export function useWorkspaceCommands(context: WorkspaceCommandContext): void {
         context.showPane('chat');
         return;
       case 'open-chat': context.openChat(command.chat); return;
+      case 'toggle-panel': if (context.dockAvailable) context.togglePanel(); return;
+      // The agent opened the browser (or the user asked to see it): it is a tab of the panel.
+      case 'open-browser': if (context.dockAvailable) context.showPane('browser'); return;
       case 'open-pane':
+        if (command.pane === 'project' && !context.isCodeChat) return;
         if (context.dockAvailable) context.showPane(command.pane);
         return;
       case 'reveal-folder':

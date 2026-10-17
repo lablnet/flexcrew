@@ -1,24 +1,20 @@
 /**
- * Which side panels fit beside the chat. The window is a row: the rail, the chat list, the chat
- * (with the right sidebar: Progress and session context), the dock and Side Chat. The chat keeps a
- * readable width; the panels that can give way do so, in this order:
+ * Which side panels fit beside the chat. The window is a row: the rail, the chat list, the chat, the
+ * panel beside it (files, plan, browser, Side Chat and the rest, as tabs) and, in chats that have no
+ * such panel, Side Chat in a column of its own. The chat keeps a readable width; the others give
+ * way in this order:
  *
- * 1. The right sidebar shrinks to its minimum, then closes (its Plan and Tasks can be docked). While
- *    the browser is open in it, it counts as part of the chat instead: the chat list and the dock
- *    (beside Side Chat) give way for it first, and it closes only when it still does not fit.
- * 2. The chat list closes (the rail's toggle brings it back once there is room).
- * 3. When Side Chat and the dock still do not both fit, the dock steps aside while Side Chat is
- *    open (Side Chat is what the user opened last); it comes back when Side Chat closes.
+ * 1. The chat list closes (the rail's toggle brings it back once there is room).
+ * 2. When Side Chat's own column and the panel still do not both fit, the panel steps aside while
+ *    Side Chat is open (it is what the user opened last); it comes back when Side Chat closes.
  *
  * Without this the chat column is squeezed until its words break letter by letter, is painted under
- * the dock, or Side Chat runs off the window.
+ * the panel, or Side Chat runs off the window.
  */
 
 /** The narrowest the chat column gets. */
 export const CHAT_MIN_WIDTH = 360;
-/** The narrowest the right sidebar gets before it closes. */
-export const RIGHT_SIDEBAR_MIN_WIDTH = 240;
-/** The narrowest the dock gets. */
+/** The narrowest the panel beside the chat gets. */
 export const DOCK_MIN_WIDTH = 300;
 
 // The widths below are the ones the panels are drawn with: each component takes its width from
@@ -43,26 +39,20 @@ export interface SidePanelInput {
   /** The user wants the chat list open. */
   listOpen: boolean;
   sideChatOpen: boolean;
+  /** The panel beside the chat is on screen (`dockPlacement`). */
   dockShown: boolean;
-  /** The browser is open in the right sidebar, so the sidebar is wanted on screen. */
-  sidebarBrowserOpen?: boolean;
 }
 
 export interface SidePanelLayout {
   showChatList: boolean;
-  showRightSidebar: boolean;
   /** False only while Side Chat needs the dock's room. */
   showDock: boolean;
 }
 
-export function sidePanelLayout({ windowWidth, railWide, listOpen, sideChatOpen, dockShown, sidebarBrowserOpen = false }: SidePanelInput): SidePanelLayout {
-  const withSidebar = CHAT_MIN_WIDTH + RIGHT_SIDEBAR_MIN_WIDTH;
-  // What the chat needs before another panel may take room: itself, plus the sidebar while the browser is in it.
-  const chatNeeds = sidebarBrowserOpen ? withSidebar : CHAT_MIN_WIDTH;
+export function sidePanelLayout({ windowWidth, railWide, listOpen, sideChatOpen, dockShown }: SidePanelInput): SidePanelLayout {
   const beside = windowWidth - (railWide ? RAIL_WIDE_WIDTH : RAIL_WIDTH) - (sideChatOpen ? sideChatWidth(windowWidth) : 0) - GUTTER;
-  const showDock = dockShown && (!sideChatOpen || beside - DOCK_MIN_WIDTH >= chatNeeds);
+  const showDock = dockShown && (!sideChatOpen || beside - DOCK_MIN_WIDTH >= CHAT_MIN_WIDTH);
   const room = beside - (showDock ? DOCK_MIN_WIDTH : 0);
-  const showChatList = listOpen && room - CHAT_LIST_WIDTH >= chatNeeds;
-  const forChat = room - (showChatList ? CHAT_LIST_WIDTH : 0);
-  return { showChatList, showRightSidebar: forChat >= withSidebar, showDock };
+  const showChatList = listOpen && room - CHAT_LIST_WIDTH >= CHAT_MIN_WIDTH;
+  return { showChatList, showDock };
 }

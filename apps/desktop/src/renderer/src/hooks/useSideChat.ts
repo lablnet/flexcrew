@@ -91,6 +91,17 @@ export function useSideChat(anchor: SideChatAnchor | null) {
     setOpen(value => !value);
   }
 
+  /** Make sure there is a tab and show the side chat (a panel tab that was opened or restored). */
+  function show() {
+    if (!anchor) return;
+    if (tabsRef.current.length === 0) {
+      const initial = createNewTab();
+      setTabs([initial]);
+      setActiveTabId(initial.id);
+    }
+    setOpen(true);
+  }
+
   function addTab() {
     if (!anchor) return;
     const nextTab = createNewTab();
@@ -181,6 +192,7 @@ export function useSideChat(anchor: SideChatAnchor | null) {
     tabs,
     activeTabId,
     toggle,
+    show,
     addTab,
     selectTab,
     closeTab,

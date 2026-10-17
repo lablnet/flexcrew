@@ -47,7 +47,7 @@ export function CoworkFolderList({
   if (all.length === 0) {
     return (
       <div className={compact ? 'px-1' : ''}>
-        <p className="text-micro text-muted-foreground m-0 mb-2">No folders added yet.</p>
+        <p className="text-micro text-muted-foreground m-0 mb-2">No folders added yet. Add one so the agent can work on your files.</p>
         <button
           type="button"
           onClick={(e) => {

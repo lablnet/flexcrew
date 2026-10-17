@@ -26,6 +26,8 @@ export function useDockview(container: RefObject<HTMLDivElement | null>, layout:
     const dock = createDockview(element, {
       // Panes stay inside the app window: pop-out and floating groups are not part of this dock.
       disableFloatingGroups: true,
+      // Our own theme class: without one the library applies its dark "abyss" colours, whatever the app's theme is.
+      className: 'flexcrew-dock-theme',
       createComponent: ({ id }) => {
         const host = document.createElement('div');
         host.className = 'h-full w-full overflow-hidden';

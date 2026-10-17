@@ -34,6 +34,7 @@ import { setBackgroundBrowser } from '@flexcrew/core/services/browser/background
 import { backgroundBrowserHost } from './browser/backgroundBrowserHost.js';
 import { loadPersistedBackgroundTasks } from '@flexcrew/core/services/tasks/taskManager.js';
 import { persistBackgroundWork } from '@flexcrew/core/services/agent/backgroundWorkFiles.js';
+import { configureCodeIndexParseWorker, shutdownCodeIndexes } from '@flexcrew/core/services/codeIndex/runtime.js';
 import { installMediaPermissionHandlers } from './voice/voicePermissions.js';
 import { crewWindowManager } from './crew/crewWindow.js';
 import { disposeVoiceRuntimes } from './ipc/voiceHandlers.js';
@@ -219,6 +220,14 @@ app.whenReady().then(() => {
   // What chats were still to be told, and the wake-ups they were waiting for, when the app last closed.
   // Restored before the commands of that run are settled, so a command that ended meanwhile is saved too.
   persistBackgroundWork();
+  // Core is bundled into this file, so its parse worker is the entry built beside it.
+  // Node worker_threads cannot read inside app.asar, so packaged builds point to app.asar.unpacked.
+  const workerUrl = new URL('./codeIndexWorker.js', import.meta.url);
+  configureCodeIndexParseWorker(
+    app.isPackaged && workerUrl.href.includes('.asar/')
+      ? new URL(workerUrl.href.replace('.asar/', '.asar.unpacked/'))
+      : workerUrl,
+  );
   loadPersistedBackgroundTasks();
 
   app.on('browser-window-created', (_, window) => {
@@ -296,4 +305,5 @@ function runShutdowns(): void {
   dataHubBrowser.dispose();
   screenshotShortcut.dispose();
   disposeVoiceRuntimes();
+  void shutdownCodeIndexes().catch(() => undefined);
 }

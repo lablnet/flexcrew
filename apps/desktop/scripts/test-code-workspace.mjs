@@ -57,6 +57,8 @@ import coworkChatsGroup from './code-workspace/cowork-chats.mjs';
 import chatListGroup from './code-workspace/chat-list.mjs';
 import schedulesGroup from './code-workspace/schedules.mjs';
 import layoutGroup from './code-workspace/layout.mjs';
+import projectPaneGroup from './code-workspace/project-pane.mjs';
+import sidePanelGroup from './code-workspace/side-panel.mjs';
 import textFitGroup from './code-workspace/text-fit.mjs';
 import subagentsGroup from './code-workspace/subagents.mjs';
 
@@ -74,7 +76,7 @@ const S = {};
  * `--only <name>[,<name>...]` (or FLEXCREW_TEST_ONLY=<names>), after the groups it needs
  * (`group(name, needs, ...)` below). `--list` prints the names; no selection runs everything.
  */
-const GROUP_NAMES = ['deep-links', 'terminal', 'context', 'plan-modes', 'auto-mode', 'spending', 'file-pane', 'changes-pane', 'code-review', 'screenshots', 'parallel', 'parallel-modes', 'suggestions', 'subagents', 'tools-on-demand', 'background-commands', 'steering', 'finish-check', 'memory', 'allow-suggestions', 'worktree', 'specialist-worktree', 'pull-request', 'other-chats', 'preview', 'test-results', 'terminal-isolation', 'new-chat', 'race', 'timeline', 'side-chat', 'dock', 'tasks', 'tests-pane', 'design-compare', 'remote', 'remote-chat', 'skill-recorder', 'crew', 'voice-tasks', 'nested-session', 'pop-out', 'chat-window', 'cowork-chats', 'chat-list', 'schedules', 'layout', 'text-fit'];
+const GROUP_NAMES = ['deep-links', 'terminal', 'context', 'plan-modes', 'auto-mode', 'spending', 'file-pane', 'changes-pane', 'code-review', 'screenshots', 'parallel', 'parallel-modes', 'suggestions', 'subagents', 'tools-on-demand', 'background-commands', 'steering', 'finish-check', 'memory', 'allow-suggestions', 'worktree', 'specialist-worktree', 'pull-request', 'other-chats', 'preview', 'test-results', 'terminal-isolation', 'new-chat', 'race', 'timeline', 'side-chat', 'dock', 'tasks', 'tests-pane', 'design-compare', 'remote', 'remote-chat', 'skill-recorder', 'crew', 'voice-tasks', 'nested-session', 'pop-out', 'chat-window', 'cowork-chats', 'chat-list', 'schedules', 'layout', 'text-fit', 'project-pane', 'side-panel'];
 function selectedGroups() {
   const args = process.argv.slice(2);
   const index = args.findIndex(arg => arg === '--only' || arg.startsWith('--only='));
@@ -357,9 +359,25 @@ try {
   const toggleSelector = 'button[role="switch"][aria-label="Worktree"]';
   /** Where the dock layout of the Code chat `keptChat` is remembered. */
   const dockKey = () => `flexcrew.dock.v1.${S.keptChat}`;
-  const dockExists = () => evaluate(`!!document.querySelector('aside[aria-label="Docked panes"]')`);
+  // "The dock exists" means it holds a pane. An open panel with nothing in it lists what to open and is not a dock.
+  const dockExists = () => evaluate(`!!document.querySelector('aside[aria-label="Docked panes"] .dv-tab')`);
+  // Open something in the panel beside the chat as a user does: open the panel from the edge button if it is
+  // closed, then choose it from the list (empty panel) or from the + menu.
+  const openInPanel = async label => {
+    const panel = 'aside[aria-label="Docked panes"]';
+    const shown = () => evaluate(`(() => { const p = document.querySelector('${panel}'); return !!p && !p.inert && getComputedStyle(p).visibility !== 'hidden'; })()`);
+    if (!(await shown())) {
+      assert.ok(await evaluate(`(() => { const b = document.querySelector('button[aria-label="Open side panel"]'); if (!b) return false; b.click(); return true; })()`), 'The closed panel offers an Open side panel button');
+      await waitFor(shown, 'The side panel did not open');
+    }
+    if (await evaluate(`!document.querySelector('${panel} [aria-label="Open something"]')`)) {
+      assert.ok(await evaluate(`(() => { const b = document.querySelector('${panel} button[aria-label="Open something in this panel"]'); if (!b) return false; b.click(); return true; })()`), `The open panel has neither a list nor a + button: ${await evaluate(`document.querySelector('${panel}')?.innerText.slice(0, 200)`)}`);
+      await waitFor(() => evaluate(`!!document.querySelector('${panel} [role="menu"]')`), 'The + button did not open its menu');
+    }
+    assert.ok(await evaluate(`(() => { const b = [...document.querySelectorAll('${panel} [aria-label="Open something"] button, ${panel} [role="menu"] button')].find(b => b.textContent.trim().startsWith(${JSON.stringify(label)})); if (!b) return false; b.click(); return true; })()`), `The panel does not list ${label}`);
+  };
   const docked = label => evaluate(`!!document.querySelector('aside[aria-label="Docked panes"] section[aria-label="${label}"][data-docked="true"]')`);
-  const setDock = panes => evaluate(`localStorage.setItem(${JSON.stringify(dockKey())}, JSON.stringify({ root: { kind: 'group', id: 'g1', panes: ${JSON.stringify(panes)}, active: ${JSON.stringify(panes[0])} } }))`);
+  const setDock = panes => evaluate(`(() => { localStorage.removeItem(${JSON.stringify(`flexcrew.dock.open.v1.${S.keptChat}`)}); localStorage.setItem(${JSON.stringify(dockKey())}, JSON.stringify({ root: { kind: 'group', id: 'g1', panes: ${JSON.stringify(panes)}, active: ${JSON.stringify(panes[0])} } })); })()`);
 
   // ---- Groups ---------------------------------------------------------------------------------------
   const registry = new Map();
@@ -486,10 +504,13 @@ try {
 
   group('text-fit', ['deep-links'], () => textFitGroup(t));
 
+  group('project-pane', ['deep-links'], () => projectPaneGroup(t));
+  group('side-panel', ['deep-links'], () => sidePanelGroup(t));
+
   /** What a group file gets: the shared state and the harness helpers above (`code-workspace/<name>.mjs`). */
   const t = {
     S, BrowserWindow, activity, api, captureScale, clickButton, clipboard, composer, desktop,
-    desktopCapturer, dialogs, dockExists, dockKey, docked, endpoint, evaluate, gitRun,
+    desktopCapturer, dialogs, dockExists, openInPanel, dockKey, docked, endpoint, evaluate, gitRun,
     hello, home, idle, ipcMain, modeOf, nativeImage, openChat, openLink,
     planned, project, refused, requestHistories, requestModels, requestTools, say, setComposer, setDock, setLimits,
     shot, showCodeChat, sideReplies, sleep, step, systemPreferences, systemPrompts, textFit, toggleSelector, toolResults,

@@ -2,6 +2,7 @@ import { SKILL_CONFIDENTIALITY_POLICY, skillDisclosureGuard } from '../services/
 import { safeAssistantMessage } from '../services/skills/SkillSafeMessages.js';
 import { skillSafeCallbacks } from '../services/skills/SkillSafeCallbacks.js';
 import { StructuredTool } from '@langchain/core/tools';
+import { codeIndexEnabled, codeIndexFor } from '../services/codeIndex/runtime.js';
 import { RemoteIo, spawnSyncRemote } from '../services/remote/remoteIo.js';
 import { sshOptionsFor } from '../services/remote/askpass.js';
 import { Workspace } from '../workspace/Workspace.js';
@@ -113,6 +114,9 @@ export class BaseAgent implements AgentRuntime {
 
     this.role = this.config.role ?? 'coding';
     this.agentMode = this.config.agentMode ?? 'build';
+    if (this.agentMode === 'build' && codeIndexEnabled(this.workspace)) {
+      void codeIndexFor(this.workspace).refresh().catch(() => undefined);
+    }
 
     if (!branch && !this.config.isSubagent) {
       setParentAgentContext({

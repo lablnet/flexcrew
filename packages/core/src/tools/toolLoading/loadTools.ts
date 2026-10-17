@@ -15,7 +15,7 @@ const loadToolsSchema = z.object({
 export class LoadToolsTool extends CoreTool<typeof loadToolsSchema> {
   name = LOAD_TOOLS_TOOL_NAME;
   description =
-    'Load connector or plugin tools listed under "Tools you can load" so you can call them. Give their exact names. Loaded tools can be called from your next step and stay loaded for this chat. Loading a tool does not run it and needs no approval; using it is checked as usual.';
+    'Load tools listed under "Tools you can load" so you can call them. Give their exact names. Loaded tools can be called from your next step and stay loaded for this chat. Loading a tool does not run it and needs no approval; using it is checked as usual.';
   schema = loadToolsSchema;
 
   async _call({ names }: z.infer<typeof loadToolsSchema>): Promise<string> {

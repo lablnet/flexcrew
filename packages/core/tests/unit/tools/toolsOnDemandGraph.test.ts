@@ -97,4 +97,28 @@ describe('tools on demand in the agent graph', () => {
     await createAgentGraph(agent, 'SYSTEM').invoke({ messages: [new HumanMessage('again')] });
     expect(requests.at(-1)!.filter((name) => name.startsWith('mcp__crm__'))).toEqual(['mcp__crm__tool_1']);
   });
+
+  it('defers built-in tools too on a small context window, keeping the essential ones', async () => {
+    const { ESSENTIAL_TOOL_NAMES } = await import('../../../src/services/tools/deferredTools.js');
+    const { agent, requests } = agentWith([], [
+      () => call('load_tools', { names: ['git_log'] }),
+      () => new AIMessage('loaded'),
+    ], { contextWindow: 32_768 });
+    await createAgentGraph(agent, 'SYSTEM').invoke({ messages: [new HumanMessage('show history')] });
+
+    // Essentials and the loader are shown in full; everything else waits to be loaded.
+    for (const name of ['read_file', 'run_shell', 'edit_file']) expect(requests[0]).toContain(name);
+    expect(requests[0]).toContain('load_tools');
+    expect(requests[0]).not.toContain('git_log');
+    expect(requests[0].filter((name) => name !== 'load_tools' && !ESSENTIAL_TOOL_NAMES.has(name))).toEqual([]);
+    // Loading brings one tool into the next request of the same turn.
+    expect(requests[1]).toContain('git_log');
+  });
+
+  it('shows every built-in tool on a large context window', async () => {
+    const { agent, requests } = agentWith([], [() => new AIMessage('hi')], { contextWindow: 1_000_000 });
+    await createAgentGraph(agent, 'SYSTEM').invoke({ messages: [new HumanMessage('hi')] });
+    expect(requests[0]).toContain('git_log');
+    expect(requests[0]).not.toContain('load_tools');
+  });
 });

@@ -42,8 +42,10 @@ const SKILL_TOOLS = ['use_skill', 'read_skill_resource', 'search_skills', 'run_s
  * appear only as a purpose line, preserving per-agent isolation.
  *
  * @param role Active agent role
+ * @param compact Leave out the tool name list (a small context window already gets the schemas
+ *   and the "Tools you can load" catalog), which would only repeat them
  */
-export function buildFlexCrewGlobalSkill(role: AgentRole): string {
+export function buildFlexCrewGlobalSkill(role: AgentRole, compact = false): string {
   const policy = ROLE_POLICIES[role];
   const tools = getAllTools(policy.allowedTools, policy.disallowedTools)
     .map((t) => t.name)
@@ -78,7 +80,7 @@ export function buildFlexCrewGlobalSkill(role: AgentRole): string {
     ...agentLines,
     '',
     '## Your tools',
-    tools.length ? tools.map((t) => `\`${t}\``).join(', ') : 'none',
+    compact ? 'Your tool definitions, and the "Tools you can load" list when it is present, name them.' : tools.length ? tools.map((t) => `\`${t}\``).join(', ') : 'none',
     'Respect `.gitignore`; use `text_search` for content search; prefer precise edits over whole-file rewrites.',
     '',
     ...handoffSection,

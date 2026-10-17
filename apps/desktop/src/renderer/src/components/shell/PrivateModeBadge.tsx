@@ -9,7 +9,7 @@ export function PrivateModeBadge({ expanded }: { expanded: boolean }) {
   if (!state.label) return null;
   return <>
     <RailButton expanded={expanded} icon={ShieldCheck} label={state.label} active onClick={state.open} />
-    <AppDialog open={state.confirming} onOpenChange={open => { if (!open) state.close(); }} size="sm" icon={ShieldCheck} title={state.label}
+    <AppDialog open={state.confirming} onOpenChange={open => { if (!open) state.close(); }} size="md" icon={ShieldCheck} title={state.label}
       description="FlexCrew is using only your local model."
       footerStart={<Button variant="outline" disabled={state.busy} onClick={state.openSettings}>Privacy settings</Button>}
       footer={<>

@@ -5,6 +5,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as os from 'os';
 import { getPluginsDir } from '../../../src/paths/flexcrewPaths.js';
+import { trustWorkspace } from '../../../src/services/workspace/workspaceTrust.js';
 
 describe('PluginManager', () => {
   let prevHome: string | undefined;
@@ -74,6 +75,11 @@ describe('PluginManager', () => {
       { encoding: 'utf-8' }
     );
 
+    const untrustedManager = new PluginManager(root);
+    await untrustedManager.loadAll();
+    expect(untrustedManager.loaded).toHaveLength(0);
+
+    trustWorkspace(root);
     const manager = new PluginManager(root);
     await manager.loadAll();
 

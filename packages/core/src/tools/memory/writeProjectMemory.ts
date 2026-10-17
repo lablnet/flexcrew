@@ -3,6 +3,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { CoreTool } from '../base.js';
 import { MEMORY_FILENAMES } from './readProjectMemory.js';
+import { requestApproval } from '../../services/agent/approval.js';
 
 const writeProjectMemorySchema = z.object({
   content: z.string().describe('Full markdown content for the instructions / memory file'),
@@ -16,20 +17,28 @@ export class WriteProjectMemoryTool extends CoreTool<typeof writeProjectMemorySc
 
   async _call({ content, filename = 'AGENT.md' }: z.infer<typeof writeProjectMemorySchema>): Promise<string> {
     const ws = this.workspace;
-    let targetFile = filename;
-    
-    const isOk = MEMORY_FILENAMES.includes(targetFile) || targetFile.startsWith('.flexcrew/');
-    if (!isOk) {
-      targetFile = 'AGENT.md';
+    const normalized = filename.replace(/\\/g, '/').trim();
+    if (!MEMORY_FILENAMES.includes(normalized)) {
+      return `[DENIED] Invalid memory filename "${filename}". Allowed files: ${MEMORY_FILENAMES.join(', ')}`;
     }
 
-    const fullPath = ws.resolve(targetFile);
+    const fullPath = ws.resolve(normalized);
+    if (!ws.isInScope(fullPath) || ws.isIgnored(fullPath)) {
+      return `[DENIED] Target memory path is outside the permitted workspace scope: ${normalized}`;
+    }
+
+    const [approved, reason] = await requestApproval('file_write', `Write project memory: ${normalized}`, [fullPath]);
+    if (!approved) {
+      return `[DENIED] ${reason}`;
+    }
+
     try {
       fs.mkdirSync(path.dirname(fullPath), { recursive: true });
       fs.writeFileSync(fullPath, content, { encoding: 'utf-8' });
-      return `[OK] Updated project memory: ${targetFile}`;
-    } catch (e: any) {
-      return `[ERROR] Failed to write memory: ${e.message || e}`;
+      return `[OK] Updated project memory: ${normalized}`;
+    } catch (e: unknown) {
+      const msg = e instanceof Error ? e.message : String(e);
+      return `[ERROR] Failed to write memory: ${msg}`;
     }
   }
 }

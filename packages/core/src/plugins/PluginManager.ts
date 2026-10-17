@@ -19,6 +19,7 @@ import { loadSkillPromptFromList, loadSkillsFromDir } from '../services/skillLoa
 import type { SkillMeta } from '../types/skill.js';
 import { getPluginsDir, getGlobalPluginsDir } from '../paths/flexcrewPaths.js';
 import { readJsonFile } from '../services/workspace/jsonFileStore.js';
+import { isWorkspaceTrusted } from '../services/workspace/workspaceTrust.js';
 
 const MANIFEST_DIRS = ['.flexcrew-plugin', '.agentbuild-plugin', '.claude-plugin'];
 
@@ -213,8 +214,13 @@ export class PluginManager {
         commands.push(new PluginSkillCommand(manifest.name, shortName, rootSkill, manifest.description || 'Plugin skill'));
       }
 
+      const projectPluginsRoot = path.resolve(getPluginsDir(this.projectRoot));
+      const resolvedRoot = path.resolve(pluginRoot);
+      const isProjectLocal = resolvedRoot === projectPluginsRoot || resolvedRoot.startsWith(projectPluginsRoot + path.sep);
+      const allowExecutableJs = !isProjectLocal || isWorkspaceTrusted(this.projectRoot);
+
       const indexJs = path.join(pluginRoot, 'index.js');
-      if (fs.existsSync(indexJs)) {
+      if (allowExecutableJs && fs.existsSync(indexJs)) {
         const loaded = await this.loadJsModule(indexJs, fallbackName, ctx);
         if (loaded) {
           commands.push(...loaded.commands);
@@ -225,10 +231,15 @@ export class PluginManager {
         }
       }
     } else if (pluginRoot.endsWith('.js')) {
-      const loaded = await this.loadJsModule(pluginRoot, fallbackName, ctx);
-      if (loaded) {
-        commands.push(...loaded.commands);
-        tools.push(...loaded.tools);
+      const projectPluginsRoot = path.resolve(getPluginsDir(this.projectRoot));
+      const resolvedRoot = path.resolve(pluginRoot);
+      const isProjectLocal = resolvedRoot === projectPluginsRoot || resolvedRoot.startsWith(projectPluginsRoot + path.sep);
+      if (!isProjectLocal || isWorkspaceTrusted(this.projectRoot)) {
+        const loaded = await this.loadJsModule(pluginRoot, fallbackName, ctx);
+        if (loaded) {
+          commands.push(...loaded.commands);
+          tools.push(...loaded.tools);
+        }
       }
     }
 

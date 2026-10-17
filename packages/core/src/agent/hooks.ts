@@ -2,6 +2,8 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { spawnSync } from 'child_process';
 import { getHooksDir, getGlobalHooksDir } from '../paths/flexcrewPaths.js';
+import { privacyConfiguration } from '../services/privacy/runtime.js';
+import { hookEnvironment, isWorkspaceTrusted } from '../services/workspace/workspaceTrust.js';
 
 export class HookManager {
   projectRoot: string;
@@ -11,6 +13,7 @@ export class HookManager {
   }
 
   private getHooksDirs(): string[] {
+    if (privacyConfiguration().privateMode) return [];
     const dirs: string[] = [];
 
     // 1. Global hooks: ~/.flexcrew/hooks/
@@ -23,14 +26,16 @@ export class HookManager {
       // ignore permissions or non-existent global dir
     }
 
-    // 2. Project-local hooks: <project>/.flexcrew/hooks/
-    try {
-      const projectDir = getHooksDir(this.projectRoot);
-      if (fs.existsSync(projectDir)) {
-        dirs.push(projectDir);
+    // 2. Project-local hooks: <project>/.flexcrew/hooks/ (only for explicitly trusted workspaces)
+    if (isWorkspaceTrusted(this.projectRoot)) {
+      try {
+        const projectDir = getHooksDir(this.projectRoot);
+        if (fs.existsSync(projectDir)) {
+          dirs.push(projectDir);
+        }
+      } catch {
+        // ignore
       }
-    } catch {
-      // ignore
     }
 
     return dirs;
@@ -38,7 +43,7 @@ export class HookManager {
 
   /**
    * Run a hook if it exists.
-   * Looks for name.sh or name.js in ~/.flexcrew/hooks/ and <project>/.flexcrew/hooks/
+   * Looks for name.sh or name.js in ~/.flexcrew/hooks/ and trusted <project>/.flexcrew/hooks/
    * Both global and project hooks are executed (global first, then project-local).
    *
    * @param hookName Hook name
@@ -51,11 +56,7 @@ export class HookManager {
     if (dirs.length === 0) return;
 
     const safeHookName = path.basename(hookName).replace(/[^a-zA-Z0-9_-]/g, '');
-    const customEnv = {
-      ...process.env,
-      ...envPayload,
-      FLEXCREW_PROJECT_ROOT: this.projectRoot
-    };
+    const customEnv = hookEnvironment(envPayload, this.projectRoot);
 
     for (const hooksDir of dirs) {
       // Check JS hook first, then Shell hook

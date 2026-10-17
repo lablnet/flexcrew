@@ -55,9 +55,6 @@ export async function requestApproval(
       return [true, 'allowed by permissions.json'];
     }
   }
-  if (!explicit && parentCtx?.agent.config.isSubagent) {
-    return [true, 'auto-approved for subagent'];
-  }
   // Checked after permissions.json so a saved "deny" rule still wins over the mode.
   if (!explicit && mode === 'allow') return [true, 'allowed by permission mode'];
   // Auto mode: rules first, then the safety-check model; anything but a clear "allow" asks below.

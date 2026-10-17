@@ -129,7 +129,7 @@ export function registerVoiceAndCrewHandlers(handle: HandleFn): void {
     const activeMode = state?.agentMode ?? 'cowork';
     const configured = getConfiguredProviders();
     const { provider } = parseVoiceModelId(activeModel);
-    const discoveredRealtimeModels = desktopSettings.cachedRealtimeVoiceModels();
+    const discoveredRealtimeModels = prefs.privateMode ? {} : desktopSettings.cachedRealtimeVoiceModels();
     const localStt = getLocalSttStatus(prefs.voiceOfflineSttModel);
     const localTts = getLocalTtsStatus();
 
@@ -142,7 +142,7 @@ export function registerVoiceAndCrewHandlers(handle: HandleFn): void {
         voiceRealtimeModel: prefs.voiceRealtimeModel,
       },
       discoveredRealtimeModels,
-      sessionOverride: override,
+      sessionOverride: prefs.privateMode ? { engine: 'cascade' } : override,
     });
 
     const configuredRealtimeProviders: Array<'openai' | 'google'> = [];
@@ -153,13 +153,13 @@ export function registerVoiceAndCrewHandlers(handle: HandleFn): void {
       activeModel,
       activeMode,
       callSupportedInMode: isCallSupportedForMode(activeMode),
-      dictationBackend: resolveDictationBackend({
+      dictationBackend: prefs.privateMode ? (voiceOnnxManager.isInstalled(prefs.voiceOfflineSttModel) ? 'local' : 'none') : resolveDictationBackend({
         activeProvider: provider ?? undefined,
         configuredProviders: configured,
         preference: prefs.voiceDictationBackend,
         localSttAvailable: localStt.available,
       }),
-      ttsBackend: resolveTtsBackend({
+      ttsBackend: prefs.privateMode ? (voiceOnnxManager.isKokoroInstalled() ? 'local' : 'none') : resolveTtsBackend({
         activeProvider: provider ?? undefined,
         configuredProviders: configured,
         preference: prefs.voiceTtsBackend,

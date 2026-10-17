@@ -117,6 +117,11 @@ export function assertSettingsIdle(): void {
   if (hosts.running().length > 0 || schedules.hasActiveRuns || settingsReloading) throw new Error('Wait for the current task or settings update to finish before changing settings.');
 }
 
+/** A restart ends everything, including a side chat that settings changes alone would not interrupt. */
+export function assertRestartIdle(): void {
+  if (isHostBusy()) throw new Error('Finish or stop all running chats and tasks before restarting to apply privacy changes.');
+}
+
 /** Keep VM probes from racing active turns, scheduled jobs, or provider/workspace changes. */
 export async function withSettingsRuntimeCheck<T>(action: () => Promise<T>): Promise<T> {
   assertSettingsIdle();

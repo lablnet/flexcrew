@@ -59,6 +59,8 @@ export interface AgentApi {
   discardSideChat(id: string): Promise<void>;
   onSideChatUpdate(callback: (event: SideChatEvent) => void): () => void;
   getSettings(): Promise<import('@flexcrew/core/services/settings/types.js').SettingsSnapshot>;
+  getPrivateModeReadiness(model: string): Promise<import('@flexcrew/core/services/privacy/policy.js').PrivateModeReadiness>;
+  getPrivateBlockedSites(): Promise<string[]>;
   onSettingsChanged(callback: () => void): () => void;
   savePreferences(
     input: import('@flexcrew/core/services/settings/preferences.js').PreferencesInput

@@ -1,5 +1,6 @@
 import type { ProxyConfig, WebContents } from 'electron';
 import { desktopSettings } from '../settings/settingsService.js';
+import { configurePrivateBrowser } from '../privacy/browserSessions.js';
 
 interface ProxySettings {
   url?: string;
@@ -67,6 +68,7 @@ export async function configureDataHubProxy(
   config?: DataHubProxyConfig,
   onAuthFailure: (error: Error) => void = () => {}
 ): Promise<void> {
+  if (await configurePrivateBrowser(contents)) return;
   if (!config) {
     // A reopened browser may reuse a partition previously configured with a proxy.
     await contents.session.setProxy({ mode: 'direct' });

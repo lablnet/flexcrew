@@ -1,4 +1,5 @@
 import { LocalAgentsPanel } from './LocalAgentsPanel.js';
+import { PrivacySettings } from './PrivacySettings.js';
 import { CodeIndexSettings } from './CodeIndexSettings.js';
 import { Button } from '@lablnet/ui';
 import { ArrowLeft, Cpu, Plug, Blocks, Settings2, Sparkles, ShieldCheck, Globe, Monitor, Server, Paintbrush, Search, History, AudioLines, Smile, TrendingUp } from 'lucide-react';
@@ -23,6 +24,7 @@ import type { ChatHistoryOptions } from '../../hooks/useChatHistory.js';
 const groups = [
   { title: 'Personal', items: [
     { id: 'general', name: 'General', icon: Settings2 },
+    { id: 'privacy', name: 'Privacy', icon: ShieldCheck },
     { id: 'appearance', name: 'Appearance', icon: Paintbrush },
     { id: 'voice', name: 'Voice', icon: AudioLines },
     { id: 'crew', name: 'Desktop Crew', icon: Smile },
@@ -70,7 +72,7 @@ export function SettingsPage({ initialSection, chatHistory, snapshot, error, pro
   const { section, selectSection, search, setSearch, dirty, setDirty, saving, skillChecksBusy, setSkillChecksBusy, saveError, providers, scroller, leave, saveAll, discardPromptOpen, confirmDiscard, cancelDiscard } =
     useSettingsPage<SectionId>(initialSection, 'general', onClose);
   const filtered = filterNavGroups(groups, search);
-  const showSaveBar = section === 'providers';
+  const showSaveBar = section === 'providers' && !snapshot?.preferences.privateMode;
 
   return (
     <div className="flex h-full min-h-0 bg-surface-sidebar" role="region" aria-label="Settings">
@@ -116,11 +118,14 @@ export function SettingsPage({ initialSection, chatHistory, snapshot, error, pro
             {section === 'history' && <ChatHistorySettings {...chatHistory} />}
             {!snapshot && !error && !SNAPSHOT_FREE_SECTIONS.has(section) && <SkeletonList rows={4} rowClassName="h-20" label="Loading settings" />}
             {snapshot && !SNAPSHOT_FREE_SECTIONS.has(section) && (section === 'providers' ? <>
-              <LocalAgentsPanel snapshot={snapshot} disabled={processing || saving || dirty} onConnect={onSaved} />
-              <ProviderSettings ref={providers} snapshot={snapshot} disabled={processing || saving} onDirty={setDirty} onSaved={onSaved} />
+              {snapshot.preferences.privateMode ? <p className="text-sm text-subtle">Private mode uses the verified local model selected in Privacy. Turn private mode off before editing providers or connecting cloud CLI agents.</p> : <>
+                <LocalAgentsPanel snapshot={snapshot} disabled={processing || saving || dirty} onConnect={onSaved} />
+                <ProviderSettings ref={providers} snapshot={snapshot} disabled={processing || saving} onDirty={setDirty} onSaved={onSaved} />
+              </>}
             </> : section === 'plugins' || section === 'connectors' ? <IntegrationSettings key={section} section={section} disabled={processing} onDirty={setDirty} />
               : section === 'virtual-machines' ? <VmSettings snapshot={snapshot} disabled={processing} onSaved={onSaved} onDirty={setDirty} onBusy={setSkillChecksBusy} />
               : section === 'voice' ? <VoiceSettings snapshot={snapshot} disabled={processing} onSaved={onSaved} onDirty={setDirty} />
+              : section === 'privacy' ? <PrivacySettings snapshot={snapshot} disabled={processing} onSaved={onSaved} onDirty={setDirty} />
               : section === 'crew' ? <CrewSettings snapshot={snapshot} disabled={processing} onSaved={onSaved} onDirty={setDirty} />
               : section === 'markets' ? <MarketDataSettings snapshot={snapshot} disabled={processing} onSaved={onSaved} onDirty={setDirty} />
               : section === 'code-index' ? <CodeIndexSettings snapshot={snapshot} disabled={processing} onSaved={onSaved} onDirty={setDirty} />

@@ -79,7 +79,7 @@ export class DesktopSettingsService {
       throw new Error('Private mode requires its configured local model. Turn private mode off before removing or disabling that model.');
     }
     const previous = this.store.read();
-    if (previous.preferences.privateMode) {
+    if (previous.preferences.privateMode && previous.preferences.privateModel === next.preferences.privateModel) {
       const before = privateModelProvider({ ...previous.preferences, providers: previous.providers });
       const after = privateModelProvider({ ...next.preferences, providers: next.providers });
       if (next.preferences.privateMode && before?.endpoint !== after?.endpoint) throw new Error('Turn private mode off before changing its local server address.');

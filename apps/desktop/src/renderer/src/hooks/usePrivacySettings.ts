@@ -20,13 +20,18 @@ export function usePrivacySettings(options: Options) {
   const [checking, setChecking] = useState(false);
   const [attempt, setAttempt] = useState(0);
   const [blockedSites, setBlockedSites] = useState<string[]>([]);
+  const isPrivateActive = options.snapshot.preferences.privateMode;
   useEffect(() => {
+    if (!isPrivateActive) {
+      setBlockedSites([]);
+      return;
+    }
     let cancelled = false;
     const refresh = () => { void window.agentApi.getPrivateBlockedSites().then(sites => { if (!cancelled) setBlockedSites(sites); }, () => {}); };
     refresh();
     const timer = setInterval(refresh, 3000);
     return () => { cancelled = true; clearInterval(timer); };
-  }, []);
+  }, [isPrivateActive]);
   useEffect(() => {
     let cancelled = false;
     setReadiness(undefined);
@@ -46,12 +51,14 @@ export function usePrivacySettings(options: Options) {
     form.update('privateMode', enabled);
   };
 
+  const canEnable = !!readiness?.ready && readiness.model === selectedModel && !checking;
+
   return {
     ...form, choices, selectedModel, readiness, checking,
-    canEnable: !!readiness?.ready && readiness.model === selectedModel && !checking,
+    canEnable,
     // Only turning private mode on, or switching its model, needs the local server running.
     saveBlocked: privateModeNeedsProbe(options.snapshot.preferences, { privateMode: form.draft.privateMode, privateModel: selectedModel })
-      && !(!!readiness?.ready && readiness.model === selectedModel && !checking),
+      && !canEnable,
     setEnabled, retry: () => setAttempt(value => value + 1),
     selectModel: (id: string) => { form.update('privateModel', id); setReadiness(undefined); },
     setSites: (text: string) => form.update('privateBrowserSites', text.split('\n')),
@@ -74,7 +81,7 @@ export function usePrivateModeBadge() {
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
   const turnOff = async () => {
-    if (!snapshot) return;
+    if (!snapshot || busy) return;
     setBusy(true);
     setError('');
     try {

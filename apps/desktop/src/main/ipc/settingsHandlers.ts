@@ -63,8 +63,12 @@ export function registerSettingsHandlers(
   handle(
     'settings:save-preferences',
     async (event, input: import('@flexcrew/core/services/settings/preferences.js').PreferencesInput) => {
+      if (!input || typeof input !== 'object') throw new Error('Invalid preferences payload.');
       assertSettingsIdle();
       if (desktopSettings.privateModeNeedsVerification(input)) {
+        if (typeof input.privateModel !== 'string' || input.privateModel.length > 240) {
+          throw new Error('Choose a configured local model.');
+        }
         const readiness = await desktopSettings.verifyPrivateModel(input.privateModel);
         if (!readiness.ready) throw new Error(readiness.message);
         assertSettingsIdle();

@@ -21,8 +21,15 @@ export function assertPrivateCapability(capability: string): void {
 export function assertPrivateModel(modelId: string, endpoint?: string): void {
   if (!configuration.privateMode) return;
   const provider = privateModelProvider(configuration, modelId);
-  if (!provider || modelId !== configuration.privateModel
-    || (endpoint !== undefined && localModelEndpoint(provider)?.href !== new URL(endpoint).href)) {
+  let endpointMatches = true;
+  if (endpoint !== undefined) {
+    try {
+      endpointMatches = localModelEndpoint(provider!)?.href === new URL(endpoint).href;
+    } catch {
+      endpointMatches = false;
+    }
+  }
+  if (!provider || modelId !== configuration.privateModel || !endpointMatches) {
     throw new Error('Private mode only allows the verified local model selected in Settings → Privacy.');
   }
 }
@@ -32,7 +39,10 @@ export function privateHostAddressAllowed(host: string, port: number): boolean {
   const provider = privateModelProvider(configuration);
   const endpoint = provider && localModelEndpoint(provider);
   if (!endpoint) return false;
-  const normalize = (value: string) => ['localhost', '127.0.0.1'].includes(value) ? '127.0.0.1' : value.replace(/^\[|\]$/g, '');
+  const normalize = (value: string) => {
+    const lowered = value.toLowerCase();
+    return ['localhost', '127.0.0.1'].includes(lowered) ? '127.0.0.1' : lowered.replace(/^\[|\]$/g, '');
+  };
   return normalize(host) === normalize(endpoint.hostname) && port === Number(endpoint.port || (endpoint.protocol === 'https:' ? 443 : 80));
 }
 

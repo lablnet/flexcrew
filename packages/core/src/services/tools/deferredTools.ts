@@ -1,8 +1,8 @@
 /**
- * Tools loaded on demand. A chat with many connector and plugin tools would send every one of
- * their schemas to the model on every request. Past a size threshold only the built-in tools are
- * sent in full; the discovered ones are listed by name with one line each, and the model brings in
- * the schemas it needs with `load_tools`.
+ * Tools loaded on demand. A chat with many connector and plugin tools (or a model with a small
+ * context window) would spend too much of its budget on tool schemas. Past a size threshold only
+ * the essential tools are sent in full; the deferred ones are listed by name with one line each,
+ * and the model brings in the schemas it needs with `load_tools`.
  *
  * This module holds the rules (what is deferred, the catalog text, which tools an agent has
  * loaded). It changes only what the model is *shown*: every tool stays executable through the same
@@ -37,7 +37,7 @@ export const SMALL_WINDOW_TOOL_SHARE = 0.25;
 export const ESSENTIAL_TOOL_NAMES: ReadonlySet<string> = new Set([
   'read_file', 'list_files', 'project_tree', 'glob_find', 'text_search', 'symbol_search', 'code_index',
   'edit_file', 'write_file', 'apply_search_replace', 'run_shell', 'git_status', 'git_diff',
-  'update_todos', 'ask_multiple_choice', 'web_search', 'read_url', 'use_skill',
+  'update_todos', 'ask_multiple_choice', 'web_search', 'read_url', 'use_skill', 'search_skills', 'read_skill_resource',
 ]);
 
 /** Whether the whole tool set is too large for the model's context window to carry in full. */

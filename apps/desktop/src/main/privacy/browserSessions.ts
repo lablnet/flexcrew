@@ -8,6 +8,14 @@ const browserSessions = new WeakSet<Session>();
 const installed = new WeakSet<Session>();
 type RequestListener = (details: Electron.OnBeforeRequestListenerDetails, callback: (response: Electron.CallbackResponse) => void) => void;
 
+/** Turn an Electron URL match pattern into a regex; every regex metacharacter is escaped before `*` becomes `.*`. */
+function urlPatternRegExp(pattern: string): RegExp {
+  if (pattern === '<all_urls>') return /^.*$/;
+  const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*');
+  // nosemgrep: javascript.lang.security.audit.detect-non-literal-regexp.detect-non-literal-regexp -- escaped above
+  return new RegExp(`^${escaped}$`);
+}
+
 /** Compose with existing request guards; Electron otherwise replaces earlier onBeforeRequest listeners. */
 export function guardPrivateSession(session: Session, devOrigin?: string): void {
   if (installed.has(session)) return;
@@ -15,8 +23,7 @@ export function guardPrivateSession(session: Session, devOrigin?: string): void 
   const register = session.webRequest.onBeforeRequest.bind(session.webRequest);
   const guardedRegister = (first: Electron.WebRequestFilter | RequestListener | null, second?: RequestListener | null): void => {
     const listener = typeof first === 'function' || first === null ? first : second;
-    const patterns = first && typeof first === 'object' ? first.urls.map(pattern => pattern === '<all_urls>' ? /^.*$/
-      : new RegExp(`^${pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*')}$`)) : undefined;
+    const patterns = first && typeof first === 'object' ? first.urls.map(urlPatternRegExp) : undefined;
     const guard: RequestListener = (details, callback) => {
       if (privacyConfiguration().privateMode) {
         let allowed = false;

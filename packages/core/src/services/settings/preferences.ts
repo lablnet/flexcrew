@@ -1,6 +1,7 @@
 import type { BrowserProxyChanges } from './browserProxies.js';
 import { DEFAULT_BRANCH_PREFIX, isValidBranchPrefix } from '../worktree/branchNames.js';
 import { z } from 'zod';
+import { privacyPreferencesSchema } from '../privacy/policy.js';
 import { MARKET_PRICE_PROVIDERS } from '../../types/financeMarkets.js';
 import { SPEECH_RATE_DEFAULT, SPEECH_RATE_MAX, SPEECH_RATE_MIN } from '../voice/speechRate.js';
 import { vmEnvironmentProfileSchema } from './vmEnvironments.js';
@@ -62,6 +63,7 @@ const LANGUAGE_TAG_PATTERN = /^(?:auto|[A-Za-z]{2,3}(?:-[A-Za-z0-9]{1,8}){0,4})$
  */
 const AVATAR_PATH_PATTERN = /^(?:\/|[A-Za-z]:[\\/]|\\\\)[^\u0000-\u001f]*\.(?:png|jpe?g|gif|webp)$/i;
 export const preferencesSchema = z.object({
+  ...privacyPreferencesSchema.shape,
   codeIndexEnabled: z.boolean().default(false),
   autoChatTitles: z.boolean().default(true),
   chatTitleModel: z.string().trim().max(200).regex(/^$|^[A-Za-z0-9._-]+:[A-Za-z0-9._:\/-]+$/, 'Choose a provider:model or leave empty for automatic.').default(''),

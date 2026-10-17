@@ -1,4 +1,5 @@
 import { clampSpeechRate } from '../speechRate.js';
+import { privacyConfiguration } from '../../privacy/runtime.js';
 import { backendNotConfiguredMessage, resolveTtsBackend } from '../speechBackends.js';
 import type { ProviderId } from '../../settings/types.js';
 import type { SynthesizeSpeechInput, SynthesizeSpeechOutput } from '../types.js';
@@ -29,6 +30,12 @@ export async function synthesizeSpeech(
   const prefs = settings.preferences();
   const activeProvider: ProviderId = request.activeProvider ?? settings.defaultProvider() ?? 'openai';
   const rate = clampSpeechRate(request.rate ?? prefs.voiceSpeechRate);
+  if (privacyConfiguration().privateMode) {
+    if (!offline?.isKokoroInstalled()) throw new Error('Private mode requires an installed offline Kokoro model for speech. Download one before enabling private mode.');
+    const audio = await offline.synthesize(text, request.voice || prefs.voicePreset, rate);
+    if (!audio.audioBase64) throw new Error('Offline speech failed. Cloud and system speech fallback are disabled in private mode.');
+    return { backend: 'local', ...audio, text };
+  }
   const localTtsAvailable = offline?.isKokoroInstalled() ?? false;
   const backend = resolveTtsBackend({
     activeProvider,

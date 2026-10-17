@@ -1,5 +1,6 @@
 import { resolveModelIdentifier } from '../../llm/modelIdentifier.js';
 import { normalizeSessionTitle } from './sessionTitle.js';
+import { privacyConfiguration } from '../privacy/runtime.js';
 
 /** Low-cost text models. Local and custom providers keep their configured model. */
 export const CHAT_TITLE_MODELS: Readonly<Record<string, string>> = {
@@ -11,6 +12,7 @@ export const CHAT_TITLE_MODELS: Readonly<Record<string, string>> = {
 export interface ChatTitlePreferences { autoChatTitles: boolean; chatTitleModel: string }
 
 export function chatTitleModel(chatModel: string, chosen: string): string {
+  if (privacyConfiguration().privateMode) return privacyConfiguration().privateModel;
   return chosen.trim() || CHAT_TITLE_MODELS[resolveModelIdentifier(chatModel, false).provider] || chatModel;
 }
 

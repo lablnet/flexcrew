@@ -10,8 +10,8 @@ import * as path from 'node:path';
  *
  * What stays allowed is what ordinary development needs: running programs, reading and writing
  * files, the network, and looking at the processes inside the same sandbox. What is protected is
- * the private folders passed as `roots`. Restricting writes to the workspace or filtering the
- * network is a separate decision and is not done here.
+ * the private folders passed as `roots`. `network: false` removes networking and host Mach-service
+ * access for private execution. Restricting general writes to a workspace is a separate decision.
  */
 
 /** Operations every command may perform. */
@@ -58,17 +58,17 @@ function ancestors(target: string): string[] {
  * written, and neither a root nor any of its parent folders can be renamed or removed (renaming a
  * parent would move the private files to a path the rules no longer match).
  */
-export function buildSeatbeltProfile(options: { roots: readonly string[]; gui?: boolean }): string {
+export function buildSeatbeltProfile(options: { roots: readonly string[]; gui?: boolean; network?: boolean }): string {
   const quoted = (file: string) => JSON.stringify(file);
   const protectedPaths = options.roots.map((root) => `(subpath ${quoted(root)})`).join(' ');
   const parents = [...new Set(options.roots.flatMap(ancestors))].map((dir) => `(literal ${quoted(dir)})`).join(' ');
   return [
     '(version 1)',
     '(deny default)',
-    ...BASE_RULES,
+    ...BASE_RULES.filter(rule => options.network !== false || !['(allow network*)', '(allow system-socket)', '(allow mach-lookup)'].includes(rule)),
     ...(options.gui ? GUI_RULES : []),
     // Later rules win, so these denials override the broad file allowances above.
-    `(deny file-read* file-write* ${protectedPaths})`,
+    ...(protectedPaths ? [`(deny file-read* file-write* ${protectedPaths})`] : []),
     ...(parents ? [`(deny file-write-unlink ${parents})`] : []),
   ].join('');
 }

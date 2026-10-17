@@ -1,5 +1,6 @@
 /** Node adapter: runs a command on a saved machine with `ssh` or `wsl.exe` (argument arrays, no local shell). */
 import { spawn } from 'node:child_process';
+import { assertPrivateCapability } from '../privacy/runtime.js';
 import { remoteLaunch, resolveSshOptions, sshChildEnvironment, type RemoteConnection, type SshOptionsSource } from './connection.js';
 
 export interface RemoteExecResult {
@@ -21,6 +22,7 @@ export interface RemoteExecOptions {
 }
 
 export function nodeRemoteExec(connection: RemoteConnection, options: RemoteExecOptions = {}): RemoteExec {
+  assertPrivateCapability('Remote machine sessions');
   return (command, input) => new Promise<RemoteExecResult>((resolve, reject) => {
     const ssh = resolveSshOptions(options.ssh);
     const launch = remoteLaunch(connection, command, options.cwd, ssh);

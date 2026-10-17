@@ -1,4 +1,6 @@
 import { cleanTranscript } from '../transcriptFilter.js';
+import { privacyConfiguration } from '../../privacy/runtime.js';
+import { getInstalledWhisperModel } from './offline/offlineModelStore.js';
 import { backendNotConfiguredMessage, resolveDictationBackend } from '../speechBackends.js';
 import type { ProviderId } from '../../settings/types.js';
 import type { TranscribeAudioInput, TranscribeAudioOutput } from '../types.js';
@@ -35,6 +37,11 @@ export async function transcribeAudio(
   }
 
   const prefs = settings.preferences();
+  if (privacyConfiguration().privateMode) {
+    if (!offline || !getInstalledWhisperModel(prefs.voiceOfflineSttModel)) throw new Error('Private mode requires an installed offline Whisper model for dictation. Download one before enabling private mode.');
+    const text = await offline.transcribe(audioBytes, prefs.voiceOfflineSttModel, request.language || prefs.voiceDictationLanguage || undefined);
+    return { text: cleanTranscript(text), backend: 'local' };
+  }
   const configured = settings.configuredProviders();
   const activeProvider: ProviderId = request.activeProvider ?? settings.defaultProvider() ?? 'openai';
 

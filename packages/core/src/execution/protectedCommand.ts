@@ -2,6 +2,8 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import { getProtectedSkillRoots } from '../services/skills/SkillProtection.js';
 import { buildSeatbeltProfile } from './seatbeltProfile.js';
+import { privacyConfiguration } from '../services/privacy/runtime.js';
+import { privateProcessLaunch } from '../services/privacy/processBoundary.js';
 
 export interface CommandLaunch { executable: string; args: string[] }
 
@@ -18,6 +20,7 @@ export interface ProtectedCommandOptions {
 
 /** Whether `protectedCommand` will wrap commands in an OS sandbox here (there are protected folders to hide). */
 export function commandIsSandboxed(options: Pick<ProtectedCommandOptions, 'roots' | 'exists'> = {}): boolean {
+  if (privacyConfiguration().privateMode) return true;
   const exists = options.exists ?? fs.existsSync;
   return (options.roots ?? getProtectedSkillRoots()).some(exists);
 }
@@ -27,6 +30,12 @@ export function protectedCommand(command: string, options: ProtectedCommandOptio
   const platform = options.platform ?? process.platform;
   const exists = options.exists ?? fs.existsSync;
   const roots = (options.roots ?? getProtectedSkillRoots()).filter(exists);
+  if (privacyConfiguration().privateMode) {
+    if (options.gui) throw new Error('External windowed applications are unavailable in private mode.');
+    const launch = privateProcessLaunch(platform === 'win32' ? 'cmd.exe' : '/bin/sh',
+      platform === 'win32' ? ['/d', '/s', '/c', command] : ['-c', command], options.cwd, platform, roots);
+    return { executable: launch.file, args: launch.args };
+  }
   if (!roots.length) return { executable: platform === 'win32' ? 'cmd.exe' : '/bin/sh', args: platform === 'win32' ? ['/d', '/s', '/c', command] : ['-c', command] };
   if (platform === 'darwin' && exists('/usr/bin/sandbox-exec')) {
     const profile = buildSeatbeltProfile({ roots, gui: options.gui });

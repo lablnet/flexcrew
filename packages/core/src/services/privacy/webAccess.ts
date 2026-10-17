@@ -1,3 +1,5 @@
+import * as http from 'node:http';
+import * as https from 'node:https';
 import { withPrivateWebNetwork } from './boundary/context.js';
 import { privacyConfiguration, privateModeNetworkNotice } from './runtime.js';
 
@@ -12,5 +14,14 @@ import { privacyConfiguration, privateModeNetworkNotice } from './runtime.js';
 export async function withPrivateWebAccess(capability: string, work: () => Promise<string>): Promise<string> {
   const notice = privateModeNetworkNotice(capability);
   if (notice) return notice;
-  return privacyConfiguration().privateMode ? withPrivateWebNetwork(work) : work();
+  if (!privacyConfiguration().privateMode) return work();
+  return withPrivateWebNetwork(async () => {
+    try {
+      return await work();
+    } finally {
+      // Clear keep-alive pools so sockets opened during the web tool call cannot be reused outside it.
+      http.globalAgent.destroy();
+      https.globalAgent.destroy();
+    }
+  });
 }

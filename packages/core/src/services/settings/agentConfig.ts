@@ -10,6 +10,7 @@ export function desktopAgentConfig(settings: AppSettings, projectRoot: string): 
   const p = settings.preferences;
   const provider = settings.providers.find(item => item.id === (p.privateMode ? p.privateModel.split(':')[0] : settings.defaultProvider));
   const model = p.privateMode ? p.privateModel : provider && provider.enabledModels?.length !== 0 ? `${provider.id}:${provider.model}` : 'openai:setup-required';
+  const modelName = p.privateMode && p.privateModel.includes(':') ? p.privateModel.slice(p.privateModel.indexOf(':') + 1) : provider?.model;
   return {
     ...DEFAULT_AGENT_CONFIG, model, projectRoot,
     stream: p.stream, showTokenUsage: p.showTokenUsage, persistHistory: p.persistHistory,
@@ -20,7 +21,7 @@ export function desktopAgentConfig(settings: AppSettings, projectRoot: string): 
     autoCompactThreshold: p.autoCompactThreshold, extraDirs: p.extraDirs,
     connectedDirs: p.connectedDirs,
     temperature: effortToTemperature(p.effort ?? undefined) ?? p.temperature,
-    ...resolveModelContext(model, provider?.modelContextWindows?.[provider.model], p.contextWindow),
+    ...resolveModelContext(model, modelName ? provider?.modelContextWindows?.[modelName] : undefined, p.contextWindow),
     maxTokens: p.maxTokens ?? undefined, maxTurns: p.maxTurns ?? undefined,
     maxBudgetUsd: p.maxBudgetUsd ?? undefined, effort: p.effort ?? undefined,
     appendSystemPrompt: p.appendSystemPrompt || undefined,

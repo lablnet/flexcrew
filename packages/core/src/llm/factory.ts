@@ -11,7 +11,7 @@ import { ChatOllama } from '@langchain/ollama';
 import type { AgentConfig } from '../types/core.js';
 import { wrapModelRequests } from './modelRequests.js';
 import { resolveModelIdentifier } from './modelIdentifier.js';
-import { assertPrivateModel } from '../services/privacy/runtime.js';
+import { assertPrivateModel, privacyConfiguration } from '../services/privacy/runtime.js';
 
 /**
  * Whether an Anthropic model accepts a custom `temperature`.
@@ -103,12 +103,17 @@ export function createChatModel(config: AgentConfig, modelString?: string): Base
 
   try {
     const credentials = resolveProviderCredentials(provider);
-    assertPrivateModel(modelId, credentials?.baseURL);
+    const isPrivate = privacyConfiguration().privateMode;
+    const effectiveOpenAIBaseURL = (provider === 'compatible' || provider === 'openai')
+      ? (credentials?.baseURL ?? (isPrivate ? undefined : (process.env.OPENAI_BASE_URL ?? getFlexCrewEnv('OPENAI_BASE_URL'))))
+      : undefined;
+    const effectiveBaseURL = provider === 'compatible' || provider === 'openai' ? effectiveOpenAIBaseURL : credentials?.baseURL;
+    assertPrivateModel(modelId, effectiveBaseURL);
     let model: BaseChatModel;
     switch (provider) {
       case 'compatible':
       case 'openai':
-        const openAIBaseURL = credentials?.baseURL ?? process.env.OPENAI_BASE_URL ?? getFlexCrewEnv('OPENAI_BASE_URL');
+        const openAIBaseURL = effectiveOpenAIBaseURL;
         // For custom base URLs (local OpenAI-compatible servers), default to 'dummy' if no key provided.
         const rawOpenAIKey = credentials ? credentials.apiKey : process.env.OPENAI_API_KEY || getFlexCrewEnv('OPENAI_API_KEY');
         const openAIApiKey = rawOpenAIKey || (openAIBaseURL ? 'dummy' : undefined);
@@ -162,7 +167,7 @@ export function createChatModel(config: AgentConfig, modelString?: string): Base
           model: name,
           temperature: config.temperature,
           // Keep the allocated window aligned with the budget when its size is known or explicitly chosen.
-          ...(['provider', 'override'].includes(config.contextWindowSource ?? '') ? { numCtx: config.contextWindow } : {}),
+          ...(['provider', 'override'].includes(config.contextWindowSource ?? '') && config.contextWindow && config.contextWindow > 0 ? { numCtx: config.contextWindow } : {}),
           ...(credentials?.baseURL ? { baseUrl: credentials.baseURL } : {}),
         });
         break;
@@ -178,7 +183,7 @@ export function createChatModel(config: AgentConfig, modelString?: string): Base
         });
     }
     // The limiter key names the provider and a fingerprint of the credential, never the key itself.
-    wrapModelRequests(model, modelName.includes(':') ? modelName : `${provider}:${name}`, limiterKey(provider, credentials?.apiKey), credentials?.baseURL);
+    wrapModelRequests(model, modelName.includes(':') ? modelName : `${provider}:${name}`, limiterKey(provider, credentials?.apiKey), effectiveBaseURL);
     return model;
   } catch (e: unknown) {
     // Provide hints for debugging

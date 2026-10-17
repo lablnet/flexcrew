@@ -166,15 +166,51 @@ export interface SearchFilters {
 
 export const NO_FILTERS: SearchFilters = { query: '', kind: 'all', language: 'all', exportedOnly: false };
 
+/** Shortest text that is searched for; anything shorter lists the project's symbols instead. */
+export const MIN_QUERY_LENGTH = 2;
+/** Symbols listed per page when browsing. */
+export const PAGE_SIZE = 20;
+
+const filterFields = (filters: SearchFilters): Omit<SymbolSearchInput, 'query'> => ({
+  ...(filters.kind !== 'all' ? { categories: [filters.kind] } : {}),
+  ...(filters.language !== 'all' ? { languages: [filters.language] } : {}),
+  ...(filters.exportedOnly ? { exportedOnly: true } : {}),
+});
+
+/** True while nothing searchable is typed: the pane then lists every symbol, a page at a time. */
+export function isBrowsing(filters: SearchFilters): boolean {
+  return filters.query.trim().length < MIN_QUERY_LENGTH;
+}
+
 /** The request to send for what the user has typed, or undefined while there is nothing to search for. */
 export function searchRequest(filters: SearchFilters): SymbolSearchInput | undefined {
   const query = filters.query.trim();
-  if (query.length < 2) return undefined;
+  if (query.length < MIN_QUERY_LENGTH) return undefined;
+  return { query, ...filterFields(filters) };
+}
+
+/** The request for one page of the listing (zero-based `page`), with the same filters as a search. */
+export function browseRequest(filters: SearchFilters, page: number): SymbolSearchInput {
+  return { query: '', limit: PAGE_SIZE, offset: Math.max(0, Math.floor(page)) * PAGE_SIZE, ...filterFields(filters) };
+}
+
+export interface PageView {
+  /** "21–40 of 118", or "0 symbols". */
+  label: string;
+  pages: number;
+  hasPrevious: boolean;
+  hasNext: boolean;
+}
+
+/** What the pager shows for a zero-based page of `shown` symbols out of `total`. */
+export function pageView(page: number, shown: number, total: number): PageView {
+  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const first = page * PAGE_SIZE + 1;
   return {
-    query,
-    ...(filters.kind !== 'all' ? { categories: [filters.kind] } : {}),
-    ...(filters.language !== 'all' ? { languages: [filters.language] } : {}),
-    ...(filters.exportedOnly ? { exportedOnly: true } : {}),
+    label: total === 0 || shown === 0 ? `${total} symbols` : `${first}–${first + shown - 1} of ${total}`,
+    pages,
+    hasPrevious: page > 0,
+    hasNext: (page + 1) * PAGE_SIZE < total,
   };
 }
 
@@ -182,18 +218,14 @@ export function hitLocation(hit: Pick<SymbolHit, 'path' | 'line'>): string {
   return `${hit.path}:${hit.line}`;
 }
 
-/** The absolute path of a project file, which is what the file pane opens. */
-export function absolutePath(root: string, path: string): string {
-  const separator = root.includes('\\') && !root.includes('/') ? '\\' : '/';
-  return `${root.replace(/[\\/]+$/, '')}${separator}${path.replace(/\//g, separator)}`;
-}
+export { absolutePath } from './projectPaths.js';
 
 /** What to say under the search box. */
 export function searchHint(input: { canSearch: boolean; typed: string; searching: boolean; results: number; failed: boolean }): string {
   if (!input.canSearch) return 'Search is available once the index is ready.';
   if (input.failed) return 'The search failed. Try again.';
   const typed = input.typed.trim();
-  if (typed.length < 2) return 'Type at least two letters to search names, in any style: pauseQueue, pause_queue or pause queue.';
+  if (typed.length < MIN_QUERY_LENGTH) return input.results ? '' : 'Type at least two letters to search names, in any style: pauseQueue, pause_queue or pause queue.';
   if (input.searching) return 'Searching…';
   return input.results ? '' : 'No symbol matches. A name is matched whole: try a part of it, or separate words with spaces.';
 }

@@ -398,6 +398,14 @@ export class CodeIndexService {
     return results;
   }
 
+  /** A page of the project's symbols in file order, for looking through them without a search. */
+  async browse(offset: number, limit: number, filters: SymbolFilters = {}): Promise<{ symbols: CodeSymbol[]; total: number }> {
+    if (!this.deps.enabled()) return { symbols: [], total: 0 };
+    await this.ensureReady();
+    if (!this.deps.enabled() || !this.store) return { symbols: [], total: 0 };
+    return this.store.list(filters, offset, limit);
+  }
+
   /**
    * Every term must match. A query of several separate words (`queue pause`) that finds nothing
    * is retried needing only one of them; a single name (`pauseQueue`) is not, since a symbol

@@ -14,6 +14,14 @@ import { TestsPane } from './TestsPane.js';
 import { ProjectPane } from './ProjectPane.js';
 import { SubagentPane } from './SubagentPane.js';
 import type { SubagentEntry } from '@flexcrew/core/types/subagent.js';
+import type { ScheduledTask } from '@flexcrew/core/types/schedule.js';
+import type { ContextFile } from '../../../../shared/types/workspace.js';
+import type { DeliverableFile } from '../../../../shared/types.js';
+import { DeliverablesPane } from './DeliverablesPane.js';
+import { ContextPane } from './ContextPane.js';
+import { ExplorerPane, type ExplorerContent } from './ExplorerPane.js';
+import { SchedulePane } from './SchedulePane.js';
+import { SideChatPane, type SideChatContent } from './SideChatPane.js';
 
 /** What the panes show and do, the same whether a pane is in the dock or in a window of its own. */
 export interface DockPaneContent {
@@ -31,6 +39,16 @@ export interface DockPaneContent {
   changes: Pick<ComponentProps<typeof ChangesPane>, 'pane' | 'pullRequest'>;
   timeline: ComponentProps<typeof TimelineDialog>['timeline'];
   onCloseBrowser: () => void;
+  /** The Files tab: the project folder (Code) or the chat's folders (Cowork). */
+  explorer: ExplorerContent;
+  /** The Context tab: what the agent touched, and the Cowork project it belongs to. */
+  context: { files: ContextFile[]; projectName?: string };
+  /** The Deliverables tab (Cowork). */
+  deliverables: DeliverableFile[];
+  /** The Schedule tab (Cowork). */
+  schedule: { schedules: ScheduledTask[]; onNew: () => void; onOpen: () => void };
+  /** The Side chat tab; null where there is no side chat to show. */
+  sideChat: SideChatContent | null;
   /** Closing a docked pane, and moving a pane between the dock and its own window. */
   onClose: (pane: PaneId) => void;
   onWindowClosed: (pane: PaneId) => void;
@@ -56,6 +74,11 @@ export function DockPane({ pane, visible, inWindow = false, ...content }: DockPa
   switch (pane) {
     // A browser tab behind another tab is hidden too, not squeezed to nothing.
     case 'browser': return content.sessionName ? <BrowserPane sessionName={content.sessionName} covered={content.appCovers || !visible} onClose={content.onCloseBrowser} /> : null;
+    case 'explorer': return <ExplorerPane content={content.explorer} />;
+    case 'context': return <ContextPane files={content.context.files} projectName={content.context.projectName} />;
+    case 'deliverables': return <DeliverablesPane files={content.deliverables} />;
+    case 'schedule': return <SchedulePane {...content.schedule} />;
+    case 'sidechat': return content.sideChat ? <SideChatPane content={content.sideChat} onClose={leave} /> : null;
     case 'chat': return <ChatViewPane {...content.chat} onClose={leave} {...windowing} />;
     case 'tests': return <TestsPane sessionName={content.sessionName} root={content.testsRoot} onClose={leave} />;
     case 'project': return <ProjectPane key={content.sessionName} sessionName={content.sessionName} visible={visible} onClose={leave} />;

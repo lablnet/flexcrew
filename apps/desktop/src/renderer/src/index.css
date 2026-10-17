@@ -87,7 +87,8 @@ summary,
 }
 
 /* Docked panes (dockview): every colour comes from the active FlexCrew theme. */
-.flexcrew-dock {
+.flexcrew-dock,
+.flexcrew-dock-theme {
   --dv-group-view-background-color: rgb(var(--c-sidebar));
   --dv-tabs-and-actions-container-background-color: rgb(var(--c-elevated));
   --dv-activegroup-visiblepanel-tab-background-color: rgb(var(--c-sidebar));
@@ -110,3 +111,5 @@ summary,
   --dv-tabs-and-actions-container-height: 30px;
   height: 100%;
 }
+/* Room at the end of the tab strip for the "+" menu, which is drawn over it. */
+.flexcrew-dock .dv-tabs-and-actions-container { padding-right: 68px; }

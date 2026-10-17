@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { loadBetterSqlite3, type SqliteDatabase } from '../../../db/sqliteLoader.js';
 import { normalizePathPrefix, symbolKeys } from '../search/query.js';
-import type { CodeIndexStore, CodeSymbol, FileStamp, StoreChanges, SymbolQuery } from '../types.js';
+import type { CodeIndexStore, CodeSymbol, FileStamp, StoreChanges, SymbolFilters, SymbolQuery } from '../types.js';
 
 /**
  * Bump when a parser reports different symbols for the same source (a new parser for a language,
@@ -48,6 +48,18 @@ export interface SqliteStoreOptions {
  * symbol's search keys finds the symbols that contain a piece of a name without reading the rest.
  * Nothing here needs the whole project in memory.
  */
+/** The WHERE parts for the filters every search and listing share. */
+function addFilterClauses(filters: SymbolFilters, where: string[], params: Record<string, string | number>): void {
+    if (filters.categories) { where.push(`s.category IN (${filters.categories.map((_, i) => `@category${i}`).join(', ') || 'NULL'})`); filters.categories.forEach((value, i) => { params[`category${i}`] = value; }); }
+    if (filters.languages) { where.push(`s.language IN (${filters.languages.map((_, i) => `@language${i}`).join(', ') || 'NULL'})`); filters.languages.forEach((value, i) => { params[`language${i}`] = value; }); }
+    if (filters.exportedOnly) where.push('s.exported = 1');
+    const prefix = filters.pathPrefix === undefined ? '' : normalizePathPrefix(filters.pathPrefix);
+    if (prefix) {
+      params.prefix = prefix; params.prefixSlash = prefix + '/'; params.prefixSlashLength = characters(prefix) + 1;
+      where.push('(s.path = @prefix OR substr(s.path, 1, @prefixSlashLength) = @prefixSlash)');
+    }
+}
+
 export class SqliteCodeIndexStore implements CodeIndexStore {
   private readonly db: SqliteDatabase;
   private readonly hasIndex: boolean;
@@ -168,17 +180,21 @@ export class SqliteCodeIndexStore implements CodeIndexStore {
     } else {
       where.push(`(${query.terms.map(scan).join(' OR ')})`);
     }
-    if (query.categories) { where.push(`s.category IN (${query.categories.map((_, i) => `@category${i}`).join(', ') || 'NULL'})`); query.categories.forEach((value, i) => { params[`category${i}`] = value; }); }
-    if (query.languages) { where.push(`s.language IN (${query.languages.map((_, i) => `@language${i}`).join(', ') || 'NULL'})`); query.languages.forEach((value, i) => { params[`language${i}`] = value; }); }
-    if (query.exportedOnly) where.push('s.exported = 1');
-    const prefix = query.pathPrefix === undefined ? '' : normalizePathPrefix(query.pathPrefix);
-    if (prefix) {
-      params.prefix = prefix; params.prefixSlash = prefix + '/'; params.prefixSlashLength = characters(prefix) + 1;
-      where.push('(s.path = @prefix OR substr(s.path, 1, @prefixSlashLength) = @prefixSlash)');
-    }
+    addFilterClauses(query, where, params);
     const sql = `SELECT ${SYMBOL_COLUMNS} FROM symbols s WHERE ${where.join(' AND ')}
       ORDER BY CASE WHEN s.name_key = @phrase THEN 0 WHEN substr(s.name_key, 1, @phraseLength) = @phrase THEN 1 ELSE 2 END, length(s.name_key), s.id LIMIT @limit`;
     return (this.db.prepare(sql).all(params) as SymbolRow[]).map(toSymbol);
+  }
+
+  list(filters: SymbolFilters, offset: number, limit: number): { symbols: CodeSymbol[]; total: number } {
+    const where: string[] = [];
+    const params: Record<string, string | number> = {};
+    addFilterClauses(filters, where, params);
+    const clause = where.length ? `WHERE ${where.join(' AND ')}` : '';
+    const total = (this.db.prepare(`SELECT COUNT(*) AS count FROM symbols s ${clause}`).get(params) as { count: number }).count;
+    const rows = this.db.prepare(`SELECT ${SYMBOL_COLUMNS} FROM symbols s ${clause} ORDER BY s.path, s.start_offset, s.id LIMIT @limit OFFSET @offset`)
+      .all({ ...params, limit: Math.max(1, limit), offset: Math.max(0, offset) }) as SymbolRow[];
+    return { symbols: rows.map(toSymbol), total };
   }
 
   symbolById(id: string): CodeSymbol | undefined {

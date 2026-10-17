@@ -101,6 +101,24 @@ export function storeContract(make: () => CodeIndexStore): ContractCase[] {
     assert.deepEqual(new Set(store.search(query(['run', 'userid'], { mode: 'any' })).map(symbol => symbol.name)), new Set(['Run', 'userId']));
   });
 
+  add('lists symbols a page at a time, in file order, with the total', ({ store, all }) => {
+    const first = store.list({}, 0, 4);
+    assert.equal(first.total, all.length);
+    assert.equal(first.symbols.length, 4);
+    // File path order, then source order inside a file.
+    const paths = first.symbols.map(symbol => symbol.path);
+    assert.deepEqual(paths, [...paths].sort());
+    const paged = [0, 4, 8, 12].flatMap(offset => store.list({}, offset, 4).symbols);
+    assert.deepEqual(ids(paged), ids(store.list({}, 0, 100).symbols));
+    assert.equal(new Set(ids(paged)).size, all.length);
+    assert.deepEqual(store.list({}, 100, 4).symbols, []);
+    const classes = store.list({ categories: ['class'] }, 0, 10);
+    assert.deepEqual(classes.symbols.map(symbol => symbol.name).sort(), ['MessageQueue', 'User']);
+    assert.equal(classes.total, 2);
+    assert.equal(store.list({ languages: ['python'], exportedOnly: true }, 0, 10).total, 2);
+    assert.equal(store.list({ pathPrefix: 'src/billing' }, 0, 10).total, 6);
+  });
+
   add('keeps letters beyond ASCII', ({ store }) => {
     assert.deepEqual(store.search(query(['naïve'])).map(symbol => symbol.name), ['naïve_total']);
   });

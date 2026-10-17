@@ -100,16 +100,18 @@ describe('telling a listener what changes', () => {
 
 describe('a symbol search from the window', () => {
   it('fills in defaults, trims, and keeps only what is allowed', () => {
-    expect(parseCodeIndexSearch({ query: '  pauseQueue ' })).toEqual({ query: 'pauseQueue', limit: 20, filters: { categories: undefined, languages: undefined, pathPrefix: undefined, exportedOnly: undefined } });
+    expect(parseCodeIndexSearch({ query: '  pauseQueue ' })).toEqual({ query: 'pauseQueue', limit: 20, offset: 0, filters: { categories: undefined, languages: undefined, pathPrefix: undefined, exportedOnly: undefined } });
     expect(parseCodeIndexSearch({ query: 'x', limit: 500, categories: ['class', 'function'], languages: ['python'], pathPrefix: 'src/', exportedOnly: true })).toEqual({
-      query: 'x', limit: 50, filters: { categories: ['class', 'function'], languages: ['python'], pathPrefix: 'src/', exportedOnly: true },
+      query: 'x', limit: 50, offset: 0, filters: { categories: ['class', 'function'], languages: ['python'], pathPrefix: 'src/', exportedOnly: true },
     });
     expect(parseCodeIndexSearch({ query: '', limit: 0 }).limit).toBe(1);
+    expect(parseCodeIndexSearch({ offset: 40.7 }).offset).toBe(40);
+    expect(parseCodeIndexSearch({ offset: -5 }).offset).toBe(0);
     expect(parseCodeIndexSearch({}).query).toBe('');
   });
 
   it.each([
-    [null], [[]], ['text'], [{ query: 5 }], [{ query: 'a'.repeat(201) }], [{ query: 'a\0b' }], [{ limit: 'ten' }], [{ limit: Infinity }], [{ categories: ['nonsense'] }], [{ categories: 'class' }],
+    [null], [[]], ['text'], [{ query: 5 }], [{ query: 'a'.repeat(201) }], [{ query: 'a\0b' }], [{ limit: 'ten' }], [{ limit: Infinity }], [{ offset: 'ten' }], [{ offset: NaN }], [{ categories: ['nonsense'] }], [{ categories: 'class' }],
     [{ languages: ['cobol'] }], [{ languages: Array(40).fill('python') }], [{ pathPrefix: 5 }], [{ pathPrefix: 'x'.repeat(501) }], [{ exportedOnly: 'yes' }],
   ])('refuses %j', request => expect(() => parseCodeIndexSearch(request)).toThrow('Invalid symbol search'));
 });

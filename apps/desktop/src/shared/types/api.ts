@@ -623,6 +623,7 @@ export interface AgentApi {
   openEditableFile: (filePath: string) => Promise<import('@flexcrew/core/services/workspace/fileEditing.js').OpenedFile>;
   codeIndex: (action: import('@flexcrew/core/services/codeIndex/types.js').CodeIndexAction, sessionName: string) => Promise<import('@flexcrew/core/services/codeIndex/types.js').CodeIndexStatus>;
   /** Search the open Code chat's project symbols. The host checks the request and the chat. */
+  codeIndexBrowse: (request: import('@flexcrew/core/services/codeIndex/types.js').SymbolSearchInput, sessionName: string) => Promise<import('@flexcrew/core/services/codeIndex/types.js').SymbolPage>;
   codeIndexSearch: (request: import('@flexcrew/core/services/codeIndex/types.js').SymbolSearchInput, sessionName: string) => Promise<import('@flexcrew/core/services/codeIndex/types.js').SymbolHit[]>;
   /** Follow the project index: resolves to its status now, and `onCodeIndexStatus` hears every change until `codeIndexUnwatch`. */
   codeIndexWatch: (sessionName: string) => Promise<import('@flexcrew/core/services/codeIndex/types.js').CodeIndexStatus>;

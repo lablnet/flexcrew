@@ -1,12 +1,23 @@
 import { spawnSync } from 'child_process';
 import { CoreTool } from '../base.js';
+import type { Workspace } from '../../workspace/Workspace.js';
 import { getParentAgentContext } from '../../agent/parentContext.js';
 import { shellQuote } from '../../services/remote/connection.js';
 import { spawnSyncRemote } from '../../services/remote/remoteIo.js';
 import { sshOptionsFor } from '../../services/remote/askpass.js';
 
-export function runGit(args: string[], timeout: number = 15000): string {
-  const ws = CoreTool.workspace;
+/** Reject git argument values that start with `-` or contain NUL bytes (prevents option injection). */
+export function validateGitArg(value: string, label: string): string | null {
+  const trimmed = value.trim();
+  if (!trimmed) return `[ERROR] Invalid ${label}: cannot be empty.`;
+  if (trimmed.includes('\0') || trimmed.startsWith('-')) {
+    return `[DENIED] Invalid ${label}: "${value}" must not start with "-" or contain NUL bytes.`;
+  }
+  return null;
+}
+
+export function runGit(args: string[], timeout: number = 15000, workspace?: Workspace): string {
+  const ws = workspace ?? CoreTool.workspace;
   const remote = getParentAgentContext()?.agent.config.remote;
   if (ws.remote && remote) {
     // The repository is on the other machine: the same git arguments, quoted, run there.
@@ -31,10 +42,11 @@ export function runGit(args: string[], timeout: number = 15000): string {
     }
 
     return combined || `(git ${args.join(' ')} completed successfully)`;
-  } catch (e: any) {
-    if (e.code === 'ENOENT') {
+  } catch (e: unknown) {
+    const err = e as { code?: string; message?: string };
+    if (err.code === 'ENOENT') {
       return '[ERROR] git is not installed or not in PATH';
     }
-    return `[ERROR] git failed: ${e.message || e}`;
+    return `[ERROR] git failed: ${err.message || String(e)}`;
   }
 }

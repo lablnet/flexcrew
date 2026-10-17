@@ -6,6 +6,8 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { CoreTool } from '../base.js';
 import { EXPORT_DELIVERABLE_TOOL_DESCRIPTION } from '../../prompts/tools/cowork/exportDeliverable.js';
+import { resolveCoworkOutputPath } from './coworkPaths.js';
+import { requestApproval } from '../../services/agent/approval.js';
 
 const schema = z.object({
   source_path: z.string().describe('Workspace-relative path of the deliverable'),
@@ -28,15 +30,17 @@ export class ExportDeliverableTool extends CoreTool<typeof schema> {
 
   async _call({ source_path, destination }: z.infer<typeof schema>): Promise<string> {
     const ws = this.workspace;
-    const src = path.join(ws.root, source_path);
-    if (ws.isIgnored(src)) return '[ERROR] Source is private or outside the workspace.';
+    const src = ws.resolve(source_path);
+    if (!ws.isInScope(src) || ws.isIgnored(src)) return '[ERROR] Source is private or outside the workspace.';
     if (!fs.existsSync(src)) return `[ERROR] Source not found: ${source_path}`;
 
-    const outputsDir = path.join(ws.root, 'outputs');
-    if (!fs.existsSync(outputsDir)) fs.mkdirSync(outputsDir, { recursive: true });
-
     const destName = destination ?? path.basename(source_path);
-    const dest = path.join(outputsDir, destName);
+    const resolved = resolveCoworkOutputPath(ws, destName);
+    if (!resolved.ok) return resolved.error;
+    const dest = resolved.outPath;
+
+    const [approved, reason] = await requestApproval('file_write', `Export deliverable to outputs/${destName}`, [dest]);
+    if (!approved) return `[DENIED] ${reason}`;
     fs.copyFileSync(src, dest);
 
     return `[OK] Exported to outputs/${destName}`;

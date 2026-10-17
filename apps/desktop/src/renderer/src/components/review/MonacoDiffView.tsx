@@ -1,4 +1,5 @@
 import { DiffEditor } from '@monaco-editor/react';
+import { useEditorLayout } from '../../hooks/useEditorLayout.js';
 import { guardDispose } from '../../lib/safeDispose.js';
 
 interface MonacoDiffViewProps {
@@ -17,7 +18,9 @@ interface MonacoDiffViewProps {
 
 /** A read-only, side-by-side diff. The one place the diff editor is set up, so Changes and Timeline cannot drift. Markup only. */
 export function MonacoDiffView({ editorKey, dark, language, original, modified, originalModelPath, modifiedModelPath, onEditor, fontSize }: MonacoDiffViewProps) {
+  const layout = useEditorLayout();
   return (
+    <div ref={layout.container} className="h-full min-h-0 w-full">
     <DiffEditor
       key={editorKey}
       // The wrapper disposes the models before the widget lets go of them, which throws; the models are small and keyed by path
@@ -31,8 +34,9 @@ export function MonacoDiffView({ editorKey, dark, language, original, modified, 
       modified={modified}
       originalModelPath={originalModelPath}
       modifiedModelPath={modifiedModelPath}
-      onMount={editor => { guardDispose(editor); onEditor?.(editor); }}
+      onMount={editor => { guardDispose(editor); layout.onMount(editor); onEditor?.(editor); }}
       options={{ readOnly: true, originalEditable: false, renderSideBySide: true, ...(fontSize ? { fontSize } : {}), minimap: { enabled: false }, scrollBeyondLastLine: false, automaticLayout: true }}
     />
+    </div>
   );
 }

@@ -72,6 +72,10 @@ export default async function popOut(t) {
   await waitFor(async () => !!popoutOf() && await inPopout(`Array.from(document.querySelectorAll('.monaco-editor .view-line')).some(line => line.textContent.trim().length > 0)`).catch(() => false), 'The file did not appear in its own window with its text', 25000);
   const editorBox = await inPopout(`(() => { const el = document.querySelector('.monaco-editor'); const r = el.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height) }; })()`);
   assert.ok(editorBox.w > 250 && editorBox.h > 150, `The editor in its own window has a real size (${JSON.stringify(editorBox)})`);
+  // Making the window bigger makes the editor bigger: it fills the window, not the size it opened with.
+  popoutOf().setSize(900, 800);
+  const grown = () => inPopout(`(() => { const r = document.querySelector('.monaco-editor').getBoundingClientRect(); const c = document.querySelector('.monaco-editor').parentElement.parentElement.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), win: innerWidth, winH: innerHeight, containerW: Math.round(c.width), containerH: Math.round(c.height) }; })()`);
+  await waitFor(async () => { const box = await grown(); return box.w > box.win - 60 && box.h >= box.containerH - 4 && box.h > editorBox.h + 40; }, 'The popped-out editor did not grow with its window', 8000).catch(async error => { throw new Error(`${error.message}: ${JSON.stringify(await grown())}`); });
   // Monaco's own stylesheet reached the window: the editor has its line height and a visible gutter.
   assert.ok(await inPopout(`(() => { const line = document.querySelector('.monaco-editor .view-line'); return line && getComputedStyle(line).position === 'absolute'; })()`), 'Monaco\'s styles are applied in its own window');
   // Styles added to the main window after the window opened (Monaco's own) are copied too.

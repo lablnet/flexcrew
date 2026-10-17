@@ -6,6 +6,7 @@ import * as path from 'path';
 import { spawnSync } from 'child_process';
 import { HookManager } from '../../../src/agent/hooks.js';
 import { getHooksDir } from '../../../src/paths/flexcrewPaths.js';
+import { trustWorkspace } from '../../../src/services/workspace/workspaceTrust.js';
 
 vi.mock('child_process', () => ({
   spawnSync: vi.fn(),
@@ -47,21 +48,34 @@ describe('HookManager', () => {
     vi.clearAllMocks();
   });
 
-  it('invokes shell hooks with tool env payload', () => {
+  it('skips project-local shell hooks when workspace is untrusted', () => {
     manager.triggerPreTool('write_file', '{"path":"a.ts"}');
+    expect(mockSpawnSync).not.toHaveBeenCalled();
+  });
 
-    expect(mockSpawnSync).toHaveBeenCalledWith(
-      'bash',
-      [expect.stringMatching(/pre-tool\.sh$/)],
-      expect.objectContaining({
-        cwd: tmpDir,
-        env: expect.objectContaining({
-          FLEXCREW_HOOK_TOOL_NAME: 'write_file',
-          FLEXCREW_HOOK_TOOL_ARGS: '{"path":"a.ts"}',
-          FLEXCREW_PROJECT_ROOT: tmpDir,
-        }),
-      })
-    );
+  it('invokes project-local shell hooks with allowlisted env when workspace is trusted', () => {
+    trustWorkspace(tmpDir);
+    process.env.OPENAI_API_KEY = 'sk-secret-do-not-leak';
+    try {
+      manager.triggerPreTool('write_file', '{"path":"a.ts"}');
+
+      expect(mockSpawnSync).toHaveBeenCalledWith(
+        'bash',
+        [expect.stringMatching(/pre-tool\.sh$/)],
+        expect.objectContaining({
+          cwd: tmpDir,
+          env: expect.objectContaining({
+            FLEXCREW_HOOK_TOOL_NAME: 'write_file',
+            FLEXCREW_HOOK_TOOL_ARGS: '{"path":"a.ts"}',
+            FLEXCREW_PROJECT_ROOT: tmpDir,
+          }),
+        })
+      );
+      const passedEnv = mockSpawnSync.mock.calls[0]?.[2]?.env as Record<string, string>;
+      expect(passedEnv.OPENAI_API_KEY).toBeUndefined();
+    } finally {
+      delete process.env.OPENAI_API_KEY;
+    }
   });
 
   it('no-ops when hooks directory is missing', () => {

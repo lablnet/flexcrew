@@ -23,7 +23,7 @@ export const codeIndex = {
   image: {
     id: 'overview',
     title: 'The project pane with index status and symbol search',
-    description: 'Add a capture of the Project pane showing indexed languages, a search for "parse config" and its results.',
+    description: 'The Project pane of a Code chat for an 11-file project: the index is Ready, with its file, symbol and size counts and eight languages, each read in full.',
   },
   sections: [
     {
@@ -36,7 +36,7 @@ export const codeIndex = {
       image: {
         id: 'search',
         title: 'One function found four ways',
-        description: 'Add a capture of the symbol search with the same function found by camelCase, snake_case, words and a prefix.',
+        description: 'Searching "parse config" in the Project pane finds parseConfig, ParseConfig and parse_config in Dart, Go, Swift, TypeScript, R, Rust and Python, with the file and line of each.',
       },
     },
     {

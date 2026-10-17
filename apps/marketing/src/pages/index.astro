@@ -41,7 +41,7 @@ const modes = [
 
 // The comparison teaser reuses the real data so it can never drift from the compare page.
 const teaserTools = ['flexcrew', 'codex', 'claude', 'cursor', 'antigravity'].map((id) => tools.find((t) => t.id === id)!);
-const teaserRowIds = ['providers', 'local', 'worktrees', 'race', 'modes', 'index', 'design', 'voice', 'own-models'];
+const teaserRowIds = ['providers', 'local', 'private-mode', 'worktrees', 'race', 'modes', 'index', 'design', 'voice', 'own-models'];
 const teaserRows = categories.flatMap((c) => c.rows).filter((r) => teaserRowIds.includes(r.id))
   .sort((a, b) => teaserRowIds.indexOf(a.id) - teaserRowIds.indexOf(b.id));
 
@@ -68,7 +68,8 @@ const faqs = [
   { q: 'How is this different from Claude Code or Codex?', a: 'They are agents tied to one vendor’s models. FlexCrew works with any model, can drive those CLIs as well, and adds a workspace around the agent: parallel chats, a model race, review and pull requests, plus Cowork, Design, Diagram, DataHub and Finance.' },
   { q: 'Will FlexCrew have its own models?', a: 'Yes, that is planned. FlexCrew models would sit beside the models you already use, the way Cursor and Windsurf offer their own. Nothing is released yet and there is no performance claim to make.' },
   { q: 'Is it only for coding?', a: 'No. Code is the deepest workspace, but Cowork handles documents and connected apps, Design and Diagram produce visual work, DataHub extracts web data and Finance analyses cash.' },
-  { q: 'Where does my code go?', a: 'Files, search and the code index stay on your computer. Only what you send to the model you choose leaves it, and with a local model nothing does.' },
+  { q: 'Where does my code go?', a: 'Files, search and the code index stay on your computer. Model requests go to your selected provider. Desktop Private mode requires a configured local model and blocks browser and shell internet by default, with separate exceptions you control. Internet-enabled tools can transmit data.' },
+  { q: 'Can I work without internet?', a: 'Yes, with a local model and the required files and dependencies already installed. Settings → Privacy verifies your configured local model before enabling Private mode. You can keep the built-in browser and shell offline, allow chosen browser websites, or grant shell internet separately. Unsupported integrations are disabled; chat history is a separate setting.' },
 ];
 ---
 
@@ -363,16 +364,17 @@ const faqs = [
             <tbody>
               {teaserRows.map((r) => (
                 <tr class="border-b border-line last:border-0">
-                  <th scope="row" class="p-4 font-medium text-ink/85">{r.label}</th>
+                  <th scope="row" title={r.help} class="p-4 font-medium text-ink/85">{r.label}</th>
                   {teaserTools.map((t) => (
-                    <td class={`p-4 text-center ${t.us ? 'bg-brand-soft/30' : ''}`}><Verdict v={(r.cells as any)[t.id].v} /></td>
+                    <td title={(r.cells as any)[t.id].n} class={`p-4 text-center ${t.us ? 'bg-brand-soft/30' : ''}`}><Verdict v={(r.cells as any)[t.id].v} /></td>
                   ))}
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-        <p class="mt-4 text-xs text-muted">Read from public documentation in December 2026. Where we could not confirm a cell it says so with a “?”. FlexCrew is behind on inline completions and hosted cloud agents, and the full page says so.</p>
+        <p class="mt-4 text-sm leading-relaxed text-muted"><a href="/features/private-mode/" class="font-semibold text-ink underline-offset-4 hover:text-brand hover:underline">Offline private mode ↗</a> keeps FlexCrew’s AI local and blocks internet access by default. Only the browser and shell exceptions you choose can go online.</p>
+        <p class="mt-3 text-xs text-muted">Read from public documentation in December 2026. Where we could not confirm a cell it says so with a “?”. FlexCrew is behind on inline completions and hosted cloud agents, and the full page says so.</p>
       </div>
     </section>
 

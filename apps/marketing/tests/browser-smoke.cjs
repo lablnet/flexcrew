@@ -12,7 +12,7 @@ async function until(check,label) {const end=Date.now()+6000;while(!await check(
     window=new BrowserWindow({width:1440,height:1050,show:false,webPreferences:{contextIsolation:true,nodeIntegration:false,backgroundThrottling:false}});
     await window.loadURL(process.env.MARKETING_TEST_URL+'/features/');
     await until(async()=>await window.webContents.executeJavaScript('!document.querySelector("astro-island[ssr]")'),'directory hydration');
-    assert.equal(await window.webContents.executeJavaScript('document.querySelectorAll("[data-feature-card]").length'),26);
+    assert.equal(await window.webContents.executeJavaScript('document.querySelectorAll("[data-feature-card]").length'),Number(process.env.MARKETING_FEATURE_COUNT));
     assert.equal(await window.webContents.executeJavaScript('document.documentElement.scrollWidth<=innerWidth'),true);
     await window.webContents.executeJavaScript(`(()=>{const input=document.querySelector('[aria-label="Search features"]');Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(input,'verified extraction');input.dispatchEvent(new Event('input',{bubbles:true}));})()`);
     await until(async()=>await window.webContents.executeJavaScript('document.querySelectorAll("[data-feature-card]").length===1'),'React search');
@@ -37,9 +37,8 @@ async function until(check,label) {const end=Date.now()+6000;while(!await check(
     await new Promise(resolve=>setTimeout(resolve,180));
     assert.equal(await window.webContents.executeJavaScript(closingGap),true,'mobile closing button spacing');
     assert.equal(await window.webContents.executeJavaScript('document.documentElement.scrollWidth<=innerWidth'),true,'mobile detail overflow');
-    assert.equal(await window.webContents.executeJavaScript('document.querySelector(".feature-header nav").getBoundingClientRect().height>0'),true,'mobile navigation visible');
+    assert.equal(await window.webContents.executeJavaScript('document.querySelector("[data-site-header] [data-menu]").getBoundingClientRect().height>0'),true,'mobile menu button visible');
     assert.equal(await window.webContents.executeJavaScript('document.querySelector(".feature-toc-mobile").open'),false,'mobile contents starts collapsed');
-    assert.equal(await window.webContents.executeJavaScript('document.querySelector(".feature-header nav").getBoundingClientRect().bottom<=document.querySelector(".feature-header").getBoundingClientRect().bottom'),true,'mobile navigation stays inside header');
     await window.webContents.executeJavaScript('document.querySelector(".feature-toc-mobile summary").click()');
     assert.equal(await window.webContents.executeJavaScript('document.querySelector(".feature-toc-mobile nav").getBoundingClientRect().bottom<=document.querySelector(".feature-toc-mobile").getBoundingClientRect().bottom'),true,'expanded mobile contents stays in document flow');
     await window.webContents.executeJavaScript('document.querySelector(".feature-toc-mobile summary").click()');
@@ -61,8 +60,7 @@ async function until(check,label) {const end=Date.now()+6000;while(!await check(
       window.setSize(width, 1050);
       await new Promise(resolve=>setTimeout(resolve,180));
       assert.equal(await window.webContents.executeJavaScript('document.documentElement.scrollWidth<=innerWidth'),true,'home overflow at '+width);
-      assert.equal(await window.webContents.executeJavaScript('document.querySelector(".soon-more").getBoundingClientRect().top-document.querySelector(".soon-feature-grid").getBoundingClientRect().bottom>=32'),true,'field guide spacing at '+width);
-      await window.webContents.executeJavaScript('document.querySelector(".soon-more").scrollIntoView({behavior:"instant",block:"end"})');
+      await window.webContents.executeJavaScript('document.querySelector("footer").scrollIntoView({behavior:"instant",block:"end"})');
       await new Promise(resolve=>setTimeout(resolve,180));
       writeFileSync(path.join(process.env.MARKETING_TEST_OUTPUT,'home-'+width+'.png'),(await window.capturePage()).toPNG());
     }

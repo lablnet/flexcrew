@@ -5,10 +5,11 @@ import {tmpdir} from 'node:os';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import { preview } from 'astro';
+import { features } from '../content/features.mjs';
 const require=createRequire(new URL('../../desktop/package.json',import.meta.url));
 const server=await preview({root:fileURLToPath(new URL('../',import.meta.url)),server:{host:'127.0.0.1',port:4179}});
 const output=await mkdtemp(path.join(tmpdir(),'flexcrew-marketing-ui-'));
-const env={...process.env,MARKETING_TEST_URL:`http://127.0.0.1:${server.port}`,MARKETING_TEST_OUTPUT:output};
+const env={...process.env,MARKETING_FEATURE_COUNT:String(features.length),MARKETING_TEST_URL:`http://127.0.0.1:${server.port}`,MARKETING_TEST_OUTPUT:output};
 delete env.ELECTRON_RUN_AS_NODE;
 try {
   const child=spawn(require('electron'),[fileURLToPath(new URL('./browser-smoke.cjs',import.meta.url))],{env,stdio:'inherit'});

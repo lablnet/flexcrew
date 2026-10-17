@@ -1,0 +1,57 @@
+---
+/** Shared top bar, styled only with Tailwind utilities. `current` marks the visitor's page. */
+interface Props {
+  current?: 'home' | 'features' | 'compare';
+}
+const { current } = Astro.props;
+const links = [
+  { id: 'features', href: '/features/', label: 'Features' },
+  { id: 'compare', href: '/compare/', label: 'Compare' },
+  { id: 'code-index', href: '/features/code-index/', label: 'Code index' },
+  { id: 'skills', href: '/features/skills/', label: 'Skills' },
+];
+const link = 'rounded-full px-3.5 py-2 text-[13px] font-medium text-ink/70 transition hover:bg-ink/5 hover:text-ink aria-[current=page]:bg-ink aria-[current=page]:text-paper';
+---
+
+<header
+  data-site-header
+  class="sticky top-0 z-50 border-b border-transparent bg-paper/80 backdrop-blur-xl transition-colors data-[scrolled=true]:border-line"
+>
+  <div class="mx-auto flex h-[72px] w-[min(1200px,calc(100%-40px))] items-center justify-between gap-6 md:w-[min(1200px,calc(100%-64px))]">
+    <a href="/" aria-label="FlexCrew home" class="inline-flex items-center gap-2.5 font-display text-[22px] font-extrabold tracking-[-0.05em] text-ink">
+      <img src="/assets/logo.png" alt="" width="34" height="34" class="size-[34px] rounded-[9px] object-cover" />
+      <span>FlexCrew<span class="text-brand">.</span></span>
+    </a>
+
+    <nav id="site-nav" aria-label="Main navigation" class="hidden items-center gap-1 max-md:absolute max-md:inset-x-0 max-md:top-[72px] max-md:flex-col max-md:items-stretch max-md:gap-1 max-md:border-b max-md:border-line max-md:bg-paper max-md:p-4 max-md:shadow-xl md:flex">
+      {links.map((l) => (
+        <a href={l.href} aria-current={current === l.id ? 'page' : undefined} class={link}>{l.label}</a>
+      ))}
+      <a href="/compare/" class="ml-2 inline-flex items-center gap-2 rounded-full bg-brand px-4 py-2.5 text-[13px] font-semibold text-white shadow-[0_8px_20px_-8px_rgb(237_99_60/0.7)] transition hover:-translate-y-0.5 hover:bg-[#f0714d] max-md:ml-0 max-md:justify-center">
+        FlexCrew vs the rest <span aria-hidden="true">→</span>
+      </a>
+    </nav>
+
+    <button type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Menu" data-menu class="flex size-10 flex-col items-center justify-center gap-1.5 rounded-full border border-line md:hidden">
+      <span class="h-px w-5 bg-ink"></span><span class="h-px w-5 bg-ink"></span>
+    </button>
+  </div>
+</header>
+
+<script is:inline>
+  (function () {
+    var header = document.querySelector('[data-site-header]');
+    if (!header) return;
+    var nav = header.querySelector('#site-nav');
+    var button = header.querySelector('[data-menu]');
+    button.addEventListener('click', function () {
+      var open = button.getAttribute('aria-expanded') !== 'true';
+      button.setAttribute('aria-expanded', String(open));
+      nav.classList.toggle('hidden', !open);
+      nav.classList.toggle('flex', open);
+    });
+    var onScroll = function () { header.dataset.scrolled = String(window.scrollY > 8); };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+  })();
+</script>

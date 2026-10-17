@@ -23,7 +23,7 @@ export function hypervisorEnvironment(source: NodeJS.ProcessEnv = process.env): 
 }
 
 /** Resolve a bare executable name against PATH once, so the process that is checked is the one that is spawned. */
-function resolveExecutable(binary: string): string | undefined {
+export function resolveExecutable(binary: string): string | undefined {
   const candidates = path.isAbsolute(binary) || binary.includes(path.sep)
     ? [binary] : (process.env.PATH ?? '').split(path.delimiter).filter(Boolean).map(directory => path.join(directory, binary));
   return candidates.find(filename => { try { fs.accessSync(filename, fs.constants.X_OK); return fs.statSync(filename).isFile(); } catch { return false; } });

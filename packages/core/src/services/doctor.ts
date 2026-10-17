@@ -63,9 +63,14 @@ export function runDoctor(projectRoot: string, model: string): DoctorCheck[] {
   // Check custom OpenAI-compatible base URL
   const openAIBase = process.env.OPENAI_BASE_URL || getFlexCrewEnv('OPENAI_BASE_URL');
   if (openAIBase && (auth.provider === 'openai' || model.toLowerCase().includes('openai'))) {
-    // Basic reachability: hit /models endpoint (common for OpenAI compat)
+    // Basic reachability: hit /models endpoint (common for OpenAI compat) without exposing the API key in argv.
     const url = openAIBase.replace(/\/$/, '') + '/models';
-    const check = spawnSync('curl', ['-sf', url, '-H', 'Authorization: Bearer ' + (process.env.OPENAI_API_KEY || 'dummy')], { encoding: 'utf-8', timeout: 5000 });
+    const token = (process.env.OPENAI_API_KEY || 'dummy').replace(/[\r\n"]/g, '');
+    const check = spawnSync('curl', ['-sf', '-K', '-', url], {
+      encoding: 'utf-8',
+      timeout: 5000,
+      input: `header = "Authorization: Bearer ${token}"\n`,
+    });
     checks.push({
       name: 'OpenAI-compatible endpoint',
       ok: check.status === 0,

@@ -6,6 +6,7 @@ import type { OpenAIRealtimeSessionInfo } from '../../../types.js';
 import { DEFAULT_OPENAI_REALTIME_MODEL, DEFAULT_OPENAI_STT_MODEL } from '../../../voiceModels.js';
 import type { VoiceSettingsPort } from '../../ports.js';
 import { trimBaseURL } from '../http.js';
+import { assertPrivateCapability } from '../../../../privacy/runtime.js';
 
 export interface OpenAIRealtimeSessionRequest {
   model?: string;
@@ -50,6 +51,7 @@ export async function createOpenAIRealtimeSession(
   settings: VoiceSettingsPort,
   request: OpenAIRealtimeSessionRequest
 ): Promise<OpenAIRealtimeSessionInfo> {
+  assertPrivateCapability('Cloud live voice');
   const creds = settings.credentials('openai');
   if (!creds.apiKey) {
     throw new Error('Configure an OpenAI API key in Settings before starting OpenAI Realtime.');

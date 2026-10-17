@@ -4,6 +4,7 @@ import type { AgentMode } from '../../../../../types/agent.js';
 import type { GeminiLiveEvent } from '../../../types.js';
 import { DEFAULT_GEMINI_LIVE_MODEL } from '../../../voiceModels.js';
 import type { VoiceSettingsPort } from '../../ports.js';
+import { assertPrivateCapability } from '../../../../privacy/runtime.js';
 
 export interface GeminiLiveStartOptions {
   model?: string;
@@ -68,6 +69,7 @@ export class GeminiLiveBridge {
 
   /** Start (or restart) a Live session. Concurrent calls run one after another; the last one wins. */
   start(options: GeminiLiveStartOptions): Promise<{ model: string; voice: string }> {
+    assertPrivateCapability('Cloud live voice');
     const run = this.startChain.catch(() => undefined).then(() => this.startNow(options));
     this.startChain = run;
     return run;

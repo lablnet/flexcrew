@@ -4,6 +4,8 @@ import { minimatch } from 'minimatch';
 import { isProtectedSkillPath } from '../services/skills/SkillProtection.js';
 import { createSkillRegistry } from '../services/skills/SkillRegistry.js';
 import { unifiedDiff } from '../utils/diff.js';
+import { privacyConfiguration } from '../services/privacy/runtime.js';
+import { privateSettingsRoot } from '../services/privacy/settingsProtection.js';
 
 export class Workspace {
   root: string;
@@ -133,6 +135,10 @@ export class Workspace {
       : this.path.resolve(this.root, absoluteOrRelativePath);
 
     const physical = this.canonicalPath(abs);
+    if (!this.remote && privacyConfiguration().privateMode) {
+      const settings = this.canonicalPath(privateSettingsRoot());
+      if (physical === settings || physical.startsWith(settings + this.path.sep) || physical === this.path.dirname(settings)) return false;
+    }
     return [this.root, ...this.connectedDirs].some((dir) => {
       const base = this.canonicalPath(dir);
       return (

@@ -1,4 +1,8 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
+import { privacyConfiguration } from '../../services/privacy/runtime.js';
+import { withPrivateNativeRuntime } from '../../services/privacy/nodeBoundary.js';
+import { privateSettingsRoots } from '../../services/privacy/settingsProtection.js';
+import { getProtectedSkillRoots } from '../../services/skills/SkillProtection.js';
 import {
   NativeHypervisorDriver,
   VmConfig,
@@ -101,7 +105,9 @@ export class HypermachineManager {
     if (config?.sharedDirectories?.length && !this.getReadiness().sharedDirectories) throw new Error('Native transport does not support workspace sharing.');
 
     const health = this.driver.getHealth();
-    if (health.state === 'running' && !config) return;
+    const privacy = privacyConfiguration();
+    if (config?.network && privacy.privateMode && !privacy.privateShellInternet) throw new Error('Private mode blocks VM internet. Enable shell internet in Settings → Privacy to allow it.');
+    if (health.state === 'running' && !config && !(privacy.privateMode && health.networkEnabled && !privacy.privateShellInternet)) return;
 
     const fullConfig: VmConfig = {
       network: config?.network ?? false,
@@ -116,7 +122,7 @@ export class HypermachineManager {
 
     if (health.state === 'running' && JSON.stringify(this.configuration) === JSON.stringify(fullConfig)) return;
     if (health.state === 'running') await this.driver.stop();
-    await this.driver.start(fullConfig);
+    await withPrivateNativeRuntime(fullConfig.network === true, () => this.driver!.start(fullConfig));
     this.configuration = fullConfig;
   }
 
@@ -125,6 +131,7 @@ export class HypermachineManager {
       throw new Error('Native hypervisor is not initialized');
     }
     const requestedNetwork = options.network === true;
+    if (requestedNetwork && privacyConfiguration().privateMode && !privacyConfiguration().privateShellInternet) throw new Error('Private mode blocks VM internet.');
     if (requestedNetwork && !this.getReadiness().internet) throw new Error('This native adapter does not support approved internet access. Install an internet-capable runtime.');
     return this.withLease(async () => {
       const configuration = this.configuration;
@@ -132,7 +139,8 @@ export class HypermachineManager {
         await this.startConfigured({ ...configuration, network: requestedNetwork });
         return await this.driver!.execute({
           ...options,
-          maskPaths: [...new Set([...(options.maskPaths ?? []), ...protectedShareMasks(this.configuration?.sharedDirectories ?? [])])],
+          maskPaths: [...new Set([...(options.maskPaths ?? []), ...protectedShareMasks(this.configuration?.sharedDirectories ?? [],
+            [...getProtectedSkillRoots(), ...(privacyConfiguration().privateMode ? privateSettingsRoots() : [])])])],
           mounts: this.configuration?.sharedDirectories.flatMap(share => share.guestPath
             ? [{ tag: share.tag, guestPath: share.guestPath, readOnly: share.readOnly }] : []) ?? [],
         });

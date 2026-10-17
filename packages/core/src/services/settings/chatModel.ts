@@ -41,6 +41,7 @@ export function enabledModelChoices(settings: { providers: ReadonlyArray<Pick<Pr
  * has none, or when Settings no longer offers that model (the chat then follows the default).
  */
 export function withChatModel(config: AgentConfig, settings: AppSettings, chatModel: string | undefined): AgentConfig {
+  if (settings.preferences.privateMode) return config;
   if (!chatModel || chatModel === config.model || !enabledModelChoices(settings).some(choice => choice.id === chatModel)) return config;
   const separator = chatModel.indexOf(':');
   const provider = settings.providers.find(item => item.id === chatModel.slice(0, separator));

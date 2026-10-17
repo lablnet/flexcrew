@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { withPrivateWebAccess } from '../../services/privacy/webAccess.js';
 import { CoreTool } from '../base.js';
 
 const readUrlSchema = z.object({
@@ -27,31 +28,33 @@ export class ReadUrlTool extends CoreTool<typeof readUrlSchema> {
   schema = readUrlSchema;
 
   async _call({ url }: z.infer<typeof readUrlSchema>): Promise<string> {
-    try {
-      const response = await fetch(url, {
-        headers: {
-          'User-Agent': 'Mozilla/5.0 (compatible; FlexCrewBot/1.0;)'
+    return withPrivateWebAccess('Reading web pages', async () => {
+      try {
+        const response = await fetch(url, {
+          headers: {
+            'User-Agent': 'Mozilla/5.0 (compatible; FlexCrewBot/1.0;)'
+          }
+        });
+
+        if (!response.ok) {
+          return `[ERROR] Failed to fetch URL. HTTP Status: ${response.status} ${response.statusText}`;
         }
-      });
 
-      if (!response.ok) {
-        return `[ERROR] Failed to fetch URL. HTTP Status: ${response.status} ${response.statusText}`;
-      }
+        const contentType = response.headers.get('content-type') || '';
+        const text = await response.text();
 
-      const contentType = response.headers.get('content-type') || '';
-      const text = await response.text();
-
-      if (contentType.includes('text/html')) {
-        const cleaned = cleanHtml(text);
-        if (cleaned.length === 0) {
-          return `Fetched HTML page from ${url} but it has no readable text content.`;
+        if (contentType.includes('text/html')) {
+          const cleaned = cleanHtml(text);
+          if (cleaned.length === 0) {
+            return `Fetched HTML page from ${url} but it has no readable text content.`;
+          }
+          return `[Content from ${url}]\n\n${cleaned.slice(0, 50000)}`; // limit content size to avoid overloading LLM context
         }
-        return `[Content from ${url}]\n\n${cleaned.slice(0, 50000)}`; // limit content size to avoid overloading LLM context
-      }
 
-      return `[Content from ${url}]\n\n${text.slice(0, 50000)}`;
-    } catch (e: any) {
-      return `[ERROR] Network request failed: ${e.message || e}`;
-    }
+        return `[Content from ${url}]\n\n${text.slice(0, 50000)}`;
+      } catch (e: any) {
+        return `[ERROR] Network request failed: ${e.message || e}`;
+      }
+    });
   }
 }

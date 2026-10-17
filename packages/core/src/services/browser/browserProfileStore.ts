@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { privacyConfiguration } from '../privacy/runtime.js';
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
@@ -252,7 +253,7 @@ export class BrowserProfileStore {
     return {
       activeProfileId: data.activeProfileId,
       scopeProfileId,
-      backendMode: data.backendMode,
+      backendMode: this.getBackendMode(),
       profiles: data.profiles.map((p) => ({ ...p })),
       bookmarks: data.bookmarks.filter((b) => b.profileId === scopeProfileId).map(toBookmark),
       historyCount: data.history.filter((h) => h.profileId === scopeProfileId).length,
@@ -282,11 +283,13 @@ export class BrowserProfileStore {
   }
 
   getBackendMode(): BrowserBackendMode {
+    if (privacyConfiguration().privateMode) return 'embedded';
     return this.load().backendMode;
   }
 
   setBackendMode(mode: BrowserBackendMode): BrowserStoreSnapshot {
     const validated = BrowserBackendModeSchema.parse(mode);
+    if (privacyConfiguration().privateMode && validated !== 'embedded') throw new Error('Private mode supports only the built-in browser.');
     const data = this.draft();
     data.backendMode = validated;
     this.commit(data);

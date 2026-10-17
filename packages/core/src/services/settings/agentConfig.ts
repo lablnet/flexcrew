@@ -8,13 +8,13 @@ import { enabledModelChoices } from './chatModel.js';
 /** Desktop configuration is exclusively saved settings. CLI env loading remains independent. */
 export function desktopAgentConfig(settings: AppSettings, projectRoot: string): AgentConfig {
   const p = settings.preferences;
-  const provider = settings.providers.find(item => item.id === settings.defaultProvider);
-  const model = provider && provider.enabledModels?.length !== 0 ? `${provider.id}:${provider.model}` : 'openai:setup-required';
+  const provider = settings.providers.find(item => item.id === (p.privateMode ? p.privateModel.split(':')[0] : settings.defaultProvider));
+  const model = p.privateMode ? p.privateModel : provider && provider.enabledModels?.length !== 0 ? `${provider.id}:${provider.model}` : 'openai:setup-required';
   return {
     ...DEFAULT_AGENT_CONFIG, model, projectRoot,
     stream: p.stream, showTokenUsage: p.showTokenUsage, persistHistory: p.persistHistory,
-    verbose: p.verbose, respectGitignore: p.respectGitignore, permissionMode: p.permissionMode, safetyCheckModel: p.safetyCheckModel || undefined,
-    exploreModel: p.exploreModel || undefined, offeredModels: enabledModelChoices(settings).map(choice => choice.id),
+    verbose: p.verbose, respectGitignore: p.respectGitignore, permissionMode: p.permissionMode, safetyCheckModel: p.privateMode ? model : p.safetyCheckModel || undefined,
+    exploreModel: p.privateMode ? model : p.exploreModel || undefined, offeredModels: p.privateMode ? [model] : enabledModelChoices(settings).map(choice => choice.id),
     autoApproveEdits: p.autoApproveEdits, autoApproveShell: p.autoApproveShell,
     supervisorEnabled: p.supervisorEnabled && !(provider && isLocalAgent(provider.id)), autoCompact: p.autoCompact, agentMemory: p.agentMemory, worktreeBranchPrefix: p.worktreeBranchPrefix, toolsOnDemand: p.toolsOnDemand,
     autoCompactThreshold: p.autoCompactThreshold, extraDirs: p.extraDirs,
@@ -27,7 +27,7 @@ export function desktopAgentConfig(settings: AppSettings, projectRoot: string): 
     allowedTools: p.allowedTools.length ? p.allowedTools : undefined,
     disallowedTools: p.disallowedTools.length ? p.disallowedTools : undefined,
     agentMode: p.defaultMode, pluginDirs: settings.pluginDirs,
-    desktopControlEnabled: p.desktopControlEnabled,
+    desktopControlEnabled: !p.privateMode && p.desktopControlEnabled,
     desktopControlFocusMode: p.desktopControlFocusMode,
     desktopControlAllowAnyApp: p.desktopControlAllowAnyApp,
     desktopControlAdapter: p.desktopControlAdapter,

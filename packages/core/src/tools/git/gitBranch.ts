@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { CoreTool } from '../base.js';
-import { runGit } from './runGit.js';
+import { runGit, validateGitArg } from './runGit.js';
+import { requestApproval } from '../../services/agent/approval.js';
 
 const gitBranchSchema = z.object({
   name: z.string().optional().describe('If provided, creates a branch with this name'),
@@ -12,10 +13,14 @@ export class GitBranchTool extends CoreTool<typeof gitBranchSchema> {
   description = 'List local branches or create a new branch.';
   schema = gitBranchSchema;
 
-  async _call({ name, list = true }: z.infer<typeof gitBranchSchema>): Promise<string> {
+  async _call({ name }: z.infer<typeof gitBranchSchema>): Promise<string> {
     if (name) {
-      return runGit(['branch', name]);
+      const nameErr = validateGitArg(name, 'branch name');
+      if (nameErr) return nameErr;
+      const [approved, reason] = await requestApproval('shell', `git branch ${name}`);
+      if (!approved) return `[DENIED] ${reason}`;
+      return runGit(['branch', '--', name], 15000, this.workspace);
     }
-    return runGit(['branch', '--list']);
+    return runGit(['branch', '--list'], 15000, this.workspace);
   }
 }

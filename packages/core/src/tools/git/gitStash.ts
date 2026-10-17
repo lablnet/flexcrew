@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { CoreTool } from '../base.js';
 import { runGit } from './runGit.js';
+import { requestApproval } from '../../services/agent/approval.js';
 
 const gitStashSchema = z.object({
   message: z.string().optional().describe('Optional stash message'),
@@ -19,6 +20,8 @@ export class GitStashTool extends CoreTool<typeof gitStashSchema> {
     const args = ['stash', 'push'];
     if (include_untracked) args.push('-u');
     if (message) args.push('-m', message);
-    return runGit(args);
+    const [approved, reason] = await requestApproval('shell', `git ${args.join(' ')}`);
+    if (!approved) return `[DENIED] ${reason}`;
+    return runGit(args, 15000, this.workspace);
   }
 }

@@ -7,6 +7,8 @@ import * as path from 'path';
 import { CoreTool } from '../base.js';
 import { writeSpreadsheetFile } from '../../utils/spreadsheet.js';
 import { CREATE_SPREADSHEET_TOOL_DESCRIPTION } from '../../prompts/tools/cowork/createSpreadsheet.js';
+import { resolveCoworkOutputPath } from './coworkPaths.js';
+import { requestApproval } from '../../services/agent/approval.js';
 
 const schema = z.object({
   filename: z.string().describe('Output filename under outputs/ (e.g. report.xlsx or report.csv)'),
@@ -27,10 +29,11 @@ export class CreateSpreadsheetTool extends CoreTool<typeof schema> {
   schema = schema;
 
   async _call({ filename, sheet_name = 'Sheet1', headers, rows }: z.infer<typeof schema>): Promise<string> {
-    const ws = this.workspace;
-    const outputsDir = path.join(ws.root, 'outputs');
-    if (!fs.existsSync(outputsDir)) fs.mkdirSync(outputsDir, { recursive: true });
-    const outPath = path.join(outputsDir, filename);
+    const resolved = resolveCoworkOutputPath(this.workspace, filename);
+    if (!resolved.ok) return resolved.error;
+    const { outPath } = resolved;
+    const [approved, reason] = await requestApproval('file_write', `Create spreadsheet outputs/${filename}`, [outPath]);
+    if (!approved) return `[DENIED] ${reason}`;
 
     const result = await writeSpreadsheetFile(outPath, { sheetName: sheet_name, headers, rows });
     if (result.fallbackToCsv) {

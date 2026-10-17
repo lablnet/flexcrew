@@ -5,6 +5,13 @@ import { getOfflineVoiceModelSpec, type OfflineVoiceModelId } from '@flexcrew/co
 // Imported by file, not the server barrel, so the worker bundle stays limited to the codec.
 import { decodeWavToMono16k, encodeFloat32ToWav } from '@flexcrew/core/services/voice/server/offline/wavCodec.js';
 import { VOICE_MODELS_DIR_ENV } from './voiceWorkerEnv.js';
+import { privacyPreferencesSchema } from '@flexcrew/core/services/privacy/policy.js';
+import { configurePrivacy } from '@flexcrew/core/services/privacy/runtime.js';
+import { installPrivateNodeBoundary } from '@flexcrew/core/services/privacy/nodeBoundary.js';
+
+// This worker is inference-only in every mode. No provider or download network channel is available.
+configurePrivacy({ ...privacyPreferencesSchema.parse({ privateMode: true }), providers: [] });
+installPrivateNodeBoundary();
 
 /*
  * Offline voice inference worker (Electron utilityProcess).

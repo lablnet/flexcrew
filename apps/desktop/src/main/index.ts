@@ -52,7 +52,11 @@ import { createDeepLinkQueue, openDeepLink } from './deepLinks.js';
 import { screenshotShortcut, syncScreenshotShortcut } from './capture/captureHost.js';
 import { createDesktopDeepLinkDeps } from './deepLinkHost.js';
 import { DEEP_LINK_SCHEME, findDeepLinkArgument } from '../shared/deepLinks.js';
+import { installDesktopPrivacy, startDesktopPrivacy } from './privacy/privacyHost.js';
+import { privateBrowserProxy } from './privacy/browserProxy.js';
+import { privacyConfiguration } from '@flexcrew/core/services/privacy/runtime.js';
 
+installDesktopPrivacy();
 configureBrowserNetwork(app);
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -207,15 +211,16 @@ if (!existsSync(currentUserData) && existsSync(legacyUserData)) {
   app.setPath('userData', legacyUserData);
 }
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
   if (!ownsInstance) return;
+  await startDesktopPrivacy();
   electronApp.setAppUserModelId('com.flexcrew.desktop');
   installMediaPermissionHandlers();
   configureLocalSpeechPaths({ packaged: app.isPackaged, resourcesPath: process.resourcesPath, devBinRoot: join(app.getAppPath(), '..', '..', 'native', 'voice-stt', 'bin') });
   voicePresenceBus.setTargetProvider(() => [getPrimaryWebContents(), crewWindowManager.webContents]);
   registerDiagramRenderBridge();
   registerIpcHandlers(getPrimaryWindow);
-  chromeBridgeServer.start();
+  if (!privacyConfiguration().privateMode) chromeBridgeServer.start();
   // Reconcile background tasks from a previous run so still-running ones reappear.
   // What chats were still to be told, and the wake-ups they were waiting for, when the app last closed.
   // Restored before the commands of that run are settled, so a command that ended meanwhile is saved too.
@@ -292,6 +297,7 @@ app.on('before-quit', event => {
 });
 
 function runShutdowns(): void {
+  privateBrowserProxy.dispose();
   scheduleRuntime?.stop();
   chromeBridgeServer.stop();
   skillRecorder.dispose();

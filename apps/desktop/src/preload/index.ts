@@ -44,6 +44,8 @@ const agentApi = {
   },
   setWindowBackground: (color: string) => ipcRenderer.invoke('window:set-background', color),
   getSettings: () => ipcRenderer.invoke('settings:get'),
+  getPrivateModeReadiness: (model: string): Promise<import('@flexcrew/core/services/privacy/policy.js').PrivateModeReadiness> => ipcRenderer.invoke('settings:privacy-readiness', model),
+  getPrivateBlockedSites: (): Promise<string[]> => ipcRenderer.invoke('settings:privacy-blocked-sites'),
   onSettingsChanged: (callback: () => void) => {
     const listener = () => callback();
     ipcRenderer.on('settings:changed', listener);

@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { assertPrivateCapability, privacyConfiguration } from '@flexcrew/core/services/privacy/runtime.js';
 import type {
   AccessibilityTreeResult,
   DesktopAccessibilityRequest,
@@ -76,6 +77,7 @@ export class DesktopControlService implements DesktopControlBridge {
   }
 
   private assertRunnable(sessionName: string, signal?: AbortSignal): void {
+    assertPrivateCapability('Desktop computer use');
     if (signal?.aborted) throw new Error('Desktop control interrupted.');
     if (this.state.paused && this.state.sessionName === sessionName) {
       throw new Error(
@@ -85,6 +87,7 @@ export class DesktopControlService implements DesktopControlBridge {
   }
 
   async isAvailable(): Promise<boolean> {
+    if (privacyConfiguration().privateMode) return false;
     return this.helper.isBinaryPresent();
   }
 

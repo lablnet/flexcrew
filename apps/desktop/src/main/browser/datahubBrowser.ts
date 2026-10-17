@@ -40,6 +40,8 @@ import type { BrowserProfile } from '@flexcrew/core/types/browserProfiles.js';
 import { browserProfileManager } from './browserProfileManager.js';
 import { chromeBridgeServer } from './chromeBridgeServer.js';
 import { BackgroundParking } from './backgroundParking.js';
+import { browserUrlAllowed } from '@flexcrew/core/services/privacy/policy.js';
+import { privacyConfiguration } from '@flexcrew/core/services/privacy/runtime.js';
 
 /** Owns browser lifetime; extraction never creates or closes a second browser. */
 export class DataHubBrowserService implements DataHubBrowserBridge {
@@ -795,6 +797,7 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
    */
   private assertAgentMayAct(name: string, url: string): void {
     if (!url) return;
+    if (!browserUrlAllowed(privacyConfiguration(), url)) throw new Error('Private mode blocked this website. Change the allowed websites in Settings → Privacy.');
     const evalResult = browserProfileManager.store.evaluatePermission(url);
     if (evalResult.policy === 'block') {
       throw new Error(

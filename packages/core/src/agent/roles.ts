@@ -159,6 +159,7 @@ const RESEARCH_ALLOWED = [
 
 /** Read-only navigation: find and read, never write, run or reach the network. */
 const EXPLORE_ALLOWED = [
+  'code_index',
   'read_file',
   'text_search',
   'filename_search',
@@ -182,6 +183,7 @@ const EXPLORE_ALLOWED = [
 const READ_ONLY_SPECIALIST_ROUNDS = 40;
 
 const REVIEW_ALLOWED = [
+  'code_index',
   'report_findings',
   'read_file',
   'text_search',

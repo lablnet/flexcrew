@@ -1,0 +1,49 @@
+name: Code index at scale
+
+# Indexes generated projects of 1,000 to 50,000 files and checks that the work done stays what it
+# should (nothing parsed or read when nothing changed, one parse for one edited file). The gates
+# count work and never time, so a slow runner cannot fail them. Times and memory go in the report.
+# The per-pull-request job in test.yml runs the small sizes; this one runs the big ones weekly or on demand.
+
+on:
+  schedule:
+    - cron: '0 4 * * 1'
+  workflow_dispatch:
+    inputs:
+      sizes:
+        description: 'Comma-separated file counts'
+        default: '1000,10000,50000'
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: code-index-scale-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # onnxruntime-node auto-downloads optional CUDA binaries on Linux x64 during install; that download 404s in CI.
+  ONNXRUNTIME_NODE_INSTALL_CUDA: skip
+
+jobs:
+  scale:
+    name: Scale report
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: ./.github/actions/setup-workspace
+      - name: Measure indexing at scale
+        env:
+          SIZES: ${{ inputs.sizes || '1000,10000,50000' }}
+        run: pnpm --filter @flexcrew/core run benchmark:code-index:scale --sizes "$SIZES" --out ../../artifacts/code-index-benchmark/scale
+      - name: Add the table to the run summary
+        if: always()
+        run: cat artifacts/code-index-benchmark/scale/scale.md >> "$GITHUB_STEP_SUMMARY" || true
+      - name: Publish the report
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: code-index-scale
+          path: artifacts/code-index-benchmark/scale/

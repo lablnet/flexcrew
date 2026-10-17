@@ -43,6 +43,19 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       <a class="button" href={chromeStoreUrl}>Add to Chrome <span aria-hidden="true">↗</span></a>
     </section>
 
+    <section class="soon-proof" aria-labelledby="proof-title">
+      <span class="eyebrow">MEASURED, NOT PROMISED</span>
+      <h2 id="proof-title">The code index, <span class="serif">by the numbers.</span></h2>
+      <p>FlexCrew indexes your project on your computer so the agent finds code instead of searching and reading it again. Every figure below comes from a benchmark in the repository, run on its own code.</p>
+      <dl class="soon-proof-grid">
+        <div><dt>0.6 ms</dt><dd>to find a function, against 614 ms with the search it replaces</dd></div>
+        <div><dt>61% fewer</dt><dd>tokens to see what is in a file: the outline instead of the whole file</dd></div>
+        <div><dt>0 files</dt><dd>read again when nothing changed, in projects from 1,000 to 50,000 files</dd></div>
+        <div><dt>100%</dt><dd>of names found when typed as words or in another naming style, where plain search finds none</dd></div>
+      </dl>
+      <p class="soon-proof-note">Where it helps less, we say so: finding where a name is used saves between 4% and 30% of tokens depending on the names, and for a name used only once or twice a text search costs about the same. <a class="soon-feature-link" href="/features/code-index/#benchmarks">See every result and how it is measured ↗</a></p>
+    </section>
+
     <section class="soon-features" aria-labelledby="features-title">
       <div class="soon-features-heading">
         <span class="eyebrow">A LOOK INSIDE</span>

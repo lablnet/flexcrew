@@ -1,0 +1,7 @@
+{
+  // The package build leaves out the benchmarks and the scripts, so nothing else would check their types.
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "noEmit": true, "composite": false, "incremental": false, "declaration": false, "declarationMap": false, "rootDir": "." },
+  "include": ["scripts/**/*.ts", "src/**/*"],
+  "exclude": ["node_modules", "dist", "tests"]
+}

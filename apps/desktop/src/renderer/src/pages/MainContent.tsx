@@ -1,6 +1,4 @@
-import { useAppCommands } from '../hooks/useAppCommands.js';
-import { CHAT_MIN_WIDTH, RIGHT_SIDEBAR_MIN_WIDTH } from '../lib/layout/sidePanels.js';
-import { useSidebarBrowser } from '../hooks/useSidebarBrowser.js';
+import { CHAT_MIN_WIDTH } from '../lib/layout/sidePanels.js';
 import type { DesignCanvasPatch, DesignExportFormat } from '@flexcrew/core/types/design.js';
 import type { DiagramCanvasPatch, DiagramExportFormat } from '@flexcrew/core/types/diagram.js';
 import type { AgentMode } from '@flexcrew/core/types/agent.js';
@@ -20,8 +18,6 @@ import { ProjectsPage } from './ProjectsPage.js';
 import { SchedulePage } from './SchedulePage.js';
 import { ScheduleDetailPage } from './ScheduleDetailPage.js';
 import { AgentChatPage } from './AgentChatPage.js';
-import { RightSidebar } from '../components/cowork/RightSidebar.js';
-import { BuildSidebar } from '../components/code/BuildSidebar.js';
 
 export interface ScheduleFormProps {
   schedules: ScheduledTask[];
@@ -36,7 +32,6 @@ export interface ScheduleFormProps {
   onCreateWithAgent: () => void;
 }
 
-import type { SidebarDockProps } from '../lib/sidebarDock.js';
 
 /** Which page is in front. */
 export interface MainContentView {
@@ -51,10 +46,6 @@ export interface MainContentView {
 /** What the window has room for, and what covers the page. */
 export interface MainContentLayout {
   browserCovered?: boolean;
-  /** Whether the right sidebar fits beside the chat (`rightSidebarFits`). */
-  showRightSidebar?: boolean;
-  /** The browser opened or closed in the right sidebar, so the layout can make room for it. */
-  onSidebarBrowserChange?: (open: boolean) => void;
 }
 
 /** The open chat: its transcript, the turn in progress and sending. */
@@ -106,8 +97,6 @@ export interface MainContentSchedules {
   onRefreshRuns: () => void;
   onViewScheduleRun: (runId: string) => Promise<void>;
   clearViewingScheduleRun: () => void;
-  openScheduleDialog: () => void;
-  openSchedulePage: () => void;
 }
 
 /** The Design canvas. */
@@ -126,12 +115,6 @@ export interface MainContentDiagram {
   onRestoreDiagramRevision: (pageId: string | undefined, revisionId: string) => void;
 }
 
-/** The dock beside the chat, as the side panels see it. */
-export interface MainContentDock extends SidebarDockProps {
-  /** The browser pane was asked for while it is docked: bring the docked pane to the front. */
-  onShowDockedBrowser?: () => void;
-}
-
 /**
  * What the main area needs, grouped by what it is about, so a page's props travel together and a
  * new one has an obvious home.
@@ -140,7 +123,6 @@ export interface MainContentProps {
   state: DesktopAgentState;
   view: MainContentView;
   layout: MainContentLayout;
-  dock: MainContentDock;
   chat: MainContentChat;
   workspace: MainContentWorkspace;
   cowork: MainContentCowork;
@@ -149,31 +131,18 @@ export interface MainContentProps {
   diagram: MainContentDiagram;
 }
 
-export function MainContent({ state, view, layout, dock, chat, workspace, cowork, schedules, design, diagram }: MainContentProps) {
+export function MainContent({ state, view, layout, chat, workspace, cowork, schedules, design, diagram }: MainContentProps) {
   const { mainView, activeTab, isDesignPage, isDiagramPage, isDatahubPage, dedicatedPage } = view;
   const { displayMessages, streamText, processing, status, error, commands, skills, onSend, onInterrupt } = chat;
   const { onPickWorkspace, pickingWorkspace, setMode, connectFolders } = workspace;
   const { pickCoworkFolder, removeCoworkFolder, setCoworkPrimaryFolder, selectCoworkProject, createCoworkProject, updateCoworkProject, deleteCoworkProject, onNavigateProjects } = cowork;
-  const { scheduleFormProps, selectedSchedule, scheduleRuns, runsLoading, runningScheduleIds, onSelectSchedule, onBackFromScheduleDetail, onSaveSchedule, onRunSchedule, onRefreshRuns, onViewScheduleRun, clearViewingScheduleRun, openScheduleDialog, openSchedulePage } = schedules;
+  const { scheduleFormProps, selectedSchedule, scheduleRuns, runsLoading, runningScheduleIds, onSelectSchedule, onBackFromScheduleDetail, onSaveSchedule, onRunSchedule, onRefreshRuns, onViewScheduleRun, clearViewingScheduleRun } = schedules;
   const { onExportDesign, onPatchCanvas } = design;
   const { onExportDiagram, onPatchDiagram, onRestoreDiagramRevision } = diagram;
 
   const activeProject = state.coworkProjects.find((p) => p.id === state.coworkProjectId);
-  // A browser in the dock is the one browser of this chat: asking for it brings that pane forward.
-  const hasSidePanel = mainView === 'cowork' || mainView === 'code';
-  const sidebarBrowser = useSidebarBrowser({ sessionName: state.sessionName, docked: !!dock.browserDocked, onShowDocked: dock.onShowDockedBrowser, active: hasSidePanel, onShownChange: layout.onSidebarBrowserChange });
-  const { show: showBrowser } = sidebarBrowser;
-  useAppCommands((command) => {
-    if (command.type === 'open-browser') showBrowser();
-  });
-  // Handing the browser to the dock: it leaves the side panel so only one of them shows the page.
-  const dockBrowser = dock.onDockBrowser ? () => { sidebarBrowser.close(); dock.onDockBrowser?.(); } : undefined;
-  const sidebarBrowserOpen = sidebarBrowser.shown;
-  // The layout already made what room it could for a sidebar that holds the browser (`sidePanelLayout`).
-  const rightSidebarShown = hasSidePanel && layout.showRightSidebar !== false;
-
   return (
-    <div className="flex flex-1 min-h-0" style={{ minWidth: CHAT_MIN_WIDTH + (rightSidebarShown ? RIGHT_SIDEBAR_MIN_WIDTH : 0) }}>
+    <div className="flex flex-1 min-h-0" style={{ minWidth: CHAT_MIN_WIDTH }}>
       <div hidden={mainView !== 'finance'} className={mainView === 'finance' ? 'flex-1 min-w-0 min-h-0' : 'hidden'}>
         <FinancePage
           active={mainView === 'finance'}
@@ -358,48 +327,6 @@ export function MainContent({ state, view, layout, dock, chat, workspace, cowork
           onOpenProjects={onNavigateProjects}
           onPickWorkspace={onPickWorkspace}
           pickingWorkspace={pickingWorkspace}
-        />
-      )}
-
-      {mainView === 'cowork' && rightSidebarShown && (
-        <RightSidebar
-          activeProject={activeProject}
-          schedules={state.schedules ?? []}
-          todos={state.todos ?? []}
-          contextFiles={state.contextFiles ?? []}
-          coworkWorkspaceFolder={state.coworkWorkspaceFolder}
-          connectedDirs={state.connectedDirs}
-          onOpenScheduleDialog={openScheduleDialog}
-          onOpenSchedulePage={openSchedulePage}
-          onAddFolders={pickCoworkFolder}
-          onRemoveFolder={removeCoworkFolder}
-          onSetPrimaryFolder={setCoworkPrimaryFolder}
-          sessionName={state.sessionName}
-          browserOpen={sidebarBrowserOpen}
-          onToggleBrowser={sidebarBrowser.toggle}
-          browserCovered={layout.browserCovered}
-          browserDocked={dock.browserDocked}
-          onDockBrowser={dockBrowser}
-          onCloseDockedBrowser={dock.onCloseDockedBrowser}
-          onDockPlan={dock.onDockPlan}
-          onDockTasks={dock.onDockTasks}
-        />
-      )}
-
-      {mainView === 'code' && rightSidebarShown && (
-        <BuildSidebar
-          codeWorkspaceFolder={state.codeWorkspaceFolder}
-          contextFiles={state.contextFiles ?? []}
-          todos={state.todos ?? []}
-          onPickWorkspace={() => void onPickWorkspace('code')}
-          sessionName={state.sessionName}
-          browserOpen={sidebarBrowserOpen}
-          onToggleBrowser={sidebarBrowser.toggle}
-          browserCovered={layout.browserCovered}
-          browserDocked={dock.browserDocked}
-          onDockBrowser={dockBrowser}
-          onCloseDockedBrowser={dock.onCloseDockedBrowser}
-          onDockPlan={dock.onDockPlan}
         />
       )}
     </div>

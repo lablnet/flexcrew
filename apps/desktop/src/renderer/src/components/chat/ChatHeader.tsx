@@ -1,6 +1,6 @@
-import { GitCompare, PanelRight, Split } from 'lucide-react';
 import { useChatTitles } from '../../hooks/useChatTitles.js';
 import { useInlineEdit } from '../../hooks/useInlineEdit.js';
+import { Split } from 'lucide-react';
 import { dispatchAppCommand } from '../../lib/appCommands.js';
 import { SideChatLauncher } from '../sideChat/SideChatLauncher.js';
 import { useTokenUsageVisibility } from '../../hooks/useTokenUsageVisibility.js';
@@ -23,8 +23,6 @@ interface ChatHeaderProps {
   vmStatus: { ready: boolean; message: string; backend?: string };
   onModeChange: (mode: AgentMode) => void;
   onConnectFolders?: () => void;
-  sidebarOpen?: boolean;
-  onToggleSidebar?: () => void;
   previewOpen?: boolean;
   onTogglePreview?: () => void;
   remote?: { machine: string; folder: string };
@@ -65,8 +63,6 @@ export function ChatHeader({
   coworkProjectName,
   vmStatus,
   onConnectFolders,
-  sidebarOpen = true,
-  onToggleSidebar,
   previewOpen = false,
   onTogglePreview,
   remote,
@@ -78,6 +74,8 @@ export function ChatHeader({
   const title = useInlineEdit(titleFor(sessionName, fallbackTitle), next => { void rename(sessionName, next === fallbackTitle ? '' : next); });
   const vm = useVmStatus(vmStatus);
   const contextCard = useShowContext();
+  /** The chat has a panel beside it that holds its tools. */
+  const hasPanel = agentMode === 'build' || agentMode === 'cowork';
   const windowSource = contextUsage.contextWindowSource;
   const sourceDescription = windowSource === 'provider' ? 'Provider-reported context limit'
     : windowSource === 'override' ? 'Context limit from Settings override'
@@ -127,9 +125,16 @@ export function ChatHeader({
         </div>
       </div>
         <div className="flex max-w-full shrink-0 flex-wrap items-center justify-end gap-2">
-          {remote && <RemoteMachineBadge machine={remote.machine} folder={remote.folder} />}
-          <BackgroundBrowserChip sessionName={sessionName} />
-          <SideChatLauncher />
+          {/* Code and Cowork chats keep these in the panel beside the chat; the header holds only the status. */}
+          {!hasPanel && remote && <RemoteMachineBadge machine={remote.machine} folder={remote.folder} />}
+          {!hasPanel && <BackgroundBrowserChip sessionName={sessionName} />}
+          {!hasPanel && <SideChatLauncher />}
+          {!hasPanel && onTogglePreview && (
+            <button type="button" onClick={onTogglePreview} aria-pressed={previewOpen} title={previewOpen ? 'Hide Artifact Preview' : 'Show Artifact Preview'}
+              className={`cursor-pointer rounded-lg border-0 p-1.5 transition ${previewOpen ? 'bg-brand/20 text-brand-lighter ring-1 ring-brand/30' : 'bg-transparent text-subtle hover:bg-white/[0.06] hover:text-white'}`}>
+              <Split className="h-4 w-4" />
+            </button>
+          )}
           {!vm.ready && (
             <button
               type="button"
@@ -152,42 +157,6 @@ export function ChatHeader({
               title={`${model}\nEstimated context usage: ${used.toLocaleString()} used · ${remaining.toLocaleString()} remaining · ${total.toLocaleString()} total (${percent.toFixed(0)}%)\n${sourceDescription}\nIncludes conversation, system instructions and tool definitions. This is not billing usage.\n${contextCard.available ? `Click to run ${CONTEXT_COMMAND}: it shows what is using the context.` : `${CONTEXT_COMMAND} is available when the chat is not working.`}`}
             >
               <UsageRing percent={percent} className={usageColor(percent)} />
-            </button>
-          )}
-          {(agentMode === 'build' || agentMode === 'cowork') && (
-            <button type="button" onClick={() => dispatchAppCommand({ type: 'open-changes' })} aria-label="Changes" title="See what this chat changed and comment on it"
-              className="cursor-pointer rounded-lg border-0 bg-transparent p-1.5 text-subtle transition hover:bg-white/[0.06] hover:text-white">
-              <GitCompare className="h-4 w-4" />
-            </button>
-          )}
-          {onTogglePreview && (
-            <button
-              type="button"
-              onClick={onTogglePreview}
-              aria-pressed={previewOpen}
-              title={previewOpen ? 'Hide Artifact Preview' : 'Show Artifact Preview'}
-              className={`p-1.5 rounded-lg transition cursor-pointer border-0 ${
-                previewOpen
-                  ? 'bg-brand/20 text-brand-lighter ring-1 ring-brand/30'
-                  : 'bg-transparent text-subtle hover:bg-white/[0.06] hover:text-white'
-              }`}
-            >
-              <Split className="h-4 w-4" />
-            </button>
-          )}
-          {onToggleSidebar && (
-            <button
-              type="button"
-              onClick={onToggleSidebar}
-              aria-pressed={sidebarOpen}
-              title={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
-              className={`p-1.5 rounded-lg transition cursor-pointer border-0 ${
-                sidebarOpen
-                  ? 'bg-white/[0.08] text-white'
-                  : 'bg-transparent text-subtle hover:bg-white/[0.06] hover:text-white'
-              }`}
-            >
-              <PanelRight className="h-4 w-4" />
             </button>
           )}
         </div>

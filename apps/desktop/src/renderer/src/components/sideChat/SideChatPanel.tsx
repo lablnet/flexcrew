@@ -20,11 +20,15 @@ interface SideChatPanelProps {
   sessionName: string;
   /** Whether that chat can take files handed over with a draft (Finance cannot). */
   mainTakesFiles: boolean;
+  /** Drawn as a tab of the panel beside the chat, filling it, instead of a column of its own. */
+  docked?: boolean;
+  /** Closing the tab (docked). */
+  onClose?: () => void;
 }
 
 const iconButton = 'grid size-8 shrink-0 place-items-center rounded-lg text-subtle transition hover:bg-white/[0.07] hover:text-white disabled:opacity-35 focus-visible:outline focus-visible:outline-2 focus-visible:outline-indigo-400';
 
-export function SideChatPanel({ chat, mode, model, mainBusy, sessionName, mainTakesFiles }: SideChatPanelProps) {
+export function SideChatPanel({ chat, mode, model, mainBusy, sessionName, mainTakesFiles, docked = false, onClose }: SideChatPanelProps) {
   const { text, setText, input, dictation, submit: submitComposer, sendToMain, canSendToMain, handOverError, pending, removeAttachment, hasAttachments, pickFiles, onPaste, attachError } = useSideChatComposer(chat, mainBusy, sessionName, mainTakesFiles);
   const scroller = useRef<HTMLDivElement>(null);
   // The app's own chat host (file links, cards) plus one more button under each reply.
@@ -47,6 +51,7 @@ export function SideChatPanel({ chat, mode, model, mainBusy, sessionName, mainTa
   }
 
   function close() {
+    if (docked) { onClose?.(); return; }
     chat.close();
     document.querySelector<HTMLButtonElement>('[aria-controls="side-chat-panel"]')?.focus();
   }
@@ -55,9 +60,11 @@ export function SideChatPanel({ chat, mode, model, mainBusy, sessionName, mainTa
     <aside
       data-prompt-surface="side-chat"
       id="side-chat-panel"
-      style={{ width: SIDE_CHAT_WIDTH_CSS }}
+      style={docked ? undefined : { width: SIDE_CHAT_WIDTH_CSS }}
       aria-labelledby="side-chat-title"
-      className={`${chat.open ? 'flex' : 'hidden'} h-full min-h-0 shrink-0 flex-col border-l border-white/[0.06] bg-surface-sidebar text-white`}
+      className={docked
+        ? 'flex h-full min-h-0 flex-col bg-surface-sidebar text-white'
+        : `${chat.open ? 'flex' : 'hidden'} h-full min-h-0 shrink-0 flex-col border-l border-white/[0.06] bg-surface-sidebar text-white`}
       onKeyDown={event => {
         if (event.key === 'Escape' && !event.defaultPrevented) { event.stopPropagation(); close(); }
       }}

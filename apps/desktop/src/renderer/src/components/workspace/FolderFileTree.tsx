@@ -1,129 +1,63 @@
-import { useEffect, useRef, useState } from 'react';
-import { ChevronRight, File, Folder } from 'lucide-react';
-import type { WorkspaceFile } from '../../../../shared/types/workspace.js';
+import { ChevronRight, File, Folder, FolderOpen } from 'lucide-react';
 import { cn } from '@lablnet/ui';
+import { useFileViewer } from '../../contexts/FileViewerContext.js';
+import { entryLabel, useFolderTree } from '../../hooks/useFolderTree.js';
+import { absolutePath } from '../../lib/projectPaths.js';
 
 interface FolderFileTreeProps {
   rootDir: string;
+  /** Smaller rows, for a tree inside another list. */
   compact?: boolean;
+  /** Fill the room the parent gives instead of stopping at a fixed height. */
+  fill?: boolean;
 }
 
-function entryLabel(name: string): string {
-  return name.endsWith('/') ? name.slice(0, -1) : name;
-}
+const ROW = 'flex w-full min-w-0 cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent text-left transition hover:bg-white/[0.07]';
 
-export function FolderFileTree({ rootDir, compact = false }: FolderFileTreeProps) {
-  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
-  const [cache, setCache] = useState<Record<string, WorkspaceFile[]>>({});
-  const [loading, setLoading] = useState<Set<string>>(() => new Set());
-  const loadedRef = useRef<Set<string>>(new Set());
-
-  const load = async (relativePath: string) => {
-    if (loadedRef.current.has(relativePath)) return;
-    loadedRef.current.add(relativePath);
-    setLoading((prev) => new Set(prev).add(relativePath));
-    try {
-      const files = await window.agentApi.listFolderFiles(rootDir, relativePath || undefined);
-      setCache((prev) => ({ ...prev, [relativePath]: files }));
-    } catch {
-      setCache((prev) => ({ ...prev, [relativePath]: [] }));
-    } finally {
-      setLoading((prev) => {
-        const next = new Set(prev);
-        next.delete(relativePath);
-        return next;
-      });
-    }
-  };
-
-  useEffect(() => {
-    setCache({});
-    setExpanded(new Set());
-    loadedRef.current = new Set();
-    void load('');
-  }, [rootDir]);
-
-  const toggle = async (relativePath: string) => {
-    const next = new Set(expanded);
-    if (next.has(relativePath)) {
-      next.delete(relativePath);
-      setExpanded(next);
-      return;
-    }
-    await load(relativePath);
-    next.add(relativePath);
-    setExpanded(next);
-  };
+/**
+ * A folder's files as a tree. A folder opens and closes on click; a file opens in the editor.
+ * Reading is in `useFolderTree`; this only draws it.
+ */
+export function FolderFileTree({ rootDir, compact = false, fill = false }: FolderFileTreeProps) {
+  const { entries, expanded, loading, toggle } = useFolderTree(rootDir);
+  const { openFile } = useFileViewer();
 
   const renderLevel = (relativePath: string, depth: number) => {
-    const files = cache[relativePath];
-    if (files === undefined) {
-      if (loading.has(relativePath)) {
-        return (
-          <p className="text-2xs text-muted-foreground m-0 py-1 pl-2">Loading…</p>
-        );
-      }
-      return null;
-    }
-    if (files.length === 0) {
-      return (
-        <p
-          className="text-2xs text-muted-foreground m-0 py-1"
-          style={{ paddingLeft: `${depth * 12 + 8}px` }}
-        >
-          Empty folder
-        </p>
-      );
-    }
+    const files = entries[relativePath];
+    const indent = { paddingLeft: `${depth * 14 + 6}px` };
+    if (files === undefined) return loading.has(relativePath) ? <p className="m-0 py-1 text-2xs text-muted-foreground" style={indent}>Loading…</p> : null;
+    if (files.length === 0) return <p className="m-0 py-1 text-2xs text-muted-foreground" style={indent}>Empty folder</p>;
 
-    return files.map((file) => {
+    return files.map(file => {
       const label = entryLabel(file.name);
       const childPath = relativePath ? `${relativePath}/${label}` : label;
-      const isDir = file.isDirectory;
       const isOpen = expanded.has(childPath);
-
       return (
         <div key={`${rootDir}:${childPath}`}>
           <button
             type="button"
-            onClick={() => {
-              if (isDir) void toggle(childPath);
-            }}
-            className={cn(
-              'flex w-full items-center gap-1 rounded-md text-left border-0 cursor-pointer transition',
-              compact ? 'py-0.5 text-2xs' : 'py-1 text-micro',
-              isDir
-                ? 'bg-transparent hover:bg-white/[0.06] text-white/90'
-                : 'bg-transparent hover:bg-white/[0.04] text-muted-foreground cursor-default'
-            )}
-            style={{ paddingLeft: `${depth * 12 + 4}px` }}
-            title={childPath}
+            onClick={() => (file.isDirectory ? void toggle(childPath) : openFile(absolutePath(rootDir, childPath)))}
+            aria-expanded={file.isDirectory ? isOpen : undefined}
+            title={file.isDirectory ? childPath : `Open ${childPath}`}
+            className={cn(ROW, compact ? 'py-0.5 text-2xs' : 'py-1 text-xs', file.isDirectory ? 'text-white/90' : 'text-subtle hover:text-white')}
+            style={indent}
           >
-            {isDir ? (
-              <ChevronRight
-                className={cn(
-                  'h-3 w-3 shrink-0 text-muted-foreground transition',
-                  isOpen && 'rotate-90'
-                )}
-              />
-            ) : (
-              <span className="w-3 shrink-0" />
-            )}
-            {isDir ? (
-              <Folder className="h-3 w-3 shrink-0 text-brand-lighter" />
-            ) : (
-              <File className="h-3 w-3 shrink-0 text-muted-foreground/70" />
-            )}
-            <span className="truncate">{label}</span>
+            {file.isDirectory
+              ? <ChevronRight className={cn('size-3 shrink-0 text-muted-foreground transition', isOpen && 'rotate-90')} aria-hidden />
+              : <span className="w-3 shrink-0" aria-hidden />}
+            {file.isDirectory
+              ? (isOpen ? <FolderOpen className="size-3.5 shrink-0 text-brand-lighter" aria-hidden /> : <Folder className="size-3.5 shrink-0 text-brand-lighter" aria-hidden />)
+              : <File className="size-3.5 shrink-0 text-muted-foreground/70" aria-hidden />}
+            <span className="min-w-0 truncate">{label}</span>
           </button>
-          {isDir && isOpen && renderLevel(childPath, depth + 1)}
+          {file.isDirectory && isOpen && renderLevel(childPath, depth + 1)}
         </div>
       );
     });
   };
 
   return (
-    <div className="mt-1.5 rounded-md border border-white/[0.06] bg-surface-code py-1 max-h-48 overflow-y-auto">
+    <div role="tree" aria-label="Files" className={cn('py-1', !fill && 'mt-1.5 max-h-64 overflow-y-auto rounded-md border border-white/[0.06] bg-surface-code')}>
       {renderLevel('', 0)}
     </div>
   );

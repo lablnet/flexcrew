@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { CodeIndexStatus, LanguageCoverage } from '@flexcrew/core/services/codeIndex/types.js';
-import { NO_FILTERS, absolutePath, controls, coverageRows, formatBytes, hitLocation, problemRows, problemSummary, progressPercent, searchHint, searchRequest, stateView, updatedText } from './codeIndexView.js';
+import { NO_FILTERS, PAGE_SIZE, absolutePath, browseRequest, isBrowsing, pageView, controls, coverageRows, formatBytes, hitLocation, problemRows, problemSummary, progressPercent, searchHint, searchRequest, stateView, updatedText } from './codeIndexView.js';
 
 const status = (extra: Partial<CodeIndexStatus> = {}): CodeIndexStatus => ({
   root: '/work/app', enabled: true, globalEnabled: true, projectEnabled: true, state: 'ready', files: 10, symbols: 100, processed: 10, total: 10, skipped: 0, failed: 0, problems: [], languages: [], ...extra,
@@ -113,10 +113,28 @@ describe('searching symbols', () => {
   it('says what to do under the box', () => {
     const base = { canSearch: true, typed: 'queue', searching: false, results: 3, failed: false };
     expect(searchHint({ ...base, canSearch: false })).toContain('once the index is ready');
-    expect(searchHint({ ...base, typed: 'q' })).toContain('at least two letters');
+    expect(searchHint({ ...base, typed: 'q', results: 0 })).toContain('at least two letters');
+    // While listing, the symbols on screen are the answer: nothing needs saying.
+    expect(searchHint({ ...base, typed: '', results: 20 })).toBe('');
     expect(searchHint({ ...base, searching: true })).toBe('Searching…');
     expect(searchHint({ ...base, failed: true })).toContain('failed');
     expect(searchHint({ ...base, results: 0 })).toContain('No symbol matches');
     expect(searchHint(base)).toBe('');
+  });
+
+  it('lists the project a page at a time while nothing searchable is typed', () => {
+    expect(isBrowsing(NO_FILTERS)).toBe(true);
+    expect(isBrowsing({ ...NO_FILTERS, query: ' a ' })).toBe(true);
+    expect(isBrowsing({ ...NO_FILTERS, query: 'ab' })).toBe(false);
+    expect(browseRequest(NO_FILTERS, 0)).toEqual({ query: '', limit: PAGE_SIZE, offset: 0 });
+    expect(browseRequest({ query: '', kind: 'class', language: 'python', exportedOnly: true }, 2)).toEqual({ query: '', limit: PAGE_SIZE, offset: 2 * PAGE_SIZE, categories: ['class'], languages: ['python'], exportedOnly: true });
+    expect(browseRequest(NO_FILTERS, -3).offset).toBe(0);
+  });
+
+  it('says which symbols a page holds and whether there are more', () => {
+    expect(pageView(0, 20, 118)).toEqual({ label: '1–20 of 118', pages: 6, hasPrevious: false, hasNext: true });
+    expect(pageView(5, 18, 118)).toEqual({ label: '101–118 of 118', pages: 6, hasPrevious: true, hasNext: false });
+    expect(pageView(0, 0, 0)).toEqual({ label: '0 symbols', pages: 1, hasPrevious: false, hasNext: false });
+    expect(pageView(0, 20, 20).hasNext).toBe(false);
   });
 });

@@ -16,7 +16,7 @@ import { createBackgroundWake } from './agentHost/backgroundWake.js';
 import { cancelWakeUp, cancelWakeUpsFor } from '@flexcrew/core/services/agent/wakeUps.js';
 import { assertOpenChat } from './ipc/openChatGuard.js';
 import type { ChatMemory, MemoryScope, ScopedMemoryNote } from '@flexcrew/core/services/memory/agentMemory.js';
-import { codeIndexGloballyEnabled, controlCodeIndex, parseCodeIndexAction, searchCodeIndex, syncCodeIndexSettings, watchCodeIndex } from '@flexcrew/core/services/codeIndex/runtime.js';
+import { browseCodeIndex, codeIndexGloballyEnabled, controlCodeIndex, parseCodeIndexAction, searchCodeIndex, syncCodeIndexSettings, watchCodeIndex } from '@flexcrew/core/services/codeIndex/runtime.js';
 import type { CodeIndexStatus } from '@flexcrew/core/services/codeIndex/types.js';
 import { chatMemoryOf } from '@flexcrew/core/services/memory/chatMemoryAccess.js';
 import { inheritedConversation } from '@flexcrew/core/services/sessions/inheritedConversation.js';
@@ -1319,6 +1319,10 @@ export async function manageOpenCodeIndex(action: unknown, sessionName: unknown)
 
 export async function searchOpenCodeIndex(request: unknown, sessionName: unknown) {
   return searchCodeIndex(openCodeWorkspace(sessionName), request);
+}
+
+export async function browseOpenCodeIndex(request: unknown, sessionName: unknown) {
+  return browseCodeIndex(openCodeWorkspace(sessionName), request);
 }
 
 export function watchOpenCodeIndex(sessionName: unknown, listener: (status: CodeIndexStatus) => void) {

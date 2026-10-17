@@ -11,7 +11,7 @@ export default async function layout(t) {
       const box = element => { if (!element) return null; const r = element.getBoundingClientRect(); return { top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), right: Math.round(r.right), width: Math.round(r.width), height: Math.round(r.height) }; };
       const withText = text => Array.from(document.querySelectorAll('button, h1, h2, span')).find(el => el.textContent.trim() === text);
       return { win: { w: innerWidth, h: innerHeight }, overflowY: document.documentElement.scrollHeight - innerHeight, overflowX: document.documentElement.scrollWidth - innerWidth,
-        sideChat: box(withText('Side Chat')), terminal: box(document.querySelector('section[aria-label="Terminal"]')) };
+        sideChat: box(document.querySelector('header.chat-header')), terminal: box(document.querySelector('section[aria-label="Terminal"]')) };
     })()`);
   // A brand-new, empty Code chat: its composer sits in the middle of the page.
   await api('newSession', 'build', { keepWorkspace: true });

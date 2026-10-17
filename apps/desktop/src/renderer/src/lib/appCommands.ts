@@ -22,7 +22,9 @@ export type AppCommand =
   /** Open the browser pane of the current chat (it shows the page the agent is using). */
   | { type: 'open-browser' }
   /** Show a pane in the dock beside the chat (Code and Cowork chats), or bring it to the front. */
-  | { type: 'open-pane'; pane: 'browser' | 'plan' | 'tasks' | 'tests' | 'terminal' | 'files' | 'changes' | 'timeline' | 'subagent' | 'project' }
+  | { type: 'open-pane'; pane: 'browser' | 'plan' | 'tasks' | 'tests' | 'terminal' | 'files' | 'changes' | 'timeline' | 'subagent' | 'project' | 'explorer' | 'context' | 'schedule' | 'sidechat' }
+  /** Open or close the panel beside the chat (what it holds is kept). */
+  | { type: 'toggle-panel' }
   /** Record a skill by doing a task while narrating it. */
   | { type: 'open-skill-recorder' }
   /** Open the saved approval rules and the specialist branches of this chat's project. */

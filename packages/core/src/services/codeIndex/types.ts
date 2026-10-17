@@ -97,6 +97,14 @@ export interface SymbolSearchInput {
   languages?: string[];
   pathPrefix?: string;
   exportedOnly?: boolean;
+  /** Symbols to skip when listing page by page (an empty query lists instead of searching). */
+  offset?: number;
+}
+
+/** One page of the symbols a person can look through, and how many there are in all. */
+export interface SymbolPage {
+  hits: SymbolHit[];
+  total: number;
 }
 
 /** A symbol as a person looks at it in a list: what it is and where, without offsets or ranking data. */
@@ -187,6 +195,8 @@ export interface CodeIndexStore {
   update(changes: StoreChanges): void;
   /** Candidates for a query, best first by a cheap order: exact name, name prefix, shorter name. */
   search(query: SymbolQuery): CodeSymbol[];
+  /** A page of the symbols that pass the filters, in path then source order, and how many pass in all. */
+  list(filters: SymbolFilters, offset: number, limit: number): { symbols: CodeSymbol[]; total: number };
   symbolById(id: string): CodeSymbol | undefined;
   /** The symbols of a file, in source order. */
   symbolsOf(path: string): CodeSymbol[];

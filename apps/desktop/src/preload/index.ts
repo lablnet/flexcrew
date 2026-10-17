@@ -653,6 +653,7 @@ const agentApi = {
   // Editable file pane: the host checks the path, the scope and the revision a save is based on.
   openEditableFile: (filePath: string) => ipcRenderer.invoke('files:open', filePath),
   codeIndex: (action: import('@flexcrew/core/services/codeIndex/types.js').CodeIndexAction, sessionName: string) => ipcRenderer.invoke('code-index:control', action, sessionName),
+  codeIndexBrowse: (request: import('@flexcrew/core/services/codeIndex/types.js').SymbolSearchInput, sessionName: string) => ipcRenderer.invoke('code-index:browse', request, sessionName),
   codeIndexSearch: (request: import('@flexcrew/core/services/codeIndex/types.js').SymbolSearchInput, sessionName: string) => ipcRenderer.invoke('code-index:search', request, sessionName),
   codeIndexWatch: (sessionName: string) => ipcRenderer.invoke('code-index:watch', sessionName),
   codeIndexUnwatch: () => ipcRenderer.invoke('code-index:unwatch'),

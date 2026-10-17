@@ -8,7 +8,7 @@ import { MemoryCodeIndexStore } from './store/memoryStore.js';
 import { SqliteCodeIndexStore } from './store/sqliteStore.js';
 import { SYMBOL_CATEGORIES, type SymbolCategory } from './catalog/symbolKinds.js';
 import { INDEX_LANGUAGES } from './catalog/languages.js';
-import type { CodeIndexAction, CodeIndexStatus, SymbolFilters, SymbolHit } from './types.js';
+import type { CodeIndexAction, CodeIndexStatus, CodeSymbol, SymbolFilters, SymbolHit, SymbolPage } from './types.js';
 import { writePrivateFile } from '../workspace/jsonFileStore.js';
 import { getFlexCrewEnv } from '../../config/env.js';
 
@@ -148,12 +148,14 @@ export async function controlCodeIndex(ws: Workspace, action: CodeIndexAction): 
 
 const SEARCH_LIMIT = 50;
 const DEFAULT_SEARCH_LIMIT = 20;
+/** The furthest a window may page into a listing. */
+const MAX_OFFSET = 1_000_000;
 
 /**
  * A symbol search as the window may ask for it: checked field by field, because the window is not
  * trusted. A wrong type is an error; a field out of range is brought into range.
  */
-export function parseCodeIndexSearch(value: unknown): { query: string; limit: number; filters: SymbolFilters } {
+export function parseCodeIndexSearch(value: unknown): { query: string; limit: number; offset: number; filters: SymbolFilters } {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) throw new Error('Invalid symbol search.');
   const request = value as Record<string, unknown>;
   const text = (field: unknown, max: number): string | undefined => {
@@ -167,9 +169,10 @@ export function parseCodeIndexSearch(value: unknown): { query: string; limit: nu
     return field as T[];
   };
   const limit = request.limit === undefined ? DEFAULT_SEARCH_LIMIT : typeof request.limit === 'number' && Number.isFinite(request.limit) ? Math.max(1, Math.min(SEARCH_LIMIT, Math.floor(request.limit))) : NaN;
-  if (Number.isNaN(limit) || (request.exportedOnly !== undefined && typeof request.exportedOnly !== 'boolean')) throw new Error('Invalid symbol search.');
+  const offset = request.offset === undefined ? 0 : typeof request.offset === 'number' && Number.isFinite(request.offset) ? Math.max(0, Math.min(MAX_OFFSET, Math.floor(request.offset))) : NaN;
+  if (Number.isNaN(limit) || Number.isNaN(offset) || (request.exportedOnly !== undefined && typeof request.exportedOnly !== 'boolean')) throw new Error('Invalid symbol search.');
   return {
-    query: (text(request.query, 200) ?? '').trim(), limit,
+    query: (text(request.query, 200) ?? '').trim(), limit, offset,
     filters: {
       categories: list<SymbolCategory>(request.categories, SYMBOL_CATEGORIES, SYMBOL_CATEGORIES.length),
       languages: list(request.languages, INDEX_LANGUAGES.map(language => language.id), INDEX_LANGUAGES.length),
@@ -179,14 +182,24 @@ export function parseCodeIndexSearch(value: unknown): { query: string; limit: nu
   };
 }
 
+const toHit = (symbol: CodeSymbol): SymbolHit => ({
+  id: symbol.id, name: symbol.qualifiedName, kind: symbol.category, language: symbol.language, path: symbol.path,
+  line: symbol.line, endLine: symbol.endLine, signature: symbol.signature.slice(0, 200), exported: symbol.exported,
+});
+
 /** Search the project's symbols for a person to look through. Empty when indexing is off or the query has no words. */
 export async function searchCodeIndex(ws: Workspace, request: unknown): Promise<SymbolHit[]> {
   const { query, limit, filters } = parseCodeIndexSearch(request);
   if (!query || !codeIndexEnabled(ws)) return [];
-  return (await codeIndexFor(ws).search(query, limit, filters)).map(symbol => ({
-    id: symbol.id, name: symbol.qualifiedName, kind: symbol.category, language: symbol.language, path: symbol.path,
-    line: symbol.line, endLine: symbol.endLine, signature: symbol.signature.slice(0, 200), exported: symbol.exported,
-  }));
+  return (await codeIndexFor(ws).search(query, limit, filters)).map(toHit);
+}
+
+/** One page of every symbol that passes the filters, in file order: what the pane shows before anything is typed. */
+export async function browseCodeIndex(ws: Workspace, request: unknown): Promise<SymbolPage> {
+  const { limit, offset, filters } = parseCodeIndexSearch(request);
+  if (!codeIndexEnabled(ws)) return { hits: [], total: 0 };
+  const page = await codeIndexFor(ws).browse(offset, limit, filters);
+  return { hits: page.symbols.map(toHit), total: page.total };
 }
 
 /** How often a watched index is told it is still wanted, so its idle timer never stops it while someone is looking. */

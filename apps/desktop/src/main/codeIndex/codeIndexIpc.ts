@@ -1,6 +1,6 @@
 import type { IpcMainInvokeEvent } from 'electron';
 import type { CodeIndexStatus } from '@flexcrew/core/services/codeIndex/types.js';
-import { manageOpenCodeIndex, searchOpenCodeIndex, watchOpenCodeIndex } from '../agentHost.js';
+import { browseOpenCodeIndex, manageOpenCodeIndex, searchOpenCodeIndex, watchOpenCodeIndex } from '../agentHost.js';
 
 /** Where a window is following the project index, so one window follows one project at a time. */
 interface Following {
@@ -27,6 +27,8 @@ export function registerCodeIndexIpcHandlers(handle: (channel: string, handler: 
 
   handle('code-index:control', (_event, action: unknown, sessionName: unknown) => manageOpenCodeIndex(action, sessionName));
   handle('code-index:search', (_event, request: unknown, sessionName: unknown) => searchOpenCodeIndex(request, sessionName));
+
+  handle('code-index:browse', (_event, request: unknown, sessionName: unknown) => browseOpenCodeIndex(request, sessionName));
 
   handle('code-index:watch', async (event, sessionName: unknown): Promise<CodeIndexStatus> => {
     const windowId = event.sender.id;

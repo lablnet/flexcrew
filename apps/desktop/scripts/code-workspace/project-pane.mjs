@@ -30,7 +30,7 @@ export default async function projectPane(t) {
   await savePreference(true);
   await t.showCodeChat(S.codeChat);
   await evaluate(`window.__pushes = []; window.__stop = window.agentApi.onCodeIndexStatus(update => window.__pushes.push(update.status.state)); true`);
-  assert.ok(await evaluate(`(() => { const b = document.querySelector('button[aria-label="Project"]'); if (!b) return false; b.click(); return true; })()`), 'The chat header has a Project button');
+  await t.openInPanel('Project index');
   await waitFor(() => evaluate(`!!document.querySelector('${pane}')`), 'The Project pane did not dock');
   await waitFor(async () => (await state()) === 'ready', 'The index did not become ready', 60000);
 
@@ -49,6 +49,10 @@ export default async function projectPane(t) {
   await evaluate(`document.querySelector('${pane} details > summary').click(); true`);
   const problems = await evaluate(`document.querySelector('${pane} details').textContent`);
   assert.ok(problems.includes('idx/blob.ts') && problems.includes('Not text') && problems.includes('idx/huge.ts') && problems.includes('Too large'), `Each skipped file is listed with its reason: ${problems}`);
+  assert.ok(shown.includes('What is this?') && shown.includes('stored on this computer') || shown.includes('on this computer'), 'The pane explains what the project index is');
+  // Before anything is typed, the symbols of the project are listed rather than an empty box.
+  await waitFor(async () => (await results()).length >= 3, 'The pane did not list the project symbols before a search', 10000);
+  assert.ok((await text()).includes('All symbols'), 'The listing says what it shows');
   await shot('project-pane');
   step('project pane: state, real stats, per-language coverage (all Full), and the skipped files with their reasons');
 
@@ -63,11 +67,12 @@ export default async function projectPane(t) {
   // ---- Search ---------------------------------------------------------------------------------------
   assert.ok(await evaluate(`document.querySelector('${pane} input[type="search"]') && !document.querySelector('${pane} input[type="search"]').disabled`), 'Search is available for a ready index');
   await setSearch('pause_queue');
-  await waitFor(async () => (await results()).some(row => row.includes('pauseQueue')), 'A name in another style did not find the symbol', 10000);
+  // The listing already holds pauseQueue, so wait for the search itself: its best match comes first.
+  await waitFor(async () => (await results())[0]?.startsWith('pauseQueue'), 'A name in another style did not find the symbol', 10000);
   const first = (await results())[0];
   assert.ok(first.startsWith('pauseQueue') && first.includes('Function') && first.includes('idx/queue.ts:1'), `The best match is the function with its kind and place: ${first}`);
   await setSearch('resumequeue');
-  await waitFor(async () => (await results()).some(row => row.includes('resumeQueue')), 'A symbol added after the first pass was not found', 10000);
+  await waitFor(async () => (await results())[0]?.startsWith('resumeQueue'), 'A symbol added after the first pass was not found', 10000);
   await setSearch('queue');
   await waitFor(async () => (await results()).length >= 3, 'A part of a name did not find its symbols', 10000);
   assert.ok(await click('Classes'), 'The Classes filter can be pressed');
@@ -81,10 +86,11 @@ export default async function projectPane(t) {
 
   // ---- Opening a result -----------------------------------------------------------------------------
   assert.ok(await evaluate(`(() => { const b = document.querySelector('${pane} ul[aria-label="Matching symbols"] li button'); if (!b) return false; b.click(); return true; })()`), 'A result can be pressed');
-  // Without a docked file pane the file opens on the Files page, which covers the app; it is that page's tab list that names it.
-  await waitFor(() => evaluate(`!![...document.querySelectorAll('[role="region"][aria-label="Files"] nav[aria-label="Open files"] button')].find(b => (b.title ?? '').endsWith('idx/queue.ts'))`), 'Pressing a result did not open its file', 10000);
-  await evaluate(`document.querySelector('[role="region"][aria-label="Files"] button[aria-label="Back to app"]').click(); true`);
-  await waitFor(() => evaluate(`!document.querySelector('[role="region"][aria-label="Files"]')`), 'Back to app did not close the Files page');
+  // The file opens as an Editor tab of the same panel, beside the Project tab.
+  await waitFor(() => evaluate(`!![...document.querySelectorAll('aside[aria-label="Docked panes"] [role="tablist"][aria-label="Open files"] [role="tab"]')].find(b => (b.title ?? '').endsWith('idx/queue.ts'))`), 'Pressing a result did not open its file', 10000);
+  assert.ok(await evaluate(`!document.querySelector('[role="region"][aria-label="Files"]')`), 'No Files page covers the app');
+  await evaluate(`document.querySelector('aside[aria-label="Docked panes"] button[aria-label="Close viewer"]').click(); true`);
+  await waitFor(() => evaluate(`!document.querySelector('aside[aria-label="Docked panes"] section[aria-label="File"]') && !!document.querySelector('${pane}')`), 'Closing the editor tab left the Project tab in place');
   step('project pane: pressing a result opens its file');
 
   // ---- Narrow ---------------------------------------------------------------------------------------

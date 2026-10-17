@@ -1,5 +1,5 @@
-import { selectCandidates } from '../search/query.js';
-import type { CodeIndexStore, CodeSymbol, FileStamp, IndexedFile, StoreChanges, SymbolQuery } from '../types.js';
+import { matchesFilters, selectCandidates } from '../search/query.js';
+import type { CodeIndexStore, CodeSymbol, FileStamp, IndexedFile, StoreChanges, SymbolFilters, SymbolQuery } from '../types.js';
 
 const stampOf = (file: IndexedFile): FileStamp => ({ path: file.path, hash: file.hash, size: file.size, mtimeMs: file.mtimeMs, indexedAt: file.indexedAt, ...(file.problem ? { problem: file.problem } : {}) });
 const byStart = (a: CodeSymbol, b: CodeSymbol) => a.start - b.start || b.end - a.end || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
@@ -36,6 +36,10 @@ export class MemoryCodeIndexStore implements CodeIndexStore {
     return this.rows.filter(file => file.identifiers?.some(name => name.toLowerCase() === wanted)).map(file => file.path).slice(0, Math.max(1, limit));
   }
 
+  list(filters: SymbolFilters, offset: number, limit: number): { symbols: CodeSymbol[]; total: number } {
+    const all = this.rows.flatMap(file => [...file.symbols].sort(byStart)).filter(symbol => matchesFilters(symbol, filters));
+    return { symbols: structuredClone(all.slice(Math.max(0, offset), Math.max(0, offset) + Math.max(1, limit))), total: all.length };
+  }
   symbolById(id: string): CodeSymbol | undefined { return structuredClone(this.rows.flatMap(file => file.symbols).find(symbol => symbol.id === id)); }
   symbolsOf(path: string): CodeSymbol[] { return structuredClone([...(this.files.get(path)?.symbols ?? [])].sort(byStart)); }
 

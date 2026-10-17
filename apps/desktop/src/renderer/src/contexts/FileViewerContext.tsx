@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, type ReactNode } from 'react';
 import { FilesPage } from '../components/files/FilesPage.js';
 import { useOpenFiles } from '../hooks/useOpenFiles.js';
 import type { FileChangesState } from '../lib/openFiles.js';
@@ -62,7 +62,13 @@ interface FileViewerProviderProps {
 }
 
 export function FileViewerProvider({ docked = false, onDock, onShowDocked, sessionName, onPageShownChange, pageCovered = false, children }: FileViewerProviderProps) {
-  const { files, dirtyFiles, atRiskFiles, openFile, closeFile, closeAll, activate, reportFile } = useOpenFiles({ docked, onShowDocked, sessionName });
+  const { files, dirtyFiles, atRiskFiles, openFile: openInView, closeFile, closeAll, activate, reportFile } = useOpenFiles({ docked, onShowDocked, sessionName });
+
+  // With a dock beside the chat, a file opens as a tab there (the Files page is only for chats without a dock).
+  const openFile = useCallback((filePath: string) => {
+    if (!docked && onDock) onDock();
+    openInView(filePath);
+  }, [docked, onDock, openInView]);
 
   const value = useMemo(
     () => ({ openFile, closeFile, closeAll, activate, activeFilePath: files.active, openFiles: files.paths, dirtyFiles, atRiskFiles, reportFile }),

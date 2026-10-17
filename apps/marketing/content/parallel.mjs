@@ -25,7 +25,7 @@ export const parallelChats = {
   image: {
     id: 'overview',
     title: 'Several chats at work in one project',
-    description: 'Add a capture of the chat list with a working, a waiting and a finished chat under one project folder, and one of them open.',
+    description: 'The chat list under the acme-shop project: one chat working in the background (green dot), one waiting for an approval (amber), one that finished while away (blue), and a fourth open. Each has a branch icon for its own worktree.',
   },
   sections: [
     {
@@ -54,8 +54,8 @@ export const parallelChats = {
       ],
       image: {
         id: 'worktree',
-        title: 'The Worktree, Issue and Race buttons under the message box',
-        description: 'Add a capture of a new Code chat\'s message box with the Worktree switch turned on and showing its branch name.',
+        title: 'A new Code chat working in its own worktree',
+        description: 'A new Code chat with the Worktree switch turned on, the message box showing the chat\'s own branch beside the project folder.',
       },
     },
     {
@@ -70,7 +70,7 @@ export const parallelChats = {
       image: {
         id: 'race',
         title: 'Race results, model by model',
-        description: 'Add a capture of the race results with three models, their changed files, time, usage and test counts.',
+        description: 'The race results for one task with three models: each card shows whether the model finished, how long it worked, the files and lines it changed, the tokens and cost used, with Open and Keep this one buttons.',
       },
     },
     {

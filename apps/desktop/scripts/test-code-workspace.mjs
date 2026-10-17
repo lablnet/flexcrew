@@ -21,6 +21,7 @@ import filePaneGroup from './code-workspace/file-pane.mjs';
 import changesPaneGroup from './code-workspace/changes-pane.mjs';
 import codeReviewGroup from './code-workspace/code-review.mjs';
 import screenshotsGroup from './code-workspace/screenshots.mjs';
+import marketingCapturesGroup from './code-workspace/marketing-captures.mjs';
 import toolsOnDemandGroup from './code-workspace/tools-on-demand.mjs';
 import backgroundCommandsGroup from './code-workspace/background-commands.mjs';
 import steeringGroup from './code-workspace/steering.mjs';
@@ -76,7 +77,7 @@ const S = {};
  * `--only <name>[,<name>...]` (or FLEXCREW_TEST_ONLY=<names>), after the groups it needs
  * (`group(name, needs, ...)` below). `--list` prints the names; no selection runs everything.
  */
-const GROUP_NAMES = ['deep-links', 'terminal', 'context', 'plan-modes', 'auto-mode', 'spending', 'file-pane', 'changes-pane', 'code-review', 'screenshots', 'parallel', 'parallel-modes', 'suggestions', 'subagents', 'tools-on-demand', 'background-commands', 'steering', 'finish-check', 'memory', 'allow-suggestions', 'worktree', 'specialist-worktree', 'pull-request', 'other-chats', 'preview', 'test-results', 'terminal-isolation', 'new-chat', 'race', 'timeline', 'side-chat', 'dock', 'tasks', 'tests-pane', 'design-compare', 'remote', 'remote-chat', 'skill-recorder', 'crew', 'voice-tasks', 'nested-session', 'pop-out', 'chat-window', 'cowork-chats', 'chat-list', 'schedules', 'layout', 'text-fit', 'project-pane', 'side-panel'];
+const GROUP_NAMES = ['deep-links', 'terminal', 'context', 'plan-modes', 'auto-mode', 'spending', 'file-pane', 'changes-pane', 'code-review', 'screenshots', 'parallel', 'parallel-modes', 'suggestions', 'subagents', 'tools-on-demand', 'background-commands', 'steering', 'finish-check', 'memory', 'allow-suggestions', 'worktree', 'specialist-worktree', 'pull-request', 'other-chats', 'preview', 'test-results', 'terminal-isolation', 'new-chat', 'race', 'timeline', 'side-chat', 'dock', 'tasks', 'tests-pane', 'design-compare', 'remote', 'remote-chat', 'skill-recorder', 'crew', 'voice-tasks', 'nested-session', 'pop-out', 'chat-window', 'cowork-chats', 'chat-list', 'schedules', 'layout', 'text-fit', 'project-pane', 'side-panel', 'marketing-captures'];
 function selectedGroups() {
   const args = process.argv.slice(2);
   const index = args.findIndex(arg => arg === '--only' || arg.startsWith('--only='));
@@ -497,6 +498,8 @@ try {
   group('cowork-chats', ['deep-links'], () => coworkChatsGroup(t));
 
   group('chat-list', ['timeline'], () => chatListGroup(t));
+  // Not a check: takes the pictures the marketing site uses. Run it alone with --only marketing-captures.
+  group('marketing-captures', ['deep-links'], () => marketingCapturesGroup(t));
 
   group('schedules', ['worktree'], () => schedulesGroup(t));
 

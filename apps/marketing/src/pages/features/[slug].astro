@@ -1,6 +1,8 @@
 ---
 import type { InferGetStaticPropsType } from 'astro';
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import SiteHeader from '../../components/SiteHeader.astro';
+import SiteFooter from '../../components/SiteFooter.astro';
 import ImageSlot from '../../components/ImageSlot.astro';
 import { features } from '../../../content/features.mjs';
 
@@ -25,21 +27,7 @@ const related = feature.related
   type="article"
   bodyClass="feature-site"
 >
-  <header class="feature-header">
-    <div class="wrap">
-      <a class="brand" href="/" aria-label="FlexCrew home">
-        <img src="/assets/logo.png" width="36" height="36" alt="" />
-        FlexCrew<span class="brand-dot">.</span>
-      </a>
-      <nav aria-label="Main navigation">
-        <a href="/">Home</a>
-        <a href="/features/">Features</a>
-        <a href="https://github.com/lablnet/flexcrew" target="_blank" rel="noopener noreferrer">
-          Explore the project <span aria-hidden="true">↗</span>
-        </a>
-      </nav>
-    </div>
-  </header>
+  <SiteHeader current="features" />
 
   <main id="main">
     <section class="feature-detail-hero wrap">
@@ -205,14 +193,6 @@ const related = feature.related
     </section>
   </main>
 
-  <footer class="feature-footer wrap">
-    <a class="brand" href="/">FlexCrew<span class="brand-dot">.</span></a>
-    <p>Your models. Your tools. Your crew.</p>
-    <div>
-      <a href="/features/">All features</a>
-      <a href="https://github.com/lablnet/flexcrew" target="_blank" rel="noopener noreferrer">Project on GitHub ↗</a>
-    </div>
-    <small>Public release coming soon. Implemented features describe the current project; planned capabilities may evolve.</small>
-  </footer>
+  <SiteFooter />
 </BaseLayout>
 

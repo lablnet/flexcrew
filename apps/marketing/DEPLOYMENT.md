@@ -28,7 +28,7 @@ for dependency installation.
 
 Commit the marketing source, public assets, package manifest, `pnpm-workspace.yaml`,
 and `pnpm-lock.yaml` together. The workspace override pins the stable emnapi ABI used
-by the Astro checker. Do not deploy the legacy `scripts.mjs build` output.
+by the Astro checker.
 
 If build watch paths are configured, include `apps/marketing/*`, `pnpm-lock.yaml`,
 `pnpm-workspace.yaml`, and the root `package.json`.

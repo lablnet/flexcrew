@@ -75,11 +75,10 @@ export const codeIndex = {
       id: 'benchmarks',
       title: 'Measured, with the weak spots shown',
       paragraphs: [
-        'Speed. On the FlexCrew repository (2,500 files) a lookup takes 0.6 ms with the index against 614 ms with the search it replaces. In a generated project of 10,000 files it still takes about 0.3 ms; at 50,000 files, 0.8 ms.',
-        'Scale. Indexing 10,000 files takes about 3 seconds and 47 MB; 50,000 files take 20 seconds and 242 MB. One edited file is updated in 3 to 67 ms depending on project size.',
-        'Tokens. For the same job, an agent reads 61% fewer tokens to see what a file contains (the outline instead of the whole file), 30% fewer to find where a name is used and 43% fewer, in one call instead of two, to find a function and read all of it; the index returned a complete function for 30 of 30 targets where reading a 60-line window was complete for 25. The saving depends on the names: for a name used in one or two places a text search costs about the same, and a differently drawn set of names gave 4% for that job. We report the range instead of leaving the weak case out.',
-        'Correctness. Who-imports-a-file was exact (100% precision and recall) in generated projects up to 50,000 files, checked against how the project was built, never against the index itself.',
-        'Every figure comes from a benchmark in the open repository that runs in CI, and the checks that gate a release count work done and answers found, never how fast a machine is.',
+        'Speed. 0.6 ms to look up a function in the FlexCrew codebase (2,500 files), against 614 ms with the search it replaces. Still under 1 ms at 50,000 files.',
+        'Scale. 50,000 files index in about 20 seconds and 242 MB. An edited file updates in 3 to 67 ms.',
+        'Tokens. 61% fewer to see what a file contains, 43% fewer to find and read a function, and up to 30% fewer to find where a name is used. For a name used once or twice, a text search costs about the same.',
+        'Correctness. “Who imports this file” was exact in generated projects up to 50,000 files. Every figure comes from a benchmark that runs in CI.',
       ],
     },
   ],
@@ -92,7 +91,6 @@ export const codeIndex = {
   ],
   notes: [
     'Part of the FlexCrew desktop app and CLI; off until you turn it on.',
-    'Timings come from one developer machine; yours will differ. Token counts use the cl100k tokenizer and measure the tools\' replies, not a model\'s whole bill.',
     'If a language\'s grammar is missing from a build, the simpler built-in reader is used, can miss declarations, and is shown as Basic in the project pane.',
     'Where used results are text matches, not a type-aware analysis.',
   ],

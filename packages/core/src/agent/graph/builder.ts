@@ -6,7 +6,7 @@ import { hasAgentMemory } from '../../services/memory/chatMemoryAccess.js';
 import { HumanMessage, type BaseMessage } from '@langchain/core/messages';
 import { STEERING_NOTE, takeSteering } from '../../services/agent/steering.js';
 import { extractTextContent } from '../../utils/messageContent.js';
-import { deferredToolCatalog, loadedDeferredTools, setDeferredTools, shouldDeferTools } from '../../services/tools/deferredTools.js';
+import { ESSENTIAL_TOOL_NAMES, deferredToolCatalog, loadedDeferredTools, setDeferredTools, shouldDeferBuiltins, shouldDeferTools } from '../../services/tools/deferredTools.js';
 import { loadToolsTool } from '../../tools/toolLoading/loadTools.js';
 import { safeAssistantMessage } from '../../services/skills/SkillSafeMessages.js';
 import { RunnableLambda } from '@langchain/core/runnables';
@@ -74,9 +74,16 @@ export function createAgentGraph(agent: AgentRuntime, systemPrompt: string): Age
   // (`services/tools/deferredTools.ts`). Every tool stays in the graph, so a loaded tool runs
   // through the same wrapped call, with the same access checks, as one that was never deferred.
   const discovered = new Set(agent.mcpTools.map((tool) => tool.name));
-  const deferrable = tools.filter((tool) => discovered.has(tool.name));
-  const defer = shouldDeferTools({
-    enabled: agent.config.toolsOnDemand !== false && !!agent.llm.bindTools,
+  const canDefer = agent.config.toolsOnDemand !== false && !!agent.llm.bindTools;
+  // A small context window defers built-in tools too, keeping only the essential ones in full.
+  const smallWindow = shouldDeferBuiltins({
+    enabled: canDefer,
+    contextWindow: agent.config.contextWindow,
+    tokens: estimateToolsTokenOverhead(tools, agent.config.model),
+  });
+  const deferrable = tools.filter((tool) => (smallWindow ? !ESSENTIAL_TOOL_NAMES.has(tool.name) : discovered.has(tool.name)));
+  const defer = smallWindow ? deferrable.length > 0 : shouldDeferTools({
+    enabled: canDefer,
     discovered: deferrable.length,
     tokens: estimateToolsTokenOverhead(deferrable, agent.config.model),
   });

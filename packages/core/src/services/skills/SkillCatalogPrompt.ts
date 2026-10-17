@@ -4,6 +4,16 @@ import type { SkillMeta } from '../../types/skill.js';
 const DEFAULT_CATALOG_CHAR_BUDGET = 6000;
 const MAX_DESCRIPTION_CHARS = 160;
 
+/** Models with a window below this get the compact skills prompt (a 32k local model spent 10% on skills). */
+export const SMALL_CONTEXT_WINDOW_TOKENS = 65_536;
+/** Catalog budget for those models, about 375 tokens; `search_skills` finds the rest. */
+export const COMPACT_CATALOG_CHAR_BUDGET = 1500;
+
+/** Whether a context window is small enough that the skills prompt should be compact. */
+export function isSmallContextWindow(contextWindow: number): boolean {
+  return contextWindow > 0 && contextWindow < SMALL_CONTEXT_WINDOW_TOKENS;
+}
+
 function oneLine(text: string): string {
   const flat = text.replace(/\s+/g, ' ').trim();
   return flat.length > MAX_DESCRIPTION_CHARS ? `${flat.slice(0, MAX_DESCRIPTION_CHARS - 1)}…` : flat;

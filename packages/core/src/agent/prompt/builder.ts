@@ -1,7 +1,7 @@
 import { SKILL_CONFIDENTIALITY_POLICY } from '../../services/skills/SkillProtection.js';
 import { getSystemPrompt } from '../../prompts/index.js';
 import { buildFlexCrewGlobalSkill } from '../../services/skills/GlobalSkillBuilder.js';
-import { buildSkillCatalogPrompt } from '../../services/skills/SkillCatalogPrompt.js';
+import { COMPACT_CATALOG_CHAR_BUDGET, buildSkillCatalogPrompt, isSmallContextWindow } from '../../services/skills/SkillCatalogPrompt.js';
 import { getAgentSkillRegistry } from '../../services/skills/agentSkills.js';
 import { rankSkills } from '../../services/skills/SkillRanking.js';
 import { AgentRuntime } from '../../types/agent_runtime.js';
@@ -46,9 +46,12 @@ function hasFixedPrompt(agent: AgentRuntime): boolean {
 
 /** The always-on `flexcrew` guide plus the catalog (names and descriptions) for this agent's role. */
 function skillsPromptParts(agent: AgentRuntime): string[] {
-  const parts = [buildFlexCrewGlobalSkill(agent.role)];
+  // A small context window gets a shorter guide and catalog; skills still load through `use_skill`.
+  const compact = isSmallContextWindow(agent.config.contextWindow);
+  const parts = [buildFlexCrewGlobalSkill(agent.role, compact)];
   const catalog = buildSkillCatalogPrompt(
-    rankSkills(getAgentSkillRegistry(agent).listForRole(agent.role), agent.role)
+    rankSkills(getAgentSkillRegistry(agent).listForRole(agent.role), agent.role),
+    compact ? COMPACT_CATALOG_CHAR_BUDGET : undefined,
   );
   if (catalog) parts.push(catalog);
   return parts;

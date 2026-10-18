@@ -24,8 +24,12 @@ export interface ServerMachines {
   list(): Promise<ServerMachine[]>;
   /** The machine with this id or name (names compared without case), ready to work on. Throws an error in words. */
   resolve(nameOrId: string): Promise<ServerMachineTarget>;
-  /** Save a new machine from checked fields (`normalizeConnection`); throws an error in words. */
-  save(input: unknown): Promise<ServerMachine>;
+  /**
+   * Save a new machine from checked fields (`normalizeConnection`); throws an error in words. With
+   * `passwordFromChat`, the password the host took out of that chat's last message (never seen by the
+   * model) is put in the keyring for it; `savedPassword` says whether there was one.
+   */
+  save(input: unknown, options?: { passwordFromChat?: string }): Promise<ServerMachine & { savedPassword?: boolean }>;
   /** Whether FlexCrew can reach it without a password prompt. */
   test(id: string): Promise<{ ok: true } | { ok: false; reason: string }>;
 }

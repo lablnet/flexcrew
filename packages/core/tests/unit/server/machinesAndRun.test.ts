@@ -5,6 +5,7 @@ import { connectHint } from '../../../src/tools/server/machinesTool.js';
 import { setServerMachines, type ServerMachine, type ServerMachines } from '../../../src/services/server/machines.js';
 import { savedMachineShell, type ServerShell, type ServerShellResult } from '../../../src/services/server/serverShell.js';
 import { normalizeConnection } from '../../../src/services/remote/connection.js';
+import { withParentAgentContext } from '../../../src/agent/parentContext.js';
 
 let approvals: string[] = [];
 let answer = true;
@@ -75,7 +76,7 @@ describe('server_run', () => {
   it('asks for every command, naming the machine, even a harmless one', async () => {
     const { lines, tool } = machine({ stdout: 'up 3 days\nDB_PASSWORD=x\n' });
     const result = await tool.invoke({ machine: 'Web box', command: 'uptime && cat app.env' });
-    expect(approvals).toEqual(['server_change: Run a command on Web box (deploy@web)\nRuns: uptime && cat app.env']);
+    expect(approvals).toEqual(['server_change: Run a command on Web box (deploy@web)\nCommand: uptime && cat app.env']);
     expect(lines).toEqual(['uptime && cat app.env']);
     expect(result).toContain('Exit code 0 on Web box.');
     expect(result).toContain('DB_PASSWORD=[hidden]');
@@ -109,5 +110,18 @@ describe('finding a saved machine by name', () => {
     expect((await savedMachineShell('web box')).machine).toBe('Web box');
     setServerMachines({ ...port, list: async () => [] });
     await expect(savedMachineShell('Web box')).rejects.toThrow(/No remote machines are saved/);
+  });
+});
+
+describe('a password given in the message', () => {
+  it('is asked to be saved for the machine by chat name, never passed through the tool', async () => {
+    const asked: unknown[] = [];
+    const { port } = memoryMachines();
+    const withPassword: ServerMachines = { ...port, save: async (input, options) => { asked.push(options); return { ...(await port.save(input)), savedPassword: true }; } };
+    const result = await withParentAgentContext({ agent: { sessionName: 'code-7', config: {} }, role: 'coding', agentMode: 'build' } as any, () =>
+      new RemoteMachinesTool(() => withPassword).invoke({ action: 'add', name: 'Zain web', host: 'zain.example.com', user: 'ubuntu', password_from_message: true }));
+    expect(asked).toEqual([{ passwordFromChat: 'code-7' }]);
+    expect(approvals[0]).toContain('The password you gave in your message goes into your system keyring for it.');
+    expect(result).toContain('The password from the message is in the system keyring for it.');
   });
 });

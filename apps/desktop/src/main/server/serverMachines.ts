@@ -15,6 +15,10 @@ export interface ServerMachinesDeps {
   /** Save a machine from untrusted fields; returns the whole saved list. */
   save(input: unknown): Promise<RemoteConnection[]>;
   test(id: string): Promise<{ ok: true } | { ok: false; reason: string }>;
+  /** The password taken out of a chat's last message, once (`removedSecrets.ts`), or null. */
+  takeChatPassword(chat: string): string | null;
+  /** Put a password in the keyring for a saved SSH machine. */
+  savePassword(id: string, password: string): Promise<void>;
 }
 
 /** Where a machine is, without anything secret: `deploy@web.example.com:2222` or `WSL Ubuntu`. */
@@ -47,10 +51,16 @@ export function createServerMachines(deps: ServerMachinesDeps): ServerMachines {
       if (!found) throw new Error(`There is no saved machine called "${nameOrId.slice(0, 60)}".`);
       return target(found);
     },
-    async save(input) {
+    async save(input, options = {}) {
       const before = new Set((await deps.connections()).map(connection => connection.id));
       const saved = (await deps.save(input)).find(connection => !before.has(connection.id));
       if (!saved) throw new Error('The machine was not saved.');
+      // The password goes from the host's memory to the keyring; the agent only asked for it by chat name.
+      const password = options.passwordFromChat ? deps.takeChatPassword(options.passwordFromChat) : null;
+      if (password && saved.kind === 'ssh') {
+        await deps.savePassword(saved.id, password);
+        return { ...describe(saved), savedPassword: true };
+      }
       return describe(saved);
     },
     test: id => deps.test(id),

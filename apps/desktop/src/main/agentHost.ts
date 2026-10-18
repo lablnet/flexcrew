@@ -65,6 +65,7 @@ import { setNestedSessionStarter } from '@flexcrew/core/services/sessions/nested
 import { recentTranscript } from '@flexcrew/core/services/sessions/sessionDirectory.js';
 import { createRemoteChats } from './remote/remoteChats.js';
 import { createServerMachines } from './server/serverMachines.js';
+import { removedSecrets } from './server/removedSecrets.js';
 import { setServerMachines } from '@flexcrew/core/services/server/machines.js';
 import { homeFolderOf } from '@flexcrew/core/services/server/machineHome.js';
 import { serverShellForConnection } from '@flexcrew/core/services/server/serverShell.js';
@@ -657,6 +658,8 @@ const serverMachines = createServerMachines({
   home: connection => homeFolderOf(serverShellForConnection(connection)),
   save: input => remoteHost.save(input),
   test: id => remoteHost.test(id),
+  takeChatPassword: chat => removedSecrets.take(chat),
+  savePassword: async (id, password) => { await remoteHost.setPassword(id, password); },
 });
 setServerMachines(serverMachines);
 /** Which project each chat belongs to, for the chat list (rules in `sessions/chatPlacesHost.ts`, adapters in `sessions/chatPlacesRuntime.ts`). */

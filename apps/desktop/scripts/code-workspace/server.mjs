@@ -1,98 +1,128 @@
 import assert from 'node:assert/strict';
-import { appendFileSync, mkdtempSync, readFileSync, readdirSync, realpathSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { execFileSync } from 'node:child_process';
 
 /**
- * The `server` group of the Code workspace real-app test (`../test-code-workspace.mjs`): Server mode
- * (`docs/server-agent.md`). A fake `ssh` (first on PATH) runs the remote command with a local shell,
- * with HOME set to a folder of its own, so that folder is the "machine's" home. It is a shell script,
- * so the group runs on macOS and Linux only.
+ * The `server` group of the Code workspace real-app test (`../test-code-workspace.mjs`): the server
+ * tools in a Code chat (`docs/server-agent.md`).
+ *
+ * Always: a message that hands over a machine password is refused before any model sees it, and the
+ * log watch list answers.
+ *
+ * Against a real machine when `FLEXCREW_TEST_SSH` is set (`user@host:port`, with
+ * `FLEXCREW_TEST_SSH_KEY` the private key file): the machine must run sshd, systemd and nginx, accept
+ * the key, give the user passwordless sudo, and already be in this computer's known_hosts. The group
+ * saves the machine from the chat, reads, edits a file with a backup, runs a config test, has a
+ * restart denied, reloads nginx, adds a log watch and sees it fire. It changes the nginx welcome
+ * page and puts it back at the end. Never point it at a machine other people use.
  */
 export default async function server(t) {
-  const { S, api, evaluate, refused, shot, step, toolResults, waitFor, composer } = t;
-  // The fake ssh is a shell script, which Windows cannot start without a shell: there only the parts
-  // that need no machine run (the picker and refusing an unknown machine).
-  const fakeSsh = process.platform !== 'win32';
-  const shimDir = mkdtempSync(join(tmpdir(), 'fake-ssh-server-'));
-  const home = realpathSync(mkdtempSync(join(tmpdir(), 'server-home-')));
-  if (fakeSsh) writeFileSync(join(shimDir, 'ssh'), `#!/bin/sh\nwhile [ "$1" != "--" ]; do shift; done\nshift\nshift\nHOME=${home} exec sh -c "$1"\n`, { mode: 0o755 });
-  const originalPath = process.env.PATH;
-  process.env.PATH = `${shimDir}:${originalPath}`;
-  writeFileSync(join(home, 'app.env'), 'PORT=3000\nDB_PASSWORD=hunter2\n');
-  writeFileSync(join(home, 'app.log'), 'started\n');
+  const { S, api, evaluate, idle, setComposer, shot, showCodeChat, step, toolResults, userPrompts, waitFor } = t;
+  await showCodeChat(S.codeChat);
+
+  // A password for a machine is taken out before the message goes anywhere; the rest is sent.
+  S.script = [];
+  S.reply = 'Noted.';
+  const promptsBefore = userPrompts.length;
+  await setComposer('ssh to 203.0.113.7 as root, the password is Hunter2! and check the disk');
+  await evaluate(`document.querySelector('textarea:not([disabled]):not([aria-label="Comment"])').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); true`);
+  await waitFor(() => evaluate(`document.body.textContent.includes('took a password out of your message')`), 'The window did not say the password was taken out');
+  await idle();
+  const sent = userPrompts.slice(promptsBefore).join('\n');
+  assert.ok(sent.includes('the password is ****** and check the disk'), `The rest of the message was sent: ${sent.slice(0, 200)}`);
+  assert.equal(sent.includes('Hunter2'), false, 'The model never got the password');
+  assert.equal(JSON.stringify(await evaluate('window.agentApi.getState()')).includes('Hunter2'), false, 'The chat history does not keep the password');
+  await waitFor(() => evaluate(`!document.querySelector('main').textContent.includes('Hunter2')`), 'The conversation still shows the password');
+  await shot('server-password-removed');
+  assert.deepEqual((await api('listLogWatches')).watches, [], 'The log watch list answers');
+  step('server: a machine password in a message is replaced by ****** before the model or the history sees it, and the user is told');
+
+  const target = process.env.FLEXCREW_TEST_SSH;
+  const key = process.env.FLEXCREW_TEST_SSH_KEY;
+  if (!target || !key) {
+    step('server: no FLEXCREW_TEST_SSH machine given, so the tools were not run against a real one');
+    return;
+  }
+  const match = /^([^@]+)@([^:]+):(\d+)$/.exec(target);
+  assert.ok(match, 'FLEXCREW_TEST_SSH is user@host:port');
+  const [, user, host, port] = match;
+  /** Runs a command on the test machine directly, to check what the tools did. */
+  const onMachine = command => execFileSync('ssh', ['-o', 'BatchMode=yes', '-i', key, '-p', port, `${user}@${host}`, command], { encoding: 'utf8' });
+  const page = '/var/www/html/index.nginx-debian.html';
+  const original = onMachine(`cat ${page}`);
+
+  // Approvals: the save and the file change are left on screen for a picture, a restart is denied, the rest approved.
+  await evaluate(`window.__server = { seen: [], held: [] }; window.__stopServer = window.agentApi.onApprovalNeeded(request => {
+    window.__server.seen.push({ type: request.type, details: request.details });
+    if (/^(Save the machine|Change the file)/.test(request.details)) { window.__server.held.push(request.id); return; }
+    window.agentApi.approve(request.id, request.details.startsWith('Restart') ? 'deny' : 'once');
+  }); true`);
+  const approveHeld = async (picture) => {
+    await waitFor(async () => (await evaluate('window.__server.held.length')) > 0, `No approval waited for ${picture}`, 60000);
+    await waitFor(() => evaluate(`!!document.querySelector('[data-prompt-surface="chat"] button')`), 'The approval card did not show');
+    await shot(picture);
+    await evaluate(`window.agentApi.approve(window.__server.held.shift(), 'once'); true`);
+  };
   try {
-    const [machine] = await api('saveRemoteMachine', { kind: 'ssh', name: 'Fake server', host: 'fake-server.example.com', user: 'deploy' });
-
-    // A Server chat without a machine shows the picker instead of the message box.
-    await api('setMode', 'server');
-    await waitFor(async () => (await evaluate('window.agentApi.getState()')).agentMode === 'server', 'Server mode did not open');
-    await waitFor(() => evaluate(`!!document.querySelector('[aria-label="Choose a machine"]')`), 'The machine picker did not show');
-    await waitFor(() => evaluate(`!!document.querySelector('[aria-label="Start a Server chat on Fake server"]')`), 'The picker does not list the saved machine');
-    await shot('server-picker');
-    assert.match(await refused('startServerChat', 'conn-deadbeef'), /no longer saved/);
-    if (!fakeSsh) {
-      await api('deleteRemoteMachine', machine.id);
-      step('server: the machine picker of a new Server chat (the rest needs the fake ssh, which does not run on Windows)');
-      return;
-    }
-
-    const started = await api('startServerChat', machine.id);
-    assert.deepEqual(started.remote, { machine: 'Fake server', folder: home }, 'The chat works in the home folder on the machine');
-    assert.equal(started.agentMode, 'server');
-    await waitFor(() => evaluate(`!document.querySelector('[aria-label="Choose a machine"]')`), 'The picker stayed after the chat started');
-
-    // Every change asks; this check approves all but a restart.
-    await evaluate(`window.__serverApprovals = []; window.__stopServerApprovals = window.agentApi.onApprovalNeeded(request => { window.__serverApprovals.push({ type: request.type, details: request.details }); window.agentApi.approve(request.id, request.details.startsWith('Restart') ? 'deny' : 'once'); }); true`);
     await evaluate(`window.agentApi.setPermissionMode('act')`);
     toolResults.length = 0;
     S.script = [
-      { tool: 'server_read_file', args: { path: join(home, 'app.env') } },
-      { tool: 'server_write_file', args: { path: join(home, 'app.env'), edits: [{ find: 'PORT=3000', replace: 'PORT=8080' }] } },
-      { tool: 'server_service', args: { action: 'restart', service: 'nginx' } },
-      { tool: 'server_logs', args: { file: join(home, 'app.log'), pattern: 'start' } },
-      { tool: 'server_watch_logs', args: { action: 'add', file: join(home, 'app.log'), phrases: ['out of memory'], every_minutes: 5 } },
-      'Looked after the server.',
+      { tool: 'remote_machines', args: { action: 'add', name: 'Test box', host, port: Number(port), user, key_file: key } },
+      { tool: 'server_overview', args: { machine: 'Test box' } },
+      { tool: 'server_read_file', args: { machine: 'Test box', path: '/etc/nginx/sites-enabled/default' } },
+      { tool: 'server_write_file', args: { machine: 'Test box', path: page, sudo: true, edits: [{ find: '<title>Welcome to nginx!</title>', replace: '<title>Welcome to FlexCrew!</title>' }] } },
+      { tool: 'server_run', args: { machine: 'Test box', command: 'nginx -t', sudo: true } },
+      { tool: 'server_service', args: { machine: 'Test box', action: 'restart', service: 'nginx', sudo: true } },
+      { tool: 'server_service', args: { machine: 'Test box', action: 'reload', service: 'nginx', sudo: true } },
+      { tool: 'server_watch_logs', args: { machine: 'Test box', action: 'add', file: '/var/log/nginx/error.log', phrases: ['flexcrew-test-emerg'], every_minutes: 5, sudo: true } },
+      'The test box is looked after.',
     ];
-    await evaluate(`window.agentApi.sendMessage('look after the server')`);
-    await waitFor(async () => !(await evaluate('window.agentApi.getState()')).processing && S.script.length === 0, 'The Server turn did not end', 90000);
+    await evaluate(`window.agentApi.sendMessage('look after my test box')`);
+    await approveHeld('server-save-machine');
+    await approveHeld('server-change-file');
+    await waitFor(async () => !(await evaluate('window.agentApi.getState()')).processing && S.script.length === 0, 'The server turn did not end', 180000);
+    await shot('server-chat');
     const told = toolResults.join('\n');
-    assert.ok(told.includes('DB_PASSWORD=[hidden]') && !told.includes('hunter2'), `Secrets are masked before the model sees them: ${told.slice(0, 300)}`);
-    assert.equal(readFileSync(join(home, 'app.env'), 'utf8'), 'PORT=8080\nDB_PASSWORD=hunter2\n', 'The edit landed and kept the hidden value');
-    assert.ok(readdirSync(join(home, '.flexcrew-backups')).some(name => name.includes('app.env.')), 'The previous version is kept in the backup folder');
-    assert.deepEqual(readdirSync(home).filter(name => name.startsWith('app.env')), ['app.env'], 'Nothing is left beside the file');
-    assert.ok(told.includes('[DENIED BY USER]') && told.includes('Nothing was changed on Fake server'), 'A denied restart changes nothing');
-    assert.ok(told.includes('started'), 'Log lines are read from the machine');
-    const approvals = await evaluate('window.__serverApprovals');
-    assert.deepEqual(approvals.map(a => a.type), ['server_change', 'server_change', 'server_change'], `Act mode still asks for every server change: ${JSON.stringify(approvals)}`);
-    assert.ok(approvals[0].details.includes('on Fake server (deploy@fake-server.example.com)'), 'The approval names the machine');
+    assert.match(told, /Saved "Test box" .*reached it without a password prompt/, `The machine was saved and reached: ${told.slice(0, 400)}`);
+    assert.match(told, /System: Ubuntu/, 'The overview read the machine');
+    assert.match(told, /Init system: systemd/);
+    assert.match(told, /server_name _;/, 'The nginx site config was read');
+    assert.match(told, /Wrote \/var\/www\/html\/index\.nginx-debian\.html .*previous version is kept at .*\.flexcrew-backups/, 'The page was changed with a backup');
+    assert.match(told, /syntax is ok|test is successful/, 'nginx -t ran through server_run');
+    assert.match(told, /\[DENIED BY USER\].*Nothing was changed on Test box/, 'The denied restart changed nothing');
+    assert.match(told, /Done: reload nginx on Test box/);
+    assert.match(told, /Added watch-[0-9a-f]{8}/, 'The watch was added');
+    const seen = await evaluate('window.__server.seen');
+    assert.ok(seen.every(request => request.type === 'server_change'), `Every change asked as a server change: ${JSON.stringify(seen)}`);
+    assert.equal(seen.length, 6, `Act mode still asked for every change: ${seen.map(request => request.details.split('\n')[0]).join(' | ')}`);
 
-    // The log watch: resuming it checks at once; a new matching line becomes an alert.
-    const watches = await api('listLogWatches');
-    assert.equal(watches.watches.length, 1, 'The watch was added');
-    const watchId = watches.watches[0].id;
-    appendFileSync(join(home, 'app.log'), 'kernel: Out of memory: killed process 42\n');
-    await api('setLogWatchEnabled', watchId, false);
-    await api('setLogWatchEnabled', watchId, true);
-    await waitFor(async () => (await api('listLogWatches')).alerts.length === 1, 'The watch did not raise an alert', 30000);
-    const alert = (await api('listLogWatches')).alerts[0];
-    assert.deepEqual(alert.lines, ['kernel: Out of memory: killed process 42']);
+    assert.match(onMachine(`cat ${page}`), /<title>Welcome to FlexCrew!<\/title>/, 'The page on the machine changed');
+    assert.match(onMachine(`ls ~/.flexcrew-backups`), /var%www%html%index\.nginx-debian\.html\./, 'The backup is in the home folder');
+    assert.match(onMachine('curl -s http://127.0.0.1/'), /Welcome to FlexCrew!/, 'nginx serves the changed page after the reload');
 
-    // The dialog lists it, and "Look into it" starts a Server chat on the machine with the alert in the message box.
-    await evaluate(`document.querySelector('button[aria-label="Log watches"]').click(); true`);
-    await waitFor(() => evaluate(`!!document.querySelector('[role="dialog"][aria-label="Log watches"]')`), 'The Log watches dialog did not open');
-    const serverChat = (await evaluate('window.agentApi.getState()')).sessionName;
-    await evaluate(`[...document.querySelectorAll('[role="dialog"][aria-label="Log watches"] button')].find(b => b.textContent === 'Look into it').click(); true`);
-    await waitFor(async () => (await evaluate('window.agentApi.getState()')).sessionName !== serverChat, 'Look into it did not start a chat');
-    await waitFor(async () => (await composer()).value.includes('A log watch found 1 new log line'), 'The alert was not put in the message box');
-    assert.equal((await evaluate('window.agentApi.getState()')).remote?.machine, 'Fake server', 'The new chat works on the alert\'s machine');
-
-    await api('removeLogWatch', watchId);
-    await api('deleteRemoteMachine', machine.id);
-    step('server: a Server chat starts on a saved machine in its home folder, masks secrets, edits files with a backup, asks for every change even in Act mode, and a log watch alert opens a Server chat with the alert pre-filled');
+    // The watch fires on a new matching line (resuming it checks at once).
+    const watch = (await api('listLogWatches')).watches[0];
+    onMachine(`echo "$(date) [emerg] flexcrew-test-emerg from the real-app check" | sudo -n tee -a /var/log/nginx/error.log >/dev/null`);
+    await api('setLogWatchEnabled', watch.id, false);
+    await api('setLogWatchEnabled', watch.id, true);
+    await waitFor(async () => (await api('listLogWatches')).alerts.length > 0, 'The log watch did not raise an alert', 60000);
+    const [alert] = (await api('listLogWatches')).alerts;
+    assert.match(alert.lines[0], /flexcrew-test-emerg/);
+    // The dialog, opened the way a user does: the command palette, "Log watches and alerts…".
+    const dialog = `document.querySelector('[aria-label="Log watches"]')`;
+    const entry = `Array.from(document.querySelectorAll('[role="option"], [cmdk-item]')).find(item => item.textContent.includes('Log watches and alerts'))`;
+    await evaluate(`window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true, ctrlKey: true, bubbles: true })); true`);
+    await waitFor(() => evaluate(`!!${entry}`), 'The command palette must offer the log watches');
+    await evaluate(`${entry}.click(); true`);
+    await waitFor(() => evaluate(`!!${dialog} && ${dialog}.textContent.includes('flexcrew-test-emerg')`), 'The Log watches dialog did not show the alert');
+    await shot('server-log-watches');
+    await evaluate(`document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))`);
+    await api('removeLogWatch', watch.id);
+    step('server: in a Code chat the agent saved a real machine from the chat, read it, changed a file with a backup, ran nginx -t, had a restart denied, reloaded nginx and set up a log watch that fired, and Act mode asked for every change');
   } finally {
-    await evaluate('window.__stopServerApprovals?.(); true').catch(() => {});
-    process.env.PATH = originalPath;
-    await api('setMode', 'build').catch(() => {});
+    await evaluate('window.__stopServer?.(); true').catch(() => {});
+    await evaluate(`window.agentApi.setPermissionMode('ask')`).catch(() => {});
+    try { execFileSync('ssh', ['-o', 'BatchMode=yes', '-i', key, '-p', port, `${user}@${host}`, `sudo -n tee ${page} >/dev/null`], { input: original }); } catch { /* the check above already failed */ }
+    const machines = await api('listRemoteMachines').catch(() => []);
+    for (const machine of machines.filter(entry => entry.name === 'Test box')) await api('deleteRemoteMachine', machine.id).catch(() => {});
   }
 }

@@ -1,4 +1,4 @@
-import { type IpcMainInvokeEvent } from 'electron';
+import type { IpcHandle } from './ipcTypes.js';
 import {
   clearFinishedBackgroundTasks,
   listBackgroundTasks,
@@ -41,7 +41,7 @@ function parseWorktreeWork(value: unknown): { uncommitted: string[]; unpushed: s
 const isMemoryScope = (value: unknown): value is MemoryScope => (MEMORY_SCOPES as readonly unknown[]).includes(value);
 
 export function registerTaskAndScheduleHandlers(
-  handle: (channel: string, handler: (event: IpcMainInvokeEvent, ...args: any[]) => any) => void
+  handle: IpcHandle
 ): void {
   // Background task management
   // The open chat's folder only: another chat's tasks are neither listed nor stoppable from this window.

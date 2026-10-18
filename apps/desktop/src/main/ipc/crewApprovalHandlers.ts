@@ -1,4 +1,4 @@
-import type { IpcMainInvokeEvent } from 'electron';
+import type { IpcHandle } from './ipcTypes.js';
 import type { CrewApprovalChoice } from '@flexcrew/core/services/crew/index.js';
 import { decideCrewApproval, type ShownApproval } from '../crew/crewApprovals.js';
 
@@ -18,7 +18,7 @@ export interface CrewApprovalDeps {
  * here; every argument is still treated as untrusted and checked by `decideCrewApproval`.
  */
 export function registerCrewApprovalHandlers(
-  handle: (channel: string, handler: (event: IpcMainInvokeEvent, ...args: any[]) => any) => void,
+  handle: IpcHandle,
   deps: CrewApprovalDeps
 ): void {
   const now = deps.now ?? Date.now;

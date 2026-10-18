@@ -1,3 +1,4 @@
+import type { IpcHandle } from './ipcTypes.js';
 import { registerQualityHandlers } from './qualityHandlers.js';
 import { registerComparisonHandlers } from './comparisonHandlers.js';
 import { registerTransformHandlers } from './transformHandlers.js';
@@ -7,7 +8,6 @@ import {
   getTemplateHistory,
   resolveTemplateReview,
 } from '@flexcrew/core/services/datahub/templateReviewService.js';
-import type { IpcMainInvokeEvent } from 'electron';
 import { BrowserBoundsSchema, BrowserControlSchema } from '@flexcrew/core/types/datahubBrowser.js';
 import { getStorageProvider } from '@flexcrew/core/services/storage/factory.js';
 import { runSavedTemplate } from '@flexcrew/core/services/datahub/templateRunService.js';
@@ -21,15 +21,11 @@ type BrowserHost = Pick<
   'state' | 'setBounds' | 'setOccluded' | 'open' | 'control' | 'builderAction' | 'builderTemplate' | 'tabAction' | 'setDevice' | 'popout' | 'dock'
 >;
 
-type Handle = (
-  channel: string,
-  handler: (event: IpcMainInvokeEvent, ...args: any[]) => any
-) => void;
 type ActiveChat = { agentMode: string; sessionName: string } | null;
 
 /** Route DataHub UI IPC requests to browser and catalog services; actions require the active chat. */
 export function registerDataHubHandlers(
-  handle: Handle,
+  handle: IpcHandle,
   getState: () => ActiveChat,
   browser: BrowserHost = dataHubBrowser,
   onCatalogMutation?: () => void
@@ -165,12 +161,12 @@ export function registerDataHubHandlers(
   });
   handle('datahub:browser-device', async (_event, name: string, device: unknown, width?: unknown, height?: unknown) => {
     requireActive(name);
-    if (typeof device !== 'string' || !['desktop', 'tablet', 'mobile', 'custom'].includes(device)) {
+    if (typeof device !== 'string' || !['desktop', 'tablet', 'mobile'].includes(device)) {
       throw new Error('Invalid browser device mode.');
     }
     const safeWidth = typeof width === 'number' && Number.isFinite(width) ? Math.max(240, Math.min(4096, Math.round(width))) : undefined;
     const safeHeight = typeof height === 'number' && Number.isFinite(height) ? Math.max(240, Math.min(4096, Math.round(height))) : undefined;
-    return browser.setDevice(name, device as 'desktop' | 'tablet' | 'mobile' | 'custom', safeWidth, safeHeight);
+    return browser.setDevice(name, device as 'desktop' | 'tablet' | 'mobile', safeWidth, safeHeight);
   });
   handle('datahub:run-template', (_event, name: string, id: string) =>
     withWorkflow(name, async (signal) => {

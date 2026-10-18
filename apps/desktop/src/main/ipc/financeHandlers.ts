@@ -1,4 +1,5 @@
-import { dialog, type IpcMainInvokeEvent } from 'electron';
+import type { IpcHandle } from './ipcTypes.js';
+import { dialog } from 'electron';
 import { readFile, stat } from 'node:fs/promises';
 import { basename } from 'node:path';
 import { getFinanceStore } from '@flexcrew/core/services/finance/store.js';
@@ -13,10 +14,10 @@ import type { MixedCashImport } from '@flexcrew/core/services/finance/analysis.j
 import type { FinanceWorkspaceInput } from '@flexcrew/core/types/finance.js';
 import { parentFromEvent } from '../dialogUtils.js';
 
-type Handle = (channel: string, handler: (event: IpcMainInvokeEvent, ...args: any[]) => any) => void;
+
 
 /** Finance IPC is transport only; storage, validation and calculations belong to core. */
-export function registerFinanceHandlers(handle: Handle, isBusy: () => boolean): void {
+export function registerFinanceHandlers(handle: IpcHandle, isBusy: () => boolean): void {
   handle('finance:list', () => getFinanceStore().list());
   handle('finance:load', (_event, id: unknown) => {
     if (typeof id !== 'string' || !id || id.length > 128) throw new Error('Invalid workspace id.');

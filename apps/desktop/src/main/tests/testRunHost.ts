@@ -1,9 +1,9 @@
+import type { IpcHandle } from '../ipc/ipcTypes.js';
 /**
  * Desktop side of the Tests pane. The rules live in core (`TestRunManager`); this decides which
  * chat and folder are meant, and refuses what must not run here. A run starts only from the
  * user's click in the app window (`tests:run`), never from an agent tool.
  */
-import type { IpcMainInvokeEvent } from 'electron';
 import { chooseTestCommand, type OfferedTestCommand } from '@flexcrew/core/services/testing/testCommands.js';
 import type { RemoteConnection } from '@flexcrew/core/services/remote/connection.js';
 import type { TestRunManager, TestRunState } from '@flexcrew/core/services/testing/testRunManager.js';
@@ -33,7 +33,7 @@ export interface TestRunHostDeps {
   send(channel: string, payload: unknown): void;
 }
 
-type Handle = (channel: string, handler: (event: IpcMainInvokeEvent, ...args: any[]) => any) => void;
+
 
 /** Where tests may run for this chat, or the reason they may not. Throws a message the user can read. */
 export function planTestRun(chat: TestRunChat | null): { owner: string; cwd: string; connection?: RemoteConnection } {
@@ -50,7 +50,7 @@ function requireName(value: unknown): string | undefined {
   return value;
 }
 
-export function registerTestRunHandlers(handle: Handle, deps: TestRunHostDeps): void {
+export function registerTestRunHandlers(handle: IpcHandle, deps: TestRunHostDeps): void {
   const forwarded = new Set<TestRunManager>();
   /** Every manager's events go to the window once, whichever machine a chat is on. */
   const forward = (instance: TestRunManager): TestRunManager => {

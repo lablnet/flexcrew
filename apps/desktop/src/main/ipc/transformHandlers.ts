@@ -1,4 +1,4 @@
-import type { IpcMainInvokeEvent } from 'electron';
+import type { IpcHandle } from './ipcTypes.js';
 import { getStorageProvider } from '@flexcrew/core/services/storage/factory.js';
 import {
   getTransformSettings,
@@ -11,7 +11,7 @@ function getDataHubStore() {
 
 /** Keep field cleaning configuration a trusted user action with revision protection. */
 export function registerTransformHandlers(
-  handle: (channel: string, handler: (event: IpcMainInvokeEvent, ...args: any[]) => any) => void,
+  handle: IpcHandle,
   requireActive: (name: string) => void,
   onChange?: () => void
 ): void {

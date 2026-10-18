@@ -33,9 +33,9 @@ interface DiagramViewportProps {
 
 function viewportBackgroundStyle(bgStyle: DiagramBackgroundStyle, theme: DiagramTheme) {
   const isLightTheme = theme !== 'dark';
-  const baseBg = isLightTheme ? '#f8fafc' : '#0f1016';
+  const baseBg = 'rgb(var(--c-surface))';
   if (bgStyle === 'dots') {
-    const dot = isLightTheme ? 'rgba(15, 23, 42, 0.14)' : 'rgba(255, 255, 255, 0.08)';
+    const dot = isLightTheme ? 'rgb(var(--c-fg) / 0.14)' : 'rgb(var(--c-fg) / 0.08)';
     return {
       backgroundColor: baseBg,
       backgroundImage: `radial-gradient(circle, ${dot} 1px, transparent 1px)`,
@@ -43,7 +43,7 @@ function viewportBackgroundStyle(bgStyle: DiagramBackgroundStyle, theme: Diagram
     };
   }
   if (bgStyle === 'grid') {
-    const line = isLightTheme ? 'rgba(15, 23, 42, 0.07)' : 'rgba(255, 255, 255, 0.04)';
+    const line = isLightTheme ? 'rgb(var(--c-fg) / 0.07)' : 'rgb(var(--c-fg) / 0.04)';
     return {
       backgroundColor: baseBg,
       backgroundImage: `linear-gradient(to right, ${line} 1px, transparent 1px), linear-gradient(to bottom, ${line} 1px, transparent 1px)`,

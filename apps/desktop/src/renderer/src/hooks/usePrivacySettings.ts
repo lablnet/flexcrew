@@ -52,10 +52,18 @@ export function usePrivacySettings(options: Options) {
   };
 
   const canEnable = !!readiness?.ready && readiness.model === selectedModel && !checking;
+  const setBrowserAccess = (value: string) => {
+    if (value === 'blocked' || value === 'sites' || value === 'all') {
+      form.update('privateBrowserAccess', value);
+    }
+  };
 
   return {
     ...form, choices, selectedModel, readiness, checking,
     canEnable,
+    toggleDisabled: form.busy || (!form.draft.privateMode && !canEnable),
+    sitesText: form.draft.privateBrowserSites.join('\n'),
+    setBrowserAccess,
     // Only turning private mode on, or switching its model, needs the local server running.
     saveBlocked: privateModeNeedsProbe(options.snapshot.preferences, { privateMode: form.draft.privateMode, privateModel: selectedModel })
       && !canEnable,

@@ -3,7 +3,7 @@ import { Square, CircleDot, CircleCheck, CircleX, Loader2 } from 'lucide-react';
 import type { BackgroundTask } from '@flexcrew/core/types/task.js';
 import { cn } from '@lablnet/ui';
 import { useDevServerLogs } from '../../../hooks/useDevServerLogs.js';
-import type { BackgroundTasksController } from '../../../hooks/useBackgroundTasks.js';
+import { readBackgroundTaskOutput, type BackgroundTasksController } from '../../../hooks/useBackgroundTasks.js';
 
 function StatusIcon({ status }: { status: BackgroundTask['status'] }) {
   switch (status) {
@@ -18,12 +18,10 @@ function StatusIcon({ status }: { status: BackgroundTask['status'] }) {
   }
 }
 
-const readTaskOutput = (id: string) => window.agentApi.backgroundTaskOutput(id);
-
 function TaskRow({ task, stopping, stop }: { task: BackgroundTask; stopping: boolean; stop: BackgroundTasksController['stop'] }) {
   const isRunning = task.status === 'running';
   const [showOutput, setShowOutput] = useState(false);
-  const output = useDevServerLogs(task.id, showOutput, readTaskOutput);
+  const output = useDevServerLogs(task.id, showOutput, readBackgroundTaskOutput);
   return (
     <div className={cn('rounded-lg px-2.5 py-2 bg-white/[0.03]', !isRunning && 'opacity-70')}>
       <div className="flex items-center gap-2">

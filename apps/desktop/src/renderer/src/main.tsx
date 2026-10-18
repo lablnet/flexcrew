@@ -3,7 +3,9 @@ import { createRoot } from 'react-dom/client';
 import { App } from './App.js';
 // Importing the controller applies the persisted theme before first paint.
 import { themeController } from '@flexcrew/ui';
-themeController.setWindowBackgroundHandler((hex) => window.agentApi?.setWindowBackground?.(hex));
+themeController.setWindowBackgroundHandler((hex) =>
+  (window.agentApi as unknown as { setWindowBackground?: (c: string) => Promise<void> })?.setWindowBackground?.(hex),
+);
 import './lib/displayController.js';
 // Monaco's workers must be configured before any editor is created.
 import './lib/monacoEnvironment.js';

@@ -1,13 +1,11 @@
 import { formatDate } from '@flexcrew/core/utils/dateTime.js';
 import { dataHubScheduleLabel } from '../../lib/dataHubScheduleFormat.js';
 import { frequencyLabel } from '@flexcrew/core/utils/scheduleFrequency.js';
-import { useState } from 'react';
 import { Clock } from 'lucide-react';
 import { ScheduleCardActions } from './ScheduleCardActions.js';
 import { DataHubScheduleDeleteDialog } from './DataHubScheduleDeleteDialog.js';
-import type { ExtractionTemplate } from '@flexcrew/core/types/datahub.js';
-import type { DataHubSchedule } from '@flexcrew/core/types/datahubSchedule.js';
 import type { useDataHubSchedules } from '../../hooks/useDataHubSchedules.js';
+import { useDataHubScheduledTasks } from '../../hooks/useDataHubScheduledTasks.js';
 import { DataHubScheduleDialog } from '../datahub/DataHubScheduleDialog.js';
 
 /** Project canonical DataHub definitions into the global schedule catalog without copying tasks or registering timers. */
@@ -16,37 +14,8 @@ export function DataHubScheduledTasks({
 }: {
   state: ReturnType<typeof useDataHubSchedules>;
 }) {
-  const [editing, setEditing] = useState<{ id: string; template: ExtractionTemplate } | null>(null);
-  const [deleteId, setDeleteId] = useState<string | null>(null);
-  const [requesting, setRequesting] = useState<string | null>(null);
-  const [error, setError] = useState('');
-  const [loading, setLoading] = useState<string | null>(null);
-  /** Retrieve the saved template for the shared editor, preserving its original browser-session ownership. */
-  const edit = async (schedule: DataHubSchedule) => {
-    setLoading(schedule.id);
-    setError('');
-    try {
-      const template = await window.agentApi.getDataHubTemplate(schedule.templateId);
-      if (!template) throw new Error('The saved template was deleted.');
-      setEditing({ id: schedule.id, template });
-    } catch (error) {
-      setError(String(error));
-    } finally {
-      setLoading(null);
-    }
-  };
-  /** Request one run through the existing scheduler and report rejected queue requests on the catalog. */
-  const run = async (item: DataHubSchedule) => {
-    setRequesting(item.id);
-    setError('');
-    try {
-      await window.agentApi.runDataHubSchedule(item.sessionName, item.id);
-    } catch (error) {
-      setError(String(error));
-    } finally {
-      setRequesting(null);
-    }
-  };
+  const { editing, setEditing, deleteId, setDeleteId, requesting, error, loading, edit, run } =
+    useDataHubScheduledTasks();
   const deleting = state.schedules.find((item) => item.id === deleteId);
   const schedule = state.schedules.find((item) => item.id === editing?.id);
   return (

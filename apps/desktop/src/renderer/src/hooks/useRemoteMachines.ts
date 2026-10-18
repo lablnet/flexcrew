@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from 'react';
 import type { RemoteConnection, RemoteKind } from '@flexcrew/core/services/remote/connection.js';
 import { useTerminalController } from '../contexts/TerminalContext.js';
 import { ipcErrorMessage } from '../lib/ipcError.js';
-import { notifyRemoteMachinesChanged } from '../lib/remoteMachinesEvents.js';
 
 export interface RemoteForm {
   id?: string;
@@ -28,7 +27,7 @@ export const formOf = (connection: RemoteConnection): RemoteForm => ({
  * from the user's typing to the host and no further: it is not kept here after saving and the host
  * never sends one back (it only says which machines have one). The shell still asks in the terminal.
  */
-export function useRemoteMachines(open: boolean, onClose: () => void, startChat: (id: string, folder: string) => Promise<void>, startServerChat: (id: string) => Promise<void>) {
+export function useRemoteMachines(open: boolean, onClose: () => void, startChat: (id: string, folder: string) => Promise<void>) {
   const terminal = useTerminalController();
   const [machines, setMachines] = useState<RemoteConnection[]>([]);
   const [form, setForm] = useState<RemoteForm | null>(null);
@@ -66,11 +65,10 @@ export function useRemoteMachines(open: boolean, onClose: () => void, startChat:
       const { id, ...rest } = form;
       setMachines(await window.agentApi.saveRemoteMachine(id ? { id, ...rest } : rest));
       setForm(null);
-      notifyRemoteMachinesChanged();
     });
   }, [form, guard]);
 
-  const remove = useCallback((id: string) => void guard(id, async () => { setMachines(await window.agentApi.deleteRemoteMachine(id)); notifyRemoteMachinesChanged(); }), [guard]);
+  const remove = useCallback((id: string) => void guard(id, async () => { setMachines(await window.agentApi.deleteRemoteMachine(id)); }), [guard]);
 
   const test = useCallback((id: string) => void guard(id, async () => {
     setNotes(current => ({ ...current, [id]: 'Testing…' }));
@@ -96,12 +94,6 @@ export function useRemoteMachines(open: boolean, onClose: () => void, startChat:
     onClose();
   }), [guard, startChat, onClose]);
 
-  /** Start a Server chat on the machine (the host reads its home folder there first). */
-  const startServerChatOn = useCallback((id: string) => void guard(id, async () => {
-    await startServerChat(id);
-    onClose();
-  }), [guard, startServerChat, onClose]);
-
   const openShell = useCallback((id: string) => void guard(id, async () => {
     if (!terminal?.run) throw new Error('Open a Code or Cowork chat to use its terminal.');
     const line = await window.agentApi.remoteShellLine(id);
@@ -109,7 +101,7 @@ export function useRemoteMachines(open: boolean, onClose: () => void, startChat:
     onClose();
   }), [guard, terminal, onClose]);
 
-  return { machines, form, setForm, busy, notes, error, save, remove, test, openShell, startRemoteChat, startServerChat: startServerChatOn, canOpenShell: !!terminal?.run, passwords, typing, setTyping, savePassword, forgetPassword };
+  return { machines, form, setForm, busy, notes, error, save, remove, test, openShell, startRemoteChat, canOpenShell: !!terminal?.run, passwords, typing, setTyping, savePassword, forgetPassword };
 }
 
 export type RemoteMachinesController = ReturnType<typeof useRemoteMachines>;

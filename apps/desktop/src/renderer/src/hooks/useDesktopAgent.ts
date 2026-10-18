@@ -15,7 +15,6 @@ import type {
 import type { PendingApproval } from '../../../shared/types/approval.js';
 import type { SendMessageResult } from '../../../shared/types/api.js';
 import type { SendOutcome } from '@flexcrew/ui';
-import type { ActiveTab } from '../lib/navigation.js';
 import type { PendingQA } from '../../../shared/types/qa.js';
 import { pruneChatState } from '../lib/layout/chatStateCleanup.js';
 import {
@@ -144,10 +143,10 @@ export function useDesktopAgent() {
     [refreshSessions]
   );
 
-  /** Show a chat the host just started on a machine; throws the host's message when it could not start one. */
-  const openStartedChat = useCallback(async (start: () => Promise<DesktopAgentState | null>) => {
+  /** Start a Code chat in a folder on a saved machine; throws the host's message when it cannot. */
+  const startRemoteChat = useCallback(async (id: string, folder: string) => {
     setError(null);
-    const next = await start();
+    const next = await window.agentApi.startRemoteChat(id, folder);
     if (!next) throw new Error('The chat could not be started.');
     setState(next);
     setStreamText('');
@@ -156,12 +155,6 @@ export function useDesktopAgent() {
     setStatus('');
     await refreshSessions();
   }, [refreshSessions]);
-
-  /** Start a Code chat in a folder on a saved machine. */
-  const startRemoteChat = useCallback((id: string, folder: string) => openStartedChat(() => window.agentApi.startRemoteChat(id, folder)), [openStartedChat]);
-
-  /** Start a Server chat on a saved machine. */
-  const startServerChat = useCallback((id: string) => openStartedChat(() => window.agentApi.startServerChat(id)), [openStartedChat]);
 
   const pickWorkspaceForTab = useCallback(
     async (tab: WorkspaceTab) => {
@@ -196,11 +189,10 @@ export function useDesktopAgent() {
   const sendMessage = useCallback(
     async (
       text: string,
-      activeTab?: ActiveTab,
+      activeTab?: 'chat' | 'cowork' | 'code' | 'design' | 'diagram' | 'datahub',
       attachments?: import('../../../shared/types.js').MessageAttachment[]
     ): Promise<SendOutcome> => {
-      // Chat, DataHub, Diagram and Server chats need no local folder (a Server chat works on its machine).
-      if (activeTab && activeTab !== 'chat' && activeTab !== 'datahub' && activeTab !== 'diagram' && activeTab !== 'server') {
+      if (activeTab && activeTab !== 'chat' && activeTab !== 'datahub' && activeTab !== 'diagram') {
         const next = await ensureWorkspaceForTab(state, activeTab);
         if (!next) return 'not-started';
         setState(next);
@@ -578,7 +570,6 @@ export function useDesktopAgent() {
     switchSession,
     newSession,
     startRemoteChat,
-    startServerChat,
     sendMessage,
     interrupt,
     approve,

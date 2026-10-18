@@ -7,7 +7,7 @@ import { currentAgentScope } from '../../agent/scope.js';
 import { classifyCommand, recordAutoDecision } from './autoClassifier.js';
 import { askSafetyCheck, lastUserRequest } from './safetyCheck.js';
 import { allowedByReadOnlyFamilies } from './allowSuggestions.js';
-import { PLAN_MODE_DENIAL, effectivePermissionMode, permissionModeDecision, requiresExplicitDecision } from './approvalPolicy.js';
+import { PLAN_MODE_DENIAL, permissionModeDecision, requiresExplicitDecision } from './approvalPolicy.js';
 
 let _handler: ApprovalHandler | null = null;
 let _projectRoot: string | null = null;
@@ -36,7 +36,7 @@ export async function requestApproval(
     return [false, 'Skill network access requires a human decision.'];
   // The chat's permission mode comes first: Plan mode blocks before any saved rule can allow, and
   // a helper agent inherits the mode it was started in.
-  const mode = permissionModeDecision(effectivePermissionMode(parentCtx?.agent.config.role, parentCtx?.agent.config.permissionMode), type);
+  const mode = permissionModeDecision(parentCtx?.agent.config.permissionMode, type);
   if (mode === 'block') return [false, PLAN_MODE_DENIAL];
   const scope = currentAgentScope();
   // The scope's own values when it sets them; the module-level ones are the single-agent fallback.
@@ -55,9 +55,7 @@ export async function requestApproval(
       return [true, 'allowed by permissions.json'];
     }
   }
-  // A Server helper (`delegate_to_server`) works on a machine other people may depend on: its
-  // commands are asked like the user's own chat's, never approved because it is a helper.
-  if (!explicit && parentCtx?.agent.config.isSubagent && parentCtx.agent.config.role !== 'server') {
+  if (!explicit && parentCtx?.agent.config.isSubagent) {
     return [true, 'auto-approved for subagent'];
   }
   // Checked after permissions.json so a saved "deny" rule still wins over the mode.

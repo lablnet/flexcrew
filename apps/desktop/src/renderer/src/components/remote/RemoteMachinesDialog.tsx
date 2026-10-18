@@ -2,7 +2,6 @@ import { useState } from 'react';
 import { Server } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@lablnet/ui';
 import { EMPTY_REMOTE_FORM, formOf, type RemoteMachinesController } from '../../hooks/useRemoteMachines.js';
-import { machineAddress } from '../../lib/remoteMachines.js';
 
 const button = 'inline-flex h-7 cursor-pointer items-center rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 text-xs text-white transition hover:bg-white/[0.08] disabled:cursor-default disabled:opacity-40';
 const field = 'w-full rounded-lg border border-white/10 bg-surface-input px-2.5 py-1.5 text-xs text-white outline-none focus:border-brand/50';
@@ -80,9 +79,8 @@ export function RemoteMachinesDialog({ open, machines, onClose }: { open: boolea
                   <div className="flex items-center gap-2">
                     <div className="min-w-0 flex-1">
                       <p className="m-0 truncate text-sm font-medium text-white">{machine.name}</p>
-                      <p className="m-0 truncate font-mono text-2xs text-subtle">{machineAddress(machine)}</p>
+                      <p className="m-0 truncate font-mono text-2xs text-subtle">{machine.kind === 'wsl' ? `WSL · ${machine.host}` : `${machine.user ? `${machine.user}@` : ''}${machine.host}${machine.port ? `:${machine.port}` : ''}`}</p>
                     </div>
-                    <button type="button" onClick={() => machines.startServerChat(machine.id)} disabled={machines.busy === machine.id} title="Start a Server chat that looks after this machine: services, packages, logs and config files" className={button}>Server chat</button>
                     <button type="button" onClick={() => machines.openShell(machine.id)} disabled={!machines.canOpenShell || machines.busy === machine.id} title={machines.canOpenShell ? 'Open a shell on this machine in the terminal' : 'Open a Code or Cowork chat first'} className={`${button} !border-brand/40 !bg-brand/20`}>Open shell</button>
                     {machine.kind === 'ssh' && machines.passwords.available && (machines.passwords.saved.includes(machine.id)
                       ? <button type="button" onClick={() => machines.forgetPassword(machine.id)} disabled={machines.busy === machine.id} title="Remove the saved password from your system keyring" className={button}>Forget password</button>

@@ -165,29 +165,3 @@ describe('financeChatNames', () => {
     expect(financeChatNames([{ id: 'a1', name: 'Household' }, { id: 'b2', name: 'Shop' }])).toEqual({ 'finance-a1': 'Household', 'finance-b2': 'Shop' });
   });
 });
-
-describe('Server chats', () => {
-  const server: ProjectContext = {
-    ...base,
-    tab: 'server',
-    places: { 'server-1': { folder: '/home/deploy', machine: 'Web box' }, 'server-2': { folder: '/root', machine: 'DB box' }, 'server-3': {} },
-  };
-
-  it('are grouped by machine, with chats that have none yet apart', () => {
-    expect(projectKind('server')).toBe('machine');
-    expect(projectKeyOf('server-1', server)).toBe('machine:Web box');
-    expect(projectKeyOf('server-3', server)).toBe(NO_PROJECT);
-    const projects = listProjects([chat('server-1', '2026-12-02'), chat('server-2', '2026-12-01'), chat('server-3', '2026-11-30')], server);
-    expect(projects.map(project => project.name)).toEqual(['Web box', 'DB box', 'No machine']);
-  });
-
-  it('take the open chat\'s machine from the app state', () => {
-    expect(openChatPlace('server', { remote: { machine: 'Web box', folder: '/home/deploy' } })).toEqual({ folder: '/home/deploy', machine: 'Web box' });
-    expect(openChatPlace('server', {})).toEqual({});
-  });
-
-  it('offer every machine, narrowing the list to one', () => {
-    const header = projectHeader(listProjects([chat('server-1', '2026-12-02')], server), { ...server, open: { name: 'server-1', machine: 'Web box', folder: '/home/deploy' } }, true);
-    expect(header.title).toBe('All machines');
-  });
-});

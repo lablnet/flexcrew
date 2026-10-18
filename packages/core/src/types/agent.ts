@@ -24,17 +24,15 @@ export type AgentRole =
   | 'email'
   | 'calendar'
   | 'meetings'
-  | 'crm'
-  | 'server';
+  | 'crm';
 
 /**
- * Desktop/UI mode: build (coding), chat (read-only), cowork (knowledge work), design, diagram, datahub, finance,
- * or server (one saved remote machine, see `docs/server-agent.md`).
+ * Desktop/UI mode: build (coding), chat (read-only), cowork (knowledge work), design, diagram, datahub, or finance.
  *
  * @since 0.1.0
  * @author Muhammad Umer Farooq<umer@lablnet.com>
  */
-export type AgentMode = 'build' | 'chat' | 'cowork' | 'design' | 'diagram' | 'datahub' | 'finance' | 'server';
+export type AgentMode = 'build' | 'chat' | 'cowork' | 'design' | 'diagram' | 'datahub' | 'finance';
 
 /**
  * Where shell commands execute: host filesystem, VM, Docker sandbox, or a remote machine (SSH or WSL).

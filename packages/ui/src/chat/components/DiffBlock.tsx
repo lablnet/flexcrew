@@ -61,9 +61,11 @@ interface DiffBlockProps {
   filePath: string;
   action: FileChangeAction;
   diffBody: string;
+  /** The saved machine a server tool changed the file on. Such a file is not on this computer, so it has no Open button. */
+  machine?: string;
 }
 
-export function DiffBlock({ filePath, action, diffBody }: DiffBlockProps) {
+export function DiffBlock({ filePath, action, diffBody, machine }: DiffBlockProps) {
   const { lines, additions, deletions } = parseDiffLines(diffBody);
   const { openFile } = useChatHost();
   const { open, toggle } = useDisclosure(false);
@@ -71,7 +73,7 @@ export function DiffBlock({ filePath, action, diffBody }: DiffBlockProps) {
   const isDeleted = action === 'Delete' || filePath === '/dev/null';
 
   const handleOpenViewer = () => {
-    if (!isDeleted && filePath) {
+    if (!isDeleted && !machine && filePath) {
       openFile?.(filePath);
     }
   };
@@ -88,13 +90,14 @@ export function DiffBlock({ filePath, action, diffBody }: DiffBlockProps) {
         >
           <span className="shrink-0 text-xs text-subtle">{actionVerb[action]}</span>
           <span className={`diff-block-path ${isDeleted ? 'line-through opacity-70' : ''}`}>{filePath}</span>
+          {machine && <span className="min-w-0 truncate text-xs text-subtle" title={`On ${machine}`}>on {machine}</span>}
           <span className="inline-flex shrink-0 items-center gap-1.5 font-mono text-[11px] font-semibold">
             {additions > 0 && <span className="text-emerald-400" title={`${additions} additions`}>+{additions}</span>}
             {deletions > 0 && <span className="text-rose-400" title={`${deletions} deletions`}>−{deletions}</span>}
           </span>
           <ChevronDown className={`h-3.5 w-3.5 shrink-0 text-subtle opacity-0 transition group-hover:opacity-100 ${open ? 'rotate-180 opacity-100' : ''}`} />
         </button>
-        {!isDeleted && openFile && (
+        {!isDeleted && !machine && openFile && (
           <button
             type="button"
             onClick={handleOpenViewer}

@@ -73,29 +73,38 @@ export function registerWorkspaceIpcHandlers(
     return setDiagramWorkspace(folder);
   });
 
+  const requireFolderPath = (folder: unknown): string => {
+    if (typeof folder !== 'string' || !folder.trim() || folder.length > 4096 || folder.includes('\0')) {
+      throw new Error('Invalid workspace folder path.');
+    }
+    return folder;
+  };
+
   // Workspace configuration
-  handle('agent:add-connected-folders', async (_e, folders: string[]) => {
-    return addConnectedFolders(folders);
+  handle('agent:add-connected-folders', async (_e, folders: unknown) => {
+    if (!Array.isArray(folders) || folders.length > 50) throw new Error('Invalid connected folders list.');
+    return addConnectedFolders(folders.map(requireFolderPath));
   });
 
-  handle('agent:set-cowork-workspace', async (_e, folder: string) => {
-    return setCoworkWorkspace(folder);
+  handle('agent:set-cowork-workspace', async (_e, folder: unknown) => {
+    return setCoworkWorkspace(requireFolderPath(folder));
   });
 
-  handle('agent:set-code-workspace', async (_e, folder: string) => {
-    return setCodeWorkspace(folder);
+  handle('agent:set-code-workspace', async (_e, folder: unknown) => {
+    return setCodeWorkspace(requireFolderPath(folder));
   });
 
-  handle('agent:set-design-workspace', async (_e, folder: string) => {
-    return setDesignWorkspace(folder);
+  handle('agent:set-design-workspace', async (_e, folder: unknown) => {
+    return setDesignWorkspace(requireFolderPath(folder));
   });
 
-  handle('agent:set-diagram-workspace', async (_e, folder: string) => {
-    return setDiagramWorkspace(folder);
+  handle('agent:set-diagram-workspace', async (_e, folder: unknown) => {
+    return setDiagramWorkspace(requireFolderPath(folder));
   });
 
-  handle('agent:apply-workspace-folder', async (_e, mode: AgentMode, folder: string) => {
-    return applyWorkspaceFolder(mode, folder);
+  handle('agent:apply-workspace-folder', async (_e, mode: unknown, folder: unknown) => {
+    if (typeof mode !== 'string' || !mode) throw new Error('Invalid workspace mode.');
+    return applyWorkspaceFolder(mode as AgentMode, requireFolderPath(folder));
   });
 
   handle('agent:remove-cowork-folder', async (_e, folderPath: string) => {

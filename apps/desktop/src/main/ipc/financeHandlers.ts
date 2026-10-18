@@ -18,10 +18,14 @@ type Handle = (channel: string, handler: (event: IpcMainInvokeEvent, ...args: an
 /** Finance IPC is transport only; storage, validation and calculations belong to core. */
 export function registerFinanceHandlers(handle: Handle, isBusy: () => boolean): void {
   handle('finance:list', () => getFinanceStore().list());
-  handle('finance:load', (_event, id: string) => getFinanceStore().load(id));
-  handle('finance:save', (_event, input: FinanceWorkspaceInput) => {
+  handle('finance:load', (_event, id: unknown) => {
+    if (typeof id !== 'string' || !id || id.length > 128) throw new Error('Invalid workspace id.');
+    return getFinanceStore().load(id);
+  });
+  handle('finance:save', (_event, input: unknown) => {
+    if (!input || typeof input !== 'object') throw new Error('Invalid workspace save payload.');
     if (isBusy()) throw new Error('Wait for the agent to finish before saving workspace changes.');
-    return getFinanceStore().save(input);
+    return getFinanceStore().save(input as FinanceWorkspaceInput);
   });
   handle('finance:delete', (_event, id: string, revision: number) => {
     // Renderer input is untrusted: reject malformed values before any disk lock is taken.

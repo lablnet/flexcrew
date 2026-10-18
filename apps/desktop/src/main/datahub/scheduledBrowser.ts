@@ -130,9 +130,10 @@ export class DataHubScheduledBrowser {
       backgroundColor: '#121216',
       webPreferences: {
         preload: this.preloadPath,
-        sandbox: false,
+        sandbox: true,
         contextIsolation: true,
         nodeIntegration: false,
+        webviewTag: false,
       },
     });
     // Only this local toolbar loads a preload. The remote view remains sandboxed with no Node or IPC.

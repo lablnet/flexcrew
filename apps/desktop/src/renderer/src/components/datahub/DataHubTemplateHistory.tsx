@@ -1,3 +1,4 @@
+import { dataHubApi } from '../../lib/dataHubApi.js';
 import { formatDateTime } from '@flexcrew/core/utils/dateTime.js';
 import { useEffect, useState } from 'react';
 import type { ExtractionTemplate, TemplateHistory } from '@flexcrew/core/types/datahub.js';
@@ -20,8 +21,8 @@ export function DataHubTemplateHistory({
   const [refresh, setRefresh] = useState(0);
   useEffect(() => {
     let cancelled = false;
-    void window.agentApi
-      .getDataHubTemplateHistory(id)
+    void dataHubApi
+      .getTemplateHistory(id)
       .then((result) => {
         if (!cancelled) {
           setHistory(result);
@@ -40,7 +41,7 @@ export function DataHubTemplateHistory({
     setBusy(true);
     setError('');
     try {
-      const template = await window.agentApi.reviewDataHubTemplate(sessionName, reviewId, decision);
+      const template = await dataHubApi.reviewTemplate(sessionName, reviewId, decision);
       setRefresh((value) => value + 1);
       setVersion('current');
       onChange(template);

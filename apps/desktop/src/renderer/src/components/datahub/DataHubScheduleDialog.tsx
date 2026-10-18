@@ -1,3 +1,4 @@
+import { dataHubApi } from '../../lib/dataHubApi.js';
 import { formatDateTime } from '@flexcrew/core/utils/dateTime.js';
 import { WEEKDAYS } from '../../lib/dataHubScheduleFormat.js';
 import { frequencyLabel } from '@flexcrew/core/utils/scheduleFrequency.js';
@@ -43,8 +44,8 @@ export function DataHubScheduleDialog({
   const [confirm, setConfirm] = useState(false);
   useEffect(() => {
     let active = true;
-    void window.agentApi
-      .dataHubScheduleFields(template.id)
+    void dataHubApi
+      .scheduleFields(template.id)
       .then((fields) => {
         if (active) setFields(fields);
       })
@@ -87,7 +88,7 @@ export function DataHubScheduleDialog({
         <form
           onSubmit={(event) => {
             event.preventDefault();
-            void act(() => window.agentApi.saveDataHubSchedule(sessionName, form), true);
+            void act(() => dataHubApi.saveSchedule(sessionName, form), true);
           }}
           className="space-y-3"
         >
@@ -225,7 +226,7 @@ export function DataHubScheduleDialog({
                   disabled={busy || pending}
                   className="rounded bg-white/10 px-3 py-2"
                   onClick={() =>
-                    void act(() => window.agentApi.runDataHubSchedule(sessionName, schedule.id))
+                    void act(() => dataHubApi.runSchedule(sessionName, schedule.id))
                   }
                 >
                   Run now
@@ -235,7 +236,7 @@ export function DataHubScheduleDialog({
                     type="button"
                     onClick={() =>
                       void act(() =>
-                        window.agentApi.cancelDataHubSchedule(sessionName, schedule.id)
+                        dataHubApi.cancelSchedule(sessionName, schedule.id)
                       )
                     }
                   >
@@ -246,7 +247,7 @@ export function DataHubScheduleDialog({
                   type="button"
                   onClick={() =>
                     void act(() =>
-                      window.agentApi.openDataHubScheduleBrowser(sessionName, schedule.id)
+                      dataHubApi.openScheduleBrowser(sessionName, schedule.id)
                     )
                   }
                 >
@@ -280,7 +281,7 @@ export function DataHubScheduleDialog({
                 className="text-red-300"
                 onClick={() =>
                   void act(
-                    () => window.agentApi.deleteDataHubSchedule(sessionName, schedule.id),
+                    () => dataHubApi.deleteSchedule(sessionName, schedule.id),
                     true
                   )
                 }

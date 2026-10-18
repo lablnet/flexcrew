@@ -20,9 +20,6 @@ import { readStdinPayload } from './stdin.js';
 import { resolveAttachPaths } from './attach.js';
 import { registerMcpCommands } from './mcp.js';
 import { registerConnectorCommands } from './connectors.js';
-import * as fs from 'fs';
-import * as path from 'path';
-import { fileURLToPath } from 'url';
 
 interface CliOptions {
   model?: string;
@@ -65,18 +62,24 @@ function applyCliOverrides(
     const temp = effortToTemperature(config.effort);
     if (temp !== undefined) config.temperature = temp;
   }
-  if (options.maxTurns) config.maxTurns = parseInt(options.maxTurns, 10);
-  if (options.maxBudgetUsd) config.maxBudgetUsd = parseFloat(options.maxBudgetUsd);
+  if (options.maxTurns) {
+    const parsed = parseInt(options.maxTurns, 10);
+    if (Number.isFinite(parsed) && parsed > 0) config.maxTurns = parsed;
+  }
+  if (options.maxBudgetUsd) {
+    const parsed = parseFloat(options.maxBudgetUsd);
+    if (Number.isFinite(parsed) && parsed > 0) config.maxBudgetUsd = parsed;
+  }
   if (options.appendSystemPrompt) config.appendSystemPrompt = options.appendSystemPrompt;
   if (options.verbose) config.verbose = true;
   if (options.allowedTools) {
-    config.allowedTools = options.allowedTools.split(',').map((s: string) => s.trim());
+    config.allowedTools = options.allowedTools.split(',').map((s: string) => s.trim()).filter(Boolean);
   }
   if (options.disallowedTools) {
-    config.disallowedTools = options.disallowedTools.split(',').map((s: string) => s.trim());
+    config.disallowedTools = options.disallowedTools.split(',').map((s: string) => s.trim()).filter(Boolean);
   }
   if (options.addDir) {
-    config.extraDirs = options.addDir.split(',').map((s: string) => s.trim());
+    config.extraDirs = options.addDir.split(',').map((s: string) => s.trim()).filter(Boolean);
   }
   if (options.pluginDir) {
     const dirs = Array.isArray(options.pluginDir) ? options.pluginDir : [options.pluginDir];
@@ -172,7 +175,7 @@ export function main(): void {
   program
     .name('flexcrew')
     .description('FlexCrew — Your models. Your tools. Your crew.')
-    .option('--model -m <model>', 'Model string (provider:model)')
+    .option('-m, --model <model>', 'Model string (provider:model)')
     .option('--project <path>', 'Project root directory')
     .option('--no-stream', 'Disable streaming')
     .option('--auto-approve-edits', 'Auto-approve file edits')
@@ -197,7 +200,7 @@ export function main(): void {
     )
     .option('--verbose', 'Verbose agent output')
     .option('--output-format <format>', 'text or json (with --print)', 'text')
-    .option('--yes -y', 'Auto-approve all actions')
+    .option('-y, --yes', 'Auto-approve all actions')
     .option('--mode <mode>', 'Agent mode: build or cowork')
     .option('--supervisor', 'Enable supervisor auto-delegation by task type')
     .option('--attach <paths...>', 'Attach files or directories to the prompt (repeatable)')

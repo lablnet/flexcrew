@@ -15,8 +15,9 @@ export async function runPrint(
   const { agent, mcpHost } = await bootstrapAgent(config);
   attachFilesToAgent(agent, config, attachPaths);
 
+  let failed = false;
   try {
-    await agent.invoke(query, undefined, 25);
+    await agent.invoke(query, undefined, config.maxTurns ?? 25);
     const content = agent.getLastAiContent();
 
     if (format === 'json') {
@@ -30,16 +31,17 @@ export async function runPrint(
     }
 
     agent.saveHistory();
-  } catch (e: any) {
+  } catch (e: unknown) {
+    failed = true;
+    const msg = e instanceof Error ? e.message : String(e);
     if (format === 'json') {
-      console.log(JSON.stringify({ error: e.message || String(e) }));
-      process.exit(1);
+      console.log(JSON.stringify({ error: msg }));
+    } else {
+      console.error(`Error: ${msg}`);
     }
-    console.error(`Error: ${e.message || e}`);
-    process.exit(1);
   } finally {
     await mcpHost.shutdown();
   }
 
-  process.exit(0);
+  process.exit(failed ? 1 : 0);
 }

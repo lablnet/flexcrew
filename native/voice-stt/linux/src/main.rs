@@ -275,8 +275,11 @@ fn main() {
     //    acoustic model is US English only, so it is skipped for other languages.
     if let Some(bin) = pocketsphinx_bin {
         if locale == "auto" || is_english(locale) {
+            let safe_wav = fs::canonicalize(wav_path)
+                .map(|p| p.to_string_lossy().to_string())
+                .unwrap_or_else(|_| wav_path.to_string());
             let mut cmd = Command::new(bin);
-            cmd.args(["single", wav_path]);
+            cmd.args(["single", &safe_wav]);
             match run_with_timeout(cmd, ENGINE_TIMEOUT) {
                 Ok(out) if out.success => emit_text(parse_pocketsphinx(&out.stdout)),
                 Ok(out) => last_error = Some(format!("pocketsphinx failed: {}", out.stderr.trim())),

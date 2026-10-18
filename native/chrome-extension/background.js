@@ -85,7 +85,10 @@ async function runAction(req) {
     case 'create_tab': {
       const url = req.url ? assertHttpUrl(req.url) : 'about:blank';
       const created = await chrome.tabs.create({ url, active: true });
-      if (created.id) await ensureFlexCrewGroup(created.id);
+      if (created.id) {
+        await rememberAgentTab(created.id);
+        await ensureFlexCrewGroup(created.id);
+      }
       return { tabId: created.id, url: created.url || url };
     }
     case 'select_tab': {
@@ -156,13 +159,29 @@ async function handleBridgeRequest(req) {
 
 registerDevtoolsListeners();
 
+const lastOriginByTab = new Map();
+
 chrome.tabs.onRemoved.addListener((tabId) => {
+  lastOriginByTab.delete(tabId);
   void forgetAgentTab(tabId);
   void stopCollecting(tabId);
   void publishTabs();
 });
 
 chrome.tabs.onUpdated.addListener((tabId, changeInfo) => {
+  // Clear debugger buffers on cross-origin navigation so logs from a disallowed origin cannot leak.
+  if (changeInfo.url) {
+    try {
+      const nextOrigin = new URL(changeInfo.url).origin;
+      const prevOrigin = lastOriginByTab.get(tabId);
+      if (prevOrigin && prevOrigin !== nextOrigin && isCollecting(tabId)) {
+        void stopCollecting(tabId);
+      }
+      lastOriginByTab.set(tabId, nextOrigin);
+    } catch {
+      if (isCollecting(tabId)) void stopCollecting(tabId);
+    }
+  }
   // A tab dragged out of the FlexCrew group is the user's again: stop inspecting it.
   if (changeInfo.groupId !== undefined && isCollecting(tabId)) {
     void getFlexCrewGroupId().then((groupId) => {

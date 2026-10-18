@@ -30,17 +30,32 @@ struct RunnerConfiguration: Decodable {
             }
         }
         var tags = Set<String>()
+        var guestPaths = [String]()
+        let forbiddenGuestRoots = ["/proc", "/sys", "/dev", "/run", "/etc", "/usr", "/bin", "/sbin", "/lib", "/opt"]
+        let reservedGuestPaths = Set(["/", "/tmp", "/mnt", "/mnt/flexcrew"])
         let home = try canonicalHostPath(NSHomeDirectory())
         for share in sharedDirectories {
             // Foundation rewrites /private/var to /var; use the same POSIX identity as Node realpath.
             let canonical = try canonicalHostPath(share.hostPath)
-            guard canonical == share.hostPath, canonical != "/", canonical != home,
+            var isDir: ObjCBool = false
+            let existsDir = FileManager.default.fileExists(atPath: canonical, isDirectory: &isDir) && isDir.boolValue
+            let invalidHostChar = share.hostPath.contains { $0 == "," || $0 == "\r" || $0 == "\n" || $0 == "\0" }
+            let invalidGuestChar = share.guestPath.contains { $0 == "\0" || $0 == "\r" || $0 == "\n" || $0 == "\\" }
+            let gp = share.guestPath
+            let normalizedGuest = URL(fileURLWithPath: gp).standardized.path
+            let hitsForbidden = forbiddenGuestRoots.contains { gp == $0 || gp.hasPrefix($0 + "/") }
+            let overlaps = guestPaths.contains { gp == $0 || gp.hasPrefix($0 + "/") || $0.hasPrefix(gp + "/") }
+            guard !invalidHostChar, canonical == share.hostPath, canonical != "/", canonical != home,
                   !home.hasPrefix(canonical + "/"), URL(fileURLWithPath: canonical).deletingLastPathComponent().path != "/Users",
                   share.tag.range(of: "^[A-Za-z0-9_-]{1,31}$", options: .regularExpression) != nil,
                   tags.insert(share.tag).inserted,
-                  FileManager.default.fileExists(atPath: canonical) else {
+                  existsDir,
+                  gp.hasPrefix("/"), !gp.hasPrefix("//"), !invalidGuestChar,
+                  normalizedGuest == gp, !reservedGuestPaths.contains(gp),
+                  !hitsForbidden, !overlaps else {
                 throw RunnerError.invalid("Invalid or overly broad workspace share.")
             }
+            guestPaths.append(gp)
         }
     }
 

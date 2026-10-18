@@ -246,6 +246,20 @@ describe('overview summary', () => {
     expect(summary).toContain('0.0.0.0:80');
   });
 
+  it('leaves out WSL drives, kernel mounts and virtual filesystems, with or without a type column', () => {
+    const typed = [
+      'Filesystem Type 1024-blocks Used Available Capacity Mounted on',
+      '/dev/sdb ext4 99148 99148 0 100% /usr/src/linux-headers-6.18-WSL2',
+      'drivers 9p 498957308 481778768 17178540 97% /usr/lib/wsl/drivers',
+      '/dev/sdd ext4 1055762868 1538264 1000521132 1% /',
+      'C:\\ 9p 498957308 481778768 17178540 97% /mnt/c',
+      'none tmpfs 4046216 580 4045636 1% /run',
+    ].join('\n');
+    expect(parseDisks(typed).map(disk => disk.mount)).toEqual(['/']);
+    const untyped = ['Filesystem 1024-blocks Used Available Capacity Mounted on', 'C:\\ 498957308 481778768 17178540 97% /mnt/c', '/dev/sda1 1000 500 500 50% /'].join('\n');
+    expect(parseDisks(untyped).map(disk => disk.mount)).toEqual(['/']);
+  });
+
   it('says unknown instead of guessing when sections are missing', () => {
     const summary = summarizeOverview('Tiny', '### kernel\nLinux 6.1 aarch64\n### init\nbusybox');
     expect(summary).toContain('Memory: unknown');

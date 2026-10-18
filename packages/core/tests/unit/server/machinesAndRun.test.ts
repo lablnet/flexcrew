@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { setGlobalApprovalHandler } from '../../../src/services/agent/approval.js';
 import { RemoteMachinesTool, ServerRunTool } from '../../../src/tools/server/index.js';
+import { connectHint } from '../../../src/tools/server/machinesTool.js';
 import { setServerMachines, type ServerMachine, type ServerMachines } from '../../../src/services/server/machines.js';
 import { savedMachineShell, type ServerShell, type ServerShellResult } from '../../../src/services/server/serverShell.js';
 import { normalizeConnection } from '../../../src/services/remote/connection.js';
@@ -58,7 +59,9 @@ describe('remote_machines', () => {
     expect(await tool.invoke({ action: 'add', name: 'web BOX', host: 'b.example.com' })).toMatch(/already saved/);
     expect(await tool.invoke({ action: 'add', name: 'B', host: 'b.example.com', key_file: 'relative/key' })).toMatch(/full path/);
     expect(saved).toEqual([]);
-    expect(await tool.invoke({ action: 'add', name: 'B', host: 'b.example.com' })).toMatch(/test failed: Permission denied \(publickey\)[\s\S]*ssh-add/);
+    expect(await tool.invoke({ action: 'add', name: 'B', host: 'b.example.com' })).toMatch(/test failed: Permission denied \(publickey\)[\s\S]*authorized_keys[\s\S]*ssh-add/);
+    expect(connectHint('Host key verification failed.')).toMatch(/Open shell/);
+    expect(connectHint('Connection refused')).toMatch(/address and port/);
   });
 });
 

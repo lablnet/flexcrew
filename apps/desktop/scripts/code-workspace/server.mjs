@@ -5,8 +5,8 @@ import { execFileSync } from 'node:child_process';
  * The `server` group of the Code workspace real-app test (`../test-code-workspace.mjs`): the server
  * tools in a Code chat (`docs/server-agent.md`).
  *
- * Always: a message that hands over a machine password is refused before any model sees it, and the
- * log watch list answers.
+ * Always: a machine password in a message is replaced by ****** before any model sees it, the user
+ * is told, and the log watch list answers.
  *
  * Against a real machine when `FLEXCREW_TEST_SSH` is set (`user@host:port`, with
  * `FLEXCREW_TEST_SSH_KEY` the private key file): the machine must run sshd, systemd and nginx, accept
@@ -16,7 +16,7 @@ import { execFileSync } from 'node:child_process';
  * page and puts it back at the end. Never point it at a machine other people use.
  */
 export default async function server(t) {
-  const { S, api, evaluate, idle, setComposer, shot, showCodeChat, step, toolResults, userPrompts, waitFor } = t;
+  const { S, api, evaluate, idle, say, setComposer, shot, showCodeChat, step, toolResults, userPrompts, waitFor } = t;
   await showCodeChat(S.codeChat);
 
   // A password for a machine is taken out before the message goes anywhere; the rest is sent.
@@ -57,10 +57,12 @@ export default async function server(t) {
     window.agentApi.approve(request.id, request.details.startsWith('Restart') ? 'deny' : 'once');
   }); true`);
   const approveHeld = async (picture) => {
+    say(`server: waiting for the ${picture} approval`);
     await waitFor(async () => (await evaluate('window.__server.held.length')) > 0, `No approval waited for ${picture}`, 60000);
     await waitFor(() => evaluate(`!!document.querySelector('[data-prompt-surface="chat"] button')`), 'The approval card did not show');
     await shot(picture);
     await evaluate(`window.agentApi.approve(window.__server.held.shift(), 'once'); true`);
+    say(`server: approved ${picture}; results so far: ${toolResults.length}`);
   };
   try {
     await evaluate(`window.agentApi.setPermissionMode('act')`);
@@ -76,11 +78,16 @@ export default async function server(t) {
       { tool: 'server_watch_logs', args: { machine: 'Test box', action: 'add', file: '/var/log/nginx/error.log', phrases: ['flexcrew-test-emerg'], every_minutes: 5, sudo: true } },
       'The test box is looked after.',
     ];
-    await evaluate(`window.agentApi.sendMessage('look after my test box')`);
+    // Not awaited: the send resolves only when the turn ends, and the turn waits on the cards answered below.
+    await evaluate(`window.agentApi.sendMessage('look after my test box'); true`);
     await approveHeld('server-save-machine');
     await approveHeld('server-change-file');
-    await waitFor(async () => !(await evaluate('window.agentApi.getState()')).processing && S.script.length === 0, 'The server turn did not end', 180000);
+    say('server: waiting for the turn to end');
+    await waitFor(async () => !(await evaluate('window.agentApi.getState()')).processing && S.script.length === 0, `The server turn did not end (script left: ${S.script.length})`, 180000);
     await shot('server-chat');
+    const card = `Array.from(document.querySelectorAll('.diff-block')).map(block => block.textContent).join('|')`;
+    assert.match(await evaluate(card), /index\.nginx-debian\.html\s*on Test box/, 'The change card names the file and the machine');
+    assert.equal(await evaluate(`!!document.querySelector('.diff-block [aria-label^="View /var/www"]')`), false, 'A file on a machine has no Open button');
     const told = toolResults.join('\n');
     assert.match(told, /Saved "Test box" .*reached it without a password prompt/, `The machine was saved and reached: ${told.slice(0, 400)}`);
     assert.match(told, /System: Ubuntu/, 'The overview read the machine');

@@ -1,4 +1,5 @@
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
+import { assertPrivateCapability, privacyConfiguration } from '../privacy/runtime.js';
 import { SSEClientTransport } from '@modelcontextprotocol/sdk/client/sse.js';
 import { resolveMcpValues } from './credentials.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
@@ -44,10 +45,12 @@ export class McpConnection {
   }
 
   getTools(): Tool[] {
+    if (privacyConfiguration().privateMode) return [];
     return this.tools;
   }
 
   async connect(): Promise<void> {
+    assertPrivateCapability('MCP servers and connectors');
     if (this.connected) return;
     if (this.connecting) return this.connecting;
     const request = this.connectOnce();
@@ -113,6 +116,7 @@ export class McpConnection {
   }
 
   async callTool(toolName: string, args: Record<string, unknown>): Promise<string> {
+    assertPrivateCapability('MCP servers and connectors');
     if (!this.client || !this.connected) {
       throw new Error(`MCP server "${this.serverName}" is not connected.`);
     }

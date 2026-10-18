@@ -52,11 +52,14 @@ export async function modelDiscoveryError(response: Response, id: ProviderId): P
     : `Model discovery failed (HTTP ${response.status}). Check provider configuration and account access.`);
 }
 
-/** Direct host HTTP bypasses proxy settings and bounds the entire response time. */
-function readOllamaJson(endpoint: string, path: string, timeoutMs: number): Promise<unknown> {
+/** Direct host HTTP bypasses proxy settings and bounds the entire response time. A `payload` makes it a JSON POST. */
+function readOllamaJson(endpoint: string, path: string, timeoutMs: number, payload?: unknown): Promise<unknown> {
   return new Promise((resolve, reject) => {
     const url = new URL(`${validateEndpoint('ollama', endpoint).replace(/\/(?:api(?:\/tags)?|v1)$/, '')}${path}`);
-    const request = (url.protocol === 'https:' ? https : http).get(url, { agent: false }, response => {
+    const data = payload === undefined ? undefined : JSON.stringify(payload);
+    const options = data === undefined ? { agent: false as const }
+      : { agent: false as const, method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data) } };
+    const request = (url.protocol === 'https:' ? https : http).request(url, options, response => {
       if (response.statusCode !== 200) { response.resume(); reject(new Error(`Ollama returned HTTP ${response.statusCode}.`)); return; }
       let body = '';
       response.setEncoding('utf8');
@@ -71,23 +74,56 @@ function readOllamaJson(endpoint: string, path: string, timeoutMs: number): Prom
     const timer = setTimeout(() => request.destroy(new Error('Ollama connection timed out.')), timeoutMs);
     request.once('close', () => clearTimeout(timer));
     request.on('error', error => reject(new Error(error.message.includes('timed out') ? 'Ollama connection timed out.' : 'Ollama server is not reachable at this address.')));
+    request.end(data);
   });
 }
 
-/** Only running-model context lengths describe Ollama's allocated window, not its theoretical maximum. */
+/**
+ * Window FlexCrew asks Ollama to allocate when the model allows more. Ollama's own default (4,096)
+ * is smaller than the agent's system prompt and tools, so it must never become the model's limit.
+ */
+export const OLLAMA_REQUESTED_CONTEXT = 32_768;
+
+/** At most this many `/api/show` lookups per discovery, so a huge local library stays quick. */
+const MAX_OLLAMA_SHOW_LOOKUPS = 64;
+
+/** The model's own maximum from `/api/show` (`model_info["<arch>.context_length"]`), if reported. */
+async function readOllamaMaxContext(endpoint: string, name: string, timeoutMs: number): Promise<number | undefined> {
+  try {
+    const shown = await readOllamaJson(endpoint, '/api/show', timeoutMs, { model: name }) as { model_info?: Record<string, unknown> };
+    const info = shown?.model_info;
+    if (!info || typeof info !== 'object') return undefined;
+    const key = Object.keys(info).find(item => item.endsWith('.context_length'));
+    return key ? validContextWindow(info[key]) : undefined;
+  } catch { return undefined; }
+}
+
+/**
+ * The window FlexCrew budgets for and sends as `num_ctx`: a larger allocation the user already chose
+ * (from `/api/ps`, e.g. `OLLAMA_CONTEXT_LENGTH`) wins, otherwise `OLLAMA_REQUESTED_CONTEXT`, never above
+ * the model's maximum. A running window alone is not trusted as the limit, because it is usually just
+ * Ollama's default and would otherwise be sent back as `num_ctx` forever.
+ */
+export function ollamaContextWindow(maximum: number | undefined, running: number | undefined): number | undefined {
+  if (!maximum) return running && running > OLLAMA_REQUESTED_CONTEXT ? running : undefined;
+  return Math.min(maximum, Math.max(running ?? 0, OLLAMA_REQUESTED_CONTEXT));
+}
+
 export async function readOllamaModels(endpoint: string, timeoutMs = 2500): Promise<ModelDiscovery> {
   const parsed = await readOllamaJson(endpoint, '/api/tags', timeoutMs) as { models?: Array<{ name: string }> };
   if (!Array.isArray(parsed?.models) || parsed.models.some(model => typeof model?.name !== 'string')) throw new Error('The endpoint responded, but it is not an Ollama model API.');
-  const windows = new Map<string, number>();
+  const running = new Map<string, number>();
   try {
-    const running = await readOllamaJson(endpoint, '/api/ps', timeoutMs) as { models?: Array<{ name: string; context_length?: number }> };
-    for (const model of running.models ?? []) {
+    const ps = await readOllamaJson(endpoint, '/api/ps', timeoutMs) as { models?: Array<{ name: string; context_length?: number }> };
+    for (const model of ps.models ?? []) {
       const limit = validContextWindow(model.context_length);
-      if (limit) windows.set(model.name, limit);
+      if (limit) running.set(model.name, limit);
     }
-  } catch { /* Older servers may not report allocations; leave these models explicitly estimated. */ }
-  return { models: parsed.models.map(model => {
-    const contextWindow = windows.get(model.name);
+  } catch { /* Older servers may not report allocations. */ }
+  const maximums = await Promise.all(parsed.models.map((model, index) =>
+    index < MAX_OLLAMA_SHOW_LOOKUPS ? readOllamaMaxContext(endpoint, model.name, timeoutMs) : Promise.resolve(undefined)));
+  return { models: parsed.models.map((model, index) => {
+    const contextWindow = ollamaContextWindow(maximums[index], running.get(model.name));
     return { id: model.name, name: model.name, ...(contextWindow ? { contextWindow } : {}) };
   }), fetchedAt: new Date().toISOString(), cached: false };
 }

@@ -6,9 +6,11 @@ import {voice} from './voice.mjs';
 import {desktopCrew} from './crew.mjs';
 import {browser} from './browser.mjs';
 import {codeWorkspace} from './codeWorkspace.mjs';
+import {codeIndex} from './codeIndex.mjs';
 import {parallelChats} from './parallel.mjs';
 import {reviewAndShip} from './review.mjs';
 import {specialists} from './specialists.mjs';
+import {privacy} from './privacy.mjs';
 
 /**
  * Keep feature copy separate from page rendering and deployment.
@@ -26,7 +28,7 @@ function feature(slug,title,category,headline,summary,sections,workflow,options=
   return {slug,title,category,headline,summary,status:'current',intro:[summary],highlights:sections.map(section=>section.title),sections,workflow,image:{id:'overview',title:`${title}, in the workspace`,description:`Add a product screenshot showing ${title.toLowerCase()} in a real example workflow.`},related:['build','models','datahub'],...options};
 }
 
-export const features = [datahub, finance, diagrams, voice, desktopCrew, browser,
+export const features = [datahub, finance, diagrams, voice, desktopCrew, browser, privacy,
   feature('build','Build workspace','Coding & creation','Keep the problem and the implementation in one conversation.','Give the agent a coding goal, the relevant project, and the constraints. Follow its investigation, proposed changes, and execution as it works through the codebase.',[
     {id:'understand',title:'Understand the project before changing it',paragraphs:['The coding workflow brings filesystem, search, and project context into the same session. The agent can inspect directory structure, read files, search text and symbols, and identify the project’s existing conventions before proposing an implementation. Your instructions and attached context help define the scope of that work.','You can ask for an explanation, a focused fix, a refactor, or a larger implementation. The practical difference is the requested outcome and the permissions you grant—not a separate disconnected chat for every action.']},
     {id:'implement',title:'Work through reviewable edits and commands',paragraphs:['File edits, patches, diffs, Git operations, and shell tools support implementation work. Permission rules determine which operations need approval. Plans and clarifying questions let you adjust the approach before the agent continues, while streaming responses and tool activity show what it is doing.','Running a command does not by itself prove that a change is correct. Ask the agent to run relevant checks, inspect failures, and explain the resulting behavior. The workspace keeps that implementation evidence alongside the conversation.'],image:{id:'changes',title:'From a request to reviewable changes',description:'Add a coding conversation with a file diff, a tool result, and test output.'}},
@@ -37,7 +39,7 @@ export const features = [datahub, finance, diagrams, voice, desktopCrew, browser
     {id:'isolation',title:'Run work in the configured isolated environment',paragraphs:['Cowork integrates with the project’s isolated execution environment rather than treating every shell operation as unrestricted host work. The environment and available capabilities depend on your host platform and setup. Project organization, permissions, and environment isolation work together; they do not replace reviewing the actions and deliverables.'],image:{id:'project-output',title:'A dedicated home for a deliverable',description:'Add a Cowork project with its input files, active conversation, and generated output.'}},
     {id:'recurring',title:'Return to projects and recurring work',paragraphs:['The desktop scheduler can run recurring prompts in a project context and retain run output. You can inspect earlier results and improve the instructions when a recurring task needs a different scope. Use a saved project when the next task benefits from the same inputs, environment, or deliverable structure.']},
   ],['Create a project with a clear deliverable.','Provide its source material and output requirements.','Review execution and inspect the resulting files.','Return to the project or configure a recurring task.']),
-  codeWorkspace, parallelChats, reviewAndShip,
+  codeWorkspace, codeIndex, parallelChats, reviewAndShip,
   feature('design','Design canvas','Coding & creation','Turn a visual idea into something you can inspect and refine.','Work with an interactive vector canvas, artboards, and layers alongside an agent-assisted design conversation.',[
     {id:'canvas',title:'See the design instead of only describing it',paragraphs:['The Design workspace provides a visual canvas for exploring layouts and vector-based ideas. Artboards and a layer tree make the structure visible, so you can understand how a composition is assembled and refine individual parts. The canvas gives the conversation an object you can point to and review.','Describe the intended screen, the hierarchy, and the elements you need. Then inspect the resulting composition rather than assuming that the description and the rendered result are identical.']},
     {id:'patches',title:'Refine the structure through agent patches',paragraphs:['Agent patches support iterative changes to the design. You can request adjustments to layout or elements and review the result in the same workspace. Clear requests about spacing, visual hierarchy, and content make those iterations easier to assess.'],image:{id:'layers',title:'An editable composition, with its structure visible',description:'Add a design artboard beside its layer tree and an example design change.'}},

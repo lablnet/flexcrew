@@ -44,6 +44,8 @@ const agentApi = {
   },
   setWindowBackground: (color: string) => ipcRenderer.invoke('window:set-background', color),
   getSettings: () => ipcRenderer.invoke('settings:get'),
+  getPrivateModeReadiness: (model: string): Promise<import('@flexcrew/core/services/privacy/policy.js').PrivateModeReadiness> => ipcRenderer.invoke('settings:privacy-readiness', model),
+  getPrivateBlockedSites: (): Promise<string[]> => ipcRenderer.invoke('settings:privacy-blocked-sites'),
   onSettingsChanged: (callback: () => void) => {
     const listener = () => callback();
     ipcRenderer.on('settings:changed', listener);
@@ -670,6 +672,16 @@ const agentApi = {
   },
   // Editable file pane: the host checks the path, the scope and the revision a save is based on.
   openEditableFile: (filePath: string) => ipcRenderer.invoke('files:open', filePath),
+  codeIndex: (action: import('@flexcrew/core/services/codeIndex/types.js').CodeIndexAction, sessionName: string) => ipcRenderer.invoke('code-index:control', action, sessionName),
+  codeIndexBrowse: (request: import('@flexcrew/core/services/codeIndex/types.js').SymbolSearchInput, sessionName: string) => ipcRenderer.invoke('code-index:browse', request, sessionName),
+  codeIndexSearch: (request: import('@flexcrew/core/services/codeIndex/types.js').SymbolSearchInput, sessionName: string) => ipcRenderer.invoke('code-index:search', request, sessionName),
+  codeIndexWatch: (sessionName: string) => ipcRenderer.invoke('code-index:watch', sessionName),
+  codeIndexUnwatch: () => ipcRenderer.invoke('code-index:unwatch'),
+  onCodeIndexStatus: (cb: (update: { sessionName: string; status: import('@flexcrew/core/services/codeIndex/types.js').CodeIndexStatus }) => void) => {
+    const sub = (_: unknown, update: { sessionName: string; status: import('@flexcrew/core/services/codeIndex/types.js').CodeIndexStatus }) => cb(update);
+    ipcRenderer.on('code-index:status', sub);
+    return () => ipcRenderer.removeListener('code-index:status', sub);
+  },
   saveEditableFile: (request: import('../shared/types/api.js').SaveFileRequest) => ipcRenderer.invoke('files:write', request),
   // The user's terminal for the open chat. The host decides the chat, folder and target.
   terminalRun: (command: string, tabId?: string) => ipcRenderer.invoke('terminal:run', command, tabId),

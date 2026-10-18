@@ -8,6 +8,7 @@ import { currentAgentScope, type AgentScope } from '../agent/scope.js';
 import { estimateCostUsd } from '../services/agent/budget.js';
 import { estimateTokens } from '../utils/tokens.js';
 import { isRateLimitError } from '../services/llm/providerLimiter.js';
+import { assertPrivateModel } from '../services/privacy/runtime.js';
 
 type ChatRunnable = Runnable<BaseLanguageModelInput, AIMessageChunk, BaseChatModelCallOptions>;
 const wrapped = new WeakSet<ChatRunnable>();
@@ -54,7 +55,7 @@ function reportUsage(
  * clones. With a `limitKey`, calls made inside an `AgentScope` that has a provider limiter go
  * through it; without a scope or limiter (the CLI) nothing changes.
  */
-export function wrapModelRequests(model: ChatRunnable, modelId: string, limitKey?: string): void {
+export function wrapModelRequests(model: ChatRunnable, modelId: string, limitKey?: string, endpoint?: string): void {
   if (wrapped.has(model)) return;
   wrapped.add(model);
   if (model instanceof BaseChatModel && model.bindTools) {
@@ -62,13 +63,14 @@ export function wrapModelRequests(model: ChatRunnable, modelId: string, limitKey
     model.bindTools = (...args) => {
       const bound = bindTools(...args);
       const inner: unknown = RunnableBinding.isRunnableBinding(bound) ? bound.bound : undefined;
-      wrapModelRequests(inner instanceof BaseChatModel ? inner : bound, modelId, limitKey);
+      wrapModelRequests(inner instanceof BaseChatModel ? inner : bound, modelId, limitKey, endpoint);
       return bound;
     };
   }
 
   const invoke = model.invoke.bind(model);
   model.invoke = async (input, options) => {
+    assertPrivateModel(modelId, endpoint);
     const prepared = prepareInput(input, modelId);
     const scope = currentAgentScope();
     await scope?.beforeModelCall?.(options?.signal);
@@ -83,6 +85,7 @@ export function wrapModelRequests(model: ChatRunnable, modelId: string, limitKey
 
   const stream = model.stream.bind(model);
   model.stream = async (input, options) => {
+    assertPrivateModel(modelId, endpoint);
     const scope = currentAgentScope();
     await scope?.beforeModelCall?.(options?.signal);
     const prepared = prepareInput(input, modelId);

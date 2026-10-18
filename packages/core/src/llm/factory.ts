@@ -11,6 +11,7 @@ import { ChatOllama } from '@langchain/ollama';
 import type { AgentConfig } from '../types/core.js';
 import { wrapModelRequests } from './modelRequests.js';
 import { resolveModelIdentifier } from './modelIdentifier.js';
+import { assertPrivateModel } from '../services/privacy/runtime.js';
 
 /**
  * Whether an Anthropic model accepts a custom `temperature`.
@@ -84,6 +85,8 @@ export function createChatModel(config: AgentConfig, modelString?: string): Base
   
   const preferOpenAI = !modelName.includes(':') && Boolean(process.env.OPENAI_BASE_URL || getFlexCrewEnv('OPENAI_BASE_URL'));
   const { provider, name } = resolveModelIdentifier(modelName, preferOpenAI);
+  const modelId = `${provider}:${name}`;
+  assertPrivateModel(modelId);
 
   if (isLocalAgent(provider)) {
     const model = new LocalAgentModel(config, modelName);
@@ -100,6 +103,7 @@ export function createChatModel(config: AgentConfig, modelString?: string): Base
 
   try {
     const credentials = resolveProviderCredentials(provider);
+    assertPrivateModel(modelId, credentials?.baseURL);
     let model: BaseChatModel;
     switch (provider) {
       case 'compatible':
@@ -174,7 +178,7 @@ export function createChatModel(config: AgentConfig, modelString?: string): Base
         });
     }
     // The limiter key names the provider and a fingerprint of the credential, never the key itself.
-    wrapModelRequests(model, modelName.includes(':') ? modelName : `${provider}:${name}`, limiterKey(provider, credentials?.apiKey));
+    wrapModelRequests(model, modelName.includes(':') ? modelName : `${provider}:${name}`, limiterKey(provider, credentials?.apiKey), credentials?.baseURL);
     return model;
   } catch (e: unknown) {
     // Provide hints for debugging

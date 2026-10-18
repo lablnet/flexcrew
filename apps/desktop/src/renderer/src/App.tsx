@@ -48,6 +48,7 @@ import { useRace } from './hooks/useRace.js';
 import { useTimeline } from './hooks/useTimeline.js';
 import { TimelineDialog } from './components/timeline/TimelineDialog.js';
 import { useWorkspaceDock } from './hooks/useWorkspaceDock.js';
+import { PanelRail } from './components/dock/PanelRail.js';
 import { WorkspaceDock } from './components/dock/WorkspaceDock.js';
 import { PopoutHost } from './components/dock/PopoutHost.js';
 import { PANE_TITLES } from './lib/layout/paneLayout.js';
@@ -197,19 +198,21 @@ export function App() {
   const { popped, popOut, windowClosed, dockBack, showPane, closeAllWindows } = useWorkspacePopouts(dock);
   // Where the dock is and which panes are in it (`lib/layout/dockPlacement.ts`). "Docked" also covers a pane
   // in a window of its own: it is shown there, not as a dialog or a drawer as well.
-  const placement = dockPlacement({ agentMode: state?.agentMode, mainView: navigation.mainView, open: dock.panes, popped });
+  const placement = dockPlacement({ agentMode: state?.agentMode, mainView: navigation.mainView, open: dock.panes, popped, panelOpen: dock.panelOpen });
   const { available: dockAvailable, panes: dockPanes, shown: dockShown, mounted: dockMounted } = placement;
   const changesDocked = placement.isDocked('changes');
   const timelineDocked = placement.isDocked('timeline');
   const terminalDocked = placement.isDocked('terminal');
   const filesDocked = placement.isDocked('files');
+  // With a panel beside the chat, Side Chat is one of its tabs; elsewhere it keeps its own column.
+  const sideChatInPanel = dockAvailable;
+  const sideChatPaneOpen = placement.isDocked('sidechat');
+  const sideChatShown = sideChatInPanel ? sideChatPaneOpen && sideChat.open : sideChat.open;
+  // The tab was closed (its own X, or the panel's): the side chat is closed with it.
+  useEffect(() => { if (sideChatInPanel && !sideChatPaneOpen && sideChat.open) sideChat.close(); }, [sideChatInPanel, sideChatPaneOpen, sideChat.open]);
   const dockTerminal = useCallback(() => dock.open('terminal'), [dock.open]);
   const undockTerminal = useCallback(() => { dock.close('terminal'); windowClosed('terminal'); }, [dock.close, windowClosed]);
-  const browserDocked = placement.isDocked('browser');
-  const dockBrowser = useCallback(() => dock.open('browser'), [dock.open]);
   const undockBrowser = useCallback(() => dock.close('browser'), [dock.close]);
-  const dockPlan = useCallback(() => showPane('plan'), [showPane]);
-  const dockTasks = useCallback(() => showPane('tasks'), [showPane]);
   // "Shown" means in the dock or in its own window: either way the chat beside this one is live.
   const chatDocked = placement.isDocked('chat');
   const chatView = useChatView(state?.sessionName, chatDocked);
@@ -256,6 +259,7 @@ export function App() {
     openPalette: overlays.open.palette,
     toggleCrew: crewWindow.toggle,
     openDockPane: dock.open,
+    togglePanel: () => dock.setPanelOpen(!dock.panelOpen),
     showPane,
     resetLayout: () => { dock.reset(); closeAllWindows(); },
     showChangesFile: changesPane.show,
@@ -309,6 +313,7 @@ export function App() {
     [agent.sessions, coworkProjects, titleFor],
   );
   const paletteItems = usePaletteItems({
+    isCodeChat,
     sessionNotesBlocked: state?.sessionNotes?.blocked,
     folderToReveal: isCodeChat ? state?.worktree?.path ?? state?.codeWorkspaceFolder ?? undefined : undefined,
     sessions: paletteSessions,
@@ -325,13 +330,13 @@ export function App() {
   });
 
   // What fits beside the chat at this width (`lib/layout/sidePanels.ts`): the chat list and the right sidebar give way.
-  const panels = useSidePanels({ listOpen: navigation.sessionSidebarOpen, sideChatOpen: sideChat.open, dockShown });
+  const panels = useSidePanels({ listOpen: navigation.sessionSidebarOpen, sideChatOpen: !sideChatInPanel && sideChat.open, dockShown });
   // Anything covering the app hides the native browser page; so does a browser tab behind another tab.
   // Approvals and questions show inside the conversation that asked; a dialog only when it is not on screen.
   const prompts = usePendingPrompts({
     approval: agent.pendingApproval, qa: agent.pendingQA,
     approve: agent.approve, submitQA: agent.submitQA, cancelQA: agent.cancelQA,
-    covered: settings.open || filesPageShown, inCall: callCovering, sideChatTab: sideChat.open ? sideChat.activeTabId ?? null : null,
+    covered: settings.open || filesPageShown, inCall: callCovering, sideChatTab: sideChatShown ? sideChat.activeTabId ?? null : null,
   });
   const appCovers = !!prompts.dialogApproval || !!prompts.dialogQA || schedule.dialogOpen || settings.open || callCovering || filesPageShown;
   /** What the panes show, in the dock or (`inWindow`) in a window of their own (`DockPane`). */
@@ -346,10 +351,24 @@ export function App() {
     changes: { pane: changesPane, pullRequest: isCodeChat ? pullRequest : undefined },
     timeline,
     onCloseBrowser: undockBrowser,
+    explorer: isCodeChat
+      ? { kind: 'code', folder: state?.codeWorkspaceFolder ?? null, onPickFolder: () => void agent.pickWorkspaceForTab('code'), remote: state?.remote }
+      : { kind: 'cowork', primary: state?.coworkWorkspaceFolder ?? null, connected: state?.connectedDirs ?? [], onAddFolders: agent.pickCoworkFolder, onRemoveFolder: agent.removeCoworkFolder, onSetPrimary: agent.setCoworkPrimaryFolder },
+    context: { files: state?.contextFiles ?? [], projectName: state?.coworkProjects.find(project => project.id === state.coworkProjectId)?.name },
+    deliverables: state?.deliverables ?? [],
+    schedule: { schedules: state?.schedules ?? [], onNew: schedule.openDialog, onOpen: () => navigateToPage('schedule') },
+    sideChat: mode && anchor && state
+      ? { chat: sideChat, mode: mode.label, model: state.model, mainBusy: agent.processing || (!!state.processing && !sideChat.busy), sessionName: state.sessionName ?? '', mainTakesFiles: mainChatTakesFiles(state.agentMode) }
+      : null,
     onClose: dock.close,
     onWindowClosed: windowClosed,
     onPopOut: popOut,
     onDockBack: dockBack,
+  };
+  // What the header's Side Chat button shows and does: a tab of the panel where there is one.
+  const sideChatLauncher = {
+    open: sideChatShown, busy: sideChat.busy, anyBusy: sideChat.anyBusy,
+    toggle: () => { if (!sideChatInPanel) sideChat.toggle(); else if (sideChatPaneOpen) dock.close('sidechat'); else showPane('sidechat'); },
   };
   const renderPane = (pane: PaneId, visible: boolean, inWindow = false) => <DockPane {...paneContent} pane={pane} visible={visible} inWindow={inWindow} />;
   const renderDockPane = (pane: PaneId, visible: boolean) => renderPane(pane, visible);
@@ -383,7 +402,7 @@ export function App() {
         customAvatarDataUrl: crewWindow.customAvatarDataUrl,
         onApprove: agent.approve,
       }}
-      sideChatLauncher={anchor ? sideChat : null}
+      sideChatLauncher={anchor ? sideChatLauncher : null}
       files={{ docked: filesDocked, onDock: dockAvailable ? dockFiles : undefined, onShowDocked: dockFiles, sessionName: agent.state.sessionName, onPageShownChange: setFilesPageShown, pageCovered: settings.open || callCovering }}
       terminal={{
         sessionName: agent.state.sessionName, canOpenShell: agent.state.agentMode === 'build' && !agent.state.viewingScheduleRun && !!(agent.state.worktree?.path ?? agent.state.codeWorkspaceFolder), docked: terminalDocked, onDock: dockAvailable ? dockTerminal : undefined, onUndock: undockTerminal,
@@ -449,11 +468,7 @@ export function App() {
             isDatahubPage: navigation.isDatahubPage,
             dedicatedPage: navigation.dedicatedPage,
           }}
-          layout={{
-            browserCovered: appCovers,
-            showRightSidebar: panels.showRightSidebar,
-            onSidebarBrowserChange: panels.setSidebarBrowserOpen,
-          }}
+          layout={{ browserCovered: appCovers }}
           chat={{
             displayMessages: agent.displayMessages,
             streamText: agent.streamText,
@@ -499,8 +514,6 @@ export function App() {
           },
             onViewScheduleRun: schedule.viewRun,
             clearViewingScheduleRun: agent.clearViewingScheduleRun,
-            openScheduleDialog: schedule.openDialog,
-            openSchedulePage: () => navigateToPage('schedule'),
           }}
           design={{
             onExportDesign: (format) => void exportDesign(format),
@@ -511,17 +524,10 @@ export function App() {
             onPatchDiagram: (patch) => void agent.patchDiagramDocument(patch),
             onRestoreDiagramRevision: (pageId, revisionId) => void agent.restoreDiagramRevision(pageId, revisionId),
           }}
-          dock={{
-            browserDocked,
-            onDockBrowser: dockAvailable ? dockBrowser : undefined,
-            onCloseDockedBrowser: undockBrowser,
-            onShowDockedBrowser: dockBrowser,
-            onDockPlan: dockAvailable ? dockPlan : undefined,
-            onDockTasks: dockAvailable ? dockTasks : undefined,
-          }}
         />
-        {dockMounted && <WorkspaceDock hidden={!dockShown || !panels.showDock} layout={dock.layout} panes={dockPanes} onLayout={dock.setLayout} renderPane={renderDockPane} />}
-        {mode && sideChat.open && (
+        {dockMounted && <WorkspaceDock hidden={!dockShown || !panels.showDock} kind={isCodeChat ? 'code' : 'cowork'} layout={dock.layout} panes={dockPanes} onLayout={dock.setLayout} onOpenPane={showPane} onClosePanel={() => dock.setPanelOpen(false)} renderPane={renderDockPane} />}
+        {dockAvailable && !(dockShown && panels.showDock) && <PanelRail onOpen={() => dock.setPanelOpen(true)} />}
+        {mode && !sideChatInPanel && sideChat.open && (
           <SideChatPanel chat={sideChat} mode={mode.label} model={agent.state.model}
             mainBusy={agent.processing || (!!agent.state.processing && !sideChat.busy)} sessionName={agent.state.sessionName ?? ''}
             mainTakesFiles={mainChatTakesFiles(agent.state.agentMode)} />

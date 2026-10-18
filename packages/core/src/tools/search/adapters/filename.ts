@@ -2,6 +2,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { minimatch } from 'minimatch';
 import { SearchAdapter, SearchResult } from '../../../types/search.js';
+import type { Workspace } from '../../../workspace/Workspace.js';
 
 export class FilenameSearchAdapter implements SearchAdapter {
   name = 'filename';
@@ -90,7 +91,8 @@ export class SymbolSearchAdapter implements SearchAdapter {
     root: string,
     globPattern: string = '*',
     maxResults: number = 100,
-    caseSensitive: boolean = false
+    caseSensitive: boolean = false,
+    workspace?: Workspace
   ): Promise<SearchResult[]> {
     const results: SearchResult[] = [];
     const q = caseSensitive ? query : query.toLowerCase();
@@ -106,6 +108,8 @@ export class SymbolSearchAdapter implements SearchAdapter {
       for (const entry of entries) {
         const fullPath = path.join(dir, entry.name);
         const relPath = path.relative(root, fullPath);
+
+        if (workspace?.isIgnored(fullPath)) continue;
 
         if (
           entry.name.startsWith('.') ||

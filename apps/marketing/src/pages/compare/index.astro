@@ -1,0 +1,331 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import SiteHeader from '../../components/SiteHeader.astro';
+import SiteFooter from '../../components/SiteFooter.astro';
+import Verdict from '../../components/Verdict.astro';
+import { categories, tools, sources, checkedOn } from '../../../content/compare.mjs';
+
+type Verdicts = 'yes' | 'partial' | 'no' | 'unclear' | 'soon' | 'text';
+interface Cell { v: Verdicts; n?: string }
+
+const eyebrow = 'text-[11px] font-semibold uppercase tracking-[0.18em] text-moss';
+const wrap = 'mx-auto w-[min(1200px,calc(100%-40px))] md:w-[min(1200px,calc(100%-64px))]';
+const serif = 'font-serif font-normal italic tracking-[-0.04em]';
+const h2 = 'm-0 mt-4 font-display text-[clamp(30px,4.2vw,50px)] font-semibold leading-[1.06] tracking-[-0.045em]';
+
+/** Number used for "who is ahead": unclear and text rows never count for either side. */
+const score = (v: Verdicts): number | null => (v === 'yes' ? 1 : v === 'partial' ? 0.5 : v === 'no' || v === 'soon' ? 0 : null);
+
+const rows = categories.flatMap((c) => c.rows.map((r) => ({ ...r, category: c.id })));
+const scored = rows.filter((r) => (r.cells as Record<string, Cell>).flexcrew.v !== 'text');
+
+const summary = tools.map((t) => {
+  const counts = { yes: 0, partial: 0, no: 0, unclear: 0, soon: 0 };
+  for (const r of scored) counts[(r.cells as Record<string, Cell>)[t.id].v as keyof typeof counts]++;
+  return { ...t, counts };
+});
+
+/**
+ * Rows where FlexCrew says yes and no other tool clearly does. `alsoPartly` lists rows where a
+ * rival has only a thin version (Codex's floating pet is not a progress and approvals companion),
+ * which is still a fair thing to show as a FlexCrew strength.
+ */
+const alsoPartly = ['floating'];
+const onlyUs = scored.filter((r) => {
+  const cells = r.cells as Record<string, Cell>;
+  if (cells.flexcrew.v !== 'yes') return false;
+  const others = tools.filter((t) => !t.us).map((t) => cells[t.id].v);
+  return others.every((v) => ['no', 'unclear'].includes(v)) || (alsoPartly.includes(r.id) && others.every((v) => v !== 'yes'));
+});
+const rivals = tools.filter((t) => !t.us);
+---
+
+<BaseLayout
+  title="FlexCrew vs ChatGPT Codex, Claude Desktop, Cursor, Antigravity, Windsurf and Copilot"
+  description="An honest, row-by-row comparison of FlexCrew with ChatGPT Codex, Claude Desktop, Cursor, Google Antigravity, Windsurf and GitHub Copilot, including where the others are the better choice."
+  bodyClass="bg-paper font-sans text-ink antialiased"
+>
+  <a href="#table" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:bg-ink focus:px-4 focus:py-2 focus:text-paper">Skip to the table</a>
+  <SiteHeader current="compare" />
+
+  <main id="main">
+    <!-- HERO -->
+    <section class="relative overflow-hidden">
+      <div class="pointer-events-none absolute inset-0 -z-10" aria-hidden="true">
+        <div class="absolute -top-32 left-1/2 h-[480px] w-[820px] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgb(237_99_60/0.2),transparent)]"></div>
+        <div class="absolute inset-0 bg-[radial-gradient(rgb(36_39_32/0.1)_1px,transparent_1px)] [background-size:26px_26px] [mask-image:linear-gradient(to_bottom,black,transparent_75%)]"></div>
+      </div>
+      <div class={`${wrap} pb-10 pt-16 text-center md:pt-24`}>
+        <p class={`m-0 ${eyebrow}`}>The honest comparison</p>
+        <h1 class="mx-auto m-0 mt-5 max-w-4xl font-display text-[clamp(40px,6.6vw,84px)] font-semibold leading-[1] tracking-[-0.055em]">
+          FlexCrew next to <span class={`${serif} text-brand`}>the tools you know.</span>
+        </h1>
+        <p class="mx-auto mt-6 max-w-2xl text-lg leading-relaxed text-muted">
+          {rows.length} capabilities across ChatGPT Codex, Claude Desktop, Cursor, Google Antigravity, Windsurf and GitHub Copilot. Checked against FlexCrew’s own code and each vendor’s public documentation in {checkedOn}. Where we are behind, it says so.
+        </p>
+        <div class="mt-8 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-muted" aria-label="Legend">
+          <span class="inline-flex items-center gap-2"><Verdict v="yes" size="sm" />Yes</span>
+          <span class="inline-flex items-center gap-2"><Verdict v="partial" size="sm" />Partly</span>
+          <span class="inline-flex items-center gap-2"><Verdict v="no" size="sm" />No</span>
+          <span class="inline-flex items-center gap-2"><Verdict v="unclear" size="sm" />Not clearly documented</span>
+          <span class="inline-flex items-center gap-2"><Verdict v="soon" />Planned</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- SCOREBOARD -->
+    <section class={`${wrap} pb-10`} aria-labelledby="coverage-title">
+      <h2 id="coverage-title" class="sr-only">Confirmed capabilities per tool</h2>
+      <ul class="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-7">
+        {summary.map((t) => (
+          <li class={`rounded-2xl border p-4 ${t.us ? 'border-brand/40 bg-brand-soft/50' : 'border-line bg-card'}`}>
+            <p class="m-0 flex items-center justify-between gap-2 font-display text-sm font-semibold tracking-tight">
+              {t.short}
+              {t.us && <span class="rounded-full bg-brand px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-white">Us</span>}
+            </p>
+            <p class="m-0 mt-3 font-display text-3xl font-semibold tracking-[-0.05em]">{t.counts.yes}<span class="text-base font-normal text-muted"> of {scored.length}</span></p>
+            <div class="mt-3 flex h-1.5 gap-px overflow-hidden rounded-full bg-ink/10" role="img" aria-label={`${t.name}: ${t.counts.yes} yes, ${t.counts.partial} partly, ${t.counts.unclear} not clearly documented, out of ${scored.length}`}>
+              <div class={t.us ? 'bg-brand' : 'bg-moss'} style={`width:${(t.counts.yes / scored.length) * 100}%`}></div>
+              <div class="bg-[#d9a441]" style={`width:${(t.counts.partial / scored.length) * 100}%`}></div>
+              <div class="bg-ink/20" style={`width:${(t.counts.unclear / scored.length) * 100}%`}></div>
+            </div>
+            <p class="m-0 mt-3 text-[11px] leading-snug text-muted">{t.counts.yes} yes · {t.counts.partial} partly · {t.counts.unclear} unclear</p>
+          </li>
+        ))}
+      </ul>
+      <p class="mt-4 max-w-3xl text-xs leading-relaxed text-muted">
+        These are plain counts of the rows below, with the grey part showing what we could not confirm from public documentation. We chose the rows, and many are things FlexCrew does, so this is not a benchmark of which tool is better. Use it to see the shape of each product, then read the rows that matter to you.
+      </p>
+    </section>
+
+    <!-- CONTROLS + TABLE -->
+    <section id="table" class={wrap} aria-labelledby="table-title" data-compare>
+      <h2 id="table-title" class="sr-only">Comparison table</h2>
+
+      <div class="mb-4 flex flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl border border-line bg-card p-3">
+        <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Compare FlexCrew with">
+          <span class="mr-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">Compare with</span>
+          <button type="button" data-vs="all" aria-pressed="true" class="rounded-full border border-line px-3 py-1.5 text-xs font-semibold transition hover:border-ink/40 aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-paper">Everyone</button>
+          {rivals.map((t) => (
+            <button type="button" data-vs={t.id} aria-pressed="false" class="rounded-full border border-line px-3 py-1.5 text-xs font-semibold transition hover:border-ink/40 aria-pressed:border-ink aria-pressed:bg-ink aria-pressed:text-paper">{t.short}</button>
+          ))}
+        </div>
+        <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Filter by area">
+          <span class="mr-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted">Area</span>
+          <button type="button" data-cat="all" aria-pressed="true" class="rounded-full border border-line px-3 py-1.5 text-xs font-semibold transition hover:border-ink/40 aria-pressed:border-moss aria-pressed:bg-moss aria-pressed:text-white">All</button>
+          {categories.map((c) => (
+            <button type="button" data-cat={c.id} aria-pressed="false" class="rounded-full border border-line px-3 py-1.5 text-xs font-semibold transition hover:border-ink/40 aria-pressed:border-moss aria-pressed:bg-moss aria-pressed:text-white">{c.title}</button>
+          ))}
+        </div>
+        <div class="ml-auto flex flex-wrap items-center gap-4 text-xs font-medium">
+          <label class="inline-flex cursor-pointer items-center gap-2"><input type="checkbox" data-diff class="size-4 accent-[#ed633c]" />Only differences</label>
+          <label class="inline-flex cursor-pointer items-center gap-2"><input type="checkbox" data-details checked class="size-4 accent-[#ed633c]" />Show details</label>
+        </div>
+      </div>
+
+      <p id="vs-summary" hidden class="mb-4 rounded-2xl border border-brand/30 bg-brand-soft/50 px-5 py-4 text-sm leading-relaxed" role="status"></p>
+
+      <div class="relative overflow-x-auto rounded-3xl border border-line bg-card lg:overflow-visible">
+        <table class="w-full border-separate border-spacing-0 text-left max-sm:block sm:data-[mode=all]:min-w-[980px] lg:data-[mode=all]:min-w-0" data-table data-mode="all">
+          <caption class="sr-only">Capabilities of FlexCrew and six alternatives, one row per capability.</caption>
+          <thead class="max-sm:hidden">
+            <tr>
+              <th scope="col" class="sticky left-0 top-[72px] z-20 w-[22%] min-w-[140px] border-b sm:min-w-[210px] border-line bg-card p-4 text-[11px] font-semibold uppercase tracking-[0.16em] text-muted lg:rounded-tl-3xl">Capability</th>
+              {tools.map((t) => (
+                <th scope="col" data-col={t.id} class={`sticky top-[72px] z-10 border-b border-line p-4 text-center align-bottom ${t.us ? 'bg-[#fdeee8]' : 'bg-card'}`}>
+                  <span class={`block font-display text-base font-semibold tracking-tight ${t.us ? 'text-brand' : ''}`}>{t.name}</span>
+                  <span class="mt-1 block text-[11px] font-normal leading-snug text-muted">{t.kind}</span>
+                </th>
+              ))}
+            </tr>
+          </thead>
+          {categories.map((c) => (
+            <tbody data-cat-group={c.id} class="max-sm:block">
+              <tr data-cat-row={c.id} class="max-sm:block">
+                <th scope="colgroup" colspan={tools.length + 1} class="block border-b border-line bg-paper-2 px-4 py-3 text-left sm:table-cell">
+                  <span class="font-display text-lg font-semibold tracking-[-0.03em]">{c.title}</span>
+                  <span class="ml-3 text-xs font-normal text-muted">{c.blurb}</span>
+                </th>
+              </tr>
+              {c.rows.map((r) => {
+                const cells = r.cells as Record<string, Cell>;
+                return (
+                  <tr data-row class="max-sm:block max-sm:border-b max-sm:border-line max-sm:px-4 max-sm:py-5" data-cat={c.id} data-text={(r.label + ' ' + (r.help ?? '')).toLowerCase()} data-scores={tools.map((t) => score(cells[t.id].v) ?? 'x').join(',')}>
+                    <th scope="row" class="sticky left-0 z-[5] border-b border-line bg-card p-4 align-top max-sm:static max-sm:block max-sm:border-0 max-sm:p-0 max-sm:pb-3">
+                      <span class="block text-sm font-semibold leading-snug">{r.label}</span>
+                      <span class="mt-1 block text-[12px] font-normal leading-snug text-muted">{r.help}</span>
+                      {(r as any).win && <span class="mt-2 inline-block rounded-full bg-[#fbf0d4] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#8a6416]">FlexCrew trails here</span>}
+                    </th>
+                    {tools.map((t) => {
+                      const cell = cells[t.id];
+                      return (
+                        <td data-col={t.id} class={`border-b border-line p-3 text-center align-top max-sm:flex max-sm:items-start max-sm:gap-3 max-sm:rounded-xl max-sm:border-0 max-sm:px-3 max-sm:py-2.5 max-sm:text-left ${t.us ? 'bg-[#fdeee8]/60' : ''}`}>
+                          <span class="hidden w-[84px] shrink-0 pt-0.5 text-xs font-semibold text-ink max-sm:block">{t.short}</span>
+                          <div class="flex flex-col items-center gap-1.5 max-sm:flex-1 max-sm:items-start">
+                            {cell.v !== 'text' && <Verdict v={cell.v} />}
+                            {cell.n && <span data-note class={`${cell.v === 'text' ? 'text-[13px] font-medium' : 'text-[11.5px]'} block max-w-[26ch] leading-snug text-muted max-sm:max-w-none`}>{cell.n}</span>}
+                          </div>
+                        </td>
+                      );
+                    })}
+                  </tr>
+                );
+              })}
+            </tbody>
+          ))}
+        </table>
+      </div>
+      <p id="empty" hidden class="mt-6 text-center text-sm text-muted">No rows match. Try another area or turn off “Only differences”.</p>
+    </section>
+
+    <!-- ONLY IN FLEXCREW -->
+    <section class="mt-24 bg-forest py-20 text-[#eff1e7]">
+      <div class={wrap}>
+        <p class="m-0 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#9eae8d]">Only in FlexCrew</p>
+        <h2 class={`${h2} max-w-3xl`}>What no other tool in this table <span class={`${serif} text-[#e6aa7a]`}>clearly offers.</span></h2>
+        <ul class="m-0 mt-10 grid list-none gap-3 p-0 sm:grid-cols-2 lg:grid-cols-3">
+          {onlyUs.map((r) => (
+            <li class="rounded-2xl border border-forest-line bg-forest-2 p-5">
+              <p class="m-0 font-display text-lg font-semibold tracking-[-0.03em] text-white">{r.label}</p>
+              <p class="m-0 mt-2 text-[13px] leading-relaxed text-[#a6b09c]">{(r.cells as Record<string, Cell>).flexcrew.n}</p>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+
+    <!-- CHOOSE FLEXCREW -->
+    <section class="py-24">
+      <div class={`${wrap} grid gap-12 lg:grid-cols-[0.9fr_1.1fr] lg:items-center`}>
+        <div>
+          <p class={`m-0 ${eyebrow}`}>Is it for you?</p>
+          <h2 class={h2}>Choose FlexCrew <span class={`${serif} text-brand`}>if you want…</span></h2>
+          <p class="mt-5 max-w-md text-sm leading-relaxed text-muted">FlexCrew is an agent workspace, not a code editor, and it does not host agents for you. Rows marked “FlexCrew trails here” in the table show exactly where.</p>
+        </div>
+        <ul class="m-0 grid list-none gap-3 p-0">
+          {[
+            ['Any model, any time', 'Cloud, local or a vendor CLI you already pay for, switched per chat with no vendor account.'],
+            ['Several tasks at once, safely', 'Parallel chats in their own worktrees, and a model race when you are not sure which model fits.'],
+            ['Control you can feel', 'Five permission modes with a safety-checked Auto, spending limits that pause a chat, and rewind.'],
+            ['Work that goes past code', 'Cowork, Design, Diagram, DataHub and Finance in the same app as your coding agent.'],
+          ].map(([title, body]) => (
+            <li class="flex gap-4 rounded-2xl border border-line bg-card p-5">
+              <Verdict v="yes" />
+              <div>
+                <p class="m-0 font-display text-lg font-semibold tracking-[-0.03em]">{title}</p>
+                <p class="m-0 mt-1 text-sm leading-relaxed text-muted">{body}</p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+
+    <!-- METHOD -->
+    <section class="border-t border-line bg-paper-2 py-14">
+      <div class={`${wrap} max-w-3xl`}>
+        <h2 class="m-0 font-display text-2xl font-semibold tracking-[-0.04em]">How we compared</h2>
+        <ul class="m-0 mt-4 flex list-none flex-col gap-3 p-0 text-sm leading-relaxed text-muted">
+          <li>FlexCrew’s column was checked against the project itself. The others come from each vendor’s public docs in {checkedOn}. We did not run their products head to head.</li>
+          <li>“Partly” means a narrower version exists, for example one Git host instead of five.</li>
+          <li>“?” means we found no reliable public answer. We would rather show a “?” than guess.</li>
+        </ul>
+        <details class="group mt-6 border-0 p-0">
+          <summary class="inline-flex cursor-pointer list-none items-center gap-2 text-sm font-semibold hover:text-brand">
+            <div>Show sources ({sources.length})</div>
+            <div class="text-moss transition group-open:rotate-45" aria-hidden="true">+</div>
+          </summary>
+          <ul class="m-0 mt-4 grid list-none gap-2 p-0 text-sm sm:grid-cols-2">
+            {sources.map((s) => (
+              <li><a href={s.href} target="_blank" rel="noopener noreferrer" class="text-ink/80 underline decoration-line underline-offset-4 transition hover:text-brand hover:decoration-brand">{s.label} ↗</a></li>
+            ))}
+          </ul>
+        </details>
+      </div>
+    </section>
+
+    <!-- CTA -->
+    <section class={`${wrap} py-20`}>
+      <div class="flex flex-wrap items-center justify-between gap-6 rounded-3xl border border-line bg-card p-8 md:p-12">
+        <div class="max-w-xl">
+          <h2 class="m-0 font-display text-3xl font-semibold leading-tight tracking-[-0.045em]">See what each piece actually does.</h2>
+          <p class="m-0 mt-3 text-[15px] leading-relaxed text-muted">Every capability above has a guide with screenshots and the details of how it works.</p>
+        </div>
+        <a href="/features/" class="inline-flex items-center gap-3 rounded-full bg-ink px-6 py-3.5 text-sm font-semibold text-paper transition hover:-translate-y-0.5">Explore the features <span aria-hidden="true">→</span></a>
+      </div>
+    </section>
+  </main>
+
+  <SiteFooter />
+
+  <script is:inline>
+    (function () {
+      var root = document.querySelector('[data-compare]');
+      if (!root) return;
+      var ids = Array.prototype.map.call(root.querySelectorAll('thead [data-col]'), function (th) { return th.dataset.col; });
+      var names = {};
+      root.querySelectorAll('thead [data-col]').forEach(function (th) { names[th.dataset.col] = th.querySelector('span').textContent; });
+      var state = { vs: 'all', cat: 'all', diff: false, details: true };
+      var summary = root.querySelector('#vs-summary');
+      var table = root.querySelector('[data-table]');
+      var empty = root.querySelector('#empty');
+
+      function visibleCols() { return state.vs === 'all' ? ids : ['flexcrew', state.vs]; }
+
+      function apply() {
+        var cols = visibleCols();
+        // Two columns fit a phone without sideways scrolling; seven need it.
+        table.dataset.mode = state.vs === 'all' ? 'all' : 'duel';
+        root.querySelectorAll('[data-col]').forEach(function (el) { el.hidden = cols.indexOf(el.dataset.col) === -1; });
+        root.querySelectorAll('[data-note]').forEach(function (el) { el.hidden = !state.details; });
+        var ahead = 0, behind = 0, tied = 0, shown = 0;
+        var idx = cols.map(function (c) { return ids.indexOf(c); });
+        root.querySelectorAll('[data-row]').forEach(function (row) {
+          var s = row.dataset.scores.split(',');
+          var vals = idx.map(function (i) { return s[i] === 'x' ? null : parseFloat(s[i]); });
+          var comparable = vals.filter(function (v) { return v !== null; });
+          var same = comparable.length < 2 || comparable.every(function (v) { return v === comparable[0]; });
+          var hide = (state.cat !== 'all' && row.dataset.cat !== state.cat) || (state.diff && same);
+          row.hidden = hide;
+          if (!hide) shown++;
+          // The tally ignores "Only differences", otherwise ties would always read as zero.
+          if (state.vs !== 'all' && (state.cat === 'all' || row.dataset.cat === state.cat) && vals[0] !== null && vals[1] !== null) {
+            if (vals[0] > vals[1]) ahead++; else if (vals[0] < vals[1]) behind++; else tied++;
+          }
+        });
+        root.querySelectorAll('[data-cat-group]').forEach(function (g) {
+          var any = g.querySelectorAll('[data-row]:not([hidden])').length > 0;
+          g.querySelector('[data-cat-row]').hidden = !any;
+        });
+        empty.hidden = shown > 0;
+        if (state.vs === 'all') { summary.hidden = true; }
+        else {
+          summary.hidden = false;
+          summary.innerHTML = 'Across the rows in this area, <strong>FlexCrew is ahead on ' + ahead + '</strong>, <strong>' + names[state.vs] + ' is ahead on ' + behind + '</strong> and they are level on ' + tied + '. Rows marked with a “?” are left out of the count.';
+        }
+      }
+
+      function pressed(selector, key, value) {
+        root.querySelectorAll(selector).forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset[key] === value)); });
+      }
+
+      root.querySelectorAll('[data-vs]').forEach(function (b) {
+        b.addEventListener('click', function () {
+          state.vs = b.dataset.vs; pressed('[data-vs]', 'vs', state.vs);
+          history.replaceState(null, '', state.vs === 'all' ? location.pathname : '#vs-' + state.vs);
+          apply();
+        });
+      });
+      root.querySelectorAll('[data-cat]').forEach(function (b) {
+        if (b.tagName !== 'BUTTON') return;
+        b.addEventListener('click', function () { state.cat = b.dataset.cat; pressed('button[data-cat]', 'cat', state.cat); apply(); });
+      });
+      root.querySelector('[data-diff]').addEventListener('change', function (e) { state.diff = e.target.checked; apply(); });
+      root.querySelector('[data-details]').addEventListener('change', function (e) { state.details = e.target.checked; apply(); });
+
+      var m = location.hash.match(/^#vs-(.+)$/);
+      if (m && ids.indexOf(m[1]) > 0) { state.vs = m[1]; pressed('[data-vs]', 'vs', state.vs); }
+      apply();
+    })();
+  </script>
+</BaseLayout>

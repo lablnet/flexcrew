@@ -167,3 +167,28 @@ describe('buildFlexCrewGlobalSkill', () => {
   });
 });
 
+describe('skills prompt on small context windows', () => {
+  it('recognises small windows only', async () => {
+    const { isSmallContextWindow } = await import('../../../../src/services/skills/SkillCatalogPrompt.js');
+    expect(isSmallContextWindow(32_768)).toBe(true);
+    expect(isSmallContextWindow(128_000)).toBe(false);
+    expect(isSmallContextWindow(0)).toBe(false);
+  });
+
+  it('drops the repeated tool list from the guide but keeps the skill rules', async () => {
+    const { buildFlexCrewGlobalSkill } = await import('../../../../src/services/skills/GlobalSkillBuilder.js');
+    const full = buildFlexCrewGlobalSkill('coding');
+    const compact = buildFlexCrewGlobalSkill('coding', true);
+    expect(compact.length).toBeLessThan(full.length);
+    expect(compact).not.toContain('`read_file`');
+    expect(compact).toContain('`use_skill`');
+  });
+
+  it('shortens the catalog to its compact budget and points at search_skills', async () => {
+    const { COMPACT_CATALOG_CHAR_BUDGET } = await import('../../../../src/services/skills/SkillCatalogPrompt.js');
+    const skills = Array.from({ length: 60 }, (_, i) => ({ name: `skill-${i}`, path: `/s${i}`, description: 'Does a fairly long and detailed thing for the user '.repeat(2) }));
+    const prompt = buildSkillCatalogPrompt(skills, COMPACT_CATALOG_CHAR_BUDGET);
+    expect(prompt.length).toBeLessThan(COMPACT_CATALOG_CHAR_BUDGET + 600);
+    expect(prompt).toContain('search_skills');
+  });
+});

@@ -1,0 +1,110 @@
+{
+  "TypeScript": {
+    "recall": 1,
+    "precision": 1,
+    "kindAccuracy": 1,
+    "spanAccuracy": 1
+  },
+  "JavaScript": {
+    "recall": 1,
+    "precision": 1,
+    "kindAccuracy": 1,
+    "spanAccuracy": 1
+  },
+  "Python": {
+    "recall": 1,
+    "precision": 1,
+    "kindAccuracy": 1,
+    "spanAccuracy": 1
+  },
+  "PHP": {
+    "recall": 1,
+    "precision": 1,
+    "kindAccuracy": 1,
+    "spanAccuracy": 1
+  },
+  "Ruby": {
+    "recall": 1,
+    "precision": 1,
+    "kindAccuracy": 1,
+    "spanAccuracy": 1
+  },
+  "Swift": {
+    "recall": 1,
+    "precision": 1,
+    "kindAccuracy": 1,
+    "spanAccuracy": 1
+  },
+  "Dart": {
+    "recall": 1,
+    "precision": 1,
+    "kindAccuracy": 1,
+    "spanAccuracy": 1
+  },
+  "Rust": {
+    "recall": 1,
+    "precision": 1,
+    "kindAccuracy": 1,
+    "spanAccuracy": 1
+  },
+  "C": {
+    "recall": 1,
+    "precision": 1,
+    "kindAccuracy": 1,
+    "spanAccuracy": 1
+  },
+  "C++": {
+    "recall": 1,
+    "precision": 1,
+    "kindAccuracy": 1,
+    "spanAccuracy": 1
+  },
+  "Go": {
+    "recall": 1,
+    "precision": 1,
+    "kindAccuracy": 1,
+    "spanAccuracy": 1
+  },
+  "Haskell": {
+    "recall": 1,
+    "precision": 1,
+    "kindAccuracy": 1,
+    "spanAccuracy": 1
+  },
+  "R": {
+    "recall": 1,
+    "precision": 1,
+    "kindAccuracy": 1,
+    "spanAccuracy": 1
+  },
+  "Java": {
+    "recall": 1,
+    "precision": 1,
+    "kindAccuracy": 1,
+    "spanAccuracy": 1
+  },
+  "C#": {
+    "recall": 1,
+    "precision": 1,
+    "kindAccuracy": 1,
+    "spanAccuracy": 1
+  },
+  "Kotlin": {
+    "recall": 1,
+    "precision": 1,
+    "kindAccuracy": 1,
+    "spanAccuracy": 1
+  },
+  "Scala": {
+    "recall": 1,
+    "precision": 1,
+    "kindAccuracy": 1,
+    "spanAccuracy": 1
+  },
+  "Lua": {
+    "recall": 1,
+    "precision": 1,
+    "kindAccuracy": 1,
+    "spanAccuracy": 1
+  }
+}

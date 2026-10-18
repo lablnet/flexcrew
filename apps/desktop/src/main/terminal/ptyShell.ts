@@ -4,6 +4,7 @@
  * the manager, limits and lifetime stay in core.
  */
 import * as pty from 'node-pty';
+import { privateProcessLaunch } from '@flexcrew/core/services/privacy/processBoundary.js';
 import type { TerminalProcess, TerminalProcessFactory } from '@flexcrew/core/services/terminal/ports.js';
 
 const DEFAULT_SIZE = { cols: 100, rows: 28 };
@@ -17,7 +18,8 @@ export function interactiveShell(env: NodeJS.ProcessEnv, platform: NodeJS.Platfo
 
 export const ptyShellFactory: TerminalProcessFactory = {
   spawn({ cwd, env, cols, rows }): TerminalProcess {
-    const { file, args } = interactiveShell(env);
+    const shell = interactiveShell(env);
+    const { file, args } = privateProcessLaunch(shell.file, shell.args, cwd);
     const child = pty.spawn(file, args, {
       name: 'xterm-256color',
       cols: cols ?? DEFAULT_SIZE.cols,

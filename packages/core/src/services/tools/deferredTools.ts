@@ -26,6 +26,25 @@ export const DEFERRED_TOOL_LIMITS = {
   namesPerCall: 20,
 } as const;
 
+/**
+ * A model with a small context window cannot afford every built-in schema either (a 32k window
+ * spent 71% on tool definitions). When the tools would take at least this share of the window,
+ * everything except `ESSENTIAL_TOOL_NAMES` is deferred, built-in tools included.
+ */
+export const SMALL_WINDOW_TOOL_SHARE = 0.25;
+
+/** Tools always shown in full: reading, searching, editing, running commands and asking the user. */
+export const ESSENTIAL_TOOL_NAMES: ReadonlySet<string> = new Set([
+  'read_file', 'list_files', 'project_tree', 'glob_find', 'text_search', 'symbol_search', 'code_index',
+  'edit_file', 'write_file', 'apply_search_replace', 'run_shell', 'git_status', 'git_diff',
+  'update_todos', 'ask_multiple_choice', 'web_search', 'read_url', 'use_skill',
+]);
+
+/** Whether the whole tool set is too large for the model's context window to carry in full. */
+export function shouldDeferBuiltins(input: { enabled: boolean; contextWindow: number; tokens: number }): boolean {
+  return input.enabled && input.contextWindow > 0 && input.tokens >= input.contextWindow * SMALL_WINDOW_TOOL_SHARE;
+}
+
 /** The tool that loads deferred tools. Present only while tools are deferred. */
 export const LOAD_TOOLS_TOOL_NAME = 'load_tools';
 
@@ -56,7 +75,7 @@ export function deferredToolCatalog(deferred: readonly ToolSummary[]): string {
   const lines = [...deferred].sort((a, b) => a.name.localeCompare(b.name)).map((tool) => `- ${tool.name}${oneLine(tool.description) ? `: ${oneLine(tool.description)}` : ''}`);
   return [
     '## Tools you can load',
-    `These connector and plugin tools are available but not loaded. To use one, call ${LOAD_TOOLS_TOOL_NAME} with its exact name first; it can then be called from your next step and stays loaded for this chat. Load only what the task needs.`,
+    `These tools are available but not loaded. To use one, call ${LOAD_TOOLS_TOOL_NAME} with its exact name first; it can then be called from your next step and stays loaded for this chat. Load only what the task needs.`,
     ...lines,
   ].join('\n');
 }

@@ -18,7 +18,7 @@ export default async function pullRequest(t) {
   assert.equal(prView.hostKind, 'unknown', 'A self-hosted name FlexCrew cannot guess is asked about');
   assert.equal(prView.branch, `flexcrew/${S.worktreeChat}`);
   assert.equal(prView.autoFix, false, 'Auto-fix is off until the user turns it on');
-  await evaluate(`document.querySelector('button[aria-label="Changes"]').click()`);
+  await t.openInPanel('Changes');
   await waitFor(() => evaluate(`document.querySelector('section[aria-label="Pull request"]')?.innerText.includes('Push and open page') ?? false`), 'The pull request bar did not appear in Changes');
   await shot('pull-request-bar');
   // The Auto-fix offer is only for an open pull request: none here, so no card; and the status call serves only the chat it names.

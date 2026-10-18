@@ -1,4 +1,5 @@
 import { AppControlManager } from './AppControlManager.js';
+import { assertPrivateCapability } from '../privacy/runtime.js';
 import { nodeDebugPorts, nodeProfileStore, systemClock } from './adapters/nodeHost.js';
 import { nodeProcessLauncher } from './adapters/nodeProcessLauncher.js';
 import { playwrightCdpConnector } from './adapters/playwrightCdpConnector.js';
@@ -12,6 +13,7 @@ let exitHookInstalled = false;
 
 /** The process-wide manager, created with the Playwright and Node adapters on first use. */
 export function getAppControlManager(): AppControlManager {
+  assertPrivateCapability('Controlling external applications');
   if (!manager) {
     manager = new AppControlManager({
       connector: playwrightCdpConnector,

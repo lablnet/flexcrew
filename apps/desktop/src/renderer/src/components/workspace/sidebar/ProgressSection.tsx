@@ -1,7 +1,6 @@
 import { Circle, CircleCheck, Loader2 } from 'lucide-react';
 import type { TaskTodo } from '@flexcrew/core/types/taskTodo.js';
 import { cn } from '@lablnet/ui';
-import { CollapsibleSection } from './CollapsibleSection.js';
 
 function TodoStatusIcon({ status }: { status: TaskTodo['status'] }) {
   if (status === 'completed') {
@@ -63,24 +62,4 @@ export function TodoList({ todos, className = 'max-h-56 overflow-y-auto space-y-
 export function progressTitle(todos: TaskTodo[]): string {
   const completed = todos.filter((t) => t.status === 'completed').length;
   return todos.length > 0 ? `Progress (${completed}/${todos.length})` : 'Progress';
-}
-
-interface ProgressSectionProps {
-  todos: TaskTodo[];
-  /** Move the list into the dock beside the chat. */
-  onDock?: () => void;
-}
-
-export function ProgressSection({ todos, onDock }: ProgressSectionProps) {
-  return (
-    <CollapsibleSection title={progressTitle(todos)}>
-      <TodoList todos={todos} />
-      {onDock && (
-        <button type="button" onClick={onDock} aria-label="Dock plan beside chat" title="Keep the plan open beside the chat"
-          className="mt-1 w-full cursor-pointer rounded-lg border-0 bg-transparent py-1.5 text-micro font-medium text-brand-lighter transition hover:bg-white/[0.06]">
-          Dock beside chat
-        </button>
-      )}
-    </CollapsibleSection>
-  );
 }

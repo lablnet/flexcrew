@@ -1,4 +1,6 @@
 import * as path from 'path';
+import { assertPrivacyNotRestarting } from './privacy/privacyHost.js';
+import { assertPrivateIpcChannel } from './privacy/ipcPolicy.js';
 import { isInsideFolder } from './pathContainment.js';
 import { ipcMain, type IpcMainInvokeEvent } from 'electron';
 import { assertApplicationSender } from './ipcSecurity.js';
@@ -79,6 +81,8 @@ export function registerIpcHandlers(getPrimaryWindow?: () => BrowserWindow | nul
   const handle = (channel: string, handler: (event: IpcMainInvokeEvent, ...args: any[]) => any) => {
     ipcMain.handle(channel, (event, ...args) => {
       assertApplicationSender(event, channel);
+      assertPrivacyNotRestarting();
+      assertPrivateIpcChannel(channel);
       return handler(event, ...args);
     });
   };

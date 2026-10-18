@@ -35,6 +35,7 @@ import { setBackgroundBrowser } from '@flexcrew/core/services/browser/background
 import { backgroundBrowserHost } from './browser/backgroundBrowserHost.js';
 import { loadPersistedBackgroundTasks } from '@flexcrew/core/services/tasks/taskManager.js';
 import { persistBackgroundWork } from '@flexcrew/core/services/agent/backgroundWorkFiles.js';
+import { configureCodeIndexParseWorker, shutdownCodeIndexes } from '@flexcrew/core/services/codeIndex/runtime.js';
 import { installMediaPermissionHandlers } from './voice/voicePermissions.js';
 import { crewWindowManager } from './crew/crewWindow.js';
 import { disposeVoiceRuntimes } from './ipc/voiceHandlers.js';
@@ -52,7 +53,11 @@ import { createDeepLinkQueue, openDeepLink } from './deepLinks.js';
 import { screenshotShortcut, syncScreenshotShortcut } from './capture/captureHost.js';
 import { createDesktopDeepLinkDeps } from './deepLinkHost.js';
 import { DEEP_LINK_SCHEME, findDeepLinkArgument } from '../shared/deepLinks.js';
+import { installDesktopPrivacy, startDesktopPrivacy } from './privacy/privacyHost.js';
+import { privateBrowserProxy } from './privacy/browserProxy.js';
+import { privacyConfiguration } from '@flexcrew/core/services/privacy/runtime.js';
 
+installDesktopPrivacy();
 configureBrowserNetwork(app);
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -207,19 +212,28 @@ if (!existsSync(currentUserData) && existsSync(legacyUserData)) {
   app.setPath('userData', legacyUserData);
 }
 
-app.whenReady().then(() => {
+app.whenReady().then(async () => {
   if (!ownsInstance) return;
+  await startDesktopPrivacy();
   electronApp.setAppUserModelId('com.flexcrew.desktop');
   installMediaPermissionHandlers();
   configureLocalSpeechPaths({ packaged: app.isPackaged, resourcesPath: process.resourcesPath, devBinRoot: join(app.getAppPath(), '..', '..', 'native', 'voice-stt', 'bin') });
   voicePresenceBus.setTargetProvider(() => [getPrimaryWebContents(), crewWindowManager.webContents]);
   registerDiagramRenderBridge();
   registerIpcHandlers(getPrimaryWindow);
-  chromeBridgeServer.start();
+  if (!privacyConfiguration().privateMode) chromeBridgeServer.start();
   // Reconcile background tasks from a previous run so still-running ones reappear.
   // What chats were still to be told, and the wake-ups they were waiting for, when the app last closed.
   // Restored before the commands of that run are settled, so a command that ended meanwhile is saved too.
   persistBackgroundWork();
+  // Core is bundled into this file, so its parse worker is the entry built beside it.
+  // Node worker_threads cannot read inside app.asar, so packaged builds point to app.asar.unpacked.
+  const workerUrl = new URL('./codeIndexWorker.js', import.meta.url);
+  configureCodeIndexParseWorker(
+    app.isPackaged && workerUrl.href.includes('.asar/')
+      ? new URL(workerUrl.href.replace('.asar/', '.asar.unpacked/'))
+      : workerUrl,
+  );
   loadPersistedBackgroundTasks();
 
   app.on('browser-window-created', (_, window) => {
@@ -285,6 +299,7 @@ app.on('before-quit', event => {
 });
 
 function runShutdowns(): void {
+  privateBrowserProxy.dispose();
   scheduleRuntime?.stop();
   logWatchHost.stop();
   chromeBridgeServer.stop();
@@ -299,4 +314,5 @@ function runShutdowns(): void {
   dataHubBrowser.dispose();
   screenshotShortcut.dispose();
   disposeVoiceRuntimes();
+  void shutdownCodeIndexes().catch(() => undefined);
 }

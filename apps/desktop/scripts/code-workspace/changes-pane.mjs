@@ -17,7 +17,7 @@ export default async function changesPane(t) {
   assert.equal(plannedChange.before, null);
   assert.equal(plannedChange.after, readFileSync(planned, 'utf8'));
 
-  await evaluate(`document.querySelector('button[aria-label="Changes"]').click()`);
+  await t.openInPanel('Changes');
   await waitFor(() => evaluate(`!!document.querySelector('nav[aria-label="Changed files"] button')`), 'The Changes pane did not list files');
   await evaluate(`Array.from(document.querySelectorAll('nav[aria-label="Changed files"] button')).find(b => b.title === 'planned.txt').click()`);
   await waitFor(() => evaluate(`!!document.querySelector('.monaco-diff-editor .editor.modified .view-line')`), 'The diff did not render');
@@ -44,7 +44,7 @@ export default async function changesPane(t) {
     if (await evaluate(`document.querySelector('textarea[aria-label="Comment"]')?.disabled === false`)) break;
   }
   await waitFor(() => evaluate(`document.querySelector('textarea[aria-label="Comment"]')?.disabled === false`), 'Clicking a line did not enable the comment box');
-  assert.ok(await evaluate(`document.querySelector('[role="dialog"]').innerText.includes('Comment on planned.txt:1')`), 'The comment must name the file and line');
+  assert.ok(await evaluate(`document.querySelector('section[aria-label="Changes"]').innerText.includes('Comment on planned.txt:1')`), 'The comment must name the file and line');
   // Type the note the way React sees typing.
   await evaluate(`(() => { const box = document.querySelector('textarea[aria-label="Comment"]'); Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set.call(box, 'Please add a heading here.'); box.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
   await clickButton('Add comment');
@@ -61,6 +61,9 @@ export default async function changesPane(t) {
   assert.ok(String(review.content).includes('**planned.txt:1**') && String(review.content).includes('Please add a heading here.'));
   assert.ok(String(review.content).includes(readFileSync(planned, 'utf8').split('\n')[0]), 'The message must quote the line');
   assert.ok(S.state.messages.some(m => String(m.content).includes('Thanks, I will add a heading.')), 'The agent must answer the review');
-  assert.equal(await evaluate(`!!document.querySelector('nav[aria-label="Changed files"]')`), false, 'The pane closes after sending');
+  // A tab of the panel stays where it is after sending; closing it is the user's choice.
+  assert.equal(await evaluate(`!!document.querySelector('nav[aria-label="Changed files"]')`), true, 'The Changes tab stays open after sending');
+  await evaluate(`document.querySelector('aside[aria-label="Docked panes"] button[aria-label="Close changes"]').click(); true`);
+  await waitFor(() => evaluate(`!document.querySelector('nav[aria-label="Changed files"]')`), 'Closing the Changes tab did not close it');
   step('changes pane: lists what the chat changed, a line comment is sent as one message with file:line and the quoted line');
 }

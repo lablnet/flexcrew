@@ -7,6 +7,7 @@ import { RailButton } from '@flexcrew/ui';
 import { useRailLabels } from '../../hooks/useRailLabels.js';
 import { cn } from '@lablnet/ui';
 import { RAIL_WIDE_WIDTH, RAIL_WIDTH } from '../../lib/layout/sidePanels.js';
+import { PrivateModeBadge } from './PrivateModeBadge.js';
 
 interface ShellRailProps {
   mainView: MainView;
@@ -59,6 +60,7 @@ export function ShellRail(props: ShellRailProps) {
       <RailButton {...rb} icon={Sparkles} label={props.crewVisible ? 'Hide Desktop Crew' : 'Desktop Crew'} active={props.crewVisible} onClick={props.onToggleCrew} />
       <RailButton {...rb} icon={wide ? ChevronsLeft : ChevronsRight} label={wide ? 'Collapse' : 'Expand'} onClick={() => setWide(!wide)} />
       <RailButton {...rb} icon={Settings} label="Settings" onClick={props.onOpenSettings} />
+      <PrivateModeBadge expanded={wide} />
     </aside>
   );
 }

@@ -144,6 +144,7 @@ vite.config.ts.timestamp-*
 
 # FlexCrew specific
 .flexcrew/
+artifacts/code-index-benchmark/
 
 # Legacy runtime data remains private after the rename.
 .agentbuild/

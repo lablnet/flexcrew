@@ -37,7 +37,9 @@ config files under `/etc`) from any Code or Cowork chat, and each call names the
   `~/.flexcrew-backups/` on the machine (named after the file's path and the time). Not beside the
   file, because services such as nginx load every file in their config folders. Private keys and
   password files are never read. Values that look like passwords or tokens are shown to the agent as
-  `[hidden]`, and edits are applied to the real file, so those values stay as they are.
+  `[hidden]`, and edits are applied to the real file, so those values stay as they are. In the chat
+  the change shows as a card with the file's path and "on <machine>". It has no Open button, because
+  the file is not on this computer.
 - **Root.** The agent tries without sudo first and asks for sudo only when a command lacks rights.
   It always uses `sudo -n`, which never asks for a password. If your sudo needs one, the agent tells
   you to run that step in your own terminal.

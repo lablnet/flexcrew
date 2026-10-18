@@ -60,6 +60,7 @@ export function MessageBubble({ message, streaming, compact = false, onRetry }: 
           filePath={message.meta || parsed.filePath}
           action={parsed.action}
           diffBody={parsed.diffBody}
+          machine={parsed.machine}
         />
       );
     }

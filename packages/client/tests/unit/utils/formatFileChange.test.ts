@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { formatNiceFileChange } from '../../../src/utils/formatFileChange.js';
+import { formatNiceFileChange, parseFileChange } from '../../../src/utils/formatFileChange.js';
 
 describe('formatNiceFileChange', () => {
   it('formats a simple diff with file path', () => {
@@ -85,5 +85,23 @@ describe('formatNiceFileChange', () => {
     const result = formatNiceFileChange(content);
     expect(result).toContain('lib/util.ts');
     expect(result).toContain('[yellow]Edit[/yellow]');
+  });
+});
+
+describe('parseFileChange for a file on a remote machine', () => {
+  it('reads the path and the machine from server_write_file', () => {
+    const parsed = parseFileChange([
+      '[OK] Wrote /var/www/html/index.html on Test box (615 bytes). The previous version is kept at /home/deploy/.flexcrew-backups/x; to undo, copy it back.',
+      '@@ -1 +1 @@',
+      '-<title>Welcome to nginx!</title>',
+      '+<title>Welcome to FlexCrew!</title>',
+    ].join('\n'));
+    expect(parsed.filePath).toBe('/var/www/html/index.html');
+    expect(parsed.machine).toBe('Test box');
+  });
+
+  it('leaves local changes without a machine', () => {
+    expect(parseFileChange('[OK] Wrote src/a.ts (3 bytes)').machine).toBeUndefined();
+    expect(parseFileChange('[OK] Edited src/foo.ts\n@@ -1 +1 @@\n-a\n+b').machine).toBeUndefined();
   });
 });

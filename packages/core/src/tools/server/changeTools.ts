@@ -181,7 +181,7 @@ export class ServerWriteFileTool extends ServerTool<typeof writeSchema> {
     const failed = this.failure(shell, result);
     if (failed) return failed;
     const kept = backup ? ` The previous version is kept at ${backup}; to undo, copy it back.` : '';
-    return `Wrote ${file} on ${shell.machine} (${Buffer.byteLength(after, 'utf8')} bytes).${kept}\n${maskSecrets(diff)}`;
+    return `[OK] Wrote ${file} on ${shell.machine} (${Buffer.byteLength(after, 'utf8')} bytes).${kept}\n${maskSecrets(diff)}`;
   }
 }
 

@@ -2,10 +2,17 @@ import { FileChangeAction, ParsedFileChange } from '../types/message.js';
 
 export type { FileChangeAction, ParsedFileChange } from '../types/message.js';
 
+/** `server_write_file`'s result: "[OK] Wrote <path> on <machine> (<n> bytes)." */
+const REMOTE_WRITE = /^\[OK\] Wrote (\/\S+) on (.+?) \(\d+ bytes\)/;
+
 export function parseFileChange(content: string): ParsedFileChange {
   let filePath = 'unknown file';
+  // A file on a remote machine: its path is the machine's, so it must never be opened as a local file.
+  const remote = REMOTE_WRITE.exec(content);
+  const machine = remote?.[2];
 
   for (const pattern of [
+    REMOTE_WRITE,
     /^\[OK\] (?:Applied proposal|Undid shell edits) [\w-]+: ([^\r\n]+)/,
     /\[OK\] (?:Edited|Wrote) ([^\s(]+)/,
     /for ([^\s]+):/,
@@ -53,7 +60,7 @@ export function parseFileChange(content: string): ParsedFileChange {
   if (hasPlus && !hasMinus) action = 'Add';
   if (hasMinus && !hasPlus) action = 'Delete';
 
-  return { filePath, action, diffBody, hasDiffStructure };
+  return { filePath, action, diffBody, hasDiffStructure, ...(machine ? { machine } : {}) };
 }
 
 export function formatNiceFileChange(content: string): string {

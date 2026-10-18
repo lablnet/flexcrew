@@ -68,6 +68,15 @@ import type { AgentInstance } from '@flexcrew/core/types/agent_instance.js';
 import type { SideChatUpdate } from '../../shared/types/sideChat.js';
 import { PLAN_MODE_DENIAL, canAlwaysAllow, permissionModeDecision } from '@flexcrew/core/services/agent/approvalPolicy.js';
 import { closeAppControlForOwner } from '@flexcrew/core/services/appControl/runtime.js';
+import { PASSWORD_IN_CHAT_REFUSAL, looksLikePasswordShare } from '@flexcrew/core/services/server/passwordShare.js';
+
+/**
+ * A message that hands over a password for a machine never reaches the model (`docs/server-agent.md`).
+ * Throws, so the window keeps the message and shows why; a slash command is not a message.
+ */
+function refusePasswordShare(text: string): void {
+  if (!text.trimStart().startsWith('/') && looksLikePasswordShare(text)) throw new Error(PASSWORD_IN_CHAT_REFUSAL);
+}
 
 export interface SideTurn {
   /** The Side Chat tab this turn belongs to; its approvals and questions show in that tab. */
@@ -782,6 +791,7 @@ export function createDesktopTurns({
      * failed or was stopped, and such a message must not be offered again.
      */
     sendUserMessage: async (text: string, staged?: StagedAttachmentInput[], attachments?: MessageAttachment[]) => {
+      refusePasswordShare(text);
       let accepted = false;
       await trackTurn(() => runTurn(text, staged, attachments, undefined, undefined, undefined, () => { accepted = true; }));
       return accepted;
@@ -794,6 +804,7 @@ export function createDesktopTurns({
     steer(id: string, text: string): boolean {
       const agent = session.boot?.agent;
       if (!agent || !processing || sideTurnActive || localToolTurn || commandTurn) return false;
+      refusePasswordShare(text);
       return addSteering(agent, { id, text });
     },
     /** Take back a message added to the running turn that the agent has not taken yet. */
@@ -801,7 +812,10 @@ export function createDesktopTurns({
       const agent = session.boot?.agent;
       return !!agent && withdrawSteering(agent, id);
     },
-    sendSideMessage: (text: string, side: SideTurn, attachments?: MessageAttachment[]) => runTurn(text, undefined, attachments, side),
+    sendSideMessage: (text: string, side: SideTurn, attachments?: MessageAttachment[]) => {
+      refusePasswordShare(text);
+      return runTurn(text, undefined, attachments, side);
+    },
     editMessage,
     interruptAgent,
     requestCoworkFolderPermission,

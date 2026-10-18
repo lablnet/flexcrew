@@ -14,5 +14,11 @@ export function useIntegrationSettings() {
     finally { setBusy(false); }
   }, []);
   useEffect(() => { void run(() => window.agentApi.getIntegrations()); }, [run]);
-  return { snapshot, busy, error, run };
+  const reloadIntegrations = useCallback(() => run(() => window.agentApi.reloadIntegrations()), [run]);
+  const addPluginDirectory = useCallback(() => run(() => window.agentApi.addPluginDirectory()), [run]);
+  const togglePlugin = useCallback(
+    (root: string, enabled: boolean, revision: number) => run(() => window.agentApi.togglePlugin(root, enabled, revision)),
+    [run],
+  );
+  return { snapshot, busy, error, run, reloadIntegrations, addPluginDirectory, togglePlugin };
 }

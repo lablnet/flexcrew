@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useDataHubCatalogDelete } from '../../hooks/useDataHubDelete.js';
 
 export interface DataHubDeleteTarget {
   kind: 'template' | 'dataset';
@@ -18,31 +18,7 @@ export function DataHubDeleteDialog({
   onClose,
   onDeleted,
 }: DeleteDialogProps) {
-  const [deleting, setDeleting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  /** Delete only after confirmation, reporting errors without discarding the current dialog. */
-  const confirmDelete = async () => {
-    if (!target || deleting) return;
-    setDeleting(true);
-    setError(null);
-    try {
-      if (
-        typeof window.agentApi.deleteDataHubTemplate !== 'function' ||
-        typeof window.agentApi.deleteDataHubDataset !== 'function'
-      )
-        throw new Error(
-          'Restart the desktop app to load the updated delete controls. Reloading the page alone does not update Electron preload.'
-        );
-      if (target.kind === 'template')
-        await window.agentApi.deleteDataHubTemplate(sessionName, target.id);
-      else await window.agentApi.deleteDataHubDataset(sessionName, target.id);
-      onDeleted(target);
-    } catch (error) {
-      setError(error instanceof Error ? error.message : String(error));
-    } finally {
-      setDeleting(false);
-    }
-  };
+  const { deleting, error, confirmDelete } = useDataHubCatalogDelete(target, sessionName, onDeleted);
 
   return (
     <div className="absolute inset-0 z-50 flex items-center justify-center bg-scrim p-6">

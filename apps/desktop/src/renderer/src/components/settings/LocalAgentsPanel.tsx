@@ -1,8 +1,7 @@
-import { useEffect, useState } from 'react';
 import { Button } from '@lablnet/ui';
 import { Check, ExternalLink, RefreshCw, Terminal } from 'lucide-react';
 import { localAgentCatalog, type LocalAgentId, type SettingsSnapshot } from '@flexcrew/core/services/settings/types.js';
-import type { LocalAgentDetection } from '../../../../shared/types/settings.js';
+import { useLocalAgents } from '../../hooks/useLocalAgents.js';
 
 interface LocalAgentsPanelProps {
   snapshot: SettingsSnapshot;
@@ -19,29 +18,7 @@ const signIn: Record<LocalAgentId, string> = {
 };
 
 export function LocalAgentsPanel({ snapshot, disabled, onConnect }: LocalAgentsPanelProps) {
-  const [detection, setDetection] = useState<LocalAgentDetection>();
-  const [error, setError] = useState('');
-  const [scanning, setScanning] = useState(false);
-  const [connecting, setConnecting] = useState<LocalAgentId>();
-  const scan = async () => {
-    setScanning(true);
-    setError('');
-    try { setDetection(await window.agentApi.detectLocalAgents()); }
-    catch { setError('Could not check installed agents. Try scanning again.'); }
-    finally { setScanning(false); }
-  };
-
-  useEffect(() => { void scan(); }, []);
-
-  const connect = async (id: LocalAgentId) => {
-    setConnecting(id);
-    setError('');
-    try { onConnect(await window.agentApi.connectLocalAgent(id)); }
-    catch (failure) { setError(failure instanceof Error ? failure.message : 'Could not connect the local agent.'); }
-    finally { setConnecting(undefined); }
-  };
-
-  const detected = detection?.agents.filter(agent => agent.path).length;
+  const { detection, detected, error, scanning, connecting, scan, connect, openHelp } = useLocalAgents(onConnect);
   return (
     <details className="mb-5 rounded-2xl border border-indigo-400/25 bg-indigo-500/[0.06] p-4">
       <summary className="cursor-pointer font-medium text-white">
@@ -73,7 +50,7 @@ export function LocalAgentsPanel({ snapshot, disabled, onConnect }: LocalAgentsP
               <Button variant="outline" aria-label={`Use ${agent.name}`} disabled={disabled || !!connecting || !path || selected} onClick={() => void connect(agent.id)}>
                 {selected ? <><Check className="mr-1 h-3 w-3" />In use</> : connecting === agent.id ? 'Checking CLI…' : 'Use this CLI'}
               </Button>
-              <Button variant="outline" onClick={() => void window.agentApi.openLocalAgentHelp(agent.id)}>
+              <Button variant="outline" onClick={() => openHelp(agent.id)}>
                 <ExternalLink className="mr-1 h-3 w-3" />Setup guide
               </Button>
             </div>

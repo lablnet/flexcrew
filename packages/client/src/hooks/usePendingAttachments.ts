@@ -1,4 +1,4 @@
-import { useCallback, useState, type ClipboardEvent } from 'react';
+import { useCallback, useEffect, useRef, useState, type ClipboardEvent } from 'react';
 import type { MessageAttachment } from '@flexcrew/core/types/attachment.js';
 
 export type PendingAttachment = MessageAttachment & {
@@ -15,6 +15,18 @@ export interface AttachmentAdapter {
 
 export function usePendingAttachments(adapter: AttachmentAdapter | null) {
   const [pending, setPending] = useState<PendingAttachment[]>([]);
+  const pendingRef = useRef<PendingAttachment[]>(pending);
+  pendingRef.current = pending;
+
+  useEffect(() => {
+    return () => {
+      for (const item of pendingRef.current) {
+        if (item.previewUrl?.startsWith('blob:')) {
+          URL.revokeObjectURL(item.previewUrl);
+        }
+      }
+    };
+  }, []);
 
   const addAttachments = useCallback((items: MessageAttachment[]) => {
     if (items.length === 0) return;
@@ -31,22 +43,18 @@ export function usePendingAttachments(adapter: AttachmentAdapter | null) {
   }, []);
 
   const removeAttachment = useCallback((id: string) => {
-    setPending((prev) => {
-      const target = prev.find((p) => p.id === id);
-      if (target?.previewUrl?.startsWith('blob:')) {
-        URL.revokeObjectURL(target.previewUrl);
-      }
-      return prev.filter((p) => p.id !== id);
-    });
+    const target = pendingRef.current.find((p) => p.id === id);
+    if (target?.previewUrl?.startsWith('blob:')) {
+      URL.revokeObjectURL(target.previewUrl);
+    }
+    setPending((prev) => prev.filter((p) => p.id !== id));
   }, []);
 
   const clearAttachments = useCallback(() => {
-    setPending((prev) => {
-      for (const p of prev) {
-        if (p.previewUrl?.startsWith('blob:')) URL.revokeObjectURL(p.previewUrl);
-      }
-      return [];
-    });
+    for (const p of pendingRef.current) {
+      if (p.previewUrl?.startsWith('blob:')) URL.revokeObjectURL(p.previewUrl);
+    }
+    setPending([]);
   }, []);
 
   const addFromFiles = useCallback(async (files: File[]) => {

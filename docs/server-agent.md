@@ -21,10 +21,12 @@ config files under `/etc`) from any Code or Cowork chat, and each call names the
   203.0.113.7 as ubuntu with the key ~/.ssh/zain.pem". It proposes saving the machine. You approve
   it on a card in the chat, and FlexCrew tests the connection once. Machines can also be added, edited
   and tested under **Remote machines** in the command palette.
-- **Passwords never go in the chat.** A message that looks like it hands over a password for a
-  machine is not sent at all. It stays in the box with a note to remove the password, and the model
-  never sees it. Save a password under Remote machines (it is kept in your system keyring and only
-  ssh reads it), or use a key.
+- **Passwords and keys are taken out of messages.** When a message holds a password for a machine
+  or a pasted private key, FlexCrew replaces it with `******` before the message goes anywhere, sends
+  the rest, and says so in the conversation. The model and the saved chat never see it. If the
+  message asks to save that machine, the password goes straight into your system keyring for it
+  (the agent only says "use the password from the message"). It is kept in memory for ten minutes at
+  most and then forgotten. A pasted private key is only removed: give the path of the key file instead.
 - **Then just ask.** The agent uses the server tools with the machine's name.
 - **Approvals.** Reading never asks. Every change asks, every time, with the machine's name and the
   exact command, in every permission mode, Act included: restarting or stopping a service,
@@ -80,8 +82,9 @@ Then, in a Code chat:
 5. "Restart nginx", then deny it. Nothing changes.
 6. "Tell me when /var/log/nginx/error.log has 'emerg' in it." Approve the watch. Write a matching line
    on the machine; within a minute or two a notification appears.
-7. Send "the root password is Hunter2 on my test server". The message is not sent, and the box keeps it
-   with the note.
+7. Send "ssh to my test server as root, the password is Hunter2! and check the disk". The message
+   goes out as "… the password is ****** and check the disk", and a note in the conversation says a
+   password was taken out.
 
 ## Design
 
@@ -90,7 +93,7 @@ Then, in a Code chat:
 | Where it lives | Tools in the global list (`tools/server/`), so Code and Cowork agents have them; roles with their own allow list (Chat, Design, Diagram, Finance, DataHub, read-only specialists) do not. No separate mode, role or chats | One place to work in; a deploy and the code it ships are the same conversation |
 | Which machine | Every tool takes `machine`, a saved name. Core finds it through the `ServerMachines` port (`services/server/machines.ts`, desktop `main/server/serverMachines.ts` over `remoteHost`); an unknown name is refused with the saved names | Same machines as Remote machines; core never reads the file itself |
 | Saving a machine | `remote_machines` (`list`, `add`): fields checked by `normalizeConnection`, no password field, the user approves on a card, then one connection test | The user gives the address and key path in their own words |
-| Passwords | `looksLikePasswordShare` (`services/server/passwordShare.ts`) refuses a message that hands over a password for a machine in the host (`turns.ts`: send, add to this turn, Side Chat), before the model sees it | A password in the chat would go to the model provider |
+| Passwords | `redactPasswordShare` (`services/server/passwordShare.ts`) takes machine passwords and private key blocks out of a message in the host (`turns.ts`: send, add to this turn, Side Chat) and sends the rest with `******`. A password is kept only in memory (`main/server/removedSecrets.ts`, per chat, ten minutes, handed out once) for `remote_machines` with `password_from_message`, which puts it in the keyring | A password in the chat would go to the model provider, but the user should not have to send the message again |
 | Working folder | The user's home on the machine (`homeFolderOf`, read once per machine address) | Commands run there; backups go under it |
 | Files outside home | Only through `server_read_file` and `server_write_file` (absolute paths, real paths checked, secret rules, backups) | Config files get backups, diffs and masking |
 | Approvals | Sensitive kind `server_change` in `approvalPolicy.ts`: asked every time, never remembered, never auto-approved, never from the Crew, blocked in Plan mode | A production server is the most expensive place to be wrong |
@@ -132,8 +135,10 @@ Then, in a Code chat:
 
 - Web app (no SSH there) and CLI (no saved machines yet).
 - Fleet work (one task on many machines), container platforms as their own tools, Windows servers.
-- A machine password typed in the chat is refused, not offered to be saved: the user saves it under
-  Remote machines.
+- A password taken out of a message is used only to save a machine; `sudo` that needs a password still
+  asks the user to run that step in their terminal.
+- The detection is a set of patterns: an unusual way of writing a password can slip through, and a
+  word after "password" in a sentence about a machine can be taken out by mistake.
 - `server_read_file` checks the real path and then reads it in a second command; someone who can
   change links on the machine in between could swap the target.
 - A journal watch that has never had an entry starts from the time of its last good check, read by

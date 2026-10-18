@@ -9,6 +9,8 @@ import { CoreTool } from '../base.js';
 import { requestApproval } from '../../services/agent/approval.js';
 import { RemoteConnectionError, normalizeConnection } from '../../services/remote/connection.js';
 import { getServerMachines, type ServerMachines } from '../../services/server/machines.js';
+import { getScopedParentAgentContext } from '../../agent/parentContext.js';
+import { owningSessionName } from '../../utils/sessionNames.js';
 import { NO_SAVED_MACHINES } from '../../services/server/serverShell.js';
 import { REMOTE_MACHINES_DESCRIPTION } from '../../prompts/tools/server/serverTools.js';
 
@@ -21,6 +23,7 @@ const schema = z.object({
   port: z.number().int().optional().describe('add: SSH port, when not 22'),
   key_file: z.string().optional().describe('add: full path of the private key file on this computer'),
   jump_host: z.string().optional().describe('add: [user@]host[:port] to connect through'),
+  password_from_message: z.boolean().optional().describe('add: true when the user gave the password in their message (you see it as ******); FlexCrew puts it in the keyring for this machine'),
 });
 
 /** Where a machine is, as the approval and the agent see it. */
@@ -77,15 +80,19 @@ export class RemoteMachinesTool extends CoreTool<typeof schema> {
     const where = addressOf(checked);
     const key = checked.identityFile ? `\nKey file: ${checked.identityFile}` : '\nKey: the SSH agent or ~/.ssh/config';
     const jump = checked.jumpHost ? `\nThrough: ${checked.jumpHost}` : '';
-    const [approved, message] = await requestApproval('server_change', `Save the machine "${checked.name}" (${where}) in Remote machines${key}${jump}\nFlexCrew then tests the connection once (no password is asked or stored).`);
+    const [approved, message] = await requestApproval('server_change', `Save the machine "${checked.name}" (${where}) in Remote machines${key}${jump}${input.password_from_message ? '\nThe password you gave in your message goes into your system keyring for it.' : ''}\nFlexCrew then tests the connection once.`);
     if (!approved) return `[DENIED BY USER] ${message || 'The machine was not saved.'}`;
 
     const { id: _placeholder, ...fields } = checked;
-    const saved = await machines.save(fields);
+    const chat = getScopedParentAgentContext()?.agent;
+    const saved = await machines.save(fields, input.password_from_message && chat ? { passwordFromChat: owningSessionName(chat) } : {});
+    const passwordNote = !input.password_from_message ? ''
+      : saved.savedPassword ? ' The password from the message is in the system keyring for it.'
+      : ' No password from the message was kept (it is only kept for a few minutes, and only for SSH machines); the user can save one under Remote machines.';
     const test = await machines.test(saved.id);
     const reached = test.ok
       ? `FlexCrew reached it without a password prompt. Use machine "${saved.name}" with the server tools.`
       : `The connection test failed: ${test.reason}\n${connectHint(test.reason)}`;
-    return `Saved "${saved.name}" (${where}). ${reached}`;
+    return `Saved "${saved.name}" (${where}).${passwordNote} ${reached}`;
   }
 }

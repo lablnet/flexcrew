@@ -8,13 +8,16 @@ const wsl = normalizeConnection({ kind: 'wsl', name: 'Local', host: 'Ubuntu' }, 
 function setup(home = async () => '/home/deploy') {
   let list: RemoteConnection[] = [web, wsl];
   let homeCalls = 0;
+  const keyring: Array<[string, string]> = [];
   const machines = createServerMachines({
     connections: async () => list,
     home: async connection => { homeCalls += 1; return home(connection); },
     save: async input => { list = [...list, normalizeConnection(input, () => 'conn-0000000c')]; return list; },
     test: async id => (id === 'conn-0000000c' ? { ok: true } : { ok: false, reason: 'no' }),
+    takeChatPassword: chat => (chat === 'code-7' ? 'Hunter2' : null),
+    savePassword: async (id, password) => { keyring.push([id, password]); },
   });
-  return { machines, homeCalls: () => homeCalls, move: () => { list = [{ ...web, host: 'new.example.com' }, wsl]; } };
+  return { machines, keyring, homeCalls: () => homeCalls, move: () => { list = [{ ...web, host: 'new.example.com' }, wsl]; } };
 }
 
 describe('server machines', () => {
@@ -42,6 +45,16 @@ describe('server machines', () => {
     const saved = await machines.save({ kind: 'ssh', name: 'Zain web', host: 'zain.example.com', user: 'ubuntu' });
     expect(saved).toEqual({ id: 'conn-0000000c', name: 'Zain web', address: 'ubuntu@zain.example.com' });
     expect(await machines.test(saved.id)).toEqual({ ok: true });
+  });
+
+  it('puts the password taken out of the chat into the keyring for a new SSH machine', async () => {
+    const { machines, keyring } = setup();
+    const saved = await machines.save({ kind: 'ssh', name: 'Zain web', host: 'zain.example.com' }, { passwordFromChat: 'code-7' });
+    expect(saved.savedPassword).toBe(true);
+    expect(keyring).toEqual([['conn-0000000c', 'Hunter2']]);
+    const none = setup();
+    expect((await none.machines.save({ kind: 'ssh', name: 'Other', host: 'o.example.com' }, { passwordFromChat: 'code-8' })).savedPassword).toBeUndefined();
+    expect(none.keyring).toEqual([]);
   });
 
   it('passes on why the home folder could not be read', async () => {

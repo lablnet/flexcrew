@@ -60,6 +60,7 @@ export const REMOTE_MACHINES_DESCRIPTION =
   'The user\'s saved remote machines (SSH hosts and WSL distributions), which the server tools work on. ' +
   'list names them with where they are. add saves a new one from what the user gave you: name, host (address or ~/.ssh/config alias), ' +
   'and optionally user, port, key_file (full path of a private key on this computer, never its contents) and jump_host. ' +
-  'The user approves the save, then FlexCrew tests the connection once. There is no password field: if the user pastes a password, ' +
-  'do not repeat it or use it anywhere; tell them FlexCrew never takes passwords in the chat, and that they can save one in their system keyring ' +
-  'under Remote machines in the command palette, or use a key.';
+  'The user approves the save, then FlexCrew tests the connection once. There is no password field. ' +
+  'FlexCrew takes passwords and private keys out of the user\'s messages before you see them (you see ******); ' +
+  'when the user gave the machine\'s password that way, set password_from_message: true and it goes into their keyring. ' +
+  'Never ask the user to type a password in the chat or to send a message again without it.';

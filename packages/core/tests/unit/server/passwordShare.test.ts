@@ -1,19 +1,31 @@
 import { describe, expect, it } from 'vitest';
-import { looksLikePasswordShare } from '../../../src/services/server/passwordShare.js';
+import { looksLikePasswordShare, redactPasswordShare, removedSecretNotice } from '../../../src/services/server/passwordShare.js';
 
-describe('looksLikePasswordShare', () => {
-  it('catches a password handed over for a machine', () => {
+describe('passwords and keys in a chat message', () => {
+  it('takes a machine password out and keeps the rest of the message', () => {
+    expect(redactPasswordShare('connect to 203.0.113.7 as root, password: Hunter2 and deploy the site')).toEqual({
+      text: 'connect to 203.0.113.7 as root, password: ****** and deploy the site', passwords: ['Hunter2'], privateKeys: 0,
+    });
+    expect(redactPasswordShare('ssh deploy@web.example.com password is S3cret!x').text).toBe('ssh deploy@web.example.com password is ******');
+    expect(redactPasswordShare('the sudo password = letmein99').passwords).toEqual(['letmein99']);
+  });
+
+  it('takes a pasted private key out', () => {
+    const found = redactPasswordShare('use this key\n-----BEGIN OPENSSH PRIVATE KEY-----\nb3BlbnNzaC1rZXk\n-----END OPENSSH PRIVATE KEY-----\nfor the server');
+    expect(found.text).toBe('use this key\n******\nfor the server');
+    expect(found.privateKeys).toBe(1);
+  });
+
+  it('finds them in the forms people write', () => {
     for (const text of [
       'connect to 203.0.113.7 as root, password: Hunter2',
-      'ssh deploy@web.example.com password is S3cret!x',
-      'the sudo password = letmein99',
       'server login ubuntu / pass Tr0ub4dor&3',
       'Here is the VPS: host web.example.com user root passwd: correcthorse',
       'my server password is MyCat2024',
     ]) expect(looksLikePasswordShare(text), text).toBe(true);
   });
 
-  it('lets ordinary talk about passwords and code through', () => {
+  it('leaves ordinary talk about passwords and code alone', () => {
     for (const text of [
       'the password field on the login page is broken on the server',
       'reset password emails are not sent from the server',
@@ -21,8 +33,17 @@ describe('looksLikePasswordShare', () => {
       'const password = form.get("password") on the server route',
       'the password is wrong when I log in to the server',
       'make the password required on the signup form',
-      'password: hunter2', // no machine mentioned: not this rule's business
+      'password: hunter2',
       'deploy the site to the server with my ssh key',
-    ]) expect(looksLikePasswordShare(text), text).toBe(false);
+      'the password is ****** on the server',
+    ]) {
+      expect(looksLikePasswordShare(text), text).toBe(false);
+      expect(redactPasswordShare(text).text).toBe(text);
+    }
+  });
+
+  it('tells the user what was taken out', () => {
+    expect(removedSecretNotice({ passwords: ['x'], privateKeys: 0 })).toMatch(/took a password out of your message .*keyring/);
+    expect(removedSecretNotice({ passwords: [], privateKeys: 1 })).toMatch(/took a private key out .*path of the key file/);
   });
 });

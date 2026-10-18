@@ -269,12 +269,12 @@ describe('server_watch_logs', () => {
   const tool = (answerLine: (line: string) => Partial<ServerShellResult> = () => ({ stdout: '-- cursor: s=9\n' })) => {
     const store = new LogWatchStore(path.join(dir, 'server-watches.json'));
     const shell = fakeShell(answerLine);
-    return { store, shell, tool: new ServerWatchLogsTool(() => shell, () => store, () => NOW) };
+    return { store, shell, tool: new ServerWatchLogsTool(async () => shell, () => store, () => NOW) };
   };
 
   it('adds a watch only after approval, starting from the end of the log', async () => {
     const { store, tool: watchTool } = tool();
-    const result = await watchTool.invoke({ action: 'add', service: 'api', phrases: ['out of memory'], every_minutes: 10 });
+    const result = await watchTool.invoke({ machine: 'Web box',  action: 'add', service: 'api', phrases: ['out of memory'], every_minutes: 10 });
     expect(approvals[0]).toMatch(/^server_change: Watch api every 10 minutes for "out of memory".*on Web box \(deploy@web\)/);
     expect(result).toMatch(/^Added watch-[0-9a-f]{8}: FlexCrew checks api on Web box every 10 minutes/);
     expect(store.read().watches[0]).toMatchObject({ source: { unit: 'api' }, cursor: { kind: 'journal', cursor: 's=9' }, lastCheckedAt: NOW.toISOString() });
@@ -283,11 +283,11 @@ describe('server_watch_logs', () => {
   it('adds nothing when denied or when the log cannot be read', async () => {
     answer = false;
     const denied = tool();
-    expect(await denied.tool.invoke({ action: 'add', service: 'api', phrases: ['x'] })).toMatch(/DENIED BY USER/);
+    expect(await denied.tool.invoke({ machine: 'Web box',  action: 'add', service: 'api', phrases: ['x'] })).toMatch(/DENIED BY USER/);
     expect(denied.shell.lines).toEqual([]);
     answer = true;
     const failing = tool(() => ({ code: 1, stderr: 'Permission denied' }));
-    expect(await failing.tool.invoke({ action: 'add', service: 'api', phrases: ['x'] })).toMatch(/sudo: true[\s\S]*not added/);
+    expect(await failing.tool.invoke({ machine: 'Web box',  action: 'add', service: 'api', phrases: ['x'] })).toMatch(/sudo: true[\s\S]*not added/);
     expect(failing.store.read().watches).toEqual([]);
   });
 
@@ -296,12 +296,12 @@ describe('server_watch_logs', () => {
     store.add(watch({ unit: 'api' }));
     store.add({ ...watch({ unit: 'other' }), id: 'watch-00000002', machineId: 'conn-0000000b', machine: 'DB box' });
     store.addAlert({ id: 'alert-00000001', watchId: 'watch-00000001', machine: 'Web box', source: 'api', at: NOW.toISOString(), matches: 1, lines: ['out of memory'] });
-    const list = await watchTool.invoke({ action: 'list' });
+    const list = await watchTool.invoke({ machine: 'Web box',  action: 'list' });
     expect(list).toContain('watch-00000001: api for "out of memory", "Segfault", every 15 min');
     expect(list).not.toContain('other');
     expect(list).toMatch(/Recent alerts \(from Web box\)/);
-    expect(await watchTool.invoke({ action: 'remove', id: 'watch-00000002' })).toMatch(/no watch watch-00000002 on Web box/);
-    expect(await watchTool.invoke({ action: 'remove', id: 'watch-00000001' })).toMatch(/Removed the watch on api/);
+    expect(await watchTool.invoke({ machine: 'Web box',  action: 'remove', id: 'watch-00000002' })).toMatch(/no watch watch-00000002 on Web box/);
+    expect(await watchTool.invoke({ machine: 'Web box',  action: 'remove', id: 'watch-00000001' })).toMatch(/Removed the watch on api/);
     expect(approvals).toHaveLength(1);
     expect(store.read().watches.map(w => w.id)).toEqual(['watch-00000002']);
     expect(sourceLabel({ file: '/var/log/x' })).toBe('/var/log/x');
@@ -310,7 +310,7 @@ describe('server_watch_logs', () => {
   it('refuses a duplicate before asking', async () => {
     const { store, tool: watchTool } = tool();
     store.add(watch({ unit: 'api' }));
-    expect(await watchTool.invoke({ action: 'add', service: 'api', phrases: ['out of memory', 'Segfault'] })).toMatch(/already exists/);
+    expect(await watchTool.invoke({ machine: 'Web box',  action: 'add', service: 'api', phrases: ['out of memory', 'Segfault'] })).toMatch(/already exists/);
     expect(approvals).toEqual([]);
   });
 });

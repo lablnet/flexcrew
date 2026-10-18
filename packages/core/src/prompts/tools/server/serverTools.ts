@@ -49,3 +49,17 @@ export const SERVER_WATCH_LOGS_DESCRIPTION =
   'list shows this machine\'s watches and their recent alerts. add needs service or file, phrases (1 to 10 plain-text phrases, matched without case, ' +
   'for example ["out of memory", "segfault"]) and optionally every_minutes (5 to 1440, default 15); the user approves it, ' +
   'and only lines written after it is added are checked. remove needs id. ' + SUDO;
+
+export const SERVER_RUN_DESCRIPTION =
+  'Run one shell command on a saved machine, in the signed-in user\'s home there, for what the other server tools do not cover ' +
+  '(a deploy script, git pull, a config test such as nginx -t, docker compose). The user approves every command, with the machine named, ' +
+  'in every permission mode. Keep commands short and readable; never pipe a download into a shell. timeout_seconds is 1 to 900 (default 120). ' +
+  'Output that looks like passwords or tokens is shown as [hidden]. ' + SUDO + ' ' + UNTRUSTED;
+
+export const REMOTE_MACHINES_DESCRIPTION =
+  'The user\'s saved remote machines (SSH hosts and WSL distributions), which the server tools work on. ' +
+  'list names them with where they are. add saves a new one from what the user gave you: name, host (address or ~/.ssh/config alias), ' +
+  'and optionally user, port, key_file (full path of a private key on this computer, never its contents) and jump_host. ' +
+  'The user approves the save, then FlexCrew tests the connection once. There is no password field: if the user pastes a password, ' +
+  'do not repeat it or use it anywhere; tell them FlexCrew never takes passwords in the chat, and that they can save one in their system keyring ' +
+  'under Remote machines in the command palette, or use a key.';

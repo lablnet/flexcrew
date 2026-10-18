@@ -1,15 +1,16 @@
 /**
- * The port the Server tools run their command lines through, and the adapter that runs them on the
- * chat's saved machine over ssh or WSL. Tools receive a `ServerShellFactory`, so tests can hand them
- * a fake machine without a network or a POSIX shell.
+ * The port the server tools run their command lines through, and the adapter that runs them on a
+ * saved machine over ssh or WSL. Tools receive a `ServerShellResolver`, so tests can hand them a
+ * fake machine without a network or a POSIX shell.
  */
-import type { AgentConfig } from '../../types/core.js';
 import { currentToolSignal } from '../agent/interrupt.js';
 import { sshOptionsFor } from '../remote/askpass.js';
 import { nodeRemoteExec } from '../remote/remoteExec.js';
 import { transportProblem } from '../remote/remotePosix.js';
 import type { RemoteConnection } from '../remote/connection.js';
 import { maskSecrets } from './serverSecrets.js';
+import { ServerInputError } from './serverInput.js';
+import { findMachine, getServerMachines } from './machines.js';
 
 export interface ServerShellResult {
   code: number;
@@ -29,14 +30,13 @@ export interface ServerShell {
   run(line: string, options?: { input?: string; timeoutMs?: number }): Promise<ServerShellResult>;
 }
 
-/** The shell for an agent's machine, or null when the chat has none. */
-export type ServerShellFactory = (config: AgentConfig) => ServerShell | null;
+/** The shell for the saved machine a tool call names; throws `ServerInputError` in words when there is none. */
+export type ServerShellResolver = (machine: string) => Promise<ServerShell>;
 
 /** Longest a Server tool waits for one command. Package installs are the slow ones. */
 export const SERVER_TIMEOUTS = { readMs: 60_000, changeMs: 15 * 60_000 } as const;
 const OUTPUT_CHARS = 200_000;
 
-export const NO_MACHINE = '[ERROR] This chat is not connected to a machine. Start a Server chat on one of your saved machines.';
 
 /**
  * Runs on a saved machine, in the signed-in user's home, with the running tool's stop signal (none
@@ -65,8 +65,26 @@ export function serverShellForConnection(connection: RemoteConnection, home?: st
   };
 }
 
-/** The shell for the machine in `config.remote`, or null for a chat on this computer. */
-export const remoteServerShell: ServerShellFactory = (config) => (config.remote ? serverShellForConnection(config.remote.connection, config.remote.folder) : null);
+/**
+ * The shell for a saved machine, by name or id, through the host's `ServerMachines` port. An unknown
+ * name is refused with the list of saved names, so the agent can correct itself.
+ */
+export const savedMachineShell: ServerShellResolver = async (machine) => {
+  const machines = getServerMachines();
+  if (!machines) throw new ServerInputError('Remote machines are not available here.');
+  const saved = await machines.list();
+  if (!saved.length) throw new ServerInputError(NO_SAVED_MACHINES);
+  const name = typeof machine === 'string' ? machine.trim() : '';
+  if (!findMachine(saved, name)) {
+    throw new ServerInputError(`There is no saved machine called "${name.slice(0, 60)}". Saved machines: ${saved.map(entry => entry.name).join(', ')}.`);
+  }
+  const target = await machines.resolve(name);
+  return serverShellForConnection(target.connection, target.folder);
+};
+
+/** Told when no machine is saved yet. */
+export const NO_SAVED_MACHINES =
+  'No remote machines are saved. Ask the user for the address, user and key file, then save the machine with remote_machines (action "add"), or let them add it under Remote machines in the command palette.';
 
 /** Told when `sudo -n` refuses because it would have to ask for a password. */
 export const SUDO_NEEDS_PASSWORD =

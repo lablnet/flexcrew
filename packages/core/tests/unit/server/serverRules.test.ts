@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import {
   ServerInputError, absolutePath, grepPattern, lineCount, packageName, packageNames, sinceValue, unitName,
 } from '../../../src/services/server/serverInput.js';
-import { isProtectedFromWriting, isSecretPath, maskSecrets, shellOutputForRole } from '../../../src/services/server/serverSecrets.js';
+import { isProtectedFromWriting, isSecretPath, maskSecrets } from '../../../src/services/server/serverSecrets.js';
 import { PACKAGE_ACTIONS, PACKAGE_MANAGERS, packageCommand, parsePackageManager } from '../../../src/services/server/packageManagers.js';
 import {
   OVERVIEW_SECTIONS, SERVER_FILE_LIMIT_BYTES, backupPath, logsLine, overviewLine, processesLine, readFileLine, serviceLine, withSudo, writeFileLine,
@@ -105,13 +105,6 @@ describe('secrets on a server', () => {
     expect(masked).toContain('"port": 5432');
     expect(masked).toContain('<user>bob</user>');
     expect(masked).toContain('<password>[hidden]</password>');
-  });
-
-  it('masks and fences run_shell output only in a Server chat', () => {
-    expect(shellOutputForRole('coding', 'box', 'DB_PASSWORD=x')).toBe('DB_PASSWORD=x');
-    const server = shellOutputForRole('server', 'Web box', 'DB_PASSWORD=x');
-    expect(server).toContain('Command output (from Web box)');
-    expect(server).toContain('DB_PASSWORD=[hidden]');
   });
 });
 

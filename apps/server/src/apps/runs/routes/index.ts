@@ -20,7 +20,7 @@ export interface RunsModule {
   supervisor: RunSupervisor;
 }
 
-export function createRunsModule(container: Container): RunsModule {
+export function createRunsModule(container: Container, workspaceService = createWorkspaceService(container)): RunsModule {
   const manager = new RunManager(container.env.RUN_MAX_CONCURRENT_PER_USER);
   const chats = new ChatService(container.db);
   const attachmentService = createAttachmentService(container);
@@ -28,7 +28,7 @@ export function createRunsModule(container: Container): RunsModule {
     db: container.db,
     chats,
     keys: new ProviderKeyService(container.db, container.secretBox),
-    workspaces: createWorkspaceService(container),
+    workspaces: workspaceService,
     attachments: attachmentService,
     models: container.modelFactory,
     sandbox: container.sandbox,

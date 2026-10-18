@@ -135,7 +135,8 @@ describe('services', () => {
     expect(approvals).toHaveLength(1);
     expect(approvals[0]!.type).toBe('server_change');
     expect(approvals[0]!.details).toContain('Restart the service nginx on Web box (deploy@web.example.com)');
-    expect(approvals[0]!.details).toContain("Runs: sudo -n sh -c ");
+    expect(approvals[0]!.details).toContain('Restart the service nginx on Web box (deploy@web.example.com), as root (sudo)\nCommand: systemctl restart nginx');
+    expect(approvals[0]!.details).not.toContain('sudo -n sh -c');
     expect(result).toMatch(/^\[DENIED BY USER\].*Nothing was changed on Web box/);
     expect(lines).toEqual([]);
   });

@@ -2,11 +2,11 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { privacyPreferencesSchema } from '../../src/services/privacy/policy.js';
-import { checkPrivateModel } from '../../../../apps/desktop/src/main/privacy/modelReadiness.js';
-import { DesktopSettingsService } from '../../../../apps/desktop/src/main/settings/settingsService.js';
-import { CredentialStore } from '../../../../apps/desktop/src/main/settings/credentialStore.js';
-import { SettingsStore } from '../../src/services/settings/store.js';
+import { privacyPreferencesSchema } from '@flexcrew/core/services/privacy/policy.js';
+import { SettingsStore } from '@flexcrew/core/services/settings/store.js';
+import { checkPrivateModel } from './modelReadiness.js';
+import { DesktopSettingsService } from '../settings/settingsService.js';
+import { CredentialStore } from '../settings/credentialStore.js';
 
 const config = { ...privacyPreferencesSchema.parse({ privateModel: 'ollama:local:latest' }), providers: [{ id: 'ollama', model: 'local:latest', endpoint: 'http://localhost:11434' }] };
 const homes: string[] = [];

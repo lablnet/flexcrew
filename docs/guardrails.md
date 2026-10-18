@@ -28,7 +28,7 @@ Per-role policies in `packages/core/src/agent/roles.ts`:
 - **Research** — web + read only
 - **Review** — read + search only
 - **Coding** — full dev toolkit; no `delegate_to_coding`
-- **Server** — only its server tools and `run_shell` on the chat's machine, never this computer's files; every change asks through the sensitive `server_change` approval ([Server agent](server-agent.md))
+- **Remote machines** — Code and Cowork use the server tools on saved machines only; every change and every `server_run` asks through the sensitive `server_change` approval, and a message holding a machine password is never sent ([Remote machines in Code and Cowork](server-agent.md))
 
 ### 3. Path scope
 

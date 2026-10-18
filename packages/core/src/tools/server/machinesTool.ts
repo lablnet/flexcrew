@@ -29,6 +29,18 @@ function addressOf(fields: { kind: string; host: string; user?: string; port?: n
   return `${fields.user ? `${fields.user}@` : ''}${fields.host}${fields.port ? `:${fields.port}` : ''}`;
 }
 
+/** What the user can do about a failed first connection, in words. */
+export function connectHint(reason: string): string {
+  // FlexCrew's own ssh never accepts an unknown host key by itself: the user confirms it once.
+  if (/host key verification failed|no .*host key is known|REMOTE HOST IDENTIFICATION HAS CHANGED/i.test(reason)) {
+    return 'This computer has not confirmed this machine\'s host key yet. Ask the user to run "Open shell" on it once under Remote machines (command palette), or ssh to it in their terminal, and accept the key after checking it. Then the server tools work.';
+  }
+  if (/permission denied|publickey/i.test(reason)) {
+    return 'The machine did not accept the key. Check the user name and key file, and that the public key is in ~/.ssh/authorized_keys there. If the key needs a passphrase, the user can run ssh-add, or save a password under Remote machines (command palette).';
+  }
+  return 'Check the address and port, and that the machine is on. The user can test it again under Remote machines (command palette).';
+}
+
 export class RemoteMachinesTool extends CoreTool<typeof schema> {
   name = 'remote_machines';
   description = REMOTE_MACHINES_DESCRIPTION;
@@ -73,7 +85,7 @@ export class RemoteMachinesTool extends CoreTool<typeof schema> {
     const test = await machines.test(saved.id);
     const reached = test.ok
       ? `FlexCrew reached it without a password prompt. Use machine "${saved.name}" with the server tools.`
-      : `The connection test failed: ${test.reason}\nIf the key needs a passphrase, the user can run ssh-add, or save a password under Remote machines (command palette).`;
+      : `The connection test failed: ${test.reason}\n${connectHint(test.reason)}`;
     return `Saved "${saved.name}" (${where}). ${reached}`;
   }
 }

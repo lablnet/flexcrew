@@ -188,7 +188,7 @@ export function useMessageQueue<A = unknown, C = unknown>(options: MessageQueueO
 
   // A turn that failed holds the rest: the follow-ups were written assuming it would work.
   // Only a newly reported error on the same chat counts, so switching to a chat with an old error does not hold it.
-  const seenErrorByChat = useRef<{ chatId: string | null; error: string | null }>({ chatId: null, error: null });
+  const seenErrorByChat = useRef<{ chatId: string | null | undefined; error: string | null }>({ chatId: null, error: null });
   useEffect(() => {
     const sameChat = seenErrorByChat.current.chatId === chatId;
     const isNew = sameChat && !!error && error !== seenErrorByChat.current.error;

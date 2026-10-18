@@ -1,4 +1,5 @@
 import { chatCardBlockIn } from '@flexcrew/core/services/cards/chatCards.js';
+import { removedSecretNoticeFor } from '@flexcrew/core/services/server/passwordShare.js';
 import type { AgentInstance } from '@flexcrew/core/types/agent_instance.js';
 import { isLocalAgent, stageAttachment } from '@flexcrew/core';
 import type { MessageAttachment } from '@flexcrew/core/types/attachment.js';
@@ -196,6 +197,9 @@ export function messagesFromAgent(agent: AgentInstance, sessionRoot: string, bra
         ...(m.id && !extractTextContent(m.content).trim().startsWith('/') ? { sourceId: m.id } : {}),
         ...(m.id && versions.has(m.id) ? { branch: versions.get(m.id) } : {}),
       });
+      // A password or key was taken out of this message when it was sent (`withoutSecrets` in turns.ts).
+      const removedNotice = removedSecretNoticeFor(humanText);
+      if (removedNotice) out.push({ id: `${m.id ?? fallbackId}-secret`, role: 'system', content: removedNotice, kind: 'text', timestamp });
       const activity = m.additional_kwargs?.[LOCAL_TOOL_ACTIVITY];
       if (Array.isArray(activity)) out.push(...activity as ChatMessage[]);
     } else if (type === 'tool') {

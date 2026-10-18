@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { looksLikePasswordShare, redactPasswordShare, removedSecretNotice } from '../../../src/services/server/passwordShare.js';
+import { looksLikePasswordShare, redactPasswordShare, removedSecretNoticeFor } from '../../../src/services/server/passwordShare.js';
 
 describe('passwords and keys in a chat message', () => {
   it('takes a machine password out and keeps the rest of the message', () => {
@@ -42,8 +42,8 @@ describe('passwords and keys in a chat message', () => {
     }
   });
 
-  it('tells the user what was taken out', () => {
-    expect(removedSecretNotice({ passwords: ['x'], privateKeys: 0 })).toMatch(/took a password out of your message .*keyring/);
-    expect(removedSecretNotice({ passwords: [], privateKeys: 1 })).toMatch(/took a private key out .*path of the key file/);
+  it('notes under a message that a secret was taken out of it', () => {
+    expect(removedSecretNoticeFor(redactPasswordShare('ssh root@203.0.113.7 password: Hunter2').text)).toMatch(/took a password or key out of this message/);
+    expect(removedSecretNoticeFor('nothing secret on the server')).toBeNull();
   });
 });

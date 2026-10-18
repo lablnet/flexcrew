@@ -68,7 +68,7 @@ import type { AgentInstance } from '@flexcrew/core/types/agent_instance.js';
 import type { SideChatUpdate } from '../../shared/types/sideChat.js';
 import { PLAN_MODE_DENIAL, canAlwaysAllow, permissionModeDecision } from '@flexcrew/core/services/agent/approvalPolicy.js';
 import { closeAppControlForOwner } from '@flexcrew/core/services/appControl/runtime.js';
-import { redactPasswordShare, removedSecretNotice, type RedactedMessage } from '@flexcrew/core/services/server/passwordShare.js';
+import { redactPasswordShare, removedSecretNoticeFor, type RedactedMessage } from '@flexcrew/core/services/server/passwordShare.js';
 import { removedSecrets } from '../server/removedSecrets.js';
 
 /**
@@ -437,6 +437,9 @@ export function createDesktopTurns({
       timestamp: new Date().toISOString(),
       attachments: savedAttachments.length > 0 ? savedAttachments : undefined,
     });
+    // A password or key was taken out of this message (`withoutSecrets`): say so under it.
+    const removedNotice = removedSecretNoticeFor(trimmed);
+    if (removedNotice) append({ id: `${userMessageId}-secret`, role: 'system', content: removedNotice, kind: 'text', timestamp: new Date().toISOString() });
 
     const startTime = Date.now();
 
@@ -795,14 +798,11 @@ export function createDesktopTurns({
      */
     sendUserMessage: async (text: string, staged?: StagedAttachmentInput[], attachments?: MessageAttachment[]) => {
       const clean = withoutSecrets(text);
-      const removed = clean.passwords.length > 0 || clean.privateKeys > 0;
       let accepted = false;
       await trackTurn(() => runTurn(clean.text, staged, attachments, undefined, undefined, undefined, () => {
         accepted = true;
-        if (!removed) return;
         // Kept for what the user meant (a machine the agent saves from this message), never for the model.
-        removedSecrets.keep(session.config?.sessionName ?? 'default', clean.passwords);
-        appendLiveMessage({ id: `removed-secret-${Date.now()}`, role: 'system', content: removedSecretNotice(clean), kind: 'text', timestamp: new Date().toISOString() });
+        if (clean.passwords.length) removedSecrets.keep(session.config?.sessionName ?? 'default', clean.passwords);
       }));
       return accepted;
     },

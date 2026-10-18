@@ -55,6 +55,11 @@ export function registerDataHubCommand(program: Command): void {
           console.error(`Dataset not found: ${opts.id}`);
           process.exit(1);
         }
+        const allowedFormats = ['xlsx', 'csv', 'tsv', 'json'] as const;
+        if (!allowedFormats.includes(opts.format)) {
+          console.error(`Error: invalid --format "${opts.format}". Allowed: ${allowedFormats.join(', ')}`);
+          process.exit(1);
+        }
         const items = await datahub.getItems(ds.id);
         const outPath = `outputs/${ds.name.toLowerCase().replace(/[^a-z0-9]+/g, '_')}.${opts.format}`;
         await DataHubExportService.exportDataset(

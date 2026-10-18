@@ -139,8 +139,13 @@ export function backupPath(file: string, now: Date, home: string): string {
 export function writeFileLine(file: string, backup: string | null): string {
   const f = shellQuote(file);
   const dir = shellQuote(path.posix.dirname(file));
+  const backups = backup ? shellQuote(path.posix.dirname(backup)) : '';
+  // Under sudo the folder and the copy would belong to root, in the user's own home where they could
+  // not open them: they are given to the user sudo ran for (`SUDO_UID`). The copy keeps its mode.
   const keep = backup
-    ? `{ (umask 077 && mkdir -p -- ${shellQuote(path.posix.dirname(backup))}) && cp -p -- ${f} ${shellQuote(backup)}; } || { echo 'Could not keep a backup of the file, so nothing was written.' >&2; exit 6; }; `
+    ? `{ (umask 077 && mkdir -p -- ${backups}) && cp -p -- ${f} ${shellQuote(backup)} && ` +
+      `{ [ -z "$SUDO_UID" ] || chown -- "$SUDO_UID:$SUDO_GID" ${backups} ${shellQuote(backup)}; }; } || ` +
+      `{ echo 'Could not keep a backup of the file, so nothing was written.' >&2; exit 6; }; `
     : '';
   const write = `t=$(mktemp ${dir}/.flexcrew-XXXXXX) && { if [ -f ${f} ]; then cp -p -- ${f} "$t"; else chmod 644 "$t"; fi; } && ` +
     `cat > "$t" && mv -f -- "$t" ${f} || { rm -f -- "$t"; exit 5; }`;

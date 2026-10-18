@@ -63,12 +63,12 @@ export function looksLikePasswordShare(text: string): boolean {
   return found.passwords.length > 0 || found.privateKeys > 0;
 }
 
-/** What the user is told after a secret was taken out of their message. */
-export function removedSecretNotice(found: Pick<RedactedMessage, 'passwords' | 'privateKeys'>): string {
-  const what = [found.passwords.length ? (found.passwords.length === 1 ? 'a password' : `${found.passwords.length} passwords`) : '', found.privateKeys ? 'a private key' : '']
-    .filter(Boolean).join(' and ');
-  const use = found.passwords.length
-    ? ' If you asked to save a machine, its password goes straight into your system keyring.'
-    : ' Give the path of the key file instead of its contents.';
-  return `FlexCrew took ${what} out of your message and sent the rest with ****** in its place. The assistant never sees it and it is not kept in the chat.${use}`;
+/**
+ * The note shown under a message that holds `******` where a secret was taken out, or null. Worked out
+ * from the saved text itself, so the live turn and a reopened chat show the same thing.
+ */
+export function removedSecretNoticeFor(text: string): string | null {
+  return text.includes(REMOVED_SECRET)
+    ? 'FlexCrew took a password or key out of this message (shown as ******). The assistant never saw it and it is not kept in the chat.'
+    : null;
 }

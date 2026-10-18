@@ -25,7 +25,7 @@ export default async function server(t) {
   const promptsBefore = userPrompts.length;
   await setComposer('ssh to 203.0.113.7 as root, the password is Hunter2! and check the disk');
   await evaluate(`document.querySelector('textarea:not([disabled]):not([aria-label="Comment"])').dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); true`);
-  await waitFor(() => evaluate(`document.body.textContent.includes('took a password out of your message')`), 'The window did not say the password was taken out');
+  await waitFor(() => evaluate(`document.body.textContent.includes('took a password or key out of this message')`), 'The window did not say the password was taken out');
   await idle();
   const sent = userPrompts.slice(promptsBefore).join('\n');
   assert.ok(sent.includes('the password is ****** and check the disk'), `The rest of the message was sent: ${sent.slice(0, 200)}`);

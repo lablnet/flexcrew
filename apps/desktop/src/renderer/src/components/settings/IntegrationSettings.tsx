@@ -11,7 +11,7 @@ export function IntegrationSettings({
   disabled?: boolean;
   onDirty: (dirty: boolean) => void;
 }) {
-  const { snapshot, busy, error, run } = useIntegrationSettings();
+  const { snapshot, busy, error, reloadIntegrations, addPluginDirectory, togglePlugin } = useIntegrationSettings();
   const blocked = busy || disabled;
 
   if (section === 'connectors') {
@@ -34,10 +34,10 @@ export function IntegrationSettings({
       )}
 
       <div className="flex gap-2">
-        <Button variant="outline" disabled={blocked} onClick={() => void run(() => window.agentApi.reloadIntegrations())}>
+        <Button variant="outline" disabled={blocked} onClick={() => void reloadIntegrations()}>
           Reload integrations
         </Button>
-        <Button variant="primary" disabled={blocked} onClick={() => void run(() => window.agentApi.addPluginDirectory())}>
+        <Button variant="primary" disabled={blocked} onClick={() => void addPluginDirectory()}>
           Add plugin folder
         </Button>
       </div>
@@ -68,9 +68,7 @@ export function IntegrationSettings({
               <Button
                 variant="outline"
                 disabled={blocked}
-                onClick={() =>
-                  void run(() => window.agentApi.togglePlugin(p.root, !p.enabled, snapshot.revision))
-                }
+                onClick={() => void togglePlugin(p.root, !p.enabled, snapshot.revision)}
               >
                 {p.enabled ? 'Disable' : 'Enable'}
               </Button>

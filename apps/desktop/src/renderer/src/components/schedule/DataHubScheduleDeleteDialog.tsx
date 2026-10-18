@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import {
   Button,
   Dialog,
@@ -9,6 +8,7 @@ import {
   DialogTitle,
 } from '@lablnet/ui';
 import type { DataHubSchedule } from '@flexcrew/core/types/datahubSchedule.js';
+import { useDataHubScheduleDelete } from '../../hooks/useDataHubDelete.js';
 
 /** Confirm removal of the recurring definition while keeping its template and extracted records. */
 export function DataHubScheduleDeleteDialog({
@@ -20,22 +20,7 @@ export function DataHubScheduleDeleteDialog({
   pending: boolean;
   onClose(): void;
 }) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState('');
-  /** Close only after storage confirms deletion; retain errors so the user can retry safely. */
-  const remove = async () => {
-    if (busy || pending) return;
-    setBusy(true);
-    setError('');
-    try {
-      await window.agentApi.deleteDataHubSchedule(schedule.sessionName, schedule.id);
-      onClose();
-    } catch (error) {
-      setError(String(error));
-    } finally {
-      setBusy(false);
-    }
-  };
+  const { busy, error, remove } = useDataHubScheduleDelete(schedule, pending, onClose);
   return (
     <Dialog
       open

@@ -7,12 +7,11 @@ const button = 'inline-flex h-7 shrink-0 cursor-pointer items-center whitespace-
 interface LogWatchesDialogProps {
   open: boolean;
   onClose: () => void;
-  startServerChat: (machineId: string) => Promise<void>;
 }
 
 /** Log watches on the user's machines and the alerts they raised. Markup only; rules in `useLogWatches` and `lib/logWatches.ts`. */
-export function LogWatchesDialog({ open, onClose, startServerChat }: LogWatchesDialogProps) {
-  const watches = useLogWatches(open, onClose, startServerChat);
+export function LogWatchesDialog({ open, onClose }: LogWatchesDialogProps) {
+  const watches = useLogWatches(open, onClose);
   if (!open) return null;
   return (
     <Dialog open onOpenChange={next => !next && onClose()}>
@@ -21,7 +20,7 @@ export function LogWatchesDialog({ open, onClose, startServerChat }: LogWatchesD
           <div className="grid size-8 shrink-0 place-items-center rounded-lg bg-indigo-500/15 text-indigo-300"><Activity size={16} /></div>
           <div className="min-w-0 flex-1">
             <DialogTitle className="m-0 text-sm font-semibold text-white">Log watches</DialogTitle>
-            <DialogDescription className="m-0 mt-0.5 text-[11px] text-subtle">FlexCrew reads new log lines on your machines while the app is open and tells you when one matches. Ask the assistant in a Server chat to add a watch.</DialogDescription>
+            <DialogDescription className="m-0 mt-0.5 text-[11px] text-subtle">FlexCrew reads new log lines on your machines while the app is open and tells you when one matches. Ask the assistant in a Code or Cowork chat to add one.</DialogDescription>
           </div>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto p-4">
@@ -50,7 +49,7 @@ export function LogWatchesDialog({ open, onClose, startServerChat }: LogWatchesD
 
           <h3 className="m-0 mb-2 text-xs font-semibold uppercase tracking-wide text-subtle">Watches</h3>
           {watches.watches.length === 0 ? (
-            <p className="m-0 text-xs text-subtle">No log watches yet. In a Server chat, ask for example &ldquo;tell me when nginx logs an error&rdquo;.</p>
+            <p className="m-0 text-xs text-subtle">No log watches yet. In a Code or Cowork chat, ask for example &ldquo;tell me when nginx on my web server logs an error&rdquo;.</p>
           ) : (
             <ul aria-label="Watches" className="m-0 flex list-none flex-col gap-2 p-0">
               {watches.watches.map(({ watch, row }) => (

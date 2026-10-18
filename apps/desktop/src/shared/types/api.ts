@@ -428,8 +428,6 @@ export interface AgentApi {
   startRemoteChat: (id: string, folder: string) => Promise<DesktopAgentState | null>;
   /** The line that opens a shell on a saved machine; the terminal runs it from the user's click. */
   remoteShellLine: (id: string) => Promise<string>;
-  /** Start a Server chat on a saved machine, in the user's home there (`docs/server-agent.md`). */
-  startServerChat: (id: string) => Promise<DesktopAgentState | null>;
   /** Log watches on the saved machines and their alerts (no cursors). */
   listLogWatches: () => Promise<LogWatchesView>;
   setLogWatchEnabled: (id: string, enabled: boolean) => Promise<LogWatchesView>;

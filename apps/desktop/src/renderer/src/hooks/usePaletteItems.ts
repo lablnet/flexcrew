@@ -64,7 +64,6 @@ export function usePaletteItems(d: PaletteDeps): PaletteItem[] {
       item('Modes', 'chat', 'Switch to Chat', () => d.onChangeTab('chat')),
       item('Modes', 'cowork', 'Switch to Cowork', () => d.onChangeTab('cowork')),
       item('Modes', 'code', 'Switch to Code', () => d.onChangeTab('code')),
-      item('Modes', 'server', 'Switch to Server', () => d.onChangeTab('server'), { keywords: ['ssh', 'vps', 'remote', 'machine', 'devops'] }),
       item('Go to', 'design', 'Design', d.onOpenDesign),
       item('Go to', 'diagram', 'Diagram', d.onOpenDiagram),
       item('Go to', 'datahub', 'DataHub', d.onOpenDatahub),

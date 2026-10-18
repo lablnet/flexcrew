@@ -32,6 +32,7 @@ describe('log watches view', () => {
   it('writes a message for a new Server chat with the lines fenced longer than any backticks in them', () => {
     const text = alertPrompt(alert);
     expect(text).toContain('A log watch found 2 new log lines in nginx on Web box');
+    expect(text).toContain('Use the server tools with machine "Web box"');
     expect(text).toContain('Do not change anything before telling me what you found.');
     expect(text).toContain('````\nupstream timed out\nsee ```code```\n````');
   });
@@ -43,7 +44,7 @@ describe('dialog rows', () => {
       title: 'Web box · nginx',
       detail: '2 matching lines · 5 min ago · more was written than one check reads',
       canLookInto: true,
-      lookIntoTitle: 'Start a Server chat on this machine with the alert in the message box',
+      lookIntoTitle: 'Open a new chat with the alert in the message box',
       lines: 'upstream timed out\nsee ```code```',
     });
     expect(alertRow({ ...alert, matches: 1 }, NOW, false)).toMatchObject({ detail: '1 matching line · 5 min ago', lookIntoTitle: 'The watch was removed' });

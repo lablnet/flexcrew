@@ -487,7 +487,6 @@ export function App() {
             pickingWorkspace: agent.pickingWorkspace,
             setMode: agent.setMode,
             connectFolders: agent.connectFolders,
-            startServerChat: agent.startServerChat,
           }}
           cowork={{
             pickCoworkFolder: agent.pickCoworkFolder,
@@ -545,8 +544,8 @@ export function App() {
       )}
       <IssuePicker open={issuesOpen} picker={issuePicker} onClose={closeIssues} />
       <SkillRecorderDialog open={skillRecorderOpen} recorder={skillRecorder} onClose={closeSkillRecorder} />
-      <RemoteMachinesPanel open={remoteOpen} onClose={closeRemote} startChat={agent.startRemoteChat} startServerChat={agent.startServerChat} />
-      <LogWatchesDialog open={logWatchesOpen} onClose={closeLogWatches} startServerChat={agent.startServerChat} />
+      <RemoteMachinesPanel open={remoteOpen} onClose={closeRemote} startChat={agent.startRemoteChat} />
+      <LogWatchesDialog open={logWatchesOpen} onClose={closeLogWatches} />
       <AgentMemoryDialog open={memoryOpen} onClose={closeMemory} sessionName={agent.state.sessionName} />
       <ProjectHousekeepingDialog open={housekeepingOpen} onClose={closeHousekeeping} sessionName={agent.state.sessionName} />
       <RaceDialog open={raceOpen} race={race} onClose={closeRace} />

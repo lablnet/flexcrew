@@ -371,8 +371,6 @@ const agentApi = {
   testRemoteMachine: (id: string): Promise<{ ok: true } | { ok: false; reason: string }> => ipcRenderer.invoke('remote:test', id),
   startRemoteChat: (id: string, folder: string): Promise<DesktopAgentState | null> => ipcRenderer.invoke('remote:start-chat', id, folder),
   remoteShellLine: (id: string): Promise<string> => ipcRenderer.invoke('remote:shell-line', id),
-  /** Start a Server chat on a saved machine (`docs/server-agent.md`). */
-  startServerChat: (id: string): Promise<DesktopAgentState | null> => ipcRenderer.invoke('server:start-chat', id),
   // Log watches (Server mode).
   listLogWatches: (): Promise<import('../shared/types/server.js').LogWatchesView> => ipcRenderer.invoke('server:watches'),
   setLogWatchEnabled: (id: string, enabled: boolean): Promise<import('../shared/types/server.js').LogWatchesView> => ipcRenderer.invoke('server:watch-enabled', id, enabled),

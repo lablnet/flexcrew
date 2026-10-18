@@ -1,4 +1,5 @@
-import { shell, type IpcMainInvokeEvent, type WebContents } from 'electron';
+import type { IpcHandle } from './ipcTypes.js';
+import { shell, type WebContents } from 'electron';
 import { buildVoiceSystemPrompt } from '@flexcrew/core/prompts/voice/index.js';
 import {
   isCallSupportedForMode,
@@ -55,7 +56,7 @@ import {
   parseTranscript,
 } from './voiceSchemas.js';
 
-type HandleFn = (channel: string, handler: (event: IpcMainInvokeEvent, ...args: any[]) => any) => void;
+
 
 /**
  * Gemini Live bridges, one per requesting renderer. A bridge lives only as long as the page that
@@ -102,7 +103,7 @@ export function disposeVoiceRuntimes(): void {
   crewWindowManager.dispose();
 }
 
-export function registerVoiceAndCrewHandlers(handle: HandleFn): void {
+export function registerVoiceAndCrewHandlers(handle: IpcHandle): void {
   // ---- Permissions & screen-share source enumeration ----
   handle('voice:permissions', () => getMediaPermissionStatus());
 

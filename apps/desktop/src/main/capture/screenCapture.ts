@@ -1,3 +1,4 @@
+import type { IpcHandle } from '../ipc/ipcTypes.js';
 /**
  * Screenshot capture into chat: a whole screen, a window, or a region dragged on a transparent
  * overlay. The image is staged through the same path as pasted files (`stageAttachmentBlobs`, so
@@ -32,7 +33,7 @@ export interface ScreenCaptureDeps {
   notify(result: CaptureResult): void;
 }
 
-type Handle = (channel: string, handler: (event: IpcMainInvokeEvent, ...args: any[]) => any) => void;
+
 
 /** Whether the OS lets this app read the screen. Only macOS has a permission to check. */
 function permissionGranted(): boolean {
@@ -157,7 +158,7 @@ async function captureSource(sessionName: string, id: unknown): Promise<CaptureR
   return { status: 'captured', attachments: stage(sessionName, source.thumbnail.toPNG()) };
 }
 
-export function registerScreenCaptureHandlers(handle: Handle, deps: ScreenCaptureDeps): void {
+export function registerScreenCaptureHandlers(handle: IpcHandle, deps: ScreenCaptureDeps): void {
   /** Defence in depth on top of the channel guard: only the application's main frame may capture. */
   const session = (event: IpcMainInvokeEvent): string => {
     if (!mayRequestScreenshot({ senderIsApplication: isTrustedApplicationContents(event.sender), isMainFrame: event.senderFrame === event.sender.mainFrame })) {

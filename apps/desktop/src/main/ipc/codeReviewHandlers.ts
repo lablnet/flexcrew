@@ -1,5 +1,5 @@
+import type { IpcHandle } from './ipcTypes.js';
 /** Changes pane, worktree, timeline and model race of the open Code chat. */
-import { type IpcMainInvokeEvent } from 'electron';
 import {
   getCurrentState,
   races,
@@ -12,7 +12,7 @@ import {
 import { assertOpenChat as assertChat } from './openChatGuard.js';
 
 export function registerCodeReviewIpcHandlers(
-  handle: (channel: string, handler: (event: IpcMainInvokeEvent, ...args: any[]) => any) => void
+  handle: IpcHandle
 ): void {
   const assertOpenChat = (value: unknown): void => assertChat(value, getCurrentState()?.sessionName);
 

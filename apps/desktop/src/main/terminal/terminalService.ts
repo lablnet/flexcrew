@@ -1,9 +1,9 @@
+import type { IpcHandle } from '../ipc/ipcTypes.js';
 /**
  * Desktop adapter for the user's terminal: IPC routes and event forwarding over the core
  * `TerminalManager`. Rules live in `terminalRequests.ts` (who, where) and core (limits, lifetime).
  * A command starts only from the user's click in the app window, never from an agent tool.
  */
-import type { IpcMainInvokeEvent } from 'electron';
 import { configureTerminalShells, getTerminalManager } from '@flexcrew/core/services/terminal/runtime.js';
 import { ptyShellFactory } from './ptyShell.js';
 import type { TerminalSnapshot, TerminalTabInfo } from '@flexcrew/core/types/terminal.js';
@@ -26,9 +26,9 @@ export interface TerminalHostDeps {
   send(channel: string, payload: unknown): void;
 }
 
-type Handle = (channel: string, handler: (event: IpcMainInvokeEvent, ...args: any[]) => any) => void;
 
-export function registerTerminalHandlers(handle: Handle, deps: TerminalHostDeps): void {
+
+export function registerTerminalHandlers(handle: IpcHandle, deps: TerminalHostDeps): void {
   let forwarding = false;
   /** Subscribe on first use so an app that never opens a terminal never creates the manager. */
   const manager = () => {

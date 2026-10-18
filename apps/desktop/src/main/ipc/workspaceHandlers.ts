@@ -1,6 +1,7 @@
+import type { IpcHandle } from './ipcTypes.js';
 import { artifactPreviewData } from '../artifacts/artifactPreview.js';
 import { registerCodeIndexIpcHandlers } from '../codeIndex/codeIndexIpc.js';
-import { shell, type IpcMainInvokeEvent } from 'electron';
+import { shell } from 'electron';
 import { isLaunchableFile } from '../safeExternal.js';
 import { parentFromEvent } from '../dialogUtils.js';
 import {
@@ -33,7 +34,7 @@ import type { CoworkProject } from '@flexcrew/core/types/cowork.js';
 import type { AgentMode } from '@flexcrew/core/types/agent.js';
 
 export function registerWorkspaceIpcHandlers(
-  handle: (channel: string, handler: (event: IpcMainInvokeEvent, ...args: any[]) => any) => void
+  handle: IpcHandle
 ): void {
   // Folder pickers & assignments
   registerCodeIndexIpcHandlers(handle);

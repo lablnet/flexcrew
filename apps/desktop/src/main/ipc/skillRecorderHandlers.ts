@@ -1,9 +1,9 @@
-import type { IpcMainInvokeEvent } from 'electron';
+import type { IpcHandle } from './ipcTypes.js';
 import type { SkillRecorderHost } from '../skillRecorder/skillRecorderHost.js';
 
 /** Record-a-skill routes. The renderer only asks; what is captured, and when it ends, is the host's decision. */
 export function registerSkillRecorderHandlers(
-  handle: (channel: string, handler: (event: IpcMainInvokeEvent, ...args: any[]) => any) => void,
+  handle: IpcHandle,
   recorder: SkillRecorderHost
 ): void {
   handle('skill-recorder:state', () => recorder.view());

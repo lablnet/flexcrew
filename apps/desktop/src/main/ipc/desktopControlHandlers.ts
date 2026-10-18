@@ -1,4 +1,4 @@
-import type { IpcMainInvokeEvent } from 'electron';
+import type { IpcHandle } from './ipcTypes.js';
 import {
   allowDesktopAppAlways,
   blockDesktopApp,
@@ -9,7 +9,7 @@ import {
 import { desktopControlService } from '../desktopControl/desktopControlService.js';
 
 export function registerDesktopControlHandlers(
-  handle: (channel: string, handler: (event: IpcMainInvokeEvent, ...args: any[]) => any) => void,
+  handle: IpcHandle,
   getCurrentSessionName: () => string
 ): void {
   handle('desktop-control:status', async () => {

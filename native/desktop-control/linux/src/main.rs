@@ -352,9 +352,23 @@ fn list_windows(display_server: &str) -> Vec<Value> {
     list
 }
 
+fn is_valid_hex_or_dec_id(value: &str) -> bool {
+    if value.is_empty() || value.len() > 32 {
+        return false;
+    }
+    if let Some(hex) = value.strip_prefix("0x").or_else(|| value.strip_prefix("0X")) {
+        !hex.is_empty() && hex.bytes().all(|b| b.is_ascii_hexdigit())
+    } else {
+        value.bytes().all(|b| b.is_ascii_digit())
+    }
+}
+
 fn focus_window_by_id(display_server: &str, wid: &str) -> bool {
     if display_server == "wayland" {
         if let Some(addr) = wid.strip_prefix("hypr:") {
+            if !is_valid_hex_or_dec_id(addr) {
+                return false;
+            }
             return Command::new("hyprctl")
                 .args(["dispatch", "focuswindow", &format!("address:{}", addr)])
                 .status()
@@ -362,12 +376,18 @@ fn focus_window_by_id(display_server: &str, wid: &str) -> bool {
                 .unwrap_or(false);
         }
         if let Some(cid) = wid.strip_prefix("sway:") {
+            let Ok(num) = cid.parse::<u64>() else {
+                return false;
+            };
             return Command::new("swaymsg")
-                .arg(format!("[con_id={}] focus", cid))
+                .arg(format!("[con_id={}] focus", num))
                 .status()
                 .map(|s| s.success())
                 .unwrap_or(false);
         }
+        return false;
+    }
+    if !is_valid_hex_or_dec_id(wid) {
         return false;
     }
     Command::new("wmctrl")
@@ -404,7 +424,19 @@ fn focus_app(display_server: &str, params: &Value) -> Value {
 }
 
 fn capture_screen(display_server: &str, params: &Value) -> Result<Value, String> {
-    let tmp_path = format!("/tmp/flexcrew-cap-{}.png", now_ms());
+    let base_dir = std::env::var("XDG_RUNTIME_DIR")
+        .map(std::path::PathBuf::from)
+        .unwrap_or_else(|_| std::env::temp_dir().join(format!("flexcrew-cap-{}", std::process::id())));
+    let _ = fs::create_dir_all(&base_dir);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let _ = fs::set_permissions(&base_dir, fs::Permissions::from_mode(0o700));
+    }
+    let tmp_path = base_dir
+        .join(format!("cap-{}-{}.png", std::process::id(), now_ms()))
+        .to_string_lossy()
+        .to_string();
     let target = params["target"].as_str().unwrap_or("display");
     let mut bounds = json!({ "x": 0, "y": 0, "width": 1920, "height": 1080 });
     let mut window_meta = Value::Null;
@@ -449,6 +481,9 @@ fn capture_screen(display_server: &str, params: &Value) -> Result<Value, String>
         captured = Command::new("maim").args(["-g", &geom, &tmp_path]).status().map(|s| s.success()).unwrap_or(false)
             || Command::new("import").args(["-window", "root", "-crop", &geom, &tmp_path]).status().map(|s| s.success()).unwrap_or(false);
     } else if let Some(wid) = params["windowId"].as_str() {
+        if !is_valid_hex_or_dec_id(wid) {
+            return Err("Invalid windowId".to_string());
+        }
         if let Some(win) = list_windows(display_server).into_iter().find(|w| w["windowId"].as_str() == Some(wid)) {
             bounds = win["bounds"].clone();
             window_meta = win;
@@ -671,7 +706,7 @@ fn perform_keyboard(display_server: &str, params: &Value) -> Value {
     if action_type == "type_text" {
         let text = params["text"].as_str().unwrap_or("");
         let ok = if display_server == "wayland" {
-            Command::new("wtype").arg(text).status().map(|s| s.success()).unwrap_or(false)
+            Command::new("wtype").args(["--", text]).status().map(|s| s.success()).unwrap_or(false)
         } else {
             Command::new("xdotool").args(["type", "--delay", "8", "--", text]).status().map(|s| s.success()).unwrap_or(false)
         };
@@ -680,6 +715,9 @@ fn perform_keyboard(display_server: &str, params: &Value) -> Value {
 
     let raw_key = params["key"].as_str().unwrap_or("Return");
     let keysym = map_x11_keysym(raw_key);
+    if keysym.is_empty() || keysym.len() > 64 || !keysym.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_') {
+        return json!({ "ok": false, "error": "Invalid key name" });
+    }
     let mut mods: Vec<String> = Vec::new();
     if let Some(arr) = params["modifiers"].as_array() {
         for m in arr {
@@ -703,12 +741,12 @@ fn perform_keyboard(display_server: &str, params: &Value) -> Value {
     let combo = parts.join("+");
 
     let ok = if action_type == "hold_key" {
-        let down = Command::new("xdotool").args(["keydown", &combo]).status().map(|s| s.success()).unwrap_or(false);
+        let down = Command::new("xdotool").args(["keydown", "--", &combo]).status().map(|s| s.success()).unwrap_or(false);
         thread::sleep(Duration::from_millis(duration_ms));
-        let up = Command::new("xdotool").args(["keyup", &combo]).status().map(|s| s.success()).unwrap_or(false);
+        let up = Command::new("xdotool").args(["keyup", "--", &combo]).status().map(|s| s.success()).unwrap_or(false);
         down && up
     } else {
-        Command::new("xdotool").args(["key", &combo]).status().map(|s| s.success()).unwrap_or(false)
+        Command::new("xdotool").args(["key", "--", &combo]).status().map(|s| s.success()).unwrap_or(false)
     };
 
     json!({ "ok": ok })
@@ -821,6 +859,9 @@ if action == "focus":
     ok = bool(comp and comp.grab_focus())
     print(json.dumps({"ok": ok, "fallbackRecommended": not ok}))
 elif action == "set_value":
+    if node.get_role() == Atspi.Role.PASSWORD_TEXT:
+        print(json.dumps({"ok": False, "blockedSecureField": True, "error": "Refusing to set value on a password field"}))
+        sys.exit(0)
     ed = node.get_editable_text_iface()
     if ed:
         text_iface = node.get_text_iface()

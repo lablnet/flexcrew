@@ -14,7 +14,10 @@ def main():
     pathlib.Path(options['cgroup'], 'cgroup.procs').write_text(str(os.getpid()))
     subprocess.run(["/bin/mount", "--make-rprivate", "/"], check=True)
     for target in options["maskPaths"]:
-        if os.path.exists(target):
+        if os.path.isfile(target):
+            subprocess.run(["/bin/mount", "--bind", "/dev/null", target], check=True)
+            subprocess.run(["/bin/mount", "-o", "remount,bind,ro", target], check=True)
+        elif os.path.exists(target):
             subprocess.run(["/bin/mount", "-t", "tmpfs", "-o", "ro,nosuid,nodev,noexec,size=64k", "tmpfs", target], check=True)
     # Commands cannot rewrite the privileged worker/agent between successive skill probes.
     # A read-only bind of the root leaves explicit workspace and /tmp submounts writable.

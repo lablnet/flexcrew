@@ -1,6 +1,6 @@
 /**
  * What the Log watches dialog shows, as pure rules: a watch's status line, which alerts are still
- * open, and the message a "Look into it" puts in a new Server chat's message box (never sent).
+ * open, and the message a "Look into it" puts in a new chat's message box (never sent).
  */
 import type { LogWatchAlert } from '@flexcrew/core/services/server/logWatch/watchRules.js';
 import type { LogWatchView, LogWatchesView } from '../../../shared/types/server.js';
@@ -34,7 +34,7 @@ export function machineOfAlert(view: LogWatchesView, alert: LogWatchAlert): stri
 }
 
 /**
- * The message for a new Server chat about an alert. The log lines came from the machine, so they
+ * The message for a new chat about an alert, naming the machine the server tools should use. The log lines came from the machine, so they
  * are fenced as quoted data (the fence is longer than any backtick run in them).
  */
 export function alertPrompt(alert: LogWatchAlert): string {
@@ -42,14 +42,14 @@ export function alertPrompt(alert: LogWatchAlert): string {
   const longest = Math.max(2, ...Array.from(lines.matchAll(/`+/g), match => match[0].length));
   const fence = '`'.repeat(longest + 1);
   const count = `${alert.matches} new log line${alert.matches === 1 ? '' : 's'}`;
-  return `A log watch found ${count} in ${alert.source} on ${alert.machine} at ${alert.at}. Find out what caused it and whether anything needs fixing. Do not change anything before telling me what you found.\n\nThe matching lines (from the machine):\n${fence}\n${lines}\n${fence}`;
+  return `A log watch found ${count} in ${alert.source} on ${alert.machine} at ${alert.at}. Use the server tools with machine "${alert.machine}" to find out what caused it and whether anything needs fixing. Do not change anything before telling me what you found.\n\nThe matching lines (from the machine):\n${fence}\n${lines}\n${fence}`;
 }
 
 /** What one alert row says. */
 export interface AlertRow {
   title: string;
   detail: string;
-  /** The watch still exists, so a Server chat can be started on its machine. */
+  /** The watch still exists, so its machine can be looked into. */
   canLookInto: boolean;
   lookIntoTitle: string;
   lines: string;
@@ -61,7 +61,7 @@ export function alertRow(alert: LogWatchAlert, now: Date, canLookInto: boolean):
     title: `${alert.machine} · ${alert.source}`,
     detail: [count, timeAgo(alert.at, now), alert.skipped ? 'more was written than one check reads' : ''].filter(Boolean).join(' · '),
     canLookInto,
-    lookIntoTitle: canLookInto ? 'Start a Server chat on this machine with the alert in the message box' : 'The watch was removed',
+    lookIntoTitle: canLookInto ? 'Open a new chat with the alert in the message box' : 'The watch was removed',
     lines: alert.lines.join('\n'),
   };
 }

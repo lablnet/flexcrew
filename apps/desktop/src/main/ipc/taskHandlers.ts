@@ -14,7 +14,6 @@ import {
   clearViewingScheduleRun,
   getCurrentState,
   startRemoteChat,
-  startServerChat,
   stopOpenChatSubagent,
   openChatMemory,
   deleteOpenChatMemory,
@@ -133,7 +132,6 @@ export function registerTaskAndScheduleHandlers(
   handle('remote:test', (_e, id: unknown) => remoteHost.test(id));
   handle('remote:start-chat', (_e, id: unknown, folder: unknown) => startRemoteChat(id, folder));
   handle('remote:shell-line', (_e, id: unknown) => remoteHost.shellLine(id));
-  handle('server:start-chat', (_e, id: unknown) => startServerChat(id));
 
   // Log watches (Server mode). The agent adds them through its tool after the user's approval; here
   // the user lists, pauses, removes them and dismisses alerts. The host checks every id.

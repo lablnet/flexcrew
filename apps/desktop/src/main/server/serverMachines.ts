@@ -1,41 +1,58 @@
 /**
- * The saved machines Server mode works on, as core's `ServerMachines` port (`delegate_to_server`)
- * and for starting a Server chat. The machine list is `remoteHost`'s; this only finds one, reads its
- * home folder there and names the local folder that keeps the chat's own data (notes about the machine).
+ * The saved machines as core's `ServerMachines` port (`docs/server-agent.md`): the server tools find
+ * a machine by name here, and `remote_machines` saves one the user approved in the chat. The list,
+ * validation and connection test are `remoteHost`'s; this module adds the machine's home folder,
+ * read once with one command and remembered for the machine's address.
  */
-import { mkdirSync } from 'node:fs';
 import type { RemoteConnection } from '@flexcrew/core/services/remote/connection.js';
-import { findMachine, type ServerMachineTarget, type ServerMachines } from '@flexcrew/core/services/server/machines.js';
+import { connectionAddressKey } from '@flexcrew/core/services/remote/connection.js';
+import { findMachine, type ServerMachine, type ServerMachineTarget, type ServerMachines } from '@flexcrew/core/services/server/machines.js';
 
 export interface ServerMachinesDeps {
   connections(): Promise<RemoteConnection[]>;
   /** The signed-in user's home on the machine; throws an error in words. */
   home(connection: RemoteConnection): Promise<string>;
-  /** The local folder for this machine and folder's own data. */
-  dataFolder(connection: RemoteConnection, folder: string): string;
+  /** Save a machine from untrusted fields; returns the whole saved list. */
+  save(input: unknown): Promise<RemoteConnection[]>;
+  test(id: string): Promise<{ ok: true } | { ok: false; reason: string }>;
 }
 
-export function createServerMachines(deps: ServerMachinesDeps): ServerMachines & { byId(id: unknown): Promise<ServerMachineTarget> } {
+/** Where a machine is, without anything secret: `deploy@web.example.com:2222` or `WSL Ubuntu`. */
+export function machineAddress(connection: RemoteConnection): string {
+  if (connection.kind === 'wsl') return `WSL ${connection.host}`;
+  return `${connection.user ? `${connection.user}@` : ''}${connection.host}${connection.port ? `:${connection.port}` : ''}`;
+}
+
+const describe = (connection: RemoteConnection): ServerMachine => ({ id: connection.id, name: connection.name, address: machineAddress(connection) });
+
+export function createServerMachines(deps: ServerMachinesDeps): ServerMachines {
+  /** Home folders by machine id, kept while the machine's address is the same. */
+  const homes = new Map<string, { address: string; home: string }>();
+
   async function target(connection: RemoteConnection): Promise<ServerMachineTarget> {
-    const folder = await deps.home(connection);
-    const projectRoot = deps.dataFolder(connection, folder);
-    mkdirSync(projectRoot, { recursive: true });
-    return { connection, folder, projectRoot };
+    const address = connectionAddressKey(connection);
+    const known = homes.get(connection.id);
+    if (known && known.address === address) return { connection, folder: known.home };
+    const home = await deps.home(connection);
+    homes.set(connection.id, { address, home });
+    return { connection, folder: home };
   }
+
   return {
     async list() {
-      return (await deps.connections()).map(connection => ({ id: connection.id, name: connection.name }));
+      return (await deps.connections()).map(describe);
     },
     async resolve(nameOrId) {
       const found = findMachine(await deps.connections(), nameOrId);
       if (!found) throw new Error(`There is no saved machine called "${nameOrId.slice(0, 60)}".`);
       return target(found);
     },
-    /** The machine the user picked in the app, by its id only. */
-    async byId(id) {
-      const found = typeof id === 'string' ? (await deps.connections()).find(connection => connection.id === id) : undefined;
-      if (!found) throw new Error('That machine is no longer saved.');
-      return target(found);
+    async save(input) {
+      const before = new Set((await deps.connections()).map(connection => connection.id));
+      const saved = (await deps.save(input)).find(connection => !before.has(connection.id));
+      if (!saved) throw new Error('The machine was not saved.');
+      return describe(saved);
     },
+    test: id => deps.test(id),
   };
 }

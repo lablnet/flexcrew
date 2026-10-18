@@ -80,7 +80,7 @@ export function useChatInput({
   const onKeyDown = useCallback((e: KeyboardEvent<HTMLTextAreaElement>, extra?: (e: KeyboardEvent<HTMLTextAreaElement>) => void) => {
     extra?.(e);
     if (e.defaultPrevented) return;
-    if (e.key === 'Enter' && !e.shiftKey) {
+    if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
       e.preventDefault();
       void submit();
     }

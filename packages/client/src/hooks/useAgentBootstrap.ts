@@ -11,6 +11,7 @@ export function useAgentBootstrap(config: AgentConfig) {
   const [pluginHost, setPluginHost] = useState<PluginHost | null>(null);
   const [mcpHost, setMcpHost] = useState<McpHost | null>(null);
   const [ready, setReady] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -18,20 +19,30 @@ export function useAgentBootstrap(config: AgentConfig) {
 
     async function start() {
       setReady(false);
+      setError(null);
+      setAgent(null);
+      setPluginHost(null);
+      setMcpHost(null);
       setApprovalProjectRoot(config.projectRoot);
 
-      const boot = await bootstrapAgent(config);
-      activeMcpHost = boot.mcpHost;
+      try {
+        const boot = await bootstrapAgent(config);
+        activeMcpHost = boot.mcpHost;
 
-      if (cancelled) {
-        await boot.mcpHost.shutdown();
-        return;
+        if (cancelled) {
+          await boot.mcpHost.shutdown();
+          return;
+        }
+
+        setPluginHost(boot.pluginHost);
+        setMcpHost(boot.mcpHost);
+        setAgent(boot.agent);
+        setReady(true);
+      } catch (e: unknown) {
+        if (!cancelled) {
+          setError(e instanceof Error ? e.message : String(e));
+        }
       }
-
-      setPluginHost(boot.pluginHost);
-      setMcpHost(boot.mcpHost);
-      setAgent(boot.agent);
-      setReady(true);
     }
 
     void start();
@@ -68,6 +79,7 @@ export function useAgentBootstrap(config: AgentConfig) {
     pluginHost,
     mcpHost,
     ready,
+    error,
     reloadPlugins,
     reloadMcp,
     reloadExtensions: reloadAllExtensions,

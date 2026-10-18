@@ -150,7 +150,7 @@ body {
 }
 
 .diff-line-add {
-  background: rgba(16, 185, 129, 0.12);
+  background: rgb(var(--c-success) / 0.12);
 }
 
 .diff-line-add .diff-line-text {
@@ -158,7 +158,7 @@ body {
 }
 
 .diff-line-remove {
-  background: rgba(239, 68, 68, 0.12);
+  background: rgb(var(--c-danger) / 0.12);
 }
 
 .diff-line-remove .diff-line-text {
@@ -179,21 +179,21 @@ body {
 }
 
 .diff-badge-edit {
-  background: rgba(245, 158, 11, 0.15);
+  background: rgb(var(--c-warning) / 0.15);
   color: rgb(var(--c-warning));
-  box-shadow: inset 0 0 0 1px rgba(245, 158, 11, 0.25);
+  box-shadow: inset 0 0 0 1px rgb(var(--c-warning) / 0.25);
 }
 
 .diff-badge-add {
-  background: rgba(16, 185, 129, 0.15);
+  background: rgb(var(--c-success) / 0.15);
   color: rgb(var(--c-success));
-  box-shadow: inset 0 0 0 1px rgba(16, 185, 129, 0.25);
+  box-shadow: inset 0 0 0 1px rgb(var(--c-success) / 0.25);
 }
 
 .diff-badge-delete {
-  background: rgba(239, 68, 68, 0.15);
+  background: rgb(var(--c-danger) / 0.15);
   color: rgb(var(--c-danger));
-  box-shadow: inset 0 0 0 1px rgba(239, 68, 68, 0.25);
+  box-shadow: inset 0 0 0 1px rgb(var(--c-danger) / 0.25);
 }
 
 @keyframes pulse-subtle {

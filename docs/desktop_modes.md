@@ -4,7 +4,7 @@ The FlexCrew desktop app (built on Electron, React, and Tailwind CSS) provides a
 
 ## Primary Desktop Tabs & Modes
 
-The sidebar tab switcher and workspace navigation provide five primary desktop modes (plus dedicated **Diagram**, **DataHub**, and **Finance** workspaces; see [Finance](finance.md) for the Finance workflow, including the Portfolio tab and Settings → Market data):
+The sidebar tab switcher and workspace navigation provide four primary desktop modes (plus dedicated **Diagram**, **DataHub**, and **Finance** workspaces; see [Finance](finance.md) for the Finance workflow, including the Portfolio tab and Settings → Market data):
 
 ### 1. Chat Tab (`chat`)
 - **Primary Agent:** `ChatAgent`
@@ -25,13 +25,7 @@ The sidebar tab switcher and workspace navigation provide five primary desktop m
 - **Tool Capabilities:** Filesystem, ripgrep text search, git operations, testing, linting, diff patches, and `delegate_to_cowork`
 - **Primary Purpose:** Software engineering, debugging, code refactoring, and test execution
 
-### 4. Server Tab (`server`)
-- **Primary Agent:** `BaseAgent` with the `server` role
-- **Shell Execution:** The chat's saved remote machine over SSH or WSL, never this computer
-- **Tool Capabilities:** `server_overview`, `server_logs`, `server_processes`, `server_service`, `server_packages`, `server_read_file`, `server_write_file`, `server_watch_logs`, `run_shell` on the machine
-- **Primary Purpose:** Installing, configuring and fixing software on a VPS or server, and log watches. See [Server agent](server-agent.md)
-
-### 5. Design Tab (`design`)
+### 4. Design Tab (`design`)
 - **Primary Agent:** `DesignAgent`
 - **Shell Execution:** None (canvas & asset workspace)
 - **Tool Capabilities:** `update_design_canvas`, `read_design_canvas`, `validate_design`, `export_design`, `place_reference_image`

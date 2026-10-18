@@ -26,7 +26,6 @@ FlexCrew supports multiple **agent roles** coordinated by a **Primary Agent** pe
 | `research` | `CoworkAgent` | Web-heavy, read-only files |
 | `review` | `CodingAgent` | Read-only audit |
 | `test-runner` | `CodingAgent` | Run tests/scripts only |
-| `server` | `BaseAgent` | One saved remote machine: services, packages, logs, config files ([Server agent](server-agent.md)) |
 
 ## Class hierarchy
 
@@ -56,7 +55,6 @@ Specialists get isolated `sessionName` (`sub-<id>`), `persistHistory: false`, an
 | `spawn_subagent({ task, role?, files? })` | Primary agents |
 | `delegate_to_cowork({ task })` | Build / coding primary |
 | `delegate_to_coding({ task })` | Cowork primary |
-| `delegate_to_server({ machine, task })` | Code, Cowork and DataHub primary; the helper works on that machine in Ask mode |
 | `plan_task({ goal })` | Primary agents |
 
 `spawn_subagent` also takes `agent` (a custom specialist by name, in place of `role`), `run_in_background`, `isolation: "worktree"` (a Git worktree for a `coding` specialist) and `verify` (a second, read-only specialist checks the report). `message_subagent` asks a finished specialist a follow-up. Up to 4 specialists of one chat work at once, and a specialist cannot start specialists. The `explore` role (find and read, read only) joins the roles above. What the user sees is described in [Code workspace → Specialists](code-workspace.md#specialists-parts-of-a-task-done-at-the-same-time).

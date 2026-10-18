@@ -1,6 +1,6 @@
 import type { AgentMode } from '../types/agent.js';
 
-const MODES: readonly AgentMode[] = ['build', 'chat', 'cowork', 'design', 'diagram', 'datahub', 'finance', 'server'];
+const MODES: readonly AgentMode[] = ['build', 'chat', 'cowork', 'design', 'diagram', 'datahub', 'finance'];
 
 /** Normalize legacy callers before selecting a role; unknown modes must not become Build. */
 export function normalizeAgentMode(value: unknown): AgentMode {

@@ -10,7 +10,7 @@ import type { AgentRuntime } from '../../types/agent_runtime.js';
 import { normalizeToolResult } from '../../utils/toolResult.js';
 import { withToolCancellation } from '../agent/interrupt.js';
 
-const RECURSIVE_TOOLS = new Set(['spawn_subagent', 'message_subagent', 'delegate_to_coding', 'delegate_to_cowork', 'delegate_to_server']);
+const RECURSIVE_TOOLS = new Set(['spawn_subagent', 'message_subagent', 'delegate_to_coding', 'delegate_to_cowork']);
 const WORKSPACE_FREE_CHAT_TOOLS = new Set(['web_search', 'read_url', 'system_info', 'ask_multiple_choice']);
 const MAX_REQUEST_BYTES = 1024 * 1024;
 

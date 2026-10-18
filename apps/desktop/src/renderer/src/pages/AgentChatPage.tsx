@@ -15,7 +15,6 @@ import { ScheduleRunBanner } from '../components/shell/ScheduleRunBanner.js';
 import { ArtifactPreviewPane } from '../components/chat/ArtifactPreviewPane.js';
 import { useChatLayout } from '../hooks/useChatLayout.js';
 import type { WorkspaceTab } from '../lib/workspacePicker.js';
-import { ServerMachinePicker } from '../components/server/ServerMachinePicker.js';
 
 interface ViewingScheduleRun {
   scheduleName: string;
@@ -62,7 +61,6 @@ interface AgentChatPageProps {
   onOpenProjects: () => void;
   onPickWorkspace: (tab: WorkspaceTab) => void;
   pickingWorkspace: boolean;
-  startServerChat: (machineId: string) => Promise<void>;
 }
 
 export function AgentChatPage({
@@ -102,7 +100,6 @@ export function AgentChatPage({
   pickingWorkspace,
   deliverables = [],
   remote,
-  startServerChat,
 }: AgentChatPageProps) {
   const { showPreview, togglePreview, activeArtifactUrl, setActiveArtifactUrl } = useChatLayout(deliverables, `${projectRoot}:${sessionName}`);
 
@@ -136,55 +133,48 @@ export function AgentChatPage({
 
       <div className="flex-1 flex min-h-0 min-w-0 relative">
         <div className="flex-1 flex flex-col min-h-0 min-w-0">
-          {/* A Server chat works on one machine: until it has one, choosing it is all there is to do. */}
-          {activeTab === 'server' && !remote ? (
-            <ServerMachinePicker startServerChat={startServerChat} />
-          ) : (
-            <>
-              <ChatView
-                model={model}
-                agentMode={agentMode}
-                activeTab={activeTab}
-                sessionName={sessionName}
-                coworkWorkspaceFolder={coworkWorkspaceFolder ?? undefined}
-                coworkConnectedDirs={connectedDirs}
-                codeWorkspaceFolder={codeWorkspaceFolder ?? undefined}
-                messages={messages}
-                streamText={streamText}
-                processing={processing}
-                status={status}
-                error={error}
-                commands={commands}
-                skills={skills}
-                permissionMode={permissionMode}
-                onSetPermissionMode={onSetPermissionMode}
-                onSend={onSend}
-                onPickCoworkFolder={onPickCoworkFolder}
-                onRemoveCoworkFolder={onRemoveCoworkFolder}
-                onSetCoworkPrimaryFolder={onSetCoworkPrimaryFolder}
-                onCreateCoworkProject={onOpenProjects}
-                renderToolOutput={renderSubagentCard}
-              />
+          <ChatView
+            model={model}
+            agentMode={agentMode}
+            activeTab={activeTab}
+            sessionName={sessionName}
+            coworkWorkspaceFolder={coworkWorkspaceFolder ?? undefined}
+            coworkConnectedDirs={connectedDirs}
+            codeWorkspaceFolder={codeWorkspaceFolder ?? undefined}
+            messages={messages}
+            streamText={streamText}
+            processing={processing}
+            status={status}
+            error={error}
+            commands={commands}
+            skills={skills}
+            permissionMode={permissionMode}
+            onSetPermissionMode={onSetPermissionMode}
+            onSend={onSend}
+            onPickCoworkFolder={onPickCoworkFolder}
+            onRemoveCoworkFolder={onRemoveCoworkFolder}
+            onSetCoworkPrimaryFolder={onSetCoworkPrimaryFolder}
+            onCreateCoworkProject={onOpenProjects}
+            renderToolOutput={renderSubagentCard}
+          />
 
-              <InputBar
-                  agentMode={agentMode}
-                  activeTab={activeTab}
-                  sessionName={sessionName}
-                  codeWorkspaceFolder={codeWorkspaceFolder ?? undefined}
-                  coworkWorkspaceFolder={coworkWorkspaceFolder ?? undefined}
-                  coworkConnectedDirs={connectedDirs}
-                  processing={processing}
-                  commands={commands}
-                  skills={skills}
-                  permissionMode={permissionMode}
-                  worktree={worktree}
-                  onSetPermissionMode={onSetPermissionMode}
-                  onInterrupt={onInterrupt}
-                  onPickWorkspace={onPickWorkspace}
-                  pickingWorkspace={pickingWorkspace}
-                />
-            </>
-          )}
+          <InputBar
+              agentMode={agentMode}
+              activeTab={activeTab}
+              sessionName={sessionName}
+              codeWorkspaceFolder={codeWorkspaceFolder ?? undefined}
+              coworkWorkspaceFolder={coworkWorkspaceFolder ?? undefined}
+              coworkConnectedDirs={connectedDirs}
+              processing={processing}
+              commands={commands}
+              skills={skills}
+              permissionMode={permissionMode}
+              worktree={worktree}
+              onSetPermissionMode={onSetPermissionMode}
+              onInterrupt={onInterrupt}
+              onPickWorkspace={onPickWorkspace}
+              pickingWorkspace={pickingWorkspace}
+            />
           <TerminalToggle />
           <TerminalDrawer />
         </div>

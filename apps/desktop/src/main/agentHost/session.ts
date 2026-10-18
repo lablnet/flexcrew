@@ -61,7 +61,6 @@ import {
   isDesignSessionName,
   isDiagramSessionName,
   isDatahubSessionName,
-  isServerSessionName,
   sessionModeForName,
 } from '@flexcrew/core/utils/sessionNames.js';
 import { getDesktopAppRoot } from '../desktopPaths.js';
@@ -216,10 +215,6 @@ export function createDesktopSession(deps: SessionDependencies) {
     }
     if (mode === 'chat' && isChatSessionName(name)) {
       state.lastSessions.chat = name;
-      return;
-    }
-    if (mode === 'server' && isServerSessionName(name)) {
-      state.lastSessions.server = name;
       return;
     }
     if (mode === 'build' && isCodeSessionName(name)) {
@@ -611,23 +606,6 @@ export function createDesktopSession(deps: SessionDependencies) {
             : defaultSessionName('chat');
 
       return initAgent(getDesktopAppRoot(), session, 'chat', {
-        coworkProjectId: undefined,
-        appendSystemPrompt: desktopSettings.agentConfig(getDesktopAppRoot()).appendSystemPrompt,
-        connectedDirs: [],
-      });
-    }
-
-    if (mode === 'server') {
-      // A Server chat works on its saved machine (`remote-chats.json`, applied by `withRemote` when it
-      // boots); one without a machine shows the machine picker and has no local folder of its own.
-      const session =
-        state.lastSessions.server && isServerSessionName(state.lastSessions.server)
-          ? state.lastSessions.server
-          : state.config?.sessionName && isServerSessionName(state.config.sessionName)
-            ? state.config.sessionName
-            : defaultSessionName('server');
-
-      return initAgent(getDesktopAppRoot(), session, 'server', {
         coworkProjectId: undefined,
         appendSystemPrompt: desktopSettings.agentConfig(getDesktopAppRoot()).appendSystemPrompt,
         connectedDirs: [],

@@ -43,7 +43,6 @@ export type MainView =
   | 'chat'
   | 'cowork'
   | 'code'
-  | 'server'
   | 'design'
   | 'diagram'
   | 'datahub'

@@ -22,7 +22,6 @@ const ROLE_PURPOSE: Record<AgentRole, string> = {
   'test-runner': 'Runs tests, lint and typecheck; cannot edit files.',
   datahub: 'Structured web data extraction through the isolated browser; no filesystem or shell.',
   finance: 'Read-only cash analysis over the saved finance workspace snapshot.',
-  server: 'One saved remote machine over SSH: services, packages, logs and config files there; never this computer.',
 };
 
 const HANDOFF_TOOLS = [
@@ -30,7 +29,6 @@ const HANDOFF_TOOLS = [
   'switch_agent',
   'delegate_to_coding',
   'delegate_to_cowork',
-  'delegate_to_server',
   'spawn_subagent',
   'message_subagent',
 ];

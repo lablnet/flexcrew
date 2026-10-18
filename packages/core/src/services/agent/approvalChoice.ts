@@ -17,8 +17,6 @@ export function shouldAutoApprove(
   session: ApprovalSessionState
 ): boolean {
   if (requiresExplicitDecision(type) || isIntegrationConfig(config)) return false;
-  // A Server chat or helper acts on a machine other people may depend on: nothing there is approved by a flag.
-  if (config.role === 'server') return false;
   if (config.isSubagent) {
     return true;
   }

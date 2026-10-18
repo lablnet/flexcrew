@@ -181,10 +181,19 @@ export function registerVoiceAndCrewHandlers(handle: HandleFn): void {
   handle('voice:open-offline-models-dir', () => voiceOnnxManager.openModelsFolder());
 
   handle('voice:open-model-source', (_e, url: unknown) => {
-    if (typeof url !== 'string' || url.length > 512 || !url.startsWith('https://huggingface.co/onnx-community/')) {
+    if (typeof url !== 'string' || url.length > 512) {
       throw new Error('Only trusted official Hugging Face model pages can be opened.');
     }
-    return shell.openExternal(url);
+    let parsed: URL;
+    try {
+      parsed = new URL(url);
+    } catch {
+      throw new Error('Only trusted official Hugging Face model pages can be opened.');
+    }
+    if (parsed.protocol !== 'https:' || parsed.hostname !== 'huggingface.co' || !parsed.pathname.startsWith('/onnx-community/')) {
+      throw new Error('Only trusted official Hugging Face model pages can be opened.');
+    }
+    return shell.openExternal(parsed.toString());
   });
 
   // ---- Dictation STT & Cascade TTS ----

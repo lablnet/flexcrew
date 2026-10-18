@@ -7,6 +7,7 @@ import {
   type SvgExportBounds,
 } from '@flexcrew/core/services/diagram/svgExportUtils.js';
 import type { DiagramDirection, DiagramLook, DiagramTheme } from '@flexcrew/core/types/diagram.js';
+import { parseSafeSvgElement } from '../utils/svgSanitize.js';
 
 let renderQueue: Promise<unknown> = Promise.resolve();
 let renderSeq = 0;
@@ -65,7 +66,9 @@ function measureRenderedSvg(svgMarkup: string): {
   const host = document.createElement('div');
   host.style.cssText =
     'position:fixed;left:-99999px;top:-99999px;width:4096px;height:4096px;visibility:hidden;pointer-events:none;overflow:visible;';
-  host.innerHTML = svgMarkup;
+  const safeSvg = parseSafeSvgElement(svgMarkup, document);
+  if (!safeSvg) return { svg: svgMarkup, bbox: null, contentRect: null };
+  host.appendChild(safeSvg);
   document.body.appendChild(host);
   try {
     const svgEl = host.querySelector('svg');

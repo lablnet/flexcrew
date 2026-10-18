@@ -36,6 +36,20 @@ function isInside(child: string, parent: string): boolean {
   return isInsidePath(path, parent, child);
 }
 
+const pickedDirectoriesBySession = new Map<string, Set<string>>();
+
+/** Record a directory explicitly picked by the user via `attachments:pick-directory`. */
+export function registerPickedAttachmentDirectory(sessionName: string, dirPath: string): void {
+  const real = realpathOrNull(dirPath);
+  if (!real) return;
+  let dirs = pickedDirectoriesBySession.get(sessionName);
+  if (!dirs) {
+    dirs = new Set();
+    pickedDirectoriesBySession.set(sessionName, dirs);
+  }
+  dirs.add(real);
+}
+
 /**
  * Validate renderer-supplied staged attachments for `sessionName`. Returns clean copies (unknown
  * fields dropped) or throws with a user-readable reason. `storeRoot` defaults to the desktop store.
@@ -66,7 +80,10 @@ export function validateExistingAttachments(
     if (!real) throw new Error(`Attachment ${name} no longer exists.`);
     const stat = fs.statSync(real);
     if (kind === 'directory') {
-      if (!stat.isDirectory()) throw new Error(`Attachment ${name} is not a directory.`);
+      const picked = pickedDirectoriesBySession.get(sessionName);
+      if (!stat.isDirectory() || !picked?.has(real)) {
+        throw new Error(`Attachment ${name} was not picked as a directory for this chat.`);
+      }
     } else if (!stat.isFile() || !isInside(real, storeDir)) {
       throw new Error(`Attachment ${name} was not staged for this chat.`);
     }

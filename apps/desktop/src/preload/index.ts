@@ -1,5 +1,4 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import { electronAPI } from '@electron-toolkit/preload';
 import type { SessionMeta, SessionSearchHit } from '@flexcrew/core/types/session.js';
 import type { Question } from '@flexcrew/core/types/qa.js';
 import type { CoworkProject } from '@flexcrew/core/types/cowork.js';
@@ -957,14 +956,10 @@ const agentApi = {
 
 if (process.contextIsolated) {
   try {
-    contextBridge.exposeInMainWorld('electron', electronAPI);
     contextBridge.exposeInMainWorld('agentApi', agentApi);
   } catch (error) {
     console.error(error);
   }
 } else {
-  (window as unknown as { electron: typeof electronAPI; agentApi: typeof agentApi }).electron =
-    electronAPI;
-  (window as unknown as { electron: typeof electronAPI; agentApi: typeof agentApi }).agentApi =
-    agentApi;
+  (window as unknown as { agentApi: typeof agentApi }).agentApi = agentApi;
 }

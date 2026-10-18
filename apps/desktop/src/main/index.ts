@@ -137,8 +137,10 @@ function createWindow(logoPath: string): BrowserWindow {
     icon: nativeImage.createFromPath(logoPath),
     webPreferences: {
       preload: join(__dirname, '../preload/index.cjs'),
-      sandbox: false,
+      sandbox: true,
       contextIsolation: true,
+      nodeIntegration: false,
+      webviewTag: false,
     },
   });
 

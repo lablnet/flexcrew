@@ -6,7 +6,7 @@
 import * as path from 'node:path';
 import { z } from 'zod';
 import { createTwoFilesPatch } from 'diff';
-import { ServerTool } from './serverTool.js';
+import { ServerTool, machineField } from './serverTool.js';
 import type { ServerShell } from '../../services/server/serverShell.js';
 import {
   NO_SYSTEMD_EXIT, SERVER_FILE_LIMIT_BYTES, SERVICE_ACTIONS, backupPath, pathKindLine, readFileLine, serviceLine, writeFileLine,
@@ -24,6 +24,7 @@ import {
 const sudoField = z.boolean().optional().describe('Run as root with sudo -n. Only after a call failed for lack of rights.');
 
 const serviceSchema = z.object({
+  machine: machineField,
   action: z.enum(SERVICE_ACTIONS).describe('status reads; the others change the machine and are approved by the user'),
   service: z.string().describe('systemd service, for example nginx'),
   sudo: sudoField,
@@ -52,6 +53,7 @@ export class ServerServiceTool extends ServerTool<typeof serviceSchema> {
 }
 
 const packagesSchema = z.object({
+  machine: machineField,
   action: z.enum(PACKAGE_ACTIONS).describe('search, installed and updates read; install, remove and upgrade change the machine and are approved by the user'),
   packages: z.array(z.string()).optional().describe('Package names for install, remove and upgrade (upgrade without names upgrades everything)'),
   term: z.string().optional().describe('Search term, or a filter for installed'),
@@ -96,6 +98,7 @@ export class ServerPackagesTool extends ServerTool<typeof packagesSchema> {
 }
 
 const writeSchema = z.object({
+  machine: machineField,
   path: z.string().describe('Full path of the file on the machine'),
   edits: z.array(z.object({
     find: z.string().describe('Exact text copied from the file; must appear exactly once'),

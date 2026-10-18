@@ -155,16 +155,6 @@ export function permissionModeDecision(mode: PermissionMode | undefined, type: s
   }
 }
 
-/**
- * The mode an agent's approvals follow. A Server chat or helper works on a machine other people may
- * depend on, so Act, Auto and Accept-edits count as Ask there (Plan still blocks); every other role
- * keeps its mode. `docs/server-agent.md`.
- */
-export function effectivePermissionMode(role: string | undefined, mode: PermissionMode | undefined): PermissionMode | undefined {
-  if (role !== 'server') return mode;
-  return mode === 'plan' ? 'plan' : 'ask';
-}
-
 /** Short name of a mode for menus and messages. */
 export function permissionModeLabel(mode: PermissionMode): string {
   switch (mode) {

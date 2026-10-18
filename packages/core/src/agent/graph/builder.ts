@@ -34,8 +34,7 @@ import { PREVIEW_TOOL_NAMES } from '../../tools/preview/previewTools.js';
 import { owningSessionName } from '../../utils/sessionNames.js';
 import { createScopedNativeComputerUseTool } from '../../llm/computerUseAdapter.js';
 import { createReactAgent } from '@langchain/langgraph/prebuilt';
-import { FINANCE_TOOLS, DATAHUB_TOOLS, SERVER_TOOLS, filterTools, getAllTools } from '../../tools/registry.js';
-import { SERVER_ALLOWED } from '../roles.js';
+import { FINANCE_TOOLS, DATAHUB_TOOLS, filterTools, getAllTools } from '../../tools/registry.js';
 import { EDIT_TOOLS } from '../constants.js';
 import type { AgentGraph, AgentRuntime } from '../../types/agent_runtime.js';
 import { currentGraphCheckpointId } from './config.js';
@@ -377,16 +376,6 @@ function toolsForRole(agent: AgentRuntime) {
       agent.config.allowedTools,
       agent.config.disallowedTools
     );
-  // A Server chat or helper: its own tools on the machine plus a few shared ones, never this
-  // computer's files, MCP or plugin tools (`docs/server-agent.md`).
-  if (agent.role === 'server' || agent.agentMode === 'server')
-    return filterTools(
-      // Without a machine (a new Server chat before one is chosen) a shell or memory would be this
-      // computer's: only tools that need the machine (and refuse without it) and questions remain.
-      agent.config.remote ? [...SERVER_TOOLS, ...getAllTools(SERVER_ALLOWED)] : [...SERVER_TOOLS, ...getAllTools(['ask_multiple_choice'])],
-      agent.config.allowedTools,
-      agent.config.disallowedTools
-    );
   const desktopBlocked =
     !agent.config.desktopControlEnabled || !isCodeOrCoworkAgent(agent) ? DESKTOP_CONTROL_TOOL_NAMES : [];
   const shellUndoBlocked = agent.config.isSubagent || agent.agentMode !== 'build' || agent.role !== 'coding';
@@ -429,7 +418,7 @@ function toolsForRole(agent: AgentRuntime) {
   }
   return agent.role === 'datahub' || agent.agentMode === 'datahub'
     ? filterTools(
-        [...DATAHUB_TOOLS, ...getAllTools(['web_search', 'read_url', 'ask_multiple_choice', 'delegate_to_server'])],
+        [...DATAHUB_TOOLS, ...getAllTools(['web_search', 'read_url', 'ask_multiple_choice'])],
         agent.config.allowedTools,
         effectiveDisallowed
       )

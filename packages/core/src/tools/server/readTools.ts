@@ -1,6 +1,6 @@
 /** The Server tools that only read: overview, logs, processes and files. None of them asks. */
 import { z } from 'zod';
-import { ServerTool } from './serverTool.js';
+import { ServerTool, machineField } from './serverTool.js';
 import type { ServerShell } from '../../services/server/serverShell.js';
 import {
   NO_SYSTEMD_EXIT, logsLine, overviewLine, processesLine, readFileLine, type LogSource,
@@ -14,10 +14,12 @@ import {
 
 const sudoField = z.boolean().optional().describe('Run as root with sudo -n. Only after a call failed for lack of rights.');
 
-export class ServerOverviewTool extends ServerTool<z.ZodObject<Record<string, never>>> {
+const overviewSchema = z.object({ machine: machineField });
+
+export class ServerOverviewTool extends ServerTool<typeof overviewSchema> {
   name = 'server_overview';
   description = SERVER_OVERVIEW_DESCRIPTION;
-  schema = z.object({});
+  schema = overviewSchema;
 
   protected async work(_input: unknown, shell: ServerShell): Promise<string> {
     const result = await this.run(shell, overviewLine());
@@ -28,6 +30,7 @@ export class ServerOverviewTool extends ServerTool<z.ZodObject<Record<string, ne
 }
 
 const logsSchema = z.object({
+  machine: machineField,
   service: z.string().optional().describe('systemd service, for example nginx or php8.2-fpm.service'),
   file: z.string().optional().describe('Full path of a log file, for example /var/log/nginx/error.log'),
   lines: z.number().int().optional().describe('How many lines, newest last (default 200, at most 2000)'),
@@ -69,6 +72,7 @@ export class ServerLogsTool extends ServerTool<typeof logsSchema> {
 }
 
 const processesSchema = z.object({
+  machine: machineField,
   sort: z.enum(['cpu', 'memory']).optional().describe('Order by cpu (default) or memory'),
   filter: z.string().optional().describe('Only processes whose command line contains this text'),
   limit: z.number().int().optional().describe('How many processes, 1 to 50 (default 15)'),
@@ -95,6 +99,7 @@ export class ServerProcessesTool extends ServerTool<typeof processesSchema> {
 }
 
 const readSchema = z.object({
+  machine: machineField,
   path: z.string().describe('Full path of the file on the machine'),
   sudo: sudoField,
 });

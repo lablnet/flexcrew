@@ -1,28 +1,33 @@
 /**
- * The saved machines an agent may hand server work to (`delegate_to_server`). The host owns the list
- * (desktop: `main/remote/remoteHost.ts`) and sets this port once; core only asks it for names and for
- * the machine one name means. Without a host there are no machines, so the tool says so.
+ * The saved machines the server tools work on. The host owns the list (desktop:
+ * `main/remote/remoteHost.ts`) and sets this port once; core asks it for names, for the machine one
+ * name means, and to save a machine the user approved in the chat. Without a host there are no
+ * machines, so the tools say so. Core never reads the saved-machine file itself.
  */
 import type { RemoteConnection } from '../remote/connection.js';
 
 export interface ServerMachine {
   id: string;
   name: string;
+  /** Where it is, for the agent and approvals: `deploy@web.example.com:2222` or `WSL Ubuntu`. Never a secret. */
+  address?: string;
 }
 
-/** Everything a Server helper needs to work on a machine. */
+/** What a tool needs to work on a machine. */
 export interface ServerMachineTarget {
   connection: RemoteConnection;
-  /** The working folder there: the signed-in user's home. */
+  /** The signed-in user's home there (backups of changed files go under it). */
   folder: string;
-  /** Where the helper's own data (memory about this machine) lives on this computer. */
-  projectRoot: string;
 }
 
 export interface ServerMachines {
   list(): Promise<ServerMachine[]>;
   /** The machine with this id or name (names compared without case), ready to work on. Throws an error in words. */
   resolve(nameOrId: string): Promise<ServerMachineTarget>;
+  /** Save a new machine from checked fields (`normalizeConnection`); throws an error in words. */
+  save(input: unknown): Promise<ServerMachine>;
+  /** Whether FlexCrew can reach it without a password prompt. */
+  test(id: string): Promise<{ ok: true } | { ok: false; reason: string }>;
 }
 
 let machines: ServerMachines | null = null;

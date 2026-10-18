@@ -5,7 +5,6 @@
  * The rules are deliberately broad: masking a harmless value costs little, sending a secret cannot be undone.
  */
 import * as path from 'node:path';
-import { untrustedPageContent } from '../agent/untrustedContent.js';
 
 const SECRET_FILES = new Set([
   '/etc/shadow', '/etc/shadow-', '/etc/gshadow', '/etc/gshadow-', '/etc/security/opasswd', '/etc/master.passwd',
@@ -66,11 +65,3 @@ export function maskSecrets(text: string): string {
     .replace(INLINE, (whole, name: string, value: string) => (value === HIDDEN ? whole : `${name}${HIDDEN}`));
 }
 
-/**
- * `run_shell` output in a Server chat or helper, as the model may see it: secrets masked and fenced
- * as text from the machine, like the server tools' own output. Other chats get it unchanged.
- */
-export function shellOutputForRole(role: string | undefined, machine: string | undefined, text: string): string {
-  if (role !== 'server') return text;
-  return untrustedPageContent(`Command output (from ${machine ?? 'the machine'})`, maskSecrets(text));
-}

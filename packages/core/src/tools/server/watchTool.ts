@@ -3,8 +3,8 @@
  * and removes the watches of this chat's machine. The checks themselves run in the host on a timer.
  */
 import { z } from 'zod';
-import { ServerTool } from './serverTool.js';
-import type { ServerShell, ServerShellFactory } from '../../services/server/serverShell.js';
+import { ServerTool, machineField } from './serverTool.js';
+import type { ServerShell, ServerShellResolver } from '../../services/server/serverShell.js';
 import { ServerInputError } from '../../services/server/serverInput.js';
 import { LOG_WATCH_LIMITS, isWatchId, newLogWatch, sourceLabel, type LogWatch } from '../../services/server/logWatch/watchRules.js';
 import { readCheck, watchCheckLine } from '../../services/server/logWatch/watchCheck.js';
@@ -12,6 +12,7 @@ import { defaultLogWatchStore, newWatchId, type LogWatchStore } from '../../serv
 import { SERVER_WATCH_LOGS_DESCRIPTION } from '../../prompts/tools/server/serverTools.js';
 
 const schema = z.object({
+  machine: machineField,
   action: z.enum(['list', 'add', 'remove']),
   service: z.string().optional().describe('add: the systemd service to watch'),
   file: z.string().optional().describe('add: the full path of the log file to watch'),
@@ -32,7 +33,7 @@ export class ServerWatchLogsTool extends ServerTool<typeof schema> {
   description = SERVER_WATCH_LOGS_DESCRIPTION;
   schema = schema;
 
-  constructor(shellFor?: ServerShellFactory, private readonly store: () => LogWatchStore = defaultLogWatchStore, private readonly now: () => Date = () => new Date()) {
+  constructor(shellFor?: ServerShellResolver, private readonly store: () => LogWatchStore = defaultLogWatchStore, private readonly now: () => Date = () => new Date()) {
     super(shellFor);
   }
 

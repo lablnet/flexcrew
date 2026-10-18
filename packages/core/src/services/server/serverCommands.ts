@@ -37,7 +37,8 @@ export function overviewLine(): string {
     uptime: 'cat /proc/uptime 2>/dev/null',
     load: 'cat /proc/loadavg 2>/dev/null',
     memory: "grep -E '^(MemTotal|MemAvailable|SwapTotal|SwapFree):' /proc/meminfo 2>/dev/null",
-    disk: 'df -P -k 2>/dev/null',
+    // The type column where df has it (busybox does not).
+    disk: '(df -P -k -T 2>/dev/null || df -P -k 2>/dev/null)',
     init: 'ps -o comm= -p 1 2>/dev/null || cat /proc/1/comm 2>/dev/null',
     packages: `(${DETECT_PACKAGE_MANAGER_LINE})`,
     failed: 'systemctl --failed --no-legend --plain 2>/dev/null | head -n 30',

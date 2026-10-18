@@ -76,18 +76,28 @@ export function parseMemory(text: string | undefined): { total: number; availabl
 export interface DiskUse { mount: string; size: number; used: number; percent: number }
 
 // Filesystems that are not disks: memory, kernel and container layers.
-const NOT_DISKS = /^(tmpfs|devtmpfs|udev|overlay|shm|none|squashfs|efivarfs|cgroup2?|proc|sysfs)$/;
+// Filesystems that are not disks: memory, kernel, container layers and WSL's Windows drives (9p).
+const NOT_DISKS = /^(tmpfs|devtmpfs|udev|overlay|shm|none|squashfs|efivarfs|cgroup2?|proc|sysfs|9p|drvfs|rootfs|fuse\.lxcfs)$/;
+// Mounts that are part of the system image, not storage the user fills: snaps and WSL's kernel files.
+const NOT_DISK_MOUNTS = /^\/(?:snap|usr\/src|usr\/lib\/modules|usr\/lib\/wsl|mnt\/wsl|mnt\/wslg|init)(?:\/|$)/;
 
-/** Real disks from `df -P -k`, fullest first. */
+/**
+ * Real disks from `df -P -k`, or `df -P -k -T` (with a type column), fullest first. The type is
+ * used when it is there; otherwise the device name tells (WSL writes Windows drives as `C:\`).
+ */
 export function parseDisks(text: string | undefined): DiskUse[] {
   if (!text) return [];
+  const [header = '', ...rows] = text.split('\n');
+  const typed = /\bType\b/.test(header);
   const disks: DiskUse[] = [];
-  for (const line of text.split('\n').slice(1)) {
+  for (const line of rows) {
     const cols = line.trim().split(/\s+/);
-    if (cols.length < 6) continue;
-    const [fs, size, used, , percent] = cols;
-    const mount = cols.slice(5).join(' ');
-    if (NOT_DISKS.test(fs!) || mount.startsWith('/snap/') || !mount.startsWith('/')) continue;
+    if (cols.length < (typed ? 7 : 6)) continue;
+    const fs = cols[0]!;
+    const type = typed ? cols[1]! : fs;
+    const [size, used, , percent] = cols.slice(typed ? 2 : 1, typed ? 6 : 5);
+    const mount = cols.slice(typed ? 6 : 5).join(' ');
+    if (NOT_DISKS.test(type) || NOT_DISKS.test(fs) || /^[A-Za-z]:\\/.test(fs) || NOT_DISK_MOUNTS.test(mount) || !mount.startsWith('/')) continue;
     const kSize = Number(size);
     if (!Number.isFinite(kSize) || kSize === 0) continue;
     disks.push({ mount, size: kSize * 1024, used: Number(used) * 1024, percent: Number.parseInt(String(percent), 10) });

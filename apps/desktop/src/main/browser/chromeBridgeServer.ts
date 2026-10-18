@@ -1,4 +1,5 @@
 import { randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { assertPrivateCapability } from '@flexcrew/core/services/privacy/runtime.js';
 import { chmodSync, existsSync, mkdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import net, { type Server } from 'node:net';
 import type { Duplex } from 'node:stream';
@@ -131,6 +132,7 @@ export class ChromeBridgeServer implements ChromeBridgeRpcPort {
   }
 
   start(): void {
+    assertPrivateCapability('External browser automation');
     if (this.running) return;
     this.initAuthToken();
 
@@ -298,6 +300,7 @@ export class ChromeBridgeServer implements ChromeBridgeRpcPort {
     timeoutMs = 20_000,
     signal?: AbortSignal
   ): Promise<unknown> {
+    assertPrivateCapability('External browser automation');
     if (signal?.aborted) return Promise.reject(new Error('Operation aborted'));
     if (!this.connected || !this.client || this.client.destroyed) {
       return Promise.reject(

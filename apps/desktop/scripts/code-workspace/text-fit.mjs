@@ -39,32 +39,32 @@ export default async function textFit(t) {
       await waitFor(async () => (await evaluate('window.agentApi.getState()')).agentMode === 'build', 'Code mode did not open again');
       await openChat(chat);
       const openSideChat = async () => {
-        assert.ok(await clickLabel('Side Chat'), 'The chat header has no Side Chat button');
+        await t.openInPanel('Side chat');
         await waitFor(() => evaluate(`!!document.querySelector('#side-chat-panel')`), 'Side Chat did not open');
       };
-      // The right sidebar, when it fits, then Side Chat beside it.
-      await clickLabel('Open sidebar');
+      // The panel beside the chat, empty (it lists what to open), then Side Chat as a tab in it.
+      if (!(await evaluate(`!!document.querySelector('aside[aria-label="Docked panes"]:not([inert])')`))) await clickLabel('Open side panel');
+      await waitFor(() => evaluate(`!!document.querySelector('aside[aria-label="Docked panes"] [aria-label="Open something"]')`), 'The panel did not open');
       await check(`${size}-right-sidebar`);
       await openSideChat();
       await check(`${size}-side-chat`);
       await evaluate(`document.querySelector('button[aria-label="Close side chat"]')?.click(); true`);
-      // The dock (Plan and Tasks need no Git), then Side Chat too: the most crowded the window gets.
-      // Opening another chat and coming back loads the dock layout (and closes Side Chat, which belongs to one visit).
+      // The panel with Plan and Tasks in it (they need no Git), then Side Chat too: the most crowded the window gets.
+      // Opening another chat and coming back loads the panel layout (and closes Side Chat, which belongs to one visit).
       await evaluate(`localStorage.setItem(${JSON.stringify(`flexcrew.dock.v1.${chat}`)}, JSON.stringify({ root: { kind: 'group', id: 'g1', panes: ['plan', 'tasks'], active: 'plan' } }))`);
       await api('newSession', 'build', { keepWorkspace: true });
       await openChat(chat);
       await waitFor(() => evaluate(`!!document.querySelector('aside[aria-label="Docked panes"]')`), 'The dock did not open');
       await check(`${size}-dock`);
-      // The dock may step aside for Side Chat, but it is only hidden: the same panes come back, so a docked file keeps unsaved text.
-      const dockState = () => evaluate(`(() => { const dock = document.querySelector('aside[aria-label="Docked panes"]'); return dock ? { same: dock.dataset.sameDock === '1', shown: getComputedStyle(dock).visibility !== 'hidden' && !dock.inert } : null; })()`);
+      // Side Chat is another tab of the same panel, so the panels beside the chat keep their place and what they hold.
+      const dockState = () => evaluate(`(() => { const dock = document.querySelector('aside[aria-label="Docked panes"]'); return dock ? { same: dock.dataset.sameDock === '1', shown: getComputedStyle(dock).visibility !== 'hidden' && !dock.inert, sideChat: !!dock.querySelector('#side-chat-panel') } : null; })()`);
       await evaluate(`document.querySelector('aside[aria-label="Docked panes"]').dataset.sameDock = '1'; true`);
       await openSideChat();
       await check(`${size}-side-chat-and-dock`);
       const besideSideChat = await dockState();
-      assert.ok(besideSideChat?.same, `Opening Side Chat at ${size} replaced the dock, which drops what its panes hold`);
-      if (width === 900) assert.equal(besideSideChat.shown, false, 'At 900 wide the dock steps aside for Side Chat');
+      assert.ok(besideSideChat?.same && besideSideChat.shown && besideSideChat.sideChat, `Side Chat at ${size} must open as a tab of the same, visible panel: ${JSON.stringify(besideSideChat)}`);
       await evaluate(`document.querySelector('button[aria-label="Close side chat"]')?.click(); true`);
-      await waitFor(async () => { const dock = await dockState(); return !!dock?.same && dock.shown; }, `The dock did not come back unchanged after Side Chat closed at ${size}`);
+      await waitFor(async () => { const dock = await dockState(); return !!dock?.same && dock.shown && !dock.sideChat; }, `The panel did not stay unchanged after Side Chat closed at ${size}`);
       await evaluate(`localStorage.removeItem(${JSON.stringify(`flexcrew.dock.v1.${chat}`)}); true`);
       await api('newSession', 'build', { keepWorkspace: true });
       await openChat(chat);

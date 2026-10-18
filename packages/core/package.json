@@ -20,7 +20,14 @@
     "validate:skills": "python3 -B skills/skill-creator/scripts/validate_skill.py skills --all",
     "test:skill-scripts:full": "python3 -B tests/skills/run_tests.py --require-runtime",
     "test:integration": "vitest run tests/unit/integration",
-    "test:integration:native": "node --test tests/native/integration.node.mjs"
+    "test:integration:native": "node --test tests/native/integration.node.mjs",
+    "benchmark:code-index": "node scripts/run-code-index-benchmark.mjs",
+    "benchmark:code-index:accuracy": "tsx scripts/code-index-accuracy.ts",
+    "benchmark:code-index:scale": "node scripts/run-code-index-benchmark.mjs --script scale",
+    "benchmark:code-index:retrieval": "node scripts/run-code-index-benchmark.mjs --script retrieval",
+    "benchmark:code-index:tokens": "node scripts/run-code-index-benchmark.mjs --script tokens",
+    "typecheck:code-index": "tsc -p tsconfig.scripts.json",
+    "test:code-index": "tsc -p tsconfig.scripts.json && vitest run tests/unit/codeIndex && node scripts/run-code-index-benchmark.mjs"
   },
   "dependencies": {
     "@langchain/anthropic": "^1.5.1",
@@ -39,6 +46,8 @@
     "jszip": "^3.10.1",
     "minimatch": "^11.0.1",
     "playwright-core": "^1.65.1",
+    "typescript": "^6.0.3",
+    "web-tree-sitter": "0.27.2",
     "zod": "^4.4.3"
   },
   "devDependencies": {
@@ -46,7 +55,23 @@
     "@types/diff": "^8.0.0",
     "@types/node": "^26.0.1",
     "tsx": "^4.22.4",
-    "typescript": "^6.0.3",
     "vitest": "^4.1.9"
+  },
+  "optionalDependencies": {
+    "@davisvaughan/tree-sitter-r": "1.3.0",
+    "@tree-sitter-grammars/tree-sitter-kotlin": "1.1.0",
+    "@tree-sitter-grammars/tree-sitter-lua": "0.4.1",
+    "tree-sitter-c": "0.24.1",
+    "tree-sitter-c-sharp": "0.24.0",
+    "tree-sitter-cpp": "0.23.4",
+    "tree-sitter-dart": "1.0.0",
+    "tree-sitter-go": "0.25.0",
+    "tree-sitter-haskell": "0.23.1",
+    "tree-sitter-java": "0.23.5",
+    "tree-sitter-php": "0.24.2",
+    "tree-sitter-python": "0.25.0",
+    "tree-sitter-ruby": "0.23.1",
+    "tree-sitter-rust": "0.24.0",
+    "tree-sitter-scala": "0.24.0"
   }
 }

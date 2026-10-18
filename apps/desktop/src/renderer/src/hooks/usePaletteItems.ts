@@ -7,6 +7,7 @@ import type { AgentTab } from '../lib/navigation.js';
 interface PaletteSession { name: string; title: string; pinned?: boolean }
 
 interface PaletteDeps {
+  isCodeChat?: boolean;
   sessions: PaletteSession[];
   onSelectSession: (name: string) => void;
   onNewChat: () => void;
@@ -39,6 +40,7 @@ export function usePaletteItems(d: PaletteDeps): PaletteItem[] {
       item('Actions', 'chat-beside', 'Show another chat beside this one', () => dispatchAppCommand({ type: 'show-chat-beside' }), { keywords: ['split', 'side by side', 'compare', 'watch', 'code', 'cowork'] }),
       item('Actions', 'dock-tasks', 'Dock the background tasks beside the chat', () => dispatchAppCommand({ type: 'open-pane', pane: 'tasks' }), { keywords: ['pane', 'processes', 'jobs', 'running', 'code'] }),
       item('Actions', 'dock-tests', 'Dock the test results beside the chat', () => dispatchAppCommand({ type: 'open-pane', pane: 'tests' }), { keywords: ['pane', 'test', 'run tests', 'failing', 'vitest', 'jest', 'pytest', 'code'] }),
+      ...(d.isCodeChat ? [item('Actions', 'dock-project', 'Show project settings and code index', () => dispatchAppCommand({ type: 'open-pane', pane: 'project' }), { keywords: ['pane', 'indexing', 'rebuild', 'project', 'code'] })] : []),
       item('Actions', 'dock-terminal', 'Dock the terminal beside the chat', () => dispatchAppCommand({ type: 'open-pane', pane: 'terminal' }), { keywords: ['pane', 'shell', 'console', 'command', 'code', 'cowork'] }),
       item('Actions', 'dock-changes', 'Dock the changes beside the chat', () => dispatchAppCommand({ type: 'open-pane', pane: 'changes' }), { keywords: ['pane', 'diff', 'review', 'code', 'cowork'] }),
       item('Actions', 'dock-files', 'Dock the file viewer beside the chat', () => dispatchAppCommand({ type: 'open-pane', pane: 'files' }), { keywords: ['pane', 'editor', 'open', 'code', 'cowork'] }),
@@ -73,5 +75,5 @@ export function usePaletteItems(d: PaletteDeps): PaletteItem[] {
       ...settingsSections.map(s => item('Settings', s.id, s.name, () => dispatchAppCommand({ type: 'open-settings', section: s.id }), { keywords: ['settings'] })),
       ...d.sessions.slice(0, 30).map(s => item('Recent chats', s.name, s.title, () => d.onSelectSession(s.name), s.pinned ? { hint: 'Pinned' } : {})),
     ];
-  }, [d.sessions, d.onSelectSession, d.onNewChat, d.onChangeTab, d.onOpenDesign, d.onOpenDiagram, d.onOpenDatahub, d.onOpenFinance, d.onNavigatePage, d.onSetTheme, d.voiceCallSupported, d.sessionNotesBlocked, d.folderToReveal]);
+  }, [d.sessions, d.onSelectSession, d.onNewChat, d.onChangeTab, d.onOpenDesign, d.onOpenDiagram, d.onOpenDatahub, d.onOpenFinance, d.onNavigatePage, d.onSetTheme, d.voiceCallSupported, d.sessionNotesBlocked, d.folderToReveal, d.isCodeChat]);
 }

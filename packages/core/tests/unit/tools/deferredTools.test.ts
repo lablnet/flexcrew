@@ -80,3 +80,21 @@ describe('loading deferred tools', () => {
     expect(describeLoadResult({ loaded: [], alreadyLoaded: [], unknown: [], suggestions: [] })).toMatch(/^\[ERROR\]/);
   });
 });
+
+describe('small context windows', () => {
+  it('defer built-in tools once the schemas take a quarter of the window', async () => {
+    const { shouldDeferBuiltins, ESSENTIAL_TOOL_NAMES } = await import('../../../src/services/tools/deferredTools.js');
+    expect(shouldDeferBuiltins({ enabled: true, contextWindow: 32_768, tokens: 23_244 })).toBe(true);
+    expect(shouldDeferBuiltins({ enabled: true, contextWindow: 128_000, tokens: 23_244 })).toBe(false);
+    expect(shouldDeferBuiltins({ enabled: false, contextWindow: 32_768, tokens: 23_244 })).toBe(false);
+    expect(ESSENTIAL_TOOL_NAMES.has('read_file')).toBe(true);
+    expect(ESSENTIAL_TOOL_NAMES.has('load_tools')).toBe(false);
+  });
+
+  it('only names tools that exist, so a rename cannot silently defer an essential tool', async () => {
+    const { ESSENTIAL_TOOL_NAMES } = await import('../../../src/services/tools/deferredTools.js');
+    const { getAllTools } = await import('../../../src/tools/registry.js');
+    const known = new Set(getAllTools().map(tool => tool.name));
+    expect([...ESSENTIAL_TOOL_NAMES].filter(name => !known.has(name))).toEqual([]);
+  });
+});

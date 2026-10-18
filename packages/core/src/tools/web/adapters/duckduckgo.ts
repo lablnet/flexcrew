@@ -72,7 +72,8 @@ export class DuckDuckGoAdapter implements WebSearchAdapter {
         }
       }
     } catch (e) {
-      // Return empty array on error, or rethrow if preferred
+      // A failed request is not "no results": the tool must be able to tell the user why.
+      throw e instanceof Error ? e : new Error(String(e));
     }
 
     return results;

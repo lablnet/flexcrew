@@ -1,4 +1,5 @@
 import { shell } from 'electron';
+import { assertPrivateCapability } from '@flexcrew/core/services/privacy/runtime.js';
 
 /** Addresses the operating system may be asked to open for the user: web pages and mail links, nothing else. */
 const ALLOWED_PROTOCOLS = new Set(['http:', 'https:', 'mailto:']);
@@ -23,6 +24,7 @@ export function isLaunchableFile(file: string): boolean {
 
 /** Open a web or mail address in the user's browser. Returns false, and opens nothing, for any other address. */
 export async function openExternalSafe(url: unknown): Promise<boolean> {
+  assertPrivateCapability('Opening an external browser or mail app');
   if (!isSafeExternalUrl(url)) return false;
   await shell.openExternal(url);
   return true;

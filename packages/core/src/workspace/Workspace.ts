@@ -4,6 +4,8 @@ import { minimatch } from 'minimatch';
 import { isProtectedSkillPath } from '../services/skills/SkillProtection.js';
 import { createSkillRegistry } from '../services/skills/SkillRegistry.js';
 import { unifiedDiff } from '../utils/diff.js';
+import { privacyConfiguration } from '../services/privacy/runtime.js';
+import { privateSettingsRoot } from '../services/privacy/settingsProtection.js';
 
 export class Workspace {
   root: string;
@@ -86,6 +88,16 @@ export class Workspace {
             const isNegated = line.startsWith('!');
             const patternLine = isNegated ? line.slice(1) : line;
 
+            // A leading slash is relative to this workspace, not a basename at every depth.
+            if (patternLine.startsWith('/')) {
+              const patterns = isNegated ? this.negatePatterns : this.ignorePatterns;
+              const clean = patternLine.endsWith('/') ? patternLine.slice(0, -1) : patternLine;
+              if (clean.length <= 1) continue;
+              patterns.add(clean);
+              patterns.add(clean + '/**');
+              continue;
+            }
+
             // If it's a directory pattern like dir/, we should match both dir/ and dir/**
             if (patternLine.endsWith('/')) {
               const clean = patternLine.slice(0, -1);
@@ -123,6 +135,10 @@ export class Workspace {
       : this.path.resolve(this.root, absoluteOrRelativePath);
 
     const physical = this.canonicalPath(abs);
+    if (!this.remote && privacyConfiguration().privateMode) {
+      const settings = this.canonicalPath(privateSettingsRoot());
+      if (physical === settings || physical.startsWith(settings + this.path.sep) || physical === this.path.dirname(settings)) return false;
+    }
     return [this.root, ...this.connectedDirs].some((dir) => {
       const base = this.canonicalPath(dir);
       return (
@@ -195,12 +211,20 @@ export class Workspace {
     const name = this.path.basename(relStr);
 
     for (const pattern of this.negatePatterns) {
+      if (pattern.startsWith('/')) {
+        if (minimatch(relStr, pattern.slice(1), { dot: true })) return false;
+        continue;
+      }
       if (minimatch(relStr, pattern, { dot: true }) || minimatch(name, pattern, { dot: true })) {
         return false;
       }
     }
 
     for (const pattern of this.ignorePatterns) {
+      if (pattern.startsWith('/')) {
+        if (minimatch(relStr, pattern.slice(1), { dot: true })) return true;
+        continue;
+      }
       // Direct minimatch or name match
       if (minimatch(relStr, pattern, { dot: true }) || minimatch(name, pattern, { dot: true })) {
         return true;

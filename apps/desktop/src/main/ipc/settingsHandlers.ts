@@ -12,6 +12,7 @@ import { detectOllama } from '../settings/ollamaDetection.js';
 import { IntegrationSettingsService } from '../settings/integrationSettings.js';
 import {
   assertSettingsIdle,
+  assertRestartIdle,
   prepareProviderSettings,
   publishSettingsState,
   getIntegrationRuntime,
@@ -24,6 +25,9 @@ import type { McpSettingsInput } from '../../shared/types/settings.js';
 import { refreshNativeVmStatus } from '@flexcrew/core/execution/nativeVmExecutor.js';
 import { nativeRuntimeService } from '../vm/nativeRuntimeService.js';
 import { crewWindowManager } from '../crew/crewWindow.js';
+import { restartForPrivacyChange, privacyChangeRequiresRestart } from '../privacy/privacyHost.js';
+import { assertPrivateCapability } from '@flexcrew/core/services/privacy/runtime.js';
+import { privateBlockedSites } from '../privacy/blockedSites.js';
 
 /** Every route goes through the application's existing sender validation. */
 export function registerSettingsHandlers(
@@ -51,11 +55,26 @@ export function registerSettingsHandlers(
   handle('settings:get', () => {
     return desktopSettings.snapshot();
   });
+  handle('settings:privacy-readiness', (_event, model: unknown) => {
+    if (typeof model !== 'string' || model.length > 240) throw new Error('Choose a configured local model.');
+    return desktopSettings.verifyPrivateModel(model);
+  });
+  handle('settings:privacy-blocked-sites', () => privateBlockedSites());
   handle(
     'settings:save-preferences',
-    (event, input: import('@flexcrew/core/services/settings/preferences.js').PreferencesInput) => {
+    async (event, input: import('@flexcrew/core/services/settings/preferences.js').PreferencesInput) => {
       assertSettingsIdle();
-      const result = desktopSettings.savePreferences(input, prepareProviderSettings);
+      if (desktopSettings.privateModeNeedsVerification(input)) {
+        const readiness = await desktopSettings.verifyPrivateModel(input.privateModel);
+        if (!readiness.ready) throw new Error(readiness.message);
+        assertSettingsIdle();
+      }
+      const restart = privacyChangeRequiresRestart(input);
+      // The relaunch ends every chat, side chat, schedule and background task, so none may be mid-work.
+      if (restart) assertRestartIdle();
+      // A privacy transition must not reconnect integrations using the previous process policy.
+      const result = desktopSettings.savePreferences(input, restart ? undefined : prepareProviderSettings);
+      if (restart) { restartForPrivacyChange(); return result; }
       crewWindowManager.syncWithPreferences();
       syncScreenshotShortcut();
       recheckBudgets();
@@ -73,6 +92,7 @@ export function registerSettingsHandlers(
   });
   handle('settings:local-agents', () => detectLocalAgents());
   handle('settings:local-agent-help', (_event, id: string) => {
+    assertPrivateCapability('Opening an external app');
     if (!isLocalAgent(id)) throw new Error('Unknown local agent.');
     return shell.openExternal(installLinks[id]);
   });
@@ -168,5 +188,5 @@ export function registerSettingsHandlers(
     await reloadSettingsIntegrations();
     return integrations.snapshot();
   });
-  handle('settings:ollama-download', () => shell.openExternal('https://ollama.com/download'));
+  handle('settings:ollama-download', () => openExternalSafe('https://ollama.com/download'));
 }

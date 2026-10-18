@@ -10,6 +10,9 @@
   },
   "include": [
     "electron.vite.config.ts",
+    "../../packages/core/src/services/codeIndex/parsing/treeSitter/grammarFiles.ts",
+    "../../packages/core/src/services/codeIndex/parsing/treeSitter/types.ts",
+    "../../packages/core/src/services/codeIndex/parsing/treeSitter/languages/*.ts",
     "src/main/**/*",
     "src/preload/**/*",
     "src/shared/**/*"

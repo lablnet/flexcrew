@@ -1,240 +1,463 @@
 ---
-import { chromeStoreUrl } from '../../content/browser.mjs';
 import BaseLayout from '../layouts/BaseLayout.astro';
+import SiteHeader from '../components/SiteHeader.astro';
+import SiteFooter from '../components/SiteFooter.astro';
+import Verdict from '../components/Verdict.astro';
+import { categories, tools } from '../../content/compare.mjs';
+import { chromeStoreUrl } from '../../content/browser.mjs';
+
+// Shared class strings keep the markup below readable.
+const eyebrow = 'text-[11px] font-semibold uppercase tracking-[0.18em] text-moss';
+const h2 = 'm-0 mt-4 font-display text-[clamp(32px,4.6vw,56px)] font-semibold leading-[1.06] tracking-[-0.045em] text-ink';
+const wrap = 'mx-auto w-[min(1200px,calc(100%-40px))] md:w-[min(1200px,calc(100%-64px))]';
+const serif = 'font-serif font-normal italic tracking-[-0.04em]';
+const card = 'rounded-3xl border border-line bg-card';
+
+const heroShots = [
+  { id: 'code', label: 'Code', src: '/assets/features/build/overview.png', alt: 'FlexCrew Code workspace: a chat editing a cart module with a tool call and a diff.' },
+  { id: 'cowork', label: 'Cowork', src: '/assets/features/cowork/overview.png', alt: 'FlexCrew Cowork workspace for documents and research projects.' },
+  { id: 'design', label: 'Design', src: '/assets/features/design/overview.png', alt: 'FlexCrew Design canvas with an artboard for a storefront landing page.' },
+  { id: 'diagram', label: 'Diagram', src: '/assets/features/diagrams/overview.png', alt: 'FlexCrew Diagram Studio with a Mermaid diagram.' },
+  { id: 'datahub', label: 'DataHub', src: '/assets/features/datahub/overview.png', alt: 'FlexCrew DataHub extracting records from a web page.' },
+  { id: 'finance', label: 'Finance', src: '/assets/features/finance/overview.png', alt: 'FlexCrew Finance workspace showing cash analysis.' },
+];
+
+const providers = ['OpenAI', 'Anthropic', 'Google Gemini', 'Ollama', 'LM Studio', 'vLLM', 'OpenAI-compatible', 'Codex CLI', 'Claude Code', 'Cursor CLI', 'Antigravity CLI'];
+
+const stats = [
+  { n: '0.6 ms', d: 'to find a function with the local code index, against 614 ms for the search it replaces' },
+  { n: '61%', d: 'fewer tokens to see what is in a file: the outline instead of the whole file' },
+  { n: '0 files', d: 'read again when nothing changed, in projects from 1,000 to 50,000 files' },
+  { n: '100%', d: 'of names found when typed as words or in another naming style, where plain search finds none' },
+];
+
+const modes = [
+  { name: 'Ask', body: 'Approve each file change and command, inside the chat.' },
+  { name: 'Accept edits', body: 'Edits go through. Commands still ask.' },
+  { name: 'Plan', body: 'Read only until you approve a plan.' },
+  { name: 'Auto', body: 'Every command is checked before it runs. Anything unclear asks.' },
+  { name: 'Act', body: 'Full speed. Connector and sensitive actions still need you.' },
+];
+
+// The comparison teaser reuses the real data so it can never drift from the compare page.
+const teaserTools = ['flexcrew', 'codex', 'claude', 'cursor', 'antigravity'].map((id) => tools.find((t) => t.id === id)!);
+const teaserRowIds = ['providers', 'local', 'private-mode', 'worktrees', 'race', 'modes', 'index', 'design', 'voice', 'own-models'];
+const teaserRows = categories.flatMap((c) => c.rows).filter((r) => teaserRowIds.includes(r.id))
+  .sort((a, b) => teaserRowIds.indexOf(a.id) - teaserRowIds.indexOf(b.id));
+
+const bento = [
+  { eyebrow: 'Parallel chats', title: 'Start the next task while the first is still running.', body: 'Each Code chat can get its own Git branch and copy of the project, so chats never overwrite each other. Specialists handle parts of a job in the background.', href: '/features/parallel-chats/', link: 'See parallel chats', img: '/assets/features/subagents/overview.png', alt: 'Specialist subagents working in the background of a FlexCrew chat.', span: 'md:col-span-2', tall: true },
+  { eyebrow: 'Code index', title: 'Look code up, do not re-read it.', body: 'A local index across 16 languages, kept fresh while you work.', href: '/features/code-index/', link: 'How it is measured', img: '/assets/features/code-index/overview.png', alt: 'The FlexCrew project pane showing the local code index.', dark: true, tall: true },
+  { eyebrow: 'Control', title: 'Approve inside the chat.', body: 'Five permission modes, spending limits that pause a chat, and checkpoints to rewind.', href: '/features/permissions/', link: 'Permission modes', img: '/assets/features/permissions/approval.png', alt: 'An approval card inside a FlexCrew chat.' },
+  { eyebrow: 'Review and ship', title: 'From a diff to a pull request.', body: 'Line comments, a bug-focused review, tests and PRs on five Git hosts. Failed checks go back to the agent.', href: '/features/review-and-ship/', link: 'Review and ship', img: '/assets/features/build/changes.png', alt: 'The Changes pane with a side-by-side diff.' },
+  { eyebrow: 'Desktop Crew', title: 'A companion that floats with you.', body: 'Progress, quick prompts, dictation and simple approvals above your other apps.', href: '/features/desktop-crew/', link: 'Meet the Desktop Crew', img: '/assets/features/desktop-crew/overview.png', alt: 'The floating Desktop Crew companion.' },
+];
+
+const beyond = [
+  { eyebrow: 'Cowork', title: 'Documents, research and connected apps.', body: 'An isolated workspace for deliverables with 100+ skills, plus email, calendar, meeting and CRM helpers that inherit your limits.', href: '/features/cowork/', img: '/assets/features/cowork/overview.png', alt: 'FlexCrew Cowork workspace.' },
+  { eyebrow: 'Design', title: 'A canvas that exports and plays.', body: 'Artboards with layers, prototypes and motion. Export .fig, .xd, .svg or a playable HTML prototype, or hand it to a Code chat.', href: '/features/design/', img: '/assets/features/design/overview.png', alt: 'FlexCrew Design canvas.' },
+  { eyebrow: 'Diagram Studio', title: 'Codebases to Mermaid, in pages.', body: 'Multi-page workbooks, live editing, sketch mode, 50-snapshot history and PNG, SVG, PDF and .mmd export.', href: '/features/diagrams/', img: '/assets/features/diagrams/overview.png', alt: 'FlexCrew Diagram Studio.' },
+  { eyebrow: 'DataHub', title: 'Browse together. Pick fields. Export.', body: 'Linked records across pages, login handoff to you, verified saved templates and scheduled re-runs that alert on change.', href: '/features/datahub/', img: '/assets/features/datahub/overview.png', alt: 'FlexCrew DataHub extracting records.' },
+  { eyebrow: 'Finance', title: 'Cash clarity with exact maths.', body: 'Import statements, plan runway scenarios, track budgets and holdings. The agent proposes, you approve.', href: '/features/finance/', img: '/assets/features/finance/overview.png', alt: 'FlexCrew Finance workspace.' },
+  { eyebrow: 'Connectors', title: 'Your tools, plugged in.', body: 'MCP servers and OAuth connectors, scoped to a workspace and loaded only when needed.', href: '/features/mcp/', img: '/assets/features/mcp/overview.png', alt: 'FlexCrew connected tools.' },
+];
+
+const faqs = [
+  { q: 'Is FlexCrew available to download?', a: 'Not yet. The public release is coming soon and we have not announced a date. Everything described on this site is built and working in the project today, and anything still planned is labeled as planned.' },
+  { q: 'Do I need a FlexCrew account?', a: 'No. You bring your own model key, or run a local model with Ollama. Keys stay on your computer and sessions are stored in a local database.' },
+  { q: 'How is this different from Claude Code or Codex?', a: 'They are agents tied to one vendor’s models. FlexCrew works with any model, can drive those CLIs as well, and adds a workspace around the agent: parallel chats, a model race, review and pull requests, plus Cowork, Design, Diagram, DataHub and Finance.' },
+  { q: 'Will FlexCrew have its own models?', a: 'Yes, that is planned. FlexCrew models would sit beside the models you already use, the way Cursor and Windsurf offer their own. Nothing is released yet and there is no performance claim to make.' },
+  { q: 'Is it only for coding?', a: 'No. Code is the deepest workspace, but Cowork handles documents and connected apps, Design and Diagram produce visual work, DataHub extracts web data and Finance analyses cash.' },
+  { q: 'Where does my code go?', a: 'Files, search and the code index stay on your computer. Model requests go to your selected provider. Desktop Private mode requires a configured local model and blocks browser and shell internet by default, with separate exceptions you control. Internet-enabled tools can transmit data.' },
+  { q: 'Can I work without internet?', a: 'Yes, with a local model and the required files and dependencies already installed. Settings → Privacy verifies your configured local model before enabling Private mode. You can keep the built-in browser and shell offline, allow chosen browser websites, or grant shell internet separately. Unsupported integrations are disabled; chat history is a separate setting.' },
+];
 ---
 
 <BaseLayout
-  title="FlexCrew — Coming soon"
-  description="FlexCrew is coming soon. Your models. Your tools. Your crew. An open-source workspace for coding, creating, and getting things done."
-  bodyClass="coming-soon"
+  title="FlexCrew — Your models. Your tools. Your crew."
+  description="FlexCrew is a coding and work agent for desktop and terminal. Use any model, run chats in parallel, race models on one task, review and ship, and work beyond code. Public release coming soon."
+  bodyClass="bg-paper font-sans text-ink antialiased"
 >
-  <header class="soon-header wrap">
-    <a href="/" class="brand" aria-label="FlexCrew home">
-      <img src="/assets/logo.png" alt="" width="36" height="36" />
-      FlexCrew<span class="brand-dot">.</span>
-    </a>
-    <div class="soon-header-links">
-      <a href="/features/">Explore features ↗</a>
-      <span class="soon-header-note">IN THE MAKING <span class="status-dot" aria-hidden="true"></span></span>
-    </div>
-  </header>
+  <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-lg focus:bg-ink focus:px-4 focus:py-2 focus:text-paper">Skip to content</a>
+  <SiteHeader current="home" />
 
-  <main id="main" class="soon-main wrap">
-    <div class="soon-orbit" aria-hidden="true"><span>✳</span><i></i></div>
-    <div class="soon-badge">
-      <span class="status-dot" aria-hidden="true"></span> SOMETHING GOOD IS TAKING SHAPE
-    </div>
-    <h1>Your next crew.<br /><span class="serif">Coming soon.</span><span class="orange">*</span></h1>
-    <p class="soon-tagline">Your models. Your tools. Your crew.</p>
-    <p class="soon-description">An open-source workspace for coding, creating, and getting things done. Built around the way you work.</p>
-
-    <div class="soon-details">
-      <span>Open source</span>
-      <span>Model agnostic</span>
-      <span>Terminal & desktop</span>
-    </div>
-
-    <section class="soon-more" aria-labelledby="bridge-title">
-      <div>
-        <h2 id="bridge-title">FlexCrew Browser Bridge</h2>
-        <p>Give FlexCrew Desktop its own tab group in the Chrome profile you already use. Watch it work on sites where you’re signed in.</p>
-        <a class="soon-feature-link" href="/features/browser/#connect-chrome">How to connect Chrome</a>
-      </div>
-      <a class="button" href={chromeStoreUrl}>Add to Chrome <span aria-hidden="true">↗</span></a>
-    </section>
-
-    <section class="soon-features" aria-labelledby="features-title">
-      <div class="soon-features-heading">
-        <span class="eyebrow">A LOOK INSIDE</span>
-        <h2 id="features-title">Built for your <span class="serif">kind of work.</span></h2>
-        <p>Already in the desktop and terminal experience.</p>
-        <a class="soon-feature-link" href="/features/">Explore every feature in detail ↗</a>
+  <main id="main">
+    <!-- HERO -->
+    <section class="relative overflow-hidden">
+      <div class="pointer-events-none absolute inset-0 -z-10" aria-hidden="true">
+        <div class="absolute -top-40 left-1/2 h-[560px] w-[900px] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgb(237_99_60/0.22),transparent)]"></div>
+        <div class="absolute -right-40 top-40 h-[420px] w-[520px] rounded-full bg-[radial-gradient(closest-side,rgb(83_102_75/0.2),transparent)]"></div>
+        <div class="absolute inset-0 bg-[radial-gradient(rgb(36_39_32/0.12)_1px,transparent_1px)] [background-size:26px_26px] [mask-image:linear-gradient(to_bottom,black,transparent_70%)]"></div>
       </div>
 
-      <div class="soon-feature-grid">
-        <article class="soon-feature">
-          <span class="soon-feature-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M4 4h6a3 3 0 0 1 3 3v14a4 4 0 0 0-4-3H4zM20 4h-4a3 3 0 0 0-3 3M20 4v14h-3" />
-            </svg>
-          </span>
-          <div>
-            <h3>A playbook for your next task</h3>
-            <p>100+ built-in skills for research, code, documents, data, and reusable templates. Type @ to find a workflow, add your own, and check what your agent is ready to use.</p>
-            <a class="soon-feature-link" href="/features/skills/">Meet agent skills ↗</a>
-          </div>
-        </article>
+      <div class={`${wrap} pb-6 pt-14 text-center md:pt-20`}>
+        <a href="/compare/" class="inline-flex items-center gap-2.5 rounded-full border border-line bg-card/80 py-1.5 pl-2 pr-4 text-xs font-medium text-ink/80 shadow-sm backdrop-blur transition hover:border-brand/50">
+          <span class="rounded-full bg-brand px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">New</span>
+          See how FlexCrew compares with Codex, Claude, Cursor and more <span aria-hidden="true">→</span>
+        </a>
 
-        <article class="soon-feature">
-          <span class="soon-feature-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M4 7h16M4 17h16" />
-              <circle cx="9" cy="7" r="3" />
-              <circle cx="15" cy="17" r="3" />
-            </svg>
-          </span>
-          <div>
-            <h3>Your choice of models & local CLI agents</h3>
-            <p>Use OpenAI, Anthropic, or Gemini. Run locally with Ollama, connect compatible endpoints, or link your installed Claude Code, Cursor, Antigravity, and Codex CLIs.</p>
-            <span class="soon-feature-note">CLOUD OR LOCAL. YOUR CALL.</span>
-          </div>
-        </article>
+        <h1 class="mx-auto m-0 mt-7 max-w-[15ch] font-display text-[clamp(46px,8vw,104px)] font-semibold leading-[0.98] tracking-[-0.06em] text-ink">
+          Every model.<br /><span class={`${serif} text-brand`}>One crew.</span>
+        </h1>
+        <p class="mx-auto mt-7 max-w-2xl text-[clamp(16px,1.6vw,20px)] leading-relaxed text-muted">
+          A coding and work agent for your desktop and terminal. Bring any model, run chats side by side, race models on one task, then review and ship. And when the work is not code, it still has your back.
+        </p>
 
-        <article class="soon-feature">
-          <span class="soon-feature-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="3" y="4" width="18" height="14" rx="2" />
-              <path d="M8 22h8M12 18v4M7 9l3 2-3 2M13 13h4" />
-            </svg>
-          </span>
-          <div>
-            <h3>One crew. More ways to create.</h3>
-            <p>Work in your terminal or desktop. Explore code, branch thoughts in multi-tab side chats, tackle cowork projects, build Mermaid diagrams, and bring ideas to a visual design canvas.</p>
-            <span class="soon-feature-note">CODE, CREATE, AND GET THINGS DONE.</span>
-          </div>
-        </article>
+        <div class="mt-9 flex flex-wrap items-center justify-center gap-3">
+          <a href="/features/" class="inline-flex items-center gap-3 rounded-full bg-ink px-6 py-3.5 text-sm font-semibold text-paper shadow-[0_14px_30px_-12px_rgb(36_39_32/0.6)] transition hover:-translate-y-0.5">
+            Explore the features <span aria-hidden="true">→</span>
+          </a>
+          <a href="/compare/" class="inline-flex items-center gap-3 rounded-full border border-ink/15 bg-card px-6 py-3.5 text-sm font-semibold text-ink transition hover:-translate-y-0.5 hover:border-brand/60">
+            Compare with others
+          </a>
+        </div>
+        <p class="mt-5 flex flex-wrap items-center justify-center gap-x-5 gap-y-1 text-xs text-muted">
+          <span class="inline-flex items-center gap-2"><span class="size-1.5 animate-pulse-dot rounded-full bg-moss"></span>Public release coming soon</span>
+          <span>No account needed</span>
+          <span>Desktop and terminal</span>
+        </p>
+      </div>
 
-        <article class="soon-feature">
-          <span class="soon-feature-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="6" cy="6" r="2.5" /><circle cx="6" cy="18" r="2.5" /><circle cx="18" cy="12" r="2.5" /><path d="M8.5 6H12a3.5 3.5 0 0 1 3.5 3.5M8.5 18H12a3.5 3.5 0 0 0 3.5-3.5" />
-            </svg>
-          </span>
-          <div>
-            <h3>Several chats, working at once</h3>
-            <p>Start the next task while the first is still running. Give each Code chat its own Git worktree, race two to four models on one task and keep the best result, and let specialists handle parts of a job in parallel.</p>
-            <a class="soon-feature-link" href="/features/parallel-chats/">See parallel chats and the model race ↗</a>
-          </div>
-        </article>
+      <!-- Product frame with switchable real screenshots -->
+      <div class={`${wrap} relative pb-20 pt-10`} data-hero>
 
-        <article class="soon-feature">
-          <span class="soon-feature-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M4 5h9M4 10h6M4 15h5" /><circle cx="16" cy="15" r="4" /><path d="M19 18l2.5 2.5M14.5 15l1 1 2-2.2" />
-            </svg>
-          </span>
-          <div>
-            <h3>Review it, then ship it</h3>
-            <p>Read a chat’s changes side by side, comment on lines, run a bug-focused code review and your tests, and open a pull request whose failed checks can go back to the agent to fix.</p>
-            <a class="soon-feature-link" href="/features/review-and-ship/">From changes to a pull request ↗</a>
+        <div class="mx-auto max-w-[1080px] overflow-hidden rounded-[22px] border border-forest-line bg-forest shadow-frame">
+          <div class="flex items-center gap-3 border-b border-forest-line bg-forest-2 px-4 py-3">
+            <div class="flex gap-1.5" aria-hidden="true"><i class="size-2.5 rounded-full bg-[#c4846c]"></i><i class="size-2.5 rounded-full bg-[#c9b573]"></i><i class="size-2.5 rounded-full bg-[#7f9a6d]"></i></div>
+            <div role="tablist" aria-label="FlexCrew workspaces" class="mx-auto flex max-w-full gap-1 overflow-x-auto rounded-full bg-black/25 p-1">
+              {heroShots.map((s, i) => (
+                <button type="button" role="tab" id={`tab-${s.id}`} aria-controls="hero-shot" aria-selected={i === 0 ? 'true' : 'false'} data-shot={s.src} data-alt={s.alt} class="whitespace-nowrap rounded-full px-3.5 py-1.5 text-xs font-semibold text-[#a9b79a] transition hover:text-white aria-selected:bg-[#e9ecdf] aria-selected:text-forest">
+                  {s.label}
+                </button>
+              ))}
+            </div>
+            <span class="hidden w-12 sm:block" aria-hidden="true"></span>
           </div>
-        </article>
-
-        <article class="soon-feature">
-          <span class="soon-feature-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 3l8 3v6c0 5-8 9-8 9s-8-4-8-9V6l8-3zM8 12l3 3 5-6" />
-            </svg>
-          </span>
-          <div>
-            <h3>Move forward with control</h3>
-            <p>Choose how much the agent may do: Ask, Accept edits, Plan, Auto or Act. Approve file and shell operations in the chat, set spending limits, and rewind changes with saved checkpoints.</p>
-            <a class="soon-feature-link" href="/features/permissions/">Permission modes and approvals ↗</a>
+          <div role="tabpanel" id="hero-shot" aria-labelledby="tab-code" class="aspect-[16/10] bg-forest">
+            <img id="hero-img" data-zoom src={heroShots[0].src} alt={heroShots[0].alt} width="1600" height="1000" class="size-full cursor-zoom-in object-cover object-top" fetchpriority="high" />
           </div>
-        </article>
-
-        <article class="soon-feature">
-          <span class="soon-feature-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="3" y="3" width="18" height="18" rx="2" />
-              <path d="M3 9h18M9 21V9" />
-            </svg>
-          </span>
-          <div>
-            <h3>Research with DataHub</h3>
-            <p>A desktop workspace that pairs human navigation with automated extraction, linked records, and instant exports.</p>
-            <span class="soon-feature-note">BROWSE. PICK. EXPORT.</span>
-          </div>
-        </article>
-
-        <article class="soon-feature">
-          <span class="soon-feature-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />
-            </svg>
-          </span>
-          <div>
-            <h3>Finance & Cash Clarity</h3>
-            <p>Analyze cash pulse, simulate runway scenarios, track budgets, and approve agent proposals directly in chat.</p>
-            <span class="soon-feature-note">IMPORT. PLAN. PROPOSE.</span>
-          </div>
-        </article>
-
-        <article class="soon-feature">
-          <span class="soon-feature-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="6" cy="6" r="3" />
-              <circle cx="18" cy="18" r="3" />
-              <circle cx="18" cy="6" r="3" />
-              <path d="M9 6h6M6 9v6a3 3 0 003 3h6" />
-            </svg>
-          </span>
-          <div>
-            <h3>Diagram & Mermaid Studio</h3>
-            <p>Turn codebases into multi-page Mermaid diagrams with live Monaco editing, Rough.js sketch mode, 50-snapshot history, and PNG, SVG, PDF, and MMD exports.</p>
-            <span class="soon-feature-note">CODE TO CANVAS.</span>
-          </div>
-        </article>
-
-        <article class="soon-feature">
-          <span class="soon-feature-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="3" y="4" width="18" height="12" rx="2" />
-              <path d="M8 20h8M12 16v4M9 9l6 3-2.5.8L11 15l-2-6z" />
-            </svg>
-          </span>
-          <div>
-            <h3>Desktop Computer Use</h3>
-            <p>Observe screens, inspect accessibility trees, and drive approved desktop apps with per-app permissions, sensitive-app blocks, and instant mouse takeover.</p>
-            <span class="soon-feature-note">OS-LEVEL CONTROL.</span>
-          </div>
-        </article>
-
-        <article class="soon-feature">
-          <span class="soon-feature-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="9" y="2" width="6" height="12" rx="3" />
-              <path d="M5 11a7 7 0 0 0 14 0M12 18v4M8 22h8" />
-            </svg>
-          </span>
-          <div>
-            <h3>Talk to your crew</h3>
-            <p>Dictate into any message box, hold a voice call with the model you already use or a live OpenAI or Gemini voice, share your screen, and have replies read aloud. Offline speech stays on your computer.</p>
-            <a class="soon-feature-link" href="/features/voice/">Explore voice and calls ↗</a>
-          </div>
-        </article>
-
-        <article class="soon-feature">
-          <span class="soon-feature-icon" aria-hidden="true">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="10" r="6" />
-              <path d="M9.5 9h.01M14.5 9h.01M9.5 12.5c1.5 1.2 3.5 1.2 5 0M8 20l1.5-4.5M16 20l-1.5-4.5" />
-            </svg>
-          </span>
-          <div>
-            <h3>A Desktop Crew that floats with you</h3>
-            <p>An animated companion above your apps that shows progress, answers simple approvals, and starts a prompt, dictation or call without switching windows.</p>
-            <a class="soon-feature-link" href="/features/desktop-crew/">Meet the Desktop Crew ↗</a>
-          </div>
-        </article>
+        </div>
+        <ul class="m-0 mt-6 flex list-none flex-wrap items-center justify-center gap-2 p-0">
+          {['Model race: 3 models, 3 worktrees', 'Auto mode: every command checked first', 'A worktree for every chat'].map((c) => (
+            <li class="rounded-full border border-line bg-card px-4 py-2 text-xs font-semibold text-ink/80 shadow-sm">{c}</li>
+          ))}
+        </ul>
+        <p class="mt-4 text-center text-xs text-muted">Real captures from the desktop app. Switch workspaces above, or click the picture to enlarge it.</p>
       </div>
     </section>
 
-    <div class="soon-more">
-      <div>
-        <span class="eyebrow">THE FIELD GUIDE</span>
-        <h2>Explore every feature</h2>
-        <p>Take a closer look at what is built, how each part works, and what is on the way.</p>
+    <!-- PROVIDER MARQUEE -->
+    <section class="border-y border-line bg-paper-2/60 py-8" aria-label="Works with">
+      <p class="m-0 mb-5 text-center text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">Works with the models and tools you already have</p>
+      <div class="overflow-hidden [mask-image:linear-gradient(to_right,transparent,black_12%,black_88%,transparent)]">
+        <div class="flex w-max animate-marquee gap-12 whitespace-nowrap">
+          {[...providers, ...providers].map((p) => (
+            <span class="font-display text-2xl font-semibold tracking-[-0.04em] text-ink/45">{p}</span>
+          ))}
+        </div>
       </div>
-      <a class="button" href="/features/">Browse the feature directory ↗</a>
-    </div>
+    </section>
 
-    <div class="soon-links">
-      <a href="/features/">All features</a>
-      <a href="/features/skills/#getting-started">Skills guide</a>
-      <a href="/features/browser/">Agent browser & Chrome bridge</a>
-      <a href="https://github.com/lablnet/flexcrew" target="_blank" rel="noopener noreferrer">Explore the project on GitHub ↗</a>
-    </div>
+    <!-- STATS -->
+    <section class="bg-forest py-20 text-[#eff1e7]">
+      <div class={wrap}>
+        <p class="m-0 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#9eae8d]">By the numbers</p>
+        <h2 class="m-0 mt-4 max-w-3xl font-display text-[clamp(30px,4.4vw,52px)] font-semibold leading-[1.08] tracking-[-0.045em]">
+          An agent that finds code <span class={`${serif} text-[#e6aa7a]`}>instead of searching for it.</span>
+        </h2>
+        <dl class="m-0 mt-12 grid gap-px overflow-hidden rounded-3xl border border-forest-line bg-forest-line sm:grid-cols-2 lg:grid-cols-4">
+          {stats.map((s) => (
+            <div class="bg-forest-2 p-7">
+              <dt class="font-display text-[clamp(36px,4vw,52px)] font-semibold tracking-[-0.05em] text-white">{s.n}</dt>
+              <dd class="m-0 mt-3 text-sm leading-relaxed text-[#a6b09c]">{s.d}</dd>
+            </div>
+          ))}
+        </dl>
+        <p class="mt-6 max-w-3xl text-sm leading-relaxed text-[#a6b09c]">
+          Index figures come from benchmarks run on the project’s own code.{' '}
+          <a class="whitespace-nowrap text-[#e6aa7a] underline-offset-4 hover:underline" href="/features/code-index/#benchmarks">See every result ↗</a>
+        </p>
+      </div>
+    </section>
+
+    <!-- BENTO -->
+    <section class="py-24">
+      <div class={wrap}>
+        <p class={`m-0 ${eyebrow}`}>Built for real work</p>
+        <h2 class={`${h2} max-w-3xl`}>Everything around the agent, <span class={`${serif} text-brand`}>already there.</span></h2>
+
+        <div class="mt-14 grid gap-5 md:grid-cols-3">
+          {bento.map((c) => (
+            <article class={`group flex flex-col overflow-hidden rounded-3xl border ${c.dark ? 'border-forest-line bg-forest text-[#eff1e7]' : 'border-line bg-card'} ${c.span ?? ''}`}>
+              <div class="flex flex-1 flex-col p-7 pb-6">
+                <p class={`m-0 text-[11px] font-semibold uppercase tracking-[0.18em] ${c.dark ? 'text-[#9eae8d]' : 'text-moss'}`}>{c.eyebrow}</p>
+                <h3 class="m-0 mt-3 font-display text-2xl font-semibold leading-tight tracking-[-0.04em]">{c.title}</h3>
+                <p class={`m-0 mt-3 text-sm leading-relaxed ${c.dark ? 'text-[#a6b09c]' : 'text-muted'}`}>{c.body}</p>
+                <a href={c.href} class={`mt-auto inline-block pt-4 text-sm font-semibold ${c.dark ? 'text-[#e6aa7a]' : 'text-ink hover:text-brand'}`}>{c.link} ↗</a>
+              </div>
+              <div class={`relative shrink-0 overflow-hidden border-t ${c.dark ? 'border-forest-line' : 'border-line'} ${c.tall ? 'h-[300px]' : 'h-[250px]'}`}>
+                <img src={c.img} alt={c.alt} width="1600" height="1000" loading="lazy" data-zoom class="absolute inset-0 block size-full cursor-zoom-in object-cover object-left-top transition duration-500 group-hover:scale-[1.03]" />
+              </div>
+            </article>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <!-- MODEL RACE -->
+    <section class="border-y border-line bg-paper-2 py-24">
+      <div class={`${wrap} grid items-center gap-14 lg:grid-cols-[0.9fr_1.1fr]`}>
+        <div>
+          <p class={`m-0 ${eyebrow}`}>Model race</p>
+          <h2 class={h2}>Do not guess which model is <span class={`${serif} text-brand`}>best for the job.</span></h2>
+          <p class="mt-5 max-w-md text-base leading-relaxed text-muted">Give one task to two to four models. Each works in its own worktree. Compare the changes, time, usage and test results side by side, keep one and discard the rest.</p>
+          <ul class="m-0 mt-6 flex list-none flex-col gap-3 p-0 text-sm text-ink/80">
+            <li class="flex items-center gap-3"><Verdict v="yes" size="sm" />Mix vendors and local models in one race</li>
+            <li class="flex items-center gap-3"><Verdict v="yes" size="sm" />Run the tests in every candidate with one click</li>
+            <li class="flex items-center gap-3"><Verdict v="yes" size="sm" />Spending limits still apply to every chat</li>
+          </ul>
+          <a href="/features/parallel-chats/" class="mt-7 inline-flex items-center gap-2 text-sm font-semibold text-ink hover:text-brand">Read about the model race ↗</a>
+        </div>
+
+        <div class="relative" aria-label="Illustration of a model race">
+          <div class="rounded-3xl border border-line bg-card p-5 shadow-xl">
+            <div class="flex items-center justify-between gap-3 rounded-2xl bg-ink px-4 py-3 text-paper">
+              <span class="text-sm font-medium">“Add validation so a negative quantity throws”</span>
+              <span class="shrink-0 rounded-full bg-brand px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider">Race</span>
+            </div>
+            <div class="mx-auto h-6 w-px bg-line"></div>
+            <div class="grid gap-3 sm:grid-cols-3">
+              {[
+                { m: 'Model A', b: 'race/model-a', s: 'Tests passing', ok: true },
+                { m: 'Model B', b: 'race/model-b', s: 'Tests passing', ok: true },
+                { m: 'Local model', b: 'race/local', s: 'Still working', ok: false },
+              ].map((c) => (
+                <div class="rounded-2xl border border-line bg-paper p-4">
+                  <p class="m-0 text-sm font-semibold">{c.m}</p>
+                  <p class="m-0 mt-1 font-mono text-[11px] text-muted">{c.b}</p>
+                  <div class="mt-4 space-y-1.5">
+                    <div class="h-1.5 rounded-full bg-ink/10"><div class={`h-full rounded-full ${c.ok ? 'w-full bg-moss' : 'w-2/5 animate-pulse bg-brand'}`}></div></div>
+                    <div class="h-1.5 w-3/4 rounded-full bg-ink/10"></div>
+                  </div>
+                  <p class={`m-0 mt-4 inline-flex items-center gap-1.5 text-[11px] font-semibold ${c.ok ? 'text-moss' : 'text-brand'}`}>
+                    <span class={`size-1.5 rounded-full ${c.ok ? 'bg-moss' : 'animate-pulse-dot bg-brand'}`}></span>{c.s}
+                  </p>
+                </div>
+              ))}
+            </div>
+            <p class="m-0 mt-5 text-center text-[11px] text-muted">Illustration. Results, time and usage appear per candidate in the app.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- BEYOND CODE -->
+    <section class="py-24">
+      <div class={wrap}>
+        <div class="flex flex-wrap items-end justify-between gap-6">
+          <div>
+            <p class={`m-0 ${eyebrow}`}>More than a coding agent</p>
+            <h2 class={`${h2} max-w-4xl`}>Seven workspaces, <span class={`${serif} text-brand`}>one crew.</span></h2>
+            <p class="mt-4 max-w-2xl text-base leading-relaxed text-muted">Code is the deepest, and a light Chat is always one click away. Everything else you do around the code has a home too. Click any picture to enlarge it.</p>
+          </div>
+          <a href="/features/" class="text-sm font-semibold text-ink hover:text-brand">Browse every feature ↗</a>
+        </div>
+        <div class="mt-12 grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+          {beyond.map((c) => (
+            <article class="group flex flex-col overflow-hidden rounded-3xl border border-line bg-card">
+              <div class="relative h-[220px] shrink-0 overflow-hidden border-b border-line">
+                <img src={c.img} alt={c.alt} width="1600" height="1000" loading="lazy" data-zoom class="absolute inset-0 block size-full cursor-zoom-in object-cover object-left-top transition duration-500 group-hover:scale-[1.03]" />
+              </div>
+              <div class="flex flex-1 flex-col p-7">
+                <p class={`m-0 ${eyebrow}`}>{c.eyebrow}</p>
+                <h3 class="m-0 mt-3 font-display text-xl font-semibold leading-tight tracking-[-0.035em]">{c.title}</h3>
+                <p class="m-0 mt-3 text-sm leading-relaxed text-muted">{c.body}</p>
+                <a href={c.href} class="mt-auto inline-block pt-4 text-sm font-semibold hover:text-brand">Learn more ↗</a>
+              </div>
+            </article>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <!-- PERMISSIONS -->
+    <section class="bg-forest py-24 text-[#eff1e7]">
+      <div class={wrap}>
+        <p class="m-0 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#9eae8d]">Move forward with control</p>
+        <h2 class="m-0 mt-4 max-w-3xl font-display text-[clamp(32px,4.6vw,56px)] font-semibold leading-[1.06] tracking-[-0.045em]">
+          You decide how much it does <span class={`${serif} text-[#e6aa7a]`}>on its own.</span>
+        </h2>
+        <ol class="m-0 mt-12 grid list-none gap-3 p-0 md:grid-cols-5">
+          {modes.map((m, i) => (
+            <li class="relative rounded-2xl border border-forest-line bg-forest-2 p-5" style={`--fill:${(i + 1) * 20}%`}>
+              <div class="h-1 overflow-hidden rounded-full bg-black/30"><div class="h-full rounded-full bg-gradient-to-r from-[#a6b480] to-[#e6aa7a]" style="width:var(--fill)"></div></div>
+              <p class="m-0 mt-5 font-display text-xl font-semibold tracking-[-0.03em] text-white">{m.name}</p>
+              <p class="m-0 mt-2 text-[13px] leading-relaxed text-[#a6b09c]">{m.body}</p>
+            </li>
+          ))}
+        </ol>
+        <p class="mt-6 max-w-2xl text-sm text-[#a6b09c]">Plus spending limits per chat and per day that pause a chat instead of ending it, and saved checkpoints to rewind. <a href="/features/permissions/" class="text-[#e6aa7a] hover:underline">Permission modes in detail ↗</a></p>
+      </div>
+    </section>
+
+    <!-- SKILLS -->
+    <section class="py-20">
+      <div class={`${wrap} grid items-center gap-8 rounded-3xl border border-line bg-card p-8 md:grid-cols-[1fr_auto] md:p-10`}>
+        <div>
+          <p class={`m-0 ${eyebrow}`}>Agent skills</p>
+          <h3 class="m-0 mt-3 font-display text-3xl font-semibold leading-tight tracking-[-0.045em]">A playbook for your next task.</h3>
+          <p class="m-0 mt-3 max-w-2xl text-[15px] leading-relaxed text-muted">100+ built-in skills for research, code, documents, data and templates. Type <kbd class="rounded-md border border-line bg-paper px-1.5 py-0.5 font-mono text-xs">@</kbd> to pick one, add your own as a plain SKILL.md file, and check what your agent is ready to use in Settings.</p>
+        </div>
+        <div class="flex flex-wrap gap-3">
+          <a href="/features/skills/" class="inline-flex items-center gap-2 rounded-full bg-ink px-5 py-3 text-sm font-semibold text-paper transition hover:-translate-y-0.5">Meet agent skills <span aria-hidden="true">→</span></a>
+          <a href="/features/skills/#getting-started" class="inline-flex items-center gap-2 rounded-full border border-ink/15 px-5 py-3 text-sm font-semibold transition hover:border-brand/60">Getting started</a>
+        </div>
+      </div>
+    </section>
+
+    <!-- IN-HOUSE MODELS (planned) -->
+    <section class="py-24">
+      <div class={wrap}>
+        <div class="relative overflow-hidden rounded-[32px] border border-line bg-card p-8 md:p-14">
+          <div class="pointer-events-none absolute -right-24 -top-24 size-[380px] rounded-full bg-[radial-gradient(closest-side,rgb(237_99_60/0.22),transparent)]" aria-hidden="true"></div>
+          <div class="relative grid items-center gap-10 lg:grid-cols-[1.2fr_0.8fr]">
+            <div>
+              <span class="inline-flex items-center gap-2 rounded-full bg-brand-soft px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-brand"><span class="size-1.5 animate-pulse-dot rounded-full bg-brand"></span>On the roadmap</span>
+              <h2 class={h2}>Bring any model. <span class={`${serif} text-brand`}>Soon, bring ours.</span></h2>
+              <p class="mt-5 max-w-xl text-base leading-relaxed text-muted">We plan to offer FlexCrew’s own in-house models, tuned for this agent and its tools, the way other agent apps ship theirs. They would sit beside the models you already use, never instead of them. Nothing is released yet, so there are no benchmark claims here.</p>
+            </div>
+            <div class="rounded-3xl border border-line bg-paper p-5">
+              <p class="m-0 text-[11px] font-semibold uppercase tracking-[0.18em] text-muted">One model picker</p>
+              <ul class="m-0 mt-4 flex list-none flex-col gap-2 p-0 text-sm">
+                {['Your OpenAI, Anthropic or Gemini key', 'A local Ollama model', 'A vendor CLI you already pay for'].map((x) => (
+                  <li class="flex items-center gap-3 rounded-xl border border-line bg-card px-4 py-3"><Verdict v="yes" size="sm" />{x}</li>
+                ))}
+                <li class="flex items-center gap-3 rounded-xl border border-dashed border-brand/50 bg-brand-soft/50 px-4 py-3 font-medium"><Verdict v="soon" />FlexCrew models</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- COMPARE TEASER -->
+    <section class="border-y border-line bg-paper-2 py-24">
+      <div class={wrap}>
+        <div class="flex flex-wrap items-end justify-between gap-6">
+          <div>
+            <p class={`m-0 ${eyebrow}`}>The honest comparison</p>
+            <h2 class={`${h2} max-w-2xl`}>How it stacks up, <span class={`${serif} text-brand`}>including where it does not.</span></h2>
+          </div>
+          <a href="/compare/" class="inline-flex items-center gap-3 rounded-full bg-ink px-6 py-3.5 text-sm font-semibold text-paper transition hover:-translate-y-0.5">Open the full comparison <span aria-hidden="true">→</span></a>
+        </div>
+
+        <div class="relative mt-10 overflow-x-auto rounded-3xl border border-line bg-card">
+          <table class="w-full min-w-[720px] border-collapse text-left text-sm">
+            <thead>
+              <tr class="border-b border-line">
+                <th scope="col" class="p-4 text-[11px] font-semibold uppercase tracking-[0.16em] text-muted">Capability</th>
+                {teaserTools.map((t) => (
+                  <th scope="col" class={`p-4 text-center font-display text-sm font-semibold tracking-tight ${t.us ? 'bg-brand-soft/60 text-brand' : ''}`}>{t.short}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {teaserRows.map((r) => (
+                <tr class="border-b border-line last:border-0">
+                  <th scope="row" title={r.help} class="p-4 font-medium text-ink/85">{r.label}</th>
+                  {teaserTools.map((t) => (
+                    <td title={(r.cells as any)[t.id].n} class={`p-4 text-center ${t.us ? 'bg-brand-soft/30' : ''}`}><Verdict v={(r.cells as any)[t.id].v} /></td>
+                  ))}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <p class="mt-4 text-sm leading-relaxed text-muted"><a href="/features/private-mode/" class="font-semibold text-ink underline-offset-4 hover:text-brand hover:underline">Offline private mode ↗</a> keeps FlexCrew’s AI local and blocks internet access by default. Only the browser and shell exceptions you choose can go online.</p>
+        <p class="mt-3 text-xs text-muted">Read from public documentation in December 2026. Where we could not confirm a cell it says so with a “?”. FlexCrew is behind on inline completions and hosted cloud agents, and the full page says so.</p>
+      </div>
+    </section>
+
+    <!-- CHROME BRIDGE -->
+    <section class="py-20">
+      <div class={`${wrap} flex flex-wrap items-center justify-between gap-6 rounded-3xl border border-line bg-card p-8 md:p-10`}>
+        <div class="max-w-xl">
+          <h2 class="m-0 font-display text-2xl font-semibold tracking-[-0.04em]">FlexCrew Browser Bridge</h2>
+          <p class="m-0 mt-2 text-[15px] leading-relaxed text-muted">Give FlexCrew Desktop its own tab group in the Chrome profile you already use. Watch it work on sites where you are signed in.</p>
+          <a href="/features/browser/#connect-chrome" class="mt-3 inline-block text-sm font-semibold hover:text-brand">How to connect Chrome ↗</a>
+        </div>
+        <a href={chromeStoreUrl} class="inline-flex items-center gap-3 rounded-full bg-brand px-6 py-3.5 text-sm font-semibold text-white transition hover:-translate-y-0.5">Add to Chrome <span aria-hidden="true">↗</span></a>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section class="pb-24">
+      <div class={`${wrap} grid gap-12 lg:grid-cols-[0.8fr_1.2fr]`}>
+        <div>
+          <p class={`m-0 ${eyebrow}`}>Questions</p>
+          <h2 class={h2}>Straight <span class={`${serif} text-brand`}>answers.</span></h2>
+        </div>
+        <div class="divide-y divide-line border-y border-line">
+          {faqs.map((f) => (
+            <details class="group border-0 p-0">
+              <summary class="flex cursor-pointer list-none items-center justify-between gap-6 py-5 text-base font-medium">
+                <div>{f.q}</div>
+                <div class="grid size-7 shrink-0 place-items-center rounded-full border border-line text-lg text-moss transition group-open:rotate-45 group-open:border-brand group-open:text-brand" aria-hidden="true">+</div>
+              </summary>
+              <p class="m-0 max-w-xl pb-6 text-[15px] leading-relaxed text-muted">{f.a}</p>
+            </details>
+          ))}
+        </div>
+      </div>
+    </section>
+
+    <!-- CLOSING -->
+    <section class={`${wrap} pb-24`}>
+      <div class="relative overflow-hidden rounded-[32px] bg-forest px-8 py-16 text-center text-[#eff1e7] md:px-16 md:py-24">
+        <div class="pointer-events-none absolute inset-0" aria-hidden="true">
+          <div class="absolute left-1/2 top-0 h-[360px] w-[720px] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgb(237_99_60/0.35),transparent)]"></div>
+          <div class="absolute inset-0 bg-[radial-gradient(rgb(255_255_255/0.08)_1px,transparent_1px)] [background-size:24px_24px] [mask-image:radial-gradient(closest-side,black,transparent)]"></div>
+        </div>
+        <div class="relative">
+          <h2 class="m-0 mx-auto max-w-3xl font-display text-[clamp(36px,6vw,72px)] font-semibold leading-[1.02] tracking-[-0.055em]">
+            Your next crew <span class={`${serif} text-[#e6aa7a]`}>is almost here.</span>
+          </h2>
+          <p class="mx-auto mt-5 max-w-xl text-base leading-relaxed text-[#a6b09c]">The public release is coming soon. Until then, read how each part works and how it compares.</p>
+          <div class="mt-9 flex flex-wrap items-center justify-center gap-3">
+            <a href="/features/" class="inline-flex items-center gap-3 rounded-full bg-brand px-6 py-3.5 text-sm font-semibold text-white transition hover:-translate-y-0.5">Explore the features <span aria-hidden="true">→</span></a>
+            <a href="/compare/" class="inline-flex items-center gap-3 rounded-full border border-white/20 px-6 py-3.5 text-sm font-semibold text-white transition hover:border-white/50">See the comparison</a>
+          </div>
+        </div>
+      </div>
+    </section>
   </main>
-</BaseLayout>
 
+  <SiteFooter />
+
+  <script is:inline>
+    (function () {
+      var root = document.querySelector('[data-hero]');
+      if (!root) return;
+      var img = root.querySelector('#hero-img');
+      var panel = root.querySelector('#hero-shot');
+      var tabs = Array.prototype.slice.call(root.querySelectorAll('[role=tab]'));
+      function select(tab) {
+        tabs.forEach(function (t) { t.setAttribute('aria-selected', String(t === tab)); t.tabIndex = t === tab ? 0 : -1; });
+        img.style.opacity = '0';
+        setTimeout(function () { img.src = tab.dataset.shot; img.alt = tab.dataset.alt; panel.setAttribute('aria-labelledby', tab.id); img.style.opacity = '1'; }, 120);
+      }
+      img.style.transition = 'opacity .18s ease';
+      tabs.forEach(function (tab, i) {
+        tab.tabIndex = i === 0 ? 0 : -1;
+        tab.addEventListener('click', function () { select(tab); });
+        tab.addEventListener('keydown', function (e) {
+          var n = e.key === 'ArrowRight' ? i + 1 : e.key === 'ArrowLeft' ? i - 1 : e.key === 'Home' ? 0 : e.key === 'End' ? tabs.length - 1 : null;
+          if (n === null) return;
+          e.preventDefault();
+          var next = tabs[(n + tabs.length) % tabs.length];
+          next.focus(); select(next);
+        });
+      });
+    })();
+  </script>
+</BaseLayout>

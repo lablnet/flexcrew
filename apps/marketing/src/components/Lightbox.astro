@@ -1,0 +1,86 @@
+---
+/**
+ * Click-to-zoom for any <img data-zoom>. One native <dialog> shared by the whole page:
+ * Esc or a click outside closes it, arrow keys move through the page's zoomable images,
+ * and focus returns to the image that opened it. No dependency.
+ */
+---
+
+<dialog
+  data-lightbox
+  aria-label="Image viewer"
+  class="m-auto max-h-none max-w-none border-0 bg-transparent p-0 text-white backdrop:bg-[#0f140e]/90 backdrop:backdrop-blur-sm open:flex open:h-dvh open:w-dvw open:items-center open:justify-center"
+>
+  <figure class="relative m-0 flex max-h-[92dvh] max-w-[min(1500px,94dvw)] flex-col items-center gap-3">
+    <img data-lightbox-img src="" alt="" class="block max-h-[82dvh] w-auto max-w-full rounded-xl border border-white/10 bg-forest object-contain shadow-2xl" />
+    <figcaption data-lightbox-caption class="m-0 max-w-3xl text-center text-sm leading-relaxed text-white/80"></figcaption>
+  </figure>
+  <button type="button" data-lightbox-close aria-label="Close" class="absolute right-4 top-4 grid size-11 place-items-center rounded-full bg-white/10 text-xl text-white transition hover:bg-white/20">✕</button>
+  <button type="button" data-lightbox-prev aria-label="Previous image" class="absolute left-3 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-white/10 text-xl text-white transition hover:bg-white/20 md:left-6">‹</button>
+  <button type="button" data-lightbox-next aria-label="Next image" class="absolute right-3 top-1/2 grid size-11 -translate-y-1/2 place-items-center rounded-full bg-white/10 text-xl text-white transition hover:bg-white/20 md:right-6">›</button>
+  <p data-lightbox-count class="absolute bottom-4 left-1/2 m-0 -translate-x-1/2 rounded-full bg-white/10 px-3 py-1 text-xs text-white/80"></p>
+</dialog>
+
+<script is:inline>
+  (function () {
+    var dialog = document.querySelector('[data-lightbox]');
+    if (!dialog || typeof dialog.showModal !== 'function') return;
+    var big = dialog.querySelector('[data-lightbox-img]');
+    var caption = dialog.querySelector('[data-lightbox-caption]');
+    var count = dialog.querySelector('[data-lightbox-count]');
+    var prev = dialog.querySelector('[data-lightbox-prev]');
+    var next = dialog.querySelector('[data-lightbox-next]');
+    var items = [];
+    var index = 0;
+    var opener = null;
+
+    function collect() { items = Array.prototype.slice.call(document.querySelectorAll('img[data-zoom]')); }
+
+    function show(i) {
+      index = (i + items.length) % items.length;
+      var el = items[index];
+      big.src = el.currentSrc || el.src;
+      big.alt = el.alt || '';
+      caption.textContent = el.alt || '';
+      var many = items.length > 1;
+      prev.hidden = next.hidden = count.hidden = !many;
+      count.textContent = (index + 1) + ' / ' + items.length;
+    }
+
+    function open(el) {
+      collect();
+      var i = items.indexOf(el);
+      if (i < 0) return;
+      opener = el;
+      show(i);
+      dialog.showModal();
+      document.documentElement.style.overflow = 'hidden';
+    }
+
+    document.addEventListener('click', function (e) {
+      var el = e.target.closest && e.target.closest('img[data-zoom]');
+      if (el) { e.preventDefault(); open(el); }
+    });
+    document.addEventListener('keydown', function (e) {
+      var el = document.activeElement;
+      if ((e.key === 'Enter' || e.key === ' ') && el && el.matches && el.matches('img[data-zoom]')) { e.preventDefault(); open(el); }
+    });
+    dialog.addEventListener('click', function (e) {
+      // A click on the dark area (not the picture or a button) closes it.
+      if (e.target === dialog || e.target.tagName === 'FIGURE') dialog.close();
+    });
+    dialog.querySelector('[data-lightbox-close]').addEventListener('click', function () { dialog.close(); });
+    prev.addEventListener('click', function () { show(index - 1); });
+    next.addEventListener('click', function () { show(index + 1); });
+    dialog.addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowLeft') show(index - 1);
+      if (e.key === 'ArrowRight') show(index + 1);
+    });
+    dialog.addEventListener('close', function () {
+      document.documentElement.style.overflow = '';
+      if (opener && opener.focus) opener.focus();
+    });
+    // Make zoomable images reachable by keyboard.
+    document.querySelectorAll('img[data-zoom]').forEach(function (img) { img.tabIndex = 0; img.setAttribute('role', 'button'); });
+  })();
+</script>

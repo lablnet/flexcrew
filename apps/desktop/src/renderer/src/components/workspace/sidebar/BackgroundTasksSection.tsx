@@ -2,9 +2,8 @@ import { useState } from 'react';
 import { Square, CircleDot, CircleCheck, CircleX, Loader2 } from 'lucide-react';
 import type { BackgroundTask } from '@flexcrew/core/types/task.js';
 import { cn } from '@lablnet/ui';
-import { CollapsibleSection } from './CollapsibleSection.js';
 import { useDevServerLogs } from '../../../hooks/useDevServerLogs.js';
-import { backgroundTasksTitle, useBackgroundTasks, type BackgroundTasksController } from '../../../hooks/useBackgroundTasks.js';
+import type { BackgroundTasksController } from '../../../hooks/useBackgroundTasks.js';
 
 function StatusIcon({ status }: { status: BackgroundTask['status'] }) {
   switch (status) {
@@ -54,24 +53,5 @@ export function BackgroundTaskList({ tasks, stopping, stop, className = 'max-h-5
     <div className={className}>
       {tasks.map(task => <TaskRow key={task.id} task={task} stopping={stopping === task.id} stop={stop} />)}
     </div>
-  );
-}
-
-export function BackgroundTasksSection({ onDock }: { onDock?: () => void }) {
-  const { tasks, running, stopping, stop } = useBackgroundTasks();
-
-  // Hide the section entirely when nothing has ever run.
-  if (tasks.length === 0) return null;
-
-  return (
-    <CollapsibleSection title={backgroundTasksTitle(running)}>
-      <BackgroundTaskList tasks={tasks} stopping={stopping} stop={stop} />
-      {onDock && (
-        <button type="button" onClick={onDock} aria-label="Dock tasks beside chat" title="Keep the background tasks open beside the chat"
-          className="mt-1 w-full cursor-pointer rounded-lg border-0 bg-transparent py-1.5 text-micro font-medium text-brand-lighter transition hover:bg-white/[0.06]">
-          Dock beside chat
-        </button>
-      )}
-    </CollapsibleSection>
   );
 }

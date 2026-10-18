@@ -1,4 +1,5 @@
 import * as fs from 'fs';
+import { privacyConfiguration } from '../services/privacy/runtime.js';
 import { SettingsStore } from '../services/settings/store.js';
 import * as path from 'path';
 import { pathToFileURL } from 'url';
@@ -102,6 +103,8 @@ export class PluginManager {
   async loadAll(workspace?: Workspace): Promise<void> {
     this.plugins = [];
     this.reloadGeneration += 1;
+    // Plugins execute arbitrary host JavaScript; network rules cannot safely constrain them in-process.
+    if (privacyConfiguration().privateMode) return;
 
     const ctx: PluginContext = {
       projectRoot: this.projectRoot,

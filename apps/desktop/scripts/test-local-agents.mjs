@@ -237,10 +237,12 @@ if (!process.versions.electron) {
     }); true`);
     await evaluate(`window.agentApi.setCoworkWorkspace(${JSON.stringify(workspace)})`);
     await turn('Test MCP cowork', 'MCP cowork verified');
-    const launcher = 'document.querySelector(\'button[aria-label="Side Chat"]\')';
     const sidePanel = 'document.querySelector("#side-chat-panel")';
-    await waitFor(`!!(${launcher})`, 'Cowork is missing the Side Chat launcher');
-    await evaluate(`(${launcher}).click()`);
+    // Side Chat is a tab of the panel beside the chat: open the panel from the edge button, then choose it from the list.
+    await waitFor(`!!document.querySelector('button[aria-label="Open side panel"]')`, 'Cowork is missing the button that opens the side panel');
+    await evaluate(`document.querySelector('button[aria-label="Open side panel"]').click()`);
+    await waitFor(`!!document.querySelector('aside[aria-label="Docked panes"] [aria-label="Open something"]')`, 'The side panel did not list what to open');
+    await evaluate(`[...document.querySelectorAll('aside[aria-label="Docked panes"] [aria-label="Open something"] button')].find(b => b.textContent.trim().startsWith('Side chat')).click()`);
     await waitFor(`!!(${sidePanel}) && (${sidePanel}).offsetWidth > 0`, 'Side Chat did not open');
     const askFromPanel = async (text, count) => {
       await evaluate(`(() => {

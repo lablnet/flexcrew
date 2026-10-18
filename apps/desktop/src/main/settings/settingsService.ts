@@ -26,6 +26,8 @@ import { discoverLocalAgentModels } from '../localAgents/models.js';
 import { setMcpCredentialResolver } from '@flexcrew/core/services/mcp/credentials.js';
 import { MarketDataError } from '@flexcrew/core/services/finance/markets/errors.js';
 import type { MarketDataRuntimeConfig } from '@flexcrew/core/services/finance/markets/runtime.js';
+import { privateModeNeedsProbe, privateModelProvider, type PrivateModeReadiness } from '@flexcrew/core/services/privacy/policy.js';
+import { checkPrivateModel } from '../privacy/modelReadiness.js';
 
 interface RealtimeModelsEntry {
   endpoint: string;
@@ -34,12 +36,16 @@ interface RealtimeModelsEntry {
 
 type PrepareActivation = () => (() => void) | undefined;
 
+const privateVerificationKey = (model: string, endpoint: string) => `${model}\n${endpoint}`;
+
 export class DesktopSettingsService {
   private draft?: AppSettings;
   private credentialStore?: CredentialStore;
   private resolvedStore?: SettingsStore;
   private readonly sessionCredentials = new Map<ProviderId, string>();
   private readonly cache = new Map<string, ModelDiscovery>();
+  /** Fresh local-model probes, one per model and endpoint, so concurrent checks cannot erase each other. */
+  private readonly privateVerifications = new Map<string, { revision: number; checkedAt: number }>();
   /** Realtime voice models per provider, persisted with the endpoint they were discovered on. */
   private realtimeModels?: Partial<Record<'openai' | 'google', RealtimeModelsEntry>>;
 
@@ -69,6 +75,15 @@ export class DesktopSettingsService {
 
   /** Give synchronous runtime preparation access to proposed settings without publishing them. */
   private commit(next: AppSettings, prepare?: PrepareActivation): void {
+    if (next.preferences.privateMode && !privateModelProvider({ ...next.preferences, providers: next.providers })) {
+      throw new Error('Private mode requires its configured local model. Turn private mode off before removing or disabling that model.');
+    }
+    const previous = this.store.read();
+    if (previous.preferences.privateMode) {
+      const before = privateModelProvider({ ...previous.preferences, providers: previous.providers });
+      const after = privateModelProvider({ ...next.preferences, providers: next.providers });
+      if (next.preferences.privateMode && before?.endpoint !== after?.endpoint) throw new Error('Turn private mode off before changing its local server address.');
+    }
     let activate: (() => void) | undefined;
     this.draft = next;
     try {
@@ -152,13 +167,17 @@ export class DesktopSettingsService {
       }
       return [];
     });
-    const defaultProvider = settings.defaultProvider;
+    const defaultProvider = settings.preferences.privateMode ? settings.preferences.privateModel.split(':')[0] as ProviderId : settings.defaultProvider;
+    const offeredProviders = settings.preferences.privateMode ? providers.filter(provider => provider.id === defaultProvider).map(provider => ({
+      ...provider, model: settings.preferences.privateModel.slice(defaultProvider!.length + 1),
+      enabledModels: [settings.preferences.privateModel.slice(defaultProvider!.length + 1)],
+    })) : providers;
     const selected = providers.find((p) => p.id === defaultProvider);
     const { proxyPasswordId, marketApiKeyId, ...preferences } = settings.preferences;
     return {
       revision: settings.revision,
       defaultProvider,
-      providers,
+      providers: offeredProviders,
       preferences,
       hasProxyPassword: this.credentials.has(proxyPasswordId),
       browserProxies: publicProxies(savedProxies(settings)),
@@ -347,6 +366,7 @@ export class DesktopSettingsService {
 
   defaultModel(): string | undefined {
     const settings = this.store.read();
+    if (settings.preferences.privateMode) return settings.preferences.privateModel;
     const provider = settings.providers.find((p) => p.id === settings.defaultProvider);
     return provider
       ? `${provider.id === 'compatible' ? 'compatible' : provider.id}:${provider.model}`
@@ -379,6 +399,19 @@ export class DesktopSettingsService {
       proxyPasswordId: settings.preferences.proxyPasswordId,
       marketApiKeyId: settings.preferences.marketApiKeyId,
     });
+    if (preferences.privateMode) {
+      const provider = privateModelProvider({ ...preferences, providers: settings.providers });
+      if (!provider) throw new Error('Private mode requires its configured local model. Turn private mode off before removing or disabling that model.');
+      // Only enabling private mode or changing its model needs a fresh probe; other saves must work while the server is stopped.
+      if (this.privateModeNeedsVerification(input)) {
+        const key = privateVerificationKey(preferences.privateModel, provider.endpoint);
+        const verified = this.privateVerifications.get(key);
+        if (!verified || verified.revision !== settings.revision || Date.now() - verified.checkedAt > 30_000) {
+          throw new Error('Verify that the configured local model is installed and running before enabling or saving private mode.');
+        }
+        this.privateVerifications.delete(key);
+      }
+    }
     const marketKey = this.nextMarketApiKey(settings.preferences, preferences, input);
     if (preferences.vmReleaseUrl && new URL(preferences.vmReleaseUrl).protocol !== 'https:')
       throw new Error('VM image release URL must use HTTPS.');
@@ -434,6 +467,27 @@ export class DesktopSettingsService {
     return this.snapshot();
   }
 
+  /** Enabling private mode, or switching its model, must be backed by a fresh probe of the local server. */
+  privateModeNeedsVerification(input: Pick<PreferencesInput, 'privateMode' | 'privateModel'>): boolean {
+    return privateModeNeedsProbe(this.store.read().preferences, input);
+  }
+
+  /** Probe the local server and remember the result for this settings revision, model and endpoint. */
+  async verifyPrivateModel(model: string): Promise<PrivateModeReadiness> {
+    const settings = this.store.read();
+    const config = { ...settings.preferences, privateModel: model, providers: settings.providers };
+    const provider = privateModelProvider(config);
+    const key = provider ? privateVerificationKey(model, provider.endpoint) : undefined;
+    if (key) this.privateVerifications.delete(key);
+    const apiKey = provider ? this.resolve(provider.id as ProviderId).apiKey : undefined;
+    const result = await checkPrivateModel(config, fetch, apiKey);
+    if (result.ready && key) {
+      if (this.privateVerifications.size >= 8) this.privateVerifications.clear();
+      this.privateVerifications.set(key, { revision: settings.revision, checkedAt: Date.now() });
+    }
+    return result;
+  }
+
   /**
    * Decide what happens to the saved market price key. A key belongs to one provider, so
    * switching provider needs a new key, and choosing 'none' forgets it. Validates before any
@@ -479,6 +533,7 @@ export class DesktopSettingsService {
     const p = this.read().preferences;
     const vm = activeVmEnvironment(p);
     const values: Record<string, string> = {
+      CODE_INDEX_ENABLED: String(p.codeIndexEnabled),
       DATAHUB_RUN_TIMEOUT_MS: String(p.datahubRunTimeoutMs),
       DATAHUB_HANDOFF_TIMEOUT_MS: String(p.datahubHandoffTimeoutMs),
       VM_KVM_RUNNER: vm.kvmRunner,

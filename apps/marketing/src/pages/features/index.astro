@@ -1,5 +1,7 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import SiteHeader from '../../components/SiteHeader.astro';
+import SiteFooter from '../../components/SiteFooter.astro';
 import ImageSlot from '../../components/ImageSlot.astro';
 import { FeatureDirectory } from '../../components/FeatureDirectory.js';
 import { features } from '../../../content/features.mjs';
@@ -14,21 +16,7 @@ const featured = features[0];
   description="Explore FlexCrew’s coding, research, automation, and control features, with detailed workflows and a clearly marked roadmap."
   bodyClass="feature-site"
 >
-  <header class="feature-header">
-    <div class="wrap">
-      <a class="brand" href="/" aria-label="FlexCrew home">
-        <img src="/assets/logo.png" width="36" height="36" alt="" />
-        FlexCrew<span class="brand-dot">.</span>
-      </a>
-      <nav aria-label="Main navigation">
-        <a href="/">Home</a>
-        <a href="/features/" aria-current="page">Features</a>
-        <a href="https://github.com/lablnet/flexcrew" target="_blank" rel="noopener noreferrer">
-          Explore the project <span aria-hidden="true">↗</span>
-        </a>
-      </nav>
-    </div>
-  </header>
+  <SiteHeader current="features" />
 
   <main id="main">
     <section class="feature-hero wrap">
@@ -65,13 +53,5 @@ const featured = features[0];
     <FeatureDirectory client:load initialFeatures={features} />
   </main>
 
-  <footer class="feature-footer wrap">
-    <a class="brand" href="/">FlexCrew<span class="brand-dot">.</span></a>
-    <p>Your models. Your tools. Your crew.</p>
-    <div>
-      <a href="/features/">All features</a>
-      <a href="https://github.com/lablnet/flexcrew" target="_blank" rel="noopener noreferrer">Project on GitHub ↗</a>
-    </div>
-    <small>Public release coming soon. Implemented features describe the current project; planned capabilities may evolve.</small>
-  </footer>
+  <SiteFooter />
 </BaseLayout>

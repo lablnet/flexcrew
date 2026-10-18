@@ -3,6 +3,7 @@ import Editor, { loader } from '@monaco-editor/react';
 import * as monaco from 'monaco-editor';
 import { ExternalLink, FolderSearch, X, Copy, Check, FileCode } from 'lucide-react';
 import { DockButton, PaneDescription, PaneFrame, PaneHeader, PaneIcon, PaneTitle } from '../dock/PaneFrame.js';
+import { useEditorLayout } from '../../hooks/useEditorLayout.js';
 import { useFileEditor } from '../../hooks/useFileEditor.js';
 import { useSystemFileActions } from '../../hooks/useSystemFileActions.js';
 import type { FileChangesState } from '../../contexts/FileViewerContext.js';
@@ -33,6 +34,7 @@ const toneClass: Record<FileStatusTone, string> = { muted: 'text-subtle', ok: 't
 export function FileViewerModal({ filePath, onClose, docked, onDock, label = 'File', onChangesState }: FileViewerModalProps) {
   const { resolvedMode } = useTheme();
   const editor = useFileEditor(filePath, onChangesState);
+  const layout = useEditorLayout();
   const systemFiles = useSystemFileActions();
   const { copied, copy } = useCopyToClipboard();
   const { state } = editor;
@@ -115,7 +117,7 @@ export function FileViewerModal({ filePath, onClose, docked, onDock, label = 'Fi
         )}
         {ready?.saveError && <p role="alert" className="m-0 shrink-0 border-b border-white/[0.06] px-4 py-1.5 text-xs text-red-400">{ready.saveError}</p>}
 
-        <div className="relative min-h-[160px] flex-1 bg-surface-code">
+        <div ref={layout.container} className="relative min-h-[160px] flex-1 bg-surface-code">
           {state.status === 'loading' && (
             <div className="absolute inset-0 z-10 flex items-center justify-center bg-surface-sidebar/80 backdrop-blur-xs">
               <span className="text-xs text-subtle">Loading file…</span>
@@ -135,6 +137,7 @@ export function FileViewerModal({ filePath, onClose, docked, onDock, label = 'Fi
               path={ready.fullPath}
               value={ready.draft}
               onChange={(value) => editor.edit(value ?? '')}
+              onMount={layout.onMount}
               options={{
                 readOnly: !!ready.readOnlyReason,
                 domReadOnly: !!ready.readOnlyReason,

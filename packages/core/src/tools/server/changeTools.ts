@@ -40,7 +40,7 @@ export class ServerServiceTool extends ServerTool<typeof serviceSchema> {
     const line = serviceLine(input.action, unit);
     const sudo = input.sudo ?? false;
     if (input.action !== 'status') {
-      const refused = await this.approveChange(shell, `${capitalize(input.action)} the service ${unit}`, line, sudo);
+      const refused = await this.approveChange(shell, `${capitalize(input.action)} the service ${unit}`, sudo, { command: `systemctl ${input.action} ${unit}` });
       if (refused) return refused;
     }
     const result = await this.run(shell, line, sudo, { change: input.action !== 'status' });
@@ -84,7 +84,7 @@ export class ServerPackagesTool extends ServerTool<typeof packagesSchema> {
     const sudo = input.sudo ?? false;
     if (changes) {
       const what = action === 'upgrade' && names.length === 0 ? 'Upgrade every package' : `${capitalize(action)} ${names.join(', ')}`;
-      const refused = await this.approveChange(shell, `${what} with ${manager}`, line, sudo);
+      const refused = await this.approveChange(shell, `${what} with ${manager}`, sudo, { command: line });
       if (refused) return refused;
     }
     const result = await this.run(shell, line, sudo, { change: changes });
@@ -175,7 +175,7 @@ export class ServerWriteFileTool extends ServerTool<typeof writeSchema> {
     const diff = diffBody(file, before ?? '', after);
     const via = file === asked ? '' : ` (you asked for ${asked}, which leads there)`;
     const action = before === null ? `Create the file ${file}${via}` : `Change the file ${file}${via}`;
-    const refused = await this.approveChange(shell, action, line, sudo, `${backup ? `The current file is kept as ${backup}.\n\n` : ''}${diff}`);
+    const refused = await this.approveChange(shell, action, sudo, { extra: `${backup ? `The current file is kept as ${backup}.\n\n` : ''}${diff}` });
     if (refused) return refused;
     const result = await this.run(shell, line, sudo, { input: after, change: true });
     const failed = this.failure(shell, result);

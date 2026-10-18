@@ -55,7 +55,7 @@ export class ServerWatchLogsTool extends ServerTool<typeof schema> {
     if (input.action === 'remove') {
       if (!isWatchId(input.id) || !mine.some(watch => watch.id === input.id)) throw new ServerInputError(`There is no watch ${input.id ?? ''} on ${shell.machine}. Use list to see the ids.`);
       const watch = mine.find(entry => entry.id === input.id)!;
-      const refused = await this.approveChange(shell, `Stop the log watch on ${sourceLabel(watch.source)}`, `(FlexCrew stops checking; nothing runs on the machine)`, false);
+      const refused = await this.approveChange(shell, `Stop the log watch on ${sourceLabel(watch.source)}`, false, { extra: 'FlexCrew stops checking; nothing runs on the machine.' });
       if (refused) return refused;
       store.remove(watch.id);
       return `Removed the watch on ${sourceLabel(watch.source)}. Its alerts are gone too.`;
@@ -76,7 +76,7 @@ export class ServerWatchLogsTool extends ServerTool<typeof schema> {
     // The first check runs now: it proves the log can be read and marks where watching starts.
     const line = watchCheckLine(watch);
     const what = `Watch ${sourceLabel(watch.source)} every ${watch.everyMinutes} minutes for ${watch.phrases.map(p => `"${p}"`).join(', ')}. Each check only reads new log lines`;
-    const refused = await this.approveChange(shell, what, line, watch.sudo);
+    const refused = await this.approveChange(shell, what, watch.sudo);
     if (refused) return refused;
     const result = await this.run(shell, line, watch.sudo);
     const failed = this.failure(shell, result);

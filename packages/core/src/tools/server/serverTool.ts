@@ -74,12 +74,16 @@ export abstract class ServerTool<S extends z.ZodObject<any>> extends CoreTool<S>
   }
 
   /**
-   * Ask the user before a change, naming the machine and the exact command (`server_change` is a
-   * sensitive kind: always asked, never remembered). Returns the refusal to give the agent, or null.
+   * Ask the user before a change (`server_change` is a sensitive kind: always asked, never
+   * remembered). The card says what happens on which machine, the command as a person would type it
+   * (not the wrapper FlexCrew runs it in), and "as root" in words when sudo is used. Returns the
+   * refusal to give the agent, or null.
    */
-  protected async approveChange(shell: ServerShell, what: string, line: string, sudo: boolean, extra = ''): Promise<string | null> {
-    const details = `${what} on ${shell.machine} (${shell.address})\nRuns: ${withSudo(line, sudo)}${extra ? `\n\n${extra}` : ''}`;
-    const [approved, message] = await requestApproval('server_change', details);
+  protected async approveChange(shell: ServerShell, what: string, sudo: boolean, options: { command?: string; extra?: string } = {}): Promise<string | null> {
+    const lines = [`${what} on ${shell.machine} (${shell.address})${sudo ? ', as root (sudo)' : ''}`];
+    if (options.command) lines.push(`Command: ${options.command}`);
+    if (options.extra) lines.push('', options.extra);
+    const [approved, message] = await requestApproval('server_change', lines.join('\n'));
     return approved ? null : `[DENIED BY USER] ${message || 'The change was not approved.'} Nothing was changed on ${shell.machine}.`;
   }
 

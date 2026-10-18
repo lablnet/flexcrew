@@ -31,7 +31,7 @@ export class ServerRunTool extends ServerTool<typeof schema> {
     const seconds = input.timeout_seconds ?? SERVER_RUN_LIMITS.defaultSeconds;
     if (seconds < 1 || seconds > SERVER_RUN_LIMITS.maxSeconds) throw new ServerInputError(`timeout_seconds must be 1 to ${SERVER_RUN_LIMITS.maxSeconds}.`);
     const sudo = input.sudo ?? false;
-    const refused = await this.approveChange(shell, 'Run a command', command, sudo);
+    const refused = await this.approveChange(shell, 'Run a command', sudo, { command });
     if (refused) return refused;
     const result = await shell.run(this.sudoLine(command, sudo), { timeoutMs: seconds * 1000 });
     const output = [result.stdout.trim(), result.stderr.trim()].filter(Boolean).join('\n').split('\n').slice(-SERVER_RUN_LIMITS.outputLines).join('\n');

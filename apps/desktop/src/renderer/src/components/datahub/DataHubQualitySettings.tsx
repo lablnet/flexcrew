@@ -1,3 +1,4 @@
+import { dataHubApi } from '../../lib/dataHubApi.js';
 import { useEffect, useState } from 'react';
 import type { QualityRules } from '@flexcrew/core/types/datahubQuality.js';
 import type { ExtractionTemplate } from '@flexcrew/core/types/datahub.js';
@@ -13,7 +14,7 @@ export function DataHubQualitySettings({
   onSaved(template: ExtractionTemplate): void;
 }) {
   const [settings, setSettings] = useState<Awaited<
-    ReturnType<typeof window.agentApi.getDataHubQualitySettings>
+    ReturnType<typeof dataHubApi.getQualitySettings>
   > | null>(null);
   const [rules, setRules] = useState<QualityRules | null>(null);
   const [busy, setBusy] = useState(false);
@@ -21,8 +22,8 @@ export function DataHubQualitySettings({
   const [saved, setSaved] = useState(false);
   useEffect(() => {
     let active = true;
-    void window.agentApi
-      .getDataHubQualitySettings(id)
+    void dataHubApi
+      .getQualitySettings(id)
       .then((value) => {
         if (active) {
           setSettings(value);
@@ -43,13 +44,13 @@ export function DataHubQualitySettings({
     setError('');
     setSaved(false);
     try {
-      const template = await window.agentApi.saveDataHubQualitySettings(
+      const template = await dataHubApi.saveQualitySettings(
         sessionName,
         id,
         rules,
         settings.revision
       );
-      const next = await window.agentApi.getDataHubQualitySettings(id);
+      const next = await dataHubApi.getQualitySettings(id);
       setSettings(next);
       setRules(next.rules);
       setSaved(true);

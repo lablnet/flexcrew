@@ -1,3 +1,4 @@
+import { dataHubApi } from '../../lib/dataHubApi.js';
 import { useEffect, useState } from 'react';
 import type {
   TemplateTransforms,
@@ -21,7 +22,7 @@ export function DataHubTransformSettings({
   onSaved(template: ExtractionTemplate): void;
 }) {
   const [settings, setSettings] = useState<Awaited<
-    ReturnType<typeof window.agentApi.getDataHubTransformSettings>
+    ReturnType<typeof dataHubApi.getTransformSettings>
   > | null>(null);
   const [transforms, setTransforms] = useState<TemplateTransforms | null>(null);
   const [busy, setBusy] = useState(false);
@@ -34,8 +35,8 @@ export function DataHubTransformSettings({
 
   useEffect(() => {
     let active = true;
-    void window.agentApi
-      .getDataHubTransformSettings(id)
+    void dataHubApi
+      .getTransformSettings(id)
       .then((value) => {
         if (active) {
           setSettings(value);
@@ -59,13 +60,13 @@ export function DataHubTransformSettings({
     setError('');
     setSaved(false);
     try {
-      const template = await window.agentApi.saveDataHubTransformSettings(
+      const template = await dataHubApi.saveTransformSettings(
         sessionName,
         id,
         transforms,
         settings.revision
       );
-      const next = await window.agentApi.getDataHubTransformSettings(id);
+      const next = await dataHubApi.getTransformSettings(id);
       setSettings(next);
       setTransforms(next.transforms);
       setSaved(true);

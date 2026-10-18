@@ -1,3 +1,4 @@
+import { dataHubApi } from '../../lib/dataHubApi.js';
 import { useState } from 'react';
 import { formatDateTime } from '@flexcrew/core/utils/dateTime.js';
 import type { DataHubDatasetView } from '@flexcrew/core/types/datahub.js';
@@ -46,12 +47,12 @@ export function DataHubRunComparison({ data }: { data: DataHubDatasetView }) {
     format: 'xlsx' | 'csv' | 'json',
     exportKind: 'all' | 'added' | 'removed' | 'updated'
   ) => {
-    if (!window.agentApi?.exportComparison || exporting) return;
+    if (!dataHubApi.canExportComparison() || exporting) return;
     setExporting(true);
     setExportStatus(null);
     setExportError(null);
     try {
-      const filePath = await window.agentApi.exportComparison({
+      const filePath = await dataHubApi.exportComparison({
         datasetId: data.dataset.id,
         beforeRunId: before,
         afterRunId: after,

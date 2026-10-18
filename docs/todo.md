@@ -68,5 +68,5 @@
 - [x] (in review) Server tools in Code and Cowork: install and configure software on remote/VPS hosts, save a machine from the chat (see `docs/server-agent.md`)
 - [x] (in review) Debug errors via logs, process status, service restarts
 - [x] (in review) Log watches with alerts (no model per check); scheduled checks run through Schedules
-- [x] (in review) Remote shell only (SSH, WSL); passwords pasted in the chat are refused
+- [x] (in review) Remote shell only (SSH, WSL); passwords pasted in the chat are taken out before the model sees them
 - [ ] A separate Server agent and `delegate_to_server`: dropped after review, the tools live in Code and Cowork

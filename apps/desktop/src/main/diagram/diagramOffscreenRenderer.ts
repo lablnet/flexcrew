@@ -1,4 +1,4 @@
-import { BrowserWindow, nativeImage } from 'electron';
+import { BrowserWindow, nativeImage, session } from 'electron';
 import * as fs from 'fs';
 import { createRequire } from 'module';
 import {
@@ -61,6 +61,17 @@ export async function renderMermaidOffscreen(req: OffscreenDiagramRenderRequest)
     const isTransparent = bg === 'transparent' && req.format === 'png';
     const scale = req.format === 'png' ? Math.max(1, Math.min(4, req.scale ?? 2)) : 1;
 
+    const diagramPartition = session.fromPartition(`diagram-offscreen-${Date.now()}`, { cache: false });
+    diagramPartition.webRequest.onBeforeRequest((details, callback) => {
+      try {
+        const protocol = new URL(details.url).protocol;
+        callback({ cancel: protocol !== 'data:' && protocol !== 'blob:' });
+      } catch {
+        callback({ cancel: true });
+      }
+    });
+    diagramPartition.setPermissionRequestHandler((_wc, _perm, callback) => callback(false));
+
     const win = new BrowserWindow({
       width: 1600,
       height: 1200,
@@ -71,14 +82,18 @@ export async function renderMermaidOffscreen(req: OffscreenDiagramRenderRequest)
       transparent: isTransparent,
       backgroundColor: isTransparent ? '#00000000' : bg,
       webPreferences: {
+        session: diagramPartition,
         sandbox: true,
         contextIsolation: true,
         nodeIntegration: false,
+        webviewTag: false,
         javascript: true,
       },
     });
 
     win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+    win.webContents.on('will-navigate', (event) => event.preventDefault());
+    win.webContents.on('will-redirect', (event) => event.preventDefault());
 
     const performRender = async (): Promise<Buffer> => {
       const html = buildOffscreenHtml(isTransparent ? 'transparent' : bg);
@@ -171,6 +186,7 @@ export async function renderMermaidOffscreen(req: OffscreenDiagramRenderRequest)
       if (!win.isDestroyed()) {
         win.destroy();
       }
+      await diagramPartition.clearStorageData().catch(() => {});
     }
   });
 }

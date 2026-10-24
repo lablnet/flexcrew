@@ -1,3 +1,4 @@
+import type { IpcHandle } from './ipcTypes.js';
 import { registerQualityHandlers } from './qualityHandlers.js';
 import { registerComparisonHandlers } from './comparisonHandlers.js';
 import { registerTransformHandlers } from './transformHandlers.js';
@@ -7,7 +8,6 @@ import {
   getTemplateHistory,
   resolveTemplateReview,
 } from '@flexcrew/core/services/datahub/templateReviewService.js';
-import type { IpcMainInvokeEvent } from 'electron';
 import { BrowserBoundsSchema, BrowserControlSchema } from '@flexcrew/core/types/datahubBrowser.js';
 import { getStorageProvider } from '@flexcrew/core/services/storage/factory.js';
 import { runSavedTemplate } from '@flexcrew/core/services/datahub/templateRunService.js';
@@ -21,15 +21,11 @@ type BrowserHost = Pick<
   'state' | 'setBounds' | 'setOccluded' | 'open' | 'control' | 'builderAction' | 'builderTemplate' | 'tabAction' | 'setDevice' | 'popout' | 'dock'
 >;
 
-type Handle = (
-  channel: string,
-  handler: (event: IpcMainInvokeEvent, ...args: any[]) => any
-) => void;
 type ActiveChat = { agentMode: string; sessionName: string } | null;
 
 /** Route DataHub UI IPC requests to browser and catalog services; actions require the active chat. */
 export function registerDataHubHandlers(
-  handle: Handle,
+  handle: IpcHandle,
   getState: () => ActiveChat,
   browser: BrowserHost = dataHubBrowser,
   onCatalogMutation?: () => void
@@ -121,8 +117,12 @@ export function registerDataHubHandlers(
   handle('datahub:get-template', async (_event, id: string) => getStorageProvider().datahub.getTemplate(id));
   handle(
     'datahub:get-dataset',
-    (_event, id: string, runId?: string, offset = 0, limit = 100, search?: string) => {
-      if (!Number.isInteger(offset) || offset < 0) throw new Error('Invalid row offset.');
+    (_event, id: unknown, runId?: unknown, offset: unknown = 0, limit: unknown = 100, search?: unknown) => {
+      if (typeof id !== 'string' || !id) throw new Error('Invalid dataset id.');
+      if (runId !== undefined && typeof runId !== 'string') throw new Error('Invalid run id.');
+      if (typeof offset !== 'number' || !Number.isInteger(offset) || offset < 0) throw new Error('Invalid row offset.');
+      if (typeof limit !== 'number' || !Number.isInteger(limit) || limit < 1 || limit > 1000) throw new Error('Invalid row limit.');
+      if (search !== undefined && typeof search !== 'string') throw new Error('Invalid search query.');
       return getStorageProvider().datahub.getDatasetView!(id, runId, offset, limit, search);
     }
   );
@@ -159,9 +159,14 @@ export function registerDataHubHandlers(
     if (parsed === 'cancel-run') running.get(name)?.abort();
     return browser.control(name, parsed);
   });
-  handle('datahub:browser-device', async (_event, name: string, device: any, width?: number, height?: number) => {
+  handle('datahub:browser-device', async (_event, name: string, device: unknown, width?: unknown, height?: unknown) => {
     requireActive(name);
-    return browser.setDevice(name, device, width, height);
+    if (typeof device !== 'string' || !['desktop', 'tablet', 'mobile'].includes(device)) {
+      throw new Error('Invalid browser device mode.');
+    }
+    const safeWidth = typeof width === 'number' && Number.isFinite(width) ? Math.max(240, Math.min(4096, Math.round(width))) : undefined;
+    const safeHeight = typeof height === 'number' && Number.isFinite(height) ? Math.max(240, Math.min(4096, Math.round(height))) : undefined;
+    return browser.setDevice(name, device as 'desktop' | 'tablet' | 'mobile', safeWidth, safeHeight);
   });
   handle('datahub:run-template', (_event, name: string, id: string) =>
     withWorkflow(name, async (signal) => {

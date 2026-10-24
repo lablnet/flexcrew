@@ -12,7 +12,8 @@ export function useApprovalFlow(
   config: AgentConfig,
   appendHistory: (block: string) => void
 ) {
-  const [pendingApproval, setPendingApproval] = useState<PendingApproval | null>(null);
+  const [queue, setQueue] = useState<PendingApproval[]>([]);
+  const pendingApproval = queue[0] ?? null;
   const sessionRef = useRef(createApprovalSessionState());
 
   useEffect(() => {
@@ -22,9 +23,12 @@ export function useApprovalFlow(
       }
 
       return new Promise<[boolean, string, boolean]>((resolve) => {
-        setPendingApproval({ type: toolType, details, resolve });
+        setQueue((prev) => [...prev, { type: toolType, details, resolve }]);
       });
     });
+    return () => {
+      setGlobalApprovalHandler(null);
+    };
   }, [config]);
 
   const handleApprovalConfirm = useCallback((choice: ApprovalChoice) => {
@@ -56,7 +60,7 @@ export function useApprovalFlow(
     appendHistory(`◆ ${actionLabel} ${statusText}\n  [dim]${summary}[/dim]\n`);
 
     pendingApproval.resolve([approved, approved ? 'approved by user' : 'denied by user', autoApprove]);
-    setPendingApproval(null);
+    setQueue((prev) => prev.slice(1));
   }, [pendingApproval, config, appendHistory]);
 
   return { pendingApproval, handleApprovalConfirm };

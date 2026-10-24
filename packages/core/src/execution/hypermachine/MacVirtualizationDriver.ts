@@ -4,6 +4,7 @@ import * as path from 'node:path';
 import { spawn, type ChildProcess } from 'node:child_process';
 import { sendGuestCommand } from './GuestSocketClient.js';
 import { NativeRuntimeStore, verifyRuntimeFiles } from './NativeRuntimeStore.js';
+import { hypervisorEnvironment, resolveExecutable } from './NativeProcessHost.js';
 import { getHostSetting } from '../../config/env.js';
 import { currentToolSignal } from '../../services/agent/interrupt.js';
 import type { NativeHypervisorDriver, VmConfig, VmExecOptions, VmExecResult, VmHealth } from '../../types/hypermachine.js';
@@ -70,7 +71,8 @@ export class MacVirtualizationDriver implements NativeHypervisorDriver {
     const started = Date.now();
     try {
       await new Promise<void>((resolve, reject) => {
-        const child = spawn(binary, ['--config', configuration], { stdio: ['ignore', 'pipe', 'pipe'] });
+        const resolvedBinary = resolveExecutable(binary) ?? binary;
+        const child = spawn(resolvedBinary, ['--config', configuration], { stdio: ['ignore', 'pipe', 'pipe'], env: hypervisorEnvironment() });
         this.process = child;
         let settled = false;
         let probing = false;

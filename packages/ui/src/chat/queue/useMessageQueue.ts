@@ -187,11 +187,12 @@ export function useMessageQueue<A = unknown, C = unknown>(options: MessageQueueO
   }, [queue, chatId, cannotSend, activeHost, tick]);
 
   // A turn that failed holds the rest: the follow-ups were written assuming it would work.
-  // Only a newly reported error counts, so an old one never holds the chat opened next.
-  const seenError = useRef<string | null>(null);
+  // Only a newly reported error on the same chat counts, so switching to a chat with an old error does not hold it.
+  const seenErrorByChat = useRef<{ chatId: string | null | undefined; error: string | null }>({ chatId: null, error: null });
   useEffect(() => {
-    const isNew = !!error && error !== seenError.current;
-    seenError.current = error;
+    const sameChat = seenErrorByChat.current.chatId === chatId;
+    const isNew = sameChat && !!error && error !== seenErrorByChat.current.error;
+    seenErrorByChat.current = { chatId, error };
     if (!isNew || !chatId) return;
     setQueue(current => (queuedFor(current, chatId).length > 0 ? pause(current, chatId) : current));
   }, [error, chatId]);
@@ -217,8 +218,11 @@ export function useMessageQueue<A = unknown, C = unknown>(options: MessageQueueO
       // With the queue held and the agent free, a new message is a fresh instruction: it goes
       // out now and the held messages stay held.
       const skipsHeldQueue = urgent || (isPaused(current, chat) && !cannotSend);
+      const id = typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+        ? crypto.randomUUID()
+        : `msg-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
       const message: Message = {
-        id: crypto.randomUUID(), chatId: chat, text: text.trim(), attachments, context, urgent: skipsHeldQueue || undefined,
+        id, chatId: chat, text: text.trim(), attachments, context, urgent: skipsHeldQueue || undefined,
       };
       const next = enqueue(current, message);
       queueRef.current = next;

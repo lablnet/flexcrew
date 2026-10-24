@@ -1,3 +1,4 @@
+import { dataHubApi } from '../../lib/dataHubApi.js';
 import { DataHubQualitySettings } from './DataHubQualitySettings.js';
 import { DataHubTransformSettings } from './DataHubTransformSettings.js';
 import { DataHubQualityReport } from './DataHubQualityReport.js';
@@ -39,8 +40,8 @@ export function DataHubInspector({
     setError('');
     const request =
       selection.kind === 'dataset'
-        ? window.agentApi.getDataHubDataset(selection.id, runId, offset, 100, serverSearch)
-        : window.agentApi.getDataHubTemplate(selection.id);
+        ? dataHubApi.getDataset(selection.id, runId, offset, 100, serverSearch)
+        : dataHubApi.getTemplate(selection.id);
     void request
       .then((result) => {
         if (cancelled) return;

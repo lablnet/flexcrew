@@ -1,15 +1,11 @@
-import type { IpcMainInvokeEvent } from 'electron';
+import type { IpcHandle } from './ipcTypes.js';
 import { ComparisonWorkerClient } from '@flexcrew/core/services/datahub/comparison/workerClient.js';
 import { RunComparisonSchema } from '@flexcrew/core/services/datahub/runComparison.js';
 import { getStorageProvider } from '@flexcrew/core/services/storage/factory.js';
 
-type Handle = (
-  channel: string,
-  handler: (event: IpcMainInvokeEvent, ...args: any[]) => any
-) => void;
 /** Register worker-backed comparison IPC while scoping progress and cancellation to the requesting trusted renderer. */
 export function registerComparisonHandlers(
-  handle: Handle,
+  handle: IpcHandle,
   client = new ComparisonWorkerClient(new URL('./comparisonWorker.js', import.meta.url))
 ): void {
   const requests = new Map<string, AbortController>();

@@ -3,7 +3,7 @@ import { currentAgentScope } from '../../agent/scope.js';
 
 let _qaHandler: QAResolvers | null = null;
 
-export function setQAHandler(handler: QAResolvers): void {
+export function setQAHandler(handler: QAResolvers | null): void {
   _qaHandler = handler;
 }
 

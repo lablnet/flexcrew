@@ -1,5 +1,5 @@
+import type { IpcHandle } from './ipcTypes.js';
 /** Pull request and issues of the open Code chat. Every call is the user's own click. */
-import { type IpcMainInvokeEvent } from 'electron';
 import { gitHostTokens } from '../git/gitHostTokensRuntime.js';
 import { parseTokenKind } from '../git/gitHostTokens.js';
 import {
@@ -10,7 +10,7 @@ import {
 import { assertOpenChat as assertChat } from './openChatGuard.js';
 
 export function registerGitHostIpcHandlers(
-  handle: (channel: string, handler: (event: IpcMainInvokeEvent, ...args: any[]) => any) => void
+  handle: IpcHandle
 ): void {
   const assertOpenChat = (value: unknown): void => assertChat(value, getCurrentState()?.sessionName);
 

@@ -1,9 +1,10 @@
+import type { IpcHandle } from './ipcTypes.js';
 import { syncScreenshotShortcut } from '../capture/captureHost.js';
 import { detectLocalAgents, installLinks } from '../localAgents/detection.js';
 import { verifyLocalAgent } from '../localAgents/runner.js';
 import { isLocalAgent, localAgentCatalog } from '@flexcrew/core/services/settings/types.js';
 import { getConnectorCatalog } from '@flexcrew/core';
-import { shell, type IpcMainInvokeEvent } from 'electron';
+import { shell } from 'electron';
 import { openExternalSafe } from '../safeExternal.js';
 import { pickWorkspaceFolderDialog } from '../attachmentHandlers.js';
 import { parentFromEvent } from '../dialogUtils.js';
@@ -31,7 +32,7 @@ import { privateBlockedSites } from '../privacy/blockedSites.js';
 
 /** Every route goes through the application's existing sender validation. */
 export function registerSettingsHandlers(
-  handle: (channel: string, handler: (event: IpcMainInvokeEvent, ...args: any[]) => any) => void
+  handle: IpcHandle
 ): void {
   const integrations = new IntegrationSettingsService(
     getIntegrationRuntime,
@@ -63,8 +64,12 @@ export function registerSettingsHandlers(
   handle(
     'settings:save-preferences',
     async (event, input: import('@flexcrew/core/services/settings/preferences.js').PreferencesInput) => {
+      if (!input || typeof input !== 'object') throw new Error('Invalid preferences payload.');
       assertSettingsIdle();
       if (desktopSettings.privateModeNeedsVerification(input)) {
+        if (typeof input.privateModel !== 'string' || input.privateModel.length > 240) {
+          throw new Error('Choose a configured local model.');
+        }
         const readiness = await desktopSettings.verifyPrivateModel(input.privateModel);
         if (!readiness.ready) throw new Error(readiness.message);
         assertSettingsIdle();

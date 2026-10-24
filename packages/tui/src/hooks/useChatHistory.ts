@@ -77,20 +77,21 @@ export function useChatHistory(config: AgentConfig, agent: CodingAgent | null) {
   }, [agent, config]);
 
   const persistInputHistory = useCallback((trimmed: string) => {
-    const newHistory = [...history, trimmed];
-    setHistory(newHistory);
-
-    const inputHistoryPath = getInputHistoryPath(config.projectRoot);
-    try {
-      const historyDir = path.dirname(inputHistoryPath);
-      if (!fs.existsSync(historyDir)) {
-        fs.mkdirSync(historyDir, { recursive: true });
+    setHistory((prev) => {
+      const newHistory = [...prev, trimmed];
+      const inputHistoryPath = getInputHistoryPath(config.projectRoot);
+      try {
+        const historyDir = path.dirname(inputHistoryPath);
+        if (!fs.existsSync(historyDir)) {
+          fs.mkdirSync(historyDir, { recursive: true });
+        }
+        fs.writeFileSync(inputHistoryPath, JSON.stringify(newHistory.slice(-100), null, 2), { encoding: 'utf-8' });
+      } catch {
+        // ignore
       }
-      fs.writeFileSync(inputHistoryPath, JSON.stringify(newHistory.slice(-100), null, 2), { encoding: 'utf-8' });
-    } catch {
-      // ignore
-    }
-  }, [history, config.projectRoot]);
+      return newHistory;
+    });
+  }, [config.projectRoot]);
 
   return { blocks, history, appendHistory, updateLastHistoryBlock, collapseOldDiffBlocks, persistInputHistory, rebuildHistory };
 }

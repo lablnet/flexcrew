@@ -56,7 +56,7 @@ const CHAT_COLUMNS = 'id, title, model, workspace_id, pinned, archived, created_
 const toChat = (row: ChatRow): Chat => ({
   id: row.id, title: row.title, model: row.model, workspaceId: row.workspace_id, pinned: row.pinned, archived: row.archived,
   createdAt: row.created_at.toISOString(), updatedAt: row.updated_at.toISOString(), lastMessageAt: row.last_message_at?.toISOString() ?? null,
-  ...(row.snippet ? { snippet: row.snippet } : {}),
+  ...(row.snippet ? { snippet: row.snippet.replace(/<\/?b>/g, '') } : {}),
 });
 
 const toMessage = (row: MessageRow): StoredMessage => ({
@@ -133,10 +133,11 @@ export async function listMessages(db: Queryable, userId: string, chatId: string
     `with recursive path as (
        select m.id, m.parent_id, m.role, m.kind, m.content, m.meta, m.created_at, 0 as depth
          from public.chat_messages m join public.chats c on c.active_leaf_id = m.id
-        where c.id = $2 and c.user_id = $1
+        where c.id = $2 and c.user_id = $1 and m.user_id = $1 and m.chat_id = $2
        union all
        select p.id, p.parent_id, p.role, p.kind, p.content, p.meta, p.created_at, path.depth + 1
          from public.chat_messages p join path on p.id = path.parent_id
+        where p.user_id = $1 and p.chat_id = $2
      )
      select id, parent_id, role, kind, content, meta, created_at from path order by depth desc`,
     [userId, chatId],
@@ -172,12 +173,12 @@ export async function listModelWindow(db: Queryable, userId: string, chatId: str
        select m.id, m.parent_id, m.role, m.kind, m.content, m.meta, m.created_at, 0 as depth,
               case when m.role in ('user', 'assistant') then length(coalesce(m.meta->>'modelText', m.content)) else 0 end as used
          from public.chat_messages m join public.chats c on c.active_leaf_id = m.id
-        where c.id = $2 and c.user_id = $1
+        where c.id = $2 and c.user_id = $1 and m.user_id = $1 and m.chat_id = $2
        union all
        select p.id, p.parent_id, p.role, p.kind, p.content, p.meta, p.created_at, path.depth + 1,
               path.used + case when p.role in ('user', 'assistant') then length(coalesce(p.meta->>'modelText', p.content)) else 0 end
          from public.chat_messages p join path on p.id = path.parent_id
-        where path.used < $3
+        where path.used < $3 and p.user_id = $1 and p.chat_id = $2
      )
      select id, role, kind, content, meta, created_at from path order by depth desc`,
     [userId, chatId, maxChars],
@@ -231,13 +232,13 @@ export async function switchVersion(db: Queryable, userId: string, chatId: strin
   // Follow the newest child at each step to the end of that branch.
   const leaf = await db.query<{ id: string }>(
     `with recursive walk as (
-       select id, 0 as depth from public.chat_messages where id = $1
+       select id, 0 as depth from public.chat_messages where id = $1 and chat_id = $2 and user_id = $3
        union all
-       select (select c.id from public.chat_messages c where c.parent_id = walk.id order by c.seq desc limit 1), walk.depth + 1
-         from walk where exists (select 1 from public.chat_messages c where c.parent_id = walk.id)
+       select (select c.id from public.chat_messages c where c.parent_id = walk.id and c.chat_id = $2 and c.user_id = $3 order by c.seq desc limit 1), walk.depth + 1
+         from walk where exists (select 1 from public.chat_messages c where c.parent_id = walk.id and c.chat_id = $2 and c.user_id = $3)
      )
      select id from walk order by depth desc limit 1`,
-    [target.id],
+    [target.id, chatId, userId],
   );
   await db.query('update public.chats set active_leaf_id = $3, updated_at = now() where id = $1 and user_id = $2', [chatId, userId, leaf[0]!.id]);
   return true;

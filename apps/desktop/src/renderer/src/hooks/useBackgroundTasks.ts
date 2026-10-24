@@ -3,6 +3,8 @@ import { ipcErrorMessage } from '../lib/ipcError.js';
 import { useLatestRequest } from './useLatestRequest.js';
 import type { BackgroundTask } from '@flexcrew/core/types/task.js';
 
+export const readBackgroundTaskOutput = (id: string) => window.agentApi.backgroundTaskOutput(id);
+
 /**
  * The commands the agent started in the background, and Stop for one of them. Read again every two
  * seconds while `active` (so a hidden pane polls nothing) to keep running -> completed/failed live.

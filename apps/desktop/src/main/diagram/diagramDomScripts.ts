@@ -1,6 +1,15 @@
 /** Self-contained HTML and DOM script builders executed inside the sandboxed offscreen BrowserWindow. */
 
+function safeCssBackground(value: string): string {
+  const trimmed = value.trim();
+  if (trimmed === 'transparent' || /^#[0-9a-fA-F]{3,8}$/.test(trimmed)) {
+    return trimmed;
+  }
+  return '#0f1016';
+}
+
 export function buildOffscreenHtml(background: string): string {
+  const safeBg = safeCssBackground(background);
   return `<!doctype html>
 <html>
 <head>
@@ -9,7 +18,7 @@ export function buildOffscreenHtml(background: string): string {
   html, body {
     margin: 0;
     padding: 0;
-    background: ${background};
+    background: ${safeBg};
     overflow: hidden;
     font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   }
@@ -53,7 +62,23 @@ export function buildRenderAndMeasureScript(params: {
       } else {
         rawSvg = fallbackSvg;
       }
-      root.innerHTML = rawSvg;
+      const parser = new DOMParser();
+      const parsed = parser.parseFromString(rawSvg, 'image/svg+xml');
+      const parsedSvg = parsed.documentElement && parsed.documentElement.tagName.toLowerCase() === 'svg' ? parsed.documentElement : null;
+      root.replaceChildren();
+      if (parsedSvg) {
+        const blocked = new Set(['script', 'iframe', 'object', 'embed', 'link', 'meta']);
+        for (const el of Array.from(parsedSvg.querySelectorAll('*'))) {
+          if (blocked.has(el.tagName.toLowerCase())) { el.remove(); continue; }
+          for (const attr of Array.from(el.attributes)) {
+            const n = attr.name.toLowerCase();
+            if (n.startsWith('on') || ((n === 'href' || n === 'xlink:href' || n === 'src') && /^\\s*(javascript|vbscript|data:text\\/html):/i.test(attr.value))) {
+              el.removeAttribute(attr.name);
+            }
+          }
+        }
+        root.appendChild(document.importNode(parsedSvg, true));
+      }
       const svgEl = root.querySelector('svg');
       let bbox = null;
       let contentRect = null;

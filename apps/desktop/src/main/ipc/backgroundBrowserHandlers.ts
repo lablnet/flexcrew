@@ -1,7 +1,7 @@
-import type { IpcMainInvokeEvent } from 'electron';
+import type { IpcHandle } from './ipcTypes.js';
 import type { BackgroundBrowserHost } from '../browser/backgroundBrowserHost.js';
 
-type Handle = (channel: string, handler: (event: IpcMainInvokeEvent, ...args: any[]) => any) => void;
+
 
 /** Chat names come from the renderer; accept only a plain bounded string. */
 function requireSessionName(value: unknown): string {
@@ -13,6 +13,6 @@ function requireSessionName(value: unknown): string {
  * Lets the app window ask whether a chat's browser is working out of view. Nothing here drives the
  * page: the user uses the browser pane's own controls, and the agent uses its tool.
  */
-export function registerBackgroundBrowserHandlers(handle: Handle, host: BackgroundBrowserHost): void {
+export function registerBackgroundBrowserHandlers(handle: IpcHandle, host: BackgroundBrowserHost): void {
   handle('background-browser:state', (_event, name: unknown) => host.state(requireSessionName(name)));
 }

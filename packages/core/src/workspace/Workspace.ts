@@ -134,10 +134,19 @@ export class Workspace {
       ? this.path.resolve(absoluteOrRelativePath)
       : this.path.resolve(this.root, absoluteOrRelativePath);
 
-    const physical = this.canonicalPath(abs);
+    let physical: string;
+    try {
+      physical = this.canonicalPath(abs);
+    } catch {
+      return false;
+    }
     if (!this.remote && privacyConfiguration().privateMode) {
       const settings = this.canonicalPath(privateSettingsRoot());
-      if (physical === settings || physical.startsWith(settings + this.path.sep) || physical === this.path.dirname(settings)) return false;
+      const fold = process.platform === 'darwin' || process.platform === 'win32';
+      const p = fold ? physical.toLowerCase() : physical;
+      const s = fold ? settings.toLowerCase() : settings;
+      const sParent = fold ? this.path.dirname(settings).toLowerCase() : this.path.dirname(settings);
+      if (p === s || p.startsWith(s + this.path.sep) || p === sParent) return false;
     }
     return [this.root, ...this.connectedDirs].some((dir) => {
       const base = this.canonicalPath(dir);
@@ -201,7 +210,32 @@ export class Workspace {
       return true;
     }
 
-    return this.matchesIgnore(relStr);
+    if (this.matchesIgnore(relStr)) return true;
+
+    // Also check canonical target so an in-workspace symlink cannot bypass .gitignore / .env rules.
+    try {
+      const physical = this.canonicalPath(abs);
+      if (physical !== abs) {
+        const canonicalRoot = this.canonicalPath(this.root);
+        let canonicalRel = this.path.relative(canonicalRoot, physical);
+        if (canonicalRel.startsWith('..')) {
+          for (const dir of this.connectedDirs) {
+            const cDir = this.canonicalPath(dir);
+            if (physical === cDir || physical.startsWith(cDir + this.path.sep)) {
+              canonicalRel = this.path.relative(cDir, physical);
+              break;
+            }
+          }
+        }
+        if (canonicalRel.startsWith('..') || this.path.isAbsolute(canonicalRel) || this.matchesIgnore(canonicalRel)) {
+          return true;
+        }
+      }
+    } catch {
+      return true;
+    }
+
+    return false;
   }
 
   /** Whether a path relative to the root is ignored by the default, `.gitignore` and extra patterns. */

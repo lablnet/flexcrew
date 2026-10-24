@@ -95,7 +95,7 @@ def validate_mounts(mounts, allow_sources=False):
         tag, target, read_only = mount.get("tag"), mount.get("guestPath"), mount.get("readOnly")
         if not isinstance(tag, str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,%d}" % MAX_TAG_LENGTH, tag) or tag in tags:
             raise ValueError("Invalid or duplicate share tag.")
-        if not isinstance(target, str) or not target.startswith("/") or "\x00" in target or "\n" in target or "\\" in target:
+        if not isinstance(target, str) or not target.startswith("/") or "\x00" in target or "\r" in target or "\n" in target or "\\" in target:
             raise ValueError("Invalid guest mount path.")
         # POSIX normpath preserves a leading "//", which the host policy rejects; keep both sides identical.
         if os.path.normpath(target) != target or target.startswith("//") or target in ("/", "/tmp", "/mnt", "/mnt/flexcrew"):
@@ -305,8 +305,13 @@ def stream_process(conn, process, timeout):
                     if len(controls) > 4096:
                         raise ValueError("Invalid cancellation frame.")
                     if b"\n" in controls:
-                        if json.loads(controls.split(b"\n", 1)[0]).get("op") != "cancel":
+                        line, remainder = controls.split(b"\n", 1)
+                        frame = json.loads(line)
+                        if frame.get("op") != "cancel":
                             raise ValueError("Only cancellation is allowed during execution.")
+                        if frame.get("id") is not None and getattr(_request_context, "request_id", None) is not None and frame.get("id") != _request_context.request_id:
+                            controls = bytearray(remainder)
+                            continue
                         exit_code, reason = 130, "Guest command cancelled."
                         break
                 else:

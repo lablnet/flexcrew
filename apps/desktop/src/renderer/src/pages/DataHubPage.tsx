@@ -1,3 +1,4 @@
+import { dataHubApi } from '../lib/dataHubApi.js';
 import { useDataHubSchedules } from '../hooks/useDataHubSchedules.js';
 import { DataHubScheduleDialog } from '../components/datahub/DataHubScheduleDialog.js';
 import { DataHubAlertsDialog } from '../components/datahub/DataHubAlertsDialog.js';
@@ -79,8 +80,8 @@ export function DataHubPage({
   /** Route Stop to the active saved run or the agent turn, reporting rejected stale-session actions. */
   const interrupt = () => {
     if (workflow.running)
-      void window.agentApi
-        .dataHubBrowserControl(sessionName, 'cancel-run')
+      void dataHubApi
+        .browserControl(sessionName, 'cancel-run')
         .catch((cause) => catalog.setCatalogError(String(cause)));
     else onInterrupt();
   };

@@ -350,8 +350,10 @@ export class DataHubBrowserService implements DataHubBrowserBridge {
       title: `${entry.view.webContents.getTitle() || 'Browser'} — FlexCrew Popout`,
       backgroundColor: '#0f0f12',
       webPreferences: {
+        sandbox: true,
         nodeIntegration: false,
         contextIsolation: true,
+        webviewTag: false,
       },
     });
 

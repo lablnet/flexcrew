@@ -35,7 +35,10 @@ final class SocketRelay {
             pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { Darwin.bind(listener, $0, socklen_t(MemoryLayout<sockaddr_un>.size)) }
         }
         guard bound == 0, chmod(path, 0o600) == 0, Darwin.listen(listener, 8) == 0 else {
-            throw RunnerError.invalid("Cannot bind private relay socket: \(String(cString: strerror(errno)))")
+            let errText = String(cString: strerror(errno))
+            Darwin.close(listener)
+            unlink(path)
+            throw RunnerError.invalid("Cannot bind private relay socket: \(errText)")
         }
         let fd = listener
         DispatchQueue.global(qos: .userInitiated).async { [self] in

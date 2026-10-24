@@ -1,4 +1,5 @@
-import { dialog, type IpcMainInvokeEvent } from 'electron';
+import type { IpcHandle } from './ipcTypes.js';
+import { dialog } from 'electron';
 import { stat } from 'node:fs/promises';
 import { basename } from 'node:path';
 import { DEFAULT_ARCHIVE_LIMITS } from '@flexcrew/core/services/chatImport/archive.js';
@@ -9,14 +10,14 @@ import type { ChatImportPreview, ChatImportResult } from '@flexcrew/core/types/c
 import { PendingChatImports } from '../chatImport/pendingImports.js';
 import { parentFromEvent } from '../dialogUtils.js';
 
-type Handle = (channel: string, handler: (event: IpcMainInvokeEvent, ...args: any[]) => any) => void;
+
 
 /**
  * Chat import IPC is transport only. The export is chosen with the host file picker, read and
  * parsed by core in a worker thread (so the app stays responsive), and held here until the user
  * confirms; parsing rules and storage live in core `services/chatImport/`.
  */
-export function registerChatImportHandlers(handle: Handle, sessions: () => SessionStorageProvider): void {
+export function registerChatImportHandlers(handle: IpcHandle, sessions: () => SessionStorageProvider): void {
   const pending = new PendingChatImports();
   // Built next to the main bundle (electron.vite.config.ts `chatImportWorker` entry).
   const workerFile = new URL('./chatImportWorker.js', import.meta.url);

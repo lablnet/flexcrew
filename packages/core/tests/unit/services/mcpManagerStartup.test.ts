@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 const fixture = vi.hoisted(() => ({ servers: {} as Record<string, { command: string }>, started: [] as string[], completions: new Map<string, () => void>(), failures: new Set<string>() }));
 vi.mock('../../../src/services/mcp/store.js', () => ({ listMcpServers: () => fixture.servers }));
-vi.mock('../../../src/tools/mcp/mcpToolFactory.js', () => ({ createMcpLangChainTools: (connection: { serverName: string }) => [{ name: connection.serverName }] }));
+vi.mock('../../../src/services/mcp/toolFactory.js', () => ({ createMcpLangChainTools: (connection: { serverName: string }) => [{ name: connection.serverName }] }));
 vi.mock('../../../src/services/mcp/client.js', () => ({ McpConnection: class {
   isConnected = false;
   constructor(readonly serverName: string) {}

@@ -1,4 +1,4 @@
-import type { IpcMainInvokeEvent } from 'electron';
+import type { IpcHandle } from '../ipc/ipcTypes.js';
 import type { CodeIndexStatus } from '@flexcrew/core/services/codeIndex/types.js';
 import { browseOpenCodeIndex, manageOpenCodeIndex, searchOpenCodeIndex, watchOpenCodeIndex } from '../agentHost.js';
 
@@ -15,7 +15,7 @@ export const CODE_INDEX_STATUS_CHANNEL = 'code-index:status';
  * host refuses any but the open Code chat, so a stale pane cannot act on another project. The
  * status is pushed to the window that is following it, on change, instead of being polled.
  */
-export function registerCodeIndexIpcHandlers(handle: (channel: string, handler: (event: IpcMainInvokeEvent, ...args: any[]) => any) => void): void {
+export function registerCodeIndexIpcHandlers(handle: IpcHandle): void {
   const following = new Map<number, Following>();
   const stopFollowing = (windowId: number) => {
     const current = following.get(windowId);

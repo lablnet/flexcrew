@@ -24,6 +24,12 @@ export interface RemoteExecOptions {
 export function nodeRemoteExec(connection: RemoteConnection, options: RemoteExecOptions = {}): RemoteExec {
   assertPrivateCapability('Remote machine sessions');
   return (command, input) => new Promise<RemoteExecResult>((resolve, reject) => {
+    try {
+      assertPrivateCapability('Remote machine sessions');
+    } catch (error) {
+      reject(error);
+      return;
+    }
     const ssh = resolveSshOptions(options.ssh);
     const launch = remoteLaunch(connection, command, options.cwd, ssh);
     const child = spawn(launch.executable, launch.args, { shell: false, windowsHide: true, env: sshChildEnvironment(process.env, ssh), stdio: ['pipe', 'pipe', 'pipe'] });

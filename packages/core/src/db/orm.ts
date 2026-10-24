@@ -22,11 +22,38 @@ export interface QueryOptions {
   offset?: number;
 }
 
+const SAFE_SQL_IDENT = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+function assertSqlIdent(name: string, kind: string): string {
+  if (!SAFE_SQL_IDENT.test(name)) {
+    throw new Error(`Invalid SQL ${kind}: "${name}"`);
+  }
+  return `"${name}"`;
+}
+
+function sanitizeOrderBy(orderBy: string): string {
+  const parts = orderBy.split(',').map((part) => part.trim()).filter(Boolean);
+  if (parts.length === 0) throw new Error('Invalid SQL ORDER BY clause');
+  return parts
+    .map((part) => {
+      const tokens = part.split(/\s+/);
+      if (tokens.length > 2) throw new Error(`Invalid SQL ORDER BY term: "${part}"`);
+      const col = assertSqlIdent(tokens[0].replace(/^"|"$/g, ''), 'column');
+      if (tokens.length === 1) return col;
+      const dir = tokens[1].toUpperCase();
+      if (dir !== 'ASC' && dir !== 'DESC') throw new Error(`Invalid SQL ORDER BY direction: "${tokens[1]}"`);
+      return `${col} ${dir}`;
+    })
+    .join(', ');
+}
+
 export class TableRepository<T extends Record<string, any>> {
   constructor(
     protected readonly db: DatabaseConnection,
     public readonly tableName: string
-  ) {}
+  ) {
+    assertSqlIdent(tableName, 'table');
+  }
 
   private buildWhere(where?: WhereCondition): { sql: string; params: any[] } {
     if (!where || Object.keys(where).length === 0) {
@@ -35,39 +62,40 @@ export class TableRepository<T extends Record<string, any>> {
     const clauses: string[] = [];
     const params: any[] = [];
     for (const [col, val] of Object.entries(where)) {
+      const qCol = assertSqlIdent(col, 'column');
       if (val === null) {
-        clauses.push(`"${col}" IS NULL`);
+        clauses.push(`${qCol} IS NULL`);
       } else if (val !== null && typeof val === 'object' && !Array.isArray(val)) {
         if ('$like' in val && val.$like !== undefined) {
-          clauses.push(`"${col}" LIKE ?`);
+          clauses.push(`${qCol} LIKE ?`);
           params.push(val.$like);
         }
         if ('$gte' in val && val.$gte !== undefined) {
-          clauses.push(`"${col}" >= ?`);
+          clauses.push(`${qCol} >= ?`);
           params.push(val.$gte);
         }
         if ('$gt' in val && val.$gt !== undefined) {
-          clauses.push(`"${col}" > ?`);
+          clauses.push(`${qCol} > ?`);
           params.push(val.$gt);
         }
         if ('$lte' in val && val.$lte !== undefined) {
-          clauses.push(`"${col}" <= ?`);
+          clauses.push(`${qCol} <= ?`);
           params.push(val.$lte);
         }
         if ('$lt' in val && val.$lt !== undefined) {
-          clauses.push(`"${col}" < ?`);
+          clauses.push(`${qCol} < ?`);
           params.push(val.$lt);
         }
         if ('$ne' in val && val.$ne !== undefined) {
           if (val.$ne === null) {
-            clauses.push(`"${col}" IS NOT NULL`);
+            clauses.push(`${qCol} IS NOT NULL`);
           } else {
-            clauses.push(`"${col}" != ?`);
+            clauses.push(`${qCol} != ?`);
             params.push(val.$ne);
           }
         }
       } else {
-        clauses.push(`"${col}" = ?`);
+        clauses.push(`${qCol} = ?`);
         params.push(val);
       }
     }
@@ -78,7 +106,7 @@ export class TableRepository<T extends Record<string, any>> {
     const { sql: whereSql, params } = this.buildWhere(options.where);
     let query = `SELECT * FROM "${this.tableName}"${whereSql}`;
     if (options.orderBy) {
-      query += ` ORDER BY ${options.orderBy}`;
+      query += ` ORDER BY ${sanitizeOrderBy(options.orderBy)}`;
     }
     if (options.limit !== undefined) {
       query += ` LIMIT ${Number(options.limit)}`;
@@ -109,7 +137,7 @@ export class TableRepository<T extends Record<string, any>> {
     if (keys.length === 0) {
       throw new Error(`Cannot insert empty record into ${this.tableName}`);
     }
-    const cols = keys.map((k) => `"${k}"`).join(', ');
+    const cols = keys.map((k) => assertSqlIdent(k, 'column')).join(', ');
     const placeholders = keys.map(() => '?').join(', ');
     const params = keys.map((k) => data[k]);
 
@@ -140,7 +168,7 @@ export class TableRepository<T extends Record<string, any>> {
     updateColumns?: string[]
   ): { lastInsertRowid: number | bigint; changes: number } {
     const keys = Object.keys(data);
-    const cols = keys.map((k) => `"${k}"`).join(', ');
+    const cols = keys.map((k) => assertSqlIdent(k, 'column')).join(', ');
     const placeholders = keys.map(() => '?').join(', ');
     const params = keys.map((k) => data[k]);
 

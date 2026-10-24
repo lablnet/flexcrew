@@ -36,6 +36,22 @@ export function MarkdownContent({ content, className }: MarkdownContentProps) {
               {children}
             </a>
           ),
+          img: ({ src, alt }) => {
+            if (!src) return null;
+            if (src.startsWith('data:image/') || src.startsWith('blob:')) {
+              return <img src={src} alt={alt ?? ''} className="my-2 max-w-full rounded-lg border border-white/10" />;
+            }
+            return (
+              <a
+                href={src}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 rounded border border-white/10 bg-white/[0.03] px-2 py-0.5 text-xs text-brand-lighter underline hover:text-brand-lightest"
+              >
+                {alt ? `[Image: ${alt}]` : `[Image: ${src}]`}
+              </a>
+            );
+          },
           table: ({ children }) => (
             <div className="my-3 overflow-x-auto rounded-lg ring-1 ring-white/10">
               <table className="min-w-full text-left text-xs">{children}</table>

@@ -108,7 +108,8 @@ export function createRunController(
       const { params, body } = getValidated<ChatParams, unknown, SelectVersionBody>(req);
       const user = currentUser(req);
       if (await service.activeRunId(user, params.chatId)) throw ApiError.conflict('Wait for the current reply to finish');
-      res.json({ messages: await chats.selectVersion(user.id, params.chatId, body.forkId, body.index) });
+      const messages = await chats.selectVersion(user.id, params.chatId, body.forkId, body.index);
+      res.json({ messages: messages.map(({ modelText: _internal, ...wire }) => wire) });
     },
 
     cancel: async (req, res) => {

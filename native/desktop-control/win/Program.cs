@@ -202,8 +202,12 @@ internal static class Program
                     lastPos = current;
                     continue;
                 }
-                double dist = Math.hypot(current.X - lastPos.X, current.Y - lastPos.Y);
-                double expectedDist = Math.hypot(current.X - _lastExpectedCursor.X, current.Y - _lastExpectedCursor.Y);
+                double dx1 = current.X - lastPos.X;
+                double dy1 = current.Y - lastPos.Y;
+                double dist = Math.Sqrt(dx1 * dx1 + dy1 * dy1);
+                double dx2 = current.X - _lastExpectedCursor.X;
+                double dy2 = current.Y - _lastExpectedCursor.Y;
+                double expectedDist = Math.Sqrt(dx2 * dx2 + dy2 * dy2);
                 if (dist > 14 && expectedDist > 14)
                 {
                     _takeoverWatchEnabled = false;
@@ -465,7 +469,9 @@ internal static class Program
     private static void SmoothMoveCursor(int targetX, int targetY)
     {
         Point start = Cursor.Position;
-        double dist = Math.hypot(targetX - start.X, targetY - start.Y);
+        double dx = targetX - start.X;
+        double dy = targetY - start.Y;
+        double dist = Math.Sqrt(dx * dx + dy * dy);
         int steps = dist < 4 ? 1 : Math.Clamp((int)(dist / 24), 4, 18);
         for (int i = 1; i <= steps; i++)
         {
@@ -771,6 +777,10 @@ internal static class Program
             if (action == "set_value" && paramsEl.TryGetProperty("value", out var vEl) &&
                 el.TryGetCurrentPattern(ValuePattern.Pattern, out var vpObj) && vpObj is ValuePattern vp)
             {
+                if (el.Current.IsPassword)
+                {
+                    return new { ok = false, blockedSecureField = true, error = "Refusing to set value on a password field." };
+                }
                 vp.SetValue(vEl.GetString() ?? "");
                 return new { ok = true };
             }

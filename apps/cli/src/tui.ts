@@ -21,20 +21,29 @@ function exitAltScreen(): void {
 export function runTui(config: AgentConfig): void {
   enterAltScreen();
 
+  let unmountTui: (() => void) | undefined;
   const handleExit = () => {
     exitAltScreen();
     console.log('\nSession ended.');
     process.exit(0);
   };
+  const handleSignal = () => {
+    if (unmountTui) {
+      unmountTui();
+    } else {
+      handleExit();
+    }
+  };
 
-  process.on('SIGINT', handleExit);
-  process.on('SIGTERM', handleExit);
+  process.on('SIGINT', handleSignal);
+  process.on('SIGTERM', handleSignal);
   process.on('exit', () => {
     process.stdout.write('\x1b[?1049l');
   });
 
   try {
-    const { waitUntilExit } = render(React.createElement(App, { config }));
+    const { waitUntilExit, unmount } = render(React.createElement(App, { config }));
+    unmountTui = unmount;
 
     waitUntilExit().then(() => {
       handleExit();

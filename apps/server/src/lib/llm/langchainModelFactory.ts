@@ -39,6 +39,7 @@ export class LangChainModelFactory implements ModelFactory {
       case 'openai':
       case 'compatible': {
         if (spec.provider === 'compatible' && !baseUrl) throw ApiError.badRequest('An OpenAI-compatible provider needs a base URL');
+        if (spec.provider === 'openai' && !spec.apiKey) throw ApiError.badRequest('OpenAI requires an API key');
         return new ChatOpenAI({
           model: spec.model,
           apiKey: spec.apiKey || (baseUrl ? 'not-needed' : undefined),
@@ -49,6 +50,7 @@ export class LangChainModelFactory implements ModelFactory {
         });
       }
       case 'anthropic':
+        if (!spec.apiKey) throw ApiError.badRequest('Anthropic requires an API key');
         return new ChatAnthropic({
           model: spec.model,
           apiKey: spec.apiKey,
@@ -58,6 +60,7 @@ export class LangChainModelFactory implements ModelFactory {
           ...(baseUrl ? { clientOptions: { baseURL: baseUrl.replace(/\/v1$/, ''), fetch: this.guardedFetch } } : {}),
         });
       case 'google':
+        if (!spec.apiKey) throw ApiError.badRequest('Google requires an API key');
         return new ChatGoogleGenerativeAI({ model: spec.model, apiKey: spec.apiKey, temperature, streaming: true, maxRetries: MAX_RETRIES });
       case 'ollama':
         // Without a base URL ChatOllama would call localhost on the server itself.

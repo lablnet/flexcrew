@@ -3,7 +3,7 @@ import type {
   DesktopCaptureResult,
   DesktopControlBridge,
 } from '../../types/desktopControl.js';
-import { authorizeDesktopTarget } from '../../tools/desktopControl/shared.js';
+import { authorizeDesktopTarget } from './authorizeTarget.js';
 
 type PointerBridgeAction =
   | 'click'

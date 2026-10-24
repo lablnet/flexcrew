@@ -1,4 +1,5 @@
 import { existsSync } from 'node:fs';
+import * as path from 'node:path';
 import { buildSeatbeltProfile } from '../../execution/seatbeltProfile.js';
 import { getProtectedSkillRoots } from '../skills/SkillProtection.js';
 import { privacyConfiguration } from './runtime.js';
@@ -32,12 +33,20 @@ export function privateProcessLaunch(file: string, args: readonly string[], cwd?
   }
   if (platform === 'linux') {
     const bwrap = ['/usr/bin/bwrap', '/bin/bwrap'].find(existsSync);
-    if (bwrap) return remember({ file: bwrap, args: [
-      '--die-with-parent', '--new-session', '--unshare-user', '--unshare-pid', ...(policy.privateShellInternet ? [] : ['--unshare-net']),
-      '--bind', '/', '/', '--proc', '/proc', '--dev', '/dev', '--cap-drop', 'ALL', '--tmpfs', '/run', '--tmpfs', '/tmp',
-      ...(cwd ? ['--bind', cwd, cwd, '--chdir', cwd] : []),
-      ...roots.filter(existsSync).flatMap(root => ['--tmpfs', root, '--chmod', '000', root]), '--', file, ...args,
-    ] });
+    if (bwrap) {
+      const resolvedCwd = cwd ? path.resolve(cwd) : undefined;
+      // Mount parent directories of protected roots read-only so a sandboxed process cannot rename ~/.flexcrew
+      // to replace protected settings or create missing protected roots.
+      const protectedParents = [...new Set(roots.map(root => path.dirname(path.resolve(root))))]
+        .filter(parent => parent !== '/' && existsSync(parent));
+      return remember({ file: bwrap, args: [
+        '--die-with-parent', '--new-session', '--unshare-user', '--unshare-pid', ...(policy.privateShellInternet ? [] : ['--unshare-net']),
+        '--bind', '/', '/', '--proc', '/proc', '--dev', '/dev', '--cap-drop', 'ALL', '--tmpfs', '/run', '--tmpfs', '/tmp',
+        ...(resolvedCwd ? ['--bind', resolvedCwd, resolvedCwd, '--chdir', resolvedCwd] : []),
+        ...protectedParents.flatMap(parent => ['--ro-bind', parent, parent]),
+        ...roots.filter(existsSync).flatMap(root => ['--tmpfs', root, '--chmod', '000', root]), '--', file, ...args,
+      ] });
+    }
   }
   throw new Error('Private shell isolation is unavailable on this system. Shell execution is blocked in private mode.');
 }

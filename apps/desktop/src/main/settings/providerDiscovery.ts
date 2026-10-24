@@ -73,7 +73,13 @@ function readOllamaJson(endpoint: string, path: string, timeoutMs: number, paylo
     });
     const timer = setTimeout(() => request.destroy(new Error('Ollama connection timed out.')), timeoutMs);
     request.once('close', () => clearTimeout(timer));
-    request.on('error', error => reject(new Error(error.message.includes('timed out') ? 'Ollama connection timed out.' : 'Ollama server is not reachable at this address.')));
+    request.on('error', error => reject(new Error(
+      error.message.includes('timed out')
+        ? 'Ollama connection timed out.'
+        : error.message.includes('too large')
+          ? error.message
+          : 'Ollama server is not reachable at this address.',
+    )));
     request.end(data);
   });
 }
@@ -86,6 +92,7 @@ export const OLLAMA_REQUESTED_CONTEXT = 32_768;
 
 /** At most this many `/api/show` lookups per discovery, so a huge local library stays quick. */
 const MAX_OLLAMA_SHOW_LOOKUPS = 64;
+const OLLAMA_SHOW_CONCURRENCY = 6;
 
 /** The model's own maximum from `/api/show` (`model_info["<arch>.context_length"]`), if reported. */
 async function readOllamaMaxContext(endpoint: string, name: string, timeoutMs: number): Promise<number | undefined> {
@@ -93,6 +100,12 @@ async function readOllamaMaxContext(endpoint: string, name: string, timeoutMs: n
     const shown = await readOllamaJson(endpoint, '/api/show', timeoutMs, { model: name }) as { model_info?: Record<string, unknown> };
     const info = shown?.model_info;
     if (!info || typeof info !== 'object') return undefined;
+    const arch = typeof info['general.architecture'] === 'string' ? info['general.architecture'] : undefined;
+    const preferredKey = arch ? `${arch}.context_length` : undefined;
+    if (preferredKey && preferredKey in info) {
+      const preferred = validContextWindow(info[preferredKey]);
+      if (preferred) return preferred;
+    }
     const key = Object.keys(info).find(item => item.endsWith('.context_length'));
     return key ? validContextWindow(info[key]) : undefined;
   } catch { return undefined; }
@@ -120,8 +133,15 @@ export async function readOllamaModels(endpoint: string, timeoutMs = 2500): Prom
       if (limit) running.set(model.name, limit);
     }
   } catch { /* Older servers may not report allocations. */ }
-  const maximums = await Promise.all(parsed.models.map((model, index) =>
-    index < MAX_OLLAMA_SHOW_LOOKUPS ? readOllamaMaxContext(endpoint, model.name, timeoutMs) : Promise.resolve(undefined)));
+  const maximums: Array<number | undefined> = new Array(parsed.models.length).fill(undefined);
+  const lookupLimit = Math.min(parsed.models.length, MAX_OLLAMA_SHOW_LOOKUPS);
+  let nextIndex = 0;
+  await Promise.all(Array.from({ length: Math.min(OLLAMA_SHOW_CONCURRENCY, lookupLimit) }, async () => {
+    while (nextIndex < lookupLimit) {
+      const current = nextIndex++;
+      maximums[current] = await readOllamaMaxContext(endpoint, parsed.models![current].name, timeoutMs);
+    }
+  }));
   return { models: parsed.models.map((model, index) => {
     const contextWindow = ollamaContextWindow(maximums[index], running.get(model.name));
     return { id: model.name, name: model.name, ...(contextWindow ? { contextWindow } : {}) };

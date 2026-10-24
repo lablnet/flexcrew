@@ -1,4 +1,4 @@
-import type { IpcMainInvokeEvent } from 'electron';
+import type { IpcHandle } from './ipcTypes.js';
 import { getStorageProvider } from '@flexcrew/core/services/storage/factory.js';
 import {
   getQualitySettings,
@@ -11,7 +11,7 @@ function getDataHubStore() {
 
 /** Keep policy editing a trusted user action; running templates reuse the policy without asking the agent to enforce it. */
 export function registerQualityHandlers(
-  handle: (channel: string, handler: (event: IpcMainInvokeEvent, ...args: any[]) => any) => void,
+  handle: IpcHandle,
   requireActive: (name: string) => void,
   onChange?: () => void
 ): void {

@@ -10,7 +10,7 @@ import {
 } from '@flexcrew/core/services/attachment/attachmentStore.js';
 import type { MessageAttachment, StagedAttachmentInput } from '@flexcrew/core/types/attachment.js';
 import { getDesktopAppRoot } from './desktopPaths.js';
-import { parseSessionName, parseStagedBlobs, resolvePreviewPath } from './attachmentValidation.js';
+import { parseSessionName, parseStagedBlobs, registerPickedAttachmentDirectory, resolvePreviewPath } from './attachmentValidation.js';
 
 function sessionContext(sessionName: string): { storeRoot: string; sessionName: string } {
   return { storeRoot: getDesktopAppRoot(), sessionName };
@@ -65,6 +65,7 @@ export async function pickAttachmentDirectory(
 ): Promise<MessageAttachment | null> {
   const dir = await pickWorkspaceFolderDialog(parent, 'Attach directory');
   if (!dir) return null;
+  registerPickedAttachmentDirectory(sessionName, dir);
   const { storeRoot } = sessionContext(sessionName);
   return stageAttachment(storeRoot, sessionName, {
     name: path.basename(dir),

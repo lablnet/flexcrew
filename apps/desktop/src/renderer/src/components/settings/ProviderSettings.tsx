@@ -1,4 +1,5 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
+import { fetchSettingsSnapshot, openOllamaDownloadGuide } from '../../hooks/useSettingsSnapshot.js';
 import { Button } from '@lablnet/ui';
 import { providerCatalog, type ProviderId, type SettingsSnapshot } from '@flexcrew/core/services/settings/types.js';
 import { ModelList } from './ModelList.js';
@@ -46,7 +47,7 @@ function ProviderForm({ snapshot, onSaved, onDirty, onboarding, disabled, provid
       {ollama && <div className="rounded-xl bg-indigo-500/10 p-3 text-sm text-indigo-200" role="status">
         <p className="font-medium">{ollama.state === 'running' ? 'Ollama is running' : ollama.state === 'installed' ? 'Ollama is installed' : ollama.state === 'not-found' ? 'Ollama installation not detected' : 'Ollama is unreachable'}</p>
         <p className="mt-1 text-xs">{ollama.instructions}</p><p className="mt-2 break-all text-xs text-muted-foreground">{ollama.endpoint} {ollama.diagnostic && `· ${ollama.diagnostic}`}</p>
-        {ollama.state === 'not-found' && <Button variant="outline" className="mt-3" onClick={() => void window.agentApi.openOllamaDownload()}>Installation instructions</Button>}
+        {ollama.state === 'not-found' && <Button variant="outline" className="mt-3" onClick={() => void openOllamaDownloadGuide()}>Installation instructions</Button>}
       </div>}
       <div className="flex items-center gap-3"><Button variant="outline" onClick={() => void loadModels()}><RefreshCw className={`mr-2 h-3.5 w-3.5 ${busy ? 'animate-spin' : ''}`} />{busy ? 'Checking…' : provider === 'ollama' ? 'Retry detection' : 'Test connection & refresh models'}</Button>
         {discovery && <span className="text-xs text-muted-foreground">{discovery.models.length} models · {discovery.cached ? 'cached' : 'updated'} {new Date(discovery.fetchedAt).toLocaleTimeString()}</span>}</div>
@@ -94,7 +95,7 @@ export const ProviderSettings = forwardRef<ProviderSettingsHandle, Props>(functi
         for (const id of [...draftIds.current]) {
           if (!await saves.current.get(id)?.()) { setProvider(id); return false; }
         }
-        return !(await window.agentApi.getSettings()).needsSetup;
+        return !(await fetchSettingsSnapshot()).needsSetup;
       } finally { setSaving(false); }
     },
   }));

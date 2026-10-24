@@ -150,22 +150,22 @@ function renderElementContent(el: DesignElement, scale: number, base: CSSPropert
     <div
       style={{
         ...base,
-        background: el.fill ?? (isButton ? '#6366f1' : isCard ? '#1a1a1f' : isNavbar ? '#141416' : isInput ? '#1e1e24' : '#27272a'),
+        background: el.fill ?? (isButton ? 'rgb(var(--c-brand))' : isCard ? 'rgb(var(--c-surface-elevated))' : isNavbar ? 'rgb(var(--c-surface-panel))' : isInput ? 'rgb(var(--c-surface-elevated))' : 'rgb(var(--c-surface))'),
         border: el.stroke
           ? `${(el.strokeWidth ?? 1) * scale}px solid ${el.stroke}`
           : isCard
-            ? `${1 * scale}px solid rgba(255,255,255,0.08)`
+            ? `${1 * scale}px solid rgb(var(--c-fg) / 0.08)`
             : undefined,
         borderRadius: (el.borderRadius ?? (isButton || isInput ? 10 : isCard ? 16 : 0)) * scale,
         display: 'flex',
         alignItems: 'center',
         justifyContent: isButton ? 'center' : 'flex-start',
         padding: (el.padding ?? (isCard ? 24 : isButton ? 12 : 16)) * scale,
-        color: el.color ?? (isButton ? '#ffffff' : '#e4e4e7'),
+        color: el.color ?? (isButton ? 'rgb(var(--c-brand-on))' : 'rgb(var(--c-fg))'),
         fontSize: (el.fontSize ?? (isButton ? 14 : 16)) * scale,
         fontWeight: isButton ? 600 : 400,
         fontFamily: withFontFallback(el.fontFamily),
-        boxShadow: el.shadow ?? (isCard ? '0 8px 32px rgba(0,0,0,0.35)' : isButton ? '0 4px 14px rgba(99,102,241,0.35)' : undefined),
+        boxShadow: el.shadow ?? (isCard ? '0 8px 32px rgb(var(--c-scrim) / 0.35)' : isButton ? '0 4px 14px rgb(var(--c-brand) / 0.35)' : undefined),
       }}
     >
       {el.text}
@@ -202,7 +202,7 @@ function CanvasElement({ el, scale, selected, dragOffset, onSelect, onDragStart,
         width: el.width * scale,
         height: el.height * scale,
         zIndex: el.zIndex ?? 1,
-        outline: selected ? '2px solid #6366f1' : undefined,
+        outline: selected ? '2px solid rgb(var(--c-brand))' : undefined,
         outlineOffset: '1px',
       }}
       onPointerDown={(e) => {

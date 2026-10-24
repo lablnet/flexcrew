@@ -1,4 +1,5 @@
-import { dialog, type BrowserWindow, type IpcMainInvokeEvent } from 'electron';
+import type { IpcHandle } from './ipcTypes.js';
+import { dialog, type BrowserWindow } from 'electron';
 import { readFile, stat } from 'node:fs/promises';
 import {
   BrowserBackendModeSchema,
@@ -29,14 +30,10 @@ function clampAutocompleteLimit(limit: unknown): number {
   return Math.min(AUTOCOMPLETE_MAX_LIMIT, Math.max(1, Math.trunc(limit)));
 }
 
-type Handle = (
-  channel: string,
-  handler: (event: IpcMainInvokeEvent, ...args: any[]) => any
-) => void;
 
 /** Register IPC handlers for browser profiles, bookmarks, history, data import, site permissions, and Chrome bridge. */
 export function registerBrowserHandlers(
-  handle: Handle,
+  handle: IpcHandle,
   getPrimaryWindow?: () => BrowserWindow | null
 ): void {
   // Broadcast live Chrome Extension Bridge status updates to the renderer window.

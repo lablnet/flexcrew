@@ -14,8 +14,8 @@ export class GitDiffTool extends CoreTool<typeof gitDiffSchema> {
   async _call({ path: diffPath = '' }: z.infer<typeof gitDiffSchema>): Promise<string> {
     const args = ['diff'];
     if (diffPath) {
-      args.push(diffPath);
+      args.push('--', diffPath);
     }
-    return runGit(args);
+    return runGit(args, 15000, this.workspace);
   }
 }

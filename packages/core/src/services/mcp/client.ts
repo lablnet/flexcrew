@@ -173,18 +173,19 @@ export class McpConnection {
           ? new ConnectorOAuth(this.projectRoot, this.serverName, this.config)
           : undefined;
       if (this.config.oauth && !oauth) throw new Error('OAuth connections require a workspace.');
-      const authenticatedFetch: typeof fetch | undefined = oauth
+      const expectedOrigin = new URL((this.config as import('../../types/mcp.js').MCPHttpConfig).url).origin;
+      const hasStaticHeaders = Object.keys(headers).length > 0;
+      const authenticatedFetch: typeof fetch | undefined = oauth || hasStaticHeaders
         ? async (input, init) => {
             const target = new URL(
               typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
             );
-            if (
-              target.origin !==
-              new URL((this.config as import('../../types/mcp.js').MCPHttpConfig).url).origin
-            )
+            if (target.origin !== expectedOrigin)
               throw new Error('Connector authentication cannot be sent to another origin.');
             const requestHeaders = new Headers(init?.headers ?? headers);
-            requestHeaders.set('Authorization', `Bearer ${await oauth.accessToken()}`);
+            if (oauth) {
+              requestHeaders.set('Authorization', `Bearer ${await oauth.accessToken()}`);
+            }
             return fetch(input, { ...init, headers: requestHeaders, redirect: 'error' });
           }
         : undefined;

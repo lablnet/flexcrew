@@ -1,3 +1,4 @@
+import { dataHubApi } from '../../lib/dataHubApi.js';
 import { formatDateTime } from '@flexcrew/core/utils/dateTime.js';
 import { useState } from 'react';
 import type {
@@ -27,7 +28,7 @@ export function DataHubAlertsDialog({ alerts, sessionName, error: loadError, onC
     setError('');
     try {
       await operation();
-      await window.agentApi.readDataHubAlert(alert?.id);
+      await dataHubApi.readAlert(alert?.id);
     } catch (error) {
       setError(String(error));
     } finally {
@@ -86,7 +87,7 @@ export function DataHubAlertsDialog({ alerts, sessionName, error: loadError, onC
                     void act(alert, async () =>
                       setDetails({
                         id: alert.id,
-                        changes: await window.agentApi.dataHubAlertChanges(alert.id),
+                        changes: await dataHubApi.alertChanges(alert.id),
                       })
                     )
                   }
@@ -99,7 +100,7 @@ export function DataHubAlertsDialog({ alerts, sessionName, error: loadError, onC
                   disabled={busy}
                   onClick={() =>
                     void act(alert, () =>
-                      window.agentApi.openDataHubScheduleBrowser(sessionName, alert.scheduleId)
+                      dataHubApi.openScheduleBrowser(sessionName, alert.scheduleId)
                     )
                   }
                 >

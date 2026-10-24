@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { CoreTool } from '../base.js';
-import { runGit } from './runGit.js';
+import { runGit, validateGitArg } from './runGit.js';
+import { requestApproval } from '../../services/agent/approval.js';
 
 const gitPushSchema = z.object({
   remote: z.string().optional().describe('Remote name, defaults to \'origin\''),
@@ -13,10 +14,18 @@ export class GitPushTool extends CoreTool<typeof gitPushSchema> {
   schema = gitPushSchema;
 
   async _call({ remote = 'origin', branch }: z.infer<typeof gitPushSchema>): Promise<string> {
-    const args = ['push', remote];
+    const remoteErr = validateGitArg(remote, 'remote');
+    if (remoteErr) return remoteErr;
+    if (branch) {
+      const branchErr = validateGitArg(branch, 'branch');
+      if (branchErr) return branchErr;
+    }
+    const args = ['push', '--', remote];
     if (branch) {
       args.push(branch);
     }
-    return runGit(args);
+    const [approved, reason] = await requestApproval('shell', `git ${args.join(' ')}`);
+    if (!approved) return `[DENIED] ${reason}`;
+    return runGit(args, 15000, this.workspace);
   }
 }

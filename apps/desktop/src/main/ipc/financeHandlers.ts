@@ -1,4 +1,5 @@
-import { dialog, type IpcMainInvokeEvent } from 'electron';
+import type { IpcHandle } from './ipcTypes.js';
+import { dialog } from 'electron';
 import { readFile, stat } from 'node:fs/promises';
 import { basename } from 'node:path';
 import { getFinanceStore } from '@flexcrew/core/services/finance/store.js';
@@ -13,15 +14,19 @@ import type { MixedCashImport } from '@flexcrew/core/services/finance/analysis.j
 import type { FinanceWorkspaceInput } from '@flexcrew/core/types/finance.js';
 import { parentFromEvent } from '../dialogUtils.js';
 
-type Handle = (channel: string, handler: (event: IpcMainInvokeEvent, ...args: any[]) => any) => void;
+
 
 /** Finance IPC is transport only; storage, validation and calculations belong to core. */
-export function registerFinanceHandlers(handle: Handle, isBusy: () => boolean): void {
+export function registerFinanceHandlers(handle: IpcHandle, isBusy: () => boolean): void {
   handle('finance:list', () => getFinanceStore().list());
-  handle('finance:load', (_event, id: string) => getFinanceStore().load(id));
-  handle('finance:save', (_event, input: FinanceWorkspaceInput) => {
+  handle('finance:load', (_event, id: unknown) => {
+    if (typeof id !== 'string' || !id || id.length > 128) throw new Error('Invalid workspace id.');
+    return getFinanceStore().load(id);
+  });
+  handle('finance:save', (_event, input: unknown) => {
+    if (!input || typeof input !== 'object') throw new Error('Invalid workspace save payload.');
     if (isBusy()) throw new Error('Wait for the agent to finish before saving workspace changes.');
-    return getFinanceStore().save(input);
+    return getFinanceStore().save(input as FinanceWorkspaceInput);
   });
   handle('finance:delete', (_event, id: string, revision: number) => {
     // Renderer input is untrusted: reject malformed values before any disk lock is taken.

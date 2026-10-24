@@ -632,7 +632,7 @@ export const pullRequests = createPullRequestHost({
     const git = config.remote ? remoteGitDeps(config.remote.connection) : undefined;
     return { sessionName: config.sessionName || 'default', folder: agent.workspace.root, processing: turns.processing, ...(git ? { git } : {}) };
   },
-  openExternal: url => { void openExternalSafe(url); },
+  openExternal: url => { void openExternalSafe(url).catch(() => false); },
   rememberHostKind: rememberGitHostKind,
   archiveOnMerge: () => desktopSettings.store.read().preferences.archiveMergedChats,
   archive: async name => { await agentSession.setSessionArchived(name, true); },

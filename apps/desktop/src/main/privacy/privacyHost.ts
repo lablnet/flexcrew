@@ -8,6 +8,10 @@ import { privateBrowserProxy } from './browserProxy.js';
 
 let restarting = false;
 
+function rendererDevOrigin(): string | undefined {
+  return !app.isPackaged ? process.env.ELECTRON_RENDERER_URL : undefined;
+}
+
 /** Runs before app.ready and before restoring sessions, connectors or background work. */
 export function installDesktopPrivacy(): void {
   const saved = desktopSettings.store.read();
@@ -23,13 +27,16 @@ export function installDesktopPrivacy(): void {
     app.commandLine.appendSwitch('force-webrtc-ip-handling-policy', 'disable_non_proxied_udp');
     app.commandLine.appendSwitch('disable-background-networking');
     app.commandLine.appendSwitch('dns-prefetch-disable');
-    app.on('session-created', partition => guardPrivateSession(partition, process.env.ELECTRON_RENDERER_URL));
+    app.on('session-created', partition => guardPrivateSession(partition, rendererDevOrigin()));
   }
 }
 
 export async function startDesktopPrivacy(): Promise<void> {
   if (!privacyConfiguration().privateMode) return;
-  guardPrivateSession(session.defaultSession, process.env.ELECTRON_RENDERER_URL);
+  try {
+    app.configureHostResolver({ secureDnsMode: 'off', enableBuiltInResolver: false });
+  } catch { /* ignore if unsupported on older Electron runtime */ }
+  guardPrivateSession(session.defaultSession, rendererDevOrigin());
   if (privacyConfiguration().privateBrowserAccess !== 'blocked') {
     try { await privateBrowserProxy.start(); }
     catch (error) {
@@ -41,9 +48,7 @@ export async function startDesktopPrivacy(): Promise<void> {
 
 /** A restart closes previous sockets, subprocesses and browser partitions before the policy is advertised as active. */
 export function restartForPrivacyChange(): void {
-  const next = privacyPreferencesSchema.parse(desktopSettings.store.read().preferences);
-  const current = privacyPreferencesSchema.parse(privacyConfiguration());
-  if (JSON.stringify(next) === JSON.stringify(current)) return;
+  if (!privacyChangeRequiresRestart(desktopSettings.store.read().preferences)) return;
   restarting = true;
   app.relaunch();
   setImmediate(() => app.quit());

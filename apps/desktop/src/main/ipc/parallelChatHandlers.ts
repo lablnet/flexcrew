@@ -1,5 +1,5 @@
+import type { IpcHandle } from './ipcTypes.js';
 /** Chats shown beside the open one or in a window of their own. */
-import { type IpcMainInvokeEvent } from 'electron';
 import {
   listChatViews,
   readChatView,
@@ -23,7 +23,7 @@ import {
 } from '../agentHost.js';
 
 export function registerParallelChatIpcHandlers(
-  handle: (channel: string, handler: (event: IpcMainInvokeEvent, ...args: any[]) => any) => void
+  handle: IpcHandle
 ): void {
   // Another chat shown beside the open one: read only.
   handle('chat-view:list', () => listChatViews());

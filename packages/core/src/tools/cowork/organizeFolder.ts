@@ -6,6 +6,8 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { CoreTool } from '../base.js';
 import { ORGANIZE_FOLDER_TOOL_DESCRIPTION } from '../../prompts/tools/cowork/organizeFolder.js';
+import { resolveCoworkDirectory } from './coworkPaths.js';
+import { requestApproval } from '../../services/agent/approval.js';
 
 const schema = z.object({
   directory: z.string().describe('Relative directory to organize'),
@@ -28,8 +30,13 @@ export class OrganizeFolderTool extends CoreTool<typeof schema> {
 
   async _call({ directory, pattern = 'by_extension' }: z.infer<typeof schema>): Promise<string> {
     const ws = this.workspace;
-    const abs = path.join(ws.root, directory);
+    const resolved = resolveCoworkDirectory(ws, directory);
+    if (!resolved.ok) return resolved.error;
+    const abs = resolved.absPath;
     if (!fs.existsSync(abs)) return `[ERROR] Directory not found: ${directory}`;
+
+    const [approved, reason] = await requestApproval('path_move', `Organize folder ${directory} (${pattern})`, [abs]);
+    if (!approved) return `[DENIED] ${reason}`;
 
     const entries = fs.readdirSync(abs, { withFileTypes: true });
     const files = entries.filter((e) => e.isFile());

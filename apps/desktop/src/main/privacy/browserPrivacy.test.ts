@@ -72,19 +72,20 @@ describe('real filtering proxy', () => {
     const proxy = new PrivateBrowserProxy();
     await proxy.start();
     const port = Number(new URL(proxy.proxyAddress()).port);
-    const get = (path: string) => new Promise<{ code: number; text: string }>((resolve, reject) => {
-      http.get({ host: '127.0.0.1', port, path }, response => {
+    const get = (path: string, auth = true) => new Promise<{ code: number; text: string }>((resolve, reject) => {
+      http.get({ host: '127.0.0.1', port, path, headers: auth ? { 'Proxy-Authorization': proxy.authHeader() } : {} }, response => {
         let text = '';
         response.on('data', chunk => { text += chunk; });
         response.on('end', () => resolve({ code: response.statusCode!, text }));
       }).on('error', reject);
     });
     try {
+      expect((await get(`http://127.0.0.1:${originPort}/page`, false)).code).toBe(407);
       expect(await get(`http://127.0.0.1:${originPort}/page`)).toEqual({ code: 200, text: 'allowed origin' });
       expect((await get('http://forbidden.invalid/data')).code).toBe(403);
       const client = net.connect({ host: '127.0.0.1', port });
       const reply = new Promise<string>(resolve => client.once('data', chunk => resolve(chunk.toString())));
-      client.write('CONNECT forbidden.invalid:443 HTTP/1.1\r\nHost: forbidden.invalid:443\r\n\r\n');
+      client.write(`CONNECT forbidden.invalid:443 HTTP/1.1\r\nHost: forbidden.invalid:443\r\nProxy-Authorization: ${proxy.authHeader()}\r\n\r\n`);
       expect(await reply).toContain('403 Forbidden');
       client.destroy();
     } finally { proxy.dispose(); origin.closeAllConnections(); await new Promise<void>(resolve => origin.close(() => resolve())); }

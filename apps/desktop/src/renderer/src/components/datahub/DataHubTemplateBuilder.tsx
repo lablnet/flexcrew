@@ -1,3 +1,4 @@
+import { dataHubApi } from '../../lib/dataHubApi.js';
 import { DataHubBuilderPreview } from './DataHubBuilderPreview.js';
 import { MousePointer2,Plus,X,ArrowLeft,Eye,Save,Loader2,Check,Layers } from 'lucide-react';
 import type { DataHubBrowserState } from '@flexcrew/core/types/datahubBrowser.js';
@@ -45,7 +46,7 @@ export function DataHubTemplateBuilder({
           className="border-0 bg-transparent p-1 text-subtle-muted hover:text-white cursor-pointer"
           onClick={() =>
             void editor.perform(async () => {
-              await window.agentApi.dataHubBuilderAction(sessionName, { action: 'stop' });
+              await dataHubApi.builderAction(sessionName, { action: 'stop' });
               onClose();
             })
           }
@@ -181,7 +182,7 @@ export function DataHubTemplateBuilder({
             <button
               type="button"
               className={builderButton}
-              onClick={() => void window.agentApi.dataHubBrowserControl(sessionName, 'cancel-run')}
+              onClick={() => void dataHubApi.browserControl(sessionName, 'cancel-run')}
             >
               Cancel run
             </button>

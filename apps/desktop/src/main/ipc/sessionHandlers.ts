@@ -1,3 +1,4 @@
+import type { IpcHandle } from './ipcTypes.js';
 import { type IpcMainInvokeEvent } from 'electron';
 import { parseChatName } from '../../shared/chatName.js';
 import { agentReadiness } from '../agentReadiness.js';
@@ -47,7 +48,7 @@ import { MAX_EDIT_LENGTH } from '../../shared/limits.js';
 import { isStaleChat, requestedChat, STALE_CHAT_MESSAGE } from './openChatGuard.js';
 
 export function registerSessionIpcHandlers(
-  handle: (channel: string, handler: (event: IpcMainInvokeEvent, ...args: any[]) => any) => void
+  handle: IpcHandle
 ): void {
   const watchedSideChatOwners = new WeakSet<IpcMainInvokeEvent['sender']>();
   let sweptWorktrees = false;

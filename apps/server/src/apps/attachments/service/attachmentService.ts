@@ -35,14 +35,18 @@ export class AttachmentService {
     const bytes = Buffer.from(input.data, 'base64');
     if (!bytes.length) throw ApiError.badRequest('The file is empty');
     if (bytes.length > this.limits.maxBytes) throw new ApiError('That file is too large', 413, 'file_too_large');
-    if ((await totalBytes(this.db, userId)) + bytes.length > this.limits.userQuotaBytes) throw new ApiError('Attachment storage quota exceeded', 413, 'quota_exceeded');
-
     const image = IMAGE_SIGNATURES.find((signature) => signature.matches(bytes));
     // Anything that is not a recognised image must be readable text; binary files are rejected rather than guessed at.
     if (!image && (bytes.includes(0) || !isValidUtf8(bytes))) throw new ApiError('Only images and text files can be attached', 415, 'unsupported_type');
 
-    const attachment = await insertAttachment(this.db, userId, {
-      name: cleanFileName(input.name), mime: image?.mime ?? 'text/plain', kind: image ? 'image' : 'file', size: bytes.length,
+    const attachment = await this.db.transaction(async (tx) => {
+      await tx.query('select pg_advisory_xact_lock(hashtext($1))', [`att:${userId}`]);
+      if ((await totalBytes(tx, userId)) + bytes.length > this.limits.userQuotaBytes) {
+        throw new ApiError('Attachment storage quota exceeded', 413, 'quota_exceeded');
+      }
+      return insertAttachment(tx, userId, {
+        name: cleanFileName(input.name), mime: image?.mime ?? 'text/plain', kind: image ? 'image' : 'file', size: bytes.length,
+      });
     });
     try {
       await this.fs.write(this.key(userId), attachment.id, bytes);

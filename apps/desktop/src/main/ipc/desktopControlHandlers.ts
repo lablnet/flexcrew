@@ -1,4 +1,4 @@
-import type { IpcMainInvokeEvent } from 'electron';
+import type { IpcHandle } from './ipcTypes.js';
 import {
   allowDesktopAppAlways,
   blockDesktopApp,
@@ -9,7 +9,7 @@ import {
 import { desktopControlService } from '../desktopControl/desktopControlService.js';
 
 export function registerDesktopControlHandlers(
-  handle: (channel: string, handler: (event: IpcMainInvokeEvent, ...args: any[]) => any) => void,
+  handle: IpcHandle,
   getCurrentSessionName: () => string
 ): void {
   handle('desktop-control:status', async () => {
@@ -25,24 +25,32 @@ export function registerDesktopControlHandlers(
     };
   });
 
-  handle('desktop-control:request-permissions', (_e, kinds: Array<'screen' | 'accessibility'>) => {
+  handle('desktop-control:request-permissions', (_e, kinds: unknown) => {
+    if (!Array.isArray(kinds) || !kinds.every((k): k is 'screen' | 'accessibility' => k === 'screen' || k === 'accessibility')) {
+      throw new Error('Invalid permission request kinds.');
+    }
     return desktopControlService.requestPermissions(kinds);
   });
 
-  handle('desktop-control:allow-app', (_e, appIdOrName: string) => {
-    return allowDesktopAppAlways(appIdOrName);
+  const requireAppId = (value: unknown): string => {
+    if (typeof value !== 'string' || !value.trim() || value.length > 256) throw new Error('Invalid application identifier.');
+    return value;
+  };
+
+  handle('desktop-control:allow-app', (_e, appIdOrName: unknown) => {
+    return allowDesktopAppAlways(requireAppId(appIdOrName));
   });
 
-  handle('desktop-control:revoke-app', (_e, appIdOrName: string) => {
-    return revokeDesktopApp(appIdOrName);
+  handle('desktop-control:revoke-app', (_e, appIdOrName: unknown) => {
+    return revokeDesktopApp(requireAppId(appIdOrName));
   });
 
-  handle('desktop-control:block-app', (_e, appIdOrName: string) => {
-    return blockDesktopApp(appIdOrName);
+  handle('desktop-control:block-app', (_e, appIdOrName: unknown) => {
+    return blockDesktopApp(requireAppId(appIdOrName));
   });
 
-  handle('desktop-control:unblock-app', (_e, appIdOrName: string) => {
-    return unblockDesktopApp(appIdOrName);
+  handle('desktop-control:unblock-app', (_e, appIdOrName: unknown) => {
+    return unblockDesktopApp(requireAppId(appIdOrName));
   });
 
   handle('desktop-control:pause', () => {

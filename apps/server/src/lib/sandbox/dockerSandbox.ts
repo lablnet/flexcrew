@@ -129,7 +129,11 @@ export class DisabledSandbox implements Sandbox {
 }
 
 async function place(root: string, path: string, data: Buffer): Promise<void> {
-  const target = join(root, path);
+  const normalized = path.replace(/\\/g, '/').replace(/^\/+/, '');
+  if (!normalized || normalized.includes('\0') || normalized.split('/').some((seg) => seg === '..' || seg === '.')) {
+    throw new Error(`Invalid sandbox file path: ${path}`);
+  }
+  const target = join(root, normalized);
   await mkdir(dirname(target), { recursive: true, mode: 0o777 });
   // mkdir's mode is masked by umask; widen every directory we created so the sandbox user can write in it.
   let current = dirname(target);

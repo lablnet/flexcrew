@@ -13,6 +13,14 @@ class ThemeController {
   private seed: ThemeSeed;
   private listeners = new Set<Listener>();
   private media: MediaQueryList | null = null;
+  private windowBackgroundHandler?: (hex: string) => void | Promise<void>;
+
+  setWindowBackgroundHandler(handler: ((hex: string) => void | Promise<void>) | undefined): void {
+    this.windowBackgroundHandler = handler;
+    if (handler) {
+      Promise.resolve(handler(canvasHex(this.seed))).catch(() => { /* cosmetic only */ });
+    }
+  }
 
   constructor() {
     this.seed = this.resolve();
@@ -68,9 +76,9 @@ class ThemeController {
     root.classList.toggle('dark', this.seed.mode === 'dark');
     root.classList.toggle('light', this.seed.mode === 'light');
     root.dataset.theme = this.stored.preference;
-    // Keep the native window (title bar / overscroll) in step; the bridge is absent outside Electron.
-    const bridge = (window as unknown as { agentApi?: { setWindowBackground?: (c: string) => Promise<void> } }).agentApi;
-    bridge?.setWindowBackground?.(canvasHex(this.seed)).catch(() => { /* cosmetic only */ });
+    if (this.windowBackgroundHandler) {
+      Promise.resolve(this.windowBackgroundHandler(canvasHex(this.seed))).catch(() => { /* cosmetic only */ });
+    }
   }
 }
 

@@ -15,6 +15,8 @@ export interface RateLimitOptions {
  * the effective limit is up to N times higher, which is acceptable for abuse protection. Expired buckets are
  * swept lazily so memory stays bounded by active clients.
  */
+const MAX_BUCKETS = 10_000;
+
 export function rateLimit(options: RateLimitOptions): RequestHandler {
   const now = options.now ?? Date.now;
   const buckets = new Map<string, { count: number; resetAt: number }>();
@@ -22,7 +24,7 @@ export function rateLimit(options: RateLimitOptions): RequestHandler {
 
   return (req, res, next) => {
     const time = now();
-    if (time >= nextSweep) {
+    if (time >= nextSweep || buckets.size >= MAX_BUCKETS) {
       for (const [key, bucket] of buckets) if (bucket.resetAt <= time) buckets.delete(key);
       nextSweep = time + options.windowMs;
     }
@@ -30,6 +32,10 @@ export function rateLimit(options: RateLimitOptions): RequestHandler {
     const key = options.key?.(req) ?? req.user?.id ?? req.ip ?? 'unknown';
     let bucket = buckets.get(key);
     if (!bucket || bucket.resetAt <= time) {
+      if (!bucket && buckets.size >= MAX_BUCKETS) {
+        const oldest = buckets.keys().next().value;
+        if (oldest !== undefined) buckets.delete(oldest);
+      }
       bucket = { count: 0, resetAt: time + options.windowMs };
       buckets.set(key, bucket);
     }

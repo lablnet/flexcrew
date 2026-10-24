@@ -17,6 +17,9 @@ export function setSettingsSnapshot(snapshot: SettingsSnapshot): void {
   publish({ snapshot, error: '' });
 }
 
+export const openOllamaDownloadGuide = () => window.agentApi.openOllamaDownload();
+export const fetchSettingsSnapshot = () => window.agentApi.getSettings();
+
 export async function refreshSettings(): Promise<SettingsSnapshot | null> {
   const token = ++request;
   try {

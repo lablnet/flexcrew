@@ -12,13 +12,13 @@ export async function runHeadless(
   const { agent, mcpHost } = await bootstrapAgent(config);
   attachFilesToAgent(agent, config, attachPaths);
 
-  const executeQuery = async (query: string) => {
+  const executeQuery = async (query: string): Promise<boolean> => {
     console.log(`› ${query}`);
     try {
-      await agent.invoke(query, undefined, 25, {
+      await agent.invoke(query, undefined, config.maxTurns ?? 25, {
         callbacks: [
           {
-            handleToolStart(tool: any) {
+            handleToolStart(tool: { name?: string }) {
               console.log(`[Executing tool: ${tool.name || 'tool'}...]`);
             }
           }
@@ -29,15 +29,17 @@ export async function runHeadless(
         console.log(`\n${assistant}\n`);
       }
       agent.saveHistory();
-    } catch (e: any) {
-      console.error(`Error: ${e.message || e}`);
+      return true;
+    } catch (e: unknown) {
+      console.error(`Error: ${e instanceof Error ? e.message : String(e)}`);
+      return false;
     }
   };
 
   if (initialQuery) {
-    await executeQuery(initialQuery);
+    const ok = await executeQuery(initialQuery);
     await mcpHost.shutdown();
-    process.exit(0);
+    process.exit(ok ? 0 : 1);
   }
 
   const rl = readline.createInterface({
@@ -48,21 +50,28 @@ export async function runHeadless(
 
   rl.prompt();
 
-  rl.on('line', async (line) => {
-    const query = line.trim();
-    if (query === 'exit' || query === 'quit' || query === '/exit' || query === '/quit') {
-      rl.close();
-      return;
-    }
-    if (query) {
-      await executeQuery(query);
-    }
-    rl.prompt();
+  let inFlight: Promise<void> = Promise.resolve();
+  rl.on('line', (line) => {
+    rl.pause();
+    inFlight = inFlight.then(async () => {
+      const query = line.trim();
+      if (query === 'exit' || query === 'quit' || query === '/exit' || query === '/quit') {
+        rl.close();
+        return;
+      }
+      if (query) {
+        await executeQuery(query);
+      }
+      rl.resume();
+      rl.prompt();
+    });
   });
 
   rl.on('close', () => {
-    void mcpHost.shutdown();
-    console.log('\nSession ended.');
-    process.exit(0);
+    void inFlight.finally(async () => {
+      await mcpHost.shutdown();
+      console.log('\nSession ended.');
+      process.exit(0);
+    });
   });
 }

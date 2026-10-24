@@ -7,6 +7,8 @@ import * as path from 'path';
 import { CoreTool } from '../base.js';
 import { buildDocxBuffer } from '../../utils/officeXml.js';
 import { CREATE_DOCUMENT_TOOL_DESCRIPTION } from '../../prompts/tools/cowork/createDocument.js';
+import { resolveCoworkOutputPath } from './coworkPaths.js';
+import { requestApproval } from '../../services/agent/approval.js';
 
 const schema = z.object({
   filename: z.string().describe('Output path under outputs/ (e.g. report.docx or report.md)'),
@@ -33,9 +35,11 @@ export class CreateDocumentTool extends CoreTool<typeof schema> {
   schema = schema;
 
   async _call({ filename, title, sections }: z.infer<typeof schema>): Promise<string> {
-    const outputsDir = path.join(this.workspace.root, 'outputs');
-    if (!fs.existsSync(outputsDir)) fs.mkdirSync(outputsDir, { recursive: true });
-    const outPath = path.join(outputsDir, filename);
+    const resolved = resolveCoworkOutputPath(this.workspace, filename);
+    if (!resolved.ok) return resolved.error;
+    const { outPath } = resolved;
+    const [approved, reason] = await requestApproval('file_write', `Create document outputs/${filename}`, [outPath]);
+    if (!approved) return `[DENIED] ${reason}`;
 
     if (filename.toLowerCase().endsWith('.docx')) {
       const buffer = await buildDocxBuffer({ title, sections });

@@ -8,7 +8,7 @@ import { createChatRouter } from '../apps/chats/routes/index.js';
 import { createHealthRouter } from '../apps/health/routes/index.js';
 import { createProviderKeyRouter } from '../apps/provider-keys/routes/index.js';
 import { createRunsModule } from '../apps/runs/routes/index.js';
-import { createWorkspaceRouter } from '../apps/workspaces/routes/index.js';
+import { createWorkspaceRouter, createWorkspaceService } from '../apps/workspaces/routes/index.js';
 import type { Container } from './container.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import { requestContext } from './middleware/requestContext.js';
@@ -52,7 +52,8 @@ export function createApplication(container: Container): CreatedApp {
   );
   app.use('/health', createHealthRouter(container));
 
-  const runs = createRunsModule(container);
+  const workspaceService = createWorkspaceService(container);
+  const runs = createRunsModule(container, workspaceService);
   const api = Router();
   // Keyed by IP and placed before token verification, so floods of bad or missing tokens are throttled too.
   api.use(rateLimit({ windowMs: 60_000, max: env.PRE_AUTH_RATE_LIMIT_PER_MINUTE, key: (req) => req.ip ?? 'unknown' }));
@@ -69,7 +70,7 @@ export function createApplication(container: Container): CreatedApp {
   api.use('/provider-keys', createProviderKeyRouter(container));
   api.use('/attachments', createAttachmentRouter(container));
   api.use('/chats', createChatRouter(container));
-  api.use('/workspaces', createWorkspaceRouter(container));
+  api.use('/workspaces', createWorkspaceRouter(container, workspaceService));
   api.use(runs.router);
   app.use('/api', api);
 

@@ -158,7 +158,7 @@ export function rekeyChat<M extends QueuedMessage>(state: MessageQueueState<M>, 
   if (from === to) return state;
   return {
     items: state.items.map(item => (item.chatId === from ? { ...item, chatId: to } : item)),
-    paused: state.paused.map(name => (name === from ? to : name)),
+    paused: [...new Set(state.paused.map(name => (name === from ? to : name)))],
   };
 }
 

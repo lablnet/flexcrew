@@ -1,5 +1,5 @@
+import type { IpcHandle } from './ipcTypes.js';
 import { DataHubScheduleInputSchema } from '@flexcrew/core/types/datahubSchedule.js';
-import type { IpcMainInvokeEvent } from 'electron';
 import { getStorageProvider } from '@flexcrew/core/services/storage/factory.js';
 import {
   scheduledAlertChanges,
@@ -11,13 +11,9 @@ function getDataHubStore() {
   return getStorageProvider().datahub.getRawStore?.();
 }
 
-type Handle = (
-  channel: string,
-  handler: (event: IpcMainInvokeEvent, ...args: any[]) => any
-) => void;
 /** Keep schedule management in trusted application IPC; agent tools cannot create alerts or enable recurring work. */
 export function registerDataHubScheduleHandlers(
-  handle: Handle,
+  handle: IpcHandle,
   getState: () => { agentMode: string; sessionName: string } | null,
   runner: () => DataHubScheduleRunner = getDataHubScheduleRunner
 ): void {

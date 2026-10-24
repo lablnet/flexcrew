@@ -40,7 +40,7 @@ export class AttachmentService {
     if (!image && (bytes.includes(0) || !isValidUtf8(bytes))) throw new ApiError('Only images and text files can be attached', 415, 'unsupported_type');
 
     const attachment = await this.db.transaction(async (tx) => {
-      await tx.query(`select pg_advisory_xact_lock(hashtext('att:' || $1))`, [userId]);
+      await tx.query('select pg_advisory_xact_lock(hashtext($1))', [`att:${userId}`]);
       if ((await totalBytes(tx, userId)) + bytes.length > this.limits.userQuotaBytes) {
         throw new ApiError('Attachment storage quota exceeded', 413, 'quota_exceeded');
       }

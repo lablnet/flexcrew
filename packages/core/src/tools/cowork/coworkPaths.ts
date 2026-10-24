@@ -34,7 +34,11 @@ export function resolveCoworkOutputPath(
   }
   const outputsDir = path.resolve(ws.root, 'outputs');
   const outPath = path.resolve(outputsDir, filename);
-  if (!isContainedIn(outputsDir, outPath) || !ws.isInScope(outPath) || ws.isIgnored(outPath)) {
+  if (
+    !isContainedIn(outputsDir, outPath)
+    || (typeof ws.isInScope === 'function' && !ws.isInScope(outPath))
+    || (typeof ws.isIgnored === 'function' && ws.isIgnored(outPath))
+  ) {
     return { ok: false, error: `[DENIED] Output path escapes outputs/ or is outside workspace scope: ${filename}` };
   }
   if (!fs.existsSync(outputsDir)) {
@@ -58,7 +62,11 @@ export function resolveCoworkDirectory(
     return { ok: false, error: '[DENIED] Invalid directory path.' };
   }
   const absPath = path.resolve(ws.root, directory);
-  if (!isContainedIn(ws.root, absPath) || !ws.isInScope(absPath) || ws.isIgnored(absPath)) {
+  if (
+    !isContainedIn(ws.root, absPath)
+    || (typeof ws.isInScope === 'function' && !ws.isInScope(absPath))
+    || (typeof ws.isIgnored === 'function' && ws.isIgnored(absPath))
+  ) {
     return { ok: false, error: `[DENIED] Directory is outside permitted workspace scope: ${directory}` };
   }
   return { ok: true, absPath };

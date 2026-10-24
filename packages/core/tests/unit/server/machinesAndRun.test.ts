@@ -40,12 +40,12 @@ describe('remote_machines', () => {
   it('saves a machine only after approval, passes on only the known fields, and tests it', async () => {
     const { port, saved } = memoryMachines();
     const tool = new RemoteMachinesTool(() => port);
-    const result = await tool.invoke({ action: 'add', name: 'Zain web', host: '203.0.113.7', user: 'ubuntu', key_file: '/home/me/.ssh/zain.pem', port: 2222, password: 'hunter2' } as any);
-    expect(approvals[0]).toContain('server_change: Save the machine "Zain web" (ubuntu@203.0.113.7:2222) in Remote machines');
-    expect(approvals[0]).toContain('Key file: /home/me/.ssh/zain.pem');
-    expect(saved).toEqual([{ kind: 'ssh', name: 'Zain web', host: '203.0.113.7', user: 'ubuntu', port: 2222, identityFile: '/home/me/.ssh/zain.pem' }]);
+    const result = await tool.invoke({ action: 'add', name: 'Flexcrew web', host: '203.0.113.7', user: 'ubuntu', key_file: '/home/me/.ssh/Flexcrew.pem', port: 2222, password: 'hunter2' } as any);
+    expect(approvals[0]).toContain('server_change: Save the machine "Flexcrew web" (ubuntu@203.0.113.7:2222) in Remote machines');
+    expect(approvals[0]).toContain('Key file: /home/me/.ssh/Flexcrew.pem');
+    expect(saved).toEqual([{ kind: 'ssh', name: 'Flexcrew web', host: '203.0.113.7', user: 'ubuntu', port: 2222, identityFile: '/home/me/.ssh/Flexcrew.pem' }]);
     expect(JSON.stringify(saved)).not.toContain('hunter2');
-    expect(result).toMatch(/Saved "Zain web".*reached it without a password prompt/s);
+    expect(result).toMatch(/Saved "Flexcrew web".*reached it without a password prompt/s);
   });
 
   it('saves nothing when denied, refuses bad fields and repeated names, and explains a failed test', async () => {
@@ -119,7 +119,7 @@ describe('a password given in the message', () => {
     const { port } = memoryMachines();
     const withPassword: ServerMachines = { ...port, save: async (input, options) => { asked.push(options); return { ...(await port.save(input)), savedPassword: true }; } };
     const result = await withParentAgentContext({ agent: { sessionName: 'code-7', config: {} }, role: 'coding', agentMode: 'build' } as any, () =>
-      new RemoteMachinesTool(() => withPassword).invoke({ action: 'add', name: 'Zain web', host: 'zain.example.com', user: 'ubuntu', password_from_message: true }));
+      new RemoteMachinesTool(() => withPassword).invoke({ action: 'add', name: 'Flexcrew web', host: 'Flexcrew.example.com', user: 'ubuntu', password_from_message: true }));
     expect(asked).toEqual([{ passwordFromChat: 'code-7' }]);
     expect(approvals[0]).toContain('The password you gave in your message goes into your system keyring for it.');
     expect(result).toContain('The password from the message is in the system keyring for it.');

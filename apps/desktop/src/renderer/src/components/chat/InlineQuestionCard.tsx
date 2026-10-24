@@ -1,4 +1,4 @@
-import { HelpCircle } from 'lucide-react';
+import { FolderOpen, HelpCircle } from 'lucide-react';
 import { Button } from '@lablnet/ui';
 import { MarkdownContent } from '@flexcrew/ui';
 import type { PendingQA } from '../../../../shared/types/qa.js';
@@ -47,27 +47,50 @@ export function InlineQuestionCard({ qa, onSubmit, onCancel, progress, compact =
           <MarkdownContent content={current.detail} />
         </div>
       )}
-      <div className="mt-2.5 flex flex-col gap-1.5">
-        {current.options.map(option => (
-          <button
-            key={option}
-            type="button"
-            aria-pressed={flow.selected === option}
-            onClick={() => flow.choose(option)}
-            className={`cursor-pointer rounded-lg border px-3.5 py-2.5 text-left text-sm transition-colors ${
-              flow.selected === option
-                ? 'border-brand/50 bg-brand/10 text-white'
-                : 'border-white/10 bg-white/[0.03] text-subtle-light hover:border-white/20 hover:bg-white/[0.06]'
-            }`}
-          >
-            {option}
-          </button>
-        ))}
-      </div>
+      {flow.isText ? (
+        <div className="mt-2.5 flex items-center gap-2">
+          <input
+            key={current.id}
+            type="text"
+            autoFocus
+            value={flow.textValue}
+            onChange={(event) => flow.setText(event.target.value)}
+            onKeyDown={flow.onTextKeyDown}
+            placeholder={current.placeholder ?? (current.optional ? 'Optional — press Enter to skip' : 'Type your answer…')}
+            aria-labelledby={`question-${qa.id}`}
+            className="min-w-0 flex-1 rounded-lg border border-white/10 bg-white/[0.04] px-3.5 py-2.5 text-sm text-white placeholder:text-subtle focus:border-brand/50 focus:outline-none"
+          />
+          {flow.isFile && (
+            <Button variant="outline" size="sm" onClick={() => void flow.browseFile()} className="shrink-0 whitespace-nowrap">
+              <FolderOpen className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+              Browse…
+            </Button>
+          )}
+        </div>
+      ) : (
+        <div className="mt-2.5 flex flex-col gap-1.5">
+          {(current.options ?? []).map(option => (
+            <button
+              key={option}
+              type="button"
+              aria-pressed={flow.selected === option}
+              onClick={() => flow.choose(option)}
+              className={`cursor-pointer rounded-lg border px-3.5 py-2.5 text-left text-sm transition-colors ${
+                flow.selected === option
+                  ? 'border-brand/50 bg-brand/10 text-white'
+                  : 'border-white/10 bg-white/[0.03] text-subtle-light hover:border-white/20 hover:bg-white/[0.06]'
+              }`}
+            >
+              {option}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <Button variant="ghost" size="sm" onClick={onCancel}>Cancel</Button>
         <span className="flex-1" />
         {flow.total > 1 && <Button variant="outline" size="sm" disabled={!flow.canBack} onClick={flow.back}>Back</Button>}
+        {flow.canSkip && <Button variant="ghost" size="sm" onClick={flow.skip}>Skip</Button>}
         {flow.canNext && <Button variant="primary" size="sm" onClick={flow.next}>Next</Button>}
         {flow.canFinish && <Button variant="primary" size="sm" onClick={flow.finish}>Done</Button>}
       </div>

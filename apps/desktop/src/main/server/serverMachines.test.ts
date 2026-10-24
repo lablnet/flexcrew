@@ -42,14 +42,14 @@ describe('server machines', () => {
 
   it('saves a new machine and tests it by id', async () => {
     const { machines } = setup();
-    const saved = await machines.save({ kind: 'ssh', name: 'Zain web', host: 'zain.example.com', user: 'ubuntu' });
-    expect(saved).toEqual({ id: 'conn-0000000c', name: 'Zain web', address: 'ubuntu@zain.example.com' });
+    const saved = await machines.save({ kind: 'ssh', name: 'Flexcrew web', host: 'Flexcrew.example.com', user: 'ubuntu' });
+    expect(saved).toEqual({ id: 'conn-0000000c', name: 'Flexcrew web', address: 'ubuntu@Flexcrew.example.com' });
     expect(await machines.test(saved.id)).toEqual({ ok: true });
   });
 
   it('puts the password taken out of the chat into the keyring for a new SSH machine', async () => {
     const { machines, keyring } = setup();
-    const saved = await machines.save({ kind: 'ssh', name: 'Zain web', host: 'zain.example.com' }, { passwordFromChat: 'code-7' });
+    const saved = await machines.save({ kind: 'ssh', name: 'Flexcrew web', host: 'Flexcrew.example.com' }, { passwordFromChat: 'code-7' });
     expect(saved.savedPassword).toBe(true);
     expect(keyring).toEqual([['conn-0000000c', 'Hunter2']]);
     const none = setup();

@@ -16,7 +16,7 @@ import { REMOTE_MACHINES_DESCRIPTION } from '../../prompts/tools/server/serverTo
 
 const schema = z.object({
   action: z.enum(['list', 'add']),
-  name: z.string().optional().describe('add: a short name for the machine, for example "Zain web"'),
+  name: z.string().optional().describe('add: a short name for the machine, for example "Flexcrew web"'),
   host: z.string().optional().describe('add: address or ~/.ssh/config alias (for WSL: the distribution)'),
   kind: z.enum(['ssh', 'wsl']).optional().describe('add: ssh (default) or wsl'),
   user: z.string().optional().describe('add: the user to sign in as'),
@@ -88,7 +88,7 @@ export class RemoteMachinesTool extends CoreTool<typeof schema> {
     const saved = await machines.save(fields, input.password_from_message && chat ? { passwordFromChat: owningSessionName(chat) } : {});
     const passwordNote = !input.password_from_message ? ''
       : saved.savedPassword ? ' The password from the message is in the system keyring for it.'
-      : ' No password from the message was kept (it is only kept for a few minutes, and only for SSH machines); the user can save one under Remote machines.';
+        : ' No password from the message was kept (it is only kept for a few minutes, and only for SSH machines); the user can save one under Remote machines.';
     const test = await machines.test(saved.id);
     const reached = test.ok
       ? `FlexCrew reached it without a password prompt. Use machine "${saved.name}" with the server tools.`

@@ -300,6 +300,8 @@ const agentApi = {
   cancelQA: (id: string): void => {
     void ipcRenderer.invoke('agent:qa-cancel', id);
   },
+  pickQAFile: (title?: string): Promise<string | null> =>
+    ipcRenderer.invoke('agent:qa-pick-file', title),
   getState: (): Promise<DesktopAgentState | null> => ipcRenderer.invoke('agent:get-state'),
   getVmStatus: (): Promise<DesktopAgentState['vmStatus']> => ipcRenderer.invoke('settings:vm-status'),
   getNativeRuntime: () => ipcRenderer.invoke('settings:native-runtime'),

@@ -60,6 +60,7 @@ export const REMOTE_MACHINES_DESCRIPTION =
   'The user\'s saved remote machines (SSH hosts and WSL distributions), which the server tools work on. ' +
   'list names them with where they are. add saves a new one from what the user gave you: name, host (address or ~/.ssh/config alias), ' +
   'and optionally user, port, key_file (full path of a private key on this computer, never its contents) and jump_host. ' +
+  'When details are missing, collect them with ask_multiple_choice using free-text questions (omit options; set inputType: "file" and keep it required for key_file unless the user said they use ssh-agent, ~/.ssh/config or a password; mark only port and jump_host as optional) instead of listing questions in plain text. ' +
   'The user approves the save, then FlexCrew tests the connection once. There is no password field. ' +
   'FlexCrew takes passwords and private keys out of the user\'s messages before you see them (you see ******); ' +
   'when the user gave the machine\'s password that way, set password_from_message: true and it goes into their keyring. ' +

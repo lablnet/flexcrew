@@ -84,7 +84,7 @@ export const savedMachineShell: ServerShellResolver = async (machine) => {
 
 /** Told when no machine is saved yet. */
 export const NO_SAVED_MACHINES =
-  'No remote machines are saved. Ask the user for the address, user and key file, then save the machine with remote_machines (action "add"), or let them add it under Remote machines in the command palette.';
+  'No remote machines are saved. Use ask_multiple_choice with free-text questions (omit options; use inputType: "file" and required for the private key file path; mark only port and jump host as optional) to collect the machine name, host, user, port, key file path and jump host — never ask for a password or private key contents — then save the machine with remote_machines (action "add"). If interactive questions are unavailable, ask in plain text or let the user add it under Remote machines in the command palette.';
 
 /** Told when `sudo -n` refuses because it would have to ask for a password. */
 export const SUDO_NEEDS_PASSWORD =

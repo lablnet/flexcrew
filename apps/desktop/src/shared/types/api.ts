@@ -358,6 +358,7 @@ export interface AgentApi {
   approve: (id: string, choice: ApprovalChoice) => void;
   submitQA: (id: string, answers: Record<string, string>) => void;
   cancelQA: (id: string) => void;
+  pickQAFile: (title?: string) => Promise<string | null>;
   getState: () => Promise<DesktopAgentState | null>;
   listCommands: () => Promise<SlashCommandInfo[]>;
   listSkills: () => Promise<SkillInfo[]>;

@@ -6,7 +6,7 @@ Server mode any more. Written 2026-12-02.
 ## What it is for
 
 Code and Cowork chats can look after the user's remote machines: a VPS or server over SSH, or a
-WSL distribution. Ask "why is nginx on my web server returning 502", "deploy this to Zain's server
+WSL distribution. Ask "why is nginx on my web server returning 502", "deploy this to Flexcrew's server
 and check the service came up", "install PostgreSQL 16 there" or "tell me when the API logs an out
 of memory error". The agent reads what it needs on the machine, explains what it found, and changes
 things only after you approve each change.
@@ -18,7 +18,7 @@ config files under `/etc`) from any Code or Cowork chat, and each call names the
 ## Using it
 
 - **Save a machine.** Tell the agent the address, the user and the key file, for example "connect to
-  203.0.113.7 as ubuntu with the key ~/.ssh/zain.pem". It proposes saving the machine. You approve
+  203.0.113.7 as ubuntu with the key ~/.ssh/Flexcrew.pem". It proposes saving the machine. You approve
   it on a card in the chat, and FlexCrew tests the connection once. Machines can also be added, edited
   and tested under **Remote machines** in the command palette.
 - **Passwords and keys are taken out of messages.** When a message holds a password for a machine

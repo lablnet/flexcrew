@@ -1,4 +1,4 @@
-import { HelpCircle } from 'lucide-react';
+import { FolderOpen, HelpCircle } from 'lucide-react';
 import { Button } from '@lablnet/ui';
 import { AppDialog, MarkdownContent } from '@flexcrew/ui';
 import type { PendingQA } from '../../../../shared/types/qa.js';
@@ -35,6 +35,7 @@ export function QAModal({ qa, onSubmit, onCancel, progress }: QAModalProps) {
       footer={
         <>
           <Button variant="outline" disabled={!flow.canBack} onClick={flow.back}>Back</Button>
+          {flow.canSkip && <Button variant="ghost" onClick={flow.skip}>Skip</Button>}
           {flow.canNext && <Button variant="primary" onClick={flow.next}>Next</Button>}
           {flow.canFinish && <Button variant="primary" onClick={flow.finish}>Done</Button>}
         </>
@@ -47,26 +48,48 @@ export function QAModal({ qa, onSubmit, onCancel, progress }: QAModalProps) {
         </div>
       )}
       <p className="mb-3 mt-0 text-sm font-medium text-white">{current.question}</p>
-      <div className="flex flex-col gap-2">
-        {current.options.map((opt) => {
-          const selected = flow.selected === opt;
-          return (
-            <button
-              key={opt}
-              type="button"
-              aria-pressed={selected}
-              onClick={() => flow.choose(opt)}
-              className={`cursor-pointer rounded-lg border px-4 py-3 text-left text-sm transition-colors ${
-                selected
-                  ? 'border-brand/50 bg-brand/10 text-white'
-                  : 'border-white/10 bg-white/[0.03] text-subtle-light hover:border-white/20 hover:bg-white/[0.06]'
-              }`}
-            >
-              {opt}
-            </button>
-          );
-        })}
-      </div>
+      {flow.isText ? (
+        <div className="flex items-center gap-2">
+          <input
+            key={current.id}
+            type="text"
+            autoFocus
+            value={flow.textValue}
+            onChange={(event) => flow.setText(event.target.value)}
+            onKeyDown={flow.onTextKeyDown}
+            placeholder={current.placeholder ?? (current.optional ? 'Optional — press Enter to skip' : 'Type your answer…')}
+            aria-label={current.question}
+            className="min-w-0 flex-1 rounded-lg border border-white/10 bg-white/[0.04] px-4 py-3 text-sm text-white placeholder:text-subtle focus:border-brand/50 focus:outline-none"
+          />
+          {flow.isFile && (
+            <Button variant="outline" onClick={() => void flow.browseFile()} className="shrink-0 whitespace-nowrap">
+              <FolderOpen className="mr-1.5 h-4 w-4" aria-hidden="true" />
+              Browse…
+            </Button>
+          )}
+        </div>
+      ) : (
+        <div className="flex flex-col gap-2">
+          {(current.options ?? []).map((opt) => {
+            const selected = flow.selected === opt;
+            return (
+              <button
+                key={opt}
+                type="button"
+                aria-pressed={selected}
+                onClick={() => flow.choose(opt)}
+                className={`cursor-pointer rounded-lg border px-4 py-3 text-left text-sm transition-colors ${
+                  selected
+                    ? 'border-brand/50 bg-brand/10 text-white'
+                    : 'border-white/10 bg-white/[0.03] text-subtle-light hover:border-white/20 hover:bg-white/[0.06]'
+                }`}
+              >
+                {opt}
+              </button>
+            );
+          })}
+        </div>
+      )}
     </AppDialog>
   );
 }

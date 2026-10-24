@@ -56,7 +56,7 @@ const CHAT_COLUMNS = 'id, title, model, workspace_id, pinned, archived, created_
 const toChat = (row: ChatRow): Chat => ({
   id: row.id, title: row.title, model: row.model, workspaceId: row.workspace_id, pinned: row.pinned, archived: row.archived,
   createdAt: row.created_at.toISOString(), updatedAt: row.updated_at.toISOString(), lastMessageAt: row.last_message_at?.toISOString() ?? null,
-  ...(row.snippet ? { snippet: row.snippet } : {}),
+  ...(row.snippet ? { snippet: row.snippet.replace(/<\/?b>/g, '') } : {}),
 });
 
 const toMessage = (row: MessageRow): StoredMessage => ({
@@ -79,7 +79,7 @@ export async function listChats(db: Queryable, userId: string, archived: boolean
 export async function searchChats(db: Queryable, userId: string, query: string, limit: number): Promise<Chat[]> {
   const rows = await db.query<ChatRow>(
     `select distinct on (c.id) c.id, c.title, c.model, c.workspace_id, c.pinned, c.archived, c.created_at, c.updated_at, c.last_message_at,
-            ts_headline('simple', m.content, websearch_to_tsquery('simple', $2), 'MaxFragments=1, MaxWords=20, MinWords=8, StartSel=, StopSel=') as snippet
+            ts_headline('simple', m.content, websearch_to_tsquery('simple', $2), 'MaxFragments=1, MaxWords=20, MinWords=8') as snippet
        from public.chats c join public.chat_messages m on m.chat_id = c.id
       where c.user_id = $1 and m.user_id = $1 and m.content_tsv @@ websearch_to_tsquery('simple', $2)
       order by c.id, m.seq desc

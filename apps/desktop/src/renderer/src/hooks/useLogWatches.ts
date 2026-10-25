@@ -16,7 +16,7 @@ const EMPTY: LogWatchesView = { watches: [], alerts: [] };
  * Loads (on open and on every `server:watches-changed`) and actions can overlap; only the newest
  * answer is shown, and nothing lands after the dialog closed.
  */
-export function useLogWatches(open: boolean, onClose: () => void) {
+export function useLogWatches(open: boolean, onClose?: () => void) {
   const [view, setView] = useState<LogWatchesView>(EMPTY);
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -63,7 +63,7 @@ export function useLogWatches(open: boolean, onClose: () => void) {
   const lookInto = useCallback((alert: LogWatchAlert) => {
     if (!machineOfAlert(view, alert)) return;
     dispatchAppCommand({ type: 'start-task', prompt: alertPrompt(alert), worktree: false });
-    onClose();
+    onClose?.();
   }, [view, onClose]);
 
   const alerts = useMemo(() => openAlerts(view).map(alert => ({ alert, row: alertRow(alert, now, !!machineOfAlert(view, alert)) })), [view, now]);

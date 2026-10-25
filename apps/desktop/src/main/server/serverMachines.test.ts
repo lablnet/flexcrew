@@ -61,4 +61,22 @@ describe('server machines', () => {
     const { machines } = setup(async () => { throw new Error('Web box could not be reached without a password prompt.'); });
     await expect(machines.resolve('Web box')).rejects.toThrow(/could not be reached/);
   });
+
+  it('hides disabled machines from list() and refuses them in resolve()', async () => {
+    const disabled = normalizeConnection({ kind: 'ssh', name: 'Staging', host: 'staging.example.com', enabled: false }, () => 'conn-0000000d');
+    const list: RemoteConnection[] = [web, disabled];
+    const machines = createServerMachines({
+      connections: async () => list,
+      home: async () => '/home/deploy',
+      save: async () => list,
+      test: async () => ({ ok: true }),
+      takeChatPassword: () => null,
+      savePassword: async () => undefined,
+    });
+    expect(await machines.list()).toEqual([
+      { id: 'conn-0000000a', name: 'Web box', address: 'deploy@web.example.com:2222' },
+    ]);
+    await expect(machines.resolve('Staging')).rejects.toThrow(/no saved machine called "Staging"/);
+    await expect(machines.resolve('conn-0000000d')).rejects.toThrow(/no saved machine called "conn-0000000d"/);
+  });
 });

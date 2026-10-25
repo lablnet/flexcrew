@@ -1,7 +1,9 @@
 import { useState } from 'react';
-import { Server } from 'lucide-react';
+import { FolderOpen, Server } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@lablnet/ui';
+import { isConnectionEnabled } from '@flexcrew/core/services/remote/connection.js';
 import { EMPTY_REMOTE_FORM, formOf, type RemoteMachinesController } from '../../hooks/useRemoteMachines.js';
+import { SettingsSwitch } from '../settings/ModelList.js';
 
 const button = 'inline-flex h-7 cursor-pointer items-center rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 text-xs text-white transition hover:bg-white/[0.08] disabled:cursor-default disabled:opacity-40';
 const field = 'w-full rounded-lg border border-white/10 bg-surface-input px-2.5 py-1.5 text-xs text-white outline-none focus:border-brand/50';
@@ -61,7 +63,10 @@ export function RemoteMachinesDialog({ open, machines, onClose }: { open: boolea
                     <input aria-label="User" placeholder="User (optional)" value={form.user} onChange={event => setForm({ ...form, user: event.target.value })} className={field} />
                     <input aria-label="Port" placeholder="Port (optional)" value={form.port} inputMode="numeric" onChange={event => setForm({ ...form, port: event.target.value })} className={field} />
                   </div>
-                  <input aria-label="Key file" placeholder="Key file, full path (optional; the SSH agent is used otherwise)" value={form.identityFile} onChange={event => setForm({ ...form, identityFile: event.target.value })} className={field} />
+                  <div className="flex gap-2">
+                    <input aria-label="Key file" placeholder="Key file, full path (optional; the SSH agent is used otherwise)" value={form.identityFile} onChange={event => setForm({ ...form, identityFile: event.target.value })} className={`${field} min-w-0 flex-1`} />
+                    <button type="button" onClick={() => void machines.browseKeyFile()} className={`${button} shrink-0 whitespace-nowrap`}><FolderOpen size={12} className="mr-1" aria-hidden="true" />Browse…</button>
+                  </div>
                   <input aria-label="Jump host" placeholder="Jump host, [user@]host[:port] (optional)" value={form.jumpHost} onChange={event => setForm({ ...form, jumpHost: event.target.value })} className={field} />
                 </>
               )}
@@ -76,11 +81,17 @@ export function RemoteMachinesDialog({ open, machines, onClose }: { open: boolea
             <ul aria-label="Machines" className="m-0 flex list-none flex-col gap-2 p-0">
               {machines.machines.map(machine => (
                 <li key={machine.id} className="rounded-lg border border-white/[0.06] bg-white/[0.02] p-3">
-                  <div className="flex items-center gap-2">
-                    <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className={`min-w-0 flex-1 ${isConnectionEnabled(machine) ? '' : 'opacity-60'}`}>
                       <p className="m-0 truncate text-sm font-medium text-white">{machine.name}</p>
                       <p className="m-0 truncate font-mono text-2xs text-subtle">{machine.kind === 'wsl' ? `WSL · ${machine.host}` : `${machine.user ? `${machine.user}@` : ''}${machine.host}${machine.port ? `:${machine.port}` : ''}`}</p>
                     </div>
+                    <SettingsSwitch
+                      label={`Enable ${machine.name} for agents`}
+                      checked={isConnectionEnabled(machine)}
+                      disabled={machines.busy === machine.id}
+                      onChange={next => machines.toggleEnabled(machine, next)}
+                    />
                     <button type="button" onClick={() => machines.openShell(machine.id)} disabled={!machines.canOpenShell || machines.busy === machine.id} title={machines.canOpenShell ? 'Open a shell on this machine in the terminal' : 'Open a Code or Cowork chat first'} className={`${button} !border-brand/40 !bg-brand/20`}>Open shell</button>
                     {machine.kind === 'ssh' && machines.passwords.available && (machines.passwords.saved.includes(machine.id)
                       ? <button type="button" onClick={() => machines.forgetPassword(machine.id)} disabled={machines.busy === machine.id} title="Remove the saved password from your system keyring" className={button}>Forget password</button>

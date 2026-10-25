@@ -26,6 +26,13 @@ export interface RemoteConnection {
   identityFile?: string;
   /** ssh: jump host (`ProxyJump`), as `[user@]host[:port]`. */
   jumpHost?: string;
+  /** When false, the machine is hidden from agents (defaults to true). */
+  enabled?: boolean;
+}
+
+/** Whether a saved machine is enabled for agents (defaults to true when omitted). */
+export function isConnectionEnabled(connection: Pick<RemoteConnection, 'enabled'>): boolean {
+  return connection.enabled !== false;
 }
 
 export class RemoteConnectionError extends Error {}
@@ -56,13 +63,15 @@ export function normalizeConnection(raw: unknown, newId: () => string = () => `c
   const id = typeof row.id === 'string' && ID.test(row.id) ? row.id : newId();
   if (!ID.test(id)) throw new RemoteConnectionError('Invalid connection id.');
 
+  const disabled = row.enabled === false;
+
   if (kind === 'wsl') {
     if (!DISTRO.test(host)) throw new RemoteConnectionError('The distribution name is not valid.');
-    return { id, kind, name, host };
+    return disabled ? { id, kind, name, host, enabled: false } : { id, kind, name, host };
   }
   // A leading "-" would make ssh read the host as an option; the pattern forbids it, and `--` is used as well.
   if (!(HOST.test(host) || IPV6.test(host))) throw new RemoteConnectionError('The host is not a valid name or address.');
-  const connection: RemoteConnection = { id, kind, name, host };
+  const connection: RemoteConnection = disabled ? { id, kind, name, host, enabled: false } : { id, kind, name, host };
   if (row.user !== undefined && row.user !== '') {
     const user = text(row.user, 'The user');
     if (!USER.test(user)) throw new RemoteConnectionError('The user name is not valid.');

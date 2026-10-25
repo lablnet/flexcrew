@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { RemoteConnection, RemoteKind } from '@flexcrew/core/services/remote/connection.js';
+import { isConnectionEnabled, type RemoteConnection, type RemoteKind } from '@flexcrew/core/services/remote/connection.js';
 import { useTerminalController } from '../contexts/TerminalContext.js';
 import { ipcErrorMessage } from '../lib/ipcError.js';
 
@@ -12,22 +12,30 @@ export interface RemoteForm {
   port: string;
   identityFile: string;
   jumpHost: string;
+  enabled: boolean;
 }
 
-export const EMPTY_REMOTE_FORM: RemoteForm = { kind: 'ssh', name: '', host: '', user: '', port: '', identityFile: '', jumpHost: '' };
+export const EMPTY_REMOTE_FORM: RemoteForm = {
+  kind: 'ssh', name: '', host: '', user: '', port: '', identityFile: '', jumpHost: '', enabled: true,
+};
 
 export const formOf = (connection: RemoteConnection): RemoteForm => ({
   id: connection.id, kind: connection.kind, name: connection.name, host: connection.host, user: connection.user ?? '',
-  port: connection.port ? String(connection.port) : '', identityFile: connection.identityFile ?? '', jumpHost: connection.jumpHost ?? '',
+  port: connection.port ? String(connection.port) : '', identityFile: connection.identityFile ?? '',
+  jumpHost: connection.jumpHost ?? '', enabled: isConnectionEnabled(connection),
 });
 
 /**
- * The saved remote machines: list, add or edit, remove, test, and open a shell on one in the
- * terminal. Every action is the user's click; the host validates all input. A saved password goes
- * from the user's typing to the host and no further: it is not kept here after saving and the host
- * never sends one back (it only says which machines have one). The shell still asks in the terminal.
+ * The saved remote machines: list, add or edit, enable/disable for agents, remove, test, and open
+ * a shell on one in the terminal. Shared by the command-palette dialog and Settings → Remote machines.
+ * A saved password goes from the user's typing to the host and no further: it is not kept here
+ * after saving and the host never sends one back (it only says which machines have one).
  */
-export function useRemoteMachines(open: boolean, onClose: () => void, startChat: (id: string, folder: string) => Promise<void>) {
+export function useRemoteMachines(
+  open: boolean,
+  onClose?: () => void,
+  startChat?: (id: string, folder: string) => Promise<void>,
+) {
   const terminal = useTerminalController();
   const [machines, setMachines] = useState<RemoteConnection[]>([]);
   const [form, setForm] = useState<RemoteForm | null>(null);
@@ -37,15 +45,22 @@ export function useRemoteMachines(open: boolean, onClose: () => void, startChat:
   const [passwords, setPasswords] = useState<{ available: boolean; saved: string[] }>({ available: false, saved: [] });
   /** The machine whose password the user is typing, if any. */
   const [typing, setTyping] = useState<string | null>(null);
+  /** Machine pending delete confirmation in Settings. */
+  const [deleting, setDeleting] = useState<RemoteConnection | null>(null);
+
+  const reload = useCallback(() => {
+    setError(null);
+    void window.agentApi.remotePasswordState().then(setPasswords).catch(() => undefined);
+    void window.agentApi.listRemoteMachines().then(setMachines).catch(failure => setError(ipcErrorMessage(failure, 'The machines could not be loaded.')));
+  }, []);
 
   useEffect(() => {
     if (!open) return;
     setTyping(null);
-    void window.agentApi.remotePasswordState().then(setPasswords).catch(() => undefined);
-    setError(null);
+    setDeleting(null);
     setForm(null);
-    void window.agentApi.listRemoteMachines().then(setMachines).catch(failure => setError(ipcErrorMessage(failure, 'The machines could not be loaded.')));
-  }, [open]);
+    reload();
+  }, [open, reload]);
 
   const guard = useCallback(async (key: string, action: () => Promise<void>) => {
     setBusy(key);
@@ -68,7 +83,23 @@ export function useRemoteMachines(open: boolean, onClose: () => void, startChat:
     });
   }, [form, guard]);
 
-  const remove = useCallback((id: string) => void guard(id, async () => { setMachines(await window.agentApi.deleteRemoteMachine(id)); }), [guard]);
+  const toggleEnabled = useCallback((machine: RemoteConnection, enabled: boolean) => void guard(machine.id, async () => {
+    setMachines(await window.agentApi.saveRemoteMachine({ ...machine, enabled }));
+  }), [guard]);
+
+  const browseKeyFile = useCallback(async () => {
+    const picked = await window.agentApi.pickQAFile('Select SSH private key file');
+    if (picked) setForm(current => (current ? { ...current, identityFile: picked } : current));
+  }, []);
+
+  const remove = useCallback((id: string) => void guard(id, async () => {
+    setMachines(await window.agentApi.deleteRemoteMachine(id));
+    setDeleting(current => (current?.id === id ? null : current));
+  }), [guard]);
+
+  const confirmRemove = useCallback(() => {
+    if (deleting) remove(deleting.id);
+  }, [deleting, remove]);
 
   const test = useCallback((id: string) => void guard(id, async () => {
     setNotes(current => ({ ...current, [id]: 'Testing…' }));
@@ -87,21 +118,28 @@ export function useRemoteMachines(open: boolean, onClose: () => void, startChat:
     setNotes(current => ({ ...current, [id]: 'Password forgotten.' }));
   }), [guard]);
 
-  /** Type the machine's shell line into the terminal (the user's click is the command). */
   /** Start a Code chat in `folder` on the machine; the host checks the folder there first. */
-  const startRemoteChat = useCallback((id: string, folder: string) => void guard(id, async () => {
-    await startChat(id, folder);
-    onClose();
-  }), [guard, startChat, onClose]);
+  const startRemoteChat = useCallback((id: string, folder: string) => {
+    if (!startChat) return;
+    void guard(id, async () => {
+      await startChat(id, folder);
+      onClose?.();
+    });
+  }, [guard, startChat, onClose]);
 
   const openShell = useCallback((id: string) => void guard(id, async () => {
     if (!terminal?.run) throw new Error('Open a Code or Cowork chat to use its terminal.');
     const line = await window.agentApi.remoteShellLine(id);
     await terminal.run(line);
-    onClose();
+    onClose?.();
   }), [guard, terminal, onClose]);
 
-  return { machines, form, setForm, busy, notes, error, save, remove, test, openShell, startRemoteChat, canOpenShell: !!terminal?.run, passwords, typing, setTyping, savePassword, forgetPassword };
+  return {
+    machines, form, setForm, busy, notes, error, reload,
+    save, remove, deleting, setDeleting, confirmRemove,
+    toggleEnabled, browseKeyFile, test, openShell, startRemoteChat,
+    canOpenShell: !!terminal?.run, passwords, typing, setTyping, savePassword, forgetPassword,
+  };
 }
 
 export type RemoteMachinesController = ReturnType<typeof useRemoteMachines>;

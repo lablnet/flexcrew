@@ -5,7 +5,7 @@
  * read once with one command and remembered for the machine's address.
  */
 import type { RemoteConnection } from '@flexcrew/core/services/remote/connection.js';
-import { connectionAddressKey } from '@flexcrew/core/services/remote/connection.js';
+import { connectionAddressKey, isConnectionEnabled } from '@flexcrew/core/services/remote/connection.js';
 import { findMachine, type ServerMachine, type ServerMachineTarget, type ServerMachines } from '@flexcrew/core/services/server/machines.js';
 
 export interface ServerMachinesDeps {
@@ -44,10 +44,10 @@ export function createServerMachines(deps: ServerMachinesDeps): ServerMachines {
 
   return {
     async list() {
-      return (await deps.connections()).map(describe);
+      return (await deps.connections()).filter(isConnectionEnabled).map(describe);
     },
     async resolve(nameOrId) {
-      const found = findMachine(await deps.connections(), nameOrId);
+      const found = findMachine((await deps.connections()).filter(isConnectionEnabled), nameOrId);
       if (!found) throw new Error(`There is no saved machine called "${nameOrId.slice(0, 60)}".`);
       return target(found);
     },

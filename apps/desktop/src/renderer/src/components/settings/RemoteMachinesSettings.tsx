@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { FolderOpen, KeyRound, Pencil, Plus, Server, Trash2, Wifi } from 'lucide-react';
+import { Activity, FolderOpen, KeyRound, Pencil, Plus, Server, Trash2, Wifi } from 'lucide-react';
 import { Button } from '@lablnet/ui';
 import { ConfirmDialog } from '@flexcrew/ui';
 import { isConnectionEnabled, type RemoteConnection } from '@flexcrew/core/services/remote/connection.js';
 import { EMPTY_REMOTE_FORM, formOf, useRemoteMachines } from '../../hooks/useRemoteMachines.js';
+import { useLogWatches } from '../../hooks/useLogWatches.js';
 import { SettingsCard, SettingsPageHeader } from './SettingsCard.js';
 import { SettingsSwitch } from './ModelList.js';
 
@@ -35,10 +36,12 @@ function addressLabel(machine: RemoteConnection): string {
   return `${machine.user ? `${machine.user}@` : ''}${machine.host}${machine.port ? `:${machine.port}` : ''}`;
 }
 
-/** Settings → Remote machines: view, add, edit, test, delete, and enable/disable machines for agents. */
-export function RemoteMachinesSettings() {
+/** Settings → Remote machines: view, add, edit, test, delete, enable/disable machines, and manage active log watches. */
+export function RemoteMachinesSettings({ onClose }: { onClose?: () => void }) {
   const rm = useRemoteMachines(true);
+  const logWatches = useLogWatches(true, onClose);
   const { form, setForm } = rm;
+  const activeWatchCount = logWatches.watches.filter(({ watch }) => watch.enabled).length;
 
   return (
     <div className="space-y-6">
@@ -187,6 +190,7 @@ export function RemoteMachinesSettings() {
               const enabled = isConnectionEnabled(machine);
               const isBusy = rm.busy === machine.id;
               const hasPassword = rm.passwords.saved.includes(machine.id);
+              const machineWatchCount = logWatches.watches.filter(({ watch }) => watch.machineId === machine.id && watch.enabled).length;
               return (
                 <li key={machine.id} className="p-5">
                   <div className="flex flex-wrap items-start justify-between gap-3">
@@ -198,6 +202,11 @@ export function RemoteMachinesSettings() {
                         </span>
                         {hasPassword && (
                           <span className="rounded-full bg-brand/15 px-2 py-0.5 text-[11px] font-medium text-brand-lighter">Keyring password</span>
+                        )}
+                        {machineWatchCount > 0 && (
+                          <span className="rounded-full bg-indigo-500/15 px-2 py-0.5 text-[11px] font-medium text-indigo-300">
+                            {machineWatchCount} {machineWatchCount === 1 ? 'log watch' : 'log watches'}
+                          </span>
                         )}
                       </div>
                       <p className="m-0 mt-1 truncate font-mono text-xs text-subtle" title={addressLabel(machine)}>{addressLabel(machine)}</p>
@@ -250,6 +259,85 @@ export function RemoteMachinesSettings() {
                     />
                   )}
                   {rm.notes[machine.id] && <p className="m-0 mt-2 text-xs text-subtle">{rm.notes[machine.id]}</p>}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </SettingsCard>
+
+      <SettingsCard
+        icon={Activity}
+        title="Log watches & alerts"
+        description={
+          logWatches.watches.length === 0 && logWatches.alerts.length === 0
+            ? 'Runs automatically while FlexCrew is open without using AI models.'
+            : `${activeWatchCount} active of ${logWatches.watches.length} ${logWatches.watches.length === 1 ? 'watch' : 'watches'} · ${logWatches.alerts.length} open ${logWatches.alerts.length === 1 ? 'alert' : 'alerts'}`
+        }
+      >
+        {logWatches.error && (
+          <div className="p-5">
+            <p role="alert" className="m-0 text-xs text-amber-300">{logWatches.error}</p>
+          </div>
+        )}
+        {logWatches.alerts.length > 0 && (
+          <div className="space-y-2 p-5">
+            <p className="m-0 text-xs font-semibold uppercase tracking-wide text-subtle">Recent alerts</p>
+            <ul aria-label="Log watch alerts" className="m-0 flex list-none flex-col gap-2 p-0">
+              {logWatches.alerts.map(({ alert, row }) => (
+                <li key={alert.id} className="rounded-xl border border-amber-400/20 bg-amber-400/[0.04] p-3.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <div className="min-w-0 flex-1">
+                      <p className="m-0 truncate text-sm font-medium text-white" title={row.title}>{row.title}</p>
+                      <p className="m-0 text-xs text-subtle">{row.detail}</p>
+                    </div>
+                    <Button variant="primary" size="sm" disabled={!row.canLookInto || logWatches.busy === alert.id} title={row.lookIntoTitle} onClick={() => logWatches.lookInto(alert)}>
+                      Look into it
+                    </Button>
+                    <Button variant="outline" size="sm" disabled={logWatches.busy === alert.id} onClick={() => logWatches.dismiss(alert.id)}>
+                      Dismiss
+                    </Button>
+                  </div>
+                  <pre className="m-0 mt-2 max-h-32 overflow-auto whitespace-pre-wrap break-all rounded-lg bg-surface-code p-2.5 font-mono text-xs text-white/80">{row.lines}</pre>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+        {logWatches.watches.length === 0 ? (
+          <div className="p-5 text-sm text-subtle">
+            No log watches yet. In a Code or Cowork chat, ask for example &ldquo;tell me when nginx on my web server logs an error&rdquo;.
+          </div>
+        ) : (
+          <ul aria-label="Active log watches" className="m-0 list-none divide-y divide-white/[0.06] p-0">
+            {logWatches.watches.map(({ watch, row }) => {
+              const isBusy = logWatches.busy === watch.id;
+              return (
+                <li key={watch.id} className="p-5">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <div className={`min-w-0 flex-1 ${watch.enabled ? '' : 'opacity-60'}`}>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="m-0 truncate text-sm font-medium text-white" title={row.title}>{row.title}</p>
+                        <span className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${watch.enabled ? 'bg-emerald-500/15 text-emerald-300' : 'bg-white/[0.06] text-subtle'}`}>
+                          {watch.enabled ? 'Active' : 'Paused'}
+                        </span>
+                      </div>
+                      <p className="m-0 mt-1 truncate text-xs text-subtle" title={row.phrases}>{row.phrases}</p>
+                      <p className={`m-0 mt-0.5 text-xs ${row.status.tone === 'warning' ? 'text-amber-300' : 'text-subtle-dim'}`}>{row.status.text}</p>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <SettingsSwitch
+                        label={`${row.toggleLabel} ${row.title}`}
+                        checked={watch.enabled}
+                        disabled={isBusy}
+                        onChange={next => logWatches.setEnabled(watch.id, next)}
+                      />
+                      <Button variant="outline" size="sm" disabled={isBusy} aria-label={row.removeLabel} onClick={() => logWatches.remove(watch.id)}>
+                        <Trash2 className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+                        Remove
+                      </Button>
+                    </div>
+                  </div>
                 </li>
               );
             })}

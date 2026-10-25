@@ -118,7 +118,7 @@ export function SettingsPage({ initialSection, chatHistory, snapshot, error, pro
             {error && <InlineError title="Couldn’t load settings" message={error} onRetry={onReload} retryLabel="Retry loading settings" />}
             {section === 'appearance' && <AppearanceSettings />}
             {section === 'history' && <ChatHistorySettings {...chatHistory} />}
-            {section === 'remote-machines' && <RemoteMachinesSettings />}
+            {section === 'remote-machines' && <RemoteMachinesSettings onClose={leave} />}
             {!snapshot && !error && !SNAPSHOT_FREE_SECTIONS.has(section) && <SkeletonList rows={4} rowClassName="h-20" label="Loading settings" />}
             {snapshot && !SNAPSHOT_FREE_SECTIONS.has(section) && (section === 'providers' ? <>
               {snapshot.preferences.privateMode ? <p className="text-sm text-subtle">Private mode uses the verified local model selected in Privacy. Turn private mode off before editing providers or connecting cloud CLI agents.</p> : <>

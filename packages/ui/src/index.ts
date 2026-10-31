@@ -4,13 +4,21 @@ export * from './theme/themes.js';
 export * from './theme/themeStorage.js';
 export * from './theme/themeShare.js';
 export * from './theme/themeController.js';
+export * from './theme/displayPrefs.js';
+export * from './theme/displayController.js';
 
 // Pure helpers.
 export * from './lib/roving.js';
 export * from './lib/commandPalette.js';
+export * from './lib/download.js';
+export * from './lib/sessionGroups.js';
+export * from './lib/settingsNav.js';
 
 // Behaviour hooks.
 export * from './hooks/useTheme.js';
+export * from './hooks/useThemeEditor.js';
+export * from './hooks/useDisplayPrefs.js';
+export * from './hooks/usePersistedFlag.js';
 export * from './hooks/useContextMenu.js';
 export * from './hooks/useRadioGroupKeys.js';
 export * from './hooks/useDismissOnOutsideClick.js';
@@ -32,7 +40,12 @@ export * from './components/shell/ModeSelect.js';
 export * from './components/shell/PageHeader.js';
 export * from './components/shell/RailButton.js';
 export * from './components/shell/SessionRow.js';
+export * from './components/shell/ShellRailFrame.js';
 export * from './components/shell/SidebarNavItem.js';
+
+// Shared settings building blocks.
+export * from './components/settings/AppearanceSettings.js';
+export * from './components/settings/SettingsLayout.js';
 
 // Chat: message rendering stack shared by desktop and web. Hosts plug capabilities in via ChatHostProvider.
 export * from './chat/contexts/ChatHostContext.js';

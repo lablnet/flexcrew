@@ -1,0 +1,131 @@
+import { useState } from 'react';
+import { Check, Plug, Plus, Trash2 } from 'lucide-react';
+
+export interface WebConnectorEntry {
+  id: string;
+  name: string;
+  transport: 'http' | 'sse';
+  url: string;
+  enabled: boolean;
+}
+
+const STORAGE_KEY = 'flexcrew.web.connectors.v1';
+
+const PRESETS: ReadonlyArray<{ name: string; transport: 'http' | 'sse'; url: string; hint: string }> = [
+  { name: 'GitHub MCP', transport: 'http', url: 'https://api.githubcopilot.com/mcp/', hint: 'Repos, PRs, issues, code search' },
+  { name: 'Linear MCP', transport: 'sse', url: 'https://mcp.linear.app/sse', hint: 'Issues, projects, cycles' },
+  { name: 'Notion MCP', transport: 'http', url: 'https://mcp.notion.com/mcp', hint: 'Pages, databases, search' },
+];
+
+function loadConnectors(): WebConnectorEntry[] {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY);
+    return raw ? (JSON.parse(raw) as WebConnectorEntry[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveConnectors(items: WebConnectorEntry[]): void {
+  try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(items)); } catch { /* ignore */ }
+}
+
+/** Settings → Connectors: hosted HTTP/SSE MCP connector configuration. */
+export function WebConnectorsSection() {
+  const [items, setItems] = useState<WebConnectorEntry[]>(loadConnectors);
+  const [name, setName] = useState('');
+  const [url, setUrl] = useState('');
+  const [transport, setTransport] = useState<'http' | 'sse'>('http');
+
+  const persist = (next: WebConnectorEntry[]) => {
+    setItems(next);
+    saveConnectors(next);
+  };
+
+  const add = (entry: Omit<WebConnectorEntry, 'id' | 'enabled'>) => {
+    if (!entry.name.trim() || !entry.url.trim()) return;
+    persist([...items, { id: crypto.randomUUID(), name: entry.name.trim(), url: entry.url.trim(), transport: entry.transport, enabled: true }]);
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-start gap-4">
+        <div className="rounded-2xl bg-brand/10 p-3 ring-1 ring-brand/20">
+          <Plug className="h-6 w-6 text-brand-lighter" />
+        </div>
+        <div>
+          <h2 className="m-0 text-xl font-semibold text-white">Connectors & MCP</h2>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Connect remote HTTP/SSE MCP servers to give web agents access to your tools and SaaS workspaces.
+          </p>
+        </div>
+      </div>
+
+      <section className="rounded-2xl border border-white/10 bg-white/[0.02] p-5 space-y-3">
+        <h3 className="m-0 text-sm font-semibold text-white">Add remote MCP server</h3>
+        <div className="grid gap-3 sm:grid-cols-3">
+          <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Name (e.g. GitHub)"
+            className="rounded-lg border border-white/10 bg-surface-input px-3 py-2 text-sm text-white outline-none focus:border-brand" />
+          <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://..."
+            className="rounded-lg border border-white/10 bg-surface-input px-3 py-2 text-sm text-white outline-none focus:border-brand" />
+          <div className="flex gap-2">
+            <select value={transport} onChange={(e) => setTransport(e.target.value === 'sse' ? 'sse' : 'http')}
+              className="rounded-lg border border-white/10 bg-surface-input px-2.5 py-2 text-sm text-white outline-none">
+              <option value="http">HTTP</option>
+              <option value="sse">SSE</option>
+            </select>
+            <button type="button" onClick={() => { add({ name, url, transport }); setName(''); setUrl(''); }}
+              className="flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border-0 bg-brand px-3 py-2 text-xs font-medium text-brand-on hover:bg-brand-hover">
+              <Plus className="h-3.5 w-3.5" /> Add
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <section className="space-y-2">
+        <h3 className="m-0 text-xs font-medium uppercase tracking-wide text-subtle-dim">Quick presets</h3>
+        <div className="grid gap-3 sm:grid-cols-3">
+          {PRESETS.map((preset) => {
+            const added = items.some((i) => i.url === preset.url);
+            return (
+              <div key={preset.name} className="flex flex-col justify-between gap-3 rounded-xl border border-white/10 bg-white/[0.02] p-3.5">
+                <div>
+                  <p className="m-0 text-sm font-medium text-white">{preset.name}</p>
+                  <p className="m-0 mt-0.5 text-xs text-subtle">{preset.hint}</p>
+                </div>
+                <button type="button" disabled={added} onClick={() => add(preset)}
+                  className="flex w-fit cursor-pointer items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-xs text-white hover:bg-white/10 disabled:opacity-50">
+                  {added ? <><Check className="h-3.5 w-3.5 text-emerald-400" /> Added</> : <><Plus className="h-3.5 w-3.5" /> Connect</>}
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      </section>
+
+      {items.length > 0 && (
+        <section className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.02]">
+          <div className="divide-y divide-white/[0.06]">
+            {items.map((item) => (
+              <div key={item.id} className="flex items-center justify-between gap-3 px-4 py-3">
+                <div className="min-w-0">
+                  <p className="m-0 truncate text-sm font-medium text-white">{item.name} <span className="ml-1 rounded bg-white/10 px-1.5 py-0.5 font-mono text-2xs uppercase text-subtle">{item.transport}</span></p>
+                  <p className="m-0 truncate font-mono text-xs text-subtle-dim">{item.url}</p>
+                </div>
+                <div className="flex shrink-0 items-center gap-3">
+                  <input type="checkbox" aria-label={`Enable ${item.name}`} checked={item.enabled}
+                    onChange={(e) => persist(items.map((x) => x.id === item.id ? { ...x, enabled: e.target.checked } : x))}
+                    className="h-4 w-4 accent-brand" />
+                  <button type="button" aria-label={`Remove ${item.name}`} onClick={() => persist(items.filter((x) => x.id !== item.id))}
+                    className="cursor-pointer rounded-md border-0 bg-transparent p-1.5 text-subtle hover:bg-red-500/15 hover:text-red-300">
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}

@@ -4,8 +4,13 @@ import { RequireAuth } from './components/layout/RequireAuth.js';
 import { useAuth } from './hooks/useAuth.js';
 import { AuthPage } from './pages/AuthPage.js';
 import { ChatPage } from './pages/ChatPage.js';
-import { UpdatePasswordPage } from './pages/UpdatePasswordPage.js';
+import { DataHubPage } from './pages/DataHubPage.js';
+import { DesignPage } from './pages/DesignPage.js';
+import { DiagramPage } from './pages/DiagramPage.js';
+import { FinancePage } from './pages/FinancePage.js';
+import { SchedulesPage } from './pages/SchedulesPage.js';
 import { SettingsPage } from './pages/SettingsPage.js';
+import { UpdatePasswordPage } from './pages/UpdatePasswordPage.js';
 import { WorkspacePage } from './pages/WorkspacePage.js';
 import { WorkspacesPage } from './pages/WorkspacesPage.js';
 
@@ -23,6 +28,11 @@ export function App() {
           <Route element={<AppShell auth={auth} />}>
             <Route path="/" element={<ChatPage />} />
             <Route path="/c/:chatId" element={<ChatPage />} />
+            <Route path="/design" element={<DesignPage />} />
+            <Route path="/diagram" element={<DiagramPage />} />
+            <Route path="/datahub" element={<DataHubPage />} />
+            <Route path="/finance" element={<FinancePage />} />
+            <Route path="/schedules" element={<SchedulesPage />} />
             <Route path="/workspaces" element={<WorkspacesPage />} />
             <Route path="/workspaces/:workspaceId" element={<WorkspacePage />} />
             <Route path="/settings" element={<SettingsPage email={auth.session?.user.email} onAccountDeleted={() => void auth.signOut()} />} />

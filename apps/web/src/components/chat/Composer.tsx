@@ -1,9 +1,11 @@
-import { ArrowUp, File as FileIcon, Image as ImageIcon, Loader2, Paperclip, Square, X } from 'lucide-react';
-import { useRef, type ClipboardEvent, type DragEvent } from 'react';
-import { QueuedMessages, useAutosizeTextarea, type MessageQueueApi } from '@flexcrew/ui';
+import { ArrowUp, File as FileIcon, Image as ImageIcon, Loader2, Mic, MicOff, Paperclip, Square, X } from 'lucide-react';
+import { useCallback, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent } from 'react';
+import { QueuedMessages, SlashCommandMenu, useAutosizeTextarea, type MessageQueueApi, type SlashCommandItem } from '@flexcrew/ui';
 import type { AttachmentsApi } from '../../hooks/useAttachments.js';
 import { useComposer } from '../../hooks/useComposer.js';
+import { useDictation } from '../../hooks/useDictation.js';
 import { formatBytes } from '../../lib/files.js';
+import { matchSlashCommands } from '../../lib/slashCommands.js';
 
 interface ComposerProps {
   processing: boolean;
@@ -19,7 +21,7 @@ interface ComposerProps {
   onStop: () => void;
 }
 
-/** The message box. All input behaviour lives in `useComposer` and `useAttachments`. */
+/** The message box with slash command autocomplete, voice dictation, attachments, and queue support. */
 export function Composer({ processing, blockedReason, attachments, queue, onSend, onSendNow, onStop }: ComposerProps) {
   const composer = useComposer<string>({
     onSend,
@@ -28,7 +30,49 @@ export function Composer({ processing, blockedReason, attachments, queue, onSend
     hasAttachments: attachments.readyIds.length > 0,
   });
   const picker = useRef<HTMLInputElement>(null);
+  const [slashIndex, setSlashIndex] = useState(0);
   useAutosizeTextarea(composer.ref, composer.text, 240);
+
+  const slashMatches = useMemo(() => matchSlashCommands(composer.text), [composer.text]);
+  const showSlashMenu = slashMatches !== null;
+
+  const appendDictation = useCallback((spoken: string) => {
+    composer.setText(composer.text ? `${composer.text} ${spoken}` : spoken);
+  }, [composer]);
+  const dictation = useDictation(appendDictation);
+
+  const selectSlash = useCallback((cmd: SlashCommandItem) => {
+    const suffix = cmd.usage ? ' ' : '';
+    composer.setText(`/${cmd.name}${suffix}`);
+    setSlashIndex(0);
+    composer.ref.current?.focus();
+  }, [composer]);
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (showSlashMenu && slashMatches.length > 0) {
+      if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        setSlashIndex((i) => (i + 1) % slashMatches.length);
+        return;
+      }
+      if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        setSlashIndex((i) => (i - 1 + slashMatches.length) % slashMatches.length);
+        return;
+      }
+      if (event.key === 'Tab') {
+        event.preventDefault();
+        selectSlash(slashMatches[slashIndex] ?? slashMatches[0]);
+        return;
+      }
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        composer.setText('');
+        return;
+      }
+    }
+    composer.onKeyDown(event);
+  };
 
   const onPaste = (event: ClipboardEvent) => {
     const files = [...event.clipboardData.files];
@@ -45,8 +89,16 @@ export function Composer({ processing, blockedReason, attachments, queue, onSend
       onSubmit={(event) => { event.preventDefault(); composer.submit(); }}
       onDrop={onDrop}
       onDragOver={(event) => event.preventDefault()}
-      className="mx-auto flex w-full max-w-4xl flex-col gap-2 px-4 pb-4"
+      className="relative mx-auto flex w-full max-w-4xl flex-col gap-2 px-4 pb-4"
     >
+      {showSlashMenu && (
+        <SlashCommandMenu
+          commands={slashMatches}
+          selectedIndex={Math.min(slashIndex, Math.max(0, slashMatches.length - 1))}
+          onSelect={selectSlash}
+          onHover={setSlashIndex}
+        />
+      )}
       <QueuedMessages queue={queue} onEdit={composer.editQueued} />
       {(attachments.items.length > 0 || attachments.notice) && (
         <div className="flex flex-wrap items-center gap-2">
@@ -71,14 +123,25 @@ export function Composer({ processing, blockedReason, attachments, queue, onSend
           ref={composer.ref}
           rows={1}
           value={composer.text}
-          onChange={(event) => composer.setText(event.target.value)}
-          onKeyDown={composer.onKeyDown}
+          onChange={(event) => { composer.setText(event.target.value); setSlashIndex(0); }}
+          onKeyDown={handleKeyDown}
           onPaste={onPaste}
           disabled={blockedReason !== null}
-          placeholder={blockedReason ?? (queue.waiting ? composer.waitingPlaceholder : 'Message FlexCrew…  (Enter to send, Shift+Enter for a new line)')}
+          placeholder={blockedReason ?? (queue.waiting ? composer.waitingPlaceholder : 'Message FlexCrew…  (/ for commands, @skill, Enter to send)')}
           aria-label="Message"
           className="max-h-60 min-h-6 flex-1 resize-none border-0 bg-transparent text-sm text-white outline-none placeholder:text-subtle-dim"
         />
+        {dictation.supported && (
+          <button
+            type="button"
+            onClick={dictation.toggle}
+            aria-label={dictation.listening ? 'Stop dictation' : 'Start voice dictation'}
+            title={dictation.listening ? 'Stop dictation' : 'Voice dictation'}
+            className={`flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 transition ${dictation.listening ? 'bg-red-500/20 text-red-300' : 'bg-transparent text-subtle hover:text-white'}`}
+          >
+            {dictation.listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
+          </button>
+        )}
         {processing && (
           <button type="button" onClick={onStop} aria-label="Stop" title={queue.items.length > 0 ? 'Stop (queued messages wait until you resume)' : 'Stop'} className="flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-white/15 text-white hover:bg-white/25">
             <Square className="h-3.5 w-3.5 fill-current" />

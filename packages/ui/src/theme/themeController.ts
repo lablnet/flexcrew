@@ -71,6 +71,7 @@ class ThemeController {
   }
 
   private apply(): void {
+    if (typeof document === 'undefined') return;
     const root = document.documentElement;
     for (const [name, value] of Object.entries(deriveThemeVariables(this.seed))) root.style.setProperty(name, value);
     root.classList.toggle('dark', this.seed.mode === 'dark');

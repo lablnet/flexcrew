@@ -1,7 +1,10 @@
-import { useMemo } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import { useNavigate, useOutletContext, useParams } from 'react-router-dom';
-import { rekeyTurnTimer, useMessageQueue, type MessageBranchingApi, type QueuedMessage, type SendOutcome } from '@flexcrew/ui';
+import { rekeyTurnTimer, useMessageQueue, usePersistedFlag, useTheme, type MessageBranchingApi, type QueuedMessage, type SendOutcome } from '@flexcrew/ui';
 import type { ShellContext } from '../components/layout/AppShell.js';
+import { exportChatMarkdown } from '../lib/exportChat.js';
+import { expandSkillMentions } from '../lib/skillExpansion.js';
+import { parseSlashCommand, WEB_SLASH_COMMANDS } from '../lib/slashCommands.js';
 import { useApi } from './useApi.js';
 import { useLoader } from './useAsync.js';
 import { useAttachments } from './useAttachments.js';
@@ -18,8 +21,12 @@ const NEW_CHAT = 'new';
 export function useChatPage() {
   const { chatId } = useParams();
   const navigate = useNavigate();
-  const { chatList } = useOutletContext<ShellContext>();
+  const { chatList, mode, setMode } = useOutletContext<ShellContext>();
+  const theme = useTheme();
   const api = useApi();
+
+  const [notice, setNotice] = useState<string | null>(null);
+  const [dockOpen, setDockOpen] = usePersistedFlag('flexcrew.web.codeDock.open', true);
 
   const keys = useProviderKeys();
   const workspaces = useLoader(() => api.listWorkspaces(), [api]);
@@ -33,6 +40,8 @@ export function useChatPage() {
   const choice = useModelChoice(keys.keys, session.chat?.model);
   const workspace = useWorkspaceChoice(session.chat, workspaces.data ?? [], chatId, (id) => void api.updateChat(chatId!, { workspaceId: id }).then(() => session.refreshChat()));
   const scroller = useStickToBottom<HTMLDivElement>(`${session.messages.length}:${session.streamText.length}`);
+
+  const title = chatList.chats.find((entry) => entry.id === chatId)?.title ?? session.chat?.title ?? 'New chat';
 
   // Editing a sent message and flipping between its versions (the same controls the desktop app offers).
   const branching = useMemo<MessageBranchingApi>(() => ({
@@ -49,7 +58,8 @@ export function useChatPage() {
   /** Hands one message to the server, with the model and workspace chosen at that moment. */
   const dispatch = async (message: QueuedMessage<string>): Promise<SendOutcome> => {
     if (!choice.model || !choice.complete) return 'not-started';
-    const id = await session.send(message.text, { model: choice.model, workspaceId: workspace.value || null, attachmentIds: [...message.attachments] });
+    const expanded = expandSkillMentions(message.text);
+    const id = await session.send(expanded, { model: choice.model, workspaceId: workspace.value || null, attachmentIds: [...message.attachments] });
     return id ? 'started' : 'not-started';
   };
 
@@ -63,15 +73,66 @@ export function useChatPage() {
     interrupt: session.cancel,
   });
 
-  /** Sends or queues the draft with the uploaded files; once accepted, the files travel with the message. */
+  const handleSlashCommand = useCallback((text: string): boolean => {
+    const parsed = parseSlashCommand(text);
+    if (!parsed) return false;
+    setNotice(null);
+    switch (parsed.name) {
+      case 'new':
+        navigate('/');
+        return true;
+      case 'export':
+        exportChatMarkdown(title, session.messages);
+        setNotice('Downloaded conversation as Markdown.');
+        return true;
+      case 'mode':
+        if (parsed.args === 'chat' || parsed.args === 'code' || parsed.args === 'cowork') {
+          setMode(parsed.args);
+          setNotice(`Switched mode to ${parsed.args}.`);
+        } else {
+          setNotice('Usage: /mode <chat|code|cowork>');
+        }
+        return true;
+      case 'theme':
+        if (parsed.args === 'dark' || parsed.args === 'light' || parsed.args === 'system') {
+          theme.setPreference(parsed.args);
+          setNotice(`Theme set to ${parsed.args}.`);
+        } else {
+          setNotice('Usage: /theme <dark|light|system>');
+        }
+        return true;
+      case 'settings':
+        navigate(parsed.args ? `/settings?section=${encodeURIComponent(parsed.args)}` : '/settings');
+        return true;
+      case 'help':
+        setNotice(WEB_SLASH_COMMANDS.map((c) => `/${c.name}`).join(' · ') + ' — Press ⌘K for command palette.');
+        return true;
+      default:
+        return false;
+    }
+  }, [navigate, session.messages, setMode, theme, title]);
+
+  /** Sends or queues the draft with the uploaded files; slash commands execute immediately. */
   const submitWith = (accept: (text: string, attachments: readonly string[]) => boolean) => (text: string): boolean => {
+    if (handleSlashCommand(text)) return true;
+    setNotice(null);
     const accepted = accept(text, attachments.readyIds);
     if (accepted) attachments.clear();
     return accepted;
   };
 
+  const exportMarkdown = useCallback(() => {
+    exportChatMarkdown(title, session.messages);
+  }, [title, session.messages]);
+
   return {
-    title: chatList.chats.find((entry) => entry.id === chatId)?.title ?? session.chat?.title ?? 'New chat',
+    title,
+    mode,
+    notice,
+    clearNotice: () => setNotice(null),
+    dockOpen,
+    toggleDock: () => setDockOpen(!dockOpen),
+    exportMarkdown,
     timerKey: chatId ?? NEW_CHAT,
     session, choice, workspace, workspaces: workspaces.data ?? [], attachments, branching, scroller, queue,
     noModel, blockedReason,

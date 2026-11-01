@@ -53,6 +53,7 @@ export function usePaletteItems(d: PaletteDeps): PaletteItem[] {
       item('Actions', 'record-skill', 'Record a skill…', () => dispatchAppCommand({ type: 'open-skill-recorder' }), { keywords: ['skill', 'record', 'teach', 'narrate', 'screen', 'workflow'] }),
       item('Actions', 'housekeeping', 'Approval rules and specialist branches…', () => dispatchAppCommand({ type: 'open-housekeeping' }), { keywords: ['always allow', 'permissions', 'rules', 'approval', 'worktree', 'branch', 'specialist', 'clean up'] }),
       item('Actions', 'memory', 'Agent memory: what it remembers about this project…', () => dispatchAppCommand({ type: 'open-memory' }), { keywords: ['memory', 'remember', 'notes', 'forget', 'preferences', 'learned'] }),
+      item('Actions', 'log-watches', 'Log watches and alerts…', () => dispatchAppCommand({ type: 'open-log-watches' }), { keywords: ['server', 'monitor', 'alert', 'logs', 'journal'] }),
       item('Actions', 'remote', 'Remote machines (SSH, WSL)…', () => dispatchAppCommand({ type: 'open-remote' }), { keywords: ['ssh', 'wsl', 'server', 'connect', 'shell', 'terminal', 'remote'] }),
       item('Actions', 'reset-layout', 'Close all docked panes', () => dispatchAppCommand({ type: 'reset-layout' }), { keywords: ['pane', 'layout', 'reset', 'dock', 'close', 'code', 'cowork'] }),
       item('Actions', 'race', 'Race models on a task…', () => dispatchAppCommand({ type: 'open-race' }), { keywords: ['compare', 'models', 'parallel', 'code'] }),

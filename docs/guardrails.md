@@ -28,6 +28,7 @@ Per-role policies in `packages/core/src/agent/roles.ts`:
 - **Research** — web + read only
 - **Review** — read + search only
 - **Coding** — full dev toolkit; no `delegate_to_coding`
+- **Remote machines** — Code and Cowork use the server tools on saved machines only; every change and every `server_run` asks through the sensitive `server_change` approval, and machine passwords and private keys are taken out of messages before the model sees them ([Remote machines in Code and Cowork](server-agent.md))
 
 ### 3. Path scope
 

@@ -2,10 +2,15 @@ import { Check, Search, Star } from 'lucide-react';
 import { useState } from 'react';
 import type { ModelOption } from '@flexcrew/core/services/settings/types.js';
 
-export function SettingsSwitch({ checked, disabled, label, onChange }: { checked: boolean; disabled?: boolean; label: string; onChange: (checked: boolean) => void }) {
-  return <button type="button" role="switch" aria-label={label} aria-checked={checked} disabled={disabled} onClick={() => onChange(!checked)}
-    className={`relative h-6 w-11 shrink-0 rounded-full border transition focus-visible:ring-2 focus-visible:ring-indigo-400 disabled:opacity-40 ${checked ? 'bg-indigo-500 border-indigo-400' : 'bg-white/10 border-white/10'}`}>
-    <span className={`absolute top-0.5 h-[18px] w-[18px] rounded-full bg-solid shadow transition-all ${checked ? 'left-[23px]' : 'left-0.5'}`} />
+/**
+ * On/off switch for settings. The track is 44 x 24 with a 1px border, so the knob (18px) sits in a
+ * 42 x 22 box: 2px from every edge when off, and moved by exactly 20px when on, so it is centred
+ * at both ends.
+ */
+export function SettingsSwitch({ checked, disabled, label, title, onChange }: { checked: boolean; disabled?: boolean; label: string; title?: string; onChange: (checked: boolean) => void }) {
+  return <button type="button" role="switch" aria-label={label} title={title} aria-checked={checked} disabled={disabled} onClick={() => onChange(!checked)}
+    className={`relative h-6 w-11 shrink-0 cursor-pointer rounded-full border transition-colors focus-visible:ring-2 focus-visible:ring-indigo-400 disabled:cursor-default disabled:opacity-40 ${checked ? 'bg-indigo-500 border-indigo-400' : 'bg-white/10 border-white/10'}`}>
+    <span aria-hidden="true" className={`absolute left-0.5 top-0.5 h-[18px] w-[18px] rounded-full bg-solid shadow transition-transform ${checked ? 'translate-x-5' : 'translate-x-0'}`} />
   </button>;
 }
 

@@ -2,7 +2,7 @@ import { LocalAgentsPanel } from './LocalAgentsPanel.js';
 import { PrivacySettings } from './PrivacySettings.js';
 import { CodeIndexSettings } from './CodeIndexSettings.js';
 import { Button } from '@lablnet/ui';
-import { ArrowLeft, Cpu, Plug, Blocks, Settings2, Sparkles, ShieldCheck, Globe, Monitor, Server, Paintbrush, Search, History, AudioLines, Smile, TrendingUp } from 'lucide-react';
+import { ArrowLeft, Cpu, Plug, Blocks, Settings2, Sparkles, ShieldCheck, Globe, Monitor, Server, HardDrive, Paintbrush, Search, History, AudioLines, Smile, TrendingUp } from 'lucide-react';
 import type { SettingsSnapshot } from '@flexcrew/core/services/settings/types.js';
 import { ProviderSettings } from './ProviderSettings.js';
 import { IntegrationSettings } from './IntegrationSettings.js';
@@ -16,6 +16,7 @@ import { ChatHistorySettings } from './ChatHistorySettings.js';
 import { VoiceSettings } from './VoiceSettings.js';
 import { CrewSettings } from './CrewSettings.js';
 import { MarketDataSettings } from './MarketDataSettings.js';
+import { RemoteMachinesSettings } from './RemoteMachinesSettings.js';
 import { ConfirmDialog, InlineError, SkeletonList } from '@flexcrew/ui';
 import { useSettingsPage } from '../../hooks/useSettingsPage.js';
 import { filterNavGroups } from '../../lib/settingsNav.js';
@@ -45,6 +46,7 @@ const groups = [
     { id: 'plugins', name: 'Plugins', icon: Blocks },
     { id: 'skills', name: 'Skills', icon: Sparkles },
     { id: 'connectors', name: 'Connectors', icon: Plug },
+    { id: 'remote-machines', name: 'Remote machines', icon: HardDrive },
     { id: 'virtual-machines', name: 'Virtual machines', icon: Server },
   ] },
 ] as const;
@@ -53,7 +55,7 @@ const groups = [
 export const settingsSections = groups.flatMap(g => g.items.map(i => ({ id: i.id, name: i.name })));
 
 /** Sections that don't need the settings snapshot, so they render immediately. */
-const SNAPSHOT_FREE_SECTIONS: ReadonlySet<string> = new Set(['appearance', 'history']);
+const SNAPSHOT_FREE_SECTIONS: ReadonlySet<string> = new Set(['appearance', 'history', 'remote-machines']);
 
 export type SectionId = typeof groups[number]['items'][number]['id'];
 
@@ -116,6 +118,7 @@ export function SettingsPage({ initialSection, chatHistory, snapshot, error, pro
             {error && <InlineError title="Couldn’t load settings" message={error} onRetry={onReload} retryLabel="Retry loading settings" />}
             {section === 'appearance' && <AppearanceSettings />}
             {section === 'history' && <ChatHistorySettings {...chatHistory} />}
+            {section === 'remote-machines' && <RemoteMachinesSettings onClose={leave} />}
             {!snapshot && !error && !SNAPSHOT_FREE_SECTIONS.has(section) && <SkeletonList rows={4} rowClassName="h-20" label="Loading settings" />}
             {snapshot && !SNAPSHOT_FREE_SECTIONS.has(section) && (section === 'providers' ? <>
               {snapshot.preferences.privateMode ? <p className="text-sm text-subtle">Private mode uses the verified local model selected in Privacy. Turn private mode off before editing providers or connecting cloud CLI agents.</p> : <>

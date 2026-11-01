@@ -11,6 +11,7 @@ Start with **[Agent skills: getting started](skills.md)** for the built-in libra
 
 - **[Code workspace](code-workspace.md)** — everything around a Code or Cowork chat: several chats working at once, a worktree per chat, racing models on a task, nested chats, specialists (parallel, background, your own), permission modes including Plan and Auto, the terminal, panes beside the chat, Changes and `/code-review`, pull requests with Auto-fix, the Tests pane, timeline and fork, agent memory, spending limits, and `flexcrew://` links.
 - **[Remote machines (SSH, WSL)](remote-sessions.md)** — Code chats that work in a folder on another machine.
+- **[Remote machines in Code and Cowork](server-agent.md)**: save a machine from the chat, look after its services, packages, logs and config files, and log watches that alert you.
 - **[Desktop settings](desktop-settings.md)** — what each Settings section controls.
 - **[Finance](finance.md)** — cash analysis workspaces, imports, budgets, scenarios, records editing, investment holdings with live prices and exchange rates, and agent proposals.
 - **[Import chats from ChatGPT and Claude](chat-import.md)**, bringing your exported conversations into the Chat tab.

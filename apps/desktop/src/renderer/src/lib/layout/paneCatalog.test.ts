@@ -6,10 +6,9 @@ describe('pane catalog', () => {
   it('offers Code chats the project panes and Cowork chats the schedule, never the other way round', () => {
     const code = launchablePanes('code').map(entry => entry.id);
     const cowork = launchablePanes('cowork').map(entry => entry.id);
-    expect(code).toEqual(expect.arrayContaining(['explorer', 'project', 'tests', 'timeline', 'sidechat']));
+    expect(code).toEqual(expect.arrayContaining(['explorer', 'project', 'tests', 'timeline', 'sidechat', 'deliverables']));
     expect(code).not.toContain('schedule');
     expect(cowork).toEqual(expect.arrayContaining(['explorer', 'schedule', 'deliverables', 'sidechat']));
-    expect(code).not.toContain('deliverables');
     for (const pane of ['project', 'tests', 'timeline']) expect(cowork).not.toContain(pane);
   });
 

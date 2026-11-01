@@ -119,6 +119,7 @@ export function AgentChatPage({
         onConnectFolders={onConnectFolders}
         previewOpen={showPreview}
         onTogglePreview={togglePreview}
+        deliverablesCount={deliverables.length}
         remote={remote}
       />
 

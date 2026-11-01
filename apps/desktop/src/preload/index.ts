@@ -300,6 +300,8 @@ const agentApi = {
   cancelQA: (id: string): void => {
     void ipcRenderer.invoke('agent:qa-cancel', id);
   },
+  pickQAFile: (title?: string): Promise<string | null> =>
+    ipcRenderer.invoke('agent:qa-pick-file', title),
   getState: (): Promise<DesktopAgentState | null> => ipcRenderer.invoke('agent:get-state'),
   getVmStatus: (): Promise<DesktopAgentState['vmStatus']> => ipcRenderer.invoke('settings:vm-status'),
   getNativeRuntime: () => ipcRenderer.invoke('settings:native-runtime'),
@@ -370,6 +372,22 @@ const agentApi = {
   testRemoteMachine: (id: string): Promise<{ ok: true } | { ok: false; reason: string }> => ipcRenderer.invoke('remote:test', id),
   startRemoteChat: (id: string, folder: string): Promise<DesktopAgentState | null> => ipcRenderer.invoke('remote:start-chat', id, folder),
   remoteShellLine: (id: string): Promise<string> => ipcRenderer.invoke('remote:shell-line', id),
+  // Log watches (Server mode).
+  listLogWatches: (): Promise<import('../shared/types/server.js').LogWatchesView> => ipcRenderer.invoke('server:watches'),
+  setLogWatchEnabled: (id: string, enabled: boolean): Promise<import('../shared/types/server.js').LogWatchesView> => ipcRenderer.invoke('server:watch-enabled', id, enabled),
+  removeLogWatch: (id: string): Promise<import('../shared/types/server.js').LogWatchesView> => ipcRenderer.invoke('server:watch-remove', id),
+  dismissLogWatchAlert: (id: string): Promise<import('../shared/types/server.js').LogWatchesView> => ipcRenderer.invoke('server:alert-dismiss', id),
+  onLogWatchesChanged: (callback: () => void) => {
+    const listener = () => callback();
+    ipcRenderer.on('server:watches-changed', listener);
+    return () => ipcRenderer.removeListener('server:watches-changed', listener);
+  },
+  /** A log watch notification was clicked: show the watches. */
+  onOpenLogWatches: (callback: () => void) => {
+    const listener = () => callback();
+    ipcRenderer.on('server:open-watches', listener);
+    return () => ipcRenderer.removeListener('server:open-watches', listener);
+  },
   designComparePicture: (id: string, side: 'design' | 'build'): Promise<string | null> => ipcRenderer.invoke('design-compare:image', id, side),
   backgroundTaskOutput: (taskId: string): Promise<string> => ipcRenderer.invoke('tasks:output', taskId),
   subagentDetail: (id: string): Promise<import('@flexcrew/core/types/subagent.js').SubagentDetail | null> => ipcRenderer.invoke('subagents:detail', id),

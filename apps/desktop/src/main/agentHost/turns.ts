@@ -68,6 +68,18 @@ import type { AgentInstance } from '@flexcrew/core/types/agent_instance.js';
 import type { SideChatUpdate } from '../../shared/types/sideChat.js';
 import { PLAN_MODE_DENIAL, canAlwaysAllow, permissionModeDecision } from '@flexcrew/core/services/agent/approvalPolicy.js';
 import { closeAppControlForOwner } from '@flexcrew/core/services/appControl/runtime.js';
+import { redactPasswordShare, removedSecretNoticeFor, type RedactedMessage } from '@flexcrew/core/services/server/passwordShare.js';
+import { removedSecrets } from '../server/removedSecrets.js';
+
+/**
+ * A machine password or private key in a message never reaches the model or the chat history
+ * (`docs/server-agent.md`): it is taken out and `******` sent in its place. A slash command is not
+ * a message and is left alone. Returns what to send, and what was taken out.
+ */
+function withoutSecrets(text: string): RedactedMessage {
+  if (text.trimStart().startsWith('/')) return { text, passwords: [], privateKeys: 0 };
+  return redactPasswordShare(text);
+}
 
 export interface SideTurn {
   /** The Side Chat tab this turn belongs to; its approvals and questions show in that tab. */
@@ -425,6 +437,9 @@ export function createDesktopTurns({
       timestamp: new Date().toISOString(),
       attachments: savedAttachments.length > 0 ? savedAttachments : undefined,
     });
+    // A password or key was taken out of this message (`withoutSecrets`): say so under it.
+    const removedNotice = removedSecretNoticeFor(trimmed);
+    if (removedNotice) append({ id: `${userMessageId}-secret`, role: 'system', content: removedNotice, kind: 'text', timestamp: new Date().toISOString() });
 
     const startTime = Date.now();
 
@@ -782,8 +797,13 @@ export function createDesktopTurns({
      * failed or was stopped, and such a message must not be offered again.
      */
     sendUserMessage: async (text: string, staged?: StagedAttachmentInput[], attachments?: MessageAttachment[]) => {
+      const clean = withoutSecrets(text);
       let accepted = false;
-      await trackTurn(() => runTurn(text, staged, attachments, undefined, undefined, undefined, () => { accepted = true; }));
+      await trackTurn(() => runTurn(clean.text, staged, attachments, undefined, undefined, undefined, () => {
+        accepted = true;
+        // Kept for what the user meant (a machine the agent saves from this message), never for the model.
+        if (clean.passwords.length) removedSecrets.keep(session.config?.sessionName ?? 'default', clean.passwords);
+      }));
       return accepted;
     },
     /**
@@ -794,14 +814,19 @@ export function createDesktopTurns({
     steer(id: string, text: string): boolean {
       const agent = session.boot?.agent;
       if (!agent || !processing || sideTurnActive || localToolTurn || commandTurn) return false;
-      return addSteering(agent, { id, text });
+      const clean = withoutSecrets(text);
+      if (clean.passwords.length) removedSecrets.keep(session.config?.sessionName ?? 'default', clean.passwords);
+      return addSteering(agent, { id, text: clean.text });
     },
     /** Take back a message added to the running turn that the agent has not taken yet. */
     withdrawSteer(id: string): boolean {
       const agent = session.boot?.agent;
       return !!agent && withdrawSteering(agent, id);
     },
-    sendSideMessage: (text: string, side: SideTurn, attachments?: MessageAttachment[]) => runTurn(text, undefined, attachments, side),
+    sendSideMessage: (text: string, side: SideTurn, attachments?: MessageAttachment[]) => {
+      // A side chat never saves machines: what is taken out is only dropped.
+      return runTurn(withoutSecrets(text).text, undefined, attachments, side);
+    },
     editMessage,
     interruptAgent,
     requestCoworkFolderPermission,

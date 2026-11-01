@@ -22,7 +22,9 @@ export type AppCommand =
   /** Open the browser pane of the current chat (it shows the page the agent is using). */
   | { type: 'open-browser' }
   /** Show a pane in the dock beside the chat (Code and Cowork chats), or bring it to the front. */
-  | { type: 'open-pane'; pane: 'browser' | 'plan' | 'tasks' | 'tests' | 'terminal' | 'files' | 'changes' | 'timeline' | 'subagent' | 'project' | 'explorer' | 'context' | 'schedule' | 'sidechat' }
+  | { type: 'open-pane'; pane: 'browser' | 'plan' | 'tasks' | 'tests' | 'terminal' | 'files' | 'changes' | 'timeline' | 'subagent' | 'project' | 'explorer' | 'context' | 'schedule' | 'sidechat' | 'deliverables' }
+  /** Open the Artifacts / Deliverables preview pane in Chat mode. */
+  | { type: 'open-artifacts' }
   /** Open or close the panel beside the chat (what it holds is kept). */
   | { type: 'toggle-panel' }
   /** Record a skill by doing a task while narrating it. */
@@ -37,6 +39,8 @@ export type AppCommand =
   | { type: 'open-memory' }
   /** Open the saved remote machines (SSH, WSL). */
   | { type: 'open-remote' }
+  /** Open the log watches on the saved machines and their alerts (Server mode). */
+  | { type: 'open-log-watches' }
   /** Show the chat's worktree (or its project folder) in the file manager. */
   | { type: 'reveal-folder' }
   /** Close every pane of this chat's dock (and the windows panes were popped out into). */

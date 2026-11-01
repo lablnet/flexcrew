@@ -64,6 +64,11 @@ import { createNestedSessionHost } from './sessions/nestedSessionHost.js';
 import { setNestedSessionStarter } from '@flexcrew/core/services/sessions/nestedSession.js';
 import { recentTranscript } from '@flexcrew/core/services/sessions/sessionDirectory.js';
 import { createRemoteChats } from './remote/remoteChats.js';
+import { createServerMachines } from './server/serverMachines.js';
+import { removedSecrets } from './server/removedSecrets.js';
+import { setServerMachines } from '@flexcrew/core/services/server/machines.js';
+import { homeFolderOf } from '@flexcrew/core/services/server/machineHome.js';
+import { serverShellForConnection } from '@flexcrew/core/services/server/serverShell.js';
 import { remoteHost } from './remote/remoteHost.js';
 import { createPullRequestHost } from './git/pullRequestHost.js';
 import type { PullRequestDeps } from '@flexcrew/core/services/git/pullRequestService.js';
@@ -644,6 +649,19 @@ startPullRequestMonitor(pullRequests);
 
 /** Chats that have their own model (race candidates); every other chat uses the default from Settings. */
 const remoteChats = createRemoteChats(join(getFlexCrewHome(), 'remote-chats.json'), getFlexCrewHome());
+/**
+ * The saved machines the server tools work on (`docs/server-agent.md`): found by name, saved after
+ * the user approves it in the chat, each in the signed-in user's home there.
+ */
+const serverMachines = createServerMachines({
+  connections: () => remoteHost.list(),
+  home: connection => homeFolderOf(serverShellForConnection(connection)),
+  save: input => remoteHost.save(input),
+  test: id => remoteHost.test(id),
+  takeChatPassword: chat => removedSecrets.take(chat),
+  savePassword: async (id, password) => { await remoteHost.setPassword(id, password); },
+});
+setServerMachines(serverMachines);
 /** Which project each chat belongs to, for the chat list (rules in `sessions/chatPlacesHost.ts`, adapters in `sessions/chatPlacesRuntime.ts`). */
 const chatPlaces = createChatPlaces({
   worktrees: () => worktreeIndex.entries(),

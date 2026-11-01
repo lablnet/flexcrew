@@ -1,40 +1,8 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { downloadCsv, downloadJson } from '@flexcrew/ui';
-
-export interface WebDataset {
-  id: string;
-  name: string;
-  description: string;
-  columns: string[];
-  rows: Array<Record<string, string>>;
-  updatedAt: string;
-}
-
-const STORAGE_KEY = 'flexcrew.web.datahub.v1';
-
-const SAMPLE_DATASET: WebDataset = {
-  id: 'sample-models',
-  name: 'LLM Pricing Reference',
-  description: 'Sample dataset — import any CSV or JSON file to create your own.',
-  columns: ['Provider', 'Model', 'Context', 'Tier'],
-  rows: [
-    { Provider: 'OpenAI', Model: 'gpt-4o', Context: '128K', Tier: 'Flagship' },
-    { Provider: 'Anthropic', Model: 'claude-sonnet-4', Context: '200K', Tier: 'Flagship' },
-    { Provider: 'Google', Model: 'gemini-2.5-pro', Context: '1M', Tier: 'Flagship' },
-  ],
-  updatedAt: new Date().toISOString(),
-};
-
-function loadDatasets(): WebDataset[] {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw) as WebDataset[];
-      if (parsed.length > 0) return parsed;
-    }
-  } catch { /* ignore */ }
-  return [SAMPLE_DATASET];
-}
+import type { DatasetRecord } from '../lib/types.js';
+import { useApi } from './useApi.js';
+import { errorMessage, useLoader } from './useAsync.js';
 
 export function parseCsvRecords(text: string): { columns: string[]; rows: Array<Record<string, string>> } {
   const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
@@ -49,19 +17,20 @@ export function parseCsvRecords(text: string): { columns: string[]; rows: Array<
   return { columns, rows };
 }
 
-/** State and actions for Web DataHub (`/datahub`). */
+/** Postgres-backed state and actions for Web DataHub (`/datahub`). */
 export function useDataHub() {
-  const [datasets, setDatasets] = useState<WebDataset[]>(loadDatasets);
-  const [activeId, setActiveId] = useState<string>(() => datasets[0]?.id ?? '');
+  const api = useApi();
+  const { data, loading, error, setData } = useLoader(() => api.listDatasets(), [api]);
+  const datasets = data ?? [];
+  const [activeId, setActiveId] = useState<string>('');
   const [query, setQuery] = useState('');
-  const [error, setError] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
-  const persist = useCallback((next: WebDataset[]) => {
-    setDatasets(next);
-    try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch { /* ignore */ }
-  }, []);
+  useEffect(() => {
+    if (!activeId && datasets[0]) setActiveId(datasets[0].id);
+  }, [activeId, datasets]);
 
-  const active = useMemo(() => datasets.find((d) => d.id === activeId) ?? datasets[0] ?? null, [datasets, activeId]);
+  const active = useMemo<DatasetRecord | null>(() => datasets.find((d) => d.id === activeId) ?? datasets[0] ?? null, [datasets, activeId]);
 
   const filteredRows = useMemo(() => {
     if (!active) return [];
@@ -71,7 +40,7 @@ export function useDataHub() {
   }, [active, query]);
 
   const importFile = useCallback(async (file: File) => {
-    setError(null);
+    setActionError(null);
     try {
       const text = await file.text();
       let columns: string[] = [];
@@ -90,26 +59,30 @@ export function useDataHub() {
         ({ columns, rows } = parseCsvRecords(text));
       }
       if (columns.length === 0) throw new Error('No columns found in file.');
-      const entry: WebDataset = {
-        id: crypto.randomUUID(),
+      const created = await api.createDataset({
         name: file.name.replace(/\.(csv|json)$/i, ''),
         description: `Imported ${rows.length} rows`,
         columns,
         rows,
-        updatedAt: new Date().toISOString(),
-      };
-      persist([entry, ...datasets]);
-      setActiveId(entry.id);
+      });
+      setData([created, ...datasets]);
+      setActiveId(created.id);
     } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
+      setActionError(errorMessage(e));
     }
-  }, [datasets, persist]);
+  }, [api, datasets, setData]);
 
-  const remove = useCallback((id: string) => {
-    const next = datasets.filter((d) => d.id !== id);
-    persist(next);
-    if (activeId === id) setActiveId(next[0]?.id ?? '');
-  }, [activeId, datasets, persist]);
+  const remove = useCallback(async (id: string) => {
+    setActionError(null);
+    try {
+      await api.deleteDataset(id);
+      const next = datasets.filter((d) => d.id !== id);
+      setData(next);
+      if (activeId === id) setActiveId(next[0]?.id ?? '');
+    } catch (e) {
+      setActionError(errorMessage(e));
+    }
+  }, [activeId, api, datasets, setData]);
 
   const exportActiveCsv = useCallback(() => {
     if (!active) return;
@@ -123,5 +96,5 @@ export function useDataHub() {
     downloadJson(`${active.name}.json`, filteredRows);
   }, [active, filteredRows]);
 
-  return { datasets, active, filteredRows, query, setQuery, error, setActiveId, importFile, remove, exportActiveCsv, exportActiveJson };
+  return { datasets, active, filteredRows, loading, query, setQuery, error: actionError ?? error, setActiveId, importFile, remove, exportActiveCsv, exportActiveJson };
 }

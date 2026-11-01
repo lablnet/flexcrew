@@ -1,5 +1,8 @@
 import { env } from './env.js';
-import type { Chat, ChatMessage, ExecResult, FileListing, ProviderId, ProviderKeyView, Workspace } from './types.js';
+import type {
+  Chat, ChatMessage, ConnectorRecord, DatasetRecord, DesignNode, DesignRecord, DiagramRecord, ExecResult,
+  FileListing, HoldingRecord, ProviderId, ProviderKeyView, ScheduleRecord, SkillRecord, Workspace,
+} from './types.js';
 
 /** A failed API call. `message` is safe to show to the user. */
 export class ApiRequestError extends Error {
@@ -63,9 +66,11 @@ export class ApiClient {
   getChat = (id: string) => this.request<{ chat: Chat; messages: ChatMessage[] }>('GET', `/api/chats/${id}`);
   updateChat = (id: string, patch: Partial<Pick<Chat, 'title' | 'pinned' | 'archived' | 'model' | 'workspaceId'>>) => this.request<Chat>('PATCH', `/api/chats/${id}`, patch);
   deleteChat = (id: string) => this.request<void>('DELETE', `/api/chats/${id}`);
+  importChats = (conversations: Array<{ title: string; messages: Array<{ role: 'user' | 'assistant'; content: string }> }>) =>
+    this.request<{ imported: number; chats: Chat[] }>('POST', '/api/chats/import', { conversations });
 
   // Runs
-  startRun = (chatId: string, input: { message: string; model?: string; editMessageId?: string; attachmentIds?: string[] }) =>
+  startRun = (chatId: string, input: { message: string; model?: string; editMessageId?: string; attachmentIds?: string[]; mode?: 'chat' | 'code' | 'cowork' }) =>
     this.request<{ runId: string; userMessage: ChatMessage }>('POST', `/api/chats/${chatId}/runs`, input);
   selectVersion = (chatId: string, forkId: string, index: number) =>
     this.request<{ messages: ChatMessage[] }>('POST', `/api/chats/${chatId}/versions`, { forkId, index }).then((r) => r.messages);
@@ -89,4 +94,56 @@ export class ApiClient {
   writeFile = (id: string, path: string, content: string) => this.request<{ path: string; size: number }>('PUT', `/api/workspaces/${id}/file?path=${encodeURIComponent(path)}`, { content });
   deleteFile = (id: string, path: string) => this.request<void>('DELETE', `/api/workspaces/${id}/file?path=${encodeURIComponent(path)}`);
   exec = (id: string, command: string) => this.request<ExecResult>('POST', `/api/workspaces/${id}/exec`, { command });
+
+  // Diagrams
+  listDiagrams = () => this.request<{ diagrams: DiagramRecord[] }>('GET', '/api/diagrams').then((r) => r.diagrams);
+  createDiagram = (input: { title: string; source: string }) => this.request<DiagramRecord>('POST', '/api/diagrams', input);
+  updateDiagram = (id: string, patch: { title?: string; source?: string }) => this.request<DiagramRecord>('PATCH', `/api/diagrams/${id}`, patch);
+  deleteDiagram = (id: string) => this.request<void>('DELETE', `/api/diagrams/${id}`);
+
+  // Designs
+  listDesigns = () => this.request<{ designs: DesignRecord[] }>('GET', '/api/designs').then((r) => r.designs);
+  createDesign = (input: { title: string; nodes: DesignNode[] }) => this.request<DesignRecord>('POST', '/api/designs', input);
+  updateDesign = (id: string, patch: { title?: string; nodes?: DesignNode[] }) => this.request<DesignRecord>('PATCH', `/api/designs/${id}`, patch);
+  deleteDesign = (id: string) => this.request<void>('DELETE', `/api/designs/${id}`);
+
+  // DataHub datasets
+  listDatasets = () => this.request<{ datasets: DatasetRecord[] }>('GET', '/api/datasets').then((r) => r.datasets);
+  createDataset = (input: { name: string; description: string; columns: string[]; rows: Array<Record<string, string>> }) =>
+    this.request<DatasetRecord>('POST', '/api/datasets', input);
+  deleteDataset = (id: string) => this.request<void>('DELETE', `/api/datasets/${id}`);
+
+  // Finance
+  listHoldings = () => this.request<{ holdings: HoldingRecord[] }>('GET', '/api/finance/holdings').then((r) => r.holdings);
+  createHolding = (input: { symbol: string; shares: number; avgCost: number; price: number; currency: string }) =>
+    this.request<HoldingRecord>('POST', '/api/finance/holdings', input);
+  deleteHolding = (id: string) => this.request<void>('DELETE', `/api/finance/holdings/${id}`);
+  getFxRates = (base: 'USD' | 'EUR' | 'GBP') =>
+    this.request<{ base: string; date: string | null; rates: Record<string, number> }>('GET', `/api/finance/fx?base=${base}`);
+
+  // Schedules
+  listSchedules = () => this.request<{ schedules: ScheduleRecord[] }>('GET', '/api/schedules').then((r) => r.schedules);
+  createSchedule = (input: { name: string; cron: string; prompt: string; webhookUrl: string }) =>
+    this.request<ScheduleRecord>('POST', '/api/schedules', input);
+  updateSchedule = (id: string, patch: { enabled?: boolean; name?: string; cron?: string; prompt?: string; webhookUrl?: string }) =>
+    this.request<ScheduleRecord>('PATCH', `/api/schedules/${id}`, patch);
+  runSchedule = (id: string) =>
+    this.request<{ schedule: ScheduleRecord; webhookStatus: number | null }>('POST', `/api/schedules/${id}/run`);
+  deleteSchedule = (id: string) => this.request<void>('DELETE', `/api/schedules/${id}`);
+
+  // Connectors
+  listConnectors = () => this.request<{ connectors: ConnectorRecord[] }>('GET', '/api/connectors').then((r) => r.connectors);
+  createConnector = (input: { name: string; transport: 'http' | 'sse'; url: string; secret?: string }) =>
+    this.request<ConnectorRecord>('POST', '/api/connectors', input);
+  updateConnector = (id: string, patch: { enabled?: boolean; name?: string; secret?: string | null }) =>
+    this.request<ConnectorRecord>('PATCH', `/api/connectors/${id}`, patch);
+  deleteConnector = (id: string) => this.request<void>('DELETE', `/api/connectors/${id}`);
+
+  // Skills
+  listSkills = () => this.request<{ skills: SkillRecord[] }>('GET', '/api/skills').then((r) => r.skills);
+  createSkill = (input: { name: string; description: string; instructions: string }) =>
+    this.request<SkillRecord>('POST', '/api/skills', input);
+  updateSkill = (id: string, patch: { enabled?: boolean; description?: string; instructions?: string }) =>
+    this.request<SkillRecord>('PATCH', `/api/skills/${id}`, patch);
+  deleteSkill = (id: string) => this.request<void>('DELETE', `/api/skills/${id}`);
 }

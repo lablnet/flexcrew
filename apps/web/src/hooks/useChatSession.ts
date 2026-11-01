@@ -27,7 +27,7 @@ export interface ChatSessionApi {
   error: string | null;
   loading: boolean;
   /** Sends a message; creates the chat first when there is none. Resolves to the chat id used. */
-  send: (text: string, options: { model: string; workspaceId: string | null; attachmentIds?: string[] }) => Promise<string | null>;
+  send: (text: string, options: { model: string; workspaceId: string | null; attachmentIds?: string[]; mode?: 'chat' | 'code' | 'cowork' }) => Promise<string | null>;
   cancel: () => Promise<void>;
   /** Replaces an earlier user message with new text, creating a new version. Resolves to an error message, or null when accepted. */
   edit: (messageId: string, text: string, model: string | null) => Promise<string | null>;
@@ -106,7 +106,7 @@ export function useChatSession({ chatId, onTitle, onChanged, onCreated }: Option
     return () => { cancelled = true; stream.current?.abort(); };
   }, [api, chatId, follow]);
 
-  const send = useCallback(async (text: string, options: { model: string; workspaceId: string | null; attachmentIds?: string[] }) => {
+  const send = useCallback(async (text: string, options: { model: string; workspaceId: string | null; attachmentIds?: string[]; mode?: 'chat' | 'code' | 'cowork' }) => {
     dispatch({ type: 'sending' });
     try {
       let id = chatId;
@@ -115,7 +115,12 @@ export function useChatSession({ chatId, onTitle, onChanged, onCreated }: Option
         id = created.id;
         callbacks.current.onCreated(id);
       }
-      const started = await api.startRun(id, { message: text, model: options.model, ...(options.attachmentIds?.length ? { attachmentIds: options.attachmentIds } : {}) });
+      const started = await api.startRun(id, {
+        message: text,
+        model: options.model,
+        ...(options.attachmentIds?.length ? { attachmentIds: options.attachmentIds } : {}),
+        ...(options.mode ? { mode: options.mode } : {}),
+      });
       dispatch({ type: 'user', message: started.userMessage });
       callbacks.current.onChanged();
       void follow(id, started.runId, 0);

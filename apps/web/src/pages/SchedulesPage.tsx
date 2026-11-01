@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from 'react';
-import { Clock, Plus, Trash2, Webhook } from 'lucide-react';
-import { EmptyState, PageHeader } from '@flexcrew/ui';
+import { Clock, Play, Plus, Trash2, Webhook } from 'lucide-react';
+import { EmptyState, InlineError, PageHeader, Skeleton } from '@flexcrew/ui';
 import { useSchedules } from '../hooks/useSchedules.js';
 
-/** Web Scheduled Tasks: create recurring prompts with cron schedules and optional webhook dispatch. */
+/** Web Scheduled Tasks: Postgres-backed recurring schedules with on-demand SSRF-guarded webhook dispatch. */
 export function SchedulesPage() {
   const store = useSchedules();
   const [name, setName] = useState('');
@@ -14,7 +14,7 @@ export function SchedulesPage() {
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !prompt.trim()) return;
-    store.add({ name, cron, prompt, webhookUrl });
+    void store.add({ name, cron, prompt, webhookUrl });
     setName('');
     setPrompt('');
     setWebhookUrl('');
@@ -30,6 +30,7 @@ export function SchedulesPage() {
       />
 
       <div className="mx-auto w-full max-w-4xl space-y-6 p-6">
+        {store.error && <InlineError message={store.error} />}
         <form onSubmit={submit} className="space-y-3 rounded-2xl border border-white/10 bg-white/[0.02] p-5">
           <h2 className="m-0 text-sm font-semibold text-white">Create schedule</h2>
           <div className="grid gap-3 sm:grid-cols-2">
@@ -48,7 +49,9 @@ export function SchedulesPage() {
           </button>
         </form>
 
-        {store.schedules.length === 0 ? (
+        {store.loading ? (
+          <Skeleton />
+        ) : store.schedules.length === 0 ? (
           <EmptyState icon={Clock} title="No scheduled tasks yet" hint="Create a recurring prompt above to automate daily checks or summaries." />
         ) : (
           <div className="divide-y divide-white/[0.06] overflow-hidden rounded-2xl border border-white/10 bg-white/[0.02]">
@@ -63,12 +66,20 @@ export function SchedulesPage() {
                         <Webhook className="h-3 w-3" /> Webhook
                       </span>
                     )}
+                    {item.lastRunAt && (
+                      <span className="text-2xs text-subtle-dim">Last run {new Date(item.lastRunAt).toLocaleString()}</span>
+                    )}
                   </div>
                   <p className="m-0 mt-1 text-xs text-subtle">{item.prompt}</p>
                 </div>
-                <div className="flex shrink-0 items-center gap-3">
-                  <input type="checkbox" aria-label={`Enable ${item.name}`} checked={item.enabled} onChange={() => store.toggle(item.id)} className="h-4 w-4 accent-brand" />
-                  <button type="button" aria-label={`Delete ${item.name}`} onClick={() => store.remove(item.id)}
+                <div className="flex shrink-0 items-center gap-2">
+                  <button type="button" disabled={store.runningId === item.id} onClick={() => void store.runNow(item.id)}
+                    title="Run now" aria-label={`Run ${item.name} now`}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-white/10 bg-white/5 px-2 py-1 text-xs text-white hover:bg-white/10 disabled:opacity-40">
+                    <Play className="h-3 w-3" /> {store.runningId === item.id ? 'Running…' : 'Run'}
+                  </button>
+                  <input type="checkbox" aria-label={`Enable ${item.name}`} checked={item.enabled} onChange={() => void store.toggle(item.id, item.enabled)} className="h-4 w-4 accent-brand" />
+                  <button type="button" aria-label={`Delete ${item.name}`} onClick={() => void store.remove(item.id)}
                     className="cursor-pointer rounded-md border-0 bg-transparent p-1.5 text-subtle hover:bg-red-500/15 hover:text-red-300">
                     <Trash2 className="h-4 w-4" />
                   </button>

@@ -1,52 +1,56 @@
 import { useState } from 'react';
 import { Plus, Sparkles, Trash2 } from 'lucide-react';
+import { InlineError, Skeleton } from '@flexcrew/ui';
+import { useApi } from '../../hooks/useApi.js';
+import { errorMessage, useLoader } from '../../hooks/useAsync.js';
 
-export interface WebSkillEntry {
-  id: string;
-  name: string;
-  description: string;
-  instructions: string;
-  enabled: boolean;
-}
-
-const STORAGE_KEY = 'flexcrew.web.skills.v1';
-
-function loadSkills(): WebSkillEntry[] {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as WebSkillEntry[]) : [];
-  } catch {
-    return [];
-  }
-}
-
-/** Settings → Skills: create and toggle reusable SKILL.md instruction blocks for web chats. */
+/** Settings → Skills: Postgres-backed reusable SKILL.md instruction blocks for web chats. */
 export function WebSkillsSection() {
-  const [skills, setSkills] = useState<WebSkillEntry[]>(loadSkills);
+  const api = useApi();
+  const { data, loading, error, setData } = useLoader(() => api.listSkills(), [api]);
+  const skills = data ?? [];
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
   const [instructions, setInstructions] = useState('');
+  const [actionError, setActionError] = useState<string | null>(null);
 
-  const persist = (next: WebSkillEntry[]) => {
-    setSkills(next);
-    try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch { /* ignore */ }
-  };
-
-  const add = () => {
+  const add = async () => {
     if (!name.trim() || !instructions.trim()) return;
-    persist([
-      ...skills,
-      {
-        id: crypto.randomUUID(),
-        name: name.trim().toLowerCase().replace(/\s+/g, '-'),
+    setActionError(null);
+    try {
+      const created = await api.createSkill({
+        name: name.trim(),
         description: description.trim() || 'Custom web skill',
         instructions: instructions.trim(),
-        enabled: true,
-      },
-    ]);
-    setName('');
-    setDescription('');
-    setInstructions('');
+      });
+      const existing = skills.filter((s) => s.id !== created.id);
+      setData([...existing, created].sort((a, b) => a.name.localeCompare(b.name)));
+      setName('');
+      setDescription('');
+      setInstructions('');
+    } catch (e) {
+      setActionError(errorMessage(e));
+    }
+  };
+
+  const toggle = async (id: string, enabled: boolean) => {
+    setActionError(null);
+    try {
+      const updated = await api.updateSkill(id, { enabled: !enabled });
+      setData(skills.map((x) => x.id === id ? updated : x));
+    } catch (e) {
+      setActionError(errorMessage(e));
+    }
+  };
+
+  const remove = async (id: string) => {
+    setActionError(null);
+    try {
+      await api.deleteSkill(id);
+      setData(skills.filter((x) => x.id !== id));
+    } catch (e) {
+      setActionError(errorMessage(e));
+    }
   };
 
   return (
@@ -58,10 +62,12 @@ export function WebSkillsSection() {
         <div>
           <h2 className="m-0 text-xl font-semibold text-white">Skills</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Reusable instruction packs (<code className="font-mono text-xs">SKILL.md</code>) you can invoke with <code className="font-mono text-xs">@skill-name</code> in any chat.
+            Reusable instruction packs (<code className="font-mono text-xs">SKILL.md</code>) saved to your account. Invoke with <code className="font-mono text-xs">@skill-name</code> in any chat.
           </p>
         </div>
       </div>
+
+      {(actionError ?? error) && <InlineError message={(actionError ?? error)!} />}
 
       <section className="rounded-2xl border border-white/10 bg-white/[0.02] p-5 space-y-3">
         <h3 className="m-0 text-sm font-semibold text-white">New skill</h3>
@@ -73,13 +79,13 @@ export function WebSkillsSection() {
         </div>
         <textarea value={instructions} onChange={(e) => setInstructions(e.target.value)} rows={4} placeholder="Markdown instructions for the agent..."
           className="w-full rounded-lg border border-white/10 bg-surface-input px-3 py-2 font-mono text-xs text-white outline-none focus:border-brand" />
-        <button type="button" onClick={add} disabled={!name.trim() || !instructions.trim()}
+        <button type="button" onClick={() => void add()} disabled={!name.trim() || !instructions.trim()}
           className="flex cursor-pointer items-center gap-1.5 rounded-lg border-0 bg-brand px-4 py-2 text-xs font-medium text-brand-on hover:bg-brand-hover disabled:opacity-40">
           <Plus className="h-3.5 w-3.5" /> Save skill
         </button>
       </section>
 
-      {skills.length > 0 && (
+      {loading ? <Skeleton /> : skills.length > 0 && (
         <section className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.02]">
           <div className="divide-y divide-white/[0.06]">
             {skills.map((skill) => (
@@ -90,9 +96,9 @@ export function WebSkillsSection() {
                 </div>
                 <div className="flex shrink-0 items-center gap-3">
                   <input type="checkbox" aria-label={`Enable ${skill.name}`} checked={skill.enabled}
-                    onChange={(e) => persist(skills.map((x) => x.id === skill.id ? { ...x, enabled: e.target.checked } : x))}
+                    onChange={() => void toggle(skill.id, skill.enabled)}
                     className="h-4 w-4 accent-brand" />
-                  <button type="button" aria-label={`Delete ${skill.name}`} onClick={() => persist(skills.filter((x) => x.id !== skill.id))}
+                  <button type="button" aria-label={`Delete ${skill.name}`} onClick={() => void remove(skill.id)}
                     className="cursor-pointer rounded-md border-0 bg-transparent p-1.5 text-subtle hover:bg-red-500/15 hover:text-red-300">
                     <Trash2 className="h-4 w-4" />
                   </button>

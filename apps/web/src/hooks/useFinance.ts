@@ -1,56 +1,30 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { downloadCsv } from '@flexcrew/ui';
+import type { HoldingRecord } from '../lib/types.js';
+import { useApi } from './useApi.js';
+import { errorMessage, useLoader } from './useAsync.js';
 
-export interface Holding {
-  id: string;
-  symbol: string;
-  shares: number;
-  avgCost: number;
-  price: number;
-  currency: string;
-}
-
-const STORAGE_KEY = 'flexcrew.web.finance.holdings.v1';
-
-const DEFAULT_HOLDINGS: Holding[] = [
-  { id: 'h-1', symbol: 'AAPL', shares: 15, avgCost: 185, price: 228, currency: 'USD' },
-  { id: 'h-2', symbol: 'MSFT', shares: 8, avgCost: 390, price: 432, currency: 'USD' },
-  { id: 'h-3', symbol: 'ASML', shares: 3, avgCost: 780, price: 820, currency: 'EUR' },
-];
-
-function loadHoldings(): Holding[] {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as Holding[]) : DEFAULT_HOLDINGS;
-  } catch {
-    return DEFAULT_HOLDINGS;
-  }
-}
-
-/** State, live Frankfurter FX conversion, and portfolio valuation for Web Finance (`/finance`). */
+/** Postgres-backed holdings + server-proxied Frankfurter FX conversion for Web Finance (`/finance`). */
 export function useFinance() {
-  const [holdings, setHoldings] = useState<Holding[]>(loadHoldings);
+  const api = useApi();
+  const { data, loading, error, setData } = useLoader(() => api.listHoldings(), [api]);
+  const holdings = data ?? [];
   const [baseCurrency, setBaseCurrency] = useState<'USD' | 'EUR' | 'GBP'>('USD');
   const [fxRates, setFxRates] = useState<Record<string, number>>({ USD: 1, EUR: 0.92, GBP: 0.79 });
   const [fxDate, setFxDate] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   useEffect(() => {
     let active = true;
-    fetch(`https://api.frankfurter.app/latest?from=${baseCurrency}`)
-      .then((res) => res.ok ? res.json() : null)
-      .then((data: { date?: string; rates?: Record<string, number> } | null) => {
-        if (!active || !data?.rates) return;
-        setFxRates({ ...data.rates, [baseCurrency]: 1 });
-        setFxDate(data.date ?? null);
+    api.getFxRates(baseCurrency)
+      .then((res) => {
+        if (!active) return;
+        setFxRates(res.rates);
+        setFxDate(res.date);
       })
-      .catch(() => { /* fallback rates stay active */ });
+      .catch(() => { /* keep fallback rates */ });
     return () => { active = false; };
-  }, [baseCurrency]);
-
-  const persist = useCallback((next: Holding[]) => {
-    setHoldings(next);
-    try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch { /* ignore */ }
-  }, []);
+  }, [api, baseCurrency]);
 
   const toBase = useCallback((amount: number, currency: string) => {
     if (currency === baseCurrency) return amount;
@@ -76,13 +50,25 @@ export function useFinance() {
     return { value, cost, gain, gainPct };
   }, [rows]);
 
-  const addHolding = useCallback((input: Omit<Holding, 'id'>) => {
-    persist([...holdings, { ...input, id: crypto.randomUUID(), symbol: input.symbol.trim().toUpperCase() }]);
-  }, [holdings, persist]);
+  const addHolding = useCallback(async (input: Pick<HoldingRecord, 'symbol' | 'shares' | 'avgCost' | 'price' | 'currency'>) => {
+    setActionError(null);
+    try {
+      const created = await api.createHolding(input);
+      setData([...holdings, created].sort((a, b) => a.symbol.localeCompare(b.symbol)));
+    } catch (e) {
+      setActionError(errorMessage(e));
+    }
+  }, [api, holdings, setData]);
 
-  const removeHolding = useCallback((id: string) => {
-    persist(holdings.filter((h) => h.id !== id));
-  }, [holdings, persist]);
+  const removeHolding = useCallback(async (id: string) => {
+    setActionError(null);
+    try {
+      await api.deleteHolding(id);
+      setData(holdings.filter((h) => h.id !== id));
+    } catch (e) {
+      setActionError(errorMessage(e));
+    }
+  }, [api, holdings, setData]);
 
   const exportCsv = useCallback(() => {
     const lines = ['Symbol,Shares,AvgCost,Price,Currency'];
@@ -90,5 +76,5 @@ export function useFinance() {
     downloadCsv('portfolio-holdings.csv', lines.join('\n'));
   }, [holdings]);
 
-  return { rows, totals, baseCurrency, setBaseCurrency, fxDate, addHolding, removeHolding, exportCsv };
+  return { rows, totals, loading, error: actionError ?? error, baseCurrency, setBaseCurrency, fxDate, addHolding, removeHolding, exportCsv };
 }

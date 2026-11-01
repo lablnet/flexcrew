@@ -74,13 +74,9 @@ export function ChatImportSection({ onImported }: { onImported: () => void }) {
     if (preview.length === 0) return;
     setBusy(true);
     setError(null);
-    let count = 0;
     try {
-      for (const conv of preview.slice(0, 50)) {
-        await api.createChat({ title: conv.title });
-        count += 1;
-      }
-      setDoneCount(count);
+      const { imported } = await api.importChats(preview.slice(0, 50));
+      setDoneCount(imported);
       setPreview([]);
       onImported();
     } catch (e) {

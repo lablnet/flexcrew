@@ -30,6 +30,7 @@ export function useChatPage() {
 
   const keys = useProviderKeys();
   const workspaces = useLoader(() => api.listWorkspaces(), [api]);
+  const skills = useLoader(() => api.listSkills().catch(() => []), [api]);
   const session = useChatSession({
     chatId,
     onTitle: chatList.setTitleLocal,
@@ -58,8 +59,8 @@ export function useChatPage() {
   /** Hands one message to the server, with the model and workspace chosen at that moment. */
   const dispatch = async (message: QueuedMessage<string>): Promise<SendOutcome> => {
     if (!choice.model || !choice.complete) return 'not-started';
-    const expanded = expandSkillMentions(message.text);
-    const id = await session.send(expanded, { model: choice.model, workspaceId: workspace.value || null, attachmentIds: [...message.attachments] });
+    const expanded = expandSkillMentions(message.text, skills.data ?? []);
+    const id = await session.send(expanded, { model: choice.model, workspaceId: workspace.value || null, attachmentIds: [...message.attachments], mode });
     return id ? 'started' : 'not-started';
   };
 

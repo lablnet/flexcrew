@@ -1,58 +1,64 @@
 import { useCallback, useState } from 'react';
+import type { ScheduleRecord } from '../lib/types.js';
+import { useApi } from './useApi.js';
+import { errorMessage, useLoader } from './useAsync.js';
 
-export interface WebSchedule {
-  id: string;
-  name: string;
-  cron: string;
-  prompt: string;
-  webhookUrl: string;
-  enabled: boolean;
-  createdAt: string;
-}
-
-const STORAGE_KEY = 'flexcrew.web.schedules.v1';
-
-function loadSchedules(): WebSchedule[] {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as WebSchedule[]) : [];
-  } catch {
-    return [];
-  }
-}
-
-/** State and CRUD actions for Web Scheduled Tasks (`/schedules`). */
+/** Postgres-backed CRUD and on-demand webhook run for Web Scheduled Tasks (`/schedules`). */
 export function useSchedules() {
-  const [schedules, setSchedules] = useState<WebSchedule[]>(loadSchedules);
+  const api = useApi();
+  const { data, loading, error, setData } = useLoader(() => api.listSchedules(), [api]);
+  const schedules = data ?? [];
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [runningId, setRunningId] = useState<string | null>(null);
 
-  const persist = useCallback((next: WebSchedule[]) => {
-    setSchedules(next);
-    try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch { /* ignore */ }
-  }, []);
-
-  const add = useCallback((input: Omit<WebSchedule, 'id' | 'enabled' | 'createdAt'>) => {
+  const add = useCallback(async (input: Pick<ScheduleRecord, 'name' | 'cron' | 'prompt' | 'webhookUrl'>) => {
     if (!input.name.trim() || !input.prompt.trim()) return;
-    persist([
-      {
-        id: crypto.randomUUID(),
+    setActionError(null);
+    try {
+      const created = await api.createSchedule({
         name: input.name.trim(),
         cron: input.cron.trim() || '0 9 * * 1-5',
         prompt: input.prompt.trim(),
         webhookUrl: input.webhookUrl.trim(),
-        enabled: true,
-        createdAt: new Date().toISOString(),
-      },
-      ...schedules,
-    ]);
-  }, [persist, schedules]);
+      });
+      setData([created, ...schedules]);
+    } catch (e) {
+      setActionError(errorMessage(e));
+    }
+  }, [api, schedules, setData]);
 
-  const toggle = useCallback((id: string) => {
-    persist(schedules.map((s) => s.id === id ? { ...s, enabled: !s.enabled } : s));
-  }, [persist, schedules]);
+  const toggle = useCallback(async (id: string, current: boolean) => {
+    setActionError(null);
+    try {
+      const updated = await api.updateSchedule(id, { enabled: !current });
+      setData(schedules.map((s) => s.id === id ? updated : s));
+    } catch (e) {
+      setActionError(errorMessage(e));
+    }
+  }, [api, schedules, setData]);
 
-  const remove = useCallback((id: string) => {
-    persist(schedules.filter((s) => s.id !== id));
-  }, [persist, schedules]);
+  const runNow = useCallback(async (id: string) => {
+    setActionError(null);
+    setRunningId(id);
+    try {
+      const { schedule } = await api.runSchedule(id);
+      setData(schedules.map((s) => s.id === id ? schedule : s));
+    } catch (e) {
+      setActionError(errorMessage(e));
+    } finally {
+      setRunningId(null);
+    }
+  }, [api, schedules, setData]);
 
-  return { schedules, add, toggle, remove };
+  const remove = useCallback(async (id: string) => {
+    setActionError(null);
+    try {
+      await api.deleteSchedule(id);
+      setData(schedules.filter((s) => s.id !== id));
+    } catch (e) {
+      setActionError(errorMessage(e));
+    }
+  }, [api, schedules, setData]);
+
+  return { schedules, loading, runningId, error: actionError ?? error, add, toggle, runNow, remove };
 }

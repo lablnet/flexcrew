@@ -37,6 +37,16 @@ export interface WorkspaceFile { path: string; size: number; modifiedAt: string 
 export interface FileListing { files: WorkspaceFile[]; usedBytes: number; quotaBytes: number }
 export interface ExecResult { exitCode: number | null; stdout: string; stderr: string; timedOut: boolean; truncated: boolean; changed: string[]; removed: string[] }
 
+export interface DiagramRecord { id: string; title: string; source: string; createdAt: string; updatedAt: string }
+export type DesignNodeKind = 'frame' | 'card' | 'button' | 'text';
+export interface DesignNode { id: string; name: string; kind: DesignNodeKind; x: number; y: number; width: number; height: number; fill: string; textColor: string; label: string; radius: number }
+export interface DesignRecord { id: string; title: string; nodes: DesignNode[]; createdAt: string; updatedAt: string }
+export interface DatasetRecord { id: string; name: string; description: string; columns: string[]; rows: Array<Record<string, string>>; createdAt: string; updatedAt: string }
+export interface HoldingRecord { id: string; symbol: string; shares: number; avgCost: number; price: number; currency: string; createdAt: string; updatedAt: string }
+export interface ScheduleRecord { id: string; name: string; cron: string; prompt: string; webhookUrl: string; enabled: boolean; lastRunAt: string | null; createdAt: string; updatedAt: string }
+export interface ConnectorRecord { id: string; name: string; transport: 'http' | 'sse'; url: string; hasSecret: boolean; enabled: boolean; createdAt: string; updatedAt: string }
+export interface SkillRecord { id: string; name: string; description: string; instructions: string; enabled: boolean; createdAt: string; updatedAt: string }
+
 /** Events a run streams (see the server's RunManager). */
 export type RunEvent =
   | { id: number; type: 'delta'; data: { text: string } }

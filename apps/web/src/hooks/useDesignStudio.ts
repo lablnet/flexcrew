@@ -1,23 +1,10 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { downloadFile, downloadJson } from '@flexcrew/ui';
+import type { DesignNode, DesignNodeKind, DesignRecord } from '../lib/types.js';
+import { useApi } from './useApi.js';
+import { errorMessage, useLoader } from './useAsync.js';
 
-export type DesignNodeKind = 'frame' | 'card' | 'button' | 'text';
-
-export interface DesignNode {
-  id: string;
-  name: string;
-  kind: DesignNodeKind;
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  fill: string;
-  textColor: string;
-  label: string;
-  radius: number;
-}
-
-const STORAGE_KEY = 'flexcrew.web.design.v1';
+export type { DesignNode, DesignNodeKind };
 
 const DEFAULT_NODES: DesignNode[] = [
   { id: 'hero-frame', name: 'Hero Frame', kind: 'frame', x: 40, y: 32, width: 520, height: 320, fill: '#18181b', textColor: '#ffffff', label: '', radius: 16 },
@@ -26,25 +13,39 @@ const DEFAULT_NODES: DesignNode[] = [
   { id: 'hero-cta', name: 'Primary CTA', kind: 'button', x: 72, y: 268, width: 168, height: 42, fill: '#6366f1', textColor: '#ffffff', label: 'Get Started', radius: 10 },
 ];
 
-function loadNodes(): DesignNode[] {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as DesignNode[]) : DEFAULT_NODES;
-  } catch {
-    return DEFAULT_NODES;
-  }
-}
-
-/** State and actions for Web Design Studio (`/design`). */
+/** Postgres-backed state and actions for Web Design Studio (`/design`). */
 export function useDesignStudio() {
-  const [nodes, setNodes] = useState<DesignNode[]>(loadNodes);
-  const [selectedId, setSelectedId] = useState<string>(nodes[0]?.id ?? '');
+  const api = useApi();
+  const { data, loading, error, setData } = useLoader(() => api.listDesigns(), [api]);
+  const [design, setDesign] = useState<DesignRecord | null>(null);
+  const [nodes, setNodes] = useState<DesignNode[]>(DEFAULT_NODES);
+  const [selectedId, setSelectedId] = useState<string>(DEFAULT_NODES[0].id);
   const [zoom, setZoom] = useState(1);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const persist = useCallback((next: DesignNode[]) => {
-    setNodes(next);
-    try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch { /* ignore */ }
-  }, []);
+  useEffect(() => {
+    if (!data) return;
+    if (data.length > 0 && !design) {
+      setDesign(data[0]);
+      setNodes(data[0].nodes);
+      setSelectedId(data[0].nodes[0]?.id ?? '');
+    }
+  }, [data, design]);
+
+  const persist = useCallback((nextNodes: DesignNode[]) => {
+    setNodes(nextNodes);
+    if (saveTimer.current) clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => {
+      if (design) {
+        void api.updateDesign(design.id, { nodes: nextNodes }).catch((e) => setActionError(errorMessage(e)));
+      } else {
+        void api.createDesign({ title: 'Untitled Design', nodes: nextNodes })
+          .then((created) => { setDesign(created); setData([created]); })
+          .catch((e) => setActionError(errorMessage(e)));
+      }
+    }, 450);
+  }, [api, design, setData]);
 
   const selected = useMemo(() => nodes.find((n) => n.id === selectedId) ?? null, [nodes, selectedId]);
 
@@ -90,5 +91,5 @@ export function useDesignStudio() {
     downloadJson('flexcrew-design.json', { version: 1, nodes });
   }, [nodes]);
 
-  return { nodes, selected, selectedId, setSelectedId, zoom, setZoom, addNode, updateSelected, removeSelected, exportSvg, exportDesignJson };
+  return { nodes, selected, selectedId, loading, error: actionError ?? error, setSelectedId, zoom, setZoom, addNode, updateSelected, removeSelected, exportSvg, exportDesignJson };
 }

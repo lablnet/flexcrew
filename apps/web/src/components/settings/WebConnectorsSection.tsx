@@ -1,15 +1,8 @@
 import { useState } from 'react';
-import { Check, Plug, Plus, Trash2 } from 'lucide-react';
-
-export interface WebConnectorEntry {
-  id: string;
-  name: string;
-  transport: 'http' | 'sse';
-  url: string;
-  enabled: boolean;
-}
-
-const STORAGE_KEY = 'flexcrew.web.connectors.v1';
+import { Check, Lock, Plug, Plus, Trash2 } from 'lucide-react';
+import { InlineError, Skeleton } from '@flexcrew/ui';
+import { useApi } from '../../hooks/useApi.js';
+import { errorMessage, useLoader } from '../../hooks/useAsync.js';
 
 const PRESETS: ReadonlyArray<{ name: string; transport: 'http' | 'sse'; url: string; hint: string }> = [
   { name: 'GitHub MCP', transport: 'http', url: 'https://api.githubcopilot.com/mcp/', hint: 'Repos, PRs, issues, code search' },
@@ -17,34 +10,51 @@ const PRESETS: ReadonlyArray<{ name: string; transport: 'http' | 'sse'; url: str
   { name: 'Notion MCP', transport: 'http', url: 'https://mcp.notion.com/mcp', hint: 'Pages, databases, search' },
 ];
 
-function loadConnectors(): WebConnectorEntry[] {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    return raw ? (JSON.parse(raw) as WebConnectorEntry[]) : [];
-  } catch {
-    return [];
-  }
-}
-
-function saveConnectors(items: WebConnectorEntry[]): void {
-  try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(items)); } catch { /* ignore */ }
-}
-
-/** Settings → Connectors: hosted HTTP/SSE MCP connector configuration. */
+/** Settings → Connectors: Postgres-backed HTTP/SSE MCP connectors with encrypted tokens. */
 export function WebConnectorsSection() {
-  const [items, setItems] = useState<WebConnectorEntry[]>(loadConnectors);
+  const api = useApi();
+  const { data, loading, error, setData } = useLoader(() => api.listConnectors(), [api]);
+  const items = data ?? [];
   const [name, setName] = useState('');
   const [url, setUrl] = useState('');
+  const [secret, setSecret] = useState('');
   const [transport, setTransport] = useState<'http' | 'sse'>('http');
+  const [actionError, setActionError] = useState<string | null>(null);
 
-  const persist = (next: WebConnectorEntry[]) => {
-    setItems(next);
-    saveConnectors(next);
+  const add = async (entry: { name: string; transport: 'http' | 'sse'; url: string; secret?: string }) => {
+    if (!entry.name.trim() || !entry.url.trim()) return;
+    setActionError(null);
+    try {
+      const created = await api.createConnector({
+        name: entry.name.trim(),
+        url: entry.url.trim(),
+        transport: entry.transport,
+        ...(entry.secret?.trim() ? { secret: entry.secret.trim() } : {}),
+      });
+      setData([created, ...items]);
+    } catch (e) {
+      setActionError(errorMessage(e));
+    }
   };
 
-  const add = (entry: Omit<WebConnectorEntry, 'id' | 'enabled'>) => {
-    if (!entry.name.trim() || !entry.url.trim()) return;
-    persist([...items, { id: crypto.randomUUID(), name: entry.name.trim(), url: entry.url.trim(), transport: entry.transport, enabled: true }]);
+  const toggle = async (id: string, enabled: boolean) => {
+    setActionError(null);
+    try {
+      const updated = await api.updateConnector(id, { enabled: !enabled });
+      setData(items.map((x) => x.id === id ? updated : x));
+    } catch (e) {
+      setActionError(errorMessage(e));
+    }
+  };
+
+  const remove = async (id: string) => {
+    setActionError(null);
+    try {
+      await api.deleteConnector(id);
+      setData(items.filter((x) => x.id !== id));
+    } catch (e) {
+      setActionError(errorMessage(e));
+    }
   };
 
   return (
@@ -56,17 +66,21 @@ export function WebConnectorsSection() {
         <div>
           <h2 className="m-0 text-xl font-semibold text-white">Connectors & MCP</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Connect remote HTTP/SSE MCP servers to give web agents access to your tools and SaaS workspaces.
+            Connect remote HTTP/SSE MCP servers. Optional auth tokens are encrypted at rest on the server.
           </p>
         </div>
       </div>
 
+      {(actionError ?? error) && <InlineError message={(actionError ?? error)!} />}
+
       <section className="rounded-2xl border border-white/10 bg-white/[0.02] p-5 space-y-3">
         <h3 className="m-0 text-sm font-semibold text-white">Add remote MCP server</h3>
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2">
           <input value={name} onChange={(e) => setName(e.target.value)} placeholder="Name (e.g. GitHub)"
             className="rounded-lg border border-white/10 bg-surface-input px-3 py-2 text-sm text-white outline-none focus:border-brand" />
           <input value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://..."
+            className="rounded-lg border border-white/10 bg-surface-input px-3 py-2 text-sm text-white outline-none focus:border-brand" />
+          <input type="password" value={secret} onChange={(e) => setSecret(e.target.value)} placeholder="Optional Bearer token / API key (encrypted)"
             className="rounded-lg border border-white/10 bg-surface-input px-3 py-2 text-sm text-white outline-none focus:border-brand" />
           <div className="flex gap-2">
             <select value={transport} onChange={(e) => setTransport(e.target.value === 'sse' ? 'sse' : 'http')}
@@ -74,7 +88,7 @@ export function WebConnectorsSection() {
               <option value="http">HTTP</option>
               <option value="sse">SSE</option>
             </select>
-            <button type="button" onClick={() => { add({ name, url, transport }); setName(''); setUrl(''); }}
+            <button type="button" onClick={() => { void add({ name, url, transport, secret }); setName(''); setUrl(''); setSecret(''); }}
               className="flex flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-lg border-0 bg-brand px-3 py-2 text-xs font-medium text-brand-on hover:bg-brand-hover">
               <Plus className="h-3.5 w-3.5" /> Add
             </button>
@@ -93,7 +107,7 @@ export function WebConnectorsSection() {
                   <p className="m-0 text-sm font-medium text-white">{preset.name}</p>
                   <p className="m-0 mt-0.5 text-xs text-subtle">{preset.hint}</p>
                 </div>
-                <button type="button" disabled={added} onClick={() => add(preset)}
+                <button type="button" disabled={added} onClick={() => void add(preset)}
                   className="flex w-fit cursor-pointer items-center gap-1.5 rounded-lg border border-white/10 bg-white/5 px-2.5 py-1 text-xs text-white hover:bg-white/10 disabled:opacity-50">
                   {added ? <><Check className="h-3.5 w-3.5 text-emerald-400" /> Added</> : <><Plus className="h-3.5 w-3.5" /> Connect</>}
                 </button>
@@ -103,20 +117,24 @@ export function WebConnectorsSection() {
         </div>
       </section>
 
-      {items.length > 0 && (
+      {loading ? <Skeleton /> : items.length > 0 && (
         <section className="overflow-hidden rounded-2xl border border-white/10 bg-white/[0.02]">
           <div className="divide-y divide-white/[0.06]">
             {items.map((item) => (
               <div key={item.id} className="flex items-center justify-between gap-3 px-4 py-3">
                 <div className="min-w-0">
-                  <p className="m-0 truncate text-sm font-medium text-white">{item.name} <span className="ml-1 rounded bg-white/10 px-1.5 py-0.5 font-mono text-2xs uppercase text-subtle">{item.transport}</span></p>
+                  <p className="m-0 flex items-center gap-1.5 truncate text-sm font-medium text-white">
+                    <span>{item.name}</span>
+                    <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-2xs uppercase text-subtle">{item.transport}</span>
+                    {item.hasSecret && <Lock className="h-3 w-3 text-emerald-400" />}
+                  </p>
                   <p className="m-0 truncate font-mono text-xs text-subtle-dim">{item.url}</p>
                 </div>
                 <div className="flex shrink-0 items-center gap-3">
                   <input type="checkbox" aria-label={`Enable ${item.name}`} checked={item.enabled}
-                    onChange={(e) => persist(items.map((x) => x.id === item.id ? { ...x, enabled: e.target.checked } : x))}
+                    onChange={() => void toggle(item.id, item.enabled)}
                     className="h-4 w-4 accent-brand" />
-                  <button type="button" aria-label={`Remove ${item.name}`} onClick={() => persist(items.filter((x) => x.id !== item.id))}
+                  <button type="button" aria-label={`Remove ${item.name}`} onClick={() => void remove(item.id)}
                     className="cursor-pointer rounded-md border-0 bg-transparent p-1.5 text-subtle hover:bg-red-500/15 hover:text-red-300">
                     <Trash2 className="h-4 w-4" />
                   </button>

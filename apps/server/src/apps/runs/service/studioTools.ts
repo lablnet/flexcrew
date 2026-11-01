@@ -201,6 +201,7 @@ function financeTools(db: Database, userId: string): AgentTool[] {
     },
     {
       describe: () => 'Remove holding',
+      approval: (input) => `Remove holding ${String(input.id)}`,
       tool: tool(async ({ id: holdingId }) => {
         const rows = await db.query(`delete from public.finance_holdings where user_id = $1 and id = $2 returning id`, [userId, holdingId]);
         return rows.length ? OK('Holding removed') : '[ERROR] No such holding';

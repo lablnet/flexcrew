@@ -35,6 +35,7 @@ export function buildWorkspaceTools(workspaces: WorkspaceService, userId: string
         schema: z.object({ path: z.string().describe('Path relative to the workspace root'), content: z.string().describe('Full file contents') }),
       }),
       describe: (input) => `Write ${String(input.path)}`,
+      approval: (input) => `Write ${String(input.path)} (${String(input.content ?? '').length} characters)\n\n${String(input.content ?? '').slice(0, 2000)}`,
     },
     {
       tool: tool(async ({ path }) => {
@@ -42,6 +43,7 @@ export function buildWorkspaceTools(workspaces: WorkspaceService, userId: string
         return `[OK] Deleted ${path}`;
       }, { name: 'delete_file', description: 'Delete a file from the workspace.', schema: z.object({ path: z.string() }) }),
       describe: (input) => `Delete ${String(input.path)}`,
+      approval: (input) => `Delete ${String(input.path)}`,
     },
   ];
 
@@ -62,6 +64,7 @@ export function buildWorkspaceTools(workspaces: WorkspaceService, userId: string
         schema: z.object({ command: z.string() }),
       }),
       describe: (input) => `Run: ${String(input.command).slice(0, 80)}`,
+      approval: (input) => `Run in the sandbox (no network):\n${String(input.command)}`,
     });
   }
   return tools;

@@ -1,4 +1,4 @@
-import type { ChatMessage, RunEvent } from './types.js';
+import type { ChatMessage, Interaction, RunEvent } from './types.js';
 
 export interface ChatState {
   messages: ChatMessage[];
@@ -8,9 +8,11 @@ export interface ChatState {
   error: string | null;
   /** Highest event id applied; reconnects ask the server only for what comes after it. */
   lastEventId: number;
+  /** Approvals and questions the run is waiting on. */
+  interactions: Interaction[];
 }
 
-export const initialChatState: ChatState = { messages: [], streamText: '', processing: false, error: null, lastEventId: 0 };
+export const initialChatState: ChatState = { messages: [], streamText: '', processing: false, error: null, lastEventId: 0, interactions: [] };
 
 /** Adds a message unless one with the same id exists (replayed events must not duplicate history). */
 function withMessage(messages: ChatMessage[], message: ChatMessage): ChatMessage[] {
@@ -25,8 +27,13 @@ export function applyRunEvent(state: ChatState, event: RunEvent): ChatState {
     // A persisted assistant message replaces the text that was being streamed for it.
     case 'message': return { ...base, messages: withMessage(state.messages, event.data), streamText: event.data.role === 'assistant' ? '' : state.streamText };
     case 'title': return base;
-    case 'done': return { ...base, processing: false, streamText: '' };
-    case 'error': return { ...base, processing: false, streamText: '', error: event.data.message };
+    case 'done': return { ...base, processing: false, streamText: '', interactions: [] };
+    case 'error': return { ...base, processing: false, streamText: '', error: event.data.message, interactions: [] };
+    case 'interaction': {
+      const { resolved, ...interaction } = event.data;
+      const others = state.interactions.filter((entry) => entry.id !== interaction.id);
+      return { ...base, interactions: resolved ? others : [...others, interaction] };
+    }
   }
 }
 

@@ -49,6 +49,7 @@ The web agent loop (`apps/server/src/apps/runs/service/agentLoop.ts`) is its own
 
 - Workspace files and the sandbox `run_command` (when a workspace is attached).
 - `web_search` and `read_url` (`webTools.ts`: public addresses only, checked at connect time, results marked as untrusted).
+- `ask_multiple_choice` (a question card in the chat).
 - `save_memory` / `read_memory` / `delete_memory`, `list_skills` / `use_skill`, `update_todos` (`userTools.ts`, scoped to the user in server code).
 - Remote MCP tools from Settings → Connectors (guarded fetch).
 - `spawn_subagent`: a specialist with read-only tools and a step budget.
@@ -58,8 +59,8 @@ The web agent loop (`apps/server/src/apps/runs/service/agentLoop.ts`) is its own
 ## Known gaps
 
 - Desktop ↔ web chat sync and managed (non-BYOK) model access with billing — deliberately deferred.
-- No approval cards or permission modes: tools run unprompted, bounded by the sandbox and per-user scoping.
-- Not on web: steering, Crew, chat beside / in a window, pop-out panes, screenshot capture, skill recording, spending budgets, `ask_multiple_choice`, wake-ups and background tasks.
+- Approvals: with "Ask before changing things" on (default, Settings → Preferences) file writes/deletes, sandbox commands, connector calls and holding removals wait for Allow or Deny in the chat (`interactions.ts`, table `run_interactions`, answered through `POST /api/runs/:runId/interactions/:id`; a wait ends as denied after 10 minutes). No Plan or Auto classifier modes, and no "always allow" rules. Scheduled runs and studio assistant bars never offer tools that need approval.
+- Not on web: steering, Crew, chat beside / in a window, pop-out panes, screenshot capture, skill recording, spending budgets, wake-ups and background tasks.
 - Code dock: Changes lists changed files with per-file diff and a confirmed revert, Tests runs a command in the sandbox and keeps the last 10 results, Tasks shows the agent's plan above a local checklist (all through the sandbox, no review comments, timeline or PR bar).
 - DataHub has no browser extraction or templates; Finance has holdings and FX only (no market-data providers, risk, scenarios); Design has no prototype/motion/handoff exports.
 - Connectors use Bearer tokens over HTTP (no OAuth/PKCE, no stdio servers).

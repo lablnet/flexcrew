@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { ChatTranscript, EmptyState, InlineError, MessageBranchingProvider, PageHeader, Skeleton } from '@flexcrew/ui';
 import { latestAgentTodos } from '../lib/agentTodos.js';
 import { CodeWorkspaceDock } from '../components/chat/CodeWorkspaceDock.js';
+import { PendingInteractions } from '../components/chat/PendingInteractions.js';
 import { Composer } from '../components/chat/Composer.js';
 import { ModelPicker } from '../components/chat/ModelPicker.js';
 import { RaceDialog } from '../components/chat/RaceDialog.js';
@@ -139,6 +140,8 @@ export function ChatPage() {
             </MessageBranchingProvider>
           )}
         </div>
+
+        <PendingInteractions items={session.interactions} onAnswer={(id, answer) => void session.answerInteraction(id, answer)} />
 
         {page.notice && (
           <div className="mx-auto flex w-full max-w-4xl items-center justify-between gap-2 px-4 pb-2">

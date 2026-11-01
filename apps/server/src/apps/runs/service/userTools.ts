@@ -6,8 +6,8 @@ import type { AgentTool } from './agentLoop.js';
 const SECRET_PATTERN = /(api[_-]?key|password|secret|token)\s*[:=]|sk-[A-Za-z0-9]{16,}/i;
 
 /** Memory, skill and todo tools. Every query is scoped to the authenticated user in server code. */
-export function buildUserTools(db: Database, userId: string): AgentTool[] {
-  return [
+export function buildUserTools(db: Database, userId: string, ask?: (question: string, options: readonly string[]) => Promise<string | null>): AgentTool[] {
+  const tools: AgentTool[] = [
     {
       describe: () => 'List skills',
       tool: tool(async () => {
@@ -59,4 +59,18 @@ export function buildUserTools(db: Database, userId: string): AgentTool[] {
       }, { name: 'delete_memory', description: 'Delete one memory by id.', schema: z.object({ id: z.uuid() }) }),
     },
   ];
+  if (ask) {
+    tools.push({
+      describe: (input) => `Ask: ${String(input.question).slice(0, 70)}`,
+      tool: tool(async ({ question, options }) => {
+        const answer = await ask(question, options);
+        return answer === null ? '[NO ANSWER] The user did not answer. Continue with your best assumption and say what you assumed.' : `The user chose: ${answer}`;
+      }, {
+        name: 'ask_multiple_choice',
+        description: 'Ask the user to pick one of 2-6 options when a decision is theirs to make. Wait for the answer before continuing.',
+        schema: z.object({ question: z.string().min(1).max(300), options: z.array(z.string().min(1).max(120)).min(2).max(6) }),
+      }),
+    });
+  }
+  return tools;
 }

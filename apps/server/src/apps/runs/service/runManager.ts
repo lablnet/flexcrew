@@ -1,7 +1,7 @@
 import { ApiError } from '../../../core/errors/ApiError.js';
 
 /** `delta`: live text; `message`: a persisted chat message; `title`: chat renamed; `done`/`error`: terminal. */
-export type RunEventType = 'delta' | 'message' | 'title' | 'done' | 'error';
+export type RunEventType = 'delta' | 'message' | 'title' | 'done' | 'error' | 'interaction';
 
 export interface RunEvent {
   /** Monotonic per run; clients resume with `Last-Event-ID`. */

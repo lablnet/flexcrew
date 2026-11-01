@@ -68,6 +68,7 @@ export async function loadUserMcpTools(
         const safeName = sanitizeToolName(conn.name, rt.name);
         allTools.push({
           describe: () => `${conn.name}: ${rt.name}`,
+          approval: (input) => `Call connector "${conn.name}" tool "${rt.name}" with:\n${JSON.stringify((input as { arguments?: unknown }).arguments ?? {}, null, 2).slice(0, 4000)}`,
           tool: new DynamicStructuredTool({
             name: safeName,
             description: `[MCP: ${conn.name}] ${rt.description || rt.name}`,

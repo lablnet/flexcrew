@@ -47,7 +47,7 @@ export interface ScheduleRecord { id: string; name: string; cron: string; prompt
 export interface ConnectorRecord { id: string; name: string; transport: 'http' | 'sse'; url: string; hasSecret: boolean; enabled: boolean; createdAt: string; updatedAt: string }
 export interface SkillRecord { id: string; name: string; description: string; instructions: string; enabled: boolean; createdAt: string; updatedAt: string }
 export interface MemoryRecord { id: string; content: string; scope: 'global' | 'workspace'; createdAt: string; updatedAt: string }
-export interface UserPreferences { systemPrompt: string; maxSteps: number; privateModeDefault: boolean; autoTitleEnabled: boolean }
+export interface UserPreferences { systemPrompt: string; maxSteps: number; privateModeDefault: boolean; autoTitleEnabled: boolean; approvalMode: 'ask' | 'auto' }
 export interface ProjectRecord { id: string; name: string; description: string; instructions: string; createdAt: string; updatedAt: string }
 export interface RaceResultItem { model: string; text: string; durationMs: number; error: string | null }
 
@@ -57,4 +57,8 @@ export type RunEvent =
   | { id: number; type: 'message'; data: ChatMessage }
   | { id: number; type: 'title'; data: { title: string } }
   | { id: number; type: 'done'; data: { status: 'completed' | 'cancelled' } }
-  | { id: number; type: 'error'; data: { message: string } };
+  | { id: number; type: 'error'; data: { message: string } }
+  | { id: number; type: 'interaction'; data: Interaction & { resolved?: boolean } };
+
+/** An approval or question a run is waiting for the user to answer. */
+export interface Interaction { id: string; kind: 'approval' | 'question'; title: string; details?: string; options?: string[] }

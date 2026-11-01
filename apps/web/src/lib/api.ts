@@ -181,6 +181,8 @@ export class ApiClient {
   // Quick (Side Chat / Private Mode / Race)
   quickChat = (input: { model: string; message: string; system?: string }) =>
     this.request<{ text: string; durationMs: number }>('POST', '/api/quick/chat', input);
+  answerInteraction = (runId: string, interactionId: string, answer: string) =>
+    this.request<void>('POST', `/api/runs/${runId}/interactions/${interactionId}`, { answer });
   compactChat = (chatId: string, model?: string) =>
     this.request<{ message: unknown }>('POST', `/api/chats/${chatId}/compact`, model ? { model } : {});
   studioAgent = (input: { mode: 'design' | 'diagram' | 'datahub' | 'finance'; model: string; message: string }) =>

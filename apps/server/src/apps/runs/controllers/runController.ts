@@ -31,12 +31,18 @@ const write = (res: Response, event: RunEvent): void => {
 
 export function createRunController(
   service: RunService, manager: RunManager, chats: ChatService,
-): Record<'start' | 'active' | 'events' | 'cancel' | 'selectVersion' | 'compact', RequestHandler> {
+): Record<'start' | 'active' | 'events' | 'cancel' | 'selectVersion' | 'compact' | 'answer', RequestHandler> {
   return {
     start: async (req, res) => {
       const { params, body } = getValidated<ChatParams, unknown, StartRunBody>(req);
       const { runId, userMessage } = await service.start(currentUser(req), params.chatId, body);
       res.status(202).json({ runId, userMessage });
+    },
+
+    answer: async (req, res) => {
+      const { params, body } = getValidated<{ runId: string; interactionId: string }, unknown, { answer: string }>(req);
+      await service.answerInteraction(currentUser(req), params.runId, params.interactionId, body.answer);
+      res.status(204).end();
     },
 
     compact: async (req, res) => {

@@ -23,6 +23,7 @@ import type { RunEventPersister } from './runPersistence.js';
 import { buildSubagentTool } from './subagentTool.js';
 import { buildWorkspaceTools } from './workspaceTools.js';
 import { buildStudioTools, STUDIO_MODES, STUDIO_PROMPTS, type StudioMode } from './studioTools.js';
+import { InteractionService, APPROVED } from './interactions.js';
 import { buildUserTools } from './userTools.js';
 import { buildWebTools } from './webTools.js';
 
@@ -111,7 +112,16 @@ const titleFrom = (message: string): string => {
 export interface StartRunInput { message: string; model?: string; editMessageId?: string; attachmentIds?: string[]; mode?: RunMode }
 
 export class RunService {
-  constructor(private readonly deps: RunServiceDeps) {}
+  private readonly interactions: InteractionService;
+
+  constructor(private readonly deps: RunServiceDeps) {
+    this.interactions = new InteractionService(deps.db);
+  }
+
+  /** Records the user's answer to an approval or question a run is waiting on. */
+  async answerInteraction(user: AuthUser, runId: string, interactionId: string, answer: string): Promise<void> {
+    if (!(await this.interactions.answer(user.id, runId, interactionId, answer))) throw ApiError.notFound('Nothing is waiting for that answer');
+  }
 
   /**
    * Validates everything that can fail synchronously (ownership, model, key), stores the user's message,
@@ -244,9 +254,11 @@ export class RunService {
   ): Promise<void> {
     const { chats, workspaces, sandbox, secretBox, allowPrivateHosts = false, manager, db, logger, maxSteps } = this.deps;
     const mcpTools = secretBox ? await loadUserMcpTools(db, secretBox, user.id, allowPrivateHosts) : [];
+    const interactions = this.interactions;
+    const ctx = { id: run.id, userId: user.id, signal: run.abort.signal, emit: run.emit.bind(run) };
     const baseTools: AgentTool[] = [
       ...(workspaceId ? buildWorkspaceTools(workspaces, user.id, workspaceId, sandbox.enabled) : []),
-      ...buildUserTools(db, user.id),
+      ...buildUserTools(db, user.id, (question, options) => interactions.ask(ctx, { kind: 'question', title: question, options })),
       ...buildWebTools(run.abort.signal),
       ...(isStudioMode(mode) ? buildStudioTools(db, user.id, mode) : []),
       ...mcpTools,
@@ -267,8 +279,8 @@ export class RunService {
 
     try {
       // Load user's custom preferences and saved memories (gracefully ignored if tables don't exist in older test DBs).
-      const [prefs] = await db.query<{ system_prompt: string; max_steps: number }>(
-        `select system_prompt, max_steps from public.user_preferences where user_id = $1`,
+      const [prefs] = await db.query<{ system_prompt: string; max_steps: number; approval_mode: 'ask' | 'auto' }>(
+        `select system_prompt, max_steps, approval_mode from public.user_preferences where user_id = $1`,
         [user.id],
       ).catch(() => []);
       const mems = await db.query<{ content: string }>(
@@ -286,6 +298,10 @@ export class RunService {
         signal: run.abort.signal,
         maxSteps: prefs?.max_steps ?? maxSteps,
         hooks: {
+          ...((prefs?.approval_mode ?? 'ask') === 'ask' ? {
+            confirm: async (call: { name: string; label: string; details: string }) =>
+              (await interactions.ask(ctx, { kind: 'approval', title: call.label, details: call.details })) === APPROVED,
+          } : {}),
           onDelta: (text) => { buffer += text; run.emit('delta', { text }); },
           onInterimText: (text) => { buffer = ''; persist({ role: 'assistant', kind: 'markdown', content: text, model: modelId }); },
           onToolStart: (call) => persist({ role: 'activity', kind: 'text', content: call.label }),

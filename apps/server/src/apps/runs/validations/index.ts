@@ -25,3 +25,6 @@ export const selectVersionBody = z.object({ forkId: z.union([z.literal('root'), 
 export type SelectVersionBody = z.infer<typeof selectVersionBody>;
 
 export const compactBody = z.object({ model: z.string().trim().min(3).max(200).optional() });
+
+export const interactionParams = z.object({ runId: z.uuid(), interactionId: z.uuid() });
+export const interactionBody = z.object({ answer: z.string().trim().min(1).max(2000) });

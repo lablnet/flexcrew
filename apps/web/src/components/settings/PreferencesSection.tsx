@@ -11,6 +11,7 @@ export function PreferencesSection() {
   const [systemPrompt, setSystemPrompt] = useState('');
   const [maxSteps, setMaxSteps] = useState(12);
   const [autoTitleEnabled, setAutoTitleEnabled] = useState(true);
+  const [approvalMode, setApprovalMode] = useState<'ask' | 'auto'>('ask');
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
@@ -20,6 +21,7 @@ export function PreferencesSection() {
     setSystemPrompt(data.systemPrompt);
     setMaxSteps(data.maxSteps);
     setAutoTitleEnabled(data.autoTitleEnabled);
+    setApprovalMode(data.approvalMode);
   }, [data]);
 
   const submit = async (e: FormEvent) => {
@@ -28,7 +30,7 @@ export function PreferencesSection() {
     setSaved(false);
     setSaveError(null);
     try {
-      await api.savePreferences({ systemPrompt, maxSteps, autoTitleEnabled });
+      await api.savePreferences({ systemPrompt, maxSteps, autoTitleEnabled, approvalMode });
       setSaved(true);
     } catch (err) {
       setSaveError(errorMessage(err));
@@ -80,6 +82,14 @@ export function PreferencesSection() {
               <span className="block text-xs font-normal text-muted-foreground">Automatically generate a short title from the first turn.</span>
             </span>
             <input type="checkbox" checked={autoTitleEnabled} onChange={(e) => { setAutoTitleEnabled(e.target.checked); setSaved(false); }} className="h-4 w-4 accent-brand" />
+          </label>
+
+          <label className="flex cursor-pointer items-center justify-between gap-3 rounded-lg border border-white/10 bg-white/[0.02] px-3 py-2.5 text-sm text-white">
+            <span>
+              Ask before changing things
+              <span className="block text-xs font-normal text-muted-foreground">Confirm file writes and deletes, sandbox commands and connector calls in the chat. Turn off to let the agent run them without asking.</span>
+            </span>
+            <input type="checkbox" checked={approvalMode === 'ask'} onChange={(e) => { setApprovalMode(e.target.checked ? 'ask' : 'auto'); setSaved(false); }} className="h-4 w-4 accent-brand" />
           </label>
 
           <div className="flex items-center gap-3 pt-2">

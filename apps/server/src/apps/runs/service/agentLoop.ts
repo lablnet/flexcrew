@@ -6,6 +6,11 @@ export interface AgentTool {
   tool: StructuredToolInterface;
   /** Short human label shown in the transcript, e.g. "Read notes.md". */
   describe(input: Record<string, unknown>): string;
+  /**
+   * Present on tools that change something outside the conversation. Returns what the user is shown to approve
+   * the call. Callers that cannot ask (scheduled runs) must not offer such tools.
+   */
+  approval?(input: Record<string, unknown>): string;
 }
 
 export interface AgentLoopHooks {
@@ -14,6 +19,8 @@ export interface AgentLoopHooks {
   onInterimText(text: string): void;
   onToolStart(call: { id: string; name: string; label: string }): void;
   onToolEnd(call: { id: string; name: string; label: string; content: string }): void;
+  /** Asks the user before a tool that has `approval` runs. Without it such tools run unasked. */
+  confirm?(call: { name: string; label: string; details: string }): Promise<boolean>;
 }
 
 export interface AgentLoopInput {
@@ -79,7 +86,9 @@ export async function runAgentLoop(input: AgentLoopInput): Promise<AgentLoopResu
 
       let content: string;
       if (!entry) content = `[ERROR] Unknown tool "${call.name}"`;
-      else {
+      else if (entry.approval && hooks.confirm && !(await hooks.confirm({ name: call.name, label, details: entry.approval(args) }))) {
+        content = '[DENIED] The user did not allow this action. Do not retry it; ask what they would like instead.';
+      } else {
         try { content = String(await entry.tool.invoke(args)); }
         catch (error) { content = `[ERROR] ${error instanceof Error ? error.message : 'Tool failed'}`; }
       }

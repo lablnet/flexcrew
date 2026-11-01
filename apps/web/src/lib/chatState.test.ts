@@ -42,3 +42,13 @@ describe('statusLine', () => {
     expect(statusLine([], false)).toBe('');
   });
 });
+
+describe('interaction events', () => {
+  it('shows a pending approval until it is resolved or the run ends', () => {
+    const card = { id: 'i1', kind: 'approval' as const, title: 'Write a.txt', details: 'x' };
+    const waiting = applyRunEvent(initialChatState, { id: 1, type: 'interaction', data: card });
+    expect(waiting.interactions).toEqual([card]);
+    expect(applyRunEvent(waiting, { id: 2, type: 'interaction', data: { ...card, resolved: true } }).interactions).toEqual([]);
+    expect(applyRunEvent(waiting, { id: 2, type: 'done', data: { status: 'cancelled' } }).interactions).toEqual([]);
+  });
+});

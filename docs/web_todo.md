@@ -18,13 +18,14 @@ This list is what comes next.
 * [x] Sub-agents (`spawn_subagent`, read-only tools; background mode, worktrees and verify are not on web)
 * [x] Studio agents (design, diagram, DataHub, finance tools) and web search / read URL / memory / skill / todo tools
 * [x] Scheduled tasks run the agent loop with an optional per-schedule model
-* [ ] Approval cards and permission modes
+* [x] Approval cards (ask / auto) and `ask_multiple_choice`
+* [ ] Plan and Auto permission modes, "always allow" rules
 * [ ] OAuth for connectors, stdio connectors
 * [x] Code dock: per-file revert, tests pane, agent plan in Tasks
 * [ ] Code dock: review comments, timeline, PR bar
 * [ ] DataHub browser extraction, Finance market data and scenarios, Design prototype and handoff
 * [ ] Voice call tasks and call summaries
-* [ ] `ask_multiple_choice`, wake-ups, background tasks
+* [ ] Wake-ups, background tasks
 
 ## Product
 

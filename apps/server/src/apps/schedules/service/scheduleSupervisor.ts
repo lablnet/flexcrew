@@ -50,7 +50,8 @@ export async function executeSchedule(container: Container, row: ScheduleRow): P
       const timer = setTimeout(() => abort.abort(), RUN_TIMEOUT_MS);
       try {
         const mcp = await loadUserMcpTools(db, secretBox, row.user_id, env.ALLOW_PRIVATE_MODEL_HOSTS);
-        const tools: AgentTool[] = [...buildUserTools(db, row.user_id), ...buildWebTools(abort.signal), ...mcp];
+        // Nobody is there to approve, so tools that change things outside the run are not offered.
+        const tools: AgentTool[] = [...buildUserTools(db, row.user_id), ...buildWebTools(abort.signal), ...mcp].filter((entry) => !entry.approval);
         const result = await runAgentLoop({
           model: llm, tools, history: [new HumanMessage(row.prompt)], signal: abort.signal, maxSteps: MAX_STEPS,
           system: 'You are FlexCrew running a scheduled automation task with no one watching. Use tools when helpful, then finish with a concise, structured result.',

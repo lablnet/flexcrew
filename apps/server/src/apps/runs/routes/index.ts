@@ -11,7 +11,7 @@ import { RunEventPersister } from '../service/runPersistence.js';
 import { RunManager } from '../service/runManager.js';
 import { RunSupervisor } from '../service/runSupervisor.js';
 import { RunService } from '../service/runService.js';
-import { chatParams, compactBody, eventsQuery, runParams, selectVersionBody, startRunBody } from '../validations/index.js';
+import { chatParams, compactBody, interactionBody, interactionParams, eventsQuery, runParams, selectVersionBody, startRunBody } from '../validations/index.js';
 
 export interface RunsModule {
   /** Mounted at `/api`: `POST /chats/:chatId/runs`, `GET /runs/:runId/events`, `POST /runs/:runId/cancel`. */
@@ -49,6 +49,7 @@ export function createRunsModule(container: Container, workspaceService = create
   router.post('/chats/:chatId/compact', validateZod({ params: chatParams, body: compactBody }), c.compact);
   router.get('/chats/:chatId/runs/active', validateZod({ params: chatParams }), c.active);
   router.get('/runs/:runId/events', validateZod({ params: runParams, query: eventsQuery }), c.events);
+  router.post('/runs/:runId/interactions/:interactionId', validateZod({ params: interactionParams, body: interactionBody }), c.answer);
   router.post('/runs/:runId/cancel', validateZod({ params: runParams }), c.cancel);
   const supervisor = new RunSupervisor(container.db, manager, container.logger, [() => attachmentService.purgeUnsent(24)]);
   return { router, manager, supervisor };

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useReducer, useRef, useState } from 'react';
 import { ApiRequestError } from '../lib/api.js';
 import { applyRunEvent, initialChatState, statusLine, type ChatState } from '../lib/chatState.js';
 import { parseRunEvents } from '../lib/sse.js';
-import type { Chat, ChatMessage, RunEvent } from '../lib/types.js';
+import type { Chat, ChatMessage, Interaction, RunEvent } from '../lib/types.js';
 import { useApi } from './useApi.js';
 import { errorMessage } from './useAsync.js';
 
@@ -37,6 +37,9 @@ export interface ChatSessionApi {
   refreshChat: () => Promise<void>;
   /** Reloads the saved conversation from the server (after the server changed it, e.g. a compaction). */
   reloadMessages: () => Promise<void>;
+  /** Approvals and questions the running reply is waiting on, and how to answer one. */
+  interactions: Interaction[];
+  answerInteraction: (interactionId: string, answer: string) => Promise<void>;
 }
 
 interface Options {
@@ -176,5 +179,11 @@ export function useChatSession({ chatId, onTitle, onChanged, onCreated }: Option
     dispatch({ type: 'reset', messages: loaded.messages });
   }, [api, chatId]);
 
-  return { edit, switchVersion, refreshChat, reloadMessages, chat, messages: state.messages, streamText: state.streamText, processing: state.processing, status: statusLine(state.messages, state.processing), error: state.error, loading, send, cancel };
+  const answerInteraction = useCallback(async (interactionId: string, answer: string) => {
+    if (!runId.current) return;
+    try { await api.answerInteraction(runId.current, interactionId, answer); }
+    catch (error) { dispatch({ type: 'fail', message: errorMessage(error) }); }
+  }, [api]);
+
+  return { edit, switchVersion, refreshChat, reloadMessages, interactions: state.interactions, answerInteraction, chat, messages: state.messages, streamText: state.streamText, processing: state.processing, status: statusLine(state.messages, state.processing), error: state.error, loading, send, cancel };
 }

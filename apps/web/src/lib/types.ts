@@ -43,7 +43,7 @@ export interface DesignNode { id: string; name: string; kind: DesignNodeKind; x:
 export interface DesignRecord { id: string; title: string; nodes: DesignNode[]; createdAt: string; updatedAt: string }
 export interface DatasetRecord { id: string; name: string; description: string; columns: string[]; rows: Array<Record<string, string>>; createdAt: string; updatedAt: string }
 export interface HoldingRecord { id: string; symbol: string; shares: number; avgCost: number; price: number; currency: string; createdAt: string; updatedAt: string }
-export interface ScheduleRecord { id: string; name: string; cron: string; prompt: string; webhookUrl: string; enabled: boolean; lastRunAt: string | null; createdAt: string; updatedAt: string }
+export interface ScheduleRecord { id: string; name: string; cron: string; prompt: string; webhookUrl: string; model: string; enabled: boolean; lastRunAt: string | null; createdAt: string; updatedAt: string }
 export interface ConnectorRecord { id: string; name: string; transport: 'http' | 'sse'; url: string; hasSecret: boolean; enabled: boolean; createdAt: string; updatedAt: string }
 export interface SkillRecord { id: string; name: string; description: string; instructions: string; enabled: boolean; createdAt: string; updatedAt: string }
 export interface MemoryRecord { id: string; content: string; scope: 'global' | 'workspace'; createdAt: string; updatedAt: string }

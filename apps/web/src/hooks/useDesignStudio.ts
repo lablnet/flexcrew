@@ -16,7 +16,7 @@ const DEFAULT_NODES: DesignNode[] = [
 /** Postgres-backed state and actions for Web Design Studio (`/design`). */
 export function useDesignStudio() {
   const api = useApi();
-  const { data, loading, error, setData } = useLoader(() => api.listDesigns(), [api]);
+  const { data, loading, error, setData, reload } = useLoader(() => api.listDesigns(), [api]);
   const [design, setDesign] = useState<DesignRecord | null>(null);
   const [nodes, setNodes] = useState<DesignNode[]>(DEFAULT_NODES);
   const [selectedId, setSelectedId] = useState<string>(DEFAULT_NODES[0].id);
@@ -91,5 +91,5 @@ export function useDesignStudio() {
     downloadJson('flexcrew-design.json', { version: 1, nodes });
   }, [nodes]);
 
-  return { nodes, selected, selectedId, loading, error: actionError ?? error, setSelectedId, zoom, setZoom, addNode, updateSelected, removeSelected, exportSvg, exportDesignJson };
+  return { nodes, selected, selectedId, loading, error: actionError ?? error, setSelectedId, zoom, setZoom, addNode, updateSelected, removeSelected, exportSvg, exportDesignJson, reload };
 }

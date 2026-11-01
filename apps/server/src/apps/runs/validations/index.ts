@@ -12,7 +12,7 @@ export const startRunBody = z.object({
   /** Ids from `POST /api/attachments`, sent along with the message. */
   attachmentIds: z.array(z.uuid()).max(5).optional(),
   /** Optional agent mode to adapt the system prompt. */
-  mode: z.enum(['chat', 'code', 'cowork']).optional(),
+  mode: z.enum(['chat', 'code', 'cowork', 'design', 'diagram', 'datahub', 'finance']).optional(),
 }).refine((body) => body.message.length > 0 || (body.attachmentIds?.length ?? 0) > 0, { message: 'Write a message or attach a file', path: ['message'] });
 export const eventsQuery = z.object({ after: z.coerce.number().int().min(0).optional() });
 

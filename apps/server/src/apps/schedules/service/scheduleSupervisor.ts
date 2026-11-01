@@ -1,8 +1,13 @@
-import { HumanMessage, SystemMessage } from '@langchain/core/messages';
+import { HumanMessage } from '@langchain/core/messages';
 import type { Container } from '../../../core/container.js';
+import { createGuardedFetch } from '../../../lib/llm/guardedFetch.js';
 import { assertSafeModelUrl } from '../../../lib/llm/urlGuard.js';
 import { ProviderKeyService } from '../../provider-keys/service/providerKeyService.js';
-import { textOf } from '../../runs/service/agentLoop.js';
+import { runAgentLoop, type AgentTool } from '../../runs/service/agentLoop.js';
+import { loadUserMcpTools } from '../../connectors/service/mcpTools.js';
+import { parseModelId } from '../../runs/service/runService.js';
+import { buildUserTools } from '../../runs/service/userTools.js';
+import { buildWebTools } from '../../runs/service/webTools.js';
 import { matchesCron } from './cronMatch.js';
 
 interface ScheduleRow {
@@ -14,6 +19,9 @@ interface ScheduleRow {
   webhook_url: string;
   last_run_at: Date | string | null;
 }
+
+const RUN_TIMEOUT_MS = 120_000;
+const MAX_STEPS = 8;
 
 const DEFAULT_MODELS: Record<string, string> = {
   openai: 'gpt-4o-mini',
@@ -30,18 +38,27 @@ export async function executeSchedule(container: Container, row: ScheduleRow): P
 
   try {
     const keySvc = new ProviderKeyService(db, secretBox);
-    const saved = await keySvc.list(row.user_id);
-    const first = saved[0];
-    if (first) {
-      const modelName = DEFAULT_MODELS[first.provider];
-      if (modelName) {
-        const creds = await keySvc.resolve(row.user_id, first.provider);
-        const llm = await modelFactory.create({ provider: first.provider, model: modelName, ...creds });
-        const reply = await llm.invoke([
-          new SystemMessage('You are FlexCrew running a scheduled automation task. Be concise and structured.'),
-          new HumanMessage(row.prompt),
-        ]);
-        output = textOf(reply.content);
+    const [own] = await db.query<{ model: string }>(`select model from public.schedules where id = $1 and user_id = $2`, [row.id, row.user_id]).catch(() => []);
+    const chosen = own?.model ? parseModelId(own.model) : null;
+    const first = (await keySvc.list(row.user_id))[0];
+    const provider = chosen?.provider ?? first?.provider;
+    const modelName = chosen?.model ?? (provider ? DEFAULT_MODELS[provider] : undefined);
+    if (provider && modelName) {
+      const creds = await keySvc.resolve(row.user_id, provider);
+      const llm = await modelFactory.create({ provider, model: modelName, ...creds });
+      const abort = new AbortController();
+      const timer = setTimeout(() => abort.abort(), RUN_TIMEOUT_MS);
+      try {
+        const mcp = await loadUserMcpTools(db, secretBox, row.user_id, env.ALLOW_PRIVATE_MODEL_HOSTS);
+        const tools: AgentTool[] = [...buildUserTools(db, row.user_id), ...buildWebTools(abort.signal), ...mcp];
+        const result = await runAgentLoop({
+          model: llm, tools, history: [new HumanMessage(row.prompt)], signal: abort.signal, maxSteps: MAX_STEPS,
+          system: 'You are FlexCrew running a scheduled automation task with no one watching. Use tools when helpful, then finish with a concise, structured result.',
+          hooks: { onDelta: () => undefined, onInterimText: () => undefined, onToolStart: () => undefined, onToolEnd: () => undefined },
+        });
+        output = result.exhausted ? 'The run stopped after using all its steps without finishing.' : result.text;
+      } finally {
+        clearTimeout(timer);
       }
     }
     if (!output) output = `Triggered "${row.name}" (no BYOK model configured for automated LLM output).`;
@@ -54,7 +71,7 @@ export async function executeSchedule(container: Container, row: ScheduleRow): P
   if (row.webhook_url) {
     try {
       await assertSafeModelUrl(row.webhook_url, env.ALLOW_PRIVATE_MODEL_HOSTS);
-      const response = await fetch(row.webhook_url, {
+      const response = await createGuardedFetch(env.ALLOW_PRIVATE_MODEL_HOSTS)(row.webhook_url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ event: 'schedule.run', scheduleId: row.id, name: row.name, status, output: output.slice(0, 4000), ranAt: startedAt.toISOString() }),

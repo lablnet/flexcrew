@@ -101,7 +101,7 @@ export function buildDiagramSvg(title: string, graph: ParsedGraph): string {
 /** Postgres-backed state and actions for Diagram Studio (`/diagram`). */
 export function useDiagramStudio() {
   const api = useApi();
-  const { data, loading, error, setData } = useLoader(() => api.listDiagrams(), [api]);
+  const { data, loading, error, setData, reload } = useLoader(() => api.listDiagrams(), [api]);
   const diagrams = data ?? [];
   const [activeId, setActiveId] = useState<string>('');
   const [actionError, setActionError] = useState<string | null>(null);
@@ -157,5 +157,5 @@ export function useDiagramStudio() {
     downloadFile(`${active.title.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'diagram'}.svg`, buildDiagramSvg(active.title, graph), 'image/svg+xml;charset=utf-8');
   }, [active, graph]);
 
-  return { diagrams, active, graph, loading, error: actionError ?? error, setActiveId, create, updateActive, remove, exportMmd, exportSvg };
+  return { diagrams, active, graph, loading, error: actionError ?? error, setActiveId, create, updateActive, remove, exportMmd, exportSvg, reload };
 }

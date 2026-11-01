@@ -43,10 +43,26 @@ pnpm --filter @flexcrew/server dev:fake-llm # optional: fake OpenAI-compatible m
 | Surfaces | Chat, Code (split-dock workspace files + inline editor + sandbox terminal), Cowork, Design Studio (canvas, layers, inspector, SVG/JSON export), Diagram Studio (Mermaid editor, live SVG preview, export), DataHub (datasets, CSV/JSON import/export, records table), Finance (multi-currency holdings, Frankfurter FX), Scheduled Tasks (cron + webhook URLs) |
 | Settings | Appearance & Custom Theme, BYOK Providers, Chat History (filters + bulk archive/restore/delete), Import Data (ChatGPT/Claude `conversations.json`), Connectors (HTTP/SSE MCP), Skills (`@skill` expansion), Voice, Account & Privacy |
 
+## Agent on web
+
+The web agent loop (`apps/server/src/apps/runs/service/agentLoop.ts`) is its own small loop, not core's `BaseAgent` (process-global state). Its tools:
+
+- Workspace files and the sandbox `run_command` (when a workspace is attached).
+- `web_search` and `read_url` (`webTools.ts`: public addresses only, checked at connect time, results marked as untrusted).
+- `save_memory` / `read_memory` / `delete_memory`, `list_skills` / `use_skill`, `update_todos` (`userTools.ts`, scoped to the user in server code).
+- Remote MCP tools from Settings → Connectors (guarded fetch).
+- `spawn_subagent`: a specialist with read-only tools and a step budget.
+- Studio modes `design`, `diagram`, `datahub`, `finance` (`studioTools.ts`): the run endpoint accepts them and adds that studio's tools. The studio assistant bars call `POST /api/quick/studio`, which runs the same loop and edits the user's own documents; the design tools return a layout report (overlaps, overflow, outside frame).
+- Scheduled tasks run the agent loop (user tools, web tools, MCP tools) with an optional per-schedule `provider:model`.
+
 ## Known gaps
 
 - Desktop ↔ web chat sync and managed (non-BYOK) model access with billing — deliberately deferred.
-- Core's `BaseAgent` is not used on the server (process-global state); the server has its own small agent loop, so desktop-only
-  features (skills, MCP connectors, Finance/DataHub modes, voice) are not on web yet.
+- No approval cards or permission modes: tools run unprompted, bounded by the sandbox and per-user scoping.
+- Not on web: steering, Crew, chat beside / in a window, pop-out panes, screenshot capture, skill recording, spending budgets, `ask_multiple_choice`, wake-ups and background tasks.
+- Code dock: Changes is `git diff` through the sandbox (no revert, review comments, timeline, tests pane or PR bar); Tasks is a local checklist.
+- DataHub has no browser extraction or templates; Finance has holdings and FX only (no market-data providers, risk, scenarios); Design has no prototype/motion/handoff exports.
+- Connectors use Bearer tokens over HTTP (no OAuth/PKCE, no stdio servers).
+- Voice calls do not start tasks or summarize calls.
 - Rate limits are per instance; `SECRETS_MASTER_KEY` rotation is not implemented.
 - Chat title is the first message (no LLM-generated titles); no per-message token/cost display.

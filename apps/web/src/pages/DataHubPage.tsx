@@ -120,9 +120,11 @@ export function DataHubPage() {
       </div>
       {hub.active && (
         <StudioAiBar
+          mode="datahub"
+          onChanged={hub.reload}
           placeholder={`Ask DataHub AI about "${hub.active.name}" (e.g. 'Summarize patterns or anomalies')…`}
           systemPrompt="You are FlexCrew DataHub Analyst. Answer clearly using the provided dataset schema and sample rows."
-          context={`Dataset: ${hub.active.name} (${hub.active.rows.length} rows). Columns: ${hub.active.columns.join(', ')}. Sample rows: ${JSON.stringify(hub.filteredRows.slice(0, 25))}`}
+          context={`Dataset id: ${hub.active.id}. Dataset: ${hub.active.name} (${hub.active.rows.length} rows). Columns: ${hub.active.columns.join(', ')}. Sample rows: ${JSON.stringify(hub.filteredRows.slice(0, 25))}`}
         />
       )}
     </div>

@@ -12,12 +12,18 @@ export function StudioAiBar({
   systemPrompt,
   context,
   onReply,
+  mode,
+  onChanged,
 }: {
   placeholder: string;
   systemPrompt: string;
   context: string;
   /** Optional hook to apply AI output directly (e.g. update Mermaid source). */
   onReply?: (text: string) => void;
+  /** When set, the assistant runs as an agent with this studio's tools and edits your documents directly. */
+  mode?: 'design' | 'diagram' | 'datahub' | 'finance';
+  /** Called after the agent finished so the page can reload what it changed. */
+  onChanged?: () => void | Promise<void>;
 }) {
   const api = useApi();
   const keys = useProviderKeys();
@@ -40,11 +46,11 @@ export function StudioAiBar({
     setBusy(true);
     setError(null);
     try {
-      const { text } = await api.quickChat({
-        model: defaultModel,
-        system: systemPrompt,
-        message: `${context}\n\nUser request: ${prompt.trim()}`,
-      });
+      const message = `${context}\n\nUser request: ${prompt.trim()}`;
+      const { text } = mode
+        ? await api.studioAgent({ mode, model: defaultModel, message })
+        : await api.quickChat({ model: defaultModel, system: systemPrompt, message });
+      if (mode) await onChanged?.();
       setReply(text);
       onReply?.(text);
       setPrompt('');

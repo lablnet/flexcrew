@@ -14,6 +14,7 @@ export function SchedulesPage() {
   const [cron, setCron] = useState('0 9 * * 1-5');
   const [prompt, setPrompt] = useState('');
   const [webhookUrl, setWebhookUrl] = useState('');
+  const [model, setModel] = useState('');
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [logs, setLogs] = useState<Record<string, RunLog[]>>({});
 
@@ -27,10 +28,11 @@ export function SchedulesPage() {
   const submit = (e: FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !prompt.trim()) return;
-    void store.add({ name, cron, prompt, webhookUrl });
+    void store.add({ name, cron, prompt, webhookUrl, model });
     setName('');
     setPrompt('');
     setWebhookUrl('');
+    setModel('');
   };
 
   return (
@@ -54,6 +56,8 @@ export function SchedulesPage() {
           </div>
           <textarea value={prompt} onChange={(e) => setPrompt(e.target.value)} rows={3} placeholder="Prompt to run on schedule..."
             className="w-full rounded-lg border border-white/10 bg-surface-input px-3 py-2 text-sm text-white outline-none focus:border-brand" />
+          <input value={model} onChange={(e) => setModel(e.target.value)} placeholder="Optional model as provider:model (e.g. openai:gpt-4o-mini). Empty uses your first saved key."
+            className="w-full rounded-lg border border-white/10 bg-surface-input px-3 py-2 text-xs text-white outline-none focus:border-brand" />
           <input value={webhookUrl} onChange={(e) => setWebhookUrl(e.target.value)} placeholder="Optional HTTP POST Webhook URL (Slack, Discord, Zapier, n8n)"
             className="w-full rounded-lg border border-white/10 bg-surface-input px-3 py-2 text-xs text-white outline-none focus:border-brand" />
           <button type="submit" disabled={!name.trim() || !prompt.trim()}

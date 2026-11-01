@@ -7,7 +7,7 @@ import { errorMessage, useLoader } from './useAsync.js';
 /** Postgres-backed holdings + server-proxied Frankfurter FX conversion for Web Finance (`/finance`). */
 export function useFinance() {
   const api = useApi();
-  const { data, loading, error, setData } = useLoader(() => api.listHoldings(), [api]);
+  const { data, loading, error, setData, reload } = useLoader(() => api.listHoldings(), [api]);
   const holdings = data ?? [];
   const [baseCurrency, setBaseCurrency] = useState<'USD' | 'EUR' | 'GBP'>('USD');
   const [fxRates, setFxRates] = useState<Record<string, number>>({ USD: 1, EUR: 0.92, GBP: 0.79 });
@@ -76,5 +76,5 @@ export function useFinance() {
     downloadCsv('portfolio-holdings.csv', lines.join('\n'));
   }, [holdings]);
 
-  return { rows, totals, loading, error: actionError ?? error, baseCurrency, setBaseCurrency, fxDate, addHolding, removeHolding, exportCsv };
+  return { rows, totals, loading, error: actionError ?? error, baseCurrency, setBaseCurrency, fxDate, addHolding, removeHolding, exportCsv, reload };
 }

@@ -21,7 +21,7 @@ const toWire = (r: DesignRow) => ({
   updatedAt: new Date(r.updated_at).toISOString(),
 });
 
-const designNodeSchema = z.object({
+export const designNodeSchema = z.object({
   id: z.string().min(1).max(100),
   name: z.string().min(1).max(120),
   kind: z.enum(['frame', 'card', 'button', 'text']),

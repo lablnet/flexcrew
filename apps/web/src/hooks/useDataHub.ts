@@ -20,7 +20,7 @@ export function parseCsvRecords(text: string): { columns: string[]; rows: Array<
 /** Postgres-backed state and actions for Web DataHub (`/datahub`). */
 export function useDataHub() {
   const api = useApi();
-  const { data, loading, error, setData } = useLoader(() => api.listDatasets(), [api]);
+  const { data, loading, error, setData, reload } = useLoader(() => api.listDatasets(), [api]);
   const datasets = data ?? [];
   const [activeId, setActiveId] = useState<string>('');
   const [query, setQuery] = useState('');
@@ -96,5 +96,5 @@ export function useDataHub() {
     downloadJson(`${active.name}.json`, filteredRows);
   }, [active, filteredRows]);
 
-  return { datasets, active, filteredRows, loading, query, setQuery, error: actionError ?? error, setActiveId, importFile, remove, exportActiveCsv, exportActiveJson };
+  return { datasets, active, filteredRows, loading, query, setQuery, error: actionError ?? error, setActiveId, importFile, remove, exportActiveCsv, exportActiveJson, reload };
 }

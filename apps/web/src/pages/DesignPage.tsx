@@ -1,6 +1,7 @@
 import { useRef, type PointerEvent } from 'react';
 import { Download, Layers, Palette, Plus, Trash2, ZoomIn, ZoomOut } from 'lucide-react';
 import { EmptyState, PageHeader } from '@flexcrew/ui';
+import { StudioAiBar } from '../components/chat/StudioAiBar.js';
 import { useDesignStudio, type DesignNodeKind } from '../hooks/useDesignStudio.js';
 
 const ADD_KINDS: ReadonlyArray<{ kind: DesignNodeKind; label: string }> = [
@@ -177,6 +178,13 @@ export function DesignPage() {
           )}
         </aside>
       </div>
+      <StudioAiBar
+        mode="design"
+        onChanged={studio.reload}
+        placeholder="Ask AI to build or change this design (e.g. 'Add a pricing card with a button')…"
+        systemPrompt=""
+        context={`The user is looking at their most recently updated design (call list_designs, the first entry). It currently has ${studio.nodes.length} elements: ${JSON.stringify(studio.nodes.slice(0, 60))}`}
+      />
     </div>
   );
 }

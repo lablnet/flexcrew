@@ -124,9 +124,9 @@ export class ApiClient {
 
   // Schedules
   listSchedules = () => this.request<{ schedules: ScheduleRecord[] }>('GET', '/api/schedules').then((r) => r.schedules);
-  createSchedule = (input: { name: string; cron: string; prompt: string; webhookUrl: string }) =>
+  createSchedule = (input: { name: string; cron: string; prompt: string; webhookUrl: string; model?: string }) =>
     this.request<ScheduleRecord>('POST', '/api/schedules', input);
-  updateSchedule = (id: string, patch: { enabled?: boolean; name?: string; cron?: string; prompt?: string; webhookUrl?: string }) =>
+  updateSchedule = (id: string, patch: { enabled?: boolean; name?: string; cron?: string; prompt?: string; webhookUrl?: string; model?: string }) =>
     this.request<ScheduleRecord>('PATCH', `/api/schedules/${id}`, patch);
   runSchedule = (id: string) =>
     this.request<{ schedule: ScheduleRecord; status?: string; output?: string; webhookStatus: number | null }>('POST', `/api/schedules/${id}/run`);
@@ -181,6 +181,8 @@ export class ApiClient {
   // Quick (Side Chat / Private Mode / Race)
   quickChat = (input: { model: string; message: string; system?: string }) =>
     this.request<{ text: string; durationMs: number }>('POST', '/api/quick/chat', input);
+  studioAgent = (input: { mode: 'design' | 'diagram' | 'datahub' | 'finance'; model: string; message: string }) =>
+    this.request<{ text: string; steps: string[] }>('POST', '/api/quick/studio', input);
   quickRace = (input: { prompt: string; models: string[] }) =>
     this.request<{ results: RaceResultItem[] }>('POST', '/api/quick/race', input).then((r) => r.results);
 }

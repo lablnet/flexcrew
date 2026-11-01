@@ -1,14 +1,19 @@
 import type { BaseChatModel } from '@langchain/core/language_models/chat_models';
-import { HumanMessage, SystemMessage } from '@langchain/core/messages';
+import { HumanMessage } from '@langchain/core/messages';
 import { DynamicStructuredTool } from '@langchain/core/tools';
 import { z } from 'zod';
-import { textOf, type AgentTool } from './agentLoop.js';
+import { runAgentLoop, type AgentTool } from './agentLoop.js';
+
+/** Tools a specialist may use: reading and searching only, never changing the user's data. */
+const READ_ONLY_TOOLS = new Set(['list_files', 'read_file', 'web_search', 'read_url', 'list_skills', 'use_skill', 'read_memory', 'list_diagrams', 'read_diagram', 'list_designs', 'read_design', 'list_datasets', 'read_dataset', 'list_holdings']);
+const SUBAGENT_STEPS = 6;
 
 /**
  * Builds the `spawn_subagent` tool so the main web agent can delegate focused research,
  * review, or synthesis subtasks to a scoped child model call (no recursive spawning).
  */
-export function buildSubagentTool(model: BaseChatModel, signal: AbortSignal): AgentTool {
+export function buildSubagentTool(model: BaseChatModel, signal: AbortSignal, available: readonly AgentTool[] = []): AgentTool {
+  const readOnly = available.filter((entry) => READ_ONLY_TOOLS.has(entry.tool.name));
   return {
     describe: (input) => `Sub-agent (${String(input.role ?? 'specialist')}): ${String(input.task ?? '').slice(0, 60)}`,
     tool: new DynamicStructuredTool({
@@ -20,14 +25,17 @@ export function buildSubagentTool(model: BaseChatModel, signal: AbortSignal): Ag
       }),
       func: async ({ role, task }) => {
         signal.throwIfAborted();
-        const reply = await model.invoke(
-          [
-            new SystemMessage(`You are a focused FlexCrew specialist sub-agent acting as: ${role}. Return a concise, structured report.`),
-            new HumanMessage(task),
-          ],
-          { signal },
-        );
-        return textOf(reply.content) || '(sub-agent returned empty output)';
+        const result = await runAgentLoop({
+          model,
+          tools: readOnly,
+          system: `You are a focused FlexCrew specialist sub-agent acting as: ${role}. You can read and search but not change anything. Finish with a concise, structured report.`,
+          history: [new HumanMessage(task)],
+          signal,
+          maxSteps: SUBAGENT_STEPS,
+          hooks: { onDelta: () => undefined, onInterimText: () => undefined, onToolStart: () => undefined, onToolEnd: () => undefined },
+        });
+        if (result.exhausted) return '[INCOMPLETE] The specialist ran out of steps before reporting.';
+        return result.text || '(sub-agent returned empty output)';
       },
     }),
   };

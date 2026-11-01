@@ -2,6 +2,7 @@ import { DynamicStructuredTool } from '@langchain/core/tools';
 import { z } from 'zod';
 import type { Database } from '../../../core/ports/database.js';
 import type { SecretBox } from '../../../core/ports/secretBox.js';
+import { createGuardedFetch } from '../../../lib/llm/guardedFetch.js';
 import { assertSafeModelUrl } from '../../../lib/llm/urlGuard.js';
 import type { AgentTool } from '../../runs/service/agentLoop.js';
 
@@ -41,6 +42,8 @@ export async function loadUserMcpTools(
   ).catch(() => []);
 
   if (connectors.length === 0) return [];
+  // Checks the resolved IP at connect time, so DNS rebinding cannot reach private hosts after validation.
+  const safeFetch = createGuardedFetch(allowPrivate);
 
   const allTools: AgentTool[] = [];
   for (const conn of connectors) {
@@ -49,7 +52,7 @@ export async function loadUserMcpTools(
       const headers: Record<string, string> = { 'Content-Type': 'application/json', Accept: 'application/json' };
       if (conn.secret) headers.Authorization = `Bearer ${secretBox.decrypt(conn.secret)}`;
 
-      const listRes = await fetch(conn.url, {
+      const listRes = await safeFetch(conn.url, {
         method: 'POST',
         headers,
         body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
@@ -73,7 +76,7 @@ export async function loadUserMcpTools(
             }),
             func: async ({ arguments: toolArgs }) => {
               await assertSafeModelUrl(conn.url, allowPrivate);
-              const callRes = await fetch(conn.url, {
+              const callRes = await safeFetch(conn.url, {
                 method: 'POST',
                 headers,
                 body: JSON.stringify({

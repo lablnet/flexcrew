@@ -11,7 +11,7 @@ export function useSchedules() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [runningId, setRunningId] = useState<string | null>(null);
 
-  const add = useCallback(async (input: Pick<ScheduleRecord, 'name' | 'cron' | 'prompt' | 'webhookUrl'>) => {
+  const add = useCallback(async (input: Pick<ScheduleRecord, 'name' | 'cron' | 'prompt' | 'webhookUrl'> & { model?: string }) => {
     if (!input.name.trim() || !input.prompt.trim()) return;
     setActionError(null);
     try {
@@ -20,6 +20,7 @@ export function useSchedules() {
         cron: input.cron.trim() || '0 9 * * 1-5',
         prompt: input.prompt.trim(),
         webhookUrl: input.webhookUrl.trim(),
+        model: input.model?.trim() ?? '',
       });
       setData([created, ...schedules]);
     } catch (e) {

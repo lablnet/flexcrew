@@ -13,6 +13,7 @@ interface ScheduleRow {
   cron: string;
   prompt: string;
   webhook_url: string;
+  model: string;
   enabled: boolean;
   last_run_at: Date | string | null;
   created_at: Date | string;
@@ -25,6 +26,7 @@ const toWire = (r: ScheduleRow) => ({
   cron: r.cron,
   prompt: r.prompt,
   webhookUrl: r.webhook_url,
+  model: r.model,
   enabled: r.enabled,
   lastRunAt: r.last_run_at ? new Date(r.last_run_at).toISOString() : null,
   createdAt: new Date(r.created_at).toISOString(),
@@ -37,12 +39,14 @@ const createBody = z.object({
   cron: z.string().trim().min(1).max(100),
   prompt: z.string().trim().min(1).max(10_000),
   webhookUrl: z.string().trim().max(2048).default(''),
+  model: z.string().trim().max(200).default(''),
 });
 const updateBody = z.object({
   name: z.string().trim().min(1).max(200).optional(),
   cron: z.string().trim().min(1).max(100).optional(),
   prompt: z.string().trim().min(1).max(10_000).optional(),
   webhookUrl: z.string().trim().max(2048).optional(),
+  model: z.string().trim().max(200).optional(),
   enabled: z.boolean().optional(),
 }).refine((v) => Object.keys(v).length > 0, 'Nothing to update');
 
@@ -53,7 +57,7 @@ export function createScheduleRouter(container: Container): Router {
 
   router.get('/', async (req, res) => {
     const rows = await db.query<ScheduleRow>(
-      `select id, name, cron, prompt, webhook_url, enabled, last_run_at, created_at, updated_at from public.schedules where user_id = $1 order by created_at desc limit 100`,
+      `select id, name, cron, prompt, webhook_url, model, enabled, last_run_at, created_at, updated_at from public.schedules where user_id = $1 order by created_at desc limit 100`,
       [currentUser(req).id],
     );
     res.json({ schedules: rows.map(toWire) });
@@ -63,10 +67,10 @@ export function createScheduleRouter(container: Container): Router {
     const { body } = getValidated<unknown, unknown, z.infer<typeof createBody>>(req);
     if (body.webhookUrl) await assertSafeModelUrl(body.webhookUrl, env.ALLOW_PRIVATE_MODEL_HOSTS);
     const [row] = await db.query<ScheduleRow>(
-      `insert into public.schedules (user_id, name, cron, prompt, webhook_url)
-       values ($1, $2, $3, $4, $5)
-       returning id, name, cron, prompt, webhook_url, enabled, last_run_at, created_at, updated_at`,
-      [currentUser(req).id, body.name, body.cron, body.prompt, body.webhookUrl],
+      `insert into public.schedules (user_id, name, cron, prompt, webhook_url, model)
+       values ($1, $2, $3, $4, $5, $6)
+       returning id, name, cron, prompt, webhook_url, model, enabled, last_run_at, created_at, updated_at`,
+      [currentUser(req).id, body.name, body.cron, body.prompt, body.webhookUrl, body.model],
     );
     res.status(201).json(toWire(row));
   });
@@ -81,10 +85,11 @@ export function createScheduleRouter(container: Container): Router {
              prompt = coalesce($5, prompt),
              webhook_url = coalesce($6, webhook_url),
              enabled = coalesce($7, enabled),
+             model = coalesce($8, model),
              updated_at = now()
        where id = $1 and user_id = $2
-       returning id, name, cron, prompt, webhook_url, enabled, last_run_at, created_at, updated_at`,
-      [params.id, currentUser(req).id, body.name ?? null, body.cron ?? null, body.prompt ?? null, body.webhookUrl ?? null, body.enabled ?? null],
+       returning id, name, cron, prompt, webhook_url, model, enabled, last_run_at, created_at, updated_at`,
+      [params.id, currentUser(req).id, body.name ?? null, body.cron ?? null, body.prompt ?? null, body.webhookUrl ?? null, body.enabled ?? null, body.model ?? null],
     );
     if (!row) throw ApiError.notFound('Schedule not found');
     res.json(toWire(row));
@@ -113,7 +118,7 @@ export function createScheduleRouter(container: Container): Router {
     const userId = currentUser(req).id;
     const [row] = await db.query<ScheduleRow>(
       `update public.schedules set last_run_at = now(), updated_at = now() where id = $1 and user_id = $2
-       returning id, name, cron, prompt, webhook_url, enabled, last_run_at, created_at, updated_at`,
+       returning id, name, cron, prompt, webhook_url, model, enabled, last_run_at, created_at, updated_at`,
       [params.id, userId],
     );
     if (!row) throw ApiError.notFound('Schedule not found');

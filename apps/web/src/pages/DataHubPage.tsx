@@ -78,6 +78,22 @@ export function DataHubPage() {
                 </label>
               </div>
 
+              <div className="mb-3 flex flex-wrap gap-2">
+                {hub.active.columns.slice(0, 8).map((col) => {
+                  const total = hub.active!.rows.length;
+                  const nonEmpty = hub.active!.rows.filter((r) => (r[col] ?? '').trim().length > 0).length;
+                  const unique = new Set(hub.active!.rows.map((r) => (r[col] ?? '').trim())).size;
+                  const pct = total > 0 ? Math.round((nonEmpty / total) * 100) : 100;
+                  return (
+                    <span key={col} className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1 text-2xs text-subtle-light">
+                      <span className="font-medium text-white">{col}</span>
+                      <span>{pct}% filled</span>
+                      <span className="text-subtle-dim">· {unique} unique</span>
+                    </span>
+                  );
+                })}
+              </div>
+
               <div className="min-h-0 flex-1 overflow-auto rounded-2xl border border-white/10 bg-white/[0.02]">
                 <table className="w-full border-collapse text-left text-xs">
                   <thead className="sticky top-0 bg-surface-sidebar text-subtle">

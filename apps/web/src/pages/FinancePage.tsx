@@ -64,6 +64,23 @@ export function FinancePage() {
           </div>
         </div>
 
+        {fin.rows.length > 0 && fin.totals.value > 0 && (
+          <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-4 space-y-2">
+            <p className="m-0 text-xs font-medium text-subtle">Portfolio Allocation &amp; Concentration</p>
+            <div className="flex flex-wrap gap-2">
+              {fin.rows.map((r) => {
+                const weight = (r.valueBase / fin.totals.value) * 100;
+                return (
+                  <span key={r.id} className="inline-flex items-center gap-1.5 rounded-full border border-white/10 bg-surface-card px-2.5 py-1 text-xs text-white">
+                    <span className="font-semibold">{r.symbol}</span>
+                    <span className="text-subtle">{weight.toFixed(1)}%</span>
+                  </span>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         <form onSubmit={submit} className="grid gap-2 rounded-2xl border border-white/10 bg-white/[0.02] p-4 sm:grid-cols-6">
           <input value={symbol} onChange={(e) => setSymbol(e.target.value)} placeholder="Ticker (NVDA)"
             className="rounded-lg border border-white/10 bg-surface-input px-3 py-1.5 text-xs text-white outline-none focus:border-brand" />

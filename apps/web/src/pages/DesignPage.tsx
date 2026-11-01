@@ -1,3 +1,4 @@
+import { useRef, type PointerEvent } from 'react';
 import { Download, Layers, Palette, Plus, Trash2, ZoomIn, ZoomOut } from 'lucide-react';
 import { EmptyState, PageHeader } from '@flexcrew/ui';
 import { useDesignStudio, type DesignNodeKind } from '../hooks/useDesignStudio.js';
@@ -12,6 +13,23 @@ const ADD_KINDS: ReadonlyArray<{ kind: DesignNodeKind; label: string }> = [
 /** Web Design Studio: interactive canvas, layers panel, properties inspector, and SVG/JSON export. */
 export function DesignPage() {
   const studio = useDesignStudio();
+  const dragRef = useRef<{ id: string; startX: number; startY: number; origX: number; origY: number } | null>(null);
+
+  const startDrag = (e: PointerEvent, id: string, origX: number, origY: number) => {
+    studio.setSelectedId(id);
+    dragRef.current = { id, startX: e.clientX, startY: e.clientY, origX, origY };
+    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+  };
+
+  const moveDrag = (e: PointerEvent) => {
+    const d = dragRef.current;
+    if (!d) return;
+    const dx = Math.round((e.clientX - d.startX) / studio.zoom);
+    const dy = Math.round((e.clientY - d.startY) / studio.zoom);
+    studio.updateSelected({ x: d.origX + dx, y: d.origY + dy });
+  };
+
+  const endDrag = () => { dragRef.current = null; };
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -86,6 +104,9 @@ export function DesignPage() {
                   role="button"
                   tabIndex={0}
                   onClick={() => studio.setSelectedId(node.id)}
+                  onPointerDown={(e) => startDrag(e, node.id, node.x, node.y)}
+                  onPointerMove={moveDrag}
+                  onPointerUp={endDrag}
                   onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') studio.setSelectedId(node.id); }}
                   style={{
                     left: node.x,

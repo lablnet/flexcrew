@@ -1,13 +1,11 @@
 import { Router } from 'express';
-import { HumanMessage, SystemMessage } from '@langchain/core/messages';
 import { z } from 'zod';
 import type { Container } from '../../../core/container.js';
 import { ApiError } from '../../../core/errors/ApiError.js';
 import { currentUser } from '../../../core/middleware/requireAuth.js';
 import { getValidated, validateZod } from '../../../core/middleware/validateZod.js';
 import { assertSafeModelUrl } from '../../../lib/llm/urlGuard.js';
-import { ProviderKeyService } from '../../provider-keys/service/providerKeyService.js';
-import { textOf } from '../../runs/service/agentLoop.js';
+import { executeSchedule } from '../service/scheduleSupervisor.js';
 
 interface ScheduleRow {
   id: string;
@@ -120,51 +118,8 @@ export function createScheduleRouter(container: Container): Router {
     );
     if (!row) throw ApiError.notFound('Schedule not found');
 
-    const startedAt = new Date();
-    let output = '';
-    let status: 'completed' | 'failed' = 'completed';
-    try {
-      const keySvc = new ProviderKeyService(db, container.secretBox);
-      const saved = await keySvc.list(userId);
-      const first = saved[0];
-      if (first) {
-        const defaultModels: Record<string, string> = { openai: 'gpt-4o-mini', anthropic: 'claude-3-5-haiku-latest', google: 'gemini-2.5-flash' };
-        const modelName = defaultModels[first.provider];
-        if (modelName) {
-          const creds = await keySvc.resolve(userId, first.provider);
-          const llm = await container.modelFactory.create({ provider: first.provider, model: modelName, ...creds });
-          const reply = await llm.invoke([
-            new SystemMessage('You are FlexCrew running a scheduled automation task. Be concise and structured.'),
-            new HumanMessage(row.prompt),
-          ]);
-          output = textOf(reply.content);
-        }
-      }
-      if (!output) output = `Triggered "${row.name}" (no BYOK model configured for automated LLM output).`;
-    } catch (err) {
-      status = 'failed';
-      output = err instanceof Error ? err.message : 'Scheduled run failed';
-    }
-
-    let webhookStatus: number | null = null;
-    if (row.webhook_url) {
-      await assertSafeModelUrl(row.webhook_url, env.ALLOW_PRIVATE_MODEL_HOSTS);
-      const response = await fetch(row.webhook_url, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ event: 'schedule.run', scheduleId: row.id, name: row.name, status, output: output.slice(0, 4000), ranAt: row.last_run_at }),
-        redirect: 'error',
-      });
-      webhookStatus = response.status;
-    }
-
-    await db.query(
-      `insert into public.schedule_runs (schedule_id, user_id, status, output, webhook_status, started_at, finished_at)
-       values ($1, $2, $3, $4, $5, $6, now())`,
-      [row.id, userId, status, output.slice(0, 20_000), webhookStatus, startedAt.toISOString()],
-    ).catch(() => undefined);
-
-    res.json({ schedule: toWire(row), status, output, webhookStatus });
+    const result = await executeSchedule(container, { ...row, user_id: userId });
+    res.json({ schedule: toWire(row), ...result });
   });
 
   router.delete('/:id', validateZod({ params: idParams }), async (req, res) => {

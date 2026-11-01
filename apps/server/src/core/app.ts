@@ -18,6 +18,7 @@ import { createProviderKeyRouter } from '../apps/provider-keys/routes/index.js';
 import { createQuickRouter } from '../apps/quick/routes/index.js';
 import { createRunsModule } from '../apps/runs/routes/index.js';
 import { createScheduleRouter } from '../apps/schedules/routes/index.js';
+import { ScheduleSupervisor } from '../apps/schedules/service/scheduleSupervisor.js';
 import { createSkillRouter } from '../apps/skills/routes/index.js';
 import { createVoiceRouter } from '../apps/voice/routes/index.js';
 import { createWorkspaceRouter, createWorkspaceService } from '../apps/workspaces/routes/index.js';
@@ -101,8 +102,11 @@ export function createApplication(container: Container): CreatedApp {
 
   app.use(notFoundHandler);
   app.use(errorHandler);
+  const scheduleSupervisor = new ScheduleSupervisor(container);
   runs.supervisor.start();
+  scheduleSupervisor.start();
   return { app, supervisor: runs.supervisor, shutdown: async () => {
+      scheduleSupervisor.stop();
       runs.supervisor.stop();
       runs.manager.abortAll();
       // Aborted runs still save their partial reply and status; wait for that before the database closes.

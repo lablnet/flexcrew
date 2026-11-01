@@ -129,7 +129,9 @@ export class ApiClient {
   updateSchedule = (id: string, patch: { enabled?: boolean; name?: string; cron?: string; prompt?: string; webhookUrl?: string }) =>
     this.request<ScheduleRecord>('PATCH', `/api/schedules/${id}`, patch);
   runSchedule = (id: string) =>
-    this.request<{ schedule: ScheduleRecord; webhookStatus: number | null }>('POST', `/api/schedules/${id}/run`);
+    this.request<{ schedule: ScheduleRecord; status?: string; output?: string; webhookStatus: number | null }>('POST', `/api/schedules/${id}/run`);
+  listScheduleRuns = (id: string) =>
+    this.request<{ runs: Array<{ id: string; status: string; output: string; webhookStatus: number | null; startedAt: string; finishedAt: string }> }>('GET', `/api/schedules/${id}/runs`).then((r) => r.runs);
   deleteSchedule = (id: string) => this.request<void>('DELETE', `/api/schedules/${id}`);
 
   // Connectors
@@ -138,6 +140,8 @@ export class ApiClient {
     this.request<ConnectorRecord>('POST', '/api/connectors', input);
   updateConnector = (id: string, patch: { enabled?: boolean; name?: string; secret?: string | null }) =>
     this.request<ConnectorRecord>('PATCH', `/api/connectors/${id}`, patch);
+  testConnector = (id: string) =>
+    this.request<{ ok: boolean; status: number; tools: Array<{ name: string; description?: string }> }>('POST', `/api/connectors/${id}/test`);
   deleteConnector = (id: string) => this.request<void>('DELETE', `/api/connectors/${id}`);
 
   // Skills

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { START_QUESTION_FLOW, chooseOption, goToQuestion, type QuestionFlowState } from './questionFlow.js';
+import { START_QUESTION_FLOW, chooseCustomAnswer, chooseOption, goToQuestion, isCustomAnswer, type QuestionFlowState } from './questionFlow.js';
 
 const questions = [
   { id: 'lang', question: 'Language?', options: ['TypeScript', 'Python'] },
@@ -27,5 +27,18 @@ describe('question flow', () => {
   it('fills a skipped question with its first option, as the dialog always did', () => {
     const jumped = goToQuestion(questions, START_QUESTION_FLOW, 1);
     expect(chooseOption(questions, jumped, 'Yes')).toEqual({ done: true, answers: { tests: 'Yes', lang: 'TypeScript' } });
+  });
+
+  it('records custom ("Other") answers, ignores blank text, and recognizes custom selections', () => {
+    expect(chooseCustomAnswer(questions, START_QUESTION_FLOW, '   ')).toEqual({ done: false, state: START_QUESTION_FLOW });
+    const first = chooseCustomAnswer(questions, START_QUESTION_FLOW, '  Go instead  ');
+    expect(first).toEqual({ done: false, state: { index: 1, answers: { lang: 'Go instead' } } });
+    expect(isCustomAnswer(questions[0], 'Go instead')).toBe(true);
+    expect(isCustomAnswer(questions[0], 'TypeScript')).toBe(false);
+    const state = (first as { state: QuestionFlowState }).state;
+    expect(chooseCustomAnswer(questions, state, 'Only integration tests')).toEqual({
+      done: true,
+      answers: { lang: 'Go instead', tests: 'Only integration tests' },
+    });
   });
 });

@@ -46,6 +46,11 @@ export function parseModelId(id: string): { provider: ProviderId; model: string 
 }
 
 const SYSTEM_PROMPT = `You are FlexCrew, a capable and concise AI assistant. Answer clearly, use Markdown where it helps, and say so when you are unsure.`;
+const MODE_PROMPTS: Record<'chat' | 'code' | 'cowork', string> = {
+  chat: '',
+  code: `\n\nYou are operating in Code mode. Focus on clean, type-safe engineering, precise edits, and verifying changes with tests or commands when a workspace is attached.`,
+  cowork: `\n\nYou are operating in Cowork mode. Help the user synthesize research, draft structured documents/plans/reports, and organize deliverables clearly.`,
+};
 const WORKSPACE_PROMPT = `\n\nA workspace (a private folder of files) is attached to this chat. Use the file tools to inspect and change it when the user asks about their files or wants work done there; do not guess at file contents. Paths are relative to the workspace root.`;
 
 /** Turns a chat's stored messages into model history. Tool outputs are shown to users but not replayed. */
@@ -87,7 +92,7 @@ const titleFrom = (message: string): string => {
   return line.length > 60 ? `${line.slice(0, 57)}…` : line;
 };
 
-export interface StartRunInput { message: string; model?: string; editMessageId?: string; attachmentIds?: string[] }
+export interface StartRunInput { message: string; model?: string; editMessageId?: string; attachmentIds?: string[]; mode?: 'chat' | 'code' | 'cowork' }
 
 export class RunService {
   constructor(private readonly deps: RunServiceDeps) {}
@@ -110,7 +115,7 @@ export class RunService {
       const { userMessage, content, title } = await this.recordUserTurn(user, chat, modelId, input);
       if (title) run.emit('title', { title });
       const history = await this.modelHistory(user, chatId, userMessage.id, content);
-      this.execute(run, user, chat.workspaceId, modelId, chatModel, history).catch((error) => {
+      this.execute(run, user, chat.workspaceId, modelId, chatModel, history, input.mode ?? 'chat').catch((error) => {
         // execute() reports its own failures; this only guards against a bug leaving the run (and process) in limbo.
         this.deps.logger.error({ err: error, runId: run.id }, 'run.crashed');
         run.emit('error', { message: 'The run failed unexpectedly' });
@@ -196,7 +201,7 @@ export class RunService {
 
   private async execute(
     run: ActiveRun, user: AuthUser, workspaceId: string | null, modelId: string,
-    chatModel: Awaited<ReturnType<ModelFactory['create']>>, history: BaseMessage[],
+    chatModel: Awaited<ReturnType<ModelFactory['create']>>, history: BaseMessage[], mode: 'chat' | 'code' | 'cowork',
   ): Promise<void> {
     const { chats, workspaces, sandbox, manager, db, logger, maxSteps } = this.deps;
     const tools: AgentTool[] = workspaceId ? buildWorkspaceTools(workspaces, user.id, workspaceId, sandbox.enabled) : [];
@@ -217,7 +222,7 @@ export class RunService {
       const result = await runAgentLoop({
         model: chatModel,
         tools,
-        system: SYSTEM_PROMPT + (workspaceId ? WORKSPACE_PROMPT : ''),
+        system: SYSTEM_PROMPT + MODE_PROMPTS[mode] + (workspaceId ? WORKSPACE_PROMPT : ''),
         history,
         signal: run.abort.signal,
         maxSteps,

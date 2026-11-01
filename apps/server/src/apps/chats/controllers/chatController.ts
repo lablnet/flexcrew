@@ -4,9 +4,9 @@ import { getValidated } from '../../../core/middleware/validateZod.js';
 import { toWire } from '../model/chatModel.js';
 import type { AttachmentService } from '../../attachments/service/attachmentService.js';
 import type { ChatService } from '../service/chatService.js';
-import type { ChatParams, CreateChatBody, ListQuery, UpdateChatBody } from '../validations/index.js';
+import type { ChatParams, CreateChatBody, ImportChatsBody, ListQuery, UpdateChatBody } from '../validations/index.js';
 
-export function createChatController(service: ChatService, attachments: AttachmentService): Record<'list' | 'create' | 'get' | 'update' | 'remove', RequestHandler> {
+export function createChatController(service: ChatService, attachments: AttachmentService): Record<'list' | 'create' | 'importChats' | 'get' | 'update' | 'remove', RequestHandler> {
   return {
     list: async (req, res) => {
       const { query } = getValidated<unknown, ListQuery>(req);
@@ -15,6 +15,11 @@ export function createChatController(service: ChatService, attachments: Attachme
     create: async (req, res) => {
       const { body } = getValidated<unknown, unknown, CreateChatBody>(req);
       res.status(201).json(await service.create(currentUser(req).id, body));
+    },
+    importChats: async (req, res) => {
+      const { body } = getValidated<unknown, unknown, ImportChatsBody>(req);
+      const chats = await service.importMany(currentUser(req).id, body.conversations);
+      res.status(201).json({ imported: chats.length, chats });
     },
     get: async (req, res) => {
       const { params } = getValidated<ChatParams>(req);

@@ -43,6 +43,24 @@ export class ChatService {
     if (!(await deleteChat(this.db, userId, id))) throw ApiError.notFound('Chat not found');
   }
 
+  /** Imports one or more conversations with all of their message turns atomically. */
+  async importMany(
+    userId: string,
+    conversations: ReadonlyArray<{ title: string; messages: ReadonlyArray<{ role: 'user' | 'assistant'; content: string }> }>,
+  ): Promise<Chat[]> {
+    return this.db.transaction(async (tx) => {
+      const created: Chat[] = [];
+      for (const conv of conversations) {
+        const chat = await createChat(tx, userId, { title: conv.title, model: null, workspaceId: null });
+        for (const msg of conv.messages) {
+          await insertMessage(tx, userId, chat.id, { role: msg.role, kind: msg.role === 'assistant' ? 'markdown' : 'text', content: msg.content });
+        }
+        created.push(chat);
+      }
+      return created;
+    });
+  }
+
   messages(userId: string, chatId: string): Promise<StoredMessage[]> { return listMessages(this.db, userId, chatId); }
 
   /** The newest messages that fit a character budget, for building model history without loading the whole chat. */

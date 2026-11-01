@@ -3,6 +3,7 @@ import {
   ChevronsRight,
   Clock,
   Database,
+  Folder,
   FolderKanban,
   GitBranch,
   LogOut,
@@ -50,7 +51,8 @@ export function WebShellRail({
       <RailButton {...rb} icon={Database} label="DataHub" active={activeSurface === 'datahub'} onClick={() => onNavigate('/datahub')} />
       <RailButton {...rb} icon={Wallet} label="Finance" active={activeSurface === 'finance'} onClick={() => onNavigate('/finance')} />
       <ShellRailDivider expanded={wide} />
-      <RailButton {...rb} icon={FolderKanban} label="Workspaces" active={activeSurface === 'workspaces'} onClick={() => onNavigate('/workspaces')} />
+      <RailButton {...rb} icon={FolderKanban} label="Projects" active={activeSurface === 'projects'} onClick={() => onNavigate('/projects')} />
+      <RailButton {...rb} icon={Folder} label="Workspaces" active={activeSurface === 'workspaces'} onClick={() => onNavigate('/workspaces')} />
       <RailButton {...rb} icon={Clock} label="Scheduled" active={activeSurface === 'schedules'} onClick={() => onNavigate('/schedules')} />
       <div className="min-h-0 flex-1" />
       <RailButton {...rb} icon={Search} label="Command palette (⌘K)" onClick={onOpenPalette} />

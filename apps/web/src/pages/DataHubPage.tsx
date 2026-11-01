@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import { Database, Download, Search, Trash2, Upload } from 'lucide-react';
 import { EmptyState, InlineError, PageHeader } from '@flexcrew/ui';
+import { StudioAiBar } from '../components/chat/StudioAiBar.js';
 import { useDataHub } from '../hooks/useDataHub.js';
 
 /** Web DataHub: dataset catalog, CSV/JSON import, searchable records table, and export. */
@@ -101,6 +102,13 @@ export function DataHubPage() {
           )}
         </div>
       </div>
+      {hub.active && (
+        <StudioAiBar
+          placeholder={`Ask DataHub AI about "${hub.active.name}" (e.g. 'Summarize patterns or anomalies')…`}
+          systemPrompt="You are FlexCrew DataHub Analyst. Answer clearly using the provided dataset schema and sample rows."
+          context={`Dataset: ${hub.active.name} (${hub.active.rows.length} rows). Columns: ${hub.active.columns.join(', ')}. Sample rows: ${JSON.stringify(hub.filteredRows.slice(0, 25))}`}
+        />
+      )}
     </div>
   );
 }

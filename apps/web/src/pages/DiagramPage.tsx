@@ -1,5 +1,6 @@
 import { Download, GitBranch, Plus, Trash2 } from 'lucide-react';
 import { EmptyState, PageHeader } from '@flexcrew/ui';
+import { StudioAiBar } from '../components/chat/StudioAiBar.js';
 import { DIAGRAM_TEMPLATES, useDiagramStudio } from '../hooks/useDiagramStudio.js';
 
 /** Web Diagram Studio: Mermaid editor, live node-edge preview, templates, and SVG/MMD export. */
@@ -128,6 +129,17 @@ export function DiagramPage() {
           </div>
         )}
       </div>
+      {studio.active && (
+        <StudioAiBar
+          placeholder="Ask AI to edit or generate this Mermaid diagram (e.g. 'Add Redis cache between API and Postgres')…"
+          systemPrompt="Return ONLY valid Mermaid diagram code (no markdown fences, no explanation)."
+          context={`Current Mermaid diagram:\n${studio.active.source}`}
+          onReply={(text) => {
+            const clean = text.replace(/^```(?:mermaid)?\n?/i, '').replace(/\n?```$/, '').trim();
+            if (clean) studio.updateActive({ source: clean });
+          }}
+        />
+      )}
     </div>
   );
 }

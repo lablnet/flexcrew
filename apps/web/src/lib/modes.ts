@@ -15,6 +15,7 @@ export type WebSurfaceId =
   | 'diagram'
   | 'datahub'
   | 'finance'
+  | 'projects'
   | 'workspaces'
   | 'schedules'
   | 'settings';
@@ -40,6 +41,7 @@ export function surfaceFromPath(pathname: string): WebSurfaceId {
   if (pathname.startsWith('/diagram')) return 'diagram';
   if (pathname.startsWith('/datahub')) return 'datahub';
   if (pathname.startsWith('/finance')) return 'finance';
+  if (pathname.startsWith('/projects')) return 'projects';
   if (pathname.startsWith('/workspaces')) return 'workspaces';
   if (pathname.startsWith('/schedules')) return 'schedules';
   if (pathname.startsWith('/settings')) return 'settings';

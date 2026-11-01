@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Download, Plus, Trash2, TrendingUp, Wallet } from 'lucide-react';
 import { PageHeader, SegmentedControl } from '@flexcrew/ui';
+import { StudioAiBar } from '../components/chat/StudioAiBar.js';
 import { useFinance } from '../hooks/useFinance.js';
 
 const CURRENCIES: ReadonlyArray<readonly ['USD' | 'EUR' | 'GBP', string]> = [
@@ -118,6 +119,11 @@ export function FinancePage() {
           </table>
         </div>
       </div>
+      <StudioAiBar
+        placeholder="Ask Finance AI about your portfolio (e.g. 'Analyze my currency exposure and top holdings')…"
+        systemPrompt="You are FlexCrew Finance Analyst. Give concise, structured portfolio insights based strictly on the provided holdings and totals."
+        context={`Base currency: ${fin.baseCurrency}. Total value: ${fmt(fin.totals.value)}, P&L: ${fmt(fin.totals.gain)} (${fin.totals.gainPct.toFixed(1)}%). Holdings: ${JSON.stringify(fin.rows.map((r) => ({ symbol: r.symbol, shares: r.shares, price: r.price, currency: r.currency, valueBase: Math.round(r.valueBase), gainPct: Number(r.gainPct.toFixed(1)) })))}`}
+      />
     </div>
   );
 }

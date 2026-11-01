@@ -8,6 +8,7 @@ import { DataHubPage } from './pages/DataHubPage.js';
 import { DesignPage } from './pages/DesignPage.js';
 import { DiagramPage } from './pages/DiagramPage.js';
 import { FinancePage } from './pages/FinancePage.js';
+import { ProjectsPage } from './pages/ProjectsPage.js';
 import { SchedulesPage } from './pages/SchedulesPage.js';
 import { SettingsPage } from './pages/SettingsPage.js';
 import { UpdatePasswordPage } from './pages/UpdatePasswordPage.js';
@@ -32,6 +33,7 @@ export function App() {
             <Route path="/diagram" element={<DiagramPage />} />
             <Route path="/datahub" element={<DataHubPage />} />
             <Route path="/finance" element={<FinancePage />} />
+            <Route path="/projects" element={<ProjectsPage />} />
             <Route path="/schedules" element={<SchedulesPage />} />
             <Route path="/workspaces" element={<WorkspacesPage />} />
             <Route path="/workspaces/:workspaceId" element={<WorkspacePage />} />

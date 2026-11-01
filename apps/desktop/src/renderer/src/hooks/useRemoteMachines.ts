@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { isConnectionEnabled, type RemoteConnection, type RemoteKind } from '@flexcrew/core/services/remote/connection.js';
 import { useTerminalController } from '../contexts/TerminalContext.js';
 import { ipcErrorMessage } from '../lib/ipcError.js';
@@ -14,6 +14,9 @@ export interface RemoteForm {
   jumpHost: string;
   enabled: boolean;
 }
+
+/** How the note under a machine reads: a plain update, a success, or a problem. */
+export type RemoteNoteTone = 'info' | 'ok' | 'warning';
 
 export const EMPTY_REMOTE_FORM: RemoteForm = {
   kind: 'ssh', name: '', host: '', user: '', port: '', identityFile: '', jumpHost: '', enabled: true,
@@ -41,6 +44,10 @@ export function useRemoteMachines(
   const [form, setForm] = useState<RemoteForm | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [notes, setNotes] = useState<Record<string, string>>({});
+  const [noteTones, setNoteTones] = useState<Record<string, RemoteNoteTone>>({});
+  /** The add or edit form; brought into view when it opens, since Edit is pressed further down the page. */
+  const formRef = useRef<HTMLDivElement>(null);
+  const formKey = form ? (form.id ?? 'new') : null;
   const [error, setError] = useState<string | null>(null);
   const [passwords, setPasswords] = useState<{ available: boolean; saved: string[] }>({ available: false, saved: [] });
   /** The machine whose password the user is typing, if any. */
@@ -61,6 +68,16 @@ export function useRemoteMachines(
     setForm(null);
     reload();
   }, [open, reload]);
+
+  useEffect(() => {
+    if (!formKey) return;
+    requestAnimationFrame(() => formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }));
+  }, [formKey]);
+
+  const note = useCallback((id: string, text: string, tone: RemoteNoteTone = 'info') => {
+    setNotes(current => ({ ...current, [id]: text }));
+    setNoteTones(current => ({ ...current, [id]: tone }));
+  }, []);
 
   const guard = useCallback(async (key: string, action: () => Promise<void>) => {
     setBusy(key);
@@ -102,21 +119,22 @@ export function useRemoteMachines(
   }, [deleting, remove]);
 
   const test = useCallback((id: string) => void guard(id, async () => {
-    setNotes(current => ({ ...current, [id]: 'Testing…' }));
+    note(id, 'Testing…');
     const result = await window.agentApi.testRemoteMachine(id);
-    setNotes(current => ({ ...current, [id]: result.ok ? 'Connected.' : result.reason }));
-  }), [guard]);
+    if (result.ok) note(id, 'Connected.', 'ok');
+    else note(id, result.reason, 'warning');
+  }), [guard, note]);
 
   const savePassword = useCallback((id: string, password: string) => void guard(id, async () => {
     setPasswords(await window.agentApi.saveRemotePassword(id, password));
     setTyping(null);
-    setNotes(current => ({ ...current, [id]: 'Password saved. Use Test to check it.' }));
-  }), [guard]);
+    note(id, 'Password saved. Use Test to check it.', 'ok');
+  }), [guard, note]);
 
   const forgetPassword = useCallback((id: string) => void guard(id, async () => {
     setPasswords(await window.agentApi.forgetRemotePassword(id));
-    setNotes(current => ({ ...current, [id]: 'Password forgotten.' }));
-  }), [guard]);
+    note(id, 'Password forgotten.');
+  }), [guard, note]);
 
   /** Start a Code chat in `folder` on the machine; the host checks the folder there first. */
   const startRemoteChat = useCallback((id: string, folder: string) => {
@@ -135,7 +153,7 @@ export function useRemoteMachines(
   }), [guard, terminal, onClose]);
 
   return {
-    machines, form, setForm, busy, notes, error, reload,
+    machines, form, setForm, formRef, busy, notes, noteTones, error, reload,
     save, remove, deleting, setDeleting, confirmRemove,
     toggleEnabled, browseKeyFile, test, openShell, startRemoteChat,
     canOpenShell: !!terminal?.run, passwords, typing, setTyping, savePassword, forgetPassword,

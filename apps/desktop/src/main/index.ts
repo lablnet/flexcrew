@@ -1,4 +1,5 @@
 import { getDataHubScheduleRunner, type DataHubScheduleRunner } from './datahub/scheduleRunner.js';
+import { logWatchHost } from './server/logWatchRuntime.js';
 import { setFlexCrewSettingsResolver } from '@flexcrew/core/config/env.js';
 import { desktopSettings } from './settings/settingsService.js';
 import { getHypermachine } from '@flexcrew/core/execution/hypermachine/HypermachineManager.js';
@@ -268,6 +269,7 @@ app.whenReady().then(async () => {
   } catch (error) {
     console.error('DataHub schedules could not start:', error);
   }
+  logWatchHost.start();
 
   app.on('activate', () => {
     if (!getPrimaryWindow()) createWindow(logoPath);
@@ -301,6 +303,7 @@ app.on('before-quit', event => {
 function runShutdowns(): void {
   privateBrowserProxy.dispose();
   scheduleRuntime?.stop();
+  logWatchHost.stop();
   chromeBridgeServer.stop();
   skillRecorder.dispose();
   desktopControlService.dispose();

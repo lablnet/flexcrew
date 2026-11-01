@@ -3,6 +3,7 @@ import { type IpcMainInvokeEvent } from 'electron';
 import { parseChatName } from '../../shared/chatName.js';
 import { agentReadiness } from '../agentReadiness.js';
 import { parseStagedBlobs, validateExistingAttachments } from '../attachmentValidation.js';
+import { pickFileFromEvent } from '../dialogUtils.js';
 import {
   initAgent,
   listSessions,
@@ -196,6 +197,11 @@ export function registerSessionIpcHandlers(
 
   handle('agent:qa-cancel', (_e, id: string) => {
     cancelQA(id);
+  });
+
+  handle('agent:qa-pick-file', (event, title?: unknown) => {
+    const safeTitle = typeof title === 'string' && title.trim() ? title.trim().slice(0, 120) : 'Select file';
+    return pickFileFromEvent(event, safeTitle);
   });
 
   handle('agent:get-state', () => getCurrentState());

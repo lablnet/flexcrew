@@ -8,6 +8,8 @@ import { useDesktopAgent } from './hooks/useDesktopAgent.js';
 import { useAppNavigation } from './hooks/useAppNavigation.js';
 import { useOverlayFlags } from './hooks/useOverlayFlags.js';
 import { useWorkspaceCommands } from './hooks/useWorkspaceCommands.js';
+import { useLogWatchNotifications } from './hooks/useLogWatchNotifications.js';
+import { LogWatchesDialog } from './components/server/LogWatchesDialog.js';
 import { useWorkspacePopouts } from './hooks/useWorkspacePopouts.js';
 import { useGlobalShortcuts } from './hooks/useGlobalShortcuts.js';
 import { useDeepLinks } from './hooks/useDeepLinks.js';
@@ -88,7 +90,7 @@ const sideChatModes = {
 const describeSendFailure = (failure: unknown) => ipcErrorMessage(failure, 'The message could not be sent.');
 
 /** The dialogs and overlays of the shell that are only open or closed. */
-const OVERLAY_NAMES = ['palette', 'inbox', 'changes', 'issues', 'timeline', 'skillRecorder', 'remote', 'race', 'memory', 'housekeeping'] as const;
+const OVERLAY_NAMES = ['palette', 'inbox', 'changes', 'issues', 'timeline', 'skillRecorder', 'remote', 'race', 'memory', 'housekeeping', 'logWatches'] as const;
 
 export function App() {
   const agent = useDesktopAgent();
@@ -186,8 +188,8 @@ export function App() {
 
   // Dialogs and overlays: one open/closed flag each, with stable open and close callbacks.
   const overlays = useOverlayFlags(OVERLAY_NAMES);
-  const { changes: changesOpen, issues: issuesOpen, timeline: timelineOpen, skillRecorder: skillRecorderOpen, remote: remoteOpen, race: raceOpen, palette: paletteOpen, inbox: inboxOpen, memory: memoryOpen, housekeeping: housekeepingOpen } = overlays.flags;
-  const { changes: closeChanges, issues: closeIssues, timeline: closeTimeline, skillRecorder: closeSkillRecorder, remote: closeRemote, race: closeRace, memory: closeMemory, housekeeping: closeHousekeeping } = overlays.close;
+  const { changes: changesOpen, issues: issuesOpen, timeline: timelineOpen, skillRecorder: skillRecorderOpen, remote: remoteOpen, race: raceOpen, palette: paletteOpen, inbox: inboxOpen, memory: memoryOpen, housekeeping: housekeepingOpen, logWatches: logWatchesOpen } = overlays.flags;
+  const { changes: closeChanges, issues: closeIssues, timeline: closeTimeline, skillRecorder: closeSkillRecorder, remote: closeRemote, race: closeRace, memory: closeMemory, housekeeping: closeHousekeeping, logWatches: closeLogWatches } = overlays.close;
   const activity = useSessionActivity();
   const sendReview = useCallback((text: string) => messageQueue.submit(text), [messageQueue.submit]);
   const isCodeChat = state?.agentMode === 'build';
@@ -266,8 +268,9 @@ export function App() {
     // The name can come from a card, which is message text: only a chat that exists is opened.
     openChat: chat => { if (titleApi.has(chat) && chat !== state?.sessionName) navigation.selectSession(chat); },
     startTask: command => { void startTask(command); },
-    open: { changes: overlays.open.changes, timeline: overlays.open.timeline, skillRecorder: overlays.open.skillRecorder, remote: overlays.open.remote, race: overlays.open.race, issues: overlays.open.issues, memory: overlays.open.memory, housekeeping: overlays.open.housekeeping },
+    open: { changes: overlays.open.changes, timeline: overlays.open.timeline, skillRecorder: overlays.open.skillRecorder, remote: overlays.open.remote, race: overlays.open.race, issues: overlays.open.issues, memory: overlays.open.memory, housekeeping: overlays.open.housekeeping, logWatches: overlays.open.logWatches },
   });
+  useLogWatchNotifications();
 
   const navigateToPage = useCallback(
     (view: 'projects' | 'schedule') => {
@@ -547,6 +550,7 @@ export function App() {
       <IssuePicker open={issuesOpen} picker={issuePicker} onClose={closeIssues} />
       <SkillRecorderDialog open={skillRecorderOpen} recorder={skillRecorder} onClose={closeSkillRecorder} />
       <RemoteMachinesPanel open={remoteOpen} onClose={closeRemote} startChat={agent.startRemoteChat} />
+      <LogWatchesDialog open={logWatchesOpen} onClose={closeLogWatches} />
       <AgentMemoryDialog open={memoryOpen} onClose={closeMemory} sessionName={agent.state.sessionName} />
       <ProjectHousekeepingDialog open={housekeepingOpen} onClose={closeHousekeeping} sessionName={agent.state.sessionName} />
       <RaceDialog open={raceOpen} race={race} onClose={closeRace} />

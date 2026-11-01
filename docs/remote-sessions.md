@@ -60,6 +60,8 @@ a Code chat that works in it:
 
 Screenshot capture and desktop control stay on this computer.
 
+To look after the machine itself (services, packages, logs, config files) rather than a project folder on it, ask a Code or Cowork chat to use the server tools ([Remote machines in Code and Cowork](server-agent.md)).
+
 ## Limits
 
 Nothing here was run against a real SSH server or a real WSL distribution. The tests put a fake `ssh`

@@ -24,6 +24,7 @@ import {
   getReviewRolePrompt,
   getTestRunnerRolePrompt,
 } from '../prompts/tools/roles/index.js';
+import { SERVER_TOOLS_GUIDE } from '../prompts/tools/server/serverGuide.js';
 
 const GIT_TOOLS = [
   'git_status',
@@ -261,7 +262,7 @@ export const ROLE_POLICIES: Record<AgentRole, RolePolicy> = {
   ) as Record<'integration' | 'email' | 'calendar' | 'meetings' | 'crm', RolePolicy>),
   coding: {
     role: 'coding',
-    appendSystemPrompt: getCodingRolePrompt(),
+    appendSystemPrompt: [getCodingRolePrompt(), SERVER_TOOLS_GUIDE].join('\n\n'),
     disallowedTools: ['delegate_to_coding', ...DATAHUB_TEMPLATE_TOOLS, ...DIAGRAM_STUDIO_TOOLS, ...DESIGN_STUDIO_TOOLS],
   },
   chat: {
@@ -300,7 +301,7 @@ export const ROLE_POLICIES: Record<AgentRole, RolePolicy> = {
   },
   cowork: {
     role: 'cowork',
-    appendSystemPrompt: [getCoworkRolePrompt(), coworkConnectorPrompt()].join('\n\n'),
+    appendSystemPrompt: [getCoworkRolePrompt(), coworkConnectorPrompt(), SERVER_TOOLS_GUIDE].join('\n\n'),
     disallowedTools: [...COWORK_DISALLOWED, 'delegate_to_cowork', 'run_shell'],
   },
   design: {

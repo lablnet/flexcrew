@@ -1,15 +1,28 @@
 import { useState, type FormEvent } from 'react';
-import { Clock, Play, Plus, Trash2, Webhook } from 'lucide-react';
+import { Clock, History, Play, Plus, Trash2, Webhook } from 'lucide-react';
 import { EmptyState, InlineError, PageHeader, Skeleton } from '@flexcrew/ui';
+import { useApi } from '../hooks/useApi.js';
 import { useSchedules } from '../hooks/useSchedules.js';
+
+interface RunLog { id: string; status: string; output: string; webhookStatus: number | null; startedAt: string; finishedAt: string }
 
 /** Web Scheduled Tasks: Postgres-backed recurring schedules with on-demand SSRF-guarded webhook dispatch. */
 export function SchedulesPage() {
+  const api = useApi();
   const store = useSchedules();
   const [name, setName] = useState('');
   const [cron, setCron] = useState('0 9 * * 1-5');
   const [prompt, setPrompt] = useState('');
   const [webhookUrl, setWebhookUrl] = useState('');
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [logs, setLogs] = useState<Record<string, RunLog[]>>({});
+
+  const toggleHistory = async (id: string) => {
+    if (expandedId === id) { setExpandedId(null); return; }
+    setExpandedId(id);
+    const runs = await api.listScheduleRuns(id).catch(() => []);
+    setLogs((prev) => ({ ...prev, [id]: runs }));
+  };
 
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -71,9 +84,31 @@ export function SchedulesPage() {
                     )}
                   </div>
                   <p className="m-0 mt-1 text-xs text-subtle">{item.prompt}</p>
+                  {expandedId === item.id && (
+                    <div className="mt-3 space-y-2 border-t border-white/[0.06] pt-2.5">
+                      {(logs[item.id] ?? []).length === 0 ? (
+                        <p className="m-0 text-2xs text-subtle-dim">No recorded runs yet. Click Run to trigger one now.</p>
+                      ) : (
+                        (logs[item.id] ?? []).map((r) => (
+                          <div key={r.id} className="rounded-lg border border-white/10 bg-surface-code p-2.5 text-xs">
+                            <div className="flex items-center justify-between gap-2 text-2xs text-subtle-dim">
+                              <span className={r.status === 'completed' ? 'text-emerald-400' : 'text-red-400'}>{r.status}</span>
+                              <span>{new Date(r.startedAt).toLocaleString()}{r.webhookStatus !== null ? ` · Webhook HTTP ${r.webhookStatus}` : ''}</span>
+                            </div>
+                            <p className="m-0 mt-1 whitespace-pre-wrap text-subtle-light">{r.output}</p>
+                          </div>
+                        ))
+                      )}
+                    </div>
+                  )}
                 </div>
                 <div className="flex shrink-0 items-center gap-2">
-                  <button type="button" disabled={store.runningId === item.id} onClick={() => void store.runNow(item.id)}
+                  <button type="button" onClick={() => void toggleHistory(item.id)}
+                    title="Run history" aria-label={`View history for ${item.name}`}
+                    className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-white/10 bg-white/5 px-2 py-1 text-xs text-subtle-light hover:bg-white/10 hover:text-white">
+                    <History className="h-3 w-3" /> History
+                  </button>
+                  <button type="button" disabled={store.runningId === item.id} onClick={() => void store.runNow(item.id).then(() => { if (expandedId === item.id) void api.listScheduleRuns(item.id).then((runs) => setLogs((prev) => ({ ...prev, [item.id]: runs }))); })}
                     title="Run now" aria-label={`Run ${item.name} now`}
                     className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-white/10 bg-white/5 px-2 py-1 text-xs text-white hover:bg-white/10 disabled:opacity-40">
                     <Play className="h-3 w-3" /> {store.runningId === item.id ? 'Running…' : 'Run'}

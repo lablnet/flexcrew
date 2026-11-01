@@ -1,4 +1,4 @@
-import { ArrowUp, File as FileIcon, Image as ImageIcon, Loader2, Mic, MicOff, Paperclip, Square, X } from 'lucide-react';
+import { ArrowUp, File as FileIcon, Image as ImageIcon, Loader2, Mic, MicOff, Paperclip, Sparkles, Square, X } from 'lucide-react';
 import { useCallback, useMemo, useRef, useState, type ClipboardEvent, type DragEvent, type KeyboardEvent } from 'react';
 import { QueuedMessages, SlashCommandMenu, useAutosizeTextarea, type MessageQueueApi, type SlashCommandItem } from '@flexcrew/ui';
 import type { AttachmentsApi } from '../../hooks/useAttachments.js';
@@ -6,12 +6,15 @@ import { useComposer } from '../../hooks/useComposer.js';
 import { useDictation } from '../../hooks/useDictation.js';
 import { formatBytes } from '../../lib/files.js';
 import { matchSlashCommands } from '../../lib/slashCommands.js';
+import type { SkillRecord } from '../../lib/types.js';
 
 interface ComposerProps {
   processing: boolean;
   /** Why sending is unavailable (e.g. no model configured), shown as the placeholder. */
   blockedReason: string | null;
   attachments: AttachmentsApi;
+  /** Enabled user skills for `@skill` autocomplete. */
+  skills?: readonly SkillRecord[];
   /** Messages waiting for FlexCrew; attachments are upload ids. */
   queue: MessageQueueApi<string>;
   /** Sends or queues the draft with the attached files. False when it was not accepted. */
@@ -22,7 +25,7 @@ interface ComposerProps {
 }
 
 /** The message box with slash command autocomplete, voice dictation, attachments, and queue support. */
-export function Composer({ processing, blockedReason, attachments, queue, onSend, onSendNow, onStop }: ComposerProps) {
+export function Composer({ processing, blockedReason, attachments, skills = [], queue, onSend, onSendNow, onStop }: ComposerProps) {
   const composer = useComposer<string>({
     onSend,
     queue: { sendNow: onSendNow, remove: queue.remove },
@@ -35,6 +38,21 @@ export function Composer({ processing, blockedReason, attachments, queue, onSend
 
   const slashMatches = useMemo(() => matchSlashCommands(composer.text), [composer.text]);
   const showSlashMenu = slashMatches !== null;
+
+  const skillQuery = useMemo(() => {
+    const match = /(?:^|\s)@([a-z0-9-]*)$/i.exec(composer.text);
+    return match ? match[1].toLowerCase() : null;
+  }, [composer.text]);
+
+  const skillMatches = useMemo(() => {
+    if (skillQuery === null || skills.length === 0) return [];
+    return skills.filter((s) => s.name.toLowerCase().includes(skillQuery)).slice(0, 6);
+  }, [skillQuery, skills]);
+
+  const insertSkill = (slug: string) => {
+    composer.setText(composer.text.replace(/@[a-z0-9-]*$/i, `@${slug} `));
+    composer.ref.current?.focus();
+  };
 
   const appendDictation = useCallback((spoken: string) => {
     composer.setText(composer.text ? `${composer.text} ${spoken}` : spoken);
@@ -98,6 +116,19 @@ export function Composer({ processing, blockedReason, attachments, queue, onSend
           onSelect={selectSlash}
           onHover={setSlashIndex}
         />
+      )}
+      {!showSlashMenu && skillMatches.length > 0 && (
+        <div className="absolute bottom-full left-0 right-0 z-20 mb-2 overflow-hidden rounded-xl border border-white/10 bg-surface-elevated shadow-xl">
+          <div className="border-b border-white/[0.06] px-3 py-1.5 text-2xs font-semibold uppercase tracking-wide text-subtle">Skills</div>
+          {skillMatches.map((s) => (
+            <button key={s.id} type="button" onMouseDown={(e) => { e.preventDefault(); insertSkill(s.name); }}
+              className="flex w-full cursor-pointer items-center gap-2.5 border-0 bg-transparent px-3 py-2 text-left text-xs hover:bg-white/[0.06]">
+              <Sparkles className="h-3.5 w-3.5 shrink-0 text-brand-lighter" />
+              <span className="font-mono font-medium text-white">@{s.name}</span>
+              <span className="truncate text-subtle">{s.description}</span>
+            </button>
+          ))}
+        </div>
       )}
       <QueuedMessages queue={queue} onEdit={composer.editQueued} />
       {(attachments.items.length > 0 || attachments.notice) && (

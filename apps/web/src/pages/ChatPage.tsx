@@ -154,6 +154,7 @@ export function ChatPage() {
           processing={session.processing}
           blockedReason={page.blockedReason}
           attachments={attachments}
+          skills={page.skills}
           queue={page.queue}
           onSend={page.onSend}
           onSendNow={page.onSendNow}

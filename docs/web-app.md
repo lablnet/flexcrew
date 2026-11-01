@@ -60,7 +60,7 @@ The web agent loop (`apps/server/src/apps/runs/service/agentLoop.ts`) is its own
 - Desktop ↔ web chat sync and managed (non-BYOK) model access with billing — deliberately deferred.
 - No approval cards or permission modes: tools run unprompted, bounded by the sandbox and per-user scoping.
 - Not on web: steering, Crew, chat beside / in a window, pop-out panes, screenshot capture, skill recording, spending budgets, `ask_multiple_choice`, wake-ups and background tasks.
-- Code dock: Changes is `git diff` through the sandbox (no revert, review comments, timeline, tests pane or PR bar); Tasks is a local checklist.
+- Code dock: Changes lists changed files with per-file diff and a confirmed revert, Tests runs a command in the sandbox and keeps the last 10 results, Tasks shows the agent's plan above a local checklist (all through the sandbox, no review comments, timeline or PR bar).
 - DataHub has no browser extraction or templates; Finance has holdings and FX only (no market-data providers, risk, scenarios); Design has no prototype/motion/handoff exports.
 - Connectors use Bearer tokens over HTTP (no OAuth/PKCE, no stdio servers).
 - Voice calls do not start tasks or summarize calls.

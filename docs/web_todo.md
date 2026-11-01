@@ -20,7 +20,8 @@ This list is what comes next.
 * [x] Scheduled tasks run the agent loop with an optional per-schedule model
 * [ ] Approval cards and permission modes
 * [ ] OAuth for connectors, stdio connectors
-* [ ] Code dock: revert, review comments, tests pane, timeline, PR bar
+* [x] Code dock: per-file revert, tests pane, agent plan in Tasks
+* [ ] Code dock: review comments, timeline, PR bar
 * [ ] DataHub browser extraction, Finance market data and scenarios, Design prototype and handoff
 * [ ] Voice call tasks and call summaries
 * [ ] `ask_multiple_choice`, wake-ups, background tasks

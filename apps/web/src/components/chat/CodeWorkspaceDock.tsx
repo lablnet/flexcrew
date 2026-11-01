@@ -1,19 +1,24 @@
 import { useCallback, useState } from 'react';
-import { CheckSquare, FileCode, FilePlus, GitCompare, Plus, RefreshCw, Save, Terminal as TerminalIcon, Trash2, X } from 'lucide-react';
+import { CheckSquare, FlaskConical, FileCode, FilePlus, GitCompare, Plus, RefreshCw, Save, Terminal as TerminalIcon, Trash2, X } from 'lucide-react';
 import { DiffBlock, EmptyState, InlineError, SegmentedControl, Skeleton } from '@flexcrew/ui';
 import { useApi } from '../../hooks/useApi.js';
 import { errorMessage } from '../../hooks/useAsync.js';
 import { useNewFileForm } from '../../hooks/useNewFileForm.js';
 import { useWorkspaceFiles } from '../../hooks/useWorkspaceFiles.js';
 import type { AgentTodo } from '../../lib/agentTodos.js';
+import { ChangesTab } from '../dock/ChangesTab.js';
+import { TestsTab } from '../dock/TestsTab.js';
+import { useGitChanges } from '../../hooks/useGitChanges.js';
+import { useTestRuns } from '../../hooks/useTestRuns.js';
 import { FileTree } from '../workspaces/FileTree.js';
 import { Terminal } from '../workspaces/Terminal.js';
 
-type DockTab = 'files' | 'changes' | 'tasks' | 'terminal';
+type DockTab = 'files' | 'changes' | 'tests' | 'tasks' | 'terminal';
 
 const TABS: ReadonlyArray<readonly [DockTab, string]> = [
   ['files', 'Files'],
   ['changes', 'Changes'],
+  ['tests', 'Tests'],
   ['tasks', 'Tasks'],
   ['terminal', 'Terminal'],
 ];
@@ -26,7 +31,6 @@ export function CodeWorkspaceDock({ workspaceId, onClose, agentTodos = [] }: { w
   const [tab, setTab] = useState<DockTab>('files');
   const [openTabs, setOpenTabs] = useState<string[]>([]);
   const [diffText, setDiffText] = useState<string>('');
-  const [statusText, setStatusText] = useState<string>('');
   const [gitBusy, setGitBusy] = useState(false);
   const [gitError, setGitError] = useState<string | null>(null);
   const [tasks, setTasks] = useState<TaskItem[]>([]);
@@ -44,26 +48,12 @@ export function CodeWorkspaceDock({ workspaceId, onClose, agentTodos = [] }: { w
     setOpenTabs((prev) => prev.filter((p) => p !== path));
   };
 
-  const refreshGit = useCallback(async () => {
-    setGitBusy(true);
-    setGitError(null);
-    try {
-      const [statusRes, diffRes] = await Promise.all([
-        api.exec(workspaceId, 'git status --short'),
-        api.exec(workspaceId, 'git diff'),
-      ]);
-      setStatusText(statusRes.stdout.trim() || 'Clean working tree (or not a git repo).');
-      setDiffText(diffRes.stdout.trim());
-    } catch (e) {
-      setGitError(errorMessage(e));
-    } finally {
-      setGitBusy(false);
-    }
-  }, [api, workspaceId]);
+  const git = useGitChanges(files);
+  const tests = useTestRuns(files);
 
   const handleTabChange = (next: DockTab) => {
     setTab(next);
-    if (next === 'changes' && !statusText && !gitBusy) void refreshGit();
+    if (next === 'changes' && git.changes === null && !git.busy) void git.refresh();
   };
 
   return (
@@ -72,6 +62,7 @@ export function CodeWorkspaceDock({ workspaceId, onClose, agentTodos = [] }: { w
         <div className="flex items-center gap-2">
           {tab === 'files' && <FileCode className="h-4 w-4 text-brand-lighter" />}
           {tab === 'changes' && <GitCompare className="h-4 w-4 text-brand-lighter" />}
+          {tab === 'tests' && <FlaskConical className="h-4 w-4 text-brand-lighter" />}
           {tab === 'tasks' && <CheckSquare className="h-4 w-4 text-brand-lighter" />}
           {tab === 'terminal' && <TerminalIcon className="h-4 w-4 text-brand-lighter" />}
           <SegmentedControl label="Dock tab" value={tab} options={TABS} onChange={handleTabChange} />
@@ -141,20 +132,9 @@ export function CodeWorkspaceDock({ workspaceId, onClose, agentTodos = [] }: { w
         </div>
       )}
 
-      {tab === 'changes' && (
-        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-3 space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold text-white">Git Status & Diff</span>
-            <button type="button" disabled={gitBusy} onClick={() => void refreshGit()}
-              className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-white/10 bg-white/5 px-2 py-1 text-2xs text-white hover:bg-white/10 disabled:opacity-40">
-              <RefreshCw className={`h-3 w-3 ${gitBusy ? 'animate-spin' : ''}`} /> Refresh
-            </button>
-          </div>
-          {gitError && <InlineError message={gitError} />}
-          <pre className="m-0 whitespace-pre-wrap rounded-xl border border-white/10 bg-surface-code p-3 font-mono text-xs text-subtle-light">{statusText || 'Click Refresh to inspect git status in the sandbox.'}</pre>
-          {diffText && <DiffBlock filePath="Workspace diff" action="Edit" diffBody={diffText} />}
-        </div>
-      )}
+      {tab === 'changes' && <ChangesTab git={git} />}
+
+      {tab === 'tests' && <TestsTab tests={tests} />}
 
       {tab === 'tasks' && (
         <div className="flex min-h-0 flex-1 flex-col p-3 space-y-3">

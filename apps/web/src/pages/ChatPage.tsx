@@ -1,14 +1,17 @@
-import { Code2, Download, MessageSquare, PanelRight, Sparkles, X } from 'lucide-react';
+import { Code2, Download, MessageSquare, PanelRight, Phone, Sparkles, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { ChatTranscript, EmptyState, InlineError, MessageBranchingProvider, PageHeader, Skeleton } from '@flexcrew/ui';
 import { CodeWorkspaceDock } from '../components/chat/CodeWorkspaceDock.js';
 import { Composer } from '../components/chat/Composer.js';
 import { ModelPicker } from '../components/chat/ModelPicker.js';
+import { VoiceCallOverlay } from '../components/voice/VoiceCallOverlay.js';
 import { useChatPage } from '../hooks/useChatPage.js';
+import { useVoiceCall } from '../hooks/useVoiceCall.js';
 
 /** A conversation, or the empty "new chat" screen when there is no chat id yet. */
 export function ChatPage() {
   const page = useChatPage();
+  const voiceCall = useVoiceCall({ onCascadeSend: page.onSend });
   const { session, choice, workspace, attachments } = page;
   const HeaderIcon = page.mode === 'code' ? Code2 : page.mode === 'cowork' ? Sparkles : MessageSquare;
   const canShowDock = Boolean(workspace.value);
@@ -23,6 +26,16 @@ export function ChatPage() {
           subtitle={`${page.mode[0].toUpperCase()}${page.mode.slice(1)} mode${session.chat?.workspaceId ? ' · Workspace attached' : ''}`}
           actions={
             <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => void voiceCall.startCall(choice.model?.startsWith('openai:') ? 'openai-realtime' : 'cascade')}
+                title="Start interactive voice call"
+                aria-label="Start voice call"
+                className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-white/10 bg-white/[0.04] px-2 py-1 text-xs text-subtle-light hover:bg-white/[0.08] hover:text-white"
+              >
+                <Phone className="h-3.5 w-3.5 text-brand-lighter" />
+                <span className="hidden sm:inline">Call</span>
+              </button>
               {session.messages.length > 0 && (
                 <button
                   type="button"
@@ -122,6 +135,7 @@ export function ChatPage() {
       {canShowDock && page.dockOpen && (
         <CodeWorkspaceDock workspaceId={workspace.value} onClose={page.toggleDock} />
       )}
+      <VoiceCallOverlay call={voiceCall} />
     </div>
   );
 }

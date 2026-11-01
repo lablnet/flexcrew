@@ -146,4 +146,12 @@ export class ApiClient {
   updateSkill = (id: string, patch: { enabled?: boolean; description?: string; instructions?: string }) =>
     this.request<SkillRecord>('PATCH', `/api/skills/${id}`, patch);
   deleteSkill = (id: string) => this.request<void>('DELETE', `/api/skills/${id}`);
+
+  // Voice
+  createRealtimeSession = (input: { model?: string; voice?: string; instructions?: string } = {}) =>
+    this.request<{ clientSecret: string; expiresAt: number | null; model: string; voice: string }>('POST', '/api/voice/realtime-session', input);
+  transcribeAudio = (mime: string, data: string) =>
+    this.request<{ text: string }>('POST', '/api/voice/transcribe', { mime, data });
+  synthesizeSpeech = (text: string, voice = 'alloy') =>
+    this.request<{ mime: string; data: string }>('POST', '/api/voice/synthesize', { text, voice });
 }

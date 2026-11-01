@@ -15,6 +15,7 @@ import { createProviderKeyRouter } from '../apps/provider-keys/routes/index.js';
 import { createRunsModule } from '../apps/runs/routes/index.js';
 import { createScheduleRouter } from '../apps/schedules/routes/index.js';
 import { createSkillRouter } from '../apps/skills/routes/index.js';
+import { createVoiceRouter } from '../apps/voice/routes/index.js';
 import { createWorkspaceRouter, createWorkspaceService } from '../apps/workspaces/routes/index.js';
 import type { Container } from './container.js';
 import { errorHandler, notFoundHandler } from './middleware/errorHandler.js';
@@ -72,6 +73,7 @@ export function createApplication(container: Container): CreatedApp {
   const fileBodyLimit = Math.ceil(Math.max(env.WORKSPACE_MAX_FILE_BYTES, env.ATTACHMENT_MAX_BYTES) * 1.5) + 1024;
   api.put('/workspaces/:id/file', express.json({ limit: fileBodyLimit }));
   api.post('/attachments', express.json({ limit: fileBodyLimit }));
+  api.post('/voice/transcribe', express.json({ limit: fileBodyLimit }));
   api.use(express.json({ limit: env.JSON_BODY_LIMIT_BYTES }));
   api.use('/auth', createAuthRouter(container));
   api.use('/provider-keys', createProviderKeyRouter(container));
@@ -85,6 +87,7 @@ export function createApplication(container: Container): CreatedApp {
   api.use('/schedules', createScheduleRouter(container));
   api.use('/connectors', createConnectorRouter(container));
   api.use('/skills', createSkillRouter(container));
+  api.use('/voice', createVoiceRouter(container));
   api.use(runs.router);
   app.use('/api', api);
 

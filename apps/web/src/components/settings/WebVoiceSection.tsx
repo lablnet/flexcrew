@@ -1,6 +1,7 @@
 import { AudioLines, Mic, Volume2 } from 'lucide-react';
 import { SegmentedControl, usePersistedFlag } from '@flexcrew/ui';
 import { useState } from 'react';
+import { MicTestPanel } from '../voice/MicTestPanel.js';
 
 type VoiceEnginePref = 'auto' | 'browser' | 'openai' | 'gemini';
 
@@ -71,6 +72,8 @@ export function WebVoiceSection() {
           </span>
           <input type="checkbox" checked={readAloudEnabled} onChange={(e) => setReadAloudEnabled(e.target.checked)} className="h-4 w-4 accent-brand" />
         </label>
+
+        <MicTestPanel />
       </section>
     </div>
   );

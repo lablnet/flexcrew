@@ -11,7 +11,7 @@ import { RunEventPersister } from '../service/runPersistence.js';
 import { RunManager } from '../service/runManager.js';
 import { RunSupervisor } from '../service/runSupervisor.js';
 import { RunService } from '../service/runService.js';
-import { chatParams, eventsQuery, runParams, selectVersionBody, startRunBody } from '../validations/index.js';
+import { chatParams, compactBody, eventsQuery, runParams, selectVersionBody, startRunBody } from '../validations/index.js';
 
 export interface RunsModule {
   /** Mounted at `/api`: `POST /chats/:chatId/runs`, `GET /runs/:runId/events`, `POST /runs/:runId/cancel`. */
@@ -46,6 +46,7 @@ export function createRunsModule(container: Container, workspaceService = create
   const router = Router();
   router.post('/chats/:chatId/runs', rateLimit({ windowMs: 60_000, max: container.env.RUN_START_RATE_LIMIT_PER_MINUTE }), validateZod({ params: chatParams, body: startRunBody }), c.start);
   router.post('/chats/:chatId/versions', validateZod({ params: chatParams, body: selectVersionBody }), c.selectVersion);
+  router.post('/chats/:chatId/compact', validateZod({ params: chatParams, body: compactBody }), c.compact);
   router.get('/chats/:chatId/runs/active', validateZod({ params: chatParams }), c.active);
   router.get('/runs/:runId/events', validateZod({ params: runParams, query: eventsQuery }), c.events);
   router.post('/runs/:runId/cancel', validateZod({ params: runParams }), c.cancel);

@@ -178,7 +178,7 @@ export async function listModelWindow(db: Queryable, userId: string, chatId: str
        select p.id, p.parent_id, p.role, p.kind, p.content, p.meta, p.created_at, path.depth + 1,
               path.used + case when p.role in ('user', 'assistant') then length(coalesce(p.meta->>'modelText', p.content)) else 0 end
          from public.chat_messages p join path on p.id = path.parent_id
-        where path.used < $3 and p.user_id = $1 and p.chat_id = $2
+        where path.used < $3 and path.role <> 'system' and p.user_id = $1 and p.chat_id = $2
      )
      select id, role, kind, content, meta, created_at from path order by depth desc`,
     [userId, chatId, maxChars],

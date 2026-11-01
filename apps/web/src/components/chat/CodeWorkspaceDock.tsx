@@ -5,6 +5,7 @@ import { useApi } from '../../hooks/useApi.js';
 import { errorMessage } from '../../hooks/useAsync.js';
 import { useNewFileForm } from '../../hooks/useNewFileForm.js';
 import { useWorkspaceFiles } from '../../hooks/useWorkspaceFiles.js';
+import type { AgentTodo } from '../../lib/agentTodos.js';
 import { FileTree } from '../workspaces/FileTree.js';
 import { Terminal } from '../workspaces/Terminal.js';
 
@@ -20,7 +21,7 @@ const TABS: ReadonlyArray<readonly [DockTab, string]> = [
 interface TaskItem { id: string; text: string; done: boolean }
 
 /** Desktop-parity Code Workspace Dock: multi-tab Files + inline editor, Git Changes/Diff, Tasks, and Sandbox Terminal. */
-export function CodeWorkspaceDock({ workspaceId, onClose }: { workspaceId: string; onClose: () => void }) {
+export function CodeWorkspaceDock({ workspaceId, onClose, agentTodos = [] }: { workspaceId: string; onClose: () => void; /** The agent's latest task list (from its `update_todos` calls). */ agentTodos?: readonly AgentTodo[] }) {
   const api = useApi();
   const [tab, setTab] = useState<DockTab>('files');
   const [openTabs, setOpenTabs] = useState<string[]>([]);
@@ -157,6 +158,17 @@ export function CodeWorkspaceDock({ workspaceId, onClose }: { workspaceId: strin
 
       {tab === 'tasks' && (
         <div className="flex min-h-0 flex-1 flex-col p-3 space-y-3">
+          {agentTodos.length > 0 && (
+            <div className="space-y-1 rounded-xl border border-brand/30 bg-brand/[0.06] p-2.5" aria-label="Agent plan">
+              <div className="text-2xs font-semibold uppercase tracking-wide text-brand-lighter">Agent plan</div>
+              {agentTodos.map((t, i) => (
+                <div key={`${i}:${t.text}`} className="flex items-start gap-2 text-xs">
+                  <span aria-hidden className="mt-0.5 w-4 shrink-0 text-center">{t.status === 'done' ? '✓' : t.status === 'doing' ? '…' : '○'}</span>
+                  <span className={t.status === 'done' ? 'line-through text-subtle-dim' : 'text-white'}>{t.text}</span>
+                </div>
+              ))}
+            </div>
+          )}
           <form onSubmit={(e) => { e.preventDefault(); if (!taskDraft.trim()) return; setTasks((prev) => [...prev, { id: crypto.randomUUID(), text: taskDraft.trim(), done: false }]); setTaskDraft(''); }} className="flex gap-1.5">
             <input value={taskDraft} onChange={(e) => setTaskDraft(e.target.value)} placeholder="Add workspace task…"
               className="min-w-0 flex-1 rounded-lg border border-white/10 bg-surface-input px-2.5 py-1.5 text-xs text-white outline-none focus:border-brand" />

@@ -2,7 +2,7 @@ import type { SlashCommandItem } from '@flexcrew/ui';
 
 export const WEB_SLASH_COMMANDS: readonly SlashCommandItem[] = [
   { name: 'new', aliases: ['clear'], help: 'Start a fresh conversation' },
-  { name: 'compact', aliases: ['summarize'], help: 'Summarize this conversation into a fresh compact thread' },
+  { name: 'compact', aliases: ['summarize'], help: 'Replace earlier messages with a summary in this conversation' },
   { name: 'export', aliases: ['md'], help: 'Download this conversation as Markdown' },
   { name: 'mode', aliases: ['m'], usage: '<chat|code|cowork>', help: 'Switch agent mode' },
   { name: 'theme', aliases: [], usage: '<dark|light|system>', help: 'Switch appearance theme' },

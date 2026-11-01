@@ -23,3 +23,5 @@ export type EventsQuery = z.infer<typeof eventsQuery>;
 
 export const selectVersionBody = z.object({ forkId: z.union([z.literal('root'), z.uuid()]), index: z.number().int().min(0).max(10_000) });
 export type SelectVersionBody = z.infer<typeof selectVersionBody>;
+
+export const compactBody = z.object({ model: z.string().trim().min(3).max(200).optional() });

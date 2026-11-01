@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { AIMessage, HumanMessage, type BaseMessage } from '@langchain/core/messages';
+import { AIMessage, HumanMessage, SystemMessage, type BaseMessage } from '@langchain/core/messages';
 import { ApiError } from '../../../core/errors/ApiError.js';
 import type { AuthUser } from '../../../core/ports/auth.js';
 import type { Database } from '../../../core/ports/database.js';
@@ -14,7 +14,7 @@ import { DEFAULT_CHAT_TITLE } from '../../chats/service/chatService.js';
 import { toWire, type Chat, type StoredMessage } from '../../chats/model/chatModel.js';
 import type { ProviderKeyService } from '../../provider-keys/service/providerKeyService.js';
 import type { WorkspaceService } from '../../workspaces/service/workspaceService.js';
-import { runAgentLoop, type AgentTool } from './agentLoop.js';
+import { runAgentLoop, textOf, type AgentTool } from './agentLoop.js';
 import { describeRunFailure } from './runFailure.js';
 import { trimHistory } from './historyBudget.js';
 import { activeRunForChat, admitRun, finishRun, findRun, readEvents, requestCancel, type RunRow } from '../model/runModel.js';
@@ -73,6 +73,8 @@ export function toModelHistory(messages: readonly StoredMessage[]): BaseMessage[
   for (const message of messages) {
     if (message.role === 'user') history.push(new HumanMessage(withImageNotes(message.modelText ?? message.content, message)));
     else if (message.role === 'assistant' && message.content.trim()) history.push(new AIMessage(message.content));
+    // A compaction summary stands in for everything before it (the history window stops walking back at it).
+    else if (message.role === 'system' && message.content.trim()) history.push(new HumanMessage(`[Summary of the earlier conversation]\n${message.content}`));
   }
   return history;
 }
@@ -192,6 +194,29 @@ export class RunService {
     const { chats, maxHistoryChars } = this.deps;
     const earlier = (await chats.recentForModel(user.id, chatId, maxHistoryChars)).filter((message) => message.id !== newMessageId);
     return trimHistory([...toModelHistory(earlier), new HumanMessage({ content })], maxHistoryChars);
+  }
+
+  /**
+   * Compacts a chat in place: asks the model for a handoff summary of the active conversation and appends it as a
+   * `system` message. Later turns see the summary instead of what came before; the transcript keeps everything.
+   */
+  async compact(user: AuthUser, chatId: string, modelId?: string): Promise<StoredMessage> {
+    const chat = await this.deps.chats.require(user.id, chatId);
+    if (await this.activeRunId(user, chatId)) throw ApiError.conflict('Wait for the current reply to finish before compacting');
+    const id = modelId ?? chat.model;
+    if (!id) throw ApiError.badRequest('Choose a model first');
+    const { provider, model: modelName } = parseModelId(id);
+    const model = await this.deps.models.create({ provider, model: modelName, ...(await this.deps.keys.resolve(user.id, provider)) });
+    const window = await this.deps.chats.recentForModel(user.id, chatId, this.deps.maxHistoryChars);
+    const transcript = toModelHistory(window);
+    if (!transcript.length) throw ApiError.badRequest('Nothing to compact yet');
+    const reply = await model.invoke([
+      new SystemMessage('Summarize the conversation into a concise, structured handoff: key decisions, facts, files touched, and open tasks. The summary replaces the conversation for the assistant, so keep what it needs to continue.'),
+      new HumanMessage(transcript.map((m) => `${m.getType().toUpperCase()}: ${textOf(m.content)}`).join('\n\n')),
+    ]);
+    const summary = textOf(reply.content).trim();
+    if (!summary) throw ApiError.badRequest('The model returned an empty summary');
+    return this.deps.chats.addMessage(user.id, chatId, { role: 'system', kind: 'markdown', content: summary, model: id });
   }
 
   /** The user's unfinished run for a chat, on this instance or any other. */

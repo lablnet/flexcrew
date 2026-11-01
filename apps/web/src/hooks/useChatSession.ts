@@ -35,6 +35,8 @@ export interface ChatSessionApi {
   switchVersion: (forkId: string, index: number) => Promise<string | null>;
   /** Re-reads the chat's settings (title, workspace) from the server. */
   refreshChat: () => Promise<void>;
+  /** Reloads the saved conversation from the server (after the server changed it, e.g. a compaction). */
+  reloadMessages: () => Promise<void>;
 }
 
 interface Options {
@@ -167,5 +169,12 @@ export function useChatSession({ chatId, onTitle, onChanged, onCreated }: Option
     if (chatId) setChat((await api.getChat(chatId)).chat);
   }, [api, chatId]);
 
-  return { edit, switchVersion, refreshChat, chat, messages: state.messages, streamText: state.streamText, processing: state.processing, status: statusLine(state.messages, state.processing), error: state.error, loading, send, cancel };
+  const reloadMessages = useCallback(async () => {
+    if (!chatId) return;
+    const loaded = await api.getChat(chatId);
+    setChat(loaded.chat);
+    dispatch({ type: 'reset', messages: loaded.messages });
+  }, [api, chatId]);
+
+  return { edit, switchVersion, refreshChat, reloadMessages, chat, messages: state.messages, streamText: state.streamText, processing: state.processing, status: statusLine(state.messages, state.processing), error: state.error, loading, send, cancel };
 }

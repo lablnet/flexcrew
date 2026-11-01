@@ -83,20 +83,15 @@ export function useChatPage() {
         navigate('/');
         return true;
       case 'compact':
-        if (!choice.model || session.messages.length === 0) {
+        if (!chatId || session.messages.length === 0) {
           setNotice('Nothing to compact yet.');
           return true;
         }
         setNotice('Compacting conversation…');
-        void api.quickChat({
-          model: choice.model,
-          system: 'Summarize the following conversation into a concise, structured handoff context preserving key decisions, facts, and open tasks.',
-          message: session.messages.filter((m) => m.role === 'user' || m.role === 'assistant').map((m) => `${m.role.toUpperCase()}: ${m.content}`).join('\n\n'),
-        }).then(({ text }) => {
-          navigate('/');
-          setNotice(`Compacted! Summary copied into your next turn context.`);
-          queue.submit(`Continuing from compacted summary:\n\n${text}`);
-        }).catch(() => setNotice('Could not compact conversation.'));
+        void api.compactChat(chatId, choice.model ?? undefined)
+          .then(() => session.reloadMessages())
+          .then(() => setNotice('Compacted: later replies use the summary instead of the earlier messages.'))
+          .catch((error) => setNotice(error instanceof Error ? error.message : 'Could not compact conversation.'));
         return true;
       case 'export':
         exportChatMarkdown(title, session.messages);
@@ -127,7 +122,7 @@ export function useChatPage() {
       default:
         return false;
     }
-  }, [navigate, session.messages, setMode, theme, title]);
+  }, [api, chatId, choice.model, navigate, session, setMode, theme, title]);
 
   /** Sends or queues the draft with the uploaded files; slash commands execute immediately. */
   const submitWith = (accept: (text: string, attachments: readonly string[]) => boolean) => (text: string): boolean => {

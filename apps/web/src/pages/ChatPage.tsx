@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Code2, Download, Flag, MessageSquare, MessageSquareDashed, PanelRight, Phone, Sparkles, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { ChatTranscript, EmptyState, InlineError, MessageBranchingProvider, PageHeader, Skeleton } from '@flexcrew/ui';
+import { latestAgentTodos } from '../lib/agentTodos.js';
 import { CodeWorkspaceDock } from '../components/chat/CodeWorkspaceDock.js';
 import { Composer } from '../components/chat/Composer.js';
 import { ModelPicker } from '../components/chat/ModelPicker.js';
@@ -170,7 +171,7 @@ export function ChatPage() {
         />
       )}
       {canShowDock && page.dockOpen && !sideChatOpen && (
-        <CodeWorkspaceDock workspaceId={workspace.value} onClose={page.toggleDock} />
+        <CodeWorkspaceDock workspaceId={workspace.value} onClose={page.toggleDock} agentTodos={latestAgentTodos(session.messages)} />
       )}
       <RaceDialog
         open={raceOpen}

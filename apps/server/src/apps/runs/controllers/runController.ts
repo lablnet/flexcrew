@@ -1,5 +1,6 @@
 import type { RequestHandler, Response } from 'express';
 import { ApiError } from '../../../core/errors/ApiError.js';
+import { toWire } from '../../chats/model/chatModel.js';
 import { currentUser } from '../../../core/middleware/requireAuth.js';
 import { getValidated } from '../../../core/middleware/validateZod.js';
 import type { ChatService } from '../../chats/service/chatService.js';
@@ -30,12 +31,18 @@ const write = (res: Response, event: RunEvent): void => {
 
 export function createRunController(
   service: RunService, manager: RunManager, chats: ChatService,
-): Record<'start' | 'active' | 'events' | 'cancel' | 'selectVersion', RequestHandler> {
+): Record<'start' | 'active' | 'events' | 'cancel' | 'selectVersion' | 'compact', RequestHandler> {
   return {
     start: async (req, res) => {
       const { params, body } = getValidated<ChatParams, unknown, StartRunBody>(req);
       const { runId, userMessage } = await service.start(currentUser(req), params.chatId, body);
       res.status(202).json({ runId, userMessage });
+    },
+
+    compact: async (req, res) => {
+      const { params, body } = getValidated<ChatParams, unknown, { model?: string }>(req);
+      const message = await service.compact(currentUser(req), params.chatId, body.model);
+      res.status(201).json({ message: toWire(message) });
     },
 
     active: async (req, res) => {

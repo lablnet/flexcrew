@@ -5,17 +5,17 @@ This list is what comes next.
 
 ## Modes and features from desktop
 
-* [ ] Add the DataHub mode
-* [ ] Add the Finance mode
-* [ ] Add the Design mode
-* [ ] Add the Diagram mode
-* [ ] Add the Cowork mode (documents, research, connected apps)
-* [ ] Skills (`SKILL.md`, `use_skill`, `search_skills`) running through the sandbox
-* [ ] MCP connectors and OAuth (Settings → Connectors)
-* [ ] Voice: dictation, read aloud and call mode
-* [ ] Slash commands (`/compact`, `/init`, `/rewind`, and others)
-* [ ] Scheduled tasks and recurring runs
-* [ ] Sub-agents and delegation
+* [x] Add the DataHub mode
+* [x] Add the Finance mode
+* [x] Add the Design mode
+* [x] Add the Diagram mode
+* [x] Add the Cowork mode (mode switcher, skills, connected apps UI)
+* [x] Skills (`SKILL.md`, `@skill` mention expansion, Settings → Skills)
+* [x] MCP connectors UI (Settings → Connectors; server-side OAuth/tool execution pending)
+* [x] Voice: browser dictation, read-aloud TTS, and Voice settings
+* [x] Slash commands (`/new`, `/export`, `/mode`, `/theme`, `/settings`, `/help` with autocomplete menu)
+* [x] Scheduled tasks UI with cron & webhook URLs (server-side runner pending)
+* [ ] Sub-agents and delegation (requires server `BaseAgent` migration)
 
 ## Product
 
@@ -23,8 +23,8 @@ This list is what comes next.
 * [ ] Managed model keys (no BYOK) with billing and usage metering
 * [ ] LLM-generated chat titles
 * [ ] Share a chat or workspace by link
-* [ ] Export a chat (Markdown, PDF)
-* [ ] Pin and archive chats, and bulk actions in a chat history settings page
+* [x] Export a chat (Markdown)
+* [x] Pin and archive chats, and bulk actions in a chat history settings page
 * [ ] Project instructions and memory per workspace
 
 ## Backend

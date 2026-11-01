@@ -39,7 +39,9 @@ pnpm --filter @flexcrew/server dev:fake-llm # optional: fake OpenAI-compatible m
 | Workspaces | Files in S3-compatible storage with path guard and quotas; editor in the web UI |
 | Sandbox | `run_command` tool and terminal; locally Docker, in production a separate runner service (`docs/deploy.md`) |
 | Limits | Per-user API rate limit, run-start rate limit, concurrent runs and sandbox commands per user |
-| UI | Shared `@flexcrew/ui`: transcript, markdown/code/diff blocks, editor, dialogs, menus, light/dark theme |
+| UI | Shared `@flexcrew/ui`: desktop-parity `ShellRailFrame`, date-grouped `SessionSidebar`, `ModeSelect`, `CommandPalette` (⌘K), global shortcuts (⌘B, ⌘,, ⇧⌘N), full Custom Theme Builder + Display scaling (`AppearanceSettings`), searchable `SettingsLayout`, transcript, markdown/code/diff blocks, slash commands, voice dictation & read-aloud |
+| Surfaces | Chat, Code (split-dock workspace files + inline editor + sandbox terminal), Cowork, Design Studio (canvas, layers, inspector, SVG/JSON export), Diagram Studio (Mermaid editor, live SVG preview, export), DataHub (datasets, CSV/JSON import/export, records table), Finance (multi-currency holdings, Frankfurter FX), Scheduled Tasks (cron + webhook URLs) |
+| Settings | Appearance & Custom Theme, BYOK Providers, Chat History (filters + bulk archive/restore/delete), Import Data (ChatGPT/Claude `conversations.json`), Connectors (HTTP/SSE MCP), Skills (`@skill` expansion), Voice, Account & Privacy |
 
 ## Known gaps
 

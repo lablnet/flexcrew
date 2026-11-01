@@ -5,8 +5,10 @@ import type { AuthUser } from '../../../core/ports/auth.js';
 import type { Database } from '../../../core/ports/database.js';
 import { PROVIDER_IDS, type ModelFactory, type ProviderId } from '../../../core/ports/modelFactory.js';
 import type { Sandbox } from '../../../core/ports/sandbox.js';
+import type { SecretBox } from '../../../core/ports/secretBox.js';
 import type { Logger } from '../../../lib/logger/index.js';
 import type { AttachmentService } from '../../attachments/service/attachmentService.js';
+import { loadUserMcpTools } from '../../connectors/service/mcpTools.js';
 import type { ChatService } from '../../chats/service/chatService.js';
 import { DEFAULT_CHAT_TITLE } from '../../chats/service/chatService.js';
 import { toWire, type Chat, type StoredMessage } from '../../chats/model/chatModel.js';
@@ -18,6 +20,7 @@ import { trimHistory } from './historyBudget.js';
 import { activeRunForChat, admitRun, finishRun, findRun, readEvents, requestCancel, type RunRow } from '../model/runModel.js';
 import type { ActiveRun, RunEvent, RunManager } from './runManager.js';
 import type { RunEventPersister } from './runPersistence.js';
+import { buildSubagentTool } from './subagentTool.js';
 import { buildWorkspaceTools } from './workspaceTools.js';
 
 export interface RunServiceDeps {
@@ -28,6 +31,8 @@ export interface RunServiceDeps {
   attachments: AttachmentService;
   models: ModelFactory;
   sandbox: Sandbox;
+  secretBox?: SecretBox;
+  allowPrivateHosts?: boolean;
   manager: RunManager;
   persister: RunEventPersister;
   maxConcurrentPerUser: number;
@@ -203,8 +208,13 @@ export class RunService {
     run: ActiveRun, user: AuthUser, workspaceId: string | null, modelId: string,
     chatModel: Awaited<ReturnType<ModelFactory['create']>>, history: BaseMessage[], mode: 'chat' | 'code' | 'cowork',
   ): Promise<void> {
-    const { chats, workspaces, sandbox, manager, db, logger, maxSteps } = this.deps;
-    const tools: AgentTool[] = workspaceId ? buildWorkspaceTools(workspaces, user.id, workspaceId, sandbox.enabled) : [];
+    const { chats, workspaces, sandbox, secretBox, allowPrivateHosts = false, manager, db, logger, maxSteps } = this.deps;
+    const mcpTools = secretBox ? await loadUserMcpTools(db, secretBox, user.id, allowPrivateHosts) : [];
+    const tools: AgentTool[] = [
+      ...(workspaceId ? buildWorkspaceTools(workspaces, user.id, workspaceId, sandbox.enabled) : []),
+      ...mcpTools,
+      buildSubagentTool(chatModel, run.abort.signal),
+    ];
     let status: 'completed' | 'failed' | 'cancelled' = 'completed';
     let failure: string | null = null;
     // Text streamed since the last persisted message; saved if the run stops midway.

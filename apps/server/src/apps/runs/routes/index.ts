@@ -32,6 +32,8 @@ export function createRunsModule(container: Container, workspaceService = create
     attachments: attachmentService,
     models: container.modelFactory,
     sandbox: container.sandbox,
+    secretBox: container.secretBox,
+    allowPrivateHosts: container.env.ALLOW_PRIVATE_MODEL_HOSTS,
     manager,
     persister: new RunEventPersister(container.db, container.logger),
     maxConcurrentPerUser: container.env.RUN_MAX_CONCURRENT_PER_USER,

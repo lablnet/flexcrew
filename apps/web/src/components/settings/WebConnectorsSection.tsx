@@ -20,6 +20,17 @@ export function WebConnectorsSection() {
   const [secret, setSecret] = useState('');
   const [transport, setTransport] = useState<'http' | 'sse'>('http');
   const [actionError, setActionError] = useState<string | null>(null);
+  const [testResult, setTestResult] = useState<Record<string, string>>({});
+
+  const probe = async (id: string) => {
+    setTestResult((prev) => ({ ...prev, [id]: 'Testing…' }));
+    try {
+      const res = await api.testConnector(id);
+      setTestResult((prev) => ({ ...prev, [id]: res.ok ? `Connected (${res.tools.length} tools)` : `HTTP ${res.status}` }));
+    } catch (e) {
+      setTestResult((prev) => ({ ...prev, [id]: errorMessage(e) }));
+    }
+  };
 
   const add = async (entry: { name: string; transport: 'http' | 'sse'; url: string; secret?: string }) => {
     if (!entry.name.trim() || !entry.url.trim()) return;
@@ -129,8 +140,13 @@ export function WebConnectorsSection() {
                     {item.hasSecret && <Lock className="h-3 w-3 text-emerald-400" />}
                   </p>
                   <p className="m-0 truncate font-mono text-xs text-subtle-dim">{item.url}</p>
+                  {testResult[item.id] && <p className="m-0 mt-0.5 text-2xs text-brand-lighter">{testResult[item.id]}</p>}
                 </div>
-                <div className="flex shrink-0 items-center gap-3">
+                <div className="flex shrink-0 items-center gap-2">
+                  <button type="button" onClick={() => void probe(item.id)}
+                    className="cursor-pointer rounded-md border border-white/10 bg-white/5 px-2 py-1 text-2xs text-white hover:bg-white/10">
+                    Test
+                  </button>
                   <input type="checkbox" aria-label={`Enable ${item.name}`} checked={item.enabled}
                     onChange={() => void toggle(item.id, item.enabled)}
                     className="h-4 w-4 accent-brand" />

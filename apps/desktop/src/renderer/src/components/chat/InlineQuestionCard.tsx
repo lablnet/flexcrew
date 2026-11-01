@@ -63,6 +63,44 @@ export function InlineQuestionCard({ qa, onSubmit, onCancel, progress, compact =
             {option}
           </button>
         ))}
+        {flow.otherOpen ? (
+          <div className="flex items-center gap-2 rounded-lg border border-brand/50 bg-brand/10 px-3 py-2">
+            <input
+              type="text"
+              autoFocus
+              value={flow.otherText}
+              onChange={(e) => flow.setOtherText(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && flow.canSubmitOther) {
+                  e.preventDefault();
+                  flow.submitOther();
+                } else if (e.key === 'Escape') {
+                  e.stopPropagation();
+                  flow.closeOther();
+                }
+              }}
+              placeholder="Type your own answer…"
+              aria-label="Other answer"
+              className="min-w-0 flex-1 border-0 bg-transparent text-sm text-white placeholder:text-subtle focus:outline-none"
+            />
+            <Button variant="primary" size="sm" disabled={!flow.canSubmitOther} onClick={flow.submitOther}>
+              {flow.isLast ? 'Done' : 'Next'}
+            </Button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            aria-pressed={flow.selectedIsCustom}
+            onClick={flow.openOther}
+            className={`cursor-pointer rounded-lg border border-dashed px-3.5 py-2.5 text-left text-sm transition-colors ${
+              flow.selectedIsCustom
+                ? 'border-brand/50 bg-brand/10 text-white'
+                : 'border-white/15 bg-white/[0.02] text-subtle hover:border-white/25 hover:bg-white/[0.05] hover:text-subtle-light'
+            }`}
+          >
+            Other (specify…)
+          </button>
+        )}
       </div>
       <div className="mt-3 flex flex-wrap items-center gap-2">
         <Button variant="ghost" size="sm" onClick={onCancel}>Cancel</Button>

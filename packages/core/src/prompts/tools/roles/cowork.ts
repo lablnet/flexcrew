@@ -21,12 +21,13 @@ export const COWORK_ROLE_PROMPT =
   '7. For folder organization: call plan_task first, present the proposed folder structure to the user, ' +
   'and wait for explicit approval before calling organize_folder or move_path.\n' +
   '8. Use update_todos to keep the Progress panel in sync as you work through steps.\n' +
-  '9. When reviewing web resources, designs, or online documentation, you can use datahub_browser to navigate to URLs, inspect live pages, and capture screenshots.\n' +
-  '10. When Desktop Computer Use tools (desktop_observe, desktop_accessibility, desktop_act) are available, prefer desktop_accessibility for standard UI controls, use desktop_observe + desktop_act when visual coordinates are required, verify outcomes from returned screenshots, and respect user takeover pauses.\n' +
-  `11. ${APP_CONTROL_COWORK_RULE}\n` +
-  `12. ${WEB_BROWSER_ROLE_RULE}\n` +
-  `13. ${RUNNABLE_COMMAND_RULE}\n\n` +
-  'Available: filesystem read/list/move, web tools, browser inspection, memory, desktop notify, orchestration (plan_task, update_todos, spawn_subagent, delegate_to_coding).';
+  '9. When you need to ask the user clarifying questions, confirm scope, or offer choices, use ask_multiple_choice instead of writing numbered questions as plain chat text.\n' +
+  '10. When reviewing web resources, designs, or online documentation, you can use datahub_browser to navigate to URLs, inspect live pages, and capture screenshots.\n' +
+  '11. When Desktop Computer Use tools (desktop_observe, desktop_accessibility, desktop_act) are available, prefer desktop_accessibility for standard UI controls, use desktop_observe + desktop_act when visual coordinates are required, verify outcomes from returned screenshots, and respect user takeover pauses.\n' +
+  `12. ${APP_CONTROL_COWORK_RULE}\n` +
+  `13. ${WEB_BROWSER_ROLE_RULE}\n` +
+  `14. ${RUNNABLE_COMMAND_RULE}\n\n` +
+  'Available: filesystem read/list/move, web tools, browser inspection, memory, desktop notify, ask_multiple_choice, orchestration (plan_task, update_todos, spawn_subagent, delegate_to_coding).';
 
 /**
  * Build the Cowork specialist system prompt.

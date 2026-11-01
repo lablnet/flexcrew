@@ -84,6 +84,26 @@ export function createConnectorRouter(container: Container): Router {
     res.json(toWire(row));
   });
 
+  router.post('/:id/test', validateZod({ params: idParams }), async (req, res) => {
+    const { params } = getValidated<z.infer<typeof idParams>>(req);
+    const [row] = await db.query<ConnectorRow>(
+      `select id, name, transport, url, secret, enabled, created_at, updated_at from public.connectors where id = $1 and user_id = $2`,
+      [params.id, currentUser(req).id],
+    );
+    if (!row) throw ApiError.notFound('Connector not found');
+    await assertSafeModelUrl(row.url, env.ALLOW_PRIVATE_MODEL_HOSTS);
+    const headers: Record<string, string> = { 'Content-Type': 'application/json', Accept: 'application/json' };
+    if (row.secret) headers.Authorization = `Bearer ${secretBox.decrypt(row.secret)}`;
+    const response = await fetch(row.url, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} }),
+      redirect: 'error',
+    });
+    const payload = (await response.json().catch(() => null)) as { result?: { tools?: Array<{ name: string; description?: string }> } } | null;
+    res.json({ ok: response.ok, status: response.status, tools: payload?.result?.tools ?? [] });
+  });
+
   router.delete('/:id', validateZod({ params: idParams }), async (req, res) => {
     const { params } = getValidated<z.infer<typeof idParams>>(req);
     const rows = await db.query<{ id: string }>(

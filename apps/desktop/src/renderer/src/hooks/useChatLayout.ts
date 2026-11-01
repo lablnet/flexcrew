@@ -1,5 +1,6 @@
 import type { DeliverableFile } from '../../../shared/types/chat.js';
 import { useState, useCallback, useEffect, useRef } from 'react';
+import { subscribeAppCommands } from '../lib/appCommands.js';
 
 export interface UseChatLayoutReturn {
   showPreview: boolean;
@@ -24,6 +25,12 @@ export function useChatLayout(deliverables: DeliverableFile[] = [], scope = ''):
     }
     previous.current = { scope, paths: new Set(deliverables.map(file => file.path)) };
   }, [deliverables, scope]);
+
+  useEffect(() => {
+    return subscribeAppCommands(command => {
+      if (command.type === 'open-artifacts') setShowPreview(true);
+    });
+  }, []);
 
   const togglePreview = useCallback(() => setShowPreview(previous => !previous), []);
 

@@ -25,6 +25,7 @@ interface ChatHeaderProps {
   onConnectFolders?: () => void;
   previewOpen?: boolean;
   onTogglePreview?: () => void;
+  deliverablesCount?: number;
   remote?: { machine: string; folder: string };
 }
 
@@ -65,6 +66,7 @@ export function ChatHeader({
   onConnectFolders,
   previewOpen = false,
   onTogglePreview,
+  deliverablesCount = 0,
   remote,
 }: ChatHeaderProps) {
   const { used, total, remaining, percent } = contextUsage;
@@ -130,9 +132,13 @@ export function ChatHeader({
           {!hasPanel && <BackgroundBrowserChip sessionName={sessionName} />}
           {!hasPanel && <SideChatLauncher />}
           {!hasPanel && onTogglePreview && (
-            <button type="button" onClick={onTogglePreview} aria-pressed={previewOpen} title={previewOpen ? 'Hide Artifact Preview' : 'Show Artifact Preview'}
-              className={`cursor-pointer rounded-lg border-0 p-1.5 transition ${previewOpen ? 'bg-brand/20 text-brand-lighter ring-1 ring-brand/30' : 'bg-transparent text-subtle hover:bg-white/[0.06] hover:text-white'}`}>
-              <Split className="h-4 w-4" />
+            <button type="button" onClick={onTogglePreview} aria-pressed={previewOpen} title={previewOpen ? 'Hide Deliverables / Artifacts' : 'Show Deliverables / Artifacts'}
+              className={`inline-flex cursor-pointer items-center gap-1.5 rounded-lg border-0 px-2 py-1.5 text-xs font-medium transition ${previewOpen ? 'bg-brand/20 text-brand-lighter ring-1 ring-brand/30' : 'bg-transparent text-subtle hover:bg-white/[0.06] hover:text-white'}`}>
+              <Split className="h-4 w-4 shrink-0" />
+              <span className="chat-header-wide whitespace-nowrap">Deliverables</span>
+              {deliverablesCount > 0 && (
+                <span className="rounded-full bg-brand/25 px-1.5 text-3xs leading-4 text-brand-lighter">{deliverablesCount}</span>
+              )}
             </button>
           )}
           {!vm.ready && (

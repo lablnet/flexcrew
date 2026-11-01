@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   START_QUESTION_FLOW,
   canSubmitText,
+  chooseCustomAnswer,
   chooseOption,
   goToQuestion,
+  isCustomAnswer,
   isFileQuestion,
   isTextQuestion,
   setTextAnswer,
@@ -80,5 +82,19 @@ describe('question flow', () => {
     const step1 = submitTextAnswer(onlyText, setTextAnswer(onlyText, START_QUESTION_FLOW, 'example.com'));
     const step2 = submitTextAnswer(onlyText, (step1 as { state: QuestionFlowState }).state, '');
     expect(step2).toEqual({ done: true, answers: { host: 'example.com', jump: '' } });
+  });
+
+  it('records custom ("Other") answers, ignores blank text, and recognizes custom selections', () => {
+    expect(chooseCustomAnswer(questions, START_QUESTION_FLOW, '   ')).toEqual({ done: false, state: START_QUESTION_FLOW });
+    const first = chooseCustomAnswer(questions, START_QUESTION_FLOW, '  Go instead  ');
+    expect(first).toEqual({ done: false, state: { index: 1, answers: { lang: 'Go instead' } } });
+    expect(isCustomAnswer(questions[0], 'Go instead')).toBe(true);
+    expect(isCustomAnswer(questions[0], 'TypeScript')).toBe(false);
+    expect(isCustomAnswer(serverQuestions[0], '203.0.113.7')).toBe(false);
+    const state = (first as { state: QuestionFlowState }).state;
+    expect(chooseCustomAnswer(questions, state, 'Only integration tests')).toEqual({
+      done: true,
+      answers: { lang: 'Go instead', tests: 'Only integration tests' },
+    });
   });
 });

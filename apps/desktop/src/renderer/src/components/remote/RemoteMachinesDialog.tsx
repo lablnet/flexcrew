@@ -3,6 +3,7 @@ import { FolderOpen, Server } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@lablnet/ui';
 import { isConnectionEnabled } from '@flexcrew/core/services/remote/connection.js';
 import { EMPTY_REMOTE_FORM, formOf, type RemoteMachinesController } from '../../hooks/useRemoteMachines.js';
+import { REMOTE_NOTE_TONE_CLASS } from './remoteNoteTone.js';
 import { SettingsSwitch } from '../settings/ModelList.js';
 
 const button = 'inline-flex h-7 cursor-pointer items-center rounded-lg border border-white/[0.08] bg-white/[0.03] px-2.5 text-xs text-white transition hover:bg-white/[0.08] disabled:cursor-default disabled:opacity-40';
@@ -102,7 +103,7 @@ export function RemoteMachinesDialog({ open, machines, onClose }: { open: boolea
                   </div>
                   {machines.typing === machine.id && <PasswordField busy={machines.busy === machine.id} onCancel={() => machines.setTyping(null)} onSave={password => machines.savePassword(machine.id, password)} />}
                   <StartChat busy={machines.busy === machine.id} onStart={folder => machines.startRemoteChat(machine.id, folder)} />
-                  {machines.notes[machine.id] && <p className="m-0 mt-1.5 text-2xs text-subtle">{machines.notes[machine.id]}</p>}
+                  {machines.notes[machine.id] && <p role="status" className={`m-0 mt-1.5 break-words text-2xs ${REMOTE_NOTE_TONE_CLASS[machines.noteTones[machine.id] ?? 'info']}`}>{machines.notes[machine.id]}</p>}
                 </li>
               ))}
             </ul>
